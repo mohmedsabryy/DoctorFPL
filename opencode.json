@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugin": [
+    "superpowers@git+https://github.com/obra/superpowers.git",
+    "opencode-deepseek-thinking-fix",
+    "@cortexkit/opencode-magic-context@latest"
+  ],
+  "compaction": {
+    "auto": false,
+    "prune": false
+  }
+}
