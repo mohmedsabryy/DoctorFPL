@@ -34,6 +34,12 @@ yarn-error.log*
 .DS_Store
 *.pem
 
-# local tooling state (not portable)
+# Local AI tooling — not part of the project
 .opencode/
 .cortexkit/
+.agents/
+
+# Generated coverage artifacts
+**/.coverage
+**/coverage-*.json
+**/coverage/
