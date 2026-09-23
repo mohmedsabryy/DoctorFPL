@@ -1,0 +1,32 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum SyncStatus {
+  RUNNING
+  SUCCESS
+  FAILED
+}
+
+/// One row per run of a scheduled sync job (FPL bootstrap, fixtures, live,
+/// expert entries, influencer entries, xPts, notifications).
+/// Session 5+ reads this for "last updated" timestamps and to surface silent
+/// job failures. Deliberately the only table until real domain models land.
+model SyncRun {
+  id         String     @id @default(cuid())
+  job        String
+  status     SyncStatus @default(RUNNING)
+  startedAt  DateTime   @default(now())
+  finishedAt DateTime?
+  error      String?
+  createdAt  DateTime   @default(now())
+
+  @@index([job, startedAt])
+  @@map("sync_runs")
+}
