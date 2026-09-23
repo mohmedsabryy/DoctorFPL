@@ -92,6 +92,22 @@ async function main() {
     session?.user?.role ?? "(absent - needs user.additionalFields)"
   );
 
+  const sessionsBeforeSignOut = await prisma.session.count({
+    where: { userId: signUp.user.id },
+  });
+  const signOutResult = await auth.api.signOut({
+    headers: new Headers({ cookie: setCookie.split(";")[0] }),
+  });
+  const sessionsAfterSignOut = await prisma.session.count({
+    where: { userId: signUp.user.id },
+  });
+  console.log(
+    "7. signOut       :",
+    signOutResult && signOutResult.success ? "reported ok" : "FAILED",
+    `| session rows ${sessionsBeforeSignOut} -> ${sessionsAfterSignOut} (expect -1):`,
+    sessionsAfterSignOut === sessionsBeforeSignOut - 1 ? "correct" : "UNEXPECTED"
+  );
+
   const cleaned = await prisma.user.deleteMany({
     where: { email: { startsWith: TEST_EMAIL_PREFIX } },
   });
@@ -99,7 +115,7 @@ async function main() {
     where: { user: { email: { startsWith: TEST_EMAIL_PREFIX } } },
   });
   console.log(
-    "7. cleanup       : removed",
+    "8. cleanup       : removed",
     cleaned.count,
     "test user(s) | accounts left:",
     leftoverAccounts
@@ -109,7 +125,7 @@ async function main() {
     .socialProviders;
   const providerNames = Object.keys(social ?? {});
   console.log(
-    "8. providers     :",
+    "9. providers     :",
     providerNames.length
       ? providerNames.join(", ")
       : "(none registered - credentials only)"

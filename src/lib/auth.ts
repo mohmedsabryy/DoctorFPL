@@ -25,6 +25,15 @@ const facebook =
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
+  account: {
+    // Prevents silent account merging: a same-email OAuth sign-in is rejected
+    // with `account_not_linked` instead of being auto-linked to an existing
+    // user row. Without this, anyone could pre-register a victim's email with a
+    // password and gain access when the victim later uses Google sign-in.
+    accountLinking: {
+      disableImplicitLinking: true,
+    },
+  },
   user: {
     additionalFields: {
       role: {
@@ -55,3 +64,5 @@ export const auth = betterAuth({
   },
   socialProviders: { ...google, ...facebook },
 });
+
+export type Session = typeof auth.$Infer.Session;
