@@ -4,10 +4,18 @@ import { auth } from "@/lib/auth";
 const handlers = toNextJsHandler(auth);
 
 /**
- * Endpoints whose response bodies carry `session.token` and must be scrubbed
+ * Endpoints whose response bodies carry the session token and must be scrubbed
  * before the payload reaches the browser.
+ *
+ * - get-session / list-sessions nest it under `session`
+ * - sign-up / sign-in return it at the top level as `{ token, user }`
  */
-const TOKEN_BEARING_PATHS = ["/get-session", "/list-sessions"];
+const TOKEN_BEARING_PATHS = [
+  "/get-session",
+  "/list-sessions",
+  "/sign-up/email",
+  "/sign-in/email",
+];
 
 type Json = Record<string, unknown>;
 
@@ -21,8 +29,10 @@ function withoutToken(value: unknown): unknown {
 function scrubPayload(payload: unknown): unknown {
   if (Array.isArray(payload)) return payload.map(withoutToken);
   if (payload && typeof payload === "object") {
-    const obj = payload as Json;
-    if ("session" in obj) return { ...obj, session: withoutToken(obj.session) };
+    const next: Json = { ...(payload as Json) };
+    delete next.token;
+    if ("session" in next) next.session = withoutToken(next.session);
+    return next;
   }
   return payload;
 }
@@ -30,19 +40,20 @@ function scrubPayload(payload: unknown): unknown {
 /**
  * The browser must never receive the raw session token.
  *
- * Better Auth's `/get-session` response includes `session.token` - the same
- * value held in the httpOnly cookie. HttpOnly blocks `document.cookie`, but any
- * script already running on the page (an XSS, or a third-party ad script on
- * this ad-funded site) can call this same-origin endpoint with credentials and
- * read the token straight out of the JSON, turning a browser-bound cookie into
- * a durable 7-day credential that can be replayed elsewhere.
+ * Better Auth returns it from `/get-session`, `/list-sessions` and the sign-in /
+ * sign-up endpoints - the same value held in the httpOnly cookie. HttpOnly
+ * blocks `document.cookie`, but any script already running on the page (an XSS,
+ * or a third-party ad script on this ad-funded site) can read the token out of
+ * these JSON bodies, turning a browser-bound cookie into a durable 7-day
+ * credential that can be replayed elsewhere.
  *
  * The token is only ever needed server-side, so it is stripped here while the
  * endpoint's own headers (including any refreshed session cookie) are kept.
  */
-export async function GET(request: Request) {
-  const response = await handlers.GET(request);
-
+async function scrubIfTokenBearing(
+  request: Request,
+  response: Response
+): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (!TOKEN_BEARING_PATHS.some((path) => pathname.endsWith(path))) {
     return response;
@@ -69,6 +80,10 @@ export async function GET(request: Request) {
   });
 }
 
+export async function GET(request: Request) {
+  return scrubIfTokenBearing(request, await handlers.GET(request));
+}
+
 export async function POST(request: Request) {
-  return handlers.POST(request);
+  return scrubIfTokenBearing(request, await handlers.POST(request));
 }

@@ -27,6 +27,29 @@ loadEnvFile(".env");
 
 const TEST_EMAIL_PREFIX = "auth-check+";
 
+/**
+ * Neon suspends idle compute, so the first query can fail with
+ * PrismaClientInitializationError while the database wakes. Warm the connection
+ * once, with backoff, instead of letting a cold start look like a test failure.
+ */
+async function warmDatabase(attempts = 4) {
+  const { prisma } = await import("../src/lib/prisma");
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      if (attempt > 1) console.log(`   (database awake after ${attempt} attempts)`);
+      return;
+    } catch (error) {
+      if (attempt === attempts) throw error;
+      const waitMs = attempt * 2000;
+      console.log(
+        `   (database cold start - retry ${attempt}/${attempts - 1} in ${waitMs / 1000}s)`
+      );
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
+}
+
 type SessionShape = {
   user?: Record<string, unknown>;
   session?: Record<string, unknown>;
@@ -35,6 +58,8 @@ type SessionShape = {
 async function main() {
   const { auth } = await import("../src/lib/auth");
   const { prisma } = await import("../src/lib/prisma");
+
+  await warmDatabase();
 
   const email = `${TEST_EMAIL_PREFIX}${Date.now()}@doctorfpl.test`;
   const password = "TestPassword123!";

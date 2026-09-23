@@ -322,6 +322,7 @@ Standard Bot API. Redis used as the notification queue. Must handle blocked/dele
 ### 6.5 Rate limiting & abuse protection
 - **Upstash Rate Limit** on all public API routes (e.g. **60 requests/min per IP**).
 - **Cloudflare** in front of Vercel for DDoS protection and a Web Application Firewall (WAF).
+- **Trusted client IP:** auth rate-limit buckets key on Cloudflare's `cf-connecting-ip` header. That header is only trustworthy while **Cloudflare is the sole ingress path** to the Vercel origin — if the `*.vercel.app` URL stays directly reachable, a client can set the header itself and mint a fresh bucket per request. The origin must be reachable only through Cloudflare. (Deliberately **no** fallback to `x-forwarded-for`: the leftmost token of a forwarded chain is client-controlled unless every hop is trusted.)
 - **Vercel's built-in DDoS protection** as the baseline layer.
 - **Telegram bot command rate limit** to prevent bot spam/abuse.
 
@@ -507,7 +508,7 @@ All questions raised in review are now answered:
 | Expert `entry/*` API calls multiply | Rate limits | Cache expert entries; batch/schedule syncs |
 | Drag-and-drop Planner complexity | Largest build risk | Built late (Phase 6) so earlier value exists; isolate the rules engine as pure, testable logic |
 | Ad CLS / Core Web Vitals damage | SEO + RPM harm | Fixed-size `<AdSlot>`, lazy-load, kill-switch, CWV budget monitored |
-| API abuse / scraping / DDoS | Outage, scraped data, cost overrun | Cloudflare + Upstash rate limit + Vercel DDoS protections |
+| API abuse / scraping / DDoS | Outage, scraped data, cost overrun | Cloudflare + Upstash-backed rate limit (custom storage, counters never leave Redis) + Vercel DDoS protections. Requires Cloudflare to be the **sole ingress** to the origin, or `cf-connecting-ip` is spoofable |
 | Facebook organic reach (~2–5%) limits launch traffic | Slower M1 growth than hoped | Targets set realistically; organic distribution plan + expert amplification; SEO and retention as durable channels |
 
 ---
