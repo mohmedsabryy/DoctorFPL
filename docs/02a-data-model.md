@@ -92,7 +92,7 @@ flowchart LR
 - **Captaincy**: `CaptaincyCandidate`, `CaptaincyVote`
 - **Planner**: `SavedSquad`, `PlayerXpts`
 - **Media**: `Media`
-- **System**: `SiteSetting`, `FeatureFlag`, `NotificationLog`
+- **System**: `SiteSetting`, `FeatureFlag`, `NotificationLog`, `SyncRun`
 
 ---
 
@@ -111,18 +111,88 @@ datasource db {
 
 // ---------------------------------------------------------------- enums
 
-enum Role          { USER EDITOR ADMIN }
-enum Locale        { EN AR }
-enum ContentStatus { DRAFT SCHEDULED PUBLISHED ARCHIVED }
-enum LeakCredibility { CONFIRMED STRONG RUMOUR SPECULATION }
-enum TransferDirection { IN OUT }
-enum Chip          { WC FH BB TC }
-enum ExpertTier    { LEGEND PRO RISING }
-enum ExpertStatus  { ACTIVE INACTIVE }
-enum InfluencerStatus { ACTIVE INACTIVE }
-enum DeadlineTier  { T24H T6H T2H T1H T30M T10M }
-enum NotifyType    { ARTICLE EXPERT_FORMATION LEAK PRESS_CONFERENCE CAPTAINCY_OPEN DEADLINE_REMINDER }
-enum NotifyStatus  { QUEUED SENT FAILED }
+enum Role {
+  USER
+  EDITOR
+  ADMIN
+}
+
+enum Locale {
+  EN
+  AR
+}
+
+enum ContentStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum LeakCredibility {
+  CONFIRMED
+  STRONG
+  RUMOUR
+  SPECULATION
+}
+
+enum TransferDirection {
+  IN
+  OUT
+}
+
+enum Chip {
+  WC
+  FH
+  BB
+  TC
+}
+
+enum ExpertTier {
+  LEGEND
+  PRO
+  RISING
+}
+
+enum ExpertStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum InfluencerStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum DeadlineTier {
+  T24H
+  T6H
+  T2H
+  T1H
+  T30M
+  T10M
+}
+
+enum NotifyType {
+  ARTICLE
+  EXPERT_FORMATION
+  LEAK
+  PRESS_CONFERENCE
+  CAPTAINCY_OPEN
+  DEADLINE_REMINDER
+}
+
+enum NotifyStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+enum SyncStatus {
+  RUNNING
+  SUCCESS
+  FAILED
+}
 
 // ---------------------------------------------------------------- auth & users
 
@@ -311,7 +381,6 @@ model Player {
   influencerLinks  InfluencerEntryPlayer[]
   topTransfers     TopTransfer[]
   candidates       CaptaincyCandidate[]
-  votes            CaptaincyVote[]
   popularSell        PopularTransfer[] @relation("PopularSell")
   popularBuy         PopularTransfer[] @relation("PopularBuy")
   expertTransferSell ExpertTransfer[]  @relation("ExpertTransferSell")
@@ -810,13 +879,13 @@ model CaptaincyVote {
   id                  String   @id @default(cuid())
   userId              String
   gameweekId          Int
-  candidatePlayerId   Int
+  candidateId         String
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
   user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   gameweek  Gameweek            @relation(fields: [gameweekId], references: [id])
-  candidate CaptaincyCandidate @relation(fields: [candidatePlayerId], references: [id])
+  candidate CaptaincyCandidate @relation(fields: [candidateId], references: [id])
 
   @@unique([userId, gameweekId])          // one vote per user per GW
   @@index([gameweekId])
@@ -885,6 +954,23 @@ model Media {
 
 // ---------------------------------------------------------------- system
 
+/// One row per run of a scheduled sync job (FPL bootstrap, fixtures, live,
+/// expert entries, influencer entries, xPts, notifications).
+/// Session 5+ reads this for "last updated" timestamps and to surface silent
+/// job failures. Deliberately the only table until real domain models land.
+model SyncRun {
+  id         String     @id @default(cuid())
+  job        String
+  status     SyncStatus @default(RUNNING)
+  startedAt  DateTime   @default(now())
+  finishedAt DateTime?
+  error      String?
+  createdAt  DateTime   @default(now())
+
+  @@index([job, startedAt])
+  @@map("sync_runs")
+}
+
 model SiteSetting {
   key       String   @id
   value     Json
@@ -935,6 +1021,7 @@ model NotificationLog {
 - **Media** — uploads (article covers, expert photos, leak images, PNG exports) live in **Vercel Blob** behind a thin storage interface, with metadata rows in `Media` (bilingual alt text, dimensions, size). Swapping to Cloudflare R2 later means changing one adapter, not every call site.
 - **Player images** — loaded **directly from the FPL CDN** using `Player.code`, through a single resolver module (`src/lib/player-image.ts`; spec in `docs/02c-player-card.md`). No mirroring, no sync job, no extra schema fields.
 - **Cascade rules** — child content rows cascade on parent delete; reference rows (`Player`, `Team`) never cascade from content.
+- **Sync runs** — `SyncRun` is the operational log for scheduled jobs, not domain data. It was created ahead of the rest of the schema (Session 4) so the database connection could be proven end-to-end, and it is deliberately carried into the full schema unchanged.
 
 ---
 

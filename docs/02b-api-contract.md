@@ -222,7 +222,7 @@ All actions: Zod-validated, return `{ ok: true, data }` or `{ ok: false, error }
 
 | Action | Auth | Notes |
 |---|---|---|
-| `castCaptaincyVote` | **user (login-required)** | `(gameweekId, candidatePlayerId)`. Upsert on `@@unique([userId, gameweekId])` — changing a vote overwrites until close. **Rejects once `now ≥ deadlineTime − 5 min`.** `deadlineTime` is read from **`Gameweek.deadlineTime` in the database** (never from the client, and never from a cached FPL payload), and the safety margin is applied server-side only. |
+| `castCaptaincyVote` | **user (login-required)** | `(gameweekId, candidateId)` — `candidateId` is the id of the `CaptaincyCandidate` row for that GW. Upsert on `@@unique([userId, gameweekId])` — changing a vote overwrites until close. **Rejects once `now ≥ deadlineTime − 5 min`.** `deadlineTime` is read from **`Gameweek.deadlineTime` in the database** (never from the client, and never from a cached FPL payload), and the safety margin is applied server-side only. |
 | `toggleExpertFollow` | user | Drives new-formation notifications |
 
 ### 5.3 Planner
