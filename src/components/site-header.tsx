@@ -19,9 +19,12 @@ export async function SiteHeader() {
         <nav className="flex items-center gap-3 text-sm">
           {session ? (
             <>
-              <span className="hidden text-muted-foreground sm:inline">
+              <Link
+                href="/settings"
+                className="hidden text-muted-foreground underline-offset-4 hover:underline sm:inline"
+              >
                 {session.user.name}
-              </span>
+              </Link>
               <form action={signOutAction}>
                 <Button type="submit" variant="outline" size="sm">
                   Sign out

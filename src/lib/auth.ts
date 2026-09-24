@@ -160,6 +160,12 @@ export const auth = betterAuth({
     },
   },
   socialProviders: { ...google, ...facebook },
+  onAPIError: {
+    // Send auth failures (including OAuth `account_not_linked`) to our own page
+    // instead of Better Auth's unbranded default, which surfaces a raw code and
+    // offers the user no way forward.
+    errorURL: "/auth-error",
+  },
 });
 
 export type Session = typeof auth.$Infer.Session;

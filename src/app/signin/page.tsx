@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { SocialButtons } from "@/components/social-buttons";
 import { getSession } from "@/lib/session";
 import { SignInForm } from "./signin-form";
 
@@ -20,6 +21,8 @@ export default async function SignInPage() {
           Your saved squads, captaincy votes and Telegram alerts are waiting.
         </p>
       </div>
+
+      <SocialButtons callbackURL="/" />
 
       <SignInForm />
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { SocialButtons } from "@/components/social-buttons";
 import { getSession } from "@/lib/session";
 import { SignUpForm } from "./signup-form";
 
@@ -22,6 +23,8 @@ export default async function SignUpPage() {
           everyone — no account needed.
         </p>
       </div>
+
+      <SocialButtons callbackURL="/" />
 
       <SignUpForm />
 

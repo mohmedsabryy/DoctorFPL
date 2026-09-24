@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,22 +38,14 @@ export function ForgotPasswordForm() {
 
   if (sent) {
     return (
-      <div className="flex flex-col gap-4">
-        <p
-          role="status"
-          className="rounded-md border border-border bg-muted px-4 py-3 text-sm text-navy"
-        >
-          If an account exists for that email, a reset link is on its way. The
-          link works once and expires after one hour — check your spam folder if
-          it doesn&apos;t arrive within a few minutes.
-        </p>
-        <Link
-          href="/signin"
-          className="text-sm text-sky underline underline-offset-2"
-        >
-          Back to sign in
-        </Link>
-      </div>
+      <p
+        role="status"
+        className="rounded-md border border-border bg-muted px-4 py-3 text-sm text-navy"
+      >
+        If an account exists for that email, a reset link is on its way. The link
+        works once and expires after one hour — check your spam folder if it
+        doesn&apos;t arrive within a few minutes.
+      </p>
     );
   }
 
