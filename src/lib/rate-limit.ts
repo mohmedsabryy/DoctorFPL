@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getRedis } from "./redis";
 
 export type RateLimitRule = { window: number; max: number };
@@ -75,4 +76,30 @@ export async function consumeRateLimit(
     console.error("[rate-limit] Redis unavailable, using local fallback", error);
     return consumeLocally(key, rule);
   }
+}
+
+export const RECIPIENT_WINDOW_SECONDS = 15 * 60;
+export const RECIPIENT_MAX_PER_WINDOW = 3;
+
+/**
+ * Per-recipient throttle for outbound transactional email.
+ *
+ * A per-IP limiter alone cannot stop mailbox flooding: 3 sends per 10s from each
+ * of a handful of addresses is thousands of messages an hour into one victim's
+ * inbox. This caps sends per ADDRESS regardless of where they come from.
+ *
+ * The address is hashed first so no email addresses land in Redis keys.
+ */
+export async function allowRecipientEmail(address: string): Promise<boolean> {
+  const digest = createHash("sha256")
+    .update(address.trim().toLowerCase())
+    .digest("hex")
+    .slice(0, 32);
+
+  const result = await consumeRateLimit(`recipient:${digest}`, {
+    window: RECIPIENT_WINDOW_SECONDS,
+    max: RECIPIENT_MAX_PER_WINDOW,
+  });
+
+  return result.allowed;
 }

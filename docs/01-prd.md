@@ -509,6 +509,7 @@ All questions raised in review are now answered:
 | Drag-and-drop Planner complexity | Largest build risk | Built late (Phase 6) so earlier value exists; isolate the rules engine as pure, testable logic |
 | Ad CLS / Core Web Vitals damage | SEO + RPM harm | Fixed-size `<AdSlot>`, lazy-load, kill-switch, CWV budget monitored |
 | API abuse / scraping / DDoS | Outage, scraped data, cost overrun | Cloudflare + Upstash-backed rate limit (custom storage, counters never leave Redis) + Vercel DDoS protections. Requires Cloudflare to be the **sole ingress** to the origin, or `cf-connecting-ip` is spoofable |
+| Neon suspends idle compute | First request after a quiet period 500s for a real user (`PrismaClientInitializationError`) | Observed repeatedly during development, including on a live signup. Phase 8: tune Prisma `connect_timeout`, add a connection warm-up, or enable Neon's always-warm option. The verification scripts already retry; the app does not |
 | Facebook organic reach (~2–5%) limits launch traffic | Slower M1 growth than hoped | Targets set realistically; organic distribution plan + expert amplification; SEO and retention as durable channels |
 
 ---
