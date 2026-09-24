@@ -103,3 +103,23 @@ export async function allowRecipientEmail(address: string): Promise<boolean> {
 
   return result.allowed;
 }
+
+export const FPL_LOOKUP_WINDOW_SECONDS = 10 * 60;
+export const FPL_LOOKUP_MAX_PER_WINDOW = 10;
+
+/**
+ * Throttles our server-side lookups of the unofficial FPL API.
+ *
+ * Without this, every signed-in user has an unauthenticated proxy to someone
+ * else's API - which is how our IP gets banned and the whole data pipeline dies.
+ * A normal link flow costs two lookups (preview, then the verified save).
+ * userId is already a cuid, so there is no PII to hash here.
+ */
+export async function allowFplLookup(userId: string): Promise<boolean> {
+  const result = await consumeRateLimit(`fpl-lookup:${userId}`, {
+    window: FPL_LOOKUP_WINDOW_SECONDS,
+    max: FPL_LOOKUP_MAX_PER_WINDOW,
+  });
+
+  return result.allowed;
+}

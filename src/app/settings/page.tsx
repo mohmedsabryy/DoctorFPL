@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-import { FplIdForm } from "./fpl-id-form";
+import { FplIdField } from "./fpl-id-field";
 import { LinkedAccounts } from "./linked-accounts";
 
 export const metadata = {
@@ -71,9 +71,11 @@ export default async function SettingsPage({
           FPL Manager ID
         </h2>
         <p className="text-sm text-muted-foreground">
-          Used to import your real squad into the Team Planner.
+          Used to import your real squad into the Team Planner. We check the ID
+          with the FPL site before saving it.
         </p>
-        <FplIdForm initialValue={user.fplManagerId ?? null} />
+
+        <FplIdField initialValue={user.fplManagerId ?? null} />
       </section>
 
       <section className="flex flex-col gap-3">

@@ -2,8 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { updateFplManagerIdAction } from "@/actions/auth";
-import { FplIdDialog } from "@/components/fpl-id-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,7 +34,6 @@ export function SignUpForm() {
     const name = String(form.get("name") ?? "").trim();
     const email = String(form.get("email") ?? "").trim().toLowerCase();
     const password = String(form.get("password") ?? "");
-    const rawFplId = String(form.get("fplManagerId") ?? "").trim();
 
     const { error: signUpError } = await authClient.signUp.email({
       name,
@@ -50,20 +47,8 @@ export function SignUpForm() {
       return;
     }
 
-    if (rawFplId) {
-      const parsed = Number(rawFplId);
-      const result = await updateFplManagerIdAction(
-        Number.isFinite(parsed) ? parsed : null
-      );
-      if (!result.ok) {
-        // The account exists and the user is signed in - the optional ID write
-        // is the only thing that failed, so surface it without losing the account.
-        router.push("/?fplId=error");
-        router.refresh();
-        return;
-      }
-    }
-
+    // Signup creates the account and nothing else. The FPL Manager ID is set
+    // from settings, where it can be verified against the FPL API first.
     router.push("/");
     router.refresh();
   }
@@ -105,29 +90,6 @@ export function SignUpForm() {
           autoComplete="new-password"
           placeholder="At least 8 characters"
         />
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-3">
-          <Label htmlFor="signup-fpl-id">
-            FPL Manager ID{" "}
-            <span className="font-normal text-muted-foreground">(optional)</span>
-          </Label>
-          <FplIdDialog />
-        </div>
-        <Input
-          id="signup-fpl-id"
-          name="fplManagerId"
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          autoComplete="off"
-          placeholder="e.g. 1234567"
-        />
-        <p className="text-xs text-muted-foreground">
-          Add it now to import your real squad into the Team Planner later. You
-          can also add it from settings at any time.
-        </p>
       </div>
 
       {error ? (

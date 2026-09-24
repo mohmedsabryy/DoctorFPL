@@ -123,6 +123,8 @@ Accounts are **optional for browsing** — anonymous visitors see all content wi
 
 Authentication options: **email + password (primary)**, plus **Google OAuth** and **Facebook OAuth**. The sign-in UI must always state what an account unlocks. This keeps the pre-deadline spike barrier-free while preserving clean, user-linked data for votes and saved squads.
 
+**FPL Manager ID** is an optional field on the user account (`fplManagerId`), set **from settings only** — never during signup. Signup is account creation and nothing else; keeping configuration out of it reduces friction and leaves exactly one place to manage the ID. Before an ID is saved it is **verified against the FPL API** (`entry/{id}/`) in a confirmation dialog showing the manager name, team, country and rank, so a stored ID is always a real one. This is the only early use of the FPL API: the full caching/queueing pipeline still arrives in Phase 1, behind the same seam. Users can unlink or replace the ID at any time.
+
 ### A. FPL API-driven features
 
 #### F1 — Fixtures of the Gameweek (LIVE, with BPS & DEFCON)
