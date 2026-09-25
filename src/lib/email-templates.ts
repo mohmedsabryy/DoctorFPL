@@ -25,7 +25,7 @@ export function resolveLocale(value: unknown): EmailLocale {
 }
 
 const NAVY = "#0B1E42";
-const SKY = "#0EA5E9";
+const SKY = "#0369A1"; // sky-strong: plain #0EA5E9 fails AA on white (2.77:1)
 const MUTED = "#5A6478";
 const BORDER = "#E2E5EB";
 const PAGE_BG = "#F5F6F8";

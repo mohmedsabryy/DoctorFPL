@@ -27,7 +27,7 @@ export default async function ResetPasswordPage({
         </p>
         <Link
           href="/forgot-password"
-          className="text-sm text-sky underline underline-offset-2"
+          className="text-sm text-sky-strong underline underline-offset-2"
         >
           Request a new reset link
         </Link>

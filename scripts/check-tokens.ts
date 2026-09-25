@@ -1,0 +1,170 @@
+#!/usr/bin/env tsx
+/**
+ * check-tokens — enforces the design-token rule from docs/02d-design-tokens.md.
+ *
+ * "No hardcoded colour or size values outside the primitive layer."
+ *
+ * Exits non-zero when it finds a violation, so it can gate a build.
+ *
+ * Usage:
+ *   npm run check:tokens             # scan src/
+ *   npm run check:tokens -- --verbose  # also list exempt files
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+
+const ROOT = path.resolve(__dirname, "..");
+const SCAN_DIR = path.join(ROOT, "src");
+const EXTENSIONS = [".css", ".tsx", ".ts", ".jsx", ".js"];
+const IGNORED_DIRS = ["node_modules", ".next", ".agents", ".opencode", ".cortexkit"];
+
+/**
+ * Deliberate exemptions. Each one has a reason, and the reason is the point:
+ * an exemption without a reason is just a hole in the rule.
+ */
+const EXEMPTIONS: { file: string; reason: string }[] = [
+  {
+    file: "src/app/globals.css",
+    reason: "Layer 1 primitives — the one place colour literals are allowed.",
+  },
+  {
+    file: "src/lib/email-templates.ts",
+    reason:
+      "HTML email cannot use CSS custom properties: many clients strip <style> and most do not support var(). The token rule exists to keep one source of truth for a live stylesheet, which does not apply where the stylesheet may not exist.",
+  },
+];
+
+type Pattern = { name: string; regex: RegExp; hint: string };
+
+const PATTERNS: Pattern[] = [
+  {
+    name: "hardcoded hex colour",
+    regex: /#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})\b/g,
+    hint: "use a token — var(--color-*) or a semantic utility",
+  },
+  {
+    name: "hardcoded rgb() colour",
+    regex: /rgba?\s*\(\s*\d+\s*,\s*\d+\s*,\s*\d+/g,
+    hint: "use a token — var(--color-*) or a semantic utility",
+  },
+  {
+    name: "hardcoded px in a declaration",
+    regex: /:\s*\d{2,}px/g,
+    hint: "use Tailwind's scale, or a component token",
+  },
+  {
+    name: "hardcoded rem in a declaration",
+    regex: /:\s*\d+\.?\d*rem/g,
+    hint: "use Tailwind's type scale",
+  },
+  {
+    name: "hex inside a Tailwind arbitrary value",
+    regex: /\[[^\]]*#[0-9A-Fa-f]{3,6}[^\]]*\]/g,
+    hint: "use a token utility instead of an arbitrary colour",
+  },
+  {
+    name: "px/rem inside a Tailwind arbitrary value",
+    regex: /\[[^\]]*\b\d+(?:px|rem)\b[^\]]*\]/g,
+    hint: "use the nearest scale step, or add a component token to globals.css",
+  },
+];
+
+/** Arbitrary values that legitimately reference a token. */
+const ALLOWED_ARBITRARY = /var\(--/;
+
+type Violation = {
+  file: string;
+  line: number;
+  name: string;
+  found: string;
+  hint: string;
+};
+
+function collectFiles(dir: string, out: string[] = []): string[] {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (!IGNORED_DIRS.includes(entry.name)) {
+        collectFiles(path.join(dir, entry.name), out);
+      }
+    } else if (EXTENSIONS.includes(path.extname(entry.name))) {
+      out.push(path.join(dir, entry.name));
+    }
+  }
+  return out;
+}
+
+function lineOf(source: string, index: number): number {
+  return source.slice(0, index).split("\n").length;
+}
+
+function main(): void {
+  const verbose = process.argv.includes("--verbose");
+
+  if (!fs.existsSync(SCAN_DIR)) {
+    console.error(`scan directory not found: ${SCAN_DIR}`);
+    process.exit(1);
+  }
+
+  const exempt = new Set(EXEMPTIONS.map((entry) => entry.file));
+  const files = collectFiles(SCAN_DIR);
+  const violations: Violation[] = [];
+
+  for (const file of files) {
+    const relative = path.relative(ROOT, file).split(path.sep).join("/");
+    if (exempt.has(relative)) continue;
+
+    const source = fs.readFileSync(file, "utf8");
+
+    for (const pattern of PATTERNS) {
+      pattern.regex.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = pattern.regex.exec(source)) !== null) {
+        if (ALLOWED_ARBITRARY.test(match[0])) continue;
+        violations.push({
+          file: relative,
+          line: lineOf(source, match.index),
+          name: pattern.name,
+          found: match[0].trim(),
+          hint: pattern.hint,
+        });
+      }
+    }
+  }
+
+  console.log(`check-tokens: scanned ${files.length - exempt.size} files under src/`);
+
+  if (verbose) {
+    console.log("\nExempt:");
+    for (const { file, reason } of EXEMPTIONS) {
+      console.log(`  ${file}\n    ${reason}`);
+    }
+  }
+
+  if (violations.length === 0) {
+    console.log("\nNo token violations.\n");
+    return;
+  }
+
+  console.log(`\n${violations.length} token violation(s):\n`);
+  const byFile = new Map<string, Violation[]>();
+  for (const violation of violations) {
+    const list = byFile.get(violation.file) ?? [];
+    list.push(violation);
+    byFile.set(violation.file, list);
+  }
+
+  for (const [file, items] of byFile) {
+    console.log(`  ${file}`);
+    for (const item of items) {
+      console.log(`    ${item.line}: ${item.name} — found "${item.found}"`);
+      console.log(`        -> ${item.hint}`);
+    }
+    console.log("");
+  }
+
+  console.log("Design rule: docs/02d-design-tokens.md §1 (quiet chrome, loud data).\n");
+  process.exit(1);
+}
+
+main();

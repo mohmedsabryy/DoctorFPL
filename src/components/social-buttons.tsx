@@ -45,6 +45,7 @@ export function SocialButtons({
           key={provider}
           type="button"
           variant="outline"
+          size="lg"
           className="w-full"
           disabled={pending !== null}
           onClick={() => start(provider)}

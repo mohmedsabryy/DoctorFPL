@@ -3,26 +3,46 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* ---------------------------------------------------------------------------
-   Brand tokens — DoctorFPL's own palette.
-   `static` forces every token into the compiled CSS even when unused, so the
-   palette is always available for raw CSS, inline styles and Satori/OG work.
-   --------------------------------------------------------------------------- */
+/* ===========================================================================
+   LAYER 1 — PRIMITIVES
+   The only place in the codebase where a colour literal is allowed.
+   `static` forces every token into the compiled CSS even when unused, so raw
+   CSS, inline styles and the Satori/OG renderer can always read them.
+
+   GOVERNING RULE — quiet chrome, loud data.
+   Chrome uses only navy, white, the neutral ramp and sky. The status and FDR
+   scales are DATA, reserved for player and fixture facts. Never decoration.
+   See docs/02d-design-tokens.md.
+   =========================================================================== */
 @theme static {
   /* Brand */
   --color-navy: #0B1E42;
   --color-sky: #0EA5E9;
+  /* Sky cannot carry text on white: #0EA5E9 on #FFFFFF measures 2.77:1, well
+     under the 4.5:1 AA floor. Same hue, darkened for TEXT and for focus rings
+     (5.93:1 on white). Sky itself stays for fills, borders and text on navy. */
+  --color-sky-strong: #0369A1;
   --color-pink: #F472B6;
   --color-danger: #E63946;
+  --color-white: #FFFFFF;
 
-  /* Player status (FPL-aligned) */
+  /* Neutral ramp — chrome only, never data */
+  --color-slate-50: #F8FAFC;
+  --color-slate-100: #F1F5F9;
+  --color-slate-200: #E2E8F0;
+  --color-slate-300: #CBD5E1;
+  --color-slate-500: #64748B;
+  --color-slate-700: #334155;
+  --color-slate-900: #0F172A;
+
+  /* Player status (FPL-aligned) — player cards and the pitch only */
   --color-status-available: #00FF87;
   --color-status-doubtful: #FFE65A;
   --color-status-midrisk: #FF9E2C;
   --color-status-highrisk: #FF1751;
   --color-status-out: #E63946;
 
-  /* FDR palette (official FPL values) */
+  /* FDR palette (official FPL values) — fixtures and difficulty cells only */
   --color-fdr-1: #375523;
   --color-fdr-2: #01FC7A;
   --color-fdr-3: #E7E7E7;
@@ -32,61 +52,80 @@
   /* Font bindings */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-barlow-condensed), ui-sans-serif, system-ui, sans-serif;
+
+  /* Fluid display size for page titles — clamp() so it never needs a breakpoint */
+  --text-display: clamp(1.875rem, 1.45rem + 1.7vw, 2.5rem);
+  --text-display--line-height: 1.1;
 }
 
-/* ---------------------------------------------------------------------------
-   shadcn/ui semantic tokens — Slate base.
-   Brand roles are mapped onto shadcn's semantic names so UI primitives inherit
-   the DoctorFPL palette automatically. Slate grays are kept for the neutral
-   roles. Pink is deliberately NOT mapped (detail colour, not a semantic role).
-   --------------------------------------------------------------------------- */
+/* ===========================================================================
+   LAYER 2 — SEMANTIC
+   Every value derives from a primitive; no literals below this line.
+   These names are the ones components should reach for.
+   =========================================================================== */
 :root {
+  /* LAYER 3 — COMPONENT TOKENS
+     Added on demand only. These two are shared by the header, footer and the
+     page container, so they earn their place; do not pre-invent more. */
+  --header-height: 3.5rem;
+  --content-max: 72rem;
+  /* Small-screen breathing room for centred overlays (dialog, sheet). */
+  --dialog-inset: 2rem;
+  /* Auth card width (sign-in, sign-up). */
+  --auth-card-width: 30rem;
+
   --radius: 0.625rem;
 
-  --background: #FFFFFF;
-  --foreground: #0B1E42;
+  /* Surfaces */
+  --background: var(--color-white);
+  --foreground: var(--color-navy);
+  --card: var(--color-white);
+  --card-foreground: var(--color-navy);
+  --popover: var(--color-white);
+  --popover-foreground: var(--color-navy);
 
-  --card: #FFFFFF;
-  --card-foreground: #0B1E42;
+  /* Brand roles */
+  --primary: var(--color-navy);
+  --primary-foreground: var(--color-slate-50);
+  --secondary: var(--color-slate-100);
+  --secondary-foreground: var(--color-slate-900);
 
-  --popover: #FFFFFF;
-  --popover-foreground: #0B1E42;
+  /* Neutral chrome. NOTE: --accent is shadcn's subtle HOVER SURFACE, not our
+     brand accent. Sky is deliberately not mapped here, or every dropdown and
+     hover state would turn blue. */
+  --muted: var(--color-slate-100);
+  --muted-foreground: var(--color-slate-500);
+  --accent: var(--color-slate-100);
+  --accent-foreground: var(--color-slate-900);
 
-  --primary: #0B1E42;
-  --primary-foreground: #F8FAFC;
+  --destructive: var(--color-danger);
+  --destructive-foreground: var(--color-white);
 
-  --secondary: #F1F5F9;
-  --secondary-foreground: #0F172A;
+  --border: var(--color-slate-200);
+  /* Inputs use slate-300, not slate-200: a field the user must find should be
+     more visible than a decorative divider. */
+  --input: var(--color-slate-300);
+  /* Focus rings sit on white in v1, where plain sky is 2.77:1 and misses the
+     3:1 non-text minimum. The darker stop clears it. */
+  --ring: var(--color-sky-strong);
 
-  --muted: #F1F5F9;
-  --muted-foreground: #64748B;
+  --chart-1: var(--color-navy);
+  --chart-2: var(--color-sky);
+  --chart-3: var(--color-slate-500);
+  --chart-4: var(--color-pink);
+  --chart-5: var(--color-danger);
 
-  --accent: #F1F5F9;
-  --accent-foreground: #0F172A;
-
-  --destructive: #E63946;
-  --destructive-foreground: #FFFFFF;
-
-  --border: #E2E8F0;
-  --input: #E2E8F0;
-  --ring: #0EA5E9;
-
-  --chart-1: #0B1E42;
-  --chart-2: #0EA5E9;
-  --chart-3: #64748B;
-  --chart-4: #F472B6;
-  --chart-5: #E63946;
-
-  --sidebar: #0B1E42;
-  --sidebar-foreground: #F8FAFC;
-  --sidebar-primary: #0EA5E9;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #1E293B;
-  --sidebar-accent-foreground: #F8FAFC;
-  --sidebar-border: #1E293B;
-  --sidebar-ring: #0EA5E9;
+  --sidebar: var(--color-navy);
+  --sidebar-foreground: var(--color-slate-50);
+  --sidebar-primary: var(--color-sky);
+  --sidebar-primary-foreground: var(--color-white);
+  --sidebar-accent: var(--color-slate-700);
+  --sidebar-accent-foreground: var(--color-slate-50);
+  --sidebar-border: var(--color-slate-700);
+  --sidebar-ring: var(--color-sky);
 }
 
+/* Expose the semantic layer as Tailwind utilities (bg-background, text-muted-foreground…) */
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -131,27 +170,64 @@
   * {
     @apply border-border outline-ring/50;
   }
-  html {
-    scroll-behavior: smooth;
-  }
+
   body {
-    background-color: #FFFFFF;
-    color: var(--color-navy);
+    background-color: var(--background);
+    color: var(--foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  h1, h2, h3, h4, h5, h6 {
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     font-family: var(--font-heading);
     font-weight: 700;
     letter-spacing: -0.01em;
   }
+
+  /* Numbers must align in columns — stat tables, prices, ranks, points.
+     Proportional digits make a numeric column unreadable. */
+  th,
+  td,
+  time,
+  output {
+    font-variant-numeric: tabular-nums;
+  }
+
   ::selection {
     background-color: var(--color-navy);
-    color: #FFFFFF;
+    color: var(--color-white);
   }
+
   :focus-visible {
-    outline: 2px solid var(--color-sky);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+}
+
+/* Honour the user's motion preference: every transition and animation is
+   neutralised, including the smooth scroll. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
   }
 }

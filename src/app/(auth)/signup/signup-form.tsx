@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
+
+const MIN_PASSWORD_LENGTH = 8;
 
 function friendlySignUpError(status: number, message?: string) {
   if (status === 422) {
@@ -22,22 +25,29 @@ function friendlySignUpError(status: number, message?: string) {
 
 export function SignUpForm() {
   const router = useRouter();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Mirrors the fields' own required/minLength rules, so the button never
+  // blocks a submission the browser would have accepted.
+  const canSubmit =
+    name.trim().length > 0 &&
+    email.trim().length > 0 &&
+    password.length >= MIN_PASSWORD_LENGTH;
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canSubmit || pending) return;
+
     setError(null);
     setPending(true);
 
-    const form = new FormData(event.currentTarget);
-    const name = String(form.get("name") ?? "").trim();
-    const email = String(form.get("email") ?? "").trim().toLowerCase();
-    const password = String(form.get("password") ?? "");
-
     const { error: signUpError } = await authClient.signUp.email({
-      name,
-      email,
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
       password,
     });
 
@@ -53,8 +63,14 @@ export function SignUpForm() {
     router.refresh();
   }
 
+  const passwordHint =
+    password.length > 0 && password.length < MIN_PASSWORD_LENGTH
+      ? `At least ${MIN_PASSWORD_LENGTH} characters.`
+      : null;
+
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    // gap-6 (24px) between field groups against gap-2 (8px) inside each group.
+    <form onSubmit={onSubmit} className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <Label htmlFor="signup-name">Name</Label>
         <Input
@@ -64,6 +80,8 @@ export function SignUpForm() {
           required
           autoComplete="name"
           placeholder="Your name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
         />
       </div>
 
@@ -76,6 +94,8 @@ export function SignUpForm() {
           required
           autoComplete="email"
           placeholder="you@example.com"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
         />
       </div>
 
@@ -86,10 +106,17 @@ export function SignUpForm() {
           name="password"
           type="password"
           required
-          minLength={8}
+          minLength={MIN_PASSWORD_LENGTH}
           autoComplete="new-password"
           placeholder="At least 8 characters"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
         />
+        {/* Shown only while the typed password is too short - the disabled
+            button alone does not say why it is disabled. */}
+        {passwordHint ? (
+          <p className="text-xs text-muted-foreground">{passwordHint}</p>
+        ) : null}
       </div>
 
       {error ? (
@@ -101,9 +128,21 @@ export function SignUpForm() {
         </p>
       ) : null}
 
-      <Button type="submit" disabled={pending} className="w-full">
-        {pending ? "Creating your account…" : "Create account"}
-      </Button>
+      <div
+        className={cn(
+          "w-full",
+          (!canSubmit || pending) && "cursor-not-allowed"
+        )}
+      >
+        <Button
+          type="submit"
+          size="lg"
+          disabled={!canSubmit || pending}
+          className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
+        >
+          {pending ? "Creating your account…" : "Create account"}
+        </Button>
+      </div>
     </form>
   );
 }

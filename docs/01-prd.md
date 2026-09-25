@@ -342,34 +342,13 @@ Standard Bot API. Redis used as the notification queue. Must handle blocked/dele
 
 ### 7.1 Brand palette & design tokens
 
-**Brand palette (light theme, white background):**
+The palette, the token architecture, the typography rules and the enforcement mechanism all live in **`docs/02d-design-tokens.md`**, which owns the visual contract. The short version:
 
-| Role | Color | Hex | Use |
-|---|---|---|---|
-| Primary | **Navy** | `#0B1E42` | Header, headings, primary text, structure |
-| Accent | **Sky** | `#0EA5E9` | CTAs, links, active states |
-| Detail | **Pink** | `#F472B6` | Subtle highlights and badges only |
-| Danger | **Red** | `#E63946` | Errors, injuries, destructive states |
-| Background | **White** | `#FFFFFF` | Page background |
+- **Navy `#0B1E42`** primary · **Sky `#0EA5E9`** the single accent · **Pink `#F472B6`** detail only · **Red `#E63946`** danger · **White** page background.
+- **Quiet chrome, loud data.** Only navy, white, the neutral ramp and sky appear in interface chrome. The FDR ramp and the player-status scale are **data** — reserved for player and fixture facts, never decoration or emphasis.
+- Player status and FDR values are tabulated in 02d. The share-card greens (`#1A9A56` / `#21B366`) are scoped to the share image (`docs/02c-player-card.md`) and are **not** brand tokens.
 
-> **Burnt Orange `#F25C05` is retired as a brand color.** It survives only as `#FF9E2C` inside the player-status palette below.
-
-**Player status colors (FPL-aligned — used only on player cards and the pitch):**
-
-| Status | Hex |
-|---|---|
-| Available | `#00FF87` |
-| 75% chance | `#FFE65A` |
-| 50% chance | `#FF9E2C` |
-| 25% chance | `#FF1751` |
-| Injured / Suspended | `#E63946` |
-
-**FDR palette:** fixed official FPL values — see F3 above.
-
-**Not brand tokens:** the share-card greens (`#1A9A56` / `#21B366`) are scoped to the share image only (see `docs/02c-player-card.md`).
-
-**Deferred:** shadcn/ui semantic tokens (`--background`, `--primary`, `--foreground`, …) arrive when shadcn/ui is installed; semantic success/warning/info tokens and dark mode are out of scope.
-
+`npm run check:tokens` fails the build on any hardcoded colour or size outside the primitive layer.
 ---
 
 ## 8. SEO & Performance Requirements

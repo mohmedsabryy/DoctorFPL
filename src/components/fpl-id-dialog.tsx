@@ -18,7 +18,7 @@ export function FplIdDialog() {
 
   return (
     <Dialog>
-      <DialogTrigger className="text-sm text-sky underline underline-offset-2 hover:no-underline">
+      <DialogTrigger className="text-sm text-sky-strong underline underline-offset-2 hover:no-underline">
         How do I find this?
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">

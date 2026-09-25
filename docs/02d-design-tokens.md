@@ -1,0 +1,198 @@
+# 02d — Design Tokens & Visual System
+
+> **Status:** Session 8A. Owns the visual contract for the whole site. The palette
+> previously lived in PRD §7.1; that section now points here, so there is one
+> source of truth for colour, type and spacing.
+
+---
+
+## 1. The governing rule
+
+> **Quiet chrome, loud data.**
+
+The FDR ramp, the five player-status colours and the pink detail colour put
+**eleven saturated values** on screen in normal use. If the interface chrome is
+also colourful, the data stops reading — every difficulty cell competes with the
+header. So:
+
+- **Chrome uses only navy, white, the neutral ramp and sky.** Nothing else.
+- **Every other colour on screen is data.** Status and FDR colours are reserved
+  for player and fixture facts, never for decoration, branding or emphasis.
+- Sky is **the single accent** — links, focus, active. If two things on a page
+  are both "the accent", neither is.
+
+A search of the design database recommended a *"Vibrant & Block-based"* style
+(bold, playful, duotone, aimed at gaming and entertainment). It was rejected for
+exactly the reason above: it treats colour as decoration, and on this product
+colour is information. The database's own second-tier results (*Data-Dense
+Dashboard*, *Swiss Modernism 2.0*) both agree with the rule above, including the
+"single accent colour" constraint.
+
+## 2. Where the tokens live
+
+| Layer | File | Contains | Rule |
+|---|---|---|---|
+| 1 · Primitives | `src/app/globals.css` → `@theme static` | the raw palette, neutral ramp, status/FDR scales, font bindings | **The only place in the codebase where a colour literal is allowed.** |
+| 2 · Semantic | `src/app/globals.css` → `:root` (+ `@theme inline`) | `--background`, `--foreground`, `--muted`, `--border`, `--ring`… | Every value is `var(--primitive)`. No literals. |
+| 3 · Component | `src/app/globals.css` → `:root` | `--header-height`, `--content-max`, `--dialog-inset`, `--auth-card-width` | **Added on demand only.** Four exist; do not pre-invent a component token. |
+
+`@theme static` is deliberate: Tailwind v4 tree-shakes unused `@theme` variables
+out of the compiled CSS, which would silently drop tokens that are only read from
+raw CSS, inline styles, or the Satori/OG image renderer.
+
+## 3. Primitives
+
+**Brand**
+
+| Token | Value | Role |
+|---|---|---|
+| `--color-navy` | `#0B1E42` | Header surface, primary text, primary buttons |
+| `--color-sky` | `#0EA5E9` | Accent **fills, borders, and text on navy** |
+| `--color-sky-strong` | `#0369A1` | Accent **text on light surfaces**, and focus rings |
+| `--color-pink` | `#F472B6` | Detail only — subtle highlights and badges |
+| `--color-danger` | `#E63946` | Errors, destructive actions, injuries |
+| `--color-white` | `#FFFFFF` | Page background |
+
+> **Two stops, one hue — and the reason is measured, not aesthetic.** Plain sky on
+> white is **2.77:1**, far below the 4.5:1 body-text floor; it also misses the 3:1
+> minimum for a focus indicator. It is correct as a fill and as text on navy
+> (5.93:1). So: **`sky` for fills, borders and dark surfaces; `sky-strong` for
+> text and focus rings on light surfaces.** See §7 for the full audit.
+
+**Neutral ramp** — chrome only, never data: `slate-50 #F8FAFC`, `slate-100
+#F1F5F9`, `slate-200 #E2E8F0`, `slate-300 #CBD5E1`, `slate-500 #64748B`,
+`slate-700 #334155`, `slate-900 #0F172A`.
+
+**Player status** (FPL-aligned — player cards and the pitch only): available
+`#00FF87`, 75% `#FFE65A`, 50% `#FF9E2C`, 25% `#FF1751`, injured/suspended `#E63946`.
+
+**FDR** (official FPL values — fixtures and difficulty cells only): 1 `#375523`,
+2 `#01FC7A`, 3 `#E7E7E7`, 4 `#FF1751`, 5 `#80072D`.
+
+**Text on FDR cells** — chosen by measurement, not by eye. The foreground is
+white on 1/4/5 and navy on 2/3, because those are each cell's best available
+pairing:
+
+| Cell | white | navy | shipped |
+|---|---|---|---|
+| FDR-1 `#375523` | 8.45:1 | 1.94:1 | **white** |
+| FDR-2 `#01FC7A` | 1.38:1 | 11.89:1 | **navy** |
+| FDR-3 `#E7E7E7` | 1.24:1 | 13.28:1 | **navy** |
+| FDR-4 `#FF1751` | 3.82:1 | 4.30:1 | **white** ⚠️ |
+| FDR-5 `#80072D` | 10.57:1 | 1.55:1 | **white** |
+
+> ⚠️ **FDR-4 is the one value in the palette that cannot reach 4.5:1 with any
+> in-palette foreground** — its best pairing (white) measures 3.82:1. The colours
+> are mandated official FPL values, so the palette cannot change to suit us. The
+> mitigation is that **the opponent code always carries the cell's meaning**, so
+> difficulty is never communicated by colour alone; the colour is a secondary
+> cue. Revisit if FDR-4 ever needs to carry text on its own.
+
+> **Burnt orange `#F25C05` is retired as a brand colour.** It survives only as
+> `#FF9E2C` inside the player-status scale.
+>
+> **Share-card greens `#1A9A56` / `#21B366` are not brand tokens** — they are
+> scoped to the share image (`docs/02c-player-card.md`).
+
+## 4. Typography
+
+| Role | Family | Weights | Notes |
+|---|---|---|---|
+| Display & headings | **Barlow Condensed** | 400–800 | Condensed fits long player and team names, and carries large numerals. |
+| Body & UI | **Inter** | 400–700 | Self-hosted via `next/font/google`. Zero runtime font requests. |
+
+Two families, no third. IBM Plex Sans Arabic joins with the `[locale]` work.
+
+**`tabular-nums` is mandatory in every numeric context** — stat columns, prices,
+ranks, points, FDR tables. Proportional digits make a column of numbers
+unscannable; this is not a preference. Use the Tailwind `tabular-nums` utility.
+
+Headings use tight tracking (`tracking-tight`) and are set in `.font-heading`.
+Body text is capped at roughly **70–75 characters** per line via the reading
+container, never full-bleed prose at desktop widths.
+
+## 5. Spacing, radius, geometry
+
+Spacing follows Tailwind's 4px-based scale; there is no custom scale. Structure is
+**CSS Grid** for layout and **Flexbox** for component alignment. The desktop grid
+is 12 columns inside `--content-max: 72rem`. Auth and settings screens use a
+narrower reading measure rather than the full grid.
+
+## 6. Motion
+
+- UI feedback transitions: **150–300ms**, `ease-out` on entry.
+- Hover on interactive elements must not shift layout (`color`/`border`/`opacity`,
+  not `scale`).
+- `prefers-reduced-motion: reduce` is honoured globally in `globals.css` — every
+  transition and animation is neutralised for users who ask for that.
+
+## 7. Accessibility requirements
+
+| Requirement | Standard |
+|---|---|
+| Body text contrast | **≥ 4.5:1** — measured, not eyeballed |
+| Large text (≥ 24px) | ≥ 3:1 |
+| Non-text UI (focus rings, icons) | ≥ 3:1 |
+| Focus visibility | 2px ring with a 2px offset, on every interactive element |
+| Colour as sole indicator | Never — status and FDR always carry a label or a value alongside the colour |
+| Interactive elements | Reachable and operable by keyboard |
+| Images | Meaningful `alt`; decorative images use `alt=""` |
+
+**Measured audit of the pairs we actually ship** (WCAG AA):
+
+| Pair | Ratio | Verdict |
+|---|---|---|
+| navy on white | 16.42:1 | pass |
+| white on navy | 16.42:1 | pass |
+| slate-500 (muted) on white | 4.76:1 | pass |
+| **sky on white** | **2.77:1** | **fail — never use for text** |
+| sky-strong on white | 5.93:1 | pass |
+| **sky-strong on navy** | **2.88:1** | **fail — never use on navy** |
+| sky on navy (icon / accent) | 5.93:1 | pass |
+| white/70 on navy | 8.60:1 | pass |
+| white/60 on navy | 6.62:1 | pass |
+
+Two consequences worth stating plainly:
+
+1. **Links on white use `sky-strong`**, not sky. This was caught by measuring, not
+   by eye: the palette predates the token work and had never been checked.
+2. The same correction was applied to the **transactional emails**, where the CTA
+   button was a sky fill carrying white text (2.77:1) and the fallback link was
+   sky on white. Email is exempt from the *token* rule, not from accessibility.
+
+Neutral `#64748B` on white measures 4.76:1, which is why muted text uses
+`slate-500` and not a lighter grey — it is only 0.26 above the floor, so do not
+reach for `slate-400` for anything that carries meaning.
+
+## 8. RTL provision
+
+The site ships bilingual EN/AR. RTL itself arrives with the `[locale]` session,
+but **layout is written RTL-safe from now on** using CSS logical properties —
+`ms-*`/`me-*`, `ps-*`/`pe-*`, `text-start`/`text-end`, `start-*`/`end-*` — so
+switching direction is a flip, not a redesign. Physical directions (`ml-*`,
+`text-left`) are avoided in new code.
+
+## 9. Enforcement
+
+`npm run check:tokens` scans `src/` for hardcoded colour and size values and
+**exits non-zero on any violation**. It runs as part of every gate.
+
+Two exemptions, both deliberate and both documented in the script itself:
+
+1. **`src/app/globals.css`** — it is the primitive layer; literals belong there.
+2. **`src/lib/email-templates.ts`** — HTML email cannot rely on CSS custom
+   properties. Many clients strip `<style>` and most do not support `var()`, so
+   transactional email must carry literal values and pixel padding. The reason
+   the token rule exists — one source of truth for a live stylesheet — does not
+   apply where the stylesheet may not exist.
+
+The script is **our own copy in `scripts/`**, not the design-tooling version in
+`.agents/`, because `.agents/` is gitignored: a verification step that only works
+on one machine is not a verification step.
+
+## 10. Out of scope here
+
+Dark mode (the PRD specifies a white background) · the logo/wordmark beyond a
+typographic treatment · the `[locale]` segment and Arabic typeface · the share
+image's Satori constraints (see `docs/02c-player-card.md`) · FDR/status
+*semantics*, which are defined per feature in the PRD.

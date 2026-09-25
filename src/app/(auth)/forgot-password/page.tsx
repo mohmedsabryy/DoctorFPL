@@ -22,7 +22,7 @@ export default function ForgotPasswordPage() {
 
       <p className="text-sm text-muted-foreground">
         Remembered it?{" "}
-        <Link href="/signin" className="text-sky underline underline-offset-2">
+        <Link href="/signin" className="text-sky-strong underline underline-offset-2">
           Back to sign in
         </Link>
       </p>

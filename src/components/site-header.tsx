@@ -1,14 +1,24 @@
 import Link from "next/link";
 import { signOutAction } from "@/actions/auth";
+import { Container } from "@/components/container";
 import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/session";
 
-export async function SiteHeader() {
-  const session = await getSession();
+/**
+ * `minimal` renders the wordmark alone — used on the auth routes, where the
+ * account actions would only ever point at the page you are already on.
+ */
+export async function SiteHeader({
+  variant = "full",
+}: {
+  variant?: "full" | "minimal";
+}) {
+  const minimal = variant === "minimal";
+  const session = minimal ? null : await getSession();
 
   return (
-    <header className="border-b border-border bg-background">
-      <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4">
+    <header className="sticky top-0 z-40 border-b border-border bg-background">
+      <Container className="flex h-[var(--header-height)] items-center justify-between gap-4">
         <Link
           href="/"
           className="font-heading text-xl font-extrabold tracking-tight text-navy"
@@ -16,36 +26,38 @@ export async function SiteHeader() {
           DoctorFPL
         </Link>
 
-        <nav className="flex items-center gap-3 text-sm">
-          {session ? (
-            <>
-              <Link
-                href="/settings"
-                className="hidden text-muted-foreground underline-offset-4 hover:underline sm:inline"
-              >
-                {session.user.name}
-              </Link>
-              <form action={signOutAction}>
-                <Button type="submit" variant="outline" size="sm">
-                  Sign out
+        {minimal ? null : (
+          <nav className="flex items-center gap-3 text-sm">
+            {session ? (
+              <>
+                <Link
+                  href="/settings"
+                  className="hidden text-muted-foreground underline-offset-4 hover:underline sm:inline"
+                >
+                  {session.user.name}
+                </Link>
+                <form action={signOutAction}>
+                  <Button type="submit" variant="outline" size="sm">
+                    Sign out
+                  </Button>
+                </form>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/signin"
+                  className="text-navy underline-offset-4 hover:underline"
+                >
+                  Sign in
+                </Link>
+                <Button asChild size="sm">
+                  <Link href="/signup">Create account</Link>
                 </Button>
-              </form>
-            </>
-          ) : (
-            <>
-              <Link
-                href="/signin"
-                className="text-navy underline-offset-4 hover:underline"
-              >
-                Sign in
-              </Link>
-              <Button asChild size="sm">
-                <Link href="/signup">Create account</Link>
-              </Button>
-            </>
-          )}
-        </nav>
-      </div>
+              </>
+            )}
+          </nav>
+        )}
+      </Container>
     </header>
   );
 }

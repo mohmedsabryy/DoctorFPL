@@ -268,7 +268,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
                           alt=""
                           width={20}
                           height={15}
-                          className="h-[15px] w-5 rounded-[2px] object-cover"
+                          className="h-4 w-5 rounded-xs object-cover"
                           unoptimized
                         />
                       ) : null}
