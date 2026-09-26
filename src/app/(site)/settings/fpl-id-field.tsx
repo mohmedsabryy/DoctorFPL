@@ -21,6 +21,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { FplManagerSummary } from "@/lib/fpl-api";
+import { toastSuccess } from "@/lib/toast";
 
 type Mode = "view" | "editing";
 
@@ -95,6 +96,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
       return;
     }
 
+    toastSuccess("fpl-link", "Manager ID linked.");
     setSavedId(managerId);
     setMode("view");
     setConfirmingUnlink(false);
@@ -112,6 +114,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
       return;
     }
 
+    toastSuccess("fpl-unlink", "Manager ID removed.");
     setSavedId(null);
     setConfirmingUnlink(false);
     setMode("editing");
@@ -134,11 +137,12 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
             <Button
               type="button"
               variant="destructive"
+              loading={busy}
               size="sm"
               disabled={busy}
               onClick={onUnlink}
             >
-              {busy ? "Removing…" : "Yes, remove"}
+              Yes, remove
             </Button>
             <Button
               type="button"
@@ -214,8 +218,8 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
         ) : null}
 
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={modalLocked} className="w-fit">
-            {modalLocked ? "Checking…" : "Check and link"}
+          <Button type="submit" loading={modalLocked} className="w-fit">
+            Check and link
           </Button>
 
           {savedId !== null ? (

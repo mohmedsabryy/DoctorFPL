@@ -137,10 +137,11 @@ export function SignUpForm() {
         <Button
           type="submit"
           size="lg"
-          disabled={!canSubmit || pending}
+          loading={pending}
+          disabled={!canSubmit}
           className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
         >
-          {pending ? "Creating your account…" : "Create account"}
+          Create account
         </Button>
       </div>
     </form>

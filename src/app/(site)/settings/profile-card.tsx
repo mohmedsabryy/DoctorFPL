@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/user-avatar";
+import { toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 const MAX_NAME_LENGTH = 60;
@@ -21,9 +22,7 @@ export function ProfileCard({
 }) {
   const [value, setValue] = useState(name);
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<
-    { kind: "ok" | "error"; text: string } | null
-  >(null);
+  const [error, setError] = useState<string | null>(null);
 
   const trimmed = value.trim();
   // Only enable Save when something would actually change - a button that is
@@ -35,16 +34,19 @@ export function ProfileCard({
     event.preventDefault();
     if (!canSave || pending) return;
 
-    setMessage(null);
+    setError(null);
     setPending(true);
     const result = await updateProfileAction(trimmed);
     setPending(false);
 
-    setMessage(
-      result.ok
-        ? { kind: "ok", text: "Saved." }
-        : { kind: "error", text: result.error }
-    );
+    if (result.ok) {
+      // An action outcome, so it goes to a toast - there is no field it could
+      // sit beside. Validation failures stay inline below.
+      toastSuccess("profile-name", "Display name updated.");
+      return;
+    }
+
+    setError(result.error);
   }
 
   return (
@@ -64,7 +66,7 @@ export function ProfileCard({
             value={value}
             onChange={(event) => {
               setValue(event.target.value);
-              setMessage(null);
+              setError(null);
             }}
           />
         </div>
@@ -78,15 +80,9 @@ export function ProfileCard({
           </p>
         </div>
 
-        {message ? (
-          <p
-            role={message.kind === "error" ? "alert" : "status"}
-            className={cn(
-              "text-sm",
-              message.kind === "error" ? "text-danger" : "text-navy"
-            )}
-          >
-            {message.text}
+        {error ? (
+          <p role="alert" className="text-sm text-danger">
+            {error}
           </p>
         ) : null}
 
@@ -99,10 +95,11 @@ export function ProfileCard({
           <Button
             type="submit"
             size="lg"
-            disabled={!canSave || pending}
+            loading={pending}
+            disabled={!canSave}
             className="w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0 sm:w-fit"
           >
-            {pending ? "Saving…" : "Save changes"}
+            Save changes
           </Button>
         </div>
       </form>

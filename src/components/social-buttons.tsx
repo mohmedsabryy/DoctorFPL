@@ -47,10 +47,11 @@ export function SocialButtons({
           variant="outline"
           size="lg"
           className="w-full"
+          loading={pending === provider}
           disabled={pending !== null}
           onClick={() => start(provider)}
         >
-          {pending === provider ? "Redirecting…" : PROVIDER_LABELS[provider]}
+          PROVIDER_LABELS[provider]
         </Button>
       ))}
 
