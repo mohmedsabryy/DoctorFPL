@@ -133,7 +133,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
             <p className="text-sm text-navy">Remove your Manager ID?</p>
             <Button
               type="button"
-              variant="outline"
+              variant="destructive"
               size="sm"
               disabled={busy}
               onClick={onUnlink}
@@ -152,9 +152,10 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
           </div>
         ) : (
           <div className="flex flex-wrap gap-3">
+            {/* The primary action on this card, so it takes the site's action
+                colour rather than the outline weight it had as a secondary. */}
             <Button
               type="button"
-              variant="outline"
               size="sm"
               onClick={() => {
                 setInlineError(null);
@@ -163,10 +164,14 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
             >
               Update FPL ID
             </Button>
+            {/* Red, but outlined: "Unlink" only opens the confirmation, so it
+                warns without carrying the weight of the action that follows.
+                The filled red is reserved for "Yes, remove". */}
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
+              className="border-danger/40 text-danger hover:bg-danger/5 hover:text-danger"
               onClick={() => setConfirmingUnlink(true)}
             >
               Unlink

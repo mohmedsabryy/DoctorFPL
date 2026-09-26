@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
@@ -35,35 +36,55 @@ export function LinkedAccounts({ linked }: { linked: string[] }) {
   }
 
   return (
+    // Rows are separated by hairlines rather than each carrying its own box:
+    // the section is already a bordered card, and a border inside a border
+    // inside a border reads as noise.
     <div className="flex flex-col gap-3">
-      {PROVIDERS.map((provider) => {
-        const isLinked = linked.includes(provider.id);
-        return (
-          <div
-            key={provider.id}
-            className="flex items-center justify-between gap-4 rounded-md border border-border px-4 py-3"
-          >
-            <div>
-              <p className="text-sm font-medium text-navy">{provider.label}</p>
-              <p className="text-xs text-muted-foreground">
-                {isLinked ? "Connected" : "Not connected"}
-              </p>
-            </div>
+      <div className="divide-y divide-border">
+        {PROVIDERS.map((provider) => {
+          const isLinked = linked.includes(provider.id);
+          return (
+            <div
+              key={provider.id}
+              className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"
+            >
+              <div>
+                <p className="text-sm font-medium text-navy">{provider.label}</p>
+                {/* The icon carries the state as well as the colour does, so the
+                    two states differ by more than hue. Sky-strong rather than a
+                    green: the status palette is reserved for FPL player facts. */}
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  {isLinked ? (
+                    <>
+                      <Check
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 text-sky-strong"
+                        strokeWidth={3}
+                      />
+                      <span className="text-navy">Connected</span>
+                    </>
+                  ) : (
+                    "Not connected"
+                  )}
+                </p>
+              </div>
 
-            {isLinked ? null : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={pending !== null}
-                onClick={() => connect(provider.id)}
-              >
-                {pending === provider.id ? "Redirecting…" : `Connect ${provider.label}`}
-              </Button>
-            )}
-          </div>
-        );
-      })}
+              {isLinked ? null : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending !== null}
+                  onClick={() => connect(provider.id)}
+                >
+                  {pending === provider.id
+                    ? "Redirecting…"
+                    : `Connect ${provider.label}`}
+                </Button>
+              )}
+            </div>
+          );
+        })}
+      </div>
 
       {error ? (
         <p

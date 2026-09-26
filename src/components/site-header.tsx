@@ -2,6 +2,7 @@ import Link from "next/link";
 import { signOutAction } from "@/actions/auth";
 import { Container } from "@/components/container";
 import { Button } from "@/components/ui/button";
+import { UserAvatar } from "@/components/user-avatar";
 import { getSession } from "@/lib/session";
 
 /**
@@ -32,9 +33,14 @@ export async function SiteHeader({
               <>
                 <Link
                   href="/settings"
-                  className="hidden text-muted-foreground underline-offset-4 hover:underline sm:inline"
+                  className="flex items-center gap-2 text-muted-foreground underline-offset-4 hover:underline"
                 >
-                  {session.user.name}
+                  <UserAvatar
+                    image={session.user.image ?? null}
+                    name={session.user.name}
+                    email={session.user.email}
+                  />
+                  <span className="hidden sm:inline">{session.user.name}</span>
                 </Link>
                 <form action={signOutAction}>
                   <Button type="submit" variant="outline" size="sm">

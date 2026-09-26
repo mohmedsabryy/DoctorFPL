@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { FplIdField } from "./fpl-id-field";
 import { LinkedAccounts } from "./linked-accounts";
+import { ProfileCard } from "./profile-card";
 
 export const metadata = {
   title: "Settings — DoctorFPL",
@@ -28,6 +29,12 @@ function linkFailureMessage(
   }
 }
 
+/**
+ * Settings is a section page, not an auth moment: independent tasks on a page
+ * reached from the header while browsing, so it uses the site layout at a
+ * readable width and applies the card surface per section rather than centring
+ * one narrow card the way /signin does.
+ */
 export default async function SettingsPage({
   searchParams,
 }: {
@@ -54,56 +61,76 @@ export default async function SettingsPage({
   });
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-col gap-8 px-4 py-16">
-      <h1 className="font-heading text-3xl font-extrabold tracking-tight text-navy">
+    <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6 sm:py-12">
+      <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
         Settings
       </h1>
 
-      <section className="flex flex-col gap-1">
-        <h2 className="font-heading text-lg font-bold text-navy">Account</h2>
-        <p className="text-sm text-muted-foreground">
-          {user.name} · {user.email}
-        </p>
-      </section>
+      <div className="mt-8 flex flex-col gap-6">
+        {/* Profile replaces the old read-only "Account" card: it shows the same
+            two fields, but the name is editable and the email explains why it is
+            not. Keeping both would have duplicated the same information twice on
+            one screen. */}
+        <section className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
+          <h2 className="font-heading text-lg font-bold text-navy">Profile</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            How your name appears across DoctorFPL.
+          </p>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-heading text-lg font-bold text-navy">
-          FPL Manager ID
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Used to import your real squad into the Team Planner. We check the ID
-          with the FPL site before saving it.
-        </p>
-
-        <FplIdField initialValue={user.fplManagerId ?? null} />
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="font-heading text-lg font-bold text-navy">
-          Connected accounts
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Sign in with any connected account. We never link a new sign-in
-          automatically, so connecting one here is the only way it happens.
-        </p>
-
-        {failureMessage ? (
-          <div
-            role="alert"
-            className="flex flex-col gap-2 rounded-md border border-danger/40 bg-danger/5 px-4 py-3"
-          >
-            <p className="text-sm text-danger">{failureMessage}</p>
-            <Link
-              href="/settings"
-              className="w-fit text-xs text-danger underline underline-offset-2"
-            >
-              Dismiss
-            </Link>
+          <div className="mt-6">
+            <ProfileCard
+              name={user.name}
+              email={user.email}
+              image={user.image ?? null}
+            />
           </div>
-        ) : null}
+        </section>
 
-        <LinkedAccounts linked={accounts.map((account) => account.providerId)} />
-      </section>
-    </main>
+        <section className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
+          <h2 className="font-heading text-lg font-bold text-navy">
+            FPL Manager ID
+          </h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Used to import your real squad into the Team Planner. We check the ID
+            with the FPL site before saving it.
+          </p>
+
+          <div className="mt-6">
+            <FplIdField initialValue={user.fplManagerId ?? null} />
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
+          <h2 className="font-heading text-lg font-bold text-navy">
+            Connected accounts
+          </h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Sign in with any connected account. We never link a new sign-in
+            automatically, so connecting one here is the only way it happens.
+          </p>
+
+          {failureMessage ? (
+            <div
+              role="alert"
+              className="mt-6 flex flex-col gap-2 rounded-md border border-danger/40 bg-danger/5 px-4 py-3"
+            >
+              <p className="text-sm text-danger">{failureMessage}</p>
+              <Link
+                href="/settings"
+                className="w-fit text-xs text-danger underline underline-offset-2"
+              >
+                Dismiss
+              </Link>
+            </div>
+          ) : null}
+
+          <div className="mt-6">
+            <LinkedAccounts
+              linked={accounts.map((account) => account.providerId)}
+            />
+          </div>
+        </section>
+      </div>
+    </div>
   );
 }
