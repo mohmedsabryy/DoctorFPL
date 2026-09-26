@@ -33,6 +33,11 @@ const EXEMPTIONS: { file: string; reason: string }[] = [
     reason:
       "HTML email cannot use CSS custom properties: many clients strip <style> and most do not support var(). The token rule exists to keep one source of truth for a live stylesheet, which does not apply where the stylesheet may not exist.",
   },
+  {
+    file: "src/components/brand-icons.tsx",
+    reason:
+      "Third-party brand marks whose colours are fixed by their owners' guidelines. Google's four-colour G and Meta's blue f must not be recoloured, so they cannot be tokenised — mapping them to our palette is precisely the thing the guidelines forbid. The file contains nothing but those marks.",
+  },
 ];
 
 type Pattern = { name: string; regex: RegExp; hint: string };

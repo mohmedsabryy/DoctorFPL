@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FacebookMark, GoogleMark } from "@/components/brand-icons";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
@@ -51,7 +52,12 @@ export function SocialButtons({
           disabled={pending !== null}
           onClick={() => start(provider)}
         >
-          PROVIDER_LABELS[provider]
+          {provider === "google" ? (
+            <GoogleMark className="size-5" />
+          ) : (
+            <FacebookMark className="size-5" />
+          )}
+          {PROVIDER_LABELS[provider]}
         </Button>
       ))}
 
