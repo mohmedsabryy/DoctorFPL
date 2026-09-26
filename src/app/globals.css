@@ -59,6 +59,51 @@
 }
 
 /* ===========================================================================
+   AD SLOT SIZES — component tokens
+   The placement map in docs/02a-data-model.md §6 fixes every slot's
+   dimensions. They are tokens for two reasons: they live next to the rest of
+   the visual contract instead of being scattered through page files, and our
+   own rule forbids the px literals that would otherwise be written inline in
+   `h-[90px]`. A slot that reserves its space is the whole defence against ads
+   wrecking CLS.
+   =========================================================================== */
+@theme static {
+  --ad-billboard-w: 60.625rem; /* 970px */
+  --ad-billboard-h: 15.625rem; /* 250px */
+
+  --ad-leaderboard-w: 45.5rem; /* 728px */
+  --ad-leaderboard-h: 5.625rem; /* 90px */
+
+  --ad-large-leaderboard-w: 60.625rem; /* 970px */
+  --ad-large-leaderboard-h: 5.625rem; /* 90px */
+
+  --ad-half-page-w: 18.75rem; /* 300px */
+  --ad-half-page-h: 37.5rem; /* 600px */
+
+  --ad-rectangle-w: 18.75rem; /* 300px */
+  --ad-rectangle-h: 15.625rem; /* 250px */
+
+  --ad-mobile-large-w: 20rem; /* 320px */
+  --ad-mobile-large-h: 6.25rem; /* 100px */
+
+  --ad-mobile-banner-w: 20rem; /* 320px */
+  --ad-mobile-banner-h: 3.125rem; /* 50px */
+}
+
+/* ===========================================================================
+   PLAYER IMAGE SIZES — component tokens
+   The three sizes the FPL CDN actually serves. Only 40 sits on Tailwind's
+   scale, so the other two live here rather than as arbitrary values, and the
+   component renders at its natural size by default: a 40px table thumbnail and
+   a 500px share image should not need the caller to state their own dimensions.
+   =========================================================================== */
+@theme static {
+  --player-image-40: 2.5rem; /* 40px */
+  --player-image-110: 6.875rem; /* 110px */
+  --player-image-500: 31.25rem; /* 500px */
+}
+
+/* ===========================================================================
    LAYER 2 — SEMANTIC
    Every value derives from a primitive; no literals below this line.
    These names are the ones components should reach for.

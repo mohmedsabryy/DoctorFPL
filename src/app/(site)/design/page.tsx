@@ -1,5 +1,7 @@
 import { ChevronDown } from "lucide-react";
+import { AdSlot } from "@/components/ad-slot";
 import { FacebookMark, GoogleMark } from "@/components/brand-icons";
+import { PlayerImage } from "@/components/player-image";
 import { Badge, DataBadge } from "@/components/ui/badge";
 import {
   Card,
@@ -305,6 +307,63 @@ export default function DesignPage() {
                 <DropdownMenuItem variant="danger">Sign out</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+          </Section>
+
+          <Section
+            title="PlayerImage"
+            note="Live from the FPL CDN. The player code below is real; the last tile is deliberately invalid."
+          >
+            <div className="flex flex-col gap-6">
+              <div className="flex flex-wrap items-end gap-6">
+                <div className="flex flex-col items-center gap-2">
+                  <PlayerImage code={60307} size={40} alt="" />
+                  <span className="text-xs text-muted-foreground">40 · table</span>
+                </div>
+                <div className="flex flex-col items-center gap-2">
+                  <PlayerImage code={60307} size={110} alt="" />
+                  <span className="text-xs text-muted-foreground">110 · card</span>
+                </div>
+                <div className="flex flex-col items-center gap-2">
+                  <PlayerImage code={0} size={110} alt="" />
+                  <span className="text-xs text-muted-foreground">110 · fallback</span>
+                </div>
+              </div>
+              <div className="flex flex-col items-center gap-2">
+                <PlayerImage code={60307} size={500} alt="" />
+                <span className="text-xs text-muted-foreground">
+                  500 · large display only
+                </span>
+              </div>
+              <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
+                Every tile renders at its natural size — 40 for a table row, 110
+                for a card, 500 for a large display — because scaling a 110px
+                asset up would demonstrate something the product never does, and
+                fetching 500 everywhere would spend the most bandwidth on the
+                40px context that appears most. When the CDN 404s a size the
+                component walks down the chain (500 → 110 → 40) before falling
+                back to the silhouette. That chain cannot live in the resolver,
+                because a pure function has no way to observe a 404.
+              </p>
+            </div>
+          </Section>
+
+          <Section
+            title="AdSlot"
+            note="Reserved boxes only — no ad network yet, and nothing renders at all unless ADS_ENABLED is exactly true."
+          >
+            <div className="flex flex-col gap-8">
+              <AdSlot desktop="leaderboard" mobile="mobile-large" />
+              <AdSlot desktop="rectangle" mobile="rectangle" />
+              <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
+                One reserved box per breakpoint, because a network serves a
+                different unit at each — a desktop leaderboard is a 320×100 on a
+                phone, not a scaled one. The box is in the DOM immediately so
+                nothing shifts; the label inside it appears only once the slot
+                nears the viewport, which is where the network&apos;s script will
+                load. The sizes come from tokens rather than being written inline,
+                because the token check fails any hard-coded pixel value.
+              </p>
+            </div>
           </Section>
         </div>
       </div>

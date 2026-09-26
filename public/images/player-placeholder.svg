@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" role="img" aria-hidden="true">
+  <!--
+    Player photo placeholder.
+
+    Neutral, obviously-not-a-person, and intentionally bland: a placeholder that
+    looks like a design choice invites someone to keep it. Drawn on a transparent
+    background so the component's own token colour shows through as the surface,
+    which keeps the palette in one place.
+
+    The silhouette stays inside x 24-76 so it survives the horizontal crop when
+    the square asset is rendered into the portrait 110x140 slot with
+    object-cover. Nothing may sit outside roughly 15-85.
+
+    The fill is slate-400, the same value as the palette's neutral, spelled out
+    because an SVG loaded through <img> cannot resolve CSS custom properties and
+    because /public is outside the token check's scope. If the neutrals ever
+    change, this file is the one asset that has to be updated by hand.
+  -->
+  <circle cx="50" cy="36" r="15" fill="#94A3B8" />
+  <path d="M50 56c-14.36 0-26 8.95-26 20v24h52V76c0-11.05-11.64-20-26-20z" fill="#94A3B8" />
+</svg>
