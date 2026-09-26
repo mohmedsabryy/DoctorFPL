@@ -1,6 +1,7 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
+import { Spinner } from "@/components/ui/spinner"
 import { Slot } from "radix-ui"
 
 const buttonVariants = cva(
@@ -42,10 +43,14 @@ function Button({
   variant = "default",
   size = "default",
   asChild = false,
+  loading = false,
+  disabled,
+  children,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    loading?: boolean
   }) {
   const Comp = asChild ? Slot.Root : "button"
 
@@ -54,9 +59,26 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
+      data-loading={loading ? "" : undefined}
+      aria-busy={loading || undefined}
+      // Only a real button can carry `disabled`; with asChild the child is
+      // usually an anchor, where it would be an invalid attribute.
+      {...(asChild ? {} : { disabled: loading || disabled })}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
-    />
+    >
+      {/* The label is kept while loading rather than swapped for "Saving…":
+          changing the text resizes the button mid-action and shifts everything
+          beside it, and it changes the accessible name under the user.
+
+          Do NOT wrap these in a fragment: Slot merges onto its direct child, so
+          a fragment makes Slot see a non-element and it silently merges nothing
+          - the slotted anchor ends up with no className at all. With asChild,
+          Slottable marks where the real child goes and lets the spinner sit
+          alongside it, which is also the only shape Slot accepts. */}
+      {loading ? <Spinner /> : null}
+      {asChild ? <Slot.Slottable>{children}</Slot.Slottable> : children}
+    </Comp>
   )
 }
 

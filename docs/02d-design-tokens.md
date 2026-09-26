@@ -190,7 +190,41 @@ The script is **our own copy in `scripts/`**, not the design-tooling version in
 `.agents/`, because `.agents/` is gitignored: a verification step that only works
 on one machine is not a verification step.
 
-## 10. Out of scope here
+## 10. Feedback policy
+
+**Field-level problems stay inline. Action outcomes become toasts.**
+
+A validation error belongs next to the field that caused it, because the user
+has to fix that field. "Your name was saved" and "we couldn't connect Google"
+belong in a toast, because neither is tied to a field and neither asks the user
+to do anything.
+
+Applied to every existing action:
+
+| Action | Feedback |
+|---|---|
+| Save display name | success toast · validation errors inline |
+| Update FPL ID | success toast · validation errors inline |
+| Unlink FPL ID | success toast |
+| Connect Google / Facebook | error toast only — success navigates away, so there is no moment to toast |
+| `?linkError=` return flow | inline banner, unchanged — a redirect return is not an action outcome |
+| Sign in / sign up / password reset | inline, unchanged — every failure is field-level |
+
+Rules:
+
+- **One toast per action.** Each call passes a stable `id`, so repeating an
+  action replaces its toast rather than stacking duplicates.
+- **Durations:** 4s for success, 6s for error. Errors run longer because they
+  carry information the user has to act on.
+- **Inline wins wherever the field is already on screen.** A toast for something
+  the user is looking at is noise.
+- **Loading uses `Button`'s `loading` prop**, never a swapped label. Replacing
+  "Save" with "Saving…" resizes the button and shifts everything beside it, and
+  it changes the accessible name underneath the user.
+- **Announcement:** toasts go through the toast library's live region, and a
+  loading button keeps its label while gaining `aria-busy`.
+
+## 11. Out of scope here
 
 Dark mode (the PRD specifies a white background) · the logo/wordmark beyond a
 typographic treatment · the `[locale]` segment and Arabic typeface · the share
