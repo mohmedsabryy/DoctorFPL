@@ -38,10 +38,14 @@ export function GoogleMark({ className }: { className?: string }) {
 
 export function FacebookMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
+    <svg viewBox="0 0 1024 1024" aria-hidden="true" className={className}>
+      {/* Meta's mark is a blue disc with the white f on top, which is why this
+          is drawn as two shapes rather than one path with the letter carved out:
+          the carved version renders as a thin sliver of blue at button sizes. */}
+      <circle cx="512" cy="512" r="512" fill="#1877F2" />
       <path
-        fill="#1877F2"
-        d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 4.573 2.56 8.548 6.313 10.554V13.99h-2.4v-4.017h2.4V8.36c0-2.37 1.414-3.68 3.577-3.68 1.036 0 2.12.185 2.12.185v2.329h-1.194c-1.176 0-1.543.73-1.543 1.479v1.777h2.625l-.42 4.017h-2.205v8.637C18.226 23.44 24 18.31 24 12.073z"
+        fill="#FFFFFF"
+        d="M683 512l22.8-148.7H562.5v-96.5c0-40.7 19.9-80.3 83.8-80.3H711V64.9S653.6 55 599 55c-114.3 0-189 69.3-189 194.7v110.6H256V512h154v361c30.9 4.8 62.6 7.4 95 7.4s64.1-2.6 95-7.4V512h83z"
       />
     </svg>
   );
