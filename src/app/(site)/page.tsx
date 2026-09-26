@@ -1,41 +1,51 @@
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/session";
 
-export default async function HomePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ fplId?: string }>;
-}) {
-  const [session, params] = await Promise.all([getSession(), searchParams]);
+export const metadata = {
+  title: "DoctorFPL",
+};
+
+/**
+ * Placeholder home page. Deliberately not designed beyond consistency: there is
+ * no FPL data yet (Phase 1 builds the pipeline), so anything richer would be an
+ * invented surface. In particular the fixture-difficulty preview is NOT used
+ * here — its data is a frozen snapshot, and the landing page is the worst
+ * possible place to show stale fixtures.
+ *
+ * Phase 2 replaces this with Fixtures of the Gameweek.
+ */
+export default async function HomePage() {
+  const session = await getSession();
 
   return (
-    <main className="mx-auto flex min-h-[70vh] w-full max-w-3xl flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-      {params.fplId === "error" ? (
-        <p
-          role="alert"
-          className="rounded-md border border-danger/40 bg-danger/5 px-4 py-2 text-sm text-danger"
-        >
-          Your account was created, but we couldn&apos;t save that FPL Manager ID.
-          You can add it again from settings later.
-        </p>
-      ) : null}
-
-      <h1 className="font-heading text-5xl font-extrabold tracking-tight text-navy sm:text-6xl">
+    <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6 sm:py-12">
+      <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
         DoctorFPL
       </h1>
 
-      {session ? (
-        <p className="text-sm text-muted-foreground">
-          Signed in as{" "}
-          <span className="font-medium text-navy">{session.user.name}</span>
-          {session.user.fplManagerId
-            ? ` · FPL Manager ID ${session.user.fplManagerId}`
-            : " · no FPL Manager ID yet"}
-        </p>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          Boot check — the shell is live.
-        </p>
+      <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+        Premier League Fantasy statistics, fixtures, transfers, leaks, expert
+        picks and a team planner — in English and Arabic.
+      </p>
+
+      {session ? null : (
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <Button
+            asChild
+            size="lg"
+            className="h-12 px-6 font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
+          >
+            <Link href="/signup">Create an account</Link>
+          </Button>
+          <Link
+            href="/signin"
+            className="text-sm font-medium text-sky-strong underline underline-offset-4"
+          >
+            Sign in
+          </Link>
+        </div>
       )}
-    </main>
+    </div>
   );
 }

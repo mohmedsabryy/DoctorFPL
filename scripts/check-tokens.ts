@@ -73,6 +73,13 @@ const PATTERNS: Pattern[] = [
 /** Arbitrary values that legitimately reference a token. */
 const ALLOWED_ARBITRARY = /var\(--/;
 
+/**
+ * `<meta name="theme-color">` is read by the browser chrome, not by the
+ * stylesheet, so it cannot hold a var(). Hex literals are allowed on a
+ * `themeColor:` line only — narrower than exempting the whole file.
+ */
+const THEME_COLOR_LINE = /themeColor\s*:/;
+
 type Violation = {
   file: string;
   line: number;
@@ -121,6 +128,12 @@ function main(): void {
       let match: RegExpExecArray | null;
       while ((match = pattern.regex.exec(source)) !== null) {
         if (ALLOWED_ARBITRARY.test(match[0])) continue;
+
+        const lineStart = source.lastIndexOf("\n", match.index) + 1;
+        const lineEnd = source.indexOf("\n", match.index);
+        const line = source.slice(lineStart, lineEnd === -1 ? undefined : lineEnd);
+        if (THEME_COLOR_LINE.test(line)) continue;
+
         violations.push({
           file: relative,
           line: lineOf(source, match.index),

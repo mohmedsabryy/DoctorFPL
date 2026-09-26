@@ -78,40 +78,54 @@ export default async function AuthErrorPage({
   const explanation = EXPLANATIONS[code] ?? FALLBACK;
   const signedIn = Boolean(session);
 
-  const body = signedIn && explanation.signedInBody
-    ? explanation.signedInBody
-    : explanation.body;
+  const body =
+    signedIn && explanation.signedInBody
+      ? explanation.signedInBody
+      : explanation.body;
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-16">
-      <h1 className="font-heading text-3xl font-extrabold tracking-tight text-navy">
-        {explanation.heading}
-      </h1>
-      <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+    <div className="m-auto w-full px-4 py-8 sm:px-6 sm:py-12">
+      <div className="mx-auto w-full max-w-[var(--auth-card-width)]">
+        <div className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
+          <div className="flex flex-col gap-3 text-center">
+            <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
+              {explanation.heading}
+            </h1>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {body}
+            </p>
+          </div>
 
-      <div className="flex flex-col gap-3">
-        {signedIn ? (
-          <Button asChild className="w-full">
-            <Link href="/settings">Back to settings</Link>
-          </Button>
-        ) : (
-          <Button asChild className="w-full">
-            <Link href="/signin">Back to sign in</Link>
-          </Button>
-        )}
+          <div className="mt-6 flex flex-col gap-3">
+            <Button
+              asChild
+              size="lg"
+              className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
+            >
+              <Link href={signedIn ? "/settings" : "/signin"}>
+                {signedIn ? "Back to settings" : "Back to sign in"}
+              </Link>
+            </Button>
 
-        {!signedIn && explanation.signupAlternative ? (
-          <Button asChild variant="outline" className="w-full">
-            <Link href="/signup">Sign up with a different email</Link>
-          </Button>
-        ) : null}
+            {!signedIn && explanation.signupAlternative ? (
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="h-11 w-full"
+              >
+                <Link href="/signup">Sign up with a different email</Link>
+              </Button>
+            ) : null}
+          </div>
+
+          {code ? (
+            <p className="mt-6 text-center text-xs text-muted-foreground">
+              Reference: <span className="font-mono">{code}</span>
+            </p>
+          ) : null}
+        </div>
       </div>
-
-      {code ? (
-        <p className="text-xs text-muted-foreground">
-          Reference: <span className="font-mono">{code}</span>
-        </p>
-      ) : null}
-    </main>
+    </div>
   );
 }
