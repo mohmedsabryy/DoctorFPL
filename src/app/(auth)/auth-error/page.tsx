@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/session";
+import { Card } from "@/components/ui/card";
 
 export const metadata = {
   title: "Something went wrong — DoctorFPL",
@@ -86,7 +87,7 @@ export default async function AuthErrorPage({
   return (
     <div className="m-auto w-full px-4 py-8 sm:px-6 sm:py-12">
       <div className="mx-auto w-full max-w-[var(--auth-card-width)]">
-        <div className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
+        <Card>
           <div className="flex flex-col gap-3 text-center">
             <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
               {explanation.heading}
@@ -124,7 +125,7 @@ export default async function AuthErrorPage({
               Reference: <span className="font-mono">{code}</span>
             </p>
           ) : null}
-        </div>
+        </Card>
       </div>
     </div>
   );

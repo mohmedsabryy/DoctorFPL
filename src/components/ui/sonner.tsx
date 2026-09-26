@@ -3,17 +3,18 @@
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 /**
- * Toasts, themed with our own tokens.
+ * Toasts.
  *
- * Written by hand rather than pulled from the shadcn registry: that version
+ * Written by hand rather than taken from the shadcn registry: that version
  * depends on `next-themes` to follow the OS colour scheme, and v1 has no dark
  * mode, so the theme is pinned to light instead of adding a dependency whose
- * only job would be to read a preference we do not honour.
+ * only job is to read a preference we do not honour.
  *
- * Colours are the design tokens, so a toast cannot drift from the rest of the
- * system. Success stays neutral navy and only errors take the danger colour -
- * there is no green in the UI palette, because the status scale belongs to FPL
- * player data.
+ * The colours are NOT set here. Sonner reads them from CSS variables on the
+ * toaster element and defines its own defaults in a stylesheet it injects at
+ * runtime — which is unlayered, and unlayered CSS beats anything inside
+ * `@layer`, so an override has to be unlayered too and out-specify it. That
+ * lives at the end of globals.css, next to the tokens it references.
  */
 export function Toaster(props: ToasterProps) {
   return (
@@ -22,21 +23,6 @@ export function Toaster(props: ToasterProps) {
       position="bottom-right"
       closeButton
       className="toaster group"
-      style={
-        {
-          "--normal-bg": "var(--card)",
-          "--normal-text": "var(--card-foreground)",
-          "--normal-border": "var(--border)",
-          "--success-bg": "var(--card)",
-          "--success-text": "var(--foreground)",
-          "--success-border": "var(--border)",
-          "--error-bg": "var(--card)",
-          "--error-text": "var(--danger)",
-          "--error-border":
-            "color-mix(in srgb, var(--danger) 40%, transparent)",
-          "--border-radius": "var(--radius-lg)",
-        } as React.CSSProperties
-      }
       {...props}
     />
   );

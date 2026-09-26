@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { SocialButtons } from "@/components/social-buttons";
 import { getSession } from "@/lib/session";
 import { SignInForm } from "./signin-form";
+import { Card } from "@/components/ui/card";
 
 export const metadata = {
   title: "Sign in — DoctorFPL",
@@ -18,7 +19,7 @@ export default async function SignInPage() {
     // clip it).
     <div className="m-auto w-full px-4 py-8 sm:px-6 sm:py-12">
       <div className="mx-auto w-full max-w-[var(--auth-card-width)]">
-        <div className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
+        <Card>
           <div className="flex flex-col gap-3 text-center">
             <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
               Welcome back
@@ -33,7 +34,7 @@ export default async function SignInPage() {
             <SocialButtons callbackURL="/" />
             <SignInForm />
           </div>
-        </div>
+        </Card>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
           New here?{" "}

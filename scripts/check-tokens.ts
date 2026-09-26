@@ -79,6 +79,32 @@ const PATTERNS: Pattern[] = [
 const ALLOWED_ARBITRARY = /var\(--/;
 
 /**
+ * A `var()` reference to a name that does not exist fails SILENTLY: no error, no
+ * fallback, just no colour applied. That is how three status badges shipped
+ * rendering nothing — the real tokens are `--color-status-doubtful`, `-midrisk`
+ * and `-highrisk`, and the page asked for invented `-75`, `-50` and `-25`.
+ *
+ * So every literal `var(--x)` is resolved against the properties actually
+ * defined in the stylesheets. Prefixes owned by third parties are skipped
+ * because we do not define them and do not control their names.
+ */
+const VAR_REFERENCE = /var\(\s*(--[a-zA-Z0-9-]+)/g;
+const THIRD_PARTY_VAR = /^--(tw|radix|sonner|sc|swiper)-/;
+
+/** Every custom property defined in any scanned stylesheet. */
+function collectDefinedTokens(files: string[]): Set<string> {
+  const defined = new Set<string>();
+  for (const file of files) {
+    if (path.extname(file) !== ".css") continue;
+    const source = fs.readFileSync(file, "utf8");
+    for (const match of source.matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)) {
+      defined.add(match[1]);
+    }
+  }
+  return defined;
+}
+
+/**
  * `<meta name="theme-color">` is read by the browser chrome, not by the
  * stylesheet, so it cannot hold a var(). Hex literals are allowed on a
  * `themeColor:` line only — narrower than exempting the whole file.
@@ -121,6 +147,7 @@ function main(): void {
   const exempt = new Set(EXEMPTIONS.map((entry) => entry.file));
   const files = collectFiles(SCAN_DIR);
   const violations: Violation[] = [];
+  const definedTokens = collectDefinedTokens(files);
 
   for (const file of files) {
     const relative = path.relative(ROOT, file).split(path.sep).join("/");
@@ -147,6 +174,21 @@ function main(): void {
           hint: pattern.hint,
         });
       }
+    }
+
+    // Every var(--x) must resolve to a token that actually exists.
+    VAR_REFERENCE.lastIndex = 0;
+    let reference: RegExpExecArray | null;
+    while ((reference = VAR_REFERENCE.exec(source)) !== null) {
+      const name = reference[1]!;
+      if (THIRD_PARTY_VAR.test(name) || definedTokens.has(name)) continue;
+      violations.push({
+        file: relative,
+        line: lineOf(source, reference.index),
+        name: "unknown token reference",
+        found: `var(${name})`,
+        hint: `${name} is not defined anywhere; var() fails silently, so this renders nothing. Check globals.css for the real name.`,
+      });
     }
   }
 

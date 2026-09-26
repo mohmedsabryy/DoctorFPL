@@ -1,4 +1,10 @@
 import Link from "next/link";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardTitle,
+} from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { FplIdField } from "./fpl-id-field";
@@ -71,43 +77,39 @@ export default async function SettingsPage({
             two fields, but the name is editable and the email explains why it is
             not. Keeping both would have duplicated the same information twice on
             one screen. */}
-        <section className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
-          <h2 className="font-heading text-lg font-bold text-navy">Profile</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
+        <Card>
+          <CardTitle>Profile</CardTitle>
+          <CardDescription>
             How your name appears across DoctorFPL.
-          </p>
+          </CardDescription>
 
-          <div className="mt-6">
+          <CardContent>
             <ProfileCard
               name={user.name}
               email={user.email}
               image={user.image ?? null}
             />
-          </div>
-        </section>
+          </CardContent>
+        </Card>
 
-        <section className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
-          <h2 className="font-heading text-lg font-bold text-navy">
-            FPL Manager ID
-          </h2>
-          <p className="mt-2 text-sm text-muted-foreground">
+        <Card>
+          <CardTitle>FPL Manager ID</CardTitle>
+          <CardDescription>
             Used to import your real squad into the Team Planner. We check the ID
             with the FPL site before saving it.
-          </p>
+          </CardDescription>
 
-          <div className="mt-6">
+          <CardContent>
             <FplIdField initialValue={user.fplManagerId ?? null} />
-          </div>
-        </section>
+          </CardContent>
+        </Card>
 
-        <section className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
-          <h2 className="font-heading text-lg font-bold text-navy">
-            Connected accounts
-          </h2>
-          <p className="mt-2 text-sm text-muted-foreground">
+        <Card>
+          <CardTitle>Connected accounts</CardTitle>
+          <CardDescription>
             Sign in with any connected account. We never link a new sign-in
             automatically, so connecting one here is the only way it happens.
-          </p>
+          </CardDescription>
 
           {failureMessage ? (
             <div
@@ -124,12 +126,12 @@ export default async function SettingsPage({
             </div>
           ) : null}
 
-          <div className="mt-6">
+          <CardContent>
             <LinkedAccounts
               linked={accounts.map((account) => account.providerId)}
             />
-          </div>
-        </section>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

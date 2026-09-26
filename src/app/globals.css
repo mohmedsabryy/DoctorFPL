@@ -231,3 +231,31 @@
     scroll-behavior: smooth;
   }
 }
+
+/*
+ * ── Toasts ───────────────────────────────────────────────────────────────
+ * Sonner reads its colours from CSS variables on the toaster element and ships
+ * its own defaults in a stylesheet it injects at runtime. Two things make that
+ * override awkward, and both are handled here:
+ *
+ *   1. Its stylesheet is UNLAYERED, and unlayered CSS beats anything inside
+ *      `@layer` regardless of specificity. So this block is unlayered too.
+ *   2. Its light-theme rule is `[data-sonner-toaster][data-sonner-theme=light]`
+ *      — two attributes — so this adds `html` to out-specify it, rather than
+ *      relying on load order, which runtime injection does not guarantee.
+ *
+ * Success stays neutral navy and only errors take the danger colour: there is
+ * no green in the UI palette, because the status scale belongs to FPL data.
+ */
+html [data-sonner-toaster][data-sonner-theme="light"] {
+  --normal-bg: var(--card);
+  --normal-text: var(--card-foreground);
+  --normal-border: var(--border);
+  --success-bg: var(--card);
+  --success-text: var(--foreground);
+  --success-border: var(--border);
+  --error-bg: var(--card);
+  --error-text: var(--destructive);
+  --error-border: color-mix(in srgb, var(--destructive) 40%, transparent);
+  --border-radius: var(--radius-lg);
+}

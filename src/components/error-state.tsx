@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
 /**
  * Shared error boundary surface, used by both route groups so the chrome stays
@@ -25,7 +26,7 @@ export function ErrorState({
   return (
     <div className="m-auto w-full px-4 py-8 sm:px-6 sm:py-12">
       <div className="mx-auto w-full max-w-[var(--auth-card-width)]">
-        <div className="rounded-xl border border-border bg-card p-6 text-center shadow-sm sm:p-8">
+        <Card className="text-center">
           <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
             Something went wrong
           </h1>
@@ -53,7 +54,7 @@ export function ErrorState({
               Reference: <span className="font-mono">{digest}</span>
             </p>
           ) : null}
-        </div>
+        </Card>
       </div>
     </div>
   );

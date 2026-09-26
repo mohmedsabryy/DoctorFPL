@@ -38,14 +38,14 @@ export function GoogleMark({ className }: { className?: string }) {
 
 export function FacebookMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 1024 1024" aria-hidden="true" className={className}>
-      {/* Meta's mark is a blue disc with the white f on top, which is why this
-          is drawn as two shapes rather than one path with the letter carved out:
-          the carved version renders as a thin sliver of blue at button sizes. */}
-      <circle cx="512" cy="512" r="512" fill="#1877F2" />
+    <svg viewBox="0 0 36 36" aria-hidden="true" className={className}>
+      {/* Meta's logo file: the disc and the f as one path, with the letter cut
+          out of the disc, and the current brand blue rather than the pre-2023
+          #1877F2. Proportions are the file's own - the f occupies just under
+          half the width, which is what makes it read as the mark. */}
       <path
-        fill="#FFFFFF"
-        d="M683 512l22.8-148.7H562.5v-96.5c0-40.7 19.9-80.3 83.8-80.3H711V64.9S653.6 55 599 55c-114.3 0-189 69.3-189 194.7v110.6H256V512h154v361c30.9 4.8 62.6 7.4 95 7.4s64.1-2.6 95-7.4V512h83z"
+        fill="#0866FF"
+        d="M36 18C36 8.059 27.941 0 18 0S0 8.059 0 18c0 8.988 6.585 16.44 15.193 17.796V23.236h-4.54V18h4.54v-3.964c0-4.51 2.686-7.002 6.796-7.002 1.968 0 4.028.351 4.028.351v4.427h-2.269c-2.234 0-2.932 1.386-2.932 2.809V18h4.992l-.798 5.236h-4.194v12.56C29.415 34.44 36 26.988 36 18z"
       />
     </svg>
   );

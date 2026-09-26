@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
@@ -14,14 +15,11 @@ export default function SettingsLoading() {
 
       <div className="mt-8 flex flex-col gap-6">
         {[0, 1, 2].map((card) => (
-          <div
-            key={card}
-            className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8"
-          >
+          <Card key={card}>
             <Skeleton className="h-6 w-32" />
             <Skeleton className="mt-3 h-4 w-full max-w-md" />
             <Skeleton className="mt-6 h-11 w-full" />
-          </div>
+          </Card>
         ))}
       </div>
     </div>
