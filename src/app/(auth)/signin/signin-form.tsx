@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import { PasswordInput } from "@/components/ui/password-input";
 
 export function SignInForm() {
   const router = useRouter();
@@ -75,10 +76,9 @@ export function SignInForm() {
             Forgot password?
           </Link>
         </div>
-        <Input
+        <PasswordInput
           id="signin-password"
           name="password"
-          type="password"
           required
           autoComplete="current-password"
           placeholder="••••••••"

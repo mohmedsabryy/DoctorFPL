@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import { PasswordInput } from "@/components/ui/password-input";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -101,10 +102,9 @@ export function SignUpForm() {
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="signup-password">Password</Label>
-        <Input
+        <PasswordInput
           id="signup-password"
           name="password"
-          type="password"
           required
           minLength={MIN_PASSWORD_LENGTH}
           autoComplete="new-password"
