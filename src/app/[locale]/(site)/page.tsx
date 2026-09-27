@@ -1,10 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import { alternatesFor } from "@/i18n/metadata";
 import { getSession } from "@/lib/session";
-
-export const metadata = {
-  title: "DoctorFPL",
-};
 
 /**
  * Placeholder home page. Deliberately not designed beyond consistency: there is
@@ -15,7 +15,26 @@ export const metadata = {
  *
  * Phase 2 replaces this with Fixtures of the Gameweek.
  */
-export default async function HomePage() {
+
+type LocaleParams = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({
+  params,
+}: LocaleParams): Promise<Metadata> {
+  const { locale: raw } = await params;
+  const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+
+  // Each page declares its own canonical + hreflang. The layout cannot: its
+  // metadata applies to everything beneath it, so a canonical there would claim
+  // every page canonicalises to the locale root.
+  return { alternates: alternatesFor("/", locale) };
+}
+
+export default async function HomePage({ params }: LocaleParams) {
+  const { locale: raw } = await params;
+  if (!isLocale(raw)) notFound();
+  const locale = raw;
+
   const session = await getSession();
 
   return (
@@ -36,10 +55,10 @@ export default async function HomePage() {
             size="lg"
             className="h-12 px-6 font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
           >
-            <Link href="/signup">Create an account</Link>
+            <Link href={localePath(locale, "/signup")}>Create an account</Link>
           </Button>
           <Link
-            href="/signin"
+            href={localePath(locale, "/signin")}
             className="text-sm font-medium text-sky-strong underline underline-offset-4"
           >
             Sign in

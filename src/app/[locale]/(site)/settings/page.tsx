@@ -5,6 +5,7 @@ import {
   CardDescription,
   CardTitle,
 } from "@/components/ui/card";
+import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { FplIdField } from "./fpl-id-field";
@@ -42,21 +43,28 @@ function linkFailureMessage(
  * one narrow card the way /signin does.
  */
 export default async function SettingsPage({
+  params,
   searchParams,
 }: {
+  params: Promise<{ locale: string }>;
   searchParams: Promise<{ linkError?: string; error?: string }>;
 }) {
-  // Redirects to /signin when there is no session, and the id comes from the
-  // session rather than the URL - so there is no way to view another account.
-  const user = await requireUser();
+  const { locale: rawLocale } = await params;
+  const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
 
-  const params = await searchParams;
+  // Redirects to the localised /signin when there is no session, and the id
+  // comes from the session rather than the URL - so there is no way to view
+  // another account. The locale is passed rather than looked up, because
+  // reading cookies here would opt the page out of static rendering.
+  const user = await requireUser(locale);
+
+  const query = await searchParams;
   const failedProviderId =
-    typeof params.linkError === "string" ? params.linkError : "";
+    typeof query.linkError === "string" ? query.linkError : "";
   const failedProviderLabel = PROVIDER_LABELS[failedProviderId] ?? "provider";
   const failureMessage = failedProviderId
     ? linkFailureMessage(
-        typeof params.error === "string" ? params.error : undefined,
+        typeof query.error === "string" ? query.error : undefined,
         failedProviderLabel
       )
     : null;

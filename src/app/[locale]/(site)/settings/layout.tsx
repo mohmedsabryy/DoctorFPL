@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { notFound } from "next/navigation";
+import { isLocale } from "@/i18n/config";
 import { requireUser } from "@/lib/session";
 
 /**
@@ -15,10 +17,15 @@ import { requireUser } from "@/lib/session";
  */
 export default async function SettingsLayout({
   children,
+  params,
 }: {
   children: ReactNode;
+  params: Promise<{ locale: string }>;
 }) {
-  await requireUser();
+  const { locale } = await params;
+  if (!isLocale(locale)) notFound();
+
+  await requireUser(locale);
 
   return children;
 }

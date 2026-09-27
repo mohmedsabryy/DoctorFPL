@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +14,13 @@ export function ForgotPasswordForm() {
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // The locale comes from the URL rather than a lookup, so the reset link in
+  // the email points at the language the person is actually using. Before this
+  // it pointed at /reset-password, which the middleware then had to redirect.
+  const pathname = usePathname();
+  const segment = pathname.split("/")[1] ?? "";
+  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
 
   const canSubmit = email.trim().length > 0;
 
@@ -24,7 +33,7 @@ export function ForgotPasswordForm() {
 
     const { error: requestError } = await authClient.requestPasswordReset({
       email: email.trim().toLowerCase(),
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: `${window.location.origin}${localePath(locale, "/reset-password")}`,
     });
 
     setPending(false);

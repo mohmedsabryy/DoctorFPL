@@ -1,4 +1,6 @@
 import { Container } from "@/components/container";
+import type { Locale } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
 
 /**
  * Site footer — one quiet legal line.
@@ -28,17 +30,15 @@ import { Container } from "@/components/container";
  * launch-hardening work, and linking to a route that does not exist would be
  * worse than omitting it.
  */
-export function SiteFooter() {
+export function SiteFooter({ locale }: { locale: Locale }) {
+  const dictionary = getDictionary(locale);
   const year = new Date().getFullYear();
 
   return (
     <footer className="border-t border-border bg-background">
       <Container className="flex flex-col items-center gap-2 pt-6 pb-12 text-center text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-6 sm:pb-6">
-        <p>
-          Independent fan site, not affiliated with or endorsed by the Premier
-          League or Fantasy Premier League.
-        </p>
-        <p>© {year} DoctorFPL</p>
+        <p>{dictionary.footer.disclaimer}</p>
+        <p>{dictionary.footer.copyright.replace("{year}", String(year))}</p>
       </Container>
     </footer>
   );
