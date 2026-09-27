@@ -44,7 +44,6 @@ export const ar: Dictionary = {
   common: {
     siteName: "DoctorFPL",
     language: "اللغة",
-    switchLanguage: "English",
     notRankedYet: "لم يُصنَّف بعد",
     close: "إغلاق",
   },

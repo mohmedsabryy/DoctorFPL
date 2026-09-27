@@ -26,7 +26,6 @@ export const en = {
   common: {
     siteName: "DoctorFPL",
     language: "Language",
-    switchLanguage: "العربية",
     notRankedYet: "Not ranked yet",
     close: "Close",
   },

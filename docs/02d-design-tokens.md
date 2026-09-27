@@ -235,3 +235,11 @@ Dark mode (the PRD specifies a white background) · the `[locale]` segment and
 Arabic typeface · the share image's Satori constraints (see
 `docs/02c-player-card.md`) · FDR/status *semantics*, which are defined per
 feature in the PRD.
+
+**Brand mark — hand-off slot.** The wordmark ships as plain text until the mark
+is handed off; when it arrives, save `public/logo-icon.svg` (mark only, ≤32×32
+viewBox, flat, `currentColor` so one file works white-on-navy and
+navy-on-white — plus `-dark`/`-light` variants only if it cannot use
+`currentColor`) and the full lockup as `public/logo.svg`, then render it inside
+the wordmark link in `src/components/site-header.tsx`; no other component draws
+it.

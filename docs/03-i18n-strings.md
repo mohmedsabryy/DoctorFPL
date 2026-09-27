@@ -49,7 +49,6 @@ numeral systems inside one table destroys column scanning.
 |---|---|---|
 | `common.siteName` | DoctorFPL | DoctorFPL |
 | `common.language` | Language | اللغة |
-| `common.switchLanguage` | العربية | English |
 | `common.notRankedYet` | Not ranked yet | لم يُصنَّف بعد |
 | `common.close` | Close | إغلاق |
 
@@ -343,4 +342,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_172 keys, generated from `src/i18n/dictionaries/en.ts`._
+_171 keys, generated from `src/i18n/dictionaries/en.ts`._

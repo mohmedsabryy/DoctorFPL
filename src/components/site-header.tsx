@@ -12,12 +12,18 @@ import { getSession } from "@/lib/session";
  * `minimal` renders the wordmark alone — used on the auth routes, where the
  * account actions would only ever point at the page you are already on.
  *
+ * The header is navy on purpose: it is the one piece of chrome on every page,
+ * and a white bar over white content made the site read as unbranded. Navy is
+ * the structural colour, so the chrome carries it and the content stays light.
+ * Both variants share it, so the auth pages do not look like a different site.
+ *
+ * Focus rings are overridden to white on this surface: the default sky ring
+ * does not clear 3:1 against navy (see docs/02d-design-tokens.md §2), and the
+ * header is the one place every keyboard user passes through.
+ *
  * Every internal link goes through `localePath`, so the header can never emit a
  * locale-less URL. Those still work — the middleware localises them — but each
  * one costs an extra redirect hop.
- *
- * The language switcher appears in BOTH variants: switching language is useful
- * on a sign-in page too, and it is one small control.
  */
 export async function SiteHeader({
   locale,
@@ -31,39 +37,44 @@ export async function SiteHeader({
   const dictionary = getDictionary(locale);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-navy">
       <Container className="flex h-[var(--header-height)] items-center justify-between gap-4">
         <Link
           href={localePath(locale, "/")}
-          className="font-heading text-xl font-extrabold tracking-tight text-navy"
+          className="flex items-center gap-2 rounded-sm text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
         >
-          {dictionary.common.siteName}
+          {/* The mark slot — text-only until the hand-off SVG lands. Drop it at
+              public/logo-icon.svg and render it in this link before the
+              wordmark; see "Brand mark — hand-off slot" in docs/02d-design-tokens.md. */}
+          <span className="font-heading text-xl font-extrabold tracking-tight">
+            {dictionary.common.siteName}
+          </span>
         </Link>
 
         <nav className="flex items-center gap-3 text-sm">
-          <LanguageSwitcher
-            locale={locale}
-            label={`${dictionary.common.language}: ${dictionary.common.switchLanguage}`}
-            // The label names the locale the switcher will move TO, which is
-            // exactly what `switchLanguage` holds in the other dictionary.
-            nextLabel={dictionary.common.switchLanguage}
-          />
+          <LanguageSwitcher locale={locale} label={dictionary.common.language} />
 
           {minimal ? null : session ? (
             <>
               <Link
                 href={localePath(locale, "/settings")}
-                className="flex items-center gap-2 text-muted-foreground underline-offset-4 hover:underline"
+                className="flex items-center gap-2 rounded-md text-white/80 underline-offset-4 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
               >
                 <UserAvatar
                   image={session.user.image ?? null}
                   name={session.user.name}
                   email={session.user.email}
+                  className="bg-white/15"
                 />
                 <span className="hidden sm:inline">{session.user.name}</span>
               </Link>
               <form action={signOutAction}>
-                <Button type="submit" variant="outline" size="sm">
+                <Button
+                  type="submit"
+                  variant="outline"
+                  size="sm"
+                  className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white/70 focus-visible:ring-offset-navy"
+                >
                   {dictionary.nav.signOut}
                 </Button>
               </form>
@@ -72,11 +83,15 @@ export async function SiteHeader({
             <>
               <Link
                 href={localePath(locale, "/signin")}
-                className="text-navy underline-offset-4 hover:underline"
+                className="rounded-sm text-white/90 underline-offset-4 hover:text-white hover:underline focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
               >
                 {dictionary.nav.signIn}
               </Link>
-              <Button asChild size="sm">
+              <Button
+                asChild
+                size="sm"
+                className="bg-white text-navy hover:bg-white/90 focus-visible:ring-white/70 focus-visible:ring-offset-navy"
+              >
                 <Link href={localePath(locale, "/signup")}>
                   {dictionary.nav.signUp}
                 </Link>
