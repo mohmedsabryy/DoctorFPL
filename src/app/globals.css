@@ -121,8 +121,10 @@
 
   --radius: 0.625rem;
 
-  /* Surfaces */
-  --background: var(--color-white);
+  /* Surfaces. --background is the PAGE CANVAS (slate-50, deliberately not
+     white); raised surfaces — card, popover, dialog — stay white so they
+     read as above it. */
+  --background: var(--color-slate-50);
   --foreground: var(--color-navy);
   --card: var(--color-white);
   --card-foreground: var(--color-navy);

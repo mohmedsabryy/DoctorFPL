@@ -66,7 +66,7 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
-| `home.tagline` | Premier League Fantasy statistics, fixtures, transfers, leaks, expert picks and a team planner — in English and Arabic. | إحصائيات ومواعيد فانتازي الدوري الإنجليزي الممتاز والانتقالات والتسريبات واختيارات الخبراء ومخطط الفريق — بالإنجليزية والعربية. |
+| `home.tagline` | Premier League Fantasy statistics, fixtures, transfers, leaks, expert picks and a team planner — in English and Arabic. | إحصائيات ومباريات فانتازي الدوري الإنجليزي الممتاز والانتقالات والتسريبات واختيارات الخبراء ومخطط الفريق — بالإنجليزية والعربية. |
 | `home.createAccount` | Create an account | أنشئ حسابًا |
 | `home.signIn` | Sign in | تسجيل الدخول |
 
@@ -74,7 +74,7 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
-| `footer.disclaimer` | Independent fan site, not affiliated with or endorsed by the Premier League or Fantasy Premier League. | موقع غير رسمي من إعداد المشجعين، وغير تابع للدوري الإنجليزي الممتاز أو لـ Fantasy Premier League ولا معتمد منهما. |
+| `footer.disclaimer` | Independent fan site, not affiliated with or endorsed by the Premier League or Fantasy Premier League. | موقع مشجعين مستقل، غير تابع للدوري الإنجليزي الممتاز أو Fantasy Premier League ولا معتمد منهما. |
 | `footer.copyright` | © {year} DoctorFPL | © {year} DoctorFPL |
 
 ### 3.5 metadata
@@ -182,7 +182,7 @@ numeral systems inside one table destroys column scanning.
 |---|---|---|
 | `auth.error.accountNotLinkedHeading` | That email already has an account | هذا البريد له حساب بالفعل |
 | `auth.error.accountNotLinkedBody` | You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Sign in with your password instead, or create an account with a different email. | لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. سجّل الدخول بكلمة المرور بدلًا من ذلك، أو أنشئ حسابًا ببريد آخر. |
-| `auth.error.accountNotLinkedSignedInBody` | You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Connect this provider from settings instead if you want them linked. | لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. اربط هذا المزوّد من الإعدادات إن أردت ربطهما. |
+| `auth.error.accountNotLinkedSignedInBody` | You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Connect this provider from settings instead if you want them linked. | لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. اربط هذا المزوّد من الإعدادات إذا أردت ربطهما. |
 | `auth.error.stateMismatchHeading` | Your sign-in session expired | انتهت جلسة تسجيل الدخول |
 | `auth.error.stateMismatchBody` | This can happen if the sign-in page was open for a long time, or if cookies were cleared. Please start again. | قد يحدث هذا إذا كانت صفحة تسجيل الدخول مفتوحة لمدة طويلة، أو إذا مُسحت ملفات تعريف الارتباط. ابدأ من جديد. |
 | `auth.error.invalidStateHeading` | Your sign-in session expired | انتهت جلسة تسجيل الدخول |
@@ -226,7 +226,7 @@ numeral systems inside one table destroys column scanning.
 | `settings.profile.emailNote` | Your email is your sign-in address. Changing it needs email verification, which isn't available yet. | بريدك الإلكتروني هو عنوان تسجيل دخولك. تغييره يتطلب توثيق البريد، وهو غير متاح بعد. |
 | `settings.profile.nameUpdated` | Display name updated. | تم تحديث الاسم المعروض. |
 | `settings.profile.nameRequired` | Enter a display name. | اكتب اسمًا. |
-| `settings.profile.nameTooLong` | Keep your name under {max} characters. | هذا الاسم طويل جدًا. |
+| `settings.profile.nameTooLong` | Keep your name under {max} characters. | اجعل الاسم أقل من {max} حرفًا. |
 
 #### settings.fplId
 
@@ -272,7 +272,7 @@ numeral systems inside one table destroys column scanning.
 | `settings.fplId.helpStep4` | That NUMBER is your Manager ID. | هذا الرقم هو رقم المدير. |
 | `settings.fplId.diagramComingSoon` | Diagram coming soon | الرسم التوضيحي قريبًا |
 | `settings.fplId.helpImageAlt` | Screenshot showing the FPL Manager ID in the page address bar | صورة توضّح رقم مدير FPL في شريط عنوان الصفحة |
-| `settings.fplId.unlinkConfirm` | Remove your Manager ID? | إزالة رقم المدير من هذا الحساب؟ |
+| `settings.fplId.unlinkConfirm` | Remove your Manager ID? | إزالة رقم المدير؟ |
 | `settings.fplId.yesRemove` | Yes, remove | نعم، أزله |
 
 #### settings.linkedAccounts
@@ -309,17 +309,38 @@ numeral systems inside one table destroys column scanning.
 
 ## 4. FPL glossary
 
-Terms follow an approved glossary, not a blanket rule. Translate where Arabic
-sports media uses an Arabic word; keep the community transliteration where
-the term is an official game mechanic players say in English.
+The approved glossary, complete and static: it lists every approved term
+whether or not it is used yet, because its job is to be durable across
+sessions and phases. Three classes:
 
-| English | العربية | Rule |
+1. **Translate** where Arabic sports media uses an Arabic word.
+2. **Keep the community transliteration** where the term is an official
+   game mechanic players say in English.
+3. **Acronyms** the community says as-is stay in Latin script.
+
+| English | العربية | Class |
 |---|---|---|
 | Gameweek | الجولة | Arabic term |
+| Fixtures | المباريات | Arabic term — جدول المباريات in a title or nav context |
+| Transfers | الانتقالات | Arabic term |
 | Captain | الكابتن | Arabic term |
-| Clean sheet | شبكة نظيفة | Arabic term |
+| Vice Captain | الفايس كابتن | Arabic term |
+| Clean Sheet | شباك نظيفة | Arabic term |
+| Form | المستوى | Arabic term |
+| Bonus | نقاط البونص | Arabic term |
+| Ownership | الملكية | Arabic term |
+| Differential | الديفرنشال | Arabic term |
+| Template | التيمبليت | Arabic term |
 | Deadline | الديدلاين | Community transliteration |
 | Wildcard | الوايلد كارد | Community transliteration |
 | Free Hit | الفري هيت | Community transliteration |
+| Bench Boost | البينش بوست | Community transliteration |
+| Triple Captain | التريبل كابتن | Community transliteration |
+| Chips | الخواص | Community transliteration |
+
+Latin-script acronyms:
+- `FDR`
+- `BPS`
+- `DEFCON` — التدخلات الدفاعية when spelled out
 
 _172 keys, generated from `src/i18n/dictionaries/en.ts`._

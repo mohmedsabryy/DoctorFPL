@@ -1,9 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
+import { ar } from "../src/i18n/dictionaries/ar";
+import { en } from "../src/i18n/dictionaries/en";
 
 /**
- * Every user-visible string still hardcoded in src/.
+ * Every user-visible string still hardcoded in src/, and the placeholder parity
+ * of the two dictionaries.
  *
  * ── Why this exists ─────────────────────────────────────────────────────────
  *
@@ -20,9 +23,10 @@ import ts from "typescript";
  * dictionary exactly — never to edit the source to match the dictionary.
  *
  * When it reports zero, every string this can see comes out of
- * `src/i18n/dictionaries`. Two further passes read the same AST and report the
- * rest — attribute values however short, and quoted literals in lib modules
- * whose messages surface in the UI.
+ * `src/i18n/dictionaries` and every Arabic value carries the same placeholders
+ * as its English source. The string passes are deliberately blunt (a bare word
+ * in a custom prop is still invisible to them), so zero is the floor, not a
+ * proof — but it is a floor no paraphrase can hide under.
  *
  * ── What it looks at ────────────────────────────────────────────────────────
  *
@@ -38,6 +42,16 @@ import ts from "typescript";
  * `// i18n-exempt: <why>` on the line suppresses that line. Reserved for
  * strings that are NOT user-visible — e.g. `lib/prisma.ts` matching Prisma's
  * own English error message, which is never rendered.
+ *
+ * ── The dictionary pass ─────────────────────────────────────────────────────
+ *
+ * The same run compares the two dictionaries key by key: an Arabic value must
+ * carry exactly the `{name}` placeholders its English value carries. The
+ * `Dictionary` type makes a missing KEY a compile error, but it cannot see
+ * inside a string: `Keep your name under {max} characters.` sat opposite
+ * `هذا الاسم طويل جدًا.` through typecheck, lint and build. A dropped
+ * placeholder renders a sentence that no longer says the limit; an invented one
+ * renders `{name}` to the user.
  */
 
 const SCAN_DIR = path.join(process.cwd(), "src");
@@ -242,6 +256,58 @@ function scanFile(file: string, relative: string): Found[] {
   return found;
 }
 
+type Dictionary = Record<string, unknown>;
+
+function isDictionary(value: unknown): value is Dictionary {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function placeholdersIn(value: string): Set<string> {
+  return new Set([...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]!));
+}
+
+/** One line per key whose Arabic value does not carry the English placeholders. */
+function placeholderMismatches(
+  english: Dictionary,
+  arabic: Dictionary,
+  prefix = ""
+): string[] {
+  const issues: string[] = [];
+  const b = (name: string) => `{${name}}`;
+
+  for (const [key, value] of Object.entries(english)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    const arabicValue = arabic[key];
+
+    if (isDictionary(value)) {
+      issues.push(
+        ...placeholderMismatches(
+          value,
+          isDictionary(arabicValue) ? arabicValue : {},
+          path
+        )
+      );
+      continue;
+    }
+
+    const englishNames = placeholdersIn(String(value));
+    const arabicNames = placeholdersIn(
+      typeof arabicValue === "string" ? arabicValue : ""
+    );
+    const missing = [...englishNames].filter((name) => !arabicNames.has(name));
+    const extra = [...arabicNames].filter((name) => !englishNames.has(name));
+
+    if (missing.length === 0 && extra.length === 0) continue;
+
+    const parts: string[] = [];
+    if (missing.length > 0) parts.push(`missing ${missing.map(b).join(", ")}`);
+    if (extra.length > 0) parts.push(`extra ${extra.map(b).join(", ")}`);
+    issues.push(`${path}: ${parts.join("; ")}`);
+  }
+
+  return issues;
+}
+
 function main(): number {
   const files = collectFiles(SCAN_DIR);
   const found: Found[] = [];
@@ -263,18 +329,28 @@ function main(): number {
   for (const s of skipped) console.log(`  skipped  ${s}`);
   console.log("");
 
-  if (found.length === 0) {
-    console.log("Every user-visible string comes from the dictionary.");
-    return 0;
+  if (found.length > 0) {
+    console.log(`${found.length} string(s) still hardcoded:\n`);
+    for (const f of found) {
+      console.log(`  ${f.file}:${f.line}  [${f.kind}]`);
+      console.log(`    ${f.text}\n`);
+    }
+    console.log("The SOURCE wins: copy each of these into src/i18n/dictionaries/en.ts");
+    console.log("exactly as written, then read it from there in the component.\n");
   }
 
-  console.log(`${found.length} string(s) still hardcoded:\n`);
-  for (const f of found) {
-    console.log(`  ${f.file}:${f.line}  [${f.kind}]`);
-    console.log(`    ${f.text}\n`);
+  const placeholders = placeholderMismatches(en, ar);
+  if (placeholders.length > 0) {
+    console.log(`${placeholders.length} placeholder mismatch(es) between en.ts and ar.ts:\n`);
+    for (const issue of placeholders) console.log(`  ${issue}`);
+    console.log("");
   }
-  console.log("The SOURCE wins: copy each of these into src/i18n/dictionaries/en.ts");
-  console.log("exactly as written, then read it from there in the component.");
+
+  if (found.length === 0 && placeholders.length === 0) {
+    console.log("Every user-visible string comes from the dictionary,");
+    console.log("and every Arabic value carries the English placeholders.");
+    return 0;
+  }
 
   return 1;
 }

@@ -18,6 +18,56 @@ import { en } from "../src/i18n/dictionaries/en";
 
 type Dict = Record<string, unknown>;
 
+/**
+ * The approved FPL glossary — static, deliberately.
+ *
+ * Terms are NOT harvested from the strings above: a glossary that only holds
+ * the words used today shrinks to nothing the moment a screen is reworded, and
+ * its whole job is to stay put across sessions and phases. Every approved term
+ * lives here whether or not it is used yet, so Phase 1 writes against it
+ * instead of re-deciding the wording.
+ *
+ * Three classes, approved 2026-09 during the 10C-1 document review:
+ *   1. Translate where Arabic sports media uses an Arabic word.
+ *   2. Keep the community transliteration where the term is an official game
+ *      mechanic players say in English.
+ *   3. Acronyms the community says as-is stay in Latin script (see below).
+ */
+export const GLOSSARY: Array<{ term: string; arabic: string; rule: string }> = [
+  { term: "Gameweek", arabic: "الجولة", rule: "Arabic term" },
+  {
+    term: "Fixtures",
+    arabic: "المباريات",
+    rule: "Arabic term — جدول المباريات in a title or nav context",
+  },
+  { term: "Transfers", arabic: "الانتقالات", rule: "Arabic term" },
+  { term: "Captain", arabic: "الكابتن", rule: "Arabic term" },
+  { term: "Vice Captain", arabic: "الفايس كابتن", rule: "Arabic term" },
+  { term: "Clean Sheet", arabic: "شباك نظيفة", rule: "Arabic term" },
+  { term: "Form", arabic: "المستوى", rule: "Arabic term" },
+  { term: "Bonus", arabic: "نقاط البونص", rule: "Arabic term" },
+  { term: "Ownership", arabic: "الملكية", rule: "Arabic term" },
+  { term: "Differential", arabic: "الديفرنشال", rule: "Arabic term" },
+  { term: "Template", arabic: "التيمبليت", rule: "Arabic term" },
+  { term: "Deadline", arabic: "الديدلاين", rule: "Community transliteration" },
+  { term: "Wildcard", arabic: "الوايلد كارد", rule: "Community transliteration" },
+  { term: "Free Hit", arabic: "الفري هيت", rule: "Community transliteration" },
+  { term: "Bench Boost", arabic: "البينش بوست", rule: "Community transliteration" },
+  {
+    term: "Triple Captain",
+    arabic: "التريبل كابتن",
+    rule: "Community transliteration",
+  },
+  { term: "Chips", arabic: "الخواص", rule: "Community transliteration" },
+];
+
+/** Acronyms the community says as-is; they stay Latin in both locales. */
+export const LATIN_ACRONYMS: Array<{ term: string; note: string }> = [
+  { term: "FDR", note: "" },
+  { term: "BPS", note: "" },
+  { term: "DEFCON", note: "التدخلات الدفاعية when spelled out" },
+];
+
 function isDict(value: unknown): value is Dict {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -141,18 +191,25 @@ function main() {
     ...inventory(english, arabic),
     "## 4. FPL glossary",
     "",
-    "Terms follow an approved glossary, not a blanket rule. Translate where Arabic",
-    "sports media uses an Arabic word; keep the community transliteration where",
-    "the term is an official game mechanic players say in English.",
+    "The approved glossary, complete and static: it lists every approved term",
+    "whether or not it is used yet, because its job is to be durable across",
+    "sessions and phases. Three classes:",
     "",
-    "| English | العربية | Rule |",
+    "1. **Translate** where Arabic sports media uses an Arabic word.",
+    "2. **Keep the community transliteration** where the term is an official",
+    "   game mechanic players say in English.",
+    "3. **Acronyms** the community says as-is stay in Latin script.",
+    "",
+    "| English | العربية | Class |",
     "|---|---|---|",
-    "| Gameweek | الجولة | Arabic term |",
-    "| Captain | الكابتن | Arabic term |",
-    "| Clean sheet | شبكة نظيفة | Arabic term |",
-    "| Deadline | الديدلاين | Community transliteration |",
-    "| Wildcard | الوايلد كارد | Community transliteration |",
-    "| Free Hit | الفري هيت | Community transliteration |",
+    ...GLOSSARY.map(
+      (entry) => `| ${entry.term} | ${entry.arabic} | ${entry.rule} |`
+    ),
+    "",
+    "Latin-script acronyms:",
+    ...LATIN_ACRONYMS.map((entry) =>
+      entry.note ? `- \`${entry.term}\` — ${entry.note}` : `- \`${entry.term}\``
+    ),
     "",
     `_${keys} keys, generated from \`src/i18n/dictionaries/en.ts\`._`,
     "",

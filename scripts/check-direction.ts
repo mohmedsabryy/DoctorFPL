@@ -24,6 +24,14 @@ import path from "node:path";
  * The result is that this runs with NO exemptions at all. If a genuine
  * exception appears later it belongs here with its reason written down, the way
  * check-tokens documents its two.
+ *
+ * ── The variant-prefix hole ────────────────────────────────────────────────
+ *
+ * The first version required whitespace (or string start) immediately before
+ * the utility, so `sm:text-left` passed a green run: the character before
+ * `text-left` is a colon. `sm:` and `hover:` are how most of these utilities
+ * are actually written, so every pattern now carries an optional variant-prefix
+ * chain — this is the rule the dialog header bug hid behind.
  */
 
 const SCAN_DIR = path.join(process.cwd(), "src");
@@ -31,42 +39,42 @@ const SCAN_DIR = path.join(process.cwd(), "src");
 const PATTERNS: Array<{ name: string; regex: RegExp; hint: string }> = [
   {
     name: "physical margin",
-    regex: /(^|\s)-?(?:ml|mr)-[a-zA-Z0-9[\]./%()-]+/g,
+    regex: /(^|\s)(?:[\w-]+:)*-?(?:ml|mr)-[a-zA-Z0-9[\]./%()-]+/g,
     hint: "use ms- (inline-start) or me- (inline-end)",
   },
   {
     name: "physical padding",
-    regex: /(^|\s)-?(?:pl|pr)-[a-zA-Z0-9[\]./%()-]+/g,
+    regex: /(^|\s)(?:[\w-]+:)*-?(?:pl|pr)-[a-zA-Z0-9[\]./%()-]+/g,
     hint: "use ps- (inline-start) or pe- (inline-end)",
   },
   {
     name: "physical inset",
-    regex: /(^|\s)-?(?:left|right)-[a-zA-Z0-9[\]./%()-]+/g,
+    regex: /(^|\s)(?:[\w-]+:)*-?(?:left|right)-[a-zA-Z0-9[\]./%()-]+/g,
     hint: "use start- or end-, which mirror with the writing direction",
   },
   {
     name: "physical text alignment",
-    regex: /(^|\s)text-(?:left|right)(?=[\s"'`]|$)/g,
+    regex: /(^|\s)(?:[\w-]+:)*text-(?:left|right)(?=[\s"'`]|$)/g,
     hint: "use text-start or text-end",
   },
   {
     name: "physical border side",
-    regex: /(^|\s)border-(?:l|r)(?:-[a-zA-Z0-9[\]./%()-]+)?(?=[\s"'`]|$)/g,
+    regex: /(^|\s)(?:[\w-]+:)*border-(?:l|r)(?:-[a-zA-Z0-9[\]./%()-]+)?(?=[\s"'`]|$)/g,
     hint: "use border-s or border-e",
   },
   {
     name: "physical corner radius",
-    regex: /(^|\s)rounded-(?:l|r)(?:-[a-zA-Z0-9[\]./%()-]+)?(?=[\s"'`]|$)/g,
+    regex: /(^|\s)(?:[\w-]+:)*rounded-(?:l|r)(?:-[a-zA-Z0-9[\]./%()-]+)?(?=[\s"'`]|$)/g,
     hint: "use rounded-s or rounded-e",
   },
   {
     name: "physical stack spacing",
-    regex: /(^|\s)space-x-[a-zA-Z0-9[\]./%()-]+/g,
+    regex: /(^|\s)(?:[\w-]+:)*space-x-[a-zA-Z0-9[\]./%()-]+/g,
     hint: "space-x does not mirror; use gap- on the parent instead",
   },
   {
     name: "physical float",
-    regex: /(^|\s)float-(?:left|right)(?=[\s"'`]|$)/g,
+    regex: /(^|\s)(?:[\w-]+:)*float-(?:left|right)(?=[\s"'`]|$)/g,
     hint: "use float-start or float-end",
   },
 ];

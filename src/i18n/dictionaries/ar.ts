@@ -32,11 +32,13 @@ import type { Dictionary } from "./en";
  *   "حساب {provider} هذا متصل بالفعل" — the variable lands in the middle.
  * - Western digits throughout: FPL data is Western-numeral, and mixing numeral
  *   systems inside one table destroys column scanning.
- * - FPL terms follow an approved glossary, not a blanket rule. Translate where
+ * - FPL terms follow the approved glossary, not a blanket rule. Translate where
  *   Arabic sports media uses an Arabic word (Gameweek -> الجولة, Captain -> الكابتن,
- *   Clean Sheet -> شبكة نظيفة); keep the community transliteration where the term is
- *   an official game mechanic players say in English (Deadline -> الديدلاين, Wildcard
- *   -> الوايلد كارد, Free Hit -> الفري هيت). See docs/03-i18n-strings.md.
+ *   Clean Sheet -> شباك نظيفة); keep the community transliteration where the term
+ *   is an official game mechanic players say in English (Deadline -> الديدلاين,
+ *   Wildcard -> الوايلد كارد, Free Hit -> الفري هيت); and leave the acronyms the
+ *   community says as-is in Latin script (FDR, BPS, DEFCON). The full list lives
+ *   in docs/03-i18n-strings.md.
  */
 export const ar: Dictionary = {
   common: {
@@ -54,13 +56,13 @@ export const ar: Dictionary = {
   },
   home: {
     tagline:
-      "إحصائيات ومواعيد فانتازي الدوري الإنجليزي الممتاز والانتقالات والتسريبات واختيارات الخبراء ومخطط الفريق — بالإنجليزية والعربية.",
+      "إحصائيات ومباريات فانتازي الدوري الإنجليزي الممتاز والانتقالات والتسريبات واختيارات الخبراء ومخطط الفريق — بالإنجليزية والعربية.",
     createAccount: "أنشئ حسابًا",
     signIn: "تسجيل الدخول",
   },
   footer: {
     disclaimer:
-      "موقع غير رسمي من إعداد المشجعين، وغير تابع للدوري الإنجليزي الممتاز أو لـ Fantasy Premier League ولا معتمد منهما.",
+      "موقع مشجعين مستقل، غير تابع للدوري الإنجليزي الممتاز أو Fantasy Premier League ولا معتمد منهما.",
     copyright: "© {year} DoctorFPL",
   },
   metadata: {
@@ -152,7 +154,7 @@ export const ar: Dictionary = {
       accountNotLinkedBody:
         "لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. سجّل الدخول بكلمة المرور بدلًا من ذلك، أو أنشئ حسابًا ببريد آخر.",
       accountNotLinkedSignedInBody:
-        "لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. اربط هذا المزوّد من الإعدادات إن أردت ربطهما.",
+        "لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. اربط هذا المزوّد من الإعدادات إذا أردت ربطهما.",
       stateMismatchHeading: "انتهت جلسة تسجيل الدخول",
       stateMismatchBody:
         "قد يحدث هذا إذا كانت صفحة تسجيل الدخول مفتوحة لمدة طويلة، أو إذا مُسحت ملفات تعريف الارتباط. ابدأ من جديد.",
@@ -198,7 +200,7 @@ export const ar: Dictionary = {
         "بريدك الإلكتروني هو عنوان تسجيل دخولك. تغييره يتطلب توثيق البريد، وهو غير متاح بعد.",
       nameUpdated: "تم تحديث الاسم المعروض.",
       nameRequired: "اكتب اسمًا.",
-      nameTooLong: "هذا الاسم طويل جدًا.",
+      nameTooLong: "اجعل الاسم أقل من {max} حرفًا.",
     },
     fplId: {
       title: "رقم مدير FPL",
@@ -243,7 +245,7 @@ export const ar: Dictionary = {
       helpStep4: "هذا الرقم هو رقم المدير.",
       diagramComingSoon: "الرسم التوضيحي قريبًا",
       helpImageAlt: "صورة توضّح رقم مدير FPL في شريط عنوان الصفحة",
-      unlinkConfirm: "إزالة رقم المدير من هذا الحساب؟",
+      unlinkConfirm: "إزالة رقم المدير؟",
       yesRemove: "نعم، أزله",
     },
     linkedAccounts: {

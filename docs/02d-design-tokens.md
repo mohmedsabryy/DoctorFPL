@@ -51,7 +51,7 @@ raw CSS, inline styles, or the Satori/OG image renderer.
 | `--color-sky-strong` | `#0369A1` | Accent **text on light surfaces**, and focus rings |
 | `--color-pink` | `#F472B6` | Detail only — subtle highlights and badges |
 | `--color-danger` | `#E63946` | Errors, destructive actions, injuries |
-| `--color-white` | `#FFFFFF` | Page background |
+| `--color-white` | `#FFFFFF` | Raised surfaces — cards, popovers, dialogs |
 
 > **Two stops, one hue — and the reason is measured, not aesthetic.** Plain sky on
 > white is **2.77:1**, far below the 4.5:1 body-text floor; it also misses the 3:1
@@ -144,9 +144,12 @@ narrower reading measure rather than the full grid.
 |---|---|---|
 | navy on white | 16.42:1 | pass |
 | white on navy | 16.42:1 | pass |
+| navy on slate-50 (page canvas) | 15.70:1 | pass |
 | slate-500 (muted) on white | 4.76:1 | pass |
+| slate-500 (muted) on slate-50 | 4.55:1 | pass |
 | **sky on white** | **2.77:1** | **fail — never use for text** |
 | sky-strong on white | 5.93:1 | pass |
+| sky-strong on slate-50 | 5.67:1 | pass |
 | **sky-strong on navy** | **2.88:1** | **fail — never use on navy** |
 | sky on navy (icon / accent) | 5.93:1 | pass |
 | white/70 on navy | 8.60:1 | pass |
@@ -162,7 +165,9 @@ Two consequences worth stating plainly:
 
 Neutral `#64748B` on white measures 4.76:1, which is why muted text uses
 `slate-500` and not a lighter grey — it is only 0.26 above the floor, so do not
-reach for `slate-400` for anything that carries meaning.
+reach for `slate-400` for anything that carries meaning. On the slate-50 page
+canvas the same pair measures 4.55:1 — still above the floor, which is what
+lets one muted token work on both surfaces.
 
 ## 8. RTL provision
 
@@ -226,7 +231,7 @@ Rules:
 
 ## 11. Out of scope here
 
-Dark mode (the PRD specifies a white background) · the logo/wordmark beyond a
-typographic treatment · the `[locale]` segment and Arabic typeface · the share
-image's Satori constraints (see `docs/02c-player-card.md`) · FDR/status
-*semantics*, which are defined per feature in the PRD.
+Dark mode (the PRD specifies a white background) · the `[locale]` segment and
+Arabic typeface · the share image's Satori constraints (see
+`docs/02c-player-card.md`) · FDR/status *semantics*, which are defined per
+feature in the PRD.
