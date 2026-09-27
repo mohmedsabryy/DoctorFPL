@@ -33,9 +33,10 @@ const inter = Inter({
 /**
  * Arabic text face.
  *
- * Loaded now, applied later: the `[dir="rtl"]` rebind in globals.css does not
- * take effect until `dir` flips in 10C, so nothing renders differently yet.
- * Loading it here means 10C is a one-line change with no font work in it.
+ * Applied through the `[dir="rtl"]` rebind in globals.css, which is live now
+ * that `dir` follows the locale (10C-3): on /ar, --font-sans and --font-heading
+ * both resolve to IBM Plex Sans Arabic, because Barlow Condensed has no Arabic
+ * glyphs at all.
  *
  * Weights stop at 700 — IBM Plex Sans Arabic has no 800, and our headings use
  * font-extrabold. In Arabic the browser resolves 800 to the closest face, which
@@ -105,21 +106,20 @@ export default async function LocaleLayout({
   if (!isLocale(locale)) notFound();
 
   /**
-   * RTL is deliberately NOT switched on yet, and neither is `lang`.
+   * 10C-3 — the flip. Both attributes now follow the locale.
    *
-   * The UI strings are still English until Session 10C. Rendering English copy
-   * in a right-to-left layout produces "inverted English", which is worse than
-   * no RTL at all, and `lang="ar"` on English text makes screen readers pick an
-   * Arabic voice for it. Both attributes describe the text that is actually
-   * there, so both stay neutral until the Arabic text ships.
+   * `lang` and `dir` describe the text that is actually on the page, and until
+   * this session that text was English on both locales: English copy in a
+   * right-to-left box is "inverted English", and `lang="ar"` on English text
+   * makes screen readers pick an Arabic voice for it. The Arabic strings landed
+   * in 10C-1, so the attributes can finally tell the truth.
    *
-   * 10C flips `lang`, `dir` and the strings in the SAME commit. `htmlLang` and
-   * `dirFor` already exist and already return the right values — this is a
-   * one-line change when the translations land, not unfinished work.
+   * This is also what activates the `[dir="rtl"]` font rebind in globals.css —
+   * `htmlLang` and `dirFor` already returned the right values in 10A; this was
+   * the one boolean, not unfinished work.
    */
-  const useLocalisedDirection = false;
-  const direction = useLocalisedDirection ? dirFor(locale) : "ltr";
-  const language = useLocalisedDirection ? htmlLang(locale) : "en";
+  const direction = dirFor(locale);
+  const language = htmlLang(locale);
 
   return (
     <html

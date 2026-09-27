@@ -308,7 +308,7 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 }
 /*
  * ── Arabic typography ────────────────────────────────────────────────────
- * Prepared now, active when 10C flips `dir`.
+ * Active on every /ar page since 10C-3 set `dir` from the locale.
  *
  * Barlow Condensed has no Arabic glyphs at all, so an Arabic heading rendered
  * in it falls back to whatever the OS picks — which is how a bilingual site
@@ -318,9 +318,6 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
  * This sits unlayered on purpose: Tailwind's @theme output lives in a layer,
  * and unlayered CSS beats layered CSS regardless of specificity, so this wins
  * against the :root definitions without needing !important.
- *
- * It does nothing today. `dir` is "ltr" on both locales until the Arabic
- * strings exist, which is deliberate — see the layout.
  */
 [dir="rtl"] {
   --font-sans: var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
