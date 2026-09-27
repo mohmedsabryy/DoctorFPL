@@ -217,9 +217,9 @@ export default function DesignPage() {
                   <TableRow>
                     <TableHead>Player</TableHead>
                     <TableHead>Team</TableHead>
-                    <TableHead className="text-right">Price</TableHead>
-                    <TableHead className="text-right">Form</TableHead>
-                    <TableHead className="text-right">xPts</TableHead>
+                    <TableHead className="text-end">Price</TableHead>
+                    <TableHead className="text-end">Form</TableHead>
+                    <TableHead className="text-end">xPts</TableHead>
                     <TableHead className="text-center">FDR</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
@@ -231,9 +231,9 @@ export default function DesignPage() {
                       <TableCell className="text-muted-foreground">
                         {row.team}
                       </TableCell>
-                      <TableCell className="text-right">{row.price}</TableCell>
-                      <TableCell className="text-right">{row.form}</TableCell>
-                      <TableCell className="text-right font-semibold">
+                      <TableCell className="text-end">{row.price}</TableCell>
+                      <TableCell className="text-end">{row.form}</TableCell>
+                      <TableCell className="text-end font-semibold">
                         {row.xpts}
                       </TableCell>
                       {/* Data colouring inside a cell, with no extra component:

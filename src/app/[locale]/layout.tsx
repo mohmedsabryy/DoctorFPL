@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
-import { Barlow_Condensed, Inter } from "next/font/google";
+import { Barlow_Condensed, IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { LOCALES, dirFor, htmlLang, isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -27,6 +27,25 @@ const barlowCondensed = Barlow_Condensed({
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  display: "swap",
+});
+
+/**
+ * Arabic text face.
+ *
+ * Loaded now, applied later: the `[dir="rtl"]` rebind in globals.css does not
+ * take effect until `dir` flips in 10C, so nothing renders differently yet.
+ * Loading it here means 10C is a one-line change with no font work in it.
+ *
+ * Weights stop at 700 — IBM Plex Sans Arabic has no 800, and our headings use
+ * font-extrabold. In Arabic the browser resolves 800 to the closest face, which
+ * is 700, and that is the intended outcome rather than a fallback to accept:
+ * there is no heavier real weight to ask for. 700 is included for exactly that.
+ */
+const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-arabic",
   display: "swap",
 });
 
@@ -106,7 +125,7 @@ export default async function LocaleLayout({
     <html
       lang={language}
       dir={direction}
-      className={`${barlowCondensed.variable} ${inter.variable}`}
+      className={`${barlowCondensed.variable} ${inter.variable} ${ibmPlexSansArabic.variable}`}
     >
       <body className="flex min-h-dvh flex-col">
         {children}

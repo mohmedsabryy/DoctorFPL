@@ -304,3 +304,23 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   --error-border: color-mix(in srgb, var(--destructive) 40%, transparent);
   --border-radius: var(--radius-lg);
 }
+/*
+ * ── Arabic typography ────────────────────────────────────────────────────
+ * Prepared now, active when 10C flips `dir`.
+ *
+ * Barlow Condensed has no Arabic glyphs at all, so an Arabic heading rendered
+ * in it falls back to whatever the OS picks — which is how a bilingual site
+ * ends up looking like two different products. Both families rebind to IBM Plex
+ * Sans Arabic instead.
+ *
+ * This sits unlayered on purpose: Tailwind's @theme output lives in a layer,
+ * and unlayered CSS beats layered CSS regardless of specificity, so this wins
+ * against the :root definitions without needing !important.
+ *
+ * It does nothing today. `dir` is "ltr" on both locales until the Arabic
+ * strings exist, which is deliberate — see the layout.
+ */
+[dir="rtl"] {
+  --font-sans: var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
+}

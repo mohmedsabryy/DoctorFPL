@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
  *   never ambiguous about what pressing it will do.
  * - `aria-controls` ties it to the field it affects.
  * - The toggle fills the field's full height (`h-full w-11`, 44px), so the whole
- *   right-hand end is a touch target rather than a 16px icon.
+ *   inline-end is a touch target rather than a 16px icon.
  * - It is NOT our Button component on purpose: Button's `size` utilities set
  *   width and height together, which fights `inset-y-0 h-full w-11`. A plain
  *   button with the same focus ring is more predictable here.
@@ -34,14 +34,14 @@ export function PasswordInput({
       <Input
         {...props}
         type={visible ? "text" : "password"}
-        className={cn("pr-12", className)}
+        className={cn("pe-12", className)}
       />
       <button
         type="button"
         onClick={() => setVisible((current) => !current)}
         aria-label={visible ? "Hide password" : "Show password"}
         aria-controls={props.id}
-        className="absolute inset-y-0 right-0 flex h-full w-11 cursor-pointer items-center justify-center rounded-r-md text-muted-foreground outline-none transition-colors hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="absolute inset-y-0 end-0 flex h-full w-11 cursor-pointer items-center justify-center rounded-e-md text-muted-foreground outline-none transition-colors hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         {visible ? (
           <EyeOff aria-hidden="true" className="size-4" />

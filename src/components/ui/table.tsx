@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
  *   up in every column without each page remembering to ask.
  * - The header is visually quiet: no uppercase, no letterspacing. Those are the
  *   loudest possible treatment for the least important row.
- * - Numeric columns should be right-aligned by the caller with `text-right`;
+ * - Numeric columns should be right-aligned by the caller with `text-end`;
  *   left-aligned numbers cannot be compared down a column.
  *
  * Sticky headers only bite when the container scrolls, so give
@@ -81,7 +81,7 @@ export function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "border-b border-border px-3 text-left text-xs font-semibold text-muted-foreground",
+        "border-b border-border px-3 text-start text-xs font-semibold text-muted-foreground",
         className
       )}
       {...props}
@@ -106,7 +106,7 @@ export function TableCaption({
   return (
     <caption
       data-slot="table-caption"
-      className={cn("px-3 py-2 text-left text-xs text-muted-foreground", className)}
+      className={cn("px-3 py-2 text-start text-xs text-muted-foreground", className)}
       {...props}
     />
   );
