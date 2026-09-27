@@ -19,7 +19,9 @@ export const FPL_MANAGER_ID_MAX = 100_000_000;
 
 export type FplManagerSummary = {
   id: number;
+  /** Empty when the API sent none — the UI supplies localised fallback wording. */
   managerName: string;
+  /** Empty when the API sent none, same reason. */
   teamName: string;
   countryName: string | null;
   /** ISO 3166-1 alpha-2 for flagcdn, lowercased, or null when unusable. */
@@ -60,8 +62,7 @@ function normaliseIso(value: unknown): string | null {
 function summarise(data: Record<string, unknown>): FplManagerSummary {
   const managerName =
     `${asText(data.player_first_name)} ${asText(data.player_last_name)}`.trim() ||
-    asText(data.player_name) ||
-    "Unknown manager";
+    asText(data.player_name);
 
   const rank =
     typeof data.summary_overall_rank === "number"
@@ -71,7 +72,7 @@ function summarise(data: Record<string, unknown>): FplManagerSummary {
   return {
     id: typeof data.id === "number" ? data.id : 0,
     managerName,
-    teamName: asText(data.name) || "Unnamed team",
+    teamName: asText(data.name),
     countryName: asText(data.player_region_name) || null,
     countryIso: normaliseIso(data.player_region_iso_code_short),
     // A brand-new entry has no rank yet and FPL reports 0.

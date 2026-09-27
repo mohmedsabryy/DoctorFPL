@@ -3,8 +3,10 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { usePathname } from "next/navigation";
+import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import { getDictionary, format } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -17,6 +19,13 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+
+  // Same pathname read as the other client forms: no server parent passes the
+  // locale down, and the dictionary is plain data, so importing it is safe.
+  const pathname = usePathname();
+  const segment = pathname.split("/")[1] ?? "";
+  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const copy = getDictionary(locale).auth.resetPassword;
 
   const bothLongEnough =
     newPassword.length >= MIN_PASSWORD_LENGTH &&
@@ -38,7 +47,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     setPending(false);
 
     if (resetError) {
-      setError("That reset link is invalid or has expired. Request a new one.");
+      setError(copy.invalidToken);
       return;
     }
 
@@ -52,10 +61,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
           role="status"
           className="rounded-md border border-border bg-muted px-4 py-3 text-sm text-navy"
         >
-          Your password is set and you&apos;ve been signed out everywhere else.
+          {copy.doneBody}
         </p>
         <Button asChild size="lg" className="h-12 w-full font-semibold shadow-sm">
-          <Link href="/signin">Sign in with your new password</Link>
+          <Link href={localePath(locale, "/signin")}>{copy.doneAction}</Link>
         </Button>
       </div>
     );
@@ -64,34 +73,34 @@ export function ResetPasswordForm({ token }: { token: string }) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="reset-password">New password</Label>
+        <Label htmlFor="reset-password">{copy.password}</Label>
         <PasswordInput
           id="reset-password"
           name="password"
           required
           minLength={MIN_PASSWORD_LENGTH}
           autoComplete="new-password"
-          placeholder="At least 8 characters"
+          placeholder={format(copy.hintPassword, { min: MIN_PASSWORD_LENGTH })}
           value={newPassword}
           onChange={(event) => setNewPassword(event.target.value)}
         />
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="reset-confirm">Confirm new password</Label>
+        <Label htmlFor="reset-confirm">{copy.confirmPassword}</Label>
         <PasswordInput
           id="reset-confirm"
           name="confirm"
           required
           minLength={MIN_PASSWORD_LENGTH}
           autoComplete="new-password"
-          placeholder="Repeat your new password"
+          placeholder={copy.confirmPlaceholder}
           value={confirmation}
           onChange={(event) => setConfirmation(event.target.value)}
         />
         {/* The disabled button alone does not say what is wrong. */}
         {mismatch ? (
-          <p className="text-xs text-danger">Those passwords don&apos;t match.</p>
+          <p className="text-xs text-danger">{copy.mismatch}</p>
         ) : null}
       </div>
 
@@ -117,7 +126,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           disabled={!canSubmit}
           className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
         >
-          Set new password
+          {copy.submit}
         </Button>
       </div>
     </form>

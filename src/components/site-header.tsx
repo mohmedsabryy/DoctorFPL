@@ -4,7 +4,7 @@ import { Container } from "@/components/container";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
-import { localePath, otherLocale, type Locale } from "@/i18n/config";
+import { localePath, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getSession } from "@/lib/session";
 
@@ -44,7 +44,9 @@ export async function SiteHeader({
           <LanguageSwitcher
             locale={locale}
             label={`${dictionary.common.language}: ${dictionary.common.switchLanguage}`}
-            nextLabel={otherLocale(locale) === "ar" ? "العربية" : "English"}
+            // The label names the locale the switcher will move TO, which is
+            // exactly what `switchLanguage` holds in the other dictionary.
+            nextLabel={dictionary.common.switchLanguage}
           />
 
           {minimal ? null : session ? (

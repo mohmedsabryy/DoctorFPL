@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { getDictionary, format } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
 import { toastError } from "@/lib/toast";
 
@@ -13,6 +16,15 @@ const PROVIDERS = [
 
 export function LinkedAccounts({ linked }: { linked: string[] }) {
   const [pending, setPending] = useState<string | null>(null);
+
+  // The locale comes from the pathname: this is a client component with no
+  // server parent passing it down, and the dictionary module is plain data so
+  // it is safe to import on the client.
+  const pathname = usePathname();
+  const segment = pathname.split("/")[1] ?? "";
+  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const dictionary = getDictionary(locale);
+  const copy = dictionary.settings.linkedAccounts;
 
   async function connect(provider: (typeof PROVIDERS)[number]["id"]) {
     setPending(provider);
@@ -28,13 +40,10 @@ export function LinkedAccounts({ linked }: { linked: string[] }) {
 
     // Success redirects to the provider, so arriving back here means it failed
     // before leaving the page. There is no field to put this beside, so it is an
-    // action outcome and belongs in a toast (docs/02d-design-tokens.md §10).
+    // action outcome and belongs in a toast (docs/02d-design-tokens.md A10).
     if (linkError) {
       setPending(null);
-      toastError(
-        `link-${provider}`,
-        `We couldn't connect that account. Please try again.`
-      );
+      toastError(`link-${provider}`, copy.connectError);
     }
   }
 
@@ -63,10 +72,10 @@ export function LinkedAccounts({ linked }: { linked: string[] }) {
                       className="size-3.5 shrink-0 text-sky-strong"
                       strokeWidth={3}
                     />
-                    <span className="text-navy">Connected</span>
+                    <span className="text-navy">{copy.connected}</span>
                   </>
                 ) : (
-                  "Not connected"
+                  copy.notConnected
                 )}
               </p>
             </div>
@@ -79,7 +88,7 @@ export function LinkedAccounts({ linked }: { linked: string[] }) {
                 disabled={pending !== null}
                 onClick={() => connect(provider.id)}
               >
-                Connect {provider.label}
+                {format(copy.connect, { provider: provider.label })}
               </Button>
             )}
           </div>

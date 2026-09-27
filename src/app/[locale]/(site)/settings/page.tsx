@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   Card,
@@ -5,34 +6,53 @@ import {
   CardDescription,
   CardTitle,
 } from "@/components/ui/card";
-import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import { format, getDictionary } from "@/i18n/dictionaries";
+import type { Dictionary } from "@/i18n/dictionaries/en";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { FplIdField } from "./fpl-id-field";
 import { LinkedAccounts } from "./linked-accounts";
 import { ProfileCard } from "./profile-card";
 
-export const metadata = {
-  title: "Settings — DoctorFPL",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale: raw } = await params;
+  const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  return { title: getDictionary(locale).metadata.titles.settings };
+}
 
+/** Brand names are never translated — they stay Latin in both dictionaries. */
 const PROVIDER_LABELS: Record<string, string> = {
   google: "Google",
   facebook: "Facebook",
 };
 
+type LinkCopy = Dictionary["settings"]["linkedAccounts"];
+
 function linkFailureMessage(
+  providerId: string,
   errorCode: string | undefined,
-  providerLabel: string
-): string {
+  copy: LinkCopy
+): string | null {
+  if (!providerId) return null;
+
+  const providerLabel = PROVIDER_LABELS[providerId];
+  // An unrecognised linkError means a hand-built URL; the generic message is
+  // the honest answer, and a {provider} placeholder would render literally.
+  if (!providerLabel) return copy.connectError;
+
   switch (errorCode) {
     case "unable_to_link_account":
     case "account_already_linked_to_different_user":
-      return `That ${providerLabel} account is already connected to a different DoctorFPL account. Try again and choose the ${providerLabel} account you want to use.`;
+      return format(copy.alreadyLinked, { provider: providerLabel });
     case "access_denied":
-      return "You cancelled the connection, so nothing changed.";
+      return copy.cancelled;
     default:
-      return `We couldn't connect that ${providerLabel} account. Please try again.`;
+      return format(copy.failed, { provider: providerLabel });
   }
 }
 
@@ -58,16 +78,17 @@ export default async function SettingsPage({
   // reading cookies here would opt the page out of static rendering.
   const user = await requireUser(locale);
 
+  const dictionary = getDictionary(locale);
+  const copy = dictionary.settings;
+
   const query = await searchParams;
   const failedProviderId =
     typeof query.linkError === "string" ? query.linkError : "";
-  const failedProviderLabel = PROVIDER_LABELS[failedProviderId] ?? "provider";
-  const failureMessage = failedProviderId
-    ? linkFailureMessage(
-        typeof query.error === "string" ? query.error : undefined,
-        failedProviderLabel
-      )
-    : null;
+  const failureMessage = linkFailureMessage(
+    failedProviderId,
+    typeof query.error === "string" ? query.error : undefined,
+    copy.linkedAccounts
+  );
 
   const accounts = await prisma.account.findMany({
     where: { userId: user.id },
@@ -77,7 +98,7 @@ export default async function SettingsPage({
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6 sm:py-12">
       <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
-        Settings
+        {copy.title}
       </h1>
 
       <div className="mt-8 flex flex-col gap-6">
@@ -86,10 +107,8 @@ export default async function SettingsPage({
             not. Keeping both would have duplicated the same information twice on
             one screen. */}
         <Card>
-          <CardTitle>Profile</CardTitle>
-          <CardDescription>
-            How your name appears across DoctorFPL.
-          </CardDescription>
+          <CardTitle>{copy.profile.title}</CardTitle>
+          <CardDescription>{copy.profile.description}</CardDescription>
 
           <CardContent>
             <ProfileCard
@@ -101,11 +120,8 @@ export default async function SettingsPage({
         </Card>
 
         <Card>
-          <CardTitle>FPL Manager ID</CardTitle>
-          <CardDescription>
-            Used to import your real squad into the Team Planner. We check the ID
-            with the FPL site before saving it.
-          </CardDescription>
+          <CardTitle>{copy.fplId.title}</CardTitle>
+          <CardDescription>{copy.fplId.description}</CardDescription>
 
           <CardContent>
             <FplIdField initialValue={user.fplManagerId ?? null} />
@@ -113,11 +129,8 @@ export default async function SettingsPage({
         </Card>
 
         <Card>
-          <CardTitle>Connected accounts</CardTitle>
-          <CardDescription>
-            Sign in with any connected account. We never link a new sign-in
-            automatically, so connecting one here is the only way it happens.
-          </CardDescription>
+          <CardTitle>{copy.linkedAccounts.title}</CardTitle>
+          <CardDescription>{copy.linkedAccounts.description}</CardDescription>
 
           {failureMessage ? (
             <div
@@ -126,10 +139,10 @@ export default async function SettingsPage({
             >
               <p className="text-sm text-danger">{failureMessage}</p>
               <Link
-                href="/settings"
+                href={localePath(locale, "/settings")}
                 className="w-fit text-xs text-danger underline underline-offset-2"
               >
-                Dismiss
+                {copy.linkedAccounts.dismiss}
               </Link>
             </div>
           ) : null}

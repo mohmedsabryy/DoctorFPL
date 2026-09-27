@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,7 @@ export function ForgotPasswordForm() {
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
   const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const copy = getDictionary(locale).auth.forgotPassword;
 
   const canSubmit = email.trim().length > 0;
 
@@ -39,7 +41,7 @@ export function ForgotPasswordForm() {
     setPending(false);
 
     if (requestError && requestError.status === 429) {
-      setError("Too many requests. Please wait a moment and try again.");
+      setError(copy.rateLimited);
       return;
     }
 
@@ -54,9 +56,7 @@ export function ForgotPasswordForm() {
         role="status"
         className="rounded-md border border-border bg-muted px-4 py-3 text-sm text-navy"
       >
-        If an account exists for that email, a reset link is on its way. The link
-        works once and expires after one hour — check your spam folder if it
-        doesn&apos;t arrive within a few minutes.
+        {copy.sentBody}
       </p>
     );
   }
@@ -64,14 +64,14 @@ export function ForgotPasswordForm() {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="reset-email">Email</Label>
+        <Label htmlFor="reset-email">{copy.email}</Label>
         <Input
           id="reset-email"
           name="email"
           type="email"
           required
           autoComplete="email"
-          placeholder="you@example.com"
+          placeholder={copy.emailPlaceholder}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
@@ -99,7 +99,7 @@ export function ForgotPasswordForm() {
           disabled={!canSubmit}
           className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
         >
-          Send reset link
+          {copy.submit}
         </Button>
       </div>
     </form>

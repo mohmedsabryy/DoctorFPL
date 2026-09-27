@@ -1,17 +1,24 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { PasswordInput } from "@/components/ui/password-input";
 
 export function SignInForm() {
   const router = useRouter();
+  const pathname = usePathname();
+  const segment = pathname.split("/")[1] ?? "";
+  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const copy = getDictionary(locale).auth.signIn;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
@@ -40,11 +47,11 @@ export function SignInForm() {
       // Deliberately one message for every failure cause: distinguishing
       // "no such account" from "wrong password" would let anyone enumerate
       // which email addresses are registered.
-      setError("Invalid email or password.");
+      setError(copy.invalidCredentials);
       return;
     }
 
-    router.push("/");
+    router.push(localePath(locale, "/"));
     router.refresh();
   }
 
@@ -53,14 +60,14 @@ export function SignInForm() {
     // proximity is what tells the eye which label belongs to which field.
     <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate={false}>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="signin-email">Email</Label>
+        <Label htmlFor="signin-email">{copy.email}</Label>
         <Input
           id="signin-email"
           name="email"
           type="email"
           required
           autoComplete="email"
-          placeholder="you@example.com"
+          placeholder={copy.emailPlaceholder}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
@@ -68,12 +75,12 @@ export function SignInForm() {
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
-          <Label htmlFor="signin-password">Password</Label>
+          <Label htmlFor="signin-password">{copy.password}</Label>
           <Link
-            href="/forgot-password"
+            href={localePath(locale, "/forgot-password")}
             className="text-xs text-sky-strong underline underline-offset-2"
           >
-            Forgot password?
+            {copy.forgotPassword}
           </Link>
         </div>
         <PasswordInput
@@ -102,7 +109,7 @@ export function SignInForm() {
           htmlFor="signin-remember"
           className="cursor-pointer py-2 font-normal text-muted-foreground"
         >
-          Remember me
+          {copy.rememberMe}
         </Label>
       </div>
 
@@ -135,7 +142,7 @@ export function SignInForm() {
           disabled={!canSubmit}
           className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
         >
-          Sign in
+          {copy.submit}
         </Button>
       </div>
     </form>

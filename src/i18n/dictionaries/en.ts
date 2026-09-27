@@ -1,18 +1,25 @@
 /**
  * The English dictionary — the source of truth for the shape.
  *
- * `Dictionary` is derived from this object, and the Arabic dictionary is
+ * `Dictionary` is derived from this object and the Arabic dictionary is
  * annotated with it, so a missing or misspelled key in Arabic is a COMPILE
- * error rather than a string that silently renders in the wrong language. Same
- * discipline as the closed union on DataBadge's colour: make the mistake
- * impossible rather than detectable.
+ * error rather than a string that silently renders in the wrong language.
+ * Values are plain `string` (not `as const`) so the Arabic file repeats the
+ * shape, not the English words.
  *
- * Values are plain `string` (not `as const`) so the Arabic file is not forced to
- * repeat English literals — only the shape.
+ * ── Placeholders ────────────────────────────────────────────────────────────
  *
- * Session 10C moves the remaining hardcoded UI strings in here. What exists now
- * is what the frames need — the header, the footer, the switcher and the
- * document metadata — so the pattern is proven before it is applied wholesale.
+ * Anything that varies is a `{name}` placeholder, never string concatenation.
+ * Arabic word order puts the variable in a different position — "That {provider}
+ * account is already connected" becomes "حساب {provider} مرتبط بالفعل" — so a
+ * concatenated sentence produces broken Arabic even when every word is right.
+ * `format()` below does the substitution.
+ *
+ * ── Structure ───────────────────────────────────────────────────────────────
+ *
+ * Grouped by WHERE the string appears, not by what kind of string it is. A
+ * translator (or a reviewer) reads one screen at a time, and error copy that
+ * lives next to the form it belongs to gets reviewed in context.
  */
 
 export const en = {
@@ -20,13 +27,21 @@ export const en = {
     siteName: "DoctorFPL",
     language: "Language",
     switchLanguage: "العربية",
-    signingIn: "Signing in",
+    notRankedYet: "Not ranked yet",
+    close: "Close",
   },
   nav: {
     signIn: "Sign in",
     signUp: "Create account",
     signOut: "Sign out",
     settings: "Settings",
+  },
+  /** The placeholder landing page. Phase 2 replaces it with the gameweek view. */
+  home: {
+    tagline:
+      "Premier League Fantasy statistics, fixtures, transfers, leaks, expert picks and a team planner — in English and Arabic.",
+    createAccount: "Create an account",
+    signIn: "Sign in",
   },
   footer: {
     disclaimer:
@@ -37,19 +52,253 @@ export const en = {
     title: "DoctorFPL",
     description:
       "FPL fixtures, stats, leaks, expert picks and a full team planner — in English and Arabic.",
+    titles: {
+      signIn: "Sign in — DoctorFPL",
+      signUp: "Create your account — DoctorFPL",
+      forgotPassword: "Reset your password — DoctorFPL",
+      resetPassword: "Choose a new password — DoctorFPL",
+      settings: "Settings — DoctorFPL",
+      error: "Something went wrong — DoctorFPL",
+    },
+  },
+
+  /** The sign-in, sign-up and recovery forms. */
+  auth: {
+    signIn: {
+      heading: "Welcome back",
+      subtitle:
+        "Sign in to reach your saved squads, captaincy votes and Telegram alerts.",
+      email: "Email",
+      emailPlaceholder: "you@example.com",
+      password: "Password",
+      forgotPassword: "Forgot password?",
+      rememberMe: "Remember me",
+      submit: "Sign in",
+      noAccount: "New here?",
+      createAccount: "Create an account",
+      /** Deliberately identical for a wrong password and an unknown address. */
+      invalidCredentials: "Invalid email or password.",
+    },
+    signUp: {
+      heading: "Create your account",
+      subtitle:
+        "Save unlimited squads, vote in the captaincy poll and get Telegram alerts before the deadline. Browsing stays open to everyone.",
+      name: "Name",
+      namePlaceholder: "Your name",
+      email: "Email",
+      emailPlaceholder: "you@example.com",
+      password: "Password",
+      submit: "Create account",
+      haveAccount: "Already have an account?",
+      signIn: "Sign in",
+      emailTaken: "That email is already registered. Try signing in instead.",
+      passwordTooShort: "Password must be at least 8 characters.",
+      emailInvalid: "That email address doesn't look right.",
+      genericError: "We couldn't create your account. Please try again.",
+      /** `{min}` is a count, so the number can move within the sentence. */
+      hintPassword: "At least {min} characters.",
+    },
+    forgotPassword: {
+      heading: "Reset your password",
+      subtitle:
+        "Enter the email you signed up with and we'll send you a link to choose a new password.",
+      email: "Email",
+      emailPlaceholder: "you@example.com",
+      submit: "Send reset link",
+      remembered: "Remembered it?",
+      backToSignIn: "Back to sign in",
+      sentHeading: "Check your email",
+      sentBody:
+        "If an account exists for that email, a reset link is on its way. The link works once and expires after one hour — check your spam folder if it doesn't arrive within a few minutes.",
+      rateLimited: "Too many requests. Please wait a moment and try again.",
+    },
+    resetPassword: {
+      heading: "Choose a new password",
+      subtitle:
+        "Setting a new password signs you out everywhere else, so anyone using your old password loses access.",
+      password: "New password",
+      confirmPassword: "Confirm new password",
+      confirmPlaceholder: "Repeat your new password",
+      submit: "Set new password",
+      doneBody:
+        "Your password is set and you've been signed out everywhere else.",
+      doneAction: "Sign in with your new password",
+      invalidHeading: "That link isn't valid",
+      invalidBody:
+        "Reset links expire after one hour and can only be used once. Request a fresh one and it will work.",
+      requestNew: "Request a new reset link",
+      invalidToken: "That reset link is invalid or has expired. Request a new one.",
+      mismatch: "Those passwords don't match.",
+      /** `{min}` is a count, so the number can move within the sentence. */
+      hintPassword: "At least {min} characters.",
+      backToSignIn: "Back to sign in",
+    },
+    /** The Google and Facebook buttons, shared by /signin and /signup. */
+    social: {
+      divider: "or use your email",
+      continueWith: "Continue with {provider}",
+      reachError: "We couldn't reach {provider}. Please try again.",
+    },
+    /** One entry per code better-auth can send us, plus our own fallback. */
+    error: {
+      accountNotLinkedHeading: "That email already has an account",
+      accountNotLinkedBody:
+        "You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Sign in with your password instead, or create an account with a different email.",
+      accountNotLinkedSignedInBody:
+        "You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Connect this provider from settings instead if you want them linked.",
+      stateMismatchHeading: "Your sign-in session expired",
+      stateMismatchBody:
+        "This can happen if the sign-in page was open for a long time, or if cookies were cleared. Please start again.",
+      invalidStateHeading: "Your sign-in session expired",
+      invalidStateBody: "Please start the sign-in again.",
+      accessDeniedHeading: "Sign-in was cancelled",
+      accessDeniedBody:
+        "You cancelled the sign-in, or the provider didn't grant access. Nothing changed on your account.",
+      emailNotFoundHeading: "No email address was shared",
+      emailNotFoundBody:
+        "The provider didn't give us an email address, and we need one to create your account. Try a different sign-in method.",
+      emailNotVerifiedHeading: "That email isn't verified",
+      emailNotVerifiedBody:
+        "The provider says the email address on that account isn't verified. Verify it with the provider, or sign in another way.",
+      invalidCodeHeading: "That sign-in link has expired",
+      invalidCodeBody: "The link was already used or is too old. Please start again.",
+      alreadyLinkedHeading: "That account is already connected",
+      alreadyLinkedBody:
+        "This Google or Facebook account is already connected to a different DoctorFPL account.",
+      unableToLinkHeading: "We couldn't connect that account",
+      unableToLinkBody:
+        "Something went wrong while connecting it. Please try again, or sign in with your password.",
+      fallbackHeading: "Sign-in didn't complete",
+      fallbackBody:
+        "Something went wrong during sign-in and nothing was changed on your account. Please try again.",
+      backToSettings: "Back to settings",
+      backToSignIn: "Back to sign in",
+      signUpWithDifferentEmail: "Sign up with a different email",
+      /** The raw code is shown as plain text, never as markup. */
+      reference: "Reference:",
+    },
+  },
+
+  /** Everything behind a session. */
+  settings: {
+    title: "Settings",
+    profile: {
+      title: "Profile",
+      description: "How your name appears across DoctorFPL.",
+      displayName: "Display name",
+      editDisplayName: "Edit display name",
+      save: "Save",
+      cancel: "Cancel",
+      email: "Email",
+      emailNote:
+        "Your email is your sign-in address. Changing it needs email verification, which isn't available yet.",
+      nameUpdated: "Display name updated.",
+      nameRequired: "Enter a display name.",
+      /** `{max}` is a limit, so the number can move within the sentence. */
+      nameTooLong: "Keep your name under {max} characters.",
+    },
+    fplId: {
+      title: "FPL Manager ID",
+      description:
+        "Used to import your real squad into the Team Planner. We check the ID with the FPL site before saving it.",
+      managerId: "Manager ID",
+      placeholder: "e.g. 1234567",
+      howToFind: "How do I find this?",
+      update: "Update FPL ID",
+      unlink: "Unlink",
+      verify: "That's me",
+      notMe: "Not my account",
+      check: "Check and link",
+      cancel: "Cancel",
+      checking: "Checking that ID…",
+      lookingUp: "Looking up that FPL account.",
+      isThisYou: "Is this your FPL account?",
+      checkedBody: "We checked this ID with the FPL API.",
+      managerLabel: "Manager",
+      teamLabel: "Team",
+      countryLabel: "Country",
+      unknownManager: "Unknown manager",
+      unnamedTeam: "Unnamed team",
+      linkFailed: "We couldn't link that account",
+      linkedToast: "Manager ID linked.",
+      removedToast: "Manager ID removed.",
+      emptyError: "Enter a Manager ID first.",
+      invalidFormat: "Manager ID must be numbers only.",
+      invalidId: "Enter a valid Manager ID (numbers only).",
+      notFound: "No FPL manager exists with that ID. Check the number and try again.",
+      unavailable: "The FPL site didn't respond. Please try again in a moment.",
+      rateLimited: "Too many checks in a row. Please wait a few minutes and try again.",
+      /** Distinct from errors.notSignedIn — different wording, same situation. */
+      noSession: "You need to be signed in.",
+      rank: "Overall rank",
+      points: "Total points",
+      helpTitle: "Find your FPL Manager ID",
+      helpIntro:
+        "It is the number in your team's URL on the official site. It stays the same every season, so you only need to find it once.",
+      helpStep1: "Sign in at fantasy.premierleague.com.",
+      helpStep2: "Open the Points or Pick Team page.",
+      helpStep3: "Look at the address bar. It ends with /entry/NUMBER/event/….",
+      helpStep4: "That NUMBER is your Manager ID.",
+      diagramComingSoon: "Diagram coming soon",
+      helpImageAlt: "Screenshot showing the FPL Manager ID in the page address bar",
+      unlinkConfirm: "Remove your Manager ID?",
+      yesRemove: "Yes, remove",
+    },
+    linkedAccounts: {
+      title: "Connected accounts",
+      description:
+        "Sign in with any connected account. We never link a new sign-in automatically, so connecting one here is the only way it happens.",
+      connected: "Connected",
+      notConnected: "Not connected",
+      connect: "Connect {provider}",
+      connectError: "We couldn't connect that account. Please try again.",
+      alreadyLinked: "That {provider} account is already connected to a different DoctorFPL account. Try again and choose the {provider} account you want to use.",
+      cancelled: "You cancelled the connection, so nothing changed.",
+      failed: "We couldn't connect that {provider} account. Please try again.",
+      dismiss: "Dismiss",
+    },
+  },
+
+  errors: {
+    /** The boundary shown when a page render fails. */
+    heading: "Something went wrong",
+    body:
+      "This is usually a temporary connection problem, and nothing on your account has changed.",
+    retry: "Try again",
+    home: "Go to the home page",
+    notSignedIn: "You need to be signed in to do that.",
+  },
+
+  /** Accessibility labels that are never visible but are read aloud. */
+  a11y: {
+    showPassword: "Show password",
+    hidePassword: "Hide password",
   },
 };
 
 export type Dictionary = typeof en;
 
 /**
+ * Replace `{name}` placeholders.
+ *
+ * Deliberately not a template engine: only our own keys are ever passed, and the
+ * value is inserted as a string with no HTML interpretation anywhere near it.
+ */
+export function format(
+  template: string,
+  values: Record<string, string | number>
+): string {
+  return template.replace(/\{(\w+)\}/g, (whole, key: string) =>
+    key in values ? String(values[key]) : whole
+  );
+}
+
+/**
  * Every leaf key, as a dotted path.
  *
  * The `Dictionary` annotation already makes a missing Arabic key a compile
  * error; this exists so the verification script can report WHICH key is missing
- * rather than printing a wall of type text. It takes `object` rather than
- * `Dictionary` because it recurses into nested groups, which are not
- * themselves a whole dictionary.
+ * rather than printing a wall of type text.
  */
 export function dictionaryKeys(dictionary: object, prefix = ""): string[] {
   return Object.entries(dictionary).flatMap(([key, value]) => {

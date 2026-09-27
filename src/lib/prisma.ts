@@ -32,6 +32,7 @@ function isConnectionError(error: unknown): boolean {
 
   // Belt and braces: the Rust engine phrases this one as a message.
   return (
+    // i18n-exempt: Prisma's own error wording — matched here, never rendered.
     typeof message === "string" && message.includes("Can't reach database server")
   );
 }

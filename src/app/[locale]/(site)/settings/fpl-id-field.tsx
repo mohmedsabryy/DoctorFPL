@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   linkFplManagerAction,
   previewFplManagerAction,
@@ -20,6 +21,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
 import type { FplManagerSummary } from "@/lib/fpl-api";
 import { toastSuccess } from "@/lib/toast";
 
@@ -57,6 +60,14 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
   const [confirmingUnlink, setConfirmingUnlink] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // Client component, so the locale comes from the pathname; the server actions
+  // it calls resolve the same locale from the cookie for their own messages.
+  const pathname = usePathname();
+  const segment = pathname.split("/")[1] ?? "";
+  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const dictionary = getDictionary(locale);
+  const copy = dictionary.settings.fplId;
+
   const modalOpen = modal.kind !== "closed";
   const modalLocked = modal.kind === "loading";
 
@@ -68,13 +79,13 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
     const raw = String(form.get("fplManagerId") ?? "").trim();
 
     if (!raw) {
-      setInlineError("Enter a Manager ID first.");
+      setInlineError(copy.emptyError);
       return;
     }
 
     const parsed = Number(raw);
     if (!Number.isInteger(parsed)) {
-      setInlineError("Manager ID must be numbers only.");
+      setInlineError(copy.invalidFormat);
       return;
     }
 
@@ -96,7 +107,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
       return;
     }
 
-    toastSuccess("fpl-link", "Manager ID linked.");
+    toastSuccess("fpl-link", copy.linkedToast);
     setSavedId(managerId);
     setMode("view");
     setConfirmingUnlink(false);
@@ -114,7 +125,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
       return;
     }
 
-    toastSuccess("fpl-unlink", "Manager ID removed.");
+    toastSuccess("fpl-unlink", copy.removedToast);
     setSavedId(null);
     setConfirmingUnlink(false);
     setMode("editing");
@@ -125,7 +136,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
     return (
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <Label>Manager ID</Label>
+          <Label>{copy.managerId}</Label>
           <FplIdDialog />
         </div>
 
@@ -133,7 +144,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
 
         {confirmingUnlink ? (
           <div className="flex flex-wrap items-center gap-3 rounded-md border border-border px-4 py-3">
-            <p className="text-sm text-navy">Remove your Manager ID?</p>
+            <p className="text-sm text-navy">{copy.unlinkConfirm}</p>
             <Button
               type="button"
               variant="destructive"
@@ -142,7 +153,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
               disabled={busy}
               onClick={onUnlink}
             >
-              Yes, remove
+              {copy.yesRemove}
             </Button>
             <Button
               type="button"
@@ -151,7 +162,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
               disabled={busy}
               onClick={() => setConfirmingUnlink(false)}
             >
-              Cancel
+              {copy.cancel}
             </Button>
           </div>
         ) : (
@@ -166,7 +177,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
                 setMode("editing");
               }}
             >
-              Update FPL ID
+              {copy.update}
             </Button>
             {/* Red, but outlined: "Unlink" only opens the confirmation, so it
                 warns without carrying the weight of the action that follows.
@@ -178,7 +189,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
               className="border-danger/40 text-danger hover:bg-danger/5 hover:text-danger"
               onClick={() => setConfirmingUnlink(true)}
             >
-              Unlink
+              {copy.unlink}
             </Button>
           </div>
         )}
@@ -196,7 +207,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
     <div className="flex flex-col gap-3">
       <form onSubmit={onCheck} className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <Label htmlFor="settings-fpl-id">Manager ID</Label>
+          <Label htmlFor="settings-fpl-id">{copy.managerId}</Label>
           <FplIdDialog />
         </div>
 
@@ -208,7 +219,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
           pattern="[0-9]*"
           autoComplete="off"
           defaultValue={savedId ?? ""}
-          placeholder="e.g. 1234567"
+          placeholder={copy.placeholder}
         />
 
         {inlineError ? (
@@ -219,7 +230,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
 
         <div className="flex flex-wrap gap-3">
           <Button type="submit" loading={modalLocked} className="w-fit">
-            Check and link
+            {copy.check}
           </Button>
 
           {savedId !== null ? (
@@ -231,7 +242,7 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
                 setMode("view");
               }}
             >
-              Cancel
+              {copy.cancel}
             </Button>
           ) : null}
         </div>
@@ -251,25 +262,27 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
         >
           {modal.kind === "loading" ? (
             <DialogHeader>
-              <DialogTitle>Checking that ID…</DialogTitle>
-              <DialogDescription>Looking up that FPL account.</DialogDescription>
+              <DialogTitle>{copy.checking}</DialogTitle>
+              <DialogDescription>{copy.lookingUp}</DialogDescription>
             </DialogHeader>
           ) : null}
 
           {modal.kind === "confirm" ? (
             <>
               <DialogHeader>
-                <DialogTitle>Is this your FPL account?</DialogTitle>
-                <DialogDescription>
-                  We checked this ID with the FPL API.
-                </DialogDescription>
+                <DialogTitle>{copy.isThisYou}</DialogTitle>
+                <DialogDescription>{copy.checkedBody}</DialogDescription>
               </DialogHeader>
 
               <dl className="flex flex-col">
-                <DetailRow label="Manager">{modal.manager.managerName}</DetailRow>
-                <DetailRow label="Team">{modal.manager.teamName}</DetailRow>
+                <DetailRow label={copy.managerLabel}>
+                  {modal.manager.managerName || copy.unknownManager}
+                </DetailRow>
+                <DetailRow label={copy.teamLabel}>
+                  {modal.manager.teamName || copy.unnamedTeam}
+                </DetailRow>
                 {modal.manager.countryName ? (
-                  <DetailRow label="Country">
+                  <DetailRow label={copy.countryLabel}>
                     <span className="flex items-center gap-2">
                       {modal.manager.countryIso ? (
                         <Image
@@ -285,12 +298,12 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
                     </span>
                   </DetailRow>
                 ) : null}
-                <DetailRow label="Overall rank">
+                <DetailRow label={copy.rank}>
                   {modal.manager.overallRank !== null
                     ? numberFormat.format(modal.manager.overallRank)
-                    : "Not ranked yet"}
+                    : dictionary.common.notRankedYet}
                 </DetailRow>
-                <DetailRow label="Total points">
+                <DetailRow label={copy.points}>
                   {modal.manager.overallPoints !== null
                     ? numberFormat.format(modal.manager.overallPoints)
                     : "—"}
@@ -303,13 +316,13 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
                   variant="outline"
                   onClick={() => setModal({ kind: "closed" })}
                 >
-                  Not my account
+                  {copy.notMe}
                 </Button>
                 <Button
                   type="button"
                   onClick={() => onConfirm(modal.manager.id)}
                 >
-                  That&apos;s me
+                  {copy.verify}
                 </Button>
               </DialogFooter>
             </>
@@ -318,12 +331,12 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
           {modal.kind === "error" ? (
             <>
               <DialogHeader>
-                <DialogTitle>We couldn&apos;t link that account</DialogTitle>
+                <DialogTitle>{copy.linkFailed}</DialogTitle>
                 <DialogDescription>{modal.message}</DialogDescription>
               </DialogHeader>
               <DialogFooter>
                 <Button type="button" onClick={() => setModal({ kind: "closed" })}>
-                  Close
+                  {dictionary.common.close}
                 </Button>
               </DialogFooter>
             </>

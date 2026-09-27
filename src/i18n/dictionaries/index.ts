@@ -1,7 +1,8 @@
 import type { Locale } from "@/i18n/config";
 import { ar } from "@/i18n/dictionaries/ar";
-import { en, type Dictionary } from "@/i18n/dictionaries/en";
+import { en, format, type Dictionary } from "@/i18n/dictionaries/en";
 
+export { format };
 export type { Dictionary };
 
 /**

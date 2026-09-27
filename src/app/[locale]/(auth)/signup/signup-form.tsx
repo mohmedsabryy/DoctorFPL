@@ -1,31 +1,42 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import { getDictionary, format } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { PasswordInput } from "@/components/ui/password-input";
 
 const MIN_PASSWORD_LENGTH = 8;
 
-function friendlySignUpError(status: number, message?: string) {
+function friendlySignUpError(
+  status: number,
+  message: string | undefined,
+  copy: ReturnType<typeof getDictionary>["auth"]["signUp"]
+) {
   if (status === 422) {
-    return "That email is already registered. Try signing in instead.";
+    return copy.emailTaken;
   }
   if (message && /password/i.test(message)) {
-    return "Password must be at least 8 characters.";
+    return copy.passwordTooShort;
   }
   if (message && /email/i.test(message)) {
-    return "That email address doesn't look right.";
+    return copy.emailInvalid;
   }
-  return "We couldn't create your account. Please try again.";
+  return copy.genericError;
 }
 
 export function SignUpForm() {
   const router = useRouter();
+  const pathname = usePathname();
+  const segment = pathname.split("/")[1] ?? "";
+  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const copy = getDictionary(locale).auth.signUp;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -54,61 +65,61 @@ export function SignUpForm() {
 
     if (signUpError) {
       setPending(false);
-      setError(friendlySignUpError(signUpError.status, signUpError.message));
+      setError(friendlySignUpError(signUpError.status, signUpError.message, copy));
       return;
     }
 
     // Signup creates the account and nothing else. The FPL Manager ID is set
     // from settings, where it can be verified against the FPL API first.
-    router.push("/");
+    router.push(localePath(locale, "/"));
     router.refresh();
   }
 
   const passwordHint =
     password.length > 0 && password.length < MIN_PASSWORD_LENGTH
-      ? `At least ${MIN_PASSWORD_LENGTH} characters.`
+      ? format(copy.hintPassword, { min: MIN_PASSWORD_LENGTH })
       : null;
 
   return (
     // gap-6 (24px) between field groups against gap-2 (8px) inside each group.
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="signup-name">Name</Label>
+        <Label htmlFor="signup-name">{copy.name}</Label>
         <Input
           id="signup-name"
           name="name"
           type="text"
           required
           autoComplete="name"
-          placeholder="Your name"
+          placeholder={copy.namePlaceholder}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="signup-email">Email</Label>
+        <Label htmlFor="signup-email">{copy.email}</Label>
         <Input
           id="signup-email"
           name="email"
           type="email"
           required
           autoComplete="email"
-          placeholder="you@example.com"
+          placeholder={copy.emailPlaceholder}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="signup-password">Password</Label>
+        <Label htmlFor="signup-password">{copy.password}</Label>
         <PasswordInput
           id="signup-password"
           name="password"
           required
           minLength={MIN_PASSWORD_LENGTH}
           autoComplete="new-password"
-          placeholder="At least 8 characters"
+          placeholder={format(copy.hintPassword, { min: MIN_PASSWORD_LENGTH })}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
@@ -141,7 +152,7 @@ export function SignUpForm() {
           disabled={!canSubmit}
           className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
         >
-          Create account
+          {copy.submit}
         </Button>
       </div>
     </form>

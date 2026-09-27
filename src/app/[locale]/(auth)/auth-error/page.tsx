@@ -1,19 +1,32 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { getSession } from "@/lib/session";
 import { Card } from "@/components/ui/card";
+import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
+import type { Dictionary } from "@/i18n/dictionaries/en";
+import { getSession } from "@/lib/session";
 
-export const metadata = {
-  title: "Something went wrong — DoctorFPL",
-};
+type LocaleParams = { params: Promise<{ locale: string }> };
 
+type ErrorCopy = Dictionary["auth"]["error"];
+
+/**
+ * Maps a code to KEYS, not to strings.
+ *
+ * `keyof ErrorCopy` is the whole safety net: a renamed or misspelled key is a
+ * compile error, and a code with no entry falls through to FALLBACK rather than
+ * rendering nothing. The copy itself lives in the dictionary so it can be
+ * translated — which is why this map holds names rather than sentences.
+ */
 type Explanation = {
-  heading: string;
-  /** Shown to a signed-out user, which is the common case (a sign-in attempt). */
-  body: string;
+  heading: keyof ErrorCopy;
+  /** Shown to a signed-out user, which is the common case. */
+  body: keyof ErrorCopy;
   /** Overrides `body` when the visitor already has a session. */
-  signedInBody?: string;
-  /** Offers "create an account with a different email" — only meaningful for conflicts. */
+  signedInBody?: keyof ErrorCopy;
+  /** Only meaningful for conflicts, where a different email is the way out. */
   signupAlternative?: boolean;
 };
 
@@ -23,66 +36,84 @@ type Explanation = {
  */
 const EXPLANATIONS: Record<string, Explanation> = {
   account_not_linked: {
-    heading: "That email already has an account",
-    body: "You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Sign in with your password instead, or create an account with a different email.",
-    signedInBody:
-      "You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Connect this provider from settings instead if you want them linked.",
+    heading: "accountNotLinkedHeading",
+    body: "accountNotLinkedBody",
+    signedInBody: "accountNotLinkedSignedInBody",
     signupAlternative: true,
   },
   state_mismatch: {
-    heading: "Your sign-in session expired",
-    body: "This can happen if the sign-in page was open for a long time, or if cookies were cleared. Please start again.",
+    heading: "stateMismatchHeading",
+    body: "stateMismatchBody",
   },
   invalid_state: {
-    heading: "Your sign-in session expired",
-    body: "Please start the sign-in again.",
+    heading: "invalidStateHeading",
+    body: "invalidStateBody",
   },
   access_denied: {
-    heading: "Sign-in was cancelled",
-    body: "You cancelled the sign-in, or the provider didn't grant access. Nothing changed on your account.",
+    heading: "accessDeniedHeading",
+    body: "accessDeniedBody",
   },
   email_not_found: {
-    heading: "No email address was shared",
-    body: "The provider didn't give us an email address, and we need one to create your account. Try a different sign-in method.",
+    heading: "emailNotFoundHeading",
+    body: "emailNotFoundBody",
   },
   email_not_verified: {
-    heading: "That email isn't verified",
-    body: "The provider says the email address on that account isn't verified. Verify it with the provider, or sign in another way.",
+    heading: "emailNotVerifiedHeading",
+    body: "emailNotVerifiedBody",
   },
   invalid_code: {
-    heading: "That sign-in link has expired",
-    body: "The link was already used or is too old. Please start again.",
+    heading: "invalidCodeHeading",
+    body: "invalidCodeBody",
   },
   account_already_linked_to_different_user: {
-    heading: "That account is already connected",
-    body: "This Google or Facebook account is already connected to a different DoctorFPL account.",
+    heading: "alreadyLinkedHeading",
+    body: "alreadyLinkedBody",
   },
   unable_to_link_account: {
-    heading: "We couldn't connect that account",
-    body: "Something went wrong while connecting it. Please try again, or sign in with your password.",
+    heading: "unableToLinkHeading",
+    body: "unableToLinkBody",
   },
 };
 
 const FALLBACK: Explanation = {
-  heading: "Sign-in didn't complete",
-  body: "Something went wrong during sign-in and nothing was changed on your account. Please try again.",
+  heading: "fallbackHeading",
+  body: "fallbackBody",
 };
 
+export async function generateMetadata({
+  params,
+}: LocaleParams): Promise<Metadata> {
+  const { locale: raw } = await params;
+  const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  return { title: getDictionary(locale).metadata.titles.error };
+}
+
 export default async function AuthErrorPage({
+  params,
   searchParams,
-}: {
+}: LocaleParams & {
   searchParams: Promise<{ error?: string }>;
 }) {
-  const [params, session] = await Promise.all([searchParams, getSession()]);
+  const [{ locale: raw }, query, session] = await Promise.all([
+    params,
+    searchParams,
+    getSession(),
+  ]);
 
-  const code = typeof params.error === "string" ? params.error : "";
+  const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  if (!isLocale(raw)) notFound();
+
+  const dictionary = getDictionary(locale);
+  const errors = dictionary.auth.error;
+
+  const code = typeof query.error === "string" ? query.error : "";
   const explanation = EXPLANATIONS[code] ?? FALLBACK;
   const signedIn = Boolean(session);
 
   const body =
     signedIn && explanation.signedInBody
-      ? explanation.signedInBody
-      : explanation.body;
+      ? errors[explanation.signedInBody]
+      : errors[explanation.body];
 
   return (
     <div className="m-auto w-full px-4 py-8 sm:px-6 sm:py-12">
@@ -90,7 +121,7 @@ export default async function AuthErrorPage({
         <Card>
           <div className="flex flex-col gap-3 text-center">
             <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
-              {explanation.heading}
+              {errors[explanation.heading]}
             </h1>
             <p className="text-sm leading-relaxed text-muted-foreground">
               {body}
@@ -103,8 +134,10 @@ export default async function AuthErrorPage({
               size="lg"
               className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
             >
-              <Link href={signedIn ? "/settings" : "/signin"}>
-                {signedIn ? "Back to settings" : "Back to sign in"}
+              <Link
+                href={localePath(locale, signedIn ? "/settings" : "/signin")}
+              >
+                {signedIn ? errors.backToSettings : errors.backToSignIn}
               </Link>
             </Button>
 
@@ -115,14 +148,16 @@ export default async function AuthErrorPage({
                 size="lg"
                 className="h-11 w-full"
               >
-                <Link href="/signup">Sign up with a different email</Link>
+                <Link href={localePath(locale, "/signup")}>
+                  {errors.signUpWithDifferentEmail}
+                </Link>
               </Button>
             ) : null}
           </div>
 
           {code ? (
             <p className="mt-6 text-center text-xs text-muted-foreground">
-              Reference: <span className="font-mono">{code}</span>
+              {errors.reference} <span className="font-mono">{code}</span>
             </p>
           ) : null}
         </Card>

@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/user-avatar";
+import { usePathname } from "next/navigation";
+import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
 import { toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +35,13 @@ export function ProfileCard({
   email: string;
   image: string | null;
 }) {
+  // Client component, so the locale comes from the pathname - there is no
+  // server parent passing route params down to it.
+  const pathname = usePathname();
+  const segment = pathname.split("/")[1] ?? "";
+  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const copy = getDictionary(locale).settings.profile;
+
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(name);
   const [pending, setPending] = useState(false);
@@ -67,7 +77,7 @@ export function ProfileCard({
     if (result.ok) {
       // An action outcome, so it goes to a toast — there is no field for it to
       // sit beside once the edit closes.
-      toastSuccess("profile-name", "Display name updated.");
+      toastSuccess("profile-name", copy.nameUpdated);
       setEditing(false);
       return;
     }
@@ -89,7 +99,7 @@ export function ProfileCard({
       <div className="flex w-full flex-col gap-6">
         <div className="flex flex-col gap-2">
           <Label htmlFor={editing ? "profile-name" : undefined}>
-            Display name
+            {copy.displayName}
           </Label>
 
           {editing ? (
@@ -101,8 +111,8 @@ export function ProfileCard({
                 required
                 maxLength={MAX_NAME_LENGTH}
                 autoComplete="name"
-                // eslint-disable-next-line jsx-a11y/no-autofocus -- the field only
-                // exists because the user just asked to edit it
+                // The field only exists because the user just asked to edit it,
+                // which is the case autofocus is for.
                 autoFocus
                 value={value}
                 onChange={(event) => {
@@ -131,7 +141,7 @@ export function ProfileCard({
                     disabled={!canSave}
                     className="font-semibold"
                   >
-                    Save
+                    {copy.save}
                   </Button>
                 </div>
                 <Button
@@ -140,7 +150,7 @@ export function ProfileCard({
                   disabled={pending}
                   onClick={cancel}
                 >
-                  Cancel
+                  {copy.cancel}
                 </Button>
               </div>
             </form>
@@ -154,7 +164,7 @@ export function ProfileCard({
                 variant="ghost"
                 size="icon"
                 onClick={startEditing}
-                aria-label="Edit display name"
+                aria-label={copy.editDisplayName}
                 className="shrink-0 text-muted-foreground hover:text-navy"
               >
                 <Pencil />
@@ -164,12 +174,9 @@ export function ProfileCard({
         </div>
 
         <div className="flex flex-col gap-1">
-          <p className="text-sm font-medium text-navy">Email</p>
+          <p className="text-sm font-medium text-navy">{copy.email}</p>
           <p className="text-base break-words text-muted-foreground">{email}</p>
-          <p className="text-xs text-muted-foreground">
-            Your email is your sign-in address. Changing it needs email
-            verification, which isn&apos;t available yet.
-          </p>
+          <p className="text-xs text-muted-foreground">{copy.emailNote}</p>
         </div>
       </div>
     </div>

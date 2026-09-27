@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
 import { getSession } from "@/lib/session";
 
@@ -36,16 +37,17 @@ export default async function HomePage({ params }: LocaleParams) {
   const locale = raw;
 
   const session = await getSession();
+  const dictionary = getDictionary(locale);
+  const copy = dictionary.home;
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6 sm:py-12">
       <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
-        DoctorFPL
+        {dictionary.common.siteName}
       </h1>
 
       <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-        Premier League Fantasy statistics, fixtures, transfers, leaks, expert
-        picks and a team planner — in English and Arabic.
+        {copy.tagline}
       </p>
 
       {session ? null : (
@@ -55,13 +57,13 @@ export default async function HomePage({ params }: LocaleParams) {
             size="lg"
             className="h-12 px-6 font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
           >
-            <Link href={localePath(locale, "/signup")}>Create an account</Link>
+            <Link href={localePath(locale, "/signup")}>{copy.createAccount}</Link>
           </Button>
           <Link
             href={localePath(locale, "/signin")}
             className="text-sm font-medium text-sky-strong underline underline-offset-4"
           >
-            Sign in
+            {copy.signIn}
           </Link>
         </div>
       )}

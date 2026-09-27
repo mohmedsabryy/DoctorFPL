@@ -1,4 +1,9 @@
+import { format } from "@/i18n/dictionaries/en";
+
 export const MAX_NAME_LENGTH = 60;
+
+/** The subset of settings.profile copy this module needs. */
+export type NameCopy = { nameRequired: string; nameTooLong: string };
 
 export type NameValidation =
   | { ok: true; value: string }
@@ -25,16 +30,19 @@ export function initialsFrom(name: string, email?: string): string {
  * out of the FPL Manager ID action. The action stays a thin session + write
  * layer around this.
  */
-export function validateDisplayName(raw: string): NameValidation {
+export function validateDisplayName(
+  raw: string,
+  copy: NameCopy
+): NameValidation {
   const value = raw.trim();
 
   if (value.length === 0) {
-    return { ok: false, error: "Enter a display name." };
+    return { ok: false, error: copy.nameRequired };
   }
   if (value.length > MAX_NAME_LENGTH) {
     return {
       ok: false,
-      error: `Keep your name under ${MAX_NAME_LENGTH} characters.`,
+      error: format(copy.nameTooLong, { max: MAX_NAME_LENGTH }),
     };
   }
 

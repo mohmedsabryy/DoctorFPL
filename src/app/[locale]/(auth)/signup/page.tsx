@@ -1,16 +1,33 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
 import { redirect } from "next/navigation";
 import { SocialButtons } from "@/components/social-buttons";
 import { getSession } from "@/lib/session";
 import { SignUpForm } from "./signup-form";
 import { Card } from "@/components/ui/card";
 
-export const metadata = {
-  title: "Create your account — DoctorFPL",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale: raw } = await params;
+  const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  return { title: getDictionary(locale).metadata.titles.signUp };
+}
 
-export default async function SignUpPage() {
-  if (await getSession()) redirect("/");
+export default async function SignUpPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale: raw } = await params;
+  const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  if (await getSession()) redirect(localePath(locale, "/"));
+
+  const copy = getDictionary(locale).auth.signUp;
 
   return (
     <div className="m-auto w-full px-4 py-8 sm:px-6 sm:py-12">
@@ -18,12 +35,9 @@ export default async function SignUpPage() {
         <Card>
           <div className="flex flex-col gap-3 text-center">
             <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
-              Create your account
+              {copy.heading}
             </h1>
-            <p className="text-sm text-muted-foreground">
-              Save unlimited squads, vote in the captaincy poll and get Telegram
-              alerts before the deadline. Browsing stays open to everyone.
-            </p>
+            <p className="text-sm text-muted-foreground">{copy.subtitle}</p>
           </div>
 
           <div className="mt-6 flex flex-col gap-6">
@@ -33,12 +47,12 @@ export default async function SignUpPage() {
         </Card>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
-          Already have an account?{" "}
+          {copy.haveAccount}{" "}
           <Link
-            href="/signin"
+            href={localePath(locale, "/signin")}
             className="font-medium text-sky-strong underline underline-offset-4"
           >
-            Sign in
+            {copy.signIn}
           </Link>
         </p>
       </div>

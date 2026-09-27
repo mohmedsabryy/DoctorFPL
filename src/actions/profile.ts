@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { validateDisplayName } from "@/lib/profile";
+import { actionLocale } from "@/lib/session";
+import { getDictionary } from "@/i18n/dictionaries";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-
-const NO_SESSION_MESSAGE = "You need to be signed in to do that.";
 
 export type ProfileResult = { ok: true } | { ok: false; error: string };
 
@@ -18,10 +18,14 @@ export type ProfileResult = { ok: true } | { ok: false; error: string };
  * move an account to an address its owner does not control.
  */
 export async function updateProfileAction(name: string): Promise<ProfileResult> {
+  // Resolved first: the signed-out message and the validation copy both need it.
+  const locale = await actionLocale();
+  const dictionary = getDictionary(locale);
   const session = await getSession();
-  if (!session) return { ok: false, error: NO_SESSION_MESSAGE };
+  if (!session) return { ok: false, error: dictionary.errors.notSignedIn };
 
-  const validated = validateDisplayName(name);
+  const copy = dictionary.settings.profile;
+  const validated = validateDisplayName(name, copy);
   if (!validated.ok) return validated;
 
   await prisma.user.update({

@@ -1,26 +1,35 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { FacebookMark, GoogleMark } from "@/components/brand-icons";
 import { Button } from "@/components/ui/button";
+import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { getDictionary, format } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
 
 type Provider = "google" | "facebook";
 
+/** Brand names are never translated — they stay Latin in both dictionaries. */
 const PROVIDER_LABELS: Record<Provider, string> = {
-  google: "Continue with Google",
-  facebook: "Continue with Facebook",
+  google: "Google",
+  facebook: "Facebook",
 };
 
 export function SocialButtons({
   callbackURL = "/",
-  dividerLabel = "or use your email",
 }: {
   callbackURL?: string;
-  dividerLabel?: string;
 }) {
   const [pending, setPending] = useState<Provider | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Shared by /signin and /signup; both live under the locale, so the copy
+  // comes from the pathname like every other client component here.
+  const pathname = usePathname();
+  const segment = pathname.split("/")[1] ?? "";
+  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const copy = getDictionary(locale).auth.social;
 
   async function start(provider: Provider) {
     setError(null);
@@ -35,7 +44,7 @@ export function SocialButtons({
     // before leaving the page (network, blocked popup, provider not configured).
     if (signInError) {
       setPending(null);
-      setError(`We couldn't reach ${provider === "google" ? "Google" : "Facebook"}. Please try again.`);
+      setError(format(copy.reachError, { provider: PROVIDER_LABELS[provider] }));
     }
   }
 
@@ -57,13 +66,13 @@ export function SocialButtons({
           ) : (
             <FacebookMark className="size-5" />
           )}
-          {PROVIDER_LABELS[provider]}
+          {format(copy.continueWith, { provider: PROVIDER_LABELS[provider] })}
         </Button>
       ))}
 
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-border" />
-        <span className="text-xs text-muted-foreground">{dividerLabel}</span>
+        <span className="text-xs text-muted-foreground">{copy.divider}</span>
         <span className="h-px flex-1 bg-border" />
       </div>
 
