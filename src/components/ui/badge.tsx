@@ -17,7 +17,7 @@ const badgeVariants = cva(
       variant: {
         neutral: "border-transparent bg-muted text-muted-foreground",
         outline: "border-border text-navy",
-        accent: "border-transparent bg-sky-strong text-white",
+        accent: "border-transparent bg-primary text-primary-foreground",
         danger: "border-transparent bg-danger text-white",
       },
     },

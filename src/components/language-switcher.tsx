@@ -56,7 +56,7 @@ export function LanguageSwitcher({
           type="button"
           disabled={pending}
           aria-label={`${label}: ${localeName(locale)}`}
-          className="flex cursor-pointer items-center gap-1.5 rounded-md border border-white/25 px-2.5 py-1.5 text-white/90 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex cursor-pointer items-center gap-1.5 rounded-md border border-white/25 px-2.5 py-1.5 text-white transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Globe aria-hidden="true" className="size-4" />
           <span>{localeName(locale)}</span>

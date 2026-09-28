@@ -103,7 +103,7 @@ export function SignInForm() {
           type="checkbox"
           checked={rememberMe}
           onChange={(event) => setRememberMe(event.target.checked)}
-          className="size-4 shrink-0 cursor-pointer rounded-sm border-input accent-sky-strong"
+          className="size-4 shrink-0 cursor-pointer rounded-sm border-input accent-primary"
         />
         <Label
           htmlFor="signin-remember"

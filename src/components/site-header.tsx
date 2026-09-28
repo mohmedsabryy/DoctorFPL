@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { signOutAction } from "@/actions/auth";
 import { Container } from "@/components/container";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { SignOutButton } from "@/components/sign-out-button";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
 import { localePath, type Locale } from "@/i18n/config";
@@ -58,7 +58,7 @@ export async function SiteHeader({
             <>
               <Link
                 href={localePath(locale, "/settings")}
-                className="flex items-center gap-2 rounded-md text-white/80 underline-offset-4 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                className="flex items-center gap-2 rounded-md text-white underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
               >
                 <UserAvatar
                   image={session.user.image ?? null}
@@ -68,29 +68,24 @@ export async function SiteHeader({
                 />
                 <span className="hidden sm:inline">{session.user.name}</span>
               </Link>
-              <form action={signOutAction}>
-                <Button
-                  type="submit"
-                  variant="outline"
-                  size="sm"
-                  className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-white/70 focus-visible:ring-offset-navy"
-                >
-                  {dictionary.nav.signOut}
-                </Button>
-              </form>
+              <SignOutButton
+                title={dictionary.nav.signOutConfirmTitle}
+                cancelLabel={dictionary.common.cancel}
+                confirmLabel={dictionary.nav.signOut}
+              />
             </>
           ) : (
             <>
               <Link
                 href={localePath(locale, "/signin")}
-                className="rounded-sm text-white/90 underline-offset-4 hover:text-white hover:underline focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                className="rounded-sm text-white underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
               >
                 {dictionary.nav.signIn}
               </Link>
               <Button
                 asChild
                 size="sm"
-                className="bg-white text-navy hover:bg-white/90 focus-visible:ring-white/70 focus-visible:ring-offset-navy"
+                className="focus-visible:ring-white/70 focus-visible:ring-offset-navy"
               >
                 <Link href={localePath(locale, "/signup")}>
                   {dictionary.nav.signUp}

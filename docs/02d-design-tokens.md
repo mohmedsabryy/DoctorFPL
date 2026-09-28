@@ -49,6 +49,7 @@ raw CSS, inline styles, or the Satori/OG image renderer.
 | `--color-navy` | `#0B1E42` | Header surface, primary text, primary buttons |
 | `--color-sky` | `#0EA5E9` | Accent **fills, borders, and text on navy** |
 | `--color-sky-strong` | `#0369A1` | Accent **text on light surfaces**, and focus rings |
+| `--color-action` | `#009DE5` | **Action fill** — primary buttons, accent badges. White label; AA deviation recorded below |
 | `--color-pink` | `#F472B6` | Detail only — subtle highlights and badges |
 | `--color-danger` | `#E63946` | Errors, destructive actions, injuries |
 | `--color-white` | `#FFFFFF` | Raised surfaces — cards, popovers, dialogs |
@@ -58,6 +59,14 @@ raw CSS, inline styles, or the Satori/OG image renderer.
 > minimum for a focus indicator. It is correct as a fill and as text on navy
 > (5.93:1). So: **`sky` for fills, borders and dark surfaces; `sky-strong` for
 > text and focus rings on light surfaces.** See §7 for the full audit.
+
+> **The action fill is a recorded AA deviation.** `--color-action` is the exact
+> brand blue, chosen for brand reasons rather than by measurement: white on it
+> measures **3.02:1**, below the 4.5:1 floor. It is the fill only — the label is
+> white, the decision is deliberate, and it is written down here rather than left
+> implicit. If readability is ever flagged, the fallback is **`#007DB7`**
+> (4.55:1 with white), a one-token change. Links, icons and focus rings keep
+> `sky-strong`, which passes on light surfaces.
 
 **Neutral ramp** — chrome only, never data: `slate-50 #F8FAFC`, `slate-100
 #F1F5F9`, `slate-200 #E2E8F0`, `slate-300 #CBD5E1`, `slate-500 #64748B`,
@@ -102,6 +111,10 @@ pairing:
 | Body & UI | **Inter** | 400–700 | Self-hosted via `next/font/google`. Zero runtime font requests. |
 
 Two families, no third. IBM Plex Sans Arabic joins with the `[locale]` work.
+
+The reading sizes carry a **+1px bump over Tailwind's defaults** — `xs` 13,
+`sm` 15, `base` 17 — and `body` is bound to `--text-base` so the token drives
+inherited text; `lg` and above, and the `display` clamp, are unchanged.
 
 **`tabular-nums` is mandatory in every numeric context** — stat columns, prices,
 ranks, points, FDR tables. Proportional digits make a column of numbers
@@ -150,6 +163,7 @@ narrower reading measure rather than the full grid.
 | **sky on white** | **2.77:1** | **fail — never use for text** |
 | sky-strong on white | 5.93:1 | pass |
 | sky-strong on slate-50 | 5.67:1 | pass |
+| **white on action `#009DE5` (button fill)** | **3.02:1** | **fail — accepted brand deviation, see §3** |
 | **sky-strong on navy** | **2.88:1** | **fail — never use on navy** |
 | sky on navy (icon / accent) | 5.93:1 | pass |
 | white/70 on navy | 8.60:1 | pass |

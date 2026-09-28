@@ -46,11 +46,13 @@ export const ar: Dictionary = {
     language: "اللغة",
     notRankedYet: "لم يُصنَّف بعد",
     close: "إغلاق",
+    cancel: "إلغاء",
   },
   nav: {
     signIn: "تسجيل الدخول",
     signUp: "إنشاء حساب",
     signOut: "تسجيل الخروج",
+    signOutConfirmTitle: "تسجيل الخروج؟",
     settings: "الإعدادات",
   },
   home: {

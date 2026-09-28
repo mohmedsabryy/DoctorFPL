@@ -51,6 +51,7 @@ numeral systems inside one table destroys column scanning.
 | `common.language` | Language | اللغة |
 | `common.notRankedYet` | Not ranked yet | لم يُصنَّف بعد |
 | `common.close` | Close | إغلاق |
+| `common.cancel` | Cancel | إلغاء |
 
 ### 3.2 nav
 
@@ -59,6 +60,7 @@ numeral systems inside one table destroys column scanning.
 | `nav.signIn` | Sign in | تسجيل الدخول |
 | `nav.signUp` | Create account | إنشاء حساب |
 | `nav.signOut` | Sign out | تسجيل الخروج |
+| `nav.signOutConfirmTitle` | Sign out? | تسجيل الخروج؟ |
 | `nav.settings` | Settings | الإعدادات |
 
 ### 3.3 home
@@ -342,4 +344,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_171 keys, generated from `src/i18n/dictionaries/en.ts`._
+_173 keys, generated from `src/i18n/dictionaries/en.ts`._

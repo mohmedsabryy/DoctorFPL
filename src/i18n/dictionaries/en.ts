@@ -28,11 +28,13 @@ export const en = {
     language: "Language",
     notRankedYet: "Not ranked yet",
     close: "Close",
+    cancel: "Cancel",
   },
   nav: {
     signIn: "Sign in",
     signUp: "Create account",
     signOut: "Sign out",
+    signOutConfirmTitle: "Sign out?",
     settings: "Settings",
   },
   /** The placeholder landing page. Phase 2 replaces it with the gameweek view. */

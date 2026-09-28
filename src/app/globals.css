@@ -22,6 +22,12 @@
      under the 4.5:1 AA floor. Same hue, darkened for TEXT and for focus rings
      (5.93:1 on white). Sky itself stays for fills, borders and text on navy. */
   --color-sky-strong: #0369A1;
+  /* Action fill for primary buttons and accent badges. This exact blue was
+     chosen for brand reasons, not by measurement: white on it is 3.02:1 and
+     fails AA. The deviation is deliberate and recorded in docs/02d — the
+     one-token fallback is #007DB7 (4.55:1). Links, icons and rings keep
+     sky-strong. */
+  --color-action: #009DE5;
   --color-pink: #F472B6;
   --color-danger: #E63946;
   --color-white: #FFFFFF;
@@ -56,6 +62,16 @@
   /* Fluid display size for page titles — clamp() so it never needs a breakpoint */
   --text-display: clamp(1.875rem, 1.45rem + 1.7vw, 2.5rem);
   --text-display--line-height: 1.1;
+
+  /* Reading sizes sit one step above Tailwind's defaults — the site read small
+     at 12/14/16. Line-heights are unitless so they scale with the size;
+     headings (lg and up, and the display clamp) are deliberately untouched. */
+  --text-xs: 0.8125rem; /* 13px */
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.9375rem; /* 15px */
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem; /* 17px */
+  --text-base--line-height: 1.5;
 }
 
 /* ===========================================================================
@@ -131,9 +147,11 @@
   --popover: var(--color-white);
   --popover-foreground: var(--color-navy);
 
-  /* Brand roles */
-  --primary: var(--color-navy);
-  --primary-foreground: var(--color-slate-50);
+  /* Brand roles. --primary is the ACTION fill — the colour a primary button
+     carries. Navy stays the structural colour and is reached through
+     --foreground; this is the one place a button's fill comes from. */
+  --primary: var(--color-action);
+  --primary-foreground: var(--color-white);
   --secondary: var(--color-slate-100);
   --secondary-foreground: var(--color-slate-900);
 
@@ -222,6 +240,7 @@
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
+    font-size: var(--text-base);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
