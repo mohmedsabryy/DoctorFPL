@@ -43,8 +43,34 @@ const facebook =
       }
     : {};
 
+/**
+ * Origins Better Auth accepts state-changing requests from.
+ *
+ * Without this the library trusts only what it can derive from the
+ * environment, which is not the public host on Vercel - every POST there
+ * failed with "Invalid origin". Read from env so a domain move is an env
+ * change, not a code change:
+ *
+ * - BETTER_AUTH_URL     the canonical URL of this deployment
+ * - NEXT_PUBLIC_APP_URL the public app URL (metadata reads it too)
+ * - VERCEL_URL          this deployment's own URL; Vercel sets it, so it
+ *                       covers preview deploys exactly (no *.vercel.app
+ *                       wildcard, which would trust every Vercel app)
+ * - TRUSTED_ORIGINS     comma-separated extras, e.g. keep the vercel.app
+ *                       alias trusted after a custom domain takes over
+ */
+const trustedOrigins = [
+  process.env.BETTER_AUTH_URL,
+  process.env.NEXT_PUBLIC_APP_URL,
+  process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+  ...(process.env.TRUSTED_ORIGINS?.split(",") ?? []),
+]
+  .map((origin) => origin?.trim())
+  .filter((origin): origin is string => Boolean(origin));
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
+  trustedOrigins: [...new Set(trustedOrigins)],
   // Counters live in Upstash via `customStorage`, NOT via the global
   // `secondaryStorage` option - that option is also used for sessions and would
   // move them out of Postgres, breaking revocable database sessions.
