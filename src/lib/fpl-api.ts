@@ -1,21 +1,36 @@
 /**
- * PHASE 1 SEAM — deliberately minimal.
+ * The FPL API client — the only place in the app that talks to the unofficial
+ * FPL API.
  *
- * This is the only place in the app that talks to the unofficial FPL API, and it
- * exists early so the Manager ID flow in settings can verify that an ID is real
- * before saving it. It has NO cache, NO database writes and NO job queue, on
- * purpose: Phase 1 (the FPL Data Pipeline) replaces the internals of this module
- * with the cached, persisted, rate-aware implementation and nothing that calls
- * it has to change.
+ * Transport only, on purpose: it fetches, types and reports failures. Caching
+ * (src/lib/fpl-cache.ts), persistence (RawFplSnapshot) and scheduling
+ * (src/server/sync/*) are composed by callers, so cache and staleness policy
+ * have exactly one home each. Every caller runs server-side — the API is never
+ * called from the browser, and bulk reads never fetch from a request path.
  *
- * The FPL API is never called from the browser — every caller runs server-side.
+ * Deliberately uncached, with an 8s AbortController timeout and typed errors:
+ * a timeout, DNS failure, TLS problem or malformed JSON are indistinguishable
+ * to callers and all mean "unavailable" — never "does not exist".
  */
+
+import type {
+  FplBootstrap,
+  FplElementSummary,
+  FplEventLive,
+  FplFixtures,
+} from "./fpl-types";
 
 const FPL_API_BASE = "https://fantasy.premierleague.com/api";
 const REQUEST_TIMEOUT_MS = 8000;
 
 export const FPL_MANAGER_ID_MIN = 1;
 export const FPL_MANAGER_ID_MAX = 100_000_000;
+
+export type FplFetchReason = "invalid_id" | "not_found" | "unavailable";
+
+export type FplFetchResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; reason: FplFetchReason };
 
 export type FplManagerSummary = {
   id: number;
@@ -84,6 +99,40 @@ function summarise(data: Record<string, unknown>): FplManagerSummary {
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Shape guards for the endpoints the mirror and Redis depend on. A CDN
+ * interstitial or a changed payload should surface as "unavailable" here
+ * rather than as a crash deep inside a sync job.
+ */
+function isBootstrap(value: unknown): value is FplBootstrap {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.elements) &&
+    Array.isArray(value.teams) &&
+    Array.isArray(value.events)
+  );
+}
+
+function isFixtureList(value: unknown): value is FplFixtures {
+  return Array.isArray(value);
+}
+
+function isEventLive(value: unknown): value is FplEventLive {
+  return isRecord(value) && Array.isArray(value.elements);
+}
+
+function isElementSummary(value: unknown): value is FplElementSummary {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.history) &&
+    Array.isArray(value.history_past)
+  );
+}
+
 export function isValidManagerId(value: unknown): value is number {
   return (
     typeof value === "number" &&
@@ -93,18 +142,16 @@ export function isValidManagerId(value: unknown): value is number {
   );
 }
 
-export async function fetchManagerEntry(
-  managerId: number
-): Promise<FplLookupResult> {
-  if (!isValidManagerId(managerId)) {
-    return { ok: false, reason: "invalid_id" };
-  }
+function isPositiveId(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
 
+async function fplGet<T>(path: string): Promise<FplFetchResult<T>> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const response = await fetch(`${FPL_API_BASE}/entry/${managerId}/`, {
+    const response = await fetch(`${FPL_API_BASE}${path}`, {
       signal: controller.signal,
       cache: "no-store",
       headers: { accept: "application/json" },
@@ -113,13 +160,62 @@ export async function fetchManagerEntry(
     if (response.status === 404) return { ok: false, reason: "not_found" };
     if (!response.ok) return { ok: false, reason: "unavailable" };
 
-    const payload = (await response.json()) as Record<string, unknown>;
-    return { ok: true, manager: summarise(payload) };
+    const payload = (await response.json()) as T;
+    return { ok: true, data: payload };
   } catch {
     // Timeout, DNS failure, TLS problem, malformed JSON - all indistinguishable
-    // to the user, and none of them mean "this ID does not exist".
+    // to callers, and none of them mean "this resource does not exist".
     return { ok: false, reason: "unavailable" };
   } finally {
     clearTimeout(timeout);
   }
+}
+
+export async function fetchBootstrap(): Promise<FplFetchResult<FplBootstrap>> {
+  const result = await fplGet<FplBootstrap>("/bootstrap-static/");
+  if (!result.ok) return result;
+  if (!isBootstrap(result.data)) return { ok: false, reason: "unavailable" };
+  return result;
+}
+
+export async function fetchFixtures(): Promise<FplFetchResult<FplFixtures>> {
+  const result = await fplGet<FplFixtures>("/fixtures/");
+  if (!result.ok) return result;
+  if (!isFixtureList(result.data)) return { ok: false, reason: "unavailable" };
+  return result;
+}
+
+export async function fetchEventLive(
+  gameweekId: number
+): Promise<FplFetchResult<FplEventLive>> {
+  if (!isPositiveId(gameweekId)) return { ok: false, reason: "invalid_id" };
+
+  const result = await fplGet<FplEventLive>(`/event/${gameweekId}/live/`);
+  if (!result.ok) return result;
+  if (!isEventLive(result.data)) return { ok: false, reason: "unavailable" };
+  return result;
+}
+
+export async function fetchElementSummary(
+  playerId: number
+): Promise<FplFetchResult<FplElementSummary>> {
+  if (!isPositiveId(playerId)) return { ok: false, reason: "invalid_id" };
+
+  const result = await fplGet<FplElementSummary>(`/element-summary/${playerId}/`);
+  if (!result.ok) return result;
+  if (!isElementSummary(result.data)) return { ok: false, reason: "unavailable" };
+  return result;
+}
+
+export async function fetchManagerEntry(
+  managerId: number
+): Promise<FplLookupResult> {
+  if (!isValidManagerId(managerId)) {
+    return { ok: false, reason: "invalid_id" };
+  }
+
+  const result = await fplGet<Record<string, unknown>>(`/entry/${managerId}/`);
+  if (!result.ok) return result;
+
+  return { ok: true, manager: summarise(result.data) };
 }

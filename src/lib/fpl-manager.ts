@@ -1,4 +1,5 @@
 import { fetchManagerEntry, isValidManagerId, type FplManagerSummary } from "./fpl-api";
+import { CACHE_KEYS, CACHE_TTL_SECONDS, cacheGet, cacheSet } from "./fpl-cache";
 import { allowFplLookup } from "./rate-limit";
 
 /** The `settings.fplId` strings verification can fail with. */
@@ -32,12 +33,27 @@ export async function verifyManager(
     return { ok: false, error: copy.invalidId };
   }
 
+  // Cache first (entry:{id} @10m): a hit is served without touching the FPL
+  // API, so it must not consume the user's lookup allowance either — that
+  // allowance exists to cap OUR calls to the unofficial API.
+  const cached = await cacheGet<FplManagerSummary>(CACHE_KEYS.entry(managerId));
+  if (cached) return { ok: true, manager: cached.value };
+
   if (!(await allowFplLookup(userId))) {
     return { ok: false, error: copy.rateLimited };
   }
 
   const result = await fetchManagerEntry(managerId);
-  if (result.ok) return { ok: true, manager: result.manager };
+  if (result.ok) {
+    // Only successful lookups are cached; not_found and unavailable are
+    // answers about right now, not facts to remember.
+    await cacheSet(
+      CACHE_KEYS.entry(managerId),
+      result.manager,
+      CACHE_TTL_SECONDS.entry
+    );
+    return { ok: true, manager: result.manager };
+  }
 
   if (result.reason === "not_found") {
     return { ok: false, error: copy.notFound };

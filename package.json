@@ -18,6 +18,11 @@
     "db:generate": "prisma generate",
     "db:check": "tsx scripts/db-check.ts",
     "auth:check": "tsx scripts/auth-check.ts",
+    "fpl:check": "tsx scripts/fpl-check.ts",
+    "sync:check": "tsx scripts/sync-check.ts",
+    "live:check": "tsx scripts/live-check.ts",
+    "serve:check": "tsx scripts/serve-check.ts",
+    "qstash:setup": "tsx scripts/setup-qstash.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

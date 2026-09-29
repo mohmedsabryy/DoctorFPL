@@ -1,0 +1,93 @@
+import { getRedis } from "./redis";
+
+/**
+ * Redis cache layer for FPL payloads.
+ *
+ * Key patterns and TTLs are the documented ones (docs/02b-api-contract.md §3.2,
+ * mirrored in docs/04-phase1-data-pipeline.md §2.1). One builder per shape, so
+ * a typo cannot silently write a key nothing reads:
+ *
+ *   bootstrap:current     players/teams/prices/statuses   @15m
+ *   fixtures:gw:{gw}      fixture list + difficulty       @10m
+ *   live:event:{gw}       live points/BPS/DEFCON          @30s
+ *   element:{id}          element-summary history         @6h
+ *   entry:{managerId}     manager entry lookups           @10m
+ *
+ * Values are wrapped as { value, fetchedAt } so a reader can compute
+ * meta.stale without a second key. Everything degrades silently when Redis is
+ * unconfigured, and a Redis error is never allowed to break a job or a read —
+ * the caller falls through to Postgres, a snapshot, or the live source.
+ */
+
+export const CACHE_KEYS = {
+  bootstrap: () => "bootstrap:current",
+  fixtures: (gameweekId: number) => `fixtures:gw:${gameweekId}`,
+  liveEvent: (gameweekId: number) => `live:event:${gameweekId}`,
+  element: (playerId: number) => `element:${playerId}`,
+  entry: (managerId: number) => `entry:${managerId}`,
+} as const;
+
+export const CACHE_TTL_SECONDS = {
+  bootstrap: 15 * 60,
+  fixtures: 10 * 60,
+  liveEvent: 30,
+  element: 6 * 60 * 60,
+  entry: 10 * 60,
+} as const;
+
+export type CachedValue<T> = {
+  value: T;
+  /** ISO timestamp of the FPL fetch that produced `value`. */
+  fetchedAt: string;
+};
+
+function isCachedValue(value: unknown): value is CachedValue<unknown> {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return "value" in candidate && typeof candidate.fetchedAt === "string";
+}
+
+export async function cacheGet<T>(key: string): Promise<CachedValue<T> | null> {
+  const redis = getRedis();
+  if (!redis) return null;
+
+  try {
+    const stored = await redis.get<CachedValue<T>>(key);
+    if (!isCachedValue(stored)) return null;
+    return stored as CachedValue<T>;
+  } catch (error) {
+    console.error(`[fpl-cache] get ${key} failed`, error);
+    return null;
+  }
+}
+
+export async function cacheSet<T>(
+  key: string,
+  value: T,
+  ttlSeconds: number
+): Promise<void> {
+  const redis = getRedis();
+  if (!redis) return;
+
+  const envelope: CachedValue<T> = {
+    value,
+    fetchedAt: new Date().toISOString(),
+  };
+
+  try {
+    await redis.set(key, envelope, { ex: ttlSeconds });
+  } catch (error) {
+    console.error(`[fpl-cache] set ${key} failed`, error);
+  }
+}
+
+export async function cacheDel(key: string): Promise<void> {
+  const redis = getRedis();
+  if (!redis) return;
+
+  try {
+    await redis.del(key);
+  } catch (error) {
+    console.error(`[fpl-cache] del ${key} failed`, error);
+  }
+}

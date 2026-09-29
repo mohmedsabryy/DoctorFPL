@@ -1,0 +1,136 @@
+/**
+ * Consumed-field types for the unofficial FPL API payloads.
+ *
+ * Only the fields DoctorFPL reads are typed; complete payloads are preserved
+ * separately (Redis cache + RawFplSnapshot), so nothing is lost by keeping
+ * this surface small. FPL returns decimal stats as strings ("7.5", "0.00") —
+ * they stay strings here and are converted at the mirror boundary
+ * (src/server/sync/mappers.ts) so the conversion rule lives in one place.
+ */
+
+export type FplBootstrap = {
+  elements: FplElement[];
+  teams: FplTeam[];
+  element_types: FplElementType[];
+  events: FplEvent[];
+};
+
+export type FplElement = {
+  id: number;
+  code: number;
+  first_name: string;
+  second_name: string;
+  web_name: string;
+  team: number;
+  element_type: number;
+  now_cost: number;
+  cost_change_start: number;
+  cost_change_event: number;
+  status: string;
+  chance_of_playing_next_round: number | null;
+  news: string;
+  total_points: number;
+  event_points: number;
+  minutes: number;
+  goals_scored: number;
+  assists: number;
+  clean_sheets: number;
+  goals_conceded: number;
+  bonus: number;
+  bps: number;
+  yellow_cards: number;
+  red_cards: number;
+  saves: number;
+  form: string;
+  points_per_game: string;
+  selected_by_percent: string;
+  ict_index: string;
+  expected_goals: string;
+  expected_assists: string;
+  expected_goal_involvements: string;
+};
+
+export type FplTeam = {
+  id: number;
+  code: number;
+  name: string;
+  short_name: string;
+  strength: number;
+  strength_attack_home: number;
+  strength_attack_away: number;
+  strength_defence_home: number;
+  strength_defence_away: number;
+};
+
+export type FplElementType = {
+  id: number;
+  singular_name: string;
+  singular_name_short: string;
+};
+
+export type FplEvent = {
+  id: number;
+  name: string;
+  deadline_time: string;
+  finished: boolean;
+  data_checked: boolean;
+  is_current: boolean;
+  is_next: boolean;
+  average_entry_score: number;
+  highest_score: number | null;
+};
+
+export type FplFixtures = FplFixture[];
+
+export type FplFixture = {
+  id: number;
+  event: number | null;
+  team_h: number;
+  team_a: number;
+  kickoff_time: string | null;
+  team_h_difficulty: number;
+  team_a_difficulty: number;
+  team_h_score: number | null;
+  team_a_score: number | null;
+  finished: boolean;
+  started: boolean | null;
+  stats: unknown[];
+};
+
+export type FplEventLive = {
+  elements: FplLiveElement[];
+};
+
+export type FplLiveElement = {
+  id: number;
+  stats: FplLiveStats;
+  explain: unknown[];
+};
+
+/** The live-stats fields the live pages and DEFCON work will read. */
+export type FplLiveStats = {
+  minutes: number;
+  total_points: number;
+  bps: number;
+  bonus: number;
+  goals_scored: number;
+  assists: number;
+  clean_sheets: number;
+  goals_conceded: number;
+  yellow_cards: number;
+  red_cards: number;
+  saves: number;
+  defensive_contribution?: number;
+  expected_goals?: string;
+  expected_assists?: string;
+};
+
+/**
+ * element-summary is consumed by the Phase 2 player page; for Phase 1 the
+ * payload is typed only as far as the arrays that must exist.
+ */
+export type FplElementSummary = {
+  fixtures: unknown[];
+  history: unknown[];
+  history_past: unknown[];
+};
