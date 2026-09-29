@@ -2,13 +2,13 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
- * Loading surface for /settings, which is the only route doing real database
+ * Loading surface for /profile, which is the only route doing real database
  * work (session, accounts, profile) so navigating to it can genuinely take a
  * moment. The placeholder mirrors the real card layout on purpose - a skeleton
  * that does not match the content it replaces just moves the layout shift
  * rather than removing it.
  */
-export default function SettingsLoading() {
+export default function ProfileLoading() {
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-10 md:px-6 md:py-12">
       <Skeleton className="h-9 w-40" />

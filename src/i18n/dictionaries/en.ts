@@ -36,7 +36,6 @@ export const en = {
     signOut: "Sign out",
     signOutConfirmTitle: "Sign out?",
     menu: "Menu",
-    settings: "Settings",
     profile: "Profile",
     accountMenu: "Account menu",
   },
@@ -61,7 +60,7 @@ export const en = {
       signUp: "Create your account — DoctorFPL",
       forgotPassword: "Reset your password — DoctorFPL",
       resetPassword: "Choose a new password — DoctorFPL",
-      settings: "Settings — DoctorFPL",
+      profile: "Profile — DoctorFPL",
       error: "Something went wrong — DoctorFPL",
     },
   },
@@ -149,7 +148,7 @@ export const en = {
       accountNotLinkedBody:
         "You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Sign in with your password instead, or create an account with a different email.",
       accountNotLinkedSignedInBody:
-        "You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Connect this provider from settings instead if you want them linked.",
+        "You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Connect this provider from your profile instead if you want them linked.",
       stateMismatchHeading: "Your sign-in session expired",
       stateMismatchBody:
         "This can happen if the sign-in page was open for a long time, or if cookies were cleared. Please start again.",
@@ -175,7 +174,7 @@ export const en = {
       fallbackHeading: "Sign-in didn't complete",
       fallbackBody:
         "Something went wrong during sign-in and nothing was changed on your account. Please try again.",
-      backToSettings: "Back to settings",
+      backToProfile: "Back to profile",
       backToSignIn: "Back to sign in",
       signUpWithDifferentEmail: "Sign up with a different email",
       /** The raw code is shown as plain text, never as markup. */
@@ -185,7 +184,7 @@ export const en = {
 
   /** Everything behind a session. */
   settings: {
-    title: "Settings",
+    title: "Profile",
     profile: {
       title: "Profile",
       description: "How your name appears across DoctorFPL.",

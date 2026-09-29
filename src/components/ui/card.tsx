@@ -9,13 +9,17 @@ import { cn } from "@/lib/utils";
  * Renders a `section` because every real usage contains a heading, so the tag is
  * the honest one. Note that a section without an accessible name is not a
  * landmark, so this is about the document outline rather than navigation.
+ *
+ * The top edge carries a 2px sky line — the same accent the header wears along
+ * its bottom edge. It gives the white surface a visible edge on the canvas
+ * without shading the card itself.
  */
 export function Card({ className, ...props }: React.ComponentProps<"section">) {
   return (
     <section
       data-slot="card"
       className={cn(
-        "rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8",
+        "rounded-xl border border-border border-t-2 border-t-sky bg-card p-6 shadow-sm sm:p-8",
         className
       )}
       {...props}

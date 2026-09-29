@@ -17,6 +17,8 @@ import { getSession } from "@/lib/session";
  * and a white bar over white content made the site read as unbranded. Navy is
  * the structural colour, so the chrome carries it and the content stays light.
  * Both variants share it, so the auth pages do not look like a different site.
+ * A 2px sky line runs along its bottom edge — the one accent on the chrome,
+ * quiet enough to read as an edge rather than a banner.
  *
  * Below `md` the bar keeps only what must stay one tap away — hamburger,
  * wordmark and, when signed in, the avatar — and everything else moves into
@@ -48,7 +50,7 @@ export async function SiteHeader({
   const dictionary = getDictionary(locale);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-navy">
+    <header className="sticky top-0 z-40 border-b-2 border-sky bg-navy">
       <Container className="flex h-[var(--header-height)] items-center justify-between gap-3">
         <div className="flex items-center gap-1.5">
           {minimal ? null : (
@@ -89,8 +91,8 @@ export async function SiteHeader({
             />
           ) : session ? (
             <Link
-              href={localePath(locale, "/settings")}
-              aria-label={dictionary.nav.settings}
+              href={localePath(locale, "/profile")}
+              aria-label={dictionary.nav.profile}
               className="flex size-11 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
             >
               <UserAvatar

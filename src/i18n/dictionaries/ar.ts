@@ -54,7 +54,6 @@ export const ar: Dictionary = {
     signOut: "تسجيل الخروج",
     signOutConfirmTitle: "تسجيل الخروج؟",
     menu: "القائمة",
-    settings: "الإعدادات",
     profile: "الملف الشخصي",
     accountMenu: "قائمة الحساب",
   },
@@ -78,7 +77,7 @@ export const ar: Dictionary = {
       signUp: "إنشاء حسابك — DoctorFPL",
       forgotPassword: "إعادة تعيين كلمة المرور — DoctorFPL",
       resetPassword: "اختر كلمة مرور جديدة — DoctorFPL",
-      settings: "الإعدادات — DoctorFPL",
+      profile: "الملف الشخصي — DoctorFPL",
       error: "حدث خطأ — DoctorFPL",
     },
   },
@@ -158,7 +157,7 @@ export const ar: Dictionary = {
       accountNotLinkedBody:
         "لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. سجّل الدخول بكلمة المرور بدلًا من ذلك، أو أنشئ حسابًا ببريد آخر.",
       accountNotLinkedSignedInBody:
-        "لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. اربط هذا المزوّد من الإعدادات إذا أردت ربطهما.",
+        "لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. اربط هذا المزوّد من الملف الشخصي إذا أردت ربطهما.",
       stateMismatchHeading: "انتهت جلسة تسجيل الدخول",
       stateMismatchBody:
         "قد يحدث هذا إذا كانت صفحة تسجيل الدخول مفتوحة لمدة طويلة، أو إذا مُسحت ملفات تعريف الارتباط. ابدأ من جديد.",
@@ -184,14 +183,14 @@ export const ar: Dictionary = {
       fallbackHeading: "لم يكتمل تسجيل الدخول",
       fallbackBody:
         "حدث خطأ أثناء تسجيل الدخول ولم يتغير شيء في حسابك. جرّب مرة أخرى.",
-      backToSettings: "رجوع إلى الإعدادات",
+      backToProfile: "رجوع إلى الملف الشخصي",
       backToSignIn: "رجوع إلى تسجيل الدخول",
       signUpWithDifferentEmail: "أنشئ حسابًا ببريد آخر",
       reference: "المرجع:",
     },
   },
   settings: {
-    title: "الإعدادات",
+    title: "الملف الشخصي",
     profile: {
       title: "الملف الشخصي",
       description: "كيف يظهر اسمك في DoctorFPL.",

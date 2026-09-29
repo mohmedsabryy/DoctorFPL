@@ -31,11 +31,11 @@ export function LinkedAccounts({ linked }: { linked: string[] }) {
 
     const { error: linkError } = await authClient.linkSocial({
       provider,
-      callbackURL: "/settings",
-      // Return to settings with an explanation instead of the generic sign-in
-      // error page - the user is signed in and mid-task, and the usual cause is
-      // picking a provider account that already belongs to someone else.
-      errorCallbackURL: `/settings?linkError=${provider}`,
+      callbackURL: "/profile",
+      // Return to the profile page with an explanation instead of the generic
+      // sign-in error page - the user is signed in and mid-task, and the usual
+      // cause is picking a provider account that already belongs to someone else.
+      errorCallbackURL: `/profile?linkError=${provider}`,
     });
 
     // Success redirects to the provider, so arriving back here means it failed

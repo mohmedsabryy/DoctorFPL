@@ -89,7 +89,7 @@ export function MobileNav({
           {user ? (
             <div className="flex flex-col gap-3 border-t border-border pt-4">
               <Link
-                href={localePath(locale, "/settings")}
+                href={localePath(locale, "/profile")}
                 className="flex min-h-11 items-center gap-3 rounded-md px-2 text-sm font-medium text-navy transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <UserAvatar

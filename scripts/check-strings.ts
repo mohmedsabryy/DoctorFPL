@@ -123,7 +123,7 @@ function isCopy(value: string): boolean {
 /**
  * A string rendered inside JSX is copy when it has a letter. It only needs the
  * extra shape check when it sits in a JSX EXPRESSION, where code lives too:
- * `cn("text-navy")`, `localePath(locale, "/settings")` and `"{year}"` are all
+ * `cn("text-navy")`, `localePath(locale, "/profile")` and `"{year}"` are all
  * lowercase Latin, while copy is capitalised English or Arabic — neither of
  * which has a lowercase-only shape.
  */

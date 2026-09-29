@@ -22,7 +22,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale: raw } = await params;
   const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
-  return { title: getDictionary(locale).metadata.titles.settings };
+  return { title: getDictionary(locale).metadata.titles.profile };
 }
 
 /** Brand names are never translated — they stay Latin in both dictionaries. */
@@ -57,12 +57,12 @@ function linkFailureMessage(
 }
 
 /**
- * Settings is a section page, not an auth moment: independent tasks on a page
- * reached from the header while browsing, so it uses the site layout at a
- * readable width and applies the card surface per section rather than centring
- * one narrow card the way /signin does.
+ * The profile page is a section page, not an auth moment: independent tasks on
+ * a page reached from the header while browsing, so it uses the site layout at
+ * a readable width and applies the card surface per section rather than
+ * centring one narrow card the way /signin does.
  */
-export default async function SettingsPage({
+export default async function ProfilePage({
   params,
   searchParams,
 }: {
@@ -139,7 +139,7 @@ export default async function SettingsPage({
             >
               <p className="text-sm text-danger">{failureMessage}</p>
               <Link
-                href={localePath(locale, "/settings")}
+                href={localePath(locale, "/profile")}
                 className="w-fit text-xs text-danger underline underline-offset-2"
               >
                 {copy.linkedAccounts.dismiss}

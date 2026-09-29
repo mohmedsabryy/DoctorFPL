@@ -4,7 +4,7 @@ import { isLocale } from "@/i18n/config";
 import { requireUser } from "@/lib/session";
 
 /**
- * The auth guard for everything under /settings.
+ * The auth guard for everything under /profile.
  *
  * It lives in the layout rather than the page because the page has a
  * `loading.tsx`, which wraps it in a Suspense boundary: a redirect thrown inside
@@ -15,7 +15,7 @@ import { requireUser } from "@/lib/session";
  * The page still calls requireUser() for the user object; React's cache()
  * collapses the two reads into one, so this costs nothing extra.
  */
-export default async function SettingsLayout({
+export default async function ProfileLayout({
   children,
   params,
 }: {

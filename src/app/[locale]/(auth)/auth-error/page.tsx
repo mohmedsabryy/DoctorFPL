@@ -135,9 +135,9 @@ export default async function AuthErrorPage({
               className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
             >
               <Link
-                href={localePath(locale, signedIn ? "/settings" : "/signin")}
+                href={localePath(locale, signedIn ? "/profile" : "/signin")}
               >
-                {signedIn ? errors.backToSettings : errors.backToSignIn}
+                {signedIn ? errors.backToProfile : errors.backToSignIn}
               </Link>
             </Button>
 

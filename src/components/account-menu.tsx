@@ -20,7 +20,7 @@ import { localePath, type Locale } from "@/i18n/config";
  * The signed-in desktop row used to spell out the name and hold a separate
  * Sign out button; the name was the one thing on the bar that could be
  * arbitrarily long. The avatar carries identity now, the chevron marks it as a
- * menu, and both actions move inside — Profile (the settings page) and Sign out.
+ * menu, and both actions move inside — Profile (the profile page) and Sign out.
  *
  * The trigger wears the same pill as the language switcher beside it
  * (border-white/25, same height) so the two controls read as one family.
@@ -30,7 +30,7 @@ import { localePath, type Locale } from "@/i18n/config";
  * focus restore is suppressed while the dialog opens — otherwise the closing
  * menu would pull focus back to the trigger behind the modal.
  *
- * Mobile does not use this: the avatar stays a plain link to /settings there,
+ * Mobile does not use this: the avatar stays a plain link to /profile there,
  * and the account actions live in the drawer.
  */
 export function AccountMenu({
@@ -76,7 +76,7 @@ export function AccountMenu({
           }}
         >
           <DropdownMenuItem asChild>
-            <Link href={localePath(locale, "/settings")}>{labels.profile}</Link>
+            <Link href={localePath(locale, "/profile")}>{labels.profile}</Link>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setConfirmOpen(true)}>
             {labels.signOut}

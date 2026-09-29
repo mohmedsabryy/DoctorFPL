@@ -333,7 +333,7 @@ Computed **client-side** for instant feedback and re-computed server-side on sav
 - **Credentials:** email + password, Argon2id. Email verification via Resend. Password reset via single-use token.
 - **OAuth:** Google + Facebook. Account linking by verified email.
 - **Roles:** `USER` default; `EDITOR`/`ADMIN` assigned by an admin only.
-- **Route protection:** `/admin/*` requires EDITOR+; `/saved-squads`, `/settings/*` require USER. Public pages never require auth.
+- **Route protection:** `/admin/*` requires EDITOR+; `/saved-squads`, `/profile/*` require USER. Public pages never require auth.
 
 **Telegram linking handshake**
 
@@ -384,7 +384,7 @@ Plus **Cloudflare** (DDoS + WAF) and Vercel's built-in DDoS baseline in front of
 | `/{locale}/influencers/[slug]` | `influencers/*` |
 | `/{locale}/planner` | `planner/bootstrap` (client) + `fpl-entry/{id}` on import |
 | `/{locale}/saved-squads` | user's `SavedSquad` rows (auth) |
-| `/{locale}/settings/notifications` | `UserPreferences` + `TelegramLink` (auth) |
+| `/{locale}/profile/notifications` | `UserPreferences` + `TelegramLink` (auth) |
 | `/{locale}/admin/*` | `no-store`, role-gated |
 
 ---

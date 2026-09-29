@@ -64,7 +64,7 @@ one of these.
 
 Cards go **full width minus the container gutter** (edge to edge on a phone),
 keeping their border and radius; from `md` they sit in the centred, measured
-column (auth cards `--auth-card-width`, settings sections the reading measure).
+  column (auth cards `--auth-card-width`, profile sections the reading measure).
 No card gets a fixed pixel width that could overflow a 375px viewport.
 
 ## 7. Test checklist

@@ -128,7 +128,7 @@ container, never full-bleed prose at desktop widths.
 
 Spacing follows Tailwind's 4px-based scale; there is no custom scale. Structure is
 **CSS Grid** for layout and **Flexbox** for component alignment. The desktop grid
-is 12 columns inside `--content-max: 72rem`. Auth and settings screens use a
+is 12 columns inside `--content-max: 72rem`. Auth and profile screens use a
 narrower reading measure rather than the full grid.
 
 ## 6. Motion

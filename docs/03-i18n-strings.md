@@ -62,7 +62,6 @@ numeral systems inside one table destroys column scanning.
 | `nav.signOut` | Sign out | تسجيل الخروج |
 | `nav.signOutConfirmTitle` | Sign out? | تسجيل الخروج؟ |
 | `nav.menu` | Menu | القائمة |
-| `nav.settings` | Settings | الإعدادات |
 | `nav.profile` | Profile | الملف الشخصي |
 | `nav.accountMenu` | Account menu | قائمة الحساب |
 
@@ -96,7 +95,7 @@ numeral systems inside one table destroys column scanning.
 | `metadata.titles.signUp` | Create your account — DoctorFPL | إنشاء حسابك — DoctorFPL |
 | `metadata.titles.forgotPassword` | Reset your password — DoctorFPL | إعادة تعيين كلمة المرور — DoctorFPL |
 | `metadata.titles.resetPassword` | Choose a new password — DoctorFPL | اختر كلمة مرور جديدة — DoctorFPL |
-| `metadata.titles.settings` | Settings — DoctorFPL | الإعدادات — DoctorFPL |
+| `metadata.titles.profile` | Profile — DoctorFPL | الملف الشخصي — DoctorFPL |
 | `metadata.titles.error` | Something went wrong — DoctorFPL | حدث خطأ — DoctorFPL |
 
 ### 3.6 auth
@@ -186,7 +185,7 @@ numeral systems inside one table destroys column scanning.
 |---|---|---|
 | `auth.error.accountNotLinkedHeading` | That email already has an account | هذا البريد له حساب بالفعل |
 | `auth.error.accountNotLinkedBody` | You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Sign in with your password instead, or create an account with a different email. | لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. سجّل الدخول بكلمة المرور بدلًا من ذلك، أو أنشئ حسابًا ببريد آخر. |
-| `auth.error.accountNotLinkedSignedInBody` | You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Connect this provider from settings instead if you want them linked. | لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. اربط هذا المزوّد من الإعدادات إذا أردت ربطهما. |
+| `auth.error.accountNotLinkedSignedInBody` | You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Connect this provider from your profile instead if you want them linked. | لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. اربط هذا المزوّد من الملف الشخصي إذا أردت ربطهما. |
 | `auth.error.stateMismatchHeading` | Your sign-in session expired | انتهت جلسة تسجيل الدخول |
 | `auth.error.stateMismatchBody` | This can happen if the sign-in page was open for a long time, or if cookies were cleared. Please start again. | قد يحدث هذا إذا كانت صفحة تسجيل الدخول مفتوحة لمدة طويلة، أو إذا مُسحت ملفات تعريف الارتباط. ابدأ من جديد. |
 | `auth.error.invalidStateHeading` | Your sign-in session expired | انتهت جلسة تسجيل الدخول |
@@ -205,7 +204,7 @@ numeral systems inside one table destroys column scanning.
 | `auth.error.unableToLinkBody` | Something went wrong while connecting it. Please try again, or sign in with your password. | حدث خطأ أثناء ربطه. جرّب مرة أخرى، أو سجّل الدخول بكلمة المرور. |
 | `auth.error.fallbackHeading` | Sign-in didn't complete | لم يكتمل تسجيل الدخول |
 | `auth.error.fallbackBody` | Something went wrong during sign-in and nothing was changed on your account. Please try again. | حدث خطأ أثناء تسجيل الدخول ولم يتغير شيء في حسابك. جرّب مرة أخرى. |
-| `auth.error.backToSettings` | Back to settings | رجوع إلى الإعدادات |
+| `auth.error.backToProfile` | Back to profile | رجوع إلى الملف الشخصي |
 | `auth.error.backToSignIn` | Back to sign in | رجوع إلى تسجيل الدخول |
 | `auth.error.signUpWithDifferentEmail` | Sign up with a different email | أنشئ حسابًا ببريد آخر |
 | `auth.error.reference` | Reference: | المرجع: |
@@ -214,7 +213,7 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
-| `settings.title` | Settings | الإعدادات |
+| `settings.title` | Profile | الملف الشخصي |
 
 #### settings.profile
 
@@ -347,4 +346,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_174 keys, generated from `src/i18n/dictionaries/en.ts`._
+_175 keys, generated from `src/i18n/dictionaries/en.ts`._
