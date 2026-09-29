@@ -8,7 +8,6 @@ import { usePathname } from "next/navigation";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary, format } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
-import { cn } from "@/lib/utils";
 import { PasswordInput } from "@/components/ui/password-input";
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -98,7 +97,8 @@ export function ResetPasswordForm({ token }: { token: string }) {
           value={confirmation}
           onChange={(event) => setConfirmation(event.target.value)}
         />
-        {/* The disabled button alone does not say what is wrong. */}
+        {/* Shown as soon as the two fields differ, so the rule is stated
+            before the browser has to say it. */}
         {mismatch ? (
           <p className="text-xs text-danger">{copy.mismatch}</p>
         ) : null}
@@ -113,22 +113,14 @@ export function ResetPasswordForm({ token }: { token: string }) {
         </p>
       ) : null}
 
-      <div
-        className={cn(
-          "w-full",
-          (!canSubmit || pending) && "cursor-not-allowed"
-        )}
+      <Button
+        type="submit"
+        size="lg"
+        loading={pending}
+        className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
       >
-        <Button
-          type="submit"
-          size="lg"
-          loading={pending}
-          disabled={!canSubmit}
-          className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
-        >
-          {copy.submit}
-        </Button>
-      </div>
+        {copy.submit}
+      </Button>
     </form>
   );
 }

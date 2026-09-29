@@ -150,7 +150,6 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
               variant="destructive"
               loading={busy}
               size="sm"
-              disabled={busy}
               onClick={onUnlink}
             >
               {copy.yesRemove}
@@ -159,7 +158,6 @@ export function FplIdField({ initialValue }: { initialValue: number | null }) {
               type="button"
               variant="ghost"
               size="sm"
-              disabled={busy}
               onClick={() => setConfirmingUnlink(false)}
             >
               {copy.cancel}

@@ -36,7 +36,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
 
   return (
     <footer className="border-t border-border bg-background">
-      <Container className="flex flex-col items-center gap-2 pt-6 pb-12 text-center text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-6 sm:pb-6">
+      <Container className="flex flex-col items-center gap-2 pt-6 pb-12 text-center text-xs text-muted-foreground md:flex-row md:flex-wrap md:justify-center md:gap-x-6 md:pb-6">
         <p>{dictionary.footer.disclaimer}</p>
         <p>{dictionary.footer.copyright.replace("{year}", String(year))}</p>
       </Container>

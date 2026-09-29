@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary, format } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
-import { cn } from "@/lib/utils";
 import { PasswordInput } from "@/components/ui/password-input";
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -43,8 +42,10 @@ export function SignUpForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Mirrors the fields' own required/minLength rules, so the button never
-  // blocks a submission the browser would have accepted.
+  // Mirrors the fields' own required/minLength rules. The button no longer
+  // depends on it: the browser blocks an invalid submit and shows its own
+  // per-field message, and the guard in onSubmit still protects the request
+  // path.
   const canSubmit =
     name.trim().length > 0 &&
     email.trim().length > 0 &&
@@ -123,8 +124,8 @@ export function SignUpForm() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        {/* Shown only while the typed password is too short - the disabled
-            button alone does not say why it is disabled. */}
+        {/* Shown while the typed password is too short, so the rule is stated
+            before the browser has to say it. */}
         {passwordHint ? (
           <p className="text-xs text-muted-foreground">{passwordHint}</p>
         ) : null}
@@ -139,22 +140,14 @@ export function SignUpForm() {
         </p>
       ) : null}
 
-      <div
-        className={cn(
-          "w-full",
-          (!canSubmit || pending) && "cursor-not-allowed"
-        )}
+      <Button
+        type="submit"
+        size="lg"
+        loading={pending}
+        className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
       >
-        <Button
-          type="submit"
-          size="lg"
-          loading={pending}
-          disabled={!canSubmit}
-          className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
-        >
-          {copy.submit}
-        </Button>
-      </div>
+        {copy.submit}
+      </Button>
     </form>
   );
 }

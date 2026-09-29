@@ -25,7 +25,7 @@ export default async function ForgotPasswordPage({
   const copy = getDictionary(locale).auth.forgotPassword;
 
   return (
-    <div className="m-auto w-full px-4 py-8 sm:px-6 sm:py-12">
+    <div className="m-auto w-full px-4 py-8 md:px-6 md:py-12">
       <div className="mx-auto w-full max-w-[var(--auth-card-width)]">
         <Card>
           <div className="flex flex-col gap-3 text-center">

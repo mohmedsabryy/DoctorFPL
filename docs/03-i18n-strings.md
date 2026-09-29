@@ -61,7 +61,10 @@ numeral systems inside one table destroys column scanning.
 | `nav.signUp` | Create account | إنشاء حساب |
 | `nav.signOut` | Sign out | تسجيل الخروج |
 | `nav.signOutConfirmTitle` | Sign out? | تسجيل الخروج؟ |
+| `nav.menu` | Menu | القائمة |
 | `nav.settings` | Settings | الإعدادات |
+| `nav.profile` | Profile | الملف الشخصي |
+| `nav.accountMenu` | Account menu | قائمة الحساب |
 
 ### 3.3 home
 
@@ -344,4 +347,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_173 keys, generated from `src/i18n/dictionaries/en.ts`._
+_174 keys, generated from `src/i18n/dictionaries/en.ts`._

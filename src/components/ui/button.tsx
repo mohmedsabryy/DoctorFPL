@@ -64,14 +64,7 @@ function Button({
       // Only a real button can carry `disabled`; with asChild the child is
       // usually an anchor, where it would be an invalid attribute.
       {...(asChild ? {} : { disabled: loading || disabled })}
-      className={cn(
-        buttonVariants({ variant, size }),
-        // Only a button that is genuinely unavailable goes neutral. Loading
-        // also disables the element, but it must keep the variant's fill: the
-        // spinner on a grey button reads as "off", not "working".
-        disabled && !loading && "bg-muted text-muted-foreground",
-        className
-      )}
+      className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     >
       {/* The label is kept while loading rather than swapped for "Saving…":

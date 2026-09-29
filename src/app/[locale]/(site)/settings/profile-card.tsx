@@ -11,7 +11,6 @@ import { usePathname } from "next/navigation";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { toastSuccess } from "@/lib/toast";
-import { cn } from "@/lib/utils";
 
 const MAX_NAME_LENGTH = 60;
 
@@ -93,7 +92,7 @@ export function ProfileCard({
   }
 
   return (
-    <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+    <div className="flex flex-col gap-6 md:flex-row md:items-start">
       <UserAvatar image={image} name={name} email={email} size="lg" />
 
       <div className="flex w-full flex-col gap-6">
@@ -129,21 +128,13 @@ export function ProfileCard({
               ) : null}
 
               <div className="flex flex-wrap items-center gap-2">
-                <div
-                  className={cn(
-                    (!canSave || pending) && "cursor-not-allowed",
-                    "w-fit"
-                  )}
+                <Button
+                  type="submit"
+                  loading={pending}
+                  className="font-semibold"
                 >
-                  <Button
-                    type="submit"
-                    loading={pending}
-                    disabled={!canSave}
-                    className="font-semibold"
-                  >
-                    {copy.save}
-                  </Button>
-                </div>
+                  {copy.save}
+                </Button>
                 <Button
                   type="button"
                   variant="ghost"

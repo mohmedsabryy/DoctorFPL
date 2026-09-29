@@ -31,7 +31,7 @@ export default async function ResetPasswordPage({
   const token = typeof query.token === "string" ? query.token : "";
 
   return (
-    <div className="m-auto w-full px-4 py-8 sm:px-6 sm:py-12">
+    <div className="m-auto w-full px-4 py-8 md:px-6 md:py-12">
       <div className="mx-auto w-full max-w-[var(--auth-card-width)]">
         <Card>
           {token ? (

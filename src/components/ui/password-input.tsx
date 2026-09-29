@@ -54,9 +54,9 @@ export function PasswordInput({
         className="absolute inset-y-0 end-0 flex h-full w-11 cursor-pointer items-center justify-center rounded-e-md text-muted-foreground outline-none transition-colors hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         {visible ? (
-          <EyeOff aria-hidden="true" className="size-4" />
+          <EyeOff aria-hidden="true" className="size-5" />
         ) : (
-          <Eye aria-hidden="true" className="size-4" />
+          <Eye aria-hidden="true" className="size-5" />
         )}
       </button>
     </div>

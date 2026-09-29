@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
-import { cn } from "@/lib/utils";
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
@@ -86,22 +85,14 @@ export function ForgotPasswordForm() {
         </p>
       ) : null}
 
-      <div
-        className={cn(
-          "w-full",
-          (!canSubmit || pending) && "cursor-not-allowed"
-        )}
+      <Button
+        type="submit"
+        size="lg"
+        loading={pending}
+        className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
       >
-        <Button
-          type="submit"
-          size="lg"
-          loading={pending}
-          disabled={!canSubmit}
-          className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
-        >
-          {copy.submit}
-        </Button>
-      </div>
+        {copy.submit}
+      </Button>
     </form>
   );
 }

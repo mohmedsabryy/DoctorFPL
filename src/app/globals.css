@@ -342,3 +342,60 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   --font-sans: var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
 }
+/* ===========================================================================
+   MOBILE NAV DRAWER
+   The panel is anchored to the inline start (left in LTR, right in RTL) and
+   start-0 mirrors with the direction - but the ENTER and EXIT animations are
+   physical translates, so each needs one keyframe per direction. A single
+   slide-in utility would animate from the wrong edge on /ar.
+
+   Both directions share one duration and one easing, so the motion reads as
+   the same gesture mirrored - not as two different animations.
+   =========================================================================== */
+@keyframes drawer-enter-ltr {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes drawer-enter-rtl {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes drawer-exit-ltr {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes drawer-exit-rtl {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+[data-slot="mobile-nav-panel"][data-state="open"] {
+  animation: drawer-enter-ltr 250ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+[data-slot="mobile-nav-panel"][data-state="closed"] {
+  animation: drawer-exit-ltr 250ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+[dir="rtl"] [data-slot="mobile-nav-panel"][data-state="open"] {
+  animation-name: drawer-enter-rtl;
+}
+
+[dir="rtl"] [data-slot="mobile-nav-panel"][data-state="closed"] {
+  animation-name: drawer-exit-rtl;
+}
+
+/* No slide for anyone who asked for less motion; Radix unmounts without it. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="mobile-nav-panel"][data-state],
+  [data-slot="mobile-nav-overlay"][data-state] {
+    animation: none;
+  }
+}

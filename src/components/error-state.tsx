@@ -37,7 +37,7 @@ export function ErrorState({
   const dictionary = getDictionary(locale);
 
   return (
-    <div className="m-auto w-full px-4 py-8 sm:px-6 sm:py-12">
+    <div className="m-auto w-full px-4 py-8 md:px-6 md:py-12">
       <div className="mx-auto w-full max-w-[var(--auth-card-width)]">
         <Card className="text-center">
           <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">

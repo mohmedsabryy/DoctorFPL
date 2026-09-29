@@ -55,6 +55,15 @@ export function localeName(locale: Locale): string {
 }
 
 /**
+ * The locale's two-letter code — the header trigger's compact form (EN / AR).
+ * Derived from the id so a third locale cannot be forgotten here. The menu
+ * rows keep the full name: a code is a label, a language names itself.
+ */
+export function localeShortName(locale: Locale): string {
+  return locale.toUpperCase();
+}
+
+/**
  * Prefix a site path with a locale.
  *
  *   localePath("ar", "/fixtures") -> "/ar/fixtures"

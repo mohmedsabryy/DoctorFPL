@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
  */
 export default function SettingsLoading() {
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6 sm:py-12">
+    <div className="mx-auto w-full max-w-2xl px-4 py-10 md:px-6 md:py-12">
       <Skeleton className="h-9 w-40" />
 
       <div className="mt-8 flex flex-col gap-6">

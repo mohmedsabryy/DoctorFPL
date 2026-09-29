@@ -35,7 +35,10 @@ export const en = {
     signUp: "Create account",
     signOut: "Sign out",
     signOutConfirmTitle: "Sign out?",
+    menu: "Menu",
     settings: "Settings",
+    profile: "Profile",
+    accountMenu: "Account menu",
   },
   /** The placeholder landing page. Phase 2 replaces it with the gameweek view. */
   home: {

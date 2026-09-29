@@ -69,8 +69,7 @@ export function LinkedAccounts({ linked }: { linked: string[] }) {
                   <>
                     <Check
                       aria-hidden="true"
-                      className="size-3.5 shrink-0 text-sky-strong"
-                      strokeWidth={3}
+                      className="size-4 shrink-0 text-sky-strong"
                     />
                     <span className="text-navy">{copy.connected}</span>
                   </>

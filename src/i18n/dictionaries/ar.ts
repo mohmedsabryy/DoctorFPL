@@ -53,7 +53,10 @@ export const ar: Dictionary = {
     signUp: "إنشاء حساب",
     signOut: "تسجيل الخروج",
     signOutConfirmTitle: "تسجيل الخروج؟",
+    menu: "القائمة",
     settings: "الإعدادات",
+    profile: "الملف الشخصي",
+    accountMenu: "قائمة الحساب",
   },
   home: {
     tagline:

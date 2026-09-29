@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
-import { cn } from "@/lib/utils";
 import { PasswordInput } from "@/components/ui/password-input";
 
 export function SignInForm() {
@@ -25,8 +24,9 @@ export function SignInForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Submitting an empty form can only ever produce an error, so the button
-  // stays disabled until there is something to send.
+  // Mirrors the fields' own required rule. The button no longer depends on it:
+  // the browser blocks an empty submit and shows its own per-field message,
+  // and the guard in onSubmit still protects the request path.
   const canSubmit = email.trim().length > 0 && password.length > 0;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -122,29 +122,21 @@ export function SignInForm() {
         </p>
       ) : null}
 
-      {/* The button keeps pointer-events-none while disabled (so no hover fires
-          on it), which also means it cannot show a cursor itself - the wrapper
-          carries the not-allowed cursor instead.
+      {/* The button keeps its fill in every state. An empty form is something
+          to surface on submit — the browser's per-field messages and the
+          inline error below — not a reason to grey out the primary action.
 
-          h-14 (56px) against h-12 (48px) fields is deliberate: the primary
+          h-12 (48px) against the fields' height is deliberate: the primary
           action is taller than the inputs it acts on, so the hierarchy is
           legible before you read a word. */}
-      <div
-        className={cn(
-          "w-full",
-          (!canSubmit || pending) && "cursor-not-allowed"
-        )}
+      <Button
+        type="submit"
+        size="lg"
+        loading={pending}
+        className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
       >
-        <Button
-          type="submit"
-          size="lg"
-          loading={pending}
-          disabled={!canSubmit}
-          className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
-        >
-          {copy.submit}
-        </Button>
-      </div>
+        {copy.submit}
+      </Button>
     </form>
   );
 }

@@ -34,7 +34,7 @@ export default async function SignInPage({
     // degrades safely: when the form is taller than the viewport the auto
     // margins collapse and the top stays reachable (align-items:center would
     // clip it).
-    <div className="m-auto w-full px-4 py-8 sm:px-6 sm:py-12">
+    <div className="m-auto w-full px-4 py-8 md:px-6 md:py-12">
       <div className="mx-auto w-full max-w-[var(--auth-card-width)]">
         <Card>
           <div className="flex flex-col gap-3 text-center">

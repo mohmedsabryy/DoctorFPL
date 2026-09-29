@@ -10,16 +10,28 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LOCALES, localeName, type Locale } from "@/i18n/config";
+import {
+  LOCALES,
+  localeName,
+  localeShortName,
+  type Locale,
+} from "@/i18n/config";
 
 /**
  * Language switcher.
  *
- * The trigger shows the language you are READING — "English" on /en, "العربية"
- * on /ar, each written in its own script — with a globe and a chevron, the
- * pattern Google, YouTube and Stripe use. The previous text-only form did not
- * look clickable at all; naming the current language and marking the control as
- * a button is the whole fix.
+ * The trigger shows the language you are READING as its two-letter code — "EN"
+ * on /en, "AR" on /ar — with a globe and a chevron, the pattern Google, YouTube
+ * and Stripe use. The code keeps the bar compact; the menu rows keep the full
+ * names, because a language names itself.
+ *
+ * Three shapes, one mechanism:
+ * - dropdown (default): globe + current language + chevron — the desktop header.
+ * - dropdown + `compact`: globe only in a 44px square — reserved for the auth
+ *   pages' phone header, the one bar with no drawer to hold the list.
+ * - `menu`: a full-width list for the mobile drawer. A popover inside a modal
+ *   drawer is a second layer to open on a small screen, and the rows want full
+ *   labels and touch-sized targets instead.
  *
  * Still a client component, and still for the same reason: a server-side
  * switcher would need the current pathname, which means reading `headers()` in
@@ -34,10 +46,16 @@ import { LOCALES, localeName, type Locale } from "@/i18n/config";
 export function LanguageSwitcher({
   locale,
   label,
+  compact = false,
+  variant = "dropdown",
 }: {
   locale: Locale;
   /** The word for "Language" in the current locale, for the accessible name. */
   label: string;
+  /** Icon-only trigger, for the mobile header. */
+  compact?: boolean;
+  /** `menu` renders the drawer's inline list instead of a dropdown. */
+  variant?: "dropdown" | "menu";
 }) {
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -49,18 +67,46 @@ export function LanguageSwitcher({
     });
   }
 
+  if (variant === "menu") {
+    return (
+      <div className="flex flex-col gap-1">
+        {LOCALES.map((code) => (
+          <button
+            key={code}
+            type="button"
+            onClick={() => switchTo(code)}
+            disabled={pending}
+            aria-current={code === locale ? "true" : undefined}
+            className="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-md px-3 text-sm font-medium text-navy transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed"
+          >
+            {localeName(code)}
+            {code === locale ? (
+              <Check aria-hidden="true" className="size-4 text-sky-strong" />
+            ) : null}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
           disabled={pending}
-          aria-label={`${label}: ${localeName(locale)}`}
-          className="flex cursor-pointer items-center gap-1.5 rounded-md border border-white/25 px-2.5 py-1.5 text-white transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+          aria-label={`${label}: ${localeShortName(locale)}`}
+          className={
+            compact
+              ? "flex size-11 cursor-pointer items-center justify-center rounded-md border border-white/25 text-white transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              : "flex cursor-pointer items-center gap-1.5 rounded-md border border-white/25 px-2.5 py-1.5 text-white transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+          }
         >
-          <Globe aria-hidden="true" className="size-4" />
-          <span>{localeName(locale)}</span>
-          <ChevronDown aria-hidden="true" className="size-3.5 opacity-70" />
+          <Globe aria-hidden="true" className="size-5" />
+          {compact ? null : <span>{localeShortName(locale)}</span>}
+          {compact ? null : (
+            <ChevronDown aria-hidden="true" className="size-4 opacity-70" />
+          )}
         </button>
       </DropdownMenuTrigger>
 
@@ -73,11 +119,7 @@ export function LanguageSwitcher({
           >
             {localeName(code)}
             {code === locale ? (
-              <Check
-                aria-hidden="true"
-                strokeWidth={3}
-                className="size-4 text-sky-strong"
-              />
+              <Check aria-hidden="true" className="size-4 text-sky-strong" />
             ) : null}
           </DropdownMenuItem>
         ))}

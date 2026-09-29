@@ -96,7 +96,7 @@ export default async function SettingsPage({
   });
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6 sm:py-12">
+    <div className="mx-auto w-full max-w-2xl px-4 py-10 md:px-6 md:py-12">
       <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
         {copy.title}
       </h1>

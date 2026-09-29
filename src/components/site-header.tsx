@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { AccountMenu } from "@/components/account-menu";
 import { Container } from "@/components/container";
 import { LanguageSwitcher } from "@/components/language-switcher";
-import { SignOutButton } from "@/components/sign-out-button";
+import { MobileNav } from "@/components/mobile-nav";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
 import { localePath, type Locale } from "@/i18n/config";
@@ -16,6 +17,16 @@ import { getSession } from "@/lib/session";
  * and a white bar over white content made the site read as unbranded. Navy is
  * the structural colour, so the chrome carries it and the content stays light.
  * Both variants share it, so the auth pages do not look like a different site.
+ *
+ * Below `md` the bar keeps only what must stay one tap away — hamburger,
+ * wordmark and, when signed in, the avatar — and everything else moves into
+ * the drawer (see MobileNav), including the language switcher. The auth pages
+ * are the exception: their minimal header has no drawer, so their phone bar
+ * keeps the icon-only switcher — the one place a phone has no other way to
+ * change language. From `md` up the full action row returns, with tighter
+ * spacing on tablets: the switcher and, when signed in, the account menu —
+ * the avatar with a chevron, holding Profile and Sign out (see AccountMenu).
+ * The pattern is written down in docs/02e-responsive-patterns.md.
  *
  * Focus rings are overridden to white on this surface: the default sky ring
  * does not clear 3:1 against navy (see docs/02d-design-tokens.md §2), and the
@@ -38,42 +49,84 @@ export async function SiteHeader({
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-navy">
-      <Container className="flex h-[var(--header-height)] items-center justify-between gap-4">
-        <Link
-          href={localePath(locale, "/")}
-          className="flex items-center gap-2 rounded-sm text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
-        >
-          {/* The mark slot — text-only until the hand-off SVG lands. Drop it at
-              public/logo-icon.svg and render it in this link before the
-              wordmark; see "Brand mark — hand-off slot" in docs/02d-design-tokens.md. */}
-          <span className="font-heading text-xl font-extrabold tracking-tight">
-            {dictionary.common.siteName}
-          </span>
-        </Link>
+      <Container className="flex h-[var(--header-height)] items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5">
+          {minimal ? null : (
+            <MobileNav
+              user={
+                session
+                  ? {
+                      name: session.user.name,
+                      email: session.user.email,
+                      image: session.user.image ?? null,
+                    }
+                  : null
+              }
+            />
+          )}
+          <Link
+            href={localePath(locale, "/")}
+            className="flex items-center gap-2 rounded-sm text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+          >
+            {/* The mark slot — text-only until the hand-off SVG lands. Drop it at
+                public/logo-icon.svg and render it in this link before the
+                wordmark; see "Brand mark — hand-off slot" in docs/02d-design-tokens.md. */}
+            <span className="font-heading text-xl font-extrabold tracking-tight">
+              {dictionary.common.siteName}
+            </span>
+          </Link>
+        </div>
 
-        <nav className="flex items-center gap-3 text-sm">
+        {/* Mobile end of the bar: the avatar when signed in. The full header
+            keeps the language switcher in the drawer; only the drawer-less
+            auth header still shows the compact one. */}
+        <div className="flex items-center gap-1 md:hidden">
+          {minimal ? (
+            <LanguageSwitcher
+              locale={locale}
+              label={dictionary.common.language}
+              compact
+            />
+          ) : session ? (
+            <Link
+              href={localePath(locale, "/settings")}
+              aria-label={dictionary.nav.settings}
+              className="flex size-11 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+            >
+              <UserAvatar
+                image={session.user.image ?? null}
+                name={session.user.name}
+                email={session.user.email}
+                className="bg-white/15"
+              />
+            </Link>
+          ) : null}
+        </div>
+
+        {/* Tablet and up: the full action row, gap-2 on tablets, gap-3 on
+            desktop. */}
+        <nav
+          data-slot="header-actions"
+          className="hidden items-center gap-2 text-sm md:flex lg:gap-3"
+        >
           <LanguageSwitcher locale={locale} label={dictionary.common.language} />
 
           {minimal ? null : session ? (
-            <>
-              <Link
-                href={localePath(locale, "/settings")}
-                className="flex items-center gap-2 rounded-md text-white underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
-              >
-                <UserAvatar
-                  image={session.user.image ?? null}
-                  name={session.user.name}
-                  email={session.user.email}
-                  className="bg-white/15"
-                />
-                <span className="hidden sm:inline">{session.user.name}</span>
-              </Link>
-              <SignOutButton
-                title={dictionary.nav.signOutConfirmTitle}
-                cancelLabel={dictionary.common.cancel}
-                confirmLabel={dictionary.nav.signOut}
-              />
-            </>
+            <AccountMenu
+              locale={locale}
+              user={{
+                name: session.user.name,
+                email: session.user.email,
+                image: session.user.image ?? null,
+              }}
+              labels={{
+                accountMenu: dictionary.nav.accountMenu,
+                profile: dictionary.nav.profile,
+                signOut: dictionary.nav.signOut,
+                signOutConfirmTitle: dictionary.nav.signOutConfirmTitle,
+                cancel: dictionary.common.cancel,
+              }}
+            />
           ) : (
             <>
               <Link

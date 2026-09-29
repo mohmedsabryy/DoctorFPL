@@ -240,6 +240,11 @@ Rules:
 - **Loading uses `Button`'s `loading` prop**, never a swapped label. Replacing
   "Save" with "Saving…" resizes the button and shifts everything beside it, and
   it changes the accessible name underneath the user.
+- **Disabled is not a visual state.** A primary button never renders grey or
+  muted: an invalid or empty form surfaces as field errors on submit (the
+  browser's per-field messages plus our inline ones), not as a disabled
+  button. The only blocked state is an in-flight submission, which keeps the
+  fill and shows the spinner. See docs/02e-responsive-patterns.md §7.
 - **Announcement:** toasts go through the toast library's live region, and a
   loading button keeps its label while gaining `aria-busy`.
 
