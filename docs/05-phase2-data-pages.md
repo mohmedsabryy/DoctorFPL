@@ -194,6 +194,8 @@ playerIndexForTeams(teamIds: number[]): Promise<Fresh<PlayerRef[]>>
 
 **Sixth review pass (2026-09-30, direct instructions):** Player stats is md-only — the trigger hides below md and the shot set follows; the tab row never wraps (four labels fit 375px in both locales at the tightened padding; icons stay hidden below `sm`); the active tab is a navy pill with white text (the sky-strong underline is gone); the `Fixtures` title sits centred on a full-width sky bar; the local-times note and the page-level freshness chip were removed from the header entirely (per-match freshness remains inside the expanded panel); the gameweek arrows carry a 1px sky border and a sky icon; a 1px `border-sky/20` divider separates the header block from the first day section.
 
+**Seventh review pass (2026-09-30):** the title bar is navy with a `border-white/20` hairline and a `CalendarRange` icon before the H1 (sky stays on the day headers only). Timezone: FPL payload times are ISO UTC (`"...Z"`, verified against a raw snapshot); `LocalTime` gained `variant="datetime"` and the deadline line now uses it, so the deadline — like kickoff pills since Gate 1 — renders Europe/London on the server and upgrades to the viewer's zone after hydration (JS-off keeps the correct UK time). The `fixtures:check` time counts now account for the deadline `<time>` in the header.
+
 ---
 
 ## 5. Gate 2 — `/players`

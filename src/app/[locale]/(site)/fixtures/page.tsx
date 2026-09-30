@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CalendarRange } from "lucide-react";
 import { Container } from "@/components/container";
 import { EmptyState } from "@/components/empty-state";
+import { LocalTime } from "@/components/local-time";
 import { FixturesBoard } from "@/components/fixtures/fixtures-board";
 import { GameweekStepButton } from "@/components/fixtures/gameweek-switcher";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
-import { formatDateTime, formatGameweekRange } from "@/lib/datetime";
+import { formatGameweekRange } from "@/lib/datetime";
 import {
   getGameweekContext,
   listGameweeks,
@@ -156,6 +158,9 @@ export default async function FixturesPage({ params, searchParams }: PageProps) 
         )
       : null;
 
+  // The deadline template's {time} slot receives a client-upgraded LocalTime.
+  const deadlineParts = copy.deadline.split("{time}");
+
   const unavailable =
     fixtures === null || fixtures.data === null || fixtures.meta.source === "none";
   const hasFixtures =
@@ -166,10 +171,16 @@ export default async function FixturesPage({ params, searchParams }: PageProps) 
       {/* Centred header (30 Sep review): the title on a sky bar, the gameweek
           line flanked by the step buttons, then the deadline. */}
       <div className="mt-2 flex flex-col items-center gap-3 text-center">
-        <div className="w-full rounded-md bg-sky px-4 py-3">
-          <h1 className="font-heading text-display font-extrabold tracking-tight text-white">
-            {copy.title}
-          </h1>
+        <div className="w-full rounded-md border border-white/20 bg-navy px-4 py-3">
+          <div className="flex items-center justify-center gap-2 sm:gap-3">
+            <CalendarRange
+              aria-hidden="true"
+              className="size-7 shrink-0 text-white sm:size-8"
+            />
+            <h1 className="font-heading text-display font-extrabold tracking-tight text-white">
+              {copy.title}
+            </h1>
+          </div>
         </div>
 
         {gameweek !== null ? (
@@ -202,9 +213,13 @@ export default async function FixturesPage({ params, searchParams }: PageProps) 
 
         {deadline ? (
           <p className="text-xs text-muted-foreground sm:text-sm">
-            {format(copy.deadline, {
-              time: formatDateTime(deadline.deadlineTime, locale),
-            })}
+            {deadlineParts[0]}
+            <LocalTime
+              iso={deadline.deadlineTime}
+              locale={locale}
+              variant="datetime"
+            />
+            {deadlineParts[1] ?? ""}
           </p>
         ) : null}
 

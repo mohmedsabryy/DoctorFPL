@@ -37,6 +37,17 @@ export function formatDateTime(iso: string, locale: Locale): string {
   ).format(new Date(iso));
 }
 
+/** Same shape as formatDateTime, in the VIEWER's zone — the LocalTime upgrade. */
+export function formatDateTimeInViewerZone(
+  iso: string,
+  locale: Locale
+): string {
+  return formatter(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(iso));
+}
+
 export function formatDayHeading(iso: string, locale: Locale): string {
   return formatter(
     locale,

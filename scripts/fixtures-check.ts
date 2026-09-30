@@ -194,11 +194,18 @@ async function main(): Promise<void> {
         finished: false,
       },
     });
+    // The header also renders the deadline as a <time> whenever this gameweek
+    // is the current or next one (a client-upgraded LocalTime, 30 Sep).
+    const headerDeadline =
+      gameweek === context.data?.current?.id ||
+      gameweek === context.data?.next?.id
+        ? 1
+        : 0;
     const timeCount = (enBody.match(/<time[^>]*datetime="/gi) ?? []).length;
     check(
-      "en/fixtures: kickoff times only for scheduled fixtures",
-      timeCount === scheduledHere,
-      `${timeCount} times vs ${scheduledHere} scheduled`
+      "en/fixtures: kickoff times only for scheduled fixtures, plus the deadline",
+      timeCount === scheduledHere + headerDeadline,
+      `${timeCount} times vs ${scheduledHere} scheduled + ${headerDeadline} deadline`
     );
     // 30 Sep review: FDR chips and navy circles both left the list; each row
     // now shows two bare crests rendered at 36×36 intrinsic (size-6 on CSS),
@@ -296,8 +303,9 @@ async function main(): Promise<void> {
         `en/fixtures: ?gw=${nextGameweek} shows kickoff times for every scheduled fixture`,
         upcoming !== null &&
           upcoming.status === 200 &&
-          upcomingTimes === upcomingExpected,
-        `${upcomingTimes} times vs ${upcomingExpected} scheduled`
+          // gw=next always renders its deadline as a <time> too.
+          upcomingTimes === upcomingExpected + 1,
+        `${upcomingTimes} times vs ${upcomingExpected} scheduled + 1 deadline`
       );
     }
 
