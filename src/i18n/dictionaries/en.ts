@@ -29,6 +29,14 @@ export const en = {
     notRankedYet: "Not ranked yet",
     close: "Close",
     cancel: "Cancel",
+    /** `{time}` is a preformatted absolute time — never a relative string. */
+    updated: "Updated {time}",
+    stale: "Showing the last available data",
+    unavailableHeading: "Data isn't available right now",
+    unavailableBody:
+      "We couldn't load the latest snapshot. Please try again in a few minutes.",
+    notAvailable: "–",
+    all: "All",
   },
   nav: {
     signIn: "Sign in",
@@ -38,13 +46,68 @@ export const en = {
     menu: "Menu",
     profile: "Profile",
     accountMenu: "Account menu",
+    fixtures: "Fixtures",
+    players: "Players",
+    fdr: "FDR",
+    injuries: "Injuries",
   },
-  /** The placeholder landing page. Phase 2 replaces it with the gameweek view. */
+  /** The placeholder landing page. Phase 3 replaces it with the content home. */
   home: {
     tagline:
       "Premier League Fantasy statistics, fixtures, transfers, leaks, expert picks and a team planner — in English and Arabic.",
     createAccount: "Create an account",
     signIn: "Sign in",
+  },
+  /** The fixtures page (Phase 2, F1). */
+  fixtures: {
+    title: "Fixtures",
+    gameweek: "Gameweek {gw}",
+    deadline: "Deadline: {time}",
+    previousGameweek: "Previous gameweek",
+    nextGameweek: "Next gameweek",
+    tbc: "TBC",
+    live: "LIVE",
+    fullTime: "FT",
+    versus: "vs",
+    /** Structured-data event name — `{home}` and `{away}` are team names. */
+    eventName: "{home} vs {away}",
+    details: "Match details",
+    /** Screen-reader label on an FDR chip; the chip prints the level itself. */
+    difficulty: "Difficulty {level}",
+    noFixturesHeading: "No fixtures this gameweek",
+    noFixturesBody:
+      "There are no matches scheduled for this gameweek. Try another gameweek.",
+    panel: {
+      loading: "Loading live data…",
+      unavailable:
+        "Live data is unavailable right now. Showing the last known score.",
+      empty: "No player data for this match yet.",
+      /** The facet tabs beside Match details. */
+      tabs: {
+        defcon: "DEFCON",
+        bonus: "Bonus",
+        saves: "GK saves",
+        stats: "Player stats",
+      },
+      /** Match-details tab when no section has a row (pre-kickoff). */
+      noEvents: "No events yet.",
+      /** Sections of the Match details tab. */
+      sections: {
+        goals: "Goals",
+        assists: "Assists",
+        yellowCards: "Yellow cards",
+        redCards: "Red cards",
+        bps: "BPS",
+      },
+      columns: {
+        player: "Player",
+        minutes: "Min",
+        points: "Pts",
+        bps: "BPS",
+        defcon: "DEFCON",
+        bonus: "Bonus",
+      },
+    },
   },
   footer: {
     disclaimer:
@@ -62,6 +125,11 @@ export const en = {
       resetPassword: "Choose a new password — DoctorFPL",
       profile: "Profile — DoctorFPL",
       error: "Something went wrong — DoctorFPL",
+      fixtures: "Premier League fixtures — Gameweek {gw} — DoctorFPL",
+    },
+    descriptions: {
+      fixtures:
+        "All Gameweek {gw} fixtures with kickoff times and fixture difficulty ratings.",
     },
   },
 

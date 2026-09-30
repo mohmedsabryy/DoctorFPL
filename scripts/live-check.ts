@@ -67,6 +67,11 @@ async function main(): Promise<void> {
     gameweekId > 0 && forced.counts.elements > 0,
     `GW${gameweekId}, ${forced.counts.elements} elements, snapshot ${forced.counts.snapshot}`
   );
+  check(
+    "forced run: fixtures payload re-warmed for live scores",
+    forced.counts.fixtures > 0,
+    `${forced.counts.fixtures} fixtures`
+  );
 
   const endpoint = `event/${gameweekId}/live`;
   type LiveCache = { elements: Array<{ id: number }> };
@@ -84,6 +89,27 @@ async function main(): Promise<void> {
       "live cache ttl within 30s",
       ttl > 0 && ttl <= CACHE_TTL_SECONDS.liveEvent,
       `${ttl}s`
+    );
+  }
+
+  // Phase 2 decision 5: the same poll re-warms fixtures:gw:{gw} so the
+  // scoreline on /fixtures never waits for the 30-minute fixtures sync.
+  type FixturesCache = Array<{ id: number }>;
+  const fixturesCached = await cacheGet<FixturesCache>(
+    CACHE_KEYS.fixtures(gameweekId)
+  );
+  check(
+    `cache fixtures:gw:${gameweekId} warm (live scores)`,
+    Array.isArray(fixturesCached?.value) && fixturesCached.value.length > 0,
+    fixturesCached ? `${fixturesCached.value.length} fixtures` : "miss"
+  );
+
+  if (fixturesCached && redis) {
+    const fixturesTtl = await redis.ttl(CACHE_KEYS.fixtures(gameweekId));
+    check(
+      "fixtures cache ttl within 30s (match-window refresh)",
+      fixturesTtl > 0 && fixturesTtl <= CACHE_TTL_SECONDS.fixturesLive,
+      `${fixturesTtl}s`
     );
   }
 

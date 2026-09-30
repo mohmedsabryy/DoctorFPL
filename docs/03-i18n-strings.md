@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{max}`, `{min}`, `{provider}`, `{year}`)
+(today: `{away}`, `{gw}`, `{home}`, `{level}`, `{max}`, `{min}`, `{provider}`, `{time}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -52,6 +52,12 @@ numeral systems inside one table destroys column scanning.
 | `common.notRankedYet` | Not ranked yet | لم يُصنَّف بعد |
 | `common.close` | Close | إغلاق |
 | `common.cancel` | Cancel | إلغاء |
+| `common.updated` | Updated {time} | آخر تحديث {time} |
+| `common.stale` | Showing the last available data | هذه آخر بيانات متاحة |
+| `common.unavailableHeading` | Data isn't available right now | البيانات غير متاحة حاليًا |
+| `common.unavailableBody` | We couldn't load the latest snapshot. Please try again in a few minutes. | لم نتمكن من تحميل آخر نسخة محفوظة. جرّب مرة أخرى بعد بضع دقائق. |
+| `common.notAvailable` | – | – |
+| `common.all` | All | الكل |
 
 ### 3.2 nav
 
@@ -64,6 +70,10 @@ numeral systems inside one table destroys column scanning.
 | `nav.menu` | Menu | القائمة |
 | `nav.profile` | Profile | الملف الشخصي |
 | `nav.accountMenu` | Account menu | قائمة الحساب |
+| `nav.fixtures` | Fixtures | جدول المباريات |
+| `nav.players` | Players | اللاعبون |
+| `nav.fdr` | FDR | FDR |
+| `nav.injuries` | Injuries | الإصابات |
 
 ### 3.3 home
 
@@ -73,14 +83,42 @@ numeral systems inside one table destroys column scanning.
 | `home.createAccount` | Create an account | أنشئ حسابًا |
 | `home.signIn` | Sign in | تسجيل الدخول |
 
-### 3.4 footer
+### 3.4 fixtures
+
+| Key | English | العربية |
+|---|---|---|
+| `fixtures.title` | Fixtures | المباريات |
+| `fixtures.gameweek` | Gameweek {gw} | الجولة {gw} |
+| `fixtures.deadline` | Deadline: {time} | الديدلاين: {time} |
+| `fixtures.previousGameweek` | Previous gameweek | الجولة السابقة |
+| `fixtures.nextGameweek` | Next gameweek | الجولة التالية |
+| `fixtures.tbc` | TBC | يُحدَّد لاحقًا |
+| `fixtures.live` | LIVE | مباشر |
+| `fixtures.fullTime` | FT | انتهت |
+| `fixtures.versus` | vs | ضد |
+| `fixtures.eventName` | {home} vs {away} | {home} ضد {away} |
+| `fixtures.details` | Match details | تفاصيل المباراة |
+| `fixtures.difficulty` | Difficulty {level} | الصعوبة {level} |
+| `fixtures.noFixturesHeading` | No fixtures this gameweek | لا مباريات في هذه الجولة |
+| `fixtures.noFixturesBody` | There are no matches scheduled for this gameweek. Try another gameweek. | لا توجد مباريات مجدولة في هذه الجولة. اختر جولة أخرى. |
+
+#### fixtures.panel
+
+| Key | English | العربية |
+|---|---|---|
+| `fixtures.panel.loading` | Loading live data… | جارٍ تحميل البيانات المباشرة… |
+| `fixtures.panel.unavailable` | Live data is unavailable right now. Showing the last known score. | البيانات المباشرة غير متاحة حاليًا. تُعرض آخر نتيجة معروفة. |
+| `fixtures.panel.empty` | No player data for this match yet. | لا توجد بيانات لاعبين لهذه المباراة بعد. |
+| `fixtures.panel.noEvents` | No events yet. | لا توجد أحداث بعد. |
+
+### 3.5 footer
 
 | Key | English | العربية |
 |---|---|---|
 | `footer.disclaimer` | Independent fan site, not affiliated with or endorsed by the Premier League or Fantasy Premier League. | موقع مشجعين مستقل، غير تابع للدوري الإنجليزي الممتاز أو Fantasy Premier League ولا معتمد منهما. |
 | `footer.copyright` | © {year} DoctorFPL | © {year} DoctorFPL |
 
-### 3.5 metadata
+### 3.6 metadata
 
 | Key | English | العربية |
 |---|---|---|
@@ -97,8 +135,15 @@ numeral systems inside one table destroys column scanning.
 | `metadata.titles.resetPassword` | Choose a new password — DoctorFPL | اختر كلمة مرور جديدة — DoctorFPL |
 | `metadata.titles.profile` | Profile — DoctorFPL | الملف الشخصي — DoctorFPL |
 | `metadata.titles.error` | Something went wrong — DoctorFPL | حدث خطأ — DoctorFPL |
+| `metadata.titles.fixtures` | Premier League fixtures — Gameweek {gw} — DoctorFPL | مباريات الدوري الإنجليزي الممتاز — الجولة {gw} — DoctorFPL |
 
-### 3.6 auth
+#### metadata.descriptions
+
+| Key | English | العربية |
+|---|---|---|
+| `metadata.descriptions.fixtures` | All Gameweek {gw} fixtures with kickoff times and fixture difficulty ratings. | كل مباريات الجولة {gw} في الدوري الإنجليزي الممتاز مع مواعيد الانطلاق وتقييم الصعوبة. |
+
+### 3.7 auth
 
 #### auth.signIn
 
@@ -209,7 +254,7 @@ numeral systems inside one table destroys column scanning.
 | `auth.error.signUpWithDifferentEmail` | Sign up with a different email | أنشئ حسابًا ببريد آخر |
 | `auth.error.reference` | Reference: | المرجع: |
 
-### 3.7 settings
+### 3.8 settings
 
 | Key | English | العربية |
 |---|---|---|
@@ -293,7 +338,7 @@ numeral systems inside one table destroys column scanning.
 | `settings.linkedAccounts.failed` | We couldn't connect that {provider} account. Please try again. | لم نتمكن من ربط حساب {provider}. جرّب مرة أخرى. |
 | `settings.linkedAccounts.dismiss` | Dismiss | إغلاق |
 
-### 3.8 errors
+### 3.9 errors
 
 | Key | English | العربية |
 |---|---|---|
@@ -303,7 +348,7 @@ numeral systems inside one table destroys column scanning.
 | `errors.home` | Go to the home page | الانتقال إلى الصفحة الرئيسية |
 | `errors.notSignedIn` | You need to be signed in to do that. | يجب أن تكون مسجّل الدخول للقيام بذلك. |
 
-### 3.9 a11y
+### 3.10 a11y
 
 | Key | English | العربية |
 |---|---|---|
@@ -346,4 +391,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_175 keys, generated from `src/i18n/dictionaries/en.ts`._
+_220 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -44,6 +44,7 @@ async function jobHealth(job: SyncJob): Promise<JobHealth> {
 export async function GET() {
   let postgres: "ok" | "error" = "ok";
   try {
+    // i18n-exempt: SQL probe, never rendered.
     await prisma.$queryRaw`SELECT 1`;
   } catch {
     postgres = "error";

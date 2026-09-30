@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { NavLinks } from "@/components/nav-links";
 import { SignOutButton } from "@/components/sign-out-button";
 import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@/components/ui/button";
@@ -15,11 +16,12 @@ import { getDictionary } from "@/i18n/dictionaries";
 /**
  * Mobile navigation — a hamburger and a drawer.
  *
- * Below `md` the header cannot hold the wordmark, the switcher and the account
- * actions without squeezing (Arabic's "تسجيل الدخول" wrapped to two lines at
- * 375px and the Create account button was clipped). The drawer moves everything
- * that is not navigation-essential off the bar: account actions and the
- * language list live here, while the bar keeps the wordmark and the two
+ * Below `lg` the header cannot hold the wordmark, the section links, the
+ * switcher and the account actions without squeezing (Arabic's "تسجيل الدخول"
+ * wrapped to two lines at 375px and the Create account button was clipped;
+ * four Arabic section links do the same at 768px). The drawer moves everything
+ * that is not navigation-essential off the bar: section links, account actions
+ * and the language list live here, while the bar keeps the wordmark and the
  * controls that must stay one tap away.
  *
  * The drawer slides in from the inline-START — left in English, right in
@@ -28,7 +30,7 @@ import { getDictionary } from "@/i18n/dictionaries";
  * physical slide utility. Both directions share one duration and easing, so
  * the motion reads as the same gesture mirrored. Tap-outside and Escape close
  * it: both are Radix Dialog behaviours, not re-implemented here. The panel is
- * `md:hidden`, so it can never surface over the desktop header.
+ * `lg:hidden`, so it can never surface over the desktop header.
  *
  * Every row is at least 44px tall — the mobile touch minimum from
  * docs/02e-responsive-patterns.md.
@@ -55,7 +57,7 @@ export function MobileNav({
           type="button"
           data-slot="mobile-nav-trigger"
           aria-label={copy.menu}
-          className="flex size-11 items-center justify-center rounded-md text-white transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none md:hidden"
+          className="flex size-11 items-center justify-center rounded-md text-white transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none lg:hidden"
         >
           <Menu aria-hidden="true" className="size-6" />
         </button>
@@ -64,12 +66,12 @@ export function MobileNav({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay
           data-slot="mobile-nav-overlay"
-          className="fixed inset-0 z-50 bg-black/50 duration-[250ms] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 md:hidden"
+          className="fixed inset-0 z-50 bg-black/50 duration-[250ms] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 lg:hidden"
         />
         <DialogPrimitive.Content
           data-slot="mobile-nav-panel"
           aria-describedby={undefined}
-          className="fixed inset-y-0 start-0 z-50 flex h-full w-80 max-w-[85vw] flex-col gap-6 bg-card p-5 shadow-lg outline-none md:hidden"
+          className="fixed inset-y-0 start-0 z-50 flex h-full w-80 max-w-[85vw] flex-col gap-6 bg-card p-5 shadow-lg outline-none lg:hidden"
         >
           <div className="flex items-center justify-between gap-3">
             <DialogPrimitive.Title className="font-heading text-xl font-extrabold tracking-tight text-navy">
@@ -85,6 +87,10 @@ export function MobileNav({
               </button>
             </DialogPrimitive.Close>
           </div>
+
+          <nav className="border-t border-border pt-4">
+            <NavLinks variant="drawer" />
+          </nav>
 
           {user ? (
             <div className="flex flex-col gap-3 border-t border-border pt-4">

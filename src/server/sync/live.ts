@@ -1,4 +1,4 @@
-import { fetchEventLive } from "@/lib/fpl-api";
+import { fetchEventLive, fetchFixtures } from "@/lib/fpl-api";
 import { CACHE_KEYS, CACHE_TTL_SECONDS, cacheSet } from "@/lib/fpl-cache";
 import { prisma } from "@/lib/prisma";
 import { runSyncJob, type SyncCounts, type SyncSummary } from "./runner";
@@ -62,6 +62,11 @@ async function snapshotDue(endpoint: string): Promise<boolean> {
  * One live poll: fetch the current gameweek, warm Redis (30s TTL) and write a
  * PG snapshot at most every 5 minutes. The snapshot is the last-known-good the
  * read services fall back to when Redis has expired and the API is down.
+ *
+ * The poll also re-warms the fixtures payload — scores live there, not in
+ * `event/{gw}/live` — so F1's scoreline is never 30 minutes old during a match
+ * (Phase 2 decision 5). That refresh is cache-only and best-effort: a fixtures
+ * outage must not fail a live run whose live half succeeded.
  */
 export async function syncLive(gameweekId: number): Promise<SyncCounts> {
   // No retry here on purpose: the 30s poll cadence IS the retry, and one 8s
@@ -78,6 +83,24 @@ export async function syncLive(gameweekId: number): Promise<SyncCounts> {
     CACHE_TTL_SECONDS.liveEvent
   );
 
+  const fixturesResult = await fetchFixtures();
+  let fixtureScores = 0;
+  if (fixturesResult.ok) {
+    const gameweekFixtures = fixturesResult.data.filter(
+      (fixture) => fixture.event === gameweekId
+    );
+    await cacheSet(
+      CACHE_KEYS.fixtures(gameweekId),
+      gameweekFixtures,
+      CACHE_TTL_SECONDS.fixturesLive
+    );
+    fixtureScores = gameweekFixtures.length;
+  } else {
+    console.error(
+      `[sync] live fixtures refresh failed: ${fixturesResult.reason}`
+    );
+  }
+
   const endpoint = `event/${gameweekId}/live`;
   const shouldSnapshot = await snapshotDue(endpoint);
   if (shouldSnapshot) {
@@ -87,6 +110,7 @@ export async function syncLive(gameweekId: number): Promise<SyncCounts> {
   return {
     gameweek: gameweekId,
     elements: result.data.elements.length,
+    fixtures: fixtureScores,
     snapshot: shouldSnapshot ? 1 : 0,
   };
 }

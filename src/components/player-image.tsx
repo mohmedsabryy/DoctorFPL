@@ -31,6 +31,10 @@ const NATURAL_WIDTH: Record<PlayerImageSize, string> = {
 
 const PLACEHOLDER_SRC = "/images/player-placeholder.svg";
 
+/** Shared shell for the 40px avatar: a fixed square that clips the photo. */
+const AVATAR_BOX =
+  "inline-block aspect-square shrink-0 overflow-hidden rounded-sm bg-muted";
+
 /**
  * A player photo that degrades instead of breaking.
  *
@@ -43,6 +47,17 @@ const PLACEHOLDER_SRC = "/images/player-placeholder.svg";
  * not have to restate a size the component already knows, and a review page
  * that scales a 110px asset up is showing something the product never does.
  * `className` still overrides when a layout genuinely needs something else.
+ *
+ * THE 40px AVATAR IS ALWAYS CROPPED TO THE FACE, and that is a guarantee
+ * rather than a flourish: the CDN asset was inspected at 40 and 500 (a
+ * head-and-torso studio portrait — head at the top edge, shoulders below, no
+ * legs at any size), so the "full body shrunk into a row" failure cannot come
+ * from the source. The fixed square + object-cover + object-top combination
+ * makes the component immune to it anyway, and the 1.5x scale — anchored to
+ * the TOP, not the centre — enlarges the face while keeping the head's top
+ * edge inside the frame; the clip lands below the chest, never on the face.
+ * A centre-anchored zoom would be the wrong axis: the head sits at the top of
+ * these assets, so scaling about the centre is what would decapitate it.
  *
  * `alt` is REQUIRED, and that is deliberate: it forces each call site to decide.
  * A photo beside the player's name is decorative and should pass `alt=""`, which
@@ -74,11 +89,39 @@ export function PlayerImage({
   const activeSize = chain[step];
   const src = activeSize ? getPlayerImage(code, activeSize) : null;
   const dimensions = DIMENSIONS[size];
+  const avatar = size === 40;
+
+  if (avatar) {
+    // The zoom-to-face is for photographs; the silhouette placeholder is the
+    // one exception and stands whole (contain, no scale) — cropping is for
+    // faces, not for the placeholder art.
+    const placeholder = src === null;
+    return (
+      <span className={cn(AVATAR_BOX, NATURAL_WIDTH[size], className)}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- plain <img> on purpose: no optimiser proxy in front of a third-party CDN, and onError is the fallback mechanism. */}
+        <img
+          src={src ?? PLACEHOLDER_SRC}
+          alt={alt}
+          width={dimensions.width}
+          height={dimensions.height}
+          loading="lazy"
+          decoding="async"
+          onError={
+            src ? () => setState({ code, step: step + 1 }) : undefined
+          }
+          className={
+            placeholder
+              ? "size-full object-contain"
+              : "size-full origin-top scale-150 object-cover object-top"
+          }
+        />
+      </span>
+    );
+  }
 
   if (!src) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element -- a static SVG asset;
-      // the optimiser has nothing to do with it.
+      // eslint-disable-next-line @next/next/no-img-element -- a static SVG asset; the optimiser has nothing to do with it.
       <img
         src={PLACEHOLDER_SRC}
         alt={alt}
@@ -97,9 +140,7 @@ export function PlayerImage({
   }
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- plain <img> on
-    // purpose: no optimiser proxy in front of a third-party CDN, and onError
-    // is the fallback mechanism, which next/image does not surface as simply.
+    // eslint-disable-next-line @next/next/no-img-element -- plain <img> on purpose: no optimiser proxy in front of a third-party CDN, and onError is the fallback mechanism, which next/image does not surface as simply.
     <img
       src={src}
       alt={alt}

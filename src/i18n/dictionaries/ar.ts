@@ -47,6 +47,13 @@ export const ar: Dictionary = {
     notRankedYet: "لم يُصنَّف بعد",
     close: "إغلاق",
     cancel: "إلغاء",
+    updated: "آخر تحديث {time}",
+    stale: "هذه آخر بيانات متاحة",
+    unavailableHeading: "البيانات غير متاحة حاليًا",
+    unavailableBody:
+      "لم نتمكن من تحميل آخر نسخة محفوظة. جرّب مرة أخرى بعد بضع دقائق.",
+    notAvailable: "–",
+    all: "الكل",
   },
   nav: {
     signIn: "تسجيل الدخول",
@@ -56,12 +63,59 @@ export const ar: Dictionary = {
     menu: "القائمة",
     profile: "الملف الشخصي",
     accountMenu: "قائمة الحساب",
+    fixtures: "جدول المباريات",
+    players: "اللاعبون",
+    fdr: "FDR",
+    injuries: "الإصابات",
   },
   home: {
     tagline:
       "إحصائيات ومباريات فانتازي الدوري الإنجليزي الممتاز والانتقالات والتسريبات واختيارات الخبراء ومخطط الفريق — بالإنجليزية والعربية.",
     createAccount: "أنشئ حسابًا",
     signIn: "تسجيل الدخول",
+  },
+  fixtures: {
+    title: "المباريات",
+    gameweek: "الجولة {gw}",
+    deadline: "الديدلاين: {time}",
+    previousGameweek: "الجولة السابقة",
+    nextGameweek: "الجولة التالية",
+    tbc: "يُحدَّد لاحقًا",
+    live: "مباشر",
+    fullTime: "انتهت",
+    versus: "ضد",
+    eventName: "{home} ضد {away}",
+    details: "تفاصيل المباراة",
+    difficulty: "الصعوبة {level}",
+    noFixturesHeading: "لا مباريات في هذه الجولة",
+    noFixturesBody: "لا توجد مباريات مجدولة في هذه الجولة. اختر جولة أخرى.",
+    panel: {
+      loading: "جارٍ تحميل البيانات المباشرة…",
+      unavailable: "البيانات المباشرة غير متاحة حاليًا. تُعرض آخر نتيجة معروفة.",
+      empty: "لا توجد بيانات لاعبين لهذه المباراة بعد.",
+      tabs: {
+        defcon: "DEFCON",
+        bonus: "نقاط البونص",
+        saves: "تصديات الحراس",
+        stats: "إحصائيات اللاعبين",
+      },
+      noEvents: "لا توجد أحداث بعد.",
+      sections: {
+        goals: "الأهداف",
+        assists: "صناعة الأهداف",
+        yellowCards: "البطاقات الصفراء",
+        redCards: "البطاقات الحمراء",
+        bps: "BPS",
+      },
+      columns: {
+        player: "اللاعب",
+        minutes: "دقائق",
+        points: "نقاط",
+        bps: "BPS",
+        defcon: "DEFCON",
+        bonus: "بونص",
+      },
+    },
   },
   footer: {
     disclaimer:
@@ -79,6 +133,11 @@ export const ar: Dictionary = {
       resetPassword: "اختر كلمة مرور جديدة — DoctorFPL",
       profile: "الملف الشخصي — DoctorFPL",
       error: "حدث خطأ — DoctorFPL",
+      fixtures: "مباريات الدوري الإنجليزي الممتاز — الجولة {gw} — DoctorFPL",
+    },
+    descriptions: {
+      fixtures:
+        "كل مباريات الجولة {gw} في الدوري الإنجليزي الممتاز مع مواعيد الانطلاق وتقييم الصعوبة.",
     },
   },
   auth: {

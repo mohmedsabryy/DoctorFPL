@@ -104,6 +104,30 @@ export async function allowRecipientEmail(address: string): Promise<boolean> {
   return result.allowed;
 }
 
+export const PUBLIC_READ_WINDOW_SECONDS = 60;
+export const PUBLIC_READ_MAX_PER_WINDOW = 60;
+
+/**
+ * The per-client limit for browser-facing read routes (docs/02b §9: 60
+ * req/min/IP). The key is a client IP resolved by `clientIp()`; when the
+ * platform cannot identify the caller the route skips the limit entirely —
+ * sharing one bucket between every anonymous caller would throttle the whole
+ * site instead of an abuser.
+ *
+ * This is deliberately coarse while the site is reached directly; it becomes
+ * trustworthy once Cloudflare is the sole ingress (Phase 8) and
+ * `cf-connecting-ip` cannot be forged. The route it guards only serves cached
+ * data, so a bypass costs bandwidth, never an FPL API call.
+ */
+export async function allowPublicRead(clientKey: string): Promise<boolean> {
+  const result = await consumeRateLimit(`public-read:${clientKey}`, {
+    window: PUBLIC_READ_WINDOW_SECONDS,
+    max: PUBLIC_READ_MAX_PER_WINDOW,
+  });
+
+  return result.allowed;
+}
+
 export const FPL_LOOKUP_WINDOW_SECONDS = 10 * 60;
 export const FPL_LOOKUP_MAX_PER_WINDOW = 10;
 

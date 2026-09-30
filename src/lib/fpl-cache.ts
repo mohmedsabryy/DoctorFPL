@@ -30,6 +30,13 @@ export const CACHE_KEYS = {
 export const CACHE_TTL_SECONDS = {
   bootstrap: 15 * 60,
   fixtures: 10 * 60,
+  /**
+   * While a match is in play the live job re-warms the fixtures payload on the
+   * same 30s cadence as the live one, so on-page scores never wait for the
+   * 30-minute fixtures sync (Phase 2 decision 5). Cache-only — scores are not
+   * snapshotted; last-known-good remains the scheduled sync's payload.
+   */
+  fixturesLive: 30,
   liveEvent: 30,
   element: 6 * 60 * 60,
   entry: 10 * 60,

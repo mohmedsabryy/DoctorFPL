@@ -20,23 +20,26 @@ how a page reorganises.
 
 ## 2. Header behaviour
 
-- **Mobile (<768):** hamburger opens the drawer; then the wordmark; the bar
-  keeps the avatar when signed in and nothing else - the language switcher
-  lives in the drawer. The drawer-less auth header is the one exception (it
-  keeps the icon-only switcher, or a phone could not change language there).
-  Account actions live in the drawer; they are not squeezed into the bar
-  (Arabic's "تسجيل الدخول" wrapped and the Create account button clipped at
-  375px - that is what this pattern removes).
-- **Tablet (768–1023):** same layout as desktop with `gap-2` instead of `gap-3`.
-- **Desktop (≥1024):** full action row: the language switcher, then the account
-  menu (avatar + chevron, holding Profile and Sign out) when signed in.
+- **Mobile and tablet (<1024):** hamburger opens the drawer; then the wordmark;
+  the bar keeps the avatar when signed in and nothing else - the language
+  switcher lives in the drawer. The drawer-less auth header is the one
+  exception (it keeps the icon-only switcher, or a phone could not change
+  language there). Account actions and the Phase 2 section links live in the
+  drawer; they are not squeezed into the bar (Arabic's "تسجيل الدخول" wrapped
+  and the Create account button clipped at 375px; four Arabic section links do
+  the same at 768px - that is what this pattern removes). **Phase 2 moved this
+  boundary from `md` to `lg`.**
+- **Desktop (≥1024):** the section nav (Fixtures, Players, FDR, Injuries) after
+  the wordmark, then the full action row: the language switcher, then the
+  account menu (avatar + chevron, holding Profile and Sign out) when signed in.
 - **Drawer:** slides in from the inline **start** (left in LTR, right in RTL —
   the same edge as its hamburger), closes on tap-outside and Escape (Radix
-  behaviours, not re-implemented), carries the account actions, the sign-out
-  confirmation and the language list with full labels. Enter and exit share one
-  duration and easing in both directions, so the motion is the same gesture
-  mirrored. Auth pages (`minimal` header) have no drawer - there is nothing in
-  it that would not point at the page you are already on.
+  behaviours, not re-implemented), carries the section links, the account
+  actions, the sign-out confirmation and the language list with full labels.
+  Enter and exit share one duration and easing in both directions, so the
+  motion is the same gesture mirrored. Auth pages (`minimal` header) have no
+  drawer - there is nothing in it that would not point at the page you are
+  already on.
 
 ## 3. Page container padding
 

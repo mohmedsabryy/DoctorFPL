@@ -1,0 +1,34 @@
+import { unstable_cache } from "next/cache";
+
+/**
+ * The caching wrapper every Phase 2 read service goes through.
+ *
+ * Route-level `revalidate` cannot protect these pages: reading `searchParams`
+ * makes a route dynamic, and the reads come from Prisma, not `fetch`, so
+ * Next's fetch cache never sees them. The cache therefore lives here, keyed by
+ * the function's arguments (Next serialises them into the cache key) and
+ * invalidated by tag from the sync jobs (Gate 5 wires `revalidateTag`).
+ *
+ * The raw `query*` functions each service exports alongside its cached wrapper
+ * exist because `unstable_cache` requires a Next request context: verified
+ * against next/cache, calling it from a plain tsx script throws
+ * "Invariant: incrementalCache missing". Check scripts test the raw queries;
+ * the HTTP assertions cover the wired path.
+ */
+
+export const TAGS = {
+  /** Written by the bootstrap job: players, teams, gameweeks, statuses. */
+  bootstrap: "bootstrap",
+  /** Written by the fixtures job: fixture rows and difficulty. */
+  fixtures: "fixtures",
+  /** Written by the element-summary job: per-player history pages. */
+  playerPages: "player-pages",
+} as const;
+
+export function cachedRead<TArgs extends unknown[], TResult>(
+  read: (...args: TArgs) => Promise<TResult>,
+  keyParts: string[],
+  options: { revalidate: number; tags: string[] }
+): (...args: TArgs) => Promise<TResult> {
+  return unstable_cache(read, keyParts, options);
+}

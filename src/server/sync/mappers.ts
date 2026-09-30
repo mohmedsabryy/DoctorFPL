@@ -87,6 +87,9 @@ export function gameweekRow(event: FplEvent) {
 
   return {
     id: event.id,
+    // The name fallback is data stored in the mirror (Gameweek.name); UI
+    // wording comes from the dictionary template, never from this column.
+    // i18n-exempt: data fallback, never rendered from source.
     name: text(event.name, `Gameweek ${event.id}`),
     deadlineTime: deadline,
     finished: Boolean(event.finished),

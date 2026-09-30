@@ -3,6 +3,7 @@ import { AccountMenu } from "@/components/account-menu";
 import { Container } from "@/components/container";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { MobileNav } from "@/components/mobile-nav";
+import { NavLinks } from "@/components/nav-links";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
 import { localePath, type Locale } from "@/i18n/config";
@@ -20,15 +21,20 @@ import { getSession } from "@/lib/session";
  * A 2px sky line runs along its bottom edge — the one accent on the chrome,
  * quiet enough to read as an edge rather than a banner.
  *
- * Below `md` the bar keeps only what must stay one tap away — hamburger,
- * wordmark and, when signed in, the avatar — and everything else moves into
- * the drawer (see MobileNav), including the language switcher. The auth pages
- * are the exception: their minimal header has no drawer, so their phone bar
- * keeps the icon-only switcher — the one place a phone has no other way to
- * change language. From `md` up the full action row returns, with tighter
- * spacing on tablets: the switcher and, when signed in, the account menu —
- * the avatar with a chevron, holding Profile and Sign out (see AccountMenu).
- * The pattern is written down in docs/02e-responsive-patterns.md.
+ * Below `lg` — phone AND tablet — the bar keeps only what must stay one tap
+ * away: hamburger, wordmark and, when signed in, the avatar. Everything else
+ * moves into the drawer (see MobileNav), including the language switcher and
+ * the Phase 2 section links. The auth pages are the exception: their minimal
+ * header has no drawer, so their phone bar keeps the icon-only switcher — the
+ * one place a phone has no other way to change language.
+ *
+ * From `lg` up the full header returns: the section nav (NavLinks) after the
+ * wordmark, then the switcher and, when signed in, the account menu — the
+ * avatar with a chevron, holding Profile and Sign out (see AccountMenu). The
+ * breakpoint moved from md to lg in Phase 2: four section links plus the
+ * account actions do not fit 768px in Arabic, and squeezing is exactly what
+ * this header pattern exists to prevent. The pattern is written down in
+ * docs/02e-responsive-patterns.md.
  *
  * Focus rings are overridden to white on this surface: the default sky ring
  * does not clear 3:1 against navy (see docs/02d-design-tokens.md §2), and the
@@ -79,10 +85,12 @@ export async function SiteHeader({
           </Link>
         </div>
 
-        {/* Mobile end of the bar: the avatar when signed in. The full header
-            keeps the language switcher in the drawer; only the drawer-less
-            auth header still shows the compact one. */}
-        <div className="flex items-center gap-1 md:hidden">
+        <NavLinks variant="header" className="hidden lg:flex" />
+
+        {/* Compact end of the bar (below lg): the avatar when signed in. The
+            full header keeps the language switcher in the drawer; only the
+            drawer-less auth header still shows the compact one. */}
+        <div className="flex items-center gap-1 lg:hidden">
           {minimal ? (
             <LanguageSwitcher
               locale={locale}
@@ -105,11 +113,10 @@ export async function SiteHeader({
           ) : null}
         </div>
 
-        {/* Tablet and up: the full action row, gap-2 on tablets, gap-3 on
-            desktop. */}
+        {/* Desktop and up: the full action row. */}
         <nav
           data-slot="header-actions"
-          className="hidden items-center gap-2 text-sm md:flex lg:gap-3"
+          className="hidden items-center gap-2 text-sm lg:flex lg:gap-3"
         >
           <LanguageSwitcher locale={locale} label={dictionary.common.language} />
 

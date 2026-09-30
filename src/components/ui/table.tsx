@@ -25,7 +25,10 @@ export function TableContainer({
     <div
       data-slot="table-container"
       className={cn(
-        "w-full overflow-x-auto rounded-lg border border-border",
+        // min-w-0 is load-bearing: as a flex/grid child the default
+        // min-width:auto would let a wide table push the container wider
+        // instead of letting overflow-x-auto do its job.
+        "w-full min-w-0 overflow-x-auto rounded-lg border border-border",
         className
       )}
       {...props}

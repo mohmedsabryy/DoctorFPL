@@ -8,5 +8,6 @@
 export function isCronAuthorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) return false;
+  // i18n-exempt: HTTP Authorization scheme, never rendered.
   return request.headers.get("authorization") === `Bearer ${secret}`;
 }

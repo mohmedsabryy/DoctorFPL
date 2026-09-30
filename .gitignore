@@ -43,3 +43,6 @@ yarn-error.log*
 **/.coverage
 **/coverage-*.json
 **/coverage/
+
+# Local review screenshots — never committed
+/.review/
