@@ -226,8 +226,8 @@ CACHE_TTL_SECONDS = { bootstrap: 900, fixtures: 600, liveEvent: 30, element: 216
 
 ## 9. Environment & rollout checklist (deploy-time)
 
-1. Set `CRON_SECRET` on Vercel; `vercel.json` crons cover bootstrap/fixtures (Pro plan required for sub-daily schedules).
-2. If the plan is Hobby: create bootstrap/fixtures as QStash schedules too (the setup script pattern generalizes).
+1. Set `CRON_SECRET` on Vercel; the `/api/cron/*` routes are the only writers and are secret-guarded.
+2. **QStash is the scheduler — not Vercel Cron.** Hobby caps Vercel cron at daily schedules, and bootstrap (`*/15`) and fixtures (`*/30`) are sub-daily, so `vercel.json` was removed (30 Sep; the file held nothing else, and Vercel parses it as strict JSON — no comment can replace it). Create bootstrap/fixtures/live as QStash schedules at deploy time with the existing setup-script pattern; until then the routes stay callable manually with the secret header.
 3. Set `QSTASH_TOKEN` and `NEXT_PUBLIC_APP_URL`, then run `npm run qstash:setup -- --apply` once to create the live schedule.
 4. Verify `/api/health` shows all three jobs and fresh timestamps after the first runs.
 5. Watch QStash message volume on the first matchday; adjust the cron window if needed.

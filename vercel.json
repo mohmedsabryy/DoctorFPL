@@ -1,6 +1,0 @@
-{
-  "crons": [
-    { "path": "/api/cron/bootstrap", "schedule": "*/15 * * * *" },
-    { "path": "/api/cron/fixtures", "schedule": "*/30 * * * *" }
-  ]
-}
