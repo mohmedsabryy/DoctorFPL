@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { dayKeyInSiteZone, formatDayHeading } from "@/lib/datetime";
@@ -83,7 +83,10 @@ export function FixturesBoard({
     initialMatchId === null ? [] : [initialMatchId]
   );
 
+  const loadingRef = useRef(false);
   const load = useCallback(async () => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     try {
       const response = await fetch(`/api/fixtures/live?gw=${gameweekId}`, {
         cache: "no-store",
@@ -94,8 +97,17 @@ export function FixturesBoard({
       setLiveState("ready");
     } catch {
       setLiveState("error");
+    } finally {
+      loadingRef.current = false;
     }
   }, [gameweekId]);
+
+  // Prefetch on mount (30 Sep review): an expand then renders from memory
+  // instead of starting a seconds-long round trip. Concurrent calls are
+  // collapsed by the ref, so a very fast first expand reuses this fetch.
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const toggleFixture = useCallback(
     (fixtureId: number) => {

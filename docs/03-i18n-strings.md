@@ -106,10 +106,11 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
-| `fixtures.panel.loading` | Loading live data… | جارٍ تحميل البيانات المباشرة… |
 | `fixtures.panel.unavailable` | Live data is unavailable right now. Showing the last known score. | البيانات المباشرة غير متاحة حاليًا. تُعرض آخر نتيجة معروفة. |
 | `fixtures.panel.empty` | No player data for this match yet. | لا توجد بيانات لاعبين لهذه المباراة بعد. |
 | `fixtures.panel.noEvents` | No events yet. | لا توجد أحداث بعد. |
+| `fixtures.panel.notStarted` | This match hasn't started yet. | لم تبدأ هذه المباراة بعد. |
+| `fixtures.panel.kickoff` | Kick-off: {time} | انطلاق المباراة: {time} |
 
 ### 3.5 footer
 
@@ -391,4 +392,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_220 keys, generated from `src/i18n/dictionaries/en.ts`._
+_221 keys, generated from `src/i18n/dictionaries/en.ts`._

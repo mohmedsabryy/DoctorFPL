@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { ChartColumn, Goal, Hand, Shield, Star } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { DataFreshness } from "@/components/data-freshness";
+import { LocalTime } from "@/components/local-time";
 import { PlayerImage } from "@/components/player-image";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -83,6 +85,35 @@ function buildTeamSection(
   };
 }
 
+/**
+ * The top N players ACROSS the fixture for a stat, then split into the two
+ * team columns (the Bonus tab's BPS section — 30 Sep review).
+ */
+function buildTopSection(
+  entries: PlayerEntry[],
+  homeId: number,
+  awayId: number,
+  key: string,
+  title: string,
+  statKey: NumericStatKey,
+  limit: number
+): TeamSection {
+  const ranked = entries
+    .map((entry) => ({
+      player: entry.player,
+      value: statValue(entry.stats, statKey),
+    }))
+    .filter((row) => row.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, limit);
+  return {
+    key,
+    title,
+    home: ranked.filter((row) => row.player.teamId === homeId),
+    away: ranked.filter((row) => row.player.teamId === awayId),
+  };
+}
+
 function hasRows(section: TeamSection): boolean {
   return section.home.length > 0 || section.away.length > 0;
 }
@@ -115,9 +146,12 @@ export function MatchPanel({
   const dictionary = getDictionary(locale);
   const copy = dictionary.fixtures;
 
+  // A not-started fixture has no live data to fetch, so the panel skips the
+  // request entirely — the point of the empty state is to say so, cheaply.
+  const notStarted = !fixture.finished && !(fixture.started ?? false);
   useEffect(() => {
-    void onRequest();
-  }, [onRequest]);
+    if (!notStarted) void onRequest();
+  }, [notStarted, onRequest]);
 
   const liveGame = live?.data.live ?? null;
   const players = live?.data.players ?? [];
@@ -152,7 +186,6 @@ export function MatchPanel({
     buildTeamSection(played, homeId, awayId, "assists", copy.panel.sections.assists, "assists"),
     buildTeamSection(played, homeId, awayId, "yellowCards", copy.panel.sections.yellowCards, "yellow_cards"),
     buildTeamSection(played, homeId, awayId, "redCards", copy.panel.sections.redCards, "red_cards"),
-    buildTeamSection(played, homeId, awayId, "bps", copy.panel.sections.bps, "bps"),
   ].filter(hasRows);
 
   const defconSection = buildTeamSection(
@@ -179,11 +212,46 @@ export function MatchPanel({
     copy.panel.tabs.saves,
     "saves"
   );
+  // BPS moved to the Bonus tab (30 Sep review): the top 5 across the fixture,
+  // split into its two team columns.
+  const bpsSection = buildTopSection(
+    played,
+    homeId,
+    awayId,
+    "bps",
+    copy.panel.sections.bps,
+    "bps",
+    5
+  );
+  const bonusSections = [bonusSection, bpsSection].filter(hasRows);
 
+  // 30 Sep review: an unplayed fixture gets its own honest empty state —
+  // message plus the kickoff — instead of the generic loading/unavailable
+  // line (or, worse, implied stale data).
+  const kickoffParts = copy.panel.kickoff.split("{time}");
   const fallbackMessage = !liveGame ? (
-    <p className="py-2 text-center text-sm text-muted-foreground">
-      {state === "error" ? copy.panel.unavailable : copy.panel.loading}
-    </p>
+    notStarted ? (
+      <div className="flex flex-col items-center gap-1 py-2 text-center">
+        <p className="text-sm font-medium text-navy">{copy.panel.notStarted}</p>
+        {fixture.kickoffTime ? (
+          <p className="text-xs text-muted-foreground">
+            {kickoffParts[0]}
+            <LocalTime
+              iso={fixture.kickoffTime}
+              locale={locale}
+              variant="datetime"
+            />
+            {kickoffParts[1] ?? ""}
+          </p>
+        ) : null}
+      </div>
+    ) : state === "error" ? (
+      <p className="py-2 text-center text-sm text-muted-foreground">
+        {copy.panel.unavailable}
+      </p>
+    ) : (
+      <PanelSkeleton />
+    )
   ) : null;
 
   const filterOptions = [
@@ -282,7 +350,23 @@ export function MatchPanel({
         </Tabs.Content>
 
         <Tabs.Content value="bonus" className="pt-4 outline-none">
-          {facetContent(bonusSection)}
+          {fallbackMessage ??
+            (bonusSections.length === 0 ? (
+              <p className="py-2 text-center text-sm text-muted-foreground">
+                {copy.panel.empty}
+              </p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {bonusSections.map((section) => (
+                  <TeamSectionCard
+                    key={section.key}
+                    section={section}
+                    homeTeam={fixture.home}
+                    awayTeam={fixture.away}
+                  />
+                ))}
+              </div>
+            ))}
         </Tabs.Content>
 
         <Tabs.Content value="saves" className="pt-4 outline-none">
@@ -344,6 +428,34 @@ export function MatchPanel({
         </Tabs.Content>
       </Tabs.Root>
     </section>
+  );
+}
+
+/** Skeleton rows while the first panel payload is in flight (30 Sep review). */
+function PanelSkeleton() {
+  return (
+    <div className="flex flex-col gap-3" aria-hidden="true">
+      <div className="rounded-lg border border-border bg-card p-3">
+        <Skeleton className="mx-auto h-4 w-28" />
+        <div className="mt-3 grid grid-cols-2 gap-4">
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+          </div>
+        </div>
+      </div>
+      <div className="rounded-lg border border-border bg-card p-3">
+        <Skeleton className="mx-auto h-4 w-20" />
+        <Skeleton className="mt-3 h-8 w-full" />
+        <Skeleton className="mt-2 h-8 w-full" />
+      </div>
+    </div>
   );
 }
 

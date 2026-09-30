@@ -90,7 +90,6 @@ export const ar: Dictionary = {
     noFixturesHeading: "لا مباريات في هذه الجولة",
     noFixturesBody: "لا توجد مباريات مجدولة في هذه الجولة. اختر جولة أخرى.",
     panel: {
-      loading: "جارٍ تحميل البيانات المباشرة…",
       unavailable: "البيانات المباشرة غير متاحة حاليًا. تُعرض آخر نتيجة معروفة.",
       empty: "لا توجد بيانات لاعبين لهذه المباراة بعد.",
       tabs: {
@@ -100,6 +99,8 @@ export const ar: Dictionary = {
         stats: "إحصائيات اللاعبين",
       },
       noEvents: "لا توجد أحداث بعد.",
+      notStarted: "لم تبدأ هذه المباراة بعد.",
+      kickoff: "انطلاق المباراة: {time}",
       sections: {
         goals: "الأهداف",
         assists: "صناعة الأهداف",

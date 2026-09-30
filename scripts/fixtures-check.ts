@@ -328,6 +328,15 @@ async function main(): Promise<void> {
       live === null ? "no response" : `status ${live.status}`
     );
 
+    check(
+      "api/fixtures/live: payload trimmed to the panel's fields",
+      live !== null &&
+        live.body.length < 250_000 &&
+        !live.body.includes("explain") &&
+        !live.body.includes("expected_goals"),
+      live === null ? "no response" : `${live.body.length} bytes`
+    );
+
     const bad = await httpGet(`${base}/api/fixtures/live?gw=abc`);
     check(
       "api/fixtures/live: non-numeric gw is rejected",

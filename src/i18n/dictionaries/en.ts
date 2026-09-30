@@ -78,7 +78,6 @@ export const en = {
     noFixturesBody:
       "There are no matches scheduled for this gameweek. Try another gameweek.",
     panel: {
-      loading: "Loading live data…",
       unavailable:
         "Live data is unavailable right now. Showing the last known score.",
       empty: "No player data for this match yet.",
@@ -91,6 +90,9 @@ export const en = {
       },
       /** Match-details tab when no section has a row (pre-kickoff). */
       noEvents: "No events yet.",
+      /** Unplayed fixture: the panel says so and shows the kickoff. */
+      notStarted: "This match hasn't started yet.",
+      kickoff: "Kick-off: {time}",
       /** Sections of the Match details tab. */
       sections: {
         goals: "Goals",

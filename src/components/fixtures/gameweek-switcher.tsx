@@ -1,16 +1,20 @@
-import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { localePath, type Locale } from "@/i18n/config";
 
 /**
- * One gameweek step as a plain link: no client state, works without
- * JavaScript, and every state is a shareable URL (?gw=n). Ends disable at the
- * season's edges rather than wrapping, so navigation can never silently jump
- * from GW38 back to GW1.
+ * One gameweek step button.
  *
- * Split into single buttons (30 Sep review) so the centred page header can
- * flank the gameweek line: [‹] Gameweek 5 · 18–20 September 2026 [›].
+ * A client button, not a Link (30 Sep review): `router.push` runs inside a
+ * transition, so the arrow disables instantly and swaps its chevron for a
+ * spinner (aria-busy) while the next gameweek's RSC response is in flight —
+ * the current list stays visible until the new one arrives. `loading.tsx`
+ * still covers cold loads and deep links. Ends disable at the season's
+ * edges rather than wrapping.
  */
 export function GameweekStepButton({
   locale,
@@ -25,6 +29,9 @@ export function GameweekStepButton({
   direction: "previous" | "next";
   label: string;
 }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+
   const index = gameweekIds.indexOf(gameweekId);
   const target =
     direction === "previous"
@@ -36,18 +43,16 @@ export function GameweekStepButton({
         : null;
   const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
 
-  if (target !== null) {
+  if (target === null) {
     return (
       <Button
-        asChild
         variant="outline"
         size="icon"
         className="size-11 shrink-0 border-sky text-sky"
+        disabled
         aria-label={label}
       >
-        <Link href={localePath(locale, `/fixtures?gw=${target}`)}>
-          <Icon aria-hidden="true" className="size-4 rtl:rotate-180" />
-        </Link>
+        <Icon aria-hidden="true" className="size-4 rtl:rotate-180" />
       </Button>
     );
   }
@@ -57,10 +62,23 @@ export function GameweekStepButton({
       variant="outline"
       size="icon"
       className="size-11 shrink-0 border-sky text-sky"
-      disabled
       aria-label={label}
+      aria-busy={pending}
+      disabled={pending}
+      onClick={() =>
+        startTransition(() => {
+          router.push(localePath(locale, `/fixtures?gw=${target}`));
+        })
+      }
     >
-      <Icon aria-hidden="true" className="size-4 rtl:rotate-180" />
+      {pending ? (
+        <Loader2
+          aria-hidden="true"
+          className="size-4 animate-spin motion-reduce:animate-none"
+        />
+      ) : (
+        <Icon aria-hidden="true" className="size-4 rtl:rotate-180" />
+      )}
     </Button>
   );
 }

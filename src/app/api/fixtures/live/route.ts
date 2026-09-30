@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { clientIp } from "@/lib/client-ip";
+import type { FplEventLive, FplFixtures } from "@/lib/fpl-types";
 import { allowPublicRead } from "@/lib/rate-limit";
 import { getCachedFixtures, getLiveEvent } from "@/server/services/fpl-data";
 import { playerIndexForTeams } from "@/server/services/players";
@@ -69,12 +70,58 @@ export async function GET(request: Request) {
   ];
   const players = await playerIndexForTeams(teamIds);
 
+  // Trimmed to what the match panel renders (30 Sep review): the raw live
+  // event is ~562 KB (full stat objects + explain arrays), and the panel
+  // reads ten stats per player and a handful of fixture fields. The caches
+  // keep the full payloads; only this response is projected.
   return NextResponse.json({
     data: {
-      live: live.data,
-      fixtures: fixtures.data ?? [],
+      live: projectLive(live.data),
+      fixtures: projectFixtures(fixtures.data ?? []),
       players: players.data ?? [],
     },
     meta: live.meta,
   });
+}
+
+const PANEL_STAT_KEYS = [
+  "minutes",
+  "total_points",
+  "bps",
+  "bonus",
+  "goals_scored",
+  "assists",
+  "yellow_cards",
+  "red_cards",
+  "saves",
+  "defensive_contribution",
+] as const;
+
+function projectLive(live: FplEventLive | null) {
+  if (live === null) return null;
+  return {
+    elements: live.elements.map((element) => {
+      const stats = element.stats as unknown as Record<string, unknown>;
+      const projected: Record<string, number> = {};
+      for (const key of PANEL_STAT_KEYS) {
+        const value = stats[key];
+        projected[key] = typeof value === "number" ? value : 0;
+      }
+      return { id: element.id, stats: projected };
+    }),
+  };
+}
+
+function projectFixtures(fixtures: FplFixtures) {
+  return fixtures.map((fixture) => ({
+    id: fixture.id,
+    event: fixture.event,
+    kickoff_time: fixture.kickoff_time,
+    team_h: fixture.team_h,
+    team_a: fixture.team_a,
+    team_h_score: fixture.team_h_score,
+    team_a_score: fixture.team_a_score,
+    started: fixture.started,
+    finished: fixture.finished,
+  }));
 }
