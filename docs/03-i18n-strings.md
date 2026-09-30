@@ -90,8 +90,8 @@ numeral systems inside one table destroys column scanning.
 | `fixtures.title` | Fixtures | المباريات |
 | `fixtures.gameweek` | Gameweek {gw} | الجولة {gw} |
 | `fixtures.deadline` | Deadline: {time} | الديدلاين: {time} |
-| `fixtures.previousGameweek` | Previous gameweek | الجولة السابقة |
-| `fixtures.nextGameweek` | Next gameweek | الجولة التالية |
+| `fixtures.previousGameweek` | Previous GW | الجولة السابقة |
+| `fixtures.nextGameweek` | Next GW | الجولة التالية |
 | `fixtures.tbc` | TBC | يُحدَّد لاحقًا |
 | `fixtures.live` | LIVE | مباشر |
 | `fixtures.fullTime` | FT | انتهت |

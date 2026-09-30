@@ -56,45 +56,6 @@ export function formatDayHeading(iso: string, locale: Locale): string {
   ).format(new Date(iso));
 }
 
-/**
- * The gameweek's date range for the page header: "18–20 September 2026" when
- * both kickoffs share a month, the full dates when they do not, and a single
- * date when the gameweek has one day. `toIso` may be null for a one-fixture
- * gameweek.
- */
-export function formatGameweekRange(
-  fromIso: string,
-  toIso: string | null,
-  locale: Locale
-): string {
-  const full = (iso: string) =>
-    formatter(
-      locale,
-      { day: "numeric", month: "long", year: "numeric" },
-      SITE_TIME_ZONE
-    ).format(new Date(iso));
-  if (toIso === null) return full(fromIso);
-
-  const monthYear = (iso: string) =>
-    formatter(
-      locale,
-      { month: "long", year: "numeric" },
-      SITE_TIME_ZONE
-    ).format(new Date(iso));
-  const day = (iso: string) =>
-    formatter(locale, { day: "numeric" }, SITE_TIME_ZONE).format(
-      new Date(iso)
-    );
-
-  if (monthYear(fromIso) === monthYear(toIso)) {
-    return day(fromIso) === day(toIso)
-      ? full(fromIso)
-      : `${day(fromIso)}–${day(toIso)} ${monthYear(fromIso)}`;
-  }
-
-  return `${full(fromIso)} – ${full(toIso)}`;
-}
-
 export function formatTimeInSiteZone(iso: string, locale: Locale): string {
   return formatter(
     locale,

@@ -9,7 +9,7 @@ import { GameweekStepButton } from "@/components/fixtures/gameweek-switcher";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
-import { formatGameweekRange } from "@/lib/datetime";
+
 import {
   getGameweekContext,
   listGameweeks,
@@ -145,19 +145,6 @@ export default async function FixturesPage({ params, searchParams }: PageProps) 
           ? context.data.next
           : null;
 
-  // The gameweek's date range ("18–20 September 2026") for the header line.
-  const kickoffs = (fixtures?.data ?? []).flatMap((row) =>
-    row.kickoffTime ? [row.kickoffTime] : []
-  );
-  const kickoffRange =
-    kickoffs.length > 0
-      ? formatGameweekRange(
-          kickoffs[0],
-          kickoffs.length > 1 ? kickoffs[kickoffs.length - 1] : null,
-          locale
-        )
-      : null;
-
   // The deadline template's {time} slot receives a client-upgraded LocalTime.
   const deadlineParts = copy.deadline.split("{time}");
 
@@ -168,8 +155,8 @@ export default async function FixturesPage({ params, searchParams }: PageProps) 
 
   return (
     <Container className="py-8 md:py-10">
-      {/* Centred header (30 Sep review): the title on a sky bar, the gameweek
-          line flanked by the step buttons, then the deadline. */}
+      {/* Centred header (30 Sep review): the title on the navy bar, the
+          gameweek number, the deadline, then the labeled step buttons. */}
       <div className="mt-2 flex flex-col items-center gap-3 text-center">
         <div className="w-full rounded-md border border-white/20 bg-navy px-4 py-3">
           <div className="flex items-center justify-center gap-2 sm:gap-3">
@@ -183,32 +170,13 @@ export default async function FixturesPage({ params, searchParams }: PageProps) 
           </div>
         </div>
 
+        {/* Gameweek number stands alone (30 Sep review): the date range is
+            gone, the deadline sits beneath as a muted line, and the labeled
+            step buttons own a row of their own. */}
         {gameweek !== null ? (
-          <div className="flex items-center gap-2">
-            <GameweekStepButton
-              locale={locale}
-              gameweekId={gameweek}
-              gameweekIds={gameweekIds}
-              direction="previous"
-              label={copy.previousGameweek}
-            />
-            <p className="text-sm text-muted-foreground sm:text-base">
-              <span>{format(copy.gameweek, { gw: gameweek })}</span>
-              {kickoffRange ? (
-                <>
-                  <span aria-hidden="true"> · </span>
-                  <span>{kickoffRange}</span>
-                </>
-              ) : null}
-            </p>
-            <GameweekStepButton
-              locale={locale}
-              gameweekId={gameweek}
-              gameweekIds={gameweekIds}
-              direction="next"
-              label={copy.nextGameweek}
-            />
-          </div>
+          <p className="font-heading text-lg font-bold text-navy sm:text-xl">
+            {format(copy.gameweek, { gw: gameweek })}
+          </p>
         ) : null}
 
         {deadline ? (
@@ -223,6 +191,24 @@ export default async function FixturesPage({ params, searchParams }: PageProps) 
           </p>
         ) : null}
 
+        {gameweek !== null ? (
+          <div className="flex items-center justify-center gap-3">
+            <GameweekStepButton
+              locale={locale}
+              gameweekId={gameweek}
+              gameweekIds={gameweekIds}
+              direction="previous"
+              label={copy.previousGameweek}
+            />
+            <GameweekStepButton
+              locale={locale}
+              gameweekId={gameweek}
+              gameweekIds={gameweekIds}
+              direction="next"
+              label={copy.nextGameweek}
+            />
+          </div>
+        ) : null}
       </div>
 
       {/* Thin divider between the header block and the fixture list. */}

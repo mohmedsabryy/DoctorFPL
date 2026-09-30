@@ -1,3 +1,5 @@
+import type { Prisma } from "@prisma/client";
+import { fetchEventLive } from "@/lib/fpl-api";
 import {
   CACHE_KEYS,
   CACHE_TTL_SECONDS,
@@ -17,9 +19,10 @@ import { FRESHNESS_MS, freshnessMeta, isStale, type Fresh } from "./freshness";
  * Payload reads for the resources that keep their own cache entry.
  *
  * Resolution order: Redis → (caller-specific fallback) → RawFplSnapshot
- * (last-known-good) → null. Nothing here calls the FPL API — a user request
- * must never be the reason the unofficial API gets hit; `meta` tells the
- * caller how old the answer is.
+ * (last-known-good) → null. `meta` tells the caller how old the answer is.
+ * The ONE deliberate exception to "no request-driven FPL fetches" is
+ * `getLiveEvent`'s lazy historical fetch — bounded to finished gameweeks on
+ * a full miss, immutable data, cached for half a day (30 Sep review).
  *
  * Snapshot hits RE-WARM Redis (30 Sep review): every TTL expiry used to drop
  * straight back to pulling a full payload's JSONB out of Neon (the live event
@@ -163,7 +166,51 @@ async function readFixturesFromMirror(
   })) as unknown as FplFixtures;
 }
 
-export function getLiveEvent(gameweekId: number): Promise<Fresh<FplEventLive>> {
+/**
+ * The live payload for one gameweek.
+ *
+ * Normal path: Redis → snapshot. When BOTH miss and the gameweek is FINISHED,
+ * a lazy upstream fetch fills the gap (30 Sep review): older gameweeks had
+ * their snapshots pruned by the previous global retention, so GW1-GW4 panels
+ * rendered empty. The result is cached for half a day and persisted as a
+ * snapshot, so only the first viewer after eviction pays the call.
+ */
+export async function getLiveEvent(
+  gameweekId: number
+): Promise<Fresh<FplEventLive>> {
+  const read = await readThrough<FplEventLive>(
+    CACHE_KEYS.liveEvent(gameweekId),
+    [`event/${gameweekId}/live`],
+    FRESHNESS_MS.live,
+    CACHE_TTL_SECONDS.liveEvent
+  );
+  if (read.data !== null) return read;
+
+  const gameweek = await prisma.gameweek.findUnique({
+    where: { id: gameweekId },
+    select: { finished: true },
+  });
+  if (!gameweek?.finished) return read;
+
+  const fetched = await fetchEventLive(gameweekId);
+  if (!fetched.ok) return read;
+
+  await Promise.all([
+    cacheSet(
+      CACHE_KEYS.liveEvent(gameweekId),
+      fetched.data,
+      CACHE_TTL_SECONDS.historicalLive
+    ).catch(() => undefined),
+    prisma.rawFplSnapshot
+      .create({
+        data: {
+          endpoint: `event/${gameweekId}/live`,
+          payload: fetched.data as Prisma.InputJsonValue,
+        },
+      })
+      .catch(() => undefined),
+  ]);
+
   return readThrough<FplEventLive>(
     CACHE_KEYS.liveEvent(gameweekId),
     [`event/${gameweekId}/live`],

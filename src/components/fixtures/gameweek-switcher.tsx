@@ -43,16 +43,26 @@ export function GameweekStepButton({
         : null;
   const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
 
+  const icon = pending ? (
+    <Loader2
+      aria-hidden="true"
+      className="size-4 animate-spin motion-reduce:animate-none"
+    />
+  ) : (
+    <Icon aria-hidden="true" className="size-4 rtl:rotate-180" />
+  );
+
   if (target === null) {
     return (
       <Button
         variant="outline"
-        size="icon"
-        className="size-11 shrink-0 border-sky text-sky"
+        className="shrink-0 gap-1.5 border-sky px-3 text-sky"
         disabled
         aria-label={label}
       >
-        <Icon aria-hidden="true" className="size-4 rtl:rotate-180" />
+        {direction === "previous" ? icon : null}
+        {label}
+        {direction === "next" ? icon : null}
       </Button>
     );
   }
@@ -60,8 +70,7 @@ export function GameweekStepButton({
   return (
     <Button
       variant="outline"
-      size="icon"
-      className="size-11 shrink-0 border-sky text-sky"
+      className="shrink-0 gap-1.5 border-sky px-3 text-sky"
       aria-label={label}
       aria-busy={pending}
       disabled={pending}
@@ -71,14 +80,9 @@ export function GameweekStepButton({
         })
       }
     >
-      {pending ? (
-        <Loader2
-          aria-hidden="true"
-          className="size-4 animate-spin motion-reduce:animate-none"
-        />
-      ) : (
-        <Icon aria-hidden="true" className="size-4 rtl:rotate-180" />
-      )}
+      {direction === "previous" ? icon : null}
+      {label}
+      {direction === "next" ? icon : null}
     </Button>
   );
 }

@@ -38,6 +38,12 @@ export const CACHE_TTL_SECONDS = {
    */
   fixturesLive: 30,
   liveEvent: 30,
+  /**
+   * A finished gameweek's live payload never changes (30 Sep review): the
+   * lazy historical fetch caches it for half a day — long enough that only
+   * the first visitor after eviction pays the one upstream call.
+   */
+  historicalLive: 12 * 60 * 60,
   element: 6 * 60 * 60,
   entry: 10 * 60,
 } as const;
