@@ -30,6 +30,7 @@ const REQUEST_TIMEOUT_MS = 8000;
  * unaffected). This is the only place the app ever sets a User-Agent.
  */
 const FPL_USER_AGENT =
+  // i18n-exempt: HTTP request header, never rendered.
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 export const FPL_MANAGER_ID_MIN = 1;

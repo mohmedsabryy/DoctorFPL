@@ -1,7 +1,7 @@
 import { fetchFixtures } from "@/lib/fpl-api";
 import { CACHE_KEYS, CACHE_TTL_SECONDS, cacheSet } from "@/lib/fpl-cache";
+import { fixtureIsFinished, type FplFixtures } from "@/lib/fpl-types";
 import { prisma } from "@/lib/prisma";
-import type { FplFixtures } from "@/lib/fpl-types";
 import { fixtureRow } from "./mappers";
 import { fetchWithRetry } from "./retry";
 import type { SyncCounts } from "./runner";
@@ -22,7 +22,12 @@ async function warmFixtureCaches(fixtures: FplFixtures): Promise<number> {
   });
 
   for (const { id } of gameweeks) {
-    const forGameweek = fixtures.filter((fixture) => fixture.event === id);
+    const forGameweek = fixtures
+      .filter((fixture) => fixture.event === id)
+      .map((fixture) => ({
+        ...fixture,
+        finished: fixtureIsFinished(fixture),
+      }));
     await cacheSet(
       CACHE_KEYS.fixtures(id),
       forGameweek,

@@ -86,7 +86,16 @@ export function FixtureRow({
 
             {status.state === "live" ? (
               <span className="flex items-center gap-1 text-xs font-semibold text-danger">
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-danger" />
+                <span className="relative flex size-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="absolute inline-flex size-full animate-live-pulse rounded-full bg-danger motion-reduce:hidden"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="relative inline-flex size-1.5 rounded-full bg-danger"
+                  />
+                </span>
                 {status.label}
               </span>
             ) : status.state === "finished" ? (

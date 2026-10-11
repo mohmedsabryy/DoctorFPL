@@ -1,10 +1,11 @@
 import { Prisma } from "@prisma/client";
-import type {
-  FplElement,
-  FplElementType,
-  FplEvent,
-  FplFixture,
-  FplTeam,
+import {
+  fixtureIsFinished,
+  type FplElement,
+  type FplElementType,
+  type FplEvent,
+  type FplFixture,
+  type FplTeam,
 } from "@/lib/fpl-types";
 
 /**
@@ -150,7 +151,7 @@ export function fixtureRow(fixture: FplFixture) {
     teamADifficulty: num(fixture.team_a_difficulty),
     homeScore: num(fixture.team_h_score),
     awayScore: num(fixture.team_a_score),
-    finished: Boolean(fixture.finished),
+    finished: fixtureIsFinished(fixture),
     started: typeof fixture.started === "boolean" ? fixture.started : null,
     stats: fixture.stats as unknown as Prisma.InputJsonValue,
   };

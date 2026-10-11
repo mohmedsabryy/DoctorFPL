@@ -93,9 +93,23 @@ export type FplFixture = {
   team_h_score: number | null;
   team_a_score: number | null;
   finished: boolean;
+  /** True from the final whistle; `finished` flips much later (see below). */
+  finished_provisional?: boolean;
   started: boolean | null;
   stats: unknown[];
 };
+
+/**
+ * FPL sets `finished_provisional` at the final whistle but flips `finished`
+ * only after full data processing (bonus, confirms) — observed still false
+ * 28h after a match ended (2026-10-11). "Played" for the UI means the
+ * provisional flag; every boundary that carries fixture state derives it here.
+ */
+export function fixtureIsFinished(
+  fixture: Pick<FplFixture, "finished" | "finished_provisional">
+): boolean {
+  return Boolean(fixture.finished || fixture.finished_provisional);
+}
 
 export type FplEventLive = {
   elements: FplLiveElement[];

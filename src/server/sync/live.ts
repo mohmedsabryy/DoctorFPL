@@ -1,5 +1,6 @@
 import { fetchEventLive, fetchFixtures } from "@/lib/fpl-api";
 import { CACHE_KEYS, CACHE_TTL_SECONDS, cacheSet } from "@/lib/fpl-cache";
+import { fixtureIsFinished } from "@/lib/fpl-types";
 import { prisma } from "@/lib/prisma";
 import { runSyncJob, type SyncCounts, type SyncSummary } from "./runner";
 import { writeSnapshot } from "./snapshot";
@@ -86,9 +87,12 @@ export async function syncLive(gameweekId: number): Promise<SyncCounts> {
   const fixturesResult = await fetchFixtures();
   let fixtureScores = 0;
   if (fixturesResult.ok) {
-    const gameweekFixtures = fixturesResult.data.filter(
-      (fixture) => fixture.event === gameweekId
-    );
+    const gameweekFixtures = fixturesResult.data
+      .filter((fixture) => fixture.event === gameweekId)
+      .map((fixture) => ({
+        ...fixture,
+        finished: fixtureIsFinished(fixture),
+      }));
     await cacheSet(
       CACHE_KEYS.fixtures(gameweekId),
       gameweekFixtures,

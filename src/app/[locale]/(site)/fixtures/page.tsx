@@ -32,7 +32,12 @@ type PageProps = {
 
 /**
  * Which gameweek the request is for: the ?gw= value when it names a real
- * gameweek, otherwise the current one, otherwise the next. An out-of-range
+ * gameweek (an explicit request is always honoured), otherwise the current
+ * one, otherwise the next. Between gameweeks the current GW is fully played
+ * — or blank — so the default anchor walks forward to the first GW with an
+ * unfinished fixture instead of stranding the page on a finished one.
+ * `!finished` (not "kickoff in the future") keeps a GW whose last match is in
+ * play, and GWs with postponed fixtures, correctly anchored. An out-of-range
  * number is ignored rather than rendered as an empty page — a URL is not a
  * user error worth an error state.
  */
@@ -48,7 +53,18 @@ async function resolveGameweek(
   }
 
   const context = await getGameweekContext();
-  return context.data?.current?.id ?? context.data?.next?.id ?? null;
+  const base = context.data?.current?.id ?? context.data?.next?.id ?? null;
+  if (base === null) return null;
+
+  for (const candidate of known.filter((row) => row.id >= base)) {
+    const fixtures = await listGameweekFixtures(candidate.id);
+    if ((fixtures.data ?? []).some((fixture) => !fixture.finished)) {
+      return candidate.id;
+    }
+  }
+
+  // Nothing unfinished anywhere (end of season): keep the base anchor.
+  return base;
 }
 
 export async function generateMetadata({

@@ -7,11 +7,12 @@ import {
   cacheSet,
 } from "@/lib/fpl-cache";
 import { prisma } from "@/lib/prisma";
-import type {
-  FplBootstrap,
-  FplElementSummary,
-  FplEventLive,
-  FplFixtures,
+import {
+  fixtureIsFinished,
+  type FplBootstrap,
+  type FplElementSummary,
+  type FplEventLive,
+  type FplFixtures,
 } from "@/lib/fpl-types";
 import { FRESHNESS_MS, freshnessMeta, isStale, type Fresh } from "./freshness";
 
@@ -122,9 +123,12 @@ export async function getCachedFixtures(
     CACHE_TTL_SECONDS.fixtures,
     (payload) =>
       Array.isArray(payload)
-        ? (payload as FplFixtures).filter(
-            (fixture) => fixture.event === gameweekId
-          )
+        ? (payload as FplFixtures)
+            .filter((fixture) => fixture.event === gameweekId)
+            .map((fixture) => ({
+              ...fixture,
+              finished: fixtureIsFinished(fixture),
+            }))
         : []
   );
 }
