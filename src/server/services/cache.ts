@@ -7,7 +7,8 @@ import { unstable_cache } from "next/cache";
  * makes a route dynamic, and the reads come from Prisma, not `fetch`, so
  * Next's fetch cache never sees them. The cache therefore lives here, keyed by
  * the function's arguments (Next serialises them into the cache key) and
- * invalidated by tag from the sync jobs (Gate 5 wires `revalidateTag`).
+ * invalidated by tag from the cron routes after a successful sync: bootstrap
+ * and fixtures call `revalidateTag` on success; `player-pages` stays Gate 5.
  *
  * The raw `query*` functions each service exports alongside its cached wrapper
  * exist because `unstable_cache` requires a Next request context: verified

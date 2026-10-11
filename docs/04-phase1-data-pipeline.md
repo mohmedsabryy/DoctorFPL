@@ -190,10 +190,10 @@ CACHE_TTL_SECONDS = { bootstrap: 900, fixtures: 600, liveEvent: 30, element: 216
   - `syncLive(gw)` — fetch `event/{gw}/live` → Redis `live:event:{gw}` (30s) → PG snapshot at most every 5 minutes;
   - `runLiveJob({ force })` — the gate + `runSyncJob` composition; outside a window returns `{ status: "SKIPPED", reason: "no_window" }` with **no** SyncRun row; `force` (verification only) falls back to the latest finished gameweek.
 - Create `src/app/api/cron/live/route.ts` — secret guard; `export const maxDuration = 60`; when in window: poll → `setTimeout` 30s → poll; otherwise just the window check.
-- Create `scripts/setup-qstash.ts` + `"qstash:setup"` — dry-run prints the exact schedule payload; `--apply` creates/overwrites schedule id `doctorfpl-live` at `${NEXT_PUBLIC_APP_URL}/api/cron/live`, cron `* 10-21 * * *` UTC (PL kickoff hours), header `Upstash-Forward-Authorization: Bearer ${CRON_SECRET}`; requires `QSTASH_TOKEN` only with `--apply`.
+- Create `scripts/setup-qstash.ts` + `"qstash:setup"` — dry-run prints the exact schedule payloads; `--apply` creates/overwrites the three schedules (`doctorfpl-bootstrap`, `doctorfpl-fixtures`, `doctorfpl-live`) at `${NEXT_PUBLIC_APP_URL}/api/cron/*`, header `Upstash-Forward-Authorization: Bearer ${CRON_SECRET}`; requires `QSTASH_TOKEN` only with `--apply`.
 - Create `scripts/live-check.ts` + `"live:check"` — forced-window run (`syncLive({ force: true })`), asserts Redis value + TTL, snapshot cadence, and the no-window skip path.
 
-**Verification:** `npm run live:check` (forced + skipped paths) · `npm run qstash:setup` prints the payload in dry-run · manual note: create schedules at first deploy (QStash free tier is 500 msgs/day; the windowed cron keeps this in check).
+**Verification:** `npm run live:check` (forced + skipped paths) · `npm run qstash:setup` prints the payloads in dry-run · manual note: create schedules at first deploy (QStash free tier is 1,000 msgs/day; the three schedules total ~984/day — inside the cap — and the live schedule sets `Upstash-Retries: 0`).
 
 ---
 
@@ -228,7 +228,7 @@ CACHE_TTL_SECONDS = { bootstrap: 900, fixtures: 600, liveEvent: 30, element: 216
 
 1. Set `CRON_SECRET` on Vercel; the `/api/cron/*` routes are the only writers and are secret-guarded.
 2. **QStash is the scheduler — not Vercel Cron.** Hobby caps Vercel cron at daily schedules, and bootstrap (`*/15`) and fixtures (`*/30`) are sub-daily, so `vercel.json` was removed (30 Sep; the file held nothing else, and Vercel parses it as strict JSON — no comment can replace it). Create bootstrap/fixtures/live as QStash schedules at deploy time with the existing setup-script pattern; until then the routes stay callable manually with the secret header.
-3. Set `QSTASH_TOKEN` and `NEXT_PUBLIC_APP_URL`, then run `npm run qstash:setup -- --apply` once to create the live schedule.
+3. Set `QSTASH_TOKEN` and `NEXT_PUBLIC_APP_URL` (local `.env`; the origin is `https://doctorfpl.vercel.app` — no hyphen), then run `npm run qstash:setup -- --apply` once to create all three schedules (bootstrap, fixtures, live).
 4. Verify `/api/health` shows all three jobs and fresh timestamps after the first runs.
 5. Watch QStash message volume on the first matchday; adjust the cron window if needed.
 6. Function duration: a bootstrap run measures ~65-90s (Neon round-trip bound), which exceeds Vercel Hobby's 60s function ceiling — run these routes where the limit allows 90s+ (Pro), or optimize first (bulk multi-row upserts are the known fast path).

@@ -1,4 +1,6 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
+import { TAGS } from "@/server/services/cache";
 import { syncFixtures } from "@/server/sync/fixtures";
 import { runSyncJob } from "@/server/sync/runner";
 import { isCronAuthorized } from "../auth";
@@ -18,6 +20,7 @@ export async function GET(request: Request) {
 
   try {
     const summary = await runSyncJob("fixtures", syncFixtures);
+    if (summary.status === "SUCCESS") revalidateTag(TAGS.fixtures);
     return NextResponse.json(
       { ok: summary.status !== "FAILED", summary },
       { status: summary.status === "FAILED" ? 500 : 200 }
