@@ -212,7 +212,14 @@ export function FixturesBoard({
       return { state: "finished", label: copy.fullTime, homeScore, awayScore };
     }
     if (started) {
-      return { state: "live", label: copy.live, homeScore, awayScore };
+      // FPL sends null scores for the opening seconds of a match; the row
+      // should read 0-0, not "no data". `finished` keeps null (missing).
+      return {
+        state: "live",
+        label: copy.live,
+        homeScore: homeScore ?? 0,
+        awayScore: awayScore ?? 0,
+      };
     }
     return { state: "scheduled", label: null, homeScore: null, awayScore: null };
   };

@@ -1,8 +1,8 @@
 import { Clock } from "lucide-react";
+import { LocalTime } from "@/components/local-time";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/i18n/config";
-import { format, getDictionary } from "@/i18n/dictionaries";
-import { formatDateTime } from "@/lib/datetime";
+import { getDictionary } from "@/i18n/dictionaries";
 import type { FreshMeta } from "@/server/services/freshness";
 
 /**
@@ -13,8 +13,10 @@ import type { FreshMeta } from "@/server/services/freshness";
  * is therefore a quiet muted chip, never red — red belongs to failures, and a
  * user who sees red on a working page learns to ignore red.
  *
- * The time is absolute (formatted in the site timezone), not relative:
- * relative text freezes into a lie the moment a page comes from a cache.
+ * The time is absolute, never relative — relative text freezes into a lie the
+ * moment a page comes from a cache — and renders through LocalTime: site
+ * timezone on the first paint, the viewer's own zone after hydration, like
+ * the deadline and kickoff times.
  */
 export function DataFreshness({
   meta,
@@ -28,6 +30,9 @@ export function DataFreshness({
   if (!meta.updatedAt) return null;
 
   const dictionary = getDictionary(locale);
+  // Split around {time} so the stamp can be a LocalTime while the copy stays
+  // in the dictionary — the pattern the fixtures page uses for the deadline.
+  const updatedParts = dictionary.common.updated.split("{time}");
 
   return (
     <div
@@ -38,9 +43,9 @@ export function DataFreshness({
     >
       <Clock aria-hidden="true" className="size-3.5" />
       <span>
-        {format(dictionary.common.updated, {
-          time: formatDateTime(meta.updatedAt, locale),
-        })}
+        {updatedParts[0]}
+        <LocalTime iso={meta.updatedAt} locale={locale} variant="datetime" />
+        {updatedParts[1] ?? ""}
       </span>
       {meta.stale ? (
         <span className="rounded-sm bg-muted px-1.5 py-0.5">
