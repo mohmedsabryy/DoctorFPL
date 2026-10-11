@@ -28,13 +28,10 @@ export async function GET(request: Request) {
     if (first.status === "SKIPPED") {
       return NextResponse.json({ ok: true, polls: 1, summary: first });
     }
-    if (first.status === "FAILED") {
-      return NextResponse.json(
-        { ok: false, polls: 1, summary: first },
-        { status: 500 }
-      );
-    }
 
+    // A failed first poll still gets the second attempt: the dual poll IS the
+    // retry window, and one CDN rejection must not skip it. Only when both
+    // polls fail does the trigger report an error.
     await sleep(SECOND_POLL_DELAY_MS);
     const second = await runLiveJob();
 

@@ -23,6 +23,15 @@ import type {
 const FPL_API_BASE = "https://fantasy.premierleague.com/api";
 const REQUEST_TIMEOUT_MS = 8000;
 
+/**
+ * FPL's edge instant-rejects the dynamic /event/{gw}/live/ path (~30ms, no
+ * origin round trip) when a request carries a non-browser User-Agent
+ * (observed from Vercel's egress 2026-10-11; CDN-served endpoints are
+ * unaffected). This is the only place the app ever sets a User-Agent.
+ */
+const FPL_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
 export const FPL_MANAGER_ID_MIN = 1;
 export const FPL_MANAGER_ID_MAX = 100_000_000;
 
@@ -154,7 +163,10 @@ async function fplGet<T>(path: string): Promise<FplFetchResult<T>> {
     const response = await fetch(`${FPL_API_BASE}${path}`, {
       signal: controller.signal,
       cache: "no-store",
-      headers: { accept: "application/json" },
+      headers: {
+        accept: "application/json",
+        "user-agent": FPL_USER_AGENT,
+      },
     });
 
     if (response.status === 404) return { ok: false, reason: "not_found" };
