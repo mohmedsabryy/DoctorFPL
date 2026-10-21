@@ -133,6 +133,7 @@ export const ar: Dictionary = {
         "لا يوجد لاعب يطابق «{query}». جرّب تهجئة أخرى أو امسح البحث.",
     },
     presets: {
+      label: "عروض اللاعبين",
       all: "الكل",
       topScorers: "أفضل الهدافين",
       bestFixtures: "أفضل المباريات",
@@ -266,9 +267,10 @@ export const ar: Dictionary = {
       },
     },
     pagination: {
+      label: "ترقيم الصفحات",
       previous: "السابق",
       next: "التالي",
-      page: "صفحة {page} من {pages}",
+      page: "{page} / {pages}",
       range: "عرض {from}–{to} من {total}",
     },
   },

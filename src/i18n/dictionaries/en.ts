@@ -127,6 +127,7 @@ export const en = {
         "No players match “{query}”. Try a different spelling, or clear the search.",
     },
     presets: {
+      label: "Player views",
       all: "All",
       topScorers: "Top Scorers",
       bestFixtures: "Best Fixtures",
@@ -260,9 +261,10 @@ export const en = {
       },
     },
     pagination: {
+      label: "Pagination",
       previous: "Previous",
       next: "Next",
-      page: "Page {page} of {pages}",
+      page: "{page} / {pages}",
       range: "Showing {from}–{to} of {total}",
     },
   },

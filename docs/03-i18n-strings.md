@@ -136,6 +136,7 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
+| `players.presets.label` | Player views | عروض اللاعبين |
 | `players.presets.all` | All | الكل |
 | `players.presets.topScorers` | Top Scorers | أفضل الهدافين |
 | `players.presets.bestFixtures` | Best Fixtures | أفضل المباريات |
@@ -226,9 +227,10 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
+| `players.pagination.label` | Pagination | ترقيم الصفحات |
 | `players.pagination.previous` | Previous | السابق |
 | `players.pagination.next` | Next | التالي |
-| `players.pagination.page` | Page {page} of {pages} | صفحة {page} من {pages} |
+| `players.pagination.page` | {page} / {pages} | {page} / {pages} |
 | `players.pagination.range` | Showing {from}–{to} of {total} | عرض {from}–{to} من {total} |
 
 ### 3.6 footer
@@ -513,4 +515,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_327 keys, generated from `src/i18n/dictionaries/en.ts`._
+_329 keys, generated from `src/i18n/dictionaries/en.ts`._
