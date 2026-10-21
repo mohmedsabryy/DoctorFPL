@@ -118,6 +118,160 @@ export const ar: Dictionary = {
       },
     },
   },
+  /** The players ledger (Phase 2, Gate 2a). */
+  players: {
+    title: "اللاعبون",
+    subtitle: "الأسعار والنقاط والفورم والملكية وأقرب ثلاث مباريات.",
+    resultCount: "عدد اللاعبين: {count}",
+    search: {
+      label: "ابحث عن اللاعبين",
+      placeholder: "ابحث عن لاعب أو فريق",
+      clear: "امسح البحث",
+      results: "نتائج البحث عن «{query}»: {count}",
+      noResultsHeading: "لا يوجد لاعبون",
+      noResultsBody:
+        "لا يوجد لاعب يطابق «{query}». جرّب تهجئة أخرى أو امسح البحث.",
+    },
+    presets: {
+      all: "الكل",
+      topScorers: "أفضل الهدافين",
+      bestFixtures: "أفضل المباريات",
+      differentials: "الديفرينشالز",
+      injured: "المصابون",
+      bestFixturesHint: "الأسهل في الثلاث مباريات القادمة أولًا.",
+      differentialsHint:
+        "بملكية أقل من 5%، أساسي، في فورم جيد، وله ثلاث مباريات قادمة مواتية.",
+      differentialsCriteria:
+        "ملكية أقل من 5%، أساسي، فورم 4.5 أو أكثر، متوسط صعوبة الثلاث مباريات 3.0 أو أقل، ومباراة واحدة على الأقل بصعوبة 2 أو أسهل.",
+      differentialsEmptyHeading: "لا يوجد ديفرينشالز الآن",
+      differentialsEmptyBody:
+        "لا يوجد لاعب منخفض الملكية، أساسي، في فورم جيد، وله ثلاث مباريات قادمة مواتية حاليًا. جرّب «أفضل المباريات» أو اعرض كل اللاعبين.",
+    },
+    sort: {
+      label: "ترتيب",
+      sheetTitle: "ترتيب اللاعبين",
+      direction: "الاتجاه",
+      highToLow: "من الأعلى للأقل",
+      lowToHigh: "من الأقل للأعلى",
+      aToZ: "أبجدي",
+      zToA: "من ي إلى أ",
+    },
+    columns: {
+      player: "اللاعب",
+      team: "الفريق",
+      position: "المركز",
+      price: "السعر",
+      points: "النقاط",
+      form: "الفورم",
+      ownership: "الملكية %",
+      fixtures: "أقرب 3",
+    },
+    badges: {
+      nailed: "أساسي",
+      hotForm: "فورم ناري",
+      differential: "ديفرينشال",
+      nailedAria: "أساسي: يلعب 70% على الأقل من دقائق فريقه.",
+      hotFormAria: "فورم ناري: متوسط نقاط 7.0 أو أكثر.",
+      differentialAria:
+        "ديفرينشال: ملكية أقل من 5%، متاح، أساسي، وفي فورم 4.5 أو أكثر.",
+      availability: {
+        injured: "مصاب",
+        suspended: "موقوف",
+        unavailable: "غير متاح",
+        doubtful: "مشكوك فيه",
+      },
+      more: "+{count}",
+    },
+    priceChange: {
+      rose: "ارتفع السعر بمقدار {amount}",
+      fell: "انخفض السعر بمقدار {amount}",
+      unchanged: "لا تغيير في السعر",
+    },
+    formSpark: {
+      label: "آخر 5 جولات",
+      aria: "آخر 5 جولات: {points}",
+      unavailable: "اتجاه الفورم غير متاح",
+    },
+    fixtures: {
+      homeShort: "د",
+      awayShort: "خ",
+      difficulty: "الصعوبة {level}",
+      empty: "لا توجد مباريات مجدولة",
+    },
+    priceFormat: "£{value}m",
+    empty: {
+      heading: "لا يوجد لاعبون",
+      body: "جرّب بحثًا آخر أو اعرض كل اللاعبين.",
+      action: "اعرض كل اللاعبين",
+    },
+    dialog: {
+      tabs: {
+        overview: "نظرة عامة",
+        expected: "المتوقعة",
+        fixtures: "المباريات",
+        history: "السجل",
+      },
+      overview: {
+        news: "الأخبار",
+        stats: {
+          points: "النقاط",
+          form: "الفورم",
+          ownership: "الملكية",
+          minutes: "الدقائق",
+          pointsPerGame: "متوسط النقاط",
+          goals: "الأهداف",
+          assists: "التمريرات الحاسمة",
+          bonus: "البونص",
+          bps: "BPS",
+          cleanSheets: "الشباك النظيفة",
+          yellowCards: "البطاقات الصفراء",
+          redCards: "البطاقات الحمراء",
+          saves: "التصديات",
+        },
+      },
+      expected: {
+        title: "الأرقام المتوقعة",
+        seasonTotals: "إجماليات الموسم من FPL.",
+        stats: {
+          xg: "الأهداف المتوقعة (xG)",
+          xa: "التمريرات الحاسمة المتوقعة (xA)",
+          xgi: "المساهمة المتوقعة في الأهداف (xGI)",
+          ict: "مؤشر ICT",
+        },
+        info: {
+          xg: "الأهداف المتوقعة (xG): جودة التسديدات التي سددها اللاعب. فرصة بقيمة 0.3 xG تتحول إلى هدف في نحو 30% من الحالات.",
+          xa: "التمريرات الحاسمة المتوقعة (xA): جودة التمريرات التي انتهت بتسديدة. تقيس صناعة الفرص، وليس التمريرات الحاسمة الفعلية فقط.",
+          xgi: "المساهمة المتوقعة في الأهداف (xGI): مجموع xG وxA. إجمالي جودة الفرص التي يسجلها اللاعب أو يصنعها.",
+          ict: "مؤشر ICT: مقياس FPL المركب للتأثير والإبداع والتهديد. نظرة سريعة على المشاركة الهجومية الشاملة.",
+        },
+        infoLabel: "المزيد عن {stat}",
+      },
+      fixtures: {
+        title: "أقرب 5 مباريات",
+        empty: "لا توجد مباريات قادمة.",
+      },
+      history: {
+        title: "سجل الجولات",
+        empty: "لا يوجد سجل جولات متاح بعد.",
+        minutes: "{value} دقيقة",
+        points: "{value} نقطة",
+        short: {
+          goals: "أ",
+          assists: "ت",
+          bonus: "بونص",
+          bps: "BPS",
+          xg: "xG",
+          xa: "xA",
+        },
+      },
+    },
+    pagination: {
+      previous: "السابق",
+      next: "التالي",
+      page: "صفحة {page} من {pages}",
+      range: "عرض {from}–{to} من {total}",
+    },
+  },
   footer: {
     disclaimer:
       "موقع مشجعين مستقل، غير تابع للدوري الإنجليزي الممتاز أو Fantasy Premier League ولا معتمد منهما.",
@@ -135,10 +289,13 @@ export const ar: Dictionary = {
       profile: "الملف الشخصي — DoctorFPL",
       error: "حدث خطأ — DoctorFPL",
       fixtures: "مباريات الدوري الإنجليزي الممتاز — الجولة {gw} — DoctorFPL",
+      players: "إحصاءات لاعبي الفانتازي — DoctorFPL",
     },
     descriptions: {
       fixtures:
         "كل مباريات الجولة {gw} في الدوري الإنجليزي الممتاز مع مواعيد الانطلاق وتقييم الصعوبة.",
+      players:
+        "إحصاءات لاعبي الفانتازي قابلة للترتيب: السعر والنقاط والفورم والملكية وأقرب ثلاث مباريات.",
     },
   },
   auth: {

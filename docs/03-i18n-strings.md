@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{away}`, `{gw}`, `{home}`, `{level}`, `{max}`, `{min}`, `{provider}`, `{time}`, `{year}`)
+(today: `{amount}`, `{away}`, `{count}`, `{from}`, `{gw}`, `{home}`, `{level}`, `{max}`, `{min}`, `{page}`, `{pages}`, `{points}`, `{provider}`, `{query}`, `{stat}`, `{time}`, `{to}`, `{total}`, `{value}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -112,14 +112,133 @@ numeral systems inside one table destroys column scanning.
 | `fixtures.panel.notStarted` | This match hasn't started yet. | لم تبدأ هذه المباراة بعد. |
 | `fixtures.panel.kickoff` | Kick-off: {time} | انطلاق المباراة: {time} |
 
-### 3.5 footer
+### 3.5 players
+
+| Key | English | العربية |
+|---|---|---|
+| `players.title` | Players | اللاعبون |
+| `players.subtitle` | Prices, points, form, ownership and the next three fixtures. | الأسعار والنقاط والفورم والملكية وأقرب ثلاث مباريات. |
+| `players.resultCount` | {count} players | عدد اللاعبين: {count} |
+| `players.priceFormat` | £{value}m | £{value}m |
+
+#### players.search
+
+| Key | English | العربية |
+|---|---|---|
+| `players.search.label` | Search players | ابحث عن اللاعبين |
+| `players.search.placeholder` | Search player or team | ابحث عن لاعب أو فريق |
+| `players.search.clear` | Clear search | امسح البحث |
+| `players.search.results` | {count} results for “{query}” | نتائج البحث عن «{query}»: {count} |
+| `players.search.noResultsHeading` | No players found | لا يوجد لاعبون |
+| `players.search.noResultsBody` | No players match “{query}”. Try a different spelling, or clear the search. | لا يوجد لاعب يطابق «{query}». جرّب تهجئة أخرى أو امسح البحث. |
+
+#### players.presets
+
+| Key | English | العربية |
+|---|---|---|
+| `players.presets.all` | All | الكل |
+| `players.presets.topScorers` | Top Scorers | أفضل الهدافين |
+| `players.presets.bestFixtures` | Best Fixtures | أفضل المباريات |
+| `players.presets.differentials` | Differentials | الديفرينشالز |
+| `players.presets.injured` | Injured | المصابون |
+| `players.presets.bestFixturesHint` | Easiest next three fixtures first. | الأسهل في الثلاث مباريات القادمة أولًا. |
+| `players.presets.differentialsHint` | Under 5% owned, nailed, in form, with a favourable next three. | بملكية أقل من 5%، أساسي، في فورم جيد، وله ثلاث مباريات قادمة مواتية. |
+| `players.presets.differentialsCriteria` | Ownership under 5%, nailed, form 4.5 or higher, next-three FDR average 3.0 or lower, and at least one of those fixtures at FDR 2 or easier. | ملكية أقل من 5%، أساسي، فورم 4.5 أو أكثر، متوسط صعوبة الثلاث مباريات 3.0 أو أقل، ومباراة واحدة على الأقل بصعوبة 2 أو أسهل. |
+| `players.presets.differentialsEmptyHeading` | No differentials right now | لا يوجد ديفرينشالز الآن |
+| `players.presets.differentialsEmptyBody` | No low-owned, nailed, in-form player has a favourable next three. Try Best Fixtures or view all players. | لا يوجد لاعب منخفض الملكية، أساسي، في فورم جيد، وله ثلاث مباريات قادمة مواتية حاليًا. جرّب «أفضل المباريات» أو اعرض كل اللاعبين. |
+
+#### players.sort
+
+| Key | English | العربية |
+|---|---|---|
+| `players.sort.label` | Sort | ترتيب |
+| `players.sort.sheetTitle` | Sort players | ترتيب اللاعبين |
+| `players.sort.direction` | Direction | الاتجاه |
+| `players.sort.highToLow` | High to low | من الأعلى للأقل |
+| `players.sort.lowToHigh` | Low to high | من الأقل للأعلى |
+| `players.sort.aToZ` | A to Z | أبجدي |
+| `players.sort.zToA` | Z to A | من ي إلى أ |
+
+#### players.columns
+
+| Key | English | العربية |
+|---|---|---|
+| `players.columns.player` | Player | اللاعب |
+| `players.columns.team` | Team | الفريق |
+| `players.columns.position` | Pos | المركز |
+| `players.columns.price` | Price | السعر |
+| `players.columns.points` | Pts | النقاط |
+| `players.columns.form` | Form | الفورم |
+| `players.columns.ownership` | Own % | الملكية % |
+| `players.columns.fixtures` | Next 3 | أقرب 3 |
+
+#### players.badges
+
+| Key | English | العربية |
+|---|---|---|
+| `players.badges.nailed` | Nailed | أساسي |
+| `players.badges.hotForm` | Hot form | فورم ناري |
+| `players.badges.differential` | Differential | ديفرينشال |
+| `players.badges.nailedAria` | Nailed: played at least 70% of team minutes. | أساسي: يلعب 70% على الأقل من دقائق فريقه. |
+| `players.badges.hotFormAria` | Hot form: form of 7.0 or higher. | فورم ناري: متوسط نقاط 7.0 أو أكثر. |
+| `players.badges.differentialAria` | Differential: under 5% owned, available, nailed and in form. | ديفرينشال: ملكية أقل من 5%، متاح، أساسي، وفي فورم 4.5 أو أكثر. |
+| `players.badges.more` | +{count} | +{count} |
+
+#### players.priceChange
+
+| Key | English | العربية |
+|---|---|---|
+| `players.priceChange.rose` | Price rose {amount} | ارتفع السعر بمقدار {amount} |
+| `players.priceChange.fell` | Price fell {amount} | انخفض السعر بمقدار {amount} |
+| `players.priceChange.unchanged` | No price change | لا تغيير في السعر |
+
+#### players.formSpark
+
+| Key | English | العربية |
+|---|---|---|
+| `players.formSpark.label` | Last 5 gameweeks | آخر 5 جولات |
+| `players.formSpark.aria` | Last 5 gameweeks: {points} | آخر 5 جولات: {points} |
+| `players.formSpark.unavailable` | Form trend unavailable | اتجاه الفورم غير متاح |
+
+#### players.fixtures
+
+| Key | English | العربية |
+|---|---|---|
+| `players.fixtures.homeShort` | H | د |
+| `players.fixtures.awayShort` | A | خ |
+| `players.fixtures.difficulty` | Difficulty {level} | الصعوبة {level} |
+| `players.fixtures.empty` | No fixtures scheduled | لا توجد مباريات مجدولة |
+
+#### players.empty
+
+| Key | English | العربية |
+|---|---|---|
+| `players.empty.heading` | No players found | لا يوجد لاعبون |
+| `players.empty.body` | Try a different search or view all players. | جرّب بحثًا آخر أو اعرض كل اللاعبين. |
+| `players.empty.action` | View all players | اعرض كل اللاعبين |
+
+#### players.dialog
+
+| Key | English | العربية |
+|---|---|---|
+
+#### players.pagination
+
+| Key | English | العربية |
+|---|---|---|
+| `players.pagination.previous` | Previous | السابق |
+| `players.pagination.next` | Next | التالي |
+| `players.pagination.page` | Page {page} of {pages} | صفحة {page} من {pages} |
+| `players.pagination.range` | Showing {from}–{to} of {total} | عرض {from}–{to} من {total} |
+
+### 3.6 footer
 
 | Key | English | العربية |
 |---|---|---|
 | `footer.disclaimer` | Independent fan site, not affiliated with or endorsed by the Premier League or Fantasy Premier League. | موقع مشجعين مستقل، غير تابع للدوري الإنجليزي الممتاز أو Fantasy Premier League ولا معتمد منهما. |
 | `footer.copyright` | © {year} DoctorFPL | © {year} DoctorFPL |
 
-### 3.6 metadata
+### 3.7 metadata
 
 | Key | English | العربية |
 |---|---|---|
@@ -137,14 +256,16 @@ numeral systems inside one table destroys column scanning.
 | `metadata.titles.profile` | Profile — DoctorFPL | الملف الشخصي — DoctorFPL |
 | `metadata.titles.error` | Something went wrong — DoctorFPL | حدث خطأ — DoctorFPL |
 | `metadata.titles.fixtures` | Premier League fixtures — Gameweek {gw} — DoctorFPL | مباريات الدوري الإنجليزي الممتاز — الجولة {gw} — DoctorFPL |
+| `metadata.titles.players` | FPL player stats — DoctorFPL | إحصاءات لاعبي الفانتازي — DoctorFPL |
 
 #### metadata.descriptions
 
 | Key | English | العربية |
 |---|---|---|
 | `metadata.descriptions.fixtures` | All Gameweek {gw} fixtures with kickoff times and fixture difficulty ratings. | كل مباريات الجولة {gw} في الدوري الإنجليزي الممتاز مع مواعيد الانطلاق وتقييم الصعوبة. |
+| `metadata.descriptions.players` | Sortable FPL player stats: price, points, form, ownership and the next three fixtures. | إحصاءات لاعبي الفانتازي قابلة للترتيب: السعر والنقاط والفورم والملكية وأقرب ثلاث مباريات. |
 
-### 3.7 auth
+### 3.8 auth
 
 #### auth.signIn
 
@@ -255,7 +376,7 @@ numeral systems inside one table destroys column scanning.
 | `auth.error.signUpWithDifferentEmail` | Sign up with a different email | أنشئ حسابًا ببريد آخر |
 | `auth.error.reference` | Reference: | المرجع: |
 
-### 3.8 settings
+### 3.9 settings
 
 | Key | English | العربية |
 |---|---|---|
@@ -339,7 +460,7 @@ numeral systems inside one table destroys column scanning.
 | `settings.linkedAccounts.failed` | We couldn't connect that {provider} account. Please try again. | لم نتمكن من ربط حساب {provider}. جرّب مرة أخرى. |
 | `settings.linkedAccounts.dismiss` | Dismiss | إغلاق |
 
-### 3.9 errors
+### 3.10 errors
 
 | Key | English | العربية |
 |---|---|---|
@@ -349,7 +470,7 @@ numeral systems inside one table destroys column scanning.
 | `errors.home` | Go to the home page | الانتقال إلى الصفحة الرئيسية |
 | `errors.notSignedIn` | You need to be signed in to do that. | يجب أن تكون مسجّل الدخول للقيام بذلك. |
 
-### 3.10 a11y
+### 3.11 a11y
 
 | Key | English | العربية |
 |---|---|---|
@@ -392,4 +513,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_221 keys, generated from `src/i18n/dictionaries/en.ts`._
+_327 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -111,6 +111,161 @@ export const en = {
       },
     },
   },
+  /** The players ledger (Phase 2, Gate 2a). */
+  players: {
+    title: "Players",
+    subtitle:
+      "Prices, points, form, ownership and the next three fixtures.",
+    resultCount: "{count} players",
+    search: {
+      label: "Search players",
+      placeholder: "Search player or team",
+      clear: "Clear search",
+      results: "{count} results for “{query}”",
+      noResultsHeading: "No players found",
+      noResultsBody:
+        "No players match “{query}”. Try a different spelling, or clear the search.",
+    },
+    presets: {
+      all: "All",
+      topScorers: "Top Scorers",
+      bestFixtures: "Best Fixtures",
+      differentials: "Differentials",
+      injured: "Injured",
+      bestFixturesHint: "Easiest next three fixtures first.",
+      differentialsHint:
+        "Under 5% owned, nailed, in form, with a favourable next three.",
+      differentialsCriteria:
+        "Ownership under 5%, nailed, form 4.5 or higher, next-three FDR average 3.0 or lower, and at least one of those fixtures at FDR 2 or easier.",
+      differentialsEmptyHeading: "No differentials right now",
+      differentialsEmptyBody:
+        "No low-owned, nailed, in-form player has a favourable next three. Try Best Fixtures or view all players.",
+    },
+    sort: {
+      label: "Sort",
+      sheetTitle: "Sort players",
+      direction: "Direction",
+      highToLow: "High to low",
+      lowToHigh: "Low to high",
+      aToZ: "A to Z",
+      zToA: "Z to A",
+    },
+    columns: {
+      player: "Player",
+      team: "Team",
+      position: "Pos",
+      price: "Price",
+      points: "Pts",
+      form: "Form",
+      ownership: "Own %",
+      fixtures: "Next 3",
+    },
+    badges: {
+      nailed: "Nailed",
+      hotForm: "Hot form",
+      differential: "Differential",
+      nailedAria: "Nailed: played at least 70% of team minutes.",
+      hotFormAria: "Hot form: form of 7.0 or higher.",
+      differentialAria:
+        "Differential: under 5% owned, available, nailed and in form.",
+      availability: {
+        injured: "Injured",
+        suspended: "Suspended",
+        unavailable: "Unavailable",
+        doubtful: "Doubtful",
+      },
+      more: "+{count}",
+    },
+    priceChange: {
+      rose: "Price rose {amount}",
+      fell: "Price fell {amount}",
+      unchanged: "No price change",
+    },
+    formSpark: {
+      label: "Last 5 gameweeks",
+      aria: "Last 5 gameweeks: {points}",
+      unavailable: "Form trend unavailable",
+    },
+    fixtures: {
+      homeShort: "H",
+      awayShort: "A",
+      difficulty: "Difficulty {level}",
+      empty: "No fixtures scheduled",
+    },
+    priceFormat: "£{value}m",
+    empty: {
+      heading: "No players found",
+      body: "Try a different search or view all players.",
+      action: "View all players",
+    },
+    dialog: {
+      tabs: {
+        overview: "Overview",
+        expected: "Expected",
+        fixtures: "Fixtures",
+        history: "History",
+      },
+      overview: {
+        news: "News",
+        stats: {
+          points: "Points",
+          form: "Form",
+          ownership: "Owned",
+          minutes: "Minutes",
+          pointsPerGame: "PPG",
+          goals: "Goals",
+          assists: "Assists",
+          bonus: "Bonus",
+          bps: "BPS",
+          cleanSheets: "Clean sheets",
+          yellowCards: "Yellow cards",
+          redCards: "Red cards",
+          saves: "Saves",
+        },
+      },
+      expected: {
+        title: "Expected stats",
+        seasonTotals: "Season totals from FPL.",
+        stats: {
+          xg: "Expected goals (xG)",
+          xa: "Expected assists (xA)",
+          xgi: "Expected goal involvements (xGI)",
+          ict: "ICT index",
+        },
+        info: {
+          xg: "Expected goals: the quality of the shots a player has taken. A 0.3 xG chance is worth a goal about 30% of the time.",
+          xa: "Expected assists: the quality of the passes that led to a shot. It measures chance creation, not just actual assists.",
+          xgi: "Expected goal involvements: xG + xA. The total quality of the chances a player scores or creates.",
+          ict: "ICT index: FPL's combined Influence, Creativity and Threat score. A quick measure of all-round attacking involvement.",
+        },
+        infoLabel: "More about {stat}",
+      },
+      fixtures: {
+        title: "Next 5 fixtures",
+        empty: "No upcoming fixtures.",
+      },
+      history: {
+        title: "Gameweek history",
+        empty: "No gameweek history is available yet.",
+        minutes: "{value} min",
+        points: "{value} pts",
+        short: {
+          goals: "G",
+          assists: "A",
+          bonus: "bonus",
+          bps: "BPS",
+          xg: "xG",
+          xa: "xA",
+        },
+      },
+    },
+    pagination: {
+      previous: "Previous",
+      next: "Next",
+      page: "Page {page} of {pages}",
+      range: "Showing {from}–{to} of {total}",
+    },
+  },
   footer: {
     disclaimer:
       "Independent fan site, not affiliated with or endorsed by the Premier League or Fantasy Premier League.",
@@ -128,10 +283,13 @@ export const en = {
       profile: "Profile — DoctorFPL",
       error: "Something went wrong — DoctorFPL",
       fixtures: "Premier League fixtures — Gameweek {gw} — DoctorFPL",
+      players: "FPL player stats — DoctorFPL",
     },
     descriptions: {
       fixtures:
         "All Gameweek {gw} fixtures with kickoff times and fixture difficulty ratings.",
+      players:
+        "Sortable FPL player stats: price, points, form, ownership and the next three fixtures.",
     },
   },
 
