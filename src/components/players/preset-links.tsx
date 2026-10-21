@@ -38,19 +38,19 @@ export function PresetLinks({
       aria-label={copy.presets.label}
       className={cn("border-b border-border", className)}
     >
-      <ul className="flex min-w-max items-center gap-6 overflow-x-auto">
+      <ul className="flex items-center gap-6 overflow-x-auto">
         {PLAYERS_PRESETS.map((preset) => {
           const active = query.preset === preset;
 
           return (
-            <li key={preset}>
+            <li key={preset} className="shrink-0">
               <Link
                 href={playersHref(locale, presetQuery(query, preset))}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative inline-flex h-10 items-center whitespace-nowrap px-0.5 text-sm font-medium text-muted-foreground transition-colors hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                   active &&
-                    "font-semibold text-navy after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-sky"
+                    "font-semibold text-navy after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-sky after:content-['']"
                 )}
               >
                 {labels[preset]}

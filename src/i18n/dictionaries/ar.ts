@@ -249,6 +249,7 @@ export const ar: Dictionary = {
       },
       fixtures: {
         title: "أقرب 5 مباريات",
+        gameweek: "الجولة {gw}",
         empty: "لا توجد مباريات قادمة.",
       },
       history: {

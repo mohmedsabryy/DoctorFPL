@@ -181,8 +181,9 @@ export function PlayerTable({
                             ...query,
                             player: row.id,
                           })}
+                          scroll={false}
                           dir="auto"
-                          className="relative block min-w-0 truncate font-semibold text-navy after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-navy after:transition-transform after:duration-200 group-hover:after:scale-x-100 focus-visible:after:scale-x-100 rtl:origin-right"
+                          className="relative block min-w-0 truncate font-semibold text-navy after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-navy after:content-[''] after:transition-transform after:duration-200 group-hover:after:scale-x-100 focus-visible:after:scale-x-100 rtl:origin-right"
                         >
                           {playerName}
                         </Link>

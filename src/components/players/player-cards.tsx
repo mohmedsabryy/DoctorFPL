@@ -61,6 +61,7 @@ export function PlayerCards({
                 ...query,
                 player: row.id,
               })}
+              scroll={false}
               className="block rounded-xl border border-border bg-card p-3 transition-colors active:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               <div className="flex items-start gap-3">

@@ -30,6 +30,8 @@ import { cn } from "@/lib/utils";
  * the dossier passes a larger limit to show everything.
  */
 
+export type PlayerBadgeTone = "default" | "navy";
+
 type BadgeEntry = {
   kind: PlayerBadgeKind;
   label: string;
@@ -42,8 +44,18 @@ function badgeEntry(
   kind: PlayerBadgeKind,
   copy: Dictionary["players"],
   availability: AvailabilityKind | null,
-  chanceOfPlaying: number | null
+  chanceOfPlaying: number | null,
+  tone: PlayerBadgeTone
 ): BadgeEntry | null {
+  const outTone =
+    tone === "navy" ? "text-status-highrisk" : "text-danger";
+  const doubtfulTone =
+    tone === "navy" ? "text-status-doubtful" : "text-status-highrisk";
+  const nailedTone =
+    tone === "navy" ? "text-status-available" : "text-fdr-1";
+  const differentialTone =
+    tone === "navy" ? "text-sky" : "text-sky-strong";
+
   switch (kind) {
     case "availability": {
       if (!availability) return null;
@@ -60,7 +72,7 @@ function badgeEntry(
             label,
             aria: label,
             Icon: HeartPulse,
-            tone: "text-danger",
+            tone: outTone,
           };
         case "suspended":
           return {
@@ -68,7 +80,7 @@ function badgeEntry(
             label,
             aria: label,
             Icon: Ban,
-            tone: "text-danger",
+            tone: outTone,
           };
         case "unavailable":
           return {
@@ -76,7 +88,7 @@ function badgeEntry(
             label,
             aria: label,
             Icon: CircleAlert,
-            tone: "text-danger",
+            tone: outTone,
           };
         case "doubtful":
           return {
@@ -84,7 +96,7 @@ function badgeEntry(
             label,
             aria: label,
             Icon: CircleHelp,
-            tone: "text-status-highrisk",
+            tone: doubtfulTone,
           };
       }
       return null;
@@ -103,7 +115,7 @@ function badgeEntry(
         label: copy.badges.differential,
         aria: copy.badges.differentialAria,
         Icon: Zap,
-        tone: "text-sky-strong",
+        tone: differentialTone,
       };
     case "nailed":
       return {
@@ -111,7 +123,7 @@ function badgeEntry(
         label: copy.badges.nailed,
         aria: copy.badges.nailedAria,
         Icon: ShieldCheck,
-        tone: "text-fdr-1",
+        tone: nailedTone,
       };
   }
 }
@@ -122,6 +134,7 @@ export function PlayerBadges({
   chanceOfPlaying,
   locale,
   limit = 2,
+  tone = "default",
   className,
 }: {
   kinds: PlayerBadgeKind[];
@@ -129,6 +142,7 @@ export function PlayerBadges({
   chanceOfPlaying: number | null;
   locale: Locale;
   limit?: number;
+  tone?: PlayerBadgeTone;
   className?: string;
 }) {
   const copy = getDictionary(locale).players;
@@ -136,14 +150,14 @@ export function PlayerBadges({
 
   const visibleEntries = visible
     .map((kind) =>
-      badgeEntry(kind, copy, availability, chanceOfPlaying)
+      badgeEntry(kind, copy, availability, chanceOfPlaying, tone)
     )
     .filter((entry): entry is BadgeEntry => entry !== null);
 
   const hiddenEntries = kinds
     .slice(visible.length)
     .map((kind) =>
-      badgeEntry(kind, copy, availability, chanceOfPlaying)
+      badgeEntry(kind, copy, availability, chanceOfPlaying, tone)
     )
     .filter((entry): entry is BadgeEntry => entry !== null);
 
@@ -152,7 +166,8 @@ export function PlayerBadges({
   return (
     <ul
       className={cn(
-        "flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-medium text-muted-foreground",
+        "flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-medium",
+        tone === "navy" ? "text-white/80" : "text-muted-foreground",
         className
       )}
     >
@@ -172,7 +187,11 @@ export function PlayerBadges({
             aria-label={hiddenEntries
               .map((entry) => entry.label)
               .join(", ")}
-            className="text-muted-foreground/70"
+            className={
+              tone === "navy"
+                ? "text-white/60"
+                : "text-muted-foreground/70"
+            }
           >
             {format(copy.badges.more, {
               count: hiddenEntries.length,

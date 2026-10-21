@@ -243,6 +243,7 @@ export const en = {
       },
       fixtures: {
         title: "Next 5 fixtures",
+        gameweek: "GW {gw}",
         empty: "No upcoming fixtures.",
       },
       history: {
