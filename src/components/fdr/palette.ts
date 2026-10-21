@@ -31,8 +31,15 @@ const INK: Record<FixtureDifficulty, DataInk> = {
   5: "--color-white",
 };
 
-export function isDifficulty(value: number): value is FixtureDifficulty {
-  return Number.isInteger(value) && value >= 1 && value <= 5;
+export function isDifficulty(
+  value: number | null | undefined
+): value is FixtureDifficulty {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 5
+  );
 }
 
 export function fdrColour(value: number): DataColour | null {
