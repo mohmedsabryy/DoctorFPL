@@ -806,6 +806,7 @@ export const ar: Dictionary = {
       copyCommand: "نسخ",
       copiedCommand: "تم النسخ",
       waitingForStart: "بانتظار ضغط Start داخل تليجرام…",
+      connectedTitle: "تم ربط التليجرام",
       connectedSuccess: "تم ربط حسابك بنجاح! ستصلك التنبيهات على تليجرام.",
       botUnavailable: "بوت التليجرام غير متاح حاليًا. حاول مرة أخرى بعد لحظات.",
       unlinkModalTitle: "فك ربط حساب التليجرام؟",
@@ -871,6 +872,10 @@ export const ar: Dictionary = {
       notConnected: "غير مربوط",
       primaryLogin: "وسيلة الدخول الأساسية",
       connect: "ربط {provider}",
+      connectedTitle: "تم ربط حساب {provider}",
+      connectedBody:
+        "تم ربط حساب {provider} بملفك في DoctorFPL بنجاح، ويمكنك الآن الدخول به بضغطة واحدة.",
+      failedTitle: "تعذر ربط حساب {provider}",
       unlinkAction: "فك الربط",
       unlinkTitle: "فك ربط حساب {provider}؟",
       unlinkBody:
@@ -957,5 +962,11 @@ export const ar: Dictionary = {
   a11y: {
     showPassword: "إظهار كلمة المرور",
     hidePassword: "إخفاء كلمة المرور",
+  },
+  feedback: {
+    successTitle: "تم بنجاح",
+    errorTitle: "تعذر إتمام العملية",
+    gotIt: "تمام",
+    dismiss: "إغلاق",
   },
 };

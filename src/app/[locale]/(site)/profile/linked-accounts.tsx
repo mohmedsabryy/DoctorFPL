@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { unlinkSocialAccountAction } from "@/actions/profile";
@@ -27,12 +27,21 @@ const PROVIDERS = [
 
 type ProviderId = (typeof PROVIDERS)[number]["id"];
 
+export type OauthReturnFeedback = {
+  kind: "success" | "error";
+  provider: ProviderId;
+  title: string;
+  message: string;
+};
+
 export function LinkedAccounts({
   linked,
   hasPassword,
+  oauthFeedback = null,
 }: {
   linked: string[];
   hasPassword: boolean;
+  oauthFeedback?: OauthReturnFeedback | null;
 }) {
   const router = useRouter();
   const [pendingConnect, setPendingConnect] = useState<ProviderId | null>(null);
@@ -41,6 +50,7 @@ export function LinkedAccounts({
     label: string;
   } | null>(null);
   const [unlinking, setUnlinking] = useState(false);
+  const shownOauthKeyRef = useRef<string | null>(null);
 
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
@@ -51,18 +61,45 @@ export function LinkedAccounts({
   const totalLoginMethods = linked.length + (hasPassword ? 1 : 0);
   const canUnlink = totalLoginMethods >= 2;
 
+  useEffect(() => {
+    if (!oauthFeedback) return;
+    const key = `${oauthFeedback.kind}:${oauthFeedback.provider}:${oauthFeedback.message}`;
+    if (shownOauthKeyRef.current === key) return;
+    shownOauthKeyRef.current = key;
+
+    if (oauthFeedback.kind === "success") {
+      toastSuccess(`oauth-link-${oauthFeedback.provider}`, oauthFeedback.message, {
+        title: oauthFeedback.title,
+        provider: oauthFeedback.provider,
+        durationMs: 6500,
+      });
+    } else {
+      toastError(`oauth-link-${oauthFeedback.provider}`, oauthFeedback.message, {
+        title: oauthFeedback.title,
+        provider: oauthFeedback.provider,
+        durationMs: 8500,
+      });
+    }
+
+    window.history.replaceState(null, "", pathname);
+  }, [oauthFeedback, pathname]);
+
   async function connect(provider: ProviderId) {
     setPendingConnect(provider);
+    const label = PROVIDERS.find((p) => p.id === provider)?.label ?? provider;
 
     const { error: linkError } = await authClient.linkSocial({
       provider,
-      callbackURL: localePath(locale, "/profile"),
+      callbackURL: localePath(locale, `/profile?linked=${provider}`),
       errorCallbackURL: localePath(locale, `/profile?linkError=${provider}`),
     });
 
     if (linkError) {
       setPendingConnect(null);
-      toastError(`link-${provider}`, copy.connectError);
+      toastError(`link-${provider}`, copy.connectError, {
+        title: format(copy.failedTitle, { provider: label }),
+        provider,
+      });
     }
   }
 
@@ -73,14 +110,17 @@ export function LinkedAccounts({
     setUnlinking(false);
 
     if (!result.ok) {
-      toastError(`unlink-${confirmProvider.id}`, result.error);
+      toastError(`unlink-${confirmProvider.id}`, result.error, {
+        provider: confirmProvider.id,
+      });
       setConfirmProvider(null);
       return;
     }
 
     toastSuccess(
       `unlink-${confirmProvider.id}`,
-      format(copy.unlinkedToast, { provider: confirmProvider.label })
+      format(copy.unlinkedToast, { provider: confirmProvider.label }),
+      { provider: confirmProvider.id }
     );
     setConfirmProvider(null);
     router.refresh();

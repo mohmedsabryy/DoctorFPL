@@ -28,7 +28,7 @@
   - Position identity tokens (`GKP / DEF / MID / FWD`)
   - Tactile button classes (`.btn-tactile-navy`, `.btn-tactile-pitch`, `.btn-social`)
 - **Arabic Sports Typography:** `Cairo` (headings) + `Readex Pro` (body/forms) via `[dir="rtl"]` in `src/app/globals.css`, with `letter-spacing: 0` enforced across `[dir="rtl"] :is(h1..h6, [class*="tracking-"])` so Arabic glyphs never pinch.
-- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `742` synced keys documented in `docs/03-i18n-strings.md`.
+- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `750` synced keys documented in `docs/03-i18n-strings.md`.
 
 ### C. Page #1 Approved — Authentication Suite (`/signin`, `/signup`, `/forgot-password`, `/reset-password`, `/auth-error`)
 - **Visual Craft (Vercel / Clerk-inspired):**
@@ -61,7 +61,7 @@
   - Pop-up customizer for `UserPreferences`: 6 FPL deadline reminder tiers (`T24H`, `T6H`, `T2H`, `T1H`, `T30M`, `T10M`), 5 instant content alert topics (`Leaks`, `Experts`, `Captaincy`, `Press Conferences`, `Articles`), and notification language (`AR` / `EN`) synced with `User.locale`.
 - **Complete Account & Security Controls (`profile-card.tsx`, `linked-accounts.tsx`, `security-controls.tsx`, `src/lib/auth.ts`):**
   - Pop-up Change Password (`changePassword`) / Set Password (`setPassword` for social-only users) + 1-tap inline reset email sender.
-  - Safe Google & Facebook linking (`trustedProviders` + `allowDifferentEmails` while preserving `disableImplicitLinking: true`) and lockout-safe unlinking (`unlinkSocialAccountAction`).
+  - Safe Google & Facebook linking (`trustedProviders` + `allowDifferentEmails` while preserving `disableImplicitLinking: true`), lockout-safe unlinking (`unlinkSocialAccountAction`), and centered `ActionFeedbackDialog` pop-ups (`src/components/action-feedback-dialog.tsx` + `src/lib/toast.ts`) across all profile actions including OAuth return success (`?linked=google|facebook`) and failure (`?linkError=...`).
   - Active sessions counter + Sign out other devices (`revokeOtherSessionsAction`) + protected Delete Account modal (`deleteAccountAction`).
 
 ---

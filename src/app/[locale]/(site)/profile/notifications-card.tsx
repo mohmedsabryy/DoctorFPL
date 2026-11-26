@@ -129,7 +129,10 @@ export function NotificationsCard({
       });
       setConnectOpen(false);
       setHandshake(null);
-      toastSuccess("tg-connected", copy.connectedSuccess);
+      toastSuccess("tg-connected", copy.connectedSuccess, {
+        title: copy.connectedTitle,
+        provider: "telegram",
+      });
       router.refresh();
     }, 2500);
 
@@ -137,7 +140,7 @@ export function NotificationsCard({
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [connectOpen, handshake, copy.connectedSuccess, router]);
+  }, [connectOpen, handshake, copy.connectedSuccess, copy.connectedTitle, router]);
 
   async function handleStartConnect() {
     if (startingLink) return;
@@ -146,7 +149,7 @@ export function NotificationsCard({
     setStartingLink(false);
 
     if (!result.ok) {
-      toastError("tg-connect", result.error);
+      toastError("tg-connect", result.error, { provider: "telegram" });
       return;
     }
 
@@ -167,12 +170,14 @@ export function NotificationsCard({
     setTogglingActive(false);
 
     if (!result.ok) {
-      toastError("tg-toggle", result.error);
+      toastError("tg-toggle", result.error, { provider: "telegram" });
       return;
     }
 
     setTelegram((prev) => ({ ...prev, active: nextActive }));
-    toastSuccess("tg-toggle", nextActive ? copy.resumedToast : copy.pausedToast);
+    toastSuccess("tg-toggle", nextActive ? copy.resumedToast : copy.pausedToast, {
+      provider: "telegram",
+    });
     router.refresh();
   }
 
@@ -183,13 +188,13 @@ export function NotificationsCard({
     setUnlinking(false);
 
     if (!result.ok) {
-      toastError("tg-unlink", result.error);
+      toastError("tg-unlink", result.error, { provider: "telegram" });
       return;
     }
 
     setTelegram({ linked: false, username: null, active: false });
     setConfirmUnlinkOpen(false);
-    toastSuccess("tg-unlink", copy.unlinkedToast);
+    toastSuccess("tg-unlink", copy.unlinkedToast, { provider: "telegram" });
     router.refresh();
   }
 
@@ -200,11 +205,11 @@ export function NotificationsCard({
     setSendingTest(false);
 
     if (!result.ok) {
-      toastError("tg-test", result.error);
+      toastError("tg-test", result.error, { provider: "telegram" });
       return;
     }
 
-    toastSuccess("tg-test", copy.testSentToast);
+    toastSuccess("tg-test", copy.testSentToast, { provider: "telegram" });
   }
 
   function openPrefsModal() {

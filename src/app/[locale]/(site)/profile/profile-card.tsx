@@ -10,7 +10,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { usePathname } from "next/navigation";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { toastSuccess } from "@/lib/toast";
+import { toastError, toastSuccess } from "@/lib/toast";
 
 const MAX_NAME_LENGTH = 60;
 
@@ -65,6 +65,7 @@ export function ProfileCard({
     }
 
     setError(result.error);
+    toastError("profile-name", result.error);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {

@@ -798,6 +798,7 @@ numeral systems inside one table destroys column scanning.
 | `settings.notifications.copyCommand` | Copy | نسخ |
 | `settings.notifications.copiedCommand` | Copied | تم النسخ |
 | `settings.notifications.waitingForStart` | Waiting for you to press Start in Telegram… | بانتظار ضغط Start داخل تليجرام… |
+| `settings.notifications.connectedTitle` | Telegram Connected | تم ربط التليجرام |
 | `settings.notifications.connectedSuccess` | Telegram connected! Alerts are now active. | تم ربط حسابك بنجاح! ستصلك التنبيهات على تليجرام. |
 | `settings.notifications.botUnavailable` | Telegram bot isn't available right now. Please try again in a moment. | بوت التليجرام غير متاح حاليًا. حاول مرة أخرى بعد لحظات. |
 | `settings.notifications.unlinkModalTitle` | Unlink Telegram? | فك ربط حساب التليجرام؟ |
@@ -847,6 +848,9 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `settings.linkedAccounts.notConnected` | Not linked | غير مربوط |
 | `settings.linkedAccounts.primaryLogin` | Primary login | وسيلة الدخول الأساسية |
 | `settings.linkedAccounts.connect` | Link {provider} | ربط {provider} |
+| `settings.linkedAccounts.connectedTitle` | {provider} Connected | تم ربط حساب {provider} |
+| `settings.linkedAccounts.connectedBody` | Your {provider} account is now linked to DoctorFPL for one-click sign-in. | تم ربط حساب {provider} بملفك في DoctorFPL بنجاح، ويمكنك الآن الدخول به بضغطة واحدة. |
+| `settings.linkedAccounts.failedTitle` | Couldn't Link {provider} | تعذر ربط حساب {provider} |
 | `settings.linkedAccounts.unlinkAction` | Unlink | فك الربط |
 | `settings.linkedAccounts.unlinkTitle` | Unlink {provider}? | فك ربط حساب {provider}؟ |
 | `settings.linkedAccounts.unlinkBody` | You'll still be able to sign in using your other active login method. | ستظل قادرًا على تسجيل الدخول عبر وسيلة الدخول الأخرى المفعّلة في حسابك. |
@@ -931,6 +935,15 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `a11y.showPassword` | Show password | إظهار كلمة المرور |
 | `a11y.hidePassword` | Hide password | إخفاء كلمة المرور |
 
+### 3.12 feedback
+
+| Key | English | العربية |
+|---|---|---|
+| `feedback.successTitle` | Done | تم بنجاح |
+| `feedback.errorTitle` | Action Couldn't Complete | تعذر إتمام العملية |
+| `feedback.gotIt` | Got it | تمام |
+| `feedback.dismiss` | Close | إغلاق |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -967,4 +980,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_742 keys, generated from `src/i18n/dictionaries/en.ts`._
+_750 keys, generated from `src/i18n/dictionaries/en.ts`._

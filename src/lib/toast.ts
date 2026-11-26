@@ -1,27 +1,98 @@
 "use client";
 
-import { toast } from "sonner";
-
 /**
- * The single entry point for action feedback, so the durations and the
- * one-toast-per-action rule live in one place instead of at every call site.
+ * Centralized centered Pop-up feedback store replacing tiny corner toasts.
  *
- * The `id` makes a repeat of the same action replace the previous toast rather
- * than stack another one: saving twice in a row should not produce two
- * messages saying the same thing.
- *
- * Policy (docs/02d-design-tokens.md): field-level problems stay inline next to
- * the field that caused them; action outcomes come here.
+ * Every action outcome across Profile, OAuth linking, Telegram handshake, and
+ * security controls dispatches here so the user gets a prominent, unmistakable
+ * centered dialog instead of a missable corner notification.
  */
 
-const SUCCESS_DURATION_MS = 4000;
-/** Errors run longer because they carry information the user has to act on. */
-const ERROR_DURATION_MS = 6000;
+export type FeedbackKind = "success" | "error";
+export type FeedbackProvider = "google" | "facebook" | "telegram";
 
-export function toastSuccess(id: string, message: string) {
-  toast.success(message, { id, duration: SUCCESS_DURATION_MS });
+export type FeedbackOptions = {
+  title?: string;
+  provider?: FeedbackProvider;
+  durationMs?: number;
+};
+
+export type FeedbackPayload = {
+  id: string;
+  seq: number;
+  kind: FeedbackKind;
+  message: string;
+  title?: string;
+  provider?: FeedbackProvider;
+  durationMs: number;
+};
+
+const SUCCESS_DURATION_MS = 4500;
+const ERROR_DURATION_MS = 7500;
+
+let activeFeedback: FeedbackPayload | null = null;
+let sequence = 0;
+const listeners = new Set<() => void>();
+
+function notifyListeners() {
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
-export function toastError(id: string, message: string) {
-  toast.error(message, { id, duration: ERROR_DURATION_MS });
+export function subscribeFeedback(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function getFeedbackSnapshot(): FeedbackPayload | null {
+  return activeFeedback;
+}
+
+export function getServerFeedbackSnapshot(): FeedbackPayload | null {
+  return null;
+}
+
+export function dismissFeedback() {
+  if (activeFeedback === null) return;
+  activeFeedback = null;
+  notifyListeners();
+}
+
+export function toastSuccess(
+  id: string,
+  message: string,
+  options?: FeedbackOptions
+) {
+  sequence += 1;
+  activeFeedback = {
+    id,
+    seq: sequence,
+    kind: "success",
+    message,
+    title: options?.title,
+    provider: options?.provider,
+    durationMs: options?.durationMs ?? SUCCESS_DURATION_MS,
+  };
+  notifyListeners();
+}
+
+export function toastError(
+  id: string,
+  message: string,
+  options?: FeedbackOptions
+) {
+  sequence += 1;
+  activeFeedback = {
+    id,
+    seq: sequence,
+    kind: "error",
+    message,
+    title: options?.title,
+    provider: options?.provider,
+    durationMs: options?.durationMs ?? ERROR_DURATION_MS,
+  };
+  notifyListeners();
 }

@@ -328,6 +328,7 @@ export function FplIdField({
 
     if (!result.ok) {
       setInlineError(result.error);
+      toastError("fpl-unlink", result.error);
       return;
     }
 

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { DeadlineTier } from "@prisma/client";
 import { Container } from "@/components/container";
-import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { getFavouriteClub } from "@/lib/favourite-club";
@@ -12,7 +11,7 @@ import { loadManagerHistory } from "@/lib/fpl-manager";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { FplManagerHub } from "./fpl-manager-hub";
-import { LinkedAccounts } from "./linked-accounts";
+import { LinkedAccounts, type OauthReturnFeedback } from "./linked-accounts";
 import { NotificationsCard } from "./notifications-card";
 import { ProfileCard } from "./profile-card";
 import { SecurityControls } from "./security-controls";
@@ -91,7 +90,11 @@ export default async function ProfilePage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ linkError?: string; error?: string }>;
+  searchParams: Promise<{
+    linked?: string;
+    linkError?: string;
+    error?: string;
+  }>;
 }) {
   const { locale: rawLocale } = await params;
   const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
@@ -103,8 +106,16 @@ export default async function ProfilePage({
   const navCopy = dictionary.nav;
 
   const query = await searchParams;
+  const linkedProviderParam =
+    query.linked === "google" || query.linked === "facebook"
+      ? query.linked
+      : null;
   const failedProviderId =
-    typeof query.linkError === "string" ? query.linkError : "";
+    query.linkError === "google" || query.linkError === "facebook"
+      ? query.linkError
+      : typeof query.linkError === "string"
+        ? query.linkError
+        : "";
   const failureMessage = linkFailureMessage(
     failedProviderId,
     typeof query.error === "string" ? query.error : undefined,
@@ -163,6 +174,34 @@ export default async function ProfilePage({
     .filter((account) => account.providerId !== "credential")
     .map((account) => account.providerId);
   const otherSessionsCount = Math.max(0, activeSessionsCount - 1);
+
+  let oauthFeedback: OauthReturnFeedback | null = null;
+  if (linkedProviderParam && linkedSocialIds.includes(linkedProviderParam)) {
+    const providerLabel = PROVIDER_LABELS[linkedProviderParam]!;
+    oauthFeedback = {
+      kind: "success",
+      provider: linkedProviderParam,
+      title: format(copy.linkedAccounts.connectedTitle, {
+        provider: providerLabel,
+      }),
+      message: format(copy.linkedAccounts.connectedBody, {
+        provider: providerLabel,
+      }),
+    };
+  } else if (failureMessage) {
+    const validFailedProvider: "google" | "facebook" =
+      failedProviderId === "facebook" ? "facebook" : "google";
+    const providerLabel =
+      PROVIDER_LABELS[failedProviderId] ?? PROVIDER_LABELS[validFailedProvider]!;
+    oauthFeedback = {
+      kind: "error",
+      provider: validFailedProvider,
+      title: format(copy.linkedAccounts.failedTitle, {
+        provider: providerLabel,
+      }),
+      message: failureMessage,
+    };
+  }
 
   const defaultPrefLocale: "AR" | "EN" =
     user.locale === "EN" ? "EN" : locale === "en" ? "EN" : "AR";
@@ -243,27 +282,11 @@ export default async function ProfilePage({
                 {copy.linkedAccounts.title}
               </h2>
 
-              {failureMessage ? (
-                <div
-                  role="alert"
-                  className="mt-4 flex flex-col gap-1.5 rounded-xl border border-danger/35 bg-danger/8 px-4 py-3"
-                >
-                  <p className="text-sm font-medium text-danger">
-                    {failureMessage}
-                  </p>
-                  <Link
-                    href={localePath(locale, "/profile")}
-                    className="inline-flex min-h-11 w-fit items-center text-xs font-semibold text-danger underline underline-offset-2 md:min-h-0"
-                  >
-                    {copy.linkedAccounts.dismiss}
-                  </Link>
-                </div>
-              ) : null}
-
               <div className="mt-4">
                 <LinkedAccounts
                   linked={linkedSocialIds}
                   hasPassword={hasPassword}
+                  oauthFeedback={oauthFeedback}
                 />
               </div>
             </section>

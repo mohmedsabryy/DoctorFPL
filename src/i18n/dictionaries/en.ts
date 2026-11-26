@@ -826,6 +826,7 @@ export const en = {
       copyCommand: "Copy",
       copiedCommand: "Copied",
       waitingForStart: "Waiting for you to press Start in Telegram…",
+      connectedTitle: "Telegram Connected",
       connectedSuccess: "Telegram connected! Alerts are now active.",
       botUnavailable:
         "Telegram bot isn't available right now. Please try again in a moment.",
@@ -892,6 +893,10 @@ export const en = {
       notConnected: "Not linked",
       primaryLogin: "Primary login",
       connect: "Link {provider}",
+      connectedTitle: "{provider} Connected",
+      connectedBody:
+        "Your {provider} account is now linked to DoctorFPL for one-click sign-in.",
+      failedTitle: "Couldn't Link {provider}",
       unlinkAction: "Unlink",
       unlinkTitle: "Unlink {provider}?",
       unlinkBody:
@@ -981,6 +986,12 @@ export const en = {
   a11y: {
     showPassword: "Show password",
     hidePassword: "Hide password",
+  },
+  feedback: {
+    successTitle: "Done",
+    errorTitle: "Action Couldn't Complete",
+    gotIt: "Got it",
+    dismiss: "Close",
   },
 };
 

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { Barlow_Condensed, Cairo, Inter, Readex_Pro } from "next/font/google";
+import { ActionFeedbackDialog } from "@/components/action-feedback-dialog";
 import { Toaster } from "@/components/ui/sonner";
 import { LOCALES, dirFor, htmlLang, isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -130,8 +131,9 @@ export default async function LocaleLayout({
     >
       <body className="flex min-h-dvh flex-col">
         {children}
-        {/* Mounted once at the root so both route groups share one toast host,
+        {/* Mounted once at the root so both route groups share one feedback host,
             and so it survives the /[locale] move without being duplicated. */}
+        <ActionFeedbackDialog locale={locale} />
         <Toaster />
       </body>
     </html>
