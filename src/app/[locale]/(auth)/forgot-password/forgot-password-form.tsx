@@ -32,13 +32,15 @@ export function ForgotPasswordForm() {
 
     const { error: requestError } = await authClient.requestPasswordReset({
       email: email.trim().toLowerCase(),
-      redirectTo: `${window.location.origin}${localePath(locale, "/reset-password")}`,
+      redirectTo: localePath(locale, "/reset-password"),
     });
 
     setPending(false);
 
-    if (requestError && requestError.status === 429) {
-      setError(copy.rateLimited);
+    if (requestError) {
+      setError(
+        requestError.status === 429 ? copy.rateLimited : copy.genericError
+      );
       return;
     }
 

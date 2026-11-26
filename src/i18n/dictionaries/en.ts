@@ -476,6 +476,7 @@ export const en = {
       sentBody:
         "If an account matches that email, your 1-hour reset link is on the way. Check Spam if needed.",
       rateLimited: "Too many requests. Wait a minute and try again.",
+      genericError: "Couldn't send the reset link right now. Please try again.",
     },
     resetPassword: {
       heading: "Set new password",

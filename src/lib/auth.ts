@@ -59,11 +59,21 @@ const facebook =
  * - TRUSTED_ORIGINS     comma-separated extras, e.g. keep the vercel.app
  *                       alias trusted after a custom domain takes over
  */
+const devOrigins =
+  process.env.NODE_ENV !== "production"
+    ? [
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3000",
+      ]
+    : [];
+
 const trustedOrigins = [
   process.env.BETTER_AUTH_URL,
   process.env.NEXT_PUBLIC_APP_URL,
   process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
   ...(process.env.TRUSTED_ORIGINS?.split(",") ?? []),
+  ...devOrigins,
 ]
   .map((origin) => origin?.trim())
   .filter((origin): origin is string => Boolean(origin));

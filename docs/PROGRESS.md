@@ -28,7 +28,7 @@
   - Position identity tokens (`GKP / DEF / MID / FWD`)
   - Tactile button classes (`.btn-tactile-navy`, `.btn-tactile-pitch`, `.btn-social`)
 - **Arabic Sports Typography:** `Cairo` (headings) + `Readex Pro` (body/forms) via `[dir="rtl"]` in `src/app/globals.css`, with `letter-spacing: 0` enforced across `[dir="rtl"] :is(h1..h6, [class*="tracking-"])` so Arabic glyphs never pinch.
-- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `754` synced keys documented in `docs/03-i18n-strings.md`.
+- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `755` synced keys documented in `docs/03-i18n-strings.md`.
 
 ### C. Page #1 Approved — Authentication Suite (`/signin`, `/signup`, `/forgot-password`, `/reset-password`, `/auth-error`)
 - **Visual Craft (Vercel / Clerk-inspired):**
@@ -46,12 +46,12 @@
 - `src/components/pitch/fpl-pitch.tsx`: 3D perspective trapezoid pitch SVG with localized `Doctor FPL` / `دكتور فانتازي` goal-line LED boards, honeycomb goal net, framed zoomed player cards, overlapping frosted bench tray with positional labels (`GKP`, `1. MID`, etc.), `(C)`/`(V)` selection, rule-enforced manual swaps, `Points`/`FDR` toggle, and mobile-responsive fluid sizing.
   - *Note:* Currently showcased in `HomePage` (`src/app/[locale]/(site)/page.tsx`) temporarily until Home Page's dedicated pass; primary permanent home will be `/planner` & `/experts`.
 
-### E. Page #2 Completed — Manager Profile (`/profile`)
+### E. Page #2 Approved — Manager Profile (`/profile`)
 - **Full-Width Broadcast Workspace (`7 + 5` Grid inside `<Container>`):**
   - Clean typographic `.bg-hero-arena` header banner (`حسابي وفريقي` / `Manager Profile`) with zero clutter or AI subtitles, aligned flush with `SiteHeader` and `SiteFooter` (no ads on login-gated account pages per `docs/02a-data-model.md` §6).
 - **Official FPL Manager Passport (`fpl-id-field.tsx`, `fpl-manager-hub.tsx`):**
-  - Smart URL-or-ID linking (`parseFplManagerInput` supporting full `/entry/ID/` links, `#` prefixes, Eastern Arabic digits, and `/my-team` mistake guidance) + Pop-up Change Team ID modal (`edit_input -> confirm`) without hiding the active Passport.
-  - Live refresh (`refreshFplManagerAction`), Favourite Premier League Club crest & localized name (`src/lib/favourite-club.ts`), Top `%` badge, Overall Rank delta pill, pure 15-man Squad Value (`teamValue - bank`, never double-counting Bank balance), and compact mobile horizontal FPL chip tiles (`public/images/{wildcard,freehit,bboost,3xc}-480.png`) with touch-first inline summary bar and non-breaking unit spacing (`\u00A0`).
+  - Smart URL-or-ID linking (`parseFplManagerInput` supporting full `/entry/ID/` links, `#` prefixes, Eastern Arabic digits, and `/my-team` mistake guidance) + Pop-up Change Team ID modal (`edit_input -> confirm`) without hiding the active Passport, with `grid-cols-1 overflow-x-hidden` protection on all `DialogContent`.
+  - Live refresh (`refreshFplManagerAction`), Favourite Premier League Club crest & localized name (`src/lib/favourite-club.ts`), Top `%` badge, Overall Rank delta pill, pure 15-man Squad Value (`teamValue - bank`, never double-counting Bank balance), and compact mobile horizontal FPL chip tiles (`public/images/{wildcard,freehit,bboost,3xc}-480.png`) with `extendTailwindMerge` font-size preservation and non-breaking unit spacing (`\u00A0`).
   - **Shareable `1080×1350` Split Broadcast FPL Season Card (`share-team-card-dialog.tsx`):** Two-tone Royal Navy header + crisp white scoreboard `<canvas>` export with native mobile Web Share sheet (`navigator.share`), `PNG` download, and clipboard image copy.
 - **Interactive 38-GW Season Analytics & Career Finishes (`season-journey-card.tsx`):**
   - Scrollable chronological 38-GW Points vs Global Average bar chart and 1:1 aligned Rank Curve SVG, live GW Spotlight inspector, responsive highlights strip (`grid-cols-1 md:grid-cols-3`), Best Past Season gold banner, and collapsible Past Seasons accordion (`collapsed` by default for veteran accounts).
@@ -60,9 +60,9 @@
   - Live `@doctorfantasy_bot` linking handshake (`mintTelegramLinkCode` + production webhook + automatic local-dev `getUpdates` verification when no webhook URL is active), test-alert sender, pause/resume toggle, and unlink flow.
   - Pop-up customizer for `UserPreferences`: 6 FPL deadline reminder tiers (`T24H`, `T6H`, `T2H`, `T1H`, `T30M`, `T10M`), 5 instant content alert topics (`Leaks`, `Experts`, `Captaincy`, `Press Conferences`, `Articles`), and notification language (`AR` / `EN`) synced with `User.locale`.
 - **Complete Account & Security Controls (`profile-card.tsx`, `linked-accounts.tsx`, `security-controls.tsx`, `src/lib/auth.ts`):**
-  - Pop-up Change Password (`changePassword`) / Set Password (`setPassword` for social-only users) + 1-tap inline reset email sender.
+  - Pop-up Change Password (`changePassword`) / Set Password (`setPassword` for social-only users) + 1-tap inline reset email sender (using relative `redirectTo` path).
   - Safe Google & Facebook linking (`trustedProviders` + `allowDifferentEmails` while preserving `disableImplicitLinking: true`), lockout-safe unlinking (`unlinkSocialAccountAction`), and centered `ActionFeedbackDialog` pop-ups (`src/components/action-feedback-dialog.tsx` + `src/lib/toast.ts`) across all profile actions including OAuth return success (`?linked=google|facebook`) and failure (`?linkError=...`).
-  - Active sessions counter + Sign out other devices (`revokeOtherSessionsAction`) + protected Delete Account modal (`deleteAccountAction`).
+  - Active sessions counter + password-verified Sign out other devices modal (`revokeOtherSessionsAction`) + protected Delete Account modal (`deleteAccountAction`).
 
 ---
 
@@ -78,8 +78,7 @@ When designing Home (`/`), Profile, and upcoming tools, highlight DoctorFPL's 5 
 
 ## 4. Ordered Work Queue (Strict One-Page-at-a-Time Rule)
 
-1. **[COMPLETED — READY FOR SIGN-OFF] Page #2: `/profile` (`src/app/[locale]/(site)/profile/`)**
-   - Squad Value vs Bank fixed, compact mobile chips + `extendTailwindMerge` font-size preservation, collapsible Past Seasons, and top-priority Telegram/Notifications placement.
+1. **[APPROVED & DEPLOYED] Page #2: `/profile` (`src/app/[locale]/(site)/profile/`)**
 2. **[NEXT IMMEDIATE] Page #3: `/fixtures` (`src/app/[locale]/(site)/fixtures/`)**
    - Refine Match Center header density, smooth inline match expansion animation, mobile responsiveness, and BPS/DEFCON tables.
 3. **Page #4: `/players` (`src/app/[locale]/(site)/players/`)**

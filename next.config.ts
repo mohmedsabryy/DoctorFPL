@@ -1,33 +1,38 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
-const nextConfig: NextConfig = {
-  reactStrictMode: true,
-  poweredByHeader: false,
-  images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "resources.premierleague.com",
-        pathname: "/premierleague*/photos/players/**",
-      },
-      {
-        protocol: "https",
-        hostname: "resources.premierleague.com",
-        pathname: "/premierleague*/badges/**",
-      },
-      {
-        // Country flags for the FPL Manager ID confirmation dialog and share card.
-        protocol: "https",
-        hostname: "flagcdn.com",
-        pathname: "/w40/**",
-      },
-      {
-        protocol: "https",
-        hostname: "flagcdn.com",
-        pathname: "/w80/**",
-      },
-    ],
-  },
-};
-
-export default nextConfig;
+export default function nextConfig(phase: string): NextConfig {
+  return {
+    // Isolate `next dev` artifacts from `next build` so running a production
+    // build never wipes the active dev server's route manifest (which caused
+    // intermittent 404s on SSG routes like /forgot-password on localhost).
+    distDir: phase === PHASE_DEVELOPMENT_SERVER ? ".next-dev" : ".next",
+    reactStrictMode: true,
+    poweredByHeader: false,
+    images: {
+      remotePatterns: [
+        {
+          protocol: "https",
+          hostname: "resources.premierleague.com",
+          pathname: "/premierleague*/photos/players/**",
+        },
+        {
+          protocol: "https",
+          hostname: "resources.premierleague.com",
+          pathname: "/premierleague*/badges/**",
+        },
+        {
+          // Country flags for the FPL Manager ID confirmation dialog and share card.
+          protocol: "https",
+          hostname: "flagcdn.com",
+          pathname: "/w40/**",
+        },
+        {
+          protocol: "https",
+          hostname: "flagcdn.com",
+          pathname: "/w80/**",
+        },
+      ],
+    },
+  };
+}

@@ -472,6 +472,7 @@ numeral systems inside one table destroys column scanning.
 | `auth.forgotPassword.sentHeading` | Check your inbox | راجع بريدك الآن |
 | `auth.forgotPassword.sentBody` | If an account matches that email, your 1-hour reset link is on the way. Check Spam if needed. | إذا كان هناك حساب بهذا البريد، أرسلنا لك رابطًا صالحًا لمدة ساعة. تفقد البريد غير الهام إذا تأخر. |
 | `auth.forgotPassword.rateLimited` | Too many requests. Wait a minute and try again. | طلبات كثيرة الآن. انتظر دقيقة وحاول مجددًا. |
+| `auth.forgotPassword.genericError` | Couldn't send the reset link right now. Please try again. | تعذر إرسال رابط الاستعادة حاليًا. حاول مرة أخرى. |
 
 #### auth.resetPassword
 
@@ -984,4 +985,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_754 keys, generated from `src/i18n/dictionaries/en.ts`._
+_755 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -163,13 +163,15 @@ export function SecurityControls({
 
     const { error } = await authClient.requestPasswordReset({
       email: email.trim().toLowerCase(),
-      redirectTo: `${window.location.origin}${localePath(locale, "/reset-password")}`,
+      redirectTo: localePath(locale, "/reset-password"),
     });
 
     setSendingResetLink(false);
 
-    if (error && error.status === 429) {
-      setPasswordError(copy.rateLimited);
+    if (error) {
+      setPasswordError(
+        error.status === 429 ? copy.rateLimited : copy.updateError
+      );
       return;
     }
 
