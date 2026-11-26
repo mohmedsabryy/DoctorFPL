@@ -709,6 +709,137 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
     0 3px 8px -2px rgba(7, 19, 43, 0.1);
 }
 
+/* ── Match Center Switcher, Smooth Inline Accordion & BPS Bars ─────────── */
+.gw-switcher-shell {
+  background-color: color-mix(in srgb, var(--color-navy-deep) 78%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-white) 15%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 8px 20px -8px rgba(4, 11, 26, 0.42);
+}
+
+.gw-switcher-pill {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-navy-surface) 72%, var(--color-navy-light)) 0%,
+    var(--color-navy-light) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-sky-bright) 30%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 2px 6px rgba(4, 11, 26, 0.25);
+}
+
+.gw-switcher-pill:hover {
+  border-color: color-mix(in srgb, var(--color-pitch) 52%, transparent);
+}
+
+.fixture-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fixture-accordion[data-state="open"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.fixture-accordion-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bps-bar-gold {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-gold) 30%, var(--color-white)) 0%,
+    color-mix(in srgb, var(--color-gold) 10%, var(--color-white)) 100%
+  );
+}
+
+.bps-bar-silver {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-sky) 22%, var(--color-white)) 0%,
+    color-mix(in srgb, var(--color-sky) 8%, var(--color-white)) 100%
+  );
+}
+
+.bps-bar-bronze {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-pitch) 24%, var(--color-white)) 0%,
+    color-mix(in srgb, var(--color-pitch) 8%, var(--color-white)) 100%
+  );
+}
+
+[dir="rtl"] .bps-bar-gold {
+  background-image: linear-gradient(
+    270deg,
+    color-mix(in srgb, var(--color-gold) 30%, var(--color-white)) 0%,
+    color-mix(in srgb, var(--color-gold) 10%, var(--color-white)) 100%
+  );
+}
+
+[dir="rtl"] .bps-bar-silver {
+  background-image: linear-gradient(
+    270deg,
+    color-mix(in srgb, var(--color-sky) 22%, var(--color-white)) 0%,
+    color-mix(in srgb, var(--color-sky) 8%, var(--color-white)) 100%
+  );
+}
+
+[dir="rtl"] .bps-bar-bronze {
+  background-image: linear-gradient(
+    270deg,
+    color-mix(in srgb, var(--color-pitch) 24%, var(--color-white)) 0%,
+    color-mix(in srgb, var(--color-pitch) 8%, var(--color-white)) 100%
+  );
+}
+
+.bps-bar-chase {
+  background-color: color-mix(in srgb, var(--color-slate-200) 68%, transparent);
+}
+
+/* ── Position Identity Pills & Match Card Pips ─────────────────────────── */
+.pos-pill-gkp {
+  background-color: var(--color-pos-gkp-bg);
+  color: var(--color-pos-gkp-ink);
+  border: 1px solid var(--color-pos-gkp-border);
+}
+
+.pos-pill-def {
+  background-color: var(--color-pos-def-bg);
+  color: var(--color-pos-def-ink);
+  border: 1px solid var(--color-pos-def-border);
+}
+
+.pos-pill-mid {
+  background-color: var(--color-pos-mid-bg);
+  color: var(--color-pos-mid-ink);
+  border: 1px solid var(--color-pos-mid-border);
+}
+
+.pos-pill-fwd {
+  background-color: var(--color-pos-fwd-bg);
+  color: var(--color-pos-fwd-ink);
+  border: 1px solid var(--color-pos-fwd-border);
+}
+
+.card-pip-yellow {
+  background-color: var(--color-gold);
+  border: 1px solid color-mix(in srgb, var(--color-gold-strong) 45%, transparent);
+}
+
+.card-pip-red {
+  background-color: var(--color-danger);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 75%, var(--color-navy));
+}
+
 /* ── Auth & Tactical Pitch Motion ──────────────────────────────────────── */
 @keyframes auth-enter {
   from {
@@ -818,6 +949,9 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .fixture-accordion {
+    transition: none !important;
+  }
   .animate-auth-enter,
   .animate-tactical-dash,
   .animate-node-glow,

@@ -26,6 +26,8 @@ export const CACHE_KEYS = {
   element: (playerId: number) => `element:${playerId}`,
   entry: (managerId: number) => `entry:${managerId}`,
   entryHistory: (managerId: number) => `entry:history:${managerId}`,
+  entryPicks: (managerId: number, gameweekId: number) =>
+    `entry:picks:${managerId}:${gameweekId}`,
 } as const;
 
 export const CACHE_TTL_SECONDS = {
@@ -48,6 +50,8 @@ export const CACHE_TTL_SECONDS = {
   element: 6 * 60 * 60,
   entry: 10 * 60,
   entryHistory: 10 * 60,
+  entryPicks: 15 * 60,
+  historicalEntryPicks: 12 * 60 * 60,
 } as const;
 
 export type CachedValue<T> = {

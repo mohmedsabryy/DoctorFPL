@@ -1,21 +1,16 @@
 "use client";
 
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
-import { localePath, type Locale } from "@/i18n/config";
+import { dirFor, localePath, type Locale } from "@/i18n/config";
 import { format } from "@/i18n/dictionaries";
+import { cn } from "@/lib/utils";
 
 /**
- * One gameweek step button.
- *
- * A client button, not a Link (30 Sep review): `router.push` runs inside a
- * transition, so the arrow disables instantly and swaps its chevron for a
- * spinner (aria-busy) while the next gameweek's RSC response is in flight —
- * the current list stays visible until the new one arrives. `loading.tsx`
- * still covers cold loads and deep links. Ends disable at the season's
- * edges rather than wrapping.
+ * Tactile gameweek step button (`Prev` / `Next`).
  */
 export function GameweekStepButton({
   locale,
@@ -37,10 +32,10 @@ export function GameweekStepButton({
   const target =
     direction === "previous"
       ? index > 0
-        ? gameweekIds[index - 1]
+        ? gameweekIds[index - 1] ?? null
         : null
       : index >= 0 && index < gameweekIds.length - 1
-        ? gameweekIds[index + 1]
+        ? gameweekIds[index + 1] ?? null
         : null;
   const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
 
@@ -50,16 +45,23 @@ export function GameweekStepButton({
       className="size-4 animate-spin motion-reduce:animate-none"
     />
   ) : (
-    <Icon aria-hidden="true" className="size-4 rtl:rotate-180" />
+    <Icon
+      aria-hidden="true"
+      className={
+        direction === "previous"
+          ? "size-4 transition-transform group-hover:-translate-x-0.5 rtl:rotate-180 rtl:group-hover:translate-x-0.5"
+          : "size-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+      }
+    />
   );
 
   const buttonClass =
-    "min-h-11 shrink-0 gap-1.5 border-white/25 bg-white/10 px-3 text-white hover:bg-white/20 hover:text-white focus-visible:ring-white/70 disabled:opacity-40";
+    "group min-h-11 shrink-0 gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 text-sm font-bold text-white shadow-none hover:border-white/30 hover:bg-white/16 hover:text-white focus-visible:ring-white/80 focus-visible:ring-offset-0 disabled:opacity-35";
 
   if (target === null) {
     return (
       <Button
-        variant="outline"
+        variant="ghost"
         className={buttonClass}
         disabled
         aria-label={label}
@@ -73,7 +75,7 @@ export function GameweekStepButton({
 
   return (
     <Button
-      variant="outline"
+      variant="ghost"
       className={buttonClass}
       aria-label={label}
       aria-busy={pending}
@@ -92,46 +94,115 @@ export function GameweekStepButton({
 }
 
 /**
- * Direct jump selector across all season gameweeks. Uses compact option labels
- * (`GW 1` / `ج 1`) so SSR HTML keeps the full gameweek title unique to the
- * selected week.
+ * Custom Popover Gameweek Picker.
+ *
+ * Displays full localized labels (`الجولة 15` / `Gameweek 15`) inside a sleek
+ * two-column popover grid on click, while SSR renders only the active gameweek
+ * pill so canonical HTML checks stay crisp.
  */
 export function GameweekSelect({
   locale,
   gameweekId,
   gameweekIds,
   label,
-  optionTemplate,
+  activeLabel,
+  gameweekTemplate,
 }: {
   locale: Locale;
   gameweekId: number;
   gameweekIds: number[];
   label: string;
-  optionTemplate: string;
+  activeLabel: string;
+  gameweekTemplate: string;
 }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const activeItemRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const frame = window.requestAnimationFrame(() => {
+      activeItemRef.current?.scrollIntoView({ block: "center" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
 
   return (
-    <select
-      aria-label={label}
-      aria-busy={pending}
-      disabled={pending}
-      value={gameweekId}
-      onChange={(event) => {
-        const next = Number(event.target.value);
-        if (!Number.isInteger(next) || next === gameweekId) return;
-        startTransition(() => {
-          router.push(localePath(locale, `/fixtures?gw=${next}`));
-        });
-      }}
-      className="h-11 min-w-28 cursor-pointer rounded-lg border border-white/25 bg-navy-light px-3 font-heading text-sm font-bold text-white outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-60"
-    >
-      {gameweekIds.map((id) => (
-        <option key={id} value={id} className="bg-navy text-white">
-          {format(optionTemplate, { gw: id })}
-        </option>
-      ))}
-    </select>
+    <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
+      <PopoverPrimitive.Trigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          aria-busy={pending}
+          disabled={pending}
+          className="gw-switcher-pill flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/80 disabled:cursor-not-allowed disabled:opacity-65 sm:min-w-44 sm:flex-initial"
+        >
+          <span className="font-heading text-base font-extrabold tracking-tight text-white tabular-nums">
+            {activeLabel}
+          </span>
+          {pending ? (
+            <Loader2
+              aria-hidden="true"
+              className="size-4 shrink-0 animate-spin text-pitch motion-reduce:animate-none"
+            />
+          ) : (
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                "size-4 shrink-0 text-pitch transition-transform duration-150",
+                open && "rotate-180"
+              )}
+            />
+          )}
+        </button>
+      </PopoverPrimitive.Trigger>
+
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          dir={dirFor(locale)}
+          align="center"
+          sideOffset={8}
+          collisionPadding={12}
+          className="z-50 w-72 rounded-2xl border border-border bg-card p-2 text-navy shadow-xl outline-none sm:w-80"
+        >
+          <div className="grid max-h-72 grid-cols-2 gap-1.5 overflow-y-auto p-1">
+            {gameweekIds.map((id) => {
+              const isSelected = id === gameweekId;
+              return (
+                <button
+                  key={id}
+                  ref={isSelected ? activeItemRef : undefined}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    if (id === gameweekId) return;
+                    startTransition(() => {
+                      router.push(localePath(locale, `/fixtures?gw=${id}`));
+                    });
+                  }}
+                  className={cn(
+                    "flex min-h-10 cursor-pointer items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-start font-sans text-xs font-bold tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:text-sm",
+                    isSelected
+                      ? "bg-navy text-white shadow-2xs"
+                      : "bg-muted/40 text-navy hover:bg-muted"
+                  )}
+                >
+                  <span className="truncate">
+                    {format(gameweekTemplate, { gw: id })}
+                  </span>
+                  {isSelected ? (
+                    <Check
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0 text-pitch"
+                    />
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
   );
 }

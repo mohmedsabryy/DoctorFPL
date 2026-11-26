@@ -118,7 +118,9 @@ export type FplEventLive = {
 export type FplLiveElement = {
   id: number;
   stats: FplLiveStats;
-  explain: unknown[];
+  explain?: unknown[];
+  /** Per-fixture projected stats when a team plays multiple matches in one GW. */
+  fixtureMap?: Record<string, Partial<FplLiveStats>>;
 };
 
 /** The live-stats fields the live pages and DEFCON work will read. */
@@ -129,6 +131,9 @@ export type FplLiveStats = {
   bonus: number;
   goals_scored: number;
   assists: number;
+  own_goals?: number;
+  penalties_saved?: number;
+  penalties_missed?: number;
   clean_sheets: number;
   goals_conceded: number;
   yellow_cards: number;

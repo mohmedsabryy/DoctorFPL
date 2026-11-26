@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ViewerSquadState } from "@/app/api/fixtures/live/route";
 import type { Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { dayKeyInSiteZone, formatDayHeading } from "@/lib/datetime";
@@ -16,6 +17,7 @@ export type LivePayload = {
     live: FplEventLive | null;
     fixtures: FplFixture[];
     players: PlayerRef[];
+    viewer?: ViewerSquadState;
   };
   meta: FreshMeta;
 };
@@ -23,13 +25,8 @@ export type LivePayload = {
 const WINDOW_BEFORE_MS = 10 * 60 * 1000;
 const WINDOW_AFTER_MS = 150 * 60 * 1000;
 const POLL_MS = 30_000;
+const COLLAPSE_EXIT_MS = 280;
 
-/**
- * The client's own clock starts fast-forwarded: "now" is infinity so the
- * first server render never looks mid-poll. After mount the interval checks
- * the real clock and the window closes when the fixture list says so — see
- * useLiveWindow in the calling component.
- */
 export function isMatchWindow(fixtures: FixtureListItem[], now: number): boolean {
   if (fixtures.some((fixture) => fixture.started && !fixture.finished)) {
     return true;
@@ -52,13 +49,9 @@ interface Group {
 }
 
 /**
- * The fixture list. Each row expands INLINE into the match centre (FPL's
- * collapse idea, no dialog): the chevron rotates, the panel mounts under its
- * own row, and the URL carries `?match=` while exactly one panel is open so
- * the state stays shareable.
- *
- * Polling only runs while a match window is open — never on a quiet gameweek,
- * and never while the tab is hidden.
+ * Day-grouped fixture list with smooth inline CSS-grid expansion (`0fr <-> 1fr`),
+ * shareable `?match=` URL state when one panel is open, and smart match-window
+ * live polling.
  */
 export function FixturesBoard({
   fixtures,
@@ -82,6 +75,10 @@ export function FixturesBoard({
   const [expanded, setExpanded] = useState<number[]>(
     initialMatchId === null ? [] : [initialMatchId]
   );
+  const [mountedPanels, setMountedPanels] = useState<number[]>(
+    initialMatchId === null ? [] : [initialMatchId]
+  );
+  const unmountTimersRef = useRef<Map<number, number>>(new Map());
 
   const loadingRef = useRef(false);
   const load = useCallback(async () => {
@@ -102,22 +99,46 @@ export function FixturesBoard({
     }
   }, [gameweekId]);
 
-  // Prefetch on mount (30 Sep review): an expand then renders from memory
-  // instead of starting a seconds-long round trip. Concurrent calls are
-  // collapsed by the ref, so a very fast first expand reuses this fetch.
   useEffect(() => {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    const timers = unmountTimersRef.current;
+    return () => {
+      for (const timerId of timers.values()) {
+        window.clearTimeout(timerId);
+      }
+      timers.clear();
+    };
+  }, []);
+
   const toggleFixture = useCallback(
     (fixtureId: number) => {
-      const next = expanded.includes(fixtureId)
+      const wasOpen = expanded.includes(fixtureId);
+      const next = wasOpen
         ? expanded.filter((id) => id !== fixtureId)
         : [...expanded, fixtureId];
       setExpanded(next);
-      // One expanded match is shareable; several (or none) fall back to the
-      // plain gameweek URL. replaceState keeps it client-side — no
-      // navigation, and the canonical rules already drop the parameter.
+
+      const pendingTimer = unmountTimersRef.current.get(fixtureId);
+      if (pendingTimer !== undefined) {
+        window.clearTimeout(pendingTimer);
+        unmountTimersRef.current.delete(fixtureId);
+      }
+
+      if (!wasOpen) {
+        setMountedPanels((prev) =>
+          prev.includes(fixtureId) ? prev : [...prev, fixtureId]
+        );
+      } else {
+        const timerId = window.setTimeout(() => {
+          setMountedPanels((prev) => prev.filter((id) => id !== fixtureId));
+          unmountTimersRef.current.delete(fixtureId);
+        }, COLLAPSE_EXIT_MS);
+        unmountTimersRef.current.set(fixtureId, timerId);
+      }
+
       const url = new URL(window.location.href);
       if (next.length === 1) {
         url.searchParams.set("match", String(next[0]));
@@ -129,9 +150,6 @@ export function FixturesBoard({
     [expanded]
   );
 
-  // A deep link lands with the row just below the sticky header (the li
-  // carries scroll-mt for that). Deferred a tick: Next's own scroll
-  // restoration runs after hydration and would otherwise undo it.
   useEffect(() => {
     if (initialMatchId === null) return;
     const timer = window.setTimeout(() => {
@@ -212,8 +230,6 @@ export function FixturesBoard({
       return { state: "finished", label: copy.fullTime, homeScore, awayScore };
     }
     if (started) {
-      // FPL sends null scores for the opening seconds of a match; the row
-      // should read 0-0, not "no data". `finished` keeps null (missing).
       return {
         state: "live",
         label: copy.live,
@@ -245,6 +261,9 @@ export function FixturesBoard({
           <ul className="divide-y divide-border">
             {group.fixtures.map((fixture) => {
               const isOpen = expanded.includes(fixture.id);
+              const isMounted = isOpen || mountedPanels.includes(fixture.id);
+              const rowStatus = statusFor(fixture);
+
               return (
                 <li
                   key={fixture.id}
@@ -253,20 +272,30 @@ export function FixturesBoard({
                 >
                   <FixtureRow
                     fixture={fixture}
-                    status={statusFor(fixture)}
+                    status={rowStatus}
                     locale={locale}
                     expanded={isOpen}
                     onToggle={toggleFixture}
                   />
-                  {isOpen ? (
-                    <MatchPanel
-                      fixture={fixture}
-                      live={live}
-                      state={liveState}
-                      onRequest={load}
-                      locale={locale}
-                    />
-                  ) : null}
+                  <div
+                    className="fixture-accordion"
+                    data-state={isOpen ? "open" : "closed"}
+                    aria-hidden={!isOpen}
+                  >
+                    <div className="fixture-accordion-inner">
+                      {isMounted ? (
+                        <MatchPanel
+                          fixture={fixture}
+                          gameweekId={gameweekId}
+                          status={rowStatus}
+                          live={live}
+                          state={liveState}
+                          onRequest={load}
+                          locale={locale}
+                        />
+                      ) : null}
+                    </div>
+                  </div>
                 </li>
               );
             })}

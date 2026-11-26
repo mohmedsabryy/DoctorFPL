@@ -80,6 +80,23 @@ export type FplHistoryLookupResult =
   | { ok: true; history: FplManagerHistory }
   | { ok: false; reason: FplFetchReason };
 
+export type FplSquadPick = {
+  element: number;
+  position: number;
+  multiplier: number;
+  isCaptain: boolean;
+  isViceCaptain: boolean;
+};
+
+export type FplManagerPicks = {
+  activeChip: FplChipCode | null;
+  picks: FplSquadPick[];
+};
+
+export type FplPicksLookupResult =
+  | { ok: true; picks: FplManagerPicks }
+  | { ok: false; reason: FplFetchReason };
+
 const CANONICAL_CHIPS: readonly FplChipCode[] = [
   "wildcard",
   "freehit",
@@ -409,4 +426,42 @@ export async function fetchManagerHistory(
   }
 
   return { ok: true, history: summariseHistory(result.data) };
+}
+
+export async function fetchManagerPicks(
+  managerId: number,
+  gameweekId: number
+): Promise<FplPicksLookupResult> {
+  if (!isValidManagerId(managerId) || !isPositiveId(gameweekId)) {
+    return { ok: false, reason: "invalid_id" };
+  }
+
+  const result = await fplGet<Record<string, unknown>>(
+    `/entry/${managerId}/event/${gameweekId}/picks/`
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || !Array.isArray(result.data.picks)) {
+    return { ok: false, reason: "unavailable" };
+  }
+
+  const rawChip = result.data.active_chip;
+  const activeChip = isChipCode(rawChip) ? rawChip : null;
+  const picks: FplSquadPick[] = [];
+
+  for (const item of result.data.picks) {
+    if (!isRecord(item)) continue;
+    const element = asPositiveInt(item.element);
+    const position = asPositiveInt(item.position);
+    if (element === null || position === null) continue;
+    picks.push({
+      element,
+      position,
+      multiplier: asNumber(item.multiplier, position <= 11 ? 1 : 0),
+      isCaptain: Boolean(item.is_captain),
+      isViceCaptain: Boolean(item.is_vice_captain),
+    });
+  }
+
+  picks.sort((a, b) => a.position - b.position);
+  return { ok: true, picks: { activeChip, picks } };
 }

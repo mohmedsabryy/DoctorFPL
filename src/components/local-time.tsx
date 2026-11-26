@@ -7,22 +7,43 @@ import {
   formatDateTimeInViewerZone,
   formatTimeInSiteZone,
   formatTimeInViewerZone,
+  formatWeekdayDateTime,
+  formatWeekdayDateTimeInViewerZone,
 } from "@/lib/datetime";
 
+export type LocalTimeVariant = "time" | "datetime" | "weekdayDateTime";
+
+function formatServer(
+  iso: string,
+  locale: Locale,
+  variant: LocalTimeVariant
+): string {
+  if (variant === "weekdayDateTime") {
+    return formatWeekdayDateTime(iso, locale);
+  }
+  if (variant === "datetime") {
+    return formatDateTime(iso, locale);
+  }
+  return formatTimeInSiteZone(iso, locale);
+}
+
+function formatClient(
+  iso: string,
+  locale: Locale,
+  variant: LocalTimeVariant
+): string {
+  if (variant === "weekdayDateTime") {
+    return formatWeekdayDateTimeInViewerZone(iso, locale);
+  }
+  if (variant === "datetime") {
+    return formatDateTimeInViewerZone(iso, locale);
+  }
+  return formatTimeInViewerZone(iso, locale);
+}
+
 /**
- * A time that upgrades itself to the viewer's timezone.
- *
- * The first render — server HTML and the hydration pass — shows the site
- * timezone (Europe/London), so there is no mismatch. An effect then replaces
- * it with the viewer's local time, which is what the PRD asks for and what a
- * cached page cannot know at render time. With JavaScript disabled the UK
- * time stands, which is still correct, just not local.
- *
- * `variant="datetime"` extends the same treatment to the deadline line
- * ("18 Sept 2026, 18:30"). The raw FPL payload carries UTC instants
- * ("...T17:30:00Z", verified against a snapshot), so both variants are pure
- * formatting on the client — no server-side per-user conversion, and the
- * page stays static.
+ * Renders Europe/London time on initial SSR/hydration pass, then upgrades in
+ * place to the viewer's local timezone on mount.
  */
 export function LocalTime({
   iso,
@@ -32,21 +53,13 @@ export function LocalTime({
 }: {
   iso: string;
   locale: Locale;
-  variant?: "time" | "datetime";
+  variant?: LocalTimeVariant;
   className?: string;
 }) {
-  const [label, setLabel] = useState(() =>
-    variant === "datetime"
-      ? formatDateTime(iso, locale)
-      : formatTimeInSiteZone(iso, locale)
-  );
+  const [label, setLabel] = useState(() => formatServer(iso, locale, variant));
 
   useEffect(() => {
-    setLabel(
-      variant === "datetime"
-        ? formatDateTimeInViewerZone(iso, locale)
-        : formatTimeInViewerZone(iso, locale)
-    );
+    setLabel(formatClient(iso, locale, variant));
   }, [iso, locale, variant]);
 
   return (

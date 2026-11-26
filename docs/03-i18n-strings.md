@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bot}`, `{cost}`, `{count}`, `{delta}`, `{diff}`, `{email}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{home}`, `{id}`, `{in}`, `{level}`, `{max}`, `{min}`, `{name}`, `{opp}`, `{order}`, `{out}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{season}`, `{stat}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{year}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bot}`, `{bps}`, `{club}`, `{cost}`, `{count}`, `{delta}`, `{diff}`, `{email}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{home}`, `{id}`, `{in}`, `{level}`, `{max}`, `{min}`, `{mult}`, `{name}`, `{opp}`, `{order}`, `{out}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{season}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -177,14 +177,14 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
-| `fixtures.title` | Match Center | مركز المباريات |
+| `fixtures.title` | Fixtures & Results | المباريات والنتائج |
 | `fixtures.heroSubtitle` | Live scores, provisional bonus points (BPS), defensive contributions (DEFCON), and matchday stats. | النتائج المباشرة، نقاط البونص (BPS)، المساهمات الدفاعية (DEFCON)، وإحصائيات كل مباراة. |
 | `fixtures.gameweek` | Gameweek {gw} | الجولة {gw} |
 | `fixtures.gameweekOption` | GW {gw} | ج {gw} |
-| `fixtures.selectGameweek` | Jump to gameweek | انتقل إلى جولة |
-| `fixtures.deadline` | Deadline: {time} | الديدلاين: {time} |
-| `fixtures.previousGameweek` | Prev GW | الجولة السابقة |
-| `fixtures.nextGameweek` | Next GW | الجولة التالية |
+| `fixtures.selectGameweek` | Select gameweek | اختر الجولة |
+| `fixtures.deadline` | Deadline: {time} | الديدلاين: يوم {time} |
+| `fixtures.previousGameweek` | Prev | السابقة |
+| `fixtures.nextGameweek` | Next | التالية |
 | `fixtures.summaryTotal` | {count} Fixtures | {count} مباريات |
 | `fixtures.summaryFinished` | {count} FT | {count} انتهت |
 | `fixtures.summaryLive` | {count} Live | {count} مباشر |
@@ -195,7 +195,7 @@ numeral systems inside one table destroys column scanning.
 | `fixtures.fullTime` | FT | انتهت |
 | `fixtures.versus` | vs | ضد |
 | `fixtures.eventName` | {home} vs {away} | {home} ضد {away} |
-| `fixtures.details` | Match stats | تفاصيل المباراة |
+| `fixtures.details` | Match Summary | ملخص المباراة |
 | `fixtures.difficulty` | Fixture difficulty {level} | صعوبة المباراة {level} |
 | `fixtures.noFixturesHeading` | No fixtures this gameweek | لا توجد مباريات في هذه الجولة |
 | `fixtures.noFixturesBody` | There are no Premier League matches scheduled for this gameweek yet. Pick another gameweek above. | لم تُجدول مباريات في هذه الجولة حاليًا. يمكنك اختيار جولة أخرى من الأعلى. |
@@ -206,11 +206,28 @@ numeral systems inside one table destroys column scanning.
 |---|---|---|
 | `fixtures.panel.unavailable` | Live stats are temporarily unavailable. Showing the latest saved score. | الإحصائيات المباشرة غير متاحة حاليًا، ونعرض لك آخر نتيجة محفوظة. |
 | `fixtures.panel.empty` | No player stats recorded for this match yet. | لا توجد إحصائيات مسجّلة للاعبين في هذه المباراة بعد. |
-| `fixtures.panel.bonusPodium` | Bonus Points (3 / 2 / 1) | توزيع نقاط البونص (3 / 2 / 1) |
-| `fixtures.panel.bonusPts` | +{pts} Bonus | +{pts} بونص |
-| `fixtures.panel.noEvents` | No goals, assists, or cards yet. | لا توجد أهداف أو إنذارات حتى الآن. |
+| `fixtures.panel.bonusPodium` | Bonus Points | نقاط البونص |
+| `fixtures.panel.bonusConfirmedBadge` | Confirmed | رسمي |
+| `fixtures.panel.bonusProvisionalBadge` | Live BPS | مؤقت (BPS) |
+| `fixtures.panel.pointsWord` | pts | نقطة |
+| `fixtures.panel.bonusPts` | +{pts} pts | ⁦+{pts}⁩ نقطة |
+| `fixtures.panel.bonusShortPlus` | +{pts} | ⁦+{pts}⁩ |
+| `fixtures.panel.winnerBpsMeta` | {club} · {bps} BPS | {club} · ⁦{bps} BPS⁩ |
+| `fixtures.panel.playerClubMeta` | {club} · {pos} | {club} · {pos} |
+| `fixtures.panel.bpsRaceTitle` | Top BPS | أعلى نقاط BPS |
+| `fixtures.panel.showBpsStandings` | Top BPS | ترتيب الـ BPS |
+| `fixtures.panel.hideBpsStandings` | Hide BPS | إخفاء الـ BPS |
+| `fixtures.panel.bpsUnit` | {bps} BPS | ⁦{bps} BPS⁩ |
+| `fixtures.panel.defconSectionTitle` | Defensive Contributions (DEFCON) | نقاط المساهمة الدفاعية (DEFCON) |
+| `fixtures.panel.defconRuleHint` | DEF 10+ · MID & FWD 12+ = +2 pts | المدافع 10+ · الوسط والهجوم 12+ |
+| `fixtures.panel.defconEarnedBadge` | +2 pts | نقطة |
+| `fixtures.panel.defconCountLabel` | {value} actions | {value} مساهمة |
+| `fixtures.panel.defconTargetMeta` | {value}/{target} | {value}/{target} |
+| `fixtures.panel.showAllDefcon` | Show all ({count}) | عرض كل اللاعبين ({count}) |
+| `fixtures.panel.hideAllDefcon` | Show key players only | عرض الأبرز فقط |
+| `fixtures.panel.noEvents` | No match events recorded yet. | لا توجد أحداث مسجّلة في هذه المباراة حتى الآن. |
 | `fixtures.panel.notStarted` | Kick-off hasn't started yet. | لم تنطلق المباراة بعد. |
-| `fixtures.panel.kickoff` | Kick-off: {time} | تبدأ في: {time} |
+| `fixtures.panel.kickoff` | Kick-off: {time} | تنطلق يوم {time} |
 
 ### 3.5 players
 
@@ -605,6 +622,31 @@ numeral systems inside one table destroys column scanning.
 | `settings.clubs.TOT` | Spurs | توتنهام |
 | `settings.clubs.SUN` | Sunderland | سندرلاند |
 
+#### settings.clubsShort
+
+| Key | English | العربية |
+|---|---|---|
+| `settings.clubsShort.ARS` | ARS | أرسنال |
+| `settings.clubsShort.AVL` | AVL | أستون فيلا |
+| `settings.clubsShort.BOU` | BOU | بورنموث |
+| `settings.clubsShort.BRE` | BRE | برينتفورد |
+| `settings.clubsShort.BHA` | BHA | برايتون |
+| `settings.clubsShort.CHE` | CHE | تشيلسي |
+| `settings.clubsShort.COV` | COV | كوفنتري |
+| `settings.clubsShort.CRY` | CRY | بالاس |
+| `settings.clubsShort.EVE` | EVE | إيفرتون |
+| `settings.clubsShort.FUL` | FUL | فولهام |
+| `settings.clubsShort.HUL` | HUL | هال سيتي |
+| `settings.clubsShort.IPS` | IPS | إبسويتش |
+| `settings.clubsShort.LEE` | LEE | ليدز |
+| `settings.clubsShort.LIV` | LIV | ليفربول |
+| `settings.clubsShort.MCI` | MCI | مان سيتي |
+| `settings.clubsShort.MUN` | MUN | مان يونايتد |
+| `settings.clubsShort.NEW` | NEW | نيوكاسل |
+| `settings.clubsShort.NFO` | NFO | نوتنغهام |
+| `settings.clubsShort.TOT` | TOT | توتنهام |
+| `settings.clubsShort.SUN` | SUN | سندرلاند |
+
 #### settings.profile
 
 | Key | English | العربية |
@@ -985,4 +1027,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_755 keys, generated from `src/i18n/dictionaries/en.ts`._
+_828 keys, generated from `src/i18n/dictionaries/en.ts`._

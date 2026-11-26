@@ -5,12 +5,9 @@ import type { Locale } from "@/i18n/config";
  *
  * Everything renders in the site's football timezone (Europe/London) by
  * default, because a fixture's meaning is its UK slot and ISR caching cannot
- * know the viewer's zone. `formatTimeInViewerZone` exists for the client-side
- * upgrade — server HTML first, then the viewer's local time after hydration.
+ * know the viewer's zone. Viewer-zone helpers run on client hydration upgrade.
  *
- * Western digits everywhere (`numberingSystem: "latn"`): the string policy
- * (docs/03 §2) forbids mixing numeral systems inside one table, and FPL data
- * is Western-numeral.
+ * Western digits everywhere (`numberingSystem: "latn"`).
  */
 
 export const SITE_TIME_ZONE = "Europe/London";
@@ -48,6 +45,34 @@ export function formatDateTimeInViewerZone(
   }).format(new Date(iso));
 }
 
+/** Explicit weekday + day + month + clock time for FPL deadlines. */
+export function formatWeekdayDateTime(iso: string, locale: Locale): string {
+  return formatter(
+    locale,
+    {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      hour: "numeric",
+      minute: "2-digit",
+    },
+    SITE_TIME_ZONE
+  ).format(new Date(iso));
+}
+
+export function formatWeekdayDateTimeInViewerZone(
+  iso: string,
+  locale: Locale
+): string {
+  return formatter(locale, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
 export function formatDayHeading(iso: string, locale: Locale): string {
   return formatter(
     locale,
@@ -71,7 +96,7 @@ export function formatTimeInViewerZone(iso: string, locale: Locale): string {
   );
 }
 
-/** Stable grouping key for calendar days in the site timezone (e.g. 2026-09-27). */
+/** Stable grouping key for calendar days in the site timezone. */
 export function dayKeyInSiteZone(iso: string): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: SITE_TIME_ZONE,

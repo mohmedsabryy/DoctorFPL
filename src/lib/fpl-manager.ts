@@ -1,10 +1,13 @@
 import {
   fetchManagerEntry,
   fetchManagerHistory,
+  fetchManagerPicks,
   isValidManagerId,
+  type FplManagerPicks,
   type FplManagerSummary,
 } from "./fpl-api";
 import { CACHE_KEYS, CACHE_TTL_SECONDS, cacheGet, cacheSet } from "./fpl-cache";
+import { prisma } from "./prisma";
 import type { FplManagerHistory } from "./profile";
 import { allowFplLookup } from "./rate-limit";
 
@@ -133,4 +136,92 @@ export async function loadManagerHistory(
     CACHE_TTL_SECONDS.entryHistory
   );
   return result.history;
+}
+
+export type LoadedManagerGwPicks = {
+  data: FplManagerPicks;
+  sourceGw: number;
+  isProjected: boolean;
+};
+
+async function readOrFetchSingleGwPicks(
+  managerId: number,
+  gameweekId: number,
+  isFinishedGw: boolean
+): Promise<
+  | { status: "ok"; data: FplManagerPicks }
+  | { status: "not_found" | "unavailable" }
+> {
+  const key = CACHE_KEYS.entryPicks(managerId, gameweekId);
+  const cached = await cacheGet<FplManagerPicks>(key);
+  if (cached) {
+    return { status: "ok", data: cached.value };
+  }
+
+  const fetched = await fetchManagerPicks(managerId, gameweekId);
+  if (!fetched.ok) {
+    return {
+      status: fetched.reason === "not_found" ? "not_found" : "unavailable",
+    };
+  }
+
+  await cacheSet(
+    key,
+    fetched.picks,
+    isFinishedGw
+      ? CACHE_TTL_SECONDS.historicalEntryPicks
+      : CACHE_TTL_SECONDS.entryPicks
+  );
+  return { status: "ok", data: fetched.picks };
+}
+
+/**
+ * Loads a linked manager's 15-player squad picks for `gameweekId`.
+ * When `gameweekId` is an upcoming unlocked gameweek (`404` on FPL), falls back
+ * to the current locked gameweek squad (`isProjected: true`).
+ */
+export async function loadManagerGwPicks(
+  managerId: number | null | undefined,
+  gameweekId: number
+): Promise<LoadedManagerGwPicks | null> {
+  if (!isValidManagerId(managerId) || !Number.isInteger(gameweekId) || gameweekId <= 0) {
+    return null;
+  }
+
+  const targetGwRow = await prisma.gameweek.findUnique({
+    where: { id: gameweekId },
+    select: { finished: true },
+  });
+
+  const primary = await readOrFetchSingleGwPicks(
+    managerId,
+    gameweekId,
+    Boolean(targetGwRow?.finished)
+  );
+  if (primary.status === "ok") {
+    return { data: primary.data, sourceGw: gameweekId, isProjected: false };
+  }
+
+  if (primary.status === "not_found") {
+    const currentGw = await prisma.gameweek.findFirst({
+      where: { isCurrent: true },
+      select: { id: true, finished: true },
+    });
+    if (currentGw && currentGw.id < gameweekId) {
+      const fallback = await readOrFetchSingleGwPicks(
+        managerId,
+        currentGw.id,
+        currentGw.finished
+      );
+      if (fallback.status === "ok") {
+        return {
+          data: fallback.data,
+          sourceGw: currentGw.id,
+          isProjected: true,
+        };
+      }
+    }
+  }
+
+  return null;
 }
