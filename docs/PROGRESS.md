@@ -78,8 +78,8 @@ When designing Home (`/`), Profile, and upcoming tools, highlight DoctorFPL's 5 
 
 ## 4. Ordered Work Queue (Strict One-Page-at-a-Time Rule)
 
-1. **[IN FINAL TWEAKS] Page #2: `/profile` (`src/app/[locale]/(site)/profile/`)**
-   - Apply user's remaining `/profile` adjustments, then sign off.
+1. **[COMPLETED — READY FOR SIGN-OFF] Page #2: `/profile` (`src/app/[locale]/(site)/profile/`)**
+   - Squad Value vs Bank fixed, compact mobile chips + `extendTailwindMerge` font-size preservation, collapsible Past Seasons, and top-priority Telegram/Notifications placement.
 2. **[NEXT IMMEDIATE] Page #3: `/fixtures` (`src/app/[locale]/(site)/fixtures/`)**
    - Refine Match Center header density, smooth inline match expansion animation, mobile responsiveness, and BPS/DEFCON tables.
 3. **Page #4: `/players` (`src/app/[locale]/(site)/players/`)**

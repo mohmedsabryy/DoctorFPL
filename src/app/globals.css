@@ -105,6 +105,10 @@
   --text-pitch-name-md: 0.65rem;
   --text-pitch-name-compact: 0.58rem;
   --text-pitch-stat: 0.68rem;
+  --text-chip-name: 0.75rem;
+  --text-chip-name--line-height: 1.25;
+  --text-chip-gw: 0.625rem;
+  --text-chip-gw--line-height: 1.2;
 
   /* Font bindings */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;

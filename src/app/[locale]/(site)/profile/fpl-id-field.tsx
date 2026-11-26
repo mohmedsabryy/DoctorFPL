@@ -951,7 +951,7 @@ export function FplIdField({
                                 onSelectGw?.(lastEvent);
                               }}
                               className={cn(
-                                "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-start transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:flex-col md:items-stretch md:justify-between md:gap-2.5 md:p-3",
+                                "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-2 py-2 text-start transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:flex-col md:items-stretch md:justify-between md:gap-2.5 md:p-3",
                                 isFocused
                                   ? "chip-tile-played-active shadow-xs"
                                   : "chip-tile-played"
@@ -963,7 +963,7 @@ export function FplIdField({
                                 width={80}
                                 height={80}
                                 unoptimized
-                                className="size-7 shrink-0 object-contain md:hidden"
+                                className="size-6 shrink-0 object-contain sm:size-7 md:hidden"
                               />
                               <div className="hidden w-full items-center justify-between gap-1.5 md:flex">
                                 <Image
@@ -986,7 +986,7 @@ export function FplIdField({
                                 </span>
                               </div>
                               <div className="min-w-0 flex-1 md:flex-none">
-                                <span className="block truncate text-xs leading-tight font-extrabold text-white md:text-sm md:leading-snug">
+                                <span className="text-chip-name block truncate font-extrabold text-white md:text-sm md:leading-snug">
                                   {labels.name}
                                 </span>
                                 <span
@@ -1011,7 +1011,7 @@ export function FplIdField({
                                 )
                               }
                               className={cn(
-                                "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-start shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:flex-col md:items-stretch md:justify-between md:gap-2.5 md:p-3",
+                                "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-2 py-2 text-start shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:flex-col md:items-stretch md:justify-between md:gap-2.5 md:p-3",
                                 selectedChip === chip.code
                                   ? "border-navy/40 bg-slate-50 ring-2 ring-navy/10"
                                   : "border-border bg-card hover:border-slate-300"
@@ -1023,7 +1023,7 @@ export function FplIdField({
                                 width={80}
                                 height={80}
                                 unoptimized
-                                className="size-7 shrink-0 object-contain md:hidden"
+                                className="size-6 shrink-0 object-contain sm:size-7 md:hidden"
                               />
                               <div className="hidden w-full items-center justify-between gap-1.5 md:flex">
                                 <Image
@@ -1039,7 +1039,7 @@ export function FplIdField({
                                 </span>
                               </div>
                               <div className="min-w-0 flex-1 md:flex-none">
-                                <span className="block truncate text-xs leading-tight font-extrabold text-navy md:text-sm md:leading-snug">
+                                <span className="text-chip-name block truncate font-extrabold text-navy md:text-sm md:leading-snug">
                                   {labels.name}
                                 </span>
                                 <span className="text-chip-gw mt-0.5 inline-flex rounded-xs bg-pitch-soft px-1.5 py-px font-bold whitespace-nowrap text-pitch-strong md:hidden">
