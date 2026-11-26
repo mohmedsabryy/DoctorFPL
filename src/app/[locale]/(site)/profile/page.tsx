@@ -196,35 +196,20 @@ export default async function ProfilePage({
       </section>
 
       <Container className="py-5 md:py-8">
-        <div className="grid grid-cols-1 gap-5 md:gap-6 lg:grid-cols-12 lg:items-start">
-          {/* Primary Column (7 cols): FPL Passport + Interactive Season Analytics */}
-          <div className="lg:col-span-7">
-            <FplManagerHub
-              locale={locale}
-              initialValue={user.fplManagerId ?? null}
-              initialSummary={initialSummary}
-              initialClub={initialClub}
-              initialHistory={initialHistory}
-              gwAverages={gwAverages}
-            />
-          </div>
+        <div className="flex flex-col gap-5 md:gap-6 lg:grid lg:grid-cols-12 lg:items-start">
+          {/* Primary Column on lg+ (7 cols); interleaved via CSS order on mobile */}
+          <FplManagerHub
+            locale={locale}
+            initialValue={user.fplManagerId ?? null}
+            initialSummary={initialSummary}
+            initialClub={initialClub}
+            initialHistory={initialHistory}
+            gwAverages={gwAverages}
+          />
 
-          {/* Secondary Column (5 cols): Account, Telegram Alerts & Security Controls */}
-          <div className="flex flex-col gap-5 md:gap-6 lg:col-span-5">
-            <section className="profile-surface rounded-2xl p-4 md:p-6">
-              <h2 className="font-sans text-lg font-bold tracking-tight text-navy">
-                {copy.profile.title}
-              </h2>
-              <div className="mt-4">
-                <ProfileCard
-                  name={user.name}
-                  email={user.email}
-                  image={user.image ?? null}
-                />
-              </div>
-            </section>
-
-            <section className="profile-surface rounded-2xl p-4 md:p-6">
+          {/* Secondary Column on lg+ (5 cols): Telegram & Alerts at top, Account & Security below */}
+          <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-6">
+            <section className="profile-surface order-2 rounded-2xl p-4 md:p-6 lg:order-none">
               <h2 className="font-sans text-lg font-bold tracking-tight text-navy">
                 {copy.notifications.title}
               </h2>
@@ -240,7 +225,20 @@ export default async function ProfilePage({
               </div>
             </section>
 
-            <section className="profile-surface rounded-2xl p-4 md:p-6">
+            <section className="profile-surface order-4 rounded-2xl p-4 md:p-6 lg:order-none">
+              <h2 className="font-sans text-lg font-bold tracking-tight text-navy">
+                {copy.profile.title}
+              </h2>
+              <div className="mt-4">
+                <ProfileCard
+                  name={user.name}
+                  email={user.email}
+                  image={user.image ?? null}
+                />
+              </div>
+            </section>
+
+            <section className="profile-surface order-5 rounded-2xl p-4 md:p-6 lg:order-none">
               <h2 className="font-sans text-lg font-bold tracking-tight text-navy">
                 {copy.linkedAccounts.title}
               </h2>
@@ -270,7 +268,7 @@ export default async function ProfilePage({
               </div>
             </section>
 
-            <section className="profile-surface rounded-2xl p-4 md:p-6">
+            <section className="profile-surface order-6 rounded-2xl p-4 md:p-6 lg:order-none">
               <h2 className="font-sans text-lg font-bold tracking-tight text-navy">
                 {copy.security.title}
               </h2>

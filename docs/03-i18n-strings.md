@@ -664,7 +664,7 @@ numeral systems inside one table destroys column scanning.
 | `settings.fplId.noSession` | Please sign in first. | سجّل الدخول أولًا للمتابعة. |
 | `settings.fplId.rank` | Overall Rank | الترتيب العام |
 | `settings.fplId.points` | Total Points | إجمالي النقاط |
-| `settings.fplId.squadValue` | Team Value | قيمة الفريق |
+| `settings.fplId.squadValue` | Squad Value | قيمة التشكيلة |
 | `settings.fplId.valueFormat` | £{value}m | £{value}m |
 | `settings.fplId.bankSublabel` | In bank: £{value}m | في البنك: ⁦£{value}m⁩ |
 | `settings.fplId.transfersSublabel` | {count} transfers | {count} تبديلات |
@@ -742,6 +742,9 @@ numeral systems inside one table destroys column scanning.
 | `settings.journey.legendBelow` | Below GW average | تحت متوسط الجولة |
 | `settings.journey.legendChip` | Chip played | خاصية مفعّلة |
 | `settings.journey.careerTitle` | Past Seasons | المواسم السابقة |
+| `settings.journey.careerCountBadge` | {count} | {count} |
+| `settings.journey.careerShow` | Show all | عرض السجل |
+| `settings.journey.careerHide` | Hide | إخفاء |
 | `settings.journey.bestFinishBadge` | Best Past Season | أفضل موسم سابق |
 | `settings.journey.bestFinishSummary` | {season} Season · #{rank} ({points} pts) | موسم ⁦{season}⁩ · المركز ⁦#{rank}⁩ ({points} نقطة) |
 | `settings.journey.topPercentChip` | Top {percent}% | أفضل {percent}% |
@@ -964,4 +967,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_739 keys, generated from `src/i18n/dictionaries/en.ts`._
+_742 keys, generated from `src/i18n/dictionaries/en.ts`._

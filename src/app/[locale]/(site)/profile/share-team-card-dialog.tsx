@@ -18,6 +18,7 @@ import type { Dictionary } from "@/i18n/dictionaries/en";
 import type { FplManagerSummary } from "@/lib/fpl-api";
 import {
   getChipImageSrc,
+  getSquadValueTenths,
   type FavouriteClubInfo,
   type FplChipCode,
   type FplManagerHistory,
@@ -661,14 +662,19 @@ async function renderSeasonCardBlob({
     },
     {
       label: cleanText(fplCopy.squadValue),
-      value:
-        typeof summary.teamValue === "number"
+      value: (() => {
+        const squadTenths = getSquadValueTenths(
+          summary.teamValue,
+          summary.bank
+        );
+        return squadTenths !== null
           ? cleanText(
               format(fplCopy.valueFormat, {
-                value: formatTenths(summary.teamValue),
+                value: formatTenths(squadTenths),
               })
             )
-          : dictionary.common.notAvailable,
+          : dictionary.common.notAvailable;
+      })(),
       accent: "navy",
       sublabel:
         typeof summary.bank === "number"

@@ -43,25 +43,29 @@ export function FplManagerHub({
   }
 
   return (
-    <div className="flex flex-col gap-5 md:gap-6">
-      <FplIdField
-        initialValue={initialValue}
-        initialSummary={initialSummary}
-        initialClub={initialClub}
-        history={history}
-        focusedGw={focusedGw}
-        onSelectGw={setFocusedGw}
-        onTeamStateChange={handleTeamStateChange}
-      />
+    <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-6">
+      <div className="order-1 lg:order-none">
+        <FplIdField
+          initialValue={initialValue}
+          initialSummary={initialSummary}
+          initialClub={initialClub}
+          history={history}
+          focusedGw={focusedGw}
+          onSelectGw={setFocusedGw}
+          onTeamStateChange={handleTeamStateChange}
+        />
+      </div>
 
-      <SeasonJourneyCard
-        locale={locale}
-        linked={linked}
-        history={history}
-        gwAverages={gwAverages}
-        focusedGw={focusedGw}
-        onSelectGw={setFocusedGw}
-      />
+      <div className="order-3 lg:order-none">
+        <SeasonJourneyCard
+          locale={locale}
+          linked={linked}
+          history={history}
+          gwAverages={gwAverages}
+          focusedGw={focusedGw}
+          onSelectGw={setFocusedGw}
+        />
+      </div>
     </div>
   );
 }

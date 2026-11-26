@@ -647,7 +647,7 @@ export const ar: Dictionary = {
       noSession: "سجّل الدخول أولًا للمتابعة.",
       rank: "الترتيب العام",
       points: "إجمالي النقاط",
-      squadValue: "قيمة الفريق",
+      squadValue: "قيمة التشكيلة",
       valueFormat: "£{value}m",
       bankSublabel: "في البنك: \u2066£{value}m\u2069",
       transfersSublabel: "{count} تبديلات",
@@ -751,6 +751,9 @@ export const ar: Dictionary = {
       legendBelow: "تحت متوسط الجولة",
       legendChip: "خاصية مفعّلة",
       careerTitle: "المواسم السابقة",
+      careerCountBadge: "{count}",
+      careerShow: "عرض السجل",
+      careerHide: "إخفاء",
       bestFinishBadge: "أفضل موسم سابق",
       bestFinishSummary:
         "موسم \u2066{season}\u2069 · المركز \u2066#{rank}\u2069 ({points}\u00A0نقطة)",

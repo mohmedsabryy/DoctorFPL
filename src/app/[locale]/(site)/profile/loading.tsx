@@ -15,9 +15,9 @@ export default function ProfileLoading() {
       </section>
 
       <Container className="py-5 md:py-8">
-        <div className="grid grid-cols-1 gap-5 md:gap-6 lg:grid-cols-12 lg:items-start">
-          <div className="flex flex-col gap-5 md:gap-6 lg:col-span-7">
-            <div className="overflow-hidden rounded-2xl border border-slate-300/80 bg-card shadow-xs">
+        <div className="flex flex-col gap-5 md:gap-6 lg:grid lg:grid-cols-12 lg:items-start">
+          <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-6">
+            <div className="order-1 overflow-hidden rounded-2xl border border-slate-300/80 bg-card shadow-xs lg:order-none">
               <div className="bg-passport-header px-4 py-4 md:px-6 md:py-6">
                 <div className="flex items-center justify-between gap-2">
                   <Skeleton className="h-5 w-32 bg-white/15" />
@@ -34,9 +34,12 @@ export default function ProfileLoading() {
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-2 gap-2.5 border-t border-border bg-slate-50/75 p-4 md:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 border-t border-border bg-slate-50/75 px-3.5 py-3 md:grid-cols-4 md:gap-2.5 md:p-4">
                 {[0, 1, 2, 3].map((chip) => (
-                  <Skeleton key={chip} className="h-20 w-full rounded-xl" />
+                  <Skeleton
+                    key={chip}
+                    className="h-12 w-full rounded-xl md:h-20"
+                  />
                 ))}
               </div>
               <div className="flex items-center justify-between border-t border-border bg-slate-50/60 px-4 py-3">
@@ -45,16 +48,29 @@ export default function ProfileLoading() {
               </div>
             </div>
 
-            <div className="profile-surface rounded-2xl p-4 md:p-6">
+            <div className="profile-surface order-3 rounded-2xl p-4 md:p-6 lg:order-none">
               <Skeleton className="h-5 w-48" />
               <Skeleton className="mt-4 h-20 w-full rounded-xl" />
               <Skeleton className="mt-4 h-44 w-full rounded-xl" />
             </div>
           </div>
 
-          <div className="flex flex-col gap-5 md:gap-6 lg:col-span-5">
-            {[0, 1, 2, 3].map((card) => (
-              <div key={card} className="profile-surface rounded-2xl p-4 md:p-6">
+          <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-6">
+            <div className="profile-surface order-2 rounded-2xl p-4 md:p-6 lg:order-none">
+              <Skeleton className="h-5 w-44" />
+              <Skeleton className="mt-4 h-24 w-full rounded-xl" />
+            </div>
+            {[4, 5, 6].map((orderNum) => (
+              <div
+                key={orderNum}
+                className={`profile-surface rounded-2xl p-4 md:p-6 lg:order-none ${
+                  orderNum === 4
+                    ? "order-4"
+                    : orderNum === 5
+                      ? "order-5"
+                      : "order-6"
+                }`}
+              >
                 <Skeleton className="h-5 w-36" />
                 <Skeleton className="mt-4 h-20 w-full rounded-xl" />
               </div>

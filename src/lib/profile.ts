@@ -156,3 +156,20 @@ export function getChipImageSrc(code: FplChipCode): string {
       return "/images/3xc-480.png";
   }
 }
+
+/**
+ * Official FPL `/entry/{id}/` reports `last_deadline_value` as Total Value
+ * (15-player Squad Value + Bank Balance combined). Subtracting `bank` yields
+ * pure Squad Value so Squad Value and Bank are never double-counted.
+ */
+export function getSquadValueTenths(
+  totalValueTenths: number | null | undefined,
+  bankTenths: number | null | undefined
+): number | null {
+  if (typeof totalValueTenths !== "number" || totalValueTenths <= 0) {
+    return null;
+  }
+  const bank =
+    typeof bankTenths === "number" && bankTenths > 0 ? bankTenths : 0;
+  return Math.max(0, totalValueTenths - bank);
+}

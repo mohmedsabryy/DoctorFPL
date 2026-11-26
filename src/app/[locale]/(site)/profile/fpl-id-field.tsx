@@ -43,6 +43,7 @@ import type { Dictionary } from "@/i18n/dictionaries/en";
 import type { FplManagerSummary } from "@/lib/fpl-api";
 import {
   getChipImageSrc,
+  getSquadValueTenths,
   parseFplManagerInput,
   type FavouriteClubInfo,
   type FplChipCode,
@@ -564,8 +565,18 @@ export function FplIdField({
               {typeof modal.manager.teamValue === "number" ? (
                 <DetailRow label={copy.squadValue}>
                   {format(copy.valueFormat, {
-                    value: formatTenths(modal.manager.teamValue),
+                    value: formatTenths(
+                      getSquadValueTenths(
+                        modal.manager.teamValue,
+                        modal.manager.bank
+                      ) ?? modal.manager.teamValue
+                    ),
                   })}
+                  {typeof modal.manager.bank === "number"
+                    ? ` · ${format(copy.bankSublabel, {
+                        value: formatTenths(modal.manager.bank),
+                      })}`
+                    : ""}
                 </DetailRow>
               ) : null}
             </dl>
@@ -869,11 +880,17 @@ export function FplIdField({
                   dir="ltr"
                   className="mt-1 font-heading text-xl font-extrabold tabular-nums text-navy md:text-2xl"
                 >
-                  {typeof savedSummary.teamValue === "number"
-                    ? format(copy.valueFormat, {
-                        value: formatTenths(savedSummary.teamValue),
-                      })
-                    : dictionary.common.notAvailable}
+                  {(() => {
+                    const squadTenths = getSquadValueTenths(
+                      savedSummary.teamValue,
+                      savedSummary.bank
+                    );
+                    return squadTenths !== null
+                      ? format(copy.valueFormat, {
+                          value: formatTenths(squadTenths),
+                        })
+                      : dictionary.common.notAvailable;
+                  })()}
                 </dd>
                 {typeof savedSummary.bank === "number" ? (
                   <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
@@ -886,17 +903,17 @@ export function FplIdField({
             </dl>
           ) : null}
 
-          {/* Interactive 4-Chip Status Strip (Desktop Tooltip + Clean Mobile Tap Bar) */}
+          {/* Interactive 4-Chip Status Strip (Compact Horizontal on Mobile, Vertical Showcase on md+) */}
           {history?.chips && history.chips.length > 0 ? (
-            <div className="border-t border-border bg-slate-50/75 px-4 py-3.5 md:px-5">
-              <div className="mb-2.5 flex items-center justify-between gap-2">
+            <div className="border-t border-border bg-slate-50/75 px-3.5 py-3 md:px-5 md:py-3.5">
+              <div className="mb-2 flex items-center justify-between gap-2 md:mb-2.5">
                 <span className="text-xs font-bold tracking-wide text-navy">
                   {copy.chipsHeading}
                 </span>
               </div>
 
               <TooltipProvider delayDuration={120}>
-                <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-2.5">
                   {history.chips.map((chip) => {
                     const labels = chipLabel(chip.code, copy.chips);
                     const isUsed = chip.events.length > 0;
@@ -934,20 +951,28 @@ export function FplIdField({
                                 onSelectGw?.(lastEvent);
                               }}
                               className={cn(
-                                "flex min-h-11 cursor-pointer flex-col justify-between gap-2.5 rounded-xl p-3 text-start transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                                "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-start transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:flex-col md:items-stretch md:justify-between md:gap-2.5 md:p-3",
                                 isFocused
                                   ? "chip-tile-played-active shadow-xs"
                                   : "chip-tile-played"
                               )}
                             >
-                              <div className="flex w-full items-center justify-between gap-1.5">
+                              <Image
+                                src={getChipImageSrc(chip.code)}
+                                alt=""
+                                width={80}
+                                height={80}
+                                unoptimized
+                                className="size-7 shrink-0 object-contain md:hidden"
+                              />
+                              <div className="hidden w-full items-center justify-between gap-1.5 md:flex">
                                 <Image
                                   src={getChipImageSrc(chip.code)}
                                   alt=""
                                   width={80}
                                   height={80}
                                   unoptimized
-                                  className="size-9 shrink-0 object-contain md:size-10"
+                                  className="size-10 shrink-0 object-contain"
                                 />
                                 <span
                                   className={cn(
@@ -960,9 +985,21 @@ export function FplIdField({
                                   {format(copy.chipUsedGw, { gw: lastEvent })}
                                 </span>
                               </div>
-                              <span className="block text-xs leading-snug font-extrabold text-white md:text-sm">
-                                {labels.name}
-                              </span>
+                              <div className="min-w-0 flex-1 md:flex-none">
+                                <span className="block truncate text-xs leading-tight font-extrabold text-white md:text-sm md:leading-snug">
+                                  {labels.name}
+                                </span>
+                                <span
+                                  className={cn(
+                                    "text-chart-axis mt-0.5 inline-flex rounded-sm px-1.5 py-0.5 font-bold whitespace-nowrap tabular-nums md:hidden",
+                                    isFocused
+                                      ? "bg-gold text-navy"
+                                      : "bg-white/15 text-sky-bright"
+                                  )}
+                                >
+                                  {format(copy.chipUsedGw, { gw: lastEvent })}
+                                </span>
+                              </div>
                             </button>
                           ) : (
                             <button
@@ -974,28 +1011,41 @@ export function FplIdField({
                                 )
                               }
                               className={cn(
-                                "flex min-h-11 cursor-pointer flex-col justify-between gap-2.5 rounded-xl border p-3 text-start shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                                "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-start shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:flex-col md:items-stretch md:justify-between md:gap-2.5 md:p-3",
                                 selectedChip === chip.code
                                   ? "border-navy/40 bg-slate-50 ring-2 ring-navy/10"
                                   : "border-border bg-card hover:border-slate-300"
                               )}
                             >
-                              <div className="flex w-full items-center justify-between gap-1.5">
+                              <Image
+                                src={getChipImageSrc(chip.code)}
+                                alt=""
+                                width={80}
+                                height={80}
+                                unoptimized
+                                className="size-7 shrink-0 object-contain md:hidden"
+                              />
+                              <div className="hidden w-full items-center justify-between gap-1.5 md:flex">
                                 <Image
                                   src={getChipImageSrc(chip.code)}
                                   alt=""
                                   width={80}
                                   height={80}
                                   unoptimized
-                                  className="size-9 shrink-0 object-contain md:size-10"
+                                  className="size-10 shrink-0 object-contain"
                                 />
                                 <span className="shrink-0 rounded-md bg-pitch-soft px-2 py-0.5 text-xs font-bold whitespace-nowrap text-pitch-strong">
                                   {copy.chipAvailable}
                                 </span>
                               </div>
-                              <span className="block text-xs leading-snug font-extrabold text-navy md:text-sm">
-                                {labels.name}
-                              </span>
+                              <div className="min-w-0 flex-1 md:flex-none">
+                                <span className="block truncate text-xs leading-tight font-extrabold text-navy md:text-sm md:leading-snug">
+                                  {labels.name}
+                                </span>
+                                <span className="text-chart-axis mt-0.5 inline-flex rounded-sm bg-pitch-soft px-1.5 py-0.5 font-bold whitespace-nowrap text-pitch-strong md:hidden">
+                                  {copy.chipAvailable}
+                                </span>
+                              </div>
                             </button>
                           )}
                         </TooltipTrigger>
