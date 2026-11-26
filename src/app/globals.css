@@ -518,6 +518,11 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   line-height: 1.15;
 }
 
+.text-chip-gw {
+  font-size: 0.625rem;
+  line-height: 1.2;
+}
+
 /* ── Broadcast Stadium Surfaces (Gradient-Faded Zigzag + Subtle FPL Aura) ── */
 .bg-hero-arena {
   background-color: var(--color-navy);

@@ -976,7 +976,7 @@ export function FplIdField({
                                 />
                                 <span
                                   className={cn(
-                                    "shrink-0 rounded-md px-2 py-0.5 text-xs font-bold whitespace-nowrap tabular-nums",
+                                    "text-chart-axis shrink-0 rounded-sm px-1.5 py-0.5 font-bold whitespace-nowrap tabular-nums",
                                     isFocused
                                       ? "bg-gold text-navy"
                                       : "bg-white/15 text-sky-bright"
@@ -991,7 +991,7 @@ export function FplIdField({
                                 </span>
                                 <span
                                   className={cn(
-                                    "text-chart-axis mt-0.5 inline-flex rounded-sm px-1.5 py-0.5 font-bold whitespace-nowrap tabular-nums md:hidden",
+                                    "text-chip-gw mt-0.5 inline-flex rounded-xs px-1.5 py-px font-bold whitespace-nowrap tabular-nums md:hidden",
                                     isFocused
                                       ? "bg-gold text-navy"
                                       : "bg-white/15 text-sky-bright"
@@ -1034,7 +1034,7 @@ export function FplIdField({
                                   unoptimized
                                   className="size-10 shrink-0 object-contain"
                                 />
-                                <span className="shrink-0 rounded-md bg-pitch-soft px-2 py-0.5 text-xs font-bold whitespace-nowrap text-pitch-strong">
+                                <span className="text-chart-axis shrink-0 rounded-sm bg-pitch-soft px-1.5 py-0.5 font-bold whitespace-nowrap text-pitch-strong">
                                   {copy.chipAvailable}
                                 </span>
                               </div>
@@ -1042,7 +1042,7 @@ export function FplIdField({
                                 <span className="block truncate text-xs leading-tight font-extrabold text-navy md:text-sm md:leading-snug">
                                   {labels.name}
                                 </span>
-                                <span className="text-chart-axis mt-0.5 inline-flex rounded-sm bg-pitch-soft px-1.5 py-0.5 font-bold whitespace-nowrap text-pitch-strong md:hidden">
+                                <span className="text-chip-gw mt-0.5 inline-flex rounded-xs bg-pitch-soft px-1.5 py-px font-bold whitespace-nowrap text-pitch-strong md:hidden">
                                   {copy.chipAvailable}
                                 </span>
                               </div>
