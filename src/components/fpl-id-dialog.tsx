@@ -55,7 +55,7 @@ export function FplIdDialog({ className }: { className?: string }) {
           <div className="p-3.5 sm:p-4">
             <div
               dir="ltr"
-              className="flex flex-wrap items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-muted-foreground shadow-2xs"
+              className="text-chip-name flex flex-wrap items-center gap-0.5 rounded-lg border border-border bg-card px-3 py-2 font-mono break-all text-muted-foreground shadow-2xs"
             >
               <span>
                 {/* i18n-exempt: official FPL URL prefix */}

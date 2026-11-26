@@ -936,6 +936,12 @@ export const ar: Dictionary = {
       thisDeviceOnly: "هذا الجهاز فقط",
       otherDevicesCount: "مفتوح على {count} جهاز آخر",
       revokeOthersAction: "خروج من البقية",
+      revokeModalTitle: "تسجيل الخروج من الأجهزة الأخرى؟",
+      revokeModalBodyPassword:
+        "أكّد بكلمة المرور الحالية لإنهاء الجلسات على {count} جهاز آخر، مع بقاء هذا الجهاز متصلاً.",
+      revokeModalBodySocial:
+        "سيتم إنهاء الجلسات النشطة على {count} جهاز آخر، مع بقاء هذا الجهاز متصلاً.",
+      revokeConfirmAction: "تسجيل الخروج من البقية",
       revokedOthersToast: "تم تسجيل الخروج من جميع الأجهزة الأخرى.",
       deleteTrigger: "حذف الحساب نهائيًا",
       deleteTitle: "هل تريد حذف حسابك في DoctorFPL؟",

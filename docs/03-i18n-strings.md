@@ -905,6 +905,10 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `settings.security.thisDeviceOnly` | This device only | هذا الجهاز فقط |
 | `settings.security.otherDevicesCount` | {count} other active session(s) | مفتوح على {count} جهاز آخر |
 | `settings.security.revokeOthersAction` | Sign out others | خروج من البقية |
+| `settings.security.revokeModalTitle` | Sign out of other devices? | تسجيل الخروج من الأجهزة الأخرى؟ |
+| `settings.security.revokeModalBodyPassword` | Enter your current password to sign out {count} other active session(s). This device will stay signed in. | أكّد بكلمة المرور الحالية لإنهاء الجلسات على {count} جهاز آخر، مع بقاء هذا الجهاز متصلاً. |
+| `settings.security.revokeModalBodySocial` | This will sign out {count} other active session(s). Your current device will stay signed in. | سيتم إنهاء الجلسات النشطة على {count} جهاز آخر، مع بقاء هذا الجهاز متصلاً. |
+| `settings.security.revokeConfirmAction` | Sign out other devices | تسجيل الخروج من البقية |
 | `settings.security.revokedOthersToast` | Signed out of all other devices. | تم تسجيل الخروج من جميع الأجهزة الأخرى. |
 | `settings.security.deleteTrigger` | Delete account | حذف الحساب نهائيًا |
 | `settings.security.deleteTitle` | Delete your DoctorFPL account? | هل تريد حذف حسابك في DoctorFPL؟ |
@@ -980,4 +984,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_750 keys, generated from `src/i18n/dictionaries/en.ts`._
+_754 keys, generated from `src/i18n/dictionaries/en.ts`._

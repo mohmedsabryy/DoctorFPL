@@ -395,8 +395,8 @@ export function FplIdField({
               </div>
             ) : null}
 
-            <form onSubmit={onCheckDialog} className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <form onSubmit={onCheckDialog} className="flex min-w-0 flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <Label
                   htmlFor="dialog-fpl-id"
                   className="font-semibold text-navy"
@@ -407,7 +407,7 @@ export function FplIdField({
                   type="button"
                   aria-expanded={showDialogHelp}
                   onClick={() => setShowDialogHelp((prev) => !prev)}
-                  className="-mx-1.5 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-sky-strong transition-colors hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:mx-0 md:min-h-0 md:px-0"
+                  className="-mx-1.5 inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-sky-strong transition-colors hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:mx-0 md:min-h-0 md:px-0"
                 >
                   <HelpCircle aria-hidden="true" className="size-3.5 shrink-0" />
                   <span>{copy.howToFind}</span>
@@ -453,22 +453,26 @@ export function FplIdField({
               ) : null}
 
               {showDialogHelp ? (
-                <div className="flex flex-col gap-2 rounded-xl border border-border bg-slate-50 p-3 text-xs">
-                  <p
+                <div className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-slate-50 p-2.5 text-xs">
+                  <div
                     dir="ltr"
-                    className="overflow-x-auto rounded-lg border border-border bg-card px-2.5 py-1.5 font-mono text-muted-foreground"
+                    className="text-chip-name flex flex-wrap items-center gap-0.5 rounded-lg border border-border bg-card px-2.5 py-1.5 font-mono leading-relaxed break-all text-muted-foreground"
                   >
-                    {/* i18n-exempt: official FPL URL prefix */}
-                    fantasy.premierleague.com/entry/
+                    <span>
+                      {/* i18n-exempt: official FPL URL prefix */}
+                      fantasy.premierleague.com/entry/
+                    </span>
                     <span className="rounded-xs bg-pitch-soft px-1 font-bold text-pitch-strong">
                       {/* i18n-exempt: sample numeric FPL ID */}
                       1234567
                     </span>
-                    {/* i18n-exempt: official FPL URL path suffix */}
-                    /event/1
-                  </p>
-                  <p className="leading-relaxed text-muted-foreground">
-                    {copy.helpIntro} {copy.pasteTip}
+                    <span>
+                      {/* i18n-exempt: official FPL URL path suffix */}
+                      /event/1
+                    </span>
+                  </div>
+                  <p className="leading-snug text-muted-foreground">
+                    {copy.quickGuideBody} {copy.pasteTip}
                   </p>
                 </div>
               ) : null}

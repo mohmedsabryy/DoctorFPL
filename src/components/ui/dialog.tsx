@@ -78,7 +78,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed inset-0 z-50 m-auto grid h-fit max-h-[calc(100dvh-var(--dialog-inset))] w-full max-w-[calc(100%-var(--dialog-inset))] gap-4 overflow-y-auto rounded-lg border bg-card p-5 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg sm:p-6",
+          "fixed inset-0 z-50 m-auto grid h-fit max-h-[calc(100dvh-var(--dialog-inset))] w-full max-w-[calc(100%-var(--dialog-inset))] grid-cols-1 gap-4 overflow-x-hidden overflow-y-auto rounded-lg border bg-card p-5 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg sm:p-6 [&>*]:min-w-0",
           className
         )}
         {...props}
@@ -102,7 +102,10 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2 text-center sm:text-start", className)}
+      className={cn(
+        "flex flex-col gap-2 text-center max-sm:px-7 sm:pe-8 sm:text-start",
+        className
+      )}
       {...props}
     />
   )

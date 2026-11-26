@@ -955,6 +955,12 @@ export const en = {
       thisDeviceOnly: "This device only",
       otherDevicesCount: "{count} other active session(s)",
       revokeOthersAction: "Sign out others",
+      revokeModalTitle: "Sign out of other devices?",
+      revokeModalBodyPassword:
+        "Enter your current password to sign out {count} other active session(s). This device will stay signed in.",
+      revokeModalBodySocial:
+        "This will sign out {count} other active session(s). Your current device will stay signed in.",
+      revokeConfirmAction: "Sign out other devices",
       revokedOthersToast: "Signed out of all other devices.",
       deleteTrigger: "Delete account",
       deleteTitle: "Delete your DoctorFPL account?",

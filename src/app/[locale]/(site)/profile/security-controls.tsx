@@ -24,7 +24,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
-import { toastError, toastSuccess } from "@/lib/toast";
+import { toastSuccess } from "@/lib/toast";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -61,7 +61,10 @@ export function SecurityControls({
   const [sendingResetLink, setSendingResetLink] = useState(false);
   const [resetLinkSent, setResetLinkSent] = useState(false);
 
-  // Active sessions state
+  // Active sessions revocation modal state
+  const [revokeModalOpen, setRevokeModalOpen] = useState(false);
+  const [revokePassword, setRevokePassword] = useState("");
+  const [revokeError, setRevokeError] = useState<string | null>(null);
   const [revokingSessions, setRevokingSessions] = useState(false);
 
   // Delete account modal state
@@ -173,17 +176,35 @@ export function SecurityControls({
     setResetLinkSent(true);
   }
 
-  async function onRevokeOthers() {
-    if (revokingSessions) return;
-    setRevokingSessions(true);
-    const result = await revokeOtherSessionsAction();
-    setRevokingSessions(false);
+  function openRevokeModal() {
+    setRevokePassword("");
+    setRevokeError(null);
+    setRevokeModalOpen(true);
+  }
 
-    if (!result.ok) {
-      toastError("revoke-sessions", result.error);
+  async function onConfirmRevokeOthers(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (revokingSessions) return;
+    setRevokeError(null);
+
+    if (hasPassword && revokePassword.length === 0) {
+      setRevokeError(copy.wrongCurrentPassword);
       return;
     }
 
+    setRevokingSessions(true);
+    const result = await revokeOtherSessionsAction(
+      hasPassword ? revokePassword : undefined
+    );
+    setRevokingSessions(false);
+
+    if (!result.ok) {
+      setRevokeError(result.error);
+      return;
+    }
+
+    setRevokeModalOpen(false);
+    setRevokePassword("");
     toastSuccess("revoke-sessions", copy.revokedOthersToast);
     router.refresh();
   }
@@ -250,8 +271,7 @@ export function SecurityControls({
               type="button"
               variant="outline"
               size="sm"
-              loading={revokingSessions}
-              onClick={onRevokeOthers}
+              onClick={openRevokeModal}
               className="min-h-11 font-semibold md:min-h-10"
             >
               {copy.revokeOthersAction}
@@ -459,6 +479,92 @@ export function SecurityControls({
               </DialogFooter>
             </form>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Protected Sign Out Other Devices Pop-up Dialog */}
+      <Dialog
+        open={revokeModalOpen}
+        onOpenChange={(open) => {
+          if (!open && !revokingSessions) setRevokeModalOpen(false);
+        }}
+      >
+        <DialogContent
+          showCloseButton={!revokingSessions}
+          className="rounded-2xl sm:max-w-md"
+        >
+          <DialogHeader>
+            <DialogTitle className="font-sans text-lg font-bold text-navy">
+              {copy.revokeModalTitle}
+            </DialogTitle>
+            <DialogDescription>
+              {format(
+                hasPassword
+                  ? copy.revokeModalBodyPassword
+                  : copy.revokeModalBodySocial,
+                { count: otherSessionsCount }
+              )}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={onConfirmRevokeOthers}
+            className="flex flex-col gap-3.5"
+          >
+            {hasPassword ? (
+              <div className="flex flex-col gap-1.5">
+                <Label
+                  htmlFor="revoke-sessions-password"
+                  className="text-xs font-semibold text-navy sm:text-sm"
+                >
+                  {copy.currentPassword}
+                </Label>
+                <PasswordInput
+                  id="revoke-sessions-password"
+                  name="currentPassword"
+                  required
+                  autoComplete="current-password"
+                  placeholder={copy.currentPasswordPlaceholder}
+                  value={revokePassword}
+                  onChange={(event) => {
+                    setRevokePassword(event.target.value);
+                    setRevokeError(null);
+                  }}
+                  className="h-11 md:h-10"
+                />
+              </div>
+            ) : null}
+
+            {revokeError ? (
+              <p
+                role="alert"
+                className="rounded-lg border border-danger/35 bg-danger/8 px-3 py-2 text-xs font-semibold text-danger"
+              >
+                {revokeError}
+              </p>
+            ) : null}
+
+            <DialogFooter className="mt-1">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={revokingSessions}
+                className="min-h-11 sm:min-h-10"
+                onClick={() => setRevokeModalOpen(false)}
+              >
+                {dictionary.common.cancel}
+              </Button>
+              <Button
+                type="submit"
+                variant="default"
+                loading={revokingSessions}
+                disabled={hasPassword && revokePassword.length === 0}
+                className="min-h-11 sm:min-h-10"
+              >
+                {copy.revokeConfirmAction}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

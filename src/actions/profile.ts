@@ -127,13 +127,45 @@ export async function unlinkSocialAccountAction(
 
 /**
  * Signs out every active session belonging to the current user except the
- * browser session making this request.
+ * browser session making this request. When the account has a password,
+ * verifies the current password first so an unattended unlocked screen cannot
+ * kick out the owner's other devices.
  */
-export async function revokeOtherSessionsAction(): Promise<ProfileResult> {
+export async function revokeOtherSessionsAction(
+  password?: string
+): Promise<ProfileResult> {
   const locale = await actionLocale();
   const dictionary = getDictionary(locale);
   const session = await getSession();
   if (!session) return { ok: false, error: dictionary.errors.notSignedIn };
+
+  const secCopy = dictionary.settings.security;
+
+  const limit = await consumeRateLimit(`revoke-sessions:${session.user.id}`, {
+    window: 60,
+    max: 5,
+  });
+  if (!limit.allowed) {
+    return { ok: false, error: secCopy.rateLimited };
+  }
+
+  const credential = await prisma.account.findFirst({
+    where: { userId: session.user.id, providerId: "credential" },
+    select: { password: true },
+  });
+
+  if (credential?.password) {
+    if (!password) {
+      return { ok: false, error: secCopy.wrongCurrentPassword };
+    }
+    const valid = await verifyPassword({
+      password,
+      hash: credential.password,
+    });
+    if (!valid) {
+      return { ok: false, error: secCopy.wrongCurrentPassword };
+    }
+  }
 
   await prisma.session.deleteMany({
     where: {
