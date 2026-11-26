@@ -1,4 +1,12 @@
 import Link from "next/link";
+import {
+  CalendarCheck,
+  HeartPulse,
+  Sparkles,
+  Trophy,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import type { Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import {
@@ -10,11 +18,14 @@ import {
 } from "@/lib/players-query";
 import { cn } from "@/lib/utils";
 
-/**
- * Text tabs, not pills: a pill competes with the FDR squares, while an
- * underlined text tab keeps the row quiet and editorial. The active tab is
- * navy with a 2px sky rule; the rest are muted until hover.
- */
+const PRESET_ICONS: Record<PlayersPreset, LucideIcon> = {
+  all: Users,
+  "top-scorers": Trophy,
+  "best-fixtures": CalendarCheck,
+  differentials: Sparkles,
+  injured: HeartPulse,
+};
+
 export function PresetLinks({
   locale,
   query,
@@ -36,11 +47,12 @@ export function PresetLinks({
   return (
     <nav
       aria-label={copy.presets.label}
-      className={cn("border-b border-border", className)}
+      className={cn("overflow-x-auto", className)}
     >
-      <ul className="flex items-center gap-6 overflow-x-auto">
+      <ul className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card p-1 shadow-2xs">
         {PLAYERS_PRESETS.map((preset) => {
           const active = query.preset === preset;
+          const Icon = PRESET_ICONS[preset];
 
           return (
             <li key={preset} className="shrink-0">
@@ -48,11 +60,19 @@ export function PresetLinks({
                 href={playersHref(locale, presetQuery(query, preset))}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative inline-flex h-10 items-center whitespace-nowrap px-0.5 text-sm font-medium text-muted-foreground transition-colors hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-                  active &&
-                    "font-semibold text-navy after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-sky after:content-['']"
+                  "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-sm font-bold transition-all focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none lg:min-h-9",
+                  active
+                    ? "bg-navy text-white shadow-xs"
+                    : "text-muted-foreground hover:bg-muted hover:text-navy"
                 )}
               >
+                <Icon
+                  aria-hidden="true"
+                  className={cn(
+                    "size-3.5 shrink-0",
+                    active ? "text-pitch" : "text-muted-foreground"
+                  )}
+                />
                 {labels[preset]}
               </Link>
             </li>

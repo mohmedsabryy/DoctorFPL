@@ -75,11 +75,6 @@ const EXCLUSIONS: Array<{ match: RegExp; reason: string }> = [
     reason:
       "the internal component gallery — noindex, unlinked, never shipped to a user",
   },
-  {
-    match: /^components\/fixture-difficulty-preview\.tsx$/,
-    reason:
-      "the Phase 2 fixture table — built ahead of its data source and rendered by no page yet; this scan reaches it the moment one does",
-  },
 ];
 
 const ATTRS = ["aria-label", "title", "alt", "placeholder"];

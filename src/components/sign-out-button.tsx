@@ -51,12 +51,16 @@ export function SignOutConfirmContent({
       </DialogHeader>
       <DialogFooter className="max-sm:flex-row">
         <DialogClose asChild>
-          <Button type="button" variant="outline" className="max-sm:flex-1">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 sm:min-h-10 max-sm:flex-1"
+          >
             {cancelLabel}
           </Button>
         </DialogClose>
         <form action={signOutAction} className="max-sm:flex-1">
-          <Button type="submit" className="max-sm:w-full">
+          <Button type="submit" className="min-h-11 sm:min-h-10 max-sm:w-full">
             {confirmLabel}
           </Button>
         </form>

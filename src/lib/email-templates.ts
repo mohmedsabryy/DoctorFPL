@@ -7,9 +7,8 @@ export type RenderedEmail = {
 };
 
 /**
- * Every interpolated value passes through here. A display name is user input,
- * so a name like `<img src=x onerror=...>` must reach the email as text, never
- * as markup.
+ * Every interpolated value passes through here so user input always lands as
+ * text rather than markup.
  */
 export function escapeHtml(value: string): string {
   return value
@@ -24,11 +23,11 @@ export function resolveLocale(value: unknown): EmailLocale {
   return value === "AR" ? "AR" : "EN";
 }
 
-const NAVY = "#0B1E42";
-const SKY = "#0369A1"; // sky-strong: plain #0EA5E9 fails AA on white (2.77:1)
+const NAVY = "#07132B";
+const SKY = "#0077B6";
 const MUTED = "#5A6478";
 const BORDER = "#E2E5EB";
-const PAGE_BG = "#F5F6F8";
+const PAGE_BG = "#F4F7FB";
 
 function layout({
   locale,
@@ -113,18 +112,18 @@ export function passwordResetEmail({
 
   if (locale === "AR") {
     return {
-      subject: "إعادة تعيين كلمة المرور — DoctorFPL",
+      subject: "استعادة كلمة مرورك — DoctorFPL",
       html: layout({
         locale,
-        heading: "إعادة تعيين كلمة المرور",
-        body: `<p style="margin:0 0 10px 0;">مرحبًا ${safeName}،</p><p style="margin:0;">وصلنا طلب لإعادة تعيين كلمة المرور لحسابك في DoctorFPL. اضغط على الزر أدناه لاختيار كلمة مرور جديدة. الرابط صالح لمدة ساعة واحدة.</p>`,
+        heading: "اختر كلمة مرور جديدة",
+        body: `<p style="margin:0 0 10px 0;">أهلًا ${safeName}،</p><p style="margin:0;">وصلنا طلب لتغيير كلمة المرور الخاصة بحسابك في DoctorFPL. اضغط على الزر بالأسفل لاختيار كلمة مرور جديدة (الرابط صالح لمدة ساعة واحدة).</p>`,
         ctaLabel: "تعيين كلمة مرور جديدة",
         url,
-        fallbackLabel: "إذا لم يعمل الزر، انسخ هذا الرابط والصقه في المتصفح:",
+        fallbackLabel: "إذا لم يعمل الزر، انسخ الرابط التالي وافتحه في المتصفح:",
         footer:
-          "إذا لم تطلب إعادة التعيين، يمكنك تجاهل هذه الرسالة — لن يتغير شيء في حسابك.",
+          "إذا لم تطلب تغيير كلمة المرور، تجاهل هذه الرسالة وسيبقى حسابك آمنًا كما هو.",
       }),
-      text: `مرحبًا ${name},\n\nلإعادة تعيين كلمة المرور، افتح هذا الرابط:\n${url}\n\nإذا لم تطلب ذلك، تجاهل هذه الرسالة.\n\nDoctorFPL`,
+      text: `أهلًا ${name},\n\nلتعيين كلمة مرور جديدة لحسابك في DoctorFPL، افتح هذا الرابط:\n${url}\n\nإذا لم تطلب ذلك، تجاهل هذه الرسالة.\n\nDoctorFPL`,
     };
   }
 
@@ -133,12 +132,12 @@ export function passwordResetEmail({
     html: layout({
       locale,
       heading: "Reset your password",
-      body: `<p style="margin:0 0 10px 0;">Hi ${safeName},</p><p style="margin:0;">We received a request to reset the password for your DoctorFPL account. Use the button below to choose a new one. The link is valid for one hour.</p>`,
-      ctaLabel: "Choose a new password",
+      body: `<p style="margin:0 0 10px 0;">Hi ${safeName},</p><p style="margin:0;">We received a request to reset the password for your DoctorFPL account. Click below to pick a new one — this link stays active for one hour.</p>`,
+      ctaLabel: "Pick a new password",
       url,
       fallbackLabel: "If the button doesn't work, copy and paste this link into your browser:",
       footer:
-        "If you didn't request this, you can ignore this email — nothing will change on your account.",
+        "Didn't ask for this? You can safely ignore this email — your account hasn't changed.",
     }),
     text: `Hi ${name},\n\nReset your password by opening this link:\n${url}\n\nIf you didn't request this, ignore this email.\n\nDoctorFPL`,
   };
@@ -157,31 +156,31 @@ export function verifyEmailAddress({
 
   if (locale === "AR") {
     return {
-      subject: "تأكيد بريدك الإلكتروني — DoctorFPL",
+      subject: "أكّد بريدك الإلكتروني — DoctorFPL",
       html: layout({
         locale,
         heading: "تأكيد بريدك الإلكتروني",
-        body: `<p style="margin:0 0 10px 0;">مرحبًا ${safeName}،</p><p style="margin:0;">اضغط على الزر أدناه لتأكيد بريدك الإلكتروني. تأكيد البريد يحمي حسابك ويسهّل استعادته إذا نسيت كلمة المرور.</p>`,
+        body: `<p style="margin:0 0 10px 0;">أهلًا بك يا ${safeName} في DoctorFPL!</p><p style="margin:0;">اضغط على الزر بالأسفل لتأكيد بريدك الإلكتروني وحماية حسابك وتسهيل استعادته في أي وقت.</p>`,
         ctaLabel: "تأكيد البريد الإلكتروني",
         url,
-        fallbackLabel: "إذا لم يعمل الزر، انسخ هذا الرابط والصقه في المتصفح:",
-        footer: "لم تقم بإنشاء حساب؟ تجاهل هذه الرسالة.",
+        fallbackLabel: "إذا لم يعمل الزر، انسخ الرابط التالي وافتحه في المتصفح:",
+        footer: "لم تنشئ حسابًا؟ يمكنك تجاهل هذه الرسالة بكل بساطة.",
       }),
-      text: `مرحبًا ${name},\n\nلتأكيد بريدك الإلكتروني، افتح هذا الرابط:\n${url}\n\nDoctorFPL`,
+      text: `أهلًا ${name},\n\nلتأكيد بريدك الإلكتروني في DoctorFPL، افتح هذا الرابط:\n${url}\n\nDoctorFPL`,
     };
   }
 
   return {
-    subject: "Confirm your email address — DoctorFPL",
+    subject: "Confirm your DoctorFPL email",
     html: layout({
       locale,
       heading: "Confirm your email address",
-      body: `<p style="margin:0 0 10px 0;">Hi ${safeName},</p><p style="margin:0;">Click the button below to confirm your email address. Confirming it protects your account and makes it recoverable if you ever forget your password.</p>`,
-      ctaLabel: "Confirm my email",
+      body: `<p style="margin:0 0 10px 0;">Welcome to DoctorFPL, ${safeName}!</p><p style="margin:0;">Tap below to confirm your email so your account stays protected and easy to recover anytime.</p>`,
+      ctaLabel: "Confirm email",
       url,
       fallbackLabel: "If the button doesn't work, copy and paste this link into your browser:",
-      footer: "Didn't create an account? You can ignore this email.",
+      footer: "Didn't sign up? You can safely ignore this email.",
     }),
-    text: `Hi ${name},\n\nConfirm your email address by opening this link:\n${url}\n\nDoctorFPL`,
+    text: `Welcome ${name},\n\nConfirm your email by opening this link:\n${url}\n\nDoctorFPL`,
   };
 }

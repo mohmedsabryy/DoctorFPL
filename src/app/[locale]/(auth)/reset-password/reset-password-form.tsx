@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { usePathname } from "next/navigation";
@@ -19,8 +20,6 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  // Same pathname read as the other client forms: no server parent passes the
-  // locale down, and the dictionary is plain data, so importing it is safe.
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
   const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
@@ -46,7 +45,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
     setPending(false);
 
     if (resetError) {
-      setError(copy.invalidToken);
+      setError(
+        resetError.status === 429 ? copy.rateLimited : copy.invalidToken
+      );
       return;
     }
 
@@ -56,23 +57,37 @@ export function ResetPasswordForm({ token }: { token: string }) {
   if (done) {
     return (
       <div className="flex flex-col gap-5">
-        <p
+        <div
           role="status"
-          className="rounded-md border border-border bg-muted px-4 py-3 text-sm text-navy"
+          className="flex items-start gap-3 rounded-2xl border border-pitch-strong/25 bg-pitch-soft/60 p-4"
         >
-          {copy.doneBody}
-        </p>
-        <Button asChild size="lg" className="h-12 w-full font-semibold shadow-sm">
-          <Link href={localePath(locale, "/signin")}>{copy.doneAction}</Link>
+          <CheckCircle2
+            aria-hidden="true"
+            className="mt-0.5 size-5 shrink-0 text-pitch-strong"
+          />
+          <p className="text-sm font-medium leading-relaxed text-navy">
+            {copy.doneBody}
+          </p>
+        </div>
+        <Button asChild size="lg" className="group w-full">
+          <Link href={localePath(locale, "/signin")}>
+            <span>{copy.doneAction}</span>
+            <ArrowRight
+              aria-hidden="true"
+              className="size-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+            />
+          </Link>
         </Button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="reset-password">{copy.password}</Label>
+    <form onSubmit={onSubmit} className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="reset-password" className="text-xs font-medium text-slate-700 sm:text-sm">
+          {copy.password}
+        </Label>
         <PasswordInput
           id="reset-password"
           name="password"
@@ -85,8 +100,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
         />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="reset-confirm">{copy.confirmPassword}</Label>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="reset-confirm" className="text-xs font-medium text-slate-700 sm:text-sm">
+          {copy.confirmPassword}
+        </Label>
         <PasswordInput
           id="reset-confirm"
           name="confirm"
@@ -97,17 +114,15 @@ export function ResetPasswordForm({ token }: { token: string }) {
           value={confirmation}
           onChange={(event) => setConfirmation(event.target.value)}
         />
-        {/* Shown as soon as the two fields differ, so the rule is stated
-            before the browser has to say it. */}
         {mismatch ? (
-          <p className="text-xs text-danger">{copy.mismatch}</p>
+          <p className="text-xs font-semibold text-danger">{copy.mismatch}</p>
         ) : null}
       </div>
 
       {error ? (
         <p
           role="alert"
-          className="rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger"
+          className="rounded-lg border border-danger/35 bg-danger/8 px-3.5 py-2.5 text-xs font-medium text-danger sm:text-sm"
         >
           {error}
         </p>
@@ -115,11 +130,15 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
       <Button
         type="submit"
-        size="lg"
+        size="default"
         loading={pending}
-        className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
+        className="group mt-1 h-10 w-full rounded-lg text-sm font-semibold"
       >
-        {copy.submit}
+        <span>{copy.submit}</span>
+        <ArrowRight
+          aria-hidden="true"
+          className="size-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+        />
       </Button>
     </form>
   );

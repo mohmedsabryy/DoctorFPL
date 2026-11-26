@@ -1,44 +1,140 @@
+import Link from "next/link";
+import {
+  DoctorFplLogoMark,
+  DoctorFplWordmark,
+} from "@/components/brand-icons";
 import { Container } from "@/components/container";
-import type { Locale } from "@/i18n/config";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { localePath, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 
 /**
- * Site footer — one quiet legal line.
+ * Sports Media Footer.
  *
- * The non-affiliation disclaimer is a legal requirement (AdSense and Premier
- * League trademark risk), so it appears on EVERY page including the auth routes,
- * where it must not compete with a focused form.
- *
- * Layout:
- * - Desktop: a single centred row. `justify-between` was wrong here — two short
- *   strings stretched across a 1152px container manufacture a void between them.
- * - Mobile: stacked and centred.
- * - `flex-wrap` is what makes longer text safe: Arabic legal copy runs
- *   materially longer than English, and when the pair no longer fits one line
- *   both items wrap into two centred lines with no structural change. A grid
- *   would force a column split that Arabic length would break.
- * - Nothing sets truncate/overflow-hidden/fixed heights, so no text can clip.
- *
- * Bottom padding is 48px on mobile so a floating bottom overlay (today the
- * Next.js dev badge, later the mobile ad anchor and consent banner) does not sit
- * on top of the text. `env(safe-area-inset-bottom)` is deliberately NOT used:
- * the viewport does not set `viewport-fit=cover`, so iOS already keeps the
- * layout inside the safe area. Add the inset at the moment we opt into
- * `viewport-fit=cover` for a full-bleed layout.
- *
- * Still no privacy-policy or consent-settings link: those pages belong to the
- * launch-hardening work, and linking to a route that does not exist would be
- * worse than omitting it.
+ * Full stadium-dark footer on main site routes, and a focused non-distracting
+ * legal bar when `minimal` is requested on auth screens (if ever needed;
+ * SiteShell passes variant down).
  */
-export function SiteFooter({ locale }: { locale: Locale }) {
+export function SiteFooter({
+  locale,
+  variant = "full",
+}: {
+  locale: Locale;
+  variant?: "full" | "minimal";
+}) {
   const dictionary = getDictionary(locale);
+  const copy = dictionary.footer;
+  const nav = dictionary.nav;
   const year = new Date().getFullYear();
 
+  if (variant === "minimal") {
+    return (
+      <footer className="border-t border-border bg-card">
+        <Container className="flex flex-col items-center gap-2 py-5 text-center text-xs text-muted-foreground md:flex-row md:flex-wrap md:justify-between">
+          <p>{copy.disclaimer}</p>
+          <p>{copy.copyright.replace("{year}", String(year))}</p>
+        </Container>
+      </footer>
+    );
+  }
+
   return (
-    <footer className="border-t border-border bg-background">
-      <Container className="flex flex-col items-center gap-2 pt-6 pb-12 text-center text-xs text-muted-foreground md:flex-row md:flex-wrap md:justify-center md:gap-x-6 md:pb-6">
-        <p>{dictionary.footer.disclaimer}</p>
-        <p>{dictionary.footer.copyright.replace("{year}", String(year))}</p>
+    <footer className="mt-auto border-t border-white/10 bg-navy-deep text-white">
+      <div aria-hidden="true" className="bg-header-strip h-0.5 w-full opacity-80" />
+      <Container className="py-10 md:py-12">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
+          <div className="md:col-span-6">
+            <Link
+              href={localePath(locale, "/")}
+              aria-label={dictionary.common.siteName}
+              className="inline-flex items-center gap-2.5 rounded-md focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+            >
+              <DoctorFplLogoMark className="size-9 shrink-0" />
+              <DoctorFplWordmark tone="light" />
+            </Link>
+            <p className="mt-3.5 max-w-md text-sm leading-relaxed text-white/70">
+              {copy.tagline}
+            </p>
+            <div className="mt-5">
+              <LanguageSwitcher
+                locale={locale}
+                label={dictionary.common.language}
+              />
+            </div>
+          </div>
+
+          <div className="md:col-span-3">
+            <h2 className="font-heading text-sm font-extrabold tracking-wider text-pitch uppercase">
+              {copy.exploreHeading}
+            </h2>
+            <ul className="mt-3.5 flex flex-col gap-2.5 text-sm text-white/80">
+              <li>
+                <Link
+                  href={localePath(locale, "/")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {copy.homeLink}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href={localePath(locale, "/fixtures")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {nav.fixtures}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href={localePath(locale, "/players")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {nav.players}
+                </Link>
+              </li>
+              <li className="text-white/45">{copy.fdrSoon}</li>
+            </ul>
+          </div>
+
+          <div className="md:col-span-3">
+            <h2 className="font-heading text-sm font-extrabold tracking-wider text-sky-bright uppercase">
+              {copy.accountHeading}
+            </h2>
+            <ul className="mt-3.5 flex flex-col gap-2.5 text-sm text-white/80">
+              <li>
+                <Link
+                  href={localePath(locale, "/profile")}
+                  className="transition-colors hover:text-sky-bright focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {nav.profile}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href={localePath(locale, "/signin")}
+                  className="transition-colors hover:text-sky-bright focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {nav.signIn}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href={localePath(locale, "/signup")}
+                  className="transition-colors hover:text-sky-bright focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {nav.signUp}
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 pb-8 text-center text-xs text-white/60 md:flex-row md:pb-0 md:text-start">
+          <p>{copy.disclaimer}</p>
+          <p className="shrink-0 font-medium text-white/75">
+            {copy.copyright.replace("{year}", String(year))}
+          </p>
+        </div>
       </Container>
     </footer>
   );

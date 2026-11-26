@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { redirect } from "next/navigation";
+import { AuthArena } from "@/components/auth-arena";
+import { SocialButtons } from "@/components/social-buttons";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { redirect } from "next/navigation";
-import { SocialButtons } from "@/components/social-buttons";
+import { sanitizeNextPath } from "@/lib/safe-next";
 import { getSession } from "@/lib/session";
 import { SignInForm } from "./signin-form";
-import { Card } from "@/components/ui/card";
 
 export async function generateMetadata({
   params,
@@ -20,46 +20,32 @@ export async function generateMetadata({
 
 export default async function SignInPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ next?: string | string[] }>;
 }) {
-  const { locale: raw } = await params;
+  const [{ locale: raw }, query] = await Promise.all([params, searchParams]);
   const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
-  if (await getSession()) redirect(localePath(locale, "/"));
+  const rawNext = Array.isArray(query.next) ? query.next[0] : query.next;
+  const nextPath = sanitizeNextPath(rawNext);
+
+  if (await getSession()) {
+    redirect(localePath(locale, nextPath ?? "/"));
+  }
 
   const copy = getDictionary(locale).auth.signIn;
 
   return (
-    // `m-auto` centres the card in whatever height the shell has left, and
-    // degrades safely: when the form is taller than the viewport the auto
-    // margins collapse and the top stays reachable (align-items:center would
-    // clip it).
-    <div className="m-auto w-full px-4 py-8 md:px-6 md:py-12">
-      <div className="mx-auto w-full max-w-[var(--auth-card-width)]">
-        <Card>
-          <div className="flex flex-col gap-3 text-center">
-            <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
-              {copy.heading}
-            </h1>
-            <p className="text-sm text-muted-foreground">{copy.subtitle}</p>
-          </div>
-
-          <div className="mt-6 flex flex-col gap-6">
-            <SocialButtons callbackURL="/" />
-            <SignInForm />
-          </div>
-        </Card>
-
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          {copy.noAccount}{" "}
-          <Link
-            href={localePath(locale, "/signup")}
-            className="font-medium text-sky-strong underline underline-offset-4"
-          >
-            {copy.createAccount}
-          </Link>
-        </p>
-      </div>
-    </div>
+    <AuthArena
+      locale={locale}
+      mode="signin"
+      nextPath={nextPath}
+      heading={copy.heading}
+      subtitle={copy.subtitle}
+    >
+      <SocialButtons callbackURL={localePath(locale, nextPath ?? "/")} />
+      <SignInForm nextPath={nextPath} />
+    </AuthArena>
   );
 }

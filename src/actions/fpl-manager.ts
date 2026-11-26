@@ -2,11 +2,28 @@
 
 import { revalidatePath } from "next/cache";
 import { getDictionary } from "@/i18n/dictionaries";
-import { verifyManager, type FplManagerResult } from "@/lib/fpl-manager";
+import { getFavouriteClub } from "@/lib/favourite-club";
+import type { FplManagerSummary } from "@/lib/fpl-api";
+import {
+  loadManagerHistory,
+  refreshManager,
+  verifyManager,
+  type FplManagerResult,
+} from "@/lib/fpl-manager";
 import { prisma } from "@/lib/prisma";
+import type { FavouriteClubInfo, FplManagerHistory } from "@/lib/profile";
 import { actionLocale, getSession } from "@/lib/session";
 
 export type { FplManagerResult };
+
+export type FplManagerWithClubResult =
+  | {
+      ok: true;
+      manager: FplManagerSummary;
+      favouriteClub: FavouriteClubInfo | null;
+      history: FplManagerHistory | null;
+    }
+  | { ok: false; error: string };
 
 /**
  * Every action resolves the locale first so failures arrive in the language the
@@ -18,13 +35,26 @@ export type { FplManagerResult };
 /** Read-only lookup, used to fill the confirmation dialog. Writes nothing. */
 export async function previewFplManagerAction(
   managerId: number
-): Promise<FplManagerResult> {
+): Promise<FplManagerWithClubResult> {
   const locale = await actionLocale();
   const dictionary = getDictionary(locale);
   const session = await getSession();
   if (!session) return { ok: false, error: dictionary.settings.fplId.noSession };
 
-  return verifyManager(session.user.id, managerId, dictionary.settings.fplId);
+  const verified = await verifyManager(
+    session.user.id,
+    managerId,
+    dictionary.settings.fplId
+  );
+  if (!verified.ok) return verified;
+
+  const favouriteClub = await getFavouriteClub(verified.manager.favouriteTeamId);
+  return {
+    ok: true,
+    manager: verified.manager,
+    favouriteClub,
+    history: null,
+  };
 }
 
 /**
@@ -36,7 +66,7 @@ export async function previewFplManagerAction(
  */
 export async function linkFplManagerAction(
   managerId: number
-): Promise<FplManagerResult> {
+): Promise<FplManagerWithClubResult> {
   const locale = await actionLocale();
   const dictionary = getDictionary(locale);
   const session = await getSession();
@@ -56,8 +86,42 @@ export async function linkFplManagerAction(
     data: { fplManagerId: managerId },
   });
 
+  const [favouriteClub, history] = await Promise.all([
+    getFavouriteClub(verified.manager.favouriteTeamId),
+    loadManagerHistory(managerId, false),
+  ]);
   revalidatePath("/", "layout");
-  return verified;
+  return { ok: true, manager: verified.manager, favouriteClub, history };
+}
+
+/** Forces a live FPL refresh for the user's currently linked manager ID. */
+export async function refreshFplManagerAction(): Promise<FplManagerWithClubResult> {
+  const locale = await actionLocale();
+  const dictionary = getDictionary(locale);
+  const session = await getSession();
+  if (!session) return { ok: false, error: dictionary.settings.fplId.noSession };
+
+  const row = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { fplManagerId: true },
+  });
+  if (!row?.fplManagerId) {
+    return { ok: false, error: dictionary.settings.fplId.invalidId };
+  }
+
+  const refreshed = await refreshManager(
+    session.user.id,
+    row.fplManagerId,
+    dictionary.settings.fplId
+  );
+  if (!refreshed.ok) return refreshed;
+
+  const [favouriteClub, history] = await Promise.all([
+    getFavouriteClub(refreshed.manager.favouriteTeamId),
+    loadManagerHistory(row.fplManagerId, true),
+  ]);
+  revalidatePath("/", "layout");
+  return { ok: true, manager: refreshed.manager, favouriteClub, history };
 }
 
 export async function unlinkFplManagerAction(): Promise<

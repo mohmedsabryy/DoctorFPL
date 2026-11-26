@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowLeft, Link2Off, LockKeyhole } from "lucide-react";
+import { AuthArena } from "@/components/auth-arena";
+import { Button } from "@/components/ui/button";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { ResetPasswordForm } from "./reset-password-form";
-import { Card } from "@/components/ui/card";
 
 export async function generateMetadata({
   params,
@@ -26,53 +28,44 @@ export default async function ResetPasswordPage({
   const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
   const copy = getDictionary(locale).auth.resetPassword;
 
-  // Only the presence of the token is inspected. Query values are never
-  // rendered as markup.
   const token = typeof query.token === "string" ? query.token : "";
 
   return (
-    <div className="m-auto w-full px-4 py-8 md:px-6 md:py-12">
-      <div className="mx-auto w-full max-w-[var(--auth-card-width)]">
-        <Card>
-          {token ? (
-            <div className="flex flex-col gap-3 text-center">
-              <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
-                {copy.heading}
-              </h1>
-              <p className="text-sm text-muted-foreground">{copy.subtitle}</p>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3 text-center">
-              <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
-                {copy.invalidHeading}
-              </h1>
-              <p className="text-sm text-muted-foreground">{copy.invalidBody}</p>
-            </div>
-          )}
-
-          <div className="mt-6">
-            {token ? (
-              <ResetPasswordForm token={token} />
-            ) : (
-              <Link
-                href={localePath(locale, "/forgot-password")}
-                className="font-medium text-sky-strong underline underline-offset-4"
-              >
-                {copy.requestNew}
-              </Link>
-            )}
-          </div>
-        </Card>
-
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          <Link
-            href={localePath(locale, "/signin")}
-            className="font-medium text-sky-strong underline underline-offset-4"
-          >
-            {copy.backToSignIn}
+    <AuthArena
+      locale={locale}
+      mode="security"
+      heading={token ? copy.heading : copy.invalidHeading}
+      subtitle={token ? copy.subtitle : copy.invalidBody}
+      statusIcon={
+        token ? (
+          <span className="inline-flex size-10 items-center justify-center rounded-xl border border-pitch-strong/25 bg-pitch-soft text-pitch-strong">
+            <LockKeyhole aria-hidden="true" className="size-5" />
+          </span>
+        ) : (
+          <span className="inline-flex size-10 items-center justify-center rounded-xl border border-danger/30 bg-danger/10 text-danger">
+            <Link2Off aria-hidden="true" className="size-5" />
+          </span>
+        )
+      }
+      footer={
+        <Link
+          href={localePath(locale, "/signin")}
+          className="inline-flex items-center gap-1.5 font-bold text-sky-strong underline underline-offset-4 hover:text-navy"
+        >
+          <ArrowLeft aria-hidden="true" className="size-3.5 rtl:rotate-180" />
+          {copy.backToSignIn}
+        </Link>
+      }
+    >
+      {token ? (
+        <ResetPasswordForm token={token} />
+      ) : (
+        <Button asChild size="lg" className="w-full">
+          <Link href={localePath(locale, "/forgot-password")}>
+            {copy.requestNew}
           </Link>
-        </p>
-      </div>
-    </div>
+        </Button>
+      )}
+    </AuthArena>
   );
 }

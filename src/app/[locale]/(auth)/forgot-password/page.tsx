@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowLeft, KeyRound } from "lucide-react";
+import { AuthArena } from "@/components/auth-arena";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { ForgotPasswordForm } from "./forgot-password-form";
-import { Card } from "@/components/ui/card";
 
 export async function generateMetadata({
   params,
@@ -25,31 +26,33 @@ export default async function ForgotPasswordPage({
   const copy = getDictionary(locale).auth.forgotPassword;
 
   return (
-    <div className="m-auto w-full px-4 py-8 md:px-6 md:py-12">
-      <div className="mx-auto w-full max-w-[var(--auth-card-width)]">
-        <Card>
-          <div className="flex flex-col gap-3 text-center">
-            <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
-              {copy.heading}
-            </h1>
-            <p className="text-sm text-muted-foreground">{copy.subtitle}</p>
-          </div>
-
-          <div className="mt-6">
-            <ForgotPasswordForm />
-          </div>
-        </Card>
-
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          {copy.remembered}{" "}
+    <AuthArena
+      locale={locale}
+      mode="security"
+      heading={copy.heading}
+      subtitle={copy.subtitle}
+      statusIcon={
+        <span className="inline-flex size-10 items-center justify-center rounded-xl border border-sky-strong/20 bg-sky/10 text-sky-strong">
+          <KeyRound aria-hidden="true" className="size-5" />
+        </span>
+      }
+      footer={
+        <p className="inline-flex flex-wrap items-center justify-center gap-1.5">
+          <span>{copy.remembered}</span>
           <Link
             href={localePath(locale, "/signin")}
-            className="font-medium text-sky-strong underline underline-offset-4"
+            className="inline-flex items-center gap-1 font-bold text-sky-strong underline underline-offset-4 hover:text-navy"
           >
+            <ArrowLeft
+              aria-hidden="true"
+              className="size-3.5 rtl:rotate-180"
+            />
             {copy.backToSignIn}
           </Link>
         </p>
-      </div>
-    </div>
+      }
+    >
+      <ForgotPasswordForm />
+    </AuthArena>
   );
 }

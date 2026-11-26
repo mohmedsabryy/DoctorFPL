@@ -227,11 +227,22 @@ export function FixturesBoard({
   return (
     <div className="flex flex-col gap-6">
       {groups.map((group) => (
-        <section key={group.key} className="flex flex-col gap-2">
-          <h2 className="rounded-md bg-sky px-3 py-1.5 font-heading text-sm font-bold tracking-wide text-white">
-            {group.label}
-          </h2>
-          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        <section
+          key={group.key}
+          className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+        >
+          <div className="bg-pitch-card flex items-center justify-between gap-3 border-s-4 border-pitch px-4 py-3 text-white md:px-6">
+            <h2 className="font-heading text-base font-extrabold tracking-wide text-white">
+              {group.label}
+            </h2>
+            <span
+              dir="ltr"
+              className="rounded-full border border-pitch/35 bg-pitch/15 px-2.5 py-0.5 font-heading text-xs font-extrabold tabular-nums text-pitch"
+            >
+              {group.fixtures.length}
+            </span>
+          </div>
+          <ul className="divide-y divide-border">
             {group.fixtures.map((fixture) => {
               const isOpen = expanded.includes(fixture.id);
               return (

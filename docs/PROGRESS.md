@@ -1,0 +1,105 @@
+# DoctorFPL — Project Progress & Continuity Log
+
+> **Last Updated:** 2026-11-26
+> **Purpose:** Single source of truth for cross-conversation continuity. Any new session must read this file first before continuing work, and update it whenever a page or milestone is completed and approved.
+
+---
+
+## 1. Platform Overview & Stack
+- **Product:** **DoctorFPL (دكتور فانتازي)** — bilingual (`ar` RTL / `en` LTR) Fantasy Premier League platform.
+- **Stack:** Next.js 15 App Router, React 19, Tailwind CSS v4, Prisma + Neon PostgreSQL (`ep-proud-darkness-bdzl764d`, synced with live **2026/27 Premier League** season data), Upstash Redis, Better Auth (`Google`, `Facebook`, `Email + Password`).
+- **Installed Design Skills:** `premier-football-ui`, `ui-ux-pro-max`, `ui-styling` (under `.agents/skills/`), plus always-on rule `.agents/rules/ui-craft-standards.md`.
+
+---
+
+## 2. Completed & Approved Work
+
+### A. Infrastructure & Live 2026/27 FPL Sync
+- Migrated database to Neon (`ep-proud-darkness-bdzl764d`) in `.env`, ran all Prisma migrations, and synced 2026/27 PL teams, positions, gameweeks, players, and fixtures.
+- Fixed official FPL CDN portrait segment in `src/lib/player-image.ts` (`110` -> `110x140`, resolving prior HTTP `403` errors so high-res player cutouts load cleanly).
+
+### B. Design System v2.0 (`Electric Pitch Broadcast`) & Typography
+- Defined tokens & surfaces in `src/app/globals.css`:
+  - Royal Broadcast Navy (`--color-navy-deep: #081634`, `--color-navy: #0C1E44`, `--color-navy-light: #142E63`, `--color-navy-surface: #1C3D80`) + subtle FPL Violet accent (`--color-fpl-violet: #6D5DFB`)
+  - Premier League-inspired gradient-faded stepped-zigzag ribbons across `.bg-hero-arena`, `.bg-passport-header`, `.bg-gw-spotlight`, and `.bg-pitch-card`
+  - Electric Pitch Mint (`--color-pitch: #00E676`, `--color-pitch-hover: #00C864`, `--color-pitch-strong: #047857`)
+  - Broadcast Cyan (`--color-sky-bright: #00C8FF`, `--color-action: #0077B6`), Championship Gold (`--color-gold: #FBBF24`), Daylight Canvas (`--color-canvas: #F4F7FB`)
+  - Official solid FDR ramp (`--color-fdr-1` through `--color-fdr-5`) in `src/components/fdr/fdr-chip.tsx`
+  - Position identity tokens (`GKP / DEF / MID / FWD`)
+  - Tactile button classes (`.btn-tactile-navy`, `.btn-tactile-pitch`, `.btn-social`)
+- **Arabic Sports Typography:** `Cairo` (headings) + `Readex Pro` (body/forms) via `[dir="rtl"]` in `src/app/globals.css`, with `letter-spacing: 0` enforced across `[dir="rtl"] :is(h1..h6, [class*="tracking-"])` so Arabic glyphs never pinch.
+- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `739` synced keys documented in `docs/03-i18n-strings.md`.
+
+### C. Page #1 Approved — Authentication Suite (`/signin`, `/signup`, `/forgot-password`, `/reset-password`, `/auth-error`)
+- **Visual Craft (Vercel / Clerk-inspired):**
+  - Quiet Pitch-Blueprint backdrop (`.bg-auth-blueprint` + radial-masked `.bg-auth-grid` + subtle `1px` technical pitch SVG + corner `+` crosshairs in `src/app/[locale]/(auth)/layout.tsx`).
+  - Pure centered **Double-Bezel Pedestal Card** (`.auth-pedestal` + `.auth-surface`, `--auth-card-width: 26rem`) in `src/components/auth-arena.tsx` with centered Brand Mark (`DoctorFplLogoMark`), calm `font-sans` heading, and recessed pedestal footer switcher (`Sign in <-> Sign up`).
+  - Clean executive inputs (`h-10 rounded-lg`, no cartoon leading icons on auth forms) in `src/components/ui/input.tsx`, `src/components/ui/password-input.tsx`, `src/components/social-buttons.tsx`, `signin-form.tsx`, `signup-form.tsx`, `forgot-password-form.tsx`, `reset-password-form.tsx`.
+- **Security & Redirect Logic:** Safe redirect sanitization via `src/lib/safe-next.ts` (`sanitizeNextPath`) + `requireUser(locale, returnTo?)` in `src/lib/session.ts`.
+
+### D. Reusable 3D Interactive FPL Pitch & Rules Engine (Ready for `/planner` & `/experts`)
+- `src/lib/fpl-rules.ts`: Strict official FPL squad & starting XI validation engine:
+  - `15` squad quota (`2 GKP, 5 DEF, 5 MID, 3 FWD`), max `3` players per club.
+  - All `8` legal starting formations (`1 GKP`, `3-5 DEF`, `2-5 MID`, `1-3 FWD`).
+  - `checkSubstitution`, `applySubstitution`, `findAutoSubReplacement` (skips illegal order), `swapCaptaincy`, `swapViceCaptaincy`, and `calculateTeamGwPoints` (captain `2x` with vice fallback).
+- `src/lib/pitch-squad.ts`: Live synced 2026/27 PL squad builder (`buildShowcaseSquad`), Arabic transliteration fallbacks, and 3-tier `formatPitchDisplayName` (full names without `...` clipping).
+- `src/components/pitch/fpl-pitch.tsx`: 3D perspective trapezoid pitch SVG with localized `Doctor FPL` / `دكتور فانتازي` goal-line LED boards, honeycomb goal net, framed zoomed player cards, overlapping frosted bench tray with positional labels (`GKP`, `1. MID`, etc.), `(C)`/`(V)` selection, rule-enforced manual swaps, `Points`/`FDR` toggle, and mobile-responsive fluid sizing.
+  - *Note:* Currently showcased in `HomePage` (`src/app/[locale]/(site)/page.tsx`) temporarily until Home Page's dedicated pass; primary permanent home will be `/planner` & `/experts`.
+
+### E. Page #2 Completed — Manager Profile (`/profile`)
+- **Full-Width Broadcast Workspace (`7 + 5` Grid inside `<Container>`):**
+  - Clean typographic `.bg-hero-arena` header banner (`حسابي وفريقي` / `Manager Profile`) with zero clutter or AI subtitles, aligned flush with `SiteHeader` and `SiteFooter` (no ads on login-gated account pages per `docs/02a-data-model.md` §6).
+- **Official FPL Manager Passport (`fpl-id-field.tsx`, `fpl-manager-hub.tsx`):**
+  - Smart URL-or-ID linking (`parseFplManagerInput` supporting full `/entry/ID/` links, `#` prefixes, Eastern Arabic digits, and `/my-team` mistake guidance) + Pop-up Change Team ID modal (`edit_input -> confirm`) without hiding the active Passport.
+  - Live refresh (`refreshFplManagerAction`), Favourite Premier League Club crest & localized name (`src/lib/favourite-club.ts`), Top `%` badge, Overall Rank delta pill, and official FPL chip PNGs (`public/images/{wildcard,freehit,bboost,3xc}-480.png`) with touch-first inline summary bar and non-breaking unit spacing (`\u00A0`).
+  - **Shareable `1080×1350` Split Broadcast FPL Season Card (`share-team-card-dialog.tsx`):** Two-tone Royal Navy header + crisp white scoreboard `<canvas>` export with native mobile Web Share sheet (`navigator.share`), `PNG` download, and clipboard image copy.
+- **Interactive 38-GW Season Analytics & Career Finishes (`season-journey-card.tsx`):**
+  - Scrollable chronological 38-GW Points vs Global Average bar chart and 1:1 aligned Rank Curve SVG, live GW Spotlight inspector, responsive highlights strip (`grid-cols-1 md:grid-cols-3`), and Past Seasons Trophy history.
+- **Notifications & Telegram Bot Hub (`notifications-card.tsx`, `src/lib/telegram.ts`, `/api/telegram/webhook/route.ts`):**
+  - Live `@doctorfantasy_bot` linking handshake (`mintTelegramLinkCode` + production webhook + automatic local-dev `getUpdates` verification when no webhook URL is active), test-alert sender, pause/resume toggle, and unlink flow.
+  - Pop-up customizer for `UserPreferences`: 6 FPL deadline reminder tiers (`T24H`, `T6H`, `T2H`, `T1H`, `T30M`, `T10M`), 5 instant content alert topics (`Leaks`, `Experts`, `Captaincy`, `Press Conferences`, `Articles`), and notification language (`AR` / `EN`) synced with `User.locale`.
+- **Complete Account & Security Controls (`profile-card.tsx`, `linked-accounts.tsx`, `security-controls.tsx`, `src/lib/auth.ts`):**
+  - Pop-up Change Password (`changePassword`) / Set Password (`setPassword` for social-only users) + 1-tap inline reset email sender.
+  - Safe Google & Facebook linking (`trustedProviders` + `allowDifferentEmails` while preserving `disableImplicitLinking: true`) and lockout-safe unlinking (`unlinkSocialAccountAction`).
+  - Active sessions counter + Sign out other devices (`revokeOtherSessionsAction`) + protected Delete Account modal (`deleteAccountAction`).
+
+---
+
+## 3. Product Differentiators Agreed with User
+When designing Home (`/`), Profile, and upcoming tools, highlight DoctorFPL's 5 core advantages cleanly:
+1. **Unlimited Multi-Gameweek Team Planner** (`/planner` — unlimited saved drafts/chips for free).
+2. **Exclusive Pre-Deadline Leaks & Team News** (late exclusions before lock).
+3. **World-Class Elite FPL Experts' Lineups** (`/experts` — pre-deadline Top-1k/expert teams & captaincy consensus).
+4. **Predicted Premier League Club Lineups** (starting XI probabilities & rotation risk across all 20 clubs).
+5. **Deep Underlying Stats, FDR Matrix & Differential Scout**.
+
+---
+
+## 4. Ordered Work Queue (Strict One-Page-at-a-Time Rule)
+
+1. **[IN FINAL TWEAKS] Page #2: `/profile` (`src/app/[locale]/(site)/profile/`)**
+   - Apply user's remaining `/profile` adjustments, then sign off.
+2. **[NEXT IMMEDIATE] Page #3: `/fixtures` (`src/app/[locale]/(site)/fixtures/`)**
+   - Refine Match Center header density, smooth inline match expansion animation, mobile responsiveness, and BPS/DEFCON tables.
+3. **Page #4: `/players` (`src/app/[locale]/(site)/players/`)**
+   - Refine filter/KPI density, cards vs table views, and Player Dossier dialog.
+4. **Page #5: `/` Home Page (`src/app/[locale]/(site)/page.tsx`)**
+   - Confirm final Home Hero direction, showcase the 5 core DoctorFPL edges cleanly without clutter, and polish live matchday + scouting radar sections.
+5. **Upcoming Phase Feature Pages:**
+   - `/fdr` (Multi-GW Fixture Difficulty Matrix)
+   - `/injuries` (Injuries, Flags & Price Change Tracker)
+   - `/planner` (Unlimited Interactive Team Planner using `FplPitch` + `fpl-rules.ts`)
+   - `/experts` (Global Experts' Lineups & Captaincy Consensus) + Predicted Club Lineups.
+
+---
+
+## 5. Mandatory Guardrails & Non-Negotiable Rules
+1. **One Page at a Time:** Complete logic + UX + tactile UI + RTL/LTR + verification gates and get user confirmation before moving to the next page.
+2. **Zero Medical Symbols:** Never use stethoscopes, medical crosses, pills, or ECG lines anywhere in DoctorFPL.
+3. **Anti-AI Craft:** Never use blurry `blur-3xl` blobs, generic 3-col colored-icon boxes, emojis as UI icons, or exaggerated AI copy.
+4. **Static Verification Gates (All must exit `0` after edits):**
+   - `npm run check:tokens` — scans comments too; NEVER put `#hex`, `rgb()`, or `px`/`rem` literals in `.ts`/`.tsx` files (even comments!). All literals stay in `src/app/globals.css`.
+   - `npm run check:direction` — NEVER use physical `left-`, `right-`, `ml-`, `mr-`, `pl-`, `pr-`, `text-left`, `text-right`, `rounded-l`, `rounded-r`, `border-l`, `border-r`.
+   - `npm run check:strings` — ALL user-visible strings & `aria-label`/`title`/`alt`/`placeholder` must come from `src/i18n/dictionaries/{en,ar}.ts` (+ run `npm run docs:i18n` when dictionaries change).
+   - `npm run typecheck`, `npm run lint`, and `npm run build` (chain in PowerShell via `cmd /c "..."`).
+5. **2026/27 Season Accuracy:** Always check live synced players from Prisma (`getPlayerBoard()`), never hardcode retired/transferred players (e.g., Salah is no longer in the PL).

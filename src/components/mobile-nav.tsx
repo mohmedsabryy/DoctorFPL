@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
+import {
+  DoctorFplLogoMark,
+  DoctorFplWordmark,
+} from "@/components/brand-icons";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { NavLinks } from "@/components/nav-links";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -50,6 +54,10 @@ export function MobileNav({
   const dictionary = getDictionary(locale);
   const copy = dictionary.nav;
 
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Trigger asChild>
@@ -74,8 +82,10 @@ export function MobileNav({
           className="fixed inset-y-0 start-0 z-50 flex h-full w-80 max-w-[85vw] flex-col gap-6 bg-card p-5 shadow-lg outline-none lg:hidden"
         >
           <div className="flex items-center justify-between gap-3">
-            <DialogPrimitive.Title className="font-heading text-xl font-extrabold tracking-tight text-navy">
-              {copy.menu}
+            <DialogPrimitive.Title className="flex items-center gap-2">
+              <DoctorFplLogoMark className="size-7 shrink-0" />
+              <DoctorFplWordmark tone="dark" />
+              <span className="sr-only">{copy.menu}</span>
             </DialogPrimitive.Title>
             <DialogPrimitive.Close asChild>
               <button
@@ -89,13 +99,14 @@ export function MobileNav({
           </div>
 
           <nav className="border-t border-border pt-4">
-            <NavLinks variant="drawer" />
+            <NavLinks variant="drawer" onNavigate={() => setOpen(false)} />
           </nav>
 
           {user ? (
             <div className="flex flex-col gap-3 border-t border-border pt-4">
               <Link
                 href={localePath(locale, "/profile")}
+                onClick={() => setOpen(false)}
                 className="flex min-h-11 items-center gap-3 rounded-md px-2 text-sm font-medium text-navy transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <UserAvatar
@@ -121,10 +132,20 @@ export function MobileNav({
                 size="lg"
                 className="h-11 w-full"
               >
-                <Link href={localePath(locale, "/signin")}>{copy.signIn}</Link>
+                <Link
+                  href={localePath(locale, "/signin")}
+                  onClick={() => setOpen(false)}
+                >
+                  {copy.signIn}
+                </Link>
               </Button>
-              <Button asChild size="lg" className="h-11 w-full">
-                <Link href={localePath(locale, "/signup")}>{copy.signUp}</Link>
+              <Button asChild variant="pitch" size="lg" className="h-11 w-full">
+                <Link
+                  href={localePath(locale, "/signup")}
+                  onClick={() => setOpen(false)}
+                >
+                  {copy.signUp}
+                </Link>
               </Button>
             </div>
           )}

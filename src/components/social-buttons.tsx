@@ -4,7 +4,7 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { FacebookMark, GoogleMark } from "@/components/brand-icons";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary, format } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
 
@@ -24,8 +24,6 @@ export function SocialButtons({
   const [pending, setPending] = useState<Provider | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Shared by /signin and /signup; both live under the locale, so the copy
-  // comes from the pathname like every other client component here.
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
   const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
@@ -35,13 +33,16 @@ export function SocialButtons({
     setError(null);
     setPending(provider);
 
+    const targetCallback =
+      callbackURL === `/${locale}` || callbackURL.startsWith(`/${locale}/`)
+        ? callbackURL
+        : localePath(locale, callbackURL);
+
     const { error: signInError } = await authClient.signIn.social({
       provider,
-      callbackURL,
+      callbackURL: targetCallback,
     });
 
-    // Success navigates away to the provider, so reaching here means it failed
-    // before leaving the page (network, blocked popup, provider not configured).
     if (signInError) {
       setPending(null);
       setError(format(copy.reachError, { provider: PROVIDER_LABELS[provider] }));
@@ -49,37 +50,45 @@ export function SocialButtons({
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {(Object.keys(PROVIDER_LABELS) as Provider[]).map((provider) => (
-        <Button
-          key={provider}
-          type="button"
-          variant="outline"
-          size="lg"
-          className="w-full"
-          loading={pending === provider}
-          disabled={pending !== null}
-          onClick={() => start(provider)}
-        >
-          {provider === "google" ? (
-            <GoogleMark className="size-5" />
-          ) : (
-            <FacebookMark className="size-5" />
-          )}
-          {format(copy.continueWith, { provider: PROVIDER_LABELS[provider] })}
-        </Button>
-      ))}
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-3">
+        {(Object.keys(PROVIDER_LABELS) as Provider[]).map((provider) => {
+          const providerLabel = PROVIDER_LABELS[provider];
+          return (
+            <Button
+              key={provider}
+              type="button"
+              variant="outline"
+              size="default"
+              aria-label={format(copy.continueWith, { provider: providerLabel })}
+              className="btn-social h-10 w-full rounded-lg px-3 text-sm font-medium text-navy"
+              loading={pending === provider}
+              disabled={pending !== null}
+              onClick={() => start(provider)}
+            >
+              {provider === "google" ? (
+                <GoogleMark className="size-4" />
+              ) : (
+                <FacebookMark className="size-4" />
+              )}
+              <span>{providerLabel}</span>
+            </Button>
+          );
+        })}
+      </div>
 
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-border" />
-        <span className="text-xs text-muted-foreground">{copy.divider}</span>
+        <span className="text-xs font-medium text-muted-foreground">
+          {copy.divider}
+        </span>
         <span className="h-px flex-1 bg-border" />
       </div>
 
       {error ? (
         <p
           role="alert"
-          className="rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger"
+          className="rounded-xl border border-danger/35 bg-danger/8 px-3.5 py-2.5 text-sm font-medium text-danger"
         >
           {error}
         </p>

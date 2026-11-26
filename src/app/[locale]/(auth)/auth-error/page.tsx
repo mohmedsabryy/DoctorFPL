@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ShieldAlert } from "lucide-react";
+import { AuthArena } from "@/components/auth-arena";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import type { Dictionary } from "@/i18n/dictionaries/en";
@@ -12,28 +13,13 @@ type LocaleParams = { params: Promise<{ locale: string }> };
 
 type ErrorCopy = Dictionary["auth"]["error"];
 
-/**
- * Maps a code to KEYS, not to strings.
- *
- * `keyof ErrorCopy` is the whole safety net: a renamed or misspelled key is a
- * compile error, and a code with no entry falls through to FALLBACK rather than
- * rendering nothing. The copy itself lives in the dictionary so it can be
- * translated — which is why this map holds names rather than sentences.
- */
 type Explanation = {
   heading: keyof ErrorCopy;
-  /** Shown to a signed-out user, which is the common case. */
   body: keyof ErrorCopy;
-  /** Overrides `body` when the visitor already has a session. */
   signedInBody?: keyof ErrorCopy;
-  /** Only meaningful for conflicts, where a different email is the way out. */
   signupAlternative?: boolean;
 };
 
-/**
- * Codes are mapped to our own copy. Nothing from the query string is rendered
- * as markup — the raw code is shown only as plain text for support.
- */
 const EXPLANATIONS: Record<string, Explanation> = {
   account_not_linked: {
     heading: "accountNotLinkedHeading",
@@ -116,52 +102,42 @@ export default async function AuthErrorPage({
       : errors[explanation.body];
 
   return (
-    <div className="m-auto w-full px-4 py-8 md:px-6 md:py-12">
-      <div className="mx-auto w-full max-w-[var(--auth-card-width)]">
-        <Card>
-          <div className="flex flex-col gap-3 text-center">
-            <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
-              {errors[explanation.heading]}
-            </h1>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {body}
-            </p>
-          </div>
+    <AuthArena
+      locale={locale}
+      mode="security"
+      heading={errors[explanation.heading]}
+      subtitle={body}
+      statusIcon={
+        <span className="inline-flex size-10 items-center justify-center rounded-xl border border-danger/30 bg-danger/10 text-danger">
+          <ShieldAlert aria-hidden="true" className="size-5" />
+        </span>
+      }
+      footer={
+        code ? (
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+            <span>{errors.reference}</span>
+            <span dir="ltr" className="font-mono font-semibold text-navy">
+              {code}
+            </span>
+          </p>
+        ) : undefined
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <Button asChild size="lg" className="w-full">
+          <Link href={localePath(locale, signedIn ? "/profile" : "/signin")}>
+            {signedIn ? errors.backToProfile : errors.backToSignIn}
+          </Link>
+        </Button>
 
-          <div className="mt-6 flex flex-col gap-3">
-            <Button
-              asChild
-              size="lg"
-              className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
-            >
-              <Link
-                href={localePath(locale, signedIn ? "/profile" : "/signin")}
-              >
-                {signedIn ? errors.backToProfile : errors.backToSignIn}
-              </Link>
-            </Button>
-
-            {!signedIn && explanation.signupAlternative ? (
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="h-11 w-full"
-              >
-                <Link href={localePath(locale, "/signup")}>
-                  {errors.signUpWithDifferentEmail}
-                </Link>
-              </Button>
-            ) : null}
-          </div>
-
-          {code ? (
-            <p className="mt-6 text-center text-xs text-muted-foreground">
-              {errors.reference} <span className="font-mono">{code}</span>
-            </p>
-          ) : null}
-        </Card>
+        {!signedIn && explanation.signupAlternative ? (
+          <Button asChild variant="outline" size="lg" className="w-full">
+            <Link href={localePath(locale, "/signup")}>
+              {errors.signUpWithDifferentEmail}
+            </Link>
+          </Button>
+        ) : null}
       </div>
-    </div>
+    </AuthArena>
   );
 }

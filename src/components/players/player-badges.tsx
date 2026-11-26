@@ -22,12 +22,10 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * The quiet status line under a player's name.
+ * Tactile FPL Status & Signal Pills (Hot Form, Differential, Nailed, Injury/Doubt).
  *
- * No filled pills and no background: a 12px coloured Lucide icon plus a
- * 12px slate label. The FDR chips remain the only saturated color in the row.
- * The list shows at most `limit` labels (two by default) and a muted `+n`;
- * the dossier passes a larger limit to show everything.
+ * Uses soft tinted semantic pills on light cards and luminous translucent pills
+ * on dark navy headers so key scouting signals pop immediately.
  */
 
 export type PlayerBadgeTone = "default" | "navy";
@@ -37,7 +35,7 @@ type BadgeEntry = {
   label: string;
   aria: string;
   Icon: LucideIcon;
-  tone: string;
+  pillClass: string;
 };
 
 function badgeEntry(
@@ -47,14 +45,26 @@ function badgeEntry(
   chanceOfPlaying: number | null,
   tone: PlayerBadgeTone
 ): BadgeEntry | null {
-  const outTone =
-    tone === "navy" ? "text-status-highrisk" : "text-danger";
-  const doubtfulTone =
-    tone === "navy" ? "text-status-doubtful" : "text-status-highrisk";
-  const nailedTone =
-    tone === "navy" ? "text-status-available" : "text-fdr-1";
-  const differentialTone =
-    tone === "navy" ? "text-sky" : "text-sky-strong";
+  const outPill =
+    tone === "navy"
+      ? "border-danger/50 bg-danger/20 text-white"
+      : "border-danger/25 bg-danger/10 text-danger";
+  const doubtfulPill =
+    tone === "navy"
+      ? "border-gold/45 bg-gold/20 text-gold"
+      : "border-gold-strong/30 bg-gold-soft text-gold-strong";
+  const hotFormPill =
+    tone === "navy"
+      ? "border-status-highrisk/45 bg-status-highrisk/20 text-white"
+      : "border-danger/25 bg-danger/10 text-danger";
+  const nailedPill =
+    tone === "navy"
+      ? "border-pitch/40 bg-pitch/15 text-pitch"
+      : "border-pitch-strong/25 bg-pitch-soft text-pitch-strong";
+  const differentialPill =
+    tone === "navy"
+      ? "border-sky-bright/45 bg-sky-bright/15 text-sky-bright"
+      : "border-sky-strong/25 bg-sky/10 text-sky-strong";
 
   switch (kind) {
     case "availability": {
@@ -72,7 +82,7 @@ function badgeEntry(
             label,
             aria: label,
             Icon: HeartPulse,
-            tone: outTone,
+            pillClass: outPill,
           };
         case "suspended":
           return {
@@ -80,7 +90,7 @@ function badgeEntry(
             label,
             aria: label,
             Icon: Ban,
-            tone: outTone,
+            pillClass: outPill,
           };
         case "unavailable":
           return {
@@ -88,7 +98,7 @@ function badgeEntry(
             label,
             aria: label,
             Icon: CircleAlert,
-            tone: outTone,
+            pillClass: outPill,
           };
         case "doubtful":
           return {
@@ -96,7 +106,7 @@ function badgeEntry(
             label,
             aria: label,
             Icon: CircleHelp,
-            tone: doubtfulTone,
+            pillClass: doubtfulPill,
           };
       }
       return null;
@@ -107,7 +117,7 @@ function badgeEntry(
         label: copy.badges.hotForm,
         aria: copy.badges.hotFormAria,
         Icon: Flame,
-        tone: "text-status-highrisk",
+        pillClass: hotFormPill,
       };
     case "differential":
       return {
@@ -115,7 +125,7 @@ function badgeEntry(
         label: copy.badges.differential,
         aria: copy.badges.differentialAria,
         Icon: Zap,
-        tone: differentialTone,
+        pillClass: differentialPill,
       };
     case "nailed":
       return {
@@ -123,7 +133,7 @@ function badgeEntry(
         label: copy.badges.nailed,
         aria: copy.badges.nailedAria,
         Icon: ShieldCheck,
-        tone: nailedTone,
+        pillClass: nailedPill,
       };
   }
 }
@@ -146,59 +156,50 @@ export function PlayerBadges({
   className?: string;
 }) {
   const copy = getDictionary(locale).players;
-  const { visible } = visibleBadgeKinds(kinds, limit);
-
-  const visibleEntries = visible
+  const { visible, hidden } = visibleBadgeKinds(kinds, limit);
+  const entries = visible
     .map((kind) =>
       badgeEntry(kind, copy, availability, chanceOfPlaying, tone)
     )
     .filter((entry): entry is BadgeEntry => entry !== null);
 
-  const hiddenEntries = kinds
-    .slice(visible.length)
-    .map((kind) =>
-      badgeEntry(kind, copy, availability, chanceOfPlaying, tone)
-    )
-    .filter((entry): entry is BadgeEntry => entry !== null);
-
-  if (visibleEntries.length === 0) return null;
+  if (entries.length === 0 && hidden === 0) return null;
 
   return (
-    <ul
+    <span
       className={cn(
-        "flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-medium",
-        tone === "navy" ? "text-white/80" : "text-muted-foreground",
+        "flex flex-wrap items-center gap-1.5 text-xs leading-none",
         className
       )}
     >
-      {visibleEntries.map((entry) => (
-        <li key={entry.kind} className="inline-flex items-center gap-1">
-          <entry.Icon
-            aria-hidden="true"
-            className={cn("size-3 shrink-0", entry.tone)}
-          />
-          <span aria-label={entry.aria}>{entry.label}</span>
-        </li>
-      ))}
-
-      {hiddenEntries.length > 0 ? (
-        <li className="inline-flex items-center">
+      {entries.map((entry) => {
+        const { Icon } = entry;
+        return (
           <span
-            aria-label={hiddenEntries
-              .map((entry) => entry.label)
-              .join(", ")}
-            className={
-              tone === "navy"
-                ? "text-white/60"
-                : "text-muted-foreground/70"
-            }
+            key={entry.kind}
+            aria-label={entry.aria}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold whitespace-nowrap",
+              entry.pillClass
+            )}
           >
-            {format(copy.badges.more, {
-              count: hiddenEntries.length,
-            })}
+            <Icon aria-hidden="true" className="size-3 shrink-0" />
+            <span>{entry.label}</span>
           </span>
-        </li>
+        );
+      })}
+      {hidden > 0 ? (
+        <span
+          className={cn(
+            "rounded-full px-1.5 py-0.5 font-semibold tabular-nums",
+            tone === "navy"
+              ? "bg-white/10 text-white/75"
+              : "bg-muted text-muted-foreground"
+          )}
+        >
+          {format(copy.badges.more, { count: hidden })}
+        </span>
       ) : null}
-    </ul>
+    </span>
   );
 }

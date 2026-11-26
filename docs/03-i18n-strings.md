@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{away}`, `{count}`, `{from}`, `{gw}`, `{home}`, `{level}`, `{max}`, `{min}`, `{page}`, `{pages}`, `{points}`, `{provider}`, `{query}`, `{stat}`, `{time}`, `{to}`, `{total}`, `{value}`, `{year}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bot}`, `{cost}`, `{count}`, `{delta}`, `{diff}`, `{email}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{home}`, `{id}`, `{in}`, `{level}`, `{max}`, `{min}`, `{name}`, `{opp}`, `{order}`, `{out}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{season}`, `{stat}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -49,13 +49,13 @@ numeral systems inside one table destroys column scanning.
 |---|---|---|
 | `common.siteName` | DoctorFPL | DoctorFPL |
 | `common.language` | Language | اللغة |
-| `common.notRankedYet` | Not ranked yet | لم يُصنَّف بعد |
+| `common.notRankedYet` | Unranked yet | بدون ترتيب بعد |
 | `common.close` | Close | إغلاق |
 | `common.cancel` | Cancel | إلغاء |
 | `common.updated` | Updated {time} | آخر تحديث {time} |
-| `common.stale` | Showing the last available data | هذه آخر بيانات متاحة |
-| `common.unavailableHeading` | Data isn't available right now | البيانات غير متاحة حاليًا |
-| `common.unavailableBody` | We couldn't load the latest snapshot. Please try again in a few minutes. | لم نتمكن من تحميل آخر نسخة محفوظة. جرّب مرة أخرى بعد بضع دقائق. |
+| `common.stale` | Showing latest saved data | نعرض آخر بيانات محفوظة حاليًا |
+| `common.unavailableHeading` | Data is temporarily unavailable | البيانات غير متاحة حاليًا |
+| `common.unavailableBody` | We couldn't fetch the latest FPL update right now. Try again in a couple of minutes. | لم نتمكن من سحب آخر تحديث من الفانتازي الآن. جرّب مرة أخرى بعد دقائق. |
 | `common.notAvailable` | – | – |
 | `common.all` | All | الكل |
 
@@ -64,13 +64,13 @@ numeral systems inside one table destroys column scanning.
 | Key | English | العربية |
 |---|---|---|
 | `nav.signIn` | Sign in | تسجيل الدخول |
-| `nav.signUp` | Create account | إنشاء حساب |
+| `nav.signUp` | Join free | إنشاء حساب مجاني |
 | `nav.signOut` | Sign out | تسجيل الخروج |
-| `nav.signOutConfirmTitle` | Sign out? | تسجيل الخروج؟ |
+| `nav.signOutConfirmTitle` | Sign out of DoctorFPL? | هل تريد تسجيل الخروج؟ |
 | `nav.menu` | Menu | القائمة |
-| `nav.profile` | Profile | الملف الشخصي |
+| `nav.profile` | Manager Profile | حسابي وفريقي |
 | `nav.accountMenu` | Account menu | قائمة الحساب |
-| `nav.fixtures` | Fixtures | جدول المباريات |
+| `nav.fixtures` | Fixtures | المباريات |
 | `nav.players` | Players | اللاعبون |
 | `nav.fdr` | FDR | FDR |
 | `nav.injuries` | Injuries | الإصابات |
@@ -79,144 +79,252 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
-| `home.tagline` | Premier League Fantasy statistics, fixtures, transfers, leaks, expert picks and a team planner — in English and Arabic. | إحصائيات ومباريات فانتازي الدوري الإنجليزي الممتاز والانتقالات والتسريبات واختيارات الخبراء ومخطط الفريق — بالإنجليزية والعربية. |
-| `home.createAccount` | Create an account | أنشئ حسابًا |
+| `home.badge` | FANTASY PREMIER LEAGUE HUB | منصة فانتازي الدوري الإنجليزي |
+| `home.heroTitle` | Win Your Mini-League Every Gameweek | تفوّق في دوريك الخاص في كل جولة |
+| `home.tagline` | Track live matchday bonus points, scout in-form differentials, plan transfers around fixture swings, and lock in your captain — in English and Arabic. | تابع النتائج ونقاط البونص لحظة بلحظة، واكتشف لاعبي الديفرينشال قبل الجميع، وخطّط لتبديلاتك وفق أسهل جدول مباريات — بالعربية والإنجليزية. |
+| `home.createAccount` | Create free account | ابدأ حسابك مجانًا |
 | `home.signIn` | Sign in | تسجيل الدخول |
+| `home.profileAction` | Manager Profile | حسابي وفريقي |
+| `home.countdownBadge` | NEXT DEADLINE · GW {gw} | الديدلاين القادم · الجولة {gw} |
+| `home.countdownClosed` | Gameweek {gw} Live | الجولة {gw} جارية الآن |
+| `home.days` | Days | يوم |
+| `home.hours` | Hours | ساعة |
+| `home.minutes` | Mins | دقيقة |
+| `home.seconds` | Secs | ثانية |
+| `home.lockTimeLabel` | Squads lock at {time} | يُغلق باب التبديلات في {time} |
+| `home.matchdayTitle` | Gameweek {gw} Fixtures | مباريات الجولة {gw} |
+| `home.viewAllFixtures` | Full 38-GW Schedule | جدول الـ 38 جولة كاملًا |
+| `home.scoutingSectionBadge` | LIVE SCOUTING RADAR | رادار الكشافة المباشر |
+| `home.scoutingSectionTitle` | Who's Firing Ahead of the Deadline | الأبرز قبل الديدلاين القادم |
+| `home.hotFormTitle` | In-Form Stars | نجوم الفورمة الحالية |
+| `home.hotFormSubtitle` | Hottest points momentum over recent games | أكثر اللاعبين حصدًا للنقاط في آخر الجولات |
+| `home.differentialsTitle` | Differential Gems | جواهر الديفرينشال |
+| `home.differentialsSubtitle` | Under 5% owned with green fixtures ahead | ملكية أقل من 5% ومباريات خضراء قادمة |
+| `home.priceMoversTitle` | Value & Points Leaders | تحركات السوق والنقاط |
+| `home.priceMoversSubtitle` | Top price risers and overall points leaders | أبرز تغيّرات الأسعار ومتصدرو الترتيب |
+| `home.pointsShort` | {pts} pts | {pts} نقطة |
+| `home.formShort` | Form {form} | فورمة {form} |
+| `home.ownedShort` | {owned}% owned | ملكية {owned}% |
+| `home.roadmapSectionBadge` | BUILT FOR FPL MANAGERS | أدوات صُممت لمدربي الفانتازي |
+| `home.roadmapSectionTitle` | Your Matchday & Transfer Toolkit | كل ما تحتاجه لحسم قرارات الجولة |
+| `home.fdrPreviewTitle` | Fixture Difficulty Matrix | مصفوفة صعوبة المباريات (FDR) |
+| `home.fdrPreviewBody` | Spot green fixture swings across the next 5, 8, or 10 gameweeks for every club. | شاهد سهولة وصعوبة جدول كل نادٍ لـ 5 أو 8 أو 10 جولات قادمة بوضوح تام. |
+| `home.injuriesPreviewTitle` | Injury & Price Tracker | مرصد الإصابات والأسعار |
+| `home.injuriesPreviewBody` | Live availability flags, return odds, and press conference news in one place. | تحديثات الجاهزية واحتمالات العودة وأخبار المؤتمرات الصحفية أولًا بأول. |
+| `home.fixturesCardTitle` | Matchday Live & Bonus Center | مركز المباريات والبونص المباشر |
+| `home.fixturesCardBody` | Follow live scores, provisional bonus points, BPS, DEFCON, and full match stats across all 38 gameweeks. | نتائج حية، حساب نقاط البونص والـ BPS والـ DEFCON وإحصائيات كل لاعب طوال الموسم. |
+| `home.fixturesAction` | Open Match Center | ادخل مركز المباريات |
+| `home.playersCardTitle` | Player Scout & Stats | كشّاف اللاعبين والإحصائيات |
+| `home.playersCardBody` | Compare players by price, form, xGI, ownership, nailedness, and upcoming FDR runs. | قارن بين اللاعبين بالسعر والفورمة والأرقام المتوقعة xGI ونسبة الملكية والمباريات القادمة. |
+| `home.playersAction` | Scout Players | استكشف اللاعبين |
+| `home.comingSoonBadge` | Coming Soon | قريبًا |
+| `home.plannerPreviewTitle` | Interactive Team Planner | مخطط التشكيلة التفاعلي |
+| `home.plannerPreviewBody` | Draft your future Gameweek lineups, chips, and transfers without limits. | رتّب تشكيلتك وخطط للـ Wildcard والـ Free Hit لعدة جولات قادمة. |
+| `home.expertsPreviewTitle` | Captaincy & Expert Consensus | اختيارات الخبراء والكابتن |
+| `home.expertsPreviewBody` | See who top FPL managers and the community are backing for the armband. | تعرّف على خيارات الكابتن المفضلة لدى الخبراء ومجتمع المدربين قبل كل جولة. |
+
+#### home.pitch
+
+| Key | English | العربية |
+|---|---|---|
+| `home.pitch.adBannerBrand` | Doctor FPL | دكتور فانتازي |
+| `home.pitch.gwPointsLabel` | GW Points | نقاط الجولة |
+| `home.pitch.pointsUnit` | {pts} pts | {pts} نقاط |
+| `home.pitch.pointsUnitSingle` | {pts} pt | {pts} نقطة |
+| `home.pitch.viewPoints` | Points | النقاط |
+| `home.pitch.viewFixtures` | FDR | المباريات |
+| `home.pitch.benchLabel` | Substitutes | دكة البدلاء |
+| `home.pitch.benchGk` | GKP | حارس |
+| `home.pitch.benchSub` | {order}. Sub | {order}. بديل |
+| `home.pitch.benchSlotOrdered` | {order}. {pos} | {order}. {pos} |
+| `home.pitch.posGkp` | GKP | حارس |
+| `home.pitch.posDef` | DEF | دفاع |
+| `home.pitch.posMid` | MID | وسط |
+| `home.pitch.posFwd` | FWD | هجوم |
+| `home.pitch.captainShort` | C | C |
+| `home.pitch.viceShort` | V | V |
+| `home.pitch.captainAria` | Captain (2x points) | الكابتن (نقاط مضاعفة) |
+| `home.pitch.viceAria` | Vice-captain | نائب الكابتن |
+| `home.pitch.injuredAria` | Injured — 0 minutes | مصاب — 0 دقيقة |
+| `home.pitch.injuredTag` | OUT | مصاب |
+| `home.pitch.autoSubAlert` | Starter injured · Auto-subbing... | إصابة أساسي · تبديل تلقائي... |
+| `home.pitch.autoSubDone` | Auto-subbed: +{gain} pts from bench | نزل البديل: +{gain} نقطة للفريق |
+| `home.pitch.interactiveHint` | Tap any player to sub or set (C) / (V) | اضغط على أي لاعب للتبديل أو تحديد الكابتن والنائب |
+| `home.pitch.selectedPrompt` | {name} selected | تم اختيار {name} |
+| `home.pitch.makeCaptain` | Captain (C) | الكابتن (C) |
+| `home.pitch.makeViceCaptain` | Vice (V) | نائب الكابتن (V) |
+| `home.pitch.swapHint` | Tap a highlighted player to swap | اضغط على لاعب متاح لإتمام التبديل |
+| `home.pitch.cancelSelect` | Cancel | إلغاء |
+| `home.pitch.replayDemo` | Replay scenarios | إعادة العرض |
+| `home.pitch.newsTag1` | TEAM NEWS | أخبار التشكيلات |
+| `home.pitch.newsPill1` | Team News | أخبار التشكيلات |
+| `home.pitch.newsBody1` | {out} ({team}) is ruled out before the deadline; {in} steps into the starting XI. | تأكد غياب {out} ({team}) قبل الديدلاين، ودخول {in} في التشكيلة الأساسية. |
+| `home.pitch.newsTag2` | CAPTAINCY | شارة القيادة |
+| `home.pitch.newsPill2` | Captaincy | ترشيحات الكابتن |
+| `home.pitch.newsBody2` | {player} ({team}) leads captaincy projections on {form} form against {opp}. | {player} ({team}) يتصدر ترشيحات الكابتن بمعدل فورمة {form} أمام {opp}. |
+| `home.pitch.newsTag3` | DIFFERENTIALS | رصد الديفرينشال |
+| `home.pitch.newsPill3` | Differentials | خيارات فارقة |
+| `home.pitch.newsBody3` | {player} ({team}) holds {own}% ownership on {form} form ahead of a favorable run. | {player} ({team}) يجمع بين ملكية {own}% وفورمة {form} مع جدول مباريات مناسب. |
+| `home.pitch.ruleGkOnly` | FPL rule: Goalkeepers can only swap with goalkeepers. | قانون الفانتازي: حارس المرمى يتبدل مع الحارس فقط. |
+| `home.pitch.ruleMinDef` | FPL rule: At least 3 defenders are required. | قانون الفانتازي: لازم 3 مدافعين على الأقل في التشكيلة. |
+| `home.pitch.ruleMaxDef` | FPL rule: Maximum 5 defenders allowed. | قانون الفانتازي: الحد الأقصى 5 مدافعين فقط. |
+| `home.pitch.ruleMinMid` | FPL rule: At least 2 midfielders are required. | قانون الفانتازي: لازم لاعبا وسط على الأقل في التشكيلة. |
+| `home.pitch.ruleMaxMid` | FPL rule: Maximum 5 midfielders allowed. | قانون الفانتازي: الحد الأقصى 5 لاعبي وسط فقط. |
+| `home.pitch.ruleMinFwd` | FPL rule: At least 1 forward is required. | قانون الفانتازي: لازم مهاجم واحد على الأقل في التشكيلة. |
+| `home.pitch.ruleMaxFwd` | FPL rule: Maximum 3 forwards allowed. | قانون الفانتازي: الحد الأقصى 3 مهاجمين فقط. |
 
 ### 3.4 fixtures
 
 | Key | English | العربية |
 |---|---|---|
-| `fixtures.title` | Fixtures | المباريات |
+| `fixtures.title` | Match Center | مركز المباريات |
+| `fixtures.heroSubtitle` | Live scores, provisional bonus points (BPS), defensive contributions (DEFCON), and matchday stats. | النتائج المباشرة، نقاط البونص (BPS)، المساهمات الدفاعية (DEFCON)، وإحصائيات كل مباراة. |
 | `fixtures.gameweek` | Gameweek {gw} | الجولة {gw} |
+| `fixtures.gameweekOption` | GW {gw} | ج {gw} |
+| `fixtures.selectGameweek` | Jump to gameweek | انتقل إلى جولة |
 | `fixtures.deadline` | Deadline: {time} | الديدلاين: {time} |
-| `fixtures.previousGameweek` | Previous GW | الجولة السابقة |
+| `fixtures.previousGameweek` | Prev GW | الجولة السابقة |
 | `fixtures.nextGameweek` | Next GW | الجولة التالية |
-| `fixtures.tbc` | TBC | يُحدَّد لاحقًا |
+| `fixtures.summaryTotal` | {count} Fixtures | {count} مباريات |
+| `fixtures.summaryFinished` | {count} FT | {count} انتهت |
+| `fixtures.summaryLive` | {count} Live | {count} مباشر |
+| `fixtures.summaryUpcoming` | {count} Upcoming | {count} قادمة |
+| `fixtures.fdrLabel` | FDR {level} | صعوبة {level} |
+| `fixtures.tbc` | TBC | لم يُحدّد بعد |
 | `fixtures.live` | LIVE | مباشر |
 | `fixtures.fullTime` | FT | انتهت |
 | `fixtures.versus` | vs | ضد |
 | `fixtures.eventName` | {home} vs {away} | {home} ضد {away} |
-| `fixtures.details` | Match details | تفاصيل المباراة |
-| `fixtures.difficulty` | Difficulty {level} | الصعوبة {level} |
-| `fixtures.noFixturesHeading` | No fixtures this gameweek | لا مباريات في هذه الجولة |
-| `fixtures.noFixturesBody` | There are no matches scheduled for this gameweek. Try another gameweek. | لا توجد مباريات مجدولة في هذه الجولة. اختر جولة أخرى. |
+| `fixtures.details` | Match stats | تفاصيل المباراة |
+| `fixtures.difficulty` | Fixture difficulty {level} | صعوبة المباراة {level} |
+| `fixtures.noFixturesHeading` | No fixtures this gameweek | لا توجد مباريات في هذه الجولة |
+| `fixtures.noFixturesBody` | There are no Premier League matches scheduled for this gameweek yet. Pick another gameweek above. | لم تُجدول مباريات في هذه الجولة حاليًا. يمكنك اختيار جولة أخرى من الأعلى. |
 
 #### fixtures.panel
 
 | Key | English | العربية |
 |---|---|---|
-| `fixtures.panel.unavailable` | Live data is unavailable right now. Showing the last known score. | البيانات المباشرة غير متاحة حاليًا. تُعرض آخر نتيجة معروفة. |
-| `fixtures.panel.empty` | No player data for this match yet. | لا توجد بيانات لاعبين لهذه المباراة بعد. |
-| `fixtures.panel.noEvents` | No events yet. | لا توجد أحداث بعد. |
-| `fixtures.panel.notStarted` | This match hasn't started yet. | لم تبدأ هذه المباراة بعد. |
-| `fixtures.panel.kickoff` | Kick-off: {time} | انطلاق المباراة: {time} |
+| `fixtures.panel.unavailable` | Live stats are temporarily unavailable. Showing the latest saved score. | الإحصائيات المباشرة غير متاحة حاليًا، ونعرض لك آخر نتيجة محفوظة. |
+| `fixtures.panel.empty` | No player stats recorded for this match yet. | لا توجد إحصائيات مسجّلة للاعبين في هذه المباراة بعد. |
+| `fixtures.panel.bonusPodium` | Bonus Points (3 / 2 / 1) | توزيع نقاط البونص (3 / 2 / 1) |
+| `fixtures.panel.bonusPts` | +{pts} Bonus | +{pts} بونص |
+| `fixtures.panel.noEvents` | No goals, assists, or cards yet. | لا توجد أهداف أو إنذارات حتى الآن. |
+| `fixtures.panel.notStarted` | Kick-off hasn't started yet. | لم تنطلق المباراة بعد. |
+| `fixtures.panel.kickoff` | Kick-off: {time} | تبدأ في: {time} |
 
 ### 3.5 players
 
 | Key | English | العربية |
 |---|---|---|
-| `players.title` | Players | اللاعبون |
-| `players.subtitle` | Prices, points, form, ownership and the next three fixtures. | الأسعار والنقاط والفورم والملكية وأقرب ثلاث مباريات. |
-| `players.resultCount` | {count} players | عدد اللاعبين: {count} |
+| `players.title` | Player Scout | كشّاف اللاعبين |
+| `players.subtitle` | Compare FPL prices, form, xG/xA, ownership, and upcoming fixture difficulty. | قارن الأسعار والنقاط والفورمة ونسبة الملكية وصعوبة المباريات القادمة لكل لاعب. |
+| `players.resultCount` | Showing {count} players | إجمالي النتائج: {count} لاعبًا |
 | `players.priceFormat` | £{value}m | £{value}m |
+
+#### players.row
+
+| Key | English | العربية |
+|---|---|---|
+| `players.row.open` | Open {name} dossier | افتح بطاقة {name} |
 
 #### players.search
 
 | Key | English | العربية |
 |---|---|---|
-| `players.search.label` | Search players | ابحث عن اللاعبين |
-| `players.search.placeholder` | Search player or team | ابحث عن لاعب أو فريق |
-| `players.search.clear` | Clear search | امسح البحث |
-| `players.search.results` | {count} results for “{query}” | نتائج البحث عن «{query}»: {count} |
-| `players.search.noResultsHeading` | No players found | لا يوجد لاعبون |
-| `players.search.noResultsBody` | No players match “{query}”. Try a different spelling, or clear the search. | لا يوجد لاعب يطابق «{query}». جرّب تهجئة أخرى أو امسح البحث. |
+| `players.search.label` | Search players | ابحث عن لاعب أو فريق |
+| `players.search.placeholder` | Search by player or club... | اكتب اسم اللاعب أو النادي... |
+| `players.search.clear` | Clear search | مسح البحث |
+| `players.search.results` | Matches for “{query}”: {count} | نتائج البحث عن «{query}»: {count} |
+| `players.search.noResultsHeading` | No players matched | لم نجد لاعبًا بهذا الاسم |
+| `players.search.noResultsBody` | No player or club matches “{query}”. Try another name or clear your search. | لا يوجد لاعب أو نادٍ يطابق «{query}». تأكد من الاسم أو امسح البحث لعرض الجميع. |
 
 #### players.presets
 
 | Key | English | العربية |
 |---|---|---|
-| `players.presets.label` | Player views | عروض اللاعبين |
-| `players.presets.all` | All | الكل |
-| `players.presets.topScorers` | Top Scorers | أفضل الهدافين |
-| `players.presets.bestFixtures` | Best Fixtures | أفضل المباريات |
-| `players.presets.differentials` | Differentials | الديفرينشالز |
-| `players.presets.injured` | Injured | المصابون |
-| `players.presets.bestFixturesHint` | Easiest next three fixtures first. | الأسهل في الثلاث مباريات القادمة أولًا. |
-| `players.presets.differentialsHint` | Under 5% owned, nailed, in form, with a favourable next three. | بملكية أقل من 5%، أساسي، في فورم جيد، وله ثلاث مباريات قادمة مواتية. |
-| `players.presets.differentialsCriteria` | Ownership under 5%, nailed, form 4.5 or higher, next-three FDR average 3.0 or lower, and at least one of those fixtures at FDR 2 or easier. | ملكية أقل من 5%، أساسي، فورم 4.5 أو أكثر، متوسط صعوبة الثلاث مباريات 3.0 أو أقل، ومباراة واحدة على الأقل بصعوبة 2 أو أسهل. |
-| `players.presets.differentialsEmptyHeading` | No differentials right now | لا يوجد ديفرينشالز الآن |
-| `players.presets.differentialsEmptyBody` | No low-owned, nailed, in-form player has a favourable next three. Try Best Fixtures or view all players. | لا يوجد لاعب منخفض الملكية، أساسي، في فورم جيد، وله ثلاث مباريات قادمة مواتية حاليًا. جرّب «أفضل المباريات» أو اعرض كل اللاعبين. |
+| `players.presets.label` | Quick views | تصنيف سريع |
+| `players.presets.all` | All Players | كل اللاعبين |
+| `players.presets.topScorers` | Top Points | الأعلى نقاطًا |
+| `players.presets.bestFixtures` | Best Fixtures | أسهل جدول |
+| `players.presets.differentials` | Differentials | الديفرينشال |
+| `players.presets.injured` | Flagged | مصابون وشكوك |
+| `players.presets.bestFixturesHint` | Sorted by easiest average FDR over the next 3 fixtures. | مرتبون حسب أسهل متوسط صعوبة (FDR) في آخر 3 مباريات قادمة. |
+| `players.presets.differentialsHint` | Under 5% owned, nailed starters in form with green upcoming fixtures. | نسبة ملكيتهم أقل من 5%، أساسيين في فرقهم، وفي فورمة ممتازة مع جدول مريح. |
+| `players.presets.differentialsCriteria` | Ownership under 5%, nailed starter (70%+ mins), form 4.5+, next-3 FDR average 3.0 or better, and at least one fixture at FDR 2 or easier. | ملكية أقل من 5%، ضامن أساسي (70%+ من الدقائق)، فورمة 4.5 فأكثر، ومتوسط صعوبة المباريات الـ 3 القادمة 3.0 أو أقل. |
+| `players.presets.differentialsEmptyHeading` | No qualifying differentials right now | لا توجد خيارات ديفرينشال مطابقة حاليًا |
+| `players.presets.differentialsEmptyBody` | No sub-5% nailed player currently meets all form and fixture checks. Try Best Fixtures or view all players. | لا يوجد لاعب يجمع بين الملكية المنخفضة والفورمة والجدول السهل حاليًا. جرّب تبويب «أسهل جدول» أو عرض كل اللاعبين. |
 
 #### players.sort
 
 | Key | English | العربية |
 |---|---|---|
-| `players.sort.label` | Sort | ترتيب |
+| `players.sort.label` | Sort by | ترتيب حسب |
 | `players.sort.sheetTitle` | Sort players | ترتيب اللاعبين |
-| `players.sort.direction` | Direction | الاتجاه |
+| `players.sort.direction` | Sort direction | اتجاه الترتيب |
 | `players.sort.highToLow` | High to low | من الأعلى للأقل |
 | `players.sort.lowToHigh` | Low to high | من الأقل للأعلى |
-| `players.sort.aToZ` | A to Z | أبجدي |
-| `players.sort.zToA` | Z to A | من ي إلى أ |
+| `players.sort.aToZ` | A to Z | أبجديًا (أ - ي) |
+| `players.sort.zToA` | Z to A | عكسيًا (ي - أ) |
 
 #### players.columns
 
 | Key | English | العربية |
 |---|---|---|
 | `players.columns.player` | Player | اللاعب |
-| `players.columns.team` | Team | الفريق |
+| `players.columns.team` | Club | النادي |
 | `players.columns.position` | Pos | المركز |
 | `players.columns.price` | Price | السعر |
 | `players.columns.points` | Pts | النقاط |
-| `players.columns.form` | Form | الفورم |
-| `players.columns.ownership` | Own % | الملكية % |
+| `players.columns.form` | Form | الفورمة |
+| `players.columns.ownership` | Own % | الملكية |
 | `players.columns.fixtures` | Next 3 | أقرب 3 |
 
 #### players.badges
 
 | Key | English | العربية |
 |---|---|---|
-| `players.badges.nailed` | Nailed | أساسي |
-| `players.badges.hotForm` | Hot form | فورم ناري |
+| `players.badges.nailed` | Nailed | ضامن أساسي |
+| `players.badges.hotForm` | In Form | متألق |
 | `players.badges.differential` | Differential | ديفرينشال |
-| `players.badges.nailedAria` | Nailed: played at least 70% of team minutes. | أساسي: يلعب 70% على الأقل من دقائق فريقه. |
-| `players.badges.hotFormAria` | Hot form: form of 7.0 or higher. | فورم ناري: متوسط نقاط 7.0 أو أكثر. |
-| `players.badges.differentialAria` | Differential: under 5% owned, available, nailed and in form. | ديفرينشال: ملكية أقل من 5%، متاح، أساسي، وفي فورم 4.5 أو أكثر. |
+| `players.badges.nailedAria` | Nailed: played at least 70% of club minutes. | ضامن أساسي: شارك في 70% على الأقل من دقائق فريقه. |
+| `players.badges.hotFormAria` | In Form: current FPL form of 7.0 or higher. | متألق: فورمة حالية 7.0 نقاط أو أكثر. |
+| `players.badges.differentialAria` | Differential: under 5% owned, fit, nailed, and in good form. | ديفرينشال: ملكية أقل من 5%، جاهز وأساسي وفي فورمة مميزة. |
 | `players.badges.more` | +{count} | +{count} |
 
 #### players.priceChange
 
 | Key | English | العربية |
 |---|---|---|
-| `players.priceChange.rose` | Price rose {amount} | ارتفع السعر بمقدار {amount} |
-| `players.priceChange.fell` | Price fell {amount} | انخفض السعر بمقدار {amount} |
-| `players.priceChange.unchanged` | No price change | لا تغيير في السعر |
+| `players.priceChange.rose` | Price rose {amount} | ارتفع سعره {amount} |
+| `players.priceChange.fell` | Price fell {amount} | انخفض سعره {amount} |
+| `players.priceChange.unchanged` | No price change this GW | السعر ثابت في هذه الجولة |
 
 #### players.formSpark
 
 | Key | English | العربية |
 |---|---|---|
 | `players.formSpark.label` | Last 5 gameweeks | آخر 5 جولات |
-| `players.formSpark.aria` | Last 5 gameweeks: {points} | آخر 5 جولات: {points} |
-| `players.formSpark.unavailable` | Form trend unavailable | اتجاه الفورم غير متاح |
+| `players.formSpark.aria` | Last 5 gameweek returns: {points} | نقاط آخر 5 جولات: {points} |
+| `players.formSpark.unavailable` | Form trend unavailable | مؤشر الفورمة غير متاح بعد |
 
 #### players.fixtures
 
 | Key | English | العربية |
 |---|---|---|
-| `players.fixtures.homeShort` | H | د |
-| `players.fixtures.awayShort` | A | خ |
-| `players.fixtures.difficulty` | Difficulty {level} | الصعوبة {level} |
-| `players.fixtures.empty` | No fixtures scheduled | لا توجد مباريات مجدولة |
+| `players.fixtures.homeShort` | H | أرضه |
+| `players.fixtures.awayShort` | A | خارج |
+| `players.fixtures.homeBadge` | H | H |
+| `players.fixtures.awayBadge` | A | A |
+| `players.fixtures.difficulty` | FDR {level} | صعوبة {level} |
+| `players.fixtures.empty` | No upcoming fixtures | لا توجد مباريات مجدولة |
 
 #### players.empty
 
 | Key | English | العربية |
 |---|---|---|
-| `players.empty.heading` | No players found | لا يوجد لاعبون |
-| `players.empty.body` | Try a different search or view all players. | جرّب بحثًا آخر أو اعرض كل اللاعبين. |
-| `players.empty.action` | View all players | اعرض كل اللاعبين |
+| `players.empty.heading` | No players match these filters | لا توجد نتائج بهذه الفلاتر |
+| `players.empty.body` | Try widening your position or club filter, or reset back to all players. | جرّب توسيع فلتر المركز أو النادي، أو أعد ضبط الفلاتر لعرض جميع اللاعبين. |
+| `players.empty.action` | Reset to all players | اعرض كل اللاعبين |
 
 #### players.dialog
 
@@ -227,45 +335,88 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
-| `players.pagination.label` | Pagination | ترقيم الصفحات |
+| `players.pagination.label` | Pages | التنقل بين الصفحات |
 | `players.pagination.previous` | Previous | السابق |
 | `players.pagination.next` | Next | التالي |
-| `players.pagination.page` | {page} / {pages} | {page} / {pages} |
+| `players.pagination.page` | Page {page} of {pages} | صفحة {page} من {pages} |
 | `players.pagination.range` | Showing {from}–{to} of {total} | عرض {from}–{to} من {total} |
+
+#### players.filters
+
+| Key | English | العربية |
+|---|---|---|
+| `players.filters.positionLabel` | Position | المركز |
+| `players.filters.allPositions` | All Positions | كل المراكز |
+| `players.filters.gkp` | GKP | حراسة |
+| `players.filters.def` | DEF | دفاع |
+| `players.filters.mid` | MID | وسط |
+| `players.filters.fwd` | FWD | هجوم |
+| `players.filters.teamLabel` | Club | النادي |
+| `players.filters.allTeams` | All 20 Clubs | كل الأندية (20) |
+| `players.filters.clearAll` | Reset | تصفير الفلاتر |
+
+#### players.view
+
+| Key | English | العربية |
+|---|---|---|
+| `players.view.label` | Layout | طريقة العرض |
+| `players.view.cards` | Kit Cards | كروت اللاعبين |
+| `players.view.table` | Stats Table | جدول الأرقام |
+
+#### players.kpi
+
+| Key | English | العربية |
+|---|---|---|
+| `players.kpi.matching` | Matching Players | اللاعبون المطابقون |
+| `players.kpi.topPoints` | Highest Score | أعلى رصيد نقاط |
+| `players.kpi.hotCount` | In Form (7.0+) | متألقون (+7 فورمة) |
+| `players.kpi.differentialsCount` | Differential Picks | خيارات ديفرينشال |
+
+#### players.card
+
+| Key | English | العربية |
+|---|---|---|
+| `players.card.nextFixtures` | Next 3 | أقرب 3 |
+| `players.card.viewDossier` | View stats | تفاصيل اللاعب |
 
 ### 3.6 footer
 
 | Key | English | العربية |
 |---|---|---|
-| `footer.disclaimer` | Independent fan site, not affiliated with or endorsed by the Premier League or Fantasy Premier League. | موقع مشجعين مستقل، غير تابع للدوري الإنجليزي الممتاز أو Fantasy Premier League ولا معتمد منهما. |
+| `footer.tagline` | Built for competitive Fantasy Premier League managers — live matchday BPS, fixture difficulty swings, and smart scouting tools in English and Arabic. | رفيقك اليومي في فانتازي الدوري الإنجليزي — نتائج وبونص مباشر، رادار الديفرينشال، وأدوات تكتيكية تساعدك على خطف النقاط قبل كل ديدلاين. |
+| `footer.exploreHeading` | Scout & Matchday | استكشف المنصة |
+| `footer.accountHeading` | Manager Account | حسابك في المنصة |
+| `footer.homeLink` | Home Hub | الصفحة الرئيسية |
+| `footer.fdrSoon` | FDR Matrix (Soon) | جدول الصعوبة FDR (قريبًا) |
+| `footer.disclaimer` | Independent FPL companion site, not affiliated with or endorsed by the Premier League or Fantasy Premier League. | منصة فانتازي مستقلة، غير تابعة رسميًا للدوري الإنجليزي الممتاز أو موقع Fantasy Premier League. |
 | `footer.copyright` | © {year} DoctorFPL | © {year} DoctorFPL |
 
 ### 3.7 metadata
 
 | Key | English | العربية |
 |---|---|---|
-| `metadata.title` | DoctorFPL | DoctorFPL |
-| `metadata.description` | FPL fixtures, stats, leaks, expert picks and a full team planner — in English and Arabic. | مواعيد مباريات فانتازي الدوري الإنجليزي والإحصائيات والتسريبات واختيارات الخبراء ومخطط الفريق — بالعربية والإنجليزية. |
+| `metadata.title` | DoctorFPL — Fantasy Premier League Hub | DoctorFPL — رفيقك في فانتازي الدوري الإنجليزي |
+| `metadata.description` | FPL live match stats, BPS, player scouting, fixture difficulty, and tactical tools — in English and Arabic. | إحصائيات الفانتازي، نتائج وبونص مباشر، لاعبو الديفرينشال، وجدول صعوبة المباريات — بالعربية والإنجليزية. |
 
 #### metadata.titles
 
 | Key | English | العربية |
 |---|---|---|
 | `metadata.titles.signIn` | Sign in — DoctorFPL | تسجيل الدخول — DoctorFPL |
-| `metadata.titles.signUp` | Create your account — DoctorFPL | إنشاء حسابك — DoctorFPL |
-| `metadata.titles.forgotPassword` | Reset your password — DoctorFPL | إعادة تعيين كلمة المرور — DoctorFPL |
-| `metadata.titles.resetPassword` | Choose a new password — DoctorFPL | اختر كلمة مرور جديدة — DoctorFPL |
-| `metadata.titles.profile` | Profile — DoctorFPL | الملف الشخصي — DoctorFPL |
-| `metadata.titles.error` | Something went wrong — DoctorFPL | حدث خطأ — DoctorFPL |
-| `metadata.titles.fixtures` | Premier League fixtures — Gameweek {gw} — DoctorFPL | مباريات الدوري الإنجليزي الممتاز — الجولة {gw} — DoctorFPL |
-| `metadata.titles.players` | FPL player stats — DoctorFPL | إحصاءات لاعبي الفانتازي — DoctorFPL |
+| `metadata.titles.signUp` | Join DoctorFPL — Free FPL Hub | إنشاء حساب مجاني — DoctorFPL |
+| `metadata.titles.forgotPassword` | Reset password — DoctorFPL | استعادة كلمة المرور — DoctorFPL |
+| `metadata.titles.resetPassword` | Set a new password — DoctorFPL | تعيين كلمة مرور جديدة — DoctorFPL |
+| `metadata.titles.profile` | Manager Profile — DoctorFPL | حسابي وفريقي — DoctorFPL |
+| `metadata.titles.error` | Sign-in issue — DoctorFPL | تعذر إكمال الدخول — DoctorFPL |
+| `metadata.titles.fixtures` | Premier League Fixtures · GW {gw} — DoctorFPL | مباريات الدوري الإنجليزي · الجولة {gw} — DoctorFPL |
+| `metadata.titles.players` | FPL Player Scout & Stats — DoctorFPL | كشّاف وإحصائيات لاعبي الفانتازي — DoctorFPL |
 
 #### metadata.descriptions
 
 | Key | English | العربية |
 |---|---|---|
-| `metadata.descriptions.fixtures` | All Gameweek {gw} fixtures with kickoff times and fixture difficulty ratings. | كل مباريات الجولة {gw} في الدوري الإنجليزي الممتاز مع مواعيد الانطلاق وتقييم الصعوبة. |
-| `metadata.descriptions.players` | Sortable FPL player stats: price, points, form, ownership and the next three fixtures. | إحصاءات لاعبي الفانتازي قابلة للترتيب: السعر والنقاط والفورم والملكية وأقرب ثلاث مباريات. |
+| `metadata.descriptions.fixtures` | All Premier League Gameweek {gw} fixtures with local kickoff times, live scores, BPS, and bonus points. | كل مباريات الجولة {gw} في الدوري الإنجليزي بتوقيتك المحلي مع البونص والـ BPS وإحصائيات اللاعبين. |
+| `metadata.descriptions.players` | Compare FPL player prices, points, form, ownership, xGI, and upcoming fixture difficulty ratings. | قارن أسعار لاعبي الفانتازي والنقاط والفورمة ونسبة الملكية وصعوبة المباريات القادمة. |
 
 ### 3.8 auth
 
@@ -273,204 +424,502 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
-| `auth.signIn.heading` | Welcome back | مرحبًا بعودتك |
-| `auth.signIn.subtitle` | Sign in to reach your saved squads, captaincy votes and Telegram alerts. | سجّل الدخول للوصول إلى تشكيلاتك المحفوظة وتصويتات الكابتن وتنبيهات تيليجرام. |
+| `auth.signIn.heading` | Sign in to DoctorFPL | تسجيل الدخول إلى DoctorFPL |
+| `auth.signIn.subtitle` | Welcome back. Enter your details to continue. | أدخل بيانات حسابك للمتابعة إلى فريقك. |
 | `auth.signIn.email` | Email | البريد الإلكتروني |
-| `auth.signIn.emailPlaceholder` | you@example.com | you@example.com |
+| `auth.signIn.emailPlaceholder` | manager@example.com | manager@example.com |
 | `auth.signIn.password` | Password | كلمة المرور |
-| `auth.signIn.forgotPassword` | Forgot password? | هل نسيت كلمة المرور؟ |
-| `auth.signIn.rememberMe` | Remember me | أبقني مسجّلًا |
+| `auth.signIn.forgotPassword` | Forgot password? | نسيت كلمة المرور؟ |
+| `auth.signIn.rememberMe` | Keep me signed in | تذكّرني على هذا الجهاز |
 | `auth.signIn.submit` | Sign in | تسجيل الدخول |
-| `auth.signIn.noAccount` | New here? | جديد هنا؟ |
-| `auth.signIn.createAccount` | Create an account | أنشئ حسابًا |
-| `auth.signIn.invalidCredentials` | Invalid email or password. | البريد الإلكتروني أو كلمة المرور غير صحيحة. |
+| `auth.signIn.noAccount` | Don't have an account? | ليس لديك حساب؟ |
+| `auth.signIn.createAccount` | Sign up | إنشاء حساب جديد |
+| `auth.signIn.invalidCredentials` | Email or password didn't match. | البريد الإلكتروني أو كلمة المرور غير صحيحة. |
+| `auth.signIn.rateLimited` | Too many sign-in attempts. Wait a moment and try again. | محاولات كثيرة متتالية. انتظر قليلًا وحاول مرة أخرى. |
 
 #### auth.signUp
 
 | Key | English | العربية |
 |---|---|---|
-| `auth.signUp.heading` | Create your account | أنشئ حسابك |
-| `auth.signUp.subtitle` | Save unlimited squads, vote in the captaincy poll and get Telegram alerts before the deadline. Browsing stays open to everyone. | احفظ عددًا غير محدود من التشكيلات، وصوّت في تصويت الكابتن، واستقبل تنبيهات تيليجرام قبل الديدلاين. التصفّح متاح للجميع. |
-| `auth.signUp.name` | Name | الاسم |
-| `auth.signUp.namePlaceholder` | Your name | اسمك |
+| `auth.signUp.heading` | Create your account | إنشاء حساب جديد |
+| `auth.signUp.subtitle` | Join free and link your official FPL team. | ابدأ مجانًا واربط فريقك في فانتازي البريميرليج. |
+| `auth.signUp.name` | Full name | الاسم |
+| `auth.signUp.namePlaceholder` | Enter your name | اكتب اسمك |
 | `auth.signUp.email` | Email | البريد الإلكتروني |
-| `auth.signUp.emailPlaceholder` | you@example.com | you@example.com |
+| `auth.signUp.emailPlaceholder` | manager@example.com | manager@example.com |
 | `auth.signUp.password` | Password | كلمة المرور |
-| `auth.signUp.submit` | Create account | إنشاء حساب |
+| `auth.signUp.submit` | Create account | إنشاء الحساب |
 | `auth.signUp.haveAccount` | Already have an account? | لديك حساب بالفعل؟ |
 | `auth.signUp.signIn` | Sign in | تسجيل الدخول |
-| `auth.signUp.emailTaken` | That email is already registered. Try signing in instead. | هذا البريد مسجّل بالفعل. جرّب تسجيل الدخول بدلًا من ذلك. |
-| `auth.signUp.passwordTooShort` | Password must be at least 8 characters. | كلمة المرور لا تقل عن 8 أحرف. |
-| `auth.signUp.emailInvalid` | That email address doesn't look right. | هذا البريد الإلكتروني لا يبدو صحيحًا. |
-| `auth.signUp.genericError` | We couldn't create your account. Please try again. | لم نتمكن من إنشاء حسابك. جرّب مرة أخرى. |
-| `auth.signUp.hintPassword` | At least {min} characters. | {min} أحرف على الأقل. |
+| `auth.signUp.emailTaken` | That email already has an account. Sign in instead. | هذا البريد مسجّل بالفعل — سجّل دخولك بدلًا من ذلك. |
+| `auth.signUp.passwordTooShort` | Password needs at least 8 characters. | اجعل كلمة المرور 8 أحرف على الأقل. |
+| `auth.signUp.emailInvalid` | Enter a valid email address. | تأكد من كتابة البريد الإلكتروني بشكل صحيح. |
+| `auth.signUp.genericError` | Couldn't create account right now. Try again. | تعذر إنشاء الحساب حاليًا. حاول مرة أخرى. |
+| `auth.signUp.rateLimited` | Too many sign-up attempts. Wait a moment and try again. | محاولات كثيرة متتالية. انتظر قليلًا وحاول مرة أخرى. |
+| `auth.signUp.hintPassword` | Min {min} chars | {min} أحرف على الأقل |
 
 #### auth.forgotPassword
 
 | Key | English | العربية |
 |---|---|---|
-| `auth.forgotPassword.heading` | Reset your password | إعادة تعيين كلمة المرور |
-| `auth.forgotPassword.subtitle` | Enter the email you signed up with and we'll send you a link to choose a new password. | اكتب البريد الذي سجّلت به وسنرسل لك رابطًا لاختيار كلمة مرور جديدة. |
+| `auth.forgotPassword.heading` | Reset password | نسيت كلمة المرور؟ |
+| `auth.forgotPassword.subtitle` | Enter your email for a one-time reset link. | أدخل بريدك لنرسل لك رابط تغيير كلمة المرور. |
 | `auth.forgotPassword.email` | Email | البريد الإلكتروني |
-| `auth.forgotPassword.emailPlaceholder` | you@example.com | you@example.com |
-| `auth.forgotPassword.submit` | Send reset link | أرسل رابط الاستعادة |
+| `auth.forgotPassword.emailPlaceholder` | manager@example.com | manager@example.com |
+| `auth.forgotPassword.submit` | Send reset link | أرسل الرابط |
 | `auth.forgotPassword.remembered` | Remembered it? | تذكّرتها؟ |
-| `auth.forgotPassword.backToSignIn` | Back to sign in | رجوع إلى تسجيل الدخول |
-| `auth.forgotPassword.sentHeading` | Check your email | تحقّق من بريدك |
-| `auth.forgotPassword.sentBody` | If an account exists for that email, a reset link is on its way. The link works once and expires after one hour — check your spam folder if it doesn't arrive within a few minutes. | إذا كان هناك حساب بهذا البريد، فرابط الاستعادة في طريقه إليك. يعمل الرابط مرة واحدة وينتهي بعد ساعة — تحقّق من مجلد الرسائل غير المرغوب فيها إذا لم يصل خلال دقائق. |
-| `auth.forgotPassword.rateLimited` | Too many requests. Please wait a moment and try again. | طلبات كثيرة. انتظر قليلًا وجرّب مرة أخرى. |
+| `auth.forgotPassword.backToSignIn` | Back to sign in | العودة لتسجيل الدخول |
+| `auth.forgotPassword.sentHeading` | Check your inbox | راجع بريدك الآن |
+| `auth.forgotPassword.sentBody` | If an account matches that email, your 1-hour reset link is on the way. Check Spam if needed. | إذا كان هناك حساب بهذا البريد، أرسلنا لك رابطًا صالحًا لمدة ساعة. تفقد البريد غير الهام إذا تأخر. |
+| `auth.forgotPassword.rateLimited` | Too many requests. Wait a minute and try again. | طلبات كثيرة الآن. انتظر دقيقة وحاول مجددًا. |
 
 #### auth.resetPassword
 
 | Key | English | العربية |
 |---|---|---|
-| `auth.resetPassword.heading` | Choose a new password | اختر كلمة مرور جديدة |
-| `auth.resetPassword.subtitle` | Setting a new password signs you out everywhere else, so anyone using your old password loses access. | تعيين كلمة مرور جديدة يسجّل خروجك من كل الأجهزة الأخرى، فيفقد أي شخص كان يستخدم كلمة مرورك القديمة الوصول. |
+| `auth.resetPassword.heading` | Set new password | كلمة مرور جديدة |
+| `auth.resetPassword.subtitle` | Saving signs out all other active devices. | بعد الحفظ، نغلق الجلسات الأخرى لحماية حسابك. |
 | `auth.resetPassword.password` | New password | كلمة المرور الجديدة |
-| `auth.resetPassword.confirmPassword` | Confirm new password | تأكيد كلمة المرور الجديدة |
-| `auth.resetPassword.confirmPlaceholder` | Repeat your new password | أعد كتابة كلمة المرور الجديدة |
-| `auth.resetPassword.submit` | Set new password | تعيين كلمة المرور |
-| `auth.resetPassword.doneBody` | Your password is set and you've been signed out everywhere else. | تم تعيين كلمة المرور، وتم تسجيل خروجك من كل الأجهزة الأخرى. |
-| `auth.resetPassword.doneAction` | Sign in with your new password | سجّل الدخول بكلمة المرور الجديدة |
-| `auth.resetPassword.invalidHeading` | That link isn't valid | هذا الرابط غير صالح |
-| `auth.resetPassword.invalidBody` | Reset links expire after one hour and can only be used once. Request a fresh one and it will work. | تنتهي روابط الاستعادة بعد ساعة ويمكن استخدامها مرة واحدة فقط. اطلب رابطًا جديدًا وسيعمل. |
-| `auth.resetPassword.requestNew` | Request a new reset link | اطلب رابط استعادة جديدًا |
-| `auth.resetPassword.invalidToken` | That reset link is invalid or has expired. Request a new one. | رابط الاستعادة غير صالح أو انتهى. اطلب واحدًا جديدًا. |
-| `auth.resetPassword.mismatch` | Those passwords don't match. | كلمتا المرور غير متطابقتين. |
-| `auth.resetPassword.hintPassword` | At least {min} characters. | {min} أحرف على الأقل. |
-| `auth.resetPassword.backToSignIn` | Back to sign in | رجوع إلى تسجيل الدخول |
+| `auth.resetPassword.confirmPassword` | Confirm password | تأكيد كلمة المرور |
+| `auth.resetPassword.confirmPlaceholder` | Repeat new password | أعد كتابتها للتأكيد |
+| `auth.resetPassword.submit` | Save password | حفظ كلمة المرور |
+| `auth.resetPassword.doneBody` | Password updated. Other devices have been signed out. | تم التحديث! سجّل دخولك الآن بكلمة المرور الجديدة. |
+| `auth.resetPassword.doneAction` | Continue to sign in | اذهب لتسجيل الدخول |
+| `auth.resetPassword.invalidHeading` | Link expired or invalid | انتهت صلاحية الرابط |
+| `auth.resetPassword.invalidBody` | Reset links work once for 60 minutes. Request a fresh one to continue. | رابط الاستعادة يعمل لمرة واحدة لمدة ساعة. اطلب رابطًا جديدًا للمتابعة. |
+| `auth.resetPassword.requestNew` | Request new link | طلب رابط جديد |
+| `auth.resetPassword.invalidToken` | That link is invalid or expired. Request a new one. | الرابط غير صالح أو منتهٍ. اطلب رابطًا جديدًا. |
+| `auth.resetPassword.rateLimited` | Too many attempts. Wait a minute and try again. | محاولات كثيرة الآن. انتظر دقيقة وحاول مجددًا. |
+| `auth.resetPassword.mismatch` | Passwords don't match. | كلمتا المرور غير متطابقتين. |
+| `auth.resetPassword.hintPassword` | Min {min} chars | {min} أحرف على الأقل |
+| `auth.resetPassword.backToSignIn` | Back to sign in | العودة لتسجيل الدخول |
 
 #### auth.social
 
 | Key | English | العربية |
 |---|---|---|
-| `auth.social.divider` | or use your email | أو استخدم بريدك الإلكتروني |
-| `auth.social.continueWith` | Continue with {provider} | المتابعة باستخدام {provider} |
-| `auth.social.reachError` | We couldn't reach {provider}. Please try again. | لم نتمكن من الوصول إلى {provider}. جرّب مرة أخرى. |
+| `auth.social.divider` | or | أو |
+| `auth.social.continueWith` | Continue with {provider} | المتابعة عبر {provider} |
+| `auth.social.reachError` | Couldn't reach {provider}. Try again. | تعذر الاتصال بـ {provider}. حاول مرة أخرى. |
+
+#### auth.arena
+
+| Key | English | العربية |
+|---|---|---|
+| `auth.arena.exploreHub` | Explore Hub | تصفّح المنصة |
+| `auth.arena.seasonTag` | FREE DOCTOR FPL ACCOUNT | عضوية دكتور فانتازي المجانية |
+| `auth.arena.badge` | DOCTOR FPL PASS | حساب DOCTOR FPL |
+| `auth.arena.title` | Every Unfair FPL Edge in One Account | كل أدوات التفوق في الفانتازي بحساب واحد |
+| `auth.arena.tabSignIn` | Sign in | تسجيل الدخول |
+| `auth.arena.tabSignUp` | Create account | حساب جديد |
+| `auth.arena.pill1` | Live Bonus | بونص مباشر |
+| `auth.arena.pill2` | Differentials | ديفرينشال |
+| `auth.arena.pill3` | FDR Matrix | جدول FDR |
+| `auth.arena.previewRankLabel` | OVERALL RANK | الترتيب العام |
+| `auth.arena.previewRankDelta` | Green Arrow | سهم أخضر |
+| `auth.arena.previewGwPts` | GW Pts | نقاط الجولة |
+| `auth.arena.previewTotalPts` | Total | الإجمالي |
+| `auth.arena.previewScoutBadge` | RADAR | الرادار |
+| `auth.arena.previewScoutMeta` | Form 8.2 | فورمة 8.2 |
+| `auth.arena.securityBadge` | ACCOUNT SECURITY | أمان الحساب |
+| `auth.arena.securityTitle` | Protected Manager Access | حماية كاملة لحسابك وتشكيلتك |
+| `auth.arena.secPill1` | 60-min one-time link | رابط لمرة واحدة |
+| `auth.arena.secPill2` | Session protection | تأمين الجلسات |
+| `auth.arena.securityPoint1` | One-time encrypted recovery links. | رابط استعادة مشفّر لمدة 60 دقيقة. |
+| `auth.arena.securityPoint2` | Password changes revoke older sessions. | تغيير كلمة المرور ينهي الجلسات القديمة. |
+| `auth.arena.securityPoint3` | Strict protection on social account linking. | لا دمج تلقائي لحسابات Google وFacebook بدون إذنك. |
+| `auth.arena.feature1Title` | Link FPL ID | ربط فريقك الرسمي |
+| `auth.arena.feature1Body` | Sync your official team and rank. | اعرض ترتيبك ونقاطك مباشرة. |
+| `auth.arena.feature2Title` | Captaincy Poll | تصويت الكابتن |
+| `auth.arena.feature2Body` | Back your GW captain pick. | قارن اختيارك مع إجماع الخبراء. |
+| `auth.arena.feature3Title` | Deadline Alerts | تنبيهات الديدلاين |
+| `auth.arena.feature3Body` | Stay ahead of team news. | تنبيه قبل قفل التبديلات. |
+| `auth.arena.perk1` | Unlimited Plans | خطط بلا حدود |
+| `auth.arena.perk2` | Deadline Leaks | تسريبات الديدلاين |
+| `auth.arena.perk3` | Expert Lineups | تشكيلات الخبراء |
 
 #### auth.error
 
 | Key | English | العربية |
 |---|---|---|
-| `auth.error.accountNotLinkedHeading` | That email already has an account | هذا البريد له حساب بالفعل |
-| `auth.error.accountNotLinkedBody` | You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Sign in with your password instead, or create an account with a different email. | لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. سجّل الدخول بكلمة المرور بدلًا من ذلك، أو أنشئ حسابًا ببريد آخر. |
-| `auth.error.accountNotLinkedSignedInBody` | You already have a DoctorFPL account with this email address, and we don't link accounts automatically — that would let someone take over an account just by knowing your email. Connect this provider from your profile instead if you want them linked. | لديك حساب DoctorFPL بنفس البريد الإلكتروني، ونحن لا نربط الحسابات تلقائيًا — لأن ذلك يسمح لأي شخص يعرف بريدك بالاستيلاء على حسابك. اربط هذا المزوّد من الملف الشخصي إذا أردت ربطهما. |
-| `auth.error.stateMismatchHeading` | Your sign-in session expired | انتهت جلسة تسجيل الدخول |
-| `auth.error.stateMismatchBody` | This can happen if the sign-in page was open for a long time, or if cookies were cleared. Please start again. | قد يحدث هذا إذا كانت صفحة تسجيل الدخول مفتوحة لمدة طويلة، أو إذا مُسحت ملفات تعريف الارتباط. ابدأ من جديد. |
-| `auth.error.invalidStateHeading` | Your sign-in session expired | انتهت جلسة تسجيل الدخول |
-| `auth.error.invalidStateBody` | Please start the sign-in again. | ابدأ تسجيل الدخول من جديد. |
+| `auth.error.accountNotLinkedHeading` | This email already has an account | هذا البريد مسجّل لدينا بالفعل |
+| `auth.error.accountNotLinkedBody` | You already registered with this email address, and we don't auto-merge social logins for security reasons. Sign in with your password first, then link your social account from your Manager Profile. | يوجد حساب DoctorFPL مسجّل بنفس هذا البريد، ولحمايتك لا نربط الدخول الاجتماعي تلقائيًا حتى لا يدخل أحد على حسابك بدون إذن. سجّل الدخول بكلمة المرور ثم اربط الحساب من صفحة ملفك الشخصي. |
+| `auth.error.accountNotLinkedSignedInBody` | Another DoctorFPL account uses this email address. For security, connect this provider directly from your Manager Profile. | هذا الحساب الاجتماعي أو البريد مرتبط بحساب DoctorFPL آخر. يمكنك ربط المزوّد الذي تريده من صفحة حسابك بأمان. |
+| `auth.error.stateMismatchHeading` | Your sign-in session timed out | انتهت مهلة جلسة الدخول |
+| `auth.error.stateMismatchBody` | This usually happens if the login tab stayed open too long or cookies were cleared. Head back and try again. | يحدث هذا عادةً إذا بقيت صفحة الدخول مفتوحة لوقت طويل. ارجع وحاول مرة أخرى. |
+| `auth.error.invalidStateHeading` | Your sign-in session timed out | انتهت مهلة جلسة الدخول |
+| `auth.error.invalidStateBody` | Please start the sign-in again. | ابدأ خطوة تسجيل الدخول من جديد. |
 | `auth.error.accessDeniedHeading` | Sign-in was cancelled | تم إلغاء تسجيل الدخول |
-| `auth.error.accessDeniedBody` | You cancelled the sign-in, or the provider didn't grant access. Nothing changed on your account. | لقد ألغيت تسجيل الدخول، أو لم يمنح المزوّد الوصول. لم يتغير شيء في حسابك. |
-| `auth.error.emailNotFoundHeading` | No email address was shared | لم تتم مشاركة بريد إلكتروني |
-| `auth.error.emailNotFoundBody` | The provider didn't give us an email address, and we need one to create your account. Try a different sign-in method. | لم يرسل المزوّد بريدًا إلكترونيًا، ونحن نحتاجه لإنشاء حسابك. جرّب طريقة تسجيل دخول أخرى. |
-| `auth.error.emailNotVerifiedHeading` | That email isn't verified | هذا البريد غير موثّق |
-| `auth.error.emailNotVerifiedBody` | The provider says the email address on that account isn't verified. Verify it with the provider, or sign in another way. | يقول المزوّد إن البريد الإلكتروني على ذلك الحساب غير موثّق. وثّقه من عند المزوّد، أو سجّل الدخول بطريقة أخرى. |
-| `auth.error.invalidCodeHeading` | That sign-in link has expired | انتهى رابط تسجيل الدخول |
-| `auth.error.invalidCodeBody` | The link was already used or is too old. Please start again. | الرابط مستخدم بالفعل أو قديم جدًا. ابدأ من جديد. |
-| `auth.error.alreadyLinkedHeading` | That account is already connected | هذا الحساب متصل بالفعل |
-| `auth.error.alreadyLinkedBody` | This Google or Facebook account is already connected to a different DoctorFPL account. | حساب Google أو Facebook هذا متصل بحساب DoctorFPL آخر. |
-| `auth.error.unableToLinkHeading` | We couldn't connect that account | لم نتمكن من ربط ذلك الحساب |
-| `auth.error.unableToLinkBody` | Something went wrong while connecting it. Please try again, or sign in with your password. | حدث خطأ أثناء ربطه. جرّب مرة أخرى، أو سجّل الدخول بكلمة المرور. |
-| `auth.error.fallbackHeading` | Sign-in didn't complete | لم يكتمل تسجيل الدخول |
-| `auth.error.fallbackBody` | Something went wrong during sign-in and nothing was changed on your account. Please try again. | حدث خطأ أثناء تسجيل الدخول ولم يتغير شيء في حسابك. جرّب مرة أخرى. |
-| `auth.error.backToProfile` | Back to profile | رجوع إلى الملف الشخصي |
-| `auth.error.backToSignIn` | Back to sign in | رجوع إلى تسجيل الدخول |
-| `auth.error.signUpWithDifferentEmail` | Sign up with a different email | أنشئ حسابًا ببريد آخر |
-| `auth.error.reference` | Reference: | المرجع: |
+| `auth.error.accessDeniedBody` | You cancelled the login prompt, or permission wasn't granted. Nothing on your account changed. | ألغيت عملية الدخول أو لم تمنح الإذن المطلوب. حسابك كما هو لم يتغير شيء. |
+| `auth.error.emailNotFoundHeading` | No email received from provider | لم يصلنا البريد الإلكتروني |
+| `auth.error.emailNotFoundBody` | The login provider didn't share an email address with us. Please try another sign-in option. | لم يشارك مزوّد الدخول بريدك الإلكتروني معنا، ونحن نحتاجه لتعريف حسابك. جرّب طريقة دخول أخرى. |
+| `auth.error.emailNotVerifiedHeading` | Email not verified yet | البريد الإلكتروني غير مؤكد |
+| `auth.error.emailNotVerifiedBody` | Your email on that provider isn't verified yet. Verify it there first, or sign in with another method. | يبدو أن بريدك لدى مزوّد الخدمة غير مؤكد بعد. أكّده هناك أو سجّل الدخول بطريقة أخرى. |
+| `auth.error.invalidCodeHeading` | That sign-in link expired | انتهت صلاحية رابط الدخول |
+| `auth.error.invalidCodeBody` | The link was already used or expired. Start a fresh sign-in. | تم استخدام الرابط من قبل أو انتهى وقته. ابدأ الدخول من جديد. |
+| `auth.error.alreadyLinkedHeading` | Already linked to another account | الحساب مربوط بملف آخر |
+| `auth.error.alreadyLinkedBody` | That Google or Facebook account is already connected to a different DoctorFPL profile. | حساب Google أو Facebook هذا مرتبط بالفعل بحساب DoctorFPL آخر. |
+| `auth.error.unableToLinkHeading` | Couldn't link that account | تعذر ربط هذا الحساب الآن |
+| `auth.error.unableToLinkBody` | Something interrupted the connection. Give it another try or sign in using your email. | حدث خطأ مؤقت أثناء الربط. حاول مرة أخرى أو ادخل بالبريد وكلمة المرور. |
+| `auth.error.fallbackHeading` | Sign-in didn't finish | لم تكتمل خطوة الدخول |
+| `auth.error.fallbackBody` | Something unexpected interrupted sign-in. Nothing changed on your account — please try again. | واجهنا مشكلة عابرة أثناء تسجيل الدخول ولم يتغير شيء في حسابك. حاول مجددًا. |
+| `auth.error.backToProfile` | Back to Manager Profile | العودة لحسابي وفريقي |
+| `auth.error.backToSignIn` | Back to sign in | العودة لتسجيل الدخول |
+| `auth.error.signUpWithDifferentEmail` | Use a different email | التسجيل ببريد آخر |
+| `auth.error.reference` | Error code: | رمز الخطأ: |
 
 ### 3.9 settings
 
 | Key | English | العربية |
 |---|---|---|
-| `settings.title` | Profile | الملف الشخصي |
+| `settings.title` | Manager Profile | حسابي وفريقي |
+| `settings.pageSubtitle` | Your official FPL passport, season performance, and account settings. | بطاقة فريقك الرسمية، منحنى أداء الموسم، وإعدادات حسابك. |
+| `settings.heroBadge` | MANAGER CLUBHOUSE | غرفة المدرب |
+| `settings.heroSubtitle` | Link your official Fantasy Premier League team, customize your manager name, and manage login methods. | اربط فريقك الرسمي في الفانتازي لمتابعة ترتيبك، وعدّل اسمك وطرق تسجيل دخولك بسهولة. |
+| `settings.quickFixtures` | Match Center | مركز المباريات |
+| `settings.quickPlayers` | Player Scout | كشّاف اللاعبين |
+
+#### settings.clubs
+
+| Key | English | العربية |
+|---|---|---|
+| `settings.clubs.ARS` | Arsenal | أرسنال |
+| `settings.clubs.AVL` | Aston Villa | أستون فيلا |
+| `settings.clubs.BOU` | Bournemouth | بورنموث |
+| `settings.clubs.BRE` | Brentford | برينتفورد |
+| `settings.clubs.BHA` | Brighton | برايتون |
+| `settings.clubs.CHE` | Chelsea | تشيلسي |
+| `settings.clubs.COV` | Coventry City | كوفنتري سيتي |
+| `settings.clubs.CRY` | Crystal Palace | كريستال بالاس |
+| `settings.clubs.EVE` | Everton | إيفرتون |
+| `settings.clubs.FUL` | Fulham | فولهام |
+| `settings.clubs.HUL` | Hull City | هال سيتي |
+| `settings.clubs.IPS` | Ipswich Town | إبسويتش تاون |
+| `settings.clubs.LEE` | Leeds United | ليدز يونايتد |
+| `settings.clubs.LIV` | Liverpool | ليفربول |
+| `settings.clubs.MCI` | Man City | مانشستر سيتي |
+| `settings.clubs.MUN` | Man Utd | مانشستر يونايتد |
+| `settings.clubs.NEW` | Newcastle | نيوكاسل |
+| `settings.clubs.NFO` | Nott'm Forest | نوتنغهام فورست |
+| `settings.clubs.TOT` | Spurs | توتنهام |
+| `settings.clubs.SUN` | Sunderland | سندرلاند |
 
 #### settings.profile
 
 | Key | English | العربية |
 |---|---|---|
-| `settings.profile.title` | Profile | الملف الشخصي |
-| `settings.profile.description` | How your name appears across DoctorFPL. | كيف يظهر اسمك في DoctorFPL. |
-| `settings.profile.displayName` | Display name | الاسم المعروض |
-| `settings.profile.editDisplayName` | Edit display name | تعديل الاسم المعروض |
+| `settings.profile.title` | Account Details | بيانات الحساب |
+| `settings.profile.description` | How other managers see your name on DoctorFPL. | الاسم الذي يظهر به حسابك داخل منصة DoctorFPL. |
+| `settings.profile.displayName` | Name | الاسم |
+| `settings.profile.editDisplayName` | Edit | تعديل |
 | `settings.profile.save` | Save | حفظ |
 | `settings.profile.cancel` | Cancel | إلغاء |
 | `settings.profile.email` | Email | البريد الإلكتروني |
-| `settings.profile.emailNote` | Your email is your sign-in address. Changing it needs email verification, which isn't available yet. | بريدك الإلكتروني هو عنوان تسجيل دخولك. تغييره يتطلب توثيق البريد، وهو غير متاح بعد. |
-| `settings.profile.nameUpdated` | Display name updated. | تم تحديث الاسم المعروض. |
-| `settings.profile.nameRequired` | Enter a display name. | اكتب اسمًا. |
-| `settings.profile.nameTooLong` | Keep your name under {max} characters. | اجعل الاسم أقل من {max} حرفًا. |
+| `settings.profile.emailNote` | Used for signing in and password recovery. Email changes aren't enabled yet. | نستخدمه لتسجيل الدخول واستعادة كلمة المرور. تغيير البريد سيتاح قريبًا. |
+| `settings.profile.nameUpdated` | Display name saved. | تم تحديث اسمك بنجاح! |
+| `settings.profile.nameRequired` | Please enter a name first. | اكتب اسمك أولًا. |
+| `settings.profile.nameTooLong` | Keep your name under {max} characters. | يفضّل أن يكون الاسم أقل من {max} حرفًا. |
 
 #### settings.fplId
 
 | Key | English | العربية |
 |---|---|---|
-| `settings.fplId.title` | FPL Manager ID | رقم مدير FPL |
-| `settings.fplId.description` | Used to import your real squad into the Team Planner. We check the ID with the FPL site before saving it. | يُستخدم لاستيراد تشكيلتك الحقيقية في مخطط الفريق. نتحقق من الرقم على موقع FPL قبل حفظه. |
-| `settings.fplId.managerId` | Manager ID | رقم المدير |
-| `settings.fplId.placeholder` | e.g. 1234567 | مثال: 1234567 |
-| `settings.fplId.howToFind` | How do I find this? | كيف أجده؟ |
-| `settings.fplId.update` | Update FPL ID | تحديث رقم FPL |
-| `settings.fplId.unlink` | Unlink | إلغاء الربط |
-| `settings.fplId.verify` | That's me | هذا أنا |
-| `settings.fplId.notMe` | Not my account | ليس حسابي |
-| `settings.fplId.check` | Check and link | تحقق واربط |
+| `settings.fplId.title` | Official FPL Team ID | كود فريقك الرسمي (FPL ID) |
+| `settings.fplId.description` | Link your numeric FPL ID once to show your live overall rank, points, and team name across DoctorFPL. | اربط رقم فريقك في الفانتازي مرة واحدة لعرض اسم الفريق وترتيبك العام ونقاطك المباشرة تلقائيًا. |
+| `settings.fplId.stepBadge` | OFFICIAL FPL TEAM | فريق الفانتازي الرسمي |
+| `settings.fplId.managerId` | FPL Team ID | كود الـ FPL ID |
+| `settings.fplId.inputLabel` | FPL Team ID or Official Link | كود الفريق أو رابط الفانتازي |
+| `settings.fplId.placeholder` | Paste link or enter ID (e.g. 1234567) | الصق رابط فريقك أو اكتب الكود (مثال: 1234567) |
+| `settings.fplId.howToFind` | Where do I find my ID? | كيف أعرف الكود؟ |
+| `settings.fplId.extractedHint` | Detected Team ID: #{id} | تم التقاط كود الفريق تلقائيًا: ⁦#{id}⁩ |
+| `settings.fplId.myTeamUrlError` | The Pick Team (/my-team) link doesn't contain your ID. Open the Points tab on FPL and copy that link instead. | رابط صفحة التشكيلة (my-team) لا يحتوي على الكود — افتح تبويب النقاط (Points) على موقع الفانتازي وانسخ الرابط من هناك. |
+| `settings.fplId.update` | Change Team ID | تغيير الكود |
+| `settings.fplId.unlink` | Unlink team | فك الربط |
+| `settings.fplId.verify` | Yes, link my team | نعم، هذا فريقي |
+| `settings.fplId.notMe` | Not my team | لا، ليس فريقي |
+| `settings.fplId.check` | Find & link team | بحث وربط الفريق |
 | `settings.fplId.cancel` | Cancel | إلغاء |
-| `settings.fplId.checking` | Checking that ID… | جارٍ التحقق من الرقم… |
-| `settings.fplId.lookingUp` | Looking up that FPL account. | جارٍ البحث عن حساب FPL هذا. |
-| `settings.fplId.isThisYou` | Is this your FPL account? | هل هذا حساب FPL الخاص بك؟ |
-| `settings.fplId.checkedBody` | We checked this ID with the FPL API. | تحققنا من هذا الرقم عبر FPL API. |
-| `settings.fplId.managerLabel` | Manager | المدير |
-| `settings.fplId.teamLabel` | Team | الفريق |
+| `settings.fplId.checking` | Looking up your FPL team… | نبحث عن فريقك الآن… |
+| `settings.fplId.lookingUp` | Fetching your official team card from Fantasy Premier League. | نجلب بيانات فريقك مباشرة من موقع Fantasy Premier League. |
+| `settings.fplId.isThisYou` | Confirm your FPL team | هل هذا فريقك في الفانتازي؟ |
+| `settings.fplId.checkedBody` | We found this team on Fantasy Premier League: | تأكدنا من الكود على الموقع الرسمي وهذه هي البيانات: |
+| `settings.fplId.managerLabel` | Manager | المدرب |
+| `settings.fplId.teamLabel` | Team name | اسم الفريق |
 | `settings.fplId.countryLabel` | Country | الدولة |
-| `settings.fplId.unknownManager` | Unknown manager | مدير غير معروف |
-| `settings.fplId.unnamedTeam` | Unnamed team | فريق بلا اسم |
-| `settings.fplId.linkFailed` | We couldn't link that account | لم نتمكن من ربط ذلك الحساب |
-| `settings.fplId.linkedToast` | Manager ID linked. | تم ربط رقم المدير. |
-| `settings.fplId.removedToast` | Manager ID removed. | تمت إزالة رقم المدير. |
-| `settings.fplId.emptyError` | Enter a Manager ID first. | اكتب رقم المدير أولًا. |
-| `settings.fplId.invalidFormat` | Manager ID must be numbers only. | يجب أن يتكوّن رقم المدير من أرقام فقط. |
-| `settings.fplId.invalidId` | Enter a valid Manager ID (numbers only). | اكتب رقم مدير صحيحًا (أرقام فقط). |
-| `settings.fplId.notFound` | No FPL manager exists with that ID. Check the number and try again. | لا يوجد مدير FPL بهذا الرقم. راجع الرقم وحاول مرة أخرى. |
-| `settings.fplId.unavailable` | The FPL site didn't respond. Please try again in a moment. | موقع FPL لم يستجب. جرّب مرة أخرى بعد لحظة. |
-| `settings.fplId.rateLimited` | Too many checks in a row. Please wait a few minutes and try again. | محاولات كثيرة على التوالي. انتظر بضع دقائق وجرّب مرة أخرى. |
-| `settings.fplId.noSession` | You need to be signed in. | يجب أن تكون مسجّل الدخول. |
-| `settings.fplId.rank` | Overall rank | الترتيب العام |
-| `settings.fplId.points` | Total points | مجموع النقاط |
-| `settings.fplId.helpTitle` | Find your FPL Manager ID | اعثر على رقم مدير FPL |
-| `settings.fplId.helpIntro` | It is the number in your team's URL on the official site. It stays the same every season, so you only need to find it once. | هو الرقم في رابط فريقك على الموقع الرسمي. يبقى كما هو كل موسم، لذا تحتاج إلى إيجاده مرة واحدة فقط. |
-| `settings.fplId.helpStep1` | Sign in at fantasy.premierleague.com. | سجّل الدخول على fantasy.premierleague.com. |
-| `settings.fplId.helpStep2` | Open the Points or Pick Team page. | افتح صفحة Points أو Pick Team. |
-| `settings.fplId.helpStep3` | Look at the address bar. It ends with /entry/NUMBER/event/…. | انظر إلى شريط العنوان. ينتهي بـ ‎/entry/NUMBER/event/…‎. |
-| `settings.fplId.helpStep4` | That NUMBER is your Manager ID. | هذا الرقم هو رقم المدير. |
-| `settings.fplId.diagramComingSoon` | Diagram coming soon | الرسم التوضيحي قريبًا |
-| `settings.fplId.helpImageAlt` | Screenshot showing the FPL Manager ID in the page address bar | صورة توضّح رقم مدير FPL في شريط عنوان الصفحة |
-| `settings.fplId.unlinkConfirm` | Remove your Manager ID? | إزالة رقم المدير؟ |
-| `settings.fplId.yesRemove` | Yes, remove | نعم، أزله |
+| `settings.fplId.favouriteClub` | Favourite club | النادي المفضل |
+| `settings.fplId.favouriteClubPrefix` | Favourite club: | النادي المفضل: |
+| `settings.fplId.unknownManager` | FPL Manager | مدرب فانتازي |
+| `settings.fplId.unnamedTeam` | Unnamed FPL Team | فريق بدون اسم |
+| `settings.fplId.linkFailed` | Couldn't verify that FPL ID | لم نتمكن من العثور على هذا الفريق |
+| `settings.fplId.linkedToast` | Your FPL team is now linked! | ممتاز! تم ربط فريقك بنجاح. |
+| `settings.fplId.removedToast` | FPL team unlinked. | تم فك ربط فريق الفانتازي. |
+| `settings.fplId.refresh` | Refresh stats | تحديث الأرقام |
+| `settings.fplId.refreshedToast` | Team stats updated from FPL. | تم تحديث أرقام فريقك من الفانتازي الرسمي. |
+| `settings.fplId.emptyError` | Enter your numeric FPL ID or paste your team link first. | اكتب كود فريقك أو الصق رابط الفانتازي أولًا. |
+| `settings.fplId.invalidFormat` | Enter numbers only or paste a valid official FPL link. | اكتب أرقامًا فقط أو الصق رابط فريقك الرسمي الصحيح. |
+| `settings.fplId.invalidId` | Please enter a valid numeric FPL Team ID. | اكتب كود فريق صحيحًا (أرقام فقط). |
+| `settings.fplId.notFound` | We couldn't find any FPL team with that ID. Double-check the number and try again. | لم نجد فريق فانتازي بهذا الكود. تأكد من الرقم وحاول مرة أخرى. |
+| `settings.fplId.unavailable` | The official FPL servers aren't responding right now. Try again in a moment. | سيرفرات الفانتازي الرسمي مزدحمة حاليًا. حاول بعد دقيقة. |
+| `settings.fplId.rateLimited` | Too many lookups in a row. Wait a couple of minutes and try again. | قمت بعدة محاولات متتالية. انتظر دقيقتين ثم حاول مجددًا. |
+| `settings.fplId.noSession` | Please sign in first. | سجّل الدخول أولًا للمتابعة. |
+| `settings.fplId.rank` | Overall Rank | الترتيب العام |
+| `settings.fplId.points` | Total Points | إجمالي النقاط |
+| `settings.fplId.squadValue` | Team Value | قيمة الفريق |
+| `settings.fplId.valueFormat` | £{value}m | £{value}m |
+| `settings.fplId.bankSublabel` | In bank: £{value}m | في البنك: ⁦£{value}m⁩ |
+| `settings.fplId.transfersSublabel` | {count} transfers | {count} تبديلات |
+| `settings.fplId.helpTitle` | How to find your FPL Team ID | كيف تحصل على كود فريقك (FPL ID)؟ |
+| `settings.fplId.helpIntro` | Your ID is the number in your team URL on the official FPL website or app — it never changes during the season. | الكود هو الرقم الموجود في رابط فريقك على موقع الفانتازي الرسمي، ويبقى ثابتًا طوال الموسم. |
+| `settings.fplId.helpStep1` | Log in at fantasy.premierleague.com. | افتح حسابك على fantasy.premierleague.com. |
+| `settings.fplId.helpStep2` | Tap on the Points or Pick Team tab. | ادخل على تبويب Points أو Pick Team. |
+| `settings.fplId.helpStep3` | Check your browser URL — it looks like /entry/NUMBER/event/… | انظر لشريط الرابط بالأعلى، ستجده ينتهي بـ ‎/entry/NUMBER/event/…‎. |
+| `settings.fplId.helpStep4` | Copy that NUMBER — that's your FPL Team ID. | هذا الرقم (NUMBER) هو كود فريقك. |
+| `settings.fplId.urlDiagramCaption` | Your Team ID is this number inside the Points URL | كود فريقك هو هذا الرقم داخل رابط صفحة النقاط |
+| `settings.fplId.pasteTip` | You can paste the full link as-is without cropping the number. | يمكنك لصق الرابط كاملًا كما هو دون قص الرقم. |
+| `settings.fplId.diagramComingSoon` | Visual guide coming soon | صورة توضيحية قريبًا |
+| `settings.fplId.helpImageAlt` | Guide showing where the FPL Team ID sits in the official URL | توضيح مكان رقم كود الفريق في رابط الفانتازي الرسمي |
+| `settings.fplId.unlinkConfirm` | Unlink this FPL team from your profile? | هل تريد فك ربط هذا الفريق من حسابك؟ |
+| `settings.fplId.yesRemove` | Yes, unlink | نعم، فك الربط |
+| `settings.fplId.linkedBadge` | Official FPL Team | فريق فانتازي موثّق |
+| `settings.fplId.idLabel` | ID #{id} | كود ⁦#{id}⁩ |
+| `settings.fplId.eventPoints` | GW {gw} Points | نقاط الجولة {gw} |
+| `settings.fplId.eventPointsFallback` | GW Points | نقاط الجولة |
+| `settings.fplId.eventRank` | GW Rank | ترتيب الجولة |
+| `settings.fplId.eventRankSublabel` | GW rank #{rank} | ترتيب الجولة ⁦#{rank}⁩ |
+| `settings.fplId.unlinkedTitle` | Link your FPL team | اربط فريقك في الفانتازي |
+| `settings.fplId.unlinkedBody` | Paste your team link from the official FPL site or enter your ID. | الصق رابط فريقك من موقع الفانتازي أو اكتب الكود مباشرة. |
+| `settings.fplId.editHeading` | Change FPL Team | تغيير فريق الفانتازي |
+| `settings.fplId.editBody` | Paste a new FPL link or enter the ID to replace your current team. | الصق رابط الفريق الجديد أو اكتب الكود لاستبدال الفريق الحالي. |
+| `settings.fplId.currentTeamLabel` | Current team | الفريق الحالي |
+| `settings.fplId.newInputLabel` | New FPL Team ID or Official Link | كود الفريق الجديد أو رابط الفانتازي |
+| `settings.fplId.sameIdError` | This Team ID is already linked to your profile. | هذا هو نفس كود فريقك المربوط حاليًا. |
+| `settings.fplId.backToEdit` | Edit ID | تعديل الكود |
+| `settings.fplId.quickGuideTitle` | Need help finding your FPL ID? | من أين أحضر كود الـ FPL ID؟ |
+| `settings.fplId.quickGuideBody` | Open fantasy.premierleague.com → Points, and copy the number right after /entry/ in the URL. | افتح موقع الفانتازي الرسمي ثم صفحة Points، وانسخ الرقم الموجود بعد كلمة /entry/ في الرابط. |
+| `settings.fplId.statsUnavailable` | Your ID is saved! Live rank and points will appear as soon as FPL responds. | تم حفظ الكود بنجاح! ستظهر أرقام ترتيبك ونقاطك فور استجابة موقع الفانتازي. |
+| `settings.fplId.topPercentBadge` | Top {percent}% | أفضل {percent}% عالميًا |
+| `settings.fplId.rankUpSublabel` | Up {delta} vs last GW | تقدّم {delta} عن الجولة السابقة |
+| `settings.fplId.rankDownSublabel` | Down {delta} vs last GW | تراجع {delta} عن الجولة السابقة |
+| `settings.fplId.rankSameSublabel` | Unchanged vs last GW | نفس ترتيب الجولة السابقة |
+| `settings.fplId.chipsHeading` | Chips | خواص الفانتازي |
+| `settings.fplId.chipAvailable` | Available | متاحة |
+| `settings.fplId.chipPlayedBadge` | Played | مُستخدَمة |
+| `settings.fplId.chipUsedGw` | GW {gw} | جولة {gw} |
+| `settings.fplId.rankDeltaCompact` | {delta} | {delta} |
+| `settings.fplId.chipPlayedSummary` | Played in GW {gw} · {points} pts | استُخدمت في الجولة {gw} · {points} نقطة |
+| `settings.fplId.chipUsedSimple` | Played in GW {gw} | استُخدمت في الجولة {gw} |
+| `settings.fplId.viewChipInChart` | View in chart | عرض في المنحنى |
+
+#### settings.journey
+
+| Key | English | العربية |
+|---|---|---|
+| `settings.journey.title` | Gameweek History | أداء الجولات |
+| `settings.journey.subtitle` | Hover or tap any gameweek to inspect your score against the global average and rank movement. | مرّر المؤشر أو اضغط على أي جولة لعرض تفاصيل نقاطك مقارنة بالمتوسط العالمي وحركة ترتيبك. |
+| `settings.journey.tabPoints` | Points | النقاط |
+| `settings.journey.tabRank` | Rank | الترتيب |
+| `settings.journey.axisWord` | GW | جولة |
+| `settings.journey.gwBadge` | Gameweek {gw} | الجولة {gw} |
+| `settings.journey.gwShort` | GW{gw} | ج{gw} |
+| `settings.journey.yourPoints` | {pts} pts | {pts} نقطة |
+| `settings.journey.globalAvg` | Avg {avg} | المتوسط {avg} |
+| `settings.journey.aboveAvg` | +{diff} vs avg | +{diff} فوق المتوسط |
+| `settings.journey.belowAvg` | {diff} vs avg | {diff} عن المتوسط |
+| `settings.journey.onAvg` | Equal to avg | مطابق للمتوسط |
+| `settings.journey.rankAfterGw` | Overall #{rank} | الترتيب ⁦#{rank}⁩ |
+| `settings.journey.benchMetric` | Bench: {pts} pts | الدكة: {pts} نقطة |
+| `settings.journey.transfersMetric` | Transfers: {count} | التبديلات: {count} |
+| `settings.journey.hitMetric` | (-{cost} hit) | (-{cost} سالب) |
+| `settings.journey.inspectGwAria` | Inspect Gameweek {gw}: {pts} points | عرض تفاصيل الجولة {gw}: {pts} نقطة |
+| `settings.journey.bestGwLabel` | Best GW | أعلى جولة |
+| `settings.journey.bestGwValue` | GW {gw} · {pts} pts | جولة {gw} · {pts} نقطة |
+| `settings.journey.peakRankLabel` | Best Rank | أعلى ترتيب |
+| `settings.journey.peakRankValue` | #{rank} (GW {gw}) | ⁦#{rank}⁩ (جولة {gw}) |
+| `settings.journey.netVsAvgLabel` | Vs Average | مقابل المتوسط |
+| `settings.journey.netVsAvgPos` | +{diff} pts | +{diff} نقطة |
+| `settings.journey.netVsAvgNeg` | {diff} pts | {diff} نقطة |
+| `settings.journey.legendAbove` | Above GW average | فوق متوسط الجولة |
+| `settings.journey.legendBelow` | Below GW average | تحت متوسط الجولة |
+| `settings.journey.legendChip` | Chip played | خاصية مفعّلة |
+| `settings.journey.careerTitle` | Past Seasons | المواسم السابقة |
+| `settings.journey.bestFinishBadge` | Best Past Season | أفضل موسم سابق |
+| `settings.journey.bestFinishSummary` | {season} Season · #{rank} ({points} pts) | موسم ⁦{season}⁩ · المركز ⁦#{rank}⁩ ({points} نقطة) |
+| `settings.journey.topPercentChip` | Top {percent}% | أفضل {percent}% |
+| `settings.journey.seasonPoints` | {points} pts | {points} نقطة |
+| `settings.journey.emptyHistory` | Gameweek-by-gameweek charts will appear right after your first completed gameweek. | سيظهر منحنى الجولات التفاعلي فور انتهاء أول جولة لفريقك في الموسم. |
+| `settings.journey.previewBadge` | UNLOCKS WITH YOUR FPL ID | يُفعّل فور ربط فريقك |
+| `settings.journey.previewTitle` | Interactive Season Analytics & Trophy History | منحنى أداء تفاعلي وسجل مواسمك التاريخية |
+| `settings.journey.previewBody` | Link your FPL ID above to explore your gameweek-by-gameweek points vs the global average, rank climb curve, chip tracker, and all-time best finishes. | اربط كود فريقك بالأعلى لتستعرض منحنى نقاطك مقارنة بالمتوسط العالمي، مسار صعود ترتيبك، حالة الخواص الأربع، وأفضل مراكزك عبر المواسم. |
+| `settings.journey.previewPillar1` | GW Points vs Global Avg | نقاطك ضد المتوسط العالمي |
+| `settings.journey.previewPillar2` | Interactive Rank Curve | منحنى صعود الترتيب |
+| `settings.journey.previewPillar3` | Chips & Career Finishes | الخواص وسجل المواسم |
+
+#### settings.shareCard
+
+| Key | English | العربية |
+|---|---|---|
+| `settings.shareCard.trigger` | Share card | مشاركة البطاقة |
+| `settings.shareCard.modalTitle` | Share your FPL Season Card | بطاقة فريقك للمشاركة |
+| `settings.shareCard.modalBody` | Ready to share on WhatsApp, X, or Instagram Stories in high resolution. | جاهزة للمشاركة المباشرة في جروبات الفانتازي على واتساب أو X أو ستوري. |
+| `settings.shareCard.generating` | Generating your season card… | نجهّز بطاقة فريقك بجودة عالية… |
+| `settings.shareCard.previewAlt` | DoctorFPL season card preview for {team} | معاينة بطاقة فريق {team} على DoctorFPL |
+| `settings.shareCard.seasonTag` | 2026/27 Season | موسم 2026/27 |
+| `settings.shareCard.bestGwBannerLabel` | Best Gameweek This Season | أعلى جولة هذا الموسم |
+| `settings.shareCard.footerTagline` | Fantasy Premier League Companion | رفيقك في فانتازي الدوري الإنجليزي |
+| `settings.shareCard.shareNative` | Share | مشاركة سريعة |
+| `settings.shareCard.downloadPng` | Download PNG | حفظ الصورة PNG |
+| `settings.shareCard.copyImage` | Copy image | نسخ الصورة |
+| `settings.shareCard.copiedToast` | Card copied to clipboard! | تم نسخ البطاقة للحافظة! |
+| `settings.shareCard.downloadedToast` | Card saved as PNG. | تم حفظ صورة البطاقة بنجاح. |
+| `settings.shareCard.shareError` | Couldn't generate the card right now. Try again. | تعذر تجهيز البطاقة الآن. حاول مرة أخرى. |
+
+#### settings.notifications
+
+| Key | English | العربية |
+|---|---|---|
+| `settings.notifications.title` | Notifications & Telegram | التنبيهات وبوت التليجرام |
+| `settings.notifications.telegramLabel` | Telegram Bot | بوت التليجرام |
+| `settings.notifications.telegramUnlinkedSub` | Instant deadline reminders & pre-deadline leaks | تذكيرات الديدلاين وتسريبات التشكيلات لحظيًا |
+| `settings.notifications.telegramConnectedBadge` | Connected | مربوط |
+| `settings.notifications.telegramPausedBadge` | Paused | متوقف مؤقتًا |
+| `settings.notifications.telegramConnectedNoUsername` | Connected to your Telegram chat | مربوط بمحادثتك على تليجرام |
+| `settings.notifications.connectAction` | Connect Telegram | ربط التليجرام |
+| `settings.notifications.testAction` | Test | تجربة |
+| `settings.notifications.pauseAction` | Pause | إيقاف مؤقت |
+| `settings.notifications.resumeAction` | Resume | تفعيل |
+| `settings.notifications.unlinkAction` | Unlink | فك الربط |
+| `settings.notifications.connectModalTitle` | Connect DoctorFPL on Telegram | ربط حسابك ببوت التليجرام |
+| `settings.notifications.connectModalBody` | Tap the button below to open @{bot} in Telegram, then press Start to link your account automatically. | اضغط الزر بالأسفل لفتح بوت ⁦@{bot}⁩ في تليجرام، ثم اضغط Start ليتم الربط تلقائيًا في ثوانٍ. |
+| `settings.notifications.openTelegramButton` | Open @{bot} in Telegram | فتح ⁦@{bot}⁩ في تليجرام |
+| `settings.notifications.manualCommandHint` | Or send this command directly to @{bot}: | أو أرسل هذا الأمر يدويًا داخل محادثة ⁦@{bot}⁩: |
+| `settings.notifications.copyCommand` | Copy | نسخ |
+| `settings.notifications.copiedCommand` | Copied | تم النسخ |
+| `settings.notifications.waitingForStart` | Waiting for you to press Start in Telegram… | بانتظار ضغط Start داخل تليجرام… |
+| `settings.notifications.connectedSuccess` | Telegram connected! Alerts are now active. | تم ربط حسابك بنجاح! ستصلك التنبيهات على تليجرام. |
+| `settings.notifications.botUnavailable` | Telegram bot isn't available right now. Please try again in a moment. | بوت التليجرام غير متاح حاليًا. حاول مرة أخرى بعد لحظات. |
+| `settings.notifications.unlinkModalTitle` | Unlink Telegram? | فك ربط حساب التليجرام؟ |
+| `settings.notifications.unlinkModalBody` | You will stop receiving deadline reminders and breaking leaks on Telegram until you reconnect. | سيتوقف إرسال تذكيرات الديدلاين والتسريبات العاجلة إلى تليجرام حتى تعيد ربطه. |
+| `settings.notifications.confirmUnlink` | Unlink Telegram | نعم، فك الربط |
+| `settings.notifications.unlinkedToast` | Telegram unlinked. | تم فك ربط حساب التليجرام. |
+| `settings.notifications.pausedToast` | Telegram notifications paused. | تم إيقاف تنبيهات التليجرام مؤقتًا. |
+| `settings.notifications.resumedToast` | Telegram notifications resumed. | تم إعادة تفعيل تنبيهات التليجرام. |
+| `settings.notifications.testSentToast` | Test alert sent to your Telegram! | أرسلنا رسالة تجريبية إلى حسابك في تليجرام! |
+| `settings.notifications.testFailedError` | Couldn't deliver the test message. Make sure you haven't blocked the bot. | تعذر إرسال الرسالة التجريبية. تأكد من عدم إيقاف المحادثة مع البوت. |
+| `settings.notifications.prefsLabel` | Alert Preferences | مواعيد ونوع التنبيهات |
+| `settings.notifications.prefsSummary` | Deadline: {tiers} · {count} alert types | الديدلاين: {tiers} · {count} تنبيهات مفعّلة |
+| `settings.notifications.prefsNoneSummary` | {count} alert types enabled | {count} تنبيهات فورية مفعّلة |
+| `settings.notifications.noAlertsSummary` | All alerts muted | جميع التنبيهات متوقفة |
+| `settings.notifications.customizeAction` | Customize | تخصيص |
+| `settings.notifications.customizeModalTitle` | Customize Notifications | تخصيص التنبيهات |
+| `settings.notifications.customizeModalBody` | Choose when to be reminded before the FPL deadline and which updates matter to you. | اختر الأوقات المناسبة لتذكيرك قبل الديدلاين ونوع الأخبار التي تهمك. |
+| `settings.notifications.deadlineSectionTitle` | Deadline Reminders | تذكيرات قبل الديدلاين |
+| `settings.notifications.topicsSectionTitle` | Instant Content Alerts | التنبيهات الفورية |
+| `settings.notifications.topicLeak` | Breaking team news & lineup leaks | تسريبات التشكيلات والغيابات قبل الديدلاين |
+| `settings.notifications.topicExpert` | Elite FPL experts' gameweek lineups | تشكيلات خبراء الفانتازي للجولة |
+| `settings.notifications.topicCaptaincy` | Captaincy poll opening | فتح باب تصويت الكابتن |
+| `settings.notifications.topicPressConf` | Manager press conference roundups | ملخص المؤتمرات الصحفية وأخبار الإصابات |
+| `settings.notifications.topicArticle` | New tactical articles & guides | المقالات والتحليلات الجديدة |
+| `settings.notifications.languageSectionTitle` | Notification Language | لغة الرسائل والإشعارات |
+| `settings.notifications.langAr` | العربية | العربية |
+| `settings.notifications.langEn` | English | English |
+| `settings.notifications.savePrefs` | Save preferences | حفظ التفضيلات |
+| `settings.notifications.prefsSavedToast` | Notification preferences saved. | تم حفظ تفضيلات التنبيهات. |
+| `settings.notifications.rateLimited` | Too many requests. Wait a moment and try again. | محاولات كثيرة متتالية. انتظر لحظة ثم حاول مجددًا. |
+| `settings.notifications.botWelcome` | Welcome {name}! Your DoctorFPL account is now linked.
+You'll receive FPL deadline reminders and breaking updates based on your preferences.
+Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك في DoctorFPL بنجاح.
+ستصلك هنا تذكيرات الديدلاين والتسريبات العاجلة حسب تفضيلاتك.
+لإيقاف التنبيهات في أي وقت أرسل /stop. |
+| `settings.notifications.botPaused` | DoctorFPL alerts are paused. Send /start anytime to resume them. | تم إيقاف تنبيهات DoctorFPL مؤقتًا. أرسل /start في أي وقت لإعادة تفعيلها. |
+| `settings.notifications.botResumed` | DoctorFPL alerts are active on your account. | تنبيهات DoctorFPL مفعّلة لحسابك الآن. |
+| `settings.notifications.botTestAlert` | Test alert from DoctorFPL — your Telegram is connected and ready for deadline reminders & breaking team news! | رسالة تجريبية من DoctorFPL — حسابك مربوط وجاهز لاستقبال تذكيرات الديدلاين والتسريبات قبل قفل الجولة! |
 
 #### settings.linkedAccounts
 
 | Key | English | العربية |
 |---|---|---|
-| `settings.linkedAccounts.title` | Connected accounts | الحسابات المتصلة |
-| `settings.linkedAccounts.description` | Sign in with any connected account. We never link a new sign-in automatically, so connecting one here is the only way it happens. | سجّل الدخول بأي حساب متصل. لا نربط أي تسجيل دخول جديد تلقائيًا، فربطه من هنا هو الطريقة الوحيدة. |
-| `settings.linkedAccounts.connected` | Connected | متصل |
-| `settings.linkedAccounts.notConnected` | Not connected | غير متصل |
-| `settings.linkedAccounts.connect` | Connect {provider} | ربط {provider} |
-| `settings.linkedAccounts.connectError` | We couldn't connect that account. Please try again. | لم نتمكن من ربط ذلك الحساب. جرّب مرة أخرى. |
-| `settings.linkedAccounts.alreadyLinked` | That {provider} account is already connected to a different DoctorFPL account. Try again and choose the {provider} account you want to use. | حساب {provider} هذا متصل بحساب DoctorFPL آخر. جرّب مرة أخرى واختر حساب {provider} الذي تريده. |
-| `settings.linkedAccounts.cancelled` | You cancelled the connection, so nothing changed. | لقد ألغيت الربط، فلم يتغير شيء. |
-| `settings.linkedAccounts.failed` | We couldn't connect that {provider} account. Please try again. | لم نتمكن من ربط حساب {provider}. جرّب مرة أخرى. |
+| `settings.linkedAccounts.title` | Connected Accounts | الحسابات المربوطة |
+| `settings.linkedAccounts.description` | Connect Google or Facebook for one-click sign-in. We never link social accounts automatically without your approval. | اربط حساب Google أو Facebook للدخول بضغطة واحدة. لا يتم ربط أي حساب تلقائيًا بدون موافقتك. |
+| `settings.linkedAccounts.connected` | Connected | مربوط |
+| `settings.linkedAccounts.notConnected` | Not linked | غير مربوط |
+| `settings.linkedAccounts.primaryLogin` | Primary login | وسيلة الدخول الأساسية |
+| `settings.linkedAccounts.connect` | Link {provider} | ربط {provider} |
+| `settings.linkedAccounts.unlinkAction` | Unlink | فك الربط |
+| `settings.linkedAccounts.unlinkTitle` | Unlink {provider}? | فك ربط حساب {provider}؟ |
+| `settings.linkedAccounts.unlinkBody` | You'll still be able to sign in using your other active login method. | ستظل قادرًا على تسجيل الدخول عبر وسيلة الدخول الأخرى المفعّلة في حسابك. |
+| `settings.linkedAccounts.confirmUnlink` | Unlink {provider} | نعم، فك ربط {provider} |
+| `settings.linkedAccounts.unlinkedToast` | {provider} account unlinked. | تم فك ربط حساب {provider}. |
+| `settings.linkedAccounts.cannotUnlinkLast` | You can't unlink your only sign-in method. Set a password first, then unlink. | لا يمكن فك ربط وسيلة الدخول الوحيدة لحسابك. أضف كلمة مرور أولًا ثم افصل الحساب. |
+| `settings.linkedAccounts.connectError` | Couldn't connect that account right now. Please try again. | تعذر ربط هذا الحساب الآن. حاول مرة أخرى. |
+| `settings.linkedAccounts.alreadyLinked` | That {provider} account is already linked to another DoctorFPL profile. Try again using a different {provider} account. | حساب {provider} هذا مربوط بالفعل بحساب DoctorFPL آخر. حاول مرة أخرى واختر حسابًا مختلفًا. |
+| `settings.linkedAccounts.emailMismatch` | That {provider} account uses a different email address from your DoctorFPL profile. | حساب {provider} الذي اخترته يستخدم بريدًا إلكترونيًا مختلفًا عن حسابك الحالي. |
+| `settings.linkedAccounts.sessionExpired` | The sign-in window expired before finishing. Please try linking {provider} again. | انتهت مهلة نافذة الربط قبل الاكتمال. اضغط ربط {provider} وحاول مرة أخرى. |
+| `settings.linkedAccounts.cancelled` | Connection cancelled — nothing changed. | تم إلغاء الربط ولم يتغير شيء. |
+| `settings.linkedAccounts.failed` | Couldn't link your {provider} account. Check your {provider} app settings or try again. | لم يكتمل ربط حساب {provider}. تأكد من إعدادات تطبيق {provider} أو حاول مجددًا. |
 | `settings.linkedAccounts.dismiss` | Dismiss | إغلاق |
+
+#### settings.security
+
+| Key | English | العربية |
+|---|---|---|
+| `settings.security.title` | Password & Security | كلمة المرور والأمان |
+| `settings.security.description` | Need to update your password? We'll email you a secure reset link and sign out other devices once saved. | تريد تغيير كلمة المرور؟ سنرسل رابط التغيير لبريدك ونخرج تلقائيًا من أي جلسات أخرى لحماية حسابك. |
+| `settings.security.resetAction` | Change password | تغيير كلمة المرور |
+| `settings.security.sessionLabel` | Active session | الجلسة الحالية |
+| `settings.security.passwordLabel` | Password | كلمة المرور |
+| `settings.security.passwordActive` | Active on your account | مفعّلة لحسابك |
+| `settings.security.passwordNotSet` | Not set — using connected account | غير مضافة — دخولك عبر الحساب المربوط |
+| `settings.security.changeAction` | Change password | تغيير |
+| `settings.security.setAction` | Set password | إضافة كلمة مرور |
+| `settings.security.changeModalTitle` | Change password | تغيير كلمة المرور |
+| `settings.security.changeModalBody` | Enter your current password and choose a new one. | أدخل كلمة المرور الحالية ثم اختر كلمة المرور الجديدة. |
+| `settings.security.setModalTitle` | Set account password | إضافة كلمة مرور للحساب |
+| `settings.security.setModalBody` | Add a password so you can also sign in directly with your email. | أضف كلمة مرور لتتمكن من الدخول ببريدك الإلكتروني مباشرة بجانب حسابك المربوط. |
+| `settings.security.currentPassword` | Current password | كلمة المرور الحالية |
+| `settings.security.currentPasswordPlaceholder` | Enter current password | اكتب كلمة المرور الحالية |
+| `settings.security.newPassword` | New password | كلمة المرور الجديدة |
+| `settings.security.newPasswordPlaceholder` | At least {min} characters | {min} أحرف على الأقل |
+| `settings.security.confirmPassword` | Confirm new password | تأكيد كلمة المرور الجديدة |
+| `settings.security.confirmPasswordPlaceholder` | Re-enter new password | أعد كتابة كلمة المرور الجديدة |
+| `settings.security.mismatch` | Passwords do not match. | كلمتا المرور غير متطابقتين. |
+| `settings.security.tooShort` | Use at least {min} characters. | يجب ألا تقل كلمة المرور عن {min} أحرف. |
+| `settings.security.sameAsCurrentError` | Choose a password different from your current one. | اختر كلمة مرور جديدة تختلف عن الحالية. |
+| `settings.security.wrongCurrentPassword` | Your current password wasn't right. | كلمة المرور الحالية غير صحيحة. |
+| `settings.security.updateError` | Couldn't update your password right now. Try again. | تعذر حفظ كلمة المرور الآن. حاول مرة أخرى. |
+| `settings.security.revokeOthersOption` | Sign out of other devices | تسجيل الخروج من الأجهزة الأخرى |
+| `settings.security.savePassword` | Save password | حفظ كلمة المرور |
+| `settings.security.passwordSavedToast` | Password updated. | تم تحديث كلمة المرور بنجاح. |
+| `settings.security.passwordSetToast` | Password added to your account. | تمت إضافة كلمة المرور لحسابك. |
+| `settings.security.forgotInlinePrompt` | Forgot your current password? | نسيت كلمة المرور الحالية؟ |
+| `settings.security.forgotInlineAction` | Email me a reset link | أرسل رابط استعادة لبريدي |
+| `settings.security.resetEmailSent` | Reset link sent to {email}. Check your inbox to pick a new password. | أرسلنا رابط الاستعادة إلى ⁦{email}⁩. افتح بريدك لتعيين كلمة مرور جديدة. |
+| `settings.security.rateLimited` | Too many attempts. Wait a minute and try again. | محاولات كثيرة متتالية. انتظر دقيقة ثم حاول مجددًا. |
+| `settings.security.devicesLabel` | Signed-in devices | الأجهزة المسجّلة |
+| `settings.security.thisDeviceOnly` | This device only | هذا الجهاز فقط |
+| `settings.security.otherDevicesCount` | {count} other active session(s) | مفتوح على {count} جهاز آخر |
+| `settings.security.revokeOthersAction` | Sign out others | خروج من البقية |
+| `settings.security.revokedOthersToast` | Signed out of all other devices. | تم تسجيل الخروج من جميع الأجهزة الأخرى. |
+| `settings.security.deleteTrigger` | Delete account | حذف الحساب نهائيًا |
+| `settings.security.deleteTitle` | Delete your DoctorFPL account? | هل تريد حذف حسابك في DoctorFPL؟ |
+| `settings.security.deleteBody` | This permanently removes your DoctorFPL profile, linked Team ID, and saved drafts. | سيتم حذف حسابك في DoctorFPL وكود فريقك المربوط ومسوداتك المحفوظة نهائيًا. |
+| `settings.security.deleteFplSafeNote` | Your official team on fantasy.premierleague.com is never affected. | فريقك وحسابك على موقع الفانتازي الرسمي لن يتأثرا إطلاقًا. |
+| `settings.security.deletePasswordLabel` | Confirm with your password | أكّد بكلمة المرور الحالية |
+| `settings.security.deleteConfirmWordLabel` | Type DELETE to confirm | اكتب كلمة DELETE للتأكيد |
+| `settings.security.deleteConfirmWordPlaceholder` | DELETE | DELETE |
+| `settings.security.deleteConfirmAction` | Delete account permanently | تأكيد حذف الحساب |
+| `settings.security.deleteWrongConfirm` | Please type DELETE to confirm. | اكتب كلمة DELETE بشكل صحيح للتأكيد. |
+| `settings.security.deleteAdminBlocked` | Admin accounts cannot be deleted from this screen. | لا يمكن حذف حساب المشرف من هذه الشاشة. |
+| `settings.security.accountDeletedToast` | Your account has been deleted. | تم حذف حسابك بنجاح. |
 
 ### 3.10 errors
 
 | Key | English | العربية |
 |---|---|---|
-| `errors.heading` | Something went wrong | حدث خطأ |
-| `errors.body` | This is usually a temporary connection problem, and nothing on your account has changed. | غالبًا ما تكون هذه مشكلة اتصال مؤقتة، ولم يتغير شيء في حسابك. |
-| `errors.retry` | Try again | جرّب مرة أخرى |
-| `errors.home` | Go to the home page | الانتقال إلى الصفحة الرئيسية |
-| `errors.notSignedIn` | You need to be signed in to do that. | يجب أن تكون مسجّل الدخول للقيام بذلك. |
+| `errors.heading` | Something went wrong | حدث خطأ غير متوقع |
+| `errors.body` | Looks like a temporary hiccup. Your account and saved data are safe. | غالبًا مشكلة اتصال مؤقتة، وبياناتك وحسابك بأمان كامل. |
+| `errors.retry` | Try again | حاول مرة أخرى |
+| `errors.home` | Back to Home | العودة للرئيسية |
+| `errors.notSignedIn` | Sign in to continue. | سجّل الدخول أولًا للمتابعة. |
 
 ### 3.11 a11y
 
@@ -515,4 +964,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_330 keys, generated from `src/i18n/dictionaries/en.ts`._
+_739 keys, generated from `src/i18n/dictionaries/en.ts`._

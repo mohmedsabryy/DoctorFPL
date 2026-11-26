@@ -19,6 +19,13 @@ import type {
   FplEventLive,
   FplFixtures,
 } from "./fpl-types";
+import type {
+  FplChipCode,
+  FplChipUsage,
+  FplManagerGwPoint,
+  FplManagerHistory,
+  FplPastSeason,
+} from "./profile";
 
 const FPL_API_BASE = "https://fantasy.premierleague.com/api";
 const REQUEST_TIMEOUT_MS = 8000;
@@ -54,11 +61,132 @@ export type FplManagerSummary = {
   /** null when the entry has not played a gameweek yet (FPL returns 0). */
   overallRank: number | null;
   overallPoints: number | null;
+  eventPoints?: number | null;
+  eventRank?: number | null;
+  currentEvent?: number | null;
+  favouriteTeamId?: number | null;
+  /** Squad value at last deadline in tenths of a million. */
+  teamValue?: number | null;
+  /** Bank balance at last deadline in tenths of a million. */
+  bank?: number | null;
+  totalTransfers?: number | null;
 };
 
 export type FplLookupResult =
   | { ok: true; manager: FplManagerSummary }
   | { ok: false; reason: "invalid_id" | "not_found" | "unavailable" };
+
+export type FplHistoryLookupResult =
+  | { ok: true; history: FplManagerHistory }
+  | { ok: false; reason: FplFetchReason };
+
+const CANONICAL_CHIPS: readonly FplChipCode[] = [
+  "wildcard",
+  "freehit",
+  "bboost",
+  "3xc",
+];
+
+function isChipCode(value: unknown): value is FplChipCode {
+  return (
+    value === "wildcard" ||
+    value === "freehit" ||
+    value === "bboost" ||
+    value === "3xc"
+  );
+}
+
+function asPercent(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const rounded = Math.round(value);
+    return rounded >= 1 && rounded <= 100 ? rounded : null;
+  }
+  if (typeof value === "string") {
+    const parsed = Number(value.trim());
+    if (Number.isFinite(parsed)) {
+      const rounded = Math.round(parsed);
+      return rounded >= 1 && rounded <= 100 ? rounded : null;
+    }
+  }
+  return null;
+}
+
+function asNumber(value: unknown, fallback = 0): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function asPositiveInt(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value > 0
+    ? value
+    : null;
+}
+
+function summariseHistory(data: Record<string, unknown>): FplManagerHistory {
+  const chipEvents = new Map<FplChipCode, number[]>();
+  for (const code of CANONICAL_CHIPS) {
+    chipEvents.set(code, []);
+  }
+  const chipByEvent = new Map<number, FplChipCode>();
+
+  if (Array.isArray(data.chips)) {
+    for (const rawChip of data.chips) {
+      if (!isRecord(rawChip)) continue;
+      const code = rawChip.name;
+      const event = asPositiveInt(rawChip.event);
+      if (!isChipCode(code) || event === null) continue;
+      chipByEvent.set(event, code);
+      const list = chipEvents.get(code);
+      if (list && !list.includes(event)) list.push(event);
+    }
+  }
+
+  const chips: FplChipUsage[] = CANONICAL_CHIPS.map((code) => ({
+    code,
+    events: [...(chipEvents.get(code) ?? [])].sort((a, b) => a - b),
+  }));
+
+  const current: FplManagerGwPoint[] = [];
+  if (Array.isArray(data.current)) {
+    for (const rawRow of data.current) {
+      if (!isRecord(rawRow)) continue;
+      const event = asPositiveInt(rawRow.event);
+      if (event === null) continue;
+      current.push({
+        event,
+        points: asNumber(rawRow.points, 0),
+        totalPoints: asNumber(rawRow.total_points, 0),
+        rank: asPositiveInt(rawRow.rank),
+        overallRank: asPositiveInt(rawRow.overall_rank),
+        overallRankPercent: asPercent(rawRow.overall_rank_percentage),
+        bank: asNumber(rawRow.bank, 0),
+        value: asNumber(rawRow.value, 0),
+        transfers: asNumber(rawRow.event_transfers, 0),
+        transfersCost: asNumber(rawRow.event_transfers_cost, 0),
+        pointsOnBench: asNumber(rawRow.points_on_bench, 0),
+        chipUsed: chipByEvent.get(event) ?? null,
+      });
+    }
+    current.sort((a, b) => a.event - b.event);
+  }
+
+  const past: FplPastSeason[] = [];
+  if (Array.isArray(data.past)) {
+    for (const rawPast of data.past) {
+      if (!isRecord(rawPast)) continue;
+      const seasonName = asText(rawPast.season_name);
+      const rank = asPositiveInt(rawPast.rank);
+      if (!seasonName || rank === null) continue;
+      past.push({
+        seasonName,
+        totalPoints: asNumber(rawPast.total_points, 0),
+        rank,
+        rankPercent: asPercent(rawPast.rank_percentage),
+      });
+    }
+  }
+
+  return { current, chips, past };
+}
 
 /**
  * FPL reports the home nations separately, but flagcdn serves them as GB
@@ -93,6 +221,10 @@ function summarise(data: Record<string, unknown>): FplManagerSummary {
     typeof data.summary_overall_rank === "number"
       ? data.summary_overall_rank
       : null;
+  const eventRank =
+    typeof data.summary_event_rank === "number"
+      ? data.summary_event_rank
+      : null;
 
   return {
     id: typeof data.id === "number" ? data.id : 0,
@@ -105,6 +237,34 @@ function summarise(data: Record<string, unknown>): FplManagerSummary {
     overallPoints:
       typeof data.summary_overall_points === "number"
         ? data.summary_overall_points
+        : null,
+    eventPoints:
+      typeof data.summary_event_points === "number"
+        ? data.summary_event_points
+        : null,
+    eventRank: eventRank && eventRank > 0 ? eventRank : null,
+    currentEvent:
+      typeof data.current_event === "number" && data.current_event > 0
+        ? data.current_event
+        : null,
+    favouriteTeamId:
+      typeof data.favourite_team === "number" &&
+      Number.isInteger(data.favourite_team) &&
+      data.favourite_team > 0
+        ? data.favourite_team
+        : null,
+    teamValue:
+      typeof data.last_deadline_value === "number" && data.last_deadline_value > 0
+        ? data.last_deadline_value
+        : null,
+    bank:
+      typeof data.last_deadline_bank === "number" && data.last_deadline_bank >= 0
+        ? data.last_deadline_bank
+        : null,
+    totalTransfers:
+      typeof data.last_deadline_total_transfers === "number" &&
+      data.last_deadline_total_transfers >= 0
+        ? data.last_deadline_total_transfers
         : null,
   };
 }
@@ -231,4 +391,22 @@ export async function fetchManagerEntry(
   if (!result.ok) return result;
 
   return { ok: true, manager: summarise(result.data) };
+}
+
+export async function fetchManagerHistory(
+  managerId: number
+): Promise<FplHistoryLookupResult> {
+  if (!isValidManagerId(managerId)) {
+    return { ok: false, reason: "invalid_id" };
+  }
+
+  const result = await fplGet<Record<string, unknown>>(
+    `/entry/${managerId}/history/`
+  );
+  if (!result.ok) return result;
+  if (!isRecord(result.data) || !Array.isArray(result.data.current)) {
+    return { ok: false, reason: "unavailable" };
+  }
+
+  return { ok: true, history: summariseHistory(result.data) };
 }

@@ -1,28 +1,19 @@
-import {
-  fdrColour,
-  fdrInk,
-  isDifficulty,
-} from "@/components/fdr/palette";
-import { DataBadge } from "@/components/ui/badge";
+import { fdrColour, fdrInk, isDifficulty } from "@/components/fdr/palette";
 import { cn } from "@/lib/utils";
 
 /**
- * One fixture-difficulty square: the signature element of the players ledger.
+ * Official FPL-inspired Solid Fixture Difficulty Rating (FDR) Chip: "ARS (H)".
  *
- * The colour is the official FDR ramp; the opponent code and the tiny H/A
- * carry the meaning in text as well, so colour is never the only signal. The
- * chip is deliberately a 26x22 square rather than a pill: squares read as data
- * cells, pills read as filters and would compete with the preset tabs.
- *
- * Purely presentational and i18n-free: the caller passes the localized H/A
- * suffix and the screen-reader label, so no English literal can leak into an
- * Arabic row.
+ * Uses solid saturated difficulty fills (1 Deep Turf -> 2 Electric Mint ->
+ * 3 Cool Silver-Slate -> 4 Vivid Crimson -> 5 Deep Claret) paired with their
+ * measured high-contrast foreground ink so managers can scan easy vs tough
+ * runs from across the screen, just like Fantasy Premier League.
  */
 
 export type FdrChipProps = {
   /** Opponent short code, kept Latin and wrapped LTR so it never mirrors. */
   opponent: string;
-  /** Localized home/away marker. */
+  /** "H" or "A"; a data code, not translated. */
   suffix: string;
   difficulty: number | null;
   /** Localized "Difficulty {level}" label for the screen reader. */
@@ -37,47 +28,46 @@ export function FdrChip({
   label,
   className,
 }: FdrChipProps) {
-  const known = isDifficulty(difficulty);
-  const colour = known ? fdrColour(difficulty) : null;
-  const ink = known ? fdrInk(difficulty) : null;
+  const colour = isDifficulty(difficulty) ? fdrColour(difficulty) : null;
+  const ink = isDifficulty(difficulty) ? fdrInk(difficulty) : "--color-navy";
 
-  const content = (
-    <>
-      <span dir="ltr" className="leading-none">
-        {opponent}
-      </span>
-      <span
-        className="absolute end-0.5 top-0.5 text-[var(--fdr-chip-suffix)] leading-none opacity-70"
-      >
-        {suffix}
-      </span>
-      <span className="sr-only">{label}</span>
-    </>
-  );
-
-  if (!colour || !ink) {
+  if (!colour) {
     return (
       <span
+        dir="ltr"
         className={cn(
-          "relative inline-flex h-[var(--fdr-chip-height)] w-[var(--fdr-chip-width)] items-center justify-center rounded-[var(--fdr-chip-radius)] bg-muted font-heading text-xs font-bold text-muted-foreground",
+          "inline-flex h-[var(--fdr-chip-height)] items-center justify-center rounded-md border border-dashed border-border bg-muted/60 px-2 font-heading text-xs font-bold tracking-tight text-muted-foreground",
           className
         )}
       >
-        {content}
+        <span className="leading-none">
+          {opponent} ({suffix})
+        </span>
+        <span className="sr-only">{label}</span>
       </span>
     );
   }
 
   return (
-    <DataBadge
-      colour={colour}
-      ink={ink}
+    <span
+      dir="ltr"
       className={cn(
-        "relative h-[var(--fdr-chip-height)] w-[var(--fdr-chip-width)] min-w-0 justify-center rounded-[var(--fdr-chip-radius)] p-0 font-heading text-xs font-bold",
+        "inline-flex h-[var(--fdr-chip-height)] items-center justify-center rounded-md border px-2 font-heading text-xs font-extrabold tracking-tight shadow-2xs",
+        difficulty === 3 ? "border-slate-300" : "border-black/10",
         className
       )}
+      style={{
+        backgroundColor: `var(${colour})`,
+        color: `var(${ink})`,
+      }}
     >
-      {content}
-    </DataBadge>
+      <span className="leading-none">
+        {opponent}{" "}
+        <span className="font-sans font-bold opacity-80">
+          ({suffix})
+        </span>
+      </span>
+      <span className="sr-only">{label}</span>
+    </span>
   );
 }

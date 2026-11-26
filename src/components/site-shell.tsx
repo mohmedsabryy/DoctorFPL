@@ -29,7 +29,7 @@ export function SiteShell({
     <>
       <SiteHeader locale={locale} variant={variant} />
       <div className="flex flex-1 flex-col">{children}</div>
-      <SiteFooter locale={locale} />
+      <SiteFooter locale={locale} variant={variant} />
     </>
   );
 }

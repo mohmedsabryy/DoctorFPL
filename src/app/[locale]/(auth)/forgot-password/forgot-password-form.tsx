@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { usePathname } from "next/navigation";
+import { ArrowRight, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,9 +16,6 @@ export function ForgotPasswordForm() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // The locale comes from the URL rather than a lookup, so the reset link in
-  // the email points at the language the person is actually using. Before this
-  // it pointed at /reset-password, which the middleware then had to redirect.
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
   const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
@@ -44,26 +42,34 @@ export function ForgotPasswordForm() {
       return;
     }
 
-    // Every other outcome shows the same confirmation, whether or not the
-    // address is registered - otherwise this form is an enumeration oracle.
     setSent(true);
   }
 
   if (sent) {
     return (
-      <p
+      <div
         role="status"
-        className="rounded-md border border-border bg-muted px-4 py-3 text-sm text-navy"
+        className="flex flex-col gap-3 rounded-2xl border border-pitch-strong/25 bg-pitch-soft/60 p-5 text-start"
       >
-        {copy.sentBody}
-      </p>
+        <div className="flex items-center gap-3">
+          <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-pitch-strong text-white shadow-xs">
+            <MailCheck aria-hidden="true" className="size-5" />
+          </span>
+          <h2 className="font-heading text-lg font-extrabold text-navy">
+            {copy.sentHeading}
+          </h2>
+        </div>
+        <p className="text-sm leading-relaxed text-navy/85">{copy.sentBody}</p>
+      </div>
     );
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="reset-email">{copy.email}</Label>
+    <form onSubmit={onSubmit} className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="reset-email" className="text-xs font-medium text-slate-700 sm:text-sm">
+          {copy.email}
+        </Label>
         <Input
           id="reset-email"
           name="email"
@@ -79,7 +85,7 @@ export function ForgotPasswordForm() {
       {error ? (
         <p
           role="alert"
-          className="rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger"
+          className="rounded-lg border border-danger/35 bg-danger/8 px-3.5 py-2.5 text-xs font-medium text-danger sm:text-sm"
         >
           {error}
         </p>
@@ -87,11 +93,15 @@ export function ForgotPasswordForm() {
 
       <Button
         type="submit"
-        size="lg"
+        size="default"
         loading={pending}
-        className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
+        className="group mt-1 h-10 w-full rounded-lg text-sm font-semibold"
       >
-        {copy.submit}
+        <span>{copy.submit}</span>
+        <ArrowRight
+          aria-hidden="true"
+          className="size-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+        />
       </Button>
     </form>
   );

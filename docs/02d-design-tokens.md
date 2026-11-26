@@ -6,27 +6,13 @@
 
 ---
 
-## 1. The governing rule
+## 1. The governing rule — Design System v2.0 (`Electric Pitch Broadcast`)
 
-> **Quiet chrome, loud data.**
+DoctorFPL uses an energetic, broadcast-grade football identity built on **Stadium Midnight (`#07132B`)**, **Electric Pitch Mint (`#00E676`)**, **Broadcast Cyan (`#00C8FF`)**, and **Championship Gold (`#FBBF24`)** over a crisp daylight canvas (`#F4F7FB`).
 
-The FDR ramp, the five player-status colours and the pink detail colour put
-**eleven saturated values** on screen in normal use. If the interface chrome is
-also colourful, the data stops reading — every difficulty cell competes with the
-header. So:
-
-- **Chrome uses only navy, white, the neutral ramp and sky.** Nothing else.
-- **Every other colour on screen is data.** Status and FDR colours are reserved
-  for player and fixture facts, never for decoration, branding or emphasis.
-- Sky is **the single accent** — links, focus, active. If two things on a page
-  are both "the accent", neither is.
-
-A search of the design database recommended a *"Vibrant & Block-based"* style
-(bold, playful, duotone, aimed at gaming and entertainment). It was rejected for
-exactly the reason above: it treats colour as decoration, and on this product
-colour is information. The database's own second-tier results (*Data-Dense
-Dashboard*, *Swiss Modernism 2.0*) both agree with the rule above, including the
-"single accent colour" constraint.
+- **Stadium Midnight & Daylight Canvas:** Dark architectural kinetic headers (`.bg-hero-arena`, `.bg-pitch-card`) frame vibrant player portraits and live gameweek scoreboards, while data surfaces sit on crisp white cards (`#FFFFFF`).
+- **Full-Strength Official FDR Blocks:** Fixture Difficulty Ratings (`1–5`) render as solid, high-contrast blocks (`#15803D`, `#00E878`, `#E6EAF2`, `#FF1751`, `#80072D`) paired with measured dark/light ink so upcoming fixture swings are unmistakable at a glance.
+- **Position Identity Coding:** Goalkeepers (`GKP` Amber), Defenders (`DEF` Sky), Midfielders (`MID` Emerald), and Forwards (`FWD` Rose) carry dedicated accessible token triples (`>= 6.5:1` contrast).
 
 ## 2. Where the tokens live
 

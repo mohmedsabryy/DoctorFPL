@@ -1,19 +1,38 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
-  return (
+type InputProps = React.ComponentProps<"input"> & {
+  startIcon?: React.ReactNode
+}
+
+function Input({ className, type, startIcon, ...props }: InputProps) {
+  const control = (
     <input
       type={type}
       data-slot="input"
       className={cn(
-        "h-11 w-full min-w-0 rounded-md border border-input bg-transparent px-4 py-2 text-base md:text-sm shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30",
-        "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50",
-        "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+        "h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3.5 py-2 text-base font-normal text-navy shadow-2xs transition-[color,border-color,box-shadow] outline-none selection:bg-pitch selection:text-navy file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground/75 hover:border-slate-500/60 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
+        "focus-visible:border-navy focus-visible:ring-3 focus-visible:ring-navy/10",
+        "aria-invalid:border-destructive aria-invalid:ring-destructive/20",
+        startIcon ? "ps-10" : undefined,
         className
       )}
       {...props}
     />
+  )
+
+  if (!startIcon) return control
+
+  return (
+    <div className="relative">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 start-0 flex w-10 items-center justify-center text-muted-foreground [&_svg]:size-4"
+      >
+        {startIcon}
+      </span>
+      {control}
+    </div>
   )
 }
 

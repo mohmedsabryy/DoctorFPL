@@ -8,6 +8,7 @@ import { FdrChip } from "@/components/fdr/fdr-chip";
 import { LocalTime } from "@/components/local-time";
 import { PlayerImage } from "@/components/player-image";
 import { PlayerBadges } from "@/components/players/player-badges";
+import { PositionBadge } from "@/components/players/position-badge";
 import { TeamBadge } from "@/components/team-badge";
 import {
   Dialog,
@@ -24,14 +25,6 @@ import type {
   PlayerHistoryItem,
 } from "@/lib/player-types";
 
-/**
- * The player dossier.
- *
- * The URL's `?player=` is the open state: closing returns to the list without
- * adding a history entry, so Back still leaves the page rather than reopening
- * the modal. Desktop is a centred 720px sheet; mobile is a bottom sheet.
- */
-
 const TAB_KEYS = ["overview", "expected", "fixtures", "history"] as const;
 
 type PlayerDialogProps = {
@@ -43,33 +36,44 @@ type PlayerDialogProps = {
   listHref: string;
 };
 
-function CoverStat({ label, value }: { label: string; value: string }) {
+function CoverStat({
+  label,
+  value,
+  highlight = false,
+}: {
+  label: string;
+  value: string;
+  highlight?: boolean;
+}) {
   return (
-    <div className="flex flex-col gap-0.5 sm:items-end">
-      <span className="font-heading text-2xl font-extrabold tabular-nums text-white">
+    <div className="flex flex-col gap-0.5 rounded-xl border border-white/12 bg-navy-deep/65 px-3 py-2 sm:items-end">
+      <span
+        dir="ltr"
+        className={`font-heading text-2xl font-extrabold tabular-nums ${
+          highlight ? "text-pitch" : "text-white"
+        }`}
+      >
         {value}
       </span>
-      <span className="text-xs text-white/60">{label}</span>
+      <span className="text-xs text-white/65">{label}</span>
     </div>
   );
 }
 
 function HeroStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="font-heading text-3xl font-extrabold tabular-nums text-navy">
+    <div className="flex flex-col gap-0.5 rounded-xl border border-border bg-muted/40 p-3">
+      <span
+        dir="ltr"
+        className="font-heading text-2xl font-extrabold tabular-nums text-navy sm:text-3xl"
+      >
         {value}
       </span>
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
     </div>
   );
 }
 
-/**
- * A tap-safe info affordance styled like the navy tooltip. Radix Tooltip is
- * hover/focus only, so touch would miss it; a popover opens on tap and still
- * opens on pointer-enter for a mouse.
- */
 function StatInfo({
   stat,
   text,
@@ -93,7 +97,7 @@ function StatInfo({
           onPointerLeave={(event) => {
             if (event.pointerType === "mouse") setOpen(false);
           }}
-          className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="-my-2 inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           <Info aria-hidden="true" className="size-3.5" />
         </button>
@@ -104,7 +108,7 @@ function StatInfo({
           align="start"
           sideOffset={6}
           onOpenAutoFocus={(event) => event.preventDefault()}
-          className="z-50 max-w-64 rounded-md bg-navy px-2.5 py-1.5 text-xs leading-relaxed text-white shadow-md outline-none"
+          className="z-50 max-w-64 rounded-xl bg-navy px-3 py-2 text-xs leading-relaxed text-white shadow-lg outline-none"
         >
           {text}
         </PopoverPrimitive.Content>
@@ -204,21 +208,29 @@ export function PlayerDialog({
     {
       label: copy.dialog.expected.stats.xg,
       value: decimal(detail.expectedGoals, 2),
+      raw: detail.expectedGoals ?? 0,
+      scaleMax: 12,
       info: copy.dialog.expected.info.xg,
     },
     {
       label: copy.dialog.expected.stats.xa,
       value: decimal(detail.expectedAssists, 2),
+      raw: detail.expectedAssists ?? 0,
+      scaleMax: 10,
       info: copy.dialog.expected.info.xa,
     },
     {
       label: copy.dialog.expected.stats.xgi,
       value: decimal(detail.expectedGoalInvolvements, 2),
+      raw: detail.expectedGoalInvolvements ?? 0,
+      scaleMax: 18,
       info: copy.dialog.expected.info.xgi,
     },
     {
       label: copy.dialog.expected.stats.ict,
       value: decimal(detail.ictIndex, 1),
+      raw: detail.ictIndex ?? 0,
+      scaleMax: 160,
       info: copy.dialog.expected.info.ict,
     },
   ];
@@ -236,42 +248,47 @@ export function PlayerDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:m-0 max-sm:max-w-none max-sm:rounded-t-2xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=open]:zoom-in-100 sm:max-h-[88dvh] sm:max-w-[var(--players-dialog-width)]"
+        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden rounded-3xl p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:m-0 max-sm:max-w-none max-sm:rounded-t-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=open]:zoom-in-100 sm:max-h-[88dvh] sm:max-w-[var(--players-dialog-width)]"
       >
-        <header className="relative shrink-0 bg-navy px-4 pb-5 pt-4 text-white sm:px-6 sm:pb-6 sm:pt-6">
-          <DialogClose className="absolute end-4 top-4 z-10 inline-flex size-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 sm:end-6 sm:top-6">
+        {/* Trading Card Header */}
+        <header className="bg-pitch-card relative shrink-0 px-4 pt-5 pb-5 text-white sm:px-6 sm:pt-6 sm:pb-6">
+          <DialogClose className="absolute end-4 top-4 z-10 inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none sm:end-6 sm:top-5">
             <X aria-hidden="true" className="size-5" />
             <span className="sr-only">{dictionary.common.close}</span>
           </DialogClose>
 
-          <div className="flex flex-col gap-4 pe-10 sm:flex-row sm:items-start sm:gap-6">
-            <div className="shrink-0 self-start rounded-md bg-white p-1">
+          <div className="flex flex-col gap-4 pe-12 sm:flex-row sm:items-center sm:gap-5">
+            <div className="shrink-0 self-start rounded-2xl border border-white/15 bg-white/10 p-1.5 backdrop-blur-xs">
               <PlayerImage
                 code={detail.code}
                 alt=""
                 size={110}
-                className="rounded-sm"
+                className="rounded-xl"
               />
             </div>
 
             <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <PositionBadge
+                  positionId={detail.position.id}
+                  label={detail.position.shortName}
+                />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-bold text-white/90">
+                  <TeamBadge
+                    code={detail.team.code}
+                    shortName={teamShort}
+                    className="size-4"
+                  />
+                  <span dir="auto">{teamName}</span>
+                </span>
+              </div>
+
               <DialogTitle
                 dir="auto"
-                className="font-heading text-3xl font-extrabold leading-none tracking-tight text-white sm:text-4xl"
+                className="mt-2 font-heading text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl"
               >
                 {playerName}
               </DialogTitle>
-
-              <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-white/70">
-                <TeamBadge
-                  code={detail.team.code}
-                  shortName={teamShort}
-                  className="size-6"
-                />
-                <span dir="auto">{teamName}</span>
-                <span aria-hidden="true">·</span>
-                <span dir="ltr">{detail.position.shortName}</span>
-              </p>
 
               <PlayerBadges
                 kinds={detail.badgeKinds}
@@ -280,7 +297,7 @@ export function PlayerDialog({
                 locale={locale}
                 limit={detail.badgeKinds.length}
                 tone="navy"
-                className="mt-2"
+                className="mt-2.5"
               />
 
               <DialogDescription className="sr-only">
@@ -290,7 +307,7 @@ export function PlayerDialog({
               </DialogDescription>
             </div>
 
-            <div className="grid grid-cols-3 gap-4 sm:shrink-0 sm:gap-6">
+            <div className="grid grid-cols-3 gap-2.5 sm:shrink-0">
               <CoverStat label={copy.columns.price} value={price} />
               <CoverStat
                 label={copy.dialog.overview.stats.ownership}
@@ -299,6 +316,7 @@ export function PlayerDialog({
               <CoverStat
                 label={copy.dialog.overview.stats.points}
                 value={String(detail.totalPoints)}
+                highlight
               />
             </div>
           </div>
@@ -307,14 +325,14 @@ export function PlayerDialog({
         <TabsPrimitive.Root
           defaultValue="overview"
           dir={dirFor(locale)}
-          className="flex min-h-0 flex-1 flex-col"
+          className="flex min-h-0 flex-1 flex-col bg-card"
         >
-          <TabsPrimitive.List className="flex shrink-0 items-center gap-6 overflow-x-auto border-b border-border px-4 sm:px-6">
+          <TabsPrimitive.List className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-border bg-muted/40 px-4 py-2 sm:px-6">
             {TAB_KEYS.map((tab) => (
               <TabsPrimitive.Trigger
                 key={tab}
                 value={tab}
-                className="relative h-11 shrink-0 whitespace-nowrap px-0.5 text-sm font-medium text-muted-foreground transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-sky after:opacity-0 after:content-[''] hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=active]:font-semibold data-[state=active]:text-navy data-[state=active]:after:opacity-100"
+                className="min-h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-bold text-muted-foreground transition-colors hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=active]:bg-navy data-[state=active]:text-white data-[state=active]:shadow-2xs"
               >
                 {copy.dialog.tabs[tab]}
               </TabsPrimitive.Trigger>
@@ -326,7 +344,18 @@ export function PlayerDialog({
             className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"
           >
             <div className="flex flex-col gap-5">
-              <div className="grid grid-cols-3 gap-4 border-b border-border pb-4">
+              {news ? (
+                <div className="rounded-xl border border-danger/30 bg-danger/8 px-4 py-3">
+                  <h3 className="text-xs font-extrabold tracking-wide text-danger uppercase">
+                    {copy.dialog.overview.news}
+                  </h3>
+                  <p dir="auto" className="mt-1 text-sm font-medium text-navy">
+                    {news}
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="grid grid-cols-3 gap-3">
                 <HeroStat
                   label={copy.dialog.overview.stats.points}
                   value={String(detail.totalPoints)}
@@ -341,35 +370,24 @@ export function PlayerDialog({
                 />
               </div>
 
-              <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+              <dl className="grid grid-cols-1 gap-x-8 rounded-2xl border border-border bg-muted/20 px-4 py-2 sm:grid-cols-2">
                 {overviewStats.map((stat) => (
                   <div
                     key={stat.label}
-                    className="flex items-baseline justify-between gap-3 border-b border-border py-2.5"
+                    className="flex items-baseline justify-between gap-3 border-b border-border py-2.5 last:border-b-0"
                   >
                     <dt className="text-sm text-muted-foreground">
                       {stat.label}
                     </dt>
-                    <dd className="text-sm font-semibold tabular-nums text-navy">
+                    <dd
+                      dir="ltr"
+                      className="font-heading text-base font-extrabold tabular-nums text-navy"
+                    >
                       {stat.value}
                     </dd>
                   </div>
                 ))}
               </dl>
-
-              {news ? (
-                <div className="border-s-2 border-danger ps-3">
-                  <h3 className="text-xs font-semibold text-danger">
-                    {copy.dialog.overview.news}
-                  </h3>
-                  <p
-                    dir="auto"
-                    className="mt-1 text-sm text-muted-foreground"
-                  >
-                    {news}
-                  </p>
-                </div>
-              ) : null}
             </div>
           </TabsPrimitive.Content>
 
@@ -378,29 +396,46 @@ export function PlayerDialog({
             className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"
           >
             <div className="flex flex-col gap-4">
-              <h3 className="text-sm font-semibold text-navy">
+              <h3 className="font-heading text-base font-extrabold text-navy">
                 {copy.dialog.expected.title}
               </h3>
 
-              <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-                {expectedStats.map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="flex items-baseline justify-between gap-3 border-b border-border py-2.5"
-                  >
-                    <dt className="flex items-center gap-1 text-sm text-muted-foreground">
-                      {stat.label}
-                      <StatInfo
-                        stat={stat.label}
-                        text={stat.info}
-                        label={copy.dialog.expected.infoLabel}
-                      />
-                    </dt>
-                    <dd className="text-sm font-semibold tabular-nums text-navy">
-                      {stat.value}
-                    </dd>
-                  </div>
-                ))}
+              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {expectedStats.map((stat) => {
+                  const pct = Math.min(
+                    100,
+                    Math.max(4, Math.round((stat.raw / stat.scaleMax) * 100))
+                  );
+                  return (
+                    <div
+                      key={stat.label}
+                      className="flex flex-col gap-2 rounded-xl border border-border bg-muted/25 p-3.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+                          {stat.label}
+                          <StatInfo
+                            stat={stat.label}
+                            text={stat.info}
+                            label={copy.dialog.expected.infoLabel}
+                          />
+                        </dt>
+                        <dd
+                          dir="ltr"
+                          className="font-heading text-xl font-extrabold tabular-nums text-navy"
+                        >
+                          {stat.value}
+                        </dd>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-border/80">
+                        <div
+                          className="h-full rounded-full bg-pitch-strong transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </dl>
 
               <p className="text-xs text-muted-foreground">
@@ -414,7 +449,7 @@ export function PlayerDialog({
             className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"
           >
             <div className="flex flex-col gap-3">
-              <h3 className="text-sm font-semibold text-navy">
+              <h3 className="font-heading text-base font-extrabold text-navy">
                 {copy.dialog.fixtures.title}
               </h3>
 
@@ -423,13 +458,13 @@ export function PlayerDialog({
                   {copy.dialog.fixtures.empty}
                 </p>
               ) : (
-                <ul>
+                <ul className="flex flex-col gap-2">
                   {fixtures.map((fixture) => (
                     <li
                       key={fixture.fixtureId}
-                      className="flex items-center gap-3 border-b border-border py-2.5 last:border-0"
+                      className="flex items-center gap-3 rounded-xl border border-border bg-muted/25 px-3.5 py-2.5"
                     >
-                      <span className="w-14 shrink-0 text-xs text-muted-foreground">
+                      <span className="w-16 shrink-0 font-heading text-xs font-extrabold text-muted-foreground">
                         {format(copy.dialog.fixtures.gameweek, {
                           gw: fixture.gameweekId,
                         })}
@@ -439,11 +474,11 @@ export function PlayerDialog({
                         <TeamBadge
                           code={fixture.opponent.code}
                           shortName={fixture.opponent.shortName}
-                          className="size-5"
+                          className="size-6"
                         />
                         <span
                           dir="ltr"
-                          className="text-sm font-medium text-navy"
+                          className="text-sm font-bold text-navy"
                         >
                           {fixture.opponent.shortName}
                         </span>
@@ -453,8 +488,8 @@ export function PlayerDialog({
                         opponent={fixture.opponent.shortName}
                         suffix={
                           fixture.isHome
-                            ? copy.fixtures.homeShort
-                            : copy.fixtures.awayShort
+                            ? copy.fixtures.homeBadge
+                            : copy.fixtures.awayBadge
                         }
                         difficulty={fixture.difficulty}
                         label={format(copy.fixtures.difficulty, {
@@ -462,7 +497,7 @@ export function PlayerDialog({
                         })}
                       />
 
-                      <span className="ms-auto text-xs text-muted-foreground">
+                      <span className="ms-auto text-xs font-semibold text-muted-foreground">
                         {fixture.kickoffTime ? (
                           <LocalTime
                             iso={fixture.kickoffTime}
@@ -484,7 +519,7 @@ export function PlayerDialog({
             className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"
           >
             {historyRows.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 py-10 text-center">
+              <div className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-muted/20 py-12 text-center">
                 <HistoryIcon
                   aria-hidden="true"
                   className="size-8 text-muted-foreground/50"
@@ -495,11 +530,11 @@ export function PlayerDialog({
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                <h3 className="text-sm font-semibold text-navy">
+                <h3 className="font-heading text-base font-extrabold text-navy">
                   {copy.dialog.history.title}
                 </h3>
 
-                <ul>
+                <ul className="flex flex-col gap-2">
                   {historyRows.map((item) => {
                     const details = [
                       `${item.goals} ${copy.dialog.history.short.goals}`,
@@ -519,23 +554,21 @@ export function PlayerDialog({
                     return (
                       <li
                         key={`${item.gameweekId}-${item.fixtureId}`}
-                        className="border-b border-border py-3 last:border-0"
+                        className="rounded-xl border border-border bg-muted/25 p-3.5"
                       >
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                          <span className="font-medium text-navy">
+                          <span className="font-heading font-extrabold text-navy">
                             {format(copy.dialog.fixtures.gameweek, {
                               gw: item.gameweekId,
                             })}
                           </span>
-                          <span className="flex items-center gap-1 text-muted-foreground">
+                          <span className="flex items-center gap-1.5 font-semibold text-muted-foreground">
                             <TeamBadge
                               code={item.opponent.code}
                               shortName={item.opponent.shortName}
                               className="size-5"
                             />
-                            <span dir="ltr">
-                              {item.opponent.shortName}
-                            </span>
+                            <span dir="ltr">{item.opponent.shortName}</span>
                             <span>
                               {item.isHome
                                 ? copy.fixtures.homeShort
@@ -547,13 +580,13 @@ export function PlayerDialog({
                               value: item.minutes,
                             })}
                           </span>
-                          <span className="font-semibold tabular-nums text-navy">
+                          <span className="rounded-md bg-pitch-soft px-2 py-0.5 font-heading font-extrabold tabular-nums text-pitch-strong">
                             {format(copy.dialog.history.points, {
                               value: item.points,
                             })}
                           </span>
                         </div>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="mt-1.5 text-xs text-muted-foreground">
                           {details}
                         </p>
                       </li>

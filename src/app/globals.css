@@ -4,35 +4,41 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ===========================================================================
-   LAYER 1 — PRIMITIVES
+   LAYER 1 — PRIMITIVES (Design System v2.0 — Electric Pitch Broadcast)
    The only place in the codebase where a colour literal is allowed.
    `static` forces every token into the compiled CSS even when unused, so raw
    CSS, inline styles and the Satori/OG renderer can always read them.
-
-   GOVERNING RULE — quiet chrome, loud data.
-   Chrome uses only navy, white, the neutral ramp and sky. The status and FDR
-   scales are DATA, reserved for player and fixture facts. Never decoration.
-   See docs/02d-design-tokens.md.
    =========================================================================== */
 @theme static {
-  /* Brand */
-  --color-navy: #0B1E42;
+  /* Stadium Brand Palette (Refined Royal Broadcast Navy — crisp, never pitch-black) */
+  --color-navy-deep: #081634;
+  --color-navy: #0C1E44;
+  --color-navy-light: #142E63;
+  --color-navy-surface: #1C3D80;
+  --color-fpl-violet: #6D5DFB;
+
+  /* Electric Pitch Mint — primary hero energy, rank-up, active broadcast state */
+  --color-pitch: #00E676;
+  --color-pitch-hover: #00C864;
+  --color-pitch-strong: #047857;
+  --color-pitch-soft: color-mix(in srgb, var(--color-pitch) 14%, var(--color-white));
+
+  /* Broadcast Cyan & Action Blue */
   --color-sky: #0EA5E9;
-  /* Sky cannot carry text on white: #0EA5E9 on #FFFFFF measures 2.77:1, well
-     under the 4.5:1 AA floor. Same hue, darkened for TEXT and for focus rings
-     (5.93:1 on white). Sky itself stays for fills, borders and text on navy. */
+  --color-sky-bright: #00C8FF;
   --color-sky-strong: #0369A1;
-  /* Action fill for primary buttons and accent badges. This exact blue was
-     chosen for brand reasons, not by measurement: white on it is 3.02:1 and
-     fails AA. The deviation is deliberate and recorded in docs/02d — the
-     one-token fallback is #007DB7 (4.55:1). Links, icons and rings keep
-     sky-strong. */
-  --color-action: #009DE5;
+  --color-action: #0077B6;
+
+  /* Championship Gold & Alerts */
+  --color-gold: #FBBF24;
+  --color-gold-strong: #B45309;
+  --color-gold-soft: #FEF3C7;
   --color-pink: #F472B6;
   --color-danger: #E63946;
   --color-white: #FFFFFF;
+  --color-canvas: #F4F7FB;
 
-  /* Neutral ramp — chrome only, never data */
+  /* Neutral ramp */
   --color-slate-50: #F8FAFC;
   --color-slate-100: #F1F5F9;
   --color-slate-200: #E2E8F0;
@@ -41,31 +47,74 @@
   --color-slate-700: #334155;
   --color-slate-900: #0F172A;
 
-  /* Player status (FPL-aligned) — player cards and the pitch only */
+  /* Position Identity Tokens (GKP / DEF / MID / FWD — WCAG AA >= 6.5:1) */
+  --color-pos-gkp-bg: #FEF3C7;
+  --color-pos-gkp-ink: #92400E;
+  --color-pos-gkp-border: #FCD34D;
+
+  --color-pos-def-bg: #E0F2FE;
+  --color-pos-def-ink: #075985;
+  --color-pos-def-border: #7DD3FC;
+
+  --color-pos-mid-bg: #D1FAE5;
+  --color-pos-mid-ink: #065F46;
+  --color-pos-mid-border: #6EE7B7;
+
+  --color-pos-fwd-bg: #FFE4E6;
+  --color-pos-fwd-ink: #9F1239;
+  --color-pos-fwd-border: #FDA4AF;
+
+  /* Player status (FPL-aligned) */
   --color-status-available: #00FF87;
   --color-status-doubtful: #FFE65A;
   --color-status-midrisk: #FF9E2C;
   --color-status-highrisk: #FF1751;
   --color-status-out: #E63946;
 
-  /* FDR palette (official FPL values) — fixtures and difficulty cells only */
-  --color-fdr-1: #375523;
-  --color-fdr-2: #01FC7A;
-  --color-fdr-3: #E7E7E7;
+  /* Official FPL-aligned Vibrant FDR Ramp (1 Easy -> 5 Hardest) */
+  --color-fdr-1: #15803D;
+  --color-fdr-2: #00E878;
+  --color-fdr-3: #E6EAF2;
   --color-fdr-4: #FF1751;
   --color-fdr-5: #80072D;
+
+  /* Soft & edge companions for secondary contexts */
+  --color-fdr-1-soft: color-mix(in srgb, var(--color-fdr-1) 14%, var(--color-white));
+  --color-fdr-2-soft: color-mix(in srgb, var(--color-fdr-2) 16%, var(--color-white));
+  --color-fdr-3-soft: color-mix(in srgb, var(--color-fdr-3) 55%, var(--color-white));
+  --color-fdr-4-soft: color-mix(in srgb, var(--color-fdr-4) 14%, var(--color-white));
+  --color-fdr-5-soft: color-mix(in srgb, var(--color-fdr-5) 14%, var(--color-white));
+  --color-fdr-1-edge: color-mix(in srgb, var(--color-fdr-1) 35%, var(--color-white));
+  --color-fdr-2-edge: color-mix(in srgb, var(--color-fdr-2) 45%, var(--color-white));
+  --color-fdr-3-edge: #CBD5E1;
+  --color-fdr-4-edge: color-mix(in srgb, var(--color-fdr-4) 35%, var(--color-white));
+  --color-fdr-5-edge: color-mix(in srgb, var(--color-fdr-5) 35%, var(--color-white));
+
+  /* Stadium 3D Pitch Turf, Framed Card, Portrait Zoom & Ad-Board Tokens */
+  --color-turf-stripe-a: #149E56;
+  --color-turf-stripe-b: #0F8A4A;
+  --color-dugout: #062319;
+  --pitch-top-span: 76%;
+  --pitch-goal-w: 6.25rem;
+  --pitch-card-mobile-w: 4.875rem;
+  --pitch-card-w-sm: 5.75rem;
+  --pitch-auth-card-w: 5.25rem;
+  --pitch-photo-box-h: 4rem;
+  --pitch-photo-box-h-lg: 4.5rem;
+  --text-pitch-name: 0.75rem;
+  --text-pitch-name-md: 0.65rem;
+  --text-pitch-name-compact: 0.58rem;
+  --text-pitch-stat: 0.68rem;
 
   /* Font bindings */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-barlow-condensed), ui-sans-serif, system-ui, sans-serif;
 
-  /* Fluid display size for page titles — clamp() so it never needs a breakpoint */
-  --text-display: clamp(1.875rem, 1.45rem + 1.7vw, 2.5rem);
-  --text-display--line-height: 1.1;
+  /* Fluid display size for page titles */
+  --text-display: clamp(1.95rem, 1.5rem + 1.8vw, 2.75rem);
+  --text-display--line-height: 1.08;
 
-  /* Reading sizes sit one step above Tailwind's defaults — the site read small
-     at 12/14/16. Line-heights are unitless so they scale with the size;
-     headings (lg and up, and the display clamp) are deliberately untouched. */
+  /* Reading sizes (+1px over Tailwind defaults for crisp Arabic & stat legibility) */
   --text-xs: 0.8125rem; /* 13px */
   --text-xs--line-height: 1.35;
   --text-sm: 0.9375rem; /* 15px */
@@ -73,108 +122,78 @@
   --text-base: 1.0625rem; /* 17px */
   --text-base--line-height: 1.5;
 
-  /* Live indicator: the dot stays static while a ring expands and fades on a
-     2s loop (expand over the first 1.4s, quiet for the rest). Keyframes sit
-     with the drawer animations below. */
   --animate-live-pulse: live-pulse 2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
 /* ===========================================================================
    AD SLOT SIZES — component tokens
-   The placement map in docs/02a-data-model.md §6 fixes every slot's
-   dimensions. They are tokens for two reasons: they live next to the rest of
-   the visual contract instead of being scattered through page files, and our
-   own rule forbids the px literals that would otherwise be written inline in
-   `h-[90px]`. A slot that reserves its space is the whole defence against ads
-   wrecking CLS.
    =========================================================================== */
 @theme static {
-  --ad-billboard-w: 60.625rem; /* 970px */
-  --ad-billboard-h: 15.625rem; /* 250px */
+  --ad-billboard-w: 60.625rem;
+  --ad-billboard-h: 15.625rem;
 
-  --ad-leaderboard-w: 45.5rem; /* 728px */
-  --ad-leaderboard-h: 5.625rem; /* 90px */
+  --ad-leaderboard-w: 45.5rem;
+  --ad-leaderboard-h: 5.625rem;
 
-  --ad-large-leaderboard-w: 60.625rem; /* 970px */
-  --ad-large-leaderboard-h: 5.625rem; /* 90px */
+  --ad-large-leaderboard-w: 60.625rem;
+  --ad-large-leaderboard-h: 5.625rem;
 
-  --ad-half-page-w: 18.75rem; /* 300px */
-  --ad-half-page-h: 37.5rem; /* 600px */
+  --ad-half-page-w: 18.75rem;
+  --ad-half-page-h: 37.5rem;
 
-  --ad-rectangle-w: 18.75rem; /* 300px */
-  --ad-rectangle-h: 15.625rem; /* 250px */
+  --ad-rectangle-w: 18.75rem;
+  --ad-rectangle-h: 15.625rem;
 
-  --ad-mobile-large-w: 20rem; /* 320px */
-  --ad-mobile-large-h: 6.25rem; /* 100px */
+  --ad-mobile-large-w: 20rem;
+  --ad-mobile-large-h: 6.25rem;
 
-  --ad-mobile-banner-w: 20rem; /* 320px */
-  --ad-mobile-banner-h: 3.125rem; /* 50px */
+  --ad-mobile-banner-w: 20rem;
+  --ad-mobile-banner-h: 3.125rem;
 }
 
 /* ===========================================================================
-   PLAYER IMAGE SIZES — component tokens
-   The three sizes the FPL CDN actually serves. Only 40 sits on Tailwind's
-   scale, so the other two live here rather than as arbitrary values, and the
-   component renders at its natural size by default: a 40px table thumbnail and
-   a 500px share image should not need the caller to state their own dimensions.
+   PLAYER IMAGE & GEOMETRY — component tokens
    =========================================================================== */
 @theme static {
-  --player-image-40: 2.5rem; /* 40px */
-  --player-image-110: 6.875rem; /* 110px */
-  --player-image-500: 31.25rem; /* 500px */
-}
+  --player-image-40: 2.5rem;
+  --player-image-110: 6.875rem;
+  --player-image-500: 31.25rem;
 
-/* FDR chip geometry: the compact square used in player rows and fixture lists. */
-@theme static {
-  --fdr-chip-width: 1.625rem; /* 26px */
-  --fdr-chip-height: 1.375rem; /* 22px */
-  --fdr-chip-radius: 0.1875rem; /* 3px */
-  --fdr-chip-suffix: 0.4375rem; /* 7px */
-  --players-row-height: 3.75rem; /* 60px */
-  --players-name-offset: 4.25rem; /* 68px: cell padding + photo + gap */
-  --players-dialog-width: 45rem; /* 720px */
-  --form-spark-bar: 0.1875rem; /* 3px */
+  --fdr-chip-height: 1.625rem; /* 26px crisp block */
+  --players-row-height: 4rem; /* 64px */
+  --players-name-offset: 4.25rem;
+  --players-dialog-width: 48rem; /* 768px */
+  --players-search-width: 24rem; /* 384px */
+  --form-spark-bar: 0.25rem; /* 4px */
 }
 
 /* ===========================================================================
-   LAYER 2 — SEMANTIC
-   Every value derives from a primitive; no literals below this line.
-   These names are the ones components should reach for.
+   LAYER 2 — SEMANTIC & COMPONENT TOKENS
    =========================================================================== */
 :root {
-  /* LAYER 3 — COMPONENT TOKENS
-     Added on demand only. These two are shared by the header, footer and the
-     page container, so they earn their place; do not pre-invent more. */
-  --header-height: 3.5rem;
-  --content-max: 72rem;
-  /* Small-screen breathing room for centred overlays (dialog, sheet). */
+  --header-height: 4rem; /* 64px */
+  --content-max: 76rem; /* 1216px */
   --dialog-inset: 2rem;
-  /* Auth card width (sign-in, sign-up). */
-  --auth-card-width: 30rem;
+  --auth-card-width: 26rem;
+  --auth-arena-max: 60rem; /* 960px luxury split stage */
 
-  --radius: 0.625rem;
+  --radius: 0.75rem;
 
-  /* Surfaces. --background is the PAGE CANVAS (slate-50, deliberately not
-     white); raised surfaces — card, popover, dialog — stay white so they
-     read as above it. */
-  --background: var(--color-slate-50);
+  /* Surfaces */
+  --background: var(--color-canvas);
   --foreground: var(--color-navy);
   --card: var(--color-white);
   --card-foreground: var(--color-navy);
   --popover: var(--color-white);
   --popover-foreground: var(--color-navy);
 
-  /* Brand roles. --primary is the ACTION fill — the colour a primary button
-     carries. Navy stays the structural colour and is reached through
-     --foreground; this is the one place a button's fill comes from. */
+  /* Brand roles */
   --primary: var(--color-action);
   --primary-foreground: var(--color-white);
   --secondary: var(--color-slate-100);
   --secondary-foreground: var(--color-slate-900);
 
-  /* Neutral chrome. NOTE: --accent is shadcn's subtle HOVER SURFACE, not our
-     brand accent. Sky is deliberately not mapped here, or every dropdown and
-     hover state would turn blue. */
+  /* Neutral chrome */
   --muted: var(--color-slate-100);
   --muted-foreground: var(--color-slate-500);
   --accent: var(--color-slate-100);
@@ -184,30 +203,25 @@
   --destructive-foreground: var(--color-white);
 
   --border: var(--color-slate-200);
-  /* Inputs use slate-300, not slate-200: a field the user must find should be
-     more visible than a decorative divider. */
   --input: var(--color-slate-300);
-  /* Focus rings sit on white in v1, where plain sky is 2.77:1 and misses the
-     3:1 non-text minimum. The darker stop clears it. */
   --ring: var(--color-sky-strong);
 
   --chart-1: var(--color-navy);
-  --chart-2: var(--color-sky);
-  --chart-3: var(--color-slate-500);
-  --chart-4: var(--color-pink);
+  --chart-2: var(--color-pitch-strong);
+  --chart-3: var(--color-sky);
+  --chart-4: var(--color-gold);
   --chart-5: var(--color-danger);
 
   --sidebar: var(--color-navy);
   --sidebar-foreground: var(--color-slate-50);
-  --sidebar-primary: var(--color-sky);
-  --sidebar-primary-foreground: var(--color-white);
-  --sidebar-accent: var(--color-slate-700);
+  --sidebar-primary: var(--color-pitch);
+  --sidebar-primary-foreground: var(--color-navy);
+  --sidebar-accent: var(--color-navy-light);
   --sidebar-accent-foreground: var(--color-slate-50);
-  --sidebar-border: var(--color-slate-700);
-  --sidebar-ring: var(--color-sky);
+  --sidebar-border: var(--color-navy-surface);
+  --sidebar-ring: var(--color-pitch);
 }
 
-/* Expose the semantic layer as Tailwind utilities (bg-background, text-muted-foreground…) */
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -273,8 +287,6 @@
     letter-spacing: -0.01em;
   }
 
-  /* Numbers must align in columns — stat tables, prices, ranks, points.
-     Proportional digits make a numeric column unreadable. */
   th,
   td,
   time,
@@ -283,8 +295,8 @@
   }
 
   ::selection {
-    background-color: var(--color-navy);
-    color: var(--color-white);
+    background-color: var(--color-pitch);
+    color: var(--color-navy);
   }
 
   :focus-visible {
@@ -293,8 +305,6 @@
   }
 }
 
-/* Honour the user's motion preference: every transition and animation is
-   neutralised, including the smooth scroll. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -315,59 +325,503 @@
   }
 }
 
-/*
- * ── Toasts ───────────────────────────────────────────────────────────────
- * Sonner reads its colours from CSS variables on the toaster element and ships
- * its own defaults in a stylesheet it injects at runtime. Two things make that
- * override awkward, and both are handled here:
- *
- *   1. Its stylesheet is UNLAYERED, and unlayered CSS beats anything inside
- *      `@layer` regardless of specificity. So this block is unlayered too.
- *   2. Its light-theme rule is `[data-sonner-toaster][data-sonner-theme=light]`
- *      — two attributes — so this adds `html` to out-specify it, rather than
- *      relying on load order, which runtime injection does not guarantee.
- *
- * Success stays neutral navy and only errors take the danger colour: there is
- * no green in the UI palette, because the status scale belongs to FPL data.
- */
+/* ── Toasts ─────────────────────────────────────────────────────────────── */
 html [data-sonner-toaster][data-sonner-theme="light"] {
   --normal-bg: var(--card);
   --normal-text: var(--card-foreground);
   --normal-border: var(--border);
   --success-bg: var(--card);
   --success-text: var(--foreground);
-  --success-border: var(--border);
+  --success-border: var(--color-pitch-strong);
   --error-bg: var(--card);
   --error-text: var(--destructive);
   --error-border: color-mix(in srgb, var(--destructive) 40%, transparent);
   --border-radius: var(--radius-lg);
 }
-/*
- * ── Arabic typography ────────────────────────────────────────────────────
- * Active on every /ar page since 10C-3 set `dir` from the locale.
- *
- * Barlow Condensed has no Arabic glyphs at all, so an Arabic heading rendered
- * in it falls back to whatever the OS picks — which is how a bilingual site
- * ends up looking like two different products. Both families rebind to IBM Plex
- * Sans Arabic instead.
- *
- * This sits unlayered on purpose: Tailwind's @theme output lives in a layer,
- * and unlayered CSS beats layered CSS regardless of specificity, so this wins
- * against the :root definitions without needing !important.
- */
+
+/* ── Arabic typography ──────────────────────────────────────────────────── */
 [dir="rtl"] {
-  --font-sans: var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-arabic-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-arabic-heading), ui-sans-serif, system-ui, sans-serif;
 }
+
+[dir="rtl"] :is(h1, h2, h3, h4, h5, h6, [class*="tracking-"]) {
+  letter-spacing: 0;
+}
+
+/* ── Quiet Auth Pitch-Blueprint Canvas & Vercel/Clerk Pedestal Card ──────── */
+.bg-auth-blueprint {
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(
+      ellipse 72% 48% at 50% 0%,
+      color-mix(in srgb, var(--color-sky) 8%, transparent) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 50% 38% at 50% 100%,
+      color-mix(in srgb, var(--color-pitch) 7%, transparent) 0%,
+      transparent 75%
+    );
+}
+
+.bg-auth-grid {
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--color-navy) 5%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-navy) 5%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 36px 36px;
+  mask-image: radial-gradient(
+    ellipse 78% 72% at 50% 45%,
+    black 25%,
+    transparent 82%
+  );
+}
+
+.auth-pedestal {
+  background-color: color-mix(in srgb, var(--color-slate-200) 52%, var(--color-white));
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 75%, transparent);
+  box-shadow:
+    0 24px 48px -16px rgba(7, 19, 43, 0.12),
+    0 4px 12px -2px rgba(7, 19, 43, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.auth-surface {
+  background-color: var(--color-card);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 80%, transparent);
+  box-shadow:
+    0 1px 3px rgba(7, 19, 43, 0.05),
+    0 1px 2px rgba(7, 19, 43, 0.03);
+}
+
+/* ── Profile Manager Passport & Calm Settings Surfaces ─────────────────── */
+.passport-pedestal {
+  background-color: color-mix(in srgb, var(--color-slate-200) 55%, var(--color-white));
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 80%, transparent);
+  box-shadow:
+    0 20px 42px -16px rgba(7, 19, 43, 0.12),
+    0 4px 12px -2px rgba(7, 19, 43, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+.bg-passport-header {
+  background-color: var(--color-navy);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 360'%3E%3Cdefs%3E%3ClinearGradient id='pz' x1='0%25' y1='0%25' x2='15%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%237CE7FF' stop-opacity='0.036'/%3E%3Cstop offset='52%25' stop-color='%23A78BFA' stop-opacity='0.018'/%3E%3Cstop offset='100%25' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23pz)'%3E%3Cpolygon points='-60,0 32,0 134,170 88,170 202,360 110,360 -4,170 42,170'/%3E%3Cpolygon points='140,0 232,0 352,200 306,200 402,360 310,360 214,200 260,200'/%3E%3Cpolygon points='340,0 432,0 528,160 482,160 602,360 510,360 390,160 436,160'/%3E%3Cpolygon points='540,0 632,0 749,195 703,195 802,360 710,360 611,195 657,195'/%3E%3Cpolygon points='740,0 832,0 931,165 885,165 1002,360 910,360 793,165 839,165'/%3E%3Cpolygon points='940,0 1032,0 1152,200 1106,200 1202,360 1110,360 1014,200 1060,200'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(
+      ellipse 68% 65% at 92% 0%,
+      color-mix(in srgb, var(--color-fpl-violet) 13%, transparent) 0%,
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse 62% 58% at 8% 100%,
+      color-mix(in srgb, var(--color-sky-bright) 11%, transparent) 0%,
+      transparent 70%
+    ),
+    linear-gradient(
+      132deg,
+      var(--color-navy-deep) 0%,
+      var(--color-navy) 54%,
+      var(--color-navy-light) 100%
+    );
+  background-size: 960px 300px, auto, auto, auto;
+  background-repeat: repeat-x, no-repeat, no-repeat, no-repeat;
+  background-position: center top, center, center, center;
+}
+
+.profile-surface {
+  background-color: var(--color-card);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 78%, transparent);
+  box-shadow:
+    0 1px 3px rgba(7, 19, 43, 0.04),
+    0 1px 2px rgba(7, 19, 43, 0.02);
+}
+
+.bg-trophy-banner {
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-gold) 16%, var(--color-white)) 0%,
+    color-mix(in srgb, var(--color-gold-soft) 45%, var(--color-white)) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-gold-strong) 24%, transparent);
+}
+
+.bg-gw-spotlight {
+  background-color: var(--color-navy);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 300'%3E%3Cdefs%3E%3ClinearGradient id='gz' x1='0%25' y1='0%25' x2='10%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%237CE7FF' stop-opacity='0.032'/%3E%3Cstop offset='55%25' stop-color='%23A78BFA' stop-opacity='0.015'/%3E%3Cstop offset='100%25' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23gz)'%3E%3Cpolygon points='-40,0 44,0 128,140 86,140 182,300 98,300 2,140 44,140'/%3E%3Cpolygon points='160,0 244,0 346,170 304,170 382,300 298,300 220,170 262,170'/%3E%3Cpolygon points='360,0 444,0 525,135 483,135 582,300 498,300 399,135 441,135'/%3E%3Cpolygon points='560,0 644,0 743,165 701,165 782,300 698,300 617,165 659,165'/%3E%3Cpolygon points='760,0 844,0 928,140 886,140 982,300 898,300 802,140 844,140'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(
+      ellipse 60% 70% at 92% 0%,
+      color-mix(in srgb, var(--color-fpl-violet) 11%, transparent) 0%,
+      transparent 65%
+    ),
+    linear-gradient(
+      125deg,
+      var(--color-navy-deep) 0%,
+      var(--color-navy) 62%,
+      var(--color-navy-light) 100%
+    );
+  background-size: 860px 260px, auto, auto;
+  background-repeat: repeat-x, no-repeat, no-repeat;
+  background-position: center top, center, center;
+}
+
+.chart-bar-above {
+  background-image: linear-gradient(
+    180deg,
+    var(--color-pitch) 0%,
+    var(--color-pitch-strong) 100%
+  );
+}
+
+.chart-bar-below {
+  background-image: linear-gradient(
+    180deg,
+    var(--color-navy-surface) 0%,
+    var(--color-navy) 100%
+  );
+}
+
+.chip-tile-played {
+  background-image: linear-gradient(
+    145deg,
+    var(--color-navy) 0%,
+    var(--color-navy-surface) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-sky-bright) 28%, transparent);
+}
+
+.chip-tile-played:hover {
+  border-color: color-mix(in srgb, var(--color-sky-bright) 55%, transparent);
+}
+
+.chip-tile-played-active {
+  background-image: linear-gradient(
+    145deg,
+    var(--color-navy-light) 0%,
+    var(--color-navy-surface) 100%
+  );
+  border: 1px solid var(--color-gold);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-gold) 25%, transparent);
+}
+
+.text-chart-axis {
+  font-size: 0.6875rem;
+  line-height: 1.15;
+}
+
+/* ── Broadcast Stadium Surfaces (Gradient-Faded Zigzag + Subtle FPL Aura) ── */
+.bg-hero-arena {
+  background-color: var(--color-navy);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 420'%3E%3Cdefs%3E%3ClinearGradient id='hz' x1='0%25' y1='0%25' x2='12%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%237CE7FF' stop-opacity='0.032'/%3E%3Cstop offset='48%25' stop-color='%23A78BFA' stop-opacity='0.016'/%3E%3Cstop offset='100%25' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23hz)'%3E%3Cpolygon points='-60,0 38,0 146,180 98,180 242,420 144,420 0,180 48,180'/%3E%3Cpolygon points='145,0 243,0 375,220 327,220 447,420 349,420 229,220 277,220'/%3E%3Cpolygon points='350,0 448,0 550,170 502,170 652,420 554,420 404,170 452,170'/%3E%3Cpolygon points='555,0 653,0 779,210 731,210 857,420 759,420 633,210 681,210'/%3E%3Cpolygon points='760,0 858,0 963,175 915,175 1062,420 964,420 817,175 865,175'/%3E%3Cpolygon points='965,0 1063,0 1192,215 1144,215 1267,420 1169,420 1046,215 1094,215'/%3E%3Cpolygon points='1170,0 1268,0 1376,180 1328,180 1472,420 1374,420 1230,180 1278,180'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(
+      ellipse 58% 65% at 88% 8%,
+      color-mix(in srgb, var(--color-fpl-violet) 12%, transparent) 0%,
+      transparent 66%
+    ),
+    radial-gradient(
+      ellipse 52% 60% at 12% 85%,
+      color-mix(in srgb, var(--color-sky-bright) 9%, transparent) 0%,
+      transparent 68%
+    ),
+    linear-gradient(
+      132deg,
+      var(--color-navy-deep) 0%,
+      var(--color-navy) 54%,
+      var(--color-navy-light) 100%
+    );
+  background-size: 1320px 390px, auto, auto, auto;
+  background-repeat: repeat-x, no-repeat, no-repeat, no-repeat;
+  background-position: center top, center, center, center;
+}
+
+.bg-pitch-card {
+  background-color: var(--color-navy);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 300'%3E%3Cdefs%3E%3ClinearGradient id='pcz' x1='0%25' y1='0%25' x2='10%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2300E676' stop-opacity='0.038'/%3E%3Cstop offset='55%25' stop-color='%2300C8FF' stop-opacity='0.018'/%3E%3Cstop offset='100%25' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23pcz)'%3E%3Cpolygon points='-30,0 54,0 138,140 96,140 192,300 108,300 12,140 54,140'/%3E%3Cpolygon points='170,0 254,0 356,170 314,170 392,300 308,300 230,170 272,170'/%3E%3Cpolygon points='370,0 454,0 535,135 493,135 592,300 508,300 409,135 451,135'/%3E%3Cpolygon points='570,0 654,0 753,165 711,165 792,300 708,300 627,165 669,165'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(
+      140deg,
+      var(--color-navy-deep) 0%,
+      var(--color-navy) 55%,
+      var(--color-navy-surface) 100%
+    );
+  background-size: 760px 280px, auto;
+  background-repeat: repeat-x, no-repeat;
+  background-position: center top, center;
+}
+
+.bg-header-strip {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-pitch) 0%,
+    var(--color-sky-bright) 52%,
+    var(--color-fpl-violet) 100%
+  );
+}
+
+/* ── 3D Perspective Stadium Pitch, Ad Board, Framed Cards & Frosted Bench ── */
+.bg-pitch-stage {
+  background-color: var(--color-navy-deep);
+  background-image:
+    radial-gradient(
+      ellipse 85% 45% at 50% 0%,
+      color-mix(in srgb, var(--color-sky-bright) 14%, transparent) 0%,
+      transparent 72%
+    ),
+    linear-gradient(
+      180deg,
+      var(--color-navy) 0%,
+      var(--color-navy-deep) 100%
+    );
+}
+
+.bg-doctorfpl-adboard {
+  background-color: var(--color-pitch);
+  background-image: linear-gradient(
+    90deg,
+    var(--color-pitch) 0%,
+    var(--color-sky-bright) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 3px 8px rgba(4, 11, 26, 0.4);
+}
+
+.pitch-card-frame {
+  background: rgba(8, 30, 22, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 4px 10px rgba(4, 11, 26, 0.22);
+  backdrop-filter: blur(2px);
+}
+
+.pitch-portrait-zoom {
+  transform-origin: 50% 5%;
+  transform: scale(1.46);
+}
+
+.bg-pitch-bench-tray {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(7, 19, 43, 0.58) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: 0 8px 24px rgba(4, 11, 26, 0.35);
+  backdrop-filter: blur(6px);
+}
+
+.bg-newsroom-bar {
+  background-color: var(--color-navy-deep);
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-navy-light) 85%, var(--color-navy-deep)) 0%,
+    var(--color-navy-deep) 100%
+  );
+}
+
+/* ── Tactile Luxury Buttons (layered highlight + crisp bottom lip + press physics) */
+.btn-tactile-navy {
+  background-color: var(--color-navy);
+  background-image: linear-gradient(
+    180deg,
+    var(--color-navy-light) 0%,
+    var(--color-navy) 100%
+  );
+  color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-navy-deep) 85%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 2px 4px rgba(4, 11, 26, 0.16),
+    0 6px 14px -4px rgba(7, 19, 43, 0.25);
+}
+
+.btn-tactile-navy:hover:not(:disabled) {
+  background-image: linear-gradient(
+    180deg,
+    var(--color-navy-surface) 0%,
+    var(--color-navy-light) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 4px 10px rgba(4, 11, 26, 0.2),
+    0 10px 20px -6px rgba(7, 19, 43, 0.3);
+}
+
+.btn-tactile-pitch {
+  background-color: var(--color-pitch);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-pitch) 86%, var(--color-white)) 0%,
+    var(--color-pitch) 100%
+  );
+  color: var(--color-navy);
+  border: 1px solid color-mix(in srgb, var(--color-pitch-hover) 90%, var(--color-navy));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 2px 4px rgba(4, 11, 26, 0.15),
+    0 8px 18px -4px rgba(0, 230, 118, 0.35);
+}
+
+.btn-tactile-pitch:hover:not(:disabled) {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-pitch) 76%, var(--color-white)) 0%,
+    var(--color-pitch-hover) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 4px 10px rgba(4, 11, 26, 0.2),
+    0 10px 22px -4px rgba(0, 230, 118, 0.42);
+}
+
+.btn-social {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-input);
+  color: var(--color-navy);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 1px 2px rgba(7, 19, 43, 0.06);
+}
+
+.btn-social:hover:not(:disabled) {
+  background-color: var(--color-slate-50);
+  border-color: color-mix(in srgb, var(--color-sky-strong) 45%, var(--color-input));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 3px 8px -2px rgba(7, 19, 43, 0.1);
+}
+
+/* ── Auth & Tactical Pitch Motion ──────────────────────────────────────── */
+@keyframes auth-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tactical-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes node-glow {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.animate-auth-enter {
+  animation: auth-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-tactical-dash {
+  animation: tactical-dash 2.2s linear infinite;
+}
+
+.animate-node-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: node-glow 2.8s ease-in-out infinite;
+}
+
+@keyframes pitch-sub-in {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pitch-sub-out {
+  0% {
+    opacity: 0.45;
+    transform: translateY(-10px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes score-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes spotlight-ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(0, 230, 118, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(0, 230, 118, 0);
+  }
+}
+
+.animate-pitch-sub-in {
+  animation: pitch-sub-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-pitch-sub-out {
+  animation: pitch-sub-out 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-score-pop {
+  animation: score-pop 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-spotlight-ring {
+  animation: spotlight-ring 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-auth-enter,
+  .animate-tactical-dash,
+  .animate-node-glow,
+  .animate-pitch-sub-in,
+  .animate-pitch-sub-out,
+  .animate-score-pop,
+  .animate-spotlight-ring {
+    animation: none !important;
+  }
+}
+
 /* ===========================================================================
    MOBILE NAV DRAWER
-   The panel is anchored to the inline start (left in LTR, right in RTL) and
-   start-0 mirrors with the direction - but the ENTER and EXIT animations are
-   physical translates, so each needs one keyframe per direction. A single
-   slide-in utility would animate from the wrong edge on /ar.
-
-   Both directions share one duration and one easing, so the motion reads as
-   the same gesture mirrored - not as two different animations.
    =========================================================================== */
 @keyframes drawer-enter-ltr {
   from {
@@ -409,7 +863,6 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   animation-name: drawer-exit-rtl;
 }
 
-/* No slide for anyone who asked for less motion; Radix unmounts without it. */
 @media (prefers-reduced-motion: reduce) {
   [data-slot="mobile-nav-panel"][data-state],
   [data-slot="mobile-nav-overlay"][data-state] {
@@ -419,12 +872,6 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 
 /* ===========================================================================
    LIVE INDICATOR — the fixture row's pulsing dot
-
-   The 6px core dot never moves; a ring at the same centre expands to 2.4x
-   over the first 1.4s of the 2s loop, then stays hidden for the remaining
-   0.6s so the pulse reads as a heartbeat, not a spinner. The ring element
-   carries motion-reduce:hidden, and the global reduced-motion rule above
-   neutralises the animation belt-and-braces.
    =========================================================================== */
 @keyframes live-pulse {
   0% {

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { usePathname } from "next/navigation";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,14 +10,32 @@ import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary, format } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
 import { PasswordInput } from "@/components/ui/password-input";
+import { cn } from "@/lib/utils";
 
 const MIN_PASSWORD_LENGTH = 8;
+
+function passwordBars(value: string): number {
+  if (value.length === 0) return 0;
+  let score = 1;
+  if (value.length >= 6) score = 2;
+  if (value.length >= MIN_PASSWORD_LENGTH) score = 3;
+  if (
+    value.length >= MIN_PASSWORD_LENGTH &&
+    (/[A-Z]/.test(value) || /\d/.test(value) || value.length >= 12)
+  ) {
+    score = 4;
+  }
+  return score;
+}
 
 function friendlySignUpError(
   status: number,
   message: string | undefined,
   copy: ReturnType<typeof getDictionary>["auth"]["signUp"]
 ) {
+  if (status === 429) {
+    return copy.rateLimited;
+  }
   if (status === 422) {
     return copy.emailTaken;
   }
@@ -30,7 +48,11 @@ function friendlySignUpError(
   return copy.genericError;
 }
 
-export function SignUpForm() {
+export function SignUpForm({
+  nextPath = null,
+}: {
+  nextPath?: string | null;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
@@ -42,10 +64,6 @@ export function SignUpForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Mirrors the fields' own required/minLength rules. The button no longer
-  // depends on it: the browser blocks an invalid submit and shows its own
-  // per-field message, and the guard in onSubmit still protects the request
-  // path.
   const canSubmit =
     name.trim().length > 0 &&
     email.trim().length > 0 &&
@@ -66,26 +84,25 @@ export function SignUpForm() {
 
     if (signUpError) {
       setPending(false);
-      setError(friendlySignUpError(signUpError.status, signUpError.message, copy));
+      setError(
+        friendlySignUpError(signUpError.status, signUpError.message, copy)
+      );
       return;
     }
 
-    // Signup creates the account and nothing else. The FPL Manager ID is set
-    // from settings, where it can be verified against the FPL API first.
-    router.push(localePath(locale, "/"));
+    router.push(localePath(locale, nextPath ?? "/"));
     router.refresh();
   }
 
-  const passwordHint =
-    password.length > 0 && password.length < MIN_PASSWORD_LENGTH
-      ? format(copy.hintPassword, { min: MIN_PASSWORD_LENGTH })
-      : null;
+  const bars = passwordBars(password);
+  const passwordReady = password.length >= MIN_PASSWORD_LENGTH;
 
   return (
-    // gap-6 (24px) between field groups against gap-2 (8px) inside each group.
-    <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="signup-name">{copy.name}</Label>
+    <form onSubmit={onSubmit} className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="signup-name" className="text-xs font-medium text-slate-700 sm:text-sm">
+          {copy.name}
+        </Label>
         <Input
           id="signup-name"
           name="name"
@@ -98,8 +115,10 @@ export function SignUpForm() {
         />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="signup-email">{copy.email}</Label>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="signup-email" className="text-xs font-medium text-slate-700 sm:text-sm">
+          {copy.email}
+        </Label>
         <Input
           id="signup-email"
           name="email"
@@ -112,8 +131,10 @@ export function SignUpForm() {
         />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="signup-password">{copy.password}</Label>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="signup-password" className="text-xs font-medium text-slate-700 sm:text-sm">
+          {copy.password}
+        </Label>
         <PasswordInput
           id="signup-password"
           name="password"
@@ -124,17 +145,42 @@ export function SignUpForm() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        {/* Shown while the typed password is too short, so the rule is stated
-            before the browser has to say it. */}
-        {passwordHint ? (
-          <p className="text-xs text-muted-foreground">{passwordHint}</p>
+
+        {password.length > 0 ? (
+          <div className="mt-1 flex items-center gap-2">
+            <div className="grid flex-1 grid-cols-4 gap-1.5" aria-hidden="true">
+              {[1, 2, 3, 4].map((step) => (
+                <span
+                  key={step}
+                  className={cn(
+                    "h-1.5 rounded-full transition-colors duration-200",
+                    step <= bars
+                      ? bars >= 3
+                        ? "bg-pitch-strong"
+                        : bars === 2
+                          ? "bg-gold"
+                          : "bg-danger"
+                      : "bg-muted"
+                  )}
+                />
+              ))}
+            </div>
+            <span
+              className={cn(
+                "shrink-0 text-xs font-semibold",
+                passwordReady ? "text-pitch-strong" : "text-muted-foreground"
+              )}
+            >
+              {format(copy.hintPassword, { min: MIN_PASSWORD_LENGTH })}
+            </span>
+          </div>
         ) : null}
       </div>
 
       {error ? (
         <p
           role="alert"
-          className="rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger"
+          className="rounded-lg border border-danger/35 bg-danger/8 px-3.5 py-2.5 text-xs font-medium text-danger sm:text-sm"
         >
           {error}
         </p>
@@ -142,11 +188,15 @@ export function SignUpForm() {
 
       <Button
         type="submit"
-        size="lg"
+        size="default"
         loading={pending}
-        className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
+        className="group mt-1 h-10 w-full rounded-lg text-sm font-semibold"
       >
-        {copy.submit}
+        <span>{copy.submit}</span>
+        <ArrowRight
+          aria-hidden="true"
+          className="size-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+        />
       </Button>
     </form>
   );

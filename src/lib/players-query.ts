@@ -42,6 +42,10 @@ export type PlayerSortKey = (typeof PLAYER_SORT_KEYS)[number];
 export const SORT_DIRECTIONS = ["asc", "desc"] as const;
 export type SortDir = (typeof SORT_DIRECTIONS)[number];
 
+export const PLAYERS_VIEWS = ["cards", "table"] as const;
+export type PlayersView = (typeof PLAYERS_VIEWS)[number];
+export const DEFAULT_PLAYERS_VIEW: PlayersView = "cards";
+
 export type PlayersQuery = {
   preset: PlayersPreset;
   sort: PlayerSortKey;
@@ -49,6 +53,9 @@ export type PlayersQuery = {
   page: number;
   q: string;
   player: number | null;
+  position: number | null;
+  team: number | null;
+  view: PlayersView;
 };
 
 export type PlayerBoardSelection = {
@@ -125,8 +132,17 @@ export function parsePlayersQuery(
     .slice(0, MAX_SEARCH_LENGTH);
 
   const player = positiveInteger(first(searchParams.player));
+  const rawPos = positiveInteger(first(searchParams.pos));
+  const position =
+    rawPos !== null && rawPos >= 1 && rawPos <= 4 ? rawPos : null;
+  const team = positiveInteger(first(searchParams.team));
+  const rawView = first(searchParams.view);
+  const view: PlayersView =
+    rawView === "table" || rawView === "cards"
+      ? rawView
+      : DEFAULT_PLAYERS_VIEW;
 
-  return { preset, sort, dir, page, q, player };
+  return { preset, sort, dir, page, q, player, position, team, view };
 }
 
 /**
@@ -144,6 +160,9 @@ export function playersHref(locale: Locale, query: PlayersQuery): string {
   if (query.page > 1) params.set("page", String(query.page));
   if (query.q) params.set("q", query.q);
   if (query.player !== null) params.set("player", String(query.player));
+  if (query.position !== null) params.set("pos", String(query.position));
+  if (query.team !== null) params.set("team", String(query.team));
+  if (query.view !== DEFAULT_PLAYERS_VIEW) params.set("view", query.view);
 
   const search = params.toString();
   return `${localePath(locale, "/players")}${search ? `?${search}` : ""}`;
@@ -192,6 +211,39 @@ export function presetQuery(
     dir: defaultDirection(sort),
     page: 1,
     q: "",
+    player: null,
+  };
+}
+
+export function withPosition(
+  query: PlayersQuery,
+  position: number | null
+): PlayersQuery {
+  return { ...query, position, page: 1, player: null };
+}
+
+export function withTeam(
+  query: PlayersQuery,
+  team: number | null
+): PlayersQuery {
+  return { ...query, team, page: 1, player: null };
+}
+
+export function withView(
+  query: PlayersQuery,
+  view: PlayersView
+): PlayersQuery {
+  return { ...query, view, player: null };
+}
+
+export function clearPlayerFilters(query: PlayersQuery): PlayersQuery {
+  return {
+    ...query,
+    preset: "all",
+    q: "",
+    position: null,
+    team: null,
+    page: 1,
     player: null,
   };
 }
@@ -338,7 +390,10 @@ export function selectPlayerBoard(
 
   const filtered = rows.filter(
     (row) =>
-      matchesPreset(row, query.preset) && matchesSearch(row, search)
+      matchesPreset(row, query.preset) &&
+      (query.position === null || row.position.id === query.position) &&
+      (query.team === null || row.team.id === query.team) &&
+      matchesSearch(row, search)
   );
 
   const collator = new Intl.Collator(locale, { sensitivity: "base" });

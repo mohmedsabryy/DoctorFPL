@@ -11,12 +11,20 @@ const nextConfig: NextConfig = {
         pathname: "/premierleague*/photos/players/**",
       },
       {
-        // Country flags for the FPL Manager ID confirmation dialog. Served
-        // unoptimized (40px PNGs), so this allowlists the host without routing
-        // tiny images through the image optimizer.
+        protocol: "https",
+        hostname: "resources.premierleague.com",
+        pathname: "/premierleague*/badges/**",
+      },
+      {
+        // Country flags for the FPL Manager ID confirmation dialog and share card.
         protocol: "https",
         hostname: "flagcdn.com",
         pathname: "/w40/**",
+      },
+      {
+        protocol: "https",
+        hostname: "flagcdn.com",
+        pathname: "/w80/**",
       },
     ],
   },

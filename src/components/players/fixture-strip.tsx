@@ -43,8 +43,8 @@ export function FixtureStrip({
             opponent={fixture.opponent.shortName}
             suffix={
               fixture.isHome
-                ? copy.fixtures.homeShort
-                : copy.fixtures.awayShort
+                ? copy.fixtures.homeBadge
+                : copy.fixtures.awayBadge
             }
             difficulty={fixture.difficulty}
             label={format(copy.fixtures.difficulty, {

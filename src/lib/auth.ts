@@ -93,25 +93,55 @@ export const auth = betterAuth({
       // call runs Argon2id (64 MiB, 3 passes), which makes the loose limit a
       // CPU/memory exhaustion vector. Tightened well below it.
       "/reset-password": { window: 60, max: 5 },
+      "/change-password": { window: 60, max: 5 },
     },
     customStorage: { consume: consumeRateLimit },
   },
   advanced: {
     ipAddress: {
-      // Cloudflare sets this. We deliberately do NOT fall back to
-      // x-forwarded-for: Better Auth refuses to trust comma-separated chains
-      // because the leftmost token is client-controlled. This is only safe
-      // while Cloudflare is the sole ingress path to the origin.
-      ipAddressHeaders: ["cf-connecting-ip"],
+      // Cloudflare sets cf-connecting-ip; x-real-ip covers direct Vercel
+      // deployments before Cloudflare ingress is active. We deliberately do NOT
+      // fall back to x-forwarded-for (client-controlled leftmost token).
+      ipAddressHeaders: ["cf-connecting-ip", "x-real-ip"],
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user, context) => {
+          const headers = context?.headers ?? context?.request?.headers;
+          const cookieHeader = headers?.get("cookie") ?? "";
+          const referer = headers?.get("referer") ?? "";
+          const isEnCookie = /(?:^|;\s*)doctorfpl_locale=en(?:;|$)/.test(
+            cookieHeader
+          );
+          const isArCookie = /(?:^|;\s*)doctorfpl_locale=ar(?:;|$)/.test(
+            cookieHeader
+          );
+          const isEnReferer = /\/en(?:\/|\?|$)/.test(referer);
+          const resolved = isEnCookie
+            ? "EN"
+            : isArCookie
+              ? "AR"
+              : isEnReferer
+                ? "EN"
+                : "AR";
+          return { data: { ...user, locale: resolved } };
+        },
+      },
     },
   },
   account: {
-    // Prevents silent account merging: a same-email OAuth sign-in is rejected
-    // with `account_not_linked` instead of being auto-linked to an existing
-    // user row. Without this, anyone could pre-register a victim's email with a
-    // password and gain access when the victim later uses Google sign-in.
+    // Prevents silent account merging on unauthenticated sign-in: a same-email
+    // OAuth login is rejected with `account_not_linked` instead of auto-merging.
+    // Explicit authenticated linking from `/profile` (`linkSocial`) trusts both
+    // OAuth providers (Facebook Graph `/me` never sets `email_verified: true`)
+    // and lets a signed-in user connect a Google/Facebook account even when its
+    // email differs from their DoctorFPL sign-up email.
     accountLinking: {
       disableImplicitLinking: true,
+      trustedProviders: ["google", "facebook"],
+      allowDifferentEmails: true,
     },
   },
   user: {
@@ -125,7 +155,7 @@ export const auth = betterAuth({
       locale: {
         type: "string",
         required: false,
-        defaultValue: "EN",
+        defaultValue: "AR",
         input: false,
       },
       fplManagerId: {

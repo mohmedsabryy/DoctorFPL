@@ -1,23 +1,16 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-/**
- * Badges carry labels, not data. The four variants use only chrome tokens.
- *
- * For a badge whose colour IS information — an FDR value, a player status — use
- * DataBadge below, which takes a token name explicitly. That split exists so the
- * data palette cannot leak into interface chrome: a "danger" badge and an FDR-4
- * cell may both be red, but they mean different things and are chosen
- * differently.
- */
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+  "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
   {
     variants: {
       variant: {
         neutral: "border-transparent bg-muted text-muted-foreground",
-        outline: "border-border text-navy",
+        outline: "border-border bg-card text-navy",
         accent: "border-transparent bg-primary text-primary-foreground",
+        pitch: "border-pitch-strong/25 bg-pitch-soft text-pitch-strong",
+        gold: "border-gold-strong/25 bg-gold-soft text-gold-strong",
         danger: "border-transparent bg-danger text-white",
       },
     },
@@ -40,17 +33,6 @@ export function Badge({
   );
 }
 
-/**
- * The data palette, as a closed set.
- *
- * Typed as a union rather than a plain string because `var()` on a name that
- * does not exist fails SILENTLY - no error, no fallback, just no colour. That is
- * exactly how three status badges shipped rendering nothing: the real tokens are
- * `--color-status-doubtful`, `-midrisk` and `-highrisk`, and the page asked for
- * invented `-75`, `-50` and `-25`. A union turns that into a build error.
- *
- * Adding a token means adding it here. That is the point.
- */
 export type DataColour =
   | "--color-fdr-1"
   | "--color-fdr-2"
@@ -64,28 +46,15 @@ export type DataColour =
   | "--color-status-out"
   | "--color-white"
   | "--color-navy"
+  | "--color-pitch"
+  | "--color-gold"
   | "--color-sky"
   | "--color-sky-strong"
   | "--color-pink"
   | "--color-danger";
 
-/** Foregrounds that are actually reachable on the fills above. */
 export type DataInk = "--color-white" | "--color-navy";
 
-/**
- * A badge whose fill is a design token chosen by the caller, for values where
- * the colour carries meaning: the FDR ramp, the player status scale.
- *
- * `colour` takes a token NAME, not a colour, so no literal can enter here:
- *
- *   <DataBadge colour="--color-fdr-2">2</DataBadge>
- *
- * `ink` defaults to white because that is the best available foreground at every
- * stop of the FDR ramp. It cannot reach 4.5:1 on the red FDR-4 stop, which tops
- * out below the threshold against both white and navy — which is why the ramp
- * always prints the opponent code as well: the colour is never the only carrier
- * of the meaning.
- */
 export function DataBadge({
   colour,
   ink = "--color-white",
@@ -97,13 +66,8 @@ export function DataBadge({
     <span
       data-slot="data-badge"
       className={cn(
-        // A floor, not a fixed width, so a badge can never clip its own content.
-        // 40px clears the longest value we expect ("75%" is about 37px at
-        // text-xs bold with the 12px of horizontal padding), which is what makes
-        // "Fit", "Out" and "75%" render identically wide in a row. A value
-        // longer than that would grow its badge, and uniformity would need
-        // rethinking — the trade a min-width makes over a hard width.
-        "inline-flex min-w-10 items-center justify-center rounded-md px-1.5 py-0.5 text-xs font-bold tabular-nums",
+        "inline-flex min-w-10 items-center justify-center rounded-md px-2 py-0.5 font-heading text-xs font-extrabold tabular-nums shadow-2xs",
+        colour === "--color-fdr-3" ? "border border-slate-300" : "border border-black/10",
         className
       )}
       style={{

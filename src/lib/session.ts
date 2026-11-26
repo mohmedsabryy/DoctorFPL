@@ -66,9 +66,12 @@ async function localeFromCookie(): Promise<Locale> {
  * Server actions call `getSession()` directly instead — they are dynamic by
  * nature, and they report failure rather than redirecting.
  */
-export async function requireUser(locale: Locale) {
+export async function requireUser(locale: Locale, returnTo?: string) {
   const session = await getSession();
-  if (!session) redirect(localePath(locale, "/signin"));
+  if (!session) {
+    const suffix = returnTo ? `?next=${encodeURIComponent(returnTo)}` : "";
+    redirect(localePath(locale, `/signin${suffix}`));
+  }
   return session.user;
 }
 

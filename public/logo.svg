@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 196 36" fill="none">
+  <g transform="translate(2, 2)">
+    <path
+      d="M16 1.5L28.5 6.8V16.6C28.5 23.4 23.2 28.4 16 30.5C8.8 28.4 3.5 23.4 3.5 16.6V6.8L16 1.5Z"
+      fill="#0B1E42"
+    />
+    <path
+      d="M16 3L27 7.7V16.5C27 22.4 22.3 26.8 16 28.7C9.7 26.8 5 22.4 5 16.5V7.7L16 3Z"
+      stroke="#38BDF8"
+      stroke-opacity="0.45"
+      stroke-width="1"
+    />
+    <path
+      fill-rule="evenodd"
+      clip-rule="evenodd"
+      d="M9 10H14.6C18.5 10 21 12.4 21 16.6C21 20.8 18.5 23.2 14.6 23.2H9V10ZM12.2 12.9V20.3H14.4C16.8 20.3 18.1 18.9 18.1 16.6C18.1 14.3 16.8 12.9 14.4 12.9H12.2Z"
+      fill="#FFFFFF"
+    />
+    <path
+      d="M18.2 9.4L24.6 8.8L24 15.2L21.9 13.1L15.6 19.4L13.9 17.7L20.2 11.4L18.2 9.4Z"
+      fill="#38BDF8"
+      stroke="#0B1E42"
+      stroke-width="1"
+      stroke-linejoin="round"
+    />
+  </g>
+  <text
+    x="42"
+    y="24"
+    fill="#0B1E42"
+    font-family="Arial, Helvetica, sans-serif"
+    font-size="18"
+    font-weight="800"
+    letter-spacing="0.5"
+  >
+    DOCTOR
+  </text>
+  <rect x="132" y="7" width="44" height="22" rx="5" fill="#0EA5E9" />
+  <text
+    x="154"
+    y="23"
+    text-anchor="middle"
+    fill="#FFFFFF"
+    font-family="Arial, Helvetica, sans-serif"
+    font-size="14"
+    font-weight="800"
+    letter-spacing="0.6"
+  >
+    FPL
+  </text>
+</svg>

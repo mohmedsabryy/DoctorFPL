@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
-import { Barlow_Condensed, IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
+import { Barlow_Condensed, Cairo, Inter, Readex_Pro } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { LOCALES, dirFor, htmlLang, isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -31,22 +31,23 @@ const inter = Inter({
 });
 
 /**
- * Arabic text face.
+ * Arabic sports typography.
  *
- * Applied through the `[dir="rtl"]` rebind in globals.css, which is live now
- * that `dir` follows the locale (10C-3): on /ar, --font-sans and --font-heading
- * both resolve to IBM Plex Sans Arabic, because Barlow Condensed has no Arabic
- * glyphs at all.
- *
- * Weights stop at 700 — IBM Plex Sans Arabic has no 800, and our headings use
- * font-extrabold. In Arabic the browser resolves 800 to the closest face, which
- * is 700, and that is the intended outcome rather than a fallback to accept:
- * there is no heavier real weight to ask for. 700 is included for exactly that.
+ * Cairo carries display headings, numbers, and scoreboard pills with strong
+ * athletic geometry; Readex Pro carries body copy, forms, and dense tables.
+ * Applied through `[dir="rtl"]` in globals.css.
  */
-const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
+const cairo = Cairo({
+  subsets: ["arabic"],
+  weight: ["600", "700", "800", "900"],
+  variable: "--font-arabic-heading",
+  display: "swap",
+});
+
+const readexPro = Readex_Pro({
   subsets: ["arabic"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-arabic",
+  variable: "--font-arabic-sans",
   display: "swap",
 });
 
@@ -125,7 +126,7 @@ export default async function LocaleLayout({
     <html
       lang={language}
       dir={direction}
-      className={`${barlowCondensed.variable} ${inter.variable} ${ibmPlexSansArabic.variable}`}
+      className={`${barlowCondensed.variable} ${inter.variable} ${cairo.variable} ${readexPro.variable}`}
     >
       <body className="flex min-h-dvh flex-col">
         {children}

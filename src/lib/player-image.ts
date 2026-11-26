@@ -42,6 +42,13 @@ export type PlayerImageSize = (typeof PLAYER_IMAGE_SIZES)[number];
 /** Largest first, which is the order the component steps down in. */
 const FALLBACK_ORDER: readonly PlayerImageSize[] = [500, 110, 40];
 
+/** Official Premier League CDN directory per PlayerImageSize (`110` is 110x140 portrait). */
+const SIZE_SEGMENT: Record<PlayerImageSize, string> = {
+  40: "40x40",
+  110: "110x140",
+  500: "500x500",
+};
+
 /**
  * The verified sizes at or below `size`, largest first — the chain to walk.
  *
@@ -73,5 +80,5 @@ export function getPlayerImage(
     return null;
   }
 
-  return `${CDN_BASE}/${PLAYER_IMAGE_SEASON}/photos/players/${size}x${size}/${playerCode}.png`;
+  return `${CDN_BASE}/${PLAYER_IMAGE_SEASON}/photos/players/${SIZE_SEGMENT[size]}/${playerCode}.png`;
 }

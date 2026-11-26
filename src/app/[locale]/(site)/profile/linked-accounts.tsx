@@ -1,98 +1,211 @@
 "use client";
 
 import { useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Check } from "lucide-react";
+import { unlinkSocialAccountAction } from "@/actions/profile";
+import { FacebookMark, GoogleMark } from "@/components/brand-icons";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary, format } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
-import { toastError } from "@/lib/toast";
+import { toastError, toastSuccess } from "@/lib/toast";
 
 const PROVIDERS = [
   { id: "google", label: "Google" },
   { id: "facebook", label: "Facebook" },
 ] as const;
 
-export function LinkedAccounts({ linked }: { linked: string[] }) {
-  const [pending, setPending] = useState<string | null>(null);
+type ProviderId = (typeof PROVIDERS)[number]["id"];
 
-  // The locale comes from the pathname: this is a client component with no
-  // server parent passing it down, and the dictionary module is plain data so
-  // it is safe to import on the client.
+export function LinkedAccounts({
+  linked,
+  hasPassword,
+}: {
+  linked: string[];
+  hasPassword: boolean;
+}) {
+  const router = useRouter();
+  const [pendingConnect, setPendingConnect] = useState<ProviderId | null>(null);
+  const [confirmProvider, setConfirmProvider] = useState<{
+    id: ProviderId;
+    label: string;
+  } | null>(null);
+  const [unlinking, setUnlinking] = useState(false);
+
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
   const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
   const dictionary = getDictionary(locale);
   const copy = dictionary.settings.linkedAccounts;
 
-  async function connect(provider: (typeof PROVIDERS)[number]["id"]) {
-    setPending(provider);
+  const totalLoginMethods = linked.length + (hasPassword ? 1 : 0);
+  const canUnlink = totalLoginMethods >= 2;
+
+  async function connect(provider: ProviderId) {
+    setPendingConnect(provider);
 
     const { error: linkError } = await authClient.linkSocial({
       provider,
-      callbackURL: "/profile",
-      // Return to the profile page with an explanation instead of the generic
-      // sign-in error page - the user is signed in and mid-task, and the usual
-      // cause is picking a provider account that already belongs to someone else.
-      errorCallbackURL: `/profile?linkError=${provider}`,
+      callbackURL: localePath(locale, "/profile"),
+      errorCallbackURL: localePath(locale, `/profile?linkError=${provider}`),
     });
 
-    // Success redirects to the provider, so arriving back here means it failed
-    // before leaving the page. There is no field to put this beside, so it is an
-    // action outcome and belongs in a toast (docs/02d-design-tokens.md A10).
     if (linkError) {
-      setPending(null);
+      setPendingConnect(null);
       toastError(`link-${provider}`, copy.connectError);
     }
   }
 
-  return (
-    // Rows are separated by hairlines rather than each carrying its own box:
-    // the section is already a bordered card, and a border inside a border
-    // inside a border reads as noise.
-    <div className="divide-y divide-border">
-      {PROVIDERS.map((provider) => {
-        const isLinked = linked.includes(provider.id);
-        return (
-          <div
-            key={provider.id}
-            className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"
-          >
-            <div>
-              <p className="text-sm font-medium text-navy">{provider.label}</p>
-              {/* The icon carries the state as well as the colour does, so the
-                  two states differ by more than hue. Sky-strong rather than a
-                  green: the status palette is reserved for FPL player facts. */}
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                {isLinked ? (
-                  <>
-                    <Check
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-sky-strong"
-                    />
-                    <span className="text-navy">{copy.connected}</span>
-                  </>
-                ) : (
-                  copy.notConnected
-                )}
-              </p>
-            </div>
+  async function handleConfirmUnlink() {
+    if (!confirmProvider || unlinking) return;
+    setUnlinking(true);
+    const result = await unlinkSocialAccountAction(confirmProvider.id);
+    setUnlinking(false);
 
-            {isLinked ? null : (
-              <Button
-                type="button"
-                variant="outline"
-                loading={pending === provider.id}
-                disabled={pending !== null}
-                onClick={() => connect(provider.id)}
-              >
-                {format(copy.connect, { provider: provider.label })}
-              </Button>
-            )}
-          </div>
-        );
-      })}
-    </div>
+    if (!result.ok) {
+      toastError(`unlink-${confirmProvider.id}`, result.error);
+      setConfirmProvider(null);
+      return;
+    }
+
+    toastSuccess(
+      `unlink-${confirmProvider.id}`,
+      format(copy.unlinkedToast, { provider: confirmProvider.label })
+    );
+    setConfirmProvider(null);
+    router.refresh();
+  }
+
+  return (
+    <>
+      <div className="divide-y divide-border">
+        {PROVIDERS.map((provider) => {
+          const isLinked = linked.includes(provider.id);
+          return (
+            <div
+              key={provider.id}
+              className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
+            >
+              <div className="flex items-center gap-3">
+                <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-slate-50">
+                  {provider.id === "google" ? (
+                    <GoogleMark className="size-5" />
+                  ) : (
+                    <FacebookMark className="size-5" />
+                  )}
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-navy">
+                    {provider.label}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {isLinked
+                      ? canUnlink
+                        ? copy.connected
+                        : copy.primaryLogin
+                      : copy.notConnected}
+                  </p>
+                </div>
+              </div>
+
+              {isLinked ? (
+                <div className="flex items-center gap-2">
+                  <Badge
+                    variant="pitch"
+                    className="border-pitch-strong/25 bg-pitch-soft py-1 text-pitch-strong"
+                  >
+                    <Check aria-hidden="true" className="size-3.5" />
+                    {copy.connected}
+                  </Badge>
+
+                  {canUnlink ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={pendingConnect !== null}
+                      onClick={() => setConfirmProvider(provider)}
+                      className="min-h-11 px-2.5 text-xs font-semibold text-muted-foreground hover:bg-danger/8 hover:text-danger md:min-h-9"
+                    >
+                      {copy.unlinkAction}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 font-semibold md:min-h-10"
+                  loading={pendingConnect === provider.id}
+                  disabled={pendingConnect !== null}
+                  onClick={() => connect(provider.id)}
+                >
+                  {format(copy.connect, { provider: provider.label })}
+                </Button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <Dialog
+        open={confirmProvider !== null}
+        onOpenChange={(open) => {
+          if (!open && !unlinking) setConfirmProvider(null);
+        }}
+      >
+        <DialogContent
+          showCloseButton={!unlinking}
+          className="rounded-2xl sm:max-w-sm"
+        >
+          {confirmProvider ? (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-sans text-lg font-bold text-navy">
+                  {format(copy.unlinkTitle, {
+                    provider: confirmProvider.label,
+                  })}
+                </DialogTitle>
+                <DialogDescription>{copy.unlinkBody}</DialogDescription>
+              </DialogHeader>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={unlinking}
+                  className="min-h-11 sm:min-h-10"
+                  onClick={() => setConfirmProvider(null)}
+                >
+                  {dictionary.common.cancel}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  loading={unlinking}
+                  className="min-h-11 sm:min-h-10"
+                  onClick={handleConfirmUnlink}
+                >
+                  {format(copy.confirmUnlink, {
+                    provider: confirmProvider.label,
+                  })}
+                </Button>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

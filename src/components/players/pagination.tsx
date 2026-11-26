@@ -63,7 +63,7 @@ export function Pagination({
         {page > 1 ? (
           <Link
             href={prevHref}
-            className="inline-flex items-center gap-1 text-sm font-medium text-navy transition-colors hover:text-sky-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-navy transition-colors hover:text-sky-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <ChevronLeft
               aria-hidden="true"
@@ -74,7 +74,7 @@ export function Pagination({
         ) : (
           <span
             aria-disabled="true"
-            className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground/50"
+            className="inline-flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-muted-foreground/50"
           >
             <ChevronLeft
               aria-hidden="true"
@@ -91,7 +91,7 @@ export function Pagination({
         {page < pageCount ? (
           <Link
             href={nextHref}
-            className="inline-flex items-center gap-1 text-sm font-medium text-navy transition-colors hover:text-sky-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-navy transition-colors hover:text-sky-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             {copy.pagination.next}
             <ChevronRight
@@ -102,7 +102,7 @@ export function Pagination({
         ) : (
           <span
             aria-disabled="true"
-            className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground/50"
+            className="inline-flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-muted-foreground/50"
           >
             {copy.pagination.next}
             <ChevronRight
