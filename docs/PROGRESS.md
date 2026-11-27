@@ -64,7 +64,7 @@
   - Safe Google & Facebook linking (`trustedProviders` + `allowDifferentEmails` while preserving `disableImplicitLinking: true`), lockout-safe unlinking (`unlinkSocialAccountAction`), and centered `ActionFeedbackDialog` pop-ups (`src/components/action-feedback-dialog.tsx` + `src/lib/toast.ts`) across all profile actions including OAuth return success (`?linked=google|facebook`) and failure (`?linkError=...`).
   - Active sessions counter + password-verified Sign out other devices modal (`revokeOtherSessionsAction`) + protected Delete Account modal (`deleteAccountAction`).
 
-### F. Page #3 Deployed — Fixtures & Results (`/fixtures`)
+### F. Page #3 Approved — Fixtures & Results (`/fixtures`)
 - **Clean Broadcast Header & Full-Label Gameweek Popover (`fixtures/page.tsx`, `gameweek-switcher.tsx`, `datetime.ts`, `local-time.tsx`):**
   - Clean `.bg-hero-arena` header (`المباريات والنتائج` / `Fixtures & Results`) matching `/profile` density (`py-4 md:py-6`) with explicit weekday deadline formatting (`الديدلاين: يوم الجمعة...` / `Deadline: Friday...`).
   - Replaced native `<select>` with a 2-column Radix Popover picker displaying full localized gameweek names (`الجولة 1`..`الجولة 38` / `Gameweek 1`..`Gameweek 38`) and auto-centering on the active week, plus fixed default `resolveGameweek` so `isCurrent` stays active after full-time instead of prematurely jumping to an unplayed future GW.
@@ -89,8 +89,8 @@ When designing Home (`/`), Profile, and upcoming tools, highlight DoctorFPL's 5 
 ## 4. Ordered Work Queue (Strict One-Page-at-a-Time Rule)
 
 1. **[APPROVED & DEPLOYED] Page #2: `/profile` (`src/app/[locale]/(site)/profile/`)**
-2. **[DEPLOYED — UNDER FINAL USER CHECK] Page #3: `/fixtures` (`src/app/[locale]/(site)/fixtures/`)**
-3. **[NEXT TARGET] Page #4: `/players` (`src/app/[locale]/(site)/players/`)**
+2. **[APPROVED & DEPLOYED] Page #3: `/fixtures` (`src/app/[locale]/(site)/fixtures/`)**
+3. **[NEXT IMMEDIATE] Page #4: `/players` (`src/app/[locale]/(site)/players/`)**
    - Refine filter/KPI density, cards vs table views, and Player Dossier dialog.
 4. **Page #5: `/` Home Page (`src/app/[locale]/(site)/page.tsx`)**
    - Confirm final Home Hero direction, showcase the 5 core DoctorFPL edges cleanly without clutter, and polish live matchday + scouting radar sections.
