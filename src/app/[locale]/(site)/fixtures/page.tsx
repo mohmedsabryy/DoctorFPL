@@ -166,15 +166,15 @@ export default async function FixturesPage({ params, searchParams }: PageProps) 
     <div>
       {/* Clean Broadcast Stadium Banner — aligned with Manager Profile rhythm */}
       <section className="bg-hero-arena border-b border-white/10 text-white">
-        <Container className="py-4 md:py-6">
-          <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <Container className="py-3.5 md:py-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <h1 className="font-heading text-display font-extrabold tracking-tight text-white">
+              <h1 className="font-heading text-2xl font-extrabold tracking-tight text-white sm:text-3xl md:text-display">
                 {copy.title}
               </h1>
 
               {deadline ? (
-                <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-white/80 sm:text-sm">
+                <p className="text-chip-name mt-1 inline-flex items-center gap-1.5 font-medium text-white/80 sm:text-xs">
                   <Clock
                     aria-hidden="true"
                     className="size-3.5 shrink-0 text-pitch"

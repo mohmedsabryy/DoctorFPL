@@ -215,16 +215,18 @@ numeral systems inside one table destroys column scanning.
 | `fixtures.panel.winnerBpsMeta` | {club} · {bps} BPS | {club} · ⁦{bps} BPS⁩ |
 | `fixtures.panel.playerClubMeta` | {club} · {pos} | {club} · {pos} |
 | `fixtures.panel.bpsRaceTitle` | Top BPS | أعلى نقاط BPS |
-| `fixtures.panel.showBpsStandings` | Top BPS | ترتيب الـ BPS |
-| `fixtures.panel.hideBpsStandings` | Hide BPS | إخفاء الـ BPS |
+| `fixtures.panel.showBpsStandings` | BPS Standings | ترتيب الـ BPS |
+| `fixtures.panel.hideBpsStandings` | Hide | إخفاء |
 | `fixtures.panel.bpsUnit` | {bps} BPS | ⁦{bps} BPS⁩ |
-| `fixtures.panel.defconSectionTitle` | Defensive Contributions (DEFCON) | نقاط المساهمة الدفاعية (DEFCON) |
+| `fixtures.panel.defconSectionTitle` | DEFCON | المساهمات الدفاعية (DEFCON) |
 | `fixtures.panel.defconRuleHint` | DEF 10+ · MID & FWD 12+ = +2 pts | المدافع 10+ · الوسط والهجوم 12+ |
 | `fixtures.panel.defconEarnedBadge` | +2 pts | نقطة |
 | `fixtures.panel.defconCountLabel` | {value} actions | {value} مساهمة |
 | `fixtures.panel.defconTargetMeta` | {value}/{target} | {value}/{target} |
-| `fixtures.panel.showAllDefcon` | Show all ({count}) | عرض كل اللاعبين ({count}) |
-| `fixtures.panel.hideAllDefcon` | Show key players only | عرض الأبرز فقط |
+| `fixtures.panel.savesCountLabel` | {value} saves | {value} تصديات |
+| `fixtures.panel.savesTargetMeta` | {value}/3 | {value}/3 |
+| `fixtures.panel.showAllDefcon` | Show all ({count}) | عرض الكل ({count}) |
+| `fixtures.panel.hideAllDefcon` | Hide | إخفاء |
 | `fixtures.panel.noEvents` | No match events recorded yet. | لا توجد أحداث مسجّلة في هذه المباراة حتى الآن. |
 | `fixtures.panel.notStarted` | Kick-off hasn't started yet. | لم تنطلق المباراة بعد. |
 | `fixtures.panel.kickoff` | Kick-off: {time} | تنطلق يوم {time} |
@@ -1027,4 +1029,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_828 keys, generated from `src/i18n/dictionaries/en.ts`._
+_830 keys, generated from `src/i18n/dictionaries/en.ts`._

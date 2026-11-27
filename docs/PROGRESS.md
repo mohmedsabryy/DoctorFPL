@@ -1,6 +1,6 @@
 # DoctorFPL — Project Progress & Continuity Log
 
-> **Last Updated:** 2026-11-26
+> **Last Updated:** 2026-11-27
 > **Purpose:** Single source of truth for cross-conversation continuity. Any new session must read this file first before continuing work, and update it whenever a page or milestone is completed and approved.
 
 ---
@@ -28,7 +28,7 @@
   - Position identity tokens (`GKP / DEF / MID / FWD`)
   - Tactile button classes (`.btn-tactile-navy`, `.btn-tactile-pitch`, `.btn-social`)
 - **Arabic Sports Typography:** `Cairo` (headings) + `Readex Pro` (body/forms) via `[dir="rtl"]` in `src/app/globals.css`, with `letter-spacing: 0` enforced across `[dir="rtl"] :is(h1..h6, [class*="tracking-"])` so Arabic glyphs never pinch.
-- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `828` synced keys documented in `docs/03-i18n-strings.md`.
+- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `830` synced keys documented in `docs/03-i18n-strings.md`.
 
 ### C. Page #1 Approved — Authentication Suite (`/signin`, `/signup`, `/forgot-password`, `/reset-password`, `/auth-error`)
 - **Visual Craft (Vercel / Clerk-inspired):**
@@ -69,10 +69,10 @@
   - Clean `.bg-hero-arena` header (`المباريات والنتائج` / `Fixtures & Results`) matching `/profile` density (`py-4 md:py-6`) with explicit weekday deadline formatting (`الديدلاين: يوم الجمعة...` / `Deadline: Friday...`).
   - Replaced native `<select>` with a 2-column Radix Popover picker displaying full localized gameweek names (`الجولة 1`..`الجولة 38` / `Gameweek 1`..`Gameweek 38`) and auto-centering on the active week, plus fixed default `resolveGameweek` so `isCurrent` stays active after full-time instead of prematurely jumping to an unplayed future GW.
 - **Pure Matchday Scoreboard Rows & Smooth Inline Accordion (`fixture-row.tsx`, `fixtures-board.tsx`, `club-name.ts`):**
-  - Full-width accessible `<button aria-expanded>` rows with bare club crests, winner score highlight (`text-pitch`), localized 20-club full & compact names (`settings.clubs` + `settings.clubsShort`), and smooth CSS-grid `0fr <-> 1fr` inline expansion (`.fixture-accordion` with delayed exit unmount).
-- **Spaced 2-Tab Match Center + Personalized "My Players" (`match-panel.tsx`, `fpl-bonus.ts`, `/api/fixtures/live/route.ts`, `fpl-api.ts`, `fpl-manager.ts`):**
-  - **Tab 1 (`ملخص المباراة` / `Match Summary`):** Independent spaced floating cards (`gap-3.5`) for Bonus Points (official confirmed bonus or live Provisional Bonus via official FPL BPS tie-break rules + collapsible Home/Away Top BPS), Goals, Assists, Own Goals/Penalties, focused DEFCON (`+2` threshold winners & near-threshold contenders with `"Show all"` disclosure), GK Saves, and Cards — always side-by-side (`Home | Away`) with fixed RTL Latin player-name alignment and `<span dir="ltr">+N</span>` plus-sign isolation.
-  - **Tab 2 (`نقاط لاعبيك` / `My Players`):** Automatic live badge count on tab trigger + personalized match tracker powered by Redis-cached `fetchManagerPicks` (`/entry/{id}/event/{gw}/picks/`, falling back to current locked squad for upcoming GWs), showing owned starters, Captain (`×2` / `×3`), Vice, Bench status, and match points total, with Guest/Unlinked/Zero-Owned states and an optional `"Show all players from both clubs"` disclosure (2-team switcher on mobile, side-by-side tables on desktop).
+  - Full-width accessible `<button aria-expanded>` rows engineered for zero club-name truncation on narrow mobile viewports, bare club crests, winner score highlight (`text-pitch`), localized 20-club full & compact names (`settings.clubs` + `settings.clubsShort`), and smooth CSS-grid `0fr <-> 1fr` inline expansion (`.fixture-accordion` with delayed exit unmount).
+- **Spaced 2-Tab Match Center + Personalized "My Players" (`match-panel.tsx`, `link-fpl-team-dialog.tsx`, `fpl-bonus.ts`, `/api/fixtures/live/route.ts`, `fpl-api.ts`, `fpl-manager.ts`):**
+  - **Tab 1 (`ملخص المباراة` / `Match Summary`):** Ordered independent floating cards (`Goals -> Assists -> Bonus Points -> DEFCON -> GK Saves -> Cards`) with player portraits visible on every row across both mobile and desktop, smooth bottom collapse menus for BPS Standings and full DEFCON list, official `+1` per 3 GK Saves logic matching DEFCON, fixed RTL Latin player-name alignment, and `<span dir="ltr">+N</span>` plus-sign isolation.
+  - **Tab 2 (`نقاط لاعبيك` / `My Players`):** Automatic live badge count on tab trigger + personalized match tracker powered by Redis-cached `fetchManagerPicks` (`/entry/{id}/event/{gw}/picks/`, falling back to current locked squad for upcoming GWs), in-place pop-up `LinkFplTeamDialog` for unlinked users without leaving `/fixtures`, balanced 2-line mobile typography, and an optional `"Show all players from both clubs"` disclosure (2-team switcher on mobile, side-by-side tables on desktop).
 
 ---
 

@@ -4,6 +4,7 @@ import { clientIp } from "@/lib/client-ip";
 import type { FplManagerPicks } from "@/lib/fpl-api";
 import { loadManagerGwPicks } from "@/lib/fpl-manager";
 import type { FplEventLive, FplFixtures, FplLiveStats } from "@/lib/fpl-types";
+import { prisma } from "@/lib/prisma";
 import { allowPublicRead } from "@/lib/rate-limit";
 import { getCachedFixtures, getLiveEvent } from "@/server/services/fpl-data";
 import { playerIndexForTeams, type PlayerRef } from "@/server/services/players";
@@ -51,11 +52,19 @@ async function resolveViewerSquad(
       return { state: "guest", picks: null, isProjected: false };
     }
 
-    const managerId =
+    let managerId =
       "fplManagerId" in session.user &&
       typeof session.user.fplManagerId === "number"
         ? session.user.fplManagerId
         : null;
+
+    if (!managerId) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { fplManagerId: true },
+      });
+      managerId = dbUser?.fplManagerId ?? null;
+    }
 
     if (!managerId) {
       return { state: "unlinked", picks: null, isProjected: false };

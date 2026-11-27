@@ -247,13 +247,13 @@ export function FixturesBoard({
           key={group.key}
           className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
         >
-          <div className="bg-pitch-card flex items-center justify-between gap-3 border-s-4 border-pitch px-4 py-3 text-white md:px-6">
-            <h2 className="font-heading text-base font-extrabold tracking-wide text-white">
+          <div className="bg-pitch-card flex items-center justify-between gap-3 border-s-4 border-pitch px-3.5 py-2.5 text-white md:px-6 md:py-3">
+            <h2 className="font-heading text-sm font-extrabold tracking-wide text-white sm:text-base">
               {group.label}
             </h2>
             <span
               dir="ltr"
-              className="rounded-full border border-pitch/35 bg-pitch/15 px-2.5 py-0.5 font-heading text-xs font-extrabold tabular-nums text-pitch"
+              className="text-chart-axis rounded-full border border-pitch/35 bg-pitch/15 px-2 py-0.5 font-heading font-extrabold tabular-nums text-pitch sm:text-xs"
             >
               {group.fixtures.length}
             </span>

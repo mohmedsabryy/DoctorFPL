@@ -56,7 +56,7 @@ export function GameweekStepButton({
   );
 
   const buttonClass =
-    "group min-h-11 shrink-0 gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 text-sm font-bold text-white shadow-none hover:border-white/30 hover:bg-white/16 hover:text-white focus-visible:ring-white/80 focus-visible:ring-offset-0 disabled:opacity-35";
+    "group min-h-11 shrink-0 gap-1.5 rounded-xl border border-white/15 bg-white/8 px-2.5 text-xs font-bold text-white shadow-none hover:border-white/30 hover:bg-white/16 hover:text-white focus-visible:ring-white/80 focus-visible:ring-offset-0 disabled:opacity-35 sm:px-3 sm:text-sm";
 
   if (target === null) {
     return (
@@ -136,9 +136,9 @@ export function GameweekSelect({
           aria-label={label}
           aria-busy={pending}
           disabled={pending}
-          className="gw-switcher-pill flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/80 disabled:cursor-not-allowed disabled:opacity-65 sm:min-w-44 sm:flex-initial"
+          className="gw-switcher-pill flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/80 disabled:cursor-not-allowed disabled:opacity-65 sm:min-w-44 sm:flex-initial sm:gap-2 sm:px-4"
         >
-          <span className="font-heading text-base font-extrabold tracking-tight text-white tabular-nums">
+          <span className="font-heading text-sm font-extrabold tracking-tight text-white tabular-nums sm:text-base">
             {activeLabel}
           </span>
           {pending ? (
