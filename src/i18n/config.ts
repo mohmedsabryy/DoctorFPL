@@ -76,24 +76,49 @@ export function localePath(locale: Locale, path: string): string {
 
 /**
  * Swap the locale in a path that already carries one, preserving everything
- * else — including the query string, so a reset link keeps its token.
+ * else — including query parameters, hash fragments, and any localized `?next=`
+ * return target so auth/reset/filter/gameweek context survives intact.
  *
  *   switchLocaleInPath("/en/reset-password?token=x", "ar")
  *     -> "/ar/reset-password?token=x"
+ *   switchLocaleInPath("/ar/signin?next=%2Far%2Fprofile", "en")
+ *     -> "/en/signin?next=%2Fen%2Fprofile"
  */
 export function switchLocaleInPath(pathname: string, next: Locale): string {
-  const [path, query] = pathname.split("?");
-  const parts = (path ?? "/").split("/");
+  const hashIndex = pathname.indexOf("#");
+  const hash = hashIndex >= 0 ? pathname.slice(hashIndex) : "";
+  const withoutHash = hashIndex >= 0 ? pathname.slice(0, hashIndex) : pathname;
+
+  const queryIndex = withoutHash.indexOf("?");
+  const rawPath =
+    queryIndex >= 0 ? withoutHash.slice(0, queryIndex) : withoutHash;
+  const rawQuery = queryIndex >= 0 ? withoutHash.slice(queryIndex + 1) : "";
+
+  const parts = (rawPath || "/").split("/");
+  let rebuilt: string;
 
   if (parts.length > 1 && isLocale(parts[1])) {
     parts[1] = next;
+    rebuilt = parts.join("/") || `/${next}`;
   } else {
-    // No locale present: treat the whole thing as a site path.
-    return localePath(next, path || "/") + (query ? `?${query}` : "");
+    rebuilt = localePath(next, rawPath || "/");
   }
 
-  const rebuilt = parts.join("/") || `/${next}`;
-  return query ? `${rebuilt}?${query}` : rebuilt;
+  if (!rawQuery) {
+    return `${rebuilt}${hash}`;
+  }
+
+  const params = new URLSearchParams(rawQuery);
+  const nextTarget = params.get("next");
+  if (nextTarget && isSafeRedirectPath(nextTarget)) {
+    const targetSegment = nextTarget.split("/")[1] ?? "";
+    if (isLocale(targetSegment)) {
+      params.set("next", switchLocaleInPath(nextTarget, next));
+    }
+  }
+
+  const serializedQuery = params.toString();
+  return `${rebuilt}${serializedQuery ? `?${serializedQuery}` : ""}${hash}`;
 }
 
 /**

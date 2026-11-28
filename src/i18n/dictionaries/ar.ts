@@ -16,6 +16,7 @@ export const ar: Dictionary = {
   common: {
     siteName: "DoctorFPL",
     language: "اللغة",
+    switchLanguage: "تغيير اللغة إلى {language}",
     notRankedYet: "بدون ترتيب بعد",
     close: "إغلاق",
     cancel: "إلغاء",

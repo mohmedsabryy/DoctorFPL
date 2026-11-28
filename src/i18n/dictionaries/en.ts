@@ -14,6 +14,7 @@ export const en = {
   common: {
     siteName: "DoctorFPL",
     language: "Language",
+    switchLanguage: "Switch language to {language}",
     notRankedYet: "Unranked yet",
     close: "Close",
     cancel: "Cancel",

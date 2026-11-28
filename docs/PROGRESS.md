@@ -28,7 +28,10 @@
   - Position identity tokens (`GKP / DEF / MID / FWD`)
   - Tactile button classes (`.btn-tactile-navy`, `.btn-tactile-pitch`, `.btn-social`)
 - **Arabic Sports Typography:** `Cairo` (headings) + `Readex Pro` (body/forms) via `[dir="rtl"]` in `src/app/globals.css`, with `letter-spacing: 0` enforced across `[dir="rtl"] :is(h1..h6, [class*="tracking-"])` so Arabic glyphs never pinch.
-- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `1093` synced keys documented in `docs/03-i18n-strings.md`.
+- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `1094` synced keys documented in `docs/03-i18n-strings.md`.
+- **Zero-Refresh 1-Tap Language Switcher (`src/components/language-switcher.tsx`, `src/app/api/locale/route.ts`, `src/i18n/config.ts`, `src/lib/session.ts`):**
+  - Replaced the 2-step dropdown + blocking `switchLocaleAction` (`cookies().set` cache wipe + sequential DB round-trips) with a **1-tap native-script stadium button** (`English` on `/ar`, `العربية` on `/en`, plus a 2-segment tactile switcher inside `MobileNav`).
+  - Proactively prefetches the opposite locale (`router.prefetch`), swaps client-side via `router.replace(destination, { scroll: false })` wrapped in `document.startViewTransition` (`165ms` crossfade, respecting `prefers-reduced-motion`), preserves 100% of live query strings (`?gw=`, `?match=`, `/players` `replaceState` filters, `?token=`, and localized `?next=`), and persists `LOCALE_COOKIE` + signed-in `User.locale` asynchronously via `POST /api/locale` (`after()`).
 
 ### C. Page #1 Approved — Authentication Suite (`/signin`, `/signup`, `/forgot-password`, `/reset-password`, `/auth-error`)
 - **Visual Craft (Vercel / Clerk-inspired):**

@@ -1,129 +1,262 @@
 "use client";
 
-import { useTransition } from "react";
-import { usePathname } from "next/navigation";
-import { Check, ChevronDown, Globe } from "lucide-react";
-import { switchLocaleAction } from "@/actions/locale";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Globe } from "lucide-react";
 import {
   LOCALES,
+  dirFor,
+  isSafeRedirectPath,
   localeName,
   localeShortName,
+  otherLocale,
+  switchLocaleInPath,
   type Locale,
 } from "@/i18n/config";
+import { format, getDictionary } from "@/i18n/dictionaries";
+import { cn } from "@/lib/utils";
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (updateCallback: () => Promise<void> | void) => unknown;
+};
+
+let pendingTransitionTarget: Locale | null = null;
+let pendingTransitionResolver: (() => void) | null = null;
+let pendingTransitionTimer: number | null = null;
+
+function finishPendingViewTransition() {
+  pendingTransitionTarget = null;
+  if (pendingTransitionTimer !== null && typeof window !== "undefined") {
+    window.clearTimeout(pendingTransitionTimer);
+    pendingTransitionTimer = null;
+  }
+  if (pendingTransitionResolver) {
+    const resolve = pendingTransitionResolver;
+    pendingTransitionResolver = null;
+    resolve();
+  }
+}
 
 /**
- * Language switcher.
+ * Instant 1-tap Language Switcher.
  *
- * The trigger shows the language you are READING as its two-letter code — "EN"
- * on /en, "AR" on /ar — with a globe and a chevron, the pattern Google, YouTube
- * and Stripe use. The code keeps the bar compact; the menu rows keep the full
- * names, because a language names itself.
- *
- * Three shapes, one mechanism:
- * - dropdown (default): globe + current language + chevron — the desktop header.
- * - dropdown + `compact`: globe only in a 44px square — reserved for the auth
- *   pages' phone header, the one bar with no drawer to hold the list.
- * - `menu`: a full-width list for the mobile drawer. A popover inside a modal
- *   drawer is a second layer to open on a small screen, and the rows want full
- *   labels and touch-sized targets instead.
- *
- * Still a client component, and still for the same reason: a server-side
- * switcher would need the current pathname, which means reading `headers()` in
- * the layout, and that makes every page dynamic. The mechanism is unchanged —
- * `switchLocaleAction` validates the path, writes the cookie and User.locale,
- * then redirects — so the middleware still decides language on the way in with
- * no JS involved. This only overrides it for someone who wants to.
- *
- * The menu lists both locales with the current one checked. Names come from
- * `localeName`, never from the dictionary: a language names itself.
+ * - Default (`dropdown` / button): 1-tap stadium button showing the target
+ *   language in its native script (`English` on `/ar`, `العربية` on `/en`) so
+ *   switching takes a single click instead of opening a two-item menu.
+ * - `menu`: Tactile two-segment pill control inside the mobile drawer.
+ * - Zero hard refresh & zero lost context: prefetches the twin locale route,
+ *   preserves live query params (`?gw=`, `?match=`, `/players` filters, `?token=`,
+ *   localized `?next=`) and scroll position (`scroll: false`), syncs cookie +
+ *   `User.locale` asynchronously via `/api/locale`, and wraps the `RTL <-> LTR`
+ *   flip in the View Transitions API when supported.
  */
 export function LanguageSwitcher({
   locale,
   label,
   compact = false,
   variant = "dropdown",
+  onNavigate,
 }: {
   locale: Locale;
-  /** The word for "Language" in the current locale, for the accessible name. */
   label: string;
-  /** Icon-only trigger, for the mobile header. */
   compact?: boolean;
-  /** `menu` renders the drawer's inline list instead of a dropdown. */
   variant?: "dropdown" | "menu";
+  onNavigate?: () => void;
 }) {
+  const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
+  const [showBusyCue, setShowBusyCue] = useState(false);
+  const prefetchedRef = useRef<string | null>(null);
+
+  const targetLocale = otherLocale(locale);
+  const dictionary = getDictionary(locale);
+
+  const resolveTargetHref = useCallback(
+    (next: Locale) => {
+      if (typeof window === "undefined") {
+        return switchLocaleInPath(pathname || "/", next);
+      }
+      const livePath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      const safeCurrent = isSafeRedirectPath(livePath) ? livePath : pathname || "/";
+      return switchLocaleInPath(safeCurrent, next);
+    },
+    [pathname]
+  );
+
+  const warmTargetRoute = useCallback(
+    (next: Locale) => {
+      const href = resolveTargetHref(next);
+      if (prefetchedRef.current === href) return;
+      prefetchedRef.current = href;
+      router.prefetch(href);
+    },
+    [resolveTargetHref, router]
+  );
+
+  // Proactively prefetch the opposite locale whenever the current pathname changes.
+  useEffect(() => {
+    prefetchedRef.current = null;
+    const baseHref = switchLocaleInPath(pathname || "/", targetLocale);
+    prefetchedRef.current = baseHref;
+    router.prefetch(baseHref);
+  }, [pathname, router, targetLocale]);
+
+  // Resolve any active View Transition right as the target `[locale]` tree mounts into the DOM.
+  useLayoutEffect(() => {
+    if (pendingTransitionTarget === locale) {
+      finishPendingViewTransition();
+    }
+  }, [locale]);
+
+  // Avoid flashing a busy state on sub-150ms prefetched switches; show subtle cue only on slow networks.
+  useEffect(() => {
+    if (!pending) {
+      setShowBusyCue(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowBusyCue(true), 150);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
 
   function switchTo(next: Locale) {
     if (next === locale || pending) return;
+
+    const destination = resolveTargetHref(next);
+    onNavigate?.();
+
+    // Persist cookie + signed-in User.locale off the critical navigation path.
+    void fetch("/api/locale", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ locale: next }),
+      keepalive: true,
+    }).catch(() => {
+      // Navigation still succeeds; middleware & referer fallback keep state coherent.
+    });
+
+    const doc =
+      typeof document !== "undefined"
+        ? (document as ViewTransitionDocument)
+        : null;
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (doc && typeof doc.startViewTransition === "function" && !prefersReducedMotion) {
+      finishPendingViewTransition();
+      pendingTransitionTarget = next;
+      doc.startViewTransition(
+        () =>
+          new Promise<void>((resolve) => {
+            pendingTransitionResolver = resolve;
+            pendingTransitionTimer = window.setTimeout(() => {
+              finishPendingViewTransition();
+            }, 280);
+
+            startTransition(() => {
+              router.replace(destination, { scroll: false });
+            });
+          })
+      );
+      return;
+    }
+
     startTransition(() => {
-      void switchLocaleAction(next, pathname);
+      router.replace(destination, { scroll: false });
     });
   }
 
   if (variant === "menu") {
     return (
-      <div className="flex flex-col gap-1">
-        {LOCALES.map((code) => (
-          <button
-            key={code}
-            type="button"
-            onClick={() => switchTo(code)}
-            disabled={pending}
-            aria-current={code === locale ? "true" : undefined}
-            className="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-md px-3 text-sm font-medium text-navy transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed"
-          >
-            {localeName(code)}
-            {code === locale ? (
-              <Check aria-hidden="true" className="size-4 text-sky-strong" />
-            ) : null}
-          </button>
-        ))}
+      <div
+        role="group"
+        aria-label={label}
+        className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted/70 p-1"
+      >
+        {LOCALES.map((code) => {
+          const active = code === locale;
+          const itemLabel = localeName(code);
+          const itemAria = active
+            ? `${label}: ${itemLabel}`
+            : format(dictionary.common.switchLanguage, { language: itemLabel });
+
+          return (
+            <button
+              key={code}
+              type="button"
+              dir={dirFor(code)}
+              onClick={() => switchTo(code)}
+              onPointerEnter={() => {
+                if (!active) warmTargetRoute(code);
+              }}
+              onFocus={() => {
+                if (!active) warmTargetRoute(code);
+              }}
+              disabled={pending}
+              aria-pressed={active}
+              aria-label={itemAria}
+              className={cn(
+                "flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-all focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-wait",
+                code === "ar" ? "font-lang-ar" : "font-lang-en",
+                active
+                  ? "bg-navy text-white shadow-xs"
+                  : "text-navy/75 hover:bg-card hover:text-navy active:scale-[0.985]"
+              )}
+            >
+              <span>{itemLabel}</span>
+            </button>
+          );
+        })}
       </div>
     );
   }
 
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          disabled={pending}
-          aria-label={`${label}: ${localeShortName(locale)}`}
-          className={
-            compact
-              ? "flex size-11 cursor-pointer items-center justify-center rounded-md border border-white/25 text-white transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-              : "flex cursor-pointer items-center gap-1.5 rounded-md border border-white/25 px-2.5 py-1.5 text-white transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-          }
-        >
-          <Globe aria-hidden="true" className="size-5" />
-          {compact ? null : <span>{localeShortName(locale)}</span>}
-          {compact ? null : (
-            <ChevronDown aria-hidden="true" className="size-4 opacity-70" />
-          )}
-        </button>
-      </DropdownMenuTrigger>
+  const targetFullName = localeName(targetLocale);
+  const targetShortCode = localeShortName(targetLocale);
+  const accessibleAction = format(dictionary.common.switchLanguage, {
+    language: targetFullName,
+  });
 
-      <DropdownMenuContent align="end" className="min-w-36">
-        {LOCALES.map((code) => (
-          <DropdownMenuItem
-            key={code}
-            onSelect={() => switchTo(code)}
-            className="justify-between"
-          >
-            {localeName(code)}
-            {code === locale ? (
-              <Check aria-hidden="true" className="size-4 text-sky-strong" />
-            ) : null}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+  return (
+    <button
+      type="button"
+      onClick={() => switchTo(targetLocale)}
+      onPointerEnter={() => warmTargetRoute(targetLocale)}
+      onFocus={() => warmTargetRoute(targetLocale)}
+      disabled={pending}
+      aria-label={accessibleAction}
+      title={accessibleAction}
+      className={cn(
+        "btn-lang-toggle group inline-flex cursor-pointer items-center justify-center rounded-lg text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none disabled:cursor-wait",
+        compact
+          ? "size-11 flex-col gap-0.5"
+          : "min-h-9 gap-1.5 px-3 py-1.5 text-xs font-semibold sm:text-sm"
+      )}
+    >
+      <Globe
+        aria-hidden="true"
+        className={cn(
+          "shrink-0 text-pitch transition-transform duration-200 group-hover:rotate-12 motion-reduce:group-hover:rotate-0",
+          compact ? "size-4" : "size-4",
+          showBusyCue && "animate-spin"
+        )}
+      />
+      {compact ? (
+        <span className="font-lang-en text-chip-gw font-bold leading-none text-white/90">
+          {targetShortCode}
+        </span>
+      ) : (
+        <span
+          dir={dirFor(targetLocale)}
+          className={cn(
+            "leading-none font-semibold text-white",
+            targetLocale === "ar" ? "font-lang-ar" : "font-lang-en"
+          )}
+        >
+          {targetFullName}
+        </span>
+      )}
+    </button>
   );
 }

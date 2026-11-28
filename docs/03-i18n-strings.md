@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{delta}`, `{diff}`, `{email}`, `{first}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{home}`, `{id}`, `{in}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{opp}`, `{opponents}`, `{order}`, `{out}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{season}`, `{second}`, `{sign}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{year}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{delta}`, `{diff}`, `{email}`, `{first}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{home}`, `{id}`, `{in}`, `{language}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{opp}`, `{opponents}`, `{order}`, `{out}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{season}`, `{second}`, `{sign}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -49,6 +49,7 @@ numeral systems inside one table destroys column scanning.
 |---|---|---|
 | `common.siteName` | DoctorFPL | DoctorFPL |
 | `common.language` | Language | اللغة |
+| `common.switchLanguage` | Switch language to {language} | تغيير اللغة إلى {language} |
 | `common.notRankedYet` | Unranked yet | بدون ترتيب بعد |
 | `common.close` | Close | إغلاق |
 | `common.cancel` | Cancel | إلغاء |
@@ -1155,4 +1156,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1093 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1094 keys, generated from `src/i18n/dictionaries/en.ts`._

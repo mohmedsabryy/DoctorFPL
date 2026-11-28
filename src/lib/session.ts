@@ -75,7 +75,23 @@ export async function requireUser(locale: Locale, returnTo?: string) {
   return session.user;
 }
 
-/** For actions: the locale to build a redirect with, without a route param. */
+/**
+ * For actions: resolve the active locale from the calling page's Referer path
+ * first, then fall back to `LOCALE_COOKIE` and `DEFAULT_LOCALE`.
+ *
+ * Checking `referer` first ensures immediate consistency after a client-side
+ * language switch (even before `/api/locale` finishes setting the cookie) and
+ * handles direct visits to `/en/...` before any cookie exists.
+ */
 export async function actionLocale(): Promise<Locale> {
+  const referer = (await headers()).get("referer");
+  if (referer) {
+    try {
+      const segment = new URL(referer).pathname.split("/")[1] ?? "";
+      if (isLocale(segment)) return segment;
+    } catch {
+      // Malformed referer header; fall through to cookie lookup.
+    }
+  }
   return localeFromCookie();
 }

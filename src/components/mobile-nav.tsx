@@ -155,6 +155,7 @@ export function MobileNav({
               locale={locale}
               label={dictionary.common.language}
               variant="menu"
+              onNavigate={() => setOpen(false)}
             />
           </div>
         </DialogPrimitive.Content>
