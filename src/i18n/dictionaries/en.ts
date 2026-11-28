@@ -614,6 +614,7 @@ export const en = {
           form: "Form",
           ownership: "Selected By",
           netTransfers: "GW Transfers",
+          netTransfersGw: "GW {gw} Transfers",
           transfersInLabel: "In {count}",
           transfersOutLabel: "Out {count}",
           valueSeason: "Points per £m",

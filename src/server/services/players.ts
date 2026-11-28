@@ -117,6 +117,25 @@ function push<T>(map: Map<number, T[]>, key: number, value: T): void {
   else map.set(key, [value]);
 }
 
+/**
+ * A fixture is no longer "upcoming" as soon as it has finished, officially
+ * started, or crossed its scheduled kick-off timestamp.
+ */
+function isFixtureStartedOrPlayed(
+  fixture: {
+    finished: boolean;
+    started?: boolean | null;
+    kickoffTime: Date | null;
+  },
+  nowMs: number
+): boolean {
+  if (fixture.finished || fixture.started === true) return true;
+  if (fixture.kickoffTime && fixture.kickoffTime.getTime() <= nowMs) {
+    return true;
+  }
+  return false;
+}
+
 export async function queryPlayerIndexForTeams(
   teamIds: number[]
 ): Promise<Fresh<PlayerRef[]>> {
@@ -196,6 +215,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         news: true,
         newsAr: true,
         raw: true,
+        updatedAt: true,
         team: { select: BOARD_TEAM_SELECT },
         position: { select: POSITION_SELECT },
       },
@@ -217,6 +237,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         teamHDifficulty: true,
         teamADifficulty: true,
         finished: true,
+        started: true,
         homeTeam: { select: OPPONENT_SELECT },
         awayTeam: { select: OPPONENT_SELECT },
       },
@@ -225,6 +246,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
       orderBy: { id: "asc" },
       select: {
         id: true,
+        deadlineTime: true,
         finished: true,
         isCurrent: true,
         isNext: true,
@@ -260,14 +282,37 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     }
   }
 
+  const nowMs = Date.now();
   const current = gameweeks.find((gameweek) => gameweek.isCurrent);
   const next = gameweeks.find((gameweek) => gameweek.isNext);
-  const latestFinished = finishedGameweeks[finishedGameweeks.length - 1];
-  const anchor = current
-    ? current.finished
-      ? current.id + 1
-      : current.id
-    : (next?.id ?? (latestFinished ? latestFinished.id + 1 : 1));
+
+  // Latest deadline that has already locked, and the next open transfer GW
+  let latestPassedDeadlineGw: (typeof gameweeks)[number] | null = null;
+  let openTransferGw: (typeof gameweeks)[number] | null = null;
+  for (const gw of gameweeks) {
+    if (gw.deadlineTime.getTime() <= nowMs) {
+      latestPassedDeadlineGw = gw;
+    } else if (!openTransferGw) {
+      openTransferGw = gw;
+    }
+  }
+
+  const transfersGameweekId =
+    openTransferGw?.id ??
+    next?.id ??
+    (current ? (current.finished ? current.id + 1 : current.id) : 1);
+
+  const activeMatchdayGwId =
+    latestPassedDeadlineGw && !latestPassedDeadlineGw.finished
+      ? latestPassedDeadlineGw.id
+      : current && !current.finished
+        ? current.id
+        : null;
+
+  const minUpcomingGw = activeMatchdayGwId ?? transfersGameweekId;
+  const latestPassedDeadlineMs = latestPassedDeadlineGw
+    ? latestPassedDeadlineGw.deadlineTime.getTime()
+    : null;
 
   const teamFinished = new Map<number, number>();
   const nextByTeam = new Map<number, NextFixture[]>();
@@ -329,7 +374,8 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
 
     if (
       fixture.gameweekId === null ||
-      fixture.gameweekId < anchor
+      fixture.gameweekId < minUpcomingGw ||
+      isFixtureStartedOrPlayed(fixture, nowMs)
     ) {
       continue;
     }
@@ -456,8 +502,15 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     const expectedGoalInvolvements = dec(player.expectedGoalInvolvements);
     const raw = asRawObject(player.raw);
 
-    const transfersInEvent = rawInt(raw, "transfers_in_event", 0);
-    const transfersOutEvent = rawInt(raw, "transfers_out_event", 0);
+    const hasPostDeadlineSync =
+      latestPassedDeadlineMs === null ||
+      player.updatedAt.getTime() >= latestPassedDeadlineMs;
+    const transfersInEvent = hasPostDeadlineSync
+      ? rawInt(raw, "transfers_in_event", 0)
+      : 0;
+    const transfersOutEvent = hasPostDeadlineSync
+      ? rawInt(raw, "transfers_out_event", 0)
+      : 0;
     const defcon = rawInt(raw, "defensive_contribution", 0);
     const starts = rawInt(raw, "starts", 0);
     const penaltiesSaved = rawInt(raw, "penalties_saved", 0);
@@ -467,6 +520,15 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     const freekicksOrder = rawOrder(raw, "direct_freekicks_order");
     const nextFixtures = nextByTeam.get(player.team.id) ?? [];
     const formSpark = sparkByPlayer.get(player.id) ?? EMPTY_SPARK;
+
+    // If the club still has an unplayed match in the active matchday GW, project
+    // that GW; once their match starts/finishes, automatically project the next
+    // open transfer GW (`transfersGameweekId`), preserving real Blank GW 0.0s.
+    const targetPlayerGwId =
+      activeMatchdayGwId !== null &&
+      nextFixtures.some((fix) => fix.gameweekId === activeMatchdayGwId)
+        ? activeMatchdayGwId
+        : transfersGameweekId;
 
     const xPtsBreakdown = calculatePlayerNextGwXpts(
       {
@@ -491,7 +553,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         penaltiesOrder,
         nextFixtures,
       },
-      anchor,
+      targetPlayerGwId,
       strengthMap,
       strengthAverages
     );
@@ -590,6 +652,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
       transfersInEvent,
       transfersOutEvent,
       netTransfersEvent: transfersInEvent - transfersOutEvent,
+      transfersGameweekId,
       penaltiesOrder,
       cornersOrder,
       freekicksOrder,
@@ -609,8 +672,8 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
   return { data: rows, meta };
 }
 
-export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v4"], {
-  revalidate: 1800,
+export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v5"], {
+  revalidate: 300,
   tags: [TAGS.bootstrap, TAGS.fixtures],
 });
 
@@ -960,30 +1023,62 @@ export async function queryTeamUpcomingFixtures(): Promise<
         awayTeamId: true,
         teamHDifficulty: true,
         teamADifficulty: true,
+        finished: true,
+        started: true,
         homeTeam: { select: OPPONENT_SELECT },
         awayTeam: { select: OPPONENT_SELECT },
       },
     }),
     prisma.gameweek.findMany({
       orderBy: { id: "asc" },
-      select: { id: true, finished: true, isCurrent: true, isNext: true },
+      select: {
+        id: true,
+        deadlineTime: true,
+        finished: true,
+        isCurrent: true,
+        isNext: true,
+      },
     }),
   ]);
 
+  const nowMs = Date.now();
   const finishedGameweeks = gameweeks.filter((gw) => gw.finished);
   const current = gameweeks.find((gw) => gw.isCurrent);
   const next = gameweeks.find((gw) => gw.isNext);
   const latestFinished = finishedGameweeks[finishedGameweeks.length - 1];
-  const anchor = current
-    ? current.finished
-      ? current.id + 1
-      : current.id
-    : (next?.id ?? (latestFinished ? latestFinished.id + 1 : 1));
+
+  let latestPassedDeadlineGw: (typeof gameweeks)[number] | null = null;
+  let openTransferGw: (typeof gameweeks)[number] | null = null;
+  for (const gw of gameweeks) {
+    if (gw.deadlineTime.getTime() <= nowMs) {
+      latestPassedDeadlineGw = gw;
+    } else if (!openTransferGw) {
+      openTransferGw = gw;
+    }
+  }
+
+  const activeMatchdayGwId =
+    latestPassedDeadlineGw && !latestPassedDeadlineGw.finished
+      ? latestPassedDeadlineGw.id
+      : current && !current.finished
+        ? current.id
+        : null;
+  const minUpcomingGw =
+    activeMatchdayGwId ??
+    openTransferGw?.id ??
+    next?.id ??
+    (latestFinished ? latestFinished.id + 1 : 1);
 
   const map = new Map<number, NextFixture[]>();
 
   for (const fixture of fixtures) {
-    if (fixture.gameweekId === null || fixture.gameweekId < anchor) continue;
+    if (
+      fixture.gameweekId === null ||
+      fixture.gameweekId < minUpcomingGw ||
+      isFixtureStartedOrPlayed(fixture, nowMs)
+    ) {
+      continue;
+    }
     const kickoffTime = fixture.kickoffTime
       ? fixture.kickoffTime.toISOString()
       : null;
@@ -1015,6 +1110,6 @@ export async function queryTeamUpcomingFixtures(): Promise<
 
 export const getTeamUpcomingFixtures = cachedRead(
   queryTeamUpcomingFixtures,
-  ["team-upcoming-fixtures"],
-  { revalidate: 1800, tags: [TAGS.bootstrap] }
+  ["team-upcoming-fixtures-v3"],
+  { revalidate: 120, tags: [TAGS.bootstrap, TAGS.fixtures] }
 );

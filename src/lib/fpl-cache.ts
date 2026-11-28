@@ -28,6 +28,7 @@ export const CACHE_KEYS = {
   dbFixtureSyncLock: (gameweekId: number) =>
     `lock:db:fixtures:${gameweekId}`,
   dbGameweekSyncLock: () => "lock:db:gameweeks",
+  playersBgSyncLock: () => "lock:bg:players-sync",
   element: (playerId: number) => `element:${playerId}`,
   entry: (managerId: number) => `entry:${managerId}`,
   entryHistory: (managerId: number) => `entry:history:${managerId}`,

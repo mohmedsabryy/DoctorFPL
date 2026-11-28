@@ -606,6 +606,7 @@ export const ar: Dictionary = {
           form: "الفورمة",
           ownership: "نسبة الملكية",
           netTransfers: "انتقالات الجولة",
+          netTransfersGw: "انتقالات الجولة {gw}",
           transfersInLabel: "شراء \u2066{count}\u2069",
           transfersOutLabel: "بيع \u2066{count}\u2069",
           valueSeason: "نقطة لكل مليون",

@@ -692,8 +692,10 @@ export function PlayerDialog({
     dictionary,
   });
 
-  const allUpcoming =
-    teamFixtures.length > 0 ? teamFixtures : player.nextFixtures;
+  const nowMs = Date.now();
+  const allUpcoming = (
+    teamFixtures.length > 0 ? teamFixtures : player.nextFixtures
+  ).filter((fix) => !fix.kickoffTime || Date.parse(fix.kickoffTime) > nowMs);
   const expandedFixtures = expandedFixturesId === player.id;
   const visibleFixtures = expandedFixtures
     ? allUpcoming
@@ -730,6 +732,13 @@ export function PlayerDialog({
 
   const net = player.netTransfersEvent ?? 0;
   const netCompact = formatCompactSignedTransfers(net);
+  const transfersLabel =
+    player.transfersGameweekId !== null &&
+    player.transfersGameweekId !== undefined
+      ? format(copy.dialog.overview.stats.netTransfersGw, {
+          gw: player.transfersGameweekId,
+        })
+      : copy.dialog.overview.stats.netTransfers;
   const transfersInCompact = format(
     copy.dialog.overview.stats.transfersInLabel,
     { count: formatCompactCount(player.transfersInEvent ?? 0) }
@@ -1323,7 +1332,7 @@ export function PlayerDialog({
                   value={decimal(player.pointsPerGame, 1)}
                 />
                 <TransfersPulseTile
-                  label={copy.dialog.overview.stats.netTransfers}
+                  label={transfersLabel}
                   netValue={netCompact}
                   net={net}
                   inLabel={transfersInCompact}

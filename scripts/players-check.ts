@@ -984,6 +984,24 @@ async function main(): Promise<void> {
     nanXptsRows.length === 0 && positiveXptsRows.length >= 200,
     `nan=${nanXptsRows.length}, positive=${positiveXptsRows.length}`
   );
+  const checkNowMs = Date.now();
+  check(
+    "db: upcoming nextFixtures never include already kicked-off matches",
+    rows.every((row) =>
+      row.nextFixtures.every(
+        (fix) => !fix.kickoffTime || Date.parse(fix.kickoffTime) > checkNowMs
+      )
+    )
+  );
+  check(
+    "db: every player carries open transfersGameweekId",
+    rows.every(
+      (row) =>
+        typeof row.transfersGameweekId === "number" &&
+        row.transfersGameweekId >= 1 &&
+        row.transfersGameweekId <= 38
+    )
+  );
   check(
     "db: next fixtures capped at five",
     rows.every((row) => row.nextFixtures.length <= 5)

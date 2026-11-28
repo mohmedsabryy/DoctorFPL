@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { Container } from "@/components/container";
 import { EmptyState } from "@/components/empty-state";
 import { PlayersHub } from "@/components/players/players-hub";
@@ -13,8 +14,9 @@ import {
   getPlayerBoard,
   getTeamUpcomingFixtures,
 } from "@/server/services/players";
+import { triggerPlayersBackgroundSync } from "@/server/services/players-sync";
 
-export const revalidate = 1800;
+export const revalidate = 300;
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -52,6 +54,12 @@ export default async function PlayersPage({
     getTeamUpcomingFixtures(),
     playerId !== null ? getLivePlayerHistory(playerId) : Promise.resolve(null),
   ]);
+
+  if (board.meta.stale) {
+    after(async () => {
+      await triggerPlayersBackgroundSync();
+    });
+  }
 
   const rows = board.data ?? [];
   const unavailable = board.data === null || board.meta.source === "none";

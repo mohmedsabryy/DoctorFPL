@@ -102,6 +102,7 @@ export type PlayerBoardItem = {
   transfersInEvent?: number;
   transfersOutEvent?: number;
   netTransfersEvent?: number;
+  transfersGameweekId?: number | null;
   penaltiesOrder?: number | null;
   cornersOrder?: number | null;
   freekicksOrder?: number | null;
