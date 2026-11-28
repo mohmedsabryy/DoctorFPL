@@ -133,20 +133,31 @@ function HeaderKpiBox({
   label,
   value,
   highlight = false,
+  accentSky = false,
+  infoNode,
 }: {
   label: string;
   value: string;
   highlight?: boolean;
+  accentSky?: boolean;
+  infoNode?: React.ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col items-start justify-center gap-0.5 rounded-xl border border-white/14 bg-navy-deep/65 px-2.5 py-1.5 text-start sm:px-3 sm:py-2">
-      <span className="truncate text-chip-gw font-semibold whitespace-nowrap text-white/70">
-        {label}
-      </span>
+    <div className="flex min-w-0 flex-col items-start justify-center gap-0.5 rounded-xl border border-white/14 bg-navy-deep/65 px-2 py-1.5 text-start sm:px-3 sm:py-2">
+      <div className="flex w-full min-w-0 items-center justify-between gap-1">
+        <span className="min-w-0 text-chip-gw font-semibold leading-tight text-white/75">
+          {label}
+        </span>
+        {infoNode}
+      </div>
       <span
         className={cn(
           "font-heading text-base font-extrabold leading-tight tabular-nums sm:text-xl",
-          highlight ? "text-pitch" : "text-white"
+          highlight
+            ? "text-pitch"
+            : accentSky
+              ? "text-sky-bright"
+              : "text-white"
         )}
       >
         <bdi dir="ltr">{value}</bdi>
@@ -158,34 +169,62 @@ function HeaderKpiBox({
 function PulseTile({
   label,
   value,
-  tone = "default",
-  infoNode,
 }: {
   label: string;
   value: string;
-  tone?: "default" | "positive" | "negative";
-  infoNode?: React.ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col items-start gap-0.5 rounded-xl border border-border bg-muted/35 px-2.5 py-2.5 text-start sm:px-3.5">
-      <div className="flex w-full items-center justify-between gap-1">
+    <div className="flex min-w-0 flex-col justify-between gap-1 rounded-xl border border-border bg-muted/35 px-3 py-2.5 text-start sm:px-4 sm:py-3">
+      <span className="font-heading text-xl font-extrabold leading-tight tabular-nums text-navy sm:text-2xl">
+        <bdi dir="ltr">{value}</bdi>
+      </span>
+      <span className="text-chart-axis font-semibold leading-snug text-muted-foreground sm:text-xs">
+        {label}
+      </span>
+    </div>
+  );
+}
+
+function TransfersPulseTile({
+  label,
+  netValue,
+  net,
+  inLabel,
+  outLabel,
+}: {
+  label: string;
+  netValue: string;
+  net: number;
+  inLabel: string;
+  outLabel: string;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col justify-between gap-1 rounded-xl border border-border bg-muted/35 px-3 py-2.5 text-start sm:px-4 sm:py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
         <span
           className={cn(
-            "font-heading text-lg font-extrabold leading-tight tabular-nums sm:text-2xl",
-            tone === "positive"
+            "font-heading text-xl font-extrabold leading-tight tabular-nums sm:text-2xl",
+            net > 0
               ? "text-pitch-strong"
-              : tone === "negative"
+              : net < 0
                 ? "text-danger"
                 : "text-navy"
           )}
         >
-          <bdi dir="ltr">{value}</bdi>
+          <bdi dir="ltr">{netValue}</bdi>
         </span>
-        {infoNode}
+        <span className="text-chart-axis font-semibold text-muted-foreground sm:text-xs">
+          {label}
+        </span>
       </div>
-      <span className="w-full truncate text-chart-axis font-semibold text-muted-foreground sm:text-xs">
-        {label}
-      </span>
+
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-chip-gw font-bold tabular-nums sm:text-xs">
+        <span className="text-pitch-strong">{inLabel}</span>
+        <span aria-hidden="true" className="text-border">
+          ·
+        </span>
+        <span className="text-danger">{outLabel}</span>
+      </div>
     </div>
   );
 }
@@ -240,12 +279,14 @@ function XptsBreakdownInfo({
   isForward,
   copy,
   infoAriaLabel,
+  onDark = false,
 }: {
   breakdown: PlayerXptsBreakdown | null | undefined;
   isKeeper: boolean;
   isForward: boolean;
   copy: Dictionary["players"]["dialog"]["xpts"];
   infoAriaLabel: string;
+  onDark?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -292,9 +333,14 @@ function XptsBreakdownInfo({
           onPointerLeave={(event) => {
             if (event.pointerType === "mouse") setOpen(false);
           }}
-          className="-my-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className={cn(
+            "-my-1 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none",
+            onDark
+              ? "text-white/65 hover:text-pitch focus-visible:ring-white/70"
+              : "text-muted-foreground hover:text-navy focus-visible:ring-ring/50"
+          )}
         >
-          <Info aria-hidden="true" className="size-3.5" />
+          <Info aria-hidden="true" className="size-3" />
         </button>
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
@@ -387,6 +433,17 @@ function formatCompactSignedTransfers(net: number): string {
     return `${sign}${(abs / 1_000).toFixed(1)}k`;
   }
   return `${sign}${abs}`;
+}
+
+function formatCompactCount(count: number): string {
+  const safe = Math.max(0, Math.trunc(count));
+  if (safe >= 1_000_000) {
+    return `${(safe / 1_000_000).toFixed(2)}m`;
+  }
+  if (safe >= 1_000) {
+    return `${(safe / 1_000).toFixed(1)}k`;
+  }
+  return String(safe);
 }
 
 type PointsReceiptLine = {
@@ -613,6 +670,7 @@ export function PlayerDialog({
   const notAvailable = dictionary.common.notAvailable;
   const posId = player.position.id;
   const isKeeper = posId === 1;
+  const isDefender = posId === 2;
   const isForward = posId === 4;
 
   const playerName = formatPlayerDisplayName(player, locale);
@@ -624,7 +682,6 @@ export function PlayerDialog({
     player.selectedByPercent === null
       ? notAvailable
       : `${player.selectedByPercent.toFixed(1)}%`;
-  const form = player.form === null ? notAvailable : player.form.toFixed(1);
 
   const parsedInjury = parsePlayerInjury({
     news: player.news,
@@ -644,6 +701,9 @@ export function PlayerDialog({
   const extraFixturesCount = Math.max(0, allUpcoming.length - 5);
 
   const rawHistoryRows = historyMap[player.id] ?? initialHistory ?? [];
+  const hasLoadedHistory =
+    historyMap[player.id] !== undefined ||
+    (initialHistory !== null && initialHistory.length > 0);
   const playedHistoryRows = rawHistoryRows.filter(
     (item) =>
       (typeof item.homeScore === "number" &&
@@ -654,19 +714,30 @@ export function PlayerDialog({
   const isHistoryLoading =
     loadingId === player.id && historyMap[player.id] === undefined;
 
-  const appearancesCount = playedHistoryRows.filter(
-    (item) => item.minutes > 0
-  ).length;
-  const returnsCount = playedHistoryRows.filter(
-    (item) => item.points >= 6
-  ).length;
-  const bestMatch = playedHistoryRows.reduce<PlayerHistoryItem | null>(
-    (best, row) => (!best || row.points > best.points ? row : best),
-    null
-  );
+  const defconThreshold = posId === 2 ? 10 : 12;
+  const seasonDefconTotal = player.defcon ?? 0;
+  const defconPointsEarned: number | null = isKeeper
+    ? null
+    : seasonDefconTotal < defconThreshold
+      ? 0
+      : hasLoadedHistory
+        ? playedHistoryRows.reduce(
+            (sum, row) =>
+              sum + ((row.defcon ?? 0) >= defconThreshold ? 2 : 0),
+            0
+          )
+        : null;
 
   const net = player.netTransfersEvent ?? 0;
   const netCompact = formatCompactSignedTransfers(net);
+  const transfersInCompact = format(
+    copy.dialog.overview.stats.transfersInLabel,
+    { count: formatCompactCount(player.transfersInEvent ?? 0) }
+  );
+  const transfersOutCompact = format(
+    copy.dialog.overview.stats.transfersOutLabel,
+    { count: formatCompactCount(player.transfersOutEvent ?? 0) }
+  );
 
   const xPtsData = player.xPtsBreakdown ?? null;
   const rawXptsNumeric =
@@ -705,6 +776,12 @@ export function PlayerDialog({
         value: string;
         icon?: "goal" | "assist" | "cs";
         highlightPitch?: boolean;
+      }
+    | {
+        kind: "defcon";
+        label: string;
+        total: number;
+        earnedPts: number | null;
       }
     | { kind: "cards"; label: string; yellow: number; red: number };
 
@@ -785,9 +862,10 @@ export function PlayerDialog({
             value: String((player.goalsScored ?? 0) + (player.assists ?? 0)),
           },
           {
-            kind: "text",
+            kind: "defcon",
             label: copy.dialog.overview.stats.defcon,
-            value: String(player.defcon ?? 0),
+            total: seasonDefconTotal,
+            earnedPts: defconPointsEarned,
           },
           {
             kind: "text",
@@ -832,9 +910,10 @@ export function PlayerDialog({
             icon: "cs",
           },
           {
-            kind: "text",
+            kind: "defcon",
             label: copy.dialog.overview.stats.defcon,
-            value: String(player.defcon ?? 0),
+            total: seasonDefconTotal,
+            earnedPts: defconPointsEarned,
           },
           {
             kind: "text",
@@ -849,81 +928,133 @@ export function PlayerDialog({
           },
         ];
 
+  const xgcTotal = player.expectedGoalsConceded ?? 0;
+  const goalsPreventedRaw = xgcTotal - (player.goalsConceded ?? 0);
+  const goalsPreventedText =
+    player.minutes > 0
+      ? `${goalsPreventedRaw >= 0 ? "+" : ""}${goalsPreventedRaw.toFixed(1)}`
+      : "0.0";
+
   const expectedStats = isKeeper
     ? [
         {
-          label: copy.dialog.expected.stats.saves,
-          value: String(player.saves ?? 0),
-          raw: player.saves ?? 0,
-          scaleMax: 120,
-          info: copy.dialog.expected.info.saves,
+          label: copy.dialog.expected.stats.xgc,
+          value: decimal(player.expectedGoalsConceded ?? 0, 2),
+          raw: xgcTotal,
+          scaleMax: 55,
+          info: copy.dialog.expected.info.xgc,
         },
         {
-          label: copy.dialog.expected.stats.saves90,
-          value: (player.savesPer90 ?? 0).toFixed(1),
-          raw: player.savesPer90 ?? 0,
-          scaleMax: 5,
-          info: copy.dialog.expected.info.saves90,
+          label: copy.dialog.expected.stats.xgc90,
+          value: (player.xgcPer90 ?? 0).toFixed(2),
+          raw: player.xgcPer90 ?? 0,
+          scaleMax: 2.2,
+          info: copy.dialog.expected.info.xgc90,
         },
         {
-          label: copy.dialog.expected.stats.cleanSheets,
-          value: String(player.cleanSheets ?? 0),
-          raw: player.cleanSheets ?? 0,
-          scaleMax: 18,
-          info: copy.dialog.expected.info.cleanSheets,
+          label: copy.dialog.expected.stats.goalsPrevented,
+          value: goalsPreventedText,
+          raw: Math.max(0, goalsPreventedRaw + 5),
+          scaleMax: 15,
+          info: copy.dialog.expected.info.goalsPrevented,
         },
         {
-          label: copy.dialog.expected.stats.ict,
-          value: decimal(player.ictIndex, 1),
-          raw: player.ictIndex ?? 0,
-          scaleMax: 120,
-          info: copy.dialog.expected.info.ict,
+          label: copy.dialog.expected.stats.penaltiesSaved,
+          value: String(player.penaltiesSaved ?? 0),
+          raw: player.penaltiesSaved ?? 0,
+          scaleMax: 4,
+          info: copy.dialog.expected.info.penaltiesSaved,
         },
       ]
-    : [
-        {
-          label: copy.dialog.expected.stats.xg,
-          value: decimal(player.expectedGoals, 2),
-          raw: player.expectedGoals ?? 0,
-          scaleMax: 14,
-          info: copy.dialog.expected.info.xg,
-        },
-        {
-          label: copy.dialog.expected.stats.xa,
-          value: decimal(player.expectedAssists, 2),
-          raw: player.expectedAssists ?? 0,
-          scaleMax: 10,
-          info: copy.dialog.expected.info.xa,
-        },
-        {
-          label: copy.dialog.expected.stats.xgi,
-          value: decimal(player.expectedGoalInvolvements, 2),
-          raw: player.expectedGoalInvolvements ?? 0,
-          scaleMax: 20,
-          info: copy.dialog.expected.info.xgi,
-        },
-        {
-          label: copy.dialog.expected.stats.xgi90,
-          value: (player.xgiPer90 ?? 0).toFixed(2),
-          raw: player.xgiPer90 ?? 0,
-          scaleMax: 1.15,
-          info: copy.dialog.expected.info.xgi90,
-        },
-        {
-          label: copy.dialog.expected.stats.defcon90,
-          value: (player.defconPer90 ?? 0).toFixed(1),
-          raw: player.defconPer90 ?? 0,
-          scaleMax: 13,
-          info: copy.dialog.expected.info.defcon90,
-        },
-        {
-          label: copy.dialog.expected.stats.ict,
-          value: decimal(player.ictIndex, 1),
-          raw: player.ictIndex ?? 0,
-          scaleMax: 180,
-          info: copy.dialog.expected.info.ict,
-        },
-      ];
+    : isDefender
+      ? [
+          {
+            label: copy.dialog.expected.stats.xg,
+            value: decimal(player.expectedGoals, 2),
+            raw: player.expectedGoals ?? 0,
+            scaleMax: 8,
+            info: copy.dialog.expected.info.xg,
+          },
+          {
+            label: copy.dialog.expected.stats.xa,
+            value: decimal(player.expectedAssists, 2),
+            raw: player.expectedAssists ?? 0,
+            scaleMax: 8,
+            info: copy.dialog.expected.info.xa,
+          },
+          {
+            label: copy.dialog.expected.stats.xgi,
+            value: decimal(player.expectedGoalInvolvements, 2),
+            raw: player.expectedGoalInvolvements ?? 0,
+            scaleMax: 12,
+            info: copy.dialog.expected.info.xgi,
+          },
+          {
+            label: copy.dialog.expected.stats.xgi90,
+            value: (player.xgiPer90 ?? 0).toFixed(2),
+            raw: player.xgiPer90 ?? 0,
+            scaleMax: 0.65,
+            info: copy.dialog.expected.info.xgi90,
+          },
+          {
+            label: copy.dialog.expected.stats.defcon90,
+            value: (player.defconPer90 ?? 0).toFixed(1),
+            raw: player.defconPer90 ?? 0,
+            scaleMax: 13,
+            info: copy.dialog.expected.info.defcon90,
+          },
+          {
+            label: copy.dialog.expected.stats.xgc90,
+            value: (player.xgcPer90 ?? 0).toFixed(2),
+            raw: player.xgcPer90 ?? 0,
+            scaleMax: 2.2,
+            info: copy.dialog.expected.info.xgc90,
+          },
+        ]
+      : [
+          {
+            label: copy.dialog.expected.stats.xg,
+            value: decimal(player.expectedGoals, 2),
+            raw: player.expectedGoals ?? 0,
+            scaleMax: 14,
+            info: copy.dialog.expected.info.xg,
+          },
+          {
+            label: copy.dialog.expected.stats.xa,
+            value: decimal(player.expectedAssists, 2),
+            raw: player.expectedAssists ?? 0,
+            scaleMax: 10,
+            info: copy.dialog.expected.info.xa,
+          },
+          {
+            label: copy.dialog.expected.stats.xgi,
+            value: decimal(player.expectedGoalInvolvements, 2),
+            raw: player.expectedGoalInvolvements ?? 0,
+            scaleMax: 20,
+            info: copy.dialog.expected.info.xgi,
+          },
+          {
+            label: copy.dialog.expected.stats.xg90,
+            value: (player.xgPer90 ?? 0).toFixed(2),
+            raw: player.xgPer90 ?? 0,
+            scaleMax: 0.9,
+            info: copy.dialog.expected.info.xg90,
+          },
+          {
+            label: copy.dialog.expected.stats.xgi90,
+            value: (player.xgiPer90 ?? 0).toFixed(2),
+            raw: player.xgiPer90 ?? 0,
+            scaleMax: 1.15,
+            info: copy.dialog.expected.info.xgi90,
+          },
+          {
+            label: copy.dialog.expected.stats.defcon90,
+            value: (player.defconPer90 ?? 0).toFixed(1),
+            raw: player.defconPer90 ?? 0,
+            scaleMax: 13,
+            info: copy.dialog.expected.info.defcon90,
+          },
+        ];
 
   const currentPlayerId = player.id;
   const playerOpenMap = openMatchesByPlayer[currentPlayerId];
@@ -1013,7 +1144,7 @@ export function PlayerDialog({
                 </DialogDescription>
               </div>
 
-              {/* Uniform Parallel 4-KPI Strip */}
+              {/* Uniform Parallel 4-KPI Strip (Points · Price · Next GW xPts · Own %) */}
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
                 <HeaderKpiBox
                   label={copy.dialog.header.points}
@@ -1025,8 +1156,21 @@ export function PlayerDialog({
                   value={price}
                 />
                 <HeaderKpiBox
-                  label={copy.dialog.header.form}
-                  value={form}
+                  label={xPtsLabel}
+                  value={xPtsValue}
+                  accentSky={xPtsNumeric >= 5}
+                  infoNode={
+                    <XptsBreakdownInfo
+                      breakdown={xPtsData}
+                      isKeeper={isKeeper}
+                      isForward={isForward}
+                      copy={copy.dialog.xpts}
+                      infoAriaLabel={format(copy.dialog.expected.infoLabel, {
+                        stat: xPtsLabel,
+                      })}
+                      onDark
+                    />
+                  }
                 />
                 <HeaderKpiBox
                   label={copy.dialog.header.ownership}
@@ -1172,32 +1316,18 @@ export function PlayerDialog({
             className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"
           >
             <div className="flex flex-col gap-4 sm:gap-5">
-              {/* Top 3 Decision Cards: DoctorFPL xPts + Pts/Game + Market Momentum */}
-              <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                <PulseTile
-                  label={xPtsLabel}
-                  value={xPtsValue}
-                  tone={xPtsNumeric >= 5 ? "positive" : "default"}
-                  infoNode={
-                    <XptsBreakdownInfo
-                      breakdown={xPtsData}
-                      isKeeper={isKeeper}
-                      isForward={isForward}
-                      copy={copy.dialog.xpts}
-                      infoAriaLabel={format(copy.dialog.expected.infoLabel, {
-                        stat: xPtsLabel,
-                      })}
-                    />
-                  }
-                />
+              {/* Top 2 Decision Cards: Points / Match + Detailed GW Transfers (Net + In/Out) */}
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                 <PulseTile
                   label={copy.dialog.overview.stats.pointsPerGame}
                   value={decimal(player.pointsPerGame, 1)}
                 />
-                <PulseTile
+                <TransfersPulseTile
                   label={copy.dialog.overview.stats.netTransfers}
-                  value={netCompact}
-                  tone={net > 0 ? "positive" : net < 0 ? "negative" : "default"}
+                  netValue={netCompact}
+                  net={net}
+                  inLabel={transfersInCompact}
+                  outLabel={transfersOutCompact}
                 />
               </div>
 
@@ -1258,6 +1388,32 @@ export function PlayerDialog({
                               className="inline-block h-[var(--card-discipline-h)] w-[var(--card-discipline-w)] rounded-xs bg-danger shadow-2xs"
                             />
                             <bdi dir="ltr">{stat.red}</bdi>
+                          </span>
+                        </dd>
+                      ) : stat.kind === "defcon" ? (
+                        <dd className="inline-flex items-center gap-1.5 tabular-nums">
+                          {stat.earnedPts !== null ? (
+                            <span
+                              className={cn(
+                                "rounded-md border px-1.5 py-0.5 text-chart-axis font-extrabold whitespace-nowrap",
+                                stat.earnedPts > 0
+                                  ? "border-pitch-strong/30 bg-pitch-soft text-pitch-strong"
+                                  : "border-border bg-muted text-muted-foreground"
+                              )}
+                            >
+                              <bdi>
+                                {stat.earnedPts > 0
+                                  ? format(
+                                      copy.dialog.overview.stats
+                                        .defconEarnedPts,
+                                      { pts: stat.earnedPts }
+                                    )
+                                  : copy.dialog.overview.stats.defconZeroPts}
+                              </bdi>
+                            </span>
+                          ) : null}
+                          <span className="font-heading text-base font-extrabold text-navy">
+                            <bdi dir="ltr">{stat.total}</bdi>
                           </span>
                         </dd>
                       ) : stat.highlightPitch ? (
@@ -1475,32 +1631,9 @@ export function PlayerDialog({
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-sans text-xs font-extrabold text-navy sm:text-sm">
-                    {copy.dialog.history.title}
-                  </h3>
-
-                  <div className="flex flex-wrap items-center gap-1.5 text-chart-axis font-bold">
-                    <span className="rounded-md border border-border bg-muted/50 px-2 py-0.5 text-navy tabular-nums">
-                      {format(copy.dialog.history.appearances, {
-                        count: appearancesCount,
-                      })}
-                    </span>
-                    <span className="rounded-md border border-pitch-strong/25 bg-pitch-soft/70 px-2 py-0.5 text-pitch-strong tabular-nums">
-                      {format(copy.dialog.history.returnsCount, {
-                        count: returnsCount,
-                      })}
-                    </span>
-                    {bestMatch && bestMatch.points > 0 ? (
-                      <span className="rounded-md border border-sky-strong/25 bg-sky/10 px-2 py-0.5 text-sky-strong tabular-nums">
-                        {format(copy.dialog.history.bestGw, {
-                          pts: bestMatch.points,
-                          gw: bestMatch.gameweekId,
-                        })}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
+                <h3 className="font-sans text-xs font-extrabold text-navy sm:text-sm">
+                  {copy.dialog.history.title}
+                </h3>
 
                 <ul className="flex flex-col gap-2">
                   {playedHistoryRows.map((item, idx) => {

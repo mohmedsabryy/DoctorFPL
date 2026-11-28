@@ -86,13 +86,16 @@ export type PlayerBoardItem = {
   expectedGoals?: number | null;
   expectedAssists?: number | null;
   expectedGoalInvolvements?: number | null;
+  expectedGoalsConceded?: number | null;
   ictIndex?: number | null;
   xgiPer90?: number;
   xgPer90?: number;
   xaPer90?: number;
+  xgcPer90?: number;
   defcon?: number;
   defconPer90?: number;
   savesPer90?: number;
+  penaltiesSaved?: number;
   valueSeason?: number;
   epNext?: number | null;
   xPtsBreakdown?: PlayerXptsBreakdown | null;

@@ -460,6 +460,8 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     const transfersOutEvent = rawInt(raw, "transfers_out_event", 0);
     const defcon = rawInt(raw, "defensive_contribution", 0);
     const starts = rawInt(raw, "starts", 0);
+    const penaltiesSaved = rawInt(raw, "penalties_saved", 0);
+    const expectedGoalsConceded = rawNum(raw, "expected_goals_conceded");
     const penaltiesOrder = rawOrder(raw, "penalties_order");
     const cornersOrder = rawOrder(raw, "corners_and_indirect_freekicks_order");
     const freekicksOrder = rawOrder(raw, "direct_freekicks_order");
@@ -548,6 +550,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
       expectedGoals,
       expectedAssists,
       expectedGoalInvolvements,
+      expectedGoalsConceded,
       ictIndex: dec(player.ictIndex),
       xgiPer90: per90(
         expectedGoalInvolvements ?? 0,
@@ -564,6 +567,11 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         player.minutes,
         rawNum(raw, "expected_assists_per_90")
       ),
+      xgcPer90: per90(
+        expectedGoalsConceded ?? 0,
+        player.minutes,
+        rawNum(raw, "expected_goals_conceded_per_90")
+      ),
       defcon,
       defconPer90: per90(
         defcon,
@@ -575,6 +583,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         player.minutes,
         rawNum(raw, "saves_per_90")
       ),
+      penaltiesSaved,
       valueSeason,
       epNext: xPtsBreakdown.total,
       xPtsBreakdown,
@@ -600,7 +609,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
   return { data: rows, meta };
 }
 
-export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v3"], {
+export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v4"], {
   revalidate: 1800,
   tags: [TAGS.bootstrap, TAGS.fixtures],
 });
@@ -868,7 +877,7 @@ export async function getLivePlayerHistory(
 ): Promise<PlayerHistoryItem[]> {
   if (!Number.isInteger(playerId) || playerId <= 0) return [];
 
-  const mirrorHistory = await getPlayerHistory(playerId);
+  const mirrorHistory = await queryPlayerHistory(playerId);
   if (mirrorHistory.data && mirrorHistory.data.length > 0) {
     return mirrorHistory.data;
   }
