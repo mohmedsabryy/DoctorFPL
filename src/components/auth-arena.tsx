@@ -42,8 +42,8 @@ export function AuthArena({
             {statusIcon ? (
               <div className="mb-3">{statusIcon}</div>
             ) : (
-              <div className="mb-3 inline-flex size-10 items-center justify-center rounded-xl border border-border bg-slate-50 shadow-2xs">
-                <DoctorFplLogoMark className="size-6" />
+              <div className="mb-3 inline-flex size-12 items-center justify-center rounded-2xl bg-navy shadow-sm ring-1 ring-navy-surface">
+                <DoctorFplLogoMark className="size-7" tone="light" />
               </div>
             )}
 

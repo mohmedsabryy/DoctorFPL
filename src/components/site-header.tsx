@@ -6,16 +6,20 @@ import {
 } from "@/components/brand-icons";
 import { Container } from "@/components/container";
 import { LanguageSwitcher } from "@/components/language-switcher";
-import { MobileNav } from "@/components/mobile-nav";
 import { NavLinks } from "@/components/nav-links";
 import { Button } from "@/components/ui/button";
-import { UserAvatar } from "@/components/user-avatar";
 import { localePath, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getSession } from "@/lib/session";
 
 /**
- * Broadcast Stadium SiteHeader (`64px` height + electric bottom light strip).
+ * Broadcast Stadium SiteHeader:
+ * - Mobile (`< lg`, `56px`): Clean uncluttered bar with Hex-Shield Lion +
+ *   `DOCTOR FPL` on start, and 1-tap `LanguageSwitcher` + Account/Auth on end
+ *   (primary section links live in the thumb-zone `MobileBottomNav`).
+ * - Desktop (`lg+`, `64px`): 3-zone centered grid (`1fr auto 1fr`) keeping the
+ *   Recessed Nav Capsule (`Home · Fixtures · Players`) mathematically centered
+ *   between the Brand Lockup and the unified Control Cluster.
  */
 export async function SiteHeader({
   locale,
@@ -28,112 +32,98 @@ export async function SiteHeader({
   const session = minimal ? null : await getSession();
   const dictionary = getDictionary(locale);
 
+  const userSummary = session
+    ? {
+        name: session.user.name,
+        email: session.user.email,
+        image: session.user.image ?? null,
+      }
+    : null;
+
   return (
-    <header className="sticky top-0 z-40 bg-navy shadow-md">
-      <Container className="flex h-[var(--header-height)] items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          {minimal ? null : (
-            <MobileNav
-              user={
-                session
-                  ? {
-                      name: session.user.name,
-                      email: session.user.email,
-                      image: session.user.image ?? null,
-                    }
-                  : null
-              }
-            />
-          )}
+    <header className="bg-site-header sticky top-0 z-40">
+      <Container className="flex h-[var(--header-mobile-height)] items-center justify-between gap-2.5 lg:grid lg:h-[var(--header-height)] lg:grid-cols-[1fr_auto_1fr] lg:gap-4">
+        {/* Zone 1: Brand Lockup */}
+        <div className="flex min-w-0 items-center lg:justify-self-start">
           <Link
             href={localePath(locale, "/")}
             aria-label={dictionary.common.siteName}
-            className="group flex items-center gap-2.5 rounded-md py-1 text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+            className="group inline-flex items-center gap-2 rounded-lg py-1 text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none sm:gap-2.5"
           >
-            <DoctorFplLogoMark className="size-9 shrink-0 transition-transform duration-200 group-hover:scale-105 motion-reduce:group-hover:scale-100" />
-            <DoctorFplWordmark tone="light" />
+            <DoctorFplLogoMark
+              tone="light"
+              className="size-8 shrink-0 transition-transform duration-200 group-hover:scale-105 motion-reduce:group-hover:scale-100 lg:size-9"
+            />
+            <DoctorFplWordmark tone="light" size="sm" />
           </Link>
         </div>
 
-        {minimal ? null : <NavLinks variant="header" className="hidden lg:flex" />}
+        {/* Zone 2: Centered Broadcast Nav Capsule (Desktop lg+) */}
+        {minimal ? (
+          <div className="hidden lg:block" />
+        ) : (
+          <NavLinks variant="header" className="hidden lg:block lg:justify-self-center" />
+        )}
 
-        <div className="flex items-center gap-1.5 lg:hidden">
-          {minimal ? (
-            <LanguageSwitcher
-              locale={locale}
-              label={dictionary.common.language}
-              compact
-            />
-          ) : session ? (
-            <Link
-              href={localePath(locale, "/profile")}
-              aria-label={dictionary.nav.profile}
-              className="flex size-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
-            >
-              <UserAvatar
-                image={session.user.image ?? null}
-                name={session.user.name}
-                email={session.user.email}
-                className="border border-pitch/50 bg-navy-light"
-              />
-            </Link>
-          ) : (
-            <Button
-              asChild
-              variant="pitch"
-              size="sm"
-              className="px-3 text-xs"
-            >
-              <Link href={localePath(locale, "/signin")}>
-                {dictionary.nav.signIn}
-              </Link>
-            </Button>
-          )}
-        </div>
-
-        <nav
+        {/* Zone 3: Unified Language + Account/Auth Cluster (Mobile & Desktop) */}
+        <div
           data-slot="header-actions"
-          className="hidden items-center gap-2.5 text-sm lg:flex lg:gap-3"
+          className="flex shrink-0 items-center gap-1.5 sm:gap-2.5 lg:justify-self-end"
         >
           <LanguageSwitcher locale={locale} label={dictionary.common.language} />
 
-          {minimal ? null : session ? (
-            <AccountMenu
-              locale={locale}
-              user={{
-                name: session.user.name,
-                email: session.user.email,
-                image: session.user.image ?? null,
-              }}
-              labels={{
-                accountMenu: dictionary.nav.accountMenu,
-                profile: dictionary.nav.profile,
-                signOut: dictionary.nav.signOut,
-                signOutConfirmTitle: dictionary.nav.signOutConfirmTitle,
-                cancel: dictionary.common.cancel,
-              }}
-            />
-          ) : (
+          {minimal ? null : (
             <>
-              <Link
-                href={localePath(locale, "/signin")}
-                className="rounded-lg px-3 py-2 font-semibold text-white/90 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
-              >
-                {dictionary.nav.signIn}
-              </Link>
-              <Button
-                asChild
-                variant="pitch"
-                size="sm"
-                className="focus-visible:ring-white/80 focus-visible:ring-offset-navy"
-              >
-                <Link href={localePath(locale, "/signup")}>
-                  {dictionary.nav.signUp}
-                </Link>
-              </Button>
+              <div
+                aria-hidden="true"
+                className="hidden h-4 w-px bg-white/15 sm:block"
+              />
+
+              {userSummary ? (
+                <AccountMenu
+                  locale={locale}
+                  user={userSummary}
+                  labels={{
+                    accountMenu: dictionary.nav.accountMenu,
+                    profile: dictionary.nav.profile,
+                    signOut: dictionary.nav.signOut,
+                    signOutConfirmTitle: dictionary.nav.signOutConfirmTitle,
+                    cancel: dictionary.common.cancel,
+                  }}
+                />
+              ) : (
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <Link
+                    href={localePath(locale, "/signin")}
+                    className="hidden rounded-lg px-3 py-1.5 text-xs font-semibold text-white/90 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none lg:inline-flex xl:text-sm"
+                  >
+                    {dictionary.nav.signIn}
+                  </Link>
+                  <Button
+                    asChild
+                    variant="pitch"
+                    size="sm"
+                    className="h-9 px-3 text-xs font-bold focus-visible:ring-white/80 focus-visible:ring-offset-navy sm:px-3.5 lg:hidden"
+                  >
+                    <Link href={localePath(locale, "/signin")}>
+                      {dictionary.nav.signIn}
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="pitch"
+                    size="sm"
+                    className="hidden h-9 px-3.5 text-xs font-bold focus-visible:ring-white/80 focus-visible:ring-offset-navy lg:inline-flex"
+                  >
+                    <Link href={localePath(locale, "/signup")}>
+                      {dictionary.nav.signUp}
+                    </Link>
+                  </Button>
+                </div>
+              )}
             </>
           )}
-        </nav>
+        </div>
       </Container>
       <div aria-hidden="true" className="bg-header-strip h-0.5 w-full" />
     </header>

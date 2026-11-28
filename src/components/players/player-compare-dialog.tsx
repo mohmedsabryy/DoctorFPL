@@ -1247,7 +1247,7 @@ export function CompareDock({
   const secondName = second ? formatPlayerDisplayName(second, locale) : null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-3 sm:bottom-4">
+    <div className="compare-dock-offset pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3">
       <div className="compare-dock-shell animate-auth-enter pointer-events-auto flex w-full max-w-lg items-center gap-2 rounded-2xl px-3 py-2 text-white sm:gap-3 sm:px-4 sm:py-2.5">
         {!second ? (
           <>

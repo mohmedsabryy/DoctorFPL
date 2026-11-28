@@ -1,22 +1,15 @@
 import type { ReactNode } from "react";
+import { MobileBottomNav } from "@/components/mobile-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import type { Locale } from "@/i18n/config";
+import { getSession } from "@/lib/session";
 
 /**
- * The outer chrome every route shares: header, growing middle, footer.
- *
- * `locale` is threaded through rather than read from a cookie or header, because
- * reading either would make every page dynamic. The locale is already a route
- * parameter, so passing it costs nothing and keeps static rendering intact.
- *
- * `minimal` is the auth variant — the wordmark only. Sign-in, sign-up and the
- * recovery pages are focused, single-task screens, and their visitors are
- * already where the header's buttons would send them. (Those pages also
- * redirect away when a session exists, so the account area is unreachable
- * there in both states.)
+ * The outer chrome every route shares: header, growing middle, footer, and
+ * FotMob-grade mobile bottom navigation on full site routes.
  */
-export function SiteShell({
+export async function SiteShell({
   locale,
   variant = "full",
   children,
@@ -25,11 +18,21 @@ export function SiteShell({
   variant?: "full" | "minimal";
   children: ReactNode;
 }) {
+  const session = variant === "minimal" ? null : await getSession();
+  const userSummary = session
+    ? {
+        name: session.user.name,
+        email: session.user.email,
+        image: session.user.image ?? null,
+      }
+    : null;
+
   return (
     <>
       <SiteHeader locale={locale} variant={variant} />
       <div className="flex min-w-0 w-full flex-1 flex-col">{children}</div>
       <SiteFooter locale={locale} variant={variant} />
+      {variant === "minimal" ? null : <MobileBottomNav user={userSummary} />}
     </>
   );
 }

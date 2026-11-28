@@ -2,36 +2,27 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { SignOutConfirmContent } from "@/components/sign-out-button";
 import { UserAvatar } from "@/components/user-avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Dialog } from "@/components/ui/dialog";
 import { localePath, type Locale } from "@/i18n/config";
+import { cn } from "@/lib/utils";
 
 /**
- * The header's account menu.
+ * Header Account Menu (used on both Desktop and signed-in Mobile top bar).
  *
- * The signed-in desktop row used to spell out the name and hold a separate
- * Sign out button; the name was the one thing on the bar that could be
- * arbitrarily long. The avatar carries identity now, the chevron marks it as a
- * menu, and both actions move inside — Profile (the profile page) and Sign out.
- *
- * The trigger wears the same pill as the language switcher beside it
- * (border-white/25, same height) so the two controls read as one family.
- *
- * Sign out still confirms, with the same `SignOutConfirmContent` the drawer
- * renders. It is opened from a menu item rather than a trigger, so the menu's
- * focus restore is suppressed while the dialog opens — otherwise the closing
- * menu would pull focus back to the trigger behind the modal.
- *
- * Mobile does not use this: the avatar stays a plain link to /profile there,
- * and the account actions live in the drawer.
+ * - Compact avatar + chevron on mobile (`< sm`), expanding on `sm+` to show the
+ *   manager's first name inside a tactile stadium pill matching `LanguageSwitcher`.
+ * - Dropdown surfaces the manager's identity header (Name + Email) above clean
+ *   icon-paired `Manager Profile` and `Sign out` actions.
  */
 export function AccountMenu({
   locale,
@@ -49,6 +40,7 @@ export function AccountMenu({
   };
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const firstName = user.name.trim().split(/\s+/)[0] || user.name;
 
   return (
     <>
@@ -57,29 +49,66 @@ export function AccountMenu({
           <button
             type="button"
             aria-label={labels.accountMenu}
-            className="flex cursor-pointer items-center gap-1.5 rounded-md border border-white/25 p-1 pe-2 text-white transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+            className={cn(
+              "btn-lang-toggle inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg p-1 pe-2 text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none sm:ps-1.5 sm:pe-2.5"
+            )}
           >
             <UserAvatar
               image={user.image}
               name={user.name}
               email={user.email}
-              className="bg-white/15"
+              className="size-6 bg-navy-light ring-1 ring-pitch/55"
             />
-            <ChevronDown aria-hidden="true" className="size-4 opacity-70" />
+            <span className="hidden max-w-24 truncate text-xs font-semibold text-white/95 md:inline">
+              {firstName}
+            </span>
+            <ChevronDown aria-hidden="true" className="size-3.5 opacity-75" />
           </button>
         </DropdownMenuTrigger>
+
         <DropdownMenuContent
           align="end"
-          className="min-w-40"
+          className="w-56 rounded-xl p-1.5"
           onCloseAutoFocus={(event) => {
             if (confirmOpen) event.preventDefault();
           }}
         >
-          <DropdownMenuItem asChild>
-            <Link href={localePath(locale, "/profile")}>{labels.profile}</Link>
+          <div className="flex items-center gap-2.5 px-2.5 py-2">
+            <UserAvatar
+              image={user.image}
+              name={user.name}
+              email={user.email}
+              className="size-8 bg-navy text-xs"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-bold text-navy">
+                {user.name}
+              </p>
+              <p
+                dir="ltr"
+                className="truncate text-start text-chip-gw text-muted-foreground"
+              >
+                {user.email}
+              </p>
+            </div>
+          </div>
+
+          <DropdownMenuSeparator />
+
+          <DropdownMenuItem asChild className="gap-2 rounded-lg py-2 font-medium">
+            <Link href={localePath(locale, "/profile")}>
+              <UserRound aria-hidden="true" className="size-4 text-navy/70" />
+              <span>{labels.profile}</span>
+            </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setConfirmOpen(true)}>
-            {labels.signOut}
+
+          <DropdownMenuItem
+            variant="danger"
+            onSelect={() => setConfirmOpen(true)}
+            className="gap-2 rounded-lg py-2 font-medium"
+          >
+            <LogOut aria-hidden="true" className="size-4" />
+            <span>{labels.signOut}</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

@@ -8,7 +8,7 @@
 ## 1. Platform Overview & Stack
 - **Product:** **DoctorFPL (دكتور فانتازي)** — bilingual (`ar` RTL / `en` LTR) Fantasy Premier League platform.
 - **Stack:** Next.js 15 App Router, React 19, Tailwind CSS v4, Prisma + Neon PostgreSQL (`ep-proud-darkness-bdzl764d`, synced with live **2026/27 Premier League** season data), Upstash Redis, Better Auth (`Google`, `Facebook`, `Email + Password`).
-- **Installed Design Skills:** `premier-football-ui`, `ui-ux-pro-max`, `ui-styling` (under `.agents/skills/`), plus always-on rule `.agents/rules/ui-craft-standards.md`.
+- **Installed Design Skills:** `premier-football-ui`, `ui-ux-pro-max`, `ui-styling`, `logo-design`, `svg-logo-designer`, `design` (under `.agents/skills/`), plus always-on rule `.agents/rules/ui-craft-standards.md`.
 
 ---
 
@@ -28,7 +28,11 @@
   - Position identity tokens (`GKP / DEF / MID / FWD`)
   - Tactile button classes (`.btn-tactile-navy`, `.btn-tactile-pitch`, `.btn-social`)
 - **Arabic Sports Typography:** `Cairo` (headings) + `Readex Pro` (body/forms) via `[dir="rtl"]` in `src/app/globals.css`, with `letter-spacing: 0` enforced across `[dir="rtl"] :is(h1..h6, [class*="tracking-"])` so Arabic glyphs never pinch.
-- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `1094` synced keys documented in `docs/03-i18n-strings.md`.
+- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `1097` synced keys documented in `docs/03-i18n-strings.md`.
+- **Brand Identity & Broadcast Navigation Chrome (`brand-icons.tsx`, `icon.svg`, `public/logo.svg`, `public/logo-icon.svg`, `site-header.tsx`, `nav-links.tsx`, `mobile-nav.tsx`, `account-menu.tsx`, `site-shell.tsx`):**
+  - **Hex-Shield Arrow-Crown Lion + `DOCTOR FPL` Wordmark:** Custom freestanding `60°` Football-Hexagon Shield Lion topped with an Electric Pitch Mint Royal Crown carrying a negative-space FPL Rank-Up Chevron (`▲`), paired with a matched full-height `DOCTOR FPL` condensed athletic wordmark (100% original IP, zero circles/boxes, zero medical symbols).
+  - **Desktop Broadcast Header (`lg+`):** Balanced 3-zone grid (`1fr auto 1fr`) centering the recessed `.nav-track-desktop` capsule (`Home · Fixtures · Players` with solid `bg-pitch` active pill) between the Brand Lockup and a unified Control Cluster (`LanguageSwitcher` + upgraded `AccountMenu` displaying manager avatar, name, and email).
+  - **FotMob-Grade Mobile Navigation (`< lg`):** Clean uncluttered `56px` top bar (Brand Lockup + 1-tap `LanguageSwitcher` + Account/Sign-in) paired with a thumb-zone 4-tab `MobileBottomNav` (`Home · Fixtures · Players · Profile`), with automatic `.compare-dock-offset` clearance on `/players` and footer bottom clearance.
 - **Zero-Refresh 1-Tap Language Switcher (`src/components/language-switcher.tsx`, `src/app/api/locale/route.ts`, `src/i18n/config.ts`, `src/lib/session.ts`):**
   - Replaced the 2-step dropdown + blocking `switchLocaleAction` (`cookies().set` cache wipe + sequential DB round-trips) with a **1-tap native-script stadium button** (`English` on `/ar`, `العربية` on `/en`, plus a 2-segment tactile switcher inside `MobileNav`).
   - Proactively prefetches the opposite locale (`router.prefetch`), swaps client-side via `router.replace(destination, { scroll: false })` wrapped in `document.startViewTransition` (`165ms` crossfade, respecting `prefers-reduced-motion`), preserves 100% of live query strings (`?gw=`, `?match=`, `/players` `replaceState` filters, `?token=`, and localized `?next=`), and persists `LOCALE_COOKIE` + signed-in `User.locale` asynchronously via `POST /api/locale` (`after()`).

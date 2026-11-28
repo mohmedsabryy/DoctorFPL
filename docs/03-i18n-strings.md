@@ -64,12 +64,15 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
+| `nav.home` | Home | الرئيسية |
+| `nav.primaryNav` | Primary navigation | التنقل الرئيسي |
 | `nav.signIn` | Sign in | تسجيل الدخول |
 | `nav.signUp` | Join free | إنشاء حساب مجاني |
 | `nav.signOut` | Sign out | تسجيل الخروج |
 | `nav.signOutConfirmTitle` | Sign out of DoctorFPL? | هل تريد تسجيل الخروج؟ |
 | `nav.menu` | Menu | القائمة |
 | `nav.profile` | Manager Profile | حسابي وفريقي |
+| `nav.profileShort` | Profile | حسابي |
 | `nav.accountMenu` | Account menu | قائمة الحساب |
 | `nav.fixtures` | Fixtures | المباريات |
 | `nav.players` | Players | اللاعبون |
@@ -1156,4 +1159,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1094 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1097 keys, generated from `src/i18n/dictionaries/en.ts`._

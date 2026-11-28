@@ -203,6 +203,8 @@
    =========================================================================== */
 :root {
   --header-height: 4rem; /* 64px */
+  --header-mobile-height: 3.5rem; /* 56px */
+  --mobile-nav-height: 3.75rem; /* 60px */
   --content-max: 76rem; /* 1216px */
   --dialog-inset: 2rem;
   --auth-card-width: 26rem;
@@ -386,7 +388,12 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   letter-spacing: 0;
 }
 
-/* Native-script font helpers for cross-locale controls (LanguageSwitcher) */
+/* Native-script font helpers for cross-locale controls (LanguageSwitcher & Wordmark) */
+.font-lang-wordmark {
+  font-family: var(--font-barlow-condensed), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.01em !important;
+}
+
 .font-lang-en {
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   letter-spacing: -0.01em;
@@ -420,6 +427,41 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 
 .btn-lang-toggle:active:not(:disabled) {
   transform: translateY(1px) scale(0.985);
+}
+
+/* Broadcast Stadium Header, Recessed Nav Capsule & Mobile Bottom Tab Dock */
+.bg-site-header {
+  background-color: var(--color-navy);
+  background-image: linear-gradient(
+    180deg,
+    var(--color-navy-deep) 0%,
+    var(--color-navy) 100%
+  );
+  box-shadow: 0 4px 20px -6px rgba(4, 11, 26, 0.45);
+}
+
+.nav-track-desktop {
+  background-color: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 2px rgba(4, 11, 26, 0.32);
+}
+
+.mobile-bottom-dock {
+  background-color: color-mix(in srgb, var(--color-navy-deep) 96%, var(--color-navy));
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 -8px 26px -6px rgba(4, 11, 26, 0.48);
+  backdrop-filter: blur(14px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.compare-dock-offset {
+  bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 0.625rem);
+}
+
+@media (min-width: 64rem) {
+  .compare-dock-offset {
+    bottom: 1rem;
+  }
 }
 
 /* Smooth cross-fade when flipping locale & writing direction (RTL <-> LTR) */

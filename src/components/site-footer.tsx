@@ -39,7 +39,7 @@ export function SiteFooter({
   }
 
   return (
-    <footer className="mt-auto border-t border-white/10 bg-navy-deep text-white">
+    <footer className="mt-auto border-t border-white/10 bg-navy-deep pb-[var(--mobile-nav-height)] text-white lg:pb-0">
       <div aria-hidden="true" className="bg-header-strip h-0.5 w-full opacity-80" />
       <Container className="py-10 md:py-12">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">

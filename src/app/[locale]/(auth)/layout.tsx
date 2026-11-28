@@ -37,10 +37,13 @@ export default async function AuthLayout({
           <Link
             href={localePath(locale, "/")}
             aria-label={dictionary.common.siteName}
-            className="group flex items-center gap-2.5 rounded-md py-1 text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+            className="group flex items-center gap-2 rounded-lg py-1 text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none sm:gap-2.5"
           >
-            <DoctorFplLogoMark className="size-8 shrink-0 transition-transform duration-200 group-hover:scale-105 motion-reduce:group-hover:scale-100" />
-            <DoctorFplWordmark tone="light" />
+            <DoctorFplLogoMark
+              tone="light"
+              className="size-8 shrink-0 transition-transform duration-200 group-hover:scale-105 motion-reduce:group-hover:scale-100"
+            />
+            <DoctorFplWordmark tone="light" size="sm" />
           </Link>
 
           <div className="flex items-center gap-2">
