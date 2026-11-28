@@ -44,6 +44,17 @@ export type FormSpark = [
   number | null,
 ];
 
+export type PlayerXptsBreakdown = {
+  gameweekId: number | null;
+  opponents: string[];
+  total: number;
+  appearance: number;
+  attack: number;
+  cleanSheet: number;
+  defconOrSaves: number;
+  bonusNet: number;
+};
+
 export type PlayerBoardItem = {
   id: number;
   code: number;
@@ -84,6 +95,7 @@ export type PlayerBoardItem = {
   savesPer90?: number;
   valueSeason?: number;
   epNext?: number | null;
+  xPtsBreakdown?: PlayerXptsBreakdown | null;
   transfersInEvent?: number;
   transfersOutEvent?: number;
   netTransfersEvent?: number;
@@ -163,6 +175,12 @@ export type PlayerHistoryItem = {
   goals: number;
   assists: number;
   cleanSheets?: number;
+  goalsConceded?: number;
+  ownGoals?: number;
+  penaltiesSaved?: number;
+  penaltiesMissed?: number;
+  yellowCards?: number;
+  redCards?: number;
   saves?: number;
   defcon?: number;
   bonus: number;

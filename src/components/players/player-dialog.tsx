@@ -4,17 +4,15 @@ import { useEffect, useState } from "react";
 import { Popover as PopoverPrimitive, Tabs as TabsPrimitive } from "radix-ui";
 import {
   ArrowLeftRight,
+  ChevronDown,
   History as HistoryIcon,
   Info,
   Loader2,
-  Plus,
   X,
 } from "lucide-react";
 import { FdrChip } from "@/components/fdr/fdr-chip";
 import { LocalTime } from "@/components/local-time";
 import { PlayerImage } from "@/components/player-image";
-import { PlayerBadges } from "@/components/players/player-badges";
-import { formatSetPiecesLabel } from "@/components/players/player-table";
 import { PositionBadge } from "@/components/players/position-badge";
 import { TeamBadge } from "@/components/team-badge";
 import {
@@ -25,21 +23,25 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { dirFor, type Locale } from "@/i18n/config";
-import { format, getDictionary } from "@/i18n/dictionaries";
+import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import { clubDisplayName } from "@/lib/club-name";
 import { formatPlayerDisplayName } from "@/lib/player-names";
+import { parsePlayerInjury } from "@/lib/player-news";
 import type {
+  NextFixture,
   PlayerBoardItem,
   PlayerHistoryItem,
+  PlayerXptsBreakdown,
 } from "@/lib/player-types";
 import { cn } from "@/lib/utils";
 
-const TAB_KEYS = ["overview", "expected", "fixtures", "history"] as const;
+const TAB_KEYS = ["stats", "fixtures", "history"] as const;
 
 type PlayerDialogProps = {
   open: boolean;
   player: PlayerBoardItem | null;
   initialHistory: PlayerHistoryItem[] | null;
+  teamFixtures: NextFixture[];
   inSquad: boolean;
   locale: Locale;
   onClose: () => void;
@@ -47,7 +49,87 @@ type PlayerDialogProps = {
   onComparePlayer: (playerId: number) => void;
 };
 
-function CoverStat({
+function GoalStatIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className="size-3.5 shrink-0 text-pitch-strong"
+    >
+      <circle
+        cx="8"
+        cy="8"
+        r="6.25"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      />
+      <polygon
+        points="8,4.9 10.7,6.9 9.7,10.1 6.3,10.1 5.3,6.9"
+        fill="currentColor"
+        fillOpacity="0.22"
+        stroke="currentColor"
+        strokeWidth="1.15"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function AssistStatIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className="size-3.5 shrink-0 text-sky-strong"
+    >
+      <path
+        d="M2.5 11.5C4.5 7.2 8.2 5.2 13 5.2"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M10.4 3L13.3 5.2L10.6 7.6"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="3" cy="11.8" r="1.4" fill="currentColor" />
+    </svg>
+  );
+}
+
+function CleanSheetStatIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className="size-3.5 shrink-0 text-pitch-strong"
+    >
+      <path
+        d="M8 2.1L13 4V7.8C13 10.9 10.9 13.1 8 14.1C5.1 13.1 3 10.9 3 7.8V4L8 2.1Z"
+        fill="currentColor"
+        fillOpacity="0.16"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M5.9 8.1L7.3 9.5L10.3 6.5"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function HeaderKpiBox({
   label,
   value,
   highlight = false,
@@ -57,46 +139,53 @@ function CoverStat({
   highlight?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-0.5 rounded-xl border border-white/12 bg-navy-deep/65 px-3 py-2 text-center sm:items-end sm:text-end">
+    <div className="flex min-w-0 flex-col items-start justify-center gap-0.5 rounded-xl border border-white/14 bg-navy-deep/65 px-2.5 py-1.5 text-start sm:px-3 sm:py-2">
+      <span className="truncate text-chip-gw font-semibold whitespace-nowrap text-white/70">
+        {label}
+      </span>
       <span
-        dir="ltr"
         className={cn(
-          "font-heading text-xl font-extrabold tabular-nums sm:text-2xl",
+          "font-heading text-base font-extrabold leading-tight tabular-nums sm:text-xl",
           highlight ? "text-pitch" : "text-white"
         )}
       >
-        {value}
+        <bdi dir="ltr">{value}</bdi>
       </span>
-      <span className="text-chart-axis text-white/70">{label}</span>
     </div>
   );
 }
 
-function SummaryTile({
+function PulseTile({
   label,
   value,
   tone = "default",
+  infoNode,
 }: {
   label: string;
   value: string;
   tone?: "default" | "positive" | "negative";
+  infoNode?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-0.5 rounded-xl border border-border bg-muted/35 p-3">
-      <span
-        dir="ltr"
-        className={cn(
-          "font-heading text-xl font-extrabold tabular-nums sm:text-2xl",
-          tone === "positive"
-            ? "text-pitch-strong"
-            : tone === "negative"
-              ? "text-danger"
-              : "text-navy"
-        )}
-      >
-        {value}
+    <div className="flex min-w-0 flex-col items-start gap-0.5 rounded-xl border border-border bg-muted/35 px-2.5 py-2.5 text-start sm:px-3.5">
+      <div className="flex w-full items-center justify-between gap-1">
+        <span
+          className={cn(
+            "font-heading text-lg font-extrabold leading-tight tabular-nums sm:text-2xl",
+            tone === "positive"
+              ? "text-pitch-strong"
+              : tone === "negative"
+                ? "text-danger"
+                : "text-navy"
+          )}
+        >
+          <bdi dir="ltr">{value}</bdi>
+        </span>
+        {infoNode}
+      </div>
+      <span className="w-full truncate text-chart-axis font-semibold text-muted-foreground sm:text-xs">
+        {label}
       </span>
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
     </div>
   );
 }
@@ -124,7 +213,7 @@ function StatInfo({
           onPointerLeave={(event) => {
             if (event.pointerType === "mouse") setOpen(false);
           }}
-          className="-my-2 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="-my-2 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           <Info aria-hidden="true" className="size-3.5" />
         </button>
@@ -134,6 +223,7 @@ function StatInfo({
           side="top"
           align="start"
           sideOffset={6}
+          collisionPadding={12}
           onOpenAutoFocus={(event) => event.preventDefault()}
           className="z-50 max-w-64 rounded-xl bg-navy px-3 py-2 text-xs leading-relaxed text-white shadow-lg outline-none"
         >
@@ -144,10 +234,324 @@ function StatInfo({
   );
 }
 
+function XptsBreakdownInfo({
+  breakdown,
+  isKeeper,
+  isForward,
+  copy,
+  infoAriaLabel,
+}: {
+  breakdown: PlayerXptsBreakdown | null | undefined;
+  isKeeper: boolean;
+  isForward: boolean;
+  copy: Dictionary["players"]["dialog"]["xpts"];
+  infoAriaLabel: string;
+}) {
+  const [open, setOpen] = useState(false);
+
+  const signed = (val: number) => {
+    const safe = Number.isFinite(val) ? val : 0;
+    return `${safe >= 0 ? "+" : ""}${safe.toFixed(1)}`;
+  };
+
+  const hasValidBreakdown =
+    Boolean(breakdown) &&
+    Number.isFinite(breakdown?.total) &&
+    (breakdown?.total ?? 0) > 0;
+
+  const rows =
+    breakdown && hasValidBreakdown
+      ? [
+          { label: copy.compAppearance, value: signed(breakdown.appearance) },
+          { label: copy.compAttack, value: signed(breakdown.attack) },
+          ...(!isForward
+            ? [
+                {
+                  label: copy.compCleanSheet,
+                  value: signed(breakdown.cleanSheet),
+                },
+              ]
+            : []),
+          {
+            label: isKeeper ? copy.compSaves : copy.compDefcon,
+            value: signed(breakdown.defconOrSaves),
+          },
+          { label: copy.compBonusNet, value: signed(breakdown.bonusNet) },
+        ]
+      : [];
+
+  return (
+    <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
+      <PopoverPrimitive.Trigger asChild>
+        <button
+          type="button"
+          aria-label={infoAriaLabel}
+          onPointerEnter={(event) => {
+            if (event.pointerType === "mouse") setOpen(true);
+          }}
+          onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") setOpen(false);
+          }}
+          className="-my-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          <Info aria-hidden="true" className="size-3.5" />
+        </button>
+      </PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          side="bottom"
+          align="center"
+          sideOffset={6}
+          collisionPadding={12}
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          className="z-50 w-68 max-w-[calc(100vw-var(--dialog-inset))] rounded-2xl border border-white/12 bg-navy p-3.5 text-xs text-white shadow-xl outline-none"
+        >
+          {breakdown && hasValidBreakdown && breakdown.gameweekId !== null ? (
+            <div className="flex flex-col gap-2">
+              <p className="font-sans text-xs font-extrabold text-pitch">
+                {format(copy.popoverTitle, {
+                  gw: breakdown.gameweekId,
+                  opponents: breakdown.opponents.join(" + "),
+                })}
+              </p>
+
+              <div className="flex flex-col gap-1 border-y border-white/12 py-2">
+                {rows.map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span className="text-white/80">{row.label}</span>
+                    <bdi
+                      dir="ltr"
+                      className="font-heading font-extrabold tabular-nums text-white"
+                    >
+                      {row.value}
+                    </bdi>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 font-extrabold">
+                <span className="text-white">{copy.compTotal}</span>
+                <bdi
+                  dir="ltr"
+                  className="font-heading text-sm text-pitch tabular-nums"
+                >
+                  {breakdown.total.toFixed(1)}
+                </bdi>
+              </div>
+
+              <p className="text-chip-gw leading-relaxed text-white/65">
+                {copy.note}
+              </p>
+            </div>
+          ) : (
+            <p className="leading-relaxed text-white/85">
+              {copy.popoverUnavailable}
+            </p>
+          )}
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  );
+}
+
+function extractSetPiecePills(
+  player: PlayerBoardItem,
+  copy: Dictionary["players"]
+): string[] {
+  const pills: string[] = [];
+  if (player.penaltiesOrder === 1) {
+    pills.push(copy.tags.penaltiesFirst);
+  } else if (player.penaltiesOrder === 2) {
+    pills.push(copy.tags.penaltiesSecond);
+  }
+  if (player.cornersOrder === 1) {
+    pills.push(copy.tags.corners);
+  }
+  if (player.freekicksOrder === 1) {
+    pills.push(copy.tags.freekicks);
+  }
+  return pills;
+}
+
+function formatCompactSignedTransfers(net: number): string {
+  if (net === 0) return "0";
+  const sign = net > 0 ? "+" : "-";
+  const abs = Math.abs(net);
+  if (abs >= 1_000_000) {
+    return `${sign}${(abs / 1_000_000).toFixed(2)}m`;
+  }
+  if (abs >= 1_000) {
+    return `${sign}${(abs / 1_000).toFixed(1)}k`;
+  }
+  return `${sign}${abs}`;
+}
+
+type PointsReceiptLine = {
+  key: string;
+  label: string;
+  statValue: string;
+  points: number;
+};
+
+function buildMatchPointsReceipt(
+  item: PlayerHistoryItem,
+  posId: number,
+  copy: Dictionary["players"]
+): PointsReceiptLine[] {
+  const receiptCopy = copy.dialog.history.receipt;
+  const isKeeper = posId === 1;
+  const isForward = posId === 4;
+  const lines: PointsReceiptLine[] = [];
+
+  if (item.minutes > 0) {
+    lines.push({
+      key: "minutes",
+      label: receiptCopy.minutes,
+      statValue: format(copy.dialog.history.minutes, { value: item.minutes }),
+      points: item.minutes >= 60 ? 2 : 1,
+    });
+  }
+
+  if (item.goals > 0) {
+    const perGoal = posId === 1 ? 10 : posId === 2 ? 6 : posId === 3 ? 5 : 4;
+    lines.push({
+      key: "goals",
+      label: receiptCopy.goals,
+      statValue: String(item.goals),
+      points: item.goals * perGoal,
+    });
+  }
+
+  if (item.assists > 0) {
+    lines.push({
+      key: "assists",
+      label: receiptCopy.assists,
+      statValue: String(item.assists),
+      points: item.assists * 3,
+    });
+  }
+
+  if (!isForward && (item.cleanSheets ?? 0) > 0 && item.minutes >= 60) {
+    lines.push({
+      key: "cs",
+      label: receiptCopy.cleanSheet,
+      statValue: String(item.cleanSheets ?? 1),
+      points: posId <= 2 ? 4 : 1,
+    });
+  }
+
+  const defconCount = item.defcon ?? 0;
+  const defconThreshold = posId === 2 ? 10 : 12;
+  if (!isKeeper && defconCount >= defconThreshold) {
+    lines.push({
+      key: "defcon",
+      label: receiptCopy.defcon,
+      statValue: String(defconCount),
+      points: 2,
+    });
+  }
+
+  const savesCount = item.saves ?? 0;
+  if (isKeeper && savesCount >= 3) {
+    lines.push({
+      key: "saves",
+      label: receiptCopy.saves,
+      statValue: String(savesCount),
+      points: Math.floor(savesCount / 3),
+    });
+  }
+
+  const penSaved = item.penaltiesSaved ?? 0;
+  if (penSaved > 0) {
+    lines.push({
+      key: "penSaved",
+      label: receiptCopy.penaltiesSaved,
+      statValue: String(penSaved),
+      points: penSaved * 5,
+    });
+  }
+
+  if (item.bonus > 0) {
+    lines.push({
+      key: "bonus",
+      label: receiptCopy.bonus,
+      statValue: `${item.bps} ${copy.dialog.history.short.bps}`,
+      points: item.bonus,
+    });
+  }
+
+  const conceded = item.goalsConceded ?? 0;
+  if ((posId === 1 || posId === 2) && conceded >= 2 && item.minutes > 0) {
+    lines.push({
+      key: "conceded",
+      label: receiptCopy.goalsConceded,
+      statValue: String(conceded),
+      points: -Math.floor(conceded / 2),
+    });
+  }
+
+  const yellows = item.yellowCards ?? 0;
+  if (yellows > 0) {
+    lines.push({
+      key: "yellow",
+      label: receiptCopy.yellowCard,
+      statValue: String(yellows),
+      points: -yellows,
+    });
+  }
+
+  const reds = item.redCards ?? 0;
+  if (reds > 0) {
+    lines.push({
+      key: "red",
+      label: receiptCopy.redCard,
+      statValue: String(reds),
+      points: -3 * reds,
+    });
+  }
+
+  const penMissed = item.penaltiesMissed ?? 0;
+  if (penMissed > 0) {
+    lines.push({
+      key: "penMissed",
+      label: receiptCopy.penaltiesMissed,
+      statValue: String(penMissed),
+      points: -2 * penMissed,
+    });
+  }
+
+  const ownGoals = item.ownGoals ?? 0;
+  if (ownGoals > 0) {
+    lines.push({
+      key: "ownGoal",
+      label: receiptCopy.ownGoal,
+      statValue: String(ownGoals),
+      points: -2 * ownGoals,
+    });
+  }
+
+  const computedSum = lines.reduce((acc, line) => acc + line.points, 0);
+  const diff = item.points - computedSum;
+  if (diff !== 0 && (item.minutes > 0 || item.points !== 0)) {
+    lines.push({
+      key: "adjustment",
+      label: receiptCopy.adjustment,
+      statValue: "—",
+      points: diff,
+    });
+  }
+
+  return lines;
+}
+
 export function PlayerDialog({
   open,
   player,
   initialHistory,
+  teamFixtures,
   inSquad,
   locale,
   onClose,
@@ -166,6 +570,12 @@ export function PlayerDialog({
       : {}
   );
   const [loadingId, setLoadingId] = useState<number | null>(null);
+  const [expandedFixturesId, setExpandedFixturesId] = useState<number | null>(
+    null
+  );
+  const [openMatchesByPlayer, setOpenMatchesByPlayer] = useState<
+    Record<number, Record<string, boolean>>
+  >({});
 
   const playerId = player?.id ?? null;
 
@@ -201,6 +611,10 @@ export function PlayerDialog({
   if (!player) return null;
 
   const notAvailable = dictionary.common.notAvailable;
+  const posId = player.position.id;
+  const isKeeper = posId === 1;
+  const isForward = posId === 4;
+
   const playerName = formatPlayerDisplayName(player, locale);
   const teamName = clubDisplayName(player.team, "en", enDictionary);
   const price = format(copy.priceFormat, {
@@ -211,121 +625,325 @@ export function PlayerDialog({
       ? notAvailable
       : `${player.selectedByPercent.toFixed(1)}%`;
   const form = player.form === null ? notAvailable : player.form.toFixed(1);
-  const newsText =
-    locale === "ar" ? (player.newsAr ?? player.news) : player.news;
-  const news = newsText && newsText.trim().length > 0 ? newsText : null;
-  const fixtures = player.nextFixtures.slice(0, 5);
-  const historyRows = historyMap[player.id] ?? initialHistory ?? [];
+
+  const parsedInjury = parsePlayerInjury({
+    news: player.news,
+    newsAr: player.newsAr,
+    availability: player.availability,
+    chanceOfPlaying: player.chanceOfPlaying,
+    locale,
+    dictionary,
+  });
+
+  const allUpcoming =
+    teamFixtures.length > 0 ? teamFixtures : player.nextFixtures;
+  const expandedFixtures = expandedFixturesId === player.id;
+  const visibleFixtures = expandedFixtures
+    ? allUpcoming
+    : allUpcoming.slice(0, 5);
+  const extraFixturesCount = Math.max(0, allUpcoming.length - 5);
+
+  const rawHistoryRows = historyMap[player.id] ?? initialHistory ?? [];
+  const playedHistoryRows = rawHistoryRows.filter(
+    (item) =>
+      (typeof item.homeScore === "number" &&
+        typeof item.awayScore === "number") ||
+      item.minutes > 0 ||
+      item.points !== 0
+  );
   const isHistoryLoading =
     loadingId === player.id && historyMap[player.id] === undefined;
 
-  const net = player.netTransfersEvent ?? 0;
-  const netFormatted =
-    net === 0
-      ? "0"
-      : `${net > 0 ? "+" : "-"}${Math.abs(net).toLocaleString("en-US")}`;
+  const appearancesCount = playedHistoryRows.filter(
+    (item) => item.minutes > 0
+  ).length;
+  const returnsCount = playedHistoryRows.filter(
+    (item) => item.points >= 6
+  ).length;
+  const bestMatch = playedHistoryRows.reduce<PlayerHistoryItem | null>(
+    (best, row) => (!best || row.points > best.points ? row : best),
+    null
+  );
 
-  const setPiecesText = formatSetPiecesLabel(player, copy);
-  const hasSetPieces = setPiecesText !== copy.tags.setPieceNone;
+  const net = player.netTransfersEvent ?? 0;
+  const netCompact = formatCompactSignedTransfers(net);
+
+  const xPtsData = player.xPtsBreakdown ?? null;
+  const rawXptsNumeric =
+    xPtsData !== null && Number.isFinite(xPtsData.total)
+      ? xPtsData.total
+      : player.epNext !== null &&
+          player.epNext !== undefined &&
+          Number.isFinite(player.epNext)
+        ? player.epNext
+        : 0;
+  const xPtsValue = rawXptsNumeric.toFixed(1);
+  const xPtsNumeric = rawXptsNumeric;
+  const xPtsLabel =
+    xPtsData?.gameweekId !== null && xPtsData?.gameweekId !== undefined
+      ? format(copy.dialog.xpts.labelGw, { gw: xPtsData.gameweekId })
+      : copy.dialog.xpts.labelFallback;
+
+  const setPiecePills = extractSetPiecePills(player, copy);
 
   const decimal = (value: number | null | undefined, digits: number) =>
     value === null || value === undefined ? notAvailable : value.toFixed(digits);
 
-  const overviewStats = [
-    {
-      label: copy.dialog.overview.stats.minutes,
-      value: String(player.minutes),
-    },
-    {
-      label: copy.dialog.overview.stats.starts,
-      value: String(player.starts ?? 0),
-    },
-    {
-      label: copy.dialog.overview.stats.pointsPerGame,
-      value: decimal(player.pointsPerGame, 1),
-    },
-    {
-      label: copy.dialog.overview.stats.goals,
-      value: String(player.goalsScored ?? 0),
-    },
-    {
-      label: copy.dialog.overview.stats.assists,
-      value: String(player.assists ?? 0),
-    },
-    {
-      label: copy.dialog.overview.stats.cleanSheets,
-      value: String(player.cleanSheets ?? 0),
-    },
-    {
-      label: copy.dialog.overview.stats.defcon,
-      value: String(player.defcon ?? 0),
-    },
-    {
-      label: copy.dialog.overview.stats.defconPer90,
-      value: (player.defconPer90 ?? 0).toFixed(1),
-    },
-    {
-      label: copy.dialog.overview.stats.bonus,
-      value: String(player.bonus ?? 0),
-    },
-    {
-      label: copy.dialog.overview.stats.bps,
-      value: String(player.bps ?? 0),
-    },
-    {
-      label: copy.dialog.overview.stats.saves,
-      value: String(player.saves ?? 0),
-    },
-    {
-      label: copy.dialog.overview.stats.yellowCards,
-      value: String(player.yellowCards ?? 0),
-    },
-  ];
+  const startsCount = player.starts ?? 0;
+  const teamFinished = player.teamFinishedFixtures ?? 0;
+  const startsDisplay =
+    teamFinished > 0 ? `${startsCount}/${teamFinished}` : String(startsCount);
+  const startedAllMatches = teamFinished > 0 && startsCount >= teamFinished;
 
-  const expectedStats = [
-    {
-      label: copy.dialog.expected.stats.xg,
-      value: decimal(player.expectedGoals, 2),
-      raw: player.expectedGoals ?? 0,
-      scaleMax: 14,
-      info: copy.dialog.expected.info.xg,
-    },
-    {
-      label: copy.dialog.expected.stats.xa,
-      value: decimal(player.expectedAssists, 2),
-      raw: player.expectedAssists ?? 0,
-      scaleMax: 10,
-      info: copy.dialog.expected.info.xa,
-    },
-    {
-      label: copy.dialog.expected.stats.xgi90,
-      value: (player.xgiPer90 ?? 0).toFixed(2),
-      raw: player.xgiPer90 ?? 0,
-      scaleMax: 1.15,
-      info: copy.dialog.expected.info.xgi90,
-    },
-    {
-      label: copy.dialog.expected.stats.defcon90,
-      value: (player.defconPer90 ?? 0).toFixed(1),
-      raw: player.defconPer90 ?? 0,
-      scaleMax: 13,
-      info: copy.dialog.expected.info.defcon90,
-    },
-    {
-      label: copy.dialog.expected.stats.xgi,
-      value: decimal(player.expectedGoalInvolvements, 2),
-      raw: player.expectedGoalInvolvements ?? 0,
-      scaleMax: 20,
-      info: copy.dialog.expected.info.xgi,
-    },
-    {
-      label: copy.dialog.expected.stats.ict,
-      value: decimal(player.ictIndex, 1),
-      raw: player.ictIndex ?? 0,
-      scaleMax: 180,
-      info: copy.dialog.expected.info.ict,
-    },
-  ];
+  const yellowCount = player.yellowCards ?? 0;
+  const redCount = player.redCards ?? 0;
+
+  type SeasonStatItem =
+    | {
+        kind: "text";
+        label: string;
+        value: string;
+        icon?: "goal" | "assist" | "cs";
+        highlightPitch?: boolean;
+      }
+    | { kind: "cards"; label: string; yellow: number; red: number };
+
+  const seasonStats: SeasonStatItem[] = isKeeper
+    ? [
+        {
+          kind: "text",
+          label: copy.dialog.overview.stats.minutes,
+          value: String(player.minutes),
+        },
+        {
+          kind: "text",
+          label: copy.dialog.overview.stats.starts,
+          value: startsDisplay,
+          highlightPitch: startedAllMatches,
+        },
+        {
+          kind: "text",
+          label: copy.dialog.overview.stats.cleanSheets,
+          value: String(player.cleanSheets ?? 0),
+          icon: "cs",
+        },
+        {
+          kind: "text",
+          label: copy.dialog.overview.stats.saves,
+          value: String(player.saves ?? 0),
+        },
+        {
+          kind: "text",
+          label: copy.dialog.overview.stats.savesPer90,
+          value: (player.savesPer90 ?? 0).toFixed(1),
+        },
+        {
+          kind: "text",
+          label: copy.dialog.overview.stats.goalsConceded,
+          value: String(player.goalsConceded ?? 0),
+        },
+        {
+          kind: "text",
+          label: copy.dialog.overview.stats.bonus,
+          value: String(player.bonus ?? 0),
+        },
+        {
+          kind: "cards",
+          label: copy.dialog.overview.stats.cards,
+          yellow: yellowCount,
+          red: redCount,
+        },
+      ]
+    : isForward
+      ? [
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.minutes,
+            value: String(player.minutes),
+          },
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.starts,
+            value: startsDisplay,
+            highlightPitch: startedAllMatches,
+          },
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.goals,
+            value: String(player.goalsScored ?? 0),
+            icon: "goal",
+          },
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.assists,
+            value: String(player.assists ?? 0),
+            icon: "assist",
+          },
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.goalInvolvements,
+            value: String((player.goalsScored ?? 0) + (player.assists ?? 0)),
+          },
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.defcon,
+            value: String(player.defcon ?? 0),
+          },
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.bonus,
+            value: String(player.bonus ?? 0),
+          },
+          {
+            kind: "cards",
+            label: copy.dialog.overview.stats.cards,
+            yellow: yellowCount,
+            red: redCount,
+          },
+        ]
+      : [
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.minutes,
+            value: String(player.minutes),
+          },
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.starts,
+            value: startsDisplay,
+            highlightPitch: startedAllMatches,
+          },
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.goals,
+            value: String(player.goalsScored ?? 0),
+            icon: "goal",
+          },
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.assists,
+            value: String(player.assists ?? 0),
+            icon: "assist",
+          },
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.cleanSheets,
+            value: String(player.cleanSheets ?? 0),
+            icon: "cs",
+          },
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.defcon,
+            value: String(player.defcon ?? 0),
+          },
+          {
+            kind: "text",
+            label: copy.dialog.overview.stats.bonus,
+            value: String(player.bonus ?? 0),
+          },
+          {
+            kind: "cards",
+            label: copy.dialog.overview.stats.cards,
+            yellow: yellowCount,
+            red: redCount,
+          },
+        ];
+
+  const expectedStats = isKeeper
+    ? [
+        {
+          label: copy.dialog.expected.stats.saves,
+          value: String(player.saves ?? 0),
+          raw: player.saves ?? 0,
+          scaleMax: 120,
+          info: copy.dialog.expected.info.saves,
+        },
+        {
+          label: copy.dialog.expected.stats.saves90,
+          value: (player.savesPer90 ?? 0).toFixed(1),
+          raw: player.savesPer90 ?? 0,
+          scaleMax: 5,
+          info: copy.dialog.expected.info.saves90,
+        },
+        {
+          label: copy.dialog.expected.stats.cleanSheets,
+          value: String(player.cleanSheets ?? 0),
+          raw: player.cleanSheets ?? 0,
+          scaleMax: 18,
+          info: copy.dialog.expected.info.cleanSheets,
+        },
+        {
+          label: copy.dialog.expected.stats.ict,
+          value: decimal(player.ictIndex, 1),
+          raw: player.ictIndex ?? 0,
+          scaleMax: 120,
+          info: copy.dialog.expected.info.ict,
+        },
+      ]
+    : [
+        {
+          label: copy.dialog.expected.stats.xg,
+          value: decimal(player.expectedGoals, 2),
+          raw: player.expectedGoals ?? 0,
+          scaleMax: 14,
+          info: copy.dialog.expected.info.xg,
+        },
+        {
+          label: copy.dialog.expected.stats.xa,
+          value: decimal(player.expectedAssists, 2),
+          raw: player.expectedAssists ?? 0,
+          scaleMax: 10,
+          info: copy.dialog.expected.info.xa,
+        },
+        {
+          label: copy.dialog.expected.stats.xgi,
+          value: decimal(player.expectedGoalInvolvements, 2),
+          raw: player.expectedGoalInvolvements ?? 0,
+          scaleMax: 20,
+          info: copy.dialog.expected.info.xgi,
+        },
+        {
+          label: copy.dialog.expected.stats.xgi90,
+          value: (player.xgiPer90 ?? 0).toFixed(2),
+          raw: player.xgiPer90 ?? 0,
+          scaleMax: 1.15,
+          info: copy.dialog.expected.info.xgi90,
+        },
+        {
+          label: copy.dialog.expected.stats.defcon90,
+          value: (player.defconPer90 ?? 0).toFixed(1),
+          raw: player.defconPer90 ?? 0,
+          scaleMax: 13,
+          info: copy.dialog.expected.info.defcon90,
+        },
+        {
+          label: copy.dialog.expected.stats.ict,
+          value: decimal(player.ictIndex, 1),
+          raw: player.ictIndex ?? 0,
+          scaleMax: 180,
+          info: copy.dialog.expected.info.ict,
+        },
+      ];
+
+  const currentPlayerId = player.id;
+  const playerOpenMap = openMatchesByPlayer[currentPlayerId];
+
+  function isMatchOpen(matchKey: string, index: number): boolean {
+    if (playerOpenMap && matchKey in playerOpenMap) {
+      return Boolean(playerOpenMap[matchKey]);
+    }
+    return index === 0;
+  }
+
+  function toggleMatchOpen(matchKey: string, currentlyOpen: boolean): void {
+    setOpenMatchesByPlayer((prev) => ({
+      ...prev,
+      [currentPlayerId]: {
+        ...(prev[currentPlayerId] ?? {}),
+        [matchKey]: !currentlyOpen,
+      },
+    }));
+  }
 
   return (
     <Dialog
@@ -336,330 +954,501 @@ export function PlayerDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="flex max-h-[calc(100dvh-var(--dialog-inset))] flex-col gap-0 overflow-hidden rounded-3xl p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:m-0 max-sm:max-h-[92dvh] max-sm:max-w-none max-sm:rounded-t-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 sm:max-w-[var(--players-dialog-width)]"
+        className="flex max-h-[calc(100dvh-var(--dialog-inset))] grid-cols-1 flex-col gap-0 overflow-x-hidden overflow-y-hidden rounded-3xl p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:m-0 max-sm:max-h-[92dvh] max-sm:max-w-none max-sm:rounded-t-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 sm:max-w-[var(--players-dialog-width)]"
       >
-        {/* High-Res Broadcast Studio Header */}
-        <header className="player-card-stage relative shrink-0 px-4 pt-4 pb-4 text-white sm:px-6 sm:pt-5 sm:pb-5">
-          <DialogClose className="absolute end-4 top-4 z-10 inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:end-5 sm:top-5">
+        {/* Parallel Broadcast Studio Header (2-row responsive grid on Mobile, parallel stack on Desktop) */}
+        <header className="bg-pitch-card relative shrink-0 px-3.5 py-3.5 text-white sm:px-6 sm:py-5">
+          <DialogClose className="absolute end-3.5 top-3.5 z-10 inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:end-5 sm:top-5 sm:size-10">
             <X aria-hidden="true" className="size-4" />
             <span className="sr-only">{dictionary.common.close}</span>
           </DialogClose>
 
-          <div className="flex flex-col gap-4 pe-12 sm:flex-row sm:items-center sm:gap-5">
-            <div className="flex size-24 shrink-0 items-end justify-center self-start overflow-hidden rounded-2xl border border-white/15 bg-white/8 px-1.5 pt-1.5 sm:size-28">
+          <div className="grid grid-cols-[var(--players-dossier-photo-w)_minmax(0,1fr)] gap-x-3 gap-y-3 sm:grid-cols-[var(--players-dossier-photo-w-sm)_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-3">
+            {/* Full-Height Zoomed Player Kit Portrait */}
+            <div className="compare-slot-glow-a relative min-h-[var(--players-dossier-photo-min-h)] w-full self-stretch overflow-hidden rounded-2xl border border-white/14 sm:row-span-2 sm:min-h-[var(--players-dossier-photo-min-h-sm)]">
               <PlayerImage
                 code={player.code}
                 alt=""
                 size={500}
-                className="size-full object-contain object-bottom"
+                className="compare-slot-portrait-zoom size-full object-cover object-top"
               />
             </div>
 
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <PositionBadge
-                  positionId={player.position.id}
-                  label={player.position.shortName}
-                  locale={locale}
-                />
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-bold text-white/90">
-                  <TeamBadge
-                    code={player.team.code}
-                    shortName={player.team.shortName}
-                    className="size-4"
+            {/* Parallel Aligned Identity & 4 KPIs */}
+            <div className="flex min-w-0 flex-col justify-between gap-2.5">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 pe-10 sm:pe-12">
+                  <PositionBadge
+                    positionId={player.position.id}
+                    label={player.position.shortName}
+                    locale={locale}
                   />
-                  <span dir="auto">{teamName}</span>
-                </span>
-                <PlayerBadges
-                  availability={player.availability}
-                  chanceOfPlaying={player.chanceOfPlaying}
-                  inSquad={inSquad}
-                  penaltiesOrder={player.penaltiesOrder}
-                  showPenaltyTag
-                  locale={locale}
-                  tone="navy"
-                />
+                  <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-bold text-white/95">
+                    <TeamBadge
+                      code={player.team.code}
+                      shortName={player.team.shortName}
+                      className="size-4 shrink-0"
+                    />
+                    <span dir="ltr" className="truncate">
+                      {teamName}
+                    </span>
+                  </span>
+                  {inSquad ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-pitch/45 bg-pitch/18 px-2 py-0.5 text-chart-axis font-bold text-pitch">
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 rounded-full bg-pitch"
+                      />
+                      <span>{copy.tags.inSquad}</span>
+                    </span>
+                  ) : null}
+                </div>
+
+                <DialogTitle className="mt-1.5 truncate text-start font-sans text-xl font-extrabold leading-tight text-white sm:text-3xl">
+                  <bdi dir="ltr">{playerName}</bdi>
+                </DialogTitle>
+
+                <DialogDescription className="sr-only">
+                  {[teamName, price, owned].join(" · ")}
+                </DialogDescription>
               </div>
 
-              <DialogTitle
-                dir="auto"
-                className="mt-2 font-sans text-2xl font-extrabold leading-tight text-white sm:text-3xl"
+              {/* Uniform Parallel 4-KPI Strip */}
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
+                <HeaderKpiBox
+                  label={copy.dialog.header.points}
+                  value={String(player.totalPoints)}
+                  highlight
+                />
+                <HeaderKpiBox
+                  label={copy.dialog.header.price}
+                  value={price}
+                />
+                <HeaderKpiBox
+                  label={copy.dialog.header.form}
+                  value={form}
+                />
+                <HeaderKpiBox
+                  label={copy.dialog.header.ownership}
+                  value={owned}
+                />
+              </div>
+            </div>
+
+            {/* Full-Width 2-Column Mobile Action Bar / Inline Desktop Actions */}
+            <div className="col-span-2 grid min-w-0 grid-cols-2 gap-2 sm:col-span-1 sm:flex sm:items-center sm:gap-2.5">
+              <button
+                type="button"
+                onClick={() => onFindReplacements(player)}
+                className="inline-flex min-h-10 min-w-0 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-pitch/40 bg-pitch/15 px-2.5 py-1.5 text-xs font-extrabold text-white transition-all hover:bg-pitch/25 active:scale-98 outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:min-h-9 sm:w-auto sm:px-4"
               >
-                {playerName}
-              </DialogTitle>
+                <ArrowLeftRight
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-pitch sm:size-4"
+                />
+                <span className="truncate">
+                  {copy.replacement.sellFromDossier}
+                </span>
+              </button>
 
-              <DialogDescription className="sr-only">
-                {[teamName, price, owned].join(" · ")}
-              </DialogDescription>
-
-              {/* Quick Actions: Find Replacement & Compare */}
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onFindReplacements(player)}
-                  className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-white/18 bg-white/10 px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-white/18 outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              <button
+                type="button"
+                onClick={() => {
+                  onComparePlayer(player.id);
+                  onClose();
+                }}
+                className="inline-flex min-h-10 min-w-0 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-sky-bright/40 bg-sky-bright/15 px-2.5 py-1.5 text-xs font-extrabold text-sky-bright transition-all hover:bg-sky-bright/25 active:scale-98 outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:min-h-9 sm:w-auto sm:px-4"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-sky-bright sm:size-4"
                 >
-                  <ArrowLeftRight
-                    aria-hidden="true"
-                    className="size-3.5 text-pitch"
+                  <polygon
+                    points="12,2.2 20.5,7.1 20.5,16.9 12,21.8 3.5,16.9 3.5,7.1"
+                    stroke="currentColor"
+                    strokeOpacity={0.45}
+                    strokeWidth={1.6}
+                    strokeLinejoin="round"
                   />
-                  <span>{copy.replacement.sellFromDossier}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onComparePlayer(player.id);
-                    onClose();
-                  }}
-                  className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-white/18 bg-white/10 px-3 py-1 text-xs font-bold text-sky-bright transition-colors hover:bg-white/18 outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-                >
-                  <Plus aria-hidden="true" className="size-3.5" />
-                  <span>{copy.compare.compareFromDossier}</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 sm:shrink-0">
-              <CoverStat label={copy.columns.price} value={price} />
-              <CoverStat
-                label={copy.dialog.overview.stats.ownership}
-                value={owned}
-              />
-              <CoverStat
-                label={copy.dialog.overview.stats.points}
-                value={String(player.totalPoints)}
-                highlight
-              />
+                  <polygon
+                    points="12,4.8 18.4,8.6 16.8,15.9 12,18.4 6.2,15.3 7.3,8.3"
+                    fill="currentColor"
+                    fillOpacity={0.28}
+                    stroke="currentColor"
+                    strokeWidth={1.85}
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span className="truncate">
+                  {copy.compare.compareFromDossier}
+                </span>
+              </button>
             </div>
           </div>
         </header>
 
-        {/* 4-Tab Analytical Body */}
+        {/* Prominent Bilingual Availability & Injury Banner (Always Visible When Flagged) */}
+        {parsedInjury ? (
+          <div
+            className={cn(
+              "shrink-0 border-b px-4 py-2.5 sm:px-6 sm:py-3",
+              parsedInjury.severity === "doubt"
+                ? "border-gold-strong/25 bg-gold-soft/75"
+                : "border-danger/25 bg-danger/8"
+            )}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-0.5 text-xs font-extrabold whitespace-nowrap",
+                    parsedInjury.severity === "doubt"
+                      ? "bg-gold text-navy"
+                      : "bg-danger text-white"
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      parsedInjury.severity === "doubt" ? "bg-navy" : "bg-white"
+                    )}
+                  />
+                  <span>{parsedInjury.statusLabel}</span>
+                </span>
+
+                <span className="text-xs font-extrabold text-navy sm:text-sm">
+                  {parsedInjury.reasonText}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {parsedInjury.chanceText ? (
+                  <span
+                    className={cn(
+                      "rounded-md border px-2 py-0.5 text-chart-axis font-extrabold tabular-nums whitespace-nowrap",
+                      parsedInjury.severity === "doubt"
+                        ? "border-gold-strong/30 bg-white/85 text-gold-strong"
+                        : "border-danger/30 bg-white/90 text-danger"
+                    )}
+                  >
+                    {parsedInjury.chanceText}
+                  </span>
+                ) : null}
+
+                {parsedInjury.returnText ? (
+                  <span className="rounded-md border border-border bg-white/90 px-2 py-0.5 text-chart-axis font-bold text-navy whitespace-nowrap">
+                    {parsedInjury.returnText}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Zero-Scroll Full-Width 3-Tab Analytical Body */}
         <TabsPrimitive.Root
-          defaultValue="overview"
+          defaultValue="stats"
           dir={dirFor(locale)}
           className="flex min-h-0 flex-1 flex-col bg-card"
         >
-          <TabsPrimitive.List className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-muted/40 px-4 py-2 sm:px-6">
+          <TabsPrimitive.List className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-border bg-muted/45 px-3.5 py-2 sm:px-6">
             {TAB_KEYS.map((tab) => (
               <TabsPrimitive.Trigger
                 key={tab}
                 value={tab}
-                className="min-h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold text-muted-foreground transition-colors hover:text-navy outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=active]:bg-navy data-[state=active]:text-white data-[state=active]:shadow-2xs sm:text-sm"
+                className="inline-flex min-h-9 w-full cursor-pointer items-center justify-center rounded-xl px-2 py-1.5 text-xs font-extrabold whitespace-nowrap text-muted-foreground transition-all hover:text-navy outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=active]:bg-navy data-[state=active]:text-white data-[state=active]:shadow-2xs sm:text-sm"
               >
                 {copy.dialog.tabs[tab]}
               </TabsPrimitive.Trigger>
             ))}
           </TabsPrimitive.List>
 
-          {/* Tab 1: Overview (Zero Duplicate Metrics!) */}
+          {/* Tab 1: Decision Metrics (xPts) + Position-Aware Season Stats + Underlying */}
           <TabsPrimitive.Content
-            value="overview"
+            value="stats"
             className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"
           >
-            <div className="flex flex-col gap-4">
-              {news ? (
-                <div className="rounded-xl border border-danger/30 bg-danger/8 px-4 py-3">
-                  <h3 className="text-xs font-extrabold text-danger">
-                    {copy.dialog.overview.news}
-                  </h3>
-                  <p dir="auto" className="mt-1 text-sm font-medium text-navy">
-                    {news}
-                  </p>
-                </div>
-              ) : null}
-
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <SummaryTile
-                  label={copy.dialog.overview.stats.gwPoints}
-                  value={String(player.eventPoints ?? 0)}
+            <div className="flex flex-col gap-4 sm:gap-5">
+              {/* Top 3 Decision Cards: DoctorFPL xPts + Pts/Game + Market Momentum */}
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <PulseTile
+                  label={xPtsLabel}
+                  value={xPtsValue}
+                  tone={xPtsNumeric >= 5 ? "positive" : "default"}
+                  infoNode={
+                    <XptsBreakdownInfo
+                      breakdown={xPtsData}
+                      isKeeper={isKeeper}
+                      isForward={isForward}
+                      copy={copy.dialog.xpts}
+                      infoAriaLabel={format(copy.dialog.expected.infoLabel, {
+                        stat: xPtsLabel,
+                      })}
+                    />
+                  }
                 />
-                <SummaryTile
-                  label={copy.dialog.overview.stats.form}
-                  value={form}
-                  tone={(player.form ?? 0) >= 6.5 ? "positive" : "default"}
+                <PulseTile
+                  label={copy.dialog.overview.stats.pointsPerGame}
+                  value={decimal(player.pointsPerGame, 1)}
                 />
-                <SummaryTile
-                  label={copy.dialog.overview.stats.valueSeason}
-                  value={(player.valueSeason ?? 0).toFixed(1)}
-                />
-                <SummaryTile
+                <PulseTile
                   label={copy.dialog.overview.stats.netTransfers}
-                  value={netFormatted}
+                  value={netCompact}
                   tone={net > 0 ? "positive" : net < 0 ? "negative" : "default"}
                 />
               </div>
 
-              {hasSetPieces ? (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-sky-strong/20 bg-sky/8 px-4 py-2.5 text-xs sm:text-sm">
-                  <span className="font-bold text-navy">
+              {/* Set-Piece Duties Strip (Championship Gold Pills) */}
+              {setPiecePills.length > 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold-strong/25 bg-gold-soft/50 px-3.5 py-2.5">
+                  <span className="text-xs font-extrabold text-navy sm:text-sm">
                     {copy.dialog.overview.setPiecesTitle}
                   </span>
-                  <span className="font-extrabold text-sky-strong">
-                    {setPiecesText}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {setPiecePills.map((pill) => (
+                      <span
+                        key={pill}
+                        className="rounded-md border border-gold-strong/30 bg-white px-2 py-0.5 text-chart-axis font-extrabold text-gold-strong"
+                      >
+                        {pill}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               ) : null}
 
-              <dl className="grid grid-cols-1 gap-x-8 rounded-2xl border border-border bg-muted/20 px-4 py-1.5 sm:grid-cols-2">
-                {overviewStats.map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="flex items-baseline justify-between gap-3 border-b border-border/70 py-2.5 last:border-b-0"
-                  >
-                    <dt className="text-xs font-medium text-muted-foreground sm:text-sm">
-                      {stat.label}
-                    </dt>
-                    <dd
-                      dir="ltr"
-                      className="font-heading text-base font-extrabold tabular-nums text-navy"
-                    >
-                      {stat.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </TabsPrimitive.Content>
+              {/* Position-Tailored Season Performance (4x2 Symmetrical Grid) */}
+              <section className="flex flex-col gap-2.5">
+                <h3 className="font-sans text-xs font-extrabold text-navy sm:text-sm">
+                  {copy.dialog.overview.seasonTitle}
+                </h3>
 
-          {/* Tab 2: Underlying & DEFCON */}
-          <TabsPrimitive.Content
-            value="expected"
-            className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"
-          >
-            <div className="flex flex-col gap-4">
-              <h3 className="font-sans text-sm font-extrabold text-navy sm:text-base">
-                {copy.dialog.expected.title}
-              </h3>
-
-              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {expectedStats.map((stat) => {
-                  const pct = Math.min(
-                    100,
-                    Math.max(5, Math.round((stat.raw / stat.scaleMax) * 100))
-                  );
-                  return (
+                <dl className="grid grid-cols-1 gap-x-8 rounded-2xl border border-border bg-muted/20 px-4 py-1 sm:grid-cols-2">
+                  {seasonStats.map((stat) => (
                     <div
                       key={stat.label}
-                      className="flex flex-col gap-2 rounded-xl border border-border bg-muted/25 p-3.5"
+                      className="flex items-center justify-between gap-3 border-b border-border/70 py-2.5 last:border-b-0 sm:[&:nth-last-child(-n+2)]:border-b-0"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <dt className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
-                          <span>{stat.label}</span>
-                          <StatInfo
-                            stat={stat.label}
-                            text={stat.info}
-                            label={copy.dialog.expected.infoLabel}
-                          />
-                        </dt>
-                        <dd
-                          dir="ltr"
-                          className="font-heading text-xl font-extrabold tabular-nums text-navy"
-                        >
-                          {stat.value}
-                        </dd>
-                      </div>
-                      <div
-                        dir="ltr"
-                        className="h-2 w-full overflow-hidden rounded-full bg-border/80"
-                      >
-                        <div
-                          className="h-full rounded-full bg-pitch-strong transition-all"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </dl>
+                      <dt className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:text-sm">
+                        {stat.kind === "text" && stat.icon === "goal" ? (
+                          <GoalStatIcon />
+                        ) : stat.kind === "text" && stat.icon === "assist" ? (
+                          <AssistStatIcon />
+                        ) : stat.kind === "text" && stat.icon === "cs" ? (
+                          <CleanSheetStatIcon />
+                        ) : null}
+                        <span>{stat.label}</span>
+                      </dt>
 
-              <p className="text-xs text-muted-foreground">
-                {copy.dialog.expected.seasonTotals}
-              </p>
+                      {stat.kind === "cards" ? (
+                        <dd className="inline-flex items-center gap-2.5 font-heading text-base font-extrabold tabular-nums text-navy">
+                          <span className="inline-flex items-center gap-1">
+                            <span
+                              aria-hidden="true"
+                              className="inline-block h-[var(--card-discipline-h)] w-[var(--card-discipline-w)] rounded-xs bg-gold shadow-2xs"
+                            />
+                            <bdi dir="ltr">{stat.yellow}</bdi>
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span
+                              aria-hidden="true"
+                              className="inline-block h-[var(--card-discipline-h)] w-[var(--card-discipline-w)] rounded-xs bg-danger shadow-2xs"
+                            />
+                            <bdi dir="ltr">{stat.red}</bdi>
+                          </span>
+                        </dd>
+                      ) : stat.highlightPitch ? (
+                        <dd className="rounded-md border border-pitch-strong/30 bg-pitch-soft px-2 py-0.5 font-heading text-sm font-extrabold tabular-nums text-pitch-strong sm:text-base">
+                          <bdi dir="ltr">{stat.value}</bdi>
+                        </dd>
+                      ) : (
+                        <dd className="font-heading text-base font-extrabold tabular-nums text-navy">
+                          <bdi dir="ltr">{stat.value}</bdi>
+                        </dd>
+                      )}
+                    </div>
+                  ))}
+                </dl>
+              </section>
+
+              {/* Underlying & DEFCON / Goalkeeper Impact Bars */}
+              <section className="flex flex-col gap-2.5">
+                <h3 className="font-sans text-xs font-extrabold text-navy sm:text-sm">
+                  {isKeeper
+                    ? copy.dialog.expected.keeperTitle
+                    : copy.dialog.expected.title}
+                </h3>
+
+                <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+                  {expectedStats.map((stat) => {
+                    const pct = Math.min(
+                      100,
+                      Math.max(5, Math.round((stat.raw / stat.scaleMax) * 100))
+                    );
+                    return (
+                      <div
+                        key={stat.label}
+                        className="flex flex-col gap-2 rounded-xl border border-border bg-muted/25 p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <dt className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+                            <span>{stat.label}</span>
+                            <StatInfo
+                              stat={stat.label}
+                              text={stat.info}
+                              label={copy.dialog.expected.infoLabel}
+                            />
+                          </dt>
+                          <dd className="font-heading text-lg font-extrabold tabular-nums text-navy sm:text-xl">
+                            <bdi dir="ltr">{stat.value}</bdi>
+                          </dd>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-border/80">
+                          <div
+                            className="h-full rounded-full bg-pitch-strong transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </dl>
+
+                <p className="text-chart-axis text-muted-foreground sm:text-xs">
+                  {copy.dialog.expected.seasonTotals}
+                </p>
+              </section>
             </div>
           </TabsPrimitive.Content>
 
-          {/* Tab 3: Next 5 Premier League Fixtures */}
+          {/* Tab 2: Upcoming Fixtures (Non-Wrapping + Date/Time + Expandable Collapse Menu) */}
           <TabsPrimitive.Content
             value="fixtures"
             className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"
           >
             <div className="flex flex-col gap-3">
-              <h3 className="font-sans text-sm font-extrabold text-navy sm:text-base">
+              <h3 className="font-sans text-xs font-extrabold text-navy sm:text-sm">
                 {copy.dialog.fixtures.title}
               </h3>
 
-              {fixtures.length === 0 ? (
+              {visibleFixtures.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   {copy.dialog.fixtures.empty}
                 </p>
               ) : (
-                <ul className="flex flex-col gap-2">
-                  {fixtures.map((fixture) => {
-                    const oppFull = clubDisplayName(
-                      {
-                        name: fixture.opponent.shortName,
-                        shortName: fixture.opponent.shortName,
-                      },
-                      "en",
-                      enDictionary
-                    );
+                <>
+                  <ul className="flex flex-col gap-2">
+                    {visibleFixtures.map((fixture) => {
+                      const oppFull = clubDisplayName(
+                        {
+                          name: fixture.opponent.shortName,
+                          shortName: fixture.opponent.shortName,
+                        },
+                        "en",
+                        enDictionary
+                      );
 
-                    return (
-                      <li
-                        key={fixture.fixtureId}
-                        className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/25 px-3.5 py-2.5"
-                      >
-                        <span className="w-16 shrink-0 text-xs font-extrabold text-muted-foreground tabular-nums">
-                          {format(copy.dialog.fixtures.gameweek, {
-                            gw: fixture.gameweekId,
-                          })}
-                        </span>
+                      return (
+                        <li
+                          key={fixture.fixtureId}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/25 px-3 py-2.5 sm:px-4"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                            <span className="shrink-0 rounded-lg bg-navy/8 px-2 py-1 text-chart-axis font-extrabold text-navy tabular-nums sm:text-xs">
+                              {format(copy.dialog.fixtures.gameweek, {
+                                gw: fixture.gameweekId,
+                              })}
+                            </span>
 
-                        <span className="flex min-w-0 items-center gap-2">
-                          <TeamBadge
-                            code={fixture.opponent.code}
-                            shortName={fixture.opponent.shortName}
-                            className="size-5 shrink-0"
-                          />
-                          <span className="truncate text-sm font-bold text-navy">
-                            {oppFull}
-                          </span>
-                        </span>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <TeamBadge
+                                  code={fixture.opponent.code}
+                                  shortName={fixture.opponent.shortName}
+                                  className="size-4.5 shrink-0 sm:size-5"
+                                />
+                                <span
+                                  dir="ltr"
+                                  className="truncate text-xs font-extrabold text-navy sm:text-sm"
+                                >
+                                  {oppFull}
+                                </span>
+                                <span className="shrink-0 text-chart-axis font-bold text-muted-foreground">
+                                  ({fixture.isHome
+                                    ? copy.fixtures.homeShort
+                                    : copy.fixtures.awayShort})
+                                </span>
+                              </div>
 
-                        <FdrChip
-                          opponent={fixture.opponent.shortName}
-                          suffix={
-                            fixture.isHome
-                              ? copy.fixtures.homeBadge
-                              : copy.fixtures.awayBadge
-                          }
-                          difficulty={fixture.difficulty}
-                          label={format(copy.fixtures.difficulty, {
-                            level: fixture.difficulty ?? "?",
-                          })}
-                        />
+                              <p className="mt-0.5 text-chart-axis font-medium text-muted-foreground tabular-nums">
+                                {fixture.kickoffTime ? (
+                                  <LocalTime
+                                    iso={fixture.kickoffTime}
+                                    locale={locale}
+                                    variant="fixtureKickoff"
+                                  />
+                                ) : (
+                                  dictionary.fixtures.tbc
+                                )}
+                              </p>
+                            </div>
+                          </div>
 
-                        <span className="ms-auto text-xs font-semibold text-muted-foreground tabular-nums">
-                          {fixture.kickoffTime ? (
-                            <LocalTime
-                              iso={fixture.kickoffTime}
-                              locale={locale}
+                          <div className="shrink-0">
+                            <FdrChip
+                              opponent={fixture.opponent.shortName}
+                              suffix={
+                                fixture.isHome
+                                  ? copy.fixtures.homeBadge
+                                  : copy.fixtures.awayBadge
+                              }
+                              difficulty={fixture.difficulty}
+                              label={format(copy.fixtures.difficulty, {
+                                level: fixture.difficulty ?? "?",
+                              })}
                             />
-                          ) : (
-                            dictionary.fixtures.tbc
-                          )}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+
+                  {extraFixturesCount > 0 ? (
+                    <button
+                      type="button"
+                      aria-expanded={expandedFixtures}
+                      onClick={() =>
+                        setExpandedFixturesId((prev) =>
+                          prev === player.id ? null : player.id
+                        )
+                      }
+                      className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border bg-muted/40 px-4 py-2 text-xs font-extrabold text-sky-strong transition-colors hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                      <span>
+                        {expandedFixtures
+                          ? copy.dialog.fixtures.fewerFixtures
+                          : format(copy.dialog.fixtures.moreFixtures, {
+                              count: extraFixturesCount,
+                            })}
+                      </span>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={cn(
+                          "size-4 shrink-0 transition-transform duration-200",
+                          expandedFixtures && "rotate-180"
+                        )}
+                      />
+                    </button>
+                  ) : null}
+                </>
               )}
             </div>
           </TabsPrimitive.Content>
 
-          {/* Tab 4: Live 2026/27 Match-by-Match GW Log */}
+          {/* Tab 3: Collapsible GW Match Log + Detailed Official FPL Points Receipt */}
           <TabsPrimitive.Content
             value="history"
             className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"
@@ -674,7 +1463,7 @@ export function PlayerDialog({
                   {copy.dialog.history.loading}
                 </p>
               </div>
-            ) : historyRows.length === 0 ? (
+            ) : playedHistoryRows.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-muted/20 py-12 text-center">
                 <HistoryIcon
                   aria-hidden="true"
@@ -686,12 +1475,37 @@ export function PlayerDialog({
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                <h3 className="font-sans text-sm font-extrabold text-navy sm:text-base">
-                  {copy.dialog.history.title}
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-sans text-xs font-extrabold text-navy sm:text-sm">
+                    {copy.dialog.history.title}
+                  </h3>
+
+                  <div className="flex flex-wrap items-center gap-1.5 text-chart-axis font-bold">
+                    <span className="rounded-md border border-border bg-muted/50 px-2 py-0.5 text-navy tabular-nums">
+                      {format(copy.dialog.history.appearances, {
+                        count: appearancesCount,
+                      })}
+                    </span>
+                    <span className="rounded-md border border-pitch-strong/25 bg-pitch-soft/70 px-2 py-0.5 text-pitch-strong tabular-nums">
+                      {format(copy.dialog.history.returnsCount, {
+                        count: returnsCount,
+                      })}
+                    </span>
+                    {bestMatch && bestMatch.points > 0 ? (
+                      <span className="rounded-md border border-sky-strong/25 bg-sky/10 px-2 py-0.5 text-sky-strong tabular-nums">
+                        {format(copy.dialog.history.bestGw, {
+                          pts: bestMatch.points,
+                          gw: bestMatch.gameweekId,
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
 
                 <ul className="flex flex-col gap-2">
-                  {historyRows.map((item) => {
+                  {playedHistoryRows.map((item, idx) => {
+                    const matchKey = `${item.gameweekId}-${item.fixtureId}`;
+                    const isOpen = isMatchOpen(matchKey, idx);
                     const oppFull = clubDisplayName(
                       {
                         name: item.opponent.shortName,
@@ -701,114 +1515,266 @@ export function PlayerDialog({
                       enDictionary
                     );
 
-                    const breakdown: string[] = [];
-                    if (item.goals > 0) {
-                      breakdown.push(
-                        `${item.goals} ${copy.dialog.history.short.goals}`
-                      );
-                    }
-                    if (item.assists > 0) {
-                      breakdown.push(
-                        `${item.assists} ${copy.dialog.history.short.assists}`
-                      );
-                    }
-                    if ((item.cleanSheets ?? 0) > 0) {
-                      breakdown.push(copy.dialog.history.short.cleanSheet);
-                    }
-                    if ((item.defcon ?? 0) > 0) {
-                      breakdown.push(
-                        `${item.defcon} ${copy.dialog.history.short.defcon}`
-                      );
-                    }
-                    if ((item.saves ?? 0) > 0) {
-                      breakdown.push(
-                        `${item.saves} ${copy.dialog.history.short.saves}`
-                      );
-                    }
-                    if (item.bonus > 0) {
-                      breakdown.push(
-                        `+${item.bonus} ${copy.dialog.history.short.bonus}`
-                      );
-                    }
-                    breakdown.push(
-                      `${item.bps} ${copy.dialog.history.short.bps}`
-                    );
-                    if (item.expectedGoals !== null) {
-                      breakdown.push(
-                        `${item.expectedGoals.toFixed(2)} ${copy.dialog.history.short.xg}`
-                      );
-                    }
-                    if (item.expectedAssists !== null) {
-                      breakdown.push(
-                        `${item.expectedAssists.toFixed(2)} ${copy.dialog.history.short.xa}`
-                      );
-                    }
-
                     const hasScore =
                       typeof item.homeScore === "number" &&
                       typeof item.awayScore === "number";
 
+                    const receiptLines = buildMatchPointsReceipt(
+                      item,
+                      posId,
+                      copy
+                    );
+
+                    const optaPills: Array<{ label: string; value: string }> =
+                      [];
+                    if (item.minutes > 0) {
+                      if (!isKeeper && item.expectedGoals !== null) {
+                        optaPills.push({
+                          label: copy.dialog.history.short.xg,
+                          value: item.expectedGoals.toFixed(2),
+                        });
+                      }
+                      if (!isKeeper && item.expectedAssists !== null) {
+                        optaPills.push({
+                          label: copy.dialog.history.short.xa,
+                          value: item.expectedAssists.toFixed(2),
+                        });
+                      }
+                      const defThreshold = posId === 2 ? 10 : 12;
+                      if (
+                        !isKeeper &&
+                        (item.defcon ?? 0) > 0 &&
+                        (item.defcon ?? 0) < defThreshold
+                      ) {
+                        optaPills.push({
+                          label: copy.dialog.history.short.defcon,
+                          value: String(item.defcon),
+                        });
+                      }
+                      if (isKeeper && (item.saves ?? 0) > 0 && (item.saves ?? 0) < 3) {
+                        optaPills.push({
+                          label: copy.dialog.history.short.saves,
+                          value: String(item.saves),
+                        });
+                      }
+                      if (item.bonus === 0) {
+                        optaPills.push({
+                          label: copy.dialog.history.short.bps,
+                          value: String(item.bps),
+                        });
+                      }
+                    }
+
                     return (
                       <li
-                        key={`${item.gameweekId}-${item.fixtureId}`}
-                        className="rounded-xl border border-border bg-muted/25 px-3.5 py-2.5"
+                        key={matchKey}
+                        className={cn(
+                          "overflow-hidden rounded-xl border transition-colors",
+                          isOpen
+                            ? "border-sky-strong/30 bg-card shadow-2xs"
+                            : "border-border bg-muted/20 hover:bg-muted/35"
+                        )}
                       >
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm">
-                          <span className="font-extrabold text-navy tabular-nums">
-                            {format(copy.dialog.fixtures.gameweek, {
-                              gw: item.gameweekId,
-                            })}
-                          </span>
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          onClick={() => toggleMatchOpen(matchKey, isOpen)}
+                          className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:px-4"
+                        >
+                          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                            <span className="shrink-0 rounded-md bg-navy/8 px-2 py-0.5 text-chart-axis font-extrabold text-navy tabular-nums">
+                              {format(copy.dialog.fixtures.gameweek, {
+                                gw: item.gameweekId,
+                              })}
+                            </span>
 
-                          <span className="flex items-center gap-1.5 font-bold text-navy">
                             <TeamBadge
                               code={item.opponent.code}
                               shortName={item.opponent.shortName}
-                              className="size-4 shrink-0"
+                              className="size-4 shrink-0 sm:size-4.5"
                             />
-                            <span>{oppFull}</span>
-                            <span className="text-xs font-semibold text-muted-foreground">
+
+                            {/* 3-letter club code on Mobile (zero clipping), full name on Desktop */}
+                            <span
+                              dir="ltr"
+                              className="shrink-0 text-xs font-extrabold text-navy sm:hidden"
+                            >
+                              {item.opponent.shortName}
+                            </span>
+                            <span
+                              dir="ltr"
+                              className="hidden truncate text-sm font-extrabold text-navy sm:inline"
+                            >
+                              {oppFull}
+                            </span>
+
+                            <span className="shrink-0 text-chart-axis font-bold text-muted-foreground">
                               ({item.isHome
                                 ? copy.fixtures.homeShort
                                 : copy.fixtures.awayShort})
                             </span>
-                          </span>
 
-                          {hasScore ? (
-                            <span
-                              dir="ltr"
-                              className="rounded-md bg-muted px-2 py-0.5 font-heading text-xs font-extrabold tabular-nums text-navy"
-                            >
-                              {item.homeScore} - {item.awayScore}
+                            {hasScore ? (
+                              <span className="shrink-0 rounded-md border border-border bg-white px-1.5 py-0.5 font-heading text-xs font-extrabold tabular-nums text-navy">
+                                <bdi dir="ltr">
+                                  {item.homeScore} - {item.awayScore}
+                                </bdi>
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <span className="rounded-md bg-muted px-1.5 py-0.5 text-chart-axis font-bold text-muted-foreground tabular-nums">
+                              <bdi>
+                                {format(copy.dialog.history.minutes, {
+                                  value: item.minutes,
+                                })}
+                              </bdi>
                             </span>
-                          ) : null}
 
-                          <span className="ms-auto text-xs font-semibold text-muted-foreground tabular-nums">
-                            {format(copy.dialog.history.minutes, {
-                              value: item.minutes,
-                            })}
-                          </span>
+                            <span
+                              className={cn(
+                                "rounded-lg px-2.5 py-0.5 font-heading text-xs font-extrabold whitespace-nowrap tabular-nums sm:text-sm",
+                                item.points >= 10
+                                  ? "bg-pitch text-navy shadow-2xs"
+                                  : item.points >= 6
+                                    ? "border border-pitch-strong/25 bg-pitch-soft text-pitch-strong"
+                                    : item.points > 0
+                                      ? "bg-navy text-white"
+                                      : item.points < 0
+                                        ? "border border-danger/30 bg-danger/10 text-danger"
+                                        : "border border-border bg-muted text-muted-foreground"
+                              )}
+                            >
+                              <bdi>
+                                {format(copy.dialog.history.points, {
+                                  value: item.points,
+                                })}
+                              </bdi>
+                            </span>
 
-                          <span
-                            className={cn(
-                              "rounded-lg px-2.5 py-0.5 font-heading text-sm font-extrabold tabular-nums",
-                              item.points >= 6
-                                ? "bg-pitch-soft text-pitch-strong"
-                                : "bg-navy text-white"
-                            )}
-                          >
-                            {format(copy.dialog.history.points, {
-                              value: item.points,
-                            })}
-                          </span>
-                        </div>
+                            <ChevronDown
+                              aria-hidden="true"
+                              className={cn(
+                                "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                                isOpen && "rotate-180 text-navy"
+                              )}
+                            />
+                          </div>
+                        </button>
 
-                        <p
-                          dir="auto"
-                          className="mt-1.5 text-chart-axis font-medium text-muted-foreground sm:text-xs"
+                        {/* Smooth Collapsible Official FPL Points Receipt */}
+                        <div
+                          data-state={isOpen ? "open" : "closed"}
+                          className="fixture-accordion"
                         >
-                          {breakdown.join(" · ")}
-                        </p>
+                          <div className="fixture-accordion-inner">
+                            <div className="border-t border-border/70 bg-muted/15 px-3 py-2.5 sm:px-4 sm:py-3">
+                              {receiptLines.length === 0 ? (
+                                <p className="text-xs font-medium text-muted-foreground">
+                                  {copy.dialog.history.didNotPlay}
+                                </p>
+                              ) : (
+                                <div className="flex flex-col gap-2">
+                                  {/* Event-by-Event Official Points Breakdown */}
+                                  <div className="divide-y divide-border/60 rounded-lg border border-border bg-white px-3 py-0.5">
+                                    {receiptLines.map((line) => {
+                                      const sign = line.points > 0 ? "+" : "";
+                                      return (
+                                        <div
+                                          key={line.key}
+                                          className="flex items-center justify-between gap-2 py-1.5 text-xs"
+                                        >
+                                          <div className="flex min-w-0 items-center gap-2">
+                                            <span className="font-semibold text-navy">
+                                              {line.label}
+                                            </span>
+                                            <span className="rounded-md bg-muted px-1.5 py-0.5 text-chart-axis font-bold text-muted-foreground tabular-nums">
+                                              <bdi dir="ltr">
+                                                {line.statValue}
+                                              </bdi>
+                                            </span>
+                                          </div>
+
+                                          <span
+                                            className={cn(
+                                              "shrink-0 font-heading text-sm font-extrabold tabular-nums",
+                                              line.points > 0
+                                                ? "text-pitch-strong"
+                                                : line.points < 0
+                                                  ? "text-danger"
+                                                  : "text-muted-foreground"
+                                            )}
+                                          >
+                                            <bdi>
+                                              {format(
+                                                copy.dialog.history.receipt
+                                                  .ptsSigned,
+                                                {
+                                                  sign,
+                                                  pts: line.points,
+                                                }
+                                              )}
+                                            </bdi>
+                                          </span>
+                                        </div>
+                                      );
+                                    })}
+
+                                    {/* Final Summed Total Row */}
+                                    <div className="flex items-center justify-between gap-2 bg-muted/20 py-2 font-extrabold">
+                                      <span className="text-xs text-navy">
+                                        {copy.dialog.history.receipt.totalRow}
+                                      </span>
+                                      <span
+                                        className={cn(
+                                          "font-heading text-sm tabular-nums",
+                                          item.points >= 6
+                                            ? "text-pitch-strong"
+                                            : item.points < 0
+                                              ? "text-danger"
+                                              : "text-navy"
+                                        )}
+                                      >
+                                        <bdi>
+                                          {format(copy.dialog.history.points, {
+                                            value: item.points,
+                                          })}
+                                        </bdi>
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {/* Separated Non-Scoring Opta Context Footer */}
+                                  {optaPills.length > 0 ? (
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                      <span className="text-chip-gw font-bold text-muted-foreground">
+                                        {
+                                          copy.dialog.history.receipt
+                                            .underlyingLabel
+                                        }
+                                      </span>
+                                      {optaPills.map((pill) => (
+                                        <span
+                                          key={pill.label}
+                                          className="inline-flex items-center gap-1 rounded-md border border-border bg-white px-2 py-0.5 text-chip-gw font-semibold text-muted-foreground"
+                                        >
+                                          <span>{pill.label}</span>
+                                          <bdi
+                                            dir="ltr"
+                                            className="font-heading font-extrabold text-navy tabular-nums"
+                                          >
+                                            {pill.value}
+                                          </bdi>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : null}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
                       </li>
                     );
                   })}

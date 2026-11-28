@@ -73,6 +73,34 @@ export function formatWeekdayDateTimeInViewerZone(
   }).format(new Date(iso));
 }
 
+/** Compact weekday + day + short month + kickoff time for fixture lists. */
+export function formatFixtureKickoff(iso: string, locale: Locale): string {
+  return formatter(
+    locale,
+    {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    },
+    SITE_TIME_ZONE
+  ).format(new Date(iso));
+}
+
+export function formatFixtureKickoffInViewerZone(
+  iso: string,
+  locale: Locale
+): string {
+  return formatter(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
 export function formatDayHeading(iso: string, locale: Locale): string {
   return formatter(
     locale,

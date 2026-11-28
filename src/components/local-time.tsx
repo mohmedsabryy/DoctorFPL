@@ -5,13 +5,19 @@ import type { Locale } from "@/i18n/config";
 import {
   formatDateTime,
   formatDateTimeInViewerZone,
+  formatFixtureKickoff,
+  formatFixtureKickoffInViewerZone,
   formatTimeInSiteZone,
   formatTimeInViewerZone,
   formatWeekdayDateTime,
   formatWeekdayDateTimeInViewerZone,
 } from "@/lib/datetime";
 
-export type LocalTimeVariant = "time" | "datetime" | "weekdayDateTime";
+export type LocalTimeVariant =
+  | "time"
+  | "datetime"
+  | "weekdayDateTime"
+  | "fixtureKickoff";
 
 function formatServer(
   iso: string,
@@ -20,6 +26,9 @@ function formatServer(
 ): string {
   if (variant === "weekdayDateTime") {
     return formatWeekdayDateTime(iso, locale);
+  }
+  if (variant === "fixtureKickoff") {
+    return formatFixtureKickoff(iso, locale);
   }
   if (variant === "datetime") {
     return formatDateTime(iso, locale);
@@ -34,6 +43,9 @@ function formatClient(
 ): string {
   if (variant === "weekdayDateTime") {
     return formatWeekdayDateTimeInViewerZone(iso, locale);
+  }
+  if (variant === "fixtureKickoff") {
+    return formatFixtureKickoffInViewerZone(iso, locale);
   }
   if (variant === "datetime") {
     return formatDateTimeInViewerZone(iso, locale);

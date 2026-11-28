@@ -9,6 +9,11 @@ import type {
   PlayerDetail,
   PlayerHistoryItem,
 } from "@/lib/player-types";
+import {
+  calculatePlayerNextGwXpts,
+  computeLeagueStrengthAverages,
+  type TeamStrengthProfile,
+} from "@/lib/xpts";
 import { cachedRead, TAGS } from "./cache";
 import {
   FRESHNESS_MS,
@@ -40,6 +45,16 @@ const TEAM_SELECT = {
   nameAr: true,
   shortName: true,
   shortNameAr: true,
+} as const;
+
+const BOARD_TEAM_SELECT = {
+  ...TEAM_SELECT,
+  strength: true,
+  strengthAttackHome: true,
+  strengthAttackAway: true,
+  strengthDefHome: true,
+  strengthDefAway: true,
+  raw: true,
 } as const;
 
 const OPPONENT_SELECT = {
@@ -181,7 +196,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         news: true,
         newsAr: true,
         raw: true,
-        team: { select: TEAM_SELECT },
+        team: { select: BOARD_TEAM_SELECT },
         position: { select: POSITION_SELECT },
       },
     }),
@@ -197,6 +212,8 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         kickoffTime: true,
         homeTeamId: true,
         awayTeamId: true,
+        homeScore: true,
+        awayScore: true,
         teamHDifficulty: true,
         teamADifficulty: true,
         finished: true,
@@ -254,6 +271,33 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
 
   const teamFinished = new Map<number, number>();
   const nextByTeam = new Map<number, NextFixture[]>();
+  const clubRecord = new Map<
+    number,
+    {
+      homePlayed: number;
+      homeGoalsFor: number;
+      homeGoalsAgainst: number;
+      awayPlayed: number;
+      awayGoalsFor: number;
+      awayGoalsAgainst: number;
+    }
+  >();
+
+  function ensureClubRecord(teamId: number) {
+    let rec = clubRecord.get(teamId);
+    if (!rec) {
+      rec = {
+        homePlayed: 0,
+        homeGoalsFor: 0,
+        homeGoalsAgainst: 0,
+        awayPlayed: 0,
+        awayGoalsFor: 0,
+        awayGoalsAgainst: 0,
+      };
+      clubRecord.set(teamId, rec);
+    }
+    return rec;
+  }
 
   for (const fixture of fixtures) {
     if (fixture.finished) {
@@ -265,6 +309,21 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         fixture.awayTeamId,
         (teamFinished.get(fixture.awayTeamId) ?? 0) + 1
       );
+
+      if (
+        typeof fixture.homeScore === "number" &&
+        typeof fixture.awayScore === "number"
+      ) {
+        const homeRec = ensureClubRecord(fixture.homeTeamId);
+        homeRec.homePlayed += 1;
+        homeRec.homeGoalsFor += fixture.homeScore;
+        homeRec.homeGoalsAgainst += fixture.awayScore;
+
+        const awayRec = ensureClubRecord(fixture.awayTeamId);
+        awayRec.awayPlayed += 1;
+        awayRec.awayGoalsFor += fixture.awayScore;
+        awayRec.awayGoalsAgainst += fixture.homeScore;
+      }
       continue;
     }
 
@@ -315,6 +374,79 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     nextByTeam.set(teamId, list.slice(0, 5));
   }
 
+  const strengthMap = new Map<number, TeamStrengthProfile>();
+  for (const player of players) {
+    if (strengthMap.has(player.team.id)) continue;
+
+    const t = player.team;
+    if (
+      t.strengthAttackHome > 0 &&
+      t.strengthAttackAway > 0 &&
+      t.strengthDefHome > 0 &&
+      t.strengthDefAway > 0
+    ) {
+      strengthMap.set(t.id, {
+        id: t.id,
+        strengthAttackHome: t.strengthAttackHome,
+        strengthAttackAway: t.strengthAttackAway,
+        strengthDefHome: t.strengthDefHome,
+        strengthDefAway: t.strengthDefAway,
+      });
+      continue;
+    }
+
+    // 2026/27 FPL bootstrap zeroes `strength_attack_*` / `strength_defence_*`.
+    // Synthesize calibrated Elo-scale ratings from `strength_overall_home/away`
+    // (1..5) blended with Empirical Bayes actual season Home/Away goals.
+    const teamRaw = asRawObject(t.raw);
+    const overallHome = Math.min(
+      5,
+      Math.max(
+        1,
+        rawInt(teamRaw, "strength_overall_home", t.strength > 0 ? t.strength : 3)
+      )
+    );
+    const overallAway = Math.min(
+      5,
+      Math.max(
+        1,
+        rawInt(teamRaw, "strength_overall_away", t.strength > 0 ? t.strength : 3)
+      )
+    );
+
+    const priorRatingHome = 980 + (overallHome - 1) * 90;
+    const priorRatingAway = 980 + (overallAway - 1) * 90;
+    const rec = clubRecord.get(t.id);
+    const priorMatches = 5;
+
+    const priorAttHome = 1.56 * (priorRatingHome / 1160);
+    const priorAttAway = 1.3 * (priorRatingAway / 1160);
+    const priorConcededHome = 1.3 * (1160 / priorRatingHome);
+    const priorConcededAway = 1.56 * (1160 / priorRatingAway);
+
+    const postAttHome =
+      ((rec?.homeGoalsFor ?? 0) + priorMatches * priorAttHome) /
+      ((rec?.homePlayed ?? 0) + priorMatches);
+    const postAttAway =
+      ((rec?.awayGoalsFor ?? 0) + priorMatches * priorAttAway) /
+      ((rec?.awayPlayed ?? 0) + priorMatches);
+    const postConcededHome =
+      ((rec?.homeGoalsAgainst ?? 0) + priorMatches * priorConcededHome) /
+      ((rec?.homePlayed ?? 0) + priorMatches);
+    const postConcededAway =
+      ((rec?.awayGoalsAgainst ?? 0) + priorMatches * priorConcededAway) /
+      ((rec?.awayPlayed ?? 0) + priorMatches);
+
+    strengthMap.set(t.id, {
+      id: t.id,
+      strengthAttackHome: Math.round(1160 * (postAttHome / 1.56)),
+      strengthAttackAway: Math.round(1160 * (postAttAway / 1.3)),
+      strengthDefHome: Math.round(1160 * (1.3 / Math.max(0.55, postConcededHome))),
+      strengthDefAway: Math.round(1160 * (1.56 / Math.max(0.65, postConcededAway))),
+    });
+  }
+  const strengthAverages = computeLeagueStrengthAverages(strengthMap.values());
+
   const rows: PlayerBoardItem[] = players.map((player) => {
     const teamFinishedFixtures = teamFinished.get(player.team.id) ?? 0;
     const form = dec(player.form);
@@ -328,6 +460,40 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     const transfersOutEvent = rawInt(raw, "transfers_out_event", 0);
     const defcon = rawInt(raw, "defensive_contribution", 0);
     const starts = rawInt(raw, "starts", 0);
+    const penaltiesOrder = rawOrder(raw, "penalties_order");
+    const cornersOrder = rawOrder(raw, "corners_and_indirect_freekicks_order");
+    const freekicksOrder = rawOrder(raw, "direct_freekicks_order");
+    const nextFixtures = nextByTeam.get(player.team.id) ?? [];
+    const formSpark = sparkByPlayer.get(player.id) ?? EMPTY_SPARK;
+
+    const xPtsBreakdown = calculatePlayerNextGwXpts(
+      {
+        positionId: player.position.id,
+        teamId: player.team.id,
+        status: player.status,
+        chanceOfPlaying: player.chanceOfPlaying,
+        minutes: player.minutes,
+        starts,
+        teamFinishedFixtures,
+        form,
+        formSpark,
+        goalsScored: player.goalsScored,
+        assists: player.assists,
+        expectedGoals: expectedGoals ?? 0,
+        expectedAssists: expectedAssists ?? 0,
+        defcon,
+        saves: player.saves,
+        bonus: player.bonus,
+        yellowCards: player.yellowCards,
+        redCards: player.redCards,
+        penaltiesOrder,
+        nextFixtures,
+      },
+      anchor,
+      strengthMap,
+      strengthAverages
+    );
+
     const priceMillions = player.nowCost > 0 ? player.nowCost / 10 : 4;
     const valueSeasonRaw = rawNum(raw, "value_season");
     const valueSeason =
@@ -343,6 +509,15 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
       form,
     });
 
+    const teamRef = {
+      id: player.team.id,
+      code: player.team.code,
+      name: player.team.name,
+      nameAr: player.team.nameAr,
+      shortName: player.team.shortName,
+      shortNameAr: player.team.shortNameAr,
+    };
+
     return {
       id: player.id,
       code: player.code,
@@ -350,7 +525,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
       secondName: player.secondName,
       webName: player.webName,
       webNameAr: player.webNameAr,
-      team: player.team,
+      team: teamRef,
       position: player.position,
       nowCost: player.nowCost,
       costChangeEvent: player.costChangeEvent,
@@ -401,21 +576,22 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         rawNum(raw, "saves_per_90")
       ),
       valueSeason,
-      epNext: rawNum(raw, "ep_next"),
+      epNext: xPtsBreakdown.total,
+      xPtsBreakdown,
       transfersInEvent,
       transfersOutEvent,
       netTransfersEvent: transfersInEvent - transfersOutEvent,
-      penaltiesOrder: rawOrder(raw, "penalties_order"),
-      cornersOrder: rawOrder(raw, "corners_and_indirect_freekicks_order"),
-      freekicksOrder: rawOrder(raw, "direct_freekicks_order"),
+      penaltiesOrder,
+      cornersOrder,
+      freekicksOrder,
       news: player.news,
       newsAr: player.newsAr,
       status: player.status,
       chanceOfPlaying: player.chanceOfPlaying,
       teamFinishedFixtures,
-      nextFixtures: nextByTeam.get(player.team.id) ?? [],
+      nextFixtures,
       next3Average: teamNext3Average.get(player.team.id) ?? null,
-      formSpark: sparkByPlayer.get(player.id) ?? EMPTY_SPARK,
+      formSpark,
       badgeKinds: badges.kinds,
       availability: badges.availability,
     };
@@ -424,7 +600,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
   return { data: rows, meta };
 }
 
-export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v2"], {
+export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v3"], {
   revalidate: 1800,
   tags: [TAGS.bootstrap, TAGS.fixtures],
 });
@@ -624,6 +800,7 @@ export async function queryPlayerHistory(
       goals: true,
       assists: true,
       cleanSheet: true,
+      goalsConceded: true,
       defcon: true,
       bonus: true,
       bps: true,
@@ -661,6 +838,7 @@ export async function queryPlayerHistory(
         goals: row.goals,
         assists: row.assists,
         cleanSheets: row.cleanSheet ? 1 : 0,
+        goalsConceded: row.goalsConceded,
         defcon: row.defcon ?? 0,
         bonus: row.bonus,
         bps: row.bps,
@@ -695,7 +873,7 @@ export async function getLivePlayerHistory(
     return mirrorHistory.data;
   }
 
-  const redisKey = `player:history:v1:${playerId}`;
+  const redisKey = `player:history:v2:${playerId}`;
   const cached = await cacheGet<PlayerHistoryItem[]>(redisKey);
   if (cached) return cached.value;
 
@@ -733,6 +911,12 @@ export async function getLivePlayerHistory(
       goals: rawInt(entry, "goals_scored", 0),
       assists: rawInt(entry, "assists", 0),
       cleanSheets: rawInt(entry, "clean_sheets", 0),
+      goalsConceded: rawInt(entry, "goals_conceded", 0),
+      ownGoals: rawInt(entry, "own_goals", 0),
+      penaltiesSaved: rawInt(entry, "penalties_saved", 0),
+      penaltiesMissed: rawInt(entry, "penalties_missed", 0),
+      yellowCards: rawInt(entry, "yellow_cards", 0),
+      redCards: rawInt(entry, "red_cards", 0),
       saves: rawInt(entry, "saves", 0),
       defcon: rawInt(entry, "defensive_contribution", 0),
       bonus: rawInt(entry, "bonus", 0),

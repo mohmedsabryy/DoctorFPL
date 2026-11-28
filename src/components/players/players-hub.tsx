@@ -461,7 +461,13 @@ export function PlayersHub({
             ? initialHistory
             : null
         }
-        inSquad={false}
+        teamFixtures={
+          activePlayer
+            ? (teamFixtures?.[activePlayer.team.id] ??
+              activePlayer.nextFixtures)
+            : []
+        }
+        inSquad={Boolean(activePlayer && squadSet.has(activePlayer.id))}
         locale={locale}
         onClose={() => updateQuery({ ...query, player: null })}
         onFindReplacements={(sold) =>

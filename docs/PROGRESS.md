@@ -1,6 +1,6 @@
 # DoctorFPL — Project Progress & Continuity Log
 
-> **Last Updated:** 2026-11-27
+> **Last Updated:** 2026-11-28
 > **Purpose:** Single source of truth for cross-conversation continuity. Any new session must read this file first before continuing work, and update it whenever a page or milestone is completed and approved.
 
 ---
@@ -28,7 +28,7 @@
   - Position identity tokens (`GKP / DEF / MID / FWD`)
   - Tactile button classes (`.btn-tactile-navy`, `.btn-tactile-pitch`, `.btn-social`)
 - **Arabic Sports Typography:** `Cairo` (headings) + `Readex Pro` (body/forms) via `[dir="rtl"]` in `src/app/globals.css`, with `letter-spacing: 0` enforced across `[dir="rtl"] :is(h1..h6, [class*="tracking-"])` so Arabic glyphs never pinch.
-- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `954` synced keys documented in `docs/03-i18n-strings.md`.
+- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `1074` synced keys documented in `docs/03-i18n-strings.md`.
 
 ### C. Page #1 Approved — Authentication Suite (`/signin`, `/signup`, `/forgot-password`, `/reset-password`, `/auth-error`)
 - **Visual Craft (Vercel / Clerk-inspired):**
@@ -74,7 +74,7 @@
   - **Tab 1 (`ملخص المباراة` / `Match Summary`):** Ordered independent floating cards (`Goals -> Assists -> Bonus Points -> DEFCON -> GK Saves -> Cards`) with player portraits visible on every row across both mobile and desktop, smooth bottom collapse menus for BPS Standings and full DEFCON list, official `+1` per 3 GK Saves logic matching DEFCON, fixed RTL Latin player-name alignment, and `<span dir="ltr">+N</span>` plus-sign isolation.
   - **Tab 2 (`نقاط لاعبيك` / `My Players`):** Automatic live badge count on tab trigger + personalized match tracker powered by Redis-cached `fetchManagerPicks` (`/entry/{id}/event/{gw}/picks/`, falling back to current locked squad for upcoming GWs), in-place pop-up `LinkFplTeamDialog` for unlinked users without leaving `/fixtures`, balanced 2-line mobile typography, and an optional `"Show all players from both clubs"` disclosure (2-team switcher on mobile, side-by-side tables on desktop).
 
-### G. Page #4 Built & Ready for User Review — Players Reference Hub (`/players`)
+### G. Page #4 Approved — Players Reference Hub (`/players`)
 - **Zero-Clutter Broadcast Architecture (`players/page.tsx`, `players-hub.tsx`, `player-badges.tsx`, `player-names.ts`):**
   - Compact `.bg-hero-arena` header (`اللاعبون` / `Players`) matching `/profile` & `/fixtures` with live player count pill, instant normalized Arabic/English search (`/` shortcut, matching full names & Arabic club names like `ارسنال`), and 1-tap **Find Replacement** + **Compare Players** CTAs.
   - **Official English Player & Club Names Across Both Locales (`player-names.ts`):** All player names (`Haaland`, `De Cuyper`, `Groß`) and club names (`BHA`, `MCI`, `Arsenal`) render in crisp English (`dir="ltr"`) across `/ar/players` and `/en/players` to prevent mixed scripts and mobile club truncation, while preserving full bilingual Arabic + English search.
@@ -92,7 +92,14 @@
   - Header **Compare Players (`مقارنة لاعبين`)** CTA (`.btn-tactile-compare` with bespoke mini Hexagon Radar SVG icon `CompareRadarIcon`) opens two searchable player slots (`First Player` & `Second Player`) featuring full-height `500×500` kit cutouts, a `2×2` KPI snapshot (`Points · Price · Form · Own %`), and `Next 3` fixtures when picking the 2nd player so there is zero empty card space.
   - **Symmetrical Desktop & Mobile Duel Cards + Dedicated Set-Pieces Bar (`player-compare-dialog.tsx`):** Both Desktop and Mobile duel cards use full-height portraits on `inline-start` and top-aligned (`justify-start`) data stacks (`Club/Pos -> Name -> Points -> Price`, with any `Doubt/Injured` badge placed below so core rows never shift out of alignment), while **Set-Piece Duties** live in a dedicated `SetPiecesComparisonBar` directly beneath the player cards and above `Radar / Statistics / Fixtures`.
   - **Zero-Scroll Mobile Duel UX (`< lg`):** Side-by-side VS player header (`grid-cols-2`, never stacked vertically) + instant 3-tab switcher (`Radar | Statistics | Next 5` with 2 side-by-side vertical fixture columns), plus a smart 1-player `CompareDock` showing `[Player 1] ⇄ [+]` and full unclipped prompt (`Select a 2nd player` / `اختر لاعباً ثانياً للمقارنة`) until 2 players are chosen.
-  - Cleaned `PlayerDialog` with live Redis-cached 2026/27 match-by-match `GW Match Log` via `getLivePlayerHistory`.
+  - **Broadcast Player Dossier & Proprietary `DoctorFPL xPts` Engine (`player-dialog.tsx`, `player-news.ts`, `xpts.ts`):**
+    - Responsive studio header: `[Portrait | Identity + 2×2 KPIs]` with a full-width `col-span-2 grid-cols-2` action bar (`Find replacement` + `Compare`) below on mobile (`< sm`) so neither button ever clips off narrow phones, transitioning seamlessly via `sm:row-span-2` into a parallel side-by-side header on desktop (`sm+`).
+    - Always-visible bilingual **Availability & Injury Banner** directly beneath the header when flagged, powered by deterministic official FPL news translation (`parsePlayerInjury` in `src/lib/player-news.ts`) into clear Pan-Arab FPL Arabic & standard English (zero medical symbols).
+    - **Proprietary `DoctorFPL xPts` Probabilistic Model (`src/lib/xpts.ts`, `src/server/services/players.ts`):** Synthesizes calibrated club Home/Away Attack & Defence ratings from `strength_overall_home/away` + Empirical Bayes actual 2026/27 goals scored/conceded whenever upstream FPL `strength_attack_*` / `strength_defence_*` are zeroed (`0`), with strict `Number.isFinite` guards (`0` `NaN` across all 600+ players), Empirical Bayes 4-match player shrinkage, exact 2026/27 FPL scoring rules (`DEFCON` 10/12 thresholds, `CS` $e^{-\lambda}$, `Saves/3`, `chanceOfPlaying`, Blank/Double GWs), and a collision-padded `(i)` component breakdown popover.
+    - Zero-scroll 3-tab grid (`Statistics | Fixtures | Match Log` / `الإحصائيات | المباريات | سجل الجولات`):
+      - `Statistics`: Top 3 decision tiles (`GW xPts`, `Pts / Game`, compact `GW Transfers`), `11/11` starts ratio (Pitch Green badge when 100% starter), bespoke minimal vector icons on `Goals`, `Assists`, and `Clean Sheets`, no `Total BPS` noise, and strictly position-tailored fields (no `Saves` on outfielders, no `Clean Sheets` on Forwards).
+      - `Fixtures`: Non-wrapping rows with weekday/date/kickoff time + `FdrChip` + expandable `+N more fixtures` collapse menu.
+      - `GW Match Log`: Smooth collapsible `.fixture-accordion` rows (latest GW open by default, 3-letter club codes on mobile so zero truncation) revealing a full **Official FPL Points Receipt** (`Minutes`, `Goals`, `Assists`, `CS`, `DEFCON`, `Saves`, `Bonus`, `Cards`, `Goals Conceded`, `Penalties` -> exact `Total GW Points`), cleanly separated from non-scoring Opta match metrics (`xG`, `xA`, `DEFCON`).
 
 ---
 
@@ -110,8 +117,9 @@ When designing Home (`/`), Profile, and upcoming tools, highlight DoctorFPL's 5 
 
 1. **[APPROVED & DEPLOYED] Page #2: `/profile` (`src/app/[locale]/(site)/profile/`)**
 2. **[APPROVED & DEPLOYED] Page #3: `/fixtures` (`src/app/[locale]/(site)/fixtures/`)**
-3. **[BUILT — AWAITING USER REVIEW] Page #4: `/players` (`src/app/[locale]/(site)/players/`)**
-4. **[NEXT AFTER `/players` APPROVAL] Page #5: `/` Home Page (`src/app/[locale]/(site)/page.tsx`)**
+3. **[APPROVED & DEPLOYED] Page #4: `/players` (`src/app/[locale]/(site)/players/`)**
+   - Header, Filter Bar, Unified Stats Table, Replacement Finder, Head-to-Head Compare, Broadcast `PlayerDialog`, bilingual injury parser (`player-news.ts`), and `DoctorFPL xPts` engine (`xpts.ts`) completed, verified across all 674 synced 2026/27 PL players, and deployed.
+4. **[NEXT TARGET] Page #5: `/` Home Page (`src/app/[locale]/(site)/page.tsx`)**
    - Confirm final Home Hero direction, showcase the 5 core DoctorFPL edges cleanly without clutter, and polish live matchday + scouting radar sections.
 5. **Upcoming Phase Feature Pages:**
    - `/fdr` (Multi-GW Fixture Difficulty Matrix)

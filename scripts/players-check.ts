@@ -118,6 +118,8 @@ async function main(): Promise<void> {
     priceChangeDirection,
     visibleBadgeKinds,
   } = await import("../src/lib/player-badges");
+  const { calculatePlayerNextGwXpts, computeLeagueStrengthAverages } =
+    await import("../src/lib/xpts");
 
   console.log("\nplayers:check - pure kernel\n");
 
@@ -231,6 +233,199 @@ async function main(): Promise<void> {
   });
   check("badges: quiet player has none", quiet.kinds.length === 0);
   check("badges: quiet player availability null", quiet.availability === null);
+
+  // --- DoctorFPL xPts engine ---------------------------------------------
+  const sampleStrengths = new Map([
+    [
+      1,
+      {
+        id: 1,
+        strengthAttackHome: 1350,
+        strengthAttackAway: 1310,
+        strengthDefHome: 1340,
+        strengthDefAway: 1300,
+      },
+    ],
+    [
+      2,
+      {
+        id: 2,
+        strengthAttackHome: 1050,
+        strengthAttackAway: 1030,
+        strengthDefHome: 1050,
+        strengthDefAway: 1030,
+      },
+    ],
+  ]);
+  const sampleAverages = computeLeagueStrengthAverages(
+    sampleStrengths.values()
+  );
+
+  const eliteFwdBase = {
+    positionId: 4,
+    teamId: 1,
+    status: "a",
+    chanceOfPlaying: null,
+    minutes: 960,
+    starts: 11,
+    teamFinishedFixtures: 11,
+    form: 7.4,
+    formSpark: [8, 6, 9, 2, 12] as PlayerBoardItem["formSpark"],
+    goalsScored: 10,
+    assists: 2,
+    expectedGoals: 8.6,
+    expectedAssists: 1.5,
+    defcon: 24,
+    saves: 0,
+    bonus: 14,
+    yellowCards: 1,
+    redCards: 0,
+    penaltiesOrder: 1,
+  };
+
+  const easyHomeFix: NextFixture = {
+    fixtureId: 901,
+    gameweekId: 12,
+    kickoffTime: null,
+    opponent: { id: 2, code: 2, shortName: "IPS" },
+    isHome: true,
+    difficulty: 2,
+  };
+  const toughAwayFix: NextFixture = {
+    fixtureId: 902,
+    gameweekId: 12,
+    kickoffTime: null,
+    opponent: { id: 1, code: 1, shortName: "MCI" },
+    isHome: false,
+    difficulty: 5,
+  };
+
+  const xptsHomeEasy = calculatePlayerNextGwXpts(
+    { ...eliteFwdBase, nextFixtures: [easyHomeFix] },
+    12,
+    sampleStrengths,
+    sampleAverages
+  );
+  const xptsAwayTough = calculatePlayerNextGwXpts(
+    { ...eliteFwdBase, teamId: 2, nextFixtures: [toughAwayFix] },
+    12,
+    sampleStrengths,
+    sampleAverages
+  );
+  const xptsInjured = calculatePlayerNextGwXpts(
+    { ...eliteFwdBase, status: "i", nextFixtures: [easyHomeFix] },
+    12,
+    sampleStrengths,
+    sampleAverages
+  );
+  const xptsBlankGw = calculatePlayerNextGwXpts(
+    { ...eliteFwdBase, nextFixtures: [{ ...easyHomeFix, gameweekId: 13 }] },
+    12,
+    sampleStrengths,
+    sampleAverages
+  );
+  const xptsDoubt50 = calculatePlayerNextGwXpts(
+    {
+      ...eliteFwdBase,
+      status: "d",
+      chanceOfPlaying: 50,
+      nextFixtures: [easyHomeFix],
+    },
+    12,
+    sampleStrengths,
+    sampleAverages
+  );
+  const xptsDoubleGw = calculatePlayerNextGwXpts(
+    {
+      ...eliteFwdBase,
+      nextFixtures: [easyHomeFix, { ...easyHomeFix, fixtureId: 903 }],
+    },
+    12,
+    sampleStrengths,
+    sampleAverages
+  );
+  const cameoSubFluke = calculatePlayerNextGwXpts(
+    {
+      ...eliteFwdBase,
+      minutes: 15,
+      starts: 0,
+      form: 1.0,
+      goalsScored: 1,
+      assists: 0,
+      expectedGoals: 0.45,
+      expectedAssists: 0,
+      bonus: 0,
+      penaltiesOrder: null,
+      nextFixtures: [easyHomeFix],
+    },
+    12,
+    sampleStrengths,
+    sampleAverages
+  );
+
+  check(
+    "xpts: elite home forward projects realistic 5.5-9.5 range",
+    xptsHomeEasy.total >= 5.5 && xptsHomeEasy.total <= 9.5,
+    String(xptsHomeEasy.total)
+  );
+  check(
+    "xpts: easy home beats tough away",
+    xptsHomeEasy.total > xptsAwayTough.total,
+    `${xptsHomeEasy.total} vs ${xptsAwayTough.total}`
+  );
+  check("xpts: injured player is 0.0", xptsInjured.total === 0);
+  check("xpts: blank GW is 0.0", xptsBlankGw.total === 0);
+  check(
+    "xpts: 50% doubt lowers projection",
+    xptsDoubt50.total > 0 && xptsDoubt50.total < xptsHomeEasy.total * 0.65,
+    `${xptsDoubt50.total} vs ${xptsHomeEasy.total}`
+  );
+  check(
+    "xpts: double GW sums both fixtures",
+    xptsDoubleGw.total >= xptsHomeEasy.total * 1.85,
+    `${xptsDoubleGw.total} vs ${xptsHomeEasy.total}`
+  );
+  check(
+    "xpts: Bayesian shrinkage prevents 15-min cameo fluke explosion",
+    cameoSubFluke.total < 2.2,
+    String(cameoSubFluke.total)
+  );
+
+  // Zeroed FPL bootstrap team strengths (exact 2026/27 upstream regression guard)
+  const zeroStrengths = new Map([
+    [
+      1,
+      {
+        id: 1,
+        strengthAttackHome: 0,
+        strengthAttackAway: 0,
+        strengthDefHome: 0,
+        strengthDefAway: 0,
+      },
+    ],
+    [
+      2,
+      {
+        id: 2,
+        strengthAttackHome: 0,
+        strengthAttackAway: 0,
+        strengthDefHome: 0,
+        strengthDefAway: 0,
+      },
+    ],
+  ]);
+  const zeroAverages = computeLeagueStrengthAverages(zeroStrengths.values());
+  const xptsZeroStrength = calculatePlayerNextGwXpts(
+    { ...eliteFwdBase, nextFixtures: [easyHomeFix] },
+    12,
+    zeroStrengths,
+    zeroAverages
+  );
+  check(
+    "xpts: zeroed team strengths fallback cleanly without NaN",
+    Number.isFinite(xptsZeroStrength.total) && xptsZeroStrength.total > 4,
+    String(xptsZeroStrength.total)
+  );
 
   // --- truncation --------------------------------------------------------
   const three: PlayerBadgeKind[] = [
@@ -769,6 +964,25 @@ async function main(): Promise<void> {
   check(
     "db: 20 teams",
     new Set(rows.map((row) => row.team.id)).size === 20
+  );
+  const nanXptsRows = rows.filter(
+    (row) =>
+      row.epNext === null ||
+      row.epNext === undefined ||
+      !Number.isFinite(row.epNext) ||
+      !row.xPtsBreakdown ||
+      !Number.isFinite(row.xPtsBreakdown.total) ||
+      !Number.isFinite(row.xPtsBreakdown.appearance) ||
+      !Number.isFinite(row.xPtsBreakdown.attack) ||
+      !Number.isFinite(row.xPtsBreakdown.cleanSheet) ||
+      !Number.isFinite(row.xPtsBreakdown.defconOrSaves) ||
+      !Number.isFinite(row.xPtsBreakdown.bonusNet)
+  );
+  const positiveXptsRows = rows.filter((row) => (row.epNext ?? 0) > 0);
+  check(
+    "db: zero NaN xPts across all synced players",
+    nanXptsRows.length === 0 && positiveXptsRows.length >= 200,
+    `nan=${nanXptsRows.length}, positive=${positiveXptsRows.length}`
   );
   check(
     "db: next fixtures capped at five",

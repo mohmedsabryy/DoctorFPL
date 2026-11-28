@@ -185,6 +185,12 @@
   --players-banner-photo-h: 5.25rem;
   --players-slot-photo-w: 6.75rem;
   --players-slot-photo-h: 9.5rem;
+  --players-dossier-photo-w: 5.875rem;
+  --players-dossier-photo-w-sm: 7.75rem;
+  --players-dossier-photo-min-h: 8.5rem;
+  --players-dossier-photo-min-h-sm: 11rem;
+  --card-discipline-w: 0.5rem;
+  --card-discipline-h: 0.75rem;
   --players-mobile-duel-photo-w: 3.25rem;
   --players-compare-photo: 6.75rem;
   --players-radar-size: 17.5rem;

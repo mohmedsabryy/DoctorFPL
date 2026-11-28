@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{club}`, `{cost}`, `{count}`, `{delta}`, `{diff}`, `{email}`, `{first}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{home}`, `{id}`, `{in}`, `{level}`, `{max}`, `{min}`, `{mult}`, `{name}`, `{opp}`, `{order}`, `{out}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{season}`, `{second}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{year}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{delta}`, `{diff}`, `{email}`, `{first}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{home}`, `{id}`, `{in}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{opp}`, `{opponents}`, `{order}`, `{out}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{season}`, `{second}`, `{sign}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -373,7 +373,7 @@ numeral systems inside one table destroys column scanning.
 | `players.compare.fewerFixtures` | Show first 5 only | عرض أول 5 مباريات فقط |
 | `players.compare.setPiecesLabel` | Set Pieces | الكرات الثابتة |
 | `players.compare.noSetPieces` | None | لا يوجد |
-| `players.compare.compareFromDossier` | Compare player | قارنه بلاعب آخر |
+| `players.compare.compareFromDossier` | Compare | مقارنة |
 
 #### players.sort
 
@@ -1151,4 +1151,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_969 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1074 keys, generated from `src/i18n/dictionaries/en.ts`._
