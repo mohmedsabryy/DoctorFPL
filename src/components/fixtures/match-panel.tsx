@@ -279,9 +279,10 @@ export function MatchPanel({
   const copy = dictionary.fixtures;
 
   const notStarted = status.state === "scheduled";
+  const hasLiveElements = Boolean(live?.data.live);
   useEffect(() => {
-    if (!notStarted) void onRequest();
-  }, [notStarted, onRequest]);
+    if (!notStarted && !hasLiveElements) void onRequest();
+  }, [notStarted, hasLiveElements, onRequest]);
 
   const liveGame = live?.data.live ?? null;
   const elementsById = useMemo(

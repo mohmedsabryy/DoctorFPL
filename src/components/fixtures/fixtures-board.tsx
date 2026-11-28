@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import type { ViewerSquadState } from "@/app/api/fixtures/live/route";
+import { LocalTime } from "@/components/local-time";
 import type { Locale } from "@/i18n/config";
-import { getDictionary } from "@/i18n/dictionaries";
+import { format, getDictionary } from "@/i18n/dictionaries";
 import { dayKeyInSiteZone, formatDayHeading } from "@/lib/datetime";
 import type { FplEventLive, FplFixture } from "@/lib/fpl-types";
+import { cn } from "@/lib/utils";
 import type { FreshMeta } from "@/server/services/freshness";
 import type { FixtureListItem } from "@/server/services/fixtures";
 import type { PlayerRef } from "@/server/services/players";
@@ -22,13 +25,31 @@ export type LivePayload = {
   meta: FreshMeta;
 };
 
+type LiteLivePayload = {
+  data: {
+    live: FplEventLive | null;
+    fixtures: FplFixture[];
+  };
+  meta: FreshMeta;
+};
+
 const WINDOW_BEFORE_MS = 10 * 60 * 1000;
-const WINDOW_AFTER_MS = 150 * 60 * 1000;
-const POLL_MS = 30_000;
+const WINDOW_AFTER_MS = 165 * 60 * 1000;
+const POLL_MS = 25_000;
+const FOCUS_THROTTLE_MS = 10_000;
 const COLLAPSE_EXIT_MS = 280;
 
-export function isMatchWindow(fixtures: FixtureListItem[], now: number): boolean {
+export function isMatchWindow(
+  fixtures: FixtureListItem[],
+  now: number,
+  liveFixtures?: FplFixture[] | null
+): boolean {
   if (fixtures.some((fixture) => fixture.started && !fixture.finished)) {
+    return true;
+  }
+  if (
+    liveFixtures?.some((fixture) => fixture.started && !fixture.finished)
+  ) {
     return true;
   }
 
@@ -49,9 +70,11 @@ interface Group {
 }
 
 /**
- * Day-grouped fixture list with smooth inline CSS-grid expansion (`0fr <-> 1fr`),
- * shareable `?match=` URL state when one panel is open, and smart match-window
- * live polling.
+ * Day-grouped Broadcast Fixture Board with:
+ * - Self-healing initial hydration + zero-DB `25s` lite polling (`?lite=1`)
+ * - Instant tab-focus / network-reconnect wakeup
+ * - 1-tap manual Refresh control with live status counter & last-updated clock
+ * - Smooth inline CSS-grid expansion (`0fr <-> 1fr`) and `?match=` deep links
  */
 export function FixturesBoard({
   fixtures,
@@ -65,12 +88,14 @@ export function FixturesBoard({
   /** The ?match= deep link, already validated against this gameweek's list. */
   initialMatchId?: number | null;
 }) {
-  const copy = getDictionary(locale).fixtures;
+  const dictionary = getDictionary(locale);
+  const copy = dictionary.fixtures;
 
   const [live, setLive] = useState<LivePayload | null>(null);
   const [liveState, setLiveState] = useState<"idle" | "ready" | "error">(
     "idle"
   );
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [clock, setClock] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<number[]>(
     initialMatchId === null ? [] : [initialMatchId]
@@ -79,9 +104,11 @@ export function FixturesBoard({
     initialMatchId === null ? [] : [initialMatchId]
   );
   const unmountTimersRef = useRef<Map<number, number>>(new Map());
-
   const loadingRef = useRef(false);
-  const load = useCallback(async () => {
+  const lastLoadedAtRef = useRef(0);
+  const hasFullDataRef = useRef(false);
+
+  const loadFull = useCallback(async () => {
     if (loadingRef.current) return;
     loadingRef.current = true;
     try {
@@ -92,6 +119,8 @@ export function FixturesBoard({
       const payload = (await response.json()) as LivePayload;
       setLive(payload);
       setLiveState("ready");
+      hasFullDataRef.current = true;
+      lastLoadedAtRef.current = Date.now();
     } catch {
       setLiveState("error");
     } finally {
@@ -99,9 +128,64 @@ export function FixturesBoard({
     }
   }, [gameweekId]);
 
+  const loadLite = useCallback(
+    async (options: { forceFresh?: boolean } = {}) => {
+      if (!hasFullDataRef.current) {
+        await loadFull();
+        return;
+      }
+      if (loadingRef.current) return;
+      loadingRef.current = true;
+      try {
+        const params = new URLSearchParams({
+          gw: String(gameweekId),
+          lite: "1",
+        });
+        if (options.forceFresh) params.set("refresh", "1");
+
+        const response = await fetch(`/api/fixtures/live?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        const litePayload = (await response.json()) as LiteLivePayload;
+
+        setLive((prev) =>
+          prev
+            ? {
+                data: {
+                  ...prev.data,
+                  live: litePayload.data.live,
+                  fixtures: litePayload.data.fixtures,
+                },
+                meta: litePayload.meta,
+              }
+            : null
+        );
+        setLiveState("ready");
+        lastLoadedAtRef.current = Date.now();
+      } catch {
+        // Preserve existing live data on transient poll failure
+      } finally {
+        loadingRef.current = false;
+      }
+    },
+    [gameweekId, loadFull]
+  );
+
+  const handleManualRefresh = useCallback(async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await loadLite({ forceFresh: true });
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [isRefreshing, loadLite]);
+
   useEffect(() => {
-    void load();
-  }, [load]);
+    hasFullDataRef.current = false;
+    void loadFull();
+  }, [loadFull]);
 
   useEffect(() => {
     const timers = unmountTimersRef.current;
@@ -166,33 +250,39 @@ export function FixturesBoard({
     return () => window.clearInterval(id);
   }, []);
 
+  const liveFixtures = live?.data.fixtures ?? null;
+
   const inWindow = useMemo(
-    () => (clock === null ? false : isMatchWindow(fixtures, clock)),
-    [clock, fixtures]
+    () =>
+      clock === null ? false : isMatchWindow(fixtures, clock, liveFixtures),
+    [clock, fixtures, liveFixtures]
   );
 
   useEffect(() => {
-    if (!inWindow) return;
-
-    const tick = async () => {
+    const refreshOnReturn = () => {
       if (document.hidden) return;
-      await load();
+      if (Date.now() - lastLoadedAtRef.current < FOCUS_THROTTLE_MS) return;
+      void loadLite();
     };
 
-    void tick();
-    const id = window.setInterval(() => {
-      void tick();
-    }, POLL_MS);
-    const onVisibility = () => {
-      if (!document.hidden) void tick();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    window.addEventListener("focus", refreshOnReturn);
+    window.addEventListener("online", refreshOnReturn);
+
+    let intervalId: number | null = null;
+    if (inWindow) {
+      intervalId = window.setInterval(() => {
+        if (!document.hidden) void loadLite();
+      }, POLL_MS);
+    }
 
     return () => {
-      window.clearInterval(id);
-      document.removeEventListener("visibilitychange", onVisibility);
+      if (intervalId !== null) window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+      window.removeEventListener("focus", refreshOnReturn);
+      window.removeEventListener("online", refreshOnReturn);
     };
-  }, [inWindow, load]);
+  }, [inWindow, loadLite]);
 
   const groups = useMemo<Group[]>(() => {
     const list: Group[] = [];
@@ -213,35 +303,140 @@ export function FixturesBoard({
     return list;
   }, [fixtures, locale, copy.tbc]);
 
-  const liveFixtures = live?.data.fixtures ?? null;
   const liveById = useMemo(
     () => new Map((liveFixtures ?? []).map((row) => [row.id, row])),
     [liveFixtures]
   );
 
-  const statusFor = (fixture: FixtureListItem): FixtureStatus => {
-    const liveFixture = liveById.get(fixture.id);
-    const finished = liveFixture?.finished ?? fixture.finished;
-    const started = liveFixture?.started ?? fixture.started;
-    const homeScore = liveFixture?.team_h_score ?? fixture.homeScore;
-    const awayScore = liveFixture?.team_a_score ?? fixture.awayScore;
+  const statusMap = useMemo(() => {
+    const map = new Map<number, FixtureStatus>();
+    for (const fixture of fixtures) {
+      const liveFixture = liveById.get(fixture.id);
+      const finished = liveFixture?.finished ?? fixture.finished;
+      const started = liveFixture?.started ?? fixture.started;
+      const homeScore = liveFixture?.team_h_score ?? fixture.homeScore;
+      const awayScore = liveFixture?.team_a_score ?? fixture.awayScore;
+      const minutes = liveFixture?.minutes ?? 0;
 
-    if (finished) {
-      return { state: "finished", label: copy.fullTime, homeScore, awayScore };
+      if (finished) {
+        map.set(fixture.id, {
+          state: "finished",
+          label: copy.fullTime,
+          homeScore,
+          awayScore,
+          minutes,
+        });
+      } else if (started) {
+        map.set(fixture.id, {
+          state: "live",
+          label: copy.live,
+          homeScore: homeScore ?? 0,
+          awayScore: awayScore ?? 0,
+          minutes,
+        });
+      } else {
+        map.set(fixture.id, {
+          state: "scheduled",
+          label: null,
+          homeScore: null,
+          awayScore: null,
+          minutes: 0,
+        });
+      }
     }
-    if (started) {
-      return {
-        state: "live",
-        label: copy.live,
-        homeScore: homeScore ?? 0,
-        awayScore: awayScore ?? 0,
-      };
+    return map;
+  }, [fixtures, liveById, copy.fullTime, copy.live]);
+
+  const counts = useMemo(() => {
+    let liveCount = 0;
+    let finishedCount = 0;
+    let upcomingCount = 0;
+    for (const st of statusMap.values()) {
+      if (st.state === "live") liveCount += 1;
+      else if (st.state === "finished") finishedCount += 1;
+      else upcomingCount += 1;
     }
-    return { state: "scheduled", label: null, homeScore: null, awayScore: null };
-  };
+    return { liveCount, finishedCount, upcomingCount };
+  }, [statusMap]);
+
+  const updatedIso = live?.meta.updatedAt ?? null;
+  const updatedParts = dictionary.common.updated.split("{time}");
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-6">
+      {/* Live Matchday Broadcast Status & 1-Tap Instant Sync Strip */}
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 shadow-2xs transition-colors sm:px-5",
+          counts.liveCount > 0
+            ? "border-danger/30 bg-danger/6"
+            : "border-border bg-card"
+        )}
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {counts.liveCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-danger px-2.5 py-1 text-xs font-extrabold text-white shadow-2xs">
+              <span className="relative flex size-2 shrink-0">
+                <span
+                  aria-hidden="true"
+                  className="absolute inline-flex size-full animate-live-pulse rounded-full bg-white motion-reduce:hidden"
+                />
+                <span
+                  aria-hidden="true"
+                  className="relative inline-flex size-2 rounded-full bg-white"
+                />
+              </span>
+              <span>
+                {format(copy.liveNowBar, { count: counts.liveCount })}
+              </span>
+            </span>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-muted-foreground">
+            {counts.finishedCount > 0 ? (
+              <span className="rounded-lg border border-border bg-muted/55 px-2 py-0.5 text-navy tabular-nums">
+                {format(copy.summaryFinished, { count: counts.finishedCount })}
+              </span>
+            ) : null}
+            {counts.upcomingCount > 0 ? (
+              <span className="rounded-lg border border-border bg-muted/35 px-2 py-0.5 text-muted-foreground tabular-nums">
+                {format(copy.summaryUpcoming, { count: counts.upcomingCount })}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 ms-auto">
+          {updatedIso ? (
+            <span className="hidden text-chart-axis font-medium text-muted-foreground tabular-nums sm:inline">
+              {updatedParts[0]}
+              <LocalTime
+                iso={updatedIso}
+                locale={locale}
+                className="font-bold text-navy"
+              />
+              {updatedParts[1] ?? ""}
+            </span>
+          ) : null}
+
+          <button
+            type="button"
+            disabled={isRefreshing}
+            onClick={() => void handleManualRefresh()}
+            className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border bg-muted/45 px-3 py-1.5 text-xs font-extrabold text-navy transition-all hover:border-sky-strong/35 hover:bg-muted active:scale-98 disabled:cursor-not-allowed disabled:opacity-65 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <RefreshCw
+              aria-hidden="true"
+              className={cn(
+                "size-3.5 shrink-0 text-sky-strong",
+                isRefreshing && "animate-spin motion-reduce:animate-none"
+              )}
+            />
+            <span>{isRefreshing ? copy.refreshing : copy.refreshNow}</span>
+          </button>
+        </div>
+      </div>
+
       {groups.map((group) => (
         <section
           key={group.key}
@@ -262,7 +457,13 @@ export function FixturesBoard({
             {group.fixtures.map((fixture) => {
               const isOpen = expanded.includes(fixture.id);
               const isMounted = isOpen || mountedPanels.includes(fixture.id);
-              const rowStatus = statusFor(fixture);
+              const rowStatus = statusMap.get(fixture.id) ?? {
+                state: "scheduled",
+                label: null,
+                homeScore: null,
+                awayScore: null,
+                minutes: 0,
+              };
 
               return (
                 <li
@@ -290,7 +491,7 @@ export function FixturesBoard({
                           status={rowStatus}
                           live={live}
                           state={liveState}
-                          onRequest={load}
+                          onRequest={loadFull}
                           locale={locale}
                         />
                       ) : null}

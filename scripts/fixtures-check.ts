@@ -57,10 +57,17 @@ async function httpGet(
 }
 
 async function main(): Promise<void> {
-  const { queryGameweekContext, queryGameweeks, queryGameweekFixtures } =
-    await import("../src/server/services/fixtures");
+  const {
+    queryGameweekContext,
+    queryGameweeks,
+    queryGameweekFixtures,
+    resolveDefaultGameweekId,
+  } = await import("../src/server/services/fixtures");
   const { queryPlayerIndexForTeams } = await import(
     "../src/server/services/players"
+  );
+  const { getSmartLiveBundle, triggerBackgroundLiveRefresh } = await import(
+    "../src/server/services/live-matchday"
   );
   const { allowPublicRead } = await import("../src/lib/rate-limit");
   const { prisma } = await import("../src/lib/prisma");
@@ -108,6 +115,60 @@ async function main(): Promise<void> {
     `${allGameweeks.data?.length ?? 0} rows`
   );
 
+  // --- default Gameweek rollover lifecycle (`finished && dataChecked`) --
+  const mockNow = Date.parse("2026-11-24T12:00:00.000Z");
+  const baseMockGws = [
+    {
+      id: 11,
+      name: "Gameweek 11",
+      deadlineTime: "2026-11-21T11:00:00.000Z",
+      finished: false,
+      dataChecked: false,
+      isCurrent: true,
+      isNext: false,
+    },
+    {
+      id: 12,
+      name: "Gameweek 12",
+      deadlineTime: "2026-11-27T18:30:00.000Z",
+      finished: false,
+      dataChecked: false,
+      isCurrent: false,
+      isNext: true,
+    },
+  ];
+  check(
+    "default GW: shows current GW while matches are in progress",
+    resolveDefaultGameweekId(baseMockGws, mockNow) === 11
+  );
+  check(
+    "default GW: stays on current GW after final whistle until FPL dataChecked is true",
+    resolveDefaultGameweekId(
+      [
+        { ...baseMockGws[0]!, finished: true, dataChecked: false },
+        baseMockGws[1]!,
+      ],
+      mockNow
+    ) === 11
+  );
+  check(
+    "default GW: advances to next GW once finished AND dataChecked are both true",
+    resolveDefaultGameweekId(
+      [
+        { ...baseMockGws[0]!, finished: true, dataChecked: true },
+        baseMockGws[1]!,
+      ],
+      mockNow
+    ) === 12
+  );
+  check(
+    "default GW: advances to next GW once its deadline passes in wall-clock time",
+    resolveDefaultGameweekId(
+      baseMockGws,
+      Date.parse("2026-11-28T15:00:00.000Z")
+    ) === 12
+  );
+
   const fixtures = await queryGameweekFixtures(gameweek);
   const dbCount = await prisma.fixture.count({ where: { gameweekId: gameweek } });
   check(
@@ -145,6 +206,29 @@ async function main(): Promise<void> {
       index.data.every((player) => teamIds.includes(player.teamId)) &&
       index.meta.source === "postgres",
     `${index.data?.length ?? 0} players`
+  );
+
+  // --- smart Redis SWR live matchday bundle -----------------------------
+  const firstBundle = await getSmartLiveBundle(gameweek);
+  check(
+    "live-matchday: smart bundle populates fixtures and live elements",
+    firstBundle.bundle.data !== null &&
+      firstBundle.bundle.data.fixtures.length === dbCount &&
+      firstBundle.bundle.data.live !== null &&
+      firstBundle.bundle.data.live.elements.length > 0,
+    `source=${firstBundle.bundle.meta.source}, fixtures=${firstBundle.bundle.data?.fixtures.length ?? 0}`
+  );
+  if (firstBundle.needsBackgroundRefresh) {
+    await triggerBackgroundLiveRefresh(gameweek);
+  }
+  const secondBundle = await getSmartLiveBundle(gameweek);
+  check(
+    "live-matchday: immediate repeat serves fresh from Redis without background refetch",
+    secondBundle.bundle.data !== null &&
+      (secondBundle.bundle.meta.source === "redis" ||
+        secondBundle.bundle.meta.source === "fpl") &&
+      secondBundle.needsBackgroundRefresh === false,
+    `source=${secondBundle.bundle.meta.source}, swr=${secondBundle.needsBackgroundRefresh}`
   );
 
   // --- public-read limiter ----------------------------------------------

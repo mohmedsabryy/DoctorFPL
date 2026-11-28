@@ -23,6 +23,11 @@ export const CACHE_KEYS = {
   bootstrap: () => "bootstrap:current",
   fixtures: (gameweekId: number) => `fixtures:gw:${gameweekId}`,
   liveEvent: (gameweekId: number) => `live:event:${gameweekId}`,
+  liveBundle: (gameweekId: number) => `live:bundle:v1:${gameweekId}`,
+  liveRefreshLock: (gameweekId: number) => `lock:live:bundle:${gameweekId}`,
+  dbFixtureSyncLock: (gameweekId: number) =>
+    `lock:db:fixtures:${gameweekId}`,
+  dbGameweekSyncLock: () => "lock:db:gameweeks",
   element: (playerId: number) => `element:${playerId}`,
   entry: (managerId: number) => `entry:${managerId}`,
   entryHistory: (managerId: number) => `entry:history:${managerId}`,
@@ -52,6 +57,10 @@ export const CACHE_TTL_SECONDS = {
   entryHistory: 10 * 60,
   entryPicks: 15 * 60,
   historicalEntryPicks: 12 * 60 * 60,
+  /** Soft Redis retention for SWR live bundles (freshness window is 25s). */
+  liveBundleSoft: 15 * 60,
+  /** Finished gameweeks with confirmed bonus stay cached for 12 hours. */
+  liveBundleHistorical: 12 * 60 * 60,
 } as const;
 
 export type CachedValue<T> = {
@@ -108,5 +117,40 @@ export async function cacheDel(key: string): Promise<void> {
     await redis.del(key);
   } catch (error) {
     console.error(`[fpl-cache] del ${key} failed`, error);
+  }
+}
+
+const memoryLocks = new Map<string, number>();
+
+/**
+ * Distributed single-flight lock (`SET key 1 NX EX ttlSeconds`) so concurrent
+ * refreshes during a live goal spike trigger at most ONE upstream FPL fetch
+ * and ZERO redundant database writes. Falls back to an in-process timestamp
+ * lock when Redis is unconfigured.
+ */
+export async function tryAcquireLock(
+  key: string,
+  ttlSeconds: number
+): Promise<boolean> {
+  const now = Date.now();
+  const localExpiry = memoryLocks.get(key) ?? 0;
+  if (localExpiry > now) return false;
+
+  const redis = getRedis();
+  if (!redis) {
+    memoryLocks.set(key, now + ttlSeconds * 1000);
+    return true;
+  }
+
+  try {
+    const acquired = await redis.set(key, "1", { nx: true, ex: ttlSeconds });
+    if (acquired === "OK") {
+      memoryLocks.set(key, now + ttlSeconds * 1000);
+      return true;
+    }
+    return false;
+  } catch {
+    memoryLocks.set(key, now + ttlSeconds * 1000);
+    return true;
   }
 }

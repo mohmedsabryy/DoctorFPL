@@ -96,6 +96,7 @@ export type FplFixture = {
   /** True from the final whistle; `finished` flips much later (see below). */
   finished_provisional?: boolean;
   started: boolean | null;
+  minutes?: number;
   stats: unknown[];
 };
 

@@ -26,6 +26,7 @@ export type GameweekRef = {
   name: string;
   deadlineTime: string;
   finished: boolean;
+  dataChecked: boolean;
   isCurrent: boolean;
   isNext: boolean;
 };
@@ -61,6 +62,7 @@ function toGameweekRef(row: {
   name: string;
   deadlineTime: Date;
   finished: boolean;
+  dataChecked: boolean;
   isCurrent: boolean;
   isNext: boolean;
 }): GameweekRef {
@@ -69,9 +71,56 @@ function toGameweekRef(row: {
     name: row.name,
     deadlineTime: row.deadlineTime.toISOString(),
     finished: row.finished,
+    dataChecked: row.dataChecked,
     isCurrent: row.isCurrent,
     isNext: row.isNext,
   };
+}
+
+/**
+ * Resolves the default Gameweek displayed on `/fixtures` when no `?gw=` param
+ * is supplied:
+ * - Shows the active current Gameweek (`isCurrent`, or a newer GW whose
+ *   deadline has already passed) throughout all matches and provisional post-match
+ *   windows.
+ * - Advances automatically to the upcoming Gameweek (`next`) ONLY once the last
+ *   match of the current Gameweek has officially finished (`finished === true`)
+ *   AND FPL has finalized & verified all points/bonus (`dataChecked === true`).
+ */
+export function resolveDefaultGameweekId(
+  gameweeks: GameweekRef[],
+  nowMs = Date.now()
+): number | null {
+  if (gameweeks.length === 0) return null;
+
+  const sorted = [...gameweeks].sort((a, b) => a.id - b.id);
+  const flaggedCurrent = sorted.find((gw) => gw.isCurrent) ?? null;
+
+  let latestPassedDeadline: GameweekRef | null = null;
+  for (const gw of sorted) {
+    const dl = Date.parse(gw.deadlineTime);
+    if (!Number.isNaN(dl) && dl <= nowMs) {
+      latestPassedDeadline = gw;
+    }
+  }
+
+  const effectiveCurrent =
+    latestPassedDeadline &&
+    (!flaggedCurrent || latestPassedDeadline.id >= flaggedCurrent.id)
+      ? latestPassedDeadline
+      : (flaggedCurrent ?? sorted.find((gw) => gw.isNext) ?? sorted[0] ?? null);
+
+  if (!effectiveCurrent) return null;
+
+  if (effectiveCurrent.finished && effectiveCurrent.dataChecked) {
+    const nextGw =
+      sorted.find((gw) => gw.id === effectiveCurrent.id + 1) ??
+      sorted.find((gw) => gw.isNext && gw.id > effectiveCurrent.id) ??
+      null;
+    if (nextGw) return nextGw.id;
+  }
+
+  return effectiveCurrent.id;
 }
 
 export async function queryGameweeks(): Promise<Fresh<GameweekRef[]>> {
@@ -83,6 +132,7 @@ export async function queryGameweeks(): Promise<Fresh<GameweekRef[]>> {
         name: true,
         deadlineTime: true,
         finished: true,
+        dataChecked: true,
         isCurrent: true,
         isNext: true,
       },
@@ -148,19 +198,19 @@ export async function queryGameweekFixtures(
   };
 }
 
-export const listGameweeks = cachedRead(queryGameweeks, ["gameweeks"], {
-  revalidate: 1800,
+export const listGameweeks = cachedRead(queryGameweeks, ["gameweeks-v2"], {
+  revalidate: 300,
   tags: [TAGS.bootstrap],
 });
 
 export const getGameweekContext = cachedRead(
   queryGameweekContext,
-  ["gameweek-context"],
-  { revalidate: 1800, tags: [TAGS.bootstrap] }
+  ["gameweek-context-v2"],
+  { revalidate: 300, tags: [TAGS.bootstrap] }
 );
 
 export const listGameweekFixtures = cachedRead(
   queryGameweekFixtures,
-  ["gameweek-fixtures"],
-  { revalidate: 3600, tags: [TAGS.fixtures] }
+  ["gameweek-fixtures-v2"],
+  { revalidate: 60, tags: [TAGS.fixtures] }
 );

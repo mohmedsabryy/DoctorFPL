@@ -1,12 +1,13 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { LocalTime } from "@/components/local-time";
 import { TeamBadge } from "@/components/team-badge";
 import { clubCompactName, clubDisplayName } from "@/lib/club-name";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/i18n/config";
-import { getDictionary } from "@/i18n/dictionaries";
+import { format, getDictionary } from "@/i18n/dictionaries";
 import type { FixtureListItem } from "@/server/services/fixtures";
 
 export type FixtureStatus = {
@@ -14,6 +15,7 @@ export type FixtureStatus = {
   label: string | null;
   homeScore: number | null;
   awayScore: number | null;
+  minutes?: number;
 };
 
 /**
@@ -54,6 +56,33 @@ export function FixtureRow({
     status.homeScore !== null &&
     status.awayScore !== null &&
     status.awayScore > status.homeScore;
+
+  // Goal / score-change athletic pop animation during live play
+  const prevScoreKeyRef = useRef<string | null>(null);
+  const [scorePop, setScorePop] = useState(false);
+
+  useEffect(() => {
+    const nextKey =
+      status.homeScore !== null && status.awayScore !== null
+        ? `${status.homeScore}-${status.awayScore}`
+        : null;
+    if (
+      prevScoreKeyRef.current !== null &&
+      nextKey !== null &&
+      prevScoreKeyRef.current !== nextKey
+    ) {
+      setScorePop(true);
+      const timer = window.setTimeout(() => setScorePop(false), 900);
+      prevScoreKeyRef.current = nextKey;
+      return () => window.clearTimeout(timer);
+    }
+    prevScoreKeyRef.current = nextKey;
+  }, [status.homeScore, status.awayScore]);
+
+  const liveMinuteText =
+    status.state === "live" && (status.minutes ?? 0) > 0
+      ? format(copy.liveMinute, { min: status.minutes ?? 0 })
+      : null;
 
   return (
     <button
@@ -99,10 +128,11 @@ export function FixtureRow({
               <span
                 dir="ltr"
                 className={cn(
-                  "inline-flex min-w-14 items-center justify-center gap-1.5 rounded-xl px-2.5 py-1 font-heading text-base font-extrabold tabular-nums shadow-xs sm:min-w-20 sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xl",
+                  "inline-flex min-w-14 items-center justify-center gap-1.5 rounded-xl px-2.5 py-1 font-heading text-base font-extrabold tabular-nums shadow-xs transition-colors sm:min-w-20 sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xl",
                   status.state === "live"
                     ? "border border-danger/35 bg-danger/12 text-danger"
-                    : "bg-navy text-white"
+                    : "bg-navy text-white",
+                  scorePop && "animate-score-pop ring-2 ring-pitch"
                 )}
               >
                 <span
@@ -142,8 +172,8 @@ export function FixtureRow({
             )}
 
             {status.state === "live" ? (
-              <span className="text-chart-axis inline-flex items-center gap-1 rounded-full bg-danger/10 px-1.5 py-0.5 font-extrabold text-danger sm:text-xs">
-                <span className="relative flex size-1.5">
+              <span className="text-chart-axis inline-flex items-center gap-1 rounded-full bg-danger/10 px-2 py-0.5 font-extrabold whitespace-nowrap text-danger sm:text-xs">
+                <span className="relative flex size-1.5 shrink-0">
                   <span
                     aria-hidden="true"
                     className="absolute inline-flex size-full animate-live-pulse rounded-full bg-danger motion-reduce:hidden"
@@ -153,7 +183,17 @@ export function FixtureRow({
                     className="relative inline-flex size-1.5 rounded-full bg-danger"
                   />
                 </span>
-                {status.label}
+                <span>{status.label}</span>
+                {liveMinuteText ? (
+                  <>
+                    <span aria-hidden="true" className="opacity-60">
+                      ·
+                    </span>
+                    <span className="font-heading tabular-nums">
+                      {liveMinuteText}
+                    </span>
+                  </>
+                ) : null}
               </span>
             ) : status.state === "finished" ? (
               <span className="text-chart-axis font-bold tracking-wide text-muted-foreground uppercase sm:text-xs">

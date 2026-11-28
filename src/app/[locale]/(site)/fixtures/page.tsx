@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { Clock } from "lucide-react";
 import { Container } from "@/components/container";
 import { EmptyState } from "@/components/empty-state";
@@ -19,8 +20,10 @@ import {
   getGameweekContext,
   listGameweeks,
   listGameweekFixtures,
+  resolveDefaultGameweekId,
   type FixtureListItem,
 } from "@/server/services/fixtures";
+import { syncGameweekFlagsInBackground } from "@/server/services/live-matchday";
 
 export const revalidate = 60;
 
@@ -42,13 +45,7 @@ const resolveGameweek = cache(
       return requested;
     }
 
-    const context = await getGameweekContext();
-    return (
-      context.data?.current?.id ??
-      context.data?.next?.id ??
-      known[known.length - 1]?.id ??
-      null
-    );
+    return resolveDefaultGameweekId(known);
   }
 );
 
@@ -131,6 +128,13 @@ export default async function FixturesPage({ params, searchParams }: PageProps) 
       ? Promise.resolve(null)
       : listGameweekFixtures(gameweek),
   ]);
+
+  // Keep `finished` / `dataChecked` / `isCurrent` flags fresh in background (max 1x / 10m)
+  if (gameweeks.meta.stale) {
+    after(async () => {
+      await syncGameweekFlagsInBackground();
+    });
+  }
 
   const gameweekIds = (gameweeks.data ?? []).map((row) => row.id);
   const fixtureRows = fixtures?.data ?? [];

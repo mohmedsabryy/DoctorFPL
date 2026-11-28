@@ -189,6 +189,10 @@ numeral systems inside one table destroys column scanning.
 | `fixtures.summaryFinished` | {count} FT | {count} انتهت |
 | `fixtures.summaryLive` | {count} Live | {count} مباشر |
 | `fixtures.summaryUpcoming` | {count} Upcoming | {count} قادمة |
+| `fixtures.liveNowBar` | {count} Live Now · Auto-updating | {count} مباشر الآن · تحديث تلقائي |
+| `fixtures.liveMinute` | {min}' | ⁦{min}'⁩ |
+| `fixtures.refreshNow` | Refresh | تحديث الآن |
+| `fixtures.refreshing` | Updating… | جارٍ التحديث… |
 | `fixtures.fdrLabel` | FDR {level} | صعوبة {level} |
 | `fixtures.tbc` | TBC | لم يُحدّد بعد |
 | `fixtures.live` | LIVE | مباشر |
@@ -1151,4 +1155,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1088 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1092 keys, generated from `src/i18n/dictionaries/en.ts`._

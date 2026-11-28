@@ -110,7 +110,11 @@ export async function getCachedFixtures(
 
   const mirrored = await readFixturesFromMirror(gameweekId);
   if (mirrored.length > 0) {
-    cacheSet(CACHE_KEYS.fixtures(gameweekId), mirrored, CACHE_TTL_SECONDS.fixtures).catch(
+    const hasUnfinished = mirrored.some((fix) => !fix.finished);
+    const ttl = hasUnfinished
+      ? CACHE_TTL_SECONDS.fixturesLive
+      : CACHE_TTL_SECONDS.fixtures;
+    cacheSet(CACHE_KEYS.fixtures(gameweekId), mirrored, ttl).catch(
       () => undefined
     );
     return { data: mirrored, meta: await freshnessMeta("fixtures") };
@@ -192,28 +196,42 @@ export async function getLiveEvent(
 
   const gameweek = await prisma.gameweek.findUnique({
     where: { id: gameweekId },
-    select: { finished: true },
+    select: { finished: true, isCurrent: true, deadlineTime: true },
   });
-  if (!gameweek?.finished) return read;
+  const hasStarted =
+    Boolean(gameweek?.finished) ||
+    Boolean(gameweek?.isCurrent) ||
+    (gameweek?.deadlineTime
+      ? gameweek.deadlineTime.getTime() <= Date.now()
+      : false);
+  if (!hasStarted) return read;
 
+  const isHistorical = Boolean(gameweek?.finished);
   const fetched = await fetchEventLive(gameweekId);
   if (!fetched.ok) return read;
 
-  await Promise.all([
+  const writes: Promise<unknown>[] = [
     cacheSet(
       CACHE_KEYS.liveEvent(gameweekId),
       fetched.data,
-      CACHE_TTL_SECONDS.historicalLive
+      isHistorical
+        ? CACHE_TTL_SECONDS.historicalLive
+        : CACHE_TTL_SECONDS.liveEvent
     ).catch(() => undefined),
-    prisma.rawFplSnapshot
-      .create({
-        data: {
-          endpoint: `event/${gameweekId}/live`,
-          payload: fetched.data as Prisma.InputJsonValue,
-        },
-      })
-      .catch(() => undefined),
-  ]);
+  ];
+  if (isHistorical) {
+    writes.push(
+      prisma.rawFplSnapshot
+        .create({
+          data: {
+            endpoint: `event/${gameweekId}/live`,
+            payload: fetched.data as Prisma.InputJsonValue,
+          },
+        })
+        .catch(() => undefined)
+    );
+  }
+  await Promise.all(writes);
 
   return readThrough<FplEventLive>(
     CACHE_KEYS.liveEvent(gameweekId),

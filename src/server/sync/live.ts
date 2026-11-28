@@ -23,10 +23,18 @@ export type WindowState =
  * query outside match windows — that is the "off otherwise" gate.
  */
 export async function detectWindow(now = new Date()): Promise<WindowState> {
-  const gameweek = await prisma.gameweek.findFirst({
-    where: { isCurrent: true },
+  const candidates = await prisma.gameweek.findMany({
+    where: {
+      OR: [
+        { isCurrent: true },
+        { deadlineTime: { lte: now }, finished: false },
+      ],
+    },
+    orderBy: { id: "desc" },
+    take: 1,
     select: { id: true },
   });
+  const gameweek = candidates[0] ?? null;
   if (!gameweek) return { active: false, reason: "no_current_gameweek" };
 
   const fixtures = await prisma.fixture.findMany({

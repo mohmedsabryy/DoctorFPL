@@ -28,7 +28,7 @@
   - Position identity tokens (`GKP / DEF / MID / FWD`)
   - Tactile button classes (`.btn-tactile-navy`, `.btn-tactile-pitch`, `.btn-social`)
 - **Arabic Sports Typography:** `Cairo` (headings) + `Readex Pro` (body/forms) via `[dir="rtl"]` in `src/app/globals.css`, with `letter-spacing: 0` enforced across `[dir="rtl"] :is(h1..h6, [class*="tracking-"])` so Arabic glyphs never pinch.
-- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `1088` synced keys documented in `docs/03-i18n-strings.md`.
+- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `1092` synced keys documented in `docs/03-i18n-strings.md`.
 
 ### C. Page #1 Approved — Authentication Suite (`/signin`, `/signup`, `/forgot-password`, `/reset-password`, `/auth-error`)
 - **Visual Craft (Vercel / Clerk-inspired):**
@@ -65,9 +65,13 @@
   - Active sessions counter + password-verified Sign out other devices modal (`revokeOtherSessionsAction`) + protected Delete Account modal (`deleteAccountAction`).
 
 ### F. Page #3 Approved — Fixtures & Results (`/fixtures`)
+- **Self-Healing FotMob-Grade Real-Time Matchday Engine (`live-matchday.ts`, `fpl-cache.ts`, `/api/fixtures/live/route.ts`, `fpl-data.ts`, `fixtures.ts`):**
+  - Pre-projected `LiveGwBundle` (`~15 KB`) cached in Upstash Redis with dynamic freshness (`25s` during active/due matches, `60s` while awaiting confirmed bonus, `10m` once finished) + **Stale-While-Revalidate (`after()`)** + **Single-Flight Redis Lock (`SET NX EX`)** so thousands of concurrent refreshes trigger at most ONE background FPL fetch and ZERO Postgres queries.
+  - Eager kick-off rollover detection (refreshes immediately when a match crosses `kickoff_time` while cached as `started: false` so users never see stuck "not started" rows), plus throttled background DB mirror sync (`max 1` write per 3 mins only on score/status change + `revalidateTag`).
+  - Zero-DB `?lite=1` `25s` polling & tab-focus/reconnect wakeup (skipping redundant `auth.api.getSession` & player index reads on ticks), live match minute badge (`LIVE · 64'` / `مباشر · 64'`), goal `.animate-score-pop` choreography, and 1-tap `Refresh` bar.
 - **Clean Broadcast Header & Full-Label Gameweek Popover (`fixtures/page.tsx`, `gameweek-switcher.tsx`, `datetime.ts`, `local-time.tsx`):**
   - Clean `.bg-hero-arena` header (`المباريات والنتائج` / `Fixtures & Results`) matching `/profile` density (`py-4 md:py-6`) with explicit weekday deadline formatting (`الديدلاين: يوم الجمعة...` / `Deadline: Friday...`).
-  - Replaced native `<select>` with a 2-column Radix Popover picker displaying full localized gameweek names (`الجولة 1`..`الجولة 38` / `Gameweek 1`..`Gameweek 38`) and auto-centering on the active week, plus fixed default `resolveGameweek` so `isCurrent` stays active after full-time instead of prematurely jumping to an unplayed future GW.
+  - Replaced native `<select>` with a 2-column Radix Popover picker displaying full localized gameweek names (`الجولة 1`..`الجولة 38` / `Gameweek 1`..`Gameweek 38`) and auto-centering on the active week, plus smart `resolveDefaultGameweekId` lifecycle so `/fixtures` defaults to the active current GW throughout live play and provisional full-time, advancing to the upcoming GW (`next`) ONLY once the last match finishes AND official FPL points/bonus are finalized (`finished && dataChecked`), with throttled background `syncGameweekFlagsInBackground` keeping flags fresh without cron dependency.
 - **Pure Matchday Scoreboard Rows & Smooth Inline Accordion (`fixture-row.tsx`, `fixtures-board.tsx`, `club-name.ts`):**
   - Full-width accessible `<button aria-expanded>` rows engineered for zero club-name truncation on narrow mobile viewports, bare club crests, winner score highlight (`text-pitch`), localized 20-club full & compact names (`settings.clubs` + `settings.clubsShort`), and smooth CSS-grid `0fr <-> 1fr` inline expansion (`.fixture-accordion` with delayed exit unmount).
 - **Spaced 2-Tab Match Center + Personalized "My Players" (`match-panel.tsx`, `link-fpl-team-dialog.tsx`, `fpl-bonus.ts`, `/api/fixtures/live/route.ts`, `fpl-api.ts`, `fpl-manager.ts`):**
