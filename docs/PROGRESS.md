@@ -121,10 +121,11 @@ When designing Home (`/`), Profile, and upcoming tools, highlight DoctorFPL's 5 
 
 1. **[APPROVED & DEPLOYED] Page #2: `/profile` (`src/app/[locale]/(site)/profile/`)**
 2. **[APPROVED & DEPLOYED] Page #3: `/fixtures` (`src/app/[locale]/(site)/fixtures/`)**
+   - Upgraded in `48b31a4` & `8b33ee0` with self-healing Upstash Redis SWR (`live-matchday.ts`), single-flight locks, zero-DB `?lite=1` `25s` background polling, clean `LIVE` / `مباشر` badges, and smart `resolveDefaultGameweekId` rollover (`current -> next` only after `finished && dataChecked`).
 3. **[APPROVED & DEPLOYED] Page #4: `/players` (`src/app/[locale]/(site)/players/`)**
-   - Header, Filter Bar, Unified Stats Table, Replacement Finder, Head-to-Head Compare, Broadcast `PlayerDialog`, bilingual injury parser (`player-news.ts`), and `DoctorFPL xPts` engine (`xpts.ts`) completed, verified across all 674 synced 2026/27 PL players, and deployed.
-4. **[NEXT TARGET] Page #5: `/` Home Page (`src/app/[locale]/(site)/page.tsx`)**
-   - Confirm final Home Hero direction, showcase the 5 core DoctorFPL edges cleanly without clutter, and polish live matchday + scouting radar sections.
+   - Header, Filter Bar, Unified Stats Table, Replacement Finder, Head-to-Head Compare, Broadcast `PlayerDialog` (header `GW xPts`, `Points / Match`, `GW {gw} Transfers` with `In`/`Out`, match-derived `DEFCON` points earned, balanced `xGC` Opta grids), bilingual injury parser (`player-news.ts`), `DoctorFPL xPts` engine (`xpts.ts`), and diff-only post-deadline self-healing sync (`players-sync.ts`) completed and deployed (`5ee7d02`).
+4. **[IMMEDIATE NEXT SESSION TARGET] Page #5: `/` Home Page (`src/app/[locale]/(site)/page.tsx`)**
+   - Start next session by reviewing `src/app/[locale]/(site)/page.tsx`, confirming final Home Hero direction with the user, showcasing the 5 core DoctorFPL edges cleanly without clutter, and polishing live matchday + scouting radar sections.
 5. **Upcoming Phase Feature Pages:**
    - `/fdr` (Multi-GW Fixture Difficulty Matrix)
    - `/injuries` (Injuries, Flags & Price Change Tracker)
