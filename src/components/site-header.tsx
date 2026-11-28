@@ -14,12 +14,12 @@ import { getSession } from "@/lib/session";
 
 /**
  * Broadcast Stadium SiteHeader:
- * - Mobile (`< lg`, `56px`): Clean uncluttered bar with Hex-Shield Lion +
- *   `DOCTOR FPL` on start, and 1-tap `LanguageSwitcher` + Account/Auth on end
- *   (primary section links live in the thumb-zone `MobileBottomNav`).
- * - Desktop (`lg+`, `64px`): 3-zone centered grid (`1fr auto 1fr`) keeping the
- *   Recessed Nav Capsule (`Home · Fixtures · Players`) mathematically centered
- *   between the Brand Lockup and the unified Control Cluster.
+ * - Mobile (`< lg`): Clean uncluttered bar with Hex-Shield Lion + `DOCTOR FPL`
+ *   on start, and 1-tap `LanguageSwitcher` + Account/Auth on end (primary
+ *   section links live in the thumb-zone `MobileBottomNav`).
+ * - Desktop (`lg+`): Balanced flex bar with optical dead-center capsule on
+ *   `xl+` (`xl:absolute xl:inset-x-0 xl:mx-auto`), ensuring the wider action
+ *   cluster (`LanguageSwitcher` + `Sign in` + `Join free`) never wraps.
  */
 export async function SiteHeader({
   locale,
@@ -42,33 +42,34 @@ export async function SiteHeader({
 
   return (
     <header className="bg-site-header sticky top-0 z-40">
-      <Container className="flex h-[var(--header-mobile-height)] items-center justify-between gap-2.5 lg:grid lg:h-[var(--header-height)] lg:grid-cols-[1fr_auto_1fr] lg:gap-4">
+      <Container className="relative flex h-[var(--header-mobile-height)] items-center justify-between gap-2.5 lg:h-[var(--header-height)] lg:gap-6">
         {/* Zone 1: Brand Lockup */}
-        <div className="flex min-w-0 items-center lg:justify-self-start">
+        <div className="flex shrink-0 items-center">
           <Link
             href={localePath(locale, "/")}
             aria-label={dictionary.common.siteName}
-            className="group inline-flex items-center gap-2 rounded-lg py-1 text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none sm:gap-2.5"
+            className="group inline-flex shrink-0 items-center gap-2 rounded-lg py-1 whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none sm:gap-2.5"
           >
             <DoctorFplLogoMark
               tone="light"
               className="size-8 shrink-0 transition-transform duration-200 group-hover:scale-105 motion-reduce:group-hover:scale-100 lg:size-9"
             />
-            <DoctorFplWordmark tone="light" size="sm" />
+            <DoctorFplWordmark tone="light" size="md" />
           </Link>
         </div>
 
-        {/* Zone 2: Centered Broadcast Nav Capsule (Desktop lg+) */}
-        {minimal ? (
-          <div className="hidden lg:block" />
-        ) : (
-          <NavLinks variant="header" className="hidden lg:block lg:justify-self-center" />
+        {/* Zone 2: Centered Broadcast Nav Capsule (Desktop lg+, dead-centered on xl+) */}
+        {minimal ? null : (
+          <NavLinks
+            variant="header"
+            className="hidden shrink-0 lg:block xl:absolute xl:inset-x-0 xl:mx-auto xl:w-fit"
+          />
         )}
 
-        {/* Zone 3: Unified Language + Account/Auth Cluster (Mobile & Desktop) */}
+        {/* Zone 3: Unified Single-Row Control Cluster (Mobile & Desktop) */}
         <div
           data-slot="header-actions"
-          className="flex shrink-0 items-center gap-1.5 sm:gap-2.5 lg:justify-self-end"
+          className="flex shrink-0 items-center gap-2"
         >
           <LanguageSwitcher locale={locale} label={dictionary.common.language} />
 
@@ -76,7 +77,7 @@ export async function SiteHeader({
             <>
               <div
                 aria-hidden="true"
-                className="hidden h-4 w-px bg-white/15 sm:block"
+                className="hidden h-4 w-px shrink-0 bg-white/15 sm:block"
               />
 
               {userSummary ? (
@@ -92,10 +93,10 @@ export async function SiteHeader({
                   }}
                 />
               ) : (
-                <div className="flex items-center gap-1.5 sm:gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <Link
                     href={localePath(locale, "/signin")}
-                    className="hidden rounded-lg px-3 py-1.5 text-xs font-semibold text-white/90 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none lg:inline-flex xl:text-sm"
+                    className="btn-lang-toggle hidden h-9 shrink-0 items-center justify-center rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none lg:inline-flex"
                   >
                     {dictionary.nav.signIn}
                   </Link>
@@ -103,7 +104,7 @@ export async function SiteHeader({
                     asChild
                     variant="pitch"
                     size="sm"
-                    className="h-9 px-3 text-xs font-bold focus-visible:ring-white/80 focus-visible:ring-offset-navy sm:px-3.5 lg:hidden"
+                    className="h-9 shrink-0 rounded-xl px-3 text-xs font-extrabold whitespace-nowrap focus-visible:ring-white/80 focus-visible:ring-offset-navy sm:px-3.5 lg:hidden"
                   >
                     <Link href={localePath(locale, "/signin")}>
                       {dictionary.nav.signIn}
@@ -113,7 +114,7 @@ export async function SiteHeader({
                     asChild
                     variant="pitch"
                     size="sm"
-                    className="hidden h-9 px-3.5 text-xs font-bold focus-visible:ring-white/80 focus-visible:ring-offset-navy lg:inline-flex"
+                    className="hidden h-9 shrink-0 rounded-xl px-4 text-xs font-extrabold whitespace-nowrap focus-visible:ring-white/80 focus-visible:ring-offset-navy lg:inline-flex"
                   >
                     <Link href={localePath(locale, "/signup")}>
                       {dictionary.nav.signUp}

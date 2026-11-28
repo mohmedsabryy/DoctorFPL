@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy, Download, Share2 } from "lucide-react";
+import { LION_CROWN_D, LION_HEX_BODY_D } from "@/components/brand-icons";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -139,6 +140,7 @@ type ThemeTokens = {
   slate300: string;
   slate500: string;
   headingFamily: string;
+  wordmarkFamily: string;
   sansFamily: string;
 };
 
@@ -176,57 +178,41 @@ function readThemeTokens(isRtl: boolean): ThemeTokens {
     headingFamily: isRtl
       ? `${arabicHeading || "sans-serif"}, sans-serif`
       : `${latinHeading || "sans-serif"}, sans-serif`,
+    wordmarkFamily: `${latinHeading || "sans-serif"}, sans-serif`,
     sansFamily: isRtl
       ? `${arabicSans || "sans-serif"}, sans-serif`
       : `${latinSans || "sans-serif"}, sans-serif`,
   };
 }
 
-function drawDoctorFplCrest(
+function drawDoctorFplMark(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  size: number,
+  height: number,
   tokens: ThemeTokens
-) {
+): number {
+  const viewX = 16;
+  const viewY = 4;
+  const viewW = 224;
+  const viewH = 248;
+  const scale = height / viewH;
+
   ctx.save();
   ctx.translate(x, y);
-  const scale = size / 32;
   ctx.scale(scale, scale);
+  ctx.translate(-viewX, -viewY);
 
-  const outerShield = new Path2D(
-    "M16 1.5L28.5 6.8V16.6C28.5 23.4 23.2 28.4 16 30.5C8.8 28.4 3.5 23.4 3.5 16.6V6.8L16 1.5Z"
-  );
-  ctx.fillStyle = tokens.navyLight;
-  ctx.fill(outerShield);
+  const crown = new Path2D(LION_CROWN_D);
+  ctx.fillStyle = tokens.pitch;
+  ctx.fill(crown, "evenodd");
 
-  const innerShield = new Path2D(
-    "M16 3L27 7.7V16.5C27 22.4 22.3 26.8 16 28.7C9.7 26.8 5 22.4 5 16.5V7.7L16 3Z"
-  );
-  ctx.save();
-  ctx.globalAlpha = 0.65;
-  ctx.strokeStyle = tokens.skyBright;
-  ctx.lineWidth = 1.3;
-  ctx.stroke(innerShield);
-  ctx.restore();
-
-  const dGlyph = new Path2D(
-    "M9 10H14.6C18.5 10 21 12.4 21 16.6C21 20.8 18.5 23.2 14.6 23.2H9V10ZM12.2 12.9V20.3H14.4C16.8 20.3 18.1 18.9 18.1 16.6C18.1 14.3 16.8 12.9 14.4 12.9H12.2Z"
-  );
+  const body = new Path2D(LION_HEX_BODY_D);
   ctx.fillStyle = tokens.white;
-  ctx.fill(dGlyph, "evenodd");
-
-  const arrow = new Path2D(
-    "M18.2 9.4L24.6 8.8L24 15.2L21.9 13.1L15.6 19.4L13.9 17.7L20.2 11.4L18.2 9.4Z"
-  );
-  ctx.fillStyle = tokens.skyBright;
-  ctx.fill(arrow);
-  ctx.strokeStyle = tokens.navyDeep;
-  ctx.lineWidth = 1;
-  ctx.lineJoin = "round";
-  ctx.stroke(arrow);
+  ctx.fill(body);
 
   ctx.restore();
+  return viewW * scale;
 }
 
 async function renderSeasonCardBlob({
@@ -416,28 +402,23 @@ async function renderSeasonCardBlob({
   const innerW = cardW - 96; // 912
   const startEdge = isRtl ? innerX + innerW : innerX;
 
-  // Header Brand Bar (DOCTOR FPL + Season & ID Pill)
-  drawDoctorFplCrest(ctx, innerX, 76, 48, tokens);
+  // Header Brand Bar (New Hex-Shield Arrow-Crown Lion + DOCTOR FPL Lockup + Season & ID Pill)
+  const markW = drawDoctorFplMark(ctx, innerX, 73, 54, tokens);
   ctx.save();
   ctx.direction = "ltr";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.font = canvasFont(800, 32, tokens.headingFamily);
+  ctx.font = canvasFont(800, 38, tokens.wordmarkFamily);
   ctx.fillStyle = tokens.white;
+  const wordmarkX = innerX + markW + 14;
   // i18n-exempt: brand wordmark
   const brandWord = "DOCTOR";
-  ctx.fillText(brandWord, innerX + 60, 101);
+  ctx.fillText(brandWord, wordmarkX, 102);
   const doctorW = ctx.measureText(brandWord).width;
 
-  const fplPillX = innerX + 60 + doctorW + 10;
-  drawRoundRect(ctx, fplPillX, 84, 58, 32, 7);
-  ctx.fillStyle = tokens.skyBright;
-  ctx.fill();
-  ctx.font = canvasFont(800, 20, tokens.headingFamily);
-  ctx.fillStyle = tokens.navyDeep;
-  ctx.textAlign = "center";
+  ctx.fillStyle = tokens.pitch;
   // i18n-exempt: brand acronym
-  ctx.fillText("FPL", fplPillX + 29, 101);
+  ctx.fillText("FPL", wordmarkX + doctorW + 9, 102);
   ctx.restore();
 
   const idBadgeText = `${cleanText(shareCopy.seasonTag)}  ·  #${managerId}`;

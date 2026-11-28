@@ -50,7 +50,7 @@ export function AccountMenu({
             type="button"
             aria-label={labels.accountMenu}
             className={cn(
-              "btn-lang-toggle inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg p-1 pe-2 text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none sm:ps-1.5 sm:pe-2.5"
+              "btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl p-1 pe-2 whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none sm:ps-1.5 sm:pe-2.5"
             )}
           >
             <UserAvatar

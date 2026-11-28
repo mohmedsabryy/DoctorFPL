@@ -74,7 +74,7 @@ export function NavLinks({
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   variant === "header"
-                    ? "inline-flex min-h-9 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-all focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none xl:text-sm"
+                    ? "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold whitespace-nowrap transition-all focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none xl:px-4"
                     : "flex min-h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
                   variant === "header"
                     ? active

@@ -228,10 +228,10 @@ export function LanguageSwitcher({
       aria-label={accessibleAction}
       title={accessibleAction}
       className={cn(
-        "btn-lang-toggle group inline-flex cursor-pointer items-center justify-center rounded-lg text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none disabled:cursor-wait",
+        "btn-lang-toggle group inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none disabled:cursor-wait",
         compact
           ? "size-11 flex-col gap-0.5"
-          : "min-h-9 gap-1.5 px-3 py-1.5 text-xs font-semibold sm:text-sm"
+          : "h-9 gap-1.5 px-3 text-xs font-semibold"
       )}
     >
       <Globe
