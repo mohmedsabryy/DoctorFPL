@@ -1,3 +1,5 @@
+import { fetchElementSummary } from "@/lib/fpl-api";
+import { cacheGet, cacheSet } from "@/lib/fpl-cache";
 import { prisma } from "@/lib/prisma";
 import { playerBadgeSummary } from "@/lib/player-badges";
 import type {
@@ -17,12 +19,8 @@ import {
 } from "./freshness";
 
 /**
- * Player-domain reads over the Postgres mirror.
- *
- * The board is one cached read rather than a query per filter: 668 players and
- * 380 fixtures are small enough to sort in memory, and it keeps the only
- * derived sort (next-three FDR) out of raw SQL. The page then paginates the
- * filtered rows.
+ * Player-domain reads over the Postgres mirror + on-demand Redis-cached
+ * match-by-match history for the open dossier.
  */
 
 export type PlayerRef = {
@@ -58,10 +56,44 @@ const POSITION_SELECT = {
 } as const;
 
 const EMPTY_SPARK: FormSpark = [null, null, null, null, null];
+const LIVE_HISTORY_TTL_SECONDS = 6 * 60 * 60;
 
 /** Prisma Decimal -> number, or null when the column is null. */
 function dec(value: { toString(): string } | null): number | null {
   return value === null ? null : Number(value.toString());
+}
+
+function rawNum(record: Record<string, unknown> | null, key: string): number | null {
+  if (!record) return null;
+  const val = record[key];
+  if (typeof val === "number" && Number.isFinite(val)) return val;
+  if (typeof val === "string" && val.trim().length > 0) {
+    const parsed = Number(val);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function rawInt(record: Record<string, unknown> | null, key: string, fallback = 0): number {
+  const val = rawNum(record, key);
+  return val !== null ? Math.trunc(val) : fallback;
+}
+
+function rawOrder(record: Record<string, unknown> | null, key: string): number | null {
+  const val = rawNum(record, key);
+  return val !== null && Number.isInteger(val) && val > 0 ? val : null;
+}
+
+function asRawObject(raw: unknown): Record<string, unknown> | null {
+  return typeof raw === "object" && raw !== null && !Array.isArray(raw)
+    ? (raw as Record<string, unknown>)
+    : null;
+}
+
+function per90(stat: number, minutes: number, rawFallback: number | null): number {
+  if (rawFallback !== null) return Math.round(rawFallback * 100) / 100;
+  if (minutes < 90) return 0;
+  return Math.round(((stat / minutes) * 90) * 100) / 100;
 }
 
 function push<T>(map: Map<number, T[]>, key: number, value: T): void {
@@ -112,15 +144,6 @@ export const playerIndexForTeams = cachedRead(
   { revalidate: 1800, tags: [TAGS.bootstrap] }
 );
 
-/**
- * The whole list in one read: player rows, every fixture (for finished-team
- * counts and the next five per side), the gameweek flags that anchor "next",
- * and the last five finished gameweeks for the form spark.
- *
- * `player_gameweek_stats` is empty until the element-summary job lands, so the
- * spark slots are all null today; the UI renders its neutral placeholder and
- * needs no change when the rows arrive.
- */
 export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
   const [players, fixtures, gameweeks, meta] = await Promise.all([
     prisma.player.findMany({
@@ -128,16 +151,36 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
       select: {
         id: true,
         code: true,
+        firstName: true,
+        secondName: true,
         webName: true,
         webNameAr: true,
         nowCost: true,
         costChangeEvent: true,
         totalPoints: true,
+        eventPoints: true,
         form: true,
+        pointsPerGame: true,
         selectedByPercent: true,
         minutes: true,
+        goalsScored: true,
+        assists: true,
+        cleanSheets: true,
+        goalsConceded: true,
+        saves: true,
+        bonus: true,
+        bps: true,
+        yellowCards: true,
+        redCards: true,
+        expectedGoals: true,
+        expectedAssists: true,
+        expectedGoalInvolvements: true,
+        ictIndex: true,
         status: true,
         chanceOfPlaying: true,
+        news: true,
+        newsAr: true,
+        raw: true,
         team: { select: TEAM_SELECT },
         position: { select: POSITION_SELECT },
       },
@@ -173,8 +216,6 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     freshnessMeta("bootstrap"),
   ]);
 
-  // Form spark: last five finished gameweeks, oldest -> newest. A blank
-  // gameweek stays null; a double gameweek sums its points into one slot.
   const finishedGameweeks = gameweeks.filter((gameweek) => gameweek.finished);
   const lastFive = finishedGameweeks.slice(-5);
   const sparkIndex = new Map<number, number>();
@@ -278,6 +319,22 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     const teamFinishedFixtures = teamFinished.get(player.team.id) ?? 0;
     const form = dec(player.form);
     const selectedByPercent = dec(player.selectedByPercent);
+    const expectedGoals = dec(player.expectedGoals);
+    const expectedAssists = dec(player.expectedAssists);
+    const expectedGoalInvolvements = dec(player.expectedGoalInvolvements);
+    const raw = asRawObject(player.raw);
+
+    const transfersInEvent = rawInt(raw, "transfers_in_event", 0);
+    const transfersOutEvent = rawInt(raw, "transfers_out_event", 0);
+    const defcon = rawInt(raw, "defensive_contribution", 0);
+    const starts = rawInt(raw, "starts", 0);
+    const priceMillions = player.nowCost > 0 ? player.nowCost / 10 : 4;
+    const valueSeasonRaw = rawNum(raw, "value_season");
+    const valueSeason =
+      valueSeasonRaw !== null
+        ? Math.round(valueSeasonRaw * 10) / 10
+        : Math.round((player.totalPoints / priceMillions) * 10) / 10;
+
     const badges = playerBadgeSummary({
       minutes: player.minutes,
       teamFinishedFixtures,
@@ -289,6 +346,8 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     return {
       id: player.id,
       code: player.code,
+      firstName: player.firstName,
+      secondName: player.secondName,
       webName: player.webName,
       webNameAr: player.webNameAr,
       team: player.team,
@@ -296,9 +355,61 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
       nowCost: player.nowCost,
       costChangeEvent: player.costChangeEvent,
       totalPoints: player.totalPoints,
+      eventPoints: player.eventPoints,
       form,
+      pointsPerGame: dec(player.pointsPerGame),
       selectedByPercent,
       minutes: player.minutes,
+      starts,
+      goalsScored: player.goalsScored,
+      assists: player.assists,
+      cleanSheets: player.cleanSheets,
+      goalsConceded: player.goalsConceded,
+      saves: player.saves,
+      bonus: player.bonus,
+      bps: player.bps,
+      yellowCards: player.yellowCards,
+      redCards: player.redCards,
+      expectedGoals,
+      expectedAssists,
+      expectedGoalInvolvements,
+      ictIndex: dec(player.ictIndex),
+      xgiPer90: per90(
+        expectedGoalInvolvements ?? 0,
+        player.minutes,
+        rawNum(raw, "expected_goal_involvements_per_90")
+      ),
+      xgPer90: per90(
+        expectedGoals ?? 0,
+        player.minutes,
+        rawNum(raw, "expected_goals_per_90")
+      ),
+      xaPer90: per90(
+        expectedAssists ?? 0,
+        player.minutes,
+        rawNum(raw, "expected_assists_per_90")
+      ),
+      defcon,
+      defconPer90: per90(
+        defcon,
+        player.minutes,
+        rawNum(raw, "defensive_contribution_per_90")
+      ),
+      savesPer90: per90(
+        player.saves,
+        player.minutes,
+        rawNum(raw, "saves_per_90")
+      ),
+      valueSeason,
+      epNext: rawNum(raw, "ep_next"),
+      transfersInEvent,
+      transfersOutEvent,
+      netTransfersEvent: transfersInEvent - transfersOutEvent,
+      penaltiesOrder: rawOrder(raw, "penalties_order"),
+      cornersOrder: rawOrder(raw, "corners_and_indirect_freekicks_order"),
+      freekicksOrder: rawOrder(raw, "direct_freekicks_order"),
+      news: player.news,
+      newsAr: player.newsAr,
       status: player.status,
       chanceOfPlaying: player.chanceOfPlaying,
       teamFinishedFixtures,
@@ -313,7 +424,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
   return { data: rows, meta };
 }
 
-export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board"], {
+export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v2"], {
   revalidate: 1800,
   tags: [TAGS.bootstrap, TAGS.fixtures],
 });
@@ -327,6 +438,8 @@ export async function queryPlayerDetail(
     select: {
       id: true,
       code: true,
+      firstName: true,
+      secondName: true,
       webName: true,
       webNameAr: true,
       nowCost: true,
@@ -354,6 +467,7 @@ export async function queryPlayerDetail(
       chanceOfPlaying: true,
       news: true,
       newsAr: true,
+      raw: true,
       team: { select: TEAM_SELECT },
       position: { select: POSITION_SELECT },
     },
@@ -378,6 +492,16 @@ export async function queryPlayerDetail(
 
   const form = dec(player.form);
   const selectedByPercent = dec(player.selectedByPercent);
+  const expectedGoals = dec(player.expectedGoals);
+  const expectedAssists = dec(player.expectedAssists);
+  const expectedGoalInvolvements = dec(player.expectedGoalInvolvements);
+  const raw = asRawObject(player.raw);
+  const defcon = rawInt(raw, "defensive_contribution", 0);
+  const transfersIn = rawInt(raw, "transfers_in_event", 0);
+  const transfersOut = rawInt(raw, "transfers_out_event", 0);
+  const priceMillions = player.nowCost > 0 ? player.nowCost / 10 : 4;
+  const valueSeasonRaw = rawNum(raw, "value_season");
+
   const badges = playerBadgeSummary({
     minutes: player.minutes,
     teamFinishedFixtures,
@@ -390,6 +514,8 @@ export async function queryPlayerDetail(
     data: {
       id: player.id,
       code: player.code,
+      firstName: player.firstName,
+      secondName: player.secondName,
       webName: player.webName,
       webNameAr: player.webNameAr,
       team: player.team,
@@ -399,6 +525,7 @@ export async function queryPlayerDetail(
       totalPoints: player.totalPoints,
       eventPoints: player.eventPoints,
       minutes: player.minutes,
+      starts: rawInt(raw, "starts", 0),
       goalsScored: player.goalsScored,
       assists: player.assists,
       cleanSheets: player.cleanSheets,
@@ -412,9 +539,28 @@ export async function queryPlayerDetail(
       pointsPerGame: dec(player.pointsPerGame),
       selectedByPercent,
       ictIndex: dec(player.ictIndex),
-      expectedGoals: dec(player.expectedGoals),
-      expectedAssists: dec(player.expectedAssists),
-      expectedGoalInvolvements: dec(player.expectedGoalInvolvements),
+      expectedGoals,
+      expectedAssists,
+      expectedGoalInvolvements,
+      xgiPer90: per90(
+        expectedGoalInvolvements ?? 0,
+        player.minutes,
+        rawNum(raw, "expected_goal_involvements_per_90")
+      ),
+      defcon,
+      defconPer90: per90(
+        defcon,
+        player.minutes,
+        rawNum(raw, "defensive_contribution_per_90")
+      ),
+      valueSeason:
+        valueSeasonRaw !== null
+          ? Math.round(valueSeasonRaw * 10) / 10
+          : Math.round((player.totalPoints / priceMillions) * 10) / 10,
+      netTransfersEvent: transfersIn - transfersOut,
+      penaltiesOrder: rawOrder(raw, "penalties_order"),
+      cornersOrder: rawOrder(raw, "corners_and_indirect_freekicks_order"),
+      freekicksOrder: rawOrder(raw, "direct_freekicks_order"),
       status: player.status,
       chanceOfPlaying: player.chanceOfPlaying,
       news: player.news,
@@ -426,17 +572,14 @@ export async function queryPlayerDetail(
   };
 }
 
-export const getPlayerDetail = cachedRead(queryPlayerDetail, ["player-detail"], {
+export const getPlayerDetail = cachedRead(queryPlayerDetail, ["player-detail-v2"], {
   revalidate: 1800,
   tags: [TAGS.bootstrap],
 });
 
 /**
- * Per-gameweek history, one row per fixture (double gameweeks supported).
- *
- * The element-summary nightly job that fills `player_gameweek_stats` lands in
- * Gate 4. Until then the read is empty and says so; the cache tag already
- * exists, so the job only has to revalidate `player-pages`.
+ * Per-gameweek history from the normalized `player_gameweek_stats` mirror.
+ * Preserved verbatim for `players:check` and future scheduled jobs.
  */
 async function historyMeta(): Promise<FreshMeta> {
   const run = await prisma.syncRun.findFirst({
@@ -480,14 +623,19 @@ export async function queryPlayerHistory(
       points: true,
       goals: true,
       assists: true,
+      cleanSheet: true,
+      defcon: true,
       bonus: true,
       bps: true,
+      value: true,
       expectedGoals: true,
       expectedAssists: true,
       fixture: {
         select: {
           homeTeamId: true,
           awayTeamId: true,
+          homeScore: true,
+          awayScore: true,
           homeTeam: { select: OPPONENT_SELECT },
           awayTeam: { select: OPPONENT_SELECT },
         },
@@ -506,14 +654,19 @@ export async function queryPlayerHistory(
           ? row.fixture.awayTeam
           : row.fixture.homeTeam,
         isHome,
+        homeScore: row.fixture.homeScore,
+        awayScore: row.fixture.awayScore,
         minutes: row.minutes,
         points: row.points,
         goals: row.goals,
         assists: row.assists,
+        cleanSheets: row.cleanSheet ? 1 : 0,
+        defcon: row.defcon ?? 0,
         bonus: row.bonus,
         bps: row.bps,
         expectedGoals: dec(row.expectedGoals),
         expectedAssists: dec(row.expectedAssists),
+        value: row.value,
       };
     }),
     meta,
@@ -524,4 +677,151 @@ export const getPlayerHistory = cachedRead(
   queryPlayerHistory,
   ["player-history"],
   { revalidate: 86400, tags: [TAGS.playerPages] }
+);
+
+/**
+ * Loads match-by-match GW history for one player dossier.
+ * Uses the normalized DB table when populated, and falls back seamlessly to
+ * Redis-cached (`6h`) live `fetchElementSummary(id)` so the Dossier GW History
+ * tab always displays real 2026/27 match logs.
+ */
+export async function getLivePlayerHistory(
+  playerId: number
+): Promise<PlayerHistoryItem[]> {
+  if (!Number.isInteger(playerId) || playerId <= 0) return [];
+
+  const mirrorHistory = await getPlayerHistory(playerId);
+  if (mirrorHistory.data && mirrorHistory.data.length > 0) {
+    return mirrorHistory.data;
+  }
+
+  const redisKey = `player:history:v1:${playerId}`;
+  const cached = await cacheGet<PlayerHistoryItem[]>(redisKey);
+  if (cached) return cached.value;
+
+  const [fetched, teams] = await Promise.all([
+    fetchElementSummary(playerId),
+    prisma.team.findMany({ select: OPPONENT_SELECT }),
+  ]);
+
+  if (!fetched.ok || !Array.isArray(fetched.data.history)) {
+    return [];
+  }
+
+  const teamMap = new Map(teams.map((team) => [team.id, team]));
+  const items: PlayerHistoryItem[] = [];
+
+  for (const rawEntry of fetched.data.history) {
+    const entry = asRawObject(rawEntry);
+    if (!entry) continue;
+
+    const round = rawInt(entry, "round", 0);
+    const fixtureId = rawInt(entry, "fixture", 0);
+    const oppId = rawInt(entry, "opponent_team", 0);
+    const opponent = teamMap.get(oppId);
+    if (round <= 0 || !opponent) continue;
+
+    items.push({
+      gameweekId: round,
+      fixtureId,
+      opponent,
+      isHome: Boolean(entry.was_home),
+      homeScore: rawNum(entry, "team_h_score"),
+      awayScore: rawNum(entry, "team_a_score"),
+      minutes: rawInt(entry, "minutes", 0),
+      points: rawInt(entry, "total_points", 0),
+      goals: rawInt(entry, "goals_scored", 0),
+      assists: rawInt(entry, "assists", 0),
+      cleanSheets: rawInt(entry, "clean_sheets", 0),
+      saves: rawInt(entry, "saves", 0),
+      defcon: rawInt(entry, "defensive_contribution", 0),
+      bonus: rawInt(entry, "bonus", 0),
+      bps: rawInt(entry, "bps", 0),
+      expectedGoals: rawNum(entry, "expected_goals"),
+      expectedAssists: rawNum(entry, "expected_assists"),
+      value: rawInt(entry, "value", 0),
+    });
+  }
+
+  items.sort((a, b) => b.gameweekId - a.gameweekId || b.fixtureId - a.fixtureId);
+  await cacheSet(redisKey, items, LIVE_HISTORY_TTL_SECONDS);
+  return items;
+}
+
+export async function queryTeamUpcomingFixtures(): Promise<
+  Record<number, NextFixture[]>
+> {
+  const [fixtures, gameweeks] = await Promise.all([
+    prisma.fixture.findMany({
+      where: { finished: false },
+      orderBy: [
+        { gameweekId: "asc" },
+        { kickoffTime: "asc" },
+        { id: "asc" },
+      ],
+      select: {
+        id: true,
+        gameweekId: true,
+        kickoffTime: true,
+        homeTeamId: true,
+        awayTeamId: true,
+        teamHDifficulty: true,
+        teamADifficulty: true,
+        homeTeam: { select: OPPONENT_SELECT },
+        awayTeam: { select: OPPONENT_SELECT },
+      },
+    }),
+    prisma.gameweek.findMany({
+      orderBy: { id: "asc" },
+      select: { id: true, finished: true, isCurrent: true, isNext: true },
+    }),
+  ]);
+
+  const finishedGameweeks = gameweeks.filter((gw) => gw.finished);
+  const current = gameweeks.find((gw) => gw.isCurrent);
+  const next = gameweeks.find((gw) => gw.isNext);
+  const latestFinished = finishedGameweeks[finishedGameweeks.length - 1];
+  const anchor = current
+    ? current.finished
+      ? current.id + 1
+      : current.id
+    : (next?.id ?? (latestFinished ? latestFinished.id + 1 : 1));
+
+  const map = new Map<number, NextFixture[]>();
+
+  for (const fixture of fixtures) {
+    if (fixture.gameweekId === null || fixture.gameweekId < anchor) continue;
+    const kickoffTime = fixture.kickoffTime
+      ? fixture.kickoffTime.toISOString()
+      : null;
+
+    push(map, fixture.homeTeamId, {
+      fixtureId: fixture.id,
+      gameweekId: fixture.gameweekId,
+      kickoffTime,
+      opponent: fixture.awayTeam,
+      isHome: true,
+      difficulty: fixture.teamHDifficulty,
+    });
+    push(map, fixture.awayTeamId, {
+      fixtureId: fixture.id,
+      gameweekId: fixture.gameweekId,
+      kickoffTime,
+      opponent: fixture.homeTeam,
+      isHome: false,
+      difficulty: fixture.teamADifficulty,
+    });
+  }
+
+  const record: Record<number, NextFixture[]> = {};
+  for (const [teamId, list] of map) {
+    record[teamId] = list.slice(0, 15);
+  }
+  return record;
+}
+
+export const getTeamUpcomingFixtures = cachedRead(
+  queryTeamUpcomingFixtures,
+  ["team-upcoming-fixtures"],
+  { revalidate: 1800, tags: [TAGS.bootstrap] }
 );

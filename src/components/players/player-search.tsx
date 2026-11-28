@@ -1,40 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { Search, X } from "lucide-react";
 import type { Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import {
-  MAX_SEARCH_LENGTH,
-  playersHref,
-  withSearch,
-  type PlayersQuery,
-} from "@/lib/players-query";
+import { MAX_SEARCH_LENGTH } from "@/lib/players-query";
 import { cn } from "@/lib/utils";
 
 /**
- * Search is a GET form, so it works without JavaScript and keeps the sort.
- * Submitting drops the preset (the parser defaults it to All), closes the
- * dossier, and returns to page one. `/` focuses the field when the user is not
- * already typing somewhere.
+ * Live instant player & club search input (`/` shortcut to focus).
  */
 export function PlayerSearch({
   locale,
-  query,
+  value,
+  onChange,
   className,
 }: {
   locale: Locale;
-  query: PlayersQuery;
+  value: string;
+  onChange: (next: string) => void;
   className?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState(query.q);
   const copy = getDictionary(locale).players;
-
-  useEffect(() => {
-    setValue(query.q);
-  }, [query.q]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -67,19 +55,14 @@ export function PlayerSearch({
   }, []);
 
   return (
-    <form
-      action={`/${locale}/players`}
-      method="get"
-      role="search"
-      className={cn("relative", className)}
-    >
+    <div role="search" className={cn("relative", className)}>
       <label htmlFor="players-search" className="sr-only">
         {copy.search.label}
       </label>
 
       <Search
         aria-hidden="true"
-        className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-white/60"
       />
 
       <input
@@ -88,39 +71,31 @@ export function PlayerSearch({
         name="q"
         type="text"
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => onChange(event.target.value)}
         placeholder={copy.search.placeholder}
         maxLength={MAX_SEARCH_LENGTH}
         autoComplete="off"
         enterKeyHint="search"
-        className="h-11 w-full rounded-lg border border-input bg-card ps-9 pe-12 text-sm text-navy placeholder:text-muted-foreground focus-visible:border-sky-strong focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none sm:h-11"
+        className="h-11 w-full rounded-xl border border-white/16 bg-white/10 ps-10 pe-11 text-sm font-medium text-white placeholder:text-white/55 backdrop-blur-xs transition-colors focus-visible:border-sky-bright focus-visible:bg-white/14 focus-visible:ring-2 focus-visible:ring-sky-bright/30 focus-visible:outline-none"
       />
 
-      <input type="hidden" name="sort" value={query.sort} />
-      <input type="hidden" name="dir" value={query.dir} />
-      {query.position !== null ? (
-        <input type="hidden" name="pos" value={query.position} />
-      ) : null}
-      {query.team !== null ? (
-        <input type="hidden" name="team" value={query.team} />
-      ) : null}
-
-      {query.q ? (
-        <Link
-          href={playersHref(locale, withSearch(query, ""))}
+      {value ? (
+        <button
+          type="button"
+          onClick={() => onChange("")}
           aria-label={copy.search.clear}
-          className="absolute inset-y-0 end-0 inline-flex h-full w-11 items-center justify-center rounded-e-lg text-muted-foreground transition-colors hover:bg-muted hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="absolute inset-y-0 end-0 inline-flex h-full w-11 cursor-pointer items-center justify-center rounded-e-xl text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
         >
           <X aria-hidden="true" className="size-4" />
-        </Link>
+        </button>
       ) : (
         <kbd
           aria-hidden="true"
-          className="pointer-events-none absolute end-2 top-1/2 hidden -translate-y-1/2 items-center rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground sm:inline-flex"
+          className="pointer-events-none absolute end-2.5 top-1/2 hidden -translate-y-1/2 items-center rounded-md border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-xs text-white/65 sm:inline-flex"
         >
           /
         </kbd>
       )}
-    </form>
+    </div>
   );
 }

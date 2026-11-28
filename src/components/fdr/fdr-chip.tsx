@@ -2,21 +2,17 @@ import { fdrColour, fdrInk, isDifficulty } from "@/components/fdr/palette";
 import { cn } from "@/lib/utils";
 
 /**
- * Official FPL-inspired Solid Fixture Difficulty Rating (FDR) Chip: "ARS (H)".
+ * Official Fantasy Premier League Rectangular Fixture Tile: `ARS (H)`.
  *
- * Uses solid saturated difficulty fills (1 Deep Turf -> 2 Electric Mint ->
- * 3 Cool Silver-Slate -> 4 Vivid Crimson -> 5 Deep Claret) paired with their
- * measured high-contrast foreground ink so managers can scan easy vs tough
- * runs from across the screen, just like Fantasy Premier League.
+ * Scales down subtly on mobile (`--fdr-chip-mobile-w` / `--fdr-chip-mobile-h`)
+ * so all 3 upcoming fixtures fit cleanly inside the mobile table viewport, and
+ * steps up to `--fdr-chip-min-w` / `--fdr-chip-height` on `sm+` screens.
  */
 
 export type FdrChipProps = {
-  /** Opponent short code, kept Latin and wrapped LTR so it never mirrors. */
   opponent: string;
-  /** "H" or "A"; a data code, not translated. */
   suffix: string;
   difficulty: number | null;
-  /** Localized "Difficulty {level}" label for the screen reader. */
   label: string;
   className?: string;
 };
@@ -36,7 +32,7 @@ export function FdrChip({
       <span
         dir="ltr"
         className={cn(
-          "inline-flex h-[var(--fdr-chip-height)] items-center justify-center rounded-md border border-dashed border-border bg-muted/60 px-2 font-heading text-xs font-bold tracking-tight text-muted-foreground",
+          "text-chip-gw sm:text-chart-axis lg:text-chip-name relative inline-flex h-[var(--fdr-chip-mobile-h)] min-w-[var(--fdr-chip-mobile-w)] items-center justify-center rounded-sm border border-dashed border-border bg-muted/60 px-1 font-sans font-bold whitespace-nowrap text-muted-foreground sm:h-[var(--fdr-chip-height)] sm:min-w-[var(--fdr-chip-min-w)] sm:px-1.5",
           className
         )}
       >
@@ -52,8 +48,8 @@ export function FdrChip({
     <span
       dir="ltr"
       className={cn(
-        "inline-flex h-[var(--fdr-chip-height)] items-center justify-center rounded-md border px-2 font-heading text-xs font-extrabold tracking-tight shadow-2xs",
-        difficulty === 3 ? "border-slate-300" : "border-black/10",
+        "text-chip-gw sm:text-chart-axis lg:text-chip-name relative inline-flex h-[var(--fdr-chip-mobile-h)] min-w-[var(--fdr-chip-mobile-w)] items-center justify-center rounded-sm border px-1 font-sans font-extrabold whitespace-nowrap sm:h-[var(--fdr-chip-height)] sm:min-w-[var(--fdr-chip-min-w)] sm:px-1.5",
+        difficulty === 3 ? "border-slate-300/90" : "border-black/10",
         className
       )}
       style={{
@@ -63,9 +59,7 @@ export function FdrChip({
     >
       <span className="leading-none">
         {opponent}{" "}
-        <span className="font-sans font-bold opacity-80">
-          ({suffix})
-        </span>
+        <span className="font-bold opacity-85">({suffix})</span>
       </span>
       <span className="sr-only">{label}</span>
     </span>

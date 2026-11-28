@@ -5,13 +5,8 @@ import type { NextFixture } from "@/lib/player-types";
 import { cn } from "@/lib/utils";
 
 /**
- * Up to three fixture-difficulty squares for one player row.
- *
- * The array is already in gameweek/date order, so the strip does not sort or
- * reverse it: the first fixture sits first in the reading direction, which in
- * Arabic puts it on the right. The opponent codes stay LTR inside the chips.
+ * Official FPL 3-Fixture Strip (`ARS (H)` · `EVE (A)` · `SUN (H)`).
  */
-
 export function FixtureStrip({
   fixtures,
   locale,
@@ -36,9 +31,14 @@ export function FixtureStrip({
   }
 
   return (
-    <ul className={cn("flex flex-wrap items-center gap-1", className)}>
+    <ul
+      className={cn(
+        "inline-flex flex-nowrap items-center justify-center gap-1",
+        className
+      )}
+    >
       {shown.map((fixture) => (
-        <li key={fixture.fixtureId}>
+        <li key={fixture.fixtureId} className="shrink-0">
           <FdrChip
             opponent={fixture.opponent.shortName}
             suffix={

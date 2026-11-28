@@ -755,12 +755,17 @@ async function main(): Promise<void> {
   const board = await withDbRetry(() => queryPlayerBoard());
   const rows = board.data ?? [];
 
+  const totalDbPlayers = await prisma.player.count();
   check(
     "db: board data present",
     board.data !== null,
     board.meta.source
   );
-  check("db: 668 players", rows.length === 668, String(rows.length));
+  check(
+    "db: board player count matches mirror",
+    rows.length === totalDbPlayers && rows.length >= 600,
+    `${rows.length} / ${totalDbPlayers}`
+  );
   check(
     "db: 20 teams",
     new Set(rows.map((row) => row.team.id)).size === 20
@@ -848,17 +853,61 @@ async function main(): Promise<void> {
     row.badgeKinds.includes("differential")
   );
 
-  // Current GW7 snapshot. Update these two counts when the mirror moves.
+  const expectedDifferentialPresets = rows.filter(
+    (row) =>
+      isDifferentialBadge(row) &&
+      row.next3Average !== null &&
+      row.next3Average <= 3 &&
+      row.nextFixtures
+        .slice(0, 3)
+        .some(
+          (fixture) => fixture.difficulty !== null && fixture.difficulty <= 2
+        )
+  );
   check(
-    "db: differential preset count is 12",
-    differentialRows.length === 12,
+    "db: differential preset count matches predicate",
+    differentialRows.length === expectedDifferentialPresets.length &&
+      differentialRows.length > 0,
     String(differentialRows.length)
   );
   check(
-    "db: differential badge count is 26",
-    differentialBadgeRows.length === 26,
+    "db: differential badge count matches predicate",
+    differentialBadgeRows.length ===
+      rows.filter((row) => isDifferentialBadge(row)).length &&
+      differentialBadgeRows.length > 0,
     String(differentialBadgeRows.length)
   );
+  const arabicClubSearch = selectPlayerBoard(
+    rows,
+    { ...defaultQuery, q: "ارسنال" },
+    "ar"
+  );
+  check(
+    "db: normalized Arabic club search matches Arsenal players",
+    arabicClubSearch.total > 15 &&
+      arabicClubSearch.rows.every((row) => row.team.shortName === "ARS"),
+    String(arabicClubSearch.total)
+  );
+  const sampleSold = defaultSelection.rows[0];
+  if (sampleSold) {
+    const replacementSelection = selectPlayerBoard(
+      rows,
+      { ...defaultQuery, sell: sampleSold.id, sort: "form", dir: "desc" },
+      "en",
+      { squadIds: new Set([sampleSold.id]), bankTenths: 5 }
+    );
+    check(
+      "db: replacement mode matches position, budget, and excludes sold player",
+      replacementSelection.rows.every(
+        (row) =>
+          row.id !== sampleSold.id &&
+          row.position.id === sampleSold.position.id &&
+          row.status === "a" &&
+          row.nowCost <= sampleSold.nowCost + 5
+      ),
+      `${replacementSelection.total} candidates`
+    );
+  }
   check(
     "db: every differential row meets the full definition",
     differentialRows.every(

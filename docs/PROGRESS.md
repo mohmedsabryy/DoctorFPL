@@ -28,7 +28,7 @@
   - Position identity tokens (`GKP / DEF / MID / FWD`)
   - Tactile button classes (`.btn-tactile-navy`, `.btn-tactile-pitch`, `.btn-social`)
 - **Arabic Sports Typography:** `Cairo` (headings) + `Readex Pro` (body/forms) via `[dir="rtl"]` in `src/app/globals.css`, with `letter-spacing: 0` enforced across `[dir="rtl"] :is(h1..h6, [class*="tracking-"])` so Arabic glyphs never pinch.
-- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `830` synced keys documented in `docs/03-i18n-strings.md`.
+- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `954` synced keys documented in `docs/03-i18n-strings.md`.
 
 ### C. Page #1 Approved — Authentication Suite (`/signin`, `/signup`, `/forgot-password`, `/reset-password`, `/auth-error`)
 - **Visual Craft (Vercel / Clerk-inspired):**
@@ -74,6 +74,26 @@
   - **Tab 1 (`ملخص المباراة` / `Match Summary`):** Ordered independent floating cards (`Goals -> Assists -> Bonus Points -> DEFCON -> GK Saves -> Cards`) with player portraits visible on every row across both mobile and desktop, smooth bottom collapse menus for BPS Standings and full DEFCON list, official `+1` per 3 GK Saves logic matching DEFCON, fixed RTL Latin player-name alignment, and `<span dir="ltr">+N</span>` plus-sign isolation.
   - **Tab 2 (`نقاط لاعبيك` / `My Players`):** Automatic live badge count on tab trigger + personalized match tracker powered by Redis-cached `fetchManagerPicks` (`/entry/{id}/event/{gw}/picks/`, falling back to current locked squad for upcoming GWs), in-place pop-up `LinkFplTeamDialog` for unlinked users without leaving `/fixtures`, balanced 2-line mobile typography, and an optional `"Show all players from both clubs"` disclosure (2-team switcher on mobile, side-by-side tables on desktop).
 
+### G. Page #4 Built & Ready for User Review — Players Reference Hub (`/players`)
+- **Zero-Clutter Broadcast Architecture (`players/page.tsx`, `players-hub.tsx`, `player-badges.tsx`, `player-names.ts`):**
+  - Compact `.bg-hero-arena` header (`اللاعبون` / `Players`) matching `/profile` & `/fixtures` with live player count pill, instant normalized Arabic/English search (`/` shortcut, matching full names & Arabic club names like `ارسنال`), and 1-tap **Find Replacement** + **Compare Players** CTAs.
+  - **Official English Player & Club Names Across Both Locales (`player-names.ts`):** All player names (`Haaland`, `De Cuyper`, `Groß`) and club names (`BHA`, `MCI`, `Arsenal`) render in crisp English (`dir="ltr"`) across `/ar/players` and `/en/players` to prevent mixed scripts and mobile club truncation, while preserving full bilingual Arabic + English search.
+  - Eliminated KPI boxes, preset tab bars (`My Squad`, `Top Transfers`, `Set Pieces`, `Best Fixtures`, `Injuries`), lens tabs above the table, subjective stickers, and medical icons (`HeartPulse`), keeping only official FPL injury/doubt flags when present.
+- **Focused Filter Bar & Interactive Price Slider (`player-filters.tsx`, `replacement-finder-dialog.tsx`, `/api/players/viewer/route.ts`):**
+  - Single unified toolbar: Position segmented pills (`All · GKP · DEF · MID · FWD` / `الكل · حراس · مدافعون · وسط · مهاجمون`, strictly single-line `flex-nowrap` on mobile so the 5th pill never drops to a second row), and a single-row `flex-nowrap` mobile filter bar keeping **Club Picker + Price Slider + Reset (`إعادة ضبط`)** inline on the exact same row without text overflow (`sm:contents` on desktop).
+  - **Find Replacement (`البحث عن بديل` / `Find Replacement`):** Professional Pan-Arab FPL & standard English naming with compact mobile button sizing (`h-10 px-2.5 text-chip-name`) alongside `Compare Players` (`مقارنة لاعبين`) so neither header CTA truncates on narrow phones; lists the user's 15 linked FPL squad players inside a `.bg-pitch-card` stadium modal -> filters fit replacements in the same position within `soldPrice + bank`, with a clean 1-row `ReplacementActiveBanner` featuring an enlarged mobile portrait (`--players-banner-photo-w` × `--players-banner-photo-h`) + `✕` exit button.
+- **Unified Sortable Pro Stats Table Across Mobile & Desktop (`player-table.tsx`, `fdr-chip.tsx`, `fixture-strip.tsx`):**
+  - Removed card-grid view so both mobile and desktop share one fast, authoritative **Stats Table** (`Positions + Clubs + Price Slider + Reset`).
+  - **Responsive Typography & Cascade Layer Fix (`globals.css`, `utils.ts`):** Moved `--text-chart-axis` and `--text-table-cell` into `@theme static` (removing unlayered `.text-chart-axis` / `.text-chip-gw` overrides that beat Tailwind `@layer utilities`), keeping mobile compact while stepping up Desktop (`lg+`) player names & stat cells to `text-table-cell`, `Pts` pills to `text-lg`, and `Next 3` tiles to `text-chip-name` with zero horizontal scroll (`lg:table-fixed`).
+  - **Pinned Inline Compare Toggle (`⇄` / `✓`):** Placed directly inside the pinned `Player` column right beside the face-zoomed `110x140` Retina portrait (`.player-avatar-face-zoom`) so mobile managers can compare players in 1 tap without scrolling to the end of the table, and freeing desktop horizontal space for zero-scroll `table-fixed` layout.
+  - **Fixed Mobile `.sr-only` Containing-Block Overflow:** Added `relative` containment on `FdrChip`, `PriceValue`, and `PlayerTable` + `overflow-x: clip; max-width: 100%` on `html, body` so off-screen screen-reader labels never stretch the mobile viewport.
+  - **Official FPL `Next 3` Tiles:** Centered equal-width rectangular `ARS (H)` solid FDR blocks (`--fdr-chip-min-w`, `--fdr-chip-height`) across all rows.
+- **Dual-Slot Searchable Hexagon Head-to-Head Comparison & Live Player Profile (`player-compare-dialog.tsx`, `player-dialog.tsx`, `/api/players/[id]/history/route.ts`):**
+  - Header **Compare Players (`مقارنة لاعبين`)** CTA (`.btn-tactile-compare` with bespoke mini Hexagon Radar SVG icon `CompareRadarIcon`) opens two searchable player slots (`First Player` & `Second Player`) featuring full-height `500×500` kit cutouts, a `2×2` KPI snapshot (`Points · Price · Form · Own %`), and `Next 3` fixtures when picking the 2nd player so there is zero empty card space.
+  - **Symmetrical Desktop & Mobile Duel Cards + Dedicated Set-Pieces Bar (`player-compare-dialog.tsx`):** Both Desktop and Mobile duel cards use full-height portraits on `inline-start` and top-aligned (`justify-start`) data stacks (`Club/Pos -> Name -> Points -> Price`, with any `Doubt/Injured` badge placed below so core rows never shift out of alignment), while **Set-Piece Duties** live in a dedicated `SetPiecesComparisonBar` directly beneath the player cards and above `Radar / Statistics / Fixtures`.
+  - **Zero-Scroll Mobile Duel UX (`< lg`):** Side-by-side VS player header (`grid-cols-2`, never stacked vertically) + instant 3-tab switcher (`Radar | Statistics | Next 5` with 2 side-by-side vertical fixture columns), plus a smart 1-player `CompareDock` showing `[Player 1] ⇄ [+]` and full unclipped prompt (`Select a 2nd player` / `اختر لاعباً ثانياً للمقارنة`) until 2 players are chosen.
+  - Cleaned `PlayerDialog` with live Redis-cached 2026/27 match-by-match `GW Match Log` via `getLivePlayerHistory`.
+
 ---
 
 ## 3. Product Differentiators Agreed with User
@@ -90,9 +110,8 @@ When designing Home (`/`), Profile, and upcoming tools, highlight DoctorFPL's 5 
 
 1. **[APPROVED & DEPLOYED] Page #2: `/profile` (`src/app/[locale]/(site)/profile/`)**
 2. **[APPROVED & DEPLOYED] Page #3: `/fixtures` (`src/app/[locale]/(site)/fixtures/`)**
-3. **[NEXT IMMEDIATE] Page #4: `/players` (`src/app/[locale]/(site)/players/`)**
-   - Refine filter/KPI density, cards vs table views, and Player Dossier dialog.
-4. **Page #5: `/` Home Page (`src/app/[locale]/(site)/page.tsx`)**
+3. **[BUILT — AWAITING USER REVIEW] Page #4: `/players` (`src/app/[locale]/(site)/players/`)**
+4. **[NEXT AFTER `/players` APPROVAL] Page #5: `/` Home Page (`src/app/[locale]/(site)/page.tsx`)**
    - Confirm final Home Hero direction, showcase the 5 core DoctorFPL edges cleanly without clutter, and polish live matchday + scouting radar sections.
 5. **Upcoming Phase Feature Pages:**
    - `/fdr` (Multi-GW Fixture Difficulty Matrix)

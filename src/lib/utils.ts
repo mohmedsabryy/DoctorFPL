@@ -15,6 +15,7 @@ const customTwMerge = extendTailwindMerge({
             "chart-axis",
             "chip-gw",
             "chip-name",
+            "table-cell",
           ],
         },
       ],

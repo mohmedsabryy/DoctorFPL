@@ -1,11 +1,11 @@
 import type { AvailabilityKind, PlayerBadgeKind } from "./player-badges";
 
 /**
- * Serializable player DTOs shared by the read layer and the page.
+ * Serializable player DTOs shared by the read layer and the `/players` hub.
  *
- * Everything here is plain data: no Prisma Decimal, no Date, no class. The
- * board is cached and travels from a server component into client components,
- * so a value that cannot be serialized does not belong here.
+ * Everything here is plain JSON-safe data (no Prisma Decimal, Date, or class)
+ * so cached server reads hydrate client lenses, comparison, and replacement
+ * tools directly with zero serialization overhead.
  */
 
 export type PlayerTeamRef = {
@@ -34,8 +34,7 @@ export type NextFixture = {
 };
 
 /**
- * Exactly five gameweeks, oldest first. A null slot means the player has no
- * row for that gameweek yet; it is not the same as a zero-point gameweek.
+ * Five gameweeks, oldest first. A null slot means no row exists for that GW yet.
  */
 export type FormSpark = [
   number | null,
@@ -48,6 +47,8 @@ export type FormSpark = [
 export type PlayerBoardItem = {
   id: number;
   code: number;
+  firstName?: string;
+  secondName?: string;
   webName: string;
   webNameAr: string | null;
   team: PlayerTeamRef;
@@ -56,13 +57,45 @@ export type PlayerBoardItem = {
   /** Tenths, from the current gameweek's price movement. */
   costChangeEvent: number;
   totalPoints: number;
+  eventPoints?: number;
   form: number | null;
+  pointsPerGame?: number | null;
   selectedByPercent: number | null;
   minutes: number;
+  starts?: number;
+  goalsScored?: number;
+  assists?: number;
+  cleanSheets?: number;
+  goalsConceded?: number;
+  saves?: number;
+  bonus?: number;
+  bps?: number;
+  yellowCards?: number;
+  redCards?: number;
+  expectedGoals?: number | null;
+  expectedAssists?: number | null;
+  expectedGoalInvolvements?: number | null;
+  ictIndex?: number | null;
+  xgiPer90?: number;
+  xgPer90?: number;
+  xaPer90?: number;
+  defcon?: number;
+  defconPer90?: number;
+  savesPer90?: number;
+  valueSeason?: number;
+  epNext?: number | null;
+  transfersInEvent?: number;
+  transfersOutEvent?: number;
+  netTransfersEvent?: number;
+  penaltiesOrder?: number | null;
+  cornersOrder?: number | null;
+  freekicksOrder?: number | null;
+  news?: string | null;
+  newsAr?: string | null;
   status: string;
   chanceOfPlaying: number | null;
   teamFinishedFixtures: number;
-  /** Up to five; the list renders the first three. */
+  /** Up to five; the table/cards render the first three and modals render five. */
   nextFixtures: NextFixture[];
   /** Average FDR of the first three, or null when no fixture has a value. */
   next3Average: number | null;
@@ -74,6 +107,8 @@ export type PlayerBoardItem = {
 export type PlayerDetail = {
   id: number;
   code: number;
+  firstName?: string;
+  secondName?: string;
   webName: string;
   webNameAr: string | null;
   team: PlayerTeamRef;
@@ -83,6 +118,7 @@ export type PlayerDetail = {
   totalPoints: number;
   eventPoints: number;
   minutes: number;
+  starts?: number;
   goalsScored: number;
   assists: number;
   cleanSheets: number;
@@ -99,6 +135,14 @@ export type PlayerDetail = {
   expectedGoals: number | null;
   expectedAssists: number | null;
   expectedGoalInvolvements: number | null;
+  xgiPer90?: number;
+  defcon?: number;
+  defconPer90?: number;
+  valueSeason?: number;
+  netTransfersEvent?: number;
+  penaltiesOrder?: number | null;
+  cornersOrder?: number | null;
+  freekicksOrder?: number | null;
   status: string;
   chanceOfPlaying: number | null;
   news: string | null;
@@ -112,12 +156,44 @@ export type PlayerHistoryItem = {
   fixtureId: number;
   opponent: { id: number; code: number; shortName: string };
   isHome: boolean;
+  homeScore?: number | null;
+  awayScore?: number | null;
   minutes: number;
   points: number;
   goals: number;
   assists: number;
+  cleanSheets?: number;
+  saves?: number;
+  defcon?: number;
   bonus: number;
   bps: number;
   expectedGoals: number | null;
   expectedAssists: number | null;
+  value?: number;
 };
+
+export type ViewerPlayersSquad =
+  | {
+      state: "guest";
+      managerId: null;
+      teamName: null;
+      bankTenths: 0;
+      squadIds: number[];
+      captainId: null;
+    }
+  | {
+      state: "unlinked";
+      managerId: null;
+      teamName: null;
+      bankTenths: 0;
+      squadIds: number[];
+      captainId: null;
+    }
+  | {
+      state: "linked";
+      managerId: number;
+      teamName: string | null;
+      bankTenths: number;
+      squadIds: number[];
+      captainId: number | null;
+    };

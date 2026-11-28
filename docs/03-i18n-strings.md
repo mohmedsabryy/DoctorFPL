@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bot}`, `{bps}`, `{club}`, `{cost}`, `{count}`, `{delta}`, `{diff}`, `{email}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{home}`, `{id}`, `{in}`, `{level}`, `{max}`, `{min}`, `{mult}`, `{name}`, `{opp}`, `{order}`, `{out}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{season}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{year}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{club}`, `{cost}`, `{count}`, `{delta}`, `{diff}`, `{email}`, `{first}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{home}`, `{id}`, `{in}`, `{level}`, `{max}`, `{min}`, `{mult}`, `{name}`, `{opp}`, `{order}`, `{out}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{season}`, `{second}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -235,43 +235,145 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
-| `players.title` | Player Scout | كشّاف اللاعبين |
-| `players.subtitle` | Compare FPL prices, form, xG/xA, ownership, and upcoming fixture difficulty. | قارن الأسعار والنقاط والفورمة ونسبة الملكية وصعوبة المباريات القادمة لكل لاعب. |
-| `players.resultCount` | Showing {count} players | إجمالي النتائج: {count} لاعبًا |
+| `players.title` | Players | اللاعبون |
+| `players.subtitle` | Complete Premier League player database — stats lenses, fixture difficulty, smart replacements, and head-to-head comparison. | مرجع لاعبي الفانتازي المتكامل — عدسات الأرقام، جدول المباريات، البديل الذكي، والمقارنة المباشرة. |
+| `players.resultCount` | {count} players | {count} لاعباً |
 | `players.priceFormat` | £{value}m | £{value}m |
 
 #### players.row
 
 | Key | English | العربية |
 |---|---|---|
-| `players.row.open` | Open {name} dossier | افتح بطاقة {name} |
+| `players.row.open` | Open {name} profile | افتح ملف {name} |
 
 #### players.search
 
 | Key | English | العربية |
 |---|---|---|
-| `players.search.label` | Search players | ابحث عن لاعب أو فريق |
-| `players.search.placeholder` | Search by player or club... | اكتب اسم اللاعب أو النادي... |
+| `players.search.label` | Search players or clubs | ابحث عن لاعب أو نادٍ |
+| `players.search.placeholder` | Search player or club... | ابحث باسم اللاعب أو النادي... |
 | `players.search.clear` | Clear search | مسح البحث |
-| `players.search.results` | Matches for “{query}”: {count} | نتائج البحث عن «{query}»: {count} |
-| `players.search.noResultsHeading` | No players matched | لم نجد لاعبًا بهذا الاسم |
-| `players.search.noResultsBody` | No player or club matches “{query}”. Try another name or clear your search. | لا يوجد لاعب أو نادٍ يطابق «{query}». تأكد من الاسم أو امسح البحث لعرض الجميع. |
+| `players.search.results` | “{query}” · {count} players | «{query}» · {count} لاعباً |
+| `players.search.noResultsHeading` | No matching players | لا يوجد لاعب مطابق |
+| `players.search.noResultsBody` | No player or club matches “{query}”. Check the spelling or clear your search. | لا يوجد لاعب أو نادٍ يطابق «{query}». تأكد من الاسم أو امسح البحث لعرض الجميع. |
 
 #### players.presets
 
 | Key | English | العربية |
 |---|---|---|
-| `players.presets.label` | Quick views | تصنيف سريع |
-| `players.presets.all` | All Players | كل اللاعبين |
-| `players.presets.topScorers` | Top Points | الأعلى نقاطًا |
+| `players.presets.label` | Smart filters | فلاتر ذكية |
+| `players.presets.all` | All Players | الكل |
+| `players.presets.mySquad` | My Squad | لاعبي فريقي |
+| `players.presets.mySquadCount` | My Squad ({count}) | لاعبي فريقي ({count}) |
+| `players.presets.topScorers` | Top Points | الأعلى نقاطاً |
 | `players.presets.bestFixtures` | Best Fixtures | أسهل جدول |
 | `players.presets.differentials` | Differentials | الديفرينشال |
-| `players.presets.injured` | Flagged | مصابون وشكوك |
-| `players.presets.bestFixturesHint` | Sorted by easiest average FDR over the next 3 fixtures. | مرتبون حسب أسهل متوسط صعوبة (FDR) في آخر 3 مباريات قادمة. |
-| `players.presets.differentialsHint` | Under 5% owned, nailed starters in form with green upcoming fixtures. | نسبة ملكيتهم أقل من 5%، أساسيين في فرقهم، وفي فورمة ممتازة مع جدول مريح. |
-| `players.presets.differentialsCriteria` | Ownership under 5%, nailed starter (70%+ mins), form 4.5+, next-3 FDR average 3.0 or better, and at least one fixture at FDR 2 or easier. | ملكية أقل من 5%، ضامن أساسي (70%+ من الدقائق)، فورمة 4.5 فأكثر، ومتوسط صعوبة المباريات الـ 3 القادمة 3.0 أو أقل. |
-| `players.presets.differentialsEmptyHeading` | No qualifying differentials right now | لا توجد خيارات ديفرينشال مطابقة حاليًا |
-| `players.presets.differentialsEmptyBody` | No sub-5% nailed player currently meets all form and fixture checks. Try Best Fixtures or view all players. | لا يوجد لاعب يجمع بين الملكية المنخفضة والفورمة والجدول السهل حاليًا. جرّب تبويب «أسهل جدول» أو عرض كل اللاعبين. |
+| `players.presets.transfersIn` | Top Transfers In | الأكثر شراءً |
+| `players.presets.setPieces` | Set-Piece Takers | الكرات الثابتة |
+| `players.presets.injured` | Injuries & Doubts | إصابات وشكوك |
+| `players.presets.bestFixturesHint` | Sorted by easiest average Fixture Difficulty Rating (FDR) over the next 3 gameweeks. | مرتبون حسب أسهل متوسط صعوبة مباريات (FDR) خلال الجولات الـ 3 القادمة. |
+| `players.presets.differentialsHint` | Ownership under 5%, regular starters in strong form with green upcoming fixtures. | ملكية أقل من 5%، مشاركة منتظمة وفورمة مميزة مع جدول مباريات أخضر. |
+| `players.presets.transfersInHint` | Highest net transfers in during the current gameweek. | اللاعبون الأعلى في صافي عمليات الشراء خلال الجولة الحالية. |
+| `players.presets.setPiecesHint` | Players on penalty, corner, or direct free-kick duties for their clubs. | منفذو ركلات الجزاء والركنيات والركلات الحرة المباشرة في أنديتهم. |
+| `players.presets.differentialsCriteria` | Ownership under 5%, regular starter (70%+ mins), form 4.5+, next-3 FDR average 3.0 or better, and at least one fixture at FDR 2 or easier. | ملكية أقل من 5%، مشاركة أساسية (70%+ من الدقائق)، فورمة 4.5 فأكثر، ومتوسط صعوبة المباريات الـ 3 القادمة 3.0 أو أقل. |
+| `players.presets.differentialsEmptyHeading` | No qualifying differentials right now | لا توجد خيارات ديفرينشال مطابقة حالياً |
+| `players.presets.differentialsEmptyBody` | No sub-5% regular starter currently meets all form and fixture checks. Try Best Fixtures or view all players. | لا يوجد لاعب يجمع بين الملكية المنخفضة والفورمة والجدول السهل حالياً. جرّب فلتر «أسهل جدول» أو عرض الكل. |
+| `players.presets.mySquadUnlinkedHeading` | Link your FPL Team ID to filter your squad | اربط كود فريقك لعرض لاعبي تشكيلتك |
+| `players.presets.mySquadUnlinkedBody` | Connect your official FPL ID once to highlight your 15 players, check their stats, and find instant replacements within your exact bank budget. | اربط كود الفانتازي الرسمي (FPL ID) مرة واحدة لتمييز الـ 15 لاعباً في فريقك وإيجاد أفضل البدائل حسب رصيد البنك لديك. |
+| `players.presets.mySquadLinkAction` | Link FPL Team | ربط كود فريقي |
+
+#### players.lenses
+
+| Key | English | العربية |
+|---|---|---|
+| `players.lenses.label` | Stat lens | عدسة الإحصائيات |
+| `players.lenses.summary` | FPL Summary | ملخص الفانتازي |
+| `players.lenses.attack` | Attacking & xG | الهجوم والـ xG |
+| `players.lenses.defcon` | Defense & DEFCON | الدفاع والـ DEFCON |
+| `players.lenses.value` | Value & Set Pieces | القيمة والكرات الثابتة |
+
+#### players.budget
+
+| Key | English | العربية |
+|---|---|---|
+| `players.budget.label` | Max price | السعر الأقصى |
+| `players.budget.allPrices` | Price: Any | السعر: الكل |
+| `players.budget.upTo` | Up to £{value}m | السعر: حتى ‎£{value}m |
+| `players.budget.sliderTitle` | Max Player Price | الحد الأقصى لسعر اللاعب |
+| `players.budget.anyShort` | Any | الكل |
+| `players.budget.decreaseAria` | Decrease max price by 0.1m | تقليل السعر 0.1 مليون |
+| `players.budget.increaseAria` | Increase max price by 0.1m | زيادة السعر 0.1 مليون |
+
+#### players.positions
+
+| Key | English | العربية |
+|---|---|---|
+| `players.positions.1` | GKP | حارس |
+| `players.positions.2` | DEF | مدافع |
+| `players.positions.3` | MID | وسط |
+| `players.positions.4` | FWD | مهاجم |
+
+#### players.tags
+
+| Key | English | العربية |
+|---|---|---|
+| `players.tags.inSquad` | In Squad | فريقك |
+| `players.tags.penaltiesFirst` | PEN #1 | جزاء #1 |
+| `players.tags.penaltiesSecond` | PEN #2 | جزاء #2 |
+| `players.tags.corners` | Corners | ركنيات |
+| `players.tags.freekicks` | Free Kicks | حرة مباشرة |
+| `players.tags.setPieceNone` | — | — |
+
+#### players.replacement
+
+| Key | English | العربية |
+|---|---|---|
+| `players.replacement.trigger` | Find Replacement | البحث عن بديل |
+| `players.replacement.modalTitle` | Find a Player Replacement | البحث عن بديل لاعب |
+| `players.replacement.modalSubtitle` | Select the player you want to sell to filter fit replacements in the same position within your budget. | اختر اللاعب الذي تفكر في بيعه لعرض أفضل البدائل الجاهزة في نفس مركزه وضمن ميزانيتك المتاحة. |
+| `players.replacement.yourSquadHeading` | Your Current FPL Squad | تشكيلتك الحالية في الفانتازي |
+| `players.replacement.allPlayersHeading` | All Premier League Players | جميع لاعبي الدوري الإنجليزي |
+| `players.replacement.searchPlaceholder` | Search player or club... | ابحث باسم اللاعب أو النادي... |
+| `players.replacement.activeTitle` | Replacements for {name} | بدائل {name} |
+| `players.replacement.budgetHint` | Same position ({pos}) · Fit · Up to £{budget}m | نفس المركز ({pos}) · جاهز للمشاركة · حتى ‎£{budget}m |
+| `players.replacement.bankIncluded` | Includes £{bank}m in bank | شاملاً ‎£{bank}m في البنك |
+| `players.replacement.stepMinus` | -£0.5m | -£0.5m |
+| `players.replacement.stepPlus` | +£0.5m | +£0.5m |
+| `players.replacement.anyBudget` | No cap | بدون سقف |
+| `players.replacement.exit` | Exit replacement mode | إغلاق وضع البديل |
+| `players.replacement.compareWithSold` | Compare vs {name} | قارن مع {name} |
+| `players.replacement.sellFromDossier` | Find replacement | البحث عن بديل |
+
+#### players.compare
+
+| Key | English | العربية |
+|---|---|---|
+| `players.compare.headerTrigger` | Compare Players | مقارنة لاعبين |
+| `players.compare.add` | Compare | قارن |
+| `players.compare.toggleAria` | Compare {name} | مقارنة {name} |
+| `players.compare.selected` | Selected | مُختار |
+| `players.compare.openModal` | Compare Now | اعرض المقارنة |
+| `players.compare.clear` | Clear | مسح |
+| `players.compare.dockOne` | Select a 2nd player | اختر لاعباً ثانياً |
+| `players.compare.addSecondAria` | Select second player to compare | اختيار اللاعب الثاني للمقارنة |
+| `players.compare.dockTwo` | {first} vs {second} | {first} ضد {second} |
+| `players.compare.removeAria` | Remove {name} from comparison | إزالة {name} من المقارنة |
+| `players.compare.modalTitle` | Head-to-Head Comparison | مقارنة اللاعبين وجهاً لوجه |
+| `players.compare.slotATitle` | First Player | اللاعب الأول |
+| `players.compare.slotBTitle` | Second Player | اللاعب الثاني |
+| `players.compare.slotSearchPlaceholder` | Search player or club... | ابحث باسم اللاعب أو النادي... |
+| `players.compare.changePlayer` | Change | تغيير |
+| `players.compare.emptyPrompt` | Select a player in each slot above to display the 6-axis radar and full statistical comparison. | اختر لاعباً في كل خانة بالأعلى لعرض المخطط السداسي ومقارنة الأرقام والمباريات كاملة. |
+| `players.compare.radarTitle` | 6-Axis Performance Radar | المخطط السداسي للأداء |
+| `players.compare.statsTitle` | Statistics | الإحصائيات |
+| `players.compare.fixturesTitle` | Next 5 Fixtures | أقرب 5 مباريات |
+| `players.compare.playerFixturesTitle` | {name} | {name} |
+| `players.compare.gwCompact` | GW {gw} | جولة {gw} |
+| `players.compare.moreFixtures` | Show +{count} more fixtures | عرض +{count} مباريات قادمة |
+| `players.compare.fewerFixtures` | Show first 5 only | عرض أول 5 مباريات فقط |
+| `players.compare.setPiecesLabel` | Set Pieces | الكرات الثابتة |
+| `players.compare.noSetPieces` | None | لا يوجد |
+| `players.compare.compareFromDossier` | Compare player | قارنه بلاعب آخر |
 
 #### players.sort
 
@@ -280,10 +382,10 @@ numeral systems inside one table destroys column scanning.
 | `players.sort.label` | Sort by | ترتيب حسب |
 | `players.sort.sheetTitle` | Sort players | ترتيب اللاعبين |
 | `players.sort.direction` | Sort direction | اتجاه الترتيب |
-| `players.sort.highToLow` | High to low | من الأعلى للأقل |
-| `players.sort.lowToHigh` | Low to high | من الأقل للأعلى |
-| `players.sort.aToZ` | A to Z | أبجديًا (أ - ي) |
-| `players.sort.zToA` | Z to A | عكسيًا (ي - أ) |
+| `players.sort.highToLow` | High to low | الأعلى أولاً |
+| `players.sort.lowToHigh` | Low to high | الأقل أولاً |
+| `players.sort.aToZ` | A to Z | أبجدياً (أ - ي) |
+| `players.sort.zToA` | Z to A | عكسياً (ي - أ) |
 
 #### players.columns
 
@@ -294,20 +396,38 @@ numeral systems inside one table destroys column scanning.
 | `players.columns.position` | Pos | المركز |
 | `players.columns.price` | Price | السعر |
 | `players.columns.points` | Pts | النقاط |
+| `players.columns.gwPoints` | GW | الجولة |
 | `players.columns.form` | Form | الفورمة |
 | `players.columns.ownership` | Own % | الملكية |
-| `players.columns.fixtures` | Next 3 | أقرب 3 |
+| `players.columns.netTransfers` | GW Net | صافي الشراء |
+| `players.columns.goals` | G | أهداف |
+| `players.columns.assists` | A | أسيست |
+| `players.columns.xg` | xG | xG |
+| `players.columns.xa` | xA | xA |
+| `players.columns.xgi` | xGI | xGI |
+| `players.columns.xgi90` | xGI / 90 | xGI / 90 |
+| `players.columns.cleanSheets` | CS | كلين شيت |
+| `players.columns.defcon` | DEFCON | DEFCON |
+| `players.columns.defcon90` | DEF / 90 | DEF / 90 |
+| `players.columns.saves` | Saves | تصديات |
+| `players.columns.bonus` | Bonus | بونص |
+| `players.columns.value` | Pts / £m | نقطة / مليون |
+| `players.columns.minutes` | Mins | دقائق |
+| `players.columns.starts` | Starts | أساسي |
+| `players.columns.setPieces` | Set Pieces | الكرات الثابتة |
+| `players.columns.fixtures` | Next 3 | أقرب 3 مباريات |
+| `players.columns.actions` | Compare | مقارنة |
 
 #### players.badges
 
 | Key | English | العربية |
 |---|---|---|
-| `players.badges.nailed` | Nailed | ضامن أساسي |
-| `players.badges.hotForm` | In Form | متألق |
+| `players.badges.nailed` | Regular | أساسي |
+| `players.badges.hotForm` | In Form | فورمة عالية |
 | `players.badges.differential` | Differential | ديفرينشال |
-| `players.badges.nailedAria` | Nailed: played at least 70% of club minutes. | ضامن أساسي: شارك في 70% على الأقل من دقائق فريقه. |
-| `players.badges.hotFormAria` | In Form: current FPL form of 7.0 or higher. | متألق: فورمة حالية 7.0 نقاط أو أكثر. |
-| `players.badges.differentialAria` | Differential: under 5% owned, fit, nailed, and in good form. | ديفرينشال: ملكية أقل من 5%، جاهز وأساسي وفي فورمة مميزة. |
+| `players.badges.nailedAria` | Played at least 70% of club minutes. | شارك في 70% على الأقل من دقائق فريقه. |
+| `players.badges.hotFormAria` | Current FPL form of 7.0 or higher. | فورمة حالية 7.0 نقاط أو أكثر. |
+| `players.badges.differentialAria` | Under 5% owned, fit, regular starter, and in good form. | ملكية أقل من 5%، جاهز وأساسي وفي فورمة مميزة. |
 | `players.badges.more` | +{count} | +{count} |
 
 #### players.priceChange
@@ -342,8 +462,8 @@ numeral systems inside one table destroys column scanning.
 | Key | English | العربية |
 |---|---|---|
 | `players.empty.heading` | No players match these filters | لا توجد نتائج بهذه الفلاتر |
-| `players.empty.body` | Try widening your position or club filter, or reset back to all players. | جرّب توسيع فلتر المركز أو النادي، أو أعد ضبط الفلاتر لعرض جميع اللاعبين. |
-| `players.empty.action` | Reset to all players | اعرض كل اللاعبين |
+| `players.empty.body` | Try widening your position, club, or price ceiling, or reset back to all players. | جرّب توسيع فلتر المركز أو النادي أو السعر الأقصى، أو أعد ضبط الفلاتر لعرض الجميع. |
+| `players.empty.action` | Reset filters | إعادة ضبط الفلاتر |
 
 #### players.dialog
 
@@ -365,38 +485,40 @@ numeral systems inside one table destroys column scanning.
 | Key | English | العربية |
 |---|---|---|
 | `players.filters.positionLabel` | Position | المركز |
-| `players.filters.allPositions` | All Positions | كل المراكز |
-| `players.filters.gkp` | GKP | حراسة |
-| `players.filters.def` | DEF | دفاع |
+| `players.filters.allPositions` | All | الكل |
+| `players.filters.gkp` | GKP | حراس |
+| `players.filters.def` | DEF | مدافعون |
 | `players.filters.mid` | MID | وسط |
-| `players.filters.fwd` | FWD | هجوم |
+| `players.filters.fwd` | FWD | مهاجمون |
 | `players.filters.teamLabel` | Club | النادي |
-| `players.filters.allTeams` | All 20 Clubs | كل الأندية (20) |
-| `players.filters.clearAll` | Reset | تصفير الفلاتر |
+| `players.filters.allTeams` | All Clubs | كل الأندية |
+| `players.filters.clearAll` | Reset | إعادة ضبط |
 
 #### players.view
 
 | Key | English | العربية |
 |---|---|---|
-| `players.view.label` | Layout | طريقة العرض |
-| `players.view.cards` | Kit Cards | كروت اللاعبين |
+| `players.view.label` | View mode | طريقة العرض |
+| `players.view.cards` | Cards | كروت اللاعبين |
 | `players.view.table` | Stats Table | جدول الأرقام |
 
 #### players.kpi
 
 | Key | English | العربية |
 |---|---|---|
-| `players.kpi.matching` | Matching Players | اللاعبون المطابقون |
-| `players.kpi.topPoints` | Highest Score | أعلى رصيد نقاط |
-| `players.kpi.hotCount` | In Form (7.0+) | متألقون (+7 فورمة) |
-| `players.kpi.differentialsCount` | Differential Picks | خيارات ديفرينشال |
+| `players.kpi.matching` | Players | اللاعبون |
+| `players.kpi.topPoints` | Top Score | أعلى نقاط |
+| `players.kpi.hotCount` | 7.0+ Form | فورمة +7 |
+| `players.kpi.differentialsCount` | Differentials | الديفرينشال |
 
 #### players.card
 
 | Key | English | العربية |
 |---|---|---|
 | `players.card.nextFixtures` | Next 3 | أقرب 3 |
-| `players.card.viewDossier` | View stats | تفاصيل اللاعب |
+| `players.card.viewDossier` | Details | التفاصيل |
+| `players.card.ptsLabel` | pts | نقطة |
+| `players.card.goalsAssists` | G + A | أهداف + أسيست |
 
 ### 3.6 footer
 
@@ -1029,4 +1151,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_830 keys, generated from `src/i18n/dictionaries/en.ts`._
+_969 keys, generated from `src/i18n/dictionaries/en.ts`._

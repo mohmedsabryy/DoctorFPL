@@ -5,11 +5,7 @@ import { priceChangeDirection } from "@/lib/player-badges";
 import { cn } from "@/lib/utils";
 
 /**
- * Price plus the current gameweek's movement.
- *
- * The arrow slot is always reserved so a row with no movement does not make
- * the price column jitter. Up/down is also announced in words, so the tiny
- * colour cue is never the only signal.
+ * Price plus the current gameweek's movement, dead-center friendly.
  */
 export function PriceValue({
   cost,
@@ -40,19 +36,23 @@ export function PriceValue({
   return (
     <span
       dir="ltr"
-      className={cn("inline-flex items-center gap-1 tabular-nums", className)}
+      className={cn(
+        "relative inline-flex items-center justify-center gap-0.5 tabular-nums",
+        className
+      )}
     >
       <span>{value}</span>
-      <span
-        aria-hidden="true"
-        className="inline-flex w-2.5 justify-center"
-      >
-        {direction === "up" ? (
-          <ArrowUp className="size-2.5 text-fdr-1" />
-        ) : direction === "down" ? (
-          <ArrowDown className="size-2.5 text-danger" />
-        ) : null}
-      </span>
+      {direction === "up" ? (
+        <ArrowUp
+          aria-hidden="true"
+          className="size-2.5 shrink-0 text-fdr-1 sm:size-3 lg:size-3.5"
+        />
+      ) : direction === "down" ? (
+        <ArrowDown
+          aria-hidden="true"
+          className="size-2.5 shrink-0 text-danger sm:size-3 lg:size-3.5"
+        />
+      ) : null}
       {changeLabel ? <span className="sr-only">{changeLabel}</span> : null}
     </span>
   );

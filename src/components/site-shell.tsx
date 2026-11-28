@@ -28,7 +28,7 @@ export function SiteShell({
   return (
     <>
       <SiteHeader locale={locale} variant={variant} />
-      <div className="flex flex-1 flex-col">{children}</div>
+      <div className="flex min-w-0 w-full flex-1 flex-col">{children}</div>
       <SiteFooter locale={locale} variant={variant} />
     </>
   );
