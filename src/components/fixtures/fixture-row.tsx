@@ -7,7 +7,7 @@ import { TeamBadge } from "@/components/team-badge";
 import { clubCompactName, clubDisplayName } from "@/lib/club-name";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/i18n/config";
-import { format, getDictionary } from "@/i18n/dictionaries";
+import { getDictionary } from "@/i18n/dictionaries";
 import type { FixtureListItem } from "@/server/services/fixtures";
 
 export type FixtureStatus = {
@@ -15,7 +15,6 @@ export type FixtureStatus = {
   label: string | null;
   homeScore: number | null;
   awayScore: number | null;
-  minutes?: number;
 };
 
 /**
@@ -78,11 +77,6 @@ export function FixtureRow({
     }
     prevScoreKeyRef.current = nextKey;
   }, [status.homeScore, status.awayScore]);
-
-  const liveMinuteText =
-    status.state === "live" && (status.minutes ?? 0) > 0
-      ? format(copy.liveMinute, { min: status.minutes ?? 0 })
-      : null;
 
   return (
     <button
@@ -172,7 +166,7 @@ export function FixtureRow({
             )}
 
             {status.state === "live" ? (
-              <span className="text-chart-axis inline-flex items-center gap-1 rounded-full bg-danger/10 px-2 py-0.5 font-extrabold whitespace-nowrap text-danger sm:text-xs">
+              <span className="text-chart-axis inline-flex items-center gap-1 rounded-full bg-danger/10 px-1.5 py-0.5 font-extrabold whitespace-nowrap text-danger sm:text-xs">
                 <span className="relative flex size-1.5 shrink-0">
                   <span
                     aria-hidden="true"
@@ -183,17 +177,7 @@ export function FixtureRow({
                     className="relative inline-flex size-1.5 rounded-full bg-danger"
                   />
                 </span>
-                <span>{status.label}</span>
-                {liveMinuteText ? (
-                  <>
-                    <span aria-hidden="true" className="opacity-60">
-                      ·
-                    </span>
-                    <span className="font-heading tabular-nums">
-                      {liveMinuteText}
-                    </span>
-                  </>
-                ) : null}
+                {status.label}
               </span>
             ) : status.state === "finished" ? (
               <span className="text-chart-axis font-bold tracking-wide text-muted-foreground uppercase sm:text-xs">
