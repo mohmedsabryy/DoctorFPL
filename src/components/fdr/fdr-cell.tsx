@@ -12,7 +12,7 @@ import { LocalTime } from "@/components/local-time";
 import { TeamBadge } from "@/components/team-badge";
 import { dirFor, localePath, type Locale } from "@/i18n/config";
 import { format, type Dictionary } from "@/i18n/dictionaries";
-import { clubCompactName, clubDisplayName } from "@/lib/club-name";
+import { clubDisplayName } from "@/lib/club-name";
 import type {
   FdrCellFixture,
   FdrGwCell,
@@ -91,12 +91,12 @@ function FixtureTileButton({
 
   const clubFull = clubDisplayName(team, locale, dictionary);
   const oppFull = clubDisplayName(fixture.opponent, locale, dictionary);
-  const oppCompact = clubCompactName(fixture.opponent, locale, dictionary);
 
   const homeTeam = fixture.isHome ? team : fixture.opponent;
   const awayTeam = fixture.isHome ? fixture.opponent : team;
-  const homeName = clubCompactName(homeTeam, locale, dictionary);
-  const awayName = clubCompactName(awayTeam, locale, dictionary);
+  const homeName = homeTeam.shortName;
+  const awayName = awayTeam.shortName;
+  const oppCompact = fixture.opponent.shortName;
 
   const homeScore = fixture.isHome ? fixture.teamScore : fixture.opponentScore;
   const awayScore = fixture.isHome ? fixture.opponentScore : fixture.teamScore;

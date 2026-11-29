@@ -14,8 +14,9 @@ import { cn } from "@/lib/utils";
 /**
  * Multi-Select Premier League Club Filter Popover for `/fdr`.
  *
- * Allows selecting any combination of clubs (`1..20`) with instant Arabic +
- * English search, updating the matrix and shareable image in 0ms.
+ * Displays crisp 3-letter Premier League club codes (`ARS`, `LIV`, `MCI`...) in
+ * a compact 3-column grid across all viewports and locales while keeping full
+ * Arabic + English search matching (`ارسنال` -> `ARS`).
  */
 export function FdrClubFilter({
   locale,
@@ -43,15 +44,11 @@ export function FdrClubFilter({
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const hasSelection = selectedIds.length > 0;
 
-  const sortedTeams = useMemo(() => {
-    const collator = new Intl.Collator(locale, { sensitivity: "base" });
-    return [...teams].sort((a, b) =>
-      collator.compare(
-        clubDisplayName(a, locale, dictionary),
-        clubDisplayName(b, locale, dictionary)
-      )
-    );
-  }, [teams, locale, dictionary]);
+  const sortedTeams = useMemo(
+    () =>
+      [...teams].sort((a, b) => a.shortName.localeCompare(b.shortName)),
+    [teams]
+  );
 
   const filteredTeams = useMemo(() => {
     const q = normalizeSearchToken(search);
@@ -162,38 +159,38 @@ export function FdrClubFilter({
               />
             </div>
 
-            {/* 2-Column Club Selection Grid */}
+            {/* 3-Column 3-Letter Club Code Grid */}
             {filteredTeams.length === 0 ? (
               <p className="py-6 text-center text-xs font-medium text-muted-foreground">
                 {copy.noMatch}
               </p>
             ) : (
-              <div className="mt-2.5 grid max-h-64 grid-cols-2 gap-1.5 overflow-y-auto p-0.5">
+              <div className="mt-2.5 grid max-h-68 grid-cols-3 gap-1.5 overflow-y-auto p-0.5">
                 {filteredTeams.map((team) => {
                   const checked = selectedSet.has(team.id);
-                  const clubName = clubDisplayName(team, locale, dictionary);
 
                   return (
                     <button
                       key={team.id}
                       type="button"
+                      dir="ltr"
                       aria-pressed={checked}
                       onClick={() => onToggleClub(team.id)}
                       className={cn(
-                        "flex min-h-10 cursor-pointer items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-start transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                        "flex min-h-10 cursor-pointer items-center justify-between gap-1 rounded-xl border px-2 py-1.5 transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                         checked
                           ? "border-navy bg-navy text-white shadow-2xs"
                           : "border-border/70 bg-slate-50/70 text-navy hover:border-slate-300 hover:bg-white"
                       )}
                     >
-                      <span className="flex min-w-0 items-center gap-2">
+                      <span className="flex min-w-0 items-center gap-1.5">
                         <TeamBadge
                           code={team.code}
                           shortName={team.shortName}
-                          className="size-5 shrink-0"
+                          className="size-4.5 shrink-0"
                         />
-                        <span className="truncate text-xs font-bold">
-                          {clubName}
+                        <span className="font-sans text-xs font-extrabold tracking-tight">
+                          {team.shortName}
                         </span>
                       </span>
 

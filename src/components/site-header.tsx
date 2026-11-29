@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LogIn, UserPlus } from "lucide-react";
 import { AccountMenu } from "@/components/account-menu";
 import {
   DoctorFplLogoMark,
@@ -10,16 +11,16 @@ import { NavLinks } from "@/components/nav-links";
 import { Button } from "@/components/ui/button";
 import { localePath, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { cn } from "@/lib/utils";
 import { getSession } from "@/lib/session";
 
 /**
  * Broadcast Stadium SiteHeader:
  * - Mobile (`< lg`): Clean uncluttered bar with Hex-Shield Lion + `DOCTOR FPL`
- *   on start, and 1-tap `LanguageSwitcher` + Account/Auth on end (primary
- *   section links live in the thumb-zone `MobileBottomNav`).
- * - Desktop (`lg+`): Balanced flex bar with optical dead-center capsule on
- *   `xl+` (`xl:absolute xl:inset-x-0 xl:mx-auto`), ensuring the wider action
- *   cluster (`LanguageSwitcher` + `Sign in` + `Join free`) never wraps.
+ *   on start, and 1-tap `LanguageSwitcher` + compact icon Auth / Account on end.
+ * - Desktop (`lg+`): True 3-track grid (`1fr auto 1fr`) so the centered Nav
+ *   Capsule (`Home · Fixtures · Players · FDR`) can never collide with either
+ *   the Brand Lockup or the Language/Auth cluster in RTL or LTR.
  */
 export async function SiteHeader({
   locale,
@@ -42,9 +43,14 @@ export async function SiteHeader({
 
   return (
     <header className="bg-site-header sticky top-0 z-40">
-      <Container className="relative flex h-[var(--header-mobile-height)] items-center justify-between gap-2.5 lg:h-[var(--header-height)] lg:gap-6">
+      <Container
+        className={cn(
+          "flex h-[var(--header-mobile-height)] items-center justify-between gap-2.5 lg:h-[var(--header-height)]",
+          !minimal && "lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4"
+        )}
+      >
         {/* Zone 1: Brand Lockup */}
-        <div className="flex shrink-0 items-center">
+        <div className="flex shrink-0 items-center lg:justify-self-start">
           <Link
             href={localePath(locale, "/")}
             aria-label={dictionary.common.siteName}
@@ -58,18 +64,18 @@ export async function SiteHeader({
           </Link>
         </div>
 
-        {/* Zone 2: Centered Broadcast Nav Capsule (Desktop lg+, dead-centered on xl+) */}
+        {/* Zone 2: Collision-Proof Centered Broadcast Nav Capsule (Desktop lg+) */}
         {minimal ? null : (
           <NavLinks
             variant="header"
-            className="hidden shrink-0 lg:block xl:absolute xl:inset-x-0 xl:mx-auto xl:w-fit"
+            className="hidden shrink-0 lg:block lg:justify-self-center"
           />
         )}
 
         {/* Zone 3: Unified Single-Row Control Cluster (Mobile & Desktop) */}
         <div
           data-slot="header-actions"
-          className="flex shrink-0 items-center gap-2"
+          className="flex shrink-0 items-center gap-2 lg:justify-self-end"
         >
           <LanguageSwitcher locale={locale} label={dictionary.common.language} />
 
@@ -93,36 +99,31 @@ export async function SiteHeader({
                   }}
                 />
               ) : (
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <Link
                     href={localePath(locale, "/signin")}
-                    className="btn-lang-toggle hidden h-9 shrink-0 items-center justify-center rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none lg:inline-flex"
+                    aria-label={dictionary.nav.signIn}
+                    title={dictionary.nav.signIn}
+                    className="btn-lang-toggle inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none"
                   >
-                    {dictionary.nav.signIn}
+                    <LogIn
+                      aria-hidden="true"
+                      className="size-4 shrink-0 rtl:-scale-x-100"
+                    />
                   </Link>
+
                   <Button
                     asChild
                     variant="pitch"
-                    size="sm"
-                    className="h-9 shrink-0 rounded-xl px-2.5 text-xs font-extrabold whitespace-nowrap focus-visible:ring-white/80 focus-visible:ring-offset-navy sm:px-3.5 lg:hidden"
+                    size="icon"
+                    className="hidden size-9 shrink-0 rounded-xl focus-visible:ring-white/80 focus-visible:ring-offset-navy sm:inline-flex"
                   >
-                    <Link href={localePath(locale, "/signin")}>
-                      <span className="sm:hidden">
-                        {dictionary.nav.signInShort}
-                      </span>
-                      <span className="hidden sm:inline">
-                        {dictionary.nav.signIn}
-                      </span>
-                    </Link>
-                  </Button>
-                  <Button
-                    asChild
-                    variant="pitch"
-                    size="sm"
-                    className="hidden h-9 shrink-0 rounded-xl px-4 text-xs font-extrabold whitespace-nowrap focus-visible:ring-white/80 focus-visible:ring-offset-navy lg:inline-flex"
-                  >
-                    <Link href={localePath(locale, "/signup")}>
-                      {dictionary.nav.signUp}
+                    <Link
+                      href={localePath(locale, "/signup")}
+                      aria-label={dictionary.nav.signUp}
+                      title={dictionary.nav.signUp}
+                    >
+                      <UserPlus aria-hidden="true" className="size-4 shrink-0" />
                     </Link>
                   </Button>
                 </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Download, ImageDown, Share2 } from "lucide-react";
+import { Check, Download, ImageDown, Share2 } from "lucide-react";
 import { LION_CROWN_D, LION_HEX_BODY_D } from "@/components/brand-icons";
 import type { FixtureDifficulty } from "@/components/fdr/palette";
 import { Button } from "@/components/ui/button";
@@ -9,19 +9,16 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
-import { clubDisplayName } from "@/lib/club-name";
 import type {
   FdrClubRow,
   FdrGameweekDto,
   FdrMode,
-  FdrSort,
 } from "@/lib/fdr-model";
 import { getTeamBadge } from "@/lib/team-badge";
 import { toastError, toastSuccess } from "@/lib/toast";
@@ -120,7 +117,6 @@ type FdrCanvasTokens = {
   slate500: string;
   fdrBg: Record<FixtureDifficulty, string>;
   fdrInk: Record<FixtureDifficulty, string>;
-  headingFamily: string;
   wordmarkFamily: string;
   sansFamily: string;
   latinSansFamily: string;
@@ -131,7 +127,6 @@ function readFdrCanvasTokens(isRtl: boolean): FdrCanvasTokens {
   const body = getComputedStyle(document.body);
   const token = (name: string) => root.getPropertyValue(name).trim();
 
-  const arabicHeading = body.getPropertyValue("--font-arabic-heading").trim();
   const arabicSans = body.getPropertyValue("--font-arabic-sans").trim();
   const latinHeading = body.getPropertyValue("--font-barlow-condensed").trim();
   const latinSans = body.getPropertyValue("--font-inter").trim();
@@ -169,9 +164,6 @@ function readFdrCanvasTokens(isRtl: boolean): FdrCanvasTokens {
       4: white,
       5: white,
     },
-    headingFamily: isRtl
-      ? `${arabicHeading || "sans-serif"}, sans-serif`
-      : `${latinHeading || "sans-serif"}, sans-serif`,
     wordmarkFamily: `${latinHeading || "sans-serif"}, sans-serif`,
     sansFamily: isRtl
       ? `${arabicSans || "sans-serif"}, sans-serif`
@@ -211,23 +203,44 @@ function drawLionMark(
   return viewW * scale;
 }
 
+function measureBrandLockupWidth(
+  ctx: CanvasRenderingContext2D,
+  markHeight: number,
+  fontSize: number,
+  tokens: FdrCanvasTokens
+): number {
+  const markW = 224 * (markHeight / 248);
+  ctx.save();
+  ctx.font = canvasFont(800, fontSize, tokens.wordmarkFamily);
+  // i18n-exempt: brand wordmark
+  const doctorW = ctx.measureText("DOCTOR").width;
+  // i18n-exempt: brand acronym
+  const fplW = ctx.measureText("FPL").width;
+  ctx.restore();
+  return (
+    markW +
+    Math.round(markHeight * 0.25) +
+    doctorW +
+    Math.round(fontSize * 0.22) +
+    fplW
+  );
+}
+
 function drawBrandLockup(
   ctx: CanvasRenderingContext2D,
   leftX: number,
   centerY: number,
   markHeight: number,
   fontSize: number,
-  tokens: FdrCanvasTokens,
-  tone: "light" | "dark"
-): number {
-  const bodyColor = tone === "light" ? tokens.white : tokens.navy;
+  tokens: FdrCanvasTokens
+): void {
   const markW = drawLionMark(
     ctx,
     leftX,
     centerY - markHeight / 2,
     markHeight,
     tokens.pitch,
-    bodyColor
+    tokens.white
   );
 
   ctx.save();
@@ -240,40 +253,29 @@ function drawBrandLockup(
   // i18n-exempt: brand acronym
   const wordFpl = "FPL";
   const textX = leftX + markW + Math.round(markHeight * 0.25);
-  ctx.fillStyle = bodyColor;
+  ctx.fillStyle = tokens.white;
   ctx.fillText(wordDoctor, textX, centerY + 1);
   const doctorW = ctx.measureText(wordDoctor).width;
 
-  ctx.fillStyle = tone === "light" ? tokens.pitch : tokens.pitchStrong;
-  ctx.fillText(wordFpl, textX + doctorW + Math.round(fontSize * 0.22), centerY + 1);
-  const fplW = ctx.measureText(wordFpl).width;
-  ctx.restore();
-
-  return (
-    markW +
-    Math.round(markHeight * 0.25) +
-    doctorW +
-    Math.round(fontSize * 0.22) +
-    fplW
+  ctx.fillStyle = tokens.pitch;
+  ctx.fillText(
+    wordFpl,
+    textX + doctorW + Math.round(fontSize * 0.22),
+    centerY + 1
   );
+  ctx.restore();
 }
 
 async function renderFdrMatrixBlob({
   rows,
   windowGameweeks,
   defaultOpenGwId,
-  mode,
-  sort,
-  isFilteredClubs,
   locale,
   dictionary,
 }: {
   rows: readonly FdrClubRow[];
   windowGameweeks: readonly FdrGameweekDto[];
   defaultOpenGwId: number;
-  mode: FdrMode;
-  sort: FdrSort;
-  isFilteredClubs: boolean;
   locale: Locale;
   dictionary: Dictionary;
 }): Promise<Blob | null> {
@@ -287,42 +289,41 @@ async function renderFdrMatrixBlob({
   const tokens = readFdrCanvasTokens(isRtl);
   const copy = dictionary.fdr;
 
-  // Load all visible club crests in parallel
   const crestEntries = await Promise.all(
-    rows.map(async (r) => [r.team.id, await loadClubCrestImage(r.team.code)] as const)
+    rows.map(
+      async (r) => [r.team.id, await loadClubCrestImage(r.team.code)] as const
+    )
   );
   const crestMap = new Map<number, HTMLImageElement | null>(crestEntries);
 
-  // Dynamic Canvas Layout Math
-  const outerPad = 32;
-  const clubColW = 286;
+  // Clean Streamlined Canvas Geometry (Single Brand Header + Centered 3-Letter Club Column + Zero Footer Clutter)
+  const outerPad = 28;
+  const clubColW = 194;
   const gwCount = windowGameweeks.length;
-  const minMatrixBodyW = 940;
+  const minMatrixBodyW = 860;
   const baseGwColW = gwCount <= 8 ? 136 : gwCount <= 12 ? 116 : 104;
   const gwColW = Math.max(
     baseGwColW,
     Math.floor(minMatrixBodyW / Math.max(1, gwCount))
   );
 
-  const tableW = clubColW + gwCount * gwColW;
-  const cardW = tableW;
+  const cardW = clubColW + gwCount * gwColW;
   const canvasW = cardW + outerPad * 2;
 
-  const headerH = 188;
+  const headerH = 92;
   const tableHeadH = 50;
-  const footerH = 82;
 
   const rowHeights = rows.map((row) => {
     const maxFixtures = row.cells.reduce(
       (max, c) => Math.max(max, c.fixtures.length),
       1
     );
-    if (maxFixtures <= 1) return 56;
+    if (maxFixtures <= 1) return 54;
     return maxFixtures * 36 + (maxFixtures - 1) * 6 + 14;
   });
   const totalRowsH = rowHeights.reduce((sum, h) => sum + h, 0);
 
-  const cardH = headerH + tableHeadH + totalRowsH + footerH;
+  const cardH = headerH + tableHeadH + totalRowsH;
   const canvasH = cardH + outerPad * 2;
 
   const dpr = 2;
@@ -335,7 +336,7 @@ async function renderFdrMatrixBlob({
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
-  // 1. Studio Canvas Backdrop
+  // 1. Clean Studio Backdrop
   const bgGrad = ctx.createLinearGradient(0, 0, 0, canvasH);
   bgGrad.addColorStop(0, tokens.canvas);
   bgGrad.addColorStop(1, tokens.slate100);
@@ -344,7 +345,7 @@ async function renderFdrMatrixBlob({
 
   const cardX = outerPad;
   const cardY = outerPad;
-  const cardRadius = 28;
+  const cardRadius = 26;
 
   // Card Elevation Shadow
   ctx.save();
@@ -362,7 +363,7 @@ async function renderFdrMatrixBlob({
   ctx.fillStyle = tokens.white;
   ctx.fillRect(cardX, cardY, cardW, cardH);
 
-  // 2. Top Royal Broadcast Navy Header
+  // 2. Sleek Single-Row Top Brand Bar (`DOCTOR FPL` + `doctorfpl.com`)
   ctx.save();
   ctx.beginPath();
   ctx.rect(cardX, cardY, cardW, headerH);
@@ -380,15 +381,14 @@ async function renderFdrMatrixBlob({
   ctx.fillStyle = headerGrad;
   ctx.fillRect(cardX, cardY, cardW, headerH);
 
-  // Ambient Broadcast Glows
-  const glowX = isRtl ? cardX + 160 : cardX + cardW - 160;
+  const glowX = isRtl ? cardX + 140 : cardX + cardW - 140;
   const violetGlow = ctx.createRadialGradient(
     glowX,
-    cardY + 20,
-    12,
+    cardY + 16,
+    10,
     glowX,
-    cardY + 20,
-    420
+    cardY + 16,
+    360
   );
   violetGlow.addColorStop(0, tokens.fplViolet);
   violetGlow.addColorStop(1, "transparent");
@@ -398,46 +398,6 @@ async function renderFdrMatrixBlob({
   ctx.fillRect(cardX, cardY, cardW, headerH);
   ctx.restore();
 
-  // Stepped Zigzag Ribbons
-  const ribbonGrad = ctx.createLinearGradient(
-    cardX,
-    cardY,
-    cardX + 60,
-    cardY + headerH
-  );
-  ribbonGrad.addColorStop(0, tokens.skyBright);
-  ribbonGrad.addColorStop(0.55, tokens.fplViolet);
-  ribbonGrad.addColorStop(1, "transparent");
-
-  const ribbonCount = Math.ceil(cardW / 210) + 1;
-  for (let i = 0; i < ribbonCount; i += 1) {
-    const bx = cardX - 60 + i * 210;
-    const bandW = 90;
-    const notch = 38;
-    const slope = 0.55;
-    const ratio = i % 2 === 0 ? 0.46 : 0.56;
-    const stepY = cardY + headerH * ratio;
-    const dx1 = (stepY - cardY) * slope;
-    const dxTotal = headerH * slope - notch;
-
-    ctx.save();
-    ctx.globalAlpha = 0.026;
-    ctx.fillStyle = ribbonGrad;
-    ctx.beginPath();
-    ctx.moveTo(bx, cardY);
-    ctx.lineTo(bx + bandW, cardY);
-    ctx.lineTo(bx + bandW + dx1, stepY);
-    ctx.lineTo(bx + bandW + dx1 - notch, stepY);
-    ctx.lineTo(bx + bandW + dxTotal, cardY + headerH);
-    ctx.lineTo(bx + dxTotal, cardY + headerH);
-    ctx.lineTo(bx + dx1 - notch, stepY);
-    ctx.lineTo(bx + dx1, stepY);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Top 6px Electric Accent Strip
   const stripGrad = ctx.createLinearGradient(cardX, 0, cardX + cardW, 0);
   stripGrad.addColorStop(0, tokens.pitch);
   stripGrad.addColorStop(0.52, tokens.skyBright);
@@ -446,29 +406,24 @@ async function renderFdrMatrixBlob({
   ctx.fillRect(cardX, cardY, cardW, 6);
   ctx.restore();
 
-  const headerPadX = 38;
+  const headerPadX = 34;
   const headerInnerX = cardX + headerPadX;
   const headerInnerW = cardW - headerPadX * 2;
+  const brandCenterY = cardY + 3 + (headerH - 3) / 2;
 
-  // Brand Row (y = cardY + 52)
-  const brandCenterY = cardY + 52;
-  ctx.save();
-  ctx.font = canvasFont(800, 34, tokens.wordmarkFamily);
-  // Measure brand width cleanly
-  const approxLockupW = 248;
+  const exactLockupW = measureBrandLockupWidth(ctx, 44, 33, tokens);
   const lockupLeftX = isRtl
-    ? headerInnerX + headerInnerW - approxLockupW
+    ? headerInnerX + headerInnerW - exactLockupW
     : headerInnerX;
-  ctx.restore();
-  drawBrandLockup(ctx, lockupLeftX, brandCenterY, 48, 34, tokens, "light");
+  drawBrandLockup(ctx, lockupLeftX, brandCenterY, 44, 33, tokens);
 
-  // Opposite Corner Domain Pill (`doctorfpl.com`)
+  // Domain Pill (`doctorfpl.com`)
   // i18n-exempt: canonical platform domain
   const domainLabel = "doctorfpl.com";
   ctx.save();
-  ctx.font = canvasFont(800, 20, tokens.latinSansFamily);
+  ctx.font = canvasFont(800, 19, tokens.latinSansFamily);
   const domainTextW = ctx.measureText(domainLabel).width;
-  const domainPillW = domainTextW + 36;
+  const domainPillW = domainTextW + 34;
   const domainPillH = 38;
   const domainPillX = isRtl
     ? headerInnerX
@@ -492,91 +447,11 @@ async function renderFdrMatrixBlob({
   ctx.fillText(domainLabel, domainPillX + domainPillW / 2, brandCenterY + 1);
   ctx.restore();
 
-  // Hairline Divider inside Header
+  // Subtle separator between Brand Header and Table Header
   ctx.save();
-  ctx.globalAlpha = 0.12;
+  ctx.globalAlpha = 0.14;
   ctx.fillStyle = tokens.white;
-  ctx.fillRect(headerInnerX, cardY + 94, headerInnerW, 1.25);
-  ctx.restore();
-
-  // Title + Context Pills Row (y = cardY + 142)
-  const titleCenterY = cardY + 142;
-  const firstGw = windowGameweeks[0]?.id ?? defaultOpenGwId;
-  const lastGw = windowGameweeks[windowGameweeks.length - 1]?.id ?? firstGw;
-  const windowText =
-    firstGw === lastGw
-      ? format(copy.windowSingleBadge, { gw: firstGw })
-      : format(copy.windowBadge, { from: firstGw, to: lastGw });
-
-  const modeLabel =
-    mode === "attack"
-      ? copy.modes.attack
-      : mode === "defence"
-        ? copy.modes.defence
-        : copy.modes.overall;
-  const sortLabel =
-    sort === "hardest"
-      ? copy.sort.hardest
-      : sort === "alpha"
-        ? copy.sort.alpha
-        : copy.sort.easiest;
-
-  ctx.save();
-  ctx.font = canvasFont(800, 36, tokens.headingFamily);
-  ctx.fillStyle = tokens.white;
-  ctx.direction = isRtl ? "rtl" : "ltr";
-  ctx.textAlign = isRtl ? "right" : "left";
-  ctx.textBaseline = "middle";
-  const titleX = isRtl ? headerInnerX + headerInnerW : headerInnerX;
-  ctx.fillText(copy.title, titleX, titleCenterY);
-  ctx.restore();
-
-  // Context Chips on opposite side of Title
-  const chipLabels: Array<{ text: string; accent: boolean }> = [
-    { text: windowText, accent: true },
-    { text: `${modeLabel} · ${sortLabel}`, accent: false },
-  ];
-  if (isFilteredClubs) {
-    chipLabels.push({
-      text: format(copy.exportImage.clubsFilteredBadge, { count: rows.length }),
-      accent: false,
-    });
-  }
-
-  ctx.save();
-  ctx.font = canvasFont(700, 18, tokens.sansFamily);
-  let cursorChipX = isRtl ? headerInnerX : headerInnerX + headerInnerW;
-
-  const orderedChips = isRtl ? chipLabels : [...chipLabels].reverse();
-  for (const chip of orderedChips) {
-    const textW = ctx.measureText(chip.text).width;
-    const pillW = textW + 28;
-    const pillH = 36;
-    const pillX = isRtl ? cursorChipX : cursorChipX - pillW;
-    const pillY = titleCenterY - pillH / 2;
-
-    if (chip.accent) {
-      ctx.fillStyle = tokens.pitch;
-      drawRoundRect(ctx, pillX, pillY, pillW, pillH, 18);
-      ctx.fill();
-      ctx.fillStyle = tokens.navyDeep;
-    } else {
-      ctx.save();
-      ctx.globalAlpha = 0.14;
-      ctx.fillStyle = tokens.white;
-      drawRoundRect(ctx, pillX, pillY, pillW, pillH, 18);
-      ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = tokens.white;
-    }
-
-    ctx.direction = isRtl ? "rtl" : "ltr";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(chip.text, pillX + pillW / 2, titleCenterY + 1);
-
-    cursorChipX = isRtl ? cursorChipX + pillW + 10 : cursorChipX - pillW - 10;
-  }
+  ctx.fillRect(cardX, cardY + headerH - 1, cardW, 1);
   ctx.restore();
 
   // 3. Table Column Header Bar
@@ -584,7 +459,6 @@ async function renderFdrMatrixBlob({
   ctx.fillStyle = tokens.navy;
   ctx.fillRect(cardX, tableTopY, cardW, tableHeadH);
 
-  // Bottom border on thead
   ctx.save();
   ctx.globalAlpha = 0.16;
   ctx.fillStyle = tokens.white;
@@ -600,17 +474,18 @@ async function renderFdrMatrixBlob({
     return cardX + clubColW + colIndex * gwColW;
   };
 
-  // Club Column Header Label
+  // Centered Club Column Header Label
   ctx.save();
   ctx.font = canvasFont(800, 18, tokens.sansFamily);
   ctx.fillStyle = tokens.white;
   ctx.direction = isRtl ? "rtl" : "ltr";
-  ctx.textAlign = isRtl ? "right" : "left";
+  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const clubHeaderTextX = isRtl
-    ? clubColX + clubColW - 24
-    : clubColX + 24;
-  ctx.fillText(copy.table.clubColumn, clubHeaderTextX, tableTopY + tableHeadH / 2);
+  ctx.fillText(
+    copy.table.clubColumn,
+    clubColX + clubColW / 2,
+    tableTopY + tableHeadH / 2
+  );
   ctx.restore();
 
   // Club column separator in header
@@ -646,34 +521,38 @@ async function renderFdrMatrixBlob({
     ctx.restore();
   });
 
-  // 4. Matrix Club & Fixture Rows
+  // 4. Matrix Club & Fixture Rows (Centered [Rank · Crest · 3-Letter Code])
   let currentRowY = tableTopY + tableHeadH;
 
   rows.forEach((row, rowIndex) => {
-    const rowH = rowHeights[rowIndex] ?? 56;
+    const rowH = rowHeights[rowIndex] ?? 54;
     const isEven = rowIndex % 2 === 1;
+    const isLastRow = rowIndex === rows.length - 1;
 
     ctx.fillStyle = isEven ? tokens.slate50 : tokens.white;
     ctx.fillRect(cardX, currentRowY, cardW, rowH);
 
-    // Row bottom divider
-    ctx.fillStyle = tokens.slate200;
-    ctx.fillRect(cardX, currentRowY + rowH - 1, cardW, 1);
+    if (!isLastRow) {
+      ctx.fillStyle = tokens.slate200;
+      ctx.fillRect(cardX, currentRowY + rowH - 1, cardW, 1);
+    }
 
-    // Club divider
     ctx.fillStyle = tokens.slate200;
     ctx.fillRect(clubDividerX, currentRowY, 1, rowH);
 
-    // Club Cell Contents: [Ease Rank] + [Crest] + [Club Name]
+    // Centered Club Cell Cluster: [Rank 28] + 12 + [Crest 32] + 10 + [Code 42] = 124 total
     const rowMidY = currentRowY + rowH / 2;
     const rankBoxSize = 28;
-    const crestSize = 34;
-    const padInline = 20;
+    const crestSize = 32;
+    const codeSlotW = 44;
+    const clusterGap = 11;
+    const clusterW = rankBoxSize + clusterGap + crestSize + clusterGap + codeSlotW;
+    const clusterStartX = clubColX + (clubColW - clusterW) / 2;
 
     const isTopThree = row.scheduleRank <= 3;
     const rankX = isRtl
-      ? clubColX + clubColW - padInline - rankBoxSize
-      : clubColX + padInline;
+      ? clusterStartX + clusterW - rankBoxSize
+      : clusterStartX;
     const rankY = rowMidY - rankBoxSize / 2;
 
     ctx.fillStyle = isTopThree ? tokens.pitchSoft : tokens.slate100;
@@ -694,8 +573,8 @@ async function renderFdrMatrixBlob({
     ctx.restore();
 
     const crestX = isRtl
-      ? rankX - 12 - crestSize
-      : rankX + rankBoxSize + 12;
+      ? rankX - clusterGap - crestSize
+      : rankX + rankBoxSize + clusterGap;
     const crestY = rowMidY - crestSize / 2;
     const crestImg = crestMap.get(row.team.id) ?? null;
 
@@ -703,23 +582,21 @@ async function renderFdrMatrixBlob({
       drawContainedImage(ctx, crestImg, crestX, crestY, crestSize);
     } else {
       ctx.fillStyle = tokens.slate200;
-      drawRoundRect(ctx, crestX, crestY, crestSize, crestSize, 17);
+      drawRoundRect(ctx, crestX, crestY, crestSize, crestSize, 16);
       ctx.fill();
     }
 
-    const clubName = clubDisplayName(row.team, locale, dictionary);
-    const nameX = isRtl ? crestX - 12 : crestX + crestSize + 12;
-    const maxNameW = isRtl
-      ? nameX - (clubColX + 14)
-      : clubColX + clubColW - 14 - nameX;
+    const codeBoxX = isRtl
+      ? crestX - clusterGap - codeSlotW
+      : crestX + crestSize + clusterGap;
 
     ctx.save();
-    ctx.font = canvasFont(700, 18, tokens.sansFamily);
+    ctx.font = canvasFont(800, 18, tokens.latinSansFamily);
     ctx.fillStyle = tokens.navy;
-    ctx.direction = isRtl ? "rtl" : "ltr";
-    ctx.textAlign = isRtl ? "right" : "left";
+    ctx.direction = "ltr";
+    ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(fitText(ctx, clubName, Math.max(40, maxNameW)), nameX, rowMidY);
+    ctx.fillText(row.team.shortName, codeBoxX + codeSlotW / 2, rowMidY + 1);
     ctx.restore();
 
     // Fixture Cells
@@ -777,7 +654,11 @@ async function renderFdrMatrixBlob({
         ctx.direction = "ltr";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.font = canvasFont(800, count === 1 ? 16 : 14, tokens.latinSansFamily);
+        ctx.font = canvasFont(
+          800,
+          count === 1 ? 16 : 14,
+          tokens.latinSansFamily
+        );
         ctx.fillStyle = ink;
         ctx.fillText(
           `${fx.opponent.shortName} (${suffix})`,
@@ -792,95 +673,6 @@ async function renderFdrMatrixBlob({
 
     currentRowY += rowH;
   });
-
-  // 5. Signature Branded Footer Bar (`DoctorFPL` + Mini 1..5 Key + `doctorfpl.com`)
-  const footerTopY = currentRowY;
-  ctx.fillStyle = tokens.slate50;
-  ctx.fillRect(cardX, footerTopY, cardW, footerH);
-
-  ctx.fillStyle = tokens.slate200;
-  ctx.fillRect(cardX, footerTopY, cardW, 1.5);
-
-  const footerMidY = footerTopY + footerH / 2;
-  const footerStartX = isRtl
-    ? headerInnerX + headerInnerW - 210
-    : headerInnerX;
-  drawBrandLockup(ctx, footerStartX, footerMidY, 34, 25, tokens, "dark");
-
-  // Center Mini 1..5 FDR Scale Key so social viewers immediately grasp colours
-  const levels: readonly FixtureDifficulty[] = isRtl
-    ? [5, 4, 3, 2, 1]
-    : [1, 2, 3, 4, 5];
-  const swatchSize = 26;
-  const swatchGap = 5;
-  const swatchesTotalW = levels.length * swatchSize + (levels.length - 1) * swatchGap;
-  const centerX = cardX + cardW / 2;
-  const swatchesStartX = centerX - swatchesTotalW / 2;
-
-  ctx.save();
-  ctx.font = canvasFont(700, 15, tokens.sansFamily);
-  ctx.fillStyle = tokens.slate500;
-  ctx.textBaseline = "middle";
-  ctx.direction = isRtl ? "rtl" : "ltr";
-
-  // Left of swatches: `Easy` in LTR, `Hard` in RTL
-  ctx.textAlign = "right";
-  ctx.fillText(
-    isRtl ? copy.exportImage.scaleHard : copy.exportImage.scaleEasy,
-    swatchesStartX - 10,
-    footerMidY + 1
-  );
-
-  // Right of swatches: `Hard` in LTR, `Easy` in RTL
-  ctx.textAlign = "left";
-  ctx.fillText(
-    isRtl ? copy.exportImage.scaleEasy : copy.exportImage.scaleHard,
-    swatchesStartX + swatchesTotalW + 10,
-    footerMidY + 1
-  );
-  ctx.restore();
-
-  levels.forEach((lvl, idx) => {
-    const sx = swatchesStartX + idx * (swatchSize + swatchGap);
-    const sy = footerMidY - swatchSize / 2;
-    ctx.save();
-    ctx.fillStyle = tokens.fdrBg[lvl];
-    drawRoundRect(ctx, sx, sy, swatchSize, swatchSize, 6);
-    ctx.fill();
-    if (lvl === 3) {
-      ctx.strokeStyle = tokens.slate300;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-    ctx.font = canvasFont(800, 14, tokens.latinSansFamily);
-    ctx.fillStyle = tokens.fdrInk[lvl];
-    ctx.direction = "ltr";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(lvl), sx + swatchSize / 2, footerMidY + 1);
-    ctx.restore();
-  });
-
-  // Footer Domain Pill (`doctorfpl.com`)
-  ctx.save();
-  ctx.font = canvasFont(800, 19, tokens.latinSansFamily);
-  const fDomainW = ctx.measureText(domainLabel).width + 34;
-  const fDomainH = 38;
-  const fDomainX = isRtl
-    ? headerInnerX
-    : headerInnerX + headerInnerW - fDomainW;
-  const fDomainY = footerMidY - fDomainH / 2;
-
-  ctx.fillStyle = tokens.navy;
-  drawRoundRect(ctx, fDomainX, fDomainY, fDomainW, fDomainH, 19);
-  ctx.fill();
-
-  ctx.fillStyle = tokens.pitch;
-  ctx.direction = "ltr";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(domainLabel, fDomainX + fDomainW / 2, footerMidY + 1);
-  ctx.restore();
 
   ctx.restore(); // end rounded card clip
 
@@ -902,16 +694,12 @@ export function SaveFdrImageDialog({
   windowGameweeks,
   defaultOpenGwId,
   mode,
-  sort,
-  isFilteredClubs,
   locale,
 }: {
   rows: readonly FdrClubRow[];
   windowGameweeks: readonly FdrGameweekDto[];
   defaultOpenGwId: number;
   mode: FdrMode;
-  sort: FdrSort;
-  isFilteredClubs: boolean;
   locale: Locale;
 }) {
   const dictionary = getDictionary(locale);
@@ -961,9 +749,6 @@ export function SaveFdrImageDialog({
         rows,
         windowGameweeks,
         defaultOpenGwId,
-        mode,
-        sort,
-        isFilteredClubs,
         locale,
         dictionary,
       });
@@ -994,9 +779,6 @@ export function SaveFdrImageDialog({
     rows,
     windowGameweeks,
     defaultOpenGwId,
-    mode,
-    sort,
-    isFilteredClubs,
     locale,
     dictionary,
     copy.exportError,
@@ -1013,66 +795,76 @@ export function SaveFdrImageDialog({
     toastSuccess("fdr-export-download", copy.downloadedToast);
   };
 
-  const handleCopy = async () => {
-    if (!imageBlob || !canCopyClipboard) return;
-    try {
-      await navigator.clipboard.write([
-        new ClipboardItem({ "image/png": imageBlob }),
-      ]);
-      setCopied(true);
-      toastSuccess("fdr-export-copy", copy.copiedToast);
-    } catch {
-      toastError("fdr-export-copy-err", copy.exportError);
-    }
-  };
+  const handleShare = async () => {
+    if (!imageBlob) return;
 
-  const handleNativeShare = async () => {
-    if (!imageBlob || !canNativeShare) return;
-    try {
-      const file = new File([imageBlob], fileName, { type: "image/png" });
-      await navigator.share({
-        files: [file],
-        title: dictionary.fdr.title,
-      });
-    } catch {
-      // User dismissed native share sheet.
+    if (canNativeShare) {
+      try {
+        const file = new File([imageBlob], fileName, { type: "image/png" });
+        await navigator.share({
+          files: [file],
+          title: dictionary.fdr.title,
+        });
+      } catch {
+        // User dismissed native share sheet.
+      }
+      return;
+    }
+
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function"
+    ) {
+      try {
+        await navigator.share({
+          title: dictionary.fdr.title,
+          url: window.location.href,
+        });
+        return;
+      } catch {
+        // User dismissed share sheet or desktop share unavailable; fall back below.
+      }
+    }
+
+    if (canCopyClipboard) {
+      try {
+        await navigator.clipboard.write([
+          new ClipboardItem({ "image/png": imageBlob }),
+        ]);
+        setCopied(true);
+        toastSuccess("fdr-export-copy", copy.copiedToast);
+      } catch {
+        toastError("fdr-export-copy-err", copy.exportError);
+      }
     }
   };
 
   return (
     <>
-      <Button
+      <button
         type="button"
-        variant="pitch"
         onClick={() => setOpen(true)}
-        className="h-10 shrink-0 gap-1.5 rounded-xl px-3.5 text-xs font-extrabold whitespace-nowrap focus-visible:ring-white/80 focus-visible:ring-offset-navy sm:h-11 sm:px-4 sm:text-sm"
+        className="btn-save-image inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-white/80"
       >
-        <ImageDown aria-hidden="true" className="size-4 shrink-0" />
+        <ImageDown aria-hidden="true" className="size-3.5 shrink-0 text-pitch" />
         <span className="sm:hidden">{copy.triggerShort}</span>
         <span className="hidden sm:inline">{copy.trigger}</span>
-      </Button>
+      </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           dir={dirFor(locale)}
-          className="grid grid-cols-1 gap-4 overflow-x-hidden rounded-2xl border-border bg-card p-4 text-navy sm:max-w-3xl sm:p-6"
+          className="grid grid-cols-1 gap-3.5 overflow-x-hidden rounded-2xl border-border bg-card px-3.5 pt-11 pb-3.5 text-navy sm:max-w-2xl sm:gap-4 sm:px-5 sm:pt-12 sm:pb-5"
         >
-          <DialogHeader className="text-start">
-            <DialogTitle className="font-heading text-xl font-extrabold text-navy sm:text-2xl">
-              {copy.modalTitle}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground sm:text-sm">
-              {copy.modalBody}
-            </DialogDescription>
+          <DialogHeader className="sr-only">
+            <DialogTitle>{copy.modalTitle}</DialogTitle>
+            <DialogDescription>{copy.modalBody}</DialogDescription>
           </DialogHeader>
 
           <div className="flex min-h-64 items-center justify-center overflow-hidden rounded-xl border border-border/80 bg-slate-100/80 p-2 sm:p-3">
             {generating || !previewUrl ? (
-              <div className="flex flex-col items-center gap-2.5 py-12 text-center">
+              <div className="flex items-center justify-center py-12">
                 <Spinner className="size-6 text-action" />
-                <p className="text-xs font-semibold text-muted-foreground">
-                  {copy.generating}
-                </p>
               </div>
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
@@ -1084,51 +876,36 @@ export function SaveFdrImageDialog({
             )}
           </div>
 
-          <DialogFooter className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            {canNativeShare ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={generating || !imageBlob}
-                onClick={handleNativeShare}
-                className="min-h-11 gap-1.5 rounded-xl font-bold"
-              >
-                <Share2 aria-hidden="true" className="size-4 shrink-0" />
-                <span>{copy.shareNative}</span>
-              </Button>
-            ) : null}
-
-            {canCopyClipboard ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={generating || !imageBlob}
-                onClick={handleCopy}
-                className="min-h-11 gap-1.5 rounded-xl font-bold"
-              >
-                {copied ? (
-                  <Check
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-pitch-strong"
-                  />
-                ) : (
-                  <Copy aria-hidden="true" className="size-4 shrink-0" />
-                )}
-                <span>{copy.copyImage}</span>
-              </Button>
-            ) : null}
-
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             <Button
               type="button"
               variant="pitch"
               disabled={generating || !previewUrl}
               onClick={handleDownload}
-              className="min-h-11 gap-1.5 rounded-xl px-5 font-extrabold"
+              className="min-h-11 w-full gap-1.5 rounded-xl px-4 font-extrabold"
             >
               <Download aria-hidden="true" className="size-4 shrink-0" />
               <span>{copy.downloadPng}</span>
             </Button>
-          </DialogFooter>
+
+            <Button
+              type="button"
+              variant="outline"
+              disabled={generating || !imageBlob}
+              onClick={handleShare}
+              className="min-h-11 w-full gap-1.5 rounded-xl px-4 font-bold"
+            >
+              {copied ? (
+                <Check
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-pitch-strong"
+                />
+              ) : (
+                <Share2 aria-hidden="true" className="size-4 shrink-0" />
+              )}
+              <span>{copy.shareNative}</span>
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </>

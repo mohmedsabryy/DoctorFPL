@@ -1,15 +1,12 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { Clock } from "lucide-react";
 import { Container } from "@/components/container";
 import { FdrMatrix } from "@/components/fdr/fdr-matrix";
 import { FdrToolbar } from "@/components/fdr/fdr-toolbar";
 import { SaveFdrImageDialog } from "@/components/fdr/save-fdr-image-dialog";
-import { LocalTime } from "@/components/local-time";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
-import { clubDisplayName } from "@/lib/club-name";
 import {
   buildFdrMatrixRows,
   clampCustomRange,
@@ -124,10 +121,7 @@ export function FdrHub({
     [query, updateQuery]
   );
 
-  const selectedTeamSet = useMemo(
-    () => new Set(query.teams),
-    [query.teams]
-  );
+  const selectedTeamSet = useMemo(() => new Set(query.teams), [query.teams]);
 
   const profiles = useMemo(
     () => computeClubVenueProfiles(dataset.teams, dataset.fixtures),
@@ -153,31 +147,15 @@ export function FdrHub({
         mode: query.mode,
         sort: query.sort,
         profiles,
-        clubSortLabel: (team) => clubDisplayName(team, locale, dictionary),
+        clubSortLabel: (team) => team.shortName,
       }),
-    [
-      dataset,
-      windowGameweeks,
-      query.mode,
-      query.sort,
-      profiles,
-      locale,
-      dictionary,
-    ]
+    [dataset, windowGameweeks, query.mode, query.sort, profiles]
   );
 
   const visibleRows = useMemo(() => {
     if (selectedTeamSet.size === 0) return allRows;
     return allRows.filter((row) => selectedTeamSet.has(row.team.id));
   }, [allRows, selectedTeamSet]);
-
-  const openGameweek = useMemo(
-    () =>
-      dataset.gameweeks.find((gw) => gw.id === defaultOpenGwId) ??
-      windowGameweeks[0] ??
-      null,
-    [dataset.gameweeks, defaultOpenGwId, windowGameweeks]
-  );
 
   const firstGw = windowGameweeks[0]?.id ?? query.from;
   const lastGw = windowGameweeks[windowGameweeks.length - 1]?.id ?? query.from;
@@ -186,50 +164,19 @@ export function FdrHub({
       ? format(copy.windowSingleBadge, { gw: firstGw })
       : format(copy.windowBadge, { from: firstGw, to: lastGw });
 
-  const deadlineTemplate = openGameweek
-    ? format(copy.deadlineLabel, {
-        gw: openGameweek.id,
-        time: "{time}",
-      })
-    : null;
-  const deadlineParts = deadlineTemplate
-    ? deadlineTemplate.split("{time}")
-    : null;
-
   return (
     <div>
-      {/* Broadcast Stadium Header — Title + Window Badge + Save as Image CTA */}
+      {/* Clean Single-Row Broadcast Stadium Header — Title + Window Badge + Executive Save Image Button */}
       <section className="bg-hero-arena border-b border-white/10 text-white">
         <Container className="py-3.5 md:py-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-heading text-2xl font-extrabold tracking-tight text-white sm:text-3xl md:text-display">
-                  {copy.title}
-                </h1>
-                <span className="text-chip-name inline-flex items-center rounded-full border border-pitch/35 bg-pitch/15 px-2.5 py-0.5 font-extrabold whitespace-nowrap text-pitch tabular-nums">
-                  {windowLabel}
-                </span>
-              </div>
-
-              {openGameweek && deadlineParts ? (
-                <p className="text-chip-name mt-1 inline-flex items-center gap-1.5 font-medium text-white/80 sm:text-xs">
-                  <Clock
-                    aria-hidden="true"
-                    className="size-3.5 shrink-0 text-pitch"
-                  />
-                  <span>
-                    {deadlineParts[0]}
-                    <LocalTime
-                      iso={openGameweek.deadlineTime}
-                      locale={locale}
-                      variant="weekdayDateTime"
-                      className="font-bold text-white"
-                    />
-                    {deadlineParts[1] ?? ""}
-                  </span>
-                </p>
-              ) : null}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-2.5">
+              <h1 className="font-heading text-2xl font-extrabold tracking-tight text-white sm:text-3xl md:text-display">
+                {copy.title}
+              </h1>
+              <span className="text-chip-name inline-flex items-center rounded-full border border-pitch/35 bg-pitch/15 px-2.5 py-0.5 font-extrabold whitespace-nowrap text-pitch tabular-nums">
+                {windowLabel}
+              </span>
             </div>
 
             <div className="flex shrink-0 items-center">
@@ -238,8 +185,6 @@ export function FdrHub({
                 windowGameweeks={windowGameweeks}
                 defaultOpenGwId={defaultOpenGwId}
                 mode={query.mode}
-                sort={query.sort}
-                isFilteredClubs={selectedTeamSet.size > 0}
                 locale={locale}
               />
             </div>

@@ -12,7 +12,6 @@ import { FdrMatrixCell } from "@/components/fdr/fdr-cell";
 import { TeamBadge } from "@/components/team-badge";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
-import { clubDisplayName } from "@/lib/club-name";
 import type {
   FdrClubRow,
   FdrGameweekDto,
@@ -23,8 +22,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Interactive 20-Club Broadcast FDR Matrix:
- * - Clean `sticky start-0` Club column (`[Rank · Crest + Club]`) pinned smoothly
- *   in both LTR and RTL while scrolling horizontally.
+ * - Centered `sticky start-0` Club column (`[Rank · Crest · 3-letter Code]`)
+ *   across both Mobile and Desktop in Arabic and English.
  * - Zero horizontal scroll on Desktop (`lg+`) for up to `10` Gameweeks; smooth
  *   horizontal scroll with directional step buttons on `Full` (`> 10` GWs) and
  *   on narrow mobile viewports.
@@ -169,11 +168,11 @@ export function FdrMatrix({
 
           <thead className="bg-navy text-white">
             <tr className="h-10 sm:h-11">
-              {/* Pinned Start Column Header: Club */}
+              {/* Centered Pinned Start Column Header: Club */}
               <th
                 scope="col"
                 className={cn(
-                  "sticky start-0 z-20 w-[var(--fdr-sticky-mobile-w)] min-w-[var(--fdr-sticky-mobile-w)] max-w-[var(--fdr-sticky-mobile-w)] border-e border-white/12 bg-navy px-2 text-start sm:w-[var(--fdr-sticky-sm-w)] sm:min-w-[var(--fdr-sticky-sm-w)] sm:max-w-[var(--fdr-sticky-sm-w)] sm:px-3 lg:w-[var(--fdr-sticky-lg-w)] lg:min-w-[var(--fdr-sticky-lg-w)] lg:max-w-[var(--fdr-sticky-lg-w)]",
+                  "sticky start-0 z-20 w-[var(--fdr-sticky-mobile-w)] min-w-[var(--fdr-sticky-mobile-w)] max-w-[var(--fdr-sticky-mobile-w)] border-e border-white/12 bg-navy px-2 text-center sm:w-[var(--fdr-sticky-sm-w)] sm:min-w-[var(--fdr-sticky-sm-w)] sm:max-w-[var(--fdr-sticky-sm-w)] sm:px-3 lg:w-[var(--fdr-sticky-lg-w)] lg:min-w-[var(--fdr-sticky-lg-w)] lg:max-w-[var(--fdr-sticky-lg-w)]",
                   canScrollBack && "fdr-sticky-shadow"
                 )}
               >
@@ -183,7 +182,7 @@ export function FdrMatrix({
                     onSortChange(sort === "alpha" ? "easiest" : "alpha")
                   }
                   className={cn(
-                    "text-chart-axis group inline-flex cursor-pointer items-center gap-1 font-sans font-extrabold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-white/75 sm:text-xs",
+                    "text-chart-axis group inline-flex cursor-pointer items-center justify-center gap-1 font-sans font-extrabold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-white/75 sm:text-xs",
                     sort === "alpha"
                       ? "text-pitch"
                       : "text-white/85 hover:text-white"
@@ -237,7 +236,6 @@ export function FdrMatrix({
 
           <tbody className="divide-y divide-border/80">
             {rows.map((row) => {
-              const clubFull = clubDisplayName(row.team, locale, dictionary);
               const isTopThreeEase = row.scheduleRank <= 3;
 
               return (
@@ -245,72 +243,47 @@ export function FdrMatrix({
                   key={row.team.id}
                   className="group min-h-[var(--fdr-row-min-h)] transition-colors even:bg-slate-50/65 hover:bg-sky/5"
                 >
-                  {/* Sticky Start Cell: Rank + Crest + Club Link */}
+                  {/* Centered Sticky Start Cell: [Rank · Crest · 3-Letter ShortName] */}
                   <td
                     className={cn(
-                      "sticky start-0 z-10 w-[var(--fdr-sticky-mobile-w)] min-w-[var(--fdr-sticky-mobile-w)] max-w-[var(--fdr-sticky-mobile-w)] border-e border-border/80 bg-card px-1.5 py-1.5 transition-colors group-even:bg-slate-50 group-hover:bg-slate-50 sm:w-[var(--fdr-sticky-sm-w)] sm:min-w-[var(--fdr-sticky-sm-w)] sm:max-w-[var(--fdr-sticky-sm-w)] sm:px-3 lg:w-[var(--fdr-sticky-lg-w)] lg:min-w-[var(--fdr-sticky-lg-w)] lg:max-w-[var(--fdr-sticky-lg-w)]",
+                      "sticky start-0 z-10 w-[var(--fdr-sticky-mobile-w)] min-w-[var(--fdr-sticky-mobile-w)] max-w-[var(--fdr-sticky-mobile-w)] border-e border-border/80 bg-card px-1.5 py-1.5 transition-colors group-even:bg-slate-50 group-hover:bg-slate-50 sm:w-[var(--fdr-sticky-sm-w)] sm:min-w-[var(--fdr-sticky-sm-w)] sm:max-w-[var(--fdr-sticky-sm-w)] sm:px-2.5 lg:w-[var(--fdr-sticky-lg-w)] lg:min-w-[var(--fdr-sticky-lg-w)] lg:max-w-[var(--fdr-sticky-lg-w)]",
                       canScrollBack && "fdr-sticky-shadow"
                     )}
                   >
-                    <div className="flex w-full items-center justify-between gap-1.5">
-                      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
+                    <div className="flex w-full items-center justify-center gap-1.5 sm:gap-2">
+                      <span
+                        className={cn(
+                          "text-chip-gw inline-flex size-5 shrink-0 items-center justify-center rounded-md font-sans font-extrabold tabular-nums sm:size-6 sm:text-xs",
+                          isTopThreeEase
+                            ? "bg-pitch-soft text-pitch-strong"
+                            : "bg-muted/75 text-muted-foreground"
+                        )}
+                      >
+                        {row.scheduleRank}
+                      </span>
+
+                      <Link
+                        href={localePath(
+                          locale,
+                          `/players?team=${row.team.id}`
+                        )}
+                        aria-label={format(copy.table.scoutClubAria, {
+                          club: row.team.shortName,
+                        })}
+                        className="inline-flex items-center gap-1.5 rounded-md py-0.5 outline-none hover:text-action focus-visible:ring-2 focus-visible:ring-ring/60 sm:gap-2"
+                      >
+                        <TeamBadge
+                          code={row.team.code}
+                          shortName={row.team.shortName}
+                          className="size-5 shrink-0 sm:size-6"
+                        />
                         <span
-                          className={cn(
-                            "text-chip-gw inline-flex size-5 shrink-0 items-center justify-center rounded-md font-sans font-extrabold tabular-nums sm:size-6 sm:text-xs",
-                            isTopThreeEase
-                              ? "bg-pitch-soft text-pitch-strong"
-                              : "bg-muted/75 text-muted-foreground"
-                          )}
+                          dir="ltr"
+                          className="text-chip-name w-8 font-sans font-extrabold whitespace-nowrap text-navy sm:w-9 sm:text-xs lg:text-sm"
                         >
-                          {row.scheduleRank}
+                          {row.team.shortName}
                         </span>
-
-                        <Link
-                          href={localePath(
-                            locale,
-                            `/players?team=${row.team.id}`
-                          )}
-                          aria-label={format(copy.table.scoutClubAria, {
-                            club: clubFull,
-                          })}
-                          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-0.5 outline-none hover:text-action focus-visible:ring-2 focus-visible:ring-ring/60 sm:gap-2"
-                        >
-                          <TeamBadge
-                            code={row.team.code}
-                            shortName={row.team.shortName}
-                            className="size-5 shrink-0 sm:size-6"
-                          />
-                          <span
-                            dir="ltr"
-                            className="text-chip-name font-sans font-extrabold whitespace-nowrap text-navy sm:hidden"
-                          >
-                            {row.team.shortName}
-                          </span>
-                          <span className="hidden truncate text-xs font-bold text-navy sm:inline lg:text-sm">
-                            {clubFull}
-                          </span>
-                        </Link>
-                      </div>
-
-                      {row.doubleCount > 0 || row.blankCount > 0 ? (
-                        <div className="hidden shrink-0 items-center gap-1 md:flex">
-                          {row.doubleCount > 0 ? (
-                            <span className="text-chip-gw rounded-sm border border-pitch-strong/30 bg-pitch-soft px-1 py-0.5 font-extrabold text-pitch-strong tabular-nums">
-                              {format(copy.legend.dgwCount, {
-                                count: row.doubleCount,
-                              })}
-                            </span>
-                          ) : null}
-
-                          {row.blankCount > 0 ? (
-                            <span className="text-chip-gw rounded-sm border border-slate-300 bg-slate-200/80 px-1 py-0.5 font-bold text-slate-700 tabular-nums">
-                              {format(copy.legend.bgwCount, {
-                                count: row.blankCount,
-                              })}
-                            </span>
-                          ) : null}
-                        </div>
-                      ) : null}
+                      </Link>
                     </div>
                   </td>
 

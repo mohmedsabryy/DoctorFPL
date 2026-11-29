@@ -876,7 +876,7 @@ export const en = {
       scaleHard: "Hard",
       footerTagline: "Fantasy Premier League Hub",
       shareNative: "Share",
-      downloadPng: "Download PNG",
+      downloadPng: "Download",
       copyImage: "Copy Image",
       copiedToast: "Image copied to clipboard!",
       downloadedToast: "FDR image saved as PNG.",

@@ -666,7 +666,7 @@ numeral systems inside one table destroys column scanning.
 | `fdr.exportImage.scaleHard` | Hard | صعب |
 | `fdr.exportImage.footerTagline` | Fantasy Premier League Hub | منصة فانتازي الدوري الإنجليزي |
 | `fdr.exportImage.shareNative` | Share | مشاركة |
-| `fdr.exportImage.downloadPng` | Download PNG | تحميل الصورة |
+| `fdr.exportImage.downloadPng` | Download | تحميل |
 | `fdr.exportImage.copyImage` | Copy Image | نسخ الصورة |
 | `fdr.exportImage.copiedToast` | Image copied to clipboard! | تم نسخ الصورة للحافظة! |
 | `fdr.exportImage.downloadedToast` | FDR image saved as PNG. | تم حفظ صورة الجدول بنجاح. |

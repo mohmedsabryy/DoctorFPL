@@ -868,7 +868,7 @@ export const ar: Dictionary = {
       scaleHard: "صعب",
       footerTagline: "منصة فانتازي الدوري الإنجليزي",
       shareNative: "مشاركة",
-      downloadPng: "تحميل الصورة",
+      downloadPng: "تحميل",
       copyImage: "نسخ الصورة",
       copiedToast: "تم نسخ الصورة للحافظة!",
       downloadedToast: "تم حفظ صورة الجدول بنجاح.",

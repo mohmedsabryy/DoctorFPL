@@ -201,9 +201,9 @@
   --form-spark-bar: 0.25rem; /* 4px */
 
   /* FDR Matrix Geometry Tokens */
-  --fdr-sticky-mobile-w: 6.25rem; /* 100px mobile Club pinned column */
-  --fdr-sticky-sm-w: 12.75rem; /* 204px tablet Club + Pin column */
-  --fdr-sticky-lg-w: 14.5rem; /* 232px desktop Club + Pin column */
+  --fdr-sticky-mobile-w: 6.5rem; /* 104px mobile centered Club pinned column */
+  --fdr-sticky-sm-w: 8.5rem; /* 136px tablet centered Club column */
+  --fdr-sticky-lg-w: 9.5rem; /* 152px desktop centered Club column */
   --fdr-gw-mobile-w: 4.125rem; /* 66px mobile GW column (fits full GW label + tile) */
   --fdr-gw-col-min-w: 4.5rem; /* 72px desktop min GW column in Full view */
   --fdr-row-min-h: 3.125rem; /* 50px single-GW row height */
@@ -1327,6 +1327,37 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 2px 4px rgba(4, 11, 26, 0.14);
+}
+
+.btn-save-image {
+  background-color: color-mix(in srgb, var(--color-navy-surface) 55%, rgba(255, 255, 255, 0.08));
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-pitch) 42%, rgba(255, 255, 255, 0.22));
+  color: var(--color-white);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 2px 8px -2px rgba(4, 11, 26, 0.35);
+  transition:
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-save-image:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--color-navy-surface) 75%, rgba(255, 255, 255, 0.14));
+  border-color: var(--color-pitch);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 6px 14px -4px rgba(0, 230, 118, 0.25);
+}
+
+.btn-save-image:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
 }
 
 .fdr-sticky-shadow {

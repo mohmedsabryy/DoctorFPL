@@ -144,9 +144,9 @@ export function FdrToolbar({
 
   return (
     <div className="fdr-toolbar-card rounded-2xl p-3 sm:px-4 sm:py-3">
-      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between lg:gap-2.5">
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-start lg:justify-between lg:gap-2 xl:flex-nowrap xl:gap-2.5">
         {/* Slot 1: Mode Switcher + Quiet Micro-Explanation directly underneath */}
-        <div className="flex min-w-0 flex-col">
+        <div className="flex shrink-0 flex-col">
           <div
             role="group"
             aria-label={copy.modes.label}
@@ -163,7 +163,7 @@ export function FdrToolbar({
                   aria-pressed={active}
                   onClick={() => onModeChange(opt.key)}
                   className={cn(
-                    "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-3",
+                    "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-3 lg:px-2 xl:px-3",
                     active
                       ? "btn-tactile-navy text-white"
                       : "text-navy/75 hover:bg-white/75 hover:text-navy"
@@ -197,9 +197,9 @@ export function FdrToolbar({
         />
 
         {/* Slots 3 & 4: Range Presets (+ Custom), Mobile Club Filter, & Sort Order */}
-        <div className="flex flex-col gap-2 border-t border-border/60 pt-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between lg:flex-nowrap lg:gap-2.5 lg:border-t-0 lg:pt-0">
+        <div className="flex shrink-0 flex-col gap-2 border-t border-border/60 pt-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between lg:flex-nowrap lg:gap-2 lg:border-t-0 lg:pt-0 xl:gap-2.5">
           {/* Slot 3: Gameweek Range + Custom 2-Column Picker Popover */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <span className="text-chip-name shrink-0 font-bold text-navy/75 lg:hidden xl:inline">
               {copy.horizons.label}:
             </span>
@@ -217,7 +217,7 @@ export function FdrToolbar({
                     aria-pressed={active}
                     onClick={() => onPresetHorizonChange(opt.key)}
                     className={cn(
-                      "inline-flex min-h-10 min-w-8 flex-1 cursor-pointer items-center justify-center rounded-lg px-2 text-xs font-extrabold whitespace-nowrap tabular-nums transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5 md:flex-initial",
+                      "inline-flex min-h-10 min-w-8 flex-1 cursor-pointer items-center justify-center rounded-lg px-2 text-xs font-extrabold whitespace-nowrap tabular-nums transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5 md:flex-initial lg:px-2 xl:px-2.5",
                       active
                         ? "fdr-pill-active"
                         : "text-navy/75 hover:bg-white/80 hover:text-navy"
@@ -412,7 +412,7 @@ export function FdrToolbar({
                   aria-label={copy.sort.easiestAria}
                   onClick={() => onSortChange("easiest")}
                   className={cn(
-                    "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5",
+                    "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5 lg:px-2 xl:px-2.5",
                     sort === "easiest"
                       ? "fdr-pill-active-pitch"
                       : "text-navy/75 hover:bg-white/80 hover:text-navy"
@@ -431,7 +431,7 @@ export function FdrToolbar({
                   aria-label={copy.sort.hardestAria}
                   onClick={() => onSortChange("hardest")}
                   className={cn(
-                    "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5",
+                    "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5 lg:px-2 xl:px-2.5",
                     sort === "hardest"
                       ? "fdr-pill-active"
                       : "text-navy/75 hover:bg-white/80 hover:text-navy"
@@ -450,7 +450,7 @@ export function FdrToolbar({
                   aria-label={copy.sort.alphaAria}
                   onClick={() => onSortChange("alpha")}
                   className={cn(
-                    "inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5",
+                    "inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5 lg:px-2 xl:px-2.5",
                     sort === "alpha"
                       ? "fdr-pill-active"
                       : "text-navy/75 hover:bg-white/80 hover:text-navy"
