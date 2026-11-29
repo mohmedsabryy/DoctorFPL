@@ -104,10 +104,15 @@ export async function SiteHeader({
                     asChild
                     variant="pitch"
                     size="sm"
-                    className="h-9 shrink-0 rounded-xl px-3 text-xs font-extrabold whitespace-nowrap focus-visible:ring-white/80 focus-visible:ring-offset-navy sm:px-3.5 lg:hidden"
+                    className="h-9 shrink-0 rounded-xl px-2.5 text-xs font-extrabold whitespace-nowrap focus-visible:ring-white/80 focus-visible:ring-offset-navy sm:px-3.5 lg:hidden"
                   >
                     <Link href={localePath(locale, "/signin")}>
-                      {dictionary.nav.signIn}
+                      <span className="sm:hidden">
+                        {dictionary.nav.signInShort}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {dictionary.nav.signIn}
+                      </span>
                     </Link>
                   </Button>
                   <Button

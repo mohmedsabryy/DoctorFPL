@@ -27,6 +27,7 @@
   --color-sky: #0EA5E9;
   --color-sky-bright: #00C8FF;
   --color-sky-strong: #0369A1;
+  --color-sky-soft: color-mix(in srgb, var(--color-sky) 9%, var(--color-white));
   --color-action: #0077B6;
 
   /* Championship Gold & Alerts */
@@ -109,6 +110,8 @@
   --text-chip-name--line-height: 1.25;
   --text-chip-gw: 0.625rem;
   --text-chip-gw--line-height: 1.2;
+  --text-micro: 0.65625rem;
+  --text-micro--line-height: 1.25;
   --text-chart-axis: 0.6875rem;
   --text-chart-axis--line-height: 1.15;
   --text-table-cell: 1rem;
@@ -196,6 +199,16 @@
   --players-radar-size: 17.5rem;
   --players-radar-compact: 15.5rem;
   --form-spark-bar: 0.25rem; /* 4px */
+
+  /* FDR Matrix Geometry Tokens */
+  --fdr-sticky-mobile-w: 9.25rem; /* 148px mobile Club + Difficulty pinned column */
+  --fdr-sticky-sm-w: 17.25rem; /* 276px tablet Club + Pin + Difficulty column */
+  --fdr-sticky-lg-w: 19.5rem; /* 312px desktop Club + Pin + Difficulty column */
+  --fdr-gw-mobile-w: 4.125rem; /* 66px mobile GW column (fits full GW label + tile) */
+  --fdr-gw-col-min-w: 4.5rem; /* 72px desktop min GW column in Full view */
+  --fdr-row-min-h: 3.125rem; /* 50px single-GW row height */
+  --fdr-tile-single-h: 2.0625rem; /* 33px single fixture tile */
+  --fdr-tile-double-h: 1.375rem; /* 22px stacked DGW fixture tile */
 }
 
 /* ===========================================================================
@@ -1272,4 +1285,71 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   .animate-radar-poly-b {
     animation: none !important;
   }
+}
+
+/* ── FDR Fixture Difficulty Matrix Surfaces & Sticky Shadow ─────────────── */
+.fdr-toolbar-card {
+  background-color: var(--color-card);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 82%, transparent);
+  box-shadow:
+    0 2px 6px -1px rgba(7, 19, 43, 0.04),
+    0 8px 20px -8px rgba(7, 19, 43, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.fdr-segmented-track {
+  background-color: color-mix(in srgb, var(--color-slate-100) 92%, var(--color-slate-200));
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 75%, transparent);
+  box-shadow: inset 0 1px 2px rgba(7, 19, 43, 0.05);
+}
+
+.fdr-pill-active {
+  background-color: var(--color-navy);
+  background-image: linear-gradient(
+    180deg,
+    var(--color-navy-light) 0%,
+    var(--color-navy) 100%
+  );
+  color: var(--color-white);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 2px 4px rgba(4, 11, 26, 0.14);
+}
+
+.fdr-pill-active-pitch {
+  background-color: var(--color-navy);
+  background-image: linear-gradient(
+    180deg,
+    var(--color-navy-light) 0%,
+    var(--color-navy) 100%
+  );
+  color: var(--color-pitch);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 2px 4px rgba(4, 11, 26, 0.14);
+}
+
+.fdr-sticky-shadow {
+  box-shadow: 4px 0 10px -4px rgba(7, 19, 43, 0.09);
+}
+
+[dir="rtl"] .fdr-sticky-shadow {
+  box-shadow: -4px 0 10px -4px rgba(7, 19, 43, 0.09);
+}
+
+.fdr-tile-interactive {
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fdr-tile-interactive:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.03);
+  box-shadow: 0 3px 8px -2px rgba(7, 19, 43, 0.22);
+}
+
+.fdr-tile-interactive:active {
+  transform: translateY(0) scale(0.985);
 }

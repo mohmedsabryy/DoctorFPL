@@ -1,6 +1,6 @@
 # DoctorFPL — Project Progress & Continuity Log
 
-> **Last Updated:** 2026-11-28
+> **Last Updated:** 2026-11-29
 > **Purpose:** Single source of truth for cross-conversation continuity. Any new session must read this file first before continuing work, and update it whenever a page or milestone is completed and approved.
 
 ---
@@ -28,11 +28,11 @@
   - Position identity tokens (`GKP / DEF / MID / FWD`)
   - Tactile button classes (`.btn-tactile-navy`, `.btn-tactile-pitch`, `.btn-social`)
 - **Arabic Sports Typography:** `Cairo` (headings) + `Readex Pro` (body/forms) via `[dir="rtl"]` in `src/app/globals.css`, with `letter-spacing: 0` enforced across `[dir="rtl"] :is(h1..h6, [class*="tracking-"])` so Arabic glyphs never pinch.
-- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `1097` synced keys documented in `docs/03-i18n-strings.md`.
+- **Bilingual Copy:** `src/i18n/dictionaries/en.ts` (standard FPL English) and `src/i18n/dictionaries/ar.ts` (warm, calm, professional Pan-Arab FPL voice — zero literal stiffness, zero narrow local slang, zero AI hype). Currently `1165` synced keys documented in `docs/03-i18n-strings.md`.
 - **Brand Identity & Broadcast Navigation Chrome (`brand-icons.tsx`, `icon.svg`, `public/logo.svg`, `public/logo-icon.svg`, `site-header.tsx`, `nav-links.tsx`, `mobile-nav.tsx`, `account-menu.tsx`, `site-shell.tsx`):**
   - **Hex-Shield Arrow-Crown Lion + `DOCTOR FPL` Wordmark:** Custom freestanding `60°` Football-Hexagon Shield Lion topped with an Electric Pitch Mint Royal Crown carrying a negative-space FPL Rank-Up Chevron (`▲`), paired with a matched full-height `DOCTOR FPL` condensed athletic wordmark (100% original IP, zero circles/boxes, zero medical symbols).
-  - **Desktop Broadcast Header (`lg+`):** Responsive flex-to-centered-capsule bar (`xl:absolute xl:inset-x-0 xl:mx-auto` on `xl+` so the wider action cluster is never squeezed by `1fr` tracks), pairing the Brand Lockup with the recessed `.nav-track-desktop` capsule (`Home · Fixtures · Players`) and a unified single-row `h-9 rounded-xl whitespace-nowrap` Control Cluster (`LanguageSwitcher` + tactile `Sign in` / `Join free` or `AccountMenu`).
-  - **FotMob-Grade Mobile Navigation (`< lg`):** Clean uncluttered `56px` top bar (Brand Lockup + 1-tap `LanguageSwitcher` + Account/Sign-in) paired with a thumb-zone 4-tab `MobileBottomNav` (`Home · Fixtures · Players · Profile`), with automatic `.compare-dock-offset` clearance on `/players` and footer bottom clearance.
+  - **Desktop Broadcast Header (`lg+`):** Responsive flex-to-centered-capsule bar (`xl:absolute xl:inset-x-0 xl:mx-auto` on `xl+` so the wider action cluster is never squeezed by `1fr` tracks), pairing the Brand Lockup with the recessed `.nav-track-desktop` capsule (`Home · Fixtures · Players · FDR`) and a unified single-row `h-9 rounded-xl whitespace-nowrap` Control Cluster (`LanguageSwitcher` + tactile `Sign in` / `Join free` or `AccountMenu`).
+  - **FotMob-Grade Mobile Navigation (`< lg`):** Clean uncluttered `56px` top bar (Brand Lockup + 1-tap `LanguageSwitcher` + compact `Sign in`/`دخول` or Account) paired with a thumb-zone 5-tab `MobileBottomNav` (`Home · Fixtures · Players · FDR · Profile`), with automatic `.compare-dock-offset` clearance on `/players` and footer bottom clearance.
 - **Zero-Refresh 1-Tap Language Switcher (`src/components/language-switcher.tsx`, `src/app/api/locale/route.ts`, `src/i18n/config.ts`, `src/lib/session.ts`):**
   - Replaced the 2-step dropdown + blocking `switchLocaleAction` (`cookies().set` cache wipe + sequential DB round-trips) with a **1-tap native-script stadium button** (`English` on `/ar`, `العربية` on `/en`, plus a 2-segment tactile switcher inside `MobileNav`).
   - Proactively prefetches the opposite locale (`router.prefetch`), swaps client-side via `router.replace(destination, { scroll: false })` wrapped in `document.startViewTransition` (`165ms` crossfade, respecting `prefers-reduced-motion`), preserves 100% of live query strings (`?gw=`, `?match=`, `/players` `replaceState` filters, `?token=`, and localized `?next=`), and persists `LOCALE_COOKIE` + signed-in `User.locale` asynchronously via `POST /api/locale` (`after()`).
@@ -112,6 +112,15 @@
       - `Fixtures`: Strictly upcoming fixtures (`kickoffTime > now` & unstarted, tagged with `TAGS.fixtures` + self-healing `after()` `players-sync.ts`) with weekday/date/kickoff time + `FdrChip` + expandable `+N more fixtures` collapse menu.
       - `GW Match Log`: Clean heading directly above smooth collapsible `.fixture-accordion` rows (summary clutter pills removed; latest GW open by default; 3-letter club codes on mobile) revealing the full **Official FPL Points Receipt** separated from non-scoring Opta match metrics.
 
+### H. Page #5 Approved — Fixture Difficulty Matrix (`/fdr`)
+- **Calibrated 3-Mode FDR Engine & Read Service (`src/lib/fdr-model.ts`, `src/server/services/fdr.ts`, `scripts/fdr-check.ts`):**
+  - **Automatic Open-GW Start (`resolveUpcomingOpenGameweekId`) & Custom Range (`horizon: "custom"`):** Automatically skips any active Gameweek whose transfer deadline has already locked (`GW 12`) and starts presets (`3 · 5 · 8 · 10 · الكل`) from the upcoming open Gameweek (`GW 13`), plus an interactive **`مخصص` (`Custom`)** Popover (`من الجولة X إلى الجولة Y`) with automatic `to >= from` clamping.
+  - **Hierarchical Empirical Bayes `Overall / For Attack / For Defence` Calibration (`computeClubVenueProfiles`):** Combines official FPL home/away strength priors with actual 2026/27 Premier League goals scored and conceded (blending full-season rate + venue split against league means) so `للهجوم` (`For Attack`) highlights leaky opponent defences for `MID/FWD` targets while `للدفاع` (`For Defence`) highlights low-scoring opponent attacks for `GKP/DEF` clean sheets.
+  - **Blank & Double Gameweek Dominance Math (`computeGwCellEffectiveDifficulty`):** Penalizes Blank GWs (`5.5` > single `FDR 5`) and rewards Double/Triple GWs (`d_best - 0.32 * (6 - d_extra)`, strictly dominating single matches), displaying 2-decimal precision (`2.60`, `2.92`, `3.04`) under `الصعوبة` (`Difficulty`) so even full-season windows expose exact ordering.
+- **Broadcast UI, Single-Row Desktop Toolbar & RTL/LTR Ergonomics (`fdr-hub.tsx`, `fdr-toolbar.tsx`, `fdr-matrix.tsx`, `fdr-cell.tsx`, `fdr-icons.tsx`):**
+  - Clean `.bg-hero-arena` header + single-row desktop `.fdr-toolbar-card` housing bespoke football mode SVGs (`عام · للهجوم · للدفاع`) with a quiet `--text-micro` 1-line explanation directly underneath, range presets + `مخصص` (`3 · 5 · 8 · 10 · الكل · مخصص`), sort order (`الأسهل` default · `الأصعب` · `أبجدي`), and progressive-disclosure club pinning (`Pinned (N)`).
+  - Single unified `sticky start-0` `[Rank · Pin · Crest + Club | الصعوبة]` column with full `الجولة {gw}` (`GW {gw}`) headers, zero horizontal scroll on `lg+` up to `Next 10`, and interactive **Match Breakdown Popovers** linking directly to `/fixtures?gw=X&match=Y` and `/players?team=Z`.
+
 ---
 
 ## 3. Product Differentiators Agreed with User
@@ -126,18 +135,22 @@ When designing Home (`/`), Profile, and upcoming tools, highlight DoctorFPL's 5 
 
 ## 4. Ordered Work Queue (Strict One-Page-at-a-Time Rule)
 
-1. **[APPROVED & DEPLOYED] Page #2: `/profile` (`src/app/[locale]/(site)/profile/`)**
-2. **[APPROVED & DEPLOYED] Page #3: `/fixtures` (`src/app/[locale]/(site)/fixtures/`)**
+1. **[APPROVED & DEPLOYED] Brand Identity & Navigation Chrome (`02bf8a7`, `ad1bb19`)**
+   - Hex-Shield Arrow-Crown Lion + matched `DOCTOR FPL` wordmark across `SiteHeader`, `SiteFooter`, `AuthArena`, app icons, and `/profile` Share Card (`share-team-card-dialog.tsx`), paired with balanced single-line desktop header controls (`h-9 rounded-xl whitespace-nowrap`) and FotMob-grade 5-tab `MobileBottomNav`.
+2. **[APPROVED & DEPLOYED] Page #1: Auth Suite (`/signin`, `/signup`, `/forgot-password`, `/reset-password`, `/auth-error`)**
+3. **[APPROVED & DEPLOYED] Page #2: `/profile` (`src/app/[locale]/(site)/profile/`)**
+4. **[APPROVED & DEPLOYED] Page #3: `/fixtures` (`src/app/[locale]/(site)/fixtures/`)**
    - Upgraded in `48b31a4` & `8b33ee0` with self-healing Upstash Redis SWR (`live-matchday.ts`), single-flight locks, zero-DB `?lite=1` `25s` background polling, clean `LIVE` / `مباشر` badges, and smart `resolveDefaultGameweekId` rollover (`current -> next` only after `finished && dataChecked`).
-3. **[APPROVED & DEPLOYED] Page #4: `/players` (`src/app/[locale]/(site)/players/`)**
-   - Header, Filter Bar, Unified Stats Table, Replacement Finder, Head-to-Head Compare, Broadcast `PlayerDialog` (header `GW xPts`, `Points / Match`, `GW {gw} Transfers` with `In`/`Out`, match-derived `DEFCON` points earned, balanced `xGC` Opta grids), bilingual injury parser (`player-news.ts`), `DoctorFPL xPts` engine (`xpts.ts`), and diff-only post-deadline self-healing sync (`players-sync.ts`) completed and deployed (`5ee7d02`).
-4. **[IMMEDIATE NEXT SESSION TARGET] Page #5: `/` Home Page (`src/app/[locale]/(site)/page.tsx`)**
-   - Start next session by reviewing `src/app/[locale]/(site)/page.tsx`, confirming final Home Hero direction with the user, showcasing the 5 core DoctorFPL edges cleanly without clutter, and polishing live matchday + scouting radar sections.
-5. **Upcoming Phase Feature Pages:**
-   - `/fdr` (Multi-GW Fixture Difficulty Matrix)
-   - `/injuries` (Injuries, Flags & Price Change Tracker)
-   - `/planner` (Unlimited Interactive Team Planner using `FplPitch` + `fpl-rules.ts`)
-   - `/experts` (Global Experts' Lineups & Captaincy Consensus) + Predicted Club Lineups.
+5. **[APPROVED & DEPLOYED] Page #4: `/players` (`src/app/[locale]/(site)/players/`)**
+   - Header, Filter Bar, Unified Stats Table, Replacement Finder, Head-to-Head Compare, Broadcast `PlayerDialog` (header `GW xPts`, `Points / Match`, `GW {gw} Transfers` with `In`/`Out`, match-derived `DEFCON` points earned, balanced `xGC` Opta grids), bilingual injury parser (`player-news.ts`), `DoctorFPL xPts` engine (`xpts.ts`), and diff-only post-deadline self-healing sync (`players-sync.ts`) completed and deployed (`5ee7d02`, `0fb30ca`).
+6. **[APPROVED & DEPLOYED] Page #5: `/fdr` — Fixture Difficulty Matrix (`src/app/[locale]/(site)/fdr/`)**
+   - Interactive 20-club multi-GW Fixture Difficulty Ticker starting automatically from the upcoming open GW, with range presets (`3 · 5 · 8 · 10 · Full`) + custom range picker (`Custom: from..to`), calibrated **Overall / For Attack / For Defence** difficulty modes, **Easiest -> Hardest** default sorting (`2`-decimal precision), Blank/Double GW dominance math, interactive Match Breakdown Popovers, live header/bottom-nav/footer links, and full `npm run fdr:check` suite.
+7. **[IMMEDIATE NEXT TARGET] Page #6: `/planner` — Unlimited Multi-Gameweek Team Planner (`src/app/[locale]/(site)/planner/`)**
+   - Import linked FPL squad in 1 tap, multi-GW transfer & chip planning, `FplPitch` + `fpl-rules.ts` + live `DoctorFPL xPts`, unlimited saved drafts in `SavedSquad`.
+8. **Approved Subsequent Build Order (One Page at a Time):**
+   - **Phase 3–5 Content & Community Suite:** Admin CMS (`/admin`) + Pre-Deadline Leaks + Elite Experts' Lineups (`/experts`) + Predicted PL Club Lineups + Captaincy Poll + Articles.
+   - **Final Unified Showcase: `/` Home Page (`src/app/[locale]/(site)/page.tsx`)** — Deferred intentionally per user decision until tools and editorial content modules are live, so `/` launches once as a complete command center showcasing real live features rather than "Coming Soon" placeholders.
+   - *(Note: Standalone `/injuries` page intentionally removed from current scope per user decision — `/players` and `PlayerDialog` already surface official injury/suspension flags, bilingual `parsePlayerInjury` details, and `Find Replacement`; can be revisited later only if needed.)*
 
 ---
 

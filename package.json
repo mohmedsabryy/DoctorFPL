@@ -24,6 +24,7 @@
     "serve:check": "tsx scripts/serve-check.ts",
     "fixtures:check": "tsx scripts/fixtures-check.ts",
     "players:check": "tsx scripts/players-check.ts",
+    "fdr:check": "tsx scripts/fdr-check.ts",
     "qstash:setup": "tsx scripts/setup-qstash.ts",
     "postinstall": "prisma generate"
   },

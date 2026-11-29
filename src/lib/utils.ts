@@ -14,6 +14,7 @@ const customTwMerge = extendTailwindMerge({
             "pitch-stat",
             "chart-axis",
             "chip-gw",
+            "micro",
             "chip-name",
             "table-cell",
           ],

@@ -92,7 +92,14 @@ export function SiteFooter({
                   {nav.players}
                 </Link>
               </li>
-              <li className="text-white/45">{copy.fdrSoon}</li>
+              <li>
+                <Link
+                  href={localePath(locale, "/fdr")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {copy.fdrLink}
+                </Link>
+              </li>
             </ul>
           </div>
 

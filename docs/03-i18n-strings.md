@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{delta}`, `{diff}`, `{email}`, `{first}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{home}`, `{id}`, `{in}`, `{language}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{opp}`, `{opponents}`, `{order}`, `{out}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{season}`, `{second}`, `{sign}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{year}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{delta}`, `{diff}`, `{difficulty}`, `{email}`, `{first}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{home}`, `{id}`, `{in}`, `{language}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{season}`, `{second}`, `{sign}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -67,6 +67,7 @@ numeral systems inside one table destroys column scanning.
 | `nav.home` | Home | الرئيسية |
 | `nav.primaryNav` | Primary navigation | التنقل الرئيسي |
 | `nav.signIn` | Sign in | تسجيل الدخول |
+| `nav.signInShort` | Sign in | دخول |
 | `nav.signUp` | Join free | إنشاء حساب مجاني |
 | `nav.signOut` | Sign out | تسجيل الخروج |
 | `nav.signOutConfirmTitle` | Sign out of DoctorFPL? | هل تريد تسجيل الخروج؟ |
@@ -536,6 +537,7 @@ numeral systems inside one table destroys column scanning.
 | `footer.exploreHeading` | Scout & Matchday | استكشف المنصة |
 | `footer.accountHeading` | Manager Account | حسابك في المنصة |
 | `footer.homeLink` | Home Hub | الصفحة الرئيسية |
+| `footer.fdrLink` | FDR Matrix | مصفوفة الصعوبة (FDR) |
 | `footer.fdrSoon` | FDR Matrix (Soon) | جدول الصعوبة FDR (قريبًا) |
 | `footer.disclaimer` | Independent FPL companion site, not affiliated with or endorsed by the Premier League or Fantasy Premier League. | منصة فانتازي مستقلة، غير تابعة رسميًا للدوري الإنجليزي الممتاز أو موقع Fantasy Premier League. |
 | `footer.copyright` | © {year} DoctorFPL | © {year} DoctorFPL |
@@ -559,6 +561,7 @@ numeral systems inside one table destroys column scanning.
 | `metadata.titles.error` | Sign-in issue — DoctorFPL | تعذر إكمال الدخول — DoctorFPL |
 | `metadata.titles.fixtures` | Premier League Fixtures · GW {gw} — DoctorFPL | مباريات الدوري الإنجليزي · الجولة {gw} — DoctorFPL |
 | `metadata.titles.players` | FPL Player Scout & Stats — DoctorFPL | كشّاف وإحصائيات لاعبي الفانتازي — DoctorFPL |
+| `metadata.titles.fdr` | FPL Fixture Difficulty Matrix (FDR) — DoctorFPL | مصفوفة صعوبة جدول المباريات (FDR) — DoctorFPL |
 
 #### metadata.descriptions
 
@@ -566,8 +569,113 @@ numeral systems inside one table destroys column scanning.
 |---|---|---|
 | `metadata.descriptions.fixtures` | All Premier League Gameweek {gw} fixtures with local kickoff times, live scores, BPS, and bonus points. | كل مباريات الجولة {gw} في الدوري الإنجليزي بتوقيتك المحلي مع البونص والـ BPS وإحصائيات اللاعبين. |
 | `metadata.descriptions.players` | Compare FPL player prices, points, form, ownership, xGI, and upcoming fixture difficulty ratings. | قارن أسعار لاعبي الفانتازي والنقاط والفورمة ونسبة الملكية وصعوبة المباريات القادمة. |
+| `metadata.descriptions.fdr` | Interactive 20-club Premier League Fixture Difficulty Ticker across Overall, Attack, and Defence ratings with Blank & Double Gameweek sorting. | مصفوفة تفاعلية لصعوبة جدول مباريات أندية الدوري الإنجليزي بالوضع العام والهجومي والدفاعي مع الترتيب التلقائي للأسهل ومراعاة البلانك والدبل. |
 
-### 3.8 auth
+### 3.8 fdr
+
+| Key | English | العربية |
+|---|---|---|
+| `fdr.title` | Fixture Difficulty Matrix | مصفوفة صعوبة الجدول |
+| `fdr.deadlineLabel` | GW {gw} Deadline: {time} | ديدلاين الجولة {gw}: يوم {time} |
+| `fdr.windowBadge` | GW {from} – GW {to} | الجولة {from} – {to} |
+| `fdr.windowSingleBadge` | GW {gw} | الجولة {gw} |
+| `fdr.gameweekItem` | GW {gw} | الجولة {gw} |
+| `fdr.gameweekFullItem` | Gameweek {gw} | الجولة {gw} |
+| `fdr.gwColumn` | GW {gw} | الجولة {gw} |
+| `fdr.gwColumnFull` | Gameweek {gw} | الجولة {gw} |
+
+#### fdr.modes
+
+| Key | English | العربية |
+|---|---|---|
+| `fdr.modes.label` | Difficulty lens | نوع الصعوبة |
+| `fdr.modes.overall` | Overall | عام |
+| `fdr.modes.attack` | For Attack | للهجوم |
+| `fdr.modes.defence` | For Defence | للدفاع |
+| `fdr.modes.overallHint` | Official FPL match difficulty across all positions | صعوبة المباراة الرسمية من الفانتازي |
+| `fdr.modes.attackHint` | Scoring ease vs opponent defence · for MID & FWD | سهولة التسجيل ضد دفاع الخصم · لاختيار الوسط والهجوم |
+| `fdr.modes.defenceHint` | Clean sheet odds vs opponent attack · for GKP & DEF | فرصة الكلين شيت ضد هجوم الخصم · لاختيار الحراس والدفاع |
+
+#### fdr.horizons
+
+| Key | English | العربية |
+|---|---|---|
+| `fdr.horizons.label` | Range | المدى |
+| `fdr.horizons.next3` | 3 | 3 |
+| `fdr.horizons.next5` | 5 | 5 |
+| `fdr.horizons.next8` | 8 | 8 |
+| `fdr.horizons.next10` | 10 | 10 |
+| `fdr.horizons.all` | All | الكل |
+| `fdr.horizons.custom` | Custom | مخصص |
+| `fdr.horizons.customRangeActive` | {from}–{to} | {from}–{to} |
+| `fdr.horizons.customSingleActive` | GW {gw} | ج {gw} |
+| `fdr.horizons.customPopoverTitle` | Custom Gameweek Range | تحديد مدى الجولات |
+| `fdr.horizons.customFromLabel` | From Gameweek | من الجولة |
+| `fdr.horizons.customToLabel` | To Gameweek | إلى الجولة |
+| `fdr.horizons.customOpenPreset` | Start from next open (GW {gw}) | البدء من الجولة المفتوحة ({gw}) |
+| `fdr.horizons.customApply` | Apply | تطبيق |
+
+#### fdr.sort
+
+| Key | English | العربية |
+|---|---|---|
+| `fdr.sort.label` | Sort | الترتيب |
+| `fdr.sort.easiest` | Easiest | الأسهل |
+| `fdr.sort.hardest` | Hardest | الأصعب |
+| `fdr.sort.alpha` | A–Z | أبجدي |
+| `fdr.sort.easiestAria` | Sort clubs from easiest to hardest schedule | ترتيب الأندية من الأسهل إلى الأصعب جدولاً |
+| `fdr.sort.hardestAria` | Sort clubs from hardest to easiest schedule | ترتيب الأندية من الأصعب إلى الأسهل جدولاً |
+| `fdr.sort.alphaAria` | Sort clubs alphabetically | ترتيب الأندية أبجدياً |
+
+#### fdr.pin
+
+| Key | English | العربية |
+|---|---|---|
+| `fdr.pin.pinClubAria` | Pin {club} to compare schedule | تثبيت {club} لمقارنة الجدول |
+| `fdr.pin.unpinClubAria` | Unpin {club} | إلغاء تثبيت {club} |
+| `fdr.pin.comparePinned` | Pinned ({count}) | المثبّتة ({count}) |
+| `fdr.pin.showAllClubs` | All 20 clubs | كل الأندية (20) |
+| `fdr.pin.clearPinned` | Clear | مسح |
+
+#### fdr.legend
+
+| Key | English | العربية |
+|---|---|---|
+| `fdr.legend.dgwCount` | {count} DGW | {count} دبل |
+| `fdr.legend.bgwCount` | {count} BGW | {count} بلانك |
+
+#### fdr.table
+
+| Key | English | العربية |
+|---|---|---|
+| `fdr.table.caption` | Premier League Fixture Difficulty Matrix | مصفوفة صعوبة جدول مباريات الدوري الإنجليزي |
+| `fdr.table.clubColumn` | Club | النادي |
+| `fdr.table.avgColumn` | Difficulty | الصعوبة |
+| `fdr.table.avgTooltip` | Average fixture difficulty from 1 (easiest) to 5 (hardest), adjusted for Blank & Double GWs | متوسط صعوبة الجدول من 1 (الأسهل) إلى 5 (الأصعب) مع مراعاة البلانك والدبل |
+| `fdr.table.scoutClubAria` | Scout {club} players | استعراض لاعبي {club} |
+| `fdr.table.blankCell` | — | — |
+| `fdr.table.blankCellAria` | Blank Gameweek {gw} — no fixture scheduled | جولة بلانك ({gw}) — بدون مباراة مجدولة |
+| `fdr.table.homeSuffix` | H | H |
+| `fdr.table.awaySuffix` | A | A |
+| `fdr.table.cellAria` | {club} vs {opponent} ({venue}), Gameweek {gw}, FDR {difficulty} | {club} ضد {opponent} ({venue})، الجولة {gw}، صعوبة {difficulty} |
+| `fdr.table.scrollBackwardAria` | Scroll gameweeks backward | تمرير الجولات للخلف |
+| `fdr.table.scrollForwardAria` | Scroll gameweeks forward | تمرير الجولات للأمام |
+
+#### fdr.popover
+
+| Key | English | العربية |
+|---|---|---|
+| `fdr.popover.gwBadge` | Gameweek {gw} | الجولة {gw} |
+| `fdr.popover.homeVenue` | Home | على أرضه |
+| `fdr.popover.awayVenue` | Away | خارج أرضه |
+| `fdr.popover.tbcKickoff` | Kick-off TBC | الموعد يحدد لاحقاً |
+| `fdr.popover.finishedBadge` | FT | انتهت |
+| `fdr.popover.liveBadge` | LIVE | مباشر |
+| `fdr.popover.ratingsHeading` | Difficulty Breakdown | تفصيل الصعوبة |
+| `fdr.popover.openMatchCenter` | Match Center | مركز المباراة |
+| `fdr.popover.scoutClub` | Scout {club} | لاعبو {club} |
+
+### 3.9 auth
 
 #### auth.signIn
 
@@ -718,7 +826,7 @@ numeral systems inside one table destroys column scanning.
 | `auth.error.signUpWithDifferentEmail` | Use a different email | التسجيل ببريد آخر |
 | `auth.error.reference` | Error code: | رمز الخطأ: |
 
-### 3.9 settings
+### 3.10 settings
 
 | Key | English | العربية |
 |---|---|---|
@@ -1097,7 +1205,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `settings.security.deleteAdminBlocked` | Admin accounts cannot be deleted from this screen. | لا يمكن حذف حساب المشرف من هذه الشاشة. |
 | `settings.security.accountDeletedToast` | Your account has been deleted. | تم حذف حسابك بنجاح. |
 
-### 3.10 errors
+### 3.11 errors
 
 | Key | English | العربية |
 |---|---|---|
@@ -1107,14 +1215,14 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `errors.home` | Back to Home | العودة للرئيسية |
 | `errors.notSignedIn` | Sign in to continue. | سجّل الدخول أولًا للمتابعة. |
 
-### 3.11 a11y
+### 3.12 a11y
 
 | Key | English | العربية |
 |---|---|---|
 | `a11y.showPassword` | Show password | إظهار كلمة المرور |
 | `a11y.hidePassword` | Hide password | إخفاء كلمة المرور |
 
-### 3.12 feedback
+### 3.13 feedback
 
 | Key | English | العربية |
 |---|---|---|
@@ -1159,4 +1267,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1097 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1165 keys, generated from `src/i18n/dictionaries/en.ts`._

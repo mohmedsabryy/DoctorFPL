@@ -1,0 +1,99 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { after } from "next/server";
+import { Container } from "@/components/container";
+import { EmptyState } from "@/components/empty-state";
+import { FdrHub } from "@/components/fdr/fdr-hub";
+import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
+import { alternatesFor } from "@/i18n/metadata";
+import {
+  parseFdrQuery,
+  resolveUpcomingOpenGameweekId,
+} from "@/lib/fdr-model";
+import { getFdrDataset } from "@/server/services/fdr";
+import { syncGameweekFlagsInBackground } from "@/server/services/live-matchday";
+
+export const revalidate = 300;
+
+type PageProps = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const { locale: raw } = await params;
+  const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  const dictionary = getDictionary(locale);
+
+  return {
+    title: dictionary.metadata.titles.fdr,
+    description: dictionary.metadata.descriptions.fdr,
+    alternates: alternatesFor("/fdr", locale),
+  };
+}
+
+export default async function FdrPage({ params, searchParams }: PageProps) {
+  const { locale: raw } = await params;
+  if (!isLocale(raw)) notFound();
+  const locale = raw;
+
+  const dictionary = getDictionary(locale);
+  const [datasetResult, rawSearch] = await Promise.all([
+    getFdrDataset(),
+    searchParams,
+  ]);
+
+  if (datasetResult.meta.stale) {
+    after(async () => {
+      await syncGameweekFlagsInBackground();
+    });
+  }
+
+  const dataset = datasetResult.data;
+  const unavailable =
+    dataset === null ||
+    datasetResult.meta.source === "none" ||
+    dataset.teams.length === 0 ||
+    dataset.gameweeks.length === 0;
+
+  if (unavailable) {
+    return (
+      <div>
+        <section className="bg-hero-arena border-b border-white/10 text-white">
+          <Container className="py-4 md:py-6">
+            <h1 className="font-heading text-2xl font-extrabold tracking-tight text-white sm:text-3xl md:text-display">
+              {dictionary.fdr.title}
+            </h1>
+          </Container>
+        </section>
+
+        <Container className="py-6 md:py-8">
+          <EmptyState
+            title={dictionary.common.unavailableHeading}
+            description={dictionary.common.unavailableBody}
+          />
+        </Container>
+      </div>
+    );
+  }
+
+  const defaultOpenGwId = resolveUpcomingOpenGameweekId(dataset.gameweeks);
+  const initialQuery = parseFdrQuery(
+    rawSearch,
+    dataset.gameweeks,
+    defaultOpenGwId
+  );
+
+  return (
+    <FdrHub
+      dataset={dataset}
+      initialQuery={initialQuery}
+      defaultOpenGwId={defaultOpenGwId}
+      meta={datasetResult.meta}
+      locale={locale}
+    />
+  );
+}
