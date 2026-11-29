@@ -214,6 +214,38 @@ async function main(): Promise<void> {
     `${baseState.starters[0]?.player.webName}: ${baseState.starters[0]?.gwXpts} xP`
   );
 
+  // Removing a starter forward keeps `+ FWD` in-place on the pitch without moving bench players
+  const starterFwdToSell = baseState.starters.find(
+    (s) => s.player.position.id === 4
+  )!;
+  const sellStarterSim = simulatePlannerHorizon(
+    {
+      ...simDraft,
+      decisions: {
+        [String(testBaseGw)]: {
+          transfers: [{ outId: starterFwdToSell.player.id, inId: 0 }],
+          chip: null,
+          lineup: null,
+        },
+      },
+    },
+    dataset
+  );
+  const sellStarterState = sellStarterSim.get(testBaseGw)!;
+  const hasEmptyFwdOnPitch = sellStarterState.starterSlots.some(
+    (slot) => slot.kind === "empty" && slot.posId === 4
+  );
+  const hasAnyEmptyOnBench = sellStarterState.benchSlots.some(
+    (slot) => slot.kind === "empty"
+  );
+  check(
+    "Selling a starter keeps `+ POS` empty slot in-place on the pitch & all 4 bench players on bench",
+    hasEmptyFwdOnPitch &&
+      !hasAnyEmptyOnBench &&
+      sellStarterState.bench.length === 4 &&
+      sellStarterState.starters.length === 10
+  );
+
   // Same-GW sell + re-buy preserves stored profit
   const profitMember = simDraft.initialSquad[0]!;
   const profitPlayer = dataset.players.find((p) => p.id === profitMember.id)!;

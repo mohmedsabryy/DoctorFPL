@@ -28,12 +28,12 @@ import {
 import type {
   ChipRadarRecommendation,
   PlannerChipAvailability,
+  ResolvedPitchSlot,
   ResolvedPlannerGwState,
   ResolvedSquadPlayer,
 } from "@/lib/planner-types";
 import {
   checkSubstitution,
-  FPL_STARTING_BOUNDS,
   type FplPositionId,
   type SubstitutionBlockReason,
 } from "@/lib/fpl-rules";
@@ -91,6 +91,12 @@ function positionShortLabel(
     case 4:
       return pitchCopy.posFwd;
   }
+}
+
+function slotPositionId(slot: ResolvedPitchSlot): FplPositionId {
+  if (slot.kind === "empty") return slot.posId;
+  const raw = slot.node.player.position.id;
+  return raw === 1 || raw === 2 || raw === 3 || raw === 4 ? raw : 3;
 }
 
 function resolveHaloAlign(colIndex: number, rowLength: number): HaloAlign {
@@ -395,9 +401,9 @@ function PlannerPlayerCard({
             isDimmedTarget && "opacity-45"
           )}
         >
-          {/* Top Armband, New Signing & Availability Flags */}
-          <div className="pointer-events-none absolute inset-x-1 top-1 z-20 flex items-start justify-between">
-            <div className="flex flex-col items-start gap-0.5">
+          {/* Top Armband & Availability Flags */}
+          <div className="pointer-events-none absolute inset-x-0.5 top-0.5 z-20 flex items-start justify-between">
+            <div className="flex items-start">
               {isCaptain ? (
                 <span
                   title={pitchCopy.captainAria}
@@ -419,12 +425,6 @@ function PlannerPlayerCard({
                   className="inline-flex size-4 items-center justify-center rounded-full border border-white/50 bg-navy font-heading text-chip-gw font-extrabold leading-none text-white shadow-xs sm:size-4.5"
                 >
                   {pitchCopy.viceShort}
-                </span>
-              ) : null}
-
-              {node.isTransferredInThisGw ? (
-                <span className="rounded-xs bg-pitch px-1 py-px font-heading text-chip-gw font-extrabold leading-none text-navy-deep shadow-xs">
-                  {plannerCopy.newSigningTag}
                 </span>
               ) : null}
             </div>
@@ -451,7 +451,7 @@ function PlannerPlayerCard({
             ) : null}
           </div>
 
-          {/* Studio Cutout Portrait + Club Crest */}
+          {/* Studio Cutout Portrait + Rounded Micro `NEW` Pill (away from face) + Club Crest */}
           <div className="relative h-[var(--planner-photo-mobile-h)] w-full overflow-hidden pt-0.5 sm:h-[var(--planner-photo-sm-h)] sm:pt-1">
             <PlayerImage
               code={player.code}
@@ -459,6 +459,11 @@ function PlannerPlayerCard({
               size={110}
               className="pitch-portrait-zoom h-full w-full max-w-none bg-transparent object-contain object-top drop-shadow-md"
             />
+            {node.isTransferredInThisGw ? (
+              <span className="pointer-events-none absolute bottom-0.5 start-0.5 z-20 rounded-full bg-pitch px-1.5 py-0.5 font-heading text-[length:var(--text-badge-micro)] font-extrabold leading-none text-navy-deep shadow-xs">
+                {plannerCopy.newSigningTag}
+              </span>
+            ) : null}
             <TeamBadge
               code={player.team.code}
               shortName={player.team.shortName}
@@ -744,7 +749,7 @@ export function PlannerPitch({
   onJumpToGw: (gw: number) => void;
   onAutoPickXi: () => void;
   onStartReplacePlayer: (playerId: number) => void;
-  onAddEmptyPosition: (posId: FplPositionId) => void;
+  onAddEmptyPosition: (posId: FplPositionId, slotToken: number) => void;
   onRemovePlayerToEmpty: (playerId: number) => void;
   onSwapStarterBench: (starterId: number, benchId: number) => boolean;
   onReorderBench: (firstId: number, secondId: number) => void;
@@ -765,76 +770,18 @@ export function PlannerPitch({
   } | null>(null);
   const [showRadar, setShowRadar] = useState(false);
 
-  const rowsByPosition = useMemo(() => {
-    const groups: Record<FplPositionId, ResolvedSquadPlayer[]> = {
+  const starterSlotsByPos = useMemo(() => {
+    const groups: Record<FplPositionId, ResolvedPitchSlot[]> = {
       1: [],
       2: [],
       3: [],
       4: [],
     };
-    for (const s of gwState.starters) {
-      const pos = (
-        s.player.position.id >= 1 && s.player.position.id <= 4
-          ? s.player.position.id
-          : 3
-      ) as FplPositionId;
-      groups[pos].push(s);
+    for (const slot of gwState.starterSlots) {
+      groups[slotPositionId(slot)].push(slot);
     }
     return groups;
-  }, [gwState.starters]);
-
-  const emptyStarterSlotsByPos = useMemo(() => {
-    const counts: Record<FplPositionId, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
-    if (gwState.isCompleteSquad) return counts;
-
-    const targetVisualRow: Record<FplPositionId, number> = {
-      1: 1,
-      2: Math.max(
-        FPL_STARTING_BOUNDS[2].min,
-        Math.min(4, rowsByPosition[2].length + gwState.emptySlotsByPos[2])
-      ),
-      3: Math.max(
-        FPL_STARTING_BOUNDS[3].min,
-        Math.min(4, rowsByPosition[3].length + gwState.emptySlotsByPos[3])
-      ),
-      4: Math.max(
-        FPL_STARTING_BOUNDS[4].min,
-        Math.min(2, rowsByPosition[4].length + gwState.emptySlotsByPos[4])
-      ),
-    };
-
-    for (const pos of [1, 2, 3, 4] as const) {
-      const neededInStarterRow = Math.max(
-        0,
-        Math.min(
-          gwState.emptySlotsByPos[pos],
-          targetVisualRow[pos] - rowsByPosition[pos].length
-        )
-      );
-      counts[pos] = neededInStarterRow;
-    }
-    return counts;
-  }, [gwState.isCompleteSquad, gwState.emptySlotsByPos, rowsByPosition]);
-
-  const emptyBenchSlots = useMemo(() => {
-    if (gwState.isCompleteSquad) return [] as FplPositionId[];
-    const list: FplPositionId[] = [];
-    for (const pos of [1, 2, 3, 4] as const) {
-      const leftover = Math.max(
-        0,
-        gwState.emptySlotsByPos[pos] - emptyStarterSlotsByPos[pos]
-      );
-      for (let i = 0; i < leftover; i += 1) {
-        list.push(pos);
-      }
-    }
-    return list.slice(0, Math.max(0, 4 - gwState.bench.length));
-  }, [
-    gwState.isCompleteSquad,
-    gwState.emptySlotsByPos,
-    emptyStarterSlotsByPos,
-    gwState.bench.length,
-  ]);
+  }, [gwState.starterSlots]);
 
   const starterRuleSlots = useMemo(
     () =>
@@ -959,506 +906,523 @@ export function PlannerPitch({
   }, [gwState.activeChip, gwState.gameweekId, plannerCopy.pitch]);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/15 bg-navy-deep shadow-xl">
-      {/* 1. Single-Row `1x4` FPL Chips Strip */}
-      <div className="border-b border-white/10 bg-navy px-2 py-2 text-white sm:px-3.5">
-        <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
-          {ALL_FPL_CHIPS.map((code) => {
-            const info = gwState.chips[code];
-            const label = chipLabelFor(code, plannerCopy.chips);
-            const isActive = info.status === "active";
-            const canClick =
-              isActive ||
-              info.status === "available" ||
-              info.status === "blocked_other_chip" ||
-              info.status === "used_plan";
+    <div className="space-y-2">
+      {/* Top 4 Labeled Quick Action Buttons ABOVE the Pitch (Icon + Micro Label) */}
+      <div className="grid grid-cols-4 gap-1.5">
+        <button
+          type="button"
+          disabled={!gwState.isCompleteSquad}
+          onClick={() => {
+            setSelected(null);
+            onAutoPickXi();
+          }}
+          className="planner-hud-shell flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:gap-1.5 sm:px-2.5"
+        >
+          <Wand2 aria-hidden="true" className="size-3.5 shrink-0 text-pitch-strong" />
+          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
+            {plannerCopy.actions.quickBestXi}
+          </span>
+        </button>
 
-            const isDisabled = !canClick;
-            const statusText = chipStatusBadgeText(info, plannerCopy.chips);
+        <button
+          type="button"
+          aria-expanded={showRadar}
+          onClick={() => setShowRadar((prev) => !prev)}
+          className={cn(
+            "flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5",
+            showRadar
+              ? "border-navy bg-navy text-pitch"
+              : "planner-hud-shell text-navy hover:bg-muted/60"
+          )}
+        >
+          <Radar
+            aria-hidden="true"
+            className={cn(
+              "size-3.5 shrink-0",
+              showRadar ? "text-pitch" : "text-sky-strong"
+            )}
+          />
+          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
+            {plannerCopy.actions.quickChipRadar}
+          </span>
+        </button>
 
-            return (
-              <button
-                key={code}
-                type="button"
-                disabled={isDisabled}
-                title={`${label.name} · ${statusText}`}
-                aria-pressed={isActive}
-                onClick={() => {
-                  if (info.status === "used_plan" && info.usedInGw) {
-                    onJumpToGw(info.usedInGw);
-                    return;
-                  }
-                  onToggleChip(code);
-                }}
-                className={cn(
-                  "planner-chip-tile flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1 text-start focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:justify-start sm:gap-2 sm:px-2.5 sm:py-1.5",
-                  isActive && "planner-chip-active"
-                )}
-              >
-                <Image
-                  src={getChipImageSrc(code)}
-                  alt=""
-                  width={24}
-                  height={24}
-                  className="size-[var(--planner-chip-img)] shrink-0 rounded-full object-contain"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-heading text-xs font-extrabold leading-none text-white sm:hidden">
-                    {label.short}
-                  </span>
-                  <span className="hidden truncate font-sans text-xs font-extrabold leading-tight text-white sm:block">
-                    {label.name}
-                  </span>
-                  <span
-                    className={cn(
-                      "mt-0.5 block truncate text-chip-gw font-bold leading-none",
-                      isActive
-                        ? "text-pitch"
-                        : info.status === "used_official" ||
-                            info.status === "used_plan"
-                          ? "text-gold"
-                          : "text-white/65"
-                    )}
-                  >
-                    {statusText}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setSelected(null);
+            onOpenMobileMarket();
+          }}
+          className="planner-hud-shell flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
+        >
+          <UserPlus aria-hidden="true" className="size-3.5 shrink-0 text-navy" />
+          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
+            {plannerCopy.actions.quickPlayers}
+          </span>
+        </button>
 
-        {/* Collapsible Smart Chip Window Radar Drawer */}
-        {showRadar ? (
-          <div className="mt-2 rounded-xl border border-pitch/35 bg-navy-deep/95 p-2.5 text-xs">
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-sans font-extrabold text-pitch">
-                  {plannerCopy.chips.radarTitle}
-                </span>
-                <span className="rounded-md border border-white/15 bg-navy-light px-1.5 py-0.5 font-heading text-chip-gw font-extrabold text-sky-bright">
-                  {gwState.half === 1
-                    ? plannerCopy.chips.half1Badge
-                    : plannerCopy.chips.half2Badge}
-                </span>
-              </div>
-              <button
-                type="button"
-                aria-label={dictionary.common.close}
-                onClick={() => setShowRadar(false)}
-                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white"
-              >
-                <X aria-hidden="true" className="size-3.5" />
-              </button>
-            </div>
-
-            {chipRadar.expiringHalf1Chips.length > 0 &&
-            gwState.gameweekId <= FPL_HALF_SEASON_SPLIT_GW ? (
-              <p className="mb-1.5 text-chip-gw font-semibold text-gold">
-                {format(plannerCopy.chips.expiresWarn, {
-                  count: chipRadar.gwsLeftInHalf1,
-                })}
-              </p>
-            ) : null}
-
-            <div className="flex flex-col gap-1.5 text-white/90">
-              {chipRadar.bestBenchBoostGw ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/6 px-2.5 py-1.5">
-                  <span>
-                    {format(plannerCopy.chips.radarBbBest, {
-                      gw: chipRadar.bestBenchBoostGw.gameweekId,
-                      pts: chipRadar.bestBenchBoostGw.benchXpts.toFixed(1),
-                    })}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onJumpToGw(chipRadar.bestBenchBoostGw!.gameweekId);
-                      setShowRadar(false);
-                    }}
-                    className="cursor-pointer rounded-md bg-pitch/20 px-2 py-0.5 text-chip-gw font-extrabold text-pitch hover:bg-pitch/30"
-                  >
-                    {format(plannerCopy.chips.radarApplyBb, {
-                      gw: chipRadar.bestBenchBoostGw.gameweekId,
-                    })}
-                  </button>
-                </div>
-              ) : null}
-
-              {chipRadar.bestTripleCaptainGw ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/6 px-2.5 py-1.5">
-                  <span>
-                    {format(plannerCopy.chips.radarTcBest, {
-                      player: chipRadar.bestTripleCaptainGw.player.webName,
-                      gw: chipRadar.bestTripleCaptainGw.gameweekId,
-                      pts: chipRadar.bestTripleCaptainGw.extraTcGain.toFixed(1),
-                    })}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onJumpToGw(chipRadar.bestTripleCaptainGw!.gameweekId);
-                      setShowRadar(false);
-                    }}
-                    className="cursor-pointer rounded-md bg-pitch/20 px-2 py-0.5 text-chip-gw font-extrabold text-pitch hover:bg-pitch/30"
-                  >
-                    {format(plannerCopy.chips.radarApplyBb, {
-                      gw: chipRadar.bestTripleCaptainGw.gameweekId,
-                    })}
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
+        <button
+          type="button"
+          onClick={() => {
+            setSelected(null);
+            onOpenSmartUpgrades();
+          }}
+          className="flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border border-pitch-strong/30 bg-pitch-soft px-1.5 py-1.5 text-pitch-strong transition-colors hover:bg-pitch-soft/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
+        >
+          <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
+            {plannerCopy.actions.quickUpgrades}
+          </span>
+        </button>
       </div>
 
-      {/* 2. Compact 1-Row Tactical Sub-Bar: Formation + Icon Quick Actions + 3 Lenses */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-white/10 bg-navy-deep px-2 py-1.5 text-white sm:px-3.5">
-        <div className="flex items-center gap-1 sm:gap-1.5">
+      {/* Collapsible Smart Chip Window Radar Card (Directly under Chip Tips button) */}
+      {showRadar ? (
+        <div className="rounded-2xl border border-navy/20 bg-navy p-3 text-xs text-white shadow-md">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-sans font-extrabold text-pitch">
+                {plannerCopy.chips.radarTitle}
+              </span>
+              <span className="rounded-md border border-white/15 bg-navy-light px-1.5 py-0.5 font-heading text-chip-gw font-extrabold text-sky-bright">
+                {gwState.half === 1
+                  ? plannerCopy.chips.half1Badge
+                  : plannerCopy.chips.half2Badge}
+              </span>
+            </div>
+            <button
+              type="button"
+              aria-label={dictionary.common.close}
+              onClick={() => setShowRadar(false)}
+              className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white"
+            >
+              <X aria-hidden="true" className="size-3.5" />
+            </button>
+          </div>
+
+          {chipRadar.expiringHalf1Chips.length > 0 &&
+          gwState.gameweekId <= FPL_HALF_SEASON_SPLIT_GW ? (
+            <p className="mb-1.5 text-chip-gw font-semibold text-gold">
+              {format(plannerCopy.chips.expiresWarn, {
+                count: chipRadar.gwsLeftInHalf1,
+              })}
+            </p>
+          ) : null}
+
+          <div className="flex flex-col gap-1.5 text-white/90">
+            {chipRadar.bestBenchBoostGw ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/8 px-2.5 py-1.5">
+                <span>
+                  {format(plannerCopy.chips.radarBbBest, {
+                    gw: chipRadar.bestBenchBoostGw.gameweekId,
+                    pts: chipRadar.bestBenchBoostGw.benchXpts.toFixed(1),
+                  })}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onJumpToGw(chipRadar.bestBenchBoostGw!.gameweekId);
+                    setShowRadar(false);
+                  }}
+                  className="cursor-pointer rounded-md bg-pitch/20 px-2 py-0.5 text-chip-gw font-extrabold text-pitch hover:bg-pitch/30"
+                >
+                  {format(plannerCopy.chips.radarApplyBb, {
+                    gw: chipRadar.bestBenchBoostGw.gameweekId,
+                  })}
+                </button>
+              </div>
+            ) : null}
+
+            {chipRadar.bestTripleCaptainGw ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/8 px-2.5 py-1.5">
+                <span>
+                  {format(plannerCopy.chips.radarTcBest, {
+                    player: chipRadar.bestTripleCaptainGw.player.webName,
+                    gw: chipRadar.bestTripleCaptainGw.gameweekId,
+                    pts: chipRadar.bestTripleCaptainGw.extraTcGain.toFixed(1),
+                  })}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onJumpToGw(chipRadar.bestTripleCaptainGw!.gameweekId);
+                    setShowRadar(false);
+                  }}
+                  className="cursor-pointer rounded-md bg-pitch/20 px-2 py-0.5 text-chip-gw font-extrabold text-pitch hover:bg-pitch/30"
+                >
+                  {format(plannerCopy.chips.radarApplyBb, {
+                    gw: chipRadar.bestTripleCaptainGw.gameweekId,
+                  })}
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Main Broadcast Stadium Pitch Container */}
+      <div className="overflow-hidden rounded-2xl border border-white/15 bg-navy-deep shadow-xl">
+        {/* 1. Single-Row `1x4` FPL Chips Strip */}
+        <div className="border-b border-white/10 bg-navy px-2 py-2 text-white sm:px-3.5">
+          <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
+            {ALL_FPL_CHIPS.map((code) => {
+              const info = gwState.chips[code];
+              const label = chipLabelFor(code, plannerCopy.chips);
+              const isActive = info.status === "active";
+              const canClick =
+                isActive ||
+                info.status === "available" ||
+                info.status === "blocked_other_chip" ||
+                info.status === "used_plan";
+
+              const isDisabled = !canClick;
+              const statusText = chipStatusBadgeText(info, plannerCopy.chips);
+
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  disabled={isDisabled}
+                  title={`${label.name} · ${statusText}`}
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    if (info.status === "used_plan" && info.usedInGw) {
+                      onJumpToGw(info.usedInGw);
+                      return;
+                    }
+                    onToggleChip(code);
+                  }}
+                  className={cn(
+                    "planner-chip-tile flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1 text-start focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:justify-start sm:gap-2 sm:px-2.5 sm:py-1.5",
+                    isActive && "planner-chip-active"
+                  )}
+                >
+                  <Image
+                    src={getChipImageSrc(code)}
+                    alt=""
+                    width={24}
+                    height={24}
+                    className="size-[var(--planner-chip-img)] shrink-0 rounded-full object-contain"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-heading text-xs font-extrabold leading-none text-white sm:hidden">
+                      {label.short}
+                    </span>
+                    <span className="hidden truncate font-sans text-xs font-extrabold leading-tight text-white sm:block">
+                      {label.name}
+                    </span>
+                    <span
+                      className={cn(
+                        "mt-0.5 block truncate text-chip-gw font-bold leading-none",
+                        isActive
+                          ? "text-pitch"
+                          : info.status === "used_official" ||
+                              info.status === "used_plan"
+                            ? "text-gold"
+                            : "text-white/65"
+                      )}
+                    >
+                      {statusText}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 2. Clean 1-Row Formation & Card Lens Bar */}
+        <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-navy-deep px-2.5 py-1.5 text-white sm:px-3.5">
           <span
             dir="ltr"
-            className="rounded-lg border border-white/15 bg-navy-light px-1.5 py-0.5 font-heading text-chip-gw font-extrabold text-sky-bright sm:px-2 sm:py-1 sm:text-xs"
+            className="rounded-lg border border-white/15 bg-navy-light px-2.5 py-1 font-heading text-xs font-extrabold text-sky-bright"
           >
             {gwState.formationLabel}
           </span>
 
-          {gwState.isCompleteSquad ? (
-            <button
-              type="button"
-              title={plannerCopy.actions.autoPickXi}
-              aria-label={plannerCopy.actions.autoPickXi}
-              onClick={() => {
-                setSelected(null);
-                onAutoPickXi();
-              }}
-              className="inline-flex size-7 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-pitch/40 bg-pitch/15 text-xs font-extrabold text-pitch transition-colors hover:bg-pitch/25 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none sm:size-8 xl:w-auto xl:px-2.5"
-            >
-              <Wand2 aria-hidden="true" className="size-3.5 shrink-0" />
-              <span className="hidden xl:inline">
-                {plannerCopy.actions.autoPickXi}
-              </span>
-            </button>
-          ) : null}
+          <div className="inline-flex shrink-0 rounded-xl border border-white/15 bg-navy p-0.5">
+            {(
+              [
+                { id: "xpts", label: plannerCopy.pitch.lensXpts },
+                { id: "next3", label: plannerCopy.pitch.lensNext3 },
+                { id: "prices", label: plannerCopy.pitch.lensPrices },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={lens === item.id}
+                onClick={() => setLens(item.id)}
+                className={cn(
+                  "cursor-pointer rounded-lg px-2.5 py-1 text-chip-gw font-bold transition-colors sm:px-3 sm:text-chip-name",
+                  lens === item.id
+                    ? "bg-pitch text-navy-deep"
+                    : "text-white/75 hover:text-white"
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
-          <button
-            type="button"
-            title={plannerCopy.chips.radarTrigger}
-            aria-label={plannerCopy.chips.radarTrigger}
-            aria-expanded={showRadar}
-            onClick={() => setShowRadar((prev) => !prev)}
+        {/* Optional Active Chip or Flagged Captain Alert Strip */}
+        {activeChipBanner || gwState.warnings.flaggedCaptain ? (
+          <div className="bg-newsroom-bar flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-1.5 text-xs font-bold text-white sm:px-4">
+            {activeChipBanner ? (
+              <span className="inline-flex items-center gap-1.5 text-pitch">
+                <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
+                <span>{activeChipBanner}</span>
+              </span>
+            ) : null}
+
+            {gwState.warnings.flaggedCaptain ? (
+              <span className="inline-flex items-center gap-1.5 text-gold">
+                <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
+                <span>{plannerCopy.pitch.warnings.flaggedCaptain}</span>
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* 3. Proportional 3D Stadium Turf + In-Place Starting XI + In-Place Bench */}
+        <div
+          onClick={() => {
+            if (selected) setSelected(null);
+          }}
+          className="bg-pitch-stage relative overflow-hidden pt-2 sm:pt-3"
+        >
+          <div className="relative z-10 mx-auto flex w-[var(--planner-top-span)] items-end">
+            <LedAdWing brand={plannerCopy.pitch.adBannerBrand} side="start" />
+            <div className="w-[var(--planner-goal-mobile-w)] shrink-0 sm:w-[var(--pitch-goal-w)]">
+              <StadiumGoalGraphic />
+            </div>
+            <LedAdWing brand={plannerCopy.pitch.adBannerBrand} side="end" />
+          </div>
+
+          <div
             className={cn(
-              "inline-flex size-7 cursor-pointer items-center justify-center gap-1.5 rounded-lg border text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none sm:size-8 xl:w-auto xl:px-2.5",
-              showRadar
-                ? "border-pitch bg-pitch text-navy-deep"
-                : "border-white/20 bg-white/8 text-white/90 hover:bg-white/14"
+              "relative px-1 pb-7 pt-1.5 sm:px-3 sm:pb-10 sm:pt-2.5",
+              selected?.zone === "starter" ? "z-30" : "z-10"
             )}
           >
-            <Radar aria-hidden="true" className="size-3.5 shrink-0" />
-            <span className="hidden xl:inline">
-              {plannerCopy.chips.radarTrigger}
-            </span>
-          </button>
+            <PerspectivePitchSvg />
 
-          {/* Mobile Quick Market & Smart Upgrades Icon Triggers (`< lg`) */}
-          <button
-            type="button"
-            title={plannerCopy.actions.openMarketMobile}
-            aria-label={plannerCopy.actions.openMarketMobile}
-            onClick={() => {
-              setSelected(null);
-              onOpenMobileMarket();
-            }}
-            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/18 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none sm:size-8 lg:hidden"
-          >
-            <UserPlus aria-hidden="true" className="size-3.5 text-pitch" />
-          </button>
+            <div className="relative z-10 flex flex-col gap-1.5 sm:gap-2.5">
+              {([1, 2, 3, 4] as const).map((posId) => {
+                const rowSlots = starterSlotsByPos[posId];
+                if (rowSlots.length === 0) return null;
 
-          <button
-            type="button"
-            title={plannerCopy.actions.smartUpgradesMobile}
-            aria-label={plannerCopy.actions.smartUpgradesMobile}
-            onClick={() => {
-              setSelected(null);
-              onOpenSmartUpgrades();
-            }}
-            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-sky-bright/35 bg-sky-bright/15 text-sky-bright transition-colors hover:bg-sky-bright/25 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none sm:size-8 lg:hidden"
-          >
-            <Sparkles aria-hidden="true" className="size-3.5" />
-          </button>
-        </div>
+                const capMult: 1 | 2 | 3 =
+                  gwState.activeChip === "3xc" ? 3 : 2;
+                const rowHasSelected =
+                  selected?.zone === "starter" &&
+                  rowSlots.some(
+                    (s) => s.kind === "player" && s.node.player.id === selected.id
+                  );
 
-        <div className="inline-flex shrink-0 rounded-xl border border-white/15 bg-navy p-0.5">
-          {(
-            [
-              { id: "xpts", label: plannerCopy.pitch.lensXpts },
-              { id: "next3", label: plannerCopy.pitch.lensNext3 },
-              { id: "prices", label: plannerCopy.pitch.lensPrices },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={lens === item.id}
-              onClick={() => setLens(item.id)}
-              className={cn(
-                "cursor-pointer rounded-lg px-1.5 py-1 text-chip-gw font-bold transition-colors sm:px-2.5 sm:text-chip-name",
-                lens === item.id
-                  ? "bg-pitch text-navy-deep"
-                  : "text-white/75 hover:text-white"
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
+                return (
+                  <div
+                    key={posId}
+                    className={cn(
+                      "relative flex w-full items-start justify-center gap-1 px-0.5 sm:gap-2.5 sm:px-2",
+                      rowHasSelected ? "z-30" : "z-10"
+                    )}
+                  >
+                    {rowSlots.map((slot, colIdx) => {
+                      if (slot.kind === "empty") {
+                        return (
+                          <EmptyPitchSlotCard
+                            key={`empty-starter-${slot.token}`}
+                            posId={slot.posId}
+                            label={format(plannerCopy.pitch.emptySlotLabel, {
+                              pos: positionShortLabel(slot.posId, pitchCopy),
+                            })}
+                            onClick={() => {
+                              setSelected(null);
+                              onAddEmptyPosition(slot.posId, slot.token);
+                            }}
+                          />
+                        );
+                      }
 
-      {/* Optional Active Chip or Flagged Captain Alert Strip */}
-      {activeChipBanner || gwState.warnings.flaggedCaptain ? (
-        <div className="bg-newsroom-bar flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-1.5 text-xs font-bold text-white sm:px-4">
-          {activeChipBanner ? (
-            <span className="inline-flex items-center gap-1.5 text-pitch">
-              <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
-              <span>{activeChipBanner}</span>
-            </span>
-          ) : null}
+                      const node = slot.node;
+                      const id = node.player.id;
+                      const legalSub = isLegalSubTarget(id, "starter");
+                      const dimmed = Boolean(
+                        selected &&
+                          selected.zone === "bench" &&
+                          gwState.isCompleteSquad &&
+                          !legalSub
+                      );
 
-          {gwState.warnings.flaggedCaptain ? (
-            <span className="inline-flex items-center gap-1.5 text-gold">
-              <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
-              <span>{plannerCopy.pitch.warnings.flaggedCaptain}</span>
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-
-      {/* 3. Proportional 3D Stadium Turf + Starting XI + Frosted Bench */}
-      <div
-        onClick={() => {
-          if (selected) setSelected(null);
-        }}
-        className="bg-pitch-stage relative overflow-hidden pt-2 sm:pt-3"
-      >
-        <div className="relative z-10 mx-auto flex w-[var(--planner-top-span)] items-end">
-          <LedAdWing brand={plannerCopy.pitch.adBannerBrand} side="start" />
-          <div className="w-[var(--planner-goal-mobile-w)] shrink-0 sm:w-[var(--pitch-goal-w)]">
-            <StadiumGoalGraphic />
+                      return (
+                        <PlannerPlayerCard
+                          key={id}
+                          node={node}
+                          lens={lens}
+                          isCaptain={gwState.captainId === id}
+                          isViceCaptain={gwState.viceCaptainId === id}
+                          captainMultiplier={
+                            gwState.captainId === id ? capMult : 1
+                          }
+                          isSelected={
+                            selected?.zone === "starter" && selected.id === id
+                          }
+                          isReplacingOut={replacingPlayerId === id}
+                          isLegalSubTarget={legalSub}
+                          isDimmedTarget={dimmed}
+                          haloBelow={posId === 1}
+                          haloAlign={resolveHaloAlign(colIdx, rowSlots.length)}
+                          dictionary={dictionary}
+                          onClick={() => handleCardClick(node, "starter")}
+                          onRemove={() => {
+                            onRemovePlayerToEmpty(id);
+                            setSelected(null);
+                          }}
+                          onReplace={() => {
+                            onStartReplacePlayer(id);
+                            setSelected(null);
+                          }}
+                          onMakeCaptain={() => {
+                            onMakeCaptain(id);
+                            setSelected(null);
+                          }}
+                          onMakeVice={() => {
+                            onMakeViceCaptain(id);
+                            setSelected(null);
+                          }}
+                          onOpenDossier={() => {
+                            onOpenPlayerDossier(id);
+                            setSelected(null);
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <LedAdWing brand={plannerCopy.pitch.adBannerBrand} side="end" />
-        </div>
 
-        <div
-          className={cn(
-            "relative px-1 pb-7 pt-1.5 sm:px-3 sm:pb-10 sm:pt-2.5",
-            selected?.zone === "starter" ? "z-30" : "z-10"
-          )}
-        >
-          <PerspectivePitchSvg />
+          {/* Frosted Substitutes Bench (Preserves Exact Slot Positions 0..3) */}
+          <div
+            className={cn(
+              "bg-pitch-bench-tray relative mx-1.5 -mt-5 mb-2 rounded-2xl px-1.5 py-2 text-white sm:mx-5 sm:-mt-6 sm:mb-2.5 sm:px-4 sm:py-2.5",
+              selected?.zone === "bench" ? "z-30" : "z-10",
+              gwState.activeChip === "bboost" && "planner-bench-boost-tray"
+            )}
+          >
+            <div className="grid grid-cols-4 items-start gap-1 sm:flex sm:justify-center sm:gap-3.5">
+              {gwState.benchSlots.map((slot, index) => {
+                const posId = slotPositionId(slot);
+                const slotLabel =
+                  index === 0
+                    ? pitchCopy.benchGk
+                    : format(pitchCopy.benchSlotOrdered, {
+                        order: index,
+                        pos: positionShortLabel(posId, pitchCopy),
+                      });
 
-          <div className="relative z-10 flex flex-col gap-1.5 sm:gap-2.5">
-            {([1, 2, 3, 4] as const).map((posId) => {
-              const rowPlayers = rowsByPosition[posId];
-              const emptyCount = emptyStarterSlotsByPos[posId];
-              const totalRowItems = rowPlayers.length + emptyCount;
-              if (totalRowItems === 0) return null;
-
-              const capMult: 1 | 2 | 3 =
-                gwState.activeChip === "3xc" ? 3 : 2;
-              const rowHasSelected =
-                selected?.zone === "starter" &&
-                rowPlayers.some((p) => p.player.id === selected.id);
-
-              return (
-                <div
-                  key={posId}
-                  className={cn(
-                    "relative flex w-full items-start justify-center gap-1 px-0.5 sm:gap-2.5 sm:px-2",
-                    rowHasSelected ? "z-30" : "z-10"
-                  )}
-                >
-                  {rowPlayers.map((node, colIdx) => {
-                    const id = node.player.id;
-                    const legalSub = isLegalSubTarget(id, "starter");
-                    const dimmed = Boolean(
-                      selected &&
-                        selected.zone === "bench" &&
-                        gwState.isCompleteSquad &&
-                        !legalSub
-                    );
-
-                    return (
-                      <PlannerPlayerCard
-                        key={id}
-                        node={node}
-                        lens={lens}
-                        isCaptain={gwState.captainId === id}
-                        isViceCaptain={gwState.viceCaptainId === id}
-                        captainMultiplier={
-                          gwState.captainId === id ? capMult : 1
-                        }
-                        isSelected={
-                          selected?.zone === "starter" && selected.id === id
-                        }
-                        isReplacingOut={replacingPlayerId === id}
-                        isLegalSubTarget={legalSub}
-                        isDimmedTarget={dimmed}
-                        haloBelow={posId === 1}
-                        haloAlign={resolveHaloAlign(colIdx, totalRowItems)}
-                        dictionary={dictionary}
-                        onClick={() => handleCardClick(node, "starter")}
-                        onRemove={() => {
-                          onRemovePlayerToEmpty(id);
+                if (slot.kind === "empty") {
+                  return (
+                    <div
+                      key={`empty-bench-${slot.token}`}
+                      className="flex min-w-0 flex-col items-center gap-0.5"
+                    >
+                      <span className="font-heading text-chip-gw font-extrabold tracking-wide text-white/75 sm:text-xs">
+                        {slotLabel}
+                      </span>
+                      <EmptyPitchSlotCard
+                        posId={slot.posId}
+                        inBench
+                        label={format(plannerCopy.pitch.emptySlotLabel, {
+                          pos: positionShortLabel(slot.posId, pitchCopy),
+                        })}
+                        onClick={() => {
                           setSelected(null);
-                        }}
-                        onReplace={() => {
-                          onStartReplacePlayer(id);
-                          setSelected(null);
-                        }}
-                        onMakeCaptain={() => {
-                          onMakeCaptain(id);
-                          setSelected(null);
-                        }}
-                        onMakeVice={() => {
-                          onMakeViceCaptain(id);
-                          setSelected(null);
-                        }}
-                        onOpenDossier={() => {
-                          onOpenPlayerDossier(id);
-                          setSelected(null);
+                          onAddEmptyPosition(slot.posId, slot.token);
                         }}
                       />
-                    );
-                  })}
+                    </div>
+                  );
+                }
 
-                  {Array.from({ length: emptyCount }).map((_, idx) => (
-                    <EmptyPitchSlotCard
-                      key={`empty-${posId}-${idx}`}
-                      posId={posId}
-                      label={format(plannerCopy.pitch.emptySlotLabel, {
-                        pos: positionShortLabel(posId, pitchCopy),
-                      })}
-                      onClick={() => {
+                const node = slot.node;
+                const id = node.player.id;
+                const legal = isLegalSubTarget(id, "bench");
+                const dimmed = Boolean(
+                  selected &&
+                    selected.zone === "starter" &&
+                    gwState.isCompleteSquad &&
+                    !legal
+                );
+                const prevBenchSlot = index > 1 ? gwState.benchSlots[index - 1] : null;
+                const nextBenchSlot =
+                  index >= 1 && index < gwState.benchSlots.length - 1
+                    ? gwState.benchSlots[index + 1]
+                    : null;
+
+                return (
+                  <div
+                    key={id}
+                    className={cn(
+                      "relative flex min-w-0 flex-col items-center gap-0.5",
+                      selected?.zone === "bench" && selected.id === id && "z-30"
+                    )}
+                  >
+                    <span className="font-heading text-chip-gw font-extrabold tracking-wide text-white/90 sm:text-xs">
+                      {slotLabel}
+                    </span>
+                    <PlannerPlayerCard
+                      node={node}
+                      lens={lens}
+                      isCaptain={gwState.captainId === id}
+                      isViceCaptain={gwState.viceCaptainId === id}
+                      captainMultiplier={1}
+                      isSelected={
+                        selected?.zone === "bench" && selected.id === id
+                      }
+                      isReplacingOut={replacingPlayerId === id}
+                      isLegalSubTarget={legal}
+                      isDimmedTarget={dimmed}
+                      inBenchGrid
+                      haloBelow={false}
+                      haloAlign={resolveHaloAlign(
+                        index,
+                        gwState.benchSlots.length
+                      )}
+                      canMoveBenchStart={prevBenchSlot?.kind === "player"}
+                      canMoveBenchEnd={nextBenchSlot?.kind === "player"}
+                      dictionary={dictionary}
+                      onClick={() => handleCardClick(node, "bench")}
+                      onRemove={() => {
+                        onRemovePlayerToEmpty(id);
                         setSelected(null);
-                        onAddEmptyPosition(posId);
+                      }}
+                      onReplace={() => {
+                        onStartReplacePlayer(id);
+                        setSelected(null);
+                      }}
+                      onMoveBenchStart={() => {
+                        if (prevBenchSlot?.kind === "player") {
+                          onReorderBench(id, prevBenchSlot.node.player.id);
+                        }
+                      }}
+                      onMoveBenchEnd={() => {
+                        if (nextBenchSlot?.kind === "player") {
+                          onReorderBench(id, nextBenchSlot.node.player.id);
+                        }
+                      }}
+                      onOpenDossier={() => {
+                        onOpenPlayerDossier(id);
+                        setSelected(null);
                       }}
                     />
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Frosted Substitutes Bench (Zero Bottom Action Panel — Direct On-Card Halo Instead) */}
-        <div
-          className={cn(
-            "bg-pitch-bench-tray relative mx-1.5 -mt-5 mb-2 rounded-2xl px-1.5 py-2 text-white sm:mx-5 sm:-mt-6 sm:mb-2.5 sm:px-4 sm:py-2.5",
-            selected?.zone === "bench" ? "z-30" : "z-10",
-            gwState.activeChip === "bboost" && "planner-bench-boost-tray"
-          )}
-        >
-          <div className="grid grid-cols-4 items-start gap-1 sm:flex sm:justify-center sm:gap-3.5">
-            {gwState.bench.map((node, index) => {
-              const id = node.player.id;
-              const posId = (node.player.position.id as FplPositionId) || 3;
-              const slotLabel =
-                index === 0
-                  ? pitchCopy.benchGk
-                  : format(pitchCopy.benchSlotOrdered, {
-                      order: index,
-                      pos: positionShortLabel(posId, pitchCopy),
-                    });
-
-              const legal = isLegalSubTarget(id, "bench");
-              const dimmed = Boolean(
-                selected &&
-                  selected.zone === "starter" &&
-                  gwState.isCompleteSquad &&
-                  !legal
-              );
-              const totalBenchCols = gwState.bench.length + emptyBenchSlots.length;
-
-              return (
-                <div
-                  key={id}
-                  className={cn(
-                    "relative flex min-w-0 flex-col items-center gap-0.5",
-                    selected?.zone === "bench" && selected.id === id && "z-30"
-                  )}
-                >
-                  <span className="font-heading text-chip-gw font-extrabold tracking-wide text-white/90 sm:text-xs">
-                    {slotLabel}
-                  </span>
-                  <PlannerPlayerCard
-                    node={node}
-                    lens={lens}
-                    isCaptain={gwState.captainId === id}
-                    isViceCaptain={gwState.viceCaptainId === id}
-                    captainMultiplier={1}
-                    isSelected={
-                      selected?.zone === "bench" && selected.id === id
-                    }
-                    isReplacingOut={replacingPlayerId === id}
-                    isLegalSubTarget={legal}
-                    isDimmedTarget={dimmed}
-                    inBenchGrid
-                    haloBelow={false}
-                    haloAlign={resolveHaloAlign(index, totalBenchCols)}
-                    canMoveBenchStart={index > 1}
-                    canMoveBenchEnd={index >= 1 && index < gwState.bench.length - 1}
-                    dictionary={dictionary}
-                    onClick={() => handleCardClick(node, "bench")}
-                    onRemove={() => {
-                      onRemovePlayerToEmpty(id);
-                      setSelected(null);
-                    }}
-                    onReplace={() => {
-                      onStartReplacePlayer(id);
-                      setSelected(null);
-                    }}
-                    onMoveBenchStart={() => {
-                      const prevBench = gwState.bench[index - 1];
-                      if (prevBench) {
-                        onReorderBench(id, prevBench.player.id);
-                      }
-                    }}
-                    onMoveBenchEnd={() => {
-                      const nextBench = gwState.bench[index + 1];
-                      if (nextBench) {
-                        onReorderBench(id, nextBench.player.id);
-                      }
-                    }}
-                    onOpenDossier={() => {
-                      onOpenPlayerDossier(id);
-                      setSelected(null);
-                    }}
-                  />
-                </div>
-              );
-            })}
-
-            {emptyBenchSlots.map((posId, idx) => (
-              <div
-                key={`empty-bench-${posId}-${idx}`}
-                className="flex min-w-0 flex-col items-center gap-0.5"
-              >
-                <span className="font-heading text-chip-gw font-extrabold tracking-wide text-white/75 sm:text-xs">
-                  {positionShortLabel(posId, pitchCopy)}
-                </span>
-                <EmptyPitchSlotCard
-                  posId={posId}
-                  inBench
-                  label={format(plannerCopy.pitch.emptySlotLabel, {
-                    pos: positionShortLabel(posId, pitchCopy),
-                  })}
-                  onClick={() => {
-                    setSelected(null);
-                    onAddEmptyPosition(posId);
-                  }}
-                />
-              </div>
-            ))}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>

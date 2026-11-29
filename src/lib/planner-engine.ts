@@ -26,6 +26,7 @@ import type {
   PlannerSquadMember,
   PlannerTransferMove,
   ResolvedGwTransferPair,
+  ResolvedPitchSlot,
   ResolvedPlannerGwState,
   ResolvedSquadPlayer,
   SmartTransferSuggestion,
@@ -75,6 +76,48 @@ function toPosId(raw: number): FplPositionId {
   if (raw === 1 || raw === 2 || raw === 3 || raw === 4) return raw;
   return 3;
 }
+
+export function makeEmptySlotToken(posId: FplPositionId, index: number): number {
+  return -(posId * 100 + clampInt(index, 1, 99));
+}
+
+export function isEmptySlotToken(id: number): boolean {
+  return Number.isInteger(id) && id <= -101 && id >= -499;
+}
+
+export function emptySlotPosFromToken(id: number): FplPositionId {
+  return toPosId(Math.trunc(Math.abs(id) / 100));
+}
+
+export function allocateNextEmptySlotToken(
+  posId: FplPositionId,
+  usedTokens: ReadonlySet<number>
+): number {
+  for (let seq = 1; seq <= 20; seq += 1) {
+    const candidate = makeEmptySlotToken(posId, seq);
+    if (!usedTokens.has(candidate)) return candidate;
+  }
+  return makeEmptySlotToken(posId, 21);
+}
+
+const DEFAULT_EMPTY_SCRATCH_LINEUP: PlannerLineupPlan = {
+  starterIds: [
+    -101,
+    -201,
+    -202,
+    -203,
+    -204,
+    -301,
+    -302,
+    -303,
+    -304,
+    -401,
+    -402,
+  ],
+  benchIds: [-102, -205, -305, -403],
+  captainId: null,
+  viceCaptainId: null,
+};
 
 export function chipHalfForGw(gameweekId: number): PlannerChipHalf {
   return gameweekId <= FPL_HALF_SEASON_SPLIT_GW ? 1 : 2;
@@ -301,8 +344,8 @@ export function reconcileLineupForSquad(
 
   if (validPlayers.length === 0) {
     return {
-      starterIds: [],
-      benchIds: [],
+      starterIds: [...DEFAULT_EMPTY_SCRATCH_LINEUP.starterIds],
+      benchIds: [...DEFAULT_EMPTY_SCRATCH_LINEUP.benchIds],
       captainId: null,
       viceCaptainId: null,
     };
@@ -311,44 +354,143 @@ export function reconcileLineupForSquad(
   const squadSet = new Set(validPlayers.map((p) => p.id));
 
   if (validPlayers.length < FPL_SQUAD_SIZE) {
-    // Partial squad while building from scratch: fill legal starter bounds first, excess to bench
-    const posCounts: Record<FplPositionId, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    // Partial squad (1..14 players): preserve exact starter/bench positions and keep `+ POS` empty tokens in-place!
+    const realPosCounts: Record<FplPositionId, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    for (const p of validPlayers) {
+      realPosCounts[toPosId(p.position.id)] += 1;
+    }
+    const emptyNeededByPos: Record<FplPositionId, number> = {
+      1: Math.max(0, FPL_SQUAD_QUOTA[1] - realPosCounts[1]),
+      2: Math.max(0, FPL_SQUAD_QUOTA[2] - realPosCounts[2]),
+      3: Math.max(0, FPL_SQUAD_QUOTA[3] - realPosCounts[3]),
+      4: Math.max(0, FPL_SQUAD_QUOTA[4] - realPosCounts[4]),
+    };
+    const emptyUsedByPos: Record<FplPositionId, number> = {
+      1: 0,
+      2: 0,
+      3: 0,
+      4: 0,
+    };
+
+    const usedTokens = new Set<number>();
+    const seenReal = new Set<number>();
     const starterIds: number[] = [];
     const benchIds: number[] = [];
 
-    const ordered = [
-      ...(preferred?.starterIds ?? []),
-      ...(preferred?.benchIds ?? []),
-      ...validPlayers.map((p) => p.id),
-    ];
-    const seen = new Set<number>();
+    const slotPos = (id: number): FplPositionId =>
+      id > 0 ? toPosId(playerMap.get(id)!.position.id) : emptySlotPosFromToken(id);
 
-    for (const id of ordered) {
-      if (seen.has(id) || !squadSet.has(id)) continue;
-      seen.add(id);
-      const p = playerMap.get(id)!;
+    const processPreferredList = (
+      source: ReadonlyArray<number>,
+      target: number[],
+      maxCap: number
+    ) => {
+      for (const id of source) {
+        if (target.length >= maxCap) break;
+        if (id > 0) {
+          if (squadSet.has(id) && !seenReal.has(id)) {
+            seenReal.add(id);
+            target.push(id);
+          } else if (!squadSet.has(id) && playerMap.has(id)) {
+            const removedPos = toPosId(playerMap.get(id)!.position.id);
+            if (emptyUsedByPos[removedPos] < emptyNeededByPos[removedPos]) {
+              const tok = allocateNextEmptySlotToken(removedPos, usedTokens);
+              usedTokens.add(tok);
+              emptyUsedByPos[removedPos] += 1;
+              target.push(tok);
+            }
+          }
+        } else if (isEmptySlotToken(id) && !usedTokens.has(id)) {
+          const pos = emptySlotPosFromToken(id);
+          if (emptyUsedByPos[pos] < emptyNeededByPos[pos]) {
+            usedTokens.add(id);
+            emptyUsedByPos[pos] += 1;
+            target.push(id);
+          }
+        }
+      }
+    };
+
+    if (preferred) {
+      processPreferredList(preferred.starterIds, starterIds, FPL_STARTING_SIZE);
+      processPreferredList(preferred.benchIds, benchIds, 4);
+    }
+
+    // Place any unplaced real squad members into matching empty tokens first, else append
+    for (const p of validPlayers) {
+      if (seenReal.has(p.id)) continue;
+      seenReal.add(p.id);
       const pos = toPosId(p.position.id);
+
+      const sEmptyIdx = starterIds.findIndex(
+        (id) => isEmptySlotToken(id) && emptySlotPosFromToken(id) === pos
+      );
+      if (sEmptyIdx !== -1) {
+        starterIds[sEmptyIdx] = p.id;
+        emptyUsedByPos[pos] = Math.max(0, emptyUsedByPos[pos] - 1);
+        continue;
+      }
+
+      const bEmptyIdx = benchIds.findIndex(
+        (id) => isEmptySlotToken(id) && emptySlotPosFromToken(id) === pos
+      );
+      if (bEmptyIdx !== -1) {
+        benchIds[bEmptyIdx] = p.id;
+        emptyUsedByPos[pos] = Math.max(0, emptyUsedByPos[pos] - 1);
+        continue;
+      }
+
+      const starterPosCount = starterIds.filter((id) => slotPos(id) === pos).length;
       if (
         starterIds.length < FPL_STARTING_SIZE &&
-        posCounts[pos] < FPL_STARTING_BOUNDS[pos].max
+        starterPosCount < FPL_STARTING_BOUNDS[pos].max
       ) {
-        starterIds.push(id);
-        posCounts[pos] += 1;
+        starterIds.push(p.id);
       } else {
-        benchIds.push(id);
+        benchIds.push(p.id);
       }
     }
 
+    // Top up any remaining empty quota tokens so `starterIds.length + benchIds.length === 15`
+    for (const pos of [1, 2, 3, 4] as const) {
+      while (emptyUsedByPos[pos] < emptyNeededByPos[pos]) {
+        const tok = allocateNextEmptySlotToken(pos, usedTokens);
+        usedTokens.add(tok);
+        emptyUsedByPos[pos] += 1;
+
+        const starterPosCount = starterIds.filter((id) => slotPos(id) === pos).length;
+        if (
+          starterIds.length < FPL_STARTING_SIZE &&
+          starterPosCount < FPL_STARTING_BOUNDS[pos].max
+        ) {
+          starterIds.push(tok);
+        } else {
+          benchIds.push(tok);
+        }
+      }
+    }
+
+    // Ensure goalkeeper slot sits at bench index 0 if present on bench
+    const benchGkIdx = benchIds.findIndex((id) => slotPos(id) === 1);
+    if (benchGkIdx > 0) {
+      const [gkSlot] = benchIds.splice(benchGkIdx, 1);
+      benchIds.unshift(gkSlot!);
+    }
+
+    // Stable sort starters by position group (1..4) so within-row column order stays untouched
+    starterIds.sort((a, b) => slotPos(a) - slotPos(b));
+
+    const realStarters = starterIds.filter((id) => id > 0);
     const cap =
-      preferred?.captainId && starterIds.includes(preferred.captainId)
+      preferred?.captainId && realStarters.includes(preferred.captainId)
         ? preferred.captainId
-        : (starterIds[0] ?? null);
+        : (realStarters[0] ?? null);
     const vice =
       preferred?.viceCaptainId &&
       preferred.viceCaptainId !== cap &&
-      starterIds.includes(preferred.viceCaptainId)
+      realStarters.includes(preferred.viceCaptainId)
         ? preferred.viceCaptainId
-        : (starterIds.find((id) => id !== cap) ?? null);
+        : (realStarters.find((id) => id !== cap) ?? null);
 
     return {
       starterIds,
@@ -699,8 +841,8 @@ export function buildEmptyScratchDraft(baseGw: number): PlannerDraftPayload {
     ftOverride: null,
     initialSquad: [],
     initialLineup: {
-      starterIds: [],
-      benchIds: [],
+      starterIds: [...DEFAULT_EMPTY_SCRATCH_LINEUP.starterIds],
+      benchIds: [...DEFAULT_EMPTY_SCRATCH_LINEUP.benchIds],
       captainId: null,
       viceCaptainId: null,
     },
@@ -711,27 +853,54 @@ export function buildEmptyScratchDraft(baseGw: number): PlannerDraftPayload {
 
 function mapLineupThroughMoves(
   baseLineup: PlannerLineupPlan,
-  moves: ReadonlyArray<PlannerTransferMove>
+  moves: ReadonlyArray<PlannerTransferMove>,
+  playerMap: ReadonlyMap<number, PlannerPlayer>
 ): PlannerLineupPlan {
   let starterIds = [...baseLineup.starterIds];
   let benchIds = [...baseLineup.benchIds];
   let captainId = baseLineup.captainId;
   let viceCaptainId = baseLineup.viceCaptainId;
 
+  const usedTokens = new Set<number>(
+    [...starterIds, ...benchIds].filter((id) => isEmptySlotToken(id))
+  );
+
   for (const move of moves) {
     if (move.outId > 0 && move.inId > 0) {
-      starterIds = starterIds.map((id) => (id === move.outId ? move.inId : id));
-      benchIds = benchIds.map((id) => (id === move.outId ? move.inId : id));
+      if (!starterIds.includes(move.inId) && !benchIds.includes(move.inId)) {
+        starterIds = starterIds.map((id) =>
+          id === move.outId ? move.inId : id
+        );
+        benchIds = benchIds.map((id) => (id === move.outId ? move.inId : id));
+      }
       if (captainId === move.outId) captainId = move.inId;
       if (viceCaptainId === move.outId) viceCaptainId = move.inId;
     } else if (move.outId > 0 && move.inId === 0) {
-      starterIds = starterIds.filter((id) => id !== move.outId);
-      benchIds = benchIds.filter((id) => id !== move.outId);
+      const outPos = toPosId(playerMap.get(move.outId)?.position.id ?? 3);
+      const token = allocateNextEmptySlotToken(outPos, usedTokens);
+      usedTokens.add(token);
+      starterIds = starterIds.map((id) => (id === move.outId ? token : id));
+      benchIds = benchIds.map((id) => (id === move.outId ? token : id));
       if (captainId === move.outId) captainId = null;
       if (viceCaptainId === move.outId) viceCaptainId = null;
     } else if (move.outId === 0 && move.inId > 0) {
       if (!starterIds.includes(move.inId) && !benchIds.includes(move.inId)) {
-        starterIds.push(move.inId);
+        const inPos = toPosId(playerMap.get(move.inId)?.position.id ?? 3);
+        const sEmptyIdx = starterIds.findIndex(
+          (id) => isEmptySlotToken(id) && emptySlotPosFromToken(id) === inPos
+        );
+        if (sEmptyIdx !== -1) {
+          starterIds[sEmptyIdx] = move.inId;
+        } else {
+          const bEmptyIdx = benchIds.findIndex(
+            (id) => isEmptySlotToken(id) && emptySlotPosFromToken(id) === inPos
+          );
+          if (bEmptyIdx !== -1) {
+            benchIds[bEmptyIdx] = move.inId;
+          } else {
+            starterIds.push(move.inId);
+          }
+        }
       }
     }
   }
@@ -990,9 +1159,11 @@ export function simulatePlannerHorizon(
       }
     }
 
-    const mappedLineup = decision.lineup
-      ? decision.lineup
-      : mapLineupThroughMoves(preGwLineup, appliedMoves);
+    const mappedLineup = mapLineupThroughMoves(
+      decision.lineup ?? preGwLineup,
+      appliedMoves,
+      playerMap
+    );
     const resolvedLineup = reconcileLineupForSquad(
       currentSquad,
       mappedLineup,
@@ -1024,15 +1195,42 @@ export function simulatePlannerHorizon(
     };
 
     const memberById = new Map(currentSquad.map((m) => [m.id, m]));
-    const squadResolved = currentSquad.map(resolvePlayerNode);
-    const startersResolved = resolvedLineup.starterIds
-      .map((id) => memberById.get(id))
-      .filter((m): m is PlannerSquadMember => m !== undefined)
-      .map(resolvePlayerNode);
-    const benchResolved = resolvedLineup.benchIds
-      .map((id) => memberById.get(id))
-      .filter((m): m is PlannerSquadMember => m !== undefined)
-      .map(resolvePlayerNode);
+    const resolvedById = new Map(
+      currentSquad.map((m) => [m.id, resolvePlayerNode(m)])
+    );
+    const squadResolved = Array.from(resolvedById.values());
+
+    const toPitchSlot = (id: number): ResolvedPitchSlot | null => {
+      if (id > 0) {
+        const node = resolvedById.get(id);
+        return node ? { kind: "player", node } : null;
+      }
+      if (isEmptySlotToken(id)) {
+        return { kind: "empty", token: id, posId: emptySlotPosFromToken(id) };
+      }
+      return null;
+    };
+
+    const starterSlots = resolvedLineup.starterIds
+      .map(toPitchSlot)
+      .filter((s): s is ResolvedPitchSlot => s !== null);
+    const benchSlots = resolvedLineup.benchIds
+      .map(toPitchSlot)
+      .filter((s): s is ResolvedPitchSlot => s !== null);
+
+    const startersResolved = starterSlots
+      .filter(
+        (s): s is Extract<ResolvedPitchSlot, { kind: "player" }> =>
+          s.kind === "player"
+      )
+      .map((s) => s.node);
+    const benchResolved = benchSlots
+      .filter(
+        (s): s is Extract<ResolvedPitchSlot, { kind: "player" }> =>
+          s.kind === "player"
+      )
+      .map((s) => s.node);
+    void memberById;
 
     const posCounts = countPositions(
       squadResolved.map((item) => ({
@@ -1154,6 +1352,11 @@ export function simulatePlannerHorizon(
       capNode && (capNode.isFlaggedOut || capNode.gwFixtures.length === 0)
     );
 
+    const starterPosCounts = countPositions(
+      startersResolved.map((s) => ({
+        positionId: toPosId(s.player.position.id),
+      }))
+    );
     const formationLabel =
       startersResolved.length === FPL_STARTING_SIZE
         ? getFormationLabel(
@@ -1161,7 +1364,7 @@ export function simulatePlannerHorizon(
               positionId: toPosId(s.player.position.id),
             }))
           )
-        : `${posCounts[2]}-${posCounts[3]}-${posCounts[4]}`;
+        : `${starterPosCounts[2]}-${starterPosCounts[3]}-${starterPosCounts[4]}`;
 
     results.set(gw, {
       gameweekId: gw,
@@ -1170,6 +1373,8 @@ export function simulatePlannerHorizon(
       squad: squadResolved,
       starters: startersResolved,
       bench: benchResolved,
+      starterSlots,
+      benchSlots,
       emptySlotsByPos,
       captainId: resolvedLineup.captainId,
       viceCaptainId: resolvedLineup.viceCaptainId,
@@ -1413,12 +1618,14 @@ export function swapStarterAndBenchInLineup(
   const verdict = checkSubstitution(starterSlots, benchSlots, starterId, benchId);
   if (!verdict.allowed) return null;
 
-  const nextStarters = gwState.starters.map((s) =>
-    s.player.id === starterId ? benchId : s.player.id
-  );
-  const nextBench = gwState.bench.map((b) =>
-    b.player.id === benchId ? starterId : b.player.id
-  );
+  const nextStarters = gwState.starterSlots.map((s) => {
+    const rawId = s.kind === "player" ? s.node.player.id : s.token;
+    return rawId === starterId ? benchId : rawId;
+  });
+  const nextBench = gwState.benchSlots.map((b) => {
+    const rawId = b.kind === "player" ? b.node.player.id : b.token;
+    return rawId === benchId ? starterId : rawId;
+  });
 
   const nextCap =
     gwState.captainId === starterId ? benchId : gwState.captainId;
@@ -1441,7 +1648,9 @@ export function swapOutfieldBenchOrder(
   firstId: number,
   secondId: number
 ): PlannerLineupPlan | null {
-  const ids = gwState.bench.map((b) => b.player.id);
+  const ids = gwState.benchSlots.map((b) =>
+    b.kind === "player" ? b.node.player.id : b.token
+  );
   const idxA = ids.indexOf(firstId);
   const idxB = ids.indexOf(secondId);
   if (idxA <= 0 || idxB <= 0 || idxA === idxB) return null;
@@ -1451,7 +1660,9 @@ export function swapOutfieldBenchOrder(
   nextBench[idxB] = firstId;
 
   return {
-    starterIds: gwState.starters.map((s) => s.player.id),
+    starterIds: gwState.starterSlots.map((s) =>
+      s.kind === "player" ? s.node.player.id : s.token
+    ),
     benchIds: nextBench,
     captainId: gwState.captainId,
     viceCaptainId: gwState.viceCaptainId,
@@ -1509,7 +1720,10 @@ export function parsePlannerDraftPayload(
   const toIntList = (v: unknown): number[] =>
     Array.isArray(v)
       ? v.filter(
-          (n): n is number => typeof n === "number" && Number.isInteger(n) && n > 0
+          (n): n is number =>
+            typeof n === "number" &&
+            Number.isInteger(n) &&
+            (n > 0 || isEmptySlotToken(n))
         )
       : [];
 

@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Check, Trophy } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, CopyPlus, GitCompareArrows, Trophy } from "lucide-react";
 import { TeamBadge } from "@/components/team-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -69,6 +69,7 @@ export function CompareDraftsDialog({
   dataset,
   locale,
   onSwitchDraft,
+  onDuplicateCurrentDraft,
 }: {
   open: boolean;
   onOpenChange: (next: boolean) => void;
@@ -78,6 +79,7 @@ export function CompareDraftsDialog({
   dataset: PlannerDataset;
   locale: Locale;
   onSwitchDraft: (draftId: string) => void;
+  onDuplicateCurrentDraft?: () => void;
 }) {
   const dictionary = getDictionary(locale);
   const copy = dictionary.planner.drafts;
@@ -91,6 +93,21 @@ export function CompareDraftsDialog({
       drafts[0]?.id ??
       ""
   );
+
+  useEffect(() => {
+    if (!open || drafts.length < 2) return;
+    const defaultA = activeDraftId ?? drafts[0]!.id;
+    const hasA = drafts.some((d) => d.id === planAId);
+    const resolvedA = hasA ? planAId : defaultA;
+    if (!hasA) setPlanAId(resolvedA);
+
+    const hasDistinctB =
+      planBId !== resolvedA && drafts.some((d) => d.id === planBId);
+    if (!hasDistinctB) {
+      const alt = drafts.find((d) => d.id !== resolvedA) ?? drafts[1]!;
+      setPlanBId(alt.id);
+    }
+  }, [open, drafts, activeDraftId, planAId, planBId]);
 
   const playerMap = useMemo(
     () => new Map(dataset.players.map((p) => [p.id, p])),
@@ -143,7 +160,26 @@ export function CompareDraftsDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {planA && planB && summaryA && summaryB ? (
+        {drafts.length < 2 ? (
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-slate-50 p-6 text-center">
+            <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-navy text-pitch">
+              <GitCompareArrows aria-hidden="true" className="size-5" />
+            </span>
+            <p className="max-w-md text-xs leading-relaxed font-medium text-muted-foreground sm:text-sm">
+              {copy.compareSinglePlanBody}
+            </p>
+            {onDuplicateCurrentDraft ? (
+              <Button
+                type="button"
+                variant="pitch"
+                onClick={onDuplicateCurrentDraft}
+              >
+                <CopyPlus aria-hidden="true" className="size-4" />
+                <span>{copy.compareCreateSecond}</span>
+              </Button>
+            ) : null}
+          </div>
+        ) : planA && planB && summaryA && summaryB ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {(
               [

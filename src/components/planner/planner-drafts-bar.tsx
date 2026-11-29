@@ -104,26 +104,30 @@ export function PlannerDraftsBar({
 
   return (
     <>
-      <div className="flex items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 lg:flex-none">
         {/* Saved Drafts Switcher Menu */}
         <DropdownMenu dir={dirFor(locale)}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="btn-lang-toggle inline-flex h-9 max-w-36 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none sm:max-w-52 sm:px-3"
+              className="btn-lang-toggle inline-flex h-9 min-w-0 flex-1 cursor-pointer items-center justify-between gap-1.5 rounded-xl px-2.5 text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none sm:max-w-56 sm:flex-none sm:px-3"
             >
-              <FolderKanban
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-sky-bright"
-              />
-              <span className="truncate">{activeDraftName}</span>
-              <span className="rounded-full bg-white/14 px-1.5 py-px text-chip-gw font-bold text-pitch tabular-nums">
-                {drafts.length}
+              <span className="flex min-w-0 items-center gap-1.5">
+                <FolderKanban
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-sky-bright"
+                />
+                <span className="truncate">{activeDraftName}</span>
               </span>
-              <ChevronDown
-                aria-hidden="true"
-                className="size-3 shrink-0 text-white/70"
-              />
+              <span className="flex shrink-0 items-center gap-1">
+                <span className="rounded-full bg-white/14 px-1.5 py-px text-chip-gw font-bold text-pitch tabular-nums">
+                  {drafts.length}
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-3 shrink-0 text-white/70"
+                />
+              </span>
             </button>
           </DropdownMenuTrigger>
 
@@ -280,23 +284,21 @@ export function PlannerDraftsBar({
           </span>
         </button>
 
-        {drafts.length >= 2 ? (
-          <button
-            type="button"
-            title={copy.drafts.compareTrigger}
-            aria-label={copy.drafts.compareTrigger}
-            onClick={onOpenCompare}
-            className="btn-lang-toggle hidden size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-bold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none sm:inline-flex xl:w-auto xl:px-3"
-          >
-            <GitCompareArrows
-              aria-hidden="true"
-              className="size-4 shrink-0 text-pitch"
-            />
-            <span className="hidden xl:inline">
-              {copy.drafts.compareTrigger}
-            </span>
-          </button>
-        ) : null}
+        {/* Prominent Compare Plans Feature Button (Visible on Mobile & Desktop) */}
+        <button
+          type="button"
+          title={copy.drafts.compareTrigger}
+          aria-label={copy.drafts.compareTrigger}
+          onClick={onOpenCompare}
+          className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-pitch/45 bg-pitch/15 px-2.5 text-xs font-extrabold whitespace-nowrap text-pitch transition-colors hover:bg-pitch/25 focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none sm:px-3"
+        >
+          <GitCompareArrows
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-pitch"
+          />
+          <span className="sm:hidden">{copy.drafts.compareShort}</span>
+          <span className="hidden sm:inline">{copy.drafts.compareTrigger}</span>
+        </button>
       </div>
 
       {/* Create New / Rename Draft Modal */}

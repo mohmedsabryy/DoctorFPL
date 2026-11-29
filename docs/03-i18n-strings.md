@@ -742,6 +742,10 @@ numeral systems inside one table destroys column scanning.
 | `planner.actions.savingBadge` | Saving… | بيحفظ… |
 | `planner.actions.openMarketMobile` | Players | اللاعبون |
 | `planner.actions.smartUpgradesMobile` | Best Moves | ترشيحات جاهزة |
+| `planner.actions.quickBestXi` | Best XI | أفضل 11 |
+| `planner.actions.quickChipRadar` | Chip Tips | رادار الشيبس |
+| `planner.actions.quickPlayers` | Players | اللاعبون |
+| `planner.actions.quickUpgrades` | Upgrades | ترشيحات |
 
 #### planner.welcomeBar
 
@@ -761,7 +765,11 @@ numeral systems inside one table destroys column scanning.
 | `planner.timeline.half1EndTag` | H1 End | آخر الدور ١ |
 | `planner.timeline.half2StartTag` | Chips Reset | تجدد الشيبس |
 | `planner.timeline.ftBadge` | {count} FT | {count} ت |
-| `planner.timeline.hitBadge` | -{cost} | -{cost} |
+| `planner.timeline.ftSingle` | 1 Transfer | 1 تبديل |
+| `planner.timeline.ftPlural` | {count} Transfers | {count} تبديلات |
+| `planner.timeline.movesSingle` | 1 Transfer | 1 تبديل |
+| `planner.timeline.movesPlural` | {count} Transfers | {count} تبديلات |
+| `planner.timeline.hitBadge` | {count} Transfers (-{cost}) | {count} تبديلات (-{cost}) |
 | `planner.timeline.movesBadge` | {count} trf | {count} ت |
 
 #### planner.hud
@@ -772,7 +780,7 @@ numeral systems inside one table destroys column scanning.
 | `planner.hud.ftValue` | {count} | {count} |
 | `planner.hud.ftNextSub` | Next: {next} | الجاية: {next} |
 | `planner.hud.transfersHits` | Hit | السالب |
-| `planner.hud.transfersFreeValue` | {count} | {count} |
+| `planner.hud.transfersFreeValue` | 0 | 0 |
 | `planner.hud.transfersHitValue` | -{cost} | -{cost} |
 | `planner.hud.transfersChipFree` | {chip} | {chip} |
 | `planner.hud.bank` | Bank | البنك |
@@ -885,7 +893,10 @@ numeral systems inside one table destroys column scanning.
 | `planner.drafts.rename` | Rename | تغيير الاسم |
 | `planner.drafts.duplicate` | Duplicate | عمل نسخة |
 | `planner.drafts.delete` | Delete | حذف |
+| `planner.drafts.compareShort` | Compare | مقارنة |
 | `planner.drafts.compareTrigger` | Compare Plans | مقارنة خطتين |
+| `planner.drafts.compareSinglePlanBody` | Duplicate your current plan as Plan B to test an alternative strategy side-by-side over the next 5 Gameweeks. | انسخ خطتك الحالية كخطة ثانية لتجربة فكرة مختلفة ومقارنة النقاط المتوقعة خلال 5 جولات. |
+| `planner.drafts.compareCreateSecond` | Create Plan B & Compare | إنشاء خطة ثانية للمقارنة |
 | `planner.drafts.renameModalTitle` | Rename Plan | تغيير اسم الخطة |
 | `planner.drafts.newModalTitle` | Save New Plan | حفظ خطة جديدة |
 | `planner.drafts.namePlaceholder` | e.g. WC16 Plan | مثال: خطة وايلد ج16 |
@@ -1531,4 +1542,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1374 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1385 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -129,20 +129,20 @@ export function PlannerTimelineHud({
     <section className="planner-hud-shell overflow-hidden rounded-2xl">
       {/* Row 1: Chronological Multi-GW Pill Timeline + Deadline & Reset Actions */}
       <div className="border-b border-border/80 bg-slate-50/80 px-2.5 py-2 sm:px-4">
-        <div className="mb-1.5 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5 text-xs">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 text-xs">
             <span className="inline-flex shrink-0 items-center rounded-md bg-navy px-2 py-0.5 font-heading font-extrabold text-pitch">
               {format(copy.timeline.gwFull, { gw: activeGw })}
             </span>
             {activeGwMeta ? (
-              <span className="truncate font-medium text-muted-foreground">
+              <span className="whitespace-nowrap font-medium text-muted-foreground">
                 <span className="hidden sm:inline">
                   {format(copy.deadlinePrefix, { time: "" })}
                 </span>
                 <LocalTime
                   iso={activeGwMeta.deadlineTime}
                   locale={locale}
-                  variant="weekdayDateTime"
+                  variant="fixtureKickoff"
                   className="font-bold text-navy"
                 />
               </span>
@@ -169,7 +169,7 @@ export function PlannerTimelineHud({
               <button
                 type="button"
                 onClick={onResetAll}
-                className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-card px-2 text-chip-gw font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-card px-2 text-chip-gw font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <span>{copy.actions.resetPlan}</span>
               </button>
@@ -193,7 +193,7 @@ export function PlannerTimelineHud({
 
           <div
             ref={scrollRef}
-            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {upcomingGws.map((gw) => {
               const state = horizonMap.get(gw.id);
@@ -205,8 +205,19 @@ export function PlannerTimelineHud({
               const isHalfSplitEnd = gw.id === FPL_HALF_SEASON_SPLIT_GW;
               const isHalfSplitStart = gw.id === FPL_HALF_SEASON_SPLIT_GW + 1;
 
+              const subText =
+                hit > 0
+                  ? format(copy.timeline.hitBadge, { count: moves, cost: hit })
+                  : moves > 0
+                    ? moves === 1
+                      ? copy.timeline.movesSingle
+                      : format(copy.timeline.movesPlural, { count: moves })
+                    : ft === 1
+                      ? copy.timeline.ftSingle
+                      : format(copy.timeline.ftPlural, { count: ft });
+
               return (
-                <div key={gw.id} className="flex shrink-0 items-center gap-1">
+                <div key={gw.id} className="flex shrink-0 items-center gap-1.5">
                   {isHalfSplitStart && gw.id > baseGw ? (
                     <div
                       aria-hidden="true"
@@ -224,13 +235,13 @@ export function PlannerTimelineHud({
                     aria-pressed={isSelected}
                     onClick={() => onSelectGw(gw.id)}
                     className={cn(
-                      "relative flex min-h-9 min-w-[var(--planner-gw-pill-min-w)] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-1 transition-all focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none",
+                      "relative flex min-h-10 w-auto min-w-[var(--planner-gw-pill-min-w)] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-3 py-1.5 transition-all focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none",
                       isSelected
                         ? "fdr-pill-active-pitch border-navy"
                         : "border-border bg-card text-navy hover:border-navy/35 hover:bg-muted/50"
                     )}
                   >
-                    <span className="flex items-center gap-1 font-heading text-xs font-extrabold leading-none">
+                    <span className="flex items-center gap-1 font-heading text-xs font-extrabold leading-none whitespace-nowrap">
                       <span>{format(copy.timeline.gwShort, { gw: gw.id })}</span>
                       {chip ? (
                         <Image
@@ -245,25 +256,21 @@ export function PlannerTimelineHud({
 
                     <span
                       className={cn(
-                        "whitespace-nowrap text-chip-gw font-bold leading-none tabular-nums",
+                        "whitespace-nowrap text-[length:var(--text-gw-sub)] font-bold leading-none tabular-nums sm:text-chip-gw",
                         hit > 0
                           ? isSelected
                             ? "text-gold"
                             : "text-danger"
                           : moves > 0
                             ? isSelected
-                              ? "text-white"
+                              ? "text-pitch"
                               : "text-pitch-strong"
                             : isSelected
-                              ? "text-white/75"
+                              ? "text-white/80"
                               : "text-muted-foreground"
                       )}
                     >
-                      {hit > 0
-                        ? format(copy.timeline.hitBadge, { cost: hit })
-                        : moves > 0
-                          ? format(copy.timeline.movesBadge, { count: moves })
-                          : format(copy.timeline.ftBadge, { count: ft })}
+                      {subText}
                     </span>
 
                     {isHalfSplitEnd ? (

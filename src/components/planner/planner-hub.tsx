@@ -40,10 +40,13 @@ import { Spinner } from "@/components/ui/spinner";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
+  allocateNextEmptySlotToken,
   autoCompleteSquadWithinBudget,
   buildDefaultStarterDraft,
   buildEmptyScratchDraft,
   computeChipWindowRadar,
+  emptySlotPosFromToken,
+  isEmptySlotToken,
   optimizeLineupForSquad,
   parsePlannerDraftPayload,
   simulatePlannerHorizon,
@@ -149,10 +152,11 @@ function ensureGwDecision(
 
 function appendCollapsedMove(
   existing: ReadonlyArray<PlannerTransferMove>,
-  nextMove: PlannerTransferMove
+  nextMove: PlannerTransferMove,
+  playerMap?: ReadonlyMap<number, { position: { id: number } }>
 ): PlannerTransferMove[] {
   const list = [...existing];
-  // If `nextMove.outId` was just brought in during this same GW (`prev.inId === nextMove.outId`), collapse `prev.outId -> nextMove.inId`
+  // 1. If `nextMove.outId` was just brought in during this same GW (`prev.inId === nextMove.outId`), collapse `prev.outId -> nextMove.inId`
   if (nextMove.outId > 0) {
     const prevIdx = list.findIndex((m) => m.inId === nextMove.outId);
     if (prevIdx !== -1) {
@@ -163,6 +167,27 @@ function appendCollapsedMove(
       }
       list[prevIdx] = { outId: prev.outId, inId: nextMove.inId };
       return list;
+    }
+  }
+  // 2. If filling an empty slot (`outId === 0 && inId > 0`) after removing a same-position player (`prev.outId > 0 && prev.inId === 0`), collapse into `prev.outId -> nextMove.inId`
+  if (nextMove.outId === 0 && nextMove.inId > 0 && playerMap) {
+    const inPos = playerMap.get(nextMove.inId)?.position.id;
+    if (inPos !== undefined) {
+      const emptyIdx = list.findIndex(
+        (m) =>
+          m.outId > 0 &&
+          m.inId === 0 &&
+          playerMap.get(m.outId)?.position.id === inPos
+      );
+      if (emptyIdx !== -1) {
+        const prev = list[emptyIdx]!;
+        if (prev.outId === nextMove.inId) {
+          list.splice(emptyIdx, 1);
+          return list;
+        }
+        list[emptyIdx] = { outId: prev.outId, inId: nextMove.inId };
+        return list;
+      }
     }
   }
   list.push(nextMove);
@@ -252,6 +277,7 @@ export function PlannerHub({
     null
   );
   const [addingPosId, setAddingPosId] = useState<FplPositionId | null>(null);
+  const [addingSlotToken, setAddingSlotToken] = useState<number | null>(null);
   const [mobileMarketOpen, setMobileMarketOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
@@ -601,6 +627,7 @@ export function PlannerHub({
     setActiveGw(Math.max(baseGw, target.payload.baseGw));
     setReplacingPlayerId(null);
     setAddingPosId(null);
+    setAddingSlotToken(null);
     setIsDirty(false);
 
     if (!isAuthenticated) {
@@ -885,11 +912,13 @@ export function PlannerHub({
     const nextDecisions = { ...payload.decisions };
     const dec = ensureGwDecision(nextDecisions, effectiveGw);
     for (const item of added) {
-      dec.transfers = appendCollapsedMove(dec.transfers, {
-        outId: 0,
-        inId: item.id,
-      });
+      dec.transfers = appendCollapsedMove(
+        dec.transfers,
+        { outId: 0, inId: item.id },
+        playerMap
+      );
     }
+    dec.lineup = optimizeLineupForSquad(squad, playerMap, effectiveGw);
     nextDecisions[String(effectiveGw)] = dec;
     commitPayload({ ...payload, decisions: nextDecisions });
   };
@@ -897,14 +926,16 @@ export function PlannerHub({
   const handleStartReplacePlayer = (playerId: number) => {
     setReplacingPlayerId(playerId);
     setAddingPosId(null);
+    setAddingSlotToken(null);
     setMarketTab("players");
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
       setMobileMarketOpen(true);
     }
   };
 
-  const handleAddEmptyPosition = (posId: FplPositionId) => {
+  const handleAddEmptyPosition = (posId: FplPositionId, slotToken: number) => {
     setAddingPosId(posId);
+    setAddingSlotToken(slotToken);
     setReplacingPlayerId(null);
     setMarketTab("players");
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
@@ -912,8 +943,25 @@ export function PlannerHub({
     }
   };
 
+  const getRawSlotIds = () => ({
+    starterIds: gwState.starterSlots.map((s) =>
+      s.kind === "player" ? s.node.player.id : s.token
+    ),
+    benchIds: gwState.benchSlots.map((b) =>
+      b.kind === "player" ? b.node.player.id : b.token
+    ),
+  });
+
   const handleExecuteSwap = (outId: number, inId: number) => {
     if (outId === inId) return;
+    const rawSlots = getRawSlotIds();
+    const nextLineup = {
+      starterIds: rawSlots.starterIds.map((id) => (id === outId ? inId : id)),
+      benchIds: rawSlots.benchIds.map((id) => (id === outId ? inId : id)),
+      captainId: gwState.captainId === outId ? inId : gwState.captainId,
+      viceCaptainId:
+        gwState.viceCaptainId === outId ? inId : gwState.viceCaptainId,
+    };
 
     if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
       const inP = playerMap.get(inId);
@@ -924,17 +972,6 @@ export function PlannerHub({
           m.id === outId ? { id: inId, purchasePrice: inP.nowCost } : m
         );
         const nextBank = payload.initialBank + outM.purchasePrice - inP.nowCost;
-        const nextLineup = {
-          starterIds: gwState.starters.map((s) =>
-            s.player.id === outId ? inId : s.player.id
-          ),
-          benchIds: gwState.bench.map((b) =>
-            b.player.id === outId ? inId : b.player.id
-          ),
-          captainId: gwState.captainId === outId ? inId : gwState.captainId,
-          viceCaptainId:
-            gwState.viceCaptainId === outId ? inId : gwState.viceCaptainId,
-        };
         commitPayload({
           ...payload,
           initialSquad: nextInitialSquad,
@@ -943,6 +980,7 @@ export function PlannerHub({
         });
         setReplacingPlayerId(null);
         setAddingPosId(null);
+        setAddingSlotToken(null);
         setMobileMarketOpen(false);
         return;
       }
@@ -950,28 +988,74 @@ export function PlannerHub({
 
     const nextDecisions = { ...payload.decisions };
     const dec = ensureGwDecision(nextDecisions, effectiveGw);
-    dec.transfers = appendCollapsedMove(dec.transfers, { outId, inId });
-    if (dec.lineup) {
-      dec.lineup = {
-        starterIds: dec.lineup.starterIds.map((id) =>
-          id === outId ? inId : id
-        ),
-        benchIds: dec.lineup.benchIds.map((id) => (id === outId ? inId : id)),
-        captainId: dec.lineup.captainId === outId ? inId : dec.lineup.captainId,
-        viceCaptainId:
-          dec.lineup.viceCaptainId === outId ? inId : dec.lineup.viceCaptainId,
-      };
-    }
+    dec.transfers = appendCollapsedMove(
+      dec.transfers,
+      { outId, inId },
+      playerMap
+    );
+    dec.lineup = nextLineup;
     nextDecisions[String(effectiveGw)] = dec;
     commitPayload({ ...payload, decisions: nextDecisions });
     setReplacingPlayerId(null);
     setAddingPosId(null);
+    setAddingSlotToken(null);
     setMobileMarketOpen(false);
   };
 
   const handleExecuteAddEmpty = (inId: number) => {
     const inP = playerMap.get(inId);
     if (!inP) return;
+    const inPos = (
+      inP.position.id >= 1 && inP.position.id <= 4 ? inP.position.id : 3
+    ) as FplPositionId;
+
+    const rawSlots = getRawSlotIds();
+    const starterIds = [...rawSlots.starterIds];
+    const benchIds = [...rawSlots.benchIds];
+
+    const matchesTargetToken = (id: number) =>
+      addingSlotToken !== null &&
+      id === addingSlotToken &&
+      isEmptySlotToken(id) &&
+      emptySlotPosFromToken(id) === inPos;
+
+    let replaced = false;
+    const sExact = starterIds.findIndex(matchesTargetToken);
+    if (sExact !== -1) {
+      starterIds[sExact] = inId;
+      replaced = true;
+    }
+    if (!replaced) {
+      const bExact = benchIds.findIndex(matchesTargetToken);
+      if (bExact !== -1) {
+        benchIds[bExact] = inId;
+        replaced = true;
+      }
+    }
+    if (!replaced) {
+      const sAny = starterIds.findIndex(
+        (id) => isEmptySlotToken(id) && emptySlotPosFromToken(id) === inPos
+      );
+      if (sAny !== -1) {
+        starterIds[sAny] = inId;
+        replaced = true;
+      }
+    }
+    if (!replaced) {
+      const bAny = benchIds.findIndex(
+        (id) => isEmptySlotToken(id) && emptySlotPosFromToken(id) === inPos
+      );
+      if (bAny !== -1) {
+        benchIds[bAny] = inId;
+      }
+    }
+
+    const nextLineup = {
+      starterIds,
+      benchIds,
+      captainId: gwState.captainId,
+      viceCaptainId: gwState.viceCaptainId,
+    };
 
     if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
       if (payload.initialSquad.some((m) => m.id === inId)) return;
@@ -983,22 +1067,55 @@ export function PlannerHub({
         ...payload,
         initialSquad: nextSquad,
         initialBank: payload.initialBank - inP.nowCost,
+        initialLineup: nextLineup,
       });
       setAddingPosId(null);
+      setAddingSlotToken(null);
       setMobileMarketOpen(false);
       return;
     }
 
     const nextDecisions = { ...payload.decisions };
     const dec = ensureGwDecision(nextDecisions, effectiveGw);
-    dec.transfers = appendCollapsedMove(dec.transfers, { outId: 0, inId });
+    dec.transfers = appendCollapsedMove(
+      dec.transfers,
+      { outId: 0, inId },
+      playerMap
+    );
+    dec.lineup = nextLineup;
     nextDecisions[String(effectiveGw)] = dec;
     commitPayload({ ...payload, decisions: nextDecisions });
     setAddingPosId(null);
+    setAddingSlotToken(null);
     setMobileMarketOpen(false);
   };
 
   const handleRemovePlayerToEmpty = (outId: number) => {
+    const outP = playerMap.get(outId);
+    const outPos = (
+      outP && outP.position.id >= 1 && outP.position.id <= 4
+        ? outP.position.id
+        : 3
+    ) as FplPositionId;
+    const rawSlots = getRawSlotIds();
+    const usedTokens = new Set<number>(
+      [...rawSlots.starterIds, ...rawSlots.benchIds].filter((id) =>
+        isEmptySlotToken(id)
+      )
+    );
+    const emptyToken = allocateNextEmptySlotToken(outPos, usedTokens);
+    const nextLineup = {
+      starterIds: rawSlots.starterIds.map((id) =>
+        id === outId ? emptyToken : id
+      ),
+      benchIds: rawSlots.benchIds.map((id) =>
+        id === outId ? emptyToken : id
+      ),
+      captainId: gwState.captainId === outId ? null : gwState.captainId,
+      viceCaptainId:
+        gwState.viceCaptainId === outId ? null : gwState.viceCaptainId,
+    };
+
     if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
       const target = payload.initialSquad.find((m) => m.id === outId);
       if (!target) return;
@@ -1007,24 +1124,40 @@ export function PlannerHub({
         ...payload,
         initialSquad: nextSquad,
         initialBank: payload.initialBank + target.purchasePrice,
+        initialLineup: nextLineup,
       });
       return;
     }
 
     const nextDecisions = { ...payload.decisions };
     const dec = ensureGwDecision(nextDecisions, effectiveGw);
-    dec.transfers = appendCollapsedMove(dec.transfers, { outId, inId: 0 });
+    dec.transfers = appendCollapsedMove(
+      dec.transfers,
+      { outId, inId: 0 },
+      playerMap
+    );
+    dec.lineup = nextLineup;
     nextDecisions[String(effectiveGw)] = dec;
     commitPayload({ ...payload, decisions: nextDecisions });
   };
 
   const handleUndoPair = (outId: number, inId: number) => {
+    const rawSlots = getRawSlotIds();
+    const nextLineup = {
+      starterIds: rawSlots.starterIds.map((id) => (id === inId ? outId : id)),
+      benchIds: rawSlots.benchIds.map((id) => (id === inId ? outId : id)),
+      captainId: gwState.captainId === inId ? outId : gwState.captainId,
+      viceCaptainId:
+        gwState.viceCaptainId === inId ? outId : gwState.viceCaptainId,
+    };
     const nextDecisions = { ...payload.decisions };
     const dec = ensureGwDecision(nextDecisions, effectiveGw);
-    dec.transfers = appendCollapsedMove(dec.transfers, {
-      outId: inId,
-      inId: outId,
-    });
+    dec.transfers = appendCollapsedMove(
+      dec.transfers,
+      { outId: inId, inId: outId },
+      playerMap
+    );
+    dec.lineup = nextLineup;
     nextDecisions[String(effectiveGw)] = dec;
     commitPayload({ ...payload, decisions: nextDecisions });
   };
@@ -1078,11 +1211,12 @@ export function PlannerHub({
       gwState.viceCaptainId ?? playerId,
       playerId
     );
+    const rawSlots = getRawSlotIds();
     const nextDecisions = { ...payload.decisions };
     const dec = ensureGwDecision(nextDecisions, effectiveGw);
     dec.lineup = {
-      starterIds: gwState.starters.map((s) => s.player.id),
-      benchIds: gwState.bench.map((b) => b.player.id),
+      starterIds: rawSlots.starterIds,
+      benchIds: rawSlots.benchIds,
       captainId: swapped.captainId,
       viceCaptainId: swapped.viceCaptainId,
     };
@@ -1098,11 +1232,12 @@ export function PlannerHub({
       gwState.viceCaptainId ?? playerId,
       playerId
     );
+    const rawSlots = getRawSlotIds();
     const nextDecisions = { ...payload.decisions };
     const dec = ensureGwDecision(nextDecisions, effectiveGw);
     dec.lineup = {
-      starterIds: gwState.starters.map((s) => s.player.id),
-      benchIds: gwState.bench.map((b) => b.player.id),
+      starterIds: rawSlots.starterIds,
+      benchIds: rawSlots.benchIds,
       captainId: swapped.captainId,
       viceCaptainId: swapped.viceCaptainId,
     };
@@ -1163,31 +1298,75 @@ export function PlannerHub({
 
   return (
     <div className="pb-8">
-      {/* 1. Slim Single-Row Broadcast Arena Header */}
+      {/* 1. Balanced Broadcast Arena Header (2-row Mobile with full Drafts + Compare / 1-row Desktop) */}
       <section className="bg-hero-arena border-b border-white/10 text-white">
         <Container className="py-2.5 md:py-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <h1 className="font-heading text-xl font-extrabold tracking-tight text-white sm:text-2xl">
-                {copy.title}
-              </h1>
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="font-heading text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                  {copy.title}
+                </h1>
 
-              {payload.origin === "linked" && payload.sourceTeamName ? (
-                <span className="hidden max-w-44 truncate rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-bold text-white/90 sm:inline-block">
-                  {format(copy.linkedTeamBadge, {
-                    team: payload.sourceTeamName,
-                  })}
-                </span>
-              ) : payload.origin === "imported" && payload.sourceManagerId ? (
-                <span className="hidden max-w-48 truncate rounded-full border border-sky-bright/35 bg-sky-bright/15 px-2.5 py-0.5 text-xs font-bold text-sky-bright sm:inline-block">
-                  {format(copy.importedTeamBadge, {
-                    team:
-                      payload.sourceTeamName ||
-                      dictionary.settings.fplId.unnamedTeam,
-                    id: payload.sourceManagerId,
-                  })}
-                </span>
-              ) : null}
+                {payload.origin === "linked" && payload.sourceTeamName ? (
+                  <span className="hidden max-w-44 truncate rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-bold text-white/90 sm:inline-block">
+                    {format(copy.linkedTeamBadge, {
+                      team: payload.sourceTeamName,
+                    })}
+                  </span>
+                ) : payload.origin === "imported" && payload.sourceManagerId ? (
+                  <span className="hidden max-w-48 truncate rounded-full border border-sky-bright/35 bg-sky-bright/15 px-2.5 py-0.5 text-xs font-bold text-sky-bright sm:inline-block">
+                    {format(copy.importedTeamBadge, {
+                      team:
+                        payload.sourceTeamName ||
+                        dictionary.settings.fplId.unnamedTeam,
+                      id: payload.sourceManagerId,
+                    })}
+                  </span>
+                ) : null}
+              </div>
+
+              {/* Mobile Top-End Sync + Save Image Icons (`< lg`) */}
+              <div className="flex items-center gap-1.5 lg:hidden">
+                {linkedManagerId !== null ? (
+                  <button
+                    type="button"
+                    disabled={syncingLinked}
+                    title={copy.actions.syncMyTeam}
+                    aria-label={copy.actions.syncMyTeam}
+                    onClick={handleSyncLinkedTeam}
+                    className="btn-lang-toggle inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
+                  >
+                    <RefreshCw
+                      aria-hidden="true"
+                      className={
+                        syncingLinked
+                          ? "size-4 animate-spin text-pitch"
+                          : "size-4 text-pitch"
+                      }
+                    />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    title={copy.actions.importById}
+                    aria-label={copy.actions.importById}
+                    onClick={() => setImportModalOpen(true)}
+                    className="btn-lang-toggle inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
+                  >
+                    <DownloadCloud
+                      aria-hidden="true"
+                      className="size-4 text-pitch"
+                    />
+                  </button>
+                )}
+
+                <SavePlannerImageDialog
+                  gwState={gwState}
+                  draftName={activeDraftName}
+                  locale={locale}
+                />
+              </div>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -1209,56 +1388,55 @@ export function PlannerHub({
                 onOpenCompare={() => setCompareModalOpen(true)}
               />
 
-              {linkedManagerId !== null ? (
-                <button
-                  type="button"
-                  disabled={syncingLinked}
-                  title={copy.actions.syncMyTeam}
-                  aria-label={copy.actions.syncMyTeam}
-                  onClick={handleSyncLinkedTeam}
-                  className="btn-lang-toggle inline-flex size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none md:w-auto md:px-3"
-                >
-                  <RefreshCw
-                    aria-hidden="true"
-                    className={
-                      syncingLinked
-                        ? "size-4 animate-spin text-pitch"
-                        : "size-4 text-pitch"
-                    }
-                  />
-                  <span className="hidden md:inline">
-                    {copy.actions.syncMyTeam}
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  title={copy.actions.importById}
-                  aria-label={copy.actions.importById}
-                  onClick={() => setImportModalOpen(true)}
-                  className="btn-lang-toggle inline-flex size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none md:w-auto md:px-3"
-                >
-                  <DownloadCloud
-                    aria-hidden="true"
-                    className="size-4 text-pitch"
-                  />
-                  <span className="hidden md:inline">
-                    {copy.actions.importById}
-                  </span>
-                </button>
-              )}
+              {/* Desktop Sync + Save Image CTAs (`lg+`) */}
+              <div className="hidden items-center gap-1.5 lg:flex">
+                {linkedManagerId !== null ? (
+                  <button
+                    type="button"
+                    disabled={syncingLinked}
+                    title={copy.actions.syncMyTeam}
+                    aria-label={copy.actions.syncMyTeam}
+                    onClick={handleSyncLinkedTeam}
+                    className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
+                  >
+                    <RefreshCw
+                      aria-hidden="true"
+                      className={
+                        syncingLinked
+                          ? "size-4 animate-spin text-pitch"
+                          : "size-4 text-pitch"
+                      }
+                    />
+                    <span>{copy.actions.syncMyTeam}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    title={copy.actions.importById}
+                    aria-label={copy.actions.importById}
+                    onClick={() => setImportModalOpen(true)}
+                    className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
+                  >
+                    <DownloadCloud
+                      aria-hidden="true"
+                      className="size-4 text-pitch"
+                    />
+                    <span>{copy.actions.importById}</span>
+                  </button>
+                )}
 
-              <SavePlannerImageDialog
-                gwState={gwState}
-                draftName={activeDraftName}
-                locale={locale}
-              />
+                <SavePlannerImageDialog
+                  gwState={gwState}
+                  draftName={activeDraftName}
+                  locale={locale}
+                />
+              </div>
             </div>
           </div>
         </Container>
       </section>
 
-      <Container className="mt-2.5 space-y-2.5 md:mt-4 md:space-y-4">
+      <Container className="mt-2.5 space-y-2.5 md:mt-4 md:space-y-3.5">
         {/* Syncing Linked FPL Squad Indicator */}
         {syncingLinked ? (
           <div className="flex items-center justify-center gap-2 rounded-xl border border-pitch-strong/30 bg-pitch-soft px-3 py-2 text-xs font-extrabold text-pitch-strong">
@@ -1338,9 +1516,17 @@ export function PlannerHub({
           onApplyBalanceOverride={handleApplyBalanceOverride}
         />
 
+        {/* Compact Top GW Transfers Strip (Visible Right Above Pitch with Zero Collision) */}
+        <PlannerTransfersReceipt
+          locale={locale}
+          gwState={gwState}
+          onUndoPair={handleUndoPair}
+          onClearGwMoves={handleClearGwMoves}
+        />
+
         {/* 3. Main Asymmetric `7 + 5` Broadcast Workspace */}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
-          {/* Start Column (7 cols): 3D Interactive Planner Pitch + GW Transfers Receipt */}
+          {/* Start Column (7 cols): 4 Quick Actions + 3D Interactive Planner Pitch */}
           <div className="space-y-3 lg:col-span-7">
             <PlannerPitch
               locale={locale}
@@ -1360,19 +1546,16 @@ export function PlannerHub({
               onOpenPlayerDossier={setDossierPlayerId}
               onOpenMobileMarket={() => {
                 setMarketTab("players");
-                setMobileMarketOpen(true);
+                if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                  setMobileMarketOpen(true);
+                }
               }}
               onOpenSmartUpgrades={() => {
                 setMarketTab("smart");
-                setMobileMarketOpen(true);
+                if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                  setMobileMarketOpen(true);
+                }
               }}
-            />
-
-            <PlannerTransfersReceipt
-              locale={locale}
-              gwState={gwState}
-              onUndoPair={handleUndoPair}
-              onClearGwMoves={handleClearGwMoves}
             />
           </div>
 
@@ -1390,6 +1573,7 @@ export function PlannerHub({
               onCancelContext={() => {
                 setReplacingPlayerId(null);
                 setAddingPosId(null);
+                setAddingSlotToken(null);
               }}
               onExecuteSwap={handleExecuteSwap}
               onExecuteAddEmpty={handleExecuteAddEmpty}
@@ -1430,6 +1614,7 @@ export function PlannerHub({
             onCancelContext={() => {
               setReplacingPlayerId(null);
               setAddingPosId(null);
+              setAddingSlotToken(null);
             }}
             onExecuteSwap={handleExecuteSwap}
             onExecuteAddEmpty={handleExecuteAddEmpty}
@@ -1461,6 +1646,11 @@ export function PlannerHub({
         dataset={dataset}
         locale={locale}
         onSwitchDraft={handleSelectDraft}
+        onDuplicateCurrentDraft={() => {
+          if (activeDraftId) {
+            void handleDuplicateDraft(activeDraftId);
+          }
+        }}
       />
 
       {/* Full Broadcast Player Dossier Modal (`PlayerDialog` reused from `/players`) */}
@@ -1479,6 +1669,7 @@ export function PlannerHub({
           } else {
             setReplacingPlayerId(null);
             setAddingPosId(null);
+            setAddingSlotToken(null);
             setMarketTab("players");
           }
         }}

@@ -172,6 +172,10 @@ export type ResolvedGwTransferPair = {
   horizon3XptsDelta: number;
 };
 
+export type ResolvedPitchSlot =
+  | { kind: "player"; node: ResolvedSquadPlayer }
+  | { kind: "empty"; token: number; posId: FplPositionId };
+
 export type ResolvedPlannerGwState = {
   gameweekId: number;
   half: PlannerChipHalf;
@@ -179,6 +183,10 @@ export type ResolvedPlannerGwState = {
   squad: ResolvedSquadPlayer[];
   starters: ResolvedSquadPlayer[];
   bench: ResolvedSquadPlayer[];
+  /** Exact 11 starting XI slots preserving empty `+ POS` placeholders in-place. */
+  starterSlots: ResolvedPitchSlot[];
+  /** Exact 4 bench slots preserving empty `+ POS` placeholders in-place. */
+  benchSlots: ResolvedPitchSlot[];
   emptySlotsByPos: Record<FplPositionId, number>;
   captainId: number | null;
   viceCaptainId: number | null;

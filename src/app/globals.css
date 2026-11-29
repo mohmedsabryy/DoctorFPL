@@ -214,7 +214,7 @@
   --planner-market-h: 40rem;
   --planner-compare-w: 58rem;
   --planner-chip-img: 1.25rem;
-  --planner-gw-pill-min-w: 3.375rem;
+  --planner-gw-pill-min-w: 4.625rem;
   --planner-top-span: 86%;
   --planner-goal-mobile-w: 4.125rem;
   --planner-card-mobile-w: 4.25rem;
@@ -224,6 +224,9 @@
   --planner-empty-mobile-h: 4rem;
   --planner-empty-sm-h: 5.25rem;
   --text-pitch-next3: 0.625rem;
+  --text-gw-sub: 0.5625rem;
+  --text-badge-micro: 0.5rem;
+  --text-action-micro: 0.625rem;
 }
 
 /* ===========================================================================
