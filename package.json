@@ -25,6 +25,7 @@
     "fixtures:check": "tsx scripts/fixtures-check.ts",
     "players:check": "tsx scripts/players-check.ts",
     "fdr:check": "tsx scripts/fdr-check.ts",
+    "planner:check": "tsx scripts/planner-check.ts",
     "qstash:setup": "tsx scripts/setup-qstash.ts",
     "postinstall": "prisma generate"
   },

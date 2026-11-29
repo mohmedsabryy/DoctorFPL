@@ -2,8 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarRange, Home, LayoutGrid, UserRound, Users } from "lucide-react";
-import { UserAvatar } from "@/components/user-avatar";
+import {
+  CalendarRange,
+  ClipboardList,
+  Home,
+  LayoutGrid,
+  Users,
+} from "lucide-react";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { cn } from "@/lib/utils";
@@ -11,16 +16,16 @@ import { cn } from "@/lib/utils";
 /**
  * FotMob-grade Mobile Bottom Tab Bar (`< lg`).
  *
- * Keeps the 5 core manager destinations (Home · Fixtures · Players · FDR · Profile)
- * one effortless thumb-tap away at all times without opening a drawer, while
- * freeing the top bar to hold the DoctorFPL Lion lockup, 1-tap Language Toggle,
- * and quick Account/Auth control.
+ * Keeps the 5 core manager tools (Home · Planner · Fixtures · Players · FDR)
+ * one effortless thumb-tap away at all times without crowding, while the sticky
+ * top `SiteHeader` holds the Brand Lockup, 1-tap Language Switcher, and Account/Profile.
  */
 export function MobileBottomNav({
-  user,
+  user: _user,
 }: {
   user: { name: string; email: string; image: string | null } | null;
 }) {
+  void _user;
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
   const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
@@ -28,12 +33,10 @@ export function MobileBottomNav({
   const copy = dictionary.nav;
 
   const homeHref = localePath(locale, "/");
+  const plannerHref = localePath(locale, "/planner");
   const fixturesHref = localePath(locale, "/fixtures");
   const playersHref = localePath(locale, "/players");
   const fdrHref = localePath(locale, "/fdr");
-  const profileHref = localePath(locale, user ? "/profile" : "/signin");
-  const profilePathBase = localePath(locale, "/profile");
-  const signInPathBase = localePath(locale, "/signin");
 
   const tabs = [
     {
@@ -42,7 +45,13 @@ export function MobileBottomNav({
       label: copy.home,
       active: pathname === homeHref,
       icon: Home,
-      isProfile: false,
+    },
+    {
+      key: "planner",
+      href: plannerHref,
+      label: copy.planner,
+      active: pathname === plannerHref || pathname.startsWith(`${plannerHref}/`),
+      icon: ClipboardList,
     },
     {
       key: "fixtures",
@@ -51,7 +60,6 @@ export function MobileBottomNav({
       active:
         pathname === fixturesHref || pathname.startsWith(`${fixturesHref}/`),
       icon: CalendarRange,
-      isProfile: false,
     },
     {
       key: "players",
@@ -60,7 +68,6 @@ export function MobileBottomNav({
       active:
         pathname === playersHref || pathname.startsWith(`${playersHref}/`),
       icon: Users,
-      isProfile: false,
     },
     {
       key: "fdr",
@@ -68,18 +75,6 @@ export function MobileBottomNav({
       label: copy.fdr,
       active: pathname === fdrHref || pathname.startsWith(`${fdrHref}/`),
       icon: LayoutGrid,
-      isProfile: false,
-    },
-    {
-      key: "profile",
-      href: profileHref,
-      label: user ? copy.profileShort : copy.signInShort,
-      active:
-        pathname === profilePathBase ||
-        pathname.startsWith(`${profilePathBase}/`) ||
-        pathname === signInPathBase,
-      icon: UserRound,
-      isProfile: true,
     },
   ];
 
@@ -111,27 +106,13 @@ export function MobileBottomNav({
                     tab.active ? "bg-pitch opacity-100" : "opacity-0"
                   )}
                 />
-                {tab.isProfile && user ? (
-                  <UserAvatar
-                    image={user.image}
-                    name={user.name}
-                    email={user.email}
-                    className={cn(
-                      "size-5 text-chip-gw ring-1 transition-all",
-                      tab.active
-                        ? "bg-navy-light ring-pitch"
-                        : "bg-navy-light ring-white/30"
-                    )}
-                  />
-                ) : (
-                  <Icon
-                    aria-hidden="true"
-                    className={cn(
-                      "size-5 shrink-0 transition-transform",
-                      tab.active ? "text-pitch" : "text-current"
-                    )}
-                  />
-                )}
+                <Icon
+                  aria-hidden="true"
+                  className={cn(
+                    "size-5 shrink-0 transition-transform",
+                    tab.active ? "text-pitch" : "text-current"
+                  )}
+                />
                 <span
                   className={cn(
                     "max-w-full truncate text-chip-gw leading-none",

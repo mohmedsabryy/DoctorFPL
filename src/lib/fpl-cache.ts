@@ -32,6 +32,7 @@ export const CACHE_KEYS = {
   element: (playerId: number) => `element:${playerId}`,
   entry: (managerId: number) => `entry:${managerId}`,
   entryHistory: (managerId: number) => `entry:history:${managerId}`,
+  entryTransfers: (managerId: number) => `entry:transfers:${managerId}`,
   entryPicks: (managerId: number, gameweekId: number) =>
     `entry:picks:${managerId}:${gameweekId}`,
 } as const;
@@ -56,6 +57,7 @@ export const CACHE_TTL_SECONDS = {
   element: 6 * 60 * 60,
   entry: 10 * 60,
   entryHistory: 10 * 60,
+  entryTransfers: 10 * 60,
   entryPicks: 15 * 60,
   historicalEntryPicks: 12 * 60 * 60,
   /** Soft Redis retention for SWR live bundles (freshness window is 25s). */

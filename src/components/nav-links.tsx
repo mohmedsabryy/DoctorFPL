@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarRange, Home, LayoutGrid, Users } from "lucide-react";
+import { CalendarRange, ClipboardList, Home, LayoutGrid, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 
 /**
- * Primary section navigation (Home · Fixtures · Players · FDR), housed inside
- * the centered Broadcast Nav Capsule on desktop (`variant="header"`) or stacked
- * list (`variant="drawer"`).
+ * Primary section navigation (Home · Planner · Fixtures · Players · FDR), housed
+ * inside the centered Broadcast Nav Capsule on desktop (`variant="header"`) or
+ * stacked list (`variant="drawer"`).
  */
 export function NavLinks({
   variant,
@@ -34,6 +34,12 @@ export function NavLinks({
       label: copy.home,
       icon: Home,
       exact: true,
+    },
+    {
+      path: "/planner",
+      label: copy.planner,
+      icon: ClipboardList,
+      exact: false,
     },
     {
       path: "/fixtures",

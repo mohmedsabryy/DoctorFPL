@@ -97,6 +97,19 @@ export type FplPicksLookupResult =
   | { ok: true; picks: FplManagerPicks }
   | { ok: false; reason: FplFetchReason };
 
+export type FplManagerTransfer = {
+  elementIn: number;
+  elementInCost: number;
+  elementOut: number;
+  elementOutCost: number;
+  event: number;
+  time: string;
+};
+
+export type FplTransfersLookupResult =
+  | { ok: true; transfers: FplManagerTransfer[] }
+  | { ok: false; reason: FplFetchReason };
+
 const CANONICAL_CHIPS: readonly FplChipCode[] = [
   "wildcard",
   "freehit",
@@ -464,4 +477,54 @@ export async function fetchManagerPicks(
 
   picks.sort((a, b) => a.position - b.position);
   return { ok: true, picks: { activeChip, picks } };
+}
+
+export async function fetchManagerTransfers(
+  managerId: number
+): Promise<FplTransfersLookupResult> {
+  if (!isValidManagerId(managerId)) {
+    return { ok: false, reason: "invalid_id" };
+  }
+
+  const result = await fplGet<unknown>(`/entry/${managerId}/transfers/`);
+  if (!result.ok) return result;
+  if (!Array.isArray(result.data)) {
+    return { ok: false, reason: "unavailable" };
+  }
+
+  const transfers: FplManagerTransfer[] = [];
+  for (const raw of result.data) {
+    if (!isRecord(raw)) continue;
+    const elementIn = asPositiveInt(raw.element_in);
+    const elementOut = asPositiveInt(raw.element_out);
+    const event = asPositiveInt(raw.event);
+    const elementInCost = asNumber(raw.element_in_cost, 0);
+    const elementOutCost = asNumber(raw.element_out_cost, 0);
+    if (
+      elementIn === null ||
+      elementOut === null ||
+      event === null ||
+      elementInCost <= 0
+    ) {
+      continue;
+    }
+    transfers.push({
+      elementIn,
+      elementInCost,
+      elementOut,
+      elementOutCost,
+      event,
+      time: asText(raw.time),
+    });
+  }
+
+  transfers.sort((a, b) => {
+    if (a.event !== b.event) return a.event - b.event;
+    const ta = Date.parse(a.time);
+    const tb = Date.parse(b.time);
+    if (Number.isFinite(ta) && Number.isFinite(tb)) return ta - tb;
+    return 0;
+  });
+
+  return { ok: true, transfers };
 }

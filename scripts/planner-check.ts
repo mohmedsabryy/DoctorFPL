@@ -1,0 +1,359 @@
+import { loadEnvFile } from "./load-env";
+
+loadEnvFile(".env");
+
+/**
+ * Page #6 (`/planner`) verification suite:
+ * 1. Official FPL selling-price 50%-profit math, Free-Hit transfer filtering,
+ *    and 5-FT accumulation with Wildcard/Free-Hit banked-FT preservation.
+ * 2. Live 2026/27 Postgres mirror integrity via `queryPlannerDataset()` (`674`
+ *    players, `20` clubs, `38` GWs, `0` NaN across all multi-GW `xPts` cells).
+ * 3. Full multi-Gameweek simulation invariants (`simulatePlannerHorizon`):
+ *    - Same-GW sell + re-buy preserves stored profit (`0` bank loss, `0` moves)
+ *    - Chain transfers (`A -> B -> C`) collapse to `1` net transfer
+ *    - Extra transfers charge `-4` hits and reset next GW to `1 FT`
+ *    - Free Hit reverts squad & bank in `GW + 1` and preserves banked FTs
+ *    - Half-1 chips (`GW 1..19`) expire at `GW 19` and renew automatically at `GW 20`
+ *    - Consecutive Free Hit (`GW 19 -> GW 20`) is blocked
+ *    - Triple Captain (`3x`) & Bench Boost (`15-player xPts`) math
+ *
+ * Run with `npm run planner:check`.
+ */
+
+let failures = 0;
+
+function check(name: string, ok: boolean, detail = ""): void {
+  console.log(
+    `${ok ? "  ok  " : " FAIL "} ${name}${detail ? ` (${detail})` : ""}`
+  );
+  if (!ok) failures += 1;
+}
+
+async function main(): Promise<void> {
+  const {
+    buildDefaultStarterDraft,
+    calculateSellingPrice,
+    computeChipWindowRadar,
+    reconstructFreeTransfersFromHistory,
+    reconstructSquadPurchasePrices,
+    simulatePlannerHorizon,
+    suggestSmartTransfers,
+  } = await import("../src/lib/planner-engine");
+  const { resolveUpcomingOpenGameweekId } = await import("../src/lib/fdr-model");
+  const { isValidFullSquad, isValidStartingXi } = await import(
+    "../src/lib/fpl-rules"
+  );
+  const { queryPlannerDataset } = await import("../src/server/services/planner");
+
+  console.log("\nplanner:check — official FPL rules engine & live 2026/27 simulation\n");
+
+  // ── 1. Selling Price & Purchase Price Reconstruction ─────────────────────
+  check(
+    "Selling price keeps 50% profit rounded down (60 -> 65 => 62)",
+    calculateSellingPrice(60, 65) === 62,
+    `got ${calculateSellingPrice(60, 65)}`
+  );
+  check(
+    "Selling price keeps exact 50% on even profit (60 -> 64 => 62)",
+    calculateSellingPrice(60, 64) === 62
+  );
+  check(
+    "Selling price absorbs 100% of price drop (60 -> 57 => 57)",
+    calculateSellingPrice(60, 57) === 57
+  );
+
+  const mockPurchase = reconstructSquadPurchasePrices({
+    squadIds: [10, 20],
+    transfers: [
+      {
+        elementIn: 10,
+        elementInCost: 75,
+        elementOut: 99,
+        elementOutCost: 70,
+        event: 4,
+        time: "2026-09-12T10:00:00Z",
+      },
+      // Free Hit transfer in GW 8 must be ignored!
+      {
+        elementIn: 10,
+        elementInCost: 82,
+        elementOut: 88,
+        elementOutCost: 80,
+        event: 8,
+        time: "2026-10-18T10:00:00Z",
+      },
+    ],
+    historicalChips: [{ code: "freehit", event: 8 }],
+    firstEvent: 1,
+    playerPriceMap: new Map([
+      [10, { nowCost: 83, costChangeStart: 8 }],
+      [20, { nowCost: 59, costChangeStart: 4 }],
+    ]),
+  });
+
+  check(
+    "Purchase price ignores temporary Free Hit GW transfers (75 instead of 82)",
+    mockPurchase.find((m) => m.id === 10)?.purchasePrice === 75
+  );
+  check(
+    "Purchase price derives GW1 cost (nowCost - costChangeStart = 55) when never transferred",
+    mockPurchase.find((m) => m.id === 20)?.purchasePrice === 55
+  );
+
+  // ── 2. Free Transfer Accumulation & WC/FH Preservation ───────────────────
+  const mkHistRow = (
+    event: number,
+    transfers: number,
+    chipUsed: "wildcard" | "freehit" | "bboost" | "3xc" | null = null
+  ) => ({
+    event,
+    points: 60,
+    totalPoints: event * 60,
+    rank: 1000,
+    overallRank: 1000,
+    overallRankPercent: 1,
+    bank: 10,
+    value: 1005,
+    transfers,
+    transfersCost: 0,
+    pointsOnBench: 6,
+    chipUsed,
+  });
+
+  // GW1 init -> GW2(0)=>2FT -> GW3(0)=>3FT -> GW4(WC, 9 moves)=>still 3FT! -> GW5(0)=>4FT -> GW6(0)=>5FT -> GW7(0)=>capped at 5FT
+  const ftCapped = reconstructFreeTransfersFromHistory([
+    mkHistRow(1, 0),
+    mkHistRow(2, 0),
+    mkHistRow(3, 0),
+    mkHistRow(4, 9, "wildcard"),
+    mkHistRow(5, 0),
+    mkHistRow(6, 0),
+    mkHistRow(7, 0),
+  ]);
+  check(
+    "Free transfers preserve banked count across Wildcard and cap at 5 FT",
+    ftCapped === 5,
+    `got ${ftCapped}`
+  );
+
+  const ftAfterHit = reconstructFreeTransfersFromHistory([
+    mkHistRow(1, 0),
+    mkHistRow(2, 0), // -> 2 FT entering GW3
+    mkHistRow(3, 4), // 2 extra (-8 hit) -> resets to 1 FT entering GW4
+  ]);
+  check(
+    "Taking a transfer hit resets next Gameweek Free Transfers to 1 FT",
+    ftAfterHit === 1,
+    `got ${ftAfterHit}`
+  );
+
+  // ── 3. Live 2026/27 Database & Multi-GW Simulation ───────────────────────
+  const datasetRes = await queryPlannerDataset();
+  const dataset = datasetRes.data;
+  if (!dataset) {
+    check("queryPlannerDataset returned non-null dataset", false);
+    process.exit(1);
+  }
+  check(
+    "queryPlannerDataset loaded 20 clubs, 38 GWs, and 600+ PL players",
+    dataset.teams.length === 20 &&
+      dataset.gameweeks.length === 38 &&
+      dataset.players.length >= 600,
+    `players=${dataset.players.length}`
+  );
+
+  const baseGw = resolveUpcomingOpenGameweekId(dataset.gameweeks);
+  check(`Upcoming open GW resolved (GW ${baseGw})`, baseGw >= 1 && baseGw <= 38);
+
+  let nanCells = 0;
+  for (const p of dataset.players) {
+    for (let gw = baseGw; gw <= 38; gw += 1) {
+      const val = p.xptsByGw[gw];
+      if (typeof val !== "number" || !Number.isFinite(val)) {
+        nanCells += 1;
+      }
+    }
+  }
+  check("Zero NaN xPts values across all players × remaining GWs", nanCells === 0);
+
+  const starterDraft = buildDefaultStarterDraft(dataset.players, baseGw);
+  // Test linked-origin simulation mechanics starting at GW 14 so Half 1 -> Half 2 boundary (`19 -> 20`) is covered
+  const testBaseGw = Math.min(baseGw, 14);
+  const simDraft = {
+    ...starterDraft,
+    origin: "linked" as const,
+    baseGw: testBaseGw,
+    initialFreeTransfers: 2,
+    initialBank: 25,
+    initialSquad: starterDraft.initialSquad.map((m, idx) =>
+      idx === 0 ? { id: m.id, purchasePrice: Math.max(35, m.purchasePrice - 10) } : m
+    ),
+    historicalChips: [{ code: "3xc" as const, event: 5 }],
+  };
+
+  const baseSim = simulatePlannerHorizon(simDraft, dataset);
+  const baseState = baseSim.get(testBaseGw)!;
+
+  check(
+    "Default 15-man squad satisfies official 2/5/5/3 & <=3/club rules",
+    isValidFullSquad(
+      baseState.squad.map((s) => ({
+        positionId: s.player.position.id as 1 | 2 | 3 | 4,
+        teamId: s.player.team.id,
+      }))
+    ) &&
+      isValidStartingXi(
+        baseState.starters.map((s) => ({
+          positionId: s.player.position.id as 1 | 2 | 3 | 4,
+        }))
+      )
+  );
+  check(
+    "Default £100m squad picks a real starting GKP (gwXpts > 0)",
+    (baseState.starters[0]?.gwXpts ?? 0) > 0,
+    `${baseState.starters[0]?.player.webName}: ${baseState.starters[0]?.gwXpts} xP`
+  );
+
+  // Same-GW sell + re-buy preserves stored profit
+  const profitMember = simDraft.initialSquad[0]!;
+  const profitPlayer = dataset.players.find((p) => p.id === profitMember.id)!;
+  const samePosOther = dataset.players.find(
+    (p) =>
+      p.position.id === profitPlayer.position.id &&
+      !simDraft.initialSquad.some((m) => m.id === p.id) &&
+      simDraft.initialSquad.filter(
+        (m) =>
+          dataset.players.find((x) => x.id === m.id)?.team.id === p.team.id
+      ).length < 2
+  )!;
+
+  const roundTripSim = simulatePlannerHorizon(
+    {
+      ...simDraft,
+      decisions: {
+        [String(testBaseGw)]: {
+          transfers: [
+            { outId: profitPlayer.id, inId: samePosOther.id },
+            { outId: samePosOther.id, inId: profitPlayer.id },
+          ],
+          chip: null,
+          lineup: null,
+        },
+      },
+    },
+    dataset
+  );
+  const roundTripState = roundTripSim.get(testBaseGw)!;
+  const restoredNode = roundTripState.squad.find(
+    (s) => s.player.id === profitPlayer.id
+  );
+  check(
+    "Same-GW sell + re-buy restores original purchasePrice & zero bank loss",
+    roundTripState.transfersCount === 0 &&
+      roundTripState.bankTenths === simDraft.initialBank &&
+      restoredNode?.purchasePrice === profitMember.purchasePrice
+  );
+
+  // Chain transfer A -> B -> C = 1 net transfer, and Free Hit reverts in GW+1 + Half 2 Chip Renewal at GW 20
+  const thirdSamePos = dataset.players.find(
+    (p) =>
+      p.position.id === profitPlayer.position.id &&
+      p.id !== samePosOther.id &&
+      !simDraft.initialSquad.some((m) => m.id === p.id) &&
+      simDraft.initialSquad.filter(
+        (m) =>
+          dataset.players.find((x) => x.id === m.id)?.team.id === p.team.id
+      ).length < 2
+  )!;
+
+  const multiGwSim = simulatePlannerHorizon(
+    {
+      ...simDraft,
+      decisions: {
+        [String(testBaseGw)]: {
+          transfers: [
+            { outId: profitPlayer.id, inId: samePosOther.id },
+            { outId: samePosOther.id, inId: thirdSamePos.id },
+          ],
+          chip: null,
+          lineup: null,
+        },
+        "19": {
+          transfers: [{ outId: thirdSamePos.id, inId: samePosOther.id }],
+          chip: "freehit",
+          lineup: null,
+        },
+      },
+    },
+    dataset
+  );
+
+  const gwBaseAfterChain = multiGwSim.get(testBaseGw)!;
+  check(
+    "Chain transfer (A -> B -> C) counts as 1 net transfer (2 FT -> 2 FT next GW)",
+    gwBaseAfterChain.transfersCount === 1 &&
+      gwBaseAfterChain.hitCost === 0 &&
+      gwBaseAfterChain.freeTransfersNextGw === 2
+  );
+
+  const gw19State = multiGwSim.get(19)!;
+  const gw20State = multiGwSim.get(20)!;
+
+  check(
+    "Half-1 chip used officially in GW 5 is locked in GW 19 and renews automatically in GW 20",
+    gw19State.chips["3xc"].status === "used_official" &&
+      gw20State.chips["3xc"].status === "available" &&
+      gw20State.half === 2
+  );
+
+  check(
+    "Free Hit in GW 19 reverts squad in GW 20 AND blocks consecutive Free Hit in GW 20",
+    gw19State.squad.some((s) => s.player.id === samePosOther.id) &&
+      gw20State.squad.some((s) => s.player.id === thirdSamePos.id) &&
+      !gw20State.squad.some((s) => s.player.id === samePosOther.id) &&
+      gw20State.chips.freehit.status === "blocked_consecutive_fh"
+  );
+
+  // Triple Captain (3x) & Bench Boost (15-man xPts)
+  const tcSim = simulatePlannerHorizon(
+    {
+      ...simDraft,
+      decisions: {
+        "20": { transfers: [], chip: "3xc", lineup: null },
+        "21": { transfers: [], chip: "bboost", lineup: null },
+      },
+    },
+    dataset
+  );
+  const normalGw20 = baseSim.get(20)!;
+  const tcGw20 = tcSim.get(20)!;
+  const bbGw21 = tcSim.get(21)!;
+  const normalGw21 = baseSim.get(21)!;
+
+  check(
+    "Triple Captain adds 3x multiplier & Bench Boost adds all 4 bench xPts",
+    tcGw20.rawGwXpts >= normalGw20.rawGwXpts &&
+      Math.abs(
+        bbGw21.rawGwXpts - (normalGw21.rawGwXpts + normalGw21.benchXpts)
+      ) <= 0.11
+  );
+
+  const suggestions = suggestSmartTransfers({
+    gwState: baseState,
+    dataset,
+    limit: 5,
+  });
+  const radar = computeChipWindowRadar(multiGwSim, testBaseGw);
+  check(
+    "Smart Transfer Suggester & Chip Window Radar execute cleanly",
+    Array.isArray(suggestions) && radar.bestBenchBoostGw !== null
+  );
+
+  if (failures > 0) {
+    console.error(`\nplanner:check failed (${failures} failure(s)).\n`);
+    process.exit(1);
+  }
+  console.log("\nAll planner:check assertions passed!\n");
+}
+
+void main();

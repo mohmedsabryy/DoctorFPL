@@ -1,0 +1,138 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { after } from "next/server";
+import { Container } from "@/components/container";
+import { EmptyState } from "@/components/empty-state";
+import { PlannerHub } from "@/components/planner/planner-hub";
+import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
+import { alternatesFor } from "@/i18n/metadata";
+import { resolveUpcomingOpenGameweekId } from "@/lib/fdr-model";
+import type {
+  PlannerDraftPayload,
+  SavedPlannerDraftDto,
+} from "@/lib/planner-types";
+import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/session";
+import { syncGameweekFlagsInBackground } from "@/server/services/live-matchday";
+import {
+  getPlannerDataset,
+  listUserPlannerDrafts,
+  loadManagerPlannerSeed,
+} from "@/server/services/planner";
+import { triggerPlayersBackgroundSync } from "@/server/services/players-sync";
+
+type PageProps = {
+  params: Promise<{ locale: string }>;
+};
+
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const { locale: raw } = await params;
+  const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  const dictionary = getDictionary(locale);
+
+  return {
+    title: dictionary.metadata.titles.planner,
+    description: dictionary.metadata.descriptions.planner,
+    alternates: alternatesFor("/planner", locale),
+  };
+}
+
+export default async function PlannerPage({ params }: PageProps) {
+  const { locale: raw } = await params;
+  if (!isLocale(raw)) notFound();
+  const locale = raw;
+
+  const dictionary = getDictionary(locale);
+  const [datasetRes, session] = await Promise.all([
+    getPlannerDataset(),
+    getSession(),
+  ]);
+
+  if (datasetRes.meta.stale) {
+    after(async () => {
+      await Promise.all([
+        syncGameweekFlagsInBackground(),
+        triggerPlayersBackgroundSync(),
+      ]);
+    });
+  }
+
+  const dataset = datasetRes.data;
+  const unavailable =
+    dataset === null ||
+    datasetRes.meta.source === "none" ||
+    dataset.players.length === 0 ||
+    dataset.gameweeks.length === 0;
+
+  if (unavailable) {
+    return (
+      <div>
+        <section className="bg-hero-arena border-b border-white/10 text-white">
+          <Container className="py-4 md:py-6">
+            <h1 className="font-heading text-2xl font-extrabold tracking-tight text-white sm:text-3xl md:text-display">
+              {dictionary.planner.title}
+            </h1>
+          </Container>
+        </section>
+
+        <Container className="py-6 md:py-8">
+          <EmptyState
+            title={dictionary.common.unavailableHeading}
+            description={dictionary.common.unavailableBody}
+          />
+        </Container>
+      </div>
+    );
+  }
+
+  const baseGw = resolveUpcomingOpenGameweekId(dataset.gameweeks);
+
+  let linkedManagerId: number | null = null;
+  let initialServerDrafts: SavedPlannerDraftDto[] = [];
+  let initialLinkedSeedPayload: PlannerDraftPayload | null = null;
+  let initialLinkedTeamName: string | null = null;
+
+  if (session?.user) {
+    const [dbUser, savedDrafts] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { fplManagerId: true },
+      }),
+      listUserPlannerDrafts(session.user.id, baseGw),
+    ]);
+
+    linkedManagerId = dbUser?.fplManagerId ?? null;
+    initialServerDrafts = savedDrafts;
+
+    // Fast non-blocking Redis check when user is linked and has no saved drafts yet
+    if (linkedManagerId !== null && initialServerDrafts.length === 0) {
+      const cachedSeed = await loadManagerPlannerSeed({
+        managerId: linkedManagerId,
+        baseGw,
+        dataset,
+        origin: "linked",
+        cacheOnly: true,
+      });
+      if (cachedSeed.ok) {
+        initialLinkedSeedPayload = cachedSeed.payload;
+        initialLinkedTeamName = cachedSeed.seed.teamName || null;
+      }
+    }
+  }
+
+  return (
+    <PlannerHub
+      dataset={dataset}
+      baseGw={baseGw}
+      locale={locale}
+      isAuthenticated={Boolean(session?.user)}
+      linkedManagerId={linkedManagerId}
+      initialServerDrafts={initialServerDrafts}
+      initialLinkedSeedPayload={initialLinkedSeedPayload}
+      initialLinkedTeamName={initialLinkedTeamName}
+    />
+  );
+}

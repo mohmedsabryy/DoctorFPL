@@ -2,9 +2,11 @@ import {
   fetchManagerEntry,
   fetchManagerHistory,
   fetchManagerPicks,
+  fetchManagerTransfers,
   isValidManagerId,
   type FplManagerPicks,
   type FplManagerSummary,
+  type FplManagerTransfer,
 } from "./fpl-api";
 import { CACHE_KEYS, CACHE_TTL_SECONDS, cacheGet, cacheSet } from "./fpl-cache";
 import { prisma } from "./prisma";
@@ -136,6 +138,34 @@ export async function loadManagerHistory(
     CACHE_TTL_SECONDS.entryHistory
   );
   return result.history;
+}
+
+/**
+ * Loads a manager's chronological transfer history from Redis cache or FPL's
+ * `/entry/{id}/transfers/` endpoint for exact purchase/selling price calculation.
+ */
+export async function loadManagerTransfers(
+  managerId: number | null | undefined,
+  forceRefresh = false
+): Promise<FplManagerTransfer[] | null> {
+  if (!isValidManagerId(managerId)) return null;
+
+  if (!forceRefresh) {
+    const cached = await cacheGet<FplManagerTransfer[]>(
+      CACHE_KEYS.entryTransfers(managerId)
+    );
+    if (cached) return cached.value;
+  }
+
+  const result = await fetchManagerTransfers(managerId);
+  if (!result.ok) return null;
+
+  await cacheSet(
+    CACHE_KEYS.entryTransfers(managerId),
+    result.transfers,
+    CACHE_TTL_SECONDS.entryTransfers
+  );
+  return result.transfers;
 }
 
 export type LoadedManagerGwPicks = {

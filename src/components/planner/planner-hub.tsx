@@ -1,0 +1,1513 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  DownloadCloud,
+  RefreshCw,
+  ShoppingBag,
+  Sparkles,
+  Wand2,
+  X,
+} from "lucide-react";
+import {
+  deletePlannerDraftAction,
+  duplicatePlannerDraftAction,
+  importManagerForPlannerAction,
+  renamePlannerDraftAction,
+  savePlannerDraftAction,
+  setActivePlannerDraftAction,
+  syncGuestDraftsAction,
+} from "@/actions/planner";
+import { Container } from "@/components/container";
+import { CompareDraftsDialog } from "@/components/planner/compare-drafts-dialog";
+import { ImportPlannerTeamDialog } from "@/components/planner/import-team-dialog";
+import { PlannerDraftsBar } from "@/components/planner/planner-drafts-bar";
+import {
+  PlannerMarketDock,
+  type MarketTab,
+} from "@/components/planner/planner-market-dock";
+import { PlannerPitch } from "@/components/planner/planner-pitch";
+import { PlannerTimelineHud } from "@/components/planner/planner-timeline-hud";
+import { PlannerTransfersReceipt } from "@/components/planner/planner-transfers-receipt";
+import { SavePlannerImageDialog } from "@/components/planner/save-planner-image-dialog";
+import { PlayerDialog } from "@/components/players/player-dialog";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Spinner } from "@/components/ui/spinner";
+import type { Locale } from "@/i18n/config";
+import { format, getDictionary } from "@/i18n/dictionaries";
+import {
+  autoCompleteSquadWithinBudget,
+  buildDefaultStarterDraft,
+  buildEmptyScratchDraft,
+  computeChipWindowRadar,
+  optimizeLineupForSquad,
+  parsePlannerDraftPayload,
+  simulatePlannerHorizon,
+  suggestSmartTransfers,
+  swapOutfieldBenchOrder,
+  swapStarterAndBenchInLineup,
+} from "@/lib/planner-engine";
+import type {
+  PlannerDataset,
+  PlannerDraftPayload,
+  PlannerGwDecision,
+  PlannerManagerSeed,
+  PlannerTransferMove,
+  SavedPlannerDraftDto,
+} from "@/lib/planner-types";
+import {
+  swapCaptaincy,
+  swapViceCaptaincy,
+  type FplPositionId,
+} from "@/lib/fpl-rules";
+import type { FplChipCode } from "@/lib/profile";
+import { toastError, toastSuccess } from "@/lib/toast";
+
+const GUEST_STORAGE_KEY = "doctorfpl:planner:drafts:v1";
+
+function readGuestLocalDrafts(baseGw: number): SavedPlannerDraftDto[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(GUEST_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const out: SavedPlannerDraftDto[] = [];
+    for (const item of parsed) {
+      if (typeof item !== "object" || item === null) continue;
+      const rec = item as Record<string, unknown>;
+      const payload = parsePlannerDraftPayload(rec.payload, baseGw);
+      if (!payload) continue;
+      out.push({
+        id:
+          typeof rec.id === "string" && rec.id.length > 0
+            ? rec.id
+            : `local-${out.length + 1}`,
+        name:
+          typeof rec.name === "string" && rec.name.trim().length > 0
+            ? rec.name.trim()
+            : "Plan",
+        formation:
+          typeof rec.formation === "string" ? rec.formation : "3-4-3",
+        isActive: Boolean(rec.isActive),
+        updatedAt:
+          typeof rec.updatedAt === "string"
+            ? rec.updatedAt
+            : new Date().toISOString(),
+        payload,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function writeGuestLocalDrafts(drafts: ReadonlyArray<SavedPlannerDraftDto>) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(drafts));
+  } catch {
+    // Storage quota or private-mode restriction
+  }
+}
+
+function clearGuestLocalDrafts() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(GUEST_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+function ensureGwDecision(
+  decisions: Record<string, PlannerGwDecision>,
+  gw: number
+): PlannerGwDecision {
+  const existing = decisions[String(gw)];
+  if (existing) {
+    return {
+      transfers: [...existing.transfers],
+      chip: existing.chip,
+      lineup: existing.lineup
+        ? {
+            starterIds: [...existing.lineup.starterIds],
+            benchIds: [...existing.lineup.benchIds],
+            captainId: existing.lineup.captainId,
+            viceCaptainId: existing.lineup.viceCaptainId,
+          }
+        : null,
+    };
+  }
+  return { transfers: [], chip: null, lineup: null };
+}
+
+function appendCollapsedMove(
+  existing: ReadonlyArray<PlannerTransferMove>,
+  nextMove: PlannerTransferMove
+): PlannerTransferMove[] {
+  const list = [...existing];
+  // If `nextMove.outId` was just brought in during this same GW (`prev.inId === nextMove.outId`), collapse `prev.outId -> nextMove.inId`
+  if (nextMove.outId > 0) {
+    const prevIdx = list.findIndex((m) => m.inId === nextMove.outId);
+    if (prevIdx !== -1) {
+      const prev = list[prevIdx]!;
+      if (prev.outId === nextMove.inId) {
+        list.splice(prevIdx, 1);
+        return list;
+      }
+      list[prevIdx] = { outId: prev.outId, inId: nextMove.inId };
+      return list;
+    }
+  }
+  list.push(nextMove);
+  return list;
+}
+
+export function PlannerHub({
+  dataset,
+  baseGw,
+  locale,
+  isAuthenticated,
+  linkedManagerId,
+  initialServerDrafts,
+  initialLinkedSeedPayload,
+  initialLinkedTeamName,
+}: {
+  dataset: PlannerDataset;
+  baseGw: number;
+  locale: Locale;
+  isAuthenticated: boolean;
+  linkedManagerId: number | null;
+  initialServerDrafts: SavedPlannerDraftDto[];
+  initialLinkedSeedPayload: PlannerDraftPayload | null;
+  initialLinkedTeamName: string | null;
+}) {
+  const dictionary = getDictionary(locale);
+  const copy = dictionary.planner;
+
+  const defaultStarterPayload = useMemo(
+    () => buildDefaultStarterDraft(dataset.players, baseGw),
+    [dataset.players, baseGw]
+  );
+
+  const initialActiveServerDraft =
+    initialServerDrafts.find((d) => d.isActive) ?? initialServerDrafts[0] ?? null;
+
+  const [drafts, setDrafts] = useState<SavedPlannerDraftDto[]>(() => {
+    if (initialServerDrafts.length > 0) return initialServerDrafts;
+    if (initialLinkedSeedPayload) {
+      const draftName = initialLinkedTeamName
+        ? format(copy.drafts.linkedDraftName, { team: initialLinkedTeamName })
+        : copy.drafts.defaultDraftName;
+      return [
+        {
+          id: "pending-linked",
+          name: draftName,
+          formation: "3-4-3",
+          isActive: true,
+          updatedAt: new Date().toISOString(),
+          payload: initialLinkedSeedPayload,
+        },
+      ];
+    }
+    return [
+      {
+        id: "local-1",
+        name: copy.drafts.defaultDraftName,
+        formation: "3-4-3",
+        isActive: true,
+        updatedAt: new Date().toISOString(),
+        payload: defaultStarterPayload,
+      },
+    ];
+  });
+
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(() => {
+    if (initialActiveServerDraft) return initialActiveServerDraft.id;
+    if (initialLinkedSeedPayload) return "pending-linked";
+    return "local-1";
+  });
+
+  const [payload, setPayload] = useState<PlannerDraftPayload>(() => {
+    if (initialActiveServerDraft) return initialActiveServerDraft.payload;
+    if (initialLinkedSeedPayload) return initialLinkedSeedPayload;
+    return defaultStarterPayload;
+  });
+
+  const [activeGw, setActiveGw] = useState<number>(() =>
+    Math.max(baseGw, payload.baseGw)
+  );
+  const [isDirty, setIsDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [syncingLinked, setSyncingLinked] = useState(false);
+
+  const [marketTab, setMarketTab] = useState<MarketTab>("players");
+  const [replacingPlayerId, setReplacingPlayerId] = useState<number | null>(
+    null
+  );
+  const [addingPosId, setAddingPosId] = useState<FplPositionId | null>(null);
+  const [mobileMarketOpen, setMobileMarketOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
+  const [dossierPlayerId, setDossierPlayerId] = useState<number | null>(null);
+
+  const initializedMountRef = useRef(false);
+  const autoSaveTimerRef = useRef<number | null>(null);
+
+  const playerMap = useMemo(
+    () => new Map(dataset.players.map((p) => [p.id, p])),
+    [dataset.players]
+  );
+
+  // Simulated Multi-GW State (`baseGw..38`) — O(1) instant horizon lookup
+  const horizonMap = useMemo(
+    () => simulatePlannerHorizon(payload, dataset),
+    [payload, dataset]
+  );
+
+  const effectiveGw = useMemo(() => {
+    if (horizonMap.has(activeGw)) return activeGw;
+    return Math.max(baseGw, payload.baseGw);
+  }, [horizonMap, activeGw, baseGw, payload.baseGw]);
+
+  const gwState = useMemo(
+    () =>
+      horizonMap.get(effectiveGw) ??
+      Array.from(horizonMap.values())[0]!,
+    [horizonMap, effectiveGw]
+  );
+
+  const chipRadar = useMemo(
+    () => computeChipWindowRadar(horizonMap, effectiveGw),
+    [horizonMap, effectiveGw]
+  );
+
+  const smartSuggestions = useMemo(
+    () =>
+      suggestSmartTransfers({
+        gwState,
+        dataset,
+        focusPlayerId: replacingPlayerId,
+        limit: 6,
+      }),
+    [gwState, dataset, replacingPlayerId]
+  );
+
+  const localizedDrafts = useMemo(() => {
+    const enDefault = getDictionary("en").planner.drafts.defaultDraftName;
+    const arDefault = getDictionary("ar").planner.drafts.defaultDraftName;
+    const enScratch = getDictionary("en").planner.drafts.scratchDraftName;
+    const arScratch = getDictionary("ar").planner.drafts.scratchDraftName;
+
+    return drafts.map((d) => {
+      if (d.id.startsWith("local-")) {
+        if (d.name === enDefault || d.name === arDefault) {
+          return { ...d, name: copy.drafts.defaultDraftName };
+        }
+        if (d.name === enScratch || d.name === arScratch) {
+          return { ...d, name: copy.drafts.scratchDraftName };
+        }
+      }
+      return d;
+    });
+  }, [drafts, copy.drafts.defaultDraftName, copy.drafts.scratchDraftName]);
+
+  const activeDraftMeta = useMemo(
+    () =>
+      localizedDrafts.find((d) => d.id === activeDraftId) ??
+      localizedDrafts[0] ??
+      null,
+    [localizedDrafts, activeDraftId]
+  );
+  const activeDraftName =
+    activeDraftMeta?.name ?? copy.drafts.defaultDraftName;
+
+  // Mount hydration: guest localStorage drafts OR automatic 1st-visit linked FPL import
+  useEffect(() => {
+    if (initializedMountRef.current) return;
+    initializedMountRef.current = true;
+
+    if (!isAuthenticated) {
+      const stored = readGuestLocalDrafts(baseGw);
+      if (stored.length > 0) {
+        const active = stored.find((d) => d.isActive) ?? stored[0]!;
+        setDrafts(stored);
+        setActiveDraftId(active.id);
+        setPayload(active.payload);
+        setActiveGw(Math.max(baseGw, active.payload.baseGw));
+      } else {
+        writeGuestLocalDrafts(drafts);
+      }
+      return;
+    }
+
+    // Signed-in user: migrate any guest localStorage drafts once
+    const guestLeftovers = readGuestLocalDrafts(baseGw);
+    if (guestLeftovers.length > 0 && initialServerDrafts.length === 0) {
+      void (async () => {
+        const res = await syncGuestDraftsAction(
+          guestLeftovers.map((g) => ({
+            name: g.name,
+            formation: g.formation,
+            payload: g.payload,
+          }))
+        );
+        clearGuestLocalDrafts();
+        if (res.ok && res.drafts.length > 0) {
+          const active = res.drafts.find((d) => d.isActive) ?? res.drafts[0]!;
+          setDrafts(res.drafts);
+          setActiveDraftId(active.id);
+          setPayload(active.payload);
+          return;
+        }
+      })();
+      return;
+    }
+
+    // Signed-in & linked manager with 0 saved drafts yet: persist SSR seed or auto-fetch
+    if (initialServerDrafts.length === 0 && linkedManagerId !== null) {
+      if (initialLinkedSeedPayload) {
+        const draftName = initialLinkedTeamName
+          ? format(copy.drafts.linkedDraftName, { team: initialLinkedTeamName })
+          : copy.drafts.defaultDraftName;
+        void (async () => {
+          const saved = await savePlannerDraftAction({
+            id: null,
+            name: draftName,
+            formation: gwState.formationLabel,
+            payload: initialLinkedSeedPayload,
+            makeActive: true,
+          });
+          if (saved.ok) {
+            setDrafts(saved.drafts);
+            setActiveDraftId(saved.draft.id);
+          }
+        })();
+      } else {
+        setSyncingLinked(true);
+        void (async () => {
+          const res = await importManagerForPlannerAction(
+            linkedManagerId,
+            false
+          );
+          setSyncingLinked(false);
+          if (res.ok) {
+            setPayload(res.payload);
+            setActiveGw(res.payload.baseGw);
+            const draftName = res.seed.teamName
+              ? format(copy.drafts.linkedDraftName, {
+                  team: res.seed.teamName,
+                })
+              : copy.drafts.defaultDraftName;
+            const saved = await savePlannerDraftAction({
+              id: null,
+              name: draftName,
+              formation: "3-4-3",
+              payload: res.payload,
+              makeActive: true,
+            });
+            if (saved.ok) {
+              setDrafts(saved.drafts);
+              setActiveDraftId(saved.draft.id);
+            }
+          }
+        })();
+      }
+    }
+  }, [
+    isAuthenticated,
+    baseGw,
+    drafts,
+    initialServerDrafts.length,
+    linkedManagerId,
+    initialLinkedSeedPayload,
+    initialLinkedTeamName,
+    copy.drafts.linkedDraftName,
+    copy.drafts.defaultDraftName,
+    gwState.formationLabel,
+  ]);
+
+  // Persist payload mutations to local draft state (and debounced cloud save for signed-in users)
+  const commitPayload = useCallback(
+    (nextPayload: PlannerDraftPayload) => {
+      setPayload(nextPayload);
+      setIsDirty(true);
+
+      setDrafts((prev) => {
+        const updated = prev.map((d) =>
+          d.id === activeDraftId
+            ? {
+                ...d,
+                payload: nextPayload,
+                updatedAt: new Date().toISOString(),
+              }
+            : d
+        );
+        if (!isAuthenticated) {
+          writeGuestLocalDrafts(updated);
+        }
+        return updated;
+      });
+
+      if (
+        isAuthenticated &&
+        activeDraftId &&
+        activeDraftId !== "pending-linked" &&
+        !activeDraftId.startsWith("local-")
+      ) {
+        if (autoSaveTimerRef.current) {
+          window.clearTimeout(autoSaveTimerRef.current);
+        }
+        autoSaveTimerRef.current = window.setTimeout(() => {
+          void (async () => {
+            setSaving(true);
+            const res = await savePlannerDraftAction({
+              id: activeDraftId,
+              name: activeDraftName,
+              formation: gwState.formationLabel,
+              payload: nextPayload,
+              makeActive: true,
+            });
+            setSaving(false);
+            if (res.ok) {
+              setIsDirty(false);
+              setDrafts(res.drafts);
+            }
+          })();
+        }, 1600);
+      }
+    },
+    [
+      activeDraftId,
+      activeDraftName,
+      gwState.formationLabel,
+      isAuthenticated,
+    ]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (autoSaveTimerRef.current) {
+        window.clearTimeout(autoSaveTimerRef.current);
+      }
+    };
+  }, []);
+
+  // ── Draft Management Handlers ─────────────────────────────────────────────
+  const handleSaveCurrentDraft = async () => {
+    if (!isAuthenticated) {
+      setIsDirty(false);
+      writeGuestLocalDrafts(drafts);
+      toastSuccess(
+        "planner-local-save",
+        format(copy.drafts.savedToast, { name: activeDraftName })
+      );
+      return;
+    }
+
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+    }
+
+    setSaving(true);
+    const targetId =
+      activeDraftId &&
+      activeDraftId !== "pending-linked" &&
+      !activeDraftId.startsWith("local-")
+        ? activeDraftId
+        : null;
+
+    const res = await savePlannerDraftAction({
+      id: targetId,
+      name: activeDraftName,
+      formation: gwState.formationLabel,
+      payload,
+      makeActive: true,
+    });
+    setSaving(false);
+
+    if (!res.ok) {
+      toastError("planner-save-err", res.error);
+      return;
+    }
+
+    setIsDirty(false);
+    setDrafts(res.drafts);
+    setActiveDraftId(res.draft.id);
+    toastSuccess(
+      "planner-cloud-save",
+      format(copy.drafts.savedToast, { name: res.draft.name })
+    );
+  };
+
+  const handleSaveAsNewDraft = async (name: string) => {
+    if (!isAuthenticated) {
+      const nextId = `local-${Date.now()}`;
+      const newEntry: SavedPlannerDraftDto = {
+        id: nextId,
+        name,
+        formation: gwState.formationLabel,
+        isActive: true,
+        updatedAt: new Date().toISOString(),
+        payload,
+      };
+      const nextList = [
+        newEntry,
+        ...drafts.map((d) => ({ ...d, isActive: false })),
+      ];
+      setDrafts(nextList);
+      setActiveDraftId(nextId);
+      setIsDirty(false);
+      writeGuestLocalDrafts(nextList);
+      toastSuccess(
+        "planner-new-local",
+        format(copy.drafts.savedToast, { name })
+      );
+      return;
+    }
+
+    setSaving(true);
+    const res = await savePlannerDraftAction({
+      id: null,
+      name,
+      formation: gwState.formationLabel,
+      payload,
+      makeActive: true,
+    });
+    setSaving(false);
+    if (!res.ok) {
+      toastError("planner-new-err", res.error);
+      return;
+    }
+    setDrafts(res.drafts);
+    setActiveDraftId(res.draft.id);
+    setIsDirty(false);
+    toastSuccess("planner-new-cloud", format(copy.drafts.savedToast, { name }));
+  };
+
+  const handleSelectDraft = async (id: string) => {
+    const target = drafts.find((d) => d.id === id);
+    if (!target) return;
+
+    setActiveDraftId(target.id);
+    setPayload(target.payload);
+    setActiveGw(Math.max(baseGw, target.payload.baseGw));
+    setReplacingPlayerId(null);
+    setAddingPosId(null);
+    setIsDirty(false);
+
+    if (!isAuthenticated) {
+      const updated = drafts.map((d) => ({ ...d, isActive: d.id === id }));
+      setDrafts(updated);
+      writeGuestLocalDrafts(updated);
+      return;
+    }
+
+    if (!id.startsWith("local-") && id !== "pending-linked") {
+      const res = await setActivePlannerDraftAction(id);
+      if (res.ok) setDrafts(res.drafts);
+    }
+  };
+
+  const handleRenameDraft = async (id: string, name: string) => {
+    if (!isAuthenticated || id.startsWith("local-")) {
+      const updated = drafts.map((d) => (d.id === id ? { ...d, name } : d));
+      setDrafts(updated);
+      writeGuestLocalDrafts(updated);
+      return;
+    }
+    const res = await renamePlannerDraftAction(id, name);
+    if (res.ok) setDrafts(res.drafts);
+    else toastError("planner-rename-err", res.error);
+  };
+
+  const handleDuplicateDraft = async (id: string) => {
+    const src = drafts.find((d) => d.id === id);
+    if (!src) return;
+
+    if (!isAuthenticated || id.startsWith("local-")) {
+      const nextId = `local-${Date.now()}`;
+      const dupName = format(copy.drafts.copySuffix, { name: src.name });
+      const entry: SavedPlannerDraftDto = {
+        id: nextId,
+        name: dupName,
+        formation: src.formation,
+        isActive: true,
+        updatedAt: new Date().toISOString(),
+        payload: structuredClone(src.payload),
+      };
+      const updated = [
+        entry,
+        ...drafts.map((d) => ({ ...d, isActive: false })),
+      ];
+      setDrafts(updated);
+      setActiveDraftId(nextId);
+      setPayload(entry.payload);
+      writeGuestLocalDrafts(updated);
+      return;
+    }
+
+    const res = await duplicatePlannerDraftAction(id);
+    if (!res.ok) {
+      toastError("planner-dup-err", res.error);
+      return;
+    }
+    setDrafts(res.drafts);
+    setActiveDraftId(res.draft.id);
+    setPayload(res.draft.payload);
+  };
+
+  const handleDeleteDraft = async (id: string) => {
+    if (drafts.length <= 1) return;
+
+    if (!isAuthenticated || id.startsWith("local-")) {
+      const remaining = drafts.filter((d) => d.id !== id);
+      const nextActive = remaining[0]!;
+      const normalized = remaining.map((d, idx) => ({
+        ...d,
+        isActive: idx === 0,
+      }));
+      setDrafts(normalized);
+      setActiveDraftId(nextActive.id);
+      setPayload(nextActive.payload);
+      writeGuestLocalDrafts(normalized);
+      toastSuccess("planner-del-local", copy.drafts.deletedToast);
+      return;
+    }
+
+    const res = await deletePlannerDraftAction(id);
+    if (!res.ok) {
+      toastError("planner-del-err", res.error);
+      return;
+    }
+    setDrafts(res.drafts);
+    const nextActive = res.drafts.find((d) => d.isActive) ?? res.drafts[0];
+    if (nextActive) {
+      setActiveDraftId(nextActive.id);
+      setPayload(nextActive.payload);
+    }
+    toastSuccess("planner-del-cloud", copy.drafts.deletedToast);
+  };
+
+  const handleBuildEmptyScratch = async () => {
+    const empty = buildEmptyScratchDraft(baseGw);
+    setReplacingPlayerId(null);
+    setAddingPosId(null);
+    setActiveGw(baseGw);
+
+    if (!isAuthenticated) {
+      const nextId = `local-${Date.now()}`;
+      const entry: SavedPlannerDraftDto = {
+        id: nextId,
+        name: copy.drafts.scratchDraftName,
+        formation: "4-4-2",
+        isActive: true,
+        updatedAt: new Date().toISOString(),
+        payload: empty,
+      };
+      const updated = [
+        entry,
+        ...drafts.map((d) => ({ ...d, isActive: false })),
+      ];
+      setDrafts(updated);
+      setActiveDraftId(nextId);
+      setPayload(empty);
+      writeGuestLocalDrafts(updated);
+      return;
+    }
+
+    setSaving(true);
+    const res = await savePlannerDraftAction({
+      id: null,
+      name: copy.drafts.scratchDraftName,
+      formation: "4-4-2",
+      payload: empty,
+      makeActive: true,
+    });
+    setSaving(false);
+    if (res.ok) {
+      setDrafts(res.drafts);
+      setActiveDraftId(res.draft.id);
+      setPayload(empty);
+    } else {
+      commitPayload(empty);
+    }
+  };
+
+  const handleSyncLinkedTeam = async () => {
+    if (!linkedManagerId) {
+      setImportModalOpen(true);
+      return;
+    }
+    setSyncingLinked(true);
+    const res = await importManagerForPlannerAction(linkedManagerId, true);
+    setSyncingLinked(false);
+
+    if (!res.ok) {
+      toastError("planner-sync-err", res.error);
+      return;
+    }
+
+    commitPayload(res.payload);
+    setActiveGw(res.payload.baseGw);
+    setReplacingPlayerId(null);
+    setAddingPosId(null);
+    toastSuccess(
+      "planner-synced",
+      format(copy.importModal.importedToast, {
+        team: res.seed.teamName || dictionary.settings.fplId.unnamedTeam,
+        gw: baseGw,
+      })
+    );
+  };
+
+  const handleImportedSquad = async (
+    seed: PlannerManagerSeed,
+    importedPayload: PlannerDraftPayload
+  ) => {
+    const planName = format(copy.drafts.linkedDraftName, {
+      team: seed.teamName || `#${seed.managerId}`,
+    });
+
+    setReplacingPlayerId(null);
+    setAddingPosId(null);
+    setActiveGw(importedPayload.baseGw);
+
+    if (!isAuthenticated) {
+      const nextId = `local-${Date.now()}`;
+      const entry: SavedPlannerDraftDto = {
+        id: nextId,
+        name: planName,
+        formation: "3-4-3",
+        isActive: true,
+        updatedAt: new Date().toISOString(),
+        payload: importedPayload,
+      };
+      const updated = [
+        entry,
+        ...drafts.map((d) => ({ ...d, isActive: false })),
+      ];
+      setDrafts(updated);
+      setActiveDraftId(nextId);
+      setPayload(importedPayload);
+      writeGuestLocalDrafts(updated);
+      return;
+    }
+
+    setSaving(true);
+    const res = await savePlannerDraftAction({
+      id: null,
+      name: planName,
+      formation: "3-4-3",
+      payload: importedPayload,
+      makeActive: true,
+    });
+    setSaving(false);
+    if (res.ok) {
+      setDrafts(res.drafts);
+      setActiveDraftId(res.draft.id);
+      setPayload(importedPayload);
+    } else {
+      commitPayload(importedPayload);
+    }
+  };
+
+  // ── Tactical Pitch & Transfer Handlers ────────────────────────────────────
+  const handleToggleChip = (code: FplChipCode) => {
+    const nextDecisions = { ...payload.decisions };
+    const dec = ensureGwDecision(nextDecisions, effectiveGw);
+    dec.chip = dec.chip === code ? null : code;
+    nextDecisions[String(effectiveGw)] = dec;
+    commitPayload({ ...payload, decisions: nextDecisions });
+  };
+
+  const handleAutoPickXi = () => {
+    const squadMembers = gwState.squad.map((s) => ({
+      id: s.player.id,
+      purchasePrice: s.purchasePrice,
+    }));
+    const optimal = optimizeLineupForSquad(
+      squadMembers,
+      playerMap,
+      effectiveGw
+    );
+    const nextDecisions = { ...payload.decisions };
+    const dec = ensureGwDecision(nextDecisions, effectiveGw);
+    dec.lineup = optimal;
+    nextDecisions[String(effectiveGw)] = dec;
+    commitPayload({ ...payload, decisions: nextDecisions });
+  };
+
+  const handleAutoCompleteSquad = () => {
+    const currentMembers = gwState.squad.map((s) => ({
+      id: s.player.id,
+      purchasePrice: s.purchasePrice,
+    }));
+    const { squad, remainingBankTenths } = autoCompleteSquadWithinBudget({
+      currentSquad: currentMembers,
+      availableBankTenths: gwState.bankTenths,
+      players: dataset.players,
+      baseGw: effectiveGw,
+    });
+
+    if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
+      const initialLineup = optimizeLineupForSquad(
+        squad,
+        playerMap,
+        effectiveGw
+      );
+      commitPayload({
+        ...payload,
+        initialSquad: squad,
+        initialBank: remainingBankTenths,
+        initialLineup,
+        decisions: {
+          ...payload.decisions,
+          [String(effectiveGw)]: {
+            transfers: [],
+            chip: payload.decisions[String(effectiveGw)]?.chip ?? null,
+            lineup: initialLineup,
+          },
+        },
+      });
+      return;
+    }
+
+    const existingSet = new Set(currentMembers.map((m) => m.id));
+    const added = squad.filter((m) => !existingSet.has(m.id));
+    const nextDecisions = { ...payload.decisions };
+    const dec = ensureGwDecision(nextDecisions, effectiveGw);
+    for (const item of added) {
+      dec.transfers = appendCollapsedMove(dec.transfers, {
+        outId: 0,
+        inId: item.id,
+      });
+    }
+    nextDecisions[String(effectiveGw)] = dec;
+    commitPayload({ ...payload, decisions: nextDecisions });
+  };
+
+  const handleStartReplacePlayer = (playerId: number) => {
+    setReplacingPlayerId(playerId);
+    setAddingPosId(null);
+    setMarketTab("players");
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setMobileMarketOpen(true);
+    }
+  };
+
+  const handleAddEmptyPosition = (posId: FplPositionId) => {
+    setAddingPosId(posId);
+    setReplacingPlayerId(null);
+    setMarketTab("players");
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setMobileMarketOpen(true);
+    }
+  };
+
+  const handleExecuteSwap = (outId: number, inId: number) => {
+    if (outId === inId) return;
+
+    if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
+      const inP = playerMap.get(inId);
+      const outM = payload.initialSquad.find((m) => m.id === outId);
+      const outP = playerMap.get(outId);
+      if (inP && outM && outP) {
+        const nextInitialSquad = payload.initialSquad.map((m) =>
+          m.id === outId ? { id: inId, purchasePrice: inP.nowCost } : m
+        );
+        const nextBank = payload.initialBank + outM.purchasePrice - inP.nowCost;
+        const nextLineup = {
+          starterIds: gwState.starters.map((s) =>
+            s.player.id === outId ? inId : s.player.id
+          ),
+          benchIds: gwState.bench.map((b) =>
+            b.player.id === outId ? inId : b.player.id
+          ),
+          captainId: gwState.captainId === outId ? inId : gwState.captainId,
+          viceCaptainId:
+            gwState.viceCaptainId === outId ? inId : gwState.viceCaptainId,
+        };
+        commitPayload({
+          ...payload,
+          initialSquad: nextInitialSquad,
+          initialBank: nextBank,
+          initialLineup: nextLineup,
+        });
+        setReplacingPlayerId(null);
+        setAddingPosId(null);
+        setMobileMarketOpen(false);
+        return;
+      }
+    }
+
+    const nextDecisions = { ...payload.decisions };
+    const dec = ensureGwDecision(nextDecisions, effectiveGw);
+    dec.transfers = appendCollapsedMove(dec.transfers, { outId, inId });
+    if (dec.lineup) {
+      dec.lineup = {
+        starterIds: dec.lineup.starterIds.map((id) =>
+          id === outId ? inId : id
+        ),
+        benchIds: dec.lineup.benchIds.map((id) => (id === outId ? inId : id)),
+        captainId: dec.lineup.captainId === outId ? inId : dec.lineup.captainId,
+        viceCaptainId:
+          dec.lineup.viceCaptainId === outId ? inId : dec.lineup.viceCaptainId,
+      };
+    }
+    nextDecisions[String(effectiveGw)] = dec;
+    commitPayload({ ...payload, decisions: nextDecisions });
+    setReplacingPlayerId(null);
+    setAddingPosId(null);
+    setMobileMarketOpen(false);
+  };
+
+  const handleExecuteAddEmpty = (inId: number) => {
+    const inP = playerMap.get(inId);
+    if (!inP) return;
+
+    if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
+      if (payload.initialSquad.some((m) => m.id === inId)) return;
+      const nextSquad = [
+        ...payload.initialSquad,
+        { id: inId, purchasePrice: inP.nowCost },
+      ];
+      commitPayload({
+        ...payload,
+        initialSquad: nextSquad,
+        initialBank: payload.initialBank - inP.nowCost,
+      });
+      setAddingPosId(null);
+      setMobileMarketOpen(false);
+      return;
+    }
+
+    const nextDecisions = { ...payload.decisions };
+    const dec = ensureGwDecision(nextDecisions, effectiveGw);
+    dec.transfers = appendCollapsedMove(dec.transfers, { outId: 0, inId });
+    nextDecisions[String(effectiveGw)] = dec;
+    commitPayload({ ...payload, decisions: nextDecisions });
+    setAddingPosId(null);
+    setMobileMarketOpen(false);
+  };
+
+  const handleRemovePlayerToEmpty = (outId: number) => {
+    if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
+      const target = payload.initialSquad.find((m) => m.id === outId);
+      if (!target) return;
+      const nextSquad = payload.initialSquad.filter((m) => m.id !== outId);
+      commitPayload({
+        ...payload,
+        initialSquad: nextSquad,
+        initialBank: payload.initialBank + target.purchasePrice,
+      });
+      return;
+    }
+
+    const nextDecisions = { ...payload.decisions };
+    const dec = ensureGwDecision(nextDecisions, effectiveGw);
+    dec.transfers = appendCollapsedMove(dec.transfers, { outId, inId: 0 });
+    nextDecisions[String(effectiveGw)] = dec;
+    commitPayload({ ...payload, decisions: nextDecisions });
+  };
+
+  const handleUndoPair = (outId: number, inId: number) => {
+    const nextDecisions = { ...payload.decisions };
+    const dec = ensureGwDecision(nextDecisions, effectiveGw);
+    dec.transfers = appendCollapsedMove(dec.transfers, {
+      outId: inId,
+      inId: outId,
+    });
+    nextDecisions[String(effectiveGw)] = dec;
+    commitPayload({ ...payload, decisions: nextDecisions });
+  };
+
+  const handleClearGwMoves = () => {
+    const nextDecisions = { ...payload.decisions };
+    delete nextDecisions[String(effectiveGw)];
+    commitPayload({ ...payload, decisions: nextDecisions });
+  };
+
+  const handleResetAllPlan = () => {
+    commitPayload({
+      ...payload,
+      bankOverride: null,
+      ftOverride: null,
+      decisions: {},
+    });
+  };
+
+  const handleSwapStarterBench = (
+    starterId: number,
+    benchId: number
+  ): boolean => {
+    const nextLineup = swapStarterAndBenchInLineup(gwState, starterId, benchId);
+    if (!nextLineup) return false;
+
+    const nextDecisions = { ...payload.decisions };
+    const dec = ensureGwDecision(nextDecisions, effectiveGw);
+    dec.lineup = nextLineup;
+    nextDecisions[String(effectiveGw)] = dec;
+    commitPayload({ ...payload, decisions: nextDecisions });
+    return true;
+  };
+
+  const handleReorderBench = (firstId: number, secondId: number) => {
+    const nextLineup = swapOutfieldBenchOrder(gwState, firstId, secondId);
+    if (!nextLineup) return;
+
+    const nextDecisions = { ...payload.decisions };
+    const dec = ensureGwDecision(nextDecisions, effectiveGw);
+    dec.lineup = nextLineup;
+    nextDecisions[String(effectiveGw)] = dec;
+    commitPayload({ ...payload, decisions: nextDecisions });
+  };
+
+  const handleMakeCaptain = (playerId: number) => {
+    const starterShapes = gwState.starters.map((s) => ({ id: s.player.id }));
+    const swapped = swapCaptaincy(
+      starterShapes,
+      gwState.captainId ?? playerId,
+      gwState.viceCaptainId ?? playerId,
+      playerId
+    );
+    const nextDecisions = { ...payload.decisions };
+    const dec = ensureGwDecision(nextDecisions, effectiveGw);
+    dec.lineup = {
+      starterIds: gwState.starters.map((s) => s.player.id),
+      benchIds: gwState.bench.map((b) => b.player.id),
+      captainId: swapped.captainId,
+      viceCaptainId: swapped.viceCaptainId,
+    };
+    nextDecisions[String(effectiveGw)] = dec;
+    commitPayload({ ...payload, decisions: nextDecisions });
+  };
+
+  const handleMakeViceCaptain = (playerId: number) => {
+    const starterShapes = gwState.starters.map((s) => ({ id: s.player.id }));
+    const swapped = swapViceCaptaincy(
+      starterShapes,
+      gwState.captainId ?? playerId,
+      gwState.viceCaptainId ?? playerId,
+      playerId
+    );
+    const nextDecisions = { ...payload.decisions };
+    const dec = ensureGwDecision(nextDecisions, effectiveGw);
+    dec.lineup = {
+      starterIds: gwState.starters.map((s) => s.player.id),
+      benchIds: gwState.bench.map((b) => b.player.id),
+      captainId: swapped.captainId,
+      viceCaptainId: swapped.viceCaptainId,
+    };
+    nextDecisions[String(effectiveGw)] = dec;
+    commitPayload({ ...payload, decisions: nextDecisions });
+  };
+
+  const handleApplyBalanceOverride = (
+    ft: number | null,
+    bankTenths: number | null
+  ) => {
+    commitPayload({
+      ...payload,
+      ftOverride: ft,
+      bankOverride: bankTenths,
+    });
+  };
+
+  const hasGwChanges = Boolean(
+    payload.decisions[String(effectiveGw)] &&
+      (payload.decisions[String(effectiveGw)]!.transfers.length > 0 ||
+        payload.decisions[String(effectiveGw)]!.chip !== null ||
+        payload.decisions[String(effectiveGw)]!.lineup !== null)
+  );
+  const hasAnyChanges =
+    Object.keys(payload.decisions).length > 0 ||
+    payload.ftOverride !== null ||
+    payload.bankOverride !== null;
+
+  const dossierPlayer = useMemo(
+    () => (dossierPlayerId ? (playerMap.get(dossierPlayerId) ?? null) : null),
+    [dossierPlayerId, playerMap]
+  );
+
+  const dossierTeamFixtures = useMemo(() => {
+    if (!dossierPlayer) return [];
+    const byGw = dataset.teamFixtures[dossierPlayer.team.id] ?? {};
+    return Object.values(byGw)
+      .flat()
+      .map((fx) => ({
+        fixtureId: fx.fixtureId,
+        gameweekId: fx.gameweekId,
+        kickoffTime: fx.kickoffTime,
+        opponent: {
+          id: fx.opponentId,
+          code: fx.opponentCode,
+          shortName: fx.opponentShort,
+        },
+        isHome: fx.isHome,
+        difficulty: fx.difficulty,
+      }));
+  }, [dossierPlayer, dataset.teamFixtures]);
+
+  const isSquadMember = useCallback(
+    (id: number) => gwState.squad.some((s) => s.player.id === id),
+    [gwState.squad]
+  );
+
+  return (
+    <div className="pb-8">
+      {/* 1. Broadcast Hero Arena Header + Drafts Switcher + Import & Save Image CTAs */}
+      <section className="bg-hero-arena border-b border-white/10 text-white">
+        <Container className="py-4 md:py-5">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-heading text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                {copy.title}
+              </h1>
+
+              <span className="inline-flex items-center rounded-full border border-pitch/35 bg-pitch/15 px-2.5 py-0.5 text-xs font-extrabold text-pitch">
+                {format(copy.openGwBadge, { gw: baseGw })}
+              </span>
+
+              {payload.origin === "linked" && payload.sourceTeamName ? (
+                <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-bold text-white/90">
+                  {format(copy.linkedTeamBadge, {
+                    team: payload.sourceTeamName,
+                  })}
+                </span>
+              ) : payload.origin === "imported" && payload.sourceManagerId ? (
+                <span className="inline-flex items-center rounded-full border border-sky-bright/35 bg-sky-bright/15 px-2.5 py-0.5 text-xs font-bold text-sky-bright">
+                  {format(copy.importedTeamBadge, {
+                    team:
+                      payload.sourceTeamName ||
+                      dictionary.settings.fplId.unnamedTeam,
+                    id: payload.sourceManagerId,
+                  })}
+                </span>
+              ) : (
+                <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white/85">
+                  {copy.scratchBadge}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <PlannerDraftsBar
+                locale={locale}
+                isAuthenticated={isAuthenticated}
+                drafts={localizedDrafts}
+                activeDraftId={activeDraftId}
+                activeDraftName={activeDraftName}
+                isDirty={isDirty}
+                saving={saving}
+                onSelectDraft={handleSelectDraft}
+                onSaveCurrent={handleSaveCurrentDraft}
+                onSaveAsNew={handleSaveAsNewDraft}
+                onNewEmptyScratch={handleBuildEmptyScratch}
+                onRenameDraft={handleRenameDraft}
+                onDuplicateDraft={handleDuplicateDraft}
+                onDeleteDraft={handleDeleteDraft}
+                onOpenCompare={() => setCompareModalOpen(true)}
+              />
+
+              {linkedManagerId !== null ? (
+                <button
+                  type="button"
+                  disabled={syncingLinked}
+                  onClick={handleSyncLinkedTeam}
+                  className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none sm:h-10"
+                >
+                  <RefreshCw
+                    aria-hidden="true"
+                    className={
+                      syncingLinked
+                        ? "size-3.5 animate-spin text-pitch"
+                        : "size-3.5 text-pitch"
+                    }
+                  />
+                  <span>{copy.actions.syncMyTeam}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setImportModalOpen(true)}
+                  className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none sm:h-10"
+                >
+                  <DownloadCloud
+                    aria-hidden="true"
+                    className="size-3.5 text-pitch"
+                  />
+                  <span>{copy.actions.importById}</span>
+                </button>
+              )}
+
+              <SavePlannerImageDialog
+                gwState={gwState}
+                draftName={activeDraftName}
+                locale={locale}
+              />
+            </div>
+          </div>
+        </Container>
+      </section>
+
+      <Container className="mt-4 space-y-4 md:mt-6 md:space-y-5">
+        {/* Syncing Linked FPL Squad Indicator */}
+        {syncingLinked ? (
+          <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-pitch-strong/30 bg-pitch-soft px-4 py-3 text-xs font-extrabold text-pitch-strong sm:text-sm">
+            <Spinner className="size-4 text-pitch-strong" />
+            <span>{copy.syncingLinked}</span>
+          </div>
+        ) : null}
+
+        {/* Unlinked / Guest Quick Onboarding Strip (1-Click Import or Scratch) */}
+        {linkedManagerId === null && payload.origin === "scratch" && payload.initialSquad.length === 15 ? (
+          <div className="bg-replacement-banner flex flex-col justify-between gap-3 rounded-2xl border border-white/12 px-4 py-3 text-white sm:flex-row sm:items-center">
+            <div className="min-w-0">
+              <p className="font-sans text-xs font-extrabold text-white sm:text-sm">
+                {copy.welcomeBar.guestTitle}
+              </p>
+              <p className="mt-0.5 text-xs text-white/75">
+                {copy.welcomeBar.guestBody}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setImportModalOpen(true)}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-pitch px-3.5 py-1.5 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+              >
+                <DownloadCloud aria-hidden="true" className="size-3.5" />
+                <span>{copy.actions.importById}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleBuildEmptyScratch}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-white/18"
+              >
+                <Sparkles aria-hidden="true" className="size-3.5 text-sky-bright" />
+                <span>{copy.actions.buildScratch}</span>
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Partial Scratch Squad Auto-Complete Banner */}
+        {!gwState.isCompleteSquad ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-pitch-strong/35 bg-pitch-soft px-4 py-2.5">
+            <span className="text-xs font-extrabold text-navy sm:text-sm">
+              {format(copy.pitch.warnings.incompleteSquad, {
+                count: gwState.squad.length,
+              })}
+            </span>
+            <button
+              type="button"
+              onClick={handleAutoCompleteSquad}
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-navy px-3.5 py-1.5 text-xs font-extrabold text-pitch transition-colors hover:bg-navy-light"
+            >
+              <Wand2 aria-hidden="true" className="size-3.5" />
+              <span>{copy.actions.autoComplete}</span>
+            </button>
+          </div>
+        ) : null}
+
+        {/* 2. Multi-GW Timeline & 4-Metric Financial / xPts HUD */}
+        <PlannerTimelineHud
+          locale={locale}
+          baseGw={Math.max(baseGw, payload.baseGw)}
+          activeGw={effectiveGw}
+          gameweeks={dataset.gameweeks}
+          horizonMap={horizonMap}
+          gwState={gwState}
+          hasGwChanges={hasGwChanges}
+          hasAnyChanges={hasAnyChanges}
+          currentFtOverride={payload.ftOverride}
+          currentBankOverride={payload.bankOverride}
+          autoFt={payload.initialFreeTransfers}
+          autoBank={payload.initialBank}
+          onSelectGw={setActiveGw}
+          onResetGw={handleClearGwMoves}
+          onResetAll={handleResetAllPlan}
+          onApplyBalanceOverride={handleApplyBalanceOverride}
+        />
+
+        {/* Mobile Quick Market & Smart Upgrades Trigger Strip (`< lg`) */}
+        <div className="grid grid-cols-2 gap-2 lg:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setMarketTab("players");
+              setMobileMarketOpen(true);
+            }}
+            className="btn-tactile-navy flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-xs font-extrabold text-white"
+          >
+            <ShoppingBag aria-hidden="true" className="size-4 text-pitch" />
+            <span>{copy.actions.openMarketMobile}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMarketTab("smart");
+              setMobileMarketOpen(true);
+            }}
+            className="btn-tactile-pitch flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-xs font-extrabold text-navy-deep"
+          >
+            <Sparkles aria-hidden="true" className="size-4" />
+            <span>{copy.actions.smartUpgradesMobile}</span>
+          </button>
+        </div>
+
+        {/* 3. Main Asymmetric `7 + 5` Broadcast Workspace */}
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+          {/* Start Column (7 cols): 3D Interactive Planner Pitch + GW Transfers Receipt */}
+          <div className="space-y-4 lg:col-span-7">
+            <PlannerPitch
+              locale={locale}
+              gwState={gwState}
+              chipRadar={chipRadar}
+              replacingPlayerId={replacingPlayerId}
+              onToggleChip={handleToggleChip}
+              onJumpToGw={setActiveGw}
+              onAutoPickXi={handleAutoPickXi}
+              onStartReplacePlayer={handleStartReplacePlayer}
+              onAddEmptyPosition={handleAddEmptyPosition}
+              onRemovePlayerToEmpty={handleRemovePlayerToEmpty}
+              onSwapStarterBench={handleSwapStarterBench}
+              onReorderBench={handleReorderBench}
+              onMakeCaptain={handleMakeCaptain}
+              onMakeViceCaptain={handleMakeViceCaptain}
+              onOpenPlayerDossier={setDossierPlayerId}
+            />
+
+            <PlannerTransfersReceipt
+              locale={locale}
+              gwState={gwState}
+              onUndoPair={handleUndoPair}
+              onClearGwMoves={handleClearGwMoves}
+            />
+          </div>
+
+          {/* End Column (5 cols Desktop Sticky): Searchable Market + Smart Upgrades + 5-GW Matrix */}
+          <aside className="hidden lg:sticky lg:top-20 lg:col-span-5 lg:block">
+            <PlannerMarketDock
+              locale={locale}
+              dataset={dataset}
+              gwState={gwState}
+              smartSuggestions={smartSuggestions}
+              activeTab={marketTab}
+              onTabChange={setMarketTab}
+              replacingPlayerId={replacingPlayerId}
+              addingPosId={addingPosId}
+              onCancelContext={() => {
+                setReplacingPlayerId(null);
+                setAddingPosId(null);
+              }}
+              onExecuteSwap={handleExecuteSwap}
+              onExecuteAddEmpty={handleExecuteAddEmpty}
+              onOpenPlayerDossier={setDossierPlayerId}
+            />
+          </aside>
+        </div>
+      </Container>
+
+      {/* Mobile Transfer Market & Smart Upgrades 90dvh Bottom Sheet (`< lg`) */}
+      <Dialog open={mobileMarketOpen} onOpenChange={setMobileMarketOpen}>
+        <DialogContent
+          showCloseButton={false}
+          className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-t-3xl rounded-b-none border-x-0 border-b-0 p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:m-0 max-sm:max-w-none sm:max-w-xl sm:rounded-3xl"
+        >
+          <div className="bg-pitch-card flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3 text-white">
+            <DialogTitle className="font-sans text-sm font-extrabold text-white">
+              {copy.actions.openMarketMobile}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              {copy.market.searchPlaceholder}
+            </DialogDescription>
+            <DialogClose className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 hover:bg-white/20">
+              <X aria-hidden="true" className="size-4" />
+              <span className="sr-only">{dictionary.common.close}</span>
+            </DialogClose>
+          </div>
+
+          <PlannerMarketDock
+            locale={locale}
+            dataset={dataset}
+            gwState={gwState}
+            smartSuggestions={smartSuggestions}
+            activeTab={marketTab}
+            onTabChange={setMarketTab}
+            replacingPlayerId={replacingPlayerId}
+            addingPosId={addingPosId}
+            onCancelContext={() => {
+              setReplacingPlayerId(null);
+              setAddingPosId(null);
+            }}
+            onExecuteSwap={handleExecuteSwap}
+            onExecuteAddEmpty={handleExecuteAddEmpty}
+            onOpenPlayerDossier={(id) => {
+              setMobileMarketOpen(false);
+              setDossierPlayerId(id);
+            }}
+            inModal
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Import Any Public FPL ID Dialog */}
+      <ImportPlannerTeamDialog
+        open={importModalOpen}
+        onOpenChange={setImportModalOpen}
+        locale={locale}
+        baseGw={baseGw}
+        onImported={handleImportedSquad}
+      />
+
+      {/* Side-by-Side Draft Comparison Dialog */}
+      <CompareDraftsDialog
+        open={compareModalOpen}
+        onOpenChange={setCompareModalOpen}
+        drafts={localizedDrafts}
+        activeDraftId={activeDraftId}
+        activeGw={effectiveGw}
+        dataset={dataset}
+        locale={locale}
+        onSwitchDraft={handleSelectDraft}
+      />
+
+      {/* Full Broadcast Player Dossier Modal (`PlayerDialog` reused from `/players`) */}
+      <PlayerDialog
+        open={dossierPlayer !== null}
+        player={dossierPlayer}
+        initialHistory={null}
+        teamFixtures={dossierTeamFixtures}
+        inSquad={dossierPlayer ? isSquadMember(dossierPlayer.id) : false}
+        locale={locale}
+        onClose={() => setDossierPlayerId(null)}
+        onFindReplacements={(p) => {
+          setDossierPlayerId(null);
+          if (isSquadMember(p.id)) {
+            handleStartReplacePlayer(p.id);
+          } else {
+            setReplacingPlayerId(null);
+            setAddingPosId(null);
+            setMarketTab("players");
+          }
+        }}
+        onComparePlayer={() => {
+          setDossierPlayerId(null);
+        }}
+      />
+    </div>
+  );
+}

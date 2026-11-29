@@ -1,0 +1,1667 @@
+import {
+  FPL_MAX_PER_CLUB,
+  FPL_SQUAD_QUOTA,
+  FPL_SQUAD_SIZE,
+  FPL_STARTING_BOUNDS,
+  FPL_STARTING_SIZE,
+  checkSubstitution,
+  countPositions,
+  getFormationLabel,
+  isValidStartingXi,
+  type FplPositionId,
+} from "./fpl-rules";
+import type { FplManagerTransfer } from "./fpl-api";
+import type {
+  ChipRadarRecommendation,
+  PlannerChipAvailability,
+  PlannerChipHalf,
+  PlannerDataset,
+  PlannerDraftOrigin,
+  PlannerDraftPayload,
+  PlannerGwDecision,
+  PlannerGwFixtureTile,
+  PlannerHistoricalChip,
+  PlannerLineupPlan,
+  PlannerPlayer,
+  PlannerSquadMember,
+  PlannerTransferMove,
+  ResolvedGwTransferPair,
+  ResolvedPlannerGwState,
+  ResolvedSquadPlayer,
+  SmartTransferSuggestion,
+} from "./planner-types";
+import type { FplChipCode, FplManagerGwPoint } from "./profile";
+
+/**
+ * DoctorFPL Pure Multi-Gameweek Team Planner Engine (`planner-engine.ts`).
+ *
+ * Implements 100% official 2026/27 Fantasy Premier League rules:
+ * - Selling price 50% profit rule (`purchasePrice + floor((nowCost - purchasePrice) / 2)`),
+ *   absorbing 100% of price drops, with zero value loss on same-GW sell + re-buy.
+ * - Up to 5 banked Free Transfers (`1..5`), net transfer collapsing (`A->B->C` = 1 move),
+ *   and `-4` hit deduction per extra transfer.
+ * - Wildcard & Free Hit preserve banked Free Transfers without adding +1 or resetting to 1.
+ * - Free Hit reverts squad, purchase prices, bank, and lineup automatically in the next GW,
+ *   and blocks consecutive Free Hit activations (including across GW 19 -> GW 20).
+ * - Two-half Chip sets: Half 1 expires after GW 19; Half 2 renews automatically in GW 20.
+ * - Multi-GW `DoctorFPL xPts` projections (`2x` C, `3x` TC, `15-player` BB, net of hits),
+ *   `Auto-Pick Best XI`, `Hit Worth-It` 3-GW horizon calculator, `Smart Upgrades`, and `Chip Radar`.
+ */
+
+export const FPL_MAX_FREE_TRANSFERS = 5;
+export const FPL_HIT_COST = 4;
+export const FPL_HALF_SEASON_SPLIT_GW = 19;
+export const FPL_FINAL_GW = 38;
+export const FPL_SCRATCH_BUDGET_TENTHS = 1000;
+
+export const ALL_FPL_CHIPS: readonly FplChipCode[] = [
+  "wildcard",
+  "freehit",
+  "bboost",
+  "3xc",
+];
+
+function round1(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round(value * 10) / 10;
+}
+
+function clampInt(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, Math.trunc(value)));
+}
+
+function toPosId(raw: number): FplPositionId {
+  if (raw === 1 || raw === 2 || raw === 3 || raw === 4) return raw;
+  return 3;
+}
+
+export function chipHalfForGw(gameweekId: number): PlannerChipHalf {
+  return gameweekId <= FPL_HALF_SEASON_SPLIT_GW ? 1 : 2;
+}
+
+/**
+ * Official FPL Selling Price rule (all values in tenths, e.g. `65` = £6.5m):
+ * - Price drop or unchanged (`nowCost <= purchasePrice`): sell at `nowCost`.
+ * - Price rise (`nowCost > purchasePrice`): keep 50% of profit rounded down.
+ */
+export function calculateSellingPrice(
+  purchasePrice: number,
+  nowCost: number
+): number {
+  const safePurchase = Math.max(30, Math.trunc(purchasePrice));
+  const safeNow = Math.max(30, Math.trunc(nowCost));
+  if (safeNow <= safePurchase) {
+    return safeNow;
+  }
+  const profit = safeNow - safePurchase;
+  return safePurchase + Math.floor(profit / 2);
+}
+
+/**
+ * Simulates official FPL Free Transfer accumulation from the manager's inaugural
+ * Gameweek through their latest completed/locked Gameweek.
+ */
+export function reconstructFreeTransfersFromHistory(
+  currentRows: ReadonlyArray<FplManagerGwPoint>
+): number {
+  if (currentRows.length === 0) return 1;
+
+  const sorted = [...currentRows].sort((a, b) => a.event - b.event);
+  let ft = 1;
+
+  for (let i = 1; i < sorted.length; i += 1) {
+    const row = sorted[i]!;
+    if (row.chipUsed === "wildcard" || row.chipUsed === "freehit") {
+      ft = clampInt(ft, 1, FPL_MAX_FREE_TRANSFERS);
+      continue;
+    }
+    const used = Math.max(0, Math.trunc(row.transfers));
+    const remaining = Math.max(0, ft - used);
+    ft = Math.min(FPL_MAX_FREE_TRANSFERS, remaining + 1);
+  }
+
+  return clampInt(ft, 1, FPL_MAX_FREE_TRANSFERS);
+}
+
+/**
+ * Reconstructs each squad player's exact purchase price from `/entry/{id}/transfers/`,
+ * ignoring temporary Free Hit GWs and falling back to GW1 price (`nowCost - costChangeStart`)
+ * or first-event snapshot value when held continuously since team creation.
+ */
+export function reconstructSquadPurchasePrices({
+  squadIds,
+  transfers,
+  historicalChips,
+  firstEvent,
+  playerPriceMap,
+  firstEventValueMap,
+}: {
+  squadIds: ReadonlyArray<number>;
+  transfers: ReadonlyArray<FplManagerTransfer>;
+  historicalChips: ReadonlyArray<PlannerHistoricalChip>;
+  firstEvent: number;
+  playerPriceMap: ReadonlyMap<number, { nowCost: number; costChangeStart: number }>;
+  firstEventValueMap?: ReadonlyMap<number, number>;
+}): PlannerSquadMember[] {
+  const freeHitEvents = new Set<number>(
+    historicalChips
+      .filter((chip) => chip.code === "freehit")
+      .map((chip) => chip.event)
+  );
+
+  const permanentTransfers = transfers.filter(
+    (tr) => !freeHitEvents.has(tr.event)
+  );
+
+  return squadIds.map((playerId) => {
+    for (let i = permanentTransfers.length - 1; i >= 0; i -= 1) {
+      const tr = permanentTransfers[i]!;
+      if (tr.elementIn === playerId && tr.elementInCost > 0) {
+        return { id: playerId, purchasePrice: tr.elementInCost };
+      }
+    }
+
+    if (firstEvent > 1 && firstEventValueMap?.has(playerId)) {
+      const historicalVal = firstEventValueMap.get(playerId)!;
+      if (historicalVal > 0) {
+        return { id: playerId, purchasePrice: historicalVal };
+      }
+    }
+
+    const meta = playerPriceMap.get(playerId);
+    if (meta) {
+      const gw1Price = Math.max(35, meta.nowCost - meta.costChangeStart);
+      return { id: playerId, purchasePrice: gw1Price };
+    }
+
+    return { id: playerId, purchasePrice: 45 };
+  });
+}
+
+function isPlayerOut(player: PlannerPlayer): boolean {
+  return (
+    player.status === "i" ||
+    player.status === "s" ||
+    player.status === "u" ||
+    player.chanceOfPlaying === 0
+  );
+}
+
+function isPlayerDoubtful(player: PlannerPlayer): boolean {
+  return (
+    !isPlayerOut(player) &&
+    (player.status === "d" ||
+      (player.chanceOfPlaying !== null && player.chanceOfPlaying < 100))
+  );
+}
+
+export function getPlayerGwXpts(
+  player: PlannerPlayer,
+  gameweekId: number
+): number {
+  const val = player.xptsByGw[gameweekId];
+  return typeof val === "number" && Number.isFinite(val) ? val : 0;
+}
+
+export function getPlayerHorizonXpts(
+  player: PlannerPlayer,
+  fromGw: number,
+  count: number
+): number {
+  let sum = 0;
+  const end = Math.min(FPL_FINAL_GW, fromGw + count - 1);
+  for (let gw = fromGw; gw <= end; gw += 1) {
+    sum += getPlayerGwXpts(player, gw);
+  }
+  return round1(sum);
+}
+
+/**
+ * Selects the mathematical optimal 11-player Starting XI + Captain (`2x`) for a
+ * single Gameweek across the entire Premier League pool (respecting `1 GKP`,
+ * `3-5 DEF`, `2-5 MID`, `1-3 FWD`, and `<= 3` per club) to benchmark Squad Rating (`0..100`).
+ */
+export function computeOptimalGwXiXpts(
+  players: ReadonlyArray<PlannerPlayer>,
+  gameweekId: number
+): number {
+  const sorted = [...players]
+    .map((p) => ({
+      player: p,
+      pos: toPosId(p.position.id),
+      xpts: getPlayerGwXpts(p, gameweekId),
+    }))
+    .filter((item) => item.xpts > 0)
+    .sort((a, b) => b.xpts - a.xpts);
+
+  const clubCounts = new Map<number, number>();
+  const posCounts: Record<FplPositionId, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  const picked: Array<{ xpts: number; pos: FplPositionId }> = [];
+
+  const canTake = (teamId: number) =>
+    (clubCounts.get(teamId) ?? 0) < FPL_MAX_PER_CLUB;
+
+  const takeMinimums = (pos: FplPositionId, minCount: number) => {
+    for (const item of sorted) {
+      if (posCounts[pos] >= minCount) break;
+      if (item.pos !== pos) continue;
+      if (!canTake(item.player.team.id)) continue;
+      picked.push({ xpts: item.xpts, pos });
+      posCounts[pos] += 1;
+      clubCounts.set(
+        item.player.team.id,
+        (clubCounts.get(item.player.team.id) ?? 0) + 1
+      );
+      item.xpts = -1;
+    }
+  };
+
+  takeMinimums(1, FPL_STARTING_BOUNDS[1].min);
+  takeMinimums(2, FPL_STARTING_BOUNDS[2].min);
+  takeMinimums(3, FPL_STARTING_BOUNDS[3].min);
+  takeMinimums(4, FPL_STARTING_BOUNDS[4].min);
+
+  const remaining = sorted
+    .filter((item) => item.xpts >= 0 && item.pos !== 1)
+    .sort((a, b) => b.xpts - a.xpts);
+
+  for (const item of remaining) {
+    if (picked.length >= FPL_STARTING_SIZE) break;
+    if (posCounts[item.pos] >= FPL_STARTING_BOUNDS[item.pos].max) continue;
+    if (!canTake(item.player.team.id)) continue;
+    picked.push({ xpts: item.xpts, pos: item.pos });
+    posCounts[item.pos] += 1;
+    clubCounts.set(
+      item.player.team.id,
+      (clubCounts.get(item.player.team.id) ?? 0) + 1
+    );
+  }
+
+  if (picked.length === 0) return 60;
+  picked.sort((a, b) => b.xpts - a.xpts);
+  const sum = picked.reduce((acc, item) => acc + item.xpts, 0);
+  const captainBonus = picked[0]?.xpts ?? 0;
+  return Math.max(10, round1(sum + captainBonus));
+}
+
+/**
+ * Given a squad (`0..15` players) and a candidate lineup plan, reconciles a
+ * valid Starting XI + Bench + Captain + Vice-Captain.
+ */
+export function reconcileLineupForSquad(
+  squadMembers: ReadonlyArray<PlannerSquadMember>,
+  preferred: PlannerLineupPlan | null | undefined,
+  playerMap: ReadonlyMap<number, PlannerPlayer>,
+  gameweekId: number
+): PlannerLineupPlan {
+  const validPlayers = squadMembers
+    .map((m) => playerMap.get(m.id))
+    .filter((p): p is PlannerPlayer => p !== undefined);
+
+  if (validPlayers.length === 0) {
+    return {
+      starterIds: [],
+      benchIds: [],
+      captainId: null,
+      viceCaptainId: null,
+    };
+  }
+
+  const squadSet = new Set(validPlayers.map((p) => p.id));
+
+  if (validPlayers.length < FPL_SQUAD_SIZE) {
+    // Partial squad while building from scratch: fill legal starter bounds first, excess to bench
+    const posCounts: Record<FplPositionId, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    const starterIds: number[] = [];
+    const benchIds: number[] = [];
+
+    const ordered = [
+      ...(preferred?.starterIds ?? []),
+      ...(preferred?.benchIds ?? []),
+      ...validPlayers.map((p) => p.id),
+    ];
+    const seen = new Set<number>();
+
+    for (const id of ordered) {
+      if (seen.has(id) || !squadSet.has(id)) continue;
+      seen.add(id);
+      const p = playerMap.get(id)!;
+      const pos = toPosId(p.position.id);
+      if (
+        starterIds.length < FPL_STARTING_SIZE &&
+        posCounts[pos] < FPL_STARTING_BOUNDS[pos].max
+      ) {
+        starterIds.push(id);
+        posCounts[pos] += 1;
+      } else {
+        benchIds.push(id);
+      }
+    }
+
+    const cap =
+      preferred?.captainId && starterIds.includes(preferred.captainId)
+        ? preferred.captainId
+        : (starterIds[0] ?? null);
+    const vice =
+      preferred?.viceCaptainId &&
+      preferred.viceCaptainId !== cap &&
+      starterIds.includes(preferred.viceCaptainId)
+        ? preferred.viceCaptainId
+        : (starterIds.find((id) => id !== cap) ?? null);
+
+    return {
+      starterIds,
+      benchIds,
+      captainId: cap,
+      viceCaptainId: vice,
+    };
+  }
+
+  // Full 15-player squad: preserve preferred starters/bench if already a legal XI
+  if (preferred) {
+    const prefStarters = preferred.starterIds.filter((id) => squadSet.has(id));
+    const prefBench = preferred.benchIds.filter(
+      (id) => squadSet.has(id) && !prefStarters.includes(id)
+    );
+    const uniqueStarters = Array.from(new Set(prefStarters));
+    const uniqueBench = Array.from(new Set(prefBench));
+
+    if (
+      uniqueStarters.length === FPL_STARTING_SIZE &&
+      uniqueBench.length === 4
+    ) {
+      const starterShapes = uniqueStarters.map((id) => ({
+        positionId: toPosId(playerMap.get(id)!.position.id),
+      }));
+      const gkInBenchIdx = uniqueBench.findIndex(
+        (id) => toPosId(playerMap.get(id)!.position.id) === 1
+      );
+
+      if (isValidStartingXi(starterShapes) && gkInBenchIdx !== -1) {
+        const orderedBench = [
+          uniqueBench[gkInBenchIdx]!,
+          ...uniqueBench.filter((_, idx) => idx !== gkInBenchIdx),
+        ];
+        const sortedStarters = [...uniqueStarters].sort((a, b) => {
+          const pa = playerMap.get(a)!;
+          const pb = playerMap.get(b)!;
+          return pa.position.id - pb.position.id;
+        });
+
+        const byXpts = [...sortedStarters].sort(
+          (a, b) =>
+            getPlayerGwXpts(playerMap.get(b)!, gameweekId) -
+            getPlayerGwXpts(playerMap.get(a)!, gameweekId)
+        );
+        const cap =
+          preferred.captainId && sortedStarters.includes(preferred.captainId)
+            ? preferred.captainId
+            : (byXpts[0] ?? sortedStarters[0]!);
+        const vice =
+          preferred.viceCaptainId &&
+          preferred.viceCaptainId !== cap &&
+          sortedStarters.includes(preferred.viceCaptainId)
+            ? preferred.viceCaptainId
+            : (byXpts.find((id) => id !== cap) ?? sortedStarters[1]!);
+
+        return {
+          starterIds: sortedStarters,
+          benchIds: orderedBench,
+          captainId: cap,
+          viceCaptainId: vice,
+        };
+      }
+    }
+  }
+
+  // Fallback to optimal XI selection from the 15 players
+  return optimizeLineupForSquad(squadMembers, playerMap, gameweekId);
+}
+
+/**
+ * 1-Tap Optimizer (`Auto-Pick Best XI & Captain`):
+ * Chooses the highest-`xPts` legal formation from the 15 squad players for
+ * `gameweekId`, sets `#1` as Captain `(C)`, `#2` as Vice `(V)`, and orders the
+ * 3 outfield bench substitutes strictly by descending `xPts`.
+ */
+export function optimizeLineupForSquad(
+  squadMembers: ReadonlyArray<PlannerSquadMember>,
+  playerMap: ReadonlyMap<number, PlannerPlayer>,
+  gameweekId: number
+): PlannerLineupPlan {
+  const valid = squadMembers
+    .map((m) => playerMap.get(m.id))
+    .filter((p): p is PlannerPlayer => p !== undefined);
+
+  if (valid.length < FPL_SQUAD_SIZE) {
+    return reconcileLineupForSquad(squadMembers, null, playerMap, gameweekId);
+  }
+
+  const score = (p: PlannerPlayer) =>
+    getPlayerGwXpts(p, gameweekId) * 100 +
+    (isPlayerOut(p) ? -500 : 0) +
+    (p.form ?? 0);
+
+  const gkps = valid
+    .filter((p) => toPosId(p.position.id) === 1)
+    .sort((a, b) => score(b) - score(a));
+  const defs = valid
+    .filter((p) => toPosId(p.position.id) === 2)
+    .sort((a, b) => score(b) - score(a));
+  const mids = valid
+    .filter((p) => toPosId(p.position.id) === 3)
+    .sort((a, b) => score(b) - score(a));
+  const fwds = valid
+    .filter((p) => toPosId(p.position.id) === 4)
+    .sort((a, b) => score(b) - score(a));
+
+  const starterSet = new Set<number>();
+  if (gkps[0]) starterSet.add(gkps[0].id);
+  defs.slice(0, 3).forEach((p) => starterSet.add(p.id));
+  mids.slice(0, 2).forEach((p) => starterSet.add(p.id));
+  fwds.slice(0, 1).forEach((p) => starterSet.add(p.id));
+
+  const remainingOutfield = valid
+    .filter((p) => toPosId(p.position.id) !== 1 && !starterSet.has(p.id))
+    .sort((a, b) => score(b) - score(a));
+
+  for (const cand of remainingOutfield) {
+    if (starterSet.size >= FPL_STARTING_SIZE) break;
+    starterSet.add(cand.id);
+  }
+
+  const starters = valid
+    .filter((p) => starterSet.has(p.id))
+    .sort((a, b) => a.position.id - b.position.id || score(b) - score(a));
+
+  const benchGk = gkps.find((p) => !starterSet.has(p.id)) ?? gkps[1];
+  const benchOutfield = valid
+    .filter((p) => !starterSet.has(p.id) && p.id !== benchGk?.id)
+    .sort((a, b) => score(b) - score(a));
+
+  const startersByXpts = [...starters].sort((a, b) => score(b) - score(a));
+  const captainId = startersByXpts[0]?.id ?? starters[0]?.id ?? null;
+  const viceCaptainId =
+    startersByXpts.find((p) => p.id !== captainId)?.id ??
+    starters[1]?.id ??
+    null;
+
+  return {
+    starterIds: starters.map((p) => p.id),
+    benchIds: [
+      ...(benchGk ? [benchGk.id] : []),
+      ...benchOutfield.map((p) => p.id),
+    ],
+    captainId,
+    viceCaptainId,
+  };
+}
+
+/**
+ * Auto-completes any empty slots in a partial squad (or builds a complete
+ * £100.0m 15-player squad from scratch) maximizing upcoming 5-GW `DoctorFPL xPts`
+ * while strictly respecting budget (`bank >= 0`), positional quotas, and `<= 3` per club.
+ */
+export function autoCompleteSquadWithinBudget({
+  currentSquad,
+  availableBankTenths,
+  players,
+  baseGw,
+}: {
+  currentSquad: ReadonlyArray<PlannerSquadMember>;
+  availableBankTenths: number;
+  players: ReadonlyArray<PlannerPlayer>;
+  baseGw: number;
+}): { squad: PlannerSquadMember[]; remainingBankTenths: number } {
+  const playerMap = new Map(players.map((p) => [p.id, p]));
+  const workingSquad: PlannerSquadMember[] = [];
+  const usedIds = new Set<number>();
+  const clubCounts = new Map<number, number>();
+  const posCounts: Record<FplPositionId, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+
+  for (const member of currentSquad) {
+    const p = playerMap.get(member.id);
+    if (!p || usedIds.has(p.id)) continue;
+    const pos = toPosId(p.position.id);
+    if (posCounts[pos] >= FPL_SQUAD_QUOTA[pos]) continue;
+    if ((clubCounts.get(p.team.id) ?? 0) >= FPL_MAX_PER_CLUB) continue;
+
+    workingSquad.push(member);
+    usedIds.add(p.id);
+    posCounts[pos] += 1;
+    clubCounts.set(p.team.id, (clubCounts.get(p.team.id) ?? 0) + 1);
+  }
+
+  let bank = availableBankTenths;
+
+  const minFloorByPos: Record<FplPositionId, number> = {
+    1: 40,
+    2: 40,
+    3: 45,
+    4: 45,
+  };
+  for (const p of players) {
+    const pos = toPosId(p.position.id);
+    if (p.nowCost > 0 && p.nowCost < minFloorByPos[pos]) {
+      minFloorByPos[pos] = p.nowCost;
+    }
+  }
+
+  const reserveNeededForRemaining = (
+    counts: Record<FplPositionId, number>,
+    afterPos: FplPositionId
+  ): number => {
+    let needed = 0;
+    for (const pos of [1, 2, 3, 4] as const) {
+      const slotsLeft =
+        FPL_SQUAD_QUOTA[pos] - counts[pos] - (pos === afterPos ? 1 : 0);
+      if (slotsLeft > 0) {
+        needed += slotsLeft * minFloorByPos[pos];
+      }
+    }
+    return needed;
+  };
+
+  // Order missing slots so the 11 Core Starters (including #1 Starting GKP!) pick first,
+  // followed by the 4 value-optimized Bench Enablers.
+  const targetOrder: Array<{ pos: FplPositionId; benchRole: boolean }> = [
+    { pos: 1, benchRole: false },
+    { pos: 4, benchRole: false },
+    { pos: 3, benchRole: false },
+    { pos: 3, benchRole: false },
+    { pos: 2, benchRole: false },
+    { pos: 2, benchRole: false },
+    { pos: 4, benchRole: false },
+    { pos: 3, benchRole: false },
+    { pos: 2, benchRole: false },
+    { pos: 3, benchRole: false },
+    { pos: 4, benchRole: true },
+    { pos: 2, benchRole: true },
+    { pos: 3, benchRole: true },
+    { pos: 2, benchRole: true },
+    { pos: 1, benchRole: true },
+  ];
+
+  const remainingByPos: Record<FplPositionId, number> = {
+    1: Math.max(0, FPL_SQUAD_QUOTA[1] - posCounts[1]),
+    2: Math.max(0, FPL_SQUAD_QUOTA[2] - posCounts[2]),
+    3: Math.max(0, FPL_SQUAD_QUOTA[3] - posCounts[3]),
+    4: Math.max(0, FPL_SQUAD_QUOTA[4] - posCounts[4]),
+  };
+
+  const missingSlots: Array<{ pos: FplPositionId; benchRole: boolean }> = [];
+  for (const step of targetOrder) {
+    if (remainingByPos[step.pos] > 0) {
+      missingSlots.push(step);
+      remainingByPos[step.pos] -= 1;
+    }
+  }
+
+  missingSlots.forEach(({ pos, benchRole }) => {
+    const reserveAfter = reserveNeededForRemaining(posCounts, pos);
+    const maxAffordable = bank - reserveAfter;
+    const isBenchBudgetSlot = benchRole;
+
+    const candidates = players
+      .filter((p) => {
+        if (toPosId(p.position.id) !== pos) return false;
+        if (usedIds.has(p.id)) return false;
+        if ((clubCounts.get(p.team.id) ?? 0) >= FPL_MAX_PER_CLUB) return false;
+        if (p.nowCost > maxAffordable) return false;
+        // Cap starting GKP at £5.6m when building from scratch so outfield stars have full room
+        if (pos === 1 && !isBenchBudgetSlot && p.nowCost > 56) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const horizonA = getPlayerHorizonXpts(a, baseGw, 5);
+        const horizonB = getPlayerHorizonXpts(b, baseGw, 5);
+        if (isBenchBudgetSlot) {
+          const valA = horizonA / Math.max(4, a.nowCost / 10);
+          const valB = horizonB / Math.max(4, b.nowCost / 10);
+          return valB - valA || horizonB - horizonA;
+        }
+        return horizonB - horizonA || b.totalPoints - a.totalPoints;
+      });
+
+    const pick =
+      candidates[0] ??
+      players
+        .filter(
+          (p) =>
+            toPosId(p.position.id) === pos &&
+            !usedIds.has(p.id) &&
+            (clubCounts.get(p.team.id) ?? 0) < FPL_MAX_PER_CLUB
+        )
+        .sort((a, b) => a.nowCost - b.nowCost)[0];
+
+    if (pick) {
+      workingSquad.push({ id: pick.id, purchasePrice: pick.nowCost });
+      usedIds.add(pick.id);
+      posCounts[pos] += 1;
+      clubCounts.set(pick.team.id, (clubCounts.get(pick.team.id) ?? 0) + 1);
+      bank -= pick.nowCost;
+    }
+  });
+
+  return { squad: workingSquad, remainingBankTenths: bank };
+}
+
+/**
+ * Builds a clean default starter draft (`£100.0m`) for unlinked/guest visitors so
+ * `/planner` opens with a live playable 15-man 2026/27 squad in under 3 seconds.
+ */
+export function buildDefaultStarterDraft(
+  players: ReadonlyArray<PlannerPlayer>,
+  baseGw: number
+): PlannerDraftPayload {
+  const playerMap = new Map(players.map((p) => [p.id, p]));
+  const { squad, remainingBankTenths } = autoCompleteSquadWithinBudget({
+    currentSquad: [],
+    availableBankTenths: FPL_SCRATCH_BUDGET_TENTHS,
+    players,
+    baseGw,
+  });
+
+  const initialLineup = optimizeLineupForSquad(squad, playerMap, baseGw);
+
+  return {
+    version: 1,
+    origin: "scratch",
+    sourceManagerId: null,
+    sourceTeamName: null,
+    baseGw,
+    initialBank: Math.max(0, remainingBankTenths),
+    initialFreeTransfers: 1,
+    bankOverride: null,
+    ftOverride: null,
+    initialSquad: squad,
+    initialLineup,
+    historicalChips: [],
+    decisions: {},
+  };
+}
+
+/**
+ * Builds an empty 0-player £100.0m scratch draft when the user chooses
+ * "Clear & Build from Scratch".
+ */
+export function buildEmptyScratchDraft(baseGw: number): PlannerDraftPayload {
+  return {
+    version: 1,
+    origin: "scratch",
+    sourceManagerId: null,
+    sourceTeamName: null,
+    baseGw,
+    initialBank: FPL_SCRATCH_BUDGET_TENTHS,
+    initialFreeTransfers: 1,
+    bankOverride: null,
+    ftOverride: null,
+    initialSquad: [],
+    initialLineup: {
+      starterIds: [],
+      benchIds: [],
+      captainId: null,
+      viceCaptainId: null,
+    },
+    historicalChips: [],
+    decisions: {},
+  };
+}
+
+function mapLineupThroughMoves(
+  baseLineup: PlannerLineupPlan,
+  moves: ReadonlyArray<PlannerTransferMove>
+): PlannerLineupPlan {
+  let starterIds = [...baseLineup.starterIds];
+  let benchIds = [...baseLineup.benchIds];
+  let captainId = baseLineup.captainId;
+  let viceCaptainId = baseLineup.viceCaptainId;
+
+  for (const move of moves) {
+    if (move.outId > 0 && move.inId > 0) {
+      starterIds = starterIds.map((id) => (id === move.outId ? move.inId : id));
+      benchIds = benchIds.map((id) => (id === move.outId ? move.inId : id));
+      if (captainId === move.outId) captainId = move.inId;
+      if (viceCaptainId === move.outId) viceCaptainId = move.inId;
+    } else if (move.outId > 0 && move.inId === 0) {
+      starterIds = starterIds.filter((id) => id !== move.outId);
+      benchIds = benchIds.filter((id) => id !== move.outId);
+      if (captainId === move.outId) captainId = null;
+      if (viceCaptainId === move.outId) viceCaptainId = null;
+    } else if (move.outId === 0 && move.inId > 0) {
+      if (!starterIds.includes(move.inId) && !benchIds.includes(move.inId)) {
+        starterIds.push(move.inId);
+      }
+    }
+  }
+
+  return { starterIds, benchIds, captainId, viceCaptainId };
+}
+
+function getNext3ClubFixtures(
+  teamFixtures: PlannerDataset["teamFixtures"],
+  teamId: number,
+  fromGw: number
+): PlannerGwFixtureTile[] {
+  const out: PlannerGwFixtureTile[] = [];
+  const byGw = teamFixtures[teamId] ?? {};
+  for (let gw = fromGw; gw <= FPL_FINAL_GW && out.length < 3; gw += 1) {
+    const list = byGw[gw];
+    if (list && list.length > 0) {
+      for (const fx of list) {
+        if (out.length < 3) out.push(fx);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Simulates the entire multi-Gameweek plan from `draft.baseGw` through `GW 38`
+ * in a single deterministic pass, returning the resolved state for every Gameweek.
+ */
+export function simulatePlannerHorizon(
+  draft: PlannerDraftPayload,
+  dataset: PlannerDataset
+): Map<number, ResolvedPlannerGwState> {
+  const playerMap = new Map(dataset.players.map((p) => [p.id, p]));
+  const startGw = clampInt(draft.baseGw, 1, FPL_FINAL_GW);
+
+  const officialHalf1 = new Map<FplChipCode, number>();
+  const officialHalf2 = new Map<FplChipCode, number>();
+  for (const item of draft.historicalChips) {
+    if (item.event >= startGw) continue;
+    const targetMap = item.event <= FPL_HALF_SEASON_SPLIT_GW ? officialHalf1 : officialHalf2;
+    if (!targetMap.has(item.code)) {
+      targetMap.set(item.code, item.event);
+    }
+  }
+
+  // First pass: validate planned chips across `startGw..38` respecting half-season pools & no consecutive FH
+  const validChipByGw = new Map<number, FplChipCode>();
+  const plannedHalf1 = new Map<FplChipCode, number>();
+  const plannedHalf2 = new Map<FplChipCode, number>();
+
+  let prevChipForValidation: FplChipCode | null =
+    draft.historicalChips.find((c) => c.event === startGw - 1)?.code ?? null;
+
+  for (let gw = startGw; gw <= FPL_FINAL_GW; gw += 1) {
+    const dec = draft.decisions[String(gw)];
+    const requested = dec?.chip ?? null;
+    const half = chipHalfForGw(gw);
+    const officialUsed = half === 1 ? officialHalf1 : officialHalf2;
+    const plannedUsed = half === 1 ? plannedHalf1 : plannedHalf2;
+
+    if (
+      requested &&
+      !officialUsed.has(requested) &&
+      !plannedUsed.has(requested) &&
+      !(requested === "freehit" && prevChipForValidation === "freehit")
+    ) {
+      validChipByGw.set(gw, requested);
+      plannedUsed.set(requested, gw);
+      prevChipForValidation = requested;
+    } else {
+      prevChipForValidation = null;
+    }
+  }
+
+  let runningSquad: PlannerSquadMember[] = draft.initialSquad.filter((m) =>
+    playerMap.has(m.id)
+  );
+  let runningBank: number =
+    draft.bankOverride !== null ? draft.bankOverride : draft.initialBank;
+  let runningFt: number = clampInt(
+    draft.ftOverride !== null ? draft.ftOverride : draft.initialFreeTransfers,
+    1,
+    FPL_MAX_FREE_TRANSFERS
+  );
+  let runningLineup: PlannerLineupPlan = reconcileLineupForSquad(
+    runningSquad,
+    draft.initialLineup,
+    playerMap,
+    startGw
+  );
+
+  let prevActiveChip: FplChipCode | null =
+    draft.historicalChips.find((c) => c.event === startGw - 1)?.code ?? null;
+
+  const results = new Map<number, ResolvedPlannerGwState>();
+
+  for (let gw = startGw; gw <= FPL_FINAL_GW; gw += 1) {
+    const half = chipHalfForGw(gw);
+    const decision: PlannerGwDecision = draft.decisions[String(gw)] ?? {
+      transfers: [],
+      chip: null,
+      lineup: null,
+    };
+
+    const preGwSquad = runningSquad.map((m) => ({ ...m }));
+    const preGwBank = runningBank;
+    const preGwLineup: PlannerLineupPlan = {
+      starterIds: [...runningLineup.starterIds],
+      benchIds: [...runningLineup.benchIds],
+      captainId: runningLineup.captainId,
+      viceCaptainId: runningLineup.viceCaptainId,
+    };
+
+    const preSquadById = new Map(preGwSquad.map((m) => [m.id, m]));
+    const currentSquad = preGwSquad.map((m) => ({ ...m }));
+    let currentBank = preGwBank;
+    const appliedMoves: PlannerTransferMove[] = [];
+
+    for (const move of decision.transfers) {
+      if (move.outId > 0 && move.inId === 0) {
+        const idx = currentSquad.findIndex((m) => m.id === move.outId);
+        const outP = playerMap.get(move.outId);
+        if (idx === -1 || !outP) continue;
+        const removed = currentSquad[idx]!;
+        const sellVal = calculateSellingPrice(removed.purchasePrice, outP.nowCost);
+        currentSquad.splice(idx, 1);
+        currentBank += sellVal;
+        appliedMoves.push(move);
+        continue;
+      }
+
+      if (move.outId === 0 && move.inId > 0) {
+        const inP = playerMap.get(move.inId);
+        if (!inP) continue;
+        if (currentSquad.some((m) => m.id === move.inId)) continue;
+        const pos = toPosId(inP.position.id);
+        const currentPosCount = currentSquad.filter(
+          (m) => toPosId(playerMap.get(m.id)!.position.id) === pos
+        ).length;
+        if (currentPosCount >= FPL_SQUAD_QUOTA[pos]) continue;
+        const clubCount = currentSquad.filter(
+          (m) => playerMap.get(m.id)!.team.id === inP.team.id
+        ).length;
+        if (clubCount >= FPL_MAX_PER_CLUB) continue;
+
+        const orig = preSquadById.get(move.inId);
+        if (orig) {
+          const restoreCost = calculateSellingPrice(orig.purchasePrice, inP.nowCost);
+          currentSquad.push({ id: move.inId, purchasePrice: orig.purchasePrice });
+          currentBank -= restoreCost;
+        } else {
+          currentSquad.push({ id: move.inId, purchasePrice: inP.nowCost });
+          currentBank -= inP.nowCost;
+        }
+        appliedMoves.push(move);
+        continue;
+      }
+
+      if (move.outId > 0 && move.inId > 0 && move.outId !== move.inId) {
+        const outIdx = currentSquad.findIndex((m) => m.id === move.outId);
+        const outP = playerMap.get(move.outId);
+        const inP = playerMap.get(move.inId);
+        if (outIdx === -1 || !outP || !inP) continue;
+        if (outP.position.id !== inP.position.id) continue;
+        if (currentSquad.some((m) => m.id === move.inId)) continue;
+
+        const clubCountAfterOut = currentSquad.filter(
+          (m, idx) => idx !== outIdx && playerMap.get(m.id)!.team.id === inP.team.id
+        ).length;
+        if (clubCountAfterOut >= FPL_MAX_PER_CLUB) continue;
+
+        const outMember = currentSquad[outIdx]!;
+        const sellVal = calculateSellingPrice(outMember.purchasePrice, outP.nowCost);
+
+        const orig = preSquadById.get(move.inId);
+        const buyCost = orig
+          ? calculateSellingPrice(orig.purchasePrice, inP.nowCost)
+          : inP.nowCost;
+        const nextPurchasePrice = orig ? orig.purchasePrice : inP.nowCost;
+
+        currentSquad[outIdx] = {
+          id: move.inId,
+          purchasePrice: nextPurchasePrice,
+        };
+        currentBank += sellVal - buyCost;
+        appliedMoves.push(move);
+      }
+    }
+
+    const isCompleteSquad = currentSquad.length === FPL_SQUAD_SIZE;
+    const validatedChip = isCompleteSquad ? (validChipByGw.get(gw) ?? null) : null;
+
+    // Net transfer diff between `preGwSquad` and `currentSquad`
+    const preSet = new Set(preGwSquad.map((m) => m.id));
+    const postSet = new Set(currentSquad.map((m) => m.id));
+    const removedMembers = preGwSquad.filter((m) => !postSet.has(m.id));
+    const addedMembers = currentSquad.filter((m) => !preSet.has(m.id));
+
+    const isFreeScratchSetup = draft.origin === "scratch" && gw === startGw;
+    const transfersCount = isFreeScratchSetup
+      ? 0
+      : Math.max(addedMembers.length, removedMembers.length);
+
+    let freeTransfersUsed = 0;
+    let extraTransfersCount = 0;
+    let hitCost = 0;
+    let freeTransfersNextGw = runningFt;
+
+    if (isFreeScratchSetup) {
+      freeTransfersNextGw = 1;
+    } else if (validatedChip === "wildcard" || validatedChip === "freehit") {
+      freeTransfersUsed = 0;
+      extraTransfersCount = 0;
+      hitCost = 0;
+      freeTransfersNextGw = runningFt;
+    } else {
+      freeTransfersUsed = Math.min(runningFt, transfersCount);
+      extraTransfersCount = Math.max(0, transfersCount - runningFt);
+      hitCost = extraTransfersCount * FPL_HIT_COST;
+      freeTransfersNextGw = Math.min(
+        FPL_MAX_FREE_TRANSFERS,
+        runningFt - freeTransfersUsed + 1
+      );
+    }
+
+    // Pair net removed -> net added by position for clean Transfer Receipt & Horizon Verdict
+    const transferPairs: ResolvedGwTransferPair[] = [];
+    if (!isFreeScratchSetup) {
+      const unusedIn = [...addedMembers];
+      for (const outM of removedMembers) {
+        const outP = playerMap.get(outM.id);
+        if (!outP) continue;
+        const matchIdx = unusedIn.findIndex(
+          (inM) => playerMap.get(inM.id)?.position.id === outP.position.id
+        );
+        if (matchIdx === -1) continue;
+        const inM = unusedIn.splice(matchIdx, 1)[0]!;
+        const inP = playerMap.get(inM.id)!;
+        const outSell = calculateSellingPrice(outM.purchasePrice, outP.nowCost);
+        const gwDelta = round1(
+          getPlayerGwXpts(inP, gw) - getPlayerGwXpts(outP, gw)
+        );
+        const h3Delta = round1(
+          getPlayerHorizonXpts(inP, gw, 3) - getPlayerHorizonXpts(outP, gw, 3)
+        );
+        transferPairs.push({
+          outPlayer: outP,
+          inPlayer: inP,
+          outSellingPrice: outSell,
+          inCost: inP.nowCost,
+          priceDelta: inP.nowCost - outSell,
+          gwXptsDelta: gwDelta,
+          horizon3XptsDelta: h3Delta,
+        });
+      }
+    }
+
+    const mappedLineup = decision.lineup
+      ? decision.lineup
+      : mapLineupThroughMoves(preGwLineup, appliedMoves);
+    const resolvedLineup = reconcileLineupForSquad(
+      currentSquad,
+      mappedLineup,
+      playerMap,
+      gw
+    );
+
+    const resolvePlayerNode = (member: PlannerSquadMember): ResolvedSquadPlayer => {
+      const p = playerMap.get(member.id)!;
+      const gwFixtures = dataset.teamFixtures[p.team.id]?.[gw] ?? [];
+      const next3Fixtures = getNext3ClubFixtures(
+        dataset.teamFixtures,
+        p.team.id,
+        gw
+      );
+      return {
+        player: p,
+        purchasePrice: member.purchasePrice,
+        sellingPrice: calculateSellingPrice(member.purchasePrice, p.nowCost),
+        nowCost: p.nowCost,
+        gwXpts: getPlayerGwXpts(p, gw),
+        next3Xpts: getPlayerHorizonXpts(p, gw, 3),
+        gwFixtures,
+        next3Fixtures,
+        isTransferredInThisGw: !isFreeScratchSetup && !preSet.has(member.id),
+        isFlaggedOut: isPlayerOut(p),
+        isDoubtful: isPlayerDoubtful(p),
+      };
+    };
+
+    const memberById = new Map(currentSquad.map((m) => [m.id, m]));
+    const squadResolved = currentSquad.map(resolvePlayerNode);
+    const startersResolved = resolvedLineup.starterIds
+      .map((id) => memberById.get(id))
+      .filter((m): m is PlannerSquadMember => m !== undefined)
+      .map(resolvePlayerNode);
+    const benchResolved = resolvedLineup.benchIds
+      .map((id) => memberById.get(id))
+      .filter((m): m is PlannerSquadMember => m !== undefined)
+      .map(resolvePlayerNode);
+
+    const posCounts = countPositions(
+      squadResolved.map((item) => ({
+        positionId: toPosId(item.player.position.id),
+      }))
+    );
+    const emptySlotsByPos: Record<FplPositionId, number> = {
+      1: Math.max(0, FPL_SQUAD_QUOTA[1] - posCounts[1]),
+      2: Math.max(0, FPL_SQUAD_QUOTA[2] - posCounts[2]),
+      3: Math.max(0, FPL_SQUAD_QUOTA[3] - posCounts[3]),
+      4: Math.max(0, FPL_SQUAD_QUOTA[4] - posCounts[4]),
+    };
+
+    // Captaincy & Chip xPts math
+    const capNode = startersResolved.find(
+      (s) => s.player.id === resolvedLineup.captainId
+    );
+    const viceNode = startersResolved.find(
+      (s) => s.player.id === resolvedLineup.viceCaptainId
+    );
+    const activeArmbandId =
+      capNode && !capNode.isFlaggedOut && capNode.gwXpts > 0
+        ? capNode.player.id
+        : viceNode && !viceNode.isFlaggedOut && viceNode.gwXpts > 0
+          ? viceNode.player.id
+          : (resolvedLineup.captainId ?? null);
+
+    const captainExtraMultiplier = validatedChip === "3xc" ? 2 : 1;
+
+    let startersXpts = 0;
+    for (const s of startersResolved) {
+      const base = s.gwXpts;
+      startersXpts +=
+        s.player.id === activeArmbandId
+          ? base * (1 + captainExtraMultiplier)
+          : base;
+    }
+
+    const benchXpts = round1(
+      benchResolved.reduce((acc, b) => acc + b.gwXpts, 0)
+    );
+    const rawGwXpts = round1(
+      startersXpts + (validatedChip === "bboost" ? benchXpts : 0)
+    );
+    const netGwXpts = round1(rawGwXpts - hitCost);
+
+    const optimalBenchmark = dataset.optimalXiXptsByGw[gw] ?? 65;
+    // Compare pure 11+C starting lineup strength against optimal XI so chips don't skew > 100
+    let pureXi2x = 0;
+    for (const s of startersResolved) {
+      pureXi2x += s.player.id === activeArmbandId ? s.gwXpts * 2 : s.gwXpts;
+    }
+    const squadRating =
+      startersResolved.length === 0
+        ? 0
+        : clampInt(Math.round((pureXi2x / Math.max(1, optimalBenchmark)) * 100), 0, 100);
+
+    const raw3GwGain = transferPairs.reduce(
+      (sum, pair) => sum + pair.horizon3XptsDelta,
+      0
+    );
+    const horizonTransferNetXpts = round1(raw3GwGain - hitCost);
+
+    const squadSellingValueTenths = squadResolved.reduce(
+      (sum, s) => sum + s.sellingPrice,
+      0
+    );
+    const squadNowValueTenths = squadResolved.reduce(
+      (sum, s) => sum + s.nowCost,
+      0
+    );
+
+    // Chip availability map for this GW
+    const officialUsedMap = half === 1 ? officialHalf1 : officialHalf2;
+    const plannedUsedMap = half === 1 ? plannedHalf1 : plannedHalf2;
+    const chipsRecord = {} as Record<FplChipCode, PlannerChipAvailability>;
+
+    for (const code of ALL_FPL_CHIPS) {
+      const officialGw = officialUsedMap.get(code) ?? null;
+      const plannedGw = plannedUsedMap.get(code) ?? null;
+      const expiresAfterGw = half === 1 ? FPL_HALF_SEASON_SPLIT_GW : null;
+
+      let status: PlannerChipAvailability["status"] = "available";
+      let usedInGw: number | null = null;
+
+      if (validatedChip === code) {
+        status = "active";
+        usedInGw = gw;
+      } else if (officialGw !== null) {
+        status = "used_official";
+        usedInGw = officialGw;
+      } else if (plannedGw !== null && plannedGw !== gw) {
+        status = "used_plan";
+        usedInGw = plannedGw;
+      } else if (!isCompleteSquad) {
+        status = "blocked_incomplete_squad";
+      } else if (code === "freehit" && prevActiveChip === "freehit") {
+        status = "blocked_consecutive_fh";
+      } else if (validatedChip !== null && validatedChip !== code) {
+        status = "blocked_other_chip";
+      }
+
+      chipsRecord[code] = {
+        code,
+        half,
+        status,
+        usedInGw,
+        expiresAfterGw,
+      };
+    }
+
+    const flaggedStartersCount = startersResolved.filter(
+      (s) => s.isFlaggedOut || s.isDoubtful
+    ).length;
+    const blankStartersCount = startersResolved.filter(
+      (s) => s.gwFixtures.length === 0
+    ).length;
+    const flaggedCaptain = Boolean(
+      capNode && (capNode.isFlaggedOut || capNode.gwFixtures.length === 0)
+    );
+
+    const formationLabel =
+      startersResolved.length === FPL_STARTING_SIZE
+        ? getFormationLabel(
+            startersResolved.map((s) => ({
+              positionId: toPosId(s.player.position.id),
+            }))
+          )
+        : `${posCounts[2]}-${posCounts[3]}-${posCounts[4]}`;
+
+    results.set(gw, {
+      gameweekId: gw,
+      half,
+      isCompleteSquad,
+      squad: squadResolved,
+      starters: startersResolved,
+      bench: benchResolved,
+      emptySlotsByPos,
+      captainId: resolvedLineup.captainId,
+      viceCaptainId: resolvedLineup.viceCaptainId,
+      formationLabel,
+      activeChip: validatedChip,
+      chips: chipsRecord,
+      freeTransfersAvailable: runningFt,
+      freeTransfersNextGw,
+      transfersCount,
+      freeTransfersUsed,
+      extraTransfersCount,
+      hitCost,
+      transferPairs,
+      bankTenths: currentBank,
+      squadSellingValueTenths,
+      squadNowValueTenths,
+      rawGwXpts,
+      netGwXpts,
+      benchXpts,
+      horizonTransferNetXpts,
+      squadRating,
+      warnings: {
+        overBudget: currentBank < 0,
+        incompleteSquad: !isCompleteSquad,
+        flaggedStartersCount,
+        blankStartersCount,
+        flaggedCaptain,
+      },
+    });
+
+    // Advance state to `gw + 1` (Free Hit reverts squad, bank, and lineup!)
+    if (validatedChip === "freehit") {
+      runningSquad = preGwSquad;
+      runningBank = preGwBank;
+      runningLineup = preGwLineup;
+    } else {
+      runningSquad = currentSquad;
+      runningBank = currentBank;
+      runningLineup = resolvedLineup;
+    }
+    runningFt = freeTransfersNextGw;
+    prevActiveChip = validatedChip;
+  }
+
+  return results;
+}
+
+/**
+ * Ranks the top legal 1-for-1 player upgrades for `gwState` within budget
+ * (`sellingPrice + bankTenths`) and club limits (`<= 3` per club), sorted by
+ * 3-Gameweek net `DoctorFPL xPts` gain.
+ */
+export function suggestSmartTransfers({
+  gwState,
+  dataset,
+  focusPlayerId = null,
+  limit = 6,
+}: {
+  gwState: ResolvedPlannerGwState;
+  dataset: PlannerDataset;
+  focusPlayerId?: number | null;
+  limit?: number;
+}): SmartTransferSuggestion[] {
+  if (gwState.squad.length === 0) return [];
+
+  const gw = gwState.gameweekId;
+  const currentIds = new Set(gwState.squad.map((s) => s.player.id));
+  const clubCounts = new Map<number, number>();
+  for (const s of gwState.squad) {
+    clubCounts.set(
+      s.player.team.id,
+      (clubCounts.get(s.player.team.id) ?? 0) + 1
+    );
+  }
+
+  const extraHitForOneMoreMove =
+    gwState.activeChip === "wildcard" ||
+    gwState.activeChip === "freehit" ||
+    gwState.transfersCount < gwState.freeTransfersAvailable
+      ? 0
+      : FPL_HIT_COST;
+
+  const outCandidates = focusPlayerId
+    ? gwState.squad.filter((s) => s.player.id === focusPlayerId)
+    : gwState.squad;
+
+  const topPoolByPos = new Map<number, PlannerPlayer[]>();
+  for (const pos of [1, 2, 3, 4]) {
+    const list = dataset.players
+      .filter((p) => p.position.id === pos && !currentIds.has(p.id) && !isPlayerOut(p))
+      .sort(
+        (a, b) =>
+          getPlayerHorizonXpts(b, gw, 3) - getPlayerHorizonXpts(a, gw, 3)
+      )
+      .slice(0, 28);
+    topPoolByPos.set(pos, list);
+  }
+
+  const suggestions: SmartTransferSuggestion[] = [];
+  const usedInIds = new Set<number>();
+
+  for (const outNode of outCandidates) {
+    const maxBudget = outNode.sellingPrice + Math.max(0, gwState.bankTenths);
+    const pool = topPoolByPos.get(outNode.player.position.id) ?? [];
+
+    for (const cand of pool) {
+      if (cand.nowCost > maxBudget) continue;
+      const clubCountAfterOut =
+        (clubCounts.get(cand.team.id) ?? 0) -
+        (cand.team.id === outNode.player.team.id ? 1 : 0);
+      if (clubCountAfterOut >= FPL_MAX_PER_CLUB) continue;
+
+      const gwGain = round1(getPlayerGwXpts(cand, gw) - outNode.gwXpts);
+      const h3Gain = round1(
+        getPlayerHorizonXpts(cand, gw, 3) - outNode.next3Xpts
+      );
+      if (h3Gain <= 0.4) continue;
+
+      if (!focusPlayerId && usedInIds.has(cand.id)) continue;
+
+      suggestions.push({
+        outPlayer: outNode,
+        inPlayer: cand,
+        outSellingPrice: outNode.sellingPrice,
+        inCost: cand.nowCost,
+        bankAfterTenths: gwState.bankTenths + outNode.sellingPrice - cand.nowCost,
+        gwXptsGain: gwGain,
+        horizon3XptsGain: h3Gain,
+        net3GwGainAfterHit: round1(h3Gain - extraHitForOneMoreMove),
+        inGwFixtures: dataset.teamFixtures[cand.team.id]?.[gw] ?? [],
+      });
+
+      if (!focusPlayerId) {
+        usedInIds.add(cand.id);
+        break;
+      }
+    }
+  }
+
+  suggestions.sort(
+    (a, b) =>
+      b.horizon3XptsGain - a.horizon3XptsGain || b.gwXptsGain - a.gwXptsGain
+  );
+
+  return suggestions.slice(0, limit);
+}
+
+/**
+ * Evaluates upcoming Gameweeks (`activeGw .. min(38, activeGw + 7)`) to spotlight:
+ * 1. Highest projected Bench Boost GW (`benchXpts`).
+ * 2. Highest projected Triple Captain GW (`playerXpts`).
+ * 3. Any unused Half-1 chips about to expire after Gameweek 19.
+ */
+export function computeChipWindowRadar(
+  horizonMap: ReadonlyMap<number, ResolvedPlannerGwState>,
+  activeGw: number
+): ChipRadarRecommendation {
+  const activeState = horizonMap.get(activeGw);
+  const expiringHalf1Chips: FplChipCode[] = [];
+  const gwsLeftInHalf1 =
+    activeGw <= FPL_HALF_SEASON_SPLIT_GW
+      ? FPL_HALF_SEASON_SPLIT_GW - activeGw + 1
+      : 0;
+
+  if (activeState && activeGw <= FPL_HALF_SEASON_SPLIT_GW) {
+    for (const code of ALL_FPL_CHIPS) {
+      const info = activeState.chips[code];
+      if (
+        info.status === "available" ||
+        info.status === "blocked_other_chip" ||
+        info.status === "blocked_consecutive_fh"
+      ) {
+        expiringHalf1Chips.push(code);
+      }
+    }
+  }
+
+  let bestBb: ChipRadarRecommendation["bestBenchBoostGw"] = null;
+  let bestTc: ChipRadarRecommendation["bestTripleCaptainGw"] = null;
+
+  const endWindow = Math.min(FPL_FINAL_GW, activeGw + 7);
+  for (let gw = activeGw; gw <= endWindow; gw += 1) {
+    const state = horizonMap.get(gw);
+    if (!state || !state.isCompleteSquad) continue;
+
+    if (
+      state.chips.bboost.status === "available" ||
+      state.chips.bboost.status === "active" ||
+      state.chips.bboost.status === "blocked_other_chip"
+    ) {
+      if (!bestBb || state.benchXpts > bestBb.benchXpts) {
+        bestBb = { gameweekId: gw, benchXpts: state.benchXpts };
+      }
+    }
+
+    if (
+      state.chips["3xc"].status === "available" ||
+      state.chips["3xc"].status === "active" ||
+      state.chips["3xc"].status === "blocked_other_chip"
+    ) {
+      for (const starter of state.starters) {
+        if (starter.isFlaggedOut) continue;
+        if (!bestTc || starter.gwXpts > bestTc.playerXpts) {
+          bestTc = {
+            gameweekId: gw,
+            player: starter.player,
+            playerXpts: starter.gwXpts,
+            extraTcGain: round1(starter.gwXpts),
+          };
+        }
+      }
+    }
+  }
+
+  return {
+    bestBenchBoostGw: bestBb,
+    bestTripleCaptainGw: bestTc,
+    expiringHalf1Chips,
+    gwsLeftInHalf1,
+  };
+}
+
+/**
+ * Pure helper to swap a starter and bench player inside a GW lineup while
+ * enforcing all 8 legal FPL formations (`checkSubstitution`).
+ */
+export function swapStarterAndBenchInLineup(
+  gwState: ResolvedPlannerGwState,
+  starterId: number,
+  benchId: number
+): PlannerLineupPlan | null {
+  const starterSlots = gwState.starters.map((s) => ({
+    id: s.player.id,
+    positionId: toPosId(s.player.position.id),
+  }));
+  const benchSlots = gwState.bench.map((b) => ({
+    id: b.player.id,
+    positionId: toPosId(b.player.position.id),
+  }));
+
+  const verdict = checkSubstitution(starterSlots, benchSlots, starterId, benchId);
+  if (!verdict.allowed) return null;
+
+  const nextStarters = gwState.starters.map((s) =>
+    s.player.id === starterId ? benchId : s.player.id
+  );
+  const nextBench = gwState.bench.map((b) =>
+    b.player.id === benchId ? starterId : b.player.id
+  );
+
+  const nextCap =
+    gwState.captainId === starterId ? benchId : gwState.captainId;
+  const nextVice =
+    gwState.viceCaptainId === starterId ? benchId : gwState.viceCaptainId;
+
+  return {
+    starterIds: nextStarters,
+    benchIds: nextBench,
+    captainId: nextCap,
+    viceCaptainId: nextVice,
+  };
+}
+
+/**
+ * Pure helper to reorder two outfield bench slots (`index 1..3`; `index 0` is GKP).
+ */
+export function swapOutfieldBenchOrder(
+  gwState: ResolvedPlannerGwState,
+  firstId: number,
+  secondId: number
+): PlannerLineupPlan | null {
+  const ids = gwState.bench.map((b) => b.player.id);
+  const idxA = ids.indexOf(firstId);
+  const idxB = ids.indexOf(secondId);
+  if (idxA <= 0 || idxB <= 0 || idxA === idxB) return null;
+
+  const nextBench = [...ids];
+  nextBench[idxA] = secondId;
+  nextBench[idxB] = firstId;
+
+  return {
+    starterIds: gwState.starters.map((s) => s.player.id),
+    benchIds: nextBench,
+    captainId: gwState.captainId,
+    viceCaptainId: gwState.viceCaptainId,
+  };
+}
+
+/**
+ * Runtime shape validator for untrusted `SavedSquad.squad` JSON or `localStorage` drafts.
+ */
+export function parsePlannerDraftPayload(
+  raw: unknown,
+  fallbackBaseGw: number
+): PlannerDraftPayload | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return null;
+  }
+  const obj = raw as Record<string, unknown>;
+  if (obj.version !== 1) return null;
+
+  const origin: PlannerDraftOrigin =
+    obj.origin === "linked" || obj.origin === "imported" || obj.origin === "scratch"
+      ? obj.origin
+      : "scratch";
+
+  const baseGw =
+    typeof obj.baseGw === "number" && Number.isInteger(obj.baseGw)
+      ? clampInt(obj.baseGw, 1, FPL_FINAL_GW)
+      : fallbackBaseGw;
+
+  const initialSquad: PlannerSquadMember[] = [];
+  if (Array.isArray(obj.initialSquad)) {
+    for (const item of obj.initialSquad) {
+      if (typeof item !== "object" || item === null) continue;
+      const rec = item as Record<string, unknown>;
+      if (
+        typeof rec.id === "number" &&
+        Number.isInteger(rec.id) &&
+        rec.id > 0 &&
+        typeof rec.purchasePrice === "number" &&
+        Number.isFinite(rec.purchasePrice)
+      ) {
+        initialSquad.push({
+          id: rec.id,
+          purchasePrice: Math.max(30, Math.trunc(rec.purchasePrice)),
+        });
+      }
+    }
+  }
+
+  const rawLineup =
+    typeof obj.initialLineup === "object" && obj.initialLineup !== null
+      ? (obj.initialLineup as Record<string, unknown>)
+      : {};
+
+  const toIntList = (v: unknown): number[] =>
+    Array.isArray(v)
+      ? v.filter(
+          (n): n is number => typeof n === "number" && Number.isInteger(n) && n > 0
+        )
+      : [];
+
+  const initialLineup: PlannerLineupPlan = {
+    starterIds: toIntList(rawLineup.starterIds),
+    benchIds: toIntList(rawLineup.benchIds),
+    captainId:
+      typeof rawLineup.captainId === "number" && rawLineup.captainId > 0
+        ? rawLineup.captainId
+        : null,
+    viceCaptainId:
+      typeof rawLineup.viceCaptainId === "number" && rawLineup.viceCaptainId > 0
+        ? rawLineup.viceCaptainId
+        : null,
+  };
+
+  const historicalChips: PlannerHistoricalChip[] = [];
+  if (Array.isArray(obj.historicalChips)) {
+    for (const item of obj.historicalChips) {
+      if (typeof item !== "object" || item === null) continue;
+      const rec = item as Record<string, unknown>;
+      const code = rec.code;
+      const event = rec.event;
+      if (
+        (code === "wildcard" ||
+          code === "freehit" ||
+          code === "bboost" ||
+          code === "3xc") &&
+        typeof event === "number" &&
+        Number.isInteger(event) &&
+        event >= 1 &&
+        event <= FPL_FINAL_GW
+      ) {
+        historicalChips.push({ code, event });
+      }
+    }
+  }
+
+  const decisions: Record<string, PlannerGwDecision> = {};
+  if (
+    typeof obj.decisions === "object" &&
+    obj.decisions !== null &&
+    !Array.isArray(obj.decisions)
+  ) {
+    for (const [gwKey, rawDec] of Object.entries(
+      obj.decisions as Record<string, unknown>
+    )) {
+      const gwNum = Number(gwKey);
+      if (!Number.isInteger(gwNum) || gwNum < 1 || gwNum > FPL_FINAL_GW) {
+        continue;
+      }
+      if (typeof rawDec !== "object" || rawDec === null) continue;
+      const decRec = rawDec as Record<string, unknown>;
+
+      const transfers: PlannerTransferMove[] = [];
+      if (Array.isArray(decRec.transfers)) {
+        for (const tr of decRec.transfers) {
+          if (typeof tr !== "object" || tr === null) continue;
+          const trRec = tr as Record<string, unknown>;
+          const outId =
+            typeof trRec.outId === "number" && Number.isInteger(trRec.outId) && trRec.outId >= 0
+              ? trRec.outId
+              : -1;
+          const inId =
+            typeof trRec.inId === "number" && Number.isInteger(trRec.inId) && trRec.inId >= 0
+              ? trRec.inId
+              : -1;
+          if (outId >= 0 && inId >= 0 && (outId > 0 || inId > 0)) {
+            transfers.push({ outId, inId });
+          }
+        }
+      }
+
+      const rawChip = decRec.chip;
+      const chip: FplChipCode | null =
+        rawChip === "wildcard" ||
+        rawChip === "freehit" ||
+        rawChip === "bboost" ||
+        rawChip === "3xc"
+          ? rawChip
+          : null;
+
+      let lineup: PlannerLineupPlan | null = null;
+      if (
+        typeof decRec.lineup === "object" &&
+        decRec.lineup !== null &&
+        !Array.isArray(decRec.lineup)
+      ) {
+        const lRec = decRec.lineup as Record<string, unknown>;
+        lineup = {
+          starterIds: toIntList(lRec.starterIds),
+          benchIds: toIntList(lRec.benchIds),
+          captainId:
+            typeof lRec.captainId === "number" && lRec.captainId > 0
+              ? lRec.captainId
+              : null,
+          viceCaptainId:
+            typeof lRec.viceCaptainId === "number" && lRec.viceCaptainId > 0
+              ? lRec.viceCaptainId
+              : null,
+        };
+      }
+
+      decisions[String(gwNum)] = { transfers, chip, lineup };
+    }
+  }
+
+  return {
+    version: 1,
+    origin,
+    sourceManagerId:
+      typeof obj.sourceManagerId === "number" && obj.sourceManagerId > 0
+        ? obj.sourceManagerId
+        : null,
+    sourceTeamName:
+      typeof obj.sourceTeamName === "string" ? obj.sourceTeamName.slice(0, 80) : null,
+    baseGw,
+    initialBank:
+      typeof obj.initialBank === "number" && Number.isFinite(obj.initialBank)
+        ? Math.trunc(obj.initialBank)
+        : 0,
+    initialFreeTransfers:
+      typeof obj.initialFreeTransfers === "number"
+        ? clampInt(obj.initialFreeTransfers, 1, FPL_MAX_FREE_TRANSFERS)
+        : 1,
+    bankOverride:
+      typeof obj.bankOverride === "number" && Number.isFinite(obj.bankOverride)
+        ? Math.trunc(obj.bankOverride)
+        : null,
+    ftOverride:
+      typeof obj.ftOverride === "number" && Number.isFinite(obj.ftOverride)
+        ? clampInt(obj.ftOverride, 1, FPL_MAX_FREE_TRANSFERS)
+        : null,
+    initialSquad,
+    initialLineup,
+    historicalChips,
+    decisions,
+  };
+}
+
+/**
+ * Extracts all unique player IDs touched by a draft (for `SavedSquad.playerIds` GIN index).
+ */
+export function collectDraftPlayerIds(draft: PlannerDraftPayload): number[] {
+  const set = new Set<number>();
+  for (const m of draft.initialSquad) {
+    if (m.id > 0) set.add(m.id);
+  }
+  for (const dec of Object.values(draft.decisions)) {
+    for (const tr of dec.transfers) {
+      if (tr.inId > 0) set.add(tr.inId);
+    }
+  }
+  return Array.from(set);
+}
