@@ -128,15 +128,17 @@ export function PlannerTimelineHud({
   return (
     <section className="planner-hud-shell overflow-hidden rounded-2xl">
       {/* Row 1: Chronological Multi-GW Pill Timeline + Deadline & Reset Actions */}
-      <div className="border-b border-border/80 bg-slate-50/80 px-3 py-2.5 sm:px-4">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center rounded-md bg-navy px-2 py-0.5 font-heading font-extrabold text-pitch">
+      <div className="border-b border-border/80 bg-slate-50/80 px-2.5 py-2 sm:px-4">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 text-xs">
+            <span className="inline-flex shrink-0 items-center rounded-md bg-navy px-2 py-0.5 font-heading font-extrabold text-pitch">
               {format(copy.timeline.gwFull, { gw: activeGw })}
             </span>
             {activeGwMeta ? (
-              <span className="font-medium text-muted-foreground">
-                {format(copy.deadlinePrefix, { time: "" })}
+              <span className="truncate font-medium text-muted-foreground">
+                <span className="hidden sm:inline">
+                  {format(copy.deadlinePrefix, { time: "" })}
+                </span>
                 <LocalTime
                   iso={activeGwMeta.deadlineTime}
                   locale={locale}
@@ -147,15 +149,19 @@ export function PlannerTimelineHud({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             {hasGwChanges ? (
               <button
                 type="button"
+                title={format(copy.actions.resetGw, { gw: activeGw })}
+                aria-label={format(copy.actions.resetGw, { gw: activeGw })}
                 onClick={onResetGw}
-                className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-lg border border-border bg-card px-2 py-1 text-chip-name font-bold text-navy transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="inline-flex size-7 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border bg-card text-chip-name font-bold text-navy transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:w-auto sm:px-2"
               >
-                <RotateCcw aria-hidden="true" className="size-3 text-danger" />
-                <span>{format(copy.actions.resetGw, { gw: activeGw })}</span>
+                <RotateCcw aria-hidden="true" className="size-3.5 text-danger" />
+                <span className="hidden sm:inline">
+                  {format(copy.actions.resetGw, { gw: activeGw })}
+                </span>
               </button>
             ) : null}
 
@@ -163,7 +169,7 @@ export function PlannerTimelineHud({
               <button
                 type="button"
                 onClick={onResetAll}
-                className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-lg border border-border bg-card px-2 py-1 text-chip-name font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-card px-2 text-chip-gw font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <span>{copy.actions.resetPlan}</span>
               </button>
@@ -171,13 +177,13 @@ export function PlannerTimelineHud({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             disabled={activeGw <= baseGw}
             aria-label={copy.timeline.prevGwAria}
             onClick={() => onSelectGw(Math.max(baseGw, activeGw - 1))}
-            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-navy transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-navy transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronLeft
               aria-hidden="true"
@@ -187,7 +193,7 @@ export function PlannerTimelineHud({
 
           <div
             ref={scrollRef}
-            className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {upcomingGws.map((gw) => {
               const state = horizonMap.get(gw.id);
@@ -200,11 +206,11 @@ export function PlannerTimelineHud({
               const isHalfSplitStart = gw.id === FPL_HALF_SEASON_SPLIT_GW + 1;
 
               return (
-                <div key={gw.id} className="flex shrink-0 items-center gap-1.5">
+                <div key={gw.id} className="flex shrink-0 items-center gap-1">
                   {isHalfSplitStart && gw.id > baseGw ? (
                     <div
                       aria-hidden="true"
-                      className="mx-0.5 flex h-9 flex-col items-center justify-center border-s-2 border-dashed border-pitch-strong/45 ps-1.5"
+                      className="mx-0.5 flex h-8 flex-col items-center justify-center border-s-2 border-dashed border-pitch-strong/45 ps-1"
                     >
                       <span className="whitespace-nowrap text-chip-gw font-extrabold text-pitch-strong">
                         {copy.timeline.half2StartTag}
@@ -218,7 +224,7 @@ export function PlannerTimelineHud({
                     aria-pressed={isSelected}
                     onClick={() => onSelectGw(gw.id)}
                     className={cn(
-                      "relative flex min-h-11 min-w-[var(--planner-gw-pill-min-w)] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-2.5 py-1 transition-all focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none",
+                      "relative flex min-h-9 min-w-[var(--planner-gw-pill-min-w)] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-1 transition-all focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none",
                       isSelected
                         ? "fdr-pill-active-pitch border-navy"
                         : "border-border bg-card text-navy hover:border-navy/35 hover:bg-muted/50"
@@ -230,9 +236,9 @@ export function PlannerTimelineHud({
                         <Image
                           src={getChipImageSrc(chip)}
                           alt=""
-                          width={14}
-                          height={14}
-                          className="size-3.5 rounded-full object-contain"
+                          width={12}
+                          height={12}
+                          className="size-3 rounded-full object-contain"
                         />
                       ) : null}
                     </span>
@@ -264,7 +270,7 @@ export function PlannerTimelineHud({
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "mt-0.5 rounded-xs px-1 text-chip-gw font-bold leading-tight",
+                          "hidden rounded-xs px-1 text-chip-gw font-bold leading-tight sm:inline-block",
                           isSelected
                             ? "bg-gold/25 text-gold"
                             : "bg-gold-soft text-gold-strong"
@@ -284,7 +290,7 @@ export function PlannerTimelineHud({
             disabled={activeGw >= 38}
             aria-label={copy.timeline.nextGwAria}
             onClick={() => onSelectGw(Math.min(38, activeGw + 1))}
-            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-navy transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-navy transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronRight
               aria-hidden="true"
@@ -294,12 +300,12 @@ export function PlannerTimelineHud({
         </div>
       </div>
 
-      {/* Row 2: Clean 4-Metric Financial & Projected xPts HUD */}
-      <dl className="grid grid-cols-2 gap-px bg-border md:grid-cols-4">
+      {/* Row 2: Compact Single-Row 4-Column Scoreboard (`1x4` on Mobile & Desktop) */}
+      <dl className="grid grid-cols-4 gap-px bg-border">
         {/* Metric 1: Free Transfers + 1-Click Balance Override */}
-        <div className="flex flex-col justify-between bg-card p-3 sm:px-4 sm:py-3">
-          <div className="flex items-center justify-between gap-1">
-            <dt className="text-xs font-semibold text-muted-foreground">
+        <div className="flex flex-col justify-between bg-card px-2 py-2 sm:px-3.5 sm:py-2.5">
+          <div className="flex items-center justify-between gap-0.5">
+            <dt className="truncate text-chip-gw font-bold text-muted-foreground sm:text-xs">
               {copy.hud.freeTransfers}
             </dt>
 
@@ -313,13 +319,13 @@ export function PlannerTimelineHud({
                   title={copy.hud.overrideTrigger}
                   aria-label={copy.hud.overrideTrigger}
                   className={cn(
-                    "inline-flex size-6 cursor-pointer items-center justify-center rounded-md border text-xs transition-colors hover:bg-muted",
+                    "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md border text-xs transition-colors hover:bg-muted",
                     currentFtOverride !== null || currentBankOverride !== null
                       ? "border-pitch-strong/40 bg-pitch-soft text-pitch-strong"
                       : "border-border text-muted-foreground"
                   )}
                 >
-                  <SlidersHorizontal aria-hidden="true" className="size-3" />
+                  <SlidersHorizontal aria-hidden="true" className="size-2.5" />
                 </button>
               </PopoverPrimitive.Trigger>
 
@@ -405,22 +411,22 @@ export function PlannerTimelineHud({
             </PopoverPrimitive.Root>
           </div>
 
-          <dd className="mt-0.5 font-heading text-lg font-extrabold text-navy tabular-nums sm:text-xl">
+          <dd className="mt-0.5 font-heading text-base font-extrabold leading-tight text-navy tabular-nums sm:text-xl">
             {format(copy.hud.ftValue, { count: gwState.freeTransfersAvailable })}
           </dd>
-          <span className="text-chip-gw font-semibold text-muted-foreground tabular-nums">
+          <span className="hidden text-chip-gw font-semibold text-muted-foreground tabular-nums sm:block">
             {format(copy.hud.ftNextSub, { next: gwState.freeTransfersNextGw })}
           </span>
         </div>
 
         {/* Metric 2: Transfers & Hits */}
-        <div className="flex flex-col justify-between bg-card p-3 sm:px-4 sm:py-3">
-          <dt className="text-xs font-semibold text-muted-foreground">
+        <div className="flex flex-col justify-between bg-card px-2 py-2 sm:px-3.5 sm:py-2.5">
+          <dt className="truncate text-chip-gw font-bold text-muted-foreground sm:text-xs">
             {copy.hud.transfersHits}
           </dt>
           <dd
             className={cn(
-              "mt-0.5 font-heading text-lg font-extrabold tabular-nums sm:text-xl",
+              "mt-0.5 font-heading text-base font-extrabold leading-tight tabular-nums sm:text-xl",
               gwState.hitCost > 0
                 ? "text-danger"
                 : gwState.activeChip === "wildcard" ||
@@ -444,20 +450,20 @@ export function PlannerTimelineHud({
                     count: gwState.transfersCount,
                   })}
           </dd>
-          <span className="text-chip-gw font-semibold text-muted-foreground tabular-nums">
+          <span className="hidden text-chip-gw font-semibold text-muted-foreground tabular-nums sm:block">
             {format(copy.hud.squadRating, { score: gwState.squadRating })}
           </span>
         </div>
 
         {/* Metric 3: Bank & Selling Value */}
-        <div className="flex flex-col justify-between bg-card p-3 sm:px-4 sm:py-3">
-          <dt className="text-xs font-semibold text-muted-foreground">
+        <div className="flex flex-col justify-between bg-card px-2 py-2 sm:px-3.5 sm:py-2.5">
+          <dt className="truncate text-chip-gw font-bold text-muted-foreground sm:text-xs">
             {copy.hud.bank}
           </dt>
           <dd
             dir="ltr"
             className={cn(
-              "mt-0.5 text-start font-heading text-lg font-extrabold tabular-nums sm:text-xl",
+              "mt-0.5 truncate text-start font-heading text-base font-extrabold leading-tight tabular-nums sm:text-xl",
               isOverBudget ? "text-danger" : "text-pitch-strong"
             )}
           >
@@ -465,7 +471,7 @@ export function PlannerTimelineHud({
           </dd>
           <span
             className={cn(
-              "text-chip-gw font-semibold tabular-nums",
+              "hidden text-chip-gw font-semibold tabular-nums sm:block",
               isOverBudget ? "font-bold text-danger" : "text-muted-foreground"
             )}
           >
@@ -478,18 +484,18 @@ export function PlannerTimelineHud({
         </div>
 
         {/* Metric 4: Projected GW xPts */}
-        <div className="flex flex-col justify-between bg-card p-3 sm:px-4 sm:py-3">
-          <dt className="text-xs font-semibold text-muted-foreground">
+        <div className="flex flex-col justify-between bg-card px-2 py-2 sm:px-3.5 sm:py-2.5">
+          <dt className="truncate text-chip-gw font-bold text-muted-foreground sm:text-xs">
             {format(copy.hud.projectedXpts, { gw: activeGw })}
           </dt>
           <dd
             key={`${activeGw}-${gwState.netGwXpts}`}
             dir="ltr"
-            className="animate-score-pop mt-0.5 text-start font-heading text-lg font-extrabold text-navy tabular-nums sm:text-xl"
+            className="animate-score-pop mt-0.5 text-start font-heading text-base font-extrabold leading-tight text-navy tabular-nums sm:text-xl"
           >
             {gwState.netGwXpts.toFixed(1)}
           </dd>
-          <span className="text-chip-gw font-semibold text-muted-foreground tabular-nums">
+          <span className="hidden text-chip-gw font-semibold text-muted-foreground tabular-nums sm:block">
             {gwState.hitCost > 0
               ? format(copy.hud.netXptsSub, { cost: gwState.hitCost })
               : format(copy.hud.benchXptsSub, {

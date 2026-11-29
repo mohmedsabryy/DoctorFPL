@@ -104,17 +104,17 @@ export function PlannerDraftsBar({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-1.5">
         {/* Saved Drafts Switcher Menu */}
         <DropdownMenu dir={dirFor(locale)}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="btn-lang-toggle inline-flex h-9 max-w-56 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none sm:h-10 sm:max-w-64"
+              className="btn-lang-toggle inline-flex h-9 max-w-36 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none sm:max-w-52 sm:px-3"
             >
               <FolderKanban
                 aria-hidden="true"
-                className="size-4 shrink-0 text-sky-bright"
+                className="size-3.5 shrink-0 text-sky-bright"
               />
               <span className="truncate">{activeDraftName}</span>
               <span className="rounded-full bg-white/14 px-1.5 py-px text-chip-gw font-bold text-pitch tabular-nums">
@@ -122,7 +122,7 @@ export function PlannerDraftsBar({
               </span>
               <ChevronDown
                 aria-hidden="true"
-                className="size-3.5 shrink-0 text-white/70"
+                className="size-3 shrink-0 text-white/70"
               />
             </button>
           </DropdownMenuTrigger>
@@ -240,20 +240,38 @@ export function PlannerDraftsBar({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Save / Saved Action Pill */}
+        {/* Save / Saved Action Icon Button (icon-only on mobile, text on xl+) */}
         <button
           type="button"
           disabled={saving}
+          title={
+            saving
+              ? copy.actions.savingBadge
+              : isDirty || !activeDraftId
+                ? copy.actions.saveDraft
+                : copy.actions.savedBadge
+          }
+          aria-label={
+            saving
+              ? copy.actions.savingBadge
+              : isDirty || !activeDraftId
+                ? copy.actions.saveDraft
+                : copy.actions.savedBadge
+          }
           onClick={onSaveCurrent}
           className={cn(
-            "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition-all focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none sm:h-10",
+            "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition-all focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none xl:w-auto xl:px-3",
             isDirty || !activeDraftId
               ? "bg-pitch text-navy-deep shadow-xs hover:bg-pitch-hover"
               : "border border-white/20 bg-white/10 text-white/90 hover:bg-white/15"
           )}
         >
-          <Save aria-hidden="true" className="size-3.5 shrink-0" />
-          <span>
+          {isDirty || !activeDraftId ? (
+            <Save aria-hidden="true" className="size-4 shrink-0" />
+          ) : (
+            <Check aria-hidden="true" className="size-4 shrink-0 text-pitch" />
+          )}
+          <span className="hidden xl:inline">
             {saving
               ? copy.actions.savingBadge
               : isDirty || !activeDraftId
@@ -265,14 +283,18 @@ export function PlannerDraftsBar({
         {drafts.length >= 2 ? (
           <button
             type="button"
+            title={copy.drafts.compareTrigger}
+            aria-label={copy.drafts.compareTrigger}
             onClick={onOpenCompare}
-            className="btn-lang-toggle hidden h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none sm:inline-flex sm:h-10"
+            className="btn-lang-toggle hidden size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-bold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none sm:inline-flex xl:w-auto xl:px-3"
           >
             <GitCompareArrows
               aria-hidden="true"
-              className="size-3.5 shrink-0 text-pitch"
+              className="size-4 shrink-0 text-pitch"
             />
-            <span>{copy.drafts.compareTrigger}</span>
+            <span className="hidden xl:inline">
+              {copy.drafts.compareTrigger}
+            </span>
           </button>
         ) : null}
       </div>

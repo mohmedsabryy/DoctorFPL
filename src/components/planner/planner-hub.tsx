@@ -4,8 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DownloadCloud,
   RefreshCw,
-  ShoppingBag,
-  Sparkles,
   Wand2,
   X,
 } from "lucide-react";
@@ -258,6 +256,7 @@ export function PlannerHub({
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [dossierPlayerId, setDossierPlayerId] = useState<number | null>(null);
+  const [dismissedWelcome, setDismissedWelcome] = useState(false);
 
   const initializedMountRef = useRef(false);
   const autoSaveTimerRef = useRef<number | null>(null);
@@ -1164,27 +1163,23 @@ export function PlannerHub({
 
   return (
     <div className="pb-8">
-      {/* 1. Broadcast Hero Arena Header + Drafts Switcher + Import & Save Image CTAs */}
+      {/* 1. Slim Single-Row Broadcast Arena Header */}
       <section className="bg-hero-arena border-b border-white/10 text-white">
-        <Container className="py-4 md:py-5">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-heading text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+        <Container className="py-2.5 md:py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="font-heading text-xl font-extrabold tracking-tight text-white sm:text-2xl">
                 {copy.title}
               </h1>
 
-              <span className="inline-flex items-center rounded-full border border-pitch/35 bg-pitch/15 px-2.5 py-0.5 text-xs font-extrabold text-pitch">
-                {format(copy.openGwBadge, { gw: baseGw })}
-              </span>
-
               {payload.origin === "linked" && payload.sourceTeamName ? (
-                <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-bold text-white/90">
+                <span className="hidden max-w-44 truncate rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-bold text-white/90 sm:inline-block">
                   {format(copy.linkedTeamBadge, {
                     team: payload.sourceTeamName,
                   })}
                 </span>
               ) : payload.origin === "imported" && payload.sourceManagerId ? (
-                <span className="inline-flex items-center rounded-full border border-sky-bright/35 bg-sky-bright/15 px-2.5 py-0.5 text-xs font-bold text-sky-bright">
+                <span className="hidden max-w-48 truncate rounded-full border border-sky-bright/35 bg-sky-bright/15 px-2.5 py-0.5 text-xs font-bold text-sky-bright sm:inline-block">
                   {format(copy.importedTeamBadge, {
                     team:
                       payload.sourceTeamName ||
@@ -1192,14 +1187,10 @@ export function PlannerHub({
                     id: payload.sourceManagerId,
                   })}
                 </span>
-              ) : (
-                <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white/85">
-                  {copy.scratchBadge}
-                </span>
-              )}
+              ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <PlannerDraftsBar
                 locale={locale}
                 isAuthenticated={isAuthenticated}
@@ -1222,30 +1213,38 @@ export function PlannerHub({
                 <button
                   type="button"
                   disabled={syncingLinked}
+                  title={copy.actions.syncMyTeam}
+                  aria-label={copy.actions.syncMyTeam}
                   onClick={handleSyncLinkedTeam}
-                  className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none sm:h-10"
+                  className="btn-lang-toggle inline-flex size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none md:w-auto md:px-3"
                 >
                   <RefreshCw
                     aria-hidden="true"
                     className={
                       syncingLinked
-                        ? "size-3.5 animate-spin text-pitch"
-                        : "size-3.5 text-pitch"
+                        ? "size-4 animate-spin text-pitch"
+                        : "size-4 text-pitch"
                     }
                   />
-                  <span>{copy.actions.syncMyTeam}</span>
+                  <span className="hidden md:inline">
+                    {copy.actions.syncMyTeam}
+                  </span>
                 </button>
               ) : (
                 <button
                   type="button"
+                  title={copy.actions.importById}
+                  aria-label={copy.actions.importById}
                   onClick={() => setImportModalOpen(true)}
-                  className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none sm:h-10"
+                  className="btn-lang-toggle inline-flex size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none md:w-auto md:px-3"
                 >
                   <DownloadCloud
                     aria-hidden="true"
-                    className="size-3.5 text-pitch"
+                    className="size-4 text-pitch"
                   />
-                  <span>{copy.actions.importById}</span>
+                  <span className="hidden md:inline">
+                    {copy.actions.importById}
+                  </span>
                 </button>
               )}
 
@@ -1259,32 +1258,30 @@ export function PlannerHub({
         </Container>
       </section>
 
-      <Container className="mt-4 space-y-4 md:mt-6 md:space-y-5">
+      <Container className="mt-2.5 space-y-2.5 md:mt-4 md:space-y-4">
         {/* Syncing Linked FPL Squad Indicator */}
         {syncingLinked ? (
-          <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-pitch-strong/30 bg-pitch-soft px-4 py-3 text-xs font-extrabold text-pitch-strong sm:text-sm">
+          <div className="flex items-center justify-center gap-2 rounded-xl border border-pitch-strong/30 bg-pitch-soft px-3 py-2 text-xs font-extrabold text-pitch-strong">
             <Spinner className="size-4 text-pitch-strong" />
             <span>{copy.syncingLinked}</span>
           </div>
         ) : null}
 
-        {/* Unlinked / Guest Quick Onboarding Strip (1-Click Import or Scratch) */}
-        {linkedManagerId === null && payload.origin === "scratch" && payload.initialSquad.length === 15 ? (
-          <div className="bg-replacement-banner flex flex-col justify-between gap-3 rounded-2xl border border-white/12 px-4 py-3 text-white sm:flex-row sm:items-center">
-            <div className="min-w-0">
-              <p className="font-sans text-xs font-extrabold text-white sm:text-sm">
-                {copy.welcomeBar.guestTitle}
-              </p>
-              <p className="mt-0.5 text-xs text-white/75">
-                {copy.welcomeBar.guestBody}
-              </p>
-            </div>
+        {/* Compact Dismissible Guest FPL ID Strip */}
+        {!dismissedWelcome &&
+        linkedManagerId === null &&
+        payload.origin === "scratch" &&
+        payload.initialSquad.length === 15 ? (
+          <div className="bg-replacement-banner flex items-center justify-between gap-2 rounded-xl border border-white/12 px-3 py-2 text-white">
+            <p className="min-w-0 truncate font-sans text-xs font-bold text-white">
+              {copy.welcomeBar.guestTitle}
+            </p>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setImportModalOpen(true)}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-pitch px-3.5 py-1.5 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-pitch px-2.5 text-chip-name font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
               >
                 <DownloadCloud aria-hidden="true" className="size-3.5" />
                 <span>{copy.actions.importById}</span>
@@ -1292,11 +1289,11 @@ export function PlannerHub({
 
               <button
                 type="button"
-                onClick={handleBuildEmptyScratch}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-white/18"
+                aria-label={dictionary.common.close}
+                onClick={() => setDismissedWelcome(true)}
+                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/12 hover:text-white"
               >
-                <Sparkles aria-hidden="true" className="size-3.5 text-sky-bright" />
-                <span>{copy.actions.buildScratch}</span>
+                <X aria-hidden="true" className="size-3.5" />
               </button>
             </div>
           </div>
@@ -1304,8 +1301,8 @@ export function PlannerHub({
 
         {/* Partial Scratch Squad Auto-Complete Banner */}
         {!gwState.isCompleteSquad ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-pitch-strong/35 bg-pitch-soft px-4 py-2.5">
-            <span className="text-xs font-extrabold text-navy sm:text-sm">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-pitch-strong/35 bg-pitch-soft px-3 py-2">
+            <span className="text-xs font-extrabold text-navy">
               {format(copy.pitch.warnings.incompleteSquad, {
                 count: gwState.squad.length,
               })}
@@ -1313,7 +1310,7 @@ export function PlannerHub({
             <button
               type="button"
               onClick={handleAutoCompleteSquad}
-              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-navy px-3.5 py-1.5 text-xs font-extrabold text-pitch transition-colors hover:bg-navy-light"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-navy px-3 text-xs font-extrabold text-pitch transition-colors hover:bg-navy-light"
             >
               <Wand2 aria-hidden="true" className="size-3.5" />
               <span>{copy.actions.autoComplete}</span>
@@ -1321,7 +1318,7 @@ export function PlannerHub({
           </div>
         ) : null}
 
-        {/* 2. Multi-GW Timeline & 4-Metric Financial / xPts HUD */}
+        {/* 2. Multi-GW Timeline & Single-Row 4-Metric Scoreboard */}
         <PlannerTimelineHud
           locale={locale}
           baseGw={Math.max(baseGw, payload.baseGw)}
@@ -1341,37 +1338,10 @@ export function PlannerHub({
           onApplyBalanceOverride={handleApplyBalanceOverride}
         />
 
-        {/* Mobile Quick Market & Smart Upgrades Trigger Strip (`< lg`) */}
-        <div className="grid grid-cols-2 gap-2 lg:hidden">
-          <button
-            type="button"
-            onClick={() => {
-              setMarketTab("players");
-              setMobileMarketOpen(true);
-            }}
-            className="btn-tactile-navy flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-xs font-extrabold text-white"
-          >
-            <ShoppingBag aria-hidden="true" className="size-4 text-pitch" />
-            <span>{copy.actions.openMarketMobile}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMarketTab("smart");
-              setMobileMarketOpen(true);
-            }}
-            className="btn-tactile-pitch flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-xs font-extrabold text-navy-deep"
-          >
-            <Sparkles aria-hidden="true" className="size-4" />
-            <span>{copy.actions.smartUpgradesMobile}</span>
-          </button>
-        </div>
-
         {/* 3. Main Asymmetric `7 + 5` Broadcast Workspace */}
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
           {/* Start Column (7 cols): 3D Interactive Planner Pitch + GW Transfers Receipt */}
-          <div className="space-y-4 lg:col-span-7">
+          <div className="space-y-3 lg:col-span-7">
             <PlannerPitch
               locale={locale}
               gwState={gwState}
@@ -1388,6 +1358,14 @@ export function PlannerHub({
               onMakeCaptain={handleMakeCaptain}
               onMakeViceCaptain={handleMakeViceCaptain}
               onOpenPlayerDossier={setDossierPlayerId}
+              onOpenMobileMarket={() => {
+                setMarketTab("players");
+                setMobileMarketOpen(true);
+              }}
+              onOpenSmartUpgrades={() => {
+                setMarketTab("smart");
+                setMobileMarketOpen(true);
+              }}
             />
 
             <PlannerTransfersReceipt

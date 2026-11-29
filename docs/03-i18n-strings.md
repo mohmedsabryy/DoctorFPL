@@ -75,7 +75,7 @@ numeral systems inside one table destroys column scanning.
 | `nav.profile` | Manager Profile | حسابي وفريقي |
 | `nav.profileShort` | Profile | حسابي |
 | `nav.accountMenu` | Account menu | قائمة الحساب |
-| `nav.planner` | Planner | المخطط |
+| `nav.planner` | Planner | تشكيلتي |
 | `nav.fixtures` | Fixtures | المباريات |
 | `nav.players` | Players | اللاعبون |
 | `nav.fdr` | FDR | FDR |
@@ -538,7 +538,7 @@ numeral systems inside one table destroys column scanning.
 | `footer.exploreHeading` | Scout & Matchday | استكشف المنصة |
 | `footer.accountHeading` | Manager Account | حسابك في المنصة |
 | `footer.homeLink` | Home Hub | الصفحة الرئيسية |
-| `footer.plannerLink` | Team Planner | مخطط الفريق |
+| `footer.plannerLink` | Team Planner | تشكيلتي |
 | `footer.fdrLink` | FDR Matrix | مصفوفة الصعوبة (FDR) |
 | `footer.fdrSoon` | FDR Matrix (Soon) | جدول الصعوبة FDR (قريبًا) |
 | `footer.disclaimer` | Independent FPL companion site, not affiliated with or endorsed by the Premier League or Fantasy Premier League. | منصة فانتازي مستقلة، غير تابعة رسميًا للدوري الإنجليزي الممتاز أو موقع Fantasy Premier League. |
@@ -564,7 +564,7 @@ numeral systems inside one table destroys column scanning.
 | `metadata.titles.fixtures` | Premier League Fixtures · GW {gw} — DoctorFPL | مباريات الدوري الإنجليزي · الجولة {gw} — DoctorFPL |
 | `metadata.titles.players` | FPL Player Scout & Stats — DoctorFPL | كشّاف وإحصائيات لاعبي الفانتازي — DoctorFPL |
 | `metadata.titles.fdr` | FPL Fixture Difficulty Matrix (FDR) — DoctorFPL | مصفوفة صعوبة جدول المباريات (FDR) — DoctorFPL |
-| `metadata.titles.planner` | FPL Multi-Gameweek Team Planner — DoctorFPL | مخطط الفريق متعدد الجولات — DoctorFPL |
+| `metadata.titles.planner` | FPL Multi-Gameweek Team Planner — DoctorFPL | تشكيلتي والتخطيط للجولات — DoctorFPL |
 
 #### metadata.descriptions
 
@@ -718,224 +718,226 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.title` | Team Planner | مخطط الفريق |
-| `planner.openGwBadge` | GW {gw} Open | الجولة {gw} مفتوحة |
+| `planner.title` | Team Planner | تشكيلتي |
+| `planner.openGwBadge` | GW {gw} | جولة {gw} |
 | `planner.deadlinePrefix` | Deadline: {time} | الديدلاين: {time} |
-| `planner.syncingLinked` | Loading your official FPL squad… | جارٍ تحميل تشكيلتك الرسمية من الفانتازي… |
-| `planner.linkedTeamBadge` | Synced · {team} | مربوط · {team} |
-| `planner.importedTeamBadge` | Preview · {team} (#{id}) | تجربة · {team} (⁦#{id}⁩) |
-| `planner.scratchBadge` | Custom £100m Build | بناء حر (£100m) |
+| `planner.syncingLinked` | Syncing your FPL squad… | بنحمّل فريقك من الفانتازي… |
+| `planner.linkedTeamBadge` | {team} | {team} |
+| `planner.importedTeamBadge` | {team} (#{id}) | {team} (⁦#{id}⁩) |
+| `planner.scratchBadge` | £100m Draft | تشكيلة £100m |
 
 #### planner.actions
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.actions.syncMyTeam` | Sync My Team | تحديث تشكيلتي |
-| `planner.actions.importById` | Import FPL ID | استيراد بـ FPL ID |
-| `planner.actions.buildScratch` | Build from Scratch | بناء من الصفر |
-| `planner.actions.autoComplete` | Auto-Fill Squad | إكمال التشكيلة ذكياً |
-| `planner.actions.autoPickXi` | Auto-Pick XI | أفضل تشكيلة |
-| `planner.actions.resetGw` | Reset GW {gw} | إعادة ج{gw} |
-| `planner.actions.resetPlan` | Reset All | إعادة الخطة |
-| `planner.actions.saveDraft` | Save Plan | حفظ الخطة |
+| `planner.actions.syncMyTeam` | Sync FPL | تحديث فريقي |
+| `planner.actions.importById` | Load FPL ID | هات فريقي بـ ID |
+| `planner.actions.buildScratch` | Clear Pitch | تفريغ الملعب |
+| `planner.actions.autoComplete` | Auto-Fill 15 | كمّل التشكيلة تلقائي |
+| `planner.actions.autoPickXi` | Best XI | أفضل 11 |
+| `planner.actions.resetGw` | Reset GW {gw} | إلغاء تغييرات ج{gw} |
+| `planner.actions.resetPlan` | Reset All | إعادة ضبط الكل |
+| `planner.actions.saveDraft` | Save | حفظ |
 | `planner.actions.savedBadge` | Saved | محفوظة |
-| `planner.actions.savingBadge` | Saving… | جارٍ الحفظ… |
-| `planner.actions.openMarketMobile` | Transfer Market | سوق اللاعبين |
-| `planner.actions.smartUpgradesMobile` | Smart Upgrades | اقتراحات ذكية |
+| `planner.actions.savingBadge` | Saving… | بيحفظ… |
+| `planner.actions.openMarketMobile` | Players | اللاعبون |
+| `planner.actions.smartUpgradesMobile` | Best Moves | ترشيحات جاهزة |
 
 #### planner.welcomeBar
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.welcomeBar.guestTitle` | Import your real FPL squad in 1 click or build freely | استورد تشكيلتك الرسمية بضغطة واحدة أو ابنِ فريقك بحرية |
-| `planner.welcomeBar.guestBody` | Enter any FPL Team ID to load exact selling prices & free transfers, or start fresh with £100.0m. | أدخل كود فريقك لتحميل أسعار البيع والتبديلات المرحّلة بدقة، أو ابدأ من الصفر بميزانية £100.0m. |
+| `planner.welcomeBar.guestTitle` | Have an official FPL team? | معاك فريق في الفانتازي؟ |
+| `planner.welcomeBar.guestBody` | Load your real squad & selling prices by ID, or clear to build from £100m. | اكتب الـ ID علشان نسحب تشكيلتك وأسعار البيع والتبديلات تلقائياً. |
 
 #### planner.timeline
 
 | Key | English | العربية |
 |---|---|---|
 | `planner.timeline.gwShort` | GW {gw} | ج{gw} |
-| `planner.timeline.gwFull` | Gameweek {gw} | الجولة {gw} |
+| `planner.timeline.gwFull` | GW {gw} | الجولة {gw} |
 | `planner.timeline.prevGwAria` | Previous gameweek | الجولة السابقة |
-| `planner.timeline.nextGwAria` | Next gameweek | الجولة التالية |
-| `planner.timeline.half1EndTag` | Half 1 Ends | نهاية الدور ١ |
-| `planner.timeline.half2StartTag` | Chips Renew | تجدد الخواص |
-| `planner.timeline.ftBadge` | {count} FT | {count} مجاني |
+| `planner.timeline.nextGwAria` | Next gameweek | الجولة الجاية |
+| `planner.timeline.half1EndTag` | H1 End | آخر الدور ١ |
+| `planner.timeline.half2StartTag` | Chips Reset | تجدد الشيبس |
+| `planner.timeline.ftBadge` | {count} FT | {count} ت |
 | `planner.timeline.hitBadge` | -{cost} | -{cost} |
-| `planner.timeline.movesBadge` | {count} trf | {count} تبديل |
+| `planner.timeline.movesBadge` | {count} trf | {count} ت |
 
 #### planner.hud
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.hud.freeTransfers` | Free Transfers | التبديلات المجانية |
-| `planner.hud.ftValue` | {count} FT | {count} مجاني |
-| `planner.hud.ftNextSub` | Next GW: {next} FT | القادمة: {next} مجاني |
-| `planner.hud.transfersHits` | Transfers / Hit | التغييرات / السالب |
-| `planner.hud.transfersFreeValue` | {count} (0 pts) | {count} (بدون سالب) |
-| `planner.hud.transfersHitValue` | {count} (-{cost} pts) | {count} (-{cost} سالب) |
-| `planner.hud.transfersChipFree` | {count} ({chip}) | {count} ({chip}) |
-| `planner.hud.bank` | In The Bank | في البنك |
+| `planner.hud.freeTransfers` | FT | التبديلات |
+| `planner.hud.ftValue` | {count} | {count} |
+| `planner.hud.ftNextSub` | Next: {next} | الجاية: {next} |
+| `planner.hud.transfersHits` | Hit | السالب |
+| `planner.hud.transfersFreeValue` | {count} | {count} |
+| `planner.hud.transfersHitValue` | -{cost} | -{cost} |
+| `planner.hud.transfersChipFree` | {chip} | {chip} |
+| `planner.hud.bank` | Bank | البنك |
 | `planner.hud.bankValue` | £{value}m | £{value}m |
-| `planner.hud.squadValueSub` | Sell val: £{value}m | قيمة البيع: £{value}m |
-| `planner.hud.overBudgetSub` | Over by £{value}m | عجز الميزانية: £{value}m |
-| `planner.hud.projectedXpts` | GW {gw} xPts | توقع ج{gw} (xPts) |
-| `planner.hud.netXptsSub` | Net after -{cost} hit | صافي بعد خصم -{cost} |
-| `planner.hud.benchXptsSub` | Bench: {pts} xPts | الدكة: {pts} xPts |
-| `planner.hud.squadRating` | Rating {score}% | قوة الفريق {score}% |
-| `planner.hud.overrideTrigger` | Adjust FT / Bank | تعديل الرصيد |
-| `planner.hud.overrideTitle` | Adjust Starting Balance (GW {gw}) | ضبط رصيد البداية (ج{gw}) |
-| `planner.hud.overrideHint` | Made early transfers on FPL.com? Match your exact Free Transfers and Bank here. | أجريت تبديلات مبكرة على موقع الفانتازي؟ اضبط التبديلات المتبقية والبنك ليطابقا حسابك. |
-| `planner.hud.overrideFtLabel` | Starting Free Transfers (1–5) | التبديلات المجانية المتاحة (1–5) |
-| `planner.hud.overrideBankLabel` | Starting Bank (£m) | رصيد البنك (£m) |
-| `planner.hud.overrideApply` | Apply | تطبيق |
-| `planner.hud.overrideReset` | Use Auto | تلقائي |
+| `planner.hud.squadValueSub` | Val £{value}m | الفريق £{value}m |
+| `planner.hud.overBudgetSub` | -£{value}m | ناقص £{value}m |
+| `planner.hud.projectedXpts` | GW {gw} xP | توقع ج{gw} |
+| `planner.hud.netXptsSub` | After -{cost} | بعد خصم -{cost} |
+| `planner.hud.benchXptsSub` | Bench {pts} | الدكة {pts} |
+| `planner.hud.squadRating` | {score}% | {score}% |
+| `planner.hud.overrideTrigger` | Adjust FT & Bank | تعديل التبديلات والبنك |
+| `planner.hud.overrideTitle` | Starting Balance (GW {gw}) | رصيد البداية (جولة {gw}) |
+| `planner.hud.overrideHint` | Already made transfers on FPL.com? Set your exact remaining FT and Bank. | لو عملت تبديلات بدري على موقع الفانتازي، عدّل رقم التبديلات والبنك هنا. |
+| `planner.hud.overrideFtLabel` | Free Transfers (1–5) | التبديلات المتاحة (1–5) |
+| `planner.hud.overrideBankLabel` | In Bank (£m) | الفلوس في البنك (£m) |
+| `planner.hud.overrideApply` | Apply | حفظ |
+| `planner.hud.overrideReset` | Auto | تلقائي |
 
 #### planner.chips
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.chips.barLabel` | Half {half} Chips | خواص الدور {half} |
-| `planner.chips.half1Badge` | Half 1 · GW 1–19 | الدور الأول · ج1–19 |
-| `planner.chips.half2Badge` | Half 2 · GW 20–38 | الدور الثاني · ج20–38 |
-| `planner.chips.activeTag` | Active | مُفعّلة |
+| `planner.chips.barLabel` | Half {half} Chips | شيبس الدور {half} |
+| `planner.chips.half1Badge` | H1 · GW 1–19 | الدور ١ · ج1–19 |
+| `planner.chips.half2Badge` | H2 · GW 20–38 | الدور ٢ · ج20–38 |
+| `planner.chips.activeTag` | ON | شغّالة |
 | `planner.chips.availableTag` | Ready | متاحة |
-| `planner.chips.usedOfficialTag` | Used GW {gw} | لُعبت ج{gw} |
-| `planner.chips.usedPlanTag` | Planned GW {gw} | مجدولة ج{gw} |
-| `planner.chips.blockedFhTag` | No 2x FH | ممنوع التوالي |
-| `planner.chips.expiresWarn` | Half 1 chips expire in {count} GWs (GW 19) | خواص الدور الأول تنتهي خلال {count} جولات (بنهاية ج19) |
-| `planner.chips.radarTrigger` | Chip Radar | رادار الخواص |
-| `planner.chips.radarTitle` | Smart Chip Window Advisor | رادار أفضل جولات الشيبس |
-| `planner.chips.radarBbBest` | Best Bench Boost: GW {gw} (+{pts} bench xPts) | أفضل بينش بوست: ج{gw} (+{pts} نقطة متوقعة للدكة) |
-| `planner.chips.radarTcBest` | Best Triple Captain: {player} in GW {gw} (+{pts} extra xPts) | أفضل تريبل كابتن: {player} في ج{gw} (+{pts} نقطة إضافية) |
-| `planner.chips.radarApplyBb` | Jump to GW {gw} | اذهب إلى ج{gw} |
+| `planner.chips.usedOfficialTag` | GW{gw} | ج{gw} |
+| `planner.chips.usedPlanTag` | GW{gw} | ج{gw} |
+| `planner.chips.blockedFhTag` | Locked | مقفولة |
+| `planner.chips.expiresWarn` | Half 1 chips expire after GW 19 ({count} GWs left) | شيبس الدور الأول تروح عليك بعد ج19 (باقي {count} جولات) |
+| `planner.chips.radarTrigger` | Best Chip GWs | أفضل وقت للشيبس |
+| `planner.chips.radarTitle` | Best Gameweeks for Your Chips | أفضل جولات لتفعيل الشيبس |
+| `planner.chips.radarBbBest` | Bench Boost: GW {gw} (+{pts} bench xP) | بنش بوست: جولة {gw} (+{pts} نقطة متوقعة للدكة) |
+| `planner.chips.radarTcBest` | Triple Captain: {player} in GW {gw} (+{pts} xP) | تريبل كابتن: {player} في جولة {gw} (+{pts} نقطة زيادة) |
+| `planner.chips.radarApplyBb` | GW {gw} | جولة {gw} |
 
 #### planner.pitch
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.pitch.lensXpts` | xPts & FDR | التوقع والجدول |
-| `planner.pitch.lensNext3` | Next 3 GWs | أقرب 3 جولات |
-| `planner.pitch.lensPrices` | Buy / Sell | سعر البيع |
-| `planner.pitch.emptySlotLabel` | Add {pos} | إضافة {pos} |
+| `planner.pitch.adBannerBrand` | DOCTOR FPL | DOCTOR FPL |
+| `planner.pitch.lensXpts` | xPts | النقاط |
+| `planner.pitch.lensNext3` | Next 3 | 3 جولات |
+| `planner.pitch.lensPrices` | Price | السعر |
+| `planner.pitch.emptySlotLabel` | + {pos} | + {pos} |
 | `planner.pitch.newSigningTag` | NEW | جديد |
 | `planner.pitch.blankTag` | BGW | بلانك |
-| `planner.pitch.xptsUnit` | {pts} xP | {pts} توقع |
-| `planner.pitch.sellPriceLabel` | Sell £{sell}m | بيع £{sell}m |
+| `planner.pitch.xptsUnit` | {pts} xP | {pts} ن |
+| `planner.pitch.sellPriceLabel` | £{sell}m | £{sell}m |
+| `planner.pitch.buyNowSub` | {buy}→{now} | {buy}→{now} |
 | `planner.pitch.boughtAtSub` | Paid £{buy}m · Now £{now}m | شراء £{buy}m · الآن £{now}m |
-| `planner.pitch.benchTrayTitle` | Substitutes Bench | دكة البدلاء |
-| `planner.pitch.benchBoostActive` | Bench Boost Active — All 4 Bench Players Score! | البينش بوست مفعّل — تُحتسب نقاط الدكة كاملة! |
-| `planner.pitch.tripleCaptainActive` | Triple Captain Active (3×) | التريبل كابتن مفعّل (3×) |
-| `planner.pitch.freeHitActive` | Free Hit Active — Squad reverts in GW {nextGw} | الفري هيت مفعّل — تعود تشكيلتك تلقائياً في ج{nextGw} |
-| `planner.pitch.wildcardActive` | Wildcard Active — Unlimited Free Transfers | الوايلد كارد مفعّل — تغييرات مجانية مفتوحة |
+| `planner.pitch.benchTrayTitle` | Bench | الدكة |
+| `planner.pitch.benchBoostActive` | Bench Boost ON — All 4 Bench Players Count | البنش بوست شغّال — نقاط الدكة محسوبة! |
+| `planner.pitch.tripleCaptainActive` | Triple Captain ON (3×) | التريبل كابتن شغّال (3×) |
+| `planner.pitch.freeHitActive` | Free Hit ON — Reverts in GW {nextGw} | الفري هيت شغّال — فريقك بيرجع تلقائي في ج{nextGw} |
+| `planner.pitch.wildcardActive` | Wildcard ON — Free Unlimited Transfers | الوايلد كارد شغّال — تبديلات مفتوحة ببلاش |
 
 #### planner.transfers
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.transfers.heading` | GW {gw} Transfers ({count}) | انتقالات الجولة {gw} ({count}) |
+| `planner.transfers.heading` | GW {gw} Moves ({count}) | تبديلات جولة {gw} ({count}) |
 | `planner.transfers.undoMove` | Undo | تراجع |
-| `planner.transfers.clearGwMoves` | Clear GW Moves | إلغاء انتقالات الجولة |
-| `planner.transfers.worthItPositive` | 3-GW Net Gain: +{pts} xPts (Worth it!) | صافي الربح لـ 3 جولات: +{pts} نقطة (تستاهل!) |
-| `planner.transfers.worthItNegative` | 3-GW Net Impact: {pts} xPts (Hold FT?) | صافي الأثر لـ 3 جولات: {pts} نقطة (فكّر بالتأجيل) |
-| `planner.transfers.gwDeltaLabel` | GW {gw}: {sign}{pts} | ج{gw}: {sign}{pts} |
-| `planner.transfers.h3DeltaLabel` | 3 GWs: {sign}{pts} | 3 جولات: {sign}{pts} |
+| `planner.transfers.clearGwMoves` | Reset GW | إلغاء الكل |
+| `planner.transfers.worthItPositive` | 3-GW Net: +{pts} xP | صافي 3 جولات: +{pts} ن (تستاهل) |
+| `planner.transfers.worthItNegative` | 3-GW Net: {pts} xP | صافي 3 جولات: {pts} ن (ممكن تصبر) |
+| `planner.transfers.gwDeltaLabel` | GW{gw}: {sign}{pts} | ج{gw}: {sign}{pts} |
+| `planner.transfers.h3DeltaLabel` | 3GW: {sign}{pts} | 3ج: {sign}{pts} |
 
 #### planner.market
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.market.tabPlayers` | Market | سوق اللاعبين |
-| `planner.market.tabSmart` | Smart Upgrades | اقتراحات ذكية |
-| `planner.market.tabHorizon` | 5-GW Matrix | جدول الـ 5 جولات |
-| `planner.market.replacingBanner` | Replacing {name} · Budget up to £{budget}m | بديل {name} · الميزانية حتى £{budget}m |
-| `planner.market.addingPosBanner` | Select {pos} · Budget £{budget}m | اختر {pos} · المتاح £{budget}m |
-| `planner.market.cancelReplace` | Show All | إلغاء التحديد |
-| `planner.market.searchPlaceholder` | Search player or club… | ابحث عن لاعب أو نادٍ… |
-| `planner.market.affordableOnly` | Affordable | ضمن الميزانية |
-| `planner.market.sortGwXpts` | GW {gw} xPts | توقع ج{gw} |
-| `planner.market.sortNext5Xpts` | Next 5 xPts | توقع 5 جولات |
+| `planner.market.tabPlayers` | Players | اللاعبون |
+| `planner.market.tabSmart` | Best Moves | ترشيحات جاهزة |
+| `planner.market.tabHorizon` | My Schedule | جدول فريقي |
+| `planner.market.replacingBanner` | Out: {name} · Max £{budget}m | بديل {name} · متاح £{budget}m |
+| `planner.market.addingPosBanner` | Pick {pos} · £{budget}m left | اختر {pos} · متاح £{budget}m |
+| `planner.market.cancelReplace` | Clear | إلغاء |
+| `planner.market.searchPlaceholder` | Search player or club… | ابحث باسم اللاعب أو النادي… |
+| `planner.market.affordableOnly` | In Budget | على قد الفلوس |
+| `planner.market.sortGwXpts` | GW {gw} xP | توقع ج{gw} |
+| `planner.market.sortNext5Xpts` | 5-GW xP | توقع 5 جولات |
 | `planner.market.sortPrice` | Price | السعر |
 | `planner.market.sortForm` | Form | الفورمة |
 | `planner.market.sortOwn` | Own % | الملكية |
 | `planner.market.clubCapReached` | 3/3 {club} | 3/3 {club} |
-| `planner.market.inSquadTag` | In Squad | بفريقك |
-| `planner.market.buyAction` | Sign | ضم |
-| `planner.market.swapAction` | Swap | تبديل |
-| `planner.market.smartSubtitle` | Best 1-move upgrades for GW {gw}–{endGw} within £{bank}m bank | أقوى التبديلات الفردية للجولات {gw}–{endGw} ضمن رصيدك (£{bank}m) |
-| `planner.market.smartEmpty` | Your squad is already close to optimal within current budget! | تشكيلتك الحالية مثالية تقريباً ضمن الميزانية المتاحة! |
-| `planner.market.applyUpgrade` | Make Move | نفّذ التبديل |
-| `planner.market.net3GwBadge` | {sign}{pts} net xPts (3 GWs) | {sign}{pts} صافي توقع (3 ج) |
+| `planner.market.inSquadTag` | Picked | معاك |
+| `planner.market.buyAction` | Add | اختر |
+| `planner.market.swapAction` | Swap | بدّل |
+| `planner.market.smartSubtitle` | Top 1-move upgrades for GW {gw}–{endGw} (Bank £{bank}m) | أفضل تبديلات جاهزة للجولات {gw}–{endGw} على قد رصيدك (£{bank}m) |
+| `planner.market.smartEmpty` | Your current XI is already optimal within budget! | فريقك الحالي ممتاز جداً على قد الميزانية المتاحة! |
+| `planner.market.applyUpgrade` | Swap | بدّل |
+| `planner.market.net3GwBadge` | {sign}{pts} xP over 3 GWs | {sign}{pts} نقطة صافي في 3 جولات |
 
 #### planner.drafts
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.drafts.defaultDraftName` | Main Plan | خطتي الأساسية |
-| `planner.drafts.linkedDraftName` | {team} Plan | خطة {team} |
-| `planner.drafts.scratchDraftName` | Scratch £100m Plan | تشكيلة من الصفر |
-| `planner.drafts.copySuffix` | {name} (Copy) | {name} (نسخة) |
-| `planner.drafts.switcherLabel` | Saved Plans ({count}) | المسودات المحفوظة ({count}) |
-| `planner.drafts.guestLocalHint` | Saved on this browser · Sign in for unlimited cloud sync across devices | محفوظة على متصفحك · سجّل الدخول لمزامنة خططك بلا حدود عبر أجهزتك |
-| `planner.drafts.cloudSyncedHint` | Unlimited cloud drafts synced to your DoctorFPL account | حفظ سحابي غير محدود ومزامن مع حسابك في DoctorFPL |
-| `planner.drafts.newFromCurrent` | Save as New Plan | حفظ كمسودة جديدة |
-| `planner.drafts.newScratch` | New Empty £100m Plan | مسودة فارغة من الصفر |
-| `planner.drafts.rename` | Rename | إعادة تسمية |
-| `planner.drafts.duplicate` | Duplicate | نسخ الخطة |
+| `planner.drafts.defaultDraftName` | Plan 1 | خطتي ١ |
+| `planner.drafts.linkedDraftName` | {team} | {team} |
+| `planner.drafts.scratchDraftName` | New Squad | تشكيلة جديدة |
+| `planner.drafts.copySuffix` | {name} (2) | {name} (2) |
+| `planner.drafts.switcherLabel` | My Plans ({count}) | خططي ({count}) |
+| `planner.drafts.guestLocalHint` | Saved in browser · Sign in to sync unlimited plans | محفوظة على جهازك · سجّل دخول لحفظ خططك على كل أجهزتك |
+| `planner.drafts.cloudSyncedHint` | Synced to your DoctorFPL account | محفوظة تلقائياً على حسابك |
+| `planner.drafts.newFromCurrent` | Save Copy as New Plan | حفظ نسخة كخطة جديدة |
+| `planner.drafts.newScratch` | Clear & Start Empty (£100m) | بدء تشكيلة فاضية (£100m) |
+| `planner.drafts.rename` | Rename | تغيير الاسم |
+| `planner.drafts.duplicate` | Duplicate | عمل نسخة |
 | `planner.drafts.delete` | Delete | حذف |
 | `planner.drafts.compareTrigger` | Compare Plans | مقارنة خطتين |
-| `planner.drafts.renameModalTitle` | Rename Plan | تسمية المسودة |
-| `planner.drafts.newModalTitle` | Create New Saved Plan | إنشاء مسودة جديدة |
-| `planner.drafts.namePlaceholder` | e.g. Wildcard GW16 Route | مثال: خطة وايلد كارد ج16 |
+| `planner.drafts.renameModalTitle` | Rename Plan | تغيير اسم الخطة |
+| `planner.drafts.newModalTitle` | Save New Plan | حفظ خطة جديدة |
+| `planner.drafts.namePlaceholder` | e.g. WC16 Plan | مثال: خطة وايلد ج16 |
 | `planner.drafts.confirmSave` | Save | حفظ |
-| `planner.drafts.deleteConfirm` | Delete plan "{name}"? | هل تريد حذف مسودة "{name}"؟ |
-| `planner.drafts.savedToast` | Plan "{name}" saved! | تم حفظ مسودة "{name}" بنجاح! |
-| `planner.drafts.deletedToast` | Plan deleted. | تم حذف المسودة. |
-| `planner.drafts.compareTitle` | Side-by-Side Plan Comparison | مقارنة مسودتين جنباً إلى جنب |
-| `planner.drafts.compareSubtitle` | Compare projected net xPts, hits, bank, and squad differences over the next 5 Gameweeks. | قارن صافي النقاط المتوقعة والسالب والبنك والاختلافات عبر أقرب 5 جولات. |
-| `planner.drafts.planALabel` | Plan A | الخطة (أ) |
-| `planner.drafts.planBLabel` | Plan B | الخطة (ب) |
-| `planner.drafts.fiveGwNetXpts` | 5-GW Net xPts | صافي توقع 5 جولات |
-| `planner.drafts.totalHits5Gw` | Total Hits | إجمالي السالب |
-| `planner.drafts.endingBank` | GW {gw} Bank | البنك في ج{gw} |
-| `planner.drafts.uniquePlayers` | Unique Differential Picks | لاعبون مختلفون في هذه الخطة |
-| `planner.drafts.winnerEdge` | +{diff} xPts edge over 5 GWs | تتفوق بـ +{diff} نقطة متوقعة خلال 5 جولات |
-| `planner.drafts.equalPlans` | Identical 5-GW projection | تعادل في إجمالي التوقعات |
-| `planner.drafts.loadThisPlan` | Switch to Plan | فتح هذه الخطة |
+| `planner.drafts.deleteConfirm` | Delete "{name}"? | حذف "{name}"؟ |
+| `planner.drafts.savedToast` | "{name}" saved! | تم حفظ "{name}"! |
+| `planner.drafts.deletedToast` | Plan deleted. | تم حذف الخطة. |
+| `planner.drafts.compareTitle` | Compare Two Plans | مقارنة خطتين |
+| `planner.drafts.compareSubtitle` | 5-Gameweek net expected points, hits, bank, and different players. | مقارنة النقاط المتوقعة والسالب والبنك واللاعبين المختلفين خلال 5 جولات. |
+| `planner.drafts.planALabel` | Plan A | الخطة ١ |
+| `planner.drafts.planBLabel` | Plan B | الخطة ٢ |
+| `planner.drafts.fiveGwNetXpts` | 5-GW xPts | صافي 5 جولات |
+| `planner.drafts.totalHits5Gw` | Hits | السالب |
+| `planner.drafts.endingBank` | GW {gw} Bank | بنك ج{gw} |
+| `planner.drafts.uniquePlayers` | Different Players | الاختلافات بين الخطتين |
+| `planner.drafts.winnerEdge` | +{diff} xP ahead | أعلى بـ +{diff} نقطة |
+| `planner.drafts.equalPlans` | Tied xPts | متعادلين |
+| `planner.drafts.loadThisPlan` | Open Plan | فتح الخطة |
 
 #### planner.importModal
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.importModal.title` | Import Any Official FPL Squad | استيراد تشكيلة من الفانتازي الرسمي |
-| `planner.importModal.subtitle` | Enter your FPL Team ID or paste your Points URL to load your real 15 players, selling prices, bank, and free transfers. | أدخل كود الفريق (FPL ID) أو الصق رابط صفحة النقاط لتحميل الـ 15 لاعباً وأسعار البيع والبنك والتبديلات المجانية. |
-| `planner.importModal.loadAction` | Import Squad | استيراد التشكيلة |
-| `planner.importModal.importedToast` | Loaded {team} for GW {gw}! | تم استيراد تشكيلة {team} للجولة {gw}! |
+| `planner.importModal.title` | Load Your Official FPL Team | هات فريقك من الفانتازي الرسمي |
+| `planner.importModal.subtitle` | Paste your FPL Points link or enter your Team ID to load your 15 players, selling prices, bank, and free transfers. | الصق رابط صفحة النقاط (Points) أو اكتب كود الـ ID وهنحمّل الـ 15 لاعب وأسعار البيع والبنك والتبديلات فوراً. |
+| `planner.importModal.loadAction` | Load Team | تحميل فريقي |
+| `planner.importModal.importedToast` | Loaded {team} (GW {gw}) | تم تحميل {team} (جولة {gw}) |
 
 #### planner.exportImage
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.exportImage.trigger` | Save Image | حفظ كصورة |
-| `planner.exportImage.modalTitle` | Save Planned Squad Image | حفظ التشكيلة كصورة |
-| `planner.exportImage.generating` | Rendering high-resolution pitch… | جارٍ تجهيز صورة التشكيلة بدقة عالية… |
-| `planner.exportImage.previewAlt` | DoctorFPL Gameweek {gw} planned lineup preview | معاينة صورة تشكيلة الجولة {gw} من DoctorFPL |
+| `planner.exportImage.trigger` | Save Image | حفظ صورة |
+| `planner.exportImage.modalTitle` | Save Squad Image | حفظ صورة التشكيلة |
+| `planner.exportImage.generating` | Creating image… | بنجهّز الصورة… |
+| `planner.exportImage.previewAlt` | DoctorFPL Gameweek {gw} squad image | صورة تشكيلة الجولة {gw} من DoctorFPL |
 | `planner.exportImage.gwBadge` | GAMEWEEK {gw} | الجولة {gw} |
-| `planner.exportImage.projectedLabel` | Projected xPts | النقاط المتوقعة |
-| `planner.exportImage.bankLabel` | In Bank | في البنك |
-| `planner.exportImage.formationLabel` | Formation | التشكيلة |
-| `planner.exportImage.benchHeading` | BENCH | دكة البدلاء |
-| `planner.exportImage.downloadedToast` | Squad image saved as PNG! | تم حفظ صورة التشكيلة بنجاح! |
-| `planner.exportImage.copiedToast` | Squad image copied to clipboard! | تم نسخ صورة التشكيلة للحافظة! |
-| `planner.exportImage.exportError` | Couldn't generate squad image right now. | تعذر تجهيز الصورة الآن. حاول مرة أخرى. |
+| `planner.exportImage.projectedLabel` | Expected Pts | النقاط المتوقعة |
+| `planner.exportImage.bankLabel` | Bank | البنك |
+| `planner.exportImage.formationLabel` | Formation | الخطة |
+| `planner.exportImage.benchHeading` | BENCH | الدكة |
+| `planner.exportImage.downloadedToast` | Image saved! | تم حفظ الصورة! |
+| `planner.exportImage.copiedToast` | Copied to clipboard! | تم نسخ الصورة! |
+| `planner.exportImage.exportError` | Couldn't create image right now. | تعذر تجهيز الصورة حالياً. |
 
 #### planner.errors
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.errors.nameRequired` | Please enter a plan name. | اكتب اسماً للمسودة أولاً. |
-| `planner.errors.notFound` | Plan not found. | لم يتم العثور على هذه المسودة. |
-| `planner.errors.saveFailed` | Couldn't save plan right now. Try again. | تعذر حفظ المسودة الآن. حاول مرة أخرى. |
+| `planner.errors.nameRequired` | Enter a plan name first. | اكتب اسم الخطة الأول. |
+| `planner.errors.notFound` | Plan not found. | الخطة غير موجودة. |
+| `planner.errors.saveFailed` | Couldn't save right now. Try again. | تعذر الحفظ الآن، جرّب تاني. |
 
 ### 3.10 auth
 
@@ -1529,4 +1531,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1372 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1374 keys, generated from `src/i18n/dictionaries/en.ts`._

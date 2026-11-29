@@ -878,11 +878,13 @@ export function SavePlannerImageDialog({
     <>
       <button
         type="button"
+        title={copy.trigger}
+        aria-label={copy.trigger}
         onClick={() => setOpen(true)}
-        className="btn-save-image inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none sm:h-10 sm:px-3.5"
+        className="btn-save-image inline-flex size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none sm:w-auto sm:px-3"
       >
         <ImageDown aria-hidden="true" className="size-4 shrink-0 text-pitch" />
-        <span>{copy.trigger}</span>
+        <span className="hidden sm:inline">{copy.trigger}</span>
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
