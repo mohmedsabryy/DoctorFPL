@@ -833,7 +833,7 @@ export const en = {
       customPopoverTitle: "Custom Gameweek Range",
       customFromLabel: "From Gameweek",
       customToLabel: "To Gameweek",
-      customOpenPreset: "Start from next open (GW {gw})",
+      customOpenPreset: "Start from GW {gw}",
       customApply: "Apply",
     },
     sort: {

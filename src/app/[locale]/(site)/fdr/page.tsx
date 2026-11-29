@@ -92,7 +92,6 @@ export default async function FdrPage({ params, searchParams }: PageProps) {
       dataset={dataset}
       initialQuery={initialQuery}
       defaultOpenGwId={defaultOpenGwId}
-      meta={datasetResult.meta}
       locale={locale}
     />
   );

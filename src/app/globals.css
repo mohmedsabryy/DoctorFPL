@@ -201,9 +201,9 @@
   --form-spark-bar: 0.25rem; /* 4px */
 
   /* FDR Matrix Geometry Tokens */
-  --fdr-sticky-mobile-w: 9.25rem; /* 148px mobile Club + Difficulty pinned column */
-  --fdr-sticky-sm-w: 17.25rem; /* 276px tablet Club + Pin + Difficulty column */
-  --fdr-sticky-lg-w: 19.5rem; /* 312px desktop Club + Pin + Difficulty column */
+  --fdr-sticky-mobile-w: 6.25rem; /* 100px mobile Club pinned column */
+  --fdr-sticky-sm-w: 12.75rem; /* 204px tablet Club + Pin column */
+  --fdr-sticky-lg-w: 14.5rem; /* 232px desktop Club + Pin column */
   --fdr-gw-mobile-w: 4.125rem; /* 66px mobile GW column (fits full GW label + tile) */
   --fdr-gw-col-min-w: 4.5rem; /* 72px desktop min GW column in Full view */
   --fdr-row-min-h: 3.125rem; /* 50px single-GW row height */

@@ -825,7 +825,7 @@ export const ar: Dictionary = {
       customPopoverTitle: "تحديد مدى الجولات",
       customFromLabel: "من الجولة",
       customToLabel: "إلى الجولة",
-      customOpenPreset: "البدء من الجولة المفتوحة ({gw})",
+      customOpenPreset: "البدء من الجولة ({gw})",
       customApply: "تطبيق",
     },
     sort: {

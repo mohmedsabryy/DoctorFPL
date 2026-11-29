@@ -612,7 +612,7 @@ numeral systems inside one table destroys column scanning.
 | `fdr.horizons.customPopoverTitle` | Custom Gameweek Range | تحديد مدى الجولات |
 | `fdr.horizons.customFromLabel` | From Gameweek | من الجولة |
 | `fdr.horizons.customToLabel` | To Gameweek | إلى الجولة |
-| `fdr.horizons.customOpenPreset` | Start from next open (GW {gw}) | البدء من الجولة المفتوحة ({gw}) |
+| `fdr.horizons.customOpenPreset` | Start from GW {gw} | البدء من الجولة ({gw}) |
 | `fdr.horizons.customApply` | Apply | تطبيق |
 
 #### fdr.sort

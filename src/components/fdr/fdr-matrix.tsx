@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowDown,
   ArrowUp,
   ArrowUpDown,
   ChevronLeft,
@@ -11,7 +10,6 @@ import {
   Pin,
 } from "lucide-react";
 import { FdrMatrixCell } from "@/components/fdr/fdr-cell";
-import { fdrColour, fdrInk } from "@/components/fdr/palette";
 import { TeamBadge } from "@/components/team-badge";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
@@ -26,12 +24,11 @@ import { cn } from "@/lib/utils";
 
 /**
  * Interactive 20-Club Broadcast FDR Matrix:
- * - Single unified `sticky start-0` column holding `[Rank · Pin · Crest + Club | Avg]`
- *   so there are zero multi-sticky seam glitches and both the club identity and
- *   its window difficulty score stay pinned while scrolling horizontally.
- * - Zero horizontal scroll on Desktop (`lg+`) for `Next 3 · 5 · 8 · 10`; smooth
+ * - Clean `sticky start-0` Club column (`[Rank · Pin · Crest + Club]`) pinned
+ *   smoothly in both LTR and RTL while scrolling horizontally.
+ * - Zero horizontal scroll on Desktop (`lg+`) for up to `10` Gameweeks; smooth
  *   horizontal scroll with directional step buttons on `Full` (`> 10` GWs) and
- *   on narrow mobile viewports (`> 3` GWs).
+ *   on narrow mobile viewports.
  */
 export function FdrMatrix({
   rows,
@@ -118,8 +115,6 @@ export function FdrMatrix({
     return null;
   }
 
-  const avgActive = sort === "easiest" || sort === "hardest";
-
   return (
     <div className="relative w-full max-w-full overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
       {/* Desktop Horizontal Scroll Assist Bar when Full Season (> 10 GWs) overflows */}
@@ -179,71 +174,39 @@ export function FdrMatrix({
 
           <thead className="bg-navy text-white">
             <tr className="h-10 sm:h-11">
-              {/* Pinned Start Column Header: Club + Schedule Avg */}
+              {/* Pinned Start Column Header: Club */}
               <th
                 scope="col"
                 className={cn(
-                  "sticky start-0 z-20 w-[var(--fdr-sticky-mobile-w)] min-w-[var(--fdr-sticky-mobile-w)] max-w-[var(--fdr-sticky-mobile-w)] border-e border-white/12 bg-navy px-2 sm:w-[var(--fdr-sticky-sm-w)] sm:min-w-[var(--fdr-sticky-sm-w)] sm:max-w-[var(--fdr-sticky-sm-w)] sm:px-3 lg:w-[var(--fdr-sticky-lg-w)] lg:min-w-[var(--fdr-sticky-lg-w)] lg:max-w-[var(--fdr-sticky-lg-w)]",
+                  "sticky start-0 z-20 w-[var(--fdr-sticky-mobile-w)] min-w-[var(--fdr-sticky-mobile-w)] max-w-[var(--fdr-sticky-mobile-w)] border-e border-white/12 bg-navy px-2 text-start sm:w-[var(--fdr-sticky-sm-w)] sm:min-w-[var(--fdr-sticky-sm-w)] sm:max-w-[var(--fdr-sticky-sm-w)] sm:px-3 lg:w-[var(--fdr-sticky-lg-w)] lg:min-w-[var(--fdr-sticky-lg-w)] lg:max-w-[var(--fdr-sticky-lg-w)]",
                   canScrollBack && "fdr-sticky-shadow"
                 )}
               >
-                <div className="flex w-full items-center justify-between gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onSortChange("alpha")}
-                    className={cn(
-                      "text-chart-axis group inline-flex cursor-pointer items-center gap-1 font-sans font-extrabold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-white/75 sm:text-xs",
-                      sort === "alpha"
-                        ? "text-pitch"
-                        : "text-white/85 hover:text-white"
-                    )}
-                  >
-                    <span>{copy.table.clubColumn}</span>
-                    {sort === "alpha" ? (
-                      <ArrowUp
-                        aria-hidden="true"
-                        className="size-3 shrink-0 text-pitch"
-                      />
-                    ) : (
-                      <ArrowUpDown
-                        aria-hidden="true"
-                        className="size-3 shrink-0 opacity-35 transition-opacity group-hover:opacity-80"
-                      />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    title={copy.table.avgTooltip}
-                    onClick={() =>
-                      onSortChange(sort === "easiest" ? "hardest" : "easiest")
-                    }
-                    className={cn(
-                      "text-chart-axis group inline-flex cursor-pointer items-center gap-0.5 font-sans font-extrabold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-white/75 sm:gap-1 sm:text-xs",
-                      avgActive
-                        ? "text-pitch"
-                        : "text-white/85 hover:text-white"
-                    )}
-                  >
-                    <span>{copy.table.avgColumn}</span>
-                    {sort === "easiest" ? (
-                      <ArrowUp
-                        aria-hidden="true"
-                        className="size-3 shrink-0 text-pitch"
-                      />
-                    ) : sort === "hardest" ? (
-                      <ArrowDown
-                        aria-hidden="true"
-                        className="size-3 shrink-0 text-pitch"
-                      />
-                    ) : (
-                      <ArrowUpDown
-                        aria-hidden="true"
-                        className="size-3 shrink-0 opacity-35 transition-opacity group-hover:opacity-80"
-                      />
-                    )}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSortChange(sort === "alpha" ? "easiest" : "alpha")
+                  }
+                  className={cn(
+                    "text-chart-axis group inline-flex cursor-pointer items-center gap-1 font-sans font-extrabold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-white/75 sm:text-xs",
+                    sort === "alpha"
+                      ? "text-pitch"
+                      : "text-white/85 hover:text-white"
+                  )}
+                >
+                  <span>{copy.table.clubColumn}</span>
+                  {sort === "alpha" ? (
+                    <ArrowUp
+                      aria-hidden="true"
+                      className="size-3 shrink-0 text-pitch"
+                    />
+                  ) : (
+                    <ArrowUpDown
+                      aria-hidden="true"
+                      className="size-3 shrink-0 opacity-35 transition-opacity group-hover:opacity-80"
+                    />
+                  )}
+                </button>
               </th>
 
               {/* Gameweek Column Headers */}
@@ -281,9 +244,6 @@ export function FdrMatrix({
             {rows.map((row) => {
               const clubFull = clubDisplayName(row.team, locale, dictionary);
               const isPinned = pinnedIds.has(row.team.id);
-
-              const avgBg = fdrColour(row.summaryBucket);
-              const avgInk = fdrInk(row.summaryBucket);
               const isTopThreeEase = row.scheduleRank <= 3;
 
               return (
@@ -296,7 +256,7 @@ export function FdrMatrix({
                       : "even:bg-slate-50/65 hover:bg-sky/5"
                   )}
                 >
-                  {/* Sticky Start Cell: Rank + Pin + Crest + Club Link + Avg Badge */}
+                  {/* Sticky Start Cell: Rank + Pin + Crest + Club Link */}
                   <td
                     className={cn(
                       "sticky start-0 z-10 w-[var(--fdr-sticky-mobile-w)] min-w-[var(--fdr-sticky-mobile-w)] max-w-[var(--fdr-sticky-mobile-w)] border-e border-border/80 px-1.5 py-1.5 transition-colors sm:w-[var(--fdr-sticky-sm-w)] sm:min-w-[var(--fdr-sticky-sm-w)] sm:max-w-[var(--fdr-sticky-sm-w)] sm:px-3 lg:w-[var(--fdr-sticky-lg-w)] lg:min-w-[var(--fdr-sticky-lg-w)] lg:max-w-[var(--fdr-sticky-lg-w)]",
@@ -306,8 +266,7 @@ export function FdrMatrix({
                       canScrollBack && "fdr-sticky-shadow"
                     )}
                   >
-                    <div className="flex w-full items-center justify-between gap-1.5 sm:gap-2">
-                      {/* Start cluster: Ease Rank + Pin + Club Link */}
+                    <div className="flex w-full items-center justify-between gap-1.5">
                       <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
                         <span
                           className={cn(
@@ -379,43 +338,25 @@ export function FdrMatrix({
                         </Link>
                       </div>
 
-                      {/* Trailing cluster: DGW / BGW micro-tags + Schedule Avg Pill */}
-                      <div className="flex shrink-0 items-center gap-1">
-                        {row.doubleCount > 0 ? (
-                          <span className="text-chip-gw hidden rounded-sm border border-pitch-strong/30 bg-pitch-soft px-1 py-0.5 font-extrabold text-pitch-strong tabular-nums md:inline-block">
-                            {format(copy.legend.dgwCount, {
-                              count: row.doubleCount,
-                            })}
-                          </span>
-                        ) : null}
+                      {row.doubleCount > 0 || row.blankCount > 0 ? (
+                        <div className="hidden shrink-0 items-center gap-1 md:flex">
+                          {row.doubleCount > 0 ? (
+                            <span className="text-chip-gw rounded-sm border border-pitch-strong/30 bg-pitch-soft px-1 py-0.5 font-extrabold text-pitch-strong tabular-nums">
+                              {format(copy.legend.dgwCount, {
+                                count: row.doubleCount,
+                              })}
+                            </span>
+                          ) : null}
 
-                        {row.blankCount > 0 ? (
-                          <span className="text-chip-gw hidden rounded-sm border border-slate-300 bg-slate-200/80 px-1 py-0.5 font-bold text-slate-700 tabular-nums md:inline-block">
-                            {format(copy.legend.bgwCount, {
-                              count: row.blankCount,
-                            })}
-                          </span>
-                        ) : null}
-
-                        <span
-                          dir="ltr"
-                          title={`${copy.table.avgTooltip}: ${row.averageDifficulty.toFixed(2)}`}
-                          style={{
-                            backgroundColor: avgBg
-                              ? `var(${avgBg})`
-                              : undefined,
-                            color: `var(${avgInk})`,
-                          }}
-                          className={cn(
-                            "text-chip-gw inline-flex h-6 min-w-10 items-center justify-center rounded-sm border px-1 font-sans font-extrabold tabular-nums sm:h-7 sm:min-w-12 sm:px-1.5 sm:text-xs",
-                            row.summaryBucket === 3
-                              ? "border-slate-300/95"
-                              : "border-black/10"
-                          )}
-                        >
-                          {row.averageDifficulty.toFixed(2)}
-                        </span>
-                      </div>
+                          {row.blankCount > 0 ? (
+                            <span className="text-chip-gw rounded-sm border border-slate-300 bg-slate-200/80 px-1 py-0.5 font-bold text-slate-700 tabular-nums">
+                              {format(copy.legend.bgwCount, {
+                                count: row.blankCount,
+                              })}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </div>
                   </td>
 

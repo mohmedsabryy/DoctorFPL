@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { Clock } from "lucide-react";
 import { Container } from "@/components/container";
-import { DataFreshness } from "@/components/data-freshness";
 import { FdrMatrix } from "@/components/fdr/fdr-matrix";
 import { FdrToolbar } from "@/components/fdr/fdr-toolbar";
 import { LocalTime } from "@/components/local-time";
@@ -22,7 +21,6 @@ import {
   type FdrQuery,
   type FdrSort,
 } from "@/lib/fdr-model";
-import type { FreshMeta } from "@/server/services/freshness";
 
 /**
  * Interactive Broadcast Workspace for `/fdr` (`Fixture Difficulty Matrix`).
@@ -36,13 +34,11 @@ export function FdrHub({
   dataset,
   initialQuery,
   defaultOpenGwId,
-  meta,
   locale,
 }: {
   dataset: FdrDataset;
   initialQuery: FdrQuery;
   defaultOpenGwId: number;
-  meta: FreshMeta;
   locale: Locale;
 }) {
   const dictionary = getDictionary(locale);
@@ -266,10 +262,6 @@ export function FdrHub({
           onSortChange={handleSortChange}
           onTogglePin={handleTogglePin}
         />
-
-        <div className="flex items-center justify-end pt-1">
-          <DataFreshness meta={meta} locale={locale} />
-        </div>
       </Container>
     </div>
   );
