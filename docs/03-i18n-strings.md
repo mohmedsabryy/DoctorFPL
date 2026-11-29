@@ -637,6 +637,41 @@ numeral systems inside one table destroys column scanning.
 | `fdr.pin.showAllClubs` | All 20 clubs | كل الأندية (20) |
 | `fdr.pin.clearPinned` | Clear | مسح |
 
+#### fdr.clubFilter
+
+| Key | English | العربية |
+|---|---|---|
+| `fdr.clubFilter.triggerAll` | All Clubs | كل الأندية |
+| `fdr.clubFilter.triggerCount` | Clubs ({count}) | الأندية ({count}) |
+| `fdr.clubFilter.popoverTitle` | Filter Clubs | تحديد الأندية |
+| `fdr.clubFilter.searchPlaceholder` | Search club... | ابحث عن نادٍ... |
+| `fdr.clubFilter.selectAll` | Show all | عرض الكل |
+| `fdr.clubFilter.clearSelection` | Clear ({count}) | مسح ({count}) |
+| `fdr.clubFilter.noMatch` | No matching clubs | لا يوجد نادٍ مطابق |
+| `fdr.clubFilter.clearAria` | Reset club filter | إلغاء فلتر الأندية |
+
+#### fdr.exportImage
+
+| Key | English | العربية |
+|---|---|---|
+| `fdr.exportImage.trigger` | Save as Image | حفظ كصورة |
+| `fdr.exportImage.triggerShort` | Save Image | حفظ كصورة |
+| `fdr.exportImage.modalTitle` | Save FDR Matrix Image | حفظ جدول الصعوبة كصورة |
+| `fdr.exportImage.modalBody` | High-resolution DoctorFPL schedule graphic ready to save or share. | صورة عالية الدقة بهوية DoctorFPL جاهزة للحفظ والمشاركة مباشرة. |
+| `fdr.exportImage.generating` | Rendering high-resolution table… | جارٍ تجهيز الصورة بدقة عالية… |
+| `fdr.exportImage.previewAlt` | DoctorFPL Fixture Difficulty Matrix image preview | معاينة صورة مصفوفة صعوبة الجدول من DoctorFPL |
+| `fdr.exportImage.seasonBadge` | 2026/27 Premier League | موسم 2026/27 |
+| `fdr.exportImage.clubsFilteredBadge` | {count} Clubs | {count} أندية |
+| `fdr.exportImage.scaleEasy` | Easy | سهل |
+| `fdr.exportImage.scaleHard` | Hard | صعب |
+| `fdr.exportImage.footerTagline` | Fantasy Premier League Hub | منصة فانتازي الدوري الإنجليزي |
+| `fdr.exportImage.shareNative` | Share | مشاركة |
+| `fdr.exportImage.downloadPng` | Download PNG | تحميل الصورة |
+| `fdr.exportImage.copyImage` | Copy Image | نسخ الصورة |
+| `fdr.exportImage.copiedToast` | Image copied to clipboard! | تم نسخ الصورة للحافظة! |
+| `fdr.exportImage.downloadedToast` | FDR image saved as PNG. | تم حفظ صورة الجدول بنجاح. |
+| `fdr.exportImage.exportError` | Couldn't generate the image right now. Try again. | تعذر إنشاء الصورة الآن. حاول مرة أخرى. |
+
 #### fdr.legend
 
 | Key | English | العربية |
@@ -1267,4 +1302,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1165 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1190 keys, generated from `src/i18n/dictionaries/en.ts`._

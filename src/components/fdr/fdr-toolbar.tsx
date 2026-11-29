@@ -6,11 +6,10 @@ import {
   ArrowUpNarrowWide,
   Check,
   ChevronDown,
-  Pin,
   RotateCcw,
-  X,
 } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
+import { FdrClubFilter } from "@/components/fdr/fdr-club-filter";
 import {
   FdrAttackTargetIcon,
   FdrDefenceShieldIcon,
@@ -23,17 +22,18 @@ import type {
   FdrHorizon,
   FdrMode,
   FdrSort,
+  FdrTeamDto,
 } from "@/lib/fdr-model";
 import { cn } from "@/lib/utils";
 
 type PresetHorizon = Exclude<FdrHorizon, "custom">;
 
 /**
- * Compact Single-Row Desktop / Clean Mobile Control Bar for `/fdr`:
- * - Desktop (`lg+`): Mode Switcher + Range Presets (with custom 2-column GW
- *   range popover) + Sort Order sit side-by-side on ONE horizontal row, with a
- *   quiet micro-line tucked directly beneath the Mode Switcher.
- * - Mobile (`< lg`): Zero-clutter compact stack without any bulky legend box.
+ * Unified Single-Row Desktop / Compact Mobile Control Bar for `/fdr`:
+ * - Desktop (`lg+`): `[Mode Switcher] · [Club Filter] · [Range Presets + Custom] · [Sort]`
+ *   sit side-by-side on ONE horizontal row, with the Club Filter positioned
+ *   directly between Mode and Range, and a quiet micro-line tucked beneath Mode.
+ * - Mobile (`< lg`): Clean compact stack (`Mode` -> `Range` -> `Club Filter + Sort`).
  */
 export function FdrToolbar({
   locale,
@@ -43,15 +43,15 @@ export function FdrToolbar({
   toGw,
   defaultOpenGwId,
   gameweeks,
+  teams,
+  selectedTeamIds,
   sort,
-  pinnedCount,
-  pinnedOnly,
   onModeChange,
   onPresetHorizonChange,
   onApplyCustomRange,
+  onToggleClub,
+  onClearClubs,
   onSortChange,
-  onTogglePinnedOnly,
-  onClearPinned,
 }: {
   locale: Locale;
   mode: FdrMode;
@@ -60,15 +60,15 @@ export function FdrToolbar({
   toGw: number | null;
   defaultOpenGwId: number;
   gameweeks: readonly FdrGameweekDto[];
+  teams: readonly FdrTeamDto[];
+  selectedTeamIds: readonly number[];
   sort: FdrSort;
-  pinnedCount: number;
-  pinnedOnly: boolean;
   onModeChange: (mode: FdrMode) => void;
   onPresetHorizonChange: (horizon: PresetHorizon) => void;
   onApplyCustomRange: (from: number, to: number) => void;
+  onToggleClub: (teamId: number) => void;
+  onClearClubs: () => void;
   onSortChange: (sort: FdrSort) => void;
-  onTogglePinnedOnly: () => void;
-  onClearPinned: () => void;
 }) {
   const dictionary = getDictionary(locale);
   const copy = dictionary.fdr;
@@ -144,8 +144,8 @@ export function FdrToolbar({
 
   return (
     <div className="fdr-toolbar-card rounded-2xl p-3 sm:px-4 sm:py-3">
-      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between lg:gap-3">
-        {/* Group 1: Mode Switcher + Quiet Micro-Explanation directly underneath */}
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between lg:gap-2.5">
+        {/* Slot 1: Mode Switcher + Quiet Micro-Explanation directly underneath */}
         <div className="flex min-w-0 flex-col">
           <div
             role="group"
@@ -186,11 +186,21 @@ export function FdrToolbar({
           </p>
         </div>
 
-        {/* Groups 2 & 3: Range Presets (+ Custom) & Sort Order */}
-        <div className="flex flex-col gap-2 border-t border-border/60 pt-2.5 md:flex-row md:items-center md:justify-between lg:gap-3 lg:border-t-0 lg:pt-0">
-          {/* Group 2: Gameweek Range + Custom 2-Column Picker Popover */}
+        {/* Slot 2 (Desktop lg+): Multi-Select Club Filter — directly between Mode & Range */}
+        <FdrClubFilter
+          locale={locale}
+          teams={teams}
+          selectedIds={selectedTeamIds}
+          onToggleClub={onToggleClub}
+          onClearClubs={onClearClubs}
+          className="hidden shrink-0 lg:inline-flex"
+        />
+
+        {/* Slots 3 & 4: Range Presets (+ Custom), Mobile Club Filter, & Sort Order */}
+        <div className="flex flex-col gap-2 border-t border-border/60 pt-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between lg:flex-nowrap lg:gap-2.5 lg:border-t-0 lg:pt-0">
+          {/* Slot 3: Gameweek Range + Custom 2-Column Picker Popover */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <span className="text-chip-name shrink-0 font-bold text-navy/75">
+            <span className="text-chip-name shrink-0 font-bold text-navy/75 lg:hidden xl:inline">
               {copy.horizons.label}:
             </span>
             <div
@@ -238,7 +248,7 @@ export function FdrToolbar({
                     <ChevronDown
                       aria-hidden="true"
                       className={cn(
-                        "size-3 shrink-0 transition-transform duration-150",
+                        "hidden size-3 shrink-0 transition-transform duration-150 sm:inline",
                         customOpen && "rotate-180"
                       )}
                     />
@@ -277,7 +287,6 @@ export function FdrToolbar({
                       </button>
                     </div>
 
-                    {/* Custom 2-Column Tactile Scrollable GW Lists (zero native <select>) */}
                     <div className="mt-3 grid grid-cols-2 gap-2.5">
                       <div className="flex flex-col gap-1.5">
                         <span className="text-micro font-bold text-muted-foreground">
@@ -376,107 +385,84 @@ export function FdrToolbar({
             </div>
           </div>
 
-          {/* Group 3: Sort Order */}
-          <div className="flex items-center justify-between gap-1.5 sm:gap-2 md:justify-end">
-            <span className="text-chip-name shrink-0 font-bold text-navy/75">
-              {copy.sort.label}:
-            </span>
-            <div
-              role="group"
-              aria-label={copy.sort.label}
-              className="fdr-segmented-track grid flex-1 grid-cols-3 gap-1 rounded-xl p-1 md:inline-flex md:flex-initial"
-            >
-              <button
-                type="button"
-                aria-pressed={sort === "easiest"}
-                aria-label={copy.sort.easiestAria}
-                onClick={() => onSortChange("easiest")}
-                className={cn(
-                  "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5",
-                  sort === "easiest"
-                    ? "fdr-pill-active-pitch"
-                    : "text-navy/75 hover:bg-white/80 hover:text-navy"
-                )}
-              >
-                <ArrowUpNarrowWide
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0"
-                />
-                <span>{copy.sort.easiest}</span>
-              </button>
+          {/* Mobile & Tablet (< lg): Club Filter + Sort Order */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between lg:contents">
+            <FdrClubFilter
+              locale={locale}
+              teams={teams}
+              selectedIds={selectedTeamIds}
+              onToggleClub={onToggleClub}
+              onClearClubs={onClearClubs}
+              className="flex w-full sm:w-auto lg:hidden"
+            />
 
-              <button
-                type="button"
-                aria-pressed={sort === "hardest"}
-                aria-label={copy.sort.hardestAria}
-                onClick={() => onSortChange("hardest")}
-                className={cn(
-                  "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5",
-                  sort === "hardest"
-                    ? "fdr-pill-active"
-                    : "text-navy/75 hover:bg-white/80 hover:text-navy"
-                )}
+            {/* Slot 4: Sort Order */}
+            <div className="flex items-center justify-between gap-1.5 sm:gap-2 md:justify-end">
+              <span className="text-chip-name shrink-0 font-bold text-navy/75 lg:hidden xl:inline">
+                {copy.sort.label}:
+              </span>
+              <div
+                role="group"
+                aria-label={copy.sort.label}
+                className="fdr-segmented-track grid flex-1 grid-cols-3 gap-1 rounded-xl p-1 sm:inline-flex sm:flex-initial"
               >
-                <ArrowDownWideNarrow
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0"
-                />
-                <span>{copy.sort.hardest}</span>
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={sort === "easiest"}
+                  aria-label={copy.sort.easiestAria}
+                  onClick={() => onSortChange("easiest")}
+                  className={cn(
+                    "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5",
+                    sort === "easiest"
+                      ? "fdr-pill-active-pitch"
+                      : "text-navy/75 hover:bg-white/80 hover:text-navy"
+                  )}
+                >
+                  <ArrowUpNarrowWide
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0"
+                  />
+                  <span>{copy.sort.easiest}</span>
+                </button>
 
-              <button
-                type="button"
-                aria-pressed={sort === "alpha"}
-                aria-label={copy.sort.alphaAria}
-                onClick={() => onSortChange("alpha")}
-                className={cn(
-                  "inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5",
-                  sort === "alpha"
-                    ? "fdr-pill-active"
-                    : "text-navy/75 hover:bg-white/80 hover:text-navy"
-                )}
-              >
-                <span>{copy.sort.alpha}</span>
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={sort === "hardest"}
+                  aria-label={copy.sort.hardestAria}
+                  onClick={() => onSortChange("hardest")}
+                  className={cn(
+                    "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5",
+                    sort === "hardest"
+                      ? "fdr-pill-active"
+                      : "text-navy/75 hover:bg-white/80 hover:text-navy"
+                  )}
+                >
+                  <ArrowDownWideNarrow
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0"
+                  />
+                  <span>{copy.sort.hardest}</span>
+                </button>
+
+                <button
+                  type="button"
+                  aria-pressed={sort === "alpha"}
+                  aria-label={copy.sort.alphaAria}
+                  onClick={() => onSortChange("alpha")}
+                  className={cn(
+                    "inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.985] sm:px-2.5",
+                    sort === "alpha"
+                      ? "fdr-pill-active"
+                      : "text-navy/75 hover:bg-white/80 hover:text-navy"
+                  )}
+                >
+                  <span>{copy.sort.alpha}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </div>
-
-      {/* Progressive-Disclosure Pinned Clubs Bar (only rendered when >= 1 club pinned) */}
-      {pinnedCount > 0 ? (
-        <div className="mt-2.5 flex items-center justify-end border-t border-border/60 pt-2">
-          <div className="inline-flex items-center gap-1 rounded-xl border border-sky-strong/30 bg-sky/10 p-0.5">
-            <button
-              type="button"
-              aria-pressed={pinnedOnly}
-              onClick={onTogglePinnedOnly}
-              className={cn(
-                "text-chip-name inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 font-extrabold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
-                pinnedOnly
-                  ? "fdr-pill-active"
-                  : "text-sky-strong hover:bg-sky/15"
-              )}
-            >
-              <Pin aria-hidden="true" className="size-3.5 shrink-0" />
-              <span>
-                {pinnedOnly
-                  ? copy.pin.showAllClubs
-                  : format(copy.pin.comparePinned, { count: pinnedCount })}
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-label={copy.pin.clearPinned}
-              title={copy.pin.clearPinned}
-              onClick={onClearPinned}
-              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-navy/65 transition-colors hover:bg-white/80 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-            >
-              <X aria-hidden="true" className="size-3.5" />
-            </button>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

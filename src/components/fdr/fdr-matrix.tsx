@@ -7,7 +7,6 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
-  Pin,
 } from "lucide-react";
 import { FdrMatrixCell } from "@/components/fdr/fdr-cell";
 import { TeamBadge } from "@/components/team-badge";
@@ -24,8 +23,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Interactive 20-Club Broadcast FDR Matrix:
- * - Clean `sticky start-0` Club column (`[Rank · Pin · Crest + Club]`) pinned
- *   smoothly in both LTR and RTL while scrolling horizontally.
+ * - Clean `sticky start-0` Club column (`[Rank · Crest + Club]`) pinned smoothly
+ *   in both LTR and RTL while scrolling horizontally.
  * - Zero horizontal scroll on Desktop (`lg+`) for up to `10` Gameweeks; smooth
  *   horizontal scroll with directional step buttons on `Full` (`> 10` GWs) and
  *   on narrow mobile viewports.
@@ -37,9 +36,7 @@ export function FdrMatrix({
   mode,
   sort,
   locale,
-  pinnedIds,
   onSortChange,
-  onTogglePin,
 }: {
   rows: readonly FdrClubRow[];
   windowGameweeks: readonly FdrGameweekDto[];
@@ -47,9 +44,7 @@ export function FdrMatrix({
   mode: FdrMode;
   sort: FdrSort;
   locale: Locale;
-  pinnedIds: ReadonlySet<number>;
   onSortChange: (sort: FdrSort) => void;
-  onTogglePin: (teamId: number) => void;
 }) {
   const dictionary = getDictionary(locale);
   const copy = dictionary.fdr;
@@ -243,31 +238,22 @@ export function FdrMatrix({
           <tbody className="divide-y divide-border/80">
             {rows.map((row) => {
               const clubFull = clubDisplayName(row.team, locale, dictionary);
-              const isPinned = pinnedIds.has(row.team.id);
               const isTopThreeEase = row.scheduleRank <= 3;
 
               return (
                 <tr
                   key={row.team.id}
-                  className={cn(
-                    "group min-h-[var(--fdr-row-min-h)] transition-colors",
-                    isPinned
-                      ? "bg-sky/8"
-                      : "even:bg-slate-50/65 hover:bg-sky/5"
-                  )}
+                  className="group min-h-[var(--fdr-row-min-h)] transition-colors even:bg-slate-50/65 hover:bg-sky/5"
                 >
-                  {/* Sticky Start Cell: Rank + Pin + Crest + Club Link */}
+                  {/* Sticky Start Cell: Rank + Crest + Club Link */}
                   <td
                     className={cn(
-                      "sticky start-0 z-10 w-[var(--fdr-sticky-mobile-w)] min-w-[var(--fdr-sticky-mobile-w)] max-w-[var(--fdr-sticky-mobile-w)] border-e border-border/80 px-1.5 py-1.5 transition-colors sm:w-[var(--fdr-sticky-sm-w)] sm:min-w-[var(--fdr-sticky-sm-w)] sm:max-w-[var(--fdr-sticky-sm-w)] sm:px-3 lg:w-[var(--fdr-sticky-lg-w)] lg:min-w-[var(--fdr-sticky-lg-w)] lg:max-w-[var(--fdr-sticky-lg-w)]",
-                      isPinned
-                        ? "bg-sky-soft group-hover:bg-sky-soft"
-                        : "bg-card group-even:bg-slate-50 group-hover:bg-slate-50",
+                      "sticky start-0 z-10 w-[var(--fdr-sticky-mobile-w)] min-w-[var(--fdr-sticky-mobile-w)] max-w-[var(--fdr-sticky-mobile-w)] border-e border-border/80 bg-card px-1.5 py-1.5 transition-colors group-even:bg-slate-50 group-hover:bg-slate-50 sm:w-[var(--fdr-sticky-sm-w)] sm:min-w-[var(--fdr-sticky-sm-w)] sm:max-w-[var(--fdr-sticky-sm-w)] sm:px-3 lg:w-[var(--fdr-sticky-lg-w)] lg:min-w-[var(--fdr-sticky-lg-w)] lg:max-w-[var(--fdr-sticky-lg-w)]",
                       canScrollBack && "fdr-sticky-shadow"
                     )}
                   >
                     <div className="flex w-full items-center justify-between gap-1.5">
-                      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
                         <span
                           className={cn(
                             "text-chip-gw inline-flex size-5 shrink-0 items-center justify-center rounded-md font-sans font-extrabold tabular-nums sm:size-6 sm:text-xs",
@@ -278,38 +264,6 @@ export function FdrMatrix({
                         >
                           {row.scheduleRank}
                         </span>
-
-                        <button
-                          type="button"
-                          aria-pressed={isPinned}
-                          aria-label={
-                            isPinned
-                              ? format(copy.pin.unpinClubAria, {
-                                  club: clubFull,
-                                })
-                              : format(copy.pin.pinClubAria, {
-                                  club: clubFull,
-                                })
-                          }
-                          title={
-                            isPinned
-                              ? format(copy.pin.unpinClubAria, {
-                                  club: clubFull,
-                                })
-                              : format(copy.pin.pinClubAria, {
-                                  club: clubFull,
-                                })
-                          }
-                          onClick={() => onTogglePin(row.team.id)}
-                          className={cn(
-                            "hidden size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60 sm:inline-flex",
-                            isPinned
-                              ? "border-sky-strong/40 bg-sky/15 text-sky-strong"
-                              : "border-transparent text-muted-foreground/55 hover:border-border hover:bg-muted/60 hover:text-navy"
-                          )}
-                        >
-                          <Pin aria-hidden="true" className="size-3.5" />
-                        </button>
 
                         <Link
                           href={localePath(

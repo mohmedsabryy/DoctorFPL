@@ -84,7 +84,8 @@ export default async function FdrPage({ params, searchParams }: PageProps) {
   const initialQuery = parseFdrQuery(
     rawSearch,
     dataset.gameweeks,
-    defaultOpenGwId
+    defaultOpenGwId,
+    dataset.teams
   );
 
   return (

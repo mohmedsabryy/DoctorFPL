@@ -32,6 +32,8 @@ export type FdrQuery = {
   /** Inclusive end Gameweek when `horizon === "custom"`, otherwise `null`. */
   to: number | null;
   sort: FdrSort;
+  /** Optional multi-selected club IDs (`[]` means show all 20 clubs). */
+  teams: number[];
 };
 
 export type FdrSearchParams = Record<string, string | string[] | undefined>;
@@ -264,16 +266,37 @@ export function clampCustomRange(
   };
 }
 
+export function parseTeamIdsParam(
+  raw: string | undefined,
+  knownTeams?: readonly FdrTeamDto[]
+): number[] {
+  if (!raw) return [];
+  const allowed = knownTeams ? new Set(knownTeams.map((t) => t.id)) : null;
+  const parsed = new Set<number>();
+
+  for (const part of raw.split(",")) {
+    const id = Number(part.trim());
+    if (!Number.isInteger(id) || id <= 0 || id > 100) continue;
+    if (allowed && !allowed.has(id)) continue;
+    parsed.add(id);
+  }
+
+  return [...parsed].sort((a, b) => a - b);
+}
+
 export function parseFdrQuery(
   searchParams: FdrSearchParams,
   gameweeks: readonly FdrGameweekDto[],
-  defaultOpenGwId: number
+  defaultOpenGwId: number,
+  knownTeams?: readonly FdrTeamDto[]
 ): FdrQuery {
   const rawMode = firstParam(searchParams.mode);
   const mode: FdrMode = isFdrMode(rawMode) ? rawMode : DEFAULT_FDR_MODE;
 
   const rawSort = firstParam(searchParams.sort);
   const sort: FdrSort = isFdrSort(rawSort) ? rawSort : DEFAULT_FDR_SORT;
+
+  const teams = parseTeamIdsParam(firstParam(searchParams.teams), knownTeams);
 
   const rawHorizon =
     firstParam(searchParams.horizon) ?? firstParam(searchParams.count);
@@ -302,6 +325,7 @@ export function parseFdrQuery(
       from: range.from,
       to: range.to,
       sort,
+      teams,
     };
   }
 
@@ -316,7 +340,7 @@ export function parseFdrQuery(
     defaultOpenGwId
   );
 
-  return { mode, horizon, from, to: null, sort };
+  return { mode, horizon, from, to: null, sort, teams };
 }
 
 /**
@@ -346,6 +370,11 @@ export function fdrHref(
   }
 
   if (query.sort !== DEFAULT_FDR_SORT) params.set("sort", query.sort);
+
+  if (query.teams.length > 0 && query.teams.length < 20) {
+    const sortedTeams = [...new Set(query.teams)].sort((a, b) => a - b);
+    params.set("teams", sortedTeams.join(","));
+  }
 
   const qs = params.toString();
   return `${localePath(locale, "/fdr")}${qs ? `?${qs}` : ""}`;

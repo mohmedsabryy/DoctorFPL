@@ -153,16 +153,30 @@ async function main(): Promise<void> {
   );
 
   check(
-    "clean URL builder: omits default params and encodes custom range state",
+    "clean URL builder: omits default params and encodes custom range + club filter",
     fdrHref("en", parsedDefault, 13) === "/en/fdr" &&
       fdrHref(
         "ar",
-        { mode: "attack", horizon: "8", from: 13, to: null, sort: "hardest" },
+        {
+          mode: "attack",
+          horizon: "8",
+          from: 13,
+          to: null,
+          sort: "hardest",
+          teams: [15, 1, 15],
+        },
         13
-      ) === "/ar/fdr?mode=attack&horizon=8&sort=hardest" &&
+      ) === "/ar/fdr?mode=attack&horizon=8&sort=hardest&teams=1%2C15" &&
       fdrHref(
         "ar",
-        { mode: "defence", horizon: "custom", from: 12, to: 14, sort: "easiest" },
+        {
+          mode: "defence",
+          horizon: "custom",
+          from: 12,
+          to: 14,
+          sort: "easiest",
+          teams: [],
+        },
         13
       ) === "/ar/fdr?mode=defence&horizon=custom&from=12&to=14"
   );
