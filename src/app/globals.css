@@ -213,8 +213,9 @@
   /* Team Planner Geometry Tokens */
   --planner-market-h: 40rem;
   --planner-compare-w: 58rem;
+  --planner-welcome-w: 36rem;
   --planner-chip-img: 1.25rem;
-  --planner-gw-pill-min-w: 4.625rem;
+  --planner-gw-pill-min-w: 4.875rem;
   --planner-top-span: 86%;
   --planner-goal-mobile-w: 4.125rem;
   --planner-card-mobile-w: 4.375rem;
@@ -223,16 +224,21 @@
   --planner-photo-sm-h: 4.5rem;
   --planner-name-mobile-h: 1rem;
   --planner-name-sm-h: 1.125rem;
-  --planner-data-mobile-h: 2rem;
-  --planner-data-sm-h: 2.125rem;
-  --planner-empty-mobile-h: 6.125rem;
-  --planner-empty-sm-h: 7.75rem;
+  --planner-data-mobile-h: 2.25rem;
+  --planner-data-sm-h: 2.375rem;
+  --planner-empty-mobile-h: 6.375rem;
+  --planner-empty-sm-h: 8rem;
   --text-pitch-next3: 0.59375rem;
+  --text-planner-next3-row: 0.53125rem;
   --text-planner-fdr: 0.5625rem;
   --text-planner-fdr-venue: 0.46875rem;
   --text-planner-name: 0.625rem;
   --text-planner-name-md: 0.5625rem;
   --text-planner-name-sm: 0.5rem;
+  --text-planner-chip-sub: 0.5625rem;
+  --text-planner-pill-top: 0.75rem;
+  --text-planner-pill-sub: 0.59375rem;
+  --text-planner-hud-label: 0.6875rem;
   --text-gw-sub: 0.5625rem;
   --text-badge-micro: 0.5rem;
   --text-action-micro: 0.625rem;
@@ -1500,4 +1506,29 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .planner-portrait-zoom {
   transform: scale(1.22) translateY(3%);
   transform-origin: top center;
+}
+
+/* Balanced Arabic Typography Scale & Two-Line Breathing Room inside /planner */
+[dir="rtl"] .planner-scope {
+  --text-action-micro: 0.59375rem;
+  --text-planner-chip-sub: 0.53125rem;
+  --text-planner-pill-top: 0.6875rem;
+  --text-planner-pill-sub: 0.5625rem;
+  --text-planner-hud-label: 0.64rem;
+}
+
+.planner-onboarding-stage {
+  background-color: var(--color-navy-deep);
+  background-image:
+    radial-gradient(
+      110% 95% at 50% 0%,
+      color-mix(in srgb, var(--color-pitch) 18%, transparent) 0%,
+      transparent 62%
+    ),
+    linear-gradient(
+      165deg,
+      var(--color-navy-light) 0%,
+      var(--color-navy) 48%,
+      var(--color-navy-deep) 100%
+    );
 }

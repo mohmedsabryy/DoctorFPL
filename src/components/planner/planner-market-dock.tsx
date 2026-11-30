@@ -510,8 +510,8 @@ export function PlannerMarketDock({
               </div>
             ) : null}
 
-            {/* Custom Club Logos Popover + Interactive Price Slider + In Budget + Sort */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            {/* Single-Line 4-Control Filter Bar (Zero Wrapping at Any Price) */}
+            <div className="flex flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {/* 1. Official 20-Club Crest Grid Popover (No Native Select) */}
               <PopoverPrimitive.Root
                 open={clubPopoverOpen}
@@ -522,7 +522,7 @@ export function PlannerMarketDock({
                     type="button"
                     aria-label={playersCopy.filters.teamLabel}
                     className={cn(
-                      "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-chip-name font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                      "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2 text-chip-gw font-bold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:text-chip-name",
                       selectedTeam
                         ? "border-navy bg-navy/8 text-navy"
                         : "border-border bg-card text-navy/85 hover:bg-muted"
@@ -545,7 +545,7 @@ export function PlannerMarketDock({
                     <ChevronDown
                       aria-hidden="true"
                       className={cn(
-                        "size-3 text-muted-foreground transition-transform",
+                        "size-3 shrink-0 text-muted-foreground transition-transform",
                         clubPopoverOpen && "rotate-180"
                       )}
                     />
@@ -626,23 +626,23 @@ export function PlannerMarketDock({
                     type="button"
                     aria-label={playersCopy.budget.label}
                     className={cn(
-                      "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2 text-chip-name font-bold whitespace-nowrap tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                      "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2 text-chip-gw font-bold whitespace-nowrap tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:text-chip-name",
                       isPriceFiltered
                         ? "border-navy bg-navy/8 text-navy"
                         : "border-border bg-card text-navy/85 hover:bg-muted"
                     )}
                   >
-                    <span dir="auto">
+                    <span dir={isPriceFiltered ? "ltr" : "auto"}>
                       {isPriceFiltered
-                        ? format(playersCopy.budget.upTo, {
+                        ? format(copy.priceButtonActive, {
                             value: (sliderValue / 10).toFixed(1),
                           })
-                        : playersCopy.budget.allPrices}
+                        : copy.priceButtonAll}
                     </span>
                     <ChevronDown
                       aria-hidden="true"
                       className={cn(
-                        "size-3 text-muted-foreground transition-transform",
+                        "size-3 shrink-0 text-muted-foreground transition-transform",
                         pricePopoverOpen && "rotate-180"
                       )}
                     />
@@ -756,14 +756,14 @@ export function PlannerMarketDock({
                 aria-pressed={affordableOnly}
                 onClick={() => setAffordableOnly((prev) => !prev)}
                 className={cn(
-                  "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2 text-chip-name font-bold transition-colors",
+                  "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2 text-chip-gw font-bold whitespace-nowrap transition-colors sm:text-chip-name",
                   affordableOnly
                     ? "border-pitch-strong bg-pitch-soft text-pitch-strong"
                     : "border-border bg-card text-navy/85 hover:bg-muted"
                 )}
               >
                 {affordableOnly ? (
-                  <Check aria-hidden="true" className="size-3" />
+                  <Check aria-hidden="true" className="size-3 shrink-0" />
                 ) : null}
                 <span>{copy.affordableOnly}</span>
               </button>
@@ -777,7 +777,7 @@ export function PlannerMarketDock({
                   <button
                     type="button"
                     aria-label={dictionary.fdr.sort.label}
-                    className="ms-auto inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border bg-card px-2 text-chip-name font-bold text-navy transition-colors hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="ms-auto inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border bg-card px-2 text-chip-gw font-bold whitespace-nowrap text-navy transition-colors hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:text-chip-name"
                   >
                     <span>{activeSortLabel}</span>
                     <ChevronDown
@@ -952,11 +952,11 @@ export function PlannerMarketDock({
                     </button>
 
                     <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-                      <div className="flex flex-col items-end tabular-nums">
+                      <div className="flex shrink-0 flex-col items-end gap-0.5 whitespace-nowrap tabular-nums">
                         <span
                           dir="ltr"
                           className={cn(
-                            "font-heading text-xs font-extrabold",
+                            "font-heading text-xs font-extrabold leading-none whitespace-nowrap",
                             overContextBudget ? "text-danger" : "text-navy"
                           )}
                         >
@@ -965,8 +965,8 @@ export function PlannerMarketDock({
                           })}
                         </span>
                         <span
-                          dir="auto"
-                          className="text-chip-gw font-bold text-pitch-strong"
+                          dir="ltr"
+                          className="font-heading text-chip-gw font-extrabold leading-none whitespace-nowrap text-pitch-strong"
                         >
                           {format(dictionary.planner.pitch.xptsUnit, {
                             pts:
@@ -1025,12 +1025,14 @@ export function PlannerMarketDock({
         </>
       ) : null}
 
-      {/* VIEW 2: SMART TRANSFERS (Clear Visual Reason: +xP Gain + In-Player Next 3 FDR + Remaining Bank) */}
+      {/* VIEW 2: UPGRADES (Clear Visual Reason: +xP Gain + In-Player Next 3 FDR + Remaining Bank) */}
       {activeTab === "smart" ? (
         <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
           {smartSuggestions.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-slate-50 p-6 text-center text-xs font-semibold text-muted-foreground">
-              {copy.smartEmpty}
+            <div className="rounded-xl border border-dashed border-border bg-slate-50 p-6 text-center text-xs font-semibold leading-relaxed text-muted-foreground">
+              {!gwState.isCompleteSquad
+                ? copy.smartEmptyIncomplete
+                : copy.smartEmpty}
             </div>
           ) : (
             smartSuggestions.map((item) => {

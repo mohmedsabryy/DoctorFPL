@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DownloadCloud,
+  HelpCircle,
   Plus,
   RefreshCw,
   Sparkles,
@@ -21,11 +22,13 @@ import {
 import { Container } from "@/components/container";
 import { CompareDraftsDialog } from "@/components/planner/compare-drafts-dialog";
 import { ImportPlannerTeamDialog } from "@/components/planner/import-team-dialog";
+import { PlannerAuthGateDialog } from "@/components/planner/planner-auth-gate-dialog";
 import { PlannerDraftsBar } from "@/components/planner/planner-drafts-bar";
 import {
   PlannerMarketDock,
   type MarketTab,
 } from "@/components/planner/planner-market-dock";
+import { PlannerOnboardingDialog } from "@/components/planner/planner-onboarding-dialog";
 import { PlannerPitch } from "@/components/planner/planner-pitch";
 import { PlannerTimelineHud } from "@/components/planner/planner-timeline-hud";
 import { PlannerTransfersReceipt } from "@/components/planner/planner-transfers-receipt";
@@ -51,7 +54,6 @@ import { format, getDictionary } from "@/i18n/dictionaries";
 import {
   allocateNextEmptySlotToken,
   autoCompleteSquadWithinBudget,
-  buildDefaultStarterDraft,
   buildEmptyScratchDraft,
   computeChipWindowRadar,
   emptySlotPosFromToken,
@@ -80,7 +82,9 @@ import {
 import type { FplChipCode } from "@/lib/profile";
 import { toastError, toastSuccess } from "@/lib/toast";
 
-const GUEST_STORAGE_KEY = "doctorfpl:planner:drafts:v1";
+const GUEST_STORAGE_KEY = "doctorfpl:planner:drafts:v2";
+const GUEST_WELCOME_SESSION_KEY = "doctorfpl:planner:welcome-session:v1";
+const USER_WELCOME_LOCAL_KEY = "doctorfpl:planner:welcome-seen:v1";
 
 function readGuestLocalDrafts(baseGw: number): SavedPlannerDraftDto[] {
   if (typeof window === "undefined") return [];
@@ -227,8 +231,8 @@ export function PlannerHub({
   const copy = dictionary.planner;
 
   const defaultStarterPayload = useMemo(
-    () => buildDefaultStarterDraft(dataset.players, baseGw),
-    [dataset.players, baseGw]
+    () => buildEmptyScratchDraft(baseGw),
+    [baseGw]
   );
 
   const initialActiveServerDraft =
@@ -254,8 +258,8 @@ export function PlannerHub({
     return [
       {
         id: "local-1",
-        name: copy.drafts.defaultDraftName,
-        formation: "3-4-3",
+        name: copy.drafts.scratchDraftName,
+        formation: "4-4-2",
         isActive: true,
         updatedAt: new Date().toISOString(),
         payload: defaultStarterPayload,
@@ -290,6 +294,8 @@ export function PlannerHub({
   const [addingSlotToken, setAddingSlotToken] = useState<number | null>(null);
   const [mobileMarketOpen, setMobileMarketOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [welcomeModalOpen, setWelcomeModalOpen] = useState(false);
+  const [authGateOpen, setAuthGateOpen] = useState(false);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [dossierPlayerId, setDossierPlayerId] = useState<number | null>(null);
   const [comparePlayersOpen, setComparePlayersOpen] = useState(false);
@@ -373,31 +379,50 @@ export function PlannerHub({
   const activeDraftName =
     activeDraftMeta?.name ?? copy.drafts.defaultDraftName;
 
-  // Mount hydration: guest localStorage drafts OR automatic 1st-visit linked FPL import
+  // Mount hydration: guest working draft + Welcome Onboarding Dialog + post-login sync
   useEffect(() => {
     if (initializedMountRef.current) return;
     initializedMountRef.current = true;
 
     if (!isAuthenticated) {
       const stored = readGuestLocalDrafts(baseGw);
+      let hasActiveWork = false;
       if (stored.length > 0) {
         const active = stored.find((d) => d.isActive) ?? stored[0]!;
-        setDrafts(stored);
+        setDrafts([active]);
         setActiveDraftId(active.id);
         setPayload(active.payload);
         setActiveGw(Math.max(baseGw, active.payload.baseGw));
-      } else {
-        writeGuestLocalDrafts(drafts);
+        hasActiveWork =
+          active.payload.initialSquad.length > 0 ||
+          Object.keys(active.payload.decisions).length > 0;
+      }
+
+      try {
+        const seenSession = window.sessionStorage.getItem(
+          GUEST_WELCOME_SESSION_KEY
+        );
+        if (!seenSession && !hasActiveWork) {
+          window.sessionStorage.setItem(GUEST_WELCOME_SESSION_KEY, "1");
+          setWelcomeModalOpen(true);
+        }
+      } catch {
+        setWelcomeModalOpen(true);
       }
       return;
     }
 
-    // Signed-in user: migrate any guest localStorage drafts once
+    // Signed-in user: migrate any guest localStorage working squad immediately after sign-in!
     const guestLeftovers = readGuestLocalDrafts(baseGw);
-    if (guestLeftovers.length > 0 && initialServerDrafts.length === 0) {
+    const nonEmptyGuest = guestLeftovers.filter(
+      (g) =>
+        g.payload.initialSquad.length > 0 ||
+        Object.keys(g.payload.decisions).length > 0
+    );
+    if (nonEmptyGuest.length > 0 && initialServerDrafts.length === 0) {
       void (async () => {
         const res = await syncGuestDraftsAction(
-          guestLeftovers.map((g) => ({
+          nonEmptyGuest.map((g) => ({
             name: g.name,
             formation: g.formation,
             payload: g.payload,
@@ -412,6 +437,23 @@ export function PlannerHub({
           return;
         }
       })();
+      return;
+    }
+    if (guestLeftovers.length > 0) {
+      clearGuestLocalDrafts();
+    }
+
+    // First-time signed-in user without a linked FPL ID or saved drafts: show Welcome Dialog once
+    if (initialServerDrafts.length === 0 && linkedManagerId === null) {
+      try {
+        const seenUser = window.localStorage.getItem(USER_WELCOME_LOCAL_KEY);
+        if (!seenUser) {
+          window.localStorage.setItem(USER_WELCOME_LOCAL_KEY, "1");
+          setWelcomeModalOpen(true);
+        }
+      } catch {
+        setWelcomeModalOpen(true);
+      }
       return;
     }
 
@@ -468,7 +510,6 @@ export function PlannerHub({
   }, [
     isAuthenticated,
     baseGw,
-    drafts,
     initialServerDrafts.length,
     linkedManagerId,
     initialLinkedSeedPayload,
@@ -477,6 +518,22 @@ export function PlannerHub({
     copy.drafts.defaultDraftName,
     gwState.formationLabel,
   ]);
+
+  // Snapshot guest working draft and open Sign-In Required Dialog
+  const triggerGuestAuthGate = useCallback(() => {
+    const snapshot: SavedPlannerDraftDto[] = [
+      {
+        id: activeDraftId ?? "local-1",
+        name: activeDraftName,
+        formation: gwState.formationLabel,
+        isActive: true,
+        updatedAt: new Date().toISOString(),
+        payload,
+      },
+    ];
+    writeGuestLocalDrafts(snapshot);
+    setAuthGateOpen(true);
+  }, [activeDraftId, activeDraftName, gwState.formationLabel, payload]);
 
   // Persist payload mutations to local draft state (and debounced cloud save for signed-in users)
   const commitPayload = useCallback(
@@ -544,15 +601,10 @@ export function PlannerHub({
     };
   }, []);
 
-  // ── Draft Management Handlers ─────────────────────────────────────────────
+  // ── Draft Management Handlers (Auth-Gated for Guests) ─────────────────────
   const handleSaveCurrentDraft = async () => {
     if (!isAuthenticated) {
-      setIsDirty(false);
-      writeGuestLocalDrafts(drafts);
-      toastSuccess(
-        "planner-local-save",
-        format(copy.drafts.savedToast, { name: activeDraftName })
-      );
+      triggerGuestAuthGate();
       return;
     }
 
@@ -593,27 +645,7 @@ export function PlannerHub({
 
   const handleSaveAsNewDraft = async (name: string) => {
     if (!isAuthenticated) {
-      const nextId = `local-${Date.now()}`;
-      const newEntry: SavedPlannerDraftDto = {
-        id: nextId,
-        name,
-        formation: gwState.formationLabel,
-        isActive: true,
-        updatedAt: new Date().toISOString(),
-        payload,
-      };
-      const nextList = [
-        newEntry,
-        ...drafts.map((d) => ({ ...d, isActive: false })),
-      ];
-      setDrafts(nextList);
-      setActiveDraftId(nextId);
-      setIsDirty(false);
-      writeGuestLocalDrafts(nextList);
-      toastSuccess(
-        "planner-new-local",
-        format(copy.drafts.savedToast, { name })
-      );
+      triggerGuestAuthGate();
       return;
     }
 
@@ -649,9 +681,6 @@ export function PlannerHub({
     setIsDirty(false);
 
     if (!isAuthenticated) {
-      const updated = drafts.map((d) => ({ ...d, isActive: d.id === id }));
-      setDrafts(updated);
-      writeGuestLocalDrafts(updated);
       return;
     }
 
@@ -662,10 +691,13 @@ export function PlannerHub({
   };
 
   const handleRenameDraft = async (id: string, name: string) => {
-    if (!isAuthenticated || id.startsWith("local-")) {
+    if (!isAuthenticated) {
+      triggerGuestAuthGate();
+      return;
+    }
+    if (id.startsWith("local-")) {
       const updated = drafts.map((d) => (d.id === id ? { ...d, name } : d));
       setDrafts(updated);
-      writeGuestLocalDrafts(updated);
       return;
     }
     const res = await renamePlannerDraftAction(id, name);
@@ -674,28 +706,26 @@ export function PlannerHub({
   };
 
   const handleDuplicateDraft = async (id: string) => {
+    if (!isAuthenticated) {
+      triggerGuestAuthGate();
+      return;
+    }
     const src = drafts.find((d) => d.id === id);
     if (!src) return;
 
-    if (!isAuthenticated || id.startsWith("local-")) {
-      const nextId = `local-${Date.now()}`;
-      const dupName = format(copy.drafts.copySuffix, { name: src.name });
-      const entry: SavedPlannerDraftDto = {
-        id: nextId,
-        name: dupName,
+    if (id.startsWith("local-")) {
+      const saved = await savePlannerDraftAction({
+        id: null,
+        name: format(copy.drafts.copySuffix, { name: src.name }),
         formation: src.formation,
-        isActive: true,
-        updatedAt: new Date().toISOString(),
         payload: structuredClone(src.payload),
-      };
-      const updated = [
-        entry,
-        ...drafts.map((d) => ({ ...d, isActive: false })),
-      ];
-      setDrafts(updated);
-      setActiveDraftId(nextId);
-      setPayload(entry.payload);
-      writeGuestLocalDrafts(updated);
+        makeActive: true,
+      });
+      if (saved.ok) {
+        setDrafts(saved.drafts);
+        setActiveDraftId(saved.draft.id);
+        setPayload(saved.draft.payload);
+      }
       return;
     }
 
@@ -710,22 +740,11 @@ export function PlannerHub({
   };
 
   const handleDeleteDraft = async (id: string) => {
-    if (drafts.length <= 1) return;
-
-    if (!isAuthenticated || id.startsWith("local-")) {
-      const remaining = drafts.filter((d) => d.id !== id);
-      const nextActive = remaining[0]!;
-      const normalized = remaining.map((d, idx) => ({
-        ...d,
-        isActive: idx === 0,
-      }));
-      setDrafts(normalized);
-      setActiveDraftId(nextActive.id);
-      setPayload(nextActive.payload);
-      writeGuestLocalDrafts(normalized);
-      toastSuccess("planner-del-local", copy.drafts.deletedToast);
+    if (!isAuthenticated) {
+      triggerGuestAuthGate();
       return;
     }
+    if (drafts.length <= 1) return;
 
     const res = await deletePlannerDraftAction(id);
     if (!res.ok) {
@@ -745,26 +764,23 @@ export function PlannerHub({
     const empty = buildEmptyScratchDraft(baseGw);
     setReplacingPlayerId(null);
     setAddingPosId(null);
+    setAddingSlotToken(null);
     setActiveGw(baseGw);
 
     if (!isAuthenticated) {
-      const nextId = `local-${Date.now()}`;
       const entry: SavedPlannerDraftDto = {
-        id: nextId,
+        id: "local-1",
         name: copy.drafts.scratchDraftName,
         formation: "4-4-2",
         isActive: true,
         updatedAt: new Date().toISOString(),
         payload: empty,
       };
-      const updated = [
-        entry,
-        ...drafts.map((d) => ({ ...d, isActive: false })),
-      ];
-      setDrafts(updated);
-      setActiveDraftId(nextId);
+      setDrafts([entry]);
+      setActiveDraftId("local-1");
       setPayload(empty);
-      writeGuestLocalDrafts(updated);
+      setIsDirty(true);
+      writeGuestLocalDrafts([entry]);
       return;
     }
 
@@ -823,26 +839,23 @@ export function PlannerHub({
 
     setReplacingPlayerId(null);
     setAddingPosId(null);
+    setAddingSlotToken(null);
     setActiveGw(importedPayload.baseGw);
 
     if (!isAuthenticated) {
-      const nextId = `local-${Date.now()}`;
       const entry: SavedPlannerDraftDto = {
-        id: nextId,
+        id: "local-1",
         name: planName,
         formation: "3-4-3",
         isActive: true,
         updatedAt: new Date().toISOString(),
         payload: importedPayload,
       };
-      const updated = [
-        entry,
-        ...drafts.map((d) => ({ ...d, isActive: false })),
-      ];
-      setDrafts(updated);
-      setActiveDraftId(nextId);
+      setDrafts([entry]);
+      setActiveDraftId("local-1");
       setPayload(importedPayload);
-      writeGuestLocalDrafts(updated);
+      setIsDirty(true);
+      writeGuestLocalDrafts([entry]);
       return;
     }
 
@@ -1401,16 +1414,26 @@ export function PlannerHub({
   );
 
   return (
-    <div className="pb-8">
+    <div className="planner-scope pb-8">
       {/* 1. Balanced Broadcast Arena Header (2-row Mobile with full Drafts + Compare / 1-row Desktop) */}
       <section className="bg-hero-arena border-b border-white/10 text-white">
         <Container className="py-2.5 md:py-3.5">
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                 <h1 className="font-heading text-xl font-extrabold tracking-tight text-white sm:text-2xl">
                   {copy.title}
                 </h1>
+
+                <button
+                  type="button"
+                  title={copy.actions.guideTriggerAria}
+                  aria-label={copy.actions.guideTriggerAria}
+                  onClick={() => setWelcomeModalOpen(true)}
+                  className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/8 text-white/80 transition-colors hover:bg-white/16 hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
+                >
+                  <HelpCircle aria-hidden="true" className="size-3.5" />
+                </button>
 
                 {payload.origin === "linked" && payload.sourceTeamName ? (
                   <span className="hidden max-w-44 truncate rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-bold text-white/90 sm:inline-block">
@@ -1477,7 +1500,14 @@ export function PlannerHub({
                 onRenameDraft={handleRenameDraft}
                 onDuplicateDraft={handleDuplicateDraft}
                 onDeleteDraft={handleDeleteDraft}
-                onOpenCompare={() => setCompareModalOpen(true)}
+                onRequireAuth={triggerGuestAuthGate}
+                onOpenCompare={() => {
+                  if (!isAuthenticated) {
+                    triggerGuestAuthGate();
+                    return;
+                  }
+                  setCompareModalOpen(true);
+                }}
               />
 
               {/* Desktop Sync + New Plan (+) + Save Image CTAs (`lg+`) */}
@@ -1528,8 +1558,7 @@ export function PlannerHub({
         {/* Compact Dismissible Guest FPL ID Strip */}
         {!dismissedWelcome &&
         linkedManagerId === null &&
-        payload.origin === "scratch" &&
-        payload.initialSquad.length === 15 ? (
+        payload.origin === "scratch" ? (
           <div className="bg-replacement-banner flex items-center justify-between gap-2 rounded-xl border border-white/12 px-3 py-2 text-white">
             <p className="min-w-0 truncate font-sans text-xs font-bold text-white">
               {copy.welcomeBar.guestTitle}
@@ -1584,14 +1613,12 @@ export function PlannerHub({
           gameweeks={dataset.gameweeks}
           horizonMap={horizonMap}
           gwState={gwState}
-          hasGwChanges={hasGwChanges}
           hasAnyChanges={hasAnyChanges}
           currentFtOverride={payload.ftOverride}
           currentBankOverride={payload.bankOverride}
           autoFt={payload.initialFreeTransfers}
           autoBank={payload.initialBank}
           onSelectGw={setActiveGw}
-          onResetGw={handleClearGwMoves}
           onResetAll={handleResetAllPlan}
           onApplyBalanceOverride={handleApplyBalanceOverride}
         />
@@ -1612,10 +1639,12 @@ export function PlannerHub({
               locale={locale}
               gwState={gwState}
               chipRadar={chipRadar}
+              hasGwChanges={hasGwChanges}
               replacingPlayerId={replacingPlayerId}
               onToggleChip={handleToggleChip}
               onJumpToGw={setActiveGw}
               onAutoPickXi={handleAutoPickXi}
+              onResetGw={handleClearGwMoves}
               onStartReplacePlayer={handleStartReplacePlayer}
               onAddEmptyPosition={handleAddEmptyPosition}
               onRemovePlayerToEmpty={handleRemovePlayerToEmpty}
@@ -1639,7 +1668,7 @@ export function PlannerHub({
             />
           </div>
 
-          {/* End Column (5 cols Desktop Sticky): Searchable Market + Smart Upgrades + 5-GW Matrix */}
+          {/* End Column (5 cols Desktop Sticky): Searchable Market + Smart Upgrades */}
           <aside className="hidden lg:sticky lg:top-20 lg:col-span-5 lg:block">
             <PlannerMarketDock
               locale={locale}
@@ -1663,7 +1692,7 @@ export function PlannerHub({
         </div>
       </Container>
 
-      {/* Mobile Transfer Market & Smart Upgrades 90dvh Bottom Sheet (`< lg`) */}
+      {/* Mobile Transfer Market & Upgrades 90dvh Bottom Sheet (`< lg`) */}
       <Dialog open={mobileMarketOpen} onOpenChange={setMobileMarketOpen}>
         <DialogContent
           showCloseButton={false}
@@ -1710,6 +1739,28 @@ export function PlannerHub({
           />
         </DialogContent>
       </Dialog>
+
+      {/* Interactive First-Visit / Guest Welcome Onboarding Dialog */}
+      <PlannerOnboardingDialog
+        open={welcomeModalOpen}
+        onOpenChange={setWelcomeModalOpen}
+        locale={locale}
+        baseGw={baseGw}
+        isAuthenticated={isAuthenticated}
+        onImported={handleImportedSquad}
+        onStartEmpty={() => {
+          if (payload.initialSquad.length > 0) {
+            void handleBuildEmptyScratch();
+          }
+        }}
+      />
+
+      {/* Sign-In Required Dialog for Guest Draft Saving */}
+      <PlannerAuthGateDialog
+        open={authGateOpen}
+        onOpenChange={setAuthGateOpen}
+        locale={locale}
+      />
 
       {/* Import Any Public FPL ID Dialog */}
       <ImportPlannerTeamDialog

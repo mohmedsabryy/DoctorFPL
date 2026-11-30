@@ -11,6 +11,7 @@ import {
   Info,
   Plus,
   Radar,
+  RotateCcw,
   Sparkles,
   UserPlus,
   Wand2,
@@ -523,7 +524,7 @@ function PlannerPlayerCard({
               ) : lens === "next3" ? (
                 <div
                   dir="ltr"
-                  className="grid h-full grid-cols-3 gap-px border-t border-slate-200 bg-slate-200"
+                  className="grid h-full grid-rows-3 gap-px border-t border-slate-200 bg-slate-200"
                 >
                   {[0, 1, 2].map((idx) => {
                     const fx = node.next3Fixtures[idx];
@@ -531,7 +532,7 @@ function PlannerPlayerCard({
                       return (
                         <span
                           key={idx}
-                          className="flex items-center justify-center bg-slate-100 font-heading text-[length:var(--text-pitch-next3)] leading-none font-bold text-slate-500"
+                          className="flex items-center justify-center bg-slate-100 font-heading text-[length:var(--text-planner-next3-row)] leading-none font-bold text-slate-500"
                         >
                           —
                         </span>
@@ -542,16 +543,11 @@ function PlannerPlayerCard({
                       <span
                         key={fx.fixtureId}
                         className={cn(
-                          "flex flex-col items-center justify-center gap-px font-heading leading-none uppercase",
+                          "flex items-center justify-center px-0.5 font-heading text-[length:var(--text-planner-next3-row)] leading-none font-extrabold whitespace-nowrap uppercase",
                           FDR_PILL_CLASSES[fx.difficulty] ?? "bg-fdr-3 text-navy"
                         )}
                       >
-                        <span className="text-[length:var(--text-pitch-next3)] font-extrabold tracking-tight">
-                          {fx.opponentShort.toUpperCase()}
-                        </span>
-                        <span className="text-[length:var(--text-planner-fdr-venue)] font-bold opacity-90">
-                          ({venueLetter})
-                        </span>
+                        {fx.opponentShort.toUpperCase()} ({venueLetter})
                       </span>
                     );
                   })}
@@ -767,10 +763,12 @@ export function PlannerPitch({
   locale,
   gwState,
   chipRadar,
+  hasGwChanges,
   replacingPlayerId,
   onToggleChip,
   onJumpToGw,
   onAutoPickXi,
+  onResetGw,
   onStartReplacePlayer,
   onAddEmptyPosition,
   onRemovePlayerToEmpty,
@@ -785,10 +783,12 @@ export function PlannerPitch({
   locale: Locale;
   gwState: ResolvedPlannerGwState;
   chipRadar: ChipRadarRecommendation;
+  hasGwChanges: boolean;
   replacingPlayerId: number | null;
   onToggleChip: (code: FplChipCode) => void;
   onJumpToGw: (gw: number) => void;
   onAutoPickXi: () => void;
+  onResetGw: () => void;
   onStartReplacePlayer: (playerId: number) => void;
   onAddEmptyPosition: (posId: FplPositionId, slotToken: number) => void;
   onRemovePlayerToEmpty: (playerId: number) => void;
@@ -948,8 +948,8 @@ export function PlannerPitch({
 
   return (
     <div className="space-y-2">
-      {/* Top 4 Labeled Quick Action Buttons ABOVE the Pitch (Icon + Micro Label) */}
-      <div className="grid grid-cols-4 gap-1.5">
+      {/* Top 4 Labeled Quick Action Buttons ABOVE the Pitch (Unclipped Icon + Label) */}
+      <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
         <button
           type="button"
           disabled={!gwState.isCompleteSquad}
@@ -957,10 +957,13 @@ export function PlannerPitch({
             setSelected(null);
             onAutoPickXi();
           }}
-          className="planner-hud-shell flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:gap-1.5 sm:px-2.5"
+          className="planner-hud-shell flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:gap-1.5 sm:px-2.5"
         >
-          <Wand2 aria-hidden="true" className="size-3.5 shrink-0 text-pitch-strong" />
-          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
+          <Wand2
+            aria-hidden="true"
+            className="size-3 shrink-0 text-pitch-strong sm:size-3.5"
+          />
+          <span className="whitespace-nowrap text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
             {plannerCopy.actions.quickBestXi}
           </span>
         </button>
@@ -970,7 +973,7 @@ export function PlannerPitch({
           aria-expanded={showRadar}
           onClick={() => setShowRadar((prev) => !prev)}
           className={cn(
-            "flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5",
+            "flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border px-1 py-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5",
             showRadar
               ? "border-navy bg-navy text-pitch"
               : "planner-hud-shell text-navy hover:bg-muted/60"
@@ -979,11 +982,11 @@ export function PlannerPitch({
           <Radar
             aria-hidden="true"
             className={cn(
-              "size-3.5 shrink-0",
+              "size-3 shrink-0 sm:size-3.5",
               showRadar ? "text-pitch" : "text-sky-strong"
             )}
           />
-          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
+          <span className="whitespace-nowrap text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
             {plannerCopy.actions.quickChipRadar}
           </span>
         </button>
@@ -994,10 +997,13 @@ export function PlannerPitch({
             setSelected(null);
             onOpenMobileMarket();
           }}
-          className="planner-hud-shell flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
+          className="planner-hud-shell flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
         >
-          <UserPlus aria-hidden="true" className="size-3.5 shrink-0 text-navy" />
-          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
+          <UserPlus
+            aria-hidden="true"
+            className="size-3 shrink-0 text-navy sm:size-3.5"
+          />
+          <span className="whitespace-nowrap text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
             {plannerCopy.actions.quickPlayers}
           </span>
         </button>
@@ -1008,10 +1014,10 @@ export function PlannerPitch({
             setSelected(null);
             onOpenSmartUpgrades();
           }}
-          className="flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border border-pitch-strong/30 bg-pitch-soft px-1.5 py-1.5 text-pitch-strong transition-colors hover:bg-pitch-soft/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
+          className="flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border border-pitch-strong/30 bg-pitch-soft px-1 py-1.5 text-pitch-strong transition-colors hover:bg-pitch-soft/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
         >
-          <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
+          <Sparkles aria-hidden="true" className="size-3 shrink-0 sm:size-3.5" />
+          <span className="whitespace-nowrap text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
             {plannerCopy.actions.quickUpgrades}
           </span>
         </button>
@@ -1175,7 +1181,7 @@ export function PlannerPitch({
                     </span>
                     <span
                       className={cn(
-                        "mt-0.5 block truncate text-chip-gw font-bold leading-none",
+                        "mt-1 block truncate text-[length:var(--text-planner-chip-sub)] font-bold leading-none",
                         isActive
                           ? "text-pitch"
                           : info.status === "used_official" ||
@@ -1193,14 +1199,46 @@ export function PlannerPitch({
           </div>
         </div>
 
-        {/* 2. Clean 1-Row Formation & Card Lens Bar */}
-        <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-navy-deep px-2.5 py-1.5 text-white sm:px-3.5">
-          <span
-            dir="ltr"
-            className="rounded-lg border border-white/15 bg-navy-light px-2.5 py-1 font-heading text-xs font-extrabold text-sky-bright"
-          >
-            {gwState.formationLabel}
-          </span>
+        {/* 2. Clean 1-Row Formation + Reset GW Action + Card Lens Bar */}
+        <div className="flex items-center justify-between gap-1.5 border-b border-white/10 bg-navy-deep px-2.5 py-1.5 text-white sm:px-3.5">
+          <div className="flex items-center gap-1.5">
+            <span
+              dir="ltr"
+              className="rounded-lg border border-white/15 bg-navy-light px-2 py-1 font-heading text-xs font-extrabold text-sky-bright sm:px-2.5"
+            >
+              {gwState.formationLabel}
+            </span>
+
+            <button
+              type="button"
+              disabled={!hasGwChanges}
+              title={format(plannerCopy.actions.resetGw, {
+                gw: gwState.gameweekId,
+              })}
+              aria-label={format(plannerCopy.actions.resetGw, {
+                gw: gwState.gameweekId,
+              })}
+              onClick={() => {
+                setSelected(null);
+                onResetGw();
+              }}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-chip-gw font-extrabold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none disabled:cursor-not-allowed",
+                hasGwChanges
+                  ? "border-danger/55 bg-danger/20 text-white hover:bg-danger/30"
+                  : "border-white/12 bg-white/5 text-white/40"
+              )}
+            >
+              <RotateCcw
+                aria-hidden="true"
+                className={cn(
+                  "size-3 shrink-0",
+                  hasGwChanges ? "text-gold" : "text-white/40"
+                )}
+              />
+              <span>{plannerCopy.actions.resetGwShort}</span>
+            </button>
+          </div>
 
           <div className="inline-flex shrink-0 rounded-xl border border-white/15 bg-navy p-0.5">
             {(

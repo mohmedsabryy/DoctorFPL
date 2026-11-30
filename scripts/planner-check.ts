@@ -32,6 +32,7 @@ function check(name: string, ok: boolean, detail = ""): void {
 async function main(): Promise<void> {
   const {
     buildDefaultStarterDraft,
+    buildEmptyScratchDraft,
     calculateSellingPrice,
     computeChipWindowRadar,
     reconstructFreeTransfersFromHistory,
@@ -409,6 +410,20 @@ async function main(): Promise<void> {
       half2Radar.tips.length === 4 &&
       distinctHalf2Gws.size === 4 &&
       half2Radar.tips.every((t) => t.gameweekId >= 20)
+  );
+
+  const emptyScratch = buildEmptyScratchDraft(testBaseGw);
+  const emptySim = simulatePlannerHorizon(emptyScratch, dataset).get(
+    testBaseGw
+  )!;
+  check(
+    "Empty scratch default starts with 0/15 players, 11 pitch + 4 bench empty slots, and £100.0m bank",
+    emptySim.squad.length === 0 &&
+      emptySim.starterSlots.length === 11 &&
+      emptySim.starterSlots.every((s) => s.kind === "empty") &&
+      emptySim.benchSlots.length === 4 &&
+      emptySim.benchSlots.every((s) => s.kind === "empty") &&
+      emptySim.bankTenths === 1000
   );
 
   if (failures > 0) {

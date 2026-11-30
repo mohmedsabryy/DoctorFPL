@@ -6,7 +6,6 @@ import { Popover as PopoverPrimitive } from "radix-ui";
 import {
   ChevronLeft,
   ChevronRight,
-  RotateCcw,
   SlidersHorizontal,
 } from "lucide-react";
 import { LocalTime } from "@/components/local-time";
@@ -45,14 +44,12 @@ export function PlannerTimelineHud({
   gameweeks,
   horizonMap,
   gwState,
-  hasGwChanges,
   hasAnyChanges,
   currentFtOverride,
   currentBankOverride,
   autoFt,
   autoBank,
   onSelectGw,
-  onResetGw,
   onResetAll,
   onApplyBalanceOverride,
 }: {
@@ -62,14 +59,12 @@ export function PlannerTimelineHud({
   gameweeks: ReadonlyArray<PlannerGameweekDto>;
   horizonMap: ReadonlyMap<number, ResolvedPlannerGwState>;
   gwState: ResolvedPlannerGwState;
-  hasGwChanges: boolean;
   hasAnyChanges: boolean;
   currentFtOverride: number | null;
   currentBankOverride: number | null;
   autoFt: number;
   autoBank: number;
   onSelectGw: (gw: number) => void;
-  onResetGw: () => void;
   onResetAll: () => void;
   onApplyBalanceOverride: (ft: number | null, bankTenths: number | null) => void;
 }) {
@@ -127,15 +122,15 @@ export function PlannerTimelineHud({
 
   return (
     <section className="planner-hud-shell overflow-hidden rounded-2xl">
-      {/* Row 1: Chronological Multi-GW Pill Timeline + Deadline & Reset Actions */}
+      {/* Row 1: Chronological Multi-GW Pill Timeline + Deadline & Reset Plan Action */}
       <div className="border-b border-border/80 bg-slate-50/80 px-2.5 py-2 sm:px-4">
-        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="inline-flex shrink-0 items-center rounded-md bg-navy px-2 py-0.5 font-heading font-extrabold text-pitch">
+        <div className="mb-1.5 flex items-center justify-between gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5 text-xs">
+            <span className="inline-flex shrink-0 items-center rounded-md bg-navy px-2 py-0.5 font-heading text-[length:var(--text-planner-pill-top)] font-extrabold text-pitch">
               {format(copy.timeline.gwFull, { gw: activeGw })}
             </span>
             {activeGwMeta ? (
-              <span className="whitespace-nowrap font-medium text-muted-foreground">
+              <span className="truncate font-medium text-muted-foreground">
                 <span className="hidden sm:inline">
                   {format(copy.deadlinePrefix, { time: "" })}
                 </span>
@@ -143,38 +138,21 @@ export function PlannerTimelineHud({
                   iso={activeGwMeta.deadlineTime}
                   locale={locale}
                   variant="fixtureKickoff"
-                  className="font-bold text-navy"
+                  className="text-[length:var(--text-planner-pill-top)] font-bold text-navy sm:text-xs"
                 />
               </span>
             ) : null}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
-            {hasGwChanges ? (
-              <button
-                type="button"
-                title={format(copy.actions.resetGw, { gw: activeGw })}
-                aria-label={format(copy.actions.resetGw, { gw: activeGw })}
-                onClick={onResetGw}
-                className="inline-flex size-7 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border bg-card text-chip-name font-bold text-navy transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:w-auto sm:px-2"
-              >
-                <RotateCcw aria-hidden="true" className="size-3.5 text-danger" />
-                <span className="hidden sm:inline">
-                  {format(copy.actions.resetGw, { gw: activeGw })}
-                </span>
-              </button>
-            ) : null}
-
-            {hasAnyChanges ? (
-              <button
-                type="button"
-                onClick={onResetAll}
-                className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-card px-2 text-chip-gw font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-              >
-                <span>{copy.actions.resetPlan}</span>
-              </button>
-            ) : null}
-          </div>
+          {hasAnyChanges ? (
+            <button
+              type="button"
+              onClick={onResetAll}
+              className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-lg border border-border bg-card px-2 text-chip-gw font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              <span>{copy.actions.resetPlan}</span>
+            </button>
+          ) : null}
         </div>
 
         <div className="flex items-center gap-1">
@@ -235,13 +213,13 @@ export function PlannerTimelineHud({
                     aria-pressed={isSelected}
                     onClick={() => onSelectGw(gw.id)}
                     className={cn(
-                      "relative flex min-h-10 w-auto min-w-[var(--planner-gw-pill-min-w)] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-3 py-1.5 transition-all focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none",
+                      "relative flex min-h-11 w-auto min-w-[var(--planner-gw-pill-min-w)] shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-3 py-1.5 transition-all focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none",
                       isSelected
                         ? "fdr-pill-active-pitch border-navy"
                         : "border-border bg-card text-navy hover:border-navy/35 hover:bg-muted/50"
                     )}
                   >
-                    <span className="flex items-center gap-1 font-heading text-xs font-extrabold leading-none whitespace-nowrap">
+                    <span className="flex items-center gap-1 font-heading text-[length:var(--text-planner-pill-top)] font-extrabold leading-none whitespace-nowrap">
                       <span>{format(copy.timeline.gwShort, { gw: gw.id })}</span>
                       {chip ? (
                         <Image
@@ -256,7 +234,7 @@ export function PlannerTimelineHud({
 
                     <span
                       className={cn(
-                        "whitespace-nowrap text-[length:var(--text-gw-sub)] font-bold leading-none tabular-nums sm:text-chip-gw",
+                        "whitespace-nowrap text-[length:var(--text-planner-pill-sub)] font-bold leading-none tabular-nums",
                         hit > 0
                           ? isSelected
                             ? "text-gold"
@@ -310,9 +288,9 @@ export function PlannerTimelineHud({
       {/* Row 2: Compact Single-Row 4-Column Scoreboard (`1x4` on Mobile & Desktop) */}
       <dl className="grid grid-cols-4 gap-px bg-border">
         {/* Metric 1: Free Transfers + 1-Click Balance Override */}
-        <div className="flex flex-col justify-between bg-card px-2 py-2 sm:px-3.5 sm:py-2.5">
+        <div className="flex flex-col justify-between bg-card px-1.5 py-2 sm:px-3.5 sm:py-2.5">
           <div className="flex items-center justify-between gap-0.5">
-            <dt className="truncate text-chip-gw font-bold text-muted-foreground sm:text-xs">
+            <dt className="truncate text-[length:var(--text-planner-hud-label)] font-bold text-muted-foreground sm:text-xs">
               {copy.hud.freeTransfers}
             </dt>
 
@@ -427,8 +405,8 @@ export function PlannerTimelineHud({
         </div>
 
         {/* Metric 2: Transfers & Hits */}
-        <div className="flex flex-col justify-between bg-card px-2 py-2 sm:px-3.5 sm:py-2.5">
-          <dt className="truncate text-chip-gw font-bold text-muted-foreground sm:text-xs">
+        <div className="flex flex-col justify-between bg-card px-1.5 py-2 sm:px-3.5 sm:py-2.5">
+          <dt className="truncate text-[length:var(--text-planner-hud-label)] font-bold text-muted-foreground sm:text-xs">
             {copy.hud.transfersHits}
           </dt>
           <dd
@@ -463,8 +441,8 @@ export function PlannerTimelineHud({
         </div>
 
         {/* Metric 3: Bank & Selling Value */}
-        <div className="flex flex-col justify-between bg-card px-2 py-2 sm:px-3.5 sm:py-2.5">
-          <dt className="truncate text-chip-gw font-bold text-muted-foreground sm:text-xs">
+        <div className="flex flex-col justify-between bg-card px-1.5 py-2 sm:px-3.5 sm:py-2.5">
+          <dt className="truncate text-[length:var(--text-planner-hud-label)] font-bold text-muted-foreground sm:text-xs">
             {copy.hud.bank}
           </dt>
           <dd
@@ -491,8 +469,8 @@ export function PlannerTimelineHud({
         </div>
 
         {/* Metric 4: Projected GW xPts */}
-        <div className="flex flex-col justify-between bg-card px-2 py-2 sm:px-3.5 sm:py-2.5">
-          <dt className="truncate text-chip-gw font-bold text-muted-foreground sm:text-xs">
+        <div className="flex flex-col justify-between bg-card px-1.5 py-2 sm:px-3.5 sm:py-2.5">
+          <dt className="whitespace-nowrap text-[length:var(--text-planner-hud-label)] font-bold text-muted-foreground sm:text-xs">
             {format(copy.hud.projectedXpts, { gw: activeGw })}
           </dt>
           <dd

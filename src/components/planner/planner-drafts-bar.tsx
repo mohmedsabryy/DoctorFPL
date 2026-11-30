@@ -54,6 +54,7 @@ export function PlannerDraftsBar({
   onDuplicateDraft,
   onDeleteDraft,
   onOpenCompare,
+  onRequireAuth,
 }: {
   locale: Locale;
   isAuthenticated: boolean;
@@ -69,6 +70,7 @@ export function PlannerDraftsBar({
   onDuplicateDraft: (id: string) => void;
   onDeleteDraft: (id: string) => void;
   onOpenCompare: () => void;
+  onRequireAuth?: () => void;
 }) {
   const dictionary = getDictionary(locale);
   const copy = dictionary.planner;
@@ -77,11 +79,19 @@ export function PlannerDraftsBar({
   const [nameInput, setNameInput] = useState("");
 
   function openNewModal() {
+    if (!isAuthenticated && onRequireAuth) {
+      onRequireAuth();
+      return;
+    }
     setNameInput("");
     setNameModal({ kind: "new_current" });
   }
 
   function openRenameModal(id: string, currentName: string) {
+    if (!isAuthenticated && onRequireAuth) {
+      onRequireAuth();
+      return;
+    }
     setNameInput(currentName);
     setNameModal({ kind: "rename", draftId: id, initialName: currentName });
   }
@@ -220,41 +230,41 @@ export function PlannerDraftsBar({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Save / Saved Action Icon Button (icon-only on mobile, text on xl+) */}
+        {/* Save / Saved Action Button (Guests always see Save -> Auth Gate) */}
         <button
           type="button"
           disabled={saving}
           title={
             saving
               ? copy.actions.savingBadge
-              : isDirty || !activeDraftId
+              : !isAuthenticated || isDirty || !activeDraftId
                 ? copy.actions.saveDraft
                 : copy.actions.savedBadge
           }
           aria-label={
             saving
               ? copy.actions.savingBadge
-              : isDirty || !activeDraftId
+              : !isAuthenticated || isDirty || !activeDraftId
                 ? copy.actions.saveDraft
                 : copy.actions.savedBadge
           }
           onClick={onSaveCurrent}
           className={cn(
-            "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition-all focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none xl:w-auto xl:px-3",
-            isDirty || !activeDraftId
+            "inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-extrabold transition-all focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none sm:px-3",
+            !isAuthenticated || isDirty || !activeDraftId
               ? "bg-pitch text-navy-deep shadow-xs hover:bg-pitch-hover"
               : "border border-white/20 bg-white/10 text-white/90 hover:bg-white/15"
           )}
         >
-          {isDirty || !activeDraftId ? (
+          {!isAuthenticated || isDirty || !activeDraftId ? (
             <Save aria-hidden="true" className="size-4 shrink-0" />
           ) : (
             <Check aria-hidden="true" className="size-4 shrink-0 text-pitch" />
           )}
-          <span className="hidden xl:inline">
+          <span className="whitespace-nowrap">
             {saving
               ? copy.actions.savingBadge
-              : isDirty || !activeDraftId
+              : !isAuthenticated || isDirty || !activeDraftId
                 ? copy.actions.saveDraft
                 : copy.actions.savedBadge}
           </span>
