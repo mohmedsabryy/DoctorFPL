@@ -72,12 +72,21 @@ function loadSingleImage(
 }
 
 async function loadPlayerCutout(code: number): Promise<HTMLImageElement | null> {
-  const url = getPlayerImage(code, 110);
-  if (!url) return null;
-  const proxied = `/_next/image?url=${encodeURIComponent(url)}&w=256&q=95`;
-  const viaProxy = await loadSingleImage(proxied, false);
-  if (viaProxy) return viaProxy;
-  return loadSingleImage(url, true);
+  const hdUrl = getPlayerImage(code, 500);
+  if (hdUrl) {
+    const proxiedHd = `/_next/image?url=${encodeURIComponent(hdUrl)}&w=384&q=95`;
+    const viaHdProxy = await loadSingleImage(proxiedHd, false);
+    if (viaHdProxy) return viaHdProxy;
+    const directHd = await loadSingleImage(hdUrl, true);
+    if (directHd) return directHd;
+  }
+
+  const fallbackUrl = getPlayerImage(code, 110);
+  if (!fallbackUrl) return null;
+  const proxiedFallback = `/_next/image?url=${encodeURIComponent(fallbackUrl)}&w=256&q=95`;
+  const viaFallbackProxy = await loadSingleImage(proxiedFallback, false);
+  if (viaFallbackProxy) return viaFallbackProxy;
+  return loadSingleImage(fallbackUrl, true);
 }
 
 async function loadClubCrest(code: number): Promise<HTMLImageElement | null> {
@@ -237,6 +246,214 @@ function drawBrandLockup(
   ctx.restore();
 }
 
+function drawStudioWhiteBrandBackdrop(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  tokens: PlannerCanvasTokens
+): void {
+  const bgGrad = ctx.createLinearGradient(x, y, x, y + h);
+  bgGrad.addColorStop(0, tokens.white);
+  bgGrad.addColorStop(0.65, tokens.white);
+  bgGrad.addColorStop(1, tokens.canvas);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(x, y, w, h);
+
+  ctx.save();
+  drawRoundRect(ctx, x, y, w, h, 0);
+  ctx.clip();
+
+  // Subtle architectural blueprint grid
+  ctx.strokeStyle = tokens.navy;
+  ctx.globalAlpha = 0.035;
+  ctx.lineWidth = 1;
+  const gridStep = 44;
+  for (let gx = x; gx <= x + w; gx += gridStep) {
+    ctx.beginPath();
+    ctx.moveTo(gx, y);
+    ctx.lineTo(gx, y + h);
+    ctx.stroke();
+  }
+  for (let gy = y; gy <= y + h; gy += gridStep) {
+    ctx.beginPath();
+    ctx.moveTo(x, gy);
+    ctx.lineTo(x + w, gy);
+    ctx.stroke();
+  }
+
+  // Signature DoctorFPL stepped-zigzag Premier League ribbons across the studio floor
+  const ribbonGrad = ctx.createLinearGradient(x, y, x + w * 0.4, y + h);
+  ribbonGrad.addColorStop(0, tokens.navy);
+  ribbonGrad.addColorStop(0.5, tokens.skyBright);
+  ribbonGrad.addColorStop(1, tokens.pitch);
+  ctx.fillStyle = ribbonGrad;
+  ctx.globalAlpha = 0.052;
+
+  const ribbonOffsets = [-80, 150, 380, 610, 840];
+  for (const offset of ribbonOffsets) {
+    const rx = x + offset;
+    ctx.beginPath();
+    ctx.moveTo(rx, y);
+    ctx.lineTo(rx + 96, y);
+    ctx.lineTo(rx + 216, y + h * 0.48);
+    ctx.lineTo(rx + 162, y + h * 0.48);
+    ctx.lineTo(rx + 296, y + h);
+    ctx.lineTo(rx + 200, y + h);
+    ctx.lineTo(rx + 66, y + h * 0.48);
+    ctx.lineTo(rx + 120, y + h * 0.48);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawPitchTopGoalAndAdBoards({
+  ctx,
+  leftX,
+  rightX,
+  bottomY,
+  adBannerText,
+  tokens,
+}: {
+  ctx: CanvasRenderingContext2D;
+  leftX: number;
+  rightX: number;
+  bottomY: number;
+  adBannerText: string;
+  tokens: PlannerCanvasTokens;
+}): void {
+  const centerX = (leftX + rightX) / 2;
+  const goalW = 148;
+  const goalH = 44;
+  const goalLeft = centerX - goalW / 2;
+  const goalRight = centerX + goalW / 2;
+  const goalTop = bottomY - goalH;
+
+  const adGap = 8;
+  const adH = 38;
+  const adTop = bottomY - adH;
+
+  const drawSingleAdWing = (
+    wingX: number,
+    wingW: number,
+    side: "start" | "end"
+  ) => {
+    if (wingW <= 40) return;
+    const radii: [number, number, number, number] =
+      side === "start" ? [10, 4, 0, 0] : [4, 10, 0, 0];
+
+    ctx.save();
+    drawRoundRect(ctx, wingX, adTop, wingW, adH, radii);
+    ctx.clip();
+
+    const ledGrad = ctx.createLinearGradient(wingX, adTop, wingX + wingW, adTop);
+    ledGrad.addColorStop(0, tokens.pitch);
+    ledGrad.addColorStop(1, tokens.skyBright);
+    ctx.fillStyle = ledGrad;
+    ctx.fillRect(wingX, adTop, wingW, adH);
+
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = tokens.white;
+    ctx.fillRect(wingX, adTop, wingW, 4);
+    ctx.globalAlpha = 1;
+
+    const markH = 22;
+    const fontSize = 19;
+    ctx.font = canvasFont(800, fontSize, tokens.wordmarkFamily);
+    const textW = ctx.measureText(adBannerText).width;
+    const estMarkW = markH * (224 / 248);
+    const gap = 8;
+    const totalContentW = estMarkW + gap + textW;
+    const contentStartX = wingX + (wingW - totalContentW) / 2;
+    const midY = adTop + adH / 2;
+
+    const drawnMarkW = drawLionMark(
+      ctx,
+      contentStartX,
+      midY - markH / 2,
+      markH,
+      tokens.navyDeep,
+      tokens.navy
+    );
+
+    ctx.direction = "ltr";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.font = canvasFont(800, fontSize, tokens.wordmarkFamily);
+    ctx.fillStyle = tokens.navyDeep;
+    ctx.fillText(adBannerText, contentStartX + drawnMarkW + gap, midY + 1);
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = tokens.navy;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 1.4;
+    drawRoundRect(ctx, wingX, adTop, wingW, adH, radii);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  drawSingleAdWing(leftX, goalLeft - adGap - leftX, "start");
+  drawSingleAdWing(goalRight + adGap, rightX - (goalRight + adGap), "end");
+
+  // Center 3D Stadium Goal with Honeycomb Mesh Net
+  const innerInset = 14;
+  const backTopY = goalTop + 6;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(goalLeft + innerInset, backTopY);
+  ctx.lineTo(goalRight - innerInset, backTopY);
+  ctx.lineTo(goalRight - 2, bottomY);
+  ctx.lineTo(goalLeft + 2, bottomY);
+  ctx.closePath();
+
+  ctx.fillStyle = tokens.navyDeep;
+  ctx.globalAlpha = 0.9;
+  ctx.fill();
+  ctx.clip();
+
+  ctx.strokeStyle = tokens.white;
+  ctx.globalAlpha = 0.36;
+  ctx.lineWidth = 1;
+  const meshStep = 9;
+  for (let d = -goalH * 2; d <= goalW + goalH * 2; d += meshStep) {
+    ctx.beginPath();
+    ctx.moveTo(goalLeft + d, goalTop);
+    ctx.lineTo(goalLeft + d + goalH, bottomY);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(goalLeft + d, bottomY);
+    ctx.lineTo(goalLeft + d + goalH, goalTop);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = tokens.navyDeep;
+  ctx.globalAlpha = 0.22;
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(goalLeft + 2, bottomY);
+  ctx.lineTo(goalLeft + 2, goalTop + 12);
+  ctx.lineTo(goalLeft + innerInset, backTopY);
+  ctx.lineTo(goalRight - innerInset, backTopY);
+  ctx.lineTo(goalRight - 2, goalTop + 12);
+  ctx.lineTo(goalRight - 2, bottomY);
+  ctx.stroke();
+
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = tokens.white;
+  ctx.lineWidth = 3.2;
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawPlayerCanvasCard({
   ctx,
   node,
@@ -266,48 +483,69 @@ function drawPlayerCanvasCard({
   tokens: PlannerCanvasTokens;
   dictionary: Dictionary;
 }) {
-  const nameH = 26;
-  const oppH = 22;
-  const xptsH = 24;
+  const nameH = 28;
+  const oppH = 24;
+  const xptsH = 26;
   const totalH = photoH + nameH + oppH + xptsH;
   const x = Math.round(centerX - cardW / 2);
 
-  // Drop shadow
   ctx.save();
-  ctx.globalAlpha = 0.22;
+  ctx.globalAlpha = 0.28;
   ctx.fillStyle = tokens.navyDeep;
-  drawRoundRect(ctx, x, topY + 4, cardW, totalH, 14);
+  drawRoundRect(ctx, x, topY + 5, cardW, totalH, 16);
   ctx.fill();
   ctx.restore();
 
   ctx.save();
-  drawRoundRect(ctx, x, topY, cardW, totalH, 14);
+  drawRoundRect(ctx, x, topY, cardW, totalH, 16);
   ctx.clip();
 
-  // Frosted upper frame
+  // Studio Navy upper portrait stage clipped cleanly to `photoH`
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, topY, cardW, photoH);
+  ctx.clip();
+
   const topGrad = ctx.createLinearGradient(x, topY, x, topY + photoH);
   topGrad.addColorStop(0, tokens.navyLight);
   topGrad.addColorStop(1, tokens.navyDeep);
   ctx.fillStyle = topGrad;
   ctx.fillRect(x, topY, cardW, photoH);
 
-  // Player portrait cutout
+  const spotGrad = ctx.createRadialGradient(
+    centerX,
+    topY + photoH * 0.85,
+    6,
+    centerX,
+    topY + photoH * 0.85,
+    cardW * 0.6
+  );
+  spotGrad.addColorStop(0, tokens.skyBright);
+  spotGrad.addColorStop(1, tokens.navyDeep);
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = spotGrad;
+  ctx.fillRect(x, topY, cardW, photoH);
+  ctx.restore();
+
+  // Heroic Chest & Face Zoom on Official Studio Cutout
   if (cutout) {
     const nw = cutout.naturalWidth || 110;
     const nh = cutout.naturalHeight || 140;
-    const scale = (photoH * 1.12) / nh;
-    const dw = nw * scale;
-    const dh = nh * scale;
-    ctx.drawImage(cutout, centerX - dw / 2, topY + 4, dw, dh);
+    const zoomScale = (photoH * 1.48) / nh;
+    const dw = nw * zoomScale;
+    const dh = nh * zoomScale;
+    ctx.drawImage(cutout, centerX - dw / 2, topY + 3, dw, dh);
   }
+  ctx.restore();
 
-  // Club Crest in bottom-right of portrait
+  // Club Crest in bottom-end of portrait
   if (crest) {
-    const cSize = 22;
+    const cSize = 26;
     const cx = x + cardW - cSize - 6;
-    const cy = topY + photoH - cSize - 5;
+    const cy = topY + photoH - cSize - 6;
     ctx.fillStyle = tokens.white;
-    drawRoundRect(ctx, cx - 2, cy - 2, cSize + 4, cSize + 4, 13);
+    drawRoundRect(ctx, cx - 2.5, cy - 2.5, cSize + 5, cSize + 5, 16);
     ctx.fill();
     ctx.drawImage(crest, cx, cy, cSize, cSize);
   }
@@ -322,22 +560,22 @@ function drawPlayerCanvasCard({
           "C"
       : // i18n-exempt: universal Vice badge
         "V";
-    const bw = badgeText.length > 1 ? 34 : 24;
-    const bh = 22;
+    const bw = badgeText.length > 1 ? 38 : 26;
+    const bh = 24;
     ctx.fillStyle = isCaptain
       ? capMult === 3
         ? tokens.pitch
         : tokens.gold
       : tokens.navy;
-    drawRoundRect(ctx, x + 6, topY + 6, bw, bh, 11);
+    drawRoundRect(ctx, x + 7, topY + 7, bw, bh, 12);
     ctx.fill();
 
-    ctx.font = canvasFont(800, 13, tokens.latinSansFamily);
+    ctx.font = canvasFont(800, 14, tokens.latinSansFamily);
     ctx.fillStyle = isCaptain ? tokens.navyDeep : tokens.white;
     ctx.direction = "ltr";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(badgeText, x + 6 + bw / 2, topY + 6 + bh / 2 + 1);
+    ctx.fillText(badgeText, x + 7 + bw / 2, topY + 7 + bh / 2 + 1);
   }
 
   // Row 1: Nameplate
@@ -345,13 +583,13 @@ function drawPlayerCanvasCard({
   ctx.fillStyle = node.isFlaggedOut ? tokens.danger : tokens.white;
   ctx.fillRect(x, nameY, cardW, nameH);
 
-  ctx.font = canvasFont(800, 15, tokens.latinSansFamily);
+  ctx.font = canvasFont(800, 17, tokens.latinSansFamily);
   ctx.fillStyle = node.isFlaggedOut ? tokens.white : tokens.navy;
   ctx.direction = "ltr";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    fitText(ctx, node.player.webName, cardW - 10),
+    fitText(ctx, node.player.webName, cardW - 12),
     centerX,
     nameY + nameH / 2 + 1
   );
@@ -365,10 +603,10 @@ function drawPlayerCanvasCard({
   if (!primaryFx) {
     ctx.fillStyle = tokens.slate200;
     ctx.fillRect(x, oppY, cardW, oppH);
-    ctx.font = canvasFont(800, 13, tokens.latinSansFamily);
+    ctx.font = canvasFont(800, 14, tokens.latinSansFamily);
     ctx.fillStyle = tokens.slate700;
     ctx.fillText(
-      dictionary.planner.pitch.blankTag,
+      dictionary.planner.pitch.blankTag.toUpperCase(),
       centerX,
       oppY + oppH / 2 + 1
     );
@@ -380,12 +618,12 @@ function drawPlayerCanvasCard({
       node.gwFixtures.length > 1
         ? node.gwFixtures
             .slice(0, 2)
-            .map((f) => f.opponentShort)
-            .join("+")
-        : `${primaryFx.opponentShort} (${primaryFx.isHome ? homeBadge : awayBadge})`;
-    ctx.font = canvasFont(800, 13, tokens.latinSansFamily);
+            .map((f) => f.opponentShort.toUpperCase())
+            .join(" · ")
+        : `${primaryFx.opponentShort.toUpperCase()} (${primaryFx.isHome ? homeBadge : awayBadge})`;
+    ctx.font = canvasFont(800, 14, tokens.latinSansFamily);
     ctx.fillStyle = tokens.fdrInk[fdr];
-    ctx.fillText(fitText(ctx, label, cardW - 8), centerX, oppY + oppH / 2 + 1);
+    ctx.fillText(fitText(ctx, label, cardW - 10), centerX, oppY + oppH / 2 + 1);
   }
 
   // Row 3: Expected Points Bar
@@ -394,7 +632,7 @@ function drawPlayerCanvasCard({
   ctx.fillRect(x, xptsY, cardW, xptsH);
   const mult = isCaptain ? capMult : 1;
   const effectivePts = Math.round(node.gwXpts * mult * 10) / 10;
-  ctx.font = canvasFont(800, 14, tokens.wordmarkFamily);
+  ctx.font = canvasFont(800, 16, tokens.wordmarkFamily);
   ctx.fillStyle = effectivePts >= 8 ? tokens.pitch : tokens.white;
   ctx.fillText(
     `${effectivePts.toFixed(1)} xP`,
@@ -404,11 +642,10 @@ function drawPlayerCanvasCard({
 
   ctx.restore();
 
-  // Subtle card border
   ctx.save();
   ctx.strokeStyle = isCaptain ? tokens.gold : tokens.slate300;
-  ctx.lineWidth = isCaptain ? 2 : 1;
-  drawRoundRect(ctx, x, topY, cardW, totalH, 14);
+  ctx.lineWidth = isCaptain ? 2.4 : 1.2;
+  drawRoundRect(ctx, x, topY, cardW, totalH, 16);
   ctx.stroke();
   ctx.restore();
 }
@@ -451,8 +688,8 @@ async function renderPlannerPitchBlob({
   const cutoutMap = new Map<number, HTMLImageElement | null>(cutouts);
   const crestMap = new Map<number, HTMLImageElement | null>(crests);
 
-  const canvasW = 1000;
-  const canvasH = 1220;
+  const canvasW = 1080;
+  const canvasH = 1350;
   const outerPad = 24;
   const cardX = outerPad;
   const cardY = outerPad;
@@ -499,18 +736,18 @@ async function renderPlannerPitchBlob({
   ctx.fillRect(cardX, cardY, cardW, 6);
 
   const brandCenterY = cardY + 3 + (headerH - 3) / 2;
-  drawBrandLockup(ctx, cardX + 32, brandCenterY, 44, 33, tokens);
+  drawBrandLockup(ctx, cardX + 34, brandCenterY, 44, 34, tokens);
 
   // Center GW + Draft Name
   ctx.save();
-  ctx.font = canvasFont(800, 20, tokens.sansFamily);
+  ctx.font = canvasFont(800, 21, tokens.sansFamily);
   ctx.fillStyle = tokens.white;
   ctx.direction = isRtl ? "rtl" : "ltr";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const centerTitle = `${format(copy.gwBadge, { gw: gwState.gameweekId })} · ${draftName}`;
   ctx.fillText(
-    fitText(ctx, centerTitle, 360),
+    fitText(ctx, centerTitle, 400),
     cardX + cardW / 2,
     brandCenterY + 1
   );
@@ -523,7 +760,7 @@ async function renderPlannerPitchBlob({
   ctx.font = canvasFont(800, 18, tokens.latinSansFamily);
   const domW = ctx.measureText(domainLabel).width + 32;
   const domH = 38;
-  const domX = cardX + cardW - 32 - domW;
+  const domX = cardX + cardW - 34 - domW;
   const domY = brandCenterY - domH / 2;
   ctx.globalAlpha = 0.15;
   ctx.fillStyle = tokens.pitch;
@@ -541,64 +778,138 @@ async function renderPlannerPitchBlob({
   ctx.fillText(domainLabel, domX + domW / 2, brandCenterY + 1);
   ctx.restore();
 
-  // 2. Summary Scoreboard Bar
+  // 2. 4-Column Summary Scoreboard Bar (Formation · Expert Rating · Expected Pts · Bank)
   const subBarY = cardY + headerH;
-  const subBarH = 54;
+  const subBarH = 56;
   ctx.fillStyle = tokens.navyDeep;
   ctx.fillRect(cardX, subBarY, cardW, subBarH);
+
+  const absBankStr = (Math.abs(gwState.bankTenths) / 10).toFixed(1);
+  const bankValStr =
+    gwState.bankTenths < 0 ? `-£${absBankStr}m` : `£${absBankStr}m`;
 
   const summaryItems = [
     { label: copy.formationLabel, val: gwState.formationLabel, accent: false },
     {
+      label: copy.expertRatingLabel,
+      val: `${gwState.expertRating.toFixed(1)}%`,
+      accent: true,
+    },
+    {
       label: copy.projectedLabel,
-      val: `${gwState.netGwXpts.toFixed(1)} xPts`,
+      val: `${gwState.netGwXpts.toFixed(1)} xP`,
       accent: true,
     },
     {
       label: copy.bankLabel,
-      val: `£${(gwState.bankTenths / 10).toFixed(1)}m`,
+      val: bankValStr,
       accent: false,
     },
   ];
 
-  const colW = cardW / 3;
+  const colW = cardW / summaryItems.length;
   summaryItems.forEach((item, idx) => {
-    const cx = cardX + colW * idx + colW / 2;
+    const colStart = cardX + colW * idx;
+    const cx = colStart + colW / 2;
+    const cy = subBarY + subBarH / 2 + 1;
+
+    if (idx > 0) {
+      ctx.save();
+      ctx.strokeStyle = tokens.white;
+      ctx.globalAlpha = 0.12;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(colStart, subBarY + 12);
+      ctx.lineTo(colStart, subBarY + subBarH - 12);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.save();
-    ctx.font = canvasFont(700, 15, tokens.sansFamily);
-    ctx.fillStyle = tokens.slate300;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(
-      `${item.label}: `,
-      cx - 38,
-      subBarY + subBarH / 2 + 1
-    );
+    const labelStr = `${item.label}:`;
+    ctx.font = canvasFont(700, 14, tokens.sansFamily);
+    const labelW = ctx.measureText(labelStr).width;
     ctx.font = canvasFont(800, 20, tokens.wordmarkFamily);
-    ctx.fillStyle = item.accent ? tokens.pitch : tokens.white;
-    ctx.fillText(item.val, cx + 44, subBarY + subBarH / 2 + 1);
+    const valW = ctx.measureText(item.val).width;
+    const gap = 8;
+    const pairW = labelW + gap + valW;
+
+    ctx.textBaseline = "middle";
+    if (isRtl) {
+      const rightEdge = cx + pairW / 2;
+      ctx.direction = "rtl";
+      ctx.textAlign = "right";
+      ctx.font = canvasFont(700, 14, tokens.sansFamily);
+      ctx.fillStyle = tokens.slate300;
+      ctx.fillText(labelStr, rightEdge, cy);
+
+      ctx.direction = "ltr";
+      ctx.textAlign = "left";
+      ctx.font = canvasFont(800, 20, tokens.wordmarkFamily);
+      ctx.fillStyle = item.accent ? tokens.pitch : tokens.white;
+      ctx.fillText(item.val, rightEdge - pairW, cy);
+    } else {
+      const leftEdge = cx - pairW / 2;
+      ctx.direction = "ltr";
+      ctx.textAlign = "left";
+      ctx.font = canvasFont(700, 14, tokens.sansFamily);
+      ctx.fillStyle = tokens.slate300;
+      ctx.fillText(labelStr, leftEdge, cy);
+
+      ctx.font = canvasFont(800, 20, tokens.wordmarkFamily);
+      ctx.fillStyle = item.accent ? tokens.pitch : tokens.white;
+      ctx.fillText(item.val, leftEdge + labelW + gap, cy);
+    }
     ctx.restore();
   });
 
-  // 3. Perspective Stadium Pitch Turf
-  const pitchY = subBarY + subBarH;
-  const pitchH = cardH - headerH - subBarH;
-  ctx.fillStyle = tokens.dugout;
-  ctx.fillRect(cardX, pitchY, cardW, pitchH);
+  // 3. White Studio Backdrop with DoctorFPL Stepped-Zigzag Pattern + 3D Stadium Pitch
+  const pitchStageY = subBarY + subBarH;
+  const pitchStageH = cardH - headerH - subBarH;
+  drawStudioWhiteBrandBackdrop(
+    ctx,
+    cardX,
+    pitchStageY,
+    cardW,
+    pitchStageH,
+    tokens
+  );
 
-  const turfTopY = pitchY + 18;
-  const turfBotY = pitchY + pitchH - 220;
+  const turfTopInset = 114;
+  const turfSideInset = 20;
+  const turfTopY = pitchStageY + 58;
+  const turfBotY = pitchStageY + pitchStageH - 232;
   const turfH = turfBotY - turfTopY;
 
+  drawPitchTopGoalAndAdBoards({
+    ctx,
+    leftX: cardX + turfTopInset,
+    rightX: cardX + cardW - turfTopInset,
+    bottomY: turfTopY,
+    adBannerText: copy.adBannerTitle,
+    tokens,
+  });
+
+  const defineTurfPolygon = (yOffset = 0) => {
+    ctx.beginPath();
+    ctx.moveTo(cardX + turfTopInset, turfTopY + yOffset);
+    ctx.lineTo(cardX + cardW - turfTopInset, turfTopY + yOffset);
+    ctx.lineTo(cardX + cardW - turfSideInset, turfTopY + turfH * 0.52 + yOffset);
+    ctx.lineTo(cardX + cardW - turfSideInset, turfBotY + yOffset);
+    ctx.lineTo(cardX + turfSideInset, turfBotY + yOffset);
+    ctx.lineTo(cardX + turfSideInset, turfTopY + turfH * 0.52 + yOffset);
+    ctx.closePath();
+  };
+
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(cardX + 120, turfTopY);
-  ctx.lineTo(cardX + cardW - 120, turfTopY);
-  ctx.lineTo(cardX + cardW - 18, turfTopY + turfH * 0.52);
-  ctx.lineTo(cardX + cardW - 18, turfBotY);
-  ctx.lineTo(cardX + 18, turfBotY);
-  ctx.lineTo(cardX + 18, turfTopY + turfH * 0.52);
-  ctx.closePath();
+  ctx.globalAlpha = 0.14;
+  ctx.fillStyle = tokens.navyDeep;
+  defineTurfPolygon(8);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  defineTurfPolygon(0);
   ctx.clip();
 
   ctx.fillStyle = tokens.turfB;
@@ -612,38 +923,54 @@ async function renderPlannerPitchBlob({
   // Crisp White Pitch Markings
   ctx.save();
   ctx.strokeStyle = tokens.white;
-  ctx.globalAlpha = 0.65;
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.moveTo(cardX + 120, turfTopY);
-  ctx.lineTo(cardX + cardW - 120, turfTopY);
-  ctx.lineTo(cardX + cardW - 18, turfTopY + turfH * 0.52);
-  ctx.lineTo(cardX + cardW - 18, turfBotY);
-  ctx.lineTo(cardX + 18, turfBotY);
-  ctx.lineTo(cardX + 18, turfTopY + turfH * 0.52);
-  ctx.closePath();
+  ctx.globalAlpha = 0.78;
+  ctx.lineWidth = 2.4;
+  defineTurfPolygon(0);
   ctx.stroke();
 
-  // Penalty box
   ctx.beginPath();
-  ctx.moveTo(cardX + 270, turfTopY);
-  ctx.lineTo(cardX + 235, turfTopY + 135);
-  ctx.lineTo(cardX + cardW - 235, turfTopY + 135);
-  ctx.lineTo(cardX + cardW - 270, turfTopY);
+  ctx.moveTo(cardX + 278, turfTopY);
+  ctx.lineTo(cardX + 240, turfTopY + 150);
+  ctx.lineTo(cardX + cardW - 240, turfTopY + 150);
+  ctx.lineTo(cardX + cardW - 278, turfTopY);
   ctx.stroke();
 
-  // Halfway line & center oval
+  ctx.beginPath();
+  ctx.moveTo(cardX + 382, turfTopY);
+  ctx.lineTo(cardX + 368, turfTopY + 62);
+  ctx.lineTo(cardX + cardW - 368, turfTopY + 62);
+  ctx.lineTo(cardX + cardW - 382, turfTopY);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cardX + cardW / 2, turfTopY + 104, 4, 0, Math.PI * 2);
+  ctx.fillStyle = tokens.white;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(cardX + cardW / 2 - 84, turfTopY + 150);
+  ctx.quadraticCurveTo(
+    cardX + cardW / 2,
+    turfTopY + 194,
+    cardX + cardW / 2 + 84,
+    turfTopY + 150
+  );
+  ctx.stroke();
+
   const midY = turfTopY + turfH * 0.66;
   ctx.beginPath();
-  ctx.moveTo(cardX + 20, midY);
-  ctx.lineTo(cardX + cardW - 20, midY);
+  ctx.moveTo(cardX + turfSideInset + 2, midY);
+  ctx.lineTo(cardX + cardW - turfSideInset - 2, midY);
   ctx.stroke();
   ctx.beginPath();
-  ctx.ellipse(cardX + cardW / 2, midY, 110, 52, 0, 0, Math.PI * 2);
+  ctx.ellipse(cardX + cardW / 2, midY, 118, 56, 0, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cardX + cardW / 2, midY, 4.5, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 
-  // 4. Starting XI Rows (`1..4`)
+  // 4. Enlarged Starting XI Rows (`1..4`) with Heroic Zoomed Portraits
   const rows: Record<number, ResolvedSquadPlayer[]> = {
     1: [],
     2: [],
@@ -654,30 +981,30 @@ async function renderPlannerPitchBlob({
     rows[s.player.position.id]?.push(s);
   }
 
-  const pCardW = 142;
-  const pPhotoH = 88;
+  const pPhotoH = 110;
   const rowTopOffsets = [
-    turfTopY + 14,
-    turfTopY + 194,
-    turfTopY + 382,
-    turfTopY + 570,
+    turfTopY + 12,
+    turfTopY + 218,
+    turfTopY + 424,
+    turfTopY + 630,
   ];
   const capMult: 1 | 2 | 3 = gwState.activeChip === "3xc" ? 3 : 2;
 
   [1, 2, 3, 4].forEach((posId, rIdx) => {
     const list = rows[posId] ?? [];
     if (list.length === 0) return;
-    const gap = list.length >= 5 ? 18 : 30;
-    const totalRowW = list.length * pCardW + (list.length - 1) * gap;
-    const startCenterX = cardX + (cardW - totalRowW) / 2 + pCardW / 2;
+    const rowCardW = list.length >= 5 ? 166 : 178;
+    const gap = list.length >= 5 ? 16 : 26;
+    const totalRowW = list.length * rowCardW + (list.length - 1) * gap;
+    const startCenterX = cardX + (cardW - totalRowW) / 2 + rowCardW / 2;
 
     list.forEach((node, cIdx) => {
       drawPlayerCanvasCard({
         ctx,
         node,
-        centerX: startCenterX + cIdx * (pCardW + gap),
+        centerX: startCenterX + cIdx * (rowCardW + gap),
         topY: rowTopOffsets[rIdx]!,
-        cardW: pCardW,
+        cardW: rowCardW,
         photoH: pPhotoH,
         isCaptain: gwState.captainId === node.player.id,
         isVice: gwState.viceCaptainId === node.player.id,
@@ -690,21 +1017,28 @@ async function renderPlannerPitchBlob({
     });
   });
 
-  // 5. Frosted Bench Tray
+  // 5. Elevated Royal Navy Bench Tray
   const benchTrayX = cardX + 36;
   const benchTrayW = cardW - 72;
   const benchTrayY = turfBotY - 12;
-  const benchTrayH = 210;
+  const benchTrayH = 224;
 
   ctx.save();
-  ctx.globalAlpha = 0.88;
+  ctx.globalAlpha = 0.2;
   ctx.fillStyle = tokens.navyDeep;
-  drawRoundRect(ctx, benchTrayX, benchTrayY, benchTrayW, benchTrayH, 22);
+  drawRoundRect(ctx, benchTrayX, benchTrayY + 6, benchTrayW, benchTrayH, 24);
   ctx.fill();
-  ctx.globalAlpha = 0.35;
+  ctx.restore();
+
+  ctx.save();
+  ctx.globalAlpha = 0.95;
+  ctx.fillStyle = tokens.navyDeep;
+  drawRoundRect(ctx, benchTrayX, benchTrayY, benchTrayW, benchTrayH, 24);
+  ctx.fill();
+  ctx.globalAlpha = 0.5;
   ctx.strokeStyle =
     gwState.activeChip === "bboost" ? tokens.pitch : tokens.slate300;
-  ctx.lineWidth = gwState.activeChip === "bboost" ? 2.5 : 1.2;
+  ctx.lineWidth = gwState.activeChip === "bboost" ? 2.5 : 1.4;
   ctx.stroke();
   ctx.restore();
 
@@ -714,12 +1048,12 @@ async function renderPlannerPitchBlob({
     gwState.activeChip === "bboost" ? tokens.pitch : tokens.slate200;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(copy.benchHeading, cardX + cardW / 2, benchTrayY + 20);
+  ctx.fillText(copy.benchHeading, cardX + cardW / 2, benchTrayY + 21);
   ctx.restore();
 
-  const bCardW = 136;
-  const bPhotoH = 74;
-  const bGap = 36;
+  const bCardW = 168;
+  const bPhotoH = 92;
+  const bGap = 28;
   const bCount = gwState.bench.length;
   if (bCount > 0) {
     const bTotalW = bCount * bCardW + (bCount - 1) * bGap;

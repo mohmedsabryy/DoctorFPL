@@ -423,7 +423,61 @@ async function main(): Promise<void> {
       emptySim.starterSlots.every((s) => s.kind === "empty") &&
       emptySim.benchSlots.length === 4 &&
       emptySim.benchSlots.every((s) => s.kind === "empty") &&
-      emptySim.bankTenths === 1000
+      emptySim.bankTenths === 1000 &&
+      emptySim.expertRating === 0
+  );
+
+  // ── 4. Multi-Factor Expert Rating & Next 3 Consecutive GW Slots ──────────
+  const templateState = simulatePlannerHorizon(starterDraft, dataset).get(
+    baseGw
+  )!;
+  const worstStarter = [...templateState.starters].sort(
+    (a, b) => a.gwXpts - b.gwXpts
+  )[0]!;
+  const suboptCaptainSim = simulatePlannerHorizon(
+    {
+      ...starterDraft,
+      initialLineup: {
+        ...starterDraft.initialLineup,
+        captainId: worstStarter.player.id,
+      },
+    },
+    dataset
+  ).get(baseGw)!;
+  const idleBankSim = simulatePlannerHorizon(
+    {
+      ...starterDraft,
+      initialBank: 65,
+    },
+    dataset
+  ).get(baseGw)!;
+
+  check(
+    "Expert Rating calibrates optimal £100m Template Squad in elite 82%..99.4% tier",
+    templateState.expertRating >= 82 &&
+      templateState.expertRating <= 99.4 &&
+      templateState.expertBreakdown.lineupScore >= 80,
+    `template=${templateState.expertRating}%`
+  );
+  check(
+    "Expert Rating penalizes suboptimal Captaincy & surfaces suboptimal_captain insight",
+    suboptCaptainSim.expertRating < templateState.expertRating &&
+      suboptCaptainSim.expertBreakdown.captaincyScore <
+        templateState.expertBreakdown.captaincyScore,
+    `opt=${templateState.expertRating}% vs suboptCap=${suboptCaptainSim.expertRating}%`
+  );
+  check(
+    "Expert Rating penalizes excessive idle bank cash when XI is below ceiling",
+    idleBankSim.expertBreakdown.efficiencyScore <=
+      templateState.expertBreakdown.efficiencyScore
+  );
+
+  const sampleNode = templateState.starters[0]!;
+  check(
+    "Next 3 GW slots resolve exact consecutive Gameweeks (gw, gw+1, gw+2)",
+    sampleNode.next3GwSlots.length === Math.min(3, 38 - baseGw + 1) &&
+      sampleNode.next3GwSlots[0]?.gameweekId === baseGw &&
+      (baseGw >= 38 || sampleNode.next3GwSlots[1]?.gameweekId === baseGw + 1)
   );
 
   if (failures > 0) {

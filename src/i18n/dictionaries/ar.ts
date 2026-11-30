@@ -919,7 +919,8 @@ export const ar: Dictionary = {
     importedTeamBadge: "{team} (\u2066#{id}\u2069)",
     scratchBadge: "تشكيلة £100m",
     actions: {
-      syncMyTeam: "تحديث فريقي",
+      syncMyTeam: "مزامنة فريقي",
+      syncMyTeamDesktop: "مزامنة فريقي",
       importById: "استيراد الفريق بالـ ID",
       buildScratch: "تفريغ الملعب",
       autoComplete: "إكمال تلقائي",
@@ -937,8 +938,9 @@ export const ar: Dictionary = {
       quickPlayers: "اللاعبون",
       quickUpgrades: "تبديلات ذكية",
       newPlanMenuAria: "خيارات تشكيلة جديدة",
-      createFromScratch: "بناء تشكيلة من الصفر",
-      loadYourFplTeam: "استيراد فريقك بالـ ID",
+      createFromScratch: "تشكيلة فارغة (£100m)",
+      startTemplateSquad: "تشكيلة Template جاهزة",
+      loadYourFplTeam: "استيراد فريقك من الفانتازي",
       guideTriggerAria: "جولة تعريفية بمخطط الفريق",
     },
     welcomeBar: {
@@ -962,17 +964,61 @@ export const ar: Dictionary = {
     },
     hud: {
       freeTransfers: "التبديلات",
+      freeTransfersMobile: "تبديل",
       ftValue: "{count}",
       ftNextSub: "القادمة: {next}",
       transfersHits: "السالب",
       transfersFreeValue: "0",
       transfersHitValue: "-{cost}",
       transfersChipFree: "{chip}",
+      expertRating: "تقييم التشكيلة",
+      expertRatingShort: "التقييم",
+      expertRatingValue: "{score}%",
+      expertTierElite: "تشكيلة نخبة",
+      expertTierStrong: "تشكيلة قوية",
+      expertTierNeedsWork: "تحتاج تطوير",
+      expertPopoverAria: "عرض تفصيل التقييم الذكي للتشكيلة",
+      expertModalTitle: "التقييم الذكي للتشكيلة",
+      expertModalSubtitle:
+        "تحليل ذكي لقوة الأساسيين والجدول والدكة والميزانية للجولة {gw}.",
+      expertPillarLineup: "قوة الأساسيين والمواجهات",
+      expertPillarCaptain: "دقة اختيار الكابتن",
+      expertPillarHorizon: "جاهزية جدول 3 جولات",
+      expertPillarBench: "أمان الدقائق والدكة",
+      expertPillarEfficiency: "كفاءة الميزانية والسالب",
+      expertInsightsHeading: "ملاحظات تكتيكية",
+      expertInsights: {
+        optimalReady:
+          "توزيعة الأساسيين واختيار الكابتن في أفضل وضع ممكن لهذه الجولة.",
+        incompleteSquad:
+          "أكمل اختيار الـ 15 لاعباً ({picked}/15 حالياً) لحساب التقييم الكامل.",
+        overBudget:
+          "التشكيلة تتجاوز الميزانية بقيمة £{deficit}m — خفّض سعر أحد المراكز.",
+        captainFlagged:
+          "الكابتن الحالي مصاب أو لديه جولة بلانك — غيّر شارة القيادة.",
+        suboptimalCaptain:
+          "منح الكابتنية لـ {player} يرفع سقفك بـ +{pts} نقطة متوقعة.",
+        benchPointsLeft:
+          "يوجد +{pts} نقطة متوقعة على الدكة — اضغط (أفضل 11) لضبط التشكيل.",
+        flaggedStarters:
+          "يوجد {count} لاعب أساسي عليه شك إصابة أو بلانك في هذه الجولة.",
+        defensiveDoubleTough:
+          "مخاطرة دفاعية: البدء بأكثر من مدافع من {club} أمام خصم صعب.",
+        clubScheduleTrap:
+          "امتلاك 3 لاعبين من {club} مع جدول صعب أو بلانك خلال 3 جولات.",
+        thinBench:
+          "تغطية الدكة ضعيفة في حال حدوث روتيشن مفاجئ للأساسيين.",
+        idleBank:
+          "لديك £{bank}m غير مستغلة في البنك يمكن استثمارها لتقوية الأساسيين.",
+        negativeHit:
+          "خصم السالب (-{cost}) لا يعوّض تكلفته بالنقاط المتوقعة خلال 3 جولات.",
+      },
       bank: "البنك",
       bankValue: "£{value}m",
       squadValueSub: "الفريق £{value}m",
       overBudgetSub: "عجز £{value}m",
       projectedXpts: "توقع الجولة {gw}",
+      projectedXptsMobile: "توقع {gw}",
       netXptsSub: "بعد خصم -{cost}",
       benchXptsSub: "الدكة {pts}",
       squadRating: "{score}%",
@@ -1025,6 +1071,8 @@ export const ar: Dictionary = {
       lensXpts: "النقاط",
       lensNext3: "3 جولات",
       lensPrices: "السعر",
+      next3GwMobile: "{gw}",
+      next3GwDesktop: "GW{gw}",
       emptySlotLabel: "+ {pos}",
       newSigningTag: "جديد",
       blankTag: "بلانك",
@@ -1097,6 +1145,8 @@ export const ar: Dictionary = {
       defaultDraftName: "خطتي ١",
       linkedDraftName: "{team}",
       scratchDraftName: "تشكيلة جديدة",
+      templateDraftName: "تشكيلة Template",
+      templateToast: "تم تجهيز تشكيلة Template المتكاملة للجولة {gw}!",
       copySuffix: "{name} (2)",
       switcherLabel: "خططي ({count})",
       guestLocalHint: "سجّل دخولك لحفظ ومزامنة عدد غير محدود من الخطط مجاناً",
@@ -1140,34 +1190,25 @@ export const ar: Dictionary = {
     },
     onboarding: {
       badge: "دكتور فانتازي · مخطط الفريق",
-      title: "خطّط لجولاتك القادمة بدقة محترفي الفانتازي",
+      title: "خطّط لتشكيلتك بذكاء حتى الجولة 38",
       subtitle:
-        "حسابات الفانتازي الرسمية ١٠٠٪، توقعات النقاط (xP)، التوقيت الأمثل للشيبس، ومقارنة الخطط.",
-      slide1Tab: "تخطيط الجولات",
-      slide1Title: "ترحيل التبديلات وأسعار البيع والسالب بدقة رسمية",
-      slide1Desc:
-        "تنقّل بسلاسة من الجولة {gw} حتى الجولة 38 مع ترحيل حتى 5 تبديلات وحساب ربح البيع وصافي النقاط.",
-      slide2Tab: "مخطط الشيبس",
-      slide2Title: "توقيت ذكي غير متداخل لتفعيل الشيبس الأربع",
-      slide2Desc:
-        "يرشّح لك أفضل جولة مستقلة للوايلد كارد والفري هيت والبنش بوست والتريبل كابتن في الدورين الأول والثاني.",
-      slide3Tab: "مقترحات ومقارنة",
-      slide3Title: "تبديلات ذكية ومقارنة خططك جنباً إلى جنب",
-      slide3Desc:
-        "اكتشف أقوى الصفقات المتاحة ضمن ميزانيتك، وقارن بين خططك المختلفة خلال 5 جولات قادمة.",
-      diagramFtRollover: "ترحيل التبديلات",
-      diagramSellRule: "أسعار البيع الرسمية",
-      diagramOptimalWindow: "التوقيت الأمثل",
-      diagramVsEdge: "تفوّق +4.6 xP",
-      idLabel: "أدخل رقم الـ FPL ID أو رابط فريقك",
-      idPlaceholder: "مثال: 123456 أو رابط صفحة النقاط...",
-      loadByIdCta: "استيراد فريقي",
-      orDivider: "أو",
-      startEmptyCta: "البدء بدون FPL ID (تشكيلة فارغة £100m)",
-      signInPrompt: "لديك حساب في المنصة؟",
-      signInLink: "تسجيل الدخول لمزامنة خططك",
-      prevSlideAria: "الميزة السابقة",
-      nextSlideAria: "الميزة التالية",
+        "جرّب التبديلات والشيبس والكابتنية مسبقاً بقوانين الفانتازي الرسمية وتوقعات النقاط الذكية.",
+      feature1:
+        "حساب دقيق لأسعار البيع وترحيل حتى 5 تبديلات ومواقف البلانك والدبل",
+      feature2:
+        "تقييم ذكي للتشكيلة (Expert Rating) ومخطط للشيبس وتبديلات مقترحة",
+      feature3:
+        "حفظ ومقارنة خطط لا محدودة مجاناً وتصدير التشكيلة كصورة احترافية",
+      previewGwPill: "الجولة {gw} ← 38",
+      previewRatingLabel: "تقييم التشكيلة",
+      previewXptsLabel: "النقاط المتوقعة",
+      primaryLoadCta: "استيراد فريقك من الفانتازي",
+      idPlaceholder: "اكتب رقم الـ FPL ID أو الصق رابط النقاط…",
+      confirmImportCta: "استيراد",
+      secondaryTemplateCta: "تشكيلة Template جاهزة",
+      secondaryEmptyCta: "تشكيلة فارغة (£100m)",
+      signInPrompt: "لديك حساب بالفعل؟",
+      signInLink: "سجّل دخولك لمزامنة خططك",
     },
     authGate: {
       badge: "حفظ ومزامنة الخطط مجاناً",
@@ -1186,6 +1227,8 @@ export const ar: Dictionary = {
       generating: "بنجهّز الصورة…",
       previewAlt: "صورة تشكيلة الجولة {gw} من DoctorFPL",
       gwBadge: "الجولة {gw}",
+      adBannerTitle: "DoctorFPL Team Planner",
+      expertRatingLabel: "تقييم التشكيلة",
       projectedLabel: "النقاط المتوقعة",
       bankLabel: "البنك",
       formationLabel: "الخطة",

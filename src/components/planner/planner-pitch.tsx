@@ -527,8 +527,8 @@ function PlannerPlayerCard({
                   className="grid h-full grid-rows-3 gap-px border-t border-slate-200 bg-slate-200"
                 >
                   {[0, 1, 2].map((idx) => {
-                    const fx = node.next3Fixtures[idx];
-                    if (!fx) {
+                    const slot = node.next3GwSlots[idx];
+                    if (!slot) {
                       return (
                         <span
                           key={idx}
@@ -538,16 +538,50 @@ function PlannerPlayerCard({
                         </span>
                       );
                     }
-                    const venueLetter = fx.isHome ? homeCode : awayCode;
+
+                    const gwMobileText = format(plannerCopy.next3GwMobile, {
+                      gw: slot.gameweekId,
+                    });
+                    const gwDesktopText = format(plannerCopy.next3GwDesktop, {
+                      gw: slot.gameweekId,
+                    });
+
+                    const isSlotBlank = slot.fixtures.length === 0;
+                    const isSlotDgw = slot.fixtures.length >= 2;
+                    const slotPrimaryFx = slot.fixtures[0] ?? null;
+                    const slotFdrClass = isSlotBlank
+                      ? "bg-slate-100 text-slate-600"
+                      : (FDR_PILL_CLASSES[slotPrimaryFx?.difficulty ?? 3] ??
+                        "bg-fdr-3 text-navy");
+
+                    const matchLabel = isSlotBlank
+                      ? plannerCopy.blankTag.toUpperCase()
+                      : isSlotDgw
+                        ? slot.fixtures
+                            .slice(0, 2)
+                            .map((fx) => fx.opponentShort.toUpperCase())
+                            .join("·")
+                        : `${slotPrimaryFx!.opponentShort.toUpperCase()} (${
+                            slotPrimaryFx!.isHome ? homeCode : awayCode
+                          })`;
+
                     return (
                       <span
-                        key={fx.fixtureId}
-                        className={cn(
-                          "flex items-center justify-center px-0.5 font-heading text-[length:var(--text-planner-next3-row)] leading-none font-extrabold whitespace-nowrap uppercase",
-                          FDR_PILL_CLASSES[fx.difficulty] ?? "bg-fdr-3 text-navy"
-                        )}
+                        key={slot.gameweekId}
+                        className="flex h-full min-w-0 items-stretch overflow-hidden"
                       >
-                        {fx.opponentShort.toUpperCase()} ({venueLetter})
+                        <span className="flex w-[var(--planner-next3-gw-mobile-w)] shrink-0 items-center justify-center bg-navy font-heading text-[length:var(--text-planner-next3-gw)] leading-none font-extrabold text-white/95 tabular-nums sm:w-[var(--planner-next3-gw-sm-w)] sm:text-chip-gw">
+                          <span className="sm:hidden">{gwMobileText}</span>
+                          <span className="hidden sm:inline">{gwDesktopText}</span>
+                        </span>
+                        <span
+                          className={cn(
+                            "flex min-w-0 flex-1 items-center justify-center truncate px-0.5 font-heading text-[length:var(--text-planner-next3-row)] leading-none font-extrabold whitespace-nowrap uppercase sm:text-chip-gw",
+                            slotFdrClass
+                          )}
+                        >
+                          {matchLabel}
+                        </span>
                       </span>
                     );
                   })}

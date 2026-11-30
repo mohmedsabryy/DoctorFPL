@@ -54,6 +54,7 @@ import { format, getDictionary } from "@/i18n/dictionaries";
 import {
   allocateNextEmptySlotToken,
   autoCompleteSquadWithinBudget,
+  buildDefaultStarterDraft,
   buildEmptyScratchDraft,
   computeChipWindowRadar,
   emptySlotPosFromToken,
@@ -760,6 +761,56 @@ export function PlannerHub({
     toastSuccess("planner-del-cloud", copy.drafts.deletedToast);
   };
 
+  const handleBuildTemplateSquad = async () => {
+    const template = buildDefaultStarterDraft(dataset.players, baseGw);
+    setReplacingPlayerId(null);
+    setAddingPosId(null);
+    setAddingSlotToken(null);
+    setActiveGw(baseGw);
+
+    if (!isAuthenticated) {
+      const entry: SavedPlannerDraftDto = {
+        id: "local-1",
+        name: copy.drafts.templateDraftName,
+        formation: "3-4-3",
+        isActive: true,
+        updatedAt: new Date().toISOString(),
+        payload: template,
+      };
+      setDrafts([entry]);
+      setActiveDraftId("local-1");
+      setPayload(template);
+      setIsDirty(true);
+      writeGuestLocalDrafts([entry]);
+      toastSuccess(
+        "planner-template-ready",
+        format(copy.drafts.templateToast, { gw: baseGw })
+      );
+      return;
+    }
+
+    setSaving(true);
+    const res = await savePlannerDraftAction({
+      id: null,
+      name: copy.drafts.templateDraftName,
+      formation: "3-4-3",
+      payload: template,
+      makeActive: true,
+    });
+    setSaving(false);
+    if (res.ok) {
+      setDrafts(res.drafts);
+      setActiveDraftId(res.draft.id);
+      setPayload(template);
+    } else {
+      commitPayload(template);
+    }
+    toastSuccess(
+      "planner-template-ready",
+      format(copy.drafts.templateToast, { gw: baseGw })
+    );
+  };
+
   const handleBuildEmptyScratch = async () => {
     const empty = buildEmptyScratchDraft(baseGw);
     setReplacingPlayerId(null);
@@ -1376,6 +1427,33 @@ export function PlannerHub({
     [gwState.squad]
   );
 
+  const welcomePreviewPlayers = useMemo(() => {
+    const pickTop = (posId: number, count: number) =>
+      [...dataset.players]
+        .filter((p) => p.position.id === posId && p.status === "a")
+        .sort(
+          (a, b) =>
+            (b.xptsByGw[baseGw] ?? 0) - (a.xptsByGw[baseGw] ?? 0) ||
+            b.totalPoints - a.totalPoints
+        )
+        .slice(0, count)
+        .map((p) => ({
+          id: p.id,
+          code: p.code,
+          webName: p.webName,
+          teamCode: p.team.code,
+          teamShort: p.team.shortName,
+          posId: p.position.id,
+          gwXpts: p.xptsByGw[baseGw] ?? 5.0,
+        }));
+    return [
+      ...pickTop(1, 1),
+      ...pickTop(2, 3),
+      ...pickTop(3, 4),
+      ...pickTop(4, 3),
+    ];
+  }, [dataset.players, baseGw]);
+
   const renderNewPlanMenu = () => (
     <DropdownMenu dir={dirFor(locale)}>
       <DropdownMenuTrigger asChild>
@@ -1393,13 +1471,6 @@ export function PlannerHub({
         className="w-56 rounded-2xl border-border p-1.5 shadow-xl"
       >
         <DropdownMenuItem
-          onSelect={() => handleBuildEmptyScratch()}
-          className="cursor-pointer gap-2 rounded-xl px-2.5 py-2 text-xs font-bold"
-        >
-          <Sparkles aria-hidden="true" className="size-4 text-pitch-strong" />
-          <span>{copy.actions.createFromScratch}</span>
-        </DropdownMenuItem>
-        <DropdownMenuItem
           onSelect={() => setImportModalOpen(true)}
           className="cursor-pointer gap-2 rounded-xl px-2.5 py-2 text-xs font-bold"
         >
@@ -1408,6 +1479,20 @@ export function PlannerHub({
             className="size-4 text-sky-strong"
           />
           <span>{copy.actions.loadYourFplTeam}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => void handleBuildTemplateSquad()}
+          className="cursor-pointer gap-2 rounded-xl px-2.5 py-2 text-xs font-bold"
+        >
+          <Wand2 aria-hidden="true" className="size-4 text-pitch-strong" />
+          <span>{copy.actions.startTemplateSquad}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => void handleBuildEmptyScratch()}
+          className="cursor-pointer gap-2 rounded-xl px-2.5 py-2 text-xs font-bold"
+        >
+          <Sparkles aria-hidden="true" className="size-4 text-navy" />
+          <span>{copy.actions.createFromScratch}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -1453,25 +1538,26 @@ export function PlannerHub({
                 ) : null}
               </div>
 
-              {/* Mobile Top-End Sync + New Plan (+) + Save Image Icons (`< lg`) */}
-              <div className="flex items-center gap-1.5 lg:hidden">
+              {/* Mobile Top-End Labeled Sync FPL + New Plan (+) + Save Image (`< lg`) */}
+              <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
                 {linkedManagerId !== null ? (
                   <button
                     type="button"
                     disabled={syncingLinked}
-                    title={copy.actions.syncMyTeam}
-                    aria-label={copy.actions.syncMyTeam}
+                    title={copy.actions.syncMyTeamDesktop}
+                    aria-label={copy.actions.syncMyTeamDesktop}
                     onClick={handleSyncLinkedTeam}
-                    className="btn-lang-toggle inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
+                    className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-[length:var(--text-action-micro)] font-extrabold whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
                   >
                     <RefreshCw
                       aria-hidden="true"
                       className={
                         syncingLinked
-                          ? "size-4 animate-spin text-pitch"
-                          : "size-4 text-pitch"
+                          ? "size-3.5 shrink-0 animate-spin text-pitch"
+                          : "size-3.5 shrink-0 text-pitch"
                       }
                     />
+                    <span>{copy.actions.syncMyTeam}</span>
                   </button>
                 ) : null}
 
@@ -1510,16 +1596,16 @@ export function PlannerHub({
                 }}
               />
 
-              {/* Desktop Sync + New Plan (+) + Save Image CTAs (`lg+`) */}
+              {/* Desktop Sync FPL Team + New Plan (+) + Save Image CTAs (`lg+`) */}
               <div className="hidden items-center gap-1.5 lg:flex">
                 {linkedManagerId !== null ? (
                   <button
                     type="button"
                     disabled={syncingLinked}
-                    title={copy.actions.syncMyTeam}
-                    aria-label={copy.actions.syncMyTeam}
+                    title={copy.actions.syncMyTeamDesktop}
+                    aria-label={copy.actions.syncMyTeamDesktop}
                     onClick={handleSyncLinkedTeam}
-                    className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
+                    className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
                   >
                     <RefreshCw
                       aria-hidden="true"
@@ -1529,7 +1615,7 @@ export function PlannerHub({
                           : "size-4 text-pitch"
                       }
                     />
-                    <span>{copy.actions.syncMyTeam}</span>
+                    <span>{copy.actions.syncMyTeamDesktop}</span>
                   </button>
                 ) : null}
 
@@ -1747,8 +1833,19 @@ export function PlannerHub({
         locale={locale}
         baseGw={baseGw}
         isAuthenticated={isAuthenticated}
+        linkedManagerId={linkedManagerId}
+        previewPlayers={welcomePreviewPlayers}
         onImported={handleImportedSquad}
+        onSyncLinked={() => {
+          setWelcomeModalOpen(false);
+          void handleSyncLinkedTeam();
+        }}
+        onStartTemplate={() => {
+          setWelcomeModalOpen(false);
+          void handleBuildTemplateSquad();
+        }}
         onStartEmpty={() => {
+          setWelcomeModalOpen(false);
           if (payload.initialSquad.length > 0) {
             void handleBuildEmptyScratch();
           }

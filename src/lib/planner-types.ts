@@ -148,6 +148,42 @@ export type PlannerChipAvailability = {
   expiresAfterGw: number | null;
 };
 
+export type PlannerNextGwSlot = {
+  gameweekId: number;
+  fixtures: PlannerGwFixtureTile[];
+};
+
+export type ExpertRatingInsight =
+  | { kind: "optimal_ready" }
+  | { kind: "incomplete_squad"; picked: number }
+  | { kind: "over_budget"; deficit: string }
+  | { kind: "captain_flagged" }
+  | { kind: "suboptimal_captain"; bestPlayer: string; gainPts: number }
+  | { kind: "bench_points_left"; deltaPts: number }
+  | { kind: "flagged_starters"; count: number }
+  | { kind: "defensive_double_tough"; clubShort: string }
+  | { kind: "club_schedule_trap"; clubShort: string }
+  | { kind: "thin_bench" }
+  | { kind: "idle_bank"; bank: string }
+  | { kind: "negative_hit"; cost: number };
+
+export type ExpertRatingBreakdown = {
+  /** Overall 1-decimal percentage (`0.0..99.4`). */
+  overallPct: number;
+  /** Pillar 1 (`0..100`): Starting XI firepower & tactical club matchup fit. */
+  lineupScore: number;
+  /** Pillar 2 (`0..100`): Captaincy & Vice-Captaincy ceiling efficiency. */
+  captaincyScore: number;
+  /** Pillar 3 (`0..100`): Upcoming 3-GW club schedule, swings & Blank/DGW readiness. */
+  fixtureHorizonScore: number;
+  /** Pillar 4 (`0..100`): Starter minutes nailedness, fitness & bench auto-sub cover. */
+  availabilityBenchScore: number;
+  /** Pillar 5 (`0..100`): Budget utilization & 3-GW transfer hit discipline. */
+  efficiencyScore: number;
+  /** Up to 2 prioritized actionable takeaways for the popover breakdown. */
+  insights: ExpertRatingInsight[];
+};
+
 export type ResolvedSquadPlayer = {
   player: PlannerPlayer;
   purchasePrice: number;
@@ -157,6 +193,8 @@ export type ResolvedSquadPlayer = {
   next3Xpts: number;
   gwFixtures: PlannerGwFixtureTile[];
   next3Fixtures: PlannerGwFixtureTile[];
+  /** Exact 3 consecutive Gameweeks (`gw, gw+1, gw+2`) preserving Blanks & DGWs. */
+  next3GwSlots: PlannerNextGwSlot[];
   isTransferredInThisGw: boolean;
   isFlaggedOut: boolean;
   isDoubtful: boolean;
@@ -214,8 +252,11 @@ export type ResolvedPlannerGwState = {
   benchXpts: number;
   /** Net 3-GW horizon gain from this Gameweek's transfers after subtracting `hitCost`. */
   horizonTransferNetXpts: number;
-  /** `0..100` Squad Rating comparing Starting XI xPts to the GW optimal XI. */
+  /** `0..100` integer Squad Rating alias kept for compatibility. */
   squadRating: number;
+  /** Multi-factor `0.0..99.4` DoctorFPL Expert Rating percentage & 5-pillar breakdown. */
+  expertRating: number;
+  expertBreakdown: ExpertRatingBreakdown;
   /** Validation flags for starting XI / budget / club limits. */
   warnings: {
     overBudget: boolean;

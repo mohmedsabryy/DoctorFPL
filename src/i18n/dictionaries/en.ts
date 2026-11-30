@@ -930,6 +930,7 @@ export const en = {
     scratchBadge: "£100m Draft",
     actions: {
       syncMyTeam: "Sync FPL",
+      syncMyTeamDesktop: "Sync FPL Team",
       importById: "Import FPL ID",
       buildScratch: "Clear Pitch",
       autoComplete: "Auto-Fill 15",
@@ -947,7 +948,8 @@ export const en = {
       quickPlayers: "Players",
       quickUpgrades: "Upgrades",
       newPlanMenuAria: "New squad options",
-      createFromScratch: "Create from Scratch",
+      createFromScratch: "Empty £100m Squad",
+      startTemplateSquad: "Template Squad",
       loadYourFplTeam: "Load Your FPL Team",
       guideTriggerAria: "How Team Planner works",
     },
@@ -972,17 +974,61 @@ export const en = {
     },
     hud: {
       freeTransfers: "FT",
+      freeTransfersMobile: "FT",
       ftValue: "{count}",
       ftNextSub: "Next: {next}",
       transfersHits: "Hit",
       transfersFreeValue: "0",
       transfersHitValue: "-{cost}",
       transfersChipFree: "{chip}",
+      expertRating: "Expert Rating",
+      expertRatingShort: "Rating",
+      expertRatingValue: "{score}%",
+      expertTierElite: "Elite XI",
+      expertTierStrong: "Strong XI",
+      expertTierNeedsWork: "Needs Tweaks",
+      expertPopoverAria: "View Expert Rating breakdown",
+      expertModalTitle: "DoctorFPL Expert Rating",
+      expertModalSubtitle:
+        "5-pillar analysis of your squad, fixtures, bench, and budget for GW {gw}.",
+      expertPillarLineup: "Starting XI & Matchups",
+      expertPillarCaptain: "Captaincy Ceiling",
+      expertPillarHorizon: "Next 3 GWs Schedule",
+      expertPillarBench: "Minutes & Bench Cover",
+      expertPillarEfficiency: "Budget & Hit Efficiency",
+      expertInsightsHeading: "Tactical Notes",
+      expertInsights: {
+        optimalReady:
+          "Optimal captaincy, starting XI, and fixture balance for this Gameweek.",
+        incompleteSquad:
+          "Complete your 15-player squad ({picked}/15 picked) for a full rating.",
+        overBudget:
+          "Squad exceeds budget by £{deficit}m — downgrade a slot to balance.",
+        captainFlagged:
+          "Your Captain is flagged or has a Blank GW — switch the armband.",
+        suboptimalCaptain:
+          "Captaining {player} adds +{pts} expected points this Gameweek.",
+        benchPointsLeft:
+          "+{pts} xP sitting on your bench — tap Best XI to optimize.",
+        flaggedStarters:
+          "{count} starter(s) carry an injury doubt or Blank GW risk.",
+        defensiveDoubleTough:
+          "High concession risk: 2+ {club} defenders starting in a tough fixture.",
+        clubScheduleTrap:
+          "3 {club} players face a tough run or Blank over the next 3 GWs.",
+        thinBench:
+          "Thin auto-sub cover on the bench in case of late rotation.",
+        idleBank:
+          "£{bank}m sitting unused in the bank could upgrade your Starting XI.",
+        negativeHit:
+          "The -{cost} transfer hit doesn't pay back within 3 Gameweeks.",
+      },
       bank: "Bank",
       bankValue: "£{value}m",
       squadValueSub: "Val £{value}m",
       overBudgetSub: "-£{value}m",
       projectedXpts: "GW {gw} xP",
+      projectedXptsMobile: "GW{gw} xP",
       netXptsSub: "After -{cost}",
       benchXptsSub: "Bench {pts}",
       squadRating: "{score}%",
@@ -1035,6 +1081,8 @@ export const en = {
       lensXpts: "xPts",
       lensNext3: "Next 3",
       lensPrices: "Price",
+      next3GwMobile: "{gw}",
+      next3GwDesktop: "GW{gw}",
       emptySlotLabel: "+ {pos}",
       newSigningTag: "NEW",
       blankTag: "BGW",
@@ -1107,6 +1155,8 @@ export const en = {
       defaultDraftName: "Plan 1",
       linkedDraftName: "{team}",
       scratchDraftName: "New Squad",
+      templateDraftName: "Template Squad",
+      templateToast: "Loaded optimal £100m Template Squad (GW {gw})",
       copySuffix: "{name} (2)",
       switcherLabel: "My Plans ({count})",
       guestLocalHint: "Sign in to save & sync unlimited plans across devices",
@@ -1150,34 +1200,25 @@ export const en = {
     },
     onboarding: {
       badge: "DOCTOR FPL · TEAM PLANNER",
-      title: "Plan Every Gameweek Ahead Like an Elite Manager",
+      title: "Plan Your Squad Smarter Through GW 38",
       subtitle:
-        "Official 2026/27 FPL rules, live expected points (xP), smart chip timing, and unlimited saved plans.",
-      slide1Tab: "Multi-GW Math",
-      slide1Title: "Exact Free Transfers, Selling Prices & Hits",
-      slide1Desc:
-        "Navigate from GW {gw} to GW 38 with automatic 5-FT rollover, 50% profit selling rules, and 3-GW hit net xP.",
-      slide2Tab: "Chip Plan",
-      slide2Title: "Smart Non-Overlapping Roadmap for All 4 Chips",
-      slide2Desc:
-        "Finds the highest-gain Gameweek for Wildcard, Free Hit, Bench Boost, and Triple Captain across Half 1 & Half 2.",
-      slide3Tab: "Upgrades & Plans",
-      slide3Title: "1-Tap Smart Upgrades & Side-by-Side Plan Compare",
-      slide3Desc:
-        "Spot instant budget-legal upgrades and compare Plan A vs Plan B over the next 5 Gameweeks.",
-      diagramFtRollover: "FT Rollover",
-      diagramSellRule: "50% Sell Rule",
-      diagramOptimalWindow: "Best Window",
-      diagramVsEdge: "+4.6 xP Edge",
-      idLabel: "Enter your FPL ID or Points URL",
-      idPlaceholder: "e.g. 123456 or fantasy.premierleague.com/entry/...",
-      loadByIdCta: "Import Team",
-      orDivider: "OR",
-      startEmptyCta: "Start Without FPL ID (Empty £100m Squad)",
+        "Test transfers, captaincy, and chips ahead of time with exact official FPL rules and live expected points.",
+      feature1:
+        "Exact selling prices, 5-FT rollover & Blank/Double GW tracking",
+      feature2:
+        "Smart Expert Rating, 4-Chip roadmap & budget-legal upgrades",
+      feature3:
+        "Unlimited free saved plans, side-by-side comparison & HD export",
+      previewGwPill: "GW {gw} → GW 38",
+      previewRatingLabel: "Expert Rating",
+      previewXptsLabel: "Expected Pts",
+      primaryLoadCta: "Load Your FPL Team",
+      idPlaceholder: "Enter FPL Team ID or paste Points URL…",
+      confirmImportCta: "Import",
+      secondaryTemplateCta: "Template Squad",
+      secondaryEmptyCta: "Empty £100m Squad",
       signInPrompt: "Already have an account?",
       signInLink: "Sign in to sync saved plans",
-      prevSlideAria: "Previous feature",
-      nextSlideAria: "Next feature",
     },
     authGate: {
       badge: "FREE ACCOUNT REQUIRED",
@@ -1196,6 +1237,8 @@ export const en = {
       generating: "Creating image…",
       previewAlt: "DoctorFPL Gameweek {gw} squad image",
       gwBadge: "GAMEWEEK {gw}",
+      adBannerTitle: "DoctorFPL Team Planner",
+      expertRatingLabel: "Expert Rating",
       projectedLabel: "Expected Pts",
       bankLabel: "Bank",
       formationLabel: "Formation",

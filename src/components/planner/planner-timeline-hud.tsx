@@ -4,9 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import {
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Info,
   SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
 import { LocalTime } from "@/components/local-time";
 import { Button } from "@/components/ui/button";
@@ -15,6 +18,7 @@ import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { FPL_HALF_SEASON_SPLIT_GW } from "@/lib/planner-engine";
 import type {
+  ExpertRatingInsight,
   PlannerGameweekDto,
   ResolvedPlannerGwState,
 } from "@/lib/planner-types";
@@ -34,6 +38,74 @@ function chipShortLabel(
       return shortCopy.bboost;
     case "3xc":
       return shortCopy.tripleCaptain;
+  }
+}
+
+function formatExpertInsight(
+  insight: ExpertRatingInsight,
+  insightsCopy: ReturnType<typeof getDictionary>["planner"]["hud"]["expertInsights"]
+): { text: string; positive: boolean } {
+  switch (insight.kind) {
+    case "optimal_ready":
+      return { text: insightsCopy.optimalReady, positive: true };
+    case "incomplete_squad":
+      return {
+        text: format(insightsCopy.incompleteSquad, { picked: insight.picked }),
+        positive: false,
+      };
+    case "over_budget":
+      return {
+        text: format(insightsCopy.overBudget, { deficit: insight.deficit }),
+        positive: false,
+      };
+    case "captain_flagged":
+      return { text: insightsCopy.captainFlagged, positive: false };
+    case "suboptimal_captain":
+      return {
+        text: format(insightsCopy.suboptimalCaptain, {
+          player: insight.bestPlayer,
+          pts: insight.gainPts.toFixed(1),
+        }),
+        positive: false,
+      };
+    case "bench_points_left":
+      return {
+        text: format(insightsCopy.benchPointsLeft, {
+          pts: insight.deltaPts.toFixed(1),
+        }),
+        positive: false,
+      };
+    case "flagged_starters":
+      return {
+        text: format(insightsCopy.flaggedStarters, { count: insight.count }),
+        positive: false,
+      };
+    case "defensive_double_tough":
+      return {
+        text: format(insightsCopy.defensiveDoubleTough, {
+          club: insight.clubShort,
+        }),
+        positive: false,
+      };
+    case "club_schedule_trap":
+      return {
+        text: format(insightsCopy.clubScheduleTrap, {
+          club: insight.clubShort,
+        }),
+        positive: false,
+      };
+    case "thin_bench":
+      return { text: insightsCopy.thinBench, positive: false };
+    case "idle_bank":
+      return {
+        text: format(insightsCopy.idleBank, { bank: insight.bank }),
+        positive: false,
+      };
+    case "negative_hit":
+      return {
+        text: format(insightsCopy.negativeHit, { cost: insight.cost }),
+        positive: false,
+      };
   }
 }
 
@@ -285,13 +357,14 @@ export function PlannerTimelineHud({
         </div>
       </div>
 
-      {/* Row 2: Compact Single-Row 4-Column Scoreboard (`1x4` on Mobile & Desktop) */}
-      <dl className="grid grid-cols-4 gap-px bg-border">
+      {/* Row 2: Compact Single-Row 5-Column Scoreboard (`1x5` on Mobile & Desktop) */}
+      <dl className="grid grid-cols-5 gap-px bg-border">
         {/* Metric 1: Free Transfers + 1-Click Balance Override */}
-        <div className="flex flex-col justify-between bg-card px-1.5 py-2 sm:px-3.5 sm:py-2.5">
-          <div className="flex items-center justify-between gap-0.5">
+        <div className="flex min-w-0 flex-col justify-between bg-card px-1 py-2 sm:px-3 sm:py-2.5">
+          <div className="flex min-w-0 items-center justify-between gap-0.5">
             <dt className="truncate text-[length:var(--text-planner-hud-label)] font-bold text-muted-foreground sm:text-xs">
-              {copy.hud.freeTransfers}
+              <span className="sm:hidden">{copy.hud.freeTransfersMobile}</span>
+              <span className="hidden sm:inline">{copy.hud.freeTransfers}</span>
             </dt>
 
             <PopoverPrimitive.Root
@@ -304,7 +377,7 @@ export function PlannerTimelineHud({
                   title={copy.hud.overrideTrigger}
                   aria-label={copy.hud.overrideTrigger}
                   className={cn(
-                    "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md border text-xs transition-colors hover:bg-muted",
+                    "inline-flex size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-md border text-xs transition-colors hover:bg-muted sm:size-5",
                     currentFtOverride !== null || currentBankOverride !== null
                       ? "border-pitch-strong/40 bg-pitch-soft text-pitch-strong"
                       : "border-border text-muted-foreground"
@@ -396,7 +469,7 @@ export function PlannerTimelineHud({
             </PopoverPrimitive.Root>
           </div>
 
-          <dd className="mt-0.5 font-heading text-base font-extrabold leading-tight text-navy tabular-nums sm:text-xl">
+          <dd className="mt-0.5 font-heading text-[length:var(--text-planner-hud-val-mobile)] font-extrabold leading-tight text-navy tabular-nums sm:text-xl">
             {format(copy.hud.ftValue, { count: gwState.freeTransfersAvailable })}
           </dd>
           <span className="hidden text-chip-gw font-semibold text-muted-foreground tabular-nums sm:block">
@@ -405,13 +478,13 @@ export function PlannerTimelineHud({
         </div>
 
         {/* Metric 2: Transfers & Hits */}
-        <div className="flex flex-col justify-between bg-card px-1.5 py-2 sm:px-3.5 sm:py-2.5">
+        <div className="flex min-w-0 flex-col justify-between bg-card px-1 py-2 sm:px-3 sm:py-2.5">
           <dt className="truncate text-[length:var(--text-planner-hud-label)] font-bold text-muted-foreground sm:text-xs">
             {copy.hud.transfersHits}
           </dt>
           <dd
             className={cn(
-              "mt-0.5 font-heading text-base font-extrabold leading-tight tabular-nums sm:text-xl",
+              "mt-0.5 font-heading text-[length:var(--text-planner-hud-val-mobile)] font-extrabold leading-tight tabular-nums sm:text-xl",
               gwState.hitCost > 0
                 ? "text-danger"
                 : gwState.activeChip === "wildcard" ||
@@ -436,19 +509,207 @@ export function PlannerTimelineHud({
                   })}
           </dd>
           <span className="hidden text-chip-gw font-semibold text-muted-foreground tabular-nums sm:block">
-            {format(copy.hud.squadRating, { score: gwState.squadRating })}
+            {gwState.transfersCount === 1
+              ? copy.timeline.movesSingle
+              : format(copy.timeline.movesPlural, {
+                  count: gwState.transfersCount,
+                })}
           </span>
         </div>
 
-        {/* Metric 3: Bank & Selling Value */}
-        <div className="flex flex-col justify-between bg-card px-1.5 py-2 sm:px-3.5 sm:py-2.5">
+        {/* Metric 3: DoctorFPL Expert Rating (Between Hit & Bank) + 5-Pillar Breakdown Popover */}
+        <PopoverPrimitive.Root>
+          <PopoverPrimitive.Trigger asChild>
+            <button
+              type="button"
+              title={copy.hud.expertPopoverAria}
+              aria-label={copy.hud.expertPopoverAria}
+              className="group flex min-w-0 cursor-pointer flex-col justify-between bg-card px-1 py-2 text-start transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 focus-visible:outline-none sm:px-3 sm:py-2.5"
+            >
+              <dt className="flex w-full min-w-0 items-center justify-between gap-0.5 text-[length:var(--text-planner-hud-label)] font-bold text-muted-foreground sm:text-xs">
+                <span className="truncate">
+                  <span className="sm:hidden">{copy.hud.expertRatingShort}</span>
+                  <span className="hidden sm:inline">{copy.hud.expertRating}</span>
+                </span>
+                <Info
+                  aria-hidden="true"
+                  className="size-3 shrink-0 text-muted-foreground/75 transition-colors group-hover:text-navy"
+                />
+              </dt>
+
+              <dd
+                key={`${activeGw}-${gwState.expertRating}`}
+                dir="ltr"
+                className={cn(
+                  "animate-score-pop mt-0.5 truncate text-start font-heading text-[length:var(--text-planner-hud-val-mobile)] font-extrabold leading-tight tabular-nums sm:text-xl",
+                  gwState.expertRating >= 85
+                    ? "text-pitch-strong"
+                    : gwState.expertRating >= 70
+                      ? "text-navy"
+                      : gwState.expertRating > 0
+                        ? "text-gold-strong"
+                        : "text-muted-foreground"
+                )}
+              >
+                {format(copy.hud.expertRatingValue, {
+                  score: gwState.expertRating.toFixed(1),
+                })}
+              </dd>
+
+              <span className="hidden truncate text-chip-gw font-semibold text-muted-foreground sm:block">
+                {gwState.expertRating >= 85
+                  ? copy.hud.expertTierElite
+                  : gwState.expertRating >= 70
+                    ? copy.hud.expertTierStrong
+                    : copy.hud.expertTierNeedsWork}
+              </span>
+            </button>
+          </PopoverPrimitive.Trigger>
+
+          <PopoverPrimitive.Portal>
+            <PopoverPrimitive.Content
+              dir={dirFor(locale)}
+              sideOffset={8}
+              collisionPadding={12}
+              className="z-50 w-80 max-w-[calc(100vw-var(--dialog-inset))] rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-xl outline-none"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-pitch-strong"
+                    />
+                    <p className="truncate font-sans text-sm font-extrabold text-navy">
+                      {copy.hud.expertModalTitle}
+                    </p>
+                  </div>
+                  <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                    {format(copy.hud.expertModalSubtitle, { gw: activeGw })}
+                  </p>
+                </div>
+
+                <span
+                  dir="ltr"
+                  className={cn(
+                    "shrink-0 rounded-xl px-2.5 py-1 font-heading text-base font-extrabold tabular-nums",
+                    gwState.expertRating >= 85
+                      ? "bg-pitch-soft text-pitch-strong"
+                      : gwState.expertRating >= 70
+                        ? "bg-slate-100 text-navy"
+                        : "bg-gold-soft text-gold-strong"
+                  )}
+                >
+                  {format(copy.hud.expertRatingValue, {
+                    score: gwState.expertRating.toFixed(1),
+                  })}
+                </span>
+              </div>
+
+              <div className="mt-3.5 space-y-2.5">
+                {(
+                  [
+                    {
+                      label: copy.hud.expertPillarLineup,
+                      val: gwState.expertBreakdown.lineupScore,
+                    },
+                    {
+                      label: copy.hud.expertPillarCaptain,
+                      val: gwState.expertBreakdown.captaincyScore,
+                    },
+                    {
+                      label: copy.hud.expertPillarHorizon,
+                      val: gwState.expertBreakdown.fixtureHorizonScore,
+                    },
+                    {
+                      label: copy.hud.expertPillarBench,
+                      val: gwState.expertBreakdown.availabilityBenchScore,
+                    },
+                    {
+                      label: copy.hud.expertPillarEfficiency,
+                      val: gwState.expertBreakdown.efficiencyScore,
+                    },
+                  ] as const
+                ).map((pillar) => (
+                  <div key={pillar.label} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="truncate font-bold text-navy">
+                        {pillar.label}
+                      </span>
+                      <span
+                        dir="ltr"
+                        className="shrink-0 font-heading font-extrabold text-navy tabular-nums"
+                      >
+                        {pillar.val}%
+                      </span>
+                    </div>
+                    <div className="expert-pillar-track">
+                      <div
+                        style={{ width: `${pillar.val}%` }}
+                        className={cn(
+                          "h-full rounded-full transition-all",
+                          pillar.val >= 85
+                            ? "bg-pitch-strong"
+                            : pillar.val >= 70
+                              ? "bg-action"
+                              : "bg-gold"
+                        )}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {gwState.expertBreakdown.insights.length > 0 ? (
+                <div className="mt-3.5 border-t border-border pt-3">
+                  <span className="block text-chip-gw font-extrabold uppercase text-muted-foreground">
+                    {copy.hud.expertInsightsHeading}
+                  </span>
+                  <ul className="mt-1.5 space-y-1.5">
+                    {gwState.expertBreakdown.insights.map((ins, idx) => {
+                      const formatted = formatExpertInsight(
+                        ins,
+                        copy.hud.expertInsights
+                      );
+                      return (
+                        <li
+                          key={idx}
+                          className={cn(
+                            "flex items-start gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold leading-snug",
+                            formatted.positive
+                              ? "bg-pitch-soft/80 text-pitch-strong"
+                              : "bg-slate-100 text-navy"
+                          )}
+                        >
+                          <CheckCircle2
+                            aria-hidden="true"
+                            className={cn(
+                              "mt-0.5 size-3.5 shrink-0",
+                              formatted.positive
+                                ? "text-pitch-strong"
+                                : "text-action"
+                            )}
+                          />
+                          <span>{formatted.text}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
+            </PopoverPrimitive.Content>
+          </PopoverPrimitive.Portal>
+        </PopoverPrimitive.Root>
+
+        {/* Metric 4: Bank & Selling Value */}
+        <div className="flex min-w-0 flex-col justify-between bg-card px-1 py-2 sm:px-3 sm:py-2.5">
           <dt className="truncate text-[length:var(--text-planner-hud-label)] font-bold text-muted-foreground sm:text-xs">
             {copy.hud.bank}
           </dt>
           <dd
             dir="ltr"
             className={cn(
-              "mt-0.5 truncate text-start font-heading text-base font-extrabold leading-tight tabular-nums sm:text-xl",
+              "mt-0.5 truncate text-start font-heading text-[length:var(--text-planner-hud-val-mobile)] font-extrabold leading-tight tabular-nums sm:text-xl",
               isOverBudget ? "text-danger" : "text-pitch-strong"
             )}
           >
@@ -456,7 +717,7 @@ export function PlannerTimelineHud({
           </dd>
           <span
             className={cn(
-              "hidden text-chip-gw font-semibold tabular-nums sm:block",
+              "hidden truncate text-chip-gw font-semibold tabular-nums sm:block",
               isOverBudget ? "font-bold text-danger" : "text-muted-foreground"
             )}
           >
@@ -468,19 +729,24 @@ export function PlannerTimelineHud({
           </span>
         </div>
 
-        {/* Metric 4: Projected GW xPts */}
-        <div className="flex flex-col justify-between bg-card px-1.5 py-2 sm:px-3.5 sm:py-2.5">
-          <dt className="whitespace-nowrap text-[length:var(--text-planner-hud-label)] font-bold text-muted-foreground sm:text-xs">
-            {format(copy.hud.projectedXpts, { gw: activeGw })}
+        {/* Metric 5: Projected GW xPts */}
+        <div className="flex min-w-0 flex-col justify-between bg-card px-1 py-2 sm:px-3 sm:py-2.5">
+          <dt className="truncate text-[length:var(--text-planner-hud-label)] font-bold text-muted-foreground sm:text-xs">
+            <span className="sm:hidden">
+              {format(copy.hud.projectedXptsMobile, { gw: activeGw })}
+            </span>
+            <span className="hidden sm:inline">
+              {format(copy.hud.projectedXpts, { gw: activeGw })}
+            </span>
           </dt>
           <dd
             key={`${activeGw}-${gwState.netGwXpts}`}
             dir="ltr"
-            className="animate-score-pop mt-0.5 text-start font-heading text-base font-extrabold leading-tight text-navy tabular-nums sm:text-xl"
+            className="animate-score-pop mt-0.5 text-start font-heading text-[length:var(--text-planner-hud-val-mobile)] font-extrabold leading-tight text-navy tabular-nums sm:text-xl"
           >
             {gwState.netGwXpts.toFixed(1)}
           </dd>
-          <span className="hidden text-chip-gw font-semibold text-muted-foreground tabular-nums sm:block">
+          <span className="hidden truncate text-chip-gw font-semibold text-muted-foreground tabular-nums sm:block">
             {gwState.hitCost > 0
               ? format(copy.hud.netXptsSub, { cost: gwState.hitCost })
               : format(copy.hud.benchXptsSub, {

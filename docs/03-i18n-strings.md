@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{delta}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{first}`, `{fixture}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inPts}`, `{language}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextGw}`, `{now}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{score}`, `{season}`, `{second}`, `{sell}`, `{sign}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{first}`, `{fixture}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inPts}`, `{language}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextGw}`, `{now}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{picked}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{score}`, `{season}`, `{second}`, `{sell}`, `{sign}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -730,7 +730,8 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.actions.syncMyTeam` | Sync FPL | تحديث فريقي |
+| `planner.actions.syncMyTeam` | Sync FPL | مزامنة فريقي |
+| `planner.actions.syncMyTeamDesktop` | Sync FPL Team | مزامنة فريقي |
 | `planner.actions.importById` | Import FPL ID | استيراد الفريق بالـ ID |
 | `planner.actions.buildScratch` | Clear Pitch | تفريغ الملعب |
 | `planner.actions.autoComplete` | Auto-Fill 15 | إكمال تلقائي |
@@ -748,8 +749,9 @@ numeral systems inside one table destroys column scanning.
 | `planner.actions.quickPlayers` | Players | اللاعبون |
 | `planner.actions.quickUpgrades` | Upgrades | تبديلات ذكية |
 | `planner.actions.newPlanMenuAria` | New squad options | خيارات تشكيلة جديدة |
-| `planner.actions.createFromScratch` | Create from Scratch | بناء تشكيلة من الصفر |
-| `planner.actions.loadYourFplTeam` | Load Your FPL Team | استيراد فريقك بالـ ID |
+| `planner.actions.createFromScratch` | Empty £100m Squad | تشكيلة فارغة (£100m) |
+| `planner.actions.startTemplateSquad` | Template Squad | تشكيلة Template جاهزة |
+| `planner.actions.loadYourFplTeam` | Load Your FPL Team | استيراد فريقك من الفانتازي |
 | `planner.actions.guideTriggerAria` | How Team Planner works | جولة تعريفية بمخطط الفريق |
 
 #### planner.welcomeBar
@@ -782,17 +784,34 @@ numeral systems inside one table destroys column scanning.
 | Key | English | العربية |
 |---|---|---|
 | `planner.hud.freeTransfers` | FT | التبديلات |
+| `planner.hud.freeTransfersMobile` | FT | تبديل |
 | `planner.hud.ftValue` | {count} | {count} |
 | `planner.hud.ftNextSub` | Next: {next} | القادمة: {next} |
 | `planner.hud.transfersHits` | Hit | السالب |
 | `planner.hud.transfersFreeValue` | 0 | 0 |
 | `planner.hud.transfersHitValue` | -{cost} | -{cost} |
 | `planner.hud.transfersChipFree` | {chip} | {chip} |
+| `planner.hud.expertRating` | Expert Rating | تقييم التشكيلة |
+| `planner.hud.expertRatingShort` | Rating | التقييم |
+| `planner.hud.expertRatingValue` | {score}% | {score}% |
+| `planner.hud.expertTierElite` | Elite XI | تشكيلة نخبة |
+| `planner.hud.expertTierStrong` | Strong XI | تشكيلة قوية |
+| `planner.hud.expertTierNeedsWork` | Needs Tweaks | تحتاج تطوير |
+| `planner.hud.expertPopoverAria` | View Expert Rating breakdown | عرض تفصيل التقييم الذكي للتشكيلة |
+| `planner.hud.expertModalTitle` | DoctorFPL Expert Rating | التقييم الذكي للتشكيلة |
+| `planner.hud.expertModalSubtitle` | 5-pillar analysis of your squad, fixtures, bench, and budget for GW {gw}. | تحليل ذكي لقوة الأساسيين والجدول والدكة والميزانية للجولة {gw}. |
+| `planner.hud.expertPillarLineup` | Starting XI & Matchups | قوة الأساسيين والمواجهات |
+| `planner.hud.expertPillarCaptain` | Captaincy Ceiling | دقة اختيار الكابتن |
+| `planner.hud.expertPillarHorizon` | Next 3 GWs Schedule | جاهزية جدول 3 جولات |
+| `planner.hud.expertPillarBench` | Minutes & Bench Cover | أمان الدقائق والدكة |
+| `planner.hud.expertPillarEfficiency` | Budget & Hit Efficiency | كفاءة الميزانية والسالب |
+| `planner.hud.expertInsightsHeading` | Tactical Notes | ملاحظات تكتيكية |
 | `planner.hud.bank` | Bank | البنك |
 | `planner.hud.bankValue` | £{value}m | £{value}m |
 | `planner.hud.squadValueSub` | Val £{value}m | الفريق £{value}m |
 | `planner.hud.overBudgetSub` | -£{value}m | عجز £{value}m |
 | `planner.hud.projectedXpts` | GW {gw} xP | توقع الجولة {gw} |
+| `planner.hud.projectedXptsMobile` | GW{gw} xP | توقع {gw} |
 | `planner.hud.netXptsSub` | After -{cost} | بعد خصم -{cost} |
 | `planner.hud.benchXptsSub` | Bench {pts} | الدكة {pts} |
 | `planner.hud.squadRating` | {score}% | {score}% |
@@ -838,6 +857,8 @@ numeral systems inside one table destroys column scanning.
 | `planner.pitch.lensXpts` | xPts | النقاط |
 | `planner.pitch.lensNext3` | Next 3 | 3 جولات |
 | `planner.pitch.lensPrices` | Price | السعر |
+| `planner.pitch.next3GwMobile` | {gw} | {gw} |
+| `planner.pitch.next3GwDesktop` | GW{gw} | GW{gw} |
 | `planner.pitch.emptySlotLabel` | + {pos} | + {pos} |
 | `planner.pitch.newSigningTag` | NEW | جديد |
 | `planner.pitch.blankTag` | BGW | بلانك |
@@ -901,6 +922,8 @@ numeral systems inside one table destroys column scanning.
 | `planner.drafts.defaultDraftName` | Plan 1 | خطتي ١ |
 | `planner.drafts.linkedDraftName` | {team} | {team} |
 | `planner.drafts.scratchDraftName` | New Squad | تشكيلة جديدة |
+| `planner.drafts.templateDraftName` | Template Squad | تشكيلة Template |
+| `planner.drafts.templateToast` | Loaded optimal £100m Template Squad (GW {gw}) | تم تجهيز تشكيلة Template المتكاملة للجولة {gw}! |
 | `planner.drafts.copySuffix` | {name} (2) | {name} (2) |
 | `planner.drafts.switcherLabel` | My Plans ({count}) | خططي ({count}) |
 | `planner.drafts.guestLocalHint` | Sign in to save & sync unlimited plans across devices | سجّل دخولك لحفظ ومزامنة عدد غير محدود من الخطط مجاناً |
@@ -947,30 +970,21 @@ numeral systems inside one table destroys column scanning.
 | Key | English | العربية |
 |---|---|---|
 | `planner.onboarding.badge` | DOCTOR FPL · TEAM PLANNER | دكتور فانتازي · مخطط الفريق |
-| `planner.onboarding.title` | Plan Every Gameweek Ahead Like an Elite Manager | خطّط لجولاتك القادمة بدقة محترفي الفانتازي |
-| `planner.onboarding.subtitle` | Official 2026/27 FPL rules, live expected points (xP), smart chip timing, and unlimited saved plans. | حسابات الفانتازي الرسمية ١٠٠٪، توقعات النقاط (xP)، التوقيت الأمثل للشيبس، ومقارنة الخطط. |
-| `planner.onboarding.slide1Tab` | Multi-GW Math | تخطيط الجولات |
-| `planner.onboarding.slide1Title` | Exact Free Transfers, Selling Prices & Hits | ترحيل التبديلات وأسعار البيع والسالب بدقة رسمية |
-| `planner.onboarding.slide1Desc` | Navigate from GW {gw} to GW 38 with automatic 5-FT rollover, 50% profit selling rules, and 3-GW hit net xP. | تنقّل بسلاسة من الجولة {gw} حتى الجولة 38 مع ترحيل حتى 5 تبديلات وحساب ربح البيع وصافي النقاط. |
-| `planner.onboarding.slide2Tab` | Chip Plan | مخطط الشيبس |
-| `planner.onboarding.slide2Title` | Smart Non-Overlapping Roadmap for All 4 Chips | توقيت ذكي غير متداخل لتفعيل الشيبس الأربع |
-| `planner.onboarding.slide2Desc` | Finds the highest-gain Gameweek for Wildcard, Free Hit, Bench Boost, and Triple Captain across Half 1 & Half 2. | يرشّح لك أفضل جولة مستقلة للوايلد كارد والفري هيت والبنش بوست والتريبل كابتن في الدورين الأول والثاني. |
-| `planner.onboarding.slide3Tab` | Upgrades & Plans | مقترحات ومقارنة |
-| `planner.onboarding.slide3Title` | 1-Tap Smart Upgrades & Side-by-Side Plan Compare | تبديلات ذكية ومقارنة خططك جنباً إلى جنب |
-| `planner.onboarding.slide3Desc` | Spot instant budget-legal upgrades and compare Plan A vs Plan B over the next 5 Gameweeks. | اكتشف أقوى الصفقات المتاحة ضمن ميزانيتك، وقارن بين خططك المختلفة خلال 5 جولات قادمة. |
-| `planner.onboarding.diagramFtRollover` | FT Rollover | ترحيل التبديلات |
-| `planner.onboarding.diagramSellRule` | 50% Sell Rule | أسعار البيع الرسمية |
-| `planner.onboarding.diagramOptimalWindow` | Best Window | التوقيت الأمثل |
-| `planner.onboarding.diagramVsEdge` | +4.6 xP Edge | تفوّق +4.6 xP |
-| `planner.onboarding.idLabel` | Enter your FPL ID or Points URL | أدخل رقم الـ FPL ID أو رابط فريقك |
-| `planner.onboarding.idPlaceholder` | e.g. 123456 or fantasy.premierleague.com/entry/... | مثال: 123456 أو رابط صفحة النقاط... |
-| `planner.onboarding.loadByIdCta` | Import Team | استيراد فريقي |
-| `planner.onboarding.orDivider` | OR | أو |
-| `planner.onboarding.startEmptyCta` | Start Without FPL ID (Empty £100m Squad) | البدء بدون FPL ID (تشكيلة فارغة £100m) |
-| `planner.onboarding.signInPrompt` | Already have an account? | لديك حساب في المنصة؟ |
-| `planner.onboarding.signInLink` | Sign in to sync saved plans | تسجيل الدخول لمزامنة خططك |
-| `planner.onboarding.prevSlideAria` | Previous feature | الميزة السابقة |
-| `planner.onboarding.nextSlideAria` | Next feature | الميزة التالية |
+| `planner.onboarding.title` | Plan Your Squad Smarter Through GW 38 | خطّط لتشكيلتك بذكاء حتى الجولة 38 |
+| `planner.onboarding.subtitle` | Test transfers, captaincy, and chips ahead of time with exact official FPL rules and live expected points. | جرّب التبديلات والشيبس والكابتنية مسبقاً بقوانين الفانتازي الرسمية وتوقعات النقاط الذكية. |
+| `planner.onboarding.feature1` | Exact selling prices, 5-FT rollover & Blank/Double GW tracking | حساب دقيق لأسعار البيع وترحيل حتى 5 تبديلات ومواقف البلانك والدبل |
+| `planner.onboarding.feature2` | Smart Expert Rating, 4-Chip roadmap & budget-legal upgrades | تقييم ذكي للتشكيلة (Expert Rating) ومخطط للشيبس وتبديلات مقترحة |
+| `planner.onboarding.feature3` | Unlimited free saved plans, side-by-side comparison & HD export | حفظ ومقارنة خطط لا محدودة مجاناً وتصدير التشكيلة كصورة احترافية |
+| `planner.onboarding.previewGwPill` | GW {gw} → GW 38 | الجولة {gw} ← 38 |
+| `planner.onboarding.previewRatingLabel` | Expert Rating | تقييم التشكيلة |
+| `planner.onboarding.previewXptsLabel` | Expected Pts | النقاط المتوقعة |
+| `planner.onboarding.primaryLoadCta` | Load Your FPL Team | استيراد فريقك من الفانتازي |
+| `planner.onboarding.idPlaceholder` | Enter FPL Team ID or paste Points URL… | اكتب رقم الـ FPL ID أو الصق رابط النقاط… |
+| `planner.onboarding.confirmImportCta` | Import | استيراد |
+| `planner.onboarding.secondaryTemplateCta` | Template Squad | تشكيلة Template جاهزة |
+| `planner.onboarding.secondaryEmptyCta` | Empty £100m Squad | تشكيلة فارغة (£100m) |
+| `planner.onboarding.signInPrompt` | Already have an account? | لديك حساب بالفعل؟ |
+| `planner.onboarding.signInLink` | Sign in to sync saved plans | سجّل دخولك لمزامنة خططك |
 
 #### planner.authGate
 
@@ -993,6 +1007,8 @@ numeral systems inside one table destroys column scanning.
 | `planner.exportImage.generating` | Creating image… | بنجهّز الصورة… |
 | `planner.exportImage.previewAlt` | DoctorFPL Gameweek {gw} squad image | صورة تشكيلة الجولة {gw} من DoctorFPL |
 | `planner.exportImage.gwBadge` | GAMEWEEK {gw} | الجولة {gw} |
+| `planner.exportImage.adBannerTitle` | DoctorFPL Team Planner | DoctorFPL Team Planner |
+| `planner.exportImage.expertRatingLabel` | Expert Rating | تقييم التشكيلة |
 | `planner.exportImage.projectedLabel` | Expected Pts | النقاط المتوقعة |
 | `planner.exportImage.bankLabel` | Bank | البنك |
 | `planner.exportImage.formationLabel` | Formation | الخطة |
@@ -1601,4 +1617,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1434 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1462 keys, generated from `src/i18n/dictionaries/en.ts`._
