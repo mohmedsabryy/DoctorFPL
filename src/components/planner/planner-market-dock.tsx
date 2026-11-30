@@ -39,7 +39,92 @@ import {
 import { cn } from "@/lib/utils";
 
 export type MarketTab = "players" | "smart";
-type MarketSort = "gwXpts" | "next5Xpts" | "price" | "form" | "own";
+type MarketSort =
+  | "gwXpts"
+  | "next5Xpts"
+  | "totalPts"
+  | "form"
+  | "own"
+  | "transfersIn"
+  | "transfersOut"
+  | "price";
+
+function formatCompactCount(count: number): string {
+  const abs = Math.abs(count);
+  if (abs >= 1_000_000) return `${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${Math.round(abs / 1_000)}k`;
+  return String(abs);
+}
+
+type MarketStatLabels = {
+  colLabelXpts: string;
+  colLabel5Gw: string;
+  colLabelPts: string;
+  colLabelForm: string;
+  colLabelOwn: string;
+  colLabelBought: string;
+  colLabelSold: string;
+};
+
+function resolveRowSortColumn(
+  sortBy: MarketSort,
+  row: PlannerPlayer,
+  rowGwXpts: number,
+  row5Xpts: number,
+  labels: MarketStatLabels
+): { statVal: string; statLabel: string; statColor: string } {
+  if (sortBy === "next5Xpts") {
+    return {
+      statVal: row5Xpts.toFixed(1),
+      statLabel: labels.colLabel5Gw,
+      statColor: "text-pitch-strong",
+    };
+  }
+  if (sortBy === "totalPts") {
+    return {
+      statVal: String(row.totalPoints),
+      statLabel: labels.colLabelPts,
+      statColor: "text-navy",
+    };
+  }
+  if (sortBy === "form") {
+    return {
+      statVal: (row.form ?? 0).toFixed(1),
+      statLabel: labels.colLabelForm,
+      statColor: "text-navy",
+    };
+  }
+  if (sortBy === "own") {
+    return {
+      statVal: `${(row.selectedByPercent ?? 0).toFixed(1)}%`,
+      statLabel: labels.colLabelOwn,
+      statColor: "text-navy",
+    };
+  }
+  if (sortBy === "transfersIn") {
+    return {
+      statVal: `+${formatCompactCount(row.transfersInEvent ?? 0)}`,
+      statLabel: labels.colLabelBought,
+      statColor: "text-pitch-strong",
+    };
+  }
+  if (sortBy === "transfersOut") {
+    return {
+      statVal: `-${formatCompactCount(row.transfersOutEvent ?? 0)}`,
+      statLabel: labels.colLabelSold,
+      statColor: "text-danger",
+    };
+  }
+  return {
+    statVal: rowGwXpts.toFixed(1),
+    statLabel: labels.colLabelXpts,
+    statColor: "text-pitch-strong",
+  };
+}
+
+function isOwnSubLabelSort(sortBy: MarketSort): boolean {
+  return sortBy === "gwXpts" || sortBy === "price";
+}
 
 const QUICK_PRICE_STEPS = [45, 55, 65, 80] as const;
 
@@ -230,16 +315,34 @@ export function PlannerMarketDock({
           b.totalPoints - a.totalPoints
         );
       }
-      if (sortBy === "price") {
-        return b.nowCost - a.nowCost || b.totalPoints - a.totalPoints;
+      if (sortBy === "totalPts") {
+        return (
+          b.totalPoints - a.totalPoints ||
+          getPlayerGwXpts(b, gw) - getPlayerGwXpts(a, gw)
+        );
       }
       if (sortBy === "form") {
         return (b.form ?? 0) - (a.form ?? 0) || b.totalPoints - a.totalPoints;
       }
-      return (
-        (b.selectedByPercent ?? 0) - (a.selectedByPercent ?? 0) ||
-        b.totalPoints - a.totalPoints
-      );
+      if (sortBy === "own") {
+        return (
+          (b.selectedByPercent ?? 0) - (a.selectedByPercent ?? 0) ||
+          b.totalPoints - a.totalPoints
+        );
+      }
+      if (sortBy === "transfersIn") {
+        return (
+          (b.transfersInEvent ?? 0) - (a.transfersInEvent ?? 0) ||
+          b.totalPoints - a.totalPoints
+        );
+      }
+      if (sortBy === "transfersOut") {
+        return (
+          (b.transfersOutEvent ?? 0) - (a.transfersOutEvent ?? 0) ||
+          b.totalPoints - a.totalPoints
+        );
+      }
+      return b.nowCost - a.nowCost || b.totalPoints - a.totalPoints;
     });
 
     return matched.slice(0, 60);
@@ -279,9 +382,12 @@ export function PlannerMarketDock({
   const sortOptions: Array<{ id: MarketSort; label: string }> = [
     { id: "gwXpts", label: format(copy.sortGwXpts, { gw }) },
     { id: "next5Xpts", label: copy.sortNext5Xpts },
-    { id: "price", label: copy.sortPrice },
+    { id: "totalPts", label: copy.sortTotalPts },
     { id: "form", label: copy.sortForm },
     { id: "own", label: copy.sortOwn },
+    { id: "transfersIn", label: copy.sortTransfersIn },
+    { id: "transfersOut", label: copy.sortTransfersOut },
+    { id: "price", label: copy.sortPrice },
   ];
   const activeSortLabel =
     sortOptions.find((opt) => opt.id === sortBy)?.label ??
@@ -862,6 +968,15 @@ export function PlannerMarketDock({
                   effectiveMaxBudgetTenths !== null &&
                   row.nowCost > effectiveMaxBudgetTenths;
 
+                const activeStat = resolveRowSortColumn(
+                  sortBy,
+                  row,
+                  rowGwXpts,
+                  row5Xpts,
+                  copy
+                );
+                const showOwnSubLabel = isOwnSubLabelSort(sortBy);
+
                 return (
                   <div
                     key={row.id}
@@ -951,8 +1066,25 @@ export function PlannerMarketDock({
                       </span>
                     </button>
 
-                    <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-                      <div className="flex shrink-0 flex-col items-end gap-0.5 whitespace-nowrap tabular-nums">
+                    <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+                      {/* Dedicated Active Filter / Sort Stat Column */}
+                      <div className="flex min-w-10 shrink-0 flex-col items-end gap-0.5 whitespace-nowrap tabular-nums">
+                        <span
+                          dir="ltr"
+                          className={cn(
+                            "font-heading text-xs font-extrabold leading-none",
+                            activeStat.statColor
+                          )}
+                        >
+                          {activeStat.statVal}
+                        </span>
+                        <span className="text-[length:var(--text-gw-sub)] font-bold leading-none text-muted-foreground">
+                          {activeStat.statLabel}
+                        </span>
+                      </div>
+
+                      {/* Price + Secondary xP / Points Reference Column */}
+                      <div className="flex min-w-10 shrink-0 flex-col items-end gap-0.5 whitespace-nowrap tabular-nums">
                         <span
                           dir="ltr"
                           className={cn(
@@ -966,26 +1098,29 @@ export function PlannerMarketDock({
                         </span>
                         <span
                           dir="ltr"
-                          className="font-heading text-chip-gw font-extrabold leading-none whitespace-nowrap text-pitch-strong"
+                          className="font-heading text-[length:var(--text-gw-sub)] font-bold leading-none whitespace-nowrap text-muted-foreground"
                         >
-                          {format(dictionary.planner.pitch.xptsUnit, {
-                            pts:
-                              // i18n-exempt: internal sort mode enum comparison
-                              sortBy === "next5Xpts"
-                                ? row5Xpts.toFixed(1)
-                                : rowGwXpts.toFixed(1),
-                          })}
+                          {showOwnSubLabel
+                            ? `${(row.selectedByPercent ?? 0).toFixed(0)}%`
+                            : format(dictionary.planner.pitch.xptsUnit, {
+                                pts: rowGwXpts.toFixed(1),
+                              })}
                         </span>
                       </div>
 
+                      {/* Compact Icon-Only `+` / `⇄` / `✓` Action Button */}
                       {inSquad ? (
-                        <span className="inline-flex h-8 min-w-13 items-center justify-center rounded-lg border border-border bg-slate-100 px-2 text-chip-gw font-bold text-muted-foreground">
-                          {copy.inSquadTag}
+                        <span
+                          title={copy.inSquadTag}
+                          aria-label={copy.inSquadTag}
+                          className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-slate-100 text-pitch-strong"
+                        >
+                          <Check aria-hidden="true" className="size-3.5 stroke-3" />
                         </span>
                       ) : clubCapBlocked ? (
                         <span
                           dir="ltr"
-                          className="inline-flex h-8 min-w-13 items-center justify-center rounded-lg border border-danger/25 bg-danger/10 px-1.5 text-chip-gw font-bold text-danger"
+                          className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-danger/25 bg-danger/10 px-1.5 text-[length:var(--text-gw-sub)] font-extrabold text-danger"
                         >
                           {format(copy.clubCapReached, {
                             club: row.team.shortName,
@@ -994,25 +1129,37 @@ export function PlannerMarketDock({
                       ) : (
                         <button
                           type="button"
+                          title={
+                            replacingNode
+                              ? format(copy.swapPlayerAria, {
+                                  name: row.webName,
+                                })
+                              : format(copy.addPlayerAria, {
+                                  name: row.webName,
+                                })
+                          }
+                          aria-label={
+                            replacingNode
+                              ? format(copy.swapPlayerAria, {
+                                  name: row.webName,
+                                })
+                              : format(copy.addPlayerAria, {
+                                  name: row.webName,
+                                })
+                          }
                           onClick={() => handleSelectCandidate(row)}
-                          className="inline-flex h-8 min-w-13 cursor-pointer items-center justify-center gap-1 rounded-lg bg-navy px-2 text-chip-name font-extrabold text-pitch transition-colors hover:bg-navy-light focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:px-2.5"
+                          className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-navy text-pitch transition-colors hover:bg-navy-light focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                         >
                           {replacingNode ? (
-                            <>
-                              <ArrowLeftRight
-                                aria-hidden="true"
-                                className="size-3 shrink-0"
-                              />
-                              <span>{copy.swapAction}</span>
-                            </>
+                            <ArrowLeftRight
+                              aria-hidden="true"
+                              className="size-3.5 shrink-0"
+                            />
                           ) : (
-                            <>
-                              <Plus
-                                aria-hidden="true"
-                                className="size-3 shrink-0"
-                              />
-                              <span>{copy.buyAction}</span>
-                            </>
+                            <Plus
+                              aria-hidden="true"
+                              className="size-4 shrink-0"
+                            />
                           )}
                         </button>
                       )}
@@ -1025,7 +1172,7 @@ export function PlannerMarketDock({
         </>
       ) : null}
 
-      {/* VIEW 2: UPGRADES (Clear Visual Reason: +xP Gain + In-Player Next 3 FDR + Remaining Bank) */}
+      {/* VIEW 2: UPGRADES (Clear Visual Reason: +xP Gain + Tactical Reason + In-Player Next 3 FDR + Remaining Bank) */}
       {activeTab === "smart" ? (
         <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
           {smartSuggestions.length === 0 ? (
@@ -1037,6 +1184,17 @@ export function PlannerMarketDock({
           ) : (
             smartSuggestions.map((item) => {
               const sign = item.net3GwGainAfterHit >= 0 ? "+" : "";
+              const reasonLabel =
+                item.reasonKind === "fix_injury"
+                  ? copy.reasons.fixInjury
+                  : item.reasonKind === "fix_non_playing"
+                    ? copy.reasons.fixNonPlaying
+                    : item.reasonKind === "fix_blank"
+                      ? copy.reasons.fixBlank
+                      : item.reasonKind === "fixture_swing"
+                        ? copy.reasons.fixtureSwing
+                        : copy.reasons.starterUpgrade;
+
               return (
                 <div
                   key={`${item.outPlayer.player.id}-${item.inPlayer.id}`}
@@ -1135,6 +1293,10 @@ export function PlannerMarketDock({
                           sign,
                           pts: item.net3GwGainAfterHit.toFixed(1),
                         })}
+                      </span>
+
+                      <span className="rounded-md bg-slate-200/75 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-bold text-navy">
+                        {reasonLabel}
                       </span>
 
                       <span className="text-[length:var(--text-gw-sub)] font-semibold text-muted-foreground">

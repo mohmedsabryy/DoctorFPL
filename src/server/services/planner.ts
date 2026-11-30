@@ -43,6 +43,7 @@ import type { FplManagerHistory } from "@/lib/profile";
 import {
   calculatePlayerNextGwXpts,
   computeLeagueStrengthAverages,
+  synthesizeCalibratedClubStrength,
   type TeamStrengthProfile,
 } from "@/lib/xpts";
 import { cachedRead, TAGS } from "./cache";
@@ -407,6 +408,22 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     );
   }
 
+  const teamXgTotals = new Map<number, number>();
+  const teamXgcTotals = new Map<number, number>();
+  for (const p of players) {
+    const xg = dec(p.expectedGoals) ?? 0;
+    if (xg > 0) {
+      teamXgTotals.set(p.team.id, (teamXgTotals.get(p.team.id) ?? 0) + xg);
+    }
+    if (p.position.id === 1 && p.minutes > 0) {
+      const pRaw = asRawObject(p.raw);
+      const gkXgc = rawNum(pRaw, "expected_goals_conceded") ?? 0;
+      if (gkXgc > 0) {
+        teamXgcTotals.set(p.team.id, (teamXgcTotals.get(p.team.id) ?? 0) + gkXgc);
+      }
+    }
+  }
+
   const strengthMap = new Map<number, TeamStrengthProfile>();
   const uniqueTeamsMap = new Map<number, PlayerTeamRef>();
 
@@ -425,72 +442,29 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
 
     if (strengthMap.has(t.id)) continue;
 
-    if (
-      t.strengthAttackHome > 0 &&
-      t.strengthAttackAway > 0 &&
-      t.strengthDefHome > 0 &&
-      t.strengthDefAway > 0
-    ) {
-      strengthMap.set(t.id, {
+    const teamRaw = asRawObject(t.raw);
+    const rec = clubRecord.get(t.id);
+    strengthMap.set(
+      t.id,
+      synthesizeCalibratedClubStrength({
         id: t.id,
+        strength: t.strength,
         strengthAttackHome: t.strengthAttackHome,
         strengthAttackAway: t.strengthAttackAway,
         strengthDefHome: t.strengthDefHome,
         strengthDefAway: t.strengthDefAway,
-      });
-      continue;
-    }
-
-    const teamRaw = asRawObject(t.raw);
-    const overallHome = Math.min(
-      5,
-      Math.max(
-        1,
-        rawInt(teamRaw, "strength_overall_home", t.strength > 0 ? t.strength : 3)
-      )
+        rawOverallHome: rawNum(teamRaw, "strength_overall_home"),
+        rawOverallAway: rawNum(teamRaw, "strength_overall_away"),
+        homePlayed: rec?.homePlayed ?? 0,
+        homeGoalsFor: rec?.homeGoalsFor ?? 0,
+        homeGoalsAgainst: rec?.homeGoalsAgainst ?? 0,
+        awayPlayed: rec?.awayPlayed ?? 0,
+        awayGoalsFor: rec?.awayGoalsFor ?? 0,
+        awayGoalsAgainst: rec?.awayGoalsAgainst ?? 0,
+        teamTotalXg: teamXgTotals.get(t.id) ?? 0,
+        teamTotalXgc: teamXgcTotals.get(t.id) ?? 0,
+      })
     );
-    const overallAway = Math.min(
-      5,
-      Math.max(
-        1,
-        rawInt(teamRaw, "strength_overall_away", t.strength > 0 ? t.strength : 3)
-      )
-    );
-
-    const priorRatingHome = 980 + (overallHome - 1) * 90;
-    const priorRatingAway = 980 + (overallAway - 1) * 90;
-    const rec = clubRecord.get(t.id);
-    const priorMatches = 5;
-
-    const priorAttHome = 1.56 * (priorRatingHome / 1160);
-    const priorAttAway = 1.3 * (priorRatingAway / 1160);
-    const priorConcededHome = 1.3 * (1160 / priorRatingHome);
-    const priorConcededAway = 1.56 * (1160 / priorRatingAway);
-
-    const postAttHome =
-      ((rec?.homeGoalsFor ?? 0) + priorMatches * priorAttHome) /
-      ((rec?.homePlayed ?? 0) + priorMatches);
-    const postAttAway =
-      ((rec?.awayGoalsFor ?? 0) + priorMatches * priorAttAway) /
-      ((rec?.awayPlayed ?? 0) + priorMatches);
-    const postConcededHome =
-      ((rec?.homeGoalsAgainst ?? 0) + priorMatches * priorConcededHome) /
-      ((rec?.homePlayed ?? 0) + priorMatches);
-    const postConcededAway =
-      ((rec?.awayGoalsAgainst ?? 0) + priorMatches * priorConcededAway) /
-      ((rec?.awayPlayed ?? 0) + priorMatches);
-
-    strengthMap.set(t.id, {
-      id: t.id,
-      strengthAttackHome: Math.round(1160 * (postAttHome / 1.56)),
-      strengthAttackAway: Math.round(1160 * (postAttAway / 1.3)),
-      strengthDefHome: Math.round(
-        1160 * (1.3 / Math.max(0.55, postConcededHome))
-      ),
-      strengthDefAway: Math.round(
-        1160 * (1.56 / Math.max(0.65, postConcededAway))
-      ),
-    });
   }
 
   const strengthAverages = computeLeagueStrengthAverages(strengthMap.values());
@@ -534,6 +508,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       starts,
       teamFinishedFixtures,
       form,
+      eventPoints: player.eventPoints,
       formSpark,
       goalsScored: player.goalsScored,
       assists: player.assists,

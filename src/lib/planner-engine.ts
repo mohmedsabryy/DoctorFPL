@@ -34,6 +34,7 @@ import type {
   ResolvedPlannerGwState,
   ResolvedSquadPlayer,
   SmartTransferSuggestion,
+  SmartUpgradeReasonKind,
 } from "./planner-types";
 import type { FplChipCode, FplManagerGwPoint } from "./profile";
 
@@ -565,16 +566,30 @@ export function reconcileLineupForSquad(
   return optimizeLineupForSquad(squadMembers, playerMap, gameweekId);
 }
 
+const LEGAL_FORMATIONS: ReadonlyArray<readonly [number, number, number]> = [
+  [3, 4, 3],
+  [3, 5, 2],
+  [4, 3, 3],
+  [4, 4, 2],
+  [4, 5, 1],
+  [5, 3, 2],
+  [5, 4, 1],
+  [5, 2, 3],
+];
+
 /**
  * 1-Tap Optimizer (`Auto-Pick Best XI & Captain`):
- * Chooses the highest-`xPts` legal formation from the 15 squad players for
- * `gameweekId`, sets `#1` as Captain `(C)`, `#2` as Vice `(V)`, and orders the
- * 3 outfield bench substitutes strictly by descending `xPts`.
+ * Evaluates all 8 official FPL formations to maximize calibrated `DoctorFPL xPts`,
+ * avoids unnecessary tough-fixture defensive double-ups on close ties, selects
+ * a nailed high-ceiling Captain `(C)` & fixture-diversified Vice-Captain `(V)`
+ * aligned with `Expected Points`, and orders bench substitutes strictly by
+ * auto-sub value (`1. Sub -> 3. Sub`).
  */
 export function optimizeLineupForSquad(
   squadMembers: ReadonlyArray<PlannerSquadMember>,
   playerMap: ReadonlyMap<number, PlannerPlayer>,
-  gameweekId: number
+  gameweekId: number,
+  teamFixtures?: PlannerDataset["teamFixtures"]
 ): PlannerLineupPlan {
   const valid = squadMembers
     .map((m) => playerMap.get(m.id))
@@ -584,54 +599,189 @@ export function optimizeLineupForSquad(
     return reconcileLineupForSquad(squadMembers, null, playerMap, gameweekId);
   }
 
-  const score = (p: PlannerPlayer) =>
-    getPlayerGwXpts(p, gameweekId) * 100 +
-    (isPlayerOut(p) ? -500 : 0) +
-    (p.form ?? 0);
+  const getFixturesForPlayer = (p: PlannerPlayer) => {
+    const fromDataset = teamFixtures?.[p.team.id]?.[gameweekId];
+    if (fromDataset) return fromDataset;
+    return p.nextFixtures
+      .filter((f) => f.gameweekId === gameweekId)
+      .map((f) => ({
+        isHome: f.isHome,
+        difficulty: f.difficulty ?? 3,
+        opponentId: f.opponent.id,
+      }));
+  };
+
+  const starterSelectionValue = (p: PlannerPlayer): number => {
+    const xpts = getPlayerGwXpts(p, gameweekId);
+    const outPenalty = isPlayerOut(p) || xpts <= 0 ? -100 : 0;
+    const fxs = getFixturesForPlayer(p);
+    const hasHome = fxs.some((f) => f.isHome);
+    const isDgw = fxs.length >= 2;
+    const startsRatio =
+      p.teamFinishedFixtures > 0
+        ? (p.starts ?? 0) / p.teamFinishedFixtures
+        : 0.75;
+    const fullyFit =
+      !isPlayerOut(p) && (p.chanceOfPlaying === null || p.chanceOfPlaying >= 100);
+    const doubtMicro =
+      p.chanceOfPlaying !== null && p.chanceOfPlaying < 75 ? -0.03 : 0;
+
+    // Micro tie-breakers (< 0.045 total so higher displayed xPts ALWAYS wins,
+    // while exact xPts ties break realistically toward Home, nailed & attacking upside)
+    const tieBreak =
+      (isDgw ? 0.022 : hasHome ? 0.015 : 0) +
+      (fullyFit && startsRatio >= 0.75 ? 0.012 : 0) +
+      (p.position.id >= 3 ? 0.008 : 0) +
+      (p.penaltiesOrder === 1 ? 0.005 : 0) +
+      doubtMicro;
+
+    return xpts + outPenalty + tieBreak;
+  };
 
   const gkps = valid
     .filter((p) => toPosId(p.position.id) === 1)
-    .sort((a, b) => score(b) - score(a));
+    .sort((a, b) => starterSelectionValue(b) - starterSelectionValue(a));
   const defs = valid
     .filter((p) => toPosId(p.position.id) === 2)
-    .sort((a, b) => score(b) - score(a));
+    .sort((a, b) => starterSelectionValue(b) - starterSelectionValue(a));
   const mids = valid
     .filter((p) => toPosId(p.position.id) === 3)
-    .sort((a, b) => score(b) - score(a));
+    .sort((a, b) => starterSelectionValue(b) - starterSelectionValue(a));
   const fwds = valid
     .filter((p) => toPosId(p.position.id) === 4)
-    .sort((a, b) => score(b) - score(a));
+    .sort((a, b) => starterSelectionValue(b) - starterSelectionValue(a));
 
-  const starterSet = new Set<number>();
-  if (gkps[0]) starterSet.add(gkps[0].id);
-  defs.slice(0, 3).forEach((p) => starterSet.add(p.id));
-  mids.slice(0, 2).forEach((p) => starterSet.add(p.id));
-  fwds.slice(0, 1).forEach((p) => starterSet.add(p.id));
+  const bestGk = gkps[0];
+  let bestXi: PlannerPlayer[] | null = null;
+  let bestXiScore = -Infinity;
 
-  const remainingOutfield = valid
-    .filter((p) => toPosId(p.position.id) !== 1 && !starterSet.has(p.id))
-    .sort((a, b) => score(b) - score(a));
+  for (const [dCount, mCount, fCount] of LEGAL_FORMATIONS) {
+    if (
+      !bestGk ||
+      defs.length < dCount ||
+      mids.length < mCount ||
+      fwds.length < fCount
+    ) {
+      continue;
+    }
 
-  for (const cand of remainingOutfield) {
-    if (starterSet.size >= FPL_STARTING_SIZE) break;
-    starterSet.add(cand.id);
+    const candidateXi = [
+      bestGk,
+      ...defs.slice(0, dCount),
+      ...mids.slice(0, mCount),
+      ...fwds.slice(0, fCount),
+    ];
+
+    let totalScore = candidateXi.reduce(
+      (acc, p) => acc + starterSelectionValue(p),
+      0
+    );
+
+    // Penalize stacking 2+ GKP/DEF starters from the same club in tough fixtures (FDR >= 4)
+    const defClubCounts = new Map<number, { count: number; tough: boolean }>();
+    for (const p of candidateXi) {
+      if (toPosId(p.position.id) > 2) continue;
+      const fxs = getFixturesForPlayer(p);
+      const isTough =
+        fxs.length === 0 ||
+        (fxs.length === 1 && (fxs[0]?.difficulty ?? 3) >= 4);
+      const prev = defClubCounts.get(p.team.id);
+      defClubCounts.set(p.team.id, {
+        count: (prev?.count ?? 0) + 1,
+        tough: (prev?.tough ?? false) || isTough,
+      });
+    }
+    for (const entry of defClubCounts.values()) {
+      if (entry.count >= 2 && entry.tough) {
+        totalScore -= 0.08 * (entry.count - 1);
+      }
+    }
+
+    // Slight preference for balanced 3- or 4-defender formations on dead-even ties
+    if (dCount <= 4 && fCount >= 2) {
+      totalScore += 0.006;
+    }
+
+    if (totalScore > bestXiScore) {
+      bestXiScore = totalScore;
+      bestXi = candidateXi;
+    }
   }
+
+  const starterSet = new Set<number>(
+    (bestXi ?? valid.slice(0, FPL_STARTING_SIZE)).map((p) => p.id)
+  );
 
   const starters = valid
     .filter((p) => starterSet.has(p.id))
-    .sort((a, b) => a.position.id - b.position.id || score(b) - score(a));
+    .sort(
+      (a, b) =>
+        a.position.id - b.position.id ||
+        starterSelectionValue(b) - starterSelectionValue(a)
+    );
 
   const benchGk = gkps.find((p) => !starterSet.has(p.id)) ?? gkps[1];
   const benchOutfield = valid
     .filter((p) => !starterSet.has(p.id) && p.id !== benchGk?.id)
-    .sort((a, b) => score(b) - score(a));
+    .sort((a, b) => starterSelectionValue(b) - starterSelectionValue(a));
 
-  const startersByXpts = [...starters].sort((a, b) => score(b) - score(a));
-  const captainId = startersByXpts[0]?.id ?? starters[0]?.id ?? null;
-  const viceCaptainId =
-    startersByXpts.find((p) => p.id !== captainId)?.id ??
-    starters[1]?.id ??
-    null;
+  // Realistic Captaincy & Vice-Captaincy Selection (strictly grounded in xPts + fitness)
+  const captainCandidateScore = (p: PlannerPlayer): number => {
+    const xpts = getPlayerGwXpts(p, gameweekId);
+    if (isPlayerOut(p) || xpts <= 0) return -100;
+
+    const fxs = getFixturesForPlayer(p);
+    const isDgw = fxs.length >= 2;
+    const hasHome = fxs.some((f) => f.isHome);
+    const pos = toPosId(p.position.id);
+
+    // Protect against 1-pt injury cameo traps when another elite starter is close
+    const knockRiskPenalty =
+      p.chanceOfPlaying !== null && p.chanceOfPlaying < 75
+        ? -0.85
+        : p.chanceOfPlaying !== null && p.chanceOfPlaying < 100
+          ? -0.28
+          : 0;
+
+    // Tie-breakers (< 0.09) favor explosive attackers & penalty takers on equal xPts
+    const ceilingTieBreak =
+      (pos >= 3 ? 0.045 : pos === 2 ? 0 : -0.06) +
+      (p.penaltiesOrder === 1 ? 0.022 : 0) +
+      (isDgw ? 0.02 : hasHome ? 0.012 : 0);
+
+    return xpts + knockRiskPenalty + ceilingTieBreak;
+  };
+
+  const startersByCaptainScore = [...starters].sort(
+    (a, b) => captainCandidateScore(b) - captainCandidateScore(a)
+  );
+  const captainPlayer = startersByCaptainScore[0] ?? starters[0] ?? null;
+  const captainId = captainPlayer?.id ?? null;
+
+  const captainOpponentIds = new Set(
+    captainPlayer
+      ? getFixturesForPlayer(captainPlayer).map((f) => f.opponentId)
+      : []
+  );
+
+  // Vice-Captain prefers a 100% fit starter (and breaks close ties toward a different match)
+  const viceCandidates = starters
+    .filter((p) => p.id !== captainId)
+    .sort((a, b) => {
+      const sameMatchA =
+        captainPlayer &&
+        (a.team.id === captainPlayer.team.id ||
+          captainOpponentIds.has(a.team.id));
+      const sameMatchB =
+        captainPlayer &&
+        (b.team.id === captainPlayer.team.id ||
+          captainOpponentIds.has(b.team.id));
+      const scoreA = captainCandidateScore(a) + (sameMatchA ? 0 : 0.06);
+      const scoreB = captainCandidateScore(b) + (sameMatchB ? 0 : 0.06);
+      return scoreB - scoreA;
+    });
+
+  const viceCaptainId = viceCandidates[0]?.id ?? starters[1]?.id ?? null;
 
   return {
     starterIds: starters.map((p) => p.id),
@@ -749,29 +899,94 @@ export function autoCompleteSquadWithinBudget({
     const maxAffordable = bank - reserveAfter;
     const isBenchBudgetSlot = benchRole;
 
-    const candidates = players
-      .filter((p) => {
+    const scoreAutoPickCandidate = (p: PlannerPlayer): number => {
+      const gw0 = getPlayerGwXpts(p, baseGw);
+      const gw1 = getPlayerGwXpts(p, Math.min(FPL_FINAL_GW, baseGw + 1));
+      const gw2 = getPlayerGwXpts(p, Math.min(FPL_FINAL_GW, baseGw + 2));
+      const gw3 = getPlayerGwXpts(p, Math.min(FPL_FINAL_GW, baseGw + 3));
+      const gw4 = getPlayerGwXpts(p, Math.min(FPL_FINAL_GW, baseGw + 4));
+      const frontWeighted =
+        gw0 * 1.7 + gw1 * 1.32 + gw2 * 1.05 + gw3 * 0.82 + gw4 * 0.68;
+
+      const immediateFixtures = p.nextFixtures.filter(
+        (fx) => fx.gameweekId === baseGw
+      );
+      const nextGwFixtures = p.nextFixtures.filter(
+        (fx) => fx.gameweekId === baseGw + 1
+      );
+      let fixtureAdjustment = 0;
+      if (immediateFixtures.length === 0) {
+        fixtureAdjustment -= 5.5;
+      } else {
+        const bestDiff = Math.min(
+          ...immediateFixtures.map((fx) => fx.difficulty ?? 3)
+        );
+        const hasHome = immediateFixtures.some((fx) => fx.isHome);
+        if (bestDiff <= 2) fixtureAdjustment += hasHome ? 1.4 : 0.9;
+        else if (bestDiff === 4) fixtureAdjustment -= pos <= 2 ? 2.4 : 1.3;
+        else if (bestDiff >= 5) fixtureAdjustment -= pos <= 2 ? 4.2 : 2.6;
+        if (immediateFixtures.length >= 2) fixtureAdjustment += 2.2;
+      }
+
+      if (nextGwFixtures.length > 0) {
+        const nextDiff = Math.min(
+          ...nextGwFixtures.map((fx) => fx.difficulty ?? 3)
+        );
+        if (nextDiff <= 2) fixtureAdjustment += 0.65;
+        else if (nextDiff >= 5) fixtureAdjustment -= 0.9;
+      }
+
+      if (isBenchBudgetSlot) {
+        const horizon5 = getPlayerHorizonXpts(p, baseGw, 5);
+        return (horizon5 + fixtureAdjustment * 0.35) / Math.max(4, p.nowCost / 10);
+      }
+      return frontWeighted + fixtureAdjustment;
+    };
+
+    const filterAutoPickPool = (strictFixtures: boolean) =>
+      players.filter((p) => {
         if (toPosId(p.position.id) !== pos) return false;
         if (usedIds.has(p.id)) return false;
         if ((clubCounts.get(p.team.id) ?? 0) >= FPL_MAX_PER_CLUB) return false;
         if (p.nowCost > maxAffordable) return false;
-        // Cap starting GKP at £5.6m when building from scratch so outfield stars have full room
         if (pos === 1 && !isBenchBudgetSlot && p.nowCost > 56) return false;
-        return true;
-      })
-      .sort((a, b) => {
-        const horizonA = getPlayerHorizonXpts(a, baseGw, 5);
-        const horizonB = getPlayerHorizonXpts(b, baseGw, 5);
-        if (isBenchBudgetSlot) {
-          const valA = horizonA / Math.max(4, a.nowCost / 10);
-          const valB = horizonB / Math.max(4, b.nowCost / 10);
-          return valB - valA || horizonB - horizonA;
+        if (isPlayerOut(p)) return false;
+
+        if (strictFixtures && !isBenchBudgetSlot) {
+          if (isPlayerDoubtful(p)) return false;
+          const gwFx = p.nextFixtures.filter((fx) => fx.gameweekId === baseGw);
+          if (gwFx.length === 0) return false;
+          const allBrutal = gwFx.every((fx) => (fx.difficulty ?? 3) >= 5);
+          if (allBrutal && gwFx.length === 1) return false;
+          if (
+            pos <= 2 &&
+            gwFx.length === 1 &&
+            (gwFx[0]!.difficulty ?? 3) >= 4 &&
+            !gwFx[0]!.isHome
+          ) {
+            return false;
+          }
         }
-        return horizonB - horizonA || b.totalPoints - a.totalPoints;
+        return true;
       });
 
+    const strictCandidates = filterAutoPickPool(true).sort(
+      (a, b) =>
+        scoreAutoPickCandidate(b) - scoreAutoPickCandidate(a) ||
+        b.totalPoints - a.totalPoints
+    );
+
+    const relaxedCandidates =
+      strictCandidates.length > 0
+        ? strictCandidates
+        : filterAutoPickPool(false).sort(
+            (a, b) =>
+              scoreAutoPickCandidate(b) - scoreAutoPickCandidate(a) ||
+              b.totalPoints - a.totalPoints
+          );
+
     const pick =
-      candidates[0] ??
+      relaxedCandidates[0] ??
       players
         .filter(
           (p) =>
@@ -1092,6 +1307,7 @@ function evaluateExpertSquadRating({
   playerMap,
   teamFixtures,
   benchmarksByGw,
+  optimalXiXptsByGw,
 }: {
   gw: number;
   squadResolved: ReadonlyArray<ResolvedSquadPlayer>;
@@ -1108,6 +1324,7 @@ function evaluateExpertSquadRating({
   playerMap: ReadonlyMap<number, PlannerPlayer>;
   teamFixtures: PlannerDataset["teamFixtures"];
   benchmarksByGw: ReadonlyMap<number, { realisticXi2x: number; topCaptainXpts: number }>;
+  optimalXiXptsByGw: Record<number, number>;
 }): ExpertRatingBreakdown {
   if (squadResolved.length === 0 || startersResolved.length === 0) {
     return {
@@ -1134,17 +1351,21 @@ function evaluateExpertSquadRating({
     realisticXi2x: 62,
     topCaptainXpts: 7.5,
   };
-  // Free Hit squads are judged against single-GW perfection; permanent squads against multi-GW sustainable ceiling
-  const targetXiBenchmark =
+  const leagueDreamXi =
+    optimalXiXptsByGw[gw] ?? gwBench.realisticXi2x * 1.1;
+
+  // Strict benchmark blending £83.5m ceiling with unconstrained league ceiling (zero freebie inflation)
+  const strictTargetBenchmark =
     validatedChip === "freehit"
-      ? gwBench.realisticXi2x * 0.985
-      : gwBench.realisticXi2x * 0.935;
+      ? gwBench.realisticXi2x * 0.55 + leagueDreamXi * 0.45
+      : gwBench.realisticXi2x * 0.72 + leagueDreamXi * 0.28;
 
-  // ── Pillar 1: Starting XI Strength, Bench Optimization & Club Matchup Fit (48%) ──
-  const xiRatio = pureXi2x / Math.max(18, targetXiBenchmark);
-  let lineupScore = Math.pow(Math.min(1.06, Math.max(0, xiRatio)), 0.84) * 95.5;
+  // ── Pillar 1: Starting XI Strength, Bench Optimization & Matchup Risk (48%) ──
+  const xiRatio = pureXi2x / Math.max(18, strictTargetBenchmark);
+  let lineupScore =
+    Math.pow(Math.min(1.02, Math.max(0, xiRatio)), 1.08) * 93.5;
 
-  // Check if user left higher-xP healthy players on the bench (when Bench Boost is not active)
+  // Check if user left higher-xP healthy players on the bench
   if (isComplete && validatedChip !== "bboost") {
     const optimalOwn = optimizeLineupForSquad(
       squadResolved.map((s) => ({
@@ -1162,8 +1383,8 @@ function evaluateExpertSquadRating({
         s.player.id === optimalOwn.captainId ? s.gwXpts * 2 : s.gwXpts;
     }
     const benchLeftDelta = round1(Math.max(0, optimalOwnXi2x - pureXi2x));
-    if (benchLeftDelta >= 0.8) {
-      lineupScore -= Math.min(14, benchLeftDelta * 2.6);
+    if (benchLeftDelta >= 0.7) {
+      lineupScore -= Math.min(16, benchLeftDelta * 3.1);
       insights.push({
         priority: 78,
         item: { kind: "bench_points_left", deltaPts: benchLeftDelta },
@@ -1171,16 +1392,21 @@ function evaluateExpertSquadRating({
     }
   }
 
-  // Club defensive correlation check: starting >=2 GKP/DEF from a club facing FDR 4-5 or Blank
+  // Per-starter fixture difficulty & away variance + club defensive double-up check
   const defStartersByClub = new Map<
     number,
     { count: number; clubShort: string; fixtures: PlannerGwFixtureTile[] }
   >();
-  let homeFavorableStarters = 0;
+  let toughStarterPenalty = 0;
+
   for (const s of startersResolved) {
-    if (s.gwFixtures.some((f) => f.isHome && f.difficulty <= 3)) {
-      homeFavorableStarters += 1;
+    if (s.gwFixtures.length === 1) {
+      const fx = s.gwFixtures[0]!;
+      if (fx.difficulty >= 5) toughStarterPenalty += 2.1;
+      else if (fx.difficulty === 4) toughStarterPenalty += 1.0;
+      if (!fx.isHome && fx.difficulty >= 3) toughStarterPenalty += 0.35;
     }
+
     if (s.player.position.id <= 2) {
       const prev = defStartersByClub.get(s.player.team.id);
       if (prev) {
@@ -1194,6 +1420,7 @@ function evaluateExpertSquadRating({
       }
     }
   }
+  lineupScore -= Math.min(14, toughStarterPenalty);
 
   for (const entry of defStartersByClub.values()) {
     if (entry.count >= 2) {
@@ -1202,22 +1429,19 @@ function evaluateExpertSquadRating({
         entry.fixtures.every((fx) => fx.difficulty >= 4);
       const isCleanSheetFriendly =
         entry.fixtures.length > 0 &&
-        entry.fixtures.some((fx) => fx.difficulty <= 2);
+        entry.fixtures.some((fx) => fx.difficulty <= 2 && fx.isHome);
       if (isToughOrBlank) {
-        lineupScore -= 3.8;
+        lineupScore -= 4.5;
         insights.push({
           priority: 62,
           item: { kind: "defensive_double_tough", clubShort: entry.clubShort },
         });
       } else if (isCleanSheetFriendly) {
-        lineupScore += 1.4;
+        lineupScore += 0.8;
       }
     }
   }
-  if (homeFavorableStarters >= 6) {
-    lineupScore += 1.2;
-  }
-  lineupScore = clampInt(Math.round(lineupScore), 15, 99);
+  lineupScore = clampInt(Math.round(lineupScore), 15, 93);
 
   // ── Pillar 2: Captaincy & Vice-Captaincy Ceiling Intelligence (16%) ──
   const capNode = startersResolved.find((s) => s.player.id === captainId);
@@ -1226,9 +1450,9 @@ function evaluateExpertSquadRating({
     .filter((s) => !s.isFlaggedOut && s.gwFixtures.length > 0)
     .sort((a, b) => b.gwXpts - a.gwXpts)[0];
 
-  let captaincyScore = 85;
+  let captaincyScore = 82;
   if (!capNode || capNode.isFlaggedOut || capNode.gwFixtures.length === 0) {
-    captaincyScore = 32;
+    captaincyScore = 26;
     insights.push({ priority: 92, item: { kind: "captain_flagged" } });
   } else {
     const ownCapRatio =
@@ -1239,17 +1463,26 @@ function evaluateExpertSquadRating({
       gwBench.topCaptainXpts > 0 ? capNode.gwXpts / gwBench.topCaptainXpts : 1;
 
     captaincyScore =
-      (Math.pow(Math.min(1, Math.max(0, ownCapRatio)), 1.25) * 0.62 +
-        Math.pow(Math.min(1.04, Math.max(0, leagueCapRatio)), 0.78) * 0.38) *
-      98;
+      (Math.pow(Math.min(1, Math.max(0, ownCapRatio)), 1.35) * 0.56 +
+        Math.pow(Math.min(1, Math.max(0, leagueCapRatio)), 0.95) * 0.44) *
+      94;
+
+    // Penalize captaining into a tough away match (`FDR >= 4` Away)
+    if (
+      capNode.gwFixtures.length === 1 &&
+      !capNode.gwFixtures[0]!.isHome &&
+      capNode.gwFixtures[0]!.difficulty >= 4
+    ) {
+      captaincyScore -= 9;
+    }
 
     if (
       bestOwnStarter &&
       bestOwnStarter.player.id !== capNode.player.id &&
-      bestOwnStarter.gwXpts - capNode.gwXpts >= 0.6
+      bestOwnStarter.gwXpts - capNode.gwXpts >= 0.5
     ) {
       const capGain = round1(bestOwnStarter.gwXpts - capNode.gwXpts);
-      captaincyScore -= Math.min(22, capGain * 5.2);
+      captaincyScore -= Math.min(26, capGain * 6.5);
       insights.push({
         priority: 82,
         item: {
@@ -1260,17 +1493,19 @@ function evaluateExpertSquadRating({
       });
     }
     if (!viceNode || viceNode.isFlaggedOut || viceNode.gwFixtures.length === 0) {
-      captaincyScore -= 5;
+      captaincyScore -= 6;
     }
   }
   void activeArmbandId;
-  captaincyScore = clampInt(Math.round(captaincyScore), 20, 99);
+  captaincyScore = clampInt(Math.round(captaincyScore), 18, 94);
 
   // ── Pillar 3: 3-GW Club Schedule Horizon & Triple-Up Trap Check (16%) ──
   const horizonEndGw = Math.min(FPL_FINAL_GW, gw + 2);
   let bench3GwTarget = 0;
   for (let g = gw; g <= horizonEndGw; g += 1) {
-    bench3GwTarget += (benchmarksByGw.get(g)?.realisticXi2x ?? 60) * 0.93;
+    const gReal = benchmarksByGw.get(g)?.realisticXi2x ?? 60;
+    const gOpt = optimalXiXptsByGw[g] ?? gReal * 1.08;
+    bench3GwTarget += gReal * 0.74 + gOpt * 0.26;
   }
   const sortedBy3Gw = [...squadResolved].sort(
     (a, b) => b.next3Xpts - a.next3Xpts
@@ -1283,9 +1518,9 @@ function evaluateExpertSquadRating({
 
   let fixtureHorizonScore =
     Math.pow(
-      Math.min(1.05, Math.max(0, user3GwCore / Math.max(25, bench3GwTarget))),
-      0.85
-    ) * 95.5;
+      Math.min(1.02, Math.max(0, user3GwCore / Math.max(25, bench3GwTarget))),
+      1.05
+    ) * 93;
 
   if (validatedChip !== "freehit") {
     const clubSquadCounts = new Map<
@@ -1320,8 +1555,8 @@ function evaluateExpertSquadRating({
           }
         }
         const avgDiff = fxCount > 0 ? diffSum / fxCount : 5;
-        if (blankCount > 0 || avgDiff >= 4.0) {
-          fixtureHorizonScore -= 6.5;
+        if (blankCount > 0 || avgDiff >= 3.8) {
+          fixtureHorizonScore -= 7.5;
           insights.push({
             priority: 58,
             item: { kind: "club_schedule_trap", clubShort: info.clubShort },
@@ -1335,27 +1570,26 @@ function evaluateExpertSquadRating({
     (s) => s.gwFixtures.length >= 2
   ).length;
   if (dgwStarters > 0) {
-    fixtureHorizonScore += Math.min(5, dgwStarters * 1.4);
+    fixtureHorizonScore += Math.min(4, dgwStarters * 1.1);
   }
-  fixtureHorizonScore = clampInt(Math.round(fixtureHorizonScore), 20, 99);
+  fixtureHorizonScore = clampInt(Math.round(fixtureHorizonScore), 18, 93);
 
   // ── Pillar 4: Player Availability, Minutes Security & Bench Cover (12%) ──
-  let availabilityBenchScore = 97;
+  let availabilityBenchScore = 93;
   let unavailableOrDoubtfulStarters = 0;
 
   for (const s of startersResolved) {
+    const teamFin = Math.max(1, s.player.teamFinishedFixtures || 1);
+    const startRate = (s.player.starts ?? 0) / teamFin;
+
     if (s.isFlaggedOut || s.gwFixtures.length === 0) {
-      availabilityBenchScore -= 20;
+      availabilityBenchScore -= 22;
       unavailableOrDoubtfulStarters += 1;
     } else if (s.isDoubtful) {
-      availabilityBenchScore -= 8;
+      availabilityBenchScore -= 10;
       unavailableOrDoubtfulStarters += 1;
-    } else if (
-      s.player.minutes > 0 &&
-      s.player.minutes < 450 &&
-      (s.player.pointsPerGame ?? 0) < 3.2
-    ) {
-      availabilityBenchScore -= 3;
+    } else if (s.player.teamFinishedFixtures >= 4 && startRate < 0.75) {
+      availabilityBenchScore -= 3.5;
     }
   }
 
@@ -1368,30 +1602,38 @@ function evaluateExpertSquadRating({
 
   const outfieldBench = benchResolved.slice(1);
   const viableOutfieldSubs = outfieldBench.filter(
-    (b) => !b.isFlaggedOut && !b.isDoubtful && b.gwFixtures.length > 0 && b.gwXpts >= 2.0
+    (b) =>
+      !b.isFlaggedOut &&
+      !b.isDoubtful &&
+      b.gwFixtures.length > 0 &&
+      b.gwXpts >= 2.2
   ).length;
 
   if (validatedChip === "bboost") {
     const deadBench = benchResolved.filter(
-      (b) => b.isFlaggedOut || b.gwFixtures.length === 0
+      (b) => b.isFlaggedOut || b.gwFixtures.length === 0 || b.gwXpts < 1.4
     ).length;
-    availabilityBenchScore -= deadBench * 15;
+    availabilityBenchScore -= deadBench * 18;
   } else if (isComplete) {
     if (viableOutfieldSubs >= 2) {
-      availabilityBenchScore += 2;
+      availabilityBenchScore += 1;
     } else if (viableOutfieldSubs === 0) {
-      availabilityBenchScore -= 13;
+      availabilityBenchScore -= 15;
       insights.push({ priority: 52, item: { kind: "thin_bench" } });
     } else {
-      availabilityBenchScore -= 4;
+      availabilityBenchScore -= 5;
     }
   }
-  availabilityBenchScore = clampInt(Math.round(availabilityBenchScore), 15, 99);
+  availabilityBenchScore = clampInt(
+    Math.round(availabilityBenchScore),
+    15,
+    94
+  );
 
   // ── Pillar 5: Budget Deployment & 3-GW Transfer Hit Discipline (8%) ──
-  let efficiencyScore = 96;
+  let efficiencyScore = 92;
   if (currentBank < 0) {
-    efficiencyScore = 20;
+    efficiencyScore = 18;
     insights.push({
       priority: 96,
       item: {
@@ -1399,22 +1641,24 @@ function evaluateExpertSquadRating({
         deficit: (Math.abs(currentBank) / 10).toFixed(1),
       },
     });
-  } else if (isComplete && currentBank >= 32 && xiRatio < 0.96) {
-    efficiencyScore -= Math.min(35, ((currentBank - 20) / 10) * 6.2);
-    insights.push({
-      priority: 55,
-      item: { kind: "idle_bank", bank: (currentBank / 10).toFixed(1) },
-    });
+  } else if (isComplete && currentBank >= 22 && xiRatio < 0.96) {
+    efficiencyScore -= Math.min(38, ((currentBank - 14) / 10) * 7.8);
+    if (currentBank >= 28) {
+      insights.push({
+        priority: 55,
+        item: { kind: "idle_bank", bank: (currentBank / 10).toFixed(1) },
+      });
+    }
   }
 
-  if (hitCost > 0 && horizonTransferNetXpts < -0.5) {
-    efficiencyScore -= Math.min(30, Math.abs(horizonTransferNetXpts) * 4.5);
+  if (hitCost > 0 && horizonTransferNetXpts < 0) {
+    efficiencyScore -= Math.min(32, Math.abs(horizonTransferNetXpts) * 5.2 + 4);
     insights.push({
       priority: 68,
       item: { kind: "negative_hit", cost: hitCost },
     });
   }
-  efficiencyScore = clampInt(Math.round(efficiencyScore), 15, 99);
+  efficiencyScore = clampInt(Math.round(efficiencyScore), 15, 93);
 
   const rawWeighted =
     lineupScore * 0.48 +
@@ -1425,9 +1669,10 @@ function evaluateExpertSquadRating({
 
   const completenessFactor = isComplete
     ? 1
-    : (squadResolved.length / FPL_SQUAD_SIZE) * 0.85;
+    : (squadResolved.length / FPL_SQUAD_SIZE) * 0.82;
+  const ceilingCap = validatedChip !== null ? 94.5 : 93.2;
   const overallPct = Math.min(
-    99.4,
+    ceilingCap,
     Math.max(0, round1(rawWeighted * completenessFactor))
   );
 
@@ -1851,6 +2096,7 @@ export function simulatePlannerHorizon(
       playerMap,
       teamFixtures: dataset.teamFixtures,
       benchmarksByGw,
+      optimalXiXptsByGw: dataset.optimalXiXptsByGw,
     });
     const expertRating = expertBreakdown.overallPct;
     const squadRating = clampInt(Math.round(expertRating), 0, 100);
@@ -1949,6 +2195,7 @@ export function simulatePlannerHorizon(
       extraTransfersCount,
       hitCost,
       transferPairs,
+      preGwBankTenths: preGwBank,
       bankTenths: currentBank,
       squadSellingValueTenths,
       squadNowValueTenths,
@@ -1986,9 +2233,10 @@ export function simulatePlannerHorizon(
 }
 
 /**
- * Ranks the top legal 1-for-1 player upgrades for `gwState` within budget
- * (`sellingPrice + bankTenths`) and club limits (`<= 3` per club), sorted by
- * 3-Gameweek net `DoctorFPL xPts` gain.
+ * Smart Upgrades 2.0:
+ * Prioritizes Starting XI impact, urgent problem resolution (injured/suspended/blank/dropped
+ * starters or red-fixture walls), minutes nailedness, and 4-GW schedule upside while avoiding
+ * incoming Blank/brutal-Away traps and deprioritizing sideways bench-fodder swaps.
  */
 export function suggestSmartTransfers({
   gwState,
@@ -2005,6 +2253,7 @@ export function suggestSmartTransfers({
 
   const gw = gwState.gameweekId;
   const currentIds = new Set(gwState.squad.map((s) => s.player.id));
+  const starterIdsSet = new Set(gwState.starters.map((s) => s.player.id));
   const clubCounts = new Map<number, number>();
   for (const s of gwState.squad) {
     clubCounts.set(
@@ -2024,24 +2273,104 @@ export function suggestSmartTransfers({
     ? gwState.squad.filter((s) => s.player.id === focusPlayerId)
     : gwState.squad;
 
+  const weakestStarterXptsByPos = new Map<number, number>();
+  for (const s of gwState.starters) {
+    const cur = weakestStarterXptsByPos.get(s.player.position.id);
+    if (cur === undefined || s.gwXpts < cur) {
+      weakestStarterXptsByPos.set(s.player.position.id, s.gwXpts);
+    }
+  }
+
   const topPoolByPos = new Map<number, PlannerPlayer[]>();
   for (const pos of [1, 2, 3, 4]) {
     const list = dataset.players
-      .filter((p) => p.position.id === pos && !currentIds.has(p.id) && !isPlayerOut(p))
+      .filter((p) => {
+        if (p.position.id !== pos || currentIds.has(p.id) || isPlayerOut(p)) {
+          return false;
+        }
+        if (isPlayerDoubtful(p)) return false;
+        const curGwFx = dataset.teamFixtures[p.team.id]?.[gw] ?? [];
+        // Never suggest buying into an immediate Blank GW
+        if (curGwFx.length === 0) return false;
+        // Avoid buying into a single brutal Away FDR 5 fixture
+        if (
+          curGwFx.length === 1 &&
+          !curGwFx[0]!.isHome &&
+          curGwFx[0]!.difficulty >= 5
+        ) {
+          return false;
+        }
+        // Require real minutes track record or active form
+        const fin = Math.max(1, p.teamFinishedFixtures || 1);
+        const startRatio = (p.starts ?? 0) / fin;
+        if (p.teamFinishedFixtures >= 4 && startRatio < 0.58 && (p.form ?? 0) < 4.0) {
+          return false;
+        }
+        return true;
+      })
       .sort(
         (a, b) =>
-          getPlayerHorizonXpts(b, gw, 3) - getPlayerHorizonXpts(a, gw, 3)
+          getPlayerGwXpts(b, gw) * 1.35 +
+          getPlayerHorizonXpts(b, gw, 4) -
+          (getPlayerGwXpts(a, gw) * 1.35 + getPlayerHorizonXpts(a, gw, 4))
       )
-      .slice(0, 28);
+      .slice(0, 32);
     topPoolByPos.set(pos, list);
   }
 
-  const suggestions: SmartTransferSuggestion[] = [];
+  const scoredSuggestions: Array<{
+    priorityScore: number;
+    item: SmartTransferSuggestion;
+  }> = [];
   const usedInIds = new Set<number>();
 
   for (const outNode of outCandidates) {
+    const isStarter = starterIdsSet.has(outNode.player.id);
     const maxBudget = outNode.sellingPrice + Math.max(0, gwState.bankTenths);
     const pool = topPoolByPos.get(outNode.player.position.id) ?? [];
+
+    const outAvgFdr3 =
+      outNode.next3Fixtures.length > 0
+        ? outNode.next3Fixtures.reduce((acc, f) => acc + f.difficulty, 0) /
+          outNode.next3Fixtures.length
+        : 5;
+
+    const isNonPlaying =
+      !outNode.isFlaggedOut &&
+      !outNode.isDoubtful &&
+      outNode.gwFixtures.length > 0 &&
+      outNode.gwXpts < 1.3;
+    const isBenchGkDead =
+      !isStarter && outNode.player.position.id === 1 && isNonPlaying;
+    const bbAvailableInHalf = gwState.chips.bboost.status === "available";
+
+    let urgencyBonus = 0;
+    let reasonKind: SmartUpgradeReasonKind = "starter_upgrade";
+    if (outNode.isFlaggedOut || outNode.isDoubtful) {
+      urgencyBonus = isStarter ? 5.8 : 1.8;
+      reasonKind = "fix_injury";
+    } else if (outNode.gwFixtures.length === 0) {
+      urgencyBonus = isStarter ? 5.2 : 1.4;
+      reasonKind = "fix_blank";
+    } else if (isNonPlaying) {
+      urgencyBonus = isStarter
+        ? 4.8
+        : isBenchGkDead
+          ? bbAvailableInHalf
+            ? 3.1
+            : 2.1
+          : bbAvailableInHalf
+            ? 2.2
+            : 1.2;
+      reasonKind = "fix_non_playing";
+    } else if (outAvgFdr3 >= 3.9) {
+      urgencyBonus = isStarter ? 2.1 : 0.4;
+      reasonKind = "fixture_swing";
+    }
+
+    const outHasEasyHomeThisGw = outNode.gwFixtures.some(
+      (f) => f.isHome && f.difficulty <= 2
+    );
 
     for (const cand of pool) {
       if (cand.nowCost > maxBudget) continue;
@@ -2050,30 +2379,102 @@ export function suggestSmartTransfers({
         (cand.team.id === outNode.player.team.id ? 1 : 0);
       if (clubCountAfterOut >= FPL_MAX_PER_CLUB) continue;
 
-      const gwGain = round1(getPlayerGwXpts(cand, gw) - outNode.gwXpts);
+      // Avoid suggesting a player who blanks next GW unless Free Hit is active
+      if (
+        gw < FPL_FINAL_GW &&
+        gwState.activeChip !== "freehit" &&
+        (dataset.teamFixtures[cand.team.id]?.[gw + 1] ?? []).length === 0
+      ) {
+        continue;
+      }
+
+      const candGwXpts = getPlayerGwXpts(cand, gw);
+      const gwGain = round1(candGwXpts - outNode.gwXpts);
       const candNext3Xpts = getPlayerHorizonXpts(cand, gw, 3);
       const h3Gain = round1(candNext3Xpts - outNode.next3Xpts);
-      if (h3Gain <= 0.4) continue;
+      const net3GwAfterHit = round1(h3Gain - extraHitForOneMoreMove);
+
+      if (h3Gain <= 0.6) continue;
+      // Never suggest selling a fit starter who has an easy Home (FDR 1-2) match this GW for a GW downgrade
+      if (
+        isStarter &&
+        !outNode.isFlaggedOut &&
+        !outNode.isDoubtful &&
+        !isNonPlaying &&
+        outHasEasyHomeThisGw &&
+        outNode.gwXpts >= 4.2 &&
+        gwGain < 0.25
+      ) {
+        continue;
+      }
+      if (extraHitForOneMoreMove > 0 && net3GwAfterHit < 0.4 && urgencyBonus < 4) {
+        continue;
+      }
+
+      const inNext3 = getNext3ClubFixtures(
+        dataset.teamFixtures,
+        cand.team.id,
+        gw
+      );
+      const inAvgFdr3 =
+        inNext3.length > 0
+          ? inNext3.reduce((acc, f) => acc + f.difficulty, 0) / inNext3.length
+          : 4;
+
+      // Position-calibrated threshold: GKs span a narrower xP range than attackers
+      const weakestSamePosStarter =
+        weakestStarterXptsByPos.get(cand.position.id) ?? 4.5;
+      const jumpDelta = cand.position.id === 1 ? 0.3 : 0.75;
+      const jumpsIntoXi =
+        !isStarter && candGwXpts >= weakestSamePosStarter + jumpDelta;
+      const roleWeight =
+        isStarter || gwState.activeChip === "bboost"
+          ? 1
+          : isBenchGkDead
+            ? jumpsIntoXi
+              ? 0.94
+              : bbAvailableInHalf
+                ? 0.8
+                : 0.62
+            : jumpsIntoXi
+              ? 0.74
+              : isNonPlaying && bbAvailableInHalf
+                ? 0.56
+                : 0.26;
+
+      const finalReason: SmartUpgradeReasonKind =
+        reasonKind === "starter_upgrade" && inAvgFdr3 <= 2.4
+          ? "fixture_swing"
+          : reasonKind;
+
+      const fin = Math.max(1, cand.teamFinishedFixtures || 1);
+      const nailedBonus = ((cand.starts ?? 0) / fin) >= 0.88 ? 0.85 : 0;
+      const fixtureEaseBonus = Math.max(0, (3.3 - inAvgFdr3) * 1.15);
+
+      const priorityScore =
+        (net3GwAfterHit * 1.15 + gwGain * 0.9 + urgencyBonus + nailedBonus + fixtureEaseBonus) *
+        roleWeight;
 
       if (!focusPlayerId && usedInIds.has(cand.id)) continue;
 
-      suggestions.push({
-        outPlayer: outNode,
-        inPlayer: cand,
-        outSellingPrice: outNode.sellingPrice,
-        inCost: cand.nowCost,
-        bankAfterTenths: gwState.bankTenths + outNode.sellingPrice - cand.nowCost,
-        outNext3Xpts: outNode.next3Xpts,
-        inNext3Xpts: candNext3Xpts,
-        gwXptsGain: gwGain,
-        horizon3XptsGain: h3Gain,
-        net3GwGainAfterHit: round1(h3Gain - extraHitForOneMoreMove),
-        inGwFixtures: dataset.teamFixtures[cand.team.id]?.[gw] ?? [],
-        inNext3Fixtures: getNext3ClubFixtures(
-          dataset.teamFixtures,
-          cand.team.id,
-          gw
-        ),
+      scoredSuggestions.push({
+        priorityScore,
+        item: {
+          outPlayer: outNode,
+          inPlayer: cand,
+          outSellingPrice: outNode.sellingPrice,
+          inCost: cand.nowCost,
+          bankAfterTenths:
+            gwState.bankTenths + outNode.sellingPrice - cand.nowCost,
+          outNext3Xpts: outNode.next3Xpts,
+          inNext3Xpts: candNext3Xpts,
+          gwXptsGain: gwGain,
+          horizon3XptsGain: h3Gain,
+          net3GwGainAfterHit: net3GwAfterHit,
+          inGwFixtures: dataset.teamFixtures[cand.team.id]?.[gw] ?? [],
+          inNext3Fixtures: inNext3,
+          reasonKind: finalReason,
+        },
       });
 
       if (!focusPlayerId) {
@@ -2083,12 +2484,33 @@ export function suggestSmartTransfers({
     }
   }
 
-  suggestions.sort(
+  scoredSuggestions.sort(
     (a, b) =>
-      b.horizon3XptsGain - a.horizon3XptsGain || b.gwXptsGain - a.gwXptsGain
+      b.priorityScore - a.priorityScore ||
+      b.item.net3GwGainAfterHit - a.item.net3GwGainAfterHit
   );
 
-  return suggestions.slice(0, limit);
+  const topPicks = scoredSuggestions.slice(0, limit);
+
+  // Ensure a non-playing Goalkeeper upgrade (e.g. 0.0 xP Dubravka) is surfaced
+  // instead of being buried under 6 outfield moves when affordable GK upgrades exist
+  if (!focusPlayerId && topPicks.length >= limit) {
+    const hasGkInTop = topPicks.some(
+      (entry) => entry.item.outPlayer.player.position.id === 1
+    );
+    if (!hasGkInTop) {
+      const deadGkUpgrade = scoredSuggestions.find(
+        (entry) =>
+          entry.item.outPlayer.player.position.id === 1 &&
+          entry.item.reasonKind === "fix_non_playing"
+      );
+      if (deadGkUpgrade) {
+        topPicks[limit - 1] = deadGkUpgrade;
+      }
+    }
+  }
+
+  return topPicks.map((entry) => entry.item);
 }
 
 type ScoredChipCandidate = ChipTipItem & {
@@ -2109,19 +2531,95 @@ function computePureStateXi2x(state: ResolvedPlannerGwState): number {
   return round1(sum + maxStarter);
 }
 
+const TC_FDR_MULTIPLIER: Record<number, number> = {
+  1: 1.38,
+  2: 1.24,
+  3: 0.92,
+  4: 0.64,
+  5: 0.46,
+};
+
 /**
- * Smart Non-Overlapping 4-Chip Roadmap Solver:
- * - Inspects each chip's true remaining half-season window (`activeGw..19` if still
- *   live in Half 1, or `max(20, activeGw)..38` if already used officially in Half 1).
- * - Scores Triple Captain, Bench Boost, Free Hit, and Wildcard using live `DoctorFPL xPts`,
- *   fixture difficulty, Blank/Double GWs, and league optimal XI benchmarks.
- * - Solves jointly across all available chips so TWO CHIPS NEVER COLLIDE ON THE SAME GW
- *   and consecutive Free Hits are never suggested.
+ * Evaluates a starter's true explosive Haul Ceiling for Triple Captain:
+ * - Strictly rejects tough Away single matches (`!isHome && difficulty >= 4`, e.g., `NEW (A)`, `ARS (A)`)
+ *   and single `FDR 5` matches unless `allowEmergencyFallback` is set.
+ * - Intelligently compares an Easy Home Single GW (`FDR 1-2` Home) against a Tough Double GW
+ *   by weighting each fixture's Home/Away venue and opponent defensive leakiness!
+ */
+function scoreTcStarterCandidate(
+  node: ResolvedSquadPlayer,
+  allowEmergencyFallback: boolean
+): number | null {
+  if (node.isFlaggedOut || node.isDoubtful || node.gwXpts <= 0) return null;
+  const fxList = node.gwFixtures;
+  if (fxList.length === 0) return null;
+
+  // Attackers (MID/FWD) are vastly superior TC targets over GKP/DEF
+  if (!allowEmergencyFallback && node.player.position.id <= 2) return null;
+
+  if (fxList.length === 1) {
+    const fx = fxList[0]!;
+    if (!allowEmergencyFallback) {
+      // NEVER suggest Triple Captain in a tough Away match (`FDR >= 4`) or any single `FDR 5`!
+      if (!fx.isHome && fx.difficulty >= 4) return null;
+      if (fx.difficulty >= 5) return null;
+      // Even Away `FDR 3` is discouraged unless very high projection
+      if (!fx.isHome && fx.difficulty === 3 && node.gwXpts < 6.4) return null;
+    }
+
+    const venueMult = fx.isHome ? 1.24 : 0.82;
+    const fdrMult = TC_FDR_MULTIPLIER[fx.difficulty] ?? 0.92;
+    const penEdge = node.player.penaltiesOrder === 1 ? 1.07 : 1;
+    const easyHomeSurge =
+      fx.isHome && fx.difficulty === 1
+        ? 4.2
+        : fx.isHome && fx.difficulty === 2
+          ? 3.1
+          : !fx.isHome && fx.difficulty <= 2
+            ? 1.1
+            : -1.4;
+
+    return node.gwXpts * venueMult * fdrMult * penEdge + easyHomeSurge;
+  }
+
+  // Double / Triple Gameweek (`fxList.length >= 2`): evaluate combined match quality vs easy single Home
+  let weightedQualitySum = 0;
+  let hasEasyHomeLeg = false;
+  let allToughAway = true;
+
+  for (const fx of fxList) {
+    const vMult = fx.isHome ? 1.2 : 0.85;
+    const dMult = TC_FDR_MULTIPLIER[fx.difficulty] ?? 0.9;
+    weightedQualitySum += vMult * dMult;
+    if (fx.isHome && fx.difficulty <= 2) hasEasyHomeLeg = true;
+    if (fx.isHome || fx.difficulty <= 3) allToughAway = false;
+  }
+
+  const avgQuality = weightedQualitySum / fxList.length;
+  const penEdge = node.player.penaltiesOrder === 1 ? 1.07 : 1;
+  const dgwContextAdj = hasEasyHomeLeg
+    ? 3.8
+    : allToughAway
+      ? -4.8
+      : 1.6;
+
+  return node.gwXpts * avgQuality * penEdge + dgwContextAdj;
+}
+
+/**
+ * Smart Non-Overlapping 4-Chip Strategy Engine 2.0:
+ * - Triple Captain: Enforces Home / Easy-FDR (`1-2`) or high-ceiling DGW; blocks tough Away traps (`NEW (A)`);
+ *   compares Easy Single Home vs Tough DGW by true Haul Ceiling, and prioritizes TC's prime fixture.
+ * - Wildcard: Detects urgent Squad Crisis (3+ injuries/non-starters/tough walls) AND plans pre-DGW setup
+ *   (`WC` in `GW D-1/D-2` -> `BB` in `DGW D`).
+ * - Bench Boost: Targets Double GWs and 4/4 playing green-fixture benches, synergized right after Wildcard.
+ * - Free Hit: Targets Blank GWs and isolated 1-week fixture bottlenecks where the squad rebounds in `GW + 1`.
  */
 export function computeChipWindowRadar(
   horizonMap: ReadonlyMap<number, ResolvedPlannerGwState>,
   activeGw: number,
-  optimalXiXptsByGw?: Record<number, number>
+  optimalXiXptsByGw?: Record<number, number>,
+  teamFixtures?: PlannerDataset["teamFixtures"]
 ): ChipRadarRecommendation {
   const activeState = horizonMap.get(activeGw);
   const expiringHalf1Chips: FplChipCode[] = [];
@@ -2143,10 +2641,28 @@ export function computeChipWindowRadar(
     }
   }
 
+  // Pre-scan league-wide Double GWs & Blank GWs across all 20 clubs when `teamFixtures` is available
+  const leagueDgwClubsByGw = new Map<number, number>();
+  const leagueBlankClubsByGw = new Map<number, number>();
+  if (teamFixtures) {
+    const teamIds = Object.keys(teamFixtures).map(Number);
+    for (let g = activeGw; g <= FPL_FINAL_GW; g += 1) {
+      let dgwClubs = 0;
+      let blankClubs = 0;
+      for (const tId of teamIds) {
+        const cnt = (teamFixtures[tId]?.[g] ?? []).length;
+        if (cnt >= 2) dgwClubs += 1;
+        else if (cnt === 0) blankClubs += 1;
+      }
+      leagueDgwClubsByGw.set(g, dgwClubs);
+      leagueBlankClubsByGw.set(g, blankClubs);
+    }
+  }
+
   const candidatesByChip = new Map<FplChipCode, ScoredChipCandidate[]>();
+  const blockedAdvisoryTips: ChipTipItem[] = [];
 
   for (const code of ALL_FPL_CHIPS) {
-    // Determine the exact half-season window where this chip's next usable copy lives
     let wStart = activeGw;
     let wEnd = FPL_FINAL_GW;
     let half: PlannerChipHalf = chipHalfForGw(activeGw);
@@ -2154,7 +2670,6 @@ export function computeChipWindowRadar(
     if (activeGw <= FPL_HALF_SEASON_SPLIT_GW) {
       const h1Status = activeState?.chips[code].status;
       if (h1Status === "used_official") {
-        // Half-1 chip already spent officially -> evaluate full Half-2 window (GW 20..38)!
         wStart = FPL_HALF_SEASON_SPLIT_GW + 1;
         wEnd = FPL_FINAL_GW;
         half = 2;
@@ -2180,24 +2695,26 @@ export function computeChipWindowRadar(
 
     const list: ScoredChipCandidate[] = [];
 
-    for (let gw = wStart; gw <= wEnd; gw += 1) {
-      const state = horizonMap.get(gw);
-      if (!state || !state.isCompleteSquad) continue;
+    const collectTcForWindow = (emergencyFallback: boolean) => {
+      for (let gw = wStart; gw <= wEnd; gw += 1) {
+        const state = horizonMap.get(gw);
+        if (!state || !state.isCompleteSquad) continue;
+        if (state.activeChip !== null && state.activeChip !== "3xc") continue;
 
-      // Respect any OTHER chip the user already manually activated on `gw`
-      if (state.activeChip !== null && state.activeChip !== code) continue;
+        let bestNode: ResolvedSquadPlayer | null = null;
+        let bestHaulScore = -Infinity;
 
-      if (code === "3xc") {
-        let bestStarter: ResolvedSquadPlayer | null = null;
         for (const s of state.starters) {
-          if (s.isFlaggedOut) continue;
-          if (!bestStarter || s.gwXpts > bestStarter.gwXpts) {
-            bestStarter = s;
+          const haulScore = scoreTcStarterCandidate(s, emergencyFallback);
+          if (haulScore === null) continue;
+          if (haulScore > bestHaulScore) {
+            bestHaulScore = haulScore;
+            bestNode = s;
           }
         }
-        if (!bestStarter || bestStarter.gwXpts <= 0) continue;
 
-        const fxList = bestStarter.gwFixtures;
+        if (!bestNode) continue;
+        const fxList = bestNode.gwFixtures;
         // i18n-exempt: universal FPL H/A venue letter inside compact match tag
         const venueChar = (isHome: boolean) => (isHome ? "H" : "A");
         const fixtureLabel =
@@ -2210,109 +2727,235 @@ export function computeChipWindowRadar(
               ? `${fxList[0].opponentShort.toUpperCase()} (${venueChar(fxList[0].isHome)})`
               : "";
 
-        const dgwBonus = fxList.length >= 2 ? 1.2 : 0;
-        const easyHomeBonus =
-          fxList[0]?.isHome && fxList[0].difficulty <= 2 ? 0.35 : 0;
-
         list.push({
           code: "3xc",
           half,
           gameweekId: gw,
-          gainPts: round1(bestStarter.gwXpts),
-          playerWebName: bestStarter.player.webName,
+          gainPts: round1(bestNode.gwXpts),
+          playerWebName: bestNode.player.webName,
           fixtureLabel,
-          playerObj: bestStarter.player,
-          score: bestStarter.gwXpts + dgwBonus + easyHomeBonus,
+          playerObj: bestNode.player,
+          isDgwChip: fxList.length >= 2,
+          // Weighted strongly so TC claims its prime Easy-Home / DGW slot without getting bumped to an away trap!
+          score: bestHaulScore * 2.15,
         });
-      } else if (code === "bboost") {
-        const playingBenchCount = state.bench.filter(
-          (b) => !b.isFlaggedOut && b.gwFixtures.length > 0
-        ).length;
-        const greenBenchCount = state.bench.filter((b) =>
-          b.gwFixtures.some((f) => f.difficulty <= 2)
-        ).length;
-        const dgwBenchCount = state.bench.filter(
-          (b) => b.gwFixtures.length >= 2
-        ).length;
+      }
+    };
 
-        list.push({
-          code: "bboost",
-          half,
-          gameweekId: gw,
-          gainPts: round1(state.benchXpts),
-          playingBenchCount,
-          score:
-            state.benchXpts +
-            playingBenchCount * 0.45 +
-            greenBenchCount * 0.25 +
-            dgwBenchCount * 0.8,
-        });
-      } else if (code === "freehit") {
-        const prevChip = horizonMap.get(gw - 1)?.activeChip;
-        const nextChip = horizonMap.get(gw + 1)?.activeChip;
-        if (prevChip === "freehit" || nextChip === "freehit") continue;
+    if (code === "3xc") {
+      collectTcForWindow(false);
+      if (list.length === 0) {
+        collectTcForWindow(true);
+      }
+    } else {
+      for (let gw = wStart; gw <= wEnd; gw += 1) {
+        const state = horizonMap.get(gw);
+        if (!state || !state.isCompleteSquad) continue;
+        if (state.activeChip !== null && state.activeChip !== code) continue;
 
-        const pureXi = computePureStateXi2x(state);
-        const optXi = optimalXiXptsByGw?.[gw] ?? Math.max(pureXi + 6, 66);
-        const hardOrBlankCount = state.starters.filter(
-          (s) =>
-            s.gwFixtures.length === 0 ||
-            s.gwFixtures.every((f) => f.difficulty >= 4)
-        ).length;
+        const leagueDgwCount = leagueDgwClubsByGw.get(gw) ?? 0;
+        const leagueBlankCount = leagueBlankClubsByGw.get(gw) ?? 0;
 
-        const ceilingGap = Math.max(0, optXi - pureXi);
-        const rawScore =
-          ceilingGap +
-          state.warnings.blankStartersCount * 3.5 +
-          hardOrBlankCount * 0.75;
+        if (code === "bboost") {
+          // A bench player only counts as genuinely playing if fit AND projected >= 1.4 xP
+          const playingBench = state.bench.filter(
+            (b) =>
+              !b.isFlaggedOut &&
+              !b.isDoubtful &&
+              b.gwFixtures.length > 0 &&
+              b.gwXpts >= 1.4
+          );
+          const playingBenchCount = playingBench.length;
+          const deadBenchCount = 4 - playingBenchCount;
+          const isDgwWeek =
+            playingBench.filter((b) => b.gwFixtures.length >= 2).length >= 2 ||
+            leagueDgwCount >= 4;
 
-        list.push({
-          code: "freehit",
-          half,
-          gameweekId: gw,
-          gainPts: round1(Math.max(3.5, Math.min(24, rawScore * 0.55))),
-          hardOrBlankCount,
-          score: rawScore,
-        });
-      } else if (code === "wildcard") {
-        const hEnd = Math.min(wEnd, gw + 3);
-        const span = hEnd - gw + 1;
-        if (span < 2 && wEnd - wStart >= 2) continue;
+          // Never recommend playing Bench Boost when 2+ bench players don't play!
+          if (
+            playingBenchCount < 3 ||
+            (state.benchXpts < 7.2 && !isDgwWeek)
+          ) {
+            continue;
+          }
 
-        let gapSum = 0;
-        for (let g = gw; g <= hEnd; g += 1) {
-          const st = horizonMap.get(g);
-          if (!st) continue;
-          const pure = computePureStateXi2x(st);
-          const opt = optimalXiXptsByGw?.[g] ?? Math.max(pure + 5, 65);
-          gapSum += Math.max(0, opt - pure);
+          const homeEasyBenchCount = playingBench.filter((b) =>
+            b.gwFixtures.some((f) => f.difficulty <= 2 || (f.isHome && f.difficulty <= 3))
+          ).length;
+          const dgwBenchCount = playingBench.filter(
+            (b) => b.gwFixtures.length >= 2
+          ).length;
+
+          const bbScore =
+            state.benchXpts * 1.45 +
+            playingBenchCount * 1.5 -
+            deadBenchCount * 6.0 +
+            homeEasyBenchCount * 0.85 +
+            dgwBenchCount * 2.4 +
+            (leagueDgwCount >= 4 ? 5.5 : 0);
+
+          list.push({
+            code: "bboost",
+            half,
+            gameweekId: gw,
+            gainPts: round1(
+              Math.max(state.benchXpts, leagueDgwCount >= 4 ? state.benchXpts + 4.5 : state.benchXpts)
+            ),
+            playingBenchCount,
+            isDgwChip: isDgwWeek,
+            score: bbScore,
+          });
+        } else if (code === "freehit") {
+          const prevChip = horizonMap.get(gw - 1)?.activeChip;
+          const nextChip = horizonMap.get(gw + 1)?.activeChip;
+          if (prevChip === "freehit" || nextChip === "freehit") continue;
+
+          const pureXi = computePureStateXi2x(state);
+          const optXi = optimalXiXptsByGw?.[gw] ?? Math.max(pureXi + 6, 66);
+          const nextState = horizonMap.get(gw + 1);
+          const nextPureXi = nextState ? computePureStateXi2x(nextState) : pureXi;
+
+          const hardOrBlankCount = state.starters.filter(
+            (s) =>
+              s.gwFixtures.length === 0 ||
+              s.gwFixtures.every((f) => f.difficulty >= 4)
+          ).length;
+
+          // Rebound bonus: FH shines when THIS week is awful/blank, and NEXT week your normal squad bounces back!
+          const reboundEdge = Math.max(0, nextPureXi - pureXi);
+          const ceilingGap = Math.max(0, optXi - pureXi);
+          const rawScore =
+            ceilingGap * 1.15 +
+            state.warnings.blankStartersCount * 4.8 +
+            (leagueBlankCount >= 4 ? 6.5 : 0) +
+            hardOrBlankCount * 1.15 +
+            reboundEdge * 0.75;
+
+          list.push({
+            code: "freehit",
+            half,
+            gameweekId: gw,
+            gainPts: round1(Math.max(4.0, Math.min(25, rawScore * 0.52))),
+            hardOrBlankCount,
+            score: rawScore,
+          });
+        } else if (code === "wildcard") {
+          const hEnd = Math.min(wEnd, gw + 3);
+          const span = hEnd - gw + 1;
+          if (span < 2 && wEnd - wStart >= 2) continue;
+
+          let gapSum = 0;
+          for (let g = gw; g <= hEnd; g += 1) {
+            const st = horizonMap.get(g);
+            if (!st) continue;
+            const pure = computePureStateXi2x(st);
+            const opt = optimalXiXptsByGw?.[g] ?? Math.max(pure + 5, 65);
+            gapSum += Math.max(0, opt - pure);
+          }
+
+          // 1. Check Urgent Squad Crisis in `gw === activeGw` (injuries, deadwood, tough wall, low FTs)
+          const flaggedOrDeadSquadCount = state.squad.filter((s) => {
+            if (s.isFlaggedOut || s.isDoubtful) return true;
+            const fin = Math.max(1, s.player.teamFinishedFixtures || 1);
+            return (
+              s.player.teamFinishedFixtures >= 4 &&
+              (s.player.starts ?? 0) / fin < 0.35 &&
+              s.nowCost >= 48
+            );
+          }).length;
+          const toughStartersCount = state.starters.filter(
+            (s) =>
+              s.gwFixtures.length === 0 ||
+              s.gwFixtures.every((f) => f.difficulty >= 4)
+          ).length;
+          const crisisIssues =
+            flaggedOrDeadSquadCount + Math.floor(toughStartersCount / 2);
+          const isCrisisWc =
+            gw === activeGw &&
+            (flaggedOrDeadSquadCount >= 3 ||
+              (crisisIssues >= 4 && state.freeTransfersAvailable <= 2));
+
+          // 2. Check Pre-Double GW Setup (`WC` in `gw`, followed by a League DGW in `gw + 1` or `gw + 2`)
+          const dgwNext1 =
+            gw + 1 <= wEnd ? (leagueDgwClubsByGw.get(gw + 1) ?? 0) : 0;
+          const dgwNext2 =
+            gw + 2 <= wEnd ? (leagueDgwClubsByGw.get(gw + 2) ?? 0) : 0;
+          const targetDgw =
+            dgwNext1 >= 4 ? gw + 1 : dgwNext2 >= 4 ? gw + 2 : undefined;
+
+          const avgGap = gapSum / Math.max(1, span);
+          const longevityWeight = span >= 4 ? 1.1 : span === 3 ? 1 : 0.8;
+          let rawScore = avgGap * 1.95 * longevityWeight;
+          let wcReason: "crisis" | "dgw_setup" | "swing" = "swing";
+
+          if (isCrisisWc) {
+            rawScore += crisisIssues * 3.4;
+            wcReason = "crisis";
+          } else if (targetDgw !== undefined) {
+            rawScore += 7.5;
+            wcReason = "dgw_setup";
+          }
+
+          list.push({
+            code: "wildcard",
+            half,
+            gameweekId: gw,
+            gainPts: round1(Math.max(4.5, Math.min(26, gapSum * 0.44 + (targetDgw ? 3.5 : 0)))),
+            horizonEndGw: hEnd,
+            wcReason,
+            crisisCount: crisisIssues,
+            dgwTargetGw: targetDgw,
+            score: rawScore,
+          });
         }
-
-        const avgGap = gapSum / Math.max(1, span);
-        const longevityWeight = span >= 4 ? 1.08 : span === 3 ? 1 : 0.82;
-        const rawScore = avgGap * 2.2 * longevityWeight;
-
-        list.push({
-          code: "wildcard",
-          half,
-          gameweekId: gw,
-          gainPts: round1(Math.max(4.5, Math.min(26, gapSum * 0.42))),
-          horizonEndGw: hEnd,
-          score: rawScore,
-        });
       }
     }
 
     list.sort((a, b) => b.score - a.score || a.gameweekId - b.gameweekId);
     if (list.length > 0) {
-      candidatesByChip.set(code, list.slice(0, 6));
+      candidatesByChip.set(code, list.slice(0, 7));
+    } else if (code === "bboost" && sampleWindowState?.isCompleteSquad) {
+      const activePlayingBench = sampleWindowState.bench.filter(
+        (b) =>
+          !b.isFlaggedOut &&
+          !b.isDoubtful &&
+          b.gwFixtures.length > 0 &&
+          b.gwXpts >= 1.4
+      ).length;
+      const nonPlayingBenchCount = Math.max(1, 4 - activePlayingBench);
+      blockedAdvisoryTips.push({
+        code: "bboost",
+        half,
+        gameweekId: 0,
+        gainPts: 0,
+        playingBenchCount: activePlayingBench,
+        nonPlayingBenchCount,
+        blockedReason: "bench_not_ready",
+      });
     }
   }
 
-  // Exact combinatorial search across the <= 4 chips guaranteeing DISTINCT Gameweeks!
+  // Combinatorial joint solver across all <= 4 chips with `WC -> BB` synergy & zero GW collisions!
   const chipKeys = Array.from(candidatesByChip.keys());
   let bestCombo: ScoredChipCandidate[] = [];
   let bestTotalScore = -Infinity;
+
+  const computeComboSynergy = (combo: ReadonlyArray<ScoredChipCandidate>): number => {
+    let bonus = 0;
+    const wc = combo.find((c) => c.code === "wildcard");
+    const bb = combo.find((c) => c.code === "bboost");
+    if (wc && bb && wc.half === bb.half) {
+      const diff = bb.gameweekId - wc.gameweekId;
+      if (diff === 1 || diff === 2) {
+        // Classic elite FPL chain: Wildcard into Bench Boost 1-2 weeks later!
+        bonus += bb.isDgwChip ? 10.5 : 4.5;
+      } else if (diff < 0) {
+        // Playing Bench Boost before Wildcard with an unoptimized bench is usually weaker
+        bonus -= 2.5;
+      }
+    }
+    return bonus;
+  };
 
   const search = (
     idx: number,
@@ -2321,12 +2964,13 @@ export function computeChipWindowRadar(
     sumScore: number
   ) => {
     if (idx >= chipKeys.length) {
+      const totalWithSynergy = sumScore + computeComboSynergy(acc);
       if (
         acc.length > bestCombo.length ||
-        (acc.length === bestCombo.length && sumScore > bestTotalScore)
+        (acc.length === bestCombo.length && totalWithSynergy > bestTotalScore)
       ) {
         bestCombo = [...acc];
-        bestTotalScore = sumScore;
+        bestTotalScore = totalWithSynergy;
       }
       return;
     }
@@ -2352,7 +2996,7 @@ export function computeChipWindowRadar(
 
   search(0, new Set<number>(), [], 0);
 
-  const orderedTips: ChipTipItem[] = bestCombo
+  const playableTips: ChipTipItem[] = bestCombo
     .sort((a, b) => a.gameweekId - b.gameweekId)
     .map((item) => ({
       code: item.code,
@@ -2364,7 +3008,18 @@ export function computeChipWindowRadar(
       playingBenchCount: item.playingBenchCount,
       hardOrBlankCount: item.hardOrBlankCount,
       horizonEndGw: item.horizonEndGw,
+      wcReason: item.wcReason,
+      crisisCount: item.crisisCount,
+      dgwTargetGw: item.dgwTargetGw,
+      isDgwChip: item.isDgwChip,
     }));
+
+  // Place H1 advisories at the top so expiring H1 warnings are immediately visible, H2 advisories at the end
+  const orderedTips: ChipTipItem[] = [
+    ...blockedAdvisoryTips.filter((t) => t.half === 1),
+    ...playableTips,
+    ...blockedAdvisoryTips.filter((t) => t.half === 2),
+  ];
 
   const bbWinner = bestCombo.find((c) => c.code === "bboost") ?? null;
   const tcWinner = bestCombo.find((c) => c.code === "3xc") ?? null;

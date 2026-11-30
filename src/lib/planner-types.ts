@@ -238,6 +238,8 @@ export type ResolvedPlannerGwState = {
   extraTransfersCount: number;
   hitCost: number;
   transferPairs: ResolvedGwTransferPair[];
+  /** Bank balance entering this Gameweek before this Gameweek's transfers. */
+  preGwBankTenths: number;
   /** Bank balance remaining after this Gameweek's transfers (can be `< 0` while drafting). */
   bankTenths: number;
   /** Sum of 15-player selling values in tenths. */
@@ -254,7 +256,7 @@ export type ResolvedPlannerGwState = {
   horizonTransferNetXpts: number;
   /** `0..100` integer Squad Rating alias kept for compatibility. */
   squadRating: number;
-  /** Multi-factor `0.0..99.4` DoctorFPL Expert Rating percentage & 5-pillar breakdown. */
+  /** Strict multi-factor DoctorFPL Expert Rating percentage & 5-pillar breakdown. */
   expertRating: number;
   expertBreakdown: ExpertRatingBreakdown;
   /** Validation flags for starting XI / budget / club limits. */
@@ -266,6 +268,13 @@ export type ResolvedPlannerGwState = {
     flaggedCaptain: boolean;
   };
 };
+
+export type SmartUpgradeReasonKind =
+  | "fix_injury"
+  | "fix_non_playing"
+  | "fix_blank"
+  | "fixture_swing"
+  | "starter_upgrade";
 
 export type SmartTransferSuggestion = {
   outPlayer: ResolvedSquadPlayer;
@@ -280,6 +289,7 @@ export type SmartTransferSuggestion = {
   net3GwGainAfterHit: number;
   inGwFixtures: PlannerGwFixtureTile[];
   inNext3Fixtures: PlannerGwFixtureTile[];
+  reasonKind: SmartUpgradeReasonKind;
 };
 
 export type ChipTipItem = {
@@ -291,8 +301,14 @@ export type ChipTipItem = {
   playerWebName?: string;
   fixtureLabel?: string;
   playingBenchCount?: number;
+  nonPlayingBenchCount?: number;
+  blockedReason?: "bench_not_ready";
   hardOrBlankCount?: number;
   horizonEndGw?: number;
+  wcReason?: "crisis" | "dgw_setup" | "swing";
+  crisisCount?: number;
+  dgwTargetGw?: number;
+  isDgwChip?: boolean;
 };
 
 export type ChipRadarRecommendation = {

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DownloadCloud,
-  HelpCircle,
   Plus,
   RefreshCw,
   Sparkles,
@@ -335,9 +334,10 @@ export function PlannerHub({
       computeChipWindowRadar(
         horizonMap,
         effectiveGw,
-        dataset.optimalXiXptsByGw
+        dataset.optimalXiXptsByGw,
+        dataset.teamFixtures
       ),
-    [horizonMap, effectiveGw, dataset.optimalXiXptsByGw]
+    [horizonMap, effectiveGw, dataset.optimalXiXptsByGw, dataset.teamFixtures]
   );
 
   const smartSuggestions = useMemo(
@@ -945,7 +945,8 @@ export function PlannerHub({
     const optimal = optimizeLineupForSquad(
       squadMembers,
       playerMap,
-      effectiveGw
+      effectiveGw,
+      dataset.teamFixtures
     );
     const nextDecisions = { ...payload.decisions };
     const dec = ensureGwDecision(nextDecisions, effectiveGw);
@@ -970,12 +971,14 @@ export function PlannerHub({
       const initialLineup = optimizeLineupForSquad(
         squad,
         playerMap,
-        effectiveGw
+        effectiveGw,
+        dataset.teamFixtures
       );
       commitPayload({
         ...payload,
         initialSquad: squad,
         initialBank: remainingBankTenths,
+        bankOverride: null,
         initialLineup,
         decisions: {
           ...payload.decisions,
@@ -1000,7 +1003,12 @@ export function PlannerHub({
         playerMap
       );
     }
-    dec.lineup = optimizeLineupForSquad(squad, playerMap, effectiveGw);
+    dec.lineup = optimizeLineupForSquad(
+      squad,
+      playerMap,
+      effectiveGw,
+      dataset.teamFixtures
+    );
     nextDecisions[String(effectiveGw)] = dec;
     commitPayload({ ...payload, decisions: nextDecisions });
   };
@@ -1050,14 +1058,16 @@ export function PlannerHub({
       const outM = payload.initialSquad.find((m) => m.id === outId);
       const outP = playerMap.get(outId);
       if (inP && outM && outP) {
+        const activeBaseBank = payload.bankOverride ?? payload.initialBank;
         const nextInitialSquad = payload.initialSquad.map((m) =>
           m.id === outId ? { id: inId, purchasePrice: inP.nowCost } : m
         );
-        const nextBank = payload.initialBank + outM.purchasePrice - inP.nowCost;
+        const nextBank = activeBaseBank + outM.purchasePrice - inP.nowCost;
         commitPayload({
           ...payload,
           initialSquad: nextInitialSquad,
           initialBank: nextBank,
+          bankOverride: null,
           initialLineup: nextLineup,
         });
         setReplacingPlayerId(null);
@@ -1141,6 +1151,7 @@ export function PlannerHub({
 
     if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
       if (payload.initialSquad.some((m) => m.id === inId)) return;
+      const activeBaseBank = payload.bankOverride ?? payload.initialBank;
       const nextSquad = [
         ...payload.initialSquad,
         { id: inId, purchasePrice: inP.nowCost },
@@ -1148,7 +1159,8 @@ export function PlannerHub({
       commitPayload({
         ...payload,
         initialSquad: nextSquad,
-        initialBank: payload.initialBank - inP.nowCost,
+        initialBank: activeBaseBank - inP.nowCost,
+        bankOverride: null,
         initialLineup: nextLineup,
       });
       setAddingPosId(null);
@@ -1201,11 +1213,13 @@ export function PlannerHub({
     if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
       const target = payload.initialSquad.find((m) => m.id === outId);
       if (!target) return;
+      const activeBaseBank = payload.bankOverride ?? payload.initialBank;
       const nextSquad = payload.initialSquad.filter((m) => m.id !== outId);
       commitPayload({
         ...payload,
         initialSquad: nextSquad,
-        initialBank: payload.initialBank + target.purchasePrice,
+        initialBank: activeBaseBank + target.purchasePrice,
+        bankOverride: null,
         initialLineup: nextLineup,
       });
       return;
@@ -1329,12 +1343,60 @@ export function PlannerHub({
 
   const handleApplyBalanceOverride = (
     ft: number | null,
-    bankTenths: number | null
+    desiredRemainingBankTenths: number | null
   ) => {
+    if (ft === null && desiredRemainingBankTenths === null) {
+      if (payload.origin === "scratch") {
+        const spentInBase = payload.initialSquad.reduce(
+          (acc, m) => acc + m.purchasePrice,
+          0
+        );
+        commitPayload({
+          ...payload,
+          ftOverride: null,
+          bankOverride: null,
+          initialBank: Math.max(0, 1000 - spentInBase),
+        });
+        return;
+      }
+      commitPayload({
+        ...payload,
+        ftOverride: null,
+        bankOverride: null,
+      });
+      return;
+    }
+
+    const nextFt =
+      ft !== null && ft !== payload.initialFreeTransfers ? ft : null;
+
+    if (desiredRemainingBankTenths === null) {
+      commitPayload({
+        ...payload,
+        ftOverride: nextFt,
+      });
+      return;
+    }
+
+    const currentStartBank = payload.bankOverride ?? payload.initialBank;
+    const cumulativeNetSpend = currentStartBank - gwState.bankTenths;
+    const adjustedStartBank = desiredRemainingBankTenths + cumulativeNetSpend;
+
+    if (payload.origin === "scratch") {
+      commitPayload({
+        ...payload,
+        ftOverride: nextFt,
+        bankOverride: null,
+        initialBank: adjustedStartBank,
+      });
+      return;
+    }
+
     commitPayload({
       ...payload,
-      ftOverride: ft,
-      bankOverride: bankTenths,
+      ftOverride: nextFt,
+      bankOverride:
+        adjustedStartBank === payload.initialBank ? null : adjustedStartBank,
     });
   };
 
@@ -1427,33 +1489,6 @@ export function PlannerHub({
     [gwState.squad]
   );
 
-  const welcomePreviewPlayers = useMemo(() => {
-    const pickTop = (posId: number, count: number) =>
-      [...dataset.players]
-        .filter((p) => p.position.id === posId && p.status === "a")
-        .sort(
-          (a, b) =>
-            (b.xptsByGw[baseGw] ?? 0) - (a.xptsByGw[baseGw] ?? 0) ||
-            b.totalPoints - a.totalPoints
-        )
-        .slice(0, count)
-        .map((p) => ({
-          id: p.id,
-          code: p.code,
-          webName: p.webName,
-          teamCode: p.team.code,
-          teamShort: p.team.shortName,
-          posId: p.position.id,
-          gwXpts: p.xptsByGw[baseGw] ?? 5.0,
-        }));
-    return [
-      ...pickTop(1, 1),
-      ...pickTop(2, 3),
-      ...pickTop(3, 4),
-      ...pickTop(4, 3),
-    ];
-  }, [dataset.players, baseGw]);
-
   const renderNewPlanMenu = () => (
     <DropdownMenu dir={dirFor(locale)}>
       <DropdownMenuTrigger asChild>
@@ -1509,16 +1544,6 @@ export function PlannerHub({
                 <h1 className="font-heading text-xl font-extrabold tracking-tight text-white sm:text-2xl">
                   {copy.title}
                 </h1>
-
-                <button
-                  type="button"
-                  title={copy.actions.guideTriggerAria}
-                  aria-label={copy.actions.guideTriggerAria}
-                  onClick={() => setWelcomeModalOpen(true)}
-                  className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/8 text-white/80 transition-colors hover:bg-white/16 hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
-                >
-                  <HelpCircle aria-hidden="true" className="size-3.5" />
-                </button>
 
                 {payload.origin === "linked" && payload.sourceTeamName ? (
                   <span className="hidden max-w-44 truncate rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-bold text-white/90 sm:inline-block">
@@ -1834,7 +1859,6 @@ export function PlannerHub({
         baseGw={baseGw}
         isAuthenticated={isAuthenticated}
         linkedManagerId={linkedManagerId}
-        previewPlayers={welcomePreviewPlayers}
         onImported={handleImportedSquad}
         onSyncLinked={() => {
           setWelcomeModalOpen(false);

@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{first}`, `{fixture}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inPts}`, `{language}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextGw}`, `{now}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{picked}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{score}`, `{season}`, `{second}`, `{sell}`, `{sign}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{first}`, `{fixture}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inPts}`, `{language}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextGw}`, `{now}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{picked}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{score}`, `{season}`, `{second}`, `{sell}`, `{sign}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -840,9 +840,14 @@ numeral systems inside one table destroys column scanning.
 | `planner.chips.radarTitle` | Smart Chip Plan | مخطط الشيبس الذكي |
 | `planner.chips.radarHalfTag` | H{half} | الدور {half} |
 | `planner.chips.tipReasonTc` | {player} · {fixture} | {player} · {fixture} |
-| `planner.chips.tipReasonBb` | {count}/4 bench playing | {count}/4 دكة أساسية |
+| `planner.chips.tipReasonBb` | {count}/4 bench playing | {count}/4 دكة تشارك |
+| `planner.chips.tipReasonBbDgw` | Double GW 15-player surge | استغلال جولة الدبل بـ 15 لاعباً |
+| `planner.chips.tipReasonBbBlocked` | Hold — {count} bench players don't play | لا تفعّلها — {count} على الدكة لا يشاركون |
+| `planner.chips.fixBenchCta` | Fix Bench | جهّز الدكة |
 | `planner.chips.tipReasonFh` | {count} tough/blank starters | {count} مباريات صعبة/بلانك |
 | `planner.chips.tipReasonWc` | GW {gw}–{endGw} fixture swing | تحوّل الجدول في الجولة {gw}–{endGw} |
+| `planner.chips.tipReasonWcCrisis` | Squad rebuild ({count} urgent issues) | إنقاذ التشكيلة ({count} مشاكل عاجلة) |
+| `planner.chips.tipReasonWcDgw` | Setup squad for DGW {dgw} Bench Boost | تجهيز الفريق لدبل الجولة {dgw} والبنش بوست |
 | `planner.chips.tipGainBadge` | +{pts} xP | +{pts} xP |
 | `planner.chips.allChipsUsed` | All chips have been used for this season. | تم استخدام جميع الشيبس المتاحة لهذا الموسم. |
 | `planner.chips.radarBbBest` | Bench Boost: GW {gw} (+{pts} bench xP) | بنش بوست: الجولة {gw} (+{pts} xP للدكة) |
@@ -900,9 +905,21 @@ numeral systems inside one table destroys column scanning.
 | `planner.market.affordableOnly` | In Budget | ضمن الميزانية |
 | `planner.market.sortGwXpts` | GW {gw} xP | توقع الجولة {gw} |
 | `planner.market.sortNext5Xpts` | 5-GW xP | توقع 5 جولات |
-| `planner.market.sortPrice` | Price | السعر |
+| `planner.market.sortTotalPts` | Top Points | أعلى نقاط |
 | `planner.market.sortForm` | Form | الفورمة |
-| `planner.market.sortOwn` | Own % | الملكية |
+| `planner.market.sortOwn` | Own % | نسبة الملكية |
+| `planner.market.sortTransfersIn` | Most Bought | الأكثر شراءً |
+| `planner.market.sortTransfersOut` | Most Sold | الأكثر بيعاً |
+| `planner.market.sortPrice` | Price | السعر |
+| `planner.market.colLabelXpts` | xP | توقع |
+| `planner.market.colLabel5Gw` | 5GW | 5ج |
+| `planner.market.colLabelPts` | Pts | نقاط |
+| `planner.market.colLabelForm` | Form | فورمة |
+| `planner.market.colLabelOwn` | Own | ملكية |
+| `planner.market.colLabelBought` | In | شراء |
+| `planner.market.colLabelSold` | Out | بيع |
+| `planner.market.addPlayerAria` | Add {name} | إضافة {name} |
+| `planner.market.swapPlayerAria` | Swap in {name} | تبديل {name} |
 | `planner.market.clubCapReached` | 3/3 {club} | 3/3 {club} |
 | `planner.market.inSquadTag` | Picked | معاك |
 | `planner.market.buyAction` | Add | إضافة |
@@ -969,22 +986,16 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
-| `planner.onboarding.badge` | DOCTOR FPL · TEAM PLANNER | دكتور فانتازي · مخطط الفريق |
-| `planner.onboarding.title` | Plan Your Squad Smarter Through GW 38 | خطّط لتشكيلتك بذكاء حتى الجولة 38 |
-| `planner.onboarding.subtitle` | Test transfers, captaincy, and chips ahead of time with exact official FPL rules and live expected points. | جرّب التبديلات والشيبس والكابتنية مسبقاً بقوانين الفانتازي الرسمية وتوقعات النقاط الذكية. |
-| `planner.onboarding.feature1` | Exact selling prices, 5-FT rollover & Blank/Double GW tracking | حساب دقيق لأسعار البيع وترحيل حتى 5 تبديلات ومواقف البلانك والدبل |
-| `planner.onboarding.feature2` | Smart Expert Rating, 4-Chip roadmap & budget-legal upgrades | تقييم ذكي للتشكيلة (Expert Rating) ومخطط للشيبس وتبديلات مقترحة |
-| `planner.onboarding.feature3` | Unlimited free saved plans, side-by-side comparison & HD export | حفظ ومقارنة خطط لا محدودة مجاناً وتصدير التشكيلة كصورة احترافية |
-| `planner.onboarding.previewGwPill` | GW {gw} → GW 38 | الجولة {gw} ← 38 |
-| `planner.onboarding.previewRatingLabel` | Expert Rating | تقييم التشكيلة |
-| `planner.onboarding.previewXptsLabel` | Expected Pts | النقاط المتوقعة |
+| `planner.onboarding.badge` | TEAM PLANNER | مخطط الفريق |
+| `planner.onboarding.title` | Plan Your FPL Squad Ahead | خطّط لتشكيلتك القادمة بذكاء |
+| `planner.onboarding.subtitle` | Import your official squad or start fresh through GW 38. | استورد فريقك الرسمي أو ابدأ بتشكيلة جديدة حتى الجولة 38. |
 | `planner.onboarding.primaryLoadCta` | Load Your FPL Team | استيراد فريقك من الفانتازي |
-| `planner.onboarding.idPlaceholder` | Enter FPL Team ID or paste Points URL… | اكتب رقم الـ FPL ID أو الصق رابط النقاط… |
+| `planner.onboarding.idPlaceholder` | FPL ID or Points URL… | رقم الـ FPL ID أو رابط النقاط… |
 | `planner.onboarding.confirmImportCta` | Import | استيراد |
-| `planner.onboarding.secondaryTemplateCta` | Template Squad | تشكيلة Template جاهزة |
-| `planner.onboarding.secondaryEmptyCta` | Empty £100m Squad | تشكيلة فارغة (£100m) |
-| `planner.onboarding.signInPrompt` | Already have an account? | لديك حساب بالفعل؟ |
-| `planner.onboarding.signInLink` | Sign in to sync saved plans | سجّل دخولك لمزامنة خططك |
+| `planner.onboarding.secondaryTemplateCta` | Template XI | تشكيلة جاهزة |
+| `planner.onboarding.secondaryEmptyCta` | Empty Squad | تشكيلة فارغة |
+| `planner.onboarding.signInPrompt` | Have an account? | لديك حساب؟ |
+| `planner.onboarding.signInLink` | Sign in to sync plans | سجّل دخولك لمزامنة خططك |
 
 #### planner.authGate
 
@@ -1617,4 +1628,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1462 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1478 keys, generated from `src/i18n/dictionaries/en.ts`._

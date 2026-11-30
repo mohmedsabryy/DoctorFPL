@@ -168,20 +168,18 @@ export function PlannerTimelineHud({
 
   const handleOpenOverride = (next: boolean) => {
     if (next) {
-      setFtDraft(currentFtOverride ?? autoFt);
-      setBankDraftStr(((currentBankOverride ?? autoBank) / 10).toFixed(1));
+      setFtDraft(gwState.freeTransfersAvailable);
+      setBankDraftStr((Math.max(0, gwState.bankTenths) / 10).toFixed(1));
     }
     setOverrideOpen(next);
   };
 
   const handleSaveOverride = () => {
     const parsedBank = Number(bankDraftStr.trim());
-    const bankTenths = Number.isFinite(parsedBank)
+    const desiredRemainingTenths = Number.isFinite(parsedBank)
       ? Math.max(0, Math.min(1200, Math.round(parsedBank * 10)))
-      : autoBank;
-    const nextFt = ftDraft === autoFt ? null : ftDraft;
-    const nextBank = bankTenths === autoBank ? null : bankTenths;
-    onApplyBalanceOverride(nextFt, nextBank);
+      : Math.max(0, gwState.bankTenths);
+    onApplyBalanceOverride(ftDraft, desiredRemainingTenths);
     setOverrideOpen(false);
   };
 
@@ -542,9 +540,9 @@ export function PlannerTimelineHud({
                 dir="ltr"
                 className={cn(
                   "animate-score-pop mt-0.5 truncate text-start font-heading text-[length:var(--text-planner-hud-val-mobile)] font-extrabold leading-tight tabular-nums sm:text-xl",
-                  gwState.expertRating >= 85
+                  gwState.expertRating >= 84
                     ? "text-pitch-strong"
-                    : gwState.expertRating >= 70
+                    : gwState.expertRating >= 72
                       ? "text-navy"
                       : gwState.expertRating > 0
                         ? "text-gold-strong"
@@ -557,9 +555,9 @@ export function PlannerTimelineHud({
               </dd>
 
               <span className="hidden truncate text-chip-gw font-semibold text-muted-foreground sm:block">
-                {gwState.expertRating >= 85
+                {gwState.expertRating >= 84
                   ? copy.hud.expertTierElite
-                  : gwState.expertRating >= 70
+                  : gwState.expertRating >= 72
                     ? copy.hud.expertTierStrong
                     : copy.hud.expertTierNeedsWork}
               </span>
@@ -593,9 +591,9 @@ export function PlannerTimelineHud({
                   dir="ltr"
                   className={cn(
                     "shrink-0 rounded-xl px-2.5 py-1 font-heading text-base font-extrabold tabular-nums",
-                    gwState.expertRating >= 85
+                    gwState.expertRating >= 84
                       ? "bg-pitch-soft text-pitch-strong"
-                      : gwState.expertRating >= 70
+                      : gwState.expertRating >= 72
                         ? "bg-slate-100 text-navy"
                         : "bg-gold-soft text-gold-strong"
                   )}

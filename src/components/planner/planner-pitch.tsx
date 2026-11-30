@@ -760,6 +760,14 @@ function chipTipReasonText(
         fixture: tip.fixtureLabel ?? "",
       });
     case "bboost":
+      if (tip.blockedReason === "bench_not_ready") {
+        return format(chipsCopy.tipReasonBbBlocked, {
+          count: tip.nonPlayingBenchCount ?? 2,
+        });
+      }
+      if (tip.isDgwChip) {
+        return chipsCopy.tipReasonBbDgw;
+      }
       return format(chipsCopy.tipReasonBb, {
         count: tip.playingBenchCount ?? 4,
       });
@@ -768,6 +776,16 @@ function chipTipReasonText(
         count: tip.hardOrBlankCount ?? 0,
       });
     case "wildcard":
+      if (tip.wcReason === "crisis") {
+        return format(chipsCopy.tipReasonWcCrisis, {
+          count: tip.crisisCount ?? 3,
+        });
+      }
+      if (tip.wcReason === "dgw_setup") {
+        return format(chipsCopy.tipReasonWcDgw, {
+          dgw: tip.dgwTargetGw ?? Math.min(38, tip.gameweekId + 1),
+        });
+      }
       return format(chipsCopy.tipReasonWc, {
         gw: tip.gameweekId,
         endGw: tip.horizonEndGw ?? Math.min(38, tip.gameweekId + 3),
@@ -1099,10 +1117,16 @@ export function PlannerPitch({
               {chipRadar.tips.map((tip) => {
                 const label = chipLabelFor(tip.code, plannerCopy.chips);
                 const reason = chipTipReasonText(tip, plannerCopy.chips);
+                const isBlockedBench = tip.blockedReason === "bench_not_ready";
                 return (
                   <div
                     key={`${tip.code}-${tip.half}`}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/7 px-2.5 py-1.5"
+                    className={cn(
+                      "flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5",
+                      isBlockedBench
+                        ? "border-gold/30 bg-gold/10"
+                        : "border-white/10 bg-white/7"
+                    )}
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       <Image
@@ -1125,7 +1149,10 @@ export function PlannerPitch({
                         </div>
                         <span
                           dir="auto"
-                          className="block truncate text-[length:var(--text-gw-sub)] font-semibold text-white/75"
+                          className={cn(
+                            "block truncate text-[length:var(--text-gw-sub)] font-semibold",
+                            isBlockedBench ? "text-gold" : "text-white/75"
+                          )}
                         >
                           {reason}
                         </span>
@@ -1133,26 +1160,41 @@ export function PlannerPitch({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <span
-                        dir="auto"
-                        className="font-heading text-chip-gw font-extrabold text-pitch tabular-nums"
-                      >
-                        {format(plannerCopy.chips.tipGainBadge, {
-                          pts: tip.gainPts.toFixed(1),
-                        })}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onJumpToGw(tip.gameweekId);
-                          setShowRadar(false);
-                        }}
-                        className="cursor-pointer rounded-lg bg-pitch px-2 py-1 font-heading text-chip-gw font-extrabold whitespace-nowrap text-navy-deep transition-colors hover:bg-pitch-hover"
-                      >
-                        {format(plannerCopy.chips.radarApplyBb, {
-                          gw: tip.gameweekId,
-                        })}
-                      </button>
+                      {isBlockedBench ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowRadar(false);
+                            onOpenSmartUpgrades();
+                          }}
+                          className="cursor-pointer rounded-lg border border-gold/45 bg-gold/20 px-2 py-1 font-sans text-chip-gw font-extrabold whitespace-nowrap text-gold transition-colors hover:bg-gold/30"
+                        >
+                          {plannerCopy.chips.fixBenchCta}
+                        </button>
+                      ) : (
+                        <>
+                          <span
+                            dir="auto"
+                            className="font-heading text-chip-gw font-extrabold text-pitch tabular-nums"
+                          >
+                            {format(plannerCopy.chips.tipGainBadge, {
+                              pts: tip.gainPts.toFixed(1),
+                            })}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onJumpToGw(tip.gameweekId);
+                              setShowRadar(false);
+                            }}
+                            className="cursor-pointer rounded-lg bg-pitch px-2 py-1 font-heading text-chip-gw font-extrabold whitespace-nowrap text-navy-deep transition-colors hover:bg-pitch-hover"
+                          >
+                            {format(plannerCopy.chips.radarApplyBb, {
+                              gw: tip.gameweekId,
+                            })}
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 );

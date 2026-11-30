@@ -379,9 +379,11 @@ async function main(): Promise<void> {
   const radar = computeChipWindowRadar(
     multiGwSim,
     testBaseGw,
-    dataset.optimalXiXptsByGw
+    dataset.optimalXiXptsByGw,
+    dataset.teamFixtures
   );
-  const distinctRadarGws = new Set(radar.tips.map((t) => t.gameweekId));
+  const playableRadarTips = radar.tips.filter((t) => !t.blockedReason);
+  const distinctRadarGws = new Set(playableRadarTips.map((t) => t.gameweekId));
 
   const allHalf1UsedSim = simulatePlannerHorizon(
     {
@@ -398,18 +400,131 @@ async function main(): Promise<void> {
   const half2Radar = computeChipWindowRadar(
     allHalf1UsedSim,
     testBaseGw,
-    dataset.optimalXiXptsByGw
+    dataset.optimalXiXptsByGw,
+    dataset.teamFixtures
   );
-  const distinctHalf2Gws = new Set(half2Radar.tips.map((t) => t.gameweekId));
+  const playableHalf2Tips = half2Radar.tips.filter((t) => !t.blockedReason);
+  const distinctHalf2Gws = new Set(playableHalf2Tips.map((t) => t.gameweekId));
 
   check(
     "Smart Transfer Suggester & Non-Overlapping 4-Chip Radar execute without GW collisions",
     Array.isArray(suggestions) &&
+      suggestions.every((s) => Boolean(s.reasonKind)) &&
       radar.tips.length > 0 &&
-      distinctRadarGws.size === radar.tips.length &&
+      distinctRadarGws.size === playableRadarTips.length &&
       half2Radar.tips.length === 4 &&
-      distinctHalf2Gws.size === 4 &&
-      half2Radar.tips.every((t) => t.gameweekId >= 20)
+      distinctHalf2Gws.size === playableHalf2Tips.length &&
+      playableHalf2Tips.every((t) => t.gameweekId >= 20)
+  );
+
+  // Verify dead-bench Bench Boost is blocked with bench_not_ready & dead GK upgrade surfaces
+  const zeroStartGk = dataset.players.find(
+    (p) =>
+      p.position.id === 1 &&
+      (p.starts ?? 0) === 0 &&
+      p.minutes === 0 &&
+      !simDraft.initialSquad.some((m) => m.id === p.id)
+  );
+  const zeroStartMid = dataset.players.find(
+    (p) =>
+      p.position.id === 3 &&
+      (p.starts ?? 0) === 0 &&
+      p.minutes === 0 &&
+      !simDraft.initialSquad.some((m) => m.id === p.id)
+  );
+  const zeroStartFwd = dataset.players.find(
+    (p) =>
+      p.position.id === 4 &&
+      (p.starts ?? 0) === 0 &&
+      p.minutes <= 25 &&
+      !simDraft.initialSquad.some((m) => m.id === p.id)
+  );
+  if (zeroStartGk && zeroStartMid && zeroStartFwd) {
+    const deadBenchSquad = [...simDraft.initialSquad];
+    const gkBenchIdx = deadBenchSquad.findIndex(
+      (m) => dataset.players.find((p) => p.id === m.id)?.position.id === 1
+    );
+    const midBenchIdx = deadBenchSquad.findIndex(
+      (m) => dataset.players.find((p) => p.id === m.id)?.position.id === 3
+    );
+    const fwdBenchIdx = deadBenchSquad.findIndex(
+      (m) => dataset.players.find((p) => p.id === m.id)?.position.id === 4
+    );
+    if (gkBenchIdx >= 0 && midBenchIdx >= 0 && fwdBenchIdx >= 0) {
+      deadBenchSquad[gkBenchIdx] = {
+        id: zeroStartGk.id,
+        purchasePrice: zeroStartGk.nowCost,
+      };
+      deadBenchSquad[midBenchIdx] = {
+        id: zeroStartMid.id,
+        purchasePrice: zeroStartMid.nowCost,
+      };
+      deadBenchSquad[fwdBenchIdx] = {
+        id: zeroStartFwd.id,
+        purchasePrice: zeroStartFwd.nowCost,
+      };
+      const deadBenchSim = simulatePlannerHorizon(
+        {
+          ...simDraft,
+          initialBank: 30,
+          initialSquad: deadBenchSquad,
+          initialLineup: {
+            starterIds: [],
+            benchIds: [],
+            captainId: null,
+            viceCaptainId: null,
+          },
+        },
+        dataset
+      );
+      const deadRadar = computeChipWindowRadar(
+        deadBenchSim,
+        testBaseGw,
+        dataset.optimalXiXptsByGw,
+        dataset.teamFixtures
+      );
+      const bbBlockedTip = deadRadar.tips.find((t) => t.code === "bboost");
+      const deadUpgrades = suggestSmartTransfers({
+        gwState: deadBenchSim.get(testBaseGw)!,
+        dataset,
+        limit: 6,
+      });
+      check(
+        "Bench Boost blocks GW recommendation when 2+ bench players don't play & Upgrades surfaces non-playing GK fix",
+        bbBlockedTip?.blockedReason === "bench_not_ready" &&
+          (bbBlockedTip.nonPlayingBenchCount ?? 0) >= 3 &&
+          deadUpgrades.some(
+            (u) =>
+              u.outPlayer.player.id === zeroStartGk.id &&
+              u.reasonKind === "fix_non_playing"
+          ),
+        `bbBlocked=${bbBlockedTip?.blockedReason} (${bbBlockedTip?.nonPlayingBenchCount} non-playing)`
+      );
+    }
+  }
+
+  const tcTip = radar.tips.find((t) => t.code === "3xc");
+  const tcGwState = tcTip ? multiGwSim.get(tcTip.gameweekId) : null;
+  const tcCap = tcGwState
+    ? tcGwState.starters.find(
+        (s) =>
+          (tcTip?.playerWebName && s.player.webName === tcTip.playerWebName) ||
+          s.player.id === tcGwState.captainId
+      )?.player ?? tcGwState.starters[0]?.player
+    : null;
+  const tcFxs =
+    tcTip && tcCap
+      ? dataset.teamFixtures[tcCap.team.id]?.[tcTip.gameweekId] ?? []
+      : [];
+  check(
+    "Triple Captain Radar rejects single tough Away (FDR >= 4) & single FDR 5 traps",
+    !tcTip ||
+      (tcFxs.length > 0 &&
+        !(tcFxs.length === 1 && !tcFxs[0]!.isHome && tcFxs[0]!.difficulty >= 4) &&
+        !(tcFxs.length === 1 && tcFxs[0]!.difficulty >= 5)),
+    tcTip && tcCap
+      ? `GW${tcTip.gameweekId} ${tcCap.webName} (${tcFxs.map((f) => `${f.opponentShort}${f.isHome ? "(H)" : "(A)"}:${f.difficulty}`).join(", ")})`
+      : "no TC tip"
   );
 
   const emptyScratch = buildEmptyScratchDraft(testBaseGw);
@@ -427,10 +542,26 @@ async function main(): Promise<void> {
       emptySim.expertRating === 0
   );
 
-  // ── 4. Multi-Factor Expert Rating & Next 3 Consecutive GW Slots ──────────
+  // ── 4. Strict Expert Rating, Fixture-Smart Auto-Fill & Manual Bank Override ─
   const templateState = simulatePlannerHorizon(starterDraft, dataset).get(
     baseGw
   )!;
+  const templateStarterBlankOrBrutalCount = templateState.starters.filter(
+    (s) => {
+      const fxs = dataset.teamFixtures[s.player.team.id]?.[baseGw] ?? [];
+      return (
+        fxs.length === 0 ||
+        (fxs.length === 1 && !fxs[0]!.isHome && fxs[0]!.difficulty >= 5)
+      );
+    }
+  ).length;
+  check(
+    "Fixture-smart Template XI avoids Blank GW & single Away FDR 5 starters in baseGw",
+    templateState.starters.length === 11 &&
+      templateStarterBlankOrBrutalCount === 0,
+    `blankOrAwayFdr5Starters=${templateStarterBlankOrBrutalCount}`
+  );
+
   const worstStarter = [...templateState.starters].sort(
     (a, b) => a.gwXpts - b.gwXpts
   )[0]!;
@@ -453,10 +584,10 @@ async function main(): Promise<void> {
   ).get(baseGw)!;
 
   check(
-    "Expert Rating calibrates optimal £100m Template Squad in elite 82%..99.4% tier",
-    templateState.expertRating >= 82 &&
-      templateState.expertRating <= 99.4 &&
-      templateState.expertBreakdown.lineupScore >= 80,
+    "Strict Expert Rating caps unchipped £100m Template Squad realistically in 78%..93.2% range (never 95%+)",
+    templateState.expertRating >= 78 &&
+      templateState.expertRating <= 93.2 &&
+      templateState.expertBreakdown.lineupScore >= 76,
     `template=${templateState.expertRating}%`
   );
   check(
@@ -472,12 +603,77 @@ async function main(): Promise<void> {
       templateState.expertBreakdown.efficiencyScore
   );
 
+  // Manual Bank Override deducts subsequent transfer spend accurately
+  const profitOutNode = baseState.squad.find(
+    (s) => s.player.id === profitPlayer.id
+  )!;
+  const expectedPostOverrideBank =
+    150 + profitOutNode.sellingPrice - samePosOther.nowCost;
+  const manualOverrideSim = simulatePlannerHorizon(
+    {
+      ...simDraft,
+      bankOverride: 150,
+      decisions: {
+        [String(testBaseGw)]: {
+          transfers: [{ outId: profitPlayer.id, inId: samePosOther.id }],
+          chip: null,
+          lineup: null,
+        },
+      },
+    },
+    dataset
+  ).get(testBaseGw)!;
+  check(
+    "Manual Bank Override deducts subsequent transfer spend accurately",
+    manualOverrideSim.preGwBankTenths === 150 &&
+      manualOverrideSim.bankTenths === expectedPostOverrideBank,
+    `preGwBank=${manualOverrideSim.preGwBankTenths}, postTransferBank=${manualOverrideSim.bankTenths}, expected=${expectedPostOverrideBank}`
+  );
+
   const sampleNode = templateState.starters[0]!;
   check(
     "Next 3 GW slots resolve exact consecutive Gameweeks (gw, gw+1, gw+2)",
     sampleNode.next3GwSlots.length === Math.min(3, 38 - baseGw + 1) &&
       sampleNode.next3GwSlots[0]?.gameweekId === baseGw &&
       (baseGw >= 38 || sampleNode.next3GwSlots[1]?.gameweekId === baseGw + 1)
+  );
+
+  // Venue & Club-Class Sanity + Best XI Captaincy Realism
+  const gvardiol = dataset.players.find((p) => p.webName === "Gvardiol");
+  const muharemovic = dataset.players.find((p) =>
+    p.webName.includes("Muharemovi")
+  );
+  if (
+    baseGw === 13 &&
+    gvardiol &&
+    muharemovic &&
+    gvardiol.availability === null
+  ) {
+    const gvXp = gvardiol.xptsByGw[13] ?? 0;
+    const muXp = muharemovic.xptsByGw[13] ?? 0;
+    check(
+      "xPts 2.0 projects Home fortress defender (Gvardiol vs LEE H) strictly above Away underdog (Muharemovic at MCI A)",
+      gvXp > muXp + 0.8,
+      `Gvardiol=${gvXp} vs Muharemovic=${muXp}`
+    );
+  }
+
+  const maxStarterXpts = Math.max(
+    ...templateState.starters.map((s) => s.gwXpts)
+  );
+  const pickedCaptainNode = templateState.starters.find(
+    (s) => s.player.id === templateState.captainId
+  );
+  check(
+    "Best XI Captain aligns realistically with top expected-points fit starter",
+    Boolean(
+      pickedCaptainNode &&
+        !pickedCaptainNode.isFlaggedOut &&
+        pickedCaptainNode.gwXpts >= maxStarterXpts - 0.1
+    ),
+    pickedCaptainNode
+      ? `${pickedCaptainNode.player.webName} (${pickedCaptainNode.gwXpts} xP vs max ${maxStarterXpts} xP)`
+      : "missing captain"
   );
 
   if (failures > 0) {
