@@ -217,13 +217,22 @@
   --planner-gw-pill-min-w: 4.625rem;
   --planner-top-span: 86%;
   --planner-goal-mobile-w: 4.125rem;
-  --planner-card-mobile-w: 4.25rem;
+  --planner-card-mobile-w: 4.375rem;
   --planner-card-sm-w: 5.5rem;
-  --planner-photo-mobile-h: 2.75rem;
-  --planner-photo-sm-h: 4.125rem;
-  --planner-empty-mobile-h: 4rem;
-  --planner-empty-sm-h: 5.25rem;
-  --text-pitch-next3: 0.625rem;
+  --planner-photo-mobile-h: 3.125rem;
+  --planner-photo-sm-h: 4.5rem;
+  --planner-name-mobile-h: 1rem;
+  --planner-name-sm-h: 1.125rem;
+  --planner-data-mobile-h: 2rem;
+  --planner-data-sm-h: 2.125rem;
+  --planner-empty-mobile-h: 6.125rem;
+  --planner-empty-sm-h: 7.75rem;
+  --text-pitch-next3: 0.59375rem;
+  --text-planner-fdr: 0.5625rem;
+  --text-planner-fdr-venue: 0.46875rem;
+  --text-planner-name: 0.625rem;
+  --text-planner-name-md: 0.5625rem;
+  --text-planner-name-sm: 0.5rem;
   --text-gw-sub: 0.5625rem;
   --text-badge-micro: 0.5rem;
   --text-action-micro: 0.625rem;
@@ -1486,4 +1495,9 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(8px);
   animation: halo-pop 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.planner-portrait-zoom {
+  transform: scale(1.22) translateY(3%);
+  transform-origin: top center;
 }

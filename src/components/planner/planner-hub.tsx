@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DownloadCloud,
+  Plus,
   RefreshCw,
+  Sparkles,
   Wand2,
   X,
 } from "lucide-react";
@@ -28,6 +30,7 @@ import { PlannerPitch } from "@/components/planner/planner-pitch";
 import { PlannerTimelineHud } from "@/components/planner/planner-timeline-hud";
 import { PlannerTransfersReceipt } from "@/components/planner/planner-transfers-receipt";
 import { SavePlannerImageDialog } from "@/components/planner/save-planner-image-dialog";
+import { PlayerCompareDialog } from "@/components/players/player-compare-dialog";
 import { PlayerDialog } from "@/components/players/player-dialog";
 import {
   Dialog,
@@ -36,8 +39,14 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
-import type { Locale } from "@/i18n/config";
+import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
   allocateNextEmptySlotToken,
@@ -62,6 +71,7 @@ import type {
   PlannerTransferMove,
   SavedPlannerDraftDto,
 } from "@/lib/planner-types";
+import type { NextFixture } from "@/lib/player-types";
 import {
   swapCaptaincy,
   swapViceCaptaincy,
@@ -282,10 +292,13 @@ export function PlannerHub({
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [dossierPlayerId, setDossierPlayerId] = useState<number | null>(null);
+  const [comparePlayersOpen, setComparePlayersOpen] = useState(false);
+  const [compareSlotAId, setCompareSlotAId] = useState<number | null>(null);
+  const [compareSlotBId, setCompareSlotBId] = useState<number | null>(null);
   const [dismissedWelcome, setDismissedWelcome] = useState(false);
 
   const initializedMountRef = useRef(false);
-  const autoSaveTimerRef = useRef<number | null>(null);
+  const autoSaveTimerRef = useRef(null as number | null);
 
   const playerMap = useMemo(
     () => new Map(dataset.players.map((p) => [p.id, p])),
@@ -311,8 +324,13 @@ export function PlannerHub({
   );
 
   const chipRadar = useMemo(
-    () => computeChipWindowRadar(horizonMap, effectiveGw),
-    [horizonMap, effectiveGw]
+    () =>
+      computeChipWindowRadar(
+        horizonMap,
+        effectiveGw,
+        dataset.optimalXiXptsByGw
+      ),
+    [horizonMap, effectiveGw, dataset.optimalXiXptsByGw]
   );
 
   const smartSuggestions = useMemo(
@@ -1291,9 +1309,95 @@ export function PlannerHub({
       }));
   }, [dossierPlayer, dataset.teamFixtures]);
 
+  const boardBenchmarks = useMemo(() => {
+    let maxPoints = 1;
+    let maxMinutes = 1;
+    let maxBonus = 1;
+    let maxSaves = 1;
+    let maxCleanSheets = 1;
+    for (const p of dataset.players) {
+      if (p.totalPoints > maxPoints) maxPoints = p.totalPoints;
+      if (p.minutes > maxMinutes) maxMinutes = p.minutes;
+      if ((p.bonus ?? 0) > maxBonus) maxBonus = p.bonus ?? 0;
+      if ((p.saves ?? 0) > maxSaves) maxSaves = p.saves ?? 0;
+      if ((p.cleanSheets ?? 0) > maxCleanSheets) {
+        maxCleanSheets = p.cleanSheets ?? 0;
+      }
+    }
+    return {
+      maxPoints,
+      maxMinutes,
+      maxBonus,
+      maxSaves,
+      maxCleanSheets,
+    };
+  }, [dataset.players]);
+
+  const allTeamNextFixtures = useMemo(() => {
+    const out: Record<number, NextFixture[]> = {};
+    for (const [teamKey, byGw] of Object.entries(dataset.teamFixtures)) {
+      const teamId = Number(teamKey);
+      const upcoming = Object.values(byGw)
+        .flat()
+        .filter((fx) => fx.gameweekId >= baseGw)
+        .sort((a, b) => a.gameweekId - b.gameweekId)
+        .map((fx) => ({
+          fixtureId: fx.fixtureId,
+          gameweekId: fx.gameweekId,
+          kickoffTime: fx.kickoffTime,
+          opponent: {
+            id: fx.opponentId,
+            code: fx.opponentCode,
+            shortName: fx.opponentShort,
+          },
+          isHome: fx.isHome,
+          difficulty: fx.difficulty,
+        }));
+      out[teamId] = upcoming;
+    }
+    return out;
+  }, [dataset.teamFixtures, baseGw]);
+
   const isSquadMember = useCallback(
     (id: number) => gwState.squad.some((s) => s.player.id === id),
     [gwState.squad]
+  );
+
+  const renderNewPlanMenu = () => (
+    <DropdownMenu dir={dirFor(locale)}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          title={copy.actions.newPlanMenuAria}
+          aria-label={copy.actions.newPlanMenuAria}
+          className="btn-lang-toggle inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
+        >
+          <Plus aria-hidden="true" className="size-4 text-pitch" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="w-56 rounded-2xl border-border p-1.5 shadow-xl"
+      >
+        <DropdownMenuItem
+          onSelect={() => handleBuildEmptyScratch()}
+          className="cursor-pointer gap-2 rounded-xl px-2.5 py-2 text-xs font-bold"
+        >
+          <Sparkles aria-hidden="true" className="size-4 text-pitch-strong" />
+          <span>{copy.actions.createFromScratch}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => setImportModalOpen(true)}
+          className="cursor-pointer gap-2 rounded-xl px-2.5 py-2 text-xs font-bold"
+        >
+          <DownloadCloud
+            aria-hidden="true"
+            className="size-4 text-sky-strong"
+          />
+          <span>{copy.actions.loadYourFplTeam}</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 
   return (
@@ -1326,7 +1430,7 @@ export function PlannerHub({
                 ) : null}
               </div>
 
-              {/* Mobile Top-End Sync + Save Image Icons (`< lg`) */}
+              {/* Mobile Top-End Sync + New Plan (+) + Save Image Icons (`< lg`) */}
               <div className="flex items-center gap-1.5 lg:hidden">
                 {linkedManagerId !== null ? (
                   <button
@@ -1346,20 +1450,9 @@ export function PlannerHub({
                       }
                     />
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    title={copy.actions.importById}
-                    aria-label={copy.actions.importById}
-                    onClick={() => setImportModalOpen(true)}
-                    className="btn-lang-toggle inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
-                  >
-                    <DownloadCloud
-                      aria-hidden="true"
-                      className="size-4 text-pitch"
-                    />
-                  </button>
-                )}
+                ) : null}
+
+                {renderNewPlanMenu()}
 
                 <SavePlannerImageDialog
                   gwState={gwState}
@@ -1381,14 +1474,13 @@ export function PlannerHub({
                 onSelectDraft={handleSelectDraft}
                 onSaveCurrent={handleSaveCurrentDraft}
                 onSaveAsNew={handleSaveAsNewDraft}
-                onNewEmptyScratch={handleBuildEmptyScratch}
                 onRenameDraft={handleRenameDraft}
                 onDuplicateDraft={handleDuplicateDraft}
                 onDeleteDraft={handleDeleteDraft}
                 onOpenCompare={() => setCompareModalOpen(true)}
               />
 
-              {/* Desktop Sync + Save Image CTAs (`lg+`) */}
+              {/* Desktop Sync + New Plan (+) + Save Image CTAs (`lg+`) */}
               <div className="hidden items-center gap-1.5 lg:flex">
                 {linkedManagerId !== null ? (
                   <button
@@ -1409,21 +1501,9 @@ export function PlannerHub({
                     />
                     <span>{copy.actions.syncMyTeam}</span>
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    title={copy.actions.importById}
-                    aria-label={copy.actions.importById}
-                    onClick={() => setImportModalOpen(true)}
-                    className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
-                  >
-                    <DownloadCloud
-                      aria-hidden="true"
-                      className="size-4 text-pitch"
-                    />
-                    <span>{copy.actions.importById}</span>
-                  </button>
-                )}
+                ) : null}
+
+                {renderNewPlanMenu()}
 
                 <SavePlannerImageDialog
                   gwState={gwState}
@@ -1591,10 +1671,14 @@ export function PlannerHub({
         >
           <div className="bg-pitch-card flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3 text-white">
             <DialogTitle className="font-sans text-sm font-extrabold text-white">
-              {copy.actions.openMarketMobile}
+              {marketTab === "smart"
+                ? copy.actions.smartUpgradesMobile
+                : copy.actions.openMarketMobile}
             </DialogTitle>
             <DialogDescription className="sr-only">
-              {copy.market.searchPlaceholder}
+              {marketTab === "smart"
+                ? copy.market.smartSubtitle
+                : copy.market.searchPlaceholder}
             </DialogDescription>
             <DialogClose className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 hover:bg-white/20">
               <X aria-hidden="true" className="size-4" />
@@ -1673,9 +1757,30 @@ export function PlannerHub({
             setMarketTab("players");
           }
         }}
-        onComparePlayer={() => {
+        onComparePlayer={(playerId) => {
           setDossierPlayerId(null);
+          setCompareSlotAId(playerId);
+          setCompareSlotBId(null);
+          setComparePlayersOpen(true);
         }}
+      />
+
+      {/* Head-to-Head Player Compare Modal (`PlayerCompareDialog` reused from `/players`) */}
+      <PlayerCompareDialog
+        open={comparePlayersOpen}
+        onOpenChange={setComparePlayersOpen}
+        rows={dataset.players}
+        playerA={
+          compareSlotAId ? (playerMap.get(compareSlotAId) ?? null) : null
+        }
+        playerB={
+          compareSlotBId ? (playerMap.get(compareSlotBId) ?? null) : null
+        }
+        teamFixtures={allTeamNextFixtures}
+        benchmarks={boardBenchmarks}
+        locale={locale}
+        onSelectSlotA={setCompareSlotAId}
+        onSelectSlotB={setCompareSlotBId}
       />
     </div>
   );

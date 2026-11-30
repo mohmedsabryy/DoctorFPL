@@ -10,7 +10,6 @@ import {
   Pencil,
   Plus,
   Save,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -51,7 +50,6 @@ export function PlannerDraftsBar({
   onSelectDraft,
   onSaveCurrent,
   onSaveAsNew,
-  onNewEmptyScratch,
   onRenameDraft,
   onDuplicateDraft,
   onDeleteDraft,
@@ -67,7 +65,6 @@ export function PlannerDraftsBar({
   onSelectDraft: (id: string) => void;
   onSaveCurrent: () => void;
   onSaveAsNew: (name: string) => void;
-  onNewEmptyScratch: () => void;
   onRenameDraft: (id: string, name: string) => void;
   onDuplicateDraft: (id: string) => void;
   onDeleteDraft: (id: string) => void;
@@ -220,27 +217,6 @@ export function PlannerDraftsBar({
               <Plus aria-hidden="true" className="size-4 text-pitch-strong" />
               <span>{copy.drafts.newFromCurrent}</span>
             </DropdownMenuItem>
-
-            <DropdownMenuItem
-              onClick={onNewEmptyScratch}
-              className="cursor-pointer gap-2 rounded-xl font-semibold text-navy"
-            >
-              <Sparkles aria-hidden="true" className="size-4 text-sky-strong" />
-              <span>{copy.drafts.newScratch}</span>
-            </DropdownMenuItem>
-
-            {drafts.length >= 2 ? (
-              <DropdownMenuItem
-                onClick={onOpenCompare}
-                className="cursor-pointer gap-2 rounded-xl font-bold text-navy"
-              >
-                <GitCompareArrows
-                  aria-hidden="true"
-                  className="size-4 text-navy"
-                />
-                <span>{copy.drafts.compareTrigger}</span>
-              </DropdownMenuItem>
-            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
 

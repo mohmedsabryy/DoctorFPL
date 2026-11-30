@@ -375,10 +375,40 @@ async function main(): Promise<void> {
     dataset,
     limit: 5,
   });
-  const radar = computeChipWindowRadar(multiGwSim, testBaseGw);
+  const radar = computeChipWindowRadar(
+    multiGwSim,
+    testBaseGw,
+    dataset.optimalXiXptsByGw
+  );
+  const distinctRadarGws = new Set(radar.tips.map((t) => t.gameweekId));
+
+  const allHalf1UsedSim = simulatePlannerHorizon(
+    {
+      ...simDraft,
+      historicalChips: [
+        { code: "3xc", event: 3 },
+        { code: "freehit", event: 4 },
+        { code: "wildcard", event: 6 },
+        { code: "bboost", event: 10 },
+      ],
+    },
+    dataset
+  );
+  const half2Radar = computeChipWindowRadar(
+    allHalf1UsedSim,
+    testBaseGw,
+    dataset.optimalXiXptsByGw
+  );
+  const distinctHalf2Gws = new Set(half2Radar.tips.map((t) => t.gameweekId));
+
   check(
-    "Smart Transfer Suggester & Chip Window Radar execute cleanly",
-    Array.isArray(suggestions) && radar.bestBenchBoostGw !== null
+    "Smart Transfer Suggester & Non-Overlapping 4-Chip Radar execute without GW collisions",
+    Array.isArray(suggestions) &&
+      radar.tips.length > 0 &&
+      distinctRadarGws.size === radar.tips.length &&
+      half2Radar.tips.length === 4 &&
+      distinctHalf2Gws.size === 4 &&
+      half2Radar.tips.every((t) => t.gameweekId >= 20)
   );
 
   if (failures > 0) {

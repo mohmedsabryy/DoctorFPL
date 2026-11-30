@@ -27,6 +27,7 @@ import {
 } from "@/lib/planner-engine";
 import type {
   ChipRadarRecommendation,
+  ChipTipItem,
   PlannerChipAvailability,
   ResolvedPitchSlot,
   ResolvedPlannerGwState,
@@ -248,6 +249,11 @@ function LedAdWing({ brand, side }: { brand: string; side: "start" | "end" }) {
   );
 }
 
+/**
+ * Empty `+ POS` Slot Card — locked to the EXACT same pixel height, width, and
+ * `rounded-lg` corner radius as `PlannerPlayerCard` so removing any player leaves
+ * a perfectly symmetrical placeholder on the pitch or bench.
+ */
 function EmptyPitchSlotCard({
   posId,
   label,
@@ -268,14 +274,14 @@ function EmptyPitchSlotCard({
         onClick();
       }}
       className={cn(
-        "planner-empty-slot group flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-white focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none",
+        "planner-empty-slot group box-border flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg px-1 text-white focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none",
         inBench
           ? "h-[var(--planner-empty-mobile-h)] w-full sm:h-[var(--planner-empty-sm-h)] sm:w-[var(--planner-card-sm-w)]"
           : "h-[var(--planner-empty-mobile-h)] min-w-0 flex-1 max-w-[var(--planner-card-mobile-w)] sm:h-[var(--planner-empty-sm-h)] sm:flex-none sm:max-w-none sm:w-[var(--planner-card-sm-w)]"
       )}
     >
-      <span className="inline-flex size-6 items-center justify-center rounded-full border border-pitch/50 bg-pitch/20 text-pitch transition-transform group-hover:scale-110 sm:size-7">
-        <Plus aria-hidden="true" className="size-3.5 sm:size-4" />
+      <span className="inline-flex size-7 items-center justify-center rounded-full border border-pitch/55 bg-pitch/20 text-pitch transition-transform group-hover:scale-110 sm:size-8">
+        <Plus aria-hidden="true" className="size-4" />
       </span>
       <span className="max-w-full truncate text-chip-gw font-extrabold text-white/95">
         {label}
@@ -341,8 +347,8 @@ function PlannerPlayerCard({
   const pitchCopy = dictionary.home.pitch;
   const plannerCopy = dictionary.planner.pitch;
   const actionCopy = plannerCopy.playerActions;
-  const homeBadge = dictionary.players.fixtures.homeBadge;
-  const awayBadge = dictionary.players.fixtures.awayBadge;
+  const homeCode = dictionary.fdr.table.homeSuffix;
+  const awayCode = dictionary.fdr.table.awaySuffix;
 
   const effectiveXpts =
     Math.round(node.gwXpts * captainMultiplier * 10) / 10;
@@ -356,21 +362,25 @@ function PlannerPlayerCard({
     ? "bg-slate-200 text-slate-700"
     : (FDR_PILL_CLASSES[fdrLevel] ?? "bg-fdr-3 text-navy");
 
+  // Strictly CAPITAL club codes + H/A for single & double GW without overflow
   const fixtureText = isBlank
-    ? plannerCopy.blankTag
+    ? plannerCopy.blankTag.toUpperCase()
     : isDgw
       ? node.gwFixtures
           .slice(0, 2)
-          .map((fx) => fx.opponentShort)
-          .join("+")
-      : `${primaryFixture!.opponentShort} (${primaryFixture!.isHome ? homeBadge : awayBadge})`;
+          .map(
+            (fx) =>
+              `${fx.opponentShort.toUpperCase()} ${fx.isHome ? homeCode : awayCode}`
+          )
+          .join("·")
+      : `${primaryFixture!.opponentShort.toUpperCase()} (${primaryFixture!.isHome ? homeCode : awayCode})`;
 
   const nameTextClass =
     sizeTier === "normal"
-      ? "text-[length:var(--text-pitch-name)]"
+      ? "text-[length:var(--text-planner-name)] sm:text-xs"
       : sizeTier === "medium"
-        ? "text-[length:var(--text-pitch-name-md)] tracking-tight"
-        : "text-[length:var(--text-pitch-name-compact)] tracking-tight";
+        ? "text-[length:var(--text-planner-name-md)] tracking-tight sm:text-chip-name"
+        : "text-[length:var(--text-planner-name-sm)] tracking-tight sm:text-chip-gw";
 
   return (
     <div
@@ -390,11 +400,11 @@ function PlannerPlayerCard({
           onClick();
         }}
         aria-pressed={isSelected}
-        className="group flex w-full cursor-pointer justify-center rounded-xl transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none motion-reduce:hover:translate-y-0 sm:w-[var(--planner-card-sm-w)]"
+        className="group flex w-full cursor-pointer justify-center rounded-lg transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none motion-reduce:hover:translate-y-0 sm:w-[var(--planner-card-sm-w)]"
       >
         <div
           className={cn(
-            "pitch-card-frame relative flex w-full flex-col overflow-hidden rounded-xl transition-all",
+            "pitch-card-frame box-border relative flex w-full flex-col overflow-hidden rounded-lg transition-all",
             isSelected && "-translate-y-0.5 shadow-lg ring-2 ring-gold",
             isReplacingOut && "ring-2 ring-sky-bright shadow-lg",
             isLegalSubTarget && "shadow-md ring-2 ring-pitch",
@@ -451,13 +461,13 @@ function PlannerPlayerCard({
             ) : null}
           </div>
 
-          {/* Studio Cutout Portrait + Rounded Micro `NEW` Pill (away from face) + Club Crest */}
+          {/* Larger Zoomed Studio Cutout Portrait + Rounded Micro `NEW` Pill + Club Crest */}
           <div className="relative h-[var(--planner-photo-mobile-h)] w-full overflow-hidden pt-0.5 sm:h-[var(--planner-photo-sm-h)] sm:pt-1">
             <PlayerImage
               code={player.code}
               alt=""
               size={110}
-              className="pitch-portrait-zoom h-full w-full max-w-none bg-transparent object-contain object-top drop-shadow-md"
+              className="planner-portrait-zoom h-full w-full max-w-none bg-transparent object-contain object-top drop-shadow-md"
             />
             {node.isTransferredInThisGw ? (
               <span className="pointer-events-none absolute bottom-0.5 start-0.5 z-20 rounded-full bg-pitch px-1.5 py-0.5 font-heading text-[length:var(--text-badge-micro)] font-extrabold leading-none text-navy-deep shadow-xs">
@@ -471,98 +481,103 @@ function PlannerPlayerCard({
             />
           </div>
 
-          {/* Nameplate + Selected Data Lens */}
+          {/* Slim Compact Nameplate + Fixed-Height Data Zone */}
           <div className="relative z-10 w-full border-t border-navy/20">
             <div
               dir="ltr"
               className={cn(
-                "truncate px-0.5 py-0.5 text-center font-sans font-extrabold leading-tight",
+                "flex h-[var(--planner-name-mobile-h)] items-center justify-center overflow-hidden px-0.5 text-center font-sans font-extrabold leading-none sm:h-[var(--planner-name-sm-h)]",
                 nameTextClass,
                 node.isFlaggedOut ? "bg-danger text-white" : "bg-white text-navy"
               )}
             >
-              {displayName}
+              <span className="truncate">{displayName}</span>
             </div>
 
-            {lens === "xpts" ? (
-              <>
+            <div className="h-[var(--planner-data-mobile-h)] w-full sm:h-[var(--planner-data-sm-h)]">
+              {lens === "xpts" ? (
+                <div className="grid h-full grid-rows-2">
+                  <div
+                    dir="ltr"
+                    className={cn(
+                      "flex items-center justify-center border-t border-slate-200 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold tracking-tight whitespace-nowrap uppercase tabular-nums sm:text-chip-gw",
+                      fdrClass
+                    )}
+                  >
+                    {fixtureText}
+                  </div>
+                  <div
+                    dir="ltr"
+                    className={cn(
+                      "flex items-center justify-center border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-pitch-stat)] leading-none font-extrabold whitespace-nowrap tabular-nums",
+                      effectiveXpts >= 8
+                        ? "bg-navy text-pitch"
+                        : "bg-navy text-white"
+                    )}
+                  >
+                    {format(plannerCopy.xptsUnit, {
+                      pts: effectiveXpts.toFixed(1),
+                    })}
+                  </div>
+                </div>
+              ) : lens === "next3" ? (
                 <div
                   dir="ltr"
-                  className={cn(
-                    "whitespace-nowrap border-t border-slate-200 px-0.5 py-px text-center font-heading text-chip-gw font-bold leading-tight tracking-tight tabular-nums",
-                    fdrClass
-                  )}
+                  className="grid h-full grid-cols-3 gap-px border-t border-slate-200 bg-slate-200"
                 >
-                  {fixtureText}
-                </div>
-                <div
-                  dir="ltr"
-                  className={cn(
-                    "whitespace-nowrap border-t border-white/15 px-0.5 py-0.5 text-center font-heading text-[length:var(--text-pitch-stat)] font-extrabold leading-tight tabular-nums",
-                    effectiveXpts >= 8
-                      ? "bg-navy text-pitch"
-                      : "bg-navy text-white"
-                  )}
-                >
-                  {format(plannerCopy.xptsUnit, {
-                    pts: effectiveXpts.toFixed(1),
-                  })}
-                </div>
-              </>
-            ) : lens === "next3" ? (
-              <div
-                dir="ltr"
-                className="grid grid-cols-3 gap-px border-t border-slate-200 bg-slate-200"
-              >
-                {[0, 1, 2].map((idx) => {
-                  const fx = node.next3Fixtures[idx];
-                  if (!fx) {
+                  {[0, 1, 2].map((idx) => {
+                    const fx = node.next3Fixtures[idx];
+                    if (!fx) {
+                      return (
+                        <span
+                          key={idx}
+                          className="flex items-center justify-center bg-slate-100 font-heading text-[length:var(--text-pitch-next3)] leading-none font-bold text-slate-500"
+                        >
+                          —
+                        </span>
+                      );
+                    }
+                    const venueLetter = fx.isHome ? homeCode : awayCode;
                     return (
                       <span
-                        key={idx}
-                        className="bg-slate-100 py-1 text-center font-heading text-[length:var(--text-pitch-next3)] font-bold leading-none text-slate-500"
+                        key={fx.fixtureId}
+                        className={cn(
+                          "flex flex-col items-center justify-center gap-px font-heading leading-none uppercase",
+                          FDR_PILL_CLASSES[fx.difficulty] ?? "bg-fdr-3 text-navy"
+                        )}
                       >
-                        —
+                        <span className="text-[length:var(--text-pitch-next3)] font-extrabold tracking-tight">
+                          {fx.opponentShort.toUpperCase()}
+                        </span>
+                        <span className="text-[length:var(--text-planner-fdr-venue)] font-bold opacity-90">
+                          ({venueLetter})
+                        </span>
                       </span>
                     );
-                  }
-                  const codeLabel = fx.isHome
-                    ? fx.opponentShort.toUpperCase()
-                    : fx.opponentShort.toLowerCase();
-                  return (
-                    <span
-                      key={fx.fixtureId}
-                      className={cn(
-                        "py-1 text-center font-heading text-[length:var(--text-pitch-next3)] font-bold leading-none tracking-tight",
-                        FDR_PILL_CLASSES[fx.difficulty] ?? "bg-fdr-3 text-navy"
-                      )}
-                    >
-                      {codeLabel}
-                    </span>
-                  );
-                })}
-              </div>
-            ) : (
-              <>
-                <div
-                  dir="ltr"
-                  className="whitespace-nowrap border-t border-slate-200 bg-pitch-soft px-0.5 py-px text-center font-heading text-chip-gw font-extrabold leading-tight text-pitch-strong tabular-nums"
-                >
-                  {format(plannerCopy.sellPriceLabel, {
-                    sell: (node.sellingPrice / 10).toFixed(1),
                   })}
                 </div>
-                <div
-                  dir="ltr"
-                  className="whitespace-nowrap border-t border-white/15 bg-navy px-0.5 py-0.5 text-center font-heading text-chip-gw font-bold leading-tight text-white/90 tabular-nums"
-                >
-                  {format(plannerCopy.buyNowSub, {
-                    buy: (node.purchasePrice / 10).toFixed(1),
-                    now: (node.nowCost / 10).toFixed(1),
-                  })}
+              ) : (
+                <div className="grid h-full grid-rows-2">
+                  <div
+                    dir="ltr"
+                    className="flex items-center justify-center border-t border-slate-200 bg-pitch-soft px-0.5 text-center font-heading text-chip-gw leading-none font-extrabold whitespace-nowrap text-pitch-strong tabular-nums"
+                  >
+                    {format(plannerCopy.sellPriceLabel, {
+                      sell: (node.sellingPrice / 10).toFixed(1),
+                    })}
+                  </div>
+                  <div
+                    dir="ltr"
+                    className="flex items-center justify-center border-t border-white/15 bg-navy px-0.5 text-center font-heading text-chip-gw leading-none font-bold whitespace-nowrap text-white/90 tabular-nums"
+                  >
+                    {format(plannerCopy.buyNowSub, {
+                      buy: (node.purchasePrice / 10).toFixed(1),
+                      now: (node.nowCost / 10).toFixed(1),
+                    })}
+                  </div>
                 </div>
-              </>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </button>
@@ -701,6 +716,32 @@ function chipLabelFor(
         name: chipsCopy.names.tripleCaptain,
         short: chipsCopy.short.tripleCaptain,
       };
+  }
+}
+
+function chipTipReasonText(
+  tip: ChipTipItem,
+  chipsCopy: ReturnType<typeof getDictionary>["planner"]["chips"]
+): string {
+  switch (tip.code) {
+    case "3xc":
+      return format(chipsCopy.tipReasonTc, {
+        player: tip.playerWebName ?? "—",
+        fixture: tip.fixtureLabel ?? "",
+      });
+    case "bboost":
+      return format(chipsCopy.tipReasonBb, {
+        count: tip.playingBenchCount ?? 4,
+      });
+    case "freehit":
+      return format(chipsCopy.tipReasonFh, {
+        count: tip.hardOrBlankCount ?? 0,
+      });
+    case "wildcard":
+      return format(chipsCopy.tipReasonWc, {
+        gw: tip.gameweekId,
+        endGw: tip.horizonEndGw ?? Math.min(38, tip.gameweekId + 3),
+      });
   }
 }
 
@@ -976,10 +1017,10 @@ export function PlannerPitch({
         </button>
       </div>
 
-      {/* Collapsible Smart Chip Window Radar Card (Directly under Chip Tips button) */}
+      {/* Collapsible Smart Non-Overlapping 4-Chip Roadmap Card */}
       {showRadar ? (
         <div className="rounded-2xl border border-navy/20 bg-navy p-3 text-xs text-white shadow-md">
-          <div className="mb-1.5 flex items-center justify-between gap-2">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-sans font-extrabold text-pitch">
                 {plannerCopy.chips.radarTitle}
@@ -1002,61 +1043,82 @@ export function PlannerPitch({
 
           {chipRadar.expiringHalf1Chips.length > 0 &&
           gwState.gameweekId <= FPL_HALF_SEASON_SPLIT_GW ? (
-            <p className="mb-1.5 text-chip-gw font-semibold text-gold">
+            <p className="mb-2 text-chip-gw font-semibold text-gold">
               {format(plannerCopy.chips.expiresWarn, {
                 count: chipRadar.gwsLeftInHalf1,
               })}
             </p>
           ) : null}
 
-          <div className="flex flex-col gap-1.5 text-white/90">
-            {chipRadar.bestBenchBoostGw ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/8 px-2.5 py-1.5">
-                <span>
-                  {format(plannerCopy.chips.radarBbBest, {
-                    gw: chipRadar.bestBenchBoostGw.gameweekId,
-                    pts: chipRadar.bestBenchBoostGw.benchXpts.toFixed(1),
-                  })}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onJumpToGw(chipRadar.bestBenchBoostGw!.gameweekId);
-                    setShowRadar(false);
-                  }}
-                  className="cursor-pointer rounded-md bg-pitch/20 px-2 py-0.5 text-chip-gw font-extrabold text-pitch hover:bg-pitch/30"
-                >
-                  {format(plannerCopy.chips.radarApplyBb, {
-                    gw: chipRadar.bestBenchBoostGw.gameweekId,
-                  })}
-                </button>
-              </div>
-            ) : null}
+          {chipRadar.tips.length === 0 ? (
+            <p className="text-chip-gw font-medium text-white/70">
+              {plannerCopy.chips.allChipsUsed}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {chipRadar.tips.map((tip) => {
+                const label = chipLabelFor(tip.code, plannerCopy.chips);
+                const reason = chipTipReasonText(tip, plannerCopy.chips);
+                return (
+                  <div
+                    key={`${tip.code}-${tip.half}`}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/7 px-2.5 py-1.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Image
+                        src={getChipImageSrc(tip.code)}
+                        alt=""
+                        width={22}
+                        height={22}
+                        className="size-5 shrink-0 rounded-full object-contain"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1">
+                          <span className="truncate font-sans text-xs font-extrabold text-white">
+                            {label.name}
+                          </span>
+                          <span className="rounded-xs bg-white/12 px-1 py-px font-heading text-[length:var(--text-gw-sub)] font-bold text-sky-bright">
+                            {format(plannerCopy.chips.radarHalfTag, {
+                              half: tip.half,
+                            })}
+                          </span>
+                        </div>
+                        <span
+                          dir="auto"
+                          className="block truncate text-[length:var(--text-gw-sub)] font-semibold text-white/75"
+                        >
+                          {reason}
+                        </span>
+                      </div>
+                    </div>
 
-            {chipRadar.bestTripleCaptainGw ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/8 px-2.5 py-1.5">
-                <span>
-                  {format(plannerCopy.chips.radarTcBest, {
-                    player: chipRadar.bestTripleCaptainGw.player.webName,
-                    gw: chipRadar.bestTripleCaptainGw.gameweekId,
-                    pts: chipRadar.bestTripleCaptainGw.extraTcGain.toFixed(1),
-                  })}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onJumpToGw(chipRadar.bestTripleCaptainGw!.gameweekId);
-                    setShowRadar(false);
-                  }}
-                  className="cursor-pointer rounded-md bg-pitch/20 px-2 py-0.5 text-chip-gw font-extrabold text-pitch hover:bg-pitch/30"
-                >
-                  {format(plannerCopy.chips.radarApplyBb, {
-                    gw: chipRadar.bestTripleCaptainGw.gameweekId,
-                  })}
-                </button>
-              </div>
-            ) : null}
-          </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span
+                        dir="auto"
+                        className="font-heading text-chip-gw font-extrabold text-pitch tabular-nums"
+                      >
+                        {format(plannerCopy.chips.tipGainBadge, {
+                          pts: tip.gainPts.toFixed(1),
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onJumpToGw(tip.gameweekId);
+                          setShowRadar(false);
+                        }}
+                        className="cursor-pointer rounded-lg bg-pitch px-2 py-1 font-heading text-chip-gw font-extrabold whitespace-nowrap text-navy-deep transition-colors hover:bg-pitch-hover"
+                      >
+                        {format(plannerCopy.chips.radarApplyBb, {
+                          gw: tip.gameweekId,
+                        })}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       ) : null}
 

@@ -5,17 +5,20 @@ import {
   ArrowLeftRight,
   ArrowRight,
   Check,
+  ChevronDown,
+  Minus,
   Plus,
   Search,
   SearchX,
   Sparkles,
   X,
 } from "lucide-react";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import { PlayerImage } from "@/components/player-image";
 import { PlayerBadges } from "@/components/players/player-badges";
 import { PositionBadge } from "@/components/players/position-badge";
 import { TeamBadge } from "@/components/team-badge";
-import type { Locale } from "@/i18n/config";
+import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
   FPL_FINAL_GW,
@@ -35,8 +38,10 @@ import {
 } from "@/lib/player-names";
 import { cn } from "@/lib/utils";
 
-export type MarketTab = "players" | "smart" | "horizon";
+export type MarketTab = "players" | "smart";
 type MarketSort = "gwXpts" | "next5Xpts" | "price" | "form" | "own";
+
+const QUICK_PRICE_STEPS = [45, 55, 65, 80] as const;
 
 const FDR_PILL_CLASSES: Record<number, string> = {
   1: "bg-fdr-1 text-white",
@@ -78,16 +83,53 @@ export function PlannerMarketDock({
   const dictionary = getDictionary(locale);
   const copy = dictionary.planner.market;
   const playersCopy = dictionary.players;
+  const homeCode = dictionary.fdr.table.homeSuffix;
+  const awayCode = dictionary.fdr.table.awaySuffix;
 
   const [search, setSearch] = useState("");
   const [posFilter, setPosFilter] = useState<number | null>(null);
   const [teamFilter, setTeamFilter] = useState<number | null>(null);
+  const [maxCostTenths, setMaxCostTenths] = useState<number | null>(null);
   const [affordableOnly, setAffordableOnly] = useState(false);
   const [sortBy, setSortBy] = useState<MarketSort>("gwXpts");
   const [pendingBuyCandidate, setPendingBuyCandidate] =
     useState<PlannerPlayer | null>(null);
 
+  const [clubPopoverOpen, setClubPopoverOpen] = useState(false);
+  const [pricePopoverOpen, setPricePopoverOpen] = useState(false);
+  const [sortPopoverOpen, setSortPopoverOpen] = useState(false);
+
   const gw = gwState.gameweekId;
+
+  const { minBoardCost, maxBoardCost } = useMemo(() => {
+    let min = 38;
+    let max = 155;
+    for (const p of dataset.players) {
+      if (p.nowCost > 0 && p.nowCost < min) min = p.nowCost;
+      if (p.nowCost > max) max = p.nowCost;
+    }
+    return { minBoardCost: min, maxBoardCost: max };
+  }, [dataset.players]);
+
+  const sliderValue =
+    maxCostTenths !== null && maxCostTenths < maxBoardCost
+      ? Math.max(minBoardCost, maxCostTenths)
+      : maxBoardCost;
+  const isPriceFiltered =
+    maxCostTenths !== null && maxCostTenths < maxBoardCost;
+
+  const applySliderTenths = (nextTenths: number) => {
+    const clamped = Math.min(maxBoardCost, Math.max(minBoardCost, nextTenths));
+    setMaxCostTenths(clamped >= maxBoardCost ? null : clamped);
+  };
+
+  const selectedTeam = useMemo(
+    () =>
+      teamFilter !== null
+        ? (dataset.teams.find((t) => t.id === teamFilter) ?? null)
+        : null,
+    [teamFilter, dataset.teams]
+  );
 
   const replacingNode = useMemo(
     () =>
@@ -123,7 +165,6 @@ export function PlannerMarketDock({
     return map;
   }, [gwState.squad]);
 
-  // Max possible selling price in each position so "Affordable" works even without selecting an outgoing player
   const maxSellByPos = useMemo(() => {
     const map: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
     for (const s of gwState.squad) {
@@ -144,6 +185,9 @@ export function PlannerMarketDock({
         return false;
       }
       if (teamFilter !== null && row.team.id !== teamFilter) {
+        return false;
+      }
+      if (isPriceFiltered && maxCostTenths !== null && row.nowCost > maxCostTenths) {
         return false;
       }
       if (affordableOnly) {
@@ -203,6 +247,8 @@ export function PlannerMarketDock({
     dataset.players,
     effectivePosFilter,
     teamFilter,
+    isPriceFiltered,
+    maxCostTenths,
     affordableOnly,
     effectiveMaxBudgetTenths,
     maxSellByPos,
@@ -212,14 +258,6 @@ export function PlannerMarketDock({
     sortBy,
     gw,
   ]);
-
-  const horizonGws = useMemo(() => {
-    const out: number[] = [];
-    for (let g = gw; g <= Math.min(FPL_FINAL_GW, gw + 4); g += 1) {
-      out.push(g);
-    }
-    return out;
-  }, [gw]);
 
   const handleSelectCandidate = (candidate: PlannerPlayer) => {
     if (replacingNode) {
@@ -238,6 +276,23 @@ export function PlannerMarketDock({
 
   const posLabelMap = playersCopy.positions.full as Record<number, string>;
 
+  const sortOptions: Array<{ id: MarketSort; label: string }> = [
+    { id: "gwXpts", label: format(copy.sortGwXpts, { gw }) },
+    { id: "next5Xpts", label: copy.sortNext5Xpts },
+    { id: "price", label: copy.sortPrice },
+    { id: "form", label: copy.sortForm },
+    { id: "own", label: copy.sortOwn },
+  ];
+  const activeSortLabel =
+    sortOptions.find((opt) => opt.id === sortBy)?.label ??
+    format(copy.sortGwXpts, { gw });
+
+  const hasContextBanner =
+    activeTab === "players" &&
+    (replacingNode !== null ||
+      addingPosId !== null ||
+      pendingBuyCandidate !== null);
+
   return (
     <div
       className={cn(
@@ -247,143 +302,157 @@ export function PlannerMarketDock({
           : "planner-hud-shell rounded-2xl lg:max-h-[var(--planner-market-h)]"
       )}
     >
-      {/* Top 3-Segment Dock Tabs */}
-      <div className="shrink-0 border-b border-border bg-slate-50/90 p-2.5">
-        <div className="fdr-segmented-track grid grid-cols-3 gap-1 rounded-xl p-1">
-          {(
-            [
-              { id: "players", label: copy.tabPlayers },
-              { id: "smart", label: copy.tabSmart },
-              { id: "horizon", label: copy.tabHorizon },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              aria-pressed={activeTab === tab.id}
-              onClick={() => {
-                setPendingBuyCandidate(null);
-                onTabChange(tab.id);
-              }}
+      {/* Desktop 2-Mode Header (`Players` | `Smart Transfers`); Hidden in Mobile Dedicated Sheets */}
+      {!inModal || hasContextBanner ? (
+        <div className="shrink-0 border-b border-border bg-slate-50/90 p-2.5">
+          {!inModal ? (
+            <div className="fdr-segmented-track grid grid-cols-2 gap-1 rounded-xl p-1">
+              {(
+                [
+                  { id: "players", label: copy.tabPlayers },
+                  { id: "smart", label: copy.tabSmart },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={activeTab === tab.id}
+                  onClick={() => {
+                    setPendingBuyCandidate(null);
+                    onTabChange(tab.id);
+                  }}
+                  className={cn(
+                    "min-h-9 cursor-pointer rounded-lg px-2 py-1 text-center text-xs font-extrabold transition-all",
+                    activeTab === tab.id
+                      ? "fdr-pill-active"
+                      : "text-navy/75 hover:text-navy"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {/* Active Context Banner (Replacing Player or Filling Empty Slot) */}
+          {activeTab === "players" && (replacingNode || addingPosId !== null) ? (
+            <div
               className={cn(
-                "min-h-9 cursor-pointer rounded-lg px-2 py-1 text-center text-xs font-extrabold transition-all",
-                activeTab === tab.id
-                  ? "fdr-pill-active"
-                  : "text-navy/75 hover:text-navy"
+                "bg-replacement-banner flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs text-white",
+                !inModal && "mt-2"
               )}
             >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Active Context Banner (Replacing Player or Filling Empty Slot) */}
-        {replacingNode || addingPosId !== null ? (
-          <div className="bg-replacement-banner mt-2 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs text-white">
-            <span className="min-w-0 truncate font-bold">
-              {replacingNode
-                ? format(copy.replacingBanner, {
-                    name: replacingNode.player.webName,
-                    budget: ((effectiveMaxBudgetTenths ?? 0) / 10).toFixed(1),
-                  })
-                : format(copy.addingPosBanner, {
-                    pos: posLabelMap[addingPosId!] ?? playersCopy.filters.mid,
-                    budget: ((effectiveMaxBudgetTenths ?? 0) / 10).toFixed(1),
-                  })}
-            </span>
-            <button
-              type="button"
-              onClick={onCancelContext}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md bg-white/15 px-2 py-0.5 text-chip-gw font-bold text-white hover:bg-white/25"
-            >
-              <X aria-hidden="true" className="size-3" />
-              <span>{copy.cancelReplace}</span>
-            </button>
-          </div>
-        ) : null}
-
-        {/* Inline "Who leaves for Candidate?" Quick Selector */}
-        {pendingBuyCandidate ? (
-          <div className="mt-2 rounded-xl border border-sky-strong/35 bg-sky-soft p-2.5 text-xs">
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span dir="ltr" className="font-extrabold text-navy">
-                + {pendingBuyCandidate.webName} (
-                {format(dictionary.planner.hud.bankValue, {
-                  value: (pendingBuyCandidate.nowCost / 10).toFixed(1),
-                })}
-                )
+              <span className="min-w-0 truncate font-bold">
+                {replacingNode
+                  ? format(copy.replacingBanner, {
+                      name: replacingNode.player.webName,
+                      budget: ((effectiveMaxBudgetTenths ?? 0) / 10).toFixed(1),
+                    })
+                  : format(copy.addingPosBanner, {
+                      pos: posLabelMap[addingPosId!] ?? playersCopy.filters.mid,
+                      budget: ((effectiveMaxBudgetTenths ?? 0) / 10).toFixed(1),
+                    })}
               </span>
               <button
                 type="button"
-                aria-label={dictionary.common.close}
-                onClick={() => setPendingBuyCandidate(null)}
-                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-navy/70 hover:bg-white"
+                onClick={onCancelContext}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md bg-white/15 px-2 py-0.5 text-chip-gw font-bold text-white hover:bg-white/25"
               >
-                <X aria-hidden="true" className="size-3.5" />
+                <X aria-hidden="true" className="size-3" />
+                <span>{copy.cancelReplace}</span>
               </button>
             </div>
-            <div className="grid grid-cols-1 gap-1">
-              {gwState.squad
-                .filter(
-                  (s) =>
-                    s.player.position.id === pendingBuyCandidate.position.id
-                )
-                .map((s) => {
-                  const clubAfter =
-                    (clubCounts.get(pendingBuyCandidate.team.id) ?? 0) -
-                    (s.player.team.id === pendingBuyCandidate.team.id ? 1 : 0);
-                  const clubBlocked = clubAfter >= FPL_MAX_PER_CLUB;
-                  const bankAfter =
-                    gwState.bankTenths +
-                    s.sellingPrice -
-                    pendingBuyCandidate.nowCost;
+          ) : null}
 
-                  return (
-                    <button
-                      key={s.player.id}
-                      type="button"
-                      disabled={clubBlocked}
-                      onClick={() => {
-                        onExecuteSwap(s.player.id, pendingBuyCandidate.id);
-                        setPendingBuyCandidate(null);
-                      }}
-                      className="flex cursor-pointer items-center justify-between rounded-lg border border-border bg-card px-2.5 py-1.5 text-start transition-colors hover:border-pitch-strong disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      <span className="flex items-center gap-1.5 font-bold text-navy">
-                        <TeamBadge
-                          code={s.player.team.code}
-                          shortName={s.player.team.shortName}
-                          className="size-3.5 shrink-0"
-                        />
-                        <span dir="ltr">{s.player.webName}</span>
-                      </span>
-                      <span
-                        dir="ltr"
-                        className={cn(
-                          "font-heading font-extrabold tabular-nums",
-                          bankAfter < 0 ? "text-danger" : "text-pitch-strong"
-                        )}
+          {/* Inline "Who leaves for Candidate?" Quick Selector */}
+          {activeTab === "players" && pendingBuyCandidate ? (
+            <div
+              className={cn(
+                "rounded-xl border border-sky-strong/35 bg-sky-soft p-2.5 text-xs",
+                (!inModal || replacingNode || addingPosId !== null) && "mt-2"
+              )}
+            >
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span dir="ltr" className="font-extrabold text-navy">
+                  + {pendingBuyCandidate.webName} (
+                  {format(dictionary.planner.hud.bankValue, {
+                    value: (pendingBuyCandidate.nowCost / 10).toFixed(1),
+                  })}
+                  )
+                </span>
+                <button
+                  type="button"
+                  aria-label={dictionary.common.close}
+                  onClick={() => setPendingBuyCandidate(null)}
+                  className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-navy/70 hover:bg-white"
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 gap-1">
+                {gwState.squad
+                  .filter(
+                    (s) =>
+                      s.player.position.id === pendingBuyCandidate.position.id
+                  )
+                  .map((s) => {
+                    const clubAfter =
+                      (clubCounts.get(pendingBuyCandidate.team.id) ?? 0) -
+                      (s.player.team.id === pendingBuyCandidate.team.id ? 1 : 0);
+                    const clubBlocked = clubAfter >= FPL_MAX_PER_CLUB;
+                    const bankAfter =
+                      gwState.bankTenths +
+                      s.sellingPrice -
+                      pendingBuyCandidate.nowCost;
+
+                    return (
+                      <button
+                        key={s.player.id}
+                        type="button"
+                        disabled={clubBlocked}
+                        onClick={() => {
+                          onExecuteSwap(s.player.id, pendingBuyCandidate.id);
+                          setPendingBuyCandidate(null);
+                        }}
+                        className="flex cursor-pointer items-center justify-between rounded-lg border border-border bg-card px-2.5 py-1.5 text-start transition-colors hover:border-pitch-strong disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        {format(dictionary.planner.hud.bankValue, {
-                          value: (s.sellingPrice / 10).toFixed(1),
-                        })}{" "}
-                        →{" "}
-                        {format(dictionary.planner.hud.bankValue, {
-                          value: (bankAfter / 10).toFixed(1),
-                        })}
-                      </span>
-                    </button>
-                  );
-                })}
+                        <span className="flex items-center gap-1.5 font-bold text-navy">
+                          <TeamBadge
+                            code={s.player.team.code}
+                            shortName={s.player.team.shortName}
+                            className="size-3.5 shrink-0"
+                          />
+                          <span dir="ltr">{s.player.webName}</span>
+                        </span>
+                        <span
+                          dir="ltr"
+                          className={cn(
+                            "font-heading font-extrabold tabular-nums",
+                            bankAfter < 0 ? "text-danger" : "text-pitch-strong"
+                          )}
+                        >
+                          {format(dictionary.planner.hud.bankValue, {
+                            value: (s.sellingPrice / 10).toFixed(1),
+                          })}{" "}
+                          →{" "}
+                          {format(dictionary.planner.hud.bankValue, {
+                            value: (bankAfter / 10).toFixed(1),
+                          })}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
             </div>
-          </div>
-        ) : null}
-      </div>
+          ) : null}
+        </div>
+      ) : null}
 
-      {/* TAB 1: SEARCHABLE TRANSFER MARKET */}
+      {/* VIEW 1: PLAYERS SCOUT & TRANSFER MARKET */}
       {activeTab === "players" ? (
         <>
           <div className="shrink-0 space-y-2 border-b border-border p-2.5">
+            {/* Search Input */}
             <div className="relative">
               <Search
                 aria-hidden="true"
@@ -441,24 +510,247 @@ export function PlannerMarketDock({
               </div>
             ) : null}
 
-            {/* Club + Affordable + Sort Compact Row */}
-            <div className="flex items-center gap-1.5">
-              <select
-                aria-label={playersCopy.filters.teamLabel}
-                value={teamFilter ?? ""}
-                onChange={(e) =>
-                  setTeamFilter(e.target.value ? Number(e.target.value) : null)
-                }
-                className="h-8 min-w-0 flex-1 cursor-pointer rounded-lg border border-border bg-card px-2 text-chip-name font-bold text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            {/* Custom Club Logos Popover + Interactive Price Slider + In Budget + Sort */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {/* 1. Official 20-Club Crest Grid Popover (No Native Select) */}
+              <PopoverPrimitive.Root
+                open={clubPopoverOpen}
+                onOpenChange={setClubPopoverOpen}
               >
-                <option value="">{playersCopy.filters.allTeams}</option>
-                {dataset.teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.shortName}
-                  </option>
-                ))}
-              </select>
+                <PopoverPrimitive.Trigger asChild>
+                  <button
+                    type="button"
+                    aria-label={playersCopy.filters.teamLabel}
+                    className={cn(
+                      "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-chip-name font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                      selectedTeam
+                        ? "border-navy bg-navy/8 text-navy"
+                        : "border-border bg-card text-navy/85 hover:bg-muted"
+                    )}
+                  >
+                    {selectedTeam ? (
+                      <>
+                        <TeamBadge
+                          code={selectedTeam.code}
+                          shortName={selectedTeam.shortName}
+                          className="size-4 shrink-0"
+                        />
+                        <span dir="ltr" className="font-extrabold">
+                          {selectedTeam.shortName}
+                        </span>
+                      </>
+                    ) : (
+                      <span>{playersCopy.filters.allTeams}</span>
+                    )}
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn(
+                        "size-3 text-muted-foreground transition-transform",
+                        clubPopoverOpen && "rotate-180"
+                      )}
+                    />
+                  </button>
+                </PopoverPrimitive.Trigger>
 
+                <PopoverPrimitive.Portal>
+                  <PopoverPrimitive.Content
+                    dir={dirFor(locale)}
+                    align="start"
+                    sideOffset={6}
+                    collisionPadding={12}
+                    className="z-50 w-72 rounded-2xl border border-border bg-card p-2.5 text-navy shadow-xl outline-none"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTeamFilter(null);
+                        setClubPopoverOpen(false);
+                      }}
+                      className={cn(
+                        "mb-2 flex h-8 w-full cursor-pointer items-center justify-between rounded-lg px-2.5 text-xs font-bold transition-colors",
+                        selectedTeam === null
+                          ? "bg-navy text-white"
+                          : "bg-muted/50 text-navy hover:bg-muted"
+                      )}
+                    >
+                      <span>{playersCopy.filters.allTeams}</span>
+                      {selectedTeam === null ? (
+                        <Check aria-hidden="true" className="size-3.5 text-pitch" />
+                      ) : null}
+                    </button>
+
+                    <div className="grid grid-cols-4 gap-1">
+                      {dataset.teams.map((team) => {
+                        const active = teamFilter === team.id;
+                        return (
+                          <button
+                            key={team.id}
+                            type="button"
+                            onClick={() => {
+                              setTeamFilter(team.id);
+                              setClubPopoverOpen(false);
+                            }}
+                            className={cn(
+                              "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border py-1.5 transition-all",
+                              active
+                                ? "border-navy bg-navy text-white shadow-2xs"
+                                : "border-transparent bg-slate-50/70 text-navy hover:border-border hover:bg-muted/70"
+                            )}
+                          >
+                            <TeamBadge
+                              code={team.code}
+                              shortName={team.shortName}
+                              className="size-5 shrink-0"
+                            />
+                            <span
+                              dir="ltr"
+                              className="font-heading text-chip-gw font-extrabold leading-none"
+                            >
+                              {team.shortName}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </PopoverPrimitive.Content>
+                </PopoverPrimitive.Portal>
+              </PopoverPrimitive.Root>
+
+              {/* 2. Interactive Price Slider Popover (`±£0.1m`) */}
+              <PopoverPrimitive.Root
+                open={pricePopoverOpen}
+                onOpenChange={setPricePopoverOpen}
+              >
+                <PopoverPrimitive.Trigger asChild>
+                  <button
+                    type="button"
+                    aria-label={playersCopy.budget.label}
+                    className={cn(
+                      "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2 text-chip-name font-bold whitespace-nowrap tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                      isPriceFiltered
+                        ? "border-navy bg-navy/8 text-navy"
+                        : "border-border bg-card text-navy/85 hover:bg-muted"
+                    )}
+                  >
+                    <span dir="auto">
+                      {isPriceFiltered
+                        ? format(playersCopy.budget.upTo, {
+                            value: (sliderValue / 10).toFixed(1),
+                          })
+                        : playersCopy.budget.allPrices}
+                    </span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn(
+                        "size-3 text-muted-foreground transition-transform",
+                        pricePopoverOpen && "rotate-180"
+                      )}
+                    />
+                  </button>
+                </PopoverPrimitive.Trigger>
+
+                <PopoverPrimitive.Portal>
+                  <PopoverPrimitive.Content
+                    dir={dirFor(locale)}
+                    align="start"
+                    sideOffset={6}
+                    collisionPadding={12}
+                    className="z-50 w-72 rounded-2xl border border-border bg-card p-3.5 text-navy shadow-xl outline-none"
+                  >
+                    <div className="flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold text-muted-foreground">
+                          {playersCopy.budget.sliderTitle}
+                        </span>
+                        <span
+                          dir="ltr"
+                          className="rounded-lg bg-navy px-2.5 py-0.5 font-heading text-sm font-extrabold text-white tabular-nums"
+                        >
+                          {isPriceFiltered
+                            ? format(playersCopy.priceFormat, {
+                                value: (sliderValue / 10).toFixed(1),
+                              })
+                            : playersCopy.budget.anyShort}
+                        </span>
+                      </div>
+
+                      <div dir="ltr" className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          aria-label={playersCopy.budget.decreaseAria}
+                          disabled={sliderValue <= minBoardCost}
+                          onClick={() => applySliderTenths(sliderValue - 1)}
+                          className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-muted/50 text-navy transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Minus aria-hidden="true" className="size-3.5" />
+                        </button>
+
+                        <input
+                          type="range"
+                          aria-label={playersCopy.budget.label}
+                          min={minBoardCost}
+                          max={maxBoardCost}
+                          step={1}
+                          value={sliderValue}
+                          onChange={(e) =>
+                            applySliderTenths(Number(e.target.value))
+                          }
+                          className="players-price-slider h-2 flex-1 cursor-pointer rounded-lg bg-slate-200"
+                        />
+
+                        <button
+                          type="button"
+                          aria-label={playersCopy.budget.increaseAria}
+                          disabled={!isPriceFiltered}
+                          onClick={() => applySliderTenths(sliderValue + 1)}
+                          className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-muted/50 text-navy transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Plus aria-hidden="true" className="size-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-5 gap-1">
+                        {QUICK_PRICE_STEPS.map((tenths) => {
+                          const active = isPriceFiltered && sliderValue === tenths;
+                          return (
+                            <button
+                              key={tenths}
+                              type="button"
+                              dir="ltr"
+                              onClick={() => applySliderTenths(tenths)}
+                              className={cn(
+                                "h-7 cursor-pointer rounded-lg border font-heading text-xs font-extrabold tabular-nums transition-colors",
+                                active
+                                  ? "border-navy bg-navy text-white"
+                                  : "border-border bg-slate-50 text-navy hover:bg-muted"
+                              )}
+                            >
+                              {format(playersCopy.priceFormat, {
+                                value: (tenths / 10).toFixed(1),
+                              })}
+                            </button>
+                          );
+                        })}
+
+                        <button
+                          type="button"
+                          onClick={() => setMaxCostTenths(null)}
+                          className={cn(
+                            "h-7 cursor-pointer rounded-lg border text-xs font-extrabold transition-colors",
+                            !isPriceFiltered
+                              ? "border-navy bg-navy text-white"
+                              : "border-border bg-slate-50 text-navy hover:bg-muted"
+                          )}
+                        >
+                          {playersCopy.budget.anyShort}
+                        </button>
+                      </div>
+                    </div>
+                  </PopoverPrimitive.Content>
+                </PopoverPrimitive.Portal>
+              </PopoverPrimitive.Root>
+
+              {/* 3. In-Budget Quick Filter */}
               <button
                 type="button"
                 aria-pressed={affordableOnly}
@@ -467,7 +759,7 @@ export function PlannerMarketDock({
                   "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2 text-chip-name font-bold transition-colors",
                   affordableOnly
                     ? "border-pitch-strong bg-pitch-soft text-pitch-strong"
-                    : "border-border bg-card text-navy/80 hover:bg-muted"
+                    : "border-border bg-card text-navy/85 hover:bg-muted"
                 )}
               >
                 {affordableOnly ? (
@@ -476,24 +768,67 @@ export function PlannerMarketDock({
                 <span>{copy.affordableOnly}</span>
               </button>
 
-              <select
-                aria-label={dictionary.fdr.sort.label}
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as MarketSort)}
-                className="h-8 shrink-0 cursor-pointer rounded-lg border border-border bg-card px-2 text-chip-name font-bold text-navy focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              {/* 4. Clean Sort Popover */}
+              <PopoverPrimitive.Root
+                open={sortPopoverOpen}
+                onOpenChange={setSortPopoverOpen}
               >
-                <option value="gwXpts">
-                  {format(copy.sortGwXpts, { gw })}
-                </option>
-                <option value="next5Xpts">{copy.sortNext5Xpts}</option>
-                <option value="price">{copy.sortPrice}</option>
-                <option value="form">{copy.sortForm}</option>
-                <option value="own">{copy.sortOwn}</option>
-              </select>
+                <PopoverPrimitive.Trigger asChild>
+                  <button
+                    type="button"
+                    aria-label={dictionary.fdr.sort.label}
+                    className="ms-auto inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border bg-card px-2 text-chip-name font-bold text-navy transition-colors hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    <span>{activeSortLabel}</span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn(
+                        "size-3 text-muted-foreground transition-transform",
+                        sortPopoverOpen && "rotate-180"
+                      )}
+                    />
+                  </button>
+                </PopoverPrimitive.Trigger>
+
+                <PopoverPrimitive.Portal>
+                  <PopoverPrimitive.Content
+                    dir={dirFor(locale)}
+                    align="end"
+                    sideOffset={6}
+                    collisionPadding={12}
+                    className="z-50 w-44 rounded-2xl border border-border bg-card p-1.5 text-navy shadow-xl outline-none"
+                  >
+                    {sortOptions.map((opt) => {
+                      const active = sortBy === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setSortBy(opt.id);
+                            setSortPopoverOpen(false);
+                          }}
+                          className={cn(
+                            "flex h-8 w-full cursor-pointer items-center justify-between rounded-lg px-2.5 text-xs font-bold transition-colors",
+                            active
+                              ? "bg-navy text-white"
+                              : "text-navy hover:bg-muted"
+                          )}
+                        >
+                          <span>{opt.label}</span>
+                          {active ? (
+                            <Check aria-hidden="true" className="size-3.5 text-pitch" />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </PopoverPrimitive.Content>
+                </PopoverPrimitive.Portal>
+              </PopoverPrimitive.Root>
             </div>
           </div>
 
-          {/* Scrollable Market Rows */}
+          {/* Scrollable Market Rows with Mobile & Desktop `Next 3 (H/A)` FDR Strip */}
           <div className="min-h-0 flex-1 divide-y divide-border/70 overflow-y-auto">
             {filteredPlayers.length === 0 ? (
               <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
@@ -531,7 +866,7 @@ export function PlannerMarketDock({
                   <div
                     key={row.id}
                     className={cn(
-                      "flex items-center justify-between gap-2 px-3 py-2 transition-colors hover:bg-slate-50",
+                      "flex items-center justify-between gap-2 px-2.5 py-2 transition-colors hover:bg-slate-50 sm:px-3",
                       inSquad && "bg-slate-50/70 opacity-65"
                     )}
                   >
@@ -564,47 +899,50 @@ export function PlannerMarketDock({
                           />
                         </span>
 
-                        <span className="mt-0.5 flex items-center gap-1.5 text-chip-gw text-muted-foreground">
+                        <span className="mt-0.5 flex flex-wrap items-center gap-1 text-chip-gw text-muted-foreground">
                           <TeamBadge
                             code={row.team.code}
                             shortName={row.team.shortName}
                             className="size-3.5 shrink-0"
                           />
-                          <span dir="ltr" className="font-bold text-navy/80">
-                            {row.team.shortName}
-                          </span>
                           <PositionBadge
                             positionId={row.position.id}
                             label={row.position.shortName}
                             locale={locale}
-                            className="px-1 py-0 text-chip-gw"
+                            className="px-1 py-0 text-[length:var(--text-gw-sub)]"
                           />
-                          {/* Mini Next 3 FDR Strip */}
-                          <span dir="ltr" className="hidden items-center gap-0.5 sm:inline-flex">
+
+                          {/* Next 3 GWs FDR Strip with CAPITAL Club + H/A on Mobile & Desktop */}
+                          <span dir="ltr" className="inline-flex items-center gap-0.5">
                             {next3ClubTiles.map((fxList, idx) => {
                               const first = fxList[0];
                               if (!first) {
                                 return (
                                   <span
                                     key={idx}
-                                    className="rounded-xs bg-slate-200 px-1 py-px font-bold text-slate-600"
+                                    className="rounded-xs bg-slate-200 px-1 py-0.5 font-heading text-[length:var(--text-gw-sub)] leading-none font-bold text-slate-600"
                                   >
                                     —
                                   </span>
                                 );
                               }
+                              const venueLetter = first.isHome
+                                ? homeCode
+                                : awayCode;
+                              const tileLabel =
+                                fxList.length > 1
+                                  ? `${first.opponentShort.toUpperCase()}+`
+                                  : `${first.opponentShort.toUpperCase()} ${venueLetter}`;
                               return (
                                 <span
                                   key={first.fixtureId}
                                   className={cn(
-                                    "rounded-xs px-1 py-px font-extrabold",
+                                    "rounded-xs px-1 py-0.5 font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold whitespace-nowrap uppercase",
                                     FDR_PILL_CLASSES[first.difficulty] ??
                                       "bg-fdr-3 text-navy"
                                   )}
                                 >
-                                  {fxList.length > 1
-                                    ? `${first.opponentShort}+`
-                                    : first.opponentShort}
+                                  {tileLabel}
                                 </span>
                               );
                             })}
@@ -613,7 +951,7 @@ export function PlannerMarketDock({
                       </span>
                     </button>
 
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                       <div className="flex flex-col items-end tabular-nums">
                         <span
                           dir="ltr"
@@ -641,13 +979,13 @@ export function PlannerMarketDock({
                       </div>
 
                       {inSquad ? (
-                        <span className="inline-flex h-8 min-w-14 items-center justify-center rounded-lg border border-border bg-slate-100 px-2 text-chip-gw font-bold text-muted-foreground">
+                        <span className="inline-flex h-8 min-w-13 items-center justify-center rounded-lg border border-border bg-slate-100 px-2 text-chip-gw font-bold text-muted-foreground">
                           {copy.inSquadTag}
                         </span>
                       ) : clubCapBlocked ? (
                         <span
                           dir="ltr"
-                          className="inline-flex h-8 min-w-14 items-center justify-center rounded-lg border border-danger/25 bg-danger/10 px-2 text-chip-gw font-bold text-danger"
+                          className="inline-flex h-8 min-w-13 items-center justify-center rounded-lg border border-danger/25 bg-danger/10 px-1.5 text-chip-gw font-bold text-danger"
                         >
                           {format(copy.clubCapReached, {
                             club: row.team.shortName,
@@ -657,7 +995,7 @@ export function PlannerMarketDock({
                         <button
                           type="button"
                           onClick={() => handleSelectCandidate(row)}
-                          className="inline-flex h-8 min-w-14 cursor-pointer items-center justify-center gap-1 rounded-lg bg-navy px-2.5 text-chip-name font-extrabold text-pitch transition-colors hover:bg-navy-light focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                          className="inline-flex h-8 min-w-13 cursor-pointer items-center justify-center gap-1 rounded-lg bg-navy px-2 text-chip-name font-extrabold text-pitch transition-colors hover:bg-navy-light focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:px-2.5"
                         >
                           {replacingNode ? (
                             <>
@@ -687,17 +1025,9 @@ export function PlannerMarketDock({
         </>
       ) : null}
 
-      {/* TAB 2: SMART STATISTICAL UPGRADES */}
+      {/* VIEW 2: SMART TRANSFERS (Clear Visual Reason: +xP Gain + In-Player Next 3 FDR + Remaining Bank) */}
       {activeTab === "smart" ? (
         <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
-          <p className="text-xs font-semibold text-muted-foreground">
-            {format(copy.smartSubtitle, {
-              gw,
-              endGw: Math.min(FPL_FINAL_GW, gw + 2),
-              bank: (Math.max(0, gwState.bankTenths) / 10).toFixed(1),
-            })}
-          </p>
-
           {smartSuggestions.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border bg-slate-50 p-6 text-center text-xs font-semibold text-muted-foreground">
               {copy.smartEmpty}
@@ -708,11 +1038,11 @@ export function PlannerMarketDock({
               return (
                 <div
                   key={`${item.outPlayer.player.id}-${item.inPlayer.id}`}
-                  className="rounded-xl border border-border bg-slate-50/75 p-3 transition-colors hover:border-pitch-strong/40"
+                  className="rounded-xl border border-border bg-slate-50/75 p-2.5 transition-colors hover:border-pitch-strong/40 sm:p-3"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="size-9 shrink-0 overflow-hidden rounded-lg border border-border bg-white opacity-80">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+                      <span className="size-8 shrink-0 overflow-hidden rounded-lg border border-border bg-white opacity-80 sm:size-9">
                         <PlayerImage
                           code={item.outPlayer.player.code}
                           alt=""
@@ -720,7 +1050,7 @@ export function PlannerMarketDock({
                           className="player-avatar-face-zoom size-full object-cover object-top"
                         />
                       </span>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1 overflow-hidden">
                         <span
                           dir="ltr"
                           className="block truncate font-sans text-xs font-bold text-muted-foreground line-through"
@@ -729,7 +1059,7 @@ export function PlannerMarketDock({
                         </span>
                         <span
                           dir="ltr"
-                          className="text-chip-gw font-semibold text-muted-foreground tabular-nums"
+                          className="block truncate text-chip-gw font-semibold text-muted-foreground tabular-nums"
                         >
                           {format(dictionary.planner.hud.bankValue, {
                             value: (item.outSellingPrice / 10).toFixed(1),
@@ -739,10 +1069,10 @@ export function PlannerMarketDock({
 
                       <ArrowRight
                         aria-hidden="true"
-                        className="mx-0.5 size-4 shrink-0 text-pitch-strong rtl:rotate-180"
+                        className="size-3.5 shrink-0 text-pitch-strong rtl:rotate-180"
                       />
 
-                      <span className="size-9 shrink-0 overflow-hidden rounded-lg border border-pitch-strong/40 bg-white">
+                      <span className="size-8 shrink-0 overflow-hidden rounded-lg border border-pitch-strong/40 bg-white sm:size-9">
                         <PlayerImage
                           code={item.inPlayer.code}
                           alt=""
@@ -750,7 +1080,7 @@ export function PlannerMarketDock({
                           className="player-avatar-face-zoom size-full object-cover object-top"
                         />
                       </span>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1 overflow-hidden">
                         <span
                           dir="ltr"
                           className="block truncate font-sans text-xs font-extrabold text-navy"
@@ -781,28 +1111,59 @@ export function PlannerMarketDock({
                           item.inPlayer.id
                         )
                       }
-                      className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-pitch px-2.5 py-1 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+                      className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-pitch px-2.5 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
                     >
                       <Sparkles aria-hidden="true" className="size-3" />
                       <span>{copy.applyUpgrade}</span>
                     </button>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-1.5 text-chip-gw font-bold tabular-nums">
-                    <span
-                      className={cn(
-                        item.net3GwGainAfterHit >= 0
-                          ? "text-pitch-strong"
-                          : "text-gold-strong"
-                      )}
-                    >
-                      {format(copy.net3GwBadge, {
-                        sign,
-                        pts: item.net3GwGainAfterHit.toFixed(1),
-                      })}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {format(dictionary.settings.fplId.bankSublabel, {
+                  {/* Visual "Why This Transfer?" Breakdown Row */}
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-border/60 pt-2 text-chip-gw font-bold tabular-nums">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "rounded-md px-1.5 py-0.5 font-extrabold",
+                          item.net3GwGainAfterHit >= 0
+                            ? "bg-pitch-soft text-pitch-strong"
+                            : "bg-gold-soft text-gold-strong"
+                        )}
+                      >
+                        {format(copy.net3GwBadge, {
+                          sign,
+                          pts: item.net3GwGainAfterHit.toFixed(1),
+                        })}
+                      </span>
+
+                      <span className="text-[length:var(--text-gw-sub)] font-semibold text-muted-foreground">
+                        {format(copy.smartVsBadge, {
+                          inPts: item.inNext3Xpts.toFixed(1),
+                          outPts: item.outNext3Xpts.toFixed(1),
+                        })}
+                      </span>
+
+                      {/* Incoming Player's Next 3 FDR Run (Instant Visual Proof!) */}
+                      <span dir="ltr" className="inline-flex items-center gap-0.5">
+                        {item.inNext3Fixtures.slice(0, 3).map((fx) => {
+                          const venueLetter = fx.isHome ? homeCode : awayCode;
+                          return (
+                            <span
+                              key={fx.fixtureId}
+                              className={cn(
+                                "rounded-xs px-1 py-0.5 font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold whitespace-nowrap uppercase",
+                                FDR_PILL_CLASSES[fx.difficulty] ??
+                                  "bg-fdr-3 text-navy"
+                              )}
+                            >
+                              {fx.opponentShort.toUpperCase()} {venueLetter}
+                            </span>
+                          );
+                        })}
+                      </span>
+                    </div>
+
+                    <span className="ms-auto whitespace-nowrap text-muted-foreground">
+                      {format(copy.bankLeftShort, {
                         value: (item.bankAfterTenths / 10).toFixed(1),
                       })}
                     </span>
@@ -811,97 +1172,6 @@ export function PlannerMarketDock({
               );
             })
           )}
-        </div>
-      ) : null}
-
-      {/* TAB 3: 5-GW SQUAD FIXTURE & XPTS MATRIX */}
-      {activeTab === "horizon" ? (
-        <div className="min-h-0 flex-1 overflow-auto">
-          <table className="w-full border-collapse text-xs">
-            <thead className="sticky top-0 z-10 bg-navy text-white">
-              <tr>
-                <th className="px-2.5 py-2 text-start font-sans text-chip-name font-extrabold">
-                  {playersCopy.columns.player}
-                </th>
-                {horizonGws.map((g) => (
-                  <th
-                    key={g}
-                    className="px-1.5 py-2 text-center font-heading text-chip-name font-extrabold"
-                  >
-                    {format(dictionary.planner.timeline.gwShort, { gw: g })}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/70">
-              {[...gwState.starters, ...gwState.bench].map((node, idx) => {
-                const isBenchRow = idx >= gwState.starters.length;
-                return (
-                  <tr
-                    key={node.player.id}
-                    className={cn(
-                      isBenchRow ? "bg-slate-100/80" : "bg-card"
-                    )}
-                  >
-                    <td className="max-w-28 px-2.5 py-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onOpenPlayerDossier(node.player.id)}
-                        className="flex min-w-0 cursor-pointer items-center gap-1.5 text-start"
-                      >
-                        <TeamBadge
-                          code={node.player.team.code}
-                          shortName={node.player.team.shortName}
-                          className="size-3.5 shrink-0"
-                        />
-                        <span
-                          dir="ltr"
-                          className="truncate font-sans text-xs font-bold text-navy"
-                        >
-                          {node.player.webName}
-                        </span>
-                      </button>
-                    </td>
-
-                    {horizonGws.map((g) => {
-                      const fxList =
-                        dataset.teamFixtures[node.player.team.id]?.[g] ?? [];
-                      const first = fxList[0];
-                      const cellXpts = getPlayerGwXpts(node.player, g);
-
-                      return (
-                        <td key={g} className="px-1 py-1 text-center">
-                          {first ? (
-                            <div
-                              dir="ltr"
-                              className={cn(
-                                "rounded-md px-1 py-0.5 leading-tight",
-                                FDR_PILL_CLASSES[first.difficulty] ??
-                                  "bg-fdr-3 text-navy"
-                              )}
-                            >
-                              <span className="block text-chip-gw font-extrabold">
-                                {fxList.length > 1
-                                  ? `${first.opponentShort}+`
-                                  : first.opponentShort}
-                              </span>
-                              <span className="block text-chip-gw font-bold opacity-90 tabular-nums">
-                                {cellXpts.toFixed(1)}
-                              </span>
-                            </div>
-                          ) : (
-                            <div className="rounded-md bg-slate-200 px-1 py-1 text-chip-gw font-bold text-slate-500">
-                              —
-                            </div>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
         </div>
       ) : null}
     </div>

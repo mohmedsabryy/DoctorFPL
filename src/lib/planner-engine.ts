@@ -13,6 +13,7 @@ import {
 import type { FplManagerTransfer } from "./fpl-api";
 import type {
   ChipRadarRecommendation,
+  ChipTipItem,
   PlannerChipAvailability,
   PlannerChipHalf,
   PlannerDataset,
@@ -1488,9 +1489,8 @@ export function suggestSmartTransfers({
       if (clubCountAfterOut >= FPL_MAX_PER_CLUB) continue;
 
       const gwGain = round1(getPlayerGwXpts(cand, gw) - outNode.gwXpts);
-      const h3Gain = round1(
-        getPlayerHorizonXpts(cand, gw, 3) - outNode.next3Xpts
-      );
+      const candNext3Xpts = getPlayerHorizonXpts(cand, gw, 3);
+      const h3Gain = round1(candNext3Xpts - outNode.next3Xpts);
       if (h3Gain <= 0.4) continue;
 
       if (!focusPlayerId && usedInIds.has(cand.id)) continue;
@@ -1501,10 +1501,17 @@ export function suggestSmartTransfers({
         outSellingPrice: outNode.sellingPrice,
         inCost: cand.nowCost,
         bankAfterTenths: gwState.bankTenths + outNode.sellingPrice - cand.nowCost,
+        outNext3Xpts: outNode.next3Xpts,
+        inNext3Xpts: candNext3Xpts,
         gwXptsGain: gwGain,
         horizon3XptsGain: h3Gain,
         net3GwGainAfterHit: round1(h3Gain - extraHitForOneMoreMove),
         inGwFixtures: dataset.teamFixtures[cand.team.id]?.[gw] ?? [],
+        inNext3Fixtures: getNext3ClubFixtures(
+          dataset.teamFixtures,
+          cand.team.id,
+          gw
+        ),
       });
 
       if (!focusPlayerId) {
@@ -1522,15 +1529,37 @@ export function suggestSmartTransfers({
   return suggestions.slice(0, limit);
 }
 
+type ScoredChipCandidate = ChipTipItem & {
+  score: number;
+  playerObj?: PlannerPlayer;
+};
+
+function computePureStateXi2x(state: ResolvedPlannerGwState): number {
+  if (state.starters.length === 0) return 0;
+  let sum = 0;
+  let maxStarter = 0;
+  for (const s of state.starters) {
+    sum += s.gwXpts;
+    if (!s.isFlaggedOut && s.gwXpts > maxStarter) {
+      maxStarter = s.gwXpts;
+    }
+  }
+  return round1(sum + maxStarter);
+}
+
 /**
- * Evaluates upcoming Gameweeks (`activeGw .. min(38, activeGw + 7)`) to spotlight:
- * 1. Highest projected Bench Boost GW (`benchXpts`).
- * 2. Highest projected Triple Captain GW (`playerXpts`).
- * 3. Any unused Half-1 chips about to expire after Gameweek 19.
+ * Smart Non-Overlapping 4-Chip Roadmap Solver:
+ * - Inspects each chip's true remaining half-season window (`activeGw..19` if still
+ *   live in Half 1, or `max(20, activeGw)..38` if already used officially in Half 1).
+ * - Scores Triple Captain, Bench Boost, Free Hit, and Wildcard using live `DoctorFPL xPts`,
+ *   fixture difficulty, Blank/Double GWs, and league optimal XI benchmarks.
+ * - Solves jointly across all available chips so TWO CHIPS NEVER COLLIDE ON THE SAME GW
+ *   and consecutive Free Hits are never suggested.
  */
 export function computeChipWindowRadar(
   horizonMap: ReadonlyMap<number, ResolvedPlannerGwState>,
-  activeGw: number
+  activeGw: number,
+  optimalXiXptsByGw?: Record<number, number>
 ): ChipRadarRecommendation {
   const activeState = horizonMap.get(activeGw);
   const expiringHalf1Chips: FplChipCode[] = [];
@@ -1552,46 +1581,246 @@ export function computeChipWindowRadar(
     }
   }
 
-  let bestBb: ChipRadarRecommendation["bestBenchBoostGw"] = null;
-  let bestTc: ChipRadarRecommendation["bestTripleCaptainGw"] = null;
+  const candidatesByChip = new Map<FplChipCode, ScoredChipCandidate[]>();
 
-  const endWindow = Math.min(FPL_FINAL_GW, activeGw + 7);
-  for (let gw = activeGw; gw <= endWindow; gw += 1) {
-    const state = horizonMap.get(gw);
-    if (!state || !state.isCompleteSquad) continue;
+  for (const code of ALL_FPL_CHIPS) {
+    // Determine the exact half-season window where this chip's next usable copy lives
+    let wStart = activeGw;
+    let wEnd = FPL_FINAL_GW;
+    let half: PlannerChipHalf = chipHalfForGw(activeGw);
 
-    if (
-      state.chips.bboost.status === "available" ||
-      state.chips.bboost.status === "active" ||
-      state.chips.bboost.status === "blocked_other_chip"
-    ) {
-      if (!bestBb || state.benchXpts > bestBb.benchXpts) {
-        bestBb = { gameweekId: gw, benchXpts: state.benchXpts };
+    if (activeGw <= FPL_HALF_SEASON_SPLIT_GW) {
+      const h1Status = activeState?.chips[code].status;
+      if (h1Status === "used_official") {
+        // Half-1 chip already spent officially -> evaluate full Half-2 window (GW 20..38)!
+        wStart = FPL_HALF_SEASON_SPLIT_GW + 1;
+        wEnd = FPL_FINAL_GW;
+        half = 2;
+      } else {
+        wStart = activeGw;
+        wEnd = FPL_HALF_SEASON_SPLIT_GW;
+        half = 1;
+      }
+    } else {
+      const h2Status = activeState?.chips[code].status;
+      if (h2Status === "used_official") {
+        continue;
+      }
+      wStart = activeGw;
+      wEnd = FPL_FINAL_GW;
+      half = 2;
+    }
+
+    const sampleWindowState = horizonMap.get(wStart);
+    if (sampleWindowState?.chips[code].status === "used_official") {
+      continue;
+    }
+
+    const list: ScoredChipCandidate[] = [];
+
+    for (let gw = wStart; gw <= wEnd; gw += 1) {
+      const state = horizonMap.get(gw);
+      if (!state || !state.isCompleteSquad) continue;
+
+      // Respect any OTHER chip the user already manually activated on `gw`
+      if (state.activeChip !== null && state.activeChip !== code) continue;
+
+      if (code === "3xc") {
+        let bestStarter: ResolvedSquadPlayer | null = null;
+        for (const s of state.starters) {
+          if (s.isFlaggedOut) continue;
+          if (!bestStarter || s.gwXpts > bestStarter.gwXpts) {
+            bestStarter = s;
+          }
+        }
+        if (!bestStarter || bestStarter.gwXpts <= 0) continue;
+
+        const fxList = bestStarter.gwFixtures;
+        // i18n-exempt: universal FPL H/A venue letter inside compact match tag
+        const venueChar = (isHome: boolean) => (isHome ? "H" : "A");
+        const fixtureLabel =
+          fxList.length >= 2
+            ? fxList
+                .slice(0, 2)
+                .map((f) => `${f.opponentShort.toUpperCase()}(${venueChar(f.isHome)})`)
+                .join("+")
+            : fxList[0]
+              ? `${fxList[0].opponentShort.toUpperCase()} (${venueChar(fxList[0].isHome)})`
+              : "";
+
+        const dgwBonus = fxList.length >= 2 ? 1.2 : 0;
+        const easyHomeBonus =
+          fxList[0]?.isHome && fxList[0].difficulty <= 2 ? 0.35 : 0;
+
+        list.push({
+          code: "3xc",
+          half,
+          gameweekId: gw,
+          gainPts: round1(bestStarter.gwXpts),
+          playerWebName: bestStarter.player.webName,
+          fixtureLabel,
+          playerObj: bestStarter.player,
+          score: bestStarter.gwXpts + dgwBonus + easyHomeBonus,
+        });
+      } else if (code === "bboost") {
+        const playingBenchCount = state.bench.filter(
+          (b) => !b.isFlaggedOut && b.gwFixtures.length > 0
+        ).length;
+        const greenBenchCount = state.bench.filter((b) =>
+          b.gwFixtures.some((f) => f.difficulty <= 2)
+        ).length;
+        const dgwBenchCount = state.bench.filter(
+          (b) => b.gwFixtures.length >= 2
+        ).length;
+
+        list.push({
+          code: "bboost",
+          half,
+          gameweekId: gw,
+          gainPts: round1(state.benchXpts),
+          playingBenchCount,
+          score:
+            state.benchXpts +
+            playingBenchCount * 0.45 +
+            greenBenchCount * 0.25 +
+            dgwBenchCount * 0.8,
+        });
+      } else if (code === "freehit") {
+        const prevChip = horizonMap.get(gw - 1)?.activeChip;
+        const nextChip = horizonMap.get(gw + 1)?.activeChip;
+        if (prevChip === "freehit" || nextChip === "freehit") continue;
+
+        const pureXi = computePureStateXi2x(state);
+        const optXi = optimalXiXptsByGw?.[gw] ?? Math.max(pureXi + 6, 66);
+        const hardOrBlankCount = state.starters.filter(
+          (s) =>
+            s.gwFixtures.length === 0 ||
+            s.gwFixtures.every((f) => f.difficulty >= 4)
+        ).length;
+
+        const ceilingGap = Math.max(0, optXi - pureXi);
+        const rawScore =
+          ceilingGap +
+          state.warnings.blankStartersCount * 3.5 +
+          hardOrBlankCount * 0.75;
+
+        list.push({
+          code: "freehit",
+          half,
+          gameweekId: gw,
+          gainPts: round1(Math.max(3.5, Math.min(24, rawScore * 0.55))),
+          hardOrBlankCount,
+          score: rawScore,
+        });
+      } else if (code === "wildcard") {
+        const hEnd = Math.min(wEnd, gw + 3);
+        const span = hEnd - gw + 1;
+        if (span < 2 && wEnd - wStart >= 2) continue;
+
+        let gapSum = 0;
+        for (let g = gw; g <= hEnd; g += 1) {
+          const st = horizonMap.get(g);
+          if (!st) continue;
+          const pure = computePureStateXi2x(st);
+          const opt = optimalXiXptsByGw?.[g] ?? Math.max(pure + 5, 65);
+          gapSum += Math.max(0, opt - pure);
+        }
+
+        const avgGap = gapSum / Math.max(1, span);
+        const longevityWeight = span >= 4 ? 1.08 : span === 3 ? 1 : 0.82;
+        const rawScore = avgGap * 2.2 * longevityWeight;
+
+        list.push({
+          code: "wildcard",
+          half,
+          gameweekId: gw,
+          gainPts: round1(Math.max(4.5, Math.min(26, gapSum * 0.42))),
+          horizonEndGw: hEnd,
+          score: rawScore,
+        });
       }
     }
 
-    if (
-      state.chips["3xc"].status === "available" ||
-      state.chips["3xc"].status === "active" ||
-      state.chips["3xc"].status === "blocked_other_chip"
-    ) {
-      for (const starter of state.starters) {
-        if (starter.isFlaggedOut) continue;
-        if (!bestTc || starter.gwXpts > bestTc.playerXpts) {
-          bestTc = {
-            gameweekId: gw,
-            player: starter.player,
-            playerXpts: starter.gwXpts,
-            extraTcGain: round1(starter.gwXpts),
-          };
-        }
-      }
+    list.sort((a, b) => b.score - a.score || a.gameweekId - b.gameweekId);
+    if (list.length > 0) {
+      candidatesByChip.set(code, list.slice(0, 6));
     }
   }
 
+  // Exact combinatorial search across the <= 4 chips guaranteeing DISTINCT Gameweeks!
+  const chipKeys = Array.from(candidatesByChip.keys());
+  let bestCombo: ScoredChipCandidate[] = [];
+  let bestTotalScore = -Infinity;
+
+  const search = (
+    idx: number,
+    usedGws: Set<number>,
+    acc: ScoredChipCandidate[],
+    sumScore: number
+  ) => {
+    if (idx >= chipKeys.length) {
+      if (
+        acc.length > bestCombo.length ||
+        (acc.length === bestCombo.length && sumScore > bestTotalScore)
+      ) {
+        bestCombo = [...acc];
+        bestTotalScore = sumScore;
+      }
+      return;
+    }
+
+    const key = chipKeys[idx]!;
+    const options = candidatesByChip.get(key) ?? [];
+    let placedAny = false;
+
+    for (const opt of options) {
+      if (usedGws.has(opt.gameweekId)) continue;
+      usedGws.add(opt.gameweekId);
+      acc.push(opt);
+      placedAny = true;
+      search(idx + 1, usedGws, acc, sumScore + opt.score);
+      acc.pop();
+      usedGws.delete(opt.gameweekId);
+    }
+
+    if (!placedAny) {
+      search(idx + 1, usedGws, acc, sumScore);
+    }
+  };
+
+  search(0, new Set<number>(), [], 0);
+
+  const orderedTips: ChipTipItem[] = bestCombo
+    .sort((a, b) => a.gameweekId - b.gameweekId)
+    .map((item) => ({
+      code: item.code,
+      half: item.half,
+      gameweekId: item.gameweekId,
+      gainPts: item.gainPts,
+      playerWebName: item.playerWebName,
+      fixtureLabel: item.fixtureLabel,
+      playingBenchCount: item.playingBenchCount,
+      hardOrBlankCount: item.hardOrBlankCount,
+      horizonEndGw: item.horizonEndGw,
+    }));
+
+  const bbWinner = bestCombo.find((c) => c.code === "bboost") ?? null;
+  const tcWinner = bestCombo.find((c) => c.code === "3xc") ?? null;
+
   return {
-    bestBenchBoostGw: bestBb,
-    bestTripleCaptainGw: bestTc,
+    tips: orderedTips,
+    bestBenchBoostGw: bbWinner
+      ? { gameweekId: bbWinner.gameweekId, benchXpts: bbWinner.gainPts }
+      : null,
+    bestTripleCaptainGw:
+      tcWinner && tcWinner.playerObj
+        ? {
+            gameweekId: tcWinner.gameweekId,
+            player: tcWinner.playerObj,
+            playerXpts: tcWinner.gainPts,
+            extraTcGain: tcWinner.gainPts,
+          }
+        : null,
     expiringHalf1Chips,
     gwsLeftInHalf1,
   };

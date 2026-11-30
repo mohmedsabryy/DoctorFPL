@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{delta}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{first}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{half}`, `{home}`, `{id}`, `{in}`, `{language}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextGw}`, `{now}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{score}`, `{season}`, `{second}`, `{sell}`, `{sign}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{delta}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{first}`, `{fixture}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inPts}`, `{language}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextGw}`, `{now}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{score}`, `{season}`, `{second}`, `{sell}`, `{sign}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -741,11 +741,14 @@ numeral systems inside one table destroys column scanning.
 | `planner.actions.savedBadge` | Saved | محفوظة |
 | `planner.actions.savingBadge` | Saving… | بيحفظ… |
 | `planner.actions.openMarketMobile` | Players | اللاعبون |
-| `planner.actions.smartUpgradesMobile` | Best Moves | ترشيحات جاهزة |
+| `planner.actions.smartUpgradesMobile` | Smart Transfers | تبديلات مقترحة |
 | `planner.actions.quickBestXi` | Best XI | أفضل 11 |
 | `planner.actions.quickChipRadar` | Chip Tips | رادار الشيبس |
 | `planner.actions.quickPlayers` | Players | اللاعبون |
-| `planner.actions.quickUpgrades` | Upgrades | ترشيحات |
+| `planner.actions.quickUpgrades` | Smart Transfers | تبديلات مقترحة |
+| `planner.actions.newPlanMenuAria` | New squad options | خيارات فريق جديد |
+| `planner.actions.createFromScratch` | Create from Scratch | بناء تشكيلة من الصفر |
+| `planner.actions.loadYourFplTeam` | Load Your FPL Team | تحميل فريقك بالـ ID |
 
 #### planner.welcomeBar
 
@@ -812,8 +815,15 @@ numeral systems inside one table destroys column scanning.
 | `planner.chips.usedPlanTag` | GW{gw} | ج{gw} |
 | `planner.chips.blockedFhTag` | Locked | مقفولة |
 | `planner.chips.expiresWarn` | Half 1 chips expire after GW 19 ({count} GWs left) | شيبس الدور الأول تروح عليك بعد ج19 (باقي {count} جولات) |
-| `planner.chips.radarTrigger` | Best Chip GWs | أفضل وقت للشيبس |
-| `planner.chips.radarTitle` | Best Gameweeks for Your Chips | أفضل جولات لتفعيل الشيبس |
+| `planner.chips.radarTrigger` | Chip Tips | رادار الشيبس |
+| `planner.chips.radarTitle` | Smart Chip Roadmap | خارطة تفعيل الشيبس الذكية |
+| `planner.chips.radarHalfTag` | H{half} | د{half} |
+| `planner.chips.tipReasonTc` | {player} · {fixture} | {player} · {fixture} |
+| `planner.chips.tipReasonBb` | {count}/4 bench playing | {count}/4 دكة أساسية |
+| `planner.chips.tipReasonFh` | {count} tough/blank starters | {count} مباريات صعبة/بلانك |
+| `planner.chips.tipReasonWc` | GW {gw}–{endGw} fixture swing | تحوّل جدول ج{gw}–{endGw} |
+| `planner.chips.tipGainBadge` | +{pts} xP | +{pts} ن |
+| `planner.chips.allChipsUsed` | All chips have been used for this season. | تم استخدام جميع الشيبس المتاحة لهذا الموسم. |
 | `planner.chips.radarBbBest` | Bench Boost: GW {gw} (+{pts} bench xP) | بنش بوست: جولة {gw} (+{pts} نقطة متوقعة للدكة) |
 | `planner.chips.radarTcBest` | Triple Captain: {player} in GW {gw} (+{pts} xP) | تريبل كابتن: {player} في جولة {gw} (+{pts} نقطة زيادة) |
 | `planner.chips.radarApplyBb` | GW {gw} | جولة {gw} |
@@ -856,7 +866,7 @@ numeral systems inside one table destroys column scanning.
 | Key | English | العربية |
 |---|---|---|
 | `planner.market.tabPlayers` | Players | اللاعبون |
-| `planner.market.tabSmart` | Best Moves | ترشيحات جاهزة |
+| `planner.market.tabSmart` | Smart Transfers | تبديلات مقترحة |
 | `planner.market.tabHorizon` | My Schedule | جدول فريقي |
 | `planner.market.replacingBanner` | Out: {name} · Max £{budget}m | بديل {name} · متاح £{budget}m |
 | `planner.market.addingPosBanner` | Pick {pos} · £{budget}m left | اختر {pos} · متاح £{budget}m |
@@ -872,10 +882,12 @@ numeral systems inside one table destroys column scanning.
 | `planner.market.inSquadTag` | Picked | معاك |
 | `planner.market.buyAction` | Add | اختر |
 | `planner.market.swapAction` | Swap | بدّل |
-| `planner.market.smartSubtitle` | Top 1-move upgrades for GW {gw}–{endGw} (Bank £{bank}m) | أفضل تبديلات جاهزة للجولات {gw}–{endGw} على قد رصيدك (£{bank}m) |
+| `planner.market.smartSubtitle` | Top 1-for-1 transfers within your budget | أفضل تبديلات مباشرة على قد ميزانيتك الحالية |
 | `planner.market.smartEmpty` | Your current XI is already optimal within budget! | فريقك الحالي ممتاز جداً على قد الميزانية المتاحة! |
 | `planner.market.applyUpgrade` | Swap | بدّل |
-| `planner.market.net3GwBadge` | {sign}{pts} xP over 3 GWs | {sign}{pts} نقطة صافي في 3 جولات |
+| `planner.market.net3GwBadge` | {sign}{pts} xP (3 GWs) | {sign}{pts} ن (3ج) |
+| `planner.market.smartVsBadge` | {inPts} vs {outPts} xP | {inPts} مقابل {outPts} ن |
+| `planner.market.bankLeftShort` | Left: £{value}m | يتبقى: £{value}m |
 
 #### planner.drafts
 
@@ -1542,4 +1554,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1385 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1397 keys, generated from `src/i18n/dictionaries/en.ts`._

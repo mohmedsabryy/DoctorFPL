@@ -232,13 +232,30 @@ export type SmartTransferSuggestion = {
   outSellingPrice: number;
   inCost: number;
   bankAfterTenths: number;
+  outNext3Xpts: number;
+  inNext3Xpts: number;
   gwXptsGain: number;
   horizon3XptsGain: number;
   net3GwGainAfterHit: number;
   inGwFixtures: PlannerGwFixtureTile[];
+  inNext3Fixtures: PlannerGwFixtureTile[];
+};
+
+export type ChipTipItem = {
+  code: FplChipCode;
+  half: PlannerChipHalf;
+  gameweekId: number;
+  gainPts: number;
+  /** Context metadata used to render a concise visual reason without verbose prose. */
+  playerWebName?: string;
+  fixtureLabel?: string;
+  playingBenchCount?: number;
+  hardOrBlankCount?: number;
+  horizonEndGw?: number;
 };
 
 export type ChipRadarRecommendation = {
+  tips: ChipTipItem[];
   bestBenchBoostGw: { gameweekId: number; benchXpts: number } | null;
   bestTripleCaptainGw: {
     gameweekId: number;
