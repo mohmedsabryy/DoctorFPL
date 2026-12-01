@@ -1001,7 +1001,7 @@ export function PlannerPitch({
   return (
     <div className="space-y-2">
       {/* Top 4 Labeled Quick Action Buttons ABOVE the Pitch (Unclipped Icon + Label) */}
-      <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
+      <div className="flex items-center gap-1 sm:grid sm:grid-cols-4 sm:gap-1.5">
         <button
           type="button"
           disabled={!gwState.isCompleteSquad}
@@ -1009,7 +1009,7 @@ export function PlannerPitch({
             setSelected(null);
             onAutoPickXi();
           }}
-          className="planner-hud-shell flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:gap-1.5 sm:px-2.5"
+          className="planner-hud-shell flex min-h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:gap-1.5 sm:px-2.5"
         >
           <Wand2
             aria-hidden="true"
@@ -1025,7 +1025,7 @@ export function PlannerPitch({
           aria-expanded={showRadar}
           onClick={() => setShowRadar((prev) => !prev)}
           className={cn(
-            "flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border px-1 py-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5",
+            "flex min-h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5",
             showRadar
               ? "border-navy bg-navy text-pitch"
               : "planner-hud-shell text-navy hover:bg-muted/60"
@@ -1049,7 +1049,7 @@ export function PlannerPitch({
             setSelected(null);
             onOpenMobileMarket();
           }}
-          className="planner-hud-shell flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
+          className="planner-hud-shell flex min-h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
         >
           <UserPlus
             aria-hidden="true"
@@ -1066,7 +1066,7 @@ export function PlannerPitch({
             setSelected(null);
             onOpenSmartUpgrades();
           }}
-          className="flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border border-pitch-strong/30 bg-pitch-soft px-1 py-1.5 text-pitch-strong transition-colors hover:bg-pitch-soft/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
+          className="flex min-h-9 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-xl border border-pitch-strong/30 bg-pitch-soft px-2 py-1.5 text-pitch-strong transition-colors hover:bg-pitch-soft/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:shrink sm:gap-1.5 sm:px-2.5"
         >
           <Sparkles aria-hidden="true" className="size-3 shrink-0 sm:size-3.5" />
           <span className="whitespace-nowrap text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">

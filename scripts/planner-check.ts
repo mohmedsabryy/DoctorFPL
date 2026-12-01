@@ -35,9 +35,11 @@ async function main(): Promise<void> {
     buildEmptyScratchDraft,
     calculateSellingPrice,
     computeChipWindowRadar,
+    computeDoctorSuggest,
     reconstructFreeTransfersFromHistory,
     reconstructSquadPurchasePrices,
     simulatePlannerHorizon,
+    solveTargetPlayerRoutes,
     suggestSmartTransfers,
   } = await import("../src/lib/planner-engine");
   const { resolveUpcomingOpenGameweekId } = await import("../src/lib/fdr-model");
@@ -675,6 +677,348 @@ async function main(): Promise<void> {
       ? `${pickedCaptainNode.player.webName} (${pickedCaptainNode.gwXpts} xP vs max ${maxStarterXpts} xP)`
       : "missing captain"
   );
+
+  // ── 6. Doctor Suggest (`computeDoctorSuggest` & `solveTargetPlayerRoutes`) ──
+  const doctorBase = computeDoctorSuggest({
+    gwState: baseState,
+    dataset,
+    isFreeSetupGw: false,
+  });
+
+  check(
+    "Doctor Suggest never suggests > 2 moves in a combo and keeps bank >= 0",
+    doctorBase.comboPlans.length <= 2 &&
+      doctorBase.comboPlans.every(
+        (p) => p.movesCount >= 1 && p.movesCount <= 2 && p.bankAfterTenths >= 0
+      ),
+    `plans=${doctorBase.comboPlans.length}, moves=[${doctorBase.comboPlans.map((p) => p.movesCount).join(",")}]`
+  );
+
+  if (doctorBase.comboPlans.length === 2) {
+    const p1Key = doctorBase.comboPlans[0]!.legs
+      .map((l) => l.inPlayer.id)
+      .sort()
+      .join(",");
+    const p2Key = doctorBase.comboPlans[1]!.legs
+      .map((l) => l.inPlayer.id)
+      .sort()
+      .join(",");
+    check(
+      "Doctor Suggest Option 1 and Option 2 recommend genuinely distinct player sets",
+      p1Key !== p2Key,
+      `opt1=[${p1Key}] vs opt2=[${p2Key}]`
+    );
+  }
+
+  // Verify every Doctor Suggest combo executes cleanly through `simulatePlannerHorizon`
+  let allCombosExecutable = true;
+  for (const plan of doctorBase.comboPlans) {
+    const postSim = simulatePlannerHorizon(
+      {
+        ...simDraft,
+        decisions: {
+          [String(testBaseGw)]: {
+            transfers: plan.legs.map((l) => ({
+              outId: l.outPlayer.player.id,
+              inId: l.inPlayer.id,
+            })),
+            chip: null,
+            lineup: null,
+          },
+        },
+      },
+      dataset
+    ).get(testBaseGw)!;
+    const postIds = new Set(postSim.squad.map((s) => s.player.id));
+    if (
+      postSim.bankTenths < 0 ||
+      !plan.legs.every((l) => postIds.has(l.inPlayer.id))
+    ) {
+      allCombosExecutable = false;
+    }
+  }
+  check(
+    "All Doctor Suggest combo plans execute sequentially in simulatePlannerHorizon with legal clubs & budget",
+    allCombosExecutable
+  );
+
+  const opt1SoldIds = new Set(
+    (doctorBase.comboPlans[0]?.legs ?? []).map((l) => l.outPlayer.player.id)
+  );
+  const aggPick = doctorBase.captaincy.aggressive;
+  check(
+    "Doctor Suggest Captaincy enforces strict Differential standards & zero contradiction with Option 1",
+    Boolean(
+      doctorBase.captaincy.normal &&
+        (aggPick === null ||
+          (aggPick.node.player.id !== doctorBase.captaincy.normal.node.player.id &&
+            aggPick.node.player.position.id > 1 &&
+            aggPick.ownershipPct < 20 &&
+            !opt1SoldIds.has(aggPick.node.player.id) &&
+            aggPick.node.player.webName !== "Mbeumo"))
+    ),
+    doctorBase.captaincy.normal
+      ? `Normal=${doctorBase.captaincy.normal.node.player.webName} (${doctorBase.captaincy.normal.ownershipPct}%), Diff=${aggPick ? `${aggPick.node.player.webName} (${aggPick.ownershipPct}%)` : "none (strict gate)"}`
+      : "missing normal captain"
+  );
+
+  // Real-world Football Sanity: Barnes (NEW vs 19th-place MUN H) > Mbeumo (MUN at NEW A)
+  const barnes = dataset.players.find(
+    (p) => p.webName === "Barnes" && p.team.shortName === "NEW"
+  );
+  const mbeumo = dataset.players.find(
+    (p) => p.webName === "Mbeumo" && p.team.shortName === "MUN"
+  );
+  if (baseGw === 13 && barnes && mbeumo) {
+    const barnes13 = barnes.xptsByGw[13] ?? 0;
+    const mbeumo13 = mbeumo.xptsByGw[13] ?? 0;
+    check(
+      "Club-form calibrated xPts projects Barnes (MUN H) strictly above crisis-hit Mbeumo (NEW A) in GW 13",
+      barnes13 > mbeumo13 + 0.5,
+      `Barnes=${barnes13} vs Mbeumo=${mbeumo13}`
+    );
+  }
+
+  // Red-Wall Signings Gate: Lewis-Potter (ARS H + MCI H back-to-back) must NEVER be suggested
+  const lewisPotterSuggested =
+    doctorBase.comboPlans.some((pl) =>
+      pl.legs.some((l) => l.inPlayer.webName === "Lewis-Potter")
+    ) ||
+    doctorBase.singleAlternatives.some(
+      (l) => l.inPlayer.webName === "Lewis-Potter"
+    );
+  check(
+    "Doctor Suggest blocks signing players facing back-to-back Red/Top-2 walls (e.g. Lewis-Potter vs ARS + MCI)",
+    !lewisPotterSuggested
+  );
+
+  // 5 FT Cap detection
+  const fiveFtState = simulatePlannerHorizon(
+    { ...simDraft, initialFreeTransfers: 5 },
+    dataset
+  ).get(testBaseGw)!;
+  const fiveFtReport = computeDoctorSuggest({
+    gwState: fiveFtState,
+    dataset,
+  });
+  check(
+    "Doctor Suggest detects 5 FT cap (`max_ft_use`) so a banked transfer is never wasted",
+    fiveFtReport.verdictKind === "max_ft_use",
+    `got ${fiveFtReport.verdictKind}`
+  );
+
+  // Free Hit switches Doctor Suggest to 1-GW shootout mode
+  const fhStateForDoctor = simulatePlannerHorizon(
+    {
+      ...simDraft,
+      decisions: {
+        [String(testBaseGw)]: { transfers: [], chip: "freehit", lineup: null },
+      },
+    },
+    dataset
+  ).get(testBaseGw)!;
+  const fhDoctorReport = computeDoctorSuggest({
+    gwState: fhStateForDoctor,
+    dataset,
+  });
+  check(
+    "Doctor Suggest switches to 1-GW horizon (`horizonGwsCount = 1`) when Free Hit is active",
+    fhDoctorReport.verdictKind === "chip_active" &&
+      fhDoctorReport.horizonGwsCount === 1
+  );
+
+  // Bench Cover Tip detection when a zero-xP benchwarmer is started ahead of a fit starter on the bench
+  const starterMidNode = baseState.starters.find(
+    (s) => s.player.position.id === 3 && s.gwXpts >= 3.5
+  );
+  const benchMidSwap = dataset.players.find(
+    (p) =>
+      p.position.id === 3 &&
+      (p.starts ?? 0) === 0 &&
+      p.minutes === 0 &&
+      !baseState.squad.some((s) => s.player.id === p.id) &&
+      baseState.squad.filter((s) => s.player.team.id === p.team.id).length < 3
+  );
+  const existingBenchOutfield = baseState.bench.find(
+    (b) => b.player.position.id === 3
+  );
+  if (starterMidNode && benchMidSwap && existingBenchOutfield) {
+    const customSquad = simDraft.initialSquad.map((m) =>
+      m.id === existingBenchOutfield.player.id
+        ? { id: benchMidSwap.id, purchasePrice: benchMidSwap.nowCost }
+        : m
+    );
+    const benchTestLineup = {
+      starterIds: baseState.starters.map((s) =>
+        s.player.id === starterMidNode.player.id
+          ? benchMidSwap.id
+          : s.player.id
+      ),
+      benchIds: baseState.bench.map((b) =>
+        b.player.id === existingBenchOutfield.player.id
+          ? starterMidNode.player.id
+          : b.player.id
+      ),
+      captainId:
+        baseState.captainId === starterMidNode.player.id
+          ? baseState.viceCaptainId
+          : baseState.captainId,
+      viceCaptainId: baseState.viceCaptainId,
+    };
+    const benchTestState = simulatePlannerHorizon(
+      {
+        ...simDraft,
+        initialSquad: customSquad,
+        initialLineup: benchTestLineup,
+      },
+      dataset
+    ).get(testBaseGw)!;
+    const benchReport = computeDoctorSuggest({
+      gwState: benchTestState,
+      dataset,
+    });
+    check(
+      "Doctor Suggest detects free Bench Cover fix before spending a transfer on a non-playing starter",
+      benchReport.benchCoverTip !== null &&
+        benchReport.benchCoverTip.benchIn.player.id ===
+          starterMidNode.player.id,
+      benchReport.benchCoverTip
+        ? `${benchReport.benchCoverTip.benchIn.player.webName} (${benchReport.benchCoverTip.benchIn.gwXpts} xP) -> ${benchReport.benchCoverTip.starterOut.player.webName} (${benchReport.benchCoverTip.starterOut.gwXpts} xP)`
+        : "null"
+    );
+  }
+
+  // Target Player Route Solver: 2-Move Funding for an expensive unowned premium
+  const zeroBankState = simulatePlannerHorizon(
+    { ...simDraft, initialBank: 0 },
+    dataset
+  ).get(testBaseGw)!;
+  const zeroSquadIds = new Set(zeroBankState.squad.map((s) => s.player.id));
+  const expensiveTarget = dataset.players
+    .filter((p) => !zeroSquadIds.has(p.id) && p.status === "a")
+    .find((cand) => {
+      const maxSameSell = Math.max(
+        0,
+        ...zeroBankState.squad
+          .filter((s) => s.player.position.id === cand.position.id)
+          .map((s) => s.sellingPrice)
+      );
+      return cand.nowCost >= maxSameSell + 8;
+    });
+
+  if (expensiveTarget) {
+    const solved = solveTargetPlayerRoutes({
+      targetPlayerId: expensiveTarget.id,
+      gwState: zeroBankState,
+      dataset,
+    });
+    const firstRoute = solved?.routes[0] ?? null;
+    let routeExecOk = false;
+    if (firstRoute) {
+      const routeSim = simulatePlannerHorizon(
+        {
+          ...simDraft,
+          initialBank: 0,
+          decisions: {
+            [String(testBaseGw)]: {
+              transfers: firstRoute.legs.map((l) => ({
+                outId: l.outPlayer.player.id,
+                inId: l.inPlayer.id,
+              })),
+              chip: null,
+              lineup: null,
+            },
+          },
+        },
+        dataset
+      ).get(testBaseGw)!;
+      routeExecOk =
+        routeSim.bankTenths >= 0 &&
+        routeSim.squad.some((s) => s.player.id === expensiveTarget.id);
+    }
+    check(
+      "Target Player Solver finds legal multi-move funding route for expensive star & executes cleanly",
+      Boolean(
+        solved &&
+          solved.minDirectDeficitTenths >= 8 &&
+          firstRoute &&
+          firstRoute.movesCount >= 2 &&
+          routeExecOk
+      ),
+      firstRoute
+        ? `${expensiveTarget.webName} via ${firstRoute.movesCount} moves (bankAfter=${firstRoute.bankAfterTenths})`
+        : "no route"
+    );
+  }
+
+  // Target Player Route Solver: 3/3 Club-Slot Unlocker (`club_unlock_2`)
+  const clubCountsInZero = new Map<number, number>();
+  for (const s of zeroBankState.squad) {
+    clubCountsInZero.set(
+      s.player.team.id,
+      (clubCountsInZero.get(s.player.team.id) ?? 0) + 1
+    );
+  }
+  const cappedClubId = Array.from(clubCountsInZero.entries()).find(
+    ([, c]) => c === 3
+  )?.[0];
+  if (cappedClubId !== undefined) {
+    const ownedPositionsOfCapped = new Set(
+      zeroBankState.squad
+        .filter((s) => s.player.team.id === cappedClubId)
+        .map((s) => s.player.position.id)
+    );
+    const clubBlockedTarget = dataset.players.find(
+      (p) =>
+        p.team.id === cappedClubId &&
+        !ownedPositionsOfCapped.has(p.position.id) &&
+        !zeroSquadIds.has(p.id) &&
+        p.status === "a"
+    );
+    if (clubBlockedTarget) {
+      const clubSolved = solveTargetPlayerRoutes({
+        targetPlayerId: clubBlockedTarget.id,
+        gwState: zeroBankState,
+        dataset,
+      });
+      const unlockRoute = clubSolved?.routes[0] ?? null;
+      let clubRouteExecOk = false;
+      if (unlockRoute) {
+        const unlockSim = simulatePlannerHorizon(
+          {
+            ...simDraft,
+            initialBank: 0,
+            decisions: {
+              [String(testBaseGw)]: {
+                transfers: unlockRoute.legs.map((l) => ({
+                  outId: l.outPlayer.player.id,
+                  inId: l.inPlayer.id,
+                })),
+                chip: null,
+                lineup: null,
+              },
+            },
+          },
+          dataset
+        ).get(testBaseGw)!;
+        clubRouteExecOk =
+          unlockSim.bankTenths >= 0 &&
+          unlockSim.squad.some((s) => s.player.id === clubBlockedTarget.id);
+      }
+      check(
+        "Target Player Solver unlocks 3/3 capped club via ordered 2-move transfer sequence",
+        Boolean(
+          clubSolved &&
+            clubSolved.clubCapBlockedDirect &&
+            unlockRoute &&
+            clubRouteExecOk
+        ),
+        unlockRoute
+          ? `${clubBlockedTarget.webName} (${clubBlockedTarget.team.shortName}) unlocked via ${unlockRoute.routeKind}`
+          : "no club unlock route"
+      );
+    }
+  }
 
   if (failures > 0) {
     console.error(`\nplanner:check failed (${failures} failure(s)).\n`);

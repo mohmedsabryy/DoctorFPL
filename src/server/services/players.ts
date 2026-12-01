@@ -326,6 +326,8 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
       awayPlayed: number;
       awayGoalsFor: number;
       awayGoalsAgainst: number;
+      seasonPoints: number;
+      recentMatches: Array<{ gf: number; ga: number; pts: number }>;
     }
   >();
 
@@ -339,6 +341,8 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         awayPlayed: 0,
         awayGoalsFor: 0,
         awayGoalsAgainst: 0,
+        seasonPoints: 0,
+        recentMatches: [],
       };
       clubRecord.set(teamId, rec);
     }
@@ -360,15 +364,40 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         typeof fixture.homeScore === "number" &&
         typeof fixture.awayScore === "number"
       ) {
+        const homePts =
+          fixture.homeScore > fixture.awayScore
+            ? 3
+            : fixture.homeScore === fixture.awayScore
+              ? 1
+              : 0;
+        const awayPts =
+          fixture.awayScore > fixture.homeScore
+            ? 3
+            : fixture.awayScore === fixture.homeScore
+              ? 1
+              : 0;
+
         const homeRec = ensureClubRecord(fixture.homeTeamId);
         homeRec.homePlayed += 1;
         homeRec.homeGoalsFor += fixture.homeScore;
         homeRec.homeGoalsAgainst += fixture.awayScore;
+        homeRec.seasonPoints += homePts;
+        homeRec.recentMatches.push({
+          gf: fixture.homeScore,
+          ga: fixture.awayScore,
+          pts: homePts,
+        });
 
         const awayRec = ensureClubRecord(fixture.awayTeamId);
         awayRec.awayPlayed += 1;
         awayRec.awayGoalsFor += fixture.awayScore;
         awayRec.awayGoalsAgainst += fixture.homeScore;
+        awayRec.seasonPoints += awayPts;
+        awayRec.recentMatches.push({
+          gf: fixture.awayScore,
+          ga: fixture.homeScore,
+          pts: awayPts,
+        });
       }
       continue;
     }
@@ -444,6 +473,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     const t = player.team;
     const teamRaw = asRawObject(t.raw);
     const rec = clubRecord.get(t.id);
+    const last5Matches = rec ? rec.recentMatches.slice(-5) : [];
     strengthMap.set(
       t.id,
       synthesizeCalibratedClubStrength({
@@ -463,6 +493,11 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         awayGoalsAgainst: rec?.awayGoalsAgainst ?? 0,
         teamTotalXg: teamXgTotals.get(t.id) ?? 0,
         teamTotalXgc: teamXgcTotals.get(t.id) ?? 0,
+        seasonPoints: rec?.seasonPoints ?? 0,
+        recent5Played: last5Matches.length,
+        recent5GoalsFor: last5Matches.reduce((s, m) => s + m.gf, 0),
+        recent5GoalsAgainst: last5Matches.reduce((s, m) => s + m.ga, 0),
+        recent5Points: last5Matches.reduce((s, m) => s + m.pts, 0),
       })
     );
   }

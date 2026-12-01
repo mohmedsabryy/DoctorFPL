@@ -26,6 +26,7 @@ import {
   reconstructSquadPurchasePrices,
 } from "@/lib/planner-engine";
 import type {
+  PlannerClubHealth,
   PlannerDataset,
   PlannerDraftPayload,
   PlannerGameweekDto,
@@ -293,6 +294,8 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       awayPlayed: number;
       awayGoalsFor: number;
       awayGoalsAgainst: number;
+      seasonPoints: number;
+      recentMatches: Array<{ gf: number; ga: number; pts: number }>;
     }
   >();
 
@@ -306,6 +309,8 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
         awayPlayed: 0,
         awayGoalsFor: 0,
         awayGoalsAgainst: 0,
+        seasonPoints: 0,
+        recentMatches: [],
       };
       clubRecord.set(teamId, rec);
     }
@@ -350,15 +355,40 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
         typeof fixture.homeScore === "number" &&
         typeof fixture.awayScore === "number"
       ) {
+        const homePts =
+          fixture.homeScore > fixture.awayScore
+            ? 3
+            : fixture.homeScore === fixture.awayScore
+              ? 1
+              : 0;
+        const awayPts =
+          fixture.awayScore > fixture.homeScore
+            ? 3
+            : fixture.awayScore === fixture.homeScore
+              ? 1
+              : 0;
+
         const homeRec = ensureClubRecord(fixture.homeTeamId);
         homeRec.homePlayed += 1;
         homeRec.homeGoalsFor += fixture.homeScore;
         homeRec.homeGoalsAgainst += fixture.awayScore;
+        homeRec.seasonPoints += homePts;
+        homeRec.recentMatches.push({
+          gf: fixture.homeScore,
+          ga: fixture.awayScore,
+          pts: homePts,
+        });
 
         const awayRec = ensureClubRecord(fixture.awayTeamId);
         awayRec.awayPlayed += 1;
         awayRec.awayGoalsFor += fixture.awayScore;
         awayRec.awayGoalsAgainst += fixture.homeScore;
+        awayRec.seasonPoints += awayPts;
+        awayRec.recentMatches.push({
+          gf: fixture.awayScore,
+          ga: fixture.homeScore,
+          pts: awayPts,
+        });
       }
       continue;
     }
@@ -444,6 +474,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
 
     const teamRaw = asRawObject(t.raw);
     const rec = clubRecord.get(t.id);
+    const last5Matches = rec ? rec.recentMatches.slice(-5) : [];
     strengthMap.set(
       t.id,
       synthesizeCalibratedClubStrength({
@@ -463,6 +494,11 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
         awayGoalsAgainst: rec?.awayGoalsAgainst ?? 0,
         teamTotalXg: teamXgTotals.get(t.id) ?? 0,
         teamTotalXgc: teamXgcTotals.get(t.id) ?? 0,
+        seasonPoints: rec?.seasonPoints ?? 0,
+        recent5Played: last5Matches.length,
+        recent5GoalsFor: last5Matches.reduce((s, m) => s + m.gf, 0),
+        recent5GoalsAgainst: last5Matches.reduce((s, m) => s + m.ga, 0),
+        recent5Points: last5Matches.reduce((s, m) => s + m.pts, 0),
       })
     );
   }
@@ -662,6 +698,47 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     collator.compare(formatPlayerClubName(a), formatPlayerClubName(b))
   );
 
+  // Derive live Premier League table rank (1..20) & recent 5-GW club health
+  const tableRows = sortedTeams.map((t) => {
+    const rec = clubRecord.get(t.id);
+    const played = (rec?.homePlayed ?? 0) + (rec?.awayPlayed ?? 0);
+    const gf = (rec?.homeGoalsFor ?? 0) + (rec?.awayGoalsFor ?? 0);
+    const ga = (rec?.homeGoalsAgainst ?? 0) + (rec?.awayGoalsAgainst ?? 0);
+    const pts = rec?.seasonPoints ?? 0;
+    const last5 = rec ? rec.recentMatches.slice(-5) : [];
+    return {
+      teamId: t.id,
+      played,
+      pts,
+      gd: gf - ga,
+      gf,
+      recent5Played: last5.length,
+      recent5Points: last5.reduce((s, m) => s + m.pts, 0),
+      recent5Gf: last5.reduce((s, m) => s + m.gf, 0),
+      recent5Ga: last5.reduce((s, m) => s + m.ga, 0),
+    };
+  });
+  tableRows.sort(
+    (a, b) => b.pts - a.pts || b.gd - a.gd || b.gf - a.gf || a.teamId - b.teamId
+  );
+
+  const clubHealthByTeamId: Record<number, PlannerClubHealth> = {};
+  tableRows.forEach((row, idx) => {
+    clubHealthByTeamId[row.teamId] = {
+      leagueRank: idx + 1,
+      played: row.played,
+      seasonPoints: row.pts,
+      seasonPpg:
+        row.played > 0
+          ? Math.round((row.pts / row.played) * 100) / 100
+          : 1.35,
+      recent5Played: row.recent5Played,
+      recent5Points: row.recent5Points,
+      recent5Gf: row.recent5Gf,
+      recent5Ga: row.recent5Ga,
+    };
+  });
+
   return {
     data: {
       players: plannerPlayers,
@@ -669,6 +746,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       gameweeks,
       teamFixtures,
       optimalXiXptsByGw,
+      clubHealthByTeamId,
     },
     meta,
   };
@@ -676,7 +754,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
 
 export const getPlannerDataset = cachedRead(
   queryPlannerDataset,
-  ["planner-dataset-v1"],
+  ["planner-dataset-v2"],
   {
     revalidate: 300,
     tags: [TAGS.bootstrap, TAGS.fixtures],

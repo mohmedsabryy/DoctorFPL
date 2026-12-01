@@ -55,6 +55,13 @@ export type ClubStrengthSynthesisInput = {
   teamTotalXg: number;
   /** Sum of Goalkeepers' Opta `expected_goals_conceded` across played matches. */
   teamTotalXgc: number;
+  /** Total Premier League points earned so far this season. */
+  seasonPoints?: number;
+  /** Recent 5 finished PL matches sample for live club momentum / crisis detection. */
+  recent5Played?: number;
+  recent5GoalsFor?: number;
+  recent5GoalsAgainst?: number;
+  recent5Points?: number;
 };
 
 export type LeagueStrengthAverages = {
@@ -337,25 +344,69 @@ export function synthesizeCalibratedClubStrength(
   const seasonRateGf = totalPlayed > 0 ? underlyingTotalGf / totalPlayed : MATCH_BASELINE_GOALS;
   const seasonRateGa = totalPlayed > 0 ? underlyingTotalGa / totalPlayed : MATCH_BASELINE_GOALS;
 
+  // Blend recent 5-GW scoring/conceding rates & table PPG so clubs in crisis (e.g. 1 pt in 5 GWs)
+  // or surging form adjust promptly instead of living off preseason reputation.
+  const rec5Played = Math.max(0, club.recent5Played ?? 0);
+  const rec5RateGf =
+    rec5Played >= 3
+      ? clamp((club.recent5GoalsFor ?? 0) / rec5Played, 0.35, 3.1)
+      : seasonRateGf;
+  const rec5RateGa =
+    rec5Played >= 3
+      ? clamp((club.recent5GoalsAgainst ?? 0) / rec5Played, 0.35, 3.2)
+      : seasonRateGa;
+
+  const effectiveRateGf =
+    rec5Played >= 3 ? 0.68 * seasonRateGf + 0.32 * rec5RateGf : seasonRateGf;
+  const effectiveRateGa =
+    rec5Played >= 3 ? 0.68 * seasonRateGa + 0.32 * rec5RateGa : seasonRateGa;
+
+  let clubAttFormScale = 1;
+  let clubGaFormScale = 1;
+  if (totalPlayed >= 5 && typeof club.seasonPoints === "number") {
+    const seasonPpg = club.seasonPoints / totalPlayed;
+    const recentPpg =
+      rec5Played >= 3 && typeof club.recent5Points === "number"
+        ? club.recent5Points / rec5Played
+        : seasonPpg;
+    const blendedPpg = 0.55 * seasonPpg + 0.45 * recentPpg;
+    if (blendedPpg < 1.0) {
+      // Struggling / relegation-form crisis penalty
+      clubAttFormScale = clamp(0.83 + (blendedPpg / 1.0) * 0.17, 0.83, 1);
+      clubGaFormScale = clamp(1.16 - (blendedPpg / 1.0) * 0.16, 1, 1.16);
+    } else if (blendedPpg > 1.8) {
+      clubAttFormScale = clamp(1 + (blendedPpg - 1.8) * 0.08, 1, 1.07);
+      clubGaFormScale = clamp(1 - (blendedPpg - 1.8) * 0.07, 0.94, 1);
+    }
+  }
+
+  const adjustedRateGf = effectiveRateGf * clubAttFormScale;
+  const adjustedRateGa = effectiveRateGa * clubGaFormScale;
+
   const venueObsAttHome =
     club.homePlayed > 0
-      ? 0.72 * (seasonRateGf * homeScaleGf) + 0.28 * (club.homeGoalsFor / club.homePlayed)
+      ? 0.72 * (adjustedRateGf * homeScaleGf) +
+        0.28 * ((club.homeGoalsFor / club.homePlayed) * clubAttFormScale)
       : priorAttHome;
   const venueObsAttAway =
     club.awayPlayed > 0
-      ? 0.72 * (seasonRateGf * awayScaleGf) + 0.28 * (club.awayGoalsFor / club.awayPlayed)
+      ? 0.72 * (adjustedRateGf * awayScaleGf) +
+        0.28 * ((club.awayGoalsFor / club.awayPlayed) * clubAttFormScale)
       : priorAttAway;
   const venueObsGaHome =
     club.homePlayed > 0
-      ? 0.72 * (seasonRateGa * homeScaleGa) + 0.28 * (club.homeGoalsAgainst / club.homePlayed)
+      ? 0.72 * (adjustedRateGa * homeScaleGa) +
+        0.28 * ((club.homeGoalsAgainst / club.homePlayed) * clubGaFormScale)
       : priorConcededHome;
   const venueObsGaAway =
     club.awayPlayed > 0
-      ? 0.72 * (seasonRateGa * awayScaleGa) + 0.28 * (club.awayGoalsAgainst / club.awayPlayed)
+      ? 0.72 * (adjustedRateGa * awayScaleGa) +
+        0.28 * ((club.awayGoalsAgainst / club.awayPlayed) * clubGaFormScale)
       : priorConcededAway;
 
-  const priorWeight = 12;
-  const effSample = Math.min(18, totalPlayed);
+  // Decay preseason prior weight as real Premier League matchweeks accumulate
+  const priorWeight = clamp(11 - totalPlayed * 0.5, 4.5, 11);
+  const effSample = Math.min(20, totalPlayed);
 
   const postAttHome =
     (effSample * venueObsAttHome + priorWeight * priorAttHome) /
@@ -534,6 +585,7 @@ export function calculatePlayerNextGwXpts(
   const fullNinetyRecoveryBoost =
     availFactor >= 1 &&
     safeStarts >= 4 &&
+    rawStartRatio >= 0.68 &&
     avgMinsPerStart >= 82 &&
     hasRecentActivity
       ? clamp((avgMinsPerStart - 78) / 12, 0, 1) * 0.56
@@ -726,8 +778,13 @@ export function calculatePlayerNextGwXpts(
     const matchXg = shrunkXg90 * minsShare * attackMultiplier + penBoxEdge * minsShare;
     const matchXa = shrunkXa90 * minsShare * attackMultiplier;
 
+    const playerFormScale =
+      safeTeamFinished >= 5 && safeStarts >= 4
+        ? clamp(1 + (formVal - 3.6) * 0.032, 0.87, 1.11)
+        : 1;
+
     const appPts = 2 * p60 + 1 * pSub;
-    const attPts = matchXg * goalPts + matchXa * 3;
+    const attPts = (matchXg * goalPts + matchXa * 3) * playerFormScale;
 
     // Clean Sheet (+4 GKP/DEF, +1 MID) & Goals Conceded (-1 per 2 conceded)
     const csProbGiven60 = Math.exp(-0.92 * lambdaAgainst);

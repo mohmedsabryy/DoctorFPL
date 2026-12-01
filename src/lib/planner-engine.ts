@@ -14,10 +14,25 @@ import type { FplManagerTransfer } from "./fpl-api";
 import type {
   ChipRadarRecommendation,
   ChipTipItem,
+  DoctorBenchCoverTip,
+  DoctorCaptainPick,
+  DoctorCaptainReasonKind,
+  DoctorCaptaincyAdvice,
+  DoctorComboPlan,
+  DoctorComboPlanKind,
+  DoctorHoldShieldTip,
+  DoctorRouteTimingKind,
+  DoctorSuggestReport,
+  DoctorTargetRoute,
+  DoctorTargetRouteKind,
+  DoctorTargetSolverResult,
+  DoctorTransferLeg,
+  DoctorVerdictKind,
   ExpertRatingBreakdown,
   ExpertRatingInsight,
   PlannerChipAvailability,
   PlannerChipHalf,
+  PlannerClubHealth,
   PlannerDataset,
   PlannerDraftOrigin,
   PlannerDraftPayload,
@@ -831,18 +846,47 @@ export function autoCompleteSquadWithinBudget({
 
   let bank = availableBankTenths;
 
+  // Reserve enough budget for cheap PLAYING starters on outfield bench slots when affordable
   const minFloorByPos: Record<FplPositionId, number> = {
+    1: 40,
+    2: 43,
+    3: 48,
+    4: 52,
+  };
+  const absoluteMinByPos: Record<FplPositionId, number> = {
     1: 40,
     2: 40,
     3: 45,
     4: 45,
   };
+  const minPlayingByPos: Record<FplPositionId, number> = {
+    1: 999,
+    2: 999,
+    3: 999,
+    4: 999,
+  };
   for (const p of players) {
     const pos = toPosId(p.position.id);
-    if (p.nowCost > 0 && p.nowCost < minFloorByPos[pos]) {
-      minFloorByPos[pos] = p.nowCost;
+    if (p.nowCost > 0 && p.nowCost < absoluteMinByPos[pos]) {
+      absoluteMinByPos[pos] = p.nowCost;
+    }
+    if (
+      p.nowCost > 0 &&
+      !isPlayerOut(p) &&
+      getPlayerGwXpts(p, baseGw) >= 2.2 &&
+      p.nowCost < minPlayingByPos[pos]
+    ) {
+      minPlayingByPos[pos] = p.nowCost;
     }
   }
+  for (const pos of [2, 3, 4] as const) {
+    const cap = pos === 2 ? 45 : pos === 3 ? 50 : 56;
+    minFloorByPos[pos] =
+      minPlayingByPos[pos] < 999
+        ? Math.min(cap, Math.max(absoluteMinByPos[pos], minPlayingByPos[pos]))
+        : absoluteMinByPos[pos];
+  }
+  minFloorByPos[1] = absoluteMinByPos[1];
 
   const reserveNeededForRemaining = (
     counts: Record<FplPositionId, number>,
@@ -2289,14 +2333,15 @@ export function suggestSmartTransfers({
           return false;
         }
         if (isPlayerDoubtful(p)) return false;
-        const curGwFx = dataset.teamFixtures[p.team.id]?.[gw] ?? [];
-        // Never suggest buying into an immediate Blank GW
-        if (curGwFx.length === 0) return false;
-        // Avoid buying into a single brutal Away FDR 5 fixture
+        // Never suggest buying into an immediate Blank GW or Red-Wall trap
         if (
-          curGwFx.length === 1 &&
-          !curGwFx[0]!.isHome &&
-          curGwFx[0]!.difficulty >= 5
+          isIncomingScheduleTrap({
+            teamId: p.team.id,
+            gw,
+            isFreeHit: gwState.activeChip === "freehit",
+            teamFixtures: dataset.teamFixtures,
+            clubHealthByTeamId: dataset.clubHealthByTeamId,
+          })
         ) {
           return false;
         }
@@ -2511,6 +2556,1960 @@ export function suggestSmartTransfers({
   }
 
   return topPicks.map((entry) => entry.item);
+}
+
+const DOCTOR_HORIZON_WEIGHTS = [1.0, 0.9, 0.82, 0.74, 0.65] as const;
+
+function isClubInSevereCrisis(
+  teamId: number,
+  clubHealthByTeamId?: Record<number, PlannerClubHealth>
+): boolean {
+  const h = clubHealthByTeamId?.[teamId];
+  if (!h || h.played < 6) return false;
+  if (h.leagueRank >= 18 && h.recent5Points <= 4) return true;
+  if (h.recent5Played >= 4 && h.recent5Points <= 2 && h.seasonPpg < 1.0) {
+    return true;
+  }
+  return false;
+}
+
+function isOpponentTopContender(
+  opponentId: number,
+  clubHealthByTeamId?: Record<number, PlannerClubHealth>
+): boolean {
+  const h = clubHealthByTeamId?.[opponentId];
+  if (!h || h.played < 6) return false;
+  return h.leagueRank <= 2 && h.seasonPpg >= 1.85;
+}
+
+/**
+ * Blocks suggesting a new signing who walks straight into a Blank GW, a single
+ * brutal FDR 5 match, an Away trip at a Top-2 title contender, a back-to-back
+ * Red/Top-2 wall (e.g. ARS + MCI), or a collapsed crisis club in a non-plum match.
+ */
+function isIncomingScheduleTrap({
+  teamId,
+  gw,
+  isFreeHit,
+  teamFixtures,
+  clubHealthByTeamId,
+}: {
+  teamId: number;
+  gw: number;
+  isFreeHit: boolean;
+  teamFixtures: PlannerDataset["teamFixtures"];
+  clubHealthByTeamId?: Record<number, PlannerClubHealth>;
+}): boolean {
+  const curFx = teamFixtures[teamId]?.[gw] ?? [];
+  if (curFx.length === 0) return true;
+
+  if (curFx.length === 1) {
+    const f0 = curFx[0]!;
+    // Never suggest buying a player on the exact week of a Red (FDR >= 4) or Top-2 Contender match
+    if (
+      f0.difficulty >= 4 ||
+      isOpponentTopContender(f0.opponentId, clubHealthByTeamId)
+    ) {
+      return true;
+    }
+  }
+
+  if (isClubInSevereCrisis(teamId, clubHealthByTeamId)) {
+    const hasEasyHomeNow = curFx.some((f) => f.isHome && f.difficulty <= 2);
+    if (!hasEasyHomeNow) return true;
+  }
+
+  if (!isFreeHit && gw < FPL_FINAL_GW) {
+    const nextFx = teamFixtures[teamId]?.[gw + 1] ?? [];
+    if (nextFx.length === 0) return true;
+
+    const isRedOrContenderSingle = (
+      fxList: ReadonlyArray<PlannerGwFixtureTile>
+    ): boolean =>
+      fxList.length === 1 &&
+      (fxList[0]!.difficulty >= 4 ||
+        isOpponentTopContender(fxList[0]!.opponentId, clubHealthByTeamId));
+
+    // Never buy a player facing back-to-back Red / Top-2 opponents (e.g. ARS + MCI)!
+    if (isRedOrContenderSingle(curFx) && isRedOrContenderSingle(nextFx)) {
+      return true;
+    }
+
+    if (curFx.length === 1 && nextFx.length === 1) {
+      const f0 = curFx[0]!;
+      const f1 = nextFx[0]!;
+      const eff0 =
+        Math.max(
+          f0.difficulty,
+          isOpponentTopContender(f0.opponentId, clubHealthByTeamId) ? 4.4 : 0
+        ) + (f0.isHome ? 0 : 0.25);
+      const eff1 =
+        Math.max(
+          f1.difficulty,
+          isOpponentTopContender(f1.opponentId, clubHealthByTeamId) ? 4.4 : 0
+        ) + (f1.isHome ? 0 : 0.25);
+      if ((eff0 + eff1) / 2 >= 3.85) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function hasProtectedUpcomingGreenRun(
+  node: ResolvedSquadPlayer,
+  gw: number,
+  isFreeHit: boolean,
+  teamFixtures: PlannerDataset["teamFixtures"]
+): boolean {
+  if (isFreeHit || gw + 2 > FPL_FINAL_GW) return false;
+  if (node.isFlaggedOut || node.isDoubtful) return false;
+  const fin = Math.max(1, node.player.teamFinishedFixtures || 1);
+  const startRatio = (node.player.starts ?? 0) / fin;
+  if (node.gwXpts < 2.2 && startRatio < 0.7) return false;
+
+  const fx1 = teamFixtures[node.player.team.id]?.[gw + 1] ?? [];
+  const fx2 = teamFixtures[node.player.team.id]?.[gw + 2] ?? [];
+  const isPlum = (list: ReadonlyArray<PlannerGwFixtureTile>) =>
+    list.length >= 2 || (list.length === 1 && list[0]!.difficulty <= 2);
+
+  return isPlum(fx1) && isPlum(fx2);
+}
+
+function getClubGwSlotsRange(
+  teamFixtures: PlannerDataset["teamFixtures"],
+  teamId: number,
+  fromGw: number,
+  count: number
+): PlannerNextGwSlot[] {
+  const out: PlannerNextGwSlot[] = [];
+  const byGw = teamFixtures[teamId] ?? {};
+  const endGw = Math.min(FPL_FINAL_GW, fromGw + Math.max(1, count) - 1);
+  for (let g = fromGw; g <= endGw; g += 1) {
+    out.push({
+      gameweekId: g,
+      fixtures: byGw[g] ?? [],
+    });
+  }
+  return out;
+}
+
+function getSlotAvgDifficulty(slots: ReadonlyArray<PlannerNextGwSlot>): {
+  avgFdr: number;
+  blankCount: number;
+  dgwCount: number;
+} {
+  if (slots.length === 0) {
+    return { avgFdr: 3.5, blankCount: 0, dgwCount: 0 };
+  }
+  let sum = 0;
+  let blankCount = 0;
+  let dgwCount = 0;
+  for (const s of slots) {
+    if (s.fixtures.length === 0) {
+      blankCount += 1;
+      sum += 5.2;
+    } else if (s.fixtures.length >= 2) {
+      dgwCount += 1;
+      const best = Math.min(...s.fixtures.map((f) => f.difficulty));
+      sum += Math.max(1.2, best - 0.65);
+    } else {
+      const fx = s.fixtures[0]!;
+      sum += fx.difficulty + (fx.isHome ? -0.15 : 0.15);
+    }
+  }
+  return { avgFdr: sum / slots.length, blankCount, dgwCount };
+}
+
+type SquadGwEvalResult = {
+  xiXpts: number;
+  captainId: number | null;
+  captainXpts: number;
+  benchSafety: number;
+};
+
+/**
+ * Exact O(15) legal Starting XI + Captaincy projection for any 15-player squad in a Gameweek.
+ * Accounts for Bench Boost (`15` players) and Triple Captain (`3x` armband) when active.
+ */
+function evaluateSquadGwProjection(
+  squadPlayers: ReadonlyArray<PlannerPlayer>,
+  teamFixtures: PlannerDataset["teamFixtures"],
+  gw: number,
+  chipInGw: FplChipCode | null
+): SquadGwEvalResult {
+  if (squadPlayers.length === 0) {
+    return { xiXpts: 0, captainId: null, captainXpts: 0, benchSafety: 0 };
+  }
+
+  const scored = squadPlayers.map((p) => {
+    const xpts = getPlayerGwXpts(p, gw);
+    const out = isPlayerOut(p);
+    const fxs = teamFixtures[p.team.id]?.[gw] ?? [];
+    const pos = toPosId(p.position.id);
+    const knockPenalty =
+      p.chanceOfPlaying !== null && p.chanceOfPlaying < 75
+        ? -0.85
+        : p.chanceOfPlaying !== null && p.chanceOfPlaying < 100
+          ? -0.25
+          : 0;
+    const capScore =
+      out || xpts <= 0
+        ? -100
+        : xpts +
+          knockPenalty +
+          (pos >= 3 ? 0.045 : pos === 2 ? 0 : -0.06) +
+          (p.penaltiesOrder === 1 ? 0.022 : 0) +
+          (fxs.length >= 2 ? 0.02 : fxs.some((f) => f.isHome) ? 0.012 : 0);
+    return { p, pos, xpts, out, capScore };
+  });
+
+  if (chipInGw === "bboost") {
+    let bestCap: (typeof scored)[number] | null = null;
+    let total = 0;
+    for (const item of scored) {
+      total += item.xpts;
+      if (!item.out && (!bestCap || item.capScore > bestCap.capScore)) {
+        bestCap = item;
+      }
+    }
+    const capXpts = bestCap?.xpts ?? 0;
+    return {
+      xiXpts: round1(total + capXpts),
+      captainId: bestCap?.p.id ?? null,
+      captainXpts: capXpts,
+      benchSafety: 0,
+    };
+  }
+
+  const gks = scored.filter((s) => s.pos === 1).sort((a, b) => b.xpts - a.xpts);
+  const defs = scored.filter((s) => s.pos === 2).sort((a, b) => b.xpts - a.xpts);
+  const mids = scored.filter((s) => s.pos === 3).sort((a, b) => b.xpts - a.xpts);
+  const fwds = scored.filter((s) => s.pos === 4).sort((a, b) => b.xpts - a.xpts);
+
+  const starters: Array<(typeof scored)[number]> = [];
+  if (gks[0]) starters.push(gks[0]);
+  const benchGkXpts = gks[1]?.xpts ?? 0;
+
+  const mandatoryDefs = defs.slice(0, FPL_STARTING_BOUNDS[2].min);
+  const mandatoryMids = mids.slice(0, FPL_STARTING_BOUNDS[3].min);
+  const mandatoryFwds = fwds.slice(0, FPL_STARTING_BOUNDS[4].min);
+  starters.push(...mandatoryDefs, ...mandatoryMids, ...mandatoryFwds);
+
+  const flexOutfield = [
+    ...defs.slice(FPL_STARTING_BOUNDS[2].min),
+    ...mids.slice(FPL_STARTING_BOUNDS[3].min),
+    ...fwds.slice(FPL_STARTING_BOUNDS[4].min),
+  ].sort((a, b) => b.xpts - a.xpts);
+
+  const neededFlex = Math.max(0, FPL_STARTING_SIZE - starters.length);
+  starters.push(...flexOutfield.slice(0, neededFlex));
+  const benchOutfield = flexOutfield.slice(neededFlex);
+
+  let bestCap: (typeof scored)[number] | null = null;
+  let xiSum = 0;
+  for (const st of starters) {
+    xiSum += st.xpts;
+    if (!st.out && (!bestCap || st.capScore > bestCap.capScore)) {
+      bestCap = st;
+    }
+  }
+
+  const capMultExtra = chipInGw === "3xc" ? 2 : 1;
+  const capXpts = bestCap?.xpts ?? 0;
+  const benchSafety =
+    (benchOutfield[0]?.xpts ?? 0) * 0.12 +
+    (benchOutfield[1]?.xpts ?? 0) * 0.05 +
+    benchGkXpts * 0.03;
+
+  return {
+    xiXpts: round1(xiSum + capXpts * capMultExtra),
+    captainId: bestCap?.p.id ?? null,
+    captainXpts: capXpts,
+    benchSafety,
+  };
+}
+
+type RawMovePair = {
+  outNode: ResolvedSquadPlayer;
+  inPlayer: PlannerPlayer;
+};
+
+type EvaluatedMoveBundle = {
+  orderedPairs: RawMovePair[];
+  legs: DoctorTransferLeg[];
+  movesCount: number;
+  additionalMoves: number;
+  extraHitCost: number;
+  bankAfterTenths: number;
+  gwRawGain: number;
+  gwXiNetGain: number;
+  horizonRawGain: number;
+  horizonXiNetGain: number;
+  horizonGwsCount: number;
+  freeTransfersNextGw: number;
+  postGwCaptainId: number | null;
+  strategicScore: number;
+};
+
+function orderMovePairsForExecution(
+  pairs: ReadonlyArray<RawMovePair>,
+  preClubCounts: ReadonlyMap<number, number>
+): RawMovePair[] {
+  if (pairs.length <= 1) return [...pairs];
+  return [...pairs].sort((a, b) => {
+    const aFreesCappedClub =
+      a.outNode.player.team.id !== a.inPlayer.team.id &&
+      (preClubCounts.get(a.outNode.player.team.id) ?? 0) >= FPL_MAX_PER_CLUB
+        ? 1
+        : 0;
+    const bFreesCappedClub =
+      b.outNode.player.team.id !== b.inPlayer.team.id &&
+      (preClubCounts.get(b.outNode.player.team.id) ?? 0) >= FPL_MAX_PER_CLUB
+        ? 1
+        : 0;
+    if (bFreesCappedClub !== aFreesCappedClub) {
+      return bFreesCappedClub - aFreesCappedClub;
+    }
+    const aNetCash = a.outNode.sellingPrice - a.inPlayer.nowCost;
+    const bNetCash = b.outNode.sellingPrice - b.inPlayer.nowCost;
+    return bNetCash - aNetCash;
+  });
+}
+
+function classifyLegReason({
+  pair,
+  allPairs,
+  gw,
+  postGwCaptainId,
+  preClubCounts,
+  outHorizonSlots,
+  inHorizonSlots,
+}: {
+  pair: RawMovePair;
+  allPairs: ReadonlyArray<RawMovePair>;
+  gw: number;
+  postGwCaptainId: number | null;
+  preClubCounts: ReadonlyMap<number, number>;
+  outHorizonSlots: ReadonlyArray<PlannerNextGwSlot>;
+  inHorizonSlots: ReadonlyArray<PlannerNextGwSlot>;
+}): SmartUpgradeReasonKind {
+  const { outNode, inPlayer } = pair;
+  const cashFreed = outNode.sellingPrice - inPlayer.nowCost;
+  const otherUpgrades = allPairs.some(
+    (other) =>
+      other !== pair && other.inPlayer.nowCost > other.outNode.sellingPrice + 4
+  );
+  const otherEntersOutClub = allPairs.some(
+    (other) =>
+      other !== pair && other.inPlayer.team.id === outNode.player.team.id
+  );
+
+  if (
+    otherEntersOutClub &&
+    (preClubCounts.get(outNode.player.team.id) ?? 0) >= FPL_MAX_PER_CLUB &&
+    inPlayer.team.id !== outNode.player.team.id
+  ) {
+    return "club_slot_unlock";
+  }
+
+  if (cashFreed >= 8 && otherUpgrades) {
+    return "funding_enabler";
+  }
+
+  if (outNode.isFlaggedOut || outNode.isDoubtful) {
+    return "fix_injury";
+  }
+
+  if (outNode.gwFixtures.length === 0) {
+    return "fix_blank";
+  }
+
+  const isNonPlaying =
+    outNode.gwFixtures.length > 0 && outNode.gwXpts < 1.3;
+  if (isNonPlaying) {
+    return "fix_non_playing";
+  }
+
+  if (
+    postGwCaptainId === inPlayer.id &&
+    getPlayerGwXpts(inPlayer, gw) >= 5.8 &&
+    inPlayer.id !== outNode.player.id
+  ) {
+    return "captain_upgrade";
+  }
+
+  const hasImmediateOrNextDgw = inHorizonSlots
+    .slice(0, 2)
+    .some((s) => s.fixtures.length >= 2);
+  if (hasImmediateOrNextDgw) {
+    return "dgw_target";
+  }
+
+  const outStats = getSlotAvgDifficulty(outHorizonSlots);
+  const inStats = getSlotAvgDifficulty(inHorizonSlots);
+  if (inStats.avgFdr <= 2.65 || outStats.avgFdr - inStats.avgFdr >= 0.85) {
+    return "fixture_swing";
+  }
+
+  return "starter_upgrade";
+}
+
+function buildSquadEvaluatorContext(
+  gwState: ResolvedPlannerGwState,
+  dataset: PlannerDataset,
+  isFreeSetupGw: boolean
+) {
+  const gw = gwState.gameweekId;
+  const isFreeHit = gwState.activeChip === "freehit";
+  const isChipUnlimited =
+    isFreeSetupGw ||
+    gwState.activeChip === "wildcard" ||
+    gwState.activeChip === "freehit";
+
+  const horizonGwsCount = isFreeHit
+    ? 1
+    : Math.max(1, Math.min(4, FPL_FINAL_GW - gw + 1));
+  const evalGwsCount = isFreeHit
+    ? 1
+    : Math.max(1, Math.min(5, FPL_FINAL_GW - gw + 1));
+
+  const basePlayers = gwState.squad.map((s) => s.player);
+  const baseProj: SquadGwEvalResult[] = [];
+  for (let k = 0; k < evalGwsCount; k += 1) {
+    const g = gw + k;
+    baseProj.push(
+      evaluateSquadGwProjection(
+        basePlayers,
+        dataset.teamFixtures,
+        g,
+        k === 0 ? gwState.activeChip : null
+      )
+    );
+  }
+
+  const preClubCounts = new Map<number, number>();
+  for (const s of gwState.squad) {
+    preClubCounts.set(
+      s.player.team.id,
+      (preClubCounts.get(s.player.team.id) ?? 0) + 1
+    );
+  }
+
+  const ftRemaining = isChipUnlimited
+    ? 99
+    : Math.max(0, gwState.freeTransfersAvailable - gwState.transfersCount);
+
+  return {
+    gw,
+    isFreeHit,
+    isChipUnlimited,
+    isFreeSetupGw,
+    horizonGwsCount,
+    evalGwsCount,
+    basePlayers,
+    baseProj,
+    preClubCounts,
+    ftRemaining,
+  };
+}
+
+function evaluateCandidateMoveSet({
+  rawPairs,
+  gwState,
+  dataset,
+  ctx,
+  allowTargetOverrideId = null,
+}: {
+  rawPairs: ReadonlyArray<RawMovePair>;
+  gwState: ResolvedPlannerGwState;
+  dataset: PlannerDataset;
+  ctx: ReturnType<typeof buildSquadEvaluatorContext>;
+  allowTargetOverrideId?: number | null;
+}): EvaluatedMoveBundle | null {
+  if (rawPairs.length === 0) return null;
+
+  const orderedPairs = orderMovePairsForExecution(rawPairs, ctx.preClubCounts);
+  const outIds = new Set<number>();
+  const inIds = new Set<number>();
+  let totalSell = 0;
+  let totalBuy = 0;
+
+  for (const pair of orderedPairs) {
+    const outId = pair.outNode.player.id;
+    const inId = pair.inPlayer.id;
+    if (outId === inId) return null;
+    if (pair.outNode.player.position.id !== pair.inPlayer.position.id) {
+      return null;
+    }
+    if (outIds.has(outId) || inIds.has(inId)) return null;
+    outIds.add(outId);
+    inIds.add(inId);
+    totalSell += pair.outNode.sellingPrice;
+    totalBuy += pair.inPlayer.nowCost;
+  }
+
+  const bankAfterTenths = gwState.bankTenths + totalSell - totalBuy;
+  if (bankAfterTenths < 0) return null;
+
+  // Build post-move 15-player squad & verify unique IDs + <= 3 per club
+  const nextPlayers: PlannerPlayer[] = [];
+  const clubCheck = new Map<number, number>();
+  const seenPlayerIds = new Set<number>();
+  const replacementByOutId = new Map(
+    orderedPairs.map((p) => [p.outNode.player.id, p.inPlayer])
+  );
+
+  for (const member of gwState.squad) {
+    const replacement = replacementByOutId.get(member.player.id);
+    const chosen = replacement ?? member.player;
+    if (seenPlayerIds.has(chosen.id)) return null;
+    seenPlayerIds.add(chosen.id);
+    const nextClubCount = (clubCheck.get(chosen.team.id) ?? 0) + 1;
+    if (nextClubCount > FPL_MAX_PER_CLUB) return null;
+    clubCheck.set(chosen.team.id, nextClubCount);
+    nextPlayers.push(chosen);
+  }
+
+  let additionalMoves = 0;
+  for (const pair of orderedPairs) {
+    if (!pair.outNode.isTransferredInThisGw) {
+      additionalMoves += 1;
+    }
+  }
+
+  const extraHitCost = ctx.isChipUnlimited
+    ? 0
+    : Math.max(0, additionalMoves - ctx.ftRemaining) * FPL_HIT_COST;
+
+  const freeTransfersNextGw = ctx.isFreeSetupGw
+    ? 1
+    : ctx.isChipUnlimited
+      ? gwState.freeTransfersAvailable
+      : Math.min(
+          FPL_MAX_FREE_TRANSFERS,
+          Math.max(0, ctx.ftRemaining - additionalMoves) + 1
+        );
+
+  let horizonRawGain = 0;
+  let weightedGain = 0;
+  let postGwCaptainId: number | null = null;
+  let gwRawGain = 0;
+
+  for (let k = 0; k < ctx.evalGwsCount; k += 1) {
+    const g = ctx.gw + k;
+    const post = evaluateSquadGwProjection(
+      nextPlayers,
+      dataset.teamFixtures,
+      g,
+      k === 0 ? gwState.activeChip : null
+    );
+    const base = ctx.baseProj[k]!;
+    const diff = post.xiXpts - base.xiXpts;
+
+    if (k === 0) {
+      gwRawGain = diff;
+      postGwCaptainId = post.captainId;
+    }
+    if (k < ctx.horizonGwsCount) {
+      horizonRawGain += diff;
+    }
+    const w = DOCTOR_HORIZON_WEIGHTS[k] ?? 0.6;
+    weightedGain += w * (diff + (post.benchSafety - base.benchSafety));
+  }
+
+  const gwXiNetGain = round1(gwRawGain - extraHitCost);
+  const horizonXiNetGain = round1(horizonRawGain - extraHitCost);
+
+  // Strategic adjustments: Locked-value protection, knee-jerk shield, DGW/BGW lookahead
+  let strategicAdj = -extraHitCost * 1.08;
+
+  for (const pair of orderedPairs) {
+    const { outNode, inPlayer } = pair;
+    const isExplicitTarget = allowTargetOverrideId === inPlayer.id;
+
+    // Protect healthy assets with locked resale profit or upcoming green turnarounds / DGWs
+    if (!outNode.isFlaggedOut && !outNode.isDoubtful && !ctx.isFreeHit) {
+      const lockedProfit = Math.max(0, outNode.nowCost - outNode.sellingPrice);
+      strategicAdj -= lockedProfit * 0.34;
+
+      const hasBackToBackGreenNext = hasProtectedUpcomingGreenRun(
+        outNode,
+        ctx.gw,
+        ctx.isFreeHit,
+        dataset.teamFixtures
+      );
+
+      // Never sacrifice a fit starter right before back-to-back green (FDR <= 2) fixtures just to free funds!
+      if (
+        allowTargetOverrideId === null &&
+        hasBackToBackGreenNext &&
+        inPlayer.nowCost < outNode.sellingPrice - 3
+      ) {
+        return null;
+      }
+      if (allowTargetOverrideId === null && hasBackToBackGreenNext) {
+        strategicAdj -= 2.4;
+      }
+
+      const futureOutSlots = getClubGwSlotsRange(
+        dataset.teamFixtures,
+        outNode.player.team.id,
+        Math.min(FPL_FINAL_GW, ctx.gw + 1),
+        3
+      );
+      const futureStats = getSlotAvgDifficulty(futureOutSlots);
+      if (futureStats.dgwCount > 0) {
+        strategicAdj -= 2.9;
+      }
+      const curGwStats = getSlotAvgDifficulty(
+        getClubGwSlotsRange(
+          dataset.teamFixtures,
+          outNode.player.team.id,
+          ctx.gw,
+          1
+        )
+      );
+      if (
+        curGwStats.avgFdr >= 3.4 &&
+        futureStats.blankCount === 0 &&
+        futureStats.avgFdr <= 2.75 &&
+        outNode.gwXpts >= 2.3
+      ) {
+        strategicAdj -= 2.1;
+      }
+    }
+
+    // Incoming schedule traps & minutes security
+    if (!isExplicitTarget && !ctx.isFreeHit && ctx.gw < FPL_FINAL_GW) {
+      const nextGwFx =
+        dataset.teamFixtures[inPlayer.team.id]?.[ctx.gw + 1] ?? [];
+      if (nextGwFx.length === 0) {
+        strategicAdj -= 2.8;
+      } else if (nextGwFx.length >= 2) {
+        strategicAdj += 0.85;
+      }
+    }
+
+    const fin = Math.max(1, inPlayer.teamFinishedFixtures || 1);
+    const startRatio = (inPlayer.starts ?? 0) / fin;
+    if (startRatio >= 0.85) {
+      strategicAdj += 0.32;
+    }
+  }
+
+  const legs: DoctorTransferLeg[] = orderedPairs.map((pair) => {
+    const outHorizonSlots = getClubGwSlotsRange(
+      dataset.teamFixtures,
+      pair.outNode.player.team.id,
+      ctx.gw,
+      ctx.horizonGwsCount
+    );
+    const inHorizonSlots = getClubGwSlotsRange(
+      dataset.teamFixtures,
+      pair.inPlayer.team.id,
+      ctx.gw,
+      ctx.horizonGwsCount
+    );
+    const reasonKind = classifyLegReason({
+      pair,
+      allPairs: orderedPairs,
+      gw: ctx.gw,
+      postGwCaptainId,
+      preClubCounts: ctx.preClubCounts,
+      outHorizonSlots,
+      inHorizonSlots,
+    });
+
+    return {
+      outPlayer: pair.outNode,
+      inPlayer: pair.inPlayer,
+      outSellingPrice: pair.outNode.sellingPrice,
+      inCost: pair.inPlayer.nowCost,
+      priceDeltaTenths: pair.inPlayer.nowCost - pair.outNode.sellingPrice,
+      outGwXpts: pair.outNode.gwXpts,
+      inGwXpts: getPlayerGwXpts(pair.inPlayer, ctx.gw),
+      outHorizonXpts: getPlayerHorizonXpts(
+        pair.outNode.player,
+        ctx.gw,
+        ctx.horizonGwsCount
+      ),
+      inHorizonXpts: getPlayerHorizonXpts(
+        pair.inPlayer,
+        ctx.gw,
+        ctx.horizonGwsCount
+      ),
+      outHorizonSlots,
+      inHorizonSlots,
+      reasonKind,
+    };
+  });
+
+  return {
+    orderedPairs,
+    legs,
+    movesCount: orderedPairs.length,
+    additionalMoves,
+    extraHitCost,
+    bankAfterTenths,
+    gwRawGain: round1(gwRawGain),
+    gwXiNetGain,
+    horizonRawGain: round1(horizonRawGain),
+    horizonXiNetGain,
+    horizonGwsCount: ctx.horizonGwsCount,
+    freeTransfersNextGw,
+    postGwCaptainId,
+    strategicScore: weightedGain + strategicAdj,
+  };
+}
+
+function buildDoctorCandidatePools(
+  dataset: PlannerDataset,
+  squadIds: ReadonlySet<number>,
+  gw: number,
+  isFreeHit: boolean
+): {
+  upgradePoolByPos: Map<number, PlannerPlayer[]>;
+  enablerPoolByPos: Map<number, PlannerPlayer[]>;
+} {
+  const upgradePoolByPos = new Map<number, PlannerPlayer[]>();
+  const enablerPoolByPos = new Map<number, PlannerPlayer[]>();
+
+  for (const pos of [1, 2, 3, 4]) {
+    const validForPos = dataset.players.filter((p) => {
+      if (p.position.id !== pos || squadIds.has(p.id)) return false;
+      if (isPlayerOut(p) || isPlayerDoubtful(p)) return false;
+      if (
+        isIncomingScheduleTrap({
+          teamId: p.team.id,
+          gw,
+          isFreeHit,
+          teamFixtures: dataset.teamFixtures,
+          clubHealthByTeamId: dataset.clubHealthByTeamId,
+        })
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    const upgrades = validForPos
+      .filter((p) => {
+        const fin = Math.max(1, p.teamFinishedFixtures || 1);
+        const startRatio = (p.starts ?? 0) / fin;
+        if (
+          p.teamFinishedFixtures >= 4 &&
+          startRatio < 0.58 &&
+          (p.form ?? 0) < 4.2
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const scoreA = isFreeHit
+          ? getPlayerGwXpts(a, gw)
+          : getPlayerGwXpts(a, gw) * 1.25 + getPlayerHorizonXpts(a, gw, 4);
+        const scoreB = isFreeHit
+          ? getPlayerGwXpts(b, gw)
+          : getPlayerGwXpts(b, gw) * 1.25 + getPlayerHorizonXpts(b, gw, 4);
+        return scoreB - scoreA || b.totalPoints - a.totalPoints;
+      })
+      .slice(0, 26);
+
+    const maxEnablerPrice = pos === 1 ? 47 : pos === 2 ? 48 : 54;
+    const enablers = validForPos
+      .filter((p) => {
+        if (p.nowCost > maxEnablerPrice) return false;
+        const gwXp = getPlayerGwXpts(p, gw);
+        const fin = Math.max(1, p.teamFinishedFixtures || 1);
+        const startRatio = (p.starts ?? 0) / fin;
+        return gwXp >= 2.2 || startRatio >= 0.6;
+      })
+      .sort((a, b) => {
+        const valA =
+          (getPlayerGwXpts(a, gw) + getPlayerHorizonXpts(a, gw, 4) * 0.45) /
+          Math.max(3.8, a.nowCost / 10);
+        const valB =
+          (getPlayerGwXpts(b, gw) + getPlayerHorizonXpts(b, gw, 4) * 0.45) /
+          Math.max(3.8, b.nowCost / 10);
+        return valB - valA || a.nowCost - b.nowCost;
+      })
+      .slice(0, 14);
+
+    upgradePoolByPos.set(pos, upgrades);
+    enablerPoolByPos.set(pos, enablers);
+  }
+
+  return { upgradePoolByPos, enablerPoolByPos };
+}
+
+function computeBenchCoverTip(
+  gwState: ResolvedPlannerGwState
+): DoctorBenchCoverTip | null {
+  if (
+    !gwState.isCompleteSquad ||
+    gwState.activeChip === "bboost" ||
+    gwState.starters.length === 0 ||
+    gwState.bench.length === 0
+  ) {
+    return null;
+  }
+
+  const starterSlots = gwState.starters.map((s) => ({
+    id: s.player.id,
+    positionId: toPosId(s.player.position.id),
+  }));
+  const benchSlots = gwState.bench.map((b) => ({
+    id: b.player.id,
+    positionId: toPosId(b.player.position.id),
+  }));
+
+  let best: DoctorBenchCoverTip | null = null;
+  for (const st of gwState.starters) {
+    const stProblem =
+      st.isFlaggedOut ||
+      st.isDoubtful ||
+      st.gwFixtures.length === 0 ||
+      st.gwXpts < 3.1;
+    if (!stProblem) continue;
+
+    for (const bn of gwState.bench) {
+      if (bn.isFlaggedOut || bn.isDoubtful || bn.gwFixtures.length === 0) {
+        continue;
+      }
+      if (bn.gwXpts < 2.2) continue;
+      const gain = round1(bn.gwXpts - st.gwXpts);
+      if (gain < 1.2) continue;
+
+      const legal = checkSubstitution(
+        starterSlots,
+        benchSlots,
+        st.player.id,
+        bn.player.id
+      ).allowed;
+      if (!legal) continue;
+
+      if (!best || gain > best.gwGain) {
+        best = { starterOut: st, benchIn: bn, gwGain: gain };
+      }
+    }
+  }
+
+  return best;
+}
+
+function computeHoldShieldTip(
+  gwState: ResolvedPlannerGwState,
+  dataset: PlannerDataset,
+  excludedIds: ReadonlySet<number>
+): DoctorHoldShieldTip | null {
+  const gw = gwState.gameweekId;
+  if (gw >= FPL_FINAL_GW || gwState.activeChip === "freehit") return null;
+
+  let bestScore = 0;
+  let bestTip: DoctorHoldShieldTip | null = null;
+
+  for (const node of gwState.squad) {
+    if (excludedIds.has(node.player.id)) continue;
+    if (node.isFlaggedOut || node.isDoubtful) continue;
+
+    // Must be a notable owned/valued starter facing a medium/tough single GW match now
+    const isNotableAsset =
+      node.nowCost >= 56 ||
+      (node.player.selectedByPercent ?? 0) >= 12 ||
+      node.nowCost - node.sellingPrice >= 2;
+    if (!isNotableAsset) continue;
+
+    const curFx = node.gwFixtures;
+    const isTrickyNow =
+      curFx.length === 1 &&
+      (curFx[0]!.difficulty >= 4 ||
+        (!curFx[0]!.isHome && curFx[0]!.difficulty >= 3));
+    if (!isTrickyNow) continue;
+
+    const futureCount = Math.min(3, FPL_FINAL_GW - gw);
+    if (futureCount < 2) continue;
+    const futureSlots = getClubGwSlotsRange(
+      dataset.teamFixtures,
+      node.player.team.id,
+      gw + 1,
+      futureCount
+    );
+    const futureStats = getSlotAvgDifficulty(futureSlots);
+    if (futureStats.blankCount > 0) continue;
+    if (futureStats.avgFdr > 2.8 && futureStats.dgwCount === 0) continue;
+
+    const futureXpts = getPlayerHorizonXpts(node.player, gw + 1, futureCount);
+    const minFutureXp = node.player.position.id >= 3 ? 11.2 : 9.8;
+    if (futureXpts < minFutureXp) continue;
+
+    const lockedProfitTenths = Math.max(0, node.nowCost - node.sellingPrice);
+    const score =
+      futureXpts +
+      (3.2 - futureStats.avgFdr) * 3.0 +
+      futureStats.dgwCount * 3.5 +
+      lockedProfitTenths * 0.4;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestTip = {
+        playerNode: node,
+        lockedProfitTenths,
+        futureSlots,
+        futureXpts,
+      };
+    }
+  }
+
+  return bestTip;
+}
+
+function computeCaptaincyAdvice(
+  gwState: ResolvedPlannerGwState,
+  clubHealthByTeamId?: Record<number, PlannerClubHealth>,
+  soldInPrimaryPlanIds: ReadonlySet<number> = new Set()
+): DoctorCaptaincyAdvice {
+  const pool =
+    gwState.starters.length > 0 ? gwState.starters : gwState.squad;
+  const fitPlaying = pool.filter(
+    (s) => !s.isFlaggedOut && !s.isDoubtful && s.gwFixtures.length > 0 && s.gwXpts > 0
+  );
+  if (fitPlaying.length === 0) {
+    return { normal: null, aggressive: null };
+  }
+
+  const captainMultiplier: 2 | 3 = gwState.activeChip === "3xc" ? 3 : 2;
+
+  const scoreNormal = (s: ResolvedSquadPlayer): number => {
+    const fxs = s.gwFixtures;
+    const bestDiff = Math.min(...fxs.map((f) => f.difficulty));
+    const hasHome = fxs.some((f) => f.isHome);
+    const isDgw = fxs.length >= 2;
+    const crisisPen = isClubInSevereCrisis(s.player.team.id, clubHealthByTeamId)
+      ? -1.25
+      : 0;
+    const contenderAwayPen =
+      fxs.length === 1 &&
+      !fxs[0]!.isHome &&
+      isOpponentTopContender(fxs[0]!.opponentId, clubHealthByTeamId)
+        ? -1.1
+        : 0;
+    const venueBonus = isDgw
+      ? 1.35
+      : hasHome && bestDiff <= 2
+        ? 1.05
+        : bestDiff <= 2
+          ? 0.5
+          : !hasHome && bestDiff >= 4
+            ? -0.95
+            : 0;
+    const penBonus = s.player.penaltiesOrder === 1 ? 0.42 : 0;
+    const posBonus = s.player.position.id >= 3 ? 0.35 : -0.25;
+    const ownShield = Math.min(1.05, (s.player.selectedByPercent ?? 0) / 42);
+    return (
+      s.gwXpts * 1.45 +
+      venueBonus +
+      penBonus +
+      posBonus +
+      ownShield +
+      crisisPen +
+      contenderAwayPen
+    );
+  };
+
+  const sortedNormal = [...fitPlaying].sort(
+    (a, b) => scoreNormal(b) - scoreNormal(a) || b.gwXpts - a.gwXpts
+  );
+  const normalNode = sortedNormal[0]!;
+  const normalOwn = round1(normalNode.player.selectedByPercent ?? 0);
+  const normalReason: DoctorCaptainReasonKind =
+    normalNode.gwFixtures.length >= 2
+      ? "dgw_standout"
+      : normalNode.gwFixtures.some((f) => f.isHome && f.difficulty <= 2)
+        ? "home_banker"
+        : normalOwn >= 28
+          ? "template_shield"
+          : "highest_xpts";
+
+  const normalPick: DoctorCaptainPick = {
+    mode: "normal",
+    node: normalNode,
+    ownershipPct: normalOwn,
+    gwXpts: normalNode.gwXpts,
+    captainTotalPts: round1(normalNode.gwXpts * captainMultiplier),
+    captainMultiplier,
+    fixtures: normalNode.gwFixtures,
+    reasonKind: normalReason,
+    isCurrentCaptain: gwState.captainId === normalNode.player.id,
+  };
+
+  // Aggressive (Differential):
+  // - Never contradict Option 1's outgoing transfer (`soldInPrimaryPlanIds`)
+  // - Strictly < 20% ownership, Attackers (`MID/FWD`) in Single GWs (Defenders only in DGWs with real xGI)
+  // - Favourable fixture: DGW, Green (`FDR <= 2`), Home `FDR 3`, or high-projection (`>= 5.8 xP`) Away `FDR 3`
+  // - Rejects clubs in severe crisis unless playing an easy Home `FDR <= 2` fixture with `>= 5.5 xP`
+  const diffEligible = fitPlaying.filter((s) => {
+    if (s.player.id === normalNode.player.id) return false;
+    if (soldInPrimaryPlanIds.has(s.player.id)) return false;
+    if (s.player.position.id === 1) return false;
+
+    const own = s.player.selectedByPercent ?? 0;
+    if (own >= 20) return false;
+
+    const fxs = s.gwFixtures;
+    const isDgw = fxs.length >= 2;
+    const bestDiff = Math.min(...fxs.map((f) => f.difficulty));
+    const hasHome = fxs.some((f) => f.isHome);
+
+    // Never suggest a Centre-Back / Defender as a Single-GW Differential Captain
+    if (s.player.position.id === 2) {
+      if (!isDgw || (s.player.xgiPer90 ?? 0) < 0.22) return false;
+    }
+
+    if (!isDgw) {
+      const fx = fxs[0]!;
+      const notContender = !isOpponentTopContender(
+        fx.opponentId,
+        clubHealthByTeamId
+      );
+      const isFavourableSingle =
+        (fx.difficulty <= 2 && notContender) ||
+        (fx.isHome && fx.difficulty === 3 && notContender) ||
+        (!fx.isHome && fx.difficulty === 3 && notContender && s.gwXpts >= 5.8);
+      if (!isFavourableSingle) return false;
+    }
+
+    if (isClubInSevereCrisis(s.player.team.id, clubHealthByTeamId)) {
+      if (!(hasHome && bestDiff <= 2 && s.gwXpts >= 5.5)) {
+        return false;
+      }
+    }
+
+    if (s.gwXpts < 4.9) return false;
+    if (normalNode.gwXpts - s.gwXpts > 2.6) return false;
+
+    return true;
+  });
+
+  let aggressivePick: DoctorCaptainPick | null = null;
+  if (diffEligible.length > 0) {
+    const scoreAggressive = (s: ResolvedSquadPlayer): number => {
+      const own = s.player.selectedByPercent ?? 0;
+      const xgi90 = s.player.xgiPer90 ?? 0;
+      const bestDiff = Math.min(...s.gwFixtures.map((f) => f.difficulty));
+      const hasHome = s.gwFixtures.some((f) => f.isHome);
+      const setPieceBonus =
+        s.player.penaltiesOrder === 1
+          ? 0.72
+          : s.player.cornersOrder === 1 || s.player.freekicksOrder === 1
+            ? 0.35
+            : 0;
+      const matchBonus =
+        s.gwFixtures.length >= 2
+          ? 1.45
+          : bestDiff <= 2
+            ? hasHome
+              ? 1.25
+              : 0.8
+            : 0.45;
+      const lowOwnLeverage = Math.max(0, (20 - own) * 0.12);
+      const attackerEdge = s.player.position.id >= 3 ? 1.35 : 0;
+      return (
+        s.gwXpts * 1.3 +
+        xgi90 * 2.1 +
+        setPieceBonus +
+        matchBonus +
+        lowOwnLeverage +
+        attackerEdge
+      );
+    };
+
+    const sortedAgg = [...diffEligible].sort(
+      (a, b) => scoreAggressive(b) - scoreAggressive(a) || b.gwXpts - a.gwXpts
+    );
+    const aggNode = sortedAgg[0]!;
+    const aggOwn = round1(aggNode.player.selectedByPercent ?? 0);
+    const bestDiff = Math.min(...aggNode.gwFixtures.map((f) => f.difficulty));
+    const aggReason: DoctorCaptainReasonKind =
+      aggOwn < 16 && (aggNode.player.xgiPer90 ?? 0) >= 0.42
+        ? "low_own_explosive"
+        : aggNode.player.penaltiesOrder === 1 ||
+            aggNode.player.cornersOrder === 1 ||
+            aggNode.player.freekicksOrder === 1
+          ? "set_piece_punt"
+          : bestDiff <= 2
+            ? "green_fixture_punt"
+            : "lowest_own_attacker";
+
+    aggressivePick = {
+      mode: "aggressive",
+      node: aggNode,
+      ownershipPct: aggOwn,
+      gwXpts: aggNode.gwXpts,
+      captainTotalPts: round1(aggNode.gwXpts * captainMultiplier),
+      captainMultiplier,
+      fixtures: aggNode.gwFixtures,
+      reasonKind: aggReason,
+      isCurrentCaptain: gwState.captainId === aggNode.player.id,
+    };
+  }
+
+  return { normal: normalPick, aggressive: aggressivePick };
+}
+
+/**
+ * Doctor Suggest (`اقتراحات الدكتور`) — Full Multi-GW Tactical Transfer, Hit, Combo & Captaincy Brain.
+ */
+export function computeDoctorSuggest({
+  gwState,
+  dataset,
+  isFreeSetupGw = false,
+}: {
+  gwState: ResolvedPlannerGwState;
+  dataset: PlannerDataset;
+  isFreeSetupGw?: boolean;
+}): DoctorSuggestReport {
+  const gw = gwState.gameweekId;
+  const squadIds = new Set(gwState.squad.map((s) => s.player.id));
+  const ctx = buildSquadEvaluatorContext(gwState, dataset, isFreeSetupGw);
+
+  // Popular high-upside targets not currently in the user's squad (for "How to Get Player X?" quick pills)
+  const popularTargets: PlannerPlayer[] = [];
+  const targetClubCap = new Map<number, number>();
+  const rankedTargets = dataset.players
+    .filter((p) => {
+      if (squadIds.has(p.id) || isPlayerOut(p) || isPlayerDoubtful(p)) {
+        return false;
+      }
+      const curFx = dataset.teamFixtures[p.team.id]?.[gw] ?? [];
+      return curFx.length > 0 && p.nowCost >= 48;
+    })
+    .sort((a, b) => {
+      const momentumA = Math.min(1.6, Math.max(0, (a.transfersInEvent ?? 0) / 140_000));
+      const momentumB = Math.min(1.6, Math.max(0, (b.transfersInEvent ?? 0) / 140_000));
+      const scoreA =
+        getPlayerGwXpts(a, gw) * 1.35 +
+        getPlayerHorizonXpts(a, gw, ctx.horizonGwsCount) +
+        momentumA;
+      const scoreB =
+        getPlayerGwXpts(b, gw) * 1.35 +
+        getPlayerHorizonXpts(b, gw, ctx.horizonGwsCount) +
+        momentumB;
+      return scoreB - scoreA || b.totalPoints - a.totalPoints;
+    });
+
+  for (const cand of rankedTargets) {
+    if (popularTargets.length >= 6) break;
+    const tc = targetClubCap.get(cand.team.id) ?? 0;
+    if (tc >= 2) continue;
+    targetClubCap.set(cand.team.id, tc + 1);
+    popularTargets.push(cand);
+  }
+
+  const nextGwFtIfRoll = Math.min(
+    FPL_MAX_FREE_TRANSFERS,
+    Math.max(1, ctx.ftRemaining + 1)
+  );
+
+  if (!gwState.isCompleteSquad) {
+    return {
+      verdictKind: ctx.isChipUnlimited ? "chip_active" : "use_ft",
+      ftRemaining: ctx.isChipUnlimited ? gwState.freeTransfersAvailable : ctx.ftRemaining,
+      nextGwFtIfRoll,
+      recommendedChipCode: null,
+      crisisCount: 0,
+      horizonGwsCount: ctx.horizonGwsCount,
+      benchCoverTip: null,
+      holdShieldTip: null,
+      captaincy: computeCaptaincyAdvice(gwState, dataset.clubHealthByTeamId),
+      comboPlans: [],
+      singleAlternatives: [],
+      popularTargets,
+    };
+  }
+
+  const benchCoverTip = computeBenchCoverTip(gwState);
+  const { upgradePoolByPos, enablerPoolByPos } = buildDoctorCandidatePools(
+    dataset,
+    squadIds,
+    gw,
+    ctx.isFreeHit
+  );
+
+  // Exclude players the manager JUST transferred in during this GW from automatic sell suggestions
+  const autoSellCandidates = gwState.squad.filter(
+    (s) => !s.isTransferredInThisGw
+  );
+
+  // 1. Evaluate all legal 1-Move upgrades
+  const singleEvaluated: EvaluatedMoveBundle[] = [];
+  for (const outNode of autoSellCandidates) {
+    const pool = upgradePoolByPos.get(outNode.player.position.id) ?? [];
+    for (const cand of pool) {
+      if (cand.nowCost > outNode.sellingPrice + Math.max(0, gwState.bankTenths)) {
+        continue;
+      }
+      const res = evaluateCandidateMoveSet({
+        rawPairs: [{ outNode, inPlayer: cand }],
+        gwState,
+        dataset,
+        ctx,
+      });
+      if (!res) continue;
+      if (res.horizonRawGain <= 0.5 && res.gwRawGain <= 0.4 && gwState.bankTenths >= 0) {
+        continue;
+      }
+      singleEvaluated.push(res);
+    }
+  }
+  singleEvaluated.sort(
+    (a, b) =>
+      b.strategicScore - a.strategicScore ||
+      b.horizonXiNetGain - a.horizonXiNetGain
+  );
+
+  // 2. Evaluate smart 2-Move Combos (Funding Star + Enabler, Club Unlock, or Dual Upgrade)
+  // Never suggest -8 unless 2+ starters are 0.0 xP out/blank with dead bench cover
+  const brokenSquadPlayers = autoSellCandidates.filter(
+    (s) => s.isFlaggedOut || s.gwFixtures.length === 0 || s.gwXpts < 1.2
+  );
+  const playingBenchCount = gwState.bench.filter(
+    (b) => !b.isFlaggedOut && !b.isDoubtful && b.gwFixtures.length > 0 && b.gwXpts >= 2.2
+  ).length;
+  const urgentFireCount = Math.max(
+    0,
+    gwState.starters.filter(
+      (s) => s.isFlaggedOut || s.gwFixtures.length === 0 || s.gwXpts < 1.3
+    ).length - playingBenchCount
+  );
+
+  const allowTwoMoveSearch =
+    ctx.isChipUnlimited ||
+    ctx.ftRemaining >= 1 ||
+    urgentFireCount >= 2 ||
+    gwState.bankTenths < 0;
+
+  const twoMoveEvaluated: EvaluatedMoveBundle[] = [];
+  if (allowTwoMoveSearch && autoSellCandidates.length >= 2) {
+    // Rank top 9 sellable slots (prioritizing broken/tough-run/excess-cash slots)
+    const rankedOut = [...autoSellCandidates]
+      .sort((a, b) => {
+        const urgA =
+          (a.isFlaggedOut ? 6 : a.isDoubtful ? 3 : 0) +
+          (a.gwFixtures.length === 0 ? 5 : 0) +
+          Math.max(0, 4.5 - a.gwXpts) +
+          a.sellingPrice * 0.025;
+        const urgB =
+          (b.isFlaggedOut ? 6 : b.isDoubtful ? 3 : 0) +
+          (b.gwFixtures.length === 0 ? 5 : 0) +
+          Math.max(0, 4.5 - b.gwXpts) +
+          b.sellingPrice * 0.025;
+        return urgB - urgA;
+      })
+      .slice(0, 9);
+
+    for (let i = 0; i < rankedOut.length; i += 1) {
+      const outA = rankedOut[i]!;
+      const starsA = (upgradePoolByPos.get(outA.player.position.id) ?? []).slice(0, 8);
+
+      for (let j = i + 1; j < rankedOut.length; j += 1) {
+        const outB = rankedOut[j]!;
+        const combinedCap =
+          gwState.bankTenths + outA.sellingPrice + outB.sellingPrice;
+        if (combinedCap < 76) continue;
+
+        const poolBCombined = [
+          ...(upgradePoolByPos.get(outB.player.position.id) ?? []).slice(0, 8),
+          ...(enablerPoolByPos.get(outB.player.position.id) ?? []).slice(0, 6),
+        ];
+        const uniquePoolB = Array.from(
+          new Map(poolBCombined.map((p) => [p.id, p])).values()
+        );
+
+        const canPairClubs = (inTeam1: number, inTeam2: number): boolean => {
+          const outT1 = outA.player.team.id;
+          const outT2 = outB.player.team.id;
+          const countAfter1 =
+            (ctx.preClubCounts.get(inTeam1) ?? 0) -
+            (outT1 === inTeam1 ? 1 : 0) -
+            (outT2 === inTeam1 ? 1 : 0) +
+            1 +
+            (inTeam2 === inTeam1 ? 1 : 0);
+          if (countAfter1 > FPL_MAX_PER_CLUB) return false;
+          const countAfter2 =
+            (ctx.preClubCounts.get(inTeam2) ?? 0) -
+            (outT1 === inTeam2 ? 1 : 0) -
+            (outT2 === inTeam2 ? 1 : 0) +
+            1 +
+            (inTeam1 === inTeam2 ? 1 : 0);
+          return countAfter2 <= FPL_MAX_PER_CLUB;
+        };
+
+        // Direction 1: Star in slot A + Best fitting partner/enabler in slot B
+        for (const inA of starsA) {
+          if (inA.nowCost > combinedCap - 38) continue;
+          const remBudget = combinedCap - inA.nowCost;
+          const bestB = uniquePoolB.find(
+            (candB) =>
+              candB.id !== inA.id &&
+              candB.nowCost <= remBudget &&
+              canPairClubs(inA.team.id, candB.team.id)
+          );
+          if (!bestB) continue;
+
+          const bundle = evaluateCandidateMoveSet({
+            rawPairs: [
+              { outNode: outA, inPlayer: inA },
+              { outNode: outB, inPlayer: bestB },
+            ],
+            gwState,
+            dataset,
+            ctx,
+          });
+          if (!bundle) continue;
+          if (bundle.extraHitCost >= 8 && urgentFireCount < 2 && gwState.bankTenths >= 0) {
+            continue;
+          }
+          if (
+            bundle.extraHitCost === 4 &&
+            bundle.horizonXiNetGain < 1.8 &&
+            urgentFireCount < 2 &&
+            gwState.bankTenths >= 0
+          ) {
+            continue;
+          }
+          if (bundle.horizonRawGain <= 1.2 && gwState.bankTenths >= 0) continue;
+          twoMoveEvaluated.push(bundle);
+        }
+
+        // Direction 2: Star in slot B + Best fitting partner/enabler in slot A
+        const starsB = (upgradePoolByPos.get(outB.player.position.id) ?? []).slice(0, 6);
+        const poolACombined = [
+          ...(upgradePoolByPos.get(outA.player.position.id) ?? []).slice(0, 6),
+          ...(enablerPoolByPos.get(outA.player.position.id) ?? []).slice(0, 6),
+        ];
+        const uniquePoolA = Array.from(
+          new Map(poolACombined.map((p) => [p.id, p])).values()
+        );
+
+        for (const inB of starsB) {
+          if (inB.nowCost > combinedCap - 38) continue;
+          const remBudget = combinedCap - inB.nowCost;
+          const bestA = uniquePoolA.find(
+            (candA) =>
+              candA.id !== inB.id &&
+              candA.nowCost <= remBudget &&
+              canPairClubs(candA.team.id, inB.team.id)
+          );
+          if (!bestA) continue;
+
+          const bundle = evaluateCandidateMoveSet({
+            rawPairs: [
+              { outNode: outA, inPlayer: bestA },
+              { outNode: outB, inPlayer: inB },
+            ],
+            gwState,
+            dataset,
+            ctx,
+          });
+          if (!bundle) continue;
+          if (bundle.extraHitCost >= 8 && urgentFireCount < 2 && gwState.bankTenths >= 0) {
+            continue;
+          }
+          if (
+            bundle.extraHitCost === 4 &&
+            bundle.horizonXiNetGain < 1.8 &&
+            urgentFireCount < 2 &&
+            gwState.bankTenths >= 0
+          ) {
+            continue;
+          }
+          if (bundle.horizonRawGain <= 1.2 && gwState.bankTenths >= 0) continue;
+          twoMoveEvaluated.push(bundle);
+        }
+      }
+    }
+  }
+
+  // Deduplicate 2-move bundles by unordered incoming+outgoing signature
+  const seenComboKeys = new Set<string>();
+  const uniqueTwoMove: EvaluatedMoveBundle[] = [];
+  twoMoveEvaluated.sort(
+    (a, b) =>
+      b.strategicScore - a.strategicScore ||
+      b.horizonXiNetGain - a.horizonXiNetGain
+  );
+  for (const b of twoMoveEvaluated) {
+    const key = [
+      ...b.legs.map((l) => `o${l.outPlayer.player.id}`).sort(),
+      ...b.legs.map((l) => `i${l.inPlayer.id}`).sort(),
+    ].join(":");
+    if (seenComboKeys.has(key)) continue;
+    seenComboKeys.add(key);
+    uniqueTwoMove.push(b);
+    if (uniqueTwoMove.length >= 16) break;
+  }
+
+  // 3. Select Top 2 Distinct Plans (`Plan A` & `Plan B`) — NEVER bypass hit or gain gates!
+  const isPlanJustified = (bundle: EvaluatedMoveBundle): boolean => {
+    if (gwState.bankTenths < 0) return true;
+    if (bundle.extraHitCost === 0) {
+      return bundle.horizonXiNetGain >= 0.8 && bundle.strategicScore >= 0.4;
+    }
+    if (bundle.extraHitCost === 4) {
+      return (
+        bundle.horizonXiNetGain >= 2.2 &&
+        (bundle.gwRawGain >= 2.5 || urgentFireCount >= 1)
+      );
+    }
+    return urgentFireCount >= 2 && bundle.horizonXiNetGain >= 2.0;
+  };
+
+  const validCandidates = [
+    ...singleEvaluated.slice(0, 10),
+    ...uniqueTwoMove.slice(0, 10),
+  ]
+    .filter(isPlanJustified)
+    .sort((a, b) => {
+      const hitPrefA = a.strategicScore - (a.extraHitCost > 0 ? 0.45 : 0);
+      const hitPrefB = b.strategicScore - (b.extraHitCost > 0 ? 0.45 : 0);
+      return hitPrefB - hitPrefA;
+    });
+
+  const toComboPlan = (
+    bundle: EvaluatedMoveBundle,
+    idx: number,
+    primaryBundle: EvaluatedMoveBundle | null
+  ): DoctorComboPlan => {
+    const hasFundingLeg = bundle.legs.some(
+      (l) => l.reasonKind === "funding_enabler" || l.reasonKind === "club_slot_unlock"
+    );
+    let planKind: DoctorComboPlanKind = "primary_optimal";
+    if (idx > 0) {
+      if (hasFundingLeg && bundle.movesCount >= 2) {
+        planKind = "funding_combo";
+      } else if (
+        bundle.movesCount === 1 &&
+        primaryBundle &&
+        primaryBundle.movesCount >= 2 &&
+        ctx.ftRemaining >= 2
+      ) {
+        planKind = "save_ft_single";
+      } else {
+        planKind = "tactical_alt";
+      }
+    } else if (hasFundingLeg && bundle.movesCount >= 2) {
+      planKind = "funding_combo";
+    }
+
+    return {
+      id: `plan-${idx + 1}-${bundle.legs.map((l) => `${l.outPlayer.player.id}-${l.inPlayer.id}`).join("_")}`,
+      planKind,
+      legs: bundle.legs,
+      movesCount: bundle.movesCount,
+      extraHitCost: bundle.extraHitCost,
+      bankAfterTenths: bundle.bankAfterTenths,
+      gwXiNetGain: bundle.gwXiNetGain,
+      horizonXiNetGain: bundle.horizonXiNetGain,
+      horizonGwsCount: bundle.horizonGwsCount,
+      freeTransfersNextGw: bundle.freeTransfersNextGw,
+    };
+  };
+
+  const comboPlans: DoctorComboPlan[] = [];
+  const planA = validCandidates[0] ?? null;
+  if (planA) {
+    comboPlans.push(toComboPlan(planA, 0, null));
+
+    const planAInIds = new Set(planA.legs.map((l) => l.inPlayer.id));
+    const planB = validCandidates.find((cand) => {
+      if (cand === planA) return false;
+      const candInIds = cand.legs.map((l) => l.inPlayer.id);
+      const overlapCount = candInIds.filter((id) => planAInIds.has(id)).length;
+      if (cand.movesCount === planA.movesCount) {
+        return overlapCount === 0;
+      }
+      return true;
+    });
+
+    if (planB) {
+      comboPlans.push(toComboPlan(planB, 1, planA));
+    }
+  }
+
+  // 4. Determine Doctor's Strategic GW Verdict
+  const crisisStarters = gwState.starters.filter(
+    (s) =>
+      s.isFlaggedOut ||
+      s.isDoubtful ||
+      s.gwFixtures.length === 0 ||
+      s.gwXpts < 1.5
+  ).length;
+  const totalCrisisCount = Math.max(crisisStarters, brokenSquadPlayers.length);
+  const wcAvailable = gwState.chips.wildcard.status === "available";
+  const fhAvailable = gwState.chips.freehit.status === "available";
+  const recommendedChipCode: FplChipCode | null =
+    totalCrisisCount >= 4 && (wcAvailable || fhAvailable)
+      ? wcAvailable
+        ? "wildcard"
+        : "freehit"
+      : null;
+
+  let verdictKind: DoctorVerdictKind = "use_ft";
+  if (ctx.isChipUnlimited) {
+    verdictKind = "chip_active";
+  } else if (recommendedChipCode !== null && urgentFireCount >= 3) {
+    verdictKind = "crisis_chip";
+  } else if (
+    !ctx.isChipUnlimited &&
+    ctx.ftRemaining >= FPL_MAX_FREE_TRANSFERS
+  ) {
+    verdictKind = "max_ft_use";
+  } else if (!ctx.isChipUnlimited && ctx.ftRemaining === 0) {
+    const topHitPlan = comboPlans.find((p) => p.extraHitCost > 0);
+    if (
+      topHitPlan &&
+      topHitPlan.extraHitCost <= 4 &&
+      topHitPlan.horizonXiNetGain >= 2.2 &&
+      (topHitPlan.gwXiNetGain >= -1.4 || urgentFireCount >= 1)
+    ) {
+      verdictKind = "take_hit";
+    } else {
+      verdictKind = "avoid_hit";
+    }
+  } else {
+    // User has >= 1 Free Transfer remaining (and < 5 FT)
+    const topFreePlan = comboPlans.find((p) => p.extraHitCost === 0);
+    const topHitCombo = comboPlans[0]?.extraHitCost === 4 ? comboPlans[0] : null;
+    if (
+      topHitCombo &&
+      topHitCombo.horizonXiNetGain >= 2.6 &&
+      (!topFreePlan ||
+        topHitCombo.horizonXiNetGain - topFreePlan.horizonXiNetGain >= 1.8)
+    ) {
+      verdictKind = "take_hit";
+    } else if (
+      urgentFireCount === 0 &&
+      gwState.bankTenths >= 0 &&
+      (!topFreePlan ||
+        (topFreePlan.gwXiNetGain < 1.45 && topFreePlan.horizonXiNetGain < 3.1))
+    ) {
+      verdictKind = "roll_ft";
+    } else {
+      verdictKind = "use_ft";
+    }
+  }
+
+  // 5. Hold / Patience Shield & Non-Contradictory Captaincy Advice
+  const planASoldIds = new Set(
+    (comboPlans[0]?.legs ?? []).map((l) => l.outPlayer.player.id)
+  );
+  const captaincy = computeCaptaincyAdvice(
+    gwState,
+    dataset.clubHealthByTeamId,
+    planASoldIds
+  );
+  const holdShieldTip = computeHoldShieldTip(gwState, dataset, planASoldIds);
+
+  // 6. Single-Position Alternatives (up to 4 unique justified incoming targets)
+  const usedSinglePairs = new Set(
+    comboPlans
+      .filter((p) => p.movesCount === 1)
+      .map((p) => `${p.legs[0]!.outPlayer.player.id}-${p.legs[0]!.inPlayer.id}`)
+  );
+  const usedAltInIds = new Set<number>();
+  const singleAlternatives: DoctorTransferLeg[] = [];
+  for (const sBundle of singleEvaluated) {
+    if (!isPlanJustified(sBundle)) continue;
+    const leg = sBundle.legs[0]!;
+    const pairKey = `${leg.outPlayer.player.id}-${leg.inPlayer.id}`;
+    if (usedSinglePairs.has(pairKey) || usedAltInIds.has(leg.inPlayer.id)) {
+      continue;
+    }
+    usedAltInIds.add(leg.inPlayer.id);
+    singleAlternatives.push(leg);
+    if (singleAlternatives.length >= 4) break;
+  }
+
+  return {
+    verdictKind,
+    ftRemaining: ctx.isChipUnlimited
+      ? gwState.freeTransfersAvailable
+      : ctx.ftRemaining,
+    nextGwFtIfRoll,
+    recommendedChipCode,
+    crisisCount: totalCrisisCount,
+    horizonGwsCount: ctx.horizonGwsCount,
+    benchCoverTip,
+    holdShieldTip,
+    captaincy,
+    comboPlans,
+    singleAlternatives,
+    popularTargets,
+  };
+}
+
+/**
+ * Target Player Route Solver ("إزاي أجيب اللاعب X؟"):
+ * Finds the best 1-move direct, 2-move funding / club-slot-unlock / keep-stars,
+ * or 3-move deep routes to bring `targetPlayerId` into `gwState.squad`.
+ */
+export function solveTargetPlayerRoutes({
+  targetPlayerId,
+  gwState,
+  dataset,
+  isFreeSetupGw = false,
+}: {
+  targetPlayerId: number;
+  gwState: ResolvedPlannerGwState;
+  dataset: PlannerDataset;
+  isFreeSetupGw?: boolean;
+}): DoctorTargetSolverResult | null {
+  const targetPlayer = dataset.players.find((p) => p.id === targetPlayerId);
+  if (!targetPlayer) return null;
+
+  const gw = gwState.gameweekId;
+  const ctx = buildSquadEvaluatorContext(gwState, dataset, isFreeSetupGw);
+  const targetGwXpts = getPlayerGwXpts(targetPlayer, gw);
+  const targetHorizonXpts = getPlayerHorizonXpts(
+    targetPlayer,
+    gw,
+    ctx.horizonGwsCount
+  );
+  const targetHorizonSlots = getClubGwSlotsRange(
+    dataset.teamFixtures,
+    targetPlayer.team.id,
+    gw,
+    ctx.horizonGwsCount
+  );
+
+  const squadIds = new Set(gwState.squad.map((s) => s.player.id));
+  const alreadyOwned = squadIds.has(targetPlayer.id);
+  const isTargetFlagged =
+    isPlayerOut(targetPlayer) || isPlayerDoubtful(targetPlayer);
+  const isTargetBlankGw =
+    (dataset.teamFixtures[targetPlayer.team.id]?.[gw] ?? []).length === 0;
+
+  if (alreadyOwned || !gwState.isCompleteSquad) {
+    return {
+      targetPlayer,
+      targetGwXpts,
+      targetHorizonXpts,
+      targetHorizonSlots,
+      alreadyOwned,
+      isTargetFlagged,
+      isTargetBlankGw,
+      clubCapBlockedDirect: false,
+      minDirectDeficitTenths: 0,
+      routes: [],
+    };
+  }
+
+  const samePosSquad = gwState.squad.filter(
+    (s) => s.player.position.id === targetPlayer.position.id
+  );
+  const preTargetClubCount = ctx.preClubCounts.get(targetPlayer.team.id) ?? 0;
+  const hasSamePosTeammate = samePosSquad.some(
+    (s) => s.player.team.id === targetPlayer.team.id
+  );
+  const clubCapBlockedDirect =
+    preTargetClubCount >= FPL_MAX_PER_CLUB && !hasSamePosTeammate;
+
+  const maxDirectSell = samePosSquad.reduce((maxVal, s) => {
+    const clubAfter =
+      preTargetClubCount - (s.player.team.id === targetPlayer.team.id ? 1 : 0);
+    if (clubAfter >= FPL_MAX_PER_CLUB) return maxVal;
+    return Math.max(maxVal, s.sellingPrice);
+  }, 0);
+  const minDirectDeficitTenths = clubCapBlockedDirect
+    ? Math.max(
+        0,
+        targetPlayer.nowCost -
+          (gwState.bankTenths +
+            Math.max(0, ...samePosSquad.map((s) => s.sellingPrice)))
+      )
+    : Math.max(0, targetPlayer.nowCost - (gwState.bankTenths + maxDirectSell));
+
+  const classifyTiming = (bundle: EvaluatedMoveBundle): DoctorRouteTimingKind => {
+    if (bundle.extraHitCost === 0) return "execute_free_now";
+    if (bundle.extraHitCost === 4) {
+      if (bundle.horizonXiNetGain >= 1.8 && bundle.gwXiNetGain >= -1.6) {
+        return "hit_worth_it_now";
+      }
+      if (ctx.ftRemaining >= 1 && gw < FPL_FINAL_GW) {
+        return "roll_for_next_gw";
+      }
+    }
+    return "multi_gw_or_wc";
+  };
+
+  // 1. Direct 1-Move Routes
+  const directCandidates: Array<{
+    bundle: EvaluatedMoveBundle;
+    kind: DoctorTargetRouteKind;
+  }> = [];
+  for (const outSame of samePosSquad) {
+    const bundle = evaluateCandidateMoveSet({
+      rawPairs: [{ outNode: outSame, inPlayer: targetPlayer }],
+      gwState,
+      dataset,
+      ctx,
+      allowTargetOverrideId: targetPlayer.id,
+    });
+    if (bundle) {
+      directCandidates.push({ bundle, kind: "direct_1" });
+    }
+  }
+  directCandidates.sort(
+    (a, b) => b.bundle.strategicScore - a.bundle.strategicScore
+  );
+
+  // 2. 2-Move Unlock Routes (Funding, 3/3 Club-Slot Unlocker, or Keep-Stars Pairing)
+  const { upgradePoolByPos, enablerPoolByPos } = buildDoctorCandidatePools(
+    dataset,
+    squadIds,
+    gw,
+    ctx.isFreeHit
+  );
+
+  const cheapestPlayingByPos = new Map<number, PlannerPlayer[]>();
+  for (const pos of [1, 2, 3, 4]) {
+    const cheapList = dataset.players
+      .filter(
+        (p) =>
+          p.position.id === pos &&
+          !squadIds.has(p.id) &&
+          p.id !== targetPlayer.id &&
+          !isPlayerOut(p)
+      )
+      .sort(
+        (a, b) =>
+          a.nowCost - b.nowCost ||
+          getPlayerGwXpts(b, gw) - getPlayerGwXpts(a, gw)
+      )
+      .slice(0, 10);
+    cheapestPlayingByPos.set(pos, cheapList);
+  }
+
+  const directSoldStarOnly =
+    directCandidates.length > 0 &&
+    directCandidates.every(
+      (c) =>
+        c.bundle.orderedPairs[0]!.outNode.nowCost >= 86 ||
+        c.bundle.orderedPairs[0]!.outNode.gwXpts >= 5.3
+    );
+
+  const twoMoveCandidates: Array<{
+    bundle: EvaluatedMoveBundle;
+    kind: DoctorTargetRouteKind;
+  }> = [];
+
+  for (const outSame of samePosSquad) {
+    for (const outOther of gwState.squad) {
+      if (outOther.player.id === outSame.player.id) continue;
+      const availForPartner =
+        gwState.bankTenths +
+        outSame.sellingPrice +
+        outOther.sellingPrice -
+        targetPlayer.nowCost;
+      if (availForPartner < 38) continue;
+
+      const partnerPoolRaw = [
+        ...(upgradePoolByPos.get(outOther.player.position.id) ?? []).slice(0, 10),
+        ...(enablerPoolByPos.get(outOther.player.position.id) ?? []),
+        ...(cheapestPlayingByPos.get(outOther.player.position.id) ?? []),
+      ];
+      const outSameClub = outSame.player.team.id;
+      const outOtherClub = outOther.player.team.id;
+      const targetClubAfterOut =
+        (ctx.preClubCounts.get(targetPlayer.team.id) ?? 0) -
+        (outSameClub === targetPlayer.team.id ? 1 : 0) -
+        (outOtherClub === targetPlayer.team.id ? 1 : 0) +
+        1;
+      if (targetClubAfterOut > FPL_MAX_PER_CLUB) continue;
+
+      const partnerPool = Array.from(
+        new Map(partnerPoolRaw.map((p) => [p.id, p])).values()
+      ).filter((p) => {
+        if (p.id === targetPlayer.id || p.nowCost > availForPartner) {
+          return false;
+        }
+        const partnerClubAfter =
+          (ctx.preClubCounts.get(p.team.id) ?? 0) -
+          (outSameClub === p.team.id ? 1 : 0) -
+          (outOtherClub === p.team.id ? 1 : 0) +
+          (targetPlayer.team.id === p.team.id ? 1 : 0) +
+          1;
+        return partnerClubAfter <= FPL_MAX_PER_CLUB;
+      });
+
+      // Evaluate top 2 highest-value affordable partners for this `(outSame, outOther)` pair
+      const topPartners = partnerPool
+        .sort(
+          (a, b) =>
+            getPlayerGwXpts(b, gw) +
+            getPlayerHorizonXpts(b, gw, ctx.horizonGwsCount) -
+            (getPlayerGwXpts(a, gw) +
+              getPlayerHorizonXpts(a, gw, ctx.horizonGwsCount))
+        )
+        .slice(0, 2);
+
+      for (const partner of topPartners) {
+        const bundle = evaluateCandidateMoveSet({
+          rawPairs: [
+            { outNode: outSame, inPlayer: targetPlayer },
+            { outNode: outOther, inPlayer: partner },
+          ],
+          gwState,
+          dataset,
+          ctx,
+          allowTargetOverrideId: targetPlayer.id,
+        });
+        if (!bundle) continue;
+
+        const kind: DoctorTargetRouteKind =
+          clubCapBlockedDirect &&
+          outOther.player.team.id === targetPlayer.team.id
+            ? "club_unlock_2"
+            : directSoldStarOnly &&
+                outSame.nowCost < 82 &&
+                outSame.gwXpts < 5.1
+              ? "keep_stars_2"
+              : "funding_2";
+
+        twoMoveCandidates.push({ bundle, kind });
+      }
+    }
+  }
+  twoMoveCandidates.sort(
+    (a, b) => b.bundle.strategicScore - a.bundle.strategicScore
+  );
+
+  // Assemble up to Top 2 distinct routes
+  const selected: Array<{
+    bundle: EvaluatedMoveBundle;
+    kind: DoctorTargetRouteKind;
+  }> = [];
+
+  if (directCandidates.length > 0) {
+    selected.push(directCandidates[0]!);
+    // Second route: either a "Keep Your Star" 2-move pairing or an alternative 1-move out slot
+    const keepStarAlt = twoMoveCandidates.find(
+      (c) =>
+        c.kind === "keep_stars_2" &&
+        c.bundle.orderedPairs.every(
+          (p) =>
+            p.outNode.player.id !==
+            directCandidates[0]!.bundle.orderedPairs[0]!.outNode.player.id
+        )
+    );
+    if (keepStarAlt) {
+      selected.push(keepStarAlt);
+    } else if (directCandidates[1]) {
+      selected.push(directCandidates[1]);
+    } else if (twoMoveCandidates[0]) {
+      selected.push(twoMoveCandidates[0]);
+    }
+  } else if (twoMoveCandidates.length > 0) {
+    selected.push(twoMoveCandidates[0]!);
+    const firstSoldKey = twoMoveCandidates[0]!.bundle.legs
+      .map((l) => l.outPlayer.player.id)
+      .sort()
+      .join("-");
+    const secondTwo = twoMoveCandidates.find((c) => {
+      const k = c.bundle.legs
+        .map((l) => l.outPlayer.player.id)
+        .sort()
+        .join("-");
+      return k !== firstSoldKey;
+    });
+    if (secondTwo) {
+      selected.push(secondTwo);
+    }
+  } else {
+    // 3-Move Deep Fallback for ultra-expensive targets (e.g. £15m+ with £0.0m bank & cheap forwards)
+    const bestSameOut = [...samePosSquad].sort(
+      (a, b) => b.sellingPrice - a.sellingPrice
+    )[0];
+    if (bestSameOut) {
+      const otherSquad = gwState.squad
+        .filter((s) => s.player.id !== bestSameOut.player.id)
+        .sort((a, b) => b.sellingPrice - a.sellingPrice)
+        .slice(0, 6);
+
+      let bestDeep: EvaluatedMoveBundle | null = null;
+      for (let i = 0; i < otherSquad.length; i += 1) {
+        for (let j = i + 1; j < otherSquad.length; j += 1) {
+          const o1 = otherSquad[i]!;
+          const o2 = otherSquad[j]!;
+          const rem =
+            gwState.bankTenths +
+            bestSameOut.sellingPrice +
+            o1.sellingPrice +
+            o2.sellingPrice -
+            targetPlayer.nowCost;
+          if (rem < 76) continue;
+          const p1Pool = cheapestPlayingByPos.get(o1.player.position.id) ?? [];
+          const p2Pool = cheapestPlayingByPos.get(o2.player.position.id) ?? [];
+          const p1 = p1Pool.find((c) => c.nowCost <= rem - 38);
+          if (!p1) continue;
+          const p2 = p2Pool.find(
+            (c) => c.id !== p1.id && c.nowCost <= rem - p1.nowCost
+          );
+          if (!p2) continue;
+
+          const bundle = evaluateCandidateMoveSet({
+            rawPairs: [
+              { outNode: bestSameOut, inPlayer: targetPlayer },
+              { outNode: o1, inPlayer: p1 },
+              { outNode: o2, inPlayer: p2 },
+            ],
+            gwState,
+            dataset,
+            ctx,
+            allowTargetOverrideId: targetPlayer.id,
+          });
+          if (
+            bundle &&
+            (!bestDeep || bundle.strategicScore > bestDeep.strategicScore)
+          ) {
+            bestDeep = bundle;
+          }
+        }
+      }
+      if (bestDeep) {
+        selected.push({ bundle: bestDeep, kind: "deep_3" });
+      }
+    }
+  }
+
+  const routes: DoctorTargetRoute[] = selected.map(({ bundle, kind }, idx) => ({
+    id: `route-${idx + 1}-${targetPlayer.id}-${bundle.legs.map((l) => l.outPlayer.player.id).join("_")}`,
+    routeKind: kind,
+    legs: bundle.legs,
+    movesCount: bundle.movesCount,
+    extraHitCost: bundle.extraHitCost,
+    bankAfterTenths: bundle.bankAfterTenths,
+    gwXiNetGain: bundle.gwXiNetGain,
+    horizonXiNetGain: bundle.horizonXiNetGain,
+    horizonGwsCount: bundle.horizonGwsCount,
+    timingKind: classifyTiming(bundle),
+  }));
+
+  return {
+    targetPlayer,
+    targetGwXpts,
+    targetHorizonXpts,
+    targetHorizonSlots,
+    alreadyOwned,
+    isTargetFlagged,
+    isTargetBlankGw,
+    clubCapBlockedDirect,
+    minDirectDeficitTenths,
+    routes,
+  };
 }
 
 type ScoredChipCandidate = ChipTipItem & {

@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import {
   ArrowLeftRight,
-  ArrowRight,
   Check,
   ChevronDown,
   Minus,
@@ -14,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
+import { DoctorSuggestPanel } from "@/components/planner/doctor-suggest-panel";
 import { PlayerImage } from "@/components/player-image";
 import { PlayerBadges } from "@/components/players/player-badges";
 import { PositionBadge } from "@/components/players/position-badge";
@@ -26,10 +26,11 @@ import {
   getPlayerHorizonXpts,
 } from "@/lib/planner-engine";
 import type {
+  DoctorSuggestReport,
   PlannerDataset,
   PlannerPlayer,
+  PlannerTransferMove,
   ResolvedPlannerGwState,
-  SmartTransferSuggestion,
 } from "@/lib/planner-types";
 import { FPL_MAX_PER_CLUB, type FplPositionId } from "@/lib/fpl-rules";
 import {
@@ -140,28 +141,36 @@ export function PlannerMarketDock({
   locale,
   dataset,
   gwState,
-  smartSuggestions,
+  doctorReport,
+  isFreeSetupGw,
   activeTab,
   onTabChange,
   replacingPlayerId,
   addingPosId,
   onCancelContext,
   onExecuteSwap,
+  onExecuteComboMoves,
   onExecuteAddEmpty,
+  onSwapStarterBench,
+  onMakeCaptain,
   onOpenPlayerDossier,
   inModal = false,
 }: {
   locale: Locale;
   dataset: PlannerDataset;
   gwState: ResolvedPlannerGwState;
-  smartSuggestions: ReadonlyArray<SmartTransferSuggestion>;
+  doctorReport: DoctorSuggestReport;
+  isFreeSetupGw: boolean;
   activeTab: MarketTab;
   onTabChange: (tab: MarketTab) => void;
   replacingPlayerId: number | null;
   addingPosId: FplPositionId | null;
   onCancelContext: () => void;
   onExecuteSwap: (outId: number, inId: number) => void;
+  onExecuteComboMoves: (moves: ReadonlyArray<PlannerTransferMove>) => void;
   onExecuteAddEmpty: (inId: number) => void;
+  onSwapStarterBench: (starterId: number, benchId: number) => boolean;
+  onMakeCaptain: (playerId: number) => void;
   onOpenPlayerDossier: (playerId: number) => void;
   inModal?: boolean;
 }) {
@@ -408,7 +417,7 @@ export function PlannerMarketDock({
           : "planner-hud-shell rounded-2xl lg:max-h-[var(--planner-market-h)]"
       )}
     >
-      {/* Desktop 2-Mode Header (`Players` | `Smart Transfers`); Hidden in Mobile Dedicated Sheets */}
+      {/* Desktop 2-Mode Header (`Players` | `Doctor Suggest`); Hidden in Mobile Dedicated Sheets */}
       {!inModal || hasContextBanner ? (
         <div className="shrink-0 border-b border-border bg-slate-50/90 p-2.5">
           {!inModal ? (
@@ -428,13 +437,22 @@ export function PlannerMarketDock({
                     onTabChange(tab.id);
                   }}
                   className={cn(
-                    "min-h-9 cursor-pointer rounded-lg px-2 py-1 text-center text-xs font-extrabold transition-all",
+                    "inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-center text-xs font-extrabold transition-all",
                     activeTab === tab.id
                       ? "fdr-pill-active"
                       : "text-navy/75 hover:text-navy"
                   )}
                 >
-                  {tab.label}
+                  {tab.id === "smart" ? (
+                    <Sparkles
+                      aria-hidden="true"
+                      className={cn(
+                        "size-3.5 shrink-0",
+                        activeTab === "smart" ? "text-pitch" : "text-pitch-strong"
+                      )}
+                    />
+                  ) : null}
+                  <span className="truncate">{tab.label}</span>
                 </button>
               ))}
             </div>
@@ -1172,171 +1190,19 @@ export function PlannerMarketDock({
         </>
       ) : null}
 
-      {/* VIEW 2: UPGRADES (Clear Visual Reason: +xP Gain + Tactical Reason + In-Player Next 3 FDR + Remaining Bank) */}
+      {/* VIEW 2: DOCTOR SUGGEST (`اقتراحات الدكتور`) */}
       {activeTab === "smart" ? (
-        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
-          {smartSuggestions.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-slate-50 p-6 text-center text-xs font-semibold leading-relaxed text-muted-foreground">
-              {!gwState.isCompleteSquad
-                ? copy.smartEmptyIncomplete
-                : copy.smartEmpty}
-            </div>
-          ) : (
-            smartSuggestions.map((item) => {
-              const sign = item.net3GwGainAfterHit >= 0 ? "+" : "";
-              const reasonLabel =
-                item.reasonKind === "fix_injury"
-                  ? copy.reasons.fixInjury
-                  : item.reasonKind === "fix_non_playing"
-                    ? copy.reasons.fixNonPlaying
-                    : item.reasonKind === "fix_blank"
-                      ? copy.reasons.fixBlank
-                      : item.reasonKind === "fixture_swing"
-                        ? copy.reasons.fixtureSwing
-                        : copy.reasons.starterUpgrade;
-
-              return (
-                <div
-                  key={`${item.outPlayer.player.id}-${item.inPlayer.id}`}
-                  className="rounded-xl border border-border bg-slate-50/75 p-2.5 transition-colors hover:border-pitch-strong/40 sm:p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
-                      <span className="size-8 shrink-0 overflow-hidden rounded-lg border border-border bg-white opacity-80 sm:size-9">
-                        <PlayerImage
-                          code={item.outPlayer.player.code}
-                          alt=""
-                          size={110}
-                          className="player-avatar-face-zoom size-full object-cover object-top"
-                        />
-                      </span>
-                      <div className="min-w-0 flex-1 overflow-hidden">
-                        <span
-                          dir="ltr"
-                          className="block truncate font-sans text-xs font-bold text-muted-foreground line-through"
-                        >
-                          {item.outPlayer.player.webName}
-                        </span>
-                        <span
-                          dir="ltr"
-                          className="block truncate text-chip-gw font-semibold text-muted-foreground tabular-nums"
-                        >
-                          {format(dictionary.planner.hud.bankValue, {
-                            value: (item.outSellingPrice / 10).toFixed(1),
-                          })}
-                        </span>
-                      </div>
-
-                      <ArrowRight
-                        aria-hidden="true"
-                        className="size-3.5 shrink-0 text-pitch-strong rtl:rotate-180"
-                      />
-
-                      <span className="size-8 shrink-0 overflow-hidden rounded-lg border border-pitch-strong/40 bg-white sm:size-9">
-                        <PlayerImage
-                          code={item.inPlayer.code}
-                          alt=""
-                          size={110}
-                          className="player-avatar-face-zoom size-full object-cover object-top"
-                        />
-                      </span>
-                      <div className="min-w-0 flex-1 overflow-hidden">
-                        <span
-                          dir="ltr"
-                          className="block truncate font-sans text-xs font-extrabold text-navy"
-                        >
-                          {item.inPlayer.webName}
-                        </span>
-                        <span
-                          dir="ltr"
-                          className="flex items-center gap-1 text-chip-gw font-bold text-navy/80 tabular-nums"
-                        >
-                          <TeamBadge
-                            code={item.inPlayer.team.code}
-                            shortName={item.inPlayer.team.shortName}
-                            className="size-3 shrink-0"
-                          />
-                          {format(dictionary.planner.hud.bankValue, {
-                            value: (item.inCost / 10).toFixed(1),
-                          })}
-                        </span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onExecuteSwap(
-                          item.outPlayer.player.id,
-                          item.inPlayer.id
-                        )
-                      }
-                      className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-pitch px-2.5 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
-                    >
-                      <Sparkles aria-hidden="true" className="size-3" />
-                      <span>{copy.applyUpgrade}</span>
-                    </button>
-                  </div>
-
-                  {/* Visual "Why This Transfer?" Breakdown Row */}
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-border/60 pt-2 text-chip-gw font-bold tabular-nums">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={cn(
-                          "rounded-md px-1.5 py-0.5 font-extrabold",
-                          item.net3GwGainAfterHit >= 0
-                            ? "bg-pitch-soft text-pitch-strong"
-                            : "bg-gold-soft text-gold-strong"
-                        )}
-                      >
-                        {format(copy.net3GwBadge, {
-                          sign,
-                          pts: item.net3GwGainAfterHit.toFixed(1),
-                        })}
-                      </span>
-
-                      <span className="rounded-md bg-slate-200/75 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-bold text-navy">
-                        {reasonLabel}
-                      </span>
-
-                      <span className="text-[length:var(--text-gw-sub)] font-semibold text-muted-foreground">
-                        {format(copy.smartVsBadge, {
-                          inPts: item.inNext3Xpts.toFixed(1),
-                          outPts: item.outNext3Xpts.toFixed(1),
-                        })}
-                      </span>
-
-                      {/* Incoming Player's Next 3 FDR Run (Instant Visual Proof!) */}
-                      <span dir="ltr" className="inline-flex items-center gap-0.5">
-                        {item.inNext3Fixtures.slice(0, 3).map((fx) => {
-                          const venueLetter = fx.isHome ? homeCode : awayCode;
-                          return (
-                            <span
-                              key={fx.fixtureId}
-                              className={cn(
-                                "rounded-xs px-1 py-0.5 font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold whitespace-nowrap uppercase",
-                                FDR_PILL_CLASSES[fx.difficulty] ??
-                                  "bg-fdr-3 text-navy"
-                              )}
-                            >
-                              {fx.opponentShort.toUpperCase()} {venueLetter}
-                            </span>
-                          );
-                        })}
-                      </span>
-                    </div>
-
-                    <span className="ms-auto whitespace-nowrap text-muted-foreground">
-                      {format(copy.bankLeftShort, {
-                        value: (item.bankAfterTenths / 10).toFixed(1),
-                      })}
-                    </span>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
+        <DoctorSuggestPanel
+          locale={locale}
+          dataset={dataset}
+          gwState={gwState}
+          report={doctorReport}
+          isFreeSetupGw={isFreeSetupGw}
+          onExecuteComboMoves={onExecuteComboMoves}
+          onSwapStarterBench={onSwapStarterBench}
+          onMakeCaptain={onMakeCaptain}
+          onOpenPlayerDossier={onOpenPlayerDossier}
+        />
       ) : null}
     </div>
   );

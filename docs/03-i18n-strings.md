@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{first}`, `{fixture}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inPts}`, `{language}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextGw}`, `{now}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{picked}`, `{player}`, `{points}`, `{pos}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{score}`, `{season}`, `{second}`, `{sell}`, `{sign}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{first}`, `{fixture}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inPts}`, `{language}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{picked}`, `{player}`, `{points}`, `{pos}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{score}`, `{season}`, `{second}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -743,11 +743,11 @@ numeral systems inside one table destroys column scanning.
 | `planner.actions.savedBadge` | Saved | محفوظة |
 | `planner.actions.savingBadge` | Saving… | جارٍ الحفظ… |
 | `planner.actions.openMarketMobile` | Players | اللاعبون |
-| `planner.actions.smartUpgradesMobile` | Upgrades | تبديلات ذكية |
+| `planner.actions.smartUpgradesMobile` | Doctor Suggest | اقتراحات الدكتور |
 | `planner.actions.quickBestXi` | Best XI | أفضل 11 |
 | `planner.actions.quickChipRadar` | Chip Plan | مخطط الشيبس |
 | `planner.actions.quickPlayers` | Players | اللاعبون |
-| `planner.actions.quickUpgrades` | Upgrades | تبديلات ذكية |
+| `planner.actions.quickUpgrades` | Doctor Suggest | اقتراحات الدكتور |
 | `planner.actions.newPlanMenuAria` | New squad options | خيارات تشكيلة جديدة |
 | `planner.actions.createFromScratch` | Empty £100m Squad | تشكيلة فارغة (£100m) |
 | `planner.actions.startTemplateSquad` | Template Squad | تشكيلة Template جاهزة |
@@ -894,7 +894,7 @@ numeral systems inside one table destroys column scanning.
 | Key | English | العربية |
 |---|---|---|
 | `planner.market.tabPlayers` | Players | اللاعبون |
-| `planner.market.tabSmart` | Upgrades | تبديلات ذكية |
+| `planner.market.tabSmart` | Doctor Suggest | اقتراحات الدكتور |
 | `planner.market.tabHorizon` | My Schedule | جدول فريقي |
 | `planner.market.replacingBanner` | Out: {name} · Max £{budget}m | بديل {name} · متاح £{budget}m |
 | `planner.market.addingPosBanner` | Pick {pos} · £{budget}m left | اختر {pos} · متاح £{budget}m |
@@ -924,13 +924,20 @@ numeral systems inside one table destroys column scanning.
 | `planner.market.inSquadTag` | Picked | معاك |
 | `planner.market.buyAction` | Add | إضافة |
 | `planner.market.swapAction` | Swap | تبديل |
-| `planner.market.smartSubtitle` | Top direct upgrades within your available budget | أفضل تبديلات مباشرة تتفوّق بالنقاط المتوقعة ضمن ميزانيتك |
-| `planner.market.smartEmpty` | Your current squad is optimal within your available budget — no higher-xP single transfer found right now. | تشكيلتك الحالية مثالية ضمن الميزانية المتاحة — لا توجد تبديلات تتفوّق عليها حالياً. |
-| `planner.market.smartEmptyIncomplete` | Complete your 15-player squad first (or import your FPL team by ID) to unlock tailored transfer upgrades. | أكمل اختيار الـ 15 لاعباً أولاً (أو استورد فريقك بالـ ID) لنقترح لك أفضل التبديلات الذكية. |
+| `planner.market.smartSubtitle` | Multi-GW transfer combos, hit verdict, captaincy, and player route finder | أفضل توليفات التبديل، قرار السالب، الكابتن، وأفضل طريقة لضم أي لاعب |
+| `planner.market.smartEmpty` | Your squad is well-balanced across the upcoming horizon — rolling your Free Transfer is the smartest play. | تشكيلتك متوازنة جداً للجولات القادمة — ترحيل التبديل المجاني هو القرار الأذكى حالياً. |
+| `planner.market.smartEmptyIncomplete` | Complete your 15-player squad first (or import your FPL team by ID) to unlock Doctor Suggest. | أكمل اختيار الـ 15 لاعباً أولاً (أو استورد فريقك بالـ ID) لتفعيل اقتراحات الدكتور. |
 | `planner.market.applyUpgrade` | Swap | تبديل |
 | `planner.market.net3GwBadge` | {sign}{pts} xP (3 GWs) | {sign}{pts} xP (3 جولات) |
 | `planner.market.smartVsBadge` | {inPts} vs {outPts} xP | {inPts} مقابل {outPts} xP |
 | `planner.market.bankLeftShort` | Left: £{value}m | يتبقى: £{value}m |
+
+#### planner.doctorSuggest
+
+| Key | English | العربية |
+|---|---|---|
+| `planner.doctorSuggest.modeAdvice` | GW Strategy | خطة الجولة |
+| `planner.doctorSuggest.modeUnlock` | Get Player | ضم لاعب محدد |
 
 #### planner.drafts
 
@@ -1628,4 +1635,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1478 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1569 keys, generated from `src/i18n/dictionaries/en.ts`._

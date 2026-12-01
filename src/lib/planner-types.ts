@@ -38,6 +38,18 @@ export type PlannerGameweekDto = {
   isNext: boolean;
 };
 
+export type PlannerClubHealth = {
+  /** Current 1..20 Premier League table position derived from live finished fixtures. */
+  leagueRank: number;
+  played: number;
+  seasonPoints: number;
+  seasonPpg: number;
+  recent5Played: number;
+  recent5Points: number;
+  recent5Gf: number;
+  recent5Ga: number;
+};
+
 export type PlannerDataset = {
   players: PlannerPlayer[];
   teams: PlayerTeamRef[];
@@ -46,6 +58,8 @@ export type PlannerDataset = {
   teamFixtures: Record<number, Record<number, PlannerGwFixtureTile[]>>;
   /** Optimal single-GW Starting XI xPts benchmark per Gameweek (`0..100` Squad Rating). */
   optimalXiXptsByGw: Record<number, number>;
+  /** Live Premier League table standing & 5-match momentum profile keyed by `teamId`. */
+  clubHealthByTeamId?: Record<number, PlannerClubHealth>;
 };
 
 export type PlannerSquadMember = {
@@ -273,6 +287,10 @@ export type SmartUpgradeReasonKind =
   | "fix_injury"
   | "fix_non_playing"
   | "fix_blank"
+  | "captain_upgrade"
+  | "dgw_target"
+  | "funding_enabler"
+  | "club_slot_unlock"
   | "fixture_swing"
   | "starter_upgrade";
 
@@ -290,6 +308,145 @@ export type SmartTransferSuggestion = {
   inGwFixtures: PlannerGwFixtureTile[];
   inNext3Fixtures: PlannerGwFixtureTile[];
   reasonKind: SmartUpgradeReasonKind;
+};
+
+export type DoctorTransferLeg = {
+  outPlayer: ResolvedSquadPlayer;
+  inPlayer: PlannerPlayer;
+  outSellingPrice: number;
+  inCost: number;
+  priceDeltaTenths: number;
+  outGwXpts: number;
+  inGwXpts: number;
+  outHorizonXpts: number;
+  inHorizonXpts: number;
+  outHorizonSlots: PlannerNextGwSlot[];
+  inHorizonSlots: PlannerNextGwSlot[];
+  reasonKind: SmartUpgradeReasonKind;
+};
+
+export type DoctorComboPlanKind =
+  | "primary_optimal"
+  | "funding_combo"
+  | "save_ft_single"
+  | "tactical_alt";
+
+export type DoctorComboPlan = {
+  id: string;
+  planKind: DoctorComboPlanKind;
+  legs: DoctorTransferLeg[];
+  movesCount: number;
+  extraHitCost: number;
+  bankAfterTenths: number;
+  /** Immediate GW Best-XI net gain after extraHitCost (including captaincy & bench). */
+  gwXiNetGain: number;
+  /** Multi-GW Best-XI net gain after extraHitCost. */
+  horizonXiNetGain: number;
+  horizonGwsCount: number;
+  freeTransfersNextGw: number;
+};
+
+export type DoctorVerdictKind =
+  | "chip_active"
+  | "crisis_chip"
+  | "max_ft_use"
+  | "roll_ft"
+  | "use_ft"
+  | "take_hit"
+  | "avoid_hit";
+
+export type DoctorBenchCoverTip = {
+  starterOut: ResolvedSquadPlayer;
+  benchIn: ResolvedSquadPlayer;
+  gwGain: number;
+};
+
+export type DoctorHoldShieldTip = {
+  playerNode: ResolvedSquadPlayer;
+  lockedProfitTenths: number;
+  futureSlots: PlannerNextGwSlot[];
+  futureXpts: number;
+};
+
+export type DoctorCaptainReasonKind =
+  | "dgw_standout"
+  | "home_banker"
+  | "highest_xpts"
+  | "template_shield"
+  | "low_own_explosive"
+  | "set_piece_punt"
+  | "green_fixture_punt"
+  | "lowest_own_attacker";
+
+export type DoctorCaptainPick = {
+  mode: "normal" | "aggressive";
+  node: ResolvedSquadPlayer;
+  ownershipPct: number;
+  gwXpts: number;
+  captainTotalPts: number;
+  captainMultiplier: 2 | 3;
+  fixtures: PlannerGwFixtureTile[];
+  reasonKind: DoctorCaptainReasonKind;
+  isCurrentCaptain: boolean;
+};
+
+export type DoctorCaptaincyAdvice = {
+  normal: DoctorCaptainPick | null;
+  aggressive: DoctorCaptainPick | null;
+};
+
+export type DoctorRouteTimingKind =
+  | "execute_free_now"
+  | "hit_worth_it_now"
+  | "roll_for_next_gw"
+  | "multi_gw_or_wc";
+
+export type DoctorTargetRouteKind =
+  | "direct_1"
+  | "funding_2"
+  | "club_unlock_2"
+  | "keep_stars_2"
+  | "deep_3";
+
+export type DoctorTargetRoute = {
+  id: string;
+  routeKind: DoctorTargetRouteKind;
+  legs: DoctorTransferLeg[];
+  movesCount: number;
+  extraHitCost: number;
+  bankAfterTenths: number;
+  gwXiNetGain: number;
+  horizonXiNetGain: number;
+  horizonGwsCount: number;
+  timingKind: DoctorRouteTimingKind;
+};
+
+export type DoctorTargetSolverResult = {
+  targetPlayer: PlannerPlayer;
+  targetGwXpts: number;
+  targetHorizonXpts: number;
+  targetHorizonSlots: PlannerNextGwSlot[];
+  alreadyOwned: boolean;
+  isTargetFlagged: boolean;
+  isTargetBlankGw: boolean;
+  clubCapBlockedDirect: boolean;
+  minDirectDeficitTenths: number;
+  routes: DoctorTargetRoute[];
+};
+
+export type DoctorSuggestReport = {
+  verdictKind: DoctorVerdictKind;
+  ftRemaining: number;
+  nextGwFtIfRoll: number;
+  recommendedChipCode: FplChipCode | null;
+  crisisCount: number;
+  horizonGwsCount: number;
+  benchCoverTip: DoctorBenchCoverTip | null;
+  holdShieldTip: DoctorHoldShieldTip | null;
+  captaincy: DoctorCaptaincyAdvice;
+  comboPlans: DoctorComboPlan[];
+  singleAlternatives: DoctorTransferLeg[];
+  popularTargets: PlannerPlayer[];
 };
 
 export type ChipTipItem = {

@@ -56,12 +56,12 @@ import {
   buildDefaultStarterDraft,
   buildEmptyScratchDraft,
   computeChipWindowRadar,
+  computeDoctorSuggest,
   emptySlotPosFromToken,
   isEmptySlotToken,
   optimizeLineupForSquad,
   parsePlannerDraftPayload,
   simulatePlannerHorizon,
-  suggestSmartTransfers,
   swapOutfieldBenchOrder,
   swapStarterAndBenchInLineup,
 } from "@/lib/planner-engine";
@@ -340,15 +340,17 @@ export function PlannerHub({
     [horizonMap, effectiveGw, dataset.optimalXiXptsByGw, dataset.teamFixtures]
   );
 
-  const smartSuggestions = useMemo(
+  const isFreeSetupGw =
+    payload.origin === "scratch" && effectiveGw === payload.baseGw;
+
+  const doctorReport = useMemo(
     () =>
-      suggestSmartTransfers({
+      computeDoctorSuggest({
         gwState,
         dataset,
-        focusPlayerId: replacingPlayerId,
-        limit: 6,
+        isFreeSetupGw,
       }),
-    [gwState, dataset, replacingPlayerId]
+    [gwState, dataset, isFreeSetupGw]
   );
 
   const localizedDrafts = useMemo(() => {
@@ -1094,6 +1096,75 @@ export function PlannerHub({
     setMobileMarketOpen(false);
   };
 
+  const handleExecuteComboMoves = (
+    moves: ReadonlyArray<PlannerTransferMove>
+  ) => {
+    const validMoves = moves.filter(
+      (m) => m.outId > 0 && m.inId > 0 && m.outId !== m.inId
+    );
+    if (validMoves.length === 0) return;
+
+    // Build post-combo 15-member squad to auto-optimize formation & captaincy
+    const replacementMap = new Map(validMoves.map((m) => [m.outId, m.inId]));
+    const postMembers = gwState.squad.map((s) => {
+      const repId = replacementMap.get(s.player.id);
+      if (!repId) {
+        return { id: s.player.id, purchasePrice: s.purchasePrice };
+      }
+      const inP = playerMap.get(repId);
+      return { id: repId, purchasePrice: inP?.nowCost ?? s.nowCost };
+    });
+    const optimizedLineup = optimizeLineupForSquad(
+      postMembers,
+      playerMap,
+      effectiveGw,
+      dataset.teamFixtures
+    );
+
+    if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
+      let nextInitialSquad = [...payload.initialSquad];
+      let nextBank = payload.bankOverride ?? payload.initialBank;
+      for (const mv of validMoves) {
+        const inP = playerMap.get(mv.inId);
+        const outM = nextInitialSquad.find((m) => m.id === mv.outId);
+        if (!inP || !outM) continue;
+        nextBank += outM.purchasePrice - inP.nowCost;
+        nextInitialSquad = nextInitialSquad.map((m) =>
+          m.id === mv.outId ? { id: mv.inId, purchasePrice: inP.nowCost } : m
+        );
+      }
+      commitPayload({
+        ...payload,
+        initialSquad: nextInitialSquad,
+        initialBank: nextBank,
+        bankOverride: null,
+        initialLineup: optimizedLineup,
+      });
+      setReplacingPlayerId(null);
+      setAddingPosId(null);
+      setAddingSlotToken(null);
+      setMobileMarketOpen(false);
+      toastSuccess("doctor-suggest-applied", copy.doctorSuggest.plans.appliedToast);
+      return;
+    }
+
+    const nextDecisions = { ...payload.decisions };
+    const dec = ensureGwDecision(nextDecisions, effectiveGw);
+    let updatedTransfers = [...dec.transfers];
+    for (const mv of validMoves) {
+      updatedTransfers = appendCollapsedMove(updatedTransfers, mv, playerMap);
+    }
+    dec.transfers = updatedTransfers;
+    dec.lineup = optimizedLineup;
+    nextDecisions[String(effectiveGw)] = dec;
+    commitPayload({ ...payload, decisions: nextDecisions });
+    setReplacingPlayerId(null);
+    setAddingPosId(null);
+    setAddingSlotToken(null);
+    setMobileMarketOpen(false);
+    toastSuccess("doctor-suggest-applied", copy.doctorSuggest.plans.appliedToast);
+  };
+
   const handleExecuteAddEmpty = (inId: number) => {
     const inP = playerMap.get(inId);
     if (!inP) return;
@@ -1779,13 +1850,14 @@ export function PlannerHub({
             />
           </div>
 
-          {/* End Column (5 cols Desktop Sticky): Searchable Market + Smart Upgrades */}
+          {/* End Column (5 cols Desktop Sticky): Searchable Market + Doctor Suggest */}
           <aside className="hidden lg:sticky lg:top-20 lg:col-span-5 lg:block">
             <PlannerMarketDock
               locale={locale}
               dataset={dataset}
               gwState={gwState}
-              smartSuggestions={smartSuggestions}
+              doctorReport={doctorReport}
+              isFreeSetupGw={isFreeSetupGw}
               activeTab={marketTab}
               onTabChange={setMarketTab}
               replacingPlayerId={replacingPlayerId}
@@ -1796,24 +1868,32 @@ export function PlannerHub({
                 setAddingSlotToken(null);
               }}
               onExecuteSwap={handleExecuteSwap}
+              onExecuteComboMoves={handleExecuteComboMoves}
               onExecuteAddEmpty={handleExecuteAddEmpty}
+              onSwapStarterBench={handleSwapStarterBench}
+              onMakeCaptain={handleMakeCaptain}
               onOpenPlayerDossier={setDossierPlayerId}
             />
           </aside>
         </div>
       </Container>
 
-      {/* Mobile Transfer Market & Upgrades 90dvh Bottom Sheet (`< lg`) */}
+      {/* Mobile Transfer Market & Doctor Suggest 90dvh Bottom Sheet (`< lg`) */}
       <Dialog open={mobileMarketOpen} onOpenChange={setMobileMarketOpen}>
         <DialogContent
           showCloseButton={false}
           className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-t-3xl rounded-b-none border-x-0 border-b-0 p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:m-0 max-sm:max-w-none sm:max-w-xl sm:rounded-3xl"
         >
           <div className="bg-pitch-card flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3 text-white">
-            <DialogTitle className="font-sans text-sm font-extrabold text-white">
-              {marketTab === "smart"
-                ? copy.actions.smartUpgradesMobile
-                : copy.actions.openMarketMobile}
+            <DialogTitle className="flex items-center gap-1.5 font-sans text-sm font-extrabold text-white">
+              {marketTab === "smart" ? (
+                <Sparkles aria-hidden="true" className="size-4 text-pitch" />
+              ) : null}
+              <span>
+                {marketTab === "smart"
+                  ? copy.actions.smartUpgradesMobile
+                  : copy.actions.openMarketMobile}
+              </span>
             </DialogTitle>
             <DialogDescription className="sr-only">
               {marketTab === "smart"
@@ -1830,7 +1910,8 @@ export function PlannerHub({
             locale={locale}
             dataset={dataset}
             gwState={gwState}
-            smartSuggestions={smartSuggestions}
+            doctorReport={doctorReport}
+            isFreeSetupGw={isFreeSetupGw}
             activeTab={marketTab}
             onTabChange={setMarketTab}
             replacingPlayerId={replacingPlayerId}
@@ -1841,7 +1922,17 @@ export function PlannerHub({
               setAddingSlotToken(null);
             }}
             onExecuteSwap={handleExecuteSwap}
+            onExecuteComboMoves={handleExecuteComboMoves}
             onExecuteAddEmpty={handleExecuteAddEmpty}
+            onSwapStarterBench={(starterId, benchId) => {
+              const ok = handleSwapStarterBench(starterId, benchId);
+              if (ok) setMobileMarketOpen(false);
+              return ok;
+            }}
+            onMakeCaptain={(playerId) => {
+              handleMakeCaptain(playerId);
+              setMobileMarketOpen(false);
+            }}
             onOpenPlayerDossier={(id) => {
               setMobileMarketOpen(false);
               setDossierPlayerId(id);
