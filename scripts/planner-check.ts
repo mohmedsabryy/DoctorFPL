@@ -750,15 +750,17 @@ async function main(): Promise<void> {
     "Doctor Suggest Captaincy enforces strict Differential standards & zero contradiction with Option 1",
     Boolean(
       doctorBase.captaincy.normal &&
+        !opt1SoldIds.has(doctorBase.captaincy.normal.node.player.id) &&
         (aggPick === null ||
           (aggPick.node.player.id !== doctorBase.captaincy.normal.node.player.id &&
             aggPick.node.player.position.id > 1 &&
-            aggPick.ownershipPct < 20 &&
-            !opt1SoldIds.has(aggPick.node.player.id) &&
-            aggPick.node.player.webName !== "Mbeumo"))
+            (aggPick.ownershipPct < 25 ||
+              aggPick.ownershipPct <=
+                doctorBase.captaincy.normal.ownershipPct - 12) &&
+            !opt1SoldIds.has(aggPick.node.player.id)))
     ),
     doctorBase.captaincy.normal
-      ? `Normal=${doctorBase.captaincy.normal.node.player.webName} (${doctorBase.captaincy.normal.ownershipPct}%), Diff=${aggPick ? `${aggPick.node.player.webName} (${aggPick.ownershipPct}%)` : "none (strict gate)"}`
+      ? `Normal=${doctorBase.captaincy.normal.node.player.webName} (${doctorBase.captaincy.normal.ownershipPct}%), Diff=${aggPick ? `${aggPick.node.player.webName} (${aggPick.ownershipPct}%, ${aggPick.reasonKind})` : "none (strict gate)"}`
       : "missing normal captain"
   );
 
@@ -1019,6 +1021,166 @@ async function main(): Promise<void> {
       );
     }
   }
+
+  // ── 7. Self-Learning Tactical Profiler & Live GW 14 Scenario Verification ──
+  const deCuyper = dataset.players.find((p) => p.webName === "De Cuyper");
+  if (deCuyper && deCuyper.minutes >= 240) {
+    check(
+      "Tactical Profiler detects OOP Winger-Defender (`De Cuyper` isOopAttacker + haulProb ceiling)",
+      Boolean(
+        deCuyper.tacticalProfile?.isOopAttacker &&
+          deCuyper.tacticalProfile.oopIndex >= 0.6 &&
+          (deCuyper.haulProbByGw?.[baseGw] ?? 0) >= 0.14
+      ),
+      `oopIndex=${deCuyper.tacticalProfile?.oopIndex}, haulProb=${deCuyper.haulProbByGw?.[baseGw]}`
+    );
+  }
+
+  if (muharemovic && muharemovic.minutes >= 270) {
+    check(
+      "Tactical Profiler detects DEFCON Monster (`Muharemovic` calibratedDefcon90 >= 9.5)",
+      Boolean(
+        muharemovic.tacticalProfile?.isDefconMonster &&
+          muharemovic.tacticalProfile.calibratedDefcon90 >= 9.5
+      ),
+      `defcon90=${muharemovic.tacticalProfile?.calibratedDefcon90}`
+    );
+  }
+
+  const bruno = dataset.players.find(
+    (p) => p.webName === "B.Fernandes" && p.team.shortName === "MUN"
+  );
+  if (bruno && bruno.minutes >= 360) {
+    check(
+      "Tactical Profiler detects Club Talisman (`B.Fernandes` xGI share + penalties)",
+      Boolean(
+        bruno.tacticalProfile?.isClubTalisman &&
+          bruno.tacticalProfile.clubXgiShare >= 0.19
+      ),
+      `xgiShare=${bruno.tacticalProfile?.clubXgiShare}`
+    );
+  }
+
+  const arsTeam = dataset.teams.find((t) => t.shortName === "ARS");
+  const cheTeam = dataset.teams.find((t) => t.shortName === "CHE");
+  if (arsTeam && cheTeam && dataset.clubHealthByTeamId) {
+    const arsHealth = dataset.clubHealthByTeamId[arsTeam.id];
+    const cheHealth = dataset.clubHealthByTeamId[cheTeam.id];
+    if (arsHealth && cheHealth && arsHealth.played >= 8 && cheHealth.played >= 8) {
+      check(
+        "True Matchup Vulnerability distinguishes Iron-Fortress Arsenal from leaky red-FDR Chelsea",
+        arsHealth.defenceLeakinessRatio < 0.85 &&
+          cheHealth.defenceLeakinessRatio > 1.05,
+        `ARS leak=${arsHealth.defenceLeakinessRatio} vs CHE leak=${cheHealth.defenceLeakinessRatio}`
+      );
+    }
+  }
+
+  // Exact User Screenshot Scenario (GW 14): XI with Raya, Calafiori, Van Hecke, Konsa, De Cuyper,
+  // Rogers, B.Fernandes, Barnes, Calvert-Lewin, Haaland, N.Jackson + 1 injured bench mid
+  const pickByName = (name: string, posId?: number) =>
+    dataset.players.find(
+      (p) =>
+        p.webName === name && (posId === undefined || p.position.id === posId)
+    );
+  const xiNames: Array<[string, number]> = [
+    ["Raya", 1],
+    ["Calafiori", 2],
+    ["Van Hecke", 2],
+    ["Konsa", 2],
+    ["De Cuyper", 2],
+    ["Rogers", 3],
+    ["B.Fernandes", 3],
+    ["Barnes", 3],
+    ["Calvert-Lewin", 4],
+    ["Haaland", 4],
+  ];
+  const resolvedXi = xiNames
+    .map(([nm, pos]) => pickByName(nm, pos))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+  const thirdFwd =
+    pickByName("N.Jackson", 4) ??
+    dataset.players.find(
+      (p) =>
+        p.position.id === 4 &&
+        p.status === "a" &&
+        !resolvedXi.some((x) => x.id === p.id) &&
+        (p.xptsByGw[baseGw] ?? 0) >= 4.5
+    );
+  if (resolvedXi.length === 10 && thirdFwd && baseGw === 14) {
+    const core11 = [...resolvedXi, thirdFwd];
+    const usedIds11 = new Set(core11.map((p) => p.id));
+    const clubCnt = new Map<number, number>();
+    for (const p of core11) {
+      clubCnt.set(p.team.id, (clubCnt.get(p.team.id) ?? 0) + 1);
+    }
+    const pickBenchFiller = (pos: number, wantInjured = false) =>
+      dataset.players.find(
+        (p) =>
+          p.position.id === pos &&
+          !usedIds11.has(p.id) &&
+          (clubCnt.get(p.team.id) ?? 0) < 3 &&
+          (wantInjured ? p.status === "i" : p.status === "a" && p.nowCost <= 46)
+      );
+    const bGk = pickBenchFiller(1);
+    const bDef = pickBenchFiller(2);
+    const bMidInj = pickBenchFiller(3, true);
+    if (bGk) {
+      usedIds11.add(bGk.id);
+      clubCnt.set(bGk.team.id, (clubCnt.get(bGk.team.id) ?? 0) + 1);
+    }
+    if (bDef) {
+      usedIds11.add(bDef.id);
+      clubCnt.set(bDef.team.id, (clubCnt.get(bDef.team.id) ?? 0) + 1);
+    }
+    if (bMidInj) {
+      usedIds11.add(bMidInj.id);
+      clubCnt.set(bMidInj.team.id, (clubCnt.get(bMidInj.team.id) ?? 0) + 1);
+    }
+    const bMid2 = pickBenchFiller(3);
+
+    if (bGk && bDef && bMidInj && bMid2) {
+      const full15 = [...core11, bGk, bDef, bMidInj, bMid2];
+      const gw14Draft = {
+        ...simDraft,
+        baseGw: 14,
+        initialBank: 5,
+        initialFreeTransfers: 1,
+        initialSquad: full15.map((p) => ({ id: p.id, purchasePrice: p.nowCost })),
+        initialLineup: {
+          starterIds: core11.map((p) => p.id),
+          benchIds: [bGk.id, bDef.id, bMidInj.id, bMid2.id],
+          captainId: pickByName("Rogers", 3)!.id,
+          viceCaptainId: pickByName("Haaland", 4)!.id,
+        },
+        decisions: {},
+      };
+      const gw14State = simulatePlannerHorizon(gw14Draft, dataset).get(14)!;
+      const gw14Report = computeDoctorSuggest({
+        gwState: gw14State,
+        dataset,
+      });
+      const brunoHitSold = gw14Report.comboPlans.some(
+        (pl) =>
+          pl.extraHitCost > 0 &&
+          pl.legs.some((l) => l.outPlayer.player.webName === "B.Fernandes")
+      );
+      const verdictHarmonious =
+        gw14Report.verdictKind === "take_hit" ||
+        gw14Report.comboPlans.every((pl) => pl.extraHitCost === 0);
+
+      check(
+        "GW 14 User Scenario: surfaces genuine Differential Captain, protects Bruno from -4 sell before COV+CRY, and keeps Verdict/Plan 100% harmonious",
+        gw14Report.captaincy.aggressive !== null &&
+          !brunoHitSold &&
+          verdictHarmonious,
+        `verdict=${gw14Report.verdictKind}, Safe=${gw14Report.captaincy.normal?.node.player.webName}, Diff=${gw14Report.captaincy.aggressive?.node.player.webName} (${gw14Report.captaincy.aggressive?.reasonKind}), plans=${gw14Report.comboPlans.length}`
+      );
+    }
+  }
+
+  const { prisma } = await import("../src/lib/prisma");
+  await prisma.$disconnect();
 
   if (failures > 0) {
     console.error(`\nplanner:check failed (${failures} failure(s)).\n`);

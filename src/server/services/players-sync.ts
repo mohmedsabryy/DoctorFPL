@@ -3,6 +3,7 @@ import { fetchBootstrap, fetchFixtures } from "@/lib/fpl-api";
 import { CACHE_KEYS, tryAcquireLock } from "@/lib/fpl-cache";
 import { prisma } from "@/lib/prisma";
 import { fixtureRow, gameweekRow, playerRow } from "@/server/sync/mappers";
+import { syncMissingPlayerGameweekStats } from "@/server/sync/player-gw-stats";
 import { runInWaves } from "@/server/sync/waves";
 import { TAGS } from "./cache";
 
@@ -182,6 +183,15 @@ export async function triggerPlayersBackgroundSync(): Promise<void> {
 
       try {
         revalidateTag(TAGS.fixtures);
+      } catch {
+        // Safe outside Next request context.
+      }
+    }
+
+    const syncedStats = await syncMissingPlayerGameweekStats(3);
+    if (syncedStats > 0) {
+      try {
+        revalidateTag(TAGS.bootstrap);
       } catch {
         // Safe outside Next request context.
       }

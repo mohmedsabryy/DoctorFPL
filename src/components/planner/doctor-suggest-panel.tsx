@@ -114,6 +114,18 @@ function legReasonLabel(
       return reasons.captainUpgrade;
     case "dgw_target":
       return reasons.dgwTarget;
+    case "oop_attacker":
+      return reasons.oopAttacker;
+    case "defcon_floor":
+      return reasons.defconFloor;
+    case "talisman_edge":
+      return reasons.talismanEdge;
+    case "leaky_opponent_def":
+      return reasons.leakyOpponentDef;
+    case "rising_trend":
+      return reasons.risingTrend;
+    case "due_haul":
+      return reasons.dueHaul;
     case "funding_enabler":
       return reasons.fundingEnabler;
     case "club_slot_unlock":
@@ -140,6 +152,16 @@ function captainReasonLabel(
       return reasons.templateShield;
     case "highest_xpts":
       return reasons.highestXpts;
+    case "oop_dual_ceiling":
+      return reasons.oopDualCeiling;
+    case "talisman_monopoly":
+      return reasons.talismanMonopoly;
+    case "leaky_defence_exploit":
+      return reasons.leakyDefenceExploit;
+    case "rising_form_surge":
+      return reasons.risingFormSurge;
+    case "defcon_plus_attack":
+      return reasons.defconPlusAttack;
     case "low_own_explosive":
       return reasons.lowOwnExplosive;
     case "set_piece_punt":

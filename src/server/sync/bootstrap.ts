@@ -2,6 +2,7 @@ import { fetchBootstrap } from "@/lib/fpl-api";
 import { CACHE_KEYS, CACHE_TTL_SECONDS, cacheSet } from "@/lib/fpl-cache";
 import { prisma } from "@/lib/prisma";
 import { gameweekRow, playerRow, positionRow, teamRow } from "./mappers";
+import { syncMissingPlayerGameweekStats } from "./player-gw-stats";
 import { fetchWithRetry } from "./retry";
 import type { SyncCounts } from "./runner";
 import { writeSnapshot } from "./snapshot";
@@ -62,11 +63,13 @@ export async function syncBootstrap(): Promise<SyncCounts> {
 
   await writeSnapshot("bootstrap-static", result.data);
   await cacheSet(CACHE_KEYS.bootstrap(), result.data, CACHE_TTL_SECONDS.bootstrap);
+  const gwStatRows = await syncMissingPlayerGameweekStats(6);
 
   return {
     positions: element_types.length,
     teams: teams.length,
     gameweeks: events.length,
     players: elements.length,
+    gwStatRows,
   };
 }

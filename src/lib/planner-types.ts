@@ -22,10 +22,47 @@ export type PlannerGwFixtureTile = {
   kickoffTime: string | null;
 };
 
+export type PlayerTrajectoryKind =
+  | "rising"
+  | "due_haul"
+  | "returning_star"
+  | "steady"
+  | "cooling"
+  | "dropped_risk";
+
+export type PlayerPriceSignal = "rising_soon" | "falling_soon" | "stable";
+
+export type PlayerTacticalProfile = {
+  /** True for defenders operating in an attacking winger / inverted wing-back role (`De Cuyper`). */
+  isOopAttacker: boolean;
+  /** Continuous `0..1` attacking threat & creativity index for defenders. */
+  oopIndex: number;
+  /** True for high-volume defensive contribution machines (`Muharemović`). */
+  isDefconMonster: boolean;
+  /** Calibrated expected DEFCON actions per 90 mins. */
+  calibratedDefcon90: number;
+  /** True when the player commands a dominant share of club xGI & set pieces (`Bruno`). */
+  isClubTalisman: boolean;
+  /** Share of club's total season xGI (`0..1`). */
+  clubXgiShare: number;
+  /** EWMA time-series trajectory learned from `GW 1..current` match logs. */
+  trajectory: PlayerTrajectoryKind;
+  /** EWMA recent xGI per 90. */
+  recentEwmaXgi90: number;
+  /** True when 1 yellow card away from a PL suspension (`4` before GW19 or `9` before GW32). */
+  onSuspensionTightrope: boolean;
+  /** Official FPL price-rise / price-drop momentum signal. */
+  priceSignal: PlayerPriceSignal;
+};
+
 export type PlannerPlayer = PlayerBoardItem & {
   costChangeStart: number;
   /** Pre-computed expected FPL points (`DoctorFPL xPts`) keyed by Gameweek ID. */
   xptsByGw: Record<number, number>;
+  /** Pre-computed `10+` point explosive haul probability (`0..1`) keyed by Gameweek ID. */
+  haulProbByGw?: Record<number, number>;
+  /** Data-driven tactical role & trajectory profile learned from per-GW match stats. */
+  tacticalProfile?: PlayerTacticalProfile;
 };
 
 export type PlannerGameweekDto = {
@@ -48,6 +85,10 @@ export type PlannerClubHealth = {
   recent5Points: number;
   recent5Gf: number;
   recent5Ga: number;
+  /** True defensive leakiness ratio (`> 1.1` = leaky opponent defence; `< 0.82` = iron fortress). */
+  defenceLeakinessRatio: number;
+  /** True attacking firepower ratio (`> 1.1` = potent attack; `< 0.85` = blunt attack). */
+  attackStrengthRatio: number;
 };
 
 export type PlannerDataset = {
@@ -289,6 +330,12 @@ export type SmartUpgradeReasonKind =
   | "fix_blank"
   | "captain_upgrade"
   | "dgw_target"
+  | "oop_attacker"
+  | "defcon_floor"
+  | "talisman_edge"
+  | "leaky_opponent_def"
+  | "rising_trend"
+  | "due_haul"
   | "funding_enabler"
   | "club_slot_unlock"
   | "fixture_swing"
@@ -373,6 +420,11 @@ export type DoctorCaptainReasonKind =
   | "home_banker"
   | "highest_xpts"
   | "template_shield"
+  | "oop_dual_ceiling"
+  | "talisman_monopoly"
+  | "leaky_defence_exploit"
+  | "rising_form_surge"
+  | "defcon_plus_attack"
   | "low_own_explosive"
   | "set_piece_punt"
   | "green_fixture_punt"
@@ -383,6 +435,7 @@ export type DoctorCaptainPick = {
   node: ResolvedSquadPlayer;
   ownershipPct: number;
   gwXpts: number;
+  haulProbPct: number;
   captainTotalPts: number;
   captainMultiplier: 2 | 3;
   fixtures: PlannerGwFixtureTile[];

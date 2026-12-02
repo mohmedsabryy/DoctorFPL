@@ -44,7 +44,9 @@ import type { FplManagerHistory } from "@/lib/profile";
 import {
   calculatePlayerNextGwXpts,
   computeLeagueStrengthAverages,
+  computePlayerTacticalProfile,
   synthesizeCalibratedClubStrength,
+  type PlayerGwHistoryPoint,
   type TeamStrengthProfile,
 } from "@/lib/xpts";
 import { cachedRead, TAGS } from "./cache";
@@ -255,13 +257,59 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
   });
 
   const sparkByPlayer = new Map<number, FormSpark>();
-  if (lastFive.length > 0) {
+  const historyByPlayer = new Map<number, PlayerGwHistoryPoint[]>();
+  const minutesByPlayerFixture = new Map<number, Map<number, number>>();
+  const syncedFixtureIds = new Set<number>();
+
+  if (finishedGameweeks.length > 0) {
     const statRows = await prisma.playerGameweekStat.findMany({
-      where: { gameweekId: { in: lastFive.map((r) => r.id) } },
-      select: { playerId: true, gameweekId: true, points: true },
+      where: { gameweekId: { in: finishedGameweeks.map((r) => r.id) } },
+      orderBy: [{ gameweekId: "asc" }, { fixtureId: "asc" }],
+      select: {
+        playerId: true,
+        gameweekId: true,
+        fixtureId: true,
+        minutes: true,
+        points: true,
+        goals: true,
+        assists: true,
+        cleanSheet: true,
+        defcon: true,
+        expectedGoals: true,
+        expectedAssists: true,
+        bps: true,
+        bonus: true,
+      },
     });
 
     for (const stat of statRows) {
+      syncedFixtureIds.add(stat.fixtureId);
+
+      let fxMins = minutesByPlayerFixture.get(stat.playerId);
+      if (!fxMins) {
+        fxMins = new Map<number, number>();
+        minutesByPlayerFixture.set(stat.playerId, fxMins);
+      }
+      fxMins.set(stat.fixtureId, stat.minutes);
+
+      const pointEntry: PlayerGwHistoryPoint = {
+        gameweekId: stat.gameweekId,
+        fixtureId: stat.fixtureId,
+        minutes: stat.minutes,
+        points: stat.points,
+        goals: stat.goals,
+        assists: stat.assists,
+        cleanSheet: stat.cleanSheet,
+        defcon: stat.defcon ?? 0,
+        expectedGoals: dec(stat.expectedGoals) ?? 0,
+        expectedAssists: dec(stat.expectedAssists) ?? 0,
+        bps: stat.bps,
+        bonus: stat.bonus,
+      };
+      const hist = historyByPlayer.get(stat.playerId);
+      if (hist) hist.push(pointEntry);
+      else historyByPlayer.set(stat.playerId, [pointEntry]);
+
       const idx = sparkIndex.get(stat.gameweekId);
       if (idx === undefined) continue;
       let spark = sparkByPlayer.get(stat.playerId);
@@ -282,6 +330,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
   }
 
   const teamFinished = new Map<number, number>();
+  const clubSyncedFixtureIds = new Map<number, number[]>();
   const allUpcomingByTeam = new Map<number, NextFixture[]>();
   const teamFixtures: PlannerDataset["teamFixtures"] = {};
 
@@ -350,6 +399,16 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
         fixture.awayTeamId,
         (teamFinished.get(fixture.awayTeamId) ?? 0) + 1
       );
+
+      if (syncedFixtureIds.has(fixture.id)) {
+        const hList = clubSyncedFixtureIds.get(fixture.homeTeamId);
+        if (hList) hList.push(fixture.id);
+        else clubSyncedFixtureIds.set(fixture.homeTeamId, [fixture.id]);
+
+        const aList = clubSyncedFixtureIds.get(fixture.awayTeamId);
+        if (aList) aList.push(fixture.id);
+        else clubSyncedFixtureIds.set(fixture.awayTeamId, [fixture.id]);
+      }
 
       if (
         typeof fixture.homeScore === "number" &&
@@ -439,11 +498,17 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
   }
 
   const teamXgTotals = new Map<number, number>();
+  const teamXgiTotals = new Map<number, number>();
   const teamXgcTotals = new Map<number, number>();
   for (const p of players) {
     const xg = dec(p.expectedGoals) ?? 0;
+    const xa = dec(p.expectedAssists) ?? 0;
+    const xgi = dec(p.expectedGoalInvolvements) ?? xg + xa;
     if (xg > 0) {
       teamXgTotals.set(p.team.id, (teamXgTotals.get(p.team.id) ?? 0) + xg);
+    }
+    if (xgi > 0) {
+      teamXgiTotals.set(p.team.id, (teamXgiTotals.get(p.team.id) ?? 0) + xgi);
     }
     if (p.position.id === 1 && p.minutes > 0) {
       const pRaw = asRawObject(p.raw);
@@ -530,10 +595,19 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     const penaltiesOrder = rawOrder(raw, "penalties_order");
     const cornersOrder = rawOrder(raw, "corners_and_indirect_freekicks_order");
     const freekicksOrder = rawOrder(raw, "direct_freekicks_order");
+    const netTransfersEvent = transfersInEvent - transfersOutEvent;
 
     const allTeamUpcoming = allUpcomingByTeam.get(player.team.id) ?? [];
     const nextFixtures = allTeamUpcoming.slice(0, 5);
     const formSpark = sparkByPlayer.get(player.id) ?? EMPTY_SPARK;
+
+    const syncedClubFxs = clubSyncedFixtureIds.get(player.team.id) ?? [];
+    const last6ClubFxIds = syncedClubFxs.slice(-6);
+    const playerFxMins = minutesByPlayerFixture.get(player.id);
+    const recentClubMinutes =
+      last6ClubFxIds.length > 0
+        ? last6ClubFxIds.map((fid) => playerFxMins?.get(fid) ?? 0)
+        : undefined;
 
     const xptsInput = {
       positionId: player.position.id,
@@ -557,9 +631,23 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       redCards: player.redCards,
       penaltiesOrder,
       nextFixtures: allTeamUpcoming,
+      gwHistory: historyByPlayer.get(player.id),
+      recentClubMinutes,
+      clubTotalXgi: teamXgiTotals.get(player.team.id) ?? 0,
+      rawSignals: {
+        creativityRankType: rawOrder(raw, "creativity_rank_type"),
+        threatRankType: rawOrder(raw, "threat_rank_type"),
+        ictIndexRankType: rawOrder(raw, "ict_index_rank_type"),
+        cornersOrder,
+        freekicksOrder,
+        priceChangePercent: rawNum(raw, "price_change_percent"),
+        netTransfersEvent,
+      },
     };
 
+    const tacticalProfile = computePlayerTacticalProfile(xptsInput);
     const xptsByGw: Record<number, number> = {};
+    const haulProbByGw: Record<number, number> = {};
     let defaultBreakdown = calculatePlayerNextGwXpts(
       xptsInput,
       defaultOpenGwId,
@@ -570,14 +658,27 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     for (let gw = defaultOpenGwId; gw <= FPL_FINAL_GW; gw += 1) {
       if (gw === defaultOpenGwId) {
         xptsByGw[gw] = defaultBreakdown.total;
+        haulProbByGw[gw] = defaultBreakdown.haulProb ?? 0;
       } else {
-        xptsByGw[gw] = calculatePlayerNextGwXpts(
+        const bd = calculatePlayerNextGwXpts(
           xptsInput,
           gw,
           strengthMap,
           strengthAverages
-        ).total;
+        );
+        xptsByGw[gw] = bd.total;
+        haulProbByGw[gw] = bd.haulProb ?? 0;
       }
+    }
+
+    // Account for ~12% 1-match yellow-card ban risk in `GW + 1` when 1 booking away
+    if (
+      tacticalProfile.onSuspensionTightrope &&
+      defaultOpenGwId < FPL_FINAL_GW &&
+      (xptsByGw[defaultOpenGwId + 1] ?? 0) > 0
+    ) {
+      xptsByGw[defaultOpenGwId + 1] =
+        Math.round(xptsByGw[defaultOpenGwId + 1]! * 0.88 * 10) / 10;
     }
 
     // Keep `xPtsBreakdown` aligned with `defaultOpenGwId`
@@ -685,6 +786,8 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       badgeKinds: badges.kinds,
       availability: badges.availability,
       xptsByGw,
+      haulProbByGw,
+      tacticalProfile,
     };
   });
 
@@ -698,7 +801,12 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     collator.compare(formatPlayerClubName(a), formatPlayerClubName(b))
   );
 
-  // Derive live Premier League table rank (1..20) & recent 5-GW club health
+  // Derive live Premier League table rank (1..20), 5-GW momentum & true attack/defence ratios
+  const safeAvgAttH = strengthAverages.attackHome > 0 ? strengthAverages.attackHome : 1160;
+  const safeAvgAttA = strengthAverages.attackAway > 0 ? strengthAverages.attackAway : 1160;
+  const safeAvgDefH = strengthAverages.defHome > 0 ? strengthAverages.defHome : 1160;
+  const safeAvgDefA = strengthAverages.defAway > 0 ? strengthAverages.defAway : 1160;
+
   const tableRows = sortedTeams.map((t) => {
     const rec = clubRecord.get(t.id);
     const played = (rec?.homePlayed ?? 0) + (rec?.awayPlayed ?? 0);
@@ -724,6 +832,24 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
 
   const clubHealthByTeamId: Record<number, PlannerClubHealth> = {};
   tableRows.forEach((row, idx) => {
+    const st = strengthMap.get(row.teamId);
+    const defenceLeakinessRatio = st
+      ? Math.round(
+          0.5 *
+            (safeAvgDefH / Math.max(760, st.strengthDefHome) +
+              safeAvgDefA / Math.max(760, st.strengthDefAway)) *
+            100
+        ) / 100
+      : 1;
+    const attackStrengthRatio = st
+      ? Math.round(
+          0.5 *
+            (st.strengthAttackHome / safeAvgAttH +
+              st.strengthAttackAway / safeAvgAttA) *
+            100
+        ) / 100
+      : 1;
+
     clubHealthByTeamId[row.teamId] = {
       leagueRank: idx + 1,
       played: row.played,
@@ -736,6 +862,8 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       recent5Points: row.recent5Points,
       recent5Gf: row.recent5Gf,
       recent5Ga: row.recent5Ga,
+      defenceLeakinessRatio,
+      attackStrengthRatio,
     };
   });
 
@@ -754,7 +882,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
 
 export const getPlannerDataset = cachedRead(
   queryPlannerDataset,
-  ["planner-dataset-v2"],
+  ["planner-dataset-v3"],
   {
     revalidate: 300,
     tags: [TAGS.bootstrap, TAGS.fixtures],

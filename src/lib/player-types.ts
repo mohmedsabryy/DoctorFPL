@@ -53,6 +53,8 @@ export type PlayerXptsBreakdown = {
   cleanSheet: number;
   defconOrSaves: number;
   bonusNet: number;
+  /** Probability (`0..1`) of an explosive `10+` FPL-point haul in this Gameweek. */
+  haulProb?: number;
 };
 
 export type PlayerBoardItem = {
