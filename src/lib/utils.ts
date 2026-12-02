@@ -17,6 +17,8 @@ const customTwMerge = extendTailwindMerge({
             "micro",
             "chip-name",
             "table-cell",
+            "action-micro",
+            "action-micro-ar",
           ],
         },
       ],

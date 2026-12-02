@@ -828,6 +828,39 @@ type InternalCalibration = {
   avgMinsPerStart: number;
 };
 
+/**
+ * Infers a player's personal minimum-start-minutes threshold (`[46, 60]`) by
+ * cross-referencing official FPL `starts` (`K`) against `gwHistory` match minutes.
+ *
+ * A player subbed off around `51..59` minutes across consecutive starts has their
+ * true shortest start preserved as `"start"`, while `<= 45` minute appearances /
+ * bench cameos remain `"sub"`. Falls back to `60` when `gwHistory` is absent.
+ */
+export function resolvePlayerPersonalStartThreshold(
+  starts: number | null | undefined,
+  gwHistory: ReadonlyArray<PlayerGwHistoryPoint> | undefined
+): number {
+  const safeK = Math.max(0, Math.round(finiteOr(starts, 0)));
+  if (!gwHistory || gwHistory.length === 0 || safeK <= 0) {
+    return 60;
+  }
+  const appMins = gwHistory
+    .map((h) => Math.max(0, finiteOr(h.minutes, 0)))
+    .filter((m) => m > 0)
+    .sort((a, b) => b - a);
+  if (appMins.length === 0) {
+    return 60;
+  }
+  if (safeK >= appMins.length) {
+    const minApp = appMins[appMins.length - 1]!;
+    return clamp(minApp, 46, 60);
+  }
+  const kthMin = appMins[safeK - 1]!;
+  const nextSubMin = appMins[safeK]!;
+  const rawCutoff = kthMin > nextSubMin ? kthMin : kthMin + 1;
+  return clamp(rawCutoff, 46, 60);
+}
+
 function calibratePlayerSkillsAndRole(
   input: XptsPlayerInput,
   teamBaselineGf: number = MATCH_BASELINE_GOALS
@@ -1046,9 +1079,13 @@ function calibratePlayerSkillsAndRole(
 
   const last3Club = recentMins.slice(-3);
   const last5Club = recentMins.slice(-5);
-  const startsLast3 = last3Club.filter((m) => m >= 60).length;
+  const personalStartCutoff = resolvePlayerPersonalStartThreshold(
+    input.starts,
+    input.gwHistory
+  );
+  const startsLast3 = last3Club.filter((m) => m >= personalStartCutoff).length;
   const cameosLast3 = last3Club.filter((m) => m >= 1 && m <= 34).length;
-  const startsLast5 = last5Club.filter((m) => m >= 60).length;
+  const startsLast5 = last5Club.filter((m) => m >= personalStartCutoff).length;
   const recent5StartRate =
     last5Club.length > 0 ? startsLast5 / last5Club.length : rawStartRatio;
 
@@ -1250,29 +1287,32 @@ export function computePlayerTacticalProfile(
 
 /**
  * Maps a player's chronological recent club match minutes (`<= 5` finished matches)
- * into clean pitch role tags: `"start"` (`>= 60` mins), `"sub"` (`1..59` mins),
- * or `"bench"` (`0` mins).
+ * into clean pitch role tags: `"start"` (at or above the player's inferred personal
+ * start threshold in `[46, 60]`), `"sub"` (`1..(cutoff - 1)` mins), or `"bench"` (`0` mins).
  */
 export function resolveRecentMatchRoles(
-  recentClubMinutes: ReadonlyArray<number> | undefined
+  recentClubMinutes: ReadonlyArray<number> | undefined,
+  starts?: number | null,
+  gwHistory?: ReadonlyArray<PlayerGwHistoryPoint>
 ): PlayerMatchRoleKind[] {
   if (!recentClubMinutes || recentClubMinutes.length === 0) return [];
+  const startCutoff = resolvePlayerPersonalStartThreshold(starts, gwHistory);
   return recentClubMinutes.slice(-5).map((mins) => {
-    if (mins >= 60) return "start";
+    if (mins >= startCutoff) return "start";
     if (mins >= 1) return "sub";
     return "bench";
   });
 }
 
 /**
- * Smart per-Gameweek Rotation Risk Evaluator (`low` | `medium` | `high`).
+ * Rotation Risk Model 2.0 (`low` | `medium` | `high`).
  *
- * Blends 5 real football signals automatically per player & Gameweek:
- * 1. GW availability / knock / return-from-injury reintegration (`resolveGwAvailabilityFactor`)
- * 2. Last-5 match start stability & repeated sub-cameo / early-hook patterns
- * 3. Exact fixture turnaround congestion (`<= 78h` Boxing Day / midweek / DGW 2nd leg)
- * 4. Deep European-squad rotation exposure for non-talisman attackers & fullbacks
- * 5. Nailed Iron-Man / Goalkeeper / Talisman protection.
+ * Current-role-first evaluator across 5 real football signals:
+ * 1. GW availability / knock / returning-star reintegration (`resolveGwAvailabilityFactor`)
+ * 2. Inferred personal start-threshold roles across the last 5 club matches (zero early-season bias)
+ * 3. Latest-match & back-to-back benching detection (`4/5` benched last match vs `3/5` last-2 non-starts)
+ * 4. Tight turnaround (`<= 76h`) & DGW Pep-roulette exposure for non-talisman deep European squads
+ * 5. Nailed core protection (`GKP`, Club Talismans, 1st-choice penalty takers, `84+` min starters).
  */
 export function resolvePlayerGwRotationRisk(
   input: XptsPlayerInput,
@@ -1288,7 +1328,7 @@ export function resolvePlayerGwRotationRisk(
     targetGameweekId,
     gwFixtures
   );
-  if (gwFixtures.length === 0 || gwAvailFactor <= 0 || gwAvailFactor < 0.6) {
+  if (gwFixtures.length === 0 || gwAvailFactor <= 0.52) {
     return "high";
   }
 
@@ -1306,19 +1346,8 @@ export function resolvePlayerGwRotationRisk(
     return "high";
   }
 
-  const recent = (input.recentClubMinutes ?? []).slice(-5);
-  const startsLast5 = recent.filter((m) => m >= 60).length;
-  const cameosLast3 = recent.slice(-3).filter((m) => m >= 1 && m < 60).length;
-
-  if (
-    recent.length >= 4 &&
-    startsLast5 <= 1 &&
-    cal.profile.trajectory !== "returning_star"
-  ) {
-    return "high";
-  }
-  if (cameosLast3 >= 2) {
-    return "high";
+  if (cal.profile.trajectory === "returning_star") {
+    return gwAvailFactor < 0.85 ? "high" : "medium";
   }
 
   let minTurnaroundHours: number | null = null;
@@ -1350,51 +1379,111 @@ export function resolvePlayerGwRotationRisk(
       teamProfile.strengthAttackHome / averages.attackHome >= 1.12
   );
 
-  const isNailedCore =
-    (input.positionId === 1 && cal.startRatio >= 0.84 && gwAvailFactor >= 0.95) ||
-    ((cal.profile.isClubTalisman || input.penaltiesOrder === 1) &&
-      cal.startRatio >= 0.8 &&
-      cal.avgMinsPerStart >= 79 &&
-      gwAvailFactor >= 0.92) ||
-    (cal.startRatio >= 0.88 &&
-      cal.avgMinsPerStart >= 84 &&
-      (recent.length < 3 || startsLast5 >= Math.min(4, recent.length)) &&
-      gwAvailFactor >= 0.95);
+  const personalCutoff = resolvePlayerPersonalStartThreshold(
+    input.starts,
+    input.gwHistory
+  );
+  const recent5 = (input.recentClubMinutes ?? []).slice(-5);
+  const roles = resolveRecentMatchRoles(recent5, input.starts, input.gwHistory);
+  const recentStartMins = recent5.filter((m) => m >= personalCutoff);
+  const avgRecentStartMins =
+    recentStartMins.length > 0
+      ? recentStartMins.reduce((s, m) => s + m, 0) / recentStartMins.length
+      : cal.avgMinsPerStart;
 
-  if (isNailedCore) {
-    if (
-      gwAvailFactor < 0.9 ||
-      (isDgw && input.positionId !== 1 && cal.avgMinsPerStart < 82)
-    ) {
+  const isProtectedCore =
+    input.positionId === 1 ||
+    cal.profile.isClubTalisman ||
+    input.penaltiesOrder === 1 ||
+    avgRecentStartMins >= 84;
+
+  const hasCongestionRotationExposure =
+    !isProtectedCore &&
+    ((isDeepEuropeanSquad &&
+      avgRecentStartMins < 74 &&
+      (isDgw || (minTurnaroundHours !== null && minTurnaroundHours <= 76))) ||
+      (isDgw && avgRecentStartMins < 71));
+
+  if (roles.length >= 4) {
+    const starts5 = roles.filter((r) => r === "start").length;
+    const lastRole = roles[roles.length - 1]!;
+    const prevRole = roles[roles.length - 2]!;
+
+    if (starts5 >= 5) {
+      if (
+        gwAvailFactor < 0.9 ||
+        (hasCongestionRotationExposure && avgRecentStartMins < 68)
+      ) {
+        return "medium";
+      }
+      return "low";
+    }
+
+    if (starts5 === 4) {
+      const missedLastDueToFlag =
+        lastRole === "bench" &&
+        input.status !== "a" &&
+        safeStarts >= Math.max(4, Math.floor(safeTeamFinished * 0.72));
+      const tacticalLastNonStart = lastRole !== "start" && !missedLastDueToFlag;
+
+      if (gwAvailFactor < 0.85 && tacticalLastNonStart) {
+        return "high";
+      }
+      if (
+        gwAvailFactor < 0.9 ||
+        tacticalLastNonStart ||
+        hasCongestionRotationExposure
+      ) {
+        return "medium";
+      }
+      return "low";
+    }
+
+    if (starts5 === 3) {
+      if (
+        (lastRole !== "start" && prevRole !== "start") ||
+        gwAvailFactor < 0.85
+      ) {
+        return "high";
+      }
       return "medium";
     }
+
+    if (starts5 === 2) {
+      if (
+        lastRole === "start" &&
+        prevRole === "start" &&
+        gwAvailFactor >= 0.9
+      ) {
+        return "medium";
+      }
+      return "high";
+    }
+
+    return "high";
+  }
+
+  // Fallback for early-season (GW 1..3) or brand-new mid-season signings
+  if (roles.length > 0) {
+    const startsCount = roles.filter((r) => r === "start").length;
+    const rate = startsCount / roles.length;
+    const lastR = roles[roles.length - 1]!;
+    if (rate >= 0.75 && lastR === "start") {
+      return gwAvailFactor < 0.9 ? "medium" : "low";
+    }
+    if (rate >= 0.5 || (lastR === "start" && gwAvailFactor >= 0.9)) {
+      return "medium";
+    }
+    return "high";
+  }
+
+  if (cal.startRatio >= 0.78 && gwAvailFactor >= 0.9) {
     return "low";
   }
-
-  let riskScore = 0;
-  if (gwAvailFactor < 0.92) riskScore += 1.4;
-  if (cal.profile.trajectory === "returning_star") riskScore += 1.1;
-  if (cal.startRatio < 0.62) riskScore += 1.8;
-  else if (cal.startRatio < 0.78) riskScore += 0.95;
-
-  if (cal.avgMinsPerStart < 72) riskScore += 1.0;
-  else if (cal.avgMinsPerStart < 80) riskScore += 0.55;
-
-  if (cameosLast3 === 1) riskScore += 0.65;
-  if (minTurnaroundHours !== null && minTurnaroundHours <= 78) {
-    riskScore += 0.95;
-  } else if (minTurnaroundHours !== null && minTurnaroundHours <= 104) {
-    riskScore += 0.45;
+  if (cal.startRatio >= 0.48) {
+    return "medium";
   }
-
-  if (isDgw && input.positionId !== 1) riskScore += 0.75;
-  if (isDeepEuropeanSquad && input.positionId >= 2 && cal.avgMinsPerStart < 82) {
-    riskScore += 0.65;
-  }
-
-  if (riskScore >= 2.15) return "high";
-  if (riskScore >= 1.0) return "medium";
-  return "low";
+  return "high";
 }
 
 /**

@@ -822,7 +822,11 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       defaultOpenGwId,
       FPL_FINAL_GW
     );
-    const recent5Roles = resolveRecentMatchRoles(recentClubMinutes);
+    const recent5Roles = resolveRecentMatchRoles(
+      recentClubMinutes,
+      starts,
+      playerHist
+    );
     const xptsByGw: Record<number, number> = {};
     const haulProbByGw: Record<number, number> = {};
     const rotationRiskByGw: Record<number, PlayerRotationRiskLevel> = {};
@@ -1093,7 +1097,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
 
 export const getPlannerDataset = cachedRead(
   queryPlannerDataset,
-  ["planner-dataset-v6"],
+  ["planner-dataset-v7"],
   {
     revalidate: 300,
     tags: [TAGS.bootstrap, TAGS.fixtures],

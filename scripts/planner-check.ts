@@ -51,7 +51,10 @@ async function main(): Promise<void> {
     computeLeagueStrengthAverages,
     computePlayerTacticalProfile,
     parseFplNewsReturnInfo,
+    resolvePlayerGwRotationRisk,
+    resolvePlayerPersonalStartThreshold,
     resolvePlayerReturnFromGw,
+    resolveRecentMatchRoles,
     synthesizeCalibratedClubStrength,
   } = await import("../src/lib/xpts");
   const { isValidFullSquad, isValidStartingXi } = await import(
@@ -1812,6 +1815,212 @@ async function main(): Promise<void> {
       (!nailedCheckPlayer || nailedCheckPlayer.rotationRiskByGw?.[baseGw] === "low") &&
       (!deadBenchCheckPlayer || deadBenchCheckPlayer.rotationRiskByGw?.[baseGw] === "high"),
     `haaland=${nailedCheckPlayer?.rotationRiskByGw?.[baseGw]}, unused=${deadBenchCheckPlayer?.rotationRiskByGw?.[baseGw]}`
+  );
+
+  // Rotation Risk Model 2.0 — Live Player & Synthetic Tier Verification
+  const manzambiLive = dataset.players.find((p) => p.webName === "Manzambi");
+  const mbeumoLive = dataset.players.find((p) => p.webName === "Mbeumo");
+  const schadeLive = dataset.players.find((p) => p.webName === "Schade");
+  const riceRotLive = dataset.players.find((p) => p.webName === "Rice");
+
+  check(
+    "Rotation Risk 2.0 recognizes Manzambi's 59-min start as 5/5 starts & low risk (not false high)",
+    !manzambiLive ||
+      ((manzambiLive.recent5Roles ?? []).length === 5 &&
+        (manzambiLive.recent5Roles ?? []).every((r) => r === "start") &&
+        manzambiLive.rotationRiskByGw?.[baseGw] === "low"),
+    manzambiLive
+      ? `roles=[${(manzambiLive.recent5Roles ?? []).join(",")}], risk=${manzambiLive.rotationRiskByGw?.[baseGw]}`
+      : "Manzambi not found"
+  );
+
+  const mbeumoSubLast2 =
+    mbeumoLive &&
+    (mbeumoLive.recent5Roles ?? []).slice(-2).every((r) => r === "sub");
+  const schadeSubLast2 =
+    schadeLive &&
+    (schadeLive.recent5Roles ?? []).slice(-2).every((r) => r === "sub");
+  check(
+    "Rotation Risk 2.0 flags consecutive-sub players (Mbeumo & Schade) as high risk",
+    (!mbeumoSubLast2 || mbeumoLive!.rotationRiskByGw?.[baseGw] === "high") &&
+      (!schadeSubLast2 || schadeLive!.rotationRiskByGw?.[baseGw] === "high"),
+    `mbeumo=${mbeumoLive?.rotationRiskByGw?.[baseGw]}, schade=${schadeLive?.rotationRiskByGw?.[baseGw]}`
+  );
+
+  const riceIs75Doubt =
+    riceRotLive &&
+    riceRotLive.status === "d" &&
+    riceRotLive.chanceOfPlaying === 75;
+  check(
+    "Rotation Risk 2.0 marks 75% knock starter (Rice) as medium in baseGw and low once recovered",
+    !riceIs75Doubt ||
+      (riceRotLive!.rotationRiskByGw?.[baseGw] === "medium" &&
+        riceRotLive!.rotationRiskByGw?.[Math.min(38, baseGw + 2)] === "low"),
+    riceRotLive
+      ? `gw${baseGw}=${riceRotLive.rotationRiskByGw?.[baseGw]}, gw${Math.min(38, baseGw + 2)}=${riceRotLive.rotationRiskByGw?.[Math.min(38, baseGw + 2)]}`
+      : "Rice not found"
+  );
+
+  // Synthetic deterministic tier assertions for Rotation Risk Model 2.0
+  const rotMidClub = synthesizeCalibratedClubStrength({
+    id: 99,
+    strength: 3,
+    rawOverallHome: 3,
+    rawOverallAway: 3,
+    strengthAttackHome: 1120,
+    strengthAttackAway: 1080,
+    strengthDefHome: 1120,
+    strengthDefAway: 1080,
+    homePlayed: 6,
+    awayPlayed: 6,
+    homeGoalsFor: 9,
+    awayGoalsFor: 7,
+    homeGoalsAgainst: 7,
+    awayGoalsAgainst: 9,
+    teamTotalXg: 16,
+    teamTotalXgc: 16,
+  });
+  const rotTeamMap = new Map([[rotMidClub.id, rotMidClub]]);
+  const rotAvg = computeLeagueStrengthAverages([rotMidClub]);
+  const sampleFx = [
+    {
+      fixtureId: 9001,
+      gameweekId: baseGw,
+      kickoffTime: "2026-12-05T15:00:00.000Z",
+      opponent: {
+        id: rotMidClub.id,
+        code: 1,
+        name: "Test FC",
+        nameAr: null,
+        shortName: "TST",
+        shortNameAr: null,
+      },
+      isHome: true,
+      difficulty: 3,
+    },
+  ];
+  const makeRotInput = (
+    recentClubMinutes: number[],
+    overrides: Partial<{
+      starts: number;
+      minutes: number;
+      status: string;
+      chanceOfPlaying: number | null;
+    }> = {}
+  ) => ({
+    positionId: 3,
+    teamId: rotMidClub.id,
+    status: overrides.status ?? "a",
+    chanceOfPlaying:
+      overrides.chanceOfPlaying !== undefined ? overrides.chanceOfPlaying : 100,
+    minutes: overrides.minutes ?? 850,
+    starts: overrides.starts ?? 10,
+    teamFinishedFixtures: 12,
+    form: 4.5,
+    formSpark: [4, 5, 4, 5, 4] as [number, number, number, number, number],
+    goalsScored: 3,
+    assists: 2,
+    expectedGoals: 2.8,
+    expectedAssists: 2.1,
+    defcon: 60,
+    saves: 0,
+    bonus: 5,
+    yellowCards: 1,
+    redCards: 0,
+    penaltiesOrder: null,
+    nextFixtures: sampleFx,
+    recentClubMinutes,
+  });
+
+  const risk4of5StartedLast = resolvePlayerGwRotationRisk(
+    makeRotInput([90, 88, 25, 85, 90]),
+    baseGw,
+    rotTeamMap,
+    rotAvg
+  );
+  const risk4of5BenchedLast = resolvePlayerGwRotationRisk(
+    makeRotInput([90, 88, 90, 85, 18]),
+    baseGw,
+    rotTeamMap,
+    rotAvg
+  );
+  const risk3of5Alternating = resolvePlayerGwRotationRisk(
+    makeRotInput([85, 20, 82, 0, 88], { starts: 8, minutes: 680 }),
+    baseGw,
+    rotTeamMap,
+    rotAvg
+  );
+  const risk3of5Last2Subs = resolvePlayerGwRotationRisk(
+    makeRotInput([90, 90, 82, 21, 45], { starts: 11, minutes: 940 }),
+    baseGw,
+    rotTeamMap,
+    rotAvg
+  );
+  const riskReturningStar = resolvePlayerGwRotationRisk(
+    makeRotInput([90, 90, 90, 0, 0], { starts: 9, minutes: 810, status: "a" }),
+    baseGw,
+    rotTeamMap,
+    rotAvg
+  );
+  const manzambiSynthHist = [
+    { gameweekId: 4, minutes: 27 },
+    { gameweekId: 5, minutes: 71 },
+    { gameweekId: 6, minutes: 85 },
+    { gameweekId: 7, minutes: 71 },
+    { gameweekId: 8, minutes: 65 },
+    { gameweekId: 9, minutes: 65 },
+    { gameweekId: 10, minutes: 77 },
+    { gameweekId: 11, minutes: 59 },
+    { gameweekId: 12, minutes: 90 },
+  ].map((row, idx) => ({
+    gameweekId: row.gameweekId,
+    fixtureId: 9100 + idx,
+    minutes: row.minutes,
+    points: row.minutes >= 60 ? 2 : 1,
+    goals: 0,
+    assists: 0,
+    cleanSheet: false,
+    defcon: 0,
+    expectedGoals: 0,
+    expectedAssists: 0,
+    bps: 10,
+    bonus: 0,
+  }));
+  const personalCut = resolvePlayerPersonalStartThreshold(8, manzambiSynthHist);
+  const inferredRoles = resolveRecentMatchRoles(
+    [65, 65, 77, 59, 90],
+    8,
+    manzambiSynthHist
+  );
+
+  check(
+    "Rotation Risk 2.0 synthetic tiers classify 4/5-started=low, 4/5-benched-last=medium, 3/5-alt=medium, 3/5-last2-subs=high, returning_star=medium",
+    personalCut === 59 &&
+      inferredRoles.every((r) => r === "start") &&
+      risk4of5StartedLast === "low" &&
+      risk4of5BenchedLast === "medium" &&
+      risk3of5Alternating === "medium" &&
+      risk3of5Last2Subs === "high" &&
+      riskReturningStar === "medium",
+    `cut=${personalCut}, 4/5start=${risk4of5StartedLast}, 4/5benchLast=${risk4of5BenchedLast}, 3/5alt=${risk3of5Alternating}, 3/5sub2=${risk3of5Last2Subs}, retStar=${riskReturningStar}`
+  );
+
+  // League-wide fit regular starter distribution balance (fixes old high-skew)
+  const fitRegularStarters = dataset.players.filter(
+    (p) => (p.starts ?? 0) >= 6 && p.status === "a"
+  );
+  const rotDist = { low: 0, medium: 0, high: 0 };
+  for (const p of fitRegularStarters) {
+    const lvl = p.rotationRiskByGw?.[baseGw] ?? "high";
+    rotDist[lvl] += 1;
+  }
+  const starterTotal = Math.max(1, fitRegularStarters.length);
+  check(
+    "Rotation Risk 2.0 league distribution across fit regular starters (>=6 starts) is balanced (low>=55%, medium>=8, high<=25%)",
+    rotDist.low / starterTotal >= 0.55 &&
+      rotDist.medium >= 8 &&
+      rotDist.high / starterTotal <= 0.25,
+    `total=${fitRegularStarters.length}, low=${rotDist.low}, medium=${rotDist.medium}, high=${rotDist.high}`
   );
 
   // Embedded FDR & GW Fixtures dataset inside PlannerDataset

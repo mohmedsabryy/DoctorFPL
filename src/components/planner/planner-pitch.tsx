@@ -1056,8 +1056,8 @@ export function PlannerPitch({
 
   return (
     <div className="space-y-2">
-      {/* Top 4 Labeled Quick Action Buttons ABOVE the Pitch (Balanced & Zero Arabic Overflow) */}
-      <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
+      {/* Top 4 Labeled Quick Action Buttons ABOVE the Pitch (Proportional & Zero Clipping) */}
+      <div className="flex items-center gap-1 sm:gap-1.5">
         <button
           type="button"
           disabled={!gwState.isCompleteSquad}
@@ -1065,13 +1065,13 @@ export function PlannerPitch({
             setSelected(null);
             onAutoPickXi();
           }}
-          className="planner-hud-shell flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-0.5 overflow-hidden rounded-xl px-1 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:gap-1.5 sm:px-2.5"
+          className="planner-hud-shell flex min-h-9 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 whitespace-nowrap text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:gap-1.5 sm:px-2.5"
         >
           <Wand2
             aria-hidden="true"
-            className="size-3 shrink-0 text-pitch-strong sm:size-3.5"
+            className="size-2.5 shrink-0 text-pitch-strong sm:size-3.5"
           />
-          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-tight rtl:text-[length:var(--text-action-micro-ar)] sm:text-xs sm:rtl:text-xs">
+          <span className="text-action-micro leading-tight font-extrabold whitespace-nowrap rtl:text-action-micro-ar sm:text-xs sm:rtl:text-xs">
             {plannerCopy.actions.quickBestXi}
           </span>
         </button>
@@ -1081,7 +1081,7 @@ export function PlannerPitch({
           aria-expanded={showRadar}
           onClick={() => setShowRadar((prev) => !prev)}
           className={cn(
-            "flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-0.5 overflow-hidden rounded-xl border px-1 py-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5",
+            "flex min-h-9 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5",
             showRadar
               ? "border-navy bg-navy text-pitch"
               : "planner-hud-shell text-navy hover:bg-muted/60"
@@ -1090,11 +1090,11 @@ export function PlannerPitch({
           <Radar
             aria-hidden="true"
             className={cn(
-              "size-3 shrink-0 sm:size-3.5",
+              "size-2.5 shrink-0 sm:size-3.5",
               showRadar ? "text-pitch" : "text-sky-strong"
             )}
           />
-          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-tight rtl:text-[length:var(--text-action-micro-ar)] sm:text-xs sm:rtl:text-xs">
+          <span className="text-action-micro leading-tight font-extrabold whitespace-nowrap rtl:text-action-micro-ar sm:text-xs sm:rtl:text-xs">
             {plannerCopy.actions.quickChipRadar}
           </span>
         </button>
@@ -1105,13 +1105,13 @@ export function PlannerPitch({
             setSelected(null);
             onOpenMobileMarket();
           }}
-          className="planner-hud-shell flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-0.5 overflow-hidden rounded-xl px-1 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
+          className="planner-hud-shell flex min-h-9 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 whitespace-nowrap text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
         >
           <UserPlus
             aria-hidden="true"
-            className="size-3 shrink-0 text-navy sm:size-3.5"
+            className="size-2.5 shrink-0 text-navy sm:size-3.5"
           />
-          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-tight rtl:text-[length:var(--text-action-micro-ar)] sm:text-xs sm:rtl:text-xs">
+          <span className="text-action-micro leading-tight font-extrabold whitespace-nowrap rtl:text-action-micro-ar sm:text-xs sm:rtl:text-xs">
             {plannerCopy.actions.quickPlayers}
           </span>
         </button>
@@ -1122,10 +1122,10 @@ export function PlannerPitch({
             setSelected(null);
             onOpenSmartUpgrades();
           }}
-          className="flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-0.5 overflow-hidden rounded-xl border border-pitch-strong/30 bg-pitch-soft px-1 py-1.5 text-pitch-strong transition-colors hover:bg-pitch-soft/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
+          className="flex min-h-9 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl border border-pitch-strong/30 bg-pitch-soft px-1.5 py-1.5 whitespace-nowrap text-pitch-strong transition-colors hover:bg-pitch-soft/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
         >
-          <Sparkles aria-hidden="true" className="size-3 shrink-0 sm:size-3.5" />
-          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-tight rtl:text-[length:var(--text-action-micro-ar)] sm:text-xs sm:rtl:text-xs">
+          <Sparkles aria-hidden="true" className="size-2.5 shrink-0 sm:size-3.5" />
+          <span className="text-action-micro leading-tight font-extrabold whitespace-nowrap rtl:text-action-micro-ar sm:text-xs sm:rtl:text-xs">
             {plannerCopy.actions.quickUpgrades}
           </span>
         </button>
