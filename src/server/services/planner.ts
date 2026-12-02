@@ -882,7 +882,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
 
 export const getPlannerDataset = cachedRead(
   queryPlannerDataset,
-  ["planner-dataset-v3"],
+  ["planner-dataset-v4"],
   {
     revalidate: 300,
     tags: [TAGS.bootstrap, TAGS.fixtures],

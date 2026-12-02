@@ -1170,13 +1170,30 @@ async function main(): Promise<void> {
         gw14Report.comboPlans.every((pl) => pl.extraHitCost === 0);
 
       check(
-        "GW 14 User Scenario: surfaces genuine Differential Captain, protects Bruno from -4 sell before COV+CRY, and keeps Verdict/Plan 100% harmonious",
-        gw14Report.captaincy.aggressive !== null &&
+        "GW 14 User Scenario: Haaland anchors Safe Captain (EO shield), surfaces real Differential, protects Bruno from -4 sell, and keeps Verdict/Plan harmonious",
+        gw14Report.captaincy.normal?.node.player.webName === "Haaland" &&
+          gw14Report.captaincy.aggressive !== null &&
           !brunoHitSold &&
           verdictHarmonious,
-        `verdict=${gw14Report.verdictKind}, Safe=${gw14Report.captaincy.normal?.node.player.webName}, Diff=${gw14Report.captaincy.aggressive?.node.player.webName} (${gw14Report.captaincy.aggressive?.reasonKind}), plans=${gw14Report.comboPlans.length}`
+        `verdict=${gw14Report.verdictKind}, Safe=${gw14Report.captaincy.normal?.node.player.webName} (${gw14Report.captaincy.normal?.reasonKind}), Diff=${gw14Report.captaincy.aggressive?.node.player.webName} (${gw14Report.captaincy.aggressive?.reasonKind}), plans=${gw14Report.comboPlans.length}`
       );
     }
+  }
+
+  const longstaff = dataset.players.find(
+    (p) => p.webName === "Longstaff" && p.team.shortName === "LEE"
+  );
+  if (longstaff && (longstaff.starts ?? 0) <= 4 && baseGw === 14) {
+    const longstaffSuggested =
+      doctorBase.comboPlans.some((pl) =>
+        pl.legs.some((l) => l.inPlayer.id === longstaff.id)
+      ) ||
+      doctorBase.singleAlternatives.some((l) => l.inPlayer.id === longstaff.id);
+    check(
+      "Anti-fluke & >=50% starts gate caps 3/12-starts Longstaff realistically (<= 4.2 xP) & blocks transfer recommendation",
+      (longstaff.xptsByGw[14] ?? 0) <= 4.2 && !longstaffSuggested,
+      `Longstaff gw14=${longstaff.xptsByGw[14]}, suggested=${longstaffSuggested}`
+    );
   }
 
   const { prisma } = await import("../src/lib/prisma");

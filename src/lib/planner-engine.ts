@@ -2389,16 +2389,15 @@ export function suggestSmartTransfers({
         ) {
           return false;
         }
-        // Require real minutes track record OR confirmed rising/returning trajectory
+        // Require proven starting XI track record (blocks 3/12 fluke subs like Longstaff)
         const fin = Math.max(1, p.teamFinishedFixtures || 1);
         const startRatio = (p.starts ?? 0) / fin;
         const traj = p.tacticalProfile?.trajectory;
+        const minReqStartRatio = p.teamFinishedFixtures >= 6 ? 0.5 : 0.58;
         if (
           p.teamFinishedFixtures >= 4 &&
-          startRatio < 0.58 &&
-          traj !== "rising" &&
-          traj !== "returning_star" &&
-          (p.form ?? 0) < 4.0
+          startRatio < minReqStartRatio &&
+          !(traj === "returning_star" && (p.starts ?? 0) >= 5)
         ) {
           return false;
         }
@@ -3103,9 +3102,16 @@ function classifyLegReason({
     return "fix_non_playing";
   }
 
+  const curInFxForCap = inHorizonSlots[0]?.fixtures ?? [];
+  const isToughSingleAwayForCap =
+    curInFxForCap.length === 1 &&
+    !curInFxForCap[0]!.isHome &&
+    curInFxForCap[0]!.difficulty >= 4;
+
   if (
     postGwCaptainId === inPlayer.id &&
-    getPlayerGwXpts(inPlayer, gw) >= 5.8 &&
+    !isToughSingleAwayForCap &&
+    getPlayerGwXpts(inPlayer, gw) >= 6.0 &&
     inPlayer.id !== outNode.player.id
   ) {
     return "captain_upgrade";
@@ -3352,16 +3358,70 @@ function evaluateCandidateMoveSet({
     }
   }
 
+  const starterIdsSet = new Set(gwState.starters.map((s) => s.player.id));
+  const playingStartersCount = gwState.starters.filter(
+    (s) =>
+      !s.isFlaggedOut &&
+      !s.isDoubtful &&
+      s.gwFixtures.length > 0 &&
+      s.gwXpts >= 2.0
+  ).length;
+  const playingBenchCount = gwState.bench.filter(
+    (b) =>
+      !b.isFlaggedOut &&
+      !b.isDoubtful &&
+      b.gwFixtures.length > 0 &&
+      b.gwXpts >= 2.0
+  ).length;
+
   for (const pair of orderedPairs) {
     const { outNode, inPlayer } = pair;
     const isExplicitTarget = allowTargetOverrideId === inPlayer.id;
     const outProfile = outNode.player.tacticalProfile;
     const inProfile = inPlayer.tacticalProfile;
+    const isOutStarter = starterIdsSet.has(outNode.player.id);
 
-    // Protect healthy assets with locked resale profit or immediate/upcoming green turnarounds & DGWs
+    // Bench-Fodder Preservation: never waste a transfer or budget upgrading a £3.9m..£4.5m
+    // 14th/15th-man bench enabler (e.g. Hughes £4.2m) when 11 starters + bench cover already play!
+    if (
+      allowTargetOverrideId === null &&
+      !ctx.isChipUnlimited &&
+      gwState.activeChip !== "bboost" &&
+      !isOutStarter &&
+      outNode.sellingPrice <= 45 &&
+      outNode.gwXpts < 1.5 &&
+      playingStartersCount >= 11 &&
+      playingBenchCount >= 1
+    ) {
+      if (orderedPairs.length === 1) {
+        if (gwRawGain < 1.4 || horizonRawGain < 4.4) {
+          return null;
+        }
+      } else if (inPlayer.nowCost > outNode.sellingPrice) {
+        // In a 2-move combo, spending extra cash on a £4.2m bench fodder defeats the funding purpose
+        if (gwRawGain < 2.2) {
+          return null;
+        }
+      }
+    }
+
+    // Protect healthy assets with locked resale profit, template ownership, or green turnarounds & DGWs
     if (!outNode.isFlaggedOut && !outNode.isDoubtful && !ctx.isFreeHit) {
       const lockedProfit = Math.max(0, outNode.nowCost - outNode.sellingPrice);
       strategicAdj -= lockedProfit * 0.34;
+
+      // Caution against casually selling a 100% nailed high-ownership (>=40%) starter playing at Home
+      const outFin = Math.max(1, outNode.player.teamFinishedFixtures || 1);
+      const outStartRatio = (outNode.player.starts ?? 0) / outFin;
+      if (
+        allowTargetOverrideId === null &&
+        isOutStarter &&
+        outStartRatio >= 0.8 &&
+        (outNode.player.selectedByPercent ?? 0) >= 40 &&
+        outNode.gwFixtures.some((f) => f.isHome)
+      ) {
+        strategicAdj -= 0.85;
+      }
 
       const greenStatus = getProtectedGreenRunStatus(
         outNode,
@@ -3582,12 +3642,11 @@ function buildDoctorCandidatePools(
         const fin = Math.max(1, p.teamFinishedFixtures || 1);
         const startRatio = (p.starts ?? 0) / fin;
         const traj = p.tacticalProfile?.trajectory;
+        const minReqStartRatio = p.teamFinishedFixtures >= 6 ? 0.5 : 0.58;
         if (
           p.teamFinishedFixtures >= 4 &&
-          startRatio < 0.58 &&
-          traj !== "rising" &&
-          traj !== "returning_star" &&
-          (p.form ?? 0) < 4.2
+          startRatio < minReqStartRatio &&
+          !(traj === "returning_star" && (p.starts ?? 0) >= 5)
         ) {
           return false;
         }
@@ -3611,11 +3670,8 @@ function buildDoctorCandidatePools(
         const gwXp = getPlayerGwXpts(p, gw);
         const fin = Math.max(1, p.teamFinishedFixtures || 1);
         const startRatio = (p.starts ?? 0) / fin;
-        return (
-          gwXp >= 2.2 ||
-          startRatio >= 0.6 ||
-          p.tacticalProfile?.trajectory === "rising"
-        );
+        if (p.teamFinishedFixtures >= 6 && startRatio < 0.5) return false;
+        return gwXp >= 2.2 && startRatio >= 0.5;
       })
       .sort((a, b) => {
         const valA =
@@ -3803,7 +3859,9 @@ function computeCaptaincyAdvice(
     );
   };
 
-  // 1. Safe / Template Pick (`normal`): Mean xP + Haul Floor + Effective Ownership Rank Shield
+  // 1. Safe / Template Pick (`normal`): Mean xP + Haul Floor + True Effective-Ownership (EO) Rank Shield
+  // When a squad contains a mega-owned template anchor (e.g. 76% Haaland -> ~135% captaincy EO),
+  // non-captaining him carries severe rank-drop risk unless another reliable option leads by >= 1.5 xP.
   const scoreNormal = (s: ResolvedSquadPlayer): number => {
     const fxs = s.gwFixtures;
     const isDgw = fxs.length >= 2;
@@ -3812,10 +3870,10 @@ function computeCaptaincyAdvice(
     const profile = s.player.tacticalProfile;
     const avgMatchDiff = getAvgTrueMatchDiff(s);
 
-    const eoShield = Math.min(
-      1.55,
-      Math.pow(Math.max(0, own) / 50, 0.85) * 1.3
-    );
+    const eoShield =
+      own >= 50
+        ? 1.9 + Math.min(0.95, (own - 50) * 0.032)
+        : Math.min(1.72, Math.pow(Math.max(0, own) / 48, 0.92) * 1.72);
     const roleBonus =
       s.player.position.id >= 3
         ? 0.3
@@ -3834,13 +3892,13 @@ function computeCaptaincyAdvice(
 
     const matchupAdj = isDgw
       ? 1.25
-      : Math.min(0.85, Math.max(-0.95, (3.1 - avgMatchDiff) * 0.55));
-    const penBonus = s.player.penaltiesOrder === 1 ? 0.34 : 0;
+      : Math.min(0.75, Math.max(-0.85, (3.08 - avgMatchDiff) * 0.45));
+    const penBonus = s.player.penaltiesOrder === 1 ? 0.36 : 0;
     const droppedPen = profile?.trajectory === "dropped_risk" ? -2.2 : 0;
 
     return (
-      s.gwXpts * 1.42 +
-      haulProb * 3.4 +
+      s.gwXpts * 1.44 +
+      haulProb * 3.1 +
       eoShield +
       roleBonus +
       matchupAdj +
@@ -3862,13 +3920,15 @@ function computeCaptaincyAdvice(
   const normalReason: DoctorCaptainReasonKind =
     normalNode.gwFixtures.length >= 2
       ? "dgw_standout"
-      : normalProfile?.isOopAttacker
-        ? "oop_dual_ceiling"
-        : normalNode.gwFixtures.some((f) => f.isHome && f.difficulty <= 2)
-          ? "home_banker"
-          : normalOwn >= 28
-            ? "template_shield"
-            : "highest_xpts";
+      : normalOwn >= 48
+        ? "template_shield"
+        : normalProfile?.isOopAttacker
+          ? "oop_dual_ceiling"
+          : normalNode.gwFixtures.some((f) => f.isHome && f.difficulty <= 2)
+            ? "home_banker"
+            : normalOwn >= 28
+              ? "template_shield"
+              : "highest_xpts";
 
   const normalPick: DoctorCaptainPick = {
     mode: "normal",
@@ -3946,9 +4006,15 @@ function computeCaptaincyAdvice(
     return true;
   };
 
-  let diffEligible = fitPlaying.filter((s) => isCandidateEligibleForDiff(s, 25));
+  // When Safe Pick is a mega-owned template anchor (>=58%, e.g. Haaland 76% -> ~135% EO),
+  // any non-anchor up to 35% ownership (e.g. Evanilson 30.4% vs HUL H) carries <10% captaincy EO
+  // and acts as a genuine high-leverage differential against the field.
+  const primaryDiffCap = normalOwn >= 58 ? 35 : 25;
+  let diffEligible = fitPlaying.filter((s) =>
+    isCandidateEligibleForDiff(s, primaryDiffCap)
+  );
   if (diffEligible.length === 0 && normalOwn >= 30) {
-    const relativeCap = Math.min(40, Math.max(25, normalOwn - 12));
+    const relativeCap = Math.min(42, Math.max(25, normalOwn - 12));
     diffEligible = fitPlaying.filter((s) =>
       isCandidateEligibleForDiff(s, relativeCap)
     );
@@ -3963,8 +4029,12 @@ function computeCaptaincyAdvice(
       const avgMatchDiff = getAvgTrueMatchDiff(s);
       const isDgw = s.gwFixtures.length >= 2;
 
-      const upsideCore = haulProb * 13.5 + s.gwXpts * 1.18;
-      const lowOwnLeverage = Math.min(1.75, Math.max(-0.35, (24 - own) * 0.085));
+      const upsideCore = haulProb * 13.5 + s.gwXpts * 1.24;
+      const leverageAnchor = normalOwn >= 58 ? 28 : 24;
+      const lowOwnLeverage = Math.min(
+        1.75,
+        Math.max(-0.45, (leverageAnchor - own) * 0.08)
+      );
       const oopEdge = profile?.isOopAttacker
         ? 0.82 + profile.oopIndex * 0.5
         : 0;
@@ -3985,6 +4055,15 @@ function computeCaptaincyAdvice(
           : s.player.cornersOrder === 1 || s.player.freekicksOrder === 1
             ? 0.22
             : 0;
+      const inCrisis = isClubInSevereCrisis(
+        s.player.team.id,
+        clubHealthByTeamId
+      );
+      const crisisPen = inCrisis
+        ? profile?.isClubTalisman
+          ? -0.35
+          : -1.15
+        : 0;
 
       return (
         upsideCore +
@@ -3994,7 +4073,8 @@ function computeCaptaincyAdvice(
         trajectoryEdge +
         defconEdge +
         matchupEdge +
-        setPieceEdge
+        setPieceEdge +
+        crisisPen
       );
     };
 

@@ -141,8 +141,8 @@ export type XptsPlayerInput = {
 const HOME_BASELINE_GOALS = 1.52;
 const AWAY_BASELINE_GOALS = 1.3;
 const MATCH_BASELINE_GOALS = 1.41;
-const STRENGTH_EXPONENT = 1.28;
-const EWMA_DECAY = 0.76;
+const STRENGTH_EXPONENT = 0.92;
+const EWMA_DECAY = 0.78;
 
 /** Venue-aware Tier Priors (1..5): expected GF & GA against an average PL side. */
 const HOME_TIER_GF_PRIOR: Record<number, number> = {
@@ -407,25 +407,26 @@ export function synthesizeCalibratedClubStrength(
       : seasonRateGa;
 
   const effectiveRateGf =
-    rec5Played >= 3 ? 0.65 * seasonRateGf + 0.35 * rec5RateGf : seasonRateGf;
+    rec5Played >= 3 ? 0.74 * seasonRateGf + 0.26 * rec5RateGf : seasonRateGf;
   const effectiveRateGa =
-    rec5Played >= 3 ? 0.65 * seasonRateGa + 0.35 * rec5RateGa : seasonRateGa;
+    rec5Played >= 3 ? 0.74 * seasonRateGa + 0.26 * rec5RateGa : seasonRateGa;
 
+  // Mild table-crisis / contender discipline (avoids double-counting 5-GW GF/GA already in effectiveRate)
   let clubAttFormScale = 1;
   let clubGaFormScale = 1;
-  if (totalPlayed >= 5 && typeof club.seasonPoints === "number") {
+  if (totalPlayed >= 6 && typeof club.seasonPoints === "number") {
     const seasonPpg = club.seasonPoints / totalPlayed;
     const recentPpg =
       rec5Played >= 3 && typeof club.recent5Points === "number"
         ? club.recent5Points / rec5Played
         : seasonPpg;
-    const blendedPpg = 0.52 * seasonPpg + 0.48 * recentPpg;
-    if (blendedPpg < 1.0) {
-      clubAttFormScale = clamp(0.84 + (blendedPpg / 1.0) * 0.16, 0.84, 1);
-      clubGaFormScale = clamp(1.16 - (blendedPpg / 1.0) * 0.16, 1, 1.16);
-    } else if (blendedPpg > 1.8) {
-      clubAttFormScale = clamp(1 + (blendedPpg - 1.8) * 0.08, 1, 1.07);
-      clubGaFormScale = clamp(1 - (blendedPpg - 1.8) * 0.07, 0.94, 1);
+    const blendedPpg = 0.6 * seasonPpg + 0.4 * recentPpg;
+    if (blendedPpg < 0.95) {
+      clubAttFormScale = clamp(0.93 + (blendedPpg / 0.95) * 0.07, 0.93, 1);
+      clubGaFormScale = clamp(1.06 - (blendedPpg / 0.95) * 0.06, 1, 1.06);
+    } else if (blendedPpg > 1.85) {
+      clubAttFormScale = clamp(1 + (blendedPpg - 1.85) * 0.05, 1, 1.04);
+      clubGaFormScale = clamp(1 - (blendedPpg - 1.85) * 0.04, 0.96, 1);
     }
   }
 
@@ -434,27 +435,27 @@ export function synthesizeCalibratedClubStrength(
 
   const venueObsAttHome =
     club.homePlayed > 0
-      ? 0.72 * (adjustedRateGf * homeScaleGf) +
-        0.28 * ((club.homeGoalsFor / club.homePlayed) * clubAttFormScale)
+      ? 0.76 * (adjustedRateGf * homeScaleGf) +
+        0.24 * ((club.homeGoalsFor / club.homePlayed) * clubAttFormScale)
       : priorAttHome;
   const venueObsAttAway =
     club.awayPlayed > 0
-      ? 0.72 * (adjustedRateGf * awayScaleGf) +
-        0.28 * ((club.awayGoalsFor / club.awayPlayed) * clubAttFormScale)
+      ? 0.76 * (adjustedRateGf * awayScaleGf) +
+        0.24 * ((club.awayGoalsFor / club.awayPlayed) * clubAttFormScale)
       : priorAttAway;
   const venueObsGaHome =
     club.homePlayed > 0
-      ? 0.72 * (adjustedRateGa * homeScaleGa) +
-        0.28 * ((club.homeGoalsAgainst / club.homePlayed) * clubGaFormScale)
+      ? 0.76 * (adjustedRateGa * homeScaleGa) +
+        0.24 * ((club.homeGoalsAgainst / club.homePlayed) * clubGaFormScale)
       : priorConcededHome;
   const venueObsGaAway =
     club.awayPlayed > 0
-      ? 0.72 * (adjustedRateGa * awayScaleGa) +
-        0.28 * ((club.awayGoalsAgainst / club.awayPlayed) * clubGaFormScale)
+      ? 0.76 * (adjustedRateGa * awayScaleGa) +
+        0.24 * ((club.awayGoalsAgainst / club.awayPlayed) * clubGaFormScale)
       : priorConcededAway;
 
-  // Decay preseason prior weight rapidly as real Premier League matchweeks accumulate
-  const priorWeight = clamp(10.5 - totalPlayed * 0.55, 3.6, 10.5);
+  // Balanced Empirical Bayes prior weight so club class + stadium home advantage hold steady
+  const priorWeight = clamp(12.5 - totalPlayed * 0.42, 6.0, 12.5);
   const effSample = Math.min(22, totalPlayed);
 
   const postAttHome =
@@ -604,15 +605,15 @@ function calibratePlayerSkillsAndRole(input: XptsPlayerInput): InternalCalibrati
   const priorXa = POS_PRIOR_XA90[posId] ?? 0.12;
   const priorDefcon = POS_PRIOR_DEFCON90[posId] ?? 4.0;
 
-  // 1. EWMA Per-GW Learning across chronological appearances
-  const appearances = (input.gwHistory ?? []).filter((row) => row.minutes >= 12);
+  // 1. EWMA Per-GW Learning across ALL chronological appearances (including sub cameos)
+  const appearances = (input.gwHistory ?? []).filter((row) => row.minutes >= 1);
   let ewmaXg90: number | null = null;
   let ewmaXa90: number | null = null;
   let ewmaDefcon90: number | null = null;
   let recentUnluckyDiff = 0;
   let recentExpectedGI = 0;
 
-  if (appearances.length >= 2) {
+  if (appearances.length >= 3) {
     let wNineties = 0;
     let wGoals = 0;
     let wAssists = 0;
@@ -623,33 +624,43 @@ function calibratePlayerSkillsAndRole(input: XptsPlayerInput): InternalCalibrati
       const app = appearances[i]!;
       const decay = Math.pow(EWMA_DECAY, mLen - 1 - i);
       wNineties += decay * (app.minutes / 90);
-      wGoals += decay * (0.82 * Math.max(0, app.expectedGoals) + 0.18 * Math.max(0, app.goals));
+      wGoals +=
+        decay *
+        (0.82 * Math.max(0, app.expectedGoals) + 0.18 * Math.max(0, app.goals));
       wAssists +=
-        decay * (0.82 * Math.max(0, app.expectedAssists) + 0.18 * Math.max(0, app.assists));
+        decay *
+        (0.82 * Math.max(0, app.expectedAssists) +
+          0.18 * Math.max(0, app.assists));
       wDefcon += decay * Math.max(0, app.defcon);
     }
 
-    const ewmaPrior = 2.2;
+    // 4.2-ninety Empirical Bayes EWMA prior prevents single-game fluke spikes (`Longstaff` 19-pt outlier)
+    const ewmaPrior = 4.2;
     ewmaXg90 = (wGoals + priorXg * ewmaPrior) / (wNineties + ewmaPrior);
     ewmaXa90 = (wAssists + priorXa * ewmaPrior) / (wNineties + ewmaPrior);
-    ewmaDefcon90 = (wDefcon + priorDefcon * 1.6) / (wNineties + 1.6);
+    ewmaDefcon90 = (wDefcon + priorDefcon * 2.2) / (wNineties + 2.2);
 
-    const last4Apps = appearances.slice(-4);
-    const recentActualGA = last4Apps.reduce(
+    const fullStarts = appearances.filter((a) => a.minutes >= 45);
+    const last4Starts = fullStarts.slice(-4);
+    const recentActualGA = last4Starts.reduce(
       (sum, a) => sum + Math.max(0, a.goals) + Math.max(0, a.assists),
       0
     );
-    recentExpectedGI = last4Apps.reduce(
-      (sum, a) => sum + Math.max(0, a.expectedGoals) + Math.max(0, a.expectedAssists),
+    recentExpectedGI = last4Starts.reduce(
+      (sum, a) =>
+        sum + Math.max(0, a.expectedGoals) + Math.max(0, a.expectedAssists),
       0
     );
     recentUnluckyDiff = recentExpectedGI - recentActualGA;
   }
 
   // 2. OOP Attacking Defender Detection (`De Cuyper` winger / inverted wing-back profile)
-  const rawSeasonXgi90 = nineties >= 1.5 ? (safeXg + safeXa) / nineties : priorXg + priorXa;
+  const rawSeasonXgi90 =
+    nineties >= 1.5 ? (safeXg + safeXa) / nineties : priorXg + priorXa;
   const recentEwmaXgi90 =
-    ewmaXg90 !== null && ewmaXa90 !== null ? ewmaXg90 + ewmaXa90 : rawSeasonXgi90;
+    ewmaXg90 !== null && ewmaXa90 !== null
+      ? ewmaXg90 + ewmaXa90
+      : rawSeasonXgi90;
   const effectiveRawXgi90 = Math.max(rawSeasonXgi90, recentEwmaXgi90);
 
   const creatRank = input.rawSignals?.creativityRankType ?? null;
@@ -686,19 +697,28 @@ function calibratePlayerSkillsAndRole(input: XptsPlayerInput): InternalCalibrati
     );
   }
   const isOopAttacker =
-    posId === 2 && safeMinutes >= 240 && (oopIndex >= 0.46 || effectiveRawXgi90 >= 0.27);
+    posId === 2 &&
+    safeMinutes >= 240 &&
+    (oopIndex >= 0.46 || effectiveRawXgi90 >= 0.27);
 
   // Light shrinkage for confirmed OOP defenders so their real winger output isn't flattened to CB priors
-  const attPriorNineties = isOopAttacker ? 2.0 : 3.0;
+  const attPriorNineties = isOopAttacker ? 2.2 : 3.2;
   const seasonShrunkXg90 =
-    (blendedSeasonGoals + priorXg * attPriorNineties) / (nineties + attPriorNineties);
+    (blendedSeasonGoals + priorXg * attPriorNineties) /
+    (nineties + attPriorNineties);
   const seasonShrunkXa90 =
-    (blendedSeasonAssists + priorXa * attPriorNineties) / (nineties + attPriorNineties);
+    (blendedSeasonAssists + priorXa * attPriorNineties) /
+    (nineties + attPriorNineties);
 
+  // Anchor 72% on full-season Opta rate + 28% EWMA recency so true class holds steady while trends adapt
   let calibratedXg90 =
-    ewmaXg90 !== null ? 0.56 * seasonShrunkXg90 + 0.44 * ewmaXg90 : seasonShrunkXg90;
+    ewmaXg90 !== null
+      ? 0.72 * seasonShrunkXg90 + 0.28 * ewmaXg90
+      : seasonShrunkXg90;
   const calibratedXa90 =
-    ewmaXa90 !== null ? 0.56 * seasonShrunkXa90 + 0.44 * ewmaXa90 : seasonShrunkXa90;
+    ewmaXa90 !== null
+      ? 0.72 * seasonShrunkXa90 + 0.28 * ewmaXa90
+      : seasonShrunkXa90;
 
   if (input.penaltiesOrder === 1 && nineties < 4) {
     calibratedXg90 += 0.09;
@@ -707,15 +727,18 @@ function calibratePlayerSkillsAndRole(input: XptsPlayerInput): InternalCalibrati
   // 3. DEFCON Monster Detection (`Muharemović` high-volume ball-recovery floor)
   const defPriorNineties = 2.0;
   const seasonDefcon90 =
-    (safeDefcon + priorDefcon * defPriorNineties) / (nineties + defPriorNineties);
+    (safeDefcon + priorDefcon * defPriorNineties) /
+    (nineties + defPriorNineties);
   const calibratedDefcon90 =
-    ewmaDefcon90 !== null ? 0.62 * seasonDefcon90 + 0.38 * ewmaDefcon90 : seasonDefcon90;
+    ewmaDefcon90 !== null
+      ? 0.68 * seasonDefcon90 + 0.32 * ewmaDefcon90
+      : seasonDefcon90;
   const isDefconMonster =
     safeMinutes >= 270 &&
     ((posId === 2 && calibratedDefcon90 >= 9.2) ||
       (posId >= 3 && calibratedDefcon90 >= 10.6));
 
-  // 4. Club Talisman Detection (`Bruno Fernandes` xGI share + set-piece monopoly)
+  // 4. Club Talisman Detection (`Bruno Fernandes` / `Haaland` xGI share + set-piece monopoly)
   const clubFloorXgi = Math.max(8, safeTeamFinished * 1.05);
   const clubDenom = Math.max(clubFloorXgi, finiteOr(input.clubTotalXgi, 0));
   const clubXgiShare = round2(clamp((safeXg + safeXa) / clubDenom, 0, 0.85));
@@ -747,6 +770,8 @@ function calibratePlayerSkillsAndRole(input: XptsPlayerInput): InternalCalibrati
   const startsLast3 = last3Club.filter((m) => m >= 60).length;
   const cameosLast3 = last3Club.filter((m) => m >= 1 && m <= 34).length;
   const startsLast5 = last5Club.filter((m) => m >= 60).length;
+  const recent5StartRate =
+    last5Club.length > 0 ? startsLast5 / last5Club.length : rawStartRatio;
 
   const nonGapMatches = Math.max(1, safeTeamFinished - trailingZeros);
   const preGapStartRate = clamp(safeStarts / nonGapMatches, 0, 1);
@@ -775,7 +800,10 @@ function calibratePlayerSkillsAndRole(input: XptsPlayerInput): InternalCalibrati
         last3Club[last3Club.length - 1]! <= 32 &&
         last3Club[last3Club.length - 2]! < 60 &&
         startsLast3 === 0) ||
-      (isFullyAvailable && trailingZeros >= 2 && startsLast5 <= 1 && rawStartRatio < 0.82) ||
+      (isFullyAvailable &&
+        trailingZeros >= 2 &&
+        startsLast5 <= 1 &&
+        rawStartRatio < 0.82) ||
       trailingZeros >= 5);
 
   let trajectory: PlayerTrajectoryKind = "steady";
@@ -784,10 +812,12 @@ function calibratePlayerSkillsAndRole(input: XptsPlayerInput): InternalCalibrati
   } else if (isDroppedRisk) {
     trajectory = "dropped_risk";
   } else if (
-    isBreakoutStarter ||
+    (isBreakoutStarter && safeStarts >= 5) ||
     (startsLast3 >= 2 &&
-      appearances.length >= 3 &&
-      recentEwmaXgi90 >= Math.max(posId === 2 ? 0.24 : 0.34, rawSeasonXgi90 * 1.24))
+      safeStarts >= 5 &&
+      appearances.length >= 4 &&
+      recentEwmaXgi90 >=
+        Math.max(posId === 2 ? 0.24 : 0.34, rawSeasonXgi90 * 1.2))
   ) {
     trajectory = "rising";
   } else if (
@@ -806,7 +836,7 @@ function calibratePlayerSkillsAndRole(input: XptsPlayerInput): InternalCalibrati
     trajectory = "cooling";
   }
 
-  // Calibrate `startRatio` and `recencyMultiplier` using learned trajectory
+  // Calibrate `startRatio` and `recencyMultiplier` using Bayesian minutes progression
   const sparkPlayed = input.formSpark.filter((v) => v !== null && v > 0).length;
   const hasRecentActivity =
     formVal >= 1.2 ||
@@ -822,10 +852,19 @@ function calibratePlayerSkillsAndRole(input: XptsPlayerInput): InternalCalibrati
     startRatio = clamp(preGapStartRate * layoffFactor, 0.72, 0.92);
     recencyMultiplier = 1;
   } else if (isBreakoutStarter) {
-    startRatio = Math.max(rawStartRatio, startsLast3 === 3 ? 0.87 : 0.81);
-    recencyMultiplier = 1.04;
+    // Bayesian ramp: a player with only 3/12 starts (`Longstaff`) rises modestly (~0.52..0.64),
+    // reaching 0.82+ only once backed by >= 5..6 real starts!
+    const maxBreakoutCap =
+      safeStarts <= 3 ? 0.62 : safeStarts === 4 ? 0.74 : 0.87;
+    const blendedBreakout =
+      0.46 * rawStartRatio +
+      0.54 * recent5StartRate +
+      (startsLast3 === 3 ? 0.06 : 0);
+    startRatio = clamp(blendedBreakout, rawStartRatio, maxBreakoutCap);
+    recencyMultiplier = 1.0;
   } else if (isDroppedRisk) {
-    recencyMultiplier = trailingZeros >= 3 ? 0.32 : cameosLast3 >= 2 ? 0.44 : 0.5;
+    recencyMultiplier =
+      trailingZeros >= 3 ? 0.32 : cameosLast3 >= 2 ? 0.44 : 0.5;
   } else {
     const fullNinetyRecoveryBoost =
       availFactor >= 1 &&
@@ -1213,24 +1252,20 @@ export function calculatePlayerNextGwXpts(
     const minsShare = expectedMins / 90;
 
     let attackMultiplier = clamp(
-      Math.pow(lambdaFor / MATCH_BASELINE_GOALS, 1.05),
-      0.46,
-      1.84
+      Math.pow(lambdaFor / MATCH_BASELINE_GOALS, 0.85),
+      0.65,
+      1.4
     );
 
     // Club Talismans monopolize penalty/set-piece/transition xGI even when their club's
-    // open-play baseline is average, and surge when facing leaky defences (`lambdaFor >= 1.25`).
-    if (cal.profile.isClubTalisman) {
-      if (attackMultiplier < 1) {
-        attackMultiplier = 0.62 * attackMultiplier + 0.38 * 1.0;
-      } else if (lambdaFor >= 1.25) {
-        attackMultiplier = Math.min(1.88, attackMultiplier * 1.06);
-      }
+    // open-play baseline is below average, preventing star attackers from being over-crushed.
+    if (cal.profile.isClubTalisman && attackMultiplier < 1) {
+      attackMultiplier = 0.74 * attackMultiplier + 0.26 * 1.0;
     }
 
     const penBoxEdge =
       input.penaltiesOrder === 1
-        ? 0.052 * clamp((lambdaFor - 1.15) / 0.85, 0.15, 1.32)
+        ? 0.048 * clamp((lambdaFor - 1.15) / 0.85, 0.22, 1.18)
         : 0;
 
     const matchXg =

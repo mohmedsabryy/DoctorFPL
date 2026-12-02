@@ -763,7 +763,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
   return { data: rows, meta };
 }
 
-export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v6"], {
+export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v7"], {
   revalidate: 300,
   tags: [TAGS.bootstrap, TAGS.fixtures],
 });
