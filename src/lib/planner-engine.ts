@@ -259,6 +259,46 @@ function isPlayerDoubtful(player: PlannerPlayer): boolean {
   );
 }
 
+function isPlayerOutInGw(player: PlannerPlayer, gameweekId: number): boolean {
+  if (player.status === "u") return true;
+  if (
+    player.status === "i" ||
+    player.status === "s" ||
+    player.chanceOfPlaying === 0
+  ) {
+    if (
+      typeof player.returnFromGw === "number" &&
+      gameweekId >= player.returnFromGw
+    ) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+function isPlayerDoubtfulInGw(
+  player: PlannerPlayer,
+  gameweekId: number,
+  openGwId?: number
+): boolean {
+  if (isPlayerOutInGw(player, gameweekId)) return false;
+  if (
+    player.status === "d" ||
+    (player.chanceOfPlaying !== null && player.chanceOfPlaying < 100)
+  ) {
+    if (
+      typeof openGwId === "number" &&
+      gameweekId >= openGwId + 2 &&
+      (player.chanceOfPlaying ?? 75) >= 50
+    ) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
 export function getPlayerGwXpts(
   player: PlannerPlayer,
   gameweekId: number
@@ -646,7 +686,7 @@ export function optimizeLineupForSquad(
 
   const starterSelectionValue = (p: PlannerPlayer): number => {
     const xpts = getPlayerGwXpts(p, gameweekId);
-    const outPenalty = isPlayerOut(p) || xpts <= 0 ? -100 : 0;
+    const outPenalty = isPlayerOutInGw(p, gameweekId) || xpts <= 0 ? -100 : 0;
     const fxs = getFixturesForPlayer(p);
     const hasHome = fxs.some((f) => f.isHome);
     const isDgw = fxs.length >= 2;
@@ -655,7 +695,8 @@ export function optimizeLineupForSquad(
         ? (p.starts ?? 0) / p.teamFinishedFixtures
         : 0.75;
     const fullyFit =
-      !isPlayerOut(p) && (p.chanceOfPlaying === null || p.chanceOfPlaying >= 100);
+      !isPlayerOutInGw(p, gameweekId) &&
+      (p.chanceOfPlaying === null || p.chanceOfPlaying >= 100);
     const doubtMicro =
       p.chanceOfPlaying !== null && p.chanceOfPlaying < 75 ? -0.03 : 0;
 
@@ -761,7 +802,7 @@ export function optimizeLineupForSquad(
   // Realistic Captaincy & Vice-Captaincy Selection (strictly grounded in xPts + fitness)
   const captainCandidateScore = (p: PlannerPlayer): number => {
     const xpts = getPlayerGwXpts(p, gameweekId);
-    if (isPlayerOut(p) || xpts <= 0) return -100;
+    if (isPlayerOutInGw(p, gameweekId) || xpts <= 0) return -100;
 
     const fxs = getFixturesForPlayer(p);
     const isDgw = fxs.length >= 2;
@@ -2068,8 +2109,8 @@ export function simulatePlannerHorizon(
         next3Fixtures,
         next3GwSlots,
         isTransferredInThisGw: !isFreeScratchSetup && !preSet.has(member.id),
-        isFlaggedOut: isPlayerOut(p),
-        isDoubtful: isPlayerDoubtful(p),
+        isFlaggedOut: isPlayerOutInGw(p, gw),
+        isDoubtful: isPlayerDoubtfulInGw(p, gw, startGw),
       };
     };
 
@@ -2904,23 +2945,32 @@ function evaluateSquadGwProjection(
   squadPlayers: ReadonlyArray<PlannerPlayer>,
   teamFixtures: PlannerDataset["teamFixtures"],
   gw: number,
-  chipInGw: FplChipCode | null
+  chipInGw: FplChipCode | null,
+  baseGw?: number
 ): SquadGwEvalResult {
   if (squadPlayers.length === 0) {
     return { xiXpts: 0, captainId: null, captainXpts: 0, benchSafety: 0 };
   }
 
+  const knockDecay =
+    baseGw !== undefined && gw >= baseGw + 2
+      ? 0
+      : baseGw !== undefined && gw === baseGw + 1
+        ? 0.35
+        : 1;
+
   const scored = squadPlayers.map((p) => {
     const xpts = getPlayerGwXpts(p, gw);
-    const out = isPlayerOut(p);
+    const out = isPlayerOutInGw(p, gw);
     const fxs = teamFixtures[p.team.id]?.[gw] ?? [];
     const pos = toPosId(p.position.id);
-    const knockPenalty =
-      p.chanceOfPlaying !== null && p.chanceOfPlaying < 75
+    const rawKnockPenalty =
+      !out && p.chanceOfPlaying !== null && p.chanceOfPlaying < 75
         ? -0.85
-        : p.chanceOfPlaying !== null && p.chanceOfPlaying < 100
+        : !out && p.chanceOfPlaying !== null && p.chanceOfPlaying < 100
           ? -0.25
           : 0;
+    const knockPenalty = rawKnockPenalty * knockDecay;
     const capScore =
       out || xpts <= 0
         ? -100
@@ -3194,7 +3244,8 @@ function buildSquadEvaluatorContext(
         basePlayers,
         dataset.teamFixtures,
         g,
-        k === 0 ? gwState.activeChip : null
+        k === 0 ? gwState.activeChip : null,
+        gw
       )
     );
   }
@@ -3313,7 +3364,8 @@ function evaluateCandidateMoveSet({
       nextPlayers,
       dataset.teamFixtures,
       g,
-      k === 0 ? gwState.activeChip : null
+      k === 0 ? gwState.activeChip : null,
+      ctx.gw
     );
     const base = ctx.baseProj[k]!;
     const diff = post.xiXpts - base.xiXpts;
@@ -3403,6 +3455,24 @@ function evaluateCandidateMoveSet({
           return null;
         }
       }
+    }
+
+    // 1-GW Suspension Hold Guard: never take a -4 hit (and strongly prefer free bench cover)
+    // when a core starter is only serving a 1-match ban and returns next GW with >= 4.2 xP.
+    const isOneGwBanReturningNext =
+      outNode.player.status === "s" &&
+      outNode.player.returnFromGw === ctx.gw + 1 &&
+      getPlayerGwXpts(outNode.player, ctx.gw + 1) >= 4.2;
+    if (
+      allowTargetOverrideId === null &&
+      !ctx.isFreeHit &&
+      isOneGwBanReturningNext &&
+      playingBenchCount >= 1
+    ) {
+      if (extraHitCost > 0) {
+        return null;
+      }
+      strategicAdj -= 2.35;
     }
 
     // Protect healthy assets with locked resale profit, template ownership, or green turnarounds & DGWs
@@ -3621,7 +3691,14 @@ function buildDoctorCandidatePools(
   for (const pos of [1, 2, 3, 4]) {
     const validForPos = dataset.players.filter((p) => {
       if (p.position.id !== pos || squadIds.has(p.id)) return false;
-      if (isPlayerOut(p) || isPlayerDoubtful(p)) return false;
+      if (
+        p.status === "i" ||
+        p.status === "d" ||
+        p.status === "u" ||
+        isPlayerOutInGw(p, gw)
+      ) {
+        return false;
+      }
       if (p.tacticalProfile?.trajectory === "dropped_risk") return false;
       if (
         isIncomingScheduleTrap({
@@ -3639,14 +3716,25 @@ function buildDoctorCandidatePools(
 
     const upgrades = validForPos
       .filter((p) => {
-        const fin = Math.max(1, p.teamFinishedFixtures || 1);
-        const startRatio = (p.starts ?? 0) / fin;
+        const totalFin = p.teamFinishedFixtures || 0;
+        const eligFin = Math.max(1, p.eligibleClubFixtures ?? totalFin ?? 1);
+        const isMidSeasonSigning =
+          typeof p.eligibleClubFixtures === "number" &&
+          p.eligibleClubFixtures < totalFin;
+        const startsCount = p.starts ?? 0;
+        if (isMidSeasonSigning) {
+          if (startsCount < 2 || startsCount / eligFin < 0.6) {
+            return false;
+          }
+          return true;
+        }
+        const startRatio = startsCount / eligFin;
         const traj = p.tacticalProfile?.trajectory;
-        const minReqStartRatio = p.teamFinishedFixtures >= 6 ? 0.5 : 0.58;
+        const minReqStartRatio = totalFin >= 6 ? 0.5 : 0.58;
         if (
-          p.teamFinishedFixtures >= 4 &&
+          totalFin >= 4 &&
           startRatio < minReqStartRatio &&
-          !(traj === "returning_star" && (p.starts ?? 0) >= 5)
+          !(traj === "returning_star" && startsCount >= 5)
         ) {
           return false;
         }
@@ -3668,9 +3756,18 @@ function buildDoctorCandidatePools(
       .filter((p) => {
         if (p.nowCost > maxEnablerPrice) return false;
         const gwXp = getPlayerGwXpts(p, gw);
-        const fin = Math.max(1, p.teamFinishedFixtures || 1);
-        const startRatio = (p.starts ?? 0) / fin;
-        if (p.teamFinishedFixtures >= 6 && startRatio < 0.5) return false;
+        const totalFin = p.teamFinishedFixtures || 0;
+        const eligFin = Math.max(1, p.eligibleClubFixtures ?? totalFin ?? 1);
+        const startsCount = p.starts ?? 0;
+        const startRatio = startsCount / eligFin;
+        if (
+          typeof p.eligibleClubFixtures === "number" &&
+          p.eligibleClubFixtures < totalFin &&
+          startsCount < 2
+        ) {
+          return false;
+        }
+        if (totalFin >= 6 && startRatio < 0.5) return false;
         return gwXp >= 2.2 && startRatio >= 0.5;
       })
       .sort((a, b) => {
@@ -4153,7 +4250,13 @@ export function computeDoctorSuggest({
   const targetClubCap = new Map<number, number>();
   const rankedTargets = dataset.players
     .filter((p) => {
-      if (squadIds.has(p.id) || isPlayerOut(p) || isPlayerDoubtful(p)) {
+      if (
+        squadIds.has(p.id) ||
+        p.status === "i" ||
+        p.status === "d" ||
+        p.status === "u" ||
+        isPlayerOutInGw(p, gw)
+      ) {
         return false;
       }
       const curFx = dataset.teamFixtures[p.team.id]?.[gw] ?? [];

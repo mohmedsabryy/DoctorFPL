@@ -63,6 +63,10 @@ export type PlannerPlayer = PlayerBoardItem & {
   haulProbByGw?: Record<number, number>;
   /** Data-driven tactical role & trajectory profile learned from per-GW match stats. */
   tacticalProfile?: PlayerTacticalProfile;
+  /** First Gameweek ID (`baseGw..38`) in which a suspended/injured player is projected eligible (`null` if unknown/departed). */
+  returnFromGw?: number | null;
+  /** Finished PL fixtures since `team_join_date` for mid-season overseas signings (defaults to `teamFinishedFixtures`). */
+  eligibleClubFixtures?: number;
 };
 
 export type PlannerGameweekDto = {

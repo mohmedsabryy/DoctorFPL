@@ -43,6 +43,14 @@ async function main(): Promise<void> {
     suggestSmartTransfers,
   } = await import("../src/lib/planner-engine");
   const { resolveUpcomingOpenGameweekId } = await import("../src/lib/fdr-model");
+  const {
+    calculatePlayerNextGwXpts,
+    computeLeagueStrengthAverages,
+    computePlayerTacticalProfile,
+    parseFplNewsReturnInfo,
+    resolvePlayerReturnFromGw,
+    synthesizeCalibratedClubStrength,
+  } = await import("../src/lib/xpts");
   const { isValidFullSquad, isValidStartingXi } = await import(
     "../src/lib/fpl-rules"
   );
@@ -1025,14 +1033,21 @@ async function main(): Promise<void> {
   // ── 7. Self-Learning Tactical Profiler & Live GW 14 Scenario Verification ──
   const deCuyper = dataset.players.find((p) => p.webName === "De Cuyper");
   if (deCuyper && deCuyper.minutes >= 240) {
+    const dcBaseHaul = deCuyper.haulProbByGw?.[baseGw] ?? 0;
+    const dcPeak3Haul = Math.max(
+      dcBaseHaul,
+      deCuyper.haulProbByGw?.[baseGw + 1] ?? 0,
+      deCuyper.haulProbByGw?.[baseGw + 2] ?? 0
+    );
     check(
       "Tactical Profiler detects OOP Winger-Defender (`De Cuyper` isOopAttacker + haulProb ceiling)",
       Boolean(
         deCuyper.tacticalProfile?.isOopAttacker &&
           deCuyper.tacticalProfile.oopIndex >= 0.6 &&
-          (deCuyper.haulProbByGw?.[baseGw] ?? 0) >= 0.14
+          dcBaseHaul >= 0.125 &&
+          dcPeak3Haul >= 0.15
       ),
-      `oopIndex=${deCuyper.tacticalProfile?.oopIndex}, haulProb=${deCuyper.haulProbByGw?.[baseGw]}`
+      `oopIndex=${deCuyper.tacticalProfile?.oopIndex}, baseHaul=${dcBaseHaul}, peak3Haul=${dcPeak3Haul}`
     );
   }
 
@@ -1195,6 +1210,455 @@ async function main(): Promise<void> {
       `Longstaff gw14=${longstaff.xptsByGw[14]}, suggested=${longstaffSuggested}`
     );
   }
+
+  // --- DoctorFPL xPts 3.1 Regression Checks ---
+  // 1. Club-Attack De-duplication & Smooth Bayesian Penalty Prior (zero cliff at 4 nineties)
+  const eliteClub = synthesizeCalibratedClubStrength({
+    id: 901,
+    strength: 5,
+    strengthAttackHome: 0,
+    strengthAttackAway: 0,
+    strengthDefHome: 0,
+    strengthDefAway: 0,
+    rawOverallHome: 5,
+    rawOverallAway: 5,
+    homePlayed: 6,
+    homeGoalsFor: 15,
+    homeGoalsAgainst: 4,
+    awayPlayed: 6,
+    awayGoalsFor: 11,
+    awayGoalsAgainst: 6,
+    teamTotalXg: 25,
+    teamTotalXgc: 10,
+    seasonPoints: 28,
+    recent5Played: 5,
+    recent5GoalsFor: 11,
+    recent5GoalsAgainst: 4,
+    recent5Points: 12,
+  });
+  const solidOpp = synthesizeCalibratedClubStrength({
+    id: 902,
+    strength: 4,
+    strengthAttackHome: 0,
+    strengthAttackAway: 0,
+    strengthDefHome: 0,
+    strengthDefAway: 0,
+    rawOverallHome: 4,
+    rawOverallAway: 4,
+    homePlayed: 6,
+    homeGoalsFor: 10,
+    homeGoalsAgainst: 6,
+    awayPlayed: 6,
+    awayGoalsFor: 8,
+    awayGoalsAgainst: 8,
+    teamTotalXg: 18,
+    teamTotalXgc: 14,
+    seasonPoints: 20,
+    recent5Played: 5,
+    recent5GoalsFor: 8,
+    recent5GoalsAgainst: 6,
+    recent5Points: 9,
+  });
+  const weakClub = synthesizeCalibratedClubStrength({
+    id: 903,
+    strength: 2,
+    strengthAttackHome: 0,
+    strengthAttackAway: 0,
+    strengthDefHome: 0,
+    strengthDefAway: 0,
+    rawOverallHome: 2,
+    rawOverallAway: 2,
+    homePlayed: 6,
+    homeGoalsFor: 7,
+    homeGoalsAgainst: 11,
+    awayPlayed: 6,
+    awayGoalsFor: 5,
+    awayGoalsAgainst: 13,
+    teamTotalXg: 12,
+    teamTotalXgc: 24,
+    seasonPoints: 10,
+    recent5Played: 5,
+    recent5GoalsFor: 4,
+    recent5GoalsAgainst: 10,
+    recent5Points: 4,
+  });
+  const synMap = new Map([
+    [eliteClub.id, eliteClub],
+    [solidOpp.id, solidOpp],
+    [weakClub.id, weakClub],
+  ]);
+  const synAvgs = computeLeagueStrengthAverages(synMap.values());
+  const synOppRef = {
+    id: solidOpp.id,
+    code: 1,
+    name: "Solid",
+    nameAr: null,
+    shortName: "SOL",
+    shortNameAr: null,
+  };
+  const synWeakRef = {
+    id: weakClub.id,
+    code: 2,
+    name: "Weak",
+    nameAr: null,
+    shortName: "WEA",
+    shortNameAr: null,
+  };
+  const eliteAwayAtt = calculatePlayerNextGwXpts(
+    {
+      positionId: 4,
+      teamId: eliteClub.id,
+      status: "a",
+      chanceOfPlaying: 100,
+      minutes: 990,
+      starts: 11,
+      teamFinishedFixtures: 12,
+      form: 5.5,
+      formSpark: [6, 5, 2, 8, 5],
+      goalsScored: 6,
+      assists: 2,
+      expectedGoals: 6.2,
+      expectedAssists: 1.8,
+      defcon: 28,
+      saves: 0,
+      bonus: 8,
+      yellowCards: 1,
+      redCards: 0,
+      penaltiesOrder: null,
+      nextFixtures: [
+        {
+          fixtureId: 9001,
+          gameweekId: 14,
+          kickoffTime: "2026-12-05T15:00:00.000Z",
+          opponent: synOppRef,
+          isHome: false,
+          difficulty: 4,
+        },
+      ],
+    },
+    14,
+    synMap,
+    synAvgs
+  );
+  const eliteHomeAtt = calculatePlayerNextGwXpts(
+    {
+      positionId: 4,
+      teamId: eliteClub.id,
+      status: "a",
+      chanceOfPlaying: 100,
+      minutes: 990,
+      starts: 11,
+      teamFinishedFixtures: 12,
+      form: 5.5,
+      formSpark: [6, 5, 2, 8, 5],
+      goalsScored: 6,
+      assists: 2,
+      expectedGoals: 6.2,
+      expectedAssists: 1.8,
+      defcon: 28,
+      saves: 0,
+      bonus: 8,
+      yellowCards: 1,
+      redCards: 0,
+      penaltiesOrder: null,
+      nextFixtures: [
+        {
+          fixtureId: 9002,
+          gameweekId: 14,
+          kickoffTime: "2026-12-05T15:00:00.000Z",
+          opponent: synWeakRef,
+          isHome: true,
+          difficulty: 2,
+        },
+      ],
+    },
+    14,
+    synMap,
+    synAvgs
+  );
+  const penBelow4 = calculatePlayerNextGwXpts(
+    {
+      positionId: 3,
+      teamId: solidOpp.id,
+      status: "a",
+      chanceOfPlaying: 100,
+      minutes: 351,
+      starts: 4,
+      teamFinishedFixtures: 5,
+      form: 5.0,
+      formSpark: [5, 6, 4, 5, null],
+      goalsScored: 2,
+      assists: 1,
+      expectedGoals: 2.0,
+      expectedAssists: 1.0,
+      defcon: 24,
+      saves: 0,
+      bonus: 4,
+      yellowCards: 1,
+      redCards: 0,
+      penaltiesOrder: 1,
+      nextFixtures: [
+        {
+          fixtureId: 9003,
+          gameweekId: 14,
+          kickoffTime: "2026-12-05T15:00:00.000Z",
+          opponent: synWeakRef,
+          isHome: true,
+          difficulty: 2,
+        },
+      ],
+    },
+    14,
+    synMap,
+    synAvgs
+  );
+  const penAbove4 = calculatePlayerNextGwXpts(
+    {
+      positionId: 3,
+      teamId: solidOpp.id,
+      status: "a",
+      chanceOfPlaying: 100,
+      minutes: 369,
+      starts: 4,
+      teamFinishedFixtures: 5,
+      form: 5.0,
+      formSpark: [5, 6, 4, 5, null],
+      goalsScored: 2,
+      assists: 1,
+      expectedGoals: 2.1,
+      expectedAssists: 1.05,
+      defcon: 25,
+      saves: 0,
+      bonus: 4,
+      yellowCards: 1,
+      redCards: 0,
+      penaltiesOrder: 1,
+      nextFixtures: [
+        {
+          fixtureId: 9003,
+          gameweekId: 14,
+          kickoffTime: "2026-12-05T15:00:00.000Z",
+          opponent: synWeakRef,
+          isHome: true,
+          difficulty: 2,
+        },
+      ],
+    },
+    14,
+    synMap,
+    synAvgs
+  );
+  check(
+    "xPts 3.1 Club-Attack De-duplication & Smooth Penalty Prior (no 4-ninety cliff)",
+    eliteHomeAtt.total > eliteAwayAtt.total + 1.0 &&
+      Math.abs(penAbove4.total - penBelow4.total) <= 0.25,
+    `eliteAway=${eliteAwayAtt.total}, eliteHome=${eliteHomeAtt.total}, pen3.9=${penBelow4.total}, pen4.1=${penAbove4.total}`
+  );
+
+  // 2. Official FPL Return-Date Parsing, Mid-GW Ban Expiry & 75% Knock Horizon Recovery
+  const parsedDec5 = parseFplNewsReturnInfo(
+    "Suspended until 5 Dec",
+    Date.UTC(2026, 11, 2)
+  );
+  const parsedJan4 = parseFplNewsReturnInfo(
+    "Suspended until 4 Jan",
+    Date.UTC(2026, 11, 28)
+  );
+  check(
+    "FPL news return-date parser resolves Dec & cross-year Jan dates accurately",
+    parsedDec5.kind === "suspended_until" &&
+      parsedDec5.returnUtcMs === Date.UTC(2026, 11, 5) &&
+      parsedJan4.kind === "suspended_until" &&
+      parsedJan4.returnUtcMs === Date.UTC(2027, 0, 4),
+    `dec5=${parsedDec5.returnUtcMs}, jan4=${parsedJan4.returnUtcMs}`
+  );
+
+  const thiagoLive = dataset.players.find(
+    (p) =>
+      p.webName === "Thiago" &&
+      p.status === "s" &&
+      (p.news ?? "").toLowerCase().includes("suspended until 5 dec")
+  );
+  if (thiagoLive && baseGw === 14) {
+    check(
+      "Midweek GW 13 ban expiring 5 Dec restores full GW 14 eligibility & xPts (Thiago)",
+      thiagoLive.returnFromGw === 14 && (thiagoLive.xptsByGw[14] ?? 0) >= 3.2,
+      `Thiago returnFromGw=${thiagoLive.returnFromGw}, gw14=${thiagoLive.xptsByGw[14]}`
+    );
+  }
+
+  const riceLive = dataset.players.find(
+    (p) => p.webName === "Rice" && p.status === "d" && p.chanceOfPlaying === 75
+  );
+  if (riceLive && baseGw === 14) {
+    const gw15Rice = riceLive.xptsByGw[15] ?? 0;
+    const gw16Rice = riceLive.xptsByGw[16] ?? 0;
+    check(
+      "75% doubtful starter (Rice) recovers availability across GW 15..16 instead of freezing at 75%",
+      gw15Rice >= 2.8 && gw16Rice >= 2.8,
+      `Rice gw14=${riceLive.xptsByGw[14]}, gw15=${gw15Rice}, gw16=${gw16Rice}`
+    );
+  }
+
+  // 3. Synthetic 1-GW Suspended Star in GW 14 (returning GW 15) -> Bench Cover, NOT -4 panic sell!
+  const haalandLive = dataset.players.find(
+    (p) => p.webName === "Haaland" && p.position.id === 4
+  );
+  if (haalandLive && baseGw === 14) {
+    const haaland1GwBan = {
+      ...haalandLive,
+      status: "s",
+      chanceOfPlaying: 0,
+      news: "Suspended until 12 Dec",
+      returnFromGw: 15,
+      xptsByGw: {
+        ...haalandLive.xptsByGw,
+        14: 0,
+        15: Math.max(5.5, haalandLive.xptsByGw[15] ?? 5.5),
+        16: Math.max(5.5, haalandLive.xptsByGw[16] ?? 5.5),
+      },
+    };
+    const bannedDataset = {
+      ...dataset,
+      players: dataset.players.map((p) =>
+        p.id === haalandLive.id ? haaland1GwBan : p
+      ),
+    };
+    const banBenchFwd = bannedDataset.players.find(
+      (p) =>
+        p.position.id === 4 &&
+        p.status === "a" &&
+        (p.xptsByGw[14] ?? 0) >= 3.8 &&
+        !simDraft.initialSquad.some((m) => m.id === p.id)
+    );
+    if (banBenchFwd) {
+      const banSquad = [...simDraft.initialSquad];
+      const fwdIndices = banSquad
+        .map((m, idx) => ({
+          idx,
+          pos: bannedDataset.players.find((p) => p.id === m.id)?.position.id,
+        }))
+        .filter((x) => x.pos === 4)
+        .map((x) => x.idx);
+      if (fwdIndices.length >= 2) {
+        banSquad[fwdIndices[0]!] = {
+          id: haaland1GwBan.id,
+          purchasePrice: haaland1GwBan.nowCost,
+        };
+        banSquad[fwdIndices[1]!] = {
+          id: banBenchFwd.id,
+          purchasePrice: banBenchFwd.nowCost,
+        };
+        const banDraft = {
+          ...simDraft,
+          baseGw: 14,
+          initialBank: 5,
+          initialFreeTransfers: 1,
+          initialSquad: banSquad,
+          initialLineup: {
+            starterIds: [
+              ...simDraft.initialLineup.starterIds.filter(
+                (id) =>
+                  id !== simDraft.initialSquad[fwdIndices[0]!]!.id &&
+                  id !== simDraft.initialSquad[fwdIndices[1]!]!.id
+              ),
+              haaland1GwBan.id,
+            ].slice(0, 11),
+            benchIds: [
+              ...simDraft.initialLineup.benchIds.filter(
+                (id) =>
+                  id !== simDraft.initialSquad[fwdIndices[0]!]!.id &&
+                  id !== simDraft.initialSquad[fwdIndices[1]!]!.id
+              ),
+              banBenchFwd.id,
+            ].slice(0, 4),
+            captainId: null,
+            viceCaptainId: null,
+          },
+          decisions: {},
+        };
+        const banSim = simulatePlannerHorizon(banDraft, bannedDataset);
+        const banGw14 = banSim.get(14)!;
+        const banGw15 = banSim.get(15)!;
+        const banNode14 = banGw14.squad.find((s) => s.player.id === haaland1GwBan.id);
+        const banNode15 = banGw15.squad.find((s) => s.player.id === haaland1GwBan.id);
+        const banReport = computeDoctorSuggest({
+          gwState: banGw14,
+          dataset: bannedDataset,
+        });
+        const soldHaalandForHit = banReport.comboPlans.some(
+          (pl) =>
+            pl.extraHitCost > 0 &&
+            pl.legs.some((l) => l.outPlayer.player.id === haaland1GwBan.id)
+        );
+        check(
+          "1-GW suspended star is flagged only in GW 14, recovers in GW 15, and is never panic-sold for -4 when bench cover exists",
+          banNode14?.isFlaggedOut === true &&
+            banNode15?.isFlaggedOut === false &&
+            !soldHaalandForHit &&
+            resolvePlayerReturnFromGw(
+              {
+                positionId: 4,
+                teamId: haalandLive.team.id,
+                status: "s",
+                chanceOfPlaying: 0,
+                minutes: 900,
+                starts: 10,
+                teamFinishedFixtures: 12,
+                form: 6,
+                formSpark: [6, 6, 6, 6, 6],
+                goalsScored: 10,
+                assists: 2,
+                expectedGoals: 9,
+                expectedAssists: 2,
+                defcon: 20,
+                saves: 0,
+                bonus: 12,
+                yellowCards: 5,
+                redCards: 0,
+                penaltiesOrder: 1,
+                news: "Suspended until 12 Dec",
+                openGameweekId: 14,
+                referenceTimeMs: Date.UTC(2026, 11, 2),
+                nextFixtures: haalandLive.nextFixtures,
+              },
+              14
+            ) === 15,
+          `gw14Out=${banNode14?.isFlaggedOut}, gw15Out=${banNode15?.isFlaggedOut}, hitSold=${soldHaalandForHit}`
+        );
+      }
+    }
+  }
+
+  // 4. January Intra-PL Transfer Protection (stitched recentClubMinutes avoids false dropped_risk)
+  const janIntraPlProfile = computePlayerTacticalProfile({
+    positionId: 3,
+    teamId: eliteClub.id,
+    status: "a",
+    chanceOfPlaying: 100,
+    minutes: 1800,
+    starts: 20,
+    teamFinishedFixtures: 21,
+    form: 5.2,
+    formSpark: [5, 7, 3, 6, 5],
+    goalsScored: 8,
+    assists: 5,
+    expectedGoals: 7.4,
+    expectedAssists: 4.8,
+    defcon: 110,
+    saves: 0,
+    bonus: 12,
+    yellowCards: 2,
+    redCards: 0,
+    penaltiesOrder: null,
+    nextFixtures: [],
+    recentClubMinutes: [90, 90, 88, 90, 90, 90],
+  });
+  check(
+    "January intra-PL transfer with stitched prior-club minutes is not misclassified as dropped_risk",
+    janIntraPlProfile.trajectory !== "dropped_risk",
+    `trajectory=${janIntraPlProfile.trajectory}`
+  );
 
   const { prisma } = await import("../src/lib/prisma");
   await prisma.$disconnect();
