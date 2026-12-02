@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy, Download, ImageDown, Share2 } from "lucide-react";
-import { LION_CROWN_D, LION_HEX_BODY_D } from "@/components/brand-icons";
+import {
+  FACEBOOK_BRAND_BLUE,
+  FACEBOOK_MARK_D,
+  LION_CROWN_D,
+  LION_HEX_BODY_D,
+} from "@/components/brand-icons";
 import type { FixtureDifficulty } from "@/components/fdr/palette";
 import { Button } from "@/components/ui/button";
 import {
@@ -454,6 +459,118 @@ function drawPitchTopGoalAndAdBoards({
   ctx.restore();
 }
 
+function drawFacebookIcon(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  tokens: PlannerCanvasTokens
+): void {
+  const half = size / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x + half, y + half, half - 0.5, 0, Math.PI * 2);
+  ctx.fillStyle = tokens.white;
+  ctx.fill();
+
+  ctx.translate(x, y);
+  ctx.scale(size / 36, size / 36);
+  ctx.fillStyle = FACEBOOK_BRAND_BLUE;
+  ctx.fill(new Path2D(FACEBOOK_MARK_D));
+  ctx.restore();
+}
+
+function drawFacebookFooter({
+  ctx,
+  centerX,
+  centerY,
+  isRtl,
+  followLabel,
+  pageName,
+  tokens,
+}: {
+  ctx: CanvasRenderingContext2D;
+  centerX: number;
+  centerY: number;
+  isRtl: boolean;
+  followLabel: string;
+  pageName: string;
+  tokens: PlannerCanvasTokens;
+}): void {
+  const iconSize = 18;
+  const gap = 7;
+
+  ctx.save();
+  ctx.font = canvasFont(600, 13.5, tokens.sansFamily);
+  const followW = ctx.measureText(followLabel).width;
+  ctx.font = canvasFont(800, 14.5, tokens.latinSansFamily);
+  const pageW = ctx.measureText(pageName).width;
+
+  const totalContentW = iconSize + gap + followW + gap + pageW;
+  const pillPadX = 14;
+  const pillW = totalContentW + pillPadX * 2;
+  const pillH = 28;
+  const pillX = Math.round(centerX - pillW / 2);
+  const pillY = Math.round(centerY - pillH / 2);
+
+  // Subtle frosted studio pill for clean legibility over blueprint grid
+  ctx.save();
+  ctx.globalAlpha = 0.88;
+  ctx.fillStyle = tokens.white;
+  drawRoundRect(ctx, pillX, pillY, pillW, pillH, 14);
+  ctx.fill();
+  ctx.globalAlpha = 0.85;
+  ctx.strokeStyle = tokens.slate300;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.textBaseline = "middle";
+  const textY = centerY + 0.5;
+
+  if (isRtl) {
+    const rightEdge = centerX + totalContentW / 2;
+    drawFacebookIcon(
+      ctx,
+      rightEdge - iconSize,
+      centerY - iconSize / 2,
+      iconSize,
+      tokens
+    );
+
+    ctx.direction = "rtl";
+    ctx.textAlign = "right";
+    ctx.font = canvasFont(600, 13.5, tokens.sansFamily);
+    ctx.fillStyle = tokens.slate700;
+    ctx.fillText(followLabel, rightEdge - iconSize - gap, textY);
+
+    ctx.direction = "ltr";
+    ctx.textAlign = "left";
+    ctx.font = canvasFont(800, 14.5, tokens.latinSansFamily);
+    ctx.fillStyle = tokens.navy;
+    ctx.fillText(pageName, centerX - totalContentW / 2, textY);
+  } else {
+    const leftEdge = centerX - totalContentW / 2;
+    drawFacebookIcon(ctx, leftEdge, centerY - iconSize / 2, iconSize, tokens);
+
+    ctx.direction = "ltr";
+    ctx.textAlign = "left";
+    ctx.font = canvasFont(600, 13.5, tokens.sansFamily);
+    ctx.fillStyle = tokens.slate700;
+    ctx.fillText(followLabel, leftEdge + iconSize + gap, textY);
+
+    ctx.font = canvasFont(800, 14.5, tokens.latinSansFamily);
+    ctx.fillStyle = tokens.navy;
+    ctx.fillText(
+      pageName,
+      leftEdge + iconSize + gap + followW + gap,
+      textY
+    );
+  }
+
+  ctx.restore();
+}
+
 function drawPlayerCanvasCard({
   ctx,
   node,
@@ -468,6 +585,7 @@ function drawPlayerCanvasCard({
   crest,
   tokens,
   dictionary,
+  onBench = false,
 }: {
   ctx: CanvasRenderingContext2D;
   node: ResolvedSquadPlayer;
@@ -482,50 +600,72 @@ function drawPlayerCanvasCard({
   crest: HTMLImageElement | null;
   tokens: PlannerCanvasTokens;
   dictionary: Dictionary;
+  onBench?: boolean;
 }) {
   const nameH = 28;
   const oppH = 24;
   const xptsH = 26;
   const totalH = photoH + nameH + oppH + xptsH;
   const x = Math.round(centerX - cardW / 2);
+  const cornerRadius = 14;
 
+  // Outer-only elevation shadow clipped via evenodd so transparent glass stays crystal clear
   ctx.save();
-  ctx.globalAlpha = 0.28;
+  ctx.beginPath();
+  ctx.rect(0, 0, 1080, 1350);
+  ctx.roundRect(x, topY, cardW, totalH, cornerRadius);
+  ctx.clip("evenodd");
+  ctx.globalAlpha = 0.22;
   ctx.fillStyle = tokens.navyDeep;
-  drawRoundRect(ctx, x, topY + 5, cardW, totalH, 16);
+  drawRoundRect(ctx, x, topY + 4, cardW, totalH, cornerRadius);
   ctx.fill();
   ctx.restore();
 
   ctx.save();
-  drawRoundRect(ctx, x, topY, cardW, totalH, 16);
+  drawRoundRect(ctx, x, topY, cardW, totalH, cornerRadius);
   ctx.clip();
 
-  // Studio Navy upper portrait stage clipped cleanly to `photoH`
+  // Translucent Frosted-Glass upper portrait stage matching `.pitch-card-frame`
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, topY, cardW, photoH);
   ctx.clip();
 
-  const topGrad = ctx.createLinearGradient(x, topY, x, topY + photoH);
-  topGrad.addColorStop(0, tokens.navyLight);
-  topGrad.addColorStop(1, tokens.navyDeep);
-  ctx.fillStyle = topGrad;
-  ctx.fillRect(x, topY, cardW, photoH);
-
-  const spotGrad = ctx.createRadialGradient(
-    centerX,
-    topY + photoH * 0.85,
-    6,
-    centerX,
-    topY + photoH * 0.85,
-    cardW * 0.6
-  );
-  spotGrad.addColorStop(0, tokens.skyBright);
-  spotGrad.addColorStop(1, tokens.navyDeep);
+  // 1. Subtle emerald/glass tint letting grass stripes & pitch lines show through
   ctx.save();
-  ctx.globalAlpha = 0.16;
-  ctx.fillStyle = spotGrad;
+  ctx.globalAlpha = onBench ? 0.1 : 0.22;
+  ctx.fillStyle = onBench ? tokens.white : tokens.dugout;
   ctx.fillRect(x, topY, cardW, photoH);
+  ctx.restore();
+
+  // 2. Vertical frosted-glass white reflection sheen
+  const glassSheen = ctx.createLinearGradient(x, topY, x, topY + photoH);
+  glassSheen.addColorStop(0, tokens.white);
+  glassSheen.addColorStop(0.65, "transparent");
+  ctx.save();
+  ctx.globalAlpha = onBench ? 0.16 : 0.2;
+  ctx.fillStyle = glassSheen;
+  ctx.fillRect(x, topY, cardW, photoH);
+  ctx.restore();
+
+  // 3. Subtle diagonal specular glass glint across upper-start corner
+  ctx.save();
+  ctx.globalAlpha = 0.08;
+  ctx.fillStyle = tokens.white;
+  ctx.beginPath();
+  ctx.moveTo(x, topY);
+  ctx.lineTo(x + cardW * 0.62, topY);
+  ctx.lineTo(x + cardW * 0.26, topY + photoH);
+  ctx.lineTo(x, topY + photoH);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 4. Crisp top inner specular highlight
+  ctx.save();
+  ctx.globalAlpha = 0.45;
+  ctx.fillStyle = tokens.white;
+  ctx.fillRect(x + 2, topY + 0.5, cardW - 4, 1.2);
   ctx.restore();
 
   // Heroic Chest & Face Zoom on Official Studio Cutout
@@ -535,7 +675,12 @@ function drawPlayerCanvasCard({
     const zoomScale = (photoH * 1.48) / nh;
     const dw = nw * zoomScale;
     const dh = nh * zoomScale;
+    ctx.save();
+    ctx.shadowColor = tokens.navyDeep;
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 2;
     ctx.drawImage(cutout, centerX - dw / 2, topY + 3, dw, dh);
+    ctx.restore();
   }
   ctx.restore();
 
@@ -578,10 +723,16 @@ function drawPlayerCanvasCard({
     ctx.fillText(badgeText, x + 7 + bw / 2, topY + 7 + bh / 2 + 1);
   }
 
-  // Row 1: Nameplate
+  // Row 1: Nameplate + crisp top glass divider
   const nameY = topY + photoH;
   ctx.fillStyle = node.isFlaggedOut ? tokens.danger : tokens.white;
   ctx.fillRect(x, nameY, cardW, nameH);
+
+  ctx.save();
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = tokens.navy;
+  ctx.fillRect(x, nameY, cardW, 1);
+  ctx.restore();
 
   ctx.font = canvasFont(800, 17, tokens.latinSansFamily);
   ctx.fillStyle = node.isFlaggedOut ? tokens.white : tokens.navy;
@@ -643,9 +794,10 @@ function drawPlayerCanvasCard({
   ctx.restore();
 
   ctx.save();
-  ctx.strokeStyle = isCaptain ? tokens.gold : tokens.slate300;
-  ctx.lineWidth = isCaptain ? 2.4 : 1.2;
-  drawRoundRect(ctx, x, topY, cardW, totalH, 16);
+  ctx.strokeStyle = isCaptain ? tokens.gold : tokens.white;
+  ctx.globalAlpha = isCaptain ? 0.95 : 0.46;
+  ctx.lineWidth = isCaptain ? 2.4 : 1.4;
+  drawRoundRect(ctx, x, topY, cardW, totalH, cornerRadius);
   ctx.stroke();
   ctx.restore();
 }
@@ -877,8 +1029,8 @@ async function renderPlannerPitchBlob({
 
   const turfTopInset = 114;
   const turfSideInset = 20;
-  const turfTopY = pitchStageY + 58;
-  const turfBotY = pitchStageY + pitchStageH - 232;
+  const turfTopY = pitchStageY + 52;
+  const turfBotY = pitchStageY + pitchStageH - 250;
   const turfH = turfBotY - turfTopY;
 
   drawPitchTopGoalAndAdBoards({
@@ -983,10 +1135,10 @@ async function renderPlannerPitchBlob({
 
   const pPhotoH = 110;
   const rowTopOffsets = [
-    turfTopY + 12,
-    turfTopY + 218,
-    turfTopY + 424,
-    turfTopY + 630,
+    turfTopY + 10,
+    turfTopY + 212,
+    turfTopY + 414,
+    turfTopY + 616,
   ];
   const capMult: 1 | 2 | 3 = gwState.activeChip === "3xc" ? 3 : 2;
 
@@ -1021,7 +1173,7 @@ async function renderPlannerPitchBlob({
   const benchTrayX = cardX + 36;
   const benchTrayW = cardW - 72;
   const benchTrayY = turfBotY - 12;
-  const benchTrayH = 224;
+  const benchTrayH = 220;
 
   ctx.save();
   ctx.globalAlpha = 0.2;
@@ -1064,7 +1216,7 @@ async function renderPlannerPitchBlob({
         ctx,
         node,
         centerX: bStartCenter + idx * (bCardW + bGap),
-        topY: benchTrayY + 38,
+        topY: benchTrayY + 36,
         cardW: bCardW,
         photoH: bPhotoH,
         isCaptain: false,
@@ -1074,9 +1226,24 @@ async function renderPlannerPitchBlob({
         crest: crestMap.get(node.player.team.id) ?? null,
         tokens,
         dictionary,
+        onBench: true,
       });
     });
   }
+
+  // 6. Centered Subtle Facebook Page Attribution Footer
+  const benchTrayBottom = benchTrayY + benchTrayH;
+  const footerCenterY =
+    benchTrayBottom + (cardY + cardH - benchTrayBottom) / 2;
+  drawFacebookFooter({
+    ctx,
+    centerX: cardX + cardW / 2,
+    centerY: footerCenterY,
+    isRtl,
+    followLabel: copy.facebookFollowLabel,
+    pageName: copy.facebookPageName,
+    tokens,
+  });
 
   ctx.restore();
 

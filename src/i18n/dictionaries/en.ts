@@ -1402,6 +1402,8 @@ export const en = {
       bankLabel: "Bank",
       formationLabel: "Formation",
       benchHeading: "BENCH",
+      facebookFollowLabel: "Follow us on Facebook:",
+      facebookPageName: "Doctor Fantasy",
       downloadedToast: "Image saved!",
       copiedToast: "Copied to clipboard!",
       exportError: "Couldn't create image right now.",

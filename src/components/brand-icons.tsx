@@ -96,13 +96,14 @@ export function GoogleMark({ className }: { className?: string }) {
   );
 }
 
+export const FACEBOOK_BRAND_BLUE = "#0866FF";
+export const FACEBOOK_MARK_D =
+  "M36 18C36 8.059 27.941 0 18 0S0 8.059 0 18c0 8.988 6.585 16.44 15.193 17.796V23.236h-4.54V18h4.54v-3.964c0-4.51 2.686-7.002 6.796-7.002 1.968 0 4.028.351 4.028.351v4.427h-2.269c-2.234 0-2.932 1.386-2.932 2.809V18h4.992l-.798 5.236h-4.194v12.56C29.415 34.44 36 26.988 36 18z";
+
 export function FacebookMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 36 36" aria-hidden="true" className={className}>
-      <path
-        fill="#0866FF"
-        d="M36 18C36 8.059 27.941 0 18 0S0 8.059 0 18c0 8.988 6.585 16.44 15.193 17.796V23.236h-4.54V18h4.54v-3.964c0-4.51 2.686-7.002 6.796-7.002 1.968 0 4.028.351 4.028.351v4.427h-2.269c-2.234 0-2.932 1.386-2.932 2.809V18h4.992l-.798 5.236h-4.194v12.56C29.415 34.44 36 26.988 36 18z"
-      />
+      <path fill={FACEBOOK_BRAND_BLUE} d={FACEBOOK_MARK_D} />
     </svg>
   );
 }

@@ -931,7 +931,7 @@ numeral systems inside one table destroys column scanning.
 | `planner.market.sortTransfersOut` | Most Sold | الأكثر بيعاً |
 | `planner.market.sortPrice` | Price | السعر |
 | `planner.market.colLabelXpts` | xP | توقع |
-| `planner.market.colLabel5Gw` | 5GW | 5ج |
+| `planner.market.colLabel5Gw` | 5GW | 5 جولات |
 | `planner.market.colLabelPts` | Pts | نقاط |
 | `planner.market.colLabelForm` | Form | فورمة |
 | `planner.market.colLabelOwn` | Own | ملكية |
@@ -1050,6 +1050,8 @@ numeral systems inside one table destroys column scanning.
 | `planner.exportImage.bankLabel` | Bank | البنك |
 | `planner.exportImage.formationLabel` | Formation | الخطة |
 | `planner.exportImage.benchHeading` | BENCH | الدكة |
+| `planner.exportImage.facebookFollowLabel` | Follow us on Facebook: | تابعونا على فيسبوك: |
+| `planner.exportImage.facebookPageName` | Doctor Fantasy | Doctor Fantasy |
 | `planner.exportImage.downloadedToast` | Image saved! | تم حفظ الصورة! |
 | `planner.exportImage.copiedToast` | Copied to clipboard! | تم نسخ الصورة! |
 | `planner.exportImage.exportError` | Couldn't create image right now. | تعذر تجهيز الصورة حالياً. |
@@ -1654,4 +1656,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1594 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1596 keys, generated from `src/i18n/dictionaries/en.ts`._

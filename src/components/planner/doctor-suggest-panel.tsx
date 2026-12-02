@@ -368,7 +368,7 @@ function LegComparisonBlock({
             </span>
           </button>
 
-          <div className="flex shrink-0 flex-col items-end gap-0.5 text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums">
+          <div className="flex shrink-0 flex-col items-end gap-0.5 whitespace-nowrap text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums">
             <span>
               {format(dsCopy.plans.gwXpShort, {
                 gw,
@@ -440,7 +440,7 @@ function LegComparisonBlock({
             </span>
           </button>
 
-          <div className="flex shrink-0 flex-col items-end gap-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong tabular-nums">
+          <div className="flex shrink-0 flex-col items-end gap-0.5 whitespace-nowrap text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong tabular-nums">
             <span>
               {format(dsCopy.plans.gwXpShort, {
                 gw,
@@ -1281,8 +1281,8 @@ export function DoctorSuggestPanel({
                             })}
                           </span>
                           <span
-                            dir="ltr"
-                            className="block text-[length:var(--text-gw-sub)] font-bold text-pitch-strong"
+                            dir="auto"
+                            className="block whitespace-nowrap text-[length:var(--text-gw-sub)] font-bold text-pitch-strong"
                           >
                             {format(dsCopy.plans.horizonXpShort, {
                               gws: report.horizonGwsCount,
@@ -1414,7 +1414,7 @@ export function DoctorSuggestPanel({
                           })}
                         </span>
                         <span>·</span>
-                        <span>
+                        <span dir="auto">
                           {format(dsCopy.plans.horizonXpShort, {
                             gws: report.horizonGwsCount,
                             pts: solverResult.targetHorizonXpts.toFixed(1),
