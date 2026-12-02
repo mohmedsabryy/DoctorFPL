@@ -1041,8 +1041,6 @@ numeral systems inside one table destroys column scanning.
 |---|---|---|
 | `planner.exportImage.trigger` | Save Image | حفظ صورة |
 | `planner.exportImage.modalTitle` | Save Squad Image | حفظ صورة التشكيلة |
-| `planner.exportImage.titleInputLabel` | Image Title | عنوان الصورة |
-| `planner.exportImage.titleInputPlaceholder` | Enter squad title… | اكتب عنوان التشكيلة… |
 | `planner.exportImage.generating` | Creating image… | بنجهّز الصورة… |
 | `planner.exportImage.previewAlt` | DoctorFPL Gameweek {gw} squad image | صورة تشكيلة الجولة {gw} من DoctorFPL |
 | `planner.exportImage.gwBadge` | GAMEWEEK {gw} | الجولة {gw} |
@@ -1658,4 +1656,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1598 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1596 keys, generated from `src/i18n/dictionaries/en.ts`._

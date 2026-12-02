@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy, Download, ImageDown, Share2 } from "lucide-react";
 import {
   FACEBOOK_BRAND_BLUE,
@@ -17,7 +17,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
@@ -803,22 +802,25 @@ function drawPlayerCanvasCard({
   ctx.restore();
 }
 
-type PreloadedPitchAssets = {
-  key: string;
-  cutoutMap: Map<number, HTMLImageElement | null>;
-  crestMap: Map<number, HTMLImageElement | null>;
-};
+async function renderPlannerPitchBlob({
+  gwState,
+  draftName,
+  locale,
+  dictionary,
+}: {
+  gwState: ResolvedPlannerGwState;
+  draftName: string;
+  locale: Locale;
+  dictionary: Dictionary;
+}): Promise<Blob | null> {
+  if (document.fonts?.ready) {
+    await document.fonts.ready;
+  }
 
-function buildSquadAssetsKey(gwState: ResolvedPlannerGwState): string {
-  return [...gwState.starters, ...gwState.bench]
-    .map((n) => `${n.player.id}:${n.player.code}:${n.player.team.code}`)
-    .join(",");
-}
+  const isRtl = locale === "ar";
+  const tokens = readPlannerCanvasTokens(isRtl);
+  const copy = dictionary.planner.exportImage;
 
-async function preloadPitchAssets(
-  gwState: ResolvedPlannerGwState
-): Promise<PreloadedPitchAssets> {
-  const key = buildSquadAssetsKey(gwState);
   const allNodes = [...gwState.starters, ...gwState.bench];
   const [cutouts, crests] = await Promise.all([
     Promise.all(
@@ -835,34 +837,8 @@ async function preloadPitchAssets(
     ),
   ]);
 
-  return {
-    key,
-    cutoutMap: new Map<number, HTMLImageElement | null>(cutouts),
-    crestMap: new Map<number, HTMLImageElement | null>(crests),
-  };
-}
-
-async function renderPlannerPitchBlob({
-  gwState,
-  imageTitle,
-  locale,
-  dictionary,
-  assets,
-}: {
-  gwState: ResolvedPlannerGwState;
-  imageTitle: string;
-  locale: Locale;
-  dictionary: Dictionary;
-  assets: PreloadedPitchAssets;
-}): Promise<Blob | null> {
-  if (document.fonts?.ready) {
-    await document.fonts.ready;
-  }
-
-  const isRtl = locale === "ar";
-  const tokens = readPlannerCanvasTokens(isRtl);
-  const copy = dictionary.planner.exportImage;
-  const { cutoutMap, crestMap } = assets;
+  const cutoutMap = new Map<number, HTMLImageElement | null>(cutouts);
+  const crestMap = new Map<number, HTMLImageElement | null>(crests);
 
   const canvasW = 1080;
   const canvasH = 1350;
@@ -914,18 +890,16 @@ async function renderPlannerPitchBlob({
   const brandCenterY = cardY + 3 + (headerH - 3) / 2;
   drawBrandLockup(ctx, cardX + 34, brandCenterY, 44, 34, tokens);
 
-  // Center GW + Editable Squad Title
+  // Center GW + Draft Name
   ctx.save();
-  ctx.font = canvasFont(800, 25, tokens.sansFamily);
+  ctx.font = canvasFont(800, 21, tokens.sansFamily);
   ctx.fillStyle = tokens.white;
   ctx.direction = isRtl ? "rtl" : "ltr";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const gwText = format(copy.gwBadge, { gw: gwState.gameweekId });
-  const cleanTitle = imageTitle.trim();
-  const centerTitle = cleanTitle ? `${gwText} · ${cleanTitle}` : gwText;
+  const centerTitle = `${format(copy.gwBadge, { gw: gwState.gameweekId })} · ${draftName}`;
   ctx.fillText(
-    fitText(ctx, centerTitle, 460),
+    fitText(ctx, centerTitle, 400),
     cardX + cardW / 2,
     brandCenterY + 1
   );
@@ -1301,42 +1275,11 @@ export function SavePlannerImageDialog({
 
   const [open, setOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [customTitle, setCustomTitle] = useState(draftName);
-  const [debouncedTitle, setDebouncedTitle] = useState(draftName);
   const [imageBlob, setImageBlob] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const assetsCacheRef = useRef<PreloadedPitchAssets | null>(null);
-  const previewUrlRef = useRef<string | null>(null);
-  const renderedTitleRef = useRef<string>(draftName);
-
   const fileName = `doctorfpl-plan-gw${gwState.gameweekId}.png`;
-
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (nextOpen) {
-      setCustomTitle(draftName);
-      setDebouncedTitle(draftName);
-    }
-    setOpen(nextOpen);
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    const timer = window.setTimeout(() => {
-      setDebouncedTitle(customTitle);
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [open, customTitle]);
-
-  useEffect(() => {
-    return () => {
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-        previewUrlRef.current = null;
-      }
-    };
-  }, []);
 
   const canNativeShare =
     typeof navigator !== "undefined" &&
@@ -1362,30 +1305,17 @@ export function SavePlannerImageDialog({
     if (!open) return;
 
     let cancelled = false;
+    let activeUrl: string | null = null;
 
     async function run() {
-      const squadKey = buildSquadAssetsKey(gwState);
-      const needsPreload =
-        !assetsCacheRef.current || assetsCacheRef.current.key !== squadKey;
-
-      if (needsPreload || !previewUrlRef.current) {
-        setGenerating(true);
-      }
+      setGenerating(true);
       setCopied(false);
-
-      const assets = needsPreload
-        ? await preloadPitchAssets(gwState)
-        : assetsCacheRef.current!;
-
-      if (cancelled) return;
-      assetsCacheRef.current = assets;
 
       const blob = await renderPlannerPitchBlob({
         gwState,
-        imageTitle: debouncedTitle,
+        draftName,
         locale,
         dictionary,
-        assets,
       });
 
       if (cancelled) return;
@@ -1396,67 +1326,25 @@ export function SavePlannerImageDialog({
         return;
       }
 
-      const nextUrl = URL.createObjectURL(blob);
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-      }
-      previewUrlRef.current = nextUrl;
-      renderedTitleRef.current = debouncedTitle;
+      activeUrl = URL.createObjectURL(blob);
       setImageBlob(blob);
-      setPreviewUrl(nextUrl);
+      setPreviewUrl(activeUrl);
     }
 
     void run();
 
     return () => {
       cancelled = true;
+      if (activeUrl) {
+        URL.revokeObjectURL(activeUrl);
+      }
     };
-  }, [open, gwState, debouncedTitle, locale, dictionary, copy.exportError]);
+  }, [open, gwState, draftName, locale, dictionary, copy.exportError]);
 
-  const ensureLatestBlob = async (): Promise<{
-    blob: Blob;
-    url: string;
-  } | null> => {
-    if (
-      renderedTitleRef.current === customTitle &&
-      imageBlob &&
-      previewUrlRef.current
-    ) {
-      return { blob: imageBlob, url: previewUrlRef.current };
-    }
-
-    const squadKey = buildSquadAssetsKey(gwState);
-    const assets =
-      assetsCacheRef.current && assetsCacheRef.current.key === squadKey
-        ? assetsCacheRef.current
-        : await preloadPitchAssets(gwState);
-    assetsCacheRef.current = assets;
-
-    const blob = await renderPlannerPitchBlob({
-      gwState,
-      imageTitle: customTitle,
-      locale,
-      dictionary,
-      assets,
-    });
-    if (!blob) return null;
-
-    const nextUrl = URL.createObjectURL(blob);
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-    }
-    previewUrlRef.current = nextUrl;
-    renderedTitleRef.current = customTitle;
-    setImageBlob(blob);
-    setPreviewUrl(nextUrl);
-    return { blob, url: nextUrl };
-  };
-
-  const handleDownload = async () => {
-    const latest = await ensureLatestBlob();
-    if (!latest) return;
+  const handleDownload = () => {
+    if (!previewUrl) return;
     const link = document.createElement("a");
-    link.href = latest.url;
+    link.href = previewUrl;
     link.download = fileName;
     document.body.appendChild(link);
     link.click();
@@ -1465,10 +1353,9 @@ export function SavePlannerImageDialog({
   };
 
   const handleShare = async () => {
-    const latest = await ensureLatestBlob();
-    if (!latest) return;
+    if (!imageBlob) return;
     try {
-      const file = new File([latest.blob], fileName, { type: "image/png" });
+      const file = new File([imageBlob], fileName, { type: "image/png" });
       await navigator.share({ files: [file], title: copy.modalTitle });
     } catch {
       // User dismissed native share sheet
@@ -1476,12 +1363,10 @@ export function SavePlannerImageDialog({
   };
 
   const handleCopy = async () => {
-    if (!canCopyClipboard) return;
-    const latest = await ensureLatestBlob();
-    if (!latest) return;
+    if (!imageBlob || !canCopyClipboard) return;
     try {
       await navigator.clipboard.write([
-        new ClipboardItem({ "image/png": latest.blob }),
+        new ClipboardItem({ "image/png": imageBlob }),
       ]);
       setCopied(true);
       toastSuccess("planner-export-copy", copy.copiedToast);
@@ -1496,41 +1381,23 @@ export function SavePlannerImageDialog({
         type="button"
         title={copy.trigger}
         aria-label={copy.trigger}
-        onClick={() => handleOpenChange(true)}
+        onClick={() => setOpen(true)}
         className="btn-save-image inline-flex size-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none sm:w-auto sm:px-3"
       >
         <ImageDown aria-hidden="true" className="size-4 shrink-0 text-pitch" />
         <span className="hidden sm:inline">{copy.trigger}</span>
       </button>
 
-      <Dialog open={open} onOpenChange={handleOpenChange}>
+      <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="grid-cols-1 overflow-x-hidden rounded-3xl sm:max-w-lg">
           <DialogHeader className="sr-only">
             <DialogTitle>{copy.modalTitle}</DialogTitle>
             <DialogDescription>{copy.modalTitle}</DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-col items-center gap-3 pt-1">
-            <div className="w-full space-y-1">
-              <label
-                htmlFor="planner-export-title"
-                className="block text-xs font-extrabold text-navy"
-              >
-                {copy.titleInputLabel}
-              </label>
-              <Input
-                id="planner-export-title"
-                type="text"
-                maxLength={48}
-                value={customTitle}
-                onChange={(e) => setCustomTitle(e.target.value)}
-                placeholder={copy.titleInputPlaceholder}
-                className="h-9 rounded-xl font-bold text-navy"
-              />
-            </div>
-
+          <div className="flex flex-col items-center gap-4 pt-2">
             {generating || !previewUrl ? (
-              <div className="flex min-h-72 w-full flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-slate-50 p-8">
+              <div className="flex min-h-80 w-full flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-slate-50 p-8">
                 <Spinner className="size-7 text-pitch-strong" />
                 <p className="text-xs font-semibold text-muted-foreground">
                   {copy.generating}
@@ -1541,7 +1408,7 @@ export function SavePlannerImageDialog({
               <img
                 src={previewUrl}
                 alt={format(copy.previewAlt, { gw: gwState.gameweekId })}
-                className="max-h-[58dvh] w-auto rounded-2xl border border-border object-contain shadow-md"
+                className="max-h-[68dvh] w-auto rounded-2xl border border-border object-contain shadow-md"
               />
             )}
 
@@ -1550,7 +1417,7 @@ export function SavePlannerImageDialog({
                 type="button"
                 variant="pitch"
                 disabled={generating || !previewUrl}
-                onClick={() => void handleDownload()}
+                onClick={handleDownload}
                 className="min-h-10 flex-1"
               >
                 <Download aria-hidden="true" className="size-4" />
@@ -1562,7 +1429,7 @@ export function SavePlannerImageDialog({
                   type="button"
                   variant="default"
                   disabled={generating || !imageBlob}
-                  onClick={() => void handleShare()}
+                  onClick={handleShare}
                   className="min-h-10 flex-1"
                 >
                   <Share2 aria-hidden="true" className="size-4" />
@@ -1573,7 +1440,7 @@ export function SavePlannerImageDialog({
                   type="button"
                   variant="outline"
                   disabled={generating || !imageBlob}
-                  onClick={() => void handleCopy()}
+                  onClick={handleCopy}
                   className="min-h-10 flex-1"
                 >
                   {copied ? (

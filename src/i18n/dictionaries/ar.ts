@@ -1383,8 +1383,6 @@ export const ar: Dictionary = {
     exportImage: {
       trigger: "حفظ صورة",
       modalTitle: "حفظ صورة التشكيلة",
-      titleInputLabel: "عنوان الصورة",
-      titleInputPlaceholder: "اكتب عنوان التشكيلة…",
       generating: "بنجهّز الصورة…",
       previewAlt: "صورة تشكيلة الجولة {gw} من DoctorFPL",
       gwBadge: "الجولة {gw}",

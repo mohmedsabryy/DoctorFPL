@@ -1393,8 +1393,6 @@ export const en = {
     exportImage: {
       trigger: "Save Image",
       modalTitle: "Save Squad Image",
-      titleInputLabel: "Image Title",
-      titleInputPlaceholder: "Enter squad title…",
       generating: "Creating image…",
       previewAlt: "DoctorFPL Gameweek {gw} squad image",
       gwBadge: "GAMEWEEK {gw}",
