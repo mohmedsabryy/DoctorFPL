@@ -107,22 +107,29 @@ export function PlannerScheduleTabs({
 
   const fdrProfiles = useMemo(
     () =>
-      fdrDataset
+      activeTab === "fdr" && fdrDataset
         ? computeClubVenueProfiles(fdrDataset.teams, fdrDataset.fixtures)
         : null,
-    [fdrDataset]
+    [activeTab, fdrDataset]
   );
 
   const windowGameweeks = useMemo(
     () =>
-      fdrDataset
+      activeTab === "fdr" && fdrDataset
         ? fdrDataset.gameweeks.filter((gw) => gw.id >= activeGw)
         : [],
-    [fdrDataset, activeGw]
+    [activeTab, fdrDataset, activeGw]
   );
 
   const fdrRows = useMemo(() => {
-    if (!fdrDataset || !fdrProfiles || windowGameweeks.length === 0) return [];
+    if (
+      activeTab !== "fdr" ||
+      !fdrDataset ||
+      !fdrProfiles ||
+      windowGameweeks.length === 0
+    ) {
+      return [];
+    }
     return buildFdrMatrixRows({
       dataset: fdrDataset,
       windowGameweeks,
@@ -130,7 +137,7 @@ export function PlannerScheduleTabs({
       sort: fdrSort,
       profiles: fdrProfiles,
     });
-  }, [fdrDataset, fdrProfiles, windowGameweeks, fdrSort]);
+  }, [activeTab, fdrDataset, fdrProfiles, windowGameweeks, fdrSort]);
 
   if (!fdrDataset) {
     return null;

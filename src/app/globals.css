@@ -1608,3 +1608,9 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   background-color: color-mix(in srgb, var(--color-gold) 10%, var(--color-white));
   border: 1px solid color-mix(in srgb, var(--color-gold-strong) 30%, var(--color-slate-300));
 }
+
+/* Skips layout & paint for off-screen rows in /planner scrollable market list */
+.planner-market-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3.25rem;
+}

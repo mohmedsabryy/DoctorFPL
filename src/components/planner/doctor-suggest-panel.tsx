@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -634,6 +634,7 @@ export function DoctorSuggestPanel({
   const [subMode, setSubMode] = useState<SuggestSubMode>("advice");
   const [showMoreSingles, setShowMoreSingles] = useState(false);
   const [unlockSearch, setUnlockSearch] = useState("");
+  const deferredUnlockSearch = useDeferredValue(unlockSearch);
   const [selectedTargetId, setSelectedTargetId] = useState<number | null>(null);
 
   const gw = gwState.gameweekId;
@@ -644,29 +645,36 @@ export function DoctorSuggestPanel({
     [gwState.squad]
   );
 
+  // Pre-indexed normalized bilingual search haystacks (computed once per dataset)
+  const searchHaystackById = useMemo(() => {
+    const arClubs = dictionary.settings.clubs as Record<string, string>;
+    const map = new Map<number, string>();
+    for (const row of dataset.players) {
+      const hay = [
+        row.webName,
+        row.firstName,
+        row.secondName,
+        row.webNameAr,
+        playerArabicFallback(row.webName, row.webNameAr),
+        row.team.name,
+        row.team.shortName,
+        arClubs[row.team.shortName],
+      ]
+        .filter((v): v is string => typeof v === "string" && v.length > 0)
+        .map(normalizeSearchToken)
+        .join(" ");
+      map.set(row.id, hay);
+    }
+    return map;
+  }, [dataset.players, dictionary.settings.clubs]);
+
   // Search results for "How to Get Player X?"
   const searchCandidates = useMemo(() => {
-    const token = normalizeSearchToken(unlockSearch);
+    const token = normalizeSearchToken(deferredUnlockSearch);
     if (!token) return [];
-    const arClubs = dictionary.settings.clubs as Record<string, string>;
 
     return dataset.players
-      .filter((row) => {
-        const hay = [
-          row.webName,
-          row.firstName,
-          row.secondName,
-          row.webNameAr,
-          playerArabicFallback(row.webName, row.webNameAr),
-          row.team.name,
-          row.team.shortName,
-          arClubs[row.team.shortName],
-        ]
-          .filter((v): v is string => typeof v === "string" && v.length > 0)
-          .map(normalizeSearchToken)
-          .join(" ");
-        return hay.includes(token);
-      })
+      .filter((row) => (searchHaystackById.get(row.id) ?? "").includes(token))
       .sort(
         (a, b) =>
           getPlayerGwXpts(b, gw) +
@@ -677,9 +685,9 @@ export function DoctorSuggestPanel({
       )
       .slice(0, 12);
   }, [
-    unlockSearch,
+    deferredUnlockSearch,
     dataset.players,
-    dictionary.settings.clubs,
+    searchHaystackById,
     gw,
     report.horizonGwsCount,
   ]);

@@ -884,6 +884,8 @@ export function PlannerPitch({
   locale,
   gwState,
   chipRadar,
+  showRadar,
+  onToggleRadar,
   canUndo,
   canRedo,
   replacingPlayerId,
@@ -905,7 +907,9 @@ export function PlannerPitch({
 }: {
   locale: Locale;
   gwState: ResolvedPlannerGwState;
-  chipRadar: ChipRadarRecommendation;
+  chipRadar: ChipRadarRecommendation | null;
+  showRadar: boolean;
+  onToggleRadar: () => void;
   canUndo: boolean;
   canRedo: boolean;
   replacingPlayerId: number | null;
@@ -934,7 +938,6 @@ export function PlannerPitch({
     id: number;
     zone: "starter" | "bench";
   } | null>(null);
-  const [showRadar, setShowRadar] = useState(false);
 
   const starterSlotsByPos = useMemo(() => {
     const groups: Record<FplPositionId, ResolvedPitchSlot[]> = {
@@ -1079,7 +1082,7 @@ export function PlannerPitch({
         <button
           type="button"
           aria-expanded={showRadar}
-          onClick={() => setShowRadar((prev) => !prev)}
+          onClick={onToggleRadar}
           className={cn(
             "flex min-h-9 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5",
             showRadar
@@ -1132,7 +1135,7 @@ export function PlannerPitch({
       </div>
 
       {/* Collapsible Smart Non-Overlapping 4-Chip Roadmap Card */}
-      {showRadar ? (
+      {showRadar && chipRadar ? (
         <div className="rounded-2xl border border-navy/20 bg-navy p-3 text-xs text-white shadow-md">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1148,7 +1151,7 @@ export function PlannerPitch({
             <button
               type="button"
               aria-label={dictionary.common.close}
-              onClick={() => setShowRadar(false)}
+              onClick={onToggleRadar}
               className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white"
             >
               <X aria-hidden="true" className="size-3.5" />
@@ -1220,7 +1223,7 @@ export function PlannerPitch({
                         <button
                           type="button"
                           onClick={() => {
-                            setShowRadar(false);
+                            onToggleRadar();
                             onOpenSmartUpgrades();
                           }}
                           className="cursor-pointer rounded-lg border border-gold/45 bg-gold/20 px-2 py-1 font-sans text-chip-gw font-extrabold whitespace-nowrap text-gold transition-colors hover:bg-gold/30"
@@ -1241,7 +1244,7 @@ export function PlannerPitch({
                             type="button"
                             onClick={() => {
                               onJumpToGw(tip.gameweekId);
-                              setShowRadar(false);
+                              onToggleRadar();
                             }}
                             className="cursor-pointer rounded-lg bg-pitch px-2 py-1 font-heading text-chip-gw font-extrabold whitespace-nowrap text-navy-deep transition-colors hover:bg-pitch-hover"
                           >

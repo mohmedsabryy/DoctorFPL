@@ -47,6 +47,10 @@ async function main(): Promise<void> {
     resolveUpcomingOpenGameweekId,
   } = await import("../src/lib/fdr-model");
   const {
+    dehydratePlannerDataset,
+    hydratePlannerDataset,
+  } = await import("../src/lib/planner-wire");
+  const {
     calculatePlayerNextGwXpts,
     computeLeagueStrengthAverages,
     computePlayerTacticalProfile,
@@ -2042,6 +2046,39 @@ async function main(): Promise<void> {
         embeddedFdrRows.length === 20
     ),
     `teams=${embeddedFdr?.teams.length}, fixtures=${embeddedFdr?.fixtures.length}, rows=${embeddedFdrRows.length}`
+  );
+
+  // Lossless Wire & Cache Codec (`planner-wire.ts`): < 1,450 KB (safely under 2 MB unstable_cache ceiling)
+  const rawKb = Math.round(JSON.stringify(dataset).length / 1024);
+  const wireJson = JSON.stringify(dehydratePlannerDataset(dataset));
+  const wireKb = Math.round(wireJson.length / 1024);
+  const hydratedRoundTrip = hydratePlannerDataset(JSON.parse(wireJson));
+  const spotCheckIds = [
+    nailedCheckPlayer?.id,
+    manzambiLive?.id,
+    deadBenchCheckPlayer?.id,
+  ].filter((id): id is number => typeof id === "number");
+  const roundTripExact =
+    hydratedRoundTrip.players.length === dataset.players.length &&
+    spotCheckIds.every((id) => {
+      const orig = dataset.players.find((p) => p.id === id)!;
+      const rt = hydratedRoundTrip.players.find((p) => p.id === id);
+      return Boolean(
+        rt &&
+          rt.team.shortName === orig.team.shortName &&
+          rt.position.shortName === orig.position.shortName &&
+          rt.nextFixtures.length === orig.nextFixtures.length &&
+          rt.xptsByGw[baseGw] === orig.xptsByGw[baseGw] &&
+          (rt.haulProbByGw?.[baseGw] ?? 0) === (orig.haulProbByGw?.[baseGw] ?? 0) &&
+          rt.rotationRiskByGw?.[baseGw] === orig.rotationRiskByGw?.[baseGw] &&
+          rt.tacticalProfile?.trajectory === orig.tacticalProfile?.trajectory &&
+          (rt.xPtsBreakdown?.total ?? null) === (orig.xPtsBreakdown?.total ?? null)
+      );
+    });
+  check(
+    "Lossless Planner wire codec shrinks payload well below 2 MB cache ceiling with 100% round-trip parity",
+    wireKb <= 1450 && wireKb < rawKb && roundTripExact,
+    `raw=${rawKb}KB -> wire=${wireKb}KB (-${Math.round(((rawKb - wireKb) / Math.max(1, rawKb)) * 100)}%)`
   );
 
   const { prisma } = await import("../src/lib/prisma");

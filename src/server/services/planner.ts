@@ -42,6 +42,11 @@ import type {
   PlayerRotationRiskLevel,
   SavedPlannerDraftDto,
 } from "@/lib/planner-types";
+import {
+  dehydratePlannerDataset,
+  hydratePlannerDataset,
+  type CompactPlannerDataset,
+} from "@/lib/planner-wire";
 import { playerBadgeSummary } from "@/lib/player-badges";
 import { formatPlayerClubName } from "@/lib/player-names";
 import type { FormSpark, NextFixture, PlayerTeamRef } from "@/lib/player-types";
@@ -1095,14 +1100,32 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
   };
 }
 
-export const getPlannerDataset = cachedRead(
-  queryPlannerDataset,
-  ["planner-dataset-v7"],
+async function queryCompactPlannerDataset(): Promise<
+  Fresh<CompactPlannerDataset>
+> {
+  const res = await queryPlannerDataset();
+  return {
+    data: res.data ? dehydratePlannerDataset(res.data) : null,
+    meta: res.meta,
+  };
+}
+
+export const getCompactPlannerDataset = cachedRead(
+  queryCompactPlannerDataset,
+  ["planner-dataset-v8"],
   {
     revalidate: 300,
     tags: [TAGS.bootstrap, TAGS.fixtures],
   }
 );
+
+export async function getPlannerDataset(): Promise<Fresh<PlannerDataset>> {
+  const res = await getCompactPlannerDataset();
+  return {
+    data: res.data ? hydratePlannerDataset(res.data) : null,
+    meta: res.meta,
+  };
+}
 
 async function readOrFetchManagerSummary(
   managerId: number,

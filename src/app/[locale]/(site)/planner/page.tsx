@@ -12,11 +12,12 @@ import type {
   PlannerDraftPayload,
   SavedPlannerDraftDto,
 } from "@/lib/planner-types";
+import { hydratePlannerDataset } from "@/lib/planner-wire";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { syncGameweekFlagsInBackground } from "@/server/services/live-matchday";
 import {
-  getPlannerDataset,
+  getCompactPlannerDataset,
   listUserPlannerDrafts,
   loadManagerPlannerSeed,
 } from "@/server/services/planner";
@@ -47,7 +48,7 @@ export default async function PlannerPage({ params }: PageProps) {
 
   const dictionary = getDictionary(locale);
   const [datasetRes, session] = await Promise.all([
-    getPlannerDataset(),
+    getCompactPlannerDataset(),
     getSession(),
   ]);
 
@@ -60,12 +61,12 @@ export default async function PlannerPage({ params }: PageProps) {
     });
   }
 
-  const dataset = datasetRes.data;
+  const wireDataset = datasetRes.data;
   const unavailable =
-    dataset === null ||
+    wireDataset === null ||
     datasetRes.meta.source === "none" ||
-    dataset.players.length === 0 ||
-    dataset.gameweeks.length === 0;
+    wireDataset.players.length === 0 ||
+    wireDataset.gameweeks.length === 0;
 
   if (unavailable) {
     return (
@@ -88,7 +89,7 @@ export default async function PlannerPage({ params }: PageProps) {
     );
   }
 
-  const baseGw = resolveUpcomingOpenGameweekId(dataset.gameweeks);
+  const baseGw = resolveUpcomingOpenGameweekId(wireDataset.gameweeks);
 
   let linkedManagerId: number | null = null;
   let initialServerDrafts: SavedPlannerDraftDto[] = [];
@@ -109,10 +110,11 @@ export default async function PlannerPage({ params }: PageProps) {
 
     // Fast non-blocking Redis check when user is linked and has no saved drafts yet
     if (linkedManagerId !== null && initialServerDrafts.length === 0) {
+      const hydratedDataset = hydratePlannerDataset(wireDataset);
       const cachedSeed = await loadManagerPlannerSeed({
         managerId: linkedManagerId,
         baseGw,
-        dataset,
+        dataset: hydratedDataset,
         origin: "linked",
         cacheOnly: true,
       });
@@ -125,7 +127,7 @@ export default async function PlannerPage({ params }: PageProps) {
 
   return (
     <PlannerHub
-      dataset={dataset}
+      wireDataset={wireDataset}
       baseGw={baseGw}
       locale={locale}
       isAuthenticated={Boolean(session?.user)}

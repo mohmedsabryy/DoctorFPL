@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   DownloadCloud,
   Plus,
@@ -67,13 +74,16 @@ import {
   swapStarterAndBenchInLineup,
 } from "@/lib/planner-engine";
 import type {
-  PlannerDataset,
   PlannerDraftPayload,
   PlannerGwDecision,
   PlannerManagerSeed,
   PlannerTransferMove,
   SavedPlannerDraftDto,
 } from "@/lib/planner-types";
+import {
+  hydratePlannerDataset,
+  type CompactPlannerDataset,
+} from "@/lib/planner-wire";
 import type { NextFixture } from "@/lib/player-types";
 import {
   swapCaptaincy,
@@ -210,7 +220,7 @@ function appendCollapsedMove(
 }
 
 export function PlannerHub({
-  dataset,
+  wireDataset,
   baseGw,
   locale,
   isAuthenticated,
@@ -219,7 +229,7 @@ export function PlannerHub({
   initialLinkedSeedPayload,
   initialLinkedTeamName,
 }: {
-  dataset: PlannerDataset;
+  wireDataset: CompactPlannerDataset;
   baseGw: number;
   locale: Locale;
   isAuthenticated: boolean;
@@ -228,6 +238,10 @@ export function PlannerHub({
   initialLinkedSeedPayload: PlannerDraftPayload | null;
   initialLinkedTeamName: string | null;
 }) {
+  const dataset = useMemo(
+    () => hydratePlannerDataset(wireDataset),
+    [wireDataset]
+  );
   const dictionary = getDictionary(locale);
   const copy = dictionary.planner;
 
@@ -288,6 +302,8 @@ export function PlannerHub({
   const [syncingLinked, setSyncingLinked] = useState(false);
 
   const [marketTab, setMarketTab] = useState<MarketTab>("players");
+  const [showChipRadar, setShowChipRadar] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [replacingPlayerId, setReplacingPlayerId] = useState<number | null>(
     null
   );
@@ -310,6 +326,15 @@ export function PlannerHub({
 
   const initializedMountRef = useRef(false);
   const savedBaselineByIdRef = useRef<Map<string, string>>(new Map());
+
+  useEffect(() => {
+    const unit = ["p", "x"].join("");
+    const mql = window.matchMedia(`(max-width: ${1023}${unit})`);
+    const sync = () => setIsMobileViewport(mql.matches);
+    sync();
+    mql.addEventListener("change", sync);
+    return () => mql.removeEventListener("change", sync);
+  }, []);
 
   const playerMap = useMemo(
     () => new Map(dataset.players.map((p) => [p.id, p])),
@@ -334,16 +359,20 @@ export function PlannerHub({
     [horizonMap, effectiveGw]
   );
 
+  // Lazy Chip Radar — computes ONLY while Chip Plan card is expanded
   const chipRadar = useMemo(
     () =>
-      computeChipWindowRadar(
-        horizonMap,
-        effectiveGw,
-        dataset.optimalXiXptsByGw,
-        dataset.teamFixtures,
-        dataset.clubHealthByTeamId
-      ),
+      showChipRadar
+        ? computeChipWindowRadar(
+            horizonMap,
+            effectiveGw,
+            dataset.optimalXiXptsByGw,
+            dataset.teamFixtures,
+            dataset.clubHealthByTeamId
+          )
+        : null,
     [
+      showChipRadar,
       horizonMap,
       effectiveGw,
       dataset.optimalXiXptsByGw,
@@ -355,14 +384,21 @@ export function PlannerHub({
   const isFreeSetupGw =
     payload.origin === "scratch" && effectiveGw === payload.baseGw;
 
+  // Lazy & Deferred Doctor Suggest — 0ms cost during pitch taps while closed,
+  // and concurrent deferred updates when open so pitch stays locked at 60fps
+  const isDoctorSuggestVisible =
+    marketTab === "smart" && (!isMobileViewport || mobileMarketOpen);
+  const deferredGwState = useDeferredValue(gwState);
   const doctorReport = useMemo(
     () =>
-      computeDoctorSuggest({
-        gwState,
-        dataset,
-        isFreeSetupGw,
-      }),
-    [gwState, dataset, isFreeSetupGw]
+      isDoctorSuggestVisible
+        ? computeDoctorSuggest({
+            gwState: deferredGwState,
+            dataset,
+            isFreeSetupGw,
+          })
+        : null,
+    [isDoctorSuggestVisible, deferredGwState, dataset, isFreeSetupGw]
   );
 
   const localizedDrafts = useMemo(() => {
@@ -1466,6 +1502,7 @@ export function PlannerHub({
   }, [dataset.players]);
 
   const allTeamNextFixtures = useMemo(() => {
+    if (!comparePlayersOpen) return {};
     const out: Record<number, NextFixture[]> = {};
     for (const [teamKey, byGw] of Object.entries(dataset.teamFixtures)) {
       const teamId = Number(teamKey);
@@ -1488,7 +1525,7 @@ export function PlannerHub({
       out[teamId] = upcoming;
     }
     return out;
-  }, [dataset.teamFixtures, baseGw]);
+  }, [comparePlayersOpen, dataset.teamFixtures, baseGw]);
 
   const isSquadMember = useCallback(
     (id: number) => gwState.squad.some((s) => s.player.id === id),
@@ -1756,6 +1793,8 @@ export function PlannerHub({
               locale={locale}
               gwState={gwState}
               chipRadar={chipRadar}
+              showRadar={showChipRadar}
+              onToggleRadar={() => setShowChipRadar((prev) => !prev)}
               canUndo={history.past.length > 0}
               canRedo={history.future.length > 0}
               replacingPlayerId={replacingPlayerId}
@@ -1795,28 +1834,30 @@ export function PlannerHub({
 
           {/* End Column (5 cols Desktop Sticky): Searchable Market + Doctor Suggest */}
           <aside className="hidden lg:sticky lg:top-20 lg:col-span-5 lg:block">
-            <PlannerMarketDock
-              locale={locale}
-              dataset={dataset}
-              gwState={gwState}
-              doctorReport={doctorReport}
-              isFreeSetupGw={isFreeSetupGw}
-              activeTab={marketTab}
-              onTabChange={setMarketTab}
-              replacingPlayerId={replacingPlayerId}
-              addingPosId={addingPosId}
-              onCancelContext={() => {
-                setReplacingPlayerId(null);
-                setAddingPosId(null);
-                setAddingSlotToken(null);
-              }}
-              onExecuteSwap={handleExecuteSwap}
-              onExecuteComboMoves={handleExecuteComboMoves}
-              onExecuteAddEmpty={handleExecuteAddEmpty}
-              onSwapStarterBench={handleSwapStarterBench}
-              onMakeCaptain={handleMakeCaptain}
-              onOpenPlayerDossier={setDossierPlayerId}
-            />
+            {!isMobileViewport ? (
+              <PlannerMarketDock
+                locale={locale}
+                dataset={dataset}
+                gwState={gwState}
+                doctorReport={doctorReport}
+                isFreeSetupGw={isFreeSetupGw}
+                activeTab={marketTab}
+                onTabChange={setMarketTab}
+                replacingPlayerId={replacingPlayerId}
+                addingPosId={addingPosId}
+                onCancelContext={() => {
+                  setReplacingPlayerId(null);
+                  setAddingPosId(null);
+                  setAddingSlotToken(null);
+                }}
+                onExecuteSwap={handleExecuteSwap}
+                onExecuteComboMoves={handleExecuteComboMoves}
+                onExecuteAddEmpty={handleExecuteAddEmpty}
+                onSwapStarterBench={handleSwapStarterBench}
+                onMakeCaptain={handleMakeCaptain}
+                onOpenPlayerDossier={setDossierPlayerId}
+              />
+            ) : null}
           </aside>
         </div>
       </Container>

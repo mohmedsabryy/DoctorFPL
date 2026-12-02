@@ -1,6 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type UIEvent,
+} from "react";
 import {
   ArrowLeftRight,
   Check,
@@ -128,6 +135,7 @@ function isOwnSubLabelSort(sortBy: MarketSort): boolean {
 }
 
 const QUICK_PRICE_STEPS = [45, 55, 65, 80] as const;
+const MARKET_PAGE_SIZE = 30;
 
 const FDR_PILL_CLASSES: Record<number, string> = {
   1: "bg-fdr-1 text-white",
@@ -159,7 +167,7 @@ export function PlannerMarketDock({
   locale: Locale;
   dataset: PlannerDataset;
   gwState: ResolvedPlannerGwState;
-  doctorReport: DoctorSuggestReport;
+  doctorReport: DoctorSuggestReport | null;
   isFreeSetupGw: boolean;
   activeTab: MarketTab;
   onTabChange: (tab: MarketTab) => void;
@@ -192,8 +200,34 @@ export function PlannerMarketDock({
   const [clubPopoverOpen, setClubPopoverOpen] = useState(false);
   const [pricePopoverOpen, setPricePopoverOpen] = useState(false);
   const [sortPopoverOpen, setSortPopoverOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(MARKET_PAGE_SIZE);
+  const listRef = useRef<HTMLDivElement | null>(null);
 
+  const deferredSearch = useDeferredValue(search);
   const gw = gwState.gameweekId;
+
+  // Pre-indexed normalized bilingual search haystacks (computed once per dataset)
+  const searchHaystackById = useMemo(() => {
+    const arClubs = dictionary.settings.clubs as Record<string, string>;
+    const map = new Map<number, string>();
+    for (const row of dataset.players) {
+      const hay = [
+        row.webName,
+        row.firstName,
+        row.secondName,
+        row.webNameAr,
+        playerArabicFallback(row.webName, row.webNameAr),
+        row.team.name,
+        row.team.shortName,
+        arClubs[row.team.shortName],
+      ]
+        .filter((v): v is string => typeof v === "string" && v.length > 0)
+        .map(normalizeSearchToken)
+        .join(" ");
+      map.set(row.id, hay);
+    }
+    return map;
+  }, [dataset.players, dictionary.settings.clubs]);
 
   const { minBoardCost, maxBoardCost } = useMemo(() => {
     let min = 38;
@@ -271,8 +305,8 @@ export function PlannerMarketDock({
   }, [gwState.squad]);
 
   const filteredPlayers = useMemo(() => {
-    const token = normalizeSearchToken(search);
-    const arClubs = dictionary.settings.clubs as Record<string, string>;
+    if (activeTab !== "players") return [];
+    const token = normalizeSearchToken(deferredSearch);
 
     const matched = dataset.players.filter((row) => {
       if (effectivePosFilter !== null && row.position.id !== effectivePosFilter) {
@@ -293,19 +327,7 @@ export function PlannerMarketDock({
         if (row.nowCost > cap) return false;
       }
       if (token) {
-        const hay = [
-          row.webName,
-          row.firstName,
-          row.secondName,
-          row.webNameAr,
-          playerArabicFallback(row.webName, row.webNameAr),
-          row.team.name,
-          row.team.shortName,
-          arClubs[row.team.shortName],
-        ]
-          .filter((v): v is string => typeof v === "string" && v.length > 0)
-          .map(normalizeSearchToken)
-          .join(" ");
+        const hay = searchHaystackById.get(row.id) ?? "";
         if (!hay.includes(token)) return false;
       }
       return true;
@@ -354,8 +376,9 @@ export function PlannerMarketDock({
       return b.nowCost - a.nowCost || b.totalPoints - a.totalPoints;
     });
 
-    return matched.slice(0, 60);
+    return matched;
   }, [
+    activeTab,
     dataset.players,
     effectivePosFilter,
     teamFilter,
@@ -365,11 +388,41 @@ export function PlannerMarketDock({
     effectiveMaxBudgetTenths,
     maxSellByPos,
     gwState.bankTenths,
-    search,
-    dictionary.settings.clubs,
+    deferredSearch,
+    searchHaystackById,
     sortBy,
     gw,
   ]);
+
+  useEffect(() => {
+    setVisibleCount(MARKET_PAGE_SIZE);
+    if (listRef.current) {
+      listRef.current.scrollTop = 0;
+    }
+  }, [
+    deferredSearch,
+    effectivePosFilter,
+    teamFilter,
+    maxCostTenths,
+    affordableOnly,
+    sortBy,
+    gw,
+  ]);
+
+  const visiblePlayers = useMemo(
+    () => filteredPlayers.slice(0, visibleCount),
+    [filteredPlayers, visibleCount]
+  );
+
+  const handleListScroll = (e: UIEvent<HTMLDivElement>) => {
+    if (visibleCount >= filteredPlayers.length) return;
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 260) {
+      setVisibleCount((prev) =>
+        Math.min(filteredPlayers.length, prev + MARKET_PAGE_SIZE)
+      );
+    }
+  };
 
   const handleSelectCandidate = (candidate: PlannerPlayer) => {
     if (replacingNode) {
@@ -952,9 +1005,13 @@ export function PlannerMarketDock({
             </div>
           </div>
 
-          {/* Scrollable Market Rows with Mobile & Desktop `Next 3 (H/A)` FDR Strip */}
-          <div className="min-h-0 flex-1 divide-y divide-border/70 overflow-y-auto">
-            {filteredPlayers.length === 0 ? (
+          {/* Scrollable Market Rows with Progressive Windowing & content-visibility */}
+          <div
+            ref={listRef}
+            onScroll={handleListScroll}
+            className="min-h-0 flex-1 divide-y divide-border/70 overflow-y-auto"
+          >
+            {visiblePlayers.length === 0 ? (
               <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
                 <SearchX
                   aria-hidden="true"
@@ -967,7 +1024,7 @@ export function PlannerMarketDock({
                 </p>
               </div>
             ) : (
-              filteredPlayers.map((row) => {
+              visiblePlayers.map((row) => {
                 const inSquad = squadIdsSet.has(row.id);
                 const clubCount = clubCounts.get(row.team.id) ?? 0;
                 const clubCapBlocked =
@@ -999,7 +1056,7 @@ export function PlannerMarketDock({
                   <div
                     key={row.id}
                     className={cn(
-                      "flex items-center justify-between gap-2 px-2.5 py-2 transition-colors hover:bg-slate-50 sm:px-3",
+                      "planner-market-row flex items-center justify-between gap-2 px-2.5 py-2 transition-colors hover:bg-slate-50 sm:px-3",
                       inSquad && "bg-slate-50/70 opacity-65"
                     )}
                   >
@@ -1191,7 +1248,7 @@ export function PlannerMarketDock({
       ) : null}
 
       {/* VIEW 2: DOCTOR SUGGEST (`اقتراحات الدكتور`) */}
-      {activeTab === "smart" ? (
+      {activeTab === "smart" && doctorReport ? (
         <DoctorSuggestPanel
           locale={locale}
           dataset={dataset}
