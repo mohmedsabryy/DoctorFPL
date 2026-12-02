@@ -42,7 +42,10 @@ async function main(): Promise<void> {
     solveTargetPlayerRoutes,
     suggestSmartTransfers,
   } = await import("../src/lib/planner-engine");
-  const { resolveUpcomingOpenGameweekId } = await import("../src/lib/fdr-model");
+  const {
+    buildFdrMatrixRows,
+    resolveUpcomingOpenGameweekId,
+  } = await import("../src/lib/fdr-model");
   const {
     calculatePlayerNextGwXpts,
     computeLeagueStrengthAverages,
@@ -1658,6 +1661,178 @@ async function main(): Promise<void> {
     "January intra-PL transfer with stitched prior-club minutes is not misclassified as dropped_risk",
     janIntraPlProfile.trajectory !== "dropped_risk",
     `trajectory=${janIntraPlProfile.trajectory}`
+  );
+
+  // --- Chip Strategy 3.0, Smart Rotation Lens & Below-Pitch FDR/Fixtures Checks ---
+  const radarWithHealth = computeChipWindowRadar(
+    multiGwSim,
+    testBaseGw,
+    dataset.optimalXiXptsByGw,
+    dataset.teamFixtures,
+    dataset.clubHealthByTeamId
+  );
+  const bbTip3 = radarWithHealth.tips.find(
+    (t) => t.code === "bboost" && !t.blockedReason
+  );
+  const bbState3 = bbTip3 ? multiGwSim.get(bbTip3.gameweekId) : null;
+  check(
+    "Chip Strategy 3.0 keeps Bench Boost gainPts strictly honest to actual benchXpts & TC avoids GKPs",
+    (!bbTip3 ||
+      !bbState3 ||
+      Math.abs(bbTip3.gainPts - bbState3.benchXpts) <= 0.11) &&
+      (!radarWithHealth.bestTripleCaptainGw ||
+        radarWithHealth.bestTripleCaptainGw.player.position.id !== 1),
+    bbTip3 && bbState3
+      ? `bbGain=${bbTip3.gainPts} vs benchXpts=${bbState3.benchXpts}, tc=${radarWithHealth.bestTripleCaptainGw?.player.webName}`
+      : "bb blocked / no tc"
+  );
+
+  // Banked 5 FT with 3 flagged players must NOT trigger premature Crisis Wildcard
+  const flaggedPool = dataset.players
+    .filter(
+      (p) =>
+        p.status === "i" && !simDraft.initialSquad.some((m) => m.id === p.id)
+    )
+    .slice(0, 3);
+  if (flaggedPool.length === 3) {
+    const crisisSquad = [...simDraft.initialSquad];
+    let replaced = 0;
+    for (const fl of flaggedPool) {
+      const idx = crisisSquad.findIndex(
+        (m) =>
+          dataset.players.find((p) => p.id === m.id)?.position.id ===
+            fl.position.id && !flaggedPool.some((f) => f.id === m.id)
+      );
+      if (idx >= 0) {
+        crisisSquad[idx] = { id: fl.id, purchasePrice: fl.nowCost };
+        replaced += 1;
+      }
+    }
+    if (replaced === 3) {
+      const sim5Ft = simulatePlannerHorizon(
+        {
+          ...simDraft,
+          initialFreeTransfers: 5,
+          initialSquad: crisisSquad,
+          initialLineup: {
+            starterIds: [],
+            benchIds: [],
+            captainId: null,
+            viceCaptainId: null,
+          },
+        },
+        dataset
+      );
+      const radar5Ft = computeChipWindowRadar(
+        sim5Ft,
+        testBaseGw,
+        dataset.optimalXiXptsByGw,
+        dataset.teamFixtures,
+        dataset.clubHealthByTeamId
+      );
+      const wc5Ft = radar5Ft.tips.find((t) => t.code === "wildcard");
+      check(
+        "Chip Strategy 3.0 respects 5 banked Free Transfers & avoids premature Crisis Wildcard",
+        wc5Ft?.wcReason !== "crisis",
+        `wcGw=${wc5Ft?.gameweekId}, reason=${wc5Ft?.wcReason}`
+      );
+    }
+  }
+
+  // Free Hit detects unowned League Double GW surge (`fhReason === "dgw_surge"`) when FH is the active chip left
+  const syntheticDgwFixtures: typeof dataset.teamFixtures = {};
+  const fhOnlySim = simulatePlannerHorizon(
+    {
+      ...simDraft,
+      historicalChips: [
+        { code: "wildcard", event: 6 },
+        { code: "bboost", event: 9 },
+        { code: "3xc", event: 11 },
+      ],
+    },
+    dataset
+  );
+  const ownedTeamIds = new Set(
+    (fhOnlySim.get(testBaseGw)?.starters ?? []).map((s) => s.player.team.id)
+  );
+  const nonOwnedTeams = dataset.teams
+    .filter((t) => !ownedTeamIds.has(t.id))
+    .slice(0, 6);
+  const dgwTestGw = Math.min(18, testBaseGw + 2);
+  for (const [tidStr, byGw] of Object.entries(dataset.teamFixtures)) {
+    const tid = Number(tidStr);
+    syntheticDgwFixtures[tid] = { ...byGw };
+    if (nonOwnedTeams.some((nt) => nt.id === tid)) {
+      const existing = byGw[dgwTestGw] ?? [];
+      if (existing.length === 1) {
+        syntheticDgwFixtures[tid]![dgwTestGw] = [
+          existing[0]!,
+          { ...existing[0]!, fixtureId: existing[0]!.fixtureId + 90_000 },
+        ];
+      }
+    }
+  }
+  const dgwOptimalXi = {
+    ...dataset.optimalXiXptsByGw,
+    [dgwTestGw]: (dataset.optimalXiXptsByGw[dgwTestGw] ?? 68) + 26,
+  };
+  const dgwFhRadar = computeChipWindowRadar(
+    fhOnlySim,
+    testBaseGw,
+    dgwOptimalXi,
+    syntheticDgwFixtures,
+    dataset.clubHealthByTeamId
+  );
+  const fhDgwTip = dgwFhRadar.tips.find((t) => t.code === "freehit");
+  check(
+    "Chip Strategy 3.0 Free Hit detects unowned League Double GW surge (`fhReason === dgw_surge`)",
+    nonOwnedTeams.length < 4 ||
+      (fhDgwTip?.gameweekId === dgwTestGw && fhDgwTip?.fhReason === "dgw_surge"),
+    `fhGw=${fhDgwTip?.gameweekId}, reason=${fhDgwTip?.fhReason}, dgwTeams=${fhDgwTip?.dgwTeamsCount}`
+  );
+
+  // Smart Rotation Risk & Last-5 Match Roles populated across all 675 players
+  const allHaveRotationData = dataset.players.every(
+    (p) =>
+      Array.isArray(p.recent5Roles) &&
+      p.recent5Roles.length <= 5 &&
+      (p.rotationRiskByGw?.[baseGw] === "low" ||
+        p.rotationRiskByGw?.[baseGw] === "medium" ||
+        p.rotationRiskByGw?.[baseGw] === "high")
+  );
+  const nailedCheckPlayer = dataset.players.find(
+    (p) => p.webName === "Haaland" && p.position.id === 4
+  );
+  const deadBenchCheckPlayer = dataset.players.find(
+    (p) => p.minutes === 0 && (p.starts ?? 0) === 0 && p.teamFinishedFixtures >= 4
+  );
+  check(
+    "Smart Rotation Risk & recent5Roles populate cleanly for all 675 players (nailed=low, unused=high)",
+    allHaveRotationData &&
+      (!nailedCheckPlayer || nailedCheckPlayer.rotationRiskByGw?.[baseGw] === "low") &&
+      (!deadBenchCheckPlayer || deadBenchCheckPlayer.rotationRiskByGw?.[baseGw] === "high"),
+    `haaland=${nailedCheckPlayer?.rotationRiskByGw?.[baseGw]}, unused=${deadBenchCheckPlayer?.rotationRiskByGw?.[baseGw]}`
+  );
+
+  // Embedded FDR & GW Fixtures dataset inside PlannerDataset
+  const embeddedFdr = dataset.fdrDataset;
+  const embeddedFdrRows = embeddedFdr
+    ? buildFdrMatrixRows({
+        dataset: embeddedFdr,
+        windowGameweeks: embeddedFdr.gameweeks.filter((g) => g.id >= baseGw),
+        mode: "overall",
+        sort: "easiest",
+      })
+    : [];
+  check(
+    "Embedded Planner FDR & Fixtures dataset provides 20 clubs, 380 fixtures & ranked FDR rows from baseGw",
+    Boolean(
+      embeddedFdr &&
+        embeddedFdr.teams.length === 20 &&
+        embeddedFdr.fixtures.length >= 380 &&
+        embeddedFdrRows.length === 20
+    ),
+    `teams=${embeddedFdr?.teams.length}, fixtures=${embeddedFdr?.fixtures.length}, rows=${embeddedFdrRows.length}`
   );
 
   const { prisma } = await import("../src/lib/prisma");

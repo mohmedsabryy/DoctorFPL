@@ -1,4 +1,5 @@
 import type { FixtureDifficulty } from "@/components/fdr/palette";
+import type { FdrDataset } from "./fdr-model";
 import type { FplPositionId } from "./fpl-rules";
 import type { PlayerBoardItem, PlayerTeamRef } from "./player-types";
 import type { FplChipCode } from "./profile";
@@ -31,6 +32,9 @@ export type PlayerTrajectoryKind =
   | "dropped_risk";
 
 export type PlayerPriceSignal = "rising_soon" | "falling_soon" | "stable";
+
+export type PlayerMatchRoleKind = "start" | "sub" | "bench";
+export type PlayerRotationRiskLevel = "low" | "medium" | "high";
 
 export type PlayerTacticalProfile = {
   /** True for defenders operating in an attacking winger / inverted wing-back role (`De Cuyper`). */
@@ -67,6 +71,10 @@ export type PlannerPlayer = PlayerBoardItem & {
   returnFromGw?: number | null;
   /** Finished PL fixtures since `team_join_date` for mid-season overseas signings (defaults to `teamFinishedFixtures`). */
   eligibleClubFixtures?: number;
+  /** Chronological last `<= 5` finished club match roles (`start` >= 60m, `sub` 1..59m, `bench` 0m). */
+  recent5Roles?: ReadonlyArray<PlayerMatchRoleKind>;
+  /** Smart per-Gameweek rotation risk verdict (`low` | `medium` | `high`). */
+  rotationRiskByGw?: Record<number, PlayerRotationRiskLevel>;
 };
 
 export type PlannerGameweekDto = {
@@ -105,6 +113,8 @@ export type PlannerDataset = {
   optimalXiXptsByGw: Record<number, number>;
   /** Live Premier League table standing & 5-match momentum profile keyed by `teamId`. */
   clubHealthByTeamId?: Record<number, PlannerClubHealth>;
+  /** Embedded 20-club / 380-fixture schedule dataset for below-pitch GW Fixtures & FDR Matrix tabs. */
+  fdrDataset?: FdrDataset;
 };
 
 export type PlannerSquadMember = {
@@ -523,6 +533,8 @@ export type ChipTipItem = {
   crisisCount?: number;
   dgwTargetGw?: number;
   isDgwChip?: boolean;
+  fhReason?: "blank_wave" | "dgw_surge" | "fixture_bottleneck";
+  dgwTeamsCount?: number;
 };
 
 export type ChipRadarRecommendation = {

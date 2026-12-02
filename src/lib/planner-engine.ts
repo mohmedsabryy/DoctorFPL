@@ -5127,45 +5127,90 @@ const TC_FDR_MULTIPLIER: Record<number, number> = {
 
 /**
  * Evaluates a starter's true explosive Haul Ceiling for Triple Captain:
- * - Strictly rejects tough Away single matches (`!isHome && difficulty >= 4`, e.g., `NEW (A)`, `ARS (A)`)
- *   and single `FDR 5` matches unless `allowEmergencyFallback` is set.
- * - Intelligently compares an Easy Home Single GW (`FDR 1-2` Home) against a Tough Double GW
- *   by weighting each fixture's Home/Away venue and opponent defensive leakiness!
+ * - Strictly rejects Goalkeepers (always), non-OOP Defenders in normal mode,
+ *   tough Away single matches (`!isHome && difficulty >= 4` / Iron-Fortress walls),
+ *   and single `FDR 5` walls unless `allowEmergencyFallback` is set.
+ * - Uses True Matchup Vulnerability (`getTrueMatchupDifficulty`), analytical
+ *   `haulProb` (`P(pts >= 10)`), Club Talisman & OOP ceiling, and compares Easy
+ *   Home Single GWs against Double GWs cleanly.
  */
 function scoreTcStarterCandidate(
   node: ResolvedSquadPlayer,
-  allowEmergencyFallback: boolean
+  gw: number,
+  allowEmergencyFallback: boolean,
+  clubHealthByTeamId?: Record<number, PlannerClubHealth>
 ): number | null {
   if (node.isFlaggedOut || node.isDoubtful || node.gwXpts <= 0) return null;
   const fxList = node.gwFixtures;
   if (fxList.length === 0) return null;
 
-  // Attackers (MID/FWD) are vastly superior TC targets over GKP/DEF
-  if (!allowEmergencyFallback && node.player.position.id <= 2) return null;
+  // NEVER recommend Triple Captain on a Goalkeeper — even in emergency fallback
+  if (node.player.position.id === 1) return null;
+
+  const isOopDef =
+    node.player.position.id === 2 &&
+    Boolean(node.player.tacticalProfile?.isOopAttacker);
+  // Attackers (MID/FWD) and confirmed OOP winger-defenders lead TC targets
+  if (!allowEmergencyFallback && node.player.position.id === 2 && !isOopDef) {
+    return null;
+  }
+
+  const haulProb = getPlayerGwHaulProb(node.player, gw);
+  const haulBonus = haulProb * 8.5;
+  const talismanBonus = node.player.tacticalProfile?.isClubTalisman ? 0.85 : 0;
+  const oopBonus = isOopDef ? 0.65 : 0;
+  const fallbackDefPenalty =
+    allowEmergencyFallback && node.player.position.id === 2 && !isOopDef
+      ? -4.0
+      : 0;
 
   if (fxList.length === 1) {
     const fx = fxList[0]!;
+    const trueDiff = getTrueMatchupDifficulty(
+      node.player,
+      fx,
+      clubHealthByTeamId
+    );
     if (!allowEmergencyFallback) {
-      // NEVER suggest Triple Captain in a tough Away match (`FDR >= 4`) or any single `FDR 5`!
-      if (!fx.isHome && fx.difficulty >= 4) return null;
-      if (fx.difficulty >= 5) return null;
-      // Even Away `FDR 3` is discouraged unless very high projection
-      if (!fx.isHome && fx.difficulty === 3 && node.gwXpts < 6.4) return null;
+      // NEVER suggest Triple Captain in a tough Away match (`FDR >= 4`) or single `FDR 5` wall!
+      if (!fx.isHome && (fx.difficulty >= 4 || trueDiff >= 3.65)) return null;
+      if (fx.difficulty >= 5 || trueDiff >= 4.15) return null;
+      // Away `FDR 3` requires strong projection or leaky opponent defence
+      if (
+        !fx.isHome &&
+        fx.difficulty === 3 &&
+        trueDiff >= 2.95 &&
+        node.gwXpts < 6.2
+      ) {
+        return null;
+      }
     }
 
     const venueMult = fx.isHome ? 1.24 : 0.82;
-    const fdrMult = TC_FDR_MULTIPLIER[fx.difficulty] ?? 0.92;
+    const discreteFdrMult = TC_FDR_MULTIPLIER[fx.difficulty] ?? 0.92;
+    const trueDiffMult = Math.min(
+      1.48,
+      Math.max(0.48, 1.62 - (trueDiff - 1.5) * 0.28)
+    );
+    const fdrMult = 0.65 * trueDiffMult + 0.35 * discreteFdrMult;
     const penEdge = node.player.penaltiesOrder === 1 ? 1.07 : 1;
     const easyHomeSurge =
-      fx.isHome && fx.difficulty === 1
+      fx.isHome && (fx.difficulty === 1 || trueDiff <= 1.85)
         ? 4.2
-        : fx.isHome && fx.difficulty === 2
+        : fx.isHome && (fx.difficulty === 2 || trueDiff <= 2.55)
           ? 3.1
-          : !fx.isHome && fx.difficulty <= 2
+          : !fx.isHome && (fx.difficulty <= 2 || trueDiff <= 2.4)
             ? 1.1
             : -1.4;
 
-    return node.gwXpts * venueMult * fdrMult * penEdge + easyHomeSurge;
+    return (
+      node.gwXpts * venueMult * fdrMult * penEdge +
+      easyHomeSurge +
+      haulBonus +
+      talismanBonus +
+      oopBonus +
+      fallbackDefPenalty
+    );
   }
 
   // Double / Triple Gameweek (`fxList.length >= 2`): evaluate combined match quality vs easy single Home
@@ -5174,11 +5219,25 @@ function scoreTcStarterCandidate(
   let allToughAway = true;
 
   for (const fx of fxList) {
+    const trueDiff = getTrueMatchupDifficulty(
+      node.player,
+      fx,
+      clubHealthByTeamId
+    );
     const vMult = fx.isHome ? 1.2 : 0.85;
-    const dMult = TC_FDR_MULTIPLIER[fx.difficulty] ?? 0.9;
+    const discreteFdrMult = TC_FDR_MULTIPLIER[fx.difficulty] ?? 0.9;
+    const trueDiffMult = Math.min(
+      1.45,
+      Math.max(0.5, 1.6 - (trueDiff - 1.5) * 0.27)
+    );
+    const dMult = 0.65 * trueDiffMult + 0.35 * discreteFdrMult;
     weightedQualitySum += vMult * dMult;
-    if (fx.isHome && fx.difficulty <= 2) hasEasyHomeLeg = true;
-    if (fx.isHome || fx.difficulty <= 3) allToughAway = false;
+    if (fx.isHome && (fx.difficulty <= 2 || trueDiff <= 2.55)) {
+      hasEasyHomeLeg = true;
+    }
+    if (fx.isHome || (fx.difficulty <= 3 && trueDiff <= 3.45)) {
+      allToughAway = false;
+    }
   }
 
   const avgQuality = weightedQualitySum / fxList.length;
@@ -5189,23 +5248,32 @@ function scoreTcStarterCandidate(
       ? -4.8
       : 1.6;
 
-  return node.gwXpts * avgQuality * penEdge + dgwContextAdj;
+  return (
+    node.gwXpts * avgQuality * penEdge +
+    dgwContextAdj +
+    haulBonus +
+    talismanBonus +
+    oopBonus +
+    fallbackDefPenalty
+  );
 }
 
 /**
- * Smart Non-Overlapping 4-Chip Strategy Engine 2.0:
- * - Triple Captain: Enforces Home / Easy-FDR (`1-2`) or high-ceiling DGW; blocks tough Away traps (`NEW (A)`);
- *   compares Easy Single Home vs Tough DGW by true Haul Ceiling, and prioritizes TC's prime fixture.
- * - Wildcard: Detects urgent Squad Crisis (3+ injuries/non-starters/tough walls) AND plans pre-DGW setup
- *   (`WC` in `GW D-1/D-2` -> `BB` in `DGW D`).
- * - Bench Boost: Targets Double GWs and 4/4 playing green-fixture benches, synergized right after Wildcard.
- * - Free Hit: Targets Blank GWs and isolated 1-week fixture bottlenecks where the squad rebounds in `GW + 1`.
+ * Smart Non-Overlapping 4-Chip Strategy Engine 3.0:
+ * - Triple Captain: Uses True Matchup Vulnerability + `haulProb` + OOP/Talisman ceiling;
+ *   never picks GKPs, blocks tough Away/FDR-5 walls, compares Easy Single Home vs DGW fairly.
+ * - Wildcard: Respects banked `4-5 FTs` (never wastes Crisis WC when FTs solve injuries free),
+ *   plans `WC -> BB` pre-DGW setups, boosts expiring Half-1 chips (`GW 17..19`), avoids GW 38 traps.
+ * - Bench Boost: Keeps `gainPts` strictly honest to real bench `xPts` & uses true matchup quality.
+ * - Free Hit: Covers all 3 real FPL scenarios — Blank GW waves, Unowned Mega-DGW surges, and
+ *   1-week fixture bottlenecks with immediate `GW + 1` rebound.
  */
 export function computeChipWindowRadar(
   horizonMap: ReadonlyMap<number, ResolvedPlannerGwState>,
   activeGw: number,
   optimalXiXptsByGw?: Record<number, number>,
-  teamFixtures?: PlannerDataset["teamFixtures"]
+  teamFixtures?: PlannerDataset["teamFixtures"],
+  clubHealthByTeamId?: Record<number, PlannerClubHealth>
 ): ChipRadarRecommendation {
   const activeState = horizonMap.get(activeGw);
   const expiringHalf1Chips: FplChipCode[] = [];
@@ -5291,7 +5359,12 @@ export function computeChipWindowRadar(
         let bestHaulScore = -Infinity;
 
         for (const s of state.starters) {
-          const haulScore = scoreTcStarterCandidate(s, emergencyFallback);
+          const haulScore = scoreTcStarterCandidate(
+            s,
+            gw,
+            emergencyFallback,
+            clubHealthByTeamId
+          );
           if (haulScore === null) continue;
           if (haulScore > bestHaulScore) {
             bestHaulScore = haulScore;
@@ -5366,7 +5439,12 @@ export function computeChipWindowRadar(
           }
 
           const homeEasyBenchCount = playingBench.filter((b) =>
-            b.gwFixtures.some((f) => f.difficulty <= 2 || (f.isHome && f.difficulty <= 3))
+            b.gwFixtures.some(
+              (f) =>
+                f.difficulty <= 2 ||
+                getTrueMatchupDifficulty(b.player, f, clubHealthByTeamId) <= 2.85 ||
+                (f.isHome && f.difficulty <= 3)
+            )
           ).length;
           const dgwBenchCount = playingBench.filter(
             (b) => b.gwFixtures.length >= 2
@@ -5378,15 +5456,15 @@ export function computeChipWindowRadar(
             deadBenchCount * 6.0 +
             homeEasyBenchCount * 0.85 +
             dgwBenchCount * 2.4 +
-            (leagueDgwCount >= 4 ? 5.5 : 0);
+            (leagueDgwCount >= 4 ? 5.5 : 0) +
+            (half === 1 && gwsLeftInHalf1 > 0 && gwsLeftInHalf1 <= 3 ? 2.5 : 0);
 
           list.push({
             code: "bboost",
             half,
             gameweekId: gw,
-            gainPts: round1(
-              Math.max(state.benchXpts, leagueDgwCount >= 4 ? state.benchXpts + 4.5 : state.benchXpts)
-            ),
+            // Strictly honest to the manager's actual bench xPts (zero fake DGW inflation)
+            gainPts: round1(state.benchXpts),
             playingBenchCount,
             isDgwChip: isDgwWeek,
             score: bbScore,
@@ -5404,25 +5482,57 @@ export function computeChipWindowRadar(
           const hardOrBlankCount = state.starters.filter(
             (s) =>
               s.gwFixtures.length === 0 ||
-              s.gwFixtures.every((f) => f.difficulty >= 4)
+              s.gwFixtures.every(
+                (f) =>
+                  f.difficulty >= 4 ||
+                  getTrueMatchupDifficulty(s.player, f, clubHealthByTeamId) >= 3.65
+              )
           ).length;
 
-          // Rebound bonus: FH shines when THIS week is awful/blank, and NEXT week your normal squad bounces back!
+          const ownedDgwStarters = state.starters.filter(
+            (s) => s.gwFixtures.length >= 2
+          ).length;
+          const isBlankWave =
+            leagueBlankCount >= 4 || state.warnings.blankStartersCount >= 2;
+          const isUnownedDgwSurge =
+            leagueDgwCount >= 4 &&
+            ownedDgwStarters <= Math.max(2, Math.floor(leagueDgwCount * 0.45));
+          const fhReason: "blank_wave" | "dgw_surge" | "fixture_bottleneck" =
+            isBlankWave
+              ? "blank_wave"
+              : isUnownedDgwSurge
+                ? "dgw_surge"
+                : "fixture_bottleneck";
+
+          // Rebound bonus: FH shines when THIS week is awful/blank/unowned-DGW, and NEXT week your squad rebounds!
           const reboundEdge = Math.max(0, nextPureXi - pureXi);
           const ceilingGap = Math.max(0, optXi - pureXi);
+          const dgwSurgeBonus = isUnownedDgwSurge
+            ? 10.5 + Math.max(0, leagueDgwCount - ownedDgwStarters) * 1.4
+            : 0;
           const rawScore =
             ceilingGap * 1.15 +
             state.warnings.blankStartersCount * 4.8 +
             (leagueBlankCount >= 4 ? 6.5 : 0) +
             hardOrBlankCount * 1.15 +
-            reboundEdge * 0.75;
+            reboundEdge * 0.75 +
+            dgwSurgeBonus +
+            (half === 1 && gwsLeftInHalf1 > 0 && gwsLeftInHalf1 <= 3 ? 2.5 : 0);
+
+          const honestGain = Math.min(
+            25,
+            Math.max(2.5, Math.max(ceilingGap * 0.72, rawScore * 0.48))
+          );
 
           list.push({
             code: "freehit",
             half,
             gameweekId: gw,
-            gainPts: round1(Math.max(4.0, Math.min(25, rawScore * 0.52))),
+            gainPts: round1(honestGain),
             hardOrBlankCount,
+            fhReason,
+            dgwTeamsCount: isUnownedDgwSurge ? leagueDgwCount : undefined,
+            isDgwChip: isUnownedDgwSurge,
             score: rawScore,
           });
         } else if (code === "wildcard") {
@@ -5439,10 +5549,13 @@ export function computeChipWindowRadar(
             gapSum += Math.max(0, opt - pure);
           }
 
-          // 1. Check Urgent Squad Crisis in `gw === activeGw` (injuries, deadwood, tough wall, low FTs)
+          // 1. Check Urgent Squad Crisis in `gw === activeGw` (respecting banked 4..5 FTs!)
           const flaggedOrDeadSquadCount = state.squad.filter((s) => {
             if (s.isFlaggedOut || s.isDoubtful) return true;
-            const fin = Math.max(1, s.player.teamFinishedFixtures || 1);
+            const fin = Math.max(
+              1,
+              s.player.eligibleClubFixtures ?? s.player.teamFinishedFixtures ?? 1
+            );
             return (
               s.player.teamFinishedFixtures >= 4 &&
               (s.player.starts ?? 0) / fin < 0.35 &&
@@ -5452,12 +5565,20 @@ export function computeChipWindowRadar(
           const toughStartersCount = state.starters.filter(
             (s) =>
               s.gwFixtures.length === 0 ||
-              s.gwFixtures.every((f) => f.difficulty >= 4)
+              s.gwFixtures.every(
+                (f) =>
+                  f.difficulty >= 4 ||
+                  getTrueMatchupDifficulty(s.player, f, clubHealthByTeamId) >= 3.65
+              )
           ).length;
           const crisisIssues =
             flaggedOrDeadSquadCount + Math.floor(toughStartersCount / 2);
+          // Do NOT waste a Crisis Wildcard when manager holds 4..5 banked Free Transfers that fix issues free!
+          const bankedFtsCoverCrisis =
+            state.freeTransfersAvailable >= Math.max(4, flaggedOrDeadSquadCount);
           const isCrisisWc =
             gw === activeGw &&
+            !bankedFtsCoverCrisis &&
             (flaggedOrDeadSquadCount >= 3 ||
               (crisisIssues >= 4 && state.freeTransfersAvailable <= 2));
 
@@ -5480,6 +5601,14 @@ export function computeChipWindowRadar(
           } else if (targetDgw !== undefined) {
             rawScore += 7.5;
             wcReason = "dgw_setup";
+          }
+
+          // Half-1 expiry urgency (GW 17..19) & avoid low-value final-day GW 38 Wildcards
+          if (half === 1 && gwsLeftInHalf1 > 0 && gwsLeftInHalf1 <= 3) {
+            rawScore += 4.0;
+          }
+          if (gw === FPL_FINAL_GW) {
+            rawScore -= 6.0;
           }
 
           list.push({
@@ -5598,6 +5727,8 @@ export function computeChipWindowRadar(
       crisisCount: item.crisisCount,
       dgwTargetGw: item.dgwTargetGw,
       isDgwChip: item.isDgwChip,
+      fhReason: item.fhReason,
+      dgwTeamsCount: item.dgwTeamsCount,
     }));
 
   // Place H1 advisories at the top so expiring H1 warnings are immediately visible, H2 advisories at the end

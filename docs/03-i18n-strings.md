@@ -738,6 +738,8 @@ numeral systems inside one table destroys column scanning.
 | `planner.actions.autoPickXi` | Best XI | أفضل 11 |
 | `planner.actions.resetGw` | Reset GW {gw} | إعادة ضبط الجولة {gw} |
 | `planner.actions.resetGwShort` | Reset GW | إعادة ضبط |
+| `planner.actions.undoStep` | Undo last step | تراجع عن آخر خطوة |
+| `planner.actions.redoStep` | Redo step | إعادة الخطوة |
 | `planner.actions.resetPlan` | Reset All | إعادة ضبط الكل |
 | `planner.actions.saveDraft` | Save | حفظ |
 | `planner.actions.savedBadge` | Saved | محفوظة |
@@ -830,7 +832,7 @@ numeral systems inside one table destroys column scanning.
 | `planner.chips.barLabel` | Half {half} Chips | شيبس الدور {half} |
 | `planner.chips.half1Badge` | H1 · GW 1–19 | الدور ١ · الجولة 1–19 |
 | `planner.chips.half2Badge` | H2 · GW 20–38 | الدور ٢ · الجولة 20–38 |
-| `planner.chips.activeTag` | ON | مفعّلة |
+| `planner.chips.activeTag` | ON | ON |
 | `planner.chips.availableTag` | Ready | متاحة |
 | `planner.chips.usedOfficialTag` | GW {gw} | الجولة {gw} |
 | `planner.chips.usedPlanTag` | GW {gw} | الجولة {gw} |
@@ -845,6 +847,7 @@ numeral systems inside one table destroys column scanning.
 | `planner.chips.tipReasonBbBlocked` | Hold — {count} bench players don't play | لا تفعّلها — {count} على الدكة لا يشاركون |
 | `planner.chips.fixBenchCta` | Fix Bench | جهّز الدكة |
 | `planner.chips.tipReasonFh` | {count} tough/blank starters | {count} مباريات صعبة/بلانك |
+| `planner.chips.tipReasonFhDgw` | DGW surge ({count} clubs doubling) | جولة دبل لـ {count} أندية — استغلها بـ 11 لاعب |
 | `planner.chips.tipReasonWc` | GW {gw}–{endGw} fixture swing | تحوّل الجدول في الجولة {gw}–{endGw} |
 | `planner.chips.tipReasonWcCrisis` | Squad rebuild ({count} urgent issues) | إنقاذ التشكيلة ({count} مشاكل عاجلة) |
 | `planner.chips.tipReasonWcDgw` | Setup squad for DGW {dgw} Bench Boost | تجهيز الفريق لدبل الجولة {dgw} والبنش بوست |
@@ -862,6 +865,13 @@ numeral systems inside one table destroys column scanning.
 | `planner.pitch.lensXpts` | xPts | النقاط |
 | `planner.pitch.lensNext3` | Next 3 | 3 جولات |
 | `planner.pitch.lensPrices` | Price | السعر |
+| `planner.pitch.lensRotation` | Rotation | الروتيشن |
+| `planner.pitch.rotationLegendStart` | Start | أساسي |
+| `planner.pitch.rotationLegendSub` | Sub | بديل |
+| `planner.pitch.rotationLegendBench` | 0m | دكة |
+| `planner.pitch.rotationRiskLow` | Nailed | آمن |
+| `planner.pitch.rotationRiskMedium` | Rotation | مداورة |
+| `planner.pitch.rotationRiskHigh` | High Risk | خطر |
 | `planner.pitch.next3GwMobile` | {gw} | {gw} |
 | `planner.pitch.next3GwDesktop` | GW{gw} | GW{gw} |
 | `planner.pitch.emptySlotLabel` | + {pos} | + {pos} |
@@ -876,6 +886,15 @@ numeral systems inside one table destroys column scanning.
 | `planner.pitch.tripleCaptainActive` | Triple Captain ON (3×) | التريبل كابتن مفعّل (3×) |
 | `planner.pitch.freeHitActive` | Free Hit ON — Reverts in GW {nextGw} | الفري هيت مفعّل — يعود فريقك تلقائياً في الجولة {nextGw} |
 | `planner.pitch.wildcardActive` | Wildcard ON — Free Unlimited Transfers | الوايلد كارد مفعّل — تبديلات مفتوحة مجاناً |
+
+#### planner.belowTabs
+
+| Key | English | العربية |
+|---|---|---|
+| `planner.belowTabs.tabFixtures` | GW {gw} Fixtures | مباريات الجولة {gw} |
+| `planner.belowTabs.tabFdr` | FDR | جدول FDR |
+| `planner.belowTabs.vsLabel` | VS | VS |
+| `planner.belowTabs.emptyFixtures` | No fixtures scheduled in this Gameweek. | لا توجد مباريات مجدولة في هذه الجولة. |
 
 #### planner.transfers
 
@@ -1635,4 +1654,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1580 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1594 keys, generated from `src/i18n/dictionaries/en.ts`._

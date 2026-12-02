@@ -29,6 +29,7 @@ import {
 } from "@/components/planner/planner-market-dock";
 import { PlannerOnboardingDialog } from "@/components/planner/planner-onboarding-dialog";
 import { PlannerPitch } from "@/components/planner/planner-pitch";
+import { PlannerScheduleTabs } from "@/components/planner/planner-schedule-tabs";
 import { PlannerTimelineHud } from "@/components/planner/planner-timeline-hud";
 import { PlannerTransfersReceipt } from "@/components/planner/planner-transfers-receipt";
 import { SavePlannerImageDialog } from "@/components/planner/save-planner-image-dialog";
@@ -302,9 +303,13 @@ export function PlannerHub({
   const [compareSlotAId, setCompareSlotAId] = useState<number | null>(null);
   const [compareSlotBId, setCompareSlotBId] = useState<number | null>(null);
   const [dismissedWelcome, setDismissedWelcome] = useState(false);
+  const [history, setHistory] = useState<{
+    past: PlannerDraftPayload[];
+    future: PlannerDraftPayload[];
+  }>({ past: [], future: [] });
 
   const initializedMountRef = useRef(false);
-  const autoSaveTimerRef = useRef(null as number | null);
+  const savedBaselineByIdRef = useRef<Map<string, string>>(new Map());
 
   const playerMap = useMemo(
     () => new Map(dataset.players.map((p) => [p.id, p])),
@@ -335,9 +340,16 @@ export function PlannerHub({
         horizonMap,
         effectiveGw,
         dataset.optimalXiXptsByGw,
-        dataset.teamFixtures
+        dataset.teamFixtures,
+        dataset.clubHealthByTeamId
       ),
-    [horizonMap, effectiveGw, dataset.optimalXiXptsByGw, dataset.teamFixtures]
+    [
+      horizonMap,
+      effectiveGw,
+      dataset.optimalXiXptsByGw,
+      dataset.teamFixtures,
+      dataset.clubHealthByTeamId,
+    ]
   );
 
   const isFreeSetupGw =
@@ -392,6 +404,10 @@ export function PlannerHub({
       let hasActiveWork = false;
       if (stored.length > 0) {
         const active = stored.find((d) => d.isActive) ?? stored[0]!;
+        savedBaselineByIdRef.current.set(
+          active.id,
+          JSON.stringify(active.payload)
+        );
         setDrafts([active]);
         setActiveDraftId(active.id);
         setPayload(active.payload);
@@ -399,6 +415,11 @@ export function PlannerHub({
         hasActiveWork =
           active.payload.initialSquad.length > 0 ||
           Object.keys(active.payload.decisions).length > 0;
+      } else {
+        savedBaselineByIdRef.current.set(
+          "local-1",
+          JSON.stringify(defaultStarterPayload)
+        );
       }
 
       try {
@@ -413,6 +434,16 @@ export function PlannerHub({
         setWelcomeModalOpen(true);
       }
       return;
+    }
+
+    for (const d of initialServerDrafts) {
+      savedBaselineByIdRef.current.set(d.id, JSON.stringify(d.payload));
+    }
+    if (initialServerDrafts.length === 0 && initialLinkedSeedPayload) {
+      savedBaselineByIdRef.current.set(
+        "pending-linked",
+        JSON.stringify(initialLinkedSeedPayload)
+      );
     }
 
     // Signed-in user: migrate any guest localStorage working squad immediately after sign-in!
@@ -434,6 +465,9 @@ export function PlannerHub({
         clearGuestLocalDrafts();
         if (res.ok && res.drafts.length > 0) {
           const active = res.drafts.find((d) => d.isActive) ?? res.drafts[0]!;
+          for (const d of res.drafts) {
+            savedBaselineByIdRef.current.set(d.id, JSON.stringify(d.payload));
+          }
           setDrafts(res.drafts);
           setActiveDraftId(active.id);
           setPayload(active.payload);
@@ -460,66 +494,51 @@ export function PlannerHub({
       return;
     }
 
-    // Signed-in & linked manager with 0 saved drafts yet: persist SSR seed or auto-fetch
-    if (initialServerDrafts.length === 0 && linkedManagerId !== null) {
-      if (initialLinkedSeedPayload) {
-        const draftName = initialLinkedTeamName
-          ? format(copy.drafts.linkedDraftName, { team: initialLinkedTeamName })
-          : copy.drafts.defaultDraftName;
-        void (async () => {
-          const saved = await savePlannerDraftAction({
-            id: null,
+    // Signed-in & linked manager with 0 saved drafts yet: hydrate official squad in memory (manual save only!)
+    if (
+      initialServerDrafts.length === 0 &&
+      linkedManagerId !== null &&
+      !initialLinkedSeedPayload
+    ) {
+      setSyncingLinked(true);
+      void (async () => {
+        const res = await importManagerForPlannerAction(linkedManagerId, false);
+        setSyncingLinked(false);
+        if (res.ok) {
+          const draftName = res.seed.teamName
+            ? format(copy.drafts.linkedDraftName, {
+                team: res.seed.teamName,
+              })
+            : copy.drafts.defaultDraftName;
+          const hydrated: SavedPlannerDraftDto = {
+            id: "pending-linked",
             name: draftName,
-            formation: gwState.formationLabel,
-            payload: initialLinkedSeedPayload,
-            makeActive: true,
-          });
-          if (saved.ok) {
-            setDrafts(saved.drafts);
-            setActiveDraftId(saved.draft.id);
-          }
-        })();
-      } else {
-        setSyncingLinked(true);
-        void (async () => {
-          const res = await importManagerForPlannerAction(
-            linkedManagerId,
-            false
+            formation: "3-4-3",
+            isActive: true,
+            updatedAt: new Date().toISOString(),
+            payload: res.payload,
+          };
+          savedBaselineByIdRef.current.set(
+            "pending-linked",
+            JSON.stringify(res.payload)
           );
-          setSyncingLinked(false);
-          if (res.ok) {
-            setPayload(res.payload);
-            setActiveGw(res.payload.baseGw);
-            const draftName = res.seed.teamName
-              ? format(copy.drafts.linkedDraftName, {
-                  team: res.seed.teamName,
-                })
-              : copy.drafts.defaultDraftName;
-            const saved = await savePlannerDraftAction({
-              id: null,
-              name: draftName,
-              formation: "3-4-3",
-              payload: res.payload,
-              makeActive: true,
-            });
-            if (saved.ok) {
-              setDrafts(saved.drafts);
-              setActiveDraftId(saved.draft.id);
-            }
-          }
-        })();
-      }
+          setDrafts([hydrated]);
+          setActiveDraftId("pending-linked");
+          setPayload(res.payload);
+          setActiveGw(res.payload.baseGw);
+          setIsDirty(false);
+        }
+      })();
     }
   }, [
     isAuthenticated,
     baseGw,
-    initialServerDrafts.length,
+    defaultStarterPayload,
+    initialServerDrafts,
     linkedManagerId,
     initialLinkedSeedPayload,
-    initialLinkedTeamName,
     copy.drafts.linkedDraftName,
     copy.drafts.defaultDraftName,
-    gwState.formationLabel,
   ]);
 
   // Snapshot guest working draft and open Sign-In Required Dialog
@@ -538,14 +557,28 @@ export function PlannerHub({
     setAuthGateOpen(true);
   }, [activeDraftId, activeDraftName, gwState.formationLabel, payload]);
 
-  // Persist payload mutations to local draft state (and debounced cloud save for signed-in users)
+  const computeIsDirtyAgainstBaseline = useCallback(
+    (draftId: string | null, candidate: PlannerDraftPayload): boolean => {
+      if (!draftId) return true;
+      const baseline = savedBaselineByIdRef.current.get(draftId);
+      if (baseline === undefined) return true;
+      return JSON.stringify(candidate) !== baseline;
+    },
+    []
+  );
+
+  // Manual Save Only: update in-memory draft + push step onto Undo history (zero auto-saving!)
   const commitPayload = useCallback(
     (nextPayload: PlannerDraftPayload) => {
+      setHistory((prev) => ({
+        past: [...prev.past.slice(-39), payload],
+        future: [],
+      }));
       setPayload(nextPayload);
-      setIsDirty(true);
+      setIsDirty(computeIsDirtyAgainstBaseline(activeDraftId, nextPayload));
 
-      setDrafts((prev) => {
-        const updated = prev.map((d) =>
+      setDrafts((prev) =>
+        prev.map((d) =>
           d.id === activeDraftId
             ? {
                 ...d,
@@ -553,66 +586,49 @@ export function PlannerHub({
                 updatedAt: new Date().toISOString(),
               }
             : d
-        );
-        if (!isAuthenticated) {
-          writeGuestLocalDrafts(updated);
-        }
-        return updated;
-      });
-
-      if (
-        isAuthenticated &&
-        activeDraftId &&
-        activeDraftId !== "pending-linked" &&
-        !activeDraftId.startsWith("local-")
-      ) {
-        if (autoSaveTimerRef.current) {
-          window.clearTimeout(autoSaveTimerRef.current);
-        }
-        autoSaveTimerRef.current = window.setTimeout(() => {
-          void (async () => {
-            setSaving(true);
-            const res = await savePlannerDraftAction({
-              id: activeDraftId,
-              name: activeDraftName,
-              formation: gwState.formationLabel,
-              payload: nextPayload,
-              makeActive: true,
-            });
-            setSaving(false);
-            if (res.ok) {
-              setIsDirty(false);
-              setDrafts(res.drafts);
-            }
-          })();
-        }, 1600);
-      }
+        )
+      );
     },
-    [
-      activeDraftId,
-      activeDraftName,
-      gwState.formationLabel,
-      isAuthenticated,
-    ]
+    [activeDraftId, computeIsDirtyAgainstBaseline, payload]
   );
 
-  useEffect(() => {
-    return () => {
-      if (autoSaveTimerRef.current) {
-        window.clearTimeout(autoSaveTimerRef.current);
-      }
-    };
-  }, []);
+  const handleUndo = useCallback(() => {
+    if (history.past.length === 0) return;
+    const prevPayload = history.past[history.past.length - 1]!;
+    setHistory((prev) => ({
+      past: prev.past.slice(0, -1),
+      future: [payload, ...prev.future].slice(0, 40),
+    }));
+    setPayload(prevPayload);
+    setIsDirty(computeIsDirtyAgainstBaseline(activeDraftId, prevPayload));
+    setDrafts((prev) =>
+      prev.map((d) =>
+        d.id === activeDraftId ? { ...d, payload: prevPayload } : d
+      )
+    );
+  }, [activeDraftId, computeIsDirtyAgainstBaseline, history.past, payload]);
+
+  const handleRedo = useCallback(() => {
+    if (history.future.length === 0) return;
+    const nextPayload = history.future[0]!;
+    setHistory((prev) => ({
+      past: [...prev.past.slice(-39), payload],
+      future: prev.future.slice(1),
+    }));
+    setPayload(nextPayload);
+    setIsDirty(computeIsDirtyAgainstBaseline(activeDraftId, nextPayload));
+    setDrafts((prev) =>
+      prev.map((d) =>
+        d.id === activeDraftId ? { ...d, payload: nextPayload } : d
+      )
+    );
+  }, [activeDraftId, computeIsDirtyAgainstBaseline, history.future, payload]);
 
   // ── Draft Management Handlers (Auth-Gated for Guests) ─────────────────────
   const handleSaveCurrentDraft = async () => {
     if (!isAuthenticated) {
       triggerGuestAuthGate();
       return;
-    }
-
-    if (autoSaveTimerRef.current) {
-      window.clearTimeout(autoSaveTimerRef.current);
     }
 
     setSaving(true);
@@ -637,6 +653,10 @@ export function PlannerHub({
       return;
     }
 
+    for (const d of res.drafts) {
+      savedBaselineByIdRef.current.set(d.id, JSON.stringify(d.payload));
+    }
+    savedBaselineByIdRef.current.set(res.draft.id, JSON.stringify(payload));
     setIsDirty(false);
     setDrafts(res.drafts);
     setActiveDraftId(res.draft.id);
@@ -665,8 +685,13 @@ export function PlannerHub({
       toastError("planner-new-err", res.error);
       return;
     }
+    for (const d of res.drafts) {
+      savedBaselineByIdRef.current.set(d.id, JSON.stringify(d.payload));
+    }
+    savedBaselineByIdRef.current.set(res.draft.id, JSON.stringify(payload));
     setDrafts(res.drafts);
     setActiveDraftId(res.draft.id);
+    setHistory({ past: [], future: [] });
     setIsDirty(false);
     toastSuccess("planner-new-cloud", format(copy.drafts.savedToast, { name }));
   };
@@ -675,12 +700,19 @@ export function PlannerHub({
     const target = drafts.find((d) => d.id === id);
     if (!target) return;
 
+    // Restore from saved baseline if switching drafts so unsaved scratch edits don't linger
+    const savedStr = savedBaselineByIdRef.current.get(target.id);
+    const restoredPayload = savedStr
+      ? (parsePlannerDraftPayload(JSON.parse(savedStr), baseGw) ?? target.payload)
+      : target.payload;
+
     setActiveDraftId(target.id);
-    setPayload(target.payload);
-    setActiveGw(Math.max(baseGw, target.payload.baseGw));
+    setPayload(restoredPayload);
+    setActiveGw(Math.max(baseGw, restoredPayload.baseGw));
     setReplacingPlayerId(null);
     setAddingPosId(null);
     setAddingSlotToken(null);
+    setHistory({ past: [], future: [] });
     setIsDirty(false);
 
     if (!isAuthenticated) {
@@ -689,7 +721,12 @@ export function PlannerHub({
 
     if (!id.startsWith("local-") && id !== "pending-linked") {
       const res = await setActivePlannerDraftAction(id);
-      if (res.ok) setDrafts(res.drafts);
+      if (res.ok) {
+        for (const d of res.drafts) {
+          savedBaselineByIdRef.current.set(d.id, JSON.stringify(d.payload));
+        }
+        setDrafts(res.drafts);
+      }
     }
   };
 
@@ -737,9 +774,14 @@ export function PlannerHub({
       toastError("planner-dup-err", res.error);
       return;
     }
+    for (const d of res.drafts) {
+      savedBaselineByIdRef.current.set(d.id, JSON.stringify(d.payload));
+    }
     setDrafts(res.drafts);
     setActiveDraftId(res.draft.id);
     setPayload(res.draft.payload);
+    setHistory({ past: [], future: [] });
+    setIsDirty(false);
   };
 
   const handleDeleteDraft = async (id: string) => {
@@ -754,11 +796,16 @@ export function PlannerHub({
       toastError("planner-del-err", res.error);
       return;
     }
+    for (const d of res.drafts) {
+      savedBaselineByIdRef.current.set(d.id, JSON.stringify(d.payload));
+    }
     setDrafts(res.drafts);
     const nextActive = res.drafts.find((d) => d.isActive) ?? res.drafts[0];
     if (nextActive) {
       setActiveDraftId(nextActive.id);
       setPayload(nextActive.payload);
+      setHistory({ past: [], future: [] });
+      setIsDirty(false);
     }
     toastSuccess("planner-del-cloud", copy.drafts.deletedToast);
   };
@@ -769,44 +816,7 @@ export function PlannerHub({
     setAddingPosId(null);
     setAddingSlotToken(null);
     setActiveGw(baseGw);
-
-    if (!isAuthenticated) {
-      const entry: SavedPlannerDraftDto = {
-        id: "local-1",
-        name: copy.drafts.templateDraftName,
-        formation: "3-4-3",
-        isActive: true,
-        updatedAt: new Date().toISOString(),
-        payload: template,
-      };
-      setDrafts([entry]);
-      setActiveDraftId("local-1");
-      setPayload(template);
-      setIsDirty(true);
-      writeGuestLocalDrafts([entry]);
-      toastSuccess(
-        "planner-template-ready",
-        format(copy.drafts.templateToast, { gw: baseGw })
-      );
-      return;
-    }
-
-    setSaving(true);
-    const res = await savePlannerDraftAction({
-      id: null,
-      name: copy.drafts.templateDraftName,
-      formation: "3-4-3",
-      payload: template,
-      makeActive: true,
-    });
-    setSaving(false);
-    if (res.ok) {
-      setDrafts(res.drafts);
-      setActiveDraftId(res.draft.id);
-      setPayload(template);
-    } else {
-      commitPayload(template);
-    }
+    commitPayload(template);
     toastSuccess(
       "planner-template-ready",
       format(copy.drafts.templateToast, { gw: baseGw })
@@ -819,40 +829,7 @@ export function PlannerHub({
     setAddingPosId(null);
     setAddingSlotToken(null);
     setActiveGw(baseGw);
-
-    if (!isAuthenticated) {
-      const entry: SavedPlannerDraftDto = {
-        id: "local-1",
-        name: copy.drafts.scratchDraftName,
-        formation: "4-4-2",
-        isActive: true,
-        updatedAt: new Date().toISOString(),
-        payload: empty,
-      };
-      setDrafts([entry]);
-      setActiveDraftId("local-1");
-      setPayload(empty);
-      setIsDirty(true);
-      writeGuestLocalDrafts([entry]);
-      return;
-    }
-
-    setSaving(true);
-    const res = await savePlannerDraftAction({
-      id: null,
-      name: copy.drafts.scratchDraftName,
-      formation: "4-4-2",
-      payload: empty,
-      makeActive: true,
-    });
-    setSaving(false);
-    if (res.ok) {
-      setDrafts(res.drafts);
-      setActiveDraftId(res.draft.id);
-      setPayload(empty);
-    } else {
-      commitPayload(empty);
-    }
+    commitPayload(empty);
   };
 
   const handleSyncLinkedTeam = async () => {
@@ -886,48 +863,12 @@ export function PlannerHub({
     seed: PlannerManagerSeed,
     importedPayload: PlannerDraftPayload
   ) => {
-    const planName = format(copy.drafts.linkedDraftName, {
-      team: seed.teamName || `#${seed.managerId}`,
-    });
-
+    void seed;
     setReplacingPlayerId(null);
     setAddingPosId(null);
     setAddingSlotToken(null);
     setActiveGw(importedPayload.baseGw);
-
-    if (!isAuthenticated) {
-      const entry: SavedPlannerDraftDto = {
-        id: "local-1",
-        name: planName,
-        formation: "3-4-3",
-        isActive: true,
-        updatedAt: new Date().toISOString(),
-        payload: importedPayload,
-      };
-      setDrafts([entry]);
-      setActiveDraftId("local-1");
-      setPayload(importedPayload);
-      setIsDirty(true);
-      writeGuestLocalDrafts([entry]);
-      return;
-    }
-
-    setSaving(true);
-    const res = await savePlannerDraftAction({
-      id: null,
-      name: planName,
-      formation: "3-4-3",
-      payload: importedPayload,
-      makeActive: true,
-    });
-    setSaving(false);
-    if (res.ok) {
-      setDrafts(res.drafts);
-      setActiveDraftId(res.draft.id);
-      setPayload(importedPayload);
-    } else {
-      commitPayload(importedPayload);
-    }
+    commitPayload(importedPayload);
   };
 
   // ── Tactical Pitch & Transfer Handlers ────────────────────────────────────
@@ -1471,12 +1412,6 @@ export function PlannerHub({
     });
   };
 
-  const hasGwChanges = Boolean(
-    payload.decisions[String(effectiveGw)] &&
-      (payload.decisions[String(effectiveGw)]!.transfers.length > 0 ||
-        payload.decisions[String(effectiveGw)]!.chip !== null ||
-        payload.decisions[String(effectiveGw)]!.lineup !== null)
-  );
   const hasAnyChanges =
     Object.keys(payload.decisions).length > 0 ||
     payload.ftOverride !== null ||
@@ -1815,18 +1750,20 @@ export function PlannerHub({
 
         {/* 3. Main Asymmetric `7 + 5` Broadcast Workspace */}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
-          {/* Start Column (7 cols): 4 Quick Actions + 3D Interactive Planner Pitch */}
+          {/* Start Column (7 cols): 4 Quick Actions + 3D Interactive Planner Pitch + Below-Pitch Schedule Tabs */}
           <div className="space-y-3 lg:col-span-7">
             <PlannerPitch
               locale={locale}
               gwState={gwState}
               chipRadar={chipRadar}
-              hasGwChanges={hasGwChanges}
+              canUndo={history.past.length > 0}
+              canRedo={history.future.length > 0}
               replacingPlayerId={replacingPlayerId}
               onToggleChip={handleToggleChip}
               onJumpToGw={setActiveGw}
               onAutoPickXi={handleAutoPickXi}
-              onResetGw={handleClearGwMoves}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
               onStartReplacePlayer={handleStartReplacePlayer}
               onAddEmptyPosition={handleAddEmptyPosition}
               onRemovePlayerToEmpty={handleRemovePlayerToEmpty}
@@ -1847,6 +1784,12 @@ export function PlannerHub({
                   setMobileMarketOpen(true);
                 }
               }}
+            />
+
+            <PlannerScheduleTabs
+              locale={locale}
+              activeGw={effectiveGw}
+              dataset={dataset}
             />
           </div>
 

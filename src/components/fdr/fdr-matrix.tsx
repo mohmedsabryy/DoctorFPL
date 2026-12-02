@@ -36,6 +36,7 @@ export function FdrMatrix({
   sort,
   locale,
   onSortChange,
+  maxUnscrolledDesktopGws = 10,
 }: {
   rows: readonly FdrClubRow[];
   windowGameweeks: readonly FdrGameweekDto[];
@@ -44,6 +45,7 @@ export function FdrMatrix({
   sort: FdrSort;
   locale: Locale;
   onSortChange: (sort: FdrSort) => void;
+  maxUnscrolledDesktopGws?: number;
 }) {
   const dictionary = getDictionary(locale);
   const copy = dictionary.fdr;
@@ -53,7 +55,7 @@ export function FdrMatrix({
   const [canScrollForward, setCanScrollForward] = useState(false);
 
   const gwCount = windowGameweeks.length;
-  const fitsDesktopViewport = gwCount <= 10;
+  const fitsDesktopViewport = gwCount <= maxUnscrolledDesktopGws;
   const firstGwId = windowGameweeks[0]?.id ?? defaultOpenGwId;
 
   const updateScrollState = useCallback(() => {

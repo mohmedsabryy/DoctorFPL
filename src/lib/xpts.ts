@@ -1,5 +1,7 @@
 import type {
+  PlayerMatchRoleKind,
   PlayerPriceSignal,
+  PlayerRotationRiskLevel,
   PlayerTacticalProfile,
   PlayerTrajectoryKind,
 } from "./planner-types";
@@ -1244,6 +1246,155 @@ export function computePlayerTacticalProfile(
   input: XptsPlayerInput
 ): PlayerTacticalProfile {
   return calibratePlayerSkillsAndRole(input).profile;
+}
+
+/**
+ * Maps a player's chronological recent club match minutes (`<= 5` finished matches)
+ * into clean pitch role tags: `"start"` (`>= 60` mins), `"sub"` (`1..59` mins),
+ * or `"bench"` (`0` mins).
+ */
+export function resolveRecentMatchRoles(
+  recentClubMinutes: ReadonlyArray<number> | undefined
+): PlayerMatchRoleKind[] {
+  if (!recentClubMinutes || recentClubMinutes.length === 0) return [];
+  return recentClubMinutes.slice(-5).map((mins) => {
+    if (mins >= 60) return "start";
+    if (mins >= 1) return "sub";
+    return "bench";
+  });
+}
+
+/**
+ * Smart per-Gameweek Rotation Risk Evaluator (`low` | `medium` | `high`).
+ *
+ * Blends 5 real football signals automatically per player & Gameweek:
+ * 1. GW availability / knock / return-from-injury reintegration (`resolveGwAvailabilityFactor`)
+ * 2. Last-5 match start stability & repeated sub-cameo / early-hook patterns
+ * 3. Exact fixture turnaround congestion (`<= 78h` Boxing Day / midweek / DGW 2nd leg)
+ * 4. Deep European-squad rotation exposure for non-talisman attackers & fullbacks
+ * 5. Nailed Iron-Man / Goalkeeper / Talisman protection.
+ */
+export function resolvePlayerGwRotationRisk(
+  input: XptsPlayerInput,
+  targetGameweekId: number,
+  teamMap: ReadonlyMap<number, TeamStrengthProfile>,
+  averages: LeagueStrengthAverages
+): PlayerRotationRiskLevel {
+  const gwFixtures = input.nextFixtures.filter(
+    (fx) => fx.gameweekId === targetGameweekId
+  );
+  const gwAvailFactor = resolveGwAvailabilityFactor(
+    input,
+    targetGameweekId,
+    gwFixtures
+  );
+  if (gwFixtures.length === 0 || gwAvailFactor <= 0 || gwAvailFactor < 0.6) {
+    return "high";
+  }
+
+  const safeStarts = Math.max(0, finiteOr(input.starts, 0));
+  const safeTeamFinished = Math.max(0, finiteOr(input.teamFinishedFixtures, 0));
+  if (safeStarts === 0 && safeTeamFinished >= 3) {
+    return "high";
+  }
+
+  const teamProfile = teamMap.get(input.teamId);
+  const teamBaselineGf = resolveTeamBaselineGf(teamProfile, averages);
+  const cal = calibratePlayerSkillsAndRole(input, teamBaselineGf);
+
+  if (cal.profile.trajectory === "dropped_risk") {
+    return "high";
+  }
+
+  const recent = (input.recentClubMinutes ?? []).slice(-5);
+  const startsLast5 = recent.filter((m) => m >= 60).length;
+  const cameosLast3 = recent.slice(-3).filter((m) => m >= 1 && m < 60).length;
+
+  if (
+    recent.length >= 4 &&
+    startsLast5 <= 1 &&
+    cal.profile.trajectory !== "returning_star"
+  ) {
+    return "high";
+  }
+  if (cameosLast3 >= 2) {
+    return "high";
+  }
+
+  let minTurnaroundHours: number | null = null;
+  for (const fx of gwFixtures) {
+    if (!fx.kickoffTime) continue;
+    const curMs = Date.parse(fx.kickoffTime);
+    if (!Number.isFinite(curMs)) continue;
+    const chronIdx = input.nextFixtures.findIndex(
+      (f) => f.fixtureId === fx.fixtureId
+    );
+    if (chronIdx > 0) {
+      const prevIso = input.nextFixtures[chronIdx - 1]?.kickoffTime;
+      if (prevIso) {
+        const prevMs = Date.parse(prevIso);
+        if (Number.isFinite(prevMs) && curMs > prevMs) {
+          const hrs = (curMs - prevMs) / 3_600_000;
+          if (minTurnaroundHours === null || hrs < minTurnaroundHours) {
+            minTurnaroundHours = hrs;
+          }
+        }
+      }
+    }
+  }
+
+  const isDgw = gwFixtures.length >= 2;
+  const isDeepEuropeanSquad = Boolean(
+    teamProfile &&
+      averages.attackHome > 0 &&
+      teamProfile.strengthAttackHome / averages.attackHome >= 1.12
+  );
+
+  const isNailedCore =
+    (input.positionId === 1 && cal.startRatio >= 0.84 && gwAvailFactor >= 0.95) ||
+    ((cal.profile.isClubTalisman || input.penaltiesOrder === 1) &&
+      cal.startRatio >= 0.8 &&
+      cal.avgMinsPerStart >= 79 &&
+      gwAvailFactor >= 0.92) ||
+    (cal.startRatio >= 0.88 &&
+      cal.avgMinsPerStart >= 84 &&
+      (recent.length < 3 || startsLast5 >= Math.min(4, recent.length)) &&
+      gwAvailFactor >= 0.95);
+
+  if (isNailedCore) {
+    if (
+      gwAvailFactor < 0.9 ||
+      (isDgw && input.positionId !== 1 && cal.avgMinsPerStart < 82)
+    ) {
+      return "medium";
+    }
+    return "low";
+  }
+
+  let riskScore = 0;
+  if (gwAvailFactor < 0.92) riskScore += 1.4;
+  if (cal.profile.trajectory === "returning_star") riskScore += 1.1;
+  if (cal.startRatio < 0.62) riskScore += 1.8;
+  else if (cal.startRatio < 0.78) riskScore += 0.95;
+
+  if (cal.avgMinsPerStart < 72) riskScore += 1.0;
+  else if (cal.avgMinsPerStart < 80) riskScore += 0.55;
+
+  if (cameosLast3 === 1) riskScore += 0.65;
+  if (minTurnaroundHours !== null && minTurnaroundHours <= 78) {
+    riskScore += 0.95;
+  } else if (minTurnaroundHours !== null && minTurnaroundHours <= 104) {
+    riskScore += 0.45;
+  }
+
+  if (isDgw && input.positionId !== 1) riskScore += 0.75;
+  if (isDeepEuropeanSquad && input.positionId >= 2 && cal.avgMinsPerStart < 82) {
+    riskScore += 0.65;
+  }
+
+  if (riskScore >= 2.15) return "high";
+  if (riskScore >= 1.0) return "medium";
+  return "low";
 }
 
 /**

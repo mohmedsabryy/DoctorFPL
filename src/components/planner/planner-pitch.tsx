@@ -11,8 +11,9 @@ import {
   Info,
   Plus,
   Radar,
-  RotateCcw,
+  Redo2,
   Sparkles,
+  Undo2,
   UserPlus,
   Wand2,
   X,
@@ -44,7 +45,7 @@ import { getChipImageSrc, type FplChipCode } from "@/lib/profile";
 import { toastError } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-export type PlannerPitchLens = "xpts" | "next3" | "prices";
+export type PlannerPitchLens = "xpts" | "next3" | "prices" | "rotation";
 type HaloAlign = "start" | "center" | "end";
 
 const FDR_PILL_CLASSES: Record<number, string> = {
@@ -293,6 +294,7 @@ function EmptyPitchSlotCard({
 
 function PlannerPlayerCard({
   node,
+  gwId,
   lens,
   isCaptain,
   isViceCaptain,
@@ -317,6 +319,7 @@ function PlannerPlayerCard({
   onOpenDossier,
 }: {
   node: ResolvedSquadPlayer;
+  gwId: number;
   lens: PlannerPitchLens;
   isCaptain: boolean;
   isViceCaptain: boolean;
@@ -586,7 +589,7 @@ function PlannerPlayerCard({
                     );
                   })}
                 </div>
-              ) : (
+              ) : lens === "prices" ? (
                 <div className="grid h-full grid-rows-2">
                   <div
                     dir="ltr"
@@ -606,6 +609,67 @@ function PlannerPlayerCard({
                     })}
                   </div>
                 </div>
+              ) : (
+                (() => {
+                  const recent = player.recent5Roles ?? [];
+                  const padCount = Math.max(0, 5 - recent.length);
+                  const fiveSlots: Array<"start" | "sub" | "bench" | null> = [
+                    ...Array.from({ length: padCount }, () => null),
+                    ...recent.slice(-5),
+                  ];
+                  const risk =
+                    player.rotationRiskByGw?.[gwId] ??
+                    (node.isFlaggedOut
+                      ? "high"
+                      : node.isDoubtful
+                        ? "medium"
+                        : "low");
+                  const riskLabel =
+                    risk === "high"
+                      ? plannerCopy.rotationRiskHigh
+                      : risk === "medium"
+                        ? plannerCopy.rotationRiskMedium
+                        : plannerCopy.rotationRiskLow;
+                  const riskClass =
+                    risk === "high"
+                      ? "bg-danger text-white"
+                      : risk === "medium"
+                        ? "bg-navy text-sky-bright"
+                        : "bg-navy text-pitch";
+
+                  return (
+                    <div className="grid h-full grid-rows-2">
+                      <div
+                        dir="ltr"
+                        className="flex items-center justify-center gap-0.5 border-t border-slate-200 bg-white px-1 sm:gap-1"
+                      >
+                        {fiveSlots.map((role, idx) => (
+                          <span
+                            key={idx}
+                            className={cn(
+                              "h-2 flex-1 rounded-xs sm:h-2.5",
+                              role === "start"
+                                ? "bg-pitch border border-pitch-strong/35"
+                                : role === "sub"
+                                  ? "bg-sky-bright border border-sky-strong/30"
+                                  : role === "bench"
+                                    ? "bg-slate-300"
+                                    : "bg-slate-100"
+                            )}
+                          />
+                        ))}
+                      </div>
+                      <div
+                        className={cn(
+                          "flex items-center justify-center border-t border-white/15 px-0.5 text-center font-sans text-[length:var(--text-planner-fdr)] leading-none font-extrabold whitespace-nowrap sm:text-chip-gw",
+                          riskClass
+                        )}
+                      >
+                        {riskLabel}
+                      </div>
+                    </div>
+                  );
+                })()
               )}
             </div>
           </div>
@@ -772,6 +836,11 @@ function chipTipReasonText(
         count: tip.playingBenchCount ?? 4,
       });
     case "freehit":
+      if (tip.fhReason === "dgw_surge") {
+        return format(chipsCopy.tipReasonFhDgw, {
+          count: tip.dgwTeamsCount ?? 4,
+        });
+      }
       return format(chipsCopy.tipReasonFh, {
         count: tip.hardOrBlankCount ?? 0,
       });
@@ -815,12 +884,14 @@ export function PlannerPitch({
   locale,
   gwState,
   chipRadar,
-  hasGwChanges,
+  canUndo,
+  canRedo,
   replacingPlayerId,
   onToggleChip,
   onJumpToGw,
   onAutoPickXi,
-  onResetGw,
+  onUndo,
+  onRedo,
   onStartReplacePlayer,
   onAddEmptyPosition,
   onRemovePlayerToEmpty,
@@ -835,12 +906,14 @@ export function PlannerPitch({
   locale: Locale;
   gwState: ResolvedPlannerGwState;
   chipRadar: ChipRadarRecommendation;
-  hasGwChanges: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
   replacingPlayerId: number | null;
   onToggleChip: (code: FplChipCode) => void;
   onJumpToGw: (gw: number) => void;
   onAutoPickXi: () => void;
-  onResetGw: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
   onStartReplacePlayer: (playerId: number) => void;
   onAddEmptyPosition: (posId: FplPositionId, slotToken: number) => void;
   onRemovePlayerToEmpty: (playerId: number) => void;
@@ -981,27 +1054,10 @@ export function PlannerPitch({
     }
   };
 
-  const activeChipBanner = useMemo(() => {
-    switch (gwState.activeChip) {
-      case "wildcard":
-        return plannerCopy.pitch.wildcardActive;
-      case "freehit":
-        return format(plannerCopy.pitch.freeHitActive, {
-          nextGw: Math.min(38, gwState.gameweekId + 1),
-        });
-      case "bboost":
-        return plannerCopy.pitch.benchBoostActive;
-      case "3xc":
-        return plannerCopy.pitch.tripleCaptainActive;
-      default:
-        return null;
-    }
-  }, [gwState.activeChip, gwState.gameweekId, plannerCopy.pitch]);
-
   return (
     <div className="space-y-2">
-      {/* Top 4 Labeled Quick Action Buttons ABOVE the Pitch (Unclipped Icon + Label) */}
-      <div className="flex items-center gap-1 sm:grid sm:grid-cols-4 sm:gap-1.5">
+      {/* Top 4 Labeled Quick Action Buttons ABOVE the Pitch (Balanced & Zero Arabic Overflow) */}
+      <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
         <button
           type="button"
           disabled={!gwState.isCompleteSquad}
@@ -1009,13 +1065,13 @@ export function PlannerPitch({
             setSelected(null);
             onAutoPickXi();
           }}
-          className="planner-hud-shell flex min-h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:gap-1.5 sm:px-2.5"
+          className="planner-hud-shell flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-0.5 overflow-hidden rounded-xl px-1 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:gap-1.5 sm:px-2.5"
         >
           <Wand2
             aria-hidden="true"
             className="size-3 shrink-0 text-pitch-strong sm:size-3.5"
           />
-          <span className="whitespace-nowrap text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
+          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-tight rtl:text-[length:var(--text-action-micro-ar)] sm:text-xs sm:rtl:text-xs">
             {plannerCopy.actions.quickBestXi}
           </span>
         </button>
@@ -1025,7 +1081,7 @@ export function PlannerPitch({
           aria-expanded={showRadar}
           onClick={() => setShowRadar((prev) => !prev)}
           className={cn(
-            "flex min-h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5",
+            "flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-0.5 overflow-hidden rounded-xl border px-1 py-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5",
             showRadar
               ? "border-navy bg-navy text-pitch"
               : "planner-hud-shell text-navy hover:bg-muted/60"
@@ -1038,7 +1094,7 @@ export function PlannerPitch({
               showRadar ? "text-pitch" : "text-sky-strong"
             )}
           />
-          <span className="whitespace-nowrap text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
+          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-tight rtl:text-[length:var(--text-action-micro-ar)] sm:text-xs sm:rtl:text-xs">
             {plannerCopy.actions.quickChipRadar}
           </span>
         </button>
@@ -1049,13 +1105,13 @@ export function PlannerPitch({
             setSelected(null);
             onOpenMobileMarket();
           }}
-          className="planner-hud-shell flex min-h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
+          className="planner-hud-shell flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-0.5 overflow-hidden rounded-xl px-1 py-1.5 text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
         >
           <UserPlus
             aria-hidden="true"
             className="size-3 shrink-0 text-navy sm:size-3.5"
           />
-          <span className="whitespace-nowrap text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
+          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-tight rtl:text-[length:var(--text-action-micro-ar)] sm:text-xs sm:rtl:text-xs">
             {plannerCopy.actions.quickPlayers}
           </span>
         </button>
@@ -1066,10 +1122,10 @@ export function PlannerPitch({
             setSelected(null);
             onOpenSmartUpgrades();
           }}
-          className="flex min-h-9 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-xl border border-pitch-strong/30 bg-pitch-soft px-2 py-1.5 text-pitch-strong transition-colors hover:bg-pitch-soft/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:shrink sm:gap-1.5 sm:px-2.5"
+          className="flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-0.5 overflow-hidden rounded-xl border border-pitch-strong/30 bg-pitch-soft px-1 py-1.5 text-pitch-strong transition-colors hover:bg-pitch-soft/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
         >
           <Sparkles aria-hidden="true" className="size-3 shrink-0 sm:size-3.5" />
-          <span className="whitespace-nowrap text-[length:var(--text-action-micro)] font-extrabold leading-none sm:text-xs">
+          <span className="truncate text-[length:var(--text-action-micro)] font-extrabold leading-tight rtl:text-[length:var(--text-action-micro-ar)] sm:text-xs sm:rtl:text-xs">
             {plannerCopy.actions.quickUpgrades}
           </span>
         </button>
@@ -1255,19 +1311,26 @@ export function PlannerPitch({
                     <span className="hidden truncate font-sans text-xs font-extrabold leading-tight text-white sm:block">
                       {label.name}
                     </span>
-                    <span
-                      className={cn(
-                        "mt-1 block truncate text-[length:var(--text-planner-chip-sub)] font-bold leading-none",
-                        isActive
-                          ? "text-pitch"
-                          : info.status === "used_official" ||
-                              info.status === "used_plan"
+                    {isActive ? (
+                      <span
+                        dir="ltr"
+                        className="mt-1 inline-flex items-center rounded-xs bg-pitch px-1.5 py-0.5 font-heading text-[length:var(--text-planner-chip-sub)] font-extrabold leading-none text-navy-deep"
+                      >
+                        {statusText}
+                      </span>
+                    ) : (
+                      <span
+                        className={cn(
+                          "mt-1 block truncate text-[length:var(--text-planner-chip-sub)] font-bold leading-none",
+                          info.status === "used_official" ||
+                            info.status === "used_plan"
                             ? "text-gold"
                             : "text-white/65"
-                      )}
-                    >
-                      {statusText}
-                    </span>
+                        )}
+                      >
+                        {statusText}
+                      </span>
+                    )}
                   </span>
                 </button>
               );
@@ -1275,53 +1338,61 @@ export function PlannerPitch({
           </div>
         </div>
 
-        {/* 2. Clean 1-Row Formation + Reset GW Action + Card Lens Bar */}
-        <div className="flex items-center justify-between gap-1.5 border-b border-white/10 bg-navy-deep px-2.5 py-1.5 text-white sm:px-3.5">
-          <div className="flex items-center gap-1.5">
-            <span
-              dir="ltr"
-              className="rounded-lg border border-white/15 bg-navy-light px-2 py-1 font-heading text-xs font-extrabold text-sky-bright sm:px-2.5"
+        {/* 2. Clean 1-Row Icon-Only Undo/Redo + 4-Lens Bar (xPts · Next 3 · Price · Rotation) */}
+        <div className="flex items-center justify-between gap-1.5 border-b border-white/10 bg-navy-deep px-2 py-1.5 text-white sm:px-3.5">
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              disabled={!canUndo}
+              title={plannerCopy.actions.undoStep}
+              aria-label={plannerCopy.actions.undoStep}
+              onClick={() => {
+                setSelected(null);
+                onUndo();
+              }}
+              className={cn(
+                "inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border transition-colors focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none disabled:cursor-not-allowed sm:size-8",
+                canUndo
+                  ? "border-white/20 bg-navy-light text-white hover:border-pitch/55 hover:bg-navy-surface hover:text-pitch"
+                  : "border-white/10 bg-white/5 text-white/30"
+              )}
             >
-              {gwState.formationLabel}
-            </span>
+              <Undo2
+                aria-hidden="true"
+                className="size-3.5 shrink-0 rtl:-scale-x-100"
+              />
+            </button>
 
             <button
               type="button"
-              disabled={!hasGwChanges}
-              title={format(plannerCopy.actions.resetGw, {
-                gw: gwState.gameweekId,
-              })}
-              aria-label={format(plannerCopy.actions.resetGw, {
-                gw: gwState.gameweekId,
-              })}
+              disabled={!canRedo}
+              title={plannerCopy.actions.redoStep}
+              aria-label={plannerCopy.actions.redoStep}
               onClick={() => {
                 setSelected(null);
-                onResetGw();
+                onRedo();
               }}
               className={cn(
-                "inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-chip-gw font-extrabold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none disabled:cursor-not-allowed",
-                hasGwChanges
-                  ? "border-danger/55 bg-danger/20 text-white hover:bg-danger/30"
-                  : "border-white/12 bg-white/5 text-white/40"
+                "inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border transition-colors focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none disabled:cursor-not-allowed sm:size-8",
+                canRedo
+                  ? "border-white/20 bg-navy-light text-white hover:border-pitch/55 hover:bg-navy-surface hover:text-pitch"
+                  : "border-white/10 bg-white/5 text-white/30"
               )}
             >
-              <RotateCcw
+              <Redo2
                 aria-hidden="true"
-                className={cn(
-                  "size-3 shrink-0",
-                  hasGwChanges ? "text-gold" : "text-white/40"
-                )}
+                className="size-3.5 shrink-0 rtl:-scale-x-100"
               />
-              <span>{plannerCopy.actions.resetGwShort}</span>
             </button>
           </div>
 
-          <div className="inline-flex shrink-0 rounded-xl border border-white/15 bg-navy p-0.5">
+          <div className="inline-flex min-w-0 shrink items-center rounded-xl border border-white/15 bg-navy p-0.5">
             {(
               [
                 { id: "xpts", label: plannerCopy.pitch.lensXpts },
                 { id: "next3", label: plannerCopy.pitch.lensNext3 },
                 { id: "prices", label: plannerCopy.pitch.lensPrices },
+                { id: "rotation", label: plannerCopy.pitch.lensRotation },
               ] as const
             ).map((item) => (
               <button
@@ -1330,7 +1401,7 @@ export function PlannerPitch({
                 aria-pressed={lens === item.id}
                 onClick={() => setLens(item.id)}
                 className={cn(
-                  "cursor-pointer rounded-lg px-2.5 py-1 text-chip-gw font-bold transition-colors sm:px-3 sm:text-chip-name",
+                  "cursor-pointer rounded-lg px-2 py-1 text-chip-gw font-bold whitespace-nowrap transition-colors sm:px-2.5 sm:text-chip-name",
                   lens === item.id
                     ? "bg-pitch text-navy-deep"
                     : "text-white/75 hover:text-white"
@@ -1342,22 +1413,13 @@ export function PlannerPitch({
           </div>
         </div>
 
-        {/* Optional Active Chip or Flagged Captain Alert Strip */}
-        {activeChipBanner || gwState.warnings.flaggedCaptain ? (
-          <div className="bg-newsroom-bar flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-1.5 text-xs font-bold text-white sm:px-4">
-            {activeChipBanner ? (
-              <span className="inline-flex items-center gap-1.5 text-pitch">
-                <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
-                <span>{activeChipBanner}</span>
-              </span>
-            ) : null}
-
-            {gwState.warnings.flaggedCaptain ? (
-              <span className="inline-flex items-center gap-1.5 text-gold">
-                <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
-                <span>{plannerCopy.pitch.warnings.flaggedCaptain}</span>
-              </span>
-            ) : null}
+        {/* Flagged Captain Alert Strip Only (Zero Active-Chip Prose Banners) */}
+        {gwState.warnings.flaggedCaptain ? (
+          <div className="bg-newsroom-bar flex items-center justify-between gap-2 border-b border-white/10 px-3 py-1.5 text-xs font-bold text-white sm:px-4">
+            <span className="inline-flex items-center gap-1.5 text-gold">
+              <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
+              <span>{plannerCopy.pitch.warnings.flaggedCaptain}</span>
+            </span>
           </div>
         ) : null}
 
@@ -1368,6 +1430,24 @@ export function PlannerPitch({
           }}
           className="bg-pitch-stage relative overflow-hidden pt-2 sm:pt-3"
         >
+          {lens === "rotation" ? (
+            <div className="relative z-10 mb-1.5 flex justify-center px-2">
+              <div className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-navy/85 px-2.5 py-0.5 text-[length:var(--text-planner-chip-sub)] font-bold text-white/95 shadow-xs sm:text-chip-gw">
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-2 rounded-xs bg-pitch" />
+                  <span>{plannerCopy.pitch.rotationLegendStart}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-2 rounded-xs bg-sky-bright" />
+                  <span>{plannerCopy.pitch.rotationLegendSub}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-2 rounded-xs bg-slate-300" />
+                  <span>{plannerCopy.pitch.rotationLegendBench}</span>
+                </span>
+              </div>
+            </div>
+          ) : null}
           <div className="relative z-10 mx-auto flex w-[var(--planner-top-span)] items-end">
             <LedAdWing brand={plannerCopy.pitch.adBannerBrand} side="start" />
             <div className="w-[var(--planner-goal-mobile-w)] shrink-0 sm:w-[var(--pitch-goal-w)]">
@@ -1436,6 +1516,7 @@ export function PlannerPitch({
                         <PlannerPlayerCard
                           key={id}
                           node={node}
+                          gwId={gwState.gameweekId}
                           lens={lens}
                           isCaptain={gwState.captainId === id}
                           isViceCaptain={gwState.viceCaptainId === id}
@@ -1552,6 +1633,7 @@ export function PlannerPitch({
                     </span>
                     <PlannerPlayerCard
                       node={node}
+                      gwId={gwState.gameweekId}
                       lens={lens}
                       isCaptain={gwState.captainId === id}
                       isViceCaptain={gwState.viceCaptainId === id}

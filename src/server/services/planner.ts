@@ -1,5 +1,10 @@
 import type { FixtureDifficulty } from "@/components/fdr/palette";
-import { resolveUpcomingOpenGameweekId } from "@/lib/fdr-model";
+import {
+  resolveUpcomingOpenGameweekId,
+  type FdrDataset,
+  type FdrFixtureDto,
+  type FdrTeamDto,
+} from "@/lib/fdr-model";
 import {
   fetchManagerEntry,
   isValidManagerId,
@@ -34,6 +39,7 @@ import type {
   PlannerLineupPlan,
   PlannerManagerSeed,
   PlannerPlayer,
+  PlayerRotationRiskLevel,
   SavedPlannerDraftDto,
 } from "@/lib/planner-types";
 import { playerBadgeSummary } from "@/lib/player-badges";
@@ -45,7 +51,9 @@ import {
   calculatePlayerNextGwXpts,
   computeLeagueStrengthAverages,
   computePlayerTacticalProfile,
+  resolvePlayerGwRotationRisk,
   resolvePlayerReturnFromGw,
+  resolveRecentMatchRoles,
   synthesizeCalibratedClubStrength,
   type PlayerGwHistoryPoint,
   type TeamStrengthProfile,
@@ -565,6 +573,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
 
   const strengthMap = new Map<number, TeamStrengthProfile>();
   const uniqueTeamsMap = new Map<number, PlayerTeamRef>();
+  const fdrTeamsMap = new Map<number, FdrTeamDto>();
 
   for (const player of players) {
     const t = player.team;
@@ -582,6 +591,31 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     if (strengthMap.has(t.id)) continue;
 
     const teamRaw = asRawObject(t.raw);
+    const fallbackStr = t.strength > 0 ? t.strength : 3;
+    const rawOvHome = rawNum(teamRaw, "strength_overall_home");
+    const rawOvAway = rawNum(teamRaw, "strength_overall_away");
+    fdrTeamsMap.set(t.id, {
+      id: t.id,
+      code: t.code,
+      name: t.name,
+      nameAr: t.nameAr,
+      shortName: t.shortName,
+      shortNameAr: t.shortNameAr,
+      strength: t.strength,
+      strengthAttackHome: t.strengthAttackHome,
+      strengthAttackAway: t.strengthAttackAway,
+      strengthDefHome: t.strengthDefHome,
+      strengthDefAway: t.strengthDefAway,
+      overallHomePrior: Math.min(
+        5,
+        Math.max(1, Math.round(rawOvHome ?? fallbackStr))
+      ),
+      overallAwayPrior: Math.min(
+        5,
+        Math.max(1, Math.round(rawOvAway ?? fallbackStr))
+      ),
+    });
+
     const rec = clubRecord.get(t.id);
     const last5Matches = rec ? rec.recentMatches.slice(-5) : [];
     strengthMap.set(
@@ -788,8 +822,10 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       defaultOpenGwId,
       FPL_FINAL_GW
     );
+    const recent5Roles = resolveRecentMatchRoles(recentClubMinutes);
     const xptsByGw: Record<number, number> = {};
     const haulProbByGw: Record<number, number> = {};
+    const rotationRiskByGw: Record<number, PlayerRotationRiskLevel> = {};
     let defaultBreakdown = calculatePlayerNextGwXpts(
       xptsInput,
       defaultOpenGwId,
@@ -811,6 +847,12 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
         xptsByGw[gw] = bd.total;
         haulProbByGw[gw] = bd.haulProb ?? 0;
       }
+      rotationRiskByGw[gw] = resolvePlayerGwRotationRisk(
+        xptsInput,
+        gw,
+        strengthMap,
+        strengthAverages
+      );
     }
 
     // Account for ~12% 1-match yellow-card ban risk in `GW + 1` when 1 booking away
@@ -932,6 +974,8 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       tacticalProfile,
       returnFromGw,
       eligibleClubFixtures,
+      recent5Roles,
+      rotationRiskByGw,
     };
   });
 
@@ -1011,6 +1055,28 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     };
   });
 
+  const fdrFixtures: FdrFixtureDto[] = fixtures.map((fx) => ({
+    id: fx.id,
+    gameweekId: fx.gameweekId,
+    kickoffTime: fx.kickoffTime ? fx.kickoffTime.toISOString() : null,
+    homeTeamId: fx.homeTeamId,
+    awayTeamId: fx.awayTeamId,
+    homeDifficulty: fx.teamHDifficulty,
+    awayDifficulty: fx.teamADifficulty,
+    homeScore: fx.homeScore,
+    awayScore: fx.awayScore,
+    finished: fx.finished,
+    started: fx.started,
+  }));
+
+  const fdrDataset: FdrDataset = {
+    teams: Array.from(fdrTeamsMap.values()).sort((a, b) =>
+      a.shortName.localeCompare(b.shortName)
+    ),
+    gameweeks,
+    fixtures: fdrFixtures,
+  };
+
   return {
     data: {
       players: plannerPlayers,
@@ -1019,6 +1085,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       teamFixtures,
       optimalXiXptsByGw,
       clubHealthByTeamId,
+      fdrDataset,
     },
     meta,
   };
@@ -1026,7 +1093,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
 
 export const getPlannerDataset = cachedRead(
   queryPlannerDataset,
-  ["planner-dataset-v5"],
+  ["planner-dataset-v6"],
   {
     revalidate: 300,
     tags: [TAGS.bootstrap, TAGS.fixtures],
