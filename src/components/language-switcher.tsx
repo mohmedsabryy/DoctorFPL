@@ -213,10 +213,34 @@ export function LanguageSwitcher({
   }
 
   const targetFullName = localeName(targetLocale);
-  const targetShortCode = localeShortName(targetLocale);
+  const targetShortPill =
+    targetLocale === "ar" ? dictionary.news.langPillAr : localeShortName(targetLocale);
   const accessibleAction = format(dictionary.common.switchLanguage, {
     language: targetFullName,
   });
+
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={() => switchTo(targetLocale)}
+        onPointerEnter={() => warmTargetRoute(targetLocale)}
+        onFocus={() => warmTargetRoute(targetLocale)}
+        disabled={pending}
+        aria-label={accessibleAction}
+        title={accessibleAction}
+        className={cn(
+          "btn-lang-toggle inline-flex h-8.5 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg px-2.5 text-xs font-bold whitespace-nowrap text-white/90 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none disabled:cursor-wait",
+          targetLocale === "ar" ? "font-lang-ar" : "font-lang-en",
+          showBusyCue && "opacity-60"
+        )}
+      >
+        <span dir={dirFor(targetLocale)} className="leading-none">
+          {targetShortPill}
+        </span>
+      </button>
+    );
+  }
 
   return (
     <button
@@ -227,36 +251,24 @@ export function LanguageSwitcher({
       disabled={pending}
       aria-label={accessibleAction}
       title={accessibleAction}
-      className={cn(
-        "btn-lang-toggle group inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none disabled:cursor-wait",
-        compact
-          ? "size-11 flex-col gap-0.5"
-          : "h-9 gap-1.5 px-3 text-xs font-semibold"
-      )}
+      className="btn-lang-toggle group inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none disabled:cursor-wait"
     >
       <Globe
         aria-hidden="true"
         className={cn(
-          "shrink-0 text-pitch transition-transform duration-200 group-hover:rotate-12 motion-reduce:group-hover:rotate-0",
-          compact ? "size-4" : "size-4",
+          "size-4 shrink-0 text-pitch transition-transform duration-200 group-hover:rotate-12 motion-reduce:group-hover:rotate-0",
           showBusyCue && "animate-spin"
         )}
       />
-      {compact ? (
-        <span className="font-lang-en text-chip-gw font-bold leading-none text-white/90">
-          {targetShortCode}
-        </span>
-      ) : (
-        <span
-          dir={dirFor(targetLocale)}
-          className={cn(
-            "leading-none font-semibold text-white",
-            targetLocale === "ar" ? "font-lang-ar" : "font-lang-en"
-          )}
-        >
-          {targetFullName}
-        </span>
-      )}
+      <span
+        dir={dirFor(targetLocale)}
+        className={cn(
+          "leading-none font-semibold text-white",
+          targetLocale === "ar" ? "font-lang-ar" : "font-lang-en"
+        )}
+      >
+        {targetFullName}
+      </span>
     </button>
   );
 }

@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{first}`, `{fixture}`, `{form}`, `{from}`, `{gain}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inPts}`, `{language}`, `{level}`, `{max}`, `{min}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{picked}`, `{player}`, `{points}`, `{pos}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{score}`, `{season}`, `{second}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{picked}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -66,6 +66,9 @@ numeral systems inside one table destroys column scanning.
 |---|---|---|
 | `nav.home` | Home | الرئيسية |
 | `nav.primaryNav` | Primary navigation | التنقل الرئيسي |
+| `nav.secondaryNav` | Editorial and tools navigation | شريط الأقسام والتغطيات |
+| `nav.openDrawerAria` | Open sections menu | فتح قائمة الأقسام |
+| `nav.closeDrawerAria` | Close sections menu | إغلاق قائمة الأقسام |
 | `nav.signIn` | Sign in | تسجيل الدخول |
 | `nav.signInShort` | Sign in | دخول |
 | `nav.signUp` | Join free | إنشاء حساب مجاني |
@@ -76,10 +79,31 @@ numeral systems inside one table destroys column scanning.
 | `nav.profileShort` | Profile | حسابي |
 | `nav.accountMenu` | Account menu | قائمة الحساب |
 | `nav.planner` | Planner | مخطط الفريق |
+| `nav.news` | Doctor Content | محتوى الدكتور |
+| `nav.doctorContent` | Doctor Content | محتوى الدكتور |
+| `nav.allNews` | All Content | كل المحتوى |
+| `nav.leaks` | Leaks | التسريبات |
+| `nav.pressConferences` | Press Conferences | المؤتمرات الصحفية |
+| `nav.tips` | Scout Tips | النصائح |
+| `nav.articles` | Articles | المقالات |
+| `nav.experts` | Experts | الخبراء |
+| `nav.expertsFull` | Experts' Lineups | تشكيلات الخبراء |
+| `nav.celebrities` | Celebrities League | دوري المشاهير |
+| `nav.predictedLineups` | Predicted Lineups | التشكيلات المتوقعة |
 | `nav.fixtures` | Fixtures | المباريات |
 | `nav.players` | Players | اللاعبون |
 | `nav.fdr` | FDR | FDR |
+| `nav.fdrFull` | Fixture Difficulty (FDR) | جدول الصعوبة FDR |
 | `nav.injuries` | Injuries | الإصابات |
+| `nav.admin` | Admin Studio | لوحة التحكم |
+| `nav.more` | Sections | الأقسام |
+| `nav.moreMenuTitle` | Sections | أقسام الموقع |
+| `nav.soonBadge` | Soon | قريبًا |
+| `nav.soonToast` | {section} is launching very soon! | قسم {section} قادم قريبًا جدًا! |
+| `nav.drawerGroupEditorial` | News & Pre-Deadline | الأخبار والتغطيات |
+| `nav.drawerGroupElite` | Elite & Lineups | النخبة والتشكيلات |
+| `nav.drawerGroupTools` | Fantasy Toolkit | أدوات الفانتازي |
+| `nav.drawerGroupAccount` | Account | الحساب |
 
 ### 3.3 home
 
@@ -539,6 +563,7 @@ numeral systems inside one table destroys column scanning.
 | `footer.accountHeading` | Manager Account | حسابك في المنصة |
 | `footer.homeLink` | Home Hub | الصفحة الرئيسية |
 | `footer.plannerLink` | Team Planner | تشكيلتي |
+| `footer.newsLink` | News, Leaks & Tips | الأخبار والتسريبات والنصائح |
 | `footer.fdrLink` | FDR Matrix | مصفوفة الصعوبة (FDR) |
 | `footer.fdrSoon` | FDR Matrix (Soon) | جدول الصعوبة FDR (قريبًا) |
 | `footer.disclaimer` | Independent FPL companion site, not affiliated with or endorsed by the Premier League or Fantasy Premier League. | منصة فانتازي مستقلة، غير تابعة رسميًا للدوري الإنجليزي الممتاز أو موقع Fantasy Premier League. |
@@ -1506,9 +1531,19 @@ You'll receive FPL deadline reminders and breaking updates based on your prefere
 Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك في DoctorFPL بنجاح.
 ستصلك هنا تذكيرات الديدلاين والتسريبات العاجلة حسب تفضيلاتك.
 لإيقاف التنبيهات في أي وقت أرسل /stop. |
-| `settings.notifications.botPaused` | DoctorFPL alerts are paused. Send /start anytime to resume them. | تم إيقاف تنبيهات DoctorFPL مؤقتًا. أرسل /start في أي وقت لإعادة تفعيلها. |
-| `settings.notifications.botResumed` | DoctorFPL alerts are active on your account. | تنبيهات DoctorFPL مفعّلة لحسابك الآن. |
-| `settings.notifications.botTestAlert` | Test alert from DoctorFPL — your Telegram is connected and ready for deadline reminders & breaking team news! | رسالة تجريبية من DoctorFPL — حسابك مربوط وجاهز لاستقبال تذكيرات الديدلاين والتسريبات قبل قفل الجولة! |
+| `settings.notifications.botWelcomeTitle` | 👋 Welcome {name} to the official DoctorFPL Bot! ⚽🔥 | 👋 أهلًا بك يا {name} في بوت DoctorFPL الرسمي! ⚽🔥 |
+| `settings.notifications.botWelcomeFeatures` | ✅ Your account is linked! You'll receive:
+• ⏰ Custom FPL deadline reminders
+• 🚨 Breaking lineup leaks & late news
+• 🎙️ Press conference briefings & tactical guides | ✅ تم ربط حسابك بنجاح، وستصلك هنا فورًا:
+• ⏰ تذكيرات الديدلاين في مواعيدك المفضلة
+• 🚨 تسريبات التشكيلات والغيابات العاجلة
+• 🎙️ ملخصات المؤتمرات الصحفية ومقالات الجولة |
+| `settings.notifications.botWelcomeFooter` | Send /stop anytime to pause alerts. | لإيقاف التنبيهات مؤقتًا في أي وقت أرسل /stop. |
+| `settings.notifications.botOpenSiteButton` | 🌐 Open DoctorFPL ↗ | 🌐 تصفح موقع DoctorFPL ↗ |
+| `settings.notifications.botPaused` | ⏸️ DoctorFPL alerts are paused. Send /start anytime to resume them. | ⏸️ تم إيقاف تنبيهات DoctorFPL مؤقتًا. أرسل /start في أي وقت لإعادة تفعيلها. |
+| `settings.notifications.botResumed` | ✅ DoctorFPL alerts are active on your account again! ⚽ | ✅ تنبيهات DoctorFPL مفعّلة لحسابك الآن من جديد! ⚽ |
+| `settings.notifications.botTestAlert` | 🔔 Test alert from DoctorFPL — your Telegram is connected and ready for deadline reminders & breaking team news! 🔥 | 🔔 رسالة تجريبية من DoctorFPL — حسابك مربوط وجاهز لاستقبال تذكيرات الديدلاين والتسريبات قبل قفل الجولة! 🔥 |
 
 #### settings.linkedAccounts
 
@@ -1620,6 +1655,314 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `feedback.gotIt` | Got it | تمام |
 | `feedback.dismiss` | Close | إغلاق |
 
+### 3.15 news
+
+| Key | English | العربية |
+|---|---|---|
+| `news.metaTitle` | Doctor Content — FPL Articles, Leaks & Scout Tips — DoctorFPL | محتوى الدكتور — مقالات وتسريبات ونصائح الفانتازي — DoctorFPL |
+| `news.metaDescription` | Pre-deadline FPL team leaks, tactical articles, captaincy tips, and gameweek analysis from DoctorFPL. | مقالات الفانتازي التحليلية، تسريبات ما قبل الديدلاين، ونصائح الكابتن والتبديلات لكل جولة على DoctorFPL. |
+| `news.title` | Doctor Content | محتوى الدكتور |
+| `news.subtitle` | Tactical articles, verified pre-deadline leaks, and sharp FPL tips ahead of every gameweek. | مقالات تحليلية، تسريبات ما قبل الديدلاين، ونصائح مركّزة تحسم قرارات فريقك في كل جولة. |
+| `news.sectionFilterLabel` | Filter | تصنيف |
+| `news.searchToggleAria` | Search Doctor Content | البحث في محتوى الدكتور |
+| `news.pinnedBadge` | Pinned | مثبّت |
+| `news.gwBadge` | GW {gw} | الجولة {gw} |
+| `news.readingTime` | {mins} min read | {mins} د قراءة |
+| `news.publishedBy` | DoctorFPL | DoctorFPL |
+| `news.searchPlaceholder` | Search articles, leaks, or tips… | ابحث في المقالات، التسريبات، أو النصائح… |
+| `news.clearSearch` | Clear | مسح |
+| `news.emptyHeading` | No posts published yet | لا توجد منشورات بعد |
+| `news.emptyBody` | Fresh articles, pre-deadline leaks, and scout tips will appear here as soon as they drop. | ستظهر هنا أحدث المقالات، تسريبات الديدلاين، ونصائح الجولة فور نشرها. |
+| `news.resetFiltersAction` | Show all posts | عرض كل المنشورات |
+| `news.readMoreAction` | Read full post | قراءة المقال كاملاً |
+| `news.backToHub` | Doctor Content | محتوى الدكتور |
+| `news.backToPress` | Press Conferences | المؤتمرات الصحفية |
+| `news.readNextHeading` | Read Next | اقرأ أيضًا |
+| `news.adSlotLabel` | Advertisement | إعلان |
+| `news.shareArticle` | Share | مشاركة |
+| `news.copyLink` | Copy link | نسخ الرابط |
+| `news.linkCopiedToast` | Article link copied! | تم نسخ الرابط! |
+| `news.editInAdmin` | Edit in Admin | تعديل البوست |
+| `news.taggedPlayersHeading` | Mentioned FPL Assets | لاعبو الفانتازي المذكورون |
+| `news.playerPriceMeta` | {team} · {pos} · £{price}m | {team} · {pos} · £{price}m |
+| `news.playerStripPrice` | £{price}m | £{price}m |
+| `news.playerStripOwn` | {own}% own | ملكية {own}% |
+| `news.zoomImageAria` | Zoom image | تكبير الصورة |
+| `news.closeLightboxAria` | Close image preview | إغلاق عرض الصورة |
+| `news.relatedHeading` | More Pre-Deadline Coverage | المزيد من الأخبار والتسريبات |
+| `news.otherLangNotice` | This update is currently published in {lang}. | هذا المنشور متوفر باللغة {lang}. |
+| `news.langArabic` | Arabic | العربية |
+| `news.langEnglish` | English | الإنجليزية |
+| `news.langPillAr` | عربي | عربي |
+| `news.langPillEn` | EN | EN |
+| `news.switchToArAria` | Read this post in Arabic | قراءة هذا المنشور بالعربية |
+| `news.switchToEnAria` | Read this post in English | قراءة هذا المنشور بالإنجليزية |
+
+#### news.sectionHeadings
+
+| Key | English | العربية |
+|---|---|---|
+| `news.sectionHeadings.ALL` | Doctor Content | محتوى الدكتور |
+| `news.sectionHeadings.LEAK` | Pre-Deadline Team Leaks | تسريبات ما قبل الديدلاين |
+| `news.sectionHeadings.PRESS_CONFERENCE` | Press Conferences | المؤتمرات الصحفية |
+| `news.sectionHeadings.TIP` | Scout Tips & Picks | نصائح الجولة |
+| `news.sectionHeadings.ARTICLE` | Tactical Articles & Analysis | المقالات والتحليلات |
+
+#### news.sectionSubtitles
+
+| Key | English | العربية |
+|---|---|---|
+| `news.sectionSubtitles.ALL` | Tactical articles, verified pre-deadline leaks, and sharp FPL tips ahead of every gameweek. | مقالات تحليلية، تسريبات ما قبل الديدلاين، ونصائح مركّزة تحسم قرارات فريقك في كل جولة. |
+| `news.sectionSubtitles.LEAK` | Verified late team news, lineup hints, and pre-deadline squad exclusions. | آخر التسريبات الموثوقة، ملامح التشكيلات الأساسية، والغيابات المفاجئة قبل قفل الجولة. |
+| `news.sectionSubtitles.PRESS_CONFERENCE` | Key injury updates and manager quotes across all 20 Premier League clubs. | ملخصات تصريحات المدربين ومواقف المصابين والجاهزية البدنية لأندية الدوري الإنجليزي. |
+| `news.sectionSubtitles.TIP` | Captaincy picks, differential gems, and quick transfer pointers ahead of lock. | ترشيحات الكابتن، جواهر الديفرينشال، وأفكار سريعة تحسم تبديلاتك قبل الديدلاين. |
+| `news.sectionSubtitles.ARTICLE` | Deep tactical reads, underlying numbers, and medium-term FPL strategy. | قراءات فنية متعمقة، تحليل الأرقام المتوقعة، وخطط المدى المتوسط لفريقك. |
+
+#### news.tabs
+
+| Key | English | العربية |
+|---|---|---|
+| `news.tabs.ALL` | All | الكل |
+| `news.tabs.LEAK` | Leaks | تسريبات |
+| `news.tabs.PRESS_CONFERENCE` | Press | مؤتمرات |
+| `news.tabs.TIP` | Tips | نصائح |
+| `news.tabs.ARTICLE` | Articles | مقالات |
+
+#### news.kinds
+
+| Key | English | العربية |
+|---|---|---|
+| `news.kinds.ARTICLE` | Article | مقال |
+| `news.kinds.LEAK` | Leak | تسريب |
+| `news.kinds.PRESS_CONFERENCE` | Press Conference | مؤتمر صحفي |
+| `news.kinds.TIP` | Tip | نصيحة |
+
+#### news.credibility
+
+| Key | English | العربية |
+|---|---|---|
+| `news.credibility.CONFIRMED` | Confirmed | مؤكد |
+| `news.credibility.STRONG` | Strong Source | مصدر قوي |
+| `news.credibility.RUMOUR` | Circulating | متداول |
+| `news.credibility.SPECULATION` | Watchlist | تحت المراقبة |
+
+#### news.reactions
+
+| Key | English | العربية |
+|---|---|---|
+| `news.reactions.LIKE` | Like | إعجاب |
+| `news.reactions.LOVE` | Love | حب |
+| `news.reactions.FIRE` | Fire | ناري |
+| `news.reactions.WOW` | Wow | واو |
+| `news.reactions.SAD` | Sad | حسرة |
+| `news.reactions.errorToast` | Couldn't save your reaction right now. | تعذر حفظ التفاعل الآن، حاول مرة أخرى. |
+
+#### news.telegramAlert
+
+| Key | English | العربية |
+|---|---|---|
+| `news.telegramAlert.leakPrefix` | 🚨 Breaking FPL Leak | 🚨 تسريب فانتازي عاجل |
+| `news.telegramAlert.pressPrefix` | 🎙️ Press Conference | 🎙️ مؤتمر صحفي |
+| `news.telegramAlert.tipPrefix` | 💡 DoctorFPL Scout Tip | 💡 نصيحة دكتور فانتازي |
+| `news.telegramAlert.articlePrefix` | 📰 New FPL Article | 📰 مقال تحليلي جديد |
+| `news.telegramAlert.gwTag` | GW {gw} | الجولة {gw} |
+| `news.telegramAlert.openButton` | 📖 Read Full Post on DoctorFPL ↗ | 📖 اقرأ التفاصيل كاملة على DoctorFPL ↗ |
+| `news.telegramAlert.readMore` | Read full details on DoctorFPL: | اقرأ التفاصيل كاملة على الموقع: |
+
+### 3.16 pressConferences
+
+| Key | English | العربية |
+|---|---|---|
+| `pressConferences.metaTitle` | Premier League Press Conferences & Injury Updates — DoctorFPL | المؤتمرات الصحفية وأخبار الإصابات لأندية الدوري الإنجليزي — DoctorFPL |
+| `pressConferences.metaDescription` | Manager press conference roundups, injury availability updates, and pre-match quotes across all 20 Premier League clubs. | ملخصات المؤتمرات الصحفية لمدربي الدوري الإنجليزي، تطورات الإصابات، والجاهزية قبل كل جولة فانتازي. |
+| `pressConferences.title` | Press Conferences | المؤتمرات الصحفية |
+| `pressConferences.subtitle` | Manager injury updates, fitness calls, and key pre-match quotes across Premier League clubs. | ملخصات تصريحات المدربين، تطورات الإصابات، ومواقف الجاهزية لأندية الدوري الإنجليزي قبل الديدلاين. |
+| `pressConferences.allClubs` | All Clubs | كل الأندية |
+| `pressConferences.searchToggleAria` | Search press conferences | البحث في المؤتمرات الصحفية |
+| `pressConferences.searchPlaceholder` | Search club, manager, or player… | ابحث باسم النادي، المدرب، أو اللاعب… |
+| `pressConferences.emptyHeading` | No press conferences posted yet | لا توجد مؤتمرات صحفية منشورة حاليًا |
+| `pressConferences.emptyBody` | Club-by-club manager quotes and injury briefings will appear here ahead of the gameweek. | ستظهر هنا ملخصات المؤتمرات الصحفية وأخبار إصابات الأندية أولًا بأول قبل كل جولة. |
+| `pressConferences.resetFilters` | Show all clubs | عرض كل الأندية |
+
+### 3.17 admin
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.metaTitle` | Admin Studio — DoctorFPL | لوحة التحكم — DoctorFPL |
+| `admin.brandBadge` | ADMIN STUDIO | لوحة التحكم |
+| `admin.viewLiveSite` | Live Site | تصفح الموقع |
+| `admin.navPosts` | Posts & News | المنشورات والأخبار |
+| `admin.navNewPost` | Write New Post | كتابة بوست جديد |
+| `admin.navExpertsSoon` | Experts Lineups | تشكيلات الخبراء |
+| `admin.navCelebsSoon` | Celebrities League | دوري المشاهير |
+| `admin.navLineupsSoon` | Predicted Lineups | التشكيلات المتوقعة |
+| `admin.navSoonBadge` | Next | قادم |
+| `admin.navStaff` | Staff & Permissions | المشرفون والصلاحيات |
+| `admin.menuToggleAria` | Open admin menu | فتح قائمة لوحة التحكم |
+| `admin.sidebarSectionsLabel` | Sections | أقسام المحتوى |
+| `admin.sidebarSettingsLabel` | Management | الإدارة |
+| `admin.roleAdmin` | Admin | مدير عام |
+| `admin.roleEditor` | Editor | محرر |
+| `admin.forbiddenTitle` | Staff Access Required | هذه الصفحة مخصصة لإدارة الموقع |
+| `admin.forbiddenBody` | Your account doesn't currently have Admin or Editor permissions for the DoctorFPL Studio. | حسابك الحالي لا يملك صلاحية الدخول إلى لوحة تحكم DoctorFPL. |
+| `admin.forbiddenBackHome` | Return to DoctorFPL | العودة للرئيسية |
+
+#### admin.dashboard
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.dashboard.title` | Editorial & Pre-Deadline Studio | استوديو المحتوى والتسريبات |
+| `admin.dashboard.subtitle` | Publish articles, breaking leaks, club press conferences, and scout tips with embedded pitch snapshots. | انشر المقالات، تسريبات ما قبل الديدلاين، المؤتمرات الصحفية للأندية، والنصائح مع إدراج صور الملاعب بضغطة واحدة. |
+| `admin.dashboard.newPostAction` | Write New Post | كتابة منشور جديد |
+| `admin.dashboard.kpiTotal` | Total Posts | إجمالي المنشورات |
+| `admin.dashboard.kpiPublished` | Published | منشور حاليًا |
+| `admin.dashboard.kpiDrafts` | Drafts | مسودات |
+| `admin.dashboard.kpiReactions` | Total Reactions | إجمالي التفاعلات |
+| `admin.dashboard.filterAllStatuses` | All Statuses | كل الحالات |
+| `admin.dashboard.filterPublished` | Published | المنشور |
+| `admin.dashboard.filterDraft` | Drafts | المسودات |
+| `admin.dashboard.filterAllKinds` | All Types | كل الأنواع |
+| `admin.dashboard.searchPlaceholder` | Search by title or slug… | ابحث بالعنوان أو الرابط… |
+| `admin.dashboard.emptyTitle` | No posts created yet | لا توجد منشورات بعد |
+| `admin.dashboard.emptyBody` | Start by publishing your first article, pre-deadline leak, press conference roundup, or scout tip. | ابدأ بنشر أول مقال أو تسريب أو مؤتمر صحفي أو نصيحة للجولة من الزر العلوي. |
+| `admin.dashboard.colPost` | Post | المنشور |
+| `admin.dashboard.colType` | Type | القسم |
+| `admin.dashboard.colStatus` | Status | الحالة |
+| `admin.dashboard.colLangs` | Languages | اللغة |
+| `admin.dashboard.colReactions` | Reactions | التفاعلات |
+| `admin.dashboard.colUpdated` | Updated | آخر تحديث |
+| `admin.dashboard.colActions` | Actions | إجراءات |
+| `admin.dashboard.statusPublished` | Published | منشور |
+| `admin.dashboard.statusDraft` | Draft | مسودة |
+| `admin.dashboard.statusScheduled` | Scheduled | مجدول |
+| `admin.dashboard.statusArchived` | Archived | مؤرشف |
+| `admin.dashboard.langArBadge` | AR | عربي |
+| `admin.dashboard.langEnBadge` | EN | EN |
+| `admin.dashboard.editAction` | Edit | تعديل |
+| `admin.dashboard.viewAction` | View | عرض |
+| `admin.dashboard.deleteAction` | Delete | حذف |
+| `admin.dashboard.deleteConfirmTitle` | Delete this post permanently? | هل تريد حذف هذا المنشور نهائيًا؟ |
+| `admin.dashboard.deleteConfirmBody` | This will remove "{title}" and all its reactions. This action cannot be undone. | سيتم حذف "{title}" وجميع التفاعلات المرتبطة به ولا يمكن التراجع عن ذلك. |
+| `admin.dashboard.deleteConfirmButton` | Delete post | تأكيد الحذف |
+| `admin.dashboard.deletedToast` | Post deleted. | تم حذف المنشور بنجاح. |
+
+#### admin.editor
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.editor.createTitle` | Create New Post | كتابة منشور جديد |
+| `admin.editor.editTitle` | Edit Post | تعديل المنشور |
+| `admin.editor.backToList` | All Posts | كل المنشورات |
+| `admin.editor.kindLabel` | Content Type | نوع المحتوى |
+| `admin.editor.clubLabel` | Premier League Club (Optional) | النادي (اختياري — للمؤتمرات الصحفية وأخبار الأندية) |
+| `admin.editor.clubNone` | General / All Clubs | عام / بدون نادٍ محدد |
+| `admin.editor.gwLabel` | Gameweek (Optional) | الجولة (اختياري) |
+| `admin.editor.gwNone` | General / No GW | عام / بدون جولة محددة |
+| `admin.editor.gwOption` | Gameweek {gw} | الجولة {gw} |
+| `admin.editor.credibilityLabel` | Leak Credibility | درجة موثوقية التسريب |
+| `admin.editor.pinnedLabel` | Pin to top of News Hub | تثبيت المنشور في أعلى مركز الأخبار |
+| `admin.editor.slugLabel` | URL Slug (Auto-generated if left blank) | رابط المقال المخصص (يُولّد تلقائيًا إن تركته فارغًا) |
+| `admin.editor.slugPlaceholder` | e.g. arsenal-press-conference-gw14 | مثال: arsenal-press-gw14 |
+| `admin.editor.coverLabel` | Cover Image (Optional) | صورة البوست الرئيسية (اختياري) |
+| `admin.editor.coverFallbackAlt` | Post cover image | صورة غلاف المنشور |
+| `admin.editor.uploadCover` | Upload Cover | اختيار صورة غلاف |
+| `admin.editor.repositionCover` | Adjust Crop | تعديل القص والجزء الظاهر |
+| `admin.editor.removeCover` | Remove | إزالة |
+| `admin.editor.cropModalTitle` | Adjust Cover Image Framing | ضبط الجزء الظاهر من صورة الغلاف |
+| `admin.editor.cropModalHint` | Drag the photo to choose the visible area, and use the slider to zoom. | اسحب الصورة للأعلى أو الأسفل لاختيار الكادر المناسب، واستخدم المؤشر للتكبير. |
+| `admin.editor.cropZoomLabel` | Zoom | التكبير |
+| `admin.editor.cropApply` | Save Crop | اعتماد وحفظ القص |
+| `admin.editor.uploadingImage` | Uploading image… | جارٍ رفع الصورة… |
+| `admin.editor.langTabAr` | Arabic Content (العربية) | المحتوى العربي (الأساسي) |
+| `admin.editor.langTabEn` | English Content (Optional) | النسخة الإنجليزية (اختياري) |
+| `admin.editor.langReadyDot` | Ready | مكتمل |
+| `admin.editor.langEmptyDot` | Empty | فارغ |
+| `admin.editor.titleArLabel` | Arabic Headline (Optional for short quick posts) | عنوان المنشور بالعربية (اختياري للبوستات القصيرة السريعة) |
+| `admin.editor.titleArPlaceholder` | اكتب عنوان المقال أو التسريب بالعربية… | اكتب عنوان المقال أو التسريب أو المؤتمر الصحفي… |
+| `admin.editor.excerptArLabel` | Arabic Short Summary (Optional — auto-extracted if empty) | ملخص قصير للكارت (اختياري — يُستخرج تلقائيًا إن تركته فارغًا) |
+| `admin.editor.excerptArPlaceholder` | ملخص سريع من سطر أو سطرين يظهر في كارت الخبر… | سطر أو سطران يظهران تحت العنوان في صفحة الأخبار… |
+| `admin.editor.bodyArPlaceholder` | ابدأ الكتابة هنا… يمكنك لصق الصور مباشرة أو إدراج تشكيلة على ملعبنا كصورة ثابتة من الشريط العلوي. | ابدأ الكتابة هنا… يمكنك لصق الصور مباشرة بـ Ctrl+V في أي مكان، أو الضغط على زر (إدراج ملعب كصورة) لوضع تشكيلة ثابتة بهوية الموقع. |
+| `admin.editor.titleEnLabel` | English Headline (Optional for short quick posts) | عنوان المنشور بالإنجليزية (اختياري للبوستات القصيرة) |
+| `admin.editor.titleEnPlaceholder` | Write headline in English… | Write headline in English… |
+| `admin.editor.excerptEnLabel` | English Short Summary (Optional) | ملخص قصير بالإنجليزية (اختياري) |
+| `admin.editor.excerptEnPlaceholder` | Brief 1-2 sentence summary for cards & SEO… | Brief 1-2 sentence summary… |
+| `admin.editor.bodyEnPlaceholder` | Write your content here… Paste images directly or insert a static DoctorFPL pitch snapshot from the toolbar. | Write English content here… Paste images or insert a static pitch image anytime. |
+| `admin.editor.taggedPlayersLabel` | Mentioned FPL Players (Optional) | لاعبون مرتبطون بالمنشور (اختياري) |
+| `admin.editor.taggedPlayersHint` | Tag up to 4 players to show a live FPL price, ownership & next-fixture strip below the post. | اختر من 1 إلى 4 لاعبين ليظهر شريط أنيق بسعر اللاعب ونسبة ملكيته ومباراته القادمة أسفل البوست. |
+| `admin.editor.taggedPlayersSearch` | Search player name to tag… | ابحث باسم اللاعب لإضافته… |
+| `admin.editor.removePlayerTag` | Remove {name} | إزالة {name} |
+| `admin.editor.saveDraft` | Save Draft | حفظ كمسودة |
+| `admin.editor.publishNow` | Publish Live | نشر الآن في الموقع |
+| `admin.editor.updatePublished` | Save & Update Live | حفظ وتحديث المنشور |
+| `admin.editor.unpublishToDraft` | Revert to Draft | إرجاع إلى مسودة |
+| `admin.editor.sendTelegramLabel` | Push instant alert to Telegram subscribers on publish | إرسال إشعار فوري لمشتركي تليجرام عند النشر |
+| `admin.editor.telegramAlreadySent` | Telegram alert already sent ({time}) | تم إرسال إشعار تليجرام ({time}) |
+| `admin.editor.sendTelegramNow` | Send Telegram Alert | إرسال لتليجرام الآن |
+| `admin.editor.telegramSentToast` | Telegram alert dispatched to {count} subscribers! | تم إرسال الإشعار إلى {count} مشترك على تليجرام! |
+| `admin.editor.savedDraftToast` | Draft saved. | تم حفظ المسودة بنجاح. |
+| `admin.editor.publishedToast` | Post is now live on DoctorFPL! | تم نشر المحتوى في الموقع بنجاح! |
+| `admin.editor.updatedToast` | Changes saved and live! | تم حفظ التعديلات وتحديث المنشور! |
+| `admin.editor.validationMissingTitle` | Please write a headline or post content before saving. | يرجى كتابة عنوان المنشور أو محتوى البوست قبل الحفظ. |
+| `admin.editor.validationMissingBody` | Please write the post body before publishing live. | يرجى كتابة محتوى المنشور قبل نشره في الموقع. |
+| `admin.editor.validationEditorCannotPublish` | Editors can save drafts; an Admin is required to publish live. | صلاحية المحرر تسمح بحفظ المسودات فقط، والنشر النهائي متاح للمدير العام. |
+| `admin.editor.uploadErrorType` | Unsupported image format. Use PNG, JPG, WebP, AVIF, or GIF. | صيغة الصورة غير مدعومة. استخدم PNG أو JPG أو WebP أو AVIF أو GIF. |
+| `admin.editor.uploadErrorSize` | Image exceeds the 6 MB limit. | حجم الصورة يتجاوز الحد الأقصى (6 ميجابايت). |
+| `admin.editor.uploadErrorGeneric` | Image upload failed. Please try again. | تعذر رفع الصورة، حاول مرة أخرى. |
+
+#### admin.pitchModal
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.pitchModal.title` | Insert Static DoctorFPL Pitch Image | إدراج تشكيلة على ملعب DoctorFPL كصورة ثابتة |
+| `admin.pitchModal.subtitle` | Pick 11 starters (or full 15-man squad with bench), choose captaincy and card info, and embed it into your post as a crisp static image. | اختر 11 لاعبًا أساسيًا (أو 15 لاعبًا بالدكة) وحدد الكابتن والمعلومة المعروضة تحت اللاعب، ليتم توليدها كصورة عالية الدقة داخل المقال. |
+| `admin.pitchModal.modeXi` | Starting XI Only (11) | تشكيلة أساسية فقط (11) |
+| `admin.pitchModal.modeSquad` | Full Squad + Bench (15) | تشكيلة كاملة بالدكة (15) |
+| `admin.pitchModal.formationLabel` | Formation | الخطة |
+| `admin.pitchModal.lensLabel` | Card Info | البيان أسفل اللاعب |
+| `admin.pitchModal.lensNames` | Names Only | الأسماء فقط |
+| `admin.pitchModal.lensFixtures` | Next Fixture | المباراة القادمة |
+| `admin.pitchModal.lensPrices` | Prices | السعر |
+| `admin.pitchModal.lensPoints` | Total Points | إجمالي النقاط |
+| `admin.pitchModal.headlineLabel` | Pitch Header Title (Optional) | عنوان أعلى صورة الملعب (اختياري) |
+| `admin.pitchModal.headlinePlaceholder` | e.g. Scout Picks — Gameweek {gw} | مثال: تشكيلة الكشافة — الجولة {gw} |
+| `admin.pitchModal.searchPlayerPlaceholder` | Search player or club… | ابحث باسم اللاعب أو النادي… |
+| `admin.pitchModal.allPositions` | All | الكل |
+| `admin.pitchModal.clearPitch` | Clear All | تفريغ الملعب |
+| `admin.pitchModal.autoFillTop` | Auto-Fill Top xPts | تعبئة تلقائية سريعة |
+| `admin.pitchModal.slotEmpty` | Pick {pos} | اختر {pos} |
+| `admin.pitchModal.setCaptain` | Captain (C) | كابتن (C) |
+| `admin.pitchModal.setVice` | Vice (V) | نائب (V) |
+| `admin.pitchModal.removeSlot` | Remove | إزالة |
+| `admin.pitchModal.benchHeading` | Substitutes Bench | دكة البدلاء |
+| `admin.pitchModal.needFullLineup` | Complete {filled}/{total} player slots to insert pitch image. | أكمل اختيار {filled} من {total} لاعبًا لإدراج صورة الملعب. |
+| `admin.pitchModal.generatingImage` | Rendering pitch image… | جارٍ رسم وتوليد صورة الملعب… |
+| `admin.pitchModal.insertButton` | Generate & Insert Pitch Image | توليد وإدراج الصورة في المقال |
+| `admin.pitchModal.updateButton` | Update Pitch Image | تحديث صورة الملعب |
+| `admin.pitchModal.pairFirstStepHint` | Step 1 of 2: Build the first pitch — once generated, the modal stays open so you can pick the second pitch beside it. | الخطوة 1 من 2: جهّز التشكيلة الأولى الآن، وفور توليدها ستنتقل مباشرة لاختيار التشكيلة الثانية بجانبها. |
+| `admin.pitchModal.pairSecondStepHint` | Step 2 of 2: Now build the second pitch to place side-by-side next to the first! | الخطوة 2 من 2: اختر الآن التشكيلة الثانية لتوضع بجانب الملعب الأول مباشرة! |
+| `admin.pitchModal.pairNextButton` | Generate 1st Pitch & Pick 2nd | توليد الملعب الأول واختيار الثاني |
+| `admin.pitchModal.insertedToast` | Pitch image inserted into post! | تم إدراج صورة الملعب داخل المقال! |
+| `admin.pitchModal.defaultPitchAlt` | DoctorFPL {formation} | DoctorFPL {formation} |
+| `admin.pitchModal.ledBrand` | DOCTOR FPL | DOCTOR FPL |
+
+#### admin.staff
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.staff.title` | Staff & Permissions | المشرفون والصلاحيات |
+| `admin.staff.subtitle` | Manage who can draft or publish content inside the DoctorFPL Studio. | تحكم في صلاحيات المديرين والمحررين المسموح لهم بدخول لوحة التحكم. |
+| `admin.staff.promotePlaceholder` | Enter registered user email… | أدخل البريد الإلكتروني لحساب مسجّل… |
+| `admin.staff.grantEditor` | Make Editor | تعيين كمحرر |
+| `admin.staff.grantAdmin` | Make Admin | تعيين كمدير عام |
+| `admin.staff.demoteToUser` | Remove Staff Access | إلغاء صلاحية الإدارة |
+| `admin.staff.roleUpdatedToast` | Updated role for {name}. | تم تحديث صلاحية {name}. |
+| `admin.staff.userNotFound` | No registered DoctorFPL user found with that email. | لا يوجد حساب مسجّل بهذا البريد الإلكتروني. |
+| `admin.staff.cannotDemoteSelf` | You cannot remove your own Admin role. | لا يمكنك إلغاء صلاحية الإدارة عن حسابك الشخصي. |
+| `admin.staff.colMember` | Member | الاسم |
+| `admin.staff.colEmail` | Email | البريد الإلكتروني |
+| `admin.staff.colRole` | Role | الصلاحية |
+| `admin.staff.colJoined` | Joined | تاريخ الانضمام |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -1656,4 +1999,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1596 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1902 keys, generated from `src/i18n/dictionaries/en.ts`._

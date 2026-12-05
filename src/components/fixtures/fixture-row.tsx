@@ -120,7 +120,6 @@ export function FixtureRow({
           <span className="flex shrink-0 flex-col items-center gap-0.5 sm:gap-1">
             {hasResult ? (
               <span
-                dir="ltr"
                 className={cn(
                   "inline-flex min-w-14 items-center justify-center gap-1.5 rounded-xl px-2.5 py-1 font-heading text-base font-extrabold tabular-nums shadow-xs transition-colors sm:min-w-20 sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xl",
                   status.state === "live"

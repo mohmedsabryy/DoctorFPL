@@ -19,11 +19,16 @@ export async function SiteShell({
   children: ReactNode;
 }) {
   const session = variant === "minimal" ? null : await getSession();
+  const sessionRole =
+    session && "role" in session.user
+      ? String((session.user as { role?: unknown }).role ?? "")
+      : "";
   const userSummary = session
     ? {
         name: session.user.name,
         email: session.user.email,
         image: session.user.image ?? null,
+        isStaff: sessionRole === "ADMIN" || sessionRole === "EDITOR",
       }
     : null;
 

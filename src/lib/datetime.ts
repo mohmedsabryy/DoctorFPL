@@ -45,6 +45,28 @@ export function formatDateTimeInViewerZone(
   }).format(new Date(iso));
 }
 
+/** Clean editorial calendar date without clock clutter (e.g. "3 ديسمبر" / "3 Dec"). */
+export function formatEditorialDate(iso: string, locale: Locale): string {
+  return formatter(
+    locale,
+    {
+      day: "numeric",
+      month: locale === "ar" ? "long" : "short",
+    },
+    SITE_TIME_ZONE
+  ).format(new Date(iso));
+}
+
+export function formatEditorialDateInViewerZone(
+  iso: string,
+  locale: Locale
+): string {
+  return formatter(locale, {
+    day: "numeric",
+    month: locale === "ar" ? "long" : "short",
+  }).format(new Date(iso));
+}
+
 /** Explicit weekday + day + month + clock time for FPL deadlines. */
 export function formatWeekdayDateTime(iso: string, locale: Locale): string {
   return formatter(

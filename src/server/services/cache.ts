@@ -24,6 +24,8 @@ export const TAGS = {
   fixtures: "fixtures",
   /** Written by the element-summary job: per-player history pages. */
   playerPages: "player-pages",
+  /** Written by admin content mutations: articles, leaks, press conferences, tips. */
+  content: "content",
 } as const;
 
 export function cachedRead<TArgs extends unknown[], TResult>(

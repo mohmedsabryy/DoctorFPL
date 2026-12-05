@@ -1,7 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
-import { Barlow_Condensed, Cairo, Inter, Readex_Pro } from "next/font/google";
+import {
+  Barlow_Condensed,
+  IBM_Plex_Sans_Arabic,
+  Inter,
+} from "next/font/google";
 import { ActionFeedbackDialog } from "@/components/action-feedback-dialog";
 import { Toaster } from "@/components/ui/sonner";
 import { LOCALES, dirFor, htmlLang, isLocale } from "@/i18n/config";
@@ -32,21 +36,14 @@ const inter = Inter({
 });
 
 /**
- * Arabic sports typography.
+ * Arabic editorial & UI typography.
  *
- * Cairo carries display headings, numbers, and scoreboard pills with strong
- * athletic geometry; Readex Pro carries body copy, forms, and dense tables.
- * Applied through `[dir="rtl"]` in globals.css.
+ * `IBM Plex Sans Arabic` carries both long-form editorial articles and data-dense
+ * FPL interfaces with balanced proportions, zero letter fragmentation, and
+ * optically matched Latin digits inside Arabic sentences.
  */
-const cairo = Cairo({
-  subsets: ["arabic"],
-  weight: ["600", "700", "800", "900"],
-  variable: "--font-arabic-heading",
-  display: "swap",
-});
-
-const readexPro = Readex_Pro({
-  subsets: ["arabic"],
+const ibmPlexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic", "latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-arabic-sans",
   display: "swap",
@@ -127,7 +124,7 @@ export default async function LocaleLayout({
     <html
       lang={language}
       dir={direction}
-      className={`${barlowCondensed.variable} ${inter.variable} ${cairo.variable} ${readexPro.variable}`}
+      className={`${barlowCondensed.variable} ${inter.variable} ${ibmPlexArabic.variable}`}
     >
       <body className="flex min-h-dvh flex-col">
         {children}

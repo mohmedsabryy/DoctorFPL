@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
+import { localePath } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
+import { readLocalEditorialMediaBytes } from "./media-storage";
 import { prisma } from "./prisma";
 import { getRedis } from "./redis";
 
@@ -163,6 +165,26 @@ export async function resolveTelegramLinkCode(
   return local.userId;
 }
 
+export function escapeTelegramHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function resolvePublicSiteBaseUrl(): string {
+  const pub = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (pub) return pub.replace(/\/+$/, "");
+  const authUrl = process.env.BETTER_AUTH_URL?.trim();
+  if (authUrl) return authUrl.replace(/\/+$/, "");
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return "http://localhost:3000";
+}
+
+function isValidTelegramInlineUrl(url: string): boolean {
+  return /^https:\/\/(?!localhost\b)/i.test(url);
+}
+
 export async function sendTelegramMessage(
   chatId: bigint | number | string,
   text: string
@@ -175,10 +197,116 @@ export async function sendTelegramMessage(
   return res.ok;
 }
 
-function buildBotWelcomeMessage(locale: "AR" | "EN", name: string): string {
-  const copy = getDictionary(locale === "AR" ? "ar" : "en").settings
-    .notifications;
-  return format(copy.botWelcome, { name });
+export async function sendTelegramRichNotification({
+  chatId,
+  html,
+  imageUrl,
+  button,
+}: {
+  chatId: bigint | number | string;
+  html: string;
+  imageUrl?: string | null;
+  button?: { text: string; url: string } | null;
+}): Promise<boolean> {
+  const token = botToken();
+  if (!token) return false;
+
+  const canUseInlineBtn = Boolean(
+    button && isValidTelegramInlineUrl(button.url)
+  );
+  const replyMarkup =
+    canUseInlineBtn && button
+      ? { inline_keyboard: [[{ text: button.text, url: button.url }]] }
+      : undefined;
+
+  const finalHtml =
+    !canUseInlineBtn && button
+      ? `${html}\n\n${escapeTelegramHtml(button.url)}`
+      : html;
+
+  // 1. Attempt `sendPhoto` whenever a cover/inline image exists
+  if (imageUrl) {
+    const caption = finalHtml.slice(0, 1020);
+
+    // Local `/api/media/...` upload -> stream multipart binary directly to Telegram
+    if (imageUrl.startsWith("/api/media/") || imageUrl.startsWith("/uploads/")) {
+      const localFile = await readLocalEditorialMediaBytes(imageUrl);
+      // Telegram sendPhoto supports PNG/JPEG/WEBP/GIF natively via multipart FormData
+      if (localFile && localFile.mimeType !== "image/avif") {
+        try {
+          const form = new FormData();
+          form.append("chat_id", String(chatId));
+          form.append(
+            "photo",
+            new Blob([new Uint8Array(localFile.bytes)], {
+              type: localFile.mimeType,
+            }),
+            localFile.filename
+          );
+          form.append("caption", caption);
+          form.append("parse_mode", "HTML");
+          if (replyMarkup) {
+            form.append("reply_markup", JSON.stringify(replyMarkup));
+          }
+
+          const resp = await fetch(
+            `https://api.telegram.org/bot${token}/sendPhoto`,
+            {
+              method: "POST",
+              body: form,
+              cache: "no-store",
+            }
+          );
+          if (resp.ok) {
+            const json = (await resp.json()) as { ok?: boolean };
+            if (json.ok) return true;
+          }
+        } catch {
+          // Fall through to text sendMessage
+        }
+      }
+    } else if (/^https:\/\//i.test(imageUrl)) {
+      const photoRes = await callTelegramApi("sendPhoto", {
+        chat_id: String(chatId),
+        photo: imageUrl,
+        caption,
+        parse_mode: "HTML",
+        ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+      });
+      if (photoRes.ok) return true;
+    }
+  }
+
+  // 2. Fallback or text-only rich HTML message with Inline CTA Button
+  const msgRes = await callTelegramApi("sendMessage", {
+    chat_id: String(chatId),
+    text: finalHtml,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+  });
+  return msgRes.ok;
+}
+
+function buildBotWelcomePayload(
+  locale: "AR" | "EN",
+  name: string
+): { html: string; button: { text: string; url: string } } {
+  const targetLocale = locale === "EN" ? "en" : "ar";
+  const copy = getDictionary(targetLocale).settings.notifications;
+  const safeName = `<b>${escapeTelegramHtml(name)}</b>`;
+  const title = format(copy.botWelcomeTitle, { name: safeName });
+  const features = escapeTelegramHtml(copy.botWelcomeFeatures);
+  const footer = escapeTelegramHtml(copy.botWelcomeFooter);
+  const baseUrl = resolvePublicSiteBaseUrl();
+
+  return {
+    html: `${title}\n\n${features}\n\n<i>${footer}</i>`,
+    button: {
+      text: copy.botOpenSiteButton,
+      url: `${baseUrl}${localePath(targetLocale, "/")}`,
+    },
+  };
 }
 
 function buildBotStatusMessage(
@@ -245,10 +373,12 @@ export async function handleTelegramIncomingText({
       }),
     ]);
 
-    await sendTelegramMessage(
+    const welcome = buildBotWelcomePayload(user.locale, user.name);
+    await sendTelegramRichNotification({
       chatId,
-      buildBotWelcomeMessage(user.locale, user.name)
-    );
+      html: welcome.html,
+      button: welcome.button,
+    });
     return { matchedUserId: user.id };
   }
 

@@ -5,6 +5,8 @@ import type { Locale } from "@/i18n/config";
 import {
   formatDateTime,
   formatDateTimeInViewerZone,
+  formatEditorialDate,
+  formatEditorialDateInViewerZone,
   formatFixtureKickoff,
   formatFixtureKickoffInViewerZone,
   formatTimeInSiteZone,
@@ -16,6 +18,7 @@ import {
 export type LocalTimeVariant =
   | "time"
   | "datetime"
+  | "editorialDate"
   | "weekdayDateTime"
   | "fixtureKickoff";
 
@@ -24,6 +27,9 @@ function formatServer(
   locale: Locale,
   variant: LocalTimeVariant
 ): string {
+  if (variant === "editorialDate") {
+    return formatEditorialDate(iso, locale);
+  }
   if (variant === "weekdayDateTime") {
     return formatWeekdayDateTime(iso, locale);
   }
@@ -41,6 +47,9 @@ function formatClient(
   locale: Locale,
   variant: LocalTimeVariant
 ): string {
+  if (variant === "editorialDate") {
+    return formatEditorialDateInViewerZone(iso, locale);
+  }
   if (variant === "weekdayDateTime") {
     return formatWeekdayDateTimeInViewerZone(iso, locale);
   }

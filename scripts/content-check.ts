@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import "./load-env";
+import {
+  buildAutoExcerpt,
+  classifyShortEditorialPost,
+  sanitizeEditorialHtml,
+  slugifyEditorialTitle,
+} from "../src/lib/content-html";
+import { prisma } from "../src/lib/prisma";
+import {
+  getAdminEditorBootstrap,
+  queryEditorialClubsList,
+  queryPublicEditorialFeed,
+  queryPublicPressConferencesFeed,
+} from "../src/server/services/content";
+
+async function main() {
+  // 1. XSS stripping while preserving formatting & static pitch attributes
+  const dirtyHtml = `
+    <h2>تصريحات أرتيتا</h2>
+    <p>موقف <strong>ساكا</strong> ممتاز قبل الجولة.</p>
+    <script>alert('xss')</script>
+    <img src="https://example.public.blob.vercel-storage.com/pitches/test.webp" width="1080" height="1120" data-pitch-snapshot="true" data-pitch-config='{"version":1,"mode":"xi","formation":"3-4-3","lens":"fixtures","players":[]}' onerror="alert(1)" />
+  `;
+  const clean = sanitizeEditorialHtml(dirtyHtml);
+  assert(clean, "sanitized HTML should not be null");
+  assert(!clean.includes("<script"), "script tag must be stripped");
+  assert(!clean.includes("onerror"), "onerror handler must be stripped");
+  assert(
+    clean.includes('data-pitch-snapshot="true"'),
+    "static pitch snapshot marker must survive sanitization"
+  );
+  assert(
+    clean.includes("data-pitch-config="),
+    "static pitch JSON config must survive sanitization"
+  );
+
+  // 1b. Local /api/media/ and legacy /uploads/ paths must survive sanitization
+  const localImgHtml = `<p>اختبار</p><img src="/uploads/pitches/2026-12/test.webp" data-pitch-snapshot="true" />`;
+  const cleanLocal = sanitizeEditorialHtml(localImgHtml);
+  assert(
+    cleanLocal?.includes('src="/api/media/pitches/2026-12/test.webp"'),
+    "legacy /uploads/ image paths must normalize to /api/media/ and survive sanitization"
+  );
+
+  // 1c. Facebook inline emoji sprites convert to inline Unicode without splitting words
+  const fbPasteHtml = `<p>ومتنساش تسيب ريأك<span><img height="16" width="16" alt="❤️" src="https://static.xx.fbcdn.net/images/emoji.php/v9/t6c/1/16/2764.png" /></span>ت لو مهتم!</p>`;
+  const cleanFb = sanitizeEditorialHtml(fbPasteHtml);
+  assert.equal(
+    cleanFb,
+    "<p>ومتنساش تسيب ريأك❤️ت لو مهتم!</p>",
+    "Facebook emoji img tags must convert cleanly to inline Unicode text"
+  );
+
+  // 1d. Image resize/align attributes and side-by-side 2-image / 2-pitch grids survive sanitization
+  const pairHtml = `<img src="/api/media/editorial/a.webp" data-size="sm" data-align="start" /><div data-image-pair="true"><img src="/api/media/pitches/1.webp" alt="Pitch 1" data-pitch-snapshot="true" data-pitch-config='{"version":1}' /><img src="/api/media/pitches/2.webp" alt="Pitch 2" data-pitch-snapshot="true" data-pitch-config='{"version":1}' /></div>`;
+  const cleanPair = sanitizeEditorialHtml(pairHtml);
+  assert(
+    cleanPair?.includes('data-size="sm"') &&
+      cleanPair?.includes('data-align="start"') &&
+      cleanPair?.includes('data-image-pair="true"') &&
+      (cleanPair.match(/data-pitch-snapshot="true"/g) ?? []).length === 2,
+    "image size/align and side-by-side 2-pitch pair attributes must survive sanitization"
+  );
+
+  // 1e. Short Facebook-style post vs long-form article classification
+  const shortRes = classifyShortEditorialPost(
+    "<p>Manzambi and Okafor were both subbed off at half-time! 🤕</p>",
+    true
+  );
+  assert.equal(shortRes.isShortPost, true, "short post should classify as inline short post");
+  assert(
+    shortRes.shortText?.includes("Manzambi"),
+    "short post should preserve full inline text"
+  );
+
+  const longRes = classifyShortEditorialPost(
+    "<h2>التحليل التكتيكي</h2><p>تفاصيل الجولة كاملة.</p>",
+    true
+  );
+  assert.equal(
+    longRes.isShortPost,
+    false,
+    "post with subheadings should classify as full article"
+  );
+
+  // 2. Excerpt extraction & Arabic slug romanization
+  const autoExcerpt = buildAutoExcerpt(null, clean, 120);
+  assert(
+    autoExcerpt?.includes("تصريحات أرتيتا"),
+    "auto-excerpt should extract clean plain text"
+  );
+
+  const arSlug = slugifyEditorialTitle(
+    "تسريب عاجل: موقف هالاند قبل الجولة ١٤",
+    "leak"
+  );
+  assert(
+    /^[a-z0-9-]+$/.test(arSlug) && arSlug.length >= 5,
+    `Arabic title should romanize to clean ASCII slug, got: ${arSlug}`
+  );
+
+  // 3. Live DB query verification
+  const [feed, pressFeed, clubs, bootstrap] = await Promise.all([
+    queryPublicEditorialFeed(),
+    queryPublicPressConferencesFeed(),
+    queryEditorialClubsList(),
+    getAdminEditorBootstrap(),
+  ]);
+
+  assert(Array.isArray(feed), "Doctor Content feed should return array");
+  assert(
+    feed.every((item) => item.kind !== "PRESS_CONFERENCE"),
+    "Doctor Content feed must only include ARTICLE, LEAK, and TIP"
+  );
+  assert(
+    Array.isArray(pressFeed) &&
+      pressFeed.every((item) => item.kind === "PRESS_CONFERENCE"),
+    "Press Conferences feed must only include PRESS_CONFERENCE"
+  );
+  assert.equal(clubs.length, 20, "Premier League clubs list should contain 20 clubs");
+  assert(
+    bootstrap.players.length > 400,
+    "admin editor bootstrap should load active PL player pool"
+  );
+
+  console.log(
+    `content-check OK — clubs=${clubs.length}, players=${bootstrap.players.length}, publishedPosts=${feed.length}, defaultGw=${bootstrap.defaultGameweekId}`
+  );
+  await prisma.$disconnect();
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, LogOut, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { SignOutConfirmContent } from "@/components/sign-out-button";
 import { UserAvatar } from "@/components/user-avatar";
 import {
@@ -30,10 +30,16 @@ export function AccountMenu({
   labels,
 }: {
   locale: Locale;
-  user: { name: string; email: string; image: string | null };
+  user: {
+    name: string;
+    email: string;
+    image: string | null;
+    isStaff?: boolean;
+  };
   labels: {
     accountMenu: string;
     profile: string;
+    admin?: string;
     signOut: string;
     signOutConfirmTitle: string;
     cancel: string;
@@ -50,19 +56,22 @@ export function AccountMenu({
             type="button"
             aria-label={labels.accountMenu}
             className={cn(
-              "btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl p-1 pe-2 whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none sm:ps-1.5 sm:pe-2.5"
+              "inline-flex size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full ring-1 ring-white/25 transition-all hover:ring-pitch focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none md:btn-lang-toggle md:h-9 md:w-auto md:gap-1.5 md:rounded-xl md:ps-1.5 md:pe-2.5 md:ring-0"
             )}
           >
             <UserAvatar
               image={user.image}
               name={user.name}
               email={user.email}
-              className="size-6 bg-navy-light ring-1 ring-pitch/55"
+              className="size-8 bg-navy-light text-xs md:size-6 md:ring-1 md:ring-pitch/55"
             />
             <span className="hidden max-w-24 truncate text-xs font-semibold text-white/95 md:inline">
               {firstName}
             </span>
-            <ChevronDown aria-hidden="true" className="size-3.5 opacity-75" />
+            <ChevronDown
+              aria-hidden="true"
+              className="hidden size-3.5 text-white opacity-75 md:inline"
+            />
           </button>
         </DropdownMenuTrigger>
 
@@ -101,6 +110,15 @@ export function AccountMenu({
               <span>{labels.profile}</span>
             </Link>
           </DropdownMenuItem>
+
+          {user.isStaff && labels.admin ? (
+            <DropdownMenuItem asChild className="gap-2 rounded-lg py-2 font-bold text-pitch-strong">
+              <Link href={localePath(locale, "/admin")}>
+                <ShieldCheck aria-hidden="true" className="size-4 text-pitch-strong" />
+                <span>{labels.admin}</span>
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
 
           <DropdownMenuItem
             variant="danger"

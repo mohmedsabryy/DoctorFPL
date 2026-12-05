@@ -47,3 +47,7 @@ yarn-error.log*
 
 # Local review screenshots — never committed
 /.review/
+
+# Local media uploads fallback when BLOB_READ_WRITE_TOKEN is unset in dev
+/public/uploads/
+/.local-uploads/

@@ -31,6 +31,21 @@ enum ContentStatus {
   ARCHIVED
 }
 
+enum ContentKind {
+  ARTICLE
+  LEAK
+  PRESS_CONFERENCE
+  TIP
+}
+
+enum ReactionType {
+  LIKE
+  LOVE
+  FIRE
+  WOW
+  SAD
+}
+
 enum LeakCredibility {
   CONFIRMED
   STRONG
@@ -120,6 +135,7 @@ model User {
   authoredArticles Article[]         @relation("ArticleAuthor")
   authoredLeaks    Leak[]            @relation("LeakAuthor")
   authoredEntries  ExpertEntry[]     @relation("EntryAuthor")
+  contentReactions ContentReaction[]
   notifications    NotificationLog[]
   media            Media[]           @relation("MediaUploader")
 
@@ -226,6 +242,7 @@ model Team {
   players          Player[]
   homeFixtures     Fixture[]         @relation("HomeTeam")
   awayFixtures     Fixture[]         @relation("AwayTeam")
+  articles         Article[]
   pressConferences PressConference[]
   predictedLineups PredictedLineup[]
 
@@ -288,6 +305,7 @@ model Player {
   position           Position                @relation(fields: [positionId], references: [id])
   gameweekStats      PlayerGameweekStat[]
   xpts               PlayerXpts[]
+  articleLinks       ArticlePlayer[]
   leakLinks          LeakPlayer[]
   totwLinks          TeamOfTheWeekPlayer[]
   lineupLinks        PredictedLineupPlayer[]
@@ -322,6 +340,7 @@ model Gameweek {
   fixtures          Fixture[]
   stats             PlayerGameweekStat[]
   xpts              PlayerXpts[]
+  articles          Article[]
   pressConferences  PressConference[]
   predictedLineups  PredictedLineup[]
   totw              TeamOfTheWeek?
@@ -421,30 +440,75 @@ model Tag {
 }
 
 model Article {
-  id            String        @id @default(cuid())
-  slug          String        @unique
-  status        ContentStatus @default(DRAFT)
-  categoryId    String?
-  authorId      String?
-  titleEn       String
-  titleAr       String?
-  excerptEn     String?
-  excerptAr     String?
-  bodyEn        String?       @db.Text
-  bodyAr        String?       @db.Text
-  coverImageUrl String?
-  coverAltEn    String?
-  coverAltAr    String?
-  publishedAt   DateTime?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id                 String           @id @default(cuid())
+  slug               String           @unique
+  kind               ContentKind      @default(ARTICLE)
+  status             ContentStatus    @default(DRAFT)
+  categoryId         String?
+  teamId             Int?
+  gameweekId         Int?
+  credibility        LeakCredibility?
+  isPinned           Boolean          @default(false)
+  authorId           String?
+  titleEn            String?
+  titleAr            String?
+  excerptEn          String?
+  excerptAr          String?
+  bodyEn             String?          @db.Text
+  bodyAr             String?          @db.Text
+  coverImageUrl      String?
+  coverAltEn         String?
+  coverAltAr         String?
+  publishedAt        DateTime?
+  telegramNotifiedAt DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
-  category Category?    @relation(fields: [categoryId], references: [id])
-  author   User?        @relation("ArticleAuthor", fields: [authorId], references: [id])
-  tags     ArticleTag[]
+  category  Category?         @relation(fields: [categoryId], references: [id])
+  team      Team?             @relation(fields: [teamId], references: [id])
+  gameweek  Gameweek?         @relation(fields: [gameweekId], references: [id])
+  author    User?             @relation("ArticleAuthor", fields: [authorId], references: [id])
+  tags      ArticleTag[]
+  players   ArticlePlayer[]
+  reactions ContentReaction[]
 
   @@index([status, publishedAt])
+  @@index([kind, status, publishedAt])
+  @@index([teamId])
+  @@index([gameweekId])
   @@map("articles")
+}
+
+model ArticlePlayer {
+  articleId String
+  playerId  Int
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  player    Player  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, playerId])
+  @@index([playerId])
+  @@map("article_players")
+}
+
+model ContentReaction {
+  id            String       @id @default(cuid())
+  articleId     String?
+  expertEntryId String?
+  visitorKey    String
+  userId        String?
+  type          ReactionType
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  article     Article?     @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  expertEntry ExpertEntry? @relation(fields: [expertEntryId], references: [id], onDelete: Cascade)
+  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([articleId, visitorKey])
+  @@unique([expertEntryId, visitorKey])
+  @@index([articleId, type])
+  @@index([expertEntryId, type])
+  @@map("content_reactions")
 }
 
 model ArticleTag {
@@ -667,6 +731,7 @@ model ExpertEntry {
   author    User?               @relation("EntryAuthor", fields: [authorId], references: [id])
   players   ExpertEntryPlayer[]
   transfers ExpertTransfer[]
+  reactions ContentReaction[]
 
   @@unique([expertId, gameweekId])
   @@index([status, publishedAt])

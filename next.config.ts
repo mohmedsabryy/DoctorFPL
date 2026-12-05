@@ -32,6 +32,11 @@ export default function nextConfig(phase: string): NextConfig {
           hostname: "flagcdn.com",
           pathname: "/w80/**",
         },
+        {
+          protocol: "https",
+          hostname: "*.public.blob.vercel-storage.com",
+          pathname: "/**",
+        },
       ],
     },
   };

@@ -1,0 +1,135 @@
+export type EditorialKind = "ARTICLE" | "LEAK" | "PRESS_CONFERENCE" | "TIP";
+
+export type EditorialStatus = "DRAFT" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED";
+
+export type EditorialCredibility =
+  | "CONFIRMED"
+  | "STRONG"
+  | "RUMOUR"
+  | "SPECULATION";
+
+export type EditorialReactionType = "LIKE" | "LOVE" | "FIRE" | "WOW" | "SAD";
+
+export const EDITORIAL_KINDS: readonly EditorialKind[] = [
+  "ARTICLE",
+  "LEAK",
+  "PRESS_CONFERENCE",
+  "TIP",
+] as const;
+
+export const EDITORIAL_REACTIONS: readonly EditorialReactionType[] = [
+  "LIKE",
+  "LOVE",
+  "FIRE",
+  "WOW",
+  "SAD",
+] as const;
+
+export type PitchSnapshotDisplayLens =
+  | "names"
+  | "fixtures"
+  | "prices"
+  | "points";
+
+export type PitchSnapshotPlayerEntry = {
+  playerId: number;
+  isStarting: boolean;
+  benchOrder: number | null;
+  isCaptain: boolean;
+  isVice: boolean;
+};
+
+/**
+ * Serialized behind `data-pitch-config` on static pitch `<img>` elements inside
+ * rich editorial HTML so the Admin can re-open and tweak any embedded pitch
+ * image in seconds without rebuilding 11–15 slots from scratch, while public
+ * readers receive a pure zero-JS static `<img>`.
+ */
+export type StaticPitchSnapshotConfig = {
+  version: 1;
+  mode: "xi" | "squad";
+  formation: string;
+  lens: PitchSnapshotDisplayLens;
+  caption?: string;
+  gameweekId?: number | null;
+  players: PitchSnapshotPlayerEntry[];
+};
+
+export type ReactionCountsMap = Record<EditorialReactionType, number>;
+
+export type ReactionSummary = {
+  total: number;
+  counts: ReactionCountsMap;
+  viewerReaction: EditorialReactionType | null;
+};
+
+export type EditorialClubBadge = {
+  id: number;
+  code: number;
+  shortName: string;
+  nameEn: string;
+  nameAr: string | null;
+};
+
+export type EditorialTaggedPlayer = {
+  id: number;
+  code: number;
+  webName: string;
+  webNameAr: string | null;
+  teamCode: number;
+  teamShort: string;
+  positionShort: "GKP" | "DEF" | "MID" | "FWD";
+  nowCost: number;
+  selectedByPercent: number;
+  nextOpponentShort: string | null;
+  nextOpponentVenue: "H" | "A" | null;
+  nextDifficulty: 1 | 2 | 3 | 4 | 5;
+};
+
+export type EditorialCardItem = {
+  id: string;
+  slug: string;
+  kind: EditorialKind;
+  status: EditorialStatus;
+  credibility: EditorialCredibility | null;
+  isPinned: boolean;
+  gameweekId: number | null;
+  team: EditorialClubBadge | null;
+  titleEn: string | null;
+  titleAr: string | null;
+  excerptEn: string | null;
+  excerptAr: string | null;
+  coverImageUrl: string | null;
+  heroImageUrl: string | null;
+  isHeroPitchSnapshot: boolean;
+  isShortPostAr: boolean;
+  isShortPostEn: boolean;
+  shortTextAr: string | null;
+  shortTextEn: string | null;
+  taggedPlayers: EditorialTaggedPlayer[];
+  publishedAt: string | null;
+  updatedAt: string;
+  readingMinutes: number;
+  hasAr: boolean;
+  hasEn: boolean;
+  reactions: {
+    total: number;
+    counts: ReactionCountsMap;
+  };
+};
+
+export type EditorialDetailItem = EditorialCardItem & {
+  bodyEn: string | null;
+  bodyAr: string | null;
+  telegramNotifiedAt: string | null;
+};
+
+export function emptyReactionCounts(): ReactionCountsMap {
+  return {
+    LIKE: 0,
+    LOVE: 0,
+    FIRE: 0,
+    WOW: 0,
+    SAD: 0,
+  };
+}
