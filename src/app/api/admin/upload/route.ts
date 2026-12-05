@@ -38,12 +38,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: stored.code }, { status: 400 });
   }
 
-  const record = await prisma.media.create({
-    data: {
+  const record = await prisma.media.upsert({
+    where: { key: stored.media.key },
+    update: {
+      url: stored.media.url,
+      mimeType: stored.media.mimeType,
+      sizeBytes: stored.media.sizeBytes,
+      data: stored.media.inlineBytes
+        ? new Uint8Array(stored.media.inlineBytes)
+        : null,
+      width: Number.isFinite(widthRaw) && widthRaw > 0 ? widthRaw : null,
+      height: Number.isFinite(heightRaw) && heightRaw > 0 ? heightRaw : null,
+      altEn,
+      altAr,
+    },
+    create: {
       key: stored.media.key,
       url: stored.media.url,
       mimeType: stored.media.mimeType,
       sizeBytes: stored.media.sizeBytes,
+      data: stored.media.inlineBytes
+        ? new Uint8Array(stored.media.inlineBytes)
+        : null,
       width: Number.isFinite(widthRaw) && widthRaw > 0 ? widthRaw : null,
       height: Number.isFinite(heightRaw) && heightRaw > 0 ? heightRaw : null,
       altEn,

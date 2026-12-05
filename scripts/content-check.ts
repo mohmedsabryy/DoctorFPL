@@ -101,12 +101,21 @@ async function main() {
   );
 
   // 3. Live DB query verification
-  const [feed, pressFeed, clubs, bootstrap] = await Promise.all([
+  const [feed, pressFeed, clubs, bootstrap, cloudMediaSample] = await Promise.all([
     queryPublicEditorialFeed(),
     queryPublicPressConferencesFeed(),
     queryEditorialClubsList(),
     getAdminEditorBootstrap(),
+    prisma.media.findFirst({
+      where: { data: { not: null } },
+      select: { key: true, sizeBytes: true },
+    }),
   ]);
+
+  assert(
+    cloudMediaSample && cloudMediaSample.sizeBytes > 0,
+    "Neon cloud media fallback should hold synced binary image rows"
+  );
 
   assert(Array.isArray(feed), "Doctor Content feed should return array");
   assert(

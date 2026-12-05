@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { del, put } from "@vercel/blob";
+import { prisma } from "./prisma";
 
 const ALLOWED_IMAGE_MIME_TYPES: Record<string, string> = {
   "image/webp": "webp",
@@ -23,6 +24,7 @@ export type StoredMediaResult = {
   url: string;
   mimeType: string;
   sizeBytes: number;
+  inlineBytes: Buffer | null;
 };
 
 function hasVercelBlobToken(): boolean {
@@ -30,10 +32,12 @@ function hasVercelBlobToken(): boolean {
 }
 
 /**
- * Stores an uploaded editorial image or generated static pitch snapshot on
- * Vercel Blob whenever `BLOB_READ_WRITE_TOKEN` is configured, and falls back
- * locally to `.local-uploads/` served dynamically via `/api/media/[...key]` so
- * runtime uploads render immediately without restarting Next.js.
+ * Dual-tier cloud-resilient media storage:
+ * 1. Tier 1 (`BLOB_READ_WRITE_TOKEN` set): Uploads directly to Vercel Blob CDN.
+ * 2. Tier 2 (Zero-config Cloud Fallback): Returns `inlineBytes` so `/api/admin/upload`
+ *    persists the image in Neon PostgreSQL (`Media.data`) served with 1-year
+ *    Vercel Edge `s-maxage=31536000, immutable` caching via `/api/media/[...key]`
+ *    (plus optional local `.local-uploads/` disk cache in non-Vercel dev).
  */
 export async function storeEditorialImage({
   file,
@@ -77,14 +81,22 @@ export async function storeEditorialImage({
         url: blob.url,
         mimeType: file.type,
         sizeBytes: file.size,
+        inlineBytes: null,
       },
     };
   }
 
   const bytes = Buffer.from(await file.arrayBuffer());
-  const absDir = path.join(process.cwd(), ".local-uploads", folder, ym);
-  await mkdir(absDir, { recursive: true });
-  await writeFile(path.join(absDir, filename), bytes);
+
+  if (!process.env.VERCEL) {
+    try {
+      const absDir = path.join(process.cwd(), ".local-uploads", folder, ym);
+      await mkdir(absDir, { recursive: true });
+      await writeFile(path.join(absDir, filename), bytes);
+    } catch {
+      // Read-only filesystem fallback — Neon DB stores authoritative bytes
+    }
+  }
 
   return {
     ok: true,
@@ -93,6 +105,7 @@ export async function storeEditorialImage({
       url: `/api/media/${key}`,
       mimeType: file.type,
       sizeBytes: file.size,
+      inlineBytes: bytes,
     },
   };
 }
@@ -117,8 +130,8 @@ export async function readLocalEditorialMediaBytes(
       : null;
   if (!prefix) return null;
 
-  const relKey = url.slice(prefix.length);
-  const ext = path.extname(relKey).toLowerCase();
+  const storageKey = url.slice(prefix.length).replace(/\\/g, "/");
+  const ext = path.extname(storageKey).toLowerCase();
   const mimeType =
     ext === ".png"
       ? "image/png"
@@ -126,13 +139,15 @@ export async function readLocalEditorialMediaBytes(
         ? "image/jpeg"
         : ext === ".gif"
           ? "image/gif"
-          : "image/webp";
+          : ext === ".avif"
+            ? "image/avif"
+            : "image/webp";
 
   for (const baseDir of [
     path.resolve(process.cwd(), ".local-uploads"),
     path.resolve(process.cwd(), "public", "uploads"),
   ]) {
-    const candidate = path.resolve(baseDir, relKey);
+    const candidate = path.resolve(baseDir, storageKey);
     if (!candidate.startsWith(baseDir + path.sep)) continue;
     try {
       const bytes = await readFile(candidate);
@@ -142,9 +157,26 @@ export async function readLocalEditorialMediaBytes(
         mimeType,
       };
     } catch {
-      // Try next fallback dir
+      // Try next fallback
     }
   }
+
+  try {
+    const dbMedia = await prisma.media.findUnique({
+      where: { key: storageKey },
+      select: { data: true, mimeType: true },
+    });
+    if (dbMedia?.data) {
+      return {
+        bytes: Buffer.from(dbMedia.data),
+        filename: path.posix.basename(storageKey),
+        mimeType: dbMedia.mimeType || mimeType,
+      };
+    }
+  } catch {
+    // Ignore DB lookup failure
+  }
+
   return null;
 }
 
@@ -166,13 +198,13 @@ export async function removeEditorialImage(url: string): Promise<void> {
       : null;
 
   if (!prefix) return;
-  const relKey = url.slice(prefix.length);
+  const storageKey = url.slice(prefix.length).replace(/\\/g, "/");
 
   for (const baseDir of [
     path.resolve(process.cwd(), ".local-uploads"),
     path.resolve(process.cwd(), "public", "uploads"),
   ]) {
-    const candidate = path.resolve(baseDir, relKey);
+    const candidate = path.resolve(baseDir, storageKey);
     if (candidate.startsWith(baseDir + path.sep)) {
       try {
         await unlink(candidate);
@@ -180,5 +212,11 @@ export async function removeEditorialImage(url: string): Promise<void> {
         // Ignore missing local file
       }
     }
+  }
+
+  try {
+    await prisma.media.deleteMany({ where: { key: storageKey } });
+  } catch {
+    // Non-fatal DB cleanup
   }
 }

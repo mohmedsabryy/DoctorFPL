@@ -918,6 +918,7 @@ model Media {
   url          String
   mimeType     String
   sizeBytes    Int
+  data         Bytes?
   width        Int?
   height       Int?
   altEn        String?
