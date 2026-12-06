@@ -7,7 +7,11 @@ import {
   slugifyEditorialTitle,
   splitEditorialHtmlForMidAd,
 } from "../src/lib/content-html";
-import { splitQuickPostTextAndMedia } from "../src/lib/editorial-split";
+import {
+  extractMediaStructureFromHtml,
+  splitQuickPostTextAndMedia,
+} from "../src/lib/editorial-split";
+import { translateEditorialArabicToEnglish } from "../src/lib/fpl-translator";
 import { emptyReactionCounts } from "../src/lib/content-types";
 import { prisma } from "../src/lib/prisma";
 import {
@@ -123,6 +127,34 @@ async function main() {
   assert(
     quickLong.mediaHtml.includes('data-image-pair="true"'),
     "mediaHtml must preserve 2-up pitch pairs cleanly below clamped text"
+  );
+
+  // 1h. Inline FPL player card sanitization, media-only extractor, and FPL auto-translator preservation
+  const playerCardHtml = `<p>اختيار ممتاز قبل الديدلاين</p><div data-player-card="true" data-player-id="328"></div><img src="/api/media/pitches/1.webp" data-size="md" data-align="center" />`;
+  const cleanPlayerCard = sanitizeEditorialHtml(playerCardHtml);
+  assert(
+    cleanPlayerCard?.includes('data-player-card="true"') &&
+      cleanPlayerCard.includes('data-player-id="328"'),
+    "inline FPL player card block must survive sanitization"
+  );
+
+  const mediaStructure = extractMediaStructureFromHtml(cleanPlayerCard);
+  assert(
+    mediaStructure.includes('data-player-card="true"') &&
+      mediaStructure.includes('src="/api/media/pitches/1.webp"') &&
+      !mediaStructure.includes("اختيار ممتاز"),
+    "extractMediaStructureFromHtml must copy media & player cards without Arabic text"
+  );
+
+  const translatedSample = await translateEditorialArabicToEnglish({
+    titleAr: "أفضل كابتن قبل الديدلاين في الجولة 15",
+    bodyAr: cleanPlayerCard,
+  });
+  assert(
+    translatedSample.bodyEn.includes('data-player-card="true"') &&
+      translatedSample.bodyEn.includes('src="/api/media/pitches/1.webp"') &&
+      translatedSample.bodyEn.includes('data-size="md"'),
+    "Auto-translated English HTML must preserve 100% of inline player cards, images, and size attributes"
   );
 
   // 2. Excerpt extraction & Arabic slug romanization

@@ -7,6 +7,7 @@ import {
   ExternalLink,
   FilePlus2,
   Menu,
+  Mic,
   Newspaper,
   ShieldCheck,
   Sparkles,
@@ -66,6 +67,7 @@ export function AdminTopBar({
   const actorRoleLabel = isAdminRole ? copy.roleAdmin : copy.roleEditor;
 
   const upcomingSections = [
+    { label: copy.navPressSoon, icon: Mic },
     { label: copy.navExpertsSoon, icon: Trophy },
     { label: copy.navCelebsSoon, icon: Sparkles },
     { label: copy.navLineupsSoon, icon: Users },

@@ -1,13 +1,21 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ImageExtension from "@tiptap/extension-image";
 import LinkExtension from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import TextAlign from "@tiptap/extension-text-align";
 import Underline from "@tiptap/extension-underline";
 import { NodeSelection } from "@tiptap/pm/state";
-import { EditorContent, Node, useEditor, type Editor } from "@tiptap/react";
+import {
+  EditorContent,
+  Node,
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
+  useEditor,
+  type Editor,
+  type NodeViewProps,
+} from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import {
   AlignCenter,
@@ -30,15 +38,26 @@ import {
   Quote,
   Redo2,
   Rows2,
+  Search,
   SmilePlus,
   Trash2,
   Underline as UnderlineIcon,
   Undo2,
+  UserPlus,
 } from "lucide-react";
 import { StaticPitchImageModal } from "@/components/admin/static-pitch-image-modal";
+import { PlayerImage } from "@/components/player-image";
+import { TeamBadge } from "@/components/team-badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { Locale } from "@/i18n/config";
-import { getDictionary } from "@/i18n/dictionaries";
+import { format, getDictionary } from "@/i18n/dictionaries";
 import type { StaticPitchSnapshotConfig } from "@/lib/content-types";
 import { normalizeSocialPastedHtml } from "@/lib/social-paste";
 import { toastError, toastSuccess } from "@/lib/toast";
@@ -250,6 +269,172 @@ const EditorialImagePair = Node.create({
   },
 });
 
+type PlayerCardNodeOptions = {
+  getPlayer: (id: number) => PitchBuilderPlayerOption | undefined;
+  isArabic: boolean;
+  removeLabel: string;
+  priceMetaTemplate: string;
+  ptsTemplate: string;
+  nextLabel: string;
+};
+
+function EditorialPlayerCardView(props: NodeViewProps) {
+  const pid = Number(props.node.attrs.playerId ?? 0);
+  const opts = props.extension.options as PlayerCardNodeOptions;
+  const p = opts.getPlayer(pid);
+
+  const handleSelectCard = () => {
+    if (typeof props.getPos !== "function") return;
+    const pos = props.getPos();
+    if (typeof pos === "number") {
+      const tr = props.editor.state.tr.setSelection(
+        NodeSelection.create(props.editor.state.doc, pos)
+      );
+      props.editor.view.dispatch(tr);
+    }
+  };
+
+  const displayName = p
+    ? opts.isArabic && p.webNameAr
+      ? p.webNameAr
+      : p.webName
+    : String(pid);
+  const priceMeta = p
+    ? format(opts.priceMetaTemplate, {
+        team: p.teamShort,
+        pos: p.positionShort,
+        price: (p.nowCost / 10).toFixed(1),
+      })
+    : "";
+  const ptsText = p ? format(opts.ptsTemplate, { pts: p.totalPoints }) : "";
+
+  return (
+    <NodeViewWrapper
+      as="div"
+      data-player-card-editor="true"
+      contentEditable={false}
+      onClick={handleSelectCard}
+      className={cn(
+        "my-3 flex cursor-pointer items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 transition-all select-none",
+        props.selected
+          ? "border-action bg-sky-soft/35 ring-2 ring-action/25"
+          : "border-slate-200 bg-slate-50/90 hover:border-slate-300"
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        {p ? (
+          <PlayerImage
+            code={p.code}
+            alt=""
+            size={40}
+            className="size-10 shrink-0 rounded-xl border border-slate-200 bg-white object-cover"
+          />
+        ) : null}
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            {p ? (
+              <TeamBadge
+                code={p.teamCode}
+                shortName={p.teamShort}
+                className="size-4 shrink-0"
+              />
+            ) : null}
+            <p className="truncate text-sm font-extrabold text-navy">
+              {displayName}
+            </p>
+          </div>
+          {p ? (
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-600">
+              <span dir="ltr">{priceMeta}</span>
+              <span>·</span>
+              <span>{ptsText}</span>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1.5">
+        {p?.nextOpponentLabel ? (
+          <span
+            dir="ltr"
+            className="rounded-lg bg-navy px-2 py-1 text-micro font-extrabold text-pitch"
+          >
+            {opts.nextLabel} {p.nextOpponentLabel}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          title={opts.removeLabel}
+          aria-label={opts.removeLabel}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.stopPropagation();
+            props.deleteNode();
+          }}
+          className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-danger/25 bg-danger/10 text-danger transition-colors hover:bg-danger hover:text-white"
+        >
+          <Trash2 aria-hidden="true" className="size-3.5" />
+        </button>
+      </div>
+    </NodeViewWrapper>
+  );
+}
+
+const EditorialPlayerCard = Node.create<PlayerCardNodeOptions>({
+  name: "playerCard",
+  group: "block",
+  atom: true,
+  draggable: true,
+  selectable: true,
+
+  addOptions() {
+    return {
+      getPlayer: () => undefined,
+      isArabic: true,
+      removeLabel: "",
+      priceMetaTemplate: "{team} · {pos} · £{price}m",
+      ptsTemplate: "{pts}",
+      nextLabel: "",
+    };
+  },
+
+  addAttributes() {
+    return {
+      playerId: {
+        default: 0,
+      },
+    };
+  },
+
+  parseHTML() {
+    return [
+      {
+        tag: 'div[data-player-card="true"]',
+        getAttrs: (el) => {
+          if (!(el instanceof HTMLElement)) return false;
+          const id = Number(el.getAttribute("data-player-id") ?? 0);
+          if (!Number.isInteger(id) || id <= 0) return false;
+          return { playerId: id };
+        },
+      },
+    ];
+  },
+
+  renderHTML({ node }) {
+    return [
+      "div",
+      {
+        "data-player-card": "true",
+        "data-player-id": String(node.attrs.playerId ?? ""),
+      },
+    ];
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(EditorialPlayerCardView);
+  },
+});
+
 function findNextMergeableImageRootIndex(
   doc: Editor["state"]["doc"],
   fromRootIndex: number
@@ -366,16 +551,31 @@ export function RichEditorialEditor({
 
   const [isUploading, setIsUploading] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [playerPickerOpen, setPlayerPickerOpen] = useState(false);
+  const [playerPickerQuery, setPlayerPickerQuery] = useState("");
   const [pitchModalOpen, setPitchModalOpen] = useState(false);
   const [pitchIntent, setPitchIntent] =
     useState<PitchModalIntent>("insertSingle");
   const [editingPitchConfig, setEditingPitchConfig] =
     useState<StaticPitchSnapshotConfig | null>(null);
 
+  const selectedNodePosRef = useRef<number | null>(null);
   const [selectedImageState, setSelectedImageState] =
     useState<SelectedSingleImageState | null>(null);
   const [selectedPairState, setSelectedPairState] =
     useState<SelectedPairState | null>(null);
+  const [selectedPlayerCardId, setSelectedPlayerCardId] = useState<
+    number | null
+  >(null);
+
+  const playerMap = useMemo(
+    () => new Map(players.map((p) => [p.id, p])),
+    [players]
+  );
+  const playerMapRef = useRef(playerMap);
+  useEffect(() => {
+    playerMapRef.current = playerMap;
+  }, [playerMap]);
 
   const uploadSingleImageFile = useCallback(
     async (file: File): Promise<string | null> => {
@@ -418,80 +618,95 @@ export function RichEditorialEditor({
   );
 
   const syncSelectionState = useCallback((ed: Editor) => {
-    const singleNodeName = "image";
-    const pairNodeName = "imagePair";
+    const { selection, doc } = ed.state;
 
-    if (ed.isActive(singleNodeName)) {
-      const attrs = ed.getAttributes(singleNodeName) as {
-        src?: string;
-        alt?: string;
-        size?: string;
-        align?: string;
-        pitchSnapshot?: string | null;
-        pitchConfig?: string | null;
-      };
-      const sz: ImageSizeOption =
-        attrs.size === "sm" || attrs.size === "md" ? attrs.size : "full";
-      const al: ImageAlignOption =
-        attrs.align === "start" || attrs.align === "end"
-          ? attrs.align
-          : "center";
+    if (selection instanceof NodeSelection) {
+      const node = selection.node;
+      selectedNodePosRef.current = selection.from;
 
-      const rootIndex = ed.state.selection.$from.index(0);
-      const nextImgRootIndex = findNextMergeableImageRootIndex(
-        ed.state.doc,
-        rootIndex
-      );
+      if (node.type.name === "image") {
+        const attrs = node.attrs as {
+          src?: string;
+          alt?: string;
+          size?: string;
+          align?: string;
+          pitchSnapshot?: string | null;
+          pitchConfig?: string | null;
+        };
+        const sz: ImageSizeOption =
+          attrs.size === "sm" || attrs.size === "md" ? attrs.size : "full";
+        const al: ImageAlignOption =
+          attrs.align === "start" || attrs.align === "end"
+            ? attrs.align
+            : "center";
 
-      setSelectedImageState({
-        src: attrs.src ?? "",
-        alt: attrs.alt ?? "",
-        size: sz,
-        align: al,
-        pitchSnapshot: attrs.pitchSnapshot === "true" ? "true" : null,
-        pitchConfigRaw:
-          attrs.pitchSnapshot === "true" && attrs.pitchConfig
-            ? attrs.pitchConfig
-            : null,
-        canMergeWithNext: nextImgRootIndex !== null,
-      });
-      setSelectedPairState(null);
-      return;
+        const rootIndex = selection.$from.index(0);
+        const nextImgRootIndex = findNextMergeableImageRootIndex(
+          doc,
+          rootIndex
+        );
+
+        setSelectedImageState({
+          src: attrs.src ?? "",
+          alt: attrs.alt ?? "",
+          size: sz,
+          align: al,
+          pitchSnapshot: attrs.pitchSnapshot === "true" ? "true" : null,
+          pitchConfigRaw:
+            attrs.pitchSnapshot === "true" && attrs.pitchConfig
+              ? attrs.pitchConfig
+              : null,
+          canMergeWithNext: nextImgRootIndex !== null,
+        });
+        setSelectedPairState(null);
+        setSelectedPlayerCardId(null);
+        return;
+      }
+
+      if (node.type.name === "imagePair") {
+        const attrs = node.attrs as {
+          srcA?: string;
+          altA?: string;
+          pitchSnapshotA?: string | null;
+          pitchConfigA?: string | null;
+          srcB?: string;
+          altB?: string;
+          pitchSnapshotB?: string | null;
+          pitchConfigB?: string | null;
+        };
+        setSelectedImageState(null);
+        setSelectedPlayerCardId(null);
+        setSelectedPairState({
+          srcA: attrs.srcA ?? "",
+          altA: attrs.altA ?? "",
+          pitchSnapshotA: attrs.pitchSnapshotA === "true" ? "true" : null,
+          pitchConfigRawA:
+            attrs.pitchSnapshotA === "true" && attrs.pitchConfigA
+              ? attrs.pitchConfigA
+              : null,
+          srcB: attrs.srcB ?? "",
+          altB: attrs.altB ?? "",
+          pitchSnapshotB: attrs.pitchSnapshotB === "true" ? "true" : null,
+          pitchConfigRawB:
+            attrs.pitchSnapshotB === "true" && attrs.pitchConfigB
+              ? attrs.pitchConfigB
+              : null,
+        });
+        return;
+      }
+
+      if (node.type.name === "playerCard") {
+        setSelectedImageState(null);
+        setSelectedPairState(null);
+        setSelectedPlayerCardId(Number(node.attrs.playerId ?? 0) || null);
+        return;
+      }
     }
 
-    if (ed.isActive(pairNodeName)) {
-      const attrs = ed.getAttributes(pairNodeName) as {
-        srcA?: string;
-        altA?: string;
-        pitchSnapshotA?: string | null;
-        pitchConfigA?: string | null;
-        srcB?: string;
-        altB?: string;
-        pitchSnapshotB?: string | null;
-        pitchConfigB?: string | null;
-      };
-      setSelectedImageState(null);
-      setSelectedPairState({
-        srcA: attrs.srcA ?? "",
-        altA: attrs.altA ?? "",
-        pitchSnapshotA: attrs.pitchSnapshotA === "true" ? "true" : null,
-        pitchConfigRawA:
-          attrs.pitchSnapshotA === "true" && attrs.pitchConfigA
-            ? attrs.pitchConfigA
-            : null,
-        srcB: attrs.srcB ?? "",
-        altB: attrs.altB ?? "",
-        pitchSnapshotB: attrs.pitchSnapshotB === "true" ? "true" : null,
-        pitchConfigRawB:
-          attrs.pitchSnapshotB === "true" && attrs.pitchConfigB
-            ? attrs.pitchConfigB
-            : null,
-      });
-      return;
-    }
-
+    selectedNodePosRef.current = null;
     setSelectedImageState(null);
     setSelectedPairState(null);
+    setSelectedPlayerCardId(null);
   }, []);
 
   const editor = useEditor({
@@ -517,6 +732,14 @@ export function RichEditorialEditor({
         allowBase64: false,
       }),
       EditorialImagePair,
+      EditorialPlayerCard.configure({
+        getPlayer: (id: number) => playerMapRef.current.get(id),
+        isArabic: contentDir === "rtl",
+        removeLabel: tb.imgRemove,
+        priceMetaTemplate: dict.news.playerPriceMeta,
+        ptsTemplate: dict.news.inlinePlayerPtsLabel,
+        nextLabel: dict.news.inlinePlayerNextLabel,
+      }),
     ],
     content: initialHtml ? normalizeSocialPastedHtml(initialHtml) : "",
     editorProps: {
@@ -525,6 +748,59 @@ export function RichEditorialEditor({
         class: "editorial-prose",
       },
       transformPastedHTML: (html) => normalizeSocialPastedHtml(html),
+      handleClickOn: (view, _pos, node, nodePos) => {
+        if (
+          node.type.name === "image" ||
+          node.type.name === "imagePair" ||
+          node.type.name === "playerCard"
+        ) {
+          const tr = view.state.tr.setSelection(
+            NodeSelection.create(view.state.doc, nodePos)
+          );
+          view.dispatch(tr);
+          return true;
+        }
+        return false;
+      },
+      handleDOMEvents: {
+        click: (view, event) => {
+          const target = event.target;
+          if (!(target instanceof HTMLElement)) return false;
+          if (target.closest('[data-player-card-editor="true"]')) return false;
+
+          const pairEl = target.closest('div[data-image-pair="true"]');
+          const imgEl =
+            !pairEl && target.tagName === "IMG" ? target : null;
+          const blockEl = pairEl ?? imgEl;
+          if (!blockEl) return false;
+
+          try {
+            const rawPos = view.posAtDOM(blockEl, 0);
+            const directNode = view.state.doc.nodeAt(rawPos);
+            const resolvedPos =
+              directNode &&
+              (directNode.type.name === "image" ||
+                directNode.type.name === "imagePair")
+                ? rawPos
+                : rawPos - 1;
+            const targetNode = view.state.doc.nodeAt(resolvedPos);
+            if (
+              targetNode &&
+              (targetNode.type.name === "image" ||
+                targetNode.type.name === "imagePair")
+            ) {
+              const tr = view.state.tr.setSelection(
+                NodeSelection.create(view.state.doc, resolvedPos)
+              );
+              view.dispatch(tr);
+              return true;
+            }
+          } catch {
+            return false;
+          }
+          return false;
+        },
+      },
       handlePaste: (_view, event) => {
         const htmlClip = event.clipboardData?.getData("text/html") ?? "";
         const plainClip = event.clipboardData?.getData("text/plain") ?? "";
@@ -620,11 +896,54 @@ export function RichEditorialEditor({
     setEmojiOpen(false);
   };
 
+  const resolveTrackedBlock = (expectedType?: string) => {
+    if (!editor) return null;
+    const { selection, doc } = editor.state;
+    if (
+      selection instanceof NodeSelection &&
+      (!expectedType || selection.node.type.name === expectedType)
+    ) {
+      return {
+        from: selection.from,
+        to: selection.to,
+        node: selection.node,
+      };
+    }
+
+    const pos = selectedNodePosRef.current;
+    if (pos === null || pos < 0 || pos >= doc.content.size) return null;
+    const node = doc.nodeAt(pos);
+    if (!node || (expectedType && node.type.name !== expectedType)) {
+      return null;
+    }
+    return {
+      from: pos,
+      to: pos + node.nodeSize,
+      node,
+    };
+  };
+
   const handleUpdateImageAttr = (
     patch: Partial<{ size: ImageSizeOption; align: ImageAlignOption }>
   ) => {
-    if (!editor || !editor.isActive("image")) return;
-    editor.chain().focus().updateAttributes("image", patch).run();
+    const resolved = resolveTrackedBlock("image");
+    if (!editor || !resolved) return;
+    let tr = editor.state.tr.setNodeMarkup(resolved.from, undefined, {
+      ...resolved.node.attrs,
+      ...patch,
+    });
+    tr = tr.setSelection(NodeSelection.create(tr.doc, resolved.from));
+    editor.view.dispatch(tr);
+  };
+
+  const handleInsertPlayerCard = (playerId: number) => {
+    if (!editor) return;
+    insertBlockWithoutOverwriting(editor, {
+      type: "playerCard",
+      attrs: { playerId },
+    });
+    setPlayerPickerOpen(false);
+    setPlayerPickerQuery("");
   };
 
   const handleSingleFileChosen = (file: File | undefined) => {
@@ -705,6 +1024,8 @@ export function RichEditorialEditor({
   };
 
   const captureCurrentSelectionRange = (): { from: number; to: number } | null => {
+    const resolved = resolveTrackedBlock();
+    if (resolved) return { from: resolved.from, to: resolved.to };
     if (!editor) return null;
     const { selection } = editor.state;
     return { from: selection.from, to: selection.to };
@@ -790,9 +1111,9 @@ export function RichEditorialEditor({
   };
 
   const handleSwapPairSides = () => {
-    const pairNodeName = "imagePair";
-    if (!editor || !editor.isActive(pairNodeName)) return;
-    const attrs = editor.getAttributes(pairNodeName) as {
+    const resolved = resolveTrackedBlock("imagePair");
+    if (!editor || !resolved) return;
+    const attrs = resolved.node.attrs as {
       srcA?: string;
       altA?: string;
       pitchSnapshotA?: string | null;
@@ -802,27 +1123,24 @@ export function RichEditorialEditor({
       pitchSnapshotB?: string | null;
       pitchConfigB?: string | null;
     };
-    editor
-      .chain()
-      .focus()
-      .updateAttributes(pairNodeName, {
-        srcA: attrs.srcB ?? "",
-        altA: attrs.altB ?? "",
-        pitchSnapshotA: attrs.pitchSnapshotB ?? null,
-        pitchConfigA: attrs.pitchConfigB ?? null,
-        srcB: attrs.srcA ?? "",
-        altB: attrs.altA ?? "",
-        pitchSnapshotB: attrs.pitchSnapshotA ?? null,
-        pitchConfigB: attrs.pitchConfigA ?? null,
-      })
-      .run();
+    let tr = editor.state.tr.setNodeMarkup(resolved.from, undefined, {
+      srcA: attrs.srcB ?? "",
+      altA: attrs.altB ?? "",
+      pitchSnapshotA: attrs.pitchSnapshotB ?? null,
+      pitchConfigA: attrs.pitchConfigB ?? null,
+      srcB: attrs.srcA ?? "",
+      altB: attrs.altA ?? "",
+      pitchSnapshotB: attrs.pitchSnapshotA ?? null,
+      pitchConfigB: attrs.pitchConfigA ?? null,
+    });
+    tr = tr.setSelection(NodeSelection.create(tr.doc, resolved.from));
+    editor.view.dispatch(tr);
   };
 
   const handleSplitPair = () => {
-    const pairNodeName = "imagePair";
-    if (!editor || !editor.isActive(pairNodeName) || !selectedPairState) return;
-    const range = captureCurrentSelectionRange();
-    if (!range) return;
+    const resolved = resolveTrackedBlock("imagePair");
+    if (!editor || !resolved || !selectedPairState) return;
+    const range = { from: resolved.from, to: resolved.to };
 
     editor
       .chain()
@@ -851,21 +1169,23 @@ export function RichEditorialEditor({
   };
 
   const handleReplaceSideFile = (file: File | undefined) => {
-    const pairNodeName = "imagePair";
     if (!file || !editor) return;
     const side = replaceSideTargetRef.current;
+    const savedPos = selectedNodePosRef.current;
     void uploadSingleImageFile(file).then((url) => {
-      if (!url || !editor.isActive(pairNodeName)) return;
-      editor
-        .chain()
-        .focus()
-        .updateAttributes(
-          pairNodeName,
-          side === "first"
-            ? { srcA: url, pitchSnapshotA: null, pitchConfigA: null }
-            : { srcB: url, pitchSnapshotB: null, pitchConfigB: null }
-        )
-        .run();
+      if (!url || !editor) return;
+      const pos = savedPos ?? selectedNodePosRef.current;
+      if (pos === null) return;
+      const node = editor.state.doc.nodeAt(pos);
+      if (!node || node.type.name !== "imagePair") return;
+      let tr = editor.state.tr.setNodeMarkup(pos, undefined, {
+        ...node.attrs,
+        ...(side === "first"
+          ? { srcA: url, pitchSnapshotA: null, pitchConfigA: null }
+          : { srcB: url, pitchSnapshotB: null, pitchConfigB: null }),
+      });
+      tr = tr.setSelection(NodeSelection.create(tr.doc, pos));
+      editor.view.dispatch(tr);
     });
   };
 
@@ -1127,9 +1447,10 @@ export function RichEditorialEditor({
       title={title}
       aria-label={title}
       disabled={disabled}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={cn(
-        "inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-slate-700 transition-colors focus-visible:ring-2 focus-visible:ring-action focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
+        "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-700 transition-colors focus-visible:ring-2 focus-visible:ring-action focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
         active
           ? "bg-navy text-pitch shadow-xs"
           : "hover:bg-slate-200/80 hover:text-navy"
@@ -1141,12 +1462,26 @@ export function RichEditorialEditor({
 
   const isBulletActive = Boolean(editor?.isActive("bulletList"));
   const isOrderedActive = Boolean(editor?.isActive("orderedList"));
+  const isArabicContent = contentDir === "rtl";
   const activePairStep: 1 | 2 | null =
     pitchIntent === "newPairStep1"
       ? 1
       : pitchIntent === "newPairStep2"
         ? 2
         : null;
+
+  const filteredPickerPlayers = useMemo(() => {
+    const q = playerPickerQuery.trim().toLowerCase();
+    if (!q) return players.slice(0, 40);
+    return players
+      .filter(
+        (p) =>
+          p.webName.toLowerCase().includes(q) ||
+          (p.webNameAr ?? "").toLowerCase().includes(q) ||
+          p.teamShort.toLowerCase().includes(q)
+      )
+      .slice(0, 40);
+  }, [players, playerPickerQuery]);
 
   const handleToggleBulletList = () => {
     editor?.chain().focus().toggleBulletList().run();
@@ -1155,317 +1490,384 @@ export function RichEditorialEditor({
     editor?.chain().focus().toggleOrderedList().run();
   };
   const handleDeleteSelection = () => {
-    editor?.chain().focus().deleteSelection().run();
+    if (!editor) return;
+    const resolved = resolveTrackedBlock();
+    if (resolved) {
+      const tr = editor.state.tr.delete(resolved.from, resolved.to);
+      editor.view.dispatch(tr);
+      selectedNodePosRef.current = null;
+      setSelectedImageState(null);
+      setSelectedPairState(null);
+      setSelectedPlayerCardId(null);
+      return;
+    }
+    editor.chain().focus().deleteSelection().run();
   };
   const handleMoveUp = () => {
-    if (editor) moveSelectedRootBlock(editor, "up");
+    if (!editor) return;
+    const resolved = resolveTrackedBlock();
+    if (resolved && !(editor.state.selection instanceof NodeSelection)) {
+      editor.view.dispatch(
+        editor.state.tr.setSelection(
+          NodeSelection.create(editor.state.doc, resolved.from)
+        )
+      );
+    }
+    moveSelectedRootBlock(editor, "up");
   };
   const handleMoveDown = () => {
-    if (editor) moveSelectedRootBlock(editor, "down");
+    if (!editor) return;
+    const resolved = resolveTrackedBlock();
+    if (resolved && !(editor.state.selection instanceof NodeSelection)) {
+      editor.view.dispatch(
+        editor.state.tr.setSelection(
+          NodeSelection.create(editor.state.doc, resolved.from)
+        )
+      );
+    }
+    moveSelectedRootBlock(editor, "down");
   };
+
+  const sizeOptions: ReadonlyArray<{ key: ImageSizeOption; label: string }> = [
+    { key: "sm", label: tb.imgSizeSm },
+    { key: "md", label: tb.imgSizeMd },
+    { key: "full", label: tb.imgSizeFull },
+  ];
+  const alignOptions: ReadonlyArray<{ key: ImageAlignOption; label: string }> = [
+    { key: "start", label: tb.imgAlignStart },
+    { key: "center", label: tb.imgAlignCenter },
+    { key: "end", label: tb.imgAlignEnd },
+  ];
 
   return (
     <div className="editor-shell relative">
-      {/* Main Formatting & Media Toolbar */}
-      <div className="editor-toolbar-bar flex flex-wrap items-center gap-1 p-2">
-        <ToolbarBtn
-          title={tb.bold}
-          active={editor?.isActive("bold")}
-          onClick={() => editor?.chain().focus().toggleBold().run()}
-        >
-          <Bold aria-hidden="true" className="size-4" />
-        </ToolbarBtn>
+      {/* Hidden File Inputs */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.currentTarget.value = "";
+          handleSingleFileChosen(file);
+        }}
+      />
+      <input
+        ref={pairInputRef}
+        type="file"
+        multiple
+        accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+        className="hidden"
+        onChange={(e) => {
+          const files = e.target.files;
+          void handlePairFilesChosen(files);
+          e.currentTarget.value = "";
+        }}
+      />
+      <input
+        ref={addPhotoBesideInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.currentTarget.value = "";
+          void handleAddPhotoBesideSelected(file);
+        }}
+      />
+      <input
+        ref={replaceSideInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.currentTarget.value = "";
+          handleReplaceSideFile(file);
+        }}
+      />
 
-        <ToolbarBtn
-          title={tb.italic}
-          active={editor?.isActive("italic")}
-          onClick={() => editor?.chain().focus().toggleItalic().run()}
-        >
-          <Italic aria-hidden="true" className="size-4" />
-        </ToolbarBtn>
+      {/* Structured 2-Row Editor Toolbar */}
+      <div className="editor-toolbar-bar relative">
+        {/* Row 1: Grouped Text Formatting & Undo/Redo */}
+        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-200/80 px-2 py-1.5">
+          <div className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-200/85 bg-white p-0.5">
+            <ToolbarBtn
+              title={tb.bold}
+              active={editor?.isActive("bold")}
+              onClick={() => editor?.chain().focus().toggleBold().run()}
+            >
+              <Bold aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
 
-        <ToolbarBtn
-          title={tb.underline}
-          active={editor?.isActive("underline")}
-          onClick={() => editor?.chain().focus().toggleUnderline().run()}
-        >
-          <UnderlineIcon aria-hidden="true" className="size-4" />
-        </ToolbarBtn>
+            <ToolbarBtn
+              title={tb.italic}
+              active={editor?.isActive("italic")}
+              onClick={() => editor?.chain().focus().toggleItalic().run()}
+            >
+              <Italic aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
 
-        <div aria-hidden="true" className="mx-1 h-5 w-px bg-slate-200" />
+            <ToolbarBtn
+              title={tb.underline}
+              active={editor?.isActive("underline")}
+              onClick={() => editor?.chain().focus().toggleUnderline().run()}
+            >
+              <UnderlineIcon aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
 
-        <ToolbarBtn
-          title={tb.h2}
-          active={editor?.isActive("heading", { level: 2 })}
-          onClick={() =>
-            editor?.chain().focus().toggleHeading({ level: 2 }).run()
-          }
-        >
-          <Heading2 aria-hidden="true" className="size-4" />
-        </ToolbarBtn>
+            <div aria-hidden="true" className="mx-0.5 h-4 w-px bg-slate-200" />
 
-        <ToolbarBtn
-          title={tb.h3}
-          active={editor?.isActive("heading", { level: 3 })}
-          onClick={() =>
-            editor?.chain().focus().toggleHeading({ level: 3 }).run()
-          }
-        >
-          <Heading3 aria-hidden="true" className="size-4" />
-        </ToolbarBtn>
+            <ToolbarBtn
+              title={tb.h2}
+              active={editor?.isActive("heading", { level: 2 })}
+              onClick={() =>
+                editor?.chain().focus().toggleHeading({ level: 2 }).run()
+              }
+            >
+              <Heading2 aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
 
-        <ToolbarBtn
-          title={tb.bulletList}
-          active={isBulletActive}
-          onClick={handleToggleBulletList}
-        >
-          <List aria-hidden="true" className="size-4" />
-        </ToolbarBtn>
+            <ToolbarBtn
+              title={tb.h3}
+              active={editor?.isActive("heading", { level: 3 })}
+              onClick={() =>
+                editor?.chain().focus().toggleHeading({ level: 3 }).run()
+              }
+            >
+              <Heading3 aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
+          </div>
 
-        <ToolbarBtn
-          title={tb.orderedList}
-          active={isOrderedActive}
-          onClick={handleToggleOrderedList}
-        >
-          <ListOrdered aria-hidden="true" className="size-4" />
-        </ToolbarBtn>
+          <div className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-200/85 bg-white p-0.5">
+            <ToolbarBtn
+              title={tb.bulletList}
+              active={isBulletActive}
+              onClick={handleToggleBulletList}
+            >
+              <List aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
 
-        <ToolbarBtn
-          title={tb.quote}
-          active={editor?.isActive("blockquote")}
-          onClick={() => editor?.chain().focus().toggleBlockquote().run()}
-        >
-          <Quote aria-hidden="true" className="size-4" />
-        </ToolbarBtn>
+            <ToolbarBtn
+              title={tb.orderedList}
+              active={isOrderedActive}
+              onClick={handleToggleOrderedList}
+            >
+              <ListOrdered aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
 
-        <ToolbarBtn
-          title={tb.divider}
-          onClick={() => editor?.chain().focus().setHorizontalRule().run()}
-        >
-          <Minus aria-hidden="true" className="size-4" />
-        </ToolbarBtn>
+            <ToolbarBtn
+              title={tb.quote}
+              active={editor?.isActive("blockquote")}
+              onClick={() => editor?.chain().focus().toggleBlockquote().run()}
+            >
+              <Quote aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
 
-        <div aria-hidden="true" className="mx-1 h-5 w-px bg-slate-200" />
+            <ToolbarBtn
+              title={tb.divider}
+              onClick={() => editor?.chain().focus().setHorizontalRule().run()}
+            >
+              <Minus aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
+          </div>
 
-        <ToolbarBtn
-          title={tb.alignStart}
-          active={editor?.isActive({ textAlign: "start" })}
-          onClick={() => editor?.chain().focus().setTextAlign("start").run()}
-        >
-          <AlignLeft aria-hidden="true" className="size-4" />
-        </ToolbarBtn>
+          <div className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-200/85 bg-white p-0.5">
+            <ToolbarBtn
+              title={tb.alignStart}
+              active={editor?.isActive({ textAlign: "start" })}
+              onClick={() => editor?.chain().focus().setTextAlign("start").run()}
+            >
+              <AlignLeft aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
 
-        <ToolbarBtn
-          title={tb.alignCenter}
-          active={editor?.isActive({ textAlign: "center" })}
-          onClick={() => editor?.chain().focus().setTextAlign("center").run()}
-        >
-          <AlignCenter aria-hidden="true" className="size-4" />
-        </ToolbarBtn>
+            <ToolbarBtn
+              title={tb.alignCenter}
+              active={editor?.isActive({ textAlign: "center" })}
+              onClick={() =>
+                editor?.chain().focus().setTextAlign("center").run()
+              }
+            >
+              <AlignCenter aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
 
-        <ToolbarBtn
-          title={tb.link}
-          active={editor?.isActive("link")}
-          onClick={handleSetLink}
-        >
-          <Link2 aria-hidden="true" className="size-4" />
-        </ToolbarBtn>
+            <ToolbarBtn
+              title={tb.link}
+              active={editor?.isActive("link")}
+              onClick={handleSetLink}
+            >
+              <Link2 aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
 
-        {/* Quick Emoji Picker Button */}
-        <div className="relative">
-          <ToolbarBtn
-            title={tb.emoji}
-            active={emojiOpen}
-            onClick={() => setEmojiOpen((prev) => !prev)}
-          >
-            <SmilePlus aria-hidden="true" className="size-4" />
-          </ToolbarBtn>
+            <ToolbarBtn
+              title={tb.emoji}
+              active={emojiOpen}
+              onClick={() => setEmojiOpen((prev) => !prev)}
+            >
+              <SmilePlus aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
+          </div>
 
-          {emojiOpen ? (
-            <div className="absolute start-0 top-10 z-30 w-64 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-lg">
-              <div className="grid grid-cols-8 gap-1">
-                {QUICK_FPL_EMOJIS.map((em) => (
-                  <button
-                    key={em}
-                    type="button"
-                    onClick={() => handleInsertEmoji(em)}
-                    className="flex size-7 cursor-pointer items-center justify-center rounded-lg text-base transition-transform hover:scale-125 hover:bg-slate-100"
-                  >
-                    {em}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
+          <div className="ms-auto inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-200/85 bg-white p-0.5">
+            <ToolbarBtn
+              title={tb.undo}
+              disabled={!editor?.can().undo()}
+              onClick={() => editor?.chain().focus().undo().run()}
+            >
+              <Undo2 aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
+            <ToolbarBtn
+              title={tb.redo}
+              disabled={!editor?.can().redo()}
+              onClick={() => editor?.chain().focus().redo().run()}
+            >
+              <Redo2 aria-hidden="true" className="size-4" />
+            </ToolbarBtn>
+          </div>
         </div>
 
-        <div aria-hidden="true" className="mx-1 h-5 w-px bg-slate-200" />
+        {/* Floating Emoji Tray (outside overflow-x-auto so never clipped) */}
+        {emojiOpen ? (
+          <div className="absolute start-2 top-11 z-30 w-64 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xl">
+            <div className="grid grid-cols-8 gap-1">
+              {QUICK_FPL_EMOJIS.map((em) => (
+                <button
+                  key={em}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInsertEmoji(em)}
+                  className="flex size-7 cursor-pointer items-center justify-center rounded-lg text-base transition-transform hover:scale-125 hover:bg-slate-100"
+                >
+                  {em}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
-        {/* Hidden File Inputs */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.currentTarget.value = "";
-            handleSingleFileChosen(file);
-          }}
-        />
-        <input
-          ref={pairInputRef}
-          type="file"
-          multiple
-          accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
-          className="hidden"
-          onChange={(e) => {
-            const files = e.target.files;
-            void handlePairFilesChosen(files);
-            e.currentTarget.value = "";
-          }}
-        />
-        <input
-          ref={addPhotoBesideInputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.currentTarget.value = "";
-            void handleAddPhotoBesideSelected(file);
-          }}
-        />
-        <input
-          ref={replaceSideInputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.currentTarget.value = "";
-            handleReplaceSideFile(file);
-          }}
-        />
-
-        {/* Upload Single Image */}
-        <button
-          type="button"
-          disabled={isUploading}
-          onClick={() => fileInputRef.current?.click()}
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-navy transition-colors hover:bg-slate-100 disabled:opacity-50"
-        >
-          {isUploading ? (
-            <Spinner className="size-3.5" />
-          ) : (
-            <ImagePlus aria-hidden="true" className="size-3.5 text-action" />
-          )}
-          <span>{isUploading ? copy.uploadingImage : tb.insertImage}</span>
-        </button>
-
-        {/* Insert 2 Images Side-by-Side */}
-        <button
-          type="button"
-          disabled={isUploading}
-          onClick={() => {
-            pendingFirstPairUrlRef.current = null;
-            pairInputRef.current?.click();
-          }}
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-navy transition-colors hover:bg-slate-100 disabled:opacity-50"
-        >
-          <Columns2 aria-hidden="true" className="size-3.5 text-pitch-strong" />
-          <span>{tb.insertImagePair}</span>
-        </button>
-
-        {/* Insert Single Static DoctorFPL Pitch Image (Unlimited anywhere!) */}
-        <button
-          type="button"
-          onClick={handleOpenNewPitchModal}
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-navy px-2.5 text-xs font-extrabold text-pitch transition-colors hover:bg-navy-light"
-        >
-          <LayoutGrid aria-hidden="true" className="size-3.5" />
-          <span>{tb.insertPitch}</span>
-        </button>
-
-        {/* Insert 2 Static DoctorFPL Pitch Images Side-by-Side */}
-        <button
-          type="button"
-          onClick={handleOpenNewPitchPairModal}
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-pitch-strong/35 bg-pitch-soft px-2.5 text-xs font-extrabold text-pitch-strong transition-colors hover:bg-pitch/20"
-        >
-          <Columns2 aria-hidden="true" className="size-3.5" />
-          <span>{tb.insertPitchPair}</span>
-        </button>
-
-        <div className="ms-auto flex items-center gap-0.5">
-          <ToolbarBtn
-            title={tb.undo}
-            disabled={!editor?.can().undo()}
-            onClick={() => editor?.chain().focus().undo().run()}
+        {/* Row 2: Symmetrical Media & FPL Blocks Grid on Mobile, Single Bar on Desktop */}
+        <div className="grid grid-cols-2 gap-1.5 p-2 sm:flex sm:flex-wrap sm:items-center">
+          {/* Pitch Builder Actions */}
+          <button
+            type="button"
+            onClick={handleOpenNewPitchModal}
+            className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-navy px-2.5 text-xs font-extrabold text-pitch shadow-xs transition-colors hover:bg-navy-light"
           >
-            <Undo2 aria-hidden="true" className="size-4" />
-          </ToolbarBtn>
-          <ToolbarBtn
-            title={tb.redo}
-            disabled={!editor?.can().redo()}
-            onClick={() => editor?.chain().focus().redo().run()}
+            <LayoutGrid aria-hidden="true" className="size-3.5 shrink-0" />
+            <span className="truncate">{tb.insertPitch}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenNewPitchPairModal}
+            className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-pitch-strong/35 bg-pitch-soft px-2.5 text-xs font-extrabold text-pitch-strong transition-colors hover:bg-pitch/20"
           >
-            <Redo2 aria-hidden="true" className="size-4" />
-          </ToolbarBtn>
+            <Columns2 aria-hidden="true" className="size-3.5 shrink-0" />
+            <span className="truncate">{tb.insertPitchPair}</span>
+          </button>
+
+          {/* Image, Image Pair & Inline FPL Player Card */}
+          <div className="col-span-2 grid grid-cols-3 gap-1.5 sm:contents">
+            <button
+              type="button"
+              disabled={isUploading}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2 text-chip-gw font-extrabold text-navy transition-colors hover:bg-slate-100 disabled:opacity-50 sm:px-2.5 sm:text-xs"
+            >
+              {isUploading ? (
+                <Spinner className="size-3.5 shrink-0" />
+              ) : (
+                <ImagePlus
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-action"
+                />
+              )}
+              <span className="truncate">
+                {isUploading ? copy.uploadingImage : tb.insertImage}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isUploading}
+              onClick={() => {
+                pendingFirstPairUrlRef.current = null;
+                pairInputRef.current?.click();
+              }}
+              className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2 text-chip-gw font-extrabold text-navy transition-colors hover:bg-slate-100 disabled:opacity-50 sm:px-2.5 sm:text-xs"
+            >
+              <Columns2
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-pitch-strong"
+              />
+              <span className="truncate">{tb.insertImagePair}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPlayerPickerOpen(true)}
+              className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-action/30 bg-sky-soft/65 px-2 text-chip-gw font-extrabold text-action transition-colors hover:bg-sky-soft sm:px-2.5 sm:text-xs"
+            >
+              <UserPlus aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="truncate">{tb.insertPlayerCard}</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Contextual Bar when a Single Image or Single Pitch is Selected */}
+      {/* Sticky Contextual Bar when a Single Image or Single Pitch is Selected (Works on Mobile & Desktop!) */}
       {selectedImageState && editor ? (
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-sky-soft/45 px-3 py-1.5">
-          {/* Size Segmented Control */}
+        <div
+          onMouseDown={(e) => e.preventDefault()}
+          className="sticky top-14 z-20 flex flex-wrap items-center gap-1.5 border-b border-action/25 bg-sky-soft/95 px-2.5 py-2 shadow-sm backdrop-blur-xs"
+        >
+          <span className="text-micro font-extrabold text-navy">
+            {tb.selectedImageLabel}
+          </span>
+
+          {/* Size Segmented Control (Small / Medium / Full) */}
           <div className="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5">
-            {(
-              [
-                ["sm", tb.imgSizeSm],
-                ["md", tb.imgSizeMd],
-                ["full", tb.imgSizeFull],
-              ] as const
-            ).map(([sz, label]) => (
-              <button
-                key={sz}
-                type="button"
-                onClick={() => handleUpdateImageAttr({ size: sz })}
-                className={cn(
-                  "cursor-pointer rounded-md px-2 py-1 text-micro font-extrabold transition-colors",
-                  selectedImageState.size === sz
-                    ? "bg-navy text-pitch"
-                    : "text-slate-700 hover:bg-slate-100"
-                )}
-              >
-                {label}
-              </button>
-            ))}
+            {sizeOptions.map((opt) => {
+              const isSizeActive = selectedImageState.size === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => handleUpdateImageAttr({ size: opt.key })}
+                  className={cn(
+                    "cursor-pointer rounded-md px-2.5 py-1 text-chip-gw font-extrabold transition-colors",
+                    isSizeActive
+                      ? "bg-navy text-pitch"
+                      : "text-slate-700 hover:bg-slate-100"
+                  )}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Logical Alignment Segmented Control */}
+          {/* Logical Alignment Segmented Control (Right / Center / Left) */}
           <div className="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5">
-            {(
-              [
-                ["start", tb.imgAlignStart],
-                ["center", tb.imgAlignCenter],
-                ["end", tb.imgAlignEnd],
-              ] as const
-            ).map(([al, label]) => (
-              <button
-                key={al}
-                type="button"
-                onClick={() => handleUpdateImageAttr({ align: al })}
-                className={cn(
-                  "cursor-pointer rounded-md px-2 py-1 text-micro font-extrabold transition-colors",
-                  selectedImageState.align === al
-                    ? "bg-navy text-pitch"
-                    : "text-slate-700 hover:bg-slate-100"
-                )}
-              >
-                {label}
-              </button>
-            ))}
+            {alignOptions.map((opt) => {
+              const isAlignActive = selectedImageState.align === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => handleUpdateImageAttr({ align: opt.key })}
+                  className={cn(
+                    "cursor-pointer rounded-md px-2.5 py-1 text-chip-gw font-extrabold transition-colors",
+                    isAlignActive
+                      ? "bg-navy text-pitch"
+                      : "text-slate-700 hover:bg-slate-100"
+                  )}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
 
           {/* Move Up / Move Down */}
@@ -1475,7 +1877,7 @@ export function RichEditorialEditor({
               title={tb.imgMoveUp}
               aria-label={tb.imgMoveUp}
               onClick={handleMoveUp}
-              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-navy hover:bg-slate-100"
+              className="inline-flex size-7.5 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-navy hover:bg-slate-100"
             >
               <ArrowUp aria-hidden="true" className="size-3.5" />
             </button>
@@ -1484,60 +1886,57 @@ export function RichEditorialEditor({
               title={tb.imgMoveDown}
               aria-label={tb.imgMoveDown}
               onClick={handleMoveDown}
-              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-navy hover:bg-slate-100"
+              className="inline-flex size-7.5 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-navy hover:bg-slate-100"
             >
               <ArrowDown aria-hidden="true" className="size-3.5" />
             </button>
           </div>
 
-          {/* Edit Pitch Snapshot if applicable */}
           {selectedImageState.pitchConfigRaw ? (
             <button
               type="button"
               onClick={handleEditSelectedPitch}
-              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-pitch-strong/35 bg-pitch-soft px-2.5 text-micro font-extrabold text-pitch-strong"
+              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-pitch-strong/35 bg-pitch-soft px-2.5 text-micro font-extrabold text-pitch-strong"
             >
               <Pencil aria-hidden="true" className="size-3" />
               <span>{tb.editSelectedPitch}</span>
             </button>
           ) : null}
 
-          {/* Add Pitch Side-by-Side next to this block */}
           <button
             type="button"
             onClick={handleTriggerAddPitchBeside}
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-navy px-2.5 text-micro font-extrabold text-pitch hover:bg-navy-light"
+            className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg bg-navy px-2.5 text-micro font-extrabold text-pitch hover:bg-navy-light"
           >
             <LayoutGrid aria-hidden="true" className="size-3" />
             <span>{tb.addPitchBeside}</span>
           </button>
 
-          {/* Add Uploaded Photo Side-by-Side next to this block */}
           <button
             type="button"
             onClick={handleTriggerAddPhotoBeside}
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-micro font-extrabold text-navy hover:bg-slate-100"
+            className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-micro font-extrabold text-navy hover:bg-slate-100"
           >
             <Columns2 aria-hidden="true" className="size-3 text-action" />
             <span>{tb.addPhotoBeside}</span>
           </button>
 
-          {/* 1-Click Merge with Immediately Following Image/Pitch */}
           {selectedImageState.canMergeWithNext ? (
             <button
               type="button"
               onClick={handleMergeWithNextImage}
-              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-action/30 bg-white px-2.5 text-micro font-extrabold text-action hover:bg-sky-soft/60"
+              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-action/30 bg-white px-2.5 text-micro font-extrabold text-action hover:bg-sky-soft/60"
             >
               <Columns2 aria-hidden="true" className="size-3" />
               <span>{tb.mergeWithNext}</span>
             </button>
           ) : null}
 
+          {/* Prominent 1-Tap Delete Image Button */}
           <button
             type="button"
             onClick={handleDeleteSelection}
-            className="ms-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-micro font-extrabold text-danger hover:bg-danger/10"
+            className="ms-auto inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-danger/30 bg-danger/10 px-2.5 text-chip-gw font-extrabold text-danger transition-colors hover:bg-danger hover:text-white"
           >
             <Trash2 aria-hidden="true" className="size-3.5" />
             <span>{tb.imgRemove}</span>
@@ -1545,13 +1944,20 @@ export function RichEditorialEditor({
         </div>
       ) : null}
 
-      {/* Contextual Bar when a Side-by-Side Pair (Photos or Pitches) is Selected */}
+      {/* Sticky Contextual Bar when a Side-by-Side Pair is Selected */}
       {selectedPairState && editor ? (
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-sky-soft/45 px-3 py-1.5">
+        <div
+          onMouseDown={(e) => e.preventDefault()}
+          className="sticky top-14 z-20 flex flex-wrap items-center gap-1.5 border-b border-action/25 bg-sky-soft/95 px-2.5 py-2 shadow-sm backdrop-blur-xs"
+        >
+          <span className="text-micro font-extrabold text-navy">
+            {tb.selectedPairLabel}
+          </span>
+
           <button
             type="button"
             onClick={handleSwapPairSides}
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-micro font-extrabold text-navy hover:bg-slate-100"
+            className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-micro font-extrabold text-navy hover:bg-slate-100"
           >
             <ArrowLeftRight aria-hidden="true" className="size-3.5 text-action" />
             <span>{tb.pairSwap}</span>
@@ -1560,7 +1966,7 @@ export function RichEditorialEditor({
           <button
             type="button"
             onClick={handleSplitPair}
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-micro font-extrabold text-navy hover:bg-slate-100"
+            className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-micro font-extrabold text-navy hover:bg-slate-100"
           >
             <Rows2 aria-hidden="true" className="size-3.5 text-pitch-strong" />
             <span>{tb.splitPair}</span>
@@ -1570,7 +1976,7 @@ export function RichEditorialEditor({
             <button
               type="button"
               onClick={handleEditPairPitchFirst}
-              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-pitch-strong/35 bg-pitch-soft px-2.5 text-micro font-extrabold text-pitch-strong"
+              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-pitch-strong/35 bg-pitch-soft px-2.5 text-micro font-extrabold text-pitch-strong"
             >
               <Pencil aria-hidden="true" className="size-3" />
               <span>{tb.editFirstPitch}</span>
@@ -1581,7 +1987,7 @@ export function RichEditorialEditor({
             <button
               type="button"
               onClick={handleEditPairPitchSecond}
-              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-pitch-strong/35 bg-pitch-soft px-2.5 text-micro font-extrabold text-pitch-strong"
+              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-pitch-strong/35 bg-pitch-soft px-2.5 text-micro font-extrabold text-pitch-strong"
             >
               <Pencil aria-hidden="true" className="size-3" />
               <span>{tb.editSecondPitch}</span>
@@ -1591,7 +1997,7 @@ export function RichEditorialEditor({
           <button
             type="button"
             onClick={handleTriggerReplaceFirst}
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-micro font-bold text-slate-700 hover:bg-slate-100"
+            className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-micro font-bold text-slate-700 hover:bg-slate-100"
           >
             <span>{tb.pairReplaceFirst}</span>
           </button>
@@ -1599,7 +2005,7 @@ export function RichEditorialEditor({
           <button
             type="button"
             onClick={handleTriggerReplaceSecond}
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-micro font-bold text-slate-700 hover:bg-slate-100"
+            className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-micro font-bold text-slate-700 hover:bg-slate-100"
           >
             <span>{tb.pairReplaceSecond}</span>
           </button>
@@ -1610,7 +2016,7 @@ export function RichEditorialEditor({
               title={tb.imgMoveUp}
               aria-label={tb.imgMoveUp}
               onClick={handleMoveUp}
-              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-navy hover:bg-slate-100"
+              className="inline-flex size-7.5 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-navy hover:bg-slate-100"
             >
               <ArrowUp aria-hidden="true" className="size-3.5" />
             </button>
@@ -1619,7 +2025,7 @@ export function RichEditorialEditor({
               title={tb.imgMoveDown}
               aria-label={tb.imgMoveDown}
               onClick={handleMoveDown}
-              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-navy hover:bg-slate-100"
+              className="inline-flex size-7.5 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-navy hover:bg-slate-100"
             >
               <ArrowDown aria-hidden="true" className="size-3.5" />
             </button>
@@ -1628,7 +2034,47 @@ export function RichEditorialEditor({
           <button
             type="button"
             onClick={handleDeleteSelection}
-            className="ms-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-micro font-extrabold text-danger hover:bg-danger/10"
+            className="ms-auto inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-danger/30 bg-danger/10 px-2.5 text-chip-gw font-extrabold text-danger transition-colors hover:bg-danger hover:text-white"
+          >
+            <Trash2 aria-hidden="true" className="size-3.5" />
+            <span>{tb.imgRemove}</span>
+          </button>
+        </div>
+      ) : null}
+
+      {/* Sticky Contextual Bar when an Inline FPL Player Card is Selected */}
+      {selectedPlayerCardId && editor ? (
+        <div
+          onMouseDown={(e) => e.preventDefault()}
+          className="sticky top-14 z-20 flex items-center gap-2 border-b border-action/25 bg-sky-soft/95 px-2.5 py-2 shadow-sm backdrop-blur-xs"
+        >
+          <span className="text-micro font-extrabold text-navy">
+            {tb.selectedPlayerLabel}
+          </span>
+          <div className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              title={tb.imgMoveUp}
+              aria-label={tb.imgMoveUp}
+              onClick={handleMoveUp}
+              className="inline-flex size-7.5 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-navy hover:bg-slate-100"
+            >
+              <ArrowUp aria-hidden="true" className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              title={tb.imgMoveDown}
+              aria-label={tb.imgMoveDown}
+              onClick={handleMoveDown}
+              className="inline-flex size-7.5 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-navy hover:bg-slate-100"
+            >
+              <ArrowDown aria-hidden="true" className="size-3.5" />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={handleDeleteSelection}
+            className="ms-auto inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-danger/30 bg-danger/10 px-2.5 text-chip-gw font-extrabold text-danger transition-colors hover:bg-danger hover:text-white"
           >
             <Trash2 aria-hidden="true" className="size-3.5" />
             <span>{tb.imgRemove}</span>
@@ -1640,6 +2086,93 @@ export function RichEditorialEditor({
       <div className="editor-canvas-area">
         <EditorContent editor={editor} />
       </div>
+
+      {/* Inline FPL Player Card Picker Dialog */}
+      <Dialog open={playerPickerOpen} onOpenChange={setPlayerPickerOpen}>
+        <DialogContent className="grid-cols-1 max-h-[85dvh] gap-3 overflow-hidden p-4 sm:max-w-md">
+          <DialogHeader className="pe-6 text-start">
+            <DialogTitle className="font-heading text-base font-extrabold text-navy">
+              {tb.playerPickerTitle}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="relative">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              value={playerPickerQuery}
+              onChange={(e) => setPlayerPickerQuery(e.target.value)}
+              placeholder={tb.playerPickerSearch}
+              className="ps-9"
+            />
+          </div>
+
+          <div className="max-h-80 space-y-1.5 overflow-y-auto pe-1">
+            {filteredPickerPlayers.map((p) => {
+              const displayName =
+                isArabicContent && p.webNameAr ? p.webNameAr : p.webName;
+              const priceMeta = format(dict.news.playerPriceMeta, {
+                team: p.teamShort,
+                pos: p.positionShort,
+                price: (p.nowCost / 10).toFixed(1),
+              });
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => handleInsertPlayerCard(p.id)}
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-start transition-colors hover:border-action hover:bg-sky-soft/40"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <PlayerImage
+                      code={p.code}
+                      alt=""
+                      size={40}
+                      className="size-9 shrink-0 rounded-lg bg-slate-100 object-cover"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <TeamBadge
+                          code={p.teamCode}
+                          shortName={p.teamShort}
+                          className="size-4 shrink-0"
+                        />
+                        <p className="truncate text-xs font-extrabold text-navy sm:text-sm">
+                          {displayName}
+                        </p>
+                      </div>
+                      <p
+                        dir="ltr"
+                        className="mt-0.5 text-micro font-semibold text-muted-foreground"
+                      >
+                        {priceMeta}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {p.nextOpponentLabel ? (
+                      <span
+                        dir="ltr"
+                        className="rounded-md bg-slate-100 px-1.5 py-0.5 text-micro font-bold text-slate-700"
+                      >
+                        {p.nextOpponentLabel}
+                      </span>
+                    ) : null}
+                    <span
+                      dir="ltr"
+                      className="rounded-md bg-navy/8 px-1.5 py-0.5 text-chip-gw font-extrabold tabular-nums text-navy"
+                    >
+                      {p.totalPoints}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Static DoctorFPL Pitch Builder Modal */}
       <StaticPitchImageModal

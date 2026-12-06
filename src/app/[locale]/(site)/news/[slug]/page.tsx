@@ -4,8 +4,10 @@ import { Container } from "@/components/container";
 import { ArticleReaderCard } from "@/components/news/article-reader-card";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { alternatesFor } from "@/i18n/metadata";
-import { sanitizeEditorialHtml } from "@/lib/content-html";
-import { getPublicEditorialBySlug } from "@/server/services/content";
+import {
+  getPublicEditorialBySlug,
+  hydrateEditorialHtmlPair,
+} from "@/server/services/content";
 
 export const revalidate = 60;
 
@@ -63,8 +65,10 @@ export default async function NewsDetailPage({ params }: PageProps) {
   if (!data) notFound();
 
   const { post, related } = data;
-  const safeBodyAr = sanitizeEditorialHtml(post.bodyAr) ?? "";
-  const safeBodyEn = sanitizeEditorialHtml(post.bodyEn) ?? "";
+  const { safeBodyAr, safeBodyEn } = await hydrateEditorialHtmlPair(
+    post.bodyAr,
+    post.bodyEn
+  );
 
   const metaTitle =
     locale === "ar"

@@ -4,7 +4,7 @@ import type {
   LeakCredibility,
   ReactionType,
 } from "@prisma/client";
-import { localePath } from "@/i18n/config";
+import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
   buildAutoExcerpt,
@@ -27,7 +27,9 @@ import {
   type ReactionCountsMap,
 } from "@/lib/content-types";
 import { normalizeLegacyLocalMediaUrl } from "@/lib/media-storage";
+import { getPlayerImage } from "@/lib/player-image";
 import { prisma } from "@/lib/prisma";
+import { getTeamBadge } from "@/lib/team-badge";
 import {
   escapeTelegramHtml,
   sendTelegramRichNotification,
@@ -115,6 +117,198 @@ async function loadReactionCountsForArticles(
   return result;
 }
 
+function escapeAttr(val: string): string {
+  return val
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+export type InlinePlayerHydrationData = {
+  id: number;
+  code: number;
+  webName: string;
+  teamCode: number;
+  teamShort: string;
+  positionShort: "GKP" | "DEF" | "MID" | "FWD";
+  nowCost: number;
+  totalPoints: number;
+  selectedByPercent: number;
+  nextLabel: string | null;
+  nextDifficulty: 1 | 2 | 3 | 4 | 5;
+};
+
+function extractInlinePlayerIdsFromRows(
+  rows: Array<{ bodyAr: string | null; bodyEn: string | null }>
+): number[] {
+  const ids = new Set<number>();
+  const re = /data-player-id=["'](\d{1,6})["']/gi;
+  for (const r of rows) {
+    for (const src of [r.bodyAr, r.bodyEn]) {
+      if (!src) continue;
+      for (const m of src.matchAll(re)) {
+        const parsed = Number.parseInt(m[1] ?? "", 10);
+        if (Number.isInteger(parsed) && parsed > 0) ids.add(parsed);
+      }
+    }
+  }
+  return [...ids];
+}
+
+async function loadInlinePlayerHydrationMap(
+  playerIds: number[]
+): Promise<Map<number, InlinePlayerHydrationData>> {
+  const map = new Map<number, InlinePlayerHydrationData>();
+  if (playerIds.length === 0) return map;
+
+  const [players, teams, gameweeks] = await Promise.all([
+    prisma.player.findMany({
+      where: { id: { in: playerIds } },
+      select: {
+        id: true,
+        code: true,
+        webName: true,
+        positionId: true,
+        nowCost: true,
+        totalPoints: true,
+        selectedByPercent: true,
+        teamId: true,
+        position: { select: { shortName: true } },
+        team: { select: { code: true, shortName: true } },
+      },
+    }),
+    prisma.team.findMany({ select: { id: true, shortName: true } }),
+    prisma.gameweek.findMany({
+      orderBy: { id: "asc" },
+      select: { id: true, isCurrent: true, isNext: true, finished: true },
+    }),
+  ]);
+
+  const nextGw =
+    gameweeks.find((g) => g.isNext) ??
+    gameweeks.find((g) => g.isCurrent && !g.finished) ??
+    gameweeks.find((g) => !g.finished) ??
+    null;
+
+  const nextFxByTeam = new Map<
+    number,
+    { label: string; difficulty: 1 | 2 | 3 | 4 | 5 }
+  >();
+  if (nextGw) {
+    const shortById = new Map(teams.map((t) => [t.id, t.shortName]));
+    const gwFixtures = await prisma.fixture.findMany({
+      where: { gameweekId: nextGw.id },
+      orderBy: { kickoffTime: "asc" },
+      select: {
+        homeTeamId: true,
+        awayTeamId: true,
+        teamHDifficulty: true,
+        teamADifficulty: true,
+      },
+    });
+    for (const fx of gwFixtures) {
+      const h = shortById.get(fx.homeTeamId) ?? "";
+      const a = shortById.get(fx.awayTeamId) ?? "";
+      if (!nextFxByTeam.has(fx.homeTeamId) && a) {
+        nextFxByTeam.set(fx.homeTeamId, {
+          label: `${a} (H)`,
+          difficulty: clampFdr(fx.teamHDifficulty),
+        });
+      }
+      if (!nextFxByTeam.has(fx.awayTeamId) && h) {
+        nextFxByTeam.set(fx.awayTeamId, {
+          label: `${h} (A)`,
+          difficulty: clampFdr(fx.teamADifficulty),
+        });
+      }
+    }
+  }
+
+  for (const p of players) {
+    const fx = nextFxByTeam.get(p.teamId);
+    const rawOwn =
+      p.selectedByPercent !== null && p.selectedByPercent !== undefined
+        ? Number(p.selectedByPercent)
+        : 0;
+    map.set(p.id, {
+      id: p.id,
+      code: p.code,
+      webName: p.webName,
+      teamCode: p.team.code,
+      teamShort: p.team.shortName,
+      positionShort: mapPositionShort(p.positionId, p.position.shortName),
+      nowCost: p.nowCost,
+      totalPoints: p.totalPoints,
+      selectedByPercent: Number.isFinite(rawOwn) ? rawOwn : 0,
+      nextLabel: fx?.label ?? null,
+      nextDifficulty: fx?.difficulty ?? 3,
+    });
+  }
+
+  return map;
+}
+
+export function renderHydratedPlayerCardsInHtml(
+  sanitizedHtml: string | null,
+  locale: Locale,
+  playerMap: Map<number, InlinePlayerHydrationData>
+): string | null {
+  if (!sanitizedHtml) return null;
+  if (!/data-player-card=["']true["']/i.test(sanitizedHtml)) {
+    return sanitizedHtml;
+  }
+
+  const newsCopy = getDictionary(locale).news;
+  const dir = locale === "ar" ? "rtl" : "ltr";
+
+  return sanitizedHtml.replace(
+    /<div\b[^>]*\bdata-player-card=["']true["'][^>]*>[\s\S]*?<\/div>/gi,
+    (block) => {
+      const idMatch = block.match(/\bdata-player-id=["'](\d{1,6})["']/i);
+      const pid = idMatch ? Number.parseInt(idMatch[1] ?? "", 10) : 0;
+      const p = playerMap.get(pid);
+      if (!p) return "";
+
+      const portraitSrc = getPlayerImage(p.code, 110) ?? "";
+      const crestSrc = getTeamBadge(p.teamCode) ?? "";
+      const href = `${localePath(locale, "/players")}?player=${p.id}`;
+      const priceStr = format(newsCopy.playerStripPrice, {
+        price: (p.nowCost / 10).toFixed(1),
+      });
+      const ownStr = format(newsCopy.playerStripOwn, {
+        own: p.selectedByPercent.toFixed(1),
+      });
+      const ptsStr = format(newsCopy.inlinePlayerPtsLabel, {
+        pts: p.totalPoints,
+      });
+
+      const nextHtml = p.nextLabel
+        ? `<span data-inline-fdr="${p.nextDifficulty}" dir="ltr">${escapeAttr(p.nextLabel)}</span>`
+        : "";
+
+      return `<a href="${escapeAttr(href)}" dir="${dir}" data-inline-player-banner="true"><span data-ipb-avatar="true">${portraitSrc ? `<img src="${escapeAttr(portraitSrc)}" alt="${escapeAttr(p.webName)}" loading="lazy" decoding="async" />` : ""}${crestSrc ? `<span data-ipb-crest="true"><img src="${escapeAttr(crestSrc)}" alt="${escapeAttr(p.teamShort)}" loading="lazy" decoding="async" /></span>` : ""}</span><span data-ipb-info="true"><span data-ipb-top="true"><strong dir="ltr">${escapeAttr(p.webName)}</strong><span data-ipb-pos="${p.positionShort}" dir="ltr">${p.teamShort} · ${p.positionShort}</span></span><span data-ipb-stats="true"><span data-ipb-price="true" dir="ltr">${escapeAttr(priceStr)}</span><span>·</span><span>${escapeAttr(ownStr)}</span><span>·</span><span>${escapeAttr(ptsStr)}</span></span></span>${nextHtml}</a>`;
+    }
+  );
+}
+
+export async function hydrateEditorialHtmlPair(
+  rawAr: string | null,
+  rawEn: string | null
+): Promise<{ safeBodyAr: string; safeBodyEn: string }> {
+  const cleanAr = sanitizeEditorialHtml(rawAr);
+  const cleanEn = sanitizeEditorialHtml(rawEn);
+  const ids = extractInlinePlayerIdsFromRows([{ bodyAr: cleanAr, bodyEn: cleanEn }]);
+  if (ids.length === 0) {
+    return { safeBodyAr: cleanAr ?? "", safeBodyEn: cleanEn ?? "" };
+  }
+  const playerMap = await loadInlinePlayerHydrationMap(ids);
+  return {
+    safeBodyAr: renderHydratedPlayerCardsInHtml(cleanAr, "ar", playerMap) ?? "",
+    safeBodyEn: renderHydratedPlayerCardsInHtml(cleanEn, "en", playerMap) ?? "",
+  };
+}
+
 type NextTeamFixtureMeta = {
   opponentShort: string;
   venue: "H" | "A";
@@ -187,7 +381,8 @@ async function loadNextFixtureByTeamForArticles(
 function mapArticleCard(
   row: RawArticleWithRelations,
   reactionsMap: Map<string, { total: number; counts: ReactionCountsMap }>,
-  nextFxMap: Map<number, NextTeamFixtureMeta>
+  nextFxMap: Map<number, NextTeamFixtureMeta>,
+  inlinePlayersMap?: Map<number, InlinePlayerHydrationData>
 ): EditorialCardItem {
   const hasAr = Boolean(
     row.titleAr?.trim() ||
@@ -230,8 +425,16 @@ function mapArticleCard(
 
   const showFullInFeed =
     row.kind === "QUICK_POST" || Boolean(row.showFullInFeed);
-  const inlineBodyAr = showFullInFeed ? sanitizeEditorialHtml(row.bodyAr) : null;
-  const inlineBodyEn = showFullInFeed ? sanitizeEditorialHtml(row.bodyEn) : null;
+  const rawCleanAr = showFullInFeed ? sanitizeEditorialHtml(row.bodyAr) : null;
+  const rawCleanEn = showFullInFeed ? sanitizeEditorialHtml(row.bodyEn) : null;
+  const inlineBodyAr =
+    rawCleanAr && inlinePlayersMap
+      ? renderHydratedPlayerCardsInHtml(rawCleanAr, "ar", inlinePlayersMap)
+      : rawCleanAr;
+  const inlineBodyEn =
+    rawCleanEn && inlinePlayersMap
+      ? renderHydratedPlayerCardsInHtml(rawCleanEn, "en", inlinePlayersMap)
+      : rawCleanEn;
 
   const teaserAr = buildAutoExcerpt(row.excerptAr, row.bodyAr, 190);
   const teaserEn = buildAutoExcerpt(row.excerptEn, row.bodyEn, 190);
@@ -362,16 +565,20 @@ export async function queryPublicEditorialFeed(): Promise<EditorialCardItem[]> {
     select: ARTICLE_SELECT,
   });
 
-  const [reactionsMap, nextFxMap] = await Promise.all([
+  const inlineIds = extractInlinePlayerIdsFromRows(rows);
+  const [reactionsMap, nextFxMap, inlinePlayersMap] = await Promise.all([
     loadReactionCountsForArticles(rows.map((r) => r.id)),
     loadNextFixtureByTeamForArticles(rows),
+    loadInlinePlayerHydrationMap(inlineIds),
   ]);
-  return rows.map((row) => mapArticleCard(row, reactionsMap, nextFxMap));
+  return rows.map((row) =>
+    mapArticleCard(row, reactionsMap, nextFxMap, inlinePlayersMap)
+  );
 }
 
 export const getPublicEditorialFeed = cachedRead(
   queryPublicEditorialFeed,
-  ["editorial-doctor-content-v7"],
+  ["editorial-doctor-content-v8"],
   { revalidate: 60, tags: [TAGS.content] }
 );
 
@@ -392,16 +599,20 @@ export async function queryPublicPressConferencesFeed(): Promise<
     select: ARTICLE_SELECT,
   });
 
-  const [reactionsMap, nextFxMap] = await Promise.all([
+  const inlineIds = extractInlinePlayerIdsFromRows(rows);
+  const [reactionsMap, nextFxMap, inlinePlayersMap] = await Promise.all([
     loadReactionCountsForArticles(rows.map((r) => r.id)),
     loadNextFixtureByTeamForArticles(rows),
+    loadInlinePlayerHydrationMap(inlineIds),
   ]);
-  return rows.map((row) => mapArticleCard(row, reactionsMap, nextFxMap));
+  return rows.map((row) =>
+    mapArticleCard(row, reactionsMap, nextFxMap, inlinePlayersMap)
+  );
 }
 
 export const getPublicPressConferencesFeed = cachedRead(
   queryPublicPressConferencesFeed,
-  ["editorial-press-conferences-v4"],
+  ["editorial-press-conferences-v5"],
   { revalidate: 60, tags: [TAGS.content] }
 );
 

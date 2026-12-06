@@ -55,11 +55,11 @@ export function splitQuickPostTextAndMedia(
   const safe = html?.trim() ?? "";
   const mediaSnippets: string[] = [];
 
-  // 1. Extract 2-up image / pitch pairs first so their inner <img> tags stay paired
+  // 1. Extract 2-up image/pitch pairs and inline player banners first so inner <img> tags stay intact
   let remaining = safe.replace(
-    /<div\b[^>]*\bdata-image-pair=["']true["'][^>]*>[\s\S]*?<\/div>/gi,
-    (pairBlock) => {
-      mediaSnippets.push(pairBlock);
+    /<div\b[^>]*\bdata-image-pair=["']true["'][^>]*>[\s\S]*?<\/div>|<div\b[^>]*\bdata-player-card=["']true["'][^>]*>[\s\S]*?<\/div>|<a\b[^>]*\bdata-inline-player-banner=["']true["'][^>]*>[\s\S]*?<\/a>/gi,
+    (richBlock) => {
+      mediaSnippets.push(richBlock);
       return "";
     }
   );
@@ -110,4 +110,29 @@ export function splitQuickPostTextAndMedia(
     mediaHtml: mediaSnippets.join(""),
     isExpandableText,
   };
+}
+
+/**
+ * Extracts all embedded media blocks (single images, pitches, 2-up image/pitch pairs,
+ * and inline FPL player cards) in exact document order with editable paragraphs
+ * between them so an Admin can write fresh English prose without re-inserting media.
+ */
+export function extractMediaStructureFromHtml(
+  html: string | null | undefined
+): string {
+  const safe = html?.trim() ?? "";
+  if (!safe) return "";
+
+  const blocks: string[] = [];
+  const blockPattern =
+    /<div\b[^>]*\bdata-image-pair=["']true["'][^>]*>[\s\S]*?<\/div>|<div\b[^>]*\bdata-player-card=["']true["'][^>]*>[\s\S]*?<\/div>|<img\b[^>]*\/?>/gi;
+
+  for (const match of safe.matchAll(blockPattern)) {
+    if (match[0]) {
+      blocks.push(match[0]);
+    }
+  }
+
+  if (blocks.length === 0) return "";
+  return `<p></p>${blocks.map((b) => `${b}<p></p>`).join("")}`;
 }

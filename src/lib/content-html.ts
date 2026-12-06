@@ -80,7 +80,7 @@ export function sanitizeEditorialHtml(
       ul: ["dir"],
       ol: ["dir"],
       li: ["dir"],
-      div: ["dir", "data-callout", "data-image-pair"],
+      div: ["dir", "data-callout", "data-image-pair", "data-player-card", "data-player-id"],
       span: ["dir"],
     },
     allowedSchemes: ["http", "https", "mailto"],
@@ -154,7 +154,8 @@ export function sanitizeEditorialHtml(
   if (!cleaned) return null;
   const plainCheck = extractPlainTextFromHtml(cleaned);
   const hasImage = /<img\b/i.test(cleaned);
-  if (!plainCheck && !hasImage) return null;
+  const hasPlayerCard = /data-player-card=["']true["']/i.test(cleaned);
+  if (!plainCheck && !hasImage && !hasPlayerCard) return null;
   return cleaned;
 }
 
@@ -168,7 +169,10 @@ export function extractFirstImageMetaFromHtml(
   html: string | null | undefined
 ): { url: string; isPitchSnapshot: boolean } | null {
   if (!html) return null;
-  const cleaned = normalizeSocialPastedHtml(html);
+  const cleaned = normalizeSocialPastedHtml(html).replace(
+    /<div\b[^>]*\bdata-player-card=["']true["'][^>]*>[\s\S]*?<\/div>/gi,
+    ""
+  );
   const tagMatch = cleaned.match(/<img\b[^>]*>/i);
   if (!tagMatch) return null;
   const imgTag = tagMatch[0];
@@ -215,7 +219,8 @@ export function classifyShortEditorialPost(
   const cleaned = normalizeSocialPastedHtml(bodyHtml);
   if (
     /<(h2|h3|h4|blockquote|ul|ol|hr)\b/i.test(cleaned) ||
-    /data-image-pair=["']true["']/i.test(cleaned)
+    /data-image-pair=["']true["']/i.test(cleaned) ||
+    /data-player-card=["']true["']/i.test(cleaned)
   ) {
     return { isShortPost: false, shortText: null };
   }

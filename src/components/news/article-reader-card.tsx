@@ -245,15 +245,15 @@ export function ArticleReaderCard({
                 </h1>
               ) : null}
 
-              {/* Structured Single-Surface Metadata Bar (Balanced, Zero Ragged Orphans) */}
+              {/* Structured Single-Row Metadata Bar (Club · GW · Date/Time · Reading Time) */}
               <div
                 dir={bodyDir}
-                className="mt-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-xs text-slate-600 shadow-2xs"
+                className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 py-2 text-chip-gw text-slate-600 shadow-2xs sm:gap-x-2.5 sm:px-3 sm:text-xs"
               >
                 {isLeakPost && post.credibility ? (
                   <span
                     className={cn(
-                      "inline-flex items-center rounded-md px-2 py-0.5 text-micro font-bold whitespace-nowrap",
+                      "inline-flex items-center rounded-md px-1.5 py-0.5 text-micro font-bold whitespace-nowrap",
                       CREDIBILITY_STYLE[post.credibility]
                     )}
                   >
@@ -262,7 +262,7 @@ export function ArticleReaderCard({
                 ) : null}
 
                 {post.team ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-0.5 ps-1.5 pe-2.5 text-micro font-bold whitespace-nowrap text-navy">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 py-0.5 ps-1.5 pe-2 text-micro font-bold whitespace-nowrap text-navy">
                     <TeamBadge
                       code={post.team.code}
                       shortName={post.team.shortName}
@@ -273,7 +273,7 @@ export function ArticleReaderCard({
                 ) : null}
 
                 {post.gameweekId ? (
-                  <span className="inline-flex items-center rounded-md bg-pitch-soft px-2 py-0.5 text-micro font-extrabold whitespace-nowrap text-pitch-strong">
+                  <span className="inline-flex items-center rounded-md bg-pitch-soft px-1.5 py-0.5 text-micro font-extrabold whitespace-nowrap text-pitch-strong">
                     {format(postCopy.gwBadge, { gw: post.gameweekId })}
                   </span>
                 ) : null}
@@ -289,11 +289,11 @@ export function ArticleReaderCard({
 
                 <span
                   aria-hidden="true"
-                  className="h-3.5 w-px shrink-0 bg-slate-200"
+                  className="h-3 w-px shrink-0 bg-slate-200"
                 />
 
                 <span className="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-navy">
-                  <Clock aria-hidden="true" className="size-3.5 text-action" />
+                  <Clock aria-hidden="true" className="size-3 text-action" />
                   <span>
                     {format(postCopy.readingTime, {
                       mins: post.readingMinutes,

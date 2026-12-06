@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
+  Copy,
   ExternalLink,
+  Eye,
   Flame,
   Pencil,
   Pin,
@@ -13,6 +15,7 @@ import {
   Save,
   Search,
   Send,
+  Sparkles,
   Trash2,
   X,
   Zap,
@@ -22,6 +25,7 @@ import {
   pushEditorialTelegramAction,
   saveEditorialPostAction,
 } from "@/actions/admin-content";
+import { PostPreviewDialog } from "@/components/admin/post-preview-dialog";
 import { RichEditorialEditor } from "@/components/admin/rich-editorial-editor";
 import { LocalTime } from "@/components/local-time";
 import { PlayerImage } from "@/components/player-image";
@@ -41,6 +45,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { localePath } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type { EditorialDetailItem } from "@/lib/content-types";
+import { extractMediaStructureFromHtml } from "@/lib/editorial-split";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { AdminEditorBootstrap } from "@/server/services/content";
@@ -91,6 +96,12 @@ export function QuickPostsStudio({
     initialEditTarget?.titleEn ?? ""
   );
   const [bodyEn, setBodyEn] = useState<string>(initialEditTarget?.bodyEn ?? "");
+  const [enInitialHtml, setEnInitialHtml] = useState<string>(
+    initialEditTarget?.bodyEn ?? ""
+  );
+  const [enSyncTick, setEnSyncTick] = useState<number>(0);
+  const [isTranslating, setIsTranslating] = useState<boolean>(false);
+  const [previewOpen, setPreviewOpen] = useState<boolean>(false);
   const [teamId, setTeamId] = useState<number | null>(
     initialEditTarget?.team?.id ?? null
   );
@@ -113,6 +124,7 @@ export function QuickPostsStudio({
     setBodyAr(initialEditTarget.bodyAr ?? "");
     setTitleEn(initialEditTarget.titleEn ?? "");
     setBodyEn(initialEditTarget.bodyEn ?? "");
+    setEnInitialHtml(initialEditTarget.bodyEn ?? "");
     setTeamId(initialEditTarget.team?.id ?? null);
     setTaggedPlayerIds(initialEditTarget.taggedPlayers.map((p) => p.id));
     setIsPinned(initialEditTarget.isPinned);
@@ -126,6 +138,7 @@ export function QuickPostsStudio({
     setBodyAr("");
     setTitleEn("");
     setBodyEn("");
+    setEnInitialHtml("");
     setTeamId(null);
     setTaggedPlayerIds([]);
     setPlayerSearch("");
@@ -141,6 +154,7 @@ export function QuickPostsStudio({
     setBodyAr(item.bodyAr ?? "");
     setTitleEn(item.titleEn ?? "");
     setBodyEn(item.bodyEn ?? "");
+    setEnInitialHtml(item.bodyEn ?? "");
     setTeamId(item.team?.id ?? null);
     setTaggedPlayerIds(item.taggedPlayers.map((p) => p.id));
     setPlayerSearch("");
@@ -184,9 +198,74 @@ export function QuickPostsStudio({
     [bootstrap.clubs, teamId]
   );
 
-  const hasArReady = Boolean(titleAr.trim() || bodyAr.trim());
-  const hasEnReady = Boolean(titleEn.trim() || bodyEn.trim());
+  const hasArReady = Boolean(
+    titleAr.trim() || bodyAr.replace(/<[^>]+>/g, "").trim() || /<img\b/i.test(bodyAr)
+  );
+  const hasEnReady = Boolean(
+    titleEn.trim() || bodyEn.replace(/<[^>]+>/g, "").trim() || /<img\b/i.test(bodyEn)
+  );
   const isEditingPublished = editingPost?.status === "PUBLISHED";
+  const isArTab = activeLangTab === "ar";
+  const isEnTab = activeLangTab === "en";
+  const arStatusLabel = hasArReady
+    ? editorCopy.langReadyDot
+    : editorCopy.langEmptyDot;
+  const enStatusLabel = hasEnReady
+    ? editorCopy.langReadyDot
+    : editorCopy.langEmptyDot;
+
+  const handleAutoTranslateToEnglish = async () => {
+    const plainCheck = bodyAr.replace(/<[^>]+>/g, "").trim();
+    const hasMedia = /<img\b|data-player-card=/i.test(bodyAr);
+    if (!titleAr.trim() && !plainCheck && !hasMedia) {
+      toastError("qp-translate-empty", editorCopy.autoTranslateEmptyError);
+      return;
+    }
+
+    setIsTranslating(true);
+    try {
+      const res = await fetch("/api/admin/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ titleAr, bodyAr }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        titleEn?: string;
+        bodyEn?: string;
+      };
+      if (!res.ok || !json.ok) {
+        toastError("qp-translate-failed", editorCopy.autoTranslateFailedError);
+        return;
+      }
+      const nextTitle = json.titleEn ?? "";
+      const nextBody = json.bodyEn ?? "";
+      setTitleEn(nextTitle);
+      setBodyEn(nextBody);
+      setEnInitialHtml(nextBody);
+      setEnSyncTick((t) => t + 1);
+      setActiveLangTab("en");
+      toastSuccess("qp-translate-done", editorCopy.autoTranslateDoneToast);
+    } catch {
+      toastError("qp-translate-failed", editorCopy.autoTranslateFailedError);
+    } finally {
+      setIsTranslating(false);
+    }
+  };
+
+  const handleCopyMediaOnlyToEnglish = () => {
+    const mediaHtml = extractMediaStructureFromHtml(bodyAr);
+    if (!mediaHtml) {
+      toastError("qp-copy-media-empty", editorCopy.autoTranslateEmptyError);
+      return;
+    }
+    const merged = bodyEn.trim() ? `${bodyEn}${mediaHtml}` : mediaHtml;
+    setBodyEn(merged);
+    setEnInitialHtml(merged);
+    setEnSyncTick((t) => t + 1);
+    setActiveLangTab("en");
+    toastSuccess("qp-copy-media-done", editorCopy.copyMediaDoneToast);
+  };
 
   const handleSubmit = (intent: "draft" | "publish") => {
     startSave(async () => {
@@ -285,68 +364,129 @@ export function QuickPostsStudio({
             {editingPost ? copy.editingHeading : copy.composerHeading}
           </h2>
 
-          {editingPost ? (
+          <div className="flex items-center gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={resetComposer}
-              className="gap-1.5 rounded-xl text-xs font-bold"
+              onClick={() => setPreviewOpen(true)}
+              className="gap-1.5 rounded-xl text-xs font-extrabold text-navy"
             >
-              <RotateCcw aria-hidden="true" className="size-3.5" />
-              <span>{copy.cancelEdit}</span>
+              <Eye aria-hidden="true" className="size-3.5 text-action" />
+              <span>{editorCopy.previewAction}</span>
             </Button>
-          ) : null}
+
+            {editingPost ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={resetComposer}
+                className="gap-1.5 rounded-xl text-xs font-bold"
+              >
+                <RotateCcw aria-hidden="true" className="size-3.5" />
+                <span>{copy.cancelEdit}</span>
+              </Button>
+            ) : null}
+          </div>
         </div>
 
-        {/* Language Switcher Tabs */}
-        <div className="fdr-segmented-track flex rounded-xl p-1">
+        {/* Distinct Separated Language Cards */}
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={() => setActiveLangTab("ar")}
             className={cn(
-              "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg py-2 text-xs font-extrabold transition-all",
-              activeLangTab === "ar"
-                ? "fdr-pill-active"
-                : "text-slate-700 hover:text-navy"
+              "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 px-2.5 py-2.5 text-center transition-all sm:flex-row sm:justify-between sm:px-4",
+              isArTab
+                ? "border-navy bg-navy text-white shadow-sm"
+                : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-white"
             )}
           >
-            <span>{editorCopy.langTabAr}</span>
+            <span className="text-xs font-extrabold sm:text-sm">
+              {editorCopy.langTabAr}
+            </span>
             <span
               className={cn(
-                "size-2 rounded-full",
-                hasArReady ? "bg-pitch" : "bg-slate-300"
+                "rounded-full px-2 py-0.5 text-micro font-extrabold",
+                hasArReady
+                  ? isArTab
+                    ? "bg-pitch text-navy-deep"
+                    : "bg-pitch-soft text-pitch-strong"
+                  : isArTab
+                    ? "bg-white/15 text-white/75"
+                    : "bg-slate-200/80 text-slate-500"
               )}
-            />
+            >
+              {arStatusLabel}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveLangTab("en")}
             className={cn(
-              "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg py-2 text-xs font-extrabold transition-all",
-              activeLangTab === "en"
-                ? "fdr-pill-active"
-                : "text-slate-700 hover:text-navy"
+              "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 px-2.5 py-2.5 text-center transition-all sm:flex-row sm:justify-between sm:px-4",
+              isEnTab
+                ? "border-navy bg-navy text-white shadow-sm"
+                : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-white"
             )}
           >
-            <span>{editorCopy.langTabEn}</span>
+            <span className="text-xs font-extrabold sm:text-sm">
+              {editorCopy.langTabEn}
+            </span>
             <span
               className={cn(
-                "size-2 rounded-full",
-                hasEnReady ? "bg-pitch" : "bg-slate-300"
+                "rounded-full px-2 py-0.5 text-micro font-extrabold",
+                hasEnReady
+                  ? isEnTab
+                    ? "bg-pitch text-navy-deep"
+                    : "bg-pitch-soft text-pitch-strong"
+                  : isEnTab
+                    ? "bg-white/15 text-white/75"
+                    : "bg-slate-200/80 text-slate-500"
               )}
-            />
+            >
+              {enStatusLabel}
+            </span>
+          </button>
+        </div>
+
+        {/* 1-Click Auto-Translate & Media Sync Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-pitch-strong/25 bg-pitch-soft/65 px-3 py-2">
+          <button
+            type="button"
+            disabled={isTranslating}
+            onClick={() => void handleAutoTranslateToEnglish()}
+            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-navy px-3 py-2 text-xs font-extrabold text-pitch shadow-xs transition-colors hover:bg-navy-light disabled:cursor-not-allowed disabled:opacity-60 sm:flex-initial"
+          >
+            {isTranslating ? (
+              <Spinner className="size-3.5" />
+            ) : (
+              <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
+            )}
+            <span>
+              {isTranslating
+                ? editorCopy.autoTranslating
+                : editorCopy.autoTranslateAction}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isTranslating}
+            onClick={handleCopyMediaOnlyToEnglish}
+            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-chip-gw font-extrabold text-navy transition-colors hover:bg-slate-100 sm:text-xs"
+          >
+            <Copy aria-hidden="true" className="size-3.5 shrink-0 text-action" />
+            <span>{editorCopy.copyMediaOnlyAction}</span>
           </button>
         </div>
 
         {/* Arabic Composer */}
         <div
           dir="rtl"
-          className={cn(
-            "space-y-3.5",
-            activeLangTab === "ar" ? "block" : "hidden"
-          )}
+          className={cn("space-y-3.5", isArTab ? "block" : "hidden")}
         >
           <div>
             <Label className="text-xs font-bold text-slate-700">
@@ -375,10 +515,7 @@ export function QuickPostsStudio({
         {/* Optional English Composer */}
         <div
           dir="ltr"
-          className={cn(
-            "space-y-3.5",
-            activeLangTab === "en" ? "block" : "hidden"
-          )}
+          className={cn("space-y-3.5", isEnTab ? "block" : "hidden")}
         >
           <div>
             <Label className="text-xs font-bold text-slate-700">
@@ -393,10 +530,10 @@ export function QuickPostsStudio({
           </div>
 
           <RichEditorialEditor
-            key={`${editorSessionKey}-en`}
+            key={`${editorSessionKey}-en-${enSyncTick}`}
             locale="ar"
             contentDir="ltr"
-            initialHtml={editingPost?.bodyEn ?? ""}
+            initialHtml={enInitialHtml}
             placeholder={copy.bodyPlaceholderEn}
             defaultGameweekId={bootstrap.defaultGameweekId}
             players={bootstrap.players}
@@ -746,6 +883,22 @@ export function QuickPostsStudio({
           </div>
         )}
       </div>
+
+      <PostPreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        kind="QUICK_POST"
+        showFullInFeed={true}
+        gameweekId={null}
+        team={selectedClub}
+        coverImageUrl={editingPost?.coverImageUrl ?? null}
+        titleAr={titleAr}
+        bodyAr={bodyAr}
+        titleEn={titleEn}
+        bodyEn={bodyEn}
+        players={bootstrap.players}
+        taggedPlayerIds={taggedPlayerIds}
+      />
 
       <Dialog
         open={Boolean(deleteTarget)}

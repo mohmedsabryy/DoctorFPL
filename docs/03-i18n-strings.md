@@ -1688,6 +1688,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `news.linkCopiedToast` | Article link copied! | تم نسخ الرابط! |
 | `news.editInAdmin` | Edit in Admin | تعديل البوست |
 | `news.taggedPlayersHeading` | Mentioned FPL Assets | لاعبو الفانتازي المذكورون |
+| `news.inlinePlayerNextLabel` | Next: | القادم: |
+| `news.inlinePlayerPtsLabel` | {pts} pts | {pts} ن |
 | `news.playerPriceMeta` | {team} · {pos} · £{price}m | {team} · {pos} · £{price}m |
 | `news.playerStripPrice` | £{price}m | £{price}m |
 | `news.playerStripOwn` | {own}% own | ملكية {own}% |
@@ -1806,9 +1808,10 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.metaTitle` | Admin Studio — DoctorFPL | لوحة التحكم — DoctorFPL |
 | `admin.brandBadge` | ADMIN STUDIO | لوحة التحكم |
 | `admin.viewLiveSite` | Live Site | تصفح الموقع |
-| `admin.navPosts` | Articles & News | المقالات والأخبار |
+| `admin.navPosts` | Doctor Content | محتوى الدكتور |
 | `admin.navQuickPosts` | Quick Post | بوست سريع |
-| `admin.navNewPost` | Write New Article | كتابة مقال جديد |
+| `admin.navNewPost` | New Post / Article | نشر محتوى جديد |
+| `admin.navPressSoon` | Press Conferences | المؤتمرات الصحفية |
 | `admin.navExpertsSoon` | Experts Lineups | تشكيلات الخبراء |
 | `admin.navCelebsSoon` | Celebrities League | دوري المشاهير |
 | `admin.navLineupsSoon` | Predicted Lineups | التشكيلات المتوقعة |
@@ -1867,14 +1870,30 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 
 | Key | English | العربية |
 |---|---|---|
-| `admin.editor.createTitle` | Create New Post | كتابة منشور جديد |
-| `admin.editor.editTitle` | Edit Post | تعديل المنشور |
+| `admin.editor.createTitle` | Publish New Content | نشر محتوى جديد |
+| `admin.editor.editTitle` | Edit Content | تعديل المحتوى |
 | `admin.editor.backToList` | All Posts | كل المنشورات |
+| `admin.editor.modeArticle` | Article | مقال |
+| `admin.editor.modeQuickPost` | Quick Post | بوست سريع |
+| `admin.editor.previewAction` | Preview | معاينة |
+| `admin.editor.previewModalTitle` | Live Preview | معاينة قبل النشر |
+| `admin.editor.previewTabCard` | Feed Card | شكل الكارت في الصفحة |
+| `admin.editor.previewTabReader` | Article Reader | شكل المقال من الداخل |
+| `admin.editor.autoSaveFoundText` | An unsaved local draft was found on this device. | توجد مسودة محفوظة تلقائياً على جهازك لم تُنشر بعد. |
+| `admin.editor.autoSaveRestore` | Restore Draft | استعادة الكتابة |
+| `admin.editor.autoSaveDiscard` | Discard | تجاهل |
+| `admin.editor.autoTranslateAction` | Auto-Translate & Sync English | ترجمة وتجهيز الإنجليزية تلقائياً |
+| `admin.editor.autoTranslating` | Translating & syncing media… | جارٍ الترجمة ونقل الصور والتنسيق… |
+| `admin.editor.autoTranslateDoneToast` | English version generated with all images and layout preserved! | تم تجهيز النسخة الإنجليزية بالكامل بنفس الصور والتنسيق! |
+| `admin.editor.autoTranslateEmptyError` | Write the Arabic headline or body first before translating. | اكتب العنوان أو المحتوى العربي أولاً لتوليد النسخة الإنجليزية. |
+| `admin.editor.autoTranslateFailedError` | Couldn't auto-translate right now. Please try again. | تعذرت الترجمة التلقائية حالياً، حاول مرة أخرى. |
+| `admin.editor.copyMediaOnlyAction` | Copy Images & Layout Only | نسخ الصور والتنسيق فقط |
+| `admin.editor.copyMediaDoneToast` | Copied images and pitches into the English tab! | تم نسخ الصور والملاعب إلى تبويب الإنجليزية! |
 | `admin.editor.kindLabel` | Content Type | نوع المحتوى |
-| `admin.editor.clubLabel` | Premier League Club (Optional) | النادي (اختياري — للمؤتمرات الصحفية وأخبار الأندية) |
-| `admin.editor.clubNone` | General / All Clubs | عام / بدون نادٍ محدد |
+| `admin.editor.clubLabel` | Club (Optional) | النادي (اختياري) |
+| `admin.editor.clubNone` | No Club | بدون نادٍ |
 | `admin.editor.gwLabel` | Gameweek (Optional) | الجولة (اختياري) |
-| `admin.editor.gwNone` | General / No GW | عام / بدون جولة محددة |
+| `admin.editor.gwNone` | No GW | بدون جولة |
 | `admin.editor.gwOption` | Gameweek {gw} | الجولة {gw} |
 | `admin.editor.credibilityLabel` | Leak Credibility | درجة موثوقية التسريب |
 | `admin.editor.pinnedLabel` | Pin to top of News Hub | تثبيت المنشور في أعلى مركز الأخبار |
@@ -1892,12 +1911,13 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.editor.cropZoomLabel` | Zoom | التكبير |
 | `admin.editor.cropApply` | Save Crop | اعتماد وحفظ القص |
 | `admin.editor.uploadingImage` | Uploading image… | جارٍ رفع الصورة… |
-| `admin.editor.langTabAr` | Arabic Content (العربية) | المحتوى العربي (الأساسي) |
-| `admin.editor.langTabEn` | English Content (Optional) | النسخة الإنجليزية (اختياري) |
+| `admin.editor.langTabAr` | العربية (Primary) | العربية (الأساسي) |
+| `admin.editor.langTabEn` | English (Optional) | English (اختياري) |
 | `admin.editor.langReadyDot` | Ready | مكتمل |
 | `admin.editor.langEmptyDot` | Empty | فارغ |
-| `admin.editor.titleArLabel` | Arabic Headline (Optional for short quick posts) | عنوان المنشور بالعربية (اختياري للبوستات القصيرة السريعة) |
-| `admin.editor.titleArPlaceholder` | اكتب عنوان المقال أو التسريب بالعربية… | اكتب عنوان المقال أو التسريب أو المؤتمر الصحفي… |
+| `admin.editor.titleArLabel` | Arabic Headline | عنوان المقال بالعربية |
+| `admin.editor.titleArQuickLabel` | One-line lead (Optional for Quick Post) | عنوان سطر واحد (اختياري للبوست السريع) |
+| `admin.editor.titleArPlaceholder` | اكتب عنوان المقال… | اكتب عنوان المقال… |
 | `admin.editor.excerptArLabel` | Arabic Short Summary (Optional — auto-extracted if empty) | ملخص قصير للكارت (اختياري — يُستخرج تلقائيًا إن تركته فارغًا) |
 | `admin.editor.excerptArPlaceholder` | ملخص سريع من سطر أو سطرين يظهر في كارت الخبر… | سطر أو سطران يظهران تحت العنوان في صفحة الأخبار… |
 | `admin.editor.bodyArPlaceholder` | ابدأ الكتابة هنا… يمكنك لصق الصور مباشرة أو إدراج تشكيلة على ملعبنا كصورة ثابتة من الشريط العلوي. | ابدأ الكتابة هنا… يمكنك لصق الصور مباشرة بـ Ctrl+V في أي مكان، أو الضغط على زر (إدراج ملعب كصورة) لوضع تشكيلة ثابتة بهوية الموقع. |
@@ -1932,16 +1952,18 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 
 | Key | English | العربية |
 |---|---|---|
-| `admin.pitchModal.title` | Insert Static DoctorFPL Pitch Image | إدراج تشكيلة على ملعب DoctorFPL كصورة ثابتة |
-| `admin.pitchModal.subtitle` | Pick 11 starters (or full 15-man squad with bench), choose captaincy and card info, and embed it into your post as a crisp static image. | اختر 11 لاعبًا أساسيًا (أو 15 لاعبًا بالدكة) وحدد الكابتن والمعلومة المعروضة تحت اللاعب، ليتم توليدها كصورة عالية الدقة داخل المقال. |
-| `admin.pitchModal.modeXi` | Starting XI Only (11) | تشكيلة أساسية فقط (11) |
-| `admin.pitchModal.modeSquad` | Full Squad + Bench (15) | تشكيلة كاملة بالدكة (15) |
+| `admin.pitchModal.title` | Insert DoctorFPL Pitch Image | إدراج تشكيلة على ملعب DoctorFPL |
+| `admin.pitchModal.subtitle` | Tap any slot on the pitch to pick a player and set your Captain (C) & Vice (V). | اضغط على أي خانة في الملعب لاختيار اللاعب وتحديد الكابتن (C) والنائب (V). |
+| `admin.pitchModal.modeXi` | XI Only (11) | أساسي (11) |
+| `admin.pitchModal.modeSquad` | Full Squad (15) | بالدكة (15) |
 | `admin.pitchModal.formationLabel` | Formation | الخطة |
 | `admin.pitchModal.lensLabel` | Card Info | البيان أسفل اللاعب |
-| `admin.pitchModal.lensNames` | Names Only | الأسماء فقط |
-| `admin.pitchModal.lensFixtures` | Next Fixture | المباراة القادمة |
+| `admin.pitchModal.lensNames` | Names | الأسماء |
+| `admin.pitchModal.lensFixtures` | Fixture | المباراة |
 | `admin.pitchModal.lensPrices` | Prices | السعر |
-| `admin.pitchModal.lensPoints` | Total Points | إجمالي النقاط |
+| `admin.pitchModal.lensPoints` | Points | النقاط |
+| `admin.pitchModal.pickForSlotHeading` | Pick player for ({pos}) | اختر لاعب لخانة ({pos}) |
+| `admin.pitchModal.closePickerAction` | Close picker | إغلاق القائمة |
 | `admin.pitchModal.headlineLabel` | Pitch Header Title (Optional) | عنوان أعلى صورة الملعب (اختياري) |
 | `admin.pitchModal.headlinePlaceholder` | e.g. Scout Picks — Gameweek {gw} | مثال: تشكيلة الكشافة — الجولة {gw} |
 | `admin.pitchModal.searchPlayerPlaceholder` | Search player or club… | ابحث باسم اللاعب أو النادي… |
@@ -2037,4 +2059,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1935 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1963 keys, generated from `src/i18n/dictionaries/en.ts`._

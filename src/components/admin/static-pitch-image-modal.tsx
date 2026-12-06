@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { RotateCcw, Search, Sparkles, UploadCloud, X } from "lucide-react";
+import { Plus, RotateCcw, Search, Sparkles, UploadCloud, X } from "lucide-react";
 import { LION_CROWN_D, LION_HEX_BODY_D } from "@/components/brand-icons";
 import type { FixtureDifficulty } from "@/components/fdr/palette";
 import { PlayerImage } from "@/components/player-image";
@@ -993,6 +993,7 @@ export function StaticPitchImageModal({
   const [posFilter, setPosFilter] = useState<"ALL" | "GKP" | "DEF" | "MID" | "FWD">(
     "GKP"
   );
+  const [mobilePickerOpen, setMobilePickerOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
 
   const playerById = useMemo(
@@ -1044,6 +1045,8 @@ export function StaticPitchImageModal({
       setViceId(vice);
       setActiveSlotIdx(0);
       setPosFilter("GKP");
+      setSearch("");
+      setMobilePickerOpen(false);
       return;
     }
 
@@ -1057,6 +1060,8 @@ export function StaticPitchImageModal({
     setViceId(null);
     setActiveSlotIdx(0);
     setPosFilter("GKP");
+    setSearch("");
+    setMobilePickerOpen(false);
   }, [open, initialConfig, pairStep, playerById]);
 
   // Preserve matching players across formation / mode switches
@@ -1114,9 +1119,10 @@ export function StaticPitchImageModal({
     setActiveSlotIdx(idx);
     const spec = slotSpecs[idx];
     if (spec) setPosFilter(spec.positionShort);
+    setMobilePickerOpen(true);
   };
 
-  const handlePickPlayer = (player: PitchBuilderPlayerOption) => {
+  const handlePickPlayer = (player: PitchBuilderPlayerOption, closeMobileSheet = false) => {
     if (selectedIdsSet.has(player.id)) return;
 
     const currentSpec = slotSpecs[activeSlotIdx];
@@ -1154,6 +1160,10 @@ export function StaticPitchImageModal({
     if (jumpIdx !== -1) {
       setActiveSlotIdx(jumpIdx);
       setPosFilter(slotSpecs[jumpIdx]?.positionShort ?? "ALL");
+    }
+
+    if (closeMobileSheet) {
+      setMobilePickerOpen(false);
     }
   };
 
@@ -1305,143 +1315,307 @@ export function StaticPitchImageModal({
     { key: "MID", label: "MID" },
     { key: "FWD", label: "FWD" },
   ];
+  const lensItems: ReadonlyArray<{
+    key: PitchSnapshotDisplayLens;
+    label: string;
+  }> = [
+    { key: "fixtures", label: copy.lensFixtures },
+    { key: "prices", label: copy.lensPrices },
+    { key: "points", label: copy.lensPoints },
+    { key: "names", label: copy.lensNames },
+  ];
   const capShort = dict.home.pitch.captainShort;
   const viceShort = dict.home.pitch.viceShort;
+  const isXiMode = mode === "xi";
+  const isSquadMode = mode === "squad";
+  const isArabicUi = locale === "ar";
+  const pairBannerText =
+    pairStep === 1
+      ? copy.pairFirstStepHint
+      : pairStep === 2
+        ? copy.pairSecondStepHint
+        : null;
+  const activeSlotPos = slotSpecs[activeSlotIdx]?.positionShort ?? "ALL";
+  const mobilePickerHeading = format(copy.pickForSlotHeading, {
+    pos: activeSlotPos,
+  });
+  const incompleteHint = !isComplete
+    ? format(copy.needFullLineup, {
+        filled: filledCount,
+        total: totalSlots,
+      })
+    : "";
+  const submitButtonLabel = initialConfig
+    ? copy.updateButton
+    : pairStep === 1
+      ? copy.pairNextButton
+      : copy.insertButton;
+
+  const renderPlayerPoolPanel = (isMobileOverlay: boolean) => (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={copy.searchPlayerPlaceholder}
+          className="h-9.5 ps-9 text-xs sm:text-sm"
+        />
+      </div>
+
+      <div className="mt-2 grid grid-cols-5 gap-1">
+        {posFilterItems.map((item) => {
+          const isFilterActive = posFilter === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setPosFilter(item.key)}
+              className={cn(
+                "cursor-pointer rounded-lg py-1.5 text-chip-gw font-extrabold transition-colors",
+                isFilterActive
+                  ? "bg-navy text-pitch shadow-xs"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              )}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        className={cn(
+          "mt-2.5 flex-1 space-y-1.5 overflow-y-auto pe-1",
+          isMobileOverlay ? "max-h-none" : "max-h-96"
+        )}
+      >
+        {filteredPool.map((p) => {
+          const alreadyIn = selectedIdsSet.has(p.id);
+          const displayName =
+            isArabicUi && p.webNameAr ? p.webNameAr : p.webName;
+          const priceMeta = format(dict.news.playerPriceMeta, {
+            team: p.teamShort,
+            pos: p.positionShort,
+            price: (p.nowCost / 10).toFixed(1),
+          });
+          return (
+            <button
+              key={p.id}
+              type="button"
+              disabled={alreadyIn}
+              onClick={() => handlePickPlayer(p, isMobileOverlay)}
+              className={cn(
+                "flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-start transition-colors",
+                alreadyIn
+                  ? "cursor-not-allowed border-slate-100 bg-slate-50 opacity-45"
+                  : "border-slate-200/90 bg-white hover:border-action hover:bg-sky-soft/40 active:scale-99"
+              )}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <PlayerImage
+                  code={p.code}
+                  alt=""
+                  size={40}
+                  className="size-8.5 shrink-0 rounded-lg bg-slate-100 object-cover"
+                />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <TeamBadge
+                      code={p.teamCode}
+                      shortName={p.teamShort}
+                      className="size-4 shrink-0"
+                    />
+                    <p className="truncate text-xs font-extrabold text-navy">
+                      {displayName}
+                    </p>
+                  </div>
+                  <p
+                    dir="ltr"
+                    className="mt-0.5 text-micro font-semibold text-muted-foreground"
+                  >
+                    {priceMeta}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {p.nextOpponentLabel ? (
+                  <span
+                    dir="ltr"
+                    className="rounded-md bg-slate-100 px-1.5 py-0.5 text-micro font-bold text-slate-700"
+                  >
+                    {p.nextOpponentLabel}
+                  </span>
+                ) : null}
+                <span
+                  dir="ltr"
+                  className="rounded-md bg-navy/8 px-1.5 py-0.5 text-chip-gw font-extrabold tabular-nums text-navy"
+                >
+                  {p.totalPoints}
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="grid-cols-1 max-h-[92dvh] overflow-x-hidden overflow-y-auto sm:max-w-[var(--pitch-modal-max-w)]">
-        <DialogHeader>
-          <DialogTitle className="font-heading text-xl font-extrabold text-navy">
+      <DialogContent className="grid-cols-1 max-h-[93dvh] gap-3 overflow-x-hidden overflow-y-auto p-3 sm:gap-4 sm:p-5 sm:max-w-[var(--pitch-modal-max-w)]">
+        <DialogHeader className="pe-7 text-start">
+          <DialogTitle className="font-heading text-base font-extrabold text-navy sm:text-xl">
             {copy.title}
           </DialogTitle>
-          <DialogDescription>{copy.subtitle}</DialogDescription>
-          {pairStep === 1 || pairStep === 2 ? (
-            <div className="mt-1.5 rounded-xl border border-pitch-strong/30 bg-pitch-soft px-3 py-2 text-xs font-extrabold text-pitch-strong">
-              {pairStep === 1 ? copy.pairFirstStepHint : copy.pairSecondStepHint}
+          <DialogDescription className="text-xs leading-relaxed">
+            {copy.subtitle}
+          </DialogDescription>
+          {pairBannerText ? (
+            <div className="mt-1 rounded-xl border border-pitch-strong/30 bg-pitch-soft px-3 py-1.5 text-xs font-extrabold text-pitch-strong">
+              {pairBannerText}
             </div>
           ) : null}
         </DialogHeader>
 
-        {/* Controls Strip */}
-        <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <div className="fdr-segmented-track inline-flex rounded-xl p-1">
-            <button
-              type="button"
-              onClick={() => applyStructureChange(formation, "xi")}
-              className={cn(
-                "cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold transition-all",
-                mode === "xi" ? "fdr-pill-active" : "text-slate-700"
-              )}
-            >
-              {copy.modeXi}
-            </button>
-            <button
-              type="button"
-              onClick={() => applyStructureChange(formation, "squad")}
-              className={cn(
-                "cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold transition-all",
-                mode === "squad" ? "fdr-pill-active" : "text-slate-700"
-              )}
-            >
-              {copy.modeSquad}
-            </button>
-          </div>
+        {/* Clean 2-Row Responsive Controls Bar */}
+        <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-2.5 sm:p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <div className="fdr-segmented-track inline-flex rounded-xl p-1">
+                <button
+                  type="button"
+                  onClick={() => applyStructureChange(formation, "xi")}
+                  className={cn(
+                    "cursor-pointer rounded-lg px-2.5 py-1 text-chip-gw font-extrabold transition-all sm:text-xs",
+                    isXiMode ? "fdr-pill-active" : "text-slate-700"
+                  )}
+                >
+                  {copy.modeXi}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyStructureChange(formation, "squad")}
+                  className={cn(
+                    "cursor-pointer rounded-lg px-2.5 py-1 text-chip-gw font-extrabold transition-all sm:text-xs",
+                    isSquadMode ? "fdr-pill-active" : "text-slate-700"
+                  )}
+                >
+                  {copy.modeSquad}
+                </button>
+              </div>
 
-          <select
-            aria-label={copy.formationLabel}
-            value={formation}
-            onChange={(e) =>
-              applyStructureChange(e.target.value as FormationString, mode)
-            }
-            dir="ltr"
-            className="h-8.5 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-extrabold text-navy"
-          >
-            {VALID_FPL_FORMATIONS.map((f) => (
-              <option key={f} value={f}>
-                {f}
-              </option>
-            ))}
-          </select>
-
-          <div className="fdr-segmented-track inline-flex flex-wrap rounded-xl p-1">
-            {(
-              [
-                ["fixtures", copy.lensFixtures],
-                ["prices", copy.lensPrices],
-                ["points", copy.lensPoints],
-                ["names", copy.lensNames],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setLens(key)}
-                className={cn(
-                  "cursor-pointer rounded-lg px-2 py-1 text-xs font-bold transition-all",
-                  lens === key ? "fdr-pill-active-pitch" : "text-slate-700"
-                )}
+              <select
+                aria-label={copy.formationLabel}
+                value={formation}
+                onChange={(e) =>
+                  applyStructureChange(e.target.value as FormationString, mode)
+                }
+                dir="ltr"
+                className="h-8.5 cursor-pointer rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-extrabold text-navy focus:border-action focus:outline-none"
               >
-                {label}
-              </button>
-            ))}
+                {VALID_FPL_FORMATIONS.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleAutoFill}
+                className="h-8 gap-1 rounded-xl px-2.5 text-chip-gw font-extrabold sm:text-xs"
+              >
+                <Sparkles aria-hidden="true" className="size-3.5 text-pitch-strong" />
+                <span>{copy.autoFillTop}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSlotPlayerIds(slotSpecs.map(() => null));
+                  setCaptainId(null);
+                  setViceId(null);
+                  setActiveSlotIdx(0);
+                }}
+                className="h-8 gap-1 rounded-xl px-2 text-chip-gw font-bold text-muted-foreground sm:text-xs"
+              >
+                <RotateCcw aria-hidden="true" className="size-3.5" />
+                <span className="hidden sm:inline">{copy.clearPitch}</span>
+              </Button>
+            </div>
           </div>
 
-          <div className="ms-auto flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleAutoFill}
-              className="h-8 gap-1 rounded-lg text-xs"
-            >
-              <Sparkles aria-hidden="true" className="size-3.5 text-pitch-strong" />
-              <span>{copy.autoFillTop}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSlotPlayerIds(slotSpecs.map(() => null));
-                setCaptainId(null);
-                setViceId(null);
-                setActiveSlotIdx(0);
-              }}
-              className="h-8 gap-1 rounded-lg text-xs text-muted-foreground"
-            >
-              <RotateCcw aria-hidden="true" className="size-3.5" />
-              <span>{copy.clearPitch}</span>
-            </Button>
+          {/* 4-Column Single-Row Display Lens Switcher */}
+          <div className="fdr-segmented-track grid grid-cols-4 gap-1 rounded-xl p-1">
+            {lensItems.map((item) => {
+              const isLensActive = lens === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setLens(item.key)}
+                  className={cn(
+                    "cursor-pointer truncate rounded-lg px-1.5 py-1 text-center text-chip-gw font-extrabold transition-all sm:text-xs",
+                    isLensActive ? "fdr-pill-active-pitch" : "text-slate-700"
+                  )}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Main 2-Column Interactive Pitch Slots + Searchable Player Picker */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Pitch Slots Visual Column */}
-          <div className="bg-pitch-card rounded-2xl p-4 text-white lg:col-span-7">
-            <div className="space-y-3">
+        {/* Main 2-Column Layout: Realistic FPL Pitch (Single-Row Formations) + Desktop Player Pool */}
+        <div className="relative grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-4">
+          {/* Realistic Green Stadium Pitch */}
+          <div className="admin-pitch-turf relative overflow-hidden rounded-2xl p-2 text-white sm:p-4 lg:col-span-7">
+            {/* Subtle Stadium Markings */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-1/4 top-0 h-12 rounded-b-xl border-x border-b border-white/20"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-white/20"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute start-1/2 top-1/2 size-20 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/20 rtl:translate-x-1/2"
+            />
+
+            {/* Strictly Single-Row FPL Formation Lines (e.g. 3-5-2 = 1 GK, 3 DEF, 5 MID, 2 FWD) */}
+            <div className="relative z-10 space-y-2 sm:space-y-3">
               {startingRows.map((row, rIdx) => (
                 <div
                   key={rIdx}
-                  className="flex flex-wrap items-center justify-center gap-2"
+                  className="flex flex-nowrap items-stretch justify-center gap-1 sm:gap-2"
                 >
                   {row.map(({ spec, idx }) => {
                     const pid = slotPlayerIds[idx];
                     const p = pid ? playerById.get(pid) : null;
                     const isSelectedSlot = activeSlotIdx === idx;
-                    const isCap = p && captainId === p.id;
-                    const isVice = p && !isCap && viceId === p.id;
+                    const isCap = Boolean(p && captainId === p.id);
+                    const isVice = Boolean(p && !isCap && viceId === p.id);
 
                     return (
                       <div
                         key={idx}
                         onClick={() => handleSelectSlot(idx)}
                         className={cn(
-                          "relative flex w-24 cursor-pointer flex-col items-center rounded-xl border p-1.5 text-center transition-all",
+                          "relative flex min-w-0 flex-1 max-w-18 cursor-pointer flex-col items-center justify-between rounded-xl border px-1 py-1.5 text-center transition-all sm:max-w-24 sm:p-1.5",
                           p
-                            ? "border-white/25 bg-navy-deep/85"
-                            : "planner-empty-slot py-4",
+                            ? "border-white/30 bg-navy-deep/90 shadow-sm"
+                            : "border-dashed border-white/45 bg-navy-deep/35 py-2.5 hover:bg-navy-deep/55 sm:py-3.5",
                           isSelectedSlot && "ring-2 ring-pitch"
                         )}
                       >
@@ -1454,24 +1628,24 @@ export function StaticPitchImageModal({
                                 e.stopPropagation();
                                 handleClearSlot(idx);
                               }}
-                              className="absolute end-1 top-1 flex size-5 cursor-pointer items-center justify-center rounded-full bg-danger/90 text-white"
+                              className="absolute -end-1 -top-1 z-10 flex size-4.5 cursor-pointer items-center justify-center rounded-full bg-danger text-white shadow-xs sm:size-5"
                             >
-                              <X aria-hidden="true" className="size-3" />
+                              <X aria-hidden="true" className="size-2.5 sm:size-3" />
                             </button>
 
                             <PlayerImage
                               code={p.code}
                               alt=""
                               size={40}
-                              className="size-10 rounded-lg"
+                              className="size-8 rounded-md object-cover sm:size-10 sm:rounded-lg"
                             />
                             <p
                               dir="ltr"
-                              className="mt-1 w-full truncate text-chip-gw font-extrabold text-white"
+                              className="mt-0.5 w-full truncate text-micro font-extrabold text-white sm:mt-1 sm:text-chip-gw"
                             >
                               {p.webName}
                             </p>
-                            <div className="mt-1 flex items-center gap-1">
+                            <div className="mt-1 flex items-center justify-center gap-0.5 sm:gap-1">
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1480,10 +1654,10 @@ export function StaticPitchImageModal({
                                   if (viceId === p.id) setViceId(null);
                                 }}
                                 className={cn(
-                                  "cursor-pointer rounded px-1.5 py-0.5 text-micro font-black",
+                                  "cursor-pointer rounded px-1 py-0.5 text-micro leading-none font-black sm:px-1.5",
                                   isCap
                                     ? "bg-pitch text-navy-deep"
-                                    : "bg-white/12 text-white/75 hover:bg-white/20"
+                                    : "bg-white/14 text-white/80 hover:bg-white/25"
                                 )}
                               >
                                 {capShort}
@@ -1496,10 +1670,10 @@ export function StaticPitchImageModal({
                                   if (captainId === p.id) setCaptainId(null);
                                 }}
                                 className={cn(
-                                  "cursor-pointer rounded px-1.5 py-0.5 text-micro font-black",
+                                  "cursor-pointer rounded px-1 py-0.5 text-micro leading-none font-black sm:px-1.5",
                                   isVice
                                     ? "bg-sky-bright text-navy-deep"
-                                    : "bg-white/12 text-white/75 hover:bg-white/20"
+                                    : "bg-white/14 text-white/80 hover:bg-white/25"
                                 )}
                               >
                                 {viceShort}
@@ -1507,9 +1681,17 @@ export function StaticPitchImageModal({
                             </div>
                           </>
                         ) : (
-                          <span className="text-chip-gw font-bold text-white/80">
-                            {format(copy.slotEmpty, { pos: spec.positionShort })}
-                          </span>
+                          <div className="flex flex-col items-center justify-center gap-1 py-1">
+                            <span className="flex size-5 items-center justify-center rounded-full bg-white/18 text-white sm:size-6">
+                              <Plus aria-hidden="true" className="size-3 sm:size-3.5" />
+                            </span>
+                            <span
+                              dir="ltr"
+                              className="text-micro font-extrabold tracking-wide text-white/90 sm:text-chip-gw"
+                            >
+                              {spec.positionShort}
+                            </span>
+                          </div>
                         )}
                       </div>
                     );
@@ -1519,11 +1701,11 @@ export function StaticPitchImageModal({
             </div>
 
             {benchSlots.length > 0 ? (
-              <div className="mt-4 rounded-xl border border-white/15 bg-navy-deep/75 p-3">
-                <p className="mb-2 text-center text-chip-gw font-extrabold text-pitch">
+              <div className="relative z-10 mt-3 rounded-xl border border-white/20 bg-navy-deep/80 p-2 sm:mt-4 sm:p-3">
+                <p className="mb-1.5 text-center text-micro font-extrabold text-pitch sm:mb-2 sm:text-chip-gw">
                   {copy.benchHeading}
                 </p>
-                <div className="flex flex-wrap items-center justify-center gap-2">
+                <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
                   {benchSlots.map(({ spec, idx }) => {
                     const pid = slotPlayerIds[idx];
                     const p = pid ? playerById.get(pid) : null;
@@ -1533,10 +1715,10 @@ export function StaticPitchImageModal({
                         key={idx}
                         onClick={() => handleSelectSlot(idx)}
                         className={cn(
-                          "relative flex w-22 cursor-pointer flex-col items-center rounded-xl border p-1.5 text-center",
+                          "relative flex min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border px-1 py-1.5 text-center transition-all",
                           p
-                            ? "border-white/20 bg-navy/90"
-                            : "planner-empty-slot py-3",
+                            ? "border-white/25 bg-navy/90"
+                            : "border-dashed border-white/35 bg-white/8 py-2.5 hover:bg-white/14",
                           isSelectedSlot && "ring-2 ring-pitch"
                         )}
                       >
@@ -1549,7 +1731,7 @@ export function StaticPitchImageModal({
                                 e.stopPropagation();
                                 handleClearSlot(idx);
                               }}
-                              className="absolute end-1 top-1 flex size-4 cursor-pointer items-center justify-center rounded-full bg-danger text-white"
+                              className="absolute -end-1 -top-1 z-10 flex size-4 cursor-pointer items-center justify-center rounded-full bg-danger text-white"
                             >
                               <X aria-hidden="true" className="size-2.5" />
                             </button>
@@ -1557,19 +1739,25 @@ export function StaticPitchImageModal({
                               code={p.code}
                               alt=""
                               size={40}
-                              className="size-8.5 rounded-md"
+                              className="size-7.5 rounded-md object-cover sm:size-8.5"
                             />
                             <p
                               dir="ltr"
-                              className="mt-1 w-full truncate text-chip-gw font-bold text-white"
+                              className="mt-0.5 w-full truncate text-micro font-bold text-white sm:text-chip-gw"
                             >
                               {p.webName}
                             </p>
                           </>
                         ) : (
-                          <span className="text-chip-gw font-bold text-white/75">
-                            {spec.positionShort}
-                          </span>
+                          <div className="flex flex-col items-center gap-0.5 py-0.5">
+                            <Plus aria-hidden="true" className="size-3 text-white/80" />
+                            <span
+                              dir="ltr"
+                              className="text-micro font-extrabold text-white/85 sm:text-chip-gw"
+                            >
+                              {spec.positionShort}
+                            </span>
+                          </div>
                         )}
                       </div>
                     );
@@ -1579,120 +1767,58 @@ export function StaticPitchImageModal({
             ) : null}
           </div>
 
-          {/* Right Player Search Pool */}
-          <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-3 lg:col-span-5">
-            <div className="relative">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={copy.searchPlayerPlaceholder}
-                className="ps-9"
-              />
-            </div>
-
-            <div className="mt-2 flex items-center gap-1">
-              {posFilterItems.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => setPosFilter(item.key)}
-                  className={cn(
-                    "flex-1 cursor-pointer rounded-lg py-1 text-chip-gw font-extrabold transition-colors",
-                    posFilter === item.key
-                      ? "bg-navy text-pitch"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="mt-2.5 max-h-80 flex-1 space-y-1 overflow-y-auto pe-1">
-              {filteredPool.map((p) => {
-                const alreadyIn = selectedIdsSet.has(p.id);
-                const priceMeta = format(dict.news.playerPriceMeta, {
-                  team: p.teamShort,
-                  pos: p.positionShort,
-                  price: (p.nowCost / 10).toFixed(1),
-                });
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    disabled={alreadyIn}
-                    onClick={() => handlePickPlayer(p)}
-                    className={cn(
-                      "flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-start transition-colors",
-                      alreadyIn
-                        ? "cursor-not-allowed border-slate-100 bg-slate-50 opacity-45"
-                        : "border-slate-200/80 bg-white hover:border-action hover:bg-sky-soft/40"
-                    )}
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <TeamBadge
-                        code={p.teamCode}
-                        shortName={p.teamShort}
-                        className="size-5"
-                      />
-                      <div className="min-w-0">
-                        <p
-                          dir="ltr"
-                          className="truncate text-xs font-extrabold text-navy"
-                        >
-                          {p.webName}
-                        </p>
-                        <p
-                          dir="ltr"
-                          className="text-micro font-semibold text-muted-foreground"
-                        >
-                          {priceMeta}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      dir="ltr"
-                      className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-chip-gw font-extrabold tabular-nums text-navy"
-                    >
-                      {p.totalPoints}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+          {/* Desktop Right-Hand Searchable Player Pool */}
+          <div className="hidden flex-col rounded-2xl border border-slate-200 bg-white p-3 lg:col-span-5 lg:flex">
+            {renderPlayerPoolPanel(false)}
           </div>
+
+          {/* Mobile Slot-Tap Player Picker Drawer Overlay */}
+          {mobilePickerOpen ? (
+            <div className="fixed inset-x-2 bottom-2 top-14 z-50 flex flex-col rounded-2xl border border-slate-300 bg-white p-3 shadow-2xl lg:hidden">
+              <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                <p className="font-heading text-sm font-extrabold text-navy">
+                  {mobilePickerHeading}
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setMobilePickerOpen(false)}
+                  className="h-8 gap-1 rounded-lg px-2 text-xs font-bold text-slate-600"
+                >
+                  <X aria-hidden="true" className="size-4" />
+                  <span>{copy.closePickerAction}</span>
+                </Button>
+              </div>
+              {renderPlayerPoolPanel(true)}
+            </div>
+          ) : null}
         </div>
 
         {/* Footer Action */}
-        <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 pt-3 sm:flex-row">
-          <p className="text-xs font-semibold text-muted-foreground">
-            {!isComplete
-              ? format(copy.needFullLineup, {
-                  filled: filledCount,
-                  total: totalSlots,
-                })
-              : ""}
+        <div className="flex flex-col items-center justify-between gap-2.5 border-t border-slate-200 pt-2.5 sm:flex-row sm:pt-3">
+          <p className="text-center text-chip-gw font-semibold text-muted-foreground sm:text-start sm:text-xs">
+            {incompleteHint}
           </p>
 
           <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
             <Button
               type="button"
               variant="outline"
+              size="sm"
               onClick={() => onOpenChange(false)}
               disabled={isGenerating}
+              className="rounded-xl"
             >
               {dict.common.cancel}
             </Button>
             <Button
               type="button"
               variant="pitch"
+              size="sm"
               disabled={!isComplete || isGenerating}
               onClick={handleGenerateAndInsert}
-              className="gap-2 rounded-xl font-extrabold"
+              className="flex-1 gap-2 rounded-xl font-extrabold sm:flex-initial"
             >
               {isGenerating ? (
                 <>
@@ -1702,13 +1828,7 @@ export function StaticPitchImageModal({
               ) : (
                 <>
                   <UploadCloud aria-hidden="true" className="size-4" />
-                  <span>
-                    {initialConfig
-                      ? copy.updateButton
-                      : pairStep === 1
-                        ? copy.pairNextButton
-                        : copy.insertButton}
-                  </span>
+                  <span>{submitButtonLabel}</span>
                 </>
               )}
             </Button>

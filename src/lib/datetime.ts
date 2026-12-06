@@ -67,30 +67,42 @@ export function formatEditorialDateInViewerZone(
   }).format(new Date(iso));
 }
 
-/** Clean editorial calendar date + clock time (e.g. "5 ديسمبر، 6:35 م" / "5 Dec, 18:35"). */
+/** Clean editorial calendar date + clock time (e.g. "5 ديسمبر · 6:35 م" / "5 Dec · 18:35"). */
 export function formatEditorialDateTime(iso: string, locale: Locale): string {
-  return formatter(
+  const d = new Date(iso);
+  const datePart = formatter(
     locale,
     {
       day: "numeric",
       month: locale === "ar" ? "long" : "short",
+    },
+    SITE_TIME_ZONE
+  ).format(d);
+  const timePart = formatter(
+    locale,
+    {
       hour: "numeric",
       minute: "2-digit",
     },
     SITE_TIME_ZONE
-  ).format(new Date(iso));
+  ).format(d);
+  return `${datePart} · ${timePart}`;
 }
 
 export function formatEditorialDateTimeInViewerZone(
   iso: string,
   locale: Locale
 ): string {
-  return formatter(locale, {
+  const d = new Date(iso);
+  const datePart = formatter(locale, {
     day: "numeric",
     month: locale === "ar" ? "long" : "short",
+  }).format(d);
+  const timePart = formatter(locale, {
     hour: "numeric",
     minute: "2-digit",
-  }).format(new Date(iso));
+  }).format(d);
+  return `${datePart} · ${timePart}`;
 }
 /** Explicit weekday + day + month + clock time for FPL deadlines. */
 export function formatWeekdayDateTime(iso: string, locale: Locale): string {
