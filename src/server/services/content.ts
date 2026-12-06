@@ -932,12 +932,16 @@ export type PitchBuilderPlayerOption = {
   totalPoints: number;
   eventPoints: number;
   lastGwId: number | null;
+  lastGwOpponentCode: number | null;
+  lastGwOpponentLabel: string | null;
   selectedByPercent: number;
   formScore: number;
   epNext: number;
+  nextGwId: number | null;
   nextOpponentLabel: string | null;
   nextDifficulty: 1 | 2 | 3 | 4 | 5;
   nextThreeFixtures: Array<{
+    gameweekId: number | null;
     label: string;
     difficulty: 1 | 2 | 3 | 4 | 5;
   }>;
@@ -1001,6 +1005,41 @@ export async function getAdminEditorBootstrap(): Promise<AdminEditorBootstrap> {
 
   const targetGwId = nextGw?.id ?? null;
 
+  const lastGwOpponentByTeam = new Map<
+    number,
+    { code: number; label: string }
+  >();
+
+  if (lastPlayedGw) {
+    const teamMetaById = new Map(
+      teams.map((t) => [t.id, { code: t.code, shortName: t.shortName }])
+    );
+    const prevFixtures = await prisma.fixture.findMany({
+      where: { gameweekId: lastPlayedGw.id },
+      orderBy: { kickoffTime: "asc" },
+      select: {
+        homeTeamId: true,
+        awayTeamId: true,
+      },
+    });
+    for (const fx of prevFixtures) {
+      const homeMeta = teamMetaById.get(fx.homeTeamId);
+      const awayMeta = teamMetaById.get(fx.awayTeamId);
+      if (awayMeta && !lastGwOpponentByTeam.has(fx.homeTeamId)) {
+        lastGwOpponentByTeam.set(fx.homeTeamId, {
+          code: awayMeta.code,
+          label: `${awayMeta.shortName} (H)`,
+        });
+      }
+      if (homeMeta && !lastGwOpponentByTeam.has(fx.awayTeamId)) {
+        lastGwOpponentByTeam.set(fx.awayTeamId, {
+          code: homeMeta.code,
+          label: `${homeMeta.shortName} (A)`,
+        });
+      }
+    }
+  }
+
   const sortedBoard = [...(boardRes.data ?? [])]
     .filter((p) => p.status !== "u")
     .sort((a, b) => b.totalPoints - a.totalPoints || b.nowCost - a.nowCost);
@@ -1021,10 +1060,12 @@ export async function getAdminEditorBootstrap(): Promise<AdminEditorBootstrap> {
     defaultGameweekId: targetGwId,
     players: sortedBoard.map((p) => {
       const nextThree = p.nextFixtures.slice(0, 3).map((fx) => ({
+        gameweekId: fx.gameweekId,
         label: `${fx.opponent.shortName} (${fx.isHome ? "H" : "A"})`,
         difficulty: clampFdr(fx.difficulty),
       }));
       const firstFx = nextThree[0] ?? null;
+      const lastOpp = lastGwOpponentByTeam.get(p.team.id) ?? null;
       return {
         id: p.id,
         code: p.code,
@@ -1039,9 +1080,12 @@ export async function getAdminEditorBootstrap(): Promise<AdminEditorBootstrap> {
         totalPoints: p.totalPoints,
         eventPoints: p.eventPoints ?? 0,
         lastGwId: lastPlayedGw?.id ?? null,
+        lastGwOpponentCode: lastOpp?.code ?? null,
+        lastGwOpponentLabel: lastOpp?.label ?? null,
         selectedByPercent: p.selectedByPercent ?? 0,
         formScore: p.form ?? 0,
         epNext: typeof p.epNext === "number" && Number.isFinite(p.epNext) ? p.epNext : 0,
+        nextGwId: firstFx?.gameweekId ?? targetGwId,
         nextOpponentLabel: firstFx?.label ?? null,
         nextDifficulty: firstFx?.difficulty ?? 3,
         nextThreeFixtures: nextThree,

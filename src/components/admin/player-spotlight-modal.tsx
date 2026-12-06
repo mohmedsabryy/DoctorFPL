@@ -264,6 +264,38 @@ function drawFdrBadgePill(
   ctx.restore();
 }
 
+function drawNeonStatCapsule(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  label: string,
+  fontSize: number,
+  tokens: SpotlightTokens
+) {
+  ctx.save();
+  ctx.fillStyle = tokens.navyDeep;
+  drawRoundRect(ctx, x, y, w, h, 16);
+  ctx.fill();
+
+  ctx.strokeStyle = tokens.pitch;
+  ctx.globalAlpha = 0.42;
+  ctx.lineWidth = 2;
+  drawRoundRect(ctx, x, y, w, h, 16);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.direction = "ltr";
+  ctx.font = canvasFont(800, fontSize, tokens.headingFont);
+  ctx.fillStyle = tokens.pitch;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(fitText(ctx, label, w - 20), x + w / 2, y + h / 2 + 2);
+  ctx.restore();
+}
+
 function paintPlayerSpotlightScene({
   canvas,
   player,
@@ -271,6 +303,7 @@ function paintPlayerSpotlightScene({
   badge,
   cutout,
   crest,
+  lastOppCrest,
   tokens,
 }: {
   canvas: HTMLCanvasElement;
@@ -279,6 +312,7 @@ function paintPlayerSpotlightScene({
   badge: PlayerSpotlightBadge;
   cutout: HTMLImageElement | null;
   crest: HTMLImageElement | null;
+  lastOppCrest: HTMLImageElement | null;
   tokens: SpotlightTokens;
 }) {
   const SIZE = 1080;
@@ -332,41 +366,22 @@ function paintPlayerSpotlightScene({
   ctx.fillRect(0, 0, SIZE, SIZE);
   ctx.restore();
 
-  // Signature Electric Pitch + Broadcast Cyan Stadium Floodlight Aura
+  // Softened Electric Pitch + Broadcast Cyan Stadium Floodlight Aura (zero white background zigzags)
   const auraMint = ctx.createRadialGradient(
     SIZE / 2,
-    430,
-    24,
+    435,
+    30,
     SIZE / 2,
-    430,
-    430
+    435,
+    450
   );
   auraMint.addColorStop(0, tokens.pitch);
-  auraMint.addColorStop(0.5, tokens.skyBright);
+  auraMint.addColorStop(0.55, tokens.skyBright);
   auraMint.addColorStop(1, "transparent");
   ctx.save();
-  ctx.globalAlpha = 0.34;
+  ctx.globalAlpha = 0.19;
   ctx.fillStyle = auraMint;
   ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.restore();
-
-  // Subtle DoctorFPL Stepped-Zigzag Ribbons in Background
-  ctx.save();
-  ctx.globalAlpha = 0.08;
-  ctx.fillStyle = tokens.white;
-  for (const offset of [-40, 680]) {
-    ctx.beginPath();
-    ctx.moveTo(offset, 0);
-    ctx.lineTo(offset + 120, 0);
-    ctx.lineTo(offset + 320, SIZE * 0.5);
-    ctx.lineTo(offset + 250, SIZE * 0.5);
-    ctx.lineTo(offset + 440, SIZE);
-    ctx.lineTo(offset + 320, SIZE);
-    ctx.lineTo(offset + 130, SIZE * 0.5);
-    ctx.lineTo(offset + 200, SIZE * 0.5);
-    ctx.closePath();
-    ctx.fill();
-  }
   ctx.restore();
 
   // 4. Discreet Top DoctorFPL Brand Lockup
@@ -434,20 +449,20 @@ function paintPlayerSpotlightScene({
   ctx.fill();
   ctx.restore();
 
-  // Bright inner spotlight rim behind shoulders inside glass
+  // Whisper-soft inner ambient glow behind shoulders inside glass (no harsh halo ring)
   const innerRim = ctx.createRadialGradient(
     SIZE / 2,
-    cardTopY + photoH * 0.62,
-    18,
+    cardTopY + photoH * 0.58,
+    24,
     SIZE / 2,
-    cardTopY + photoH * 0.62,
-    cardW * 0.55
+    cardTopY + photoH * 0.58,
+    cardW * 0.64
   );
-  innerRim.addColorStop(0, tokens.white);
-  innerRim.addColorStop(0.45, tokens.pitch);
+  innerRim.addColorStop(0, tokens.pitch);
+  innerRim.addColorStop(0.55, tokens.skyBright);
   innerRim.addColorStop(1, "transparent");
   ctx.save();
-  ctx.globalAlpha = 0.28;
+  ctx.globalAlpha = 0.12;
   ctx.fillStyle = innerRim;
   ctx.fillRect(cardX, cardTopY, cardW, photoH);
   ctx.restore();
@@ -600,10 +615,25 @@ function paintPlayerSpotlightScene({
       const padX = 26;
       const availW = cardW - padX * 2 - gap * (fixtures.length - 1);
       const pillW = Math.floor(availW / fixtures.length);
-      const pillH = 74;
-      const pillY = Math.round(centerY - pillH / 2);
+      const hasAnyGw = fixtures.some((f) => f.gameweekId !== null);
+      const pillH = hasAnyGw ? 66 : 74;
+      const pillY = hasAnyGw
+        ? statY + 46
+        : Math.round(centerY - pillH / 2);
+
       fixtures.forEach((fx, idx) => {
         const px = cardX + padX + idx * (pillW + gap);
+        if (fx.gameweekId !== null) {
+          ctx.save();
+          ctx.direction = "ltr";
+          ctx.font = canvasFont(800, 18, tokens.sansFont);
+          ctx.fillStyle = tokens.slate500;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          // i18n-exempt: universal FPL micro GW label
+          ctx.fillText(`GW${fx.gameweekId}`, px + pillW / 2, statY + 25);
+          ctx.restore();
+        }
         drawFdrBadgePill(
           ctx,
           px,
@@ -612,7 +642,7 @@ function paintPlayerSpotlightScene({
           pillH,
           fx.label,
           fx.difficulty,
-          fixtures.length === 3 ? 29 : 33,
+          fixtures.length === 3 ? 28 : 32,
           tokens
         );
       });
@@ -625,42 +655,51 @@ function paintPlayerSpotlightScene({
       // i18n-exempt: universal FPL Blank GW code
       ctx.fillText("BLANK GW", SIZE / 2, centerY + 1);
     }
-  } else if (lens === "own_fixture" || lens === "xpts_fixture") {
-    // i18n-exempt: universal FPL xP unit
-    const leftText =
-      lens === "own_fixture" ? ownStr : `${player.epNext.toFixed(1)} xP`;
+  } else if (lens === "own_fixture") {
     const fxLabel = player.nextOpponentLabel;
+    const gwId = player.nextGwId;
 
     if (fxLabel) {
       ctx.direction = "ltr";
       ctx.font = canvasFont(800, 42, tokens.sansFont);
-      const leftW = ctx.measureText(leftText).width;
+      const leftW = ctx.measureText(ownStr).width;
       const dotGap = 24;
       const pillW = 228;
-      const pillH = 74;
+      const pillH = gwId ? 66 : 74;
       const groupW = leftW + dotGap * 2 + 8 + pillW;
       const startX = Math.round(SIZE / 2 - groupW / 2);
+      const pillX = startX + leftW + dotGap * 2 + 6;
 
-      ctx.fillStyle =
-        lens === "xpts_fixture" ? tokens.pitchStrong : tokens.navy;
+      ctx.fillStyle = tokens.navy;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(leftText, startX, centerY + 2);
+      ctx.fillText(ownStr, startX, centerY + 2);
 
       ctx.fillStyle = tokens.slate500;
       ctx.beginPath();
       ctx.arc(startX + leftW + dotGap, centerY, 5, 0, Math.PI * 2);
       ctx.fill();
 
+      if (gwId) {
+        ctx.save();
+        ctx.font = canvasFont(800, 18, tokens.sansFont);
+        ctx.fillStyle = tokens.slate500;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        // i18n-exempt: universal FPL micro GW label
+        ctx.fillText(`GW${gwId}`, pillX + pillW / 2, statY + 25);
+        ctx.restore();
+      }
+
       drawFdrBadgePill(
         ctx,
-        startX + leftW + dotGap * 2 + 6,
-        Math.round(centerY - pillH / 2),
+        pillX,
+        gwId ? statY + 46 : Math.round(centerY - pillH / 2),
         pillW,
         pillH,
         fxLabel,
         player.nextDifficulty,
-        34,
+        33,
         tokens
       );
     } else {
@@ -669,36 +708,202 @@ function paintPlayerSpotlightScene({
       ctx.fillStyle = tokens.navy;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(leftText, SIZE / 2, centerY + 2);
+      ctx.fillText(ownStr, SIZE / 2, centerY + 2);
+    }
+  } else if (lens === "xpts_fixture") {
+    // i18n-exempt: universal FPL xP unit
+    const xptsLabel = `${player.epNext.toFixed(1)} xP`;
+    const fxLabel = player.nextOpponentLabel;
+    const gwId = player.nextGwId;
+
+    if (fxLabel) {
+      const capW = 204;
+      const capH = 72;
+      const dotGap = 20;
+      const pillW = 224;
+      const pillH = gwId ? 66 : 72;
+      const groupW = capW + dotGap * 2 + 6 + pillW;
+      const startX = Math.round(SIZE / 2 - groupW / 2);
+      const pillX = startX + capW + dotGap * 2 + 6;
+
+      drawNeonStatCapsule(
+        ctx,
+        startX,
+        Math.round(centerY - capH / 2),
+        capW,
+        capH,
+        xptsLabel,
+        36,
+        tokens
+      );
+
+      ctx.fillStyle = tokens.slate500;
+      ctx.beginPath();
+      ctx.arc(startX + capW + dotGap, centerY, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (gwId) {
+        ctx.save();
+        ctx.direction = "ltr";
+        ctx.font = canvasFont(800, 18, tokens.sansFont);
+        ctx.fillStyle = tokens.slate500;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        // i18n-exempt: universal FPL micro GW label
+        ctx.fillText(`GW${gwId}`, pillX + pillW / 2, statY + 25);
+        ctx.restore();
+      }
+
+      drawFdrBadgePill(
+        ctx,
+        pillX,
+        gwId ? statY + 46 : Math.round(centerY - pillH / 2),
+        pillW,
+        pillH,
+        fxLabel,
+        player.nextDifficulty,
+        32,
+        tokens
+      );
+    } else {
+      drawNeonStatCapsule(
+        ctx,
+        Math.round(SIZE / 2 - 120),
+        Math.round(centerY - 38),
+        240,
+        76,
+        xptsLabel,
+        40,
+        tokens
+      );
     }
   } else if (lens === "last_gw") {
     // i18n-exempt: universal FPL GW / PTS notation
     const gwPrefix = player.lastGwId ? `GW${player.lastGwId}` : "LAST GW";
     // i18n-exempt: universal FPL PTS notation
     const ptsLabel = `${player.eventPoints} PTS`;
+    const oppLabel = player.lastGwOpponentLabel ?? "";
+
     ctx.direction = "ltr";
-    ctx.font = canvasFont(800, 42, tokens.sansFont);
-    ctx.fillStyle = tokens.navy;
-    ctx.textAlign = "center";
+    ctx.font = canvasFont(800, 30, tokens.sansFont);
+    const gwW = ctx.measureText(gwPrefix).width;
+    const oppTextW = oppLabel ? ctx.measureText(oppLabel).width : 0;
+    const crestSize = lastOppCrest ? 50 : 0;
+    const crestGap = lastOppCrest ? 12 : 0;
+    const oppGap = oppLabel ? 10 : 0;
+    const leftBlockW = gwW + crestGap + crestSize + oppGap + oppTextW;
+
+    const dotGap = 20;
+    const neonW = 206;
+    const neonH = 74;
+    const totalW = leftBlockW + dotGap * 2 + 6 + neonW;
+    let curX = Math.round(SIZE / 2 - totalW / 2);
+
+    ctx.fillStyle = tokens.slate700;
+    ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(`${gwPrefix}  ·  ${ptsLabel}`, SIZE / 2, centerY + 2);
+    ctx.fillText(gwPrefix, curX, centerY + 2);
+    curX += gwW;
+
+    if (lastOppCrest) {
+      curX += crestGap;
+      ctx.drawImage(
+        lastOppCrest,
+        curX,
+        Math.round(centerY - crestSize / 2),
+        crestSize,
+        crestSize
+      );
+      curX += crestSize;
+    }
+
+    if (oppLabel) {
+      curX += oppGap;
+      ctx.fillStyle = tokens.navy;
+      ctx.fillText(oppLabel, curX, centerY + 2);
+      curX += oppTextW;
+    }
+
+    ctx.fillStyle = tokens.slate500;
+    ctx.beginPath();
+    ctx.arc(curX + dotGap, centerY, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawNeonStatCapsule(
+      ctx,
+      curX + dotGap * 2 + 6,
+      Math.round(centerY - neonH / 2),
+      neonW,
+      neonH,
+      ptsLabel,
+      36,
+      tokens
+    );
   } else if (lens === "price_own") {
     ctx.direction = "ltr";
     ctx.font = canvasFont(800, 44, tokens.sansFont);
+    const priceW = ctx.measureText(priceStr).width;
+    const dotGap = 24;
+    const neonW = 212;
+    const neonH = 74;
+    const groupW = priceW + dotGap * 2 + 6 + neonW;
+    const startX = Math.round(SIZE / 2 - groupW / 2);
+
     ctx.fillStyle = tokens.navy;
-    ctx.textAlign = "center";
+    ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(`${priceStr}  ·  ${ownStr}`, SIZE / 2, centerY + 2);
+    ctx.fillText(priceStr, startX, centerY + 2);
+
+    ctx.fillStyle = tokens.slate500;
+    ctx.beginPath();
+    ctx.arc(startX + priceW + dotGap, centerY, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawNeonStatCapsule(
+      ctx,
+      startX + priceW + dotGap * 2 + 6,
+      Math.round(centerY - neonH / 2),
+      neonW,
+      neonH,
+      ownStr,
+      38,
+      tokens
+    );
   } else {
-    // pts_form
-    // i18n-exempt: universal FPL PTS / FORM notation
-    const summary = `${player.totalPoints} PTS  ·  FORM ${player.formScore.toFixed(1)}`;
+    // pts_form: Points in Neon Mint capsule + Form in Navy
+    // i18n-exempt: universal FPL PTS notation
+    const ptsStr = `${player.totalPoints} PTS`;
+    // i18n-exempt: universal FPL FORM notation
+    const formStr = `FORM ${player.formScore.toFixed(1)}`;
     ctx.direction = "ltr";
-    ctx.font = canvasFont(800, 40, tokens.sansFont);
+    ctx.font = canvasFont(800, 38, tokens.sansFont);
+    const formW = ctx.measureText(formStr).width;
+    const neonW = 216;
+    const neonH = 74;
+    const dotGap = 22;
+    const groupW = neonW + dotGap * 2 + 6 + formW;
+    const startX = Math.round(SIZE / 2 - groupW / 2);
+
+    drawNeonStatCapsule(
+      ctx,
+      startX,
+      Math.round(centerY - neonH / 2),
+      neonW,
+      neonH,
+      ptsStr,
+      38,
+      tokens
+    );
+
+    ctx.fillStyle = tokens.slate500;
+    ctx.beginPath();
+    ctx.arc(startX + neonW + dotGap, centerY, 5, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = tokens.navy;
-    ctx.textAlign = "center";
+    ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(summary, SIZE / 2, centerY + 2);
+    ctx.fillText(formStr, startX + neonW + dotGap * 2 + 6, centerY + 2);
   }
 
   ctx.restore();
@@ -734,8 +939,10 @@ export function PlayerSpotlightModal({
   const assetCacheRef = useRef<{
     code: number;
     teamCode: number;
+    lastOppCode: number | null;
     cutout: HTMLImageElement | null;
     crest: HTMLImageElement | null;
+    lastOppCrest: HTMLImageElement | null;
   } | null>(null);
 
   const [selectedPlayerId, setSelectedPlayerId] = useState<number>(
@@ -787,28 +994,38 @@ export function PlayerSpotlightModal({
       }
       let cutout: HTMLImageElement | null = null;
       let crest: HTMLImageElement | null = null;
+      let lastOppCrest: HTMLImageElement | null = null;
 
       if (
         assetCacheRef.current &&
         assetCacheRef.current.code === activePlayer.code &&
-        assetCacheRef.current.teamCode === activePlayer.teamCode
+        assetCacheRef.current.teamCode === activePlayer.teamCode &&
+        assetCacheRef.current.lastOppCode === activePlayer.lastGwOpponentCode
       ) {
         cutout = assetCacheRef.current.cutout;
         crest = assetCacheRef.current.crest;
+        lastOppCrest = assetCacheRef.current.lastOppCrest;
       } else {
-        const [loadedCutout, loadedCrest] = await Promise.all([
-          loadPlayerHdCutout(activePlayer.code),
-          loadClubCrestImg(activePlayer.teamCode),
-        ]);
+        const [loadedCutout, loadedCrest, loadedLastOppCrest] =
+          await Promise.all([
+            loadPlayerHdCutout(activePlayer.code),
+            loadClubCrestImg(activePlayer.teamCode),
+            activePlayer.lastGwOpponentCode
+              ? loadClubCrestImg(activePlayer.lastGwOpponentCode)
+              : Promise.resolve(null),
+          ]);
         if (cancelled) return;
         assetCacheRef.current = {
           code: activePlayer.code,
           teamCode: activePlayer.teamCode,
+          lastOppCode: activePlayer.lastGwOpponentCode,
           cutout: loadedCutout,
           crest: loadedCrest,
+          lastOppCrest: loadedLastOppCrest,
         };
         cutout = loadedCutout;
         crest = loadedCrest;
+        lastOppCrest = loadedLastOppCrest;
       }
 
       const canvas = previewCanvasRef.current;
@@ -821,6 +1038,7 @@ export function PlayerSpotlightModal({
         badge,
         cutout,
         crest,
+        lastOppCrest,
         tokens,
       });
     };
@@ -850,9 +1068,12 @@ export function PlayerSpotlightModal({
 
     try {
       const offscreen = document.createElement("canvas");
-      const [cutout, crest] = await Promise.all([
+      const [cutout, crest, lastOppCrest] = await Promise.all([
         loadPlayerHdCutout(activePlayer.code),
         loadClubCrestImg(activePlayer.teamCode),
+        activePlayer.lastGwOpponentCode
+          ? loadClubCrestImg(activePlayer.lastGwOpponentCode)
+          : Promise.resolve(null),
       ]);
       const tokens = readSpotlightTokens();
       paintPlayerSpotlightScene({
@@ -862,6 +1083,7 @@ export function PlayerSpotlightModal({
         badge,
         cutout,
         crest,
+        lastOppCrest,
         tokens,
       });
 
