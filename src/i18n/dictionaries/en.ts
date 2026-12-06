@@ -2099,6 +2099,8 @@ export const en = {
       "Fresh articles, pre-deadline leaks, and scout tips will appear here as soon as they drop.",
     resetFiltersAction: "Show all posts",
     readMoreAction: "Read full post",
+    seeMoreInline: "Read more",
+    seeLessInline: "Show less",
     backToHub: "Doctor Content",
     backToPress: "Press Conferences",
     readNextHeading: "Read Next",

@@ -1675,6 +1675,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `news.emptyBody` | Fresh articles, pre-deadline leaks, and scout tips will appear here as soon as they drop. | ستظهر هنا أحدث المقالات، تسريبات الديدلاين، ونصائح الجولة فور نشرها. |
 | `news.resetFiltersAction` | Show all posts | عرض كل المنشورات |
 | `news.readMoreAction` | Read full post | قراءة المقال كاملاً |
+| `news.seeMoreInline` | Read more | قراءة المزيد |
+| `news.seeLessInline` | Show less | عرض أقل |
 | `news.backToHub` | Doctor Content | محتوى الدكتور |
 | `news.backToPress` | Press Conferences | المؤتمرات الصحفية |
 | `news.readNextHeading` | Read Next | اقرأ أيضًا |
@@ -2035,4 +2037,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1933 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1935 keys, generated from `src/i18n/dictionaries/en.ts`._

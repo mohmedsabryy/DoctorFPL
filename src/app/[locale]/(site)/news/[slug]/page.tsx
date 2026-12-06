@@ -93,13 +93,13 @@ export default async function NewsDetailPage({ params }: PageProps) {
   };
 
   return (
-    <div className="bg-white py-5 sm:bg-transparent sm:py-8">
+    <div className="bg-canvas py-4 sm:py-7 md:py-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <Container className="max-w-6xl">
+      <Container className="max-w-6xl px-3 sm:px-6">
         <ArticleReaderCard
           locale={locale}
           post={post}

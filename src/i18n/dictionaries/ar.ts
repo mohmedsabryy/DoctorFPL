@@ -2073,6 +2073,8 @@ export const ar: Dictionary = {
       "ستظهر هنا أحدث المقالات، تسريبات الديدلاين، ونصائح الجولة فور نشرها.",
     resetFiltersAction: "عرض كل المنشورات",
     readMoreAction: "قراءة المقال كاملاً",
+    seeMoreInline: "قراءة المزيد",
+    seeLessInline: "عرض أقل",
     backToHub: "محتوى الدكتور",
     backToPress: "المؤتمرات الصحفية",
     readNextHeading: "اقرأ أيضًا",

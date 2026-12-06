@@ -7,6 +7,7 @@ import {
   slugifyEditorialTitle,
   splitEditorialHtmlForMidAd,
 } from "../src/lib/content-html";
+import { splitQuickPostTextAndMedia } from "../src/lib/editorial-split";
 import { emptyReactionCounts } from "../src/lib/content-types";
 import { prisma } from "../src/lib/prisma";
 import {
@@ -106,6 +107,23 @@ async function main() {
   );
   assert.equal(longSplit.before, "<p>1</p><p>2</p><p>3</p>", "long articles split after paragraph 3");
   assert.equal(longSplit.after, "<p>4</p><p>5</p>", "remaining paragraphs preserved cleanly");
+
+  // 1g. Facebook-style Quick Post text + media splitter & inline Read more detection
+  const quickBrief = splitQuickPostTextAndMedia(
+    '<p>تحديث سريع عن الكابتن 🔥</p><img src="/api/media/pitches/1.webp" alt="" />'
+  );
+  assert.equal(quickBrief.isExpandableText, false, "short quick post must not show Read more");
+  assert(!quickBrief.textHtml.includes("<img"), "images must move into mediaHtml below text");
+  assert(quickBrief.mediaHtml.includes("<img"), "mediaHtml must preserve quick post image");
+
+  const quickLong = splitQuickPostTextAndMedia(
+    `<p>${"تفاصيل طويلة جداً عن الجولة القادمة واللاعبين المرشحين ".repeat(6)}</p><div data-image-pair="true"><img src="/api/media/pitches/a.webp" /><img src="/api/media/pitches/b.webp" /></div>`
+  );
+  assert.equal(quickLong.isExpandableText, true, "long quick post must trigger inline Read more");
+  assert(
+    quickLong.mediaHtml.includes('data-image-pair="true"'),
+    "mediaHtml must preserve 2-up pitch pairs cleanly below clamped text"
+  );
 
   // 2. Excerpt extraction & Arabic slug romanization
   const autoExcerpt = buildAutoExcerpt(null, clean, 120);
