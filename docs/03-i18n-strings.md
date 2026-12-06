@@ -1759,10 +1759,11 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `news.reactions.defaultAction` | Like | أعجبني |
 | `news.reactions.LIKE` | Like | أعجبني |
 | `news.reactions.LOVE` | Love | أحببته |
-| `news.reactions.HAHA` | Haha | أضحكني |
 | `news.reactions.FIRE` | Fire | نار |
+| `news.reactions.HAHA` | Haha | أضحكني |
 | `news.reactions.WOW` | Wow | واو |
 | `news.reactions.SAD` | Sad | أحزنني |
+| `news.reactions.ANGRY` | Angry | أغضبني |
 | `news.reactions.pickerAria` | Choose a reaction | اختر تفاعلك |
 | `news.reactions.summaryAria` | View reaction breakdown ({count}) | عرض تفاصيل التفاعلات ({count}) |
 | `news.reactions.removeReactionAria` | Remove {reaction} reaction | إلغاء التفاعل ({reaction}) |
@@ -2034,4 +2035,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1932 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1933 keys, generated from `src/i18n/dictionaries/en.ts`._

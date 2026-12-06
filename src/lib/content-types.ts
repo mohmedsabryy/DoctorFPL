@@ -16,10 +16,11 @@ export type EditorialCredibility =
 export type EditorialReactionType =
   | "LIKE"
   | "LOVE"
-  | "HAHA"
   | "FIRE"
+  | "HAHA"
   | "WOW"
-  | "SAD";
+  | "SAD"
+  | "ANGRY";
 
 export const EDITORIAL_KINDS: readonly EditorialKind[] = [
   "QUICK_POST",
@@ -39,10 +40,11 @@ export const EDITORIAL_ARTICLE_KINDS: readonly EditorialKind[] = [
 export const EDITORIAL_REACTIONS: readonly EditorialReactionType[] = [
   "LIKE",
   "LOVE",
-  "HAHA",
   "FIRE",
+  "HAHA",
   "WOW",
   "SAD",
+  "ANGRY",
 ] as const;
 
 export type PitchSnapshotDisplayLens =
@@ -151,9 +153,10 @@ export function emptyReactionCounts(): ReactionCountsMap {
   return {
     LIKE: 0,
     LOVE: 0,
-    HAHA: 0,
     FIRE: 0,
+    HAHA: 0,
     WOW: 0,
     SAD: 0,
+    ANGRY: 0,
   };
 }

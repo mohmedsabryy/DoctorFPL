@@ -202,7 +202,7 @@ export function ArticleReaderCard({
               <LocalTime
                 iso={post.publishedAt}
                 locale={postLocale}
-                variant="datetime"
+                variant="editorialDateTime"
                 className="font-medium text-slate-600"
               />
             ) : null}

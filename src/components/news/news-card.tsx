@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Languages, Pin } from "lucide-react";
+import { ArrowRight, Clock, Languages } from "lucide-react";
+import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { LocalTime } from "@/components/local-time";
 import { ReactionsBar } from "@/components/news/reactions-bar";
 import { TaggedPlayersStrip } from "@/components/news/tagged-players-strip";
@@ -70,6 +71,10 @@ export function NewsCard({
   const teaser = showArabic
     ? item.excerptAr || item.excerptEn || ""
     : item.excerptEn || item.excerptAr || "";
+  const isShortSingleMedia = showArabic ? item.isShortPostAr : item.isShortPostEn;
+  const shortText = showArabic
+    ? item.shortTextAr ?? item.shortTextEn
+    : item.shortTextEn ?? item.shortTextAr;
   const inlineBodyHtml = showArabic
     ? item.inlineBodyAr || item.inlineBodyEn || ""
     : item.inlineBodyEn || item.inlineBodyAr || "";
@@ -82,26 +87,53 @@ export function NewsCard({
 
   const headlineSizeClass = resolveDynamicHeadlineClass(title.length);
   const shareLabel =
-    title ||
-    (showArabic ? item.shortTextAr : item.shortTextEn)?.slice(0, 80) ||
-    teaser.slice(0, 80) ||
-    postCopy.publishedBy;
+    title || shortText?.slice(0, 80) || teaser.slice(0, 80) || postCopy.publishedBy;
 
-  const showStandaloneCoverInFullMode = Boolean(
-    item.coverImageUrl &&
-      (!inlineBodyHtml || !inlineBodyHtml.includes(item.coverImageUrl))
-  );
+  const showGwMeta = !isQuickPost && Boolean(item.gameweekId);
+
+  // Use the classic top media stage with bottom black fade for all standard articles,
+  // any post with an explicit coverImageUrl, or a single-image short post.
+  // Text-only or multi-image/2-pitch inline posts without a cover render cleanly in prose.
+  const useTopMediaStage = !renderInlineFull
+    ? true
+    : Boolean(item.coverImageUrl) ||
+      Boolean(isShortSingleMedia && item.heroImageUrl);
+
+  const stageImageUrl = renderInlineFull
+    ? (item.coverImageUrl ?? item.heroImageUrl)
+    : item.heroImageUrl;
+
+  const isLightHeaderMode = !useTopMediaStage;
 
   const langSwitcherPill = isBilingual ? (
-    <div className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-slate-200 bg-slate-50 p-0.5 text-navy">
-      <Languages aria-hidden="true" className="ms-1.5 size-3.5 text-action" />
+    <div
+      className={cn(
+        "pointer-events-auto inline-flex items-center gap-0.5 rounded-full border p-0.5 shadow-sm",
+        isLightHeaderMode
+          ? "border-slate-200 bg-slate-50 text-navy"
+          : "border-white/25 bg-navy-deep/85 text-white backdrop-blur-md"
+      )}
+    >
+      <Languages
+        aria-hidden="true"
+        className={cn(
+          "ms-1.5 size-3.5",
+          isLightHeaderMode ? "text-action" : "text-pitch"
+        )}
+      />
       <button
         type="button"
         aria-label={postCopy.switchToArAria}
         onClick={() => onTogglePostLang("ar")}
         className={cn(
           "cursor-pointer rounded-full px-2 py-0.5 text-micro font-extrabold transition-colors",
-          showArabic ? "bg-navy text-pitch" : "text-slate-600 hover:text-navy"
+          showArabic
+            ? isLightHeaderMode
+              ? "bg-navy text-pitch"
+              : "bg-pitch text-navy-deep"
+            : isLightHeaderMode
+              ? "text-slate-600 hover:text-navy"
+              : "text-white/80 hover:text-white"
         )}
       >
         {postCopy.langPillAr}
@@ -112,68 +144,17 @@ export function NewsCard({
         onClick={() => onTogglePostLang("en")}
         className={cn(
           "cursor-pointer rounded-full px-2 py-0.5 text-micro font-extrabold transition-colors",
-          !showArabic ? "bg-navy text-pitch" : "text-slate-600 hover:text-navy"
+          !showArabic
+            ? isLightHeaderMode
+              ? "bg-navy text-pitch"
+              : "bg-pitch text-navy-deep"
+            : isLightHeaderMode
+              ? "text-slate-600 hover:text-navy"
+              : "text-white/80 hover:text-white"
         )}
       >
         {postCopy.langPillEn}
       </button>
-    </div>
-  ) : null;
-
-  const showGwMeta = !isQuickPost && Boolean(item.gameweekId);
-  const hasAnyMeta =
-    Boolean(item.publishedAt) ||
-    Boolean(item.team) ||
-    showGwMeta ||
-    item.isPinned ||
-    isBilingual;
-
-  const metadataRow = hasAnyMeta ? (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        {item.isPinned ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-gold-soft px-2 py-0.5 text-micro font-extrabold text-gold-strong">
-            <Pin aria-hidden="true" className="size-3" />
-            <span>{postCopy.pinnedBadge}</span>
-          </span>
-        ) : null}
-
-        {item.publishedAt ? (
-          <LocalTime
-            iso={item.publishedAt}
-            locale={postLocale}
-            variant="datetime"
-            className="font-medium text-slate-500"
-          />
-        ) : null}
-
-        {showGwMeta && item.gameweekId ? (
-          <>
-            {item.publishedAt ? <span aria-hidden="true">·</span> : null}
-            <span className="font-bold text-pitch-strong">
-              {format(postCopy.gwBadge, { gw: item.gameweekId })}
-            </span>
-          </>
-        ) : null}
-
-        {item.team ? (
-          <>
-            {item.publishedAt || showGwMeta ? (
-              <span aria-hidden="true">·</span>
-            ) : null}
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-0.5 ps-1.5 pe-2.5 text-micro font-semibold text-navy">
-              <TeamBadge
-                code={item.team.code}
-                shortName={item.team.shortName}
-                className="size-3.5"
-              />
-              <span>{clubName}</span>
-            </span>
-          </>
-        ) : null}
-      </div>
-
-      {langSwitcherPill}
     </div>
   ) : null;
 
@@ -182,16 +163,54 @@ export function NewsCard({
       id={item.slug}
       className="news-card-shell scroll-mt-20 overflow-hidden rounded-2xl"
     >
-      {renderInlineFull ? (
-        /* MODE 1: Quick Post or Full-In-Feed Post — Clean, badge-free, 100% inline */
-        <div dir={contentDir} className="px-4 pt-4 pb-3.5 sm:px-5 sm:pt-5">
-          {metadataRow}
+      {!useTopMediaStage ? (
+        /* CASE A: Text-Only or Multi-Image Inline Post Without Cover Image */
+        <div dir={contentDir} className="px-4 pt-4 pb-3 sm:px-5 sm:pt-5">
+          {item.publishedAt || item.team || showGwMeta || isBilingual ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                {item.team ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-0.5 ps-1.5 pe-2.5 text-chip-gw font-semibold text-navy">
+                    <TeamBadge
+                      code={item.team.code}
+                      shortName={item.team.shortName}
+                      className="size-3.5"
+                    />
+                    <span>{clubName}</span>
+                  </span>
+                ) : null}
+
+                {item.publishedAt ? (
+                  <>
+                    {item.team ? <span aria-hidden="true">·</span> : null}
+                    <LocalTime
+                      iso={item.publishedAt}
+                      locale={postLocale}
+                      variant="editorialDateTime"
+                    />
+                  </>
+                ) : null}
+
+                {showGwMeta && item.gameweekId ? (
+                  <>
+                    {item.team || item.publishedAt ? (
+                      <span aria-hidden="true">·</span>
+                    ) : null}
+                    <span className="font-bold text-pitch-strong">
+                      {format(postCopy.gwBadge, { gw: item.gameweekId })}
+                    </span>
+                  </>
+                ) : null}
+              </div>
+
+              {langSwitcherPill}
+            </div>
+          ) : null}
 
           {title ? (
             <h2
               className={cn(
-                "font-heading font-bold text-navy",
-                hasAnyMeta && "mt-2.5",
+                "mt-3 font-heading font-bold text-navy",
                 headlineSizeClass
               )}
             >
@@ -199,92 +218,229 @@ export function NewsCard({
             </h2>
           ) : null}
 
-          {showStandaloneCoverInFullMode && item.coverImageUrl ? (
-            <div className="mt-3 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={item.coverImageUrl}
-                alt={shareLabel}
-                loading="lazy"
-                decoding="async"
-                className="block h-auto w-full object-cover"
-              />
-            </div>
-          ) : null}
-
           {inlineBodyHtml ? (
             <div
-              className={cn(
-                "editorial-prose",
-                title || showStandaloneCoverInFullMode || hasAnyMeta
-                  ? "mt-3"
-                  : ""
-              )}
+              className="editorial-prose mt-2.5"
               dangerouslySetInnerHTML={{ __html: inlineBodyHtml }}
             />
+          ) : shortText ? (
+            <p
+              className={cn(
+                "whitespace-pre-line text-sm leading-relaxed text-slate-800 sm:text-base",
+                title ? "mt-2" : "mt-3 font-medium text-navy"
+              )}
+            >
+              {shortText}
+            </p>
           ) : null}
         </div>
       ) : (
-        /* MODE 2: Standard Editorial Article — Clean uncovered image + crisp card body */
+        /* CASE B: Classic Dramatic Media Stage with Bottom Black Fade & White Title Overlay */
         <>
-          {item.heroImageUrl ? (
-            <Link
-              href={articleHref}
-              aria-label={shareLabel}
-              className={cn(
-                "group relative block w-full overflow-hidden border-b border-slate-100 focus-visible:outline-none",
-                item.isHeroPitchSnapshot
-                  ? "post-media-stage flex max-h-[var(--post-pitch-stage-max-h)] items-center justify-center py-2"
-                  : "aspect-16/10 bg-slate-100"
-              )}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={item.heroImageUrl}
-                alt={shareLabel}
-                loading="lazy"
-                decoding="async"
-                className={cn(
-                  "w-full transition-transform duration-500 group-hover:scale-[1.02] motion-reduce:group-hover:scale-100",
-                  item.isHeroPitchSnapshot
-                    ? "max-h-[var(--post-pitch-stage-max-h)] object-contain"
-                    : "h-full object-cover"
+          <div
+            className={cn(
+              "post-media-stage relative w-full overflow-hidden",
+              item.isHeroPitchSnapshot
+                ? "flex max-h-[var(--post-pitch-stage-max-h)] items-center justify-center py-2"
+                : "aspect-16/10 min-h-56"
+            )}
+          >
+            {renderInlineFull ? (
+              /* Inline Full Post Stage (Static — no zoom popup, no article redirect) */
+              <div className="relative h-full w-full">
+                {stageImageUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={stageImageUrl}
+                    alt={shareLabel}
+                    loading="lazy"
+                    decoding="async"
+                    className={cn(
+                      "w-full",
+                      item.isHeroPitchSnapshot
+                        ? "max-h-[var(--post-pitch-stage-max-h)] object-contain"
+                        : "h-full object-cover"
+                    )}
+                  />
+                ) : null}
+
+                <div
+                  aria-hidden="true"
+                  className="post-media-fade absolute inset-0"
+                />
+
+                <div
+                  dir={contentDir}
+                  className="absolute inset-x-0 bottom-0 p-4 sm:p-5"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5 text-chip-gw font-medium text-white/85 sm:text-xs">
+                    {item.publishedAt ? (
+                      <LocalTime
+                        iso={item.publishedAt}
+                        locale={postLocale}
+                        variant="editorialDateTime"
+                      />
+                    ) : null}
+                    {showGwMeta && item.gameweekId ? (
+                      <>
+                        {item.publishedAt ? (
+                          <span aria-hidden="true">·</span>
+                        ) : null}
+                        <span className="font-semibold text-pitch">
+                          {format(postCopy.gwBadge, { gw: item.gameweekId })}
+                        </span>
+                      </>
+                    ) : null}
+                  </div>
+
+                  {title ? (
+                    <h2
+                      className={cn(
+                        "mt-1 font-heading font-bold text-white drop-shadow-xs",
+                        headlineSizeClass
+                      )}
+                    >
+                      {title}
+                    </h2>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              /* Standard Article Media Stage (Links to /news/[slug] — exact classic look) */
+              <Link
+                href={articleHref}
+                aria-label={shareLabel}
+                className="group block h-full w-full focus-visible:outline-none"
+              >
+                {stageImageUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={stageImageUrl}
+                    alt={shareLabel}
+                    loading="lazy"
+                    decoding="async"
+                    className={cn(
+                      "w-full transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100",
+                      item.isHeroPitchSnapshot
+                        ? "max-h-[var(--post-pitch-stage-max-h)] object-contain"
+                        : "h-full object-cover"
+                    )}
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <DoctorFplLogoMark
+                      tone="light"
+                      className="size-24 opacity-20 transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
                 )}
-              />
-            </Link>
-          ) : null}
 
-          <div dir={contentDir} className="px-4 pt-3.5 pb-3 sm:px-5 sm:pt-4">
-            {metadataRow}
+                <div
+                  aria-hidden="true"
+                  className="post-media-fade absolute inset-0"
+                />
 
+                <div
+                  dir={contentDir}
+                  className="absolute inset-x-0 bottom-0 p-4 sm:p-5"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5 text-chip-gw font-medium text-white/80 sm:text-xs">
+                    {item.publishedAt ? (
+                      <LocalTime
+                        iso={item.publishedAt}
+                        locale={postLocale}
+                        variant="editorialDateTime"
+                      />
+                    ) : null}
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock aria-hidden="true" className="size-3" />
+                      {format(postCopy.readingTime, {
+                        mins: item.readingMinutes,
+                      })}
+                    </span>
+                    {showGwMeta && item.gameweekId ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-pitch">
+                          {format(postCopy.gwBadge, { gw: item.gameweekId })}
+                        </span>
+                      </>
+                    ) : null}
+                  </div>
+
+                  {title ? (
+                    <h2
+                      className={cn(
+                        "mt-1 font-heading font-bold text-white drop-shadow-xs transition-colors group-hover:text-pitch",
+                        headlineSizeClass
+                      )}
+                    >
+                      {title}
+                    </h2>
+                  ) : null}
+                </div>
+              </Link>
+            )}
+
+            {/* Top Overlay Row: ONLY Optional Club Pill + Optional Language Switcher (Zero kind/pinned badges) */}
+            {item.team || langSwitcherPill ? (
+              <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 sm:p-4">
+                <div
+                  dir={contentDir}
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  {item.team ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-navy-deep/85 py-0.5 ps-1.5 pe-2.5 text-chip-gw font-semibold text-white backdrop-blur-xs">
+                      <TeamBadge
+                        code={item.team.code}
+                        shortName={item.team.shortName}
+                        className="size-4"
+                      />
+                      <span>{clubName}</span>
+                    </span>
+                  ) : null}
+                </div>
+
+                {langSwitcherPill}
+              </div>
+            ) : null}
+          </div>
+
+          {/* Body Below Media Stage */}
+          {renderInlineFull ? (
+            item.coverImageUrl && inlineBodyHtml ? (
+              <div dir={contentDir} className="px-4 pt-3 pb-2.5 sm:px-5">
+                <div
+                  className="editorial-prose"
+                  dangerouslySetInnerHTML={{ __html: inlineBodyHtml }}
+                />
+              </div>
+            ) : shortText ? (
+              <div dir={contentDir} className="px-4 pt-3 pb-2.5 sm:px-5">
+                <p className="whitespace-pre-line text-sm leading-relaxed text-slate-800 sm:text-base">
+                  {shortText}
+                </p>
+              </div>
+            ) : null
+          ) : (
             <Link
               href={articleHref}
-              className="group block focus-visible:outline-none"
+              dir={contentDir}
+              className="group block px-4 pt-3 pb-2.5 focus-visible:outline-none sm:px-5"
             >
-              {title ? (
-                <h2
-                  className={cn(
-                    "font-heading font-bold text-navy transition-colors group-hover:text-action",
-                    hasAnyMeta && "mt-2",
-                    headlineSizeClass
-                  )}
-                >
-                  {title}
-                </h2>
-              ) : null}
-
               {teaser ? (
-                <p
-                  className={cn(
-                    "line-clamp-2 text-sm leading-relaxed text-slate-700",
-                    title ? "mt-1.5" : "mt-2"
-                  )}
-                >
+                <p className="teaser-fade-mask line-clamp-2 text-sm leading-relaxed text-slate-700">
                   {teaser}
                 </p>
               ) : null}
 
-              <span className="mt-2 inline-flex items-center gap-1 text-xs font-extrabold text-action transition-colors group-hover:text-navy">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 text-xs font-extrabold text-action transition-colors group-hover:text-navy",
+                  teaser && "mt-1.5"
+                )}
+              >
                 <span>{postCopy.readMoreAction}</span>
                 <ArrowRight
                   aria-hidden="true"
@@ -292,7 +448,7 @@ export function NewsCard({
                 />
               </span>
             </Link>
-          </div>
+          )}
         </>
       )}
 
@@ -307,7 +463,7 @@ export function NewsCard({
         </div>
       ) : null}
 
-      {/* Facebook-Style Reaction Button + Top-3 Counter + Share */}
+      {/* Icon-Only Reaction Button + Top-3 Facebook Summary Cluster + Icon-Only Share */}
       <div className="border-t border-slate-200/75 bg-slate-50/55 px-3.5 py-2 sm:px-5 sm:py-2.5">
         <ReactionsBar
           articleId={item.id}

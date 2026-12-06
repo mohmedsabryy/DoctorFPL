@@ -24,15 +24,6 @@ import {
 import { toastError, toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-const ACTIVE_BUTTON_CLASS: Record<EditorialReactionType, string> = {
-  LIKE: "reaction-active-like",
-  LOVE: "reaction-active-love",
-  HAHA: "reaction-active-amber",
-  FIRE: "reaction-active-fire",
-  WOW: "reaction-active-amber",
-  SAD: "reaction-active-amber",
-};
-
 const VALID_REACTION_LOOKUP = new Set<string>(EDITORIAL_REACTIONS);
 
 function parseReactionAttribute(
@@ -45,17 +36,13 @@ function parseReactionAttribute(
 }
 
 /**
- * Facebook-Style Tactile Reaction & Share Bar:
- * - Single primary `أعجبني` / `Like` button:
- *   - 1-tap toggles `LIKE` (or clears the active reaction if already reacted).
- *   - Mobile long-press (`320ms`) pops open the 6-orb Reaction Tray above the
- *     button, supporting both drag-and-release finger scrub AND lift-then-tap.
- *   - Desktop mouse hover (`150ms` intent) pops open the 6-orb Reaction Tray.
- *   - Once chosen, the button transforms into the selected reaction's 3D icon
- *     and localized label (`أحببته`, `أضحكني`, `نار`, `واو`, `أحزنني`).
- * - Top-3 overlapping emojis + total counter right beside the button, clickable
- *   to view per-reaction counts.
- * - Balanced `مشاركة` / `Share` pill button on `inline-end`.
+ * Icon-Only Facebook-Style Reaction & Share Bar:
+ * - Circular Icon-Only Reaction Button (NO text label — outline Like when idle,
+ *   selected 3D Facebook reaction icon when reacted).
+ * - Long-press on mobile (`320ms` + slide-and-release scrub or tap) & mouse
+ *   hover on desktop pop open the dark Facebook 7-reaction capsule tray.
+ * - Top-3 overlapping emojis + count right beside the button.
+ * - Circular Icon-Only Share button on `inline-end`.
  */
 export function ReactionsBar({
   articleId,
@@ -423,9 +410,6 @@ export function ReactionsBar({
     (t) => (counts[t] ?? 0) > 0
   ).sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0));
 
-  const primaryLabel = viewerReaction
-    ? copy[viewerReaction]
-    : copy.defaultAction;
   const primaryAriaLabel = viewerReaction
     ? format(copy.removeReactionAria, { reaction: copy[viewerReaction] })
     : copy.defaultAction;
@@ -435,19 +419,19 @@ export function ReactionsBar({
       ref={containerRef}
       className="relative flex flex-nowrap items-center justify-between gap-2 select-none"
     >
-      {/* Start Side: Primary Like/Reaction Trigger + Top-3 Summary Cluster */}
-      <div className="flex min-w-0 items-center gap-1.5">
+      {/* Start Side: Icon-Only Reaction Button + Top-3 Facebook Summary Cluster */}
+      <div className="flex min-w-0 items-center gap-2">
         <div
           onPointerEnter={handleMouseZoneEnter}
           onPointerLeave={handleMouseZoneLeave}
           className="relative inline-flex"
         >
-          {/* Floating Facebook-Style 6-Orb Reaction Tray */}
+          {/* Floating Dark Facebook-Style 7-Orb Reaction Capsule */}
           {pickerOpen ? (
             <div
               role="toolbar"
               aria-label={copy.pickerAria}
-              className="reaction-tray-popover absolute start-0 bottom-full z-30 mb-2 flex items-center gap-1 rounded-full px-2 py-1.5"
+              className="reaction-tray-popover absolute start-0 bottom-full z-30 mb-2 flex items-center gap-1 rounded-full px-2 py-1.5 sm:gap-1.5 sm:px-2.5"
             >
               {EDITORIAL_REACTIONS.map((type) => {
                 const isSelected = viewerReaction === type;
@@ -468,19 +452,11 @@ export function ReactionsBar({
                       if (e.pointerType === "mouse") setHoveredType(null);
                     }}
                     onClick={() => void handleReact(type)}
-                    className={cn(
-                      "reaction-picker-orb inline-flex cursor-pointer items-center justify-center rounded-full p-0.5 focus-visible:ring-2 focus-visible:ring-action focus-visible:outline-none",
-                      isSelected && "ring-2 ring-action"
-                    )}
+                    className="reaction-picker-orb inline-flex cursor-pointer items-center justify-center rounded-full p-0.5 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
                   >
-                    {isHovered ? (
-                      <span className="pointer-events-none absolute -top-6 rounded-full bg-navy-deep px-2 py-0.5 text-micro font-bold whitespace-nowrap text-white shadow-xs">
-                        {copy[type]}
-                      </span>
-                    ) : null}
                     <ReactionVectorIcon
                       type={type}
-                      className="size-8 sm:size-8.5"
+                      className="size-8 sm:size-9"
                     />
                   </button>
                 );
@@ -490,6 +466,7 @@ export function ReactionsBar({
 
           <button
             type="button"
+            title={primaryAriaLabel}
             aria-label={primaryAriaLabel}
             aria-pressed={Boolean(viewerReaction)}
             aria-expanded={pickerOpen}
@@ -501,8 +478,10 @@ export function ReactionsBar({
             onClick={handlePrimaryClick}
             onKeyDown={handlePrimaryKeyDown}
             className={cn(
-              "reaction-trigger-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-extrabold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-action focus-visible:outline-none sm:h-9 sm:px-3.5",
-              viewerReaction && ACTIVE_BUTTON_CLASS[viewerReaction],
+              "inline-flex size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all active:scale-95 focus-visible:ring-2 focus-visible:ring-action focus-visible:outline-none sm:size-9",
+              viewerReaction
+                ? "bg-transparent p-0"
+                : "border border-slate-200 bg-white text-navy shadow-2xs hover:border-action hover:text-action",
               pickerOpen && "touch-none"
             )}
           >
@@ -510,18 +489,17 @@ export function ReactionsBar({
               <ReactionVectorIcon
                 type={viewerReaction}
                 className={cn(
-                  "size-5",
+                  "size-7 sm:size-7.5",
                   poppedType === viewerReaction && "animate-reaction-pop"
                 )}
               />
             ) : (
               <ReactionOutlineLikeIcon className="size-4" />
             )}
-            <span>{primaryLabel}</span>
           </button>
         </div>
 
-        {/* Top-3 Overlapping Emojis + Total Counter */}
+        {/* Top-3 Overlapping Reactions + Count (Exact Facebook Style) */}
         {total > 0 ? (
           <div className="relative inline-flex items-center">
             <ReactionSummaryCluster
@@ -551,16 +529,15 @@ export function ReactionsBar({
         ) : null}
       </div>
 
-      {/* End Side: Balanced Tactile Share Pill */}
+      {/* End Side: Icon-Only Circular Share Button (Matches Old Card Design) */}
       <button
         type="button"
         title={dict.news.shareArticle}
         aria-label={dict.news.shareArticle}
         onClick={handleShare}
-        className="reaction-trigger-btn inline-flex h-8.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-extrabold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-action focus-visible:outline-none sm:h-9 sm:px-3.5"
+        className="inline-flex size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-navy shadow-2xs transition-all hover:border-action hover:text-action active:scale-95 focus-visible:ring-2 focus-visible:ring-action focus-visible:outline-none sm:size-9"
       >
-        <Share2 aria-hidden="true" className="size-3.5" />
-        <span>{dict.news.shareArticle}</span>
+        <Share2 aria-hidden="true" className="size-4" />
       </button>
     </div>
   );

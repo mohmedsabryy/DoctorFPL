@@ -89,10 +89,12 @@ async function main() {
     "post with subheadings should classify as full article"
   );
 
-  // 1f. Quick post kind, 6 reactions (including HAHA), and smart mid-article HTML splitter
+  // 1f. Quick post kind, 7 Facebook reactions (including HAHA & ANGRY), and smart mid-article HTML splitter
   assert.equal(isValidEditorialKind("QUICK_POST"), true, "QUICK_POST must be a valid editorial kind");
   assert.equal(isValidReactionType("HAHA"), true, "HAHA must be a valid reaction type");
+  assert.equal(isValidReactionType("ANGRY"), true, "ANGRY must be a valid reaction type");
   assert.equal(emptyReactionCounts().HAHA, 0, "emptyReactionCounts must initialize HAHA to 0");
+  assert.equal(emptyReactionCounts().ANGRY, 0, "emptyReactionCounts must initialize ANGRY to 0");
 
   const briefSplit = splitEditorialHtmlForMidAd("<p>1</p><p>2</p><p>3</p>", 5, 3);
   assert.equal(briefSplit.after, null, "short articles must not split for mid-article ads");

@@ -9,7 +9,7 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * Clean outline thumbs-up icon for the un-reacted default `أعجبني` / `Like` state.
+ * Clean outline thumbs-up icon for the un-reacted circular reaction trigger.
  */
 export function ReactionOutlineLikeIcon({
   className,
@@ -34,10 +34,9 @@ export function ReactionOutlineLikeIcon({
 }
 
 /**
- * Rich multi-stop 3D expressive vector reaction orbs
- * (`Like · Love · Haha · Fire · Wow · Sad`).
- * Uses `useId()` per instance so radial/linear gradient IDs never collide when
- * multiple timeline cards are rendered on the same page.
+ * Facebook-authentic 3D vector reaction icons:
+ * `LIKE · LOVE · FIRE · HAHA · WOW · SAD · ANGRY`.
+ * Uses `useId()` per instance so SVG `<defs>` IDs never collide across cards.
  */
 export function ReactionVectorIcon({
   type,
@@ -50,8 +49,7 @@ export function ReactionVectorIcon({
 
   switch (type) {
     case "LIKE": {
-      const bgId = `rk-like-bg-${uid}`;
-      const shineId = `rk-like-sh-${uid}`;
+      const bgId = `fb-like-${uid}`;
       return (
         <svg
           viewBox="0 0 32 32"
@@ -60,34 +58,25 @@ export function ReactionVectorIcon({
           className={cn("size-7 shrink-0", className)}
         >
           <defs>
-            <radialGradient id={bgId} cx="35%" cy="22%" r="78%">
+            <linearGradient id={bgId} x1="50%" y1="0%" x2="50%" y2="100%">
               <stop offset="0%" stopColor="var(--color-react-like-top)" />
               <stop offset="55%" stopColor="var(--color-react-like-mid)" />
               <stop offset="100%" stopColor="var(--color-react-like-bot)" />
-            </radialGradient>
-            <linearGradient id={shineId} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop
-                offset="0%"
-                stopColor="var(--color-white)"
-                stopOpacity="0.42"
-              />
-              <stop
-                offset="100%"
-                stopColor="var(--color-white)"
-                stopOpacity="0"
-              />
             </linearGradient>
           </defs>
           <circle cx="16" cy="16" r="15" fill={`url(#${bgId})`} />
-          <ellipse
-            cx="16"
-            cy="8.2"
-            rx="9.5"
-            ry="4.6"
-            fill={`url(#${shineId})`}
+          {/* Rounded separated cuff */}
+          <rect
+            x="7.3"
+            y="14.2"
+            width="3.6"
+            height="9.2"
+            rx="1.35"
+            fill="var(--color-white)"
           />
+          {/* Smooth Facebook thumbs-up hand */}
           <path
-            d="M9.2 14.6h2.4c.44 0 .8.36.8.8v7.4c0 .44-.36.8-.8.8H9.2a1.2 1.2 0 0 1-1.2-1.2v-6.6c0-.66.54-1.2 1.2-1.2Zm4.5 7.95V14.3l2.48-4.72c.34-.65 1.08-.98 1.8-.78.78.22 1.27.98 1.15 1.78l-.43 2.82h3.58c1.28 0 2.22 1.18 1.93 2.43l-1.16 5.05a2.1 2.1 0 0 1-2.05 1.62H14.5a.8.8 0 0 1-.8-.95Z"
+            d="M12.6 14.45 15.15 9.2c.36-.72 1.15-1.08 1.92-.85.85.25 1.38 1.08 1.24 1.95l-.46 2.95h3.88c1.38 0 2.38 1.26 2.07 2.6l-1.22 5.25a2.25 2.25 0 0 1-2.2 1.75h-6.88a.9.9 0 0 1-.9-.9v-7.5Z"
             fill="var(--color-white)"
           />
         </svg>
@@ -95,8 +84,7 @@ export function ReactionVectorIcon({
     }
 
     case "LOVE": {
-      const bgId = `rk-love-bg-${uid}`;
-      const shineId = `rk-love-sh-${uid}`;
+      const bgId = `fb-love-${uid}`;
       return (
         <svg
           viewBox="0 0 32 32"
@@ -105,87 +93,24 @@ export function ReactionVectorIcon({
           className={cn("size-7 shrink-0", className)}
         >
           <defs>
-            <radialGradient id={bgId} cx="35%" cy="22%" r="78%">
+            <linearGradient id={bgId} x1="50%" y1="0%" x2="50%" y2="100%">
               <stop offset="0%" stopColor="var(--color-react-love-top)" />
-              <stop offset="56%" stopColor="var(--color-react-love-mid)" />
+              <stop offset="55%" stopColor="var(--color-react-love-mid)" />
               <stop offset="100%" stopColor="var(--color-react-love-bot)" />
-            </radialGradient>
-            <linearGradient id={shineId} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop
-                offset="0%"
-                stopColor="var(--color-white)"
-                stopOpacity="0.4"
-              />
-              <stop
-                offset="100%"
-                stopColor="var(--color-white)"
-                stopOpacity="0"
-              />
             </linearGradient>
           </defs>
           <circle cx="16" cy="16" r="15" fill={`url(#${bgId})`} />
-          <ellipse
-            cx="16"
-            cy="8.2"
-            rx="9.5"
-            ry="4.6"
-            fill={`url(#${shineId})`}
-          />
           <path
-            d="M16 23.8s-6.8-4.22-8.28-8.18c-1.1-2.96.58-6.02 3.68-6.32 1.88-.18 3.55.78 4.6 2.22 1.05-1.44 2.72-2.4 4.6-2.22 3.1.3 4.78 3.36 3.68 6.32-1.48 3.96-8.28 8.18-8.28 8.18Z"
+            d="M16 24.1c-.48 0-7.8-4.65-7.8-10.35 0-3.05 2.36-5.15 4.95-5.15 1.52 0 2.44.8 2.85 1.68.41-.88 1.33-1.68 2.85-1.68 2.59 0 4.95 2.1 4.95 5.15 0 5.7-7.32 10.35-7.8 10.35Z"
             fill="var(--color-white)"
-          />
-        </svg>
-      );
-    }
-
-    case "HAHA": {
-      const bgId = `rk-haha-bg-${uid}`;
-      return (
-        <svg
-          viewBox="0 0 32 32"
-          fill="none"
-          aria-hidden="true"
-          className={cn("size-7 shrink-0", className)}
-        >
-          <defs>
-            <radialGradient id={bgId} cx="38%" cy="24%" r="76%">
-              <stop offset="0%" stopColor="var(--color-react-face-top)" />
-              <stop offset="62%" stopColor="var(--color-react-face-mid)" />
-              <stop offset="100%" stopColor="var(--color-react-face-bot)" />
-            </radialGradient>
-          </defs>
-          <circle cx="16" cy="16" r="15" fill={`url(#${bgId})`} />
-          {/* Squinting laughing chevron eyes */}
-          <path
-            d="M8.8 11.2 12.6 13l-3.8 1.8M23.2 11.2 19.4 13l3.8 1.8"
-            stroke="var(--color-react-feature)"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          {/* Wide open joyful laugh mouth */}
-          <path
-            d="M8.5 16.6h15c0 4.8-3.36 8.3-7.5 8.3s-7.5-3.5-7.5-8.3Z"
-            fill="var(--color-react-feature)"
-          />
-          {/* Crisp top teeth band */}
-          <path
-            d="M9.1 16.6h13.8c-.2 1.45-.55 2.15-1.1 2.15H10.2c-.55 0-.9-.7-1.1-2.15Z"
-            fill="var(--color-white)"
-          />
-          {/* Warm tongue arc */}
-          <path
-            d="M11.6 22.9c1.1-1.45 2.65-2.15 4.4-2.15s3.3.7 4.4 2.15A7.2 7.2 0 0 1 16 24.9a7.2 7.2 0 0 1-4.4-2Z"
-            fill="var(--color-react-tongue)"
           />
         </svg>
       );
     }
 
     case "FIRE": {
-      const bgId = `rk-fire-bg-${uid}`;
-      const coreId = `rk-fire-core-${uid}`;
+      const bgId = `fb-fire-${uid}`;
+      const coreId = `fb-fire-core-${uid}`;
       return (
         <svg
           viewBox="0 0 32 32"
@@ -194,28 +119,29 @@ export function ReactionVectorIcon({
           className={cn("size-7 shrink-0", className)}
         >
           <defs>
-            <radialGradient id={bgId} cx="50%" cy="24%" r="78%">
+            <linearGradient id={bgId} x1="50%" y1="0%" x2="50%" y2="100%">
               <stop offset="0%" stopColor="var(--color-react-fire-top)" />
-              <stop offset="58%" stopColor="var(--color-react-fire-mid)" />
+              <stop offset="55%" stopColor="var(--color-react-fire-mid)" />
               <stop offset="100%" stopColor="var(--color-react-fire-bot)" />
-            </radialGradient>
+            </linearGradient>
             <linearGradient id={coreId} x1="50%" y1="0%" x2="50%" y2="100%">
               <stop offset="0%" stopColor="var(--color-white)" />
-              <stop offset="55%" stopColor="var(--color-react-fire-core)" />
+              <stop offset="52%" stopColor="var(--color-react-fire-core)" />
               <stop offset="100%" stopColor="var(--color-gold)" />
             </linearGradient>
           </defs>
           <circle cx="16" cy="16" r="15" fill={`url(#${bgId})`} />
           <path
-            d="M16.7 6.2c.42 3.05-1.02 5.05-2.62 6.68-1.66 1.68-3.08 3.42-3.08 5.92a5.1 5.1 0 0 0 10.2 0c0-2.06-.92-3.84-2.16-5.12.22 1.52-.62 2.66-1.82 2.66-1.15 0-1.92-.92-1.76-2.22.16-1.42 1.24-2.62 1.98-3.95.68-1.22.74-2.62-.74-3.97Z"
+            d="M16.75 6.1c.44 3.1-1.02 5.1-2.64 6.74-1.68 1.7-3.11 3.45-3.11 5.96a5.15 5.15 0 0 0 10.3 0c0-2.08-.93-3.88-2.18-5.16.22 1.54-.63 2.68-1.84 2.68-1.16 0-1.94-.92-1.78-2.24.16-1.44 1.25-2.64 2-3.98.68-1.22.74-2.64-.75-4Z"
             fill={`url(#${coreId})`}
           />
         </svg>
       );
     }
 
-    case "WOW": {
-      const bgId = `rk-wow-bg-${uid}`;
+    case "HAHA": {
+      const bgId = `fb-haha-bg-${uid}`;
+      const mouthClipId = `fb-haha-mouth-${uid}`;
       return (
         <svg
           viewBox="0 0 32 32"
@@ -224,59 +150,95 @@ export function ReactionVectorIcon({
           className={cn("size-7 shrink-0", className)}
         >
           <defs>
-            <radialGradient id={bgId} cx="38%" cy="24%" r="76%">
+            <radialGradient id={bgId} cx="50%" cy="28%" r="76%">
               <stop offset="0%" stopColor="var(--color-react-face-top)" />
-              <stop offset="62%" stopColor="var(--color-react-face-mid)" />
+              <stop offset="58%" stopColor="var(--color-react-face-mid)" />
+              <stop offset="100%" stopColor="var(--color-react-face-bot)" />
+            </radialGradient>
+            <clipPath id={mouthClipId}>
+              <path d="M7.6 16.7Q16 17.35 24.4 16.7C24.05 23.25 20.4 26.4 16 26.4c-4.4 0-8.05-3.15-8.4-9.7Z" />
+            </clipPath>
+          </defs>
+          <circle cx="16" cy="16" r="15" fill={`url(#${bgId})`} />
+          {/* Squinting happy > < eyes */}
+          <path
+            d="M8.1 10.8 12.6 12.95 8.3 14.9M23.9 10.8l-4.5 2.15 4.3 1.95"
+            stroke="var(--color-react-feature)"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {/* Deep espresso mouth + clipped coral-pink tongue (exact Facebook Haha) */}
+          <path
+            d="M7.6 16.7Q16 17.35 24.4 16.7C24.05 23.25 20.4 26.4 16 26.4c-4.4 0-8.05-3.15-8.4-9.7Z"
+            fill="var(--color-react-feature)"
+          />
+          <ellipse
+            cx="16"
+            cy="24.55"
+            rx="6.25"
+            ry="4.15"
+            fill="var(--color-react-tongue)"
+            clipPath={`url(#${mouthClipId})`}
+          />
+        </svg>
+      );
+    }
+
+    case "WOW": {
+      const bgId = `fb-wow-${uid}`;
+      return (
+        <svg
+          viewBox="0 0 32 32"
+          fill="none"
+          aria-hidden="true"
+          className={cn("size-7 shrink-0", className)}
+        >
+          <defs>
+            <radialGradient id={bgId} cx="50%" cy="28%" r="76%">
+              <stop offset="0%" stopColor="var(--color-react-face-top)" />
+              <stop offset="58%" stopColor="var(--color-react-face-mid)" />
               <stop offset="100%" stopColor="var(--color-react-face-bot)" />
             </radialGradient>
           </defs>
           <circle cx="16" cy="16" r="15" fill={`url(#${bgId})`} />
-          {/* Surprised arched eyebrows */}
+          {/* Arched surprised eyebrows */}
           <path
-            d="M9.3 10.2c1.1-1.2 2.9-1.2 4 0M18.7 10.2c1.1-1.2 2.9-1.2 4 0"
+            d="M8.8 8.7q2.2-1.85 4.4-.15M18.8 8.55q2.2-1.7 4.4.15"
             stroke="var(--color-react-feature)"
-            strokeWidth="1.75"
+            strokeWidth="1.65"
             strokeLinecap="round"
           />
-          {/* Eyes */}
+          {/* Dark oval eyes */}
           <ellipse
-            cx="11.3"
-            cy="13.8"
-            rx="1.75"
-            ry="2.25"
+            cx="11.1"
+            cy="12.8"
+            rx="1.8"
+            ry="2.35"
             fill="var(--color-react-feature)"
           />
           <ellipse
-            cx="20.7"
-            cy="13.8"
-            rx="1.75"
-            ry="2.25"
+            cx="20.9"
+            cy="12.8"
+            rx="1.8"
+            ry="2.35"
             fill="var(--color-react-feature)"
           />
-          <circle cx="10.8" cy="13" r="0.55" fill="var(--color-white)" />
-          <circle cx="20.2" cy="13" r="0.55" fill="var(--color-white)" />
-          {/* 3D Open "O" Mouth */}
+          {/* Pure vertical oval mouth (exact Facebook Wow) */}
           <ellipse
             cx="16"
-            cy="21.2"
-            rx="3.4"
-            ry="4.4"
+            cy="21.35"
+            rx="3.45"
+            ry="4.65"
             fill="var(--color-react-feature)"
-          />
-          <ellipse
-            cx="16"
-            cy="23.4"
-            rx="2.1"
-            ry="1.45"
-            fill="var(--color-react-tongue)"
           />
         </svg>
       );
     }
 
     case "SAD": {
-      const bgId = `rk-sad-bg-${uid}`;
-      const tearId = `rk-sad-tear-${uid}`;
+      const bgId = `fb-sad-${uid}`;
+      const tearId = `fb-sad-tear-${uid}`;
       return (
         <svg
           viewBox="0 0 32 32"
@@ -285,9 +247,9 @@ export function ReactionVectorIcon({
           className={cn("size-7 shrink-0", className)}
         >
           <defs>
-            <radialGradient id={bgId} cx="38%" cy="24%" r="76%">
+            <radialGradient id={bgId} cx="50%" cy="28%" r="76%">
               <stop offset="0%" stopColor="var(--color-react-face-top)" />
-              <stop offset="62%" stopColor="var(--color-react-face-mid)" />
+              <stop offset="58%" stopColor="var(--color-react-face-mid)" />
               <stop offset="100%" stopColor="var(--color-react-face-bot)" />
             </radialGradient>
             <linearGradient id={tearId} x1="50%" y1="0%" x2="50%" y2="100%">
@@ -296,48 +258,96 @@ export function ReactionVectorIcon({
             </linearGradient>
           </defs>
           <circle cx="16" cy="16" r="15" fill={`url(#${bgId})`} />
-          {/* Sympathetic angled eyebrows */}
+          {/* Worried downward outer brows */}
           <path
-            d="M8.8 11.8c1.3-.3 2.8-.95 3.9-1.85M23.2 11.8c-1.3-.3-2.8-.95-3.9-1.85"
+            d="M7.8 13.5q2.4-2.15 5.3-1.75M24.2 13.5q-2.4-2.15-5.3-1.75"
             stroke="var(--color-react-feature)"
             strokeWidth="1.65"
             strokeLinecap="round"
           />
-          {/* Eyes */}
+          {/* Lower-set sad eyes */}
           <ellipse
-            cx="11.4"
-            cy="14.8"
-            rx="1.65"
-            ry="2.05"
+            cx="11"
+            cy="16.4"
+            rx="1.85"
+            ry="2.1"
             fill="var(--color-react-feature)"
           />
           <ellipse
-            cx="20.6"
-            cy="14.8"
-            rx="1.65"
-            ry="2.05"
+            cx="21"
+            cy="16.4"
+            rx="1.85"
+            ry="2.1"
             fill="var(--color-react-feature)"
           />
-          <circle cx="10.9" cy="14.1" r="0.5" fill="var(--color-white)" />
-          <circle cx="20.1" cy="14.1" r="0.5" fill="var(--color-white)" />
-          {/* Sad upturned-center arc mouth */}
+          {/* Small sad downward frown */}
           <path
-            d="M11.8 22.8c1.3-2.1 7.1-2.1 8.4 0"
+            d="M12.7 23.6q3.3-2.35 6.6 0"
             stroke="var(--color-react-feature)"
-            strokeWidth="1.9"
+            strokeWidth="1.8"
             strokeLinecap="round"
           />
-          {/* Glossy 3D Teardrop */}
+          {/* Glossy cyan teardrop under outer eye */}
           <path
-            d="M22.8 16.8c1.15 1.85 2.15 3.28 2.15 4.45a2.15 2.15 0 1 1-4.3 0c0-1.17 1-2.6 2.15-4.45Z"
+            d="M8.9 18.1c1.15 1.85 2.1 3.2 2.1 4.35a2.1 2.1 0 1 1-4.2 0c0-1.15.95-2.5 2.1-4.35Z"
             fill={`url(#${tearId})`}
           />
           <circle
-            cx="22.1"
-            cy="20.7"
-            r="0.55"
+            cx="8.25"
+            cy="22"
+            r="0.5"
             fill="var(--color-white)"
             fillOpacity="0.8"
+          />
+        </svg>
+      );
+    }
+
+    case "ANGRY": {
+      const bgId = `fb-angry-${uid}`;
+      return (
+        <svg
+          viewBox="0 0 32 32"
+          fill="none"
+          aria-hidden="true"
+          className={cn("size-7 shrink-0", className)}
+        >
+          <defs>
+            <linearGradient id={bgId} x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stopColor="var(--color-react-angry-top)" />
+              <stop offset="52%" stopColor="var(--color-react-angry-mid)" />
+              <stop offset="100%" stopColor="var(--color-react-angry-bot)" />
+            </linearGradient>
+          </defs>
+          <circle cx="16" cy="16" r="15" fill={`url(#${bgId})`} />
+          {/* Plunging V-angled furrowed brows */}
+          <path
+            d="M7.4 13.7q3.8 1.15 7.1 2.85M24.6 13.7q-3.8 1.15-7.1 2.85"
+            stroke="var(--color-react-feature)"
+            strokeWidth="2.05"
+            strokeLinecap="round"
+          />
+          {/* Intense eyes tucked beneath brows */}
+          <ellipse
+            cx="11.2"
+            cy="17.65"
+            rx="1.85"
+            ry="1.75"
+            fill="var(--color-react-feature)"
+          />
+          <ellipse
+            cx="20.8"
+            cy="17.65"
+            rx="1.85"
+            ry="1.75"
+            fill="var(--color-react-feature)"
+          />
+          {/* Tight angry frown */}
+          <path
+            d="M12.3 23.5q3.7-1.8 7.4 0"
+            stroke="var(--color-react-feature)"
+            strokeWidth="1.9"
+            strokeLinecap="round"
           />
         </svg>
       );
@@ -346,8 +356,9 @@ export function ReactionVectorIcon({
 }
 
 /**
- * Overlapping top-3 3D reaction stack + total number, matching Facebook's
- * reaction summary counter.
+ * Facebook-style top-3 reaction summary cluster:
+ * Gentle edge kiss + crisp thin cutout ring so every emoji's full
+ * face stays clearly visible without eating half the adjacent icon.
  */
 export function ReactionSummaryCluster({
   total,
@@ -376,15 +387,15 @@ export function ReactionSummaryCluster({
             key={type}
             style={{ zIndex: 3 - idx }}
             className={cn(
-              "relative inline-flex rounded-full ring-2 ring-white",
-              idx > 0 && "-ms-1.5"
+              "reaction-cluster-item relative",
+              idx > 0 && "reaction-cluster-overlap"
             )}
           >
             <ReactionVectorIcon type={type} className="size-4.5" />
           </span>
         ))}
       </span>
-      <span className="text-xs font-extrabold tabular-nums text-slate-700">
+      <span className="text-xs font-semibold tabular-nums text-slate-600">
         {total}
       </span>
     </>
@@ -397,7 +408,7 @@ export function ReactionSummaryCluster({
         aria-label={ariaLabel}
         onClick={onClick}
         className={cn(
-          "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-slate-200/65 focus-visible:ring-2 focus-visible:ring-action focus-visible:outline-none",
+          "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-1.5 py-0.5 transition-colors hover:bg-slate-200/60 focus-visible:ring-2 focus-visible:ring-action focus-visible:outline-none",
           className
         )}
       >

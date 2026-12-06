@@ -7,6 +7,8 @@ import {
   formatDateTimeInViewerZone,
   formatEditorialDate,
   formatEditorialDateInViewerZone,
+  formatEditorialDateTime,
+  formatEditorialDateTimeInViewerZone,
   formatFixtureKickoff,
   formatFixtureKickoffInViewerZone,
   formatTimeInSiteZone,
@@ -19,6 +21,7 @@ export type LocalTimeVariant =
   | "time"
   | "datetime"
   | "editorialDate"
+  | "editorialDateTime"
   | "weekdayDateTime"
   | "fixtureKickoff";
 
@@ -29,6 +32,9 @@ function formatServer(
 ): string {
   if (variant === "editorialDate") {
     return formatEditorialDate(iso, locale);
+  }
+  if (variant === "editorialDateTime") {
+    return formatEditorialDateTime(iso, locale);
   }
   if (variant === "weekdayDateTime") {
     return formatWeekdayDateTime(iso, locale);
@@ -49,6 +55,9 @@ function formatClient(
 ): string {
   if (variant === "editorialDate") {
     return formatEditorialDateInViewerZone(iso, locale);
+  }
+  if (variant === "editorialDateTime") {
+    return formatEditorialDateTimeInViewerZone(iso, locale);
   }
   if (variant === "weekdayDateTime") {
     return formatWeekdayDateTimeInViewerZone(iso, locale);

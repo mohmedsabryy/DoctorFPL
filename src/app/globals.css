@@ -125,24 +125,28 @@
   --admin-sidebar-w: 16rem;
   --pitch-modal-max-w: 62rem;
 
-  /* 3D Global Reaction Palette (Facebook-Grade Expressive Orbs) */
-  --color-react-like-top: #47B2FF;
+  /* 3D Global Reaction Palette (Authentic Facebook 3D Orbs & Dark Tray) */
+  --color-react-like-top: #399DFF;
   --color-react-like-mid: #1877F2;
-  --color-react-like-bot: #094EB2;
-  --color-react-love-top: #FF758C;
+  --color-react-like-bot: #1059C4;
+  --color-react-love-top: #FF6980;
   --color-react-love-mid: #F33E58;
-  --color-react-love-bot: #C41832;
-  --color-react-fire-top: #FFB703;
-  --color-react-fire-mid: #FB5607;
-  --color-react-fire-bot: #C1121F;
-  --color-react-fire-core: #FFF3B0;
-  --color-react-face-top: #FFEF8A;
-  --color-react-face-mid: #FFCA28;
-  --color-react-face-bot: #F59E0B;
-  --color-react-feature: #593307;
-  --color-react-tongue: #F26B7A;
-  --color-react-tear-top: #56CCF2;
-  --color-react-tear-bot: #1D8FE1;
+  --color-react-love-bot: #D41936;
+  --color-react-fire-top: #FF9F1C;
+  --color-react-fire-mid: #F44E06;
+  --color-react-fire-bot: #C91818;
+  --color-react-fire-core: #FFE66D;
+  --color-react-face-top: #FFEA79;
+  --color-react-face-mid: #FFC83D;
+  --color-react-face-bot: #F5972C;
+  --color-react-angry-top: #EE3E32;
+  --color-react-angry-mid: #F67C2E;
+  --color-react-angry-bot: #FFC43D;
+  --color-react-feature: #3D1E08;
+  --color-react-tongue: #F25268;
+  --color-react-tear-top: #66DCFF;
+  --color-react-tear-bot: #1A85E8;
+  --color-react-tray-bg: #1C1E21;
 
   /* Font bindings */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -1976,27 +1980,38 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 }
 
 .reaction-tray-popover {
-  background-color: var(--color-white);
-  border: 1px solid color-mix(in srgb, var(--color-slate-300) 85%, transparent);
+  background-color: color-mix(in srgb, var(--color-react-tray-bg) 95%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
-    0 16px 36px -8px rgba(7, 19, 43, 0.24),
-    0 4px 12px -2px rgba(7, 19, 43, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  animation: reaction-tray-enter 200ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    0 14px 34px -4px rgba(0, 0, 0, 0.42),
+    0 4px 12px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(10px);
+  animation: reaction-tray-enter 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .reaction-picker-orb {
   position: relative;
   transition:
-    transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    filter 160ms ease;
+    transform 190ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 150ms ease;
 }
 
 .reaction-picker-orb:hover:not(:disabled),
 .reaction-picker-orb[data-hovered="true"] {
-  transform: translateY(-7px) scale(1.32);
-  filter: drop-shadow(0 8px 12px rgba(7, 19, 43, 0.22));
+  transform: translateY(-6px) scale(1.28);
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.36));
   z-index: 3;
+}
+
+.reaction-cluster-item {
+  display: inline-flex;
+  border-radius: 9999px;
+  background-color: var(--color-white);
+  padding: 1.5px;
+}
+
+.reaction-cluster-overlap {
+  margin-inline-start: -0.2rem;
 }
 
 .reaction-trigger-btn {

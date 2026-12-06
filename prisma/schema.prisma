@@ -42,10 +42,11 @@ enum ContentKind {
 enum ReactionType {
   LIKE
   LOVE
-  HAHA
   FIRE
+  HAHA
   WOW
   SAD
+  ANGRY
 }
 
 enum LeakCredibility {

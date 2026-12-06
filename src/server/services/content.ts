@@ -79,10 +79,11 @@ type RawArticleWithRelations = {
 const VALID_REACTIONS_SET = new Set<EditorialReactionType>([
   "LIKE",
   "LOVE",
-  "HAHA",
   "FIRE",
+  "HAHA",
   "WOW",
   "SAD",
+  "ANGRY",
 ]);
 
 async function loadReactionCountsForArticles(
@@ -370,7 +371,7 @@ export async function queryPublicEditorialFeed(): Promise<EditorialCardItem[]> {
 
 export const getPublicEditorialFeed = cachedRead(
   queryPublicEditorialFeed,
-  ["editorial-doctor-content-v6"],
+  ["editorial-doctor-content-v7"],
   { revalidate: 60, tags: [TAGS.content] }
 );
 
@@ -400,7 +401,7 @@ export async function queryPublicPressConferencesFeed(): Promise<
 
 export const getPublicPressConferencesFeed = cachedRead(
   queryPublicPressConferencesFeed,
-  ["editorial-press-conferences-v3"],
+  ["editorial-press-conferences-v4"],
   { revalidate: 60, tags: [TAGS.content] }
 );
 
@@ -508,7 +509,7 @@ export async function queryPublicEditorialBySlug(
 
 export const getPublicEditorialBySlug = cachedRead(
   queryPublicEditorialBySlug,
-  ["editorial-by-slug-v6"],
+  ["editorial-by-slug-v7"],
   { revalidate: 60, tags: [TAGS.content] }
 );
 
@@ -1075,9 +1076,10 @@ export function isValidReactionType(
   return (
     value === "LIKE" ||
     value === "LOVE" ||
-    value === "HAHA" ||
     value === "FIRE" ||
+    value === "HAHA" ||
     value === "WOW" ||
-    value === "SAD"
+    value === "SAD" ||
+    value === "ANGRY"
   );
 }
