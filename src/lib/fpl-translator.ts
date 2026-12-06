@@ -337,9 +337,11 @@ async function translateViaGemini(
 
   const models = [
     process.env.GEMINI_MODEL?.trim(),
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
     "gemini-flash-latest",
   ].filter((m): m is string => Boolean(m));
 
@@ -477,6 +479,18 @@ async function translateViaNeuralEndpoint(text: string): Promise<string> {
   return postprocessEnglishFplSegment(combined || text);
 }
 
+function resolveGeminiApiKey(): string | undefined {
+  const candidates = [
+    process.env.GOOGLE_GEMINI_API_KEY?.trim(),
+    process.env.GEMINI_API_KEY?.trim(),
+  ].filter((k): k is string => Boolean(k));
+
+  return (
+    candidates.find((k) => k.startsWith("AQ.") || k.startsWith("AIza")) ??
+    candidates[0]
+  );
+}
+
 async function translateBatchSegments(
   segments: string[],
   glossary: ReadonlyArray<readonly [string, string]>,
@@ -489,7 +503,7 @@ async function translateBatchSegments(
     };
   }
 
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const geminiKey = resolveGeminiApiKey();
   if (requireGemini) {
     if (!geminiKey) {
       throw new Error("GEMINI_KEY_MISSING");
