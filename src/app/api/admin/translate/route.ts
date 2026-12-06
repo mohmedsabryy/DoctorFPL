@@ -33,6 +33,7 @@ export async function POST(request: Request) {
       ok: true,
       titleEn: translated.titleEn,
       bodyEn: translated.bodyEn,
+      provider: translated.provider,
     });
   } catch (err) {
     console.error("[admin-translate] failed:", err);

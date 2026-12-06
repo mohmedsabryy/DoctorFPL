@@ -157,6 +157,24 @@ async function main() {
     "Auto-translated English HTML must preserve 100% of inline player cards, images, and size attributes"
   );
 
+  // 1i. Arab FPL idioms & slang regression check (must never produce literal 'charlatans', 'Malak', 'coaches', or 'this round')
+  const idiomSample = await translateEditorialArabicToEnglish({
+    titleAr: "",
+    bodyAr:
+      "<p>0.1% من إجمالي المدربين فعلوا التريبل كابتن على برونو فيرنانديز هذه الجولة، بينهم 226 مدرب عربي بالأول مليون 🇵🇹🤩</p><p>هل أنت أحد الدجالين ملاك برونو🤯🤯!؟</p>",
+  });
+  const lowerIdiomEn = idiomSample.bodyEn.toLowerCase();
+  assert(
+    !lowerIdiomEn.includes("charlatan") &&
+      !lowerIdiomEn.includes("malak") &&
+      !lowerIdiomEn.includes("coaches") &&
+      !lowerIdiomEn.includes("this round") &&
+      lowerIdiomEn.includes("triple captain") &&
+      lowerIdiomEn.includes("bruno"),
+    `Arab FPL idiom translation regressed: ${idiomSample.bodyEn}`
+  );
+  console.log(`translator-idiom OK (${idiomSample.provider}): ${idiomSample.bodyEn}`);
+
   // 2. Excerpt extraction & Arabic slug romanization
   const autoExcerpt = buildAutoExcerpt(null, clean, 120);
   assert(

@@ -102,8 +102,30 @@ export async function saveEditorialPostAction(
   if (!titleAr && !titleEn && !bodyAr && !bodyEn) {
     return { ok: false, error: copy.validationMissingTitle };
   }
-  if (wantsPublish && !bodyAr && !bodyEn && !titleAr && !titleEn) {
-    return { ok: false, error: copy.validationMissingBody };
+  if (wantsPublish) {
+    const arBodyPlain = extractPlainTextFromHtml(bodyAr);
+    const enBodyPlain = extractPlainTextFromHtml(bodyEn);
+
+    if (kind === "QUICK_POST") {
+      const quickPostHasBothLangs =
+        Boolean(titleAr || bodyAr) &&
+        Boolean(titleEn || bodyEn) &&
+        Boolean(titleAr) === Boolean(titleEn) &&
+        Boolean(bodyAr) === Boolean(bodyEn) &&
+        Boolean(arBodyPlain) === Boolean(enBodyPlain);
+      if (!quickPostHasBothLangs) {
+        return { ok: false, error: copy.validationBothLangsQuickPost };
+      }
+    } else if (
+      !titleAr ||
+      !bodyAr ||
+      !arBodyPlain ||
+      !titleEn ||
+      !bodyEn ||
+      !enBodyPlain
+    ) {
+      return { ok: false, error: copy.validationBothLangsArticle };
+    }
   }
 
   const excerptAr = buildAutoExcerpt(input.excerptAr, bodyAr);

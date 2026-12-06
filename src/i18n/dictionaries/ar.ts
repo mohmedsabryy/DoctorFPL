@@ -2252,8 +2252,8 @@ export const ar: Dictionary = {
       cropZoomLabel: "التكبير",
       cropApply: "اعتماد وحفظ القص",
       uploadingImage: "جارٍ رفع الصورة…",
-      langTabAr: "العربية (الأساسي)",
-      langTabEn: "English (اختياري)",
+      langTabAr: "العربية (إلزامي)",
+      langTabEn: "English (إلزامي)",
       langReadyDot: "مكتمل",
       langEmptyDot: "فارغ",
       titleArLabel: "عنوان المقال بالعربية",
@@ -2263,7 +2263,7 @@ export const ar: Dictionary = {
       excerptArPlaceholder: "سطر أو سطران يظهران تحت العنوان في صفحة الأخبار…",
       bodyArPlaceholder:
         "ابدأ الكتابة هنا… يمكنك لصق الصور مباشرة بـ Ctrl+V في أي مكان، أو الضغط على زر (إدراج ملعب كصورة) لوضع تشكيلة ثابتة بهوية الموقع.",
-      titleEnLabel: "عنوان المنشور بالإنجليزية (اختياري للبوستات القصيرة)",
+      titleEnLabel: "عنوان المنشور بالإنجليزية (إلزامي للمقال / اختياري للبوست السريع)",
       titleEnPlaceholder: "Write headline in English…",
       excerptEnLabel: "ملخص قصير بالإنجليزية (اختياري)",
       excerptEnPlaceholder: "Brief 1-2 sentence summary…",
@@ -2340,6 +2340,10 @@ export const ar: Dictionary = {
       validationMissingTitle:
         "يرجى كتابة عنوان المنشور أو محتوى البوست قبل الحفظ.",
       validationMissingBody: "يرجى كتابة محتوى المنشور قبل نشره في الموقع.",
+      validationBothLangsArticle:
+        "لا يمكن نشر المقال إلا بعد استكمال العنوان والمحتوى باللغتين العربية والإنجليزية معاً (يمكنك استخدام زر الترجمة التلقائية ومراجعتها أولاً).",
+      validationBothLangsQuickPost:
+        "لا يمكن نشر البوست السريع إلا بعد إضافة النسختين العربية والإنجليزية معاً (اضغط زر الترجمة التلقائية لتجهيز الإنجليزية فوراً).",
       validationEditorCannotPublish:
         "صلاحية المحرر تسمح بحفظ المسودات فقط، والنشر النهائي متاح للمدير العام.",
       uploadErrorType: "صيغة الصورة غير مدعومة. استخدم PNG أو JPG أو WebP أو AVIF أو GIF.",

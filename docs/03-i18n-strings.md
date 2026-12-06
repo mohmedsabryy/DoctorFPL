@@ -1911,8 +1911,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.editor.cropZoomLabel` | Zoom | التكبير |
 | `admin.editor.cropApply` | Save Crop | اعتماد وحفظ القص |
 | `admin.editor.uploadingImage` | Uploading image… | جارٍ رفع الصورة… |
-| `admin.editor.langTabAr` | العربية (Primary) | العربية (الأساسي) |
-| `admin.editor.langTabEn` | English (Optional) | English (اختياري) |
+| `admin.editor.langTabAr` | العربية (Required) | العربية (إلزامي) |
+| `admin.editor.langTabEn` | English (Required) | English (إلزامي) |
 | `admin.editor.langReadyDot` | Ready | مكتمل |
 | `admin.editor.langEmptyDot` | Empty | فارغ |
 | `admin.editor.titleArLabel` | Arabic Headline | عنوان المقال بالعربية |
@@ -1921,7 +1921,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.editor.excerptArLabel` | Arabic Short Summary (Optional — auto-extracted if empty) | ملخص قصير للكارت (اختياري — يُستخرج تلقائيًا إن تركته فارغًا) |
 | `admin.editor.excerptArPlaceholder` | ملخص سريع من سطر أو سطرين يظهر في كارت الخبر… | سطر أو سطران يظهران تحت العنوان في صفحة الأخبار… |
 | `admin.editor.bodyArPlaceholder` | ابدأ الكتابة هنا… يمكنك لصق الصور مباشرة أو إدراج تشكيلة على ملعبنا كصورة ثابتة من الشريط العلوي. | ابدأ الكتابة هنا… يمكنك لصق الصور مباشرة بـ Ctrl+V في أي مكان، أو الضغط على زر (إدراج ملعب كصورة) لوضع تشكيلة ثابتة بهوية الموقع. |
-| `admin.editor.titleEnLabel` | English Headline (Optional for short quick posts) | عنوان المنشور بالإنجليزية (اختياري للبوستات القصيرة) |
+| `admin.editor.titleEnLabel` | English Headline (Required for Articles / Optional for Quick Posts) | عنوان المنشور بالإنجليزية (إلزامي للمقال / اختياري للبوست السريع) |
 | `admin.editor.titleEnPlaceholder` | Write headline in English… | Write headline in English… |
 | `admin.editor.excerptEnLabel` | English Short Summary (Optional) | ملخص قصير بالإنجليزية (اختياري) |
 | `admin.editor.excerptEnPlaceholder` | Brief 1-2 sentence summary for cards & SEO… | Brief 1-2 sentence summary… |
@@ -1943,6 +1943,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.editor.updatedToast` | Changes saved and live! | تم حفظ التعديلات وتحديث المنشور! |
 | `admin.editor.validationMissingTitle` | Please write a headline or post content before saving. | يرجى كتابة عنوان المنشور أو محتوى البوست قبل الحفظ. |
 | `admin.editor.validationMissingBody` | Please write the post body before publishing live. | يرجى كتابة محتوى المنشور قبل نشره في الموقع. |
+| `admin.editor.validationBothLangsArticle` | Both Arabic and English headlines and bodies are required before publishing an article live. | لا يمكن نشر المقال إلا بعد استكمال العنوان والمحتوى باللغتين العربية والإنجليزية معاً (يمكنك استخدام زر الترجمة التلقائية ومراجعتها أولاً). |
+| `admin.editor.validationBothLangsQuickPost` | Both Arabic and English versions are required before publishing a quick post live. | لا يمكن نشر البوست السريع إلا بعد إضافة النسختين العربية والإنجليزية معاً (اضغط زر الترجمة التلقائية لتجهيز الإنجليزية فوراً). |
 | `admin.editor.validationEditorCannotPublish` | Editors can save drafts; an Admin is required to publish live. | صلاحية المحرر تسمح بحفظ المسودات فقط، والنشر النهائي متاح للمدير العام. |
 | `admin.editor.uploadErrorType` | Unsupported image format. Use PNG, JPG, WebP, AVIF, or GIF. | صيغة الصورة غير مدعومة. استخدم PNG أو JPG أو WebP أو AVIF أو GIF. |
 | `admin.editor.uploadErrorSize` | Image exceeds the 6 MB limit. | حجم الصورة يتجاوز الحد الأقصى (6 ميجابايت). |
@@ -2097,4 +2099,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2001 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2003 keys, generated from `src/i18n/dictionaries/en.ts`._

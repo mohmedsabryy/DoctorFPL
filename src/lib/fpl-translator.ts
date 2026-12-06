@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 
 const ARABIC_CHAR_RE = /[\u0600-\u06FF]/;
 
+export type TranslationProvider = "gemini" | "groq" | "openai" | "builtin";
+
 /**
  * Curated Pan-Arab FPL terminology mapped prior to neural translation so slang
  * and community loanwords translate into crisp, authentic Fantasy Premier League
@@ -15,21 +17,52 @@ const FPL_TERM_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/كلين شيت/g, "clean sheet"],
   [/دبل جيم ويك|دبل جيمويك/g, "Double Gameweek"], // i18n-exempt: AR->EN glossary target
   [/بلانك جيم ويك|بلانك جيمويك/g, "Blank Gameweek"], // i18n-exempt: AR->EN glossary target
-  [/وايلد كارد|وايلدكارد/g, "Wildcard"],
-  [/فري هيت|فريهيت/g, "Free Hit"], // i18n-exempt: AR->EN glossary target
-  [/بينش بوست|بنش بوست/g, "Bench Boost"], // i18n-exempt: AR->EN glossary target
-  [/تريبل كابتن|تربل كابتن/g, "Triple Captain"], // i18n-exempt: AR->EN glossary target
-  [/البونص|بونص/g, "bonus points"],
+  [/الوايلد كارد|الوايلدكارد|وايلد كارد|وايلدكارد/g, "Wildcard"],
+  [/الفري هيت|الفريهيت|فري هيت|فريهيت/g, "Free Hit"], // i18n-exempt: AR->EN glossary target
+  [/البينش بوست|البنش بوست|بينش بوست|بنش بوست/g, "Bench Boost"], // i18n-exempt: AR->EN glossary target
+  [/التريبل كابتن|التربل كابتن|تريبل كابتن|تربل كابتن/g, "Triple Captain"], // i18n-exempt: AR->EN glossary target
+  [/فعلوا\s+(?=Triple Captain|Wildcard|Bench Boost|Free Hit)/g, "activated "],
+  [/نقاط البونص|البونص|بونص/g, "bonus points"],
+  [/الديفكون|ديفكون/g, "DEFCON"],
   [/الروتيشن|روتيشن/g, "rotation"],
   [/الفورمة|فورمة/g, "form"],
   [/أسيست|اسيست/g, "assist"],
   [/هاتريك/g, "hat-trick"],
   [/الكابتنة|كابتنة/g, "captaincy"],
+  [/نسبة الملكية|نسبة الامتلاك/g, "ownership"],
+  [/الترتيب العام/g, "overall rank"],
+  [/التبديلات المجانية|تبديلات مجانية/g, "free transfers"],
+  [/التبديل المجاني|تبديل مجاني/g, "free transfer"],
+  [/سالب\s*4|ماينص\s*4/g, "-4 hit"],
+  [/سالب\s*8|ماينص\s*8/g, "-8 hit"],
+  [/الدكة|البينش/g, "the bench"],
+  [/السهم الأخضر|أسهم خضراء/g, "green arrow"],
+  [/السهم الأحمر|أسهم حمراء/g, "red arrow"],
+  [/الشيبس|شيبس|الخواص/g, "FPL chips"], // i18n-exempt: AR->EN glossary target
+  [/بلانك/g, "blank"],
+  [/انفجر|ولعها/g, "hauled"],
+  [/خازوق/g, "FPL trap"], // i18n-exempt: AR->EN glossary target
+  [/خوازيق/g, "FPL traps"], // i18n-exempt: AR->EN glossary target
+  [/بالأول مليون|في الأول مليون|الأول مليون|أول مليون|التوب مليون|توب مليون/g, "in the Top 1M"],
+  [/بالأول 100 ألف|الأول 100 ألف|أول 100 ألف|التوب 100 ألف/g, "in the Top 100k"],
+  [/بالأول 50 ألف|الأول 50 ألف|أول 50 ألف|التوب 50 ألف/g, "in the Top 50k"],
+  [/بالأول 10 آلاف|الأول 10 آلاف|أول 10 آلاف|التوب 10 آلاف/g, "in the Top 10k"],
+  [/من إجمالي المدربين/g, "of all FPL managers"],
+  [/المدربين العرب/g, "Arab FPL managers"], // i18n-exempt: AR->EN glossary target
+  [/مدربين عرب/g, "Arab FPL managers"], // i18n-exempt: AR->EN glossary target
+  [/مدرب عربي/g, "Arab FPL manager"], // i18n-exempt: AR->EN glossary target
+  [/المدربين|مدربين/g, "FPL managers"], // i18n-exempt: AR->EN glossary target
+  [/مدرب/g, "FPL manager"], // i18n-exempt: AR->EN glossary target
+  [/الدجالين/g, "lucky FPL managers"], // i18n-exempt: AR->EN glossary target
+  [/دجالين/g, "lucky FPL managers"],
+  [/هذه الجولة|الجولة دي|هالجولة|الجولة الحالية/g, "this Gameweek"],
+  [/الجولة الماضية|الجولة اللي فاتت/g, "last Gameweek"],
+  [/الجولة القادمة|الجولة الجاية|الجولة المقبلة/g, "next Gameweek"],
   [/الجولة\s+(\d{1,2})/g, "Gameweek $1"], // i18n-exempt: AR->EN glossary target
   [/جولة\s+(\d{1,2})/g, "Gameweek $1"], // i18n-exempt: AR->EN glossary target
 ];
 
-/** Common Arabic phonetic spellings of 2026/27 PL assets & managers. */
+/** Common Arabic phonetic spellings of football players & managers. */
 const COMMON_FOOTBALL_NAMES: ReadonlyArray<readonly [string, string]> = [
   ["مانزامبي", "Manzambi"],
   ["أوكافور", "Okafor"],
@@ -37,14 +70,22 @@ const COMMON_FOOTBALL_NAMES: ReadonlyArray<readonly [string, string]> = [
   ["محرموفيتش", "Muharemović"],
   ["موهاريموفيتش", "Muharemović"],
   ["هالاند", "Haaland"],
+  ["محمد صلاح", "Mohamed Salah"], // i18n-exempt: AR->EN proper noun
+  ["صلاح", "Salah"],
   ["ساكا", "Saka"],
-  ["بالمر", "Palmer"],
   ["كول بالمر", "Cole Palmer"], // i18n-exempt: AR->EN proper noun
+  ["بالمر", "Palmer"],
   ["برونو فيرنانديز", "Bruno Fernandes"], // i18n-exempt: AR->EN proper noun
   ["برونو فرنانديز", "Bruno Fernandes"], // i18n-exempt: AR->EN proper noun
+  ["برونو", "Bruno"],
   ["واتكينز", "Watkins"],
   ["إيزاك", "Isak"],
   ["ايزاك", "Isak"],
+  ["مرموش", "Marmoush"],
+  ["إيكيتيكي", "Ekitike"],
+  ["ايكيتيكي", "Ekitike"],
+  ["جوكيريس", "Gyökeres"],
+  ["غيوكيريس", "Gyökeres"],
   ["جوردون", "Gordon"],
   ["بارنز", "Barnes"],
   ["دي كويبر", "De Cuyper"], // i18n-exempt: AR->EN proper noun
@@ -53,9 +94,21 @@ const COMMON_FOOTBALL_NAMES: ReadonlyArray<readonly [string, string]> = [
   ["صاليبا", "Saliba"],
   ["ساليبا", "Saliba"],
   ["رايا", "Raya"],
+  ["رايس", "Rice"],
   ["فودين", "Foden"],
   ["جفارديول", "Gvardiol"],
   ["مبيومو", "Mbeumo"],
+  ["كونيا", "Cunha"],
+  ["سيمينيو", "Semenyo"],
+  ["سمنيو", "Semenyo"],
+  ["روجرز", "Rogers"],
+  ["جواو بيدرو", "João Pedro"], // i18n-exempt: AR->EN proper noun
+  ["إيزي", "Eze"],
+  ["ايزي", "Eze"],
+  ["ماتيتا", "Mateta"],
+  ["فيرتز", "Wirtz"],
+  ["فريمبونج", "Frimpong"],
+  ["كيركيز", "Kerkez"],
   ["والتون", "Walton"],
   ["فيربروجن", "Verbruggen"],
   ["أرتيتا", "Arteta"],
@@ -70,6 +123,20 @@ const COMMON_FOOTBALL_NAMES: ReadonlyArray<readonly [string, string]> = [
   ["ماريسكا", "Maresca"],
   ["إيدي هاو", "Eddie Howe"], // i18n-exempt: AR->EN proper noun
 ];
+
+const FPL_LLM_SYSTEM_PROMPT = [
+  "You are a senior English Fantasy Premier League (FPL) editor at DoctorFPL.", // i18n-exempt: server LLM system prompt
+  "Translate each Arabic string in the provided JSON array into natural, punchy, authentic English FPL editorial copy.", // i18n-exempt: server LLM system prompt
+  "Respect Arab FPL community idioms accurately:", // i18n-exempt: server LLM system prompt
+  "- 'ملاك <لاعب>' / 'مُلّاك <لاعب>' means '<Player> owners' (NEVER 'Malak' or 'angel').", // i18n-exempt: server LLM system prompt
+  "- 'الدجالين' in FPL banter means 'lucky FPL managers' / 'jammy managers' (NEVER 'charlatans').", // i18n-exempt: server LLM system prompt
+  "- 'المدربين' means 'FPL managers' (NEVER 'coaches').", // i18n-exempt: server LLM system prompt
+  "- 'الجولة' means 'Gameweek' (or 'GW').", // i18n-exempt: server LLM system prompt
+  "- 'الأول مليون' / 'التوب مليون' means 'the Top 1M'; 'أول 10 آلاف' means 'the Top 10k'; 'أول 100 ألف' means 'the Top 100k'.", // i18n-exempt: server LLM system prompt
+  "- 'بلانك' means 'blank' / 'blanked'; 'انفجر' means 'hauled'; 'سالب 4' means '-4 hit'; 'خازوق' means 'FPL trap'.", // i18n-exempt: server LLM system prompt
+  "- Keep all emojis, numbers, percentages, punctuation style, and official Premier League club/player names intact.", // i18n-exempt: server LLM system prompt
+  "- Return ONLY a valid JSON array of translated strings with the EXACT same length and order as the input array.", // i18n-exempt: server LLM system prompt
+].join("\n");
 
 let cachedNamePairsPromise: Promise<
   ReadonlyArray<readonly [string, string]>
@@ -128,15 +195,68 @@ function preprocessArabicFplSegment(
   glossary: ReadonlyArray<readonly [string, string]>
 ): string {
   let out = input;
+
+  // Normalize Arabic question marks & mid-sentence double dots cleanly before neural splitting
+  out = out
+    .replace(/!؟|؟!/g, "!?")
+    .replace(/؟/g, "?")
+    .replace(/\.{2,}(?=\s*[\u0600-\u06FF])/g, " — ");
+
   for (const [arName, enName] of glossary) {
     if (out.includes(arName)) {
       out = out.split(arName).join(enName);
     }
   }
+
   for (const [pattern, replacement] of FPL_TERM_REPLACEMENTS) {
     out = out.replace(pattern, replacement);
   }
+
+  // Handle "ملاك <EnglishName>" / "مُلّاك <EnglishName>" AFTER glossary mapped player names
+  out = out.replace(
+    /(?:^|\s)(?:مُلّاك|ملاك)\s+(?:الـ\s*)?([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'.-]*(?:\s+[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'.-]*)?)/g,
+    (full, name: string) => {
+      const leadSpace = full.startsWith(" ") ? " " : "";
+      return `${leadSpace}${name} owners`;
+    }
+  );
+  out = out.replace(/(?:^|\s)(?:مُلّاك|ملاك)(?=\s|[.,!?]|$)/g, (full) =>
+    full.startsWith(" ") ? " owners" : "owners"
+  );
+
+  // Clean up duplicate "in in the Top" if user already typed "بـ" or "في"
+  out = out
+    .replace(/(?:\b|(?<=[\u0600-\u06FF]))(?:في|ب)\s+in the Top/gi, "in the Top")
+    .replace(/\b(?:بـ|ب)(?=in the Top)/gi, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
   return out;
+}
+
+function postprocessEnglishFplSegment(input: string): string {
+  return input
+    .replace(/\bthis round\b/gi, "this Gameweek")
+    .replace(/\blast round\b/gi, "last Gameweek")
+    .replace(/\bnext round\b/gi, "next Gameweek")
+    .replace(/\btotal coaches\b/gi, "all FPL managers")
+    .replace(/\bArab coaches\b/gi, "Arab FPL managers") // i18n-exempt: post-translation idiom fix
+    .replace(/\bcoaches\b/gi, "FPL managers") // i18n-exempt: post-translation idiom fix
+    .replace(/\bcoach\b/gi, "FPL manager") // i18n-exempt: post-translation idiom fix
+    .replace(/\b(?:with|in)\s+the\s+first\s+million\b/gi, "in the Top 1M")
+    .replace(/\bthe\s+first\s+million\b/gi, "the Top 1M")
+    .replace(
+      /\blucky FPL managers\s+([A-Z][a-zA-ZÀ-ÿ'.-]*(?:\s+[A-Z][a-zA-ZÀ-ÿ'.-]*)?)\s+owners\b/g, // i18n-exempt: post-translation idiom fix
+      "lucky $1 owners"
+    )
+    .replace(/\bcharlatans\b/gi, "lucky FPL managers") // i18n-exempt: post-translation idiom fix
+    .replace(/\bcharlatan\b/gi, "lucky FPL manager") // i18n-exempt: post-translation idiom fix
+    .replace(/\bMalak\s+([A-Z][a-zA-Z'.-]*)/g, "$1 owners") // i18n-exempt: post-translation idiom fix
+    .replace(/\bin\s+in\s+the\s+Top\b/gi, "in the Top")
+    .replace(/\bAre you\.\s+One of/gi, "Are you one of") // i18n-exempt: punctuation cleanup
+    .replace(/!؟/g, "!?")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 function decodeBasicEntities(str: string): string {
@@ -153,11 +273,138 @@ function encodeHtmlText(str: string): string {
   return str
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, ">");
+}
+
+function parseJsonTranslationArray(
+  rawText: string,
+  expectedLength: number
+): string[] | null {
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  try {
+    const parsed = JSON.parse(cleaned) as unknown;
+    if (
+      Array.isArray(parsed) &&
+      parsed.length === expectedLength &&
+      parsed.every((item) => typeof item === "string")
+    ) {
+      return parsed as string[];
+    }
+  } catch {
+    // Also check if wrapped inside { translations: [...] }
+    try {
+      const obj = JSON.parse(cleaned) as Record<string, unknown>;
+      for (const val of Object.values(obj)) {
+        if (
+          Array.isArray(val) &&
+          val.length === expectedLength &&
+          val.every((item) => typeof item === "string")
+        ) {
+          return val as string[];
+        }
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function translateViaGemini(
+  segments: string[],
+  apiKey: string
+): Promise<string[] | null> {
+  const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  const userPayload = JSON.stringify(segments);
+
+  for (const model of models) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+          apiKey
+        )}`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: FPL_LLM_SYSTEM_PROMPT }],
+            },
+            contents: [{ parts: [{ text: userPayload }] }],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: "application/json",
+            },
+          }),
+          signal: AbortSignal.timeout(15000),
+        }
+      );
+
+      if (!res.ok) continue;
+      const json = (await res.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+      };
+      const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+      const parsed = parseJsonTranslationArray(rawText, segments.length);
+      if (parsed) return parsed;
+    } catch {
+      // Try next Gemini model
+    }
+  }
+  return null;
+}
+
+async function translateViaOpenAiCompatible({
+  segments,
+  apiKey,
+  endpointUrl,
+  model,
+}: {
+  segments: string[];
+  apiKey: string;
+  endpointUrl: string;
+  model: string;
+}): Promise<string[] | null> {
+  try {
+    const res = await fetch(endpointUrl, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${apiKey}`, // i18n-exempt: HTTP Authorization header
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        messages: [
+          { role: "system", content: FPL_LLM_SYSTEM_PROMPT },
+          { role: "user", content: JSON.stringify(segments) },
+        ],
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const rawText = json.choices?.[0]?.message?.content ?? "";
+    return parseJsonTranslationArray(rawText, segments.length);
+  } catch {
+    return null;
+  }
 }
 
 async function translateViaNeuralEndpoint(text: string): Promise<string> {
-  if (!text.trim() || !ARABIC_CHAR_RE.test(text)) return text;
+  if (!text.trim() || !ARABIC_CHAR_RE.test(text)) {
+    return postprocessEnglishFplSegment(text);
+  }
 
   const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=ar&tl=en&dt=t&q=${encodeURIComponent(
     text
@@ -187,72 +434,66 @@ async function translateViaNeuralEndpoint(text: string): Promise<string> {
     }
   }
 
-  return combined || text;
+  return postprocessEnglishFplSegment(combined || text);
 }
 
 async function translateBatchSegments(
   segments: string[],
   glossary: ReadonlyArray<readonly [string, string]>
-): Promise<string[]> {
-  if (segments.length === 0) return [];
+): Promise<{ outputs: string[]; provider: TranslationProvider }> {
+  if (segments.length === 0) return { outputs: [], provider: "builtin" };
 
-  // Optional Gemini Flash upgrade when GEMINI_API_KEY is configured
+  // 1. Optional Gemini AI FPL Editor (free tier via Google AI Studio)
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   if (geminiKey) {
-    try {
-      const prompt = [
-        "You are a senior Fantasy Premier League (FPL) editor at DoctorFPL.", // i18n-exempt: server LLM system prompt
-        "Translate each Arabic string in the JSON array into natural, crisp, engaging FPL English.", // i18n-exempt: server LLM system prompt
-        "Preserve all emojis, numbers, punctuation, and official Premier League player/club names.", // i18n-exempt: server LLM system prompt
-        "Return ONLY a valid JSON array of translated strings of the exact same length.", // i18n-exempt: server LLM system prompt
-        JSON.stringify(segments),
-      ].join("\n\n");
-
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
-          geminiKey
-        )}`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.2,
-              responseMimeType: "application/json",
-            },
-          }),
-          signal: AbortSignal.timeout(14000),
-        }
-      );
-
-      if (res.ok) {
-        const json = (await res.json()) as {
-          candidates?: Array<{
-            content?: { parts?: Array<{ text?: string }> };
-          }>;
-        };
-        const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-        const parsed = JSON.parse(rawText) as unknown;
-        if (
-          Array.isArray(parsed) &&
-          parsed.length === segments.length &&
-          parsed.every((item) => typeof item === "string")
-        ) {
-          return parsed as string[];
-        }
-      }
-    } catch {
-      // Fall through cleanly to the built-in neural translator
+    const geminiResult = await translateViaGemini(segments, geminiKey);
+    if (geminiResult) {
+      return {
+        outputs: geminiResult.map((item) => postprocessEnglishFplSegment(item)),
+        provider: "gemini",
+      };
     }
   }
 
-  // Built-in zero-config neural batch translation with FPL glossary pre-mapping
+  // 2. Optional Groq Llama 3.3 70B (ultra-fast free tier via Groq Cloud)
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+  if (groqKey) {
+    const groqResult = await translateViaOpenAiCompatible({
+      segments,
+      apiKey: groqKey,
+      endpointUrl: "https://api.groq.com/openai/v1/chat/completions",
+      model: "llama-3.3-70b-versatile",
+    });
+    if (groqResult) {
+      return {
+        outputs: groqResult.map((item) => postprocessEnglishFplSegment(item)),
+        provider: "groq",
+      };
+    }
+  }
+
+  // 3. Optional OpenAI GPT-4o-mini
+  const openAiKey = process.env.OPENAI_API_KEY?.trim();
+  if (openAiKey) {
+    const openAiResult = await translateViaOpenAiCompatible({
+      segments,
+      apiKey: openAiKey,
+      endpointUrl: "https://api.openai.com/v1/chat/completions",
+      model: "gpt-4o-mini",
+    });
+    if (openAiResult) {
+      return {
+        outputs: openAiResult.map((item) => postprocessEnglishFplSegment(item)),
+        provider: "openai",
+      };
+    }
+  }
+
+  // 4. Built-in zero-config neural batch translation with Arab FPL idiom pre/post-mapping
   const prepared = segments.map((seg) =>
     preprocessArabicFplSegment(seg, glossary)
   );
 
-  // Join segments with a newline-delimited marker so even 30 paragraphs translate in 1 fast round-trip
   const results: string[] = [];
   const BATCH_SIZE = 12;
 
@@ -264,13 +505,13 @@ async function translateBatchSegments(
     results.push(...translatedSlice);
   }
 
-  return results;
+  return { outputs: results, provider: "builtin" };
 }
 
 /**
  * Translates an Arabic editorial headline & rich Tiptap HTML body into crisp
  * FPL English while preserving 100% of images, side-by-side pitch grids,
- * inline player cards, sizes, alignments, headings, lists, and emojis in place.
+ * spotlight/inline player cards, sizes, alignments, headings, lists, and emojis.
  */
 export async function translateEditorialArabicToEnglish({
   titleAr,
@@ -281,6 +522,7 @@ export async function translateEditorialArabicToEnglish({
 }): Promise<{
   titleEn: string;
   bodyEn: string;
+  provider: TranslationProvider;
 }> {
   const glossary = await getDynamicFootballGlossary();
   const cleanTitleAr = titleAr?.trim() ?? "";
@@ -355,7 +597,10 @@ export async function translateEditorialArabicToEnglish({
     }
   }
 
-  const batchOutputs = await translateBatchSegments(batchInputs, glossary);
+  const { outputs: batchOutputs, provider } = await translateBatchSegments(
+    batchInputs,
+    glossary
+  );
   let cursor = 0;
 
   const titleEn = hasTitleToTranslate
@@ -379,5 +624,6 @@ export async function translateEditorialArabicToEnglish({
   return {
     titleEn,
     bodyEn: sanitizeEditorialHtml(assembledHtml) ?? "",
+    provider,
   };
 }

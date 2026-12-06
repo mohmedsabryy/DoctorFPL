@@ -198,11 +198,29 @@ export function QuickPostsStudio({
     [bootstrap.clubs, teamId]
   );
 
+  const getEditorBodyState = (html: string) => {
+    const plain = html
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .trim();
+    const hasMedia = /<img\b|data-player-card=/i.test(html);
+    return {
+      hasPlain: Boolean(plain),
+      hasAny: Boolean(plain || hasMedia),
+    };
+  };
+
+  const arBodyState = getEditorBodyState(bodyAr);
+  const enBodyState = getEditorBodyState(bodyEn);
   const hasArReady = Boolean(
-    titleAr.trim() || bodyAr.replace(/<[^>]+>/g, "").trim() || /<img\b/i.test(bodyAr)
+    (titleAr.trim() || arBodyState.hasAny) &&
+      (!enBodyState.hasPlain || arBodyState.hasPlain) &&
+      (!titleEn.trim() || Boolean(titleAr.trim()))
   );
   const hasEnReady = Boolean(
-    titleEn.trim() || bodyEn.replace(/<[^>]+>/g, "").trim() || /<img\b/i.test(bodyEn)
+    (titleEn.trim() || enBodyState.hasAny) &&
+      (!arBodyState.hasPlain || enBodyState.hasPlain) &&
+      (!titleAr.trim() || Boolean(titleEn.trim()))
   );
   const isEditingPublished = editingPost?.status === "PUBLISHED";
   const isArTab = activeLangTab === "ar";
@@ -268,6 +286,42 @@ export function QuickPostsStudio({
   };
 
   const handleSubmit = (intent: "draft" | "publish") => {
+    if (intent === "publish") {
+      const arTitle = titleAr.trim();
+      const enTitle = titleEn.trim();
+      const arHasBody = arBodyState.hasAny;
+      const enHasBody = enBodyState.hasAny;
+      const arHasPlain = arBodyState.hasPlain;
+      const enHasPlain = enBodyState.hasPlain;
+
+      if (
+        (!arTitle && !arHasBody) ||
+        (enTitle && !arTitle) ||
+        (enHasBody && !arHasBody) ||
+        (enHasPlain && !arHasPlain)
+      ) {
+        setActiveLangTab("ar");
+        toastError(
+          "quick-post-publish-bilingual",
+          editorCopy.validationBothLangsQuickPost
+        );
+        return;
+      }
+      if (
+        (!enTitle && !enHasBody) ||
+        (arTitle && !enTitle) ||
+        (arHasBody && !enHasBody) ||
+        (arHasPlain && !enHasPlain)
+      ) {
+        setActiveLangTab("en");
+        toastError(
+          "quick-post-publish-bilingual",
+          editorCopy.validationBothLangsQuickPost
+        );
+        return;
+      }
+    }
+
     startSave(async () => {
       const res = await saveEditorialPostAction({
         id: editingPost?.id ?? null,

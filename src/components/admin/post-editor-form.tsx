@@ -348,15 +348,37 @@ export function PostEditorForm({
     [bootstrap.clubs, teamId]
   );
 
-  const hasArReady = Boolean(
-    titleAr.trim() || bodyAr.replace(/<[^>]+>/g, "").trim() || /<img\b/i.test(bodyAr)
-  );
-  const hasEnReady = Boolean(
-    titleEn.trim() || bodyEn.replace(/<[^>]+>/g, "").trim() || /<img\b/i.test(bodyEn)
-  );
+  const getEditorBodyState = (html: string) => {
+    const plain = html
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .trim();
+    const hasMedia = /<img\b|data-player-card=/i.test(html);
+    return {
+      hasPlain: Boolean(plain),
+      hasAny: Boolean(plain || hasMedia),
+    };
+  };
+
+  const arBodyState = getEditorBodyState(bodyAr);
+  const enBodyState = getEditorBodyState(bodyEn);
   const isPublished = initialPost?.status === "PUBLISHED";
   const isQuickMode = mode === "QUICK_POST";
   const isArticleMode = mode === "ARTICLE";
+  const hasArReady = isQuickMode
+    ? Boolean(
+        (titleAr.trim() || arBodyState.hasAny) &&
+          (!enBodyState.hasPlain || arBodyState.hasPlain) &&
+          (!titleEn.trim() || Boolean(titleAr.trim()))
+      )
+    : Boolean(titleAr.trim() && arBodyState.hasPlain);
+  const hasEnReady = isQuickMode
+    ? Boolean(
+        (titleEn.trim() || enBodyState.hasAny) &&
+          (!arBodyState.hasPlain || enBodyState.hasPlain) &&
+          (!titleAr.trim() || Boolean(titleEn.trim()))
+      )
+    : Boolean(titleEn.trim() && enBodyState.hasPlain);
   const isArTab = activeLangTab === "ar";
   const isEnTab = activeLangTab === "en";
   const handleSelectArticleMode = () => setMode("ARTICLE");
@@ -380,6 +402,49 @@ export function PostEditorForm({
   };
 
   const handleSubmit = (intent: "draft" | "publish") => {
+    if (intent === "publish") {
+      const arTitle = titleAr.trim();
+      const enTitle = titleEn.trim();
+      const arHasBody = arBodyState.hasAny;
+      const enHasBody = enBodyState.hasAny;
+      const arHasPlain = arBodyState.hasPlain;
+      const enHasPlain = enBodyState.hasPlain;
+
+      if (isQuickMode) {
+        if (
+          (!arTitle && !arHasBody) ||
+          (enTitle && !arTitle) ||
+          (enHasBody && !arHasBody) ||
+          (enHasPlain && !arHasPlain)
+        ) {
+          setActiveLangTab("ar");
+          toastError("post-publish-bilingual", copy.validationBothLangsQuickPost);
+          return;
+        }
+        if (
+          (!enTitle && !enHasBody) ||
+          (arTitle && !enTitle) ||
+          (arHasBody && !enHasBody) ||
+          (arHasPlain && !enHasPlain)
+        ) {
+          setActiveLangTab("en");
+          toastError("post-publish-bilingual", copy.validationBothLangsQuickPost);
+          return;
+        }
+      } else {
+        if (!arTitle || !arHasBody || !arHasPlain) {
+          setActiveLangTab("ar");
+          toastError("post-publish-bilingual", copy.validationBothLangsArticle);
+          return;
+        }
+        if (!enTitle || !enHasBody || !enHasPlain) {
+          setActiveLangTab("en");
+          toastError("post-publish-bilingual", copy.validationBothLangsArticle);
+          return;
+        }
+      }
+    }
+
     const leakRef: EditorialKind = "LEAK";
     startSave(async () => {
       const res = await saveEditorialPostAction({

@@ -2278,8 +2278,8 @@ export const en = {
       cropZoomLabel: "Zoom",
       cropApply: "Save Crop",
       uploadingImage: "Uploading image…",
-      langTabAr: "العربية (Primary)",
-      langTabEn: "English (Optional)",
+      langTabAr: "العربية (Required)",
+      langTabEn: "English (Required)",
       langReadyDot: "Ready",
       langEmptyDot: "Empty",
       titleArLabel: "Arabic Headline",
@@ -2289,7 +2289,7 @@ export const en = {
       excerptArPlaceholder: "ملخص سريع من سطر أو سطرين يظهر في كارت الخبر…",
       bodyArPlaceholder:
         "ابدأ الكتابة هنا… يمكنك لصق الصور مباشرة أو إدراج تشكيلة على ملعبنا كصورة ثابتة من الشريط العلوي.",
-      titleEnLabel: "English Headline (Optional for short quick posts)",
+      titleEnLabel: "English Headline (Required for Articles / Optional for Quick Posts)",
       titleEnPlaceholder: "Write headline in English…",
       excerptEnLabel: "English Short Summary (Optional)",
       excerptEnPlaceholder: "Brief 1-2 sentence summary for cards & SEO…",
@@ -2367,6 +2367,10 @@ export const en = {
         "Please write a headline or post content before saving.",
       validationMissingBody:
         "Please write the post body before publishing live.",
+      validationBothLangsArticle:
+        "Both Arabic and English headlines and bodies are required before publishing an article live.",
+      validationBothLangsQuickPost:
+        "Both Arabic and English versions are required before publishing a quick post live.",
       validationEditorCannotPublish:
         "Editors can save drafts; an Admin is required to publish live.",
       uploadErrorType: "Unsupported image format. Use PNG, JPG, WebP, AVIF, or GIF.",
