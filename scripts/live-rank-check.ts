@@ -251,15 +251,17 @@ async function main(): Promise<void> {
     `shared=${diff.sharedActiveCount}`
   );
 
-  // Live FPL integration check on active Gameweek
-  const liveDash = await loadLiveManagerDashboard(4131419);
+  // Live FPL integration check on active Gameweek (#696395)
+  const liveDash = await loadLiveManagerDashboard(696395);
   check(
-    "live FPL dashboard resolves active GW, rank, safety score & EO",
+    "live FPL dashboard resolves Pre/Post-Subs rank, safety, milestones & Star/Flop/Killer",
     liveDash.ok &&
-      liveDash.data.rank.estimatedLiveRank > 0 &&
+      liveDash.data.rank.preSubsRank > 0 &&
+      liveDash.data.rank.postSubsRank > 0 &&
+      liveDash.data.rank.milestones.length >= 4 &&
       liveDash.data.rank.cohortSampleSize >= 40,
     liveDash.ok
-      ? `GW${liveDash.data.gameweekId}, rank #${liveDash.data.rank.estimatedLiveRank}, safety ${liveDash.data.rank.safetyScore}, cohort ${liveDash.data.rank.cohortSampleSize}`
+      ? `GW${liveDash.data.gameweekId}, preSubs #${liveDash.data.rank.preSubsRank}, postSubs #${liveDash.data.rank.postSubsRank}, safety ${liveDash.data.rank.safetyScore}, top10kAvg ${liveDash.data.rank.top10kAverageNet}, template ${liveDash.data.rank.templateRating}%`
       : liveDash.reason
   );
 
@@ -270,7 +272,7 @@ async function main(): Promise<void> {
     const ml = await loadLiveMiniLeagueStandings({
       leagueId: firstLeague.id,
       gameweekId: liveDash.data.gameweekId,
-      viewerManagerId: 4131419,
+      viewerManagerId: 696395,
     });
     check(
       "live Mini-League standings recalculate and sort cleanly",

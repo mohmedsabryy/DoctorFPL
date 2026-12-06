@@ -100,11 +100,14 @@ export type EvaluatedSquadLive = {
   pitchStarters: LiveSquadSlot[];
   benchSlots: LiveSquadSlot[];
   grossGwPoints: number;
+  preSubsGrossGwPoints: number;
   provisionalBonusTotal: number;
   transferHitCost: number;
   netGwPoints: number;
+  preSubsNetGwPoints: number;
   preGwTotalPoints: number;
   liveTotalPoints: number;
+  preSubsLiveTotalPoints: number;
   benchPoints: number;
   activeCaptainId: number | null;
   originalCaptainId: number | null;
@@ -114,6 +117,7 @@ export type EvaluatedSquadLive = {
   playedScoringSlots: number;
   totalScoringSlots: number;
   inPlayScoringSlots: number;
+  toPlayScoringSlots: number;
   remainingFixtureAppearances: number;
   multiplierByElement: Record<number, number>;
 };
@@ -123,11 +127,27 @@ export type CompactCohortSquad = {
   stratumIndex: number;
   preGwTotal: number;
   preGwRank: number;
+  officialTableTotal: number;
   hitCost: number;
   chip: FplChipCode | null;
   captainId: number;
   viceId: number;
   elements: number[];
+};
+
+export type PlayerEoDualStat = {
+  top10kEo: number;
+  nearEo: number;
+  own: number;
+};
+
+export type SpotlightImpactCard = {
+  player: LivePlayerMeta;
+  rawPoints: number;
+  multipliedPoints: number;
+  userMultiplier: number;
+  eoPercent: number;
+  netImpactPoints: number;
 };
 
 export type EoPlayerImpactRow = {
@@ -587,10 +607,21 @@ export function evaluateSquadLive(
   const allSlots = [...pitchStarters, ...benchSlots];
   const scoringSlots = allSlots.filter((s) => s.isActiveScoring);
 
+  // Compute Pre-Subs Gross Points (original starting XI, original Captain only)
+  const originalCapId = working.find((s) => s.isCaptain)?.element ?? null;
+  let preSubsGrossGwPoints = 0;
+  for (const w of working) {
+    const inOriginalScoring = isBenchBoost || w.originalSlot <= 11;
+    if (!inOriginalScoring) continue;
+    const mult = w.element === originalCapId ? capMultiplier : 1;
+    preSubsGrossGwPoints += (w.runtime?.livePoints ?? 0) * mult;
+  }
+
   let grossGwPoints = 0;
   let provisionalBonusTotal = 0;
   let playedScoringSlots = 0;
   let inPlayScoringSlots = 0;
+  let toPlayScoringSlots = 0;
   let remainingFixtureAppearances = 0;
 
   for (const slot of scoringSlots) {
@@ -605,6 +636,9 @@ export function evaluateSquadLive(
     }
 
     const unplayedClubMatches = slot.fixtures.filter((f) => !f.started).length;
+    if (unplayedClubMatches > 0 && !slot.hasInPlayFixture && slot.minutes === 0) {
+      toPlayScoringSlots += 1;
+    }
     remainingFixtureAppearances +=
       unplayedClubMatches * slot.effectiveMultiplier;
   }
@@ -614,7 +648,9 @@ export function evaluateSquadLive(
     : benchSlots.reduce((sum, b) => sum + b.rawPoints, 0);
 
   const netGwPoints = grossGwPoints - transferHitCost;
+  const preSubsNetGwPoints = preSubsGrossGwPoints - transferHitCost;
   const liveTotalPoints = preGwTotalPoints + netGwPoints;
+  const preSubsLiveTotalPoints = preGwTotalPoints + preSubsNetGwPoints;
   const formation = getFormationLabel(pitchStarters);
 
   return {
@@ -623,11 +659,14 @@ export function evaluateSquadLive(
     pitchStarters,
     benchSlots,
     grossGwPoints,
+    preSubsGrossGwPoints,
     provisionalBonusTotal,
     transferHitCost,
     netGwPoints,
+    preSubsNetGwPoints,
     preGwTotalPoints,
     liveTotalPoints,
+    preSubsLiveTotalPoints,
     benchPoints,
     activeCaptainId,
     originalCaptainId: captainSlot?.element ?? null,
@@ -637,21 +676,25 @@ export function evaluateSquadLive(
     playedScoringSlots,
     totalScoringSlots: scoringSlots.length,
     inPlayScoringSlots,
+    toPlayScoringSlots,
     remainingFixtureAppearances,
     multiplierByElement,
   };
 }
 
 /**
- * Fast inner-loop evaluator for the ~320 squads in the Stratified Cohort
- * (< 2ms total per tick) producing exact live net points + post-sub multipliers.
+ * Fast inner-loop evaluator for Cohort squads producing BOTH Pre-Subs and
+ * Post-Subs live totals, captain points, and active post-sub multipliers.
  */
 export function evaluateCompactCohortSquad(
   squad: CompactCohortSquad,
   livePlayers: ReadonlyMap<number, LivePlayerRuntime>
 ): {
-  netGwPoints: number;
-  liveTotalPoints: number;
+  preSubsNetGw: number;
+  postSubsNetGw: number;
+  preSubsLiveTotal: number;
+  postSubsLiveTotal: number;
+  captainContribution: number;
   activeMultipliers: Array<[number, number]>;
 } {
   const isBenchBoost = squad.chip === "bboost";
@@ -667,6 +710,14 @@ export function evaluateCompactCohortSquad(
       lockedZero: rt ? rt.minutes === 0 && rt.allFixturesFinished : false,
     };
   });
+
+  // Pre-subs calculation (original XI, original captain)
+  let preSubsGross = 0;
+  const origScoring = isBenchBoost ? slots : slots.slice(0, 11);
+  for (const s of origScoring) {
+    const m = s.id === squad.captainId ? capMult : 1;
+    preSubsGross += (s.rt?.livePoints ?? 0) * m;
+  }
 
   let starters = slots.slice(0, 11);
   let bench = slots.slice(11, 15);
@@ -705,19 +756,29 @@ export function evaluateCompactCohortSquad(
         : null;
 
   const scoring = isBenchBoost ? slots : starters;
-  let gross = 0;
+  let postSubsGross = 0;
+  let captainContribution = 0;
   const activeMultipliers: Array<[number, number]> = [];
 
   for (const s of scoring) {
     const mult = s.id === activeCaptainId ? capMult : 1;
     activeMultipliers.push([s.id, mult]);
-    gross += (s.rt?.livePoints ?? 0) * mult;
+    const pts = (s.rt?.livePoints ?? 0) * mult;
+    postSubsGross += pts;
+    if (s.id === activeCaptainId) {
+      captainContribution = pts;
+    }
   }
 
-  const netGwPoints = gross - squad.hitCost;
+  const preSubsNetGw = preSubsGross - squad.hitCost;
+  const postSubsNetGw = postSubsGross - squad.hitCost;
+
   return {
-    netGwPoints,
-    liveTotalPoints: squad.preGwTotal + netGwPoints,
+    preSubsNetGw,
+    postSubsNetGw,
+    preSubsLiveTotal: squad.preGwTotal + preSubsNetGw,
+    postSubsLiveTotal: squad.preGwTotal + postSubsNetGw,
+    captainContribution,
     activeMultipliers,
   };
 }

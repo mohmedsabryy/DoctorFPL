@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{reaction}`, `{rival}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`, `{you}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{reaction}`, `{rival}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`, `{you}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -2233,6 +2233,78 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.benchFallbackShort` | SUB | SUB |
 | `live.redCardsTag` | RC {count} | طرد {count} |
 | `live.yellowCardsTag` | YC {count} | إنذار {count} |
+| `live.tabSummary` | Summary | الملخص |
+| `live.tabSquad` | Squad | التشكيلة |
+| `live.tabRootFor` | Root For | شجّع |
+| `live.tabWhatIf` | What-If | ماذا لو |
+| `live.tabLeaguesShort` | Leagues | الدوريات |
+| `live.postSubsToggle` | Post-Subs | بعد الدكة |
+| `live.preSubsToggle` | Pre-Subs | قبل الدكة |
+| `live.verdictGreen` | +{pts} pts above safety — Green Arrow! | متقدم بـ +{pts} ن فوق الأمان — سهم أخضر! |
+| `live.verdictRed` | You need {pts} more pts for a green arrow | تحتاج {pts} نقاط إضافية للسهم الأخضر |
+| `live.verdictHold` | Right on the safety line | على خط نقطة الأمان تماماً |
+| `live.tileGwLive` | GW LIVE | نقاط الجولة |
+| `live.tileTotal` | TOTAL | الإجمالي |
+| `live.tileBench` | BENCH | الدكة |
+| `live.tileSafety` | SAFETY | الأمان |
+| `live.tileTemplate` | TEMPLATE | التيمبليت |
+| `live.tileGwRank` | GW RANK | ترتيب الجولة |
+| `live.tilePreSubs` | PRE-SUBS | قبل الدكة |
+| `live.tilePostSubs` | POST-SUBS | بعد الدكة |
+| `live.tileOldRank` | OLD RANK | السابق |
+| `live.tileChangePct` | CHANGE % | التغير % |
+| `live.tileRankPct` | RANK % | النسبة |
+| `live.tileToPlay` | TO PLAY | لم يلعب |
+| `live.tileInPlay` | IN PLAY | يلعب الآن |
+| `live.topPercentBadge` | Top {pct}% | أفضل {pct}% |
+| `live.pointsVsSafetyHeading` | Points vs Safety: {pts} | فارق الأمان: {pts} |
+| `live.ranksMovedHeading` | Rank Change: {delta} | تحرك الترتيب: {delta} |
+| `live.captainSectionTitle` | Captain vs Tier Averages | أداء الكابتن مقارنة بالشرائح |
+| `live.capYou` | You | كابتنك |
+| `live.capNear` | Near You | حول ترتيبك |
+| `live.capTop10k` | Top 10k | أول 10 آلاف |
+| `live.capElite` | Elite 1k | النخبة 1k |
+| `live.capOverall` | Overall | العام |
+| `live.starTitle` | STAR | نجمك |
+| `live.flopTitle` | FLOP | الأقل |
+| `live.killerTitle` | KILLER | القاتل |
+| `live.gainLabel` | Gain: +{pts} pts | مكسب: +{pts} ن |
+| `live.lossLabel` | Loss: {pts} pts | خسارة: {pts} ن |
+| `live.milestonesTitle` | Rank Milestones | محطات وأهداف الترتيب |
+| `live.milestoneTopLabel` | Top {tier} | أول {tier} |
+| `live.milestoneOffPts` | Off: {pts} pts | فرق {pts} ن |
+| `live.milestoneReached` | In tier! | داخل الشريحة! |
+| `live.pitchHeaderSafety` | Safety: {pts} | الأمان: {pts} |
+| `live.pitchHeaderTop10k` | Top10k: {pts} | 10k: {pts} |
+| `live.pitchHeaderElite` | Elite: {pts} | النخبة: {pts} |
+| `live.pitchHeaderOverall` | Overall: {pts} | العام: {pts} |
+| `live.pitchLensEo` | EO% | EO% |
+| `live.pitchLensFixtures` | Match | المباراة |
+| `live.pitchLegendTop10k` | Top 10k | أول 10k |
+| `live.pitchLegendNear` | Near U | حولك |
+| `live.colEoShort` | EO% | EO% |
+| `live.colPtsShort` | Pts | ن |
+| `live.colMinShort` | Min | د |
+| `live.whatIfTitle` | What-If Rank Simulator | محاكي الترتيب المباشر (ماذا لو؟) |
+| `live.whatIfSubtitle` | Simulate extra goals, assists, clean sheets, or rival hauls to preview your instant Live Rank & Safety swing. | جرّب إضافة أهداف أو أسيست أو كلين شيت للاعبيك أو لاعبي المنافسين وشاهد تحرك ترتيبك ونقطة الأمان فوراً. |
+| `live.whatIfReset` | Reset | إعادة ضبط |
+| `live.whatIfSimRank` | Simulated Rank | الترتيب المتوقع |
+| `live.whatIfSimGw` | Sim GW Pts | نقاطك المتوقعة |
+| `live.whatIfSimSafety` | Sim Safety | الأمان الجديد |
+| `live.whatIfRankSwing` | Rank Swing | فرق المراكز |
+| `live.whatIfYourSquad` | Your Active Squad | لاعبو تشكيلتك |
+| `live.whatIfRivalThreats` | High-EO Rivals | أخطر لاعبي المنافسين |
+| `live.whatIfSearchPlaceholder` | Search any player… | ابحث عن أي لاعب… |
+| `live.whatIfAddGoal` | +Goal | +هدف |
+| `live.whatIfAddAssist` | +Assist | +أسيست |
+| `live.whatIfAddCs` | +CS | +كلين شيت |
+| `live.whatIfAddBonus` | +3B | +3 بونص |
+| `live.whatIfMinusTwo` | -2 | -2 |
+| `live.whatIfActiveList` | Active Scenario Adjustments | التعديلات المفعّلة في السيناريو |
+| `live.leagueCapInline` | C: {name} ({pts}) | ك: {name} ({pts}) |
+| `live.gapShort` | {gap} | {gap} |
+| `live.capShort` | C | C |
+| `live.tripleCapShort` | 3C | 3C |
 
 ## 4. FPL glossary
 
@@ -2270,4 +2342,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2169 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2241 keys, generated from `src/i18n/dictionaries/en.ts`._

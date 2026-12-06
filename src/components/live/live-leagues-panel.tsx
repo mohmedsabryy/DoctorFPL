@@ -12,15 +12,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { FplManagerClassicLeague } from "@/lib/fpl-api";
@@ -65,7 +56,7 @@ function LeagueStandingRow({
   const chipLabel = chipShortTag(item.activeChip, copy);
 
   return (
-    <TableRow
+    <tr
       onClick={() => {
         if (item.squad) onSelect(item);
       }}
@@ -75,12 +66,12 @@ function LeagueStandingRow({
       )}
     >
       {/* Rank + Live Arrow */}
-      <TableCell className="w-20">
-        <div className="flex items-center gap-1.5 tabular-nums">
+      <td className="w-16 px-2.5 py-2.5 sm:w-20 sm:px-3.5">
+        <div className="flex items-center gap-1 tabular-nums">
           <span
             dir="ltr"
             className={cn(
-              "text-sm font-extrabold",
+              "text-xs font-extrabold sm:text-sm",
               item.liveLeagueRank === 1 ? "text-pitch-strong" : "text-navy"
             )}
           >
@@ -89,7 +80,7 @@ function LeagueStandingRow({
           {item.leagueRankDelta > 0 ? (
             <span
               dir="ltr"
-              className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold live-arrow-up-light"
+              className="inline-flex items-center gap-0.5 rounded-full px-1 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold live-arrow-up-light"
             >
               <ArrowUp aria-hidden="true" className="size-2.5" />
               {item.leagueRankDelta}
@@ -97,7 +88,7 @@ function LeagueStandingRow({
           ) : item.leagueRankDelta < 0 ? (
             <span
               dir="ltr"
-              className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold live-arrow-down-light"
+              className="inline-flex items-center gap-0.5 rounded-full px-1 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold live-arrow-down-light"
             >
               <ArrowDown aria-hidden="true" className="size-2.5" />
               {Math.abs(item.leagueRankDelta)}
@@ -106,15 +97,15 @@ function LeagueStandingRow({
             <Minus aria-hidden="true" className="size-3 text-slate-300" />
           )}
         </div>
-      </TableCell>
+      </td>
 
-      {/* Team & Manager */}
-      <TableCell className="min-w-0">
+      {/* Team & Manager (+ Mobile Captain & Played inline!) */}
+      <td className="min-w-0 px-2 py-2.5">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <span
               dir="auto"
-              className="max-w-44 truncate text-sm font-bold text-navy sm:max-w-64"
+              className="max-w-36 truncate text-xs font-extrabold text-navy sm:max-w-60 sm:text-sm"
             >
               {item.entryName || item.playerName}
             </span>
@@ -129,39 +120,52 @@ function LeagueStandingRow({
               </span>
             ) : null}
           </div>
-          <p dir="auto" className="truncate text-micro text-muted-foreground">
-            {item.playerName}
-          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-micro text-muted-foreground tabular-nums">
+            <span dir="auto" className="max-w-28 truncate sm:max-w-44">
+              {item.playerName}
+            </span>
+            {item.captainName ? (
+              <span className="font-semibold text-slate-700 sm:hidden" dir="ltr">
+                · {format(copy.leagueCapInline, {
+                  name: item.captainName,
+                  pts: item.captainPoints,
+                })}
+              </span>
+            ) : null}
+          </div>
         </div>
-      </TableCell>
+      </td>
 
-      {/* Captain */}
-      <TableCell className="hidden text-center sm:table-cell">
+      {/* Desktop Captain */}
+      <td className="hidden px-2 py-2.5 text-center sm:table-cell">
         {item.captainName ? (
           <div className="inline-flex flex-col items-center tabular-nums">
             <span dir="ltr" className="text-xs font-bold text-navy">
               {item.captainName}
             </span>
-            <span dir="ltr" className="text-micro font-semibold text-pitch-strong">
+            <span
+              dir="ltr"
+              className="text-micro font-semibold text-pitch-strong"
+            >
               +{item.captainPoints}
             </span>
           </div>
         ) : (
           <span className="text-xs text-muted-foreground">–</span>
         )}
-      </TableCell>
+      </td>
 
-      {/* Played Slots */}
-      <TableCell className="hidden text-center tabular-nums md:table-cell">
+      {/* Desktop Played Slots */}
+      <td className="hidden px-2 py-2.5 text-center tabular-nums md:table-cell">
         <span dir="ltr" className="text-xs font-bold text-slate-700">
           {item.playedScoringSlots}/{item.totalScoringSlots}
         </span>
-      </TableCell>
+      </td>
 
       {/* Live GW Net Points */}
-      <TableCell className="text-center tabular-nums">
+      <td className="w-12 px-1.5 py-2.5 text-center tabular-nums sm:w-16">
         <div className="inline-flex flex-col items-center">
-          <span dir="ltr" className="text-sm font-extrabold text-navy">
+          <span dir="ltr" className="text-xs font-extrabold text-navy sm:text-sm">
             {item.liveNetGwPoints}
           </span>
           {item.transferHitCost > 0 ? (
@@ -173,22 +177,25 @@ function LeagueStandingRow({
             </span>
           ) : null}
         </div>
-      </TableCell>
+      </td>
 
-      {/* Live Total Points + Leader Gap */}
-      <TableCell className="text-end tabular-nums">
+      {/* Live Total Points + Single-Line Leader Gap */}
+      <td className="w-16 px-2.5 py-2.5 text-end tabular-nums sm:w-20 sm:px-3.5">
         <div className="inline-flex flex-col items-end">
-          <span dir="ltr" className="text-sm font-black text-navy">
+          <span dir="ltr" className="text-xs font-black text-navy sm:text-sm">
             {numberFormat.format(item.liveTotalPoints)}
           </span>
-          <span className="text-micro font-medium text-muted-foreground" dir="ltr">
+          <span
+            dir="ltr"
+            className="whitespace-nowrap text-[length:var(--text-badge-micro)] font-semibold text-muted-foreground sm:text-micro"
+          >
             {item.pointsGapToLeader === 0
               ? copy.gapLeader
-              : format(copy.gapPoints, { gap: item.pointsGapToLeader })}
+              : format(copy.gapShort, { gap: item.pointsGapToLeader })}
           </span>
         </div>
-      </TableCell>
-    </TableRow>
+      </td>
+    </tr>
   );
 }
 
@@ -264,7 +271,6 @@ export function LiveLeaguesPanel({
     void fetchLeague(selectedLeagueId, page, false);
   }, [selectedLeagueId, page, fetchLeague]);
 
-  // Silent re-sync whenever parent live matchday polling ticks
   useEffect(() => {
     if (refreshVersion === 0 || selectedLeagueId === null) return;
     void fetchLeague(selectedLeagueId, page, true);
@@ -283,11 +289,11 @@ export function LiveLeaguesPanel({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* League Selector Bar */}
-      <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+      <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs">
         {leagues.length > 0 ? (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {leagues.map((league) => {
               const active = league.id === selectedLeagueId;
               return (
@@ -299,7 +305,7 @@ export function LiveLeaguesPanel({
                     setPage(1);
                   }}
                   className={cn(
-                    "inline-flex h-9 max-w-[var(--live-league-pill-max-w)] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors",
+                    "inline-flex h-8 max-w-[var(--live-league-pill-max-w)] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-micro font-bold transition-colors sm:h-9 sm:text-xs",
                     active
                       ? "border-navy bg-navy text-white shadow-2xs"
                       : "border-slate-200 bg-slate-50 text-navy hover:bg-slate-100"
@@ -308,7 +314,7 @@ export function LiveLeaguesPanel({
                   <Trophy
                     aria-hidden="true"
                     className={cn(
-                      "size-3.5 shrink-0",
+                      "size-3 shrink-0 sm:size-3.5",
                       active
                         ? "text-pitch"
                         : league.leagueType === "x"
@@ -342,8 +348,7 @@ export function LiveLeaguesPanel({
           </p>
         )}
 
-        {/* Custom League ID Lookup + Hint */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
           <p className="text-micro font-medium text-muted-foreground">
             {copy.leaguesTapHint}
           </p>
@@ -356,9 +361,14 @@ export function LiveLeaguesPanel({
               onChange={(e) => setCustomInput(e.target.value)}
               placeholder={copy.leaguesCustomPlaceholder}
               aria-label={copy.leaguesCustomAria}
-              className="h-8 w-40 text-xs"
+              className="h-8 w-36 text-xs"
             />
-            <Button type="submit" size="sm" variant="outline" className="h-8 px-3 text-xs">
+            <Button
+              type="submit"
+              size="sm"
+              variant="outline"
+              className="h-8 px-2.5 text-xs"
+            >
               {copy.leaguesLoadBtn}
             </Button>
           </form>
@@ -367,42 +377,42 @@ export function LiveLeaguesPanel({
 
       {/* Standings Card */}
       {loading ? (
-        <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3.5">
           {Array.from({ length: 8 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-12 w-full rounded-xl" />
+            <Skeleton key={idx} className="h-11 w-full rounded-xl" />
           ))}
         </div>
       ) : error ? (
-        <div className="rounded-2xl border border-danger/25 bg-white p-6 text-center text-sm font-medium text-danger">
+        <div className="rounded-2xl border border-danger/25 bg-white p-6 text-center text-xs font-medium text-danger">
           {error}
         </div>
       ) : payload ? (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3.5 py-2.5">
+            <div className="flex items-center gap-1.5">
               <Trophy aria-hidden="true" className="size-4 text-pitch-strong" />
-              <h3 dir="auto" className="text-sm font-extrabold text-navy sm:text-base">
+              <h3 dir="auto" className="text-xs font-extrabold text-navy sm:text-sm">
                 {payload.league.name}
               </h3>
             </div>
 
             {page > 1 || payload.league.hasNext ? (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="h-8 gap-1 px-2.5 text-xs"
+                  className="h-7 gap-1 px-2 text-micro"
                 >
                   <ChevronLeft
                     aria-hidden="true"
-                    className="size-3.5 rtl:rotate-180"
+                    className="size-3 rtl:rotate-180"
                   />
                   <span>{copy.prevPage}</span>
                 </Button>
-                <span className="px-1.5 text-xs font-bold text-slate-600 tabular-nums">
+                <span className="px-1 text-micro font-bold text-slate-600 tabular-nums">
                   {format(copy.pageIndicator, { page })}
                 </span>
                 <Button
@@ -411,66 +421,67 @@ export function LiveLeaguesPanel({
                   variant="outline"
                   disabled={!payload.league.hasNext}
                   onClick={() => setPage((p) => p + 1)}
-                  className="h-8 gap-1 px-2.5 text-xs"
+                  className="h-7 gap-1 px-2 text-micro"
                 >
                   <span>{copy.nextPage}</span>
                   <ChevronRight
                     aria-hidden="true"
-                    className="size-3.5 rtl:rotate-180"
+                    className="size-3 rtl:rotate-180"
                   />
                 </Button>
               </div>
             ) : null}
           </div>
 
-          {/* Pinned Viewer Row when viewer is outside current page */}
           {payload.pinnedViewerRow ? (
             <div className="border-b-2 border-pitch/35">
-              <div className="bg-pitch-soft/80 px-4 py-1 text-micro font-extrabold text-pitch-strong">
+              <div className="bg-pitch-soft/80 px-3.5 py-1 text-micro font-extrabold text-pitch-strong">
                 {copy.pinnedYourRankLabel}
               </div>
-              <TableContainer>
-                <Table>
-                  <TableBody>
-                    <LeagueStandingRow
-                      item={payload.pinnedViewerRow}
-                      copy={copy}
-                      onSelect={setSelectedRival}
-                    />
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </div>
-          ) : null}
-
-          <TableContainer>
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50/80">
-                  <TableHead className="w-20 text-start">{copy.colRank}</TableHead>
-                  <TableHead className="text-start">{copy.colManager}</TableHead>
-                  <TableHead className="hidden text-center sm:table-cell">
-                    {copy.colCaptain}
-                  </TableHead>
-                  <TableHead className="hidden text-center md:table-cell">
-                    {copy.colPlayed}
-                  </TableHead>
-                  <TableHead className="text-center">{copy.colGwNet}</TableHead>
-                  <TableHead className="text-end">{copy.colTotal}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {payload.standings.map((item) => (
+              <table className="w-full border-collapse">
+                <tbody>
                   <LeagueStandingRow
-                    key={item.entry}
-                    item={item}
+                    item={payload.pinnedViewerRow}
                     copy={copy}
                     onSelect={setSelectedRival}
                   />
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50/90 text-[length:var(--text-live-tile-label)] font-extrabold text-slate-500 uppercase">
+                <th className="w-16 px-2.5 py-2 text-start sm:w-20 sm:px-3.5">
+                  {copy.colRank}
+                </th>
+                <th className="px-2 py-2 text-start">{copy.colManager}</th>
+                <th className="hidden px-2 py-2 text-center sm:table-cell">
+                  {copy.colCaptain}
+                </th>
+                <th className="hidden px-2 py-2 text-center md:table-cell">
+                  {copy.colPlayed}
+                </th>
+                <th className="w-12 px-1.5 py-2 text-center sm:w-16">
+                  {copy.colGwNet}
+                </th>
+                <th className="w-16 px-2.5 py-2 text-end sm:w-20 sm:px-3.5">
+                  {copy.colTotal}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {payload.standings.map((item) => (
+                <LeagueStandingRow
+                  key={item.entry}
+                  item={item}
+                  copy={copy}
+                  onSelect={setSelectedRival}
+                />
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : null}
 

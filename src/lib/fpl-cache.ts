@@ -37,9 +37,9 @@ export const CACHE_KEYS = {
     `entry:picks:${managerId}:${gameweekId}`,
   classicLeague: (leagueId: number, page: number) =>
     `league:classic:v1:${leagueId}:p:${page}`,
-  liveCohort: (gameweekId: number) => `live:cohort:v1:${gameweekId}`,
+  liveCohort: (gameweekId: number) => `live:cohort:v2:${gameweekId}`,
   liveCohortBuildLock: (gameweekId: number) =>
-    `lock:live:cohort:v1:${gameweekId}`,
+    `lock:live:cohort:v2:${gameweekId}`,
 } as const;
 
 export const CACHE_TTL_SECONDS = {
