@@ -22,6 +22,7 @@
     "fpl:check": "tsx scripts/fpl-check.ts",
     "sync:check": "tsx scripts/sync-check.ts",
     "live:check": "tsx scripts/live-check.ts",
+    "live-rank:check": "tsx scripts/live-rank-check.ts",
     "serve:check": "tsx scripts/serve-check.ts",
     "fixtures:check": "tsx scripts/fixtures-check.ts",
     "players:check": "tsx scripts/players-check.ts",

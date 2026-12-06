@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  CalendarRange,
   ChevronRight,
   ClipboardList,
   Home,
   LayoutGrid,
   Newspaper,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
@@ -59,6 +59,7 @@ export function MobileBottomNav({
   }, [sheetOpen]);
 
   const homeHref = localePath(locale, "/");
+  const liveHref = localePath(locale, "/live");
   const plannerHref = localePath(locale, "/planner");
   const newsHref = localePath(locale, "/news");
   const pressHref = localePath(locale, "/press-conferences");
@@ -68,6 +69,8 @@ export function MobileBottomNav({
   const profileHref = localePath(locale, "/profile");
 
   const isSheetRouteActive =
+    pathname === fixturesHref ||
+    pathname.startsWith(`${fixturesHref}/`) ||
     pathname === pressHref ||
     pathname.startsWith(`${pressHref}/`) ||
     pathname === playersHref ||
@@ -86,6 +89,13 @@ export function MobileBottomNav({
       icon: Home,
     },
     {
+      key: "live",
+      href: liveHref,
+      label: copy.live,
+      active: pathname === liveHref || pathname.startsWith(`${liveHref}/`),
+      icon: TrendingUp,
+    },
+    {
       key: "planner",
       href: plannerHref,
       label: copy.planner,
@@ -100,17 +110,16 @@ export function MobileBottomNav({
       active: pathname === newsHref || pathname.startsWith(`${newsHref}/`),
       icon: Newspaper,
     },
+  ];
+
+  const sectionRows = [
     {
       key: "fixtures",
       href: fixturesHref,
       label: copy.fixtures,
       active:
         pathname === fixturesHref || pathname.startsWith(`${fixturesHref}/`),
-      icon: CalendarRange,
     },
-  ];
-
-  const sectionRows = [
     {
       key: "press",
       href: pressHref,

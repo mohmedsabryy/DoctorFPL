@@ -29,6 +29,7 @@ export function NavLinks({
 
   const items = [
     { key: "home", path: "/", label: copy.home, exact: true },
+    { key: "live", path: "/live", label: copy.live, exact: false },
     { key: "planner", path: "/planner", label: copy.planner, exact: false },
     {
       key: "doctor-content",
@@ -71,7 +72,7 @@ export function NavLinks({
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   variant === "header"
-                    ? "inline-flex h-9 shrink-0 items-center rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none xl:px-3.5"
+                    ? "inline-flex h-9 shrink-0 items-center rounded-lg px-2.5 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none xl:px-3"
                     : "flex min-h-11 items-center rounded-xl px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
                   variant === "header"
                     ? active

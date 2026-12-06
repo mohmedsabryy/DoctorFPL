@@ -49,6 +49,16 @@ export type FplFetchResult<T> =
   | { ok: true; data: T }
   | { ok: false; reason: FplFetchReason };
 
+export type FplManagerClassicLeague = {
+  id: number;
+  name: string;
+  shortName: string | null;
+  leagueType: string;
+  rankCount: number | null;
+  entryRank: number | null;
+  entryLastRank: number | null;
+};
+
 export type FplManagerSummary = {
   id: number;
   /** Empty when the API sent none — the UI supplies localised fallback wording. */
@@ -70,6 +80,7 @@ export type FplManagerSummary = {
   /** Bank balance at last deadline in tenths of a million. */
   bank?: number | null;
   totalTransfers?: number | null;
+  classicLeagues?: FplManagerClassicLeague[];
 };
 
 export type FplLookupResult =
@@ -88,10 +99,55 @@ export type FplSquadPick = {
   isViceCaptain: boolean;
 };
 
+export type FplAutoSub = {
+  elementIn: number;
+  elementOut: number;
+};
+
+export type FplPicksEntryHistory = {
+  event: number;
+  points: number;
+  totalPoints: number;
+  rank: number | null;
+  overallRank: number | null;
+  bank: number;
+  value: number;
+  eventTransfers: number;
+  eventTransfersCost: number;
+  pointsOnBench: number;
+};
+
 export type FplManagerPicks = {
   activeChip: FplChipCode | null;
   picks: FplSquadPick[];
+  entryHistory?: FplPicksEntryHistory | null;
+  automaticSubs?: FplAutoSub[];
 };
+
+export type FplClassicLeagueStandingRow = {
+  entry: number;
+  entryName: string;
+  playerName: string;
+  rank: number;
+  lastRank: number;
+  rankSort: number;
+  eventTotal: number;
+  total: number;
+};
+
+export type FplClassicLeagueStandings = {
+  league: {
+    id: number;
+    name: string;
+  };
+  page: number;
+  hasNext: boolean;
+  results: FplClassicLeagueStandingRow[];
+};
+
+export type FplClassicLeagueLookupResult =
+  | { ok: true; standings: FplClassicLeagueStandings }
+  | { ok: false; reason: FplFetchReason };
 
 export type FplPicksLookupResult =
   | { ok: true; picks: FplManagerPicks }
@@ -242,6 +298,27 @@ function normaliseIso(value: unknown): string | null {
   return /^[a-z]{2}(-[a-z]{3})?$/.test(iso) ? iso : null;
 }
 
+function parseClassicLeagues(rawLeagues: unknown): FplManagerClassicLeague[] {
+  if (!isRecord(rawLeagues) || !Array.isArray(rawLeagues.classic)) return [];
+  const parsed: FplManagerClassicLeague[] = [];
+  for (const raw of rawLeagues.classic) {
+    if (!isRecord(raw)) continue;
+    const id = asPositiveInt(raw.id);
+    const name = asText(raw.name);
+    if (id === null || !name) continue;
+    parsed.push({
+      id,
+      name,
+      shortName: asText(raw.short_name) || null,
+      leagueType: asText(raw.league_type) || "s",
+      rankCount: asPositiveInt(raw.rank_count),
+      entryRank: asPositiveInt(raw.entry_rank),
+      entryLastRank: asPositiveInt(raw.entry_last_rank),
+    });
+  }
+  return parsed;
+}
+
 function summarise(data: Record<string, unknown>): FplManagerSummary {
   const managerName =
     `${asText(data.player_first_name)} ${asText(data.player_last_name)}`.trim() ||
@@ -296,6 +373,7 @@ function summarise(data: Record<string, unknown>): FplManagerSummary {
       data.last_deadline_total_transfers >= 0
         ? data.last_deadline_total_transfers
         : null,
+    classicLeagues: parseClassicLeagues(data.leagues),
   };
 }
 
@@ -476,7 +554,102 @@ export async function fetchManagerPicks(
   }
 
   picks.sort((a, b) => a.position - b.position);
-  return { ok: true, picks: { activeChip, picks } };
+
+  let entryHistory: FplPicksEntryHistory | null = null;
+  if (isRecord(result.data.entry_history)) {
+    const eh = result.data.entry_history;
+    const event = asPositiveInt(eh.event) ?? gameweekId;
+    entryHistory = {
+      event,
+      points: asNumber(eh.points, 0),
+      totalPoints: asNumber(eh.total_points, 0),
+      rank: asPositiveInt(eh.rank),
+      overallRank: asPositiveInt(eh.overall_rank),
+      bank: asNumber(eh.bank, 0),
+      value: asNumber(eh.value, 0),
+      eventTransfers: asNumber(eh.event_transfers, 0),
+      eventTransfersCost: asNumber(eh.event_transfers_cost, 0),
+      pointsOnBench: asNumber(eh.points_on_bench, 0),
+    };
+  }
+
+  const automaticSubs: FplAutoSub[] = [];
+  if (Array.isArray(result.data.automatic_subs)) {
+    for (const rawSub of result.data.automatic_subs) {
+      if (!isRecord(rawSub)) continue;
+      const elementIn = asPositiveInt(rawSub.element_in);
+      const elementOut = asPositiveInt(rawSub.element_out);
+      if (elementIn !== null && elementOut !== null) {
+        automaticSubs.push({ elementIn, elementOut });
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    picks: { activeChip, picks, entryHistory, automaticSubs },
+  };
+}
+
+export async function fetchClassicLeagueStandings(
+  leagueId: number,
+  pageStandings = 1
+): Promise<FplClassicLeagueLookupResult> {
+  if (!isPositiveId(leagueId) || !isPositiveId(pageStandings)) {
+    return { ok: false, reason: "invalid_id" };
+  }
+
+  const result = await fplGet<Record<string, unknown>>(
+    `/leagues-classic/${leagueId}/standings/?page_standings=${pageStandings}`
+  );
+  if (!result.ok) return result;
+
+  if (
+    !isRecord(result.data) ||
+    !isRecord(result.data.league) ||
+    !isRecord(result.data.standings) ||
+    !Array.isArray(result.data.standings.results)
+  ) {
+    return { ok: false, reason: "unavailable" };
+  }
+
+  const leagueObj = result.data.league;
+  const standingsObj = result.data.standings;
+  const rawResults = Array.isArray(standingsObj.results)
+    ? standingsObj.results
+    : [];
+  const parsedId = asPositiveInt(leagueObj.id) ?? leagueId;
+  const leagueName = asText(leagueObj.name);
+
+  const results: FplClassicLeagueStandingRow[] = [];
+  for (const item of rawResults) {
+    if (!isRecord(item)) continue;
+    const entry = asPositiveInt(item.entry);
+    if (entry === null) continue;
+    results.push({
+      entry,
+      entryName: asText(item.entry_name),
+      playerName: asText(item.player_name),
+      rank: asPositiveInt(item.rank) ?? 0,
+      lastRank: asPositiveInt(item.last_rank) ?? 0,
+      rankSort: asPositiveInt(item.rank_sort) ?? 0,
+      eventTotal: asNumber(item.event_total, 0),
+      total: asNumber(item.total, 0),
+    });
+  }
+
+  return {
+    ok: true,
+    standings: {
+      league: {
+        id: parsedId,
+        name: leagueName,
+      },
+      page: asPositiveInt(standingsObj.page) ?? pageStandings,
+      hasNext: Boolean(standingsObj.has_next),
+      results,
+    },
+  };
 }
 
 export async function fetchManagerTransfers(

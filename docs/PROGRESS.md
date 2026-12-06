@@ -1,6 +1,6 @@
 # DoctorFPL — Project Progress & Continuity Log
 
-> **Last Updated:** 2026-12-06 (Content Station #1 & Admin Studio v4 Approved & Deployed at `993c607` — `DoctorFPL Spotlight Player Cards` with Live Manual Editor, Strict `Gemini 3.5 Flash-Lite` 1-Second Auto-Translator & Mandatory AR+EN Bilingual Publish Gate; **Next Target: Live Rank, Live Points & Live Mini-Leagues Hub**)
+> **Last Updated:** 2026-12-06 (Page #7 Built & Verified — `Live Rank, Live Points & Live Mini-Leagues Hub` (`/live`) with Stratified Empirical Cohort Engine, DGW-Safe Auto-Subs & Provisional Bonus, EO Threat/Gain Intelligence, Live Mini-Leagues + `You vs Rival` Differentials, and `1080×1350` Broadcast Share Card; **Awaiting User Review -> Next Target: Facebook & Telegram Social Publishing / Content Station #2**)
 > **Purpose:** Single source of truth for cross-conversation continuity. Any new session must read this file first before continuing work, and update it whenever a page or milestone is completed and approved.
 
 ---
@@ -168,6 +168,16 @@
   - Admin Studio: `src/components/admin/admin-top-bar.tsx`, `src/components/admin/quick-posts-studio.tsx`, `src/components/admin/post-editor-form.tsx`, `src/components/admin/post-preview-dialog.tsx`, `src/components/admin/rich-editorial-editor.tsx`, `src/components/admin/player-spotlight-modal.tsx`, `src/components/admin/static-pitch-image-modal.tsx`, `src/components/admin/cover-crop-dialog.tsx`, `src/components/admin/admin-posts-table.tsx`
   - Public Feeds & Reader: `src/components/news/news-hub.tsx`, `src/components/news/press-conferences-hub.tsx`, `src/components/news/news-card.tsx`, `src/components/news/article-reader-card.tsx`, `src/components/news/tagged-players-strip.tsx`, `src/components/news/reactions-bar.tsx`, `src/components/news/reaction-icons.tsx`, `src/components/ad-slot.tsx`
 
+### K. Page #7 Built — Live Rank, Live Points & Live Mini-Leagues Hub (`/live`)
+- **Deterministic Real-Time Scoring, Provisional Bonus & DGW-Safe Auto-Sub Engine (`src/lib/live-scoring.ts`, `scripts/live-rank-check.ts`):**
+  - Per-fixture provisional bonus (`+3 / +2 / +1` via `computeProvisionalBonus`) automatically yielding to official FPL bonus once confirmed per fixture (zero double-counting across both Single & Double GWs).
+  - Real-time DGW-safe sequential bench auto-subs (`12..15`, subbing out a `0`-minute starter ONLY after all of their club's fixtures in the GW have finished while enforcing all legal FPL formations), Captain `(2×)` / Triple-Captain `(3×)` -> Vice-Captain live failover, Bench Boost (`15/15`), and exact `event_transfers_cost` hit deductions (`-4 / -8`).
+- **LiveFPL-Grade Stratified Cohort Rank, Safety Score & EO Engine (`src/server/services/live-rank.ts`, `/api/live/manager`, `/api/live/league`):**
+  - Samples 20 geometric-weighted rank strata across Official FPL Overall League (`League 314`, `#1` through `#9.5M` out of `11.38M` managers), persisted in Upstash Redis + Neon `RawFplSnapshot` (`live-cohort/v1/gw/{gw}`).
+  - Computes real-time **Estimated Live Overall Rank**, true **Pre-GW Rank Arrow** (fixing Official FPL's multi-day `last_rank` reset bug), inverse-CDF **Safety Score** (100% mathematically consistent with rank movement), **Top 10k & Near-Rank EO%** (`Rank Boosters` vs `Rank Threats` + `Upcoming Threats`), and batched `MGET`-accelerated **Live Mini-Leagues** with 1-tap **`You vs Rival`** differential & pitch comparison (`rival-comparison-dialog.tsx`).
+- **Zero-Friction Guest + Linked UX, Primary Navigation & `1080×1350` Broadcast Share Card (`live-hub.tsx`, `live-pitch-view.tsx`, `live-eo-panel.tsx`, `live-leagues-panel.tsx`, `save-live-rank-image-dialog.tsx`, `nav-links.tsx`, `mobile-nav.tsx`):**
+  - Auto-loads linked squad for signed-in users + instant `FPL ID` / `/entry/{id}/` lookup for guests (`localStorage` + `?id=` URL sync + 1-tap `Link to Account`), `1×4` above-the-fold Broadcast Scoreboard, `25s` silent polling, `1080×1350` Shareable Live Rank Card, and primary placement in both Desktop Header and the 5-tab Mobile Bottom Dock.
+
 ---
 
 ## 3. Product Differentiators Agreed with User
@@ -198,8 +208,8 @@ When designing Home (`/`), Profile, and upcoming tools, highlight DoctorFPL's 5 
    - **Typography & Navigation:** Unified `IBM Plex Sans Arabic` across RTL editorial & UI surfaces; clean icon-free single-row Desktop Header (`Home · Planner · Doctor Content · Press Conferences · Fixtures · Players · FDR`) + compact `EN`/`عربي` pill; simplified Mobile Header + 5-slot Bottom Dock + thumb-friendly `Sections` Bottom Sheet.
    - **Content Split, Smart Short Posts & Reader:** `Doctor Content` (`/news`) unifies Articles, Leaks, and Tips in one seamless feed — automatically rendering short Facebook/X-style updates inline with full unclipped text, optional headline-free mode, zero `"Read full post"` button, and 1-tap full-screen `ImageLightboxDialog` zoom, while long articles keep the faded teaser + `"Read full post"` CTA to the 2-column `/news/[slug]` reader (`AdSlot` + compact thumbnail `Read Next` rail).
    - **Post-Locale Sync, Quick Player Strip & Unlimited/2-Up Pitch Snapshots:** Toggling `عربي | EN` on any card or article switches all internal badges, club names, dates, GW pills, reading times, and CTAs to match the post language; Admins can tag 1–4 FPL players (`TaggedPlayersStrip` showing portrait, club crest, live `£Price`, `Own%`, and color-coded `FdrChip`), insert **unlimited static DoctorFPL Pitch Images anywhere** without overwriting prior pitches, and place **2 Pitch Images Side-by-Side** (`ملعبان بجانب بعض` / `+ ملعب بجانبها` / `دمج مع الصورة التالية جنب بعض` / `فصل تحت بعض`) with individual re-editing and uncropped vertical rendering.
-9. **[NEXT TARGET] Live Points, Live Overall Rank & Live Mini-Leagues Hub (`/live` or dedicated Live Matchday Rank & Leagues experience)**
-   - Real-time Gameweek points calculation (live goals/assists/CS/saves/DEFCON/provisional bonus + automatic bench auto-subs & Captain/Vice `2×`/`3×` failover), real-time Estimated Live Overall Rank & green/red arrow delta, Effective Ownership (`EO`) threat/gain breakdown, and real-time Mini-Leagues standings & rival squad inspection.
+9. **[BUILT — IN USER REVIEW] Page #7: Live Points, Live Overall Rank & Live Mini-Leagues Hub (`/live`)**
+   - Real-time Gameweek points calculation (provisional->official bonus, DGW-safe bench auto-subs, Captain/Vice `2×`/`3×` failover, hit deductions), Stratified Cohort Live Overall Rank & Safety Score, `Near My Rank` & `Top 10k` EO Boosters/Threats, real-time Mini-Leagues + `You vs Rival` comparison modal, and `1080×1350` Shareable Live Rank Card.
 10. **[UPCOMING] Facebook & Telegram Social Publishing, Linking & Instant Notifications Workflow.**
 11. **[UPCOMING] Content Station #2: Pre-Deadline Elite Experts (`/experts`) & Post-Deadline Celebrities League (`/celebrities`)**
     - Illustrated Human Character Avatars (built-in gallery + Vercel Blob upload), Mini Rank/Points Sparkline Charts, Expert `FPL ID` auto-pull of Last GW stats/squad with full Admin edit override + Pre-Deadline GW article/pitch, and Celebrity automatic post-deadline `FPL ID` squad/transfers/rank sync.

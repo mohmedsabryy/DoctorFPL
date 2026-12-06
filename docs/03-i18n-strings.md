@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{picked}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{reaction}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{reaction}`, `{rival}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`, `{you}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -78,6 +78,8 @@ numeral systems inside one table destroys column scanning.
 | `nav.profile` | Manager Profile | حسابي وفريقي |
 | `nav.profileShort` | Profile | حسابي |
 | `nav.accountMenu` | Account menu | قائمة الحساب |
+| `nav.live` | Live Rank | الترتيب المباشر |
+| `nav.liveFull` | Live Rank & Leagues | الترتيب والنقاط المباشرة |
 | `nav.planner` | Planner | مخطط الفريق |
 | `nav.news` | Doctor Content | محتوى الدكتور |
 | `nav.doctorContent` | Doctor Content | محتوى الدكتور |
@@ -2065,6 +2067,173 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.quickPosts.recentHeading` | Published & Draft Quick Posts | البوستات السريعة المنشورة والمسودات |
 | `admin.quickPosts.emptyQuickPosts` | No quick posts published yet — create your first one above! | لم تنشر أي بوستات سريعة بعد — ابدأ بأول بوست من الأعلى! |
 
+### 3.18 live
+
+| Key | English | العربية |
+|---|---|---|
+| `live.metaTitle` | Live Rank, Points & Mini-Leagues | DoctorFPL | الترتيب والنقاط المباشرة والدوريات | DoctorFPL |
+| `live.metaDescription` | Track your real-time FPL Gameweek points, provisional bonus, auto-subs, Live Overall Rank arrow, Effective Ownership (EO), and live Mini-League standings. | تابع نقاط فريقك المباشرة لحظة بلحظة، البونص المؤقت، التبديلات التلقائية، الترتيب العالمي المباشر والسهم الأخضر، التأثير الفعلي EO، وترتيب دورياتك المصغرة. |
+| `live.pageTitle` | Live Rank & Leagues | الترتيب والنقاط المباشرة |
+| `live.liveBadge` | LIVE | مباشر |
+| `live.gwLabel` | Gameweek {gw} | الجولة {gw} |
+| `live.gwShort` | GW {gw} | جولة {gw} |
+| `live.provisionalWindowBadge` | Awaiting Official Bonus | بانتظار اعتماد البونص الرسمي |
+| `live.finalizedBadge` | Finalized | نهائي معتمد |
+| `live.refreshAction` | Refresh | تحديث |
+| `live.refreshingAction` | Updating… | جارٍ التحديث… |
+| `live.changeTeamAction` | Change ID | تغيير ID |
+| `live.myLinkedTeamAction` | My Team | فريقي |
+| `live.linkThisTeamAction` | Link to Account | ربط بحسابي |
+| `live.linkingTeamAction` | Linking… | جارٍ الربط… |
+| `live.linkedSuccessToast` | FPL team linked to your DoctorFPL account! | تم ربط فريق الفانتازي بحسابك بنجاح! |
+| `live.shareCardAction` | Share Rank | مشاركة الترتيب |
+| `live.entryPedestalTitle` | Enter Your FPL Team ID | أدخل رقم فريقك (FPL ID) |
+| `live.entryPedestalSubtitle` | Check live Gameweek points, provisional bonus, automatic substitutions, live Overall Rank movement, EO threats, and real-time Mini-Leagues. | تابع نقاط جولتك لحظة بلحظة شاملة البونص المؤقت والتبديلات التلقائية، واعرف ترتيبك العالمي المباشر وتأثير الملكية EO وترتيب دورياتك الخاصة فوراً. |
+| `live.entryInputPlaceholder` | FPL ID (e.g. 123456) or /entry/123456/ link | رقم الـ ID (مثل 123456) أو رابط /entry/123456/ |
+| `live.entryInputAria` | FPL Manager ID or team URL | رقم فريق الفانتازي أو رابط صفحة النقاط |
+| `live.entrySubmitAction` | Track Live Now | اعرض ترتيبي المباشر |
+| `live.entryLoadingAction` | Loading… | جارٍ التحميل… |
+| `live.entryHelpToggle` | Where do I find my FPL ID? | كيف أعرف رقم الـ ID الخاص بفريقي؟ |
+| `live.entryHelpSteps` | Open the official FPL website -> Points tab -> copy either the URL (fantasy.premierleague.com/entry/123456/event/…) or the number right after /entry/. | افتح موقع الفانتازي الرسمي -> تبويب النقاط (Points) -> انسخ الرابط من الأعلى (fantasy.premierleague.com/entry/123456/event/…) أو الرقم الموجود بعد كلمة /entry/. |
+| `live.errorEmptyId` | Please enter your FPL ID or official Points URL. | فضلاً أدخل رقم الـ ID أو الصق رابط صفحة النقاط. |
+| `live.errorMyTeamUrl` | That /my-team link doesn't contain your ID — open your Points tab and paste the /entry/123456/ link instead. | رابط /my-team لا يحتوي على رقم فريقك — افتح تبويب النقاط (Points) والصق الرابط الذي يحتوي على /entry/123456/. |
+| `live.errorInvalidId` | Enter a valid numeric FPL ID or /entry/123456/ URL. | أدخل رقم فانتازي صحيح أو رابط يحتوي على /entry/123456/. |
+| `live.errorNotFound` | No FPL team found with ID #{id}. Double-check the number and try again. | لم نجد فريقاً برقم #{id}. تأكد من الرقم وجرّب مرة أخرى. |
+| `live.errorUnavailable` | Official FPL servers are busy right now. Please try refreshing in a moment. | خوادم الفانتازي الرسمي مزدحمة حالياً، جرّب التحديث بعد لحظات. |
+| `live.switchTeamDialogTitle` | Track Any FPL Team Live | متابعة أي فريق فانتازي مباشرة |
+| `live.switchTeamDialogDesc` | Paste any FPL Manager ID or official Points URL to inspect their live rank, EO, and Mini-Leagues. | أدخل رقم أي مدرب (FPL ID) أو الصق رابط فريقه لعرض ترتيبه المباشر ودورياته فوراً. |
+| `live.kpiGwPoints` | Live GW Points | نقاط الجولة المباشرة |
+| `live.kpiHitBadge` | Hit -{cost} | سالب -{cost} |
+| `live.kpiProvBonusBadge` | +{pts} prov. bonus | +{pts} بونص مؤقت |
+| `live.kpiPlayedCount` | Played {played}/{total} | لعب {played} من {total} |
+| `live.kpiRemainingCount` | {count} left | متبقي {count} |
+| `live.kpiAllPlayed` | All played | اكتملت المباريات |
+| `live.kpiLiveRank` | Live Overall Rank | الترتيب العالمي المباشر |
+| `live.kpiPreGwRank` | Pre-GW: #{rank} | قبل الجولة: #{rank} |
+| `live.kpiRankHold` | No change | ثبات بالترتيب |
+| `live.kpiWarmingCohort` | Calibrating rank sample… | جارٍ معايرة شريحة الترتيب… |
+| `live.kpiSafetyScore` | Safety Score | نقطة الأمان |
+| `live.kpiAboveSafety` | +{pts} vs safety | +{pts} فوق الأمان |
+| `live.kpiBelowSafety` | {pts} vs safety | {pts} عن الأمان |
+| `live.kpiAtSafety` | Exact safety line | على خط الأمان تماماً |
+| `live.kpiTop10kAvg` | Top 10k avg: {pts} | متوسط أول 10 آلاف: {pts} |
+| `live.kpiNearAvg` | Near-rank avg: {pts} | متوسط شريحتك: {pts} |
+| `live.kpiLiveTotal` | Live Total Points | إجمالي النقاط المباشر |
+| `live.kpiCaptainSummary` | Captain: {name} ({pts}) | الكابتن: {name} ({pts}) |
+| `live.kpiBenchPoints` | Bench: {pts} pts | نقاط الدكة: {pts} |
+| `live.chipWildcard` | Wildcard | وايلد كارد |
+| `live.chipFreeHit` | Free Hit | فري هيت |
+| `live.chipBenchBoost` | Bench Boost | بينش بوست |
+| `live.chipTripleCaptain` | Triple Captain | تريبل كابتن |
+| `live.tabTeam` | My Live Team | فريقي المباشر |
+| `live.tabEo` | EO & Threats | تأثير الملكية EO |
+| `live.tabLeagues` | Mini-Leagues | الدوريات المصغرة |
+| `live.viewPitch` | Pitch | الملعب |
+| `live.viewList` | List | القائمة |
+| `live.autoSubNoticeTitle` | Live Automatic Substitutions | تبديلات تلقائية مباشرة |
+| `live.autoSubSwapItem` | {inName} in for {outName} | دخول {inName} بدلاً من {outName} |
+| `live.vicePromotedNotice` | Vice-Captain {name} took the armband (Captain 0 mins) | انتقلت شارة القيادة لنائب الكابتن {name} (الكابتن 0 دقيقة) |
+| `live.badgeSubIn` | IN | دخل |
+| `live.badgeSubOut` | OUT | خرج |
+| `live.badgeLiveMatch` | LIVE | مباشر |
+| `live.badgeFullTime` | FT | انتهت |
+| `live.badgeBlankGw` | BGW | بلانك |
+| `live.badgeProvBonusShort` | +{pts}B* | +{pts}ب* |
+| `live.benchHeading` | Substitutes Bench | دكة البدلاء |
+| `live.benchBoostActiveHeading` | Bench Boost Active — All 15 Players Scoring | البينش بوست مفعّل — نقاط الـ 15 لاعباً محتسبة |
+| `live.colPlayer` | Player | اللاعب |
+| `live.colFixture` | Match | المباراة |
+| `live.colMins` | Mins | دقائق |
+| `live.colBonus` | Bonus | البونص |
+| `live.colMult` | Mult | المضاعف |
+| `live.colPoints` | Live Pts | النقاط |
+| `live.bonusConfirmedTag` | +{pts} official | +{pts} رسمي |
+| `live.bonusProvisionalTag` | +{pts} prov. | +{pts} مؤقت |
+| `live.playerBreakdownTitle` | Live Match Breakdown | تفاصيل نقاط الجولة |
+| `live.statMinutes` | Minutes played | دقائق اللعب |
+| `live.statGoals` | Goals | الأهداف |
+| `live.statAssists` | Assists | الأسيست |
+| `live.statSaves` | Saves | التصديات |
+| `live.statDefcon` | DEFCON actions | مساهمات دفاعية DEFCON |
+| `live.statCards` | Cards | البطاقات |
+| `live.statProvisionalBonus` | Provisional bonus (BPS) | بونص مؤقت (BPS) |
+| `live.statOfficialBonus` | Confirmed bonus | بونص رسمي معتمد |
+| `live.statMultiplier` | Squad multiplier | مضاعف اللاعب بفريقك |
+| `live.statTotalContribution` | Squad points | محصلة النقاط لفريقك |
+| `live.openFullProfileAction` | Full Player Stats | ملف وإحصائيات اللاعب |
+| `live.eoTierLabel` | Compare against: | المقارنة مقابل: |
+| `live.eoTierNear` | Near My Rank | حول ترتيبي |
+| `live.eoTierTop10k` | Top 10k | أول 10 آلاف |
+| `live.eoBoostersTitle` | Rank Boosters (Your Edge) | نجوم يرفعون ترتيبك |
+| `live.eoBoostersSubtitle` | Players where your multiplier beats tier EO% | لاعبون مضاعفك فيهم أعلى من الملكية الفعلية EO% |
+| `live.eoBoostersEmpty` | No active positive differentials have scored yet. | لم يسجّل أي لاعب تفوق نسبي لك حتى الآن. |
+| `live.eoThreatsTitle` | Rank Threats (Hurting You) | مصادر الخطر (تضغط ترتيبك) |
+| `live.eoThreatsSubtitle` | High-EO players outscoring your multiplier | لاعبون ذوو ملكية فعلية عالية سجّلوا ضدك |
+| `live.eoThreatsEmpty` | Zero EO damage against your rank so far! | لا يوجد أي ضرر من الملكية الفعلية على ترتيبك حتى الآن! |
+| `live.eoUpcomingThreatsTitle` | High-EO Threats Yet to Play | مخاطر متبقية لم تحسم بعد |
+| `live.eoUpcomingThreatsSubtitle` | Popular picks with minutes still remaining | لاعبون بملكية عالية لديهم دقائق متبقية في الجولة |
+| `live.eoYourMult` | You: {mult}× | فريقك: {mult}× |
+| `live.eoUnowned` | Unowned | غير مملوك |
+| `live.eoStatLine` | EO {eo}% · Own {own}% | EO {eo}% · ملكية {own}% |
+| `live.eoPtsLabel` | {pts} pts | {pts} ن |
+| `live.leaguesPrivateGroup` | Private Leagues | الدوريات الخاصة |
+| `live.leaguesGlobalGroup` | Global & Club Leagues | الدوريات العامة والأندية |
+| `live.leaguesEmpty` | No Classic Mini-Leagues found for this manager. | لا توجد دوريات كلاسيكية مسجّلة لهذا الفريق. |
+| `live.leaguesCustomPlaceholder` | Or enter League ID… | أو أدخل رقم دوري… |
+| `live.leaguesCustomAria` | Enter Classic League ID | أدخل رقم الدوري الكلاسيكي |
+| `live.leaguesLoadBtn` | Open | عرض |
+| `live.leaguesTapHint` | Tap any manager row to inspect their live pitch & differentials vs you | اضغط على أي منافس لفحص تشكيلته المباشرة وأوراق الفرق بينكما |
+| `live.colRank` | Rank | المركز |
+| `live.colManager` | Team & Manager | الفريق والمدرب |
+| `live.colCaptain` | Captain | الكابتن |
+| `live.colPlayed` | Played | لعب |
+| `live.colGwNet` | GW | الجولة |
+| `live.colTotal` | Total | الإجمالي |
+| `live.youBadge` | YOU | أنت |
+| `live.pinnedYourRankLabel` | Your Position in League | موقعك في الدوري |
+| `live.gapLeader` | Leader | المتصدر |
+| `live.gapPoints` | {gap} pts | {gap} ن |
+| `live.prevPage` | Previous | السابق |
+| `live.nextPage` | Next | التالي |
+| `live.pageIndicator` | Page {page} | صفحة {page} |
+| `live.rivalModalTitle` | You vs {rival} | أنت ضد {rival} |
+| `live.rivalTabDiffs` | Differentials | أوراق الفرق (Differentials) |
+| `live.rivalTabPitch` | {rival}'s Pitch | تشكيلة {rival} |
+| `live.rivalYourTotal` | Your Live Total | إجمالي نقاطك |
+| `live.rivalTheirTotal` | Rival Live Total | إجمالي المنافس |
+| `live.rivalYouLeadBy` | You lead by +{pts} pts | متقدم بـ +{pts} نقطة |
+| `live.rivalYouTrailBy` | Trailing by {pts} pts | متأخر بـ {pts} نقطة |
+| `live.rivalLevelPoints` | Tied on live points | تعادل تام في النقاط المباشرة |
+| `live.rivalYourDiffsHeading` | Your Differentials ({count}) | أوراق التفوق لديك ({count}) |
+| `live.rivalTheirDiffsHeading` | Rival's Differentials ({count}) | أوراق التفوق لدى المنافس ({count}) |
+| `live.rivalSharedCount` | {count} shared active picks cancel out | {count} لاعبين مشتركين بنفس المضاعف تتعادل نقاطهم |
+| `live.rivalNoDiffs` | Identical active multipliers! | تطابق كامل في اللاعبين والمضاعفات النشطة! |
+| `live.rivalMultVs` | {you}× vs {them}× | {you}× ضد {them}× |
+| `live.shareDialogTitle` | Share Live Rank Card | مشاركة بطاقة الترتيب المباشر |
+| `live.shareDialogDesc` | High-resolution 1080×1350 broadcast card ready for social media. | بطاقة بث عالية الدقة (1080×1350) جاهزة للنشر على السوشيال ميديا. |
+| `live.shareDownloadBtn` | Download Image | تحميل الصورة |
+| `live.shareNativeBtn` | Share | مشاركة |
+| `live.shareCopyBtn` | Copy | نسخ |
+| `live.shareCopiedBtn` | Copied | تم النسخ |
+| `live.shareCopiedToast` | Live rank card copied to clipboard! | تم نسخ بطاقة الترتيب المباشر! |
+| `live.shareDownloadedToast` | Live rank card downloaded! | تم تحميل بطاقة الترتيب المباشر! |
+| `live.shareCanvasLiveGw` | GAMEWEEK {gw} LIVE | الجولة {gw} · مباشر |
+| `live.shareCanvasFinalGw` | GAMEWEEK {gw} FINAL | الجولة {gw} · الحصيلة |
+| `live.shareCanvasLiveRank` | LIVE OVERALL RANK | الترتيب العالمي المباشر |
+| `live.shareCanvasGwPts` | GW POINTS | نقاط الجولة |
+| `live.shareCanvasTotalPts` | TOTAL POINTS | الإجمالي العام |
+| `live.shareCanvasSafety` | VS SAFETY | فارق الأمان |
+| `live.shareCanvasTopStars` | TOP GAMEWEEK PERFORMERS | أبرز نجوم الجولة في التشكيلة |
+| `live.shareCanvasFollowFb` | Follow us on Facebook: Doctor Fantasy | تابعونا على فيسبوك: Doctor Fantasy |
+| `live.viewLiveRankCta` | Live Rank & Mini-Leagues | الترتيب والنقاط المباشرة |
+| `live.domainBrand` | doctorfpl.com | doctorfpl.com |
+| `live.venueHomeShort` | H | H |
+| `live.venueAwayShort` | A | A |
+| `live.eoBadgeShort` | EO {eo}% | EO {eo}% |
+| `live.benchFallbackShort` | SUB | SUB |
+| `live.redCardsTag` | RC {count} | طرد {count} |
+| `live.yellowCardsTag` | YC {count} | إنذار {count} |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -2101,4 +2270,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2005 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2169 keys, generated from `src/i18n/dictionaries/en.ts`._

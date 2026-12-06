@@ -1,0 +1,304 @@
+import { loadEnvFile } from "./load-env";
+
+loadEnvFile(".env");
+
+let failures = 0;
+
+function check(name: string, ok: boolean, detail = ""): void {
+  console.log(`${ok ? "  ok  " : " FAIL "} ${name}${detail ? ` (${detail})` : ""}`);
+  if (!ok) failures += 1;
+}
+
+async function main(): Promise<void> {
+  const {
+    buildLivePlayerMap,
+    compareViewerWithRival,
+    evaluateSquadLive,
+  } = await import("../src/lib/live-scoring");
+  const {
+    loadLiveManagerDashboard,
+    loadLiveMiniLeagueStandings,
+  } = await import("../src/server/services/live-rank");
+  const typeMeta = (
+    id: number,
+    teamId: number,
+    positionId: 1 | 2 | 3 | 4,
+    posShort: string
+  ) => ({
+    id,
+    code: id * 10,
+    webName: `P${id}`,
+    teamId,
+    teamCode: teamId,
+    teamShort: `T${teamId}`,
+    positionId,
+    positionShort: posShort,
+    nowCost: 50,
+    selectedByPercent: 10,
+    status: "a",
+  });
+
+  console.log("\nlive-rank:check — deterministic live points, auto-subs & stratified rank\n");
+
+  // 1. Provisional bonus vs confirmed bonus (zero double counting) + DGW safety
+  const mockPlayers = [
+    typeMeta(1, 1, 1, "GKP"),
+    typeMeta(2, 1, 2, "DEF"),
+    typeMeta(3, 1, 2, "DEF"),
+    typeMeta(4, 2, 2, "DEF"),
+    typeMeta(5, 2, 3, "MID"),
+    typeMeta(6, 3, 3, "MID"),
+    typeMeta(7, 3, 3, "MID"),
+    typeMeta(8, 4, 3, "MID"),
+    typeMeta(9, 4, 4, "FWD"),
+    typeMeta(10, 5, 4, "FWD"),
+    typeMeta(11, 6, 4, "FWD"), // DGW club 6 (1 finished 0m, 1 upcoming -> must NOT sub out yet!)
+    typeMeta(12, 7, 1, "GKP"),
+    typeMeta(13, 7, 3, "MID"), // Bench #1 MID
+    typeMeta(14, 8, 2, "DEF"), // Bench #2 DEF
+    typeMeta(15, 8, 4, "FWD"),
+  ];
+
+  const mockBundle = {
+    gameweekId: 14,
+    teamIds: [1, 2, 3, 4, 5, 6, 7, 8],
+    allFinished: false,
+    allBonusConfirmed: false,
+    fixtures: [
+      // Fixture 101: finished, UNCONFIRMED bonus -> BPS tie 1st between P2 & P3 (35 BPS each => +3 prov bonus each!)
+      {
+        id: 101,
+        event: 14,
+        kickoff_time: "2026-12-05T15:00:00Z",
+        team_h: 1,
+        team_a: 2,
+        team_h_score: 1,
+        team_a_score: 0,
+        started: true,
+        finished: true,
+        minutes: 90,
+      },
+      // Fixture 102: finished, CONFIRMED bonus -> P6 already has bonus=3 inside total_points=10 (must NOT add +3 again!)
+      {
+        id: 102,
+        event: 14,
+        kickoff_time: "2026-12-05T17:30:00Z",
+        team_h: 3,
+        team_a: 4,
+        team_h_score: 2,
+        team_a_score: 1,
+        started: true,
+        finished: true,
+        minutes: 90,
+      },
+      // Fixture 103: finished, P10 (Captain) had 0 mins -> triggers Vice-Captain failover & auto-sub!
+      {
+        id: 103,
+        event: 14,
+        kickoff_time: "2026-12-05T20:00:00Z",
+        team_h: 5,
+        team_a: 7,
+        team_h_score: 0,
+        team_a_score: 1,
+        started: true,
+        finished: true,
+        minutes: 90,
+      },
+      // Fixture 104 & 105: Club 6 DGW (104 finished with P11 at 0 mins, 105 unstarted!)
+      {
+        id: 104,
+        event: 14,
+        kickoff_time: "2026-12-05T15:00:00Z",
+        team_h: 6,
+        team_a: 8,
+        team_h_score: 0,
+        team_a_score: 0,
+        started: true,
+        finished: true,
+        minutes: 90,
+      },
+      {
+        id: 105,
+        event: 14,
+        kickoff_time: "2026-12-08T20:00:00Z",
+        team_h: 6,
+        team_a: 8,
+        team_h_score: null,
+        team_a_score: null,
+        started: false,
+        finished: false,
+        minutes: 0,
+      },
+    ],
+    live: {
+      elements: [
+        { id: 1, stats: { minutes: 90, total_points: 6, bps: 22, bonus: 0 } },
+        { id: 2, stats: { minutes: 90, total_points: 6, bps: 35, bonus: 0 } },
+        { id: 3, stats: { minutes: 90, total_points: 6, bps: 35, bonus: 0 } },
+        { id: 4, stats: { minutes: 0, total_points: 0, bps: 0, bonus: 0 } }, // 3-DEF formation lock test!
+        { id: 5, stats: { minutes: 90, total_points: 2, bps: 28, bonus: 0 } },
+        { id: 6, stats: { minutes: 90, total_points: 10, bps: 40, bonus: 3 } },
+        { id: 7, stats: { minutes: 90, total_points: 3, bps: 15, bonus: 0 } },
+        { id: 8, stats: { minutes: 90, total_points: 2, bps: 10, bonus: 0 } },
+        { id: 9, stats: { minutes: 90, total_points: 5, bps: 20, bonus: 0 } },
+        { id: 10, stats: { minutes: 0, total_points: 0, bps: 0, bonus: 0 } }, // Captain 0 mins!
+        { id: 11, stats: { minutes: 0, total_points: 0, bps: 0, bonus: 0 } }, // DGW 1 match left!
+        { id: 12, stats: { minutes: 90, total_points: 6, bps: 20, bonus: 0 } },
+        { id: 13, stats: { minutes: 90, total_points: 7, bps: 24, bonus: 0 } }, // Bench #1 MID
+        { id: 14, stats: { minutes: 60, total_points: 2, bps: 12, bonus: 0 } }, // Bench #2 DEF
+        { id: 15, stats: { minutes: 90, total_points: 4, bps: 14, bonus: 0 } },
+      ],
+    },
+  };
+
+  const liveMap = buildLivePlayerMap(mockBundle, mockPlayers);
+
+  check(
+    "provisional bonus tie-break: tied 1st get +3, 3rd gets +1",
+    liveMap.get(2)?.provisionalBonus === 3 &&
+      liveMap.get(3)?.provisionalBonus === 3 &&
+      liveMap.get(5)?.provisionalBonus === 1,
+    `P2=${liveMap.get(2)?.provisionalBonus}, P3=${liveMap.get(3)?.provisionalBonus}, P5=${liveMap.get(5)?.provisionalBonus}`
+  );
+
+  check(
+    "confirmed bonus fixture is never double-counted",
+    liveMap.get(6)?.provisionalBonus === 0 && liveMap.get(6)?.livePoints === 10,
+    `P6 livePoints=${liveMap.get(6)?.livePoints}`
+  );
+
+  // Starting 3-4-3: P1 | P2, P3, P4(0m) | P5, P6(VC), P7, P8 | P9, P10(C, 0m), P11(DGW 0m with 1 match left)
+  // Expected Auto-Subs:
+  // - P4 (DEF, 0m finished) CANNOT sub in P13 (Bench #1 MID) because that would leave only 2 DEF! Must skip P13 and sub in P14 (Bench #2 DEF)!
+  // - P10 (FWD, 0m finished) CAN now sub in P13 (Bench #1 MID, changing formation to 3-5-2)!
+  // - P11 (FWD, 0m in Match 1 of DGW, Match 2 unplayed) MUST stay on pitch!
+  // - Captain P10 (0m finished) -> Vice-Captain P6 promoted to 2x!
+  const picks = {
+    activeChip: null,
+    entryHistory: {
+      event: 14,
+      points: 0,
+      totalPoints: 500,
+      rank: null,
+      overallRank: null,
+      bank: 10,
+      value: 1000,
+      eventTransfers: 2,
+      eventTransfersCost: 4,
+      pointsOnBench: 0,
+    },
+    automaticSubs: [],
+    picks: [
+      { element: 1, position: 1, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 2, position: 2, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 3, position: 3, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 4, position: 4, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 5, position: 5, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 6, position: 6, multiplier: 1, isCaptain: false, isViceCaptain: true },
+      { element: 7, position: 7, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 8, position: 8, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 9, position: 9, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 10, position: 10, multiplier: 2, isCaptain: true, isViceCaptain: false },
+      { element: 11, position: 11, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 12, position: 12, multiplier: 0, isCaptain: false, isViceCaptain: false },
+      { element: 13, position: 13, multiplier: 0, isCaptain: false, isViceCaptain: false },
+      { element: 14, position: 14, multiplier: 0, isCaptain: false, isViceCaptain: false },
+      { element: 15, position: 15, multiplier: 0, isCaptain: false, isViceCaptain: false },
+    ],
+  };
+
+  const evaluated = evaluateSquadLive(picks, liveMap, 500);
+
+  check(
+    "formation-legal auto-sub: 3rd DEF skips bench #1 MID to pull bench #2 DEF, then 0m FWD pulls bench #1 MID",
+    evaluated.formation === "3-5-2" &&
+      evaluated.appliedAutoSubs.length === 2 &&
+      evaluated.appliedAutoSubs[0]?.elementOut === 4 &&
+      evaluated.appliedAutoSubs[0]?.elementIn === 14 &&
+      evaluated.appliedAutoSubs[1]?.elementOut === 10 &&
+      evaluated.appliedAutoSubs[1]?.elementIn === 13,
+    `formation=${evaluated.formation}, subs=${JSON.stringify(evaluated.appliedAutoSubs)}`
+  );
+
+  check(
+    "DGW player with remaining fixture is NOT prematurely auto-subbed out",
+    evaluated.pitchStarters.some((s) => s.element === 11),
+    "P11 kept on pitch"
+  );
+
+  check(
+    "Captain 0m finished promotes Vice-Captain to 2x & deducts -4 transfer hit",
+    evaluated.viceCaptainActivated &&
+      evaluated.activeCaptainId === 6 &&
+      evaluated.multiplierByElement[6] === 2 &&
+      evaluated.netGwPoints === evaluated.grossGwPoints - 4 &&
+      evaluated.liveTotalPoints === 500 + evaluated.netGwPoints,
+    `gross=${evaluated.grossGwPoints}, net=${evaluated.netGwPoints}, total=${evaluated.liveTotalPoints}`
+  );
+
+  // Rival diff test
+  const rivalEval = evaluateSquadLive(
+    { ...picks, activeChip: "3xc" },
+    liveMap,
+    495
+  );
+  const diff = compareViewerWithRival(evaluated, rivalEval, liveMap);
+  check(
+    "rival differential comparison detects 2x vs 3x multiplier edge",
+    diff.rivalDifferentials.length === 1 &&
+      diff.rivalDifferentials[0]?.player.id === 6 &&
+      diff.rivalDifferentials[0]?.netMultiplierEdge === -1,
+    `shared=${diff.sharedActiveCount}`
+  );
+
+  // Live FPL integration check on active Gameweek
+  const liveDash = await loadLiveManagerDashboard(4131419);
+  check(
+    "live FPL dashboard resolves active GW, rank, safety score & EO",
+    liveDash.ok &&
+      liveDash.data.rank.estimatedLiveRank > 0 &&
+      liveDash.data.rank.cohortSampleSize >= 40,
+    liveDash.ok
+      ? `GW${liveDash.data.gameweekId}, rank #${liveDash.data.rank.estimatedLiveRank}, safety ${liveDash.data.rank.safetyScore}, cohort ${liveDash.data.rank.cohortSampleSize}`
+      : liveDash.reason
+  );
+
+  if (liveDash.ok && liveDash.data.leagues.length > 0) {
+    const firstLeague =
+      liveDash.data.leagues.find((l) => l.leagueType === "x") ??
+      liveDash.data.leagues[0]!;
+    const ml = await loadLiveMiniLeagueStandings({
+      leagueId: firstLeague.id,
+      gameweekId: liveDash.data.gameweekId,
+      viewerManagerId: 4131419,
+    });
+    check(
+      "live Mini-League standings recalculate and sort cleanly",
+      ml.ok && ml.data.standings.length > 0,
+      ml.ok
+        ? `${ml.data.league.name}: ${ml.data.standings.length} rows`
+        : ml.reason
+    );
+  }
+
+  console.log(
+    failures === 0
+      ? "\nAll live-rank checks passed.\n"
+      : `\n${failures} check(s) failed.\n`
+  );
+}
+
+main()
+  .catch((error) => {
+    console.error(error);
+    failures += 1;
+  })
+  .finally(async () => {
+    try {
+      const { prisma } = await import("../src/lib/prisma");
+      await prisma.$disconnect();
+    } catch {
+      // Safe no-op.
+    }
+    process.exitCode = failures === 0 ? 0 : 1;
+  });

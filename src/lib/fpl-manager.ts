@@ -8,7 +8,13 @@ import {
   type FplManagerSummary,
   type FplManagerTransfer,
 } from "./fpl-api";
-import { CACHE_KEYS, CACHE_TTL_SECONDS, cacheGet, cacheSet } from "./fpl-cache";
+import {
+  CACHE_KEYS,
+  CACHE_TTL_SECONDS,
+  cacheGet,
+  cacheMGet,
+  cacheSet,
+} from "./fpl-cache";
 import { prisma } from "./prisma";
 import type { FplManagerHistory } from "./profile";
 import { allowFplLookup } from "./rate-limit";
@@ -228,7 +234,21 @@ export async function loadManagerGwPicks(
     gameweekId,
     Boolean(targetGwRow?.finished)
   );
+  if (primary.status === "ok" && primary.data.entryHistory !== undefined) {
+    return { data: primary.data, sourceGw: gameweekId, isProjected: false };
+  }
   if (primary.status === "ok") {
+    const refreshed = await fetchManagerPicks(managerId, gameweekId);
+    if (refreshed.ok) {
+      await cacheSet(
+        CACHE_KEYS.entryPicks(managerId, gameweekId),
+        refreshed.picks,
+        Boolean(targetGwRow?.finished)
+          ? CACHE_TTL_SECONDS.historicalEntryPicks
+          : CACHE_TTL_SECONDS.entryPicks
+      );
+      return { data: refreshed.picks, sourceGw: gameweekId, isProjected: false };
+    }
     return { data: primary.data, sourceGw: gameweekId, isProjected: false };
   }
 
@@ -254,4 +274,102 @@ export async function loadManagerGwPicks(
   }
 
   return null;
+}
+
+/**
+ * Loads a manager's entry summary including their `classicLeagues` list,
+ * transparently upgrading older cached entries that predate `classicLeagues`.
+ */
+export async function loadManagerEntryWithLeagues(
+  managerId: number | null | undefined,
+  forceRefresh = false
+): Promise<FplManagerSummary | null> {
+  if (!isValidManagerId(managerId)) return null;
+
+  if (!forceRefresh) {
+    const cached = await cacheGet<FplManagerSummary>(
+      CACHE_KEYS.entry(managerId)
+    );
+    if (cached && Array.isArray(cached.value.classicLeagues)) {
+      return cached.value;
+    }
+  }
+
+  const fetched = await fetchManagerEntry(managerId);
+  if (!fetched.ok) return null;
+
+  await cacheSet(
+    CACHE_KEYS.entry(managerId),
+    fetched.manager,
+    CACHE_TTL_SECONDS.entry
+  );
+  return fetched.manager;
+}
+
+/**
+ * Batch-loads locked GW picks for up to 50+ managers (Mini-League rivals or
+ * Cohort strata) using a single Redis `MGET` round-trip first, then bounded
+ * parallel fetches only for uncached entries.
+ */
+export async function loadBatchManagerGwPicks(
+  managerIds: readonly number[],
+  gameweekId: number,
+  isFinishedGw: boolean,
+  concurrency = 12
+): Promise<Map<number, FplManagerPicks>> {
+  const uniqueIds = [
+    ...new Set(managerIds.filter((id) => isValidManagerId(id))),
+  ];
+  const result = new Map<number, FplManagerPicks>();
+  if (uniqueIds.length === 0 || !Number.isInteger(gameweekId) || gameweekId <= 0) {
+    return result;
+  }
+
+  const keys = uniqueIds.map((id) => CACHE_KEYS.entryPicks(id, gameweekId));
+  const cachedBatch = await cacheMGet<FplManagerPicks>(keys);
+
+  const missingIds: number[] = [];
+  for (let i = 0; i < uniqueIds.length; i += 1) {
+    const managerId = uniqueIds[i]!;
+    const hit = cachedBatch[i];
+    if (hit && hit.value.entryHistory !== undefined) {
+      result.set(managerId, hit.value);
+    } else {
+      missingIds.push(managerId);
+    }
+  }
+
+  if (missingIds.length === 0) return result;
+
+  const ttl = isFinishedGw
+    ? CACHE_TTL_SECONDS.historicalEntryPicks
+    : CACHE_TTL_SECONDS.entryPicks;
+
+  let cursor = 0;
+  const workerCount = Math.min(Math.max(1, concurrency), missingIds.length);
+  const cacheWrites: Promise<unknown>[] = [];
+
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (cursor < missingIds.length) {
+      const idx = cursor;
+      cursor += 1;
+      const managerId = missingIds[idx];
+      if (managerId === undefined) break;
+
+      const fetched = await fetchManagerPicks(managerId, gameweekId);
+      if (fetched.ok) {
+        result.set(managerId, fetched.picks);
+        cacheWrites.push(
+          cacheSet(CACHE_KEYS.entryPicks(managerId, gameweekId), fetched.picks, ttl)
+        );
+      }
+    }
+  });
+
+  await Promise.all(workers);
+  if (cacheWrites.length > 0) {
+    await Promise.allSettled(cacheWrites);
+  }
+
+  return result;
 }

@@ -279,6 +279,13 @@
   --text-badge-micro: 0.5rem;
   --text-action-micro: 0.625rem;
   --text-action-micro-ar: 0.59375rem;
+
+  /* Live Rank & Mini-Leagues Broadcast Hub Tokens */
+  --live-rival-dialog-w: 56rem;
+  --live-share-dialog-w: 30rem;
+  --live-entry-pedestal-w: 32rem;
+  --live-eo-avatar: 2.5rem;
+  --live-league-pill-max-w: 15rem;
 }
 
 /* ===========================================================================
@@ -2349,6 +2356,69 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 
 .mobile-sections-sheet[data-open="true"] {
   transform: translateY(0);
+}
+
+/* ===========================================================================
+   LIVE RANK, POINTS & MINI-LEAGUES BROADCAST SURFACES
+   =========================================================================== */
+.live-kpi-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  background-color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 85%, transparent);
+  box-shadow:
+    0 1px 2px rgba(8, 22, 52, 0.04),
+    0 8px 20px -10px rgba(8, 22, 52, 0.08);
+}
+
+.live-kpi-card-rank {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: linear-gradient(
+    145deg,
+    var(--color-navy-deep) 0%,
+    var(--color-navy) 62%,
+    var(--color-navy-light) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--color-white);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 12px 28px -10px rgba(8, 22, 52, 0.35);
+}
+
+.live-arrow-up {
+  background-color: color-mix(in srgb, var(--color-pitch) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-pitch) 45%, transparent);
+  color: var(--color-pitch);
+}
+
+.live-arrow-up-light {
+  background-color: var(--color-pitch-soft);
+  border: 1px solid color-mix(in srgb, var(--color-pitch-strong) 28%, transparent);
+  color: var(--color-pitch-strong);
+}
+
+.live-arrow-down {
+  background-color: color-mix(in srgb, var(--color-danger) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 48%, transparent);
+  color: color-mix(in srgb, var(--color-danger) 35%, var(--color-white));
+}
+
+.live-arrow-down-light {
+  background-color: color-mix(in srgb, var(--color-danger) 10%, var(--color-white));
+  border: 1px solid color-mix(in srgb, var(--color-danger) 28%, transparent);
+  color: var(--color-danger);
+}
+
+.live-viewer-row {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-pitch) 12%, var(--color-white)) 0%,
+    color-mix(in srgb, var(--color-pitch) 5%, var(--color-white)) 100%
+  );
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -35,6 +35,11 @@ export const CACHE_KEYS = {
   entryTransfers: (managerId: number) => `entry:transfers:${managerId}`,
   entryPicks: (managerId: number, gameweekId: number) =>
     `entry:picks:${managerId}:${gameweekId}`,
+  classicLeague: (leagueId: number, page: number) =>
+    `league:classic:v1:${leagueId}:p:${page}`,
+  liveCohort: (gameweekId: number) => `live:cohort:v1:${gameweekId}`,
+  liveCohortBuildLock: (gameweekId: number) =>
+    `lock:live:cohort:v1:${gameweekId}`,
 } as const;
 
 export const CACHE_TTL_SECONDS = {
@@ -60,6 +65,8 @@ export const CACHE_TTL_SECONDS = {
   entryTransfers: 10 * 60,
   entryPicks: 15 * 60,
   historicalEntryPicks: 12 * 60 * 60,
+  classicLeague: 5 * 60,
+  liveCohort: 24 * 60 * 60,
   /** Soft Redis retention for SWR live bundles (freshness window is 25s). */
   liveBundleSoft: 15 * 60,
   /** Finished gameweeks with confirmed bonus stay cached for 12 hours. */
@@ -89,6 +96,29 @@ export async function cacheGet<T>(key: string): Promise<CachedValue<T> | null> {
   } catch (error) {
     console.error(`[fpl-cache] get ${key} failed`, error);
     return null;
+  }
+}
+
+/**
+ * Batched multi-key Redis read (`MGET`) so loading 50 Mini-League rivals'
+ * locked GW picks takes a single Upstash HTTP round-trip (~8ms) instead of 50.
+ */
+export async function cacheMGet<T>(
+  keys: readonly string[]
+): Promise<Array<CachedValue<T> | null>> {
+  if (keys.length === 0) return [];
+  const redis = getRedis();
+  if (!redis) return keys.map(() => null);
+
+  try {
+    const stored = await redis.mget<Array<CachedValue<T> | null>>(...keys);
+    return keys.map((_, idx) => {
+      const item = stored?.[idx] ?? null;
+      return isCachedValue(item) ? (item as CachedValue<T>) : null;
+    });
+  } catch (error) {
+    console.error("[fpl-cache] mget failed", error);
+    return keys.map(() => null);
   }
 }
 

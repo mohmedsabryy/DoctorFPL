@@ -78,6 +78,14 @@ export function SiteFooter({
               </li>
               <li>
                 <Link
+                  href={localePath(locale, "/live")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {nav.liveFull}
+                </Link>
+              </li>
+              <li>
+                <Link
                   href={localePath(locale, "/planner")}
                   className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
                 >

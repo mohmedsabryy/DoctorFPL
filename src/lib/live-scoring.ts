@@ -1,0 +1,876 @@
+import type { FplAutoSub, FplManagerPicks } from "./fpl-api";
+import { computeProvisionalBonus } from "./fpl-bonus";
+import {
+  applySubstitution,
+  checkSubstitution,
+  getFormationLabel,
+  type FplPositionId,
+} from "./fpl-rules";
+import type { FplChipCode } from "./profile";
+import type {
+  LiveGwBundle,
+  ProjectedFixture,
+} from "@/server/services/live-matchday";
+
+export type LivePlayerMeta = {
+  id: number;
+  code: number;
+  webName: string;
+  teamId: number;
+  teamCode: number;
+  teamShort: string;
+  positionId: FplPositionId;
+  positionShort: string;
+  nowCost: number;
+  selectedByPercent: number;
+  status: string;
+};
+
+export type PlayerFixtureBadge = {
+  fixtureId: number;
+  opponentTeamId: number;
+  opponentShort: string;
+  isHome: boolean;
+  kickoffTime: string | null;
+  started: boolean;
+  finished: boolean;
+  homeScore: number | null;
+  awayScore: number | null;
+  minutesPlayed: number;
+};
+
+export type LivePlayerRuntime = {
+  player: LivePlayerMeta;
+  minutes: number;
+  officialPoints: number;
+  provisionalBonus: number;
+  confirmedBonus: number;
+  livePoints: number;
+  bps: number;
+  goals: number;
+  assists: number;
+  cleanSheet: boolean;
+  saves: number;
+  defcon: number;
+  yellowCards: number;
+  redCards: number;
+  fixtureCount: number;
+  startedFixtures: number;
+  finishedFixtures: number;
+  allFixturesFinished: boolean;
+  hasInPlayFixture: boolean;
+  hasRemainingFixture: boolean;
+  fixtures: PlayerFixtureBadge[];
+};
+
+export type LiveSquadSlot = {
+  element: number;
+  positionId: FplPositionId;
+  originalSlot: number;
+  displaySlot: number;
+  isStarterOnPitch: boolean;
+  isActiveScoring: boolean;
+  isCaptain: boolean;
+  isViceCaptain: boolean;
+  effectiveMultiplier: number;
+  viceCaptainActivated: boolean;
+  wasAutoSubbedIn: boolean;
+  wasAutoSubbedOut: boolean;
+  rawPoints: number;
+  multipliedPoints: number;
+  provisionalBonus: number;
+  confirmedBonus: number;
+  minutes: number;
+  allFixturesFinished: boolean;
+  hasInPlayFixture: boolean;
+  hasRemainingFixture: boolean;
+  player: LivePlayerMeta | null;
+  fixtures: PlayerFixtureBadge[];
+  goals: number;
+  assists: number;
+  saves: number;
+  defcon: number;
+  yellowCards: number;
+  redCards: number;
+};
+
+export type EvaluatedSquadLive = {
+  activeChip: FplChipCode | null;
+  formation: string;
+  pitchStarters: LiveSquadSlot[];
+  benchSlots: LiveSquadSlot[];
+  grossGwPoints: number;
+  provisionalBonusTotal: number;
+  transferHitCost: number;
+  netGwPoints: number;
+  preGwTotalPoints: number;
+  liveTotalPoints: number;
+  benchPoints: number;
+  activeCaptainId: number | null;
+  originalCaptainId: number | null;
+  viceCaptainId: number | null;
+  viceCaptainActivated: boolean;
+  appliedAutoSubs: FplAutoSub[];
+  playedScoringSlots: number;
+  totalScoringSlots: number;
+  inPlayScoringSlots: number;
+  remainingFixtureAppearances: number;
+  multiplierByElement: Record<number, number>;
+};
+
+export type CompactCohortSquad = {
+  entry: number;
+  stratumIndex: number;
+  preGwTotal: number;
+  preGwRank: number;
+  hitCost: number;
+  chip: FplChipCode | null;
+  captainId: number;
+  viceId: number;
+  elements: number[];
+};
+
+export type EoPlayerImpactRow = {
+  player: LivePlayerMeta;
+  livePoints: number;
+  provisionalBonus: number;
+  minutes: number;
+  hasInPlayFixture: boolean;
+  hasRemainingFixture: boolean;
+  allFixturesFinished: boolean;
+  fixtures: PlayerFixtureBadge[];
+  userMultiplier: number;
+  eoPercent: number;
+  ownershipPercent: number;
+  captainPercent: number;
+  /** `(userMultiplier - eoPercent / 100) * livePoints` */
+  netImpactPoints: number;
+  /** Points swing per single additional point scored by this player (`userMultiplier - eo`). */
+  leveragePerPoint: number;
+};
+
+export type EoBreakdownResult = {
+  boosters: EoPlayerImpactRow[];
+  threatsScored: EoPlayerImpactRow[];
+  threatsRemaining: EoPlayerImpactRow[];
+};
+
+export type RivalDiffEntry = {
+  player: LivePlayerMeta;
+  livePoints: number;
+  viewerMultiplier: number;
+  rivalMultiplier: number;
+  netMultiplierEdge: number;
+  netPointsSwing: number;
+  hasInPlayFixture: boolean;
+  hasRemainingFixture: boolean;
+  fixtures: PlayerFixtureBadge[];
+};
+
+export type RivalComparisonSummary = {
+  liveTotalDiff: number;
+  liveGwNetDiff: number;
+  yourDifferentials: RivalDiffEntry[];
+  rivalDifferentials: RivalDiffEntry[];
+  sharedActiveCount: number;
+};
+
+function asPositionId(raw: number): FplPositionId {
+  if (raw === 1 || raw === 2 || raw === 3 || raw === 4) return raw;
+  return 3;
+}
+
+function readStat(
+  stats: Record<string, number | undefined> | undefined,
+  key: string
+): number {
+  const v = stats?.[key];
+  return typeof v === "number" && Number.isFinite(v) ? v : 0;
+}
+
+/**
+ * Projects `LiveGwBundle` + static `LivePlayerMeta` into a fast O(1) lookup map
+ * with exact per-fixture provisional bonus (`computeProvisionalBonus`) that
+ * automatically yields to official bonus once FPL confirms a fixture.
+ */
+export function buildLivePlayerMap(
+  bundle: LiveGwBundle | null,
+  players: readonly LivePlayerMeta[],
+  teamShortById?: ReadonlyMap<number, string>
+): Map<number, LivePlayerRuntime> {
+  const map = new Map<number, LivePlayerRuntime>();
+  const clubShorts = new Map<number, string>(teamShortById ?? []);
+  for (const p of players) {
+    if (!clubShorts.has(p.teamId)) {
+      clubShorts.set(p.teamId, p.teamShort);
+    }
+  }
+
+  const fixtures = bundle?.fixtures ?? [];
+  const elementsById = new Map(
+    (bundle?.live?.elements ?? []).map((el) => [el.id, el])
+  );
+
+  // Index fixtures by teamId
+  const fixturesByTeam = new Map<number, ProjectedFixture[]>();
+  for (const fix of fixtures) {
+    const hList = fixturesByTeam.get(fix.team_h) ?? [];
+    hList.push(fix);
+    fixturesByTeam.set(fix.team_h, hList);
+
+    const aList = fixturesByTeam.get(fix.team_a) ?? [];
+    aList.push(fix);
+    fixturesByTeam.set(fix.team_a, aList);
+  }
+
+  // Group players by teamId for per-fixture provisional BPS calculation
+  const playersByTeam = new Map<number, LivePlayerMeta[]>();
+  for (const p of players) {
+    const list = playersByTeam.get(p.teamId) ?? [];
+    list.push(p);
+    playersByTeam.set(p.teamId, list);
+  }
+
+  const provisionalBonusByPlayer = new Map<number, number>();
+
+  for (const fix of fixtures) {
+    const isStarted = Boolean(fix.started) || fix.finished;
+    if (!isStarted) continue;
+
+    const participants = [
+      ...(playersByTeam.get(fix.team_h) ?? []),
+      ...(playersByTeam.get(fix.team_a) ?? []),
+    ];
+    if (participants.length === 0) continue;
+
+    let hasConfirmedFixtureBonus = false;
+    const bpsCandidates: Array<{
+      playerId: number;
+      minutes: number;
+      bps: number;
+    }> = [];
+
+    for (const p of participants) {
+      const el = elementsById.get(p.id);
+      if (!el) continue;
+      const fixStats =
+        el.fixtureMap !== undefined
+          ? (el.fixtureMap[String(fix.id)] as Record<string, number | undefined> | undefined)
+          : el.stats;
+      const mins = readStat(fixStats, "minutes");
+      const confirmedBonus = readStat(fixStats, "bonus");
+      const bps = readStat(fixStats, "bps");
+
+      if (confirmedBonus > 0) {
+        hasConfirmedFixtureBonus = true;
+      }
+      if (mins > 0) {
+        bpsCandidates.push({ playerId: p.id, minutes: mins, bps });
+      }
+    }
+
+    if (!hasConfirmedFixtureBonus && bpsCandidates.length > 0) {
+      const provisionalMap = computeProvisionalBonus(bpsCandidates);
+      for (const [playerId, bonusPts] of provisionalMap.entries()) {
+        provisionalBonusByPlayer.set(
+          playerId,
+          (provisionalBonusByPlayer.get(playerId) ?? 0) + bonusPts
+        );
+      }
+    }
+  }
+
+  for (const player of players) {
+    const el = elementsById.get(player.id);
+    const stats = el?.stats;
+    const teamFixtures = fixturesByTeam.get(player.teamId) ?? [];
+
+    const fixtureCount = teamFixtures.length;
+    let startedFixtures = 0;
+    let finishedFixtures = 0;
+
+    const badges: PlayerFixtureBadge[] = teamFixtures.map((fix) => {
+      const isHome = fix.team_h === player.teamId;
+      const oppId = isHome ? fix.team_a : fix.team_h;
+      const started = Boolean(fix.started) || fix.finished;
+      if (started) startedFixtures += 1;
+      if (fix.finished) finishedFixtures += 1;
+
+      const fixStats =
+        el?.fixtureMap !== undefined
+          ? (el.fixtureMap[String(fix.id)] as Record<string, number | undefined> | undefined)
+          : stats;
+
+      return {
+        fixtureId: fix.id,
+        opponentTeamId: oppId,
+        opponentShort: clubShorts.get(oppId) ?? "---",
+        isHome,
+        kickoffTime: fix.kickoff_time,
+        started,
+        finished: fix.finished,
+        homeScore: fix.team_h_score,
+        awayScore: fix.team_a_score,
+        minutesPlayed: readStat(fixStats, "minutes"),
+      };
+    });
+
+    const allFixturesFinished =
+      fixtureCount === 0 || finishedFixtures === fixtureCount;
+    const hasInPlayFixture = startedFixtures > finishedFixtures;
+    const hasRemainingFixture = finishedFixtures < fixtureCount;
+
+    const minutes = readStat(stats, "minutes");
+    const officialPoints = readStat(stats, "total_points");
+    const confirmedBonus = readStat(stats, "bonus");
+    const provisionalBonus = provisionalBonusByPlayer.get(player.id) ?? 0;
+    const livePoints = officialPoints + provisionalBonus;
+    const goals = readStat(stats, "goals_scored");
+    const assists = readStat(stats, "assists");
+    const saves = readStat(stats, "saves");
+    const defcon = readStat(stats, "defensive_contribution");
+    const yellowCards = readStat(stats, "yellow_cards");
+    const redCards = readStat(stats, "red_cards");
+    const bps = readStat(stats, "bps");
+    const cleanSheet = minutes >= 60 && badges.some((b) => {
+      if (!b.started) return false;
+      const conceded = b.isHome ? (b.awayScore ?? 0) : (b.homeScore ?? 0);
+      return conceded === 0 && b.minutesPlayed >= 60;
+    });
+
+    map.set(player.id, {
+      player,
+      minutes,
+      officialPoints,
+      provisionalBonus,
+      confirmedBonus,
+      livePoints,
+      bps,
+      goals,
+      assists,
+      cleanSheet,
+      saves,
+      defcon,
+      yellowCards,
+      redCards,
+      fixtureCount,
+      startedFixtures,
+      finishedFixtures,
+      allFixturesFinished,
+      hasInPlayFixture,
+      hasRemainingFixture,
+      fixtures: badges,
+    });
+  }
+
+  return map;
+}
+
+type WorkingSlot = {
+  element: number;
+  positionId: FplPositionId;
+  originalSlot: number;
+  isCaptain: boolean;
+  isViceCaptain: boolean;
+  officialMultiplier: number;
+  runtime: LivePlayerRuntime | null;
+};
+
+function isLockedZeroMinutes(slot: WorkingSlot): boolean {
+  if (!slot.runtime) return false;
+  return slot.runtime.minutes === 0 && slot.runtime.allFixturesFinished;
+}
+
+/**
+ * Evaluates a 15-player FPL squad in real time:
+ * - Performs DGW-safe sequential automatic bench substitutions (`12..15`) ONLY
+ *   once all of an absent starter's club fixtures in the Gameweek have finished.
+ * - Preserves official `automaticSubs` badges after FPL finalizes the GW.
+ * - Applies `2x` Captain / `3x` Triple Captain with automatic Vice-Captain
+ *   failover when the Captain finishes the GW with `0` minutes.
+ * - Supports `Bench Boost` (`15` active scoring slots) and transfer hit costs.
+ */
+export function evaluateSquadLive(
+  picks: FplManagerPicks,
+  livePlayers: ReadonlyMap<number, LivePlayerRuntime>,
+  preGwTotalPoints: number,
+  overrideHitCost?: number
+): EvaluatedSquadLive {
+  const activeChip = picks.activeChip;
+  const isBenchBoost = activeChip === "bboost";
+  const capMultiplier = activeChip === "3xc" ? 3 : 2;
+  const transferHitCost =
+    overrideHitCost ?? picks.entryHistory?.eventTransfersCost ?? 0;
+
+  const sortedPicks = [...picks.picks].sort((a, b) => a.position - b.position);
+
+  const working: WorkingSlot[] = sortedPicks.map((pick) => {
+    const runtime = livePlayers.get(pick.element) ?? null;
+    const posId = runtime ? runtime.player.positionId : asPositionId(3);
+    return {
+      element: pick.element,
+      positionId: posId,
+      originalSlot: pick.position,
+      isCaptain: pick.isCaptain,
+      isViceCaptain: pick.isViceCaptain,
+      officialMultiplier: pick.multiplier,
+      runtime,
+    };
+  });
+
+  const officialAutoSubs = picks.automaticSubs ?? [];
+  const officialInSet = new Set(officialAutoSubs.map((s) => s.elementIn));
+  const officialOutSet = new Set(officialAutoSubs.map((s) => s.elementOut));
+
+  let starters = working.filter((s) => s.originalSlot <= 11);
+  let bench = working.filter((s) => s.originalSlot > 11);
+  const liveAutoSubs: FplAutoSub[] = [...officialAutoSubs];
+  const subbedInIds = new Set<number>(officialInSet);
+  const subbedOutIds = new Set<number>(officialOutSet);
+
+  // Only run live auto-subs when Bench Boost is inactive AND FPL hasn't already
+  // finalized swaps into `picks` via `automatic_subs`.
+  if (!isBenchBoost && officialAutoSubs.length === 0) {
+    const starterSnapshot = [...starters];
+    for (const starterSlot of starterSnapshot) {
+      if (!isLockedZeroMinutes(starterSlot)) continue;
+
+      const starterRules = starters.map((s) => ({
+        id: s.element,
+        positionId: s.positionId,
+      }));
+      const benchRules = bench.map((b) => ({
+        id: b.element,
+        positionId: b.positionId,
+      }));
+
+      let chosenBench: WorkingSlot | null = null;
+      for (const candidate of bench) {
+        if (subbedInIds.has(candidate.element)) continue;
+        if (subbedOutIds.has(candidate.element)) continue;
+        if (isLockedZeroMinutes(candidate)) continue;
+
+        const verdict = checkSubstitution(
+          starterRules,
+          benchRules,
+          starterSlot.element,
+          candidate.element
+        );
+        if (verdict.allowed) {
+          chosenBench = candidate;
+          break;
+        }
+      }
+
+      if (!chosenBench) continue;
+
+      const swapped = applySubstitution(
+        starters.map((s) => ({ ...s, id: s.element })),
+        bench.map((b) => ({ ...b, id: b.element })),
+        starterSlot.element,
+        chosenBench.element
+      );
+
+      if (swapped) {
+        starters = swapped.starters.map((item) => ({
+          element: item.element,
+          positionId: item.positionId,
+          originalSlot: item.originalSlot,
+          isCaptain: item.isCaptain,
+          isViceCaptain: item.isViceCaptain,
+          officialMultiplier: item.officialMultiplier,
+          runtime: item.runtime,
+        }));
+        bench = swapped.bench.map((item) => ({
+          element: item.element,
+          positionId: item.positionId,
+          originalSlot: item.originalSlot,
+          isCaptain: item.isCaptain,
+          isViceCaptain: item.isViceCaptain,
+          officialMultiplier: item.officialMultiplier,
+          runtime: item.runtime,
+        }));
+        subbedInIds.add(chosenBench.element);
+        subbedOutIds.add(starterSlot.element);
+        liveAutoSubs.push({
+          elementIn: chosenBench.element,
+          elementOut: starterSlot.element,
+        });
+      }
+    }
+  }
+
+  // Order pitch starters visually by FPL positional lines: GKP -> DEF -> MID -> FWD
+  starters.sort(
+    (a, b) => a.positionId - b.positionId || a.originalSlot - b.originalSlot
+  );
+
+  // Determine Captain vs Vice-Captain active multiplier
+  const captainSlot = working.find((s) => s.isCaptain) ?? null;
+  const viceSlot = working.find((s) => s.isViceCaptain) ?? null;
+
+  const officialVicePromoted = Boolean(
+    captainSlot &&
+      viceSlot &&
+      captainSlot.officialMultiplier === 0 &&
+      viceSlot.officialMultiplier >= 2
+  );
+
+  const captainLockedOut =
+    officialVicePromoted || (captainSlot ? isLockedZeroMinutes(captainSlot) : true);
+  const viceLockedOut = viceSlot ? isLockedZeroMinutes(viceSlot) : true;
+
+  let activeCaptainId: number | null = null;
+  let viceCaptainActivated = false;
+
+  if (!captainLockedOut && captainSlot) {
+    activeCaptainId = captainSlot.element;
+  } else if (captainLockedOut && !viceLockedOut && viceSlot) {
+    activeCaptainId = viceSlot.element;
+    viceCaptainActivated = true;
+  }
+
+  const multiplierByElement: Record<number, number> = {};
+  const toSquadSlot = (
+    slot: WorkingSlot,
+    displaySlot: number,
+    isStarterOnPitch: boolean
+  ): LiveSquadSlot => {
+    const isActiveScoring = isStarterOnPitch || isBenchBoost;
+    let effectiveMultiplier = 0;
+    if (isActiveScoring) {
+      effectiveMultiplier =
+        slot.element === activeCaptainId ? capMultiplier : 1;
+    }
+
+    multiplierByElement[slot.element] = effectiveMultiplier;
+
+    const rt = slot.runtime;
+    const rawPoints = rt?.livePoints ?? 0;
+    const multipliedPoints = rawPoints * effectiveMultiplier;
+
+    return {
+      element: slot.element,
+      positionId: slot.positionId,
+      originalSlot: slot.originalSlot,
+      displaySlot,
+      isStarterOnPitch,
+      isActiveScoring,
+      isCaptain: slot.isCaptain,
+      isViceCaptain: slot.isViceCaptain,
+      effectiveMultiplier,
+      viceCaptainActivated: slot.isViceCaptain && viceCaptainActivated,
+      wasAutoSubbedIn: subbedInIds.has(slot.element),
+      wasAutoSubbedOut: subbedOutIds.has(slot.element),
+      rawPoints,
+      multipliedPoints,
+      provisionalBonus: rt?.provisionalBonus ?? 0,
+      confirmedBonus: rt?.confirmedBonus ?? 0,
+      minutes: rt?.minutes ?? 0,
+      allFixturesFinished: rt?.allFixturesFinished ?? false,
+      hasInPlayFixture: rt?.hasInPlayFixture ?? false,
+      hasRemainingFixture: rt?.hasRemainingFixture ?? false,
+      player: rt?.player ?? null,
+      fixtures: rt?.fixtures ?? [],
+      goals: rt?.goals ?? 0,
+      assists: rt?.assists ?? 0,
+      saves: rt?.saves ?? 0,
+      defcon: rt?.defcon ?? 0,
+      yellowCards: rt?.yellowCards ?? 0,
+      redCards: rt?.redCards ?? 0,
+    };
+  };
+
+  const pitchStarters = starters.map((s, idx) => toSquadSlot(s, idx + 1, true));
+  const benchSlots = bench.map((b, idx) => toSquadSlot(b, idx + 12, false));
+
+  const allSlots = [...pitchStarters, ...benchSlots];
+  const scoringSlots = allSlots.filter((s) => s.isActiveScoring);
+
+  let grossGwPoints = 0;
+  let provisionalBonusTotal = 0;
+  let playedScoringSlots = 0;
+  let inPlayScoringSlots = 0;
+  let remainingFixtureAppearances = 0;
+
+  for (const slot of scoringSlots) {
+    grossGwPoints += slot.multipliedPoints;
+    provisionalBonusTotal += slot.provisionalBonus * slot.effectiveMultiplier;
+
+    if (slot.minutes > 0 || slot.allFixturesFinished) {
+      playedScoringSlots += 1;
+    }
+    if (slot.hasInPlayFixture) {
+      inPlayScoringSlots += 1;
+    }
+
+    const unplayedClubMatches = slot.fixtures.filter((f) => !f.started).length;
+    remainingFixtureAppearances +=
+      unplayedClubMatches * slot.effectiveMultiplier;
+  }
+
+  const benchPoints = isBenchBoost
+    ? 0
+    : benchSlots.reduce((sum, b) => sum + b.rawPoints, 0);
+
+  const netGwPoints = grossGwPoints - transferHitCost;
+  const liveTotalPoints = preGwTotalPoints + netGwPoints;
+  const formation = getFormationLabel(pitchStarters);
+
+  return {
+    activeChip,
+    formation,
+    pitchStarters,
+    benchSlots,
+    grossGwPoints,
+    provisionalBonusTotal,
+    transferHitCost,
+    netGwPoints,
+    preGwTotalPoints,
+    liveTotalPoints,
+    benchPoints,
+    activeCaptainId,
+    originalCaptainId: captainSlot?.element ?? null,
+    viceCaptainId: viceSlot?.element ?? null,
+    viceCaptainActivated,
+    appliedAutoSubs: liveAutoSubs,
+    playedScoringSlots,
+    totalScoringSlots: scoringSlots.length,
+    inPlayScoringSlots,
+    remainingFixtureAppearances,
+    multiplierByElement,
+  };
+}
+
+/**
+ * Fast inner-loop evaluator for the ~320 squads in the Stratified Cohort
+ * (< 2ms total per tick) producing exact live net points + post-sub multipliers.
+ */
+export function evaluateCompactCohortSquad(
+  squad: CompactCohortSquad,
+  livePlayers: ReadonlyMap<number, LivePlayerRuntime>
+): {
+  netGwPoints: number;
+  liveTotalPoints: number;
+  activeMultipliers: Array<[number, number]>;
+} {
+  const isBenchBoost = squad.chip === "bboost";
+  const capMult = squad.chip === "3xc" ? 3 : 2;
+
+  const slots = squad.elements.map((elId, idx) => {
+    const rt = livePlayers.get(elId) ?? null;
+    return {
+      id: elId,
+      positionId: rt ? rt.player.positionId : (3 as FplPositionId),
+      originalSlot: idx + 1,
+      rt,
+      lockedZero: rt ? rt.minutes === 0 && rt.allFixturesFinished : false,
+    };
+  });
+
+  let starters = slots.slice(0, 11);
+  let bench = slots.slice(11, 15);
+  const usedSubs = new Set<number>();
+
+  if (!isBenchBoost && starters.length === 11 && bench.length > 0) {
+    const initialStarters = [...starters];
+    for (const s of initialStarters) {
+      if (!s.lockedZero) continue;
+      let chosen: (typeof slots)[number] | null = null;
+      for (const b of bench) {
+        if (usedSubs.has(b.id) || b.lockedZero) continue;
+        if (checkSubstitution(starters, bench, s.id, b.id).allowed) {
+          chosen = b;
+          break;
+        }
+      }
+      if (!chosen) continue;
+      const swapped = applySubstitution(starters, bench, s.id, chosen.id);
+      if (swapped) {
+        starters = swapped.starters;
+        bench = swapped.bench;
+        usedSubs.add(chosen.id);
+      }
+    }
+  }
+
+  const capSlot = slots.find((x) => x.id === squad.captainId) ?? null;
+  const viceSlot = slots.find((x) => x.id === squad.viceId) ?? null;
+
+  const activeCaptainId =
+    capSlot && !capSlot.lockedZero
+      ? capSlot.id
+      : viceSlot && !viceSlot.lockedZero
+        ? viceSlot.id
+        : null;
+
+  const scoring = isBenchBoost ? slots : starters;
+  let gross = 0;
+  const activeMultipliers: Array<[number, number]> = [];
+
+  for (const s of scoring) {
+    const mult = s.id === activeCaptainId ? capMult : 1;
+    activeMultipliers.push([s.id, mult]);
+    gross += (s.rt?.livePoints ?? 0) * mult;
+  }
+
+  const netGwPoints = gross - squad.hitCost;
+  return {
+    netGwPoints,
+    liveTotalPoints: squad.preGwTotal + netGwPoints,
+    activeMultipliers,
+  };
+}
+
+/**
+ * Computes Effective Ownership (`EO%`) gain drivers & threats relative to any
+ * cohort tier (`Near My Rank` or `Top 10k`).
+ */
+export function computeEoBreakdown(
+  userEval: EvaluatedSquadLive,
+  eoStatsByPlayer: ReadonlyMap<
+    number,
+    { eoFraction: number; ownershipFraction: number; captainFraction: number }
+  >,
+  livePlayers: ReadonlyMap<number, LivePlayerRuntime>
+): EoBreakdownResult {
+  const boosters: EoPlayerImpactRow[] = [];
+  const threatsScored: EoPlayerImpactRow[] = [];
+  const threatsRemaining: EoPlayerImpactRow[] = [];
+
+  for (const [playerId, rt] of livePlayers.entries()) {
+    const userMult = userEval.multiplierByElement[playerId] ?? 0;
+    const tierStat = eoStatsByPlayer.get(playerId);
+    const eoFraction =
+      tierStat?.eoFraction ?? rt.player.selectedByPercent / 100;
+    const ownershipFraction =
+      tierStat?.ownershipFraction ?? rt.player.selectedByPercent / 100;
+    const captainFraction = tierStat?.captainFraction ?? 0;
+
+    if (userMult === 0 && eoFraction < 0.05) continue;
+
+    const leverage = userMult - eoFraction;
+    const netImpactPoints =
+      Math.round(leverage * rt.livePoints * 10) / 10;
+
+    const row: EoPlayerImpactRow = {
+      player: rt.player,
+      livePoints: rt.livePoints,
+      provisionalBonus: rt.provisionalBonus,
+      minutes: rt.minutes,
+      hasInPlayFixture: rt.hasInPlayFixture,
+      hasRemainingFixture: rt.hasRemainingFixture,
+      allFixturesFinished: rt.allFixturesFinished,
+      fixtures: rt.fixtures,
+      userMultiplier: userMult,
+      eoPercent: Math.round(eoFraction * 1000) / 10,
+      ownershipPercent: Math.round(ownershipFraction * 1000) / 10,
+      captainPercent: Math.round(captainFraction * 1000) / 10,
+      netImpactPoints,
+      leveragePerPoint: Math.round(leverage * 100) / 100,
+    };
+
+    if (leverage > 0.02) {
+      if (rt.livePoints > 0 || rt.hasRemainingFixture || rt.hasInPlayFixture) {
+        boosters.push(row);
+      }
+    } else if (leverage < -0.05) {
+      if (rt.livePoints > 0) {
+        threatsScored.push(row);
+      } else if (rt.hasRemainingFixture || rt.hasInPlayFixture) {
+        threatsRemaining.push(row);
+      }
+    }
+  }
+
+  boosters.sort(
+    (a, b) =>
+      b.netImpactPoints - a.netImpactPoints ||
+      b.leveragePerPoint - a.leveragePerPoint ||
+      b.livePoints - a.livePoints
+  );
+
+  threatsScored.sort(
+    (a, b) =>
+      a.netImpactPoints - b.netImpactPoints || b.eoPercent - a.eoPercent
+  );
+
+  threatsRemaining.sort((a, b) => b.eoPercent - a.eoPercent);
+
+  return {
+    boosters: boosters.slice(0, 15),
+    threatsScored: threatsScored.slice(0, 15),
+    threatsRemaining: threatsRemaining.slice(0, 12),
+  };
+}
+
+/**
+ * Compares the viewer's active live squad against a Mini-League rival's live
+ * squad, surfacing exact multiplier differentials (`2x vs 1x`, `1x vs 0x`, etc.).
+ */
+export function compareViewerWithRival(
+  viewer: EvaluatedSquadLive,
+  rival: EvaluatedSquadLive,
+  livePlayers: ReadonlyMap<number, LivePlayerRuntime>
+): RivalComparisonSummary {
+  const allElementIds = new Set<number>([
+    ...Object.keys(viewer.multiplierByElement).map(Number),
+    ...Object.keys(rival.multiplierByElement).map(Number),
+  ]);
+
+  const yourDifferentials: RivalDiffEntry[] = [];
+  const rivalDifferentials: RivalDiffEntry[] = [];
+  let sharedActiveCount = 0;
+
+  for (const elId of allElementIds) {
+    const vMult = viewer.multiplierByElement[elId] ?? 0;
+    const rMult = rival.multiplierByElement[elId] ?? 0;
+    if (vMult === 0 && rMult === 0) continue;
+
+    if (vMult === rMult) {
+      sharedActiveCount += 1;
+      continue;
+    }
+
+    const rt = livePlayers.get(elId);
+    if (!rt) continue;
+
+    const edge = vMult - rMult;
+    const entry: RivalDiffEntry = {
+      player: rt.player,
+      livePoints: rt.livePoints,
+      viewerMultiplier: vMult,
+      rivalMultiplier: rMult,
+      netMultiplierEdge: edge,
+      netPointsSwing: edge * rt.livePoints,
+      hasInPlayFixture: rt.hasInPlayFixture,
+      hasRemainingFixture: rt.hasRemainingFixture,
+      fixtures: rt.fixtures,
+    };
+
+    if (edge > 0) {
+      yourDifferentials.push(entry);
+    } else {
+      rivalDifferentials.push(entry);
+    }
+  }
+
+  yourDifferentials.sort(
+    (a, b) =>
+      b.netPointsSwing - a.netPointsSwing ||
+      b.netMultiplierEdge - a.netMultiplierEdge
+  );
+  rivalDifferentials.sort(
+    (a, b) =>
+      a.netPointsSwing - b.netPointsSwing ||
+      a.netMultiplierEdge - b.netMultiplierEdge
+  );
+
+  return {
+    liveTotalDiff: viewer.liveTotalPoints - rival.liveTotalPoints,
+    liveGwNetDiff: viewer.netGwPoints - rival.netGwPoints,
+    yourDifferentials,
+    rivalDifferentials,
+    sharedActiveCount,
+  };
+}
