@@ -2251,7 +2251,11 @@ export const en = {
       autoTranslateEmptyError:
         "Write the Arabic headline or body first before translating.",
       autoTranslateFailedError:
-        "Couldn't auto-translate right now. Please try again.",
+        "Couldn't translate via Gemini right now. Please try again shortly.",
+      autoTranslateMissingKeyError:
+        "GEMINI_API_KEY is missing from environment variables (add it to .env and Vercel Environment Variables).",
+      autoTranslateInvalidKeyError:
+        "The configured GEMINI_API_KEY was rejected by Google Gemini — Google AI Studio keys start with AIza.",
       copyMediaOnlyAction: "Copy Images & Layout Only",
       copyMediaDoneToast: "Copied images and pitches into the English tab!",
       kindLabel: "Content Type",

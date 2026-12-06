@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { getDictionary } from "@/i18n/dictionaries";
 import { getStaffActor } from "@/lib/admin-auth";
 import { translateEditorialArabicToEnglish } from "@/lib/fpl-translator";
+import { actionLocale } from "@/lib/session";
 
 export async function POST(request: Request) {
   const actor = await getStaffActor();
@@ -28,6 +30,7 @@ export async function POST(request: Request) {
     const translated = await translateEditorialArabicToEnglish({
       titleAr: rawTitle,
       bodyAr: rawBody,
+      requireGemini: true,
     });
     return NextResponse.json({
       ok: true,
@@ -36,9 +39,39 @@ export async function POST(request: Request) {
       provider: translated.provider,
     });
   } catch (err) {
-    console.error("[admin-translate] failed:", err);
+    const locale = await actionLocale();
+    const copy = getDictionary(locale).admin.editor;
+    const errCode = err instanceof Error ? err.message : "translation_failed";
+
+    if (errCode === "GEMINI_KEY_MISSING") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "gemini_key_missing",
+          message: copy.autoTranslateMissingKeyError,
+        },
+        { status: 503 }
+      );
+    }
+
+    if (errCode === "GEMINI_KEY_INVALID") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "gemini_key_invalid",
+          message: copy.autoTranslateInvalidKeyError,
+        },
+        { status: 502 }
+      );
+    }
+
+    console.error("[admin-translate] Gemini failed:", err);
     return NextResponse.json(
-      { ok: false, error: "translation_failed" },
+      {
+        ok: false,
+        error: "translation_failed",
+        message: copy.autoTranslateFailedError,
+      },
       { status: 502 }
     );
   }

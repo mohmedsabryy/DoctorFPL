@@ -318,9 +318,33 @@ function parseJsonTranslationArray(
 async function translateViaGemini(
   segments: string[],
   apiKey: string
-): Promise<string[] | null> {
-  const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+): Promise<{ outputs: string[] | null; invalidKey: boolean }> {
+  // Support optional OpenAI-compatible Gemini gateway when GEMINI_BASE_URL is explicitly set
+  const customBaseUrl = process.env.GEMINI_BASE_URL?.trim();
+  if (customBaseUrl) {
+    const endpointUrl = customBaseUrl.endsWith("/chat/completions")
+      ? customBaseUrl
+      : `${customBaseUrl.replace(/\/+$/, "")}/chat/completions`;
+    const customModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+    const out = await translateViaOpenAiCompatible({
+      segments,
+      apiKey,
+      endpointUrl,
+      model: customModel,
+    });
+    return { outputs: out, invalidKey: out === null };
+  }
+
+  const models = [
+    process.env.GEMINI_MODEL?.trim(),
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash",
+    "gemini-flash-latest",
+  ].filter((m): m is string => Boolean(m));
+
   const userPayload = JSON.stringify(segments);
+  let sawInvalidKey = false;
 
   for (const model of models) {
     try {
@@ -341,11 +365,25 @@ async function translateViaGemini(
               responseMimeType: "application/json",
             },
           }),
-          signal: AbortSignal.timeout(15000),
+          signal: AbortSignal.timeout(20000),
         }
       );
 
-      if (!res.ok) continue;
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          sawInvalidKey = true;
+          break;
+        }
+        if (res.status === 400) {
+          const errBody = await res.text().catch(() => "");
+          if (errBody.includes("API_KEY_INVALID")) {
+            sawInvalidKey = true;
+            break;
+          }
+        }
+        continue;
+      }
+
       const json = (await res.json()) as {
         candidates?: Array<{
           content?: { parts?: Array<{ text?: string }> };
@@ -353,12 +391,14 @@ async function translateViaGemini(
       };
       const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
       const parsed = parseJsonTranslationArray(rawText, segments.length);
-      if (parsed) return parsed;
+      if (parsed) {
+        return { outputs: parsed, invalidKey: false };
+      }
     } catch {
       // Try next Gemini model
     }
   }
-  return null;
+  return { outputs: null, invalidKey: sawInvalidKey };
 }
 
 async function translateViaOpenAiCompatible({
@@ -439,17 +479,40 @@ async function translateViaNeuralEndpoint(text: string): Promise<string> {
 
 async function translateBatchSegments(
   segments: string[],
-  glossary: ReadonlyArray<readonly [string, string]>
+  glossary: ReadonlyArray<readonly [string, string]>,
+  requireGemini: boolean
 ): Promise<{ outputs: string[]; provider: TranslationProvider }> {
-  if (segments.length === 0) return { outputs: [], provider: "builtin" };
+  if (segments.length === 0) {
+    return {
+      outputs: [],
+      provider: requireGemini ? "gemini" : "builtin",
+    };
+  }
+
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (requireGemini) {
+    if (!geminiKey) {
+      throw new Error("GEMINI_KEY_MISSING");
+    }
+    const geminiAttempt = await translateViaGemini(segments, geminiKey);
+    if (geminiAttempt.invalidKey) {
+      throw new Error("GEMINI_KEY_INVALID");
+    }
+    if (!geminiAttempt.outputs) {
+      throw new Error("GEMINI_UPSTREAM_FAILED");
+    }
+    return {
+      outputs: geminiAttempt.outputs.map((item) => item.trim()),
+      provider: "gemini",
+    };
+  }
 
   // 1. Optional Gemini AI FPL Editor (free tier via Google AI Studio)
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
   if (geminiKey) {
-    const geminiResult = await translateViaGemini(segments, geminiKey);
-    if (geminiResult) {
+    const geminiAttempt = await translateViaGemini(segments, geminiKey);
+    if (geminiAttempt.outputs) {
       return {
-        outputs: geminiResult.map((item) => postprocessEnglishFplSegment(item)),
+        outputs: geminiAttempt.outputs.map((item) => item.trim()),
         provider: "gemini",
       };
     }
@@ -516,15 +579,17 @@ async function translateBatchSegments(
 export async function translateEditorialArabicToEnglish({
   titleAr,
   bodyAr,
+  requireGemini = false,
 }: {
   titleAr?: string | null;
   bodyAr?: string | null;
+  requireGemini?: boolean;
 }): Promise<{
   titleEn: string;
   bodyEn: string;
   provider: TranslationProvider;
 }> {
-  const glossary = await getDynamicFootballGlossary();
+  const glossary = requireGemini ? [] : await getDynamicFootballGlossary();
   const cleanTitleAr = titleAr?.trim() ?? "";
   const cleanBodyAr = sanitizeEditorialHtml(bodyAr) ?? "";
 
@@ -599,7 +664,8 @@ export async function translateEditorialArabicToEnglish({
 
   const { outputs: batchOutputs, provider } = await translateBatchSegments(
     batchInputs,
-    glossary
+    glossary,
+    requireGemini
   );
   let cursor = 0;
 

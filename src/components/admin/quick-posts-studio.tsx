@@ -251,9 +251,13 @@ export function QuickPostsStudio({
         ok?: boolean;
         titleEn?: string;
         bodyEn?: string;
+        message?: string;
       };
       if (!res.ok || !json.ok) {
-        toastError("qp-translate-failed", editorCopy.autoTranslateFailedError);
+        toastError(
+          "qp-translate-failed",
+          json.message || editorCopy.autoTranslateFailedError
+        );
         return;
       }
       const nextTitle = json.titleEn ?? "";

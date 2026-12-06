@@ -267,10 +267,14 @@ export function PostEditorForm({
         ok?: boolean;
         titleEn?: string;
         bodyEn?: string;
+        message?: string;
       };
 
       if (!res.ok || !json.ok) {
-        toastError("translate-failed", copy.autoTranslateFailedError);
+        toastError(
+          "translate-failed",
+          json.message || copy.autoTranslateFailedError
+        );
         return;
       }
 

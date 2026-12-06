@@ -2225,7 +2225,11 @@ export const ar: Dictionary = {
       autoTranslateEmptyError:
         "اكتب العنوان أو المحتوى العربي أولاً لتوليد النسخة الإنجليزية.",
       autoTranslateFailedError:
-        "تعذرت الترجمة التلقائية حالياً، حاول مرة أخرى.",
+        "تعذرت الترجمة عبر Gemini حالياً، حاول مرة أخرى بعد لحظات.",
+      autoTranslateMissingKeyError:
+        "مفتاح GEMINI_API_KEY غير مضاف في متغيرات البيئة (أضفه في .env وفي إعدادات Vercel لتفعيل ترجمة Gemini).",
+      autoTranslateInvalidKeyError:
+        "مفتاح GEMINI_API_KEY الحالي غير صالح لدى Google Gemini — مفاتيح Google AI Studio تبدأ دائماً بـ AIza.",
       copyMediaOnlyAction: "نسخ الصور والتنسيق فقط",
       copyMediaDoneToast: "تم نسخ الصور والملاعب إلى تبويب الإنجليزية!",
       kindLabel: "نوع المحتوى",
