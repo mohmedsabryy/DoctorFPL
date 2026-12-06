@@ -2428,6 +2428,17 @@ export const en = {
       lensLastGw: "Last Gameweek Points",
       lensPriceOwn: "Price + Ownership %",
       lensPtsForm: "Total Points + Form",
+      editDataHeading: "Edit Card Text & Values",
+      resetDataAction: "Reset to Live",
+      editNameLabel: "Name on Card",
+      editLeftValueLabel: "First Value",
+      editRightValueLabel: "Second Value",
+      editNeonValueLabel: "Neon Capsule",
+      editGwTagLabel: "GW Tag",
+      editMatchLabel: "Fixture",
+      editFdrColorLabel: "FDR Color",
+      editOppClubLabel: "Opponent Logo",
+      editNoLogoOption: "No Logo",
       pairFirstHint:
         "Card 1 of 2: Customize the first player card, then continue to pick the second player beside it.",
       pairSecondHint:

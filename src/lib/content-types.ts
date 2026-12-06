@@ -95,11 +95,30 @@ export type PlayerSpotlightLens =
 
 export type PlayerSpotlightBadge = "none" | "captain" | "vice" | "triple";
 
+export type SpotlightFixtureOverride = {
+  gwTag: string;
+  label: string;
+  difficulty: 1 | 2 | 3 | 4 | 5;
+};
+
+export type PlayerSpotlightOverrides = {
+  displayName?: string;
+  leftText?: string;
+  rightText?: string;
+  singleFixture?: SpotlightFixtureOverride;
+  next3Fixtures?: SpotlightFixtureOverride[];
+  lastGwTag?: string;
+  lastOppTeamCode?: number | null;
+  lastOppLabel?: string;
+  lastPtsText?: string;
+};
+
 export type PlayerSpotlightCardConfig = {
   version: 1;
   playerId: number;
   lens: PlayerSpotlightLens;
   badge: PlayerSpotlightBadge;
+  overrides?: PlayerSpotlightOverrides;
 };
 
 export type EditorialClubBadge = {

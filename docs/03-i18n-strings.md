@@ -2005,6 +2005,17 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.playerSpotModal.lensLastGw` | Last Gameweek Points | نقاط الجولة الماضية |
 | `admin.playerSpotModal.lensPriceOwn` | Price + Ownership % | السعر + نسبة الملكية |
 | `admin.playerSpotModal.lensPtsForm` | Total Points + Form | إجمالي النقاط + الفورمة |
+| `admin.playerSpotModal.editDataHeading` | Edit Card Text & Values | تعديل بيانات وأرقام الكارت يدوياً |
+| `admin.playerSpotModal.resetDataAction` | Reset to Live | استعادة التلقائي |
+| `admin.playerSpotModal.editNameLabel` | Name on Card | الاسم على الكارت |
+| `admin.playerSpotModal.editLeftValueLabel` | First Value | القيمة الأولى |
+| `admin.playerSpotModal.editRightValueLabel` | Second Value | القيمة الثانية |
+| `admin.playerSpotModal.editNeonValueLabel` | Neon Capsule | كبسولة النيون |
+| `admin.playerSpotModal.editGwTagLabel` | GW Tag | الجولة (GW) |
+| `admin.playerSpotModal.editMatchLabel` | Fixture | المباراة |
+| `admin.playerSpotModal.editFdrColorLabel` | FDR Color | لون الصعوبة (FDR) |
+| `admin.playerSpotModal.editOppClubLabel` | Opponent Logo | شعار المنافس |
+| `admin.playerSpotModal.editNoLogoOption` | No Logo | بدون شعار |
 | `admin.playerSpotModal.pairFirstHint` | Card 1 of 2: Customize the first player card, then continue to pick the second player beside it. | البطاقة 1 من 2: اختر اللاعب الأول وإحصائيته، ثم اضغط المتابعة لاختيار اللاعب الثاني بجانبه. |
 | `admin.playerSpotModal.pairSecondHint` | Card 2 of 2: Now customize the second player card to place side-by-side. | البطاقة 2 من 2: اختر الآن اللاعب الثاني ليظهر بجانب الأول بحجم متطابق. |
 | `admin.playerSpotModal.generatingImage` | Rendering player card… | جارٍ تجهيز بطاقة اللاعب… |
@@ -2086,4 +2097,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1990 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2001 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, UploadCloud } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RotateCcw, Search, UploadCloud } from "lucide-react";
 import { LION_CROWN_D, LION_HEX_BODY_D } from "@/components/brand-icons";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
@@ -21,6 +21,8 @@ import type {
   PlayerSpotlightBadge,
   PlayerSpotlightCardConfig,
   PlayerSpotlightLens,
+  PlayerSpotlightOverrides,
+  SpotlightFixtureOverride,
 } from "@/lib/content-types";
 import { getPlayerImage } from "@/lib/player-image";
 import { getTeamBadge } from "@/lib/team-badge";
@@ -127,6 +129,7 @@ type SpotlightTokens = {
   fdrInk: Record<1 | 2 | 3 | 4 | 5, string>;
   headingFont: string;
   sansFont: string;
+  arabicFont: string;
 };
 
 function readSpotlightTokens(): SpotlightTokens {
@@ -136,6 +139,7 @@ function readSpotlightTokens(): SpotlightTokens {
   const navy = tok("--color-navy");
   const heading = tok("--font-heading-latin") || "sans-serif";
   const sans = tok("--font-sans-latin") || "sans-serif";
+  const arabic = tok("--font-sans-arabic") || sans;
 
   return {
     navyDeep: tok("--color-navy-deep"),
@@ -169,6 +173,7 @@ function readSpotlightTokens(): SpotlightTokens {
     },
     headingFont: `${heading}, sans-serif`,
     sansFont: `${sans}, sans-serif`,
+    arabicFont: `${arabic}, ${sans}, sans-serif`,
   };
 }
 
@@ -264,6 +269,28 @@ function drawFdrBadgePill(
   ctx.restore();
 }
 
+const ARABIC_SCRIPT_RE = /[\u0600-\u06FF]/;
+
+function measureNeonCapsuleWidth(
+  ctx: CanvasRenderingContext2D,
+  label: string,
+  fontSize: number,
+  tokens: SpotlightTokens,
+  minW = 196,
+  maxW = 330
+): number {
+  ctx.save();
+  const isAr = ARABIC_SCRIPT_RE.test(label);
+  ctx.font = canvasFont(
+    800,
+    fontSize,
+    isAr ? tokens.arabicFont : tokens.headingFont
+  );
+  const w = Math.ceil(ctx.measureText(label).width) + 42;
+  ctx.restore();
+  return Math.min(maxW, Math.max(minW, w));
+}
+
 function drawNeonStatCapsule(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -287,8 +314,13 @@ function drawNeonStatCapsule(
   ctx.restore();
 
   ctx.save();
-  ctx.direction = "ltr";
-  ctx.font = canvasFont(800, fontSize, tokens.headingFont);
+  const isAr = ARABIC_SCRIPT_RE.test(label);
+  ctx.direction = isAr ? "rtl" : "ltr";
+  ctx.font = canvasFont(
+    800,
+    fontSize,
+    isAr ? tokens.arabicFont : tokens.headingFont
+  );
   ctx.fillStyle = tokens.pitch;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -301,6 +333,7 @@ function paintPlayerSpotlightScene({
   player,
   lens,
   badge,
+  overrides,
   cutout,
   crest,
   lastOppCrest,
@@ -310,6 +343,7 @@ function paintPlayerSpotlightScene({
   player: PitchBuilderPlayerOption;
   lens: PlayerSpotlightLens;
   badge: PlayerSpotlightBadge;
+  overrides: Required<PlayerSpotlightOverrides>;
   cutout: HTMLImageElement | null;
   crest: HTMLImageElement | null;
   lastOppCrest: HTMLImageElement | null;
@@ -579,13 +613,19 @@ function paintPlayerSpotlightScene({
   ctx.fillStyle = tokens.pitch;
   ctx.fillRect(cardX + 2, nameY, cardW - 4, 5);
 
-  ctx.direction = "ltr";
-  ctx.font = canvasFont(800, 50, tokens.sansFont);
+  const cardName = overrides.displayName.trim() || player.webName;
+  const isNameArabic = ARABIC_SCRIPT_RE.test(cardName);
+  ctx.direction = isNameArabic ? "rtl" : "ltr";
+  ctx.font = canvasFont(
+    800,
+    50,
+    isNameArabic ? tokens.arabicFont : tokens.sansFont
+  );
   ctx.fillStyle = tokens.white;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    fitText(ctx, player.webName, cardW - 44),
+    fitText(ctx, cardName, cardW - 44),
     SIZE / 2,
     nameY + nameH / 2 + 4
   );
@@ -605,17 +645,17 @@ function paintPlayerSpotlightScene({
   ctx.clip();
 
   const centerY = statY + statH / 2;
-  const priceStr = `£${(player.nowCost / 10).toFixed(1)}m`;
-  const ownStr = `${player.selectedByPercent.toFixed(1)}%`;
 
   if (lens === "next3") {
-    const fixtures = player.nextThreeFixtures.slice(0, 3);
+    const fixtures = overrides.next3Fixtures.filter(
+      (f) => f.label.trim().length > 0
+    );
     if (fixtures.length > 0) {
       const gap = 14;
       const padX = 26;
       const availW = cardW - padX * 2 - gap * (fixtures.length - 1);
       const pillW = Math.floor(availW / fixtures.length);
-      const hasAnyGw = fixtures.some((f) => f.gameweekId !== null);
+      const hasAnyGw = fixtures.some((f) => f.gwTag.trim().length > 0);
       const pillH = hasAnyGw ? 66 : 74;
       const pillY = hasAnyGw
         ? statY + 46
@@ -623,15 +663,14 @@ function paintPlayerSpotlightScene({
 
       fixtures.forEach((fx, idx) => {
         const px = cardX + padX + idx * (pillW + gap);
-        if (fx.gameweekId !== null) {
+        if (fx.gwTag.trim()) {
           ctx.save();
           ctx.direction = "ltr";
           ctx.font = canvasFont(800, 18, tokens.sansFont);
           ctx.fillStyle = tokens.slate500;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          // i18n-exempt: universal FPL micro GW label
-          ctx.fillText(`GW${fx.gameweekId}`, px + pillW / 2, statY + 25);
+          ctx.fillText(fx.gwTag.trim(), px + pillW / 2, statY + 25);
           ctx.restore();
         }
         drawFdrBadgePill(
@@ -640,7 +679,7 @@ function paintPlayerSpotlightScene({
           pillY,
           pillW,
           pillH,
-          fx.label,
+          fx.label.trim(),
           fx.difficulty,
           fixtures.length === 3 ? 28 : 32,
           tokens
@@ -656,16 +695,23 @@ function paintPlayerSpotlightScene({
       ctx.fillText("BLANK GW", SIZE / 2, centerY + 1);
     }
   } else if (lens === "own_fixture") {
-    const fxLabel = player.nextOpponentLabel;
-    const gwId = player.nextGwId;
+    const leftStr = overrides.leftText.trim();
+    const fxLabel = overrides.singleFixture.label.trim();
+    const gwTag = overrides.singleFixture.gwTag.trim();
+    const fdr = overrides.singleFixture.difficulty;
 
     if (fxLabel) {
-      ctx.direction = "ltr";
-      ctx.font = canvasFont(800, 42, tokens.sansFont);
-      const leftW = ctx.measureText(ownStr).width;
+      const isLeftAr = ARABIC_SCRIPT_RE.test(leftStr);
+      ctx.direction = isLeftAr ? "rtl" : "ltr";
+      ctx.font = canvasFont(
+        800,
+        42,
+        isLeftAr ? tokens.arabicFont : tokens.sansFont
+      );
+      const leftW = ctx.measureText(leftStr).width;
       const dotGap = 24;
       const pillW = 228;
-      const pillH = gwId ? 66 : 74;
+      const pillH = gwTag ? 66 : 74;
       const groupW = leftW + dotGap * 2 + 8 + pillW;
       const startX = Math.round(SIZE / 2 - groupW / 2);
       const pillX = startX + leftW + dotGap * 2 + 6;
@@ -673,55 +719,60 @@ function paintPlayerSpotlightScene({
       ctx.fillStyle = tokens.navy;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(ownStr, startX, centerY + 2);
+      ctx.fillText(leftStr, startX, centerY + 2);
 
       ctx.fillStyle = tokens.slate500;
       ctx.beginPath();
       ctx.arc(startX + leftW + dotGap, centerY, 5, 0, Math.PI * 2);
       ctx.fill();
 
-      if (gwId) {
+      if (gwTag) {
         ctx.save();
+        ctx.direction = "ltr";
         ctx.font = canvasFont(800, 18, tokens.sansFont);
         ctx.fillStyle = tokens.slate500;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        // i18n-exempt: universal FPL micro GW label
-        ctx.fillText(`GW${gwId}`, pillX + pillW / 2, statY + 25);
+        ctx.fillText(gwTag, pillX + pillW / 2, statY + 25);
         ctx.restore();
       }
 
       drawFdrBadgePill(
         ctx,
         pillX,
-        gwId ? statY + 46 : Math.round(centerY - pillH / 2),
+        gwTag ? statY + 46 : Math.round(centerY - pillH / 2),
         pillW,
         pillH,
         fxLabel,
-        player.nextDifficulty,
+        fdr,
         33,
         tokens
       );
     } else {
-      ctx.direction = "ltr";
-      ctx.font = canvasFont(800, 44, tokens.sansFont);
+      const isLeftAr = ARABIC_SCRIPT_RE.test(leftStr);
+      ctx.direction = isLeftAr ? "rtl" : "ltr";
+      ctx.font = canvasFont(
+        800,
+        44,
+        isLeftAr ? tokens.arabicFont : tokens.sansFont
+      );
       ctx.fillStyle = tokens.navy;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(ownStr, SIZE / 2, centerY + 2);
+      ctx.fillText(leftStr, SIZE / 2, centerY + 2);
     }
   } else if (lens === "xpts_fixture") {
-    // i18n-exempt: universal FPL xP unit
-    const xptsLabel = `${player.epNext.toFixed(1)} xP`;
-    const fxLabel = player.nextOpponentLabel;
-    const gwId = player.nextGwId;
+    const xptsLabel = overrides.leftText.trim();
+    const fxLabel = overrides.singleFixture.label.trim();
+    const gwTag = overrides.singleFixture.gwTag.trim();
+    const fdr = overrides.singleFixture.difficulty;
 
     if (fxLabel) {
-      const capW = 204;
+      const capW = measureNeonCapsuleWidth(ctx, xptsLabel, 36, tokens, 196, 280);
       const capH = 72;
       const dotGap = 20;
       const pillW = 224;
-      const pillH = gwId ? 66 : 72;
+      const pillH = gwTag ? 66 : 72;
       const groupW = capW + dotGap * 2 + 6 + pillW;
       const startX = Math.round(SIZE / 2 - groupW / 2);
       const pillX = startX + capW + dotGap * 2 + 6;
@@ -742,35 +793,35 @@ function paintPlayerSpotlightScene({
       ctx.arc(startX + capW + dotGap, centerY, 5, 0, Math.PI * 2);
       ctx.fill();
 
-      if (gwId) {
+      if (gwTag) {
         ctx.save();
         ctx.direction = "ltr";
         ctx.font = canvasFont(800, 18, tokens.sansFont);
         ctx.fillStyle = tokens.slate500;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        // i18n-exempt: universal FPL micro GW label
-        ctx.fillText(`GW${gwId}`, pillX + pillW / 2, statY + 25);
+        ctx.fillText(gwTag, pillX + pillW / 2, statY + 25);
         ctx.restore();
       }
 
       drawFdrBadgePill(
         ctx,
         pillX,
-        gwId ? statY + 46 : Math.round(centerY - pillH / 2),
+        gwTag ? statY + 46 : Math.round(centerY - pillH / 2),
         pillW,
         pillH,
         fxLabel,
-        player.nextDifficulty,
+        fdr,
         32,
         tokens
       );
     } else {
+      const capW = measureNeonCapsuleWidth(ctx, xptsLabel, 40, tokens, 220, 420);
       drawNeonStatCapsule(
         ctx,
-        Math.round(SIZE / 2 - 120),
+        Math.round(SIZE / 2 - capW / 2),
         Math.round(centerY - 38),
-        240,
+        capW,
         76,
         xptsLabel,
         40,
@@ -778,73 +829,96 @@ function paintPlayerSpotlightScene({
       );
     }
   } else if (lens === "last_gw") {
-    // i18n-exempt: universal FPL GW / PTS notation
-    const gwPrefix = player.lastGwId ? `GW${player.lastGwId}` : "LAST GW";
-    // i18n-exempt: universal FPL PTS notation
-    const ptsLabel = `${player.eventPoints} PTS`;
-    const oppLabel = player.lastGwOpponentLabel ?? "";
+    const gwPrefix = overrides.lastGwTag.trim();
+    const ptsLabel = overrides.lastPtsText.trim();
+    const oppLabel = overrides.lastOppLabel.trim();
 
     ctx.direction = "ltr";
     ctx.font = canvasFont(800, 30, tokens.sansFont);
-    const gwW = ctx.measureText(gwPrefix).width;
+    const gwW = gwPrefix ? ctx.measureText(gwPrefix).width : 0;
     const oppTextW = oppLabel ? ctx.measureText(oppLabel).width : 0;
     const crestSize = lastOppCrest ? 50 : 0;
-    const crestGap = lastOppCrest ? 12 : 0;
-    const oppGap = oppLabel ? 10 : 0;
+    const crestGap = lastOppCrest && gwPrefix ? 12 : 0;
+    const oppGap = oppLabel && (lastOppCrest || gwPrefix) ? 10 : 0;
     const leftBlockW = gwW + crestGap + crestSize + oppGap + oppTextW;
 
-    const dotGap = 20;
-    const neonW = 206;
+    const neonW = measureNeonCapsuleWidth(ctx, ptsLabel, 36, tokens, 196, 290);
     const neonH = 74;
-    const totalW = leftBlockW + dotGap * 2 + 6 + neonW;
-    let curX = Math.round(SIZE / 2 - totalW / 2);
 
-    ctx.fillStyle = tokens.slate700;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(gwPrefix, curX, centerY + 2);
-    curX += gwW;
+    if (leftBlockW > 0) {
+      const dotGap = 18;
+      const totalW = leftBlockW + dotGap * 2 + 6 + neonW;
+      let curX = Math.round(SIZE / 2 - totalW / 2);
 
-    if (lastOppCrest) {
-      curX += crestGap;
-      ctx.drawImage(
-        lastOppCrest,
-        curX,
-        Math.round(centerY - crestSize / 2),
-        crestSize,
-        crestSize
+      if (gwPrefix) {
+        ctx.fillStyle = tokens.slate700;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(gwPrefix, curX, centerY + 2);
+        curX += gwW;
+      }
+
+      if (lastOppCrest) {
+        curX += crestGap;
+        ctx.drawImage(
+          lastOppCrest,
+          curX,
+          Math.round(centerY - crestSize / 2),
+          crestSize,
+          crestSize
+        );
+        curX += crestSize;
+      }
+
+      if (oppLabel) {
+        curX += oppGap;
+        ctx.fillStyle = tokens.navy;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(oppLabel, curX, centerY + 2);
+        curX += oppTextW;
+      }
+
+      ctx.fillStyle = tokens.slate500;
+      ctx.beginPath();
+      ctx.arc(curX + dotGap, centerY, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawNeonStatCapsule(
+        ctx,
+        curX + dotGap * 2 + 6,
+        Math.round(centerY - neonH / 2),
+        neonW,
+        neonH,
+        ptsLabel,
+        36,
+        tokens
       );
-      curX += crestSize;
+    } else {
+      drawNeonStatCapsule(
+        ctx,
+        Math.round(SIZE / 2 - neonW / 2),
+        Math.round(centerY - neonH / 2),
+        neonW,
+        neonH,
+        ptsLabel,
+        38,
+        tokens
+      );
     }
-
-    if (oppLabel) {
-      curX += oppGap;
-      ctx.fillStyle = tokens.navy;
-      ctx.fillText(oppLabel, curX, centerY + 2);
-      curX += oppTextW;
-    }
-
-    ctx.fillStyle = tokens.slate500;
-    ctx.beginPath();
-    ctx.arc(curX + dotGap, centerY, 5, 0, Math.PI * 2);
-    ctx.fill();
-
-    drawNeonStatCapsule(
-      ctx,
-      curX + dotGap * 2 + 6,
-      Math.round(centerY - neonH / 2),
-      neonW,
-      neonH,
-      ptsLabel,
-      36,
-      tokens
-    );
   } else if (lens === "price_own") {
-    ctx.direction = "ltr";
-    ctx.font = canvasFont(800, 44, tokens.sansFont);
-    const priceW = ctx.measureText(priceStr).width;
+    const leftVal = overrides.leftText.trim();
+    const rightNeon = overrides.rightText.trim();
+    const isLeftAr = ARABIC_SCRIPT_RE.test(leftVal);
+    ctx.direction = isLeftAr ? "rtl" : "ltr";
+    ctx.font = canvasFont(
+      800,
+      44,
+      isLeftAr ? tokens.arabicFont : tokens.sansFont
+    );
+    const priceW = ctx.measureText(leftVal).width;
     const dotGap = 24;
-    const neonW = 212;
+    const neonW = measureNeonCapsuleWidth(ctx, rightNeon, 38, tokens, 204, 300);
     const neonH = 74;
     const groupW = priceW + dotGap * 2 + 6 + neonW;
     const startX = Math.round(SIZE / 2 - groupW / 2);
@@ -852,7 +926,7 @@ function paintPlayerSpotlightScene({
     ctx.fillStyle = tokens.navy;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(priceStr, startX, centerY + 2);
+    ctx.fillText(leftVal, startX, centerY + 2);
 
     ctx.fillStyle = tokens.slate500;
     ctx.beginPath();
@@ -865,20 +939,23 @@ function paintPlayerSpotlightScene({
       Math.round(centerY - neonH / 2),
       neonW,
       neonH,
-      ownStr,
+      rightNeon,
       38,
       tokens
     );
   } else {
     // pts_form: Points in Neon Mint capsule + Form in Navy
-    // i18n-exempt: universal FPL PTS notation
-    const ptsStr = `${player.totalPoints} PTS`;
-    // i18n-exempt: universal FPL FORM notation
-    const formStr = `FORM ${player.formScore.toFixed(1)}`;
-    ctx.direction = "ltr";
-    ctx.font = canvasFont(800, 38, tokens.sansFont);
+    const ptsStr = overrides.leftText.trim();
+    const formStr = overrides.rightText.trim();
+    const isRightAr = ARABIC_SCRIPT_RE.test(formStr);
+    ctx.direction = isRightAr ? "rtl" : "ltr";
+    ctx.font = canvasFont(
+      800,
+      38,
+      isRightAr ? tokens.arabicFont : tokens.sansFont
+    );
     const formW = ctx.measureText(formStr).width;
-    const neonW = 216;
+    const neonW = measureNeonCapsuleWidth(ctx, ptsStr, 38, tokens, 208, 300);
     const neonH = 74;
     const dotGap = 22;
     const groupW = neonW + dotGap * 2 + 6 + formW;
@@ -907,6 +984,65 @@ function paintPlayerSpotlightScene({
   }
 
   ctx.restore();
+}
+
+function buildAutoOverridesForPlayer(
+  p: PitchBuilderPlayerOption,
+  lens: PlayerSpotlightLens
+): Required<PlayerSpotlightOverrides> {
+  const ownStr = `${p.selectedByPercent.toFixed(1)}%`;
+  const priceStr = `£${(p.nowCost / 10).toFixed(1)}m`;
+  // i18n-exempt: universal FPL xP unit
+  const xptsStr = `${p.epNext.toFixed(1)} xP`;
+  // i18n-exempt: universal FPL PTS unit
+  const totalPtsStr = `${p.totalPoints} PTS`;
+  // i18n-exempt: universal FPL FORM unit
+  const formStr = `FORM ${p.formScore.toFixed(1)}`;
+  // i18n-exempt: universal FPL GW code
+  const lastGwStr = p.lastGwId ? `GW${p.lastGwId}` : "LAST GW";
+  // i18n-exempt: universal FPL PTS unit
+  const lastPtsStr = `${p.eventPoints} PTS`;
+
+  const leftText =
+    lens === "xpts_fixture"
+      ? xptsStr
+      : lens === "price_own"
+        ? priceStr
+        : lens === "pts_form"
+          ? totalPtsStr
+          : ownStr;
+
+  const rightText = lens === "pts_form" ? formStr : ownStr;
+
+  const next3: SpotlightFixtureOverride[] = [0, 1, 2].map((idx) => {
+    const fx = p.nextThreeFixtures[idx];
+    if (!fx) {
+      return { gwTag: "", label: "", difficulty: 3 };
+    }
+    return {
+      // i18n-exempt: universal FPL micro GW label
+      gwTag: fx.gameweekId !== null ? `GW${fx.gameweekId}` : "",
+      label: fx.label,
+      difficulty: fx.difficulty,
+    };
+  });
+
+  return {
+    displayName: p.webName,
+    leftText,
+    rightText,
+    singleFixture: {
+      // i18n-exempt: universal FPL micro GW label
+      gwTag: p.nextGwId ? `GW${p.nextGwId}` : "",
+      label: p.nextOpponentLabel ?? "",
+      difficulty: p.nextDifficulty,
+    },
+    next3Fixtures: next3,
+    lastGwTag: lastGwStr,
+    lastOppTeamCode: p.lastGwOpponentCode,
+    lastOppLabel: p.lastGwOpponentLabel ?? "",
+    lastPtsText: lastPtsStr,
+  };
 }
 
 export function PlayerSpotlightModal({
@@ -962,26 +1098,129 @@ export function PlayerSpotlightModal({
     [players]
   );
 
-  useEffect(() => {
-    if (!open) return;
-    setSearch("");
-    if (initialConfig && playerById.has(initialConfig.playerId)) {
-      setSelectedPlayerId(initialConfig.playerId);
-      setLens(initialConfig.lens);
-      setBadge(initialConfig.badge);
-      return;
+  const clubLogos = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const p of players) {
+      if (!map.has(p.teamCode)) {
+        map.set(p.teamCode, p.teamShort);
+      }
     }
-    const defaultPick =
-      pairStep === 2 && players[1] ? players[1].id : (players[0]?.id ?? 0);
-    setSelectedPlayerId(defaultPick);
-    setLens("own_fixture");
-    setBadge("none");
-  }, [open, initialConfig, pairStep, playerById, players]);
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [players]);
 
   const activePlayer = useMemo(
     () => playerById.get(selectedPlayerId) ?? players[0] ?? null,
     [playerById, players, selectedPlayerId]
   );
+
+  const [overrides, setOverrides] = useState<Required<PlayerSpotlightOverrides>>(
+    () =>
+      activePlayer
+        ? buildAutoOverridesForPlayer(
+            activePlayer,
+            initialConfig?.lens ?? "own_fixture"
+          )
+        : {
+            displayName: "",
+            leftText: "",
+            rightText: "",
+            singleFixture: { gwTag: "", label: "", difficulty: 3 },
+            next3Fixtures: [
+              { gwTag: "", label: "", difficulty: 3 },
+              { gwTag: "", label: "", difficulty: 3 },
+              { gwTag: "", label: "", difficulty: 3 },
+            ],
+            lastGwTag: "",
+            lastOppTeamCode: null,
+            lastOppLabel: "",
+            lastPtsText: "",
+          }
+  );
+
+  const syncOverridesForPlayerAndLens = useCallback(
+    (
+      targetPlayer: PitchBuilderPlayerOption,
+      targetLens: PlayerSpotlightLens,
+      savedOverrides?: PlayerSpotlightOverrides
+    ) => {
+      const auto = buildAutoOverridesForPlayer(targetPlayer, targetLens);
+      if (!savedOverrides) {
+        setOverrides(auto);
+        return;
+      }
+      setOverrides({
+        displayName: savedOverrides.displayName ?? auto.displayName,
+        leftText: savedOverrides.leftText ?? auto.leftText,
+        rightText: savedOverrides.rightText ?? auto.rightText,
+        singleFixture: savedOverrides.singleFixture ?? auto.singleFixture,
+        next3Fixtures:
+          savedOverrides.next3Fixtures && savedOverrides.next3Fixtures.length > 0
+            ? savedOverrides.next3Fixtures
+            : auto.next3Fixtures,
+        lastGwTag: savedOverrides.lastGwTag ?? auto.lastGwTag,
+        lastOppTeamCode:
+          savedOverrides.lastOppTeamCode !== undefined
+            ? savedOverrides.lastOppTeamCode
+            : auto.lastOppTeamCode,
+        lastOppLabel: savedOverrides.lastOppLabel ?? auto.lastOppLabel,
+        lastPtsText: savedOverrides.lastPtsText ?? auto.lastPtsText,
+      });
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    setSearch("");
+    if (initialConfig && playerById.has(initialConfig.playerId)) {
+      const target = playerById.get(initialConfig.playerId)!;
+      setSelectedPlayerId(target.id);
+      setLens(initialConfig.lens);
+      setBadge(initialConfig.badge);
+      syncOverridesForPlayerAndLens(
+        target,
+        initialConfig.lens,
+        initialConfig.overrides
+      );
+      return;
+    }
+    const defaultPick =
+      pairStep === 2 && players[1] ? players[1] : (players[0] ?? null);
+    if (defaultPick) {
+      setSelectedPlayerId(defaultPick.id);
+      setLens("own_fixture");
+      setBadge("none");
+      syncOverridesForPlayerAndLens(defaultPick, "own_fixture");
+    }
+  }, [
+    open,
+    initialConfig,
+    pairStep,
+    playerById,
+    players,
+    syncOverridesForPlayerAndLens,
+  ]);
+
+  const handleSelectPlayer = (p: PitchBuilderPlayerOption) => {
+    setSelectedPlayerId(p.id);
+    syncOverridesForPlayerAndLens(p, lens);
+  };
+
+  const handleSelectLens = (nextLens: PlayerSpotlightLens) => {
+    setLens(nextLens);
+    if (activePlayer) {
+      const auto = buildAutoOverridesForPlayer(activePlayer, nextLens);
+      setOverrides((prev) => ({
+        ...auto,
+        displayName: prev.displayName,
+      }));
+    }
+  };
+
+  const handleResetOverrides = () => {
+    if (!activePlayer) return;
+    syncOverridesForPlayerAndLens(activePlayer, lens);
+  };
 
   // Live Real-Time Canvas Preview inside Modal
   useEffect(() => {
@@ -995,12 +1234,13 @@ export function PlayerSpotlightModal({
       let cutout: HTMLImageElement | null = null;
       let crest: HTMLImageElement | null = null;
       let lastOppCrest: HTMLImageElement | null = null;
+      const oppCode = overrides.lastOppTeamCode;
 
       if (
         assetCacheRef.current &&
         assetCacheRef.current.code === activePlayer.code &&
         assetCacheRef.current.teamCode === activePlayer.teamCode &&
-        assetCacheRef.current.lastOppCode === activePlayer.lastGwOpponentCode
+        assetCacheRef.current.lastOppCode === oppCode
       ) {
         cutout = assetCacheRef.current.cutout;
         crest = assetCacheRef.current.crest;
@@ -1010,15 +1250,13 @@ export function PlayerSpotlightModal({
           await Promise.all([
             loadPlayerHdCutout(activePlayer.code),
             loadClubCrestImg(activePlayer.teamCode),
-            activePlayer.lastGwOpponentCode
-              ? loadClubCrestImg(activePlayer.lastGwOpponentCode)
-              : Promise.resolve(null),
+            oppCode ? loadClubCrestImg(oppCode) : Promise.resolve(null),
           ]);
         if (cancelled) return;
         assetCacheRef.current = {
           code: activePlayer.code,
           teamCode: activePlayer.teamCode,
-          lastOppCode: activePlayer.lastGwOpponentCode,
+          lastOppCode: oppCode,
           cutout: loadedCutout,
           crest: loadedCrest,
           lastOppCrest: loadedLastOppCrest,
@@ -1036,6 +1274,7 @@ export function PlayerSpotlightModal({
         player: activePlayer,
         lens,
         badge,
+        overrides,
         cutout,
         crest,
         lastOppCrest,
@@ -1047,7 +1286,7 @@ export function PlayerSpotlightModal({
     return () => {
       cancelled = true;
     };
-  }, [open, activePlayer, lens, badge]);
+  }, [open, activePlayer, lens, badge, overrides]);
 
   const filteredPlayers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -1068,12 +1307,11 @@ export function PlayerSpotlightModal({
 
     try {
       const offscreen = document.createElement("canvas");
+      const oppCode = overrides.lastOppTeamCode;
       const [cutout, crest, lastOppCrest] = await Promise.all([
         loadPlayerHdCutout(activePlayer.code),
         loadClubCrestImg(activePlayer.teamCode),
-        activePlayer.lastGwOpponentCode
-          ? loadClubCrestImg(activePlayer.lastGwOpponentCode)
-          : Promise.resolve(null),
+        oppCode ? loadClubCrestImg(oppCode) : Promise.resolve(null),
       ]);
       const tokens = readSpotlightTokens();
       paintPlayerSpotlightScene({
@@ -1081,6 +1319,7 @@ export function PlayerSpotlightModal({
         player: activePlayer,
         lens,
         badge,
+        overrides,
         cutout,
         crest,
         lastOppCrest,
@@ -1105,7 +1344,7 @@ export function PlayerSpotlightModal({
       formData.append("folder", "players");
       formData.append("width", "1080");
       formData.append("height", "1080");
-      const altText = `${activePlayer.webName} — DoctorFPL`;
+      const altText = `${overrides.displayName.trim() || activePlayer.webName} — DoctorFPL`;
       formData.append("altAr", altText);
       formData.append("altEn", altText);
 
@@ -1127,6 +1366,7 @@ export function PlayerSpotlightModal({
         playerId: activePlayer.id,
         lens,
         badge,
+        overrides,
       };
 
       onInsert({
@@ -1182,6 +1422,23 @@ export function PlayerSpotlightModal({
       ? copy.pairNextButton
       : copy.insertButton;
   const isArabicUi = locale === "ar";
+
+  const isSingleFixtureLens = lens === "own_fixture" || lens === "xpts_fixture";
+  const isNext3Lens = lens === "next3";
+  const isLastGwLens = lens === "last_gw";
+  const isDualTextLens = lens === "price_own" || lens === "pts_form";
+  const isNeonLeftDual = lens === "pts_form";
+
+  const fdrLevels: ReadonlyArray<{
+    level: 1 | 2 | 3 | 4 | 5;
+    cls: string;
+  }> = [
+    { level: 1, cls: "bg-fdr-1 text-white" },
+    { level: 2, cls: "bg-fdr-2 text-navy" },
+    { level: 3, cls: "bg-fdr-3 text-navy" },
+    { level: 4, cls: "bg-fdr-4 text-white" },
+    { level: 5, cls: "bg-fdr-5 text-white" },
+  ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -1249,7 +1506,7 @@ export function PlayerSpotlightModal({
                     <button
                       key={opt.key}
                       type="button"
-                      onClick={() => setLens(opt.key)}
+                      onClick={() => handleSelectLens(opt.key)}
                       className={cn(
                         "cursor-pointer rounded-xl border px-2.5 py-2 text-start text-chip-gw font-extrabold transition-all sm:text-xs",
                         active
@@ -1262,6 +1519,341 @@ export function PlayerSpotlightModal({
                   );
                 })}
               </div>
+            </div>
+
+            {/* Live Manual Card Data Editor */}
+            <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50/85 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-chip-gw font-extrabold text-navy sm:text-xs">
+                  {copy.editDataHeading}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleResetOverrides}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-micro font-bold text-slate-600 transition-colors hover:text-navy"
+                >
+                  <RotateCcw aria-hidden="true" className="size-3" />
+                  <span>{copy.resetDataAction}</span>
+                </button>
+              </div>
+
+              {/* Player Name on Card */}
+              <div>
+                <span className="mb-1 block text-micro font-bold text-slate-600">
+                  {copy.editNameLabel}
+                </span>
+                <Input
+                  value={overrides.displayName}
+                  onChange={(e) =>
+                    setOverrides((prev) => ({
+                      ...prev,
+                      displayName: e.target.value,
+                    }))
+                  }
+                  dir="auto"
+                  className="h-8.5 bg-white text-xs font-extrabold"
+                />
+              </div>
+
+              {/* Single Fixture Lenses: Own% + Fixture OR xPts + Fixture */}
+              {isSingleFixtureLens ? (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <div>
+                      <span className="mb-1 block text-micro font-bold text-slate-600">
+                        {copy.editLeftValueLabel}
+                      </span>
+                      <Input
+                        value={overrides.leftText}
+                        onChange={(e) =>
+                          setOverrides((prev) => ({
+                            ...prev,
+                            leftText: e.target.value,
+                          }))
+                        }
+                        dir="auto"
+                        className="h-8.5 bg-white text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <span className="mb-1 block text-micro font-bold text-slate-600">
+                        {copy.editGwTagLabel}
+                      </span>
+                      <Input
+                        value={overrides.singleFixture.gwTag}
+                        onChange={(e) =>
+                          setOverrides((prev) => ({
+                            ...prev,
+                            singleFixture: {
+                              ...prev.singleFixture,
+                              gwTag: e.target.value,
+                            },
+                          }))
+                        }
+                        dir="ltr"
+                        className="h-8.5 bg-white text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <span className="mb-1 block text-micro font-bold text-slate-600">
+                        {copy.editMatchLabel}
+                      </span>
+                      <Input
+                        value={overrides.singleFixture.label}
+                        onChange={(e) =>
+                          setOverrides((prev) => ({
+                            ...prev,
+                            singleFixture: {
+                              ...prev.singleFixture,
+                              label: e.target.value,
+                            },
+                          }))
+                        }
+                        dir="ltr"
+                        className="h-8.5 bg-white text-xs font-bold"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-micro font-bold text-slate-600">
+                      {copy.editFdrColorLabel}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {fdrLevels.map((f) => {
+                        const isChosen =
+                          overrides.singleFixture.difficulty === f.level;
+                        return (
+                          <button
+                            key={f.level}
+                            type="button"
+                            onClick={() =>
+                              setOverrides((prev) => ({
+                                ...prev,
+                                singleFixture: {
+                                  ...prev.singleFixture,
+                                  difficulty: f.level,
+                                },
+                              }))
+                            }
+                            className={cn(
+                              "flex size-6.5 cursor-pointer items-center justify-center rounded-lg text-micro font-black transition-transform",
+                              f.cls,
+                              isChosen && "scale-110 ring-2 ring-navy"
+                            )}
+                          >
+                            {f.level}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Next 3 Fixtures Editor */}
+              {isNext3Lens ? (
+                <div className="space-y-1.5">
+                  {overrides.next3Fixtures.map((fx, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white p-1.5"
+                    >
+                      <Input
+                        value={fx.gwTag}
+                        aria-label={copy.editGwTagLabel}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setOverrides((prev) => ({
+                            ...prev,
+                            next3Fixtures: prev.next3Fixtures.map((it, i) =>
+                              i === idx ? { ...it, gwTag: val } : it
+                            ),
+                          }));
+                        }}
+                        dir="ltr"
+                        className="h-7.5 w-16 px-2 text-micro font-extrabold"
+                      />
+                      <Input
+                        value={fx.label}
+                        aria-label={copy.editMatchLabel}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setOverrides((prev) => ({
+                            ...prev,
+                            next3Fixtures: prev.next3Fixtures.map((it, i) =>
+                              i === idx ? { ...it, label: val } : it
+                            ),
+                          }));
+                        }}
+                        dir="ltr"
+                        className="h-7.5 min-w-0 flex-1 px-2 text-micro font-extrabold"
+                      />
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        {fdrLevels.map((f) => {
+                          const isChosen = fx.difficulty === f.level;
+                          return (
+                            <button
+                              key={f.level}
+                              type="button"
+                              onClick={() =>
+                                setOverrides((prev) => ({
+                                  ...prev,
+                                  next3Fixtures: prev.next3Fixtures.map(
+                                    (it, i) =>
+                                      i === idx
+                                        ? { ...it, difficulty: f.level }
+                                        : it
+                                  ),
+                                }))
+                              }
+                              className={cn(
+                                "flex size-5.5 cursor-pointer items-center justify-center rounded-md text-micro font-black",
+                                f.cls,
+                                isChosen && "ring-2 ring-navy"
+                              )}
+                            >
+                              {f.level}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {/* Last Gameweek Editor (GW + Opponent Club Crest + Opponent Text + Neon Points) */}
+              {isLastGwLens ? (
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <span className="mb-1 block text-micro font-bold text-slate-600">
+                      {copy.editGwTagLabel}
+                    </span>
+                    <Input
+                      value={overrides.lastGwTag}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          lastGwTag: e.target.value,
+                        }))
+                      }
+                      dir="ltr"
+                      className="h-8.5 bg-white text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <span className="mb-1 block text-micro font-bold text-pitch-strong">
+                      {copy.editNeonValueLabel}
+                    </span>
+                    <Input
+                      value={overrides.lastPtsText}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          lastPtsText: e.target.value,
+                        }))
+                      }
+                      dir="auto"
+                      className="h-8.5 bg-white text-xs font-extrabold"
+                    />
+                  </div>
+                  <div>
+                    <span className="mb-1 block text-micro font-bold text-slate-600">
+                      {copy.editOppClubLabel}
+                    </span>
+                    <select
+                      aria-label={copy.editOppClubLabel}
+                      value={overrides.lastOppTeamCode ?? ""}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          lastOppTeamCode: e.target.value
+                            ? Number.parseInt(e.target.value, 10)
+                            : null,
+                        }))
+                      }
+                      dir="ltr"
+                      className="h-8.5 w-full rounded-xl border border-slate-300 bg-white px-2 text-xs font-bold text-navy"
+                    >
+                      <option value="">{copy.editNoLogoOption}</option>
+                      {clubLogos.map(([code, shortName]) => (
+                        <option key={code} value={code}>
+                          {shortName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <span className="mb-1 block text-micro font-bold text-slate-600">
+                      {copy.editMatchLabel}
+                    </span>
+                    <Input
+                      value={overrides.lastOppLabel}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          lastOppLabel: e.target.value,
+                        }))
+                      }
+                      dir="ltr"
+                      className="h-8.5 bg-white text-xs font-bold"
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Dual Text Lenses: Price + Own% OR Pts + Form */}
+              {isDualTextLens ? (
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <span
+                      className={cn(
+                        "mb-1 block text-micro font-bold",
+                        isNeonLeftDual ? "text-pitch-strong" : "text-slate-600"
+                      )}
+                    >
+                      {isNeonLeftDual
+                        ? copy.editNeonValueLabel
+                        : copy.editLeftValueLabel}
+                    </span>
+                    <Input
+                      value={overrides.leftText}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          leftText: e.target.value,
+                        }))
+                      }
+                      dir="auto"
+                      className="h-8.5 bg-white text-xs font-extrabold"
+                    />
+                  </div>
+                  <div>
+                    <span
+                      className={cn(
+                        "mb-1 block text-micro font-bold",
+                        !isNeonLeftDual ? "text-pitch-strong" : "text-slate-600"
+                      )}
+                    >
+                      {!isNeonLeftDual
+                        ? copy.editNeonValueLabel
+                        : copy.editRightValueLabel}
+                    </span>
+                    <Input
+                      value={overrides.rightText}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          rightText: e.target.value,
+                        }))
+                      }
+                      dir="auto"
+                      className="h-8.5 bg-white text-xs font-extrabold"
+                    />
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -1294,7 +1886,7 @@ export function PlayerSpotlightModal({
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => setSelectedPlayerId(p.id)}
+                    onClick={() => handleSelectPlayer(p)}
                     className={cn(
                       "flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-start transition-all",
                       isSelected

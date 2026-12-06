@@ -2401,6 +2401,17 @@ export const ar: Dictionary = {
       lensLastGw: "نقاط الجولة الماضية",
       lensPriceOwn: "السعر + نسبة الملكية",
       lensPtsForm: "إجمالي النقاط + الفورمة",
+      editDataHeading: "تعديل بيانات وأرقام الكارت يدوياً",
+      resetDataAction: "استعادة التلقائي",
+      editNameLabel: "الاسم على الكارت",
+      editLeftValueLabel: "القيمة الأولى",
+      editRightValueLabel: "القيمة الثانية",
+      editNeonValueLabel: "كبسولة النيون",
+      editGwTagLabel: "الجولة (GW)",
+      editMatchLabel: "المباراة",
+      editFdrColorLabel: "لون الصعوبة (FDR)",
+      editOppClubLabel: "شعار المنافس",
+      editNoLogoOption: "بدون شعار",
       pairFirstHint:
         "البطاقة 1 من 2: اختر اللاعب الأول وإحصائيته، ثم اضغط المتابعة لاختيار اللاعب الثاني بجانبه.",
       pairSecondHint:
