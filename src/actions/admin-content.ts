@@ -32,6 +32,7 @@ export type SaveEditorialPostInput = {
   gameweekId?: number | null;
   credibility?: EditorialCredibility | null;
   isPinned?: boolean;
+  showFullInFeed?: boolean;
   titleAr?: string | null;
   excerptAr?: string | null;
   bodyAr?: string | null;
@@ -109,6 +110,7 @@ export async function saveEditorialPostAction(
   const excerptEn = buildAutoExcerpt(input.excerptEn, bodyEn);
 
   const prefixByKind: Record<EditorialKind, string> = {
+    QUICK_POST: "post",
     ARTICLE: "article",
     LEAK: "leak",
     PRESS_CONFERENCE: "press",
@@ -137,12 +139,17 @@ export async function saveEditorialPostAction(
       : null;
 
   const gameweekId =
-    typeof input.gameweekId === "number" &&
-    Number.isInteger(input.gameweekId) &&
-    input.gameweekId >= 1 &&
-    input.gameweekId <= 38
-      ? input.gameweekId
-      : null;
+    kind === "QUICK_POST"
+      ? null
+      : typeof input.gameweekId === "number" &&
+          Number.isInteger(input.gameweekId) &&
+          input.gameweekId >= 1 &&
+          input.gameweekId <= 38
+        ? input.gameweekId
+        : null;
+
+  const showFullInFeed =
+    kind === "QUICK_POST" ? true : Boolean(input.showFullInFeed);
 
   const coverImageUrl = input.coverImageUrl?.trim() || null;
   const uniquePlayerIds = [
@@ -191,6 +198,7 @@ export async function saveEditorialPostAction(
             gameweekId,
             credibility,
             isPinned: Boolean(input.isPinned),
+            showFullInFeed,
             titleAr,
             excerptAr,
             bodyAr,
@@ -213,6 +221,7 @@ export async function saveEditorialPostAction(
             gameweekId,
             credibility,
             isPinned: Boolean(input.isPinned),
+            showFullInFeed,
             authorId: actor.id,
             titleAr,
             excerptAr,
@@ -254,6 +263,8 @@ export async function saveEditorialPostAction(
   revalidatePath(`/en/news/${saved.slug}`);
   revalidatePath("/ar/admin");
   revalidatePath("/en/admin");
+  revalidatePath("/ar/admin/quick-posts");
+  revalidatePath("/en/admin/quick-posts");
 
   if (
     nextStatus === "PUBLISHED" &&
@@ -311,6 +322,8 @@ export async function deleteEditorialPostAction(
   revalidatePath("/en/news");
   revalidatePath("/ar/admin");
   revalidatePath("/en/admin");
+  revalidatePath("/ar/admin/quick-posts");
+  revalidatePath("/en/admin/quick-posts");
 
   return { ok: true, message: dict.admin.dashboard.deletedToast };
 }

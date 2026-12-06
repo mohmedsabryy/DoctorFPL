@@ -5,10 +5,15 @@ import {
   classifyShortEditorialPost,
   sanitizeEditorialHtml,
   slugifyEditorialTitle,
+  splitEditorialHtmlForMidAd,
 } from "../src/lib/content-html";
+import { emptyReactionCounts } from "../src/lib/content-types";
 import { prisma } from "../src/lib/prisma";
 import {
   getAdminEditorBootstrap,
+  getAdminQuickPostsDashboard,
+  isValidEditorialKind,
+  isValidReactionType,
   queryEditorialClubsList,
   queryPublicEditorialFeed,
   queryPublicPressConferencesFeed,
@@ -84,6 +89,22 @@ async function main() {
     "post with subheadings should classify as full article"
   );
 
+  // 1f. Quick post kind, 6 reactions (including HAHA), and smart mid-article HTML splitter
+  assert.equal(isValidEditorialKind("QUICK_POST"), true, "QUICK_POST must be a valid editorial kind");
+  assert.equal(isValidReactionType("HAHA"), true, "HAHA must be a valid reaction type");
+  assert.equal(emptyReactionCounts().HAHA, 0, "emptyReactionCounts must initialize HAHA to 0");
+
+  const briefSplit = splitEditorialHtmlForMidAd("<p>1</p><p>2</p><p>3</p>", 5, 3);
+  assert.equal(briefSplit.after, null, "short articles must not split for mid-article ads");
+
+  const longSplit = splitEditorialHtmlForMidAd(
+    "<p>1</p><p>2</p><p>3</p><p>4</p><p>5</p>",
+    5,
+    3
+  );
+  assert.equal(longSplit.before, "<p>1</p><p>2</p><p>3</p>", "long articles split after paragraph 3");
+  assert.equal(longSplit.after, "<p>4</p><p>5</p>", "remaining paragraphs preserved cleanly");
+
   // 2. Excerpt extraction & Arabic slug romanization
   const autoExcerpt = buildAutoExcerpt(null, clean, 120);
   assert(
@@ -101,16 +122,23 @@ async function main() {
   );
 
   // 3. Live DB query verification
-  const [feed, pressFeed, clubs, bootstrap, cloudMediaSample] = await Promise.all([
-    queryPublicEditorialFeed(),
-    queryPublicPressConferencesFeed(),
-    queryEditorialClubsList(),
-    getAdminEditorBootstrap(),
-    prisma.media.findFirst({
-      where: { data: { not: null } },
-      select: { key: true, sizeBytes: true },
-    }),
-  ]);
+  const [feed, pressFeed, clubs, bootstrap, quickPosts, cloudMediaSample] =
+    await Promise.all([
+      queryPublicEditorialFeed(),
+      queryPublicPressConferencesFeed(),
+      queryEditorialClubsList(),
+      getAdminEditorBootstrap(),
+      getAdminQuickPostsDashboard(),
+      prisma.media.findFirst({
+        where: { data: { not: null } },
+        select: { key: true, sizeBytes: true },
+      }),
+    ]);
+
+  assert(
+    Array.isArray(quickPosts),
+    "Admin quick posts dashboard query should return array"
+  );
 
   assert(
     cloudMediaSample && cloudMediaSample.sizeBytes > 0,

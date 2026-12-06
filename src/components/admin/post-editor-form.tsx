@@ -32,7 +32,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
-  EDITORIAL_KINDS,
+  EDITORIAL_ARTICLE_KINDS,
   type EditorialCredibility,
   type EditorialDetailItem,
   type EditorialKind,
@@ -82,13 +82,16 @@ export function PostEditorForm({
     initialPost?.team?.id ?? null
   );
   const [gameweekId, setGameweekId] = useState<number | null>(
-    initialPost ? initialPost.gameweekId : bootstrap.defaultGameweekId
+    initialPost ? initialPost.gameweekId : null
   );
   const [credibility, setCredibility] = useState<EditorialCredibility>(
     initialPost?.credibility ?? "CONFIRMED"
   );
   const [isPinned, setIsPinned] = useState<boolean>(
     initialPost?.isPinned ?? false
+  );
+  const [showFullInFeed, setShowFullInFeed] = useState<boolean>(
+    initialPost?.showFullInFeed ?? false
   );
   const [coverImageUrl, setCoverImageUrl] = useState<string | null>(
     initialPost?.coverImageUrl ?? null
@@ -159,6 +162,11 @@ export function PostEditorForm({
   const hasEnReady = Boolean(titleEn.trim() || bodyEn.trim());
   const isPublished = initialPost?.status === "PUBLISHED";
   const isLeakKind = kind === "LEAK";
+  const isQuickPostKind = kind === "QUICK_POST";
+  const availableKinds: readonly EditorialKind[] =
+    initialPost?.kind === "QUICK_POST"
+      ? (["QUICK_POST", ...EDITORIAL_ARTICLE_KINDS] as const)
+      : EDITORIAL_ARTICLE_KINDS;
 
   const handleSelectCoverFile = (file: File) => {
     setIsUploadingCover(true);
@@ -183,6 +191,7 @@ export function PostEditorForm({
         gameweekId,
         credibility: kind === leakCheck ? credibility : null,
         isPinned,
+        showFullInFeed: isQuickPostKind ? true : showFullInFeed,
         titleAr,
         bodyAr,
         titleEn,
@@ -302,7 +311,7 @@ export function PostEditorForm({
             {copy.kindLabel}
           </Label>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {EDITORIAL_KINDS.map((itemKind) => {
+            {availableKinds.map((itemKind) => {
               const active = kind === itemKind;
               return (
                 <button
@@ -428,16 +437,12 @@ export function PostEditorForm({
 
         {coverImageUrl ? (
           <div className="mt-2.5 space-y-2.5">
-            <div className="relative aspect-16/10 w-full overflow-hidden rounded-xl border border-slate-200 bg-navy-deep">
+            <div className="relative aspect-16/10 w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={coverImageUrl}
                 alt={titleAr || titleEn || copy.coverFallbackAlt}
                 className="h-full w-full object-cover"
-              />
-              <div
-                aria-hidden="true"
-                className="post-media-fade pointer-events-none absolute inset-0"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -562,7 +567,7 @@ export function PostEditorForm({
             contentDir="rtl"
             initialHtml={initialPost?.bodyAr ?? ""}
             placeholder={copy.bodyArPlaceholder}
-            defaultGameweekId={gameweekId}
+            defaultGameweekId={gameweekId ?? bootstrap.defaultGameweekId}
             players={bootstrap.players}
             onChange={setBodyAr}
           />
@@ -593,7 +598,7 @@ export function PostEditorForm({
             contentDir="ltr"
             initialHtml={initialPost?.bodyEn ?? ""}
             placeholder={copy.bodyEnPlaceholder}
-            defaultGameweekId={gameweekId}
+            defaultGameweekId={gameweekId ?? bootstrap.defaultGameweekId}
             players={bootstrap.players}
             onChange={setBodyEn}
           />
@@ -706,65 +711,86 @@ export function PostEditorForm({
         ) : null}
       </div>
 
-      {/* Step 4: Simple Pin & Telegram Options */}
-      <div className="news-card-shell flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
-        <label className="flex cursor-pointer items-center gap-2.5">
-          <input
-            type="checkbox"
-            checked={isPinned}
-            onChange={(e) => setIsPinned(e.target.checked)}
-            className="size-4 accent-navy"
-          />
-          <Pin aria-hidden="true" className="size-4 text-gold-strong" />
-          <span className="text-xs font-bold text-navy">{copy.pinnedLabel}</span>
-        </label>
-
-        {canPublish ? (
-          <div>
-            {initialPost?.telegramNotifiedAt ? (
-              <div className="text-xs font-semibold text-pitch-strong">
-                <span>
-                  {format(copy.telegramAlreadySent, {
-                    time: "",
-                  })}
-                </span>{" "}
-                <LocalTime
-                  iso={initialPost.telegramNotifiedAt}
-                  locale="ar"
-                  variant="datetime"
-                />
-              </div>
-            ) : isPublished && initialPost ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isSendingTg}
-                onClick={handleManualTelegramPush}
-                className="gap-1.5 rounded-xl text-xs font-extrabold"
-              >
-                {isSendingTg ? (
-                  <Spinner className="size-3.5" />
-                ) : (
-                  <Send aria-hidden="true" className="size-3.5 text-action" />
-                )}
-                <span>{copy.sendTelegramNow}</span>
-              </Button>
-            ) : (
-              <label className="flex cursor-pointer items-center gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={sendTelegram}
-                  onChange={(e) => setSendTelegram(e.target.checked)}
-                  className="size-4 accent-navy"
-                />
-                <span className="text-xs font-bold text-navy">
-                  {copy.sendTelegramLabel}
-                </span>
-              </label>
-            )}
-          </div>
+      {/* Step 4: Display Mode, Pin & Telegram Options */}
+      <div className="news-card-shell space-y-3.5 rounded-2xl p-4 md:p-5">
+        {!isQuickPostKind ? (
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200/90 bg-slate-50/70 p-3">
+            <input
+              type="checkbox"
+              checked={showFullInFeed}
+              onChange={(e) => setShowFullInFeed(e.target.checked)}
+              className="mt-0.5 size-4 accent-navy"
+            />
+            <div>
+              <span className="block text-xs font-extrabold text-navy">
+                {copy.showFullInFeedLabel}
+              </span>
+              <span className="mt-0.5 block text-micro text-muted-foreground">
+                {copy.showFullInFeedHint}
+              </span>
+            </div>
+          </label>
         ) : null}
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <label className="flex cursor-pointer items-center gap-2.5">
+            <input
+              type="checkbox"
+              checked={isPinned}
+              onChange={(e) => setIsPinned(e.target.checked)}
+              className="size-4 accent-navy"
+            />
+            <Pin aria-hidden="true" className="size-4 text-gold-strong" />
+            <span className="text-xs font-bold text-navy">{copy.pinnedLabel}</span>
+          </label>
+
+          {canPublish ? (
+            <div>
+              {initialPost?.telegramNotifiedAt ? (
+                <div className="text-xs font-semibold text-pitch-strong">
+                  <span>
+                    {format(copy.telegramAlreadySent, {
+                      time: "",
+                    })}
+                  </span>{" "}
+                  <LocalTime
+                    iso={initialPost.telegramNotifiedAt}
+                    locale="ar"
+                    variant="datetime"
+                  />
+                </div>
+              ) : isPublished && initialPost ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isSendingTg}
+                  onClick={handleManualTelegramPush}
+                  className="gap-1.5 rounded-xl text-xs font-extrabold"
+                >
+                  {isSendingTg ? (
+                    <Spinner className="size-3.5" />
+                  ) : (
+                    <Send aria-hidden="true" className="size-3.5 text-action" />
+                  )}
+                  <span>{copy.sendTelegramNow}</span>
+                </Button>
+              ) : (
+                <label className="flex cursor-pointer items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={sendTelegram}
+                    onChange={(e) => setSendTelegram(e.target.checked)}
+                    className="size-4 accent-navy"
+                  />
+                  <span className="text-xs font-bold text-navy">
+                    {copy.sendTelegramLabel}
+                  </span>
+                </label>
+              )}
+            </div>
+          ) : null}
+        </div>
       </div>
 
       <CoverCropDialog

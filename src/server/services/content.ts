@@ -14,6 +14,7 @@ import {
   extractFirstImageMetaFromHtml,
   extractPlainTextFromHtml,
   normalizeSocialPastedHtml,
+  sanitizeEditorialHtml,
 } from "@/lib/content-html";
 import {
   emptyReactionCounts,
@@ -40,6 +41,7 @@ type RawArticleWithRelations = {
   status: ContentStatus;
   credibility: LeakCredibility | null;
   isPinned: boolean;
+  showFullInFeed: boolean;
   gameweekId: number | null;
   titleEn: string | null;
   titleAr: string | null;
@@ -77,6 +79,7 @@ type RawArticleWithRelations = {
 const VALID_REACTIONS_SET = new Set<EditorialReactionType>([
   "LIKE",
   "LOVE",
+  "HAHA",
   "FIRE",
   "WOW",
   "SAD",
@@ -224,6 +227,11 @@ function mapArticleCard(
     Boolean(normalizedCover)
   );
 
+  const showFullInFeed =
+    row.kind === "QUICK_POST" || Boolean(row.showFullInFeed);
+  const inlineBodyAr = showFullInFeed ? sanitizeEditorialHtml(row.bodyAr) : null;
+  const inlineBodyEn = showFullInFeed ? sanitizeEditorialHtml(row.bodyEn) : null;
+
   const teaserAr = buildAutoExcerpt(row.excerptAr, row.bodyAr, 190);
   const teaserEn = buildAutoExcerpt(row.excerptEn, row.bodyEn, 190);
 
@@ -264,6 +272,7 @@ function mapArticleCard(
     status: row.status,
     credibility: row.credibility,
     isPinned: row.isPinned,
+    showFullInFeed,
     gameweekId: row.gameweekId,
     team,
     titleEn: row.titleEn,
@@ -277,6 +286,8 @@ function mapArticleCard(
     isShortPostEn: shortEn.isShortPost,
     shortTextAr: shortAr.shortText,
     shortTextEn: shortEn.shortText,
+    inlineBodyAr,
+    inlineBodyEn,
     taggedPlayers,
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     updatedAt: row.updatedAt.toISOString(),
@@ -294,6 +305,7 @@ const ARTICLE_SELECT = {
   status: true,
   credibility: true,
   isPinned: true,
+  showFullInFeed: true,
   gameweekId: true,
   titleEn: true,
   titleAr: true,
@@ -338,7 +350,7 @@ export async function queryPublicEditorialFeed(): Promise<EditorialCardItem[]> {
   const rows = await prisma.article.findMany({
     where: {
       status: "PUBLISHED",
-      kind: { in: ["ARTICLE", "LEAK", "TIP"] },
+      kind: { in: ["QUICK_POST", "ARTICLE", "LEAK", "TIP"] },
     },
     orderBy: [
       { isPinned: "desc" },
@@ -358,7 +370,7 @@ export async function queryPublicEditorialFeed(): Promise<EditorialCardItem[]> {
 
 export const getPublicEditorialFeed = cachedRead(
   queryPublicEditorialFeed,
-  ["editorial-doctor-content-v5"],
+  ["editorial-doctor-content-v6"],
   { revalidate: 60, tags: [TAGS.content] }
 );
 
@@ -388,7 +400,7 @@ export async function queryPublicPressConferencesFeed(): Promise<
 
 export const getPublicPressConferencesFeed = cachedRead(
   queryPublicPressConferencesFeed,
-  ["editorial-press-conferences-v2"],
+  ["editorial-press-conferences-v3"],
   { revalidate: 60, tags: [TAGS.content] }
 );
 
@@ -460,6 +472,7 @@ export async function queryPublicEditorialBySlug(
           where: {
             status: "PUBLISHED",
             id: { not: row.id },
+            kind: { not: "QUICK_POST" },
           },
           orderBy: [
             { isPinned: "desc" },
@@ -495,7 +508,7 @@ export async function queryPublicEditorialBySlug(
 
 export const getPublicEditorialBySlug = cachedRead(
   queryPublicEditorialBySlug,
-  ["editorial-by-slug-v5"],
+  ["editorial-by-slug-v6"],
   { revalidate: 60, tags: [TAGS.content] }
 );
 
@@ -638,6 +651,31 @@ export async function getAdminPostsDashboard() {
     },
     items,
   };
+}
+
+export async function getAdminQuickPostsDashboard(): Promise<
+  EditorialDetailItem[]
+> {
+  const rows = await prisma.article.findMany({
+    where: { kind: "QUICK_POST" },
+    orderBy: [{ updatedAt: "desc" }],
+    take: 80,
+    select: ARTICLE_SELECT,
+  });
+
+  const [reactionsMap, nextFxMap] = await Promise.all([
+    loadReactionCountsForArticles(rows.map((r) => r.id)),
+    loadNextFixtureByTeamForArticles(rows),
+  ]);
+
+  return rows.map((row) => ({
+    ...mapArticleCard(row, reactionsMap, nextFxMap),
+    bodyEn: row.bodyEn,
+    bodyAr: row.bodyAr,
+    telegramNotifiedAt: row.telegramNotifiedAt
+      ? row.telegramNotifiedAt.toISOString()
+      : null,
+  }));
 }
 
 export async function getAdminPostById(
@@ -938,13 +976,15 @@ export async function dispatchEditorialTelegramNotification(
     const copy = getDictionary(targetLocale).news.telegramAlert;
 
     const prefix =
-      post.kind === "LEAK"
-        ? copy.leakPrefix
-        : post.kind === "PRESS_CONFERENCE"
-          ? copy.pressPrefix
-          : post.kind === "TIP"
-            ? copy.tipPrefix
-            : copy.articlePrefix;
+      post.kind === "QUICK_POST"
+        ? copy.quickPostPrefix
+        : post.kind === "LEAK"
+          ? copy.leakPrefix
+          : post.kind === "PRESS_CONFERENCE"
+            ? copy.pressPrefix
+            : post.kind === "TIP"
+              ? copy.tipPrefix
+              : copy.articlePrefix;
 
     const clubLabel = post.team
       ? targetLocale === "ar"
@@ -977,7 +1017,10 @@ export async function dispatchEditorialTelegramNotification(
           buildAutoExcerpt(post.excerptEn, post.bodyEn, 210) ||
           "";
 
-    const postUrl = `${baseUrl}${localePath(targetLocale, `/news/${post.slug}`)}`;
+    const postUrl =
+      post.kind === "QUICK_POST"
+        ? `${baseUrl}${localePath(targetLocale, "/news")}#${post.slug}`
+        : `${baseUrl}${localePath(targetLocale, `/news/${post.slug}`)}`;
     const htmlSections = [
       headerHtml,
       headline ? `<b>${escapeTelegramHtml(headline)}</b>` : "",
@@ -1018,6 +1061,7 @@ export function isValidEditorialKind(
   value: string | undefined
 ): value is EditorialKind {
   return (
+    value === "QUICK_POST" ||
     value === "ARTICLE" ||
     value === "LEAK" ||
     value === "PRESS_CONFERENCE" ||
@@ -1031,6 +1075,7 @@ export function isValidReactionType(
   return (
     value === "LIKE" ||
     value === "LOVE" ||
+    value === "HAHA" ||
     value === "FIRE" ||
     value === "WOW" ||
     value === "SAD"

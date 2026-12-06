@@ -12,6 +12,7 @@ import {
   Sparkles,
   Trophy,
   Users,
+  Zap,
 } from "lucide-react";
 import {
   DoctorFplLogoMark,
@@ -50,6 +51,7 @@ export function AdminTopBar({
   const copy = dict.admin;
 
   const postsHref = localePath("ar", "/admin");
+  const quickPostsHref = localePath("ar", "/admin/quick-posts");
   const newPostHref = localePath("ar", "/admin/posts/new");
   const staffHref = localePath("ar", "/admin/staff");
   const liveSiteHref = localePath("ar", "/news");
@@ -57,6 +59,7 @@ export function AdminTopBar({
   const isPostsActive =
     pathname === postsHref ||
     (pathname.startsWith(`${postsHref}/posts/`) && pathname !== newPostHref);
+  const isQuickPostsActive = pathname.startsWith(quickPostsHref);
   const isNewPostActive = pathname === newPostHref;
   const isStaffActive = pathname === staffHref;
   const isAdminRole = actor.role === "ADMIN";
@@ -106,6 +109,21 @@ export function AdminTopBar({
           <p className="px-2.5 text-micro font-extrabold text-white/50">
             {copy.sidebarSectionsLabel}
           </p>
+
+          <Link
+            href={quickPostsHref}
+            onClick={onNavigate}
+            aria-current={isQuickPostsActive ? "page" : undefined}
+            className={cn(
+              "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
+              isQuickPostsActive
+                ? "bg-white/14 text-pitch"
+                : "text-white/80 hover:bg-white/8 hover:text-white"
+            )}
+          >
+            <Zap aria-hidden="true" className="size-4 shrink-0 text-pitch" />
+            <span>{copy.navQuickPosts}</span>
+          </Link>
 
           <Link
             href={postsHref}

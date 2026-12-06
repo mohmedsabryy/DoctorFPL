@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{picked}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{percent}`, `{picked}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{reaction}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -1678,6 +1678,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `news.backToHub` | Doctor Content | محتوى الدكتور |
 | `news.backToPress` | Press Conferences | المؤتمرات الصحفية |
 | `news.readNextHeading` | Read Next | اقرأ أيضًا |
+| `news.readNextFallback` | Visual update from DoctorFPL | منشور مصور من دكتور فانتازي |
+| `news.readNextFallbackGw` | Gameweek {gw} update | تحديث الجولة {gw} |
 | `news.adSlotLabel` | Advertisement | إعلان |
 | `news.shareArticle` | Share | مشاركة |
 | `news.copyLink` | Copy link | نسخ الرابط |
@@ -1703,6 +1705,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | Key | English | العربية |
 |---|---|---|
 | `news.sectionHeadings.ALL` | Doctor Content | محتوى الدكتور |
+| `news.sectionHeadings.QUICK_POST` | Quick Posts | بوستات سريعة |
 | `news.sectionHeadings.LEAK` | Pre-Deadline Team Leaks | تسريبات ما قبل الديدلاين |
 | `news.sectionHeadings.PRESS_CONFERENCE` | Press Conferences | المؤتمرات الصحفية |
 | `news.sectionHeadings.TIP` | Scout Tips & Picks | نصائح الجولة |
@@ -1713,6 +1716,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | Key | English | العربية |
 |---|---|---|
 | `news.sectionSubtitles.ALL` | Tactical articles, verified pre-deadline leaks, and sharp FPL tips ahead of every gameweek. | مقالات تحليلية، تسريبات ما قبل الديدلاين، ونصائح مركّزة تحسم قرارات فريقك في كل جولة. |
+| `news.sectionSubtitles.QUICK_POST` | Fast real-time FPL thoughts and matchday updates. | تحديثات وتعليقات فانتازي سريعة أولاً بأول. |
 | `news.sectionSubtitles.LEAK` | Verified late team news, lineup hints, and pre-deadline squad exclusions. | آخر التسريبات الموثوقة، ملامح التشكيلات الأساسية، والغيابات المفاجئة قبل قفل الجولة. |
 | `news.sectionSubtitles.PRESS_CONFERENCE` | Key injury updates and manager quotes across all 20 Premier League clubs. | ملخصات تصريحات المدربين ومواقف المصابين والجاهزية البدنية لأندية الدوري الإنجليزي. |
 | `news.sectionSubtitles.TIP` | Captaincy picks, differential gems, and quick transfer pointers ahead of lock. | ترشيحات الكابتن، جواهر الديفرينشال، وأفكار سريعة تحسم تبديلاتك قبل الديدلاين. |
@@ -1723,6 +1727,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | Key | English | العربية |
 |---|---|---|
 | `news.tabs.ALL` | All | الكل |
+| `news.tabs.QUICK_POST` | Posts | بوستات |
 | `news.tabs.LEAK` | Leaks | تسريبات |
 | `news.tabs.PRESS_CONFERENCE` | Press | مؤتمرات |
 | `news.tabs.TIP` | Tips | نصائح |
@@ -1732,6 +1737,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 
 | Key | English | العربية |
 |---|---|---|
+| `news.kinds.QUICK_POST` | Quick Post | بوست سريع |
 | `news.kinds.ARTICLE` | Article | مقال |
 | `news.kinds.LEAK` | Leak | تسريب |
 | `news.kinds.PRESS_CONFERENCE` | Press Conference | مؤتمر صحفي |
@@ -1750,17 +1756,23 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 
 | Key | English | العربية |
 |---|---|---|
-| `news.reactions.LIKE` | Like | إعجاب |
-| `news.reactions.LOVE` | Love | حب |
-| `news.reactions.FIRE` | Fire | ناري |
+| `news.reactions.defaultAction` | Like | أعجبني |
+| `news.reactions.LIKE` | Like | أعجبني |
+| `news.reactions.LOVE` | Love | أحببته |
+| `news.reactions.HAHA` | Haha | أضحكني |
+| `news.reactions.FIRE` | Fire | نار |
 | `news.reactions.WOW` | Wow | واو |
-| `news.reactions.SAD` | Sad | حسرة |
+| `news.reactions.SAD` | Sad | أحزنني |
+| `news.reactions.pickerAria` | Choose a reaction | اختر تفاعلك |
+| `news.reactions.summaryAria` | View reaction breakdown ({count}) | عرض تفاصيل التفاعلات ({count}) |
+| `news.reactions.removeReactionAria` | Remove {reaction} reaction | إلغاء التفاعل ({reaction}) |
 | `news.reactions.errorToast` | Couldn't save your reaction right now. | تعذر حفظ التفاعل الآن، حاول مرة أخرى. |
 
 #### news.telegramAlert
 
 | Key | English | العربية |
 |---|---|---|
+| `news.telegramAlert.quickPostPrefix` | ⚡ Quick Update — DoctorFPL | ⚡ تحديث سريع — دكتور فانتازي |
 | `news.telegramAlert.leakPrefix` | 🚨 Breaking FPL Leak | 🚨 تسريب فانتازي عاجل |
 | `news.telegramAlert.pressPrefix` | 🎙️ Press Conference | 🎙️ مؤتمر صحفي |
 | `news.telegramAlert.tipPrefix` | 💡 DoctorFPL Scout Tip | 💡 نصيحة دكتور فانتازي |
@@ -1791,8 +1803,9 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.metaTitle` | Admin Studio — DoctorFPL | لوحة التحكم — DoctorFPL |
 | `admin.brandBadge` | ADMIN STUDIO | لوحة التحكم |
 | `admin.viewLiveSite` | Live Site | تصفح الموقع |
-| `admin.navPosts` | Posts & News | المنشورات والأخبار |
-| `admin.navNewPost` | Write New Post | كتابة بوست جديد |
+| `admin.navPosts` | Articles & News | المقالات والأخبار |
+| `admin.navQuickPosts` | Quick Post | بوست سريع |
+| `admin.navNewPost` | Write New Article | كتابة مقال جديد |
 | `admin.navExpertsSoon` | Experts Lineups | تشكيلات الخبراء |
 | `admin.navCelebsSoon` | Celebrities League | دوري المشاهير |
 | `admin.navLineupsSoon` | Predicted Lineups | التشكيلات المتوقعة |
@@ -1836,6 +1849,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.dashboard.statusDraft` | Draft | مسودة |
 | `admin.dashboard.statusScheduled` | Scheduled | مجدول |
 | `admin.dashboard.statusArchived` | Archived | مؤرشف |
+| `admin.dashboard.fullFeedBadge` | Full in feed | عرض كامل |
 | `admin.dashboard.langArBadge` | AR | عربي |
 | `admin.dashboard.langEnBadge` | EN | EN |
 | `admin.dashboard.editAction` | Edit | تعديل |
@@ -1861,6 +1875,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.editor.gwOption` | Gameweek {gw} | الجولة {gw} |
 | `admin.editor.credibilityLabel` | Leak Credibility | درجة موثوقية التسريب |
 | `admin.editor.pinnedLabel` | Pin to top of News Hub | تثبيت المنشور في أعلى مركز الأخبار |
+| `admin.editor.showFullInFeedLabel` | Show full post inline in feed (without Read full post) | عرض كامل في الصفحة (يظهر المحتوى كاملاً بدون زر قراءة المقال كاملاً) |
+| `admin.editor.showFullInFeedHint` | Enable this to render the complete post text and images directly inside the timeline. | فعّل هذا الخيار إذا أردت عرض النص والصور كاملة مباشرة في الصفحة الرئيسية للأخبار. |
 | `admin.editor.slugLabel` | URL Slug (Auto-generated if left blank) | رابط المقال المخصص (يُولّد تلقائيًا إن تركته فارغًا) |
 | `admin.editor.slugPlaceholder` | e.g. arsenal-press-conference-gw14 | مثال: arsenal-press-gw14 |
 | `admin.editor.coverLabel` | Cover Image (Optional) | صورة البوست الرئيسية (اختياري) |
@@ -1963,6 +1979,25 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.staff.colRole` | Role | الصلاحية |
 | `admin.staff.colJoined` | Joined | تاريخ الانضمام |
 
+#### admin.quickPosts
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.quickPosts.title` | Quick Posts Studio | قسم البوست السريع |
+| `admin.quickPosts.subtitle` | Publish fast social-style updates that render in full directly inside Doctor Content with zero badge clutter. | انشر بوستات سريعة تظهر كاملة فوراً في صفحة محتوى الدكتور بدون بادجات أو زر قراءة المقال. |
+| `admin.quickPosts.composerHeading` | Write a New Quick Post | نشر بوست سريع جديد |
+| `admin.quickPosts.editingHeading` | Edit Quick Post | تعديل البوست السريع |
+| `admin.quickPosts.cancelEdit` | Cancel edit & start new post | إلغاء التعديل وبدء بوست جديد |
+| `admin.quickPosts.titleOptionalAr` | One-line lead (Optional — leave empty for standard post) | عنوان سطر واحد (اختياري — اتركه فارغاً لبوست عادي) |
+| `admin.quickPosts.titlePlaceholderAr` | Optional bold lead line… | اختياري: سطر بارز أعلى البوست… |
+| `admin.quickPosts.bodyPlaceholderAr` | Write your quick post here… Paste images or emojis, or insert single / side-by-side DoctorFPL pitches from the toolbar. | اكتب البوست السريع هنا… الصق الصور أو الإيموجيز مباشرة، أو أدرج ملعب / ملعبين بجانب بعض من الشريط العلوي. |
+| `admin.quickPosts.titleOptionalEn` | Short English headline (Optional) | عنوان إنجليزي قصير (اختياري) |
+| `admin.quickPosts.bodyPlaceholderEn` | Write optional English quick post here… | Write optional English quick post here… |
+| `admin.quickPosts.publishQuickAction` | Post Live Now | نشر البوست الآن |
+| `admin.quickPosts.updateQuickAction` | Update Post | تحديث البوست |
+| `admin.quickPosts.recentHeading` | Published & Draft Quick Posts | البوستات السريعة المنشورة والمسودات |
+| `admin.quickPosts.emptyQuickPosts` | No quick posts published yet — create your first one above! | لم تنشر أي بوستات سريعة بعد — ابدأ بأول بوست من الأعلى! |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -1999,4 +2034,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1902 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1932 keys, generated from `src/i18n/dictionaries/en.ts`._

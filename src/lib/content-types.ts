@@ -1,4 +1,9 @@
-export type EditorialKind = "ARTICLE" | "LEAK" | "PRESS_CONFERENCE" | "TIP";
+export type EditorialKind =
+  | "QUICK_POST"
+  | "ARTICLE"
+  | "LEAK"
+  | "PRESS_CONFERENCE"
+  | "TIP";
 
 export type EditorialStatus = "DRAFT" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED";
 
@@ -8,9 +13,23 @@ export type EditorialCredibility =
   | "RUMOUR"
   | "SPECULATION";
 
-export type EditorialReactionType = "LIKE" | "LOVE" | "FIRE" | "WOW" | "SAD";
+export type EditorialReactionType =
+  | "LIKE"
+  | "LOVE"
+  | "HAHA"
+  | "FIRE"
+  | "WOW"
+  | "SAD";
 
 export const EDITORIAL_KINDS: readonly EditorialKind[] = [
+  "QUICK_POST",
+  "ARTICLE",
+  "LEAK",
+  "PRESS_CONFERENCE",
+  "TIP",
+] as const;
+
+export const EDITORIAL_ARTICLE_KINDS: readonly EditorialKind[] = [
   "ARTICLE",
   "LEAK",
   "PRESS_CONFERENCE",
@@ -20,6 +39,7 @@ export const EDITORIAL_KINDS: readonly EditorialKind[] = [
 export const EDITORIAL_REACTIONS: readonly EditorialReactionType[] = [
   "LIKE",
   "LOVE",
+  "HAHA",
   "FIRE",
   "WOW",
   "SAD",
@@ -93,6 +113,7 @@ export type EditorialCardItem = {
   status: EditorialStatus;
   credibility: EditorialCredibility | null;
   isPinned: boolean;
+  showFullInFeed: boolean;
   gameweekId: number | null;
   team: EditorialClubBadge | null;
   titleEn: string | null;
@@ -106,6 +127,8 @@ export type EditorialCardItem = {
   isShortPostEn: boolean;
   shortTextAr: string | null;
   shortTextEn: string | null;
+  inlineBodyAr: string | null;
+  inlineBodyEn: string | null;
   taggedPlayers: EditorialTaggedPlayer[];
   publishedAt: string | null;
   updatedAt: string;
@@ -128,6 +151,7 @@ export function emptyReactionCounts(): ReactionCountsMap {
   return {
     LIKE: 0,
     LOVE: 0,
+    HAHA: 0,
     FIRE: 0,
     WOW: 0,
     SAD: 0,

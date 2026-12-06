@@ -11,6 +11,7 @@ import {
   Pin,
   Search,
   Trash2,
+  Zap,
 } from "lucide-react";
 import { deleteEditorialPostAction } from "@/actions/admin-content";
 import { LocalTime } from "@/components/local-time";
@@ -108,6 +109,8 @@ export function AdminPostsTable({
 
   const isItemPublished = (item: EditorialCardItem) =>
     item.status === "PUBLISHED";
+  const isQuickPostItem = (item: EditorialCardItem) =>
+    item.kind === "QUICK_POST";
 
   const handleConfirmDelete = () => {
     if (!deleteTarget) return;
@@ -144,16 +147,28 @@ export function AdminPostsTable({
             </h1>
             <p className="mt-1 text-sm text-white/75">{copy.subtitle}</p>
           </div>
-          <Button
-            asChild
-            variant="pitch"
-            className="shrink-0 gap-2 rounded-xl font-extrabold"
-          >
-            <Link href={localePath(locale, "/admin/posts/new")}>
-              <FilePlus2 aria-hidden="true" className="size-4" />
-              <span>{copy.newPostAction}</span>
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              asChild
+              variant="outline"
+              className="shrink-0 gap-1.5 rounded-xl border-white/25 bg-white/10 font-extrabold text-white hover:bg-white/18 hover:text-white"
+            >
+              <Link href={localePath(locale, "/admin/quick-posts")}>
+                <Zap aria-hidden="true" className="size-4 text-pitch" />
+                <span>{dict.admin.navQuickPosts}</span>
+              </Link>
+            </Button>
+            <Button
+              asChild
+              variant="pitch"
+              className="shrink-0 gap-2 rounded-xl font-extrabold"
+            >
+              <Link href={localePath(locale, "/admin/posts/new")}>
+                <FilePlus2 aria-hidden="true" className="size-4" />
+                <span>{copy.newPostAction}</span>
+              </Link>
+            </Button>
+          </div>
         </div>
 
         {/* 4 Compact KPI Tiles */}
@@ -296,6 +311,13 @@ export function AdminPostsTable({
                 {filtered.map((item) => {
                   const title = resolveDisplayTitle(item);
                   const isPublished = isItemPublished(item);
+                  const isQuick = isQuickPostItem(item);
+                  const editHref = isQuick
+                    ? `${localePath(locale, "/admin/quick-posts")}?edit=${item.id}`
+                    : localePath(locale, `/admin/posts/${item.id}`);
+                  const viewHref = isQuick
+                    ? `${localePath(locale, "/news")}#${item.slug}`
+                    : localePath(locale, `/news/${item.slug}`);
                   return (
                     <tr
                       key={item.id}
@@ -311,11 +333,16 @@ export function AdminPostsTable({
                             />
                           ) : null}
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               {item.isPinned ? (
                                 <span className="inline-flex items-center gap-0.5 rounded-md bg-gold-soft px-1.5 py-0.5 text-chip-gw font-extrabold text-gold-strong">
                                   <Pin aria-hidden="true" className="size-3" />
                                   {newsCopy.pinnedBadge}
+                                </span>
+                              ) : null}
+                              {item.showFullInFeed && !isQuick ? (
+                                <span className="rounded-md bg-pitch-soft px-1.5 py-0.5 text-chip-gw font-extrabold text-pitch-strong">
+                                  {copy.fullFeedBadge}
                                 </span>
                               ) : null}
                               {item.gameweekId ? (
@@ -327,10 +354,7 @@ export function AdminPostsTable({
                               ) : null}
                             </div>
                             <Link
-                              href={localePath(
-                                "ar",
-                                `/admin/posts/${item.id}`
-                              )}
+                              href={editHref}
                               className="mt-0.5 line-clamp-1 font-bold text-navy hover:text-action"
                             >
                               {title}
@@ -409,12 +433,7 @@ export function AdminPostsTable({
                             size="sm"
                             className="h-8 gap-1 rounded-lg px-2.5 text-xs"
                           >
-                            <Link
-                              href={localePath(
-                                locale,
-                                `/admin/posts/${item.id}`
-                              )}
-                            >
+                            <Link href={editHref}>
                               <Pencil aria-hidden="true" className="size-3.5" />
                               <span>{copy.editAction}</span>
                             </Link>
@@ -427,10 +446,7 @@ export function AdminPostsTable({
                               size="sm"
                               className="h-8 gap-1 rounded-lg px-2 text-xs text-action"
                             >
-                              <Link
-                                href={localePath(locale, `/news/${item.slug}`)}
-                                target="_blank"
-                              >
+                              <Link href={viewHref} target="_blank">
                                 <ExternalLink
                                   aria-hidden="true"
                                   className="size-3.5"

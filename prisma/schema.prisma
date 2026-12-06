@@ -33,6 +33,7 @@ enum ContentStatus {
 
 enum ContentKind {
   ARTICLE
+  QUICK_POST
   LEAK
   PRESS_CONFERENCE
   TIP
@@ -41,6 +42,7 @@ enum ContentKind {
 enum ReactionType {
   LIKE
   LOVE
+  HAHA
   FIRE
   WOW
   SAD
@@ -449,6 +451,7 @@ model Article {
   gameweekId         Int?
   credibility        LeakCredibility?
   isPinned           Boolean          @default(false)
+  showFullInFeed     Boolean          @default(false)
   authorId           String?
   titleEn            String?
   titleAr            String?

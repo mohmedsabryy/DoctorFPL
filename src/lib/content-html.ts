@@ -1,8 +1,9 @@
 import sanitizeHtml from "sanitize-html";
 import { normalizeLegacyLocalMediaUrl } from "./media-storage";
 import { normalizeSocialPastedHtml } from "./social-paste";
+import { splitEditorialHtmlForMidAd } from "./editorial-split";
 
-export { normalizeSocialPastedHtml };
+export { normalizeSocialPastedHtml, splitEditorialHtmlForMidAd };
 
 const ALLOWED_TAGS = [
   "p",

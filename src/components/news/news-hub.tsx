@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Newspaper, Search, X } from "lucide-react";
+import { AdSlot, areAdsRenderable } from "@/components/ad-slot";
 import { NewsCard } from "@/components/news/news-card";
 import { Button } from "@/components/ui/button";
 import type { Locale } from "@/i18n/config";
@@ -29,6 +30,7 @@ export function NewsHub({
 }) {
   const copy = getDictionary(locale).news;
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const adsActive = areAdsRenderable();
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -237,7 +239,7 @@ export function NewsHub({
           </div>
         ) : (
           <div className="space-y-5">
-            {filtered.map((item) => {
+            {filtered.map((item, idx) => {
               const liveState = liveReactionsByPost[item.id];
               const hydratedItem: EditorialCardItem = liveState
                 ? {
@@ -250,22 +252,30 @@ export function NewsHub({
                 : item;
 
               return (
-                <NewsCard
-                  key={item.id}
-                  item={hydratedItem}
-                  locale={locale}
-                  preferredPostLang={preferredPostLang}
-                  onTogglePostLang={handleTogglePostLang}
-                  hydratedViewerReaction={
-                    liveState ? liveState.viewerReaction : null
-                  }
-                  onReactionMutated={(articleId, next) =>
-                    setLiveReactionsByPost((prev) => ({
-                      ...prev,
-                      [articleId]: next,
-                    }))
-                  }
-                />
+                <div key={item.id} className="space-y-5">
+                  <NewsCard
+                    item={hydratedItem}
+                    locale={locale}
+                    preferredPostLang={preferredPostLang}
+                    onTogglePostLang={handleTogglePostLang}
+                    hydratedViewerReaction={
+                      liveState ? liveState.viewerReaction : null
+                    }
+                    onReactionMutated={(articleId, next) =>
+                      setLiveReactionsByPost((prev) => ({
+                        ...prev,
+                        [articleId]: next,
+                      }))
+                    }
+                  />
+                  {adsActive && (idx + 1) % 5 === 0 ? (
+                    <AdSlot
+                      desktop="leaderboard"
+                      mobile="mobile-large"
+                      label={copy.adSlotLabel}
+                    />
+                  ) : null}
+                </div>
               );
             })}
           </div>

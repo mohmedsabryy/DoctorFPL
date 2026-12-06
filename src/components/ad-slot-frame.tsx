@@ -35,7 +35,7 @@ const DIMENSIONS: Record<AdFormat, string> = {
  * tint disappears — a reserved box that stays tinted once real ads exist is
  * indistinguishable from a broken ad.
  */
-const NETWORK_CONFIGURED = false;
+export const NETWORK_CONFIGURED = false;
 
 /**
  * The classes are written out literally, in two maps, because Tailwind scans

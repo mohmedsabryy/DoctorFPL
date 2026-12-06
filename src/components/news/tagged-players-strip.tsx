@@ -45,7 +45,7 @@ export function TaggedPlayersStrip({
         return (
           <Link
             key={p.id}
-            href={playersHref}
+            href={`${playersHref}?player=${p.id}`}
             className="group inline-flex max-w-full items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 shadow-2xs transition-all hover:border-action/60 hover:bg-sky-soft/25 focus-visible:ring-2 focus-visible:ring-action focus-visible:outline-none"
           >
             <div className="relative shrink-0">
