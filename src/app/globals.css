@@ -1851,23 +1851,42 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   object-fit: contain;
 }
 
+.editorial-prose div[data-image-pair="true"] img[data-player-spot="true"] {
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  height: auto;
+  object-fit: cover;
+}
+
 .editorial-prose-zoomable img {
   cursor: zoom-in;
 }
 
-.editorial-prose img[data-pitch-snapshot="true"] {
+.editorial-prose img[data-pitch-snapshot="true"],
+.editorial-prose img[data-player-spot="true"] {
   max-width: min(100%, 34rem);
   border-radius: 0.875rem;
   border: 0;
   box-shadow: 0 8px 24px -10px rgba(8, 22, 52, 0.16);
 }
 
-.editorial-prose img[data-pitch-snapshot="true"][data-size="sm"] {
-  max-width: min(100%, 18rem);
+.editorial-prose img[data-player-spot="true"] {
+  max-width: min(100%, 26rem);
 }
 
-.editorial-prose img[data-pitch-snapshot="true"][data-size="md"] {
-  max-width: min(100%, 28rem);
+.editorial-prose img[data-pitch-snapshot="true"][data-size="sm"],
+.editorial-prose img[data-player-spot="true"][data-size="sm"] {
+  max-width: min(100%, 15.5rem);
+}
+
+.editorial-prose img[data-pitch-snapshot="true"][data-size="md"],
+.editorial-prose img[data-player-spot="true"][data-size="md"] {
+  max-width: min(100%, 22rem);
+}
+
+.editorial-prose [data-player-card-editor="true"] img {
+  margin: 0 !important;
+  box-shadow: none !important;
 }
 
 /* Inline FPL Player Card inside Editorial Prose & Admin Editor */

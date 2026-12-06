@@ -35,6 +35,7 @@ import {
   sendTelegramRichNotification,
 } from "@/lib/telegram";
 import { cachedRead, TAGS } from "./cache";
+import { getPlayerBoard, queryPlayerBoard } from "./players";
 
 type RawArticleWithRelations = {
   id: string;
@@ -70,6 +71,7 @@ type RawArticleWithRelations = {
       webNameAr: string | null;
       positionId: number;
       nowCost: number;
+      totalPoints: number;
       selectedByPercent: unknown;
       teamId: number;
       position: { shortName: string };
@@ -457,6 +459,7 @@ function mapArticleCard(
         player.position.shortName
       ),
       nowCost: player.nowCost,
+      totalPoints: player.totalPoints,
       selectedByPercent: Number.isFinite(rawOwn) ? rawOwn : 0,
       nextOpponentShort: fx?.opponentShort ?? null,
       nextOpponentVenue: fx?.venue ?? null,
@@ -540,6 +543,7 @@ const ARTICLE_SELECT = {
           webNameAr: true,
           positionId: true,
           nowCost: true,
+          totalPoints: true,
           selectedByPercent: true,
           teamId: true,
           position: { select: { shortName: true } },
@@ -926,9 +930,17 @@ export type PitchBuilderPlayerOption = {
   teamShort: string;
   nowCost: number;
   totalPoints: number;
+  eventPoints: number;
+  lastGwId: number | null;
+  selectedByPercent: number;
   formScore: number;
+  epNext: number;
   nextOpponentLabel: string | null;
   nextDifficulty: 1 | 2 | 3 | 4 | 5;
+  nextThreeFixtures: Array<{
+    label: string;
+    difficulty: 1 | 2 | 3 | 4 | 5;
+  }>;
 };
 
 export type AdminEditorBootstrap = {
@@ -954,7 +966,7 @@ function clampFdr(val: number | null | undefined): 1 | 2 | 3 | 4 | 5 {
 }
 
 export async function getAdminEditorBootstrap(): Promise<AdminEditorBootstrap> {
-  const [teams, gameweeks, players] = await Promise.all([
+  const [teams, gameweeks, boardRes] = await Promise.all([
     prisma.team.findMany({
       orderBy: { shortName: "asc" },
       select: {
@@ -974,23 +986,7 @@ export async function getAdminEditorBootstrap(): Promise<AdminEditorBootstrap> {
         finished: true,
       },
     }),
-    prisma.player.findMany({
-      where: { status: { not: "u" } },
-      orderBy: [{ totalPoints: "desc" }, { nowCost: "desc" }],
-      select: {
-        id: true,
-        code: true,
-        webName: true,
-        webNameAr: true,
-        positionId: true,
-        nowCost: true,
-        totalPoints: true,
-        form: true,
-        teamId: true,
-        position: { select: { shortName: true } },
-        team: { select: { code: true, shortName: true } },
-      },
-    }),
+    getPlayerBoard().catch(() => queryPlayerBoard()),
   ]);
 
   const nextGw =
@@ -1000,43 +996,14 @@ export async function getAdminEditorBootstrap(): Promise<AdminEditorBootstrap> {
     gameweeks[gameweeks.length - 1] ??
     null;
 
+  const lastPlayedGw =
+    [...gameweeks].reverse().find((g) => g.isCurrent || g.finished) ?? null;
+
   const targetGwId = nextGw?.id ?? null;
 
-  const nextFixtureByTeam = new Map<
-    number,
-    { label: string; difficulty: 1 | 2 | 3 | 4 | 5 }
-  >();
-
-  if (targetGwId !== null) {
-    const teamShortById = new Map(teams.map((t) => [t.id, t.shortName]));
-    const gwFixtures = await prisma.fixture.findMany({
-      where: { gameweekId: targetGwId },
-      orderBy: { kickoffTime: "asc" },
-      select: {
-        homeTeamId: true,
-        awayTeamId: true,
-        teamHDifficulty: true,
-        teamADifficulty: true,
-      },
-    });
-
-    for (const fx of gwFixtures) {
-      const homeCode = teamShortById.get(fx.homeTeamId) ?? "";
-      const awayCode = teamShortById.get(fx.awayTeamId) ?? "";
-      if (!nextFixtureByTeam.has(fx.homeTeamId)) {
-        nextFixtureByTeam.set(fx.homeTeamId, {
-          label: `${awayCode} (H)`,
-          difficulty: clampFdr(fx.teamHDifficulty),
-        });
-      }
-      if (!nextFixtureByTeam.has(fx.awayTeamId)) {
-        nextFixtureByTeam.set(fx.awayTeamId, {
-          label: `${homeCode} (A)`,
-          difficulty: clampFdr(fx.teamADifficulty),
-        });
-      }
-    }
-  }
+  const sortedBoard = [...(boardRes.data ?? [])]
+    .filter((p) => p.status !== "u")
+    .sort((a, b) => b.totalPoints - a.totalPoints || b.nowCost - a.nowCost);
 
   return {
     clubs: teams.map((t) => ({
@@ -1052,23 +1019,32 @@ export async function getAdminEditorBootstrap(): Promise<AdminEditorBootstrap> {
       isNext: g.isNext,
     })),
     defaultGameweekId: targetGwId,
-    players: players.map((p) => {
-      const nextFx = nextFixtureByTeam.get(p.teamId);
+    players: sortedBoard.map((p) => {
+      const nextThree = p.nextFixtures.slice(0, 3).map((fx) => ({
+        label: `${fx.opponent.shortName} (${fx.isHome ? "H" : "A"})`,
+        difficulty: clampFdr(fx.difficulty),
+      }));
+      const firstFx = nextThree[0] ?? null;
       return {
         id: p.id,
         code: p.code,
         webName: p.webName,
         webNameAr: p.webNameAr,
-        positionId: p.positionId,
-        positionShort: mapPositionShort(p.positionId, p.position.shortName),
-        teamId: p.teamId,
+        positionId: p.position.id,
+        positionShort: mapPositionShort(p.position.id, p.position.shortName),
+        teamId: p.team.id,
         teamCode: p.team.code,
         teamShort: p.team.shortName,
         nowCost: p.nowCost,
         totalPoints: p.totalPoints,
-        formScore: p.form ? Number(p.form) : 0,
-        nextOpponentLabel: nextFx?.label ?? null,
-        nextDifficulty: nextFx?.difficulty ?? 3,
+        eventPoints: p.eventPoints ?? 0,
+        lastGwId: lastPlayedGw?.id ?? null,
+        selectedByPercent: p.selectedByPercent ?? 0,
+        formScore: p.form ?? 0,
+        epNext: typeof p.epNext === "number" && Number.isFinite(p.epNext) ? p.epNext : 0,
+        nextOpponentLabel: firstFx?.label ?? null,
+        nextDifficulty: firstFx?.difficulty ?? 3,
+        nextThreeFixtures: nextThree,
       };
     }),
   };

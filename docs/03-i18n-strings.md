@@ -1830,9 +1830,9 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 
 | Key | English | العربية |
 |---|---|---|
-| `admin.dashboard.title` | Editorial & Pre-Deadline Studio | استوديو المحتوى والتسريبات |
-| `admin.dashboard.subtitle` | Publish articles, breaking leaks, club press conferences, and scout tips with embedded pitch snapshots. | انشر المقالات، تسريبات ما قبل الديدلاين، المؤتمرات الصحفية للأندية، والنصائح مع إدراج صور الملاعب بضغطة واحدة. |
-| `admin.dashboard.newPostAction` | Write New Post | كتابة منشور جديد |
+| `admin.dashboard.title` | Doctor Content Studio | إدارة محتوى الدكتور |
+| `admin.dashboard.subtitle` | Manage all articles and quick posts from one clean workspace. | تحكم في كل المقالات والبوستات السريعة بوضوح وسهولة من مكان واحد. |
+| `admin.dashboard.newPostAction` | Publish New Content | نشر محتوى جديد |
 | `admin.dashboard.kpiTotal` | Total Posts | إجمالي المنشورات |
 | `admin.dashboard.kpiPublished` | Published | منشور حاليًا |
 | `admin.dashboard.kpiDrafts` | Drafts | مسودات |
@@ -1986,6 +1986,33 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.pitchModal.defaultPitchAlt` | DoctorFPL {formation} | DoctorFPL {formation} |
 | `admin.pitchModal.ledBrand` | DOCTOR FPL | DOCTOR FPL |
 
+#### admin.playerSpotModal
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.playerSpotModal.title` | DoctorFPL Player Spotlight Card | تصميم وإدراج بطاقة لاعب — DoctorFPL |
+| `admin.playerSpotModal.subtitle` | Select a player, captaincy badge, and the stat strip shown beneath their name. | اختر اللاعب، شارة الكابتن، ونوع الإحصائية التي تظهر أسفل اسمه على ملعبنا. |
+| `admin.playerSpotModal.searchPlaceholder` | Search player or club… | ابحث باسم اللاعب أو النادي… |
+| `admin.playerSpotModal.badgeLabel` | Armband Badge (Optional) | شارة القيادة (اختياري) |
+| `admin.playerSpotModal.badgeNone` | None | بدون شارة |
+| `admin.playerSpotModal.badgeCaptain` | Captain (C) | كابتن (C) |
+| `admin.playerSpotModal.badgeVice` | Vice (V) | نائب (V) |
+| `admin.playerSpotModal.badgeTriple` | Triple (3×C) | تريبل (3×C) |
+| `admin.playerSpotModal.lensLabel` | Bottom Stat Strip | البيانات أسفل اسم اللاعب |
+| `admin.playerSpotModal.lensOwnFixture` | Ownership + Next Fixture | الملكية + المباراة القادمة |
+| `admin.playerSpotModal.lensNext3` | Next 3 Fixtures (FDR) | الـ 3 مباريات القادمة (Next 3) |
+| `admin.playerSpotModal.lensXptsFixture` | Projected xPts + Fixture | النقاط المتوقعة (xPts) + المباراة |
+| `admin.playerSpotModal.lensLastGw` | Last Gameweek Points | نقاط الجولة الماضية |
+| `admin.playerSpotModal.lensPriceOwn` | Price + Ownership % | السعر + نسبة الملكية |
+| `admin.playerSpotModal.lensPtsForm` | Total Points + Form | إجمالي النقاط + الفورمة |
+| `admin.playerSpotModal.pairFirstHint` | Card 1 of 2: Customize the first player card, then continue to pick the second player beside it. | البطاقة 1 من 2: اختر اللاعب الأول وإحصائيته، ثم اضغط المتابعة لاختيار اللاعب الثاني بجانبه. |
+| `admin.playerSpotModal.pairSecondHint` | Card 2 of 2: Now customize the second player card to place side-by-side. | البطاقة 2 من 2: اختر الآن اللاعب الثاني ليظهر بجانب الأول بحجم متطابق. |
+| `admin.playerSpotModal.generatingImage` | Rendering player card… | جارٍ تجهيز بطاقة اللاعب… |
+| `admin.playerSpotModal.insertButton` | Insert Player Card | إدراج بطاقة اللاعب |
+| `admin.playerSpotModal.updateButton` | Update Player Card | تحديث بطاقة اللاعب |
+| `admin.playerSpotModal.pairNextButton` | Save 1st Card & Pick 2nd | حفظ البطاقة 1 واختيار الـ 2 |
+| `admin.playerSpotModal.insertedToast` | Player card inserted! | تم إدراج بطاقة اللاعب بنجاح! |
+
 #### admin.staff
 
 | Key | English | العربية |
@@ -2059,4 +2086,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_1963 keys, generated from `src/i18n/dictionaries/en.ts`._
+_1990 keys, generated from `src/i18n/dictionaries/en.ts`._

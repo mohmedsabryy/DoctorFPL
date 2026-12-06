@@ -169,7 +169,8 @@ export function PostPreviewDialog({
           teamShort: p.teamShort,
           positionShort: p.positionShort,
           nowCost: p.nowCost,
-          selectedByPercent: 0,
+          totalPoints: p.totalPoints,
+          selectedByPercent: p.selectedByPercent,
           nextOpponentShort: oppMatch ? oppMatch[1]! : p.nextOpponentLabel,
           nextOpponentVenue:
             oppMatch && (oppMatch[2] === "H" || oppMatch[2] === "A")

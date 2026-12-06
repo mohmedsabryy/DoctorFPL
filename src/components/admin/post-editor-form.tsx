@@ -442,58 +442,56 @@ export function PostEditorForm({
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 sm:space-y-5">
-      {/* Sticky Top Studio Action Bar */}
-      <div className="fdr-toolbar-card sticky top-1.5 z-30 flex flex-wrap items-center justify-between gap-2 rounded-2xl p-2.5 sm:gap-3 sm:p-3.5">
-        <div className="flex items-center gap-2">
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="h-8.5 gap-1 rounded-xl px-2.5 text-xs"
-          >
-            <Link href={localePath("ar", "/admin")}>
-              <ArrowLeft
-                aria-hidden="true"
-                className="size-3.5 rtl:rotate-180"
-              />
-              <span>{copy.backToList}</span>
-            </Link>
-          </Button>
-          <h1 className="font-heading text-sm font-extrabold text-navy sm:text-lg">
+      {/* Sticky Top Studio Action Bar: Row 1 (Title Right, All Posts Left) + Row 2 (Preview + Draft + Publish in 1 row) */}
+      <div className="fdr-toolbar-card sticky top-1.5 z-30 space-y-2.5 rounded-2xl p-3 sm:flex sm:items-center sm:justify-between sm:space-y-0 sm:p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="font-heading text-base font-extrabold text-navy sm:text-lg">
             {initialPost ? copy.editTitle : copy.createTitle}
           </h1>
+
+          <div className="flex items-center gap-1.5">
+            {initialPost && isPublished ? (
+              <Button
+                asChild
+                variant="ghost"
+                size="sm"
+                className="h-8 gap-1 rounded-xl px-2 text-xs text-action"
+              >
+                <Link
+                  href={localePath("ar", `/news/${initialPost.slug}`)}
+                  target="_blank"
+                >
+                  <ExternalLink aria-hidden="true" className="size-3.5" />
+                  <span>{dict.admin.dashboard.viewAction}</span>
+                </Link>
+              </Button>
+            ) : null}
+
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1 rounded-xl px-2.5 text-xs font-bold"
+            >
+              <Link href={localePath("ar", "/admin")}>
+                <span>{copy.backToList}</span>
+                <ArrowLeft aria-hidden="true" className="size-3.5" />
+              </Link>
+            </Button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setPreviewOpen(true)}
-            className="h-8.5 gap-1 rounded-xl px-2.5 text-xs font-extrabold text-navy"
+            className="h-9 gap-1 rounded-xl px-2.5 text-chip-gw font-extrabold text-navy sm:px-3 sm:text-xs"
           >
-            <Eye aria-hidden="true" className="size-3.5 text-action" />
+            <Eye aria-hidden="true" className="size-3.5 shrink-0 text-action" />
             <span>{copy.previewAction}</span>
           </Button>
-
-          {initialPost && isPublished ? (
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="h-8.5 gap-1 rounded-xl px-2 text-xs text-action"
-            >
-              <Link
-                href={localePath("ar", `/news/${initialPost.slug}`)}
-                target="_blank"
-              >
-                <ExternalLink aria-hidden="true" className="size-3.5" />
-                <span className="hidden sm:inline">
-                  {dict.admin.dashboard.viewAction}
-                </span>
-              </Link>
-            </Button>
-          ) : null}
 
           <Button
             type="button"
@@ -501,10 +499,10 @@ export function PostEditorForm({
             size="sm"
             disabled={isSaving}
             onClick={() => handleSubmit("draft")}
-            className="h-8.5 gap-1 rounded-xl px-2.5 text-xs font-bold"
+            className="h-9 flex-1 gap-1 rounded-xl px-2.5 text-chip-gw font-bold sm:flex-initial sm:px-3 sm:text-xs"
           >
-            <Save aria-hidden="true" className="size-3.5" />
-            <span>
+            <Save aria-hidden="true" className="size-3.5 shrink-0" />
+            <span className="truncate">
               {isPublished ? copy.unpublishToDraft : copy.saveDraft}
             </span>
           </Button>
@@ -516,14 +514,14 @@ export function PostEditorForm({
               size="sm"
               disabled={isSaving}
               onClick={() => handleSubmit("publish")}
-              className="h-8.5 gap-1.5 rounded-xl px-3 text-xs font-extrabold"
+              className="h-9 flex-1 gap-1.5 rounded-xl px-3 text-chip-gw font-extrabold sm:flex-initial sm:text-xs"
             >
               {isSaving ? (
-                <Spinner className="size-3.5" />
+                <Spinner className="size-3.5 shrink-0" />
               ) : (
-                <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" />
               )}
-              <span>
+              <span className="truncate">
                 {isPublished ? copy.updatePublished : copy.publishNow}
               </span>
             </Button>
@@ -901,36 +899,92 @@ export function PostEditorForm({
         </div>
 
         {selectedPlayers.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {selectedPlayers.map((p) => (
-              <span
-                key={p.id}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-1 ps-1.5 pe-2.5 text-xs font-bold text-navy"
-              >
-                <PlayerImage
-                  code={p.code}
-                  alt=""
-                  size={40}
-                  className="size-7 rounded-lg bg-white object-cover"
-                />
-                <span dir="ltr" className="font-extrabold">
-                  {p.webName}
-                </span>
-                <span dir="ltr" className="text-muted-foreground">
-                  {format(newsCopy.playerStripPrice, {
-                    price: (p.nowCost / 10).toFixed(1),
-                  })}
-                </span>
-                <button
-                  type="button"
-                  aria-label={format(copy.removePlayerTag, { name: p.webName })}
-                  onClick={() => handleRemoveTaggedPlayer(p.id)}
-                  className="ms-0.5 inline-flex size-5 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-danger/10 hover:text-danger"
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {selectedPlayers.map((p) => {
+              const priceText = format(newsCopy.playerStripPrice, {
+                price: (p.nowCost / 10).toFixed(1),
+              });
+              const ownText = format(newsCopy.playerStripOwn, {
+                own: p.selectedByPercent.toFixed(1),
+              });
+              const ptsText = format(newsCopy.inlinePlayerPtsLabel, {
+                pts: p.totalPoints,
+              });
+              const teamPosMeta = `${p.teamShort} · ${p.positionShort}`;
+              return (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/95 bg-slate-50/75 px-3 py-2.5"
                 >
-                  <X aria-hidden="true" className="size-3.5" />
-                </button>
-              </span>
-            ))}
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="relative shrink-0">
+                      <PlayerImage
+                        code={p.code}
+                        alt=""
+                        size={110}
+                        className="size-11 rounded-xl border border-slate-200 bg-white object-cover object-top"
+                      />
+                      <span className="absolute -end-1 -bottom-1 rounded-full bg-white p-0.5 shadow-xs">
+                        <TeamBadge
+                          code={p.teamCode}
+                          shortName={p.teamShort}
+                          className="size-3.5"
+                        />
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-1.5">
+                        <span
+                          dir="ltr"
+                          className="truncate text-sm font-extrabold text-navy"
+                        >
+                          {p.webName}
+                        </span>
+                        <span
+                          dir="ltr"
+                          className="text-micro font-extrabold text-slate-500"
+                        >
+                          {teamPosMeta}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-micro font-bold tabular-nums text-slate-600 sm:text-chip-gw">
+                        <span
+                          dir="ltr"
+                          className="font-extrabold text-pitch-strong"
+                        >
+                          {priceText}
+                        </span>
+                        <span>·</span>
+                        <span>{ownText}</span>
+                        <span>·</span>
+                        <span>{ptsText}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {p.nextOpponentLabel ? (
+                      <span
+                        dir="ltr"
+                        className="rounded-lg bg-navy px-2 py-1 text-micro font-extrabold text-pitch"
+                      >
+                        {p.nextOpponentLabel}
+                      </span>
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-label={format(copy.removePlayerTag, {
+                        name: p.webName,
+                      })}
+                      onClick={() => handleRemoveTaggedPlayer(p.id)}
+                      className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-danger/25 bg-danger/10 text-danger transition-colors hover:bg-danger hover:text-white"
+                    >
+                      <X aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         ) : null}
 

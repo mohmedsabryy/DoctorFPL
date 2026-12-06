@@ -85,6 +85,23 @@ export type ReactionSummary = {
   viewerReaction: EditorialReactionType | null;
 };
 
+export type PlayerSpotlightLens =
+  | "own_fixture"
+  | "next3"
+  | "xpts_fixture"
+  | "last_gw"
+  | "price_own"
+  | "pts_form";
+
+export type PlayerSpotlightBadge = "none" | "captain" | "vice" | "triple";
+
+export type PlayerSpotlightCardConfig = {
+  version: 1;
+  playerId: number;
+  lens: PlayerSpotlightLens;
+  badge: PlayerSpotlightBadge;
+};
+
 export type EditorialClubBadge = {
   id: number;
   code: number;
@@ -102,6 +119,7 @@ export type EditorialTaggedPlayer = {
   teamShort: string;
   positionShort: "GKP" | "DEF" | "MID" | "FWD";
   nowCost: number;
+  totalPoints: number;
   selectedByPercent: number;
   nextOpponentShort: string | null;
   nextOpponentVenue: "H" | "A" | null;

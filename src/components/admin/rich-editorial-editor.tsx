@@ -38,27 +38,24 @@ import {
   Quote,
   Redo2,
   Rows2,
-  Search,
   SmilePlus,
   Trash2,
   Underline as UnderlineIcon,
   Undo2,
   UserPlus,
+  Users,
 } from "lucide-react";
+import { PlayerSpotlightModal } from "@/components/admin/player-spotlight-modal";
 import { StaticPitchImageModal } from "@/components/admin/static-pitch-image-modal";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
-import type { StaticPitchSnapshotConfig } from "@/lib/content-types";
+import type {
+  PlayerSpotlightCardConfig,
+  StaticPitchSnapshotConfig,
+} from "@/lib/content-types";
 import { normalizeSocialPastedHtml } from "@/lib/social-paste";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -84,6 +81,14 @@ type GeneratedPitchPayload = {
   config: StaticPitchSnapshotConfig;
 };
 
+type GeneratedSpotPayload = {
+  url: string;
+  width: number;
+  height: number;
+  alt: string;
+  config: PlayerSpotlightCardConfig;
+};
+
 type SelectedSingleImageState = {
   src: string;
   alt: string;
@@ -91,6 +96,8 @@ type SelectedSingleImageState = {
   align: ImageAlignOption;
   pitchSnapshot: string | null;
   pitchConfigRaw: string | null;
+  playerSpot: string | null;
+  playerSpotConfigRaw: string | null;
   canMergeWithNext: boolean;
 };
 
@@ -99,10 +106,14 @@ type SelectedPairState = {
   altA: string;
   pitchSnapshotA: string | null;
   pitchConfigRawA: string | null;
+  playerSpotA: string | null;
+  playerSpotConfigRawA: string | null;
   srcB: string;
   altB: string;
   pitchSnapshotB: string | null;
   pitchConfigRawB: string | null;
+  playerSpotB: string | null;
+  playerSpotConfigRawB: string | null;
 };
 
 const QUICK_FPL_EMOJIS = [
@@ -195,6 +206,22 @@ const EditorialImage = ImageExtension.extend({
             ? { "data-pitch-config": String(attrs.pitchConfig) }
             : {},
       },
+      playerSpot: {
+        default: null,
+        parseHTML: (el) => el.getAttribute("data-player-spot"),
+        renderHTML: (attrs) =>
+          attrs.playerSpot
+            ? { "data-player-spot": String(attrs.playerSpot) }
+            : {},
+      },
+      playerSpotConfig: {
+        default: null,
+        parseHTML: (el) => el.getAttribute("data-player-spot-config"),
+        renderHTML: (attrs) =>
+          attrs.playerSpotConfig
+            ? { "data-player-spot-config": String(attrs.playerSpotConfig) }
+            : {},
+      },
     };
   },
 });
@@ -212,10 +239,14 @@ const EditorialImagePair = Node.create({
       altA: { default: "" },
       pitchSnapshotA: { default: null },
       pitchConfigA: { default: null },
+      playerSpotA: { default: null },
+      playerSpotConfigA: { default: null },
       srcB: { default: "" },
       altB: { default: "" },
       pitchSnapshotB: { default: null },
       pitchConfigB: { default: null },
+      playerSpotB: { default: null },
+      playerSpotConfigB: { default: null },
     };
   },
 
@@ -232,10 +263,14 @@ const EditorialImagePair = Node.create({
             altA: imgs[0]?.getAttribute("alt") ?? "",
             pitchSnapshotA: imgs[0]?.getAttribute("data-pitch-snapshot"),
             pitchConfigA: imgs[0]?.getAttribute("data-pitch-config"),
+            playerSpotA: imgs[0]?.getAttribute("data-player-spot"),
+            playerSpotConfigA: imgs[0]?.getAttribute("data-player-spot-config"),
             srcB: imgs[1]?.getAttribute("src") ?? "",
             altB: imgs[1]?.getAttribute("alt") ?? "",
             pitchSnapshotB: imgs[1]?.getAttribute("data-pitch-snapshot"),
             pitchConfigB: imgs[1]?.getAttribute("data-pitch-config"),
+            playerSpotB: imgs[1]?.getAttribute("data-player-spot"),
+            playerSpotConfigB: imgs[1]?.getAttribute("data-player-spot-config"),
           };
         },
       },
@@ -253,6 +288,12 @@ const EditorialImagePair = Node.create({
     if (node.attrs.pitchConfigA) {
       attrsA["data-pitch-config"] = String(node.attrs.pitchConfigA);
     }
+    if (node.attrs.playerSpotA === "true") {
+      attrsA["data-player-spot"] = "true";
+    }
+    if (node.attrs.playerSpotConfigA) {
+      attrsA["data-player-spot-config"] = String(node.attrs.playerSpotConfigA);
+    }
 
     const attrsB: Record<string, string> = {
       src: String(node.attrs.srcB ?? ""),
@@ -263,6 +304,12 @@ const EditorialImagePair = Node.create({
     }
     if (node.attrs.pitchConfigB) {
       attrsB["data-pitch-config"] = String(node.attrs.pitchConfigB);
+    }
+    if (node.attrs.playerSpotB === "true") {
+      attrsB["data-player-spot"] = "true";
+    }
+    if (node.attrs.playerSpotConfigB) {
+      attrsB["data-player-spot-config"] = String(node.attrs.playerSpotConfigB);
     }
 
     return ["div", { "data-image-pair": "true" }, ["img", attrsA], ["img", attrsB]];
@@ -326,8 +373,8 @@ function EditorialPlayerCardView(props: NodeViewProps) {
           <PlayerImage
             code={p.code}
             alt=""
-            size={40}
-            className="size-10 shrink-0 rounded-xl border border-slate-200 bg-white object-cover"
+            size={110}
+            className="size-10 shrink-0 rounded-xl border border-slate-200 bg-white object-cover object-top"
           />
         ) : null}
         <div className="min-w-0">
@@ -539,6 +586,7 @@ export function RichEditorialEditor({
   const replaceSideTargetRef = useRef<"first" | "second">("first");
   const pendingFirstPairUrlRef = useRef<string | null>(null);
   const pendingFirstPitchRef = useRef<GeneratedPitchPayload | null>(null);
+  const pendingFirstSpotRef = useRef<GeneratedSpotPayload | null>(null);
   const pairAnchorRangeRef = useRef<{
     from: number;
     to: number;
@@ -546,18 +594,24 @@ export function RichEditorialEditor({
     alt: string;
     pitchSnapshot: string | null;
     pitchConfig: string | null;
+    playerSpot: string | null;
+    playerSpotConfig: string | null;
   } | null>(null);
   const editTargetRangeRef = useRef<{ from: number; to: number } | null>(null);
 
   const [isUploading, setIsUploading] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const [playerPickerOpen, setPlayerPickerOpen] = useState(false);
-  const [playerPickerQuery, setPlayerPickerQuery] = useState("");
   const [pitchModalOpen, setPitchModalOpen] = useState(false);
   const [pitchIntent, setPitchIntent] =
     useState<PitchModalIntent>("insertSingle");
   const [editingPitchConfig, setEditingPitchConfig] =
     useState<StaticPitchSnapshotConfig | null>(null);
+
+  const [spotModalOpen, setSpotModalOpen] = useState(false);
+  const [spotIntent, setSpotIntent] =
+    useState<PitchModalIntent>("insertSingle");
+  const [editingSpotConfig, setEditingSpotConfig] =
+    useState<PlayerSpotlightCardConfig | null>(null);
 
   const selectedNodePosRef = useRef<number | null>(null);
   const [selectedImageState, setSelectedImageState] =
@@ -632,6 +686,8 @@ export function RichEditorialEditor({
           align?: string;
           pitchSnapshot?: string | null;
           pitchConfig?: string | null;
+          playerSpot?: string | null;
+          playerSpotConfig?: string | null;
         };
         const sz: ImageSizeOption =
           attrs.size === "sm" || attrs.size === "md" ? attrs.size : "full";
@@ -656,6 +712,11 @@ export function RichEditorialEditor({
             attrs.pitchSnapshot === "true" && attrs.pitchConfig
               ? attrs.pitchConfig
               : null,
+          playerSpot: attrs.playerSpot === "true" ? "true" : null,
+          playerSpotConfigRaw:
+            attrs.playerSpot === "true" && attrs.playerSpotConfig
+              ? attrs.playerSpotConfig
+              : null,
           canMergeWithNext: nextImgRootIndex !== null,
         });
         setSelectedPairState(null);
@@ -669,10 +730,14 @@ export function RichEditorialEditor({
           altA?: string;
           pitchSnapshotA?: string | null;
           pitchConfigA?: string | null;
+          playerSpotA?: string | null;
+          playerSpotConfigA?: string | null;
           srcB?: string;
           altB?: string;
           pitchSnapshotB?: string | null;
           pitchConfigB?: string | null;
+          playerSpotB?: string | null;
+          playerSpotConfigB?: string | null;
         };
         setSelectedImageState(null);
         setSelectedPlayerCardId(null);
@@ -684,12 +749,22 @@ export function RichEditorialEditor({
             attrs.pitchSnapshotA === "true" && attrs.pitchConfigA
               ? attrs.pitchConfigA
               : null,
+          playerSpotA: attrs.playerSpotA === "true" ? "true" : null,
+          playerSpotConfigRawA:
+            attrs.playerSpotA === "true" && attrs.playerSpotConfigA
+              ? attrs.playerSpotConfigA
+              : null,
           srcB: attrs.srcB ?? "",
           altB: attrs.altB ?? "",
           pitchSnapshotB: attrs.pitchSnapshotB === "true" ? "true" : null,
           pitchConfigRawB:
             attrs.pitchSnapshotB === "true" && attrs.pitchConfigB
               ? attrs.pitchConfigB
+              : null,
+          playerSpotB: attrs.playerSpotB === "true" ? "true" : null,
+          playerSpotConfigRawB:
+            attrs.playerSpotB === "true" && attrs.playerSpotConfigB
+              ? attrs.playerSpotConfigB
               : null,
         });
         return;
@@ -936,16 +1011,6 @@ export function RichEditorialEditor({
     editor.view.dispatch(tr);
   };
 
-  const handleInsertPlayerCard = (playerId: number) => {
-    if (!editor) return;
-    insertBlockWithoutOverwriting(editor, {
-      type: "playerCard",
-      attrs: { playerId },
-    });
-    setPlayerPickerOpen(false);
-    setPlayerPickerQuery("");
-  };
-
   const handleSingleFileChosen = (file: File | undefined) => {
     if (!file || !editor) return;
     void uploadSingleImageFile(file).then((url) => {
@@ -1013,10 +1078,14 @@ export function RichEditorialEditor({
             altA: anchor.alt,
             pitchSnapshotA: anchor.pitchSnapshot,
             pitchConfigA: anchor.pitchConfig,
+            playerSpotA: anchor.playerSpot,
+            playerSpotConfigA: anchor.playerSpotConfig,
             srcB: secondUrl,
             altB: "",
             pitchSnapshotB: null,
             pitchConfigB: null,
+            playerSpotB: null,
+            playerSpotConfigB: null,
           },
         }
       )
@@ -1042,6 +1111,8 @@ export function RichEditorialEditor({
       alt: selectedImageState.alt,
       pitchSnapshot: selectedImageState.pitchSnapshot,
       pitchConfig: selectedImageState.pitchConfigRaw,
+      playerSpot: selectedImageState.playerSpot,
+      playerSpotConfig: selectedImageState.playerSpotConfigRaw,
     };
     addPhotoBesideInputRef.current?.click();
   };
@@ -1057,16 +1128,38 @@ export function RichEditorialEditor({
       alt: selectedImageState.alt,
       pitchSnapshot: selectedImageState.pitchSnapshot,
       pitchConfig: selectedImageState.pitchConfigRaw,
+      playerSpot: selectedImageState.playerSpot,
+      playerSpotConfig: selectedImageState.playerSpotConfigRaw,
     };
     setPitchIntent("pairBesideSingle");
     setEditingPitchConfig(null);
     setPitchModalOpen(true);
   };
 
+  const handleTriggerAddSpotBeside = () => {
+    if (!editor || !selectedImageState) return;
+    const range = captureCurrentSelectionRange();
+    if (!range) return;
+    pairAnchorRangeRef.current = {
+      from: range.from,
+      to: range.to,
+      src: selectedImageState.src,
+      alt: selectedImageState.alt,
+      pitchSnapshot: selectedImageState.pitchSnapshot,
+      pitchConfig: selectedImageState.pitchConfigRaw,
+      playerSpot: selectedImageState.playerSpot,
+      playerSpotConfig: selectedImageState.playerSpotConfigRaw,
+    };
+    setSpotIntent("pairBesideSingle");
+    setEditingSpotConfig(null);
+    setSpotModalOpen(true);
+  };
+
   const handleMergeWithNextImage = () => {
-    if (!editor || !editor.isActive("image")) return;
-    const { doc, selection } = editor.state;
-    const rootIndex = selection.$from.index(0);
+    const resolved = resolveTrackedBlock("image");
+    if (!editor || !resolved) return;
+    const { doc } = editor.state;
+    const rootIndex = doc.resolve(resolved.from).index(0);
     const nextIndex = findNextMergeableImageRootIndex(doc, rootIndex);
     if (nextIndex === null) return;
 
@@ -1097,12 +1190,22 @@ export function RichEditorialEditor({
             pitchConfigA: firstNode.attrs.pitchConfig
               ? String(firstNode.attrs.pitchConfig)
               : null,
+            playerSpotA:
+              firstNode.attrs.playerSpot === "true" ? "true" : null,
+            playerSpotConfigA: firstNode.attrs.playerSpotConfig
+              ? String(firstNode.attrs.playerSpotConfig)
+              : null,
             srcB: String(secondNode.attrs.src ?? ""),
             altB: String(secondNode.attrs.alt ?? ""),
             pitchSnapshotB:
               secondNode.attrs.pitchSnapshot === "true" ? "true" : null,
             pitchConfigB: secondNode.attrs.pitchConfig
               ? String(secondNode.attrs.pitchConfig)
+              : null,
+            playerSpotB:
+              secondNode.attrs.playerSpot === "true" ? "true" : null,
+            playerSpotConfigB: secondNode.attrs.playerSpotConfig
+              ? String(secondNode.attrs.playerSpotConfig)
               : null,
           },
         }
@@ -1118,20 +1221,28 @@ export function RichEditorialEditor({
       altA?: string;
       pitchSnapshotA?: string | null;
       pitchConfigA?: string | null;
+      playerSpotA?: string | null;
+      playerSpotConfigA?: string | null;
       srcB?: string;
       altB?: string;
       pitchSnapshotB?: string | null;
       pitchConfigB?: string | null;
+      playerSpotB?: string | null;
+      playerSpotConfigB?: string | null;
     };
     let tr = editor.state.tr.setNodeMarkup(resolved.from, undefined, {
       srcA: attrs.srcB ?? "",
       altA: attrs.altB ?? "",
       pitchSnapshotA: attrs.pitchSnapshotB ?? null,
       pitchConfigA: attrs.pitchConfigB ?? null,
+      playerSpotA: attrs.playerSpotB ?? null,
+      playerSpotConfigA: attrs.playerSpotConfigB ?? null,
       srcB: attrs.srcA ?? "",
       altB: attrs.altA ?? "",
       pitchSnapshotB: attrs.pitchSnapshotA ?? null,
       pitchConfigB: attrs.pitchConfigA ?? null,
+      playerSpotB: attrs.playerSpotA ?? null,
+      playerSpotConfigB: attrs.playerSpotConfigA ?? null,
     });
     tr = tr.setSelection(NodeSelection.create(tr.doc, resolved.from));
     editor.view.dispatch(tr);
@@ -1153,6 +1264,8 @@ export function RichEditorialEditor({
             alt: selectedPairState.altA,
             pitchSnapshot: selectedPairState.pitchSnapshotA,
             pitchConfig: selectedPairState.pitchConfigRawA,
+            playerSpot: selectedPairState.playerSpotA,
+            playerSpotConfig: selectedPairState.playerSpotConfigRawA,
           },
         },
         {
@@ -1162,6 +1275,8 @@ export function RichEditorialEditor({
             alt: selectedPairState.altB,
             pitchSnapshot: selectedPairState.pitchSnapshotB,
             pitchConfig: selectedPairState.pitchConfigRawB,
+            playerSpot: selectedPairState.playerSpotB,
+            playerSpotConfig: selectedPairState.playerSpotConfigRawB,
           },
         },
       ])
@@ -1181,8 +1296,20 @@ export function RichEditorialEditor({
       let tr = editor.state.tr.setNodeMarkup(pos, undefined, {
         ...node.attrs,
         ...(side === "first"
-          ? { srcA: url, pitchSnapshotA: null, pitchConfigA: null }
-          : { srcB: url, pitchSnapshotB: null, pitchConfigB: null }),
+          ? {
+              srcA: url,
+              pitchSnapshotA: null,
+              pitchConfigA: null,
+              playerSpotA: null,
+              playerSpotConfigA: null,
+            }
+          : {
+              srcB: url,
+              pitchSnapshotB: null,
+              pitchConfigB: null,
+              playerSpotB: null,
+              playerSpotConfigB: null,
+            }),
       });
       tr = tr.setSelection(NodeSelection.create(tr.doc, pos));
       editor.view.dispatch(tr);
@@ -1429,6 +1556,237 @@ export function RichEditorialEditor({
     );
   };
 
+  const parseSpotConfigSafe = (
+    raw: string | null
+  ): PlayerSpotlightCardConfig | null => {
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as PlayerSpotlightCardConfig;
+    } catch {
+      return null;
+    }
+  };
+
+  const handleOpenNewSpotModal = () => {
+    pendingFirstSpotRef.current = null;
+    setSpotIntent("insertSingle");
+    setEditingSpotConfig(null);
+    setSpotModalOpen(true);
+  };
+
+  const handleOpenNewSpotPairModal = () => {
+    pendingFirstSpotRef.current = null;
+    setSpotIntent("newPairStep1");
+    setEditingSpotConfig(null);
+    setSpotModalOpen(true);
+  };
+
+  const handleEditSelectedSpot = () => {
+    if (!selectedImageState?.playerSpotConfigRaw) return;
+    editTargetRangeRef.current = captureCurrentSelectionRange();
+    setSpotIntent("editSingle");
+    setEditingSpotConfig(
+      parseSpotConfigSafe(selectedImageState.playerSpotConfigRaw)
+    );
+    setSpotModalOpen(true);
+  };
+
+  const handleEditPairSpotFirst = () => {
+    if (!selectedPairState?.playerSpotConfigRawA) return;
+    editTargetRangeRef.current = captureCurrentSelectionRange();
+    setSpotIntent("editPairFirst");
+    setEditingSpotConfig(
+      parseSpotConfigSafe(selectedPairState.playerSpotConfigRawA)
+    );
+    setSpotModalOpen(true);
+  };
+
+  const handleEditPairSpotSecond = () => {
+    if (!selectedPairState?.playerSpotConfigRawB) return;
+    editTargetRangeRef.current = captureCurrentSelectionRange();
+    setSpotIntent("editPairSecond");
+    setEditingSpotConfig(
+      parseSpotConfigSafe(selectedPairState.playerSpotConfigRawB)
+    );
+    setSpotModalOpen(true);
+  };
+
+  const handleSpotModalOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      if (
+        spotIntent === "newPairStep2" &&
+        pendingFirstSpotRef.current &&
+        editor
+      ) {
+        const first = pendingFirstSpotRef.current;
+        pendingFirstSpotRef.current = null;
+        insertBlockWithoutOverwriting(editor, {
+          type: "image",
+          attrs: {
+            src: first.url,
+            alt: first.alt,
+            width: first.width,
+            height: first.height,
+            size: "md",
+            align: "center",
+            playerSpot: "true",
+            playerSpotConfig: JSON.stringify(first.config),
+          },
+        });
+      }
+      pendingFirstSpotRef.current = null;
+      pairAnchorRangeRef.current = null;
+      editTargetRangeRef.current = null;
+    }
+    setSpotModalOpen(nextOpen);
+  };
+
+  const handleSpotInserted = (payload: GeneratedSpotPayload) => {
+    if (!editor) return;
+    const serializedConfig = JSON.stringify(payload.config);
+
+    if (spotIntent === "newPairStep1") {
+      pendingFirstSpotRef.current = payload;
+      setEditingSpotConfig(null);
+      setSpotIntent("newPairStep2");
+      return;
+    }
+
+    if (spotIntent === "newPairStep2" && pendingFirstSpotRef.current) {
+      const first = pendingFirstSpotRef.current;
+      pendingFirstSpotRef.current = null;
+      insertBlockWithoutOverwriting(editor, {
+        type: "imagePair",
+        attrs: {
+          srcA: first.url,
+          altA: first.alt,
+          playerSpotA: "true",
+          playerSpotConfigA: JSON.stringify(first.config),
+          srcB: payload.url,
+          altB: payload.alt,
+          playerSpotB: "true",
+          playerSpotConfigB: serializedConfig,
+        },
+      });
+      toastSuccess(
+        "player-spot-inserted",
+        dict.admin.playerSpotModal.insertedToast
+      );
+      return;
+    }
+
+    if (spotIntent === "pairBesideSingle" && pairAnchorRangeRef.current) {
+      const anchor = pairAnchorRangeRef.current;
+      pairAnchorRangeRef.current = null;
+      editor
+        .chain()
+        .focus()
+        .insertContentAt(
+          { from: anchor.from, to: anchor.to },
+          {
+            type: "imagePair",
+            attrs: {
+              srcA: anchor.src,
+              altA: anchor.alt,
+              pitchSnapshotA: anchor.pitchSnapshot,
+              pitchConfigA: anchor.pitchConfig,
+              playerSpotA: anchor.playerSpot,
+              playerSpotConfigA: anchor.playerSpotConfig,
+              srcB: payload.url,
+              altB: payload.alt,
+              playerSpotB: "true",
+              playerSpotConfigB: serializedConfig,
+            },
+          }
+        )
+        .run();
+      toastSuccess(
+        "player-spot-inserted",
+        dict.admin.playerSpotModal.insertedToast
+      );
+      return;
+    }
+
+    if (spotIntent === "editSingle") {
+      const targetRange = editTargetRangeRef.current;
+      editTargetRangeRef.current = null;
+      const pos = targetRange?.from ?? selectedNodePosRef.current;
+      if (pos !== null && pos !== undefined) {
+        const existingNode = editor.state.doc.nodeAt(pos);
+        if (existingNode && existingNode.type.name === "image") {
+          let tr = editor.state.tr.setNodeMarkup(pos, undefined, {
+            ...existingNode.attrs,
+            src: payload.url,
+            alt: payload.alt,
+            width: payload.width,
+            height: payload.height,
+            playerSpot: "true",
+            playerSpotConfig: serializedConfig,
+          });
+          tr = tr.setSelection(NodeSelection.create(tr.doc, pos));
+          editor.view.dispatch(tr);
+          toastSuccess(
+            "player-spot-inserted",
+            dict.admin.playerSpotModal.insertedToast
+          );
+          return;
+        }
+      }
+    }
+
+    if (spotIntent === "editPairFirst" || spotIntent === "editPairSecond") {
+      const targetRange = editTargetRangeRef.current;
+      editTargetRangeRef.current = null;
+      const pos = targetRange?.from ?? selectedNodePosRef.current;
+      if (pos !== null && pos !== undefined) {
+        const existingNode = editor.state.doc.nodeAt(pos);
+        if (existingNode && existingNode.type.name === "imagePair") {
+          let tr = editor.state.tr.setNodeMarkup(pos, undefined, {
+            ...existingNode.attrs,
+            ...(spotIntent === "editPairFirst"
+              ? {
+                  srcA: payload.url,
+                  altA: payload.alt,
+                  playerSpotA: "true",
+                  playerSpotConfigA: serializedConfig,
+                }
+              : {
+                  srcB: payload.url,
+                  altB: payload.alt,
+                  playerSpotB: "true",
+                  playerSpotConfigB: serializedConfig,
+                }),
+          });
+          tr = tr.setSelection(NodeSelection.create(tr.doc, pos));
+          editor.view.dispatch(tr);
+          toastSuccess(
+            "player-spot-inserted",
+            dict.admin.playerSpotModal.insertedToast
+          );
+          return;
+        }
+      }
+    }
+
+    insertBlockWithoutOverwriting(editor, {
+      type: "image",
+      attrs: {
+        src: payload.url,
+        alt: payload.alt,
+        width: payload.width,
+        height: payload.height,
+        size: "md",
+        align: "center",
+        playerSpot: "true",
+        playerSpotConfig: serializedConfig,
+      },
+    });
+    toastSuccess(
+      "player-spot-inserted",
+      dict.admin.playerSpotModal.insertedToast
+    );
+  };
+
   const ToolbarBtn = ({
     active,
     onClick,
@@ -1462,26 +1820,18 @@ export function RichEditorialEditor({
 
   const isBulletActive = Boolean(editor?.isActive("bulletList"));
   const isOrderedActive = Boolean(editor?.isActive("orderedList"));
-  const isArabicContent = contentDir === "rtl";
   const activePairStep: 1 | 2 | null =
     pitchIntent === "newPairStep1"
       ? 1
       : pitchIntent === "newPairStep2"
         ? 2
         : null;
-
-  const filteredPickerPlayers = useMemo(() => {
-    const q = playerPickerQuery.trim().toLowerCase();
-    if (!q) return players.slice(0, 40);
-    return players
-      .filter(
-        (p) =>
-          p.webName.toLowerCase().includes(q) ||
-          (p.webNameAr ?? "").toLowerCase().includes(q) ||
-          p.teamShort.toLowerCase().includes(q)
-      )
-      .slice(0, 40);
-  }, [players, playerPickerQuery]);
+  const activeSpotPairStep: 1 | 2 | null =
+    spotIntent === "newPairStep1"
+      ? 1
+      : spotIntent === "newPairStep2"
+        ? 2
+        : null;
 
   const handleToggleBulletList = () => {
     editor?.chain().focus().toggleBulletList().run();
@@ -1588,148 +1938,159 @@ export function RichEditorialEditor({
         }}
       />
 
-      {/* Structured 2-Row Editor Toolbar */}
+      {/* Zero-Scroll Stacked Editor Toolbar (100% of icons & labels visible on Mobile & Desktop) */}
       <div className="editor-toolbar-bar relative">
-        {/* Row 1: Grouped Text Formatting & Undo/Redo */}
-        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-200/80 px-2 py-1.5">
-          <div className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-200/85 bg-white p-0.5">
-            <ToolbarBtn
-              title={tb.bold}
-              active={editor?.isActive("bold")}
-              onClick={() => editor?.chain().focus().toggleBold().run()}
-            >
-              <Bold aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
+        {/* Text Formatting Rows (2 balanced rows on Mobile, 1 row on Desktop — ZERO horizontal scroll) */}
+        <div className="grid gap-1.5 border-b border-slate-200/80 px-2 py-2 md:flex md:flex-wrap md:items-center">
+          {/* Sub-Row 1 on Mobile: Text Style + Headings + Undo/Redo */}
+          <div className="flex items-center justify-between gap-1.5 md:contents">
+            <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200/85 bg-white p-0.5">
+              <ToolbarBtn
+                title={tb.bold}
+                active={editor?.isActive("bold")}
+                onClick={() => editor?.chain().focus().toggleBold().run()}
+              >
+                <Bold aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
 
-            <ToolbarBtn
-              title={tb.italic}
-              active={editor?.isActive("italic")}
-              onClick={() => editor?.chain().focus().toggleItalic().run()}
-            >
-              <Italic aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
+              <ToolbarBtn
+                title={tb.italic}
+                active={editor?.isActive("italic")}
+                onClick={() => editor?.chain().focus().toggleItalic().run()}
+              >
+                <Italic aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
 
-            <ToolbarBtn
-              title={tb.underline}
-              active={editor?.isActive("underline")}
-              onClick={() => editor?.chain().focus().toggleUnderline().run()}
-            >
-              <UnderlineIcon aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
+              <ToolbarBtn
+                title={tb.underline}
+                active={editor?.isActive("underline")}
+                onClick={() => editor?.chain().focus().toggleUnderline().run()}
+              >
+                <UnderlineIcon aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
 
-            <div aria-hidden="true" className="mx-0.5 h-4 w-px bg-slate-200" />
+              <div
+                aria-hidden="true"
+                className="mx-0.5 h-4 w-px bg-slate-200"
+              />
 
-            <ToolbarBtn
-              title={tb.h2}
-              active={editor?.isActive("heading", { level: 2 })}
-              onClick={() =>
-                editor?.chain().focus().toggleHeading({ level: 2 }).run()
-              }
-            >
-              <Heading2 aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
+              <ToolbarBtn
+                title={tb.h2}
+                active={editor?.isActive("heading", { level: 2 })}
+                onClick={() =>
+                  editor?.chain().focus().toggleHeading({ level: 2 }).run()
+                }
+              >
+                <Heading2 aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
 
-            <ToolbarBtn
-              title={tb.h3}
-              active={editor?.isActive("heading", { level: 3 })}
-              onClick={() =>
-                editor?.chain().focus().toggleHeading({ level: 3 }).run()
-              }
-            >
-              <Heading3 aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
+              <ToolbarBtn
+                title={tb.h3}
+                active={editor?.isActive("heading", { level: 3 })}
+                onClick={() =>
+                  editor?.chain().focus().toggleHeading({ level: 3 }).run()
+                }
+              >
+                <Heading3 aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
+            </div>
+
+            <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200/85 bg-white p-0.5 md:order-last md:ms-auto">
+              <ToolbarBtn
+                title={tb.undo}
+                disabled={!editor?.can().undo()}
+                onClick={() => editor?.chain().focus().undo().run()}
+              >
+                <Undo2 aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
+              <ToolbarBtn
+                title={tb.redo}
+                disabled={!editor?.can().redo()}
+                onClick={() => editor?.chain().focus().redo().run()}
+              >
+                <Redo2 aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
+            </div>
           </div>
 
-          <div className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-200/85 bg-white p-0.5">
-            <ToolbarBtn
-              title={tb.bulletList}
-              active={isBulletActive}
-              onClick={handleToggleBulletList}
-            >
-              <List aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
+          {/* Sub-Row 2 on Mobile: Lists & Quotes + Align & Link & Emoji */}
+          <div className="flex items-center justify-between gap-1.5 md:contents">
+            <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200/85 bg-white p-0.5">
+              <ToolbarBtn
+                title={tb.bulletList}
+                active={isBulletActive}
+                onClick={handleToggleBulletList}
+              >
+                <List aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
 
-            <ToolbarBtn
-              title={tb.orderedList}
-              active={isOrderedActive}
-              onClick={handleToggleOrderedList}
-            >
-              <ListOrdered aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
+              <ToolbarBtn
+                title={tb.orderedList}
+                active={isOrderedActive}
+                onClick={handleToggleOrderedList}
+              >
+                <ListOrdered aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
 
-            <ToolbarBtn
-              title={tb.quote}
-              active={editor?.isActive("blockquote")}
-              onClick={() => editor?.chain().focus().toggleBlockquote().run()}
-            >
-              <Quote aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
+              <ToolbarBtn
+                title={tb.quote}
+                active={editor?.isActive("blockquote")}
+                onClick={() => editor?.chain().focus().toggleBlockquote().run()}
+              >
+                <Quote aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
 
-            <ToolbarBtn
-              title={tb.divider}
-              onClick={() => editor?.chain().focus().setHorizontalRule().run()}
-            >
-              <Minus aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
-          </div>
+              <ToolbarBtn
+                title={tb.divider}
+                onClick={() => editor?.chain().focus().setHorizontalRule().run()}
+              >
+                <Minus aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
+            </div>
 
-          <div className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-200/85 bg-white p-0.5">
-            <ToolbarBtn
-              title={tb.alignStart}
-              active={editor?.isActive({ textAlign: "start" })}
-              onClick={() => editor?.chain().focus().setTextAlign("start").run()}
-            >
-              <AlignLeft aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
+            <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200/85 bg-white p-0.5">
+              <ToolbarBtn
+                title={tb.alignStart}
+                active={editor?.isActive({ textAlign: "start" })}
+                onClick={() =>
+                  editor?.chain().focus().setTextAlign("start").run()
+                }
+              >
+                <AlignLeft aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
 
-            <ToolbarBtn
-              title={tb.alignCenter}
-              active={editor?.isActive({ textAlign: "center" })}
-              onClick={() =>
-                editor?.chain().focus().setTextAlign("center").run()
-              }
-            >
-              <AlignCenter aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
+              <ToolbarBtn
+                title={tb.alignCenter}
+                active={editor?.isActive({ textAlign: "center" })}
+                onClick={() =>
+                  editor?.chain().focus().setTextAlign("center").run()
+                }
+              >
+                <AlignCenter aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
 
-            <ToolbarBtn
-              title={tb.link}
-              active={editor?.isActive("link")}
-              onClick={handleSetLink}
-            >
-              <Link2 aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
+              <ToolbarBtn
+                title={tb.link}
+                active={editor?.isActive("link")}
+                onClick={handleSetLink}
+              >
+                <Link2 aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
 
-            <ToolbarBtn
-              title={tb.emoji}
-              active={emojiOpen}
-              onClick={() => setEmojiOpen((prev) => !prev)}
-            >
-              <SmilePlus aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
-          </div>
-
-          <div className="ms-auto inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-200/85 bg-white p-0.5">
-            <ToolbarBtn
-              title={tb.undo}
-              disabled={!editor?.can().undo()}
-              onClick={() => editor?.chain().focus().undo().run()}
-            >
-              <Undo2 aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
-            <ToolbarBtn
-              title={tb.redo}
-              disabled={!editor?.can().redo()}
-              onClick={() => editor?.chain().focus().redo().run()}
-            >
-              <Redo2 aria-hidden="true" className="size-4" />
-            </ToolbarBtn>
+              <ToolbarBtn
+                title={tb.emoji}
+                active={emojiOpen}
+                onClick={() => setEmojiOpen((prev) => !prev)}
+              >
+                <SmilePlus aria-hidden="true" className="size-4" />
+              </ToolbarBtn>
+            </div>
           </div>
         </div>
 
-        {/* Floating Emoji Tray (outside overflow-x-auto so never clipped) */}
+        {/* Floating Emoji Tray */}
         {emojiOpen ? (
-          <div className="absolute start-2 top-11 z-30 w-64 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xl">
+          <div className="absolute end-2 top-20 z-30 w-64 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xl md:start-2 md:end-auto md:top-12">
             <div className="grid grid-cols-8 gap-1">
               {QUICK_FPL_EMOJIS.map((em) => (
                 <button
@@ -1746,73 +2107,82 @@ export function RichEditorialEditor({
           </div>
         ) : null}
 
-        {/* Row 2: Symmetrical Media & FPL Blocks Grid on Mobile, Single Bar on Desktop */}
-        <div className="grid grid-cols-2 gap-1.5 p-2 sm:flex sm:flex-wrap sm:items-center">
-          {/* Pitch Builder Actions */}
+        {/* Media & FPL Blocks: Spacious 2-Column Grid on Mobile (Zero Truncated Text!), Single Bar on Desktop */}
+        <div className="grid grid-cols-2 gap-1.5 p-2 lg:flex lg:flex-wrap lg:items-center">
+          {/* 1. Single & Pair FPL Pitch */}
           <button
             type="button"
             onClick={handleOpenNewPitchModal}
-            className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-navy px-2.5 text-xs font-extrabold text-pitch shadow-xs transition-colors hover:bg-navy-light"
+            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-navy px-3 text-xs font-extrabold text-pitch shadow-xs transition-colors hover:bg-navy-light"
           >
             <LayoutGrid aria-hidden="true" className="size-3.5 shrink-0" />
-            <span className="truncate">{tb.insertPitch}</span>
+            <span>{tb.insertPitch}</span>
           </button>
 
           <button
             type="button"
             onClick={handleOpenNewPitchPairModal}
-            className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-pitch-strong/35 bg-pitch-soft px-2.5 text-xs font-extrabold text-pitch-strong transition-colors hover:bg-pitch/20"
+            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-pitch-strong/35 bg-pitch-soft px-3 text-xs font-extrabold text-pitch-strong transition-colors hover:bg-pitch/20"
           >
             <Columns2 aria-hidden="true" className="size-3.5 shrink-0" />
-            <span className="truncate">{tb.insertPitchPair}</span>
+            <span>{tb.insertPitchPair}</span>
           </button>
 
-          {/* Image, Image Pair & Inline FPL Player Card */}
-          <div className="col-span-2 grid grid-cols-3 gap-1.5 sm:contents">
-            <button
-              type="button"
-              disabled={isUploading}
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2 text-chip-gw font-extrabold text-navy transition-colors hover:bg-slate-100 disabled:opacity-50 sm:px-2.5 sm:text-xs"
-            >
-              {isUploading ? (
-                <Spinner className="size-3.5 shrink-0" />
-              ) : (
-                <ImagePlus
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-action"
-                />
-              )}
-              <span className="truncate">
-                {isUploading ? copy.uploadingImage : tb.insertImage}
-              </span>
-            </button>
+          {/* 2. Single & Pair DoctorFPL Spotlight Player Cards */}
+          <button
+            type="button"
+            onClick={handleOpenNewSpotModal}
+            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-action/35 bg-sky-soft/75 px-3 text-xs font-extrabold text-action transition-colors hover:bg-sky-soft"
+          >
+            <UserPlus aria-hidden="true" className="size-3.5 shrink-0" />
+            <span>{tb.insertPlayerCard}</span>
+          </button>
 
-            <button
-              type="button"
-              disabled={isUploading}
-              onClick={() => {
-                pendingFirstPairUrlRef.current = null;
-                pairInputRef.current?.click();
-              }}
-              className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2 text-chip-gw font-extrabold text-navy transition-colors hover:bg-slate-100 disabled:opacity-50 sm:px-2.5 sm:text-xs"
-            >
-              <Columns2
+          <button
+            type="button"
+            onClick={handleOpenNewSpotPairModal}
+            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-action/30 bg-white px-3 text-xs font-extrabold text-navy transition-colors hover:bg-sky-soft/45"
+          >
+            <Users
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-action"
+            />
+            <span>{tb.insertPlayerPair}</span>
+          </button>
+
+          {/* 3. Single & Pair Photos */}
+          <button
+            type="button"
+            disabled={isUploading}
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-navy transition-colors hover:bg-slate-100 disabled:opacity-50"
+          >
+            {isUploading ? (
+              <Spinner className="size-3.5 shrink-0" />
+            ) : (
+              <ImagePlus
                 aria-hidden="true"
-                className="size-3.5 shrink-0 text-pitch-strong"
+                className="size-3.5 shrink-0 text-action"
               />
-              <span className="truncate">{tb.insertImagePair}</span>
-            </button>
+            )}
+            <span>{isUploading ? copy.uploadingImage : tb.insertImage}</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => setPlayerPickerOpen(true)}
-              className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-action/30 bg-sky-soft/65 px-2 text-chip-gw font-extrabold text-action transition-colors hover:bg-sky-soft sm:px-2.5 sm:text-xs"
-            >
-              <UserPlus aria-hidden="true" className="size-3.5 shrink-0" />
-              <span className="truncate">{tb.insertPlayerCard}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={isUploading}
+            onClick={() => {
+              pendingFirstPairUrlRef.current = null;
+              pairInputRef.current?.click();
+            }}
+            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-navy transition-colors hover:bg-slate-100 disabled:opacity-50"
+          >
+            <Columns2
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-pitch-strong"
+            />
+            <span>{tb.insertImagePair}</span>
+          </button>
         </div>
       </div>
 
@@ -1903,6 +2273,26 @@ export function RichEditorialEditor({
             </button>
           ) : null}
 
+          {selectedImageState.playerSpotConfigRaw ? (
+            <button
+              type="button"
+              onClick={handleEditSelectedSpot}
+              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-action/35 bg-white px-2.5 text-micro font-extrabold text-action"
+            >
+              <Pencil aria-hidden="true" className="size-3" />
+              <span>{tb.editSelectedPlayerSpot}</span>
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={handleTriggerAddSpotBeside}
+            className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-action/30 bg-white px-2.5 text-micro font-extrabold text-action hover:bg-sky-soft"
+          >
+            <UserPlus aria-hidden="true" className="size-3" />
+            <span>{tb.addPlayerSpotBeside}</span>
+          </button>
+
           <button
             type="button"
             onClick={handleTriggerAddPitchBeside}
@@ -1991,6 +2381,28 @@ export function RichEditorialEditor({
             >
               <Pencil aria-hidden="true" className="size-3" />
               <span>{tb.editSecondPitch}</span>
+            </button>
+          ) : null}
+
+          {selectedPairState.playerSpotConfigRawA ? (
+            <button
+              type="button"
+              onClick={handleEditPairSpotFirst}
+              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-action/35 bg-white px-2.5 text-micro font-extrabold text-action"
+            >
+              <Pencil aria-hidden="true" className="size-3" />
+              <span>{tb.editFirstPlayerSpot}</span>
+            </button>
+          ) : null}
+
+          {selectedPairState.playerSpotConfigRawB ? (
+            <button
+              type="button"
+              onClick={handleEditPairSpotSecond}
+              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-action/35 bg-white px-2.5 text-micro font-extrabold text-action"
+            >
+              <Pencil aria-hidden="true" className="size-3" />
+              <span>{tb.editSecondPlayerSpot}</span>
             </button>
           ) : null}
 
@@ -2087,92 +2499,16 @@ export function RichEditorialEditor({
         <EditorContent editor={editor} />
       </div>
 
-      {/* Inline FPL Player Card Picker Dialog */}
-      <Dialog open={playerPickerOpen} onOpenChange={setPlayerPickerOpen}>
-        <DialogContent className="grid-cols-1 max-h-[85dvh] gap-3 overflow-hidden p-4 sm:max-w-md">
-          <DialogHeader className="pe-6 text-start">
-            <DialogTitle className="font-heading text-base font-extrabold text-navy">
-              {tb.playerPickerTitle}
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              value={playerPickerQuery}
-              onChange={(e) => setPlayerPickerQuery(e.target.value)}
-              placeholder={tb.playerPickerSearch}
-              className="ps-9"
-            />
-          </div>
-
-          <div className="max-h-80 space-y-1.5 overflow-y-auto pe-1">
-            {filteredPickerPlayers.map((p) => {
-              const displayName =
-                isArabicContent && p.webNameAr ? p.webNameAr : p.webName;
-              const priceMeta = format(dict.news.playerPriceMeta, {
-                team: p.teamShort,
-                pos: p.positionShort,
-                price: (p.nowCost / 10).toFixed(1),
-              });
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => handleInsertPlayerCard(p.id)}
-                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-start transition-colors hover:border-action hover:bg-sky-soft/40"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <PlayerImage
-                      code={p.code}
-                      alt=""
-                      size={40}
-                      className="size-9 shrink-0 rounded-lg bg-slate-100 object-cover"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <TeamBadge
-                          code={p.teamCode}
-                          shortName={p.teamShort}
-                          className="size-4 shrink-0"
-                        />
-                        <p className="truncate text-xs font-extrabold text-navy sm:text-sm">
-                          {displayName}
-                        </p>
-                      </div>
-                      <p
-                        dir="ltr"
-                        className="mt-0.5 text-micro font-semibold text-muted-foreground"
-                      >
-                        {priceMeta}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {p.nextOpponentLabel ? (
-                      <span
-                        dir="ltr"
-                        className="rounded-md bg-slate-100 px-1.5 py-0.5 text-micro font-bold text-slate-700"
-                      >
-                        {p.nextOpponentLabel}
-                      </span>
-                    ) : null}
-                    <span
-                      dir="ltr"
-                      className="rounded-md bg-navy/8 px-1.5 py-0.5 text-chip-gw font-extrabold tabular-nums text-navy"
-                    >
-                      {p.totalPoints}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* DoctorFPL Spotlight Player Card Builder Modal */}
+      <PlayerSpotlightModal
+        open={spotModalOpen}
+        onOpenChange={handleSpotModalOpenChange}
+        locale={locale}
+        players={players}
+        initialConfig={editingSpotConfig}
+        pairStep={activeSpotPairStep}
+        onInsert={handleSpotInserted}
+      />
 
       {/* Static DoctorFPL Pitch Builder Modal */}
       <StaticPitchImageModal

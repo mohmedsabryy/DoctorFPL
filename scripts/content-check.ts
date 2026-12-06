@@ -209,8 +209,18 @@ async function main() {
   );
   assert.equal(clubs.length, 20, "Premier League clubs list should contain 20 clubs");
   assert(
-    bootstrap.players.length > 400,
-    "admin editor bootstrap should load active PL player pool"
+    bootstrap.players.length > 400 &&
+      Array.isArray(bootstrap.players[0]?.nextThreeFixtures) &&
+      typeof bootstrap.players[0]?.epNext === "number",
+    "admin editor bootstrap should load active PL player pool with Next 3 fixtures & xPts"
+  );
+
+  const spotHtml = `<img src="/api/media/players/spot.webp" data-size="md" data-align="center" data-player-spot="true" data-player-spot-config='{"version":1,"playerId":328,"lens":"own_fixture","badge":"captain"}' />`;
+  const cleanSpot = sanitizeEditorialHtml(spotHtml);
+  assert(
+    cleanSpot?.includes('data-player-spot="true"') &&
+      cleanSpot.includes("data-player-spot-config="),
+    "Spotlight player card attributes must survive sanitization"
   );
 
   console.log(

@@ -69,6 +69,8 @@ export function sanitizeEditorialHtml(
         "data-align",
         "data-pitch-snapshot",
         "data-pitch-config",
+        "data-player-spot",
+        "data-player-spot-config",
       ],
       figure: ["data-pitch-figure", "class"],
       figcaption: ["class"],
@@ -145,6 +147,16 @@ export function sanitizeEditorialHtml(
           attribs["data-pitch-config"].length <= 12000
         ) {
           nextAttribs["data-pitch-config"] = attribs["data-pitch-config"];
+        }
+        if (attribs["data-player-spot"] === "true") {
+          nextAttribs["data-player-spot"] = "true";
+        }
+        if (
+          attribs["data-player-spot-config"] &&
+          attribs["data-player-spot-config"].length <= 4000
+        ) {
+          nextAttribs["data-player-spot-config"] =
+            attribs["data-player-spot-config"];
         }
         return { tagName, attribs: nextAttribs };
       },

@@ -13,7 +13,6 @@ import {
   Sparkles,
   Trophy,
   Users,
-  Zap,
 } from "lucide-react";
 import {
   DoctorFplLogoMark,
@@ -52,7 +51,6 @@ export function AdminTopBar({
   const copy = dict.admin;
 
   const postsHref = localePath("ar", "/admin");
-  const quickPostsHref = localePath("ar", "/admin/quick-posts");
   const newPostHref = localePath("ar", "/admin/posts/new");
   const staffHref = localePath("ar", "/admin/staff");
   const liveSiteHref = localePath("ar", "/news");
@@ -60,7 +58,6 @@ export function AdminTopBar({
   const isPostsActive =
     pathname === postsHref ||
     (pathname.startsWith(`${postsHref}/posts/`) && pathname !== newPostHref);
-  const isQuickPostsActive = pathname.startsWith(quickPostsHref);
   const isNewPostActive = pathname === newPostHref;
   const isStaffActive = pathname === staffHref;
   const isAdminRole = actor.role === "ADMIN";
@@ -73,140 +70,135 @@ export function AdminTopBar({
     { label: copy.navLineupsSoon, icon: Users },
   ];
 
-  const renderSidebarBody = (onNavigate?: () => void) => (
-    <div className="flex h-full flex-col justify-between p-4 text-white">
-      <div className="space-y-6">
-        {/* Brand Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-4">
-          <Link
-            href={postsHref}
-            onClick={onNavigate}
-            className="inline-flex items-center gap-2.5 text-white focus-visible:outline-none"
-          >
-            <DoctorFplLogoMark tone="light" className="size-8 shrink-0" />
-            <DoctorFplWordmark tone="light" size="sm" />
-          </Link>
-          <span className="rounded-full border border-pitch/35 bg-pitch/15 px-2 py-0.5 text-micro font-extrabold text-pitch">
-            {copy.brandBadge}
-          </span>
-        </div>
-
-        {/* Primary CTA: Write New Post */}
-        <Link
-          href={newPostHref}
-          onClick={onNavigate}
-          className={cn(
-            "flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-extrabold transition-all",
-            isNewPostActive
-              ? "bg-pitch text-navy-deep shadow-sm"
-              : "bg-pitch text-navy-deep hover:bg-pitch-hover active:scale-98"
-          )}
-        >
-          <FilePlus2 aria-hidden="true" className="size-4.5" />
-          <span>{copy.navNewPost}</span>
-        </Link>
-
-        {/* Content Sections */}
-        <div className="space-y-1.5">
-          <p className="px-2.5 text-micro font-extrabold text-white/50">
-            {copy.sidebarSectionsLabel}
-          </p>
-
-          <Link
-            href={quickPostsHref}
-            onClick={onNavigate}
-            aria-current={isQuickPostsActive ? "page" : undefined}
+  const renderSidebarBody = (onNavigate?: () => void) => {
+    const isMobileModal = Boolean(onNavigate);
+    return (
+      <div className="flex h-full flex-col justify-between p-4 text-white">
+        <div className="space-y-6">
+          {/* Brand Header (pe-10 on mobile so Dialog close X sits cleanly in its own corner) */}
+          <div
             className={cn(
-              "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
-              isQuickPostsActive
-                ? "bg-white/14 text-pitch"
-                : "text-white/80 hover:bg-white/8 hover:text-white"
+              "flex items-center justify-between gap-2 border-b border-white/10 pb-4",
+              isMobileModal && "pe-10"
             )}
           >
-            <Zap aria-hidden="true" className="size-4 shrink-0 text-pitch" />
-            <span>{copy.navQuickPosts}</span>
-          </Link>
-
-          <Link
-            href={postsHref}
-            onClick={onNavigate}
-            aria-current={isPostsActive ? "page" : undefined}
-            className={cn(
-              "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
-              isPostsActive
-                ? "bg-white/14 text-pitch"
-                : "text-white/80 hover:bg-white/8 hover:text-white"
-            )}
-          >
-            <Newspaper aria-hidden="true" className="size-4 shrink-0" />
-            <span>{copy.navPosts}</span>
-          </Link>
-
-          {upcomingSections.map((sec) => {
-            const Icon = sec.icon;
-            return (
-              <div
-                key={sec.label}
-                className="flex h-10 items-center justify-between gap-2 rounded-xl px-3 text-sm font-semibold text-white/40"
-              >
-                <span className="inline-flex items-center gap-2.5">
-                  <Icon aria-hidden="true" className="size-4 shrink-0" />
-                  <span>{sec.label}</span>
-                </span>
-                <span className="rounded-md bg-white/8 px-1.5 py-0.5 text-micro font-bold text-white/55">
-                  {copy.navSoonBadge}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Management Section */}
-        {isAdminRole ? (
-          <div className="space-y-1.5 border-t border-white/10 pt-4">
-            <p className="px-2.5 text-micro font-extrabold text-white/50">
-              {copy.sidebarSettingsLabel}
-            </p>
             <Link
-              href={staffHref}
+              href={postsHref}
               onClick={onNavigate}
-              aria-current={isStaffActive ? "page" : undefined}
+              className="inline-flex items-center gap-2.5 text-white focus-visible:outline-none"
+            >
+              <DoctorFplLogoMark tone="light" className="size-8 shrink-0" />
+              <DoctorFplWordmark tone="light" size="sm" />
+            </Link>
+            {!isMobileModal ? (
+              <span className="rounded-full border border-pitch/35 bg-pitch/15 px-2 py-0.5 text-micro font-extrabold text-pitch">
+                {copy.brandBadge}
+              </span>
+            ) : null}
+          </div>
+
+          {/* Primary CTA: Write New Post */}
+          <Link
+            href={newPostHref}
+            onClick={onNavigate}
+            className={cn(
+              "flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-extrabold transition-all",
+              isNewPostActive
+                ? "bg-pitch text-navy-deep shadow-sm"
+                : "bg-pitch text-navy-deep hover:bg-pitch-hover active:scale-98"
+            )}
+          >
+            <FilePlus2 aria-hidden="true" className="size-4.5" />
+            <span>{copy.navNewPost}</span>
+          </Link>
+
+          {/* Content Sections */}
+          <div className="space-y-1.5">
+            <p className="px-2.5 text-micro font-extrabold text-white/50">
+              {copy.sidebarSectionsLabel}
+            </p>
+
+            <Link
+              href={postsHref}
+              onClick={onNavigate}
+              aria-current={isPostsActive ? "page" : undefined}
               className={cn(
                 "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
-                isStaffActive
+                isPostsActive
                   ? "bg-white/14 text-pitch"
                   : "text-white/80 hover:bg-white/8 hover:text-white"
               )}
             >
-              <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
-              <span>{copy.navStaff}</span>
+              <Newspaper aria-hidden="true" className="size-4 shrink-0" />
+              <span>{copy.navPosts}</span>
             </Link>
-          </div>
-        ) : null}
-      </div>
 
-      {/* Bottom Staff Card + Live Site Link */}
-      <div className="space-y-2.5 border-t border-white/10 pt-4">
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-white/6 px-3 py-2">
-          <span className="truncate text-xs font-bold text-white">
-            {actor.name}
-          </span>
-          <span className="shrink-0 rounded-md bg-pitch/15 px-2 py-0.5 text-micro font-extrabold text-pitch">
-            {actorRoleLabel}
-          </span>
+            {upcomingSections.map((sec) => {
+              const Icon = sec.icon;
+              return (
+                <div
+                  key={sec.label}
+                  className="flex h-10 items-center justify-between gap-2 rounded-xl px-3 text-sm font-semibold text-white/40"
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <Icon aria-hidden="true" className="size-4 shrink-0" />
+                    <span>{sec.label}</span>
+                  </span>
+                  <span className="rounded-md bg-white/8 px-1.5 py-0.5 text-micro font-bold text-white/55">
+                    {copy.navSoonBadge}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Management Section */}
+          {isAdminRole ? (
+            <div className="space-y-1.5 border-t border-white/10 pt-4">
+              <p className="px-2.5 text-micro font-extrabold text-white/50">
+                {copy.sidebarSettingsLabel}
+              </p>
+              <Link
+                href={staffHref}
+                onClick={onNavigate}
+                aria-current={isStaffActive ? "page" : undefined}
+                className={cn(
+                  "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
+                  isStaffActive
+                    ? "bg-white/14 text-pitch"
+                    : "text-white/80 hover:bg-white/8 hover:text-white"
+                )}
+              >
+                <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
+                <span>{copy.navStaff}</span>
+              </Link>
+            </div>
+          ) : null}
         </div>
 
-        <Link
-          href={liveSiteHref}
-          onClick={onNavigate}
-          className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/6 text-xs font-extrabold text-white transition-colors hover:bg-white/12"
-        >
-          <span>{copy.viewLiveSite}</span>
-          <ExternalLink aria-hidden="true" className="size-3.5 text-pitch" />
-        </Link>
+        {/* Bottom Staff Card + Live Site Link */}
+        <div className="space-y-2.5 border-t border-white/10 pt-4">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-white/6 px-3 py-2">
+            <span className="truncate text-xs font-bold text-white">
+              {actor.name}
+            </span>
+            <span className="shrink-0 rounded-md bg-pitch/15 px-2 py-0.5 text-micro font-extrabold text-pitch">
+              {actorRoleLabel}
+            </span>
+          </div>
+
+          <Link
+            href={liveSiteHref}
+            onClick={onNavigate}
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/6 text-xs font-extrabold text-white transition-colors hover:bg-white/12"
+          >
+            <span>{copy.viewLiveSite}</span>
+            <ExternalLink aria-hidden="true" className="size-3.5 text-pitch" />
+          </Link>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div dir="rtl" className="flex min-h-dvh flex-col bg-canvas lg:flex-row">
