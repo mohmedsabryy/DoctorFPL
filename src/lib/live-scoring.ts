@@ -1,5 +1,8 @@
 import type { FplAutoSub, FplManagerPicks } from "./fpl-api";
-import { computeProvisionalBonus } from "./fpl-bonus";
+import {
+  computeProvisionalBonus,
+  defconThresholdForPosition,
+} from "./fpl-bonus";
 import {
   applySubstitution,
   checkSubstitution,
@@ -47,6 +50,9 @@ export type LivePlayerRuntime = {
   confirmedBonus: number;
   livePoints: number;
   bps: number;
+  bpsGapToBonus: number | null;
+  bpsCushion: number | null;
+  defconTarget: number | null;
   goals: number;
   assists: number;
   cleanSheet: boolean;
@@ -80,6 +86,11 @@ export type LiveSquadSlot = {
   multipliedPoints: number;
   provisionalBonus: number;
   confirmedBonus: number;
+  bps: number;
+  bpsGapToBonus: number | null;
+  bpsCushion: number | null;
+  defconTarget: number | null;
+  cleanSheet: boolean;
   minutes: number;
   allFixturesFinished: boolean;
   hasInPlayFixture: boolean;
@@ -148,6 +159,60 @@ export type SpotlightImpactCard = {
   userMultiplier: number;
   eoPercent: number;
   netImpactPoints: number;
+};
+
+export type EdgeRadarKind =
+  | "defcon_imminent"
+  | "saves_imminent"
+  | "bps_chasing"
+  | "bps_fragile"
+  | "mins_60_imminent"
+  | "defcon_earned"
+  | "defcon_narrow_miss"
+  | "bonus_earned"
+  | "bps_narrow_miss"
+  | "saves_earned";
+
+export type EdgeRadarItem = {
+  id: string;
+  kind: EdgeRadarKind;
+  isLiveUrgent: boolean;
+  tone: "positive" | "imminent" | "missed";
+  player: LivePlayerMeta;
+  multiplier: number;
+  currentValue: number;
+  targetValue: number;
+  gapValue: number;
+  bonusPoints: number;
+  progressPercent: number;
+};
+
+export type MatchStakePlayerChip = {
+  player: LivePlayerMeta;
+  multiplier: number;
+  eoPercent: number;
+  livePoints: number;
+  netSwing: number;
+};
+
+export type MatchdayStakeCard = {
+  fixtureId: number;
+  homeTeamId: number;
+  homeShort: string;
+  homeCode: number;
+  awayTeamId: number;
+  awayShort: string;
+  awayCode: number;
+  homeScore: number | null;
+  awayScore: number | null;
+  started: boolean;
+  finished: boolean;
+  kickoffTime: string | null;
+  netMatchSwing: number;
+  homeCsSwing: number;
+  awayCsSwing: number;
+  ownedActive: MatchStakePlayerChip[];
+  rivalThreats: MatchStakePlayerChip[];
 };
 
 export type EoPlayerImpactRow = {
@@ -252,6 +317,8 @@ export function buildLivePlayerMap(
   }
 
   const provisionalBonusByPlayer = new Map<number, number>();
+  const bpsGapByPlayer = new Map<number, number>();
+  const bpsCushionByPlayer = new Map<number, number>();
 
   for (const fix of fixtures) {
     const isStarted = Boolean(fix.started) || fix.finished;
@@ -268,6 +335,7 @@ export function buildLivePlayerMap(
       playerId: number;
       minutes: number;
       bps: number;
+      confirmedBonus: number;
     }> = [];
 
     for (const p of participants) {
@@ -285,17 +353,58 @@ export function buildLivePlayerMap(
         hasConfirmedFixtureBonus = true;
       }
       if (mins > 0) {
-        bpsCandidates.push({ playerId: p.id, minutes: mins, bps });
+        bpsCandidates.push({ playerId: p.id, minutes: mins, bps, confirmedBonus });
       }
     }
 
-    if (!hasConfirmedFixtureBonus && bpsCandidates.length > 0) {
-      const provisionalMap = computeProvisionalBonus(bpsCandidates);
+    const provisionalMap = !hasConfirmedFixtureBonus
+      ? computeProvisionalBonus(bpsCandidates)
+      : new Map<number, 1 | 2 | 3>();
+
+    if (!hasConfirmedFixtureBonus) {
       for (const [playerId, bonusPts] of provisionalMap.entries()) {
         provisionalBonusByPlayer.set(
           playerId,
           (provisionalBonusByPlayer.get(playerId) ?? 0) + bonusPts
         );
+      }
+    }
+
+    // Compute exact BPS cutoff (`minWinnerBps`) & first-outside (`maxNonWinnerBps`)
+    if (bpsCandidates.length > 0) {
+      let minWinnerBps = Number.POSITIVE_INFINITY;
+      let maxNonWinnerBps = 0;
+
+      for (const cand of bpsCandidates) {
+        const won = hasConfirmedFixtureBonus
+          ? cand.confirmedBonus > 0
+          : provisionalMap.has(cand.playerId);
+        if (won) {
+          if (cand.bps < minWinnerBps) minWinnerBps = cand.bps;
+        } else if (cand.bps > maxNonWinnerBps) {
+          maxNonWinnerBps = cand.bps;
+        }
+      }
+
+      if (Number.isFinite(minWinnerBps)) {
+        for (const cand of bpsCandidates) {
+          const won = hasConfirmedFixtureBonus
+            ? cand.confirmedBonus > 0
+            : provisionalMap.has(cand.playerId);
+          if (won) {
+            const cushion = Math.max(0, cand.bps - maxNonWinnerBps);
+            const prev = bpsCushionByPlayer.get(cand.playerId);
+            if (prev === undefined || cushion < prev) {
+              bpsCushionByPlayer.set(cand.playerId, cushion);
+            }
+          } else {
+            const gap = Math.max(1, minWinnerBps - cand.bps);
+            const prev = bpsGapByPlayer.get(cand.playerId);
+            if (prev === undefined || gap < prev) {
+              bpsGapByPlayer.set(cand.playerId, gap);
+            }
+          }
+        }
       }
     }
   }
@@ -366,6 +475,9 @@ export function buildLivePlayerMap(
       confirmedBonus,
       livePoints,
       bps,
+      bpsGapToBonus: bpsGapByPlayer.get(player.id) ?? null,
+      bpsCushion: bpsCushionByPlayer.get(player.id) ?? null,
+      defconTarget: defconThresholdForPosition(player.positionShort),
       goals,
       assists,
       cleanSheet,
@@ -586,6 +698,11 @@ export function evaluateSquadLive(
       multipliedPoints,
       provisionalBonus: rt?.provisionalBonus ?? 0,
       confirmedBonus: rt?.confirmedBonus ?? 0,
+      bps: rt?.bps ?? 0,
+      bpsGapToBonus: rt?.bpsGapToBonus ?? null,
+      bpsCushion: rt?.bpsCushion ?? null,
+      defconTarget: rt?.defconTarget ?? null,
+      cleanSheet: rt?.cleanSheet ?? false,
       minutes: rt?.minutes ?? 0,
       allFixturesFinished: rt?.allFixturesFinished ?? false,
       hasInPlayFixture: rt?.hasInPlayFixture ?? false,
@@ -934,4 +1051,326 @@ export function compareViewerWithRival(
     rivalDifferentials,
     sharedActiveCount,
   };
+}
+
+/**
+ * Builds DoctorFPL's proprietary "Edge-of-Points Radar" (`One-Action Away`),
+ * surfacing live threshold alerts (`9/10 DEFCON`, `2/3 Saves`, `2 BPS off bonus`,
+ * `56/60 mins`) during live play AND exact earned/narrowly-missed outcomes post-match.
+ */
+export function buildSquadEdgeRadar(squad: EvaluatedSquadLive): EdgeRadarItem[] {
+  const items: EdgeRadarItem[] = [];
+  const activeSlots = [...squad.pitchStarters, ...squad.benchSlots].filter(
+    (s) => s.isActiveScoring && s.player !== null
+  );
+
+  for (const slot of activeSlots) {
+    const p = slot.player!;
+    const mult = slot.effectiveMultiplier;
+
+    // 1. Live 60-minute appearance + CS lock countdown
+    if (slot.hasInPlayFixture && slot.minutes >= 45 && slot.minutes < 60) {
+      items.push({
+        id: `m60-${p.id}`,
+        kind: "mins_60_imminent",
+        isLiveUrgent: true,
+        tone: "imminent",
+        player: p,
+        multiplier: mult,
+        currentValue: slot.minutes,
+        targetValue: 60,
+        gapValue: 60 - slot.minutes,
+        bonusPoints: p.positionId <= 2 ? 5 : p.positionId === 3 ? 2 : 1,
+        progressPercent: Math.round((slot.minutes / 60) * 100),
+      });
+    }
+
+    // 2. DEFCON progress (`10` DEF / `12` MID-FWD)
+    if (slot.defconTarget !== null && slot.defcon > 0) {
+      const target = slot.defconTarget;
+      const gap = target - slot.defcon;
+      if (gap <= 0) {
+        items.push({
+          id: `defcon-won-${p.id}`,
+          kind: "defcon_earned",
+          isLiveUrgent: slot.hasInPlayFixture,
+          tone: "positive",
+          player: p,
+          multiplier: mult,
+          currentValue: slot.defcon,
+          targetValue: target,
+          gapValue: 0,
+          bonusPoints: 2 * mult,
+          progressPercent: 100,
+        });
+      } else if (slot.hasInPlayFixture && gap <= 3) {
+        items.push({
+          id: `defcon-near-${p.id}`,
+          kind: "defcon_imminent",
+          isLiveUrgent: true,
+          tone: "imminent",
+          player: p,
+          multiplier: mult,
+          currentValue: slot.defcon,
+          targetValue: target,
+          gapValue: gap,
+          bonusPoints: 2 * mult,
+          progressPercent: Math.round((slot.defcon / target) * 100),
+        });
+      } else if (slot.allFixturesFinished && gap <= 2) {
+        items.push({
+          id: `defcon-miss-${p.id}`,
+          kind: "defcon_narrow_miss",
+          isLiveUrgent: false,
+          tone: "missed",
+          player: p,
+          multiplier: mult,
+          currentValue: slot.defcon,
+          targetValue: target,
+          gapValue: gap,
+          bonusPoints: 2 * mult,
+          progressPercent: Math.round((slot.defcon / target) * 100),
+        });
+      }
+    }
+
+    // 3. Goalkeeper Saves (`+1` every 3 saves)
+    if (p.positionId === 1 && slot.saves > 0) {
+      const rem = slot.saves % 3;
+      if (slot.hasInPlayFixture && rem === 2) {
+        const nextTarget = slot.saves + 1;
+        items.push({
+          id: `saves-near-${p.id}`,
+          kind: "saves_imminent",
+          isLiveUrgent: true,
+          tone: "imminent",
+          player: p,
+          multiplier: mult,
+          currentValue: slot.saves,
+          targetValue: nextTarget,
+          gapValue: 1,
+          bonusPoints: 1 * mult,
+          progressPercent: Math.round((slot.saves / nextTarget) * 100),
+        });
+      } else if (slot.saves >= 3) {
+        items.push({
+          id: `saves-won-${p.id}`,
+          kind: "saves_earned",
+          isLiveUrgent: false,
+          tone: "positive",
+          player: p,
+          multiplier: mult,
+          currentValue: slot.saves,
+          targetValue: Math.floor(slot.saves / 3) * 3,
+          gapValue: 0,
+          bonusPoints: Math.floor(slot.saves / 3) * mult,
+          progressPercent: 100,
+        });
+      }
+    }
+
+    // 4. BPS Bonus Race (`confirmed` / `provisional` / `chasing` / `narrow miss`)
+    const totalBonus = slot.confirmedBonus > 0 ? slot.confirmedBonus : slot.provisionalBonus;
+    if (totalBonus > 0) {
+      const fragile =
+        slot.hasInPlayFixture &&
+        slot.confirmedBonus === 0 &&
+        slot.bpsCushion !== null &&
+        slot.bpsCushion <= 3;
+
+      items.push({
+        id: `bps-in-${p.id}`,
+        kind: fragile ? "bps_fragile" : "bonus_earned",
+        isLiveUrgent: fragile,
+        tone: fragile ? "imminent" : "positive",
+        player: p,
+        multiplier: mult,
+        currentValue: slot.bps,
+        targetValue: slot.bps,
+        gapValue: slot.bpsCushion ?? 0,
+        bonusPoints: totalBonus * mult,
+        progressPercent: 100,
+      });
+    } else if (slot.bpsGapToBonus !== null && slot.minutes > 0) {
+      if (slot.hasInPlayFixture && slot.bpsGapToBonus <= 6) {
+        const target = slot.bps + slot.bpsGapToBonus;
+        items.push({
+          id: `bps-chase-${p.id}`,
+          kind: "bps_chasing",
+          isLiveUrgent: true,
+          tone: "imminent",
+          player: p,
+          multiplier: mult,
+          currentValue: slot.bps,
+          targetValue: target,
+          gapValue: slot.bpsGapToBonus,
+          bonusPoints: 1 * mult,
+          progressPercent: Math.round((slot.bps / Math.max(1, target)) * 100),
+        });
+      } else if (slot.allFixturesFinished && slot.bpsGapToBonus <= 5) {
+        const target = slot.bps + slot.bpsGapToBonus;
+        items.push({
+          id: `bps-miss-${p.id}`,
+          kind: "bps_narrow_miss",
+          isLiveUrgent: false,
+          tone: "missed",
+          player: p,
+          multiplier: mult,
+          currentValue: slot.bps,
+          targetValue: target,
+          gapValue: slot.bpsGapToBonus,
+          bonusPoints: 1 * mult,
+          progressPercent: Math.round((slot.bps / Math.max(1, target)) * 100),
+        });
+      }
+    }
+  }
+
+  const toneOrder: Record<EdgeRadarItem["tone"], number> = {
+    imminent: 0,
+    positive: 1,
+    missed: 2,
+  };
+
+  items.sort(
+    (a, b) =>
+      Number(b.isLiveUrgent) - Number(a.isLiveUrgent) ||
+      toneOrder[a.tone] - toneOrder[b.tone] ||
+      b.bonusPoints - a.bonusPoints
+  );
+
+  return items.slice(0, 10);
+}
+
+/**
+ * Computes "Matchday Stakes" for every Premier League fixture in the Gameweek:
+ * - Net rank points gained/lost in that match
+ * - Clean Sheet net swing for Home & Away
+ * - Owned starters vs top Rival EO threats in that fixture.
+ */
+export function buildMatchdayStakes(params: {
+  fixtures: ReadonlyArray<{
+    id: number;
+    homeTeamId: number;
+    homeShort: string;
+    homeCode: number;
+    awayTeamId: number;
+    awayShort: string;
+    awayCode: number;
+    homeScore: number | null;
+    awayScore: number | null;
+    started: boolean;
+    finished: boolean;
+    kickoffTime: string | null;
+  }>;
+  userEval: EvaluatedSquadLive;
+  playerEoMap: Record<number, PlayerEoDualStat>;
+  livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
+}): MatchdayStakeCard[] {
+  const { fixtures, userEval, playerEoMap, livePlayers } = params;
+
+  const byTeam = new Map<number, LivePlayerRuntime[]>();
+  for (const rt of livePlayers.values()) {
+    const list = byTeam.get(rt.player.teamId) ?? [];
+    list.push(rt);
+    byTeam.set(rt.player.teamId, list);
+  }
+
+  const cards: MatchdayStakeCard[] = fixtures.map((fix) => {
+    const homePool = byTeam.get(fix.homeTeamId) ?? [];
+    const awayPool = byTeam.get(fix.awayTeamId) ?? [];
+    const matchPool = [...homePool, ...awayPool];
+
+    let netMatchSwing = 0;
+    let homeCsSwing = 0;
+    let awayCsSwing = 0;
+
+    const ownedActive: MatchStakePlayerChip[] = [];
+    const rivalThreats: MatchStakePlayerChip[] = [];
+
+    for (const rt of matchPool) {
+      const pid = rt.player.id;
+      const mult = userEval.multiplierByElement[pid] ?? 0;
+      const eoPct = playerEoMap[pid]?.nearEo ?? rt.player.selectedByPercent;
+      const eoFrac = eoPct / 100;
+
+      // Per-fixture points approximation (exact on SGW, proportional/badge on DGW)
+      const pts =
+        rt.fixtureCount <= 1
+          ? rt.livePoints
+          : Math.round(rt.livePoints / Math.max(1, rt.fixtureCount));
+
+      const swing = Math.round((mult - eoFrac) * pts * 10) / 10;
+      netMatchSwing += (mult - eoFrac) * pts;
+
+      // Clean sheet stake (`4` pts for GKP/DEF, `1` pt for MID)
+      const csPts =
+        rt.player.positionId <= 2 ? 4 : rt.player.positionId === 3 ? 1 : 0;
+      if (csPts > 0 && (mult > 0 || eoFrac >= 0.05)) {
+        if (rt.player.teamId === fix.homeTeamId) {
+          homeCsSwing += (mult - eoFrac) * csPts;
+        } else {
+          awayCsSwing += (mult - eoFrac) * csPts;
+        }
+      }
+
+      if (mult > 0) {
+        ownedActive.push({
+          player: rt.player,
+          multiplier: mult,
+          eoPercent: Math.round(eoPct * 10) / 10,
+          livePoints: pts,
+          netSwing: swing,
+        });
+      } else if (eoPct >= 14) {
+        rivalThreats.push({
+          player: rt.player,
+          multiplier: 0,
+          eoPercent: Math.round(eoPct * 10) / 10,
+          livePoints: pts,
+          netSwing: swing,
+        });
+      }
+    }
+
+    ownedActive.sort(
+      (a, b) => b.multiplier - a.multiplier || b.livePoints - a.livePoints
+    );
+    rivalThreats.sort((a, b) => b.eoPercent - a.eoPercent);
+
+    return {
+      fixtureId: fix.id,
+      homeTeamId: fix.homeTeamId,
+      homeShort: fix.homeShort,
+      homeCode: fix.homeCode,
+      awayTeamId: fix.awayTeamId,
+      awayShort: fix.awayShort,
+      awayCode: fix.awayCode,
+      homeScore: fix.homeScore,
+      awayScore: fix.awayScore,
+      started: fix.started,
+      finished: fix.finished,
+      kickoffTime: fix.kickoffTime,
+      netMatchSwing: Math.round(netMatchSwing * 10) / 10,
+      homeCsSwing: Math.round(homeCsSwing * 10) / 10,
+      awayCsSwing: Math.round(awayCsSwing * 10) / 10,
+      ownedActive,
+      rivalThreats: rivalThreats.slice(0, 3),
+    };
+  });
+
+  // Order: In-Play Live matches first -> Upcoming matches -> Finished matches sorted by biggest swing magnitude!
+  cards.sort((a, b) => {
+    const aLive = a.started && !a.finished ? 0 : !a.started ? 1 : 2;
+    const bLive = b.started && !b.finished ? 0 : !b.started ? 1 : 2;
+    if (aLive !== bLive) return aLive - bLive;
+    if (aLive === 2) {
+      return Math.abs(b.netMatchSwing) - Math.abs(a.netMatchSwing);
+    }
+    const ta = a.kickoffTime ? Date.parse(a.kickoffTime) : 0;
+    const tb = b.kickoffTime ? Date.parse(b.kickoffTime) : 0;
+    return ta - tb;
+  });
+
+  return cards;
 }

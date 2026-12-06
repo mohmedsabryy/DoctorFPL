@@ -1,18 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   ArrowDown,
   ArrowUp,
+  Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Minus,
-  Trophy,
+  Search,
 } from "lucide-react";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Locale } from "@/i18n/config";
+import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { FplManagerClassicLeague } from "@/lib/fpl-api";
 import type { EvaluatedSquadLive } from "@/lib/live-scoring";
@@ -71,7 +80,7 @@ function LeagueStandingRow({
           <span
             dir="ltr"
             className={cn(
-              "text-xs font-extrabold sm:text-sm",
+              "text-xs font-extrabold",
               item.liveLeagueRank === 1 ? "text-pitch-strong" : "text-navy"
             )}
           >
@@ -99,13 +108,13 @@ function LeagueStandingRow({
         </div>
       </td>
 
-      {/* Team & Manager (+ Mobile Captain & Played inline!) */}
+      {/* Team & Manager (Unclipped clean typography + inline mobile Captain) */}
       <td className="min-w-0 px-2 py-2.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1">
             <span
               dir="auto"
-              className="max-w-36 truncate text-xs font-extrabold text-navy sm:max-w-60 sm:text-sm"
+              className="text-[length:var(--text-live-player-name)] font-extrabold text-navy sm:text-xs"
             >
               {item.entryName || item.playerName}
             </span>
@@ -120,13 +129,12 @@ function LeagueStandingRow({
               </span>
             ) : null}
           </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-micro text-muted-foreground tabular-nums">
-            <span dir="auto" className="max-w-28 truncate sm:max-w-44">
-              {item.playerName}
-            </span>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1 text-micro text-muted-foreground tabular-nums">
+            <span dir="auto">{item.playerName}</span>
             {item.captainName ? (
               <span className="font-semibold text-slate-700 sm:hidden" dir="ltr">
-                · {format(copy.leagueCapInline, {
+                ·{" "}
+                {format(copy.leagueCapInline, {
                   name: item.captainName,
                   pts: item.captainPoints,
                 })}
@@ -165,7 +173,7 @@ function LeagueStandingRow({
       {/* Live GW Net Points */}
       <td className="w-12 px-1.5 py-2.5 text-center tabular-nums sm:w-16">
         <div className="inline-flex flex-col items-center">
-          <span dir="ltr" className="text-xs font-extrabold text-navy sm:text-sm">
+          <span dir="ltr" className="text-xs font-extrabold text-navy">
             {item.liveNetGwPoints}
           </span>
           {item.transferHitCost > 0 ? (
@@ -182,7 +190,7 @@ function LeagueStandingRow({
       {/* Live Total Points + Single-Line Leader Gap */}
       <td className="w-16 px-2.5 py-2.5 text-end tabular-nums sm:w-20 sm:px-3.5">
         <div className="inline-flex flex-col items-end">
-          <span dir="ltr" className="text-xs font-black text-navy sm:text-sm">
+          <span dir="ltr" className="text-xs font-black text-navy">
             {numberFormat.format(item.liveTotalPoints)}
           </span>
           <span
@@ -224,6 +232,8 @@ export function LiveLeaguesPanel({
   const [selectedLeagueId, setSelectedLeagueId] = useState<number | null>(
     defaultLeagueId
   );
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [leagueFilter, setLeagueFilter] = useState("");
   const [page, setPage] = useState(1);
   const [customInput, setCustomInput] = useState("");
   const [payload, setPayload] = useState<LiveMiniLeaguePayload | null>(null);
@@ -276,6 +286,22 @@ export function LiveLeaguesPanel({
     void fetchLeague(selectedLeagueId, page, true);
   }, [refreshVersion, selectedLeagueId, page, fetchLeague]);
 
+  const activeLeagueMeta = useMemo(
+    () => leagues.find((l) => l.id === selectedLeagueId) ?? null,
+    [leagues, selectedLeagueId]
+  );
+
+  const filteredLeagues = useMemo(() => {
+    const q = leagueFilter.trim().toLowerCase();
+    const list = q
+      ? leagues.filter((l) => l.name.toLowerCase().includes(q))
+      : leagues;
+    return {
+      privateLeagues: list.filter((l) => l.leagueType === "x"),
+      globalLeagues: list.filter((l) => l.leagueType !== "x"),
+    };
+  }, [leagues, leagueFilter]);
+
   const onSubmitCustomLeague = (e: FormEvent) => {
     e.preventDefault();
     const cleaned = customInput.replace(/\D+/g, "");
@@ -285,154 +311,253 @@ export function LiveLeaguesPanel({
       setSelectedLeagueId(parsed);
       setPage(1);
       setCustomInput("");
+      setDropdownOpen(false);
     }
   };
 
+  const renderLeagueOption = (league: FplManagerClassicLeague) => {
+    const isSelected = league.id === selectedLeagueId;
+    const rankDelta =
+      league.entryLastRank && league.entryRank
+        ? league.entryLastRank - league.entryRank
+        : 0;
+
+    return (
+      <button
+        key={league.id}
+        type="button"
+        onClick={() => {
+          setSelectedLeagueId(league.id);
+          setPage(1);
+          setDropdownOpen(false);
+        }}
+        className={cn(
+          "flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-start transition-colors",
+          isSelected
+            ? "bg-pitch-soft font-extrabold text-navy"
+            : "text-navy hover:bg-slate-50"
+        )}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            {isSelected ? (
+              <Check
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-pitch-strong"
+              />
+            ) : null}
+            <span dir="auto" className="text-xs font-bold text-navy">
+              {league.name}
+            </span>
+          </div>
+          {league.rankCount ? (
+            <p className="mt-0.5 text-micro text-muted-foreground tabular-nums">
+              {format(copy.leagueMembersCount, {
+                count: numberFormat.format(league.rankCount),
+              })}
+            </p>
+          ) : null}
+        </div>
+
+        {league.entryRank ? (
+          <div
+            dir="ltr"
+            className="flex shrink-0 items-center gap-1 text-micro font-extrabold tabular-nums"
+          >
+            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-navy">
+              #{numberFormat.format(league.entryRank)}
+            </span>
+            {rankDelta > 0 ? (
+              <ArrowUp aria-hidden="true" className="size-3 text-pitch-strong" />
+            ) : rankDelta < 0 ? (
+              <ArrowDown aria-hidden="true" className="size-3 text-danger" />
+            ) : null}
+          </div>
+        ) : null}
+      </button>
+    );
+  };
+
   return (
-    <div className="space-y-3">
-      {/* League Selector Bar */}
-      <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs">
-        {leagues.length > 0 ? (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {leagues.map((league) => {
-              const active = league.id === selectedLeagueId;
-              return (
-                <button
-                  key={league.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedLeagueId(league.id);
-                    setPage(1);
-                  }}
-                  className={cn(
-                    "inline-flex h-8 max-w-[var(--live-league-pill-max-w)] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-micro font-bold transition-colors sm:h-9 sm:text-xs",
-                    active
-                      ? "border-navy bg-navy text-white shadow-2xs"
-                      : "border-slate-200 bg-slate-50 text-navy hover:bg-slate-100"
-                  )}
-                >
-                  <Trophy
-                    aria-hidden="true"
-                    className={cn(
-                      "size-3 shrink-0 sm:size-3.5",
-                      active
-                        ? "text-pitch"
-                        : league.leagueType === "x"
-                          ? "text-gold-strong"
-                          : "text-slate-400"
-                    )}
-                  />
-                  <span dir="auto" className="truncate">
-                    {league.name}
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+      {/* Top Executive Dropdown Header (Zero Trophy Icons!) */}
+      <div className="flex flex-col gap-2.5 border-b border-slate-100 bg-slate-50/75 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <span className="mb-1 block text-[length:var(--text-live-tile-label)] font-extrabold tracking-wide text-slate-500 uppercase">
+            {copy.leagueDropdownLabel}
+          </span>
+
+          <PopoverPrimitive.Root
+            open={dropdownOpen}
+            onOpenChange={setDropdownOpen}
+          >
+            <PopoverPrimitive.Trigger asChild>
+              <button
+                type="button"
+                aria-expanded={dropdownOpen}
+                className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-300/90 bg-white px-3.5 py-2 text-start shadow-2xs transition-colors hover:border-navy/40 focus-visible:ring-2 focus-visible:ring-navy/30 focus-visible:outline-none sm:max-w-md"
+              >
+                <div className="min-w-0 flex-1">
+                  <span
+                    dir="auto"
+                    className="block truncate text-xs font-extrabold text-navy sm:text-sm"
+                  >
+                    {activeLeagueMeta?.name ??
+                      payload?.league.name ??
+                      copy.leaguesEmpty}
                   </span>
-                  {league.entryRank ? (
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  {activeLeagueMeta?.entryRank ? (
                     <span
                       dir="ltr"
-                      className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold tabular-nums",
-                        active
-                          ? "bg-white/15 text-pitch"
-                          : "bg-white text-slate-600"
-                      )}
+                      className="rounded-lg bg-navy px-2 py-0.5 text-micro font-extrabold text-pitch tabular-nums"
                     >
-                      #{numberFormat.format(league.entryRank)}
+                      #{numberFormat.format(activeLeagueMeta.entryRank)}
                     </span>
                   ) : null}
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="text-xs font-medium text-muted-foreground">
-            {copy.leaguesEmpty}
-          </p>
-        )}
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={cn(
+                      "size-4 text-slate-500 transition-transform",
+                      dropdownOpen && "rotate-180"
+                    )}
+                  />
+                </div>
+              </button>
+            </PopoverPrimitive.Trigger>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+            <PopoverPrimitive.Portal>
+              <PopoverPrimitive.Content
+                dir={dirFor(locale)}
+                align="start"
+                sideOffset={6}
+                collisionPadding={12}
+                className="z-50 w-[var(--radix-popover-trigger-width)] min-w-72 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+              >
+                {leagues.length > 5 ? (
+                  <div className="relative mb-2">
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400"
+                    />
+                    <Input
+                      value={leagueFilter}
+                      onChange={(e) => setLeagueFilter(e.target.value)}
+                      placeholder={copy.leagueSearchPlaceholder}
+                      aria-label={copy.leagueSearchPlaceholder}
+                      className="h-8 rounded-xl ps-8 text-xs"
+                    />
+                  </div>
+                ) : null}
+
+                <div className="max-h-[var(--live-dropdown-max-h)] space-y-2 overflow-y-auto pe-0.5">
+                  {filteredLeagues.privateLeagues.length > 0 ? (
+                    <div>
+                      <p className="px-2.5 py-1 text-[length:var(--text-live-tile-label)] font-extrabold text-slate-400 uppercase">
+                        {copy.leaguesPrivateGroup}
+                      </p>
+                      <div className="space-y-0.5">
+                        {filteredLeagues.privateLeagues.map(renderLeagueOption)}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {filteredLeagues.globalLeagues.length > 0 ? (
+                    <div>
+                      <p className="px-2.5 py-1 text-[length:var(--text-live-tile-label)] font-extrabold text-slate-400 uppercase">
+                        {copy.leaguesGlobalGroup}
+                      </p>
+                      <div className="space-y-0.5">
+                        {filteredLeagues.globalLeagues.map(renderLeagueOption)}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Custom League ID Quick Open inside Dropdown Footer */}
+                <form
+                  onSubmit={onSubmitCustomLeague}
+                  className="mt-2 flex items-center gap-1.5 border-t border-slate-100 pt-2"
+                >
+                  <Input
+                    value={customInput}
+                    onChange={(e) => setCustomInput(e.target.value)}
+                    placeholder={copy.leaguesCustomPlaceholder}
+                    aria-label={copy.leaguesCustomAria}
+                    className="h-8 flex-1 rounded-lg text-xs"
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 px-3 text-xs font-bold"
+                  >
+                    {copy.leaguesLoadBtn}
+                  </Button>
+                </form>
+              </PopoverPrimitive.Content>
+            </PopoverPrimitive.Portal>
+          </PopoverPrimitive.Root>
+        </div>
+
+        {/* Pagination & Tap Hint */}
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
           <p className="text-micro font-medium text-muted-foreground">
             {copy.leaguesTapHint}
           </p>
-          <form
-            onSubmit={onSubmitCustomLeague}
-            className="flex items-center gap-1.5"
-          >
-            <Input
-              value={customInput}
-              onChange={(e) => setCustomInput(e.target.value)}
-              placeholder={copy.leaguesCustomPlaceholder}
-              aria-label={copy.leaguesCustomAria}
-              className="h-8 w-36 text-xs"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              variant="outline"
-              className="h-8 px-2.5 text-xs"
-            >
-              {copy.leaguesLoadBtn}
-            </Button>
-          </form>
+          {payload && (page > 1 || payload.league.hasNext) ? (
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="h-7 gap-1 px-2 text-micro"
+              >
+                <ChevronLeft
+                  aria-hidden="true"
+                  className="size-3 rtl:rotate-180"
+                />
+                <span>{copy.prevPage}</span>
+              </Button>
+              <span className="px-1 text-micro font-bold text-slate-600 tabular-nums">
+                {format(copy.pageIndicator, { page })}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!payload.league.hasNext}
+                onClick={() => setPage((p) => p + 1)}
+                className="h-7 gap-1 px-2 text-micro"
+              >
+                <span>{copy.nextPage}</span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-3 rtl:rotate-180"
+                />
+              </Button>
+            </div>
+          ) : null}
         </div>
       </div>
 
-      {/* Standings Card */}
+      {/* Standings Body */}
       {loading ? (
-        <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3.5">
-          {Array.from({ length: 8 }).map((_, idx) => (
+        <div className="space-y-2 p-3.5">
+          {Array.from({ length: 6 }).map((_, idx) => (
             <Skeleton key={idx} className="h-11 w-full rounded-xl" />
           ))}
         </div>
       ) : error ? (
-        <div className="rounded-2xl border border-danger/25 bg-white p-6 text-center text-xs font-medium text-danger">
+        <div className="p-6 text-center text-xs font-medium text-danger">
           {error}
         </div>
       ) : payload ? (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3.5 py-2.5">
-            <div className="flex items-center gap-1.5">
-              <Trophy aria-hidden="true" className="size-4 text-pitch-strong" />
-              <h3 dir="auto" className="text-xs font-extrabold text-navy sm:text-sm">
-                {payload.league.name}
-              </h3>
-            </div>
-
-            {page > 1 || payload.league.hasNext ? (
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="h-7 gap-1 px-2 text-micro"
-                >
-                  <ChevronLeft
-                    aria-hidden="true"
-                    className="size-3 rtl:rotate-180"
-                  />
-                  <span>{copy.prevPage}</span>
-                </Button>
-                <span className="px-1 text-micro font-bold text-slate-600 tabular-nums">
-                  {format(copy.pageIndicator, { page })}
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={!payload.league.hasNext}
-                  onClick={() => setPage((p) => p + 1)}
-                  className="h-7 gap-1 px-2 text-micro"
-                >
-                  <span>{copy.nextPage}</span>
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="size-3 rtl:rotate-180"
-                  />
-                </Button>
-              </div>
-            ) : null}
-          </div>
-
+        <div>
           {payload.pinnedViewerRow ? (
             <div className="border-b-2 border-pitch/35">
               <div className="bg-pitch-soft/80 px-3.5 py-1 text-micro font-extrabold text-pitch-strong">
@@ -495,6 +620,6 @@ export function LiveLeaguesPanel({
         rival={selectedRival}
         locale={locale}
       />
-    </div>
+    </section>
   );
 }

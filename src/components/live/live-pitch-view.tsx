@@ -17,40 +17,30 @@ import {
 } from "@/components/ui/dialog";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
+import type { FplPositionId } from "@/lib/fpl-rules";
 import type {
   EvaluatedSquadLive,
   LiveSquadSlot,
   PlayerEoDualStat,
   PlayerFixtureBadge,
 } from "@/lib/live-scoring";
+import { formatPitchDisplayName } from "@/lib/pitch-squad";
 import { cn } from "@/lib/utils";
 
-const numFmt = new Intl.NumberFormat("en-US");
+export type LivePitchLens = "points" | "impact" | "radar";
 
-export type PitchBroadcastHeaderInfo = {
-  managerName: string;
-  gameweekId: number;
-  netGwPoints: number;
-  liveRank: number;
-  isGreenArrow: boolean;
-  safetyScore: number;
-  top10kAvg: number;
-  eliteAvg: number;
-  overallAvg: number;
-};
-
-function StadiumGoalSvg() {
-  const netId = useId();
+function StadiumGoalGraphic() {
+  const netPatternId = useId();
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 120 38"
       fill="none"
-      className="h-7 w-full drop-shadow-sm sm:h-8"
+      className="h-7 w-full drop-shadow-sm sm:h-9"
     >
       <defs>
         <pattern
-          id={netId}
+          id={netPatternId}
           width="6"
           height="6"
           patternUnits="userSpaceOnUse"
@@ -62,11 +52,8 @@ function StadiumGoalSvg() {
           />
         </pattern>
       </defs>
-      <polygon
-        points="14,5 106,5 116,36 4,36"
-        className="fill-navy-deep/80"
-      />
-      <polygon points="14,5 106,5 116,36 4,36" fill={`url(#${netId})`} />
+      <polygon points="14,5 106,5 116,36 4,36" className="fill-navy-deep/80" />
+      <polygon points="14,5 106,5 116,36 4,36" fill={`url(#${netPatternId})`} />
       <path
         d="M 4 36 V 11 L 14 5 H 106 L 116 11 V 36"
         className="stroke-white"
@@ -78,9 +65,9 @@ function StadiumGoalSvg() {
   );
 }
 
-function LiveTrapezoidPitchSvg() {
+function PerspectivePitchSvg() {
   const clipId = useId();
-  const bands = [0, 1, 2, 3, 4, 5, 6, 7];
+  const stripeBands = [0, 1, 2, 3, 4, 5, 6, 7];
 
   return (
     <svg
@@ -92,61 +79,119 @@ function LiveTrapezoidPitchSvg() {
     >
       <defs>
         <clipPath id={clipId}>
-          <polygon points="72,18 528,18 600,115 600,470 0,470 0,115" />
+          <path d="M 42 0 L 558 0 L 598 240 L 598 466 L 2 466 L 2 240 Z" />
         </clipPath>
       </defs>
+
       <g clipPath={`url(#${clipId})`}>
-        {bands.map((idx) => (
-          <rect
-            key={idx}
-            x="0"
-            y={18 + idx * 57}
-            width="600"
-            height="58"
-            className={
-              idx % 2 === 0 ? "fill-turf-stripe-a" : "fill-turf-stripe-b"
-            }
-          />
-        ))}
-        <polygon
-          points="74,20 526,20 598,116 598,468 2,468 2,116"
-          className="stroke-white/45"
-          strokeWidth="2"
+        <rect
+          x="0"
+          y="0"
+          width="600"
+          height="470"
+          style={{ fill: "var(--color-turf-stripe-b)" }}
         />
-        <polygon
-          points="192,20 408,20 434,96 166,96"
-          className="stroke-white/40"
-          strokeWidth="1.75"
-        />
-        <polygon
-          points="248,20 352,20 362,50 238,50"
-          className="stroke-white/40"
-          strokeWidth="1.5"
-        />
-        <path
-          d="M 252 96 Q 300 124 348 96"
-          className="stroke-white/40"
-          strokeWidth="1.6"
-        />
-        <line
-          x1="14"
-          y1="262"
-          x2="586"
-          y2="262"
-          className="stroke-white/35"
-          strokeWidth="1.6"
-        />
-        <ellipse
-          cx="300"
-          cy="262"
-          rx="62"
-          ry="28"
-          className="stroke-white/35"
-          strokeWidth="1.6"
-        />
+        {stripeBands.map((band) =>
+          band % 2 === 0 ? (
+            <rect
+              key={band}
+              x="0"
+              y={band * 58}
+              width="600"
+              height="58"
+              style={{ fill: "var(--color-turf-stripe-a)" }}
+            />
+          ) : null
+        )}
       </g>
+
+      <path
+        d="M 42 2 L 558 2 L 596 240 L 596 464 L 4 464 L 4 240 Z"
+        className="stroke-white/75"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M 156 2 L 136 104 L 464 104 L 444 2"
+        className="stroke-white/70"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M 228 2 L 220 44 L 380 44 L 372 2"
+        className="stroke-white/65"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="300" cy="72" r="2.6" className="fill-white/80" />
+      <path
+        d="M 244 104 Q 300 138 356 104"
+        className="stroke-white/70"
+        strokeWidth="1.75"
+      />
+      <path
+        d="M 42 14 Q 54 14 56 2"
+        className="stroke-white/65"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M 558 14 Q 546 14 544 2"
+        className="stroke-white/65"
+        strokeWidth="1.5"
+      />
+      <line
+        x1="6"
+        y1="322"
+        x2="594"
+        y2="322"
+        className="stroke-white/75"
+        strokeWidth="1.85"
+      />
+      <ellipse
+        cx="300"
+        cy="322"
+        rx="78"
+        ry="42"
+        className="stroke-white/70"
+        strokeWidth="1.75"
+      />
+      <circle cx="300" cy="322" r="3.5" className="fill-white/85" />
     </svg>
   );
+}
+
+function LedAdWing({ brand, side }: { brand: string; side: "start" | "end" }) {
+  return (
+    <div
+      className={cn(
+        "bg-doctorfpl-adboard flex h-7 min-w-0 flex-1 items-center justify-center border border-white/35 px-1.5 sm:h-8 sm:px-2",
+        side === "start" ? "rounded-ss-md" : "rounded-se-md"
+      )}
+    >
+      <span dir="ltr" className="inline-flex items-center gap-1 sm:gap-1.5">
+        <DoctorFplLogoMark className="size-3.5 shrink-0 sm:size-4" />
+        <span className="font-lang-wordmark text-chip-gw font-extrabold whitespace-nowrap text-navy sm:text-sm">
+          {brand}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function positionShortLabel(
+  posId: FplPositionId,
+  pitchCopy: Dictionary["home"]["pitch"]
+): string {
+  switch (posId) {
+    case 1:
+      return pitchCopy.posGkp;
+    case 2:
+      return pitchCopy.posDef;
+    case 3:
+      return pitchCopy.posMid;
+    case 4:
+      return pitchCopy.posFwd;
+  }
 }
 
 function posPillClass(posShort: string): string {
@@ -200,32 +245,41 @@ function formatFixtureMicro(
   };
 }
 
-function formatEoCompact(val: number): string {
-  return val >= 100 ? `${Math.round(val)}%` : `${val.toFixed(1)}%`;
-}
-
-function LivePitchCard({
+/**
+ * Exact `Team Planner` Frosted-Glass Player Card (`.pitch-card-frame` +
+ * `.planner-portrait-zoom` + circular `TeamBadge` + white nameplate + 2-row
+ * data zone) adapted for 3 Live Matchday Lenses (`Points`, `Impact`, `BPS/DEFCON`).
+ */
+function PlannerStyleLiveCard({
   slot,
   eoStat,
   lens,
-  copy,
+  inBenchGrid = false,
+  dictionary,
   onSelect,
-  benchLabel,
 }: {
   slot: LiveSquadSlot;
   eoStat: PlayerEoDualStat | undefined;
-  lens: "eo" | "match";
-  copy: Dictionary["live"];
+  lens: LivePitchLens;
+  inBenchGrid?: boolean;
+  dictionary: Dictionary;
   onSelect: (slot: LiveSquadSlot) => void;
-  benchLabel?: string;
 }) {
-  const displayName = slot.player?.webName ?? "---";
-  const nameTierClass =
-    displayName.length > 11
-      ? "text-[length:var(--text-planner-name-sm)] sm:text-[length:var(--text-pitch-name-md)]"
-      : displayName.length > 8
-        ? "text-[length:var(--text-planner-name-md)] sm:text-[length:var(--text-pitch-name)]"
-        : "text-[length:var(--text-planner-name)] sm:text-[length:var(--text-pitch-name)]";
+  const copy = dictionary.live;
+  const pitchCopy = dictionary.home.pitch;
+
+  const rawWebName = slot.player?.webName ?? "---";
+  const { label: displayName, sizeTier } = formatPitchDisplayName(
+    rawWebName,
+    "en"
+  );
+
+  const nameTextClass =
+    sizeTier === "normal"
+      ? "text-[length:var(--text-planner-name)] sm:text-xs"
+      : sizeTier === "medium"
+        ? "text-[length:var(--text-planner-name-md)] tracking-tight sm:text-chip-name"
+        : "text-[length:var(--text-planner-name-sm)] tracking-tight sm:text-chip-gw";
 
   const fixInfo = formatFixtureMicro(slot.fixtures, copy);
   const shownPoints = slot.isActiveScoring
@@ -234,145 +288,213 @@ function LivePitchCard({
   const hasPlayedOrLive = slot.minutes > 0 || slot.hasInPlayFixture;
   const lockedZero = slot.minutes === 0 && slot.allFixturesFinished;
 
-  const nearEo = eoStat?.nearEo ?? slot.player?.selectedByPercent ?? 0;
-  const top10kEo = eoStat?.top10kEo ?? nearEo;
-  const isSpy = nearEo > slot.effectiveMultiplier * 100 + 5 && slot.isActiveScoring;
+  const nearEoFrac =
+    (eoStat?.nearEo ?? slot.player?.selectedByPercent ?? 0) / 100;
+  const netImpact =
+    Math.round(
+      (slot.effectiveMultiplier - nearEoFrac) * slot.rawPoints * 10
+    ) / 10;
 
-  const armbandLabel =
-    slot.effectiveMultiplier === 3
-      ? "3×C"
-      : slot.isCaptain &&
-          !slot.viceCaptainActivated &&
-          slot.effectiveMultiplier >= 2
-        ? "C"
-        : slot.viceCaptainActivated
-          ? "VC"
-          : slot.isViceCaptain
-            ? "V"
-            : null;
+  const inBonus = slot.confirmedBonus > 0 || slot.provisionalBonus > 0;
+  const defconEarned =
+    slot.defconTarget !== null && slot.defcon >= slot.defconTarget;
+  const gkSavePt = slot.positionId === 1 && slot.saves >= 3;
+
+  const isActiveArmband = slot.effectiveMultiplier >= 2;
 
   return (
-    <div className="flex flex-col items-center">
-      {benchLabel ? (
-        <span
-          dir="ltr"
-          className="mb-0.5 rounded-full bg-white/14 px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-bold text-white/90 tabular-nums"
-        >
-          {benchLabel}
-        </span>
-      ) : null}
-
+    <div
+      className={cn(
+        "relative flex justify-center",
+        inBenchGrid
+          ? "w-full min-w-0 sm:w-auto"
+          : "max-w-[var(--planner-card-mobile-w)] min-w-0 flex-1 sm:max-w-none sm:flex-none"
+      )}
+    >
       <button
         type="button"
         onClick={() => onSelect(slot)}
-        className={cn(
-          "group relative flex w-[var(--planner-card-mobile-w)] cursor-pointer flex-col overflow-hidden rounded-lg border bg-white/12 shadow-sm backdrop-blur-xs transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none sm:w-[var(--planner-card-sm-w)] sm:rounded-xl",
-          fixInfo.isLive
-            ? "border-pitch ring-1 ring-pitch/50"
-            : lockedZero
-              ? "border-white/20 opacity-80"
-              : "border-white/30"
-        )}
+        className="group flex w-full cursor-pointer justify-center rounded-lg transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none motion-reduce:hover:translate-y-0 sm:w-[var(--planner-card-sm-w)]"
       >
-        {/* Armband Badge */}
-        {armbandLabel ? (
-          <span
-            dir="ltr"
-            className={cn(
-              "absolute start-1 top-1 z-20 inline-flex min-w-4 items-center justify-center rounded-full px-1 py-0.5 text-[length:var(--text-badge-micro)] leading-none font-black shadow-xs",
-              slot.effectiveMultiplier >= 2
-                ? "bg-pitch text-navy-deep"
-                : "bg-navy-deep/90 text-white"
-            )}
-          >
-            {armbandLabel}
-          </span>
-        ) : null}
-
-        {/* Auto-Sub In / Out Indicator */}
-        {slot.wasAutoSubbedIn ? (
-          <span className="absolute end-1 top-1 z-20 inline-flex items-center rounded-full bg-pitch p-0.5 text-navy-deep shadow-xs">
-            <ArrowUp aria-hidden="true" className="size-2.5" />
-          </span>
-        ) : slot.wasAutoSubbedOut ? (
-          <span className="absolute end-1 top-1 z-20 inline-flex items-center rounded-full bg-danger p-0.5 text-white shadow-xs">
-            <ArrowDown aria-hidden="true" className="size-2.5" />
-          </span>
-        ) : fixInfo.isLive ? (
-          <span
-            aria-label={copy.badgeLiveMatch}
-            className="absolute end-1.5 top-1.5 z-20 size-2 rounded-full bg-pitch animate-live-pulse"
-          />
-        ) : null}
-
-        {/* Full-Head Uncropped Portrait Zone */}
-        <div className="relative flex h-[var(--live-pitch-photo-mobile-h)] w-full items-end justify-center overflow-hidden pt-0.5 sm:h-[var(--live-pitch-photo-sm-h)]">
-          {slot.player ? (
-            <PlayerImage
-              code={slot.player.code}
-              alt={slot.player.webName}
-              size={110}
-              className="pointer-events-none size-full object-contain object-bottom select-none"
-            />
-          ) : null}
-        </div>
-
-        {/* Name Bar (Dark Navy like LiveFPL for sharp legibility) */}
         <div
-          dir="ltr"
-          className="flex h-4 w-full items-center justify-center bg-navy-deep px-1 text-center font-bold text-white sm:h-4.5"
-        >
-          <span className={cn("max-w-full truncate leading-none", nameTierClass)}>
-            {displayName}
-          </span>
-        </div>
-
-        {/* Points Row */}
-        <div
-          dir="ltr"
           className={cn(
-            "flex h-4.5 w-full items-center justify-center gap-0.5 px-1 text-[length:var(--text-pitch-stat)] leading-none font-black tabular-nums sm:h-5 sm:text-xs",
-            shownPoints >= 10
-              ? "bg-pitch text-navy-deep"
-              : "bg-white text-navy"
+            "pitch-card-frame relative box-border flex w-full flex-col overflow-hidden rounded-lg transition-all",
+            fixInfo.isLive && "ring-2 ring-pitch shadow-md",
+            lockedZero && "opacity-75"
           )}
         >
-          <span>{hasPlayedOrLive || lockedZero ? shownPoints : fixInfo.text}</span>
-          {slot.provisionalBonus > 0 && slot.isActiveScoring ? (
-            <span className="text-[length:var(--text-badge-micro)] font-extrabold text-sky-strong">
-              +{slot.provisionalBonus * slot.effectiveMultiplier}*
-            </span>
-          ) : null}
-        </div>
+          {/* Top Armband & Auto-Sub / Live Status Flags */}
+          <div className="pointer-events-none absolute inset-x-0.5 top-0.5 z-20 flex items-start justify-between">
+            <div className="flex items-start">
+              {isActiveArmband ? (
+                <span
+                  title={pitchCopy.captainAria}
+                  className={cn(
+                    "inline-flex h-4 min-w-4 items-center justify-center rounded-full border px-1 font-heading text-chip-gw leading-none font-extrabold shadow-xs sm:h-4.5 sm:min-w-4.5",
+                    slot.effectiveMultiplier === 3
+                      ? "border-pitch bg-pitch text-navy-deep"
+                      : "border-gold bg-navy text-gold"
+                  )}
+                >
+                  {slot.effectiveMultiplier === 3
+                    ? copy.tripleCapShort
+                    : pitchCopy.captainShort}
+                </span>
+              ) : slot.isViceCaptain ? (
+                <span
+                  title={pitchCopy.viceAria}
+                  className="inline-flex size-4 items-center justify-center rounded-full border border-white/50 bg-navy font-heading text-chip-gw leading-none font-extrabold text-white shadow-xs sm:size-4.5"
+                >
+                  {pitchCopy.viceShort}
+                </span>
+              ) : null}
+            </div>
 
-        {/* Bottom Micro Bar: Dual EO% Split (`Top10k | NearU`) OR Match Score */}
-        {lens === "eo" && eoStat ? (
-          <div
-            dir="ltr"
-            className="grid h-3.5 w-full grid-cols-2 items-center border-t border-slate-200/80 text-[length:var(--text-live-pitch-eo)] leading-none font-extrabold tabular-nums sm:h-4 sm:text-[length:var(--text-planner-next3-row)]"
-          >
-            <span className="flex h-full items-center justify-center bg-slate-50 text-slate-700">
-              {formatEoCompact(top10kEo)}
-            </span>
-            <span
+            <div className="flex items-center gap-0.5">
+              {slot.wasAutoSubbedIn ? (
+                <span className="inline-flex size-4 items-center justify-center rounded-full bg-pitch text-navy-deep shadow-xs">
+                  <ArrowUp aria-hidden="true" className="size-2.5" />
+                </span>
+              ) : slot.wasAutoSubbedOut ? (
+                <span className="inline-flex size-4 items-center justify-center rounded-full bg-danger text-white shadow-xs">
+                  <ArrowDown aria-hidden="true" className="size-2.5" />
+                </span>
+              ) : fixInfo.isLive ? (
+                <span
+                  aria-label={copy.badgeLiveMatch}
+                  className="m-0.5 size-2 rounded-full bg-pitch animate-live-pulse"
+                />
+              ) : null}
+            </div>
+          </div>
+
+          {/* Exact Team Planner Portrait + Club Crest */}
+          <div className="relative h-[var(--planner-photo-mobile-h)] w-full overflow-hidden pt-0.5 sm:h-[var(--planner-photo-sm-h)] sm:pt-1">
+            {slot.player ? (
+              <>
+                <PlayerImage
+                  code={slot.player.code}
+                  alt={slot.player.webName}
+                  size={110}
+                  className="planner-portrait-zoom h-full w-full max-w-none bg-transparent object-contain object-top drop-shadow-md"
+                />
+                <TeamBadge
+                  code={slot.player.teamCode}
+                  shortName={slot.player.teamShort}
+                  className="absolute end-0.5 bottom-0.5 z-10 size-3.5 rounded-full bg-white/95 p-0.5 shadow-xs sm:end-1 sm:bottom-1 sm:size-4"
+                />
+              </>
+            ) : null}
+          </div>
+
+          {/* White Nameplate + 2-Row Live Lens Data Strip */}
+          <div className="relative z-10 w-full border-t border-navy/20">
+            <div
+              dir="ltr"
               className={cn(
-                "flex h-full items-center justify-center",
-                isSpy
-                  ? "bg-danger/15 text-danger"
-                  : "bg-pitch-soft text-pitch-strong"
+                "flex h-[var(--planner-name-mobile-h)] items-center justify-center overflow-hidden bg-white px-0.5 text-center font-sans leading-none font-extrabold text-navy sm:h-[var(--planner-name-sm-h)]",
+                nameTextClass
               )}
             >
-              {formatEoCompact(nearEo)}
-            </span>
+              <span className="truncate">{displayName}</span>
+            </div>
+
+            <div className="h-[var(--planner-data-mobile-h)] w-full sm:h-[var(--planner-data-sm-h)]">
+              {lens === "points" ? (
+                <div className="grid h-full grid-rows-2">
+                  <div
+                    dir="ltr"
+                    className={cn(
+                      "flex items-center justify-center border-t border-slate-200 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold tracking-tight whitespace-nowrap uppercase tabular-nums sm:text-chip-gw",
+                      fixInfo.isLive
+                        ? "bg-pitch-soft text-pitch-strong"
+                        : "bg-slate-100 text-navy"
+                    )}
+                  >
+                    {fixInfo.text}
+                  </div>
+                  <div
+                    dir="ltr"
+                    className={cn(
+                      "flex items-center justify-center gap-0.5 border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-pitch-stat)] leading-none font-extrabold whitespace-nowrap tabular-nums",
+                      shownPoints >= 8
+                        ? "bg-navy text-pitch"
+                        : "bg-navy text-white"
+                    )}
+                  >
+                    <span>
+                      {hasPlayedOrLive || lockedZero ? shownPoints : "–"}
+                    </span>
+                    {slot.provisionalBonus > 0 && slot.isActiveScoring ? (
+                      <span className="text-[length:var(--text-badge-micro)] text-sky-bright">
+                        +{slot.provisionalBonus * slot.effectiveMultiplier}*
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              ) : lens === "impact" ? (
+                <div className="grid h-full grid-rows-2">
+                  <div
+                    dir="ltr"
+                    className="flex items-center justify-center border-t border-slate-200 bg-navy px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold whitespace-nowrap text-white tabular-nums sm:text-chip-gw"
+                  >
+                    {format(copy.eoPtsLabel, { pts: shownPoints })}
+                  </div>
+                  <div
+                    dir="ltr"
+                    className={cn(
+                      "flex items-center justify-center border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-pitch-stat)] leading-none font-extrabold whitespace-nowrap tabular-nums",
+                      !slot.isActiveScoring
+                        ? "bg-slate-100 text-slate-600"
+                        : netImpact > 0.2
+                          ? "bg-pitch text-navy-deep"
+                          : netImpact < -0.2
+                            ? "bg-danger text-white"
+                            : "bg-slate-100 text-navy"
+                    )}
+                  >
+                    {!slot.isActiveScoring
+                      ? "–"
+                      : netImpact > 0
+                        ? `+${netImpact.toFixed(1)}`
+                        : netImpact.toFixed(1)}
+                  </div>
+                </div>
+              ) : (
+                /* Lens 3: BPS & DEFCON / Saves */
+                <div className="grid h-full grid-rows-2">
+                  <div
+                    dir="ltr"
+                    className={cn(
+                      "flex items-center justify-center border-t border-slate-200 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold whitespace-nowrap tabular-nums sm:text-chip-gw",
+                      inBonus
+                        ? "bg-sky-soft text-sky-strong"
+                        : "bg-slate-100 text-navy"
+                    )}
+                  >
+                    {format(copy.cardBpsTag, { bps: slot.bps })}
+                  </div>
+                  <div
+                    dir="ltr"
+                    className={cn(
+                      "flex items-center justify-center border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold whitespace-nowrap tabular-nums sm:text-chip-gw",
+                      defconEarned || gkSavePt
+                        ? "bg-pitch text-navy-deep"
+                        : "bg-navy text-white/90"
+                    )}
+                  >
+                    {slot.defconTarget !== null
+                      ? format(copy.cardDefconTag, {
+                          cur: slot.defcon,
+                          target: slot.defconTarget,
+                        })
+                      : format(copy.cardSavesTag, { saves: slot.saves })}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        ) : (
-          <div
-            dir="ltr"
-            className="flex h-3.5 w-full items-center justify-center border-t border-slate-200/80 bg-slate-50 px-1 text-[length:var(--text-live-pitch-eo)] leading-none font-bold text-slate-700 tabular-nums sm:h-4 sm:text-[length:var(--text-planner-next3-row)]"
-          >
-            <span className="max-w-full truncate">{fixInfo.text}</span>
-          </div>
-        )}
+        </div>
       </button>
     </div>
   );
@@ -381,31 +503,31 @@ function LivePitchCard({
 export function LivePitchView({
   squad,
   playerEoMap,
-  headerSummary,
   locale,
   compactHeader = false,
 }: {
   squad: EvaluatedSquadLive;
   playerEoMap?: Record<number, PlayerEoDualStat>;
-  headerSummary?: PitchBroadcastHeaderInfo;
   locale: Locale;
   compactHeader?: boolean;
 }) {
   const dictionary = getDictionary(locale);
   const copy = dictionary.live;
   const pitchCopy = dictionary.home.pitch;
+  const plannerPitchCopy = dictionary.planner.pitch;
 
   const hasEo = Boolean(playerEoMap && Object.keys(playerEoMap).length > 0);
   const [viewMode, setViewMode] = useState<"pitch" | "list">("pitch");
-  const [lens, setLens] = useState<"eo" | "match">(hasEo ? "eo" : "match");
+  const [lens, setLens] = useState<LivePitchLens>("points");
   const [selectedSlot, setSelectedSlot] = useState<LiveSquadSlot | null>(null);
 
-  const lines = useMemo(() => {
-    const gkp = squad.pitchStarters.filter((s) => s.positionId === 1);
-    const def = squad.pitchStarters.filter((s) => s.positionId === 2);
-    const mid = squad.pitchStarters.filter((s) => s.positionId === 3);
-    const fwd = squad.pitchStarters.filter((s) => s.positionId === 4);
-    return { gkp, def, mid, fwd };
+  const starterRowsByPos = useMemo(() => {
+    return {
+      1: squad.pitchStarters.filter((s) => s.positionId === 1),
+      2: squad.pitchStarters.filter((s) => s.positionId === 2),
+      3: squad.pitchStarters.filter((s) => s.positionId === 3),
+      4: squad.pitchStarters.filter((s) => s.positionId === 4),
+    } as const;
   }, [squad.pitchStarters]);
 
   const slotMap = useMemo(() => {
@@ -424,34 +546,48 @@ export function LivePitchView({
 
   return (
     <div className="space-y-2.5">
-      {/* Compact Single-Row Controls: Lens (`EO% | Match`) + View (`Pitch | List`) */}
+      {/* Compact Lens Switcher + Pitch/List Toggle */}
       {!compactHeader ? (
-        <div className="flex items-center justify-between gap-2">
-          {hasEo && viewMode === "pitch" ? (
-            <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          {viewMode === "pitch" ? (
+            <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-0.5 shadow-2xs">
               <button
                 type="button"
-                onClick={() => setLens("eo")}
+                onClick={() => setLens("points")}
                 className={cn(
-                  "h-7 cursor-pointer rounded-lg px-2.5 text-micro font-extrabold transition-colors",
-                  lens === "eo"
-                    ? "bg-pitch text-navy-deep"
-                    : "text-slate-600 hover:text-navy"
-                )}
-              >
-                {copy.pitchLensEo}
-              </button>
-              <button
-                type="button"
-                onClick={() => setLens("match")}
-                className={cn(
-                  "h-7 cursor-pointer rounded-lg px-2.5 text-micro font-extrabold transition-colors",
-                  lens === "match"
+                  "h-7 cursor-pointer rounded-lg px-2 text-[length:var(--text-live-tab-mobile)] font-extrabold whitespace-nowrap transition-colors sm:px-2.5 sm:text-micro",
+                  lens === "points"
                     ? "bg-navy text-white"
                     : "text-slate-600 hover:text-navy"
                 )}
               >
-                {copy.pitchLensFixtures}
+                {copy.lensPointsMatch}
+              </button>
+              {hasEo ? (
+                <button
+                  type="button"
+                  onClick={() => setLens("impact")}
+                  className={cn(
+                    "h-7 cursor-pointer rounded-lg px-2 text-[length:var(--text-live-tab-mobile)] font-extrabold whitespace-nowrap transition-colors sm:px-2.5 sm:text-micro",
+                    lens === "impact"
+                      ? "bg-navy text-white"
+                      : "text-slate-600 hover:text-navy"
+                  )}
+                >
+                  {copy.lensNetImpact}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setLens("radar")}
+                className={cn(
+                  "h-7 cursor-pointer rounded-lg px-2 text-[length:var(--text-live-tab-mobile)] font-extrabold whitespace-nowrap transition-colors sm:px-2.5 sm:text-micro",
+                  lens === "radar"
+                    ? "bg-navy text-white"
+                    : "text-slate-600 hover:text-navy"
+                )}
+              >
+                {copy.lensBpsDefcon}
               </button>
             </div>
           ) : (
@@ -463,7 +599,7 @@ export function LivePitchView({
               type="button"
               onClick={() => setViewMode("pitch")}
               className={cn(
-                "inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-micro font-bold transition-colors",
+                "inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-micro font-bold transition-colors sm:px-2.5",
                 viewMode === "pitch"
                   ? "bg-navy text-white"
                   : "text-slate-600 hover:text-navy"
@@ -476,7 +612,7 @@ export function LivePitchView({
               type="button"
               onClick={() => setViewMode("list")}
               className={cn(
-                "inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-micro font-bold transition-colors",
+                "inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-micro font-bold transition-colors sm:px-2.5",
                 viewMode === "list"
                   ? "bg-navy text-white"
                   : "text-slate-600 hover:text-navy"
@@ -489,7 +625,7 @@ export function LivePitchView({
         </div>
       ) : null}
 
-      {/* Auto-Sub / Vice Notice */}
+      {/* Auto-Sub / Vice Handover Banner */}
       {squad.appliedAutoSubs.length > 0 || activeViceSlot?.player ? (
         <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-pitch-strong/25 bg-pitch-soft px-3 py-1.5 text-micro font-semibold text-pitch-strong">
           {squad.appliedAutoSubs.map((sub, idx) => {
@@ -499,7 +635,10 @@ export function LivePitchView({
               slotMap.get(sub.elementOut)?.player?.webName ??
               `#${sub.elementOut}`;
             return (
-              <span key={`${sub.elementIn}-${sub.elementOut}`} className="font-bold">
+              <span
+                key={`${sub.elementIn}-${sub.elementOut}`}
+                className="font-bold"
+              >
                 {idx > 0 ? " · " : ""}
                 {format(copy.autoSubSwapItem, {
                   inName: inPlayer,
@@ -519,144 +658,80 @@ export function LivePitchView({
       ) : null}
 
       {viewMode === "pitch" ? (
-        <div className="overflow-hidden rounded-2xl border border-navy/15 bg-dugout shadow-md">
-          {/* Attached Dark Summary Bar Above Pitch (LiveFPL Screenshot 8 Pattern!) */}
-          {headerSummary ? (
-            <div className="grid grid-cols-12 items-center gap-2 border-b border-white/10 bg-navy-deep px-3 py-2.5 text-white sm:px-4">
-              <div className="col-span-4 min-w-0">
-                <p dir="auto" className="truncate text-xs font-extrabold text-white">
-                  {headerSummary.managerName}
-                </p>
-                <p className="text-micro font-medium text-white/65">
-                  {format(copy.gwLabel, { gw: headerSummary.gameweekId })}
-                </p>
-              </div>
-
-              <div className="col-span-4 flex flex-col items-center text-center tabular-nums">
-                <span
-                  dir="ltr"
-                  className="text-lg leading-none font-black text-pitch sm:text-xl"
-                >
-                  {headerSummary.netGwPoints}
-                </span>
-                <span
-                  dir="ltr"
-                  className="mt-0.5 text-xs font-extrabold text-white"
-                >
-                  #{numFmt.format(headerSummary.liveRank)}
-                </span>
-              </div>
-
-              <div
-                dir="ltr"
-                className="col-span-4 flex flex-col items-end text-end text-[length:var(--text-badge-micro)] leading-snug font-bold text-white/80 tabular-nums sm:text-micro"
-              >
-                <span>
-                  {format(copy.pitchHeaderSafety, {
-                    pts: headerSummary.safetyScore,
-                  })}
-                </span>
-                <span>
-                  {format(copy.pitchHeaderTop10k, {
-                    pts: headerSummary.top10kAvg,
-                  })}
-                </span>
-                <span>
-                  {format(copy.pitchHeaderElite, {
-                    pts: headerSummary.eliteAvg,
-                  })}
-                </span>
-                <span>
-                  {format(copy.pitchHeaderOverall, {
-                    pts: headerSummary.overallAvg,
-                  })}
-                </span>
-              </div>
+        /* Exact Team Planner 3D Stadium Stage + Overlapping Frosted Bench */
+        <div className="bg-pitch-card overflow-hidden rounded-2xl border border-navy/15 pt-2 pb-1 shadow-md sm:pt-3">
+          {/* Goal + DoctorFPL LED Ad Wings */}
+          <div className="relative z-10 mx-auto flex w-[var(--planner-top-span)] items-end">
+            <LedAdWing brand={plannerPitchCopy.adBannerBrand} side="start" />
+            <div className="w-[var(--planner-goal-mobile-w)] shrink-0 sm:w-[var(--pitch-goal-w)]">
+              <StadiumGoalGraphic />
             </div>
-          ) : null}
+            <LedAdWing brand={plannerPitchCopy.adBannerBrand} side="end" />
+          </div>
 
-          {/* 3D Stadium Turf */}
-          <div className="relative px-1 pt-2 pb-3.5 sm:px-4 sm:pt-3 sm:pb-5">
-            <LiveTrapezoidPitchSvg />
+          {/* 3D Trapezoid Turf + 4 Positional Rows */}
+          <div className="relative z-10 px-1 pt-1.5 pb-7 sm:px-3 sm:pt-2.5 sm:pb-10">
+            <PerspectivePitchSvg />
 
-            {/* Goal + DoctorFPL LED Ad Boards */}
-            <div className="relative z-10 mx-auto mb-1.5 flex w-[var(--planner-top-span)] items-end justify-between gap-1.5 sm:mb-2.5">
-              <div className="flex h-5 flex-1 items-center justify-center gap-1 rounded-t-md border border-white/15 bg-navy-deep/95 px-1.5 text-[length:var(--text-badge-micro)] font-extrabold tracking-wide text-white shadow-xs sm:h-6 sm:text-chip-gw">
-                <DoctorFplLogoMark className="size-3 shrink-0 sm:size-3.5" />
-                <span className="truncate">{pitchCopy.adBannerBrand}</span>
-              </div>
-              <div className="w-[var(--planner-goal-mobile-w)] shrink-0 sm:w-[var(--pitch-goal-w)]">
-                <StadiumGoalSvg />
-              </div>
-              <div className="flex h-5 flex-1 items-center justify-center gap-1 rounded-t-md border border-white/15 bg-navy-deep/95 px-1.5 text-[length:var(--text-badge-micro)] font-extrabold tracking-wide text-pitch shadow-xs sm:h-6 sm:text-chip-gw">
-                <span className="truncate" dir="ltr">
-                  {copy.domainBrand}
-                </span>
-              </div>
+            <div className="relative z-10 flex flex-col gap-1.5 sm:gap-2.5">
+              {([1, 2, 3, 4] as const).map((posId) => {
+                const rowSlots = starterRowsByPos[posId];
+                if (rowSlots.length === 0) return null;
+                return (
+                  <div
+                    key={posId}
+                    className="relative z-10 flex w-full items-start justify-center gap-1 px-0.5 sm:gap-2.5 sm:px-2"
+                  >
+                    {rowSlots.map((slot) => (
+                      <PlannerStyleLiveCard
+                        key={slot.element}
+                        slot={slot}
+                        eoStat={playerEoMap?.[slot.element]}
+                        lens={lens}
+                        dictionary={dictionary}
+                        onSelect={setSelectedSlot}
+                      />
+                    ))}
+                  </div>
+                );
+              })}
             </div>
+          </div>
 
-            {/* 4 Positional Lines */}
-            <div className="relative z-10 space-y-2 sm:space-y-3">
-              {[lines.gkp, lines.def, lines.mid, lines.fwd].map((row, rowIdx) => (
-                <div
-                  key={rowIdx}
-                  className="flex flex-nowrap items-center justify-around gap-1 sm:justify-evenly sm:gap-2"
-                >
-                  {row.map((slot) => (
-                    <LivePitchCard
-                      key={slot.element}
+          {/* Overlapping Frosted Substitutes Bench Tray */}
+          <div
+            className={cn(
+              "bg-pitch-bench-tray relative z-10 mx-1.5 -mt-5 mb-2 rounded-2xl px-1.5 py-2 text-white sm:mx-5 sm:-mt-6 sm:mb-2.5 sm:px-4 sm:py-2.5",
+              squad.activeChip === "bboost" && "planner-bench-boost-tray"
+            )}
+          >
+            <div className="grid grid-cols-4 items-start gap-1 sm:flex sm:justify-center sm:gap-3.5">
+              {squad.benchSlots.map((slot, index) => {
+                const slotLabel =
+                  index === 0
+                    ? pitchCopy.benchGk
+                    : format(pitchCopy.benchSlotOrdered, {
+                        order: index,
+                        pos: positionShortLabel(slot.positionId, pitchCopy),
+                      });
+
+                return (
+                  <div
+                    key={slot.element}
+                    className="relative flex min-w-0 flex-col items-center gap-0.5"
+                  >
+                    <span className="font-heading text-chip-gw font-extrabold tracking-wide text-white/90 sm:text-xs">
+                      {slotLabel}
+                    </span>
+                    <PlannerStyleLiveCard
                       slot={slot}
                       eoStat={playerEoMap?.[slot.element]}
                       lens={lens}
-                      copy={copy}
+                      inBenchGrid
+                      dictionary={dictionary}
                       onSelect={setSelectedSlot}
                     />
-                  ))}
-                </div>
-              ))}
-            </div>
-
-            {/* Dual EO Legend Pill at bottom-start of turf */}
-            {lens === "eo" && hasEo ? (
-              <div
-                dir="ltr"
-                className="relative z-10 mt-2.5 inline-flex overflow-hidden rounded-md border border-white/25 text-[length:var(--text-badge-micro)] font-extrabold shadow-2xs"
-              >
-                <span className="bg-white px-1.5 py-0.5 text-navy">
-                  {copy.pitchLegendTop10k}
-                </span>
-                <span className="bg-pitch px-1.5 py-0.5 text-navy-deep">
-                  {copy.pitchLegendNear}
-                </span>
-              </div>
-            ) : null}
-          </div>
-
-          {/* Bench Dugout Tray */}
-          <div className="border-t border-white/12 bg-navy-deep/95 px-1.5 py-2.5 sm:px-5 sm:py-3.5">
-            <p className="mb-1.5 text-center text-[length:var(--text-badge-micro)] font-bold tracking-wide text-white/70 sm:text-chip-gw">
-              {squad.activeChip === "bboost"
-                ? copy.benchBoostActiveHeading
-                : copy.benchHeading}
-            </p>
-            <div className="grid grid-cols-4 gap-1 sm:gap-3">
-              {squad.benchSlots.map((slot, idx) => {
-                const posCode =
-                  slot.player?.positionShort ?? copy.benchFallbackShort;
-                const label =
-                  idx === 0 && slot.positionId === 1
-                    ? posCode
-                    : `${idx}. ${posCode}`;
-                return (
-                  <LivePitchCard
-                    key={slot.element}
-                    slot={slot}
-                    eoStat={playerEoMap?.[slot.element]}
-                    lens={lens}
-                    copy={copy}
-                    onSelect={setSelectedSlot}
-                    benchLabel={label}
-                  />
+                  </div>
                 );
               })}
             </div>
@@ -668,19 +743,19 @@ export function LivePitchView({
           <table className="w-full table-fixed border-collapse text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/90 text-[length:var(--text-live-tile-label)] font-extrabold text-slate-500 uppercase">
-                <th className="w-[var(--live-col-player)] px-2.5 py-2.5 text-start">
+                <th className="w-[var(--live-col-player)] px-2.5 py-2 text-start">
                   {copy.colPlayer}
                 </th>
-                <th className="w-[var(--live-col-match)] px-1 py-2.5 text-center">
+                <th className="w-[var(--live-col-match)] px-1 py-2 text-center">
                   {copy.colFixture}
                 </th>
-                <th className="w-[var(--live-col-min)] px-1 py-2.5 text-center">
+                <th className="w-[var(--live-col-min)] px-1 py-2 text-center">
                   {copy.colMinShort}
                 </th>
-                <th className="w-[var(--live-col-eo)] px-1 py-2.5 text-center">
+                <th className="w-[var(--live-col-eo)] px-1 py-2 text-center">
                   {copy.colEoShort}
                 </th>
-                <th className="w-[var(--live-col-pts)] px-2 py-2.5 text-end">
+                <th className="w-[var(--live-col-pts)] px-2 py-2 text-end">
                   {copy.colPtsShort}
                 </th>
               </tr>
@@ -717,7 +792,7 @@ export function LivePitchView({
                         ) : null}
                         <span
                           dir="ltr"
-                          className="min-w-0 truncate font-bold text-navy"
+                          className="min-w-0 truncate text-[length:var(--text-live-player-name)] font-bold text-navy sm:text-xs"
                         >
                           {slot.player?.webName ?? `#${slot.element}`}
                         </span>
@@ -774,7 +849,7 @@ export function LivePitchView({
 
                     <td
                       dir="ltr"
-                      className="px-2 py-2 text-end font-extrabold text-navy tabular-nums"
+                      className="px-2 py-2 text-end text-xs font-extrabold text-navy tabular-nums"
                     >
                       {pts}
                     </td>
@@ -811,7 +886,7 @@ export function LivePitchView({
                   <div className="min-w-0 text-start">
                     <DialogTitle
                       dir="ltr"
-                      className="truncate text-base font-extrabold text-navy"
+                      className="text-base font-extrabold text-navy"
                     >
                       {selectedSlot.player?.webName ?? `#${selectedSlot.element}`}
                     </DialogTitle>
@@ -924,6 +999,9 @@ export function LivePitchView({
                         dir="ltr"
                       >
                         {selectedSlot.defcon}
+                        {selectedSlot.defconTarget
+                          ? `/${selectedSlot.defconTarget}`
+                          : ""}
                       </span>
                     </div>
                   ) : null}

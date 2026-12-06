@@ -284,20 +284,20 @@
   --live-rival-dialog-w: 56rem;
   --live-share-dialog-w: 30rem;
   --live-entry-pedestal-w: 30rem;
-  --live-eo-avatar: 2.25rem;
-  --live-league-pill-max-w: 13.5rem;
-  --live-pitch-photo-mobile-h: 2.875rem;
-  --live-pitch-photo-sm-h: 3.875rem;
-  --text-live-hero-rank: 1.5rem;
-  --text-live-hero-rank-sm: 2rem;
-  --text-live-tile-val: 1.0625rem;
-  --text-live-tile-label: 0.625rem;
+  --live-eo-avatar: 2.125rem;
+  --live-dropdown-max-h: 20rem;
+  --text-live-hero-rank: 1.375rem;
+  --text-live-hero-rank-sm: 1.875rem;
+  --text-live-stat-dense: 0.8125rem;
+  --text-live-tile-val: 0.84375rem;
+  --text-live-tile-label: 0.5625rem;
+  --text-live-player-name: 0.75rem;
   --text-live-pitch-eo: 0.5rem;
-  --text-live-tab-mobile: 0.6875rem;
-  --live-col-player: 41%;
+  --text-live-tab-mobile: 0.65625rem;
+  --live-col-player: 42%;
   --live-col-match: 22%;
   --live-col-min: 11%;
-  --live-col-eo: 14%;
+  --live-col-eo: 13%;
   --live-col-pts: 12%;
 }
 

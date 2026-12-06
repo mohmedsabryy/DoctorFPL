@@ -17,15 +17,19 @@ import {
 } from "@/lib/fpl-cache";
 import {
   buildLivePlayerMap,
+  buildMatchdayStakes,
+  buildSquadEdgeRadar,
   compareViewerWithRival,
   computeEoBreakdown,
   evaluateCompactCohortSquad,
   evaluateSquadLive,
   type CompactCohortSquad,
+  type EdgeRadarItem,
   type EoBreakdownResult,
   type EvaluatedSquadLive,
   type LivePlayerMeta,
   type LivePlayerRuntime,
+  type MatchdayStakeCard,
   type PlayerEoDualStat,
   type SpotlightImpactCard,
 } from "@/lib/live-scoring";
@@ -193,6 +197,8 @@ export type LiveManagerDashboardData = {
   squad: EvaluatedSquadLive;
   allPlayers: LivePlayerMeta[];
   rank: LiveRankIntelligence;
+  edgeRadar: EdgeRadarItem[];
+  matchdayStakes: MatchdayStakeCard[];
   leagues: FplManagerClassicLeague[];
   fixtures: LiveFixtureSummary[];
   allMatchesFinished: boolean;
@@ -1621,6 +1627,17 @@ export async function loadLiveManagerDashboard(
   const sortedLeagues = sortClassicLeaguesForUi(
     managerEntry.classicLeagues ?? []
   );
+  const fixtureSummaries = buildFixtureSummaries(
+    liveBundle?.fixtures ?? [],
+    players
+  );
+  const edgeRadar = buildSquadEdgeRadar(squadEval);
+  const matchdayStakes = buildMatchdayStakes({
+    fixtures: fixtureSummaries,
+    userEval: squadEval,
+    playerEoMap: rankIntel.playerEoMap,
+    livePlayers,
+  });
 
   return {
     ok: true,
@@ -1645,8 +1662,10 @@ export async function loadLiveManagerDashboard(
       squad: squadEval,
       allPlayers: players,
       rank: rankIntel,
+      edgeRadar,
+      matchdayStakes,
       leagues: sortedLeagues,
-      fixtures: buildFixtureSummaries(liveBundle?.fixtures ?? [], players),
+      fixtures: fixtureSummaries,
       allMatchesFinished: Boolean(liveBundle?.allFinished),
       allBonusConfirmed: Boolean(liveBundle?.allBonusConfirmed),
       isCohortWarming: cohortState.cohort === null,

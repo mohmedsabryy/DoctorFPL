@@ -49,7 +49,7 @@ function EoImpactCardRow({
             />
             <span
               dir="ltr"
-              className="truncate text-sm font-bold text-navy"
+              className="text-[length:var(--text-live-player-name)] font-extrabold text-navy sm:text-xs"
             >
               {row.player.webName}
             </span>

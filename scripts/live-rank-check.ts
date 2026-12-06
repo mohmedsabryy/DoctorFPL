@@ -254,14 +254,16 @@ async function main(): Promise<void> {
   // Live FPL integration check on active Gameweek (#696395)
   const liveDash = await loadLiveManagerDashboard(696395);
   check(
-    "live FPL dashboard resolves Pre/Post-Subs rank, safety, milestones & Star/Flop/Killer",
+    "live FPL dashboard resolves Pre/Post-Subs rank, safety, milestones, edgeRadar & matchdayStakes",
     liveDash.ok &&
       liveDash.data.rank.preSubsRank > 0 &&
       liveDash.data.rank.postSubsRank > 0 &&
       liveDash.data.rank.milestones.length >= 4 &&
+      Array.isArray(liveDash.data.edgeRadar) &&
+      liveDash.data.matchdayStakes.length > 0 &&
       liveDash.data.rank.cohortSampleSize >= 40,
     liveDash.ok
-      ? `GW${liveDash.data.gameweekId}, preSubs #${liveDash.data.rank.preSubsRank}, postSubs #${liveDash.data.rank.postSubsRank}, safety ${liveDash.data.rank.safetyScore}, top10kAvg ${liveDash.data.rank.top10kAverageNet}, template ${liveDash.data.rank.templateRating}%`
+      ? `GW${liveDash.data.gameweekId}, preSubs #${liveDash.data.rank.preSubsRank}, postSubs #${liveDash.data.rank.postSubsRank}, safety ${liveDash.data.rank.safetyScore}, radar ${liveDash.data.edgeRadar.length}, stakes ${liveDash.data.matchdayStakes.length}`
       : liveDash.reason
   );
 
