@@ -18,6 +18,21 @@ export function formatPointsText(
   return `${pts} ${copy.unitPointsMany}`;
 }
 
+export function formatSignedPointsText(
+  pts: number,
+  copy: Dictionary["live"]
+): string {
+  const abs = Math.abs(pts);
+  const sign = pts > 0 ? "+" : pts < 0 ? "-" : "";
+  const unit =
+    abs === 1
+      ? copy.unitPointSingle
+      : abs >= 3 && abs <= 10
+        ? copy.unitPointsFew
+        : copy.unitPointsMany;
+  return `\u200E${sign}${abs} ${unit}`;
+}
+
 export function formatCompactRankPlaces(
   ranks: number,
   copy: Dictionary["live"]

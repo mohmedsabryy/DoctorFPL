@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{extra}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{req}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{extra}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{req}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{signedPts}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -2073,7 +2073,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 |---|---|---|
 | `live.metaTitle` | Live Rank, Points & Mini-Leagues | DoctorFPL | الترتيب والنقاط المباشرة والدوريات | DoctorFPL |
 | `live.metaDescription` | Track your real-time FPL Gameweek points, provisional bonus, auto-subs, Live Overall Rank arrow, Effective Ownership (EO), and live Mini-League standings. | تابع نقاط فريقك المباشرة لحظة بلحظة، البونص المؤقت، التبديلات التلقائية، الترتيب العالمي المباشر والسهم الأخضر، تأثير الملكية، وترتيب دورياتك المصغرة. |
-| `live.pageTitle` | Live Rank & Leagues | الترتيب والنقاط المباشرة |
+| `live.pageTitle` | Live Rank | الترتيب المباشر |
 | `live.liveBadge` | LIVE | مباشر الآن |
 | `live.gwLabel` | Gameweek {gw} | الجولة {gw} |
 | `live.gwShort` | GW {gw} | الجولة {gw} |
@@ -2086,7 +2086,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.linkThisTeamAction` | Link to Account | ربط بحسابي |
 | `live.linkingTeamAction` | Linking… | جارٍ الربط… |
 | `live.linkedSuccessToast` | FPL team linked to your DoctorFPL account! | تم ربط فريق الفانتازي بحسابك بنجاح! |
-| `live.shareCardAction` | Share Rank | مشاركة بطاقتي |
+| `live.shareCardAction` | Share Rank | مشاركة ترتيبي |
 | `live.entryPedestalTitle` | Enter Your FPL Team ID | أدخل رقم فريقك (FPL ID) |
 | `live.entryPedestalSubtitle` | Check live Gameweek points, provisional bonus, automatic substitutions, live Overall Rank movement, EO threats, and real-time Mini-Leagues. | تابع نقاط جولتك لحظة بلحظة شاملة البونص المؤقت والتبديلات التلقائية، واعرف ترتيبك العالمي المباشر، حصيلة صفقاتك، وترتيب دورياتك الخاصة فوراً. |
 | `live.entryInputPlaceholder` | FPL ID (e.g. 123456) or /entry/123456/ link | رقم الـ ID (مثل 123456) أو رابط /entry/123456/ |
@@ -2310,8 +2310,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.jumpLeagues` | Leagues | الدوريات |
 | `live.jumpSwings` | Swings & Risks | الملكية |
 | `live.jumpLab` | Rank Lab | المحاكي |
-| `live.withAutoSubs` | With Auto-Subs | بعد التبديلات |
-| `live.startingXiOnly` | Starting XI | قبل التبديلات |
+| `live.withAutoSubs` | Post-Subs | بعد التبديلات |
+| `live.startingXiOnly` | Pre-Subs | قبل التبديلات |
 | `live.greenArrowLine` | Green Line | حد السهم الأخضر |
 | `live.gwRankShort` | GW Rank | ترتيب الجولة |
 | `live.seasonTotalShort` | Season | إجمالي النقاط |
@@ -2380,12 +2380,13 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.heroPreGwPrefix` | Pre-GW: | قبل الجولة: |
 | `live.heroRankUpPlaces` | +{delta} places | صعود {delta} مركز |
 | `live.heroRankDownPlaces` | -{delta} places | تراجع {delta} مركز |
-| `live.heroGreenArrowNeed` | Need {pts} more pts for a green arrow · Safety: {safety} pts | تحتاج {pts} للوصول إلى السهم الأخضر · حد الأخضر: {safety} |
-| `live.heroGreenArrowLead` | +{pts} pts above green arrow line · Safety: {safety} pts | متفوق بـ +{pts} فوق حد السهم الأخضر · حد الأخضر: {safety} |
-| `live.heroGreenArrowExact` | Right on the green arrow line ({safety} pts) | على حد السهم الأخضر تماماً ({safety}) |
+| `live.heroGreenArrowNeed` | {pts} needed for Green Arrow | تحتاج {pts} للوصول إلى السهم الأخضر |
+| `live.heroGreenArrowLead` | {signedPts} above Green Arrow | متفوق بـ {signedPts} فوق حد السهم الأخضر |
+| `live.heroGreenArrowExact` | Right on the Green Arrow safety line ({safety}) | على حد السهم الأخضر تماماً ({safety}) |
 | `live.heroStatTotal` | Total Points | إجمالي النقاط |
-| `live.heroStatSafety` | Green Arrow | حد الأخضر |
-| `live.heroStatTop10k` | Top 10k Avg | أول 10 آلاف |
+| `live.heroStatSafety` | Safety | الأمان |
+| `live.heroStatAvg` | Average | المتوسط |
+| `live.heroStatTop10k` | Top 10k Avg | متوسط أول 10 آلاف |
 | `live.heroStatGwRank` | GW Rank | ترتيب الجولة |
 | `live.heroStatNearAvg` | Near-Rank Avg | متوسط شريحتك |
 | `live.heroStatBench` | Bench Points | نقاط الدكة |
@@ -2587,4 +2588,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2486 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2487 keys, generated from `src/i18n/dictionaries/en.ts`._
