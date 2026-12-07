@@ -38,6 +38,31 @@ export function formatSignedPointsText(
   return `\u200E${sign}${abs} ${unit}`;
 }
 
+const plainIntFmt = new Intl.NumberFormat("en-US");
+
+export function splitCompactRankParts(
+  ranks: number,
+  copy: Dictionary["live"]
+): { numStr: string; unitStr: string } {
+  const abs = Math.abs(Math.round(ranks));
+  if (abs >= 1_000_000) {
+    const val = (abs / 1_000_000).toFixed(1).replace(/\.0$/, "");
+    return copy.unitMillionShort === "M"
+      ? { numStr: `${val}M`, unitStr: "" }
+      : { numStr: val, unitStr: copy.unitMillionShort };
+  }
+  if (abs >= 1_000) {
+    const val =
+      abs >= 100_000
+        ? Math.round(abs / 1_000).toString()
+        : (abs / 1_000).toFixed(1).replace(/\.0$/, "");
+    return copy.unitThousandShort === "k"
+      ? { numStr: `${val}k`, unitStr: "" }
+      : { numStr: val, unitStr: copy.unitThousandShort };
+  }
+  return { numStr: plainIntFmt.format(abs), unitStr: "" };
+}
+
 export function formatCompactRankPlaces(
   ranks: number,
   copy: Dictionary["live"]

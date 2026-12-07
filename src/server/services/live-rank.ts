@@ -226,6 +226,11 @@ export type LiveRankIntelligence = {
   starPlayer: SpotlightImpactCard | null;
   flopPlayer: SpotlightImpactCard | null;
   killerPlayer: SpotlightImpactCard | null;
+  spotlightsTop10k: {
+    star: SpotlightImpactCard | null;
+    flop: SpotlightImpactCard | null;
+    killer: SpotlightImpactCard | null;
+  };
   milestones: RankMilestoneItem[];
   ranksPerPoint: number;
   bestBenchSwap: BestBenchSwapOption | null;
@@ -999,6 +1004,7 @@ function buildSpotlightTriplets(
 
   let star: SpotlightImpactCard | null = null;
   let flop: SpotlightImpactCard | null = null;
+  let bestFlopScore = -Infinity;
 
   for (const slot of activeOwnedSlots) {
     if (!slot.player) continue;
@@ -1031,12 +1037,19 @@ function buildSpotlightTriplets(
       star = card;
     }
 
-    if (
-      !flop ||
-      card.rawPoints < flop.rawPoints ||
-      (card.rawPoints === flop.rawPoints &&
-        card.netImpactPoints < flop.netImpactPoints)
-    ) {
+    // Smart Gameweek Letdown score: blanking Captain > expensive/high-impact blanking starter > worst rank drag
+    let letdownScore = -Infinity;
+    if (slot.rawPoints <= 3) {
+      const capPenalty = slot.effectiveMultiplier >= 2 ? 45 : 0;
+      const priceWeight = Math.max(0, (slot.player.nowCost - 45) * 0.35);
+      letdownScore =
+        50 + capPenalty + priceWeight - slot.rawPoints * 9 - impact * 1.5;
+    } else if (impact <= -1.0) {
+      letdownScore = 15 - impact * 2;
+    }
+
+    if (letdownScore > bestFlopScore) {
+      bestFlopScore = letdownScore;
       flop = card;
     }
   }
@@ -1048,6 +1061,7 @@ function buildSpotlightTriplets(
   let killer: SpotlightImpactCard | null = null;
   for (const [playerId, rt] of livePlayers.entries()) {
     if (rt.livePoints < 5) continue;
+    if (flop && playerId === flop.player.id) continue;
     const userMult = userEval.multiplierByElement[playerId] ?? 0;
     const eoFrac =
       nearEoMap.get(playerId)?.eoFraction ?? rt.player.selectedByPercent / 100;
@@ -1262,6 +1276,7 @@ export function computeLiveRankIntelligence(params: {
       starPlayer: null,
       flopPlayer: null,
       killerPlayer: null,
+      spotlightsTop10k: { star: null, flop: null, killer: null },
       milestones: [],
       ranksPerPoint: 0,
       bestBenchSwap,
@@ -1644,6 +1659,11 @@ export function computeLiveRankIntelligence(params: {
 
   const templateRating = computeTemplateRating(userEval, normalizedTop10k);
   const spotlights = buildSpotlightTriplets(userEval, normalizedNear, livePlayers);
+  const spotlightsTop10k = buildSpotlightTriplets(
+    userEval,
+    normalizedTop10k,
+    livePlayers
+  );
 
   // Rank Milestones (14 rungs from World Top 1 down to Top 5M)
   const milestones: RankMilestoneItem[] = MILESTONE_SPECS.filter(
@@ -1709,21 +1729,19 @@ export function computeLiveRankIntelligence(params: {
     return rankWithout - postSubsRank;
   };
 
-  if (spotlights.star) {
-    spotlights.star.ranksSwung = computeRanksSwung(
-      spotlights.star.netImpactPoints
-    );
-  }
-  if (spotlights.flop) {
-    spotlights.flop.ranksSwung = computeRanksSwung(
-      spotlights.flop.netImpactPoints
-    );
-  }
-  if (spotlights.killer) {
-    spotlights.killer.ranksSwung = computeRanksSwung(
-      spotlights.killer.netImpactPoints
-    );
-  }
+  const hydrateTriplet = (t: {
+    star: SpotlightImpactCard | null;
+    flop: SpotlightImpactCard | null;
+    killer: SpotlightImpactCard | null;
+  }) => {
+    if (t.star) t.star.ranksSwung = computeRanksSwung(t.star.netImpactPoints);
+    if (t.flop) t.flop.ranksSwung = computeRanksSwung(t.flop.netImpactPoints);
+    if (t.killer) {
+      t.killer.ranksSwung = computeRanksSwung(t.killer.netImpactPoints);
+    }
+  };
+  hydrateTriplet(spotlights);
+  hydrateTriplet(spotlightsTop10k);
 
   const hydrateEoRanks = (bd: EoBreakdownResult): EoBreakdownResult => {
     const hydrate = (rows: EoPlayerImpactRow[]) =>
@@ -1807,6 +1825,7 @@ export function computeLiveRankIntelligence(params: {
     starPlayer: spotlights.star,
     flopPlayer: spotlights.flop,
     killerPlayer: spotlights.killer,
+    spotlightsTop10k,
     milestones,
     ranksPerPoint,
     bestBenchSwap,

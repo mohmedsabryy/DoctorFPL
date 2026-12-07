@@ -303,6 +303,10 @@
   --text-live-hero-rank: 1.4375rem;
   --text-live-hero-rank-sm: 1.875rem;
   --text-live-stat-label: 0.59375rem;
+  --text-live-trio-title: 0.59375rem;
+  --text-live-trio-sub: 0.59375rem;
+  --live-trio-avatar-mobile: 3.375rem;
+  --live-trio-avatar-sm: 4.125rem;
   --text-live-sec-title: 0.8125rem;
   --text-live-body: 0.75rem;
   --text-live-sub: 0.6875rem;
@@ -2575,6 +2579,74 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .live-threat-loss-bar {
   background-color: color-mix(in srgb, var(--color-danger) 92%, var(--color-navy-deep));
   color: var(--color-white);
+}
+
+.live-pitch-eo-pill {
+  background-color: color-mix(in srgb, var(--color-navy-deep) 86%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: var(--color-white);
+  backdrop-filter: blur(4px);
+}
+
+.live-pitch-eo-pill-high {
+  background-color: color-mix(in srgb, var(--color-navy-deep) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 72%, transparent);
+  color: var(--color-gold);
+  backdrop-filter: blur(4px);
+}
+
+.live-pitch-impact-up {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-fpl-arrow-up) 90%, var(--color-navy-deep)) 0%,
+    var(--color-fpl-arrow-up-ring) 100%
+  );
+  color: var(--color-white);
+}
+
+.live-pitch-impact-down {
+  background: linear-gradient(
+    90deg,
+    var(--color-fpl-arrow-down) 0%,
+    var(--color-fpl-arrow-down-ring) 100%
+  );
+  color: var(--color-white);
+}
+
+.live-trio-card-hero {
+  background: linear-gradient(
+    180deg,
+    var(--color-fpl-verdict-up-bg) 0%,
+    var(--color-white) 72%
+  );
+  border: 1px solid var(--color-fpl-verdict-up-border);
+  box-shadow:
+    0 2px 8px -3px rgba(2, 122, 64, 0.12),
+    inset 0 2.5px 0 var(--color-fpl-arrow-up);
+}
+
+.live-trio-card-letdown {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-gold) 15%, var(--color-white)) 0%,
+    var(--color-white) 72%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-gold-strong) 30%, var(--color-slate-200));
+  box-shadow:
+    0 2px 8px -3px rgba(8, 22, 52, 0.08),
+    inset 0 2.5px 0 var(--color-gold-strong);
+}
+
+.live-trio-card-crusher {
+  background: linear-gradient(
+    180deg,
+    var(--color-fpl-verdict-down-bg) 0%,
+    var(--color-white) 72%
+  );
+  border: 1px solid var(--color-fpl-verdict-down-border);
+  box-shadow:
+    0 2px 8px -3px rgba(196, 0, 68, 0.12),
+    inset 0 2.5px 0 var(--color-fpl-arrow-down);
 }
 
 @media (prefers-reduced-motion: reduce) {

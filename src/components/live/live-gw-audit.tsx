@@ -1,24 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import {
   ArrowLeftRight,
   Award,
   Flame,
-  ShieldAlert,
   Target,
-  TrendingUp,
 } from "lucide-react";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
-import { localePath, type Locale } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type { LiveManagerDashboardData } from "@/server/services/live-rank";
 import { cn } from "@/lib/utils";
 import {
   formatChipName,
-  formatCompactRankPlaces,
   formatPointsText,
   formatTierLabel,
 } from "./live-format";
@@ -390,187 +386,48 @@ export function LiveGwAudit({
         </section>
       </div>
 
-      {/* Row 2: Top Star vs Biggest Threat + Optional Mini Milestones */}
-      <div
-        className={cn(
-          "grid grid-cols-1 gap-3",
-          layout === "stack" && !hideMiniMilestones && "lg:grid-cols-12"
-        )}
-      >
-        <div
-          className={cn(
-            "grid grid-cols-1 gap-2.5 sm:grid-cols-2",
-            layout === "stack" && !hideMiniMilestones && "lg:col-span-7"
-          )}
-        >
-          {/* Best Star (only if genuinely returned >= 4 pts!) */}
-          <div className="live-star-card rounded-2xl p-3">
-            <div className="flex items-center gap-1 text-[length:var(--text-live-micro)] font-extrabold text-pitch-strong">
-              <TrendingUp aria-hidden="true" className="size-3" />
-              <span>{copy.spotlightTopGain}</span>
-            </div>
-            {rank.starPlayer ? (
-              <Link
-                href={`${localePath(locale, "/players")}?player=${rank.starPlayer.player.id}`}
-                className="mt-2 flex items-center justify-between gap-2.5"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <div className="relative flex size-10 shrink-0 items-end justify-center overflow-hidden rounded-xl bg-navy-deep">
-                    <PlayerImage
-                      code={rank.starPlayer.player.code}
-                      alt={rank.starPlayer.player.webName}
-                      size={110}
-                      className="size-full object-contain object-bottom pt-0.5"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1">
-                      <TeamBadge
-                        code={rank.starPlayer.player.teamCode}
-                        shortName={rank.starPlayer.player.teamShort}
-                        className="size-3.5 shrink-0"
-                      />
-                      <span
-                        dir="ltr"
-                        className="truncate text-[length:var(--text-live-body)] font-extrabold text-navy"
-                      >
-                        {rank.starPlayer.player.webName}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[length:var(--text-live-micro)] font-bold text-pitch-strong tabular-nums">
-                      {format(copy.gainLabel, {
-                        pts: rank.starPlayer.netImpactPoints.toFixed(1),
-                      })}
-                    </p>
-                    {rank.starPlayer.ranksSwung >= 1_000 ? (
-                      <p className="text-[length:var(--text-badge-micro)] font-extrabold text-navy tabular-nums">
-                        {format(copy.ranksUpCompact, {
-                          ranks: formatCompactRankPlaces(
-                            rank.starPlayer.ranksSwung,
-                            copy
-                          ),
-                        })}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-                <span className="shrink-0 rounded-lg bg-white/90 px-2 py-1 text-[length:var(--text-live-body)] font-black text-navy shadow-2xs tabular-nums">
-                  {formatPointsText(rank.starPlayer.rawPoints, copy)}
-                </span>
-              </Link>
-            ) : (
-              <p className="mt-2 text-[length:var(--text-live-sub)] text-slate-600">
-                {copy.auditNoStarYet}
-              </p>
-            )}
+      {/* Optional Compact Milestones (hidden when full LiveRankLadderCard is rendered) */}
+      {!hideMiniMilestones && relevantMilestones.length > 0 ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs">
+          <div className="mb-2 flex items-center gap-1.5">
+            <Target aria-hidden="true" className="size-3.5 text-navy" />
+            <h3 className="text-[length:var(--text-live-body)] font-extrabold text-navy">
+              {copy.auditMilestonesHeading}
+            </h3>
           </div>
-
-          {/* Biggest Threat Against You */}
-          <div className="live-killer-card rounded-2xl p-3">
-            <div className="flex items-center gap-1 text-[length:var(--text-live-micro)] font-extrabold text-danger">
-              <ShieldAlert aria-hidden="true" className="size-3" />
-              <span>{copy.spotlightBiggestHurt}</span>
-            </div>
-            {rank.killerPlayer ? (
-              <Link
-                href={`${localePath(locale, "/players")}?player=${rank.killerPlayer.player.id}`}
-                className="mt-2 flex items-center justify-between gap-2.5"
+          <div className="grid grid-cols-2 gap-1.5">
+            {relevantMilestones.map((m) => (
+              <div
+                key={m.key}
+                className="flex items-center justify-between gap-1.5 rounded-xl border border-slate-100 bg-slate-50/75 px-2.5 py-2 tabular-nums"
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  <div className="relative flex size-10 shrink-0 items-end justify-center overflow-hidden rounded-xl bg-navy-deep">
-                    <PlayerImage
-                      code={rank.killerPlayer.player.code}
-                      alt={rank.killerPlayer.player.webName}
-                      size={110}
-                      className="size-full object-contain object-bottom pt-0.5"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1">
-                      <TeamBadge
-                        code={rank.killerPlayer.player.teamCode}
-                        shortName={rank.killerPlayer.player.teamShort}
-                        className="size-3.5 shrink-0"
-                      />
-                      <span
-                        dir="ltr"
-                        className="truncate text-[length:var(--text-live-body)] font-extrabold text-navy"
-                      >
-                        {rank.killerPlayer.player.webName}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[length:var(--text-live-micro)] font-bold text-danger tabular-nums">
-                      {format(copy.lossLabel, {
-                        pts: rank.killerPlayer.netImpactPoints.toFixed(1),
-                      })}
-                    </p>
-                    {rank.killerPlayer.ranksSwung <= -1_000 ? (
-                      <p className="text-[length:var(--text-badge-micro)] font-extrabold text-danger tabular-nums">
-                        {format(copy.ranksDownCompact, {
-                          ranks: formatCompactRankPlaces(
-                            rank.killerPlayer.ranksSwung,
-                            copy
-                          ),
-                        })}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-                <span className="shrink-0 rounded-lg bg-white/90 px-2 py-1 text-[length:var(--text-live-body)] font-black text-navy shadow-2xs tabular-nums">
-                  {formatPointsText(rank.killerPlayer.rawPoints, copy)}
-                </span>
-              </Link>
-            ) : (
-              <p className="mt-2 text-[length:var(--text-live-sub)] text-slate-600">
-                {copy.auditNoKillerYet}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Optional Compact Milestones (hidden when full LiveRankLadderCard is rendered) */}
-        {!hideMiniMilestones && relevantMilestones.length > 0 ? (
-          <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs lg:col-span-5">
-            <div className="mb-2 flex items-center gap-1.5">
-              <Target aria-hidden="true" className="size-3.5 text-navy" />
-              <h3 className="text-[length:var(--text-live-body)] font-extrabold text-navy">
-                {copy.auditMilestonesHeading}
-              </h3>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {relevantMilestones.map((m) => (
-                <div
-                  key={m.key}
-                  className="flex items-center justify-between gap-1.5 rounded-xl border border-slate-100 bg-slate-50/75 px-2.5 py-2 tabular-nums"
-                >
-                  <div className="min-w-0">
-                    <span className="block truncate text-[length:var(--text-live-sub)] font-extrabold text-navy">
-                      {formatTierLabel(m.key, copy)}
-                    </span>
-                    <span className="block text-[length:var(--text-live-micro)] text-muted-foreground">
-                      {formatPointsText(m.requiredScore, copy)}
-                    </span>
-                  </div>
-                  <span
-                    className={cn(
-                      "shrink-0 rounded-lg px-1.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold",
-                      m.pointsAway === 0
-                        ? "live-arrow-up-light"
-                        : "bg-white text-navy shadow-2xs"
-                    )}
-                  >
-                    {m.pointsAway === 0
-                      ? copy.milestoneReached
-                      : format(copy.auditMilestoneNeedPts, {
-                          pts: formatPointsText(m.pointsAway, copy),
-                        })}
+                <div className="min-w-0">
+                  <span className="block truncate text-[length:var(--text-live-sub)] font-extrabold text-navy">
+                    {formatTierLabel(m.key, copy)}
+                  </span>
+                  <span className="block text-[length:var(--text-live-micro)] text-muted-foreground">
+                    {formatPointsText(m.requiredScore, copy)}
                   </span>
                 </div>
-              ))}
-            </div>
-          </section>
-        ) : null}
-      </div>
+                <span
+                  className={cn(
+                    "shrink-0 rounded-lg px-1.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold",
+                    m.pointsAway === 0
+                      ? "live-arrow-up-light"
+                      : "bg-white text-navy shadow-2xs"
+                  )}
+                >
+                  {m.pointsAway === 0
+                    ? copy.milestoneReached
+                    : format(copy.auditMilestoneNeedPts, {
+                        pts: formatPointsText(m.pointsAway, copy),
+                      })}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

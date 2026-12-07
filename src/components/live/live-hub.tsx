@@ -941,6 +941,15 @@ export function LiveHub({
                   <LivePitchView
                     squad={data.squad}
                     playerEoMap={data.rank.playerEoMap}
+                    whatIfCurve={data.rank.whatIfCurve}
+                    postSubsRank={data.rank.postSubsRank}
+                    liveTotalPoints={data.squad.liveTotalPoints}
+                    spotlightsNear={{
+                      star: data.rank.starPlayer,
+                      flop: data.rank.flopPlayer,
+                      killer: data.rank.killerPlayer,
+                    }}
+                    spotlightsTop10k={data.rank.spotlightsTop10k}
                     locale={locale}
                   />
                   <LiveClubImpactCard

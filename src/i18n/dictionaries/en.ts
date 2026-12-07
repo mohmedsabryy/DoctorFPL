@@ -2992,6 +2992,16 @@ export const en = {
     whatIfQuickBenchSwap: "If {bench} started over {out} (+{pts} pts)",
     duelDockEmptyTitle: "Select any rival to launch 1v1 Duel",
     duelDockEmptySubtitle: "Tap any manager from the standings table to compare differentials, transfers, chips, and pitch.",
+    pitchEoToggleLabel: "Ownership & Rank Impact",
+    pitchEoMyRank: "My Rank",
+    pitchEoTop10k: "Top 10k",
+    trioHeroTitle: "Gameweek Hero",
+    trioLetdownTitle: "Gameweek Letdown",
+    trioCrusherTitle: "Rank Crusher",
+    trioEoShort: "EO {eo}%",
+    trioEmptyHero: "Awaiting 4+ pt return",
+    trioEmptyLetdown: "No letdowns yet",
+    trioEmptyCrusher: "No rival damage yet",
   },
 };
 

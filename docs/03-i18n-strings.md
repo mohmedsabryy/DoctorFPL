@@ -2551,6 +2551,16 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.whatIfQuickBenchSwap` | If {bench} started over {out} (+{pts} pts) | لو شارك {bench} بدل {out} (+{pts} نقطة) |
 | `live.duelDockEmptyTitle` | Select any rival to launch 1v1 Duel | اختر أي منافس لبدء المواجهة المباشرة |
 | `live.duelDockEmptySubtitle` | Tap any manager from the standings table to compare differentials, transfers, chips, and pitch. | اضغط على أي فريق في الجدول لفحص أوراق الفرق والصفقات والشيبس وتشكيلته على الملعب. |
+| `live.pitchEoToggleLabel` | Ownership & Rank Impact | الملكية الفعلية وأثر الترتيب |
+| `live.pitchEoMyRank` | My Rank | حول ترتيبي |
+| `live.pitchEoTop10k` | Top 10k | أول 10 آلاف |
+| `live.trioHeroTitle` | Gameweek Hero | بطل الجولة |
+| `live.trioLetdownTitle` | Gameweek Letdown | خيبة الجولة |
+| `live.trioCrusherTitle` | Rank Crusher | كابوس الجولة |
+| `live.trioEoShort` | EO {eo}% | ملكية {eo}% |
+| `live.trioEmptyHero` | Awaiting 4+ pt return | بانتظار تألق لاعبيك |
+| `live.trioEmptyLetdown` | No letdowns yet | لا خيبات حتى الآن |
+| `live.trioEmptyCrusher` | No rival damage yet | لا تهديد حتى الآن |
 
 ## 4. FPL glossary
 
@@ -2588,4 +2598,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2487 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2497 keys, generated from `src/i18n/dictionaries/en.ts`._
