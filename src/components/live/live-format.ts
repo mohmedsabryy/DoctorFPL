@@ -18,18 +18,23 @@ export function formatPointsText(
   return `${pts} ${copy.unitPointsMany}`;
 }
 
+export function pointUnitForCount(
+  pts: number,
+  copy: Dictionary["live"]
+): string {
+  const abs = Math.abs(pts);
+  if (abs === 1) return copy.unitPointSingle;
+  if (abs >= 3 && abs <= 10) return copy.unitPointsFew;
+  return copy.unitPointsMany;
+}
+
 export function formatSignedPointsText(
   pts: number,
   copy: Dictionary["live"]
 ): string {
   const abs = Math.abs(pts);
   const sign = pts > 0 ? "+" : pts < 0 ? "-" : "";
-  const unit =
-    abs === 1
-      ? copy.unitPointSingle
-      : abs >= 3 && abs <= 10
-        ? copy.unitPointsFew
-        : copy.unitPointsMany;
+  const unit = pointUnitForCount(abs, copy);
   return `\u200E${sign}${abs} ${unit}`;
 }
 

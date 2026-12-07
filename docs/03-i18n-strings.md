@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{extra}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{req}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{signedPts}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{extra}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{req}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -2381,7 +2381,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.heroRankUpPlaces` | +{delta} places | صعود {delta} مركز |
 | `live.heroRankDownPlaces` | -{delta} places | تراجع {delta} مركز |
 | `live.heroGreenArrowNeed` | {pts} needed for Green Arrow | تحتاج {pts} للوصول إلى السهم الأخضر |
-| `live.heroGreenArrowLead` | {signedPts} above Green Arrow | متفوق بـ {signedPts} فوق حد السهم الأخضر |
+| `live.heroGreenArrowLead` | {num} {unit} above Green Arrow | متفوق بـ {num} {unit} فوق حد السهم الأخضر |
 | `live.heroGreenArrowExact` | Right on the Green Arrow safety line ({safety}) | على حد السهم الأخضر تماماً ({safety}) |
 | `live.heroStatTotal` | Total Points | إجمالي النقاط |
 | `live.heroStatSafety` | Safety | الأمان |

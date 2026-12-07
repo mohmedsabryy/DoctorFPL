@@ -281,14 +281,25 @@
   --text-action-micro-ar: 0.59375rem;
 
   /* Live Rank & Mini-Leagues Broadcast Hub Tokens */
+  --color-fpl-arrow-up: #00C864;
+  --color-fpl-arrow-up-ring: #00A651;
+  --color-fpl-arrow-down: #FF005A;
+  --color-fpl-arrow-down-ring: #D4004A;
+  --color-fpl-verdict-up-bg: #E8FCF1;
+  --color-fpl-verdict-up-border: #88E5B5;
+  --color-fpl-verdict-up-text: #027A40;
+  --color-fpl-verdict-down-bg: #FFF0F5;
+  --color-fpl-verdict-down-border: #FFB5CE;
+  --color-fpl-verdict-down-text: #C40044;
   --live-rival-dialog-w: 58rem;
   --live-share-dialog-w: 30rem;
   --live-entry-pedestal-w: 30rem;
   --live-eo-avatar: 2rem;
   --live-dropdown-max-h: 20rem;
-  --text-live-page-title: 1.125rem;
-  --text-live-hero-num: 2.75rem;
-  --text-live-hero-num-sm: 3.375rem;
+  --text-live-page-title: 1.5625rem;
+  --text-live-verdict: 0.9375rem;
+  --text-live-hero-num: 3.375rem;
+  --text-live-hero-num-sm: 4.125rem;
   --text-live-hero-rank: 1.4375rem;
   --text-live-hero-rank-sm: 1.875rem;
   --text-live-stat-label: 0.59375rem;
@@ -2428,6 +2439,10 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   color: color-mix(in srgb, var(--color-danger) 35%, var(--color-white));
 }
 
+.live-delta-pct-down {
+  color: color-mix(in srgb, var(--color-fpl-arrow-down) 58%, var(--color-white));
+}
+
 .live-arrow-down-light {
   background-color: color-mix(in srgb, var(--color-danger) 10%, var(--color-white));
   border: 1px solid color-mix(in srgb, var(--color-danger) 28%, transparent);
@@ -2435,17 +2450,17 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 }
 
 .live-verdict-strip-up {
-  background-color: color-mix(in srgb, var(--color-pitch) 12%, var(--color-white));
-  border: 1px solid color-mix(in srgb, var(--color-pitch-strong) 24%, transparent);
-  color: var(--color-navy);
-  box-shadow: 0 1px 2px rgba(8, 22, 52, 0.04);
+  background-color: var(--color-fpl-verdict-up-bg);
+  border: 1px solid var(--color-fpl-verdict-up-border);
+  color: var(--color-fpl-verdict-up-text);
+  box-shadow: 0 2px 6px -2px rgba(2, 122, 64, 0.12);
 }
 
 .live-verdict-strip-down {
-  background-color: color-mix(in srgb, var(--color-danger) 8%, var(--color-white));
-  border: 1px solid color-mix(in srgb, var(--color-danger) 24%, transparent);
-  color: var(--color-navy);
-  box-shadow: 0 1px 2px rgba(8, 22, 52, 0.04);
+  background-color: var(--color-fpl-verdict-down-bg);
+  border: 1px solid var(--color-fpl-verdict-down-border);
+  color: var(--color-fpl-verdict-down-text);
+  box-shadow: 0 2px 6px -2px rgba(196, 0, 68, 0.12);
 }
 
 .live-verdict-strip-neutral {

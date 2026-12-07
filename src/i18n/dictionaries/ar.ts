@@ -2787,7 +2787,7 @@ export const ar: Dictionary = {
     heroRankUpPlaces: "صعود {delta} مركز",
     heroRankDownPlaces: "تراجع {delta} مركز",
     heroGreenArrowNeed: "تحتاج {pts} للوصول إلى السهم الأخضر",
-    heroGreenArrowLead: "متفوق بـ {signedPts} فوق حد السهم الأخضر",
+    heroGreenArrowLead: "متفوق بـ {num} {unit} فوق حد السهم الأخضر",
     heroGreenArrowExact: "على حد السهم الأخضر تماماً ({safety})",
     heroStatTotal: "إجمالي النقاط",
     heroStatSafety: "الأمان",

@@ -2815,7 +2815,7 @@ export const en = {
     heroRankUpPlaces: "+{delta} places",
     heroRankDownPlaces: "-{delta} places",
     heroGreenArrowNeed: "{pts} needed for Green Arrow",
-    heroGreenArrowLead: "{signedPts} above Green Arrow",
+    heroGreenArrowLead: "{num} {unit} above Green Arrow",
     heroGreenArrowExact: "Right on the Green Arrow safety line ({safety})",
     heroStatTotal: "Total Points",
     heroStatSafety: "Safety",
