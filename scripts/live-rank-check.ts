@@ -19,6 +19,7 @@ async function main(): Promise<void> {
   const {
     loadLiveManagerDashboard,
     loadLiveMiniLeagueStandings,
+    triggerBackgroundFullCohortBuild,
   } = await import("../src/server/services/live-rank");
   const typeMeta = (
     id: number,
@@ -260,7 +261,11 @@ async function main(): Promise<void> {
   );
 
   // Live FPL integration check on active Gameweek
-  const liveDash = await loadLiveManagerDashboard(696395);
+  let liveDash = await loadLiveManagerDashboard(696395);
+  if (liveDash.ok && liveDash.needsFullCohortBuild) {
+    await triggerBackgroundFullCohortBuild(liveDash.data.gameweekId);
+    liveDash = await loadLiveManagerDashboard(696395);
+  }
   check(
     "live FPL dashboard resolves Pre/Post-Subs rank, safety, transfersReceipt, captainLeaders & chipUsage",
     liveDash.ok &&
@@ -273,11 +278,64 @@ async function main(): Promise<void> {
       liveDash.data.matchdayStakes.length > 0 &&
       liveDash.data.rank.cohortSampleSize >= 40,
     liveDash.ok
-      ? `GW${liveDash.data.gameweekId}, preSubs ${liveDash.data.rank.preSubsRank}, postSubs ${liveDash.data.rank.postSubsRank}, safety ${liveDash.data.rank.safetyScore}, caps ${liveDash.data.rank.captainLeadersNear.length}, transfers ${liveDash.data.transfersReceipt.mode}`
+      ? `GW${liveDash.data.gameweekId}, sample ${liveDash.data.rank.cohortSampleSize}, preSubs ${liveDash.data.rank.preSubsRank}, postSubs ${liveDash.data.rank.postSubsRank}, safety ${liveDash.data.rank.safetyScore}, caps ${liveDash.data.rank.captainLeadersNear.length}, transfers ${liveDash.data.transfersReceipt.mode}`
       : liveDash.reason
   );
 
   if (liveDash.ok) {
+    const centerCurvePoint = liveDash.data.rank.whatIfCurve.find(
+      (p) => p.score === liveDash.data.squad.liveTotalPoints
+    );
+    check(
+      "whatIfCurve delta=0 matches postSubsRank to the exact integer (zero calibration drift)",
+      centerCurvePoint !== undefined &&
+        centerCurvePoint.postSubsRank === liveDash.data.rank.postSubsRank,
+      `curveCenter=${centerCurvePoint?.postSubsRank ?? -1}, postSubsRank=${liveDash.data.rank.postSubsRank}`
+    );
+
+    const signConsistentBoosters = liveDash.data.rank.eoNearRank.boosters.every(
+      (b) => b.netImpactPoints <= 0.1 || b.ranksSwung > 0
+    );
+    const signConsistentThreats =
+      liveDash.data.rank.eoNearRank.threatsScored.every(
+        (t) => t.netImpactPoints >= -0.1 || t.ranksSwung < 0
+      );
+    check(
+      "per-player ranksSwung is strictly positive for boosters and strictly negative for threats",
+      signConsistentBoosters && signConsistentThreats,
+      `boostersOk=${signConsistentBoosters}, threatsOk=${signConsistentThreats}`
+    );
+
+    console.log("\n  [Starter Pitch Audit for Manager 696395]:");
+    for (const slot of liveDash.data.squad.pitchStarters) {
+      const eoStat = liveDash.data.rank.playerEoMap[slot.element];
+      const nearEo = eoStat?.nearEo ?? 0;
+      const top10kEo = eoStat?.top10kEo ?? 0;
+      const netPts = (slot.effectiveMultiplier - nearEo / 100) * slot.rawPoints;
+      // Mirror client lookupCurveRank
+      const curve = liveDash.data.rank.whatIfCurve;
+      const targetScore = liveDash.data.squad.liveTotalPoints - netPts;
+      let rankWithout = liveDash.data.rank.postSubsRank;
+      for (let i = 0; i < curve.length - 1; i += 1) {
+        const lo = curve[i]!;
+        const hi = curve[i + 1]!;
+        if (targetScore >= lo.score && targetScore <= hi.score) {
+          const t = targetScore - lo.score;
+          const logR =
+            Math.log(Math.max(1, lo.postSubsRank)) +
+            t *
+              (Math.log(Math.max(1, hi.postSubsRank)) -
+                Math.log(Math.max(1, lo.postSubsRank)));
+          rankWithout = Math.round(Math.exp(logR));
+          break;
+        }
+      }
+      const clientSwing = rankWithout - liveDash.data.rank.postSubsRank;
+      console.log(
+        `    - ${(slot.player?.webName ?? "").padEnd(14)} | mult=${slot.effectiveMultiplier}x | raw=${String(slot.rawPoints).padStart(2)} | MyRankEO=${nearEo.toFixed(1).padStart(5)}% | Top10kEO=${top10kEo.toFixed(1).padStart(5)}% | netPts=${netPts >= 0 ? "+" : ""}${netPts.toFixed(2)} | swing=${clientSwing >= 0 ? "+" : ""}${clientSwing}`
+      );
+    }
+    console.log("");
     const noTinyBoosters = liveDash.data.rank.eoNearRank.boosters.every(
       (b) => b.livePoints >= 4 || b.netImpactPoints >= 2.5
     );

@@ -59,14 +59,14 @@ import {
 
 const FPL_OVERALL_LEAGUE_ID = 314;
 const DEFAULT_TOTAL_MANAGERS = 11_350_000;
-const COHORT_SNAPSHOT_PREFIX = "live-cohort/v2/gw/";
-const COHORT_BUILD_LOCK_SECONDS = 45;
+const COHORT_SNAPSHOT_PREFIX = "live-cohort/v3/gw/";
+const COHORT_BUILD_LOCK_SECONDS = 55;
 
 /**
- * 27 dense stratified pages across Official FPL Overall League (`314`),
+ * 32 dense stratified pages across Official FPL Overall League (`314`),
  * capturing exact milestone boundaries (`1k`, `10k`, `50k`, `100k`, `250k`,
- * `500k`, `1M`, `2M`, `3M`, `5M`, `9M+`) AND sampling pre-GW Top-10k managers
- * even if they dropped into `10k..30k` during the live GW.
+ * `500k`, `1M`, `2M`, `3M`, `5M`, `10M+`), 8 dedicated Top-10k strata plus
+ * tight `13k`/`21k` boundary cushions, and high density across `1M..4.5M`.
  */
 const COHORT_PAGE_SPECS: ReadonlyArray<{
   page: number;
@@ -75,29 +75,35 @@ const COHORT_PAGE_SPECS: ReadonlyArray<{
   { page: 1, sampleCount: 16 },
   { page: 5, sampleCount: 14 },
   { page: 20, sampleCount: 16 },
-  { page: 60, sampleCount: 14 },
-  { page: 120, sampleCount: 15 },
+  { page: 50, sampleCount: 16 },
+  { page: 90, sampleCount: 16 },
+  { page: 130, sampleCount: 16 },
+  { page: 165, sampleCount: 16 },
   { page: 200, sampleCount: 18 },
-  { page: 350, sampleCount: 14 },
-  { page: 600, sampleCount: 14 },
+  { page: 260, sampleCount: 16 },
+  { page: 420, sampleCount: 15 },
+  { page: 650, sampleCount: 14 },
   { page: 1000, sampleCount: 14 },
   { page: 2000, sampleCount: 14 },
-  { page: 3500, sampleCount: 12 },
+  { page: 3500, sampleCount: 13 },
   { page: 5000, sampleCount: 14 },
-  { page: 7500, sampleCount: 12 },
+  { page: 7500, sampleCount: 13 },
   { page: 10000, sampleCount: 14 },
-  { page: 15000, sampleCount: 12 },
-  { page: 20000, sampleCount: 14 },
-  { page: 28000, sampleCount: 12 },
-  { page: 36000, sampleCount: 12 },
-  { page: 44000, sampleCount: 12 },
-  { page: 52000, sampleCount: 13 },
-  { page: 60000, sampleCount: 14 },
-  { page: 76000, sampleCount: 12 },
+  { page: 15000, sampleCount: 13 },
+  { page: 20000, sampleCount: 15 },
+  { page: 26000, sampleCount: 14 },
+  { page: 33000, sampleCount: 14 },
+  { page: 40000, sampleCount: 14 },
+  { page: 47000, sampleCount: 15 },
+  { page: 54000, sampleCount: 16 },
+  { page: 61000, sampleCount: 16 },
+  { page: 70000, sampleCount: 14 },
+  { page: 82000, sampleCount: 14 },
   { page: 100000, sampleCount: 12 },
   { page: 130000, sampleCount: 10 },
   { page: 165000, sampleCount: 10 },
   { page: 200000, sampleCount: 10 },
+  { page: 220000, sampleCount: 8 },
 ];
 
 export type CohortStratumMeta = {
@@ -110,7 +116,7 @@ export type CohortStratumMeta = {
 };
 
 export type GwCohortSnapshot = {
-  version: 2;
+  version: 3;
   gameweekId: number;
   totalManagers: number;
   nightlyBatchApplied: boolean;
@@ -584,11 +590,10 @@ export async function buildAndPersistGwCohort(
     ? COHORT_PAGE_SPECS.filter(
         (s, idx) =>
           idx % 2 === 0 ||
-          s.page === 20 ||
           s.page === 200 ||
           s.page === 2000 ||
           s.page === 20000 ||
-          s.page === 60000
+          s.page === 54000
       )
     : COHORT_PAGE_SPECS;
 
@@ -627,7 +632,7 @@ export async function buildAndPersistGwCohort(
       officialTableScore: firstRow.total,
       rows: sampleEvenly(
         vp.rows,
-        options.fastMode ? Math.min(7, vp.sampleCount) : vp.sampleCount
+        options.fastMode ? Math.min(8, vp.sampleCount) : vp.sampleCount
       ),
     };
   });
@@ -724,7 +729,7 @@ export async function buildAndPersistGwCohort(
   if (squads.length < 40) return null;
 
   const snapshot: GwCohortSnapshot = {
-    version: 2,
+    version: 3,
     gameweekId,
     totalManagers,
     nightlyBatchApplied,
@@ -763,7 +768,7 @@ function isCohortSnapshot(val: unknown): val is GwCohortSnapshot {
   if (typeof val !== "object" || val === null) return false;
   const rec = val as Record<string, unknown>;
   return (
-    rec.version === 2 &&
+    rec.version === 3 &&
     typeof rec.gameweekId === "number" &&
     Array.isArray(rec.strata) &&
     Array.isArray(rec.squads) &&
@@ -779,7 +784,7 @@ export async function getOrLoadGwCohort(gameweekId: number): Promise<{
     CACHE_KEYS.liveCohort(gameweekId)
   );
   if (cached && isCohortSnapshot(cached.value)) {
-    const isFull = cached.value.strata.length >= 22;
+    const isFull = cached.value.strata.length >= 26;
     return { cohort: cached.value, needsFullUpgrade: !isFull };
   }
 
@@ -852,28 +857,28 @@ function buildMonotoneAnchors(raw: ScoreRankAnchor[]): ScoreRankAnchor[] {
     deduped.push({ ...item });
   }
 
-  // Enforce non-increasing score as rank increases (1 -> 11M)
+  // Enforce strictly decreasing score as rank increases so every segment has smooth positive slope
   for (let i = 1; i < deduped.length; i += 1) {
     const prev = deduped[i - 1]!;
     const cur = deduped[i]!;
-    if (cur.preSubsScore > prev.preSubsScore) {
-      cur.preSubsScore = prev.preSubsScore;
+    if (cur.preSubsScore > prev.preSubsScore - 0.12) {
+      cur.preSubsScore = prev.preSubsScore - 0.12;
     }
-    if (cur.postSubsScore > prev.postSubsScore) {
-      cur.postSubsScore = prev.postSubsScore;
+    if (cur.postSubsScore > prev.postSubsScore - 0.12) {
+      cur.postSubsScore = prev.postSubsScore - 0.12;
     }
   }
 
   return deduped;
 }
 
-function interpolateRankFromAnchors(
+function interpolateExactRankFromAnchors(
   score: number,
   anchors: readonly ScoreRankAnchor[],
   mode: "preSubs" | "postSubs",
   totalManagers: number
 ): number {
-  if (anchors.length === 0) return Math.round(totalManagers * 0.25);
+  if (anchors.length === 0) return totalManagers * 0.25;
 
   const pickScore = (a: ScoreRankAnchor) =>
     mode === "postSubs" ? a.postSubsScore : a.preSubsScore;
@@ -881,19 +886,18 @@ function interpolateRankFromAnchors(
   const top = anchors[0]!;
   if (score >= pickScore(top)) {
     const excess = score - pickScore(top);
-    const est = Math.round(top.rank * Math.exp(-0.35 * excess));
+    const est = top.rank * Math.exp(-0.35 * excess);
     return Math.max(1, Math.min(top.rank, est));
   }
 
   const bottom = anchors[anchors.length - 1]!;
   if (score <= pickScore(bottom)) {
     const deficit = pickScore(bottom) - score;
-    const est = Math.round(bottom.rank + deficit * 35_000);
+    const est = bottom.rank + deficit * 35_000;
     return Math.max(bottom.rank, Math.min(totalManagers, est));
   }
 
   // Find bounding bracket [upperRankAnchor (higher score), lowerRankAnchor (lower score)]
-  // Tie rule: in Official FPL, tied integer score gets the TOP rank of that score plateau!
   for (let i = 0; i < anchors.length - 1; i += 1) {
     const hi = anchors[i]!;
     const lo = anchors[i + 1]!;
@@ -901,19 +905,19 @@ function interpolateRankFromAnchors(
     const sLo = pickScore(lo);
 
     if (score <= sHi && score >= sLo) {
-      if (Math.abs(sHi - sLo) < 0.05) {
-        return Math.round(hi.rank);
+      if (Math.abs(sHi - sLo) < 0.02) {
+        return hi.rank;
       }
       const t = (sHi - score) / (sHi - sLo);
       const logR =
         Math.log(Math.max(1, hi.rank)) +
         t *
           (Math.log(Math.max(1, lo.rank)) - Math.log(Math.max(1, hi.rank)));
-      return Math.max(1, Math.min(totalManagers, Math.round(Math.exp(logR))));
+      return Math.max(1, Math.min(totalManagers, Math.exp(logR)));
     }
   }
 
-  return Math.round(bottom.rank);
+  return bottom.rank;
 }
 
 function interpolateScoreAtRank(
@@ -1302,8 +1306,14 @@ export function computeLiveRankIntelligence(params: {
     byStratum.set(item.sq.stratumIndex, list);
   }
 
-  // Build Official League 314 Score-to-Rank Anchors shifted by live Pre/Post-Subs deltas
-  const rawAnchors: ScoreRankAnchor[] = [];
+  // Build Official League 314 Score-to-Rank Anchors shifted by kernel-smoothed live Pre/Post-Subs deltas
+  const stratumRawShifts: Array<{
+    st: CohortStratumMeta;
+    logRank: number;
+    count: number;
+    meanPreShift: number;
+    meanPostShift: number;
+  }> = [];
   for (const st of cohort.strata) {
     const items = byStratum.get(st.index) ?? [];
     if (items.length === 0) continue;
@@ -1314,100 +1324,184 @@ export function computeLiveRankIntelligence(params: {
       sumPreShift += x.ev.preSubsLiveTotal - x.sq.officialTableTotal;
       sumPostShift += x.ev.postSubsLiveTotal - x.sq.officialTableTotal;
     }
-    const meanPreShift = sumPreShift / items.length;
-    const meanPostShift = sumPostShift / items.length;
-
-    rawAnchors.push({
-      rank: st.topRank,
-      preSubsScore: st.officialTableScore + meanPreShift,
-      postSubsScore: st.officialTableScore + meanPostShift,
+    stratumRawShifts.push({
+      st,
+      logRank: Math.log10(Math.max(25, st.centerRank)),
+      count: items.length,
+      meanPreShift: sumPreShift / items.length,
+      meanPostShift: sumPostShift / items.length,
     });
   }
 
-  // Inject exact Official League 314 anchor at viewer's exact `preGwRank` page!
-  if (userPreGwRank !== null && userPreGwRank > 0 && exactPreGwPageRow) {
-    // Compute local shift near viewer's rank
-    const targetLog = Math.log10(Math.max(50, userPreGwRank));
+  const smoothShiftAtLogRank = (
+    targetLog: number
+  ): { preShift: number; postShift: number } => {
     let wSum = 0;
-    let preShiftWeighted = 0;
-    let postShiftWeighted = 0;
-    for (const st of cohort.strata) {
-      const items = byStratum.get(st.index) ?? [];
-      if (items.length === 0) continue;
-      const d = (Math.log10(Math.max(50, st.centerRank)) - targetLog) / 0.25;
-      const w = Math.exp(-0.5 * d * d);
-      let sPre = 0;
-      let sPost = 0;
-      for (const x of items) {
-        sPre += x.ev.preSubsLiveTotal - x.sq.officialTableTotal;
-        sPost += x.ev.postSubsLiveTotal - x.sq.officialTableTotal;
-      }
+    let preWeighted = 0;
+    let postWeighted = 0;
+    for (const row of stratumRawShifts) {
+      const d = (row.logRank - targetLog) / 0.22;
+      const w = row.count * Math.exp(-0.5 * d * d);
       wSum += w;
-      preShiftWeighted += w * (sPre / items.length);
-      postShiftWeighted += w * (sPost / items.length);
+      preWeighted += w * row.meanPreShift;
+      postWeighted += w * row.meanPostShift;
     }
+    if (wSum <= 0) return { preShift: 0, postShift: 0 };
+    return {
+      preShift: preWeighted / wSum,
+      postShift: postWeighted / wSum,
+    };
+  };
 
-    const localPreShift = wSum > 0 ? preShiftWeighted / wSum : 0;
-    const localPostShift = wSum > 0 ? postShiftWeighted / wSum : 0.8;
-
+  const rawAnchors: ScoreRankAnchor[] = [];
+  for (const row of stratumRawShifts) {
+    const { preShift, postShift } = smoothShiftAtLogRank(row.logRank);
     rawAnchors.push({
-      rank: userPreGwRank,
-      preSubsScore: exactPreGwPageRow.total + localPreShift,
-      postSubsScore: exactPreGwPageRow.total + localPostShift,
+      rank: row.st.topRank,
+      preSubsScore: row.st.officialTableScore + preShift,
+      postSubsScore: row.st.officialTableScore + postShift,
     });
+  }
+
+  // Inject exact Official League 314 anchor at viewer's exact `preGwRank` page when distinct from existing strata
+  if (userPreGwRank !== null && userPreGwRank > 0 && exactPreGwPageRow) {
+    const targetLog = Math.log10(Math.max(25, userPreGwRank));
+    const hasVeryCloseStratum = stratumRawShifts.some(
+      (r) => Math.abs(r.logRank - targetLog) < 0.025
+    );
+    if (!hasVeryCloseStratum) {
+      const { preShift, postShift } = smoothShiftAtLogRank(targetLog);
+      rawAnchors.push({
+        rank: userPreGwRank,
+        preSubsScore: exactPreGwPageRow.total + preShift,
+        postSubsScore: exactPreGwPageRow.total + postShift,
+      });
+    }
   }
 
   const anchors = buildMonotoneAnchors(rawAnchors);
 
-  // Check if Official FPL `entryHistory.overallRank` already reflects the exact Pre-Subs score
+  // Detect whether Official FPL `entryHistory.overallRank` reflects finalized Post-Subs, overnight Pre-Subs, or pre-batch state
   const anyMatchInPlay = Array.from(livePlayers.values()).some(
     (rt) => rt.hasInPlayFixture
   );
-  const officialMatchesPreSubs = Boolean(
-    officialEntryHistory?.overallRank &&
-      officialEntryHistory.overallRank > 0 &&
-      officialEntryHistory.totalPoints === userEval.preSubsLiveTotalPoints &&
-      userEval.provisionalBonusTotal === 0 &&
-      !anyMatchInPlay
-  );
 
-  const interpolatedPreSubsRank = interpolateRankFromAnchors(
+  let autoSubSquadCount = 0;
+  let autoSubAbsDiffFromPost = 0;
+  let autoSubAbsDiffFromPre = 0;
+  for (const item of evaluatedSquads) {
+    if (item.ev.postSubsLiveTotal !== item.ev.preSubsLiveTotal) {
+      autoSubSquadCount += 1;
+      autoSubAbsDiffFromPost += Math.abs(
+        item.ev.postSubsLiveTotal - item.sq.officialTableTotal
+      );
+      autoSubAbsDiffFromPre += Math.abs(
+        item.ev.preSubsLiveTotal - item.sq.officialTableTotal
+      );
+    }
+  }
+  const officialTableHasAutoSubs =
+    autoSubSquadCount >= 3 &&
+    autoSubAbsDiffFromPost / autoSubSquadCount < 0.35 &&
+    autoSubAbsDiffFromPost + 0.25 < autoSubAbsDiffFromPre;
+
+  const rawInterpPreSubs = interpolateExactRankFromAnchors(
     userEval.preSubsLiveTotalPoints,
     anchors,
     "preSubs",
     totalManagers
   );
-  const preSubsRank = officialMatchesPreSubs
-    ? officialEntryHistory!.overallRank!
-    : interpolatedPreSubsRank;
-
-  const rawPostSubsRank = interpolateRankFromAnchors(
+  const rawInterpPostSubs = interpolateExactRankFromAnchors(
     userEval.liveTotalPoints,
     anchors,
     "postSubs",
     totalManagers
   );
-  // Anchor Post-Subs delta cleanly onto official Pre-Subs when official Pre-Subs is exact
-  const postSubsRank = officialMatchesPreSubs
-    ? Math.max(
-        1,
-        Math.min(
-          totalManagers,
-          preSubsRank + (rawPostSubsRank - interpolatedPreSubsRank)
-        )
-      )
-    : rawPostSubsRank;
+
+  const canAnchorOfficial = Boolean(
+    officialEntryHistory?.overallRank &&
+      officialEntryHistory.overallRank > 0 &&
+      userEval.provisionalBonusTotal === 0 &&
+      !anyMatchInPlay
+  );
+
+  let officialCalibrationMode: "postSubs" | "preSubs" | "none" = "none";
+  let rankCalibRatio = 1;
+
+  if (
+    canAnchorOfficial &&
+    officialTableHasAutoSubs &&
+    officialEntryHistory!.totalPoints === userEval.liveTotalPoints
+  ) {
+    officialCalibrationMode = "postSubs";
+    rankCalibRatio =
+      officialEntryHistory!.overallRank! / Math.max(1, rawInterpPostSubs);
+  } else if (
+    canAnchorOfficial &&
+    !officialTableHasAutoSubs &&
+    officialEntryHistory!.totalPoints === userEval.preSubsLiveTotalPoints
+  ) {
+    officialCalibrationMode = "preSubs";
+    rankCalibRatio =
+      officialEntryHistory!.overallRank! / Math.max(1, rawInterpPreSubs);
+  }
+
+  const calibratedExactRank = (
+    score: number,
+    mode: "preSubs" | "postSubs"
+  ): number => {
+    if (
+      officialCalibrationMode === "postSubs" &&
+      mode === "postSubs" &&
+      Math.abs(score - userEval.liveTotalPoints) < 1e-6
+    ) {
+      return officialEntryHistory!.overallRank!;
+    }
+    if (
+      officialCalibrationMode === "preSubs" &&
+      mode === "preSubs" &&
+      Math.abs(score - userEval.preSubsLiveTotalPoints) < 1e-6
+    ) {
+      return officialEntryHistory!.overallRank!;
+    }
+    const raw = interpolateExactRankFromAnchors(
+      score,
+      anchors,
+      mode,
+      totalManagers
+    );
+    return Math.max(1, Math.min(totalManagers, raw * rankCalibRatio));
+  };
+
+  const calibratedRank = (
+    score: number,
+    mode: "preSubs" | "postSubs"
+  ): number => Math.round(calibratedExactRank(score, mode));
+
+  const preSubsRank = calibratedRank(
+    userEval.preSubsLiveTotalPoints,
+    "preSubs"
+  );
+  const postSubsRank = calibratedRank(userEval.liveTotalPoints, "postSubs");
+
+  const calibratedScoreAtRank = (
+    targetRank: number,
+    mode: "preSubs" | "postSubs"
+  ): number =>
+    interpolateScoreAtRank(
+      Math.max(1, targetRank / Math.max(0.25, rankCalibRatio)),
+      anchors,
+      mode
+    );
 
   // Exact Safety Score at `userPreGwRank`
   const refRankForSafety = userPreGwRank ?? postSubsRank;
-  const preSubsRequiredTotal = interpolateScoreAtRank(
+  const preSubsRequiredTotal = calibratedScoreAtRank(
     refRankForSafety,
-    anchors,
     "preSubs"
   );
-  const postSubsRequiredTotal = interpolateScoreAtRank(
+  const postSubsRequiredTotal = calibratedScoreAtRank(
     refRankForSafety,
-    anchors,
     "postSubs"
   );
 
@@ -1473,6 +1567,10 @@ export function computeLiveRankIntelligence(params: {
   const top10kChipWeights = { wildcard: 0, freehit: 0, bboost: 0, "3xc": 0 };
   const nearChipWeights = { wildcard: 0, freehit: 0, bboost: 0, "3xc": 0 };
 
+  const isFullCohort = cohort.strata.length >= 26;
+  const nearBandwidth =
+    targetRankForNear < 2_500 ? 0.28 : isFullCohort ? 0.16 : 0.24;
+
   // Stratum weight lookup
   const stratumByIdx = new Map(cohort.strata.map((s) => [s.index, s]));
 
@@ -1485,15 +1583,15 @@ export function computeLiveRankIntelligence(params: {
     );
     const htWeight = stMeta ? stMeta.weight / stItemsLen : 1;
 
-    // Elite (Pre-GW Top ~1.5k, Horvitz-Thompson weighted)
-    if (preRank <= 1_800) {
+    // Elite (Pre-GW Top 1k, Horvitz-Thompson weighted)
+    if (preRank <= 1_000) {
       eliteCount += htWeight;
       eliteNetSum += item.ev.postSubsNetGw * htWeight;
       eliteCapSum += item.ev.captainContribution * htWeight;
     }
 
-    // Pre-GW Top 10k (Horvitz-Thompson weighted to eliminate survivorship bias!)
-    if (preRank <= 10_500) {
+    // Pre-GW Top 10k (Horvitz-Thompson weighted across dense 32-stratum cohort to eliminate survivorship bias)
+    if (preRank <= 10_000) {
       top10kCount += htWeight;
       top10kNetSum += item.ev.postSubsNetGw * htWeight;
       top10kCapSum += item.ev.captainContribution * htWeight;
@@ -1509,10 +1607,12 @@ export function computeLiveRankIntelligence(params: {
       }
     }
 
-    // Near-You Gaussian kernel on Pre-GW Rank (`log10(preRank)`)
-    const distLog = (Math.log10(Math.max(50, preRank)) - targetLogRank) / 0.35;
-    const nearW = Math.exp(-0.5 * distLog * distLog);
-    if (nearW > 0.005) {
+    // Near-You Horvitz-Thompson Nadaraya-Watson Gaussian kernel on Pre-GW Rank (`log10(preRank)`)
+    const distLog =
+      (Math.log10(Math.max(50, preRank)) - targetLogRank) / nearBandwidth;
+    const kernelVal = Math.exp(-0.5 * distLog * distLog);
+    if (kernelVal > 0.005) {
+      const nearW = htWeight * kernelVal;
       nearWeightTotal += nearW;
       nearNetWeightedSum += item.ev.postSubsNetGw * nearW;
       nearCapWeightedSum += item.ev.captainContribution * nearW;
@@ -1669,9 +1769,7 @@ export function computeLiveRankIntelligence(params: {
   const milestones: RankMilestoneItem[] = MILESTONE_SPECS.filter(
     (m) => m.targetRank < totalManagers
   ).map((m) => {
-    const req = Math.ceil(
-      interpolateScoreAtRank(m.targetRank, anchors, "postSubs")
-    );
+    const req = Math.ceil(calibratedScoreAtRank(m.targetRank, "postSubs"));
     return {
       key: m.key,
       targetRank: m.targetRank,
@@ -1681,52 +1779,35 @@ export function computeLiveRankIntelligence(params: {
     };
   });
 
-  // Compact What-If Curve around user's live total (`-35 .. +65` pts)
+  // Compact Calibrated What-If Curve around user's live total (`-35 .. +65` pts)
+  // Guaranteed `postSubsRank === rank.postSubsRank` at `delta === 0` (zero calibration drift!)
   const whatIfCurve: WhatIfRankPoint[] = [];
   const centerScore = userEval.liveTotalPoints;
   for (let delta = -35; delta <= 65; delta += 1) {
     const sc = centerScore + delta;
-    const pSub = interpolateRankFromAnchors(sc, anchors, "preSubs", totalManagers);
-    const postSub = interpolateRankFromAnchors(
-      sc,
-      anchors,
-      "postSubs",
-      totalManagers
-    );
     whatIfCurve.push({
       score: sc,
-      preSubsRank: pSub,
-      postSubsRank: postSub,
+      preSubsRank: calibratedRank(sc, "preSubs"),
+      postSubsRank: calibratedRank(sc, "postSubs"),
     });
   }
 
-  // Exact local rank sensitivity (places swung per 1 net point around viewer's live total)
-  const rankAtMinus2 = interpolateRankFromAnchors(
-    centerScore - 2,
-    anchors,
-    "postSubs",
-    totalManagers
-  );
-  const rankAtPlus2 = interpolateRankFromAnchors(
-    centerScore + 2,
-    anchors,
-    "postSubs",
-    totalManagers
-  );
+  // Exact calibrated local rank sensitivity (places swung per 1 net point around viewer's live total)
+  const rankAtMinus2 = calibratedExactRank(centerScore - 2, "postSubs");
+  const rankAtPlus2 = calibratedExactRank(centerScore + 2, "postSubs");
   const ranksPerPoint = Math.max(
     1,
     Math.round(Math.abs(rankAtMinus2 - rankAtPlus2) / 4)
   );
 
+  const exactBasePostSubsRank = calibratedExactRank(centerScore, "postSubs");
   const computeRanksSwung = (netImpactPoints: number): number => {
     if (Math.abs(netImpactPoints) < 0.05) return 0;
-    const rankWithout = interpolateRankFromAnchors(
+    const exactRankWithout = calibratedExactRank(
       centerScore - netImpactPoints,
-      anchors,
-      "postSubs",
-      totalManagers
+      "postSubs"
     );
-    return rankWithout - postSubsRank;
+    return Math.round(exactRankWithout - exactBasePostSubsRank);
   };
 
   const hydrateTriplet = (t: {

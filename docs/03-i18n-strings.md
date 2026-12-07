@@ -2561,6 +2561,11 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.trioEmptyHero` | Awaiting 4+ pt return | بانتظار تألق لاعبيك |
 | `live.trioEmptyLetdown` | No letdowns yet | لا خيبات حتى الآن |
 | `live.trioEmptyCrusher` | No rival damage yet | لا تهديد حتى الآن |
+| `live.popupImpactHeading` | Ownership & Rank Impact | تأثير الملكية والترتيب |
+| `live.statEffectiveEoNear` | Effective Ownership (My Rank) | الملكية الفعلية (حول ترتيبي) |
+| `live.statEffectiveEoTop10k` | Effective Ownership (Top 10k) | الملكية الفعلية (أول 10 آلاف) |
+| `live.statNetPointsEdge` | Net Points Impact | صافي تأثير النقاط |
+| `live.statRankPlacesImpact` | Live Rank Impact | التأثير على مركزك |
 
 ## 4. FPL glossary
 
@@ -2598,4 +2603,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2497 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2502 keys, generated from `src/i18n/dictionaries/en.ts`._

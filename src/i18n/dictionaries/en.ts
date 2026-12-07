@@ -3002,6 +3002,11 @@ export const en = {
     trioEmptyHero: "Awaiting 4+ pt return",
     trioEmptyLetdown: "No letdowns yet",
     trioEmptyCrusher: "No rival damage yet",
+    popupImpactHeading: "Ownership & Rank Impact",
+    statEffectiveEoNear: "Effective Ownership (My Rank)",
+    statEffectiveEoTop10k: "Effective Ownership (Top 10k)",
+    statNetPointsEdge: "Net Points Impact",
+    statRankPlacesImpact: "Live Rank Impact",
   },
 };
 

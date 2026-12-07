@@ -316,6 +316,12 @@
   --text-live-tile-label: 0.625rem;
   --text-live-player-name: 0.75rem;
   --text-live-pitch-eo: 0.5rem;
+  --live-pitch-data-mobile-h: 2.5rem;
+  --live-pitch-data-sm-h: 2.75rem;
+  --text-live-pitch-rank: 0.6875rem;
+  --text-live-pitch-rank-sm: 0.78125rem;
+  --text-live-pitch-rank-unit: 0.59375rem;
+  --text-live-pitch-rank-unit-sm: 0.6875rem;
   --text-live-tab-mobile: 0.6875rem;
   --live-col-player: 44%;
   --live-col-match: 22%;

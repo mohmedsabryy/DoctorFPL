@@ -2974,5 +2974,10 @@ export const ar: Dictionary = {
     trioEmptyHero: "بانتظار تألق لاعبيك",
     trioEmptyLetdown: "لا خيبات حتى الآن",
     trioEmptyCrusher: "لا تهديد حتى الآن",
+    popupImpactHeading: "تأثير الملكية والترتيب",
+    statEffectiveEoNear: "الملكية الفعلية (حول ترتيبي)",
+    statEffectiveEoTop10k: "الملكية الفعلية (أول 10 آلاف)",
+    statNetPointsEdge: "صافي تأثير النقاط",
+    statRankPlacesImpact: "التأثير على مركزك",
   },
 };

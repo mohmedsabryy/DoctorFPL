@@ -29,6 +29,7 @@ import type { WhatIfRankPoint } from "@/server/services/live-rank";
 import { cn } from "@/lib/utils";
 import {
   formatCompactRankPlaces,
+  pointUnitForCount,
   splitCompactRankParts,
 } from "./live-format";
 import {
@@ -37,6 +38,8 @@ import {
 } from "./live-spotlight-trio";
 
 export type RivalPitchHighlight = "shared" | "danger" | "rival_cap_edge";
+
+const exactRankFmt = new Intl.NumberFormat("en-US");
 
 function lookupCurveRank(
   effectiveScore: number,
@@ -61,6 +64,8 @@ function lookupCurveRank(
     const hi = curve[i + 1]!;
     if (effectiveScore >= lo.score && effectiveScore <= hi.score) {
       const t = effectiveScore - lo.score;
+      if (t <= 1e-6) return lo.postSubsRank;
+      if (t >= 1 - 1e-6) return hi.postSubsRank;
       const logR =
         Math.log(Math.max(1, lo.postSubsRank)) +
         t *
@@ -335,7 +340,7 @@ function PlannerStyleLiveCard({
     isStandardMyPitch &&
     slot.isActiveScoring &&
     (hasPlayedOrLive || lockedZero) &&
-    Math.abs(ranksSwung) >= 200;
+    Math.abs(ranksSwung) >= 10;
   const isRankUp = ranksSwung > 0;
   const rankParts = showRankSwingBar
     ? splitCompactRankParts(ranksSwung, copy)
@@ -473,7 +478,14 @@ function PlannerStyleLiveCard({
               <span className="truncate">{displayName}</span>
             </div>
 
-            <div className="h-[var(--planner-data-mobile-h)] w-full sm:h-[var(--planner-data-sm-h)]">
+            <div
+              className={cn(
+                "w-full",
+                isStandardMyPitch
+                  ? "h-[var(--live-pitch-data-mobile-h)] sm:h-[var(--live-pitch-data-sm-h)]"
+                  : "h-[var(--planner-data-mobile-h)] sm:h-[var(--planner-data-sm-h)]"
+              )}
+            >
               {threatMode ? (
                 <div className="grid h-full grid-rows-2">
                   <div
@@ -540,7 +552,7 @@ function PlannerStyleLiveCard({
                   {showRankSwingBar && rankParts ? (
                     <div
                       className={cn(
-                        "flex items-center justify-center gap-0.5 border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold tracking-tight whitespace-nowrap tabular-nums sm:text-chip-gw",
+                        "flex items-center justify-center gap-0.5 border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-live-pitch-rank)] leading-none font-black tracking-tight whitespace-nowrap tabular-nums sm:text-[length:var(--text-live-pitch-rank-sm)]",
                         isRankUp
                           ? "live-pitch-impact-up"
                           : "live-pitch-impact-down"
@@ -552,7 +564,7 @@ function PlannerStyleLiveCard({
                           : `▼ -${rankParts.numStr}`}
                       </span>
                       {rankParts.unitStr ? (
-                        <span className="font-sans text-[length:var(--text-planner-next3-row)] font-extrabold sm:text-[length:var(--text-planner-fdr)]">
+                        <span className="font-sans text-[length:var(--text-live-pitch-rank-unit)] font-extrabold sm:text-[length:var(--text-live-pitch-rank-unit-sm)]">
                           {rankParts.unitStr}
                         </span>
                       ) : null}
@@ -1094,6 +1106,101 @@ export function LivePitchView({
                     </span>
                   </div>
                 </div>
+
+                {!threatMode &&
+                !rivalHighlightByElement &&
+                eoByElement[selectedSlot.element] !== undefined ? (
+                  (() => {
+                    const slotEo = eoByElement[selectedSlot.element] ?? 0;
+                    const effMult = selectedSlot.isActiveScoring
+                      ? selectedSlot.effectiveMultiplier
+                      : 0;
+                    const netPtsVal =
+                      Math.round(
+                        (effMult - slotEo / 100) * selectedSlot.rawPoints * 100
+                      ) / 100;
+                    const slotSwing =
+                      ranksSwungByElement[selectedSlot.element] ?? 0;
+                    const absPts = Math.abs(netPtsVal).toFixed(2);
+                    const ptsUnit = pointUnitForCount(
+                      Math.round(Math.abs(netPtsVal)),
+                      copy
+                    );
+
+                    return (
+                      <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5">
+                        <div className="py-2 text-[length:var(--text-live-sub)] font-extrabold tracking-wide text-navy">
+                          {copy.popupImpactHeading}
+                        </div>
+                        <div className="flex items-center justify-between py-2 text-xs">
+                          <span className="text-muted-foreground">
+                            {eoTier === "near"
+                              ? copy.statEffectiveEoNear
+                              : copy.statEffectiveEoTop10k}
+                          </span>
+                          <span
+                            dir="ltr"
+                            className="inline-block font-bold text-navy tabular-nums"
+                          >
+                            {slotEo.toFixed(1)}%
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between py-2 text-xs">
+                          <span className="text-muted-foreground">
+                            {copy.statNetPointsEdge}
+                          </span>
+                          <span
+                            className={cn(
+                              "font-bold tabular-nums",
+                              netPtsVal > 0.04
+                                ? "text-pitch-strong"
+                                : netPtsVal < -0.04
+                                  ? "text-danger"
+                                  : "text-navy"
+                            )}
+                          >
+                            <span dir="ltr" className="inline-block">
+                              {netPtsVal > 0.04
+                                ? `+${absPts}`
+                                : netPtsVal < -0.04
+                                  ? `-${absPts}`
+                                  : "0.00"}
+                            </span>{" "}
+                            {ptsUnit}
+                          </span>
+                        </div>
+                        {selectedSlot.isActiveScoring &&
+                        (selectedSlot.minutes > 0 ||
+                          selectedSlot.hasInPlayFixture ||
+                          selectedSlot.allFixturesFinished) ? (
+                          <div className="flex items-center justify-between py-2.5 text-xs">
+                            <span className="font-bold text-navy">
+                              {copy.statRankPlacesImpact}
+                            </span>
+                            <span
+                              className={cn(
+                                "font-extrabold tabular-nums",
+                                slotSwing > 0
+                                  ? "text-pitch-strong"
+                                  : slotSwing < 0
+                                    ? "text-danger"
+                                    : "text-navy"
+                              )}
+                            >
+                              <span dir="ltr" className="inline-block">
+                                {slotSwing > 0
+                                  ? `▲ +${exactRankFmt.format(Math.abs(slotSwing))}`
+                                  : slotSwing < 0
+                                    ? `▼ -${exactRankFmt.format(Math.abs(slotSwing))}`
+                                    : "0"}
+                              </span>
+                            </span>
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })()
+                ) : null}
 
                 {selectedSlot.player ? (
                   <div className="pt-1">
