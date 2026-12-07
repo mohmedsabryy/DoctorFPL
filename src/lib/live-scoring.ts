@@ -2017,3 +2017,52 @@ export function buildThreatPitchSquad(params: {
     ranksLostByElement,
   };
 }
+
+export type WhatIfCurvePoint = {
+  score: number;
+  postSubsRank: number;
+  preSubsRank: number;
+};
+
+/**
+ * Canonical log-linear score-to-rank interpolator shared by server rank-swing
+ * hydration (`live-rank.ts`), Pitch cards & Tap Popups (`live-pitch-view.tsx`),
+ * and the What-If simulator (`live-whatif-panel.tsx`) so every surface agrees
+ * to the exact integer rank.
+ */
+export function lookupWhatIfCurveRank(
+  effectiveScore: number,
+  curve: readonly WhatIfCurvePoint[] | undefined,
+  fallbackRank: number
+): number {
+  if (!curve || curve.length === 0) return fallbackRank;
+  const first = curve[0]!;
+  const last = curve[curve.length - 1]!;
+
+  if (effectiveScore <= first.score) {
+    const deficit = first.score - effectiveScore;
+    return Math.round(first.postSubsRank + deficit * 32_000);
+  }
+  if (effectiveScore >= last.score) {
+    const excess = effectiveScore - last.score;
+    return Math.max(1, Math.round(last.postSubsRank * Math.exp(-0.28 * excess)));
+  }
+
+  for (let i = 0; i < curve.length - 1; i += 1) {
+    const lo = curve[i]!;
+    const hi = curve[i + 1]!;
+    if (effectiveScore >= lo.score && effectiveScore <= hi.score) {
+      const t = effectiveScore - lo.score;
+      if (t <= 1e-6) return lo.postSubsRank;
+      if (t >= 1 - 1e-6) return hi.postSubsRank;
+      const logR =
+        Math.log(Math.max(1, lo.postSubsRank)) +
+        t *
+          (Math.log(Math.max(1, hi.postSubsRank)) -
+            Math.log(Math.max(1, lo.postSubsRank)));
+      return Math.max(1, Math.round(Math.exp(logR)));
+    }
+  }
+
+  return fallbackRank;
+}

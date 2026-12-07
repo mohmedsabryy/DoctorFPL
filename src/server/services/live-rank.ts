@@ -26,6 +26,7 @@ import {
   computeEoBreakdown,
   evaluateCompactCohortSquad,
   evaluateSquadLive,
+  lookupWhatIfCurveRank,
   type ClubRankImpactRow,
   type CompactCohortSquad,
   type EdgeRadarItem,
@@ -59,14 +60,14 @@ import {
 
 const FPL_OVERALL_LEAGUE_ID = 314;
 const DEFAULT_TOTAL_MANAGERS = 11_350_000;
-const COHORT_SNAPSHOT_PREFIX = "live-cohort/v3/gw/";
+const COHORT_SNAPSHOT_PREFIX = "live-cohort/v4/gw/";
 const COHORT_BUILD_LOCK_SECONDS = 55;
 
 /**
- * 32 dense stratified pages across Official FPL Overall League (`314`),
+ * 43 dense stratified pages across Official FPL Overall League (`314`),
  * capturing exact milestone boundaries (`1k`, `10k`, `50k`, `100k`, `250k`,
  * `500k`, `1M`, `2M`, `3M`, `5M`, `10M+`), 8 dedicated Top-10k strata plus
- * tight `13k`/`21k` boundary cushions, and high density across `1M..4.5M`.
+ * tight `13k`/`21k` boundary cushions, and high density across `100k..4.5M`.
  */
 const COHORT_PAGE_SPECS: ReadonlyArray<{
   page: number;
@@ -84,24 +85,35 @@ const COHORT_PAGE_SPECS: ReadonlyArray<{
   { page: 420, sampleCount: 15 },
   { page: 650, sampleCount: 14 },
   { page: 1000, sampleCount: 14 },
+  { page: 1400, sampleCount: 14 },
   { page: 2000, sampleCount: 14 },
-  { page: 3500, sampleCount: 13 },
-  { page: 5000, sampleCount: 14 },
-  { page: 7500, sampleCount: 13 },
-  { page: 10000, sampleCount: 14 },
-  { page: 15000, sampleCount: 13 },
-  { page: 20000, sampleCount: 15 },
-  { page: 26000, sampleCount: 14 },
-  { page: 33000, sampleCount: 14 },
-  { page: 40000, sampleCount: 14 },
-  { page: 47000, sampleCount: 15 },
-  { page: 54000, sampleCount: 16 },
+  { page: 2700, sampleCount: 14 },
+  { page: 3500, sampleCount: 14 },
+  { page: 4400, sampleCount: 14 },
+  { page: 5500, sampleCount: 14 },
+  { page: 7000, sampleCount: 14 },
+  { page: 8800, sampleCount: 14 },
+  { page: 11000, sampleCount: 14 },
+  { page: 14000, sampleCount: 14 },
+  { page: 17500, sampleCount: 14 },
+  { page: 21000, sampleCount: 15 },
+  { page: 25000, sampleCount: 15 },
+  { page: 29500, sampleCount: 15 },
+  { page: 34000, sampleCount: 15 },
+  { page: 38500, sampleCount: 15 },
+  { page: 43000, sampleCount: 15 },
+  { page: 47500, sampleCount: 15 },
+  { page: 52000, sampleCount: 16 },
+  { page: 56500, sampleCount: 16 },
   { page: 61000, sampleCount: 16 },
-  { page: 70000, sampleCount: 14 },
-  { page: 82000, sampleCount: 14 },
+  { page: 66000, sampleCount: 15 },
+  { page: 72000, sampleCount: 14 },
+  { page: 79000, sampleCount: 14 },
+  { page: 88000, sampleCount: 14 },
   { page: 100000, sampleCount: 12 },
-  { page: 130000, sampleCount: 10 },
-  { page: 165000, sampleCount: 10 },
+  { page: 120000, sampleCount: 10 },
+  { page: 145000, sampleCount: 10 },
+  { page: 175000, sampleCount: 10 },
   { page: 200000, sampleCount: 10 },
   { page: 220000, sampleCount: 8 },
 ];
@@ -116,12 +128,21 @@ export type CohortStratumMeta = {
 };
 
 export type GwCohortSnapshot = {
-  version: 3;
+  version: 4;
   gameweekId: number;
   totalManagers: number;
   nightlyBatchApplied: boolean;
   builtAt: string;
   strata: CohortStratumMeta[];
+  squads: CompactCohortSquad[];
+};
+
+type NearRankBucketSnapshot = {
+  version: 5;
+  gameweekId: number;
+  bucketId: number;
+  centerRank: number;
+  builtAt: string;
   squads: CompactCohortSquad[];
 };
 
@@ -729,7 +750,7 @@ export async function buildAndPersistGwCohort(
   if (squads.length < 40) return null;
 
   const snapshot: GwCohortSnapshot = {
-    version: 3,
+    version: 4,
     gameweekId,
     totalManagers,
     nightlyBatchApplied,
@@ -768,7 +789,7 @@ function isCohortSnapshot(val: unknown): val is GwCohortSnapshot {
   if (typeof val !== "object" || val === null) return false;
   const rec = val as Record<string, unknown>;
   return (
-    rec.version === 3 &&
+    rec.version === 4 &&
     typeof rec.gameweekId === "number" &&
     Array.isArray(rec.strata) &&
     Array.isArray(rec.squads) &&
@@ -784,7 +805,7 @@ export async function getOrLoadGwCohort(gameweekId: number): Promise<{
     CACHE_KEYS.liveCohort(gameweekId)
   );
   if (cached && isCohortSnapshot(cached.value)) {
-    const isFull = cached.value.strata.length >= 26;
+    const isFull = cached.value.strata.length >= 34;
     return { cohort: cached.value, needsFullUpgrade: !isFull };
   }
 
@@ -830,6 +851,176 @@ export async function triggerBackgroundFullCohortBuild(
   );
   if (!locked) return;
   await buildAndPersistGwCohort(gameweekId, { fastMode: false });
+}
+
+/**
+ * Loads or builds a dedicated unbiased `Near-Rank` local sub-cohort (~180
+ * real squads strictly within +-15% of the manager's Pre-GW rank bucket).
+ *
+ * - Before FPL's nightly rank update (`!nightlyBatchApplied`): `League 314`
+ *   is ordered directly by `preGwRank`, so 5 local pages around `centerPage`
+ *   give a pure zero-survivorship-bias sample.
+ * - After FPL's nightly rank update (`nightlyBatchApplied`): samples an
+ *   18-page equally-spaced linear grid across `[0.55x .. 1.45x]` of
+ *   `centerPage` (equal Horvitz-Thompson inclusion weight across green, flat,
+ *   and red post-GW arrows) and filters strictly to `preGwRank` in
+ *   `[0.84 * centerRank, 1.18 * centerRank]`.
+ */
+async function getOrLoadNearRankBucket(params: {
+  gameweekId: number;
+  preGwRank: number | null;
+  nightlyBatchApplied: boolean;
+  isFinishedGw: boolean;
+}): Promise<CompactCohortSquad[] | null> {
+  const { gameweekId, preGwRank, nightlyBatchApplied, isFinishedGw } = params;
+  if (preGwRank === null || preGwRank < 15_000) return null;
+
+  const clampedRank = Math.min(9_500_000, Math.max(15_000, preGwRank));
+  const bucketId = Math.round(Math.log10(clampedRank) * 32);
+  const centerRank = Math.round(10 ** (bucketId / 32));
+  const cacheKey = CACHE_KEYS.liveNearBucket(gameweekId, bucketId);
+
+  const cached = await cacheGet<NearRankBucketSnapshot>(cacheKey);
+  if (
+    cached &&
+    cached.value.version === 5 &&
+    Array.isArray(cached.value.squads) &&
+    cached.value.squads.length >= 40
+  ) {
+    return cached.value.squads;
+  }
+
+  const locked = await tryAcquireLock(
+    CACHE_KEYS.liveNearBucketLock(gameweekId, bucketId),
+    25
+  );
+  if (!locked) return null;
+
+  const centerPage = Math.max(1, Math.min(225_000, Math.ceil(centerRank / 50)));
+  let selectedRows: FplClassicLeagueStandingRow[] = [];
+
+  if (!nightlyBatchApplied) {
+    const pages = [
+      ...new Set(
+        [
+          centerPage - 4,
+          centerPage - 2,
+          centerPage,
+          centerPage + 2,
+          centerPage + 4,
+        ].map((p) => Math.max(1, Math.min(225_000, p)))
+      ),
+    ];
+    const pageResponses = await Promise.all(
+      pages.map((p) => readOrFetchClassicLeaguePage(FPL_OVERALL_LEAGUE_ID, p))
+    );
+    const allRows = pageResponses.flatMap((res) =>
+      res.ok ? res.standings.results : []
+    );
+    selectedRows = sampleEvenly(allRows, 180);
+  } else {
+    const loPage = Math.max(1, Math.round(centerPage * 0.55));
+    const hiPage = Math.min(225_000, Math.round(centerPage * 1.45));
+    const K = 32;
+    const span = Math.max(K, hiPage - loPage);
+    const GOLDEN_RATIO_CONJ = 0.61803398875;
+    const gridPages = [
+      ...new Set(
+        Array.from({ length: K }, (_, k) => {
+          const phase = ((k + 1) * GOLDEN_RATIO_CONJ) % 1;
+          const p = Math.round(loPage + ((k + phase) / K) * span);
+          return Math.max(1, Math.min(225_000, p));
+        })
+      ),
+    ];
+
+    // Fetch in 2 chunks of 16 so FPL's standings endpoint never throttles bursts
+    const pageResponses: Array<
+      Awaited<ReturnType<typeof readOrFetchClassicLeaguePage>>
+    > = [];
+    for (let i = 0; i < gridPages.length; i += 16) {
+      const chunk = gridPages.slice(i, i + 16);
+      const chunkRes = await Promise.all(
+        chunk.map((p) => readOrFetchClassicLeaguePage(FPL_OVERALL_LEAGUE_ID, p))
+      );
+      pageResponses.push(...chunkRes);
+    }
+
+    const matchedRows: FplClassicLeagueStandingRow[] = [];
+    const minPre = centerRank * 0.86;
+    const maxPre = centerRank * 1.15;
+    for (const res of pageResponses) {
+      if (!res.ok) continue;
+      for (const row of res.standings.results) {
+        const rPre = row.lastRank > 0 ? row.lastRank : row.rank;
+        if (rPre >= minPre && rPre <= maxPre) {
+          matchedRows.push(row);
+        }
+      }
+    }
+    selectedRows = sampleEvenly(matchedRows, 200);
+  }
+
+  if (selectedRows.length < 40) return null;
+
+  const picksMap = await loadBatchManagerGwPicks(
+    selectedRows.map((r) => r.entry),
+    gameweekId,
+    isFinishedGw,
+    28
+  );
+
+  const squads: CompactCohortSquad[] = [];
+  for (const row of selectedRows) {
+    const picks = picksMap.get(row.entry);
+    if (!picks || picks.picks.length < 15) continue;
+
+    const hitCost = picks.entryHistory?.eventTransfersCost ?? 0;
+    const preGwTotal = inferPreGwTotalFromLeagueRow(
+      row,
+      hitCost,
+      nightlyBatchApplied
+    );
+    const cap =
+      picks.picks.find((p) => p.isCaptain)?.element ?? picks.picks[0]!.element;
+    const vice =
+      picks.picks.find((p) => p.isViceCaptain)?.element ??
+      picks.picks[1]!.element;
+
+    squads.push({
+      entry: row.entry,
+      stratumIndex: -1,
+      preGwTotal,
+      preGwRank: row.lastRank > 0 ? row.lastRank : row.rank,
+      officialTableTotal: row.total,
+      hitCost,
+      chip: picks.activeChip,
+      captainId: cap,
+      viceId: vice,
+      elements: picks.picks.map((p) => p.element),
+    });
+  }
+
+  if (squads.length < 40) return null;
+
+  const snapshot: NearRankBucketSnapshot = {
+    version: 5,
+    gameweekId,
+    bucketId,
+    centerRank,
+    builtAt: new Date().toISOString(),
+    squads,
+  };
+
+  await cacheSet(
+    cacheKey,
+    snapshot,
+    isFinishedGw
+      ? CACHE_TTL_SECONDS.liveNearBucketFinished
+      : CACHE_TTL_SECONDS.liveNearBucketActive
+  );
+
+  return squads;
 }
 
 type ScoreRankAnchor = {
@@ -1156,6 +1347,7 @@ export function computeLiveRankIntelligence(params: {
   userEval: EvaluatedSquadLive;
   officialEntryHistory: FplManagerPicks["entryHistory"];
   exactPreGwPageRow: FplClassicLeagueStandingRow | null;
+  nearBucketSquads?: CompactCohortSquad[] | null;
   cohort: GwCohortSnapshot | null;
   livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
   overallAverageGross: number | null;
@@ -1167,6 +1359,7 @@ export function computeLiveRankIntelligence(params: {
     userEval,
     officialEntryHistory,
     exactPreGwPageRow,
+    nearBucketSquads = null,
     cohort,
     livePlayers,
     overallAverageGross,
@@ -1367,7 +1560,7 @@ export function computeLiveRankIntelligence(params: {
   if (userPreGwRank !== null && userPreGwRank > 0 && exactPreGwPageRow) {
     const targetLog = Math.log10(Math.max(25, userPreGwRank));
     const hasVeryCloseStratum = stratumRawShifts.some(
-      (r) => Math.abs(r.logRank - targetLog) < 0.025
+      (r) => Math.abs(r.logRank - targetLog) < 0.0008
     );
     if (!hasVeryCloseStratum) {
       const { preShift, postShift } = smoothShiftAtLogRank(targetLog);
@@ -1494,16 +1687,19 @@ export function computeLiveRankIntelligence(params: {
       mode
     );
 
-  // Exact Safety Score at `userPreGwRank`
+  // Exact Safety Score at `userPreGwRank` (anchored directly to `exactPreGwPageRow` when available)
   const refRankForSafety = userPreGwRank ?? postSubsRank;
-  const preSubsRequiredTotal = calibratedScoreAtRank(
-    refRankForSafety,
-    "preSubs"
-  );
-  const postSubsRequiredTotal = calibratedScoreAtRank(
-    refRankForSafety,
-    "postSubs"
-  );
+  let preSubsRequiredTotal: number;
+  let postSubsRequiredTotal: number;
+  if (userPreGwRank !== null && userPreGwRank > 0 && exactPreGwPageRow) {
+    const targetSafetyLog = Math.log10(Math.max(25, userPreGwRank));
+    const { preShift, postShift } = smoothShiftAtLogRank(targetSafetyLog);
+    preSubsRequiredTotal = exactPreGwPageRow.total + preShift;
+    postSubsRequiredTotal = exactPreGwPageRow.total + postShift;
+  } else {
+    preSubsRequiredTotal = calibratedScoreAtRank(refRankForSafety, "preSubs");
+    postSubsRequiredTotal = calibratedScoreAtRank(refRankForSafety, "postSubs");
+  }
 
   const preSubsSafetyScore = Math.round(preSubsRequiredTotal - userPreGwTotal);
   const safetyScore = Math.round(postSubsRequiredTotal - userPreGwTotal);
@@ -1555,7 +1751,6 @@ export function computeLiveRankIntelligence(params: {
   let overallCapWeightedSum = 0;
 
   const targetRankForNear = userPreGwRank ?? postSubsRank;
-  const targetLogRank = Math.log10(Math.max(50, targetRankForNear));
   const nearMap = new Map<
     number,
     { multSum: number; ownSum: number; capSum: number }
@@ -1567,9 +1762,9 @@ export function computeLiveRankIntelligence(params: {
   const top10kChipWeights = { wildcard: 0, freehit: 0, bboost: 0, "3xc": 0 };
   const nearChipWeights = { wildcard: 0, freehit: 0, bboost: 0, "3xc": 0 };
 
-  const isFullCohort = cohort.strata.length >= 26;
-  const nearBandwidth =
-    targetRankForNear < 2_500 ? 0.28 : isFullCohort ? 0.16 : 0.24;
+  const hasDedicatedNearBucket = Boolean(
+    nearBucketSquads && nearBucketSquads.length >= 40
+  );
 
   // Stratum weight lookup
   const stratumByIdx = new Map(cohort.strata.map((s) => [s.index, s]));
@@ -1590,7 +1785,7 @@ export function computeLiveRankIntelligence(params: {
       eliteCapSum += item.ev.captainContribution * htWeight;
     }
 
-    // Pre-GW Top 10k (Horvitz-Thompson weighted across dense 32-stratum cohort to eliminate survivorship bias)
+    // Pre-GW Top 10k (Horvitz-Thompson weighted across dense cohort to eliminate survivorship bias)
     if (preRank <= 10_000) {
       top10kCount += htWeight;
       top10kNetSum += item.ev.postSubsNetGw * htWeight;
@@ -1607,19 +1802,48 @@ export function computeLiveRankIntelligence(params: {
       }
     }
 
-    // Near-You Horvitz-Thompson Nadaraya-Watson Gaussian kernel on Pre-GW Rank (`log10(preRank)`)
-    const distLog =
-      (Math.log10(Math.max(50, preRank)) - targetLogRank) / nearBandwidth;
-    const kernelVal = Math.exp(-0.5 * distLog * distLog);
-    if (kernelVal > 0.005) {
-      const nearW = htWeight * kernelVal;
-      nearWeightTotal += nearW;
-      nearNetWeightedSum += item.ev.postSubsNetGw * nearW;
-      nearCapWeightedSum += item.ev.captainContribution * nearW;
-      if (item.sq.chip && item.sq.chip in nearChipWeights) {
-        nearChipWeights[item.sq.chip] += nearW;
+    // Fallback Near-You: strictly truncated symmetric linear-rank Gaussian (zero high-rank dead-team tail skew)
+    if (!hasDedicatedNearBucket) {
+      const relDist =
+        Math.abs(preRank - targetRankForNear) /
+        Math.max(250, targetRankForNear);
+      const maxRel = targetRankForNear < 15_000 ? 0.45 : 0.30;
+      const relSigma = targetRankForNear < 15_000 ? 0.22 : 0.15;
+      if (relDist <= maxRel) {
+        const kernelVal = Math.exp(-0.5 * (relDist / relSigma) ** 2);
+        const nearW = htWeight * kernelVal;
+        nearWeightTotal += nearW;
+        nearNetWeightedSum += item.ev.postSubsNetGw * nearW;
+        nearCapWeightedSum += item.ev.captainContribution * nearW;
+        if (item.sq.chip && item.sq.chip in nearChipWeights) {
+          nearChipWeights[item.sq.chip] += nearW;
+        }
+        for (const [elId, mult] of item.ev.activeMultipliers) {
+          const cur = nearMap.get(elId) ?? { multSum: 0, ownSum: 0, capSum: 0 };
+          cur.multSum += mult * nearW;
+          cur.ownSum += nearW;
+          if (mult >= 2) cur.capSum += nearW;
+          nearMap.set(elId, cur);
+        }
       }
-      for (const [elId, mult] of item.ev.activeMultipliers) {
+    }
+  }
+
+  // Dedicated high-precision unbiased Near-Rank local bucket (~180 peers strictly within +-15% of Pre-GW rank)
+  if (hasDedicatedNearBucket && nearBucketSquads) {
+    const linearSigma = Math.max(250, targetRankForNear * 0.15);
+    for (const sq of nearBucketSquads) {
+      const ev = evaluateCompactCohortSquad(sq, livePlayers);
+      const preRank = Math.max(1, sq.preGwRank);
+      const dist = (preRank - targetRankForNear) / linearSigma;
+      const nearW = Math.max(0.15, Math.exp(-0.5 * dist * dist));
+      nearWeightTotal += nearW;
+      nearNetWeightedSum += ev.postSubsNetGw * nearW;
+      nearCapWeightedSum += ev.captainContribution * nearW;
+      if (sq.chip && sq.chip in nearChipWeights) {
+        nearChipWeights[sq.chip] += nearW;
+      }
+      for (const [elId, mult] of ev.activeMultipliers) {
         const cur = nearMap.get(elId) ?? { multSum: 0, ownSum: 0, capSum: 0 };
         cur.multSum += mult * nearW;
         cur.ownSum += nearW;
@@ -1800,26 +2024,29 @@ export function computeLiveRankIntelligence(params: {
     Math.round(Math.abs(rankAtMinus2 - rankAtPlus2) / 4)
   );
 
-  const exactBasePostSubsRank = calibratedExactRank(centerScore, "postSubs");
-  const computeRanksSwung = (netImpactPoints: number): number => {
-    if (Math.abs(netImpactPoints) < 0.05) return 0;
-    const exactRankWithout = calibratedExactRank(
-      centerScore - netImpactPoints,
-      "postSubs"
+  const computeRanksSwung = (exactNetImpactPoints: number): number => {
+    if (Math.abs(exactNetImpactPoints) < 0.05) return 0;
+    const rankWithout = lookupWhatIfCurveRank(
+      centerScore - exactNetImpactPoints,
+      whatIfCurve,
+      postSubsRank
     );
-    return Math.round(exactRankWithout - exactBasePostSubsRank);
+    return rankWithout - postSubsRank;
   };
+
+  const exactCardSwing = (card: SpotlightImpactCard): number =>
+    computeRanksSwung(
+      (card.userMultiplier - card.eoPercent / 100) * card.rawPoints
+    );
 
   const hydrateTriplet = (t: {
     star: SpotlightImpactCard | null;
     flop: SpotlightImpactCard | null;
     killer: SpotlightImpactCard | null;
   }) => {
-    if (t.star) t.star.ranksSwung = computeRanksSwung(t.star.netImpactPoints);
-    if (t.flop) t.flop.ranksSwung = computeRanksSwung(t.flop.netImpactPoints);
-    if (t.killer) {
-      t.killer.ranksSwung = computeRanksSwung(t.killer.netImpactPoints);
-    }
+    if (t.star) t.star.ranksSwung = exactCardSwing(t.star);
+    if (t.flop) t.flop.ranksSwung = exactCardSwing(t.flop);
+    if (t.killer) t.killer.ranksSwung = exactCardSwing(t.killer);
   };
   hydrateTriplet(spotlights);
   hydrateTriplet(spotlightsTop10k);
@@ -1828,7 +2055,9 @@ export function computeLiveRankIntelligence(params: {
     const hydrate = (rows: EoPlayerImpactRow[]) =>
       rows.map((r) => ({
         ...r,
-        ranksSwung: computeRanksSwung(r.netImpactPoints),
+        ranksSwung: computeRanksSwung(
+          (r.userMultiplier - r.eoPercent / 100) * r.livePoints
+        ),
       }));
     return {
       boosters: hydrate(bd.boosters),
@@ -2330,27 +2559,34 @@ export async function loadLiveManagerDashboard(
     currentHistoryRow?.transfersCost ??
     0;
 
-  // Fetch exact League 314 page at viewer's Pre-GW Rank (1 Redis-cached call -> razor-sharp Safety Score!)
-  let exactPreGwPageRow: FplClassicLeagueStandingRow | null = null;
-  if (preGwRank !== null && preGwRank > 0) {
-    const preGwPage = Math.max(1, Math.ceil(preGwRank / 50));
-    if (preGwPage <= 250_000) {
+  // Fetch exact League 314 page at viewer's Pre-GW Rank AND dedicated unbiased Near-Rank local bucket in parallel
+  const [exactPreGwPageRow, nearBucketSquads] = await Promise.all([
+    (async (): Promise<FplClassicLeagueStandingRow | null> => {
+      if (preGwRank === null || preGwRank <= 0) return null;
+      const preGwPage = Math.max(1, Math.ceil(preGwRank / 50));
+      if (preGwPage > 250_000) return null;
       const pageRes = await readOrFetchClassicLeaguePage(
         FPL_OVERALL_LEAGUE_ID,
         preGwPage
       );
-      if (pageRes.ok && pageRes.standings.results.length > 0) {
-        const idxInPage = Math.min(
-          pageRes.standings.results.length - 1,
-          Math.max(0, (preGwRank - 1) % 50)
-        );
-        exactPreGwPageRow =
-          pageRes.standings.results[idxInPage] ??
-          pageRes.standings.results[0] ??
-          null;
-      }
-    }
-  }
+      if (!pageRes.ok || pageRes.standings.results.length === 0) return null;
+      const idxInPage = Math.min(
+        pageRes.standings.results.length - 1,
+        Math.max(0, (preGwRank - 1) % 50)
+      );
+      return (
+        pageRes.standings.results[idxInPage] ??
+        pageRes.standings.results[0] ??
+        null
+      );
+    })(),
+    getOrLoadNearRankBucket({
+      gameweekId,
+      preGwRank,
+      nightlyBatchApplied: cohortState.cohort?.nightlyBatchApplied ?? true,
+      isFinishedGw: Boolean(liveBundle?.allFinished),
+    }),
+  ]);
 
   const squadEval = evaluateSquadLive(
     loadedPicks.data,
@@ -2371,6 +2607,7 @@ export async function loadLiveManagerDashboard(
     userEval: squadEval,
     officialEntryHistory: loadedPicks.data.entryHistory,
     exactPreGwPageRow,
+    nearBucketSquads,
     cohort: cohortState.cohort,
     livePlayers,
     overallAverageGross: gwDbRow?.averageScore ?? null,

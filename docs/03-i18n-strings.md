@@ -2554,9 +2554,11 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.pitchEoToggleLabel` | Ownership & Rank Impact | الملكية الفعلية وأثر الترتيب |
 | `live.pitchEoMyRank` | My Rank | حول ترتيبي |
 | `live.pitchEoTop10k` | Top 10k | أول 10 آلاف |
-| `live.trioHeroTitle` | Gameweek Hero | بطل الجولة |
-| `live.trioLetdownTitle` | Gameweek Letdown | خيبة الجولة |
-| `live.trioCrusherTitle` | Rank Crusher | كابوس الجولة |
+| `live.trioHeroTitle` | GW Hero | بطل الجولة |
+| `live.trioLetdownTitle` | GW Letdown | خيبة الجولة |
+| `live.trioCrusherTitle` | GW Killer | كابوس الجولة |
+| `live.trioStatPts` | Pts | النقاط |
+| `live.trioStatEo` | EO | الملكية |
 | `live.trioEoShort` | EO {eo}% | ملكية {eo}% |
 | `live.trioEmptyHero` | Awaiting 4+ pt return | بانتظار تألق لاعبيك |
 | `live.trioEmptyLetdown` | No letdowns yet | لا خيبات حتى الآن |
@@ -2603,4 +2605,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2502 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2504 keys, generated from `src/i18n/dictionaries/en.ts`._

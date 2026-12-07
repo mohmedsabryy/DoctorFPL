@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Crown, Flame, TrendingDown } from "lucide-react";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
 import { localePath, type Locale } from "@/i18n/config";
-import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
+import { getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { SpotlightImpactCard } from "@/lib/live-scoring";
-import { formatPitchDisplayName } from "@/lib/pitch-squad";
 import { cn } from "@/lib/utils";
-import { formatPointsText, splitCompactRankParts } from "./live-format";
+import { formatCompactRankSymbol } from "./live-format";
 
 export type SpotlightTripletData = {
   star: SpotlightImpactCard | null;
@@ -17,30 +15,7 @@ export type SpotlightTripletData = {
   killer: SpotlightImpactCard | null;
 };
 
-function SmallChevron({ up }: { up: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 12 12"
-      fill="none"
-      className="size-2.5 shrink-0"
-    >
-      {up ? (
-        <polygon
-          points="2,8.2 3.4,9.6 6,7 8.6,9.6 10,8.2 6,4.2"
-          className="fill-current"
-        />
-      ) : (
-        <polygon
-          points="2,3.8 3.4,2.4 6,5 8.6,2.4 10,3.8 6,7.8"
-          className="fill-current"
-        />
-      )}
-    </svg>
-  );
-}
-
-function TrioPedestalCard({
+function TrioBroadcastCard({
   role,
   title,
   emptyText,
@@ -71,52 +46,48 @@ function TrioPedestalCard({
         ? "text-gold-strong"
         : "text-danger";
 
-  const Icon =
-    role === "hero" ? Crown : role === "letdown" ? TrendingDown : Flame;
-
   if (!card) {
     return (
       <div
         className={cn(
-          "flex flex-col items-center justify-between rounded-2xl p-2.5 text-center sm:p-3",
+          "flex min-w-0 flex-col items-center justify-between rounded-2xl px-1.5 py-2.5 text-center sm:p-3",
           surfaceClass
         )}
       >
-        <div
+        <span
           className={cn(
-            "inline-flex items-center justify-center gap-1 text-[length:var(--text-live-trio-title)] font-extrabold sm:text-xs",
+            "block w-full text-center text-[length:var(--text-live-trio-title)] leading-tight font-extrabold whitespace-nowrap sm:text-xs",
             titleColorClass
           )}
         >
-          <Icon aria-hidden="true" className="size-3 shrink-0" />
-          <span className="truncate">{title}</span>
-        </div>
-        <p className="my-6 text-[length:var(--text-live-micro)] font-semibold text-slate-500">
+          {title}
+        </span>
+        <p className="my-7 text-[length:var(--text-live-micro)] font-semibold text-slate-500">
           {emptyText}
         </p>
       </div>
     );
   }
 
-  const { label: displayName, sizeTier } = formatPitchDisplayName(
-    card.player.webName,
-    "en"
-  );
+  const fullName = card.player.webName.trim();
+  const nameLen = fullName.length;
   const nameClass =
-    sizeTier === "normal"
-      ? "text-xs sm:text-sm"
-      : sizeTier === "medium"
-        ? "text-[length:var(--text-live-sub)] sm:text-xs"
-        : "text-[length:var(--text-live-micro)] sm:text-xs";
+    nameLen <= 10
+      ? "text-[length:var(--text-live-trio-name)] whitespace-nowrap sm:text-sm"
+      : nameLen <= 14
+        ? "text-[length:var(--text-live-trio-name-md)] tracking-tight whitespace-nowrap sm:text-sm"
+        : "text-[length:var(--text-live-trio-name-sm)] tracking-tight break-words sm:text-xs";
 
   const shownPts =
     role === "crusher" || card.userMultiplier <= 1
       ? card.rawPoints
       : card.multipliedPoints;
 
-  const hasRankSwing = Math.abs(card.ranksSwung) >= 200;
+  const hasRankSwing = Math.abs(card.ranksSwung) >= 10;
   const isRankUp = card.ranksSwung > 0;
-  const rankParts = splitCompactRankParts(card.ranksSwung, copy);
+  const compactRank = hasRankSwing
+    ? formatCompactRankSymbol(card.ranksSwung)
+    : null;
 
   const signedNetPts =
     card.netImpactPoints > 0
@@ -127,93 +98,104 @@ function TrioPedestalCard({
     <Link
       href={`${localePath(locale, "/players")}?player=${card.player.id}`}
       className={cn(
-        "group flex min-w-0 flex-col items-center justify-between rounded-2xl p-2 text-center transition-transform hover:-translate-y-0.5 sm:p-3",
+        "group flex min-w-0 flex-col items-center justify-between rounded-2xl px-1.5 pt-2.5 pb-2 text-center transition-transform hover:-translate-y-0.5 sm:p-3",
         surfaceClass
       )}
     >
-      {/* Top Role Title */}
-      <div
+      {/* Zone 1: Clean Icon-Free Role Header */}
+      <span
         className={cn(
-          "inline-flex max-w-full items-center justify-center gap-1 text-[length:var(--text-live-trio-title)] leading-tight font-extrabold sm:text-xs",
+          "block w-full text-center text-[length:var(--text-live-trio-title)] leading-tight font-extrabold whitespace-nowrap sm:text-xs",
           titleColorClass
         )}
       >
-        <Icon aria-hidden="true" className="size-3 shrink-0 sm:size-3.5" />
-        <span className="truncate">{title}</span>
-      </div>
+        {title}
+      </span>
 
-      {/* HD Player Portrait Pedestal + Club Crest + Captain Armband */}
-      <div className="relative mx-auto mt-2 flex size-[var(--live-trio-avatar-mobile)] items-end justify-center overflow-hidden rounded-2xl bg-navy-deep shadow-xs ring-1 ring-navy/10 sm:size-[var(--live-trio-avatar-sm)]">
-        <PlayerImage
-          code={card.player.code}
-          alt={card.player.webName}
-          size={110}
-          className="planner-portrait-zoom size-full object-contain object-top drop-shadow-sm"
-        />
-        <TeamBadge
-          code={card.player.teamCode}
-          shortName={card.player.teamShort}
-          className="absolute start-1 bottom-1 z-10 size-4 rounded-full bg-white/95 p-0.5 shadow-2xs sm:size-4.5"
-        />
-        {card.userMultiplier >= 2 && role !== "crusher" ? (
-          <span
-            dir="ltr"
-            className={cn(
-              "absolute end-1 top-1 z-10 inline-flex h-4 min-w-4 items-center justify-center rounded-full border px-1 font-heading text-[length:var(--text-badge-micro)] leading-none font-black shadow-2xs",
-              card.userMultiplier === 3
-                ? "border-pitch bg-pitch text-navy-deep"
-                : "border-gold bg-navy text-gold"
-            )}
-          >
-            {card.userMultiplier === 3
-              ? copy.tripleCapShort
-              : pitchCopy.captainShort}
-          </span>
-        ) : null}
-      </div>
+      {/* Zone 2: Studio Cutout Portrait Stage + Full Unclipped Player Name */}
+      <div className="mt-2 flex w-full min-w-0 flex-col items-center">
+        <div className="live-trio-portrait-stage relative flex size-[var(--live-trio-avatar-mobile)] items-end justify-center overflow-hidden rounded-xl sm:size-[var(--live-trio-avatar-sm)]">
+          <PlayerImage
+            code={card.player.code}
+            alt={fullName}
+            size={110}
+            className="planner-portrait-zoom size-full object-contain object-top drop-shadow-xs"
+          />
+          <TeamBadge
+            code={card.player.teamCode}
+            shortName={card.player.teamShort}
+            className="absolute start-0.5 bottom-0.5 z-10 size-4 rounded-full bg-white p-0.5 shadow-xs sm:start-1 sm:bottom-1 sm:size-4.5"
+          />
+          {card.userMultiplier >= 2 && role !== "crusher" ? (
+            <span
+              dir="ltr"
+              className={cn(
+                "absolute end-0.5 top-0.5 z-10 inline-flex h-4 min-w-4 items-center justify-center rounded-full border px-1 font-heading text-[length:var(--text-badge-micro)] leading-none font-black shadow-2xs sm:end-1 sm:top-1",
+                card.userMultiplier === 3
+                  ? "border-pitch bg-pitch text-navy-deep"
+                  : "border-gold bg-navy text-gold"
+              )}
+            >
+              {card.userMultiplier === 3
+                ? copy.tripleCapShort
+                : pitchCopy.captainShort}
+            </span>
+          ) : null}
+        </div>
 
-      {/* Un-Truncated Player Name + Points & EO Context */}
-      <div className="mt-1.5 w-full min-w-0 space-y-0.5">
         <p
           dir="ltr"
           className={cn(
-            "truncate font-sans leading-tight font-extrabold text-navy",
+            "mt-1.5 w-full text-center font-sans leading-tight font-extrabold text-navy",
             nameClass
           )}
         >
-          {displayName}
-        </p>
-
-        <p className="flex flex-wrap items-center justify-center gap-1 text-[length:var(--text-live-trio-sub)] leading-tight font-bold text-slate-600 tabular-nums sm:text-[length:var(--text-live-sub)]">
-          <span className="font-extrabold text-navy">
-            {formatPointsText(shownPts, copy)}
-          </span>
-          <span className="text-slate-300">·</span>
-          <span>
-            {format(copy.trioEoShort, { eo: Math.round(card.eoPercent) })}
-          </span>
+          {fullName}
         </p>
       </div>
 
-      {/* Bottom Hero Rank Places Capsule */}
-      <div className="mt-2 w-full">
-        {hasRankSwing ? (
+      {/* Zone 3: Structured 2-Column Divided Data Strip (Pts | EO) */}
+      <div className="mt-2 grid w-full grid-cols-2 rounded-lg border border-slate-200/80 bg-slate-50/85 py-1 tabular-nums sm:py-1.5">
+        <div className="flex min-w-0 flex-col items-center justify-center px-1">
+          <span className="text-[length:var(--text-live-trio-stat-label)] leading-none font-bold text-slate-500 sm:text-[length:var(--text-live-micro)]">
+            {copy.trioStatPts}
+          </span>
+          <span
+            dir="ltr"
+            className="mt-0.5 font-heading text-[length:var(--text-live-trio-stat-val)] leading-none font-black text-navy sm:text-sm"
+          >
+            {shownPts}
+          </span>
+        </div>
+        <div className="flex min-w-0 flex-col items-center justify-center border-s border-slate-200/80 px-1">
+          <span className="text-[length:var(--text-live-trio-stat-label)] leading-none font-bold text-slate-500 sm:text-[length:var(--text-live-micro)]">
+            {copy.trioStatEo}
+          </span>
+          <span
+            dir="ltr"
+            className="mt-0.5 font-heading text-[length:var(--text-live-trio-stat-val)] leading-none font-black text-navy sm:text-sm"
+          >
+            {Math.round(card.eoPercent)}%
+          </span>
+        </div>
+      </div>
+
+      {/* Zone 4: Unified Rank Swing Footer Capsule (Matches Pitch 1:1) */}
+      <div className="mt-1.5 w-full">
+        {compactRank ? (
           <div
+            dir="ltr"
             className={cn(
-              "flex w-full items-center justify-center gap-1 rounded-xl px-1.5 py-1 text-[length:var(--text-live-sub)] leading-none font-black tabular-nums shadow-2xs sm:py-1.5 sm:text-xs",
+              "flex w-full items-center justify-center rounded-lg px-1 py-1 font-heading text-[length:var(--text-live-sub)] leading-none font-black whitespace-nowrap tabular-nums shadow-2xs sm:py-1.5 sm:text-xs",
               isRankUp ? "live-pitch-impact-up" : "live-pitch-impact-down"
             )}
           >
-            <SmallChevron up={isRankUp} />
-            <span dir="ltr" className="inline-block">
-              {isRankUp ? `+${rankParts.numStr}` : `-${rankParts.numStr}`}
-            </span>
-            {rankParts.unitStr ? <span>{rankParts.unitStr}</span> : null}
+            <span>{isRankUp ? `▲ +${compactRank}` : `▼ -${compactRank}`}</span>
           </div>
         ) : (
           <div
             dir="ltr"
-            className="flex w-full items-center justify-center rounded-xl bg-slate-100 px-1.5 py-1 text-[length:var(--text-live-sub)] leading-none font-extrabold text-slate-700 tabular-nums sm:py-1.5 sm:text-xs"
+            className="flex w-full items-center justify-center rounded-lg bg-slate-100 px-1 py-1 font-heading text-[length:var(--text-live-sub)] leading-none font-extrabold text-slate-700 tabular-nums sm:py-1.5 sm:text-xs"
           >
             {signedNetPts}
           </div>
@@ -235,8 +217,8 @@ export function LiveSpotlightTrio({
   const pitchCopy = dict.home.pitch;
 
   return (
-    <section className="grid grid-cols-3 gap-2 sm:gap-3">
-      <TrioPedestalCard
+    <section className="grid grid-cols-3 gap-1.5 sm:gap-3">
+      <TrioBroadcastCard
         role="hero"
         title={copy.trioHeroTitle}
         emptyText={copy.trioEmptyHero}
@@ -245,7 +227,7 @@ export function LiveSpotlightTrio({
         copy={copy}
         pitchCopy={pitchCopy}
       />
-      <TrioPedestalCard
+      <TrioBroadcastCard
         role="letdown"
         title={copy.trioLetdownTitle}
         emptyText={copy.trioEmptyLetdown}
@@ -254,7 +236,7 @@ export function LiveSpotlightTrio({
         copy={copy}
         pitchCopy={pitchCopy}
       />
-      <TrioPedestalCard
+      <TrioBroadcastCard
         role="crusher"
         title={copy.trioCrusherTitle}
         emptyText={copy.trioEmptyCrusher}

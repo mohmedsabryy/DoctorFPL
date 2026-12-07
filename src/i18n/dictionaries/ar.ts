@@ -2970,6 +2970,8 @@ export const ar: Dictionary = {
     trioHeroTitle: "بطل الجولة",
     trioLetdownTitle: "خيبة الجولة",
     trioCrusherTitle: "كابوس الجولة",
+    trioStatPts: "النقاط",
+    trioStatEo: "الملكية",
     trioEoShort: "ملكية {eo}%",
     trioEmptyHero: "بانتظار تألق لاعبيك",
     trioEmptyLetdown: "لا خيبات حتى الآن",

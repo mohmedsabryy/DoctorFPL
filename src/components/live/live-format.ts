@@ -40,6 +40,27 @@ export function formatSignedPointsText(
 
 const plainIntFmt = new Intl.NumberFormat("en-US");
 
+/**
+ * Universal compact rank swing symbol (`131k`, `49.8k`, `1.2M`, `850`) rendered
+ * identically across Arabic and English on compact pitch cards and spotlight
+ * badges to avoid cramped Arabic unit words (`ألف` / `مليون`).
+ */
+export function formatCompactRankSymbol(ranks: number): string {
+  const abs = Math.abs(Math.round(ranks));
+  if (abs >= 1_000_000) {
+    const val = (abs / 1_000_000).toFixed(1).replace(/\.0$/, "");
+    return `${val}M`;
+  }
+  if (abs >= 1_000) {
+    const val =
+      abs >= 100_000
+        ? Math.round(abs / 1_000).toString()
+        : (abs / 1_000).toFixed(1).replace(/\.0$/, "");
+    return `${val}k`;
+  }
+  return plainIntFmt.format(abs);
+}
+
 export function splitCompactRankParts(
   ranks: number,
   copy: Dictionary["live"]

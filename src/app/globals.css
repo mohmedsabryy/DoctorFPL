@@ -303,10 +303,15 @@
   --text-live-hero-rank: 1.4375rem;
   --text-live-hero-rank-sm: 1.875rem;
   --text-live-stat-label: 0.59375rem;
-  --text-live-trio-title: 0.59375rem;
+  --text-live-trio-title: 0.6875rem;
   --text-live-trio-sub: 0.59375rem;
-  --live-trio-avatar-mobile: 3.375rem;
-  --live-trio-avatar-sm: 4.125rem;
+  --text-live-trio-name: 0.8125rem;
+  --text-live-trio-name-md: 0.71875rem;
+  --text-live-trio-name-sm: 0.65625rem;
+  --text-live-trio-stat-label: 0.5625rem;
+  --text-live-trio-stat-val: 0.78125rem;
+  --live-trio-avatar-mobile: 3.5rem;
+  --live-trio-avatar-sm: 4.375rem;
   --text-live-sec-title: 0.8125rem;
   --text-live-body: 0.75rem;
   --text-live-sub: 0.6875rem;
@@ -2620,39 +2625,36 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 }
 
 .live-trio-card-hero {
-  background: linear-gradient(
-    180deg,
-    var(--color-fpl-verdict-up-bg) 0%,
-    var(--color-white) 72%
-  );
-  border: 1px solid var(--color-fpl-verdict-up-border);
+  background-color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 88%, transparent);
   box-shadow:
-    0 2px 8px -3px rgba(2, 122, 64, 0.12),
-    inset 0 2.5px 0 var(--color-fpl-arrow-up);
+    0 2px 10px -4px rgba(8, 22, 52, 0.08),
+    inset 0 3px 0 var(--color-fpl-arrow-up);
 }
 
 .live-trio-card-letdown {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-gold) 15%, var(--color-white)) 0%,
-    var(--color-white) 72%
-  );
-  border: 1px solid color-mix(in srgb, var(--color-gold-strong) 30%, var(--color-slate-200));
+  background-color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 88%, transparent);
   box-shadow:
-    0 2px 8px -3px rgba(8, 22, 52, 0.08),
-    inset 0 2.5px 0 var(--color-gold-strong);
+    0 2px 10px -4px rgba(8, 22, 52, 0.08),
+    inset 0 3px 0 var(--color-gold-strong);
 }
 
 .live-trio-card-crusher {
+  background-color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 88%, transparent);
+  box-shadow:
+    0 2px 10px -4px rgba(8, 22, 52, 0.08),
+    inset 0 3px 0 var(--color-fpl-arrow-down);
+}
+
+.live-trio-portrait-stage {
   background: linear-gradient(
     180deg,
-    var(--color-fpl-verdict-down-bg) 0%,
-    var(--color-white) 72%
+    var(--color-slate-50) 0%,
+    var(--color-slate-100) 100%
   );
-  border: 1px solid var(--color-fpl-verdict-down-border);
-  box-shadow:
-    0 2px 8px -3px rgba(196, 0, 68, 0.12),
-    inset 0 2.5px 0 var(--color-fpl-arrow-down);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 78%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

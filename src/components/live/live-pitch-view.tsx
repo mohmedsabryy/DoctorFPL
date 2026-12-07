@@ -18,20 +18,17 @@ import {
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { FplPositionId } from "@/lib/fpl-rules";
-import type {
-  EvaluatedSquadLive,
-  LiveSquadSlot,
-  PlayerEoDualStat,
-  PlayerFixtureBadge,
+import {
+  lookupWhatIfCurveRank,
+  type EvaluatedSquadLive,
+  type LiveSquadSlot,
+  type PlayerEoDualStat,
+  type PlayerFixtureBadge,
 } from "@/lib/live-scoring";
 import { formatPitchDisplayName } from "@/lib/pitch-squad";
 import type { WhatIfRankPoint } from "@/server/services/live-rank";
 import { cn } from "@/lib/utils";
-import {
-  formatCompactRankPlaces,
-  pointUnitForCount,
-  splitCompactRankParts,
-} from "./live-format";
+import { formatCompactRankSymbol, pointUnitForCount } from "./live-format";
 import {
   LiveSpotlightTrio,
   type SpotlightTripletData,
@@ -40,43 +37,6 @@ import {
 export type RivalPitchHighlight = "shared" | "danger" | "rival_cap_edge";
 
 const exactRankFmt = new Intl.NumberFormat("en-US");
-
-function lookupCurveRank(
-  effectiveScore: number,
-  curve: readonly WhatIfRankPoint[] | undefined,
-  fallbackRank: number
-): number {
-  if (!curve || curve.length === 0) return fallbackRank;
-  const first = curve[0]!;
-  const last = curve[curve.length - 1]!;
-
-  if (effectiveScore <= first.score) {
-    const deficit = first.score - effectiveScore;
-    return Math.round(first.postSubsRank + deficit * 32_000);
-  }
-  if (effectiveScore >= last.score) {
-    const excess = effectiveScore - last.score;
-    return Math.max(1, Math.round(last.postSubsRank * Math.exp(-0.28 * excess)));
-  }
-
-  for (let i = 0; i < curve.length - 1; i += 1) {
-    const lo = curve[i]!;
-    const hi = curve[i + 1]!;
-    if (effectiveScore >= lo.score && effectiveScore <= hi.score) {
-      const t = effectiveScore - lo.score;
-      if (t <= 1e-6) return lo.postSubsRank;
-      if (t >= 1 - 1e-6) return hi.postSubsRank;
-      const logR =
-        Math.log(Math.max(1, lo.postSubsRank)) +
-        t *
-          (Math.log(Math.max(1, hi.postSubsRank)) -
-            Math.log(Math.max(1, lo.postSubsRank)));
-      return Math.max(1, Math.round(Math.exp(logR)));
-    }
-  }
-
-  return fallbackRank;
-}
 
 function StadiumGoalGraphic() {
   const netPatternId = useId();
@@ -342,8 +302,8 @@ function PlannerStyleLiveCard({
     (hasPlayedOrLive || lockedZero) &&
     Math.abs(ranksSwung) >= 10;
   const isRankUp = ranksSwung > 0;
-  const rankParts = showRankSwingBar
-    ? splitCompactRankParts(ranksSwung, copy)
+  const compactRank = showRankSwingBar
+    ? formatCompactRankSymbol(ranksSwung)
     : null;
 
   return (
@@ -510,10 +470,7 @@ function PlannerStyleLiveCard({
                       <span className="opacity-90">
                         ·{" "}
                         {format(copy.threatPitchLossLine, {
-                          ranks: formatCompactRankPlaces(
-                            threatRanksLost ?? 0,
-                            copy
-                          ),
+                          ranks: formatCompactRankSymbol(threatRanksLost ?? 0),
                         })}
                       </span>
                     ) : null}
@@ -549,25 +506,19 @@ function PlannerStyleLiveCard({
                     ) : null}
                   </div>
 
-                  {showRankSwingBar && rankParts ? (
+                  {showRankSwingBar && compactRank ? (
                     <div
+                      dir="ltr"
                       className={cn(
-                        "flex items-center justify-center gap-0.5 border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-live-pitch-rank)] leading-none font-black tracking-tight whitespace-nowrap tabular-nums sm:text-[length:var(--text-live-pitch-rank-sm)]",
+                        "flex items-center justify-center border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-live-pitch-rank)] leading-none font-black tracking-tight whitespace-nowrap tabular-nums sm:text-[length:var(--text-live-pitch-rank-sm)]",
                         isRankUp
                           ? "live-pitch-impact-up"
                           : "live-pitch-impact-down"
                       )}
                     >
-                      <span dir="ltr" className="inline-block">
-                        {isRankUp
-                          ? `▲ +${rankParts.numStr}`
-                          : `▼ -${rankParts.numStr}`}
+                      <span>
+                        {isRankUp ? `▲ +${compactRank}` : `▼ -${compactRank}`}
                       </span>
-                      {rankParts.unitStr ? (
-                        <span className="font-sans text-[length:var(--text-live-pitch-rank-unit)] font-extrabold sm:text-[length:var(--text-live-pitch-rank-unit-sm)]">
-                          {rankParts.unitStr}
-                        </span>
-                      ) : null}
                     </div>
                   ) : (
                     <div
@@ -695,7 +646,7 @@ export function LivePitchView({
       ) {
         const netPts = (slot.effectiveMultiplier - pct / 100) * slot.rawPoints;
         if (Math.abs(netPts) >= 0.05) {
-          const rankWithout = lookupCurveRank(
+          const rankWithout = lookupWhatIfCurveRank(
             baseScore - netPts,
             whatIfCurve,
             baseRank

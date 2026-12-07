@@ -37,9 +37,13 @@ export const CACHE_KEYS = {
     `entry:picks:${managerId}:${gameweekId}`,
   classicLeague: (leagueId: number, page: number) =>
     `league:classic:v1:${leagueId}:p:${page}`,
-  liveCohort: (gameweekId: number) => `live:cohort:v3:${gameweekId}`,
+  liveCohort: (gameweekId: number) => `live:cohort:v4:${gameweekId}`,
   liveCohortBuildLock: (gameweekId: number) =>
-    `lock:live:cohort:v3:${gameweekId}`,
+    `lock:live:cohort:v4:${gameweekId}`,
+  liveNearBucket: (gameweekId: number, bucketId: number) =>
+    `live:near-bucket:v5:${gameweekId}:b:${bucketId}`,
+  liveNearBucketLock: (gameweekId: number, bucketId: number) =>
+    `lock:live:near-bucket:v5:${gameweekId}:b:${bucketId}`,
   popularTransfers: (gameweekId: number) =>
     `live:pop-transfers:v1:${gameweekId}`,
   popularTransfersLock: (gameweekId: number) =>
@@ -71,6 +75,8 @@ export const CACHE_TTL_SECONDS = {
   historicalEntryPicks: 12 * 60 * 60,
   classicLeague: 5 * 60,
   liveCohort: 24 * 60 * 60,
+  liveNearBucketActive: 20 * 60,
+  liveNearBucketFinished: 12 * 60 * 60,
   popularTransfers: 6 * 60 * 60,
   /** Soft Redis retention for SWR live bundles (freshness window is 25s). */
   liveBundleSoft: 15 * 60,

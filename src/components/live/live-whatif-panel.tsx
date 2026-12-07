@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
-import type { LivePlayerMeta } from "@/lib/live-scoring";
+import { lookupWhatIfCurveRank, type LivePlayerMeta } from "@/lib/live-scoring";
 import type { LiveManagerDashboardData } from "@/server/services/live-rank";
 import { cn } from "@/lib/utils";
 
@@ -26,41 +26,6 @@ function goalPointsForPosition(positionId: number): number {
   if (positionId === 2) return 6;
   if (positionId === 3) return 5;
   return 4;
-}
-
-function lookupSimulatedRank(
-  effectiveScore: number,
-  curve: LiveManagerDashboardData["rank"]["whatIfCurve"],
-  fallbackRank: number
-): number {
-  if (curve.length === 0) return fallbackRank;
-  const first = curve[0]!;
-  const last = curve[curve.length - 1]!;
-
-  if (effectiveScore <= first.score) {
-    const deficit = first.score - effectiveScore;
-    return Math.round(first.postSubsRank + deficit * 32_000);
-  }
-  if (effectiveScore >= last.score) {
-    const excess = effectiveScore - last.score;
-    return Math.max(1, Math.round(last.postSubsRank * Math.exp(-0.28 * excess)));
-  }
-
-  for (let i = 0; i < curve.length - 1; i += 1) {
-    const lo = curve[i]!;
-    const hi = curve[i + 1]!;
-    if (effectiveScore >= lo.score && effectiveScore <= hi.score) {
-      const t = effectiveScore - lo.score;
-      const logR =
-        Math.log(Math.max(1, lo.postSubsRank)) +
-        t *
-          (Math.log(Math.max(1, hi.postSubsRank)) -
-            Math.log(Math.max(1, lo.postSubsRank)));
-      return Math.max(1, Math.round(Math.exp(logR)));
-    }
-  }
-
-  return fallbackRank;
 }
 
 type ScenarioAction = {
@@ -269,7 +234,7 @@ export function LiveWhatIfPanel({
 
     const netRelativeGain = userExtraPts - fieldExtraPts;
     const effectiveScore = squad.liveTotalPoints + netRelativeGain;
-    const simRank = lookupSimulatedRank(
+    const simRank = lookupWhatIfCurveRank(
       effectiveScore,
       rank.whatIfCurve,
       rank.postSubsRank

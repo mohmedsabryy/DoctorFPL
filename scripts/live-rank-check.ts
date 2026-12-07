@@ -15,6 +15,7 @@ async function main(): Promise<void> {
     compareViewerWithRival,
     computeH2HComebackProjection,
     evaluateSquadLive,
+    lookupWhatIfCurveRank,
   } = await import("../src/lib/live-scoring");
   const {
     loadLiveManagerDashboard,
@@ -307,32 +308,43 @@ async function main(): Promise<void> {
     );
 
     console.log("\n  [Starter Pitch Audit for Manager 696395]:");
+    const pitchSwingByEl = new Map<number, number>();
     for (const slot of liveDash.data.squad.pitchStarters) {
       const eoStat = liveDash.data.rank.playerEoMap[slot.element];
       const nearEo = eoStat?.nearEo ?? 0;
       const top10kEo = eoStat?.top10kEo ?? 0;
       const netPts = (slot.effectiveMultiplier - nearEo / 100) * slot.rawPoints;
-      // Mirror client lookupCurveRank
-      const curve = liveDash.data.rank.whatIfCurve;
-      const targetScore = liveDash.data.squad.liveTotalPoints - netPts;
-      let rankWithout = liveDash.data.rank.postSubsRank;
-      for (let i = 0; i < curve.length - 1; i += 1) {
-        const lo = curve[i]!;
-        const hi = curve[i + 1]!;
-        if (targetScore >= lo.score && targetScore <= hi.score) {
-          const t = targetScore - lo.score;
-          const logR =
-            Math.log(Math.max(1, lo.postSubsRank)) +
-            t *
-              (Math.log(Math.max(1, hi.postSubsRank)) -
-                Math.log(Math.max(1, lo.postSubsRank)));
-          rankWithout = Math.round(Math.exp(logR));
-          break;
-        }
-      }
+      const rankWithout = lookupWhatIfCurveRank(
+        liveDash.data.squad.liveTotalPoints - netPts,
+        liveDash.data.rank.whatIfCurve,
+        liveDash.data.rank.postSubsRank
+      );
       const clientSwing = rankWithout - liveDash.data.rank.postSubsRank;
+      pitchSwingByEl.set(slot.element, clientSwing);
       console.log(
         `    - ${(slot.player?.webName ?? "").padEnd(14)} | mult=${slot.effectiveMultiplier}x | raw=${String(slot.rawPoints).padStart(2)} | MyRankEO=${nearEo.toFixed(1).padStart(5)}% | Top10kEO=${top10kEo.toFixed(1).padStart(5)}% | netPts=${netPts >= 0 ? "+" : ""}${netPts.toFixed(2)} | swing=${clientSwing >= 0 ? "+" : ""}${clientSwing}`
+      );
+    }
+
+    const starCard = liveDash.data.rank.starPlayer;
+    const pitchStarSwing = starCard
+      ? pitchSwingByEl.get(starCard.player.id)
+      : undefined;
+    check(
+      "pitch card and Spotlight Trio hero show identical ranksSwung to the exact integer (zero discrepancy)",
+      starCard !== null &&
+        pitchStarSwing !== undefined &&
+        starCard.ranksSwung === pitchStarSwing,
+      starCard
+        ? `${starCard.player.webName}: trio=${starCard.ranksSwung}, pitch=${pitchStarSwing}`
+        : "no star card"
+    );
+
+    const dash16145 = await loadLiveManagerDashboard(16145);
+    if (dash16145.ok) {
+      const d2 = dash16145.data;
+      console.log(
+        `\n  [Manager 16145 Summary]: GW${d2.gameweekId}, pts=${d2.squad.netGwPoints}, postSubsRank=${d2.rank.postSubsRank}, safety=${d2.rank.safetyScore}, hero=${d2.rank.starPlayer?.player.webName ?? "-"}(${d2.rank.starPlayer?.ranksSwung ?? 0}), letdown=${d2.rank.flopPlayer?.player.webName ?? "-"}(${d2.rank.flopPlayer?.ranksSwung ?? 0}), killer=${d2.rank.killerPlayer?.player.webName ?? "-"}(${d2.rank.killerPlayer?.ranksSwung ?? 0})`
       );
     }
     console.log("");
