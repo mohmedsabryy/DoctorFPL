@@ -358,9 +358,9 @@ function ChipsRow({
   );
 }
 
-export function RivalComparisonDialog({
-  open,
-  onOpenChange,
+export function RivalDuelPanel({
+  active = true,
+  docked = false,
   gameweekId,
   viewerSquad,
   viewerTeamName,
@@ -369,8 +369,8 @@ export function RivalComparisonDialog({
   rival,
   locale,
 }: {
-  open: boolean;
-  onOpenChange: (next: boolean) => void;
+  active?: boolean;
+  docked?: boolean;
   gameweekId: number;
   viewerSquad: EvaluatedSquadLive;
   viewerTeamName: string;
@@ -389,7 +389,7 @@ export function RivalComparisonDialog({
   const [spyLoading, setSpyLoading] = useState(false);
 
   useEffect(() => {
-    if (!open || !rival) return;
+    if (!active || !rival) return;
     setRoom("diffs");
     setSpyData(null);
 
@@ -423,7 +423,7 @@ export function RivalComparisonDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, rival, gameweekId]);
+  }, [active, rival, gameweekId]);
 
   const diffData = useMemo(() => {
     if (!rival?.squad) return null;
@@ -444,14 +444,381 @@ export function RivalComparisonDialog({
     );
   }, [viewerSquad, rival, raceMode]);
 
+  if (!rival) {
+    return (
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center">
+        <span className="flex size-11 items-center justify-center rounded-2xl bg-navy text-pitch">
+          <Swords aria-hidden="true" className="size-5" />
+        </span>
+        <h3 className="mt-3 text-sm font-extrabold text-navy">
+          {copy.duelDockEmptyTitle}
+        </h3>
+        <p className="mt-1 max-w-xs text-xs text-slate-500">
+          {copy.duelDockEmptySubtitle}
+        </p>
+      </div>
+    );
+  }
+
   const shownYouPts =
     raceMode === "league" ? viewerSquad.liveTotalPoints : viewerSquad.netGwPoints;
-  const shownRivalPts = rival
-    ? raceMode === "league"
-      ? rival.liveTotalPoints
-      : rival.liveNetGwPoints
-    : 0;
+  const shownRivalPts =
+    raceMode === "league" ? rival.liveTotalPoints : rival.liveNetGwPoints;
   const activeDiff = shownYouPts - shownRivalPts;
+
+  return (
+    <div className="space-y-3">
+      {docked ? (
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <div className="min-w-0">
+            <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-navy">
+              <Swords aria-hidden="true" className="size-4 shrink-0 text-pitch-strong" />
+              <span className="truncate">
+                {format(copy.rivalModalTitle, {
+                  rival: rival.entryName || rival.playerName,
+                })}
+              </span>
+            </h3>
+            <p className="truncate text-[length:var(--text-live-sub)] font-medium text-slate-500">
+              {rival.playerName}
+            </p>
+          </div>
+          <span
+            dir="ltr"
+            className="shrink-0 rounded-full bg-navy px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-pitch"
+          >
+            #{rival.liveLeagueRank}
+          </span>
+        </div>
+      ) : null}
+
+      {/* Versus Scoreboard + League/GW Toggle + xPts Comeback Engine */}
+      <div className="space-y-2.5 rounded-2xl bg-navy-deep p-3.5 text-white">
+        <div className="flex justify-center">
+          <div className="inline-flex rounded-full border border-white/15 bg-white/8 p-0.5">
+            <button
+              type="button"
+              onClick={() => setRaceMode("league")}
+              className={cn(
+                "cursor-pointer rounded-full px-2.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors",
+                raceMode === "league"
+                  ? "bg-pitch text-navy-deep"
+                  : "text-white/75 hover:text-white"
+              )}
+            >
+              {copy.rivalModeLeague}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRaceMode("gw")}
+              className={cn(
+                "cursor-pointer rounded-full px-2.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors",
+                raceMode === "gw"
+                  ? "bg-pitch text-navy-deep"
+                  : "text-white/75 hover:text-white"
+              )}
+            >
+              {copy.rivalModeGw}
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 items-center gap-2 tabular-nums">
+          <div className="min-w-0 text-start">
+            <p className="truncate text-[length:var(--text-live-micro)] font-semibold text-white/70">
+              {viewerTeamName || copy.rivalYourTotal}
+            </p>
+            <p
+              dir="ltr"
+              className="text-lg font-black text-white sm:text-2xl"
+            >
+              {shownYouPts}
+            </p>
+            <p className="text-[length:var(--text-live-micro)] font-bold text-pitch">
+              {copy.colGwNet}: {viewerSquad.netGwPoints}
+            </p>
+          </div>
+
+          <div className="flex flex-col items-center text-center">
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[length:var(--text-live-micro)] font-extrabold",
+                activeDiff > 0
+                  ? "live-arrow-up"
+                  : activeDiff < 0
+                    ? "live-arrow-down"
+                    : "bg-white/12 text-white"
+              )}
+            >
+              {activeDiff > 0
+                ? format(copy.rivalYouLeadBy, { pts: activeDiff })
+                : activeDiff < 0
+                  ? format(copy.rivalYouTrailBy, {
+                      pts: Math.abs(activeDiff),
+                    })
+                  : copy.rivalLevelPoints}
+            </span>
+          </div>
+
+          <div className="min-w-0 text-end">
+            <p className="truncate text-[length:var(--text-live-micro)] font-semibold text-white/70">
+              {rival.entryName || copy.rivalTheirTotal}
+            </p>
+            <p
+              dir="ltr"
+              className="text-lg font-black text-white sm:text-2xl"
+            >
+              {shownRivalPts}
+            </p>
+            <p className="text-[length:var(--text-live-micro)] font-bold text-sky-bright">
+              {copy.colGwNet}: {rival.liveNetGwPoints}
+            </p>
+          </div>
+        </div>
+
+        {/* xPts Comeback / Win Probability Engine Strip */}
+        {projection ? (
+          <div className="rounded-xl bg-white/8 px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[length:var(--text-live-micro)]">
+              <span className="inline-flex items-center gap-1 font-bold text-white/90">
+                <Sparkles aria-hidden="true" className="size-3 text-pitch" />
+                {projection.isSettled
+                  ? projection.currentDiff > 0
+                    ? format(copy.rivalComebackSettledWin, {
+                        pts: formatPointsText(projection.currentDiff, copy),
+                      })
+                    : projection.currentDiff < 0
+                      ? format(copy.rivalComebackSettledLoss, {
+                          pts: formatPointsText(
+                            Math.abs(projection.currentDiff),
+                            copy
+                          ),
+                        })
+                      : copy.rivalComebackSettledTie
+                  : format(copy.rivalComebackLiveChance, {
+                      pct: projection.winProbabilityPct,
+                    })}
+              </span>
+              {!projection.isSettled ? (
+                <span className="font-semibold text-sky-bright tabular-nums">
+                  {format(copy.rivalComebackRemLine, {
+                    you: projection.viewerRemainingSlots,
+                    them: projection.rivalRemainingSlots,
+                  })}
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-danger/45">
+              <div
+                className="h-full bg-pitch transition-all"
+                style={{ width: `${projection.winProbabilityPct}%` }}
+              />
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* 3-Room Sub-Tab Switcher */}
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+        <button
+          type="button"
+          onClick={() => setRoom("diffs")}
+          className={cn(
+            "h-8.5 cursor-pointer rounded-lg px-1.5 text-[length:var(--text-live-sub)] font-extrabold transition-colors",
+            room === "diffs"
+              ? "bg-navy text-white shadow-2xs"
+              : "text-slate-600 hover:text-navy"
+          )}
+        >
+          {copy.rivalRoomDiffs}
+        </button>
+        <button
+          type="button"
+          onClick={() => setRoom("spy")}
+          className={cn(
+            "h-8.5 cursor-pointer rounded-lg px-1.5 text-[length:var(--text-live-sub)] font-extrabold transition-colors",
+            room === "spy"
+              ? "bg-navy text-white shadow-2xs"
+              : "text-slate-600 hover:text-navy"
+          )}
+        >
+          {copy.rivalRoomSpy}
+        </button>
+        <button
+          type="button"
+          onClick={() => setRoom("pitch")}
+          className={cn(
+            "h-8.5 cursor-pointer rounded-lg px-1.5 text-[length:var(--text-live-sub)] font-extrabold transition-colors",
+            room === "pitch"
+              ? "bg-navy text-white shadow-2xs"
+              : "text-slate-600 hover:text-navy"
+          )}
+        >
+          {copy.rivalRoomPitch}
+        </button>
+      </div>
+
+      {/* Room 1: Differentials */}
+      {room === "diffs" && diffData ? (
+        <div className="space-y-3">
+          <div
+            className={cn(
+              "grid grid-cols-1 gap-3",
+              !docked && "md:grid-cols-2"
+            )}
+          >
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="border-b border-slate-100 bg-pitch-soft/60 px-3 py-2 text-[length:var(--text-live-sub)] font-extrabold text-navy">
+                {format(copy.rivalYourDiffsHeading, {
+                  count: diffData.yourDiffs.length,
+                })}
+              </div>
+              {diffData.yourDiffs.length === 0 ? (
+                <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+                  {copy.rivalNoDiffs}
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {diffData.yourDiffs.map((item) => (
+                    <DiffPlayerRow
+                      key={item.player.id}
+                      item={item}
+                      side="yours"
+                      copy={copy}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="border-b border-slate-100 bg-danger/8 px-3 py-2 text-[length:var(--text-live-sub)] font-extrabold text-navy">
+                {format(copy.rivalTheirDiffsHeading, {
+                  count: diffData.theirDiffs.length,
+                })}
+              </div>
+              {diffData.theirDiffs.length === 0 ? (
+                <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+                  {copy.rivalNoDiffs}
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {diffData.theirDiffs.map((item) => (
+                    <DiffPlayerRow
+                      key={item.player.id}
+                      item={item}
+                      side="theirs"
+                      copy={copy}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <p className="text-center text-[length:var(--text-live-micro)] font-semibold text-muted-foreground">
+            {format(copy.rivalSharedCount, {
+              count: diffData.sharedCount,
+            })}
+          </p>
+        </div>
+      ) : room === "spy" ? (
+        /* Room 2: Rival Spy — Transfers & Season Chips */
+        spyLoading ? (
+          <div className="space-y-2.5 py-2">
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-center gap-1.5 text-[length:var(--text-live-sub)] font-extrabold text-navy">
+              <ArrowLeftRight aria-hidden="true" className="size-3.5 text-sky-strong" />
+              <span>{copy.auditTransfersTitle}</span>
+            </div>
+            <div
+              className={cn(
+                "grid grid-cols-1 gap-2.5",
+                !docked && "sm:grid-cols-2"
+              )}
+            >
+              <MiniTransferList
+                title={copy.rivalSpyYourTransfers}
+                receipt={viewerTransfersReceipt}
+                copy={copy}
+              />
+              {spyData ? (
+                <MiniTransferList
+                  title={copy.rivalSpyTheirTransfers}
+                  receipt={spyData.transfersReceipt}
+                  copy={copy}
+                />
+              ) : null}
+            </div>
+
+            <div className="flex items-center gap-1.5 pt-1 text-[length:var(--text-live-sub)] font-extrabold text-navy">
+              <Layers aria-hidden="true" className="size-3.5 text-pitch-strong" />
+              <span>
+                {format(copy.rivalSpyChipsTitle, {
+                  half: viewerSeasonChips.currentHalf,
+                })}
+              </span>
+            </div>
+            <div
+              className={cn(
+                "grid grid-cols-1 gap-2.5",
+                !docked && "sm:grid-cols-2"
+              )}
+            >
+              <ChipsRow
+                label={viewerTeamName || copy.youBadge}
+                chips={viewerSeasonChips}
+                copy={copy}
+              />
+              {spyData ? (
+                <ChipsRow
+                  label={rival.entryName || rival.playerName}
+                  chips={spyData.seasonChips}
+                  copy={copy}
+                />
+              ) : null}
+            </div>
+          </div>
+        )
+      ) : rival.squad ? (
+        /* Room 3: Color-Coded Rival 3D Pitch */
+        <LivePitchView
+          squad={rival.squad}
+          rivalHighlightByElement={diffData?.rivalHighlights}
+          locale={locale}
+          compactHeader
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function RivalComparisonDialog({
+  open,
+  onOpenChange,
+  gameweekId,
+  viewerSquad,
+  viewerTeamName,
+  viewerTransfersReceipt,
+  viewerSeasonChips,
+  rival,
+  locale,
+}: {
+  open: boolean;
+  onOpenChange: (next: boolean) => void;
+  gameweekId: number;
+  viewerSquad: EvaluatedSquadLive;
+  viewerTeamName: string;
+  viewerTransfersReceipt: GwTransfersReceipt;
+  viewerSeasonChips: SeasonChipsSummary;
+  rival: LiveMiniLeagueStandingItem | null;
+  locale: Locale;
+}) {
+  const copy = getDictionary(locale).live;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -472,292 +839,16 @@ export function RivalComparisonDialog({
               </DialogDescription>
             </DialogHeader>
 
-            {/* Versus Scoreboard + League/GW Toggle + xPts Comeback Engine */}
-            <div className="space-y-2.5 rounded-2xl bg-navy-deep p-3.5 text-white">
-              <div className="flex justify-center">
-                <div className="inline-flex rounded-full border border-white/15 bg-white/8 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setRaceMode("league")}
-                    className={cn(
-                      "cursor-pointer rounded-full px-2.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors",
-                      raceMode === "league"
-                        ? "bg-pitch text-navy-deep"
-                        : "text-white/75 hover:text-white"
-                    )}
-                  >
-                    {copy.rivalModeLeague}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRaceMode("gw")}
-                    className={cn(
-                      "cursor-pointer rounded-full px-2.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors",
-                      raceMode === "gw"
-                        ? "bg-pitch text-navy-deep"
-                        : "text-white/75 hover:text-white"
-                    )}
-                  >
-                    {copy.rivalModeGw}
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 items-center gap-2 tabular-nums">
-                <div className="min-w-0 text-start">
-                  <p className="truncate text-[length:var(--text-live-micro)] font-semibold text-white/70">
-                    {viewerTeamName || copy.rivalYourTotal}
-                  </p>
-                  <p
-                    dir="ltr"
-                    className="text-lg font-black text-white sm:text-2xl"
-                  >
-                    {shownYouPts}
-                  </p>
-                  <p className="text-[length:var(--text-live-micro)] font-bold text-pitch">
-                    {copy.colGwNet}: {viewerSquad.netGwPoints}
-                  </p>
-                </div>
-
-                <div className="flex flex-col items-center text-center">
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-[length:var(--text-live-micro)] font-extrabold",
-                      activeDiff > 0
-                        ? "live-arrow-up"
-                        : activeDiff < 0
-                          ? "live-arrow-down"
-                          : "bg-white/12 text-white"
-                    )}
-                  >
-                    {activeDiff > 0
-                      ? format(copy.rivalYouLeadBy, { pts: activeDiff })
-                      : activeDiff < 0
-                        ? format(copy.rivalYouTrailBy, {
-                            pts: Math.abs(activeDiff),
-                          })
-                        : copy.rivalLevelPoints}
-                  </span>
-                </div>
-
-                <div className="min-w-0 text-end">
-                  <p className="truncate text-[length:var(--text-live-micro)] font-semibold text-white/70">
-                    {rival.entryName || copy.rivalTheirTotal}
-                  </p>
-                  <p
-                    dir="ltr"
-                    className="text-lg font-black text-white sm:text-2xl"
-                  >
-                    {shownRivalPts}
-                  </p>
-                  <p className="text-[length:var(--text-live-micro)] font-bold text-sky-bright">
-                    {copy.colGwNet}: {rival.liveNetGwPoints}
-                  </p>
-                </div>
-              </div>
-
-              {/* xPts Comeback / Win Probability Engine Strip */}
-              {projection ? (
-                <div className="rounded-xl bg-white/8 px-3 py-2">
-                  <div className="flex flex-wrap items-center justify-between gap-1 text-[length:var(--text-live-micro)]">
-                    <span className="inline-flex items-center gap-1 font-bold text-white/90">
-                      <Sparkles aria-hidden="true" className="size-3 text-pitch" />
-                      {projection.isSettled
-                        ? projection.currentDiff > 0
-                          ? format(copy.rivalComebackSettledWin, {
-                              pts: formatPointsText(projection.currentDiff, copy),
-                            })
-                          : projection.currentDiff < 0
-                            ? format(copy.rivalComebackSettledLoss, {
-                                pts: formatPointsText(
-                                  Math.abs(projection.currentDiff),
-                                  copy
-                                ),
-                              })
-                            : copy.rivalComebackSettledTie
-                        : format(copy.rivalComebackLiveChance, {
-                            pct: projection.winProbabilityPct,
-                          })}
-                    </span>
-                    {!projection.isSettled ? (
-                      <span className="font-semibold text-sky-bright tabular-nums">
-                        {format(copy.rivalComebackRemLine, {
-                          you: projection.viewerRemainingSlots,
-                          them: projection.rivalRemainingSlots,
-                        })}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-danger/45">
-                    <div
-                      className="h-full bg-pitch transition-all"
-                      style={{ width: `${projection.winProbabilityPct}%` }}
-                    />
-                  </div>
-                </div>
-              ) : null}
-            </div>
-
-            {/* 3-Room Sub-Tab Switcher */}
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
-              <button
-                type="button"
-                onClick={() => setRoom("diffs")}
-                className={cn(
-                  "h-8.5 cursor-pointer rounded-lg px-1.5 text-[length:var(--text-live-sub)] font-extrabold transition-colors",
-                  room === "diffs"
-                    ? "bg-navy text-white shadow-2xs"
-                    : "text-slate-600 hover:text-navy"
-                )}
-              >
-                {copy.rivalRoomDiffs}
-              </button>
-              <button
-                type="button"
-                onClick={() => setRoom("spy")}
-                className={cn(
-                  "h-8.5 cursor-pointer rounded-lg px-1.5 text-[length:var(--text-live-sub)] font-extrabold transition-colors",
-                  room === "spy"
-                    ? "bg-navy text-white shadow-2xs"
-                    : "text-slate-600 hover:text-navy"
-                )}
-              >
-                {copy.rivalRoomSpy}
-              </button>
-              <button
-                type="button"
-                onClick={() => setRoom("pitch")}
-                className={cn(
-                  "h-8.5 cursor-pointer rounded-lg px-1.5 text-[length:var(--text-live-sub)] font-extrabold transition-colors",
-                  room === "pitch"
-                    ? "bg-navy text-white shadow-2xs"
-                    : "text-slate-600 hover:text-navy"
-                )}
-              >
-                {copy.rivalRoomPitch}
-              </button>
-            </div>
-
-            {/* Room 1: Symmetrical Side-by-Side Differentials */}
-            {room === "diffs" && diffData ? (
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                    <div className="border-b border-slate-100 bg-pitch-soft/60 px-3 py-2 text-[length:var(--text-live-sub)] font-extrabold text-navy">
-                      {format(copy.rivalYourDiffsHeading, {
-                        count: diffData.yourDiffs.length,
-                      })}
-                    </div>
-                    {diffData.yourDiffs.length === 0 ? (
-                      <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-                        {copy.rivalNoDiffs}
-                      </p>
-                    ) : (
-                      <div className="divide-y divide-slate-100">
-                        {diffData.yourDiffs.map((item) => (
-                          <DiffPlayerRow
-                            key={item.player.id}
-                            item={item}
-                            side="yours"
-                            copy={copy}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                    <div className="border-b border-slate-100 bg-danger/8 px-3 py-2 text-[length:var(--text-live-sub)] font-extrabold text-navy">
-                      {format(copy.rivalTheirDiffsHeading, {
-                        count: diffData.theirDiffs.length,
-                      })}
-                    </div>
-                    {diffData.theirDiffs.length === 0 ? (
-                      <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-                        {copy.rivalNoDiffs}
-                      </p>
-                    ) : (
-                      <div className="divide-y divide-slate-100">
-                        {diffData.theirDiffs.map((item) => (
-                          <DiffPlayerRow
-                            key={item.player.id}
-                            item={item}
-                            side="theirs"
-                            copy={copy}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <p className="text-center text-[length:var(--text-live-micro)] font-semibold text-muted-foreground">
-                  {format(copy.rivalSharedCount, {
-                    count: diffData.sharedCount,
-                  })}
-                </p>
-              </div>
-            ) : room === "spy" ? (
-              /* Room 2: Rival Spy — Transfers & Season Chips */
-              spyLoading ? (
-                <div className="space-y-2.5 py-2">
-                  <Skeleton className="h-24 w-full rounded-xl" />
-                  <Skeleton className="h-24 w-full rounded-xl" />
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-1.5 text-[length:var(--text-live-sub)] font-extrabold text-navy">
-                    <ArrowLeftRight aria-hidden="true" className="size-3.5 text-sky-strong" />
-                    <span>{copy.auditTransfersTitle}</span>
-                  </div>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <MiniTransferList
-                      title={copy.rivalSpyYourTransfers}
-                      receipt={viewerTransfersReceipt}
-                      copy={copy}
-                    />
-                    {spyData ? (
-                      <MiniTransferList
-                        title={copy.rivalSpyTheirTransfers}
-                        receipt={spyData.transfersReceipt}
-                        copy={copy}
-                      />
-                    ) : null}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 pt-1 text-[length:var(--text-live-sub)] font-extrabold text-navy">
-                    <Layers aria-hidden="true" className="size-3.5 text-pitch-strong" />
-                    <span>
-                      {format(copy.rivalSpyChipsTitle, {
-                        half: viewerSeasonChips.currentHalf,
-                      })}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <ChipsRow
-                      label={viewerTeamName || copy.youBadge}
-                      chips={viewerSeasonChips}
-                      copy={copy}
-                    />
-                    {spyData ? (
-                      <ChipsRow
-                        label={rival.entryName || rival.playerName}
-                        chips={spyData.seasonChips}
-                        copy={copy}
-                      />
-                    ) : null}
-                  </div>
-                </div>
-              )
-            ) : rival.squad ? (
-              /* Room 3: Color-Coded Rival 3D Pitch */
-              <LivePitchView
-                squad={rival.squad}
-                rivalHighlightByElement={diffData?.rivalHighlights}
-                locale={locale}
-                compactHeader
-              />
-            ) : null}
+            <RivalDuelPanel
+              active={open}
+              gameweekId={gameweekId}
+              viewerSquad={viewerSquad}
+              viewerTeamName={viewerTeamName}
+              viewerTransfersReceipt={viewerTransfersReceipt}
+              viewerSeasonChips={viewerSeasonChips}
+              rival={rival}
+              locale={locale}
+            />
           </>
         ) : null}
       </DialogContent>

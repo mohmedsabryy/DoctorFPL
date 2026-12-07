@@ -165,6 +165,7 @@ export type SpotlightImpactCard = {
   userMultiplier: number;
   eoPercent: number;
   netImpactPoints: number;
+  ranksSwung: number;
 };
 
 export type EdgeRadarKind =
@@ -230,6 +231,13 @@ export type MatchBpsLeaderItem = {
   isOwned: boolean;
 };
 
+export type MatchRootForHint = {
+  kind: "positive" | "danger";
+  labelTarget: string;
+  eventType: "goal" | "cs_keep" | "cs_break";
+  ranksSwing: number;
+};
+
 export type MatchdayStakeCard = {
   fixtureId: number;
   homeTeamId: number;
@@ -249,6 +257,23 @@ export type MatchdayStakeCard = {
   ownedActive: MatchStakeOwnedPlayer[];
   rivalThreats: MatchStakeRivalPlayer[];
   bpsLeaders: MatchBpsLeaderItem[];
+  rootForHints: MatchRootForHint[];
+};
+
+export type ClubRankImpactRow = {
+  teamId: number;
+  teamCode: number;
+  teamShort: string;
+  yourPoints: number;
+  nearAvgPoints: number;
+  top10kAvgPoints: number;
+  netPointsNear: number;
+  netPointsTop10k: number;
+  ranksSwungNear: number;
+  csStatus: "locked" | "live_intact" | "wiped" | "upcoming" | "blank";
+  yourCsCoverage: number;
+  nearCsEoPercent: number;
+  csRankSwing: number;
 };
 
 export type EoPlayerImpactRow = {
@@ -266,6 +291,8 @@ export type EoPlayerImpactRow = {
   captainPercent: number;
   /** `(userMultiplier - eoPercent / 100) * livePoints` */
   netImpactPoints: number;
+  /** Estimated World Rank places gained (+) or lost (-) by this player. */
+  ranksSwung: number;
   /** Points swing per single additional point scored by this player (`userMultiplier - eo`). */
   leveragePerPoint: number;
 };
@@ -1001,6 +1028,7 @@ export function computeEoBreakdown(
       ownershipPercent: Math.round(ownershipFraction * 1000) / 10,
       captainPercent: Math.round(captainFraction * 1000) / 10,
       netImpactPoints,
+      ranksSwung: 0,
       leveragePerPoint: Math.round(leverage * 100) / 100,
     };
 
@@ -1463,8 +1491,15 @@ export function buildMatchdayStakes(params: {
   userEval: EvaluatedSquadLive;
   playerEoMap: Record<number, PlayerEoDualStat>;
   livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
+  ranksPerPoint?: number;
 }): MatchdayStakeCard[] {
-  const { fixtures, userEval, playerEoMap, livePlayers } = params;
+  const {
+    fixtures,
+    userEval,
+    playerEoMap,
+    livePlayers,
+    ranksPerPoint = 15_000,
+  } = params;
 
   const byTeam = new Map<number, LivePlayerRuntime[]>();
   for (const rt of livePlayers.values()) {
@@ -1479,6 +1514,10 @@ export function buildMatchdayStakes(params: {
     const matchPool = [...homePool, ...awayPool];
 
     let netMatchSwing = 0;
+    let homeCsNetPts = 0;
+    let awayCsNetPts = 0;
+    let bestGoalBoost: { name: string; ptsSwing: number } | null = null;
+    let worstGoalThreat: { name: string; ptsSwing: number } | null = null;
 
     const ownedActive: MatchStakeOwnedPlayer[] = [];
     const rivalThreats: MatchStakeRivalPlayer[] = [];
@@ -1500,6 +1539,36 @@ export function buildMatchdayStakes(params: {
 
       const swing = Math.round((mult - eoFrac) * pts * 10) / 10;
       netMatchSwing += (mult - eoFrac) * pts;
+
+      // Clean sheet leverage (`4` pts GKP/DEF, `1` pt MID)
+      const csPts =
+        rt.player.positionId <= 2 ? 4 : rt.player.positionId === 3 ? 1 : 0;
+      if (csPts > 0 && (mult > 0 || eoFrac >= 0.04)) {
+        if (rt.player.teamId === fix.homeTeamId) {
+          homeCsNetPts += (mult - eoFrac) * csPts;
+        } else {
+          awayCsNetPts += (mult - eoFrac) * csPts;
+        }
+      }
+
+      // Single-goal leverage for root-for hints (outfield players only)
+      if (rt.player.positionId >= 2 && (mult > 0 || eoFrac >= 0.14)) {
+        const goalPts =
+          rt.player.positionId === 2 ? 6 : rt.player.positionId === 3 ? 5 : 4;
+        const goalSwing = (mult - eoFrac) * goalPts;
+        if (
+          goalSwing > 1.2 &&
+          (!bestGoalBoost || goalSwing > bestGoalBoost.ptsSwing)
+        ) {
+          bestGoalBoost = { name: rt.player.webName, ptsSwing: goalSwing };
+        }
+        if (
+          goalSwing < -0.9 &&
+          (!worstGoalThreat || goalSwing < worstGoalThreat.ptsSwing)
+        ) {
+          worstGoalThreat = { name: rt.player.webName, ptsSwing: goalSwing };
+        }
+      }
 
       if (fix.started && rt.minutes > 0) {
         bpsPool.push(rt);
@@ -1528,8 +1597,6 @@ export function buildMatchdayStakes(params: {
           bpsGapToBonus: rt.bpsGapToBonus,
         });
       } else if (eoFrac > mult + 0.12) {
-        // Finished match: ONLY show rivals who actually hauled (`>= 5` pts) or hurt by `<= -1.5`!
-        // Live / upcoming match: show popular rivals (`>= 18%` EO) to watch!
         const shouldShowRival = fix.finished
           ? pts >= 5 || swing <= -1.5
           : eoPct >= 18 || pts >= 5;
@@ -1573,6 +1640,49 @@ export function buildMatchdayStakes(params: {
         isOwned: (userEval.multiplierByElement[rt.player.id] ?? 0) > 0,
       }));
 
+    // Build up to 2 concise Root-For Rank Hints (Positive cheer + Danger alert)
+    const rootForHints: MatchRootForHint[] = [];
+    const bestCsPositive =
+      homeCsNetPts >= awayCsNetPts
+        ? { club: fix.homeShort, pts: homeCsNetPts }
+        : { club: fix.awayShort, pts: awayCsNetPts };
+    const worstCsNegative =
+      homeCsNetPts <= awayCsNetPts
+        ? { club: fix.homeShort, pts: homeCsNetPts }
+        : { club: fix.awayShort, pts: awayCsNetPts };
+
+    if (bestGoalBoost && bestGoalBoost.ptsSwing >= bestCsPositive.pts) {
+      rootForHints.push({
+        kind: "positive",
+        labelTarget: bestGoalBoost.name,
+        eventType: "goal",
+        ranksSwing: Math.round(bestGoalBoost.ptsSwing * ranksPerPoint),
+      });
+    } else if (bestCsPositive.pts >= 1.2) {
+      rootForHints.push({
+        kind: "positive",
+        labelTarget: bestCsPositive.club,
+        eventType: "cs_keep",
+        ranksSwing: Math.round(bestCsPositive.pts * ranksPerPoint),
+      });
+    } else if (worstCsNegative.pts <= -1.2) {
+      rootForHints.push({
+        kind: "positive",
+        labelTarget: worstCsNegative.club,
+        eventType: "cs_break",
+        ranksSwing: Math.round(Math.abs(worstCsNegative.pts) * ranksPerPoint),
+      });
+    }
+
+    if (worstGoalThreat) {
+      rootForHints.push({
+        kind: "danger",
+        labelTarget: worstGoalThreat.name,
+        eventType: "goal",
+        ranksSwing: -Math.round(Math.abs(worstGoalThreat.ptsSwing) * ranksPerPoint),
+      });
+    }
+
     const roundedSwing = Math.round(netMatchSwing * 10) / 10;
     const verdict: MatchdayStakeCard["verdict"] =
       !fix.started
@@ -1602,6 +1712,7 @@ export function buildMatchdayStakes(params: {
       ownedActive,
       rivalThreats: rivalThreats.slice(0, 4),
       bpsLeaders,
+      rootForHints,
     };
   });
 
@@ -1622,4 +1733,287 @@ export function buildMatchdayStakes(params: {
   });
 
   return cards;
+}
+
+/**
+ * Computes per-club rank impact (`PL Team Effect on Your Rank`) AND Clean Sheet
+ * Stakes Radar (`who keeping or conceding a clean sheet lifts your rank most`).
+ */
+export function buildClubRankImpacts(params: {
+  fixtures: ReadonlyArray<{
+    id: number;
+    homeTeamId: number;
+    homeShort: string;
+    homeCode: number;
+    awayTeamId: number;
+    awayShort: string;
+    awayCode: number;
+    homeScore: number | null;
+    awayScore: number | null;
+    started: boolean;
+    finished: boolean;
+  }>;
+  userEval: EvaluatedSquadLive;
+  playerEoMap: Record<number, PlayerEoDualStat>;
+  livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
+  ranksPerPoint: number;
+}): ClubRankImpactRow[] {
+  const { fixtures, userEval, playerEoMap, livePlayers, ranksPerPoint } = params;
+
+  const clubMeta = new Map<number, { code: number; short: string }>();
+  for (const rt of livePlayers.values()) {
+    if (!clubMeta.has(rt.player.teamId)) {
+      clubMeta.set(rt.player.teamId, {
+        code: rt.player.teamCode,
+        short: rt.player.teamShort,
+      });
+    }
+  }
+
+  const csStatusByClub = new Map<number, ClubRankImpactRow["csStatus"]>();
+  for (const fix of fixtures) {
+    const evalSide = (teamId: number, conceded: number | null) => {
+      const prev = csStatusByClub.get(teamId);
+      let next: ClubRankImpactRow["csStatus"] = "upcoming";
+      if (fix.finished) {
+        next = (conceded ?? 0) === 0 ? "locked" : "wiped";
+      } else if (fix.started) {
+        next = (conceded ?? 0) === 0 ? "live_intact" : "wiped";
+      }
+      if (!prev || next === "live_intact" || next === "locked") {
+        csStatusByClub.set(teamId, next);
+      }
+    };
+    evalSide(fix.homeTeamId, fix.awayScore);
+    evalSide(fix.awayTeamId, fix.homeScore);
+  }
+
+  const aggByClub = new Map<
+    number,
+    {
+      yourPts: number;
+      nearAvg: number;
+      top10kAvg: number;
+      yourDefCsMult: number;
+      nearDefCsEo: number;
+      csPtsSwing: number;
+    }
+  >();
+
+  for (const teamId of clubMeta.keys()) {
+    aggByClub.set(teamId, {
+      yourPts: 0,
+      nearAvg: 0,
+      top10kAvg: 0,
+      yourDefCsMult: 0,
+      nearDefCsEo: 0,
+      csPtsSwing: 0,
+    });
+  }
+
+  for (const [pid, rt] of livePlayers.entries()) {
+    const bucket = aggByClub.get(rt.player.teamId);
+    if (!bucket) continue;
+
+    const mult = userEval.multiplierByElement[pid] ?? 0;
+    const eoEntry = playerEoMap[pid];
+    const nearEoFrac = (eoEntry?.nearEo ?? rt.player.selectedByPercent) / 100;
+    const top10kEoFrac = (eoEntry?.top10kEo ?? 0) / 100;
+
+    bucket.yourPts += mult * rt.livePoints;
+    bucket.nearAvg += nearEoFrac * rt.livePoints;
+    bucket.top10kAvg += top10kEoFrac * rt.livePoints;
+
+    if (rt.player.positionId <= 2) {
+      bucket.yourDefCsMult += mult;
+      bucket.nearDefCsEo += nearEoFrac;
+      bucket.csPtsSwing += (mult - nearEoFrac) * 4;
+    } else if (rt.player.positionId === 3) {
+      bucket.csPtsSwing += (mult - nearEoFrac) * 1;
+    }
+  }
+
+  const rows: ClubRankImpactRow[] = [];
+  for (const [teamId, agg] of aggByClub.entries()) {
+    const meta = clubMeta.get(teamId);
+    if (!meta) continue;
+    const netNear = Math.round((agg.yourPts - agg.nearAvg) * 10) / 10;
+    const netTop10k = Math.round((agg.yourPts - agg.top10kAvg) * 10) / 10;
+    rows.push({
+      teamId,
+      teamCode: meta.code,
+      teamShort: meta.short,
+      yourPoints: agg.yourPts,
+      nearAvgPoints: Math.round(agg.nearAvg * 10) / 10,
+      top10kAvgPoints: Math.round(agg.top10kAvg * 10) / 10,
+      netPointsNear: netNear,
+      netPointsTop10k: netTop10k,
+      ranksSwungNear: Math.round(netNear * ranksPerPoint),
+      csStatus: csStatusByClub.get(teamId) ?? "blank",
+      yourCsCoverage: agg.yourDefCsMult,
+      nearCsEoPercent: Math.round(agg.nearDefCsEo * 100),
+      csRankSwing: Math.round(agg.csPtsSwing * ranksPerPoint),
+    });
+  }
+
+  rows.sort(
+    (a, b) =>
+      Math.abs(b.netPointsNear) - Math.abs(a.netPointsNear) ||
+      Math.abs(b.csRankSwing) - Math.abs(a.csRankSwing)
+  );
+  return rows;
+}
+
+/**
+ * Builds a legal 15-player FPL "Team of Threats Around Your Rank"
+ * (`1-4-4-2` starting XI + `4` bench threats) rendered on DoctorFPL's own 3D Pitch.
+ */
+export function buildThreatPitchSquad(params: {
+  livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
+  playerEoMap: Record<number, PlayerEoDualStat>;
+  userEval: EvaluatedSquadLive;
+  ranksPerPoint: number;
+}): {
+  squad: EvaluatedSquadLive;
+  ranksLostByElement: Record<number, number>;
+} {
+  const { livePlayers, playerEoMap, userEval, ranksPerPoint } = params;
+
+  type Candidate = {
+    rt: LivePlayerRuntime;
+    eoPct: number;
+    netLossPts: number;
+    ranksLost: number;
+  };
+
+  const byPos: Record<FplPositionId, Candidate[]> = {
+    1: [],
+    2: [],
+    3: [],
+    4: [],
+  };
+
+  for (const [pid, rt] of livePlayers.entries()) {
+    const mult = userEval.multiplierByElement[pid] ?? 0;
+    const eoPct = playerEoMap[pid]?.nearEo ?? rt.player.selectedByPercent;
+    const eoFrac = eoPct / 100;
+    if (eoFrac <= mult + 0.03) continue;
+
+    const netLossPts = (eoFrac - mult) * Math.max(0, rt.livePoints);
+    const ranksLost = Math.round(netLossPts * ranksPerPoint);
+    byPos[rt.player.positionId].push({
+      rt,
+      eoPct: Math.round(eoPct * 10) / 10,
+      netLossPts,
+      ranksLost,
+    });
+  }
+
+  for (const pos of [1, 2, 3, 4] as const) {
+    byPos[pos].sort(
+      (a, b) => b.netLossPts - a.netLossPts || b.eoPct - a.eoPct
+    );
+  }
+
+  // Legal 1-4-4-2 XI + 4 bench threats (`2 GKP, 5 DEF, 5 MID, 3 FWD`)
+  const starters: Candidate[] = [
+    ...byPos[1].slice(0, 1),
+    ...byPos[2].slice(0, 4),
+    ...byPos[3].slice(0, 4),
+    ...byPos[4].slice(0, 2),
+  ];
+  const bench: Candidate[] = [
+    ...byPos[1].slice(1, 2),
+    ...byPos[2].slice(4, 5),
+    ...byPos[3].slice(4, 5),
+    ...byPos[4].slice(2, 3),
+  ];
+
+  const topThreatId =
+    [...starters].sort((a, b) => b.netLossPts - a.netLossPts)[0]?.rt.player.id ??
+    null;
+
+  const ranksLostByElement: Record<number, number> = {};
+  const multiplierByElement: Record<number, number> = {};
+
+  const toSlot = (
+    c: Candidate,
+    slotIdx: number,
+    isStarter: boolean
+  ): LiveSquadSlot => {
+    const rt = c.rt;
+    ranksLostByElement[rt.player.id] = c.ranksLost;
+    multiplierByElement[rt.player.id] = isStarter ? 1 : 0;
+
+    return {
+      element: rt.player.id,
+      positionId: rt.player.positionId,
+      originalSlot: slotIdx,
+      displaySlot: slotIdx,
+      isStarterOnPitch: isStarter,
+      isActiveScoring: isStarter,
+      isCaptain: rt.player.id === topThreatId,
+      isViceCaptain: false,
+      effectiveMultiplier: 1,
+      viceCaptainActivated: false,
+      wasAutoSubbedIn: false,
+      wasAutoSubbedOut: false,
+      rawPoints: rt.livePoints,
+      multipliedPoints: rt.livePoints,
+      provisionalBonus: rt.provisionalBonus,
+      confirmedBonus: rt.confirmedBonus,
+      bps: rt.bps,
+      bpsGapToBonus: rt.bpsGapToBonus,
+      bpsCushion: rt.bpsCushion,
+      defconTarget: rt.defconTarget,
+      cleanSheet: rt.cleanSheet,
+      minutes: rt.minutes,
+      allFixturesFinished: rt.allFixturesFinished,
+      hasInPlayFixture: rt.hasInPlayFixture,
+      hasRemainingFixture: rt.hasRemainingFixture,
+      player: rt.player,
+      fixtures: rt.fixtures,
+      goals: rt.goals,
+      assists: rt.assists,
+      saves: rt.saves,
+      defcon: rt.defcon,
+      yellowCards: rt.yellowCards,
+      redCards: rt.redCards,
+    };
+  };
+
+  const pitchStarters = starters.map((c, idx) => toSlot(c, idx + 1, true));
+  const benchSlots = bench.map((c, idx) => toSlot(c, idx + 12, false));
+  const gross = pitchStarters.reduce((sum, s) => sum + s.rawPoints, 0);
+
+  return {
+    squad: {
+      activeChip: null,
+      formation: getFormationLabel(pitchStarters),
+      pitchStarters,
+      benchSlots,
+      grossGwPoints: gross,
+      preSubsGrossGwPoints: gross,
+      provisionalBonusTotal: 0,
+      transferHitCost: 0,
+      netGwPoints: gross,
+      preSubsNetGwPoints: gross,
+      preGwTotalPoints: 0,
+      liveTotalPoints: gross,
+      preSubsLiveTotalPoints: gross,
+      benchPoints: benchSlots.reduce((sum, b) => sum + b.rawPoints, 0),
+      activeCaptainId: topThreatId,
+      originalCaptainId: topThreatId,
+      viceCaptainId: null,
+      viceCaptainActivated: false,
+      appliedAutoSubs: [],
+      playedScoringSlots: pitchStarters.filter((s) => s.minutes > 0).length,
+      totalScoringSlots: pitchStarters.length,
+      inPlayScoringSlots: 0,
+      toPlayScoringSlots: 0,
+      remainingFixtureAppearances: 0,
+      multiplierByElement,
+    },
+    ranksLostByElement,
+  };
 }

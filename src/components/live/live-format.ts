@@ -18,15 +18,46 @@ export function formatPointsText(
   return `${pts} ${copy.unitPointsMany}`;
 }
 
+export function formatCompactRankPlaces(
+  ranks: number,
+  copy: Dictionary["live"]
+): string {
+  const abs = Math.abs(Math.round(ranks));
+  if (abs >= 1_000_000) {
+    const val = (abs / 1_000_000).toFixed(abs >= 10_000_000 ? 1 : 2).replace(/\.00$/, "");
+    return copy.unitMillionShort === "M"
+      ? `${val}M`
+      : `${val} ${copy.unitMillionShort}`;
+  }
+  if (abs >= 1_000) {
+    const val =
+      abs >= 100_000
+        ? Math.round(abs / 1_000).toString()
+        : (abs / 1_000).toFixed(1).replace(/\.0$/, "");
+    return copy.unitThousandShort === "k"
+      ? `${val}k`
+      : `${val} ${copy.unitThousandShort}`;
+  }
+  return abs.toLocaleString("en-US");
+}
+
 export function formatTierLabel(
   tierKey: string,
   copy: Dictionary["live"]
 ): string {
   switch (tierKey.toLowerCase()) {
+    case "top1":
+      return copy.tierNameTop1;
+    case "100":
+      return copy.tierName100;
     case "1k":
       return copy.tierName1k;
+    case "5k":
+      return copy.tierName5k;
     case "10k":
       return copy.tierName10k;
+    case "25k":
+      return copy.tierName25k;
     case "50k":
       return copy.tierName50k;
     case "100k":

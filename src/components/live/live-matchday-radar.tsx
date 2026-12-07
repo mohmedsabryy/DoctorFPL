@@ -5,6 +5,7 @@ import {
   Activity,
   Award,
   ChevronDown,
+  Compass,
   ShieldAlert,
   TrendingDown,
   TrendingUp,
@@ -16,7 +17,7 @@ import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { EdgeRadarItem, MatchdayStakeCard } from "@/lib/live-scoring";
 import { cn } from "@/lib/utils";
-import { formatPointsText } from "./live-format";
+import { formatCompactRankPlaces, formatPointsText } from "./live-format";
 
 function describeLiveRadarItem(
   item: EdgeRadarItem,
@@ -306,6 +307,50 @@ function MatchCentreCard({
           )}
         </div>
       </div>
+
+      {/* Root-For Rank Calculator Strip */}
+      {match.rootForHints && match.rootForHints.length > 0 ? (
+        <div className="border-t border-slate-100 bg-slate-50/70 px-3 py-2">
+          <div className="mb-1.5 flex items-center gap-1 text-[length:var(--text-live-micro)] font-extrabold text-navy">
+            <Compass aria-hidden="true" className="size-3 text-pitch-strong" />
+            <span>{copy.rootForHeading}</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {match.rootForHints.map((hint, idx) => {
+              const ranksLabel = formatCompactRankPlaces(hint.ranksSwing, copy);
+              const text =
+                hint.eventType === "goal"
+                  ? format(copy.rootForGoal, {
+                      name: hint.labelTarget,
+                      ranks: ranksLabel,
+                    })
+                  : hint.eventType === "cs_keep"
+                    ? format(copy.rootForCsKeep, {
+                        club: hint.labelTarget,
+                        ranks: ranksLabel,
+                      })
+                    : format(copy.rootForCsBreak, {
+                        club: hint.labelTarget,
+                        ranks: ranksLabel,
+                      });
+
+              return (
+                <span
+                  key={`${hint.eventType}-${hint.labelTarget}-${idx}`}
+                  className={cn(
+                    "inline-flex items-center rounded-full px-2 py-0.5 text-[length:var(--text-live-micro)] font-bold tabular-nums",
+                    hint.kind === "danger"
+                      ? "bg-danger/10 text-danger"
+                      : "bg-pitch-soft text-pitch-strong"
+                  )}
+                >
+                  {text}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
 
       {/* Expandable Bonus Points (BPS) Race Drawer */}
       {match.started && match.bpsLeaders.length > 0 ? (

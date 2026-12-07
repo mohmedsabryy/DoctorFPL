@@ -4,20 +4,24 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   Award,
+  Building2,
   CheckCircle2,
   Clock,
   Layers,
   ShieldAlert,
   TrendingUp,
+  Users,
 } from "lucide-react";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
-import type { EoPlayerImpactRow } from "@/lib/live-scoring";
+import type { ClubRankImpactRow, EoPlayerImpactRow } from "@/lib/live-scoring";
 import type { LiveRankIntelligence } from "@/server/services/live-rank";
 import { cn } from "@/lib/utils";
-import { formatPointsText } from "./live-format";
+import { LiveClubImpactCard } from "./live-club-impact";
+import { formatCompactRankPlaces, formatPointsText } from "./live-format";
+import { LivePitchView } from "./live-pitch-view";
 
 function describeHumanOwnership(
   row: EoPlayerImpactRow,
@@ -129,6 +133,17 @@ function EoImpactCardRow({
             </span>
             <span className="text-[length:var(--text-live-micro)] font-semibold text-muted-foreground">
               {formatPointsText(row.livePoints, copy)}
+              {Math.abs(row.ranksSwung) >= 1_000
+                ? ` · ${
+                    row.ranksSwung > 0
+                      ? format(copy.ranksUpCompact, {
+                          ranks: formatCompactRankPlaces(row.ranksSwung, copy),
+                        })
+                      : format(copy.ranksDownCompact, {
+                          ranks: formatCompactRankPlaces(row.ranksSwung, copy),
+                        })
+                  }`
+                : ""}
             </span>
           </>
         )}
@@ -137,17 +152,18 @@ function EoImpactCardRow({
   );
 }
 
-export function LiveEoPanel({
+export function CaptainAndChipsPulseCard({
   rank,
+  tier = "near",
   locale,
+  stacked = false,
 }: {
   rank: LiveRankIntelligence;
+  tier?: "near" | "top10k";
   locale: Locale;
+  stacked?: boolean;
 }) {
   const copy = getDictionary(locale).live;
-  const [tier, setTier] = useState<"near" | "top10k">("near");
-
-  const activeEo = tier === "near" ? rank.eoNearRank : rank.eoTop10k;
   const activeCaptains =
     tier === "near" ? rank.captainLeadersNear : rank.captainLeadersTop10k;
   const activeChips =
@@ -161,137 +177,250 @@ export function LiveEoPanel({
   ];
 
   return (
-    <div className="space-y-3.5">
-      {/* Tier Selector Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-2xs">
-        <span className="text-[length:var(--text-live-body)] font-extrabold text-slate-700">
-          {copy.eoTierLabel}
-        </span>
-        <div className="inline-flex items-center rounded-xl bg-slate-100 p-0.5">
-          <button
-            type="button"
-            onClick={() => setTier("near")}
-            className={cn(
-              "h-7.5 cursor-pointer rounded-lg px-3 text-[length:var(--text-live-sub)] font-extrabold transition-colors",
-              tier === "near"
-                ? "bg-navy text-white shadow-2xs"
-                : "text-slate-600 hover:text-navy"
-            )}
-          >
-            {copy.eoTierNear}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTier("top10k")}
-            className={cn(
-              "h-7.5 cursor-pointer rounded-lg px-3 text-[length:var(--text-live-sub)] font-extrabold transition-colors",
-              tier === "top10k"
-                ? "bg-navy text-white shadow-2xs"
-                : "text-slate-600 hover:text-navy"
-            )}
-          >
-            {copy.eoTierTop10k}
-          </button>
+    <div
+      className={cn(
+        "grid grid-cols-1 gap-3",
+        !stacked && "lg:grid-cols-12"
+      )}
+    >
+      <section
+        className={cn(
+          "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs",
+          !stacked && "lg:col-span-7"
+        )}
+      >
+        <div className="flex items-center gap-1.5 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
+          <Award aria-hidden="true" className="size-3.5 text-pitch-strong" />
+          <h3 className="text-[length:var(--text-live-body)] font-extrabold text-navy">
+            {copy.capPulseTitle}
+          </h3>
         </div>
-      </div>
-
-      {/* Captaincy & Active Chips Pulse (LiveFPL-Grade Tier Stats!) */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs lg:col-span-7">
-          <div className="flex items-center gap-1.5 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
-            <Award aria-hidden="true" className="size-3.5 text-pitch-strong" />
-            <h3 className="text-[length:var(--text-live-body)] font-extrabold text-navy">
-              {copy.capPulseTitle}
-            </h3>
-          </div>
-          <div className="divide-y divide-slate-100">
-            {activeCaptains.map((cap) => (
-              <div
-                key={cap.player.id}
-                className="flex items-center justify-between gap-2.5 px-3 py-2 tabular-nums"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <div className="relative flex size-8 shrink-0 items-end justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-                    <PlayerImage
-                      code={cap.player.code}
-                      alt={cap.player.webName}
-                      size={110}
-                      className="size-full object-cover object-top"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <TeamBadge
-                        code={cap.player.teamCode}
-                        shortName={cap.player.teamShort}
-                        className="size-3.5 shrink-0"
-                      />
-                      <span
-                        dir="ltr"
-                        className="truncate text-[length:var(--text-live-body)] font-extrabold text-navy"
-                      >
-                        {cap.player.webName}
-                      </span>
-                      {cap.isYourCaptain ? (
-                        <span className="rounded-full bg-navy px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-pitch">
-                          {copy.capPulseYourBadge}
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="text-[length:var(--text-live-micro)] text-muted-foreground">
-                      {format(copy.capPulseOwnedBy, {
-                        pct: Math.round(cap.ownershipPercent),
-                      })}
-                    </p>
-                  </div>
+        <div className="divide-y divide-slate-100">
+          {activeCaptains.map((cap) => (
+            <div
+              key={cap.player.id}
+              className="flex items-center justify-between gap-2.5 px-3 py-2 tabular-nums"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <div className="relative flex size-8 shrink-0 items-end justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-100">
+                  <PlayerImage
+                    code={cap.player.code}
+                    alt={cap.player.webName}
+                    size={110}
+                    className="size-full object-cover object-top"
+                  />
                 </div>
-
-                <div className="flex shrink-0 items-center gap-2.5">
-                  <span className="text-[length:var(--text-live-micro)] font-bold text-slate-600">
-                    {formatPointsText(cap.doubledPoints, copy)}
-                  </span>
-                  <span
-                    dir="ltr"
-                    className="min-w-11 rounded-lg bg-sky-soft px-2 py-0.5 text-center text-[length:var(--text-live-sub)] font-black text-sky-strong"
-                  >
-                    {cap.captainPercent}%
-                  </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <TeamBadge
+                      code={cap.player.teamCode}
+                      shortName={cap.player.teamShort}
+                      className="size-3.5 shrink-0"
+                    />
+                    <span
+                      dir="ltr"
+                      className="truncate text-[length:var(--text-live-body)] font-extrabold text-navy"
+                    >
+                      {cap.player.webName}
+                    </span>
+                    {cap.isYourCaptain ? (
+                      <span className="rounded-full bg-navy px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-pitch">
+                        {copy.capPulseYourBadge}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="text-[length:var(--text-live-micro)] text-muted-foreground">
+                    {format(copy.capPulseOwnedBy, {
+                      pct: Math.round(cap.ownershipPercent),
+                    })}
+                  </p>
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs lg:col-span-5">
-          <div className="flex items-center gap-1.5 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
-            <Layers aria-hidden="true" className="size-3.5 text-sky-strong" />
-            <h3 className="text-[length:var(--text-live-body)] font-extrabold text-navy">
-              {copy.chipsPulseTitle}
-            </h3>
-          </div>
-          <div className="grid grid-cols-2 gap-2 p-3 tabular-nums">
-            {chipTiles.map((tile) => (
-              <div
-                key={tile.label}
-                className="rounded-xl border border-slate-100 bg-slate-50/75 px-3 py-2.5 text-center"
-              >
-                <span className="block text-[length:var(--text-live-micro)] font-bold text-slate-600">
-                  {tile.label}
+              <div className="flex shrink-0 items-center gap-2.5">
+                <span className="text-[length:var(--text-live-micro)] font-bold text-slate-600">
+                  {formatPointsText(cap.doubledPoints, copy)}
                 </span>
                 <span
                   dir="ltr"
-                  className="mt-1 block text-base font-black text-navy"
+                  className="min-w-11 rounded-lg bg-sky-soft px-2 py-0.5 text-center text-[length:var(--text-live-sub)] font-black text-sky-strong"
                 >
-                  {tile.pct.toFixed(1)}%
+                  {cap.captainPercent}%
                 </span>
               </div>
-            ))}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section
+        className={cn(
+          "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs",
+          !stacked && "lg:col-span-5"
+        )}
+      >
+        <div className="flex items-center gap-1.5 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
+          <Layers aria-hidden="true" className="size-3.5 text-sky-strong" />
+          <h3 className="text-[length:var(--text-live-body)] font-extrabold text-navy">
+            {copy.chipsPulseTitle}
+          </h3>
+        </div>
+        <div className="grid grid-cols-2 gap-2 p-3 tabular-nums">
+          {chipTiles.map((tile) => (
+            <div
+              key={tile.label}
+              className="rounded-xl border border-slate-100 bg-slate-50/75 px-3 py-2.5 text-center"
+            >
+              <span className="block text-[length:var(--text-live-micro)] font-bold text-slate-600">
+                {tile.label}
+              </span>
+              <span
+                dir="ltr"
+                className="mt-1 block text-base font-black text-navy"
+              >
+                {tile.pct.toFixed(1)}%
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function LiveEoPanel({
+  rank,
+  clubImpacts = [],
+  locale,
+  hideTopPulseOnDesktop = false,
+}: {
+  rank: LiveRankIntelligence;
+  clubImpacts?: ClubRankImpactRow[];
+  locale: Locale;
+  hideTopPulseOnDesktop?: boolean;
+}) {
+  const copy = getDictionary(locale).live;
+  const [tier, setTier] = useState<"near" | "top10k">("near");
+  const [exploreMode, setExploreMode] = useState<
+    "players" | "threat_pitch" | "clubs"
+  >("players");
+
+  const activeEo = tier === "near" ? rank.eoNearRank : rank.eoTop10k;
+
+  return (
+    <div className="space-y-3.5">
+      {/* 3-Mode Broadcast Switcher + Tier Selector */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs sm:px-3.5">
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-0.5">
+          <button
+            type="button"
+            onClick={() => setExploreMode("players")}
+            className={cn(
+              "inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[length:var(--text-live-sub)] font-extrabold transition-colors",
+              exploreMode === "players"
+                ? "bg-navy text-white shadow-2xs"
+                : "text-slate-600 hover:text-navy"
+            )}
+          >
+            <Users aria-hidden="true" className="size-3" />
+            <span>{copy.ownModePlayers}</span>
+          </button>
+          {rank.threatSquadNear ? (
+            <button
+              type="button"
+              onClick={() => setExploreMode("threat_pitch")}
+              className={cn(
+                "inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[length:var(--text-live-sub)] font-extrabold transition-colors",
+                exploreMode === "threat_pitch"
+                  ? "bg-navy text-white shadow-2xs"
+                  : "text-slate-600 hover:text-navy"
+              )}
+            >
+              <ShieldAlert aria-hidden="true" className="size-3" />
+              <span>{copy.ownModeThreatPitch}</span>
+            </button>
+          ) : null}
+          {clubImpacts.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setExploreMode("clubs")}
+              className={cn(
+                "inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[length:var(--text-live-sub)] font-extrabold transition-colors",
+                exploreMode === "clubs"
+                  ? "bg-navy text-white shadow-2xs"
+                  : "text-slate-600 hover:text-navy"
+              )}
+            >
+              <Building2 aria-hidden="true" className="size-3" />
+              <span>{copy.ownModeClubs}</span>
+            </button>
+          ) : null}
+        </div>
+
+        {exploreMode === "players" ? (
+          <div className="inline-flex items-center rounded-xl bg-slate-100 p-0.5">
+            <button
+              type="button"
+              onClick={() => setTier("near")}
+              className={cn(
+                "h-7.5 cursor-pointer rounded-lg px-2.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors",
+                tier === "near"
+                  ? "bg-navy text-white shadow-2xs"
+                  : "text-slate-600 hover:text-navy"
+              )}
+            >
+              {copy.eoTierNear}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTier("top10k")}
+              className={cn(
+                "h-7.5 cursor-pointer rounded-lg px-2.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors",
+                tier === "top10k"
+                  ? "bg-navy text-white shadow-2xs"
+                  : "text-slate-600 hover:text-navy"
+              )}
+            >
+              {copy.eoTierTop10k}
+            </button>
           </div>
-        </section>
+        ) : null}
       </div>
 
-      {/* 2-Column Human-Readable Boosters vs Threats */}
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+      {/* Captaincy & Active Chips Pulse (Inline on Mobile; Docked in Desktop Right Rail) */}
+      <div className={cn(hideTopPulseOnDesktop && "lg:hidden")}>
+        <CaptainAndChipsPulseCard rank={rank} tier={tier} locale={locale} />
+      </div>
+
+      {exploreMode === "threat_pitch" && rank.threatSquadNear ? (
+        <section className="space-y-2.5">
+          <div className="flex items-center gap-2.5 rounded-2xl border border-danger/25 bg-danger/5 px-3.5 py-2.5">
+            <ShieldAlert aria-hidden="true" className="size-4 shrink-0 text-danger" />
+            <div>
+              <h3 className="text-sm font-extrabold text-navy">
+                {copy.threatPitchTitle}
+              </h3>
+              <p className="text-xs text-slate-600">{copy.threatPitchSubtitle}</p>
+            </div>
+          </div>
+          <LivePitchView
+            squad={rank.threatSquadNear}
+            playerEoMap={rank.playerEoMap}
+            threatMode
+            threatRanksLostByElement={rank.threatRanksLostNear}
+            locale={locale}
+            compactHeader
+          />
+        </section>
+      ) : exploreMode === "clubs" && clubImpacts.length > 0 ? (
+        <LiveClubImpactCard
+          locale={locale}
+          clubs={clubImpacts}
+          defaultVisibleCount={20}
+        />
+      ) : (
+        /* Mode 1: Human-Readable Boosters vs Threats */
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
         {/* Boosters (Only Genuine Contributors >= 4 pts!) */}
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
           <div className="flex items-center gap-2 border-b border-slate-100 bg-pitch-soft/65 px-3.5 py-2.5">
@@ -424,6 +553,7 @@ export function LiveEoPanel({
           ) : null}
         </div>
       </div>
+      )}
     </div>
   );
 }

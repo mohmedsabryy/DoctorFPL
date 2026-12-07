@@ -2501,6 +2501,45 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
+/* ── Live Hub v5: Rank Ladder Timeline, Threat Pitch & Desktop Broadcast ─── */
+.live-ladder-line {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-gold-strong) 45%, transparent) 0%,
+    color-mix(in srgb, var(--color-pitch-strong) 42%, transparent) 45%,
+    var(--color-slate-200) 100%
+  );
+}
+
+.live-ladder-you-pin {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-pitch) 18%, var(--color-navy-deep)) 0%,
+    var(--color-navy) 100%
+  );
+  border: 1.5px solid var(--color-pitch);
+  color: var(--color-white);
+  box-shadow:
+    0 8px 20px -6px rgba(0, 230, 118, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.live-ladder-you-pin-dark {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-pitch) 26%, var(--color-navy-deep)) 0%,
+    color-mix(in srgb, var(--color-navy-light) 92%, var(--color-pitch)) 100%
+  );
+  border: 1.5px solid var(--color-pitch);
+  color: var(--color-white);
+  box-shadow: 0 0 18px -4px rgba(0, 230, 118, 0.45);
+}
+
+.live-threat-loss-bar {
+  background-color: color-mix(in srgb, var(--color-danger) 92%, var(--color-navy-deep));
+  color: var(--color-white);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .news-card-shell,
   .reaction-picker-orb,

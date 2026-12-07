@@ -37,12 +37,18 @@ import { parseFplManagerInput } from "@/lib/profile";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { LiveManagerDashboardData } from "@/server/services/live-rank";
-import { LiveEoPanel } from "./live-eo-panel";
-import { formatChipName, formatPointsText } from "./live-format";
+import { LiveClubImpactCard } from "./live-club-impact";
+import { CaptainAndChipsPulseCard, LiveEoPanel } from "./live-eo-panel";
+import {
+  formatChipName,
+  formatCompactRankPlaces,
+  formatPointsText,
+} from "./live-format";
 import { LiveGwAudit } from "./live-gw-audit";
 import { LiveLeaguesPanel } from "./live-leagues-panel";
 import { LiveMatchdayRadar } from "./live-matchday-radar";
 import { LivePitchView } from "./live-pitch-view";
+import { LiveRankLadderCard } from "./live-rank-ladder";
 import { LiveWhatIfPanel } from "./live-whatif-panel";
 import { SaveLiveRankImageDialog } from "./save-live-rank-image-dialog";
 
@@ -590,10 +596,11 @@ export function LiveHub({
         </Container>
       ) : (
         <div>
-          {/* ZONE 1: Clean Robinhood × FotMob Unified Hero Scoreboard */}
+          {/* ZONE 1: Broadcast Scoreboard (lg:col-span-8) + Live Rank Ladder (lg:col-span-4) */}
           <Container className="pt-3 pb-2.5">
-            <div className="live-kpi-card-rank p-3.5 sm:p-4">
-              {/* Top Micro Controls: Pre/Post Subs + Active Chip */}
+            <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 lg:items-stretch">
+              <div className="live-kpi-card-rank flex flex-col justify-between p-3.5 sm:p-4 lg:col-span-8">
+              {/* Top Micro Controls: Pre/Post Subs + Rank Sensitivity + Active Chip */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex rounded-full border border-white/15 bg-white/8 p-0.5">
                   <button
@@ -622,7 +629,17 @@ export function LiveHub({
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {data.rank.ranksPerPoint >= 100 ? (
+                    <span className="rounded-full border border-white/15 bg-white/8 px-2 py-0.5 text-[length:var(--text-live-micro)] font-bold text-white/90 tabular-nums">
+                      {format(copy.ranksPerPointPill, {
+                        ranks: formatCompactRankPlaces(
+                          data.rank.ranksPerPoint,
+                          copy
+                        ),
+                      })}
+                    </span>
+                  ) : null}
                   {activeChipLabel ? (
                     <span className="rounded-full bg-pitch/20 px-2 py-0.5 text-[length:var(--text-live-micro)] font-extrabold text-pitch">
                       {activeChipLabel}
@@ -800,6 +817,18 @@ export function LiveHub({
                   </span>
                 </div>
               </div>
+              </div>
+
+              {/* Desktop Top-Right Compact Rank Ladder */}
+              <div className="hidden lg:col-span-4 lg:block">
+                <LiveRankLadderCard
+                  locale={locale}
+                  milestones={data.rank.milestones}
+                  liveRank={shownRank}
+                  liveTotalPoints={shownTotalPts}
+                  compact
+                />
+              </div>
             </div>
           </Container>
 
@@ -830,16 +859,35 @@ export function LiveHub({
             </Container>
           </nav>
 
-          {/* ZONE 3: Active Tab Content */}
+          {/* ZONE 3: Active Tab Content (Desktop Broadcast Multi-Column Grids) */}
           <Container className="py-3.5 md:py-5">
             {activeTab === "team" ? (
-              <div className="space-y-4">
-                <LivePitchView
-                  squad={data.squad}
-                  playerEoMap={data.rank.playerEoMap}
-                  locale={locale}
-                />
-                <LiveGwAudit data={data} locale={locale} />
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+                <div className="space-y-4 lg:col-span-7">
+                  <LivePitchView
+                    squad={data.squad}
+                    playerEoMap={data.rank.playerEoMap}
+                    locale={locale}
+                  />
+                  <LiveClubImpactCard
+                    locale={locale}
+                    clubs={data.clubImpacts}
+                  />
+                </div>
+                <div className="space-y-4 lg:sticky lg:top-28 lg:col-span-5">
+                  <LiveGwAudit
+                    data={data}
+                    locale={locale}
+                    layout="rail"
+                    hideMiniMilestones
+                  />
+                  <LiveRankLadderCard
+                    locale={locale}
+                    milestones={data.rank.milestones}
+                    liveRank={shownRank}
+                    liveTotalPoints={shownTotalPts}
+                  />
+                </div>
               </div>
             ) : activeTab === "matches" ? (
               <LiveMatchdayRadar
@@ -860,12 +908,25 @@ export function LiveHub({
                 locale={locale}
               />
             ) : (
-              <div className="space-y-4">
-                <LiveEoPanel
-                  rank={data.rank}
-                  locale={locale}
-                />
-                <LiveWhatIfPanel data={data} locale={locale} />
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+                <div className="lg:col-span-7">
+                  <LiveEoPanel
+                    rank={data.rank}
+                    clubImpacts={data.clubImpacts}
+                    locale={locale}
+                    hideTopPulseOnDesktop
+                  />
+                </div>
+                <div className="space-y-4 lg:sticky lg:top-28 lg:col-span-5">
+                  <div className="hidden lg:block">
+                    <CaptainAndChipsPulseCard
+                      rank={data.rank}
+                      locale={locale}
+                      stacked
+                    />
+                  </div>
+                  <LiveWhatIfPanel data={data} locale={locale} />
+                </div>
               </div>
             )}
 

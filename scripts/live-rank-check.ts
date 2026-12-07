@@ -289,6 +289,16 @@ async function main(): Promise<void> {
       noTinyBoosters && noTinyThreats,
       `boosters=${liveDash.data.rank.eoNearRank.boosters.length}, threats=${liveDash.data.rank.eoNearRank.threatsScored.length}`
     );
+
+    check(
+      "v5 broadcast intelligence: 14-rung ladder, ranksPerPoint, 20 club impacts, 11-man threat pitch & popular transfers",
+      liveDash.data.rank.ranksPerPoint > 0 &&
+        liveDash.data.rank.milestones.length >= 12 &&
+        liveDash.data.clubImpacts.length === 20 &&
+        (liveDash.data.rank.threatSquadNear?.pitchStarters.length ?? 0) === 11 &&
+        Array.isArray(liveDash.data.popularTransfers),
+      `ranksPerPt=${liveDash.data.rank.ranksPerPoint}, rungs=${liveDash.data.rank.milestones.length}, clubs=${liveDash.data.clubImpacts.length}, threatXI=${liveDash.data.rank.threatSquadNear?.pitchStarters.length ?? 0}, popularMoves=${liveDash.data.popularTransfers.length}`
+    );
   }
 
   if (liveDash.ok && liveDash.data.leagues.length > 0) {

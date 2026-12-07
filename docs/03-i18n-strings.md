@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{extra}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{raw}`, `{reaction}`, `{req}`, `{rival}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`, `{you}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{extra}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{req}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -2491,6 +2491,65 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.whatIfAddDefcon` | +DEFCON (+2) | +دفاع (+2) |
 | `live.whatIfConcede2` | -2 Goals (-1) | -هدفان (-1) |
 | `live.whatIfFinishedNote` | All matches in GW {gw} are finished — test hypothetical what-if scenarios below. | مباريات الجولة {gw} انتهت — يمكنك تجربة سيناريوهات افتراضية هنا. |
+| `live.tierNameTop1` | World #1 | الأول عالمياً |
+| `live.tierName100` | Top 100 | أول 100 |
+| `live.tierName5k` | Top 5k | أول 5 آلاف |
+| `live.tierName25k` | Top 25k | أول 25 ألف |
+| `live.unitThousandShort` | k | ألف |
+| `live.unitMillionShort` | M | مليون |
+| `live.ranksPerPointPill` | 1 net pt ≈ {ranks} places | كل نقطة صافية ≈ {ranks} مركز |
+| `live.ranksUpCompact` | +{ranks} places | صعود {ranks} مركز |
+| `live.ranksDownCompact` | -{ranks} places | تراجع {ranks} مركز |
+| `live.ladderTitle` | Global Rank Ladder | سلم المراكز العالمية |
+| `live.ladderSubtitle` | Exact live points needed for every world milestone | النقاط المطلوبة مباشرة للوصول لكل شريحة عالمية |
+| `live.ladderCompactTitle` | Live Rank Ladder | سلم الترتيب المباشر |
+| `live.ladderYouHere` | You are here | موقعك الآن |
+| `live.ladderAboveBy` | {pts} pts above | فوقك بـ {pts} |
+| `live.ladderAheadBy` | +{pts} pts ahead | تتقدم بـ +{pts} |
+| `live.ladderOnTarget` | Level with tier | على الحد تماماً |
+| `live.ladderShowAll` | Show all {count} rungs | عرض كل الدرجات ({count}) |
+| `live.ladderShowCompact` | Focus near my rank | التركيز حول ترتيبك |
+| `live.tabMyTransfers` | My Transfers | صفقاتي |
+| `live.tabPopularTransfers` | Popular GW Moves | أشهر صفقات الجولة |
+| `live.popularMoveYours` | Your move | صفقتك |
+| `live.popularTransfersEmpty` | Popular transfer pairs are warming up for this Gameweek. | جارٍ تجميع أشهر صفقات الجولة حالياً. |
+| `live.popularTransfersShare` | {pct}% of top managers | اختارها {pct}% من النخبة |
+| `live.rootForHeading` | Root-For Rank Stakes | حاسبة التشجيع بالمراكز |
+| `live.rootForGoal` | {name} goal: +{ranks} | هدف {name}: +{ranks} |
+| `live.rootForCsKeep` | {club} clean sheet: +{ranks} | كلين شيت {club}: +{ranks} |
+| `live.rootForCsBreak` | {club} concede: +{ranks} | هدف ضد {club}: +{ranks} |
+| `live.ownModePlayers` | Player Impact | تأثير اللاعبين |
+| `live.ownModeThreatPitch` | Threat Squad Pitch | ملعب التهديدات |
+| `live.ownModeClubs` | Clubs & Clean Sheets | الأندية والكلين شيت |
+| `live.threatPitchTitle` | Team of Threats Around Your Rank | تشكيلة التهديدات حول ترتيبك |
+| `live.threatPitchSubtitle` | Unowned or under-weighted players costing you the most places on a live 15-man pitch | أكثر اللاعبين غير المملوكين لك تأثيراً على ترتيبك معروضين على ملعبنا |
+| `live.threatPitchEoBadge` | EO {eo}% | ملكية {eo}% |
+| `live.threatPitchLossLine` | -{ranks} | -{ranks} |
+| `live.clubSectionTitle` | Premier League Club Impact | تأثير أندية الدوري على ترتيبك |
+| `live.clubSectionSubtitle` | How each club's players & clean sheets shift your rank vs nearby managers | مقارنة حصيلتك من كل نادٍ بمتوسط شريحتك وأثر الكلين شيت بالمراكز |
+| `live.clubTabImpact` | Club Points Effect | تأثير الأندية |
+| `live.clubTabCleanSheets` | Clean Sheet Radar | رادار الكلين شيت |
+| `live.clubShowAll` | Show all {count} clubs | عرض كل الأندية ({count}) |
+| `live.clubShowLess` | Show top clubs | عرض أهم الأندية |
+| `live.colClub` | Club | النادي |
+| `live.colYourPts` | Yours | نقاطك |
+| `live.colNearAvg` | Near Avg | متوسط الشريحة |
+| `live.colClubNet` | Rank Swing | أثر الترتيب |
+| `live.csHelpKeepHeading` | Clean Sheets That Lift You | كلين شيت يرفع ترتيبك |
+| `live.csHelpBreakHeading` | Clean Sheets You Want Broken | أندية تتمنى استقبالها أهدافاً |
+| `live.csKeepAction` | Keep CS | شباك نظيفة |
+| `live.csBreakAction` | Concede | استقبال هدف |
+| `live.csCoverageLine` | You: {yours}× · Rivals: {rivals}% | تملك: {yours}× · المنافسون: {rivals}% |
+| `live.csStatusLocked` | Locked | محسوم |
+| `live.csStatusLive` | Intact | صامد الآن |
+| `live.csStatusWiped` | Conceded | ضاع |
+| `live.csStatusUpcoming` | Upcoming | لم يبدأ |
+| `live.csStatusBlank` | No match | بدون مباراة |
+| `live.csEmptyState` | No major clean sheet swings for this category. | لا توجد رهانات كلين شيت مؤثرة في هذا التصنيف. |
+| `live.whatIfQuickAltCap` | If you captained {name} (+{pts} pts) | لو كابتنت {name} (+{pts} نقطة) |
+| `live.whatIfQuickBenchSwap` | If {bench} started over {out} (+{pts} pts) | لو شارك {bench} بدل {out} (+{pts} نقطة) |
+| `live.duelDockEmptyTitle` | Select any rival to launch 1v1 Duel | اختر أي منافس لبدء المواجهة المباشرة |
+| `live.duelDockEmptySubtitle` | Tap any manager from the standings table to compare differentials, transfers, chips, and pitch. | اضغط على أي فريق في الجدول لفحص أوراق الفرق والصفقات والشيبس وتشكيلته على الملعب. |
 
 ## 4. FPL glossary
 
@@ -2528,4 +2587,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2427 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2486 keys, generated from `src/i18n/dictionaries/en.ts`._

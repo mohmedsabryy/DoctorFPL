@@ -40,6 +40,10 @@ export const CACHE_KEYS = {
   liveCohort: (gameweekId: number) => `live:cohort:v2:${gameweekId}`,
   liveCohortBuildLock: (gameweekId: number) =>
     `lock:live:cohort:v2:${gameweekId}`,
+  popularTransfers: (gameweekId: number) =>
+    `live:pop-transfers:v1:${gameweekId}`,
+  popularTransfersLock: (gameweekId: number) =>
+    `lock:live:pop-transfers:v1:${gameweekId}`,
 } as const;
 
 export const CACHE_TTL_SECONDS = {
@@ -67,6 +71,7 @@ export const CACHE_TTL_SECONDS = {
   historicalEntryPicks: 12 * 60 * 60,
   classicLeague: 5 * 60,
   liveCohort: 24 * 60 * 60,
+  popularTransfers: 6 * 60 * 60,
   /** Soft Redis retention for SWR live bundles (freshness window is 25s). */
   liveBundleSoft: 15 * 60,
   /** Finished gameweeks with confirmed bonus stay cached for 12 hours. */

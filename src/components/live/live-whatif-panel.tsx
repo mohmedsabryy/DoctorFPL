@@ -214,6 +214,8 @@ export function LiveWhatIfPanel({
   const [deltasByPlayer, setDeltasByPlayer] = useState<Record<number, number>>(
     {}
   );
+  const [altCapApplied, setAltCapApplied] = useState(false);
+  const [benchSwapApplied, setBenchSwapApplied] = useState(false);
 
   const playersById = useMemo(
     () => new Map(allPlayers.map((p) => [p.id, p])),
@@ -236,7 +238,15 @@ export function LiveWhatIfPanel({
   // Exact zero-drift baseline when untouched!
   const simResult = useMemo(() => {
     const entries = Object.entries(deltasByPlayer);
-    if (entries.length === 0) {
+    const altCapBonus =
+      altCapApplied && rank.captainComparison.bestSquadAlternative
+        ? rank.captainComparison.bestSquadAlternative.missedExtraPoints
+        : 0;
+    const benchSwapBonus =
+      benchSwapApplied && rank.bestBenchSwap ? rank.bestBenchSwap.gainPoints : 0;
+    const directDecisionExtra = altCapBonus + benchSwapBonus;
+
+    if (entries.length === 0 && directDecisionExtra === 0) {
       return {
         simGw: squad.netGwPoints,
         simSafety: rank.safetyScore,
@@ -246,7 +256,7 @@ export function LiveWhatIfPanel({
       };
     }
 
-    let userExtraPts = 0;
+    let userExtraPts = directDecisionExtra;
     let fieldExtraPts = 0;
 
     for (const [pidStr, rawDelta] of entries) {
@@ -275,7 +285,7 @@ export function LiveWhatIfPanel({
       rankSwing,
       hasChanges: true,
     };
-  }, [deltasByPlayer, squad, rank]);
+  }, [deltasByPlayer, altCapApplied, benchSwapApplied, squad, rank]);
 
   // Auto-generated 1-tap quick scenarios
   const quickScenarios = useMemo(() => {
@@ -381,7 +391,11 @@ export function LiveWhatIfPanel({
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => setDeltasByPlayer({})}
+              onClick={() => {
+                setDeltasByPlayer({});
+                setAltCapApplied(false);
+                setBenchSwapApplied(false);
+              }}
               className="h-7.5 gap-1 border-white/20 bg-white/10 px-2.5 text-[length:var(--text-live-micro)] font-bold text-white hover:bg-white/20 hover:text-white"
             >
               <RotateCcw aria-hidden="true" className="size-3" />
@@ -459,14 +473,51 @@ export function LiveWhatIfPanel({
           </div>
         </div>
 
-        {/* 1-Tap Quick Scenarios */}
-        {quickScenarios.length > 0 ? (
+        {/* 1-Tap Quick Scenarios + Squad Decision Alternatives */}
+        {quickScenarios.length > 0 ||
+        rank.captainComparison.bestSquadAlternative ||
+        rank.bestBenchSwap ? (
           <div className="mt-2.5 border-t border-white/10 pt-2.5">
             <p className="mb-1.5 flex items-center gap-1 text-[length:var(--text-live-micro)] font-bold text-white/70">
               <Zap aria-hidden="true" className="size-3 text-pitch" />
               <span>{copy.whatIfQuickTitle}</span>
             </p>
             <div className="flex flex-wrap gap-1.5">
+              {rank.captainComparison.bestSquadAlternative ? (
+                <button
+                  type="button"
+                  onClick={() => setAltCapApplied((v) => !v)}
+                  className={cn(
+                    "cursor-pointer rounded-full border px-2.5 py-1 text-[length:var(--text-live-micro)] font-bold transition-colors",
+                    altCapApplied
+                      ? "border-pitch bg-pitch text-navy-deep"
+                      : "border-gold/40 bg-gold/15 text-gold hover:bg-gold hover:text-navy-deep"
+                  )}
+                >
+                  {format(copy.whatIfQuickAltCap, {
+                    name: rank.captainComparison.bestSquadAlternative.player.webName,
+                    pts: rank.captainComparison.bestSquadAlternative.missedExtraPoints,
+                  })}
+                </button>
+              ) : null}
+              {rank.bestBenchSwap ? (
+                <button
+                  type="button"
+                  onClick={() => setBenchSwapApplied((v) => !v)}
+                  className={cn(
+                    "cursor-pointer rounded-full border px-2.5 py-1 text-[length:var(--text-live-micro)] font-bold transition-colors",
+                    benchSwapApplied
+                      ? "border-pitch bg-pitch text-navy-deep"
+                      : "border-sky-bright/40 bg-sky-bright/15 text-sky-bright hover:bg-sky-bright hover:text-navy-deep"
+                  )}
+                >
+                  {format(copy.whatIfQuickBenchSwap, {
+                    bench: rank.bestBenchSwap.benchPlayer.webName,
+                    out: rank.bestBenchSwap.outStarter.webName,
+                    pts: rank.bestBenchSwap.gainPoints,
+                  })}
+                </button>
+              ) : null}
               {quickScenarios.map((sc) => (
                 <button
                   key={sc.label}

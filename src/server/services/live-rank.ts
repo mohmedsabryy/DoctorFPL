@@ -17,16 +17,20 @@ import {
   tryAcquireLock,
 } from "@/lib/fpl-cache";
 import {
+  buildClubRankImpacts,
   buildLivePlayerMap,
   buildMatchdayStakes,
   buildSquadEdgeRadar,
+  buildThreatPitchSquad,
   compareViewerWithRival,
   computeEoBreakdown,
   evaluateCompactCohortSquad,
   evaluateSquadLive,
+  type ClubRankImpactRow,
   type CompactCohortSquad,
   type EdgeRadarItem,
   type EoBreakdownResult,
+  type EoPlayerImpactRow,
   type EvaluatedSquadLive,
   type LivePlayerMeta,
   type LivePlayerRuntime,
@@ -42,7 +46,7 @@ import {
   loadManagerTransfers,
 } from "@/lib/fpl-manager";
 import { prisma } from "@/lib/prisma";
-import type { FplPositionId } from "@/lib/fpl-rules";
+import { checkSubstitution, type FplPositionId } from "@/lib/fpl-rules";
 import type { FplChipCode, FplManagerHistory } from "@/lib/profile";
 import { cachedRead, TAGS } from "./cache";
 import { queryGameweeks, type GameweekRef } from "./fixtures";
@@ -120,6 +124,25 @@ export type RankMilestoneItem = {
   targetRank: number;
   requiredScore: number;
   pointsAway: number;
+  signedDiffFromViewer: number;
+};
+
+export type BestBenchSwapOption = {
+  benchPlayer: LivePlayerMeta;
+  benchPoints: number;
+  outStarter: LivePlayerMeta;
+  outStarterPoints: number;
+  gainPoints: number;
+};
+
+export type PopularGwTransferItem = {
+  playerOut: LivePlayerMeta;
+  outPoints: number;
+  playerIn: LivePlayerMeta;
+  inPoints: number;
+  pointsDiff: number;
+  percent: number;
+  isYourMove: boolean;
 };
 
 export type WhatIfRankPoint = {
@@ -204,6 +227,10 @@ export type LiveRankIntelligence = {
   flopPlayer: SpotlightImpactCard | null;
   killerPlayer: SpotlightImpactCard | null;
   milestones: RankMilestoneItem[];
+  ranksPerPoint: number;
+  bestBenchSwap: BestBenchSwapOption | null;
+  threatSquadNear: EvaluatedSquadLive | null;
+  threatRanksLostNear: Record<number, number>;
   whatIfCurve: WhatIfRankPoint[];
   playerEoMap: Record<number, PlayerEoDualStat>;
   eoNearRank: EoBreakdownResult;
@@ -248,11 +275,13 @@ export type LiveManagerDashboardData = {
   };
   squad: EvaluatedSquadLive;
   transfersReceipt: GwTransfersReceipt;
+  popularTransfers: PopularGwTransferItem[];
   seasonChips: SeasonChipsSummary;
   allPlayers: LivePlayerMeta[];
   rank: LiveRankIntelligence;
   edgeRadar: EdgeRadarItem[];
   matchdayStakes: MatchdayStakeCard[];
+  clubImpacts: ClubRankImpactRow[];
   leagues: FplManagerClassicLeague[];
   fixtures: LiveFixtureSummary[];
   allMatchesFinished: boolean;
@@ -987,6 +1016,7 @@ function buildSpotlightTriplets(
       userMultiplier: slot.effectiveMultiplier,
       eoPercent: Math.round(eoFrac * 1000) / 10,
       netImpactPoints: impact,
+      ranksSwung: 0,
     };
 
     // Only highlight `star` if the player genuinely returned (`>= 4` raw pts)!
@@ -1032,6 +1062,7 @@ function buildSpotlightTriplets(
         userMultiplier: userMult,
         eoPercent: Math.round(eoFrac * 1000) / 10,
         netImpactPoints: impact,
+        ranksSwung: 0,
       };
     }
   }
@@ -1040,8 +1071,12 @@ function buildSpotlightTriplets(
 }
 
 const MILESTONE_SPECS: ReadonlyArray<{ key: string; targetRank: number }> = [
+  { key: "top1", targetRank: 1 },
+  { key: "100", targetRank: 100 },
   { key: "1k", targetRank: 1_000 },
+  { key: "5k", targetRank: 5_000 },
   { key: "10k", targetRank: 10_000 },
+  { key: "25k", targetRank: 25_000 },
   { key: "50k", targetRank: 50_000 },
   { key: "100k", targetRank: 100_000 },
   { key: "250k", targetRank: 250_000 },
@@ -1051,6 +1086,51 @@ const MILESTONE_SPECS: ReadonlyArray<{ key: string; targetRank: number }> = [
   { key: "3m", targetRank: 3_000_000 },
   { key: "5m", targetRank: 5_000_000 },
 ];
+
+function computeBestBenchSwap(
+  userEval: EvaluatedSquadLive
+): BestBenchSwapOption | null {
+  if (userEval.activeChip === "bboost") return null;
+
+  const starterRules = userEval.pitchStarters.map((s) => ({
+    id: s.element,
+    positionId: s.positionId,
+    slot: s,
+  }));
+  const benchRules = userEval.benchSlots.map((b) => ({
+    id: b.element,
+    positionId: b.positionId,
+    slot: b,
+  }));
+
+  let best: BestBenchSwapOption | null = null;
+  for (const b of benchRules) {
+    if (!b.slot.player) continue;
+    for (const s of starterRules) {
+      if (!s.slot.player) continue;
+      if (s.slot.element === userEval.activeCaptainId) continue;
+      const gain = b.slot.rawPoints - s.slot.rawPoints;
+      if (gain < 2) continue;
+      if (!checkSubstitution(starterRules, benchRules, s.id, b.id).allowed) {
+        continue;
+      }
+      if (
+        !best ||
+        gain > best.gainPoints ||
+        (gain === best.gainPoints && b.slot.rawPoints > best.benchPoints)
+      ) {
+        best = {
+          benchPlayer: b.slot.player,
+          benchPoints: b.slot.rawPoints,
+          outStarter: s.slot.player,
+          outStarterPoints: s.slot.rawPoints,
+          gainPoints: gain,
+        };
+      }
+    }
+  }
+  return best;
+}
 
 export function computeLiveRankIntelligence(params: {
   userPreGwRank: number | null;
@@ -1102,6 +1182,8 @@ export function computeLiveRankIntelligence(params: {
             (bestAltSlot.rawPoints - activeCapRaw) * extraMultFactor,
         }
       : null;
+
+  const bestBenchSwap = computeBestBenchSwap(userEval);
 
   const emptyChips: TierChipUsage = {
     wildcardPct: 0,
@@ -1181,6 +1263,10 @@ export function computeLiveRankIntelligence(params: {
       flopPlayer: null,
       killerPlayer: null,
       milestones: [],
+      ranksPerPoint: 0,
+      bestBenchSwap,
+      threatSquadNear: null,
+      threatRanksLostNear: {},
       whatIfCurve: [],
       playerEoMap,
       eoNearRank: fallbackEo,
@@ -1559,7 +1645,7 @@ export function computeLiveRankIntelligence(params: {
   const templateRating = computeTemplateRating(userEval, normalizedTop10k);
   const spotlights = buildSpotlightTriplets(userEval, normalizedNear, livePlayers);
 
-  // Rank Milestones
+  // Rank Milestones (14 rungs from World Top 1 down to Top 5M)
   const milestones: RankMilestoneItem[] = MILESTONE_SPECS.filter(
     (m) => m.targetRank < totalManagers
   ).map((m) => {
@@ -1571,6 +1657,7 @@ export function computeLiveRankIntelligence(params: {
       targetRank: m.targetRank,
       requiredScore: req,
       pointsAway: Math.max(0, req - userEval.liveTotalPoints),
+      signedDiffFromViewer: userEval.liveTotalPoints - req,
     };
   });
 
@@ -1592,6 +1679,79 @@ export function computeLiveRankIntelligence(params: {
       postSubsRank: postSub,
     });
   }
+
+  // Exact local rank sensitivity (places swung per 1 net point around viewer's live total)
+  const rankAtMinus2 = interpolateRankFromAnchors(
+    centerScore - 2,
+    anchors,
+    "postSubs",
+    totalManagers
+  );
+  const rankAtPlus2 = interpolateRankFromAnchors(
+    centerScore + 2,
+    anchors,
+    "postSubs",
+    totalManagers
+  );
+  const ranksPerPoint = Math.max(
+    1,
+    Math.round(Math.abs(rankAtMinus2 - rankAtPlus2) / 4)
+  );
+
+  const computeRanksSwung = (netImpactPoints: number): number => {
+    if (Math.abs(netImpactPoints) < 0.05) return 0;
+    const rankWithout = interpolateRankFromAnchors(
+      centerScore - netImpactPoints,
+      anchors,
+      "postSubs",
+      totalManagers
+    );
+    return rankWithout - postSubsRank;
+  };
+
+  if (spotlights.star) {
+    spotlights.star.ranksSwung = computeRanksSwung(
+      spotlights.star.netImpactPoints
+    );
+  }
+  if (spotlights.flop) {
+    spotlights.flop.ranksSwung = computeRanksSwung(
+      spotlights.flop.netImpactPoints
+    );
+  }
+  if (spotlights.killer) {
+    spotlights.killer.ranksSwung = computeRanksSwung(
+      spotlights.killer.netImpactPoints
+    );
+  }
+
+  const hydrateEoRanks = (bd: EoBreakdownResult): EoBreakdownResult => {
+    const hydrate = (rows: EoPlayerImpactRow[]) =>
+      rows.map((r) => ({
+        ...r,
+        ranksSwung: computeRanksSwung(r.netImpactPoints),
+      }));
+    return {
+      boosters: hydrate(bd.boosters),
+      threatsScored: hydrate(bd.threatsScored),
+      threatsRemaining: hydrate(bd.threatsRemaining),
+      rivalBlanks: hydrate(bd.rivalBlanks),
+    };
+  };
+
+  const eoNearRank = hydrateEoRanks(
+    computeEoBreakdown(userEval, normalizedNear, livePlayers)
+  );
+  const eoTop10k = hydrateEoRanks(
+    computeEoBreakdown(userEval, normalizedTop10k, livePlayers)
+  );
+
+  const threatPitch = buildThreatPitchSquad({
+    livePlayers,
+    playerEoMap,
+    userEval,
+    ranksPerPoint,
+  });
 
   const overallRankPercent =
     Math.max(0.1, Math.round((postSubsRank / totalManagers) * 1000) / 10);
@@ -1648,10 +1808,14 @@ export function computeLiveRankIntelligence(params: {
     flopPlayer: spotlights.flop,
     killerPlayer: spotlights.killer,
     milestones,
+    ranksPerPoint,
+    bestBenchSwap,
+    threatSquadNear: threatPitch.squad,
+    threatRanksLostNear: threatPitch.ranksLostByElement,
     whatIfCurve,
     playerEoMap,
-    eoNearRank: computeEoBreakdown(userEval, normalizedNear, livePlayers),
-    eoTop10k: computeEoBreakdown(userEval, normalizedTop10k, livePlayers),
+    eoNearRank,
+    eoTop10k,
   };
 }
 
@@ -1854,6 +2018,125 @@ function buildGwTransfersReceipt(params: {
   };
 }
 
+type CachedPopularPairs = {
+  sampleSize: number;
+  pairs: Array<{ outId: number; inId: number; pct: number }>;
+};
+
+async function getOrLoadPopularGwTransfers(params: {
+  gameweekId: number;
+  cohort: GwCohortSnapshot | null;
+  livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
+  userReceipt: GwTransfersReceipt;
+}): Promise<PopularGwTransferItem[]> {
+  const { gameweekId, cohort, livePlayers, userReceipt } = params;
+  const cacheKey = CACHE_KEYS.popularTransfers(gameweekId);
+  let cachedPayload: CachedPopularPairs | null = null;
+
+  const hit = await cacheGet<CachedPopularPairs>(cacheKey);
+  if (hit && Array.isArray(hit.value.pairs)) {
+    cachedPayload = hit.value;
+  } else if (cohort && cohort.squads.length > 0) {
+    const gotLock = await tryAcquireLock(
+      CACHE_KEYS.popularTransfersLock(gameweekId),
+      25
+    );
+    if (gotLock) {
+      const topRanked = [...cohort.squads]
+        .filter((s) => s.chip !== "wildcard" && s.chip !== "freehit")
+        .sort((a, b) => a.preGwRank - b.preGwRank)
+        .slice(0, 120);
+      const sampled = sampleEvenly(topRanked, 36);
+
+      const pairCounts = new Map<string, number>();
+      let sampledManagers = 0;
+
+      const batchSize = 12;
+      for (let i = 0; i < sampled.length; i += batchSize) {
+        const chunk = sampled.slice(i, i + batchSize);
+        const results = await Promise.all(
+          chunk.map((sq) => loadManagerTransfers(sq.entry))
+        );
+        for (const list of results) {
+          if (!list) continue;
+          sampledManagers += 1;
+          const gwMoves = list.filter((t) => t.event === gameweekId);
+          if (gwMoves.length === 0) continue;
+
+          const netOut: number[] = [];
+          const netIn: number[] = [];
+          for (const tr of gwMoves) {
+            const outIdx = netIn.indexOf(tr.elementOut);
+            if (outIdx !== -1) netIn.splice(outIdx, 1);
+            else netOut.push(tr.elementOut);
+
+            const inIdx = netOut.indexOf(tr.elementIn);
+            if (inIdx !== -1) netOut.splice(inIdx, 1);
+            else netIn.push(tr.elementIn);
+          }
+          const remOuts = [...netOut];
+          for (const inId of netIn) {
+            const inPos = livePlayers.get(inId)?.player.positionId;
+            let idx = remOuts.findIndex(
+              (oid) => livePlayers.get(oid)?.player.positionId === inPos
+            );
+            if (idx === -1) idx = 0;
+            const outId = remOuts.splice(idx, 1)[0];
+            if (outId === undefined) continue;
+            const key = `${outId}:${inId}`;
+            pairCounts.set(key, (pairCounts.get(key) ?? 0) + 1);
+          }
+        }
+      }
+
+      if (sampledManagers >= 10) {
+        const pairs = [...pairCounts.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 10)
+          .map(([k, count]) => {
+            const [o, n] = k.split(":").map(Number);
+            return {
+              outId: o ?? 0,
+              inId: n ?? 0,
+              pct: Math.round((count / sampledManagers) * 1000) / 10,
+            };
+          })
+          .filter((p) => p.outId > 0 && p.inId > 0);
+
+        cachedPayload = { sampleSize: sampledManagers, pairs };
+        await cacheSet(
+          cacheKey,
+          cachedPayload,
+          CACHE_TTL_SECONDS.popularTransfers
+        );
+      }
+    }
+  }
+
+  if (!cachedPayload) return [];
+
+  const userMoveKeys = new Set(
+    userReceipt.moves.map((m) => `${m.playerOut.id}:${m.playerIn.id}`)
+  );
+
+  const hydrated: PopularGwTransferItem[] = [];
+  for (const pair of cachedPayload.pairs) {
+    const outRt = livePlayers.get(pair.outId);
+    const inRt = livePlayers.get(pair.inId);
+    if (!outRt || !inRt) continue;
+    hydrated.push({
+      playerOut: outRt.player,
+      outPoints: outRt.livePoints,
+      playerIn: inRt.player,
+      inPoints: inRt.livePoints,
+      pointsDiff: inRt.livePoints - outRt.livePoints,
+      percent: pair.pct,
+      isYourMove: userMoveKeys.has(`${pair.outId}:${pair.inId}`),
+    });
+  }
+  return hydrated;
+}
+
 export async function loadLiveManagerDashboard(
   managerId: number,
   requestedGw?: number | null,
@@ -2007,6 +2290,14 @@ export async function loadLiveManagerDashboard(
     userEval: squadEval,
     playerEoMap: rankIntel.playerEoMap,
     livePlayers,
+    ranksPerPoint: rankIntel.ranksPerPoint,
+  });
+  const clubImpacts = buildClubRankImpacts({
+    fixtures: fixtureSummaries,
+    userEval: squadEval,
+    playerEoMap: rankIntel.playerEoMap,
+    livePlayers,
+    ranksPerPoint: rankIntel.ranksPerPoint,
   });
   const transfersReceipt = buildGwTransfersReceipt({
     transfers: managerTransfers,
@@ -2014,6 +2305,12 @@ export async function loadLiveManagerDashboard(
     activeChip: squadEval.activeChip,
     hitCost: squadEval.transferHitCost,
     livePlayers,
+  });
+  const popularTransfers = await getOrLoadPopularGwTransfers({
+    gameweekId,
+    cohort: cohortState.cohort,
+    livePlayers,
+    userReceipt: transfersReceipt,
   });
   const seasonChips = buildSeasonChipsSummary(managerHistory, gameweekId);
 
@@ -2039,11 +2336,13 @@ export async function loadLiveManagerDashboard(
       },
       squad: squadEval,
       transfersReceipt,
+      popularTransfers,
       seasonChips,
       allPlayers: players,
       rank: rankIntel,
       edgeRadar,
       matchdayStakes,
+      clubImpacts,
       leagues: sortedLeagues,
       fixtures: fixtureSummaries,
       allMatchesFinished: Boolean(liveBundle?.allFinished),

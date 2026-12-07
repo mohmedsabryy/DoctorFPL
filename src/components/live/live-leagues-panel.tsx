@@ -38,16 +38,18 @@ import type {
 } from "@/server/services/live-rank";
 import { cn } from "@/lib/utils";
 import { formatChipName, formatPointsText } from "./live-format";
-import { RivalComparisonDialog } from "./rival-comparison-dialog";
+import { RivalComparisonDialog, RivalDuelPanel } from "./rival-comparison-dialog";
 
 const numberFormat = new Intl.NumberFormat("en-US");
 
 function LeagueStandingRow({
   item,
+  isSelectedRival = false,
   copy,
   onSelect,
 }: {
   item: LiveMiniLeagueStandingItem;
+  isSelectedRival?: boolean;
   copy: Dictionary["live"];
   onSelect: (item: LiveMiniLeagueStandingItem) => void;
 }) {
@@ -65,7 +67,8 @@ function LeagueStandingRow({
       className={cn(
         "transition-colors",
         !item.isViewer && item.squad && "cursor-pointer hover:bg-slate-50",
-        item.isViewer && "live-viewer-row"
+        item.isViewer && "live-viewer-row",
+        isSelectedRival && !item.isViewer && "lg:bg-sky-soft/60"
       )}
     >
       {/* Rank + Live Movement Arrow */}
@@ -263,6 +266,14 @@ export function LiveLeaguesPanel({
   const [error, setError] = useState<string | null>(null);
   const [selectedRival, setSelectedRival] =
     useState<LiveMiniLeagueStandingItem | null>(null);
+  const [mobileDialogOpen, setMobileDialogOpen] = useState(false);
+
+  const handleSelectRival = useCallback((rival: LiveMiniLeagueStandingItem) => {
+    setSelectedRival(rival);
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setMobileDialogOpen(true);
+    }
+  }, []);
 
   useEffect(() => {
     const nextDefault =
@@ -343,6 +354,19 @@ export function LiveLeaguesPanel({
       isLeader: viewerRow.liveLeagueRank === 1,
     };
   }, [payload]);
+
+  // Auto-select closest rival for the Desktop Docked Duel Panel whenever league changes
+  useEffect(() => {
+    if (!payload || payload.standings.length === 0) {
+      setSelectedRival(null);
+      return;
+    }
+    const preferred =
+      (chaseTarget?.aboveRow?.squad ? chaseTarget.aboveRow : null) ??
+      payload.standings.find((s) => !s.isViewer && s.squad !== null) ??
+      null;
+    setSelectedRival(preferred);
+  }, [payload, chaseTarget]);
 
   const onSubmitCustomLeague = (e: FormEvent) => {
     e.preventDefault();
@@ -433,7 +457,8 @@ export function LiveLeaguesPanel({
   }, [payload, copy]);
 
   return (
-    <div className="space-y-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+      <div className="space-y-3 lg:col-span-7">
       {/* League Dropdown Selector Bar (Trophy-Free!) */}
       <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 flex-1">
@@ -627,7 +652,7 @@ export function LiveLeaguesPanel({
                       {chaseTarget.aboveRow.squad ? (
                         <button
                           type="button"
-                          onClick={() => setSelectedRival(chaseTarget.aboveRow)}
+                          onClick={() => handleSelectRival(chaseTarget.aboveRow!)}
                           className="shrink-0 cursor-pointer rounded-lg bg-navy px-2 py-1 text-[length:var(--text-live-micro)] font-extrabold text-pitch"
                         >
                           {copy.leaguePulseDuelCta}
@@ -745,7 +770,7 @@ export function LiveLeaguesPanel({
                     <LeagueStandingRow
                       item={payload.pinnedViewerRow}
                       copy={copy}
-                      onSelect={setSelectedRival}
+                      onSelect={handleSelectRival}
                     />
                   </tbody>
                 </table>
@@ -780,8 +805,9 @@ export function LiveLeaguesPanel({
                   <LeagueStandingRow
                     key={item.entry}
                     item={item}
+                    isSelectedRival={selectedRival?.entry === item.entry}
                     copy={copy}
-                    onSelect={setSelectedRival}
+                    onSelect={handleSelectRival}
                   />
                 ))}
               </tbody>
@@ -789,11 +815,30 @@ export function LiveLeaguesPanel({
           </div>
         ) : null}
       </section>
+      </div>
 
+      {/* Desktop Docked 3-Room Rival Duel Rail */}
+      <aside className="hidden lg:sticky lg:top-28 lg:col-span-5 lg:block">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+          <RivalDuelPanel
+            active={selectedRival !== null}
+            docked
+            gameweekId={gameweekId}
+            viewerSquad={viewerSquad}
+            viewerTeamName={viewerTeamName}
+            viewerTransfersReceipt={viewerTransfersReceipt}
+            viewerSeasonChips={viewerSeasonChips}
+            rival={selectedRival}
+            locale={locale}
+          />
+        </div>
+      </aside>
+
+      {/* Mobile Modal Rival Duel (< lg) */}
       <RivalComparisonDialog
-        open={selectedRival !== null}
+        open={mobileDialogOpen && selectedRival !== null}
         onOpenChange={(next) => {
-          if (!next) setSelectedRival(null);
+          setMobileDialogOpen(next);
         }}
         gameweekId={gameweekId}
         viewerSquad={viewerSquad}

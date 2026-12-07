@@ -26,6 +26,7 @@ import type {
 } from "@/lib/live-scoring";
 import { formatPitchDisplayName } from "@/lib/pitch-squad";
 import { cn } from "@/lib/utils";
+import { formatCompactRankPlaces } from "./live-format";
 
 export type LivePitchLens = "points" | "radar";
 export type RivalPitchHighlight = "shared" | "danger" | "rival_cap_edge";
@@ -255,6 +256,9 @@ function PlannerStyleLiveCard({
   slot,
   lens,
   rivalHighlight,
+  threatMode = false,
+  threatEoPercent,
+  threatRanksLost,
   inBenchGrid = false,
   dictionary,
   onSelect,
@@ -262,6 +266,9 @@ function PlannerStyleLiveCard({
   slot: LiveSquadSlot;
   lens: LivePitchLens;
   rivalHighlight?: RivalPitchHighlight;
+  threatMode?: boolean;
+  threatEoPercent?: number;
+  threatRanksLost?: number;
   inBenchGrid?: boolean;
   dictionary: Dictionary;
   onSelect: (slot: LiveSquadSlot) => void;
@@ -294,7 +301,8 @@ function PlannerStyleLiveCard({
     slot.defconTarget !== null && slot.defcon >= slot.defconTarget;
   const gkSavePt = slot.positionId === 1 && slot.saves >= 3;
 
-  const isActiveArmband = slot.effectiveMultiplier >= 2;
+  const isActiveArmband = !threatMode && slot.effectiveMultiplier >= 2;
+  const isTopThreat = threatMode && slot.isCaptain;
 
   return (
     <div
@@ -313,12 +321,14 @@ function PlannerStyleLiveCard({
         <div
           className={cn(
             "pitch-card-frame relative box-border flex w-full flex-col overflow-hidden rounded-lg transition-all",
-            rivalHighlight === "danger" || rivalHighlight === "rival_cap_edge"
+            rivalHighlight === "danger" ||
+              rivalHighlight === "rival_cap_edge" ||
+              isTopThreat
               ? "ring-2 ring-danger shadow-md"
               : fixInfo.isLive
                 ? "ring-2 ring-pitch shadow-md"
                 : null,
-            (lockedZero || rivalHighlight === "shared") && "opacity-80"
+            (!threatMode && (lockedZero || rivalHighlight === "shared")) && "opacity-80"
           )}
         >
           {/* Top Armband & Auto-Sub / Live / Rival Highlight Flags */}
@@ -413,7 +423,40 @@ function PlannerStyleLiveCard({
             </div>
 
             <div className="h-[var(--planner-data-mobile-h)] w-full sm:h-[var(--planner-data-sm-h)]">
-              {lens === "points" ? (
+              {threatMode ? (
+                <div className="grid h-full grid-rows-2">
+                  <div
+                    dir="ltr"
+                    className="flex items-center justify-center border-t border-slate-200 bg-slate-100 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold whitespace-nowrap tabular-nums text-navy sm:text-chip-gw"
+                  >
+                    {format(copy.threatPitchEoBadge, {
+                      eo: Math.round(threatEoPercent ?? 0),
+                    })}
+                  </div>
+                  <div
+                    dir="ltr"
+                    className={cn(
+                      "flex items-center justify-center gap-1 border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold whitespace-nowrap tabular-nums sm:text-chip-gw",
+                      (threatRanksLost ?? 0) >= 1_000
+                        ? "live-threat-loss-bar"
+                        : "bg-navy text-white"
+                    )}
+                  >
+                    <span>{slot.rawPoints}</span>
+                    {(threatRanksLost ?? 0) >= 1_000 ? (
+                      <span className="opacity-90">
+                        ·{" "}
+                        {format(copy.threatPitchLossLine, {
+                          ranks: formatCompactRankPlaces(
+                            threatRanksLost ?? 0,
+                            copy
+                          ),
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              ) : lens === "points" ? (
                 <div className="grid h-full grid-rows-2">
                   <div
                     dir="ltr"
@@ -489,12 +532,16 @@ export function LivePitchView({
   squad,
   playerEoMap,
   rivalHighlightByElement,
+  threatMode = false,
+  threatRanksLostByElement,
   locale,
   compactHeader = false,
 }: {
   squad: EvaluatedSquadLive;
   playerEoMap?: Record<number, PlayerEoDualStat>;
   rivalHighlightByElement?: Record<number, RivalPitchHighlight>;
+  threatMode?: boolean;
+  threatRanksLostByElement?: Record<number, number>;
   locale: Locale;
   compactHeader?: boolean;
 }) {
@@ -658,6 +705,9 @@ export function LivePitchView({
                         slot={slot}
                         lens={lens}
                         rivalHighlight={rivalHighlightByElement?.[slot.element]}
+                        threatMode={threatMode}
+                        threatEoPercent={playerEoMap?.[slot.element]?.nearEo}
+                        threatRanksLost={threatRanksLostByElement?.[slot.element]}
                         dictionary={dictionary}
                         onSelect={setSelectedSlot}
                       />
@@ -697,6 +747,9 @@ export function LivePitchView({
                       slot={slot}
                       lens={lens}
                       rivalHighlight={rivalHighlightByElement?.[slot.element]}
+                      threatMode={threatMode}
+                      threatEoPercent={playerEoMap?.[slot.element]?.nearEo}
+                      threatRanksLost={threatRanksLostByElement?.[slot.element]}
                       inBenchGrid
                       dictionary={dictionary}
                       onSelect={setSelectedSlot}
