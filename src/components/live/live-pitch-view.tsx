@@ -27,7 +27,8 @@ import type {
 import { formatPitchDisplayName } from "@/lib/pitch-squad";
 import { cn } from "@/lib/utils";
 
-export type LivePitchLens = "points" | "impact" | "radar";
+export type LivePitchLens = "points" | "radar";
+export type RivalPitchHighlight = "shared" | "danger" | "rival_cap_edge";
 
 function StadiumGoalGraphic() {
   const netPatternId = useId();
@@ -252,15 +253,15 @@ function formatFixtureMicro(
  */
 function PlannerStyleLiveCard({
   slot,
-  eoStat,
   lens,
+  rivalHighlight,
   inBenchGrid = false,
   dictionary,
   onSelect,
 }: {
   slot: LiveSquadSlot;
-  eoStat: PlayerEoDualStat | undefined;
   lens: LivePitchLens;
+  rivalHighlight?: RivalPitchHighlight;
   inBenchGrid?: boolean;
   dictionary: Dictionary;
   onSelect: (slot: LiveSquadSlot) => void;
@@ -288,13 +289,6 @@ function PlannerStyleLiveCard({
   const hasPlayedOrLive = slot.minutes > 0 || slot.hasInPlayFixture;
   const lockedZero = slot.minutes === 0 && slot.allFixturesFinished;
 
-  const nearEoFrac =
-    (eoStat?.nearEo ?? slot.player?.selectedByPercent ?? 0) / 100;
-  const netImpact =
-    Math.round(
-      (slot.effectiveMultiplier - nearEoFrac) * slot.rawPoints * 10
-    ) / 10;
-
   const inBonus = slot.confirmedBonus > 0 || slot.provisionalBonus > 0;
   const defconEarned =
     slot.defconTarget !== null && slot.defcon >= slot.defconTarget;
@@ -319,11 +313,15 @@ function PlannerStyleLiveCard({
         <div
           className={cn(
             "pitch-card-frame relative box-border flex w-full flex-col overflow-hidden rounded-lg transition-all",
-            fixInfo.isLive && "ring-2 ring-pitch shadow-md",
-            lockedZero && "opacity-75"
+            rivalHighlight === "danger" || rivalHighlight === "rival_cap_edge"
+              ? "ring-2 ring-danger shadow-md"
+              : fixInfo.isLive
+                ? "ring-2 ring-pitch shadow-md"
+                : null,
+            (lockedZero || rivalHighlight === "shared") && "opacity-80"
           )}
         >
-          {/* Top Armband & Auto-Sub / Live Status Flags */}
+          {/* Top Armband & Auto-Sub / Live / Rival Highlight Flags */}
           <div className="pointer-events-none absolute inset-x-0.5 top-0.5 z-20 flex items-start justify-between">
             <div className="flex items-start">
               {isActiveArmband ? (
@@ -351,7 +349,22 @@ function PlannerStyleLiveCard({
             </div>
 
             <div className="flex items-center gap-0.5">
-              {slot.wasAutoSubbedIn ? (
+              {rivalHighlight ? (
+                <span
+                  className={cn(
+                    "rounded px-1 py-0.5 text-[length:var(--text-badge-micro)] leading-none font-extrabold shadow-xs",
+                    rivalHighlight === "shared"
+                      ? "live-rival-shared-pill"
+                      : "live-rival-danger-pill"
+                  )}
+                >
+                  {rivalHighlight === "shared"
+                    ? copy.rivalPitchSharedBadge
+                    : rivalHighlight === "rival_cap_edge"
+                      ? copy.rivalPitchCapDangerBadge
+                      : copy.rivalPitchDangerBadge}
+                </span>
+              ) : slot.wasAutoSubbedIn ? (
                 <span className="inline-flex size-4 items-center justify-center rounded-full bg-pitch text-navy-deep shadow-xs">
                   <ArrowUp aria-hidden="true" className="size-2.5" />
                 </span>
@@ -432,36 +445,8 @@ function PlannerStyleLiveCard({
                     ) : null}
                   </div>
                 </div>
-              ) : lens === "impact" ? (
-                <div className="grid h-full grid-rows-2">
-                  <div
-                    dir="ltr"
-                    className="flex items-center justify-center border-t border-slate-200 bg-navy px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold whitespace-nowrap text-white tabular-nums sm:text-chip-gw"
-                  >
-                    {format(copy.eoPtsLabel, { pts: shownPoints })}
-                  </div>
-                  <div
-                    dir="ltr"
-                    className={cn(
-                      "flex items-center justify-center border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-pitch-stat)] leading-none font-extrabold whitespace-nowrap tabular-nums",
-                      !slot.isActiveScoring
-                        ? "bg-slate-100 text-slate-600"
-                        : netImpact > 0.2
-                          ? "bg-pitch text-navy-deep"
-                          : netImpact < -0.2
-                            ? "bg-danger text-white"
-                            : "bg-slate-100 text-navy"
-                    )}
-                  >
-                    {!slot.isActiveScoring
-                      ? "–"
-                      : netImpact > 0
-                        ? `+${netImpact.toFixed(1)}`
-                        : netImpact.toFixed(1)}
-                  </div>
-                </div>
               ) : (
-                /* Lens 3: BPS & DEFCON / Saves */
+                /* Lens 2: BPS & DEFCON / Saves */
                 <div className="grid h-full grid-rows-2">
                   <div
                     dir="ltr"
@@ -503,11 +488,13 @@ function PlannerStyleLiveCard({
 export function LivePitchView({
   squad,
   playerEoMap,
+  rivalHighlightByElement,
   locale,
   compactHeader = false,
 }: {
   squad: EvaluatedSquadLive;
   playerEoMap?: Record<number, PlayerEoDualStat>;
+  rivalHighlightByElement?: Record<number, RivalPitchHighlight>;
   locale: Locale;
   compactHeader?: boolean;
 }) {
@@ -516,7 +503,6 @@ export function LivePitchView({
   const pitchCopy = dictionary.home.pitch;
   const plannerPitchCopy = dictionary.planner.pitch;
 
-  const hasEo = Boolean(playerEoMap && Object.keys(playerEoMap).length > 0);
   const [viewMode, setViewMode] = useState<"pitch" | "list">("pitch");
   const [lens, setLens] = useState<LivePitchLens>("points");
   const [selectedSlot, setSelectedSlot] = useState<LiveSquadSlot | null>(null);
@@ -545,61 +531,16 @@ export function LivePitchView({
     : null;
 
   return (
-    <div className="space-y-2.5">
-      {/* Compact Lens Switcher + Pitch/List Toggle */}
+    <div className="space-y-2">
+      {/* Single-Row Ultra-Compact Pitch Toolbar */}
       {!compactHeader ? (
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          {viewMode === "pitch" ? (
-            <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-0.5 shadow-2xs">
-              <button
-                type="button"
-                onClick={() => setLens("points")}
-                className={cn(
-                  "h-7 cursor-pointer rounded-lg px-2 text-[length:var(--text-live-tab-mobile)] font-extrabold whitespace-nowrap transition-colors sm:px-2.5 sm:text-micro",
-                  lens === "points"
-                    ? "bg-navy text-white"
-                    : "text-slate-600 hover:text-navy"
-                )}
-              >
-                {copy.lensPointsMatch}
-              </button>
-              {hasEo ? (
-                <button
-                  type="button"
-                  onClick={() => setLens("impact")}
-                  className={cn(
-                    "h-7 cursor-pointer rounded-lg px-2 text-[length:var(--text-live-tab-mobile)] font-extrabold whitespace-nowrap transition-colors sm:px-2.5 sm:text-micro",
-                    lens === "impact"
-                      ? "bg-navy text-white"
-                      : "text-slate-600 hover:text-navy"
-                  )}
-                >
-                  {copy.lensNetImpact}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setLens("radar")}
-                className={cn(
-                  "h-7 cursor-pointer rounded-lg px-2 text-[length:var(--text-live-tab-mobile)] font-extrabold whitespace-nowrap transition-colors sm:px-2.5 sm:text-micro",
-                  lens === "radar"
-                    ? "bg-navy text-white"
-                    : "text-slate-600 hover:text-navy"
-                )}
-              >
-                {copy.lensBpsDefcon}
-              </button>
-            </div>
-          ) : (
-            <div />
-          )}
-
+        <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-2xs">
             <button
               type="button"
               onClick={() => setViewMode("pitch")}
               className={cn(
-                "inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-micro font-bold transition-colors sm:px-2.5",
+                "inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[length:var(--text-live-sub)] font-extrabold transition-colors sm:px-2.5",
                 viewMode === "pitch"
                   ? "bg-navy text-white"
                   : "text-slate-600 hover:text-navy"
@@ -612,7 +553,7 @@ export function LivePitchView({
               type="button"
               onClick={() => setViewMode("list")}
               className={cn(
-                "inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-micro font-bold transition-colors sm:px-2.5",
+                "inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[length:var(--text-live-sub)] font-extrabold transition-colors sm:px-2.5",
                 viewMode === "list"
                   ? "bg-navy text-white"
                   : "text-slate-600 hover:text-navy"
@@ -622,6 +563,35 @@ export function LivePitchView({
               <span>{copy.viewList}</span>
             </button>
           </div>
+
+          {viewMode === "pitch" ? (
+            <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setLens("points")}
+                className={cn(
+                  "h-7 cursor-pointer rounded-lg px-2 text-[length:var(--text-live-sub)] font-extrabold whitespace-nowrap transition-colors sm:px-2.5",
+                  lens === "points"
+                    ? "bg-navy text-white"
+                    : "text-slate-600 hover:text-navy"
+                )}
+              >
+                {copy.lensPointsMatch}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLens("radar")}
+                className={cn(
+                  "h-7 cursor-pointer rounded-lg px-2 text-[length:var(--text-live-sub)] font-extrabold whitespace-nowrap transition-colors sm:px-2.5",
+                  lens === "radar"
+                    ? "bg-navy text-white"
+                    : "text-slate-600 hover:text-navy"
+                )}
+              >
+                {copy.lensBpsDefcon}
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -686,8 +656,8 @@ export function LivePitchView({
                       <PlannerStyleLiveCard
                         key={slot.element}
                         slot={slot}
-                        eoStat={playerEoMap?.[slot.element]}
                         lens={lens}
+                        rivalHighlight={rivalHighlightByElement?.[slot.element]}
                         dictionary={dictionary}
                         onSelect={setSelectedSlot}
                       />
@@ -725,8 +695,8 @@ export function LivePitchView({
                     </span>
                     <PlannerStyleLiveCard
                       slot={slot}
-                      eoStat={playerEoMap?.[slot.element]}
                       lens={lens}
+                      rivalHighlight={rivalHighlightByElement?.[slot.element]}
                       inBenchGrid
                       dictionary={dictionary}
                       onSelect={setSelectedSlot}
@@ -1010,10 +980,7 @@ export function LivePitchView({
                       <span className="text-muted-foreground">
                         {copy.statCards}
                       </span>
-                      <span
-                        className="font-bold text-danger tabular-nums"
-                        dir="ltr"
-                      >
+                      <span className="font-bold text-danger tabular-nums">
                         {selectedSlot.redCards > 0
                           ? format(copy.redCardsTag, {
                               count: selectedSlot.redCards,

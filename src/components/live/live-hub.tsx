@@ -16,7 +16,6 @@ import {
   Minus,
   RefreshCw,
   Share2,
-  Target,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -34,14 +33,16 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
-import { parseFplManagerInput, type FplChipCode } from "@/lib/profile";
+import { parseFplManagerInput } from "@/lib/profile";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { LiveManagerDashboardData } from "@/server/services/live-rank";
+import { LiveEoPanel } from "./live-eo-panel";
+import { formatChipName, formatPointsText } from "./live-format";
+import { LiveGwAudit } from "./live-gw-audit";
 import { LiveLeaguesPanel } from "./live-leagues-panel";
 import { LiveMatchdayRadar } from "./live-matchday-radar";
 import { LivePitchView } from "./live-pitch-view";
-import { LiveSummaryPanel } from "./live-summary-panel";
 import { LiveWhatIfPanel } from "./live-whatif-panel";
 import { SaveLiveRankImageDialog } from "./save-live-rank-image-dialog";
 
@@ -49,7 +50,7 @@ const GUEST_MANAGER_STORAGE_KEY = "doctorfpl:live:guestManagerId";
 const LIVE_POLL_INTERVAL_MS = 25_000;
 const numberFormat = new Intl.NumberFormat("en-US");
 
-type SectionAnchor = "squad" | "radar" | "leagues" | "swings" | "lab";
+type MainLiveTab = "team" | "matches" | "leagues" | "ownership";
 
 function RankChevronGraphic() {
   return (
@@ -80,24 +81,6 @@ function RankChevronGraphic() {
       />
     </svg>
   );
-}
-
-function chipDisplayName(
-  chip: FplChipCode | null,
-  copy: Dictionary["live"]
-): string | null {
-  switch (chip) {
-    case "wildcard":
-      return copy.chipWildcard;
-    case "freehit":
-      return copy.chipFreeHit;
-    case "bboost":
-      return copy.chipBenchBoost;
-    case "3xc":
-      return copy.chipTripleCaptain;
-    default:
-      return null;
-  }
 }
 
 function mapParseError(
@@ -136,7 +119,7 @@ export function LiveHub({
   const [linkedManagerId, setLinkedManagerId] = useState<number | null>(
     initialViewer.linkedManagerId
   );
-  const [activeAnchor, setActiveAnchor] = useState<SectionAnchor>("squad");
+  const [activeTab, setActiveTab] = useState<MainLiveTab>("team");
   const [subsMode, setSubsMode] = useState<"post" | "pre">("post");
   const [loadingInitial, setLoadingInitial] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -294,15 +277,6 @@ export function LiveHub({
     };
   }, [data, shouldAutoPoll, fetchDashboard]);
 
-  const scrollToSection = (anchor: SectionAnchor) => {
-    setActiveAnchor(anchor);
-    if (typeof document === "undefined") return;
-    const el = document.getElementById(`live-sec-${anchor}`);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
-
   const handleEntrySubmit = async (e: FormEvent) => {
     e.preventDefault();
     const parsed = parseFplManagerInput(rawIdInput);
@@ -335,7 +309,7 @@ export function LiveHub({
   };
 
   const activeChipLabel = data
-    ? chipDisplayName(data.squad.activeChip, copy)
+    ? formatChipName(data.squad.activeChip, copy)
     : null;
 
   const shownRank = data
@@ -347,11 +321,6 @@ export function LiveHub({
     ? subsMode === "post"
       ? data.rank.rankDelta
       : data.rank.preSubsRankDelta
-    : null;
-  const shownDeltaPct = data
-    ? subsMode === "post"
-      ? data.rank.rankDeltaPercent
-      : data.rank.preSubsDeltaPercent
     : null;
   const shownGwPts = data
     ? subsMode === "post"
@@ -370,40 +339,22 @@ export function LiveHub({
     : 0;
   const shownSafetyDelta = shownGwPts - shownSafety;
 
-  // Next unreached milestone directly above viewer's live rank
-  const nextMilestone = useMemo(() => {
-    if (!data || data.rank.milestones.length === 0) return null;
-    const unreached = data.rank.milestones.filter((m) => m.pointsAway > 0);
-    if (unreached.length > 0) {
-      return unreached[unreached.length - 1]!;
-    }
-    return data.rank.milestones[0]!;
-  }, [data]);
-
-  const milestoneProgressPct = useMemo(() => {
-    if (!nextMilestone) return 100;
-    if (nextMilestone.pointsAway <= 0) return 100;
-    const span = Math.max(15, nextMilestone.pointsAway + 15);
-    return Math.max(12, Math.min(96, Math.round((15 / span) * 100)));
-  }, [nextMilestone]);
-
-  const jumpItems: Array<{ key: SectionAnchor; label: string }> = [
-    { key: "squad", label: copy.jumpSquad },
-    { key: "radar", label: copy.jumpRadar },
-    { key: "leagues", label: copy.jumpLeagues },
-    { key: "swings", label: copy.jumpSwings },
-    { key: "lab", label: copy.jumpLab },
+  const tabs: Array<{ key: MainLiveTab; label: string }> = [
+    { key: "team", label: copy.mainTabTeam },
+    { key: "matches", label: copy.mainTabMatches },
+    { key: "leagues", label: copy.mainTabLeagues },
+    { key: "ownership", label: copy.mainTabOwnership },
   ];
 
   return (
     <div>
-      {/* Compact Broadcast Hero Header */}
+      {/* Compact Broadcast Header */}
       <section className="bg-hero-arena border-b border-white/10 text-white">
-        <Container className="py-2.5 md:py-4">
+        <Container className="py-2.5 md:py-3.5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-heading text-lg font-extrabold tracking-tight text-white sm:text-2xl md:text-3xl">
+                <h1 className="font-heading text-[length:var(--text-live-page-title)] font-extrabold tracking-tight text-white sm:text-xl md:text-2xl">
                   {copy.pageTitle}
                 </h1>
 
@@ -424,7 +375,7 @@ export function LiveHub({
                               });
                             }
                           }}
-                          className="h-7 cursor-pointer appearance-none rounded-full border border-white/20 bg-white/10 ps-2.5 pe-6 text-micro font-bold text-white backdrop-blur-xs focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+                          className="h-7 cursor-pointer appearance-none rounded-full border border-white/20 bg-white/10 ps-2.5 pe-6 text-[length:var(--text-live-micro)] font-bold text-white backdrop-blur-xs focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
                         >
                           {[...data.gameweeks]
                             .sort((a, b) => b.id - a.id)
@@ -444,25 +395,19 @@ export function LiveHub({
                         />
                       </div>
                     ) : (
-                      <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-micro font-bold text-white">
+                      <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[length:var(--text-live-micro)] font-bold text-white">
                         {format(copy.gwShort, { gw: data.gameweekId })}
                       </span>
                     )}
 
                     {hasLiveFixture ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-pitch px-2 py-0.5 text-[length:var(--text-badge-micro)] font-black text-navy-deep">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-pitch px-2 py-0.5 text-[length:var(--text-live-micro)] font-black text-navy-deep">
                         <span className="size-1.5 rounded-full bg-navy-deep animate-live-pulse" />
                         {copy.liveBadge}
                       </span>
                     ) : data.allMatchesFinished && !data.allBonusConfirmed ? (
-                      <span className="rounded-full border border-sky-bright/35 bg-sky-bright/15 px-2 py-0.5 text-[length:var(--text-badge-micro)] font-bold text-sky-bright">
+                      <span className="rounded-full border border-sky-bright/35 bg-sky-bright/15 px-2 py-0.5 text-[length:var(--text-live-micro)] font-bold text-sky-bright">
                         {copy.provisionalWindowBadge}
-                      </span>
-                    ) : null}
-
-                    {activeChipLabel ? (
-                      <span className="rounded-full bg-pitch/20 px-2 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-pitch">
-                        {activeChipLabel}
                       </span>
                     ) : null}
                   </>
@@ -470,16 +415,13 @@ export function LiveHub({
               </div>
 
               {data ? (
-                <p
-                  dir="auto"
-                  className="text-micro font-semibold text-white/80 sm:text-xs"
-                >
-                  <span className="font-bold text-pitch">
+                <p className="flex flex-wrap items-center gap-1.5 text-[length:var(--text-live-sub)] font-semibold text-white/80">
+                  <span dir="auto" className="font-bold text-pitch">
                     {data.manager.teamName || data.manager.managerName}
                   </span>
-                  <span className="mx-1.5 text-white/40">·</span>
-                  <span>{data.manager.managerName}</span>
-                  <span className="mx-1.5 text-white/40">·</span>
+                  <span className="text-white/40">·</span>
+                  <span dir="auto">{data.manager.managerName}</span>
+                  <span className="text-white/40">·</span>
                   <span dir="ltr" className="font-mono text-white/65">
                     #{data.manager.id}
                   </span>
@@ -487,7 +429,6 @@ export function LiveHub({
               ) : null}
             </div>
 
-            {/* Compact Header Action Strip */}
             {data ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 {initialViewer.isSignedIn && linkedManagerId === null ? (
@@ -495,7 +436,7 @@ export function LiveHub({
                     type="button"
                     onClick={handleLinkCurrentToAccount}
                     disabled={linkingAccount}
-                    className="btn-tactile-pitch inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-micro font-extrabold"
+                    className="btn-tactile-pitch inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-[length:var(--text-live-sub)] font-extrabold"
                   >
                     <Link2 aria-hidden="true" className="size-3" />
                     <span>
@@ -514,7 +455,7 @@ export function LiveHub({
                         gwId: data.gameweekId,
                       })
                     }
-                    className="btn-tactile-pitch inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-micro font-extrabold"
+                    className="btn-tactile-pitch inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-[length:var(--text-live-sub)] font-extrabold"
                   >
                     <UserCheck aria-hidden="true" className="size-3" />
                     <span>{copy.myLinkedTeamAction}</span>
@@ -527,7 +468,7 @@ export function LiveHub({
                     setInputError(null);
                     setSwitchModalOpen(true);
                   }}
-                  className="btn-save-image inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-micro font-bold"
+                  className="btn-save-image inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-[length:var(--text-live-sub)] font-bold"
                 >
                   <Users aria-hidden="true" className="size-3 text-sky-bright" />
                   <span>{copy.changeTeamAction}</span>
@@ -536,7 +477,7 @@ export function LiveHub({
                 <button
                   type="button"
                   onClick={() => setShareModalOpen(true)}
-                  className="btn-save-image inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-micro font-bold"
+                  className="btn-save-image inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-[length:var(--text-live-sub)] font-bold"
                 >
                   <Share2 aria-hidden="true" className="size-3 text-pitch" />
                   <span>{copy.shareCardAction}</span>
@@ -552,7 +493,7 @@ export function LiveHub({
                     })
                   }
                   aria-label={copy.refreshAction}
-                  className="btn-save-image inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-micro font-bold disabled:opacity-60"
+                  className="btn-save-image inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-[length:var(--text-live-sub)] font-bold disabled:opacity-60"
                 >
                   <RefreshCw
                     aria-hidden="true"
@@ -572,22 +513,23 @@ export function LiveHub({
       </section>
 
       {/* Main Content */}
-      <Container className="py-3 md:py-5">
-        {loadingInitial ? (
+      {loadingInitial ? (
+        <Container className="py-4">
           <div className="space-y-3">
             <Skeleton className="h-36 w-full rounded-2xl" />
             <Skeleton className="h-96 w-full rounded-2xl" />
           </div>
-        ) : !data ? (
-          /* Entry Pedestal */
-          <div className="mx-auto max-w-[var(--live-entry-pedestal-w)] py-4 sm:py-8">
+        </Container>
+      ) : !data ? (
+        <Container className="py-6 sm:py-10">
+          <div className="mx-auto max-w-[var(--live-entry-pedestal-w)]">
             <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-md sm:p-7">
               <div className="mb-4 flex flex-col items-center text-center">
                 <RankChevronGraphic />
-                <h2 className="mt-2.5 text-lg font-extrabold text-navy sm:text-xl">
+                <h2 className="mt-2.5 text-base font-extrabold text-navy sm:text-lg">
                   {copy.entryPedestalTitle}
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                <p className="mt-1 text-[length:var(--text-live-body)] leading-relaxed text-muted-foreground">
                   {copy.entryPedestalSubtitle}
                 </p>
               </div>
@@ -638,44 +580,27 @@ export function LiveHub({
                   />
                 </button>
                 {helpOpen ? (
-                  <p className="mt-2 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
+                  <p className="mt-2 rounded-xl bg-slate-50 p-3 text-[length:var(--text-live-body)] leading-relaxed text-slate-600">
                     {copy.entryHelpSteps}
                   </p>
                 ) : null}
               </div>
             </div>
           </div>
-        ) : (
-          <div className="space-y-4">
-            {/* ZONE 1: Unified Zero-Duplication Broadcast Scoreboard + Visual Next-Target Bar */}
+        </Container>
+      ) : (
+        <div>
+          {/* ZONE 1: Clean Robinhood × FotMob Unified Hero Scoreboard */}
+          <Container className="pt-3 pb-2.5">
             <div className="live-kpi-card-rank p-3.5 sm:p-4">
-              {/* Row 1: Green Arrow Verdict + Auto-Subs Switcher */}
+              {/* Top Micro Controls: Pre/Post Subs + Active Chip */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span
-                  className={cn(
-                    "inline-flex items-center rounded-full px-2.5 py-0.5 text-micro font-extrabold",
-                    shownSafetyDelta > 0
-                      ? "live-arrow-up"
-                      : shownSafetyDelta < 0
-                        ? "live-arrow-down"
-                        : "bg-white/12 text-white/90"
-                  )}
-                >
-                  {shownSafetyDelta > 0
-                    ? format(copy.verdictGreen, { pts: shownSafetyDelta })
-                    : shownSafetyDelta < 0
-                      ? format(copy.verdictRed, {
-                          pts: Math.abs(shownSafetyDelta),
-                        })
-                      : copy.verdictHold}
-                </span>
-
                 <div className="inline-flex rounded-full border border-white/15 bg-white/8 p-0.5">
                   <button
                     type="button"
                     onClick={() => setSubsMode("post")}
                     className={cn(
-                      "cursor-pointer rounded-full px-2 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold transition-colors sm:px-2.5 sm:text-micro",
+                      "cursor-pointer rounded-full px-2.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors sm:text-[length:var(--text-live-sub)]",
                       subsMode === "post"
                         ? "bg-pitch text-navy-deep"
                         : "text-white/75 hover:text-white"
@@ -687,7 +612,7 @@ export function LiveHub({
                     type="button"
                     onClick={() => setSubsMode("pre")}
                     className={cn(
-                      "cursor-pointer rounded-full px-2 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold transition-colors sm:px-2.5 sm:text-micro",
+                      "cursor-pointer rounded-full px-2.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors sm:text-[length:var(--text-live-sub)]",
                       subsMode === "pre"
                         ? "bg-pitch text-navy-deep"
                         : "text-white/75 hover:text-white"
@@ -696,57 +621,14 @@ export function LiveHub({
                     {copy.startingXiOnly}
                   </button>
                 </div>
-              </div>
 
-              {/* Row 2: Unclipped Live Rank + Arrow + Pre-GW & Top % */}
-              <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    dir="ltr"
-                    className="text-[length:var(--text-live-hero-rank)] leading-none font-black tracking-tight text-white sm:text-[length:var(--text-live-hero-rank-sm)]"
-                  >
-                    #{numberFormat.format(shownRank)}
-                  </span>
-
-                  {shownDelta !== null ? (
-                    shownDelta > 0 ? (
-                      <span
-                        dir="ltr"
-                        className="live-arrow-up inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-micro font-extrabold"
-                      >
-                        <ArrowUp aria-hidden="true" className="size-3" />+
-                        {numberFormat.format(shownDelta)}
-                        {shownDeltaPct !== null ? ` (+${shownDeltaPct}%)` : ""}
-                      </span>
-                    ) : shownDelta < 0 ? (
-                      <span
-                        dir="ltr"
-                        className="live-arrow-down inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-micro font-extrabold"
-                      >
-                        <ArrowDown aria-hidden="true" className="size-3" />-
-                        {numberFormat.format(Math.abs(shownDelta))}
-                        {shownDeltaPct !== null ? ` (${shownDeltaPct}%)` : ""}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center rounded-full bg-white/12 px-2 py-0.5 text-micro font-bold text-white/85">
-                        <Minus aria-hidden="true" className="size-3" />
-                      </span>
-                    )
+                <div className="flex items-center gap-1.5">
+                  {activeChipLabel ? (
+                    <span className="rounded-full bg-pitch/20 px-2 py-0.5 text-[length:var(--text-live-micro)] font-extrabold text-pitch">
+                      {activeChipLabel}
+                    </span>
                   ) : null}
-                </div>
-
-                <div className="flex items-center gap-2 text-micro font-medium text-white/75">
-                  <span>
-                    {data.isCohortWarming
-                      ? copy.kpiWarmingCohort
-                      : data.rank.preGwRank
-                        ? format(copy.kpiPreGwRank, {
-                            rank: numberFormat.format(data.rank.preGwRank),
-                          })
-                        : copy.kpiRankHold}
-                  </span>
-                  <span>·</span>
-                  <span className="font-bold text-sky-bright">
+                  <span className="text-[length:var(--text-live-micro)] font-bold text-sky-bright tabular-nums">
                     {format(copy.topPercentBadge, {
                       pct: data.rank.overallRankPercent,
                     })}
@@ -754,167 +636,238 @@ export function LiveHub({
                 </div>
               </div>
 
-              {/* Row 3: 5 Non-Duplicated Compact Metrics (Zero `...` on 8-digit numbers!) */}
-              <div className="mt-3 grid grid-cols-5 gap-1 border-t border-white/12 pt-2.5 text-center tabular-nums">
-                <div>
-                  <span className="block text-[length:var(--text-live-tile-label)] font-bold text-white/60 uppercase">
-                    {copy.tileGwLive}
+              {/* Symmetrical 2-Column Hero: GW Live Points & Live Overall Rank */}
+              <div className="mt-3 grid grid-cols-2 items-center gap-3 tabular-nums">
+                {/* Hero 1: GW Points */}
+                <div className="min-w-0">
+                  <span className="block text-[length:var(--text-live-micro)] font-bold text-white/65">
+                    {copy.kpiGwPoints}
                   </span>
-                  <span
-                    dir="ltr"
-                    className="mt-0.5 block text-[length:var(--text-live-stat-dense)] font-black text-pitch sm:text-sm"
-                  >
-                    {shownGwPts}
-                  </span>
+                  <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
+                    <span
+                      dir="ltr"
+                      className="text-[length:var(--text-live-hero-num)] leading-none font-black text-pitch sm:text-[length:var(--text-live-hero-num-sm)]"
+                    >
+                      {shownGwPts}
+                    </span>
+                    <span className="text-[length:var(--text-live-sub)] font-bold text-white/80">
+                      {copy.unitPointSingle}
+                    </span>
+                    {data.squad.transferHitCost > 0 ? (
+                      <span className="rounded-full bg-danger/25 px-1.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold text-white">
+                        {format(copy.kpiHitBadge, {
+                          cost: data.squad.transferHitCost,
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 text-[length:var(--text-live-micro)] font-semibold text-white/70">
+                    {data.squad.inPlayScoringSlots > 0
+                      ? `${format(copy.kpiPlayedCount, {
+                          played: data.squad.playedScoringSlots,
+                          total: data.squad.totalScoringSlots,
+                        })} · ${copy.tileInPlay}: ${data.squad.inPlayScoringSlots}`
+                      : data.squad.toPlayScoringSlots > 0
+                        ? `${format(copy.kpiPlayedCount, {
+                            played: data.squad.playedScoringSlots,
+                            total: data.squad.totalScoringSlots,
+                          })} · ${format(copy.kpiRemainingCount, {
+                            count: data.squad.toPlayScoringSlots,
+                          })}`
+                        : format(copy.kpiPlayedCount, {
+                            played: data.squad.playedScoringSlots,
+                            total: data.squad.totalScoringSlots,
+                          })}
+                  </p>
                 </div>
 
-                <div>
-                  <span className="block text-[length:var(--text-live-tile-label)] font-bold text-white/60 uppercase">
-                    {copy.greenArrowLine}
+                {/* Hero 2: Live World Rank */}
+                <div className="min-w-0 border-s border-white/12 ps-3">
+                  <span className="block text-[length:var(--text-live-micro)] font-bold text-white/65">
+                    {copy.kpiLiveRank}
                   </span>
-                  <span
-                    dir="ltr"
-                    className="mt-0.5 block text-[length:var(--text-live-stat-dense)] font-black text-white sm:text-sm"
-                  >
-                    {shownSafety}
-                  </span>
-                </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                    <span
+                      dir="ltr"
+                      className="text-[length:var(--text-live-hero-rank)] leading-none font-black tracking-tight text-white sm:text-[length:var(--text-live-hero-rank-sm)]"
+                    >
+                      #{numberFormat.format(shownRank)}
+                    </span>
+                  </div>
 
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[length:var(--text-live-micro)]">
+                    {shownDelta !== null ? (
+                      shownDelta > 0 ? (
+                        <span className="live-arrow-up inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-extrabold">
+                          <ArrowUp aria-hidden="true" className="size-2.5" />
+                          <span dir="ltr">+{numberFormat.format(shownDelta)}</span>
+                        </span>
+                      ) : shownDelta < 0 ? (
+                        <span className="live-arrow-down inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-extrabold">
+                          <ArrowDown aria-hidden="true" className="size-2.5" />
+                          <span dir="ltr">-{numberFormat.format(Math.abs(shownDelta))}</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-white/12 px-1.5 py-0.5 font-bold text-white/85">
+                          <Minus aria-hidden="true" className="size-2.5" />
+                        </span>
+                      )
+                    ) : null}
+                    {data.rank.preGwRank ? (
+                      <span className="text-white/70">
+                        {copy.heroPreGwPrefix}{" "}
+                        <span dir="ltr" className="font-bold text-white/90">
+                          #{numberFormat.format(data.rank.preGwRank)}
+                        </span>
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+
+              {/* Single Clear Human Verdict Line (Zero Fake Green Bar When Dropping!) */}
+              <div
+                className={cn(
+                  "mt-3 rounded-xl px-3 py-1.5 text-center text-[length:var(--text-live-sub)] font-bold tabular-nums",
+                  shownSafetyDelta > 0
+                    ? "live-arrow-up"
+                    : shownSafetyDelta < 0
+                      ? "live-arrow-down"
+                      : "bg-white/10 text-white/90"
+                )}
+              >
+                {shownSafetyDelta > 0
+                  ? format(copy.heroGreenArrowLead, {
+                      pts: formatPointsText(shownSafetyDelta, copy),
+                      safety: formatPointsText(shownSafety, copy),
+                    })
+                  : shownSafetyDelta < 0
+                    ? format(copy.heroGreenArrowNeed, {
+                        pts: formatPointsText(Math.abs(shownSafetyDelta), copy),
+                        safety: formatPointsText(shownSafety, copy),
+                      })
+                    : format(copy.heroGreenArrowExact, {
+                        safety: formatPointsText(shownSafety, copy),
+                      })}
+              </div>
+
+              {/* Clean 4-Cell Stat Ticker */}
+              <div className="mt-2.5 grid grid-cols-4 gap-1 border-t border-white/12 pt-2 text-center tabular-nums">
                 <div>
-                  <span className="block text-[length:var(--text-live-tile-label)] font-bold text-white/60 uppercase">
-                    {copy.seasonTotalShort}
+                  <span className="block text-[length:var(--text-live-micro)] font-semibold text-white/60">
+                    {copy.heroStatTotal}
                   </span>
                   <span
                     dir="ltr"
-                    className="mt-0.5 block text-[length:var(--text-live-stat-dense)] font-black text-white sm:text-sm"
+                    className="mt-0.5 block text-[length:var(--text-live-body)] font-black text-white sm:text-sm"
                   >
                     {numberFormat.format(shownTotalPts)}
                   </span>
                 </div>
-
                 <div>
-                  <span className="block text-[length:var(--text-live-tile-label)] font-bold text-white/60 uppercase">
-                    {copy.gwRankShort}
+                  <span className="block text-[length:var(--text-live-micro)] font-semibold text-white/60">
+                    {copy.heroStatSafety}
                   </span>
                   <span
                     dir="ltr"
-                    className="mt-0.5 block text-[length:var(--text-live-stat-dense)] font-black text-white sm:text-sm"
+                    className="mt-0.5 block text-[length:var(--text-live-body)] font-black text-white sm:text-sm"
+                  >
+                    {shownSafety}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[length:var(--text-live-micro)] font-semibold text-white/60">
+                    {copy.heroStatTop10k}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="mt-0.5 block text-[length:var(--text-live-body)] font-black text-sky-bright sm:text-sm"
+                  >
+                    {data.rank.top10kAverageNet}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[length:var(--text-live-micro)] font-semibold text-white/60">
+                    {copy.heroStatGwRank}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="mt-0.5 block text-[length:var(--text-live-body)] font-black text-white sm:text-sm"
                   >
                     {data.rank.gwRank
                       ? numberFormat.format(data.rank.gwRank)
                       : "–"}
                   </span>
                 </div>
-
-                <div>
-                  <span className="block text-[length:var(--text-live-tile-label)] font-bold text-white/60 uppercase">
-                    {copy.colPlayed}
-                  </span>
-                  <span
-                    dir="ltr"
-                    className="mt-0.5 block text-[length:var(--text-live-stat-dense)] font-black text-sky-bright sm:text-sm"
-                  >
-                    {data.squad.playedScoringSlots}/{data.squad.totalScoringSlots}
-                  </span>
-                </div>
               </div>
-
-              {/* Row 4: Visual Progress Bar to Next Rank Target */}
-              {nextMilestone ? (
-                <div className="mt-2.5 rounded-xl bg-white/8 px-3 py-2">
-                  <div className="flex items-center justify-between gap-2 text-micro tabular-nums">
-                    <span className="inline-flex items-center gap-1 font-bold text-white">
-                      <Target aria-hidden="true" className="size-3 text-pitch" />
-                      {format(copy.nextMilestoneTitle, {
-                        tier: nextMilestone.key.toUpperCase(),
-                      })}
-                    </span>
-                    <span className="font-extrabold text-pitch">
-                      {nextMilestone.pointsAway > 0
-                        ? format(copy.nextMilestoneNeed, {
-                            pts: nextMilestone.pointsAway,
-                            req: nextMilestone.requiredScore,
-                          })
-                        : format(copy.nextMilestoneUnlocked, {
-                            tier: nextMilestone.key.toUpperCase(),
-                          })}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/12">
-                    <div
-                      className="h-full rounded-full bg-pitch transition-all"
-                      style={{ width: `${milestoneProgressPct}%` }}
-                    />
-                  </div>
-                </div>
-              ) : null}
             </div>
+          </Container>
 
-            {/* Sticky Quick-Jump Anchor Bar */}
-            <nav
-              aria-label={copy.pageTitle}
-              className="sticky top-[var(--header-mobile-height)] z-30 flex items-center gap-1 rounded-2xl border border-slate-200/95 bg-white/95 p-1 shadow-xs backdrop-blur-md lg:top-[var(--header-height)]"
-            >
-              {jumpItems.map((item) => {
-                const active = activeAnchor === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => scrollToSection(item.key)}
-                    className={cn(
-                      "flex min-h-8.5 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-xl px-1.5 text-[length:var(--text-live-tab-mobile)] font-extrabold whitespace-nowrap transition-colors sm:px-2.5 sm:text-xs",
-                      active
-                        ? "bg-navy text-white shadow-2xs"
-                        : "text-slate-600 hover:bg-slate-50 hover:text-navy"
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </nav>
+          {/* ZONE 2: Flush Sticky FotMob-Style 4-Tab Underline Navigation */}
+          <nav
+            aria-label={copy.pageTitle}
+            className="live-fotmob-tabbar sticky top-[var(--header-mobile-height)] z-30 lg:top-[var(--header-height)]"
+          >
+            <Container className="px-2 sm:px-6">
+              <div className="grid grid-cols-4">
+                {tabs.map((tab) => {
+                  const isActive = activeTab === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      data-active={isActive}
+                      onClick={() => setActiveTab(tab.key)}
+                      className="live-fotmob-tab flex min-h-10.5 cursor-pointer items-center justify-center px-1 text-center text-[length:var(--text-live-tab-mobile)] font-extrabold whitespace-nowrap sm:text-xs"
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </Container>
+          </nav>
 
-            {/* SECTION 1 (Priority #1): Official DoctorFPL Pitch + 3 Live Lenses */}
-            <div id="live-sec-squad" className="scroll-mt-28">
-              <LivePitchView
-                squad={data.squad}
-                playerEoMap={data.rank.playerEoMap}
-                locale={locale}
-              />
-            </div>
-
-            {/* SECTION 2 (Priority #2): Edge-of-Points Radar + Matchday Stakes Compass */}
-            <div id="live-sec-radar" className="scroll-mt-28">
+          {/* ZONE 3: Active Tab Content */}
+          <Container className="py-3.5 md:py-5">
+            {activeTab === "team" ? (
+              <div className="space-y-4">
+                <LivePitchView
+                  squad={data.squad}
+                  playerEoMap={data.rank.playerEoMap}
+                  locale={locale}
+                />
+                <LiveGwAudit data={data} locale={locale} />
+              </div>
+            ) : activeTab === "matches" ? (
               <LiveMatchdayRadar
                 edgeRadar={data.edgeRadar}
                 matchdayStakes={data.matchdayStakes}
                 locale={locale}
               />
-            </div>
-
-            {/* SECTION 3 (Priority #3): Live Mini-Leagues (Trophy-Free Dropdown!) */}
-            <div id="live-sec-leagues" className="scroll-mt-28">
+            ) : activeTab === "leagues" ? (
               <LiveLeaguesPanel
                 leagues={data.leagues}
                 gameweekId={data.gameweekId}
                 viewerManagerId={data.manager.id}
                 viewerTeamName={data.manager.teamName}
                 viewerSquad={data.squad}
+                viewerTransfersReceipt={data.transfersReceipt}
+                viewerSeasonChips={data.seasonChips}
                 refreshVersion={refreshVersion}
                 locale={locale}
               />
-            </div>
-
-            {/* SECTION 4 (Priority #4): Squad Impact, Captain vs Tiers & Rival Pressure */}
-            <div id="live-sec-swings" className="scroll-mt-28">
-              <LiveSummaryPanel data={data} locale={locale} />
-            </div>
-
-            {/* SECTION 5 (Priority #5): Interactive Live Rank Lab (What-If Simulator) */}
-            <div id="live-sec-lab" className="scroll-mt-28">
-              <LiveWhatIfPanel data={data} locale={locale} />
-            </div>
+            ) : (
+              <div className="space-y-4">
+                <LiveEoPanel
+                  rank={data.rank}
+                  locale={locale}
+                />
+                <LiveWhatIfPanel data={data} locale={locale} />
+              </div>
+            )}
 
             <SaveLiveRankImageDialog
               open={shareModalOpen}
@@ -922,9 +875,9 @@ export function LiveHub({
               data={data}
               locale={locale}
             />
-          </div>
-        )}
-      </Container>
+          </Container>
+        </div>
+      )}
 
       {/* Switch / Inspect Any FPL Team Modal */}
       <Dialog open={switchModalOpen} onOpenChange={setSwitchModalOpen}>

@@ -13,6 +13,7 @@ async function main(): Promise<void> {
   const {
     buildLivePlayerMap,
     compareViewerWithRival,
+    computeH2HComebackProjection,
     evaluateSquadLive,
   } = await import("../src/lib/live-scoring");
   const {
@@ -251,21 +252,44 @@ async function main(): Promise<void> {
     `shared=${diff.sharedActiveCount}`
   );
 
-  // Live FPL integration check on active Gameweek (#696395)
+  const proj = computeH2HComebackProjection(evaluated, rivalEval, "league");
+  check(
+    "xPts H2H comeback projection returns valid probability",
+    proj.winProbabilityPct >= 0 && proj.winProbabilityPct <= 100,
+    `prob=${proj.winProbabilityPct}%, settled=${proj.isSettled}`
+  );
+
+  // Live FPL integration check on active Gameweek
   const liveDash = await loadLiveManagerDashboard(696395);
   check(
-    "live FPL dashboard resolves Pre/Post-Subs rank, safety, milestones, edgeRadar & matchdayStakes",
+    "live FPL dashboard resolves Pre/Post-Subs rank, safety, transfersReceipt, captainLeaders & chipUsage",
     liveDash.ok &&
       liveDash.data.rank.preSubsRank > 0 &&
       liveDash.data.rank.postSubsRank > 0 &&
       liveDash.data.rank.milestones.length >= 4 &&
-      Array.isArray(liveDash.data.edgeRadar) &&
+      liveDash.data.rank.captainLeadersNear.length > 0 &&
+      liveDash.data.transfersReceipt !== undefined &&
+      liveDash.data.seasonChips.availableChips.length >= 0 &&
       liveDash.data.matchdayStakes.length > 0 &&
       liveDash.data.rank.cohortSampleSize >= 40,
     liveDash.ok
-      ? `GW${liveDash.data.gameweekId}, preSubs #${liveDash.data.rank.preSubsRank}, postSubs #${liveDash.data.rank.postSubsRank}, safety ${liveDash.data.rank.safetyScore}, radar ${liveDash.data.edgeRadar.length}, stakes ${liveDash.data.matchdayStakes.length}`
+      ? `GW${liveDash.data.gameweekId}, preSubs ${liveDash.data.rank.preSubsRank}, postSubs ${liveDash.data.rank.postSubsRank}, safety ${liveDash.data.rank.safetyScore}, caps ${liveDash.data.rank.captainLeadersNear.length}, transfers ${liveDash.data.transfersReceipt.mode}`
       : liveDash.reason
   );
+
+  if (liveDash.ok) {
+    const noTinyBoosters = liveDash.data.rank.eoNearRank.boosters.every(
+      (b) => b.livePoints >= 4 || b.netImpactPoints >= 2.5
+    );
+    const noTinyThreats = liveDash.data.rank.eoNearRank.threatsScored.every(
+      (t) => t.livePoints >= 4 || t.netImpactPoints <= -2.0
+    );
+    check(
+      "human ownership filter excludes 1-2 pt blanks from boosters & <=3 pt blanks from threats",
+      noTinyBoosters && noTinyThreats,
+      `boosters=${liveDash.data.rank.eoNearRank.boosters.length}, threats=${liveDash.data.rank.eoNearRank.threatsScored.length}`
+    );
+  }
 
   if (liveDash.ok && liveDash.data.leagues.length > 0) {
     const firstLeague =
@@ -277,10 +301,12 @@ async function main(): Promise<void> {
       viewerManagerId: 696395,
     });
     check(
-      "live Mini-League standings recalculate and sort cleanly",
-      ml.ok && ml.data.standings.length > 0,
+      "live Mini-League standings and league insights (topCaptains) resolve cleanly",
+      ml.ok &&
+        ml.data.standings.length > 0 &&
+        ml.data.insights.topCaptains.length > 0,
       ml.ok
-        ? `${ml.data.league.name}: ${ml.data.standings.length} rows`
+        ? `${ml.data.league.name}: ${ml.data.standings.length} rows, topCap ${ml.data.insights.topCaptains[0]?.player.webName ?? "-"}`
         : ml.reason
     );
   }

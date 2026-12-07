@@ -7,6 +7,7 @@ import {
   type FplClassicLeagueStandingRow,
   type FplManagerClassicLeague,
   type FplManagerPicks,
+  type FplManagerTransfer,
 } from "@/lib/fpl-api";
 import {
   CACHE_KEYS,
@@ -38,9 +39,11 @@ import {
   loadManagerEntryWithLeagues,
   loadManagerGwPicks,
   loadManagerHistory,
+  loadManagerTransfers,
 } from "@/lib/fpl-manager";
 import { prisma } from "@/lib/prisma";
 import type { FplPositionId } from "@/lib/fpl-rules";
+import type { FplChipCode, FplManagerHistory } from "@/lib/profile";
 import { cachedRead, TAGS } from "./cache";
 import { queryGameweeks, type GameweekRef } from "./fixtures";
 import type { FreshMeta } from "./freshness";
@@ -125,6 +128,38 @@ export type WhatIfRankPoint = {
   preSubsRank: number;
 };
 
+export type CaptainLeaderItem = {
+  player: LivePlayerMeta;
+  captainPercent: number;
+  ownershipPercent: number;
+  rawPoints: number;
+  doubledPoints: number;
+  isYourCaptain: boolean;
+};
+
+export type TierChipUsage = {
+  wildcardPct: number;
+  freehitPct: number;
+  bboostPct: number;
+  tripleCapPct: number;
+};
+
+export type GwTransferMoveItem = {
+  playerIn: LivePlayerMeta;
+  inPoints: number;
+  playerOut: LivePlayerMeta;
+  outPoints: number;
+  pointsDiff: number;
+};
+
+export type GwTransfersReceipt = {
+  mode: "made" | "rolled" | "chip";
+  moves: GwTransferMoveItem[];
+  hitCost: number;
+  grossDiff: number;
+  netDiff: number;
+};
+
 export type LiveRankIntelligence = {
   preGwRank: number | null;
   estimatedLiveRank: number;
@@ -155,7 +190,16 @@ export type LiveRankIntelligence = {
     top10kAvg: number;
     eliteAvg: number;
     overallAvg: number;
+    bestSquadAlternative: {
+      player: LivePlayerMeta;
+      rawPoints: number;
+      missedExtraPoints: number;
+    } | null;
   };
+  captainLeadersNear: CaptainLeaderItem[];
+  captainLeadersTop10k: CaptainLeaderItem[];
+  chipUsageNear: TierChipUsage;
+  chipUsageTop10k: TierChipUsage;
   starPlayer: SpotlightImpactCard | null;
   flopPlayer: SpotlightImpactCard | null;
   killerPlayer: SpotlightImpactCard | null;
@@ -178,7 +222,15 @@ export type LiveFixtureSummary = {
   awayScore: number | null;
   started: boolean;
   finished: boolean;
+  minutes: number;
   kickoffTime: string | null;
+};
+
+export type SeasonChipsSummary = {
+  currentHalf: 1 | 2;
+  availableChips: FplChipCode[];
+  usedThisHalf: Array<{ code: FplChipCode; gw: number }>;
+  allSeasonUsed: Array<{ code: FplChipCode; gw: number }>;
 };
 
 export type LiveManagerDashboardData = {
@@ -195,6 +247,8 @@ export type LiveManagerDashboardData = {
     bankTenths: number | null;
   };
   squad: EvaluatedSquadLive;
+  transfersReceipt: GwTransfersReceipt;
+  seasonChips: SeasonChipsSummary;
   allPlayers: LivePlayerMeta[];
   rank: LiveRankIntelligence;
   edgeRadar: EdgeRadarItem[];
@@ -234,6 +288,28 @@ export type LiveMiniLeagueStandingItem = {
   squad: EvaluatedSquadLive | null;
 };
 
+export type LiveMiniLeagueInsights = {
+  sampleSize: number;
+  topCaptains: Array<{
+    player: LivePlayerMeta;
+    count: number;
+    percent: number;
+    rawPoints: number;
+  }>;
+  chipCounts: {
+    wildcard: number;
+    freehit: number;
+    bboost: number;
+    tripleCaptain: number;
+  };
+  uniqueViewerDifferential: {
+    player: LivePlayerMeta;
+    rawPoints: number;
+    leagueOwnershipPct: number;
+    ownerCount: number;
+  } | null;
+};
+
 export type LiveMiniLeaguePayload = {
   gameweekId: number;
   league: {
@@ -244,6 +320,7 @@ export type LiveMiniLeaguePayload = {
   };
   standings: LiveMiniLeagueStandingItem[];
   pinnedViewerRow: LiveMiniLeagueStandingItem | null;
+  insights: LiveMiniLeagueInsights;
   meta: FreshMeta;
 };
 
@@ -283,6 +360,10 @@ export async function queryAllLivePlayersMeta(): Promise<LivePlayerMeta[]> {
       nowCost: true,
       selectedByPercent: true,
       status: true,
+      chanceOfPlaying: true,
+      minutes: true,
+      form: true,
+      pointsPerGame: true,
       team: {
         select: {
           code: true,
@@ -297,26 +378,58 @@ export async function queryAllLivePlayersMeta(): Promise<LivePlayerMeta[]> {
     },
   });
 
-  return rows.map((r) => ({
-    id: r.id,
-    code: r.code,
-    webName: r.webName,
-    teamId: r.teamId,
-    teamCode: r.team.code,
-    teamShort: r.team.shortName,
-    positionId: asPosId(r.positionId),
-    positionShort: r.position.shortName,
-    nowCost: r.nowCost,
-    selectedByPercent: r.selectedByPercent
-      ? Number(r.selectedByPercent.toString())
-      : 0,
-    status: r.status,
-  }));
+  return rows.map((r) => {
+    const posId = asPosId(r.positionId);
+    const formNum = r.form ? Number(r.form.toString()) : 0;
+    const ppgNum = r.pointsPerGame ? Number(r.pointsPerGame.toString()) : 0;
+    const basePrior =
+      posId === 1 ? 3.6 : posId === 2 ? 3.8 : posId === 3 ? 4.2 : 4.3;
+    const isOut =
+      r.status === "i" ||
+      r.status === "s" ||
+      r.status === "u" ||
+      r.chanceOfPlaying === 0;
+    let expectedMatchPoints = 0;
+    if (!isOut) {
+      const observed =
+        formNum > 0 && ppgNum > 0
+          ? 0.55 * formNum + 0.45 * ppgNum
+          : formNum > 0
+            ? formNum
+            : ppgNum > 0
+              ? ppgNum
+              : basePrior;
+      const weight = r.minutes / (r.minutes + 360);
+      const shrunk = weight * observed + (1 - weight) * basePrior;
+      const avail =
+        r.chanceOfPlaying !== null && r.chanceOfPlaying !== undefined
+          ? Math.max(0, Math.min(100, r.chanceOfPlaying)) / 100
+          : 1;
+      expectedMatchPoints = Math.round(Math.max(1.2, shrunk * avail) * 10) / 10;
+    }
+
+    return {
+      id: r.id,
+      code: r.code,
+      webName: r.webName,
+      teamId: r.teamId,
+      teamCode: r.team.code,
+      teamShort: r.team.shortName,
+      positionId: posId,
+      positionShort: r.position.shortName,
+      nowCost: r.nowCost,
+      selectedByPercent: r.selectedByPercent
+        ? Number(r.selectedByPercent.toString())
+        : 0,
+      status: r.status,
+      expectedMatchPoints,
+    };
+  });
 }
 
 const cachedAllLivePlayersMeta = cachedRead(
   queryAllLivePlayersMeta,
-  ["live", "all-players-meta-v1"],
+  ["live", "all-players-meta-v2"],
   { revalidate: 300, tags: [TAGS.bootstrap] }
 );
 
@@ -876,11 +989,14 @@ function buildSpotlightTriplets(
       netImpactPoints: impact,
     };
 
+    // Only highlight `star` if the player genuinely returned (`>= 4` raw pts)!
     if (
-      !star ||
-      card.netImpactPoints > star.netImpactPoints ||
-      (card.netImpactPoints === star.netImpactPoints &&
-        card.multipliedPoints > star.multipliedPoints)
+      slot.rawPoints >= 4 &&
+      card.netImpactPoints >= 0.8 &&
+      (!star ||
+        card.netImpactPoints > star.netImpactPoints ||
+        (card.netImpactPoints === star.netImpactPoints &&
+          card.multipliedPoints > star.multipliedPoints))
     ) {
       star = card;
     }
@@ -901,14 +1017,14 @@ function buildSpotlightTriplets(
 
   let killer: SpotlightImpactCard | null = null;
   for (const [playerId, rt] of livePlayers.entries()) {
-    if (rt.livePoints <= 0) continue;
+    if (rt.livePoints < 5) continue;
     const userMult = userEval.multiplierByElement[playerId] ?? 0;
     const eoFrac =
       nearEoMap.get(playerId)?.eoFraction ?? rt.player.selectedByPercent / 100;
     if (eoFrac <= userMult) continue;
 
     const impact = Math.round((userMult - eoFrac) * rt.livePoints * 10) / 10;
-    if (!killer || impact < killer.netImpactPoints) {
+    if (impact <= -1.0 && (!killer || impact < killer.netImpactPoints)) {
       killer = {
         player: rt.player,
         rawPoints: rt.livePoints,
@@ -964,6 +1080,36 @@ export function computeLiveRankIntelligence(params: {
       (s) => s.element === userEval.activeCaptainId
     ) ?? null;
 
+  const activeCapRaw = activeCapSlot?.rawPoints ?? 0;
+  const extraMultFactor = userEval.activeChip === "3xc" ? 2 : 1;
+  let bestAltSlot: (typeof userEval.pitchStarters)[number] | null = null;
+  for (const s of [...userEval.pitchStarters, ...userEval.benchSlots]) {
+    if (!s.isActiveScoring || !s.player) continue;
+    if (s.element === userEval.activeCaptainId) continue;
+    if (
+      s.rawPoints > activeCapRaw &&
+      (!bestAltSlot || s.rawPoints > bestAltSlot.rawPoints)
+    ) {
+      bestAltSlot = s;
+    }
+  }
+  const bestSquadAlternative =
+    bestAltSlot && bestAltSlot.player
+      ? {
+          player: bestAltSlot.player,
+          rawPoints: bestAltSlot.rawPoints,
+          missedExtraPoints:
+            (bestAltSlot.rawPoints - activeCapRaw) * extraMultFactor,
+        }
+      : null;
+
+  const emptyChips: TierChipUsage = {
+    wildcardPct: 0,
+    freehitPct: 0,
+    bboostPct: 0,
+    tripleCapPct: 0,
+  };
+
   if (!cohort || cohort.squads.length === 0) {
     const emptyMap = new Map<
       number,
@@ -985,6 +1131,10 @@ export function computeLiveRankIntelligence(params: {
         playerEoMap[pid] = {
           top10kEo: rt.player.selectedByPercent,
           nearEo: rt.player.selectedByPercent,
+          nearOwn: rt.player.selectedByPercent,
+          nearCap: 0,
+          top10kOwn: rt.player.selectedByPercent,
+          top10kCap: 0,
           own: rt.player.selectedByPercent,
         };
       }
@@ -1021,7 +1171,12 @@ export function computeLiveRankIntelligence(params: {
         top10kAvg: 12,
         eliteAvg: 14,
         overallAvg: 8,
+        bestSquadAlternative,
       },
+      captainLeadersNear: [],
+      captainLeadersTop10k: [],
+      chipUsageNear: emptyChips,
+      chipUsageTop10k: emptyChips,
       starPlayer: null,
       flopPlayer: null,
       killerPlayer: null,
@@ -1214,6 +1369,9 @@ export function computeLiveRankIntelligence(params: {
   let nearNetWeightedSum = 0;
   let nearCapWeightedSum = 0;
 
+  const top10kChipWeights = { wildcard: 0, freehit: 0, bboost: 0, "3xc": 0 };
+  const nearChipWeights = { wildcard: 0, freehit: 0, bboost: 0, "3xc": 0 };
+
   // Stratum weight lookup
   const stratumByIdx = new Map(cohort.strata.map((s) => [s.index, s]));
 
@@ -1238,6 +1396,9 @@ export function computeLiveRankIntelligence(params: {
       top10kCount += htWeight;
       top10kNetSum += item.ev.postSubsNetGw * htWeight;
       top10kCapSum += item.ev.captainContribution * htWeight;
+      if (item.sq.chip && item.sq.chip in top10kChipWeights) {
+        top10kChipWeights[item.sq.chip] += htWeight;
+      }
       for (const [elId, mult] of item.ev.activeMultipliers) {
         const cur = top10kMap.get(elId) ?? { multSum: 0, ownSum: 0, capSum: 0 };
         cur.multSum += mult * htWeight;
@@ -1254,6 +1415,9 @@ export function computeLiveRankIntelligence(params: {
       nearWeightTotal += nearW;
       nearNetWeightedSum += item.ev.postSubsNetGw * nearW;
       nearCapWeightedSum += item.ev.captainContribution * nearW;
+      if (item.sq.chip && item.sq.chip in nearChipWeights) {
+        nearChipWeights[item.sq.chip] += nearW;
+      }
       for (const [elId, mult] of item.ev.activeMultipliers) {
         const cur = nearMap.get(elId) ?? { multSum: 0, ownSum: 0, capSum: 0 };
         cur.multSum += mult * nearW;
@@ -1306,9 +1470,10 @@ export function computeLiveRankIntelligence(params: {
 
   const playerEoMap: Record<number, PlayerEoDualStat> = {};
   for (const [pid, rt] of livePlayers.entries()) {
-    const t10 = normalizedTop10k.get(pid)?.eoFraction ?? 0;
-    const nr =
-      normalizedNear.get(pid)?.eoFraction ?? rt.player.selectedByPercent / 100;
+    const t10Stat = normalizedTop10k.get(pid);
+    const nrStat = normalizedNear.get(pid);
+    const t10 = t10Stat?.eoFraction ?? 0;
+    const nr = nrStat?.eoFraction ?? rt.player.selectedByPercent / 100;
     if (
       t10 >= 0.005 ||
       nr >= 0.005 ||
@@ -1318,10 +1483,61 @@ export function computeLiveRankIntelligence(params: {
       playerEoMap[pid] = {
         top10kEo: Math.round(t10 * 1000) / 10,
         nearEo: Math.round(nr * 1000) / 10,
+        nearOwn: Math.round((nrStat?.ownershipFraction ?? rt.player.selectedByPercent / 100) * 1000) / 10,
+        nearCap: Math.round((nrStat?.captainFraction ?? 0) * 1000) / 10,
+        top10kOwn: Math.round((t10Stat?.ownershipFraction ?? 0) * 1000) / 10,
+        top10kCap: Math.round((t10Stat?.captainFraction ?? 0) * 1000) / 10,
         own: rt.player.selectedByPercent,
       };
     }
   }
+
+  const extractTopCaptains = (
+    tierMap: ReadonlyMap<
+      number,
+      { eoFraction: number; ownershipFraction: number; captainFraction: number }
+    >
+  ): CaptainLeaderItem[] => {
+    const list: CaptainLeaderItem[] = [];
+    for (const [pid, st] of tierMap.entries()) {
+      if (st.captainFraction < 0.01) continue;
+      const rt = livePlayers.get(pid);
+      if (!rt) continue;
+      list.push({
+        player: rt.player,
+        captainPercent: Math.round(st.captainFraction * 1000) / 10,
+        ownershipPercent: Math.round(st.ownershipFraction * 1000) / 10,
+        rawPoints: rt.livePoints,
+        doubledPoints: rt.livePoints * 2,
+        isYourCaptain: pid === userEval.activeCaptainId,
+      });
+    }
+    list.sort((a, b) => b.captainPercent - a.captainPercent);
+    return list.slice(0, 5);
+  };
+
+  const captainLeadersNear = extractTopCaptains(normalizedNear);
+  const captainLeadersTop10k = extractTopCaptains(normalizedTop10k);
+
+  const chipUsageNear: TierChipUsage =
+    nearWeightTotal > 0
+      ? {
+          wildcardPct: Math.round((nearChipWeights.wildcard / nearWeightTotal) * 1000) / 10,
+          freehitPct: Math.round((nearChipWeights.freehit / nearWeightTotal) * 1000) / 10,
+          bboostPct: Math.round((nearChipWeights.bboost / nearWeightTotal) * 1000) / 10,
+          tripleCapPct: Math.round((nearChipWeights["3xc"] / nearWeightTotal) * 1000) / 10,
+        }
+      : emptyChips;
+
+  const chipUsageTop10k: TierChipUsage =
+    top10kCount > 0
+      ? {
+          wildcardPct: Math.round((top10kChipWeights.wildcard / top10kCount) * 1000) / 10,
+          freehitPct: Math.round((top10kChipWeights.freehit / top10kCount) * 1000) / 10,
+          bboostPct: Math.round((top10kChipWeights.bboost / top10kCount) * 1000) / 10,
+          tripleCapPct: Math.round((top10kChipWeights["3xc"] / top10kCount) * 1000) / 10,
+        }
+      : emptyChips;
 
   const top10kAverageNet =
     top10kCount > 0
@@ -1422,7 +1638,12 @@ export function computeLiveRankIntelligence(params: {
         overallWeightSum > 0
           ? Math.round((overallCapWeightedSum / overallWeightSum) * 10) / 10
           : 8,
+      bestSquadAlternative,
     },
+    captainLeadersNear,
+    captainLeadersTop10k,
+    chipUsageNear,
+    chipUsageTop10k,
     starPlayer: spotlights.star,
     flopPlayer: spotlights.flop,
     killerPlayer: spotlights.killer,
@@ -1481,9 +1702,156 @@ function buildFixtureSummaries(
         awayScore: fix.team_a_score,
         started: Boolean(fix.started) || fix.finished,
         finished: fix.finished,
+        minutes: fix.minutes ?? 0,
         kickoffTime: fix.kickoff_time,
       };
     });
+}
+
+const ALL_SEASON_CHIPS: readonly FplChipCode[] = [
+  "wildcard",
+  "freehit",
+  "bboost",
+  "3xc",
+];
+
+function buildSeasonChipsSummary(
+  history: FplManagerHistory | null,
+  currentGwId: number
+): SeasonChipsSummary {
+  const currentHalf: 1 | 2 = currentGwId <= 19 ? 1 : 2;
+  const allSeasonUsed: Array<{ code: FplChipCode; gw: number }> = [];
+  const usedInHalfSet = new Set<FplChipCode>();
+  const usedThisHalf: Array<{ code: FplChipCode; gw: number }> = [];
+
+  for (const ch of history?.chips ?? []) {
+    for (const gw of ch.events) {
+      allSeasonUsed.push({ code: ch.code, gw });
+      const inCurrentHalf = currentHalf === 1 ? gw <= 19 : gw >= 20;
+      if (inCurrentHalf) {
+        usedInHalfSet.add(ch.code);
+        usedThisHalf.push({ code: ch.code, gw });
+      }
+    }
+  }
+
+  allSeasonUsed.sort((a, b) => a.gw - b.gw);
+  usedThisHalf.sort((a, b) => a.gw - b.gw);
+
+  const availableChips = ALL_SEASON_CHIPS.filter((c) => !usedInHalfSet.has(c));
+  return {
+    currentHalf,
+    availableChips,
+    usedThisHalf,
+    allSeasonUsed,
+  };
+}
+
+function buildGwTransfersReceipt(params: {
+  transfers: readonly FplManagerTransfer[] | null;
+  gameweekId: number;
+  activeChip: FplChipCode | null;
+  hitCost: number;
+  livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
+}): GwTransfersReceipt {
+  const { transfers, gameweekId, activeChip, hitCost, livePlayers } = params;
+
+  if (activeChip === "wildcard" || activeChip === "freehit") {
+    return {
+      mode: "chip",
+      moves: [],
+      hitCost: 0,
+      grossDiff: 0,
+      netDiff: 0,
+    };
+  }
+
+  const gwTransfers = (transfers ?? []).filter((t) => t.event === gameweekId);
+  if (gwTransfers.length === 0) {
+    return {
+      mode: "rolled",
+      moves: [],
+      hitCost: 0,
+      grossDiff: 0,
+      netDiff: 0,
+    };
+  }
+
+  // Collapse chain transfers (`A -> B` and `B -> C` => `A -> C`) cleanly
+  const netOutIds: number[] = [];
+  const netInIds: number[] = [];
+
+  for (const tr of gwTransfers) {
+    const outIdxInIns = netInIds.indexOf(tr.elementOut);
+    if (outIdxInIns !== -1) {
+      netInIds.splice(outIdxInIns, 1);
+    } else {
+      netOutIds.push(tr.elementOut);
+    }
+
+    const inIdxInOuts = netOutIds.indexOf(tr.elementIn);
+    if (inIdxInOuts !== -1) {
+      netOutIds.splice(inIdxInOuts, 1);
+    } else {
+      netInIds.push(tr.elementIn);
+    }
+  }
+
+  if (netInIds.length === 0 || netOutIds.length === 0) {
+    return {
+      mode: "rolled",
+      moves: [],
+      hitCost: 0,
+      grossDiff: 0,
+      netDiff: 0,
+    };
+  }
+
+  const remainingOuts = [...netOutIds];
+  const moves: GwTransferMoveItem[] = [];
+
+  for (const inId of netInIds) {
+    const inRt = livePlayers.get(inId);
+    if (!inRt) continue;
+    // Match outgoing player with same position first
+    let matchIdx = remainingOuts.findIndex(
+      (oid) => livePlayers.get(oid)?.player.positionId === inRt.player.positionId
+    );
+    if (matchIdx === -1) matchIdx = 0;
+    const outId = remainingOuts.splice(matchIdx, 1)[0];
+    if (outId === undefined) continue;
+    const outRt = livePlayers.get(outId);
+    if (!outRt) continue;
+
+    const inPoints = inRt.livePoints;
+    const outPoints = outRt.livePoints;
+    moves.push({
+      playerIn: inRt.player,
+      inPoints,
+      playerOut: outRt.player,
+      outPoints,
+      pointsDiff: inPoints - outPoints,
+    });
+  }
+
+  if (moves.length === 0) {
+    return {
+      mode: "rolled",
+      moves: [],
+      hitCost: 0,
+      grossDiff: 0,
+      netDiff: 0,
+    };
+  }
+
+  const grossDiff = moves.reduce((sum, m) => sum + m.pointsDiff, 0);
+  return {
+    mode: "made",
+    moves,
+    hitCost,
+    grossDiff,
+    netDiff: grossDiff - hitCost,
+  };
 }
 
 export async function loadLiveManagerDashboard(
@@ -1525,6 +1893,7 @@ export async function loadLiveManagerDashboard(
   const [
     managerEntry,
     managerHistory,
+    managerTransfers,
     loadedPicks,
     { bundle, needsBackgroundRefresh },
     players,
@@ -1533,6 +1902,7 @@ export async function loadLiveManagerDashboard(
   ] = await Promise.all([
     loadManagerEntryWithLeagues(managerId, Boolean(options.forceFresh)),
     loadManagerHistory(managerId, Boolean(options.forceFresh)),
+    loadManagerTransfers(managerId, Boolean(options.forceFresh)),
     loadManagerGwPicks(managerId, gameweekId),
     getSmartLiveBundle(gameweekId, { forceFresh: options.forceFresh }),
     loadAllLivePlayersMeta(),
@@ -1638,6 +2008,14 @@ export async function loadLiveManagerDashboard(
     playerEoMap: rankIntel.playerEoMap,
     livePlayers,
   });
+  const transfersReceipt = buildGwTransfersReceipt({
+    transfers: managerTransfers,
+    gameweekId,
+    activeChip: squadEval.activeChip,
+    hitCost: squadEval.transferHitCost,
+    livePlayers,
+  });
+  const seasonChips = buildSeasonChipsSummary(managerHistory, gameweekId);
 
   return {
     ok: true,
@@ -1660,6 +2038,8 @@ export async function loadLiveManagerDashboard(
         bankTenths: managerEntry.bank ?? null,
       },
       squad: squadEval,
+      transfersReceipt,
+      seasonChips,
       allPlayers: players,
       rank: rankIntel,
       edgeRadar,
@@ -1975,6 +2355,101 @@ export async function loadLiveMiniLeagueStandings(params: {
       }
     : null;
 
+  // Compute Mini-League Intelligence (Top Captains, Active Chips, Viewer's Best League Differential)
+  const squadsInLeague = standings.filter((s) => s.squad !== null);
+  const sampleSize = squadsInLeague.length;
+  const capCounts = new Map<number, number>();
+  const ownerCounts = new Map<number, number>();
+  const chipCounts = {
+    wildcard: 0,
+    freehit: 0,
+    bboost: 0,
+    tripleCaptain: 0,
+  };
+
+  for (const row of squadsInLeague) {
+    const sq = row.squad!;
+    if (sq.activeCaptainId) {
+      capCounts.set(sq.activeCaptainId, (capCounts.get(sq.activeCaptainId) ?? 0) + 1);
+    }
+    if (sq.activeChip === "wildcard") chipCounts.wildcard += 1;
+    else if (sq.activeChip === "freehit") chipCounts.freehit += 1;
+    else if (sq.activeChip === "bboost") chipCounts.bboost += 1;
+    else if (sq.activeChip === "3xc") chipCounts.tripleCaptain += 1;
+
+    for (const [elStr, mult] of Object.entries(sq.multiplierByElement)) {
+      if (mult > 0) {
+        const elId = Number(elStr);
+        ownerCounts.set(elId, (ownerCounts.get(elId) ?? 0) + 1);
+      }
+    }
+  }
+
+  const topCaptains = [...capCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([pid, count]) => {
+      const rt = livePlayers.get(pid);
+      if (!rt) return null;
+      return {
+        player: rt.player,
+        count,
+        percent: sampleSize > 0 ? Math.round((count / sampleSize) * 100) : 0,
+        rawPoints: rt.livePoints,
+      };
+    })
+    .filter(
+      (
+        x
+      ): x is {
+        player: LivePlayerMeta;
+        count: number;
+        percent: number;
+        rawPoints: number;
+      } => x !== null
+    );
+
+  // Best unique differential owned by viewer inside this league (`<= 25%` league ownership)
+  const viewerLeagueRow =
+    standings.find((s) => s.isViewer) ?? pinnedViewerRow ?? null;
+  let uniqueViewerDifferential: LiveMiniLeagueInsights["uniqueViewerDifferential"] =
+    null;
+  if (viewerLeagueRow?.squad && sampleSize >= 2) {
+    const activeViewerSlots = [
+      ...viewerLeagueRow.squad.pitchStarters,
+      ...viewerLeagueRow.squad.benchSlots,
+    ].filter((s) => s.isActiveScoring && s.player !== null);
+
+    for (const slot of activeViewerSlots) {
+      const pid = slot.element;
+      const owners = ownerCounts.get(pid) ?? 1;
+      const pct = Math.round((owners / sampleSize) * 100);
+      if (pct > 30 && owners > 1) continue;
+      if (slot.rawPoints < 4 && slot.allFixturesFinished) continue;
+
+      if (
+        !uniqueViewerDifferential ||
+        slot.rawPoints > uniqueViewerDifferential.rawPoints ||
+        (slot.rawPoints === uniqueViewerDifferential.rawPoints &&
+          pct < uniqueViewerDifferential.leagueOwnershipPct)
+      ) {
+        uniqueViewerDifferential = {
+          player: slot.player!,
+          rawPoints: slot.rawPoints,
+          leagueOwnershipPct: pct,
+          ownerCount: owners,
+        };
+      }
+    }
+  }
+
+  const insights: LiveMiniLeagueInsights = {
+    sampleSize,
+    topCaptains,
+    chipCounts,
+    uniqueViewerDifferential,
+  };
+
   return {
     ok: true,
     needsLiveRefresh: needsBackgroundRefresh,
@@ -1988,8 +2463,46 @@ export async function loadLiveMiniLeagueStandings(params: {
       },
       standings,
       pinnedViewerRow,
+      insights,
       meta: bundle.meta,
     },
+  };
+}
+
+/**
+ * Loads a Mini-League rival's GW transfer receipt & remaining season chips
+ * (all Redis-cached) for Room 2 of the 1v1 Rival Duel dialog.
+ */
+export async function loadRivalSpyData(
+  rivalManagerId: number,
+  gameweekId: number
+): Promise<{
+  transfersReceipt: GwTransfersReceipt;
+  seasonChips: SeasonChipsSummary;
+} | null> {
+  if (!isValidManagerId(rivalManagerId) || gameweekId <= 0) return null;
+
+  const [transfers, history, picks, { bundle }, players] = await Promise.all([
+    loadManagerTransfers(rivalManagerId),
+    loadManagerHistory(rivalManagerId),
+    loadManagerGwPicks(rivalManagerId, gameweekId),
+    getSmartLiveBundle(gameweekId),
+    loadAllLivePlayersMeta(),
+  ]);
+
+  const livePlayers = buildLivePlayerMap(bundle.data ?? null, players);
+  const activeChip = picks?.data.activeChip ?? null;
+  const hitCost = picks?.data.entryHistory?.eventTransfersCost ?? 0;
+
+  return {
+    transfersReceipt: buildGwTransfersReceipt({
+      transfers,
+      gameweekId,
+      activeChip,
+      hitCost,
+      livePlayers,
+    }),
+    seasonChips: buildSeasonChipsSummary(history, gameweekId),
   };
 }
 

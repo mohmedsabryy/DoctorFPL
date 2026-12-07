@@ -27,6 +27,8 @@ export type LivePlayerMeta = {
   nowCost: number;
   selectedByPercent: number;
   status: string;
+  /** Calibrated expected points per full fixture for live H2H comeback engine. */
+  expectedMatchPoints?: number;
 };
 
 export type PlayerFixtureBadge = {
@@ -149,6 +151,10 @@ export type CompactCohortSquad = {
 export type PlayerEoDualStat = {
   top10kEo: number;
   nearEo: number;
+  nearOwn: number;
+  nearCap: number;
+  top10kOwn: number;
+  top10kCap: number;
   own: number;
 };
 
@@ -187,12 +193,41 @@ export type EdgeRadarItem = {
   progressPercent: number;
 };
 
-export type MatchStakePlayerChip = {
+export type MatchStakeOwnedPlayer = {
   player: LivePlayerMeta;
   multiplier: number;
   eoPercent: number;
+  rawPoints: number;
+  multipliedPoints: number;
+  minutes: number;
+  goals: number;
+  assists: number;
+  cleanSheet: boolean;
+  bonusPoints: number;
+  isOfficialBonus: boolean;
+  defconEarned: boolean;
+  defconCur: number;
+  defconTarget: number | null;
+  savesEarned: number;
+  bpsGapToBonus: number | null;
+};
+
+export type MatchStakeRivalPlayer = {
+  player: LivePlayerMeta;
+  ownershipPercent: number;
+  captainPercent: number;
+  eoPercent: number;
+  userMultiplier: number;
   livePoints: number;
   netSwing: number;
+};
+
+export type MatchBpsLeaderItem = {
+  player: LivePlayerMeta;
+  bps: number;
+  bonus: number;
+  isOfficial: boolean;
+  isOwned: boolean;
 };
 
 export type MatchdayStakeCard = {
@@ -207,12 +242,13 @@ export type MatchdayStakeCard = {
   awayScore: number | null;
   started: boolean;
   finished: boolean;
+  minutes: number;
   kickoffTime: string | null;
   netMatchSwing: number;
-  homeCsSwing: number;
-  awayCsSwing: number;
-  ownedActive: MatchStakePlayerChip[];
-  rivalThreats: MatchStakePlayerChip[];
+  verdict: "positive" | "negative" | "neutral";
+  ownedActive: MatchStakeOwnedPlayer[];
+  rivalThreats: MatchStakeRivalPlayer[];
+  bpsLeaders: MatchBpsLeaderItem[];
 };
 
 export type EoPlayerImpactRow = {
@@ -238,7 +274,14 @@ export type EoBreakdownResult = {
   boosters: EoPlayerImpactRow[];
   threatsScored: EoPlayerImpactRow[];
   threatsRemaining: EoPlayerImpactRow[];
+  rivalBlanks: EoPlayerImpactRow[];
 };
+
+export type RivalDiffReason =
+  | "unique_yours"
+  | "unique_rival"
+  | "captain_edge_yours"
+  | "captain_edge_rival";
 
 export type RivalDiffEntry = {
   player: LivePlayerMeta;
@@ -247,6 +290,7 @@ export type RivalDiffEntry = {
   rivalMultiplier: number;
   netMultiplierEdge: number;
   netPointsSwing: number;
+  reason: RivalDiffReason;
   hasInPlayFixture: boolean;
   hasRemainingFixture: boolean;
   fixtures: PlayerFixtureBadge[];
@@ -258,6 +302,17 @@ export type RivalComparisonSummary = {
   yourDifferentials: RivalDiffEntry[];
   rivalDifferentials: RivalDiffEntry[];
   sharedActiveCount: number;
+};
+
+export type H2HComebackProjection = {
+  mode: "league" | "gw";
+  currentDiff: number;
+  viewerRemainingSlots: number;
+  rivalRemainingSlots: number;
+  expectedSwingRemaining: number;
+  projectedFinalDiff: number;
+  winProbabilityPct: number;
+  isSettled: boolean;
 };
 
 function asPositionId(raw: number): FplPositionId {
@@ -915,6 +970,7 @@ export function computeEoBreakdown(
   const boosters: EoPlayerImpactRow[] = [];
   const threatsScored: EoPlayerImpactRow[] = [];
   const threatsRemaining: EoPlayerImpactRow[] = [];
+  const rivalBlanks: EoPlayerImpactRow[] = [];
 
   for (const [playerId, rt] of livePlayers.entries()) {
     const userMult = userEval.multiplierByElement[playerId] ?? 0;
@@ -948,15 +1004,29 @@ export function computeEoBreakdown(
       leveragePerPoint: Math.round(leverage * 100) / 100,
     };
 
-    if (leverage > 0.02) {
-      if (rt.livePoints > 0 || rt.hasRemainingFixture || rt.hasInPlayFixture) {
+    if (leverage > 0.05) {
+      // Only call a player a rank booster if they genuinely returned (`>= 4` pts)
+      // or produced a meaningful net gain (`>= 2.5` pts) — never 1-pt or 2-pt blanks!
+      if (
+        (rt.livePoints >= 4 && netImpactPoints >= 1.0) ||
+        netImpactPoints >= 2.5
+      ) {
         boosters.push(row);
       }
-    } else if (leverage < -0.05) {
-      if (rt.livePoints > 0) {
+    } else if (leverage < -0.08) {
+      if (
+        (rt.livePoints >= 4 && netImpactPoints <= -0.8) ||
+        netImpactPoints <= -2.0
+      ) {
         threatsScored.push(row);
       } else if (rt.hasRemainingFixture || rt.hasInPlayFixture) {
         threatsRemaining.push(row);
+      } else if (
+        rt.allFixturesFinished &&
+        eoFraction >= 0.22 &&
+        rt.livePoints <= 3
+      ) {
+        rivalBlanks.push(row);
       }
     }
   }
@@ -964,7 +1034,6 @@ export function computeEoBreakdown(
   boosters.sort(
     (a, b) =>
       b.netImpactPoints - a.netImpactPoints ||
-      b.leveragePerPoint - a.leveragePerPoint ||
       b.livePoints - a.livePoints
   );
 
@@ -974,11 +1043,13 @@ export function computeEoBreakdown(
   );
 
   threatsRemaining.sort((a, b) => b.eoPercent - a.eoPercent);
+  rivalBlanks.sort((a, b) => b.eoPercent - a.eoPercent);
 
   return {
-    boosters: boosters.slice(0, 15),
-    threatsScored: threatsScored.slice(0, 15),
-    threatsRemaining: threatsRemaining.slice(0, 12),
+    boosters: boosters.slice(0, 12),
+    threatsScored: threatsScored.slice(0, 12),
+    threatsRemaining: threatsRemaining.slice(0, 10),
+    rivalBlanks: rivalBlanks.slice(0, 6),
   };
 }
 
@@ -1014,6 +1085,14 @@ export function compareViewerWithRival(
     if (!rt) continue;
 
     const edge = vMult - rMult;
+    const reason: RivalDiffReason =
+      edge > 0
+        ? rMult === 0
+          ? "unique_yours"
+          : "captain_edge_yours"
+        : vMult === 0
+          ? "unique_rival"
+          : "captain_edge_rival";
     const entry: RivalDiffEntry = {
       player: rt.player,
       livePoints: rt.livePoints,
@@ -1021,6 +1100,7 @@ export function compareViewerWithRival(
       rivalMultiplier: rMult,
       netMultiplierEdge: edge,
       netPointsSwing: edge * rt.livePoints,
+      reason,
       hasInPlayFixture: rt.hasInPlayFixture,
       hasRemainingFixture: rt.hasRemainingFixture,
       fixtures: rt.fixtures,
@@ -1050,6 +1130,120 @@ export function compareViewerWithRival(
     yourDifferentials,
     rivalDifferentials,
     sharedActiveCount,
+  };
+}
+
+function approxNormalCdf(z: number): number {
+  const clamped = Math.max(-6, Math.min(6, z));
+  const t = 1 / (1 + 0.2316419 * Math.abs(clamped));
+  const d = 0.3989422804 * Math.exp((-clamped * clamped) / 2);
+  const p =
+    d *
+    t *
+    (0.31938153 +
+      t *
+        (-0.356563782 +
+          t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return clamped >= 0 ? 1 - p : p;
+}
+
+/**
+ * DoctorFPL xPts Live H2H Comeback & Win Probability Engine.
+ * Evaluates unstarted & in-play differential slots between `viewer` and `rival`
+ * to estimate remaining expected point swing and probability of finishing ahead
+ * in either the current Gameweek duel or the overall Mini-League race.
+ */
+export function computeH2HComebackProjection(
+  viewer: EvaluatedSquadLive,
+  rival: EvaluatedSquadLive,
+  mode: "league" | "gw",
+  overrideCurrentDiff?: number
+): H2HComebackProjection {
+  const currentDiff =
+    overrideCurrentDiff !== undefined
+      ? overrideCurrentDiff
+      : mode === "league"
+        ? viewer.liveTotalPoints - rival.liveTotalPoints
+        : viewer.netGwPoints - rival.netGwPoints;
+
+  const slotByEl = new Map<number, LiveSquadSlot>();
+  for (const s of [
+    ...viewer.pitchStarters,
+    ...viewer.benchSlots,
+    ...rival.pitchStarters,
+    ...rival.benchSlots,
+  ]) {
+    if (!slotByEl.has(s.element)) {
+      slotByEl.set(s.element, s);
+    }
+  }
+
+  const allIds = new Set<number>([
+    ...Object.keys(viewer.multiplierByElement).map(Number),
+    ...Object.keys(rival.multiplierByElement).map(Number),
+  ]);
+
+  let viewerRemainingSlots = 0;
+  let rivalRemainingSlots = 0;
+  let expectedSwingRemaining = 0;
+  let varianceSum = 0;
+
+  for (const elId of allIds) {
+    const vMult = viewer.multiplierByElement[elId] ?? 0;
+    const rMult = rival.multiplierByElement[elId] ?? 0;
+    const edge = vMult - rMult;
+    if (edge === 0) continue;
+
+    const slot = slotByEl.get(elId);
+    if (!slot) continue;
+
+    let remWeight = 0;
+    for (const fix of slot.fixtures) {
+      if (!fix.started) {
+        remWeight += 1;
+      } else if (!fix.finished) {
+        const remFrac = Math.max(0.1, (90 - Math.min(85, fix.minutesPlayed)) / 90);
+        remWeight += remFrac * 0.65;
+      }
+    }
+
+    if (remWeight <= 0) continue;
+
+    if (edge > 0) {
+      viewerRemainingSlots += Math.ceil(remWeight) * edge;
+    } else {
+      rivalRemainingSlots += Math.ceil(remWeight) * Math.abs(edge);
+    }
+
+    const baseXpts = slot.player?.expectedMatchPoints ?? 3.8;
+    expectedSwingRemaining += baseXpts * remWeight * edge;
+    // Per-player match std dev ~2.75 pts scaled by multiplier edge & remaining fraction
+    const sigma = 2.75 * Math.sqrt(remWeight) * Math.abs(edge);
+    varianceSum += sigma * sigma;
+  }
+
+  const isSettled = viewerRemainingSlots === 0 && rivalRemainingSlots === 0;
+  const roundedSwing = Math.round(expectedSwingRemaining * 10) / 10;
+  const projectedFinalDiff = Math.round((currentDiff + expectedSwingRemaining) * 10) / 10;
+
+  let winProbabilityPct: number;
+  if (isSettled) {
+    winProbabilityPct = currentDiff > 0 ? 100 : currentDiff < 0 ? 0 : 50;
+  } else {
+    const std = Math.max(2.2, Math.sqrt(varianceSum));
+    const prob = approxNormalCdf(projectedFinalDiff / std);
+    winProbabilityPct = Math.max(1, Math.min(99, Math.round(prob * 100)));
+  }
+
+  return {
+    mode,
+    currentDiff,
+    viewerRemainingSlots,
+    rivalRemainingSlots,
+    expectedSwingRemaining: roundedSwing,
+    projectedFinalDiff,
+    winProbabilityPct,
+    isSettled,
   };
 }
 
@@ -1243,10 +1437,12 @@ export function buildSquadEdgeRadar(squad: EvaluatedSquadLive): EdgeRadarItem[] 
 }
 
 /**
- * Computes "Matchday Stakes" for every Premier League fixture in the Gameweek:
- * - Net rank points gained/lost in that match
- * - Clean Sheet net swing for Home & Away
- * - Owned starters vs top Rival EO threats in that fixture.
+ * Builds Match Centre cards for every Premier League fixture in the Gameweek:
+ * - Human verdict (`positive` / `negative` / `neutral`)
+ * - Owned active players with earned/live bonus, DEFCON, saves & clean sheet state
+ * - Meaningful Rival Threats (only actual haulers `>= 5` pts on finished matches,
+ *   or high-EO `>= 18%` danger men on live/upcoming matches)
+ * - Top 5 BPS Leaderboard per started match.
  */
 export function buildMatchdayStakes(params: {
   fixtures: ReadonlyArray<{
@@ -1261,6 +1457,7 @@ export function buildMatchdayStakes(params: {
     awayScore: number | null;
     started: boolean;
     finished: boolean;
+    minutes: number;
     kickoffTime: string | null;
   }>;
   userEval: EvaluatedSquadLive;
@@ -1282,19 +1479,20 @@ export function buildMatchdayStakes(params: {
     const matchPool = [...homePool, ...awayPool];
 
     let netMatchSwing = 0;
-    let homeCsSwing = 0;
-    let awayCsSwing = 0;
 
-    const ownedActive: MatchStakePlayerChip[] = [];
-    const rivalThreats: MatchStakePlayerChip[] = [];
+    const ownedActive: MatchStakeOwnedPlayer[] = [];
+    const rivalThreats: MatchStakeRivalPlayer[] = [];
+    const bpsPool: LivePlayerRuntime[] = [];
 
     for (const rt of matchPool) {
       const pid = rt.player.id;
       const mult = userEval.multiplierByElement[pid] ?? 0;
-      const eoPct = playerEoMap[pid]?.nearEo ?? rt.player.selectedByPercent;
+      const eoEntry = playerEoMap[pid];
+      const eoPct = eoEntry?.nearEo ?? rt.player.selectedByPercent;
+      const ownPct = eoEntry?.nearOwn ?? rt.player.selectedByPercent;
+      const capPct = eoEntry?.nearCap ?? 0;
       const eoFrac = eoPct / 100;
 
-      // Per-fixture points approximation (exact on SGW, proportional/badge on DGW)
       const pts =
         rt.fixtureCount <= 1
           ? rt.livePoints
@@ -1303,40 +1501,87 @@ export function buildMatchdayStakes(params: {
       const swing = Math.round((mult - eoFrac) * pts * 10) / 10;
       netMatchSwing += (mult - eoFrac) * pts;
 
-      // Clean sheet stake (`4` pts for GKP/DEF, `1` pt for MID)
-      const csPts =
-        rt.player.positionId <= 2 ? 4 : rt.player.positionId === 3 ? 1 : 0;
-      if (csPts > 0 && (mult > 0 || eoFrac >= 0.05)) {
-        if (rt.player.teamId === fix.homeTeamId) {
-          homeCsSwing += (mult - eoFrac) * csPts;
-        } else {
-          awayCsSwing += (mult - eoFrac) * csPts;
-        }
+      if (fix.started && rt.minutes > 0) {
+        bpsPool.push(rt);
       }
 
       if (mult > 0) {
+        const bonusPts =
+          rt.confirmedBonus > 0 ? rt.confirmedBonus : rt.provisionalBonus;
         ownedActive.push({
           player: rt.player,
           multiplier: mult,
           eoPercent: Math.round(eoPct * 10) / 10,
-          livePoints: pts,
-          netSwing: swing,
+          rawPoints: pts,
+          multipliedPoints: pts * mult,
+          minutes: rt.minutes,
+          goals: rt.goals,
+          assists: rt.assists,
+          cleanSheet: rt.cleanSheet,
+          bonusPoints: bonusPts,
+          isOfficialBonus: rt.confirmedBonus > 0,
+          defconEarned:
+            rt.defconTarget !== null && rt.defcon >= rt.defconTarget,
+          defconCur: rt.defcon,
+          defconTarget: rt.defconTarget,
+          savesEarned: rt.player.positionId === 1 ? Math.floor(rt.saves / 3) : 0,
+          bpsGapToBonus: rt.bpsGapToBonus,
         });
-      } else if (eoPct >= 14) {
-        rivalThreats.push({
-          player: rt.player,
-          multiplier: 0,
-          eoPercent: Math.round(eoPct * 10) / 10,
-          livePoints: pts,
-          netSwing: swing,
-        });
+      } else if (eoFrac > mult + 0.12) {
+        // Finished match: ONLY show rivals who actually hauled (`>= 5` pts) or hurt by `<= -1.5`!
+        // Live / upcoming match: show popular rivals (`>= 18%` EO) to watch!
+        const shouldShowRival = fix.finished
+          ? pts >= 5 || swing <= -1.5
+          : eoPct >= 18 || pts >= 5;
+
+        if (shouldShowRival) {
+          rivalThreats.push({
+            player: rt.player,
+            ownershipPercent: Math.round(ownPct * 10) / 10,
+            captainPercent: Math.round(capPct * 10) / 10,
+            eoPercent: Math.round(eoPct * 10) / 10,
+            userMultiplier: mult,
+            livePoints: pts,
+            netSwing: swing,
+          });
+        }
       }
     }
 
     ownedActive.sort(
-      (a, b) => b.multiplier - a.multiplier || b.livePoints - a.livePoints
+      (a, b) =>
+        b.multipliedPoints - a.multipliedPoints || b.multiplier - a.multiplier
     );
-    rivalThreats.sort((a, b) => b.eoPercent - a.eoPercent);
+    rivalThreats.sort((a, b) =>
+      fix.finished
+        ? a.netSwing - b.netSwing || b.livePoints - a.livePoints
+        : b.eoPercent - a.eoPercent
+    );
+
+    const bpsLeaders: MatchBpsLeaderItem[] = bpsPool
+      .sort(
+        (a, b) =>
+          (b.confirmedBonus || b.provisionalBonus) -
+            (a.confirmedBonus || a.provisionalBonus) || b.bps - a.bps
+      )
+      .slice(0, 5)
+      .map((rt) => ({
+        player: rt.player,
+        bps: rt.bps,
+        bonus: rt.confirmedBonus > 0 ? rt.confirmedBonus : rt.provisionalBonus,
+        isOfficial: rt.confirmedBonus > 0,
+        isOwned: (userEval.multiplierByElement[rt.player.id] ?? 0) > 0,
+      }));
+
+    const roundedSwing = Math.round(netMatchSwing * 10) / 10;
+    const verdict: MatchdayStakeCard["verdict"] =
+      !fix.started
+        ? "neutral"
+        : roundedSwing >= 1.5
+          ? "positive"
+          : roundedSwing <= -1.5
+            ? "negative"
+            : "neutral";
 
     return {
       fixtureId: fix.id,
@@ -1350,20 +1595,24 @@ export function buildMatchdayStakes(params: {
       awayScore: fix.awayScore,
       started: fix.started,
       finished: fix.finished,
+      minutes: fix.minutes,
       kickoffTime: fix.kickoffTime,
-      netMatchSwing: Math.round(netMatchSwing * 10) / 10,
-      homeCsSwing: Math.round(homeCsSwing * 10) / 10,
-      awayCsSwing: Math.round(awayCsSwing * 10) / 10,
+      netMatchSwing: roundedSwing,
+      verdict,
       ownedActive,
-      rivalThreats: rivalThreats.slice(0, 3),
+      rivalThreats: rivalThreats.slice(0, 4),
+      bpsLeaders,
     };
   });
 
-  // Order: In-Play Live matches first -> Upcoming matches -> Finished matches sorted by biggest swing magnitude!
+  // Order: In-Play Live first -> Matches with owned players -> Kickoff / Impact order
   cards.sort((a, b) => {
     const aLive = a.started && !a.finished ? 0 : !a.started ? 1 : 2;
     const bLive = b.started && !b.finished ? 0 : !b.started ? 1 : 2;
     if (aLive !== bLive) return aLive - bLive;
+    const aHasOwned = a.ownedActive.length > 0 ? 0 : 1;
+    const bHasOwned = b.ownedActive.length > 0 ? 0 : 1;
+    if (aHasOwned !== bHasOwned) return aHasOwned - bHasOwned;
     if (aLive === 2) {
       return Math.abs(b.netMatchSwing) - Math.abs(a.netMatchSwing);
     }

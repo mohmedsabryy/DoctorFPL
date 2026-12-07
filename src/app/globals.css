@@ -281,23 +281,30 @@
   --text-action-micro-ar: 0.59375rem;
 
   /* Live Rank & Mini-Leagues Broadcast Hub Tokens */
-  --live-rival-dialog-w: 56rem;
+  --live-rival-dialog-w: 58rem;
   --live-share-dialog-w: 30rem;
   --live-entry-pedestal-w: 30rem;
-  --live-eo-avatar: 2.125rem;
+  --live-eo-avatar: 2rem;
   --live-dropdown-max-h: 20rem;
+  --text-live-page-title: 1.125rem;
+  --text-live-hero-num: 1.5rem;
+  --text-live-hero-num-sm: 1.875rem;
   --text-live-hero-rank: 1.375rem;
-  --text-live-hero-rank-sm: 1.875rem;
+  --text-live-hero-rank-sm: 1.75rem;
+  --text-live-sec-title: 0.8125rem;
+  --text-live-body: 0.75rem;
+  --text-live-sub: 0.6875rem;
+  --text-live-micro: 0.625rem;
   --text-live-stat-dense: 0.8125rem;
-  --text-live-tile-val: 0.84375rem;
-  --text-live-tile-label: 0.5625rem;
+  --text-live-tile-val: 0.8125rem;
+  --text-live-tile-label: 0.625rem;
   --text-live-player-name: 0.75rem;
   --text-live-pitch-eo: 0.5rem;
-  --text-live-tab-mobile: 0.65625rem;
-  --live-col-player: 42%;
+  --text-live-tab-mobile: 0.6875rem;
+  --live-col-player: 44%;
   --live-col-match: 22%;
   --live-col-min: 11%;
-  --live-col-eo: 13%;
+  --live-col-eo: 11%;
   --live-col-pts: 12%;
 }
 
@@ -2455,6 +2462,43 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
     color-mix(in srgb, var(--color-danger) 4%, var(--color-white)) 100%
   );
   border: 1px solid color-mix(in srgb, var(--color-danger) 24%, transparent);
+}
+
+.live-fotmob-tabbar {
+  background-color: color-mix(in srgb, var(--color-white) 98%, transparent);
+  border-bottom: 1px solid var(--color-slate-200);
+  box-shadow: 0 2px 10px -6px rgba(8, 22, 52, 0.14);
+}
+
+.live-fotmob-tab {
+  position: relative;
+  border-bottom: 2.5px solid transparent;
+  color: var(--color-slate-500);
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.live-fotmob-tab:hover {
+  color: var(--color-navy);
+}
+
+.live-fotmob-tab[data-active="true"] {
+  border-bottom-color: var(--color-pitch-strong);
+  color: var(--color-navy);
+}
+
+.live-rival-shared-pill {
+  background-color: color-mix(in srgb, var(--color-slate-900) 84%, transparent);
+  color: var(--color-slate-200);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.live-rival-danger-pill {
+  background-color: var(--color-danger);
+  color: var(--color-white);
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
 @media (prefers-reduced-motion: reduce) {
