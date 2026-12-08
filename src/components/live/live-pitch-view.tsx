@@ -40,6 +40,13 @@ export type RivalPitchHighlight =
   | "rival_cap_edge"
   | "yours_edge";
 
+export type WhatIfPitchOverride = {
+  shownPoints: number;
+  ptsDelta: number;
+  effectiveMultiplier: number;
+  isSimulated: boolean;
+};
+
 const exactRankFmt = new Intl.NumberFormat("en-US");
 
 function StadiumGoalGraphic() {
@@ -251,6 +258,7 @@ function formatFixtureMicro(
 function PlannerStyleLiveCard({
   slot,
   rivalHighlight,
+  simOverride,
   threatMode = false,
   threatEoPercent,
   threatRanksLost,
@@ -262,6 +270,7 @@ function PlannerStyleLiveCard({
 }: {
   slot: LiveSquadSlot;
   rivalHighlight?: RivalPitchHighlight;
+  simOverride?: WhatIfPitchOverride;
   threatMode?: boolean;
   threatEoPercent?: number;
   threatRanksLost?: number;
@@ -288,15 +297,21 @@ function PlannerStyleLiveCard({
         : "text-[length:var(--text-planner-name-sm)] tracking-tight sm:text-chip-gw";
 
   const fixInfo = formatFixtureMicro(slot.fixtures, copy);
-  const shownPoints = slot.isActiveScoring
-    ? slot.multipliedPoints
-    : slot.rawPoints;
+  const shownPoints = simOverride
+    ? simOverride.shownPoints
+    : slot.isActiveScoring
+      ? slot.multipliedPoints
+      : slot.rawPoints;
   const hasPlayedOrLive = slot.minutes > 0 || slot.hasInPlayFixture;
   const lockedZero = slot.minutes === 0 && slot.allFixturesFinished;
 
-  const isActiveArmband = !threatMode && slot.effectiveMultiplier >= 2;
+  const effMult = simOverride
+    ? simOverride.effectiveMultiplier
+    : slot.effectiveMultiplier;
+  const isActiveArmband = !threatMode && effMult >= 2;
   const isTopThreat = threatMode && slot.isCaptain;
-  const isStandardMyPitch = !threatMode && !rivalHighlight;
+  const isSimMode = Boolean(simOverride);
+  const isStandardMyPitch = !threatMode && !rivalHighlight && !isSimMode;
   const roundedEo =
     activeEoPercent !== undefined ? Math.round(activeEoPercent) : null;
 
@@ -327,16 +342,23 @@ function PlannerStyleLiveCard({
         <div
           className={cn(
             "pitch-card-frame relative box-border flex w-full flex-col overflow-hidden rounded-lg transition-all",
-            rivalHighlight === "danger" ||
-              rivalHighlight === "rival_cap_edge" ||
-              isTopThreat
-              ? "ring-2 ring-danger shadow-md"
-              : rivalHighlight === "yours_edge"
-                ? "ring-2 ring-pitch-strong shadow-md"
-                : fixInfo.isLive
-                  ? "ring-2 ring-pitch shadow-md"
-                  : null,
-            !threatMode && (lockedZero || rivalHighlight === "shared") && "opacity-85"
+            simOverride?.isSimulated
+              ? simOverride.ptsDelta < 0
+                ? "ring-2 ring-danger shadow-md"
+                : "ring-2 ring-pitch shadow-md"
+              : rivalHighlight === "danger" ||
+                  rivalHighlight === "rival_cap_edge" ||
+                  isTopThreat
+                ? "ring-2 ring-danger shadow-md"
+                : rivalHighlight === "yours_edge"
+                  ? "ring-2 ring-pitch-strong shadow-md"
+                  : fixInfo.isLive
+                    ? "ring-2 ring-pitch shadow-md"
+                    : null,
+            !threatMode &&
+              !simOverride?.isSimulated &&
+              (lockedZero || rivalHighlight === "shared") &&
+              "opacity-85"
           )}
         >
           {/* Top Armband / Auto-Sub & Rival Highlight / Live Dot (zero portrait face overlap) */}
@@ -347,12 +369,12 @@ function PlannerStyleLiveCard({
                   title={pitchCopy.captainAria}
                   className={cn(
                     "inline-flex h-4 min-w-4 items-center justify-center rounded-full border px-1 font-heading text-chip-gw leading-none font-extrabold shadow-xs sm:h-4.5 sm:min-w-4.5",
-                    slot.effectiveMultiplier === 3
+                    effMult === 3
                       ? "border-pitch bg-pitch text-navy-deep"
                       : "border-gold bg-navy text-gold"
                   )}
                 >
-                  {slot.effectiveMultiplier === 3
+                  {effMult === 3
                     ? copy.tripleCapShort
                     : pitchCopy.captainShort}
                 </span>
@@ -420,12 +442,83 @@ function PlannerStyleLiveCard({
             <div
               className={cn(
                 "w-full",
-                isStandardMyPitch || Boolean(rivalHighlight) || threatMode
+                isStandardMyPitch ||
+                  Boolean(rivalHighlight) ||
+                  threatMode ||
+                  isSimMode
                   ? "h-[var(--live-pitch-data-mobile-h)] sm:h-[var(--live-pitch-data-sm-h)]"
                   : "h-[var(--planner-data-mobile-h)] sm:h-[var(--planner-data-sm-h)]"
               )}
             >
-              {threatMode ? (
+              {isSimMode && simOverride ? (
+                /* Interactive What-If Pitch Mode: Row 1 = Simulated Points | EO%, Row 2 = Delta (+16 / -4) or Fixture */
+                <div className="grid h-full grid-rows-2">
+                  <div
+                    dir="ltr"
+                    className="flex items-center justify-center gap-1 border-t border-white/10 bg-navy px-0.5 text-center font-heading leading-none whitespace-nowrap tabular-nums sm:gap-1.5"
+                  >
+                    <span
+                      className={cn(
+                        "text-[length:var(--text-pitch-stat)] font-black sm:text-xs",
+                        simOverride.ptsDelta > 0
+                          ? "text-pitch"
+                          : simOverride.ptsDelta < 0
+                            ? "text-danger"
+                            : "text-white"
+                      )}
+                    >
+                      {hasPlayedOrLive || lockedZero || simOverride.isSimulated
+                        ? shownPoints
+                        : "–"}
+                    </span>
+                    {roundedEo !== null ? (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="h-2.5 w-px shrink-0 bg-white/25 sm:h-3"
+                        />
+                        <span
+                          className={cn(
+                            "text-[length:var(--text-live-pitch-eo)] font-extrabold sm:text-[length:var(--text-live-pitch-eo-sm)]",
+                            roundedEo >= 100 ? "text-gold" : "text-white/80"
+                          )}
+                        >
+                          {roundedEo}%
+                        </span>
+                      </>
+                    ) : null}
+                  </div>
+                  {simOverride.ptsDelta !== 0 ? (
+                    <div
+                      dir="ltr"
+                      className={cn(
+                        "flex items-center justify-center border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-live-pitch-rank)] leading-none font-black whitespace-nowrap tabular-nums sm:text-[length:var(--text-live-pitch-rank-sm)]",
+                        simOverride.ptsDelta > 0
+                          ? "live-pitch-impact-up"
+                          : "live-pitch-impact-down"
+                      )}
+                    >
+                      <span>
+                        {simOverride.ptsDelta > 0
+                          ? `+${simOverride.ptsDelta}`
+                          : simOverride.ptsDelta}
+                      </span>
+                    </div>
+                  ) : (
+                    <div
+                      dir="ltr"
+                      className={cn(
+                        "flex items-center justify-center border-t border-slate-200 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold tracking-tight whitespace-nowrap uppercase tabular-nums sm:text-chip-gw",
+                        fixInfo.isLive
+                          ? "bg-pitch-soft text-pitch-strong"
+                          : "bg-slate-100 text-navy"
+                      )}
+                    >
+                      {fixInfo.text}
+                    </div>
+                  )}
+                </div>
+              ) : threatMode ? (
                 /* Threat Pitch Card (Unified with My Team Pitch): Row 1 = Points | EO%, Row 2 = ▼ -Rank Loss */
                 <div className="grid h-full grid-rows-2">
                   <div
@@ -621,6 +714,8 @@ export function LivePitchView({
   spotlightsNear,
   spotlightsTop10k,
   rivalHighlightByElement,
+  simOverrideByElement,
+  onCardClick,
   threatMode = false,
   threatRanksLostByElement,
   locale,
@@ -634,6 +729,8 @@ export function LivePitchView({
   spotlightsNear?: SpotlightTripletData;
   spotlightsTop10k?: SpotlightTripletData;
   rivalHighlightByElement?: Record<number, RivalPitchHighlight>;
+  simOverrideByElement?: Record<number, WhatIfPitchOverride>;
+  onCardClick?: (slot: LiveSquadSlot) => void;
   threatMode?: boolean;
   threatRanksLostByElement?: Record<number, number>;
   locale: Locale;
@@ -824,13 +921,14 @@ export function LivePitchView({
                       key={slot.element}
                       slot={slot}
                       rivalHighlight={rivalHighlightByElement?.[slot.element]}
+                      simOverride={simOverrideByElement?.[slot.element]}
                       threatMode={threatMode}
                       threatEoPercent={playerEoMap?.[slot.element]?.nearEo}
                       threatRanksLost={threatRanksLostByElement?.[slot.element]}
                       activeEoPercent={eoByElement[slot.element]}
                       ranksSwung={ranksSwungByElement[slot.element]}
                       dictionary={dictionary}
-                      onSelect={setSelectedSlot}
+                      onSelect={onCardClick ?? setSelectedSlot}
                     />
                   ))}
                 </div>
@@ -868,6 +966,7 @@ export function LivePitchView({
                   <PlannerStyleLiveCard
                     slot={slot}
                     rivalHighlight={rivalHighlightByElement?.[slot.element]}
+                    simOverride={simOverrideByElement?.[slot.element]}
                     threatMode={threatMode}
                     threatEoPercent={playerEoMap?.[slot.element]?.nearEo}
                     threatRanksLost={threatRanksLostByElement?.[slot.element]}
@@ -875,7 +974,7 @@ export function LivePitchView({
                     ranksSwung={ranksSwungByElement[slot.element]}
                     inBenchGrid
                     dictionary={dictionary}
-                    onSelect={setSelectedSlot}
+                    onSelect={onCardClick ?? setSelectedSlot}
                   />
                 </div>
               );
@@ -885,7 +984,10 @@ export function LivePitchView({
       </div>
 
       {/* 3-Card Spotlight Trio (Gameweek Hero · Gameweek Letdown · Rank Crusher) */}
-      {!threatMode && !rivalHighlightByElement && activeTriplet ? (
+      {!threatMode &&
+      !rivalHighlightByElement &&
+      !simOverrideByElement &&
+      activeTriplet ? (
         <LiveSpotlightTrio triplet={activeTriplet} locale={locale} />
       ) : null}
 

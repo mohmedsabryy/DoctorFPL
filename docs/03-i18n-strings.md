@@ -2285,25 +2285,45 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.colEoShort` | EO% | EO% |
 | `live.colPtsShort` | Pts | النقاط |
 | `live.colMinShort` | Min | دقيقة |
-| `live.whatIfTitle` | What-If Rank Simulator | ماذا لو؟ — محاكي الترتيب |
-| `live.whatIfSubtitle` | Test goals, clean sheets, captaincy & chips to see your live rank shift. | جرّب أهدافاً أو كلين شيت أو كابتن آخر لتعرف تأثيرها المباشر على ترتيبك. |
-| `live.whatIfPromptEmpty` | Pick a captain, chip, or player event to simulate your rank | اختر كابتن آخر أو شيب أو حدث لاعب لمحاكاة ترتيبك |
-| `live.whatIfReset` | Reset | إعادة ضبط |
-| `live.whatIfSimRank` | Simulated Rank | الترتيب المتوقع |
+| `live.whatIfTitle` | What-If Simulator | ماذا لو؟ |
+| `live.whatIfSubtitle` | Tap any player on your pitch or add a rival event to see your new rank. | اضغط على أي لاعب في ملعبك أو أضف حدثاً لمنافس لترى ترتيبك فوراً. |
+| `live.whatIfPromptEmpty` | Tap any player on your pitch to test goals, clean sheets, or captaincy | اضغط على أي لاعب في ملعبك لتجربة هدف أو كلين شيت أو تغيير الكابتن |
+| `live.whatIfReset` | Reset | إعادة |
+| `live.whatIfLiveRankLabel` | Current | الحالي |
+| `live.whatIfSimRank` | What-If | المتوقع |
 | `live.whatIfFromRank` | From {rank} | من {rank} |
-| `live.whatIfSimGw` | GW Points | نقاط الجولة |
-| `live.whatIfSimSafety` | Safety Line | حد الأخضر |
+| `live.whatIfSimGw` | GW Pts | نقاط الجولة |
+| `live.whatIfSimSafety` | Safety | حد الأخضر |
 | `live.whatIfNetField` | Net vs Field | صافي الفارق |
 | `live.whatIfGreenArrowOk` | Green Arrow | سهم أخضر |
 | `live.whatIfNeedMore` | {pts} off | باقي {pts} |
 | `live.whatIfRankSwing` | Rank Swing | التغيّر في الترتيب |
+| `live.whatIfModePitch` | Your Pitch | ملعبك التفاعلي |
+| `live.whatIfModeRivals` | + Rival / Match | + حدث لمنافس |
+| `live.whatIfPitchTapHint` | Tap any player to add/cancel events or swap captain | اضغط على أي لاعب لتعديل نقاطه أو تعيينه كابتن |
+| `live.whatIfQuickIdeasLabel` | Quick What-Ifs | سيناريوهات سريعة |
 | `live.whatIfDecisionsTitle` | What If You Changed a Decision? | لو غيّرت قراراتك في الجولة |
 | `live.whatIfCapPickerTitle` | Try Another Captain | جرّب كابتن آخر |
 | `live.whatIfCapCurrentBadge` | Current | الحالي |
+| `live.whatIfMakeCaptain` | Make Captain (2×) | تعيينه كابتن (2×) |
+| `live.whatIfActiveCaptain` | Simulated Captain | كابتن المحاكاة |
+| `live.whatIfMakeTripleCap` | Triple Captain (3×) | تريبل كابتن (3×) |
+| `live.whatIfActiveTripleCap` | Triple Captain ON | تريبل كابتن مفعّل |
+| `live.whatIfSubInBench` | Sub into XI | مشاركته أساسياً |
 | `live.whatIfChipAndBenchTitle` | Bench & Chips | الدكة والشيبس |
-| `live.whatIfToggleBenchBoost` | Bench Boost | تفعيل بنش بوست |
-| `live.whatIfToggleTripleCap` | Triple Captain | تفعيل تريبل كابتن |
+| `live.whatIfToggleBenchBoost` | Bench Boost | بنش بوست |
+| `live.whatIfToggleTripleCap` | Triple Captain | تريبل كابتن |
 | `live.whatIfQuickBenchSwapClean` | Start {bench} over {out} | مشاركة {bench} بدل {out} |
+| `live.whatIfAddEventsHeading` | Add Points | إضافة نقاط |
+| `live.whatIfCancelEventsHeading` | Cancel / Lose Points | إلغاء أو خصم نقاط |
+| `live.whatIfEvtLoseCs` | Lose CS | ضياع كلين شيت |
+| `live.whatIfEvtCancelGoal` | Cancel Goal | إلغاء هدف |
+| `live.whatIfEvtCancelAssist` | Cancel Assist | إلغاء أسيست |
+| `live.whatIfClearPlayer` | Clear player | مسح تعديل اللاعب |
+| `live.whatIfDoneBtn` | Done | تم |
+| `live.whatIfPickMatchLabel` | Filter by Match | اختر مباراة |
+| `live.whatIfAllMatchesOption` | Top Threats (All Matches) | أخطر المنافسين (كل المباريات) |
+| `live.whatIfRivalTapHint` | Tap a player to simulate or cancel their points | اضغط على أي لاعب لإضافة أو إلغاء نقاطه |
 | `live.whatIfEventsTitle` | Simulate Player Events | أحداث اللاعبين |
 | `live.whatIfYourSquad` | My XI | تشكيلتي |
 | `live.whatIfBenchTab` | Bench | الدكة |
@@ -2328,7 +2348,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.whatIfAddCs` | +CS | +كلين شيت |
 | `live.whatIfAddBonus` | +3B | +3 بونص |
 | `live.whatIfMinusTwo` | -2 | -2 |
-| `live.whatIfActiveList` | Active changes | التعديلات النشطة |
+| `live.whatIfActiveList` | Active scenarios | السيناريوهات النشطة |
 | `live.whatIfChipCapActive` | Captain: {name} | الكابتن: {name} |
 | `live.whatIfChipBenchSwapActive` | Bench swap | تبديل دكة |
 | `live.leagueCapInline` | C: {name} ({pts}) | الكابتن: {name} ({pts}) |
@@ -2750,4 +2770,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2649 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2669 keys, generated from `src/i18n/dictionaries/en.ts`._

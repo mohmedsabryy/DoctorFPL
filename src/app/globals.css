@@ -2676,6 +2676,18 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
     inset 0 3px 0 var(--color-slate-300);
 }
 
+.live-whatif-sticky-bar {
+  position: sticky;
+  top: calc(var(--header-mobile-height) + 2.75rem);
+  z-index: 20;
+}
+
+@media (min-width: 1024px) {
+  .live-whatif-sticky-bar {
+    top: calc(var(--header-height) + 2.75rem);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .news-card-shell,
   .reaction-picker-orb,
