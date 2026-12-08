@@ -333,7 +333,7 @@ function PlannerStyleLiveCard({
             !threatMode && (lockedZero || rivalHighlight === "shared") && "opacity-80"
           )}
         >
-          {/* Top Armband / Auto-Sub & Frosted EO% / Rival Highlight Flags */}
+          {/* Top Armband / Auto-Sub & Rival Highlight / Live Dot (zero portrait face overlap) */}
           <div className="pointer-events-none absolute inset-x-0.5 top-0.5 z-20 flex items-start justify-between gap-0.5">
             <div className="flex items-center gap-0.5">
               {isActiveArmband ? (
@@ -385,18 +385,6 @@ function PlannerStyleLiveCard({
                     : rivalHighlight === "rival_cap_edge"
                       ? copy.rivalPitchCapDangerBadge
                       : copy.rivalPitchDangerBadge}
-                </span>
-              ) : isStandardMyPitch && roundedEo !== null ? (
-                <span
-                  dir="ltr"
-                  className={cn(
-                    "inline-flex items-center rounded-md px-1 py-0.5 font-heading text-[length:var(--text-planner-next3-row)] leading-none font-extrabold tabular-nums shadow-2xs sm:text-chip-gw",
-                    roundedEo >= 100
-                      ? "live-pitch-eo-pill-high"
-                      : "live-pitch-eo-pill"
-                  )}
-                >
-                  {roundedEo}%
                 </span>
               ) : fixInfo.isLive ? (
                 <span
@@ -477,32 +465,51 @@ function PlannerStyleLiveCard({
                   </div>
                 </div>
               ) : isStandardMyPitch ? (
-                /* DoctorFPL My Team Pitch Card: Row 1 = Points (or upcoming fixture), Row 2 = Exact Rank Places Swung! */
+                /* DoctorFPL My Team Pitch Card: Row 1 = Points | EO%, Row 2 = Exact Rank Places Swung (or Fixture) */
                 <div className="grid h-full grid-rows-2">
                   <div
                     dir="ltr"
-                    className={cn(
-                      "flex items-center justify-center gap-1 border-t border-white/10 bg-navy px-0.5 text-center font-heading leading-none font-black whitespace-nowrap tabular-nums",
-                      hasPlayedOrLive || lockedZero
-                        ? "text-[length:var(--text-pitch-stat)] sm:text-xs"
-                        : "text-[length:var(--text-planner-fdr)] uppercase sm:text-chip-gw",
-                      shownPoints >= 8 && (hasPlayedOrLive || lockedZero)
-                        ? "text-pitch"
-                        : "text-white"
-                    )}
+                    className="flex items-center justify-center gap-1 border-t border-white/10 bg-navy px-0.5 text-center font-heading leading-none whitespace-nowrap tabular-nums sm:gap-1.5"
                   >
-                    {fixInfo.isLive ? (
-                      <span className="size-1.5 shrink-0 rounded-full bg-pitch animate-live-pulse" />
-                    ) : null}
-                    <span>
-                      {hasPlayedOrLive || lockedZero
-                        ? shownPoints
-                        : fixInfo.text}
-                    </span>
-                    {slot.provisionalBonus > 0 && slot.isActiveScoring ? (
-                      <span className="text-[length:var(--text-badge-micro)] text-sky-bright">
-                        +{slot.provisionalBonus * slot.effectiveMultiplier}*
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-0.5 text-[length:var(--text-pitch-stat)] font-black sm:text-xs",
+                        hasPlayedOrLive || lockedZero
+                          ? shownPoints >= 8
+                            ? "text-pitch"
+                            : "text-white"
+                          : "text-white/55"
+                      )}
+                    >
+                      {fixInfo.isLive ? (
+                        <span className="size-1.5 shrink-0 rounded-full bg-pitch animate-live-pulse" />
+                      ) : null}
+                      <span>
+                        {hasPlayedOrLive || lockedZero ? shownPoints : "–"}
                       </span>
+                      {slot.provisionalBonus > 0 && slot.isActiveScoring ? (
+                        <span className="text-[length:var(--text-badge-micro)] text-sky-bright">
+                          +{slot.provisionalBonus * slot.effectiveMultiplier}*
+                        </span>
+                      ) : null}
+                    </span>
+
+                    {roundedEo !== null ? (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="h-2.5 w-px shrink-0 bg-white/25 sm:h-3"
+                        />
+                        <span
+                          title={format(copy.trioEoShort, { eo: roundedEo })}
+                          className={cn(
+                            "text-[length:var(--text-live-pitch-eo)] font-extrabold sm:text-[length:var(--text-live-pitch-eo-sm)]",
+                            roundedEo >= 100 ? "text-gold" : "text-white/80"
+                          )}
+                        >
+                          {roundedEo}%
+                        </span>
+                      </>
                     ) : null}
                   </div>
 

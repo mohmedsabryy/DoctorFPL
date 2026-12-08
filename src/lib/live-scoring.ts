@@ -2041,7 +2041,19 @@ export function lookupWhatIfCurveRank(
 
   if (effectiveScore <= first.score) {
     const deficit = first.score - effectiveScore;
-    return Math.round(first.postSubsRank + deficit * 32_000);
+    const second = curve[1];
+    const bottomSlope =
+      second && second.score > first.score
+        ? Math.max(
+            200,
+            Math.min(
+              48_000,
+              Math.abs(first.postSubsRank - second.postSubsRank) /
+                (second.score - first.score)
+            )
+          )
+        : 20_000;
+    return Math.round(first.postSubsRank + deficit * bottomSlope);
   }
   if (effectiveScore >= last.score) {
     const excess = effectiveScore - last.score;

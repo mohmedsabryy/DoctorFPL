@@ -315,7 +315,8 @@ export async function loadBatchManagerGwPicks(
   managerIds: readonly number[],
   gameweekId: number,
   isFinishedGw: boolean,
-  concurrency = 12
+  concurrency = 12,
+  options: { skipPerEntryCache?: boolean } = {}
 ): Promise<Map<number, FplManagerPicks>> {
   const uniqueIds = [
     ...new Set(managerIds.filter((id) => isValidManagerId(id))),
@@ -325,17 +326,23 @@ export async function loadBatchManagerGwPicks(
     return result;
   }
 
-  const keys = uniqueIds.map((id) => CACHE_KEYS.entryPicks(id, gameweekId));
-  const cachedBatch = await cacheMGet<FplManagerPicks>(keys);
-
+  const skipPerEntryCache = Boolean(options.skipPerEntryCache);
   const missingIds: number[] = [];
-  for (let i = 0; i < uniqueIds.length; i += 1) {
-    const managerId = uniqueIds[i]!;
-    const hit = cachedBatch[i];
-    if (hit && hit.value.entryHistory !== undefined) {
-      result.set(managerId, hit.value);
-    } else {
-      missingIds.push(managerId);
+
+  if (skipPerEntryCache) {
+    missingIds.push(...uniqueIds);
+  } else {
+    const keys = uniqueIds.map((id) => CACHE_KEYS.entryPicks(id, gameweekId));
+    const cachedBatch = await cacheMGet<FplManagerPicks>(keys);
+
+    for (let i = 0; i < uniqueIds.length; i += 1) {
+      const managerId = uniqueIds[i]!;
+      const hit = cachedBatch[i];
+      if (hit && hit.value.entryHistory !== undefined) {
+        result.set(managerId, hit.value);
+      } else {
+        missingIds.push(managerId);
+      }
     }
   }
 
@@ -347,7 +354,7 @@ export async function loadBatchManagerGwPicks(
 
   let cursor = 0;
   const workerCount = Math.min(Math.max(1, concurrency), missingIds.length);
-  const cacheWrites: Promise<unknown>[] = [];
+  const cacheWrites: Array<{ id: number; picks: FplManagerPicks }> = [];
 
   const workers = Array.from({ length: workerCount }, async () => {
     while (cursor < missingIds.length) {
@@ -359,16 +366,24 @@ export async function loadBatchManagerGwPicks(
       const fetched = await fetchManagerPicks(managerId, gameweekId);
       if (fetched.ok) {
         result.set(managerId, fetched.picks);
-        cacheWrites.push(
-          cacheSet(CACHE_KEYS.entryPicks(managerId, gameweekId), fetched.picks, ttl)
-        );
+        if (!skipPerEntryCache) {
+          cacheWrites.push({ id: managerId, picks: fetched.picks });
+        }
       }
     }
   });
 
   await Promise.all(workers);
-  if (cacheWrites.length > 0) {
-    await Promise.allSettled(cacheWrites);
+  if (!skipPerEntryCache && cacheWrites.length > 0) {
+    // Write in bounded chunks so mini-league refreshes never burst Upstash HTTP sockets
+    for (let i = 0; i < cacheWrites.length; i += 16) {
+      const chunk = cacheWrites.slice(i, i + 16);
+      await Promise.allSettled(
+        chunk.map((item) =>
+          cacheSet(CACHE_KEYS.entryPicks(item.id, gameweekId), item.picks, ttl)
+        )
+      );
+    }
   }
 
   return result;

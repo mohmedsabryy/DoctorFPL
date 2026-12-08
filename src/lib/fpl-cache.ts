@@ -38,13 +38,13 @@ export const CACHE_KEYS = {
     `entry:picks:${managerId}:${gameweekId}`,
   classicLeague: (leagueId: number, page: number) =>
     `league:classic:v1:${leagueId}:p:${page}`,
-  liveCohort: (gameweekId: number) => `live:cohort:v4:${gameweekId}`,
+  liveCohort: (gameweekId: number) => `live:cohort:v5:${gameweekId}`,
   liveCohortBuildLock: (gameweekId: number) =>
-    `lock:live:cohort:v4:${gameweekId}`,
+    `lock:live:cohort:v5:${gameweekId}`,
   liveNearBucket: (gameweekId: number, bucketId: number) =>
-    `live:near-bucket:v5:${gameweekId}:b:${bucketId}`,
+    `live:near-bucket:v6:${gameweekId}:b:${bucketId}`,
   liveNearBucketLock: (gameweekId: number, bucketId: number) =>
-    `lock:live:near-bucket:v5:${gameweekId}:b:${bucketId}`,
+    `lock:live:near-bucket:v6:${gameweekId}:b:${bucketId}`,
   popularTransfers: (gameweekId: number) =>
     `live:pop-transfers:v1:${gameweekId}`,
   popularTransfersLock: (gameweekId: number) =>

@@ -347,6 +347,57 @@ async function main(): Promise<void> {
         `\n  [Manager 16145 Summary]: GW${d2.gameweekId}, pts=${d2.squad.netGwPoints}, postSubsRank=${d2.rank.postSubsRank}, safety=${d2.rank.safetyScore}, hero=${d2.rank.starPlayer?.player.webName ?? "-"}(${d2.rank.starPlayer?.ranksSwung ?? 0}), letdown=${d2.rank.flopPlayer?.player.webName ?? "-"}(${d2.rank.flopPlayer?.ranksSwung ?? 0}), killer=${d2.rank.killerPlayer?.player.webName ?? "-"}(${d2.rank.killerPlayer?.ranksSwung ?? 0})`
       );
     }
+
+    // Extreme Bottom-Tail Audit (~11.15M late-starter manager from League 314 page 223,000)
+    const { fetchClassicLeagueStandings } = await import("../src/lib/fpl-api");
+    const tailPage = await fetchClassicLeagueStandings(314, 223_000);
+    const tailEntryId = tailPage.ok ? tailPage.standings.results[0]?.entry : undefined;
+    if (tailEntryId) {
+      const tailDash = await loadLiveManagerDashboard(tailEntryId);
+      if (tailDash.ok) {
+        const td = tailDash.data;
+        const capSlot = td.squad.pitchStarters.find((s) => s.effectiveMultiplier >= 2);
+        const capEo = capSlot ? td.rank.playerEoMap[capSlot.element]?.nearEo ?? 0 : 0;
+        const haalandId =
+          td.squad.pitchStarters.find((s) =>
+            (s.player?.webName ?? "").toLowerCase().includes("haaland")
+          )?.element ??
+          td.squad.benchSlots.find((s) =>
+            (s.player?.webName ?? "").toLowerCase().includes("haaland")
+          )?.element ??
+          td.rank.eoNearRank.threatsScored.find((t) =>
+            t.player.webName.toLowerCase().includes("haaland")
+          )?.player.id ??
+          td.rank.eoNearRank.boosters.find((b) =>
+            b.player.webName.toLowerCase().includes("haaland")
+          )?.player.id;
+        const haalandNearEo = haalandId ? td.rank.playerEoMap[haalandId]?.nearEo ?? null : null;
+        console.log(
+          `\n  [Bottom-Tail ~11.15M Audit (Manager ${tailEntryId})]: preRank=${td.rank.preGwRank}, postSubsRank=${td.rank.postSubsRank}, ranksPerPt=${td.rank.ranksPerPoint}, safety=${td.rank.safetyScore}, cap=${capSlot?.player?.webName ?? "-"}(EO ${capEo.toFixed(1)}%), haalandNearEO=${haalandNearEo !== null ? `${haalandNearEo.toFixed(1)}%` : "n/a"}`
+        );
+        for (const slot of td.squad.pitchStarters) {
+          const eo = td.rank.playerEoMap[slot.element]?.nearEo ?? 0;
+          const net = (slot.effectiveMultiplier - eo / 100) * slot.rawPoints;
+          const swing =
+            lookupWhatIfCurveRank(
+              td.squad.liveTotalPoints - net,
+              td.rank.whatIfCurve,
+              td.rank.postSubsRank
+            ) - td.rank.postSubsRank;
+          console.log(
+            `    - ${(slot.player?.webName ?? "").padEnd(14)} | mult=${slot.effectiveMultiplier}x | raw=${String(slot.rawPoints).padStart(2)} | MyRankEO=${eo.toFixed(1).padStart(5)}% | netPts=${net >= 0 ? "+" : ""}${net.toFixed(2)} | swing=${swing >= 0 ? "+" : ""}${swing}`
+          );
+        }
+        check(
+          "bottom-tail ~11.15M manager uses true adaptive ~11.2M near-rank bucket (zero 9.5M clamp skew)",
+          td.rank.postSubsRank >= 10_800_000 &&
+            td.rank.ranksPerPoint >= 400 &&
+            td.rank.ranksPerPoint <= 4_000 &&
+            (haalandNearEo === null || haalandNearEo < 98),
+          `postRank=${td.rank.postSubsRank}, rpp=${td.rank.ranksPerPoint}, haalandNearEO=${haalandNearEo !== null ? `${haalandNearEo.toFixed(1)}%` : "n/a"}`
+        );
+      }
+    }
     console.log("");
     const noTinyBoosters = liveDash.data.rank.eoNearRank.boosters.every(
       (b) => b.livePoints >= 4 || b.netImpactPoints >= 2.5

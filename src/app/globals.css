@@ -320,7 +320,8 @@
   --text-live-tile-val: 0.8125rem;
   --text-live-tile-label: 0.625rem;
   --text-live-player-name: 0.75rem;
-  --text-live-pitch-eo: 0.5rem;
+  --text-live-pitch-eo: 0.5625rem;
+  --text-live-pitch-eo-sm: 0.6875rem;
   --live-pitch-data-mobile-h: 2.5rem;
   --live-pitch-data-sm-h: 2.75rem;
   --text-live-pitch-rank: 0.6875rem;
@@ -2590,20 +2591,6 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .live-threat-loss-bar {
   background-color: color-mix(in srgb, var(--color-danger) 92%, var(--color-navy-deep));
   color: var(--color-white);
-}
-
-.live-pitch-eo-pill {
-  background-color: color-mix(in srgb, var(--color-navy-deep) 86%, transparent);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  color: var(--color-white);
-  backdrop-filter: blur(4px);
-}
-
-.live-pitch-eo-pill-high {
-  background-color: color-mix(in srgb, var(--color-navy-deep) 92%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-gold) 72%, transparent);
-  color: var(--color-gold);
-  backdrop-filter: blur(4px);
 }
 
 .live-pitch-impact-up {
