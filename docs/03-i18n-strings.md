@@ -2082,11 +2082,14 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.refreshAction` | Refresh | تحديث |
 | `live.refreshingAction` | Updating… | جارٍ التحديث… |
 | `live.changeTeamAction` | Change ID | تغيير الفريق |
+| `live.changeShortAction` | Change | تغيير |
 | `live.myLinkedTeamAction` | My Team | فريقي |
 | `live.linkThisTeamAction` | Link to Account | ربط بحسابي |
+| `live.linkShortAction` | Link | ربط |
 | `live.linkingTeamAction` | Linking… | جارٍ الربط… |
 | `live.linkedSuccessToast` | FPL team linked to your DoctorFPL account! | تم ربط فريق الفانتازي بحسابك بنجاح! |
 | `live.shareCardAction` | Share Rank | مشاركة ترتيبي |
+| `live.shareShortAction` | Share | مشاركة |
 | `live.entryPedestalTitle` | Enter Your FPL Team ID | أدخل رقم فريقك (FPL ID) |
 | `live.entryPedestalSubtitle` | Check live Gameweek points, provisional bonus, automatic substitutions, live Overall Rank movement, EO threats, and real-time Mini-Leagues. | تابع نقاط جولتك لحظة بلحظة شاملة البونص المؤقت والتبديلات التلقائية، واعرف ترتيبك العالمي المباشر، حصيلة صفقاتك، وترتيب دورياتك الخاصة فوراً. |
 | `live.entryInputPlaceholder` | FPL ID (e.g. 123456) or /entry/123456/ link | رقم الـ ID (مثل 123456) أو رابط /entry/123456/ |
@@ -2449,16 +2452,20 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.tierName2m` | 2M | 2M |
 | `live.tierName3m` | 3M | 3M |
 | `live.tierName5m` | 5M | 5M |
-| `live.mainTabTeam` | My Team | تشكيلتي والملخص |
+| `live.mainTabTeam` | My Team | تشكيلتي |
 | `live.mainTabMatches` | Match Impact | تأثير المباريات |
 | `live.mainTabLeagues` | Leagues | الدوريات |
 | `live.mainTabOwnership` | What-If? | ماذا لو؟ |
 | `live.heroPreGwPrefix` | Pre-GW: | قبل الجولة: |
 | `live.heroRankUpPlaces` | +{delta} places | صعود {delta} مركز |
 | `live.heroRankDownPlaces` | -{delta} places | تراجع {delta} مركز |
-| `live.heroGreenArrowNeed` | {pts} needed for Green Arrow | تحتاج {pts} للوصول إلى السهم الأخضر |
-| `live.heroGreenArrowLead` | {num} {unit} above Green Arrow | متفوق بـ {num} {unit} فوق حد السهم الأخضر |
-| `live.heroGreenArrowExact` | Right on the Green Arrow safety line ({safety}) | على حد السهم الأخضر تماماً ({safety}) |
+| `live.heroVerdictGreenTitle` | Green Arrow | سهم أخضر |
+| `live.heroVerdictRedTitle` | Red Arrow | سهم أحمر |
+| `live.heroVerdictNeutralTitle` | On Safety Line | على حد الأمان |
+| `live.heroVerdictSafetySub` | Safety {pts} | الأمان {pts} |
+| `live.heroGreenArrowNeed` | {pts} away from Green Arrow | باقي {pts} على السهم الأخضر |
+| `live.heroGreenArrowLead` | {num} {unit} above Safety | متقدم بـ {num} {unit} فوق الأمان |
+| `live.heroGreenArrowExact` | Right on Safety ({safety}) | على حد الأمان تماماً ({safety}) |
 | `live.heroStatTotal` | Total Points | إجمالي النقاط |
 | `live.heroStatSafety` | Safety | الأمان |
 | `live.heroStatAvg` | Average | المتوسط |
@@ -2796,4 +2803,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2695 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2702 keys, generated from `src/i18n/dictionaries/en.ts`._
