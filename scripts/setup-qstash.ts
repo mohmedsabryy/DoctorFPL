@@ -44,12 +44,12 @@ const SCHEDULES: Schedule[] = [
   {
     id: "doctorfpl-bootstrap",
     path: "/api/cron/bootstrap",
-    cron: "*/15 * * * *",
+    cron: "0 * * * *",
   },
   {
     id: "doctorfpl-fixtures",
     path: "/api/cron/fixtures",
-    cron: "*/30 * * * *",
+    cron: "15 */2 * * *",
   },
   {
     id: "doctorfpl-live",

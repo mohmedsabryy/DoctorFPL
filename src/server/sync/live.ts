@@ -1,5 +1,11 @@
 import { fetchEventLive, fetchFixtures } from "@/lib/fpl-api";
-import { CACHE_KEYS, CACHE_TTL_SECONDS, cacheSet } from "@/lib/fpl-cache";
+import {
+  CACHE_KEYS,
+  CACHE_TTL_SECONDS,
+  cacheDel,
+  cacheGet,
+  cacheSet,
+} from "@/lib/fpl-cache";
 import { fixtureIsFinished } from "@/lib/fpl-types";
 import { prisma } from "@/lib/prisma";
 import { runSyncJob, type SyncCounts, type SyncSummary } from "./runner";
@@ -16,42 +22,86 @@ export type WindowState =
   | { active: true; gameweekId: number }
   | { active: false; reason: "no_current_gameweek" | "no_window" };
 
+type CachedWindowSchedule = {
+  gameweekId: number | null;
+  fixtures: Array<{
+    kickoffMs: number | null;
+    started: boolean | null;
+    finished: boolean;
+  }>;
+};
+
+export async function invalidateLiveWindowScheduleCache(): Promise<void> {
+  await cacheDel(CACHE_KEYS.liveWindowSchedule());
+}
+
 /**
  * True while the current gameweek has a match in play, or a kickoff in the
- * window around now. Everything is derived from the mirror (bootstrap owns
- * `is_current`; fixtures own kickoff/started), so a trigger costs one small
- * query outside match windows — that is the "off otherwise" gate.
+ * window around now. Caches the current GW's fixture kickoff schedule in
+ * Upstash Redis for 15 minutes so 1-minute QStash triggers outside matchdays
+ * incur ZERO Postgres queries and ZERO Neon compute wakeups.
  */
 export async function detectWindow(now = new Date()): Promise<WindowState> {
-  const candidates = await prisma.gameweek.findMany({
-    where: {
-      OR: [
-        { isCurrent: true },
-        { deadlineTime: { lte: now }, finished: false },
-      ],
-    },
-    orderBy: { id: "desc" },
-    take: 1,
-    select: { id: true },
-  });
-  const gameweek = candidates[0] ?? null;
-  if (!gameweek) return { active: false, reason: "no_current_gameweek" };
+  const cached = await cacheGet<CachedWindowSchedule>(
+    CACHE_KEYS.liveWindowSchedule()
+  );
 
-  const fixtures = await prisma.fixture.findMany({
-    where: { gameweekId: gameweek.id },
-    select: { kickoffTime: true, started: true, finished: true },
-  });
+  let schedule: CachedWindowSchedule;
+  if (cached) {
+    schedule = cached.value;
+  } else {
+    const candidates = await prisma.gameweek.findMany({
+      where: {
+        OR: [
+          { isCurrent: true },
+          { deadlineTime: { lte: now }, finished: false },
+        ],
+      },
+      orderBy: { id: "desc" },
+      take: 1,
+      select: { id: true },
+    });
+    const gameweek = candidates[0] ?? null;
+    if (!gameweek) {
+      schedule = { gameweekId: null, fixtures: [] };
+    } else {
+      const fixtures = await prisma.fixture.findMany({
+        where: { gameweekId: gameweek.id },
+        select: { kickoffTime: true, started: true, finished: true },
+      });
+      schedule = {
+        gameweekId: gameweek.id,
+        fixtures: fixtures.map((f) => ({
+          kickoffMs: f.kickoffTime ? f.kickoffTime.getTime() : null,
+          started: f.started,
+          finished: f.finished,
+        })),
+      };
+    }
+
+    await cacheSet(
+      CACHE_KEYS.liveWindowSchedule(),
+      schedule,
+      CACHE_TTL_SECONDS.liveWindowSchedule
+    );
+  }
+
+  if (schedule.gameweekId === null) {
+    return { active: false, reason: "no_current_gameweek" };
+  }
 
   const t = now.getTime();
-  const active = fixtures.some((fixture) => {
+  const active = schedule.fixtures.some((fixture) => {
     if (fixture.started && !fixture.finished) return true;
-    if (!fixture.kickoffTime) return false;
-    const kickoff = fixture.kickoffTime.getTime();
-    return kickoff - PRE_KICKOFF_MS <= t && t <= kickoff + POST_KICKOFF_MS;
+    if (fixture.kickoffMs === null) return false;
+    return (
+      fixture.kickoffMs - PRE_KICKOFF_MS <= t &&
+      t <= fixture.kickoffMs + POST_KICKOFF_MS
+    );
   });
 
   return active
-    ? { active: true, gameweekId: gameweek.id }
+    ? { active: true, gameweekId: schedule.gameweekId }
     : { active: false, reason: "no_window" };
 }
 

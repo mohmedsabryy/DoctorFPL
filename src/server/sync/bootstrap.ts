@@ -1,6 +1,7 @@
 import { fetchBootstrap } from "@/lib/fpl-api";
 import { CACHE_KEYS, CACHE_TTL_SECONDS, cacheSet } from "@/lib/fpl-cache";
 import { prisma } from "@/lib/prisma";
+import { invalidateLiveWindowScheduleCache } from "./live";
 import { gameweekRow, playerRow, positionRow, teamRow } from "./mappers";
 import { syncMissingPlayerGameweekStats } from "./player-gw-stats";
 import { fetchWithRetry } from "./retry";
@@ -10,12 +11,19 @@ import { runInWaves } from "./waves";
 
 const WRITE_WAVE = 100;
 
+function decEq(
+  existing: { toString(): string } | number | null,
+  incoming: { toString(): string } | number | null
+): boolean {
+  if (existing === null && incoming === null) return true;
+  if (existing === null || incoming === null) return false;
+  return Math.abs(Number(existing.toString()) - Number(incoming.toString())) < 1e-4;
+}
+
 /**
- * Mirrors bootstrap-static into Postgres, snapshots the payload for fallback,
- * and warms `bootstrap:current`.
- *
- * FK order is load-bearing: positions and teams must exist before players.
- * Writes go out in waves of concurrent upserts (see waves.ts for why).
+ * Mirrors bootstrap-static into Postgres using diff-only writes with minimal
+ * `select: { id: true }` projections (avoiding multi-MB `RETURNING *` egress),
+ * snapshots the payload for fallback, and warms `bootstrap:current`.
  */
 export async function syncBootstrap(): Promise<SyncCounts> {
   const result = await fetchWithRetry(fetchBootstrap);
@@ -31,6 +39,7 @@ export async function syncBootstrap(): Promise<SyncCounts> {
       where: { id: row.id },
       create: row,
       update: row,
+      select: { id: true },
     });
   });
 
@@ -40,6 +49,7 @@ export async function syncBootstrap(): Promise<SyncCounts> {
       where: { id: row.id },
       create: row,
       update: row,
+      select: { id: true },
     });
   });
 
@@ -49,20 +59,82 @@ export async function syncBootstrap(): Promise<SyncCounts> {
       where: { id: row.id },
       create: row,
       update: row,
+      select: { id: true },
     });
   });
 
-  await runInWaves(elements, WRITE_WAVE, (element) => {
-    const row = playerRow(element);
-    return prisma.player.upsert({
-      where: { id: row.id },
-      create: row,
-      update: row,
-    });
+  const existingPlayers = await prisma.player.findMany({
+    select: {
+      id: true,
+      teamId: true,
+      positionId: true,
+      nowCost: true,
+      costChangeEvent: true,
+      costChangeStart: true,
+      status: true,
+      chanceOfPlaying: true,
+      news: true,
+      totalPoints: true,
+      eventPoints: true,
+      minutes: true,
+      goalsScored: true,
+      assists: true,
+      cleanSheets: true,
+      bonus: true,
+      bps: true,
+      form: true,
+      selectedByPercent: true,
+      expectedGoals: true,
+      expectedAssists: true,
+    },
   });
+  const existingMap = new Map(existingPlayers.map((p) => [p.id, p]));
+
+  const playersToWrite = elements
+    .map((el) => playerRow(el))
+    .filter((row) => {
+      const cur = existingMap.get(row.id);
+      if (!cur) return true;
+      return (
+        cur.teamId !== row.teamId ||
+        cur.positionId !== row.positionId ||
+        cur.nowCost !== row.nowCost ||
+        cur.costChangeEvent !== row.costChangeEvent ||
+        cur.costChangeStart !== row.costChangeStart ||
+        cur.status !== row.status ||
+        cur.chanceOfPlaying !== row.chanceOfPlaying ||
+        (cur.news ?? "") !== (row.news ?? "") ||
+        cur.totalPoints !== row.totalPoints ||
+        cur.eventPoints !== row.eventPoints ||
+        cur.minutes !== row.minutes ||
+        cur.goalsScored !== row.goalsScored ||
+        cur.assists !== row.assists ||
+        cur.cleanSheets !== row.cleanSheets ||
+        cur.bonus !== row.bonus ||
+        cur.bps !== row.bps ||
+        !decEq(cur.form, row.form) ||
+        !decEq(cur.selectedByPercent, row.selectedByPercent) ||
+        !decEq(cur.expectedGoals, row.expectedGoals) ||
+        !decEq(cur.expectedAssists, row.expectedAssists)
+      );
+    });
+
+  if (playersToWrite.length > 0) {
+    await runInWaves(playersToWrite, WRITE_WAVE, (row) =>
+      prisma.player.upsert({
+        where: { id: row.id },
+        create: row,
+        update: row,
+        select: { id: true },
+      })
+    );
+  }
 
   await writeSnapshot("bootstrap-static", result.data);
-  await cacheSet(CACHE_KEYS.bootstrap(), result.data, CACHE_TTL_SECONDS.bootstrap);
+  await Promise.all([
+    cacheSet(CACHE_KEYS.bootstrap(), result.data, CACHE_TTL_SECONDS.bootstrap),
+    invalidateLiveWindowScheduleCache(),
+  ]);
   const gwStatRows = await syncMissingPlayerGameweekStats(6);
 
   return {
@@ -70,6 +142,7 @@ export async function syncBootstrap(): Promise<SyncCounts> {
     teams: teams.length,
     gameweeks: events.length,
     players: elements.length,
+    playersUpdated: playersToWrite.length,
     gwStatRows,
   };
 }

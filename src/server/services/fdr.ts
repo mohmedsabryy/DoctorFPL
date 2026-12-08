@@ -160,6 +160,6 @@ export async function queryFdrDataset(): Promise<Fresh<FdrDataset>> {
 }
 
 export const getFdrDataset = cachedRead(queryFdrDataset, ["fdr-dataset-v1"], {
-  revalidate: 300,
+  revalidate: 3600,
   tags: [TAGS.fixtures, TAGS.bootstrap],
 });

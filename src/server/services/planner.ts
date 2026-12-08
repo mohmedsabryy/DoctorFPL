@@ -1114,7 +1114,7 @@ export const getCompactPlannerDataset = cachedRead(
   queryCompactPlannerDataset,
   ["planner-dataset-v8"],
   {
-    revalidate: 300,
+    revalidate: 3600,
     tags: [TAGS.bootstrap, TAGS.fixtures],
   }
 );

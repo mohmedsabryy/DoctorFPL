@@ -7,7 +7,7 @@
 
 ## 1. Platform Overview & Stack
 - **Product:** **DoctorFPL (دكتور فانتازي)** — bilingual (`ar` RTL / `en` LTR) Fantasy Premier League platform.
-- **Stack:** Next.js 15 App Router, React 19, Tailwind CSS v4, Prisma + Neon PostgreSQL (`ep-proud-darkness-bdzl764d`, synced with live **2026/27 Premier League** season data), Upstash Redis, Better Auth (`Google`, `Facebook`, `Email + Password`).
+- **Stack:** Next.js 15 App Router, React 19, Tailwind CSS v4, Prisma + Neon PostgreSQL (`ep-bold-heart-bhizv4j8`, Frankfurt `eu-central-1`, synced with live **2026/27 Premier League** season data + 90%+ egress-optimized diff-only sync & Redis-gated cron), Upstash Redis, Better Auth (`Google`, `Facebook`, `Email + Password`).
 - **Installed Design Skills:** `premier-football-ui`, `ui-ux-pro-max`, `ui-styling`, `logo-design`, `svg-logo-designer`, `design` (under `.agents/skills/`), plus always-on rule `.agents/rules/ui-craft-standards.md`.
 
 ---
@@ -15,7 +15,7 @@
 ## 2. Completed & Approved Work
 
 ### A. Infrastructure & Live 2026/27 FPL Sync
-- Migrated database to Neon (`ep-proud-darkness-bdzl764d`) in `.env`, ran all Prisma migrations, and synced 2026/27 PL teams, positions, gameweeks, players, and fixtures.
+- Migrated database to Neon Frankfurt (`ep-bold-heart-bhizv4j8`) in `.env`, ran all 10 Prisma migrations, synced 2026/27 PL teams, positions, gameweeks, players (`679`), fixtures (`380`), and `player_gameweek_stats` (`GW 1..14`), and eliminated Neon network egress leaks (`select: { id: true }` on all writes & `RawFplSnapshot`, diff-only `bootstrap`/`fixtures` sync, Redis-cached `detectWindow()` schedule for 1-min QStash live cron, `3600s` tag-invalidated read caches, and hourly/`2h` QStash schedules).
 - Fixed official FPL CDN portrait segment in `src/lib/player-image.ts` (`110` -> `110x140`, resolving prior HTTP `403` errors so high-res player cutouts load cleanly).
 
 ### B. Design System v2.0 (`Electric Pitch Broadcast`) & Typography

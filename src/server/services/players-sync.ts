@@ -7,14 +7,8 @@ import { syncMissingPlayerGameweekStats } from "@/server/sync/player-gw-stats";
 import { runInWaves } from "@/server/sync/waves";
 import { TAGS } from "./cache";
 
-const BG_PLAYERS_SYNC_TTL_SECONDS = 20 * 60;
+const BG_PLAYERS_SYNC_TTL_SECONDS = 60 * 60;
 const DIFF_WAVE_SIZE = 80;
-
-function rawIntField(raw: unknown, key: string): number {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return 0;
-  const val = (raw as Record<string, unknown>)[key];
-  return typeof val === "number" && Number.isFinite(val) ? Math.trunc(val) : 0;
-}
 
 /**
  * Fast, diff-only self-healing background sync for `/players` (`after()`).
@@ -59,7 +53,6 @@ export async function triggerPlayersBackgroundSync(): Promise<void> {
             totalPoints: true,
             eventPoints: true,
             minutes: true,
-            raw: true,
           },
         }),
       ]);
@@ -83,6 +76,7 @@ export async function triggerPlayersBackgroundSync(): Promise<void> {
             where: { id: row.id },
             create: row,
             update: row,
+            select: { id: true },
           });
         });
       }
@@ -91,10 +85,6 @@ export async function triggerPlayersBackgroundSync(): Promise<void> {
       const changedPlayers = bootRes.data.elements.filter((el) => {
         const cur = playerMap.get(el.id);
         if (!cur) return true;
-        const nextIn = rawIntField(el, "transfers_in_event");
-        const nextOut = rawIntField(el, "transfers_out_event");
-        const curIn = rawIntField(cur.raw, "transfers_in_event");
-        const curOut = rawIntField(cur.raw, "transfers_out_event");
 
         return (
           cur.totalPoints !== el.total_points ||
@@ -104,9 +94,7 @@ export async function triggerPlayersBackgroundSync(): Promise<void> {
           cur.costChangeEvent !== el.cost_change_event ||
           cur.status !== el.status ||
           cur.chanceOfPlaying !== el.chance_of_playing_next_round ||
-          (cur.news ?? "") !== (el.news ?? "").trim() ||
-          Math.abs(nextIn - curIn) >= 250 ||
-          Math.abs(nextOut - curOut) >= 250
+          (cur.news ?? "") !== (el.news ?? "").trim()
         );
       });
 
@@ -117,18 +105,19 @@ export async function triggerPlayersBackgroundSync(): Promise<void> {
             where: { id: row.id },
             create: row,
             update: row,
+            select: { id: true },
           });
         });
       }
 
-      const syncRun = await prisma.syncRun.create({
+      await prisma.syncRun.create({
         data: {
           job: "bootstrap",
           status: "SUCCESS",
           finishedAt: new Date(),
         },
+        select: { id: true },
       });
-      void syncRun;
 
       try {
         revalidateTag(TAGS.bootstrap);
@@ -169,6 +158,7 @@ export async function triggerPlayersBackgroundSync(): Promise<void> {
             where: { id: row.id },
             create: row,
             update: row,
+            select: { id: true },
           });
         });
       }
@@ -179,6 +169,7 @@ export async function triggerPlayersBackgroundSync(): Promise<void> {
           status: "SUCCESS",
           finishedAt: new Date(),
         },
+        select: { id: true },
       });
 
       try {

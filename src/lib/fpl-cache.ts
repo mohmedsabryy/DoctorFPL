@@ -24,6 +24,7 @@ export const CACHE_KEYS = {
   fixtures: (gameweekId: number) => `fixtures:gw:${gameweekId}`,
   liveEvent: (gameweekId: number) => `live:event:${gameweekId}`,
   liveBundle: (gameweekId: number) => `live:bundle:v1:${gameweekId}`,
+  liveWindowSchedule: () => "live:window:schedule:v1",
   liveRefreshLock: (gameweekId: number) => `lock:live:bundle:${gameweekId}`,
   dbFixtureSyncLock: (gameweekId: number) =>
     `lock:db:fixtures:${gameweekId}`,
@@ -80,6 +81,8 @@ export const CACHE_TTL_SECONDS = {
   popularTransfers: 6 * 60 * 60,
   /** Soft Redis retention for SWR live bundles (freshness window is 25s). */
   liveBundleSoft: 15 * 60,
+  /** Cached matchday kickoff schedule so 1-min QStash live checks make 0 DB queries outside match windows. */
+  liveWindowSchedule: 15 * 60,
   /** Finished gameweeks with confirmed bonus stay cached for 12 hours. */
   liveBundleHistorical: 12 * 60 * 60,
 } as const;

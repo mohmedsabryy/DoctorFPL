@@ -69,13 +69,17 @@ export async function runSyncJob(
   const release = await acquireLock(job);
   if (!release) return { job, status: "SKIPPED", reason: "already running" };
 
-  const run = await prisma.syncRun.create({ data: { job } });
+  const run = await prisma.syncRun.create({
+    data: { job },
+    select: { id: true },
+  });
 
   try {
     const counts = await work();
     await prisma.syncRun.update({
       where: { id: run.id },
       data: { status: "SUCCESS", finishedAt: new Date() },
+      select: { id: true },
     });
     return { job, status: "SUCCESS", counts };
   } catch (error) {
@@ -83,6 +87,7 @@ export async function runSyncJob(
     await prisma.syncRun.update({
       where: { id: run.id },
       data: { status: "FAILED", finishedAt: new Date(), error: message },
+      select: { id: true },
     });
     return { job, status: "FAILED", error: message };
   } finally {

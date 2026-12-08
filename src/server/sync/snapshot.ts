@@ -26,6 +26,7 @@ export async function writeSnapshot(
 ): Promise<void> {
   await prisma.rawFplSnapshot.create({
     data: { endpoint, payload: payload as Prisma.InputJsonValue },
+    select: { id: true },
   });
 
   await pruneSnapshots(

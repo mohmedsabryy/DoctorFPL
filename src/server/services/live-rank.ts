@@ -491,7 +491,7 @@ export async function queryAllLivePlayersMeta(): Promise<LivePlayerMeta[]> {
 const cachedAllLivePlayersMeta = cachedRead(
   queryAllLivePlayersMeta,
   ["live", "all-players-meta-v2"],
-  { revalidate: 300, tags: [TAGS.bootstrap] }
+  { revalidate: 3600, tags: [TAGS.bootstrap] }
 );
 
 async function loadAllLivePlayersMeta(): Promise<LivePlayerMeta[]> {
@@ -775,6 +775,7 @@ export async function buildAndPersistGwCohort(
             endpoint,
             payload: snapshot as unknown as Prisma.InputJsonValue,
           },
+          select: { id: true },
         }),
       ]);
     } catch (error) {

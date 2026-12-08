@@ -199,18 +199,18 @@ export async function queryGameweekFixtures(
 }
 
 export const listGameweeks = cachedRead(queryGameweeks, ["gameweeks-v2"], {
-  revalidate: 300,
+  revalidate: 3600,
   tags: [TAGS.bootstrap],
 });
 
 export const getGameweekContext = cachedRead(
   queryGameweekContext,
   ["gameweek-context-v2"],
-  { revalidate: 300, tags: [TAGS.bootstrap] }
+  { revalidate: 3600, tags: [TAGS.bootstrap] }
 );
 
 export const listGameweekFixtures = cachedRead(
   queryGameweekFixtures,
   ["gameweek-fixtures-v2"],
-  { revalidate: 60, tags: [TAGS.fixtures] }
+  { revalidate: 600, tags: [TAGS.fixtures] }
 );

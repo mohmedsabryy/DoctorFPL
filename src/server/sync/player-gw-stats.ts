@@ -54,7 +54,8 @@ function readExplainPtsSum(stats: ReadonlyArray<ExplainStatItem>): number {
 export async function syncMissingPlayerGameweekStats(
   maxGwsPerRun = 4
 ): Promise<number> {
-  const [allGws, existingGwGroups, players, fixtures] = await Promise.all([
+  // Lightweight check first: avoid loading 674 players + 380 fixtures when all finished GWs are already synced
+  const [allGws, existingGwGroups, unfinishedGwGroups] = await Promise.all([
     prisma.gameweek.findMany({
       orderBy: { id: "asc" },
       select: { id: true, finished: true, dataChecked: true },
@@ -63,27 +64,20 @@ export async function syncMissingPlayerGameweekStats(
       by: ["gameweekId"],
       _count: { _all: true },
     }),
-    prisma.player.findMany({
-      select: { id: true, teamId: true, nowCost: true },
-    }),
-    prisma.fixture.findMany({
-      select: {
-        id: true,
-        gameweekId: true,
-        homeTeamId: true,
-        awayTeamId: true,
-        finished: true,
-      },
+    prisma.fixture.groupBy({
+      by: ["gameweekId", "finished"],
+      where: { gameweekId: { not: null } },
+      _count: { _all: true },
     }),
   ]);
 
   const gwFixtureCounts = new Map<number, { total: number; finished: number }>();
-  for (const fx of fixtures) {
-    if (fx.gameweekId === null) continue;
-    const prev = gwFixtureCounts.get(fx.gameweekId) ?? { total: 0, finished: 0 };
-    gwFixtureCounts.set(fx.gameweekId, {
-      total: prev.total + 1,
-      finished: prev.finished + (fx.finished ? 1 : 0),
+  for (const grp of unfinishedGwGroups) {
+    if (grp.gameweekId === null) continue;
+    const prev = gwFixtureCounts.get(grp.gameweekId) ?? { total: 0, finished: 0 };
+    gwFixtureCounts.set(grp.gameweekId, {
+      total: prev.total + grp._count._all,
+      finished: prev.finished + (grp.finished ? grp._count._all : 0),
     });
   }
 
@@ -93,7 +87,7 @@ export async function syncMissingPlayerGameweekStats(
     return Boolean(fc && fc.total > 0 && fc.finished === fc.total);
   });
 
-  if (finishedGws.length === 0 || players.length === 0) return 0;
+  if (finishedGws.length === 0) return 0;
 
   const syncedCounts = new Map<number, number>(
     existingGwGroups.map((g) => [g.gameweekId, g._count._all])
@@ -105,6 +99,23 @@ export async function syncMissingPlayerGameweekStats(
     .slice(0, Math.max(1, maxGwsPerRun));
 
   if (missingGwIds.length === 0) return 0;
+
+  const [players, fixtures] = await Promise.all([
+    prisma.player.findMany({
+      select: { id: true, teamId: true, nowCost: true },
+    }),
+    prisma.fixture.findMany({
+      where: { gameweekId: { in: missingGwIds } },
+      select: {
+        id: true,
+        gameweekId: true,
+        homeTeamId: true,
+        awayTeamId: true,
+      },
+    }),
+  ]);
+
+  if (players.length === 0) return 0;
 
   const playerMap = new Map(players.map((p) => [p.id, p]));
   const validFixtureIds = new Set(fixtures.map((f) => f.id));

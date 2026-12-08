@@ -900,7 +900,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
 }
 
 export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v8"], {
-  revalidate: 300,
+  revalidate: 3600,
   tags: [TAGS.bootstrap, TAGS.fixtures],
 });
 
