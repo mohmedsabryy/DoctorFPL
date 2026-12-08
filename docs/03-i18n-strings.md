@@ -2262,8 +2262,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.captainSectionTitle` | Captain vs Tier Averages | مقارنة الكابتن مع المنافسين |
 | `live.capYou` | You | كابتنك |
 | `live.capNear` | Near You | حول ترتيبك |
-| `live.capTop10k` | Top 10k | أول 10 آلاف |
-| `live.capElite` | Elite 1k | أول ألف |
+| `live.capTop10k` | Top 10K | Top 10K |
+| `live.capElite` | Top 1K | Top 1K |
 | `live.capOverall` | Overall | العام |
 | `live.starTitle` | STAR | نجم فريقك |
 | `live.flopTitle` | FLOP | أقل أساسي |
@@ -2363,16 +2363,16 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.ptsSingleFormatted` | 1 pt | نقطة واحدة |
 | `live.ptsDualFormatted` | 2 pts | نقطتان |
 | `live.minsFormatted` | {mins} mins | {mins} دقيقة |
-| `live.tierName1k` | Top 1k | أول ألف |
-| `live.tierName10k` | Top 10k | أول 10 آلاف |
-| `live.tierName50k` | Top 50k | أول 50 ألف |
-| `live.tierName100k` | Top 100k | أول 100 ألف |
-| `live.tierName250k` | Top 250k | أول 250 ألف |
-| `live.tierName500k` | Top 500k | أول 500 ألف |
-| `live.tierName1m` | Top 1M | أول مليون |
-| `live.tierName2m` | Top 2M | أول 2 مليون |
-| `live.tierName3m` | Top 3M | أول 3 مليون |
-| `live.tierName5m` | Top 5M | أول 5 مليون |
+| `live.tierName1k` | 1K | 1K |
+| `live.tierName10k` | 10K | 10K |
+| `live.tierName50k` | 50K | 50K |
+| `live.tierName100k` | 100K | 100K |
+| `live.tierName250k` | 250K | 250K |
+| `live.tierName500k` | 500K | 500K |
+| `live.tierName1m` | 1M | 1M |
+| `live.tierName2m` | 2M | 2M |
+| `live.tierName3m` | 3M | 3M |
+| `live.tierName5m` | 5M | 5M |
 | `live.mainTabTeam` | My Team | تشكيلتي والملخص |
 | `live.mainTabMatches` | Matches | مباريات الجولة |
 | `live.mainTabLeagues` | Leagues | الدوريات |
@@ -2390,22 +2390,26 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.heroStatGwRank` | GW Rank | ترتيب الجولة |
 | `live.heroStatNearAvg` | Near-Rank Avg | متوسط شريحتك |
 | `live.heroStatBench` | Bench Points | نقاط الدكة |
-| `live.auditSectionTitle` | Gameweek Decisions Receipt | كشف حساب قراراتك في الجولة |
-| `live.auditTransfersTitle` | GW Transfers Net Impact | حصيلة صفقاتك في الجولة |
-| `live.auditTransfersRolled` | Free transfer rolled — no transfers made this Gameweek. | احتفظت بالتبديل المجاني للجولة القادمة بدون أي صفقات. |
-| `live.auditTransfersChipActive` | Chip active ({chip}) — unlimited free squad changes this week. | شيب مفعّلة ({chip}) — تبديلات مفتوحة مجاناً في هذه الجولة. |
+| `live.auditSectionTitle` | GW Decisions | قرارات الجولة |
+| `live.auditTransfersTitle` | GW Transfers | تبديلات الجولة |
+| `live.auditTransfersRolled` | Free transfer rolled to next Gameweek. | وفّرت تبديلك المجاني للجولة القادمة. |
+| `live.auditTransfersChipActive` | {chip} active — unlimited transfers this Gameweek. | شيب {chip} مفعّلة — تبديلات مفتوحة في هذه الجولة. |
 | `live.auditTransferInLabel` | IN | دخل |
 | `live.auditTransferOutLabel` | OUT | خرج |
-| `live.auditTransferHitLabel` | Transfer hit: -{cost} pts | خصم السالب: -{cost} |
-| `live.auditTransferNetGain` | Net gain: +{pts} pts | صافي المكسب: +{pts} |
-| `live.auditTransferNetLoss` | Net loss: {pts} pts | صافي الخسارة: {pts} |
-| `live.auditTransferNetEven` | Level: 0 pts net | تعادل تام (0) |
-| `live.auditCaptainTitle` | Captain & Bench Review | مراجعة شارة الكابتن والدكة |
-| `live.auditCaptainMissedBest` | Top starter in your XI was {name} ({raw} pts) — captaining them would have added +{extra} pts. | أعلى لاعب في تشكيلتك كان {name} ({raw}) — لو كابتنته لكسبت +{extra} إضافية. |
-| `live.auditCaptainNailedBest` | Spot-on armband! Your captain was the highest-scoring pick in your XI. | اختيار مثالي! كابتنك كان أعلى لاعب نقاطاً في تشكيلتك الأساسية. |
-| `live.auditBenchSummary` | Left {pts} pts on the bench | نقاط الدكة: {pts} |
-| `live.auditMilestonesHeading` | Next Rank Targets | أهداف الترتيب القادمة |
-| `live.auditMilestoneNeedPts` | {pts} pts away | باقي {pts} |
+| `live.auditTransferHitLabel` | Transfer hit: -{cost} | خصم السالب: -{cost} |
+| `live.auditTransferNetGain` | Net {pts} | صافي {pts} |
+| `live.auditTransferNetLoss` | Net {pts} | صافي {pts} |
+| `live.auditTransferNetEven` | Level (0) | متعادل (0) |
+| `live.transferVerdictWon` | Won | نجحت |
+| `live.transferVerdictLost` | Lost | فشلت |
+| `live.transferVerdictEven` | Even | متعادلة |
+| `live.auditCaptainTitle` | Captaincy | شارة الكابتن |
+| `live.auditCaptainRoleSub` | GW Captain | كابتن الجولة |
+| `live.auditCaptainMissedBest` | {name} topped your XI ({raw}) — captaining them would add {extra}. | {name} كان الأعلى في تشكيلتك ({raw}) — كابتنته كانت تضيف {extra}. |
+| `live.auditCaptainNailedBest` | Best captain in your XI — top scorer among your starters. | أصبت في اختيار الكابتن — أعلى نقاط في تشكيلتك الأساسية. |
+| `live.auditBenchSummary` | Bench: {pts} | الدكة: {pts} |
+| `live.auditMilestonesHeading` | Global Rank Targets | المراكز العالمية |
+| `live.auditMilestoneNeedPts` | {pts} away | باقي {pts} |
 | `live.auditNoStarYet` | No player in your XI has returned 4+ pts yet. | لم يحقق أي لاعب في تشكيلتك 4 نقاط أو أكثر حتى الآن. |
 | `live.auditNoKillerYet` | No rival hauler has damaged your rank yet. | لم يتألق أي لاعب ضد ترتيبك حتى الآن. |
 | `live.matchFilterAll` | All ({count}) | الكل ({count}) |
@@ -2492,29 +2496,32 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.whatIfAddDefcon` | +DEFCON (+2) | +دفاع (+2) |
 | `live.whatIfConcede2` | -2 Goals (-1) | -هدفان (-1) |
 | `live.whatIfFinishedNote` | All matches in GW {gw} are finished — test hypothetical what-if scenarios below. | مباريات الجولة {gw} انتهت — يمكنك تجربة سيناريوهات افتراضية هنا. |
-| `live.tierNameTop1` | World #1 | الأول عالمياً |
-| `live.tierName100` | Top 100 | أول 100 |
-| `live.tierName5k` | Top 5k | أول 5 آلاف |
-| `live.tierName25k` | Top 25k | أول 25 ألف |
+| `live.tierNameTop1` | #1 | #1 |
+| `live.tierName100` | 100 | 100 |
+| `live.tierName5k` | 5K | 5K |
+| `live.tierName25k` | 25K | 25K |
 | `live.unitThousandShort` | k | ألف |
 | `live.unitMillionShort` | M | مليون |
 | `live.ranksPerPointPill` | 1 net pt ≈ {ranks} places | كل نقطة صافية ≈ {ranks} مركز |
 | `live.ranksUpCompact` | +{ranks} places | صعود {ranks} مركز |
 | `live.ranksDownCompact` | -{ranks} places | تراجع {ranks} مركز |
-| `live.ladderTitle` | Global Rank Ladder | سلم المراكز العالمية |
-| `live.ladderSubtitle` | Exact live points needed for every world milestone | النقاط المطلوبة مباشرة للوصول لكل شريحة عالمية |
-| `live.ladderCompactTitle` | Live Rank Ladder | سلم الترتيب المباشر |
+| `live.ladderTitle` | Global Rank Targets | المراكز العالمية |
+| `live.ladderSubtitle` | Points gap to every global rank tier | كم نقطة تفصلك عن كل مركز عالمي |
+| `live.ladderCompactTitle` | Rank Targets | المراكز العالمية |
+| `live.ladderColTier` | Tier | المركز |
+| `live.ladderColGap` | Gap | الفارق |
+| `live.ladderColPoints` | Points | النقاط |
 | `live.ladderYouHere` | You are here | موقعك الآن |
-| `live.ladderAboveBy` | {pts} pts above | فوقك بـ {pts} |
-| `live.ladderAheadBy` | +{pts} pts ahead | تتقدم بـ +{pts} |
-| `live.ladderOnTarget` | Level with tier | على الحد تماماً |
-| `live.ladderShowAll` | Show all {count} rungs | عرض كل الدرجات ({count}) |
-| `live.ladderShowCompact` | Focus near my rank | التركيز حول ترتيبك |
-| `live.tabMyTransfers` | My Transfers | صفقاتي |
-| `live.tabPopularTransfers` | Popular GW Moves | أشهر صفقات الجولة |
-| `live.popularMoveYours` | Your move | صفقتك |
-| `live.popularTransfersEmpty` | Popular transfer pairs are warming up for this Gameweek. | جارٍ تجميع أشهر صفقات الجولة حالياً. |
-| `live.popularTransfersShare` | {pct}% of top managers | اختارها {pct}% من النخبة |
+| `live.ladderAboveBy` | {pts} away | باقي {pts} |
+| `live.ladderAheadBy` | +{pts} ahead | تتقدم بـ {pts} |
+| `live.ladderOnTarget` | On target | على الحد |
+| `live.ladderShowAll` | Show all {count} tiers | عرض كل المراكز ({count}) |
+| `live.ladderShowCompact` | Show fewer | عرض أقل |
+| `live.tabMyTransfers` | My Transfers | تبديلاتي |
+| `live.tabPopularTransfers` | Popular Moves | أشهر التبديلات |
+| `live.popularMoveYours` | Your move | تبديلك |
+| `live.popularTransfersEmpty` | Popular transfers are warming up for this Gameweek. | لا تتوفر بيانات أشهر التبديلات بعد. |
+| `live.popularTransfersShare` | {pct}% of Top 10K | {pct}% من النخبة |
 | `live.rootForHeading` | Root-For Rank Stakes | حاسبة التشجيع بالمراكز |
 | `live.rootForGoal` | {name} goal: +{ranks} | هدف {name}: +{ranks} |
 | `live.rootForCsKeep` | {club} clean sheet: +{ranks} | كلين شيت {club}: +{ranks} |
@@ -2611,4 +2618,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2510 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2517 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -1,23 +1,192 @@
 "use client";
 
 import { useState } from "react";
-import {
-  ArrowLeftRight,
-  Award,
-  Flame,
-  Target,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
 import type { Locale } from "@/i18n/config";
-import { format, getDictionary } from "@/i18n/dictionaries";
+import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
+import type { LivePlayerMeta } from "@/lib/live-scoring";
 import type { LiveManagerDashboardData } from "@/server/services/live-rank";
 import { cn } from "@/lib/utils";
 import {
   formatChipName,
   formatPointsText,
+  formatSignedPointsText,
   formatTierLabel,
+  pointUnitForCount,
 } from "./live-format";
+
+function TransferDuelRow({
+  playerOut,
+  outPoints,
+  playerIn,
+  inPoints,
+  pointsDiff,
+  sharePercent,
+  isYourMove,
+  copy,
+}: {
+  playerOut: LivePlayerMeta;
+  outPoints: number;
+  playerIn: LivePlayerMeta;
+  inPoints: number;
+  pointsDiff: number;
+  sharePercent?: number;
+  isYourMove?: boolean;
+  copy: Dictionary["live"];
+}) {
+  const isWon = pointsDiff > 0;
+  const isLost = pointsDiff < 0;
+  const verdictLabel = isWon
+    ? copy.transferVerdictWon
+    : isLost
+      ? copy.transferVerdictLost
+      : copy.transferVerdictEven;
+
+  return (
+    <div
+      className={cn(
+        "rounded-xl border px-3 py-2.5 transition-colors",
+        isYourMove
+          ? "border-pitch-strong/35 bg-pitch-soft/20"
+          : "border-slate-200/80 bg-white"
+      )}
+    >
+      {/* Top Verdict + Optional Top-10K Share + Signed Net Diff */}
+      <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span
+            className={cn(
+              "inline-flex items-center rounded-md px-2 py-0.5 text-[length:var(--text-live-micro)] font-extrabold whitespace-nowrap",
+              isWon
+                ? "live-arrow-up-light"
+                : isLost
+                  ? "live-arrow-down-light"
+                  : "bg-slate-100 text-slate-600"
+            )}
+          >
+            {verdictLabel}
+          </span>
+
+          {sharePercent !== undefined ? (
+            <span className="text-[length:var(--text-live-micro)] font-semibold text-slate-500 tabular-nums whitespace-nowrap">
+              {format(copy.popularTransfersShare, {
+                pct: sharePercent.toFixed(1),
+              })}
+            </span>
+          ) : null}
+
+          {isYourMove ? (
+            <span className="rounded-md bg-navy px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-pitch whitespace-nowrap">
+              {copy.popularMoveYours}
+            </span>
+          ) : null}
+        </div>
+
+        <span
+          dir="ltr"
+          className={cn(
+            "shrink-0 rounded-lg px-2 py-0.5 font-heading text-xs font-black tabular-nums",
+            isWon
+              ? "live-arrow-up-light"
+              : isLost
+                ? "live-arrow-down-light"
+                : "bg-slate-100 text-slate-500"
+          )}
+        >
+          {pointsDiff > 0 ? `+${pointsDiff}` : pointsDiff}
+        </span>
+      </div>
+
+      {/* Head-to-Head Transfer Duel: OUT -> IN with Player Portraits */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+        {/* OUT Player */}
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="live-trio-portrait-stage relative size-9 shrink-0 overflow-hidden rounded-xl opacity-80 sm:size-10">
+            <PlayerImage
+              code={playerOut.code}
+              alt={playerOut.webName}
+              size={110}
+              className="size-full object-contain object-top pt-0.5"
+            />
+            <TeamBadge
+              code={playerOut.teamCode}
+              shortName={playerOut.teamShort}
+              className="absolute end-0 bottom-0 size-3.5 rounded-full bg-white p-0.5 shadow-2xs"
+            />
+          </div>
+          <div className="min-w-0">
+            <span
+              dir="ltr"
+              className="block truncate text-[length:var(--text-live-sub)] font-bold text-slate-600"
+            >
+              {playerOut.webName}
+            </span>
+            <div className="mt-0.5 flex items-center gap-1 text-[length:var(--text-live-micro)] tabular-nums">
+              <span className="font-extrabold text-danger">
+                {copy.auditTransferOutLabel}
+              </span>
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span
+                dir="ltr"
+                className="font-heading font-extrabold text-slate-600"
+              >
+                {outPoints}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Directional Transfer Arrow (auto-flips in RTL) */}
+        <span
+          aria-hidden="true"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400"
+        >
+          <ArrowRight className="size-3.5 rtl:rotate-180" />
+        </span>
+
+        {/* IN Player */}
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="live-trio-portrait-stage relative size-9 shrink-0 overflow-hidden rounded-xl ring-1 ring-pitch-strong/25 sm:size-10">
+            <PlayerImage
+              code={playerIn.code}
+              alt={playerIn.webName}
+              size={110}
+              className="size-full object-contain object-top pt-0.5"
+            />
+            <TeamBadge
+              code={playerIn.teamCode}
+              shortName={playerIn.teamShort}
+              className="absolute end-0 bottom-0 size-3.5 rounded-full bg-white p-0.5 shadow-2xs"
+            />
+          </div>
+          <div className="min-w-0">
+            <span
+              dir="ltr"
+              className="block truncate text-[length:var(--text-live-sub)] font-extrabold text-navy"
+            >
+              {playerIn.webName}
+            </span>
+            <div className="mt-0.5 flex items-center gap-1 text-[length:var(--text-live-micro)] tabular-nums">
+              <span className="font-extrabold text-pitch-strong">
+                {copy.auditTransferInLabel}
+              </span>
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span dir="ltr" className="font-heading font-black text-navy">
+                {inPoints}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function LiveGwAudit({
   data,
@@ -45,10 +214,10 @@ export function LiveGwAudit({
   );
 
   const capBars = [
-    { label: copy.capYou, val: cap.yourCaptainPoints, barClass: "bg-pitch" },
+    { label: copy.capYou, val: cap.yourCaptainPoints, barClass: "bg-pitch-strong" },
     { label: copy.capNear, val: cap.nearRankAvg, barClass: "bg-sky" },
     { label: copy.capTop10k, val: cap.top10kAvg, barClass: "bg-navy" },
-    { label: copy.capElite, val: cap.eliteAvg, barClass: "bg-gold" },
+    { label: copy.capElite, val: cap.eliteAvg, barClass: "bg-gold-strong" },
   ];
 
   // Show up to 4 most relevant upcoming/reached rank milestones
@@ -62,235 +231,134 @@ export function LiveGwAudit({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between px-0.5">
-        <h2 className="text-[length:var(--text-live-sec-title)] font-extrabold text-navy sm:text-sm">
+      {/* Clean Section Header + Bench Points Pill */}
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <h2 className="text-[length:var(--text-live-sec-title)] font-extrabold tracking-tight text-navy sm:text-sm">
           {copy.auditSectionTitle}
         </h2>
-        <span className="text-[length:var(--text-live-micro)] font-semibold text-muted-foreground tabular-nums">
+        <span className="rounded-full border border-slate-200/90 bg-white px-2.5 py-0.5 text-[length:var(--text-live-micro)] font-bold text-slate-600 tabular-nums shadow-2xs">
           {format(copy.auditBenchSummary, {
             pts: formatPointsText(squad.benchPoints, copy),
           })}
         </span>
       </div>
 
-      {/* Row 1: GW Transfers Receipt + Popular GW Moves & Captain Review */}
+      {/* Row 1: GW Transfers Duel + Captaincy Card */}
       <div
         className={cn(
           "grid grid-cols-1 gap-3",
           layout === "stack" && "lg:grid-cols-2"
         )}
       >
-        {/* Card A: GW Transfers Net Impact + Popular GW Transfers */}
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[length:var(--text-live-micro)] font-extrabold">
+        {/* Card A: My Transfers & Popular GW Moves */}
+        <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+          <div className="flex flex-col gap-2.5 border-b border-slate-100 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-0.5 sm:inline-flex sm:shrink-0">
               <button
                 type="button"
                 onClick={() => setTransferTab("mine")}
                 className={cn(
-                  "inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 transition",
+                  "h-8 cursor-pointer rounded-lg px-3 text-[length:var(--text-live-sub)] font-extrabold whitespace-nowrap transition-colors",
                   transferTab === "mine"
-                    ? "bg-navy text-white shadow-2xs"
+                    ? "bg-navy text-pitch shadow-2xs"
                     : "text-slate-600 hover:text-navy"
                 )}
               >
-                <ArrowLeftRight aria-hidden="true" className="size-3" />
-                <span>{copy.tabMyTransfers}</span>
+                {copy.tabMyTransfers}
               </button>
               <button
                 type="button"
                 onClick={() => setTransferTab("popular")}
                 className={cn(
-                  "inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 transition",
+                  "h-8 cursor-pointer rounded-lg px-3 text-[length:var(--text-live-sub)] font-extrabold whitespace-nowrap transition-colors",
                   transferTab === "popular"
-                    ? "bg-navy text-white shadow-2xs"
+                    ? "bg-navy text-pitch shadow-2xs"
                     : "text-slate-600 hover:text-navy"
                 )}
               >
-                <Flame aria-hidden="true" className="size-3" />
-                <span>{copy.tabPopularTransfers}</span>
+                {copy.tabPopularTransfers}
               </button>
             </div>
 
             {transferTab === "mine" && transfersReceipt.mode === "made" ? (
               <span
                 className={cn(
-                  "rounded-full px-2 py-0.5 text-[length:var(--text-live-micro)] font-extrabold tabular-nums",
+                  "self-start rounded-lg px-2.5 py-1 text-[length:var(--text-live-micro)] font-extrabold tabular-nums whitespace-nowrap sm:self-auto",
                   transfersReceipt.netDiff > 0
                     ? "live-arrow-up-light"
                     : transfersReceipt.netDiff < 0
                       ? "live-arrow-down-light"
-                      : "bg-slate-100 text-slate-700"
+                      : "bg-slate-100 text-slate-600"
                 )}
               >
                 {transfersReceipt.netDiff > 0
                   ? format(copy.auditTransferNetGain, {
-                      pts: formatPointsText(transfersReceipt.netDiff, copy),
+                      pts: formatSignedPointsText(
+                        transfersReceipt.netDiff,
+                        copy
+                      ),
                     })
                   : transfersReceipt.netDiff < 0
                     ? format(copy.auditTransferNetLoss, {
-                        pts: formatPointsText(transfersReceipt.netDiff, copy),
+                        pts: formatSignedPointsText(
+                          transfersReceipt.netDiff,
+                          copy
+                        ),
                       })
                     : copy.auditTransferNetEven}
               </span>
             ) : null}
           </div>
 
-          <div className="p-3">
+          <div className="bg-slate-50/45 p-3">
             {transferTab === "popular" ? (
               popularTransfers.length === 0 ? (
-                <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-[length:var(--text-live-sub)] font-semibold text-slate-600">
+                <p className="rounded-xl border border-slate-100 bg-white px-3.5 py-3 text-center text-[length:var(--text-live-sub)] font-semibold text-slate-500">
                   {copy.popularTransfersEmpty}
                 </p>
               ) : (
                 <div className="space-y-2">
                   {popularTransfers.slice(0, 6).map((item) => (
-                    <div
+                    <TransferDuelRow
                       key={`${item.playerOut.id}-${item.playerIn.id}`}
-                      className={cn(
-                        "flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2",
-                        item.isYourMove
-                          ? "border-pitch-strong/35 bg-pitch-soft/35"
-                          : "border-slate-100 bg-slate-50/60"
-                      )}
-                    >
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-1.5 text-[length:var(--text-live-sub)]">
-                          <span className="rounded bg-pitch-soft px-1.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold text-pitch-strong">
-                            {copy.auditTransferInLabel}
-                          </span>
-                          <TeamBadge
-                            code={item.playerIn.teamCode}
-                            shortName={item.playerIn.teamShort}
-                            className="size-3.5 shrink-0"
-                          />
-                          <span dir="ltr" className="truncate font-extrabold text-navy">
-                            {item.playerIn.webName}
-                          </span>
-                          <span className="font-bold text-pitch-strong tabular-nums">
-                            ({item.inPoints})
-                          </span>
-                          {item.isYourMove ? (
-                            <span className="rounded-full bg-navy px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-pitch">
-                              {copy.popularMoveYours}
-                            </span>
-                          ) : null}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5 text-[length:var(--text-live-micro)] text-slate-500">
-                          <span className="rounded bg-danger/10 px-1.5 py-0.5 font-extrabold text-danger">
-                            {copy.auditTransferOutLabel}
-                          </span>
-                          <TeamBadge
-                            code={item.playerOut.teamCode}
-                            shortName={item.playerOut.teamShort}
-                            className="size-3 shrink-0"
-                          />
-                          <span dir="ltr" className="truncate font-semibold">
-                            {item.playerOut.webName}
-                          </span>
-                          <span className="tabular-nums">({item.outPoints})</span>
-                          <span>·</span>
-                          <span className="font-semibold text-slate-600 tabular-nums">
-                            {format(copy.popularTransfersShare, {
-                              pct: item.percent.toFixed(1),
-                            })}
-                          </span>
-                        </div>
-                      </div>
-
-                      <span
-                        dir="ltr"
-                        className={cn(
-                          "shrink-0 rounded-lg px-2 py-1 text-[length:var(--text-live-body)] font-black tabular-nums",
-                          item.pointsDiff > 0
-                            ? "live-arrow-up-light"
-                            : item.pointsDiff < 0
-                              ? "live-arrow-down-light"
-                              : "bg-slate-100 text-slate-600"
-                        )}
-                      >
-                        {item.pointsDiff > 0
-                          ? `+${item.pointsDiff}`
-                          : item.pointsDiff}
-                      </span>
-                    </div>
+                      playerOut={item.playerOut}
+                      outPoints={item.outPoints}
+                      playerIn={item.playerIn}
+                      inPoints={item.inPoints}
+                      pointsDiff={item.pointsDiff}
+                      sharePercent={item.percent}
+                      isYourMove={item.isYourMove}
+                      copy={copy}
+                    />
                   ))}
                 </div>
               )
             ) : transfersReceipt.mode === "chip" ? (
-              <p className="rounded-xl bg-sky-soft/70 px-3 py-2.5 text-[length:var(--text-live-sub)] font-semibold text-navy">
+              <p className="rounded-xl border border-sky/20 bg-sky-soft/45 px-3.5 py-3 text-[length:var(--text-live-sub)] font-semibold text-navy">
                 {format(copy.auditTransfersChipActive, {
                   chip: activeChipName ?? "",
                 })}
               </p>
             ) : transfersReceipt.mode === "rolled" ? (
-              <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-[length:var(--text-live-sub)] font-semibold text-slate-600">
+              <p className="rounded-xl border border-slate-200/80 bg-white px-3.5 py-3 text-center text-[length:var(--text-live-sub)] font-semibold text-slate-600">
                 {copy.auditTransfersRolled}
               </p>
             ) : (
               <div className="space-y-2">
                 {transfersReceipt.moves.map((move) => (
-                  <div
+                  <TransferDuelRow
                     key={`${move.playerOut.id}-${move.playerIn.id}`}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/60 px-2.5 py-2"
-                  >
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center gap-1.5 text-[length:var(--text-live-sub)]">
-                        <span className="rounded bg-pitch-soft px-1.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold text-pitch-strong">
-                          {copy.auditTransferInLabel}
-                        </span>
-                        <TeamBadge
-                          code={move.playerIn.teamCode}
-                          shortName={move.playerIn.teamShort}
-                          className="size-3.5 shrink-0"
-                        />
-                        <span dir="ltr" className="truncate font-extrabold text-navy">
-                          {move.playerIn.webName}
-                        </span>
-                        <span className="font-bold text-pitch-strong tabular-nums">
-                          ({formatPointsText(move.inPoints, copy)})
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 text-[length:var(--text-live-sub)] text-slate-500">
-                        <span className="rounded bg-danger/10 px-1.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold text-danger">
-                          {copy.auditTransferOutLabel}
-                        </span>
-                        <TeamBadge
-                          code={move.playerOut.teamCode}
-                          shortName={move.playerOut.teamShort}
-                          className="size-3.5 shrink-0"
-                        />
-                        <span dir="ltr" className="truncate font-semibold">
-                          {move.playerOut.webName}
-                        </span>
-                        <span className="tabular-nums">
-                          ({formatPointsText(move.outPoints, copy)})
-                        </span>
-                      </div>
-                    </div>
-
-                    <span
-                      dir="ltr"
-                      className={cn(
-                        "shrink-0 rounded-lg px-2 py-1 text-[length:var(--text-live-body)] font-black tabular-nums",
-                        move.pointsDiff > 0
-                          ? "live-arrow-up-light"
-                          : move.pointsDiff < 0
-                            ? "live-arrow-down-light"
-                            : "bg-slate-100 text-slate-600"
-                      )}
-                    >
-                      {move.pointsDiff > 0
-                        ? `+${move.pointsDiff}`
-                        : move.pointsDiff}
-                    </span>
-                  </div>
+                    playerOut={move.playerOut}
+                    outPoints={move.outPoints}
+                    playerIn={move.playerIn}
+                    inPoints={move.inPoints}
+                    pointsDiff={move.pointsDiff}
+                    copy={copy}
+                  />
                 ))}
 
                 {transfersReceipt.hitCost > 0 ? (
-                  <p className="text-end text-[length:var(--text-live-micro)] font-bold text-danger tabular-nums">
+                  <p className="rounded-lg bg-danger/5 px-3 py-1.5 text-end text-[length:var(--text-live-micro)] font-extrabold text-danger tabular-nums">
                     {format(copy.auditTransferHitLabel, {
                       cost: formatPointsText(transfersReceipt.hitCost, copy),
                     })}
@@ -301,84 +369,114 @@ export function LiveGwAudit({
           </div>
         </section>
 
-        {/* Card B: Captain Review & Tier Comparison */}
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-          <div className="flex items-center gap-1.5 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
-            <Award aria-hidden="true" className="size-3.5 text-pitch-strong" />
-            <h3 className="text-[length:var(--text-live-body)] font-extrabold text-navy">
+        {/* Card B: Captaincy Review (Official Armband C Emblem + Full Name + Tier Bars) */}
+        <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+          <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3">
+            <span
+              aria-hidden="true"
+              className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-gold bg-navy font-heading text-xs leading-none font-black text-gold shadow-2xs"
+            >
+              {copy.capShort}
+            </span>
+            <h3 className="text-[length:var(--text-live-sec-title)] font-extrabold tracking-tight text-navy sm:text-sm">
               {copy.auditCaptainTitle}
             </h3>
           </div>
 
-          <div className="space-y-2.5 p-3">
-            <div className="flex items-center gap-3">
-              <div className="flex w-16 shrink-0 flex-col items-center text-center">
-                <div className="relative flex size-11 items-end justify-center overflow-hidden rounded-xl bg-navy-deep">
+          <div className="space-y-3.5 p-4">
+            {/* Captain Identity Row (zero name truncation!) */}
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="live-trio-portrait-stage relative size-12 shrink-0 overflow-hidden rounded-xl">
                   {cap.yourCaptainCode ? (
                     <PlayerImage
                       code={cap.yourCaptainCode}
                       alt={cap.yourCaptainName ?? ""}
                       size={110}
-                      className="size-full object-contain object-bottom pt-0.5"
+                      className="size-full object-contain object-top pt-0.5"
                     />
                   ) : null}
                 </div>
-                <span
-                  dir="ltr"
-                  className="mt-1 max-w-full truncate text-[length:var(--text-live-sub)] font-extrabold text-navy"
-                >
-                  {cap.yourCaptainName ?? "–"}
-                </span>
-                <span className="text-[length:var(--text-live-micro)] font-bold text-pitch-strong tabular-nums">
-                  {formatPointsText(cap.yourCaptainPoints, copy)}
-                </span>
+                <div className="min-w-0">
+                  <span
+                    dir="ltr"
+                    className="block truncate font-heading text-base leading-tight font-extrabold text-navy"
+                  >
+                    {cap.yourCaptainName ?? "–"}
+                  </span>
+                  <span className="mt-0.5 block text-[length:var(--text-live-micro)] font-semibold text-slate-500">
+                    {copy.auditCaptainRoleSub}
+                  </span>
+                </div>
               </div>
 
-              <div className="min-w-0 flex-1 space-y-1.5">
-                {capBars.map((row) => {
-                  const widthPct = Math.max(
-                    8,
-                    Math.min(100, Math.round((row.val / maxCapVal) * 100))
-                  );
-                  return (
-                    <div
-                      key={row.label}
-                      className="grid grid-cols-12 items-center gap-1.5 text-[length:var(--text-live-micro)] tabular-nums"
-                    >
-                      <span className="col-span-4 truncate font-semibold text-slate-600">
-                        {row.label}
-                      </span>
-                      <div className="col-span-6 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                        <div
-                          className={cn("h-full rounded-full", row.barClass)}
-                          style={{ width: `${widthPct}%` }}
-                        />
-                      </div>
-                      <span
-                        dir="ltr"
-                        className="col-span-2 text-end font-extrabold text-navy"
-                      >
-                        {row.val}
-                      </span>
-                    </div>
-                  );
-                })}
+              <div className="shrink-0 text-end">
+                <span
+                  dir="ltr"
+                  className={cn(
+                    "block font-heading text-2xl leading-none font-black tabular-nums",
+                    cap.yourCaptainPoints >= cap.nearRankAvg
+                      ? "text-pitch-strong"
+                      : "text-navy"
+                  )}
+                >
+                  {cap.yourCaptainPoints}
+                </span>
+                <span className="mt-0.5 block text-[length:var(--text-live-micro)] font-bold text-slate-400">
+                  {pointUnitForCount(cap.yourCaptainPoints, copy)}
+                </span>
               </div>
             </div>
 
+            {/* Clean Tier Comparison Bars */}
+            <div className="space-y-2">
+              {capBars.map((row) => {
+                const widthPct = Math.max(
+                  6,
+                  Math.min(100, Math.round((row.val / maxCapVal) * 100))
+                );
+                return (
+                  <div
+                    key={row.label}
+                    className="grid grid-cols-12 items-center gap-2 text-[length:var(--text-live-micro)] tabular-nums"
+                  >
+                    <span className="col-span-4 truncate font-bold text-slate-600">
+                      {row.label}
+                    </span>
+                    <div className="col-span-6 h-2 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className={cn("h-full rounded-full", row.barClass)}
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
+                    <span
+                      dir="ltr"
+                      className="col-span-2 text-end font-heading text-xs font-extrabold text-navy"
+                    >
+                      {row.val}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Clean Accent-Bordered Verdict Strip */}
             {cap.bestSquadAlternative ? (
-              <p className="rounded-xl bg-gold-soft/55 px-2.5 py-2 text-[length:var(--text-live-sub)] font-semibold text-navy">
+              <p className="rounded-xl border border-slate-200/80 border-s-4 border-s-gold-strong bg-slate-50/75 px-3 py-2 text-[length:var(--text-live-sub)] font-semibold text-navy">
                 {format(copy.auditCaptainMissedBest, {
                   name: cap.bestSquadAlternative.player.webName,
-                  raw: formatPointsText(cap.bestSquadAlternative.rawPoints, copy),
-                  extra: formatPointsText(
+                  raw: formatPointsText(
+                    cap.bestSquadAlternative.rawPoints,
+                    copy
+                  ),
+                  extra: formatSignedPointsText(
                     cap.bestSquadAlternative.missedExtraPoints,
                     copy
                   ),
                 })}
               </p>
             ) : cap.yourCaptainPoints > 0 ? (
-              <p className="rounded-xl bg-pitch-soft/75 px-2.5 py-2 text-[length:var(--text-live-sub)] font-bold text-pitch-strong">
+              <p className="rounded-xl border border-slate-200/80 border-s-4 border-s-pitch-strong bg-slate-50/75 px-3 py-2 text-[length:var(--text-live-sub)] font-bold text-navy">
                 {copy.auditCaptainNailedBest}
               </p>
             ) : null}
@@ -388,24 +486,24 @@ export function LiveGwAudit({
 
       {/* Optional Compact Milestones (hidden when full LiveRankLadderCard is rendered) */}
       {!hideMiniMilestones && relevantMilestones.length > 0 ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs">
-          <div className="mb-2 flex items-center gap-1.5">
-            <Target aria-hidden="true" className="size-3.5 text-navy" />
-            <h3 className="text-[length:var(--text-live-body)] font-extrabold text-navy">
-              {copy.auditMilestonesHeading}
-            </h3>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5">
+        <section className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+          <h3 className="mb-2.5 text-[length:var(--text-live-body)] font-extrabold text-navy">
+            {copy.auditMilestonesHeading}
+          </h3>
+          <div className="grid grid-cols-2 gap-2">
             {relevantMilestones.map((m) => (
               <div
                 key={m.key}
                 className="flex items-center justify-between gap-1.5 rounded-xl border border-slate-100 bg-slate-50/75 px-2.5 py-2 tabular-nums"
               >
                 <div className="min-w-0">
-                  <span className="block truncate text-[length:var(--text-live-sub)] font-extrabold text-navy">
+                  <span
+                    dir="ltr"
+                    className="block truncate font-heading text-sm font-black text-navy"
+                  >
                     {formatTierLabel(m.key, copy)}
                   </span>
-                  <span className="block text-[length:var(--text-live-micro)] text-muted-foreground">
+                  <span className="block text-[length:var(--text-live-micro)] font-semibold text-slate-500">
                     {formatPointsText(m.requiredScore, copy)}
                   </span>
                 </div>
