@@ -245,41 +245,72 @@ function MiniTransferList({
       </div>
       <div className="p-2.5">
         {receipt.mode === "rolled" ? (
-          <p className="text-[length:var(--text-live-sub)] text-muted-foreground">
+          <p className="text-[length:var(--text-live-sub)] text-slate-500">
             {copy.auditTransfersRolled}
           </p>
         ) : receipt.mode === "chip" ? (
-          <p className="text-[length:var(--text-live-sub)] text-sky-strong">
-            {format(copy.auditTransfersChipActive, { chip: "" }).replace("()", "")}
+          <p className="text-[length:var(--text-live-sub)] font-semibold text-sky-strong">
+            {copy.rivalTransfersChipNote}
           </p>
         ) : (
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {receipt.moves.map((m) => (
               <div
                 key={`${m.playerOut.id}-${m.playerIn.id}`}
-                className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-[length:var(--text-live-micro)]"
+                className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-2.5 py-2 text-[length:var(--text-live-micro)]"
               >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-1 font-bold text-navy">
-                    <span className="text-pitch-strong">{copy.auditTransferInLabel}:</span>
-                    <span dir="ltr" className="truncate">{m.playerIn.webName}</span>
-                    <span className="text-pitch-strong tabular-nums">({m.inPoints})</span>
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-bold text-navy">
+                    <div className="live-trio-portrait-stage relative flex size-6 shrink-0 items-end justify-center overflow-hidden rounded-full">
+                      <PlayerImage
+                        code={m.playerIn.code}
+                        alt={m.playerIn.webName}
+                        size={110}
+                        className="size-full object-cover object-top"
+                      />
+                    </div>
+                    <span className="rounded bg-pitch-soft px-1 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-pitch-strong">
+                      {copy.auditTransferInLabel}
+                    </span>
+                    <span dir="ltr" className="truncate font-extrabold">
+                      {m.playerIn.webName}
+                    </span>
+                    <span
+                      dir="ltr"
+                      className="font-heading font-black text-pitch-strong tabular-nums"
+                    >
+                      ({m.inPoints})
+                    </span>
                   </div>
-                  <div className="flex items-center gap-1 text-slate-500">
-                    <span className="text-danger">{copy.auditTransferOutLabel}:</span>
-                    <span dir="ltr" className="truncate">{m.playerOut.webName}</span>
-                    <span className="tabular-nums">({m.outPoints})</span>
+                  <div className="flex items-center gap-1.5 text-slate-500">
+                    <div className="live-trio-portrait-stage relative flex size-6 shrink-0 items-end justify-center overflow-hidden rounded-full opacity-75">
+                      <PlayerImage
+                        code={m.playerOut.code}
+                        alt={m.playerOut.webName}
+                        size={110}
+                        className="size-full object-cover object-top"
+                      />
+                    </div>
+                    <span className="rounded bg-danger/10 px-1 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-danger">
+                      {copy.auditTransferOutLabel}
+                    </span>
+                    <span dir="ltr" className="truncate font-semibold">
+                      {m.playerOut.webName}
+                    </span>
+                    <span dir="ltr" className="font-heading font-bold tabular-nums">
+                      ({m.outPoints})
+                    </span>
                   </div>
                 </div>
                 <span
                   dir="ltr"
                   className={cn(
-                    "shrink-0 font-black tabular-nums",
+                    "shrink-0 rounded-lg px-2 py-0.5 font-heading text-xs font-black tabular-nums",
                     m.pointsDiff > 0
-                      ? "text-pitch-strong"
+                      ? "live-arrow-up-light"
                       : m.pointsDiff < 0
-                        ? "text-danger"
-                        : "text-slate-500"
+                        ? "live-arrow-down-light"
+                        : "bg-slate-200/70 text-slate-600"
                   )}
                 >
                   {m.pointsDiff > 0 ? `+${m.pointsDiff}` : m.pointsDiff}
@@ -542,7 +573,7 @@ export function RivalDuelPanel({
           <div className="flex flex-col items-center text-center">
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 text-[length:var(--text-live-micro)] font-extrabold",
+                "rounded-full px-2.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold",
                 activeDiff > 0
                   ? "live-arrow-up"
                   : activeDiff < 0
@@ -551,10 +582,12 @@ export function RivalDuelPanel({
               )}
             >
               {activeDiff > 0
-                ? format(copy.rivalYouLeadBy, { pts: activeDiff })
+                ? format(copy.rivalYouLeadBy, {
+                    pts: formatPointsText(activeDiff, copy),
+                  })
                 : activeDiff < 0
                   ? format(copy.rivalYouTrailBy, {
-                      pts: Math.abs(activeDiff),
+                      pts: formatPointsText(Math.abs(activeDiff), copy),
                     })
                   : copy.rivalLevelPoints}
             </span>

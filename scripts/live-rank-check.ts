@@ -468,12 +468,15 @@ async function main(): Promise<void> {
       viewerManagerId: 696395,
     });
     check(
-      "live Mini-League standings and league insights (topCaptains) resolve cleanly",
+      "live Mini-League standings and competitor-beating insights (avg, awards, chips, league EO) resolve cleanly",
       ml.ok &&
         ml.data.standings.length > 0 &&
-        ml.data.insights.topCaptains.length > 0,
+        ml.data.insights.topCaptains.length > 0 &&
+        ml.data.insights.leagueAvgGwPoints > 0 &&
+        ml.data.insights.gwAwards.gwKing !== null &&
+        ml.data.insights.leagueOwnership.length > 0,
       ml.ok
-        ? `${ml.data.league.name}: ${ml.data.standings.length} rows, topCap ${ml.data.insights.topCaptains[0]?.player.webName ?? "-"}`
+        ? `${ml.data.league.name}: ${ml.data.standings.length} rows, avg=${ml.data.insights.leagueAvgGwPoints}, gwKing=${ml.data.insights.gwAwards.gwKing?.teamName}(${ml.data.insights.gwAwards.gwKing?.gwPoints}), benchPain=${ml.data.insights.gwAwards.benchPain ? `${ml.data.insights.gwAwards.benchPain.teamName}(${ml.data.insights.gwAwards.benchPain.benchPoints})` : "none"}, chips=${ml.data.insights.activeChipUsers.length}, leagueOwnRows=${ml.data.insights.leagueOwnership.length}, topThreat=${ml.data.insights.biggestLeagueThreat?.player.webName ?? "none"}`
         : ml.reason
     );
   }

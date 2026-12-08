@@ -2123,7 +2123,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.kpiBenchPoints` | Bench: {pts} pts | الدكة: {pts} نقطة |
 | `live.chipWildcard` | Wildcard | وايلد كارد |
 | `live.chipFreeHit` | Free Hit | فري هيت |
-| `live.chipBenchBoost` | Bench Boost | بينش بوست |
+| `live.chipBenchBoost` | Bench Boost | بنش بوست |
 | `live.chipTripleCaptain` | Triple Captain | تريبل كابتن |
 | `live.tabTeam` | My Live Team | تشكيلتي والملخص |
 | `live.tabEo` | EO & Threats | الملكية والمحاكي |
@@ -2179,12 +2179,12 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.leaguesPrivateGroup` | Private Leagues | الدوريات الخاصة |
 | `live.leaguesGlobalGroup` | Global & Club Leagues | الدوريات العامة والأندية |
 | `live.leaguesEmpty` | No Classic Mini-Leagues found for this manager. | لا توجد دوريات كلاسيكية مسجّلة لهذا الفريق. |
-| `live.leaguesCustomPlaceholder` | Or enter League ID… | أو أدخل رقم دوري… |
+| `live.leaguesCustomPlaceholder` | Enter League ID… | أدخل رقم دوري… |
 | `live.leaguesCustomAria` | Enter Classic League ID | أدخل رقم الدوري الكلاسيكي |
-| `live.leaguesLoadBtn` | Open | عرض |
-| `live.leaguesTapHint` | Tap any manager row to inspect their live pitch & differentials vs you | اضغط «مواجهة» بجانب أي منافس لمقارنة الأوراق والصفقات والشيبس |
-| `live.colRank` | Rank | المركز |
-| `live.colManager` | Team & Manager | الفريق والمدرب |
+| `live.leaguesLoadBtn` | Open | فتح |
+| `live.leaguesTapHint` | Tap any rival to compare differentials, transfers, chips & pitch | اضغط على أي فريق للمقارنة المباشرة ورؤية الأوراق الفارقة وتشكيلته |
+| `live.colRank` | # | # |
+| `live.colManager` | Team | الفريق |
 | `live.colCaptain` | Captain | الكابتن |
 | `live.colPlayed` | Played | لعب |
 | `live.colGwNet` | GW | الجولة |
@@ -2196,18 +2196,18 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.prevPage` | Previous | السابق |
 | `live.nextPage` | Next | التالي |
 | `live.pageIndicator` | Page {page} | صفحة {page} |
-| `live.rivalModalTitle` | You vs {rival} | مواجهة مباشرة: أنت ضد {rival} |
-| `live.rivalTabDiffs` | Differentials | الأوراق الحاسمة |
-| `live.rivalTabPitch` | {rival}'s Pitch | ملعب {rival} |
-| `live.rivalYourTotal` | Your Live Total | إجمالي نقاطك |
-| `live.rivalTheirTotal` | Rival Live Total | إجمالي المنافس |
-| `live.rivalYouLeadBy` | You lead by +{pts} pts | متقدم بـ +{pts} نقطة |
-| `live.rivalYouTrailBy` | Trailing by {pts} pts | متأخر بـ {pts} نقطة |
-| `live.rivalLevelPoints` | Tied on live points | تعادل تام في النقاط |
-| `live.rivalYourDiffsHeading` | Your Differentials ({count}) | أوراق تفوقك ({count}) |
-| `live.rivalTheirDiffsHeading` | Rival's Differentials ({count}) | أوراق تفوق المنافس ({count}) |
-| `live.rivalSharedCount` | {count} shared active picks cancel out | {count} لاعبين مشتركين بنفس المضاعف تتعادل نقاطهم تلقائياً |
-| `live.rivalNoDiffs` | Identical active multipliers! | تطابق كامل في التشكيلة والكابتن! |
+| `live.rivalModalTitle` | You vs {rival} | أنت ضد {rival} |
+| `live.rivalTabDiffs` | Differentials | الأوراق الفارقة |
+| `live.rivalTabPitch` | {rival}'s Pitch | تشكيلة {rival} |
+| `live.rivalYourTotal` | Your Total | إجماليك |
+| `live.rivalTheirTotal` | Rival Total | إجمالي المنافس |
+| `live.rivalYouLeadBy` | Ahead by {pts} | متقدم بـ {pts} |
+| `live.rivalYouTrailBy` | Behind by {pts} | متأخر بـ {pts} |
+| `live.rivalLevelPoints` | All square | تعادل تام |
+| `live.rivalYourDiffsHeading` | Your Edge ({count}) | أوراقك ({count}) |
+| `live.rivalTheirDiffsHeading` | Rival's Edge ({count}) | أوراق المنافس ({count}) |
+| `live.rivalSharedCount` | {count} shared starters cancel out | {count} لاعبين مشتركين تتعادل نقاطهم |
+| `live.rivalNoDiffs` | Identical active picks! | تطابق كامل في التشكيلة والكابتن! |
 | `live.rivalMultVs` | {you}× vs {them}× | {you}× مقابل {them}× |
 | `live.shareDialogTitle` | Share Live Rank Card | مشاركة بطاقة الترتيب المباشر |
 | `live.shareDialogDesc` | High-resolution 1080×1350 broadcast card ready for social media. | بطاقة بث عالية الدقة (1080×1350) جاهزة للنشر على فيسبوك وواتساب. |
@@ -2350,8 +2350,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.spotlightTopGain` | Biggest Gain | نجم فريقك |
 | `live.spotlightLowestStarter` | Lowest Starter | أقل أساسي |
 | `live.spotlightBiggestHurt` | Biggest Setback | أخطر لاعب ضدك |
-| `live.leagueDropdownLabel` | Select Mini-League | اختر الدوري المصغّر |
-| `live.leagueSearchPlaceholder` | Filter your leagues… | ابحث في دورياتك… |
+| `live.leagueDropdownLabel` | Your Leagues | دورياتك |
+| `live.leagueSearchPlaceholder` | Search leagues… | ابحث عن دوري… |
 | `live.leagueMembersCount` | {count} teams | {count} فريق |
 | `live.leagueRankBadge` | Rank #{rank} | المركز #{rank} |
 | `live.unitPointSingle` | pt | نقطة |
@@ -2467,38 +2467,77 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.matchTakeawayTopBoost` | Top boost: {name} | الأكثر رفعاً لك: {name} |
 | `live.matchTakeawayTopThreat` | Biggest hit: {name} | أكثر من أضرّك: {name} |
 | `live.matchDetailsLink` | Match details | تفاصيل المباراة |
-| `live.leaguePulseChaseTitle` | Rank Chase | مطاردة المراكز |
-| `live.leaguePulseLeaderYou` | You are #1 in this league! | أنت متصدر الدوري حالياً! |
-| `live.leaguePulseGapAbove` | {pts} pts behind #{rank} ({name}) | يفصلك {pts} عن المركز #{rank} ({name}) |
-| `live.leaguePulseGapLeader` | {pts} pts off #1 ({name}) | يفصلك {pts} عن المتصدر ({name}) |
-| `live.leaguePulseDuelCta` | Duel | مواجهة |
+| `live.leagueAvgLabel` | League Avg | متوسط الدوري |
+| `live.leagueStandingsTitle` | Live Standings | جدول الترتيب |
+| `live.leagueSortOverall` | Overall | الإجمالي |
+| `live.leagueSortGw` | This GW | الجولة |
+| `live.leagueChaseYouLead` | You lead this league! | أنت متصدر الدوري! |
+| `live.leagueChaseLeadBy` | {pts} ahead of {name} | متقدم بـ {pts} عن {name} |
+| `live.leagueChaseNextTarget` | Next target: | هدفك التالي: |
+| `live.leagueChaseBehindBy` | {pts} behind | باقي {pts} |
+| `live.leagueChaseOffTop` | {pts} off #1 | عن الصدارة: {pts} |
+| `live.leagueChaseWatchSecond` | Watch #2 | راقب الوصيف |
+| `live.leagueChaseLiveChance` | {pct}% overtake chance | فرصة تجاوزه: {pct}% |
+| `live.leaguePulseChaseTitle` | Rank Chase | الهدف القادم |
+| `live.leaguePulseLeaderYou` | You are #1 in this league! | أنت متصدر الدوري الآن! |
+| `live.leaguePulseGapAbove` | {pts} behind #{rank} ({name}) | يفصلك {pts} عن المركز #{rank} ({name}) |
+| `live.leaguePulseGapLeader` | {pts} off #1 ({name}) | يفصلك {pts} عن المتصدر ({name}) |
+| `live.leaguePulseDuelCta` | Compare | قارن |
 | `live.leaguePulseCaptainsTitle` | League Captains | كباتن الدوري |
-| `live.leaguePulseRadarTitle` | League Radar | رادار الدوري |
-| `live.leaguePulseNoChips` | No chips active this GW | لا توجد شيبس مفعّلة في الدوري هذه الجولة |
-| `live.leaguePulseYourDiff` | Your Differential: {name} ({pct}% owned in league) | ورقتك الخاصة: {name} (يملكه {pct}% فقط في الدوري) |
+| `live.leaguePulseRadarTitle` | League Insights | تحليل الدوري |
+| `live.leagueChipsTitle` | Chips Played This GW | الشيبس المفعّلة هذه الجولة |
+| `live.leaguePulseNoChips` | No chips played this Gameweek | لم يفعّل أحد شيباً هذه الجولة |
+| `live.leaguePulseYourDiff` | Your Secret Weapon: {name} ({pct}% in league) | سلاحك السري: {name} ({pct}% في الدوري) |
+| `live.leagueIntelTitle` | League Insights | تحليل الدوري |
+| `live.leagueTabPulse` | League Pulse | نبض الدوري |
+| `live.leagueTabOwnership` | League Ownership | ملكية الدوري |
+| `live.leagueAwardGwKing` | GW Top Scorer | نجم الجولة |
+| `live.leagueAwardClimber` | Biggest Climber | أكبر قفزة |
+| `live.leagueAwardClimberSub` | +{delta} places | صعد {delta} |
+| `live.leagueAwardBenchPain` | Bench Pain | أقوى دكة مهدرة |
+| `live.leagueAwardBenchSub` | {pts} on bench | {pts} على الدكة |
+| `live.leagueAwardBestCap` | Best Captain | أفضل كابتن |
+| `live.leagueAwardSecretWeapon` | Your Secret Weapon | سلاحك السري |
+| `live.leagueAwardOnlyYou` | Only you own him | تملكه وحدك في الدوري |
+| `live.leagueAwardOwnedInLeague` | {pct}% in league | {pct}% في الدوري |
+| `live.leagueAwardTopThreat` | League Threat | أكبر خطر في الدوري |
+| `live.leagueOwnSubtitle` | Ownership & captaincy inside this mini-league only | نسب الملكية والكابتنة داخل هذا الدوري فقط |
+| `live.leagueOwnFilterAll` | All | الكل |
+| `live.leagueOwnFilterThreats` | Threats ({count}) | تهديدات ({count}) |
+| `live.leagueOwnFilterMine` | Yours ({count}) | تملكهم ({count}) |
+| `live.leagueOwnColPlayer` | Player | اللاعب |
+| `live.leagueOwnColLeagueEo` | In League | في الدوري |
+| `live.leagueOwnColPts` | Pts | النقاط |
+| `live.leagueOwnBadgeUnique` | Only You | وحدك |
+| `live.leagueOwnBadgeOwned` | Owned | تملكه |
+| `live.leagueOwnBadgeCap` | Captain | كابتنك |
+| `live.leagueOwnBadgeThreat` | Threat | خطر |
+| `live.leagueOwnEmptyFilter` | No players in this filter. | لا يوجد لاعبون في هذا التصنيف. |
 | `live.leagueColPlayedShort` | Played | لعب |
 | `live.leagueRemainingBadge` | {count} left | متبقي {count} |
 | `live.leagueDoneBadge` | Done | اكتمل |
-| `live.leagueDuelBtn` | Duel | مواجهة |
-| `live.rivalModeLeague` | League Race | سباق الدوري الإجمالي |
-| `live.rivalModeGw` | This GW Only | نقاط الجولة فقط |
-| `live.rivalComebackTitle` | xPts Finish Projection | توقع حسم المواجهة (xPts) |
-| `live.rivalComebackSettledWin` | Settled: You finished ahead by +{pts} pts | حُسمت المواجهة: تفوقت بـ +{pts} |
-| `live.rivalComebackSettledLoss` | Settled: Rival finished ahead by {pts} pts | حُسمت المواجهة: تفوق المنافس بـ {pts} |
-| `live.rivalComebackSettledTie` | Settled: Level on points | حُسمت المواجهة بالتعادل التام |
-| `live.rivalComebackLiveChance` | Your finish-ahead chance: {pct}% | فرصة تفوقك في النهاية: {pct}% |
-| `live.rivalComebackRemLine` | Remaining differential slots: You {you} vs Rival {them} | الأوراق المتبقية: لك {you} مقابل {them} للمنافس |
-| `live.rivalRoomDiffs` | Key Differentials | الأوراق الحاسمة |
-| `live.rivalRoomSpy` | Transfers & Chips | الصفقات والشيبس |
-| `live.rivalRoomPitch` | Rival Pitch | ملعب المنافس |
-| `live.rivalReasonUniqueYours` | Only in your XI | تنفرد به وحدك |
-| `live.rivalReasonUniqueRival` | Only in rival's XI | ينفرد به المنافس |
-| `live.rivalReasonCapYours` | Your Captain edge ({you}× vs {them}×) | تتفوق بالكابتنة ({you}× مقابل {them}×) |
-| `live.rivalReasonCapRival` | Rival Captain edge ({them}× vs {you}×) | يتفوق بالكابتنة ({them}× مقابل {you}×) |
-| `live.rivalSpyLoading` | Loading rival transfers & chips… | جارٍ تحميل صفقات وشيبس المنافس… |
-| `live.rivalSpyYourTransfers` | Your GW Transfers | صفقاتك في الجولة |
-| `live.rivalSpyTheirTransfers` | Rival GW Transfers | صفقات المنافس في الجولة |
-| `live.rivalSpyChipsTitle` | Season Chips (Half {half}) | الشيبس المتبقية والمستهلكة (النصف {half}) |
+| `live.leagueDuelBtn` | Compare | قارن |
+| `live.leagueDuelAria` | Compare against {name} | مقارنة مع {name} |
+| `live.rivalModeLeague` | Overall Race | سباق الدوري |
+| `live.rivalModeGw` | This GW | هذه الجولة |
+| `live.rivalComebackTitle` | xPts Finish Projection | توقع الحسم (xPts) |
+| `live.rivalComebackSettledWin` | Finished ahead by {pts} | تفوقت بفارق {pts} |
+| `live.rivalComebackSettledLoss` | Finished behind by {pts} | تفوق المنافس بفارق {pts} |
+| `live.rivalComebackSettledTie` | Finished level on points | انتهت بالتعادل التام |
+| `live.rivalComebackLiveChance` | Your win chance: {pct}% | فرصة تفوقك: {pct}% |
+| `live.rivalComebackRemLine` | Left: You {you} · Rival {them} | متبقي: لك {you} · للمنافس {them} |
+| `live.rivalRoomDiffs` | Differentials | الأوراق الفارقة |
+| `live.rivalRoomSpy` | Transfers & Chips | التبديلات والشيبس |
+| `live.rivalRoomPitch` | Rival Pitch | تشكيلة المنافس |
+| `live.rivalReasonUniqueYours` | Only in your team | في فريقك فقط |
+| `live.rivalReasonUniqueRival` | Only in rival's team | في فريق المنافس فقط |
+| `live.rivalReasonCapYours` | Your captain edge ({you}× vs {them}×) | كابتنتك ({you}× مقابل {them}×) |
+| `live.rivalReasonCapRival` | Rival captain edge ({them}× vs {you}×) | كابتنة المنافس ({them}× مقابل {you}×) |
+| `live.rivalTransfersChipNote` | Unlimited free transfers via active chip. | تبديلات مفتوحة مجاناً عبر الشيب المفعّلة. |
+| `live.rivalSpyLoading` | Loading rival transfers & chips… | جارٍ تحميل التبديلات والشيبس… |
+| `live.rivalSpyYourTransfers` | Your Transfers | تبديلاتك |
+| `live.rivalSpyTheirTransfers` | Rival's Transfers | تبديلات المنافس |
+| `live.rivalSpyChipsTitle` | Season Chips (Half {half}) | الشيبس المتاحة والمستخدمة (النصف {half}) |
 | `live.rivalSpyChipsAvailable` | Available | متاحة |
 | `live.rivalSpyChipsUsed` | Used | مستخدمة |
 | `live.rivalSpyChipsNoneLeft` | All chips used | استهلك كل الشيبس |
@@ -2597,8 +2636,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.csEmptyState` | No major clean sheet swings this gameweek. | لا يوجد تأثير مؤثر للكلين شيت في هذه الجولة. |
 | `live.whatIfQuickAltCap` | If you captained {name} (+{pts} pts) | لو كابتنت {name} (+{pts} نقطة) |
 | `live.whatIfQuickBenchSwap` | If {bench} started over {out} (+{pts} pts) | لو شارك {bench} بدل {out} (+{pts} نقطة) |
-| `live.duelDockEmptyTitle` | Select any rival to launch 1v1 Duel | اختر أي منافس لبدء المواجهة المباشرة |
-| `live.duelDockEmptySubtitle` | Tap any manager from the standings table to compare differentials, transfers, chips, and pitch. | اضغط على أي فريق في الجدول لفحص أوراق الفرق والصفقات والشيبس وتشكيلته على الملعب. |
+| `live.duelDockEmptyTitle` | Pick a rival to compare | اختر أي منافس للمقارنة |
+| `live.duelDockEmptySubtitle` | Tap any row in the standings table to see differentials, transfers, chips, and pitch. | اضغط على أي فريق في الجدول لمعرفة الأوراق الفارقة والتبديلات والشيبس وتشكيلته. |
 | `live.pitchEoToggleLabel` | Ownership & Rank Impact | الملكية الفعلية وأثر الترتيب |
 | `live.pitchEoMyRank` | My Rank | حول ترتيبي |
 | `live.pitchEoTop10k` | Top 10k | أول 10 آلاف |
@@ -2653,4 +2692,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2552 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2591 keys, generated from `src/i18n/dictionaries/en.ts`._

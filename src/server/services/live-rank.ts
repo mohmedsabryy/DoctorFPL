@@ -357,13 +357,38 @@ export type LiveMiniLeagueStandingItem = {
   squad: EvaluatedSquadLive | null;
 };
 
+export type LeagueOwnershipPlayerItem = {
+  player: LivePlayerMeta;
+  ownerCount: number;
+  ownerPercent: number;
+  captainCount: number;
+  captainPercent: number;
+  eoPercent: number;
+  livePoints: number;
+  viewerMultiplier: number;
+  isThreat: boolean;
+  isUniqueYours: boolean;
+};
+
+export type LeagueActiveChipUser = {
+  entry: number;
+  teamName: string;
+  managerName: string;
+  chip: FplChipCode;
+  gwPoints: number;
+  isViewer: boolean;
+};
+
 export type LiveMiniLeagueInsights = {
   sampleSize: number;
+  leagueAvgGwPoints: number;
   topCaptains: Array<{
     player: LivePlayerMeta;
     count: number;
     percent: number;
     rawPoints: number;
+    doubledPoints: number;
+    isYourCaptain: boolean;
   }>;
   chipCounts: {
     wildcard: number;
@@ -371,6 +396,45 @@ export type LiveMiniLeagueInsights = {
     bboost: number;
     tripleCaptain: number;
   };
+  activeChipUsers: LeagueActiveChipUser[];
+  gwAwards: {
+    gwKing: {
+      entry: number;
+      teamName: string;
+      managerName: string;
+      gwPoints: number;
+      isViewer: boolean;
+    } | null;
+    biggestClimber: {
+      entry: number;
+      teamName: string;
+      managerName: string;
+      rankDelta: number;
+      newRank: number;
+      isViewer: boolean;
+    } | null;
+    benchPain: {
+      entry: number;
+      teamName: string;
+      managerName: string;
+      benchPoints: number;
+      isViewer: boolean;
+    } | null;
+    bestCaptain: {
+      player: LivePlayerMeta;
+      multipliedPoints: number;
+      count: number;
+      percent: number;
+      isYourCaptain: boolean;
+    } | null;
+  };
+  leagueOwnership: LeagueOwnershipPlayerItem[];
+  biggestLeagueThreat: {
+    player: LivePlayerMeta;
+    ownerPercent: number;
+    eoPercent: number;
+    livePoints: number;
+  } | null;
   uniqueViewerDifferential: {
     player: LivePlayerMeta;
     rawPoints: number;
@@ -3102,39 +3166,113 @@ export async function loadLiveMiniLeagueStandings(params: {
       }
     : null;
 
-  // Compute Mini-League Intelligence (Top Captains, Active Chips, Viewer's Best League Differential)
+  // Compute Competitor-Beating Mini-League Intelligence (League Avg, Captains, Active Chips, GW Awards, Mini-League EO & Threats)
   const squadsInLeague = standings.filter((s) => s.squad !== null);
   const sampleSize = squadsInLeague.length;
   const capCounts = new Map<number, number>();
   const ownerCounts = new Map<number, number>();
+  const multSums = new Map<number, number>();
   const chipCounts = {
     wildcard: 0,
     freehit: 0,
     bboost: 0,
     tripleCaptain: 0,
   };
+  const activeChipUsers: LeagueActiveChipUser[] = [];
+
+  let gwPtsTotal = 0;
+  let gwKing: LiveMiniLeagueInsights["gwAwards"]["gwKing"] = null;
+  let biggestClimber: LiveMiniLeagueInsights["gwAwards"]["biggestClimber"] =
+    null;
+  let benchPain: LiveMiniLeagueInsights["gwAwards"]["benchPain"] = null;
 
   for (const row of squadsInLeague) {
     const sq = row.squad!;
-    if (sq.activeCaptainId) {
-      capCounts.set(sq.activeCaptainId, (capCounts.get(sq.activeCaptainId) ?? 0) + 1);
+    gwPtsTotal += row.liveNetGwPoints;
+
+    if (!gwKing || row.liveNetGwPoints > gwKing.gwPoints) {
+      gwKing = {
+        entry: row.entry,
+        teamName: row.entryName || row.playerName,
+        managerName: row.playerName,
+        gwPoints: row.liveNetGwPoints,
+        isViewer: row.isViewer,
+      };
     }
-    if (sq.activeChip === "wildcard") chipCounts.wildcard += 1;
-    else if (sq.activeChip === "freehit") chipCounts.freehit += 1;
-    else if (sq.activeChip === "bboost") chipCounts.bboost += 1;
-    else if (sq.activeChip === "3xc") chipCounts.tripleCaptain += 1;
+
+    if (
+      row.leagueRankDelta > 0 &&
+      (!biggestClimber || row.leagueRankDelta > biggestClimber.rankDelta)
+    ) {
+      biggestClimber = {
+        entry: row.entry,
+        teamName: row.entryName || row.playerName,
+        managerName: row.playerName,
+        rankDelta: row.leagueRankDelta,
+        newRank: row.liveLeagueRank,
+        isViewer: row.isViewer,
+      };
+    }
+
+    if (
+      row.activeChip !== "bboost" &&
+      sq.benchPoints >= 6 &&
+      (!benchPain || sq.benchPoints > benchPain.benchPoints)
+    ) {
+      benchPain = {
+        entry: row.entry,
+        teamName: row.entryName || row.playerName,
+        managerName: row.playerName,
+        benchPoints: sq.benchPoints,
+        isViewer: row.isViewer,
+      };
+    }
+
+    if (sq.activeCaptainId) {
+      capCounts.set(
+        sq.activeCaptainId,
+        (capCounts.get(sq.activeCaptainId) ?? 0) + 1
+      );
+    }
+
+    if (sq.activeChip) {
+      if (sq.activeChip === "wildcard") chipCounts.wildcard += 1;
+      else if (sq.activeChip === "freehit") chipCounts.freehit += 1;
+      else if (sq.activeChip === "bboost") chipCounts.bboost += 1;
+      else if (sq.activeChip === "3xc") chipCounts.tripleCaptain += 1;
+
+      activeChipUsers.push({
+        entry: row.entry,
+        teamName: row.entryName || row.playerName,
+        managerName: row.playerName,
+        chip: sq.activeChip,
+        gwPoints: row.liveNetGwPoints,
+        isViewer: row.isViewer,
+      });
+    }
 
     for (const [elStr, mult] of Object.entries(sq.multiplierByElement)) {
       if (mult > 0) {
         const elId = Number(elStr);
         ownerCounts.set(elId, (ownerCounts.get(elId) ?? 0) + 1);
+        multSums.set(elId, (multSums.get(elId) ?? 0) + mult);
       }
     }
   }
 
+  activeChipUsers.sort((a, b) => b.gwPoints - a.gwPoints);
+
+  const leagueAvgGwPoints =
+    sampleSize > 0 ? Math.round((gwPtsTotal / sampleSize) * 10) / 10 : 0;
+
+  const viewerLeagueRow =
+    standings.find((s) => s.isViewer) ?? pinnedViewerRow ?? null;
+  const viewerCaptainId = viewerLeagueRow?.squad?.activeCaptainId ?? null;
+  const viewerMultMap = viewerLeagueRow?.squad?.multiplierByElement ?? {};
+
   const topCaptains = [...capCounts.entries()]
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 4)
+    .slice(0, 5)
     .map(([pid, count]) => {
       const rt = livePlayers.get(pid);
       if (!rt) return null;
@@ -3143,22 +3281,89 @@ export async function loadLiveMiniLeagueStandings(params: {
         count,
         percent: sampleSize > 0 ? Math.round((count / sampleSize) * 100) : 0,
         rawPoints: rt.livePoints,
+        doubledPoints: rt.livePoints * 2,
+        isYourCaptain: viewerCaptainId === pid,
       };
     })
     .filter(
       (
         x
-      ): x is {
-        player: LivePlayerMeta;
-        count: number;
-        percent: number;
-        rawPoints: number;
-      } => x !== null
+      ): x is LiveMiniLeagueInsights["topCaptains"][number] => x !== null
     );
 
-  // Best unique differential owned by viewer inside this league (`<= 25%` league ownership)
-  const viewerLeagueRow =
-    standings.find((s) => s.isViewer) ?? pinnedViewerRow ?? null;
+  const bestCaptainEntry = [...topCaptains].sort(
+    (a, b) => b.doubledPoints - a.doubledPoints || b.count - a.count
+  )[0];
+  const bestCaptain: LiveMiniLeagueInsights["gwAwards"]["bestCaptain"] =
+    bestCaptainEntry && bestCaptainEntry.doubledPoints > 0
+      ? {
+          player: bestCaptainEntry.player,
+          multipliedPoints: bestCaptainEntry.doubledPoints,
+          count: bestCaptainEntry.count,
+          percent: bestCaptainEntry.percent,
+          isYourCaptain: bestCaptainEntry.isYourCaptain,
+        }
+      : null;
+
+  // Mini-League Effective Ownership & Threat Matrix
+  const leagueOwnershipAll: LeagueOwnershipPlayerItem[] = [];
+  if (sampleSize > 0) {
+    for (const [pid, owners] of ownerCounts.entries()) {
+      const rt = livePlayers.get(pid);
+      if (!rt) continue;
+      const caps = capCounts.get(pid) ?? 0;
+      const mSum = multSums.get(pid) ?? owners;
+      const ownerPercent = Math.round((owners / sampleSize) * 100);
+      const captainPercent = Math.round((caps / sampleSize) * 100);
+      const eoPercent = Math.round((mSum / sampleSize) * 100);
+      const viewerMultiplier = viewerMultMap[pid] ?? 0;
+      const isThreat =
+        (viewerMultiplier === 0 && eoPercent >= 25) ||
+        (viewerMultiplier > 0 && eoPercent >= viewerMultiplier * 100 + 25);
+      const isUniqueYours =
+        viewerMultiplier > 0 && owners === 1 && sampleSize >= 2;
+
+      leagueOwnershipAll.push({
+        player: rt.player,
+        ownerCount: owners,
+        ownerPercent,
+        captainCount: caps,
+        captainPercent,
+        eoPercent,
+        livePoints: rt.livePoints,
+        viewerMultiplier,
+        isThreat,
+        isUniqueYours,
+      });
+    }
+  }
+
+  leagueOwnershipAll.sort(
+    (a, b) =>
+      b.eoPercent - a.eoPercent ||
+      b.ownerCount - a.ownerCount ||
+      b.livePoints - a.livePoints
+  );
+
+  // Biggest single threat inside THIS mini-league (hurting viewer the most relative to league EO)
+  let biggestLeagueThreat: LiveMiniLeagueInsights["biggestLeagueThreat"] = null;
+  let maxThreatScore = 0;
+  for (const item of leagueOwnershipAll) {
+    if (!item.isThreat || item.livePoints < 4) continue;
+    const edge = item.eoPercent / 100 - item.viewerMultiplier;
+    const damage = edge * item.livePoints;
+    if (damage > maxThreatScore) {
+      maxThreatScore = damage;
+      biggestLeagueThreat = {
+        player: item.player,
+        ownerPercent: item.ownerPercent,
+        eoPercent: item.eoPercent,
+        livePoints: item.livePoints,
+      };
+    }
+  }
+
+  // Best unique differential owned by viewer inside this league
   let uniqueViewerDifferential: LiveMiniLeagueInsights["uniqueViewerDifferential"] =
     null;
   if (viewerLeagueRow?.squad && sampleSize >= 2) {
@@ -3192,8 +3397,18 @@ export async function loadLiveMiniLeagueStandings(params: {
 
   const insights: LiveMiniLeagueInsights = {
     sampleSize,
+    leagueAvgGwPoints,
     topCaptains,
     chipCounts,
+    activeChipUsers,
+    gwAwards: {
+      gwKing,
+      biggestClimber,
+      benchPain,
+      bestCaptain,
+    },
+    leagueOwnership: leagueOwnershipAll.slice(0, 18),
+    biggestLeagueThreat,
     uniqueViewerDifferential,
   };
 
