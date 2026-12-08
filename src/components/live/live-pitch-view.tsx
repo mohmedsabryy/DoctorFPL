@@ -34,7 +34,11 @@ import {
   type SpotlightTripletData,
 } from "./live-spotlight-trio";
 
-export type RivalPitchHighlight = "shared" | "danger" | "rival_cap_edge";
+export type RivalPitchHighlight =
+  | "shared"
+  | "danger"
+  | "rival_cap_edge"
+  | "yours_edge";
 
 const exactRankFmt = new Intl.NumberFormat("en-US");
 
@@ -327,10 +331,12 @@ function PlannerStyleLiveCard({
               rivalHighlight === "rival_cap_edge" ||
               isTopThreat
               ? "ring-2 ring-danger shadow-md"
-              : fixInfo.isLive
-                ? "ring-2 ring-pitch shadow-md"
-                : null,
-            !threatMode && (lockedZero || rivalHighlight === "shared") && "opacity-80"
+              : rivalHighlight === "yours_edge"
+                ? "ring-2 ring-pitch-strong shadow-md"
+                : fixInfo.isLive
+                  ? "ring-2 ring-pitch shadow-md"
+                  : null,
+            !threatMode && (lockedZero || rivalHighlight === "shared") && "opacity-85"
           )}
         >
           {/* Top Armband / Auto-Sub & Rival Highlight / Live Dot (zero portrait face overlap) */}
@@ -371,22 +377,7 @@ function PlannerStyleLiveCard({
             </div>
 
             <div className="flex items-center gap-0.5">
-              {rivalHighlight ? (
-                <span
-                  className={cn(
-                    "rounded px-1 py-0.5 text-[length:var(--text-badge-micro)] leading-none font-extrabold shadow-xs",
-                    rivalHighlight === "shared"
-                      ? "live-rival-shared-pill"
-                      : "live-rival-danger-pill"
-                  )}
-                >
-                  {rivalHighlight === "shared"
-                    ? copy.rivalPitchSharedBadge
-                    : rivalHighlight === "rival_cap_edge"
-                      ? copy.rivalPitchCapDangerBadge
-                      : copy.rivalPitchDangerBadge}
-                </span>
-              ) : fixInfo.isLive ? (
+              {fixInfo.isLive ? (
                 <span
                   aria-label={copy.badgeLiveMatch}
                   className="m-0.5 size-2 rounded-full bg-pitch animate-live-pulse"
@@ -429,7 +420,7 @@ function PlannerStyleLiveCard({
             <div
               className={cn(
                 "w-full",
-                isStandardMyPitch
+                isStandardMyPitch || Boolean(rivalHighlight)
                   ? "h-[var(--live-pitch-data-mobile-h)] sm:h-[var(--live-pitch-data-sm-h)]"
                   : "h-[var(--planner-data-mobile-h)] sm:h-[var(--planner-data-sm-h)]"
               )}
@@ -542,31 +533,46 @@ function PlannerStyleLiveCard({
                   )}
                 </div>
               ) : (
-                /* Rival Pitch Mode: Row 1 = Fixture, Row 2 = Points */
+                /* Rival Pitch Mode (Zero Portrait Overlap): Row 1 = Points (or Fixture), Row 2 = Color-Coded Status Bar */
                 <div className="grid h-full grid-rows-2">
                   <div
                     dir="ltr"
                     className={cn(
-                      "flex items-center justify-center border-t border-slate-200 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold tracking-tight whitespace-nowrap uppercase tabular-nums sm:text-chip-gw",
-                      fixInfo.isLive
-                        ? "bg-pitch-soft text-pitch-strong"
-                        : "bg-slate-100 text-navy"
+                      "flex items-center justify-center gap-0.5 border-t border-white/10 bg-navy px-0.5 text-center font-heading text-[length:var(--text-pitch-stat)] leading-none font-black whitespace-nowrap tabular-nums sm:text-xs",
+                      hasPlayedOrLive || lockedZero
+                        ? shownPoints >= 8
+                          ? "text-pitch"
+                          : "text-white"
+                        : "text-white/75"
                     )}
                   >
-                    {fixInfo.text}
+                    {fixInfo.isLive ? (
+                      <span className="size-1.5 shrink-0 rounded-full bg-pitch animate-live-pulse" />
+                    ) : null}
+                    <span>
+                      {hasPlayedOrLive || lockedZero
+                        ? shownPoints
+                        : fixInfo.text}
+                    </span>
                   </div>
                   <div
-                    dir="ltr"
                     className={cn(
-                      "flex items-center justify-center gap-0.5 border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-pitch-stat)] leading-none font-extrabold whitespace-nowrap tabular-nums",
-                      shownPoints >= 8
-                        ? "bg-navy text-pitch"
-                        : "bg-navy text-white"
+                      "flex items-center justify-center border-t px-0.5 text-center text-[length:var(--text-badge-micro)] leading-none font-extrabold whitespace-nowrap sm:text-[length:var(--text-live-micro)]",
+                      rivalHighlight === "yours_edge"
+                        ? "live-pitch-impact-up border-white/15"
+                        : rivalHighlight === "danger" ||
+                            rivalHighlight === "rival_cap_edge"
+                          ? "live-pitch-impact-down border-white/15"
+                          : "border-slate-200 bg-slate-200/95 text-slate-700"
                     )}
                   >
-                    <span>
-                      {hasPlayedOrLive || lockedZero ? shownPoints : "–"}
-                    </span>
+                    {rivalHighlight === "yours_edge"
+                      ? copy.rivalPitchYoursBadge
+                      : rivalHighlight === "rival_cap_edge"
+                        ? copy.rivalPitchCapDangerBadge
+                        : rivalHighlight === "danger"
+                          ? copy.rivalPitchDangerBadge
+                          : copy.rivalPitchSharedBadge}
                   </div>
                 </div>
               )}

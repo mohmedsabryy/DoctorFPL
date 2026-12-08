@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{extra}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{req}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{val}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{extra}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{req}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{shared}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{val}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -2201,13 +2201,13 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.rivalTabPitch` | {rival}'s Pitch | تشكيلة {rival} |
 | `live.rivalYourTotal` | Your Total | إجماليك |
 | `live.rivalTheirTotal` | Rival Total | إجمالي المنافس |
-| `live.rivalYouLeadBy` | Ahead by {pts} | متقدم بـ {pts} |
-| `live.rivalYouTrailBy` | Behind by {pts} | متأخر بـ {pts} |
-| `live.rivalLevelPoints` | All square | تعادل تام |
-| `live.rivalYourDiffsHeading` | Your Edge ({count}) | أوراقك ({count}) |
-| `live.rivalTheirDiffsHeading` | Rival's Edge ({count}) | أوراق المنافس ({count}) |
-| `live.rivalSharedCount` | {count} shared starters cancel out | {count} لاعبين مشتركين تتعادل نقاطهم |
-| `live.rivalNoDiffs` | Identical active picks! | تطابق كامل في التشكيلة والكابتن! |
+| `live.rivalYouLeadBy` | +{pts} Ahead | متقدم +{pts} |
+| `live.rivalYouTrailBy` | -{pts} Behind | متأخر -{pts} |
+| `live.rivalLevelPoints` | Level | تعادل |
+| `live.rivalYourDiffsHeading` | Your Edge | أوراقك |
+| `live.rivalTheirDiffsHeading` | Rival's Edge | أوراق المنافس |
+| `live.rivalSharedCount` | {pct}% match · {count} shared | تشابه {pct}% · {count} مشتركين |
+| `live.rivalNoDiffs` | None | لا يوجد |
 | `live.rivalMultVs` | {you}× vs {them}× | {you}× مقابل {them}× |
 | `live.shareDialogTitle` | Share Live Rank Card | مشاركة بطاقة الترتيب المباشر |
 | `live.shareDialogDesc` | High-resolution 1080×1350 broadcast card ready for social media. | بطاقة بث عالية الدقة (1080×1350) جاهزة للنشر على فيسبوك وواتساب. |
@@ -2518,8 +2518,35 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.leagueDoneBadge` | Done | اكتمل |
 | `live.leagueDuelBtn` | Compare | قارن |
 | `live.leagueDuelAria` | Compare against {name} | مقارنة مع {name} |
-| `live.rivalModeLeague` | Overall Race | سباق الدوري |
-| `live.rivalModeGw` | This GW | هذه الجولة |
+| `live.rivalModeLeague` | Overall | الإجمالي |
+| `live.rivalModeGw` | This GW | الجولة |
+| `live.rivalSubGwLabel` | GW {pts} | الجولة {pts} |
+| `live.rivalSubTotalLabel` | Total {pts} | الإجمالي {pts} |
+| `live.rivalTabH2h` | Head-to-Head | المقارنة |
+| `live.rivalTabPitchView` | Pitch View | التشكيلة |
+| `live.rivalVerdictCaptain` | Captaincy swung it: {name} ({pts}) | حسمتها الكابتنة: {name} ({pts}) |
+| `live.rivalVerdictDiff` | Key difference: {name} ({pts}) | الورقة الفارقة: {name} ({pts}) |
+| `live.rivalVerdictClose` | Neck and neck this Gameweek | مواجهة متقاربة في هذه الجولة |
+| `live.rivalBreakdownTitle` | Where the GW Was Won | أين حُسمت الجولة؟ |
+| `live.rivalBreakdownCap` | Captain | الكابتن |
+| `live.rivalBreakdownDef` | Defence & GK | الدفاع والحارس |
+| `live.rivalBreakdownAtk` | Mid & Attack | الوسط والهجوم |
+| `live.rivalBreakdownBench` | Bench Points | نقاط الدكة |
+| `live.rivalBreakdownHits` | Transfer Hits | خصم السالب |
+| `live.rivalDiffsTitle` | Key Differentials | الأوراق الفارقة |
+| `live.rivalDiffsNetLabel` | Net {val} | الصافي {val} |
+| `live.rivalDiffsCapTag` | Cap {you}× vs {them}× | كابتن {you}× ضد {them}× |
+| `live.rivalChipsMatrixTitle` | Chips Left (Half {half}) | الشيبس المتبقية (النصف {half}) |
+| `live.rivalChipReady` | Ready | متاحة |
+| `live.rivalChipUsedGw` | GW {gw} | ج {gw} |
+| `live.rivalChipShortWc` | WC | وايلد |
+| `live.rivalChipShortFh` | FH | فري هيت |
+| `live.rivalChipShortBb` | BB | بنش |
+| `live.rivalChipShortTc` | TC | تريبل |
+| `live.rivalTransfersRolledShort` | Rolled FT | وفّر التبديل |
+| `live.rivalPitchToggleRival` | Rival XI | تشكيلة المنافس |
+| `live.rivalPitchToggleYours` | Your XI | تشكيلتك |
+| `live.rivalPitchLegendCounts` | {diff} Diff · {shared} Shared | {diff} مختلف · {shared} مشترك |
 | `live.rivalComebackTitle` | xPts Finish Projection | توقع الحسم (xPts) |
 | `live.rivalComebackSettledWin` | Finished ahead by {pts} | تفوقت بفارق {pts} |
 | `live.rivalComebackSettledLoss` | Finished behind by {pts} | تفوق المنافس بفارق {pts} |
@@ -2534,7 +2561,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.rivalReasonCapYours` | Your captain edge ({you}× vs {them}×) | كابتنتك ({you}× مقابل {them}×) |
 | `live.rivalReasonCapRival` | Rival captain edge ({them}× vs {you}×) | كابتنة المنافس ({them}× مقابل {you}×) |
 | `live.rivalTransfersChipNote` | Unlimited free transfers via active chip. | تبديلات مفتوحة مجاناً عبر الشيب المفعّلة. |
-| `live.rivalSpyLoading` | Loading rival transfers & chips… | جارٍ تحميل التبديلات والشيبس… |
+| `live.rivalSpyLoading` | Loading transfers & chips… | جارٍ تحميل التبديلات والشيبس… |
 | `live.rivalSpyYourTransfers` | Your Transfers | تبديلاتك |
 | `live.rivalSpyTheirTransfers` | Rival's Transfers | تبديلات المنافس |
 | `live.rivalSpyChipsTitle` | Season Chips (Half {half}) | الشيبس المتاحة والمستخدمة (النصف {half}) |
@@ -2543,8 +2570,9 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.rivalSpyChipsNoneLeft` | All chips used | استهلك كل الشيبس |
 | `live.rivalSpyChipsNoneUsed` | None used yet | لم يستخدم شيباً بعد |
 | `live.rivalPitchSharedBadge` | Shared | مشترك |
-| `live.rivalPitchDangerBadge` | Threat | خطر ضدك |
-| `live.rivalPitchCapDangerBadge` | Cap Threat | خطر كابتن |
+| `live.rivalPitchDangerBadge` | Threat | خطر |
+| `live.rivalPitchCapDangerBadge` | Cap Diff | كابتن |
+| `live.rivalPitchYoursBadge` | Your Edge | ورقتك |
 | `live.capPulseTitle` | Most Captained & Active Chips | أشهر اختيارات الكابتن في الجولة |
 | `live.capPulseYourBadge` | Your C | كابتنك |
 | `live.capPulseCaptainedBy` | Captained {pct}% | كابتنه {pct}% |
@@ -2692,4 +2720,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2591 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2619 keys, generated from `src/i18n/dictionaries/en.ts`._
