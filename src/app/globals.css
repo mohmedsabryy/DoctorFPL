@@ -2644,6 +2644,38 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   border: 1px solid color-mix(in srgb, var(--color-slate-300) 78%, transparent);
 }
 
+.live-match-card-up {
+  background-color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 85%, transparent);
+  box-shadow:
+    0 2px 10px -4px rgba(8, 22, 52, 0.07),
+    inset 0 3px 0 var(--color-fpl-arrow-up);
+}
+
+.live-match-card-down {
+  background-color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 85%, transparent);
+  box-shadow:
+    0 2px 10px -4px rgba(8, 22, 52, 0.07),
+    inset 0 3px 0 var(--color-fpl-arrow-down);
+}
+
+.live-match-card-live {
+  background-color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-pitch) 55%, transparent);
+  box-shadow:
+    0 2px 12px -4px rgba(0, 200, 100, 0.16),
+    inset 0 3px 0 var(--color-pitch);
+}
+
+.live-match-card-neutral {
+  background-color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 85%, transparent);
+  box-shadow:
+    0 2px 10px -4px rgba(8, 22, 52, 0.06),
+    inset 0 3px 0 var(--color-slate-300);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .news-card-shell,
   .reaction-picker-orb,

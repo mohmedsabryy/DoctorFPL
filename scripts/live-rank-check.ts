@@ -340,6 +340,36 @@ async function main(): Promise<void> {
         : "no star card"
     );
 
+    const finishedHaveNoRootFor = liveDash.data.matchdayStakes
+      .filter((m) => m.finished)
+      .every(
+        (m) => m.rootForHints.length === 0 && m.rootForHintsTop10k.length === 0
+      );
+    check(
+      "Match Impact cards never emit future Root-For hints on finished (FT) matches",
+      finishedHaveNoRootFor,
+      `finishedCount=${liveDash.data.matchdayStakes.filter((m) => m.finished).length}`
+    );
+
+    const matchPlayerSwingsExact = liveDash.data.matchdayStakes.every((m) =>
+      m.ownedActive.every((p) => {
+        const expected = pitchSwingByEl.get(p.player.id);
+        return expected === undefined || p.ranksSwungNear === expected;
+      })
+    );
+    check(
+      "Match Impact owned player rank swings match Pitch cards to the exact integer",
+      matchPlayerSwingsExact,
+      `matches=${liveDash.data.matchdayStakes.length}`
+    );
+
+    console.log("\n  [Match Impact Audit for Manager 696395]:");
+    for (const m of liveDash.data.matchdayStakes) {
+      console.log(
+        `    - ${m.homeShort} ${m.homeScore ?? "-"}-${m.awayScore ?? "-"} ${m.awayShort} (${m.finished ? "FT" : m.started ? `${m.minutes}'` : "UP"}) | yours=${m.yourMatchPoints} vs rivals=${m.nearRivalsAvgPoints.toFixed(1)} | net=${m.netMatchSwing >= 0 ? "+" : ""}${m.netMatchSwing} | rank=${m.ranksSwungNear >= 0 ? "+" : ""}${m.ranksSwungNear} | threats=${m.rivalThreats.length} | dodged=${m.dodgedRivals.length} | takeaway=${m.takeaway ? `${m.takeaway.kind}:${m.takeaway.labelTarget}(${m.takeaway.ranksSwing})` : "none"}`
+      );
+    }
+
     const dash16145 = await loadLiveManagerDashboard(16145);
     if (dash16145.ok) {
       const d2 = dash16145.data;

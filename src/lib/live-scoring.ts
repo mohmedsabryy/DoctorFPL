@@ -198,8 +198,13 @@ export type MatchStakeOwnedPlayer = {
   player: LivePlayerMeta;
   multiplier: number;
   eoPercent: number;
+  top10kEoPercent: number;
   rawPoints: number;
   multipliedPoints: number;
+  netSwingNear: number;
+  netSwingTop10k: number;
+  ranksSwungNear: number;
+  ranksSwungTop10k: number;
   minutes: number;
   goals: number;
   assists: number;
@@ -210,7 +215,19 @@ export type MatchStakeOwnedPlayer = {
   defconCur: number;
   defconTarget: number | null;
   savesEarned: number;
+  yellowCards: number;
+  redCards: number;
   bpsGapToBonus: number | null;
+};
+
+export type MatchStakeBenchPlayer = {
+  player: LivePlayerMeta;
+  rawPoints: number;
+  minutes: number;
+  goals: number;
+  assists: number;
+  cleanSheet: boolean;
+  bonusPoints: number;
 };
 
 export type MatchStakeRivalPlayer = {
@@ -221,20 +238,40 @@ export type MatchStakeRivalPlayer = {
   userMultiplier: number;
   livePoints: number;
   netSwing: number;
+  ranksSwung: number;
+  goals: number;
+  assists: number;
+  cleanSheet: boolean;
+  bonusPoints: number;
+  defconEarned: boolean;
+  savesEarned: number;
 };
 
-export type MatchBpsLeaderItem = {
+export type MatchDodgedRivalPlayer = {
   player: LivePlayerMeta;
-  bps: number;
-  bonus: number;
-  isOfficial: boolean;
-  isOwned: boolean;
+  ownershipPercent: number;
+  captainPercent: number;
+  eoPercent: number;
+  livePoints: number;
 };
 
 export type MatchRootForHint = {
   kind: "positive" | "danger";
   labelTarget: string;
   eventType: "goal" | "cs_keep" | "cs_break";
+  ranksSwing: number;
+};
+
+export type MatchTakeaway = {
+  kind:
+    | "cs_helped"
+    | "cs_hurt"
+    | "cs_wipe_helped"
+    | "cs_wipe_hurt"
+    | "top_boost"
+    | "top_threat";
+  tone: "positive" | "negative";
+  labelTarget: string;
   ranksSwing: number;
 };
 
@@ -252,12 +289,25 @@ export type MatchdayStakeCard = {
   finished: boolean;
   minutes: number;
   kickoffTime: string | null;
+  yourMatchPoints: number;
+  nearRivalsAvgPoints: number;
+  top10kRivalsAvgPoints: number;
   netMatchSwing: number;
+  netMatchSwingTop10k: number;
+  ranksSwungNear: number;
+  ranksSwungTop10k: number;
   verdict: "positive" | "negative" | "neutral";
+  verdictTop10k: "positive" | "negative" | "neutral";
   ownedActive: MatchStakeOwnedPlayer[];
+  ownedBench: MatchStakeBenchPlayer[];
   rivalThreats: MatchStakeRivalPlayer[];
-  bpsLeaders: MatchBpsLeaderItem[];
+  rivalThreatsTop10k: MatchStakeRivalPlayer[];
+  dodgedRivals: MatchDodgedRivalPlayer[];
+  dodgedRivalsTop10k: MatchDodgedRivalPlayer[];
   rootForHints: MatchRootForHint[];
+  rootForHintsTop10k: MatchRootForHint[];
+  takeaway: MatchTakeaway | null;
+  takeawayTop10k: MatchTakeaway | null;
 };
 
 export type ClubRankImpactRow = {
@@ -1465,12 +1515,12 @@ export function buildSquadEdgeRadar(squad: EvaluatedSquadLive): EdgeRadarItem[] 
 }
 
 /**
- * Builds Match Centre cards for every Premier League fixture in the Gameweek:
- * - Human verdict (`positive` / `negative` / `neutral`)
- * - Owned active players with earned/live bonus, DEFCON, saves & clean sheet state
- * - Meaningful Rival Threats (only actual haulers `>= 5` pts on finished matches,
- *   or high-EO `>= 18%` danger men on live/upcoming matches)
- * - Top 5 BPS Leaderboard per started match.
+ * Builds Match Impact cards for every Premier League fixture in the Gameweek:
+ * - Calibrated dual-lens (`Near-Rank` & `Top 10k`) rank swings via `whatIfCurve`
+ * - Your active starters & bench players with individual rank impact & match tags
+ * - Meaningful Rival Threats (`>= 5` pts or high damage) and Finished-Match Dodged Rival Blanks
+ * - State-aware bottom intelligence: forward-looking Root-For stakes (`Upcoming/Live` ONLY)
+ *   vs honest post-match Turning Point Takeaway (`FT` ONLY).
  */
 export function buildMatchdayStakes(params: {
   fixtures: ReadonlyArray<{
@@ -1492,6 +1542,8 @@ export function buildMatchdayStakes(params: {
   playerEoMap: Record<number, PlayerEoDualStat>;
   livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
   ranksPerPoint?: number;
+  whatIfCurve?: readonly WhatIfCurvePoint[];
+  postSubsRank?: number;
 }): MatchdayStakeCard[] {
   const {
     fixtures,
@@ -1499,7 +1551,41 @@ export function buildMatchdayStakes(params: {
     playerEoMap,
     livePlayers,
     ranksPerPoint = 15_000,
+    whatIfCurve,
+    postSubsRank,
   } = params;
+
+  const computeRealizedSwing = (exactNetPts: number): number => {
+    if (Math.abs(exactNetPts) < 0.05) return 0;
+    if (whatIfCurve && whatIfCurve.length > 0 && postSubsRank !== undefined) {
+      const rankWithout = lookupWhatIfCurveRank(
+        userEval.liveTotalPoints - exactNetPts,
+        whatIfCurve,
+        postSubsRank
+      );
+      return rankWithout - postSubsRank;
+    }
+    return Math.round(exactNetPts * ranksPerPoint);
+  };
+
+  const computeHypotheticalSwing = (exactNetPts: number): number => {
+    if (Math.abs(exactNetPts) < 0.05) return 0;
+    if (whatIfCurve && whatIfCurve.length > 0 && postSubsRank !== undefined) {
+      const rankWith = lookupWhatIfCurveRank(
+        userEval.liveTotalPoints + exactNetPts,
+        whatIfCurve,
+        postSubsRank
+      );
+      return postSubsRank - rankWith;
+    }
+    return Math.round(exactNetPts * ranksPerPoint);
+  };
+
+  const benchIds = new Set(
+    userEval.benchSlots
+      .filter((slot) => !slot.isActiveScoring)
+      .map((slot) => slot.element)
+  );
 
   const byTeam = new Map<number, LivePlayerRuntime[]>();
   for (const rt of livePlayers.values()) {
@@ -1513,76 +1599,264 @@ export function buildMatchdayStakes(params: {
     const awayPool = byTeam.get(fix.awayTeamId) ?? [];
     const matchPool = [...homePool, ...awayPool];
 
-    let netMatchSwing = 0;
-    let homeCsNetPts = 0;
-    let awayCsNetPts = 0;
-    let bestGoalBoost: { name: string; ptsSwing: number } | null = null;
-    let worstGoalThreat: { name: string; ptsSwing: number } | null = null;
+    const homeCsAlive = !fix.started || (fix.awayScore ?? 0) === 0;
+    const awayCsAlive = !fix.started || (fix.homeScore ?? 0) === 0;
 
+    let yourMatchPoints = 0;
     const ownedActive: MatchStakeOwnedPlayer[] = [];
-    const rivalThreats: MatchStakeRivalPlayer[] = [];
-    const bpsPool: LivePlayerRuntime[] = [];
+    const ownedBench: MatchStakeBenchPlayer[] = [];
 
+    const buildLensState = (tier: "near" | "top10k") => {
+      let rivalsAvg = 0;
+      let exactNetSwing = 0;
+      let homeCsNetPts = 0;
+      let awayCsNetPts = 0;
+      let bestGoalBoost: { name: string; ptsSwing: number } | null = null;
+      let worstGoalThreat: { name: string; ptsSwing: number } | null = null;
+      const rivalThreats: MatchStakeRivalPlayer[] = [];
+      const dodgedRivals: MatchDodgedRivalPlayer[] = [];
+
+      for (const rt of matchPool) {
+        const pid = rt.player.id;
+        const mult = userEval.multiplierByElement[pid] ?? 0;
+        const isBench = benchIds.has(pid);
+        const eoEntry = playerEoMap[pid];
+        const eoPct =
+          tier === "near"
+            ? (eoEntry?.nearEo ?? rt.player.selectedByPercent)
+            : (eoEntry?.top10kEo ?? 0);
+        const ownPct =
+          tier === "near"
+            ? (eoEntry?.nearOwn ?? rt.player.selectedByPercent)
+            : (eoEntry?.top10kOwn ?? 0);
+        const capPct =
+          tier === "near"
+            ? (eoEntry?.nearCap ?? 0)
+            : (eoEntry?.top10kCap ?? 0);
+        const eoFrac = eoPct / 100;
+
+        const pts = !fix.started
+          ? 0
+          : rt.fixtureCount <= 1
+            ? rt.livePoints
+            : Math.round(rt.livePoints / Math.max(1, rt.fixtureCount));
+
+        rivalsAvg += eoFrac * pts;
+        const exactPlayerSwing = (mult - eoFrac) * pts;
+        exactNetSwing += exactPlayerSwing;
+
+        // Clean sheet leverage strictly measures GKP/DEF (+4 pts) for 1:1 parity with Club Impact
+        if (rt.player.positionId <= 2 && (mult > 0 || eoFrac >= 0.03)) {
+          if (rt.player.teamId === fix.homeTeamId) {
+            homeCsNetPts += (mult - eoFrac) * 4;
+          } else {
+            awayCsNetPts += (mult - eoFrac) * 4;
+          }
+        }
+
+        // Forward-looking goal leverage ONLY for upcoming / live matches
+        if (
+          !fix.finished &&
+          rt.player.positionId >= 2 &&
+          (mult > 0 || eoFrac >= 0.14)
+        ) {
+          const goalPts =
+            rt.player.positionId === 2 ? 6 : rt.player.positionId === 3 ? 5 : 4;
+          const goalSwing = (mult - eoFrac) * goalPts;
+          if (
+            goalSwing > 1.2 &&
+            (!bestGoalBoost || goalSwing > bestGoalBoost.ptsSwing)
+          ) {
+            bestGoalBoost = { name: rt.player.webName, ptsSwing: goalSwing };
+          }
+          if (
+            goalSwing < -0.9 &&
+            (!worstGoalThreat || goalSwing < worstGoalThreat.ptsSwing)
+          ) {
+            worstGoalThreat = { name: rt.player.webName, ptsSwing: goalSwing };
+          }
+        }
+
+        if (mult === 0 && !isBench && eoFrac >= 0.06) {
+          const roundedPlayerSwing = Math.round(exactPlayerSwing * 10) / 10;
+          const shouldShowRival = fix.finished
+            ? ((pts >= 6 && eoFrac >= 0.06) ||
+                (pts >= 5 && eoFrac >= 0.1) ||
+                roundedPlayerSwing <= -1.2) &&
+              roundedPlayerSwing <= -0.5
+            : eoPct >= 18 || (fix.started && pts >= 5 && eoFrac >= 0.1);
+
+          if (shouldShowRival) {
+            const bonusPts =
+              rt.confirmedBonus > 0 ? rt.confirmedBonus : rt.provisionalBonus;
+            rivalThreats.push({
+              player: rt.player,
+              ownershipPercent: Math.round(ownPct * 10) / 10,
+              captainPercent: Math.round(capPct * 10) / 10,
+              eoPercent: Math.round(eoPct * 10) / 10,
+              userMultiplier: mult,
+              livePoints: pts,
+              netSwing: roundedPlayerSwing,
+              ranksSwung: computeRealizedSwing(exactPlayerSwing),
+              goals: rt.goals,
+              assists: rt.assists,
+              cleanSheet: rt.cleanSheet,
+              bonusPoints: bonusPts,
+              defconEarned:
+                rt.defconTarget !== null && rt.defcon >= rt.defconTarget,
+              savesEarned:
+                rt.player.positionId === 1 ? Math.floor(rt.saves / 3) : 0,
+            });
+          } else if (fix.finished && eoPct >= 20 && pts <= 2 && rt.minutes > 0) {
+            dodgedRivals.push({
+              player: rt.player,
+              ownershipPercent: Math.round(ownPct * 10) / 10,
+              captainPercent: Math.round(capPct * 10) / 10,
+              eoPercent: Math.round(eoPct * 10) / 10,
+              livePoints: pts,
+            });
+          }
+        }
+      }
+
+      rivalThreats.sort((a, b) =>
+        fix.finished
+          ? a.ranksSwung - b.ranksSwung || b.livePoints - a.livePoints
+          : b.eoPercent - a.eoPercent
+      );
+      dodgedRivals.sort((a, b) => b.eoPercent - a.eoPercent);
+
+      // Root-For Hints ONLY on upcoming & live matches (never on finished FT matches!)
+      const rootForHints: MatchRootForHint[] = [];
+      if (!fix.finished) {
+        const aliveCsCandidates: Array<{ club: string; pts: number }> = [];
+        if (homeCsAlive) {
+          aliveCsCandidates.push({ club: fix.homeShort, pts: homeCsNetPts });
+        }
+        if (awayCsAlive) {
+          aliveCsCandidates.push({ club: fix.awayShort, pts: awayCsNetPts });
+        }
+
+        const bestCsPositive =
+          aliveCsCandidates
+            .filter((c) => c.pts >= 1.2)
+            .sort((a, b) => b.pts - a.pts)[0] ?? null;
+        const worstCsNegative =
+          aliveCsCandidates
+            .filter((c) => c.pts <= -1.2)
+            .sort((a, b) => a.pts - b.pts)[0] ?? null;
+
+        if (
+          bestGoalBoost &&
+          (!bestCsPositive || bestGoalBoost.ptsSwing >= bestCsPositive.pts)
+        ) {
+          rootForHints.push({
+            kind: "positive",
+            labelTarget: bestGoalBoost.name,
+            eventType: "goal",
+            ranksSwing: Math.abs(
+              computeHypotheticalSwing(bestGoalBoost.ptsSwing)
+            ),
+          });
+        } else if (bestCsPositive) {
+          rootForHints.push({
+            kind: "positive",
+            labelTarget: bestCsPositive.club,
+            eventType: "cs_keep",
+            ranksSwing: Math.abs(computeHypotheticalSwing(bestCsPositive.pts)),
+          });
+        } else if (worstCsNegative) {
+          rootForHints.push({
+            kind: "positive",
+            labelTarget: worstCsNegative.club,
+            eventType: "cs_break",
+            ranksSwing: Math.abs(
+              computeHypotheticalSwing(Math.abs(worstCsNegative.pts))
+            ),
+          });
+        }
+
+        if (worstGoalThreat) {
+          rootForHints.push({
+            kind: "danger",
+            labelTarget: worstGoalThreat.name,
+            eventType: "goal",
+            ranksSwing: -Math.abs(
+              computeHypotheticalSwing(worstGoalThreat.ptsSwing)
+            ),
+          });
+        } else if (
+          worstCsNegative &&
+          !rootForHints.some((h) => h.eventType === "cs_break")
+        ) {
+          rootForHints.push({
+            kind: "positive",
+            labelTarget: worstCsNegative.club,
+            eventType: "cs_break",
+            ranksSwing: Math.abs(
+              computeHypotheticalSwing(Math.abs(worstCsNegative.pts))
+            ),
+          });
+        }
+      }
+
+      const roundedSwing = Math.round(exactNetSwing * 10) / 10;
+      const ranksSwung = fix.started ? computeRealizedSwing(exactNetSwing) : 0;
+      const verdict: MatchdayStakeCard["verdict"] = !fix.started
+        ? "neutral"
+        : roundedSwing >= 1.0
+          ? "positive"
+          : roundedSwing <= -1.0
+            ? "negative"
+            : "neutral";
+
+      return {
+        rivalsAvg: Math.round(rivalsAvg * 10) / 10,
+        roundedSwing,
+        ranksSwung,
+        verdict,
+        homeCsNetPts,
+        awayCsNetPts,
+        rivalThreats: rivalThreats.slice(0, 3),
+        dodgedRivals: dodgedRivals.slice(0, 2),
+        rootForHints,
+      };
+    };
+
+    // Collect your active starters and bench players for this match
     for (const rt of matchPool) {
       const pid = rt.player.id;
       const mult = userEval.multiplierByElement[pid] ?? 0;
-      const eoEntry = playerEoMap[pid];
-      const eoPct = eoEntry?.nearEo ?? rt.player.selectedByPercent;
-      const ownPct = eoEntry?.nearOwn ?? rt.player.selectedByPercent;
-      const capPct = eoEntry?.nearCap ?? 0;
-      const eoFrac = eoPct / 100;
-
-      const pts =
-        rt.fixtureCount <= 1
+      const isBench = benchIds.has(pid);
+      const pts = !fix.started
+        ? 0
+        : rt.fixtureCount <= 1
           ? rt.livePoints
           : Math.round(rt.livePoints / Math.max(1, rt.fixtureCount));
-
-      const swing = Math.round((mult - eoFrac) * pts * 10) / 10;
-      netMatchSwing += (mult - eoFrac) * pts;
-
-      // Clean sheet leverage (`4` pts GKP/DEF, `1` pt MID)
-      const csPts =
-        rt.player.positionId <= 2 ? 4 : rt.player.positionId === 3 ? 1 : 0;
-      if (csPts > 0 && (mult > 0 || eoFrac >= 0.04)) {
-        if (rt.player.teamId === fix.homeTeamId) {
-          homeCsNetPts += (mult - eoFrac) * csPts;
-        } else {
-          awayCsNetPts += (mult - eoFrac) * csPts;
-        }
-      }
-
-      // Single-goal leverage for root-for hints (outfield players only)
-      if (rt.player.positionId >= 2 && (mult > 0 || eoFrac >= 0.14)) {
-        const goalPts =
-          rt.player.positionId === 2 ? 6 : rt.player.positionId === 3 ? 5 : 4;
-        const goalSwing = (mult - eoFrac) * goalPts;
-        if (
-          goalSwing > 1.2 &&
-          (!bestGoalBoost || goalSwing > bestGoalBoost.ptsSwing)
-        ) {
-          bestGoalBoost = { name: rt.player.webName, ptsSwing: goalSwing };
-        }
-        if (
-          goalSwing < -0.9 &&
-          (!worstGoalThreat || goalSwing < worstGoalThreat.ptsSwing)
-        ) {
-          worstGoalThreat = { name: rt.player.webName, ptsSwing: goalSwing };
-        }
-      }
-
-      if (fix.started && rt.minutes > 0) {
-        bpsPool.push(rt);
-      }
+      const bonusPts =
+        rt.confirmedBonus > 0 ? rt.confirmedBonus : rt.provisionalBonus;
 
       if (mult > 0) {
-        const bonusPts =
-          rt.confirmedBonus > 0 ? rt.confirmedBonus : rt.provisionalBonus;
+        yourMatchPoints += pts * mult;
+        const eoEntry = playerEoMap[pid];
+        const nearEoPct = eoEntry?.nearEo ?? rt.player.selectedByPercent;
+        const top10kEoPct = eoEntry?.top10kEo ?? 0;
+        const exactNear = (mult - nearEoPct / 100) * pts;
+        const exactTop10k = (mult - top10kEoPct / 100) * pts;
+
         ownedActive.push({
           player: rt.player,
           multiplier: mult,
-          eoPercent: Math.round(eoPct * 10) / 10,
+          eoPercent: Math.round(nearEoPct * 10) / 10,
+          top10kEoPercent: Math.round(top10kEoPct * 10) / 10,
           rawPoints: pts,
           multipliedPoints: pts * mult,
+          netSwingNear: Math.round(exactNear * 10) / 10,
+          netSwingTop10k: Math.round(exactTop10k * 10) / 10,
+          ranksSwungNear: fix.started ? computeRealizedSwing(exactNear) : 0,
+          ranksSwungTop10k: fix.started
+            ? computeRealizedSwing(exactTop10k)
+            : 0,
           minutes: rt.minutes,
           goals: rt.goals,
           assists: rt.assists,
@@ -1594,24 +1868,20 @@ export function buildMatchdayStakes(params: {
           defconCur: rt.defcon,
           defconTarget: rt.defconTarget,
           savesEarned: rt.player.positionId === 1 ? Math.floor(rt.saves / 3) : 0,
+          yellowCards: rt.yellowCards,
+          redCards: rt.redCards,
           bpsGapToBonus: rt.bpsGapToBonus,
         });
-      } else if (eoFrac > mult + 0.12) {
-        const shouldShowRival = fix.finished
-          ? pts >= 5 || swing <= -1.5
-          : eoPct >= 18 || pts >= 5;
-
-        if (shouldShowRival) {
-          rivalThreats.push({
-            player: rt.player,
-            ownershipPercent: Math.round(ownPct * 10) / 10,
-            captainPercent: Math.round(capPct * 10) / 10,
-            eoPercent: Math.round(eoPct * 10) / 10,
-            userMultiplier: mult,
-            livePoints: pts,
-            netSwing: swing,
-          });
-        }
+      } else if (isBench) {
+        ownedBench.push({
+          player: rt.player,
+          rawPoints: pts,
+          minutes: rt.minutes,
+          goals: rt.goals,
+          assists: rt.assists,
+          cleanSheet: rt.cleanSheet,
+          bonusPoints: bonusPts,
+        });
       }
     }
 
@@ -1619,79 +1889,129 @@ export function buildMatchdayStakes(params: {
       (a, b) =>
         b.multipliedPoints - a.multipliedPoints || b.multiplier - a.multiplier
     );
-    rivalThreats.sort((a, b) =>
-      fix.finished
-        ? a.netSwing - b.netSwing || b.livePoints - a.livePoints
-        : b.eoPercent - a.eoPercent
-    );
+    ownedBench.sort((a, b) => b.rawPoints - a.rawPoints);
 
-    const bpsLeaders: MatchBpsLeaderItem[] = bpsPool
-      .sort(
-        (a, b) =>
-          (b.confirmedBonus || b.provisionalBonus) -
-            (a.confirmedBonus || a.provisionalBonus) || b.bps - a.bps
-      )
-      .slice(0, 5)
-      .map((rt) => ({
-        player: rt.player,
-        bps: rt.bps,
-        bonus: rt.confirmedBonus > 0 ? rt.confirmedBonus : rt.provisionalBonus,
-        isOfficial: rt.confirmedBonus > 0,
-        isOwned: (userEval.multiplierByElement[rt.player.id] ?? 0) > 0,
-      }));
+    const nearLens = buildLensState("near");
+    const top10kLens = buildLensState("top10k");
 
-    // Build up to 2 concise Root-For Rank Hints (Positive cheer + Danger alert)
-    const rootForHints: MatchRootForHint[] = [];
-    const bestCsPositive =
-      homeCsNetPts >= awayCsNetPts
-        ? { club: fix.homeShort, pts: homeCsNetPts }
-        : { club: fix.awayShort, pts: awayCsNetPts };
-    const worstCsNegative =
-      homeCsNetPts <= awayCsNetPts
-        ? { club: fix.homeShort, pts: homeCsNetPts }
-        : { club: fix.awayShort, pts: awayCsNetPts };
+    const buildTakeaway = (
+      lens: ReturnType<typeof buildLensState>,
+      tier: "near" | "top10k"
+    ): MatchTakeaway | null => {
+      if (!fix.finished) return null;
 
-    if (bestGoalBoost && bestGoalBoost.ptsSwing >= bestCsPositive.pts) {
-      rootForHints.push({
-        kind: "positive",
-        labelTarget: bestGoalBoost.name,
-        eventType: "goal",
-        ranksSwing: Math.round(bestGoalBoost.ptsSwing * ranksPerPoint),
-      });
-    } else if (bestCsPositive.pts >= 1.2) {
-      rootForHints.push({
-        kind: "positive",
-        labelTarget: bestCsPositive.club,
-        eventType: "cs_keep",
-        ranksSwing: Math.round(bestCsPositive.pts * ranksPerPoint),
-      });
-    } else if (worstCsNegative.pts <= -1.2) {
-      rootForHints.push({
-        kind: "positive",
-        labelTarget: worstCsNegative.club,
-        eventType: "cs_break",
-        ranksSwing: Math.round(Math.abs(worstCsNegative.pts) * ranksPerPoint),
-      });
-    }
+      type Candidate = MatchTakeaway & { weight: number };
+      const candidates: Candidate[] = [];
 
-    if (worstGoalThreat) {
-      rootForHints.push({
-        kind: "danger",
-        labelTarget: worstGoalThreat.name,
-        eventType: "goal",
-        ranksSwing: -Math.round(Math.abs(worstGoalThreat.ptsSwing) * ranksPerPoint),
-      });
-    }
+      const evalClubCs = (
+        clubShort: string,
+        conceded: number | null,
+        csNetPts: number
+      ) => {
+        if (Math.abs(csNetPts) < 0.9) return;
+        const keptCs = (conceded ?? 0) === 0;
+        if (keptCs) {
+          const swing = computeRealizedSwing(csNetPts);
+          if (Math.abs(swing) < 100) return;
+          candidates.push({
+            kind: csNetPts > 0 ? "cs_helped" : "cs_hurt",
+            tone: csNetPts > 0 ? "positive" : "negative",
+            labelTarget: clubShort,
+            ranksSwing: swing,
+            weight: Math.abs(csNetPts) * 1.05,
+          });
+        } else if (Math.abs(csNetPts) >= 1.4) {
+          // Conceding flipped the CS outcome: if rivals had heavy CS (-), wiping helped you; if you had CS (+), wiping hurt you
+          const absSwing = Math.abs(computeHypotheticalSwing(csNetPts));
+          if (absSwing < 100) return;
+          candidates.push({
+            kind: csNetPts < 0 ? "cs_wipe_helped" : "cs_wipe_hurt",
+            tone: csNetPts < 0 ? "positive" : "negative",
+            labelTarget: clubShort,
+            ranksSwing: csNetPts < 0 ? absSwing : -absSwing,
+            weight: Math.abs(csNetPts) * 0.88,
+          });
+        }
+      };
 
-    const roundedSwing = Math.round(netMatchSwing * 10) / 10;
-    const verdict: MatchdayStakeCard["verdict"] =
-      !fix.started
-        ? "neutral"
-        : roundedSwing >= 1.5
+      evalClubCs(fix.homeShort, fix.awayScore, lens.homeCsNetPts);
+      evalClubCs(fix.awayShort, fix.homeScore, lens.awayCsNetPts);
+
+      const bestOwned = [...ownedActive]
+        .map((item) => ({
+          name: item.player.webName,
+          net: tier === "near" ? item.netSwingNear : item.netSwingTop10k,
+          ranks: tier === "near" ? item.ranksSwungNear : item.ranksSwungTop10k,
+        }))
+        .filter((x) => x.net >= 1.0 && x.ranks >= 100)
+        .sort((a, b) => b.net - a.net)[0];
+
+      if (bestOwned) {
+        candidates.push({
+          kind: "top_boost",
+          tone: "positive",
+          labelTarget: bestOwned.name,
+          ranksSwing: bestOwned.ranks,
+          weight: bestOwned.net,
+        });
+      }
+
+      // Owned stars with >100% EO (e.g. non-captained Haaland) can also be the match's biggest hit
+      const worstOwned = [...ownedActive]
+        .map((item) => ({
+          name: item.player.webName,
+          net: tier === "near" ? item.netSwingNear : item.netSwingTop10k,
+          ranks: tier === "near" ? item.ranksSwungNear : item.ranksSwungTop10k,
+        }))
+        .filter((x) => x.net <= -1.0 && x.ranks <= -100)
+        .sort((a, b) => a.net - b.net)[0];
+
+      if (worstOwned) {
+        candidates.push({
+          kind: "top_threat",
+          tone: "negative",
+          labelTarget: worstOwned.name,
+          ranksSwing: worstOwned.ranks,
+          weight: Math.abs(worstOwned.net),
+        });
+      }
+
+      const worstRival = lens.rivalThreats[0];
+      if (worstRival && worstRival.netSwing <= -0.8 && worstRival.ranksSwung <= -100) {
+        candidates.push({
+          kind: "top_threat",
+          tone: "negative",
+          labelTarget: worstRival.player.webName,
+          ranksSwing: worstRival.ranksSwung,
+          weight: Math.abs(worstRival.netSwing),
+        });
+      }
+
+      if (candidates.length === 0) return null;
+
+      // Prefer takeaways matching the overall match verdict when clear
+      const preferredTone =
+        lens.verdict === "positive"
           ? "positive"
-          : roundedSwing <= -1.5
+          : lens.verdict === "negative"
             ? "negative"
-            : "neutral";
+            : null;
+
+      candidates.sort((a, b) => {
+        const aAlign = preferredTone && a.tone === preferredTone ? 1 : 0;
+        const bAlign = preferredTone && b.tone === preferredTone ? 1 : 0;
+        if (aAlign !== bAlign) return bAlign - aAlign;
+        return b.weight - a.weight;
+      });
+
+      const winner = candidates[0]!;
+      return {
+        kind: winner.kind,
+        tone: winner.tone,
+        labelTarget: winner.labelTarget,
+        ranksSwing: winner.ranksSwing,
+      };
+    };
 
     return {
       fixtureId: fix.id,
@@ -1707,16 +2027,29 @@ export function buildMatchdayStakes(params: {
       finished: fix.finished,
       minutes: fix.minutes,
       kickoffTime: fix.kickoffTime,
-      netMatchSwing: roundedSwing,
-      verdict,
+      yourMatchPoints,
+      nearRivalsAvgPoints: nearLens.rivalsAvg,
+      top10kRivalsAvgPoints: top10kLens.rivalsAvg,
+      netMatchSwing: nearLens.roundedSwing,
+      netMatchSwingTop10k: top10kLens.roundedSwing,
+      ranksSwungNear: nearLens.ranksSwung,
+      ranksSwungTop10k: top10kLens.ranksSwung,
+      verdict: nearLens.verdict,
+      verdictTop10k: top10kLens.verdict,
       ownedActive,
-      rivalThreats: rivalThreats.slice(0, 4),
-      bpsLeaders,
-      rootForHints,
+      ownedBench,
+      rivalThreats: nearLens.rivalThreats,
+      rivalThreatsTop10k: top10kLens.rivalThreats,
+      dodgedRivals: nearLens.dodgedRivals,
+      dodgedRivalsTop10k: top10kLens.dodgedRivals,
+      rootForHints: nearLens.rootForHints,
+      rootForHintsTop10k: top10kLens.rootForHints,
+      takeaway: buildTakeaway(nearLens, "near"),
+      takeawayTop10k: buildTakeaway(top10kLens, "top10k"),
     };
   });
 
-  // Order: In-Play Live first -> Matches with owned players -> Kickoff / Impact order
+  // Order: In-Play Live first -> Upcoming with owned players -> Finished by largest rank impact
   cards.sort((a, b) => {
     const aLive = a.started && !a.finished ? 0 : !a.started ? 1 : 2;
     const bLive = b.started && !b.finished ? 0 : !b.started ? 1 : 2;
@@ -1725,7 +2058,10 @@ export function buildMatchdayStakes(params: {
     const bHasOwned = b.ownedActive.length > 0 ? 0 : 1;
     if (aHasOwned !== bHasOwned) return aHasOwned - bHasOwned;
     if (aLive === 2) {
-      return Math.abs(b.netMatchSwing) - Math.abs(a.netMatchSwing);
+      return (
+        Math.abs(b.ranksSwungNear) - Math.abs(a.ranksSwungNear) ||
+        Math.abs(b.netMatchSwing) - Math.abs(a.netMatchSwing)
+      );
     }
     const ta = a.kickoffTime ? Date.parse(a.kickoffTime) : 0;
     const tb = b.kickoffTime ? Date.parse(b.kickoffTime) : 0;

@@ -976,6 +976,7 @@ export function LiveHub({
               <LiveMatchdayRadar
                 edgeRadar={data.edgeRadar}
                 matchdayStakes={data.matchdayStakes}
+                gameweekId={data.gameweekId}
                 locale={locale}
               />
             ) : activeTab === "leagues" ? (

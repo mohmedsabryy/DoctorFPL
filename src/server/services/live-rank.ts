@@ -2735,6 +2735,8 @@ export async function loadLiveManagerDashboard(
     playerEoMap: rankIntel.playerEoMap,
     livePlayers,
     ranksPerPoint: rankIntel.ranksPerPoint,
+    whatIfCurve: rankIntel.whatIfCurve,
+    postSubsRank: rankIntel.postSubsRank,
   });
   const clubImpacts = buildClubRankImpacts({
     fixtures: fixtureSummaries,
