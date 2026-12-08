@@ -1757,8 +1757,18 @@ export function buildClubRankImpacts(params: {
   playerEoMap: Record<number, PlayerEoDualStat>;
   livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
   ranksPerPoint: number;
+  whatIfCurve?: readonly WhatIfCurvePoint[];
+  postSubsRank?: number;
 }): ClubRankImpactRow[] {
-  const { fixtures, userEval, playerEoMap, livePlayers, ranksPerPoint } = params;
+  const {
+    fixtures,
+    userEval,
+    playerEoMap,
+    livePlayers,
+    ranksPerPoint,
+    whatIfCurve,
+    postSubsRank,
+  } = params;
 
   const clubMeta = new Map<number, { code: number; short: string }>();
   for (const rt of livePlayers.values()) {
@@ -1824,21 +1834,54 @@ export function buildClubRankImpacts(params: {
     bucket.nearAvg += nearEoFrac * rt.livePoints;
     bucket.top10kAvg += top10kEoFrac * rt.livePoints;
 
+    // Clean Sheet coverage & rank stakes strictly measure GKP/DEF (+4 pts) so displayed counts match impact 1:1
     if (rt.player.positionId <= 2) {
       bucket.yourDefCsMult += mult;
       bucket.nearDefCsEo += nearEoFrac;
       bucket.csPtsSwing += (mult - nearEoFrac) * 4;
-    } else if (rt.player.positionId === 3) {
-      bucket.csPtsSwing += (mult - nearEoFrac) * 1;
     }
   }
+
+  const computeRealizedSwing = (exactNetPts: number): number => {
+    if (Math.abs(exactNetPts) < 0.05) return 0;
+    if (whatIfCurve && whatIfCurve.length > 0 && postSubsRank !== undefined) {
+      const rankWithout = lookupWhatIfCurveRank(
+        userEval.liveTotalPoints - exactNetPts,
+        whatIfCurve,
+        postSubsRank
+      );
+      return rankWithout - postSubsRank;
+    }
+    return Math.round(exactNetPts * ranksPerPoint);
+  };
+
+  const computeHypotheticalSwing = (exactNetPts: number): number => {
+    if (Math.abs(exactNetPts) < 0.05) return 0;
+    if (whatIfCurve && whatIfCurve.length > 0 && postSubsRank !== undefined) {
+      const rankWith = lookupWhatIfCurveRank(
+        userEval.liveTotalPoints + exactNetPts,
+        whatIfCurve,
+        postSubsRank
+      );
+      return postSubsRank - rankWith;
+    }
+    return Math.round(exactNetPts * ranksPerPoint);
+  };
 
   const rows: ClubRankImpactRow[] = [];
   for (const [teamId, agg] of aggByClub.entries()) {
     const meta = clubMeta.get(teamId);
     if (!meta) continue;
-    const netNear = Math.round((agg.yourPts - agg.nearAvg) * 10) / 10;
+    const exactNetNear = agg.yourPts - agg.nearAvg;
+    const netNear = Math.round(exactNetNear * 10) / 10;
     const netTop10k = Math.round((agg.yourPts - agg.top10kAvg) * 10) / 10;
+    const csStatus = csStatusByClub.get(teamId) ?? "blank";
+    const isCsCurrentlyCounted =
+      csStatus === "locked" || csStatus === "live_intact";
+    const csRankSwing = isCsCurrentlyCounted
+      ? computeRealizedSwing(agg.csPtsSwing)
+      : computeHypotheticalSwing(agg.csPtsSwing);
+
     rows.push({
       teamId,
       teamCode: meta.code,
@@ -1848,16 +1891,17 @@ export function buildClubRankImpacts(params: {
       top10kAvgPoints: Math.round(agg.top10kAvg * 10) / 10,
       netPointsNear: netNear,
       netPointsTop10k: netTop10k,
-      ranksSwungNear: Math.round(netNear * ranksPerPoint),
-      csStatus: csStatusByClub.get(teamId) ?? "blank",
+      ranksSwungNear: computeRealizedSwing(exactNetNear),
+      csStatus,
       yourCsCoverage: agg.yourDefCsMult,
       nearCsEoPercent: Math.round(agg.nearDefCsEo * 100),
-      csRankSwing: Math.round(agg.csPtsSwing * ranksPerPoint),
+      csRankSwing,
     });
   }
 
   rows.sort(
     (a, b) =>
+      Math.abs(b.ranksSwungNear) - Math.abs(a.ranksSwungNear) ||
       Math.abs(b.netPointsNear) - Math.abs(a.netPointsNear) ||
       Math.abs(b.csRankSwing) - Math.abs(a.csRankSwing)
   );

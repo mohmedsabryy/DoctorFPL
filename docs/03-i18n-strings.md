@@ -2526,27 +2526,33 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.threatPitchSubtitle` | Unowned or under-weighted players costing you the most places on a live 15-man pitch | أكثر اللاعبين غير المملوكين لك تأثيراً على ترتيبك معروضين على ملعبنا |
 | `live.threatPitchEoBadge` | EO {eo}% | ملكية {eo}% |
 | `live.threatPitchLossLine` | -{ranks} | -{ranks} |
-| `live.clubSectionTitle` | Premier League Club Impact | تأثير أندية الدوري على ترتيبك |
-| `live.clubSectionSubtitle` | How each club's players & clean sheets shift your rank vs nearby managers | مقارنة حصيلتك من كل نادٍ بمتوسط شريحتك وأثر الكلين شيت بالمراكز |
-| `live.clubTabImpact` | Club Points Effect | تأثير الأندية |
-| `live.clubTabCleanSheets` | Clean Sheet Radar | رادار الكلين شيت |
+| `live.clubSectionTitle` | Club Impact | تأثير الأندية |
+| `live.clubSectionSubtitle` | Your points per club vs nearby rivals | نقاطك من كل نادٍ مقارنةً بالمنافسين حول ترتيبك |
+| `live.clubCsSubtitle` | How each club's clean sheet shifts your rank | تأثير الشباك النظيفة لكل نادٍ على ترتيبك |
+| `live.clubTabImpact` | Club Points | نقاط الأندية |
+| `live.clubTabCleanSheets` | Clean Sheets | تأثير الكلين شيت |
 | `live.clubShowAll` | Show all {count} clubs | عرض كل الأندية ({count}) |
-| `live.clubShowLess` | Show top clubs | عرض أهم الأندية |
+| `live.clubShowLess` | Show less | عرض أقل |
 | `live.colClub` | Club | النادي |
 | `live.colYourPts` | Yours | نقاطك |
-| `live.colNearAvg` | Near Avg | متوسط الشريحة |
-| `live.colClubNet` | Rank Swing | أثر الترتيب |
+| `live.colNearAvg` | Rivals | المنافسون |
+| `live.colClubNet` | Rank Impact | التأثير |
+| `live.colCsYourDef` | Your DEF | دفاعك |
+| `live.colCsRivalDef` | Rivals | المنافسون |
 | `live.csHelpKeepHeading` | Clean Sheets That Lift You | كلين شيت يرفع ترتيبك |
 | `live.csHelpBreakHeading` | Clean Sheets You Want Broken | أندية تتمنى استقبالها أهدافاً |
 | `live.csKeepAction` | Keep CS | شباك نظيفة |
 | `live.csBreakAction` | Concede | استقبال هدف |
 | `live.csCoverageLine` | You: {yours}× · Rivals: {rivals}% | تملك: {yours}× · المنافسون: {rivals}% |
-| `live.csStatusLocked` | Locked | محسوم |
-| `live.csStatusLive` | Intact | صامد الآن |
-| `live.csStatusWiped` | Conceded | ضاع |
+| `live.csStatusLocked` | Kept CS | كلين شيت |
+| `live.csStatusLive` | Live CS | صامد الآن |
+| `live.csStatusWiped` | Conceded | استقبل هدفاً |
 | `live.csStatusUpcoming` | Upcoming | لم يبدأ |
-| `live.csStatusBlank` | No match | بدون مباراة |
-| `live.csEmptyState` | No major clean sheet swings for this category. | لا توجد رهانات كلين شيت مؤثرة في هذا التصنيف. |
+| `live.csStatusBlank` | Blank | بدون مباراة |
+| `live.csOutcomeIfKept` | If CS | لو كلين شيت |
+| `live.csOutcomeMissed` | Missed | ضاع |
+| `live.csOutcomeDodged` | Dodged | تجنّبته |
+| `live.csEmptyState` | No major clean sheet swings this gameweek. | لا يوجد تأثير مؤثر للكلين شيت في هذه الجولة. |
 | `live.whatIfQuickAltCap` | If you captained {name} (+{pts} pts) | لو كابتنت {name} (+{pts} نقطة) |
 | `live.whatIfQuickBenchSwap` | If {bench} started over {out} (+{pts} pts) | لو شارك {bench} بدل {out} (+{pts} نقطة) |
 | `live.duelDockEmptyTitle` | Select any rival to launch 1v1 Duel | اختر أي منافس لبدء المواجهة المباشرة |
@@ -2605,4 +2611,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2504 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2510 keys, generated from `src/i18n/dictionaries/en.ts`._

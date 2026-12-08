@@ -372,8 +372,14 @@ async function main(): Promise<void> {
             b.player.webName.toLowerCase().includes("haaland")
           )?.player.id;
         const haalandNearEo = haalandId ? td.rank.playerEoMap[haalandId]?.nearEo ?? null : null;
+        const nJacksonId =
+          td.allPlayers.find((p) => p.webName === "N.Jackson")?.id ?? null;
+        const nJacksonNearEo =
+          nJacksonId !== null
+            ? (td.rank.playerEoMap[nJacksonId]?.nearEo ?? null)
+            : null;
         console.log(
-          `\n  [Bottom-Tail ~11.15M Audit (Manager ${tailEntryId})]: preRank=${td.rank.preGwRank}, postSubsRank=${td.rank.postSubsRank}, ranksPerPt=${td.rank.ranksPerPoint}, safety=${td.rank.safetyScore}, cap=${capSlot?.player?.webName ?? "-"}(EO ${capEo.toFixed(1)}%), haalandNearEO=${haalandNearEo !== null ? `${haalandNearEo.toFixed(1)}%` : "n/a"}`
+          `\n  [Bottom-Tail ~11.15M Audit (Manager ${tailEntryId})]: preRank=${td.rank.preGwRank}, postSubsRank=${td.rank.postSubsRank}, ranksPerPt=${td.rank.ranksPerPoint}, safety=${td.rank.safetyScore}, cap=${capSlot?.player?.webName ?? "-"}(EO ${capEo.toFixed(1)}%), haalandNearEO=${haalandNearEo !== null ? `${haalandNearEo.toFixed(1)}%` : "n/a"}, nJacksonNearEO=${nJacksonNearEo !== null ? `${nJacksonNearEo.toFixed(1)}%` : "n/a"}`
         );
         for (const slot of td.squad.pitchStarters) {
           const eo = td.rank.playerEoMap[slot.element]?.nearEo ?? 0;
@@ -389,12 +395,12 @@ async function main(): Promise<void> {
           );
         }
         check(
-          "bottom-tail ~11.15M manager uses true adaptive ~11.2M near-rank bucket (zero 9.5M clamp skew)",
+          "bottom-tail ~11.15M manager uses true adaptive ~11.1M-11.2M near-rank bucket (zero 9.5M clamp skew)",
           td.rank.postSubsRank >= 10_800_000 &&
             td.rank.ranksPerPoint >= 400 &&
             td.rank.ranksPerPoint <= 4_000 &&
-            (haalandNearEo === null || haalandNearEo < 98),
-          `postRank=${td.rank.postSubsRank}, rpp=${td.rank.ranksPerPoint}, haalandNearEO=${haalandNearEo !== null ? `${haalandNearEo.toFixed(1)}%` : "n/a"}`
+            (nJacksonNearEo === null || nJacksonNearEo >= 25),
+          `postRank=${td.rank.postSubsRank}, rpp=${td.rank.ranksPerPoint}, nJacksonNearEO=${nJacksonNearEo !== null ? `${nJacksonNearEo.toFixed(1)}%` : "n/a"}`
         );
       }
     }
