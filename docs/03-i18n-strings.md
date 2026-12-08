@@ -2403,6 +2403,11 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.transferVerdictWon` | Won | نجحت |
 | `live.transferVerdictLost` | Lost | فشلت |
 | `live.transferVerdictEven` | Even | متعادلة |
+| `live.transferCostFree` | Cost: Free | تكلفة التبديل: مجاني |
+| `live.transferCostHit` | Cost: -{cost} | تكلفة التبديل: -{cost} |
+| `live.transferBudgetSaved` | Saved {amount} | وفّرت {amount} |
+| `live.transferBudgetSpent` | Extra {amount} | فارق سعر +{amount} |
+| `live.transferBudgetSame` | Same price | نفس السعر |
 | `live.auditCaptainTitle` | Captaincy | شارة الكابتن |
 | `live.auditCaptainRoleSub` | GW Captain | كابتن الجولة |
 | `live.auditCaptainMissedBest` | {name} topped your XI ({raw}) — captaining them would add {extra}. | {name} كان الأعلى في تشكيلتك ({raw}) — كابتنته كانت تضيف {extra}. |
@@ -2618,4 +2623,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2517 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2522 keys, generated from `src/i18n/dictionaries/en.ts`._

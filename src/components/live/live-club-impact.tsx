@@ -97,13 +97,19 @@ export function LiveClubImpactCard({
 
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-      {/* Clean Broadcast Header (zero icon-in-a-box clutter) */}
+      {/* Clean Broadcast Header with Signature Vertical Section Marker */}
       <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h3 className="text-[length:var(--text-live-sec-title)] font-extrabold tracking-tight text-navy sm:text-sm">
-            {copy.clubSectionTitle}
-          </h3>
-          <p className="mt-0.5 text-[length:var(--text-live-sub)] text-slate-500">
+          <div className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="h-4.5 w-1 shrink-0 rounded-full bg-pitch-strong"
+            />
+            <h3 className="font-sans text-sm font-extrabold tracking-tight text-navy sm:text-base">
+              {copy.clubSectionTitle}
+            </h3>
+          </div>
+          <p className="mt-1 ps-3 text-xs leading-relaxed text-slate-500">
             {mode === "impact" ? copy.clubSectionSubtitle : copy.clubCsSubtitle}
           </p>
         </div>

@@ -2810,6 +2810,11 @@ export const ar: Dictionary = {
     transferVerdictWon: "نجحت",
     transferVerdictLost: "فشلت",
     transferVerdictEven: "متعادلة",
+    transferCostFree: "تكلفة التبديل: مجاني",
+    transferCostHit: "تكلفة التبديل: -{cost}",
+    transferBudgetSaved: "وفّرت {amount}",
+    transferBudgetSpent: "فارق سعر +{amount}",
+    transferBudgetSame: "نفس السعر",
     auditCaptainTitle: "شارة الكابتن",
     auditCaptainRoleSub: "كابتن الجولة",
     auditCaptainMissedBest:

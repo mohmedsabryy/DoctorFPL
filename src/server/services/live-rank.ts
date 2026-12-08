@@ -203,8 +203,10 @@ export type TierChipUsage = {
 export type GwTransferMoveItem = {
   playerIn: LivePlayerMeta;
   inPoints: number;
+  inCostTenths?: number;
   playerOut: LivePlayerMeta;
   outPoints: number;
+  outCostTenths?: number;
   pointsDiff: number;
 };
 
@@ -2390,6 +2392,13 @@ function buildGwTransfersReceipt(params: {
     };
   }
 
+  const inCostById = new Map<number, number>();
+  const outCostById = new Map<number, number>();
+  for (const tr of gwTransfers) {
+    if (tr.elementInCost > 0) inCostById.set(tr.elementIn, tr.elementInCost);
+    if (tr.elementOutCost > 0) outCostById.set(tr.elementOut, tr.elementOutCost);
+  }
+
   const remainingOuts = [...netOutIds];
   const moves: GwTransferMoveItem[] = [];
 
@@ -2411,8 +2420,10 @@ function buildGwTransfersReceipt(params: {
     moves.push({
       playerIn: inRt.player,
       inPoints,
+      inCostTenths: inCostById.get(inId) ?? inRt.player.nowCost,
       playerOut: outRt.player,
       outPoints,
+      outCostTenths: outCostById.get(outId) ?? outRt.player.nowCost,
       pointsDiff: inPoints - outPoints,
     });
   }

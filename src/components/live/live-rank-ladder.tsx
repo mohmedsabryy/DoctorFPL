@@ -81,9 +81,15 @@ export function LiveRankLadderCard({
     return (
       <section className="live-kpi-card-rank flex h-full flex-col justify-between p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-xs font-extrabold tracking-tight text-white">
-            {copy.ladderCompactTitle}
-          </h2>
+          <div className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="h-4 w-1 shrink-0 rounded-full bg-pitch"
+            />
+            <h2 className="font-sans text-sm font-extrabold tracking-tight text-white">
+              {copy.ladderCompactTitle}
+            </h2>
+          </div>
           <span
             dir="ltr"
             className="rounded-lg bg-white/10 px-2 py-0.5 font-heading text-xs font-black tabular-nums text-pitch"
@@ -185,10 +191,16 @@ export function LiveRankLadderCard({
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
       <div className="border-b border-slate-100 px-4 py-3.5">
-        <h3 className="text-[length:var(--text-live-sec-title)] font-extrabold tracking-tight text-navy sm:text-sm">
-          {copy.ladderTitle}
-        </h3>
-        <p className="mt-0.5 text-[length:var(--text-live-sub)] text-slate-500">
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-4.5 w-1 shrink-0 rounded-full bg-pitch-strong"
+          />
+          <h3 className="font-sans text-sm font-extrabold tracking-tight text-navy sm:text-base">
+            {copy.ladderTitle}
+          </h3>
+        </div>
+        <p className="mt-1 ps-3 text-xs leading-relaxed text-slate-500">
           {copy.ladderSubtitle}
         </p>
       </div>

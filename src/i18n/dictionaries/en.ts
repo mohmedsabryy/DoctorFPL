@@ -2838,6 +2838,11 @@ export const en = {
     transferVerdictWon: "Won",
     transferVerdictLost: "Lost",
     transferVerdictEven: "Even",
+    transferCostFree: "Cost: Free",
+    transferCostHit: "Cost: -{cost}",
+    transferBudgetSaved: "Saved {amount}",
+    transferBudgetSpent: "Extra {amount}",
+    transferBudgetSame: "Same price",
     auditCaptainTitle: "Captaincy",
     auditCaptainRoleSub: "GW Captain",
     auditCaptainMissedBest:
