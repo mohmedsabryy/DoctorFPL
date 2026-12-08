@@ -58,10 +58,16 @@ export type LivePlayerRuntime = {
   goals: number;
   assists: number;
   cleanSheet: boolean;
+  cleanSheetsCount: number;
+  goalsConceded: number;
   saves: number;
   defcon: number;
+  defconEarnedCount: number;
   yellowCards: number;
   redCards: number;
+  ownGoals: number;
+  penaltiesSaved: number;
+  penaltiesMissed: number;
   fixtureCount: number;
   startedFixtures: number;
   finishedFixtures: number;
@@ -592,12 +598,39 @@ export function buildLivePlayerMap(
     const defcon = readStat(stats, "defensive_contribution");
     const yellowCards = readStat(stats, "yellow_cards");
     const redCards = readStat(stats, "red_cards");
+    const ownGoals = readStat(stats, "own_goals");
+    const penaltiesSaved = readStat(stats, "penalties_saved");
+    const penaltiesMissed = readStat(stats, "penalties_missed");
     const bps = readStat(stats, "bps");
-    const cleanSheet = minutes >= 60 && badges.some((b) => {
-      if (!b.started) return false;
+    const rawCleanSheets = readStat(stats, "clean_sheets");
+    const computedCleanSheets = badges.filter((b) => {
+      if (!b.started || b.minutesPlayed < 60) return false;
       const conceded = b.isHome ? (b.awayScore ?? 0) : (b.homeScore ?? 0);
-      return conceded === 0 && b.minutesPlayed >= 60;
-    });
+      return conceded === 0;
+    }).length;
+    const cleanSheetsCount =
+      rawCleanSheets > 0 ? rawCleanSheets : computedCleanSheets;
+    const cleanSheet = cleanSheetsCount > 0;
+    const rawGoalsConceded = readStat(stats, "goals_conceded");
+    const computedGoalsConceded = badges.reduce((sum, b) => {
+      if (!b.started || b.minutesPlayed <= 0) return sum;
+      return sum + (b.isHome ? (b.awayScore ?? 0) : (b.homeScore ?? 0));
+    }, 0);
+    const goalsConceded =
+      rawGoalsConceded > 0 ? rawGoalsConceded : computedGoalsConceded;
+    const defconTarget = defconThresholdForPosition(player.positionShort);
+    let defconEarnedCount = 0;
+    if (defconTarget !== null) {
+      if (el?.fixtureMap && Object.keys(el.fixtureMap).length > 0) {
+        for (const fixStat of Object.values(el.fixtureMap)) {
+          if ((fixStat.defensive_contribution ?? 0) >= defconTarget) {
+            defconEarnedCount += 1;
+          }
+        }
+      } else if (defcon >= defconTarget) {
+        defconEarnedCount = 1;
+      }
+    }
 
     map.set(player.id, {
       player,
@@ -609,14 +642,20 @@ export function buildLivePlayerMap(
       bps,
       bpsGapToBonus: bpsGapByPlayer.get(player.id) ?? null,
       bpsCushion: bpsCushionByPlayer.get(player.id) ?? null,
-      defconTarget: defconThresholdForPosition(player.positionShort),
+      defconTarget,
       goals,
       assists,
       cleanSheet,
+      cleanSheetsCount,
+      goalsConceded,
       saves,
       defcon,
+      defconEarnedCount,
       yellowCards,
       redCards,
+      ownGoals,
+      penaltiesSaved,
+      penaltiesMissed,
       fixtureCount,
       startedFixtures,
       finishedFixtures,

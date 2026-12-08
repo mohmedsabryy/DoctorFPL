@@ -27,12 +27,99 @@ import {
   type LivePlayerMeta,
   type LiveSquadSlot,
 } from "@/lib/live-scoring";
-import type { LiveManagerDashboardData } from "@/server/services/live-rank";
+import type {
+  LiveManagerDashboardData,
+  WhatIfPlayerLiveStats,
+} from "@/server/services/live-rank";
 import { cn } from "@/lib/utils";
 import { formatCompactRankSymbol, formatPointsText } from "./live-format";
 import { LivePitchView, type WhatIfPitchOverride } from "./live-pitch-view";
+import {
+  WhatIfEventIcon,
+  type WhatIfEventIconKind,
+} from "./whatif-event-icons";
 
 const numFmt = new Intl.NumberFormat("en-US");
+
+type WhatIfEventId =
+  | "goal"
+  | "assist"
+  | "cs"
+  | "bonus"
+  | "defcon"
+  | "saves"
+  | "pen_save"
+  | "mins60"
+  | "yc"
+  | "rc"
+  | "conc"
+  | "og"
+  | "pen_miss"
+  | "lose_cs"
+  | "cancel_goal"
+  | "cancel_ast"
+  | "lose_bonus"
+  | "cancel_defcon"
+  | "cancel_pen_save"
+  | "lose_saves"
+  | "cancel_yc"
+  | "cancel_rc"
+  | "cancel_og"
+  | "cancel_pm"
+  | "cancel_conc";
+
+type WhatIfEventSpec = {
+  id: WhatIfEventId;
+  label: string;
+  step: number;
+  max: number;
+  icon: WhatIfEventIconKind;
+  cancelled?: boolean;
+  tone: "positive" | "negative" | "gold";
+};
+
+type PlayerEventMap = Partial<Record<WhatIfEventId, number>>;
+
+const OPPOSITE_EVENT: Partial<Record<WhatIfEventId, WhatIfEventId>> = {
+  bonus: "lose_bonus",
+  lose_bonus: "bonus",
+  goal: "cancel_goal",
+  cancel_goal: "goal",
+  assist: "cancel_ast",
+  cancel_ast: "assist",
+  saves: "lose_saves",
+  lose_saves: "saves",
+  pen_save: "cancel_pen_save",
+  cancel_pen_save: "pen_save",
+  conc: "cancel_conc",
+  cancel_conc: "conc",
+  og: "cancel_og",
+  cancel_og: "og",
+  pen_miss: "cancel_pm",
+  cancel_pm: "pen_miss",
+};
+
+const EMPTY_EVENT_MAP: PlayerEventMap = {};
+
+const EMPTY_LIVE_STATS: WhatIfPlayerLiveStats = {
+  pts: 0,
+  mins: 0,
+  g: 0,
+  a: 0,
+  cs: 0,
+  gc: 0,
+  sv: 0,
+  def: 0,
+  bon: 0,
+  yc: 0,
+  rc: 0,
+  og: 0,
+  ps: 0,
+  pm: 0,
+  fc: 1,
+  fin: false,
+  started: false,
+};
 
 function goalPointsForPosition(positionId: number): number {
   if (positionId === 1) return 10;
@@ -41,68 +128,304 @@ function goalPointsForPosition(positionId: number): number {
   return 4;
 }
 
-type EventAction = {
-  key: string;
-  label: string;
-  step: number;
-};
-
-function getAddActions(
-  positionId: number,
-  copy: Dictionary["live"]
-): EventAction[] {
-  if (positionId === 1) {
-    return [
-      { key: "cs", label: copy.whatIfEvtCs, step: 4 },
-      { key: "pen", label: copy.whatIfEvtPenSave, step: 5 },
-      { key: "saves", label: copy.whatIfEvtSaves, step: 1 },
-      { key: "bonus", label: copy.whatIfEvtBonus, step: 3 },
-    ];
-  }
-  if (positionId === 2) {
-    return [
-      { key: "cs", label: copy.whatIfEvtCs, step: 4 },
-      { key: "goal", label: copy.whatIfEvtGoal, step: 6 },
-      { key: "ast", label: copy.whatIfEvtAssist, step: 3 },
-      { key: "def", label: copy.whatIfEvtDefcon, step: 2 },
-      { key: "bonus", label: copy.whatIfEvtBonus, step: 3 },
-    ];
-  }
-  if (positionId === 3) {
-    return [
-      { key: "goal", label: copy.whatIfEvtGoal, step: 5 },
-      { key: "ast", label: copy.whatIfEvtAssist, step: 3 },
-      { key: "def", label: copy.whatIfEvtDefcon, step: 2 },
-      { key: "bonus", label: copy.whatIfEvtBonus, step: 3 },
-    ];
-  }
-  return [
-    { key: "goal", label: copy.whatIfEvtGoal, step: 4 },
-    { key: "ast", label: copy.whatIfEvtAssist, step: 3 },
-    { key: "bonus", label: copy.whatIfEvtBonus, step: 3 },
-  ];
+function cleanSheetPointsForPosition(positionId: number): number {
+  if (positionId <= 2) return 4;
+  if (positionId === 3) return 1;
+  return 0;
 }
 
-function getCancelActions(
-  positionId: number,
+function buildPlayerEventCatalog(
+  player: LivePlayerMeta,
+  stats: WhatIfPlayerLiveStats,
   copy: Dictionary["live"]
-): EventAction[] {
-  if (positionId <= 2) {
-    return [
-      { key: "lose_cs", label: copy.whatIfEvtLoseCs, step: -4 },
-      { key: "conc", label: copy.whatIfEvtConcede, step: -1 },
-      { key: "yc", label: copy.whatIfEvtCard, step: -1 },
-    ];
+): {
+  positive: WhatIfEventSpec[];
+  undoReal: WhatIfEventSpec[];
+  negative: WhatIfEventSpec[];
+  byId: Partial<Record<WhatIfEventId, WhatIfEventSpec>>;
+} {
+  const pos = player.positionId;
+  const fc = Math.max(1, stats.fc);
+  const goalPts = goalPointsForPosition(pos);
+  const csPts = cleanSheetPointsForPosition(pos);
+
+  const positive: WhatIfEventSpec[] = [];
+  const undoReal: WhatIfEventSpec[] = [];
+  const negative: WhatIfEventSpec[] = [];
+
+  // 1. Positive / Add Events (strictly gated by position & real GW headroom)
+  if (csPts > 0 && stats.cs < fc) {
+    positive.push({
+      id: "cs",
+      label: copy.whatIfEvtCs,
+      step: csPts,
+      max: fc - stats.cs,
+      icon: "cs",
+      tone: "positive",
+    });
   }
-  return [
-    {
-      key: "cancel_goal",
+
+  positive.push({
+    id: "goal",
+    label: copy.whatIfEvtGoal,
+    step: goalPts,
+    max: 5,
+    icon: "goal",
+    tone: "positive",
+  });
+
+  positive.push({
+    id: "assist",
+    label: copy.whatIfEvtAssist,
+    step: 3,
+    max: 5,
+    icon: "assist",
+    tone: "positive",
+  });
+
+  if (pos !== 1 && stats.def < fc) {
+    positive.push({
+      id: "defcon",
+      label: copy.whatIfEvtDefcon,
+      step: 2,
+      max: fc - stats.def,
+      icon: "defcon",
+      tone: "positive",
+    });
+  }
+
+  if (pos === 1) {
+    positive.push({
+      id: "saves",
+      label: copy.whatIfEvtSaves,
+      step: 1,
+      max: 4,
+      icon: "saves",
+      tone: "positive",
+    });
+    positive.push({
+      id: "pen_save",
+      label: copy.whatIfEvtPenSave,
+      step: 5,
+      max: 2,
+      icon: "pen_save",
+      tone: "positive",
+    });
+  }
+
+  const maxBonusTotal = 3 * fc;
+  if (stats.bon < maxBonusTotal) {
+    positive.push({
+      id: "bonus",
+      label: copy.whatIfEvtBonus,
+      step: 1,
+      max: maxBonusTotal - stats.bon,
+      icon: "bonus",
+      tone: "gold",
+    });
+  }
+
+  if (stats.mins < 60) {
+    positive.push({
+      id: "mins60",
+      label: copy.whatIfEvtMins60,
+      step: stats.mins === 0 ? 2 : 1,
+      max: 1,
+      icon: "mins60",
+      tone: "positive",
+    });
+  }
+
+  // 2. Undo Real GW Events (ONLY events that actually happened for this player!)
+  if (csPts > 0 && stats.cs > 0) {
+    undoReal.push({
+      id: "lose_cs",
+      label: copy.whatIfEvtLoseCs,
+      step: -csPts,
+      max: stats.cs,
+      icon: "cs",
+      cancelled: true,
+      tone: "negative",
+    });
+  }
+  if (stats.g > 0) {
+    undoReal.push({
+      id: "cancel_goal",
       label: copy.whatIfEvtCancelGoal,
-      step: -goalPointsForPosition(positionId),
-    },
-    { key: "cancel_ast", label: copy.whatIfEvtCancelAssist, step: -3 },
-    { key: "yc", label: copy.whatIfEvtCard, step: -1 },
-  ];
+      step: -goalPts,
+      max: stats.g,
+      icon: "goal",
+      cancelled: true,
+      tone: "negative",
+    });
+  }
+  if (stats.a > 0) {
+    undoReal.push({
+      id: "cancel_ast",
+      label: copy.whatIfEvtCancelAssist,
+      step: -3,
+      max: stats.a,
+      icon: "assist",
+      cancelled: true,
+      tone: "negative",
+    });
+  }
+  if (stats.bon > 0) {
+    undoReal.push({
+      id: "lose_bonus",
+      label: copy.whatIfEvtLoseBonus,
+      step: -1,
+      max: stats.bon,
+      icon: "bonus",
+      cancelled: true,
+      tone: "negative",
+    });
+  }
+  if (pos !== 1 && stats.def > 0) {
+    undoReal.push({
+      id: "cancel_defcon",
+      label: copy.whatIfEvtCancelDefcon,
+      step: -2,
+      max: stats.def,
+      icon: "defcon",
+      cancelled: true,
+      tone: "negative",
+    });
+  }
+  if (pos === 1 && stats.ps > 0) {
+    undoReal.push({
+      id: "cancel_pen_save",
+      label: copy.whatIfEvtCancelPenSave,
+      step: -5,
+      max: stats.ps,
+      icon: "pen_save",
+      cancelled: true,
+      tone: "negative",
+    });
+  }
+  const realSavePts = Math.floor(stats.sv / 3);
+  if (pos === 1 && realSavePts > 0) {
+    undoReal.push({
+      id: "lose_saves",
+      label: copy.whatIfEvtLoseSaves,
+      step: -1,
+      max: realSavePts,
+      icon: "saves",
+      cancelled: true,
+      tone: "negative",
+    });
+  }
+  if (stats.yc > 0) {
+    undoReal.push({
+      id: "cancel_yc",
+      label: copy.whatIfEvtCancelYellow,
+      step: 1,
+      max: stats.yc,
+      icon: "yc",
+      cancelled: true,
+      tone: "positive",
+    });
+  }
+  if (stats.rc > 0) {
+    undoReal.push({
+      id: "cancel_rc",
+      label: copy.whatIfEvtCancelRed,
+      step: 3,
+      max: stats.rc,
+      icon: "rc",
+      cancelled: true,
+      tone: "positive",
+    });
+  }
+  if (stats.og > 0) {
+    undoReal.push({
+      id: "cancel_og",
+      label: copy.whatIfEvtCancelOwnGoal,
+      step: 2,
+      max: stats.og,
+      icon: "og",
+      cancelled: true,
+      tone: "positive",
+    });
+  }
+  if (stats.pm > 0) {
+    undoReal.push({
+      id: "cancel_pm",
+      label: copy.whatIfEvtCancelPenMiss,
+      step: 2,
+      max: stats.pm,
+      icon: "pen_miss",
+      cancelled: true,
+      tone: "positive",
+    });
+  }
+  const realConcPenalties = Math.floor(stats.gc / 2);
+  if (pos <= 2 && realConcPenalties > 0) {
+    undoReal.push({
+      id: "cancel_conc",
+      label: copy.whatIfEvtCancelConcede,
+      step: 1,
+      max: realConcPenalties,
+      icon: "conc",
+      cancelled: true,
+      tone: "positive",
+    });
+  }
+
+  // 3. Cards & Negative Match Events (gated so player can't double-yellow / double-red)
+  if (stats.yc < fc && stats.rc < fc) {
+    negative.push({
+      id: "yc",
+      label: copy.whatIfEvtCard,
+      step: -1,
+      max: fc - stats.yc,
+      icon: "yc",
+      tone: "gold",
+    });
+  }
+  if (stats.rc < fc) {
+    negative.push({
+      id: "rc",
+      label: copy.whatIfEvtRedCard,
+      step: -3,
+      max: fc - stats.rc,
+      icon: "rc",
+      tone: "negative",
+    });
+  }
+  if (pos <= 2) {
+    negative.push({
+      id: "conc",
+      label: copy.whatIfEvtConcede,
+      step: -1,
+      max: 4,
+      icon: "conc",
+      tone: "negative",
+    });
+  }
+  negative.push({
+    id: "og",
+    label: copy.whatIfEvtOwnGoal,
+    step: -2,
+    max: 2,
+    icon: "og",
+    tone: "negative",
+  });
+  negative.push({
+    id: "pen_miss",
+    label: copy.whatIfEvtPenMiss,
+    step: -2,
+    max: 2,
+    icon: "pen_miss",
+    tone: "negative",
+  });
+
+  const byId: Partial<Record<WhatIfEventId, WhatIfEventSpec>> = {};
+  for (const spec of [...positive, ...undoReal, ...negative]) {
+    byId[spec.id] = spec;
+  }
+
+  return { positive, undoReal, negative, byId };
 }
 
 function renderWithLtrTokens(
@@ -142,6 +465,105 @@ function renderWithLtrTokens(
   );
 }
 
+function EventTile({
+  spec,
+  count,
+  onAdd,
+  onDecrement,
+  removeAriaLabel,
+}: {
+  spec: WhatIfEventSpec;
+  count: number;
+  onAdd: () => void;
+  onDecrement: () => void;
+  removeAriaLabel: string;
+}) {
+  const atMax = count >= spec.max;
+  const isPositive = spec.step > 0;
+  const isGold = spec.tone === "gold";
+
+  const iconBoxClass = isGold
+    ? "bg-gold-soft text-navy"
+    : isPositive
+      ? "bg-pitch-soft text-pitch-strong"
+      : "bg-danger/10 text-danger";
+
+  const stepClass = isPositive ? "text-pitch-strong" : "text-danger";
+
+  return (
+    <div
+      className={cn(
+        "relative flex items-stretch overflow-hidden rounded-xl border transition-all",
+        count > 0
+          ? isPositive
+            ? "border-pitch-strong bg-pitch-soft/35 shadow-2xs"
+            : "border-danger bg-danger/8 shadow-2xs"
+          : "border-slate-200 bg-white hover:border-navy/30 hover:bg-slate-50/70"
+      )}
+    >
+      <button
+        type="button"
+        disabled={atMax}
+        onClick={onAdd}
+        className={cn(
+          "flex min-w-0 flex-1 items-center justify-between gap-1.5 px-2 py-2 text-start transition-transform active:scale-[0.98]",
+          atMax ? "cursor-not-allowed opacity-55" : "cursor-pointer"
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            className={cn(
+              "inline-flex size-7 shrink-0 items-center justify-center rounded-lg",
+              iconBoxClass
+            )}
+          >
+            <WhatIfEventIcon kind={spec.icon} cancelled={spec.cancelled} />
+          </span>
+          <div className="min-w-0">
+            <span className="block truncate text-xs font-extrabold leading-tight text-navy">
+              {spec.label}
+            </span>
+            {count > 0 ? (
+              <span
+                dir="ltr"
+                className="mt-0.5 inline-block font-heading text-[length:var(--text-badge-micro)] font-black text-slate-500"
+              >
+                ×{count}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <span
+          dir="ltr"
+          className={cn(
+            "shrink-0 font-heading text-xs font-black tabular-nums",
+            stepClass
+          )}
+        >
+          {spec.step > 0 ? `+${spec.step}` : spec.step}
+        </span>
+      </button>
+
+      {count > 0 ? (
+        <button
+          type="button"
+          onClick={onDecrement}
+          aria-label={removeAriaLabel}
+          className={cn(
+            "flex w-7 shrink-0 cursor-pointer items-center justify-center border-s transition-colors",
+            isPositive
+              ? "border-pitch-strong/20 bg-pitch-soft/60 text-pitch-strong hover:bg-danger/15 hover:text-danger"
+              : "border-danger/20 bg-danger/10 text-danger hover:bg-danger hover:text-white"
+          )}
+        >
+          <X aria-hidden="true" className="size-3.5" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function LiveWhatIfPanel({
   data,
   locale,
@@ -150,9 +572,9 @@ export function LiveWhatIfPanel({
   locale: Locale;
 }) {
   const copy = getDictionary(locale).live;
-  const { squad, rank, allPlayers, fixtures } = data;
+  const { squad, rank, allPlayers, fixtures, whatIfLiveStats } = data;
 
-  const [workspaceMode, setWorkspaceMode] = useState<"pitch" | "rivals">(
+  const [workspaceMode, setWorkspaceMode] = useState<"pitch" | "threats">(
     "pitch"
   );
   const [selectedFixtureId, setSelectedFixtureId] = useState<number | "all">(
@@ -161,10 +583,10 @@ export function LiveWhatIfPanel({
   const [search, setSearch] = useState("");
   const [activePlayer, setActivePlayer] = useState<LivePlayerMeta | null>(null);
 
-  // Simulation state
-  const [deltasByPlayer, setDeltasByPlayer] = useState<Record<number, number>>(
-    {}
-  );
+  // Per-event simulation state (enables deleting any individual event!)
+  const [eventsByPlayer, setEventsByPlayer] = useState<
+    Record<number, PlayerEventMap>
+  >({});
   const [simCaptainId, setSimCaptainId] = useState<number | null>(null);
   const [benchSwapApplied, setBenchSwapApplied] = useState(false);
   const [simBenchBoost, setSimBenchBoost] = useState(false);
@@ -178,7 +600,12 @@ export function LiveWhatIfPanel({
   const squadSlotById = useMemo(() => {
     const map = new Map<
       number,
-      { slot: LiveSquadSlot; rawPoints: number; isBench: boolean; isStarter: boolean }
+      {
+        slot: LiveSquadSlot;
+        rawPoints: number;
+        isBench: boolean;
+        isStarter: boolean;
+      }
     >();
     for (const s of squad.pitchStarters) {
       map.set(s.element, {
@@ -199,29 +626,51 @@ export function LiveWhatIfPanel({
     return map;
   }, [squad]);
 
-  // Quick lookup for live points of rival players too
-  const livePointsByPlayer = useMemo(() => {
-    const map = new Map<number, number>();
-    for (const s of [...squad.pitchStarters, ...squad.benchSlots]) {
-      map.set(s.element, s.rawPoints);
-    }
-    for (const row of [
-      ...rank.eoNearRank.boosters,
-      ...rank.eoNearRank.threatsScored,
-      ...rank.eoNearRank.threatsRemaining,
-      ...rank.eoNearRank.rivalBlanks,
-    ]) {
-      if (!map.has(row.player.id)) {
-        map.set(row.player.id, row.livePoints);
+  const getLiveStats = useMemo(() => {
+    return (pid: number): WhatIfPlayerLiveStats => {
+      const existing = whatIfLiveStats?.[pid];
+      if (existing) return existing;
+      const slot = squadSlotById.get(pid)?.slot;
+      if (slot) {
+        return {
+          ...EMPTY_LIVE_STATS,
+          pts: slot.rawPoints,
+          mins: slot.minutes,
+          g: slot.goals,
+          a: slot.assists,
+          cs: slot.cleanSheet ? 1 : 0,
+          sv: slot.saves,
+          bon: slot.confirmedBonus + slot.provisionalBonus,
+          yc: slot.yellowCards,
+          rc: slot.redCards,
+          fc: Math.max(1, slot.fixtures.length),
+          fin: slot.allFixturesFinished,
+          started: slot.fixtures.some((f) => f.started),
+        };
       }
+      return EMPTY_LIVE_STATS;
+    };
+  }, [whatIfLiveStats, squadSlotById]);
+
+  // Compute exact total raw-point delta per player from their active event log
+  const deltasByPlayer = useMemo(() => {
+    const out: Record<number, number> = {};
+    for (const [pidStr, eventMap] of Object.entries(eventsByPlayer)) {
+      const pid = Number(pidStr);
+      const player = playersById.get(pid);
+      if (!player || !eventMap) continue;
+      const catalog = buildPlayerEventCatalog(player, getLiveStats(pid), copy);
+      let sum = 0;
+      for (const [evKey, cnt] of Object.entries(eventMap)) {
+        const count = cnt ?? 0;
+        if (count <= 0) continue;
+        const spec = catalog.byId[evKey as WhatIfEventId];
+        if (spec) sum += spec.step * count;
+      }
+      if (sum !== 0) out[pid] = sum;
     }
-    for (const m of data.matchdayStakes) {
-      for (const p of m.ownedActive) map.set(p.player.id, p.rawPoints);
-      for (const p of m.rivalThreats) map.set(p.player.id, p.livePoints);
-      for (const p of m.dodgedRivals) map.set(p.player.id, p.livePoints);
-    }
-    return map;
-  }, [squad, rank.eoNearRank, data.matchdayStakes]);
+    return out;
+  }, [eventsByPlayer, playersById, getLiveStats, copy]);
 
   const effectiveSimCapId = simCaptainId ?? squad.activeCaptainId;
   const baseCapMult = squad.activeChip === "3xc" ? 3 : 2;
@@ -267,24 +716,71 @@ export function LiveWhatIfPanel({
     activeSimCapMult,
   ]);
 
-  const handleAdjust = (playerId: number, step: number) => {
-    setDeltasByPlayer((prev) => {
-      const nextVal = (prev[playerId] ?? 0) + step;
-      const nextMap = { ...prev };
-      if (nextVal === 0) {
-        delete nextMap[playerId];
+  const handleAddEvent = (
+    playerId: number,
+    eventId: WhatIfEventId,
+    maxCount: number
+  ) => {
+    setEventsByPlayer((prev) => {
+      const current = { ...(prev[playerId] ?? {}) };
+      const opposite = OPPOSITE_EVENT[eventId];
+      if (opposite && (current[opposite] ?? 0) > 0) {
+        const nextOpp = (current[opposite] ?? 0) - 1;
+        if (nextOpp <= 0) delete current[opposite];
+        else current[opposite] = nextOpp;
       } else {
-        nextMap[playerId] = Math.max(-20, Math.min(35, nextVal));
+        const curCount = current[eventId] ?? 0;
+        if (curCount >= maxCount) return prev;
+        current[eventId] = curCount + 1;
       }
-      return nextMap;
+      const next = { ...prev };
+      if (Object.keys(current).length === 0) {
+        delete next[playerId];
+      } else {
+        next[playerId] = current;
+      }
+      return next;
+    });
+  };
+
+  const handleDecrementEvent = (playerId: number, eventId: WhatIfEventId) => {
+    setEventsByPlayer((prev) => {
+      const current = { ...(prev[playerId] ?? {}) };
+      const curCount = current[eventId] ?? 0;
+      if (curCount <= 1) {
+        delete current[eventId];
+      } else {
+        current[eventId] = curCount - 1;
+      }
+      const next = { ...prev };
+      if (Object.keys(current).length === 0) {
+        delete next[playerId];
+      } else {
+        next[playerId] = current;
+      }
+      return next;
+    });
+  };
+
+  const handleRemoveEvent = (playerId: number, eventId: WhatIfEventId) => {
+    setEventsByPlayer((prev) => {
+      const current = { ...(prev[playerId] ?? {}) };
+      delete current[eventId];
+      const next = { ...prev };
+      if (Object.keys(current).length === 0) {
+        delete next[playerId];
+      } else {
+        next[playerId] = current;
+      }
+      return next;
     });
   };
 
   const handleClearPlayer = (playerId: number) => {
-    setDeltasByPlayer((prev) => {
-      const nextMap = { ...prev };
-      delete nextMap[playerId];
-      return nextMap;
+    setEventsByPlayer((prev) => {
+      const next = { ...prev };
+      delete next[playerId];
+      return next;
     });
     if (simCaptainId === playerId) {
       setSimCaptainId(null);
@@ -292,7 +788,7 @@ export function LiveWhatIfPanel({
   };
 
   const handleResetAll = () => {
-    setDeltasByPlayer({});
+    setEventsByPlayer({});
     setSimCaptainId(null);
     setBenchSwapApplied(false);
     setSimBenchBoost(false);
@@ -419,10 +915,18 @@ export function LiveWhatIfPanel({
     simBenchBoost,
   ]);
 
-  // Rival / Match player list (clean rows — tap any row to open action dialog!)
-  const rivalPlayersList = useMemo(() => {
+  // Strict Rank Threats list — NEVER includes any player who helps your rank!
+  const threatPlayersList = useMemo(() => {
     const q = search.trim().toLowerCase();
-    let pool = allPlayers;
+
+    const isHelpfulToMyRank = (pid: number): boolean => {
+      const actualMult = squad.multiplierByElement[pid] ?? 0;
+      if (actualMult <= 0) return false;
+      const eo = rank.playerEoMap[pid]?.nearEo ?? 0;
+      return actualMult * 100 >= eo;
+    };
+
+    let pool = allPlayers.filter((p) => !isHelpfulToMyRank(p.id));
 
     if (selectedFixtureId !== "all") {
       const fix = fixtures.find((f) => f.id === selectedFixtureId);
@@ -442,21 +946,25 @@ export function LiveWhatIfPanel({
     } else if (selectedFixtureId === "all") {
       pool = pool.filter((p) => {
         const eo = rank.playerEoMap[p.id]?.nearEo ?? p.selectedByPercent;
-        const mult = squad.multiplierByElement[p.id] ?? 0;
-        return eo > mult * 100 + 6;
+        const actualMult = squad.multiplierByElement[p.id] ?? 0;
+        return eo - actualMult * 100 > 4;
       });
     }
 
     return [...pool]
       .sort((a, b) => {
-        const aDelta = deltasByPlayer[a.id] ? 1 : 0;
-        const bDelta = deltasByPlayer[b.id] ? 1 : 0;
-        if (aDelta !== bDelta) return bDelta - aDelta;
-        const eoA = rank.playerEoMap[a.id]?.nearEo ?? a.selectedByPercent;
-        const eoB = rank.playerEoMap[b.id]?.nearEo ?? b.selectedByPercent;
-        return eoB - eoA;
+        const aHas = deltasByPlayer[a.id] ? 1 : 0;
+        const bHas = deltasByPlayer[b.id] ? 1 : 0;
+        if (aHas !== bHas) return bHas - aHas;
+        const netThreatA =
+          (rank.playerEoMap[a.id]?.nearEo ?? a.selectedByPercent) -
+          (squad.multiplierByElement[a.id] ?? 0) * 100;
+        const netThreatB =
+          (rank.playerEoMap[b.id]?.nearEo ?? b.selectedByPercent) -
+          (squad.multiplierByElement[b.id] ?? 0) * 100;
+        return netThreatB - netThreatA;
       })
-      .slice(0, 14);
+      .slice(0, 16);
   }, [
     allPlayers,
     fixtures,
@@ -488,6 +996,32 @@ export function LiveWhatIfPanel({
   const activeSlotInfo = activePlayer
     ? squadSlotById.get(activePlayer.id) ?? null
     : null;
+  const activeStats = activePlayer
+    ? getLiveStats(activePlayer.id)
+    : EMPTY_LIVE_STATS;
+  const activeCatalog = useMemo(() => {
+    if (!activePlayer) return null;
+    return buildPlayerEventCatalog(activePlayer, activeStats, copy);
+  }, [activePlayer, activeStats, copy]);
+  const activePlayerEvents = useMemo(
+    () =>
+      activePlayer
+        ? (eventsByPlayer[activePlayer.id] ?? EMPTY_EVENT_MAP)
+        : EMPTY_EVENT_MAP,
+    [activePlayer, eventsByPlayer]
+  );
+  const activeEventChips = useMemo(() => {
+    if (!activeCatalog) return [];
+    const list: Array<{ spec: WhatIfEventSpec; count: number }> = [];
+    for (const [evKey, cnt] of Object.entries(activePlayerEvents)) {
+      const count = cnt ?? 0;
+      const spec = activeCatalog.byId[evKey as WhatIfEventId];
+      if (spec && count > 0) {
+        list.push({ spec, count });
+      }
+    }
+    return list;
+  }, [activeCatalog, activePlayerEvents]);
   const activeDelta = activePlayer
     ? (deltasByPlayer[activePlayer.id] ?? 0)
     : 0;
@@ -495,11 +1029,48 @@ export function LiveWhatIfPanel({
     ? (rank.playerEoMap[activePlayer.id]?.nearEo ??
       activePlayer.selectedByPercent)
     : 0;
-  const activeRawPts = activePlayer
-    ? (livePointsByPlayer.get(activePlayer.id) ?? null)
-    : null;
   const activeIsSimCap =
     activePlayer !== null && activePlayer.id === effectiveSimCapId;
+
+  const activeRealFactTags = useMemo(() => {
+    if (!activePlayer) return [];
+    const tags: Array<{ key: string; label: string; tone: "good" | "bad" | "gold" }> =
+      [];
+    if (activeStats.g > 0) {
+      tags.push({
+        key: "g",
+        label: format(copy.whatIfLiveTagGoals, { n: activeStats.g }),
+        tone: "good",
+      });
+    }
+    if (activeStats.a > 0) {
+      tags.push({
+        key: "a",
+        label: format(copy.whatIfLiveTagAssists, { n: activeStats.a }),
+        tone: "good",
+      });
+    }
+    if (activeStats.cs > 0 && cleanSheetPointsForPosition(activePlayer.positionId) > 0) {
+      tags.push({ key: "cs", label: copy.whatIfLiveTagCs, tone: "good" });
+    }
+    if (activeStats.bon > 0) {
+      tags.push({
+        key: "bon",
+        label: format(copy.whatIfLiveTagBonus, { n: activeStats.bon }),
+        tone: "gold",
+      });
+    }
+    if (activeStats.def > 0) {
+      tags.push({ key: "def", label: copy.whatIfLiveTagDefcon, tone: "good" });
+    }
+    if (activeStats.yc > 0) {
+      tags.push({ key: "yc", label: copy.whatIfLiveTagYc, tone: "gold" });
+    }
+    if (activeStats.rc > 0) {
+      tags.push({ key: "rc", label: copy.whatIfLiveTagRc, tone: "bad" });
+    }
+    return tags;
+  }, [activePlayer, activeStats, copy]);
 
   const displaySquad = useMemo(
     () => ({
@@ -605,7 +1176,7 @@ export function LiveWhatIfPanel({
             </div>
           </div>
 
-          {/* Slim Removable Active Scenarios Strip (only when active) */}
+          {/* Slim Removable Active Scenarios Strip (click name to edit, × to remove) */}
           {simResult.hasChanges ? (
             <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-white/12 pt-2">
               {simCaptainId !== null &&
@@ -659,31 +1230,44 @@ export function LiveWhatIfPanel({
               ) : null}
 
               {activeEntries.map((item) => (
-                <button
+                <div
                   key={item.player.id}
-                  type="button"
-                  onClick={() => handleClearPlayer(item.player.id)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/14 px-2 py-0.5 text-[length:var(--text-badge-micro)] font-bold text-white hover:bg-white/24"
+                  className="inline-flex items-center overflow-hidden rounded-full bg-white/14 text-[length:var(--text-badge-micro)] font-bold text-white"
                 >
-                  <span dir="ltr">{item.player.webName}</span>
-                  <span
-                    dir="ltr"
-                    className={cn(
-                      "font-heading font-black",
-                      item.delta > 0 ? "text-pitch" : "text-danger"
-                    )}
+                  <button
+                    type="button"
+                    onClick={() => setActivePlayer(item.player)}
+                    className="inline-flex cursor-pointer items-center gap-1 py-0.5 ps-2 pe-1 hover:bg-white/10"
                   >
-                    {item.delta > 0 ? `+${item.delta}` : item.delta}
-                  </span>
-                  <X aria-hidden="true" className="size-2.5 opacity-75" />
-                </button>
+                    <span dir="ltr">{item.player.webName}</span>
+                    <span
+                      dir="ltr"
+                      className={cn(
+                        "font-heading font-black",
+                        item.delta > 0 ? "text-pitch" : "text-danger"
+                      )}
+                    >
+                      {item.delta > 0 ? `+${item.delta}` : item.delta}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleClearPlayer(item.player.id)}
+                    aria-label={format(copy.whatIfRemoveEventAria, {
+                      event: item.player.webName,
+                    })}
+                    className="inline-flex cursor-pointer items-center justify-center border-s border-white/15 px-1.5 py-0.5 opacity-80 hover:bg-danger/60 hover:opacity-100"
+                  >
+                    <X aria-hidden="true" className="size-2.5" />
+                  </button>
+                </div>
               ))}
             </div>
           ) : null}
         </div>
       </div>
 
-      {/* LAYER 2: CLEAN 2-MODE WORKSPACE (Your Interactive Pitch | + Rival / Match) */}
+      {/* LAYER 2: CLEAN 2-MODE WORKSPACE (Your Pitch | Rank Threats) */}
       <div className="mx-auto max-w-3xl space-y-3.5">
         <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200/90 bg-white p-1 shadow-2xs">
           <button
@@ -700,10 +1284,10 @@ export function LiveWhatIfPanel({
           </button>
           <button
             type="button"
-            onClick={() => setWorkspaceMode("rivals")}
+            onClick={() => setWorkspaceMode("threats")}
             className={cn(
               "h-9 cursor-pointer rounded-xl px-3 text-xs font-extrabold transition-colors sm:text-sm",
-              workspaceMode === "rivals"
+              workspaceMode === "threats"
                 ? "bg-navy text-pitch shadow-2xs"
                 : "text-slate-600 hover:text-navy"
             )}
@@ -714,12 +1298,10 @@ export function LiveWhatIfPanel({
 
         {workspaceMode === "pitch" ? (
           <div className="space-y-3">
-            {/* Simple 1-Line Tap Instruction */}
             <p className="text-center text-xs font-semibold text-slate-500">
               {copy.whatIfPitchTapHint}
             </p>
 
-            {/* INTERACTIVE 3D PITCH SIMULATOR (Tap any starter or bench player!) */}
             <LivePitchView
               squad={displaySquad}
               playerEoMap={rank.playerEoMap}
@@ -731,7 +1313,6 @@ export function LiveWhatIfPanel({
               compactHeader
             />
 
-            {/* 1 Clean Row of Instant Quick What-Ifs (Zero Clutter!) */}
             {bestAltCap || rank.bestBenchSwap || canSimulateChips ? (
               <section className="rounded-2xl border border-slate-200/90 bg-white px-3.5 py-3 shadow-xs">
                 <p className="mb-2 flex items-center gap-1.5 text-[length:var(--text-live-micro)] font-extrabold text-slate-500">
@@ -871,45 +1452,95 @@ export function LiveWhatIfPanel({
             ) : null}
           </div>
         ) : (
-          /* MODE 2: CLEAN RIVAL / MATCH EVENT PICKER (Tap any player row -> clean action sheet!) */
+          /* MODE 2: RANK THREATS & ZERO-SCROLL CREST MATCH GRID */
           <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-            <div className="space-y-2.5 border-b border-slate-100 px-3.5 py-3">
-              {/* Match Filter Chips */}
-              <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedFixtureId("all")}
-                  className={cn(
-                    "h-7.5 shrink-0 cursor-pointer rounded-xl px-2.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors",
-                    selectedFixtureId === "all"
-                      ? "bg-navy text-pitch"
-                      : "border border-slate-200 bg-slate-50 text-slate-600 hover:text-navy"
-                  )}
-                >
-                  {copy.whatIfAllMatchesOption}
-                </button>
-                {fixtures.map((fix) => (
-                  <button
-                    key={fix.id}
-                    type="button"
-                    onClick={() => setSelectedFixtureId(fix.id)}
-                    className={cn(
-                      "inline-flex h-7.5 shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2.5 font-heading text-[length:var(--text-live-micro)] font-extrabold transition-colors",
-                      selectedFixtureId === fix.id
-                        ? "bg-navy text-pitch"
-                        : "border border-slate-200 bg-slate-50 text-navy hover:border-navy/35"
-                    )}
-                  >
-                    <span dir="ltr">
-                      {fix.homeShort}
-                      {fix.started
-                        ? ` ${fix.homeScore ?? 0}-${fix.awayScore ?? 0} `
-                        : " v "}
-                      {fix.awayShort}
-                    </span>
-                  </button>
-                ))}
-              </div>
+            <div className="space-y-2.5 border-b border-slate-100 px-3 py-3 sm:px-4">
+              {/* All Rank Threats Full-Width Selector */}
+              <button
+                type="button"
+                onClick={() => setSelectedFixtureId("all")}
+                className={cn(
+                  "flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-xs font-extrabold transition-colors",
+                  selectedFixtureId === "all"
+                    ? "border-navy bg-navy text-pitch shadow-2xs"
+                    : "border-slate-200 bg-slate-50 text-navy hover:border-navy/35 hover:bg-white"
+                )}
+              >
+                <span>{copy.whatIfAllMatchesOption}</span>
+              </button>
+
+              {/* Zero-Horizontal-Scroll 2-Column Match Grid with Team Crests */}
+              {fixtures.length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="text-[length:var(--text-badge-micro)] font-extrabold text-slate-400">
+                    {copy.whatIfPickMatchLabel}
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                    {fixtures.map((fix) => {
+                      const isSelected = selectedFixtureId === fix.id;
+                      const isLive = fix.started && !fix.finished;
+                      return (
+                        <button
+                          key={fix.id}
+                          type="button"
+                          onClick={() =>
+                            setSelectedFixtureId(isSelected ? "all" : fix.id)
+                          }
+                          dir="ltr"
+                          className={cn(
+                            "flex h-9.5 cursor-pointer items-center justify-between gap-1 rounded-xl border px-2 font-heading transition-all tabular-nums",
+                            isSelected
+                              ? "border-navy bg-navy text-white shadow-2xs"
+                              : isLive
+                                ? "border-pitch/50 bg-pitch-soft/35 text-navy hover:border-pitch-strong"
+                                : "border-slate-200 bg-slate-50/75 text-navy hover:border-navy/35 hover:bg-white"
+                          )}
+                        >
+                          <span className="flex min-w-0 items-center gap-1">
+                            <TeamBadge
+                              code={fix.homeCode}
+                              shortName={fix.homeShort}
+                              className="size-4 shrink-0"
+                            />
+                            <span className="truncate text-[length:var(--text-live-micro)] font-extrabold">
+                              {fix.homeShort}
+                            </span>
+                          </span>
+
+                          <span
+                            className={cn(
+                              "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-black",
+                              isSelected
+                                ? "bg-white/15 text-pitch"
+                                : isLive
+                                  ? "bg-pitch text-navy-deep"
+                                  : "bg-white text-navy ring-1 ring-slate-200/80"
+                            )}
+                          >
+                            {isLive ? (
+                              <span className="size-1.5 rounded-full bg-current animate-live-pulse" />
+                            ) : null}
+                            {fix.started
+                              ? `${fix.homeScore ?? 0}-${fix.awayScore ?? 0}`
+                              : copy.whatIfVsShort}
+                          </span>
+
+                          <span className="flex min-w-0 items-center justify-end gap-1">
+                            <span className="truncate text-[length:var(--text-live-micro)] font-extrabold">
+                              {fix.awayShort}
+                            </span>
+                            <TeamBadge
+                              code={fix.awayCode}
+                              shortName={fix.awayShort}
+                              className="size-4 shrink-0"
+                            />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
 
               {/* Clean Search */}
               <div className="relative">
@@ -931,19 +1562,26 @@ export function LiveWhatIfPanel({
               </p>
             </div>
 
-            {rivalPlayersList.length === 0 ? (
+            {threatPlayersList.length === 0 ? (
               <p className="px-4 py-8 text-center text-xs text-slate-500">
-                {copy.whatIfEmptySearch}
+                {search.trim().length > 0
+                  ? copy.whatIfEmptySearch
+                  : copy.whatIfEmptyThreatsInMatch}
               </p>
             ) : (
               <div className="divide-y divide-slate-100">
-                {rivalPlayersList.map((player) => {
+                {threatPlayersList.map((player) => {
                   const eo =
                     rank.playerEoMap[player.id]?.nearEo ??
                     player.selectedByPercent;
                   const delta = deltasByPlayer[player.id] ?? 0;
-                  const pts = livePointsByPlayer.get(player.id) ?? null;
-                  const mult = getSimMultiplier(player.id);
+                  const pStats = getLiveStats(player.id);
+                  const actualMult = squad.multiplierByElement[player.id] ?? 0;
+                  const slotInfo = squadSlotById.get(player.id);
+                  const hurtPct = Math.max(
+                    0,
+                    Math.round(eo - actualMult * 100)
+                  );
 
                   return (
                     <button
@@ -962,7 +1600,7 @@ export function LiveWhatIfPanel({
                           />
                         </div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <TeamBadge
                               code={player.teamCode}
                               shortName={player.teamShort}
@@ -974,16 +1612,20 @@ export function LiveWhatIfPanel({
                             >
                               {player.webName}
                             </span>
-                            {mult > 0 ? (
-                              <span className="rounded bg-pitch-soft px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-pitch-strong">
-                                {copy.whatIfRoleStarter}
+                            {actualMult > 0 && hurtPct > 0 ? (
+                              <span className="rounded bg-danger/10 px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-danger">
+                                {format(copy.whatIfHurtsBadge, { pct: hurtPct })}
+                              </span>
+                            ) : slotInfo?.isBench ? (
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-bold text-slate-600">
+                                {copy.whatIfRoleBench}
                               </span>
                             ) : null}
                           </div>
                           <p className="mt-0.5 text-[length:var(--text-live-micro)] text-slate-500 tabular-nums">
                             {format(copy.matchEoShort, { pct: Math.round(eo) })}
-                            {pts !== null
-                              ? ` · ${formatPointsText(pts, copy)}`
+                            {pStats.started
+                              ? ` · ${formatPointsText(pStats.pts, copy)}`
                               : ""}
                           </p>
                         </div>
@@ -1017,15 +1659,15 @@ export function LiveWhatIfPanel({
         )}
       </div>
 
-      {/* CLEAN FOCUSED 1-PLAYER ACTION DIALOG (Opens on Pitch Tap or Rival Row Tap!) */}
+      {/* FOCUSED 1-PLAYER REALITY-AWARE EVENT DIALOG */}
       <Dialog
         open={activePlayer !== null}
         onOpenChange={(open) => {
           if (!open) setActivePlayer(null);
         }}
       >
-        <DialogContent className="max-w-sm overflow-x-hidden">
-          {activePlayer ? (
+        <DialogContent className="max-h-[88dvh] max-w-md overflow-x-hidden overflow-y-auto">
+          {activePlayer && activeCatalog ? (
             <>
               <DialogHeader className="text-start">
                 <div className="flex items-center gap-3">
@@ -1049,11 +1691,9 @@ export function LiveWhatIfPanel({
                       </span>
                     </DialogTitle>
                     <DialogDescription className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
-                      {activeRawPts !== null ? (
-                        <span className="font-bold text-navy">
-                          {formatPointsText(activeRawPts, copy)}
-                        </span>
-                      ) : null}
+                      <span className="font-bold text-navy">
+                        {formatPointsText(activeStats.pts, copy)}
+                      </span>
                       <span>·</span>
                       <span>
                         {format(copy.matchEoShort, {
@@ -1074,11 +1714,30 @@ export function LiveWhatIfPanel({
                         </span>
                       ) : null}
                     </DialogDescription>
+                    {activeRealFactTags.length > 0 ? (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                        {activeRealFactTags.map((tag) => (
+                          <span
+                            key={tag.key}
+                            className={cn(
+                              "rounded-md px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold",
+                              tag.tone === "good"
+                                ? "bg-pitch-soft text-pitch-strong"
+                                : tag.tone === "gold"
+                                  ? "bg-gold-soft text-navy"
+                                  : "bg-danger/12 text-danger"
+                            )}
+                          >
+                            {tag.label}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               </DialogHeader>
 
-              {/* Live Rank Preview Strip INSIDE the Dialog! */}
+              {/* Live Rank Preview Strip INSIDE the Dialog */}
               <div className="flex items-center justify-between gap-2 rounded-xl bg-navy-deep px-3 py-2 text-white tabular-nums">
                 <div>
                   <span className="block text-[length:var(--text-badge-micro)] font-bold text-white/65">
@@ -1111,6 +1770,62 @@ export function LiveWhatIfPanel({
                   </span>
                 )}
               </div>
+
+              {/* Removable Added Events Strip (Delete any individual event in 1 tap!) */}
+              {activeEventChips.length > 0 ? (
+                <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/90 p-2.5">
+                  <p className="text-[length:var(--text-badge-micro)] font-extrabold text-slate-500">
+                    {renderWithLtrTokens(copy.whatIfAddedEventsLabel, {
+                      name: activePlayer.webName,
+                    })}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeEventChips.map(({ spec, count }) => {
+                      const totalPts = spec.step * count;
+                      return (
+                        <button
+                          key={spec.id}
+                          type="button"
+                          onClick={() =>
+                            handleRemoveEvent(activePlayer.id, spec.id)
+                          }
+                          aria-label={format(copy.whatIfRemoveEventAria, {
+                            event: spec.label,
+                          })}
+                          className={cn(
+                            "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-[length:var(--text-live-micro)] font-extrabold transition-colors",
+                            totalPts > 0
+                              ? "border-pitch-strong/30 bg-white text-navy hover:border-danger hover:bg-danger/6 hover:text-danger"
+                              : "border-danger/30 bg-white text-danger hover:bg-danger hover:text-white"
+                          )}
+                        >
+                          <WhatIfEventIcon
+                            kind={spec.icon}
+                            cancelled={spec.cancelled}
+                            className="size-3.5"
+                          />
+                          <span>{spec.label}</span>
+                          {count > 1 ? (
+                            <span dir="ltr" className="font-heading font-black">
+                              ×{count}
+                            </span>
+                          ) : null}
+                          <span
+                            dir="ltr"
+                            className={cn(
+                              "font-heading font-black",
+                              totalPts > 0 ? "text-pitch-strong" : "text-danger"
+                            )}
+                          >
+                            {totalPts > 0 ? `+${totalPts}` : totalPts}
+                          </span>
+                          <X aria-hidden="true" className="size-3 opacity-75" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
 
               {/* Captain / Bench Boost Quick Actions for Your Squad */}
               {activeSlotInfo?.isStarter ? (
@@ -1183,61 +1898,91 @@ export function LiveWhatIfPanel({
                 </button>
               ) : null}
 
-              {/* Add Points Grid */}
-              <div className="space-y-1.5">
-                <p className="text-[length:var(--text-live-micro)] font-extrabold text-pitch-strong">
-                  {copy.whatIfAddEventsHeading}
-                </p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {getAddActions(activePlayer.positionId, copy).map((act) => (
-                    <button
-                      key={act.key}
-                      type="button"
-                      onClick={() => handleAdjust(activePlayer.id, act.step)}
-                      className="flex h-9 cursor-pointer items-center justify-between rounded-xl border border-pitch-strong/25 bg-pitch-soft/55 px-3 text-xs font-extrabold text-navy transition-all hover:bg-pitch hover:text-navy-deep active:scale-95"
-                    >
-                      <span>{act.label}</span>
-                      <span
-                        dir="ltr"
-                        className="font-heading font-black text-pitch-strong tabular-nums"
-                      >
-                        +{act.step}
-                      </span>
-                    </button>
-                  ))}
+              {/* SECTION 1: Positive Events (strictly valid for position & remaining headroom) */}
+              {activeCatalog.positive.length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="text-[length:var(--text-live-micro)] font-extrabold text-pitch-strong">
+                    {copy.whatIfAddEventsHeading}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {activeCatalog.positive.map((spec) => (
+                      <EventTile
+                        key={spec.id}
+                        spec={spec}
+                        count={activePlayerEvents[spec.id] ?? 0}
+                        onAdd={() =>
+                          handleAddEvent(activePlayer.id, spec.id, spec.max)
+                        }
+                        onDecrement={() =>
+                          handleDecrementEvent(activePlayer.id, spec.id)
+                        }
+                        removeAriaLabel={format(copy.whatIfRemoveEventAria, {
+                          event: spec.label,
+                        })}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
+              ) : null}
 
-              {/* Cancel / Lose Points Grid */}
-              <div className="space-y-1.5">
-                <p className="text-[length:var(--text-live-micro)] font-extrabold text-danger">
-                  {copy.whatIfCancelEventsHeading}
-                </p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {getCancelActions(activePlayer.positionId, copy).map(
-                    (act) => (
-                      <button
-                        key={act.key}
-                        type="button"
-                        onClick={() => handleAdjust(activePlayer.id, act.step)}
-                        className="flex h-9 cursor-pointer items-center justify-between rounded-xl border border-danger/25 bg-danger/6 px-3 text-xs font-extrabold text-danger transition-all hover:bg-danger hover:text-white active:scale-95"
-                      >
-                        <span className="truncate">{act.label}</span>
-                        <span
-                          dir="ltr"
-                          className="font-heading font-black tabular-nums"
-                        >
-                          {act.step}
-                        </span>
-                      </button>
-                    )
-                  )}
+              {/* SECTION 2: Undo Real GW Events (ONLY shown when this player has real events to cancel!) */}
+              {activeCatalog.undoReal.length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="text-[length:var(--text-live-micro)] font-extrabold text-navy">
+                    {copy.whatIfUndoRealHeading}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {activeCatalog.undoReal.map((spec) => (
+                      <EventTile
+                        key={spec.id}
+                        spec={spec}
+                        count={activePlayerEvents[spec.id] ?? 0}
+                        onAdd={() =>
+                          handleAddEvent(activePlayer.id, spec.id, spec.max)
+                        }
+                        onDecrement={() =>
+                          handleDecrementEvent(activePlayer.id, spec.id)
+                        }
+                        removeAriaLabel={format(copy.whatIfRemoveEventAria, {
+                          event: spec.label,
+                        })}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
+              ) : null}
+
+              {/* SECTION 3: Cards & Negative Events */}
+              {activeCatalog.negative.length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="text-[length:var(--text-live-micro)] font-extrabold text-danger">
+                    {copy.whatIfCancelEventsHeading}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {activeCatalog.negative.map((spec) => (
+                      <EventTile
+                        key={spec.id}
+                        spec={spec}
+                        count={activePlayerEvents[spec.id] ?? 0}
+                        onAdd={() =>
+                          handleAddEvent(activePlayer.id, spec.id, spec.max)
+                        }
+                        onDecrement={() =>
+                          handleDecrementEvent(activePlayer.id, spec.id)
+                        }
+                        removeAriaLabel={format(copy.whatIfRemoveEventAria, {
+                          event: spec.label,
+                        })}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ) : null}
 
               {/* Footer Actions */}
               <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-                {activeDelta !== 0 || simCaptainId === activePlayer.id ? (
+                {activeEventChips.length > 0 ||
+                simCaptainId === activePlayer.id ? (
                   <button
                     type="button"
                     onClick={() => handleClearPlayer(activePlayer.id)}

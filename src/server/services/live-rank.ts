@@ -300,6 +300,26 @@ export type SeasonChipsSummary = {
   allSeasonUsed: Array<{ code: FplChipCode; gw: number }>;
 };
 
+export type WhatIfPlayerLiveStats = {
+  pts: number;
+  mins: number;
+  g: number;
+  a: number;
+  cs: number;
+  gc: number;
+  sv: number;
+  def: number;
+  bon: number;
+  yc: number;
+  rc: number;
+  og: number;
+  ps: number;
+  pm: number;
+  fc: number;
+  fin: boolean;
+  started: boolean;
+};
+
 export type LiveManagerDashboardData = {
   gameweekId: number;
   gameweeks: GameweekRef[];
@@ -318,6 +338,7 @@ export type LiveManagerDashboardData = {
   popularTransfers: PopularGwTransferItem[];
   seasonChips: SeasonChipsSummary;
   allPlayers: LivePlayerMeta[];
+  whatIfLiveStats: Record<number, WhatIfPlayerLiveStats>;
   rank: LiveRankIntelligence;
   edgeRadar: EdgeRadarItem[];
   matchdayStakes: MatchdayStakeCard[];
@@ -2828,6 +2849,40 @@ export async function loadLiveManagerDashboard(
   });
   const seasonChips = buildSeasonChipsSummary(managerHistory, gameweekId);
 
+  const squadElementSet = new Set<number>([
+    ...squadEval.pitchStarters.map((s) => s.element),
+    ...squadEval.benchSlots.map((s) => s.element),
+  ]);
+  const whatIfLiveStats: Record<number, WhatIfPlayerLiveStats> = {};
+  for (const [pid, rt] of livePlayers.entries()) {
+    if (
+      rt.minutes > 0 ||
+      rt.startedFixtures > 0 ||
+      rt.fixtureCount > 1 ||
+      squadElementSet.has(pid)
+    ) {
+      whatIfLiveStats[pid] = {
+        pts: rt.livePoints,
+        mins: rt.minutes,
+        g: rt.goals,
+        a: rt.assists,
+        cs: rt.cleanSheetsCount,
+        gc: rt.goalsConceded,
+        sv: rt.saves,
+        def: rt.defconEarnedCount,
+        bon: rt.confirmedBonus + rt.provisionalBonus,
+        yc: rt.yellowCards,
+        rc: rt.redCards,
+        og: rt.ownGoals,
+        ps: rt.penaltiesSaved,
+        pm: rt.penaltiesMissed,
+        fc: Math.max(1, rt.fixtureCount),
+        fin: rt.allFixturesFinished,
+        started: rt.startedFixtures > 0,
+      };
+    }
+  }
+
   return {
     ok: true,
     needsLiveRefresh: needsBackgroundRefresh,
@@ -2853,6 +2908,7 @@ export async function loadLiveManagerDashboard(
       popularTransfers,
       seasonChips,
       allPlayers: players,
+      whatIfLiveStats,
       rank: rankIntel,
       edgeRadar,
       matchdayStakes,

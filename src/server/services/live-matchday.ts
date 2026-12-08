@@ -69,6 +69,8 @@ const SPARSE_STAT_KEYS = [
   "own_goals",
   "penalties_saved",
   "penalties_missed",
+  "goals_conceded",
+  "clean_sheets",
 ] as const;
 
 type RawBreakdownStat = {

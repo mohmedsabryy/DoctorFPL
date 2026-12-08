@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{extra}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{req}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{shared}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{val}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{req}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{shared}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{val}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -2299,8 +2299,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.whatIfNeedMore` | {pts} off | باقي {pts} |
 | `live.whatIfRankSwing` | Rank Swing | التغيّر في الترتيب |
 | `live.whatIfModePitch` | Your Pitch | ملعبك التفاعلي |
-| `live.whatIfModeRivals` | + Rival / Match | + حدث لمنافس |
-| `live.whatIfPitchTapHint` | Tap any player to add/cancel events or swap captain | اضغط على أي لاعب لتعديل نقاطه أو تعيينه كابتن |
+| `live.whatIfModeRivals` | Rank Threats | تهديدات الترتيب |
+| `live.whatIfPitchTapHint` | Tap any player to simulate events or swap captain | اضغط على أي لاعب لمحاكاة أحداثه أو تعيينه كابتن |
 | `live.whatIfQuickIdeasLabel` | Quick What-Ifs | سيناريوهات سريعة |
 | `live.whatIfDecisionsTitle` | What If You Changed a Decision? | لو غيّرت قراراتك في الجولة |
 | `live.whatIfCapPickerTitle` | Try Another Captain | جرّب كابتن آخر |
@@ -2314,16 +2314,42 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.whatIfToggleBenchBoost` | Bench Boost | بنش بوست |
 | `live.whatIfToggleTripleCap` | Triple Captain | تريبل كابتن |
 | `live.whatIfQuickBenchSwapClean` | Start {bench} over {out} | مشاركة {bench} بدل {out} |
-| `live.whatIfAddEventsHeading` | Add Points | إضافة نقاط |
-| `live.whatIfCancelEventsHeading` | Cancel / Lose Points | إلغاء أو خصم نقاط |
+| `live.whatIfAddEventsHeading` | Positive Events | أحداث إيجابية (+) |
+| `live.whatIfCancelEventsHeading` | Cards & Negative Events | بطاقات وأحداث سلبية (-) |
+| `live.whatIfUndoRealHeading` | Undo Real GW Events | تعديل أحداث وقعت بالفعل |
+| `live.whatIfAddedEventsLabel` | Added for {name} | أحداث مضافة لـ {name} |
+| `live.whatIfRemoveEventAria` | Remove {event} | حذف {event} |
 | `live.whatIfEvtLoseCs` | Lose CS | ضياع كلين شيت |
 | `live.whatIfEvtCancelGoal` | Cancel Goal | إلغاء هدف |
 | `live.whatIfEvtCancelAssist` | Cancel Assist | إلغاء أسيست |
-| `live.whatIfClearPlayer` | Clear player | مسح تعديل اللاعب |
+| `live.whatIfEvtLoseBonus` | Lose Bonus | سحب بونص |
+| `live.whatIfEvtCancelDefcon` | Cancel DEFCON | إلغاء DEFCON |
+| `live.whatIfEvtCancelPenSave` | Cancel Pen Save | إلغاء تصدي جزاء |
+| `live.whatIfEvtLoseSaves` | Lose Save Pt | خصم تصديات |
+| `live.whatIfEvtCancelYellow` | Cancel Yellow | إلغاء إنذار |
+| `live.whatIfEvtCancelRed` | Cancel Red | إلغاء طرد |
+| `live.whatIfEvtCancelOwnGoal` | Cancel Own Goal | إلغاء هدف عكسي |
+| `live.whatIfEvtCancelPenMiss` | Cancel Pen Miss | إلغاء إضاعة جزاء |
+| `live.whatIfEvtCancelConcede` | Cancel 2 Conceded | إلغاء هدفين |
+| `live.whatIfEvtMins60` | 60+ Mins | لعب 60+ د |
+| `live.whatIfEvtRedCard` | Red Card | طرد مباشر |
+| `live.whatIfEvtOwnGoal` | Own Goal | هدف عكسي |
+| `live.whatIfEvtPenMiss` | Pen Miss | إضاعة جزاء |
+| `live.whatIfClearPlayer` | Clear all | مسح الكل |
 | `live.whatIfDoneBtn` | Done | تم |
-| `live.whatIfPickMatchLabel` | Filter by Match | اختر مباراة |
-| `live.whatIfAllMatchesOption` | Top Threats (All Matches) | أخطر المنافسين (كل المباريات) |
-| `live.whatIfRivalTapHint` | Tap a player to simulate or cancel their points | اضغط على أي لاعب لإضافة أو إلغاء نقاطه |
+| `live.whatIfPickMatchLabel` | GW Matches | مباريات الجولة |
+| `live.whatIfAllMatchesOption` | All Rank Threats | كل تهديدات الترتيب |
+| `live.whatIfRivalTapHint` | Only players who hurt your rank when they score — tap to simulate | اللاعبون الذين يضرّون ترتيبك فقط — اضغط على أي لاعب للمحاكاة |
+| `live.whatIfHurtsBadge` | Hurts -{pct}% | يضرك -{pct}% |
+| `live.whatIfEmptyThreatsInMatch` | No rank-hurting players in this match. | لا يوجد لاعبون يضرّون ترتيبك في هذه المباراة. |
+| `live.whatIfLiveTagGoals` | {n}G | {n} هدف |
+| `live.whatIfLiveTagAssists` | {n}A | {n} أسيست |
+| `live.whatIfLiveTagCs` | CS | كلين شيت |
+| `live.whatIfLiveTagBonus` | +{n}B | +{n} بونص |
+| `live.whatIfLiveTagYc` | YC | إنذار |
+| `live.whatIfLiveTagRc` | RC | طرد |
+| `live.whatIfLiveTagDefcon` | DEFCON | DEFCON |
+| `live.whatIfVsShort` | v | v |
 | `live.whatIfEventsTitle` | Simulate Player Events | أحداث اللاعبين |
 | `live.whatIfYourSquad` | My XI | تشكيلتي |
 | `live.whatIfBenchTab` | Bench | الدكة |
@@ -2338,11 +2364,11 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.whatIfEvtAssist` | Assist | أسيست |
 | `live.whatIfEvtCs` | Clean Sheet | كلين شيت |
 | `live.whatIfEvtBonus` | Bonus | بونص |
-| `live.whatIfEvtDefcon` | DEFCON | دفاع |
-| `live.whatIfEvtPenSave` | Pen Save | تصدي جزاء |
+| `live.whatIfEvtDefcon` | DEFCON | DEFCON |
+| `live.whatIfEvtPenSave` | Pen Save | تصدي ركلة جزاء |
 | `live.whatIfEvtSaves` | 3 Saves | 3 تصديات |
-| `live.whatIfEvtConcede` | 2 Conceded | استقبل هدفين |
-| `live.whatIfEvtCard` | Yellow | إنذار |
+| `live.whatIfEvtConcede` | 2 Conceded | استقبال هدفين |
+| `live.whatIfEvtCard` | Yellow Card | إنذار أصفر |
 | `live.whatIfAddGoal` | +Goal | +هدف |
 | `live.whatIfAddAssist` | +Assist | +أسيست |
 | `live.whatIfAddCs` | +CS | +كلين شيت |
@@ -2770,4 +2796,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2669 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2695 keys, generated from `src/i18n/dictionaries/en.ts`._
