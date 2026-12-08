@@ -2253,11 +2253,20 @@ export function buildThreatPitchSquad(params: {
   playerEoMap: Record<number, PlayerEoDualStat>;
   userEval: EvaluatedSquadLive;
   ranksPerPoint: number;
+  whatIfCurve?: readonly WhatIfCurvePoint[];
+  postSubsRank?: number;
 }): {
   squad: EvaluatedSquadLive;
   ranksLostByElement: Record<number, number>;
 } {
-  const { livePlayers, playerEoMap, userEval, ranksPerPoint } = params;
+  const {
+    livePlayers,
+    playerEoMap,
+    userEval,
+    ranksPerPoint,
+    whatIfCurve,
+    postSubsRank,
+  } = params;
 
   type Candidate = {
     rt: LivePlayerRuntime;
@@ -2280,7 +2289,21 @@ export function buildThreatPitchSquad(params: {
     if (eoFrac <= mult + 0.03) continue;
 
     const netLossPts = (eoFrac - mult) * Math.max(0, rt.livePoints);
-    const ranksLost = Math.round(netLossPts * ranksPerPoint);
+    let ranksLost = Math.round(netLossPts * ranksPerPoint);
+    if (
+      netLossPts >= 0.05 &&
+      whatIfCurve &&
+      whatIfCurve.length > 0 &&
+      postSubsRank !== undefined
+    ) {
+      const rankWithoutThreat = lookupWhatIfCurveRank(
+        userEval.liveTotalPoints + netLossPts,
+        whatIfCurve,
+        postSubsRank
+      );
+      ranksLost = Math.max(0, postSubsRank - rankWithoutThreat);
+    }
+
     byPos[rt.player.positionId].push({
       rt,
       eoPct: Math.round(eoPct * 10) / 10,

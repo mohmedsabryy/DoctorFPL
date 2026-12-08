@@ -38,7 +38,6 @@ import { toastError, toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { LiveManagerDashboardData } from "@/server/services/live-rank";
 import { LiveClubImpactCard } from "./live-club-impact";
-import { CaptainAndChipsPulseCard, LiveEoPanel } from "./live-eo-panel";
 import {
   formatChipName,
   formatPointsText,
@@ -952,6 +951,34 @@ export function LiveHub({
                     spotlightsTop10k={data.rank.spotlightsTop10k}
                     locale={locale}
                   />
+                  {data.rank.threatSquadNear ? (
+                    <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+                      <div className="border-b border-slate-100 px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className="h-4.5 w-1 shrink-0 rounded-full bg-danger"
+                          />
+                          <h3 className="font-sans text-sm font-extrabold tracking-tight text-navy sm:text-base">
+                            {copy.threatPitchTitle}
+                          </h3>
+                        </div>
+                        <p className="mt-1 ps-3 text-xs leading-relaxed text-slate-500">
+                          {copy.threatPitchSubtitle}
+                        </p>
+                      </div>
+                      <div className="p-2 sm:p-3">
+                        <LivePitchView
+                          squad={data.rank.threatSquadNear}
+                          playerEoMap={data.rank.playerEoMap}
+                          threatMode
+                          threatRanksLostByElement={data.rank.threatRanksLostNear}
+                          locale={locale}
+                          compactHeader
+                        />
+                      </div>
+                    </section>
+                  ) : null}
                   <LiveClubImpactCard
                     locale={locale}
                     clubs={data.clubImpacts}
@@ -992,26 +1019,7 @@ export function LiveHub({
                 locale={locale}
               />
             ) : (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
-                <div className="lg:col-span-7">
-                  <LiveEoPanel
-                    rank={data.rank}
-                    clubImpacts={data.clubImpacts}
-                    locale={locale}
-                    hideTopPulseOnDesktop
-                  />
-                </div>
-                <div className="space-y-4 lg:sticky lg:top-28 lg:col-span-5">
-                  <div className="hidden lg:block">
-                    <CaptainAndChipsPulseCard
-                      rank={data.rank}
-                      locale={locale}
-                      stacked
-                    />
-                  </div>
-                  <LiveWhatIfPanel data={data} locale={locale} />
-                </div>
-              </div>
+              <LiveWhatIfPanel data={data} locale={locale} />
             )}
 
             <SaveLiveRankImageDialog

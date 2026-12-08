@@ -420,40 +420,68 @@ function PlannerStyleLiveCard({
             <div
               className={cn(
                 "w-full",
-                isStandardMyPitch || Boolean(rivalHighlight)
+                isStandardMyPitch || Boolean(rivalHighlight) || threatMode
                   ? "h-[var(--live-pitch-data-mobile-h)] sm:h-[var(--live-pitch-data-sm-h)]"
                   : "h-[var(--planner-data-mobile-h)] sm:h-[var(--planner-data-sm-h)]"
               )}
             >
               {threatMode ? (
+                /* Threat Pitch Card (Unified with My Team Pitch): Row 1 = Points | EO%, Row 2 = ▼ -Rank Loss */
                 <div className="grid h-full grid-rows-2">
                   <div
                     dir="ltr"
-                    className="flex items-center justify-center border-t border-slate-200 bg-slate-100 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold whitespace-nowrap tabular-nums text-navy sm:text-chip-gw"
+                    className="flex items-center justify-center gap-1 border-t border-white/10 bg-navy px-0.5 text-center font-heading leading-none whitespace-nowrap tabular-nums sm:gap-1.5"
                   >
-                    {format(copy.threatPitchEoBadge, {
-                      eo: Math.round(threatEoPercent ?? 0),
-                    })}
-                  </div>
-                  <div
-                    dir="ltr"
-                    className={cn(
-                      "flex items-center justify-center gap-1 border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold whitespace-nowrap tabular-nums sm:text-chip-gw",
-                      (threatRanksLost ?? 0) >= 1_000
-                        ? "live-threat-loss-bar"
-                        : "bg-navy text-white"
-                    )}
-                  >
-                    <span>{slot.rawPoints}</span>
-                    {(threatRanksLost ?? 0) >= 1_000 ? (
-                      <span className="opacity-90">
-                        ·{" "}
-                        {format(copy.threatPitchLossLine, {
-                          ranks: formatCompactRankSymbol(threatRanksLost ?? 0),
-                        })}
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-0.5 text-[length:var(--text-pitch-stat)] font-black sm:text-xs",
+                        hasPlayedOrLive || lockedZero
+                          ? slot.rawPoints >= 8
+                            ? "text-danger"
+                            : "text-white"
+                          : "text-white/55"
+                      )}
+                    >
+                      {fixInfo.isLive ? (
+                        <span className="size-1.5 shrink-0 rounded-full bg-danger animate-live-pulse" />
+                      ) : null}
+                      <span>
+                        {hasPlayedOrLive || lockedZero ? slot.rawPoints : "–"}
                       </span>
-                    ) : null}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-px shrink-0 bg-white/25 sm:h-3"
+                    />
+                    <span
+                      className={cn(
+                        "text-[length:var(--text-live-pitch-eo)] font-extrabold sm:text-[length:var(--text-live-pitch-eo-sm)]",
+                        Math.round(threatEoPercent ?? 0) >= 100
+                          ? "text-gold"
+                          : "text-white/80"
+                      )}
+                    >
+                      {Math.round(threatEoPercent ?? 0)}%
+                    </span>
                   </div>
+
+                  {(threatRanksLost ?? 0) >= 10 ? (
+                    <div
+                      dir="ltr"
+                      className="live-threat-loss-bar flex items-center justify-center border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-live-pitch-rank)] leading-none font-black tracking-tight whitespace-nowrap tabular-nums sm:text-[length:var(--text-live-pitch-rank-sm)]"
+                    >
+                      <span>
+                        {`▼ -${formatCompactRankSymbol(threatRanksLost ?? 0)}`}
+                      </span>
+                    </div>
+                  ) : (
+                    <div
+                      dir="ltr"
+                      className="flex items-center justify-center border-t border-slate-200 bg-slate-100 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold tracking-tight whitespace-nowrap uppercase tabular-nums text-navy sm:text-chip-gw"
+                    >
+                      {fixInfo.text}
+                    </div>
+                  )}
                 </div>
               ) : isStandardMyPitch ? (
                 /* DoctorFPL My Team Pitch Card: Row 1 = Points | EO%, Row 2 = Exact Rank Places Swung (or Fixture) */
@@ -820,8 +848,9 @@ export function LivePitchView({
         >
           <div className="grid grid-cols-4 items-start gap-1 sm:flex sm:justify-center sm:gap-3.5">
             {squad.benchSlots.map((slot, index) => {
-              const slotLabel =
-                index === 0
+              const slotLabel = threatMode
+                ? positionShortLabel(slot.positionId, pitchCopy)
+                : index === 0
                   ? pitchCopy.benchGk
                   : format(pitchCopy.benchSlotOrdered, {
                       order: index,

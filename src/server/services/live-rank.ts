@@ -2235,6 +2235,8 @@ export function computeLiveRankIntelligence(params: {
     playerEoMap,
     userEval,
     ranksPerPoint,
+    whatIfCurve,
+    postSubsRank,
   });
 
   const overallRankPercent =

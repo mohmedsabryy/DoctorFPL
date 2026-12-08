@@ -2285,22 +2285,52 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.colEoShort` | EO% | EO% |
 | `live.colPtsShort` | Pts | النقاط |
 | `live.colMinShort` | Min | دقيقة |
-| `live.whatIfTitle` | What-If Rank Simulator | محاكي الترتيب التفاعلي (ماذا لو؟) |
-| `live.whatIfSubtitle` | Simulate extra goals, assists, clean sheets, or rival hauls to preview your instant Live Rank & Safety swing. | جرّب إضافة أهداف أو كلين شيت أو تصديات للاعبيك أو للمنافسين وشاهد تحرك ترتيبك فوراً. |
+| `live.whatIfTitle` | What-If Rank Simulator | ماذا لو؟ — محاكي الترتيب |
+| `live.whatIfSubtitle` | Test goals, clean sheets, captaincy & chips to see your live rank shift. | جرّب أهدافاً أو كلين شيت أو كابتن آخر لتعرف تأثيرها المباشر على ترتيبك. |
+| `live.whatIfPromptEmpty` | Pick a captain, chip, or player event to simulate your rank | اختر كابتن آخر أو شيب أو حدث لاعب لمحاكاة ترتيبك |
 | `live.whatIfReset` | Reset | إعادة ضبط |
 | `live.whatIfSimRank` | Simulated Rank | الترتيب المتوقع |
-| `live.whatIfSimGw` | Sim GW Pts | نقاطك المتوقعة |
-| `live.whatIfSimSafety` | Sim Safety | حد الأخضر الجديد |
-| `live.whatIfRankSwing` | Rank Swing | تحرك المراكز |
-| `live.whatIfYourSquad` | Your Active Squad | لاعبو تشكيلتك |
-| `live.whatIfRivalThreats` | High-EO Rivals | نجوم المنافسين |
-| `live.whatIfSearchPlaceholder` | Search any player… | ابحث عن أي لاعب… |
+| `live.whatIfFromRank` | From {rank} | من {rank} |
+| `live.whatIfSimGw` | GW Points | نقاط الجولة |
+| `live.whatIfSimSafety` | Safety Line | حد الأخضر |
+| `live.whatIfNetField` | Net vs Field | صافي الفارق |
+| `live.whatIfGreenArrowOk` | Green Arrow | سهم أخضر |
+| `live.whatIfNeedMore` | {pts} off | باقي {pts} |
+| `live.whatIfRankSwing` | Rank Swing | التغيّر في الترتيب |
+| `live.whatIfDecisionsTitle` | What If You Changed a Decision? | لو غيّرت قراراتك في الجولة |
+| `live.whatIfCapPickerTitle` | Try Another Captain | جرّب كابتن آخر |
+| `live.whatIfCapCurrentBadge` | Current | الحالي |
+| `live.whatIfChipAndBenchTitle` | Bench & Chips | الدكة والشيبس |
+| `live.whatIfToggleBenchBoost` | Bench Boost | تفعيل بنش بوست |
+| `live.whatIfToggleTripleCap` | Triple Captain | تفعيل تريبل كابتن |
+| `live.whatIfQuickBenchSwapClean` | Start {bench} over {out} | مشاركة {bench} بدل {out} |
+| `live.whatIfEventsTitle` | Simulate Player Events | أحداث اللاعبين |
+| `live.whatIfYourSquad` | My XI | تشكيلتي |
+| `live.whatIfBenchTab` | Bench | الدكة |
+| `live.whatIfRivalThreats` | Rivals | المنافسون |
+| `live.whatIfSearchPlaceholder` | Search any player or club… | ابحث عن أي لاعب أو نادٍ… |
+| `live.whatIfEmptySearch` | No matching players found. | لا يوجد لاعبون مطابقون للبحث. |
+| `live.whatIfRoleCaptain` | Captain {mult}× | كابتن {mult}× |
+| `live.whatIfRoleStarter` | Starter | أساسي |
+| `live.whatIfRoleBench` | Bench | دكة |
+| `live.whatIfRoleUnowned` | Unowned | غير مملوك |
+| `live.whatIfEvtGoal` | Goal | هدف |
+| `live.whatIfEvtAssist` | Assist | أسيست |
+| `live.whatIfEvtCs` | Clean Sheet | كلين شيت |
+| `live.whatIfEvtBonus` | Bonus | بونص |
+| `live.whatIfEvtDefcon` | DEFCON | دفاع |
+| `live.whatIfEvtPenSave` | Pen Save | تصدي جزاء |
+| `live.whatIfEvtSaves` | 3 Saves | 3 تصديات |
+| `live.whatIfEvtConcede` | 2 Conceded | استقبل هدفين |
+| `live.whatIfEvtCard` | Yellow | إنذار |
 | `live.whatIfAddGoal` | +Goal | +هدف |
 | `live.whatIfAddAssist` | +Assist | +أسيست |
 | `live.whatIfAddCs` | +CS | +كلين شيت |
 | `live.whatIfAddBonus` | +3B | +3 بونص |
 | `live.whatIfMinusTwo` | -2 | -2 |
-| `live.whatIfActiveList` | Active Scenario Adjustments | السيناريوهات المفعّلة |
+| `live.whatIfActiveList` | Active changes | التعديلات النشطة |
+| `live.whatIfChipCapActive` | Captain: {name} | الكابتن: {name} |
+| `live.whatIfChipBenchSwapActive` | Bench swap | تبديل دكة |
 | `live.leagueCapInline` | C: {name} ({pts}) | الكابتن: {name} ({pts}) |
 | `live.gapShort` | {gap} | {gap} |
 | `live.capShort` | C | C |
@@ -2376,7 +2406,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.mainTabTeam` | My Team | تشكيلتي والملخص |
 | `live.mainTabMatches` | Match Impact | تأثير المباريات |
 | `live.mainTabLeagues` | Leagues | الدوريات |
-| `live.mainTabOwnership` | Ownership & Lab | الملكية والمحاكي |
+| `live.mainTabOwnership` | What-If? | ماذا لو؟ |
 | `live.heroPreGwPrefix` | Pre-GW: | قبل الجولة: |
 | `live.heroRankUpPlaces` | +{delta} places | صعود {delta} مركز |
 | `live.heroRankDownPlaces` | -{delta} places | تراجع {delta} مركز |
@@ -2587,16 +2617,16 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.eoRivalBlanksSubtitle` | Heavily owned players who blanked this week | لاعبون بملكية عالية لم يوفقوا هذه الجولة |
 | `live.eoGainSignedPts` | +{pts} net pts | مكسب +{pts} |
 | `live.eoLossSignedPts` | {pts} net pts | أثر {pts} |
-| `live.whatIfQuickTitle` | 1-Tap Quick Scenarios | سيناريوهات سريعة بضغطة واحدة |
-| `live.whatIfQuickCapGoal` | Goal for your captain ({name}) | هدف لكابتنك ({name}) |
-| `live.whatIfQuickDefCs` | Clean sheet for {name} | كلين شيت لـ {name} |
-| `live.whatIfQuickRivalGoal` | Goal for rival threat ({name}) | هدف للمنافس ({name}) |
+| `live.whatIfQuickTitle` | 1-Tap Match Events | أحداث سريعة بضغطة واحدة |
+| `live.whatIfQuickCapGoal` | {name} scores | هدف لـ {name} |
+| `live.whatIfQuickDefCs` | {name} clean sheet | كلين شيت لـ {name} |
+| `live.whatIfQuickRivalGoal` | Rival {name} scores | هدف للمنافس {name} |
 | `live.whatIfNoChange` | No change | بدون تغيير |
 | `live.whatIfAddPenSave` | +Pen Save (+5) | +تصدي جزاء (+5) |
 | `live.whatIfAddSaves3` | +3 Saves (+1) | +3 تصديات (+1) |
 | `live.whatIfAddDefcon` | +DEFCON (+2) | +دفاع (+2) |
 | `live.whatIfConcede2` | -2 Goals (-1) | -هدفان (-1) |
-| `live.whatIfFinishedNote` | All matches in GW {gw} are finished — test hypothetical what-if scenarios below. | مباريات الجولة {gw} انتهت — يمكنك تجربة سيناريوهات افتراضية هنا. |
+| `live.whatIfFinishedNote` | GW {gw} is final — replay captaincy, bench & match events to see what could have been. | الجولة {gw} انتهت — جرّب قرارات وأحداثاً بديلة لتعرف كم كان سيصل ترتيبك. |
 | `live.tierNameTop1` | #1 | #1 |
 | `live.tierName100` | 100 | 100 |
 | `live.tierName5k` | 5K | 5K |
@@ -2631,8 +2661,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.ownModePlayers` | Player Impact | تأثير اللاعبين |
 | `live.ownModeThreatPitch` | Threat Squad Pitch | ملعب التهديدات |
 | `live.ownModeClubs` | Clubs & Clean Sheets | الأندية والكلين شيت |
-| `live.threatPitchTitle` | Team of Threats Around Your Rank | تشكيلة التهديدات حول ترتيبك |
-| `live.threatPitchSubtitle` | Unowned or under-weighted players costing you the most places on a live 15-man pitch | أكثر اللاعبين غير المملوكين لك تأثيراً على ترتيبك معروضين على ملعبنا |
+| `live.threatPitchTitle` | The Threats | أخطر اللاعبين ضدك |
+| `live.threatPitchSubtitle` | Unowned picks & rival captains costing you the most places around your rank | اللاعبون غير المملوكين (أو كابتنة المنافسين) الأكثر خصماً من ترتيبك |
 | `live.threatPitchEoBadge` | EO {eo}% | ملكية {eo}% |
 | `live.threatPitchLossLine` | -{ranks} | -{ranks} |
 | `live.clubSectionTitle` | Club Impact | تأثير الأندية |
@@ -2720,4 +2750,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2619 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2649 keys, generated from `src/i18n/dictionaries/en.ts`._
