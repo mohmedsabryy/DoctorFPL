@@ -6,6 +6,7 @@ import { ArrowLeft, Clock, Languages } from "lucide-react";
 import { AdSlot, areAdsRenderable } from "@/components/ad-slot";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { LocalTime } from "@/components/local-time";
+import { EditorialHtmlContent } from "@/components/news/editorial-html-content";
 import { CONTENT_LANG_STORAGE_KEY } from "@/components/news/news-hub";
 import { ReactionsBar } from "@/components/news/reactions-bar";
 import { TaggedPlayersStrip } from "@/components/news/tagged-players-strip";
@@ -316,10 +317,11 @@ export function ArticleReaderCard({
                 </div>
               ) : null}
 
-              <div
+              <EditorialHtmlContent
+                html={splitProse.before}
                 dir={bodyDir}
-                className="editorial-prose"
-                dangerouslySetInnerHTML={{ __html: splitProse.before }}
+                locale={postLocale}
+                zoomable
               />
 
               {splitProse.after ? (
@@ -333,10 +335,12 @@ export function ArticleReaderCard({
                       />
                     </div>
                   ) : null}
-                  <div
+                  <EditorialHtmlContent
+                    html={splitProse.after}
                     dir={bodyDir}
-                    className="editorial-prose mt-4"
-                    dangerouslySetInnerHTML={{ __html: splitProse.after }}
+                    locale={postLocale}
+                    zoomable
+                    className="mt-4"
                   />
                 </>
               ) : null}

@@ -8,7 +8,9 @@ import {
   splitEditorialHtmlForMidAd,
 } from "../src/lib/content-html";
 import {
+  computeBalancedPairFractions,
   extractMediaStructureFromHtml,
+  injectBalancedPairStyles,
   splitQuickPostTextAndMedia,
 } from "../src/lib/editorial-split";
 import { translateEditorialArabicToEnglish } from "../src/lib/fpl-translator";
@@ -63,14 +65,50 @@ async function main() {
   );
 
   // 1d. Image resize/align attributes and side-by-side 2-image / 2-pitch grids survive sanitization
-  const pairHtml = `<img src="/api/media/editorial/a.webp" data-size="sm" data-align="start" /><div data-image-pair="true"><img src="/api/media/pitches/1.webp" alt="Pitch 1" data-pitch-snapshot="true" data-pitch-config='{"version":1}' /><img src="/api/media/pitches/2.webp" alt="Pitch 2" data-pitch-snapshot="true" data-pitch-config='{"version":1}' /></div>`;
+  const pairHtml = `<img src="/api/media/editorial/a.webp" width="1080" height="1350" data-size="sm" data-align="start" /><div data-image-pair="true"><img src="/api/media/pitches/1.webp" alt="Pitch 1" width="1080" height="1350" data-pitch-snapshot="true" data-pitch-config='{"version":1}' /><img src="/api/media/pitches/2.webp" alt="Pitch 2" width="1080" height="1080" data-pitch-snapshot="true" data-pitch-config='{"version":1}' /></div>`;
   const cleanPair = sanitizeEditorialHtml(pairHtml);
   assert(
     cleanPair?.includes('data-size="sm"') &&
       cleanPair?.includes('data-align="start"') &&
       cleanPair?.includes('data-image-pair="true"') &&
+      cleanPair?.includes('width="1080"') &&
+      cleanPair?.includes('height="1350"') &&
       (cleanPair.match(/data-pitch-snapshot="true"/g) ?? []).length === 2,
-    "image size/align and side-by-side 2-pitch pair attributes must survive sanitization"
+    "image size/align, intrinsic dimensions, and side-by-side 2-pitch pair attributes must survive sanitization"
+  );
+
+  // 1d-2. Balanced side-by-side pair ratio math (zero-crop equal-height alignment)
+  assert.deepEqual(
+    computeBalancedPairFractions(1080, 1350, 1080, 1350),
+    { frA: "1fr", frB: "1fr" },
+    "equal-ratio pairs must use clean 1fr/1fr tracks"
+  );
+  assert.deepEqual(
+    computeBalancedPairFractions(1080, 1350, 1080, 1080),
+    { frA: "0.8000fr", frB: "1.0000fr" },
+    "4:5 beside 1:1 must compute exact proportional tracks for flush equal height"
+  );
+  assert.equal(
+    computeBalancedPairFractions(0, 1080, 1080, 1080),
+    null,
+    "invalid dimensions must return null"
+  );
+  const skewedPair = computeBalancedPairFractions(3000, 1000, 500, 1000);
+  assert(
+    skewedPair && Number.parseFloat(skewedPair.frA) / Number.parseFloat(skewedPair.frB) <= 2.2501,
+    "extreme aspect-ratio mismatch must cap skew so neither photo collapses"
+  );
+  const styledPairHtml = injectBalancedPairStyles(cleanPair);
+  assert(
+    styledPairHtml.includes("--pair-ratio-a:0.8000fr;--pair-ratio-b:1.0000fr"),
+    "injectBalancedPairStyles must attach proportional grid ratios for mixed-aspect pairs"
+  );
+  const legacyPairHtml =
+    '<div data-image-pair="true"><img src="/api/media/editorial/a.webp" alt="" /><img src="/api/media/editorial/b.webp" alt="" /></div>';
+  assert.equal(
+    injectBalancedPairStyles(legacyPairHtml),
+    legacyPairHtml,
+    "legacy pairs without saved dimensions must stay untouched for client natural-ratio balancing"
   );
 
   // 1e. Short Facebook-style post vs long-form article classification

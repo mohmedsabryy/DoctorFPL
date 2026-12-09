@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Clock, Languages } from "lucide-react";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { LocalTime } from "@/components/local-time";
+import { EditorialHtmlContent } from "@/components/news/editorial-html-content";
 import { ReactionsBar } from "@/components/news/reactions-bar";
 import { TaggedPlayersStrip } from "@/components/news/tagged-players-strip";
 import { TeamBadge } from "@/components/team-badge";
@@ -237,12 +238,14 @@ export function NewsCard({
           ) : null}
 
           {quickParts.mediaHtml ? (
-            <div
+            <EditorialHtmlContent
+              html={quickParts.mediaHtml}
+              locale={postLocale}
+              zoomable
               className={cn(
-                "editorial-prose quick-post-media",
+                "quick-post-media",
                 title || quickParts.textHtml ? "mt-3" : "mt-2.5"
               )}
-              dangerouslySetInnerHTML={{ __html: quickParts.mediaHtml }}
             />
           ) : null}
         </div>
@@ -432,9 +435,10 @@ export function NewsCard({
           {renderArticleFullInline ? (
             inlineBodyHtml ? (
               <div dir={contentDir} className="px-4 pt-3.5 pb-3 sm:px-5">
-                <div
-                  className="editorial-prose"
-                  dangerouslySetInnerHTML={{ __html: inlineBodyHtml }}
+                <EditorialHtmlContent
+                  html={inlineBodyHtml}
+                  locale={postLocale}
+                  zoomable
                 />
               </div>
             ) : null

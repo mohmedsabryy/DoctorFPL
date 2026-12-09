@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Clock, Languages } from "lucide-react";
 import { LocalTime } from "@/components/local-time";
+import { EditorialHtmlContent } from "@/components/news/editorial-html-content";
 import { NewsCard } from "@/components/news/news-card";
 import { TaggedPlayersStrip } from "@/components/news/tagged-players-strip";
 import { TeamBadge } from "@/components/team-badge";
@@ -422,10 +423,11 @@ export function PostPreviewDialog({
             ) : null}
 
             {readerBodyHtml ? (
-              <div
+              <EditorialHtmlContent
+                html={readerBodyHtml}
                 dir={readerDir}
-                className="editorial-prose mt-6"
-                dangerouslySetInnerHTML={{ __html: readerBodyHtml }}
+                locale={activeLocale}
+                className="mt-6"
               />
             ) : null}
 

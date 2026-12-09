@@ -136,3 +136,106 @@ export function extractMediaStructureFromHtml(
   if (blocks.length === 0) return "";
   return `<p></p>${blocks.map((b) => `${b}<p></p>`).join("")}`;
 }
+
+const MAX_PAIR_RATIO_SKEW = 2.25;
+
+/**
+ * Computes balanced CSS Grid `fr` weights for two side-by-side images so both
+ * render at the exact same height with zero cropping and zero letterboxing.
+ * Caps extreme skew so neither photo ever collapses into an unreadable strip.
+ */
+export function computeBalancedPairFractions(
+  wA: number,
+  hA: number,
+  wB: number,
+  hB: number
+): { frA: string; frB: string } | null {
+  if (
+    !Number.isFinite(wA) ||
+    !Number.isFinite(hA) ||
+    !Number.isFinite(wB) ||
+    !Number.isFinite(hB) ||
+    wA <= 0 ||
+    hA <= 0 ||
+    wB <= 0 ||
+    hB <= 0
+  ) {
+    return null;
+  }
+
+  const rA = wA / hA;
+  const rB = wB / hB;
+
+  let weightA = rA;
+  let weightB = rB;
+  if (rA / rB > MAX_PAIR_RATIO_SKEW) {
+    weightA = rB * MAX_PAIR_RATIO_SKEW;
+  } else if (rB / rA > MAX_PAIR_RATIO_SKEW) {
+    weightB = rA * MAX_PAIR_RATIO_SKEW;
+  }
+
+  if (Math.abs(weightA - weightB) / Math.max(weightA, weightB) < 0.02) {
+    return { frA: "1fr", frB: "1fr" };
+  }
+
+  return {
+    frA: `${weightA.toFixed(4)}fr`,
+    frB: `${weightB.toFixed(4)}fr`,
+  };
+}
+
+function readImgTagDims(imgTag: string): { w: number; h: number } | null {
+  const wMatch = imgTag.match(/\bwidth=["'](\d{1,5})["']/i);
+  const hMatch = imgTag.match(/\bheight=["'](\d{1,5})["']/i);
+  if (wMatch && hMatch) {
+    const w = Number.parseInt(wMatch[1]!, 10);
+    const h = Number.parseInt(hMatch[1]!, 10);
+    if (w > 0 && h > 0) return { w, h };
+  }
+  if (/\bdata-player-spot=["']true["']/i.test(imgTag)) {
+    return { w: 1080, h: 1080 };
+  }
+  if (/\bdata-pitch-snapshot=["']true["']/i.test(imgTag)) {
+    return { w: 1080, h: 1120 };
+  }
+  return null;
+}
+
+/**
+ * Deterministic SSR-safe transform that attaches proportional `--pair-ratio-a`
+ * and `--pair-ratio-b` grid weights onto `div[data-image-pair="true"]` blocks
+ * whenever both child `<img>` tags carry intrinsic dimensions, preventing layout
+ * shift on first paint while keeping stored DB HTML spotless.
+ */
+export function injectBalancedPairStyles(
+  html: string | null | undefined
+): string {
+  const safe = html ?? "";
+  if (!safe || !/data-image-pair=["']true["']/i.test(safe)) return safe;
+
+  return safe.replace(
+    /<div\b([^>]*\bdata-image-pair=["']true["'][^>]*)>([\s\S]*?)<\/div>/gi,
+    (fullMatch, rawAttrs: string, innerHtml: string) => {
+      const imgs = innerHtml.match(/<img\b[^>]*>/gi);
+      if (!imgs || imgs.length < 2) return fullMatch;
+
+      const dimsA = readImgTagDims(imgs[0]!);
+      const dimsB = readImgTagDims(imgs[1]!);
+      if (!dimsA || !dimsB) return fullMatch;
+
+      const fractions = computeBalancedPairFractions(
+        dimsA.w,
+        dimsA.h,
+        dimsB.w,
+        dimsB.h
+      );
+      if (!fractions || (fractions.frA === "1fr" && fractions.frB === "1fr")) {
+        return fullMatch;
+      }
+
+      const ratioDecl = `--pair-ratio-a:${fractions.frA};--pair-ratio-b:${fractions.frB}`;
+      const cleanedAttrs = rawAttrs.replace(/\sstyle=["'][^"']*["']/gi, "");
+      return `<div${cleanedAttrs} style="${ratioDecl}">${innerHtml}</div>`;
+    }
+  );
+}

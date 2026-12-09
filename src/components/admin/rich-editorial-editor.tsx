@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import ImageExtension from "@tiptap/extension-image";
 import LinkExtension from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -56,6 +63,7 @@ import type {
   PlayerSpotlightCardConfig,
   StaticPitchSnapshotConfig,
 } from "@/lib/content-types";
+import { computeBalancedPairFractions } from "@/lib/editorial-split";
 import { normalizeSocialPastedHtml } from "@/lib/social-paste";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -89,9 +97,17 @@ type GeneratedSpotPayload = {
   config: PlayerSpotlightCardConfig;
 };
 
+type UploadedImagePayload = {
+  url: string;
+  width: number | null;
+  height: number | null;
+};
+
 type SelectedSingleImageState = {
   src: string;
   alt: string;
+  width: string | null;
+  height: string | null;
   size: ImageSizeOption;
   align: ImageAlignOption;
   pitchSnapshot: string | null;
@@ -104,17 +120,41 @@ type SelectedSingleImageState = {
 type SelectedPairState = {
   srcA: string;
   altA: string;
+  widthA: string | null;
+  heightA: string | null;
   pitchSnapshotA: string | null;
   pitchConfigRawA: string | null;
   playerSpotA: string | null;
   playerSpotConfigRawA: string | null;
   srcB: string;
   altB: string;
+  widthB: string | null;
+  heightB: string | null;
   pitchSnapshotB: string | null;
   pitchConfigRawB: string | null;
   playerSpotB: string | null;
   playerSpotConfigRawB: string | null;
 };
+
+function readImageFileDimensions(
+  file: File
+): Promise<{ width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      URL.revokeObjectURL(objectUrl);
+      resolve(w > 0 && h > 0 ? { width: w, height: h } : null);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(null);
+    };
+    img.src = objectUrl;
+  });
+}
 
 const QUICK_FPL_EMOJIS = [
   "🚨",
@@ -226,6 +266,152 @@ const EditorialImage = ImageExtension.extend({
   },
 });
 
+function parsePositiveDim(raw: unknown): number {
+  const parsed = Number.parseInt(String(raw ?? ""), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function EditorialImagePairView(props: NodeViewProps) {
+  const attrs = props.node.attrs as {
+    srcA?: string;
+    altA?: string;
+    widthA?: string | number | null;
+    heightA?: string | number | null;
+    pitchSnapshotA?: string | null;
+    playerSpotA?: string | null;
+    srcB?: string;
+    altB?: string;
+    widthB?: string | number | null;
+    heightB?: string | number | null;
+    pitchSnapshotB?: string | null;
+    playerSpotB?: string | null;
+  };
+
+  const srcA = String(attrs.srcA ?? "");
+  const srcB = String(attrs.srcB ?? "");
+
+  const [loadedA, setLoadedA] = useState<{
+    src: string;
+    w: number;
+    h: number;
+  } | null>(null);
+  const [loadedB, setLoadedB] = useState<{
+    src: string;
+    w: number;
+    h: number;
+  } | null>(null);
+
+  const wA =
+    (loadedA?.src === srcA ? loadedA.w : 0) ||
+    parsePositiveDim(attrs.widthA) ||
+    (attrs.playerSpotA === "true"
+      ? 1080
+      : attrs.pitchSnapshotA === "true"
+        ? 1080
+        : 0);
+  const hA =
+    (loadedA?.src === srcA ? loadedA.h : 0) ||
+    parsePositiveDim(attrs.heightA) ||
+    (attrs.playerSpotA === "true"
+      ? 1080
+      : attrs.pitchSnapshotA === "true"
+        ? 1120
+        : 0);
+  const wB =
+    (loadedB?.src === srcB ? loadedB.w : 0) ||
+    parsePositiveDim(attrs.widthB) ||
+    (attrs.playerSpotB === "true"
+      ? 1080
+      : attrs.pitchSnapshotB === "true"
+        ? 1080
+        : 0);
+  const hB =
+    (loadedB?.src === srcB ? loadedB.h : 0) ||
+    parsePositiveDim(attrs.heightB) ||
+    (attrs.playerSpotB === "true"
+      ? 1080
+      : attrs.pitchSnapshotB === "true"
+        ? 1120
+        : 0);
+
+  const fractions = computeBalancedPairFractions(wA, hA, wB, hB);
+  const pairStyle = fractions
+    ? ({
+        "--pair-ratio-a": fractions.frA,
+        "--pair-ratio-b": fractions.frB,
+      } as CSSProperties)
+    : undefined;
+
+  const handleSelectPair = () => {
+    if (typeof props.getPos !== "function") return;
+    const pos = props.getPos();
+    if (typeof pos === "number") {
+      const tr = props.editor.state.tr.setSelection(
+        NodeSelection.create(props.editor.state.doc, pos)
+      );
+      props.editor.view.dispatch(tr);
+    }
+  };
+
+  return (
+    <NodeViewWrapper
+      as="div"
+      data-image-pair="true"
+      data-image-pair-editor="true"
+      data-selected={props.selected ? "true" : undefined}
+      contentEditable={false}
+      onClick={handleSelectPair}
+      style={pairStyle}
+      className="cursor-pointer select-none"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={srcA}
+        alt={String(attrs.altA ?? "")}
+        width={parsePositiveDim(attrs.widthA) || undefined}
+        height={parsePositiveDim(attrs.heightA) || undefined}
+        data-pitch-snapshot={
+          attrs.pitchSnapshotA === "true" ? "true" : undefined
+        }
+        data-player-spot={attrs.playerSpotA === "true" ? "true" : undefined}
+        draggable={false}
+        onLoad={(e) => {
+          const el = e.currentTarget;
+          if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+            setLoadedA({
+              src: srcA,
+              w: el.naturalWidth,
+              h: el.naturalHeight,
+            });
+          }
+        }}
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={srcB}
+        alt={String(attrs.altB ?? "")}
+        width={parsePositiveDim(attrs.widthB) || undefined}
+        height={parsePositiveDim(attrs.heightB) || undefined}
+        data-pitch-snapshot={
+          attrs.pitchSnapshotB === "true" ? "true" : undefined
+        }
+        data-player-spot={attrs.playerSpotB === "true" ? "true" : undefined}
+        draggable={false}
+        onLoad={(e) => {
+          const el = e.currentTarget;
+          if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+            setLoadedB({
+              src: srcB,
+              w: el.naturalWidth,
+              h: el.naturalHeight,
+            });
+          }
+        }}
+      />
+    </NodeViewWrapper>
+  );
+}
+
 const EditorialImagePair = Node.create({
   name: "imagePair",
   group: "block",
@@ -237,12 +423,16 @@ const EditorialImagePair = Node.create({
     return {
       srcA: { default: "" },
       altA: { default: "" },
+      widthA: { default: null },
+      heightA: { default: null },
       pitchSnapshotA: { default: null },
       pitchConfigA: { default: null },
       playerSpotA: { default: null },
       playerSpotConfigA: { default: null },
       srcB: { default: "" },
       altB: { default: "" },
+      widthB: { default: null },
+      heightB: { default: null },
       pitchSnapshotB: { default: null },
       pitchConfigB: { default: null },
       playerSpotB: { default: null },
@@ -261,12 +451,16 @@ const EditorialImagePair = Node.create({
           return {
             srcA: imgs[0]?.getAttribute("src") ?? "",
             altA: imgs[0]?.getAttribute("alt") ?? "",
+            widthA: imgs[0]?.getAttribute("width"),
+            heightA: imgs[0]?.getAttribute("height"),
             pitchSnapshotA: imgs[0]?.getAttribute("data-pitch-snapshot"),
             pitchConfigA: imgs[0]?.getAttribute("data-pitch-config"),
             playerSpotA: imgs[0]?.getAttribute("data-player-spot"),
             playerSpotConfigA: imgs[0]?.getAttribute("data-player-spot-config"),
             srcB: imgs[1]?.getAttribute("src") ?? "",
             altB: imgs[1]?.getAttribute("alt") ?? "",
+            widthB: imgs[1]?.getAttribute("width"),
+            heightB: imgs[1]?.getAttribute("height"),
             pitchSnapshotB: imgs[1]?.getAttribute("data-pitch-snapshot"),
             pitchConfigB: imgs[1]?.getAttribute("data-pitch-config"),
             playerSpotB: imgs[1]?.getAttribute("data-player-spot"),
@@ -282,6 +476,12 @@ const EditorialImagePair = Node.create({
       src: String(node.attrs.srcA ?? ""),
       alt: String(node.attrs.altA ?? ""),
     };
+    if (node.attrs.widthA) {
+      attrsA.width = String(node.attrs.widthA);
+    }
+    if (node.attrs.heightA) {
+      attrsA.height = String(node.attrs.heightA);
+    }
     if (node.attrs.pitchSnapshotA === "true") {
       attrsA["data-pitch-snapshot"] = "true";
     }
@@ -299,6 +499,12 @@ const EditorialImagePair = Node.create({
       src: String(node.attrs.srcB ?? ""),
       alt: String(node.attrs.altB ?? ""),
     };
+    if (node.attrs.widthB) {
+      attrsB.width = String(node.attrs.widthB);
+    }
+    if (node.attrs.heightB) {
+      attrsB.height = String(node.attrs.heightB);
+    }
     if (node.attrs.pitchSnapshotB === "true") {
       attrsB["data-pitch-snapshot"] = "true";
     }
@@ -313,6 +519,10 @@ const EditorialImagePair = Node.create({
     }
 
     return ["div", { "data-image-pair": "true" }, ["img", attrsA], ["img", attrsB]];
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(EditorialImagePairView);
   },
 });
 
@@ -584,7 +794,7 @@ export function RichEditorialEditor({
   const addPhotoBesideInputRef = useRef<HTMLInputElement | null>(null);
   const replaceSideInputRef = useRef<HTMLInputElement | null>(null);
   const replaceSideTargetRef = useRef<"first" | "second">("first");
-  const pendingFirstPairUrlRef = useRef<string | null>(null);
+  const pendingFirstPairRef = useRef<UploadedImagePayload | null>(null);
   const pendingFirstPitchRef = useRef<GeneratedPitchPayload | null>(null);
   const pendingFirstSpotRef = useRef<GeneratedSpotPayload | null>(null);
   const pairAnchorRangeRef = useRef<{
@@ -592,6 +802,8 @@ export function RichEditorialEditor({
     to: number;
     src: string;
     alt: string;
+    width: string | null;
+    height: string | null;
     pitchSnapshot: string | null;
     pitchConfig: string | null;
     playerSpot: string | null;
@@ -632,12 +844,17 @@ export function RichEditorialEditor({
   }, [playerMap]);
 
   const uploadSingleImageFile = useCallback(
-    async (file: File): Promise<string | null> => {
+    async (file: File): Promise<UploadedImagePayload | null> => {
       setIsUploading(true);
       try {
+        const dims = await readImageFileDimensions(file);
         const formData = new FormData();
         formData.append("file", file);
         formData.append("folder", "editorial");
+        if (dims) {
+          formData.append("width", String(dims.width));
+          formData.append("height", String(dims.height));
+        }
 
         const res = await fetch("/api/admin/upload", {
           method: "POST",
@@ -646,7 +863,7 @@ export function RichEditorialEditor({
         const json = (await res.json()) as {
           ok?: boolean;
           error?: string;
-          media?: { url: string };
+          media?: { url: string; width?: number | null; height?: number | null };
         };
 
         if (!res.ok || !json.ok || !json.media?.url) {
@@ -660,7 +877,11 @@ export function RichEditorialEditor({
           return null;
         }
 
-        return json.media.url;
+        return {
+          url: json.media.url,
+          width: json.media.width ?? dims?.width ?? null,
+          height: json.media.height ?? dims?.height ?? null,
+        };
       } catch {
         toastError("editor-upload-error", copy.uploadErrorGeneric);
         return null;
@@ -682,6 +903,8 @@ export function RichEditorialEditor({
         const attrs = node.attrs as {
           src?: string;
           alt?: string;
+          width?: string | number | null;
+          height?: string | number | null;
           size?: string;
           align?: string;
           pitchSnapshot?: string | null;
@@ -705,6 +928,8 @@ export function RichEditorialEditor({
         setSelectedImageState({
           src: attrs.src ?? "",
           alt: attrs.alt ?? "",
+          width: attrs.width ? String(attrs.width) : null,
+          height: attrs.height ? String(attrs.height) : null,
           size: sz,
           align: al,
           pitchSnapshot: attrs.pitchSnapshot === "true" ? "true" : null,
@@ -728,12 +953,16 @@ export function RichEditorialEditor({
         const attrs = node.attrs as {
           srcA?: string;
           altA?: string;
+          widthA?: string | number | null;
+          heightA?: string | number | null;
           pitchSnapshotA?: string | null;
           pitchConfigA?: string | null;
           playerSpotA?: string | null;
           playerSpotConfigA?: string | null;
           srcB?: string;
           altB?: string;
+          widthB?: string | number | null;
+          heightB?: string | number | null;
           pitchSnapshotB?: string | null;
           pitchConfigB?: string | null;
           playerSpotB?: string | null;
@@ -744,6 +973,8 @@ export function RichEditorialEditor({
         setSelectedPairState({
           srcA: attrs.srcA ?? "",
           altA: attrs.altA ?? "",
+          widthA: attrs.widthA ? String(attrs.widthA) : null,
+          heightA: attrs.heightA ? String(attrs.heightA) : null,
           pitchSnapshotA: attrs.pitchSnapshotA === "true" ? "true" : null,
           pitchConfigRawA:
             attrs.pitchSnapshotA === "true" && attrs.pitchConfigA
@@ -756,6 +987,8 @@ export function RichEditorialEditor({
               : null,
           srcB: attrs.srcB ?? "",
           altB: attrs.altB ?? "",
+          widthB: attrs.widthB ? String(attrs.widthB) : null,
+          heightB: attrs.heightB ? String(attrs.heightB) : null,
           pitchSnapshotB: attrs.pitchSnapshotB === "true" ? "true" : null,
           pitchConfigRawB:
             attrs.pitchSnapshotB === "true" && attrs.pitchConfigB
@@ -841,7 +1074,12 @@ export function RichEditorialEditor({
         click: (view, event) => {
           const target = event.target;
           if (!(target instanceof HTMLElement)) return false;
-          if (target.closest('[data-player-card-editor="true"]')) return false;
+          if (
+            target.closest('[data-player-card-editor="true"]') ||
+            target.closest('[data-image-pair-editor="true"]')
+          ) {
+            return false;
+          }
 
           const pairEl = target.closest('div[data-image-pair="true"]');
           const imgEl =
@@ -887,11 +1125,15 @@ export function RichEditorialEditor({
               const file = item.getAsFile();
               if (file) {
                 event.preventDefault();
-                void uploadSingleImageFile(file).then((url) => {
-                  if (url && editor) {
+                void uploadSingleImageFile(file).then((uploaded) => {
+                  if (uploaded && editor) {
                     insertBlockWithoutOverwriting(editor, {
                       type: "image",
-                      attrs: { src: url },
+                      attrs: {
+                        src: uploaded.url,
+                        width: uploaded.width,
+                        height: uploaded.height,
+                      },
                     });
                   }
                 });
@@ -916,22 +1158,33 @@ export function RichEditorialEditor({
           void Promise.all([
             uploadSingleImageFile(imageFiles[0]!),
             uploadSingleImageFile(imageFiles[1]!),
-          ]).then(([urlA, urlB]) => {
-            if (urlA && urlB && editor) {
+          ]).then(([imgA, imgB]) => {
+            if (imgA && imgB && editor) {
               insertBlockWithoutOverwriting(editor, {
                 type: "imagePair",
-                attrs: { srcA: urlA, srcB: urlB },
+                attrs: {
+                  srcA: imgA.url,
+                  widthA: imgA.width,
+                  heightA: imgA.height,
+                  srcB: imgB.url,
+                  widthB: imgB.width,
+                  heightB: imgB.height,
+                },
               });
             }
           });
           return true;
         }
 
-        void uploadSingleImageFile(imageFiles[0]!).then((url) => {
-          if (url && editor) {
+        void uploadSingleImageFile(imageFiles[0]!).then((uploaded) => {
+          if (uploaded && editor) {
             insertBlockWithoutOverwriting(editor, {
               type: "image",
-              attrs: { src: url },
+              attrs: {
+                src: uploaded.url,
+                width: uploaded.width,
+                height: uploaded.height,
+              },
             });
           }
         });
@@ -1013,11 +1266,15 @@ export function RichEditorialEditor({
 
   const handleSingleFileChosen = (file: File | undefined) => {
     if (!file || !editor) return;
-    void uploadSingleImageFile(file).then((url) => {
-      if (url && editor) {
+    void uploadSingleImageFile(file).then((uploaded) => {
+      if (uploaded && editor) {
         insertBlockWithoutOverwriting(editor, {
           type: "image",
-          attrs: { src: url },
+          attrs: {
+            src: uploaded.url,
+            width: uploaded.width,
+            height: uploaded.height,
+          },
         });
       }
     });
@@ -1028,15 +1285,22 @@ export function RichEditorialEditor({
     const arr = Array.from(files);
 
     if (arr.length >= 2) {
-      pendingFirstPairUrlRef.current = null;
-      const [urlA, urlB] = await Promise.all([
+      pendingFirstPairRef.current = null;
+      const [imgA, imgB] = await Promise.all([
         uploadSingleImageFile(arr[0]!),
         uploadSingleImageFile(arr[1]!),
       ]);
-      if (urlA && urlB) {
+      if (imgA && imgB) {
         insertBlockWithoutOverwriting(editor, {
           type: "imagePair",
-          attrs: { srcA: urlA, srcB: urlB },
+          attrs: {
+            srcA: imgA.url,
+            widthA: imgA.width,
+            heightA: imgA.height,
+            srcB: imgB.url,
+            widthB: imgB.width,
+            heightB: imgB.height,
+          },
         });
       }
       return;
@@ -1045,15 +1309,22 @@ export function RichEditorialEditor({
     const uploaded = await uploadSingleImageFile(arr[0]!);
     if (!uploaded) return;
 
-    if (pendingFirstPairUrlRef.current) {
-      const firstUrl = pendingFirstPairUrlRef.current;
-      pendingFirstPairUrlRef.current = null;
+    if (pendingFirstPairRef.current) {
+      const firstImg = pendingFirstPairRef.current;
+      pendingFirstPairRef.current = null;
       insertBlockWithoutOverwriting(editor, {
         type: "imagePair",
-        attrs: { srcA: firstUrl, srcB: uploaded },
+        attrs: {
+          srcA: firstImg.url,
+          widthA: firstImg.width,
+          heightA: firstImg.height,
+          srcB: uploaded.url,
+          widthB: uploaded.width,
+          heightB: uploaded.height,
+        },
       });
     } else {
-      pendingFirstPairUrlRef.current = uploaded;
+      pendingFirstPairRef.current = uploaded;
       pairInputRef.current?.click();
     }
   };
@@ -1063,8 +1334,8 @@ export function RichEditorialEditor({
     const anchor = pairAnchorRangeRef.current;
     pairAnchorRangeRef.current = null;
 
-    const secondUrl = await uploadSingleImageFile(file);
-    if (!secondUrl) return;
+    const secondImg = await uploadSingleImageFile(file);
+    if (!secondImg) return;
 
     editor
       .chain()
@@ -1076,12 +1347,16 @@ export function RichEditorialEditor({
           attrs: {
             srcA: anchor.src,
             altA: anchor.alt,
+            widthA: anchor.width,
+            heightA: anchor.height,
             pitchSnapshotA: anchor.pitchSnapshot,
             pitchConfigA: anchor.pitchConfig,
             playerSpotA: anchor.playerSpot,
             playerSpotConfigA: anchor.playerSpotConfig,
-            srcB: secondUrl,
+            srcB: secondImg.url,
             altB: "",
+            widthB: secondImg.width,
+            heightB: secondImg.height,
             pitchSnapshotB: null,
             pitchConfigB: null,
             playerSpotB: null,
@@ -1109,6 +1384,8 @@ export function RichEditorialEditor({
       to: range.to,
       src: selectedImageState.src,
       alt: selectedImageState.alt,
+      width: selectedImageState.width,
+      height: selectedImageState.height,
       pitchSnapshot: selectedImageState.pitchSnapshot,
       pitchConfig: selectedImageState.pitchConfigRaw,
       playerSpot: selectedImageState.playerSpot,
@@ -1126,6 +1403,8 @@ export function RichEditorialEditor({
       to: range.to,
       src: selectedImageState.src,
       alt: selectedImageState.alt,
+      width: selectedImageState.width,
+      height: selectedImageState.height,
       pitchSnapshot: selectedImageState.pitchSnapshot,
       pitchConfig: selectedImageState.pitchConfigRaw,
       playerSpot: selectedImageState.playerSpot,
@@ -1145,6 +1424,8 @@ export function RichEditorialEditor({
       to: range.to,
       src: selectedImageState.src,
       alt: selectedImageState.alt,
+      width: selectedImageState.width,
+      height: selectedImageState.height,
       pitchSnapshot: selectedImageState.pitchSnapshot,
       pitchConfig: selectedImageState.pitchConfigRaw,
       playerSpot: selectedImageState.playerSpot,
@@ -1185,6 +1466,8 @@ export function RichEditorialEditor({
           attrs: {
             srcA: String(firstNode.attrs.src ?? ""),
             altA: String(firstNode.attrs.alt ?? ""),
+            widthA: firstNode.attrs.width ? String(firstNode.attrs.width) : null,
+            heightA: firstNode.attrs.height ? String(firstNode.attrs.height) : null,
             pitchSnapshotA:
               firstNode.attrs.pitchSnapshot === "true" ? "true" : null,
             pitchConfigA: firstNode.attrs.pitchConfig
@@ -1197,6 +1480,8 @@ export function RichEditorialEditor({
               : null,
             srcB: String(secondNode.attrs.src ?? ""),
             altB: String(secondNode.attrs.alt ?? ""),
+            widthB: secondNode.attrs.width ? String(secondNode.attrs.width) : null,
+            heightB: secondNode.attrs.height ? String(secondNode.attrs.height) : null,
             pitchSnapshotB:
               secondNode.attrs.pitchSnapshot === "true" ? "true" : null,
             pitchConfigB: secondNode.attrs.pitchConfig
@@ -1219,12 +1504,16 @@ export function RichEditorialEditor({
     const attrs = resolved.node.attrs as {
       srcA?: string;
       altA?: string;
+      widthA?: string | number | null;
+      heightA?: string | number | null;
       pitchSnapshotA?: string | null;
       pitchConfigA?: string | null;
       playerSpotA?: string | null;
       playerSpotConfigA?: string | null;
       srcB?: string;
       altB?: string;
+      widthB?: string | number | null;
+      heightB?: string | number | null;
       pitchSnapshotB?: string | null;
       pitchConfigB?: string | null;
       playerSpotB?: string | null;
@@ -1233,12 +1522,16 @@ export function RichEditorialEditor({
     let tr = editor.state.tr.setNodeMarkup(resolved.from, undefined, {
       srcA: attrs.srcB ?? "",
       altA: attrs.altB ?? "",
+      widthA: attrs.widthB ?? null,
+      heightA: attrs.heightB ?? null,
       pitchSnapshotA: attrs.pitchSnapshotB ?? null,
       pitchConfigA: attrs.pitchConfigB ?? null,
       playerSpotA: attrs.playerSpotB ?? null,
       playerSpotConfigA: attrs.playerSpotConfigB ?? null,
       srcB: attrs.srcA ?? "",
       altB: attrs.altA ?? "",
+      widthB: attrs.widthA ?? null,
+      heightB: attrs.heightA ?? null,
       pitchSnapshotB: attrs.pitchSnapshotA ?? null,
       pitchConfigB: attrs.pitchConfigA ?? null,
       playerSpotB: attrs.playerSpotA ?? null,
@@ -1262,6 +1555,8 @@ export function RichEditorialEditor({
           attrs: {
             src: selectedPairState.srcA,
             alt: selectedPairState.altA,
+            width: selectedPairState.widthA,
+            height: selectedPairState.heightA,
             pitchSnapshot: selectedPairState.pitchSnapshotA,
             pitchConfig: selectedPairState.pitchConfigRawA,
             playerSpot: selectedPairState.playerSpotA,
@@ -1273,6 +1568,8 @@ export function RichEditorialEditor({
           attrs: {
             src: selectedPairState.srcB,
             alt: selectedPairState.altB,
+            width: selectedPairState.widthB,
+            height: selectedPairState.heightB,
             pitchSnapshot: selectedPairState.pitchSnapshotB,
             pitchConfig: selectedPairState.pitchConfigRawB,
             playerSpot: selectedPairState.playerSpotB,
@@ -1287,8 +1584,8 @@ export function RichEditorialEditor({
     if (!file || !editor) return;
     const side = replaceSideTargetRef.current;
     const savedPos = selectedNodePosRef.current;
-    void uploadSingleImageFile(file).then((url) => {
-      if (!url || !editor) return;
+    void uploadSingleImageFile(file).then((uploaded) => {
+      if (!uploaded || !editor) return;
       const pos = savedPos ?? selectedNodePosRef.current;
       if (pos === null) return;
       const node = editor.state.doc.nodeAt(pos);
@@ -1297,14 +1594,18 @@ export function RichEditorialEditor({
         ...node.attrs,
         ...(side === "first"
           ? {
-              srcA: url,
+              srcA: uploaded.url,
+              widthA: uploaded.width,
+              heightA: uploaded.height,
               pitchSnapshotA: null,
               pitchConfigA: null,
               playerSpotA: null,
               playerSpotConfigA: null,
             }
           : {
-              srcB: url,
+              srcB: uploaded.url,
+              widthB: uploaded.width,
+              heightB: uploaded.height,
               pitchSnapshotB: null,
               pitchConfigB: null,
               playerSpotB: null,
@@ -1425,10 +1726,14 @@ export function RichEditorialEditor({
         attrs: {
           srcA: first.url,
           altA: first.alt,
+          widthA: first.width,
+          heightA: first.height,
           pitchSnapshotA: "true",
           pitchConfigA: JSON.stringify(first.config),
           srcB: payload.url,
           altB: payload.alt,
+          widthB: payload.width,
+          heightB: payload.height,
           pitchSnapshotB: "true",
           pitchConfigB: serializedConfig,
         },
@@ -1454,10 +1759,16 @@ export function RichEditorialEditor({
             attrs: {
               srcA: anchor.src,
               altA: anchor.alt,
+              widthA: anchor.width,
+              heightA: anchor.height,
               pitchSnapshotA: anchor.pitchSnapshot,
               pitchConfigA: anchor.pitchConfig,
+              playerSpotA: anchor.playerSpot,
+              playerSpotConfigA: anchor.playerSpotConfig,
               srcB: payload.url,
               altB: payload.alt,
+              widthB: payload.width,
+              heightB: payload.height,
               pitchSnapshotB: "true",
               pitchConfigB: serializedConfig,
             },
@@ -1520,12 +1831,16 @@ export function RichEditorialEditor({
             ? {
                 srcA: payload.url,
                 altA: payload.alt,
+                widthA: payload.width,
+                heightA: payload.height,
                 pitchSnapshotA: "true",
                 pitchConfigA: serializedConfig,
               }
             : {
                 srcB: payload.url,
                 altB: payload.alt,
+                widthB: payload.width,
+                heightB: payload.height,
                 pitchSnapshotB: "true",
                 pitchConfigB: serializedConfig,
               }
@@ -1660,10 +1975,14 @@ export function RichEditorialEditor({
         attrs: {
           srcA: first.url,
           altA: first.alt,
+          widthA: first.width,
+          heightA: first.height,
           playerSpotA: "true",
           playerSpotConfigA: JSON.stringify(first.config),
           srcB: payload.url,
           altB: payload.alt,
+          widthB: payload.width,
+          heightB: payload.height,
           playerSpotB: "true",
           playerSpotConfigB: serializedConfig,
         },
@@ -1688,12 +2007,16 @@ export function RichEditorialEditor({
             attrs: {
               srcA: anchor.src,
               altA: anchor.alt,
+              widthA: anchor.width,
+              heightA: anchor.height,
               pitchSnapshotA: anchor.pitchSnapshot,
               pitchConfigA: anchor.pitchConfig,
               playerSpotA: anchor.playerSpot,
               playerSpotConfigA: anchor.playerSpotConfig,
               srcB: payload.url,
               altB: payload.alt,
+              widthB: payload.width,
+              heightB: payload.height,
               playerSpotB: "true",
               playerSpotConfigB: serializedConfig,
             },
@@ -1747,12 +2070,16 @@ export function RichEditorialEditor({
               ? {
                   srcA: payload.url,
                   altA: payload.alt,
+                  widthA: payload.width,
+                  heightA: payload.height,
                   playerSpotA: "true",
                   playerSpotConfigA: serializedConfig,
                 }
               : {
                   srcB: payload.url,
                   altB: payload.alt,
+                  widthB: payload.width,
+                  heightB: payload.height,
                   playerSpotB: "true",
                   playerSpotConfigB: serializedConfig,
                 }),
@@ -2172,7 +2499,7 @@ export function RichEditorialEditor({
             type="button"
             disabled={isUploading}
             onClick={() => {
-              pendingFirstPairUrlRef.current = null;
+              pendingFirstPairRef.current = null;
               pairInputRef.current?.click();
             }}
             className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-navy transition-colors hover:bg-slate-100 disabled:opacity-50"
