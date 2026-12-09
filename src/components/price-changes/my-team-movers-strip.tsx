@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, ShieldCheck, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CheckCircle2, ShieldCheck, X } from "lucide-react";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
 import { Button } from "@/components/ui/button";
@@ -25,9 +25,9 @@ import { parseFplManagerInput } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 
 /**
- * Sleek horizontal row of small elegant cards directly above the table.
- * ONLY rendered when the manager has entered or linked their FPL Team ID,
- * highlighting strictly their own squad players close to rising or dropping.
+ * Ultra-compact horizontal row of sleek mini player cards directly above the
+ * table. Shown ONLY when the manager has entered or linked their FPL Team ID.
+ * Zero prose clutter — just Portrait, Name, Price, %, and crisp green/red arrow.
  */
 export function MyTeamMoversStrip({
   locale,
@@ -47,46 +47,36 @@ export function MyTeamMoversStrip({
   const copy = getDictionary(locale).priceChanges;
 
   const movingSquadPlayers = useMemo(() => {
-    const items: Array<{
-      player: PriceChangePlayerItem;
-      shieldStatus: ManagerSquadPriceShield["players"][number]["shieldStatus"];
-      sellingPrice: number;
-    }> = [];
-
+    const items: PriceChangePlayerItem[] = [];
     for (const sp of shield.players) {
       const p = playerById.get(sp.playerId);
       if (!p || p.lockedUntilIso) continue;
-      const isMoving =
-        Math.abs(p.priceChangePercent) >= 55 || Math.abs(p.peakLikelihood) >= 4;
-      if (!isMoving) continue;
-      items.push({
-        player: p,
-        shieldStatus: sp.shieldStatus,
-        sellingPrice: sp.sellingPrice,
-      });
+      if (
+        Math.abs(p.priceChangePercent) >= 55 ||
+        Math.abs(p.peakLikelihood) >= 4
+      ) {
+        items.push(p);
+      }
     }
-
     items.sort(
-      (a, b) =>
-        Math.abs(b.player.priceChangePercent) -
-        Math.abs(a.player.priceChangePercent)
+      (a, b) => Math.abs(b.priceChangePercent) - Math.abs(a.priceChangePercent)
     );
     return items;
   }, [shield, playerById]);
 
   return (
-    <section className="rounded-2xl border border-slate-200/85 bg-white p-3 shadow-xs sm:p-3.5">
-      {/* Compact Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+    <section className="rounded-2xl border border-slate-200/85 bg-white p-3 shadow-xs">
+      {/* Unclipped Header Row */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
           <span
             aria-hidden="true"
-            className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
+            className="h-3.5 w-1 shrink-0 rounded-full bg-pitch-strong"
           />
           <h2 className="truncate font-sans text-xs font-extrabold text-navy sm:text-sm">
             {copy.myTeamMoversTitle}
           </h2>
-          <span className="truncate rounded-md bg-slate-100 px-2 py-0.5 text-chip-gw font-bold text-slate-600">
+          <span className="hidden truncate rounded-md bg-slate-100 px-2 py-0.5 text-chip-gw font-bold text-slate-600 sm:inline-block">
             {shield.teamName || `#${shield.managerId}`}
           </span>
         </div>
@@ -95,26 +85,24 @@ export function MyTeamMoversStrip({
           <button
             type="button"
             onClick={onOpenChangeTeam}
-            className="cursor-pointer text-sky-strong transition-colors hover:text-navy"
+            className="cursor-pointer whitespace-nowrap text-sky-strong transition-colors hover:text-navy"
           >
             {copy.myTeamChangeBtn}
           </button>
-          <span aria-hidden="true" className="text-slate-300">
-            ·
-          </span>
           <button
             type="button"
             onClick={onClearTeam}
-            className="cursor-pointer text-slate-500 transition-colors hover:text-danger"
+            aria-label={copy.myTeamClearBtn}
+            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-danger/10 hover:text-danger"
           >
-            {copy.myTeamClearBtn}
+            <X aria-hidden="true" className="size-3.5" />
           </button>
         </div>
       </div>
 
-      {/* Small Elegant Cards Row for Rising / Dropping Owned Players */}
+      {/* Ultra-Compact Mini Cards Row */}
       {movingSquadPlayers.length === 0 ? (
-        <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">
+        <div className="mt-2 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">
           <CheckCircle2
             aria-hidden="true"
             className="size-4 shrink-0 text-pitch-strong"
@@ -122,33 +110,22 @@ export function MyTeamMoversStrip({
           <span>{copy.myTeamMoversCalm}</span>
         </div>
       ) : (
-        <div className="mt-2.5 flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {movingSquadPlayers.map(({ player, shieldStatus }) => {
+        <div className="mt-2.5 flex flex-nowrap gap-2 overflow-x-auto pb-0.5">
+          {movingSquadPlayers.map((player) => {
             const isRising = player.priceChangePercent >= 0;
-            const impactText =
-              shieldStatus === "danger_drop"
-                ? copy.myTeamImpactLose
-                : shieldStatus === "cushion_safe"
-                  ? copy.myTeamImpactSafe
-                  : shieldStatus === "profit_unlock"
-                    ? copy.myTeamImpactGain
-                    : shieldStatus === "rising_building"
-                      ? copy.myTeamImpactBuilding
-                      : null;
-
             return (
               <button
                 key={player.id}
                 type="button"
                 onClick={() => onSelectPlayer(player)}
                 className={cn(
-                  "flex min-w-44 shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border p-2 text-start transition-all hover:-translate-y-0.5 hover:shadow-xs sm:min-w-0",
+                  "flex w-36 shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-2 py-1.5 text-start transition-all hover:-translate-y-0.5 hover:shadow-xs",
                   isRising
-                    ? "border-pc-rise-border bg-pc-rise-bg/45 hover:bg-pc-rise-bg/80"
-                    : "border-pc-fall-border bg-pc-fall-bg/45 hover:bg-pc-fall-bg/80"
+                    ? "border-pc-rise-border bg-pc-rise-bg/55 hover:bg-pc-rise-bg"
+                    : "border-pc-fall-border bg-pc-fall-bg/55 hover:bg-pc-fall-bg"
                 )}
               >
-                <div className="relative size-10 shrink-0 overflow-hidden rounded-lg border border-white bg-white shadow-xs">
+                <div className="relative size-8.5 shrink-0 overflow-hidden rounded-lg border border-white bg-white shadow-2xs">
                   <PlayerImage
                     code={player.code}
                     alt={player.webName}
@@ -166,42 +143,42 @@ export function MyTeamMoversStrip({
                       {player.webName}
                     </span>
                     <span
+                      aria-hidden="true"
+                      className={cn(
+                        "inline-flex size-4 shrink-0 items-center justify-center rounded-full",
+                        isRising
+                          ? "bg-pitch-strong text-white"
+                          : "bg-danger text-white"
+                      )}
+                    >
+                      {isRising ? (
+                        <ArrowUp className="size-2.5 stroke-[3]" />
+                      ) : (
+                        <ArrowDown className="size-2.5 stroke-[3]" />
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="mt-0.5 flex items-center justify-between gap-1 text-chip-gw tabular-nums">
+                    <span className="inline-flex items-center gap-1 font-semibold text-slate-600">
+                      <TeamBadge
+                        code={player.teamCode}
+                        shortName={player.teamShort}
+                        className="size-3"
+                      />
+                      <span dir="ltr">{formatTenthsPrice(player.nowCost)}</span>
+                    </span>
+                    <span
                       dir="ltr"
                       className={cn(
-                        "shrink-0 rounded-md px-1.5 py-0.5 text-chip-gw font-extrabold tabular-nums",
-                        isRising
-                          ? "pc-status-rise-solid"
-                          : "pc-status-drop-solid"
+                        "font-extrabold",
+                        isRising ? "text-pitch-strong" : "text-danger"
                       )}
                     >
                       {isRising ? "+" : ""}
                       {player.priceChangePercent.toFixed(0)}%
                     </span>
                   </div>
-
-                  <div className="mt-0.5 flex items-center gap-1 text-chip-gw font-semibold text-slate-600">
-                    <TeamBadge
-                      code={player.teamCode}
-                      shortName={player.teamShort}
-                      className="size-3"
-                    />
-                    <span dir="ltr">{formatTenthsPrice(player.nowCost)}</span>
-                  </div>
-
-                  {impactText ? (
-                    <span
-                      className={cn(
-                        "mt-0.5 block truncate text-chip-gw font-bold",
-                        shieldStatus === "danger_drop"
-                          ? "text-danger"
-                          : shieldStatus === "profit_unlock"
-                            ? "text-gold-strong"
-                            : "text-pitch-strong"
-                      )}
-                    >
-                      {impactText}
-                    </span>
-                  ) : null}
                 </div>
               </button>
             );

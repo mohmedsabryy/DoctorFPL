@@ -2814,7 +2814,6 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `priceChanges.liveCadencePill` | Every 15 mins | كل 15 دقيقة |
 | `priceChanges.refreshAction` | Refresh | تحديث |
 | `priceChanges.refreshingAction` | Updating... | جارٍ التحديث... |
-| `priceChanges.saveImageAction` | Save Image | حفظ كصورة |
 | `priceChanges.tabsAria` | Price changes sections | أقسام تغيّرات الأسعار |
 | `priceChanges.tabPredictions` | Predictions | التوقعات |
 | `priceChanges.tabRecent` | Recent Price Changes | التغييرات الأخيرة |
@@ -2834,14 +2833,16 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `priceChanges.myTeamImpactGain` | +£0.1m selling profit | تربح +£0.1m لو صعد |
 | `priceChanges.myTeamImpactBuilding` | Building profit | يقترب من ربح جديد |
 | `priceChanges.searchPlaceholder` | Search player or club... | ابحث باسم اللاعب أو النادي... |
-| `priceChanges.directionAll` | Rise & Drop | صعود وهبوط |
-| `priceChanges.directionRisers` | Rising Only | الصاعدون فقط |
-| `priceChanges.directionFallers` | Dropping Only | الهابطون فقط |
-| `priceChanges.directionLocked` | Price Locked | سعرهم مقفول |
+| `priceChanges.directionAll` | All | الكل |
+| `priceChanges.directionRisers` | Risers | الصاعدون |
+| `priceChanges.directionFallers` | Fallers | الهابطون |
+| `priceChanges.directionLocked` | Locked | مقفول |
 | `priceChanges.filterMyTeam` | My Team | فريقي |
 | `priceChanges.filterWatchlist` | Watchlist | المراقبة |
 | `priceChanges.filterAllPositions` | Position | المركز |
+| `priceChanges.filterAllPositionsOption` | All Positions | كل المراكز |
 | `priceChanges.filterAllClubs` | Clubs | الأندية |
+| `priceChanges.filterAllClubsOption` | All Clubs | كل الأندية |
 | `priceChanges.resetFilters` | Reset | إعادة ضبط |
 | `priceChanges.posGkp` | GKP | حارس |
 | `priceChanges.posDef` | DEF | دفاع |
@@ -2938,19 +2939,6 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `priceChanges.recentSeasonRisers` | Biggest Risers This Season | الأكثر ارتفاعاً هذا الموسم |
 | `priceChanges.recentSeasonFallers` | Biggest Fallers This Season | الأكثر هبوطاً هذا الموسم |
 | `priceChanges.recentGwEmpty` | No price changes yet in Gameweek {gw}. | لم تتغير أسعار لاعبين في الجولة {gw} بعد. |
-| `priceChanges.shareDialogTitle` | Save Price Changes Card | حفظ صورة تغيّرات الأسعار |
-| `priceChanges.shareModePredictions` | Tonight's Movers | توقعات الليلة |
-| `priceChanges.shareModeGw` | GW {gw} Changes | تغييرات الجولة {gw} |
-| `priceChanges.shareDownload` | Download PNG | تحميل الصورة |
-| `priceChanges.shareButton` | Share | مشاركة |
-| `priceChanges.shareCardSubtitle` | LIVE FPL PRICE PREDICTIONS · GW {gw} | توقعات تغيّر الأسعار · الجولة {gw} |
-| `priceChanges.shareCardGwSubtitle` | CONFIRMED PRICE CHANGES · GW {gw} | تغييرات الأسعار المؤكدة · الجولة {gw} |
-| `priceChanges.shareCardRisers` | TOP RISERS | أبرز الصاعدين |
-| `priceChanges.shareCardFallers` | TOP FALLERS | أبرز الهابطين |
-| `priceChanges.shareCardFooterFb` | Follow us on Facebook: Doctor Fantasy | تابعونا على فيسبوك: Doctor Fantasy |
-| `priceChanges.shareDownloadedToast` | Price changes card saved! | تم حفظ صورة تغيّرات الأسعار! |
-| `priceChanges.shareSharedToast` | Card shared! | تمت مشاركة الصورة! |
-| `priceChanges.shareFailedToast` | Couldn't export image. Please try again. | تعذر إنشاء الصورة، جرّب مرة أخرى. |
 
 ## 4. FPL glossary
 
@@ -2988,4 +2976,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2877 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2865 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -28,19 +28,17 @@ function computeRemaining(targetMs: number, nowMs: number): RemainingParts {
 }
 
 /**
- * Compact, single-line Broadcast Countdown (`03 : 22 : 33`) matching Official FPL's
- * instant readability with zero SSR hydration drift and clean RTL/LTR BiDi isolation.
+ * DoctorFPL Electric Pitch Neon Mint Broadcast Countdown (`02 : 33 : 27`)
+ * set inside a crisp Royal Navy stadium capsule with zero SSR hydration mismatch.
  */
 export function PriceChangeCountdown({
   nextDeadlineIso,
   fetchedAtIso,
   locale,
-  variant = "card",
 }: {
   nextDeadlineIso: string;
   fetchedAtIso: string;
   locale: Locale;
-  variant?: "hero" | "card";
 }) {
   const copy = getDictionary(locale).priceChanges;
 
@@ -78,42 +76,27 @@ export function PriceChangeCountdown({
       }).format(new Date(fetchedAtIso))
     : "--:--";
 
-  if (variant === "hero") {
-    return (
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-bold text-white/85">
-        <span className="inline-flex items-center gap-1.5">
-          <Clock aria-hidden="true" className="size-3.5 text-pitch" />
-          <span>{copy.nextWindowLabel}</span>
-        </span>
-        <span
-          dir="ltr"
-          className="inline-flex items-center rounded-lg border border-white/15 bg-navy-deep/75 px-2.5 py-1 font-heading text-base font-extrabold tracking-wide text-pitch tabular-nums"
-        >
-          {remaining.hours} : {remaining.minutes} : {remaining.seconds}
-        </span>
-        <span className="text-chip-gw font-semibold text-sky-bright">
-          ({format(copy.dailyAtLabel, { time: localTimeText })})
-        </span>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex flex-col gap-0.5">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <span className="text-xs font-bold text-navy sm:text-sm">
-          {copy.nextWindowLabel}
-        </span>
-        <span
-          dir="ltr"
-          className="font-heading text-base font-extrabold tracking-wide text-navy tabular-nums sm:text-lg"
-        >
-          {remaining.hours} : {remaining.minutes} : {remaining.seconds}
-        </span>
-        <span className="text-chip-gw font-semibold text-slate-500">
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="pc-neon-countdown inline-flex items-center gap-2 rounded-xl px-3 py-1.5">
+          <Clock aria-hidden="true" className="size-3.5 shrink-0 text-pitch" />
+          <span className="text-chip-gw font-bold text-white/85">
+            {copy.nextWindowLabel}
+          </span>
+          <span
+            dir="ltr"
+            className="pc-neon-digit font-heading text-lg font-extrabold leading-none tracking-wider tabular-nums sm:text-xl"
+          >
+            {remaining.hours}:{remaining.minutes}:{remaining.seconds}
+          </span>
+        </div>
+
+        <span className="text-chip-gw font-bold text-slate-500">
           ({format(copy.dailyAtLabel, { time: localTimeText })})
         </span>
       </div>
+
       <p className="text-chip-gw font-medium text-slate-500">
         {format(copy.lastUpdatedLabel, { time: updatedTimeText })}
       </p>

@@ -3254,7 +3254,6 @@ export const en = {
     liveCadencePill: "Every 15 mins",
     refreshAction: "Refresh",
     refreshingAction: "Updating...",
-    saveImageAction: "Save Image",
 
     // Strictly 2 main tabs (Official FPL pattern)
     tabsAria: "Price changes sections",
@@ -3281,14 +3280,16 @@ export const en = {
 
     // Filter row
     searchPlaceholder: "Search player or club...",
-    directionAll: "Rise & Drop",
-    directionRisers: "Rising Only",
-    directionFallers: "Dropping Only",
-    directionLocked: "Price Locked",
+    directionAll: "All",
+    directionRisers: "Risers",
+    directionFallers: "Fallers",
+    directionLocked: "Locked",
     filterMyTeam: "My Team",
     filterWatchlist: "Watchlist",
     filterAllPositions: "Position",
+    filterAllPositionsOption: "All Positions",
     filterAllClubs: "Clubs",
+    filterAllClubsOption: "All Clubs",
     resetFilters: "Reset",
     posGkp: "GKP",
     posDef: "DEF",
@@ -3402,21 +3403,6 @@ export const en = {
     recentSeasonRisers: "Biggest Risers This Season",
     recentSeasonFallers: "Biggest Fallers This Season",
     recentGwEmpty: "No price changes yet in Gameweek {gw}.",
-
-    // Shareable 1080x1350 Image Export
-    shareDialogTitle: "Save Price Changes Card",
-    shareModePredictions: "Tonight's Movers",
-    shareModeGw: "GW {gw} Changes",
-    shareDownload: "Download PNG",
-    shareButton: "Share",
-    shareCardSubtitle: "LIVE FPL PRICE PREDICTIONS · GW {gw}",
-    shareCardGwSubtitle: "CONFIRMED PRICE CHANGES · GW {gw}",
-    shareCardRisers: "TOP RISERS",
-    shareCardFallers: "TOP FALLERS",
-    shareCardFooterFb: "Follow us on Facebook: Doctor Fantasy",
-    shareDownloadedToast: "Price changes card saved!",
-    shareSharedToast: "Card shared!",
-    shareFailedToast: "Couldn't export image. Please try again.",
   },
 };
 

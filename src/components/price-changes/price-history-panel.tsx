@@ -318,9 +318,9 @@ export function PriceHistoryPanel({
                       onClick={() => onSelectPlayer(row.player)}
                       className="pc-row-cv group cursor-pointer border-b border-slate-100 transition-colors last:border-b-0 hover:bg-slate-50"
                     >
-                      <td className="pc-sticky-col sticky start-0 z-10 bg-white py-2.5 ps-3 pe-2 group-hover:bg-slate-50">
-                        <div className="flex items-center gap-2">
-                          <div className="relative size-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                      <td className="pc-sticky-col sticky start-0 z-10 bg-white py-2.5 ps-2.5 pe-2 group-hover:bg-slate-50">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <div className="relative size-8.5 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
                             <PlayerImage
                               code={row.player.code}
                               alt={row.player.webName}
@@ -328,7 +328,7 @@ export function PriceHistoryPanel({
                               className="size-full object-cover object-top"
                             />
                           </div>
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <span
                               dir="ltr"
                               className="block truncate text-xs font-extrabold text-navy sm:text-sm"
@@ -339,17 +339,18 @@ export function PriceHistoryPanel({
                               <TeamBadge
                                 code={row.player.teamCode}
                                 shortName={row.player.teamShort}
-                                className="size-3.5"
+                                className="size-3.5 shrink-0"
                               />
                               <span
                                 dir="ltr"
-                                className="text-chip-gw font-semibold text-slate-500"
+                                className="text-chip-gw font-bold text-slate-500"
                               >
                                 {row.player.teamShort}
                               </span>
                               <PositionBadge
                                 positionId={row.player.positionId}
                                 label={row.player.positionShort}
+                                className="px-1.5 py-0 text-chip-gw"
                               />
                             </div>
                           </div>

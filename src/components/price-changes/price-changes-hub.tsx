@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Fragment,
   useCallback,
   useDeferredValue,
   useEffect,
@@ -17,7 +16,6 @@ import {
   ArrowUpDown,
   BarChart3,
   ChevronDown,
-  ImageDown,
   Lock,
   RefreshCw,
   RotateCcw,
@@ -45,21 +43,19 @@ import type {
 } from "@/lib/price-changes-types";
 import { cn } from "@/lib/utils";
 import { MyTeamIdDialog, MyTeamMoversStrip } from "./my-team-movers-strip";
+import { PlayerPriceChartDialog } from "./player-price-chart-dialog";
 import {
   CollapsibleMarketCharts,
   formatCompactSigned,
-  PlayerRowInteractiveCharts,
   ThreeNightSparkline,
 } from "./price-charts";
 import { PriceChangeCountdown } from "./price-countdown";
+import {
+  ClubFilterPopover,
+  PositionFilterPopover,
+} from "./price-filter-popovers";
 import { PriceHistoryPanel } from "./price-history-panel";
 import { PriceReplacementDialog } from "./price-replacement-dialog";
-
-const SavePriceCardDialog = dynamic(
-  () =>
-    import("./save-price-card-dialog").then((m) => m.SavePriceCardDialog),
-  { ssr: false }
-);
 
 const PlayerDialog = dynamic(
   () =>
@@ -184,7 +180,7 @@ export function PriceChangesHub({
   const [shieldError, setShieldError] = useState<string | null>(null);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
 
-  // Clean 2-tab & single-row filter state
+  // Clean 2-tab & pro filter state
   const [activeTab, setActiveTab] = useState<MainTab>("predictions");
   const [searchQuery, setSearchQuery] = useState("");
   const deferredSearch = useDeferredValue(searchQuery);
@@ -194,24 +190,24 @@ export function PriceChangesHub({
   const [positionId, setPositionId] = useState<number>(0);
   const [teamId, setTeamId] = useState<number>(0);
 
-  // Sortable table columns + inline expanded interactive chart row
+  // Sortable table columns + zero-scroll player chart modal
   const [sortKey, setSortKey] = useState<TableSortKey>("progress");
   const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
-  const [expandedPlayerId, setExpandedPlayerId] = useState<number | null>(null);
+  const [chartPlayer, setChartPlayer] = useState<PriceChangePlayerItem | null>(
+    null
+  );
   const [chartsOpen, setChartsOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_BATCH);
 
   // Watchlist persisted locally
   const [watchlist, setWatchlist] = useState<Set<number>>(() => new Set());
 
-  // Modals
-  const [shareOpen, setShareOpen] = useState(false);
+  // Replacement, Dossier & Compare Modals
   const [replacementTarget, setReplacementTarget] = useState<{
     player: PriceChangePlayerItem;
     sellPriceTenths: number;
   } | null>(null);
 
-  // Lazy-loaded full PlayerDialog & PlayerCompareDialog catalog
   const catalogCacheRef = useRef<PlayerBoardItem[] | null>(null);
   const [catalogPlayers, setCatalogPlayers] = useState<PlayerBoardItem[]>([]);
   const [dossierPlayer, setDossierPlayer] = useState<PlayerBoardItem | null>(
@@ -248,7 +244,7 @@ export function PriceChangesHub({
                 String(managerId)
               );
             } catch {
-              // Ignore storage errors
+              // Ignore
             }
           }
           return true;
@@ -522,20 +518,34 @@ export function PriceChangesHub({
       if (onlyWatchlist && !watchlist.has(p.id)) return false;
 
       if (activeTab === "predictions") {
-        if (direction === "risers" && (p.lockedUntilIso || p.priceChangePercent <= 0)) {
+        if (
+          direction === "risers" &&
+          (p.lockedUntilIso || p.priceChangePercent <= 0)
+        ) {
           return false;
         }
-        if (direction === "fallers" && (p.lockedUntilIso || p.priceChangePercent >= 0)) {
+        if (
+          direction === "fallers" &&
+          (p.lockedUntilIso || p.priceChangePercent >= 0)
+        ) {
           return false;
         }
         if (direction === "locked" && !p.lockedUntilIso) {
           return false;
         }
       } else {
-        if (direction === "risers" && p.costChangeEvent <= 0 && p.costChangeStart <= 0) {
+        if (
+          direction === "risers" &&
+          p.costChangeEvent <= 0 &&
+          p.costChangeStart <= 0
+        ) {
           return false;
         }
-        if (direction === "fallers" && p.costChangeEvent >= 0 && p.costChangeStart >= 0) {
+        if (
+          direction === "fallers" &&
+          p.costChangeEvent >= 0 &&
+          p.costChangeStart >= 0
+        ) {
           return false;
         }
       }
@@ -557,8 +567,12 @@ export function PriceChangesHub({
     sorted.sort((a, b) => {
       switch (sortKey) {
         case "status": {
-          const sa = Math.abs(a.tonightLikelihood) * 1000 + Math.abs(a.priceChangePercent);
-          const sb = Math.abs(b.tonightLikelihood) * 1000 + Math.abs(b.priceChangePercent);
+          const sa =
+            Math.abs(a.tonightLikelihood) * 1000 +
+            Math.abs(a.priceChangePercent);
+          const sb =
+            Math.abs(b.tonightLikelihood) * 1000 +
+            Math.abs(b.priceChangePercent);
           return (sa - sb) * mult;
         }
         case "price":
@@ -576,7 +590,8 @@ export function PriceChangesHub({
           }
           if (direction === "fallers") {
             return (
-              (Math.abs(a.priceChangePercent) - Math.abs(b.priceChangePercent)) *
+              (Math.abs(a.priceChangePercent) -
+                Math.abs(b.priceChangePercent)) *
               mult
             );
           }
@@ -641,10 +656,7 @@ export function PriceChangesHub({
     filteredPlayers.length - visiblePlayers.length
   );
 
-  // Show Purchase & Selling Price columns when My Team is active (exact Official FPL match)
   const showMyTeamPriceCols = Boolean(shield && onlyMyTeam);
-  const totalColSpan = showMyTeamPriceCols ? 10 : 8;
-
   const replacementBudgetTenths = replacementTarget
     ? replacementTarget.sellPriceTenths + (shield ? shield.bankTenths : 5)
     : 0;
@@ -663,16 +675,16 @@ export function PriceChangesHub({
   return (
     <div className="min-h-screen bg-canvas pb-14">
       {/* ================================================================
-          COMPACT BROADCAST HERO (Zero KPI boxes, zero clutter)
+          SINGLE-ROW COMPACT BROADCAST HERO (Refresh pinned cleanly at end)
          ================================================================ */}
       <section className="bg-hero-arena text-white">
         <Container className="py-4 md:py-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-sans text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h1 className="truncate font-sans text-xl font-extrabold tracking-tight text-white sm:text-2xl">
                 {copy.heroTitle}
               </h1>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-pitch/35 bg-pitch/15 px-2.5 py-0.5 text-chip-gw font-extrabold text-pitch">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-pitch/35 bg-pitch/15 px-2.5 py-0.5 text-chip-gw font-extrabold text-pitch">
                 <span
                   aria-hidden="true"
                   className="size-1.5 animate-pulse rounded-full bg-pitch"
@@ -681,38 +693,27 @@ export function PriceChangesHub({
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShareOpen(true)}
-                className="btn-save-image inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-white"
-              >
-                <ImageDown aria-hidden="true" className="size-3.5 text-pitch" />
-                <span>{copy.saveImageAction}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleManualRefresh}
-                disabled={refreshing}
-                aria-label={copy.refreshAction}
-                className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-2.5 text-xs font-bold text-white/90 transition-colors hover:bg-white/16 disabled:opacity-60"
-              >
-                <RefreshCw
-                  aria-hidden="true"
-                  className={cn("size-3.5", refreshing && "animate-spin")}
-                />
-                <span className="hidden sm:inline">
-                  {refreshing ? copy.refreshingAction : copy.refreshAction}
-                </span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleManualRefresh}
+              disabled={refreshing}
+              aria-label={copy.refreshAction}
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-white/18 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/18 disabled:opacity-60"
+            >
+              <RefreshCw
+                aria-hidden="true"
+                className={cn("size-3.5 text-pitch", refreshing && "animate-spin")}
+              />
+              <span>
+                {refreshing ? copy.refreshingAction : copy.refreshAction}
+              </span>
+            </button>
           </div>
         </Container>
       </section>
 
       {/* ================================================================
-          CLEAN WORKSPACE: Search -> 2 Tabs -> 1 Filter Row -> Table Immediately
+          MAIN WORKSPACE: Search -> 2 Tabs -> Pro Filters -> Table Immediately
          ================================================================ */}
       <Container className="mt-4 space-y-3">
         {/* Search Input + 2 Official-Style Tabs */}
@@ -731,11 +732,10 @@ export function PriceChangesHub({
                 setVisibleCount(PAGE_BATCH);
               }}
               placeholder={copy.searchPlaceholder}
-              className="h-11 rounded-2xl border-slate-200 bg-white ps-10 text-sm shadow-2xs"
+              className="h-10.5 rounded-2xl border-slate-200 bg-white ps-10 text-sm shadow-2xs"
             />
           </div>
 
-          {/* Strictly 2 Equal Tabs (Never Clips on Narrow Phones) */}
           <div
             role="tablist"
             aria-label={copy.tabsAria}
@@ -756,7 +756,7 @@ export function PriceChangesHub({
                   aria-selected={active}
                   onClick={() => startTransition(() => setActiveTab(tab.key))}
                   className={cn(
-                    "h-9 cursor-pointer rounded-xl px-3 text-xs font-extrabold transition-all sm:text-sm",
+                    "h-8.5 cursor-pointer rounded-xl px-3 text-xs font-extrabold transition-all sm:text-sm",
                     active
                       ? "bg-white text-navy shadow-xs"
                       : "text-slate-600 hover:text-navy"
@@ -769,145 +769,139 @@ export function PriceChangesHub({
           </div>
         </div>
 
-        {/* Single Clean Horizontal Filter Strip */}
-        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5">
-          {/* Rise & Drop Select */}
-          <select
-            aria-label={copy.directionAll}
-            value={direction}
-            onChange={(e) => {
-              setDirection(e.target.value as DirectionFilter);
-              setVisibleCount(PAGE_BATCH);
-            }}
+        {/* Pro 2-Part Filter Bar (Zero native mobile selects, zero edge clipping!) */}
+        <div className="flex flex-col gap-2 rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
+          {/* Segmented Direction Filter (100% visible, 1 tap) */}
+          <div
             className={cn(
-              "h-9 shrink-0 cursor-pointer rounded-xl border px-2.5 text-xs font-bold focus:outline-none",
-              direction !== "all"
-                ? "border-navy bg-navy text-white"
-                : "border-slate-200 bg-white text-navy"
+              "grid gap-1 rounded-xl bg-slate-100 p-1",
+              activeTab === "predictions" ? "grid-cols-4" : "grid-cols-3"
             )}
           >
-            <option value="all">{copy.directionAll}</option>
-            <option value="risers">{copy.directionRisers}</option>
-            <option value="fallers">{copy.directionFallers}</option>
-            {activeTab === "predictions" ? (
-              <option value="locked">{copy.directionLocked}</option>
-            ) : null}
-          </select>
+            {(
+              [
+                { key: "all", label: copy.directionAll },
+                { key: "risers", label: copy.directionRisers },
+                { key: "fallers", label: copy.directionFallers },
+                ...(activeTab === "predictions"
+                  ? ([{ key: "locked", label: copy.directionLocked }] as const)
+                  : []),
+              ] as const
+            ).map((item) => {
+              const active = direction === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => {
+                    setDirection(item.key);
+                    setVisibleCount(PAGE_BATCH);
+                  }}
+                  className={cn(
+                    "h-8 cursor-pointer rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-all sm:px-3",
+                    active
+                      ? item.key === "risers"
+                        ? "bg-pitch text-navy-deep shadow-2xs"
+                        : item.key === "fallers"
+                          ? "bg-danger text-white shadow-2xs"
+                          : "bg-navy text-white shadow-2xs"
+                      : "text-slate-600 hover:text-navy"
+                  )}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
 
-          {/* My Team 1-Tap Filter / ID Prompt */}
-          <button
-            type="button"
-            onClick={handleToggleMyTeam}
-            className={cn(
-              "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-bold whitespace-nowrap transition-colors",
-              onlyMyTeam
-                ? "border-pitch-strong bg-pitch text-navy-deep"
-                : shield
-                  ? "border-navy/25 bg-navy/5 text-navy hover:bg-navy/10"
-                  : "border-slate-200 bg-white text-navy hover:border-navy/30"
-            )}
-          >
-            <ShieldCheck aria-hidden="true" className="size-3.5" />
-            <span>{copy.filterMyTeam}</span>
-          </button>
-
-          {/* Watchlist Pill */}
-          <button
-            type="button"
-            onClick={() => {
-              setOnlyWatchlist((w) => !w);
-              setVisibleCount(PAGE_BATCH);
-            }}
-            className={cn(
-              "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border px-3 text-xs font-bold whitespace-nowrap transition-colors",
-              onlyWatchlist
-                ? "border-gold bg-gold-soft text-gold-strong"
-                : "border-slate-200 bg-white text-navy hover:border-navy/30"
-            )}
-          >
-            <Star
-              aria-hidden="true"
-              className={cn("size-3.5", onlyWatchlist && "fill-current")}
-            />
-            <span>{copy.filterWatchlist}</span>
-            {watchlist.size > 0 ? (
-              <span dir="ltr" className="text-chip-gw tabular-nums opacity-80">
-                ({watchlist.size})
-              </span>
-            ) : null}
-          </button>
-
-          {/* Position Select */}
-          <select
-            aria-label={copy.filterAllPositions}
-            value={positionId}
-            onChange={(e) => {
-              setPositionId(Number(e.target.value));
-              setVisibleCount(PAGE_BATCH);
-            }}
-            className={cn(
-              "h-9 shrink-0 cursor-pointer rounded-xl border px-2.5 text-xs font-bold focus:outline-none",
-              positionId !== 0
-                ? "border-navy bg-navy text-white"
-                : "border-slate-200 bg-white text-navy"
-            )}
-          >
-            <option value={0}>{copy.filterAllPositions}</option>
-            <option value={1}>{copy.posGkp}</option>
-            <option value={2}>{copy.posDef}</option>
-            <option value={3}>{copy.posMid}</option>
-            <option value={4}>{copy.posFwd}</option>
-          </select>
-
-          {/* Clubs Select */}
-          <select
-            aria-label={copy.filterAllClubs}
-            value={teamId}
-            onChange={(e) => {
-              setTeamId(Number(e.target.value));
-              setVisibleCount(PAGE_BATCH);
-            }}
-            className={cn(
-              "h-9 shrink-0 cursor-pointer rounded-xl border px-2.5 text-xs font-bold focus:outline-none",
-              teamId !== 0
-                ? "border-navy bg-navy text-white"
-                : "border-slate-200 bg-white text-navy"
-            )}
-          >
-            <option value={0}>{copy.filterAllClubs}</option>
-            {board.teams.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.shortName}
-              </option>
-            ))}
-          </select>
-
-          {/* Reset */}
-          {hasActiveFilters ? (
+          {/* Pro Tactile Filter Pills + Custom Radix Popovers */}
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={resetFilters}
-              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 px-2.5 text-xs font-bold text-slate-600 hover:bg-slate-200 hover:text-navy"
+              onClick={handleToggleMyTeam}
+              className={cn(
+                "inline-flex h-9 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold whitespace-nowrap transition-colors sm:flex-none",
+                onlyMyTeam
+                  ? "border-pitch-strong bg-pitch text-navy-deep shadow-2xs"
+                  : shield
+                    ? "border-navy/25 bg-navy/5 text-navy hover:bg-navy/10"
+                    : "border-slate-200 bg-white text-navy hover:border-navy/30 hover:bg-slate-50"
+              )}
             >
-              <RotateCcw aria-hidden="true" className="size-3.5" />
-              <span>{copy.resetFilters}</span>
+              <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
+              <span>{copy.filterMyTeam}</span>
             </button>
-          ) : null}
+
+            <button
+              type="button"
+              onClick={() => {
+                setOnlyWatchlist((w) => !w);
+                setVisibleCount(PAGE_BATCH);
+              }}
+              className={cn(
+                "inline-flex h-9 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl border px-3 text-xs font-bold whitespace-nowrap transition-colors sm:flex-none",
+                onlyWatchlist
+                  ? "border-gold bg-gold-soft text-gold-strong shadow-2xs"
+                  : "border-slate-200 bg-white text-navy hover:border-navy/30 hover:bg-slate-50"
+              )}
+            >
+              <Star
+                aria-hidden="true"
+                className={cn(
+                  "size-3.5 shrink-0",
+                  onlyWatchlist && "fill-current"
+                )}
+              />
+              <span>{copy.filterWatchlist}</span>
+              {watchlist.size > 0 ? (
+                <span dir="ltr" className="text-chip-gw tabular-nums opacity-80">
+                  ({watchlist.size})
+                </span>
+              ) : null}
+            </button>
+
+            <PositionFilterPopover
+              locale={locale}
+              value={positionId}
+              onChange={(val) => {
+                setPositionId(val);
+                setVisibleCount(PAGE_BATCH);
+              }}
+            />
+
+            <ClubFilterPopover
+              locale={locale}
+              teams={board.teams}
+              value={teamId}
+              onChange={(val) => {
+                setTeamId(val);
+                setVisibleCount(PAGE_BATCH);
+              }}
+            />
+
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={resetFilters}
+                title={copy.resetFilters}
+                aria-label={copy.resetFilters}
+                className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-navy"
+              >
+                <RotateCcw aria-hidden="true" className="size-3.5" />
+              </button>
+            ) : null}
+          </div>
         </div>
 
         {/* ================================================================
-            MY SQUAD MINI-CARDS STRIP — SHOWN ONLY WHEN USER HAS ENTERED FPL ID
+            MY SQUAD COMPACT MINI-CARDS — SHOWN ONLY WHEN USER HAS ENTERED FPL ID
            ================================================================ */}
         {shield ? (
           <MyTeamMoversStrip
             locale={locale}
             shield={shield}
             playerById={playerById}
-            onSelectPlayer={(p) => {
-              setActiveTab("predictions");
-              setExpandedPlayerId((prev) => (prev === p.id ? null : p.id));
-              setOnlyMyTeam(true);
-            }}
+            onSelectPlayer={(p) => setChartPlayer(p)}
             onOpenChangeTeam={() => setTeamModalOpen(true)}
             onClearTeam={handleClearManager}
           />
@@ -918,13 +912,12 @@ export function PriceChangesHub({
            ================================================================ */}
         {activeTab === "predictions" ? (
           <div className="overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-xs">
-            {/* Table Card Top Bar: Countdown + Live Market Charts Toggle */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-3.5 py-3 sm:px-4">
+            {/* Table Card Top Bar: Neon Mint Countdown + Market Charts Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/80 px-3.5 py-3 sm:px-4">
               <PriceChangeCountdown
                 nextDeadlineIso={board.nextDeadlineIso}
                 fetchedAtIso={board.fetchedAtIso}
                 locale={locale}
-                variant="card"
               />
 
               <button
@@ -965,8 +958,7 @@ export function PriceChangesHub({
                 players={board.players}
                 locale={locale}
                 onSelectPlayer={(p) => {
-                  setExpandedPlayerId(p.id);
-                  setSearchQuery(p.webName);
+                  setChartPlayer(p);
                   setChartsOpen(false);
                 }}
               />
@@ -1002,7 +994,7 @@ export function PriceChangesHub({
                   <table className="w-full min-w-[var(--pc-table-min-w)] border-collapse text-start lg:min-w-full">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50/95 text-chip-gw font-extrabold text-slate-500">
-                        <th className="pc-sticky-col sticky start-0 z-10 bg-slate-50 py-2.5 ps-3 pe-2 text-start">
+                        <th className="pc-sticky-col sticky start-0 z-10 bg-slate-50 py-2.5 ps-2.5 pe-2 text-start">
                           {copy.colPlayer}
                         </th>
                         <th className="px-2 py-2.5 text-center">
@@ -1076,7 +1068,6 @@ export function PriceChangesHub({
 
                     <tbody>
                       {visiblePlayers.map((player) => {
-                        const isExpanded = expandedPlayerId === player.id;
                         const isWatched = watchlist.has(player.id);
                         const squadEntry = squadMap.get(player.id);
                         const isLocked = Boolean(player.lockedUntilIso);
@@ -1089,305 +1080,252 @@ export function PriceChangesHub({
                         const assessTag = shortAssessmentTag(player, copy);
 
                         return (
-                          <Fragment key={player.id}>
-                            <tr
-                              onClick={() =>
-                                setExpandedPlayerId((prev) =>
-                                  prev === player.id ? null : player.id
-                                )
-                              }
-                              aria-expanded={isExpanded}
-                              className={cn(
-                                "pc-row-cv group cursor-pointer border-b border-slate-100 transition-colors hover:bg-slate-50/90",
-                                isExpanded && "bg-slate-50"
-                              )}
-                            >
-                              {/* Pinned Player Column */}
-                              <td
-                                className={cn(
-                                  "pc-sticky-col sticky start-0 z-10 py-2.5 ps-2.5 pe-2 transition-colors",
-                                  isExpanded
-                                    ? "bg-slate-50"
-                                    : "bg-white group-hover:bg-slate-50"
-                                )}
-                              >
-                                <div className="flex items-center gap-1.5 sm:gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      toggleWatch(player.id);
-                                    }}
-                                    aria-label={format(
-                                      isWatched
-                                        ? copy.watchRemoveAria
-                                        : copy.watchAddAria,
-                                      { name: player.webName }
-                                    )}
+                          <tr
+                            key={player.id}
+                            onClick={() => setChartPlayer(player)}
+                            className="pc-row-cv group cursor-pointer border-b border-slate-100 transition-colors last:border-b-0 hover:bg-slate-50/90"
+                          >
+                            {/* Unclipped Pinned Player Column (Zero overflow, full names!) */}
+                            <td className="pc-sticky-col sticky start-0 z-10 bg-white py-2.5 ps-2.5 pe-2 transition-colors group-hover:bg-slate-50">
+                              <div className="flex min-w-0 items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleWatch(player.id);
+                                  }}
+                                  aria-label={format(
+                                    isWatched
+                                      ? copy.watchRemoveAria
+                                      : copy.watchAddAria,
+                                    { name: player.webName }
+                                  )}
+                                  className={cn(
+                                    "hidden size-6 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors lg:inline-flex",
+                                    isWatched
+                                      ? "text-gold-strong"
+                                      : "text-slate-300 hover:text-navy"
+                                  )}
+                                >
+                                  <Star
+                                    aria-hidden="true"
                                     className={cn(
-                                      "inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors",
-                                      isWatched
-                                        ? "text-gold-strong"
-                                        : "text-slate-300 hover:text-navy"
+                                      "size-3.5",
+                                      isWatched && "fill-current"
                                     )}
-                                  >
-                                    <Star
+                                  />
+                                </button>
+
+                                <div className="relative size-8.5 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                                  <PlayerImage
+                                    code={player.code}
+                                    alt={player.webName}
+                                    size={110}
+                                    className="size-full object-cover object-top"
+                                  />
+                                  {player.status !== "a" ? (
+                                    <span
                                       aria-hidden="true"
                                       className={cn(
-                                        "size-3.5",
-                                        isWatched && "fill-current"
+                                        "absolute end-0.5 top-0.5 size-2 rounded-full ring-1 ring-white",
+                                        player.chanceOfPlaying !== null &&
+                                          player.chanceOfPlaying >= 75
+                                          ? "bg-status-doubtful"
+                                          : "bg-danger"
                                       )}
                                     />
-                                  </button>
+                                  ) : null}
+                                </div>
 
-                                  <div className="relative size-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-                                    <PlayerImage
-                                      code={player.code}
-                                      alt={player.webName}
-                                      size={110}
-                                      className="size-full object-cover object-top"
-                                    />
-                                    {player.status !== "a" ? (
-                                      <span
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex min-w-0 items-center gap-1">
+                                    <span
+                                      dir="ltr"
+                                      className="truncate text-xs font-extrabold text-navy sm:text-sm"
+                                    >
+                                      {player.webName}
+                                    </span>
+                                    {isWatched ? (
+                                      <Star
                                         aria-hidden="true"
-                                        className={cn(
-                                          "absolute end-0.5 top-0.5 size-2 rounded-full ring-1 ring-white",
-                                          player.chanceOfPlaying !== null &&
-                                            player.chanceOfPlaying >= 75
-                                            ? "bg-status-doubtful"
-                                            : "bg-danger"
-                                        )}
+                                        className="size-3 shrink-0 fill-current text-gold-strong lg:hidden"
                                       />
                                     ) : null}
                                   </div>
-
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex items-center gap-1">
-                                      <span
-                                        dir="ltr"
-                                        className="truncate text-xs font-extrabold text-navy sm:text-sm"
-                                      >
-                                        {player.webName}
-                                      </span>
-                                      <ChevronDown
-                                        aria-hidden="true"
-                                        className={cn(
-                                          "size-3.5 shrink-0 text-slate-400 transition-transform duration-200",
-                                          isExpanded && "rotate-180 text-navy"
-                                        )}
-                                      />
-                                    </div>
-                                    <div className="mt-0.5 flex items-center gap-1">
-                                      <TeamBadge
-                                        code={player.teamCode}
-                                        shortName={player.teamShort}
-                                        className="size-3.5"
-                                      />
-                                      <span
-                                        dir="ltr"
-                                        className="text-chip-gw font-semibold text-slate-500"
-                                      >
-                                        {player.teamShort}
-                                      </span>
-                                      <PositionBadge
-                                        positionId={player.positionId}
-                                        label={player.positionShort}
-                                      />
-                                    </div>
-                                  </div>
-                                </div>
-                              </td>
-
-                              {/* Official-Style Status Pill */}
-                              <td className="px-2 py-2.5 text-center">
-                                <span
-                                  className={cn(
-                                    "inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-chip-gw font-extrabold whitespace-nowrap",
-                                    statusMeta.className
-                                  )}
-                                >
-                                  {statusMeta.isLocked ? (
-                                    <Lock
-                                      aria-hidden="true"
-                                      className="size-3 shrink-0"
+                                  <div className="mt-0.5 flex items-center gap-1">
+                                    <TeamBadge
+                                      code={player.teamCode}
+                                      shortName={player.teamShort}
+                                      className="size-3.5 shrink-0"
                                     />
-                                  ) : null}
-                                  {statusMeta.label}
-                                </span>
-                              </td>
-
-                              {/* Progress % + Live Bar */}
-                              <td className="px-2.5 py-2.5">
-                                <div className="flex flex-col items-center gap-1">
-                                  <span
-                                    dir="ltr"
-                                    className={cn(
-                                      "rounded-md px-2 py-0.5 text-xs font-extrabold tabular-nums",
-                                      isLocked
-                                        ? "pc-pill-lock"
-                                        : player.priceChangePercent >= 100
-                                          ? "pc-status-rise-solid"
-                                          : player.priceChangePercent <= -100
-                                            ? "pc-status-drop-solid"
-                                            : isRising
-                                              ? "pc-pill-rise"
-                                              : "pc-pill-fall"
-                                    )}
-                                  >
-                                    {player.priceChangePercent > 0 ? "+" : ""}
-                                    {player.priceChangePercent.toFixed(1)}%
-                                  </span>
-                                  <div className="pc-progress-track w-24">
-                                    <div
-                                      className={cn(
-                                        isLocked
-                                          ? "pc-progress-fill-lock"
-                                          : isRising
-                                            ? "pc-progress-fill-rise"
-                                            : "pc-progress-fill-fall",
-                                        absPct >= 85 &&
-                                          !isLocked &&
-                                          "pc-progress-shimmer"
-                                      )}
-                                      style={{
-                                        width: `${Math.max(4, absPct)}%`,
-                                      }}
-                                    />
-                                  </div>
-                                </div>
-                              </td>
-
-                              {/* Current Price */}
-                              <td className="px-2 py-2.5 text-center text-xs font-extrabold text-navy tabular-nums sm:text-sm">
-                                <span dir="ltr">
-                                  {formatTenthsPrice(player.nowCost)}
-                                </span>
-                              </td>
-
-                              {/* Purchase & Selling Price (when My Team active) */}
-                              {showMyTeamPriceCols ? (
-                                <>
-                                  <td className="px-2 py-2.5 text-center text-xs font-semibold text-slate-600 tabular-nums sm:text-sm">
-                                    <span dir="ltr">
-                                      {squadEntry
-                                        ? formatTenthsPrice(
-                                            squadEntry.purchasePrice
-                                          )
-                                        : "–"}
+                                    <span
+                                      dir="ltr"
+                                      className="text-chip-gw font-bold text-slate-500"
+                                    >
+                                      {player.teamShort}
                                     </span>
-                                  </td>
-                                  <td className="px-2 py-2.5 text-center tabular-nums">
-                                    {squadEntry ? (
-                                      <div className="flex flex-col items-center">
-                                        <span
-                                          dir="ltr"
-                                          className="text-xs font-extrabold text-pitch-strong sm:text-sm"
-                                        >
-                                          {formatTenthsPrice(
-                                            squadEntry.sellingPrice
-                                          )}
-                                        </span>
-                                        {squadEntry.shieldStatus ===
-                                        "danger_drop" ? (
-                                          <span className="text-chip-gw font-bold text-danger">
-                                            {copy.myTeamImpactLose}
-                                          </span>
-                                        ) : squadEntry.shieldStatus ===
-                                          "cushion_safe" ? (
-                                          <span className="text-chip-gw font-bold text-pitch-strong">
-                                            {copy.myTeamImpactSafe}
-                                          </span>
-                                        ) : squadEntry.shieldStatus ===
-                                          "profit_unlock" ? (
-                                          <span className="text-chip-gw font-bold text-gold-strong">
-                                            {copy.myTeamImpactGain}
-                                          </span>
-                                        ) : null}
-                                      </div>
-                                    ) : (
-                                      "–"
-                                    )}
-                                  </td>
-                                </>
-                              ) : null}
+                                    <PositionBadge
+                                      positionId={player.positionId}
+                                      label={player.positionShort}
+                                      className="px-1.5 py-0 text-chip-gw"
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
 
-                              {/* 3-Day Live Sparkline */}
-                              <td className="px-2 py-2.5 text-center">
-                                <ThreeNightSparkline
-                                  currentPct={player.priceChangePercent}
-                                  projections={player.projections}
-                                  isLocked={isLocked}
-                                />
-                              </td>
+                            {/* Official-Style Status Pill */}
+                            <td className="px-2 py-2.5 text-center">
+                              <span
+                                className={cn(
+                                  "inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-chip-gw font-extrabold whitespace-nowrap",
+                                  statusMeta.className
+                                )}
+                              >
+                                {statusMeta.isLocked ? (
+                                  <Lock
+                                    aria-hidden="true"
+                                    className="size-3 shrink-0"
+                                  />
+                                ) : null}
+                                {statusMeta.label}
+                              </span>
+                            </td>
 
-                              {/* Hourly Transfer Speed (BiDi-Safe) */}
-                              <td className="px-2 py-2.5 text-center tabular-nums">
+                            {/* Progress % + Live Bar */}
+                            <td className="px-2.5 py-2.5">
+                              <div className="flex flex-col items-center gap-1">
                                 <span
                                   dir="ltr"
                                   className={cn(
-                                    "text-xs font-extrabold",
-                                    player.hourlyTransferRate > 0
-                                      ? "text-pitch-strong"
-                                      : player.hourlyTransferRate < 0
-                                        ? "text-danger"
-                                        : "text-slate-400"
+                                    "rounded-md px-2 py-0.5 text-xs font-extrabold tabular-nums",
+                                    isLocked
+                                      ? "pc-pill-lock"
+                                      : player.priceChangePercent >= 100
+                                        ? "pc-status-rise-solid"
+                                        : player.priceChangePercent <= -100
+                                          ? "pc-status-drop-solid"
+                                          : isRising
+                                            ? "pc-pill-rise"
+                                            : "pc-pill-fall"
                                   )}
                                 >
-                                  {formatCompactSigned(
-                                    player.hourlyTransferRate
-                                  )}
+                                  {player.priceChangePercent > 0 ? "+" : ""}
+                                  {player.priceChangePercent.toFixed(1)}%
                                 </span>
-                              </td>
-
-                              {/* Next 3 Official FDR */}
-                              <td className="px-2 py-2.5 text-center">
-                                <FixtureStrip
-                                  fixtures={player.next3Fixtures}
-                                  locale={locale}
-                                  limit={3}
-                                />
-                              </td>
-
-                              {/* GW xPts + Clean Assessment Tag */}
-                              <td className="py-2.5 ps-2 pe-3 text-center">
-                                <div className="flex flex-col items-center gap-0.5">
-                                  <span
-                                    dir="ltr"
-                                    className="rounded-md bg-navy/8 px-2 py-0.5 text-xs font-extrabold text-navy tabular-nums"
-                                  >
-                                    {player.gwXpts.toFixed(1)}
-                                  </span>
-                                  {assessTag ? (
-                                    <span
-                                      className={cn(
-                                        "rounded-full px-1.5 py-0.5 text-chip-gw font-bold whitespace-nowrap",
-                                        assessTag.className
-                                      )}
-                                    >
-                                      {assessTag.label}
-                                    </span>
-                                  ) : null}
-                                </div>
-                              </td>
-                            </tr>
-
-                            {/* Smooth Inline Interactive Live Charts Row */}
-                            {isExpanded ? (
-                              <tr className="border-b border-slate-200">
-                                <td colSpan={totalColSpan} className="p-0">
-                                  <PlayerRowInteractiveCharts
-                                    player={player}
-                                    activeGw={board.activeGw}
-                                    locale={locale}
-                                    squadEntry={squadEntry}
-                                    onOpenDossier={handleOpenDossier}
-                                    onFindReplacement={handleFindReplacement}
-                                    onOpenCompare={handleOpenCompare}
+                                <div className="pc-progress-track w-24">
+                                  <div
+                                    className={cn(
+                                      isLocked
+                                        ? "pc-progress-fill-lock"
+                                        : isRising
+                                          ? "pc-progress-fill-rise"
+                                          : "pc-progress-fill-fall",
+                                      absPct >= 85 &&
+                                        !isLocked &&
+                                        "pc-progress-shimmer"
+                                    )}
+                                    style={{
+                                      width: `${Math.max(4, absPct)}%`,
+                                    }}
                                   />
+                                </div>
+                              </div>
+                            </td>
+
+                            {/* Current Price */}
+                            <td className="px-2 py-2.5 text-center text-xs font-extrabold text-navy tabular-nums sm:text-sm">
+                              <span dir="ltr">
+                                {formatTenthsPrice(player.nowCost)}
+                              </span>
+                            </td>
+
+                            {/* Purchase & Selling Price (when My Team active) */}
+                            {showMyTeamPriceCols ? (
+                              <>
+                                <td className="px-2 py-2.5 text-center text-xs font-semibold text-slate-600 tabular-nums sm:text-sm">
+                                  <span dir="ltr">
+                                    {squadEntry
+                                      ? formatTenthsPrice(
+                                          squadEntry.purchasePrice
+                                        )
+                                      : "–"}
+                                  </span>
                                 </td>
-                              </tr>
+                                <td className="px-2 py-2.5 text-center tabular-nums">
+                                  {squadEntry ? (
+                                    <span
+                                      dir="ltr"
+                                      className="text-xs font-extrabold text-pitch-strong sm:text-sm"
+                                    >
+                                      {formatTenthsPrice(
+                                        squadEntry.sellingPrice
+                                      )}
+                                    </span>
+                                  ) : (
+                                    "–"
+                                  )}
+                                </td>
+                              </>
                             ) : null}
-                          </Fragment>
+
+                            {/* 3-Day Live Sparkline */}
+                            <td className="px-2 py-2.5 text-center">
+                              <ThreeNightSparkline
+                                currentPct={player.priceChangePercent}
+                                projections={player.projections}
+                                isLocked={isLocked}
+                              />
+                            </td>
+
+                            {/* Hourly Transfer Speed (BiDi-Safe) */}
+                            <td className="px-2 py-2.5 text-center tabular-nums">
+                              <span
+                                dir="ltr"
+                                className={cn(
+                                  "text-xs font-extrabold",
+                                  player.hourlyTransferRate > 0
+                                    ? "text-pitch-strong"
+                                    : player.hourlyTransferRate < 0
+                                      ? "text-danger"
+                                      : "text-slate-400"
+                                )}
+                              >
+                                {formatCompactSigned(player.hourlyTransferRate)}
+                              </span>
+                            </td>
+
+                            {/* Next 3 Official FDR */}
+                            <td className="px-2 py-2.5 text-center">
+                              <FixtureStrip
+                                fixtures={player.next3Fixtures}
+                                locale={locale}
+                                limit={3}
+                              />
+                            </td>
+
+                            {/* GW xPts + Clean Assessment Tag */}
+                            <td className="py-2.5 ps-2 pe-3 text-center">
+                              <div className="flex flex-col items-center gap-0.5">
+                                <span
+                                  dir="ltr"
+                                  className="rounded-md bg-navy/8 px-2 py-0.5 text-xs font-extrabold text-navy tabular-nums"
+                                >
+                                  {player.gwXpts.toFixed(1)}
+                                </span>
+                                {assessTag ? (
+                                  <span
+                                    className={cn(
+                                      "rounded-full px-1.5 py-0.5 text-chip-gw font-bold whitespace-nowrap",
+                                      assessTag.className
+                                    )}
+                                  >
+                                    {assessTag.label}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </td>
+                          </tr>
                         );
                       })}
                     </tbody>
@@ -1429,14 +1367,28 @@ export function PriceChangesHub({
             playerById={playerById}
             historyEvents={board.historyEvents}
             historyDates={board.historyDates}
-            onSelectPlayer={handleOpenDossier}
+            onSelectPlayer={(p) => setChartPlayer(p)}
           />
         )}
       </Container>
 
       {/* ================================================================
-          MODALS (My Team ID, Replacement Finder, Share Card, Dossier, Compare)
+          MODALS (Zero-Scroll Player Chart, My Team ID, Replacement, Dossier, Compare)
          ================================================================ */}
+      <PlayerPriceChartDialog
+        open={chartPlayer !== null}
+        player={chartPlayer}
+        activeGw={board.activeGw}
+        locale={locale}
+        isWatched={chartPlayer ? watchlist.has(chartPlayer.id) : false}
+        squadEntry={chartPlayer ? squadMap.get(chartPlayer.id) : undefined}
+        onClose={() => setChartPlayer(null)}
+        onToggleWatch={toggleWatch}
+        onOpenDossier={handleOpenDossier}
+        onFindReplacement={handleFindReplacement}
+        onOpenCompare={handleOpenCompare}
+      />
+
       <MyTeamIdDialog
         open={teamModalOpen}
         onClose={() => setTeamModalOpen(false)}
@@ -1466,16 +1418,6 @@ export function PriceChangesHub({
         onOpenDossier={handleOpenDossier}
         onOpenCompare={(a, b) => void handleOpenCompare(a, b)}
       />
-
-      {shareOpen ? (
-        <SavePriceCardDialog
-          open={shareOpen}
-          onClose={() => setShareOpen(false)}
-          locale={locale}
-          activeGw={board.activeGw}
-          players={board.players}
-        />
-      ) : null}
 
       {dossierPlayer ? (
         <PlayerDialog

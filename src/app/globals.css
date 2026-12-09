@@ -144,9 +144,9 @@
   --pc-countdown-tile-w: 2.75rem;
   --pc-card-photo-size: 3rem;
   --pc-table-photo-size: 2.375rem;
-  --pc-sticky-mobile-w: 9.75rem;
-  --pc-sticky-desktop-w: 13.75rem;
-  --pc-table-min-w: 54rem;
+  --pc-sticky-mobile-w: 11.25rem;
+  --pc-sticky-desktop-w: 14.25rem;
+  --pc-table-min-w: 52rem;
   --pc-recent-min-w: 33rem;
   --color-pc-rise-solid: #15803D;
   --color-pc-drop-solid: #9F1239;
@@ -3337,6 +3337,7 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   width: var(--pc-sticky-mobile-w);
   min-width: var(--pc-sticky-mobile-w);
   max-width: var(--pc-sticky-mobile-w);
+  overflow: hidden;
   box-shadow: inset -1px 0 0 var(--color-slate-200);
 }
 
@@ -3350,4 +3351,22 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
     min-width: var(--pc-sticky-desktop-w);
     max-width: var(--pc-sticky-desktop-w);
   }
+}
+
+.pc-neon-countdown {
+  background: linear-gradient(
+    135deg,
+    var(--color-navy-deep) 0%,
+    var(--color-navy) 65%,
+    var(--color-navy-light) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-pitch) 36%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-white) 14%, transparent),
+    0 6px 18px -10px color-mix(in srgb, var(--color-pitch) 45%, transparent);
+}
+
+.pc-neon-digit {
+  color: var(--color-pitch);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--color-pitch) 42%, transparent);
 }

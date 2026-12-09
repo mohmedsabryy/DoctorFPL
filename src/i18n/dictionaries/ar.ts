@@ -3226,7 +3226,6 @@ export const ar: Dictionary = {
     liveCadencePill: "كل 15 دقيقة",
     refreshAction: "تحديث",
     refreshingAction: "جارٍ التحديث...",
-    saveImageAction: "حفظ كصورة",
 
     // Strictly 2 main tabs (Official FPL pattern)
     tabsAria: "أقسام تغيّرات الأسعار",
@@ -3253,14 +3252,16 @@ export const ar: Dictionary = {
 
     // Filter row
     searchPlaceholder: "ابحث باسم اللاعب أو النادي...",
-    directionAll: "صعود وهبوط",
-    directionRisers: "الصاعدون فقط",
-    directionFallers: "الهابطون فقط",
-    directionLocked: "سعرهم مقفول",
+    directionAll: "الكل",
+    directionRisers: "الصاعدون",
+    directionFallers: "الهابطون",
+    directionLocked: "مقفول",
     filterMyTeam: "فريقي",
     filterWatchlist: "المراقبة",
     filterAllPositions: "المركز",
+    filterAllPositionsOption: "كل المراكز",
     filterAllClubs: "الأندية",
+    filterAllClubsOption: "كل الأندية",
     resetFilters: "إعادة ضبط",
     posGkp: "حارس",
     posDef: "دفاع",
@@ -3374,20 +3375,5 @@ export const ar: Dictionary = {
     recentSeasonRisers: "الأكثر ارتفاعاً هذا الموسم",
     recentSeasonFallers: "الأكثر هبوطاً هذا الموسم",
     recentGwEmpty: "لم تتغير أسعار لاعبين في الجولة {gw} بعد.",
-
-    // Shareable 1080x1350 Image Export
-    shareDialogTitle: "حفظ صورة تغيّرات الأسعار",
-    shareModePredictions: "توقعات الليلة",
-    shareModeGw: "تغييرات الجولة {gw}",
-    shareDownload: "تحميل الصورة",
-    shareButton: "مشاركة",
-    shareCardSubtitle: "توقعات تغيّر الأسعار · الجولة {gw}",
-    shareCardGwSubtitle: "تغييرات الأسعار المؤكدة · الجولة {gw}",
-    shareCardRisers: "أبرز الصاعدين",
-    shareCardFallers: "أبرز الهابطين",
-    shareCardFooterFb: "تابعونا على فيسبوك: Doctor Fantasy",
-    shareDownloadedToast: "تم حفظ صورة تغيّرات الأسعار!",
-    shareSharedToast: "تمت مشاركة الصورة!",
-    shareFailedToast: "تعذر إنشاء الصورة، جرّب مرة أخرى.",
   },
 };
