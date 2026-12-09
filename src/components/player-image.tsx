@@ -67,11 +67,13 @@ export function PlayerImage({
   code,
   alt,
   size = 40,
+  priority = false,
   className,
 }: {
   code: number | null | undefined;
   alt: string;
   size?: PlayerImageSize;
+  priority?: boolean;
   className?: string;
 }) {
   const chain = playerImageChain(size);
@@ -104,7 +106,8 @@ export function PlayerImage({
           alt={alt}
           width={dimensions.width}
           height={dimensions.height}
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
           decoding="async"
           onError={
             src ? () => setState({ code, step: step + 1 }) : undefined
@@ -146,7 +149,8 @@ export function PlayerImage({
       alt={alt}
       width={dimensions.width}
       height={dimensions.height}
-      loading="lazy"
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : undefined}
       decoding="async"
       onError={() => setState({ code, step: step + 1 })}
       className={cn(NATURAL_WIDTH[size], "h-auto max-w-full", className)}

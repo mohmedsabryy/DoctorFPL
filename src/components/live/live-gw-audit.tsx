@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState, useTransition } from "react";
 import { ArrowRight } from "lucide-react";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
@@ -25,7 +25,7 @@ function formatPriceMillions(tenths: number): string {
   return `£${(tenths / 10).toFixed(1)}m`;
 }
 
-function TransferDuelRow({
+const TransferDuelRow = memo(function TransferDuelRow({
   playerOut,
   outPoints,
   outCostTenths,
@@ -282,9 +282,9 @@ function TransferDuelRow({
       </div>
     </div>
   );
-}
+});
 
-export function LiveGwAudit({
+export const LiveGwAudit = memo(function LiveGwAudit({
   data,
   locale,
   layout = "stack",
@@ -297,6 +297,7 @@ export function LiveGwAudit({
 }) {
   const copy = getDictionary(locale).live;
   const [transferTab, setTransferTab] = useState<"mine" | "popular">("mine");
+  const [, startTransition] = useTransition();
   const { squad, rank, transfersReceipt, popularTransfers } = data;
   const cap = rank.captainComparison;
 
@@ -368,7 +369,7 @@ export function LiveGwAudit({
             <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-0.5 sm:inline-flex sm:self-start">
               <button
                 type="button"
-                onClick={() => setTransferTab("mine")}
+                onClick={() => startTransition(() => setTransferTab("mine"))}
                 className={cn(
                   "h-8 cursor-pointer rounded-lg px-3.5 font-sans text-xs font-extrabold whitespace-nowrap transition-colors",
                   transferTab === "mine"
@@ -380,7 +381,7 @@ export function LiveGwAudit({
               </button>
               <button
                 type="button"
-                onClick={() => setTransferTab("popular")}
+                onClick={() => startTransition(() => setTransferTab("popular"))}
                 className={cn(
                   "h-8 cursor-pointer rounded-lg px-3.5 font-sans text-xs font-extrabold whitespace-nowrap transition-colors",
                   transferTab === "popular"
@@ -659,4 +660,4 @@ export function LiveGwAudit({
       ) : null}
     </div>
   );
-}
+});

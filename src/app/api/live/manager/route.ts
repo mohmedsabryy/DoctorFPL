@@ -6,8 +6,10 @@ import { prisma } from "@/lib/prisma";
 import { allowPublicRead } from "@/lib/rate-limit";
 import { triggerBackgroundLiveRefresh } from "@/server/services/live-matchday";
 import {
+  checkLiveBundleUnchanged,
   loadLiveManagerDashboard,
   triggerBackgroundFullCohortBuild,
+  triggerBackgroundPopularTransfersWarm,
 } from "@/server/services/live-rank";
 
 export const dynamic = "force-dynamic";
@@ -86,11 +88,18 @@ export async function GET(request: Request) {
   const rawId = url.searchParams.get("id");
   const rawGw = url.searchParams.get("gw");
   const forceFresh = url.searchParams.get("refresh") === "1";
+  const isLitePoll = url.searchParams.get("lite") === "1";
+  const sinceIso = url.searchParams.get("since")?.trim() || null;
 
-  const viewer = await resolveSessionViewer(request);
+  // Skip session + DB user lookup on silent polls & explicit public `?id=` lookups when `lite=1`
+  const hasExplicitId = rawId !== null && rawId.trim() !== "";
+  const viewer =
+    isLitePoll && hasExplicitId
+      ? { isSignedIn: false, linkedManagerId: null }
+      : await resolveSessionViewer(request);
 
   let targetManagerId: number | null = null;
-  if (rawId !== null && rawId.trim() !== "") {
+  if (hasExplicitId) {
     const parsed = Number(rawId);
     if (!isValidManagerId(parsed)) {
       // i18n-exempt: machine-facing error envelope, never rendered in UI.
@@ -116,8 +125,27 @@ export async function GET(request: Request) {
     return errorResponse("BAD_REQUEST", "Invalid gameweek", 400);
   }
 
+  // Zero-work 2ms short-circuit for silent polls when the live bundle timestamp is unchanged
+  if (isLitePoll && sinceIso && !forceFresh) {
+    const check = await checkLiveBundleUnchanged(requestedGw, sinceIso);
+    if (check.unchanged && check.gameweekId !== null) {
+      if (check.needsLiveRefresh) {
+        const refreshGw = check.gameweekId;
+        after(async () => {
+          await triggerBackgroundLiveRefresh(refreshGw);
+        });
+      }
+      return NextResponse.json(
+        { unchanged: true, meta: check.meta },
+        { headers: NO_STORE_HEADERS }
+      );
+    }
+  }
+
   const loaded = await loadLiveManagerDashboard(targetManagerId, requestedGw, {
     forceFresh,
+    lean: true,
+    deferColdSecondaryBuilds: true,
   });
 
   if (!loaded.ok) {
@@ -134,7 +162,11 @@ export async function GET(request: Request) {
   }
 
   const activeGw = loaded.data.gameweekId;
-  if (loaded.needsLiveRefresh || loaded.needsFullCohortBuild) {
+  if (
+    loaded.needsLiveRefresh ||
+    loaded.needsFullCohortBuild ||
+    loaded.needsPopularTransfersWarm
+  ) {
     after(async () => {
       await Promise.allSettled([
         loaded.needsLiveRefresh
@@ -143,6 +175,9 @@ export async function GET(request: Request) {
         loaded.needsFullCohortBuild
           ? triggerBackgroundFullCohortBuild(activeGw)
           : Promise.resolve(),
+        loaded.needsPopularTransfersWarm
+          ? triggerBackgroundPopularTransfersWarm(activeGw)
+          : Promise.resolve(),
       ]);
     });
   }
@@ -150,11 +185,13 @@ export async function GET(request: Request) {
   return NextResponse.json(
     {
       data: loaded.data,
-      viewer: {
-        isSignedIn: viewer.isSignedIn,
-        linkedManagerId: viewer.linkedManagerId,
-        isViewingLinkedTeam: viewer.linkedManagerId === targetManagerId,
-      },
+      viewer: isLitePoll
+        ? undefined
+        : {
+            isSignedIn: viewer.isSignedIn,
+            linkedManagerId: viewer.linkedManagerId,
+            isViewingLinkedTeam: viewer.linkedManagerId === targetManagerId,
+          },
       meta: loaded.data.meta,
     },
     { headers: NO_STORE_HEADERS }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
@@ -14,7 +14,7 @@ type LadderEntry =
   | { kind: "milestone"; item: RankMilestoneItem }
   | { kind: "viewer" };
 
-export function LiveRankLadderCard({
+export const LiveRankLadderCard = memo(function LiveRankLadderCard({
   locale,
   milestones,
   liveRank,
@@ -376,4 +376,4 @@ export function LiveRankLadderCard({
       ) : null}
     </section>
   );
-}
+});

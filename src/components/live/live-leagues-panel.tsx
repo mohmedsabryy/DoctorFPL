@@ -1,10 +1,13 @@
 "use client";
 
 import {
+  memo,
   useCallback,
+  useDeferredValue,
   useEffect,
   useMemo,
   useState,
+  useTransition,
   type FormEvent,
 } from "react";
 import {
@@ -23,6 +26,7 @@ import { TeamBadge } from "@/components/team-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useIsDesktop } from "@/hooks/use-media-query";
 import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { FplManagerClassicLeague } from "@/lib/fpl-api";
@@ -37,6 +41,12 @@ import type {
   SeasonChipsSummary,
 } from "@/server/services/live-rank";
 import { cn } from "@/lib/utils";
+import {
+  fetchMiniLeagueCached,
+  getCachedMiniLeague,
+  getRememberedLeagueId,
+  rememberLeagueId,
+} from "./live-client-cache";
 import { formatChipName, formatPointsText } from "./live-format";
 import {
   RivalComparisonDialog,
@@ -49,7 +59,7 @@ type StandingsSortMode = "overall" | "gw";
 type IntelTabMode = "pulse" | "ownership";
 type OwnershipFilterMode = "all" | "threats" | "mine";
 
-function LeagueStandingRow({
+const LeagueStandingRow = memo(function LeagueStandingRow({
   item,
   displayRank,
   sortMode,
@@ -77,7 +87,7 @@ function LeagueStandingRow({
         if (item.squad && !item.isViewer) onSelect(item);
       }}
       className={cn(
-        "transition-colors",
+        "live-row-cv transition-colors",
         !item.isViewer && item.squad && "cursor-pointer hover:bg-slate-50/90",
         item.isViewer && "live-viewer-row",
         isSelectedRival && !item.isViewer && "lg:bg-sky-soft/60"
@@ -245,7 +255,7 @@ function LeagueStandingRow({
       </td>
     </tr>
   );
-}
+});
 
 export function LiveLeaguesPanel({
   leagues,
@@ -269,18 +279,34 @@ export function LiveLeaguesPanel({
   locale: Locale;
 }) {
   const copy = getDictionary(locale).live;
+  const isDesktop = useIsDesktop();
+  const [, startTransition] = useTransition();
 
   const defaultLeagueId =
-    leagues.find((l) => l.leagueType === "x")?.id ?? leagues[0]?.id ?? null;
+    getRememberedLeagueId(viewerManagerId) ??
+    leagues.find((l) => l.leagueType === "x")?.id ??
+    leagues[0]?.id ??
+    null;
 
   const [selectedLeagueId, setSelectedLeagueId] = useState<number | null>(
     defaultLeagueId
   );
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [leagueFilter, setLeagueFilter] = useState("");
+  const deferredLeagueFilter = useDeferredValue(leagueFilter);
   const [page, setPage] = useState(1);
   const [customInput, setCustomInput] = useState("");
-  const [payload, setPayload] = useState<LiveMiniLeaguePayload | null>(null);
+  const [payload, setPayload] = useState<LiveMiniLeaguePayload | null>(() => {
+    if (defaultLeagueId === null) return null;
+    return (
+      getCachedMiniLeague({
+        leagueId: defaultLeagueId,
+        gameweekId,
+        viewerManagerId,
+        page: 1,
+      })?.payload ?? null
+    );
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedRival, setSelectedRival] =
@@ -290,12 +316,15 @@ export function LiveLeaguesPanel({
   const [intelTab, setIntelTab] = useState<IntelTabMode>("pulse");
   const [ownFilter, setOwnFilter] = useState<OwnershipFilterMode>("all");
 
-  const handleSelectRival = useCallback((rival: LiveMiniLeagueStandingItem) => {
-    setSelectedRival(rival);
-    if (typeof window !== "undefined" && window.innerWidth < 1024) {
-      setMobileDialogOpen(true);
-    }
-  }, []);
+  const handleSelectRival = useCallback(
+    (rival: LiveMiniLeagueStandingItem) => {
+      setSelectedRival(rival);
+      if (!isDesktop) {
+        setMobileDialogOpen(true);
+      }
+    },
+    [isDesktop]
+  );
 
   const handleSelectRivalById = useCallback(
     (entryId: number) => {
@@ -310,46 +339,71 @@ export function LiveLeaguesPanel({
 
   useEffect(() => {
     const nextDefault =
-      leagues.find((l) => l.leagueType === "x")?.id ?? leagues[0]?.id ?? null;
+      getRememberedLeagueId(viewerManagerId) ??
+      leagues.find((l) => l.leagueType === "x")?.id ??
+      leagues[0]?.id ??
+      null;
     setSelectedLeagueId(nextDefault);
     setPage(1);
   }, [viewerManagerId, leagues]);
 
   const fetchLeague = useCallback(
-    async (leagueId: number, targetPage: number, silent = false) => {
-      if (!silent) setLoading(true);
-      setError(null);
+    async (
+      leagueId: number,
+      targetPage: number,
+      options: { silent?: boolean; forceFresh?: boolean } = {}
+    ) => {
+      const cached = !options.forceFresh
+        ? getCachedMiniLeague({
+            leagueId,
+            gameweekId,
+            viewerManagerId,
+            page: targetPage,
+          })
+        : null;
 
-      try {
-        const res = await fetch(
-          `/api/live/league?leagueId=${leagueId}&gw=${gameweekId}&viewerId=${viewerManagerId}&page=${targetPage}`,
-          { cache: "no-store" }
-        );
-        if (!res.ok) {
-          setError(copy.errorUnavailable);
+      if (cached) {
+        setPayload(cached.payload);
+        if (cached.isFresh) {
+          setLoading(false);
+          setError(null);
           return;
         }
-        const json = (await res.json()) as { data?: LiveMiniLeaguePayload };
-        if (json.data) {
-          setPayload(json.data);
-        }
-      } catch {
-        setError(copy.errorUnavailable);
-      } finally {
-        if (!silent) setLoading(false);
       }
+
+      if (!options.silent && !cached) setLoading(true);
+      setError(null);
+
+      const loaded = await fetchMiniLeagueCached({
+        leagueId,
+        gameweekId,
+        viewerManagerId,
+        page: targetPage,
+        forceFresh: options.forceFresh,
+      });
+
+      if (loaded) {
+        setPayload(loaded);
+      } else if (!cached) {
+        setError(copy.errorUnavailable);
+      }
+      if (!options.silent) setLoading(false);
     },
     [gameweekId, viewerManagerId, copy.errorUnavailable]
   );
 
   useEffect(() => {
     if (selectedLeagueId === null) return;
-    void fetchLeague(selectedLeagueId, page, false);
-  }, [selectedLeagueId, page, fetchLeague]);
+    rememberLeagueId(viewerManagerId, selectedLeagueId);
+    void fetchLeague(selectedLeagueId, page);
+  }, [selectedLeagueId, page, viewerManagerId, fetchLeague]);
 
   useEffect(() => {
     if (refreshVersion === 0 || selectedLeagueId === null) return;
-    void fetchLeague(selectedLeagueId, page, true);
+    void fetchLeague(selectedLeagueId, page, {
+      silent: true,
+      forceFresh: true,
+    });
   }, [refreshVersion, selectedLeagueId, page, fetchLeague]);
 
   const activeLeagueMeta = useMemo(
@@ -358,7 +412,7 @@ export function LiveLeaguesPanel({
   );
 
   const filteredLeagues = useMemo(() => {
-    const q = leagueFilter.trim().toLowerCase();
+    const q = deferredLeagueFilter.trim().toLowerCase();
     const list = q
       ? leagues.filter((l) => l.name.toLowerCase().includes(q))
       : leagues;
@@ -366,7 +420,7 @@ export function LiveLeaguesPanel({
       privateLeagues: list.filter((l) => l.leagueType === "x"),
       globalLeagues: list.filter((l) => l.leagueType !== "x"),
     };
-  }, [leagues, leagueFilter]);
+  }, [leagues, deferredLeagueFilter]);
 
   const chaseTarget = useMemo(() => {
     if (!payload || payload.standings.length === 0) return null;
@@ -407,8 +461,9 @@ export function LiveLeaguesPanel({
     };
   }, [payload, viewerSquad]);
 
-  // Auto-select closest rival for Desktop Docked Duel Panel whenever league changes
+  // Auto-select closest rival ONLY on Desktop where the Docked Duel Panel is visible
   useEffect(() => {
+    if (!isDesktop) return;
     if (!payload || payload.standings.length === 0) {
       setSelectedRival(null);
       return;
@@ -419,7 +474,7 @@ export function LiveLeaguesPanel({
       payload.standings.find((s) => !s.isViewer && s.squad !== null) ??
       null;
     setSelectedRival(preferred);
-  }, [payload, chaseTarget]);
+  }, [isDesktop, payload, chaseTarget]);
 
   const displayedStandings = useMemo(() => {
     if (!payload) return [];
@@ -770,7 +825,7 @@ export function LiveLeaguesPanel({
             <div className="inline-flex rounded-xl bg-slate-100 p-0.5">
               <button
                 type="button"
-                onClick={() => setSortMode("overall")}
+                onClick={() => startTransition(() => setSortMode("overall"))}
                 className={cn(
                   "h-7 cursor-pointer rounded-lg px-2.5 text-[length:var(--text-live-micro)] font-extrabold whitespace-nowrap transition-colors",
                   sortMode === "overall"
@@ -782,7 +837,7 @@ export function LiveLeaguesPanel({
               </button>
               <button
                 type="button"
-                onClick={() => setSortMode("gw")}
+                onClick={() => startTransition(() => setSortMode("gw"))}
                 className={cn(
                   "h-7 cursor-pointer rounded-lg px-2.5 text-[length:var(--text-live-micro)] font-extrabold whitespace-nowrap transition-colors",
                   sortMode === "gw"
@@ -994,7 +1049,7 @@ export function LiveLeaguesPanel({
               <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-0.5 sm:inline-flex sm:shrink-0">
                 <button
                   type="button"
-                  onClick={() => setIntelTab("pulse")}
+                  onClick={() => startTransition(() => setIntelTab("pulse"))}
                   className={cn(
                     "h-8 cursor-pointer rounded-lg px-3 text-[length:var(--text-live-sub)] font-extrabold whitespace-nowrap transition-colors",
                     intelTab === "pulse"
@@ -1006,7 +1061,7 @@ export function LiveLeaguesPanel({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIntelTab("ownership")}
+                  onClick={() => startTransition(() => setIntelTab("ownership"))}
                   className={cn(
                     "h-8 cursor-pointer rounded-lg px-3 text-[length:var(--text-live-sub)] font-extrabold whitespace-nowrap transition-colors",
                     intelTab === "ownership"
@@ -1442,7 +1497,7 @@ export function LiveLeaguesPanel({
                   <div className="flex flex-wrap items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => setOwnFilter("all")}
+                      onClick={() => startTransition(() => setOwnFilter("all"))}
                       className={cn(
                         "h-7 cursor-pointer rounded-lg px-2.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors",
                         ownFilter === "all"
@@ -1454,7 +1509,7 @@ export function LiveLeaguesPanel({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setOwnFilter("threats")}
+                      onClick={() => startTransition(() => setOwnFilter("threats"))}
                       className={cn(
                         "h-7 cursor-pointer rounded-lg px-2.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors",
                         ownFilter === "threats"
@@ -1468,7 +1523,7 @@ export function LiveLeaguesPanel({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setOwnFilter("mine")}
+                      onClick={() => startTransition(() => setOwnFilter("mine"))}
                       className={cn(
                         "h-7 cursor-pointer rounded-lg px-2.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors",
                         ownFilter === "mine"
@@ -1619,37 +1674,39 @@ export function LiveLeaguesPanel({
         ) : null}
       </div>
 
-      {/* Desktop Docked 2-Tab Rival Duel Rail (Zero Sticky Clipping + Smooth Scroll) */}
-      <aside className="hidden lg:sticky lg:top-[var(--live-sticky-rail-top)] lg:col-span-6 lg:block">
-        <div className="live-thin-scroll rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs lg:max-h-[var(--live-sticky-rail-max-h)] lg:overflow-y-auto">
-          <RivalDuelPanel
-            active={selectedRival !== null}
-            docked
-            gameweekId={gameweekId}
-            viewerSquad={viewerSquad}
-            viewerTeamName={viewerTeamName}
-            viewerTransfersReceipt={viewerTransfersReceipt}
-            viewerSeasonChips={viewerSeasonChips}
-            rival={selectedRival}
-            locale={locale}
-          />
-        </div>
-      </aside>
-
-      {/* Mobile Modal Rival Duel (< lg) */}
-      <RivalComparisonDialog
-        open={mobileDialogOpen && selectedRival !== null}
-        onOpenChange={(next) => {
-          setMobileDialogOpen(next);
-        }}
-        gameweekId={gameweekId}
-        viewerSquad={viewerSquad}
-        viewerTeamName={viewerTeamName}
-        viewerTransfersReceipt={viewerTransfersReceipt}
-        viewerSeasonChips={viewerSeasonChips}
-        rival={selectedRival}
-        locale={locale}
-      />
+      {/* Desktop Docked 2-Tab Rival Duel Rail (mounted ONLY on Desktop lg+) */}
+      {isDesktop ? (
+        <aside className="lg:sticky lg:top-[var(--live-sticky-rail-top)] lg:col-span-6 lg:block">
+          <div className="live-thin-scroll rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs lg:max-h-[var(--live-sticky-rail-max-h)] lg:overflow-y-auto">
+            <RivalDuelPanel
+              active={selectedRival !== null}
+              docked
+              gameweekId={gameweekId}
+              viewerSquad={viewerSquad}
+              viewerTeamName={viewerTeamName}
+              viewerTransfersReceipt={viewerTransfersReceipt}
+              viewerSeasonChips={viewerSeasonChips}
+              rival={selectedRival}
+              locale={locale}
+            />
+          </div>
+        </aside>
+      ) : mobileDialogOpen && selectedRival !== null ? (
+        /* Mobile Modal Rival Duel (mounted ONLY when opened on < lg) */
+        <RivalComparisonDialog
+          open={mobileDialogOpen}
+          onOpenChange={(next) => {
+            setMobileDialogOpen(next);
+          }}
+          gameweekId={gameweekId}
+          viewerSquad={viewerSquad}
+          viewerTeamName={viewerTeamName}
+          viewerTransfersReceipt={viewerTransfersReceipt}
+          viewerSeasonChips={viewerSeasonChips}
+          rival={selectedRival}
+          locale={locale}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { LiveHub } from "@/components/live/live-hub";
-import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { LivePageSkeleton } from "@/components/live/live-loading-skeleton";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
 import { isValidManagerId } from "@/lib/fpl-api";
@@ -12,6 +14,7 @@ import { triggerBackgroundLiveRefresh } from "@/server/services/live-matchday";
 import {
   loadLiveManagerDashboard,
   triggerBackgroundFullCohortBuild,
+  triggerBackgroundPopularTransfersWarm,
 } from "@/server/services/live-rank";
 
 export const dynamic = "force-dynamic";
@@ -43,24 +46,22 @@ export async function generateMetadata({
   };
 }
 
-export default async function LiveRankPage({
-  params,
+async function resolveLinkedManagerId(userId: string): Promise<number | null> {
+  const dbUser = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { fplManagerId: true },
+  });
+  return dbUser?.fplManagerId ?? null;
+}
+
+async function LiveRankStreamedContent({
+  locale,
   searchParams,
-}: PageProps) {
-  const { locale: raw } = await params;
-  if (!isLocale(raw)) notFound();
-  const locale = raw;
-
+}: {
+  locale: Locale;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const [session, query] = await Promise.all([getSession(), searchParams]);
-
-  let linkedManagerId: number | null = null;
-  if (session?.user?.id) {
-    const dbUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { fplManagerId: true },
-    });
-    linkedManagerId = dbUser?.fplManagerId ?? null;
-  }
 
   const rawId = firstParam(query.id);
   const rawGw = firstParam(query.gw);
@@ -75,26 +76,54 @@ export default async function LiveRankPage({
       ? Number(rawGw)
       : null;
 
-  const targetManagerId = requestedId ?? linkedManagerId;
+  const userId = session?.user?.id ?? null;
+
+  let linkedManagerId: number | null = null;
+  let loaded: Awaited<ReturnType<typeof loadLiveManagerDashboard>> | null = null;
+
+  if (requestedId !== null) {
+    // Parallelize viewer DB lookup with dashboard loading when `?id=` is already known
+    const [linked, dash] = await Promise.all([
+      userId ? resolveLinkedManagerId(userId) : Promise.resolve(null),
+      loadLiveManagerDashboard(requestedId, requestedGw, {
+        lean: true,
+        deferColdSecondaryBuilds: true,
+      }),
+    ]);
+    linkedManagerId = linked;
+    loaded = dash;
+  } else if (userId) {
+    linkedManagerId = await resolveLinkedManagerId(userId);
+    if (linkedManagerId !== null) {
+      loaded = await loadLiveManagerDashboard(linkedManagerId, requestedGw, {
+        lean: true,
+        deferColdSecondaryBuilds: true,
+      });
+    }
+  }
 
   let initialData = null;
-  if (targetManagerId !== null) {
-    const loaded = await loadLiveManagerDashboard(targetManagerId, requestedGw);
-    if (loaded.ok) {
-      initialData = loaded.data;
-      const activeGw = loaded.data.gameweekId;
-      if (loaded.needsLiveRefresh || loaded.needsFullCohortBuild) {
-        after(async () => {
-          await Promise.allSettled([
-            loaded.needsLiveRefresh
-              ? triggerBackgroundLiveRefresh(activeGw)
-              : Promise.resolve(),
-            loaded.needsFullCohortBuild
-              ? triggerBackgroundFullCohortBuild(activeGw)
-              : Promise.resolve(),
-          ]);
-        });
-      }
+  if (loaded?.ok) {
+    initialData = loaded.data;
+    const activeGw = loaded.data.gameweekId;
+    if (
+      loaded.needsLiveRefresh ||
+      loaded.needsFullCohortBuild ||
+      loaded.needsPopularTransfersWarm
+    ) {
+      after(async () => {
+        await Promise.allSettled([
+          loaded.needsLiveRefresh
+            ? triggerBackgroundLiveRefresh(activeGw)
+            : Promise.resolve(),
+          loaded.needsFullCohortBuild
+            ? triggerBackgroundFullCohortBuild(activeGw)
+            : Promise.resolve(),
+          loaded.needsPopularTransfersWarm
+            ? triggerBackgroundPopularTransfersWarm(activeGw)
+            : Promise.resolve(),
+        ]);
+      });
     }
   }
 
@@ -108,5 +137,20 @@ export default async function LiveRankPage({
       initialRequestedId={requestedId}
       locale={locale}
     />
+  );
+}
+
+export default async function LiveRankPage({
+  params,
+  searchParams,
+}: PageProps) {
+  const { locale: raw } = await params;
+  if (!isLocale(raw)) notFound();
+  const locale = raw;
+
+  return (
+    <Suspense fallback={<LivePageSkeleton />}>
+      <LiveRankStreamedContent locale={locale} searchParams={searchParams} />
+    </Suspense>
   );
 }

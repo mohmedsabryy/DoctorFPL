@@ -6,8 +6,10 @@ import {
   useMemo,
   useRef,
   useState,
+  useTransition,
   type FormEvent,
 } from "react";
+import dynamic from "next/dynamic";
 import {
   Activity,
   ArrowDown,
@@ -43,18 +45,70 @@ import { cn } from "@/lib/utils";
 import type { LiveManagerDashboardData } from "@/server/services/live-rank";
 import { LiveClubImpactCard } from "./live-club-impact";
 import {
+  fetchMiniLeagueCached,
+  fetchWhatIfCatalogCached,
+  getRememberedLeagueId,
+} from "./live-client-cache";
+import {
   formatChipName,
   formatPointsText,
   pointUnitForCount,
 } from "./live-format";
 import { LiveGwAudit } from "./live-gw-audit";
-import { LiveLeaguesPanel } from "./live-leagues-panel";
-import { LiveMatchdayRadar } from "./live-matchday-radar";
 import { LivePitchView } from "./live-pitch-view";
 import { LiveRankLadderCard } from "./live-rank-ladder";
 import { LiveSpotlightTrio } from "./live-spotlight-trio";
-import { LiveWhatIfPanel } from "./live-whatif-panel";
-import { SaveLiveRankImageDialog } from "./save-live-rank-image-dialog";
+
+function TabPanelSkeleton() {
+  return (
+    <div className="space-y-3.5">
+      <Skeleton className="h-24 w-full rounded-2xl bg-slate-200/80" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Skeleton className="h-64 w-full rounded-2xl bg-slate-200/75" />
+        <Skeleton className="h-64 w-full rounded-2xl bg-slate-200/75" />
+      </div>
+    </div>
+  );
+}
+
+const loadMatchdayRadar = () =>
+  import("./live-matchday-radar").then((m) => ({
+    default: m.LiveMatchdayRadar,
+  }));
+
+const loadLeaguesPanel = () =>
+  import("./live-leagues-panel").then((m) => ({
+    default: m.LiveLeaguesPanel,
+  }));
+
+const loadWhatIfPanel = () =>
+  import("./live-whatif-panel").then((m) => ({
+    default: m.LiveWhatIfPanel,
+  }));
+
+const loadShareDialog = () =>
+  import("./save-live-rank-image-dialog").then((m) => ({
+    default: m.SaveLiveRankImageDialog,
+  }));
+
+const LiveMatchdayRadar = dynamic(loadMatchdayRadar, {
+  ssr: false,
+  loading: TabPanelSkeleton,
+});
+
+const LiveLeaguesPanel = dynamic(loadLeaguesPanel, {
+  ssr: false,
+  loading: TabPanelSkeleton,
+});
+
+const LiveWhatIfPanel = dynamic(loadWhatIfPanel, {
+  ssr: false,
+  loading: TabPanelSkeleton,
+});
+
+const SaveLiveRankImageDialog = dynamic(loadShareDialog, {
+  ssr: false,
+});
 
 const GUEST_MANAGER_STORAGE_KEY = "doctorfpl:live:guestManagerId";
 const LIVE_POLL_INTERVAL_MS = 25_000;
@@ -234,10 +288,15 @@ export function LiveHub({
   const copy = dictionary.live;
 
   const [data, setData] = useState<LiveManagerDashboardData | null>(initialData);
+  const dataRef = useRef<LiveManagerDashboardData | null>(initialData);
+  dataRef.current = data;
+
   const [linkedManagerId, setLinkedManagerId] = useState<number | null>(
     initialViewer.linkedManagerId
   );
   const [activeTab, setActiveTab] = useState<MainLiveTab>("team");
+  const [visualTab, setVisualTab] = useState<MainLiveTab>("team");
+  const [, startTabTransition] = useTransition();
   const [subsMode, setSubsMode] = useState<"post" | "pre">("post");
   const [teamEoTier, setTeamEoTier] = useState<"near" | "top10k">("near");
   const [loadingInitial, setLoadingInitial] = useState(false);
@@ -254,21 +313,60 @@ export function LiveHub({
   const [helpOpen, setHelpOpen] = useState(false);
   const [switchModalOpen, setSwitchModalOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [shareModalMounted, setShareModalMounted] = useState(false);
   const tabAnchorRef = useRef<HTMLDivElement>(null);
   const tabNavRef = useRef<HTMLElement>(null);
 
-  const handleTabChange = useCallback((nextTab: MainLiveTab) => {
-    setActiveTab(nextTab);
-    if (typeof window === "undefined" || !tabAnchorRef.current) return;
-    const stickyTop = tabNavRef.current
-      ? Number.parseFloat(window.getComputedStyle(tabNavRef.current).top) || 0
-      : 0;
-    const rect = tabAnchorRef.current.getBoundingClientRect();
-    if (rect.top < stickyTop) {
-      const targetTop = Math.max(0, window.scrollY + rect.top - stickyTop);
-      window.scrollTo({ top: targetTop, behavior: "instant" });
+  const preloadTab = useCallback((tab: MainLiveTab) => {
+    const current = dataRef.current;
+    if (tab === "matches") {
+      void loadMatchdayRadar();
+    } else if (tab === "leagues") {
+      void loadLeaguesPanel();
+      if (current && current.leagues.length > 0) {
+        const targetLeagueId =
+          getRememberedLeagueId(current.manager.id) ??
+          current.leagues.find((l) => l.leagueType === "x")?.id ??
+          current.leagues[0]?.id;
+        if (targetLeagueId) {
+          void fetchMiniLeagueCached({
+            leagueId: targetLeagueId,
+            gameweekId: current.gameweekId,
+            viewerManagerId: current.manager.id,
+            page: 1,
+          });
+        }
+      }
+    } else if (tab === "ownership") {
+      void loadWhatIfPanel();
+      if (current && current.allPlayers.length === 0) {
+        void fetchWhatIfCatalogCached(
+          current.gameweekId,
+          current.meta.updatedAt
+        );
+      }
     }
   }, []);
+
+  const handleTabChange = useCallback(
+    (nextTab: MainLiveTab) => {
+      setVisualTab(nextTab);
+      preloadTab(nextTab);
+      startTabTransition(() => {
+        setActiveTab(nextTab);
+      });
+      if (typeof window === "undefined" || !tabAnchorRef.current) return;
+      const stickyTop = tabNavRef.current
+        ? Number.parseFloat(window.getComputedStyle(tabNavRef.current).top) || 0
+        : 0;
+      const rect = tabAnchorRef.current.getBoundingClientRect();
+      if (rect.top < stickyTop) {
+        const targetTop = Math.max(0, window.scrollY + rect.top - stickyTop);
+        window.scrollTo({ top: targetTop, behavior: "instant" });
+      }
+    },
+    [preloadTab]
+  );
 
   const syncUrlParams = useCallback((managerId: number, gwId?: number) => {
     if (typeof window === "undefined") return;
@@ -292,8 +390,9 @@ export function LiveHub({
         persistGuest?: boolean;
       } = {}
     ): Promise<boolean> => {
+      const prevData = dataRef.current;
       if (!options.silent) {
-        if (data === null) setLoadingInitial(true);
+        if (prevData === null) setLoadingInitial(true);
         else setRefreshing(true);
       }
       setInputError(null);
@@ -303,6 +402,18 @@ export function LiveHub({
         params.set("id", String(managerId));
         if (options.gwId) params.set("gw", String(options.gwId));
         if (options.forceFresh) params.set("refresh", "1");
+        if (options.silent) {
+          params.set("lite", "1");
+          if (
+            prevData &&
+            prevData.manager.id === managerId &&
+            !prevData.isCohortWarming &&
+            prevData.meta.updatedAt &&
+            !options.forceFresh
+          ) {
+            params.set("since", prevData.meta.updatedAt);
+          }
+        }
 
         const res = await fetch(`/api/live/manager?${params.toString()}`, {
           cache: "no-store",
@@ -320,8 +431,12 @@ export function LiveHub({
         }
 
         const json = (await res.json()) as {
+          unchanged?: boolean;
           data?: LiveManagerDashboardData;
         };
+        if (json.unchanged) {
+          return true;
+        }
         if (!json.data) return false;
 
         setData(json.data);
@@ -352,8 +467,31 @@ export function LiveHub({
         }
       }
     },
-    [data, copy.errorNotFound, copy.errorUnavailable, syncUrlParams]
+    [copy.errorNotFound, copy.errorUnavailable, syncUrlParams]
   );
+
+  const activeManagerId = data?.manager.id ?? null;
+  const activeGameweekId = data?.gameweekId ?? null;
+
+  // Polite idle prefetch of secondary tab JS chunks after initial paint
+  useEffect(() => {
+    if (activeManagerId === null || typeof window === "undefined") return;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const warm = () => {
+      void loadMatchdayRadar();
+      void loadLeaguesPanel();
+      void loadWhatIfPanel();
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const id = win.requestIdleCallback(warm, { timeout: 2500 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warm, 1400);
+    return () => window.clearTimeout(timer);
+  }, [activeManagerId]);
 
   useEffect(() => {
     if (initialData !== null || initialRequestedId !== null) return;
@@ -388,19 +526,25 @@ export function LiveHub({
   );
 
   useEffect(() => {
-    if (!data || !shouldAutoPoll) return;
-    const managerId = data.manager.id;
-    const gwId = data.gameweekId;
+    if (activeManagerId === null || activeGameweekId === null || !shouldAutoPoll) {
+      return;
+    }
 
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        void fetchDashboard(managerId, { gwId, silent: true });
+        void fetchDashboard(activeManagerId, {
+          gwId: activeGameweekId,
+          silent: true,
+        });
       }
     }, LIVE_POLL_INTERVAL_MS);
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
-        void fetchDashboard(managerId, { gwId, silent: true });
+        void fetchDashboard(activeManagerId, {
+          gwId: activeGameweekId,
+          silent: true,
+        });
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
@@ -409,7 +553,7 @@ export function LiveHub({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [data, shouldAutoPoll, fetchDashboard]);
+  }, [activeManagerId, activeGameweekId, shouldAutoPoll, fetchDashboard]);
 
   const handleEntrySubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -487,6 +631,18 @@ export function LiveHub({
     return rawPct > 0 ? `+${formatted}%` : `-${formatted}%`;
   }, [data?.rank.preGwRank, shownDelta]);
 
+  const activeSpotlightTriplet = useMemo(() => {
+    if (!data) return null;
+    if (teamEoTier === "top10k" && data.rank.spotlightsTop10k) {
+      return data.rank.spotlightsTop10k;
+    }
+    return {
+      star: data.rank.starPlayer,
+      flop: data.rank.flopPlayer,
+      killer: data.rank.killerPlayer,
+    };
+  }, [data, teamEoTier]);
+
   const tabs: Array<{ key: MainLiveTab; label: string }> = [
     { key: "team", label: copy.mainTabTeam },
     { key: "matches", label: copy.mainTabMatches },
@@ -495,7 +651,7 @@ export function LiveHub({
   ];
 
   return (
-    <div>
+    <div className="live-scope">
       {/* Compact Executive Broadcast Header — Mobile 2-Row / Desktop Unified Single-Row */}
       <section className="bg-hero-arena border-b border-white/10 text-white">
         <Container className="py-2.5 md:py-3">
@@ -531,7 +687,12 @@ export function LiveHub({
                 <div className="flex shrink-0 items-center gap-1.5 lg:order-3">
                   <button
                     type="button"
-                    onClick={() => setShareModalOpen(true)}
+                    onPointerEnter={() => void loadShareDialog()}
+                    onFocus={() => void loadShareDialog()}
+                    onClick={() => {
+                      setShareModalMounted(true);
+                      setShareModalOpen(true);
+                    }}
                     className="btn-save-image inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-[length:var(--text-live-sub)] font-bold sm:px-3"
                   >
                     <Share2
@@ -1172,7 +1333,7 @@ export function LiveHub({
                 className="live-tab-dock flex items-stretch gap-1 rounded-2xl p-1 sm:grid sm:grid-cols-4 lg:mx-auto lg:max-w-2xl"
               >
                 {tabs.map((tab) => {
-                  const isActive = activeTab === tab.key;
+                  const isActive = visualTab === tab.key;
                   return (
                     <button
                       key={tab.key}
@@ -1180,6 +1341,9 @@ export function LiveHub({
                       role="tab"
                       aria-selected={isActive}
                       data-active={isActive}
+                      onPointerEnter={() => preloadTab(tab.key)}
+                      onFocus={() => preloadTab(tab.key)}
+                      onTouchStart={() => preloadTab(tab.key)}
                       onClick={() => handleTabChange(tab.key)}
                       className="live-fotmob-tab flex flex-[1_1_auto] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-center sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2"
                     >
@@ -1234,24 +1398,14 @@ export function LiveHub({
                     />
                   </div>
 
-                  <div className="order-1 -mt-1 lg:order-none lg:mt-0">
-                    <LiveSpotlightTrio
-                      triplet={
-                        teamEoTier === "near"
-                          ? {
-                              star: data.rank.starPlayer,
-                              flop: data.rank.flopPlayer,
-                              killer: data.rank.killerPlayer,
-                            }
-                          : (data.rank.spotlightsTop10k ?? {
-                              star: data.rank.starPlayer,
-                              flop: data.rank.flopPlayer,
-                              killer: data.rank.killerPlayer,
-                            })
-                      }
-                      locale={locale}
-                    />
-                  </div>
+                  {activeSpotlightTriplet ? (
+                    <div className="order-1 -mt-1 lg:order-none lg:mt-0">
+                      <LiveSpotlightTrio
+                        triplet={activeSpotlightTriplet}
+                        locale={locale}
+                      />
+                    </div>
+                  ) : null}
 
                   {data.rank.threatSquadNear ? (
                     <section className="order-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs lg:order-none">
@@ -1317,12 +1471,14 @@ export function LiveHub({
               <LiveWhatIfPanel data={data} locale={locale} />
             )}
 
-            <SaveLiveRankImageDialog
-              open={shareModalOpen}
-              onOpenChange={setShareModalOpen}
-              data={data}
-              locale={locale}
-            />
+            {shareModalMounted ? (
+              <SaveLiveRankImageDialog
+                open={shareModalOpen}
+                onOpenChange={setShareModalOpen}
+                data={data}
+                locale={locale}
+              />
+            ) : null}
           </Container>
         </div>
       )}

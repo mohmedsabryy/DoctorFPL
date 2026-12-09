@@ -218,21 +218,26 @@ async function readOrFetchSingleGwPicks(
  */
 export async function loadManagerGwPicks(
   managerId: number | null | undefined,
-  gameweekId: number
+  gameweekId: number,
+  options: { knownIsFinished?: boolean } = {}
 ): Promise<LoadedManagerGwPicks | null> {
   if (!isValidManagerId(managerId) || !Number.isInteger(gameweekId) || gameweekId <= 0) {
     return null;
   }
 
-  const targetGwRow = await prisma.gameweek.findUnique({
-    where: { id: gameweekId },
-    select: { finished: true },
-  });
+  let isFinished = options.knownIsFinished;
+  if (isFinished === undefined) {
+    const targetGwRow = await prisma.gameweek.findUnique({
+      where: { id: gameweekId },
+      select: { finished: true },
+    });
+    isFinished = Boolean(targetGwRow?.finished);
+  }
 
   const primary = await readOrFetchSingleGwPicks(
     managerId,
     gameweekId,
-    Boolean(targetGwRow?.finished)
+    isFinished
   );
   if (primary.status === "ok" && primary.data.entryHistory !== undefined) {
     return { data: primary.data, sourceGw: gameweekId, isProjected: false };
@@ -243,7 +248,7 @@ export async function loadManagerGwPicks(
       await cacheSet(
         CACHE_KEYS.entryPicks(managerId, gameweekId),
         refreshed.picks,
-        Boolean(targetGwRow?.finished)
+        isFinished
           ? CACHE_TTL_SECONDS.historicalEntryPicks
           : CACHE_TTL_SECONDS.entryPicks
       );
@@ -274,6 +279,76 @@ export async function loadManagerGwPicks(
   }
 
   return null;
+}
+
+/**
+ * Loads a manager's entry, history, transfers, and GW picks using ONE single
+ * Upstash Redis `MGET` round-trip (falling back to parallel FPL API calls ONLY
+ * for cache misses, and bypassing Redis reads on `forceRefresh`).
+ */
+export async function loadManagerLiveBundleBatch(params: {
+  managerId: number;
+  gameweekId: number;
+  isFinishedGw: boolean;
+  forceRefresh?: boolean;
+}): Promise<{
+  entry: FplManagerSummary | null;
+  history: FplManagerHistory | null;
+  transfers: FplManagerTransfer[] | null;
+  picks: LoadedManagerGwPicks | null;
+}> {
+  const { managerId, gameweekId, isFinishedGw, forceRefresh = false } = params;
+  if (!isValidManagerId(managerId) || !Number.isInteger(gameweekId) || gameweekId <= 0) {
+    return { entry: null, history: null, transfers: null, picks: null };
+  }
+
+  let entry: FplManagerSummary | null = null;
+  let history: FplManagerHistory | null = null;
+  let transfers: FplManagerTransfer[] | null = null;
+  let picks: LoadedManagerGwPicks | null = null;
+
+  if (!forceRefresh) {
+    const [cachedEntry, cachedHistory, cachedTransfers, cachedPicks] =
+      await cacheMGet<unknown>([
+        CACHE_KEYS.entry(managerId),
+        CACHE_KEYS.entryHistory(managerId),
+        CACHE_KEYS.entryTransfers(managerId),
+        CACHE_KEYS.entryPicks(managerId, gameweekId),
+      ]);
+
+    const rawEntry = cachedEntry?.value as FplManagerSummary | undefined;
+    if (rawEntry && Array.isArray(rawEntry.classicLeagues)) {
+      entry = rawEntry;
+    }
+    if (cachedHistory?.value) {
+      history = cachedHistory.value as FplManagerHistory;
+    }
+    if (Array.isArray(cachedTransfers?.value)) {
+      transfers = cachedTransfers.value as FplManagerTransfer[];
+    }
+    const rawPicks = cachedPicks?.value as FplManagerPicks | undefined;
+    if (rawPicks && rawPicks.entryHistory !== undefined) {
+      picks = { data: rawPicks, sourceGw: gameweekId, isProjected: false };
+    }
+  }
+
+  const [entryRes, historyRes, transfersRes, picksRes] = await Promise.all([
+    entry ? Promise.resolve(entry) : loadManagerEntryWithLeagues(managerId, true),
+    history ? Promise.resolve(history) : loadManagerHistory(managerId, true),
+    transfers ? Promise.resolve(transfers) : loadManagerTransfers(managerId, true),
+    picks
+      ? Promise.resolve(picks)
+      : loadManagerGwPicks(managerId, gameweekId, {
+          knownIsFinished: isFinishedGw,
+        }),
+  ]);
+
+  return {
+    entry: entryRes,
+    history: historyRes,
+    transfers: transfersRes,
+    picks: picksRes,
+  };
 }
 
 /**

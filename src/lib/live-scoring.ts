@@ -157,11 +157,11 @@ export type CompactCohortSquad = {
 export type PlayerEoDualStat = {
   top10kEo: number;
   nearEo: number;
-  nearOwn: number;
-  nearCap: number;
-  top10kOwn: number;
-  top10kCap: number;
-  own: number;
+  nearOwn?: number;
+  nearCap?: number;
+  top10kOwn?: number;
+  top10kCap?: number;
+  own?: number;
 };
 
 export type SpotlightImpactCard = {

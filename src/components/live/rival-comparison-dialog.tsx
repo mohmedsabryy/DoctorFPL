@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { Sparkles, Swords } from "lucide-react";
 import { PlayerImage } from "@/components/player-image";
 import {
@@ -27,6 +27,11 @@ import type {
   SeasonChipsSummary,
 } from "@/server/services/live-rank";
 import { cn } from "@/lib/utils";
+import {
+  fetchRivalSpyCached,
+  getCachedRivalSpy,
+  type RivalSpyClientData,
+} from "./live-client-cache";
 import { LivePitchView, type RivalPitchHighlight } from "./live-pitch-view";
 
 const HALF_CHIPS: readonly FplChipCode[] = [
@@ -603,7 +608,7 @@ function renderVerdictWithLtr(
   );
 }
 
-export function RivalDuelPanel({
+export const RivalDuelPanel = memo(function RivalDuelPanel({
   active = true,
   docked = false,
   gameweekId,
@@ -628,40 +633,33 @@ export function RivalDuelPanel({
   const [mainTab, setMainTab] = useState<"h2h" | "pitch">("h2h");
   const [pitchOwner, setPitchOwner] = useState<"rival" | "yours">("rival");
   const [raceMode, setRaceMode] = useState<"league" | "gw">("league");
-  const [spyData, setSpyData] = useState<{
-    transfersReceipt: GwTransfersReceipt;
-    seasonChips: SeasonChipsSummary;
-  } | null>(null);
+  const [spyData, setSpyData] = useState<RivalSpyClientData | null>(() =>
+    active && rival ? getCachedRivalSpy(rival.entry, gameweekId) : null
+  );
   const [spyLoading, setSpyLoading] = useState(false);
 
+  const rivalEntryId = rival?.entry ?? null;
+
   useEffect(() => {
-    if (!active || !rival) return;
+    if (!active || rivalEntryId === null) return;
     setMainTab("h2h");
     setPitchOwner("rival");
-    setSpyData(null);
 
+    const cached = getCachedRivalSpy(rivalEntryId, gameweekId);
+    if (cached) {
+      setSpyData(cached);
+      setSpyLoading(false);
+      return;
+    }
+
+    setSpyData(null);
     let cancelled = false;
     setSpyLoading(true);
-    fetch(`/api/live/rival-spy?id=${rival.entry}&gw=${gameweekId}`, {
-      cache: "no-store",
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          json: {
-            data?: {
-              transfersReceipt: GwTransfersReceipt;
-              seasonChips: SeasonChipsSummary;
-            };
-          } | null
-        ) => {
-          if (!cancelled && json?.data) {
-            setSpyData(json.data);
-          }
+    void fetchRivalSpyCached(rivalEntryId, gameweekId)
+      .then((res) => {
+        if (!cancelled && res) {
+          setSpyData(res);
         }
-      )
-      .catch(() => {
-        // Safe fallback.
       })
       .finally(() => {
         if (!cancelled) setSpyLoading(false);
@@ -670,7 +668,7 @@ export function RivalDuelPanel({
     return () => {
       cancelled = true;
     };
-  }, [active, rival, gameweekId]);
+  }, [active, rivalEntryId, gameweekId]);
 
   const cmp = useMemo(() => {
     if (!rival?.squad) return null;
@@ -1265,7 +1263,7 @@ export function RivalDuelPanel({
       ) : null}
     </div>
   );
-}
+});
 
 export function RivalComparisonDialog({
   open,

@@ -1,6 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
 import {
   ArrowRight,
   ChevronRight,
@@ -20,6 +28,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useIsDesktop } from "@/hooks/use-media-query";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import {
@@ -32,6 +42,11 @@ import type {
   WhatIfPlayerLiveStats,
 } from "@/server/services/live-rank";
 import { cn } from "@/lib/utils";
+import {
+  fetchWhatIfCatalogCached,
+  getCachedWhatIfCatalog,
+  type WhatIfCatalogClientData,
+} from "./live-client-cache";
 import { formatCompactRankSymbol, formatPointsText } from "./live-format";
 import { LivePitchView, type WhatIfPitchOverride } from "./live-pitch-view";
 import {
@@ -100,6 +115,7 @@ const OPPOSITE_EVENT: Partial<Record<WhatIfEventId, WhatIfEventId>> = {
 };
 
 const EMPTY_EVENT_MAP: PlayerEventMap = {};
+const EMPTY_PLAYERS: LivePlayerMeta[] = [];
 
 const EMPTY_LIVE_STATS: WhatIfPlayerLiveStats = {
   pts: 0,
@@ -465,7 +481,7 @@ function renderWithLtrTokens(
   );
 }
 
-function EventTile({
+const EventTile = memo(function EventTile({
   spec,
   count,
   onAdd,
@@ -562,7 +578,7 @@ function EventTile({
       ) : null}
     </div>
   );
-}
+});
 
 export function LiveWhatIfPanel({
   data,
@@ -572,7 +588,50 @@ export function LiveWhatIfPanel({
   locale: Locale;
 }) {
   const copy = getDictionary(locale).live;
-  const { squad, rank, allPlayers, fixtures, whatIfLiveStats } = data;
+  const isDesktop = useIsDesktop();
+  const [, startTransition] = useTransition();
+  const { squad, rank, fixtures } = data;
+
+  const hasEmbeddedCatalog = data.allPlayers.length > 0;
+  const [remoteCatalog, setRemoteCatalog] =
+    useState<WhatIfCatalogClientData | null>(() =>
+      hasEmbeddedCatalog
+        ? null
+        : getCachedWhatIfCatalog(data.gameweekId, data.meta.updatedAt)
+    );
+  const [catalogLoading, setCatalogLoading] = useState(
+    !hasEmbeddedCatalog &&
+      getCachedWhatIfCatalog(data.gameweekId, data.meta.updatedAt) === null
+  );
+
+  useEffect(() => {
+    if (hasEmbeddedCatalog) return;
+    const cached = getCachedWhatIfCatalog(data.gameweekId, data.meta.updatedAt);
+    if (cached) {
+      setRemoteCatalog(cached);
+      setCatalogLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setCatalogLoading(true);
+    void fetchWhatIfCatalogCached(data.gameweekId, data.meta.updatedAt)
+      .then((res) => {
+        if (!cancelled && res) setRemoteCatalog(res);
+      })
+      .finally(() => {
+        if (!cancelled) setCatalogLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasEmbeddedCatalog, data.gameweekId, data.meta.updatedAt]);
+
+  const allPlayers = hasEmbeddedCatalog
+    ? data.allPlayers
+    : (remoteCatalog?.allPlayers ?? EMPTY_PLAYERS);
+  const whatIfLiveStats = hasEmbeddedCatalog
+    ? data.whatIfLiveStats
+    : (remoteCatalog?.whatIfLiveStats ?? data.whatIfLiveStats);
 
   const [workspaceMode, setWorkspaceMode] = useState<"pitch" | "threats">(
     "pitch"
@@ -581,6 +640,7 @@ export function LiveWhatIfPanel({
     "all"
   );
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [activePlayer, setActivePlayer] = useState<LivePlayerMeta | null>(null);
 
   // Per-event simulation state (enables deleting any individual event!)
@@ -592,10 +652,32 @@ export function LiveWhatIfPanel({
   const [simBenchBoost, setSimBenchBoost] = useState(false);
   const [simTripleCap, setSimTripleCap] = useState(false);
 
-  const playersById = useMemo(
-    () => new Map(allPlayers.map((p) => [p.id, p])),
+  const playersById = useMemo(() => {
+    const map = new Map<number, LivePlayerMeta>();
+    for (const p of allPlayers) {
+      map.set(p.id, p);
+    }
+    // Guarantee squad players resolve immediately even before the remote catalog arrives
+    for (const slot of [...squad.pitchStarters, ...squad.benchSlots]) {
+      if (slot.player && !map.has(slot.player.id)) {
+        map.set(slot.player.id, slot.player);
+      }
+    }
+    return map;
+  }, [allPlayers, squad.pitchStarters, squad.benchSlots]);
+
+  const indexedPlayers = useMemo(
+    () =>
+      allPlayers.map((p) => ({
+        player: p,
+        searchHaystack: `${p.webName.toLowerCase()} ${p.teamShort.toLowerCase()}`,
+      })),
     [allPlayers]
   );
+
+  const handlePitchCardClick = useCallback((slot: LiveSquadSlot) => {
+    if (slot.player) setActivePlayer(slot.player);
+  }, []);
 
   const squadSlotById = useMemo(() => {
     const map = new Map<
@@ -917,7 +999,7 @@ export function LiveWhatIfPanel({
 
   // Strict Rank Threats list — NEVER includes any player who helps your rank!
   const threatPlayersList = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
 
     const isHelpfulToMyRank = (pid: number): boolean => {
       const actualMult = squad.multiplierByElement[pid] ?? 0;
@@ -926,32 +1008,33 @@ export function LiveWhatIfPanel({
       return actualMult * 100 >= eo;
     };
 
-    let pool = allPlayers.filter((p) => !isHelpfulToMyRank(p.id));
+    const selectedFix =
+      selectedFixtureId !== "all"
+        ? fixtures.find((f) => f.id === selectedFixtureId) ?? null
+        : null;
 
-    if (selectedFixtureId !== "all") {
-      const fix = fixtures.find((f) => f.id === selectedFixtureId);
-      if (fix) {
-        pool = pool.filter(
-          (p) => p.teamId === fix.homeTeamId || p.teamId === fix.awayTeamId
-        );
+    const pool: LivePlayerMeta[] = [];
+    for (const entry of indexedPlayers) {
+      const p = entry.player;
+      if (isHelpfulToMyRank(p.id)) continue;
+      if (
+        selectedFix &&
+        p.teamId !== selectedFix.homeTeamId &&
+        p.teamId !== selectedFix.awayTeamId
+      ) {
+        continue;
       }
-    }
-
-    if (q.length > 0) {
-      pool = pool.filter(
-        (p) =>
-          p.webName.toLowerCase().includes(q) ||
-          p.teamShort.toLowerCase().includes(q)
-      );
-    } else if (selectedFixtureId === "all") {
-      pool = pool.filter((p) => {
+      if (q.length > 0) {
+        if (!entry.searchHaystack.includes(q)) continue;
+      } else if (selectedFixtureId === "all") {
         const eo = rank.playerEoMap[p.id]?.nearEo ?? p.selectedByPercent;
         const actualMult = squad.multiplierByElement[p.id] ?? 0;
-        return eo - actualMult * 100 > 4;
-      });
+        if (eo - actualMult * 100 <= 4) continue;
+      }
+      pool.push(p);
     }
 
-    return [...pool]
+    return pool
       .sort((a, b) => {
         const aHas = deltasByPlayer[a.id] ? 1 : 0;
         const bHas = deltasByPlayer[b.id] ? 1 : 0;
@@ -966,10 +1049,10 @@ export function LiveWhatIfPanel({
       })
       .slice(0, 16);
   }, [
-    allPlayers,
+    indexedPlayers,
     fixtures,
     selectedFixtureId,
-    search,
+    deferredSearch,
     rank.playerEoMap,
     squad.multiplierByElement,
     deltasByPlayer,
@@ -1268,45 +1351,43 @@ export function LiveWhatIfPanel({
         </div>
 
         {/* Mobile-Only 2-Mode Switcher (Hidden on Desktop where Pitch + Rank Threats sit side-by-side) */}
-        <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200/90 bg-white p-1 shadow-2xs lg:hidden">
-          <button
-            type="button"
-            onClick={() => setWorkspaceMode("pitch")}
-            className={cn(
-              "h-9 cursor-pointer rounded-xl px-3 text-xs font-extrabold transition-colors sm:text-sm",
-              workspaceMode === "pitch"
-                ? "bg-navy text-pitch shadow-2xs"
-                : "text-slate-600 hover:text-navy"
-            )}
-          >
-            {copy.whatIfModePitch}
-          </button>
-          <button
-            type="button"
-            onClick={() => setWorkspaceMode("threats")}
-            className={cn(
-              "h-9 cursor-pointer rounded-xl px-3 text-xs font-extrabold transition-colors sm:text-sm",
-              workspaceMode === "threats"
-                ? "bg-navy text-pitch shadow-2xs"
-                : "text-slate-600 hover:text-navy"
-            )}
-          >
-            {copy.whatIfModeRivals}
-          </button>
-        </div>
+        {!isDesktop ? (
+          <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200/90 bg-white p-1 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => startTransition(() => setWorkspaceMode("pitch"))}
+              className={cn(
+                "h-9 cursor-pointer rounded-xl px-3 text-xs font-extrabold transition-colors sm:text-sm",
+                workspaceMode === "pitch"
+                  ? "bg-navy text-pitch shadow-2xs"
+                  : "text-slate-600 hover:text-navy"
+              )}
+            >
+              {copy.whatIfModePitch}
+            </button>
+            <button
+              type="button"
+              onClick={() => startTransition(() => setWorkspaceMode("threats"))}
+              className={cn(
+                "h-9 cursor-pointer rounded-xl px-3 text-xs font-extrabold transition-colors sm:text-sm",
+                workspaceMode === "threats"
+                  ? "bg-navy text-pitch shadow-2xs"
+                  : "text-slate-600 hover:text-navy"
+              )}
+            >
+              {copy.whatIfModeRivals}
+            </button>
+          </div>
+        ) : null}
 
-        {/* RANK THREATS & ZERO-SCROLL CREST MATCH GRID (Mobile: threats tab | Desktop: spans full height Col 8-12 beside Console + Pitch + QuickIdeas) */}
-        <section
-          className={cn(
-            "overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:flex lg:h-full lg:min-h-0 lg:flex-col",
-            workspaceMode !== "threats" && "hidden"
-          )}
-        >
+        {/* RANK THREATS & ZERO-SCROLL CREST MATCH GRID (Mounted ONLY on Desktop OR Mobile threats mode) */}
+        {isDesktop || workspaceMode === "threats" ? (
+        <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:flex lg:h-full lg:min-h-0 lg:flex-col">
           <div className="shrink-0 space-y-2.5 border-b border-slate-100 px-3 py-3 sm:px-4">
             {/* All Rank Threats Full-Width Selector */}
             <button
               type="button"
-              onClick={() => setSelectedFixtureId("all")}
+              onClick={() => startTransition(() => setSelectedFixtureId("all"))}
               className={cn(
                 "flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-xs font-extrabold transition-colors",
                 selectedFixtureId === "all"
@@ -1332,7 +1413,9 @@ export function LiveWhatIfPanel({
                         key={fix.id}
                         type="button"
                         onClick={() =>
-                          setSelectedFixtureId(isSelected ? "all" : fix.id)
+                          startTransition(() =>
+                            setSelectedFixtureId(isSelected ? "all" : fix.id)
+                          )
                         }
                         dir="ltr"
                         className={cn(
@@ -1410,7 +1493,13 @@ export function LiveWhatIfPanel({
             </p>
           </div>
 
-          {threatPlayersList.length === 0 ? (
+          {catalogLoading && allPlayers.length === 0 ? (
+            <div className="space-y-2 p-3">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <Skeleton key={idx} className="h-12 w-full rounded-xl" />
+              ))}
+            </div>
+          ) : threatPlayersList.length === 0 ? (
             <p className="px-4 py-8 text-center text-xs text-slate-500 lg:flex lg:flex-1 lg:items-center lg:justify-center">
               {search.trim().length > 0
                 ? copy.whatIfEmptySearch
@@ -1521,14 +1610,11 @@ export function LiveWhatIfPanel({
             </div>
           )}
         </section>
+        ) : null}
 
-      {/* INTERACTIVE PITCH + QUICK WHAT-IF IDEAS (Mobile: pitch tab | Desktop: directly beneath Console Bar in Col 1-7 Row 2) */}
-      <div
-        className={cn(
-          "space-y-3 lg:col-span-7 lg:col-start-1 lg:row-start-2 lg:block",
-          workspaceMode !== "pitch" && "hidden"
-        )}
-      >
+      {/* INTERACTIVE PITCH + QUICK WHAT-IF IDEAS (Mounted ONLY on Desktop OR Mobile pitch mode) */}
+      {isDesktop || workspaceMode === "pitch" ? (
+      <div className="space-y-3 lg:col-span-7 lg:col-start-1 lg:row-start-2 lg:block">
         <p className="text-center text-xs font-semibold text-slate-500">
           {copy.whatIfPitchTapHint}
         </p>
@@ -1537,9 +1623,7 @@ export function LiveWhatIfPanel({
           squad={displaySquad}
           playerEoMap={rank.playerEoMap}
           simOverrideByElement={pitchOverrides}
-          onCardClick={(slot) => {
-            if (slot.player) setActivePlayer(slot.player);
-          }}
+          onCardClick={handlePitchCardClick}
           locale={locale}
           compactHeader
         />
@@ -1682,6 +1766,7 @@ export function LiveWhatIfPanel({
           </section>
         ) : null}
       </div>
+      ) : null}
 
       {/* FOCUSED 1-PLAYER REALITY-AWARE EVENT DIALOG */}
       <Dialog

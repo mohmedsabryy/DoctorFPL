@@ -2597,6 +2597,7 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   backdrop-filter: blur(10px);
   border-bottom: 1px solid color-mix(in srgb, var(--color-slate-300) 75%, transparent);
   box-shadow: 0 4px 16px -10px rgba(8, 22, 52, 0.16);
+  contain: layout style;
 }
 
 .live-tab-dock {
@@ -2811,6 +2812,27 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .live-thin-scroll-dark {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+/* ── Live Hub Performance: GPU-Friendly Pitch Cards & Off-Screen Containment ── */
+.live-scope .pitch-card-frame {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(8, 30, 22, 0.3) 100%
+  );
+  backdrop-filter: none;
+  contain: layout style paint;
+}
+
+.live-card-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 18rem;
+}
+
+.live-row-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3.25rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

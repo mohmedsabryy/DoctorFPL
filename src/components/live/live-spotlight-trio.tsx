@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import Link from "next/link";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
@@ -205,7 +206,7 @@ function TrioBroadcastCard({
   );
 }
 
-export function LiveSpotlightTrio({
+export const LiveSpotlightTrio = memo(function LiveSpotlightTrio({
   triplet,
   locale,
 }: {
@@ -247,4 +248,4 @@ export function LiveSpotlightTrio({
       />
     </section>
   );
-}
+});

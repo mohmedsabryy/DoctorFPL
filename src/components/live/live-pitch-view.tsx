@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { memo, useCallback, useId, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Users } from "lucide-react";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
@@ -49,7 +49,7 @@ export type WhatIfPitchOverride = {
 
 const exactRankFmt = new Intl.NumberFormat("en-US");
 
-function StadiumGoalGraphic({
+const StadiumGoalGraphic = memo(function StadiumGoalGraphic({
   compactDesktop = false,
 }: {
   compactDesktop?: boolean;
@@ -90,9 +90,9 @@ function StadiumGoalGraphic({
       />
     </svg>
   );
-}
+});
 
-function PerspectivePitchSvg() {
+const PerspectivePitchSvg = memo(function PerspectivePitchSvg() {
   const clipId = useId();
   const stripeBands = [0, 1, 2, 3, 4, 5, 6, 7];
 
@@ -185,7 +185,7 @@ function PerspectivePitchSvg() {
       <circle cx="300" cy="322" r="3.5" className="fill-white/85" />
     </svg>
   );
-}
+});
 
 function LedAdWing({
   brand,
@@ -281,7 +281,7 @@ function formatFixtureMicro(
  * `.planner-portrait-zoom` + circular `TeamBadge` + white nameplate +
  * Effective Ownership badge + Live Points + Color-Coded Rank Swing).
  */
-function PlannerStyleLiveCard({
+const PlannerStyleLiveCard = memo(function PlannerStyleLiveCard({
   slot,
   rivalHighlight,
   simOverride,
@@ -457,7 +457,8 @@ function PlannerStyleLiveCard({
                   code={slot.player.code}
                   alt={slot.player.webName}
                   size={110}
-                  className="planner-portrait-zoom h-full w-full max-w-none bg-transparent object-contain object-top drop-shadow-md"
+                  priority={isStandardMyPitch && !inBenchGrid}
+                  className="planner-portrait-zoom h-full w-full max-w-none bg-transparent object-contain object-top"
                 />
                 <TeamBadge
                   code={slot.player.teamCode}
@@ -750,9 +751,9 @@ function PlannerStyleLiveCard({
       </button>
     </div>
   );
-}
+});
 
-export function LivePitchView({
+export const LivePitchView = memo(function LivePitchView({
   squad,
   playerEoMap,
   whatIfCurve,
@@ -803,12 +804,22 @@ export function LivePitchView({
   const [internalEoTier, setInternalEoTier] = useState<"near" | "top10k">(
     "near"
   );
+  const [, startTransition] = useTransition();
   const eoTier = eoTierProp ?? internalEoTier;
   const handleSetEoTier = (next: "near" | "top10k") => {
-    setInternalEoTier(next);
-    onEoTierChange?.(next);
+    startTransition(() => {
+      setInternalEoTier(next);
+      onEoTierChange?.(next);
+    });
   };
   const [selectedSlot, setSelectedSlot] = useState<LiveSquadSlot | null>(null);
+  const handleSelectSlot = useCallback(
+    (slot: LiveSquadSlot) => {
+      if (onCardClick) onCardClick(slot);
+      else setSelectedSlot(slot);
+    },
+    [onCardClick]
+  );
 
   const starterRowsByPos = useMemo(() => {
     return {
@@ -1050,7 +1061,7 @@ export function LivePitchView({
                       activeEoPercent={eoByElement[slot.element]}
                       ranksSwung={ranksSwungByElement[slot.element]}
                       dictionary={dictionary}
-                      onSelect={onCardClick ?? setSelectedSlot}
+                      onSelect={handleSelectSlot}
                     />
                   ))}
                 </div>
@@ -1451,4 +1462,4 @@ export function LivePitchView({
       </Dialog>
     </div>
   );
-}
+});

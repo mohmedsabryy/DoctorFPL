@@ -7,6 +7,7 @@ import {
   cacheSet,
   tryAcquireLock,
 } from "@/lib/fpl-cache";
+import { MemoryLruCache } from "@/lib/memory-cache";
 import {
   fixtureIsFinished,
   type FplEventLive,
@@ -126,6 +127,12 @@ export type LiveGwBundle = {
 };
 
 const inflightRefreshes = new Map<number, Promise<Fresh<LiveGwBundle>>>();
+const liveBundleMemoryCache = new MemoryLruCache<{
+  value: LiveGwBundle;
+  fetchedAt: string;
+}>("live:bundle:l1", 6);
+const LIVE_BUNDLE_MEMORY_ACTIVE_MS = 10_000;
+const LIVE_BUNDLE_MEMORY_FINISHED_MS = 120_000;
 
 function buildFixtureStatIndex(fixtures: FplFixtures) {
   const byFixture = new Map<number, Map<number, Partial<FplLiveStats>>>();
@@ -461,6 +468,13 @@ async function fetchAndCacheLiveBundle(
       };
 
       const updatedAt = new Date().toISOString();
+      liveBundleMemoryCache.set(
+        String(gameweekId),
+        { value: bundle, fetchedAt: updatedAt },
+        allFinished && allBonusConfirmed
+          ? LIVE_BUNDLE_MEMORY_FINISHED_MS
+          : LIVE_BUNDLE_MEMORY_ACTIVE_MS
+      );
       const redisTtl = usedFallback
         ? CACHE_TTL_SECONDS.liveEvent
         : allFinished && allBonusConfirmed
@@ -627,9 +641,24 @@ export async function getSmartLiveBundle(
   needsBackgroundRefresh: boolean;
 }> {
   const nowMs = Date.now();
-  const cached = await cacheGet<LiveGwBundle>(
-    CACHE_KEYS.liveBundle(gameweekId)
-  );
+  const memKey = String(gameweekId);
+  let cached = options.forceFresh
+    ? undefined
+    : liveBundleMemoryCache.get(memKey, nowMs);
+
+  if (!cached) {
+    const fromRedis = await cacheGet<LiveGwBundle>(
+      CACHE_KEYS.liveBundle(gameweekId)
+    );
+    if (fromRedis) {
+      cached = fromRedis;
+      const memTtl =
+        fromRedis.value.allFinished && fromRedis.value.allBonusConfirmed
+          ? LIVE_BUNDLE_MEMORY_FINISHED_MS
+          : LIVE_BUNDLE_MEMORY_ACTIVE_MS;
+      liveBundleMemoryCache.set(memKey, fromRedis, memTtl, nowMs);
+    }
+  }
 
   if (cached) {
     const ageMs = Math.max(0, nowMs - Date.parse(cached.fetchedAt));

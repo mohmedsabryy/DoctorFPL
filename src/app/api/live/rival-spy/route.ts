@@ -44,5 +44,13 @@ export async function GET(request: Request) {
     );
   }
 
-  return NextResponse.json({ data: spy }, { status: 200, headers: NO_STORE_HEADERS });
+  return NextResponse.json(
+    { data: spy },
+    {
+      status: 200,
+      headers: {
+        "Cache-Control": "private, max-age=120, stale-while-revalidate=300",
+      },
+    }
+  );
 }

@@ -29,6 +29,7 @@ export type GameweekRef = {
   dataChecked: boolean;
   isCurrent: boolean;
   isNext: boolean;
+  averageScore?: number | null;
 };
 
 export type GameweekContext = {
@@ -65,6 +66,7 @@ function toGameweekRef(row: {
   dataChecked: boolean;
   isCurrent: boolean;
   isNext: boolean;
+  averageScore: number | null;
 }): GameweekRef {
   return {
     id: row.id,
@@ -74,6 +76,7 @@ function toGameweekRef(row: {
     dataChecked: row.dataChecked,
     isCurrent: row.isCurrent,
     isNext: row.isNext,
+    averageScore: row.averageScore,
   };
 }
 
@@ -135,6 +138,7 @@ export async function queryGameweeks(): Promise<Fresh<GameweekRef[]>> {
         dataChecked: true,
         isCurrent: true,
         isNext: true,
+        averageScore: true,
       },
     }),
     freshnessMeta("bootstrap"),
@@ -198,7 +202,7 @@ export async function queryGameweekFixtures(
   };
 }
 
-export const listGameweeks = cachedRead(queryGameweeks, ["gameweeks-v2"], {
+export const listGameweeks = cachedRead(queryGameweeks, ["gameweeks-v3"], {
   revalidate: 3600,
   tags: [TAGS.bootstrap],
 });

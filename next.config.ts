@@ -9,6 +9,9 @@ export default function nextConfig(phase: string): NextConfig {
     distDir: phase === PHASE_DEVELOPMENT_SERVER ? ".next-dev" : ".next",
     reactStrictMode: true,
     poweredByHeader: false,
+    experimental: {
+      optimizePackageImports: ["lucide-react", "radix-ui"],
+    },
     images: {
       remotePatterns: [
         {

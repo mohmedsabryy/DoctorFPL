@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { clientIp } from "@/lib/client-ip";
 import { isValidManagerId } from "@/lib/fpl-api";
+import { dehydrateMiniLeaguePayload } from "@/lib/live-wire";
 import { allowPublicRead } from "@/lib/rate-limit";
 import { triggerBackgroundLiveRefresh } from "@/server/services/live-matchday";
 import { loadLiveMiniLeagueStandings } from "@/server/services/live-rank";
@@ -96,9 +97,11 @@ export async function GET(request: Request) {
     });
   }
 
+  const compact = url.searchParams.get("wire") === "1";
+
   return NextResponse.json(
     {
-      data: loaded.data,
+      data: compact ? dehydrateMiniLeaguePayload(loaded.data) : loaded.data,
       meta: loaded.data.meta,
     },
     { headers: NO_STORE_HEADERS }

@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState, useTransition } from "react";
 import { Activity, ChevronRight } from "lucide-react";
 import { LocalTime } from "@/components/local-time";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
+import { useIsDesktop } from "@/hooks/use-media-query";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type {
@@ -180,7 +181,7 @@ function RankSwingBadge({
   );
 }
 
-function MatchImpactCard({
+const MatchImpactCard = memo(function MatchImpactCard({
   match,
   tier,
   gameweekId,
@@ -251,7 +252,7 @@ function MatchImpactCard({
   return (
     <article
       className={cn(
-        "flex flex-col overflow-hidden rounded-2xl transition-colors",
+        "live-card-cv flex flex-col overflow-hidden rounded-2xl transition-colors",
         cardToneClass,
         className
       )}
@@ -856,9 +857,9 @@ function MatchImpactCard({
       )}
     </article>
   );
-}
+});
 
-function DesktopMatchStageCard({
+const DesktopMatchStageCard = memo(function DesktopMatchStageCard({
   match,
   tier,
   gameweekId,
@@ -918,7 +919,7 @@ function DesktopMatchStageCard({
   return (
     <article
       id={`live-match-card-${match.fixtureId}`}
-      className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-shadow hover:shadow-md"
+      className="live-card-cv flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-shadow hover:shadow-md"
     >
       {/* Dark Royal Navy Broadcast Match Scoreboard Banner */}
       <div className="live-match-stage-banner shrink-0 px-4 py-3.5 text-white">
@@ -1551,7 +1552,7 @@ function DesktopMatchStageCard({
       ) : null}
     </article>
   );
-}
+});
 
 export function LiveMatchdayRadar({
   edgeRadar,
@@ -1565,8 +1566,17 @@ export function LiveMatchdayRadar({
   locale: Locale;
 }) {
   const copy = getDictionary(locale).live;
+  const isDesktop = useIsDesktop();
   const [filter, setFilter] = useState<MatchFilterMode>("all");
   const [tier, setTier] = useState<LensTier>("near");
+  const [, startTransition] = useTransition();
+
+  const handleSetFilter = (next: MatchFilterMode) => {
+    startTransition(() => setFilter(next));
+  };
+  const handleSetTier = (next: LensTier) => {
+    startTransition(() => setTier(next));
+  };
 
   const liveUrgentAlerts = useMemo(
     () => edgeRadar.filter((item) => item.isLiveUrgent),
@@ -1762,8 +1772,9 @@ export function LiveMatchdayRadar({
         </section>
       ) : null}
 
-      {/* Mobile (< lg) Overview Pulse Header + Lens Toggle (100% Untouched on Mobile) */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs lg:hidden">
+      {/* Mobile (< lg) Overview Pulse Header OR Desktop (lg+) 3-Card Bento Strip (never mounted simultaneously) */}
+      {!isDesktop ? (
+      <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
         <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -1816,7 +1827,7 @@ export function LiveMatchdayRadar({
           <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-0.5 sm:inline-flex sm:shrink-0">
             <button
               type="button"
-              onClick={() => setTier("near")}
+              onClick={() => handleSetTier("near")}
               className={cn(
                 "h-8 cursor-pointer rounded-lg px-3 text-[length:var(--text-live-sub)] font-extrabold whitespace-nowrap transition-colors",
                 tier === "near"
@@ -1828,7 +1839,7 @@ export function LiveMatchdayRadar({
             </button>
             <button
               type="button"
-              onClick={() => setTier("top10k")}
+              onClick={() => handleSetTier("top10k")}
               className={cn(
                 "h-8 cursor-pointer rounded-lg px-3 text-[length:var(--text-live-sub)] font-extrabold whitespace-nowrap transition-colors",
                 tier === "top10k"
@@ -1908,9 +1919,8 @@ export function LiveMatchdayRadar({
           </div>
         ) : null}
       </section>
-
-      {/* Desktop (lg+) 3-Card Bento Summary Strip (Zero Stretch) */}
-      <section className="hidden lg:grid lg:grid-cols-12 lg:items-stretch lg:gap-4">
+      ) : (
+      <section className="grid grid-cols-12 items-stretch gap-4">
         {/* Bento Card 1: Match Impact Overview + Lens Switcher */}
         <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs lg:col-span-4">
           <div>
@@ -1964,7 +1974,7 @@ export function LiveMatchdayRadar({
           <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-0.5">
             <button
               type="button"
-              onClick={() => setTier("near")}
+              onClick={() => handleSetTier("near")}
               className={cn(
                 "h-8.5 cursor-pointer rounded-lg px-3 text-[length:var(--text-live-sub)] font-extrabold whitespace-nowrap transition-colors",
                 tier === "near"
@@ -1976,7 +1986,7 @@ export function LiveMatchdayRadar({
             </button>
             <button
               type="button"
-              onClick={() => setTier("top10k")}
+              onClick={() => handleSetTier("top10k")}
               className={cn(
                 "h-8.5 cursor-pointer rounded-lg px-3 text-[length:var(--text-live-sub)] font-extrabold whitespace-nowrap transition-colors",
                 tier === "top10k"
@@ -2179,12 +2189,13 @@ export function LiveMatchdayRadar({
           </div>
         )}
       </section>
+      )}
 
       {/* Smart Filter Pills */}
       <div className="flex flex-wrap items-center gap-1.5 lg:gap-2">
         <button
           type="button"
-          onClick={() => setFilter("all")}
+          onClick={() => handleSetFilter("all")}
           className={cn(
             "h-8 cursor-pointer rounded-xl px-3 text-[length:var(--text-live-sub)] font-extrabold transition-colors lg:h-9 lg:px-3.5",
             filter === "all"
@@ -2197,7 +2208,7 @@ export function LiveMatchdayRadar({
 
         <button
           type="button"
-          onClick={() => setFilter("mine")}
+          onClick={() => handleSetFilter("mine")}
           className={cn(
             "h-8 cursor-pointer rounded-xl px-3 text-[length:var(--text-live-sub)] font-extrabold transition-colors lg:h-9 lg:px-3.5",
             filter === "mine"
@@ -2211,7 +2222,7 @@ export function LiveMatchdayRadar({
         {stats.liveCount > 0 ? (
           <button
             type="button"
-            onClick={() => setFilter("live")}
+            onClick={() => handleSetFilter("live")}
             className={cn(
               "h-8 cursor-pointer rounded-xl px-3 text-[length:var(--text-live-sub)] font-extrabold transition-colors lg:h-9 lg:px-3.5",
               filter === "live"
@@ -2226,7 +2237,7 @@ export function LiveMatchdayRadar({
         {stats.helpedCount > 0 ? (
           <button
             type="button"
-            onClick={() => setFilter("helped")}
+            onClick={() => handleSetFilter("helped")}
             className={cn(
               "h-8 cursor-pointer rounded-xl px-3 text-[length:var(--text-live-sub)] font-extrabold transition-colors lg:h-9 lg:px-3.5",
               filter === "helped"
@@ -2241,7 +2252,7 @@ export function LiveMatchdayRadar({
         {stats.hurtCount > 0 ? (
           <button
             type="button"
-            onClick={() => setFilter("hurt")}
+            onClick={() => handleSetFilter("hurt")}
             className={cn(
               "h-8 cursor-pointer rounded-xl px-3 text-[length:var(--text-live-sub)] font-extrabold transition-colors lg:h-9 lg:px-3.5",
               filter === "hurt"
@@ -2259,10 +2270,8 @@ export function LiveMatchdayRadar({
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center text-xs font-semibold text-slate-500">
           {copy.matchFilterEmpty}
         </div>
-      ) : (
-        <>
-          {/* Mobile (< lg): untouched single-column match cards */}
-          <div className="grid grid-cols-1 gap-3.5 lg:hidden">
+      ) : !isDesktop ? (
+          <div className="grid grid-cols-1 gap-3.5">
             {visibleMatches.map((match) => (
               <MatchImpactCard
                 key={match.fixtureId}
@@ -2275,9 +2284,8 @@ export function LiveMatchdayRadar({
               />
             ))}
           </div>
-
-          {/* Desktop (lg+): Broadcast Stadium Scoreboard 2-Column Match Cards */}
-          <div className="hidden lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-5">
+      ) : (
+          <div className="grid grid-cols-2 items-stretch gap-5">
             {visibleMatches.map((match) => (
               <DesktopMatchStageCard
                 key={match.fixtureId}
@@ -2290,7 +2298,6 @@ export function LiveMatchdayRadar({
               />
             ))}
           </div>
-        </>
       )}
     </div>
   );

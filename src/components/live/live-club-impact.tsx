@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState, useTransition } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { TeamBadge } from "@/components/team-badge";
 import type { Locale } from "@/i18n/config";
@@ -42,7 +42,7 @@ function csStatusPriority(status: ClubRankImpactRow["csStatus"]): number {
   }
 }
 
-export function LiveClubImpactCard({
+export const LiveClubImpactCard = memo(function LiveClubImpactCard({
   locale,
   clubs,
   initialMode = "impact",
@@ -57,6 +57,7 @@ export function LiveClubImpactCard({
 }) {
   const copy = getDictionary(locale).live;
   const [mode, setMode] = useState<"impact" | "clean_sheets">(initialMode);
+  const [, startTransition] = useTransition();
   const [showAllImpact, setShowAllImpact] = useState(defaultVisibleCount >= 20);
   const [showAllCs, setShowAllCs] = useState(defaultVisibleCount >= 20);
 
@@ -124,7 +125,7 @@ export function LiveClubImpactCard({
         <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-0.5 sm:inline-flex sm:shrink-0">
           <button
             type="button"
-            onClick={() => setMode("impact")}
+            onClick={() => startTransition(() => setMode("impact"))}
             className={cn(
               "h-8 cursor-pointer rounded-lg px-3 text-[length:var(--text-live-sub)] font-extrabold whitespace-nowrap transition-colors",
               mode === "impact"
@@ -136,7 +137,7 @@ export function LiveClubImpactCard({
           </button>
           <button
             type="button"
-            onClick={() => setMode("clean_sheets")}
+            onClick={() => startTransition(() => setMode("clean_sheets"))}
             className={cn(
               "h-8 cursor-pointer rounded-lg px-3 text-[length:var(--text-live-sub)] font-extrabold whitespace-nowrap transition-colors",
               mode === "clean_sheets"
@@ -196,7 +197,7 @@ export function LiveClubImpactCard({
                     <div
                       key={club.teamId}
                       className={cn(
-                        "grid grid-cols-12 items-center gap-2 px-3.5 py-2.5 transition-colors hover:bg-slate-50/60 sm:px-4",
+                        "live-row-cv grid grid-cols-12 items-center gap-2 px-3.5 py-2.5 transition-colors hover:bg-slate-50/60 sm:px-4",
                         hiddenOnMobileOnly && "hidden lg:grid"
                       )}
                     >
@@ -363,7 +364,7 @@ export function LiveClubImpactCard({
                     <div
                       key={`cs-${club.teamId}`}
                       className={cn(
-                        "grid grid-cols-12 items-center gap-2 px-3.5 py-2.5 transition-colors hover:bg-slate-50/60 sm:px-4",
+                        "live-row-cv grid grid-cols-12 items-center gap-2 px-3.5 py-2.5 transition-colors hover:bg-slate-50/60 sm:px-4",
                         isWiped && "bg-slate-50/35",
                         hiddenOnMobileOnly && "hidden lg:grid"
                       )}
@@ -516,4 +517,4 @@ export function LiveClubImpactCard({
       )}
     </section>
   );
-}
+});

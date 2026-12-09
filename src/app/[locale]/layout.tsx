@@ -52,8 +52,10 @@ const ibmPlexArabic = IBM_Plex_Sans_Arabic({
 
 const cairoVerdict = Cairo({
   subsets: ["arabic", "latin"],
+  weight: ["900"],
   variable: "--font-verdict-display",
   display: "swap",
+  preload: false,
 });
 
 /**
@@ -133,6 +135,17 @@ export default async function LocaleLayout({
       dir={direction}
       className={`${barlowCondensed.variable} ${inter.variable} ${ibmPlexArabic.variable} ${cairoVerdict.variable}`}
     >
+      <head>
+        <link
+          rel="preconnect"
+          href="https://resources.premierleague.com"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="dns-prefetch"
+          href="https://resources.premierleague.com"
+        />
+      </head>
       <body className="flex min-h-dvh flex-col">
         {children}
         {/* Mounted once at the root so both route groups share one feedback host,
