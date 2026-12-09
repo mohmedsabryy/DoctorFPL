@@ -1081,9 +1081,9 @@ export function LiveWhatIfPanel({
   );
 
   return (
-    <div className="space-y-3.5">
-      {/* LAYER 1: ALWAYS-VISIBLE STICKY BEFORE → AFTER RANK BAR */}
-      <div className="live-whatif-sticky-bar">
+    <div className="flex flex-col gap-3.5 md:mx-auto md:max-w-3xl lg:mx-0 lg:grid lg:max-w-none lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-stretch lg:gap-x-5 lg:gap-y-3">
+      {/* LAYER 1: ALWAYS-VISIBLE BEFORE → AFTER RANK BAR (Mobile: sticky full-width | Desktop: directly above Main 3D Pitch in Col 1-7) */}
+      <div className="live-whatif-sticky-bar lg:col-span-7 lg:col-start-1 lg:row-start-1">
         <div className="live-kpi-card-rank px-3.5 py-2.5 text-white shadow-md sm:px-4 sm:py-3">
           <div className="flex items-center justify-between gap-2 tabular-nums">
             {/* Current (Before) */}
@@ -1265,11 +1265,10 @@ export function LiveWhatIfPanel({
             </div>
           ) : null}
         </div>
-      </div>
+        </div>
 
-      {/* LAYER 2: CLEAN 2-MODE WORKSPACE (Your Pitch | Rank Threats) */}
-      <div className="mx-auto max-w-3xl space-y-3.5">
-        <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200/90 bg-white p-1 shadow-2xs">
+        {/* Mobile-Only 2-Mode Switcher (Hidden on Desktop where Pitch + Rank Threats sit side-by-side) */}
+        <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200/90 bg-white p-1 shadow-2xs lg:hidden">
           <button
             type="button"
             onClick={() => setWorkspaceMode("pitch")}
@@ -1296,367 +1295,392 @@ export function LiveWhatIfPanel({
           </button>
         </div>
 
-        {workspaceMode === "pitch" ? (
-          <div className="space-y-3">
-            <p className="text-center text-xs font-semibold text-slate-500">
-              {copy.whatIfPitchTapHint}
-            </p>
+        {/* RANK THREATS & ZERO-SCROLL CREST MATCH GRID (Mobile: threats tab | Desktop: spans full height Col 8-12 beside Console + Pitch + QuickIdeas) */}
+        <section
+          className={cn(
+            "overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:flex lg:h-full lg:min-h-0 lg:flex-col",
+            workspaceMode !== "threats" && "hidden"
+          )}
+        >
+          <div className="shrink-0 space-y-2.5 border-b border-slate-100 px-3 py-3 sm:px-4">
+            {/* All Rank Threats Full-Width Selector */}
+            <button
+              type="button"
+              onClick={() => setSelectedFixtureId("all")}
+              className={cn(
+                "flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-xs font-extrabold transition-colors",
+                selectedFixtureId === "all"
+                  ? "border-navy bg-navy text-pitch shadow-2xs"
+                  : "border-slate-200 bg-slate-50 text-navy hover:border-navy/35 hover:bg-white"
+              )}
+            >
+              <span>{copy.whatIfAllMatchesOption}</span>
+            </button>
 
-            <LivePitchView
-              squad={displaySquad}
-              playerEoMap={rank.playerEoMap}
-              simOverrideByElement={pitchOverrides}
-              onCardClick={(slot) => {
-                if (slot.player) setActivePlayer(slot.player);
-              }}
-              locale={locale}
-              compactHeader
-            />
-
-            {bestAltCap || rank.bestBenchSwap || canSimulateChips ? (
-              <section className="rounded-2xl border border-slate-200/90 bg-white px-3.5 py-3 shadow-xs">
-                <p className="mb-2 flex items-center gap-1.5 text-[length:var(--text-live-micro)] font-extrabold text-slate-500">
-                  <Zap aria-hidden="true" className="size-3 text-pitch-strong" />
-                  <span>{copy.whatIfQuickIdeasLabel}</span>
+            {/* Zero-Horizontal-Scroll Match Grid with Team Crests */}
+            {fixtures.length > 0 ? (
+              <div className="space-y-1.5">
+                <p className="text-[length:var(--text-badge-micro)] font-extrabold text-slate-400">
+                  {copy.whatIfPickMatchLabel}
                 </p>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {bestAltCap ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSimCaptainId(
-                          simCaptainId === bestAltCap.player.id
-                            ? null
-                            : bestAltCap.player.id
-                        )
-                      }
-                      className={cn(
-                        "inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-colors",
-                        simCaptainId === bestAltCap.player.id
-                          ? "border-navy bg-navy text-pitch"
-                          : "border-slate-200 bg-slate-50 text-navy hover:border-navy/35 hover:bg-white"
-                      )}
-                    >
-                      <span>
-                        {renderWithLtrTokens(copy.whatIfChipCapActive, {
-                          name: bestAltCap.player.webName,
-                        })}
-                      </span>
-                      <span
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-2">
+                  {fixtures.map((fix) => {
+                    const isSelected = selectedFixtureId === fix.id;
+                    const isLive = fix.started && !fix.finished;
+                    return (
+                      <button
+                        key={fix.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedFixtureId(isSelected ? "all" : fix.id)
+                        }
                         dir="ltr"
                         className={cn(
-                          "rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] font-black",
-                          simCaptainId === bestAltCap.player.id
-                            ? "bg-pitch/20 text-pitch"
-                            : "live-arrow-up-light"
+                          "flex h-9.5 cursor-pointer items-center justify-between gap-1 rounded-xl border px-2 font-heading transition-all tabular-nums",
+                          isSelected
+                            ? "border-navy bg-navy text-white shadow-2xs"
+                            : isLive
+                              ? "border-pitch/50 bg-pitch-soft/35 text-navy hover:border-pitch-strong"
+                              : "border-slate-200 bg-slate-50/75 text-navy hover:border-navy/35 hover:bg-white"
                         )}
                       >
-                        +{bestAltCap.missedExtraPoints}
-                      </span>
-                    </button>
-                  ) : null}
+                        <span className="flex min-w-0 items-center gap-1">
+                          <TeamBadge
+                            code={fix.homeCode}
+                            shortName={fix.homeShort}
+                            className="size-4 shrink-0"
+                          />
+                          <span className="truncate text-[length:var(--text-live-micro)] font-extrabold">
+                            {fix.homeShort}
+                          </span>
+                        </span>
 
-                  {rank.bestBenchSwap ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBenchSwapApplied((v) => !v);
-                        if (simBenchBoost) setSimBenchBoost(false);
-                      }}
-                      className={cn(
-                        "inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-colors",
-                        benchSwapApplied && !simBenchBoost
-                          ? "border-navy bg-navy text-pitch"
-                          : "border-slate-200 bg-slate-50 text-navy hover:border-navy/35 hover:bg-white"
-                      )}
-                    >
-                      <span>
-                        {renderWithLtrTokens(copy.whatIfQuickBenchSwapClean, {
-                          bench: rank.bestBenchSwap.benchPlayer.webName,
-                          out: rank.bestBenchSwap.outStarter.webName,
-                        })}
-                      </span>
-                      <span
-                        dir="ltr"
-                        className={cn(
-                          "rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] font-black",
-                          benchSwapApplied && !simBenchBoost
-                            ? "bg-pitch/20 text-pitch"
-                            : "live-arrow-up-light"
-                        )}
-                      >
-                        +{rank.bestBenchSwap.gainPoints}
-                      </span>
-                    </button>
-                  ) : null}
+                        <span
+                          className={cn(
+                            "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-black",
+                            isSelected
+                              ? "bg-white/15 text-pitch"
+                              : isLive
+                                ? "bg-pitch text-navy-deep"
+                                : "bg-white text-navy ring-1 ring-slate-200/80"
+                          )}
+                        >
+                          {isLive ? (
+                            <span className="size-1.5 rounded-full bg-current animate-live-pulse" />
+                          ) : null}
+                          {fix.started
+                            ? `${fix.homeScore ?? 0}-${fix.awayScore ?? 0}`
+                            : copy.whatIfVsShort}
+                        </span>
 
-                  {canSimulateChips && squad.benchPoints > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSimBenchBoost((v) => !v);
-                        if (!simBenchBoost) setBenchSwapApplied(false);
-                      }}
-                      className={cn(
-                        "inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-colors",
-                        simBenchBoost
-                          ? "border-navy bg-navy text-pitch"
-                          : "border-slate-200 bg-slate-50 text-navy hover:border-navy/35 hover:bg-white"
-                      )}
-                    >
-                      <span>{copy.whatIfToggleBenchBoost}</span>
-                      <span
-                        dir="ltr"
-                        className={cn(
-                          "rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] font-black",
-                          simBenchBoost
-                            ? "bg-pitch/20 text-pitch"
-                            : "live-arrow-up-light"
-                        )}
-                      >
-                        +{squad.benchPoints}
-                      </span>
-                    </button>
-                  ) : null}
+                        <span className="flex min-w-0 items-center justify-end gap-1">
+                          <span className="truncate text-[length:var(--text-live-micro)] font-extrabold">
+                            {fix.awayShort}
+                          </span>
+                          <TeamBadge
+                            code={fix.awayCode}
+                            shortName={fix.awayShort}
+                            className="size-4 shrink-0"
+                          />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
 
-                  {canSimulateChips ? (
-                    <button
-                      type="button"
-                      onClick={() => setSimTripleCap((v) => !v)}
-                      className={cn(
-                        "inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-colors",
-                        simTripleCap
-                          ? "border-navy bg-navy text-pitch"
-                          : "border-slate-200 bg-slate-50 text-navy hover:border-navy/35 hover:bg-white"
-                      )}
-                    >
-                      <span>{copy.whatIfToggleTripleCap}</span>
-                      {simTripleCapGain > 0 ? (
+            {/* Clean Search */}
+            <div className="relative">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute start-3 top-1/2 size-3.5 -translate-y-1/2 text-slate-400"
+              />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={copy.whatIfSearchPlaceholder}
+                aria-label={copy.whatIfSearchPlaceholder}
+                className="h-9 rounded-xl ps-9 text-xs"
+              />
+            </div>
+
+            <p className="text-[length:var(--text-live-micro)] font-semibold text-slate-500">
+              {copy.whatIfRivalTapHint}
+            </p>
+          </div>
+
+          {threatPlayersList.length === 0 ? (
+            <p className="px-4 py-8 text-center text-xs text-slate-500 lg:flex lg:flex-1 lg:items-center lg:justify-center">
+              {search.trim().length > 0
+                ? copy.whatIfEmptySearch
+                : copy.whatIfEmptyThreatsInMatch}
+            </p>
+          ) : (
+            <div className="lg:relative lg:min-h-0 lg:flex-1">
+              <div className="live-thin-scroll divide-y divide-slate-100 lg:absolute lg:inset-0 lg:overflow-y-auto">
+                {threatPlayersList.map((player) => {
+                const eo =
+                  rank.playerEoMap[player.id]?.nearEo ??
+                  player.selectedByPercent;
+                const delta = deltasByPlayer[player.id] ?? 0;
+                const pStats = getLiveStats(player.id);
+                const actualMult = squad.multiplierByElement[player.id] ?? 0;
+                const slotInfo = squadSlotById.get(player.id);
+                const hurtPct = Math.max(
+                  0,
+                  Math.round(eo - actualMult * 100)
+                );
+
+                return (
+                  <button
+                    key={player.id}
+                    type="button"
+                    onClick={() => setActivePlayer(player)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2.5 px-3.5 py-2.5 text-start transition-colors hover:bg-slate-50"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="live-trio-portrait-stage relative flex size-9 shrink-0 items-end justify-center overflow-hidden rounded-full">
+                        <PlayerImage
+                          code={player.code}
+                          alt={player.webName}
+                          size={110}
+                          className="size-full object-cover object-top"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <TeamBadge
+                            code={player.teamCode}
+                            shortName={player.teamShort}
+                            className="size-3.5 shrink-0"
+                          />
+                          <span
+                            dir="ltr"
+                            className="truncate text-xs font-extrabold text-navy"
+                          >
+                            {player.webName}
+                          </span>
+                          {actualMult > 0 && hurtPct > 0 ? (
+                            <span className="inline-flex items-center gap-1 rounded bg-danger/10 px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-danger tabular-nums">
+                              {(() => {
+                                const hasMinus =
+                                  copy.whatIfHurtsBadge.includes("-{pct}%");
+                                const parts = copy.whatIfHurtsBadge.split(
+                                  hasMinus ? "-{pct}%" : "{pct}%"
+                                );
+                                return (
+                                  <>
+                                    {parts[0]}
+                                    <span dir="ltr" className="inline-block">
+                                      {hasMinus ? `-${hurtPct}%` : `${hurtPct}%`}
+                                    </span>
+                                    {parts[1] ?? ""}
+                                  </>
+                                );
+                              })()}
+                            </span>
+                          ) : slotInfo?.isBench ? (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-bold text-slate-600">
+                              {copy.whatIfRoleBench}
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="mt-0.5 text-[length:var(--text-live-micro)] text-slate-500 tabular-nums">
+                          {format(copy.matchEoShort, { pct: Math.round(eo) })}
+                          {pStats.started
+                            ? ` · ${formatPointsText(pStats.pts, copy)}`
+                            : ""}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                      {delta !== 0 ? (
                         <span
                           dir="ltr"
                           className={cn(
-                            "rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] font-black",
-                            simTripleCap
-                              ? "bg-pitch/20 text-pitch"
-                              : "live-arrow-up-light"
+                            "rounded-lg px-2 py-0.5 font-heading text-xs font-black",
+                            delta > 0
+                              ? "bg-pitch text-navy-deep"
+                              : "bg-danger text-white"
                           )}
                         >
-                          +{simTripleCapGain}
+                          {delta > 0 ? `+${delta}` : delta}
                         </span>
                       ) : null}
-                    </button>
-                  ) : null}
-                </div>
-              </section>
-            ) : null}
-          </div>
-        ) : (
-          /* MODE 2: RANK THREATS & ZERO-SCROLL CREST MATCH GRID */
-          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-            <div className="space-y-2.5 border-b border-slate-100 px-3 py-3 sm:px-4">
-              {/* All Rank Threats Full-Width Selector */}
-              <button
-                type="button"
-                onClick={() => setSelectedFixtureId("all")}
-                className={cn(
-                  "flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-xs font-extrabold transition-colors",
-                  selectedFixtureId === "all"
-                    ? "border-navy bg-navy text-pitch shadow-2xs"
-                    : "border-slate-200 bg-slate-50 text-navy hover:border-navy/35 hover:bg-white"
-                )}
-              >
-                <span>{copy.whatIfAllMatchesOption}</span>
-              </button>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="size-4 text-slate-400 rtl:rotate-180"
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+              </div>
+            </div>
+          )}
+        </section>
 
-              {/* Zero-Horizontal-Scroll 2-Column Match Grid with Team Crests */}
-              {fixtures.length > 0 ? (
-                <div className="space-y-1.5">
-                  <p className="text-[length:var(--text-badge-micro)] font-extrabold text-slate-400">
-                    {copy.whatIfPickMatchLabel}
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                    {fixtures.map((fix) => {
-                      const isSelected = selectedFixtureId === fix.id;
-                      const isLive = fix.started && !fix.finished;
-                      return (
-                        <button
-                          key={fix.id}
-                          type="button"
-                          onClick={() =>
-                            setSelectedFixtureId(isSelected ? "all" : fix.id)
-                          }
-                          dir="ltr"
-                          className={cn(
-                            "flex h-9.5 cursor-pointer items-center justify-between gap-1 rounded-xl border px-2 font-heading transition-all tabular-nums",
-                            isSelected
-                              ? "border-navy bg-navy text-white shadow-2xs"
-                              : isLive
-                                ? "border-pitch/50 bg-pitch-soft/35 text-navy hover:border-pitch-strong"
-                                : "border-slate-200 bg-slate-50/75 text-navy hover:border-navy/35 hover:bg-white"
-                          )}
-                        >
-                          <span className="flex min-w-0 items-center gap-1">
-                            <TeamBadge
-                              code={fix.homeCode}
-                              shortName={fix.homeShort}
-                              className="size-4 shrink-0"
-                            />
-                            <span className="truncate text-[length:var(--text-live-micro)] font-extrabold">
-                              {fix.homeShort}
-                            </span>
-                          </span>
+      {/* INTERACTIVE PITCH + QUICK WHAT-IF IDEAS (Mobile: pitch tab | Desktop: directly beneath Console Bar in Col 1-7 Row 2) */}
+      <div
+        className={cn(
+          "space-y-3 lg:col-span-7 lg:col-start-1 lg:row-start-2 lg:block",
+          workspaceMode !== "pitch" && "hidden"
+        )}
+      >
+        <p className="text-center text-xs font-semibold text-slate-500">
+          {copy.whatIfPitchTapHint}
+        </p>
 
-                          <span
-                            className={cn(
-                              "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-black",
-                              isSelected
-                                ? "bg-white/15 text-pitch"
-                                : isLive
-                                  ? "bg-pitch text-navy-deep"
-                                  : "bg-white text-navy ring-1 ring-slate-200/80"
-                            )}
-                          >
-                            {isLive ? (
-                              <span className="size-1.5 rounded-full bg-current animate-live-pulse" />
-                            ) : null}
-                            {fix.started
-                              ? `${fix.homeScore ?? 0}-${fix.awayScore ?? 0}`
-                              : copy.whatIfVsShort}
-                          </span>
+        <LivePitchView
+          squad={displaySquad}
+          playerEoMap={rank.playerEoMap}
+          simOverrideByElement={pitchOverrides}
+          onCardClick={(slot) => {
+            if (slot.player) setActivePlayer(slot.player);
+          }}
+          locale={locale}
+          compactHeader
+        />
 
-                          <span className="flex min-w-0 items-center justify-end gap-1">
-                            <span className="truncate text-[length:var(--text-live-micro)] font-extrabold">
-                              {fix.awayShort}
-                            </span>
-                            <TeamBadge
-                              code={fix.awayCode}
-                              shortName={fix.awayShort}
-                              className="size-4 shrink-0"
-                            />
-                          </span>
-                        </button>
-                      );
+        {bestAltCap || rank.bestBenchSwap || canSimulateChips ? (
+          <section className="rounded-2xl border border-slate-200/90 bg-white px-3.5 py-3 shadow-xs">
+            <p className="mb-2 flex items-center gap-1.5 text-[length:var(--text-live-micro)] font-extrabold text-slate-500">
+              <Zap aria-hidden="true" className="size-3 text-pitch-strong" />
+              <span>{copy.whatIfQuickIdeasLabel}</span>
+            </p>
+
+            <div className="flex flex-wrap gap-1.5">
+              {bestAltCap ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSimCaptainId(
+                      simCaptainId === bestAltCap.player.id
+                        ? null
+                        : bestAltCap.player.id
+                    )
+                  }
+                  className={cn(
+                    "inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-colors",
+                    simCaptainId === bestAltCap.player.id
+                      ? "border-navy bg-navy text-pitch"
+                      : "border-slate-200 bg-slate-50 text-navy hover:border-navy/35 hover:bg-white"
+                  )}
+                >
+                  <span>
+                    {renderWithLtrTokens(copy.whatIfChipCapActive, {
+                      name: bestAltCap.player.webName,
                     })}
-                  </div>
-                </div>
+                  </span>
+                  <span
+                    dir="ltr"
+                    className={cn(
+                      "rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] font-black",
+                      simCaptainId === bestAltCap.player.id
+                        ? "bg-pitch/20 text-pitch"
+                        : "live-arrow-up-light"
+                    )}
+                  >
+                    +{bestAltCap.missedExtraPoints}
+                  </span>
+                </button>
               ) : null}
 
-              {/* Clean Search */}
-              <div className="relative">
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute start-3 top-1/2 size-3.5 -translate-y-1/2 text-slate-400"
-                />
-                <Input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={copy.whatIfSearchPlaceholder}
-                  aria-label={copy.whatIfSearchPlaceholder}
-                  className="h-9 rounded-xl ps-9 text-xs"
-                />
-              </div>
+              {rank.bestBenchSwap ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBenchSwapApplied((v) => !v);
+                    if (simBenchBoost) setSimBenchBoost(false);
+                  }}
+                  className={cn(
+                    "inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-colors",
+                    benchSwapApplied && !simBenchBoost
+                      ? "border-navy bg-navy text-pitch"
+                      : "border-slate-200 bg-slate-50 text-navy hover:border-navy/35 hover:bg-white"
+                  )}
+                >
+                  <span>
+                    {renderWithLtrTokens(copy.whatIfQuickBenchSwapClean, {
+                      bench: rank.bestBenchSwap.benchPlayer.webName,
+                      out: rank.bestBenchSwap.outStarter.webName,
+                    })}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className={cn(
+                      "rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] font-black",
+                      benchSwapApplied && !simBenchBoost
+                        ? "bg-pitch/20 text-pitch"
+                        : "live-arrow-up-light"
+                    )}
+                  >
+                    +{rank.bestBenchSwap.gainPoints}
+                  </span>
+                </button>
+              ) : null}
 
-              <p className="text-[length:var(--text-live-micro)] font-semibold text-slate-500">
-                {copy.whatIfRivalTapHint}
-              </p>
-            </div>
+              {canSimulateChips && squad.benchPoints > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSimBenchBoost((v) => !v);
+                    if (!simBenchBoost) setBenchSwapApplied(false);
+                  }}
+                  className={cn(
+                    "inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-colors",
+                    simBenchBoost
+                      ? "border-navy bg-navy text-pitch"
+                      : "border-slate-200 bg-slate-50 text-navy hover:border-navy/35 hover:bg-white"
+                  )}
+                >
+                  <span>{copy.whatIfToggleBenchBoost}</span>
+                  <span
+                    dir="ltr"
+                    className={cn(
+                      "rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] font-black",
+                      simBenchBoost
+                        ? "bg-pitch/20 text-pitch"
+                        : "live-arrow-up-light"
+                    )}
+                  >
+                    +{squad.benchPoints}
+                  </span>
+                </button>
+              ) : null}
 
-            {threatPlayersList.length === 0 ? (
-              <p className="px-4 py-8 text-center text-xs text-slate-500">
-                {search.trim().length > 0
-                  ? copy.whatIfEmptySearch
-                  : copy.whatIfEmptyThreatsInMatch}
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {threatPlayersList.map((player) => {
-                  const eo =
-                    rank.playerEoMap[player.id]?.nearEo ??
-                    player.selectedByPercent;
-                  const delta = deltasByPlayer[player.id] ?? 0;
-                  const pStats = getLiveStats(player.id);
-                  const actualMult = squad.multiplierByElement[player.id] ?? 0;
-                  const slotInfo = squadSlotById.get(player.id);
-                  const hurtPct = Math.max(
-                    0,
-                    Math.round(eo - actualMult * 100)
-                  );
-
-                  return (
-                    <button
-                      key={player.id}
-                      type="button"
-                      onClick={() => setActivePlayer(player)}
-                      className="flex w-full cursor-pointer items-center justify-between gap-2.5 px-3.5 py-2.5 text-start transition-colors hover:bg-slate-50"
+              {canSimulateChips ? (
+                <button
+                  type="button"
+                  onClick={() => setSimTripleCap((v) => !v)}
+                  className={cn(
+                    "inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-colors",
+                    simTripleCap
+                      ? "border-navy bg-navy text-pitch"
+                      : "border-slate-200 bg-slate-50 text-navy hover:border-navy/35 hover:bg-white"
+                  )}
+                >
+                  <span>{copy.whatIfToggleTripleCap}</span>
+                  {simTripleCapGain > 0 ? (
+                    <span
+                      dir="ltr"
+                      className={cn(
+                        "rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] font-black",
+                        simTripleCap
+                          ? "bg-pitch/20 text-pitch"
+                          : "live-arrow-up-light"
+                      )}
                     >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <div className="live-trio-portrait-stage relative flex size-9 shrink-0 items-end justify-center overflow-hidden rounded-full">
-                          <PlayerImage
-                            code={player.code}
-                            alt={player.webName}
-                            size={110}
-                            className="size-full object-cover object-top"
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <TeamBadge
-                              code={player.teamCode}
-                              shortName={player.teamShort}
-                              className="size-3.5 shrink-0"
-                            />
-                            <span
-                              dir="ltr"
-                              className="truncate text-xs font-extrabold text-navy"
-                            >
-                              {player.webName}
-                            </span>
-                            {actualMult > 0 && hurtPct > 0 ? (
-                              <span className="rounded bg-danger/10 px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-danger">
-                                {format(copy.whatIfHurtsBadge, { pct: hurtPct })}
-                              </span>
-                            ) : slotInfo?.isBench ? (
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-bold text-slate-600">
-                                {copy.whatIfRoleBench}
-                              </span>
-                            ) : null}
-                          </div>
-                          <p className="mt-0.5 text-[length:var(--text-live-micro)] text-slate-500 tabular-nums">
-                            {format(copy.matchEoShort, { pct: Math.round(eo) })}
-                            {pStats.started
-                              ? ` · ${formatPointsText(pStats.pts, copy)}`
-                              : ""}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-2 tabular-nums">
-                        {delta !== 0 ? (
-                          <span
-                            dir="ltr"
-                            className={cn(
-                              "rounded-lg px-2 py-0.5 font-heading text-xs font-black",
-                              delta > 0
-                                ? "bg-pitch text-navy-deep"
-                                : "bg-danger text-white"
-                            )}
-                          >
-                            {delta > 0 ? `+${delta}` : delta}
-                          </span>
-                        ) : null}
-                        <ChevronRight
-                          aria-hidden="true"
-                          className="size-4 text-slate-400 rtl:rotate-180"
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                      +{simTripleCapGain}
+                    </span>
+                  ) : null}
+                </button>
+              ) : null}
+            </div>
           </section>
-        )}
+        ) : null}
       </div>
 
       {/* FOCUSED 1-PLAYER REALITY-AWARE EVENT DIALOG */}

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import {
   Barlow_Condensed,
+  Cairo,
   IBM_Plex_Sans_Arabic,
   Inter,
 } from "next/font/google";
@@ -46,6 +47,12 @@ const ibmPlexArabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-arabic-sans",
+  display: "swap",
+});
+
+const cairoVerdict = Cairo({
+  subsets: ["arabic", "latin"],
+  variable: "--font-verdict-display",
   display: "swap",
 });
 
@@ -124,7 +131,7 @@ export default async function LocaleLayout({
     <html
       lang={language}
       dir={direction}
-      className={`${barlowCondensed.variable} ${inter.variable} ${ibmPlexArabic.variable}`}
+      className={`${barlowCondensed.variable} ${inter.variable} ${ibmPlexArabic.variable} ${cairoVerdict.variable}`}
     >
       <body className="flex min-h-dvh flex-col">
         {children}

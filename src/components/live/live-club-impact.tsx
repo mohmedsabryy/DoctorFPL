@@ -47,11 +47,13 @@ export function LiveClubImpactCard({
   clubs,
   initialMode = "impact",
   defaultVisibleCount = 8,
+  desktopFillHeight = false,
 }: {
   locale: Locale;
   clubs: ClubRankImpactRow[];
   initialMode?: "impact" | "clean_sheets";
   defaultVisibleCount?: number;
+  desktopFillHeight?: boolean;
 }) {
   const copy = getDictionary(locale).live;
   const [mode, setMode] = useState<"impact" | "clean_sheets">(initialMode);
@@ -96,9 +98,14 @@ export function LiveClubImpactCard({
   if (clubs.length === 0) return null;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+    <section
+      className={cn(
+        "overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs",
+        desktopFillHeight && "lg:flex lg:h-full lg:min-h-0 lg:flex-col"
+      )}
+    >
       {/* Clean Broadcast Header with Signature Vertical Section Marker */}
-      <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex shrink-0 flex-col gap-3 border-b border-slate-100 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span
@@ -143,112 +150,144 @@ export function LiveClubImpactCard({
       </div>
 
       {mode === "impact" ? (
-        <div>
+        <div
+          className={cn(
+            desktopFillHeight && "lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
+          )}
+        >
           {/* Clean 4-Column Scoreboard Header */}
-          <div className="grid grid-cols-12 items-center gap-2 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2 text-[length:var(--text-live-micro)] font-extrabold text-slate-500 sm:px-4">
+          <div className="grid shrink-0 grid-cols-12 items-center gap-2 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2 text-[length:var(--text-live-micro)] font-extrabold text-slate-500 sm:px-4">
             <span className="col-span-4">{copy.colClub}</span>
             <span className="col-span-2 text-center">{copy.colYourPts}</span>
             <span className="col-span-2 text-center">{copy.colNearAvg}</span>
             <span className="col-span-4 text-end">{copy.colClubNet}</span>
           </div>
 
-          <div className="divide-y divide-slate-100/90">
-            {visibleImpactClubs.map((club) => {
-              const hasSwing = Math.abs(club.ranksSwungNear) >= 10;
-              const isPos = club.ranksSwungNear > 0;
-              const isNeg = club.ranksSwungNear < 0;
-              const compactRank = hasSwing
-                ? formatCompactRankSymbol(club.ranksSwungNear)
-                : null;
-              const netPtsLabel =
-                club.netPointsNear > 0
-                  ? `+${club.netPointsNear.toFixed(1)}`
-                  : club.netPointsNear.toFixed(1);
+          <div
+            className={cn(
+              desktopFillHeight && "lg:relative lg:min-h-0 lg:flex-1"
+            )}
+          >
+            <div
+              className={cn(
+                "divide-y divide-slate-100/90",
+                desktopFillHeight &&
+                  "live-thin-scroll lg:absolute lg:inset-0 lg:overflow-y-auto"
+              )}
+            >
+              {(desktopFillHeight ? allImpactClubs : visibleImpactClubs).map(
+                (club, idx) => {
+                  const hiddenOnMobileOnly =
+                    desktopFillHeight &&
+                    !showAllImpact &&
+                    idx >= defaultVisibleCount;
+                  const hasSwing = Math.abs(club.ranksSwungNear) >= 10;
+                  const isPos = club.ranksSwungNear > 0;
+                  const isNeg = club.ranksSwungNear < 0;
+                  const compactRank = hasSwing
+                    ? formatCompactRankSymbol(club.ranksSwungNear)
+                    : null;
+                  const netPtsLabel =
+                    club.netPointsNear > 0
+                      ? `+${club.netPointsNear.toFixed(1)}`
+                      : club.netPointsNear.toFixed(1);
 
-              return (
-                <div
-                  key={club.teamId}
-                  className="grid grid-cols-12 items-center gap-2 px-3.5 py-2.5 transition-colors hover:bg-slate-50/60 sm:px-4"
-                >
-                  <div className="col-span-4 flex min-w-0 items-center gap-2">
-                    <span
-                      aria-hidden="true"
+                  return (
+                    <div
+                      key={club.teamId}
                       className={cn(
-                        "h-6 w-0.5 shrink-0 rounded-full",
-                        hasSwing && isPos
-                          ? "bg-pitch-strong"
-                          : hasSwing && isNeg
-                            ? "bg-danger"
-                            : "bg-slate-200"
-                      )}
-                    />
-                    <TeamBadge
-                      code={club.teamCode}
-                      shortName={club.teamShort}
-                      className="size-6 shrink-0"
-                    />
-                    <span
-                      dir="ltr"
-                      className="truncate font-heading text-sm font-extrabold tracking-wide text-navy"
-                    >
-                      {club.teamShort}
-                    </span>
-                  </div>
-
-                  <div className="col-span-2 text-center">
-                    <span
-                      dir="ltr"
-                      className={cn(
-                        "inline-block font-heading text-sm font-black tabular-nums",
-                        club.yourPoints > 0 ? "text-navy" : "text-slate-400"
+                        "grid grid-cols-12 items-center gap-2 px-3.5 py-2.5 transition-colors hover:bg-slate-50/60 sm:px-4",
+                        hiddenOnMobileOnly && "hidden lg:grid"
                       )}
                     >
-                      {club.yourPoints}
-                    </span>
-                  </div>
+                      <div className="col-span-4 flex min-w-0 items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "h-6 w-0.5 shrink-0 rounded-full",
+                            hasSwing && isPos
+                              ? "bg-pitch-strong"
+                              : hasSwing && isNeg
+                                ? "bg-danger"
+                                : "bg-slate-200"
+                          )}
+                        />
+                        <TeamBadge
+                          code={club.teamCode}
+                          shortName={club.teamShort}
+                          className="size-6 shrink-0"
+                        />
+                        <span
+                          dir="ltr"
+                          className="truncate font-heading text-sm font-extrabold tracking-wide text-navy"
+                        >
+                          {club.teamShort}
+                        </span>
+                      </div>
 
-                  <div className="col-span-2 text-center">
-                    <span
-                      dir="ltr"
-                      className="inline-block font-heading text-sm font-bold tabular-nums text-slate-500"
-                    >
-                      {club.nearAvgPoints.toFixed(1)}
-                    </span>
-                  </div>
+                      <div className="col-span-2 text-center">
+                        <span
+                          dir="ltr"
+                          className={cn(
+                            "inline-block font-heading text-sm font-black tabular-nums",
+                            club.yourPoints > 0 ? "text-navy" : "text-slate-400"
+                          )}
+                        >
+                          {club.yourPoints}
+                        </span>
+                      </div>
 
-                  <div className="col-span-4 flex flex-col items-end justify-center gap-0.5">
-                    {compactRank ? (
-                      <span
-                        dir="ltr"
-                        className={cn(
-                          "inline-flex items-center rounded-lg px-2 py-0.5 font-heading text-xs font-extrabold whitespace-nowrap tabular-nums",
-                          isPos ? "live-arrow-up-light" : "live-arrow-down-light"
+                      <div className="col-span-2 text-center">
+                        <span
+                          dir="ltr"
+                          className="inline-block font-heading text-sm font-bold tabular-nums text-slate-500"
+                        >
+                          {club.nearAvgPoints.toFixed(1)}
+                        </span>
+                      </div>
+
+                      <div className="col-span-4 flex flex-col items-end justify-center gap-0.5">
+                        {compactRank ? (
+                          <span
+                            dir="ltr"
+                            className={cn(
+                              "inline-flex items-center rounded-lg px-2 py-0.5 font-heading text-xs font-extrabold whitespace-nowrap tabular-nums",
+                              isPos
+                                ? "live-arrow-up-light"
+                                : "live-arrow-down-light"
+                            )}
+                          >
+                            {isPos ? `▲ +${compactRank}` : `▼ -${compactRank}`}
+                          </span>
+                        ) : (
+                          <span
+                            dir="ltr"
+                            className="inline-flex items-center rounded-lg bg-slate-100 px-2 py-0.5 font-heading text-xs font-extrabold tabular-nums text-slate-400"
+                          >
+                            0
+                          </span>
                         )}
-                      >
-                        {isPos ? `▲ +${compactRank}` : `▼ -${compactRank}`}
-                      </span>
-                    ) : (
-                      <span
-                        dir="ltr"
-                        className="inline-flex items-center rounded-lg bg-slate-100 px-2 py-0.5 font-heading text-xs font-extrabold tabular-nums text-slate-400"
-                      >
-                        0
-                      </span>
-                    )}
-                    <span
-                      dir="ltr"
-                      className="font-heading text-[length:var(--text-live-micro)] font-bold tabular-nums text-slate-400"
-                    >
-                      {netPtsLabel}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
+                        <span
+                          dir="ltr"
+                          className="font-heading text-[length:var(--text-live-micro)] font-bold tabular-nums text-slate-400"
+                        >
+                          {netPtsLabel}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                }
+              )}
+            </div>
           </div>
 
           {allImpactClubs.length > defaultVisibleCount ? (
-            <div className="border-t border-slate-100 p-3">
+            <div
+              className={cn(
+                "border-t border-slate-100 p-3",
+                desktopFillHeight && "lg:hidden"
+              )}
+            >
               <button
                 type="button"
                 onClick={() => setShowAllImpact((v) => !v)}
@@ -270,37 +309,65 @@ export function LiveClubImpactCard({
           ) : null}
         </div>
       ) : allCsClubs.length === 0 ? (
-        <p className="px-4 py-8 text-center text-xs font-semibold text-slate-500">
+        <p
+          className={cn(
+            "px-4 py-8 text-center text-xs font-semibold text-slate-500",
+            desktopFillHeight &&
+              "lg:flex lg:flex-1 lg:items-center lg:justify-center"
+          )}
+        >
           {copy.csEmptyState}
         </p>
       ) : (
-        <div>
+        <div
+          className={cn(
+            desktopFillHeight && "lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
+          )}
+        >
           {/* Clean 4-Column Clean Sheet Table (zero truncation, zero overlapping pills) */}
-          <div className="grid grid-cols-12 items-center gap-2 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2 text-[length:var(--text-live-micro)] font-extrabold text-slate-500 sm:px-4">
+          <div className="grid shrink-0 grid-cols-12 items-center gap-2 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2 text-[length:var(--text-live-micro)] font-extrabold text-slate-500 sm:px-4">
             <span className="col-span-4">{copy.colClub}</span>
             <span className="col-span-2 text-center">{copy.colCsYourDef}</span>
             <span className="col-span-2 text-center">{copy.colCsRivalDef}</span>
             <span className="col-span-4 text-end">{copy.colClubNet}</span>
           </div>
 
-          <div className="divide-y divide-slate-100/90">
-            {visibleCsClubs.map((club) => {
-              const isPositiveStake = club.csRankSwing > 0;
-              const compactRank = formatCompactRankSymbol(club.csRankSwing);
-              const isKept =
-                club.csStatus === "locked" || club.csStatus === "live_intact";
-              const isWiped = club.csStatus === "wiped";
-              const isUpcoming = club.csStatus === "upcoming";
-              const rivalDefAvg = (club.nearCsEoPercent / 100).toFixed(1);
+          <div
+            className={cn(
+              desktopFillHeight && "lg:relative lg:min-h-0 lg:flex-1"
+            )}
+          >
+            <div
+              className={cn(
+                "divide-y divide-slate-100/90",
+                desktopFillHeight &&
+                  "live-thin-scroll lg:absolute lg:inset-0 lg:overflow-y-auto"
+              )}
+            >
+              {(desktopFillHeight ? allCsClubs : visibleCsClubs).map(
+                (club, idx) => {
+                  const hiddenOnMobileOnly =
+                    desktopFillHeight &&
+                    !showAllCs &&
+                    idx >= defaultVisibleCount;
+                  const isPositiveStake = club.csRankSwing > 0;
+                  const compactRank = formatCompactRankSymbol(club.csRankSwing);
+                  const isKept =
+                    club.csStatus === "locked" ||
+                    club.csStatus === "live_intact";
+                  const isWiped = club.csStatus === "wiped";
+                  const isUpcoming = club.csStatus === "upcoming";
+                  const rivalDefAvg = (club.nearCsEoPercent / 100).toFixed(1);
 
-              return (
-                <div
-                  key={`cs-${club.teamId}`}
-                  className={cn(
-                    "grid grid-cols-12 items-center gap-2 px-3.5 py-2.5 transition-colors hover:bg-slate-50/60 sm:px-4",
-                    isWiped && "bg-slate-50/35"
-                  )}
-                >
+                  return (
+                    <div
+                      key={`cs-${club.teamId}`}
+                      className={cn(
+                        "grid grid-cols-12 items-center gap-2 px-3.5 py-2.5 transition-colors hover:bg-slate-50/60 sm:px-4",
+                        isWiped && "bg-slate-50/35",
+                        hiddenOnMobileOnly && "hidden lg:grid"
+                      )}
+                    >
                   <div className="col-span-4 flex min-w-0 items-center gap-2.5">
                     <TeamBadge
                       code={club.teamCode}
@@ -416,10 +483,16 @@ export function LiveClubImpactCard({
                 </div>
               );
             })}
+            </div>
           </div>
 
           {allCsClubs.length > defaultVisibleCount ? (
-            <div className="border-t border-slate-100 p-3">
+            <div
+              className={cn(
+                "border-t border-slate-100 p-3",
+                desktopFillHeight && "lg:hidden"
+              )}
+            >
               <button
                 type="button"
                 onClick={() => setShowAllCs((v) => !v)}

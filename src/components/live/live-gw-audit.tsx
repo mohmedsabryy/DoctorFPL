@@ -224,7 +224,7 @@ function TransferDuelRow({
       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[length:var(--text-live-micro)]">
         <span
           className={cn(
-            "font-bold tabular-nums",
+            "inline-flex items-center gap-1 font-bold tabular-nums",
             budgetDeltaTenths > 0
               ? "text-pitch-strong"
               : budgetDeltaTenths < 0
@@ -233,13 +233,38 @@ function TransferDuelRow({
           )}
         >
           {budgetDeltaTenths > 0
-            ? format(copy.transferBudgetSaved, {
-                amount: formatPriceMillions(budgetDeltaTenths),
-              })
+            ? (() => {
+                const parts = copy.transferBudgetSaved.split("{amount}");
+                return (
+                  <>
+                    {parts[0]}
+                    <span dir="ltr" className="inline-block">
+                      {formatPriceMillions(budgetDeltaTenths)}
+                    </span>
+                    {parts[1] ?? ""}
+                  </>
+                );
+              })()
             : budgetDeltaTenths < 0
-              ? format(copy.transferBudgetSpent, {
-                  amount: formatPriceMillions(Math.abs(budgetDeltaTenths)),
-                })
+              ? (() => {
+                  const hasPlusPrefix =
+                    copy.transferBudgetSpent.includes("+{amount}");
+                  const parts = copy.transferBudgetSpent.split(
+                    hasPlusPrefix ? "+{amount}" : "{amount}"
+                  );
+                  const amountText = formatPriceMillions(
+                    Math.abs(budgetDeltaTenths)
+                  );
+                  return (
+                    <>
+                      {parts[0]}
+                      <span dir="ltr" className="inline-block">
+                        {hasPlusPrefix ? `+${amountText}` : amountText}
+                      </span>
+                      {parts[1] ?? ""}
+                    </>
+                  );
+                })()
               : copy.transferBudgetSame}
         </span>
 
@@ -421,7 +446,7 @@ export function LiveGwAudit({
                   {copy.popularTransfersEmpty}
                 </p>
               ) : (
-                <div className="space-y-2.5">
+                <div className="live-thin-scroll space-y-2.5 lg:max-h-[var(--live-popular-moves-max-h)] lg:overflow-y-auto lg:pe-1">
                   {popularTransfers.slice(0, 6).map((item) => (
                     <TransferDuelRow
                       key={`${item.playerOut.id}-${item.playerIn.id}`}

@@ -2530,7 +2530,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.matchUpcomingNoneOwned` | No starters | بدون لاعبين |
 | `live.matchScoreYours` | Yours | نقاطك |
 | `live.matchScoreRivals` | Rivals | المنافسون |
-| `live.matchScoreNet` | {val} net | {val} صافي |
+| `live.matchScoreNet` | {val} net | صافي {val} |
 | `live.matchOwnedHeading` | Your Players | لاعبوك |
 | `live.matchBenchTag` | Bench | دكة |
 | `live.matchRivalsHeading` | Rival Threats | لاعبون أضرّوك |

@@ -2942,7 +2942,7 @@ export const ar: Dictionary = {
     matchUpcomingNoneOwned: "بدون لاعبين",
     matchScoreYours: "نقاطك",
     matchScoreRivals: "المنافسون",
-    matchScoreNet: "{val} صافي",
+    matchScoreNet: "صافي {val}",
     matchOwnedHeading: "لاعبوك",
     matchBenchTag: "دكة",
     matchRivalsHeading: "لاعبون أضرّوك",

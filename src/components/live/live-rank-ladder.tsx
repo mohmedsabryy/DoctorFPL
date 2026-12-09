@@ -46,18 +46,17 @@ export function LiveRankLadderCard({
     ];
 
     if (compact) {
-      const start = Math.max(0, viewerPos - 3);
-      const end = Math.min(fullList.length, viewerPos + 2);
-      const sliced = fullList.slice(start, end);
-      if (sliced.length < 5 && fullList.length >= 5) {
-        if (start === 0)
-          return { visibleEntries: fullList.slice(0, 5), canExpand: false };
-        return {
-          visibleEntries: fullList.slice(fullList.length - 5),
-          canExpand: false,
-        };
+      if (expanded || fullList.length <= 6) {
+        return { visibleEntries: fullList, canExpand: fullList.length > 6 };
       }
-      return { visibleEntries: sliced, canExpand: false };
+      const start = Math.max(0, viewerPos - 3);
+      const end = Math.min(fullList.length, viewerPos + 3);
+      let sliced = fullList.slice(start, end);
+      if (sliced.length < 6 && fullList.length >= 6) {
+        if (start === 0) sliced = fullList.slice(0, 6);
+        else sliced = fullList.slice(fullList.length - 6);
+      }
+      return { visibleEntries: sliced, canExpand: fullList.length > 6 };
     }
 
     if (expanded || fullList.length <= 7) {
@@ -79,7 +78,7 @@ export function LiveRankLadderCard({
   /* Desktop Hero Right Rail Compact View (circle-free clean broadcast list) */
   if (compact) {
     return (
-      <section className="live-kpi-card-rank flex h-full flex-col justify-between p-4">
+      <section className="live-kpi-card-rank flex h-full w-full flex-col justify-between p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span
@@ -98,7 +97,13 @@ export function LiveRankLadderCard({
           </span>
         </div>
 
-        <div className="space-y-1.5">
+        <div
+          className={cn(
+            "flex-1 space-y-1.5",
+            expanded &&
+              "live-thin-scroll-dark max-h-[var(--live-hero-ladder-scroll-h)] overflow-y-auto pe-1"
+          )}
+        >
           {visibleEntries.map((entry, idx) => {
             if (entry.kind === "viewer") {
               return (
@@ -183,6 +188,28 @@ export function LiveRankLadderCard({
             );
           })}
         </div>
+
+        {canExpand ? (
+          <div className="mt-2.5 border-t border-white/10 pt-2.5">
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/8 py-1.5 text-[length:var(--text-live-micro)] font-extrabold text-white/90 transition-colors hover:bg-white/14"
+            >
+              {expanded ? (
+                <>
+                  {copy.ladderShowCompact}
+                  <ChevronUp className="size-3.5" aria-hidden="true" />
+                </>
+              ) : (
+                <>
+                  {format(copy.ladderShowAll, { count: milestones.length })}
+                  <ChevronDown className="size-3.5" aria-hidden="true" />
+                </>
+              )}
+            </button>
+          </div>
+        ) : null}
       </section>
     );
   }

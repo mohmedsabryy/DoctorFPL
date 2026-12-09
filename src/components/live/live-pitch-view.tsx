@@ -49,14 +49,21 @@ export type WhatIfPitchOverride = {
 
 const exactRankFmt = new Intl.NumberFormat("en-US");
 
-function StadiumGoalGraphic() {
+function StadiumGoalGraphic({
+  compactDesktop = false,
+}: {
+  compactDesktop?: boolean;
+}) {
   const netPatternId = useId();
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 120 38"
       fill="none"
-      className="h-7 w-full drop-shadow-sm sm:h-9"
+      className={cn(
+        "h-7 w-full drop-shadow-sm sm:h-9",
+        compactDesktop && "lg:h-6.5"
+      )}
     >
       <defs>
         <pattern
@@ -180,17 +187,36 @@ function PerspectivePitchSvg() {
   );
 }
 
-function LedAdWing({ brand, side }: { brand: string; side: "start" | "end" }) {
+function LedAdWing({
+  brand,
+  side,
+  compactDesktop = false,
+}: {
+  brand: string;
+  side: "start" | "end";
+  compactDesktop?: boolean;
+}) {
   return (
     <div
       className={cn(
         "bg-doctorfpl-adboard flex h-7 min-w-0 flex-1 items-center justify-center border border-white/35 px-1.5 sm:h-8 sm:px-2",
+        compactDesktop && "lg:h-6 lg:px-1.5",
         side === "start" ? "rounded-ss-md" : "rounded-se-md"
       )}
     >
       <span dir="ltr" className="inline-flex items-center gap-1 sm:gap-1.5">
-        <DoctorFplLogoMark className="size-3.5 shrink-0 sm:size-4" />
-        <span className="font-lang-wordmark text-chip-gw font-extrabold whitespace-nowrap text-navy sm:text-sm">
+        <DoctorFplLogoMark
+          className={cn(
+            "size-3.5 shrink-0 sm:size-4",
+            compactDesktop && "lg:size-3"
+          )}
+        />
+        <span
+          className={cn(
+            "font-lang-wordmark text-chip-gw font-extrabold whitespace-nowrap text-navy sm:text-sm",
+            compactDesktop && "lg:text-chip-gw"
+          )}
+        >
           {brand}
         </span>
       </span>
@@ -260,6 +286,7 @@ function PlannerStyleLiveCard({
   rivalHighlight,
   simOverride,
   threatMode = false,
+  compactDesktop = false,
   threatEoPercent,
   threatRanksLost,
   activeEoPercent,
@@ -272,6 +299,7 @@ function PlannerStyleLiveCard({
   rivalHighlight?: RivalPitchHighlight;
   simOverride?: WhatIfPitchOverride;
   threatMode?: boolean;
+  compactDesktop?: boolean;
   threatEoPercent?: number;
   threatRanksLost?: number;
   activeEoPercent?: number;
@@ -289,8 +317,13 @@ function PlannerStyleLiveCard({
     "en"
   );
 
-  const nameTextClass =
-    sizeTier === "normal"
+  const nameTextClass = compactDesktop
+    ? sizeTier === "normal"
+      ? "text-[length:var(--text-planner-name)] sm:text-xs lg:text-[length:var(--text-planner-name)]"
+      : sizeTier === "medium"
+        ? "text-[length:var(--text-planner-name-md)] tracking-tight sm:text-chip-name lg:text-[length:var(--text-planner-name-md)]"
+        : "text-[length:var(--text-planner-name-sm)] tracking-tight sm:text-chip-gw lg:text-[length:var(--text-planner-name-sm)]"
+    : sizeTier === "normal"
       ? "text-[length:var(--text-planner-name)] sm:text-xs"
       : sizeTier === "medium"
         ? "text-[length:var(--text-planner-name-md)] tracking-tight sm:text-chip-name"
@@ -337,7 +370,10 @@ function PlannerStyleLiveCard({
       <button
         type="button"
         onClick={() => onSelect(slot)}
-        className="group flex w-full cursor-pointer justify-center rounded-lg transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none motion-reduce:hover:translate-y-0 sm:w-[var(--planner-card-sm-w)]"
+        className={cn(
+          "group flex w-full cursor-pointer justify-center rounded-lg transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none motion-reduce:hover:translate-y-0 sm:w-[var(--planner-card-sm-w)]",
+          compactDesktop && "lg:w-[var(--live-threat-card-lg-w)]"
+        )}
       >
         <div
           className={cn(
@@ -409,7 +445,12 @@ function PlannerStyleLiveCard({
           </div>
 
           {/* Exact Team Planner Portrait + Club Crest */}
-          <div className="relative h-[var(--planner-photo-mobile-h)] w-full overflow-hidden pt-0.5 sm:h-[var(--planner-photo-sm-h)] sm:pt-1">
+          <div
+            className={cn(
+              "relative h-[var(--planner-photo-mobile-h)] w-full overflow-hidden pt-0.5 sm:h-[var(--planner-photo-sm-h)] sm:pt-1",
+              compactDesktop && "lg:h-[var(--live-threat-photo-lg-h)] lg:pt-0.5"
+            )}
+          >
             {slot.player ? (
               <>
                 <PlayerImage
@@ -421,7 +462,10 @@ function PlannerStyleLiveCard({
                 <TeamBadge
                   code={slot.player.teamCode}
                   shortName={slot.player.teamShort}
-                  className="absolute end-0.5 bottom-0.5 z-10 size-3.5 rounded-full bg-white/95 p-0.5 shadow-xs sm:end-1 sm:bottom-1 sm:size-4"
+                  className={cn(
+                    "absolute end-0.5 bottom-0.5 z-10 size-3.5 rounded-full bg-white/95 p-0.5 shadow-xs sm:end-1 sm:bottom-1 sm:size-4",
+                    compactDesktop && "lg:end-0.5 lg:bottom-0.5 lg:size-3.5"
+                  )}
                 />
               </>
             ) : null}
@@ -433,6 +477,7 @@ function PlannerStyleLiveCard({
               dir="ltr"
               className={cn(
                 "flex h-[var(--planner-name-mobile-h)] items-center justify-center overflow-hidden bg-white px-0.5 text-center font-sans leading-none font-extrabold text-navy sm:h-[var(--planner-name-sm-h)]",
+                compactDesktop && "lg:h-[var(--live-threat-name-lg-h)]",
                 nameTextClass
               )}
             >
@@ -446,7 +491,9 @@ function PlannerStyleLiveCard({
                   Boolean(rivalHighlight) ||
                   threatMode ||
                   isSimMode
-                  ? "h-[var(--live-pitch-data-mobile-h)] sm:h-[var(--live-pitch-data-sm-h)]"
+                  ? compactDesktop
+                    ? "h-[var(--live-pitch-data-mobile-h)] sm:h-[var(--live-pitch-data-sm-h)] lg:h-[var(--live-threat-data-lg-h)]"
+                    : "h-[var(--live-pitch-data-mobile-h)] sm:h-[var(--live-pitch-data-sm-h)]"
                   : "h-[var(--planner-data-mobile-h)] sm:h-[var(--planner-data-sm-h)]"
               )}
             >
@@ -713,6 +760,12 @@ export function LivePitchView({
   liveTotalPoints,
   spotlightsNear,
   spotlightsTop10k,
+  eoTierProp,
+  onEoTierChange,
+  hideSpotlights = false,
+  stretchDesktop = false,
+  desktopCardFrame = false,
+  compactDesktop = false,
   rivalHighlightByElement,
   simOverrideByElement,
   onCardClick,
@@ -728,6 +781,12 @@ export function LivePitchView({
   liveTotalPoints?: number;
   spotlightsNear?: SpotlightTripletData;
   spotlightsTop10k?: SpotlightTripletData;
+  eoTierProp?: "near" | "top10k";
+  onEoTierChange?: (next: "near" | "top10k") => void;
+  hideSpotlights?: boolean;
+  stretchDesktop?: boolean;
+  desktopCardFrame?: boolean;
+  compactDesktop?: boolean;
   rivalHighlightByElement?: Record<number, RivalPitchHighlight>;
   simOverrideByElement?: Record<number, WhatIfPitchOverride>;
   onCardClick?: (slot: LiveSquadSlot) => void;
@@ -741,7 +800,14 @@ export function LivePitchView({
   const pitchCopy = dictionary.home.pitch;
   const plannerPitchCopy = dictionary.planner.pitch;
 
-  const [eoTier, setEoTier] = useState<"near" | "top10k">("near");
+  const [internalEoTier, setInternalEoTier] = useState<"near" | "top10k">(
+    "near"
+  );
+  const eoTier = eoTierProp ?? internalEoTier;
+  const handleSetEoTier = (next: "near" | "top10k") => {
+    setInternalEoTier(next);
+    onEoTierChange?.(next);
+  };
   const [selectedSlot, setSelectedSlot] = useState<LiveSquadSlot | null>(null);
 
   const starterRowsByPos = useMemo(() => {
@@ -819,10 +885,24 @@ export function LivePitchView({
       : (spotlightsTop10k ?? spotlightsNear);
 
   return (
-    <div className="space-y-3">
+    <div
+      className={cn(
+        "space-y-3",
+        stretchDesktop && "lg:flex lg:h-full lg:flex-col lg:space-y-0",
+        stretchDesktop && !desktopCardFrame && "lg:gap-3",
+        desktopCardFrame &&
+          "lg:overflow-hidden lg:rounded-2xl lg:border lg:border-slate-200/90 lg:bg-white lg:shadow-xs"
+      )}
+    >
       {/* Sleek Single-Row Effective Ownership Tier Switcher (My Rank | Top 10k) */}
       {!compactHeader && !threatMode && !rivalHighlightByElement ? (
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-3 py-1.5 shadow-2xs">
+        <div
+          className={cn(
+            "flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-3 py-1.5 shadow-2xs",
+            desktopCardFrame &&
+              "lg:min-h-[var(--live-dual-pitch-head-h)] lg:rounded-none lg:border-0 lg:border-b lg:border-slate-100 lg:px-4 lg:py-3 lg:shadow-none"
+          )}
+        >
           <span className="inline-flex min-w-0 items-center gap-1.5 text-[length:var(--text-live-sub)] font-extrabold text-navy sm:text-xs">
             <Users
               aria-hidden="true"
@@ -834,7 +914,7 @@ export function LivePitchView({
           <div className="inline-flex shrink-0 items-center rounded-xl bg-slate-100 p-0.5">
             <button
               type="button"
-              onClick={() => setEoTier("near")}
+              onClick={() => handleSetEoTier("near")}
               className={cn(
                 "h-7 cursor-pointer rounded-lg px-2.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors sm:text-[length:var(--text-live-sub)]",
                 eoTier === "near"
@@ -846,7 +926,7 @@ export function LivePitchView({
             </button>
             <button
               type="button"
-              onClick={() => setEoTier("top10k")}
+              onClick={() => handleSetEoTier("top10k")}
               className={cn(
                 "h-7 cursor-pointer rounded-lg px-2.5 text-[length:var(--text-live-micro)] font-extrabold transition-colors sm:text-[length:var(--text-live-sub)]",
                 eoTier === "top10k"
@@ -862,7 +942,12 @@ export function LivePitchView({
 
       {/* Auto-Sub / Vice Handover Banner */}
       {squad.appliedAutoSubs.length > 0 || activeViceSlot?.player ? (
-        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-pitch-strong/25 bg-pitch-soft px-3 py-1.5 text-micro font-semibold text-pitch-strong">
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-1.5 rounded-xl border border-pitch-strong/25 bg-pitch-soft px-3 py-1.5 text-micro font-semibold text-pitch-strong",
+            desktopCardFrame && "lg:mx-3 lg:mt-2.5"
+          )}
+        >
           {squad.appliedAutoSubs.map((sub, idx) => {
             const inPlayer =
               slotMap.get(sub.elementIn)?.player?.webName ?? `#${sub.elementIn}`;
@@ -893,28 +978,64 @@ export function LivePitchView({
       ) : null}
 
       {/* Exact Team Planner 3D Stadium Stage + Overlapping Frosted Bench */}
-      <div className="bg-pitch-card overflow-hidden rounded-2xl border border-navy/15 pt-2 pb-1 shadow-md sm:pt-3">
+      <div
+        className={cn(
+          desktopCardFrame && "lg:flex lg:flex-1 lg:flex-col lg:p-3"
+        )}
+      >
+        <div
+          className={cn(
+            "bg-pitch-card overflow-hidden rounded-2xl border border-navy/15 pt-2 pb-1 shadow-md sm:pt-3",
+            stretchDesktop && "lg:flex lg:flex-1 lg:flex-col lg:justify-between"
+          )}
+        >
         {/* Goal + DoctorFPL LED Ad Wings */}
         <div className="relative z-10 mx-auto flex w-[var(--planner-top-span)] items-end">
-          <LedAdWing brand={plannerPitchCopy.adBannerBrand} side="start" />
-          <div className="w-[var(--planner-goal-mobile-w)] shrink-0 sm:w-[var(--pitch-goal-w)]">
-            <StadiumGoalGraphic />
+          <LedAdWing
+            brand={plannerPitchCopy.adBannerBrand}
+            side="start"
+            compactDesktop={compactDesktop}
+          />
+          <div
+            className={cn(
+              "w-[var(--planner-goal-mobile-w)] shrink-0 sm:w-[var(--pitch-goal-w)]",
+              compactDesktop && "lg:w-[var(--live-threat-goal-lg-w)]"
+            )}
+          >
+            <StadiumGoalGraphic compactDesktop={compactDesktop} />
           </div>
-          <LedAdWing brand={plannerPitchCopy.adBannerBrand} side="end" />
+          <LedAdWing
+            brand={plannerPitchCopy.adBannerBrand}
+            side="end"
+            compactDesktop={compactDesktop}
+          />
         </div>
 
         {/* 3D Trapezoid Turf + 4 Positional Rows */}
-        <div className="relative z-10 px-1 pt-1.5 pb-7 sm:px-3 sm:pt-2.5 sm:pb-10">
+        <div
+          className={cn(
+            "relative z-10 px-1 pt-1.5 pb-7 sm:px-3 sm:pt-2.5 sm:pb-10",
+            compactDesktop && "lg:px-1.5 lg:pt-1.5 lg:pb-7"
+          )}
+        >
           <PerspectivePitchSvg />
 
-          <div className="relative z-10 flex flex-col gap-1.5 sm:gap-2.5">
+          <div
+            className={cn(
+              "relative z-10 flex flex-col gap-1.5 sm:gap-2.5",
+              compactDesktop && "lg:gap-1.5"
+            )}
+          >
             {([1, 2, 3, 4] as const).map((posId) => {
               const rowSlots = starterRowsByPos[posId];
               if (rowSlots.length === 0) return null;
               return (
                 <div
                   key={posId}
-                  className="relative z-10 flex w-full items-start justify-center gap-1 px-0.5 sm:gap-2.5 sm:px-2"
+                  className={cn(
+                    "relative z-10 flex w-full items-start justify-center gap-1 px-0.5 sm:gap-2.5 sm:px-2",
+                    compactDesktop && "lg:gap-1.5 lg:px-1"
+                  )}
                 >
                   {rowSlots.map((slot) => (
                     <PlannerStyleLiveCard
@@ -923,6 +1044,7 @@ export function LivePitchView({
                       rivalHighlight={rivalHighlightByElement?.[slot.element]}
                       simOverride={simOverrideByElement?.[slot.element]}
                       threatMode={threatMode}
+                      compactDesktop={compactDesktop}
                       threatEoPercent={playerEoMap?.[slot.element]?.nearEo}
                       threatRanksLost={threatRanksLostByElement?.[slot.element]}
                       activeEoPercent={eoByElement[slot.element]}
@@ -941,10 +1063,16 @@ export function LivePitchView({
         <div
           className={cn(
             "bg-pitch-bench-tray relative z-10 mx-1.5 -mt-5 mb-2 rounded-2xl px-1.5 py-2 text-white sm:mx-5 sm:-mt-6 sm:mb-2.5 sm:px-4 sm:py-2.5",
+            compactDesktop && "lg:mx-2.5 lg:-mt-5 lg:mb-2 lg:px-2 lg:py-2",
             squad.activeChip === "bboost" && "planner-bench-boost-tray"
           )}
         >
-          <div className="grid grid-cols-4 items-start gap-1 sm:flex sm:justify-center sm:gap-3.5">
+          <div
+            className={cn(
+              "grid grid-cols-4 items-start gap-1 sm:flex sm:justify-center sm:gap-3.5",
+              compactDesktop && "lg:gap-2"
+            )}
+          >
             {squad.benchSlots.map((slot, index) => {
               const slotLabel = threatMode
                 ? positionShortLabel(slot.positionId, pitchCopy)
@@ -960,7 +1088,12 @@ export function LivePitchView({
                   key={slot.element}
                   className="relative flex min-w-0 flex-col items-center gap-0.5"
                 >
-                  <span className="font-heading text-chip-gw font-extrabold tracking-wide text-white/90 sm:text-xs">
+                  <span
+                    className={cn(
+                      "font-heading text-chip-gw font-extrabold tracking-wide text-white/90 sm:text-xs",
+                      compactDesktop && "lg:text-chip-gw"
+                    )}
+                  >
                     {slotLabel}
                   </span>
                   <PlannerStyleLiveCard
@@ -968,6 +1101,7 @@ export function LivePitchView({
                     rivalHighlight={rivalHighlightByElement?.[slot.element]}
                     simOverride={simOverrideByElement?.[slot.element]}
                     threatMode={threatMode}
+                    compactDesktop={compactDesktop}
                     threatEoPercent={playerEoMap?.[slot.element]?.nearEo}
                     threatRanksLost={threatRanksLostByElement?.[slot.element]}
                     activeEoPercent={eoByElement[slot.element]}
@@ -982,9 +1116,11 @@ export function LivePitchView({
           </div>
         </div>
       </div>
+      </div>
 
       {/* 3-Card Spotlight Trio (Gameweek Hero · Gameweek Letdown · Rank Crusher) */}
-      {!threatMode &&
+      {!hideSpotlights &&
+      !threatMode &&
       !rivalHighlightByElement &&
       !simOverrideByElement &&
       activeTriplet ? (

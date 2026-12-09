@@ -553,7 +553,7 @@ export function LiveLeaguesPanel({
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
-      <div className="space-y-3.5 lg:col-span-7">
+      <div className="space-y-3.5 lg:col-span-6">
         {/* Compact Broadcast League Selector & Instant Avg Strip */}
         <section className="rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-xs">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1323,105 +1323,113 @@ export function LiveLeaguesPanel({
                   ) : null}
                 </div>
 
-                {/* B. League Captains Breakdown */}
-                {payload.insights.topCaptains.length > 0 ? (
-                  <div className="px-4 py-3">
-                    <p className="mb-2.5 text-[length:var(--text-live-micro)] font-extrabold text-slate-500">
-                      {copy.leaguePulseCaptainsTitle}
-                    </p>
-                    <div className="space-y-2">
-                      {payload.insights.topCaptains.map((cap) => (
-                        <div key={cap.player.id} className="space-y-1">
-                          <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
-                            <div className="flex min-w-0 items-center gap-1.5">
-                              <TeamBadge
-                                code={cap.player.teamCode}
-                                shortName={cap.player.teamShort}
-                                className="size-4 shrink-0"
-                              />
-                              <span
-                                dir="ltr"
-                                className="truncate font-extrabold text-navy"
-                              >
-                                {cap.player.webName}
-                              </span>
-                              {cap.isYourCaptain ? (
-                                <span className="rounded bg-navy px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-pitch">
-                                  {copy.capPulseYourBadge}
+                {/* B + C: League Captains & Active Chips (Stacked mobile, Balanced 2-col desktop) */}
+                <div className="grid grid-cols-1 divide-y divide-slate-100 lg:grid-cols-12 lg:divide-y-0">
+                  {payload.insights.topCaptains.length > 0 ? (
+                    <div className="px-4 py-3 lg:col-span-7 lg:border-e lg:border-slate-100">
+                      <p className="mb-2.5 text-[length:var(--text-live-micro)] font-extrabold text-slate-500">
+                        {copy.leaguePulseCaptainsTitle}
+                      </p>
+                      <div className="space-y-2">
+                        {payload.insights.topCaptains.map((cap) => (
+                          <div key={cap.player.id} className="space-y-1">
+                            <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <TeamBadge
+                                  code={cap.player.teamCode}
+                                  shortName={cap.player.teamShort}
+                                  className="size-4 shrink-0"
+                                />
+                                <span
+                                  dir="ltr"
+                                  className="truncate font-extrabold text-navy"
+                                >
+                                  {cap.player.webName}
                                 </span>
-                              ) : null}
+                                {cap.isYourCaptain ? (
+                                  <span className="rounded bg-navy px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-pitch">
+                                    {copy.capPulseYourBadge}
+                                  </span>
+                                ) : null}
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-2">
+                                <span className="text-[length:var(--text-live-micro)] font-bold text-slate-500">
+                                  {formatPointsText(cap.doubledPoints, copy)}
+                                </span>
+                                <span
+                                  dir="ltr"
+                                  className="font-heading text-xs font-black text-navy"
+                                >
+                                  {cap.percent}%
+                                </span>
+                              </div>
                             </div>
 
-                            <div className="flex shrink-0 items-center gap-2">
-                              <span className="text-[length:var(--text-live-micro)] font-bold text-slate-500">
-                                {formatPointsText(cap.doubledPoints, copy)}
-                              </span>
-                              <span
-                                dir="ltr"
-                                className="font-heading text-xs font-black text-navy"
-                              >
-                                {cap.percent}%
-                              </span>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                              <div
+                                className={cn(
+                                  "h-full rounded-full transition-all",
+                                  cap.isYourCaptain
+                                    ? "bg-pitch-strong"
+                                    : "bg-navy/75"
+                                )}
+                                style={{
+                                  width: `${Math.max(4, Math.min(100, cap.percent))}%`,
+                                }}
+                              />
                             </div>
                           </div>
-
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                            <div
-                              className={cn(
-                                "h-full rounded-full transition-all",
-                                cap.isYourCaptain
-                                  ? "bg-pitch-strong"
-                                  : "bg-navy/75"
-                              )}
-                              style={{
-                                width: `${Math.max(4, Math.min(100, cap.percent))}%`,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ) : null}
+                  ) : null}
 
-                {/* C. Active Chips Played This GW (With Exact Manager Names!) */}
-                <div className="px-4 py-3">
-                  <p className="mb-2 text-[length:var(--text-live-micro)] font-extrabold text-slate-500">
-                    {copy.leagueChipsTitle}
-                  </p>
-                  {payload.insights.activeChipUsers.length === 0 ? (
-                    <p className="text-xs text-slate-400">
-                      {copy.leaguePulseNoChips}
+                  <div
+                    className={cn(
+                      "px-4 py-3",
+                      payload.insights.topCaptains.length > 0
+                        ? "lg:col-span-5"
+                        : "lg:col-span-12"
+                    )}
+                  >
+                    <p className="mb-2 text-[length:var(--text-live-micro)] font-extrabold text-slate-500">
+                      {copy.leagueChipsTitle}
                     </p>
-                  ) : (
-                    <div className="flex flex-wrap gap-1.5">
-                      {payload.insights.activeChipUsers.map((u) => (
-                        <button
-                          key={`${u.entry}-${u.chip}`}
-                          type="button"
-                          disabled={u.isViewer}
-                          onClick={() => {
-                            if (!u.isViewer) handleSelectRivalById(u.entry);
-                          }}
-                          className={cn(
-                            "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[length:var(--text-live-micro)] tabular-nums",
-                            !u.isViewer &&
-                              "cursor-pointer transition-colors hover:border-navy/35 hover:bg-white"
-                          )}
-                        >
-                          <span className="rounded-md bg-sky-soft px-1.5 py-0.5 font-extrabold text-sky-strong">
-                            {formatChipName(u.chip, copy) ?? u.chip}
-                          </span>
-                          <span dir="auto" className="font-bold text-navy">
-                            {u.teamName}
-                          </span>
-                          <span className="font-extrabold text-slate-500">
-                            ({formatPointsText(u.gwPoints, copy)})
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                    {payload.insights.activeChipUsers.length === 0 ? (
+                      <p className="text-xs text-slate-400">
+                        {copy.leaguePulseNoChips}
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {payload.insights.activeChipUsers.map((u) => (
+                          <button
+                            key={`${u.entry}-${u.chip}`}
+                            type="button"
+                            disabled={u.isViewer}
+                            onClick={() => {
+                              if (!u.isViewer) handleSelectRivalById(u.entry);
+                            }}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[length:var(--text-live-micro)] tabular-nums",
+                              !u.isViewer &&
+                                "cursor-pointer transition-colors hover:border-navy/35 hover:bg-white"
+                            )}
+                          >
+                            <span className="rounded-md bg-sky-soft px-1.5 py-0.5 font-extrabold text-sky-strong">
+                              {formatChipName(u.chip, copy) ?? u.chip}
+                            </span>
+                            <span dir="auto" className="font-bold text-navy">
+                              {u.teamName}
+                            </span>
+                            <span className="font-extrabold text-slate-500">
+                              ({formatPointsText(u.gwPoints, copy)})
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             ) : (
@@ -1611,9 +1619,9 @@ export function LiveLeaguesPanel({
         ) : null}
       </div>
 
-      {/* Desktop Docked 3-Room Rival Duel Rail */}
-      <aside className="hidden lg:sticky lg:top-28 lg:col-span-5 lg:block">
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+      {/* Desktop Docked 2-Tab Rival Duel Rail (Zero Sticky Clipping + Smooth Scroll) */}
+      <aside className="hidden lg:sticky lg:top-[var(--live-sticky-rail-top)] lg:col-span-6 lg:block">
+        <div className="live-thin-scroll rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs lg:max-h-[var(--live-sticky-rail-max-h)] lg:overflow-y-auto">
           <RivalDuelPanel
             active={selectedRival !== null}
             docked
