@@ -46,6 +46,12 @@ export function NavLinks({
     { key: "fixtures", path: "/fixtures", label: copy.fixtures, exact: false },
     { key: "players", path: "/players", label: copy.players, exact: false },
     { key: "fdr", path: "/fdr", label: copy.fdr, exact: false },
+    {
+      key: "price-changes",
+      path: "/price-changes",
+      label: copy.priceChanges,
+      exact: false,
+    },
   ];
 
   return (

@@ -66,6 +66,7 @@ export function MobileBottomNav({
   const fixturesHref = localePath(locale, "/fixtures");
   const playersHref = localePath(locale, "/players");
   const fdrHref = localePath(locale, "/fdr");
+  const priceChangesHref = localePath(locale, "/price-changes");
   const profileHref = localePath(locale, "/profile");
 
   const isSheetRouteActive =
@@ -77,6 +78,8 @@ export function MobileBottomNav({
     pathname.startsWith(`${playersHref}/`) ||
     pathname === fdrHref ||
     pathname.startsWith(`${fdrHref}/`) ||
+    pathname === priceChangesHref ||
+    pathname.startsWith(`${priceChangesHref}/`) ||
     pathname === profileHref ||
     pathname.startsWith(`${profileHref}/`);
 
@@ -138,6 +141,14 @@ export function MobileBottomNav({
       href: fdrHref,
       label: copy.fdrFull,
       active: pathname === fdrHref || pathname.startsWith(`${fdrHref}/`),
+    },
+    {
+      key: "price-changes",
+      href: priceChangesHref,
+      label: copy.priceChangesFull,
+      active:
+        pathname === priceChangesHref ||
+        pathname.startsWith(`${priceChangesHref}/`),
     },
     {
       key: "profile",

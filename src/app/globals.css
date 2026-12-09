@@ -135,6 +135,25 @@
   --dfpl-loader-ribbon-h: 0.1875rem;
   --dfpl-nav-progress-h: 0.1875rem;
 
+  /* Price Changes Hub & Live Chart Tokens */
+  --pc-bar-h: 0.5625rem;
+  --pc-bar-lg-h: 0.6875rem;
+  --pc-spark-w: 4.75rem;
+  --pc-spark-h: 1.75rem;
+  --pc-row-min-h: 4.5rem;
+  --pc-countdown-tile-w: 2.75rem;
+  --pc-card-photo-size: 3rem;
+  --pc-table-photo-size: 2.625rem;
+  --color-pc-rise-bg: #ECFBF5;
+  --color-pc-rise-border: #A7F3D0;
+  --color-pc-rise-ink: #047857;
+  --color-pc-fall-bg: #FEF1F4;
+  --color-pc-fall-border: #FECDD3;
+  --color-pc-fall-ink: #BE123C;
+  --color-pc-lock-bg: #EFF6FF;
+  --color-pc-lock-border: #BFDBFE;
+  --color-pc-lock-ink: #1D4ED8;
+
   /* 3D Global Reaction Palette (Authentic Facebook 3D Orbs & Dark Tray) */
   --color-react-like-top: #399DFF;
   --color-react-like-mid: #1877F2;
@@ -3060,4 +3079,240 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   .dfpl-ribbon-slide {
     animation: dfplReducedPulse 1.8s ease-in-out infinite;
   }
+  .pc-progress-shimmer::after,
+  .pc-chart-bar-rise,
+  .pc-chart-bar-fall,
+  .pc-gauge-arc,
+  .pc-card-enter {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ===========================================================================
+   PRICE CHANGES HUB (`/price-changes`) — Broadcast Momentum & Lively Charts
+   =========================================================================== */
+
+@keyframes pcShimmerSlide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes pcBarReveal {
+  0% {
+    transform: scaleX(0.08);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pcCardFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pc-card-enter {
+  animation: pcCardFadeUp 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.pc-countdown-tile {
+  min-width: var(--pc-countdown-tile-w);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-navy-surface) 84%, var(--color-white) 8%) 0%,
+    var(--color-navy-deep) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-white) 16%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-white) 18%, transparent),
+    0 6px 18px -6px color-mix(in srgb, var(--color-navy-deep) 65%, transparent);
+}
+
+.pc-progress-track {
+  position: relative;
+  height: var(--pc-bar-h);
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--color-slate-100);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--color-navy-deep) 8%, transparent);
+}
+
+.pc-progress-track-lg {
+  height: var(--pc-bar-lg-h);
+}
+
+.pc-progress-fill-rise {
+  position: relative;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    var(--color-pitch-strong) 0%,
+    var(--color-pitch-hover) 58%,
+    var(--color-pitch) 100%
+  );
+  transition: width 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pc-progress-fill-fall {
+  position: relative;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    var(--color-fdr-5) 0%,
+    var(--color-danger) 60%,
+    var(--color-fdr-4) 100%
+  );
+  transition: width 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pc-progress-fill-lock {
+  position: relative;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    var(--color-action) 0%,
+    var(--color-sky-bright) 100%
+  );
+  transition: width 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pc-progress-shimmer::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--color-white) 48%, transparent) 50%,
+    transparent 100%
+  );
+  animation: pcShimmerSlide 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.pc-chart-bar-rise {
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    var(--color-pitch-strong) 0%,
+    var(--color-pitch) 100%
+  );
+  animation: pcBarReveal 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+[dir="rtl"] .pc-chart-bar-rise {
+  transform-origin: right center;
+  background: linear-gradient(
+    270deg,
+    var(--color-pitch-strong) 0%,
+    var(--color-pitch) 100%
+  );
+}
+
+.pc-chart-bar-fall {
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    var(--color-fdr-5) 0%,
+    var(--color-fdr-4) 100%
+  );
+  animation: pcBarReveal 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+[dir="rtl"] .pc-chart-bar-fall {
+  transform-origin: right center;
+  background: linear-gradient(
+    270deg,
+    var(--color-fdr-5) 0%,
+    var(--color-fdr-4) 100%
+  );
+}
+
+.pc-gauge-arc {
+  transition: stroke-dashoffset 640ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pc-card-shell {
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease-out;
+}
+
+.pc-card-shell:hover {
+  border-color: color-mix(in srgb, var(--color-navy) 22%, var(--color-slate-200));
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--color-navy-deep) 24%, transparent);
+}
+
+.pc-row-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+
+.pc-card-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 192px;
+}
+
+.pc-pill-rise {
+  background: var(--color-pc-rise-bg);
+  border: 1px solid var(--color-pc-rise-border);
+  color: var(--color-pc-rise-ink);
+}
+
+.pc-pill-fall {
+  background: var(--color-pc-fall-bg);
+  border: 1px solid var(--color-pc-fall-border);
+  color: var(--color-pc-fall-ink);
+}
+
+.pc-pill-lock {
+  background: var(--color-pc-lock-bg);
+  border: 1px solid var(--color-pc-lock-border);
+  color: var(--color-pc-lock-ink);
+}
+
+.pc-pill-gold {
+  background: var(--color-gold-soft);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 65%, var(--color-white));
+  color: var(--color-gold-strong);
+}
+
+.pc-hero-stat {
+  background: color-mix(in srgb, var(--color-navy-deep) 52%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-white) 14%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-white) 10%, transparent);
+}
+
+.pc-accent-bar-rise {
+  border-top: 3px solid var(--color-pitch-hover);
+}
+
+.pc-accent-bar-fall {
+  border-top: 3px solid var(--color-fdr-4);
+}
+
+.pc-accent-bar-sky {
+  border-top: 3px solid var(--color-sky);
+}
+
+.pc-accent-bar-gold {
+  border-top: 3px solid var(--color-gold);
 }

@@ -4,6 +4,10 @@ import { CACHE_KEYS, tryAcquireLock } from "@/lib/fpl-cache";
 import { prisma } from "@/lib/prisma";
 import { fixtureRow, gameweekRow, playerRow } from "@/server/sync/mappers";
 import { syncMissingPlayerGameweekStats } from "@/server/sync/player-gw-stats";
+import {
+  recordDetectedPriceChanges,
+  type DetectedPriceChangeInput,
+} from "@/server/sync/price-changes";
 import { runInWaves } from "@/server/sync/waves";
 import { TAGS } from "./cache";
 
@@ -82,6 +86,21 @@ export async function triggerPlayersBackgroundSync(): Promise<void> {
       }
 
       const playerMap = new Map(dbPlayers.map((p) => [p.id, p]));
+      const activeEvent =
+        bootRes.data.events.find((e) => e.is_current) ??
+        bootRes.data.events.find((e) => e.is_next) ??
+        null;
+      const detectedPriceChanges: DetectedPriceChangeInput[] = [];
+      for (const el of bootRes.data.elements) {
+        const cur = playerMap.get(el.id);
+        if (cur && cur.nowCost > 0 && cur.nowCost !== el.now_cost) {
+          detectedPriceChanges.push({
+            playerId: el.id,
+            oldCost: cur.nowCost,
+            newCost: el.now_cost,
+          });
+        }
+      }
       const changedPlayers = bootRes.data.elements.filter((el) => {
         const cur = playerMap.get(el.id);
         if (!cur) return true;
@@ -108,6 +127,13 @@ export async function triggerPlayersBackgroundSync(): Promise<void> {
             select: { id: true },
           });
         });
+      }
+
+      if (detectedPriceChanges.length > 0) {
+        await recordDetectedPriceChanges(
+          detectedPriceChanges,
+          activeEvent?.id ?? null
+        );
       }
 
       await prisma.syncRun.create({

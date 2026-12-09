@@ -27,6 +27,7 @@
     "fixtures:check": "tsx scripts/fixtures-check.ts",
     "players:check": "tsx scripts/players-check.ts",
     "fdr:check": "tsx scripts/fdr-check.ts",
+    "price-changes:check": "tsx scripts/price-changes-check.ts",
     "planner:check": "tsx scripts/planner-check.ts",
     "content:check": "tsx scripts/content-check.ts",
     "admin:grant": "tsx scripts/admin-role.ts",

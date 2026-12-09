@@ -8,11 +8,23 @@
  * (src/server/sync/mappers.ts) so the conversion rule lives in one place.
  */
 
+export type FplPriceProjection = {
+  offset: number;
+  projected_percent: string | number;
+  likelihood: number;
+};
+
 export type FplBootstrap = {
   elements: FplElement[];
   teams: FplTeam[];
   element_types: FplElementType[];
   events: FplEvent[];
+  total_players?: number;
+  game_config?: {
+    settings?: {
+      price_change_deadlines?: string[];
+    };
+  };
 };
 
 export type FplElement = {
@@ -48,6 +60,15 @@ export type FplElement = {
   expected_goals: string;
   expected_assists: string;
   expected_goal_involvements: string;
+  transfers_in?: number;
+  transfers_out?: number;
+  transfers_in_event?: number;
+  transfers_out_event?: number;
+  price_change_percent?: string | number | null;
+  price_change_hourly_rate?: number | null;
+  price_change_projections?: FplPriceProjection[] | null;
+  price_change_locked_until?: string | null;
+  price_change_calibrating?: boolean | null;
 };
 
 export type FplTeam = {

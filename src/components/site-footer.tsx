@@ -132,6 +132,14 @@ export function SiteFooter({
                   {copy.fdrLink}
                 </Link>
               </li>
+              <li>
+                <Link
+                  href={localePath(locale, "/price-changes")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {nav.priceChangesFull}
+                </Link>
+              </li>
             </ul>
           </div>
 

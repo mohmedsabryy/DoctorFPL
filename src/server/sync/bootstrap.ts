@@ -4,6 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { invalidateLiveWindowScheduleCache } from "./live";
 import { gameweekRow, playerRow, positionRow, teamRow } from "./mappers";
 import { syncMissingPlayerGameweekStats } from "./player-gw-stats";
+import {
+  recordDetectedPriceChanges,
+  type DetectedPriceChangeInput,
+} from "./price-changes";
 import { fetchWithRetry } from "./retry";
 import type { SyncCounts } from "./runner";
 import { writeSnapshot } from "./snapshot";
@@ -89,6 +93,20 @@ export async function syncBootstrap(): Promise<SyncCounts> {
     },
   });
   const existingMap = new Map(existingPlayers.map((p) => [p.id, p]));
+  const activeEvent =
+    events.find((e) => e.is_current) ?? events.find((e) => e.is_next) ?? null;
+  const detectedPriceChanges: DetectedPriceChangeInput[] = [];
+
+  for (const el of elements) {
+    const cur = existingMap.get(el.id);
+    if (cur && cur.nowCost > 0 && cur.nowCost !== el.now_cost) {
+      detectedPriceChanges.push({
+        playerId: el.id,
+        oldCost: cur.nowCost,
+        newCost: el.now_cost,
+      });
+    }
+  }
 
   const playersToWrite = elements
     .map((el) => playerRow(el))
@@ -130,6 +148,11 @@ export async function syncBootstrap(): Promise<SyncCounts> {
     );
   }
 
+  const priceChangesRecorded = await recordDetectedPriceChanges(
+    detectedPriceChanges,
+    activeEvent?.id ?? null
+  );
+
   await writeSnapshot("bootstrap-static", result.data);
   await Promise.all([
     cacheSet(CACHE_KEYS.bootstrap(), result.data, CACHE_TTL_SECONDS.bootstrap),
@@ -143,6 +166,7 @@ export async function syncBootstrap(): Promise<SyncCounts> {
     gameweeks: events.length,
     players: elements.length,
     playersUpdated: playersToWrite.length,
+    priceChangesRecorded,
     gwStatRows,
   };
 }

@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{req}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{shared}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{val}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{ft}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{net}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{old}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{rate}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{shared}`, `{shown}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{val}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -71,6 +71,7 @@ numeral systems inside one table destroys column scanning.
 | `loading.fixtures` | Loading gameweek fixtures... | جارٍ تحميل مباريات الجولة... |
 | `loading.players` | Loading players & stats... | جارٍ تحميل اللاعبين والإحصائيات... |
 | `loading.fdr` | Loading fixture difficulty matrix... | جارٍ تحميل جدول صعوبة المباريات... |
+| `loading.priceChanges` | Loading live price changes... | جارٍ تحديث توقعات تغيّر الأسعار... |
 | `loading.news` | Loading Doctor Content... | جارٍ تحميل محتوى الدكتور... |
 | `loading.article` | Loading article... | جارٍ تحميل المقال... |
 | `loading.press` | Loading press conferences... | جارٍ تحميل المؤتمرات الصحفية... |
@@ -118,6 +119,8 @@ numeral systems inside one table destroys column scanning.
 | `nav.players` | Players | اللاعبون |
 | `nav.fdr` | FDR | FDR |
 | `nav.fdrFull` | Fixture Difficulty (FDR) | جدول الصعوبة FDR |
+| `nav.priceChanges` | Prices | الأسعار |
+| `nav.priceChangesFull` | Price Changes | تغيّرات الأسعار |
 | `nav.injuries` | Injuries | الإصابات |
 | `nav.admin` | Admin Studio | لوحة التحكم |
 | `nav.more` | Sections | الأقسام |
@@ -2798,6 +2801,224 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.statNetPointsEdge` | Net Points Impact | صافي تأثير النقاط |
 | `live.statRankPlacesImpact` | Live Rank Impact | التأثير على مركزك |
 
+### 3.20 priceChanges
+
+| Key | English | العربية |
+|---|---|---|
+| `priceChanges.metaTitle` | FPL Price Changes & Predictions | DoctorFPL | توقعات تغيّر أسعار اللاعبين | DoctorFPL |
+| `priceChanges.metaDescription` | Live FPL price change predictions, 3-night projections, hourly transfer speed, 50% selling price squad shield, Price-Out budget check, and DoctorFPL xPts verdicts. | توقعات تغيّر أسعار الفانتازي مباشرة، توقعات 3 ليالٍ، سرعة الانتقالات بالساعة، درع قيمة فريقك بقاعدة الـ50%، وحاسبة الميزانية مع تقييم DoctorFPL. |
+| `priceChanges.heroTitle` | Price Changes | تغيّرات الأسعار |
+| `priceChanges.nextWindowLabel` | Next price change in | التغيير القادم بعد |
+| `priceChanges.dailyAtLabel` | Daily at {time} | يومياً الساعة {time} |
+| `priceChanges.liveCadencePill` | Updates every 15m | تحديث كل 15 دقيقة |
+| `priceChanges.refreshAction` | Refresh | تحديث |
+| `priceChanges.refreshingAction` | Updating... | جارٍ التحديث... |
+| `priceChanges.saveImageAction` | Save Image | حفظ كصورة |
+| `priceChanges.budgetCheckCta` | Budget Check | حاسبة الميزانية |
+| `priceChanges.statRisersTonight` | Likely Risers Tonight | مرشحون للصعود الليلة |
+| `priceChanges.statFallersTonight` | Likely Fallers Tonight | مرشحون للهبوط الليلة |
+| `priceChanges.statLockedCount` | Price Locked | مقفول سعرهم |
+| `priceChanges.statMovedGw` | GW {gw} Changes | تغييرات الجولة {gw} |
+| `priceChanges.tabsAria` | Price changes sections | أقسام تغيّرات الأسعار |
+| `priceChanges.tabPredictions` | Predictions | التوقعات |
+| `priceChanges.tabMySquad` | My Squad | فريقي |
+| `priceChanges.tabHistory` | History | السجل |
+| `priceChanges.tabBudgetCheck` | Budget Check | حاسبة الميزانية |
+| `priceChanges.chartsTitle` | Live Market Pulse | نبض السوق الآن |
+| `priceChanges.chartMarketTempTitle` | Market Momentum | حركة السوق |
+| `priceChanges.chartTempBuyers` | Buying Surge | إقبال قوي على الشراء |
+| `priceChanges.chartTempSellers` | Heavy Selling | موجة بيع مرتفعة |
+| `priceChanges.chartTempBalanced` | Balanced Market | سوق متوازن |
+| `priceChanges.chartTempBuyingShare` | Buying | شراء |
+| `priceChanges.chartTempSellingShare` | Selling | بيع |
+| `priceChanges.chartVelocityTitle` | Fastest Movers Per Hour | الأسرع حركة في الساعة |
+| `priceChanges.chartVelocityRisers` | Top Risers / hr | أسرع صعود / ساعة |
+| `priceChanges.chartVelocityFallers` | Top Fallers / hr | أسرع هبوط / ساعة |
+| `priceChanges.chartSpotlightTitle` | Tonight's Watchlist Duel | الأقرب للتغيير الليلة |
+| `priceChanges.chartSpotlightRisers` | Closest to Rising | الأقرب للصعود |
+| `priceChanges.chartSpotlightFallers` | Closest to Falling | الأقرب للهبوط |
+| `priceChanges.chartNoSpotlightRisers` | No players close to rising right now | لا يوجد لاعب قريب من الصعود حالياً |
+| `priceChanges.chartNoSpotlightFallers` | No players close to falling right now | لا يوجد لاعب قريب من الهبوط حالياً |
+| `priceChanges.chartPerHourShort` | {rate}/hr | {rate}/ساعة |
+| `priceChanges.shieldTitle` | My Squad Value Shield | درع قيمة فريقك |
+| `priceChanges.shieldLinkedSubtitle` | {team} · Bank {bank} · {ft} FT | {team} · البنك {bank} · {ft} تبديل مجاني |
+| `priceChanges.shieldGuestHint` | Enter your FPL ID to see which drops actually hurt your 50% selling price | أدخل رقم فريقك في الفانتازي لتعرف أي هبوط سيؤثر فعلياً على سعر بيعك (قاعدة 50%) |
+| `priceChanges.shieldEnterIdPlaceholder` | FPL Team ID (e.g. 696395) | رقم الفريق ID (مثال: 696395) |
+| `priceChanges.shieldCheckSquadCta` | Check My Squad | افحص فريقي |
+| `priceChanges.shieldCheckingCta` | Loading... | جارٍ الفحص... |
+| `priceChanges.shieldLinkAccountCta` | Link Team | ربط فريقي |
+| `priceChanges.shieldChangeTeamCta` | Change Team | تغيير الفريق |
+| `priceChanges.shieldClearTeamCta` | Clear | مسح |
+| `priceChanges.shieldInvalidIdError` | Please enter a valid FPL Team ID. | أدخل رقم فريق صحيح في الفانتازي. |
+| `priceChanges.shieldLoadError` | Couldn't load that FPL team right now. Try again. | تعذر تحميل الفريق الآن، جرّب مرة أخرى. |
+| `priceChanges.shieldSummaryDanger` | {count} at real -£0.1m risk | {count} مهدد بخسارة £0.1m فعلياً |
+| `priceChanges.shieldSummarySafe` | {count} protected by 50% cushion | {count} محمي بوسادة الـ50% |
+| `priceChanges.shieldSummaryProfit` | {count} close to +£0.1m profit | {count} قريب من ربح +£0.1m |
+| `priceChanges.shieldSummaryAllCalm` | All 15 squad players look calm right now | كل لاعبي فريقك الـ15 في أمان حالياً |
+| `priceChanges.shieldViewFullSquad` | View all 15 | عرض الـ15 لاعباً |
+| `priceChanges.shieldSquadValueLabel` | Squad Value | قيمة الفريق |
+| `priceChanges.shieldSellingValueLabel` | Selling Value | قيمة البيع |
+| `priceChanges.shieldProfitLabel` | Sellable Profit | ربح قابل للبيع |
+| `priceChanges.shieldBankLabel` | In Bank | في البنك |
+| `priceChanges.shieldColPurchase` | Bought | الشراء |
+| `priceChanges.shieldColNow` | Now | الحالي |
+| `priceChanges.shieldColSell` | Sell | البيع |
+| `priceChanges.shieldColImpact` | Next Move Impact | أثر التغيير القادم |
+| `priceChanges.shieldStatusDanger` | Lose £0.1m if drops | تخسر £0.1m لو هبط |
+| `priceChanges.shieldStatusCushion` | Safe — £0.0m loss | محمي — لا خسارة |
+| `priceChanges.shieldStatusProfit` | Gain +£0.1m if rises | تربح +£0.1m لو صعد |
+| `priceChanges.shieldStatusBuilding` | Builds profit cushion | يقترب من ربح إضافي |
+| `priceChanges.shieldStatusLocked` | Price locked | سعره مقفول |
+| `priceChanges.shieldStatusStable` | Stable | مستقر |
+| `priceChanges.shieldCushionExplain` | FPL pays 50% of profit when selling. An odd +£0.1m/+£0.3m gain absorbs a -£0.1m drop with zero loss. | في الفانتازي تأخذ نصف الربح عند البيع. أي ربح فردي (+£0.1m أو +£0.3m) يحميك من أول هبوط بدون أي خسارة في سعر البيع. |
+| `priceChanges.shieldStarterTag` | XI | أساسي |
+| `priceChanges.shieldBenchTag` | Bench | دكة |
+| `priceChanges.filterAll` | All | الكل |
+| `priceChanges.filterRisers` | Risers | الصاعدون |
+| `priceChanges.filterFallers` | Fallers | الهابطون |
+| `priceChanges.filterMySquad` | My Squad | فريقي |
+| `priceChanges.filterWatchlist` | Watchlist | المراقبة |
+| `priceChanges.filterLocked` | Locked | مقفول سعرهم |
+| `priceChanges.timingAll` | All Windows | كل التوقيتات |
+| `priceChanges.timingTonight` | Tonight | الليلة |
+| `priceChanges.timingThreeDays` | Next 3 Nights | خلال 3 ليالٍ |
+| `priceChanges.searchPlaceholder` | Search player or club... | ابحث باسم اللاعب أو النادي... |
+| `priceChanges.allClubs` | All Clubs | كل الأندية |
+| `priceChanges.resetFilters` | Reset | إعادة ضبط |
+| `priceChanges.posAll` | All | الكل |
+| `priceChanges.posGkp` | GKP | حراس |
+| `priceChanges.posDef` | DEF | مدافعون |
+| `priceChanges.posMid` | MID | وسط |
+| `priceChanges.posFwd` | FWD | مهاجمون |
+| `priceChanges.sortLabel` | Sort | ترتيب |
+| `priceChanges.sortClosest` | Closest to Change | الأقرب للتغيير |
+| `priceChanges.sortRisersFirst` | Highest % First | أعلى نسبة صعود |
+| `priceChanges.sortFallersFirst` | Lowest % First | أقرب للهبوط |
+| `priceChanges.sortSpeed` | Fastest / hr | الأسرع بالساعة |
+| `priceChanges.sortXpts` | GW xPts | نقاط متوقعة |
+| `priceChanges.sortPrice` | Price | السعر |
+| `priceChanges.showingCount` | Showing {shown} of {total} players | عرض {shown} من {total} لاعب |
+| `priceChanges.loadMore` | Show more players ({remaining} left) | عرض المزيد ({remaining} لاعب متبقٍ) |
+| `priceChanges.emptyFilteredTitle` | No players match these filters | لا يوجد لاعبون بهذه الفلاتر |
+| `priceChanges.emptyFilteredBody` | Try clearing the search or switching the window filter. | جرّب مسح البحث أو تغيير التوقيت المختار. |
+| `priceChanges.emptyWatchlistTitle` | Your watchlist is empty | قائمة المراقبة فارغة |
+| `priceChanges.emptyWatchlistBody` | Tap the star on any player to keep an eye on their price here. | اضغط على النجمة بجانب أي لاعب لمتابعة سعره هنا بسهولة. |
+| `priceChanges.emptySquadPromptTitle` | Check your 15-man squad value | افحص قيمة لاعبي فريقك الـ15 |
+| `priceChanges.emptySquadPromptBody` | Enter your FPL Team ID above to unlock your personal 50% Profit Shield. | أدخل رقم فريقك في الأعلى لمعرفة سعر البيع ووسادة الأمان لكل لاعب. |
+| `priceChanges.colPlayer` | Player | اللاعب |
+| `priceChanges.colPrice` | Price | السعر |
+| `priceChanges.colProgress` | Progress | التقدّم |
+| `priceChanges.colVelocity` | Speed / hr | السرعة / ساعة |
+| `priceChanges.colForecast` | 3-Night Forecast | توقع 3 ليالٍ |
+| `priceChanges.colFixtures` | Next 3 | أقرب 3 |
+| `priceChanges.colVerdict` | Doctor Verdict | رأي الدكتور |
+| `priceChanges.colActions` | Tools | أدوات |
+| `priceChanges.nightTonight` | Tonight | الليلة |
+| `priceChanges.nightTomorrow` | Tmrw | غداً |
+| `priceChanges.nightDay2` | +2d | بعد غد |
+| `priceChanges.nightTonightShort` | N1 | ل1 |
+| `priceChanges.nightTomorrowShort` | N2 | ل2 |
+| `priceChanges.nightDay2Short` | N3 | ل3 |
+| `priceChanges.estLeftShort` | ~{count} left | متبقي ~{count} |
+| `priceChanges.thresholdCrossed` | Target hit | تجاوز العتبة |
+| `priceChanges.calibratingBadge` | Calibrating | قيد المعايرة |
+| `priceChanges.lockedUntilLabel` | Locked until {date} | مقفول حتى {date} |
+| `priceChanges.gwChangeTag` | GW {delta} | الجولة {delta} |
+| `priceChanges.seasonChangeTag` | Season {delta} | الموسم {delta} |
+| `priceChanges.xptsShort` | {pts} xP | {pts} xP |
+| `priceChanges.ownShort` | {own}% | {own}% |
+| `priceChanges.netTransfersShort` | Net {net} | صافي {net} |
+| `priceChanges.likelihoodRiseVery` | Very Likely Rise | شبه مؤكد صعود |
+| `priceChanges.likelihoodRiseLikely` | Likely Rise | مرجّح صعوده |
+| `priceChanges.likelihoodRiseWatch` | Rising | في ارتفاع |
+| `priceChanges.likelihoodFallVery` | Very Likely Fall | شبه مؤكد هبوط |
+| `priceChanges.likelihoodFallLikely` | Likely Fall | مرجّح هبوطه |
+| `priceChanges.likelihoodFallWatch` | Falling | في انخفاض |
+| `priceChanges.likelihoodStable` | Stable | مستقر |
+| `priceChanges.verdictSmartBuy` | Smart Buy | صفقة ممتازة |
+| `priceChanges.verdictTrap` | Trap Risk | احذر الفخ |
+| `priceChanges.verdictHold` | Hold | احتفظ به |
+| `priceChanges.verdictFairSell` | Fair Sell | بيع منطقي |
+| `priceChanges.verdictLocked` | Locked | مقفول |
+| `priceChanges.verdictNeutral` | Neutral | عادي |
+| `priceChanges.reasonStrongXptsFixtures` | Strong xPts with green fixtures ahead | نقاط متوقعة قوية ومباريات خضراء |
+| `priceChanges.reasonHighXptsMomentum` | Elite xPts and strong form | أرقام ممتازة وفورمة عالية |
+| `priceChanges.reasonToughFixturesTrap` | Tough upcoming fixtures — don't chase | جدول صعب قادم — لا تتسرع |
+| `priceChanges.reasonLowXptsHype` | Low projected points behind the hype | الزخم أكبر من النقاط المتوقعة |
+| `priceChanges.reasonRotationOrFlagTrap` | Injury flag or rotation risk | إصابة أو خطر عدم المشاركة |
+| `priceChanges.reasonDueHaulHold` | Strong underlying numbers — due a haul | أرقام هجومية قوية — عودته قريبة |
+| `priceChanges.reasonNailedGoodFixtures` | Nailed starter with good fixtures | أساسي ومبارياته القادمة ممتازة |
+| `priceChanges.reasonInjuryOrFlagSell` | Flagged or losing minutes | مصاب أو تراجعت دقائقه |
+| `priceChanges.reasonCoolingToughRun` | Cooling form before tough games | تراجع واضح قبل مباريات صعبة |
+| `priceChanges.reasonPriceLocked` | Price frozen until lock expires | السعر مجمّد حتى ينتهي القفل |
+| `priceChanges.reasonQuietMarket` | Calm transfer activity | حركة انتقالات هادئة |
+| `priceChanges.tacticalOop` | OOP | دور هجومي |
+| `priceChanges.tacticalDefcon` | DEFCON | DEFCON |
+| `priceChanges.tacticalDueHaul` | Due Haul | قريب من الانفجار |
+| `priceChanges.tacticalDroppedRisk` | Minutes Risk | خطر الدكة |
+| `priceChanges.watchAddAria` | Add {name} to watchlist | أضف {name} لقائمة المراقبة |
+| `priceChanges.watchRemoveAria` | Remove {name} from watchlist | أزل {name} من قائمة المراقبة |
+| `priceChanges.actionDossier` | Player profile | ملف اللاعب |
+| `priceChanges.actionReplacement` | Find replacement | بديل بنفس السعر |
+| `priceChanges.actionCompare` | Compare | مقارنة |
+| `priceChanges.actionBudgetCheck` | Check budget | فحص الميزانية |
+| `priceChanges.replacementTitle` | Replacements for {name} | بدائل {name} |
+| `priceChanges.replacementSubtitle` | Same position ({pos}) up to {budget} — ranked by GW xPts | نفس المركز ({pos}) حتى {budget} — مرتّب حسب النقاط المتوقعة |
+| `priceChanges.replacementNoMatches` | No fit replacements found in this budget. | لا يوجد بديل مناسب في هذه الميزانية. |
+| `priceChanges.replacementInBudgetTag` | Fits budget | داخل الميزانية |
+| `priceChanges.replacementPriceDiffSave` | Saves {amount} | توفّر {amount} |
+| `priceChanges.replacementPriceDiffExtra` | Costs +{amount} | يزيد {amount} |
+| `priceChanges.replacementPriceDiffSame` | Same price | نفس السعر |
+| `priceChanges.historyModeDaily` | Nightly Log | سجل الليالي |
+| `priceChanges.historyModeGw` | This GW ({count}) | الجولة الحالية ({count}) |
+| `priceChanges.historyModeSeason` | Season Movers | أكبر تحركات الموسم |
+| `priceChanges.historyDateLabel` | Date | التاريخ |
+| `priceChanges.historyRisersHeading` | Risers (+£0.1m) | الصاعدون (+£0.1m) |
+| `priceChanges.historyFallersHeading` | Fallers (-£0.1m) | الهابطون (-£0.1m) |
+| `priceChanges.historyDailyEmptyTitle` | Nightly log starts at the next midnight update | سجل الليالي يبدأ مع أول تحديث في منتصف الليل |
+| `priceChanges.historyDailyEmptyBody` | Every official 00:00 UTC price change is saved automatically here. Meanwhile, explore all changes from Gameweek {gw} or the full season. | يتم حفظ كل تغيّر سعر رسمي تلقائياً كل ليلة هنا. في الوقت الحالي يمكنك تصفح كل تغيّرات الجولة {gw} أو أكبر تحركات الموسم. |
+| `priceChanges.historySeasonTopRisers` | Biggest Risers This Season | الأكثر ارتفاعاً هذا الموسم |
+| `priceChanges.historySeasonTopFallers` | Biggest Fallers This Season | الأكثر هبوطاً هذا الموسم |
+| `priceChanges.historyGwEmpty` | No price changes recorded yet in Gameweek {gw}. | لم تتغير أسعار لاعبين في الجولة {gw} بعد. |
+| `priceChanges.historyWasNow` | {old} → {now} | {old} ← {now} |
+| `priceChanges.guardTitle` | Price-Out Guard | حاسبة الميزانية (هل سينفد الرصيد؟) |
+| `priceChanges.guardSubtitle` | Check if tonight's or the next 3 nights' price changes will price you out of a planned transfer. | اختبر أي انتقال تخطط له لتعرف هل ستتجاوز الميزانية الليلة أم يمكنك انتظار المؤتمرات الصحفية بأمان. |
+| `priceChanges.guardSellLabel` | Player Out (Sell) | اللاعب الخارج (بيع) |
+| `priceChanges.guardBuyLabel` | Player In (Buy) | اللاعب الداخل (شراء) |
+| `priceChanges.guardBankLabel` | Bank (£m) | الرصيد في البنك (£m) |
+| `priceChanges.guardSwapButton` | Swap | تبديل |
+| `priceChanges.guardPickPlaceholder` | Search player... | ابحث عن لاعب... |
+| `priceChanges.guardOwnedTag` | Owned · Sell {price} | في فريقك · بيع {price} |
+| `priceChanges.guardStepNow` | Right Now | الآن |
+| `priceChanges.guardStepTonight` | Tonight | الليلة |
+| `priceChanges.guardStepTomorrow` | Tomorrow | غداً |
+| `priceChanges.guardStepDay2` | In 2 Days | بعد غد |
+| `priceChanges.guardMarginLeft` | {amount} left | يتبقى {amount} |
+| `priceChanges.guardMarginShort` | Short {amount} | ينقصك {amount} |
+| `priceChanges.guardCushionSavedNote` | 50% cushion protected your selling price | وسادة الـ50% حمت سعر البيع |
+| `priceChanges.guardSellDroppedNote` | Sell player drops -£0.1m | اللاعب الخارج يهبط -£0.1m |
+| `priceChanges.guardBuyRoseNote` | Target rises +£0.1m | اللاعب الداخل يصعد +£0.1m |
+| `priceChanges.guardChartTitle` | 3-Night Budget Margin | هامش الميزانية خلال 3 ليالٍ |
+| `priceChanges.guardDecisionActTonight` | Move before midnight — you'll be priced out tonight | بدّل قبل منتصف الليل — الميزانية لن تكفي الليلة |
+| `priceChanges.guardDecisionActTomorrow` | Safe tonight — you'll be priced out tomorrow | معك فرصة الليلة — الميزانية ستضيق غداً |
+| `priceChanges.guardDecisionActDay2` | Safe for 2 nights — priced out on night 3 | معك يومان — راقب السعر في اليوم الثالث |
+| `priceChanges.guardDecisionSafeToWait` | Safe to wait — budget holds across all 3 nights | الميزانية تكفي — انتظر الأخبار والمؤتمرات بأمان |
+| `priceChanges.guardDecisionWaitCheaper` | Waiting helps — this transfer may get cheaper | الانتظار في صالحك — قد توفّر مالاً إضافياً |
+| `priceChanges.guardDecisionAlreadyShort` | Already short by {amount} right now | الميزانية لا تكفي حالياً (ينقصك {amount}) |
+| `priceChanges.shareDialogTitle` | Save Price Changes Card | حفظ صورة تغيّرات الأسعار |
+| `priceChanges.shareModePredictions` | Tonight's Movers | مرشحو الليلة |
+| `priceChanges.shareModeGw` | GW {gw} Changes | تغييرات الجولة {gw} |
+| `priceChanges.shareDownload` | Download PNG | تحميل الصورة |
+| `priceChanges.shareButton` | Share | مشاركة |
+| `priceChanges.shareCardSubtitle` | LIVE FPL PRICE PREDICTIONS · GW {gw} | توقعات تغيّر الأسعار المباشرة · الجولة {gw} |
+| `priceChanges.shareCardGwSubtitle` | CONFIRMED PRICE CHANGES · GW {gw} | تغييرات الأسعار المؤكدة · الجولة {gw} |
+| `priceChanges.shareCardRisers` | TOP RISERS | أبرز الصاعدين |
+| `priceChanges.shareCardFallers` | TOP FALLERS | أبرز الهابطين |
+| `priceChanges.shareCardFooterFb` | Follow us on Facebook: Doctor Fantasy | تابعونا على فيسبوك: Doctor Fantasy |
+| `priceChanges.shareDownloadedToast` | Price changes card saved! | تم حفظ صورة تغيّرات الأسعار! |
+| `priceChanges.shareSharedToast` | Card shared! | تمت مشاركة الصورة! |
+| `priceChanges.shareFailedToast` | Couldn't export image. Please try again. | تعذر إنشاء الصورة، جرّب مرة أخرى. |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -2834,4 +3055,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2728 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2944 keys, generated from `src/i18n/dictionaries/en.ts`._

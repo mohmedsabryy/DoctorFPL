@@ -320,6 +320,7 @@ model Player {
   popularBuy         PopularTransfer[]       @relation("PopularBuy")
   expertTransferSell ExpertTransfer[]        @relation("ExpertTransferSell")
   expertTransferBuy  ExpertTransfer[]        @relation("ExpertTransferBuy")
+  priceChanges       PriceChangeEvent[]
 
   @@index([teamId])
   @@index([positionId])
@@ -353,6 +354,7 @@ model Gameweek {
   influencerEntries InfluencerEntry[]
   candidates        CaptaincyCandidate[]
   votes             CaptaincyVote[]
+  priceChanges      PriceChangeEvent[]
 
   @@map("gameweeks")
 }
@@ -408,6 +410,25 @@ model PlayerGameweekStat {
   @@unique([playerId, fixtureId]) // per-fixture -> double gameweeks supported
   @@index([gameweekId])
   @@map("player_gameweek_stats")
+}
+
+model PriceChangeEvent {
+  id         String   @id @default(cuid())
+  playerId   Int
+  gameweekId Int?
+  changeDate String // UTC YYYY-MM-DD (e.g. "2026-12-10")
+  oldCost    Int // tenths (£0.1m)
+  newCost    Int // tenths (£0.1m)
+  delta      Int // newCost - oldCost (+1 / -1)
+  recordedAt DateTime @default(now())
+
+  player   Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  gameweek Gameweek? @relation(fields: [gameweekId], references: [id])
+
+  @@unique([playerId, changeDate])
+  @@index([changeDate])
+  @@index([gameweekId, changeDate])
+  @@map("price_change_events")
 }
 
 model RawFplSnapshot {

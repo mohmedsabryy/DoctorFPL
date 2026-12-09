@@ -49,6 +49,8 @@ export const CACHE_KEYS = {
     `live:pop-transfers:v1:${gameweekId}`,
   popularTransfersLock: (gameweekId: number) =>
     `lock:live:pop-transfers:v1:${gameweekId}`,
+  priceChangesBoard: () => "price-changes:board:v1",
+  priceChangesRefreshLock: () => "lock:price-changes:refresh:v1",
 } as const;
 
 export const CACHE_TTL_SECONDS = {
@@ -85,6 +87,8 @@ export const CACHE_TTL_SECONDS = {
   liveWindowSchedule: 15 * 60,
   /** Finished gameweeks with confirmed bonus stay cached for 12 hours. */
   liveBundleHistorical: 12 * 60 * 60,
+  /** Price changes board soft Redis TTL (freshness window is 15m matching FPL cadence). */
+  priceChangesBoardSoft: 2 * 60 * 60,
 } as const;
 
 export type CachedValue<T> = {
