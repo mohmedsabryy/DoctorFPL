@@ -2928,7 +2928,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `priceChanges.xptsShort` | {pts} xP | {pts} xP |
 | `priceChanges.recentModeDaily` | By Date | حسب التاريخ |
 | `priceChanges.recentModeGw` | GW {gw} ({count}) | الجولة {gw} ({count}) |
-| `priceChanges.recentModeSeason` | Season Movers | أكثر من تغيّر بالموسم |
+| `priceChanges.recentModeSeason` | Season Movers | تغيّرات الموسم |
 | `priceChanges.recentColDate` | Date | التاريخ |
 | `priceChanges.recentColChange` | Change | التغيير |
 | `priceChanges.recentColPrevPrice` | Previous Price | السعر السابق |

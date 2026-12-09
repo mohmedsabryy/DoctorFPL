@@ -24,10 +24,7 @@ import {
   Star,
 } from "lucide-react";
 import { Container } from "@/components/container";
-import { PlayerImage } from "@/components/player-image";
 import { FixtureStrip } from "@/components/players/fixture-strip";
-import { PositionBadge } from "@/components/players/position-badge";
-import { TeamBadge } from "@/components/team-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Locale } from "@/i18n/config";
@@ -55,6 +52,7 @@ import {
   PositionFilterPopover,
 } from "./price-filter-popovers";
 import { PriceHistoryPanel } from "./price-history-panel";
+import { PricePlayerCell } from "./price-player-cell";
 import { PriceReplacementDialog } from "./price-replacement-dialog";
 
 const PlayerDialog = dynamic(
@@ -912,43 +910,46 @@ export function PriceChangesHub({
            ================================================================ */}
         {activeTab === "predictions" ? (
           <div className="overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-xs">
-            {/* Table Card Top Bar: Neon Mint Countdown + Market Charts Toggle */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/80 px-3.5 py-3 sm:px-4">
+            {/* Table Card Top Bar: Balanced Broadcast Countdown + Market Charts Toggle */}
+            <div className="border-b border-slate-200/80 px-3 py-2.5 sm:px-4 sm:py-3">
               <PriceChangeCountdown
                 nextDeadlineIso={board.nextDeadlineIso}
                 fetchedAtIso={board.fetchedAtIso}
                 locale={locale}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => setChartsOpen((prev) => !prev)}
+                    aria-expanded={chartsOpen}
+                    className={cn(
+                      "inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-xs font-extrabold whitespace-nowrap transition-colors sm:h-9 sm:px-3",
+                      chartsOpen
+                        ? "border-navy bg-navy text-white"
+                        : "border-slate-200 bg-slate-50 text-navy hover:border-navy/30 hover:bg-slate-100"
+                    )}
+                  >
+                    <BarChart3
+                      aria-hidden="true"
+                      className={cn(
+                        "size-3.5 sm:size-4",
+                        chartsOpen ? "text-pitch" : "text-pitch-strong"
+                      )}
+                    />
+                    <span>
+                      {chartsOpen
+                        ? copy.chartsToggleClose
+                        : copy.chartsToggleOpen}
+                    </span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn(
+                        "size-3.5 transition-transform duration-200",
+                        chartsOpen && "rotate-180"
+                      )}
+                    />
+                  </button>
+                }
               />
-
-              <button
-                type="button"
-                onClick={() => setChartsOpen((prev) => !prev)}
-                aria-expanded={chartsOpen}
-                className={cn(
-                  "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-colors",
-                  chartsOpen
-                    ? "border-navy bg-navy text-white"
-                    : "border-slate-200 bg-slate-50 text-navy hover:border-navy/30 hover:bg-slate-100"
-                )}
-              >
-                <BarChart3
-                  aria-hidden="true"
-                  className={cn(
-                    "size-4",
-                    chartsOpen ? "text-pitch" : "text-pitch-strong"
-                  )}
-                />
-                <span>
-                  {chartsOpen ? copy.chartsToggleClose : copy.chartsToggleOpen}
-                </span>
-                <ChevronDown
-                  aria-hidden="true"
-                  className={cn(
-                    "size-3.5 transition-transform duration-200",
-                    chartsOpen && "rotate-180"
-                  )}
-                />
-              </button>
             </div>
 
             {/* Collapsible BiDi-Fixed Live Market Charts Drawer */}
@@ -991,13 +992,15 @@ export function PriceChangesHub({
             ) : (
               <>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[var(--pc-table-min-w)] border-collapse text-start lg:min-w-full">
+                  <table className="w-full min-w-[var(--pc-table-min-w)] border-separate border-spacing-0 text-start lg:min-w-full">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50/95 text-chip-gw font-extrabold text-slate-500">
-                        <th className="pc-sticky-col sticky start-0 z-10 bg-slate-50 py-2.5 ps-2.5 pe-2 text-start">
-                          {copy.colPlayer}
+                      <tr className="bg-slate-50/95 text-chip-gw font-extrabold text-slate-500">
+                        <th className="pc-sticky-col sticky start-0 z-10 border-e border-b border-slate-200 bg-slate-50 px-1.5 py-2.5 text-start lg:px-2">
+                          <div className="pc-sticky-inner">
+                            {copy.colPlayer}
+                          </div>
                         </th>
-                        <th className="px-2 py-2.5 text-center">
+                        <th className="border-b border-slate-200 px-1.5 py-2.5 text-center sm:px-2">
                           <button
                             type="button"
                             onClick={() => toggleSort("status")}
@@ -1007,7 +1010,7 @@ export function PriceChangesHub({
                             <SortIcon col="status" />
                           </button>
                         </th>
-                        <th className="w-32 px-2.5 py-2.5 text-center">
+                        <th className="border-b border-slate-200 px-1.5 py-2.5 text-center sm:px-2.5">
                           <button
                             type="button"
                             onClick={() => toggleSort("progress")}
@@ -1017,7 +1020,7 @@ export function PriceChangesHub({
                             <SortIcon col="progress" />
                           </button>
                         </th>
-                        <th className="px-2 py-2.5 text-center">
+                        <th className="border-b border-slate-200 px-2 py-2.5 text-center">
                           <button
                             type="button"
                             onClick={() => toggleSort("price")}
@@ -1029,18 +1032,18 @@ export function PriceChangesHub({
                         </th>
                         {showMyTeamPriceCols ? (
                           <>
-                            <th className="px-2 py-2.5 text-center">
+                            <th className="border-b border-slate-200 px-2 py-2.5 text-center">
                               {copy.colPurchasePrice}
                             </th>
-                            <th className="px-2 py-2.5 text-center">
+                            <th className="border-b border-slate-200 px-2 py-2.5 text-center">
                               {copy.colSellingPrice}
                             </th>
                           </>
                         ) : null}
-                        <th className="px-2 py-2.5 text-center">
+                        <th className="border-b border-slate-200 px-2 py-2.5 text-center">
                           {copy.colTrend}
                         </th>
-                        <th className="px-2 py-2.5 text-center">
+                        <th className="border-b border-slate-200 px-2 py-2.5 text-center">
                           <button
                             type="button"
                             onClick={() => toggleSort("speed")}
@@ -1050,10 +1053,10 @@ export function PriceChangesHub({
                             <SortIcon col="speed" />
                           </button>
                         </th>
-                        <th className="px-2 py-2.5 text-center">
+                        <th className="border-b border-slate-200 px-2 py-2.5 text-center">
                           {copy.colFixtures}
                         </th>
-                        <th className="py-2.5 ps-2 pe-3 text-center">
+                        <th className="border-b border-slate-200 py-2.5 ps-2 pe-3 text-center">
                           <button
                             type="button"
                             onClick={() => toggleSort("xpts")}
@@ -1083,102 +1086,23 @@ export function PriceChangesHub({
                           <tr
                             key={player.id}
                             onClick={() => setChartPlayer(player)}
-                            className="pc-row-cv group cursor-pointer border-b border-slate-100 transition-colors last:border-b-0 hover:bg-slate-50/90"
+                            className="group cursor-pointer transition-colors hover:bg-slate-50/90"
                           >
-                            {/* Unclipped Pinned Player Column (Zero overflow, full names!) */}
-                            <td className="pc-sticky-col sticky start-0 z-10 bg-white py-2.5 ps-2.5 pe-2 transition-colors group-hover:bg-slate-50">
-                              <div className="flex min-w-0 items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggleWatch(player.id);
-                                  }}
-                                  aria-label={format(
-                                    isWatched
-                                      ? copy.watchRemoveAria
-                                      : copy.watchAddAria,
-                                    { name: player.webName }
-                                  )}
-                                  className={cn(
-                                    "hidden size-6 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors lg:inline-flex",
-                                    isWatched
-                                      ? "text-gold-strong"
-                                      : "text-slate-300 hover:text-navy"
-                                  )}
-                                >
-                                  <Star
-                                    aria-hidden="true"
-                                    className={cn(
-                                      "size-3.5",
-                                      isWatched && "fill-current"
-                                    )}
-                                  />
-                                </button>
-
-                                <div className="relative size-8.5 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-                                  <PlayerImage
-                                    code={player.code}
-                                    alt={player.webName}
-                                    size={110}
-                                    className="size-full object-cover object-top"
-                                  />
-                                  {player.status !== "a" ? (
-                                    <span
-                                      aria-hidden="true"
-                                      className={cn(
-                                        "absolute end-0.5 top-0.5 size-2 rounded-full ring-1 ring-white",
-                                        player.chanceOfPlaying !== null &&
-                                          player.chanceOfPlaying >= 75
-                                          ? "bg-status-doubtful"
-                                          : "bg-danger"
-                                      )}
-                                    />
-                                  ) : null}
-                                </div>
-
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex min-w-0 items-center gap-1">
-                                    <span
-                                      dir="ltr"
-                                      className="truncate text-xs font-extrabold text-navy sm:text-sm"
-                                    >
-                                      {player.webName}
-                                    </span>
-                                    {isWatched ? (
-                                      <Star
-                                        aria-hidden="true"
-                                        className="size-3 shrink-0 fill-current text-gold-strong lg:hidden"
-                                      />
-                                    ) : null}
-                                  </div>
-                                  <div className="mt-0.5 flex items-center gap-1">
-                                    <TeamBadge
-                                      code={player.teamCode}
-                                      shortName={player.teamShort}
-                                      className="size-3.5 shrink-0"
-                                    />
-                                    <span
-                                      dir="ltr"
-                                      className="text-chip-gw font-bold text-slate-500"
-                                    >
-                                      {player.teamShort}
-                                    </span>
-                                    <PositionBadge
-                                      positionId={player.positionId}
-                                      label={player.positionShort}
-                                      className="px-1.5 py-0 text-chip-gw"
-                                    />
-                                  </div>
-                                </div>
-                              </div>
+                            {/* Unified Compact Pinned Player Column */}
+                            <td className="pc-sticky-col sticky start-0 z-10 border-e border-b border-slate-100 border-e-slate-200 bg-white px-1.5 py-2.5 transition-colors group-last:border-b-0 group-hover:bg-slate-50 lg:px-2">
+                              <PricePlayerCell
+                                player={player}
+                                locale={locale}
+                                isWatched={isWatched}
+                                onToggleWatch={toggleWatch}
+                              />
                             </td>
 
                             {/* Official-Style Status Pill */}
-                            <td className="px-2 py-2.5 text-center">
+                            <td className="border-b border-slate-100 px-1.5 py-2.5 text-center group-last:border-b-0 sm:px-2">
                               <span
                                 className={cn(
-                                  "inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-chip-gw font-extrabold whitespace-nowrap",
+                                  "inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-chip-gw font-extrabold whitespace-nowrap sm:px-2.5 sm:py-1.5",
                                   statusMeta.className
                                 )}
                               >
@@ -1193,12 +1117,12 @@ export function PriceChangesHub({
                             </td>
 
                             {/* Progress % + Live Bar */}
-                            <td className="px-2.5 py-2.5">
+                            <td className="border-b border-slate-100 px-1.5 py-2.5 group-last:border-b-0 sm:px-2.5">
                               <div className="flex flex-col items-center gap-1">
                                 <span
                                   dir="ltr"
                                   className={cn(
-                                    "rounded-md px-2 py-0.5 text-xs font-extrabold tabular-nums",
+                                    "rounded-md px-1.5 py-0.5 text-xs font-extrabold tabular-nums sm:px-2",
                                     isLocked
                                       ? "pc-pill-lock"
                                       : player.priceChangePercent >= 100
@@ -1213,7 +1137,7 @@ export function PriceChangesHub({
                                   {player.priceChangePercent > 0 ? "+" : ""}
                                   {player.priceChangePercent.toFixed(1)}%
                                 </span>
-                                <div className="pc-progress-track w-24">
+                                <div className="pc-progress-track w-20 sm:w-24">
                                   <div
                                     className={cn(
                                       isLocked
@@ -1234,7 +1158,7 @@ export function PriceChangesHub({
                             </td>
 
                             {/* Current Price */}
-                            <td className="px-2 py-2.5 text-center text-xs font-extrabold text-navy tabular-nums sm:text-sm">
+                            <td className="border-b border-slate-100 px-2 py-2.5 text-center text-xs font-extrabold text-navy tabular-nums group-last:border-b-0 sm:text-sm">
                               <span dir="ltr">
                                 {formatTenthsPrice(player.nowCost)}
                               </span>
@@ -1243,7 +1167,7 @@ export function PriceChangesHub({
                             {/* Purchase & Selling Price (when My Team active) */}
                             {showMyTeamPriceCols ? (
                               <>
-                                <td className="px-2 py-2.5 text-center text-xs font-semibold text-slate-600 tabular-nums sm:text-sm">
+                                <td className="border-b border-slate-100 px-2 py-2.5 text-center text-xs font-semibold text-slate-600 tabular-nums group-last:border-b-0 sm:text-sm">
                                   <span dir="ltr">
                                     {squadEntry
                                       ? formatTenthsPrice(
@@ -1252,7 +1176,7 @@ export function PriceChangesHub({
                                       : "–"}
                                   </span>
                                 </td>
-                                <td className="px-2 py-2.5 text-center tabular-nums">
+                                <td className="border-b border-slate-100 px-2 py-2.5 text-center tabular-nums group-last:border-b-0">
                                   {squadEntry ? (
                                     <span
                                       dir="ltr"
@@ -1270,7 +1194,7 @@ export function PriceChangesHub({
                             ) : null}
 
                             {/* 3-Day Live Sparkline */}
-                            <td className="px-2 py-2.5 text-center">
+                            <td className="border-b border-slate-100 px-2 py-2.5 text-center group-last:border-b-0">
                               <ThreeNightSparkline
                                 currentPct={player.priceChangePercent}
                                 projections={player.projections}
@@ -1279,7 +1203,7 @@ export function PriceChangesHub({
                             </td>
 
                             {/* Hourly Transfer Speed (BiDi-Safe) */}
-                            <td className="px-2 py-2.5 text-center tabular-nums">
+                            <td className="border-b border-slate-100 px-2 py-2.5 text-center tabular-nums group-last:border-b-0">
                               <span
                                 dir="ltr"
                                 className={cn(
@@ -1296,7 +1220,7 @@ export function PriceChangesHub({
                             </td>
 
                             {/* Next 3 Official FDR */}
-                            <td className="px-2 py-2.5 text-center">
+                            <td className="border-b border-slate-100 px-2 py-2.5 text-center group-last:border-b-0">
                               <FixtureStrip
                                 fixtures={player.next3Fixtures}
                                 locale={locale}
@@ -1305,7 +1229,7 @@ export function PriceChangesHub({
                             </td>
 
                             {/* GW xPts + Clean Assessment Tag */}
-                            <td className="py-2.5 ps-2 pe-3 text-center">
+                            <td className="border-b border-slate-100 py-2.5 ps-2 pe-3 text-center group-last:border-b-0">
                               <div className="flex flex-col items-center gap-0.5">
                                 <span
                                   dir="ltr"
@@ -1367,6 +1291,8 @@ export function PriceChangesHub({
             playerById={playerById}
             historyEvents={board.historyEvents}
             historyDates={board.historyDates}
+            watchlist={watchlist}
+            onToggleWatch={toggleWatch}
             onSelectPlayer={(p) => setChartPlayer(p)}
           />
         )}

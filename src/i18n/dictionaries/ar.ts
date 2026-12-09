@@ -3363,7 +3363,7 @@ export const ar: Dictionary = {
     // Recent Price Changes tab (Official FPL style table + Season chart)
     recentModeDaily: "حسب التاريخ",
     recentModeGw: "الجولة {gw} ({count})",
-    recentModeSeason: "أكثر من تغيّر بالموسم",
+    recentModeSeason: "تغيّرات الموسم",
     recentColDate: "التاريخ",
     recentColChange: "التغيير",
     recentColPrevPrice: "السعر السابق",

@@ -144,10 +144,12 @@
   --pc-countdown-tile-w: 2.75rem;
   --pc-card-photo-size: 3rem;
   --pc-table-photo-size: 2.375rem;
-  --pc-sticky-mobile-w: 11.25rem;
-  --pc-sticky-desktop-w: 14.25rem;
-  --pc-table-min-w: 52rem;
-  --pc-recent-min-w: 33rem;
+  --pc-sticky-mobile-w: 9.75rem;
+  --pc-sticky-desktop-w: 13.75rem;
+  --pc-sticky-inner-mobile-w: 9rem;
+  --pc-sticky-inner-desktop-w: 12.75rem;
+  --pc-table-min-w: 50rem;
+  --pc-recent-min-w: 31rem;
   --color-pc-rise-solid: #15803D;
   --color-pc-drop-solid: #9F1239;
   --color-pc-rise-bg: #ECFBF5;
@@ -3338,11 +3340,18 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   min-width: var(--pc-sticky-mobile-w);
   max-width: var(--pc-sticky-mobile-w);
   overflow: hidden;
-  box-shadow: inset -1px 0 0 var(--color-slate-200);
+  box-shadow: 4px 0 10px -6px color-mix(in srgb, var(--color-navy-deep) 16%, transparent);
 }
 
 [dir="rtl"] .pc-sticky-col {
-  box-shadow: inset 1px 0 0 var(--color-slate-200);
+  box-shadow: -4px 0 10px -6px color-mix(in srgb, var(--color-navy-deep) 16%, transparent);
+}
+
+.pc-sticky-inner {
+  width: var(--pc-sticky-inner-mobile-w);
+  min-width: var(--pc-sticky-inner-mobile-w);
+  max-width: var(--pc-sticky-inner-mobile-w);
+  overflow: hidden;
 }
 
 @media (min-width: 1024px) {
@@ -3350,6 +3359,11 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
     width: var(--pc-sticky-desktop-w);
     min-width: var(--pc-sticky-desktop-w);
     max-width: var(--pc-sticky-desktop-w);
+  }
+  .pc-sticky-inner {
+    width: var(--pc-sticky-inner-desktop-w);
+    min-width: var(--pc-sticky-inner-desktop-w);
+    max-width: var(--pc-sticky-inner-desktop-w);
   }
 }
 
