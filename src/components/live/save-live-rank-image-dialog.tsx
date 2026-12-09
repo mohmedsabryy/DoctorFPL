@@ -61,8 +61,46 @@ function fitText(
   return `${trimmed}…`;
 }
 
-function isolateLtr(val: string): string {
-  return `\u2066${val}\u2069`;
+function drawCenteredRuns(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  y: number,
+  runs: ReadonlyArray<{ text: string; dir: "ltr" | "rtl" }>,
+  isRtl: boolean,
+  gap = 7
+): number {
+  const widths = runs.map((r) => {
+    ctx.direction = r.dir;
+    return ctx.measureText(r.text).width;
+  });
+  const totalW =
+    widths.reduce((sum, w) => sum + w, 0) +
+    Math.max(0, runs.length - 1) * gap;
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+
+  if (isRtl) {
+    // Reading order right-to-left: runs[0] sits on the far right, runs[1] to its left
+    let cursorRight = cx + totalW / 2;
+    runs.forEach((run, i) => {
+      const w = widths[i] ?? 0;
+      const drawX = cursorRight - w;
+      ctx.direction = run.dir;
+      ctx.fillText(run.text, drawX, y);
+      cursorRight = drawX - gap;
+    });
+  } else {
+    let cursorLeft = cx - totalW / 2;
+    runs.forEach((run, i) => {
+      const w = widths[i] ?? 0;
+      ctx.direction = run.dir;
+      ctx.fillText(run.text, cursorLeft, y);
+      cursorLeft += w + gap;
+    });
+  }
+
+  return totalW;
 }
 
 function loadImg(src: string, anon = false): Promise<HTMLImageElement | null> {
@@ -293,7 +331,7 @@ async function renderLiveRankCanvas(
   ctx.fillText(deltaFormatted, W / 2, 425);
   ctx.restore();
 
-  // 6. Floating 3-Column KPI Scoreboard Card (GW Pts + Avg | Safety + Gap | Total + GW Rank)
+  // 6. Floating 4-Column KPI Scoreboard Card (GW Pts | Safety + Gap | GW Average | Total Pts)
   const kpiY = 478;
   const kpiH = 212;
   const kpiX = 56;
@@ -307,43 +345,65 @@ async function renderLiveRankCanvas(
 
   const safetyDelta = data.rank.safetyDelta;
   const absSafetyDelta = Math.abs(safetyDelta);
-  const safetyDeltaText =
-    safetyDelta > 0
-      ? `${isolateLtr(`+${safetyDelta}`)} ${pointUnitForCount(absSafetyDelta, copy)}`
-      : safetyDelta < 0
-        ? `${isolateLtr(`-${absSafetyDelta}`)} ${pointUnitForCount(absSafetyDelta, copy)}`
-        : copy.shareCanvasSafetyOnLine;
+  const gwAvg = Math.round(data.rank.overallAverageNet);
+  const avgDelta = data.squad.netGwPoints - gwAvg;
+  const absAvgDelta = Math.abs(avgDelta);
 
-  const avgText = format(copy.shareCanvasGwAvgSub, {
-    avg: isolateLtr(`${Math.round(data.rank.overallAverageNet)}`),
-  });
-  const gwRankText = data.rank.gwRank
-    ? format(copy.shareCanvasGwRankSub, {
-        rank: isolateLtr(numberFormat.format(data.rank.gwRank)),
-      })
-    : "";
-
+  type RunItem = { text: string; dir: "ltr" | "rtl" };
   type KpiColumn = {
     label: string;
     value: string;
     accent: string;
-    subText: string;
-    subStyle: "pill-up" | "pill-down" | "pill-neutral" | "cyan" | "muted";
+    subRuns: RunItem[];
+    subStyle: "pill-up" | "pill-down" | "pill-neutral" | "muted" | "none";
   };
+
+  const safetySubRuns: RunItem[] =
+    safetyDelta > 0
+      ? [
+          { text: `+${safetyDelta}`, dir: "ltr" },
+          { text: pointUnitForCount(absSafetyDelta, copy), dir: isRtl ? "rtl" : "ltr" },
+        ]
+      : safetyDelta < 0
+        ? [
+            { text: `-${absSafetyDelta}`, dir: "ltr" },
+            { text: pointUnitForCount(absSafetyDelta, copy), dir: isRtl ? "rtl" : "ltr" },
+          ]
+        : [{ text: copy.shareCanvasSafetyOnLine, dir: isRtl ? "rtl" : "ltr" }];
+
+  const avgSubRuns: RunItem[] =
+    avgDelta > 0
+      ? [
+          { text: `+${avgDelta}`, dir: "ltr" },
+          { text: pointUnitForCount(absAvgDelta, copy), dir: isRtl ? "rtl" : "ltr" },
+        ]
+      : avgDelta < 0
+        ? [
+            { text: `-${absAvgDelta}`, dir: "ltr" },
+            { text: pointUnitForCount(absAvgDelta, copy), dir: isRtl ? "rtl" : "ltr" },
+          ]
+        : [];
+
+  const gwRankSubRuns: RunItem[] = data.rank.gwRank
+    ? [
+        { text: copy.shareCanvasGwRankLabel, dir: isRtl ? "rtl" : "ltr" },
+        { text: `#${numberFormat.format(data.rank.gwRank)}`, dir: "ltr" },
+      ]
+    : [];
 
   const baseCols: KpiColumn[] = [
     {
       label: copy.shareCanvasGwPts,
       value: `${data.squad.netGwPoints}`,
       accent: t.navy,
-      subText: avgText,
-      subStyle: "cyan",
+      subRuns: gwRankSubRuns,
+      subStyle: "muted",
     },
     {
       label: copy.shareCanvasSafety,
       value: `${data.rank.safetyScore}`,
       accent: t.navy,
-      subText: safetyDeltaText,
+      subRuns: safetySubRuns,
       subStyle:
         safetyDelta > 0
           ? "pill-up"
@@ -352,16 +412,23 @@ async function renderLiveRankCanvas(
             : "pill-neutral",
     },
     {
+      label: copy.shareCanvasGwAvg,
+      value: `${gwAvg}`,
+      accent: t.skyStrong,
+      subRuns: avgSubRuns,
+      subStyle: "muted",
+    },
+    {
       label: copy.shareCanvasTotalPts,
       value: numberFormat.format(data.squad.liveTotalPoints),
       accent: t.navy,
-      subText: gwRankText,
-      subStyle: "muted",
+      subRuns: [],
+      subStyle: "none",
     },
   ];
   const cols = isRtl ? [...baseCols].reverse() : baseCols;
 
-  const colW = kpiW / 3;
+  const colW = kpiW / cols.length;
   cols.forEach((col, idx) => {
     const cx = kpiX + colW * idx + colW / 2;
     if (idx > 0) {
@@ -376,24 +443,29 @@ async function renderLiveRankCanvas(
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.direction = isRtl ? "rtl" : "ltr";
-    ctx.fillStyle = t.slate500;
-    ctx.font = canvasFont(800, 20, t.bodyFont);
-    ctx.fillText(col.label, cx, kpiY + 42);
+    ctx.fillStyle = col.accent === t.skyStrong ? t.skyStrong : t.slate500;
+    ctx.font = canvasFont(800, 19, t.bodyFont);
+    ctx.fillText(fitText(ctx, col.label, colW - 20), cx, kpiY + 42);
 
     ctx.direction = "ltr";
     ctx.fillStyle = col.accent;
-    ctx.font = canvasFont(900, 56, t.bodyFont);
-    ctx.fillText(col.value, cx, kpiY + 108);
+    ctx.font = canvasFont(900, 52, t.bodyFont);
+    ctx.fillText(col.value, cx, col.subRuns.length > 0 ? kpiY + 106 : kpiY + 122);
 
-    if (col.subText) {
-      ctx.direction = isRtl ? "rtl" : "ltr";
-      ctx.font = canvasFont(800, 21, t.bodyFont);
+    if (col.subRuns.length > 0) {
+      ctx.font = canvasFont(800, 19, t.bodyFont);
       if (
         col.subStyle === "pill-up" ||
         col.subStyle === "pill-down" ||
         col.subStyle === "pill-neutral"
       ) {
-        const subW = Math.max(118, ctx.measureText(col.subText).width + 32);
+        const textW =
+          col.subRuns.reduce((sum, r) => {
+            ctx.direction = r.dir;
+            return sum + ctx.measureText(r.text).width;
+          }, 0) +
+          Math.max(0, col.subRuns.length - 1) * 7;
+        const subW = Math.min(colW - 22, Math.max(106, textW + 28));
         drawRoundRect(ctx, cx - subW / 2, kpiY + 150, subW, 38, 19);
         ctx.fillStyle =
           col.subStyle === "pill-up"
@@ -402,25 +474,34 @@ async function renderLiveRankCanvas(
               ? t.arrowDown
               : t.slate200;
         ctx.fill();
-        ctx.fillStyle =
-          col.subStyle === "pill-neutral" ? t.navy : t.white;
-        ctx.fillText(col.subText, cx, kpiY + 170);
+        ctx.fillStyle = col.subStyle === "pill-neutral" ? t.navy : t.white;
+        drawCenteredRuns(ctx, cx, kpiY + 170, col.subRuns, isRtl, 7);
       } else {
-        ctx.fillStyle =
-          col.subStyle === "cyan" ? t.skyStrong : t.slate500;
-        ctx.fillText(fitText(ctx, col.subText, colW - 28), cx, kpiY + 170);
+        ctx.fillStyle = t.slate500;
+        drawCenteredRuns(ctx, cx, kpiY + 168, col.subRuns, isRtl, 6);
       }
     }
     ctx.restore();
   });
 
-  // 7. Split 4-Player Showcase: 2 Top Performers (one side) | GW Killer + Lowest XI (other side)
+  // 7. Split 4-Player Showcase: Top 2 Performers (Right) | GW Killer + Lowest XI (Left)
   const activeStarters = [...data.squad.pitchStarters, ...data.squad.benchSlots]
     .filter((s) => s.isActiveScoring && s.player !== null);
 
+  const netImpactForSlot = (s: (typeof activeStarters)[number]): number => {
+    const eoPct =
+      data.rank.playerEoMap[s.element]?.nearEo ??
+      s.player?.selectedByPercent ??
+      0;
+    return (s.effectiveMultiplier - eoPct / 100) * s.rawPoints;
+  };
+
+  // Top 2 Performers: highest multiplied GW points, tie-broken by raw pts then highest positive rank boost
   const sortedTop = [...activeStarters].sort(
     (a, b) =>
-      b.multipliedPoints - a.multipliedPoints || b.rawPoints - a.rawPoints
+      b.multipliedPoints - a.multipliedPoints ||
+      b.rawPoints - a.rawPoints ||
+      netImpactForSlot(b) - netImpactForSlot(a)
   );
   const topTwoSlots = sortedTop.slice(0, 2);
   const topTwoIds = new Set(topTwoSlots.map((s) => s.element));
@@ -434,7 +515,7 @@ async function renderLiveRankCanvas(
     variant: "top",
   }));
 
-  // Killer Card (from calibrated rank.killerPlayer or top scored threat fallback)
+  // Gameweek Killer: true #1 rank killer (calibrated rank.killerPlayer or top scored rival threat)
   let killerCard: ShareCardPlayerItem | null = null;
   if (data.rank.killerPlayer) {
     killerCard = {
@@ -459,27 +540,24 @@ async function renderLiveRankCanvas(
     };
   }
 
-  // Lowest XI Card (from calibrated rank.flopPlayer or lowest active starter not in topTwo)
-  let lowestCard: ShareCardPlayerItem | null = null;
-  if (data.rank.flopPlayer && !topTwoIds.has(data.rank.flopPlayer.player.id)) {
-    lowestCard = {
-      code: data.rank.flopPlayer.player.code,
-      teamCode: data.rank.flopPlayer.player.teamCode,
-      webName: data.rank.flopPlayer.player.webName,
-      points: data.rank.flopPlayer.multipliedPoints,
-      multiplier: data.rank.flopPlayer.userMultiplier,
-      variant: "lowest",
-      badgeText: copy.shareCanvasBadgeLowest,
-    };
-  } else {
-    const lowestSlot = [...activeStarters]
-      .filter((s) => !topTwoIds.has(s.element))
-      .sort(
-        (a, b) =>
-          a.multipliedPoints - b.multipliedPoints || a.rawPoints - b.rawPoints
-      )[0];
-    if (lowestSlot?.player) {
-      lowestCard = {
+  // Lowest Scorer in Team: strictly the active starter with the FEWEST GW points (preferring played/started)
+  const lowestPool = activeStarters.filter((s) => !topTwoIds.has(s.element));
+  const startedLowestPool = lowestPool.filter(
+    (s) => s.minutes > 0 || s.allFixturesFinished || s.fixtures.some((f) => f.started)
+  );
+  const effectiveLowestPool =
+    startedLowestPool.length > 0 ? startedLowestPool : lowestPool;
+
+  const lowestSlot = [...effectiveLowestPool].sort(
+    (a, b) =>
+      a.multipliedPoints - b.multipliedPoints ||
+      a.rawPoints - b.rawPoints ||
+      (b.player?.nowCost ?? 0) - (a.player?.nowCost ?? 0) ||
+      netImpactForSlot(a) - netImpactForSlot(b)
+  )[0];
+
+  const lowestCard: ShareCardPlayerItem | null = lowestSlot?.player
+    ? {
         code: lowestSlot.player.code,
         teamCode: lowestSlot.player.teamCode,
         webName: lowestSlot.player.webName,
@@ -487,16 +565,15 @@ async function renderLiveRankCanvas(
         multiplier: lowestSlot.effectiveMultiplier,
         variant: "lowest",
         badgeText: copy.shareCanvasBadgeLowest,
-      };
-    }
-  }
+      }
+    : null;
 
   const hurtTwoCards: ShareCardPlayerItem[] = [killerCard, lowestCard].filter(
     (c): c is ShareCardPlayerItem => c !== null
   );
 
-  // Place Top Performers on Right & Hurts on Left (matching user request: اليمين Top Performers والشمال Killer & Lowest)
-  const rightPair = topTwoCards;
+  // Place Top Performers on Right (#1 on far right in RTL for natural reading) & Killer + Lowest on Left
+  const rightPair = isRtl ? [...topTwoCards].reverse() : topTwoCards;
   const leftPair = hurtTwoCards;
 
   const allCards = [...leftPair, ...rightPair];

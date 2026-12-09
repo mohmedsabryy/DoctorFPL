@@ -2628,6 +2628,8 @@ export const ar: Dictionary = {
     shareCanvasGwPts: "نقاط الجولة",
     shareCanvasTotalPts: "الإجمالي العام",
     shareCanvasSafety: "حد الأمان",
+    shareCanvasGwAvg: "متوسط الجولة",
+    shareCanvasGwRankLabel: "الجولة",
     shareCanvasGwAvgSub: "المتوسط {avg}",
     shareCanvasGwRankSub: "الجولة #{rank}",
     shareCanvasSafetyOnLine: "على الأمان",

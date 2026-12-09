@@ -2656,6 +2656,8 @@ export const en = {
     shareCanvasGwPts: "GW POINTS",
     shareCanvasTotalPts: "TOTAL POINTS",
     shareCanvasSafety: "SAFETY",
+    shareCanvasGwAvg: "AVERAGE",
+    shareCanvasGwRankLabel: "GW",
     shareCanvasGwAvgSub: "Avg {avg}",
     shareCanvasGwRankSub: "GW #{rank}",
     shareCanvasSafetyOnLine: "On Safety",

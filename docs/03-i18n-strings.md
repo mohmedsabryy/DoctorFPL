@@ -2226,6 +2226,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.shareCanvasGwPts` | GW POINTS | نقاط الجولة |
 | `live.shareCanvasTotalPts` | TOTAL POINTS | الإجمالي العام |
 | `live.shareCanvasSafety` | SAFETY | حد الأمان |
+| `live.shareCanvasGwAvg` | AVERAGE | متوسط الجولة |
+| `live.shareCanvasGwRankLabel` | GW | الجولة |
 | `live.shareCanvasGwAvgSub` | Avg {avg} | المتوسط {avg} |
 | `live.shareCanvasGwRankSub` | GW #{rank} | الجولة #{rank} |
 | `live.shareCanvasSafetyOnLine` | On Safety | على الأمان |
@@ -2810,4 +2812,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2709 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2711 keys, generated from `src/i18n/dictionaries/en.ts`._
