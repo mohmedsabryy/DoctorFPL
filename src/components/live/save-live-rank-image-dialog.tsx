@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Download, Share2 } from "lucide-react";
+import { Download, Share2, X } from "lucide-react";
 import {
   FACEBOOK_BRAND_BLUE,
   FACEBOOK_MARK_D,
@@ -11,9 +11,9 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -23,6 +23,7 @@ import { getPlayerImage } from "@/lib/player-image";
 import { getTeamBadge } from "@/lib/team-badge";
 import { toastError, toastSuccess } from "@/lib/toast";
 import type { LiveManagerDashboardData } from "@/server/services/live-rank";
+import { pointUnitForCount } from "./live-format";
 
 const UNIT = ["p", "x"].join("");
 const numberFormat = new Intl.NumberFormat("en-US");
@@ -58,6 +59,10 @@ function fitText(
     trimmed = trimmed.slice(0, -1);
   }
   return `${trimmed}…`;
+}
+
+function isolateLtr(val: string): string {
+  return `\u2066${val}\u2069`;
 }
 
 function loadImg(src: string, anon = false): Promise<HTMLImageElement | null> {
@@ -98,6 +103,8 @@ type CardTokens = {
   pitchStrong: string;
   pitchSoft: string;
   danger: string;
+  arrowUp: string;
+  arrowDown: string;
   white: string;
   canvas: string;
   slate100: string;
@@ -105,6 +112,7 @@ type CardTokens = {
   slate500: string;
   slate700: string;
   skyBright: string;
+  skyStrong: string;
   bodyFont: string;
 };
 
@@ -121,6 +129,8 @@ function readTokens(): CardTokens {
     pitchStrong: val("--color-pitch-strong"),
     pitchSoft: val("--color-pitch-soft"),
     danger: val("--color-danger"),
+    arrowUp: val("--color-fpl-arrow-up") || val("--color-pitch-strong"),
+    arrowDown: val("--color-fpl-arrow-down") || val("--color-danger"),
     white: val("--color-white"),
     canvas: val("--color-canvas"),
     slate100: val("--color-slate-100"),
@@ -128,9 +138,20 @@ function readTokens(): CardTokens {
     slate500: val("--color-slate-500"),
     slate700: val("--color-slate-700"),
     skyBright: val("--color-sky-bright"),
+    skyStrong: val("--color-sky-strong") || val("--color-sky-bright"),
     bodyFont,
   };
 }
+
+type ShareCardPlayerItem = {
+  code: number;
+  teamCode: number;
+  webName: string;
+  points: number;
+  multiplier: number;
+  variant: "top" | "killer" | "lowest";
+  badgeText?: string;
+};
 
 async function renderLiveRankCanvas(
   data: LiveManagerDashboardData,
@@ -154,7 +175,7 @@ async function renderLiveRankCanvas(
   ctx.fillRect(0, 0, W, H);
 
   // 2. Royal Broadcast Navy Top Arena
-  const headerH = 520;
+  const headerH = 500;
   const grad = ctx.createLinearGradient(0, 0, W, headerH);
   grad.addColorStop(0, t.navyDeep);
   grad.addColorStop(0.6, t.navy);
@@ -179,7 +200,7 @@ async function renderLiveRankCanvas(
 
   // 3. Brand Lockup (Hex-Shield Lion + DOCTOR FPL) + GW Live Pill
   ctx.save();
-  ctx.translate(64, 52);
+  ctx.translate(64, 48);
   ctx.scale(0.22, 0.22);
   const crownPath = new Path2D(LION_CROWN_D);
   const bodyPath = new Path2D(LION_HEX_BODY_D);
@@ -195,76 +216,86 @@ async function renderLiveRankCanvas(
   ctx.textBaseline = "middle";
   ctx.font = canvasFont(900, 34, t.bodyFont);
   ctx.fillStyle = t.white;
-  ctx.fillText("DOCTOR", 132, 82);
+  ctx.fillText("DOCTOR", 132, 78);
   const docW = ctx.measureText("DOCTOR ").width;
   ctx.fillStyle = t.pitch;
-  ctx.fillText("FPL", 132 + docW, 82);
+  ctx.fillText("FPL", 132 + docW, 78);
 
   // GW Pill on Top-Right
   const gwBadgeText = data.allMatchesFinished
     ? format(copy.shareCanvasFinalGw, { gw: data.gameweekId })
     : format(copy.shareCanvasLiveGw, { gw: data.gameweekId });
+  ctx.direction = isRtl ? "rtl" : "ltr";
   ctx.font = canvasFont(800, 22, t.bodyFont);
   const badgeW = ctx.measureText(gwBadgeText).width + 44;
-  drawRoundRect(ctx, W - 64 - badgeW, 58, badgeW, 48, 24);
+  drawRoundRect(ctx, W - 64 - badgeW, 54, badgeW, 48, 24);
   ctx.fillStyle = t.pitch;
   ctx.fill();
   ctx.fillStyle = t.navyDeep;
   ctx.textAlign = "center";
-  ctx.fillText(gwBadgeText, W - 64 - badgeW / 2, 83);
+  ctx.fillText(gwBadgeText, W - 64 - badgeW / 2, 79);
   ctx.restore();
 
   // 4. Team Name & Manager Name
   ctx.save();
   ctx.textAlign = "center";
   ctx.fillStyle = t.white;
-  ctx.font = canvasFont(900, 46, t.bodyFont);
+  ctx.font = canvasFont(900, 44, t.bodyFont);
   ctx.fillText(
     fitText(ctx, data.manager.teamName || data.manager.managerName, W - 140),
     W / 2,
-    176
+    164
   );
   ctx.fillStyle = t.skyBright;
-  ctx.font = canvasFont(600, 26, t.bodyFont);
+  ctx.font = canvasFont(600, 25, t.bodyFont);
   ctx.fillText(
     fitText(ctx, `${data.manager.managerName} · #${data.manager.id}`, W - 160),
     W / 2,
-    222
+    208
   );
 
-  // 5. Centerpiece: LIVE OVERALL RANK + ARROW
+  // 5. Centerpiece: LIVE OVERALL RANK + ARROW + %
   ctx.fillStyle = t.slate200;
-  ctx.font = canvasFont(700, 22, t.bodyFont);
-  ctx.fillText(copy.shareCanvasLiveRank, W / 2, 286);
+  ctx.font = canvasFont(700, 21, t.bodyFont);
+  ctx.fillText(copy.shareCanvasLiveRank, W / 2, 266);
 
   ctx.direction = "ltr";
-  const rankStr = `#${numberFormat.format(data.rank.estimatedLiveRank)}`;
-  ctx.font = canvasFont(900, 96, t.bodyFont);
+  const shownRank = data.rank.postSubsRank;
+  const rankStr = `#${numberFormat.format(shownRank)}`;
+  ctx.font = canvasFont(900, 92, t.bodyFont);
   ctx.fillStyle = t.white;
-  ctx.fillText(rankStr, W / 2, 368);
+  ctx.fillText(rankStr, W / 2, 348);
 
-  // Rank Delta Arrow Pill
+  // Rank Delta Arrow Pill (with % change)
   const delta = data.rank.rankDelta ?? 0;
+  let pctSuffix = "";
+  if (data.rank.preGwRank && data.rank.preGwRank > 0 && delta !== 0) {
+    const rawPct = (delta / data.rank.preGwRank) * 100;
+    const absPct = Math.abs(rawPct);
+    const fmtPct = absPct < 1 ? absPct.toFixed(2) : absPct.toFixed(1);
+    pctSuffix = ` (${rawPct > 0 ? `+${fmtPct}%` : `-${fmtPct}%`})`;
+  }
   const arrowSymbol = delta > 0 ? "▲" : delta < 0 ? "▼" : "—";
   const deltaFormatted =
     delta > 0
-      ? `${arrowSymbol} +${numberFormat.format(delta)}`
+      ? `${arrowSymbol} +${numberFormat.format(delta)}${pctSuffix}`
       : delta < 0
-        ? `${arrowSymbol} -${numberFormat.format(Math.abs(delta))}`
+        ? `${arrowSymbol} -${numberFormat.format(Math.abs(delta))}${pctSuffix}`
         : copy.kpiRankHold;
 
-  ctx.font = canvasFont(800, 28, t.bodyFont);
-  const pillW = Math.max(220, ctx.measureText(deltaFormatted).width + 56);
-  drawRoundRect(ctx, (W - pillW) / 2, 420, pillW, 54, 27);
-  ctx.fillStyle = delta >= 0 ? t.pitch : t.danger;
+  ctx.font = canvasFont(800, 26, t.bodyFont);
+  const pillW = Math.max(240, ctx.measureText(deltaFormatted).width + 52);
+  drawRoundRect(ctx, (W - pillW) / 2, 398, pillW, 52, 26);
+  ctx.fillStyle = delta >= 0 ? t.pitch : t.arrowDown;
   ctx.fill();
   ctx.fillStyle = delta >= 0 ? t.navyDeep : t.white;
-  ctx.fillText(deltaFormatted, W / 2, 448);
+  ctx.textBaseline = "middle";
+  ctx.fillText(deltaFormatted, W / 2, 425);
   ctx.restore();
 
-  // 6. Floating 3-Column KPI Scoreboard Card
-  const kpiY = 500;
-  const kpiH = 190;
+  // 6. Floating 3-Column KPI Scoreboard Card (GW Pts + Avg | Safety + Gap | Total + GW Rank)
+  const kpiY = 478;
+  const kpiH = 212;
   const kpiX = 56;
   const kpiW = W - 112;
   drawRoundRect(ctx, kpiX, kpiY, kpiW, kpiH, 28);
@@ -274,128 +305,328 @@ async function renderLiveRankCanvas(
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  const safetySign =
-    data.rank.safetyDelta > 0
-      ? `+${data.rank.safetyDelta}`
-      : `${data.rank.safetyDelta}`;
-  const cols = [
+  const safetyDelta = data.rank.safetyDelta;
+  const absSafetyDelta = Math.abs(safetyDelta);
+  const safetyDeltaText =
+    safetyDelta > 0
+      ? `${isolateLtr(`+${safetyDelta}`)} ${pointUnitForCount(absSafetyDelta, copy)}`
+      : safetyDelta < 0
+        ? `${isolateLtr(`-${absSafetyDelta}`)} ${pointUnitForCount(absSafetyDelta, copy)}`
+        : copy.shareCanvasSafetyOnLine;
+
+  const avgText = format(copy.shareCanvasGwAvgSub, {
+    avg: isolateLtr(`${Math.round(data.rank.overallAverageNet)}`),
+  });
+  const gwRankText = data.rank.gwRank
+    ? format(copy.shareCanvasGwRankSub, {
+        rank: isolateLtr(numberFormat.format(data.rank.gwRank)),
+      })
+    : "";
+
+  type KpiColumn = {
+    label: string;
+    value: string;
+    accent: string;
+    subText: string;
+    subStyle: "pill-up" | "pill-down" | "pill-neutral" | "cyan" | "muted";
+  };
+
+  const baseCols: KpiColumn[] = [
     {
       label: copy.shareCanvasGwPts,
       value: `${data.squad.netGwPoints}`,
       accent: t.navy,
+      subText: avgText,
+      subStyle: "cyan",
     },
     {
       label: copy.shareCanvasSafety,
-      value: safetySign,
-      accent: data.rank.safetyDelta >= 0 ? t.pitchStrong : t.danger,
+      value: `${data.rank.safetyScore}`,
+      accent: t.navy,
+      subText: safetyDeltaText,
+      subStyle:
+        safetyDelta > 0
+          ? "pill-up"
+          : safetyDelta < 0
+            ? "pill-down"
+            : "pill-neutral",
     },
     {
       label: copy.shareCanvasTotalPts,
       value: numberFormat.format(data.squad.liveTotalPoints),
       accent: t.navy,
+      subText: gwRankText,
+      subStyle: "muted",
     },
   ];
+  const cols = isRtl ? [...baseCols].reverse() : baseCols;
 
   const colW = kpiW / 3;
   cols.forEach((col, idx) => {
     const cx = kpiX + colW * idx + colW / 2;
     if (idx > 0) {
       ctx.beginPath();
-      ctx.moveTo(kpiX + colW * idx, kpiY + 34);
-      ctx.lineTo(kpiX + colW * idx, kpiY + kpiH - 34);
+      ctx.moveTo(kpiX + colW * idx, kpiY + 30);
+      ctx.lineTo(kpiX + colW * idx, kpiY + kpiH - 30);
       ctx.strokeStyle = t.slate200;
       ctx.lineWidth = 2;
       ctx.stroke();
     }
     ctx.save();
     ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.direction = isRtl ? "rtl" : "ltr";
     ctx.fillStyle = t.slate500;
-    ctx.font = canvasFont(700, 21, t.bodyFont);
-    ctx.fillText(col.label, cx, kpiY + 58);
+    ctx.font = canvasFont(800, 20, t.bodyFont);
+    ctx.fillText(col.label, cx, kpiY + 42);
 
     ctx.direction = "ltr";
     ctx.fillStyle = col.accent;
-    ctx.font = canvasFont(900, 58, t.bodyFont);
-    ctx.fillText(col.value, cx, kpiY + 132);
+    ctx.font = canvasFont(900, 56, t.bodyFont);
+    ctx.fillText(col.value, cx, kpiY + 108);
+
+    if (col.subText) {
+      ctx.direction = isRtl ? "rtl" : "ltr";
+      ctx.font = canvasFont(800, 21, t.bodyFont);
+      if (
+        col.subStyle === "pill-up" ||
+        col.subStyle === "pill-down" ||
+        col.subStyle === "pill-neutral"
+      ) {
+        const subW = Math.max(118, ctx.measureText(col.subText).width + 32);
+        drawRoundRect(ctx, cx - subW / 2, kpiY + 150, subW, 38, 19);
+        ctx.fillStyle =
+          col.subStyle === "pill-up"
+            ? t.arrowUp
+            : col.subStyle === "pill-down"
+              ? t.arrowDown
+              : t.slate200;
+        ctx.fill();
+        ctx.fillStyle =
+          col.subStyle === "pill-neutral" ? t.navy : t.white;
+        ctx.fillText(col.subText, cx, kpiY + 170);
+      } else {
+        ctx.fillStyle =
+          col.subStyle === "cyan" ? t.skyStrong : t.slate500;
+        ctx.fillText(fitText(ctx, col.subText, colW - 28), cx, kpiY + 170);
+      }
+    }
     ctx.restore();
   });
 
-  // 7. Top 4 Performers Showcase
-  const topPerformers = [...data.squad.pitchStarters, ...data.squad.benchSlots]
-    .filter((s) => s.isActiveScoring && s.player !== null)
-    .sort(
-      (a, b) =>
-        b.multipliedPoints - a.multipliedPoints || b.rawPoints - a.rawPoints
-    )
-    .slice(0, 4);
+  // 7. Split 4-Player Showcase: 2 Top Performers (one side) | GW Killer + Lowest XI (other side)
+  const activeStarters = [...data.squad.pitchStarters, ...data.squad.benchSlots]
+    .filter((s) => s.isActiveScoring && s.player !== null);
 
+  const sortedTop = [...activeStarters].sort(
+    (a, b) =>
+      b.multipliedPoints - a.multipliedPoints || b.rawPoints - a.rawPoints
+  );
+  const topTwoSlots = sortedTop.slice(0, 2);
+  const topTwoIds = new Set(topTwoSlots.map((s) => s.element));
+
+  const topTwoCards: ShareCardPlayerItem[] = topTwoSlots.map((slot) => ({
+    code: slot.player!.code,
+    teamCode: slot.player!.teamCode,
+    webName: slot.player!.webName,
+    points: slot.multipliedPoints,
+    multiplier: slot.effectiveMultiplier,
+    variant: "top",
+  }));
+
+  // Killer Card (from calibrated rank.killerPlayer or top scored threat fallback)
+  let killerCard: ShareCardPlayerItem | null = null;
+  if (data.rank.killerPlayer) {
+    killerCard = {
+      code: data.rank.killerPlayer.player.code,
+      teamCode: data.rank.killerPlayer.player.teamCode,
+      webName: data.rank.killerPlayer.player.webName,
+      points: data.rank.killerPlayer.rawPoints,
+      multiplier: 0,
+      variant: "killer",
+      badgeText: copy.shareCanvasBadgeKiller,
+    };
+  } else if (data.rank.eoNearRank.threatsScored.length > 0) {
+    const th = data.rank.eoNearRank.threatsScored[0]!;
+    killerCard = {
+      code: th.player.code,
+      teamCode: th.player.teamCode,
+      webName: th.player.webName,
+      points: th.livePoints,
+      multiplier: 0,
+      variant: "killer",
+      badgeText: copy.shareCanvasBadgeKiller,
+    };
+  }
+
+  // Lowest XI Card (from calibrated rank.flopPlayer or lowest active starter not in topTwo)
+  let lowestCard: ShareCardPlayerItem | null = null;
+  if (data.rank.flopPlayer && !topTwoIds.has(data.rank.flopPlayer.player.id)) {
+    lowestCard = {
+      code: data.rank.flopPlayer.player.code,
+      teamCode: data.rank.flopPlayer.player.teamCode,
+      webName: data.rank.flopPlayer.player.webName,
+      points: data.rank.flopPlayer.multipliedPoints,
+      multiplier: data.rank.flopPlayer.userMultiplier,
+      variant: "lowest",
+      badgeText: copy.shareCanvasBadgeLowest,
+    };
+  } else {
+    const lowestSlot = [...activeStarters]
+      .filter((s) => !topTwoIds.has(s.element))
+      .sort(
+        (a, b) =>
+          a.multipliedPoints - b.multipliedPoints || a.rawPoints - b.rawPoints
+      )[0];
+    if (lowestSlot?.player) {
+      lowestCard = {
+        code: lowestSlot.player.code,
+        teamCode: lowestSlot.player.teamCode,
+        webName: lowestSlot.player.webName,
+        points: lowestSlot.multipliedPoints,
+        multiplier: lowestSlot.effectiveMultiplier,
+        variant: "lowest",
+        badgeText: copy.shareCanvasBadgeLowest,
+      };
+    }
+  }
+
+  const hurtTwoCards: ShareCardPlayerItem[] = [killerCard, lowestCard].filter(
+    (c): c is ShareCardPlayerItem => c !== null
+  );
+
+  // Place Top Performers on Right & Hurts on Left (matching user request: اليمين Top Performers والشمال Killer & Lowest)
+  const rightPair = topTwoCards;
+  const leftPair = hurtTwoCards;
+
+  const allCards = [...leftPair, ...rightPair];
   const [portraits, crests] = await Promise.all([
-    Promise.all(
-      topPerformers.map((s) =>
-        s.player ? loadPortrait(s.player.code) : Promise.resolve(null)
-      )
-    ),
-    Promise.all(
-      topPerformers.map((s) =>
-        s.player ? loadCrest(s.player.teamCode) : Promise.resolve(null)
-      )
-    ),
+    Promise.all(allCards.map((c) => loadPortrait(c.code))),
+    Promise.all(allCards.map((c) => loadCrest(c.teamCode))),
   ]);
 
+  const portraitByIdx = new Map<ShareCardPlayerItem, HTMLImageElement | null>();
+  const crestByIdx = new Map<ShareCardPlayerItem, HTMLImageElement | null>();
+  allCards.forEach((card, i) => {
+    portraitByIdx.set(card, portraits[i] ?? null);
+    crestByIdx.set(card, crests[i] ?? null);
+  });
+
+  const centerGap = 36;
+  const innerGap = 16;
+  const halfW = (kpiW - centerGap) / 2;
+  const cardW = (halfW - innerGap) / 2;
+  const cardH = 398;
+  const headerY = 744;
+  const cardY = 778;
+  const leftHalfX = kpiX;
+  const rightHalfX = kpiX + halfW + centerGap;
+
+  // Vertical Center Divider between the two halves
   ctx.save();
-  ctx.textAlign = "center";
-  ctx.fillStyle = t.navy;
-  ctx.font = canvasFont(800, 26, t.bodyFont);
-  ctx.fillText(copy.shareCanvasTopStars, W / 2, 756);
+  ctx.beginPath();
+  ctx.moveTo(W / 2, headerY - 12);
+  ctx.lineTo(W / 2, cardY + cardH);
+  ctx.strokeStyle = t.slate200;
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.restore();
 
-  const cardGap = 20;
-  const starCardW = (kpiW - cardGap * 3) / 4;
-  const starCardH = 380;
-  const starY = 790;
+  // Half Headers
+  const drawHalfHeader = (
+    cx: number,
+    title: string,
+    dotColor: string,
+    textColor: string
+  ) => {
+    ctx.save();
+    ctx.direction = isRtl ? "rtl" : "ltr";
+    ctx.font = canvasFont(800, 23, t.bodyFont);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const textW = ctx.measureText(title).width;
+    ctx.fillStyle = textColor;
+    ctx.fillText(title, cx, headerY);
 
-  topPerformers.forEach((slot, idx) => {
-    const x = kpiX + idx * (starCardW + cardGap);
-    drawRoundRect(ctx, x, starY, starCardW, starCardH, 24);
+    ctx.beginPath();
+    const dotX = isRtl ? cx + textW / 2 + 16 : cx - textW / 2 - 16;
+    ctx.arc(dotX, headerY, 6, 0, Math.PI * 2);
+    ctx.fillStyle = dotColor;
+    ctx.fill();
+    ctx.restore();
+  };
+
+  drawHalfHeader(
+    leftHalfX + halfW / 2,
+    copy.shareCanvasHurtsHeading,
+    t.arrowDown,
+    t.arrowDown
+  );
+  drawHalfHeader(
+    rightHalfX + halfW / 2,
+    copy.shareCanvasTopTwoHeading,
+    t.arrowUp,
+    t.navy
+  );
+
+  const drawPlayerCard = (card: ShareCardPlayerItem, x: number) => {
+    const isKiller = card.variant === "killer";
+    const isLowest = card.variant === "lowest";
+    const isHurt = isKiller || isLowest;
+
+    drawRoundRect(ctx, x, cardY, cardW, cardH, 24);
     ctx.fillStyle = t.white;
     ctx.fill();
-    ctx.strokeStyle = t.slate200;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = isKiller ? t.arrowDown : t.slate200;
+    ctx.lineWidth = isKiller ? 2.5 : 2;
     ctx.stroke();
 
-    // Top dark portrait stage
+    // Top dark portrait stage (same broadcast style!)
     ctx.save();
-    drawRoundRect(ctx, x + 8, starY + 8, starCardW - 16, 218, 18);
+    drawRoundRect(ctx, x + 8, cardY + 8, cardW - 16, 222, 18);
     ctx.fillStyle = t.navyDeep;
     ctx.fill();
     ctx.clip();
 
-    const portrait = portraits[idx];
+    const portrait = portraitByIdx.get(card);
     if (portrait) {
-      const targetH = 208;
+      const targetH = 212;
       const aspect = portrait.width / Math.max(1, portrait.height);
       const targetW = targetH * aspect;
       ctx.drawImage(
         portrait,
-        x + (starCardW - targetW) / 2,
-        starY + 18,
+        x + (cardW - targetW) / 2,
+        cardY + 18,
         targetW,
         targetH
       );
     }
     ctx.restore();
 
-    // Club crest
-    const crest = crests[idx];
+    // Club crest top-left
+    const crest = crestByIdx.get(card);
     if (crest) {
-      ctx.drawImage(crest, x + 18, starY + 18, 36, 36);
+      ctx.drawImage(crest, x + 18, cardY + 18, 36, 36);
     }
 
-    // Captain Pill
-    if (slot.effectiveMultiplier >= 2) {
+    // Top-right badge: Captain pill (C / 3×C) OR Role badge (KILLER / LOWEST)
+    if (card.badgeText) {
+      ctx.save();
+      ctx.direction = isRtl ? "rtl" : "ltr";
+      ctx.font = canvasFont(900, 15, t.bodyFont);
+      const bW = Math.max(64, ctx.measureText(card.badgeText).width + 20);
+      drawRoundRect(ctx, x + cardW - 16 - bW, cardY + 18, bW, 30, 15);
+      ctx.fillStyle = isKiller ? t.arrowDown : t.slate700;
+      ctx.fill();
+      ctx.fillStyle = t.white;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(card.badgeText, x + cardW - 16 - bW / 2, cardY + 34);
+      ctx.restore();
+    } else if (card.multiplier >= 2) {
       ctx.save();
       ctx.direction = "ltr";
-      drawRoundRect(ctx, x + starCardW - 62, starY + 18, 44, 30, 15);
+      drawRoundRect(ctx, x + cardW - 60, cardY + 18, 44, 30, 15);
       ctx.fillStyle = t.pitch;
       ctx.fill();
       ctx.fillStyle = t.navyDeep;
@@ -403,9 +634,9 @@ async function renderLiveRankCanvas(
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(
-        slot.effectiveMultiplier === 3 ? "3×C" : "C",
-        x + starCardW - 40,
-        starY + 33
+        card.multiplier === 3 ? "3×C" : "C",
+        x + cardW - 38,
+        cardY + 33
       );
       ctx.restore();
     }
@@ -415,22 +646,39 @@ async function renderLiveRankCanvas(
     ctx.direction = "ltr";
     ctx.textAlign = "center";
     ctx.fillStyle = t.navy;
-    ctx.font = canvasFont(800, 24, t.bodyFont);
+    ctx.font = canvasFont(800, 23, t.bodyFont);
     ctx.fillText(
-      fitText(ctx, slot.player?.webName ?? "---", starCardW - 24),
-      x + starCardW / 2,
-      starY + 266
+      fitText(ctx, card.webName, cardW - 22),
+      x + cardW / 2,
+      cardY + 272
     );
 
     // Points Capsule
-    drawRoundRect(ctx, x + 22, starY + 296, starCardW - 44, 58, 16);
-    ctx.fillStyle = slot.multipliedPoints >= 10 ? t.pitch : t.navyDeep;
+    drawRoundRect(ctx, x + 20, cardY + 306, cardW - 40, 62, 16);
+    if (isKiller) {
+      ctx.fillStyle = t.arrowDown;
+    } else if (isLowest) {
+      ctx.fillStyle = t.slate700;
+    } else {
+      ctx.fillStyle = card.points >= 10 ? t.pitch : t.navyDeep;
+    }
     ctx.fill();
-    ctx.fillStyle = slot.multipliedPoints >= 10 ? t.navyDeep : t.white;
+
+    ctx.fillStyle = !isHurt && card.points >= 10 ? t.navyDeep : t.white;
     ctx.font = canvasFont(900, 32, t.bodyFont);
     ctx.textBaseline = "middle";
-    ctx.fillText(`${slot.multipliedPoints}`, x + starCardW / 2, starY + 326);
+    ctx.fillText(`${card.points}`, x + cardW / 2, cardY + 338);
     ctx.restore();
+  };
+
+  leftPair.forEach((card, idx) => {
+    const x = leftHalfX + idx * (cardW + innerGap);
+    drawPlayerCard(card, x);
+  });
+
+  rightPair.forEach((card, idx) => {
+    const x = rightHalfX + idx * (cardW + innerGap);
+    drawPlayerCard(card, x);
   });
 
   // 8. Bottom Facebook Attribution Pill
@@ -482,7 +730,6 @@ export function SaveLiveRankImageDialog({
 
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [rendering, setRendering] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -495,7 +742,8 @@ export function SaveLiveRankImageDialog({
         if (!cancelled) setDataUrl(url);
       })
       .catch(() => {
-        if (!cancelled) toastError("live-share-error", commonCopy.unavailableHeading);
+        if (!cancelled)
+          toastError("live-share-error", commonCopy.unavailableHeading);
       })
       .finally(() => {
         if (!cancelled) setRendering(false);
@@ -535,80 +783,66 @@ export function SaveLiveRankImageDialog({
     }
   };
 
-  const handleCopy = async () => {
-    if (!dataUrl) return;
-    try {
-      const blob = await (await fetch(dataUrl)).blob();
-      await navigator.clipboard.write([
-        new ClipboardItem({ "image/png": blob }),
-      ]);
-      setCopied(true);
-      toastSuccess("live-share-copy", copy.shareCopiedToast);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      handleDownload();
-    }
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[var(--live-share-dialog-w)] overflow-x-hidden">
-        <DialogHeader className="sr-only">
-          <DialogTitle>{copy.shareDialogTitle}</DialogTitle>
-          <DialogDescription>{copy.shareDialogDesc}</DialogDescription>
-        </DialogHeader>
+      <DialogContent
+        showCloseButton={false}
+        className="max-w-[var(--live-share-dialog-w)] overflow-x-hidden p-3.5 sm:p-4"
+      >
+        <DialogDescription className="sr-only">
+          {copy.shareDialogDesc}
+        </DialogDescription>
 
-        <div className="space-y-3">
-          <div className="flex min-h-72 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
-            {rendering || !dataUrl ? (
-              <Spinner className="size-7 text-navy" />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={dataUrl}
-                alt={copy.shareDialogTitle}
-                className="max-h-[68vh] w-auto object-contain"
-              />
-            )}
-          </div>
+        {/* Clean Top Header Bar with Unobstructed Close (X) Button Above the Image */}
+        <div className="flex items-center justify-between gap-2">
+          <DialogTitle className="font-sans text-sm font-extrabold text-navy">
+            {copy.shareDialogTitle}
+          </DialogTitle>
+          <DialogClose
+            aria-label={commonCopy.close}
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-600 transition-colors hover:bg-slate-100 hover:text-navy"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </DialogClose>
+        </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <Button
-              type="button"
-              onClick={handleDownload}
-              disabled={!dataUrl}
-              className="btn-tactile-pitch gap-1.5 font-bold"
-            >
-              <Download aria-hidden="true" className="size-4" />
-              <span className="truncate">{copy.shareDownloadBtn}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleNativeShare}
-              disabled={!dataUrl}
-              className="gap-1.5 font-bold"
-            >
-              <Share2 aria-hidden="true" className="size-4" />
-              <span className="truncate">{copy.shareNativeBtn}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleCopy}
-              disabled={!dataUrl}
-              className="gap-1.5 font-bold"
-            >
-              {copied ? (
-                <Check aria-hidden="true" className="size-4 text-pitch-strong" />
-              ) : (
-                <Copy aria-hidden="true" className="size-4" />
-              )}
-              <span className="truncate">
-                {copied ? copy.shareCopiedBtn : copy.shareCopyBtn}
-              </span>
-            </Button>
-          </div>
+        {/* High-Resolution Broadcast Card Preview */}
+        <div className="flex min-h-72 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+          {rendering || !dataUrl ? (
+            <Spinner className="size-7 text-navy" />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={dataUrl}
+              alt={copy.shareDialogTitle}
+              className="max-h-[66vh] w-auto object-contain"
+            />
+          )}
+        </div>
+
+        {/* Clean Compact 2-Button Action Row: Download & Share Only */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleDownload}
+            disabled={!dataUrl}
+            className="btn-tactile-pitch h-9 gap-1.5 rounded-xl text-xs font-extrabold"
+          >
+            <Download aria-hidden="true" className="size-3.5" />
+            <span>{copy.shareDownloadBtn}</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleNativeShare}
+            disabled={!dataUrl}
+            className="h-9 gap-1.5 rounded-xl text-xs font-extrabold text-navy"
+          >
+            <Share2 aria-hidden="true" className="size-3.5" />
+            <span>{copy.shareNativeBtn}</span>
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

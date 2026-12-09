@@ -2214,7 +2214,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.rivalMultVs` | {you}× vs {them}× | {you}× مقابل {them}× |
 | `live.shareDialogTitle` | Share Live Rank Card | مشاركة بطاقة الترتيب المباشر |
 | `live.shareDialogDesc` | High-resolution 1080×1350 broadcast card ready for social media. | بطاقة بث عالية الدقة (1080×1350) جاهزة للنشر على فيسبوك وواتساب. |
-| `live.shareDownloadBtn` | Download Image | تحميل الصورة |
+| `live.shareDownloadBtn` | Download | تحميل |
 | `live.shareNativeBtn` | Share | مشاركة |
 | `live.shareCopyBtn` | Copy | نسخ |
 | `live.shareCopiedBtn` | Copied | تم النسخ |
@@ -2225,8 +2225,15 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.shareCanvasLiveRank` | LIVE OVERALL RANK | الترتيب العالمي المباشر |
 | `live.shareCanvasGwPts` | GW POINTS | نقاط الجولة |
 | `live.shareCanvasTotalPts` | TOTAL POINTS | الإجمالي العام |
-| `live.shareCanvasSafety` | VS SAFETY | فارق السهم الأخضر |
+| `live.shareCanvasSafety` | SAFETY | حد الأمان |
+| `live.shareCanvasGwAvgSub` | Avg {avg} | المتوسط {avg} |
+| `live.shareCanvasGwRankSub` | GW #{rank} | الجولة #{rank} |
+| `live.shareCanvasSafetyOnLine` | On Safety | على الأمان |
 | `live.shareCanvasTopStars` | TOP GAMEWEEK PERFORMERS | أبرز نجوم الجولة في التشكيلة |
+| `live.shareCanvasTopTwoHeading` | TOP PERFORMERS | أفضل لاعبيك |
+| `live.shareCanvasHurtsHeading` | KILLER & LOWEST | كابوس الجولة والأقل |
+| `live.shareCanvasBadgeKiller` | KILLER | كابوس |
+| `live.shareCanvasBadgeLowest` | LOWEST | الأقل |
 | `live.shareCanvasFollowFb` | Follow us on Facebook: Doctor Fantasy | تابعونا على فيسبوك: Doctor Fantasy |
 | `live.viewLiveRankCta` | Live Rank & Mini-Leagues | الترتيب والنقاط المباشرة |
 | `live.domainBrand` | doctorfpl.com | doctorfpl.com |
@@ -2803,4 +2810,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2702 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2709 keys, generated from `src/i18n/dictionaries/en.ts`._
