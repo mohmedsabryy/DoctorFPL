@@ -743,13 +743,30 @@ export function LiveHub({
                     }).split("{num}")
                   : null;
 
+              const scaleMax =
+                shownSafety > 0
+                  ? Math.max(
+                      shownSafety * 1.6,
+                      Math.max(0, shownGwPts) * 1.12,
+                      shownSafety + 20
+                    )
+                  : Math.max(10, shownGwPts);
+
+              const safetyMarkerPct =
+                shownSafety > 0
+                  ? Math.max(
+                      25,
+                      Math.min(82, Math.round((shownSafety / scaleMax) * 100))
+                    )
+                  : 0;
+
               const safetyProgressPct =
                 shownSafety > 0
                   ? Math.max(
                       4,
                       Math.min(
                         100,
-                        Math.round((Math.max(0, shownGwPts) / shownSafety) * 100)
+                        Math.round((Math.max(0, shownGwPts) / scaleMax) * 100)
                       )
                     )
                   : 100;
@@ -765,15 +782,31 @@ export function LiveHub({
                         : "live-verdict-strip-neutral"
                   )}
                 >
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 sm:px-4 sm:py-3">
-                    {/* Start: Big Official FPL Arrow + Authoritative 2-Line Verdict */}
-                    <div className="flex min-w-0 items-center gap-3">
-                      <FplOfficialArrowBadge tone={verdictTone} />
+                  <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2.5 sm:px-5 sm:pt-4 sm:pb-3">
+                    {/* Start: Official FPL Arrow Emblem + Athletic Display Verdict */}
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <span
+                        className={cn(
+                          "inline-flex shrink-0",
+                          verdictTone === "up"
+                            ? "live-verdict-arrow-ring-up"
+                            : verdictTone === "down"
+                              ? "live-verdict-arrow-ring-down"
+                              : null
+                        )}
+                      >
+                        <FplOfficialArrowBadge tone={verdictTone} />
+                      </span>
                       <div className="min-w-0">
-                        <p className="text-sm leading-tight font-black sm:text-base">
+                        <p
+                          className={cn(
+                            "font-heading text-lg leading-none font-extrabold sm:text-xl",
+                            locale === "en" && "tracking-wide uppercase"
+                          )}
+                        >
                           {verdictTitle}
                         </p>
-                        <p className="mt-0.5 text-xs leading-snug font-bold text-slate-600 sm:text-sm">
+                        <p className="mt-1 font-sans text-xs leading-snug font-semibold text-slate-600 sm:text-sm">
                           {leadParts ? (
                             <>
                               {leadParts[0]}
@@ -801,12 +834,12 @@ export function LiveHub({
                       </div>
                     </div>
 
-                    {/* End: High-Contrast Safety Gap Capsule */}
+                    {/* End: Architectural Tinted Safety Gap Readout */}
                     <div className="flex shrink-0 flex-col items-end">
                       <span
                         dir="ltr"
                         className={cn(
-                          "inline-flex items-center rounded-xl px-2.5 py-1 font-heading text-xs font-black sm:text-sm",
+                          "inline-flex items-center justify-center rounded-xl px-3 py-1 font-heading text-lg leading-none font-black sm:text-xl",
                           verdictTone === "up"
                             ? "live-verdict-gap-up"
                             : verdictTone === "down"
@@ -820,7 +853,7 @@ export function LiveHub({
                             ? `${shownSafetyDelta}`
                             : "0"}
                       </span>
-                      <span className="mt-1 text-[length:var(--text-badge-micro)] font-bold text-slate-500">
+                      <span className="mt-1 text-[length:var(--text-live-micro)] font-semibold text-slate-400">
                         {format(copy.heroVerdictSafetySub, {
                           pts: shownSafety,
                         })}
@@ -828,17 +861,29 @@ export function LiveHub({
                     </div>
                   </div>
 
+                  {/* Modern Inset Safety Progress Line with Calibrated Safety Threshold Tick */}
                   {shownSafety > 0 ? (
-                    <div className="live-verdict-track h-1 w-full overflow-hidden">
-                      <div
-                        className={cn(
-                          "h-full transition-all duration-300",
-                          verdictTone === "down"
-                            ? "live-verdict-fill-down"
-                            : "live-verdict-fill-up"
-                        )}
-                        style={{ width: `${safetyProgressPct}%` }}
-                      />
+                    <div className="px-4 pb-3 pt-0.5 sm:px-5 sm:pb-3.5">
+                      <div className="relative flex items-center">
+                        <div className="live-verdict-track h-1.5 w-full overflow-hidden rounded-full">
+                          <div
+                            className={cn(
+                              "h-full rounded-full transition-all duration-500 ease-out",
+                              verdictTone === "up"
+                                ? "live-verdict-fill-up"
+                                : verdictTone === "down"
+                                  ? "live-verdict-fill-down"
+                                  : "live-verdict-fill-neutral"
+                            )}
+                            style={{ width: `${safetyProgressPct}%` }}
+                          />
+                        </div>
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-1/2 h-3 w-0.5 -translate-y-1/2 rounded-full bg-navy/55 ring-2 ring-white"
+                          style={{ insetInlineStart: `${safetyMarkerPct}%` }}
+                        />
+                      </div>
                     </div>
                   ) : null}
                 </div>

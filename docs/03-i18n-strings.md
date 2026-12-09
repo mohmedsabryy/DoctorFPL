@@ -451,7 +451,7 @@ numeral systems inside one table destroys column scanning.
 | `players.columns.minutes` | Mins | دقائق |
 | `players.columns.starts` | Starts | أساسي |
 | `players.columns.setPieces` | Set Pieces | الكرات الثابتة |
-| `players.columns.fixtures` | Next 3 | أقرب 3 مباريات |
+| `players.columns.fixtures` | Next 3 | 3 مباريات القادمة |
 | `players.columns.actions` | Compare | مقارنة |
 
 #### players.badges
@@ -774,7 +774,7 @@ numeral systems inside one table destroys column scanning.
 | `planner.actions.openMarketMobile` | Players | اللاعبون |
 | `planner.actions.smartUpgradesMobile` | Doctor Suggest | اقتراحات الدكتور |
 | `planner.actions.quickBestXi` | Best XI | أفضل 11 |
-| `planner.actions.quickChipRadar` | Chip Plan | مخطط الشيبس |
+| `planner.actions.quickChipRadar` | Chip Plan | مخطط الخواص |
 | `planner.actions.quickPlayers` | Players | اللاعبون |
 | `planner.actions.quickUpgrades` | Doctor Suggest | اقتراحات الدكتور |
 | `planner.actions.newPlanMenuAria` | New squad options | خيارات تشكيلة جديدة |
@@ -799,7 +799,7 @@ numeral systems inside one table destroys column scanning.
 | `planner.timeline.prevGwAria` | Previous gameweek | الجولة السابقة |
 | `planner.timeline.nextGwAria` | Next gameweek | الجولة التالية |
 | `planner.timeline.half1EndTag` | H1 End | نهاية الدور ١ |
-| `planner.timeline.half2StartTag` | Chips Reset | تجدد الشيبس |
+| `planner.timeline.half2StartTag` | Chips Reset | تجدد الخواص |
 | `planner.timeline.ftBadge` | {count} FT | {count} تبديلات |
 | `planner.timeline.ftSingle` | 1 Transfer | 1 تبديل |
 | `planner.timeline.ftPlural` | {count} Transfers | {count} تبديلات |
@@ -865,8 +865,8 @@ numeral systems inside one table destroys column scanning.
 | `planner.chips.usedPlanTag` | GW {gw} | الجولة {gw} |
 | `planner.chips.blockedFhTag` | Locked | مغلقة |
 | `planner.chips.expiresWarn` | Half 1 chips expire after GW 19 ({count} GWs left) | شيبس الدور الأول تنتهي بعد الجولة 19 (متبقي {count} جولات) |
-| `planner.chips.radarTrigger` | Chip Plan | مخطط الشيبس |
-| `planner.chips.radarTitle` | Smart Chip Plan | مخطط الشيبس الذكي |
+| `planner.chips.radarTrigger` | Chip Plan | مخطط الخواص |
+| `planner.chips.radarTitle` | Smart Chip Plan | مخطط الخواص الذكي |
 | `planner.chips.radarHalfTag` | H{half} | الدور {half} |
 | `planner.chips.tipReasonTc` | {player} · {fixture} | {player} · {fixture} |
 | `planner.chips.tipReasonBb` | {count}/4 bench playing | {count}/4 دكة تشارك |
@@ -879,7 +879,7 @@ numeral systems inside one table destroys column scanning.
 | `planner.chips.tipReasonWcCrisis` | Squad rebuild ({count} urgent issues) | إنقاذ التشكيلة ({count} مشاكل عاجلة) |
 | `planner.chips.tipReasonWcDgw` | Setup squad for DGW {dgw} Bench Boost | تجهيز الفريق لدبل الجولة {dgw} والبنش بوست |
 | `planner.chips.tipGainBadge` | +{pts} xP | +{pts} xP |
-| `planner.chips.allChipsUsed` | All chips have been used for this season. | تم استخدام جميع الشيبس المتاحة لهذا الموسم. |
+| `planner.chips.allChipsUsed` | All chips have been used for this season. | تم استخدام جميع الخواص المتاحة لهذا الموسم. |
 | `planner.chips.radarBbBest` | Bench Boost: GW {gw} (+{pts} bench xP) | بنش بوست: الجولة {gw} (+{pts} xP للدكة) |
 | `planner.chips.radarTcBest` | Triple Captain: {player} in GW {gw} (+{pts} xP) | تريبل كابتن: {player} في الجولة {gw} (+{pts} xP) |
 | `planner.chips.radarApplyBb` | GW {gw} | الجولة {gw} |
@@ -2119,7 +2119,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.kpiAboveSafety` | +{pts} vs safety | +{pts} فوق السهم الأخضر |
 | `live.kpiBelowSafety` | {pts} vs safety | {pts} عن السهم الأخضر |
 | `live.kpiAtSafety` | Exact safety line | على حد السهم الأخضر تماماً |
-| `live.kpiTop10kAvg` | Top 10k avg: {pts} | متوسط أول 10 آلاف: {pts} |
+| `live.kpiTop10kAvg` | Top 10k avg: {pts} | متوسط أول 10K: {pts} |
 | `live.kpiNearAvg` | Near-rank avg: {pts} | متوسط شريحتك: {pts} |
 | `live.kpiLiveTotal` | Live Total Points | إجمالي النقاط |
 | `live.kpiCaptainSummary` | Captain: {name} ({pts}) | الكابتن: {name} ({pts}) |
@@ -2185,7 +2185,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.leaguesCustomPlaceholder` | Enter League ID… | أدخل رقم دوري… |
 | `live.leaguesCustomAria` | Enter Classic League ID | أدخل رقم الدوري الكلاسيكي |
 | `live.leaguesLoadBtn` | Open | فتح |
-| `live.leaguesTapHint` | Tap any rival to compare differentials, transfers, chips & pitch | اضغط على أي فريق للمقارنة المباشرة ورؤية الأوراق الفارقة وتشكيلته |
+| `live.leaguesTapHint` | Tap any rival to compare differentials, transfers, chips & pitch | اضغط على أي فريق للمقارنة المباشرة ورؤية اللاعبين الفارقة وتشكيلته |
 | `live.colRank` | # | # |
 | `live.colManager` | Team | الفريق |
 | `live.colCaptain` | Captain | الكابتن |
@@ -2200,7 +2200,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.nextPage` | Next | التالي |
 | `live.pageIndicator` | Page {page} | صفحة {page} |
 | `live.rivalModalTitle` | You vs {rival} | أنت ضد {rival} |
-| `live.rivalTabDiffs` | Differentials | الأوراق الفارقة |
+| `live.rivalTabDiffs` | Differentials | اللاعبين الفارقة |
 | `live.rivalTabPitch` | {rival}'s Pitch | تشكيلة {rival} |
 | `live.rivalYourTotal` | Your Total | إجماليك |
 | `live.rivalTheirTotal` | Rival Total | إجمالي المنافس |
@@ -2301,7 +2301,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.whatIfGreenArrowOk` | Green Arrow | سهم أخضر |
 | `live.whatIfNeedMore` | {pts} off | باقي {pts} |
 | `live.whatIfRankSwing` | Rank Swing | التغيّر في الترتيب |
-| `live.whatIfModePitch` | Your Pitch | ملعبك التفاعلي |
+| `live.whatIfModePitch` | Your Pitch | تشكيلتك الحالية |
 | `live.whatIfModeRivals` | Rank Threats | تهديدات الترتيب |
 | `live.whatIfPitchTapHint` | Tap any player to simulate events or swap captain | اضغط على أي لاعب لمحاكاة أحداثه أو تعيينه كابتن |
 | `live.whatIfQuickIdeasLabel` | Quick What-Ifs | سيناريوهات سريعة |
@@ -2313,7 +2313,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.whatIfMakeTripleCap` | Triple Captain (3×) | تريبل كابتن (3×) |
 | `live.whatIfActiveTripleCap` | Triple Captain ON | تريبل كابتن مفعّل |
 | `live.whatIfSubInBench` | Sub into XI | مشاركته أساسياً |
-| `live.whatIfChipAndBenchTitle` | Bench & Chips | الدكة والشيبس |
+| `live.whatIfChipAndBenchTitle` | Bench & Chips | الدكة والخواص |
 | `live.whatIfToggleBenchBoost` | Bench Boost | بنش بوست |
 | `live.whatIfToggleTripleCap` | Triple Captain | تريبل كابتن |
 | `live.whatIfQuickBenchSwapClean` | Start {bench} over {out} | مشاركة {bench} بدل {out} |
@@ -2469,7 +2469,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.heroStatTotal` | Total Points | إجمالي النقاط |
 | `live.heroStatSafety` | Safety | الأمان |
 | `live.heroStatAvg` | Average | المتوسط |
-| `live.heroStatTop10k` | Top 10k Avg | متوسط أول 10 آلاف |
+| `live.heroStatTop10k` | Top 10k Avg | متوسط أول 10K |
 | `live.heroStatGwRank` | GW Rank | ترتيب الجولة |
 | `live.heroStatNearAvg` | Near-Rank Avg | متوسط شريحتك |
 | `live.heroStatBench` | Bench Points | نقاط الدكة |
@@ -2568,8 +2568,8 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.leaguePulseDuelCta` | Compare | قارن |
 | `live.leaguePulseCaptainsTitle` | League Captains | كباتن الدوري |
 | `live.leaguePulseRadarTitle` | League Insights | تحليل الدوري |
-| `live.leagueChipsTitle` | Chips Played This GW | الشيبس المفعّلة هذه الجولة |
-| `live.leaguePulseNoChips` | No chips played this Gameweek | لم يفعّل أحد شيباً هذه الجولة |
+| `live.leagueChipsTitle` | Chips Played This GW | الخواص المفعّلة هذه الجولة |
+| `live.leaguePulseNoChips` | No chips played this Gameweek | لم يفعّل أحد خواص هذه الجولة |
 | `live.leaguePulseYourDiff` | Your Secret Weapon: {name} ({pct}% in league) | سلاحك السري: {name} ({pct}% في الدوري) |
 | `live.leagueIntelTitle` | League Insights | تحليل الدوري |
 | `live.leagueTabPulse` | League Pulse | نبض الدوري |
@@ -2616,10 +2616,10 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.rivalBreakdownAtk` | Mid & Attack | الوسط والهجوم |
 | `live.rivalBreakdownBench` | Bench Points | نقاط الدكة |
 | `live.rivalBreakdownHits` | Transfer Hits | خصم السالب |
-| `live.rivalDiffsTitle` | Key Differentials | الأوراق الفارقة |
+| `live.rivalDiffsTitle` | Key Differentials | اللاعبين الفارقة |
 | `live.rivalDiffsNetLabel` | Net {val} | الصافي {val} |
 | `live.rivalDiffsCapTag` | Cap {you}× vs {them}× | كابتن {you}× ضد {them}× |
-| `live.rivalChipsMatrixTitle` | Chips Left (Half {half}) | الشيبس المتبقية (النصف {half}) |
+| `live.rivalChipsMatrixTitle` | Chips Left (Half {half}) | الخواص المتبقية (النصف {half}) |
 | `live.rivalChipReady` | Ready | متاحة |
 | `live.rivalChipUsedGw` | GW {gw} | ج {gw} |
 | `live.rivalChipShortWc` | WC | وايلد |
@@ -2636,21 +2636,21 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.rivalComebackSettledTie` | Finished level on points | انتهت بالتعادل التام |
 | `live.rivalComebackLiveChance` | Your win chance: {pct}% | فرصة تفوقك: {pct}% |
 | `live.rivalComebackRemLine` | Left: You {you} · Rival {them} | متبقي: لك {you} · للمنافس {them} |
-| `live.rivalRoomDiffs` | Differentials | الأوراق الفارقة |
-| `live.rivalRoomSpy` | Transfers & Chips | التبديلات والشيبس |
+| `live.rivalRoomDiffs` | Differentials | اللاعبين الفارقة |
+| `live.rivalRoomSpy` | Transfers & Chips | التبديلات والخواص |
 | `live.rivalRoomPitch` | Rival Pitch | تشكيلة المنافس |
 | `live.rivalReasonUniqueYours` | Only in your team | في فريقك فقط |
 | `live.rivalReasonUniqueRival` | Only in rival's team | في فريق المنافس فقط |
 | `live.rivalReasonCapYours` | Your captain edge ({you}× vs {them}×) | كابتنتك ({you}× مقابل {them}×) |
 | `live.rivalReasonCapRival` | Rival captain edge ({them}× vs {you}×) | كابتنة المنافس ({them}× مقابل {you}×) |
-| `live.rivalTransfersChipNote` | Unlimited free transfers via active chip. | تبديلات مفتوحة مجاناً عبر الشيب المفعّلة. |
-| `live.rivalSpyLoading` | Loading transfers & chips… | جارٍ تحميل التبديلات والشيبس… |
+| `live.rivalTransfersChipNote` | Unlimited free transfers via active chip. | تبديلات مفتوحة مجاناً عبر الخاصية المفعّلة. |
+| `live.rivalSpyLoading` | Loading transfers & chips… | جارٍ تحميل التبديلات والخواص… |
 | `live.rivalSpyYourTransfers` | Your Transfers | تبديلاتك |
 | `live.rivalSpyTheirTransfers` | Rival's Transfers | تبديلات المنافس |
-| `live.rivalSpyChipsTitle` | Season Chips (Half {half}) | الشيبس المتاحة والمستخدمة (النصف {half}) |
+| `live.rivalSpyChipsTitle` | Season Chips (Half {half}) | الخواص المتاحة والمستخدمة (النصف {half}) |
 | `live.rivalSpyChipsAvailable` | Available | متاحة |
 | `live.rivalSpyChipsUsed` | Used | مستخدمة |
-| `live.rivalSpyChipsNoneLeft` | All chips used | استهلك كل الشيبس |
+| `live.rivalSpyChipsNoneLeft` | All chips used | استهلك كل الخواص |
 | `live.rivalSpyChipsNoneUsed` | None used yet | لم يستخدم شيباً بعد |
 | `live.rivalPitchSharedBadge` | Shared | مشترك |
 | `live.rivalPitchDangerBadge` | Threat | خطر |
@@ -2660,7 +2660,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.capPulseYourBadge` | Your C | كابتنك |
 | `live.capPulseCaptainedBy` | Captained {pct}% | كابتنه {pct}% |
 | `live.capPulseOwnedBy` | Owned {pct}% | يملكه {pct}% |
-| `live.chipsPulseTitle` | Chips Active This Gameweek | نسب تفعيل الشيبس هذه الجولة |
+| `live.chipsPulseTitle` | Chips Active This Gameweek | نسب تفعيل الخواص هذه الجولة |
 | `live.eoHumanCaptain` | Your Captain · Captained by {cap}% | كابتن فريقك · كابتنه {cap}% حولك |
 | `live.eoHumanOwnedDiff` | In your XI · Owned by {own}% | ديفرينشال في فريقك · يملكه {own}% فقط |
 | `live.eoHumanOwnedNoCap` | Owned without armband · Captained by {cap}% | تملكه بدون كابتنة · كابتنه {cap}% حولك |
@@ -2748,7 +2748,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `live.whatIfQuickAltCap` | If you captained {name} (+{pts} pts) | لو كابتنت {name} (+{pts} نقطة) |
 | `live.whatIfQuickBenchSwap` | If {bench} started over {out} (+{pts} pts) | لو شارك {bench} بدل {out} (+{pts} نقطة) |
 | `live.duelDockEmptyTitle` | Pick a rival to compare | اختر أي منافس للمقارنة |
-| `live.duelDockEmptySubtitle` | Tap any row in the standings table to see differentials, transfers, chips, and pitch. | اضغط على أي فريق في الجدول لمعرفة الأوراق الفارقة والتبديلات والشيبس وتشكيلته. |
+| `live.duelDockEmptySubtitle` | Tap any row in the standings table to see differentials, transfers, chips, and pitch. | اضغط على أي فريق في الجدول لمعرفة اللاعبين الفارقة والتبديلات والخواص وتشكيلته. |
 | `live.pitchEoToggleLabel` | Ownership & Rank Impact | الملكية الفعلية وأثر الترتيب |
 | `live.pitchEoMyRank` | My Rank | حول ترتيبي |
 | `live.pitchEoTop10k` | Top 10k | أول 10 آلاف |
