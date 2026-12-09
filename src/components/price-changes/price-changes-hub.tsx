@@ -812,13 +812,13 @@ export function PriceChangesHub({
             })}
           </div>
 
-          {/* Pro Tactile Filter Pills + Custom Radix Popovers */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* Pro Tactile Filter Pills + Custom Radix Popovers (Single Row on Mobile & Desktop) */}
+          <div className="flex flex-nowrap items-center gap-1 sm:gap-1.5">
             <button
               type="button"
               onClick={handleToggleMyTeam}
               className={cn(
-                "inline-flex h-9 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold whitespace-nowrap transition-colors sm:flex-none",
+                "inline-flex h-8.5 min-w-0 flex-auto cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 text-chip-gw font-bold whitespace-nowrap transition-colors sm:h-9 sm:flex-none sm:gap-1.5 sm:px-3 sm:text-xs",
                 onlyMyTeam
                   ? "border-pitch-strong bg-pitch text-navy-deep shadow-2xs"
                   : shield
@@ -826,8 +826,11 @@ export function PriceChangesHub({
                     : "border-slate-200 bg-white text-navy hover:border-navy/30 hover:bg-slate-50"
               )}
             >
-              <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
-              <span>{copy.filterMyTeam}</span>
+              <ShieldCheck
+                aria-hidden="true"
+                className="size-3 shrink-0 sm:size-3.5"
+              />
+              <span className="truncate">{copy.filterMyTeam}</span>
             </button>
 
             <button
@@ -837,7 +840,7 @@ export function PriceChangesHub({
                 setVisibleCount(PAGE_BATCH);
               }}
               className={cn(
-                "inline-flex h-9 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl border px-3 text-xs font-bold whitespace-nowrap transition-colors sm:flex-none",
+                "inline-flex h-8.5 min-w-0 flex-auto cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 text-chip-gw font-bold whitespace-nowrap transition-colors sm:h-9 sm:flex-none sm:px-3 sm:text-xs",
                 onlyWatchlist
                   ? "border-gold bg-gold-soft text-gold-strong shadow-2xs"
                   : "border-slate-200 bg-white text-navy hover:border-navy/30 hover:bg-slate-50"
@@ -846,13 +849,16 @@ export function PriceChangesHub({
               <Star
                 aria-hidden="true"
                 className={cn(
-                  "size-3.5 shrink-0",
+                  "size-3 shrink-0 sm:size-3.5",
                   onlyWatchlist && "fill-current"
                 )}
               />
-              <span>{copy.filterWatchlist}</span>
+              <span className="truncate">{copy.filterWatchlist}</span>
               {watchlist.size > 0 ? (
-                <span dir="ltr" className="text-chip-gw tabular-nums opacity-80">
+                <span
+                  dir="ltr"
+                  className="shrink-0 text-chip-gw tabular-nums opacity-80"
+                >
                   ({watchlist.size})
                 </span>
               ) : null}
@@ -883,7 +889,7 @@ export function PriceChangesHub({
                 onClick={resetFilters}
                 title={copy.resetFilters}
                 aria-label={copy.resetFilters}
-                className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-navy"
+                className="inline-flex size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-navy sm:size-9"
               >
                 <RotateCcw aria-hidden="true" className="size-3.5" />
               </button>

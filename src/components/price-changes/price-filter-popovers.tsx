@@ -41,17 +41,19 @@ export function PositionFilterPopover({
         <button
           type="button"
           className={cn(
-            "inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-navy/30 focus-visible:outline-none",
+            "inline-flex h-8.5 min-w-0 flex-auto cursor-pointer items-center justify-center gap-0.5 rounded-xl border px-1.5 text-chip-gw font-bold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-navy/30 focus-visible:outline-none sm:h-9 sm:flex-none sm:gap-1.5 sm:px-3 sm:text-xs",
             value !== 0
               ? "border-navy bg-navy text-white shadow-2xs"
               : "border-slate-200 bg-white text-navy hover:border-navy/30 hover:bg-slate-50"
           )}
         >
-          <span>{value === 0 ? copy.filterAllPositions : activeOpt.label}</span>
+          <span className="truncate">
+            {value === 0 ? copy.filterAllPositions : activeOpt.label}
+          </span>
           <ChevronDown
             aria-hidden="true"
             className={cn(
-              "size-3.5 opacity-75 transition-transform duration-150",
+              "size-3 shrink-0 opacity-75 transition-transform duration-150 sm:size-3.5",
               open && "rotate-180"
             )}
           />
@@ -128,7 +130,7 @@ export function ClubFilterPopover({
         <button
           type="button"
           className={cn(
-            "inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-navy/30 focus-visible:outline-none",
+            "inline-flex h-8.5 min-w-0 flex-auto cursor-pointer items-center justify-center gap-0.5 rounded-xl border px-1.5 text-chip-gw font-bold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-navy/30 focus-visible:outline-none sm:h-9 sm:flex-none sm:gap-1.5 sm:px-3 sm:text-xs",
             selectedTeam
               ? "border-navy bg-navy text-white shadow-2xs"
               : "border-slate-200 bg-white text-navy hover:border-navy/30 hover:bg-slate-50"
@@ -139,17 +141,19 @@ export function ClubFilterPopover({
               <TeamBadge
                 code={selectedTeam.code}
                 shortName={selectedTeam.shortName}
-                className="size-3.5"
+                className="size-3.5 shrink-0"
               />
-              <span dir="ltr">{selectedTeam.shortName}</span>
+              <span dir="ltr" className="truncate">
+                {selectedTeam.shortName}
+              </span>
             </>
           ) : (
-            <span>{copy.filterAllClubs}</span>
+            <span className="truncate">{copy.filterAllClubs}</span>
           )}
           <ChevronDown
             aria-hidden="true"
             className={cn(
-              "size-3.5 opacity-75 transition-transform duration-150",
+              "size-3 shrink-0 opacity-75 transition-transform duration-150 sm:size-3.5",
               open && "rotate-180"
             )}
           />

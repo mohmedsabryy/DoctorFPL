@@ -571,21 +571,21 @@ export function PlayerPriceChartDialog({
             ) : null}
           </div>
 
-          {/* 3 Clean Action Buttons */}
-          <div className="grid grid-cols-3 gap-2">
+          {/* 3 Clean Untruncated Action Buttons */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => {
                 onClose();
                 onOpenDossier(player);
               }}
-              className="btn-tactile-navy inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold"
+              className="btn-tactile-navy inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-xl px-2.5 text-chip-gw font-bold whitespace-nowrap sm:flex-1 sm:gap-1.5 sm:px-3 sm:text-xs"
             >
               <ExternalLink
                 aria-hidden="true"
                 className="size-3.5 shrink-0 text-pitch"
               />
-              <span className="truncate">{copy.actionDossier}</span>
+              <span>{copy.actionDossier}</span>
             </button>
             <button
               type="button"
@@ -593,7 +593,7 @@ export function PlayerPriceChartDialog({
                 onClose();
                 onFindReplacement(player);
               }}
-              className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold text-navy hover:bg-slate-50"
+              className="inline-flex h-10 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 text-chip-gw font-bold whitespace-nowrap text-navy hover:bg-slate-50 sm:gap-1.5 sm:px-3 sm:text-xs"
             >
               <TrendingUp aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="truncate">{copy.actionReplacement}</span>
@@ -604,10 +604,10 @@ export function PlayerPriceChartDialog({
                 onClose();
                 onOpenCompare(player.id);
               }}
-              className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold text-navy hover:bg-slate-50"
+              className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-chip-gw font-bold whitespace-nowrap text-navy hover:bg-slate-50 sm:flex-1 sm:gap-1.5 sm:px-3 sm:text-xs"
             >
               <ArrowLeftRight aria-hidden="true" className="size-3.5 shrink-0" />
-              <span className="truncate">{copy.actionCompare}</span>
+              <span>{copy.actionCompare}</span>
             </button>
           </div>
         </div>
