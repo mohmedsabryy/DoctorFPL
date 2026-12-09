@@ -13,7 +13,6 @@ type RemainingParts = {
 
 function computeRemaining(targetMs: number, nowMs: number): RemainingParts {
   let diff = targetMs - nowMs;
-  // If we crossed the deadline while the tab was open, roll forward 24h cleanly
   while (diff <= 0) {
     diff += 24 * 60 * 60 * 1000;
   }
@@ -29,28 +28,31 @@ function computeRemaining(targetMs: number, nowMs: number): RemainingParts {
 }
 
 /**
- * Live Broadcast Countdown to official FPL nightly price change (`00:00:00Z` UTC),
- * displaying the exact local time on the viewer's device without SSR mismatch.
+ * Compact, single-line Broadcast Countdown (`03 : 22 : 33`) matching Official FPL's
+ * instant readability with zero SSR hydration drift and clean RTL/LTR BiDi isolation.
  */
 export function PriceChangeCountdown({
   nextDeadlineIso,
+  fetchedAtIso,
   locale,
+  variant = "card",
 }: {
   nextDeadlineIso: string;
+  fetchedAtIso: string;
   locale: Locale;
+  variant?: "hero" | "card";
 }) {
   const copy = getDictionary(locale).priceChanges;
-  const homeCopy = getDictionary(locale).home;
 
   const [mounted, setMounted] = useState(false);
-  const [nowMs, setNowMs] = useState<number>(() => Date.parse(nextDeadlineIso) - 3_600_000);
+  const [nowMs, setNowMs] = useState<number>(
+    () => Date.parse(nextDeadlineIso) - 3_600_000
+  );
 
   useEffect(() => {
     setMounted(true);
     setNowMs(Date.now());
-    const id = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -67,60 +69,54 @@ export function PriceChangeCountdown({
         hour: "2-digit",
         minute: "2-digit",
       }).format(new Date(targetMs))
-    : "00:00 UTC";
+    : "00:00";
+
+  const updatedTimeText = mounted
+    ? new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(fetchedAtIso))
+    : "--:--";
+
+  if (variant === "hero") {
+    return (
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-bold text-white/85">
+        <span className="inline-flex items-center gap-1.5">
+          <Clock aria-hidden="true" className="size-3.5 text-pitch" />
+          <span>{copy.nextWindowLabel}</span>
+        </span>
+        <span
+          dir="ltr"
+          className="inline-flex items-center rounded-lg border border-white/15 bg-navy-deep/75 px-2.5 py-1 font-heading text-base font-extrabold tracking-wide text-pitch tabular-nums"
+        >
+          {remaining.hours} : {remaining.minutes} : {remaining.seconds}
+        </span>
+        <span className="text-chip-gw font-semibold text-sky-bright">
+          ({format(copy.dailyAtLabel, { time: localTimeText })})
+        </span>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col items-start gap-1.5 sm:items-end">
-      <div className="flex items-center gap-1.5 text-chip-gw font-bold text-white/75">
-        <Clock aria-hidden="true" className="size-3.5 text-pitch" />
-        <span>{copy.nextWindowLabel}</span>
-        <span aria-hidden="true" className="text-white/35">
-          ·
+    <div className="flex flex-col gap-0.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        <span className="text-xs font-bold text-navy sm:text-sm">
+          {copy.nextWindowLabel}
         </span>
-        <span className="text-sky-bright">
-          {format(copy.dailyAtLabel, { time: localTimeText })}
+        <span
+          dir="ltr"
+          className="font-heading text-base font-extrabold tracking-wide text-navy tabular-nums sm:text-lg"
+        >
+          {remaining.hours} : {remaining.minutes} : {remaining.seconds}
+        </span>
+        <span className="text-chip-gw font-semibold text-slate-500">
+          ({format(copy.dailyAtLabel, { time: localTimeText })})
         </span>
       </div>
-
-      <div
-        dir="ltr"
-        className="flex items-center gap-1.5 tabular-nums"
-      >
-        <div className="pc-countdown-tile flex flex-col items-center rounded-xl px-2 py-1.5 text-center">
-          <span className="font-heading text-xl font-extrabold leading-none text-white sm:text-2xl">
-            {remaining.hours}
-          </span>
-          <span className="mt-0.5 text-chip-gw font-semibold text-white/60">
-            {homeCopy.hours}
-          </span>
-        </div>
-
-        <span className="font-heading text-lg font-extrabold text-pitch">
-          :
-        </span>
-
-        <div className="pc-countdown-tile flex flex-col items-center rounded-xl px-2 py-1.5 text-center">
-          <span className="font-heading text-xl font-extrabold leading-none text-white sm:text-2xl">
-            {remaining.minutes}
-          </span>
-          <span className="mt-0.5 text-chip-gw font-semibold text-white/60">
-            {homeCopy.minutes}
-          </span>
-        </div>
-
-        <span className="font-heading text-lg font-extrabold text-pitch">
-          :
-        </span>
-
-        <div className="pc-countdown-tile flex flex-col items-center rounded-xl px-2 py-1.5 text-center">
-          <span className="font-heading text-xl font-extrabold leading-none text-pitch sm:text-2xl">
-            {remaining.seconds}
-          </span>
-          <span className="mt-0.5 text-chip-gw font-semibold text-white/60">
-            {homeCopy.seconds}
-          </span>
-        </div>
-      </div>
+      <p className="text-chip-gw font-medium text-slate-500">
+        {format(copy.lastUpdatedLabel, { time: updatedTimeText })}
+      </p>
     </div>
   );
 }

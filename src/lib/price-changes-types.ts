@@ -205,34 +205,3 @@ export type ManagerSquadPriceShield = {
   profitUnlockGainTenths: number;
   players: SquadPlayerValueShield[];
 };
-
-export type PriceOutStepPoint = {
-  stepKey: "now" | "tonight" | "tomorrow" | "day2";
-  deadlineIso: string | null;
-  sellNowCost: number;
-  sellEffectivePrice: number;
-  buyCost: number;
-  marginTenths: number;
-  affordable: boolean;
-  sellDropped: boolean;
-  buyRose: boolean;
-  sellCushionSaved: boolean;
-};
-
-export type PriceOutDecisionKind =
-  | "act_tonight"
-  | "act_tomorrow"
-  | "act_day2"
-  | "safe_to_wait"
-  | "wait_gets_cheaper"
-  | "already_unaffordable";
-
-export type PriceOutSimulationResult = {
-  decision: PriceOutDecisionKind;
-  sellPurchasePrice: number | null;
-  sellIsOwned: boolean;
-  nowMarginTenths: number;
-  worstMarginTenths: number;
-  bestMarginTenths: number;
-  steps: PriceOutStepPoint[];
-};

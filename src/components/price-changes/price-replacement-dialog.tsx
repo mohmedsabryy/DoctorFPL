@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { ArrowLeftRight, Calculator, X } from "lucide-react";
+import { ArrowLeftRight, X } from "lucide-react";
 import { FixtureStrip } from "@/components/players/fixture-strip";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
@@ -34,7 +34,6 @@ export function PriceReplacementDialog({
   onClose,
   onOpenDossier,
   onOpenCompare,
-  onCheckBudget,
 }: {
   open: boolean;
   targetPlayer: PriceChangePlayerItem | null;
@@ -46,7 +45,6 @@ export function PriceReplacementDialog({
   onClose: () => void;
   onOpenDossier: (player: PriceChangePlayerItem) => void;
   onOpenCompare: (idA: number, idB: number) => void;
-  onCheckBudget: (sellId: number, buyId: number) => void;
 }) {
   const copy = getDictionary(locale).priceChanges;
 
@@ -207,32 +205,18 @@ export function PriceReplacementDialog({
 
                     <div className="flex items-center gap-1.5">
                       {targetPlayer ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              onOpenCompare(targetPlayer.id, cand.id);
-                            }}
-                            aria-label={copy.actionCompare}
-                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-chip-gw font-bold text-navy hover:bg-slate-50"
-                          >
-                            <ArrowLeftRight aria-hidden="true" className="size-3.5" />
-                            <span>{copy.actionCompare}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              onCheckBudget(targetPlayer.id, cand.id);
-                            }}
-                            aria-label={copy.actionBudgetCheck}
-                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-navy px-2.5 text-chip-gw font-bold text-white hover:bg-navy-light"
-                          >
-                            <Calculator aria-hidden="true" className="size-3.5 text-pitch" />
-                            <span>{copy.actionBudgetCheck}</span>
-                          </button>
-                        </>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenCompare(targetPlayer.id, cand.id);
+                          }}
+                          aria-label={copy.actionCompare}
+                          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-chip-gw font-bold text-navy hover:bg-slate-50"
+                        >
+                          <ArrowLeftRight aria-hidden="true" className="size-3.5" />
+                          <span>{copy.actionCompare}</span>
+                        </button>
                       ) : null}
                     </div>
                   </div>

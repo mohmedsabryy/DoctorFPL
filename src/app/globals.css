@@ -143,7 +143,13 @@
   --pc-row-min-h: 4.5rem;
   --pc-countdown-tile-w: 2.75rem;
   --pc-card-photo-size: 3rem;
-  --pc-table-photo-size: 2.625rem;
+  --pc-table-photo-size: 2.375rem;
+  --pc-sticky-mobile-w: 9.75rem;
+  --pc-sticky-desktop-w: 13.75rem;
+  --pc-table-min-w: 54rem;
+  --pc-recent-min-w: 33rem;
+  --color-pc-rise-solid: #15803D;
+  --color-pc-drop-solid: #9F1239;
   --color-pc-rise-bg: #ECFBF5;
   --color-pc-rise-border: #A7F3D0;
   --color-pc-rise-ink: #047857;
@@ -3315,4 +3321,33 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 
 .pc-accent-bar-gold {
   border-top: 3px solid var(--color-gold);
+}
+
+.pc-status-rise-solid {
+  background: var(--color-pc-rise-solid);
+  color: var(--color-white);
+}
+
+.pc-status-drop-solid {
+  background: var(--color-pc-drop-solid);
+  color: var(--color-white);
+}
+
+.pc-sticky-col {
+  width: var(--pc-sticky-mobile-w);
+  min-width: var(--pc-sticky-mobile-w);
+  max-width: var(--pc-sticky-mobile-w);
+  box-shadow: inset -1px 0 0 var(--color-slate-200);
+}
+
+[dir="rtl"] .pc-sticky-col {
+  box-shadow: inset 1px 0 0 var(--color-slate-200);
+}
+
+@media (min-width: 1024px) {
+  .pc-sticky-col {
+    width: var(--pc-sticky-desktop-w);
+    min-width: var(--pc-sticky-desktop-w);
+    max-width: var(--pc-sticky-desktop-w);
+  }
 }

@@ -9,7 +9,6 @@ import {
   computeHourlyPercentSpeed,
   estimateRemainingTransfersToTrigger,
   resolvePriceTimingBucket,
-  simulatePriceOutGuard,
 } from "../src/lib/price-changes-engine";
 import type { PriceChangePlayerItem } from "../src/lib/price-changes-types";
 import { prisma } from "../src/lib/prisma";
@@ -172,51 +171,7 @@ async function main() {
   assert.equal(shield.cushionProtectedCount, 1);
   assert.equal(shield.profitUnlockCount, 1);
 
-  console.log("2) Testing Price-Out Guard 3-night simulator...");
-  const buyTarget = makePlayer({
-    id: 20,
-    nowCost: 66,
-    priceChangePercent: 98.2,
-    projections: [
-      {
-        offset: 0,
-        deadlineIso: "2026-12-10T00:00:00Z",
-        projectedPercent: 100.4,
-        likelihood: 5,
-      },
-      {
-        offset: 1,
-        deadlineIso: "2026-12-11T00:00:00Z",
-        projectedPercent: 104.2,
-        likelihood: 5,
-      },
-      {
-        offset: 2,
-        deadlineIso: "2026-12-12T00:00:00Z",
-        projectedPercent: 108.0,
-        likelihood: 5,
-      },
-    ],
-  });
-
-  // Bank 5 + sell 61 = 66 -> exact match NOW, priced out TONIGHT when buy rises to 67!
-  const sim = simulatePriceOutGuard({
-    sellPlayer: oddCushionFaller,
-    buyPlayer: buyTarget,
-    bankTenths: 5,
-    ownedPurchasePrice: 60,
-    deadlinesIso: [
-      "2026-12-10T00:00:00Z",
-      "2026-12-11T00:00:00Z",
-      "2026-12-12T00:00:00Z",
-    ],
-  });
-  assert.equal(sim.decision, "act_tonight");
-  assert.equal(sim.steps[0]!.marginTenths, 0);
-  assert.equal(sim.steps[1]!.marginTenths, -1);
-  assert.equal(sim.steps[1]!.sellCushionSaved, true);
-
-  console.log("3) Testing hourly speed, remaining transfer estimation & Doctor verdicts...");
+  console.log("2) Testing hourly speed, remaining transfer estimation & Doctor verdicts...");
   const speed = computeHourlyPercentSpeed([
     {
       offset: 0,
