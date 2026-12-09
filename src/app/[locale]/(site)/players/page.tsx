@@ -1,10 +1,12 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { Container } from "@/components/container";
 import { EmptyState } from "@/components/empty-state";
 import { PlayersHub } from "@/components/players/players-hub";
-import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
 import { formatPlayerClubName } from "@/lib/player-names";
@@ -37,14 +39,13 @@ export async function generateMetadata({
   };
 }
 
-export default async function PlayersPage({
-  params,
+async function PlayersStreamedContent({
+  locale,
   searchParams,
-}: PageProps) {
-  const { locale: raw } = await params;
-  if (!isLocale(raw)) notFound();
-  const locale = raw;
-
+}: {
+  locale: Locale;
+  searchParams: PageProps["searchParams"];
+}) {
   const dictionary = getDictionary(locale);
   const query = parsePlayersQuery(await searchParams);
   const playerId = query.player;
@@ -102,5 +103,20 @@ export default async function PlayersPage({
       meta={board.meta}
       locale={locale}
     />
+  );
+}
+
+export default async function PlayersPage({
+  params,
+  searchParams,
+}: PageProps) {
+  const { locale: raw } = await params;
+  if (!isLocale(raw)) notFound();
+  const locale = raw;
+
+  return (
+    <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="players" />}>
+      <PlayersStreamedContent locale={locale} searchParams={searchParams} />
+    </Suspense>
   );
 }

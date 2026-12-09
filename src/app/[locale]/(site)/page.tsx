@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -25,7 +26,8 @@ import { PriceValue } from "@/components/players/price-value";
 import { TeamBadge } from "@/components/team-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
+import { DEFAULT_LOCALE, isLocale, localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
 import { buildShowcaseSquad } from "@/lib/pitch-squad";
@@ -142,11 +144,7 @@ function RadarPlayerRow({
   );
 }
 
-export default async function HomePage({ params }: LocaleParams) {
-  const { locale: raw } = await params;
-  if (!isLocale(raw)) notFound();
-  const locale = raw;
-
+async function HomeStreamedContent({ locale }: { locale: Locale }) {
   const [session, gwContext, board] = await Promise.all([
     getSession(),
     getGameweekContext(),
@@ -698,5 +696,17 @@ export default async function HomePage({ params }: LocaleParams) {
         </section>
       </Container>
     </div>
+  );
+}
+
+export default async function HomePage({ params }: LocaleParams) {
+  const { locale: raw } = await params;
+  if (!isLocale(raw)) notFound();
+  const locale = raw;
+
+  return (
+    <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="home" />}>
+      <HomeStreamedContent locale={locale} />
+    </Suspense>
   );
 }

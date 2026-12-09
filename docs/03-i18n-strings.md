@@ -60,7 +60,29 @@ numeral systems inside one table destroys column scanning.
 | `common.notAvailable` | – | – |
 | `common.all` | All | الكل |
 
-### 3.2 nav
+### 3.2 loading
+
+| Key | English | العربية |
+|---|---|---|
+| `loading.default` | Loading DoctorFPL... | جارٍ التحميل... |
+| `loading.home` | Preparing your FPL hub... | جارٍ تجهيز الصفحة الرئيسية... |
+| `loading.live` | Updating live rank & points... | جارٍ تحديث الترتيب والنقاط المباشرة... |
+| `loading.planner` | Setting up your team planner... | جارٍ تجهيز مخطط الفريق... |
+| `loading.fixtures` | Loading gameweek fixtures... | جارٍ تحميل مباريات الجولة... |
+| `loading.players` | Loading players & stats... | جارٍ تحميل اللاعبين والإحصائيات... |
+| `loading.fdr` | Loading fixture difficulty matrix... | جارٍ تحميل جدول صعوبة المباريات... |
+| `loading.news` | Loading Doctor Content... | جارٍ تحميل محتوى الدكتور... |
+| `loading.article` | Loading article... | جارٍ تحميل المقال... |
+| `loading.press` | Loading press conferences... | جارٍ تحميل المؤتمرات الصحفية... |
+| `loading.profile` | Loading your manager profile... | جارٍ تحميل حسابك وفريقك... |
+| `loading.auth` | Preparing sign-in... | جارٍ تجهيز صفحة الحساب... |
+| `loading.admin` | Loading Admin Studio... | جارٍ تحميل لوحة التحكم... |
+| `loading.section` | Loading data... | جارٍ تحميل البيانات... |
+| `loading.leagues` | Updating mini-league standings... | جارٍ تحديث ترتيب الدوري... |
+| `loading.whatIf` | Loading What-If simulator... | جارٍ تجهيز محاكي ماذا لو... |
+| `loading.match` | Loading match stats... | جارٍ تحميل إحصائيات المباراة... |
+
+### 3.3 nav
 
 | Key | English | العربية |
 |---|---|---|
@@ -107,7 +129,7 @@ numeral systems inside one table destroys column scanning.
 | `nav.drawerGroupTools` | Fantasy Toolkit | أدوات الفانتازي |
 | `nav.drawerGroupAccount` | Account | الحساب |
 
-### 3.3 home
+### 3.4 home
 
 | Key | English | العربية |
 |---|---|---|
@@ -205,7 +227,7 @@ numeral systems inside one table destroys column scanning.
 | `home.pitch.ruleMinFwd` | FPL rule: At least 1 forward is required. | قانون الفانتازي: لازم مهاجم واحد على الأقل في التشكيلة. |
 | `home.pitch.ruleMaxFwd` | FPL rule: Maximum 3 forwards allowed. | قانون الفانتازي: الحد الأقصى 3 مهاجمين فقط. |
 
-### 3.4 fixtures
+### 3.5 fixtures
 
 | Key | English | العربية |
 |---|---|---|
@@ -267,7 +289,7 @@ numeral systems inside one table destroys column scanning.
 | `fixtures.panel.notStarted` | Kick-off hasn't started yet. | لم تنطلق المباراة بعد. |
 | `fixtures.panel.kickoff` | Kick-off: {time} | تنطلق يوم {time} |
 
-### 3.5 players
+### 3.6 players
 
 | Key | English | العربية |
 |---|---|---|
@@ -556,7 +578,7 @@ numeral systems inside one table destroys column scanning.
 | `players.card.ptsLabel` | pts | نقطة |
 | `players.card.goalsAssists` | G + A | أهداف + أسيست |
 
-### 3.6 footer
+### 3.7 footer
 
 | Key | English | العربية |
 |---|---|---|
@@ -571,7 +593,7 @@ numeral systems inside one table destroys column scanning.
 | `footer.disclaimer` | Independent FPL companion site, not affiliated with or endorsed by the Premier League or Fantasy Premier League. | منصة فانتازي مستقلة، غير تابعة رسميًا للدوري الإنجليزي الممتاز أو موقع Fantasy Premier League. |
 | `footer.copyright` | © {year} DoctorFPL | © {year} DoctorFPL |
 
-### 3.7 metadata
+### 3.8 metadata
 
 | Key | English | العربية |
 |---|---|---|
@@ -602,7 +624,7 @@ numeral systems inside one table destroys column scanning.
 | `metadata.descriptions.fdr` | Interactive 20-club Premier League Fixture Difficulty Ticker across Overall, Attack, and Defence ratings with Blank & Double Gameweek sorting. | مصفوفة تفاعلية لصعوبة جدول مباريات أندية الدوري الإنجليزي بالوضع العام والهجومي والدفاعي مع الترتيب التلقائي للأسهل ومراعاة البلانك والدبل. |
 | `metadata.descriptions.planner` | Plan multi-gameweek FPL transfers, chips, captaincy, selling prices, and expected points (xPts) with unlimited saved drafts — free in English and Arabic. | خطّط لتشكيلتك وتبديلاتك القادمة وخواص الفانتازي وأسعار البيع والنقاط المتوقعة (xPts) مع حفظ مسودات غير محدودة مجاناً. |
 
-### 3.8 fdr
+### 3.9 fdr
 
 | Key | English | العربية |
 |---|---|---|
@@ -741,7 +763,7 @@ numeral systems inside one table destroys column scanning.
 | `fdr.popover.openMatchCenter` | Match Center | مركز المباراة |
 | `fdr.popover.scoutClub` | Scout {club} | لاعبو {club} |
 
-### 3.9 planner
+### 3.10 planner
 
 | Key | English | العربية |
 |---|---|---|
@@ -1091,7 +1113,7 @@ numeral systems inside one table destroys column scanning.
 | `planner.errors.notFound` | Plan not found. | الخطة غير موجودة. |
 | `planner.errors.saveFailed` | Couldn't save right now. Try again. | تعذر الحفظ الآن، جرّب تاني. |
 
-### 3.10 auth
+### 3.11 auth
 
 #### auth.signIn
 
@@ -1242,7 +1264,7 @@ numeral systems inside one table destroys column scanning.
 | `auth.error.signUpWithDifferentEmail` | Use a different email | التسجيل ببريد آخر |
 | `auth.error.reference` | Error code: | رمز الخطأ: |
 
-### 3.11 settings
+### 3.12 settings
 
 | Key | English | العربية |
 |---|---|---|
@@ -1631,7 +1653,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `settings.security.deleteAdminBlocked` | Admin accounts cannot be deleted from this screen. | لا يمكن حذف حساب المشرف من هذه الشاشة. |
 | `settings.security.accountDeletedToast` | Your account has been deleted. | تم حذف حسابك بنجاح. |
 
-### 3.12 errors
+### 3.13 errors
 
 | Key | English | العربية |
 |---|---|---|
@@ -1641,14 +1663,14 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `errors.home` | Back to Home | العودة للرئيسية |
 | `errors.notSignedIn` | Sign in to continue. | سجّل الدخول أولًا للمتابعة. |
 
-### 3.13 a11y
+### 3.14 a11y
 
 | Key | English | العربية |
 |---|---|---|
 | `a11y.showPassword` | Show password | إظهار كلمة المرور |
 | `a11y.hidePassword` | Hide password | إخفاء كلمة المرور |
 
-### 3.14 feedback
+### 3.15 feedback
 
 | Key | English | العربية |
 |---|---|---|
@@ -1657,7 +1679,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `feedback.gotIt` | Got it | تمام |
 | `feedback.dismiss` | Close | إغلاق |
 
-### 3.15 news
+### 3.16 news
 
 | Key | English | العربية |
 |---|---|---|
@@ -1788,7 +1810,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `news.telegramAlert.openButton` | 📖 Read Full Post on DoctorFPL ↗ | 📖 اقرأ التفاصيل كاملة على DoctorFPL ↗ |
 | `news.telegramAlert.readMore` | Read full details on DoctorFPL: | اقرأ التفاصيل كاملة على الموقع: |
 
-### 3.16 pressConferences
+### 3.17 pressConferences
 
 | Key | English | العربية |
 |---|---|---|
@@ -1803,7 +1825,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `pressConferences.emptyBody` | Club-by-club manager quotes and injury briefings will appear here ahead of the gameweek. | ستظهر هنا ملخصات المؤتمرات الصحفية وأخبار إصابات الأندية أولًا بأول قبل كل جولة. |
 | `pressConferences.resetFilters` | Show all clubs | عرض كل الأندية |
 
-### 3.17 admin
+### 3.18 admin
 
 | Key | English | العربية |
 |---|---|---|
@@ -2067,7 +2089,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.quickPosts.recentHeading` | Published & Draft Quick Posts | البوستات السريعة المنشورة والمسودات |
 | `admin.quickPosts.emptyQuickPosts` | No quick posts published yet — create your first one above! | لم تنشر أي بوستات سريعة بعد — ابدأ بأول بوست من الأعلى! |
 
-### 3.18 live
+### 3.19 live
 
 | Key | English | العربية |
 |---|---|---|
@@ -2812,4 +2834,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2711 keys, generated from `src/i18n/dictionaries/en.ts`._
+_2728 keys, generated from `src/i18n/dictionaries/en.ts`._

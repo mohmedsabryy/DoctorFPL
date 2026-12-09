@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
+import { triggerNavigationProgress } from "@/components/navigation-progress";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { dirFor, localePath, type Locale } from "@/i18n/config";
 import { format } from "@/i18n/dictionaries";
 import { cn } from "@/lib/utils";
@@ -40,10 +42,7 @@ export function GameweekStepButton({
   const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
 
   const icon = pending ? (
-    <Loader2
-      aria-hidden="true"
-      className="size-4 animate-spin motion-reduce:animate-none"
-    />
+    <Spinner className="size-4 text-pitch" />
   ) : (
     <Icon
       aria-hidden="true"
@@ -80,11 +79,12 @@ export function GameweekStepButton({
       aria-label={label}
       aria-busy={pending}
       disabled={pending}
-      onClick={() =>
+      onClick={() => {
+        triggerNavigationProgress();
         startTransition(() => {
           router.push(localePath(locale, `/fixtures?gw=${target}`));
-        })
-      }
+        });
+      }}
     >
       {direction === "previous" ? icon : null}
       <span className="hidden sm:inline">{label}</span>
@@ -142,10 +142,7 @@ export function GameweekSelect({
             {activeLabel}
           </span>
           {pending ? (
-            <Loader2
-              aria-hidden="true"
-              className="size-4 shrink-0 animate-spin text-pitch motion-reduce:animate-none"
-            />
+            <Spinner className="size-4 shrink-0 text-pitch" />
           ) : (
             <ChevronDown
               aria-hidden="true"
@@ -177,6 +174,7 @@ export function GameweekSelect({
                   onClick={() => {
                     setOpen(false);
                     if (id === gameweekId) return;
+                    triggerNavigationProgress();
                     startTransition(() => {
                       router.push(localePath(locale, `/fixtures?gw=${id}`));
                     });

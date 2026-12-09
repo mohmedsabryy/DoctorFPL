@@ -1,10 +1,12 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { Container } from "@/components/container";
 import { EmptyState } from "@/components/empty-state";
 import { PlannerHub } from "@/components/planner/planner-hub";
-import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
 import { resolveUpcomingOpenGameweekId } from "@/lib/fdr-model";
@@ -41,11 +43,7 @@ export async function generateMetadata({
   };
 }
 
-export default async function PlannerPage({ params }: PageProps) {
-  const { locale: raw } = await params;
-  if (!isLocale(raw)) notFound();
-  const locale = raw;
-
+async function PlannerStreamedContent({ locale }: { locale: Locale }) {
   const dictionary = getDictionary(locale);
   const [datasetRes, session] = await Promise.all([
     getCompactPlannerDataset(),
@@ -136,5 +134,17 @@ export default async function PlannerPage({ params }: PageProps) {
       initialLinkedSeedPayload={initialLinkedSeedPayload}
       initialLinkedTeamName={initialLinkedTeamName}
     />
+  );
+}
+
+export default async function PlannerPage({ params }: PageProps) {
+  const { locale: raw } = await params;
+  if (!isLocale(raw)) notFound();
+  const locale = raw;
+
+  return (
+    <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="planner" />}>
+      <PlannerStreamedContent locale={locale} />
+    </Suspense>
   );
 }

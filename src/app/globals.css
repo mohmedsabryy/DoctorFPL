@@ -126,6 +126,15 @@
   --pitch-modal-max-w: 62rem;
   --reading-progress-h: 0.1875rem;
 
+  /* Signature DoctorFPL Hex-Shield Loader & Top Progress Tokens */
+  --dfpl-loader-stage-min-h: 62dvh;
+  --dfpl-loader-stage-compact-h: 18rem;
+  --dfpl-loader-panel-min-h: 13.5rem;
+  --dfpl-loader-lg-size: 5.5rem;
+  --dfpl-loader-md-size: 3.75rem;
+  --dfpl-loader-ribbon-h: 0.1875rem;
+  --dfpl-nav-progress-h: 0.1875rem;
+
   /* 3D Global Reaction Palette (Authentic Facebook 3D Orbs & Dark Tray) */
   --color-react-like-top: #399DFF;
   --color-react-like-mid: #1877F2;
@@ -2835,6 +2844,185 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   contain-intrinsic-size: auto 3.25rem;
 }
 
+/* ── Signature DoctorFPL Hex-Shield Broadcast Orbit Loader & Nav Progress ── */
+@keyframes dfplHexOrbit {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes dfplHexSpark {
+  0% {
+    stroke-dashoffset: -50;
+  }
+  100% {
+    stroke-dashoffset: -150;
+  }
+}
+
+@keyframes dfplCrownPulse {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+    filter: brightness(1);
+  }
+  18% {
+    transform: translateY(-6px) scale(1.03);
+    filter: brightness(1.18);
+  }
+  42% {
+    transform: translateY(0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes dfplLionBreath {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.978);
+  }
+}
+
+@keyframes dfplMiniChevron {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.9;
+  }
+  40% {
+    transform: translateY(-1.8px);
+    opacity: 1;
+  }
+}
+
+@keyframes dfplRibbonSlideLtr {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes dfplRibbonSlideRtl {
+  0% {
+    transform: translateX(110%);
+  }
+  100% {
+    transform: translateX(-220%);
+  }
+}
+
+@keyframes dfplReducedPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.dfpl-hex-beam,
+.dfpl-hex-beam-glow {
+  animation: dfplHexOrbit 1.35s cubic-bezier(0.42, 0.08, 0.58, 0.92) infinite;
+}
+
+.dfpl-hex-spark {
+  animation: dfplHexSpark 1.35s cubic-bezier(0.42, 0.08, 0.58, 0.92) infinite;
+}
+
+.dfpl-crown-group {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dfplCrownPulse 1.35s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.dfpl-lion-group {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dfplLionBreath 2.7s ease-in-out infinite;
+}
+
+.dfpl-mini-beam {
+  animation: dfplHexOrbit 1.05s cubic-bezier(0.4, 0.08, 0.6, 0.92) infinite;
+}
+
+.dfpl-mini-chevron {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dfplMiniChevron 1.05s ease-in-out infinite;
+}
+
+.dfpl-ribbon-track-dark {
+  height: var(--dfpl-loader-ribbon-h);
+  background: color-mix(in srgb, var(--color-navy) 12%, transparent);
+}
+
+.dfpl-ribbon-track-light {
+  height: var(--dfpl-loader-ribbon-h);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.dfpl-ribbon-slide {
+  background: linear-gradient(
+    90deg,
+    var(--color-sky-bright) 0%,
+    var(--color-pitch) 100%
+  );
+  animation: dfplRibbonSlideLtr 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+[dir="rtl"] .dfpl-ribbon-slide {
+  background: linear-gradient(
+    270deg,
+    var(--color-sky-bright) 0%,
+    var(--color-pitch) 100%
+  );
+  animation: dfplRibbonSlideRtl 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.dfpl-nav-progress-track {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 60;
+  height: var(--dfpl-nav-progress-h);
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 220ms ease-out;
+}
+
+.dfpl-nav-progress-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    var(--color-sky-bright) 0%,
+    var(--color-pitch) 82%,
+    var(--color-white) 100%
+  );
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-pitch) 75%, transparent);
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[dir="rtl"] .dfpl-nav-progress-fill {
+  transform-origin: right center;
+  background: linear-gradient(
+    270deg,
+    var(--color-sky-bright) 0%,
+    var(--color-pitch) 82%,
+    var(--color-white) 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .news-card-shell,
   .reaction-picker-orb,
@@ -2846,5 +3034,15 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   .reaction-tray-popover,
   .reaction-breakdown-popover {
     animation: none !important;
+  }
+  .dfpl-hex-beam,
+  .dfpl-hex-beam-glow,
+  .dfpl-hex-spark,
+  .dfpl-crown-group,
+  .dfpl-lion-group,
+  .dfpl-mini-beam,
+  .dfpl-mini-chevron,
+  .dfpl-ribbon-slide {
+    animation: dfplReducedPulse 1.8s ease-in-out infinite;
   }
 }

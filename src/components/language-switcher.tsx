@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Globe } from "lucide-react";
+import { triggerNavigationProgress } from "@/components/navigation-progress";
 import {
   LOCALES,
   dirFor,
@@ -123,6 +124,7 @@ export function LanguageSwitcher({
     if (next === locale || pending) return;
 
     const destination = resolveTargetHref(next);
+    triggerNavigationProgress();
     onNavigate?.();
 
     // Persist cookie + signed-in User.locale off the critical navigation path.

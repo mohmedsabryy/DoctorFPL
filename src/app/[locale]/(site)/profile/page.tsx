@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import type { DeadlineTier } from "@prisma/client";
 import { Container } from "@/components/container";
-import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { getFavouriteClub } from "@/lib/favourite-club";
@@ -85,20 +87,19 @@ async function loadManagerSummary(
  * Manager Profile — clean Broadcast Stadium header banner + full-width Container
  * workspace (`7 cols` FPL Manager Hub + `5 cols` calm account & alert controls).
  */
-export default async function ProfilePage({
-  params,
+type ProfileSearchParams = Promise<{
+  linked?: string;
+  linkError?: string;
+  error?: string;
+}>;
+
+async function ProfileStreamedContent({
+  locale,
   searchParams,
 }: {
-  params: Promise<{ locale: string }>;
-  searchParams: Promise<{
-    linked?: string;
-    linkError?: string;
-    error?: string;
-  }>;
+  locale: Locale;
+  searchParams: ProfileSearchParams;
 }) {
-  const { locale: rawLocale } = await params;
-  const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
-
   const user = await requireUser(locale, "/profile");
 
   const dictionary = getDictionary(locale);
@@ -313,5 +314,22 @@ export default async function ProfilePage({
         </div>
       </Container>
     </div>
+  );
+}
+
+export default async function ProfilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: ProfileSearchParams;
+}) {
+  const { locale: rawLocale } = await params;
+  const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
+
+  return (
+    <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="profile" />}>
+      <ProfileStreamedContent locale={locale} searchParams={searchParams} />
+    </Suspense>
   );
 }

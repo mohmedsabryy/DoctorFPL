@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { NewsHub } from "@/components/news/news-hub";
-import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
 import { getPublicEditorialFeed } from "@/server/services/content";
@@ -26,12 +28,19 @@ export async function generateMetadata({
   };
 }
 
+async function DoctorContentStreamed({ locale }: { locale: Locale }) {
+  const items = await getPublicEditorialFeed();
+  return <NewsHub locale={locale} items={items} />;
+}
+
 export default async function DoctorContentPage({ params }: PageProps) {
   const { locale: raw } = await params;
   if (!isLocale(raw)) notFound();
   const locale = raw;
 
-  const items = await getPublicEditorialFeed();
-
-  return <NewsHub locale={locale} items={items} />;
+  return (
+    <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="news" />}>
+      <DoctorContentStreamed locale={locale} />
+    </Suspense>
+  );
 }

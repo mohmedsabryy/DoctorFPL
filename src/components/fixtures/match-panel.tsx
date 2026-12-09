@@ -20,7 +20,7 @@ import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import {
   Table,
   TableBody,
@@ -1265,22 +1265,8 @@ export function MatchPanel({
 
 function PanelSkeleton() {
   return (
-    <div className="flex flex-col gap-3" aria-hidden="true">
-      <div className="rounded-2xl border border-slate-300/80 bg-card p-4 shadow-xs">
-        <Skeleton className="mx-auto h-4 w-28" />
-        <div className="mt-3 grid grid-cols-2 gap-4">
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
-          </div>
-        </div>
-      </div>
+    <div className="rounded-2xl border border-slate-300/80 bg-card shadow-xs">
+      <DoctorFplSectionLoader scene="match" compact />
     </div>
   );
 }

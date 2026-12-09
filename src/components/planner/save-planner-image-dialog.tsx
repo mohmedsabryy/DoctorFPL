@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
+import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type {
@@ -1397,11 +1397,12 @@ export function SavePlannerImageDialog({
 
           <div className="flex flex-col items-center gap-4 pt-2">
             {generating || !previewUrl ? (
-              <div className="flex min-h-80 w-full flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-slate-50 p-8">
-                <Spinner className="size-7 text-pitch-strong" />
-                <p className="text-xs font-semibold text-muted-foreground">
-                  {copy.generating}
-                </p>
+              <div className="flex min-h-80 w-full items-center justify-center rounded-2xl border border-border bg-slate-50 p-6">
+                <DoctorFplSectionLoader
+                  locale={locale}
+                  label={copy.generating}
+                  compact
+                />
               </div>
             ) : (
               /* eslint-disable-next-line @next/next/no-img-element */

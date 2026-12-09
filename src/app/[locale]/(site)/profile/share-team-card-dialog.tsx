@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
+import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type { Dictionary } from "@/i18n/dictionaries/en";
@@ -1144,11 +1144,13 @@ export function ShareTeamCardDialog({
 
           <div className="flex items-center justify-center rounded-xl border border-border bg-slate-100/80 p-3">
             {generating || !previewUrl ? (
-              <div className="flex aspect-[4/5] max-h-[54dvh] w-full flex-col items-center justify-center gap-3 rounded-xl bg-navy text-white">
-                <Spinner className="size-6 text-sky-bright" />
-                <p className="px-4 text-center text-xs font-medium text-white/80">
-                  {copy.generating}
-                </p>
+              <div className="flex aspect-[4/5] max-h-[54dvh] w-full items-center justify-center rounded-xl bg-navy text-white">
+                <DoctorFplSectionLoader
+                  locale={locale}
+                  tone="light"
+                  label={copy.generating}
+                  compact
+                />
               </div>
             ) : (
               // eslint-disable-next-line @next/next/no-img-element -- Blob object URL generated locally on canvas.

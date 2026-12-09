@@ -149,7 +149,7 @@ export default async function LiveRankPage({
   const locale = raw;
 
   return (
-    <Suspense fallback={<LivePageSkeleton />}>
+    <Suspense fallback={<LivePageSkeleton locale={locale} />}>
       <LiveRankStreamedContent locale={locale} searchParams={searchParams} />
     </Suspense>
   );

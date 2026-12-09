@@ -28,7 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
@@ -1494,11 +1494,7 @@ export function LiveWhatIfPanel({
           </div>
 
           {catalogLoading && allPlayers.length === 0 ? (
-            <div className="space-y-2 p-3">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <Skeleton key={idx} className="h-12 w-full rounded-xl" />
-              ))}
-            </div>
+            <DoctorFplSectionLoader locale={locale} scene="whatIf" />
           ) : threatPlayersList.length === 0 ? (
             <p className="px-4 py-8 text-center text-xs text-slate-500 lg:flex lg:flex-1 lg:items-center lg:justify-center">
               {search.trim().length > 0

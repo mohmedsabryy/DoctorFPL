@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { notFound } from "next/navigation";
 import {
   Barlow_Condensed,
@@ -8,6 +8,7 @@ import {
   Inter,
 } from "next/font/google";
 import { ActionFeedbackDialog } from "@/components/action-feedback-dialog";
+import { NavigationProgressBar } from "@/components/navigation-progress";
 import { Toaster } from "@/components/ui/sonner";
 import { LOCALES, dirFor, htmlLang, isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -147,6 +148,9 @@ export default async function LocaleLayout({
         />
       </head>
       <body className="flex min-h-dvh flex-col">
+        <Suspense fallback={null}>
+          <NavigationProgressBar />
+        </Suspense>
         {children}
         {/* Mounted once at the root so both route groups share one feedback host,
             and so it survives the /[locale] move without being duplicated. */}

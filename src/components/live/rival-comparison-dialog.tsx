@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
+import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import {
@@ -1152,9 +1152,12 @@ export const RivalDuelPanel = memo(function RivalDuelPanel({
 
           {/* C. Compact Season Chips Matrix + GW Transfers */}
           {spyLoading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-24 w-full rounded-2xl" />
-              <Skeleton className="h-20 w-full rounded-2xl" />
+            <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+              <DoctorFplSectionLoader
+                locale={locale}
+                label={copy.rivalSpyLoading}
+                compact
+              />
             </div>
           ) : (
             <>

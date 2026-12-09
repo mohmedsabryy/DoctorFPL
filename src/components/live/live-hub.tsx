@@ -35,8 +35,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DoctorFplPageLoader,
+  DoctorFplSectionLoader,
+} from "@/components/ui/doctor-fpl-loader";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import { parseFplManagerInput } from "@/lib/profile";
@@ -59,14 +62,10 @@ import { LivePitchView } from "./live-pitch-view";
 import { LiveRankLadderCard } from "./live-rank-ladder";
 import { LiveSpotlightTrio } from "./live-spotlight-trio";
 
-function TabPanelSkeleton() {
+function TabPanelLoader() {
   return (
-    <div className="space-y-3.5">
-      <Skeleton className="h-24 w-full rounded-2xl bg-slate-200/80" />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Skeleton className="h-64 w-full rounded-2xl bg-slate-200/75" />
-        <Skeleton className="h-64 w-full rounded-2xl bg-slate-200/75" />
-      </div>
+    <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+      <DoctorFplSectionLoader scene="live" />
     </div>
   );
 }
@@ -93,17 +92,17 @@ const loadShareDialog = () =>
 
 const LiveMatchdayRadar = dynamic(loadMatchdayRadar, {
   ssr: false,
-  loading: TabPanelSkeleton,
+  loading: TabPanelLoader,
 });
 
 const LiveLeaguesPanel = dynamic(loadLeaguesPanel, {
   ssr: false,
-  loading: TabPanelSkeleton,
+  loading: TabPanelLoader,
 });
 
 const LiveWhatIfPanel = dynamic(loadWhatIfPanel, {
   ssr: false,
-  loading: TabPanelSkeleton,
+  loading: TabPanelLoader,
 });
 
 const SaveLiveRankImageDialog = dynamic(loadShareDialog, {
@@ -828,12 +827,7 @@ export function LiveHub({
 
       {/* Main Content */}
       {loadingInitial ? (
-        <Container className="py-4">
-          <div className="space-y-3">
-            <Skeleton className="h-36 w-full rounded-2xl" />
-            <Skeleton className="h-96 w-full rounded-2xl" />
-          </div>
-        </Container>
+        <DoctorFplPageLoader locale={locale} scene="live" compact />
       ) : !data ? (
         <Container className="py-6 sm:py-10">
           <div className="mx-auto max-w-[var(--live-entry-pedestal-w)]">

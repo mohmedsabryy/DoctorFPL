@@ -1,4 +1,4 @@
-import { cache } from "react";
+import { cache, Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
@@ -11,6 +11,7 @@ import {
   GameweekSelect,
   GameweekStepButton,
 } from "@/components/fixtures/gameweek-switcher";
+import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
@@ -111,11 +112,13 @@ function buildJsonLd(
   };
 }
 
-export default async function FixturesPage({ params, searchParams }: PageProps) {
-  const { locale: raw } = await params;
-  if (!isLocale(raw)) notFound();
-  const locale = raw;
-
+async function FixturesStreamedContent({
+  locale,
+  searchParams,
+}: {
+  locale: Locale;
+  searchParams: PageProps["searchParams"];
+}) {
   const dictionary = getDictionary(locale);
   const copy = dictionary.fixtures;
   const query = await searchParams;
@@ -264,5 +267,22 @@ export default async function FixturesPage({ params, searchParams }: PageProps) 
         )}
       </Container>
     </div>
+  );
+}
+
+export default async function FixturesPage({
+  params,
+  searchParams,
+}: PageProps) {
+  const { locale: raw } = await params;
+  if (!isLocale(raw)) notFound();
+  const locale = raw;
+
+  return (
+    <Suspense
+      fallback={<DoctorFplPageLoader locale={locale} scene="fixtures" />}
+    >
+      <FixturesStreamedContent locale={locale} searchParams={searchParams} />
+    </Suspense>
   );
 }

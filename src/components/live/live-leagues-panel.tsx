@@ -25,7 +25,7 @@ import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
@@ -963,11 +963,7 @@ export function LiveLeaguesPanel({
 
           {/* Standings Table Body */}
           {loading ? (
-            <div className="space-y-2 p-3">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <Skeleton key={idx} className="h-12 w-full rounded-xl" />
-              ))}
-            </div>
+            <DoctorFplSectionLoader locale={locale} scene="leagues" />
           ) : error ? (
             <div className="p-6 text-center text-xs font-medium text-danger">
               {error}

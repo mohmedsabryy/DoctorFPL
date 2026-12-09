@@ -16,7 +16,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
+import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import { getPlayerImage } from "@/lib/player-image";
@@ -886,7 +886,7 @@ export function SaveLiveRankImageDialog({
         {/* High-Resolution Broadcast Card Preview */}
         <div className="flex min-h-72 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
           {rendering || !dataUrl ? (
-            <Spinner className="size-7 text-navy" />
+            <DoctorFplSectionLoader locale={locale} scene="section" compact />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img

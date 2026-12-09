@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
+import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type {
@@ -863,9 +863,7 @@ export function SaveFdrImageDialog({
 
           <div className="flex min-h-64 items-center justify-center overflow-hidden rounded-xl border border-border/80 bg-slate-100/80 p-2 sm:p-3">
             {generating || !previewUrl ? (
-              <div className="flex items-center justify-center py-12">
-                <Spinner className="size-6 text-action" />
-              </div>
+              <DoctorFplSectionLoader locale={locale} scene="section" compact />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img

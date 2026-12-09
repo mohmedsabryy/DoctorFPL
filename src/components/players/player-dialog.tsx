@@ -7,7 +7,6 @@ import {
   ChevronDown,
   History as HistoryIcon,
   Info,
-  Loader2,
   X,
 } from "lucide-react";
 import { FdrChip } from "@/components/fdr/fdr-chip";
@@ -15,6 +14,7 @@ import { LocalTime } from "@/components/local-time";
 import { PlayerImage } from "@/components/player-image";
 import { PositionBadge } from "@/components/players/position-badge";
 import { TeamBadge } from "@/components/team-badge";
+import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import {
   Dialog,
   DialogClose,
@@ -1619,14 +1619,12 @@ export function PlayerDialog({
             className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"
           >
             {isHistoryLoading ? (
-              <div className="flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-border bg-muted/20 py-14 text-center">
-                <Loader2
-                  aria-hidden="true"
-                  className="size-6 animate-spin text-sky-strong motion-reduce:animate-none"
+              <div className="rounded-2xl border border-border bg-muted/20">
+                <DoctorFplSectionLoader
+                  locale={locale}
+                  label={copy.dialog.history.loading}
+                  compact
                 />
-                <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
-                  {copy.dialog.history.loading}
-                </p>
               </div>
             ) : playedHistoryRows.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-muted/20 py-12 text-center">
