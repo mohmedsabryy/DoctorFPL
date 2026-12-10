@@ -139,6 +139,8 @@ export type FplClassicLeagueStandings = {
   league: {
     id: number;
     name: string;
+    startEvent: number;
+    leagueType: string;
   };
   page: number;
   hasNext: boolean;
@@ -620,6 +622,8 @@ export async function fetchClassicLeagueStandings(
     : [];
   const parsedId = asPositiveInt(leagueObj.id) ?? leagueId;
   const leagueName = asText(leagueObj.name);
+  const startEvent = asPositiveInt(leagueObj.start_event) ?? 1;
+  const leagueType = asText(leagueObj.league_type) || "x";
 
   const results: FplClassicLeagueStandingRow[] = [];
   for (const item of rawResults) {
@@ -644,6 +648,8 @@ export async function fetchClassicLeagueStandings(
       league: {
         id: parsedId,
         name: leagueName,
+        startEvent,
+        leagueType,
       },
       page: asPositiveInt(standingsObj.page) ?? pageStandings,
       hasNext: Boolean(standingsObj.has_next),

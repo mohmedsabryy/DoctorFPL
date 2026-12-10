@@ -99,6 +99,7 @@ export type FplEvent = {
   is_next: boolean;
   average_entry_score: number;
   highest_score: number | null;
+  highest_scoring_entry?: number | null;
 };
 
 export type FplFixtures = FplFixture[];

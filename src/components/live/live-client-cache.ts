@@ -69,8 +69,9 @@ export function leagueCacheKey(params: {
   gameweekId: number;
   viewerManagerId: number;
   page: number;
+  sort?: "overall" | "gw";
 }): string {
-  return `${params.leagueId}:${params.gameweekId}:${params.viewerManagerId}:${params.page}`;
+  return `${params.leagueId}:${params.gameweekId}:${params.viewerManagerId}:${params.page}:${params.sort ?? "overall"}`;
 }
 
 export function getRememberedLeagueId(viewerManagerId: number): number | null {
@@ -90,6 +91,7 @@ export function getCachedMiniLeague(params: {
   gameweekId: number;
   viewerManagerId: number;
   page: number;
+  sort?: "overall" | "gw";
 }): { payload: LiveMiniLeaguePayload; isFresh: boolean } | null {
   const key = leagueCacheKey(params);
   const entry = leagueCache.get(key);
@@ -103,6 +105,7 @@ export async function fetchMiniLeagueCached(params: {
   gameweekId: number;
   viewerManagerId: number;
   page: number;
+  sort?: "overall" | "gw";
   forceFresh?: boolean;
 }): Promise<LiveMiniLeaguePayload | null> {
   const key = leagueCacheKey(params);
@@ -123,6 +126,7 @@ export async function fetchMiniLeagueCached(params: {
         page: String(params.page),
         wire: "1",
       });
+      if (params.sort === "gw") qs.set("sort", "gw");
       if (params.forceFresh) qs.set("refresh", "1");
 
       const res = await fetch(`/api/live/league?${qs.toString()}`, {

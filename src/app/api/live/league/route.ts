@@ -43,7 +43,9 @@ export async function GET(request: Request) {
   const gameweekId = Number(url.searchParams.get("gw") ?? "");
   const rawViewerId = url.searchParams.get("viewerId");
   const rawPage = url.searchParams.get("page");
+  const rawSort = url.searchParams.get("sort");
   const forceFresh = url.searchParams.get("refresh") === "1";
+  const sort: "overall" | "gw" = rawSort === "gw" ? "gw" : "overall";
 
   if (!Number.isInteger(leagueId) || leagueId <= 0) {
     // i18n-exempt: machine-facing error envelope, never rendered in UI.
@@ -75,6 +77,7 @@ export async function GET(request: Request) {
     gameweekId,
     viewerManagerId,
     page,
+    sort,
     forceFresh,
   });
 

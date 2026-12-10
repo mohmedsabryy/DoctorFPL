@@ -230,12 +230,19 @@ type CompactStandingItem = Omit<LiveMiniLeagueStandingItem, "squad"> & {
 
 export type CompactMiniLeagueWire = Omit<
   LiveMiniLeaguePayload,
-  "standings" | "pinnedViewerRow"
+  | "standings"
+  | "pinnedViewerRow"
+  | "leagueLeader"
+  | "chaseAboveRow"
+  | "highlightRivals"
 > & {
-  v: 1;
+  v: 2;
   slotPool: Record<number, SharedSlotRuntime>;
   standings: CompactStandingItem[];
   pinnedViewerRow: CompactStandingItem | null;
+  leagueLeader: CompactStandingItem | null;
+  chaseAboveRow: CompactStandingItem | null;
+  highlightRivals: CompactStandingItem[];
 };
 
 function encodeSlotRef(
@@ -369,13 +376,22 @@ export function dehydrateMiniLeaguePayload(
 ): CompactMiniLeagueWire {
   const slotPool: Record<number, SharedSlotRuntime> = {};
   return {
-    v: 1,
+    v: 2,
     gameweekId: payload.gameweekId,
     league: payload.league,
     standings: payload.standings.map((item) => compactStanding(item, slotPool)),
     pinnedViewerRow: payload.pinnedViewerRow
       ? compactStanding(payload.pinnedViewerRow, slotPool)
       : null,
+    leagueLeader: payload.leagueLeader
+      ? compactStanding(payload.leagueLeader, slotPool)
+      : null,
+    chaseAboveRow: payload.chaseAboveRow
+      ? compactStanding(payload.chaseAboveRow, slotPool)
+      : null,
+    highlightRivals: payload.highlightRivals.map((item) =>
+      compactStanding(item, slotPool)
+    ),
     insights: payload.insights,
     meta: payload.meta,
     slotPool,
@@ -395,6 +411,15 @@ export function hydrateMiniLeaguePayload(
     pinnedViewerRow: wire.pinnedViewerRow
       ? expandStanding(wire.pinnedViewerRow, wire.slotPool)
       : null,
+    leagueLeader: wire.leagueLeader
+      ? expandStanding(wire.leagueLeader, wire.slotPool)
+      : null,
+    chaseAboveRow: wire.chaseAboveRow
+      ? expandStanding(wire.chaseAboveRow, wire.slotPool)
+      : null,
+    highlightRivals: (wire.highlightRivals ?? []).map((item) =>
+      expandStanding(item, wire.slotPool)
+    ),
     insights: wire.insights,
     meta: wire.meta,
   };

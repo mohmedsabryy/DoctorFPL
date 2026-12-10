@@ -21,6 +21,7 @@ import { getRedis } from "./redis";
 
 export const CACHE_KEYS = {
   bootstrap: () => "bootstrap:current",
+  bootstrapGwMeta: () => "bootstrap:gw-meta:v1",
   fixtures: (gameweekId: number) => `fixtures:gw:${gameweekId}`,
   liveEvent: (gameweekId: number) => `live:event:${gameweekId}`,
   liveBundle: (gameweekId: number) => `live:bundle:v1:${gameweekId}`,
@@ -63,6 +64,7 @@ export const CACHE_KEYS = {
 
 export const CACHE_TTL_SECONDS = {
   bootstrap: 15 * 60,
+  bootstrapGwMeta: 10 * 60,
   fixtures: 10 * 60,
   /**
    * While a match is in play the live job re-warms the fixtures payload on the

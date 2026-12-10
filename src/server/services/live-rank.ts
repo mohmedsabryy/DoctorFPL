@@ -61,12 +61,73 @@ const FPL_OVERALL_LEAGUE_ID = 314;
 const DEFAULT_TOTAL_MANAGERS = 11_350_000;
 const COHORT_SNAPSHOT_PREFIX = "live-cohort/v5/gw/";
 const COHORT_BUILD_LOCK_SECONDS = 55;
+const COMPLETE_LEAGUE_MAX_PAGES = 5;
+const COMPLETE_LEAGUE_MAX_MEMBERS = COMPLETE_LEAGUE_MAX_PAGES * 50;
 
 type ClassicLeaguePageValue = {
-  league: { id: number; name: string };
+  league: {
+    id: number;
+    name: string;
+    startEvent?: number;
+    leagueType?: string;
+  };
   page: number;
   hasNext: boolean;
   results: FplClassicLeagueStandingRow[];
+};
+
+type BootstrapGwMetaEvent = {
+  id: number;
+  averageScore: number | null;
+  highestScore: number | null;
+  highestScoringEntry: number | null;
+  finished: boolean;
+  dataChecked: boolean;
+};
+
+type BootstrapGwMetaSnapshot = {
+  totalPlayers: number;
+  events: BootstrapGwMetaEvent[];
+};
+
+type GlobalGwKingResolved = {
+  entry: number;
+  teamName: string;
+  managerName: string;
+  gwPoints: number;
+  officialHighestScore: number | null;
+  classicLeagueIds: number[];
+  standingItem: LiveMiniLeagueStandingItem;
+};
+
+type EvaluatedLeagueBaseItem = Omit<
+  LiveMiniLeagueStandingItem,
+  | "isViewer"
+  | "liveLeagueRank"
+  | "leagueRankDelta"
+  | "pointsGapToLeader"
+  | "pointsGapToViewer"
+> & {
+  officialTotal: number;
+};
+
+type CachedLeagueScopeBase = {
+  leagueId: number;
+  leagueName: string;
+  startEvent: number;
+  leagueType: string;
+  isCompleteLeague: boolean;
+  totalMembers: number | null;
+  nightlyBatchApplied: boolean;
+  isFinishedGw: boolean;
+  leaderPoints: number;
+  rankedOverall: Array<
+    EvaluatedLeagueBaseItem & {
+      liveLeagueRank: number;
+      leagueRankDelta: number;
+      pointsGapToLeader: number;
+    }
+  >;
 };
 
 const gameweeksMemoryCache = new MemoryLruCache<GameweekRef[]>(
@@ -96,6 +157,18 @@ const classicLeaguePageMemoryCache = new MemoryLruCache<ClassicLeaguePageValue>(
 const managerBatchMemoryCache = new MemoryLruCache<
   Awaited<ReturnType<typeof loadManagerLiveBundleBatch>>
 >("live:manager-batch:l1", 128);
+const bootstrapGwMetaMemoryCache = new MemoryLruCache<BootstrapGwMetaSnapshot>(
+  "live:bootstrap-gw-meta:l1",
+  2
+);
+const globalGwKingMemoryCache = new MemoryLruCache<GlobalGwKingResolved | null>(
+  "live:global-gw-king:l1",
+  4
+);
+const leagueScopeBaseMemoryCache = new MemoryLruCache<CachedLeagueScopeBase>(
+  "live:league-scope-base:l1",
+  32
+);
 
 type EvaluatedCompactSquadResult = ReturnType<typeof evaluateCompactCohortSquad>;
 
@@ -132,7 +205,12 @@ type PreEvaluatedGlobalCohort = {
   overallWeightSum: number;
   overallAverageNet: number;
   overallCapAvg: number;
+  normalizedOverall: Map<
+    number,
+    { eoFraction: number; ownershipFraction: number; captainFraction: number }
+  >;
   chipUsageTop10k: TierChipUsage;
+  chipUsageOverall: TierChipUsage;
 };
 
 const evaluatedGlobalCohortCache = new MemoryLruCache<PreEvaluatedGlobalCohort>(
@@ -325,6 +403,11 @@ function getPreEvaluatedGlobalCohort(
   let overallWeightSum = 0;
   let overallNetWeightedSum = 0;
   let overallCapWeightedSum = 0;
+  const overallMap = new Map<
+    number,
+    { multSum: number; ownSum: number; capSum: number }
+  >();
+  const overallChipWeights = { wildcard: 0, freehit: 0, bboost: 0, "3xc": 0 };
   for (const st of cohort.strata) {
     const items = byStratum.get(st.index) ?? [];
     if (items.length === 0) continue;
@@ -333,8 +416,50 @@ function getPreEvaluatedGlobalCohort(
       overallWeightSum += perW;
       overallNetWeightedSum += item.ev.postSubsNetGw * perW;
       overallCapWeightedSum += item.ev.captainContribution * perW;
+      if (item.sq.chip && item.sq.chip in overallChipWeights) {
+        overallChipWeights[item.sq.chip] += perW;
+      }
+      for (const [elId, mult] of item.ev.activeMultipliers) {
+        const cur = overallMap.get(elId) ?? { multSum: 0, ownSum: 0, capSum: 0 };
+        cur.multSum += mult * perW;
+        cur.ownSum += perW;
+        if (mult >= 2) cur.capSum += perW;
+        overallMap.set(elId, cur);
+      }
     }
   }
+
+  const normalizedOverall = new Map<
+    number,
+    { eoFraction: number; ownershipFraction: number; captainFraction: number }
+  >();
+  if (overallWeightSum > 0) {
+    for (const [elId, agg] of overallMap.entries()) {
+      normalizedOverall.set(elId, {
+        eoFraction: agg.multSum / overallWeightSum,
+        ownershipFraction: agg.ownSum / overallWeightSum,
+        captainFraction: agg.capSum / overallWeightSum,
+      });
+    }
+  }
+
+  const chipUsageOverall: TierChipUsage =
+    overallWeightSum > 0
+      ? {
+          wildcardPct:
+            Math.round((overallChipWeights.wildcard / overallWeightSum) * 1000) /
+            10,
+          freehitPct:
+            Math.round((overallChipWeights.freehit / overallWeightSum) * 1000) /
+            10,
+          bboostPct:
+            Math.round((overallChipWeights.bboost / overallWeightSum) * 1000) /
+            10,
+          tripleCapPct:
+            Math.round((overallChipWeights["3xc"] / overallWeightSum) * 1000) /
+            10,
+        }
+      : { wildcardPct: 0, freehitPct: 0, bboostPct: 0, tripleCapPct: 0 };
 
   const normalizedTop10k = new Map<
     number,
@@ -392,7 +517,9 @@ function getPreEvaluatedGlobalCohort(
       overallWeightSum > 0
         ? Math.round((overallCapWeightedSum / overallWeightSum) * 10) / 10
         : 8,
+    normalizedOverall,
     chipUsageTop10k,
+    chipUsageOverall,
   };
 
   if (cacheKey) {
@@ -745,6 +872,7 @@ export type LiveMiniLeagueStandingItem = {
   officialRank: number;
   preGwLeagueRank: number;
   liveLeagueRank: number;
+  gwLeagueRank?: number;
   leagueRankDelta: number;
   preGwTotalPoints: number;
   liveGrossGwPoints: number;
@@ -763,6 +891,8 @@ export type LiveMiniLeagueStandingItem = {
   remainingFixtureAppearances: number;
   squad: EvaluatedSquadLive | null;
 };
+
+export type LeagueInsightsScope = "full" | "global_overall" | "top_50";
 
 export type LeagueOwnershipPlayerItem = {
   player: LivePlayerMeta;
@@ -787,6 +917,7 @@ export type LeagueActiveChipUser = {
 };
 
 export type LiveMiniLeagueInsights = {
+  scope: LeagueInsightsScope;
   sampleSize: number;
   leagueAvgGwPoints: number;
   topCaptains: Array<{
@@ -803,6 +934,7 @@ export type LiveMiniLeagueInsights = {
     bboost: number;
     tripleCaptain: number;
   };
+  chipUsagePct: TierChipUsage | null;
   activeChipUsers: LeagueActiveChipUser[];
   gwAwards: {
     gwKing: {
@@ -811,6 +943,7 @@ export type LiveMiniLeagueInsights = {
       managerName: string;
       gwPoints: number;
       isViewer: boolean;
+      isFullLeagueExact: boolean;
     } | null;
     biggestClimber: {
       entry: number;
@@ -857,9 +990,16 @@ export type LiveMiniLeaguePayload = {
     name: string;
     page: number;
     hasNext: boolean;
+    totalMembers: number | null;
+    totalPages: number | null;
+    startEvent: number;
+    sortMode: "overall" | "gw";
   };
   standings: LiveMiniLeagueStandingItem[];
   pinnedViewerRow: LiveMiniLeagueStandingItem | null;
+  leagueLeader: LiveMiniLeagueStandingItem | null;
+  chaseAboveRow: LiveMiniLeagueStandingItem | null;
+  highlightRivals: LiveMiniLeagueStandingItem[];
   insights: LiveMiniLeagueInsights;
   meta: FreshMeta;
 };
@@ -1056,15 +1196,216 @@ function inferPreGwTotalFromLeagueRow(
   return row.total;
 }
 
-async function detectTotalManagersFromBootstrap(): Promise<number> {
-  const boot = await fetchBootstrap();
-  if (boot.ok) {
-    const raw = (boot.data as unknown as Record<string, unknown>).total_players;
-    if (typeof raw === "number" && raw > 100_000) {
-      return raw;
+async function loadBootstrapGwMeta(
+  forceRefresh = false
+): Promise<BootstrapGwMetaSnapshot | null> {
+  const memKey = "meta";
+  if (!forceRefresh) {
+    const mem = bootstrapGwMetaMemoryCache.get(memKey);
+    if (mem) return mem;
+
+    const cached = await cacheGet<BootstrapGwMetaSnapshot>(
+      CACHE_KEYS.bootstrapGwMeta()
+    );
+    if (cached && Array.isArray(cached.value.events)) {
+      bootstrapGwMetaMemoryCache.set(memKey, cached.value, 2 * 60_000);
+      return cached.value;
     }
   }
-  return DEFAULT_TOTAL_MANAGERS;
+
+  const boot = await fetchBootstrap();
+  if (!boot.ok) return null;
+
+  const rawTotal = (boot.data as unknown as Record<string, unknown>)
+    .total_players;
+  const totalPlayers =
+    typeof rawTotal === "number" && rawTotal > 100_000
+      ? rawTotal
+      : DEFAULT_TOTAL_MANAGERS;
+
+  const events: BootstrapGwMetaEvent[] = boot.data.events.map((ev) => ({
+    id: ev.id,
+    averageScore:
+      typeof ev.average_entry_score === "number" && ev.average_entry_score > 0
+        ? ev.average_entry_score
+        : null,
+    highestScore:
+      typeof ev.highest_score === "number" && ev.highest_score > 0
+        ? ev.highest_score
+        : null,
+    highestScoringEntry:
+      typeof ev.highest_scoring_entry === "number" &&
+      ev.highest_scoring_entry > 0
+        ? ev.highest_scoring_entry
+        : null,
+    finished: Boolean(ev.finished),
+    dataChecked: Boolean(ev.data_checked),
+  }));
+
+  const snapshot: BootstrapGwMetaSnapshot = { totalPlayers, events };
+  bootstrapGwMetaMemoryCache.set(memKey, snapshot, 2 * 60_000);
+  await cacheSet(
+    CACHE_KEYS.bootstrapGwMeta(),
+    snapshot,
+    CACHE_TTL_SECONDS.bootstrapGwMeta
+  );
+  return snapshot;
+}
+
+async function detectTotalManagersFromBootstrap(): Promise<number> {
+  const meta = await loadBootstrapGwMeta();
+  return meta?.totalPlayers ?? DEFAULT_TOTAL_MANAGERS;
+}
+
+async function readCachedGwCohortOnly(
+  gameweekId: number
+): Promise<GwCohortSnapshot | null> {
+  const memKey = String(gameweekId);
+  const mem = cohortMemoryCache.get(memKey);
+  if (mem) return mem;
+
+  const cached = await cacheGet<GwCohortSnapshot>(
+    CACHE_KEYS.liveCohort(gameweekId)
+  );
+  if (cached && isCohortSnapshot(cached.value)) {
+    const isFull = cached.value.strata.length >= 38;
+    cohortMemoryCache.set(memKey, cached.value, isFull ? 15 * 60_000 : 60_000);
+    return cached.value;
+  }
+  return null;
+}
+
+async function loadGlobalGwKing(params: {
+  gameweekId: number;
+  livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
+  bundleStamp: string | null | undefined;
+  isFinishedGw: boolean;
+  leaderPoints: number;
+  forceFresh?: boolean;
+}): Promise<{
+  gwMeta: BootstrapGwMetaEvent | null;
+  king: GlobalGwKingResolved | null;
+}> {
+  const {
+    gameweekId,
+    livePlayers,
+    bundleStamp,
+    isFinishedGw,
+    leaderPoints,
+    forceFresh = false,
+  } = params;
+
+  const bootMeta = await loadBootstrapGwMeta(forceFresh);
+  const gwMeta = bootMeta?.events.find((e) => e.id === gameweekId) ?? null;
+  const topEntryId = gwMeta?.highestScoringEntry ?? null;
+  if (!topEntryId) {
+    return { gwMeta, king: null };
+  }
+
+  const cacheKey = `${gameweekId}:${topEntryId}:${bundleStamp ?? "none"}`;
+  if (!forceFresh) {
+    const mem = globalGwKingMemoryCache.get(cacheKey);
+    if (mem !== undefined) {
+      return { gwMeta, king: mem };
+    }
+  }
+
+  const batch = await loadManagerBundleWithL1({
+    managerId: topEntryId,
+    gameweekId,
+    isFinishedGw,
+    forceFresh: false,
+  });
+
+  const entry = batch.entry;
+  const picks = batch.picks?.data;
+  const history = batch.history;
+
+  const hitCost = picks?.entryHistory?.eventTransfersCost ?? 0;
+  const preGwTotal = history
+    ? (history.current.filter((r) => r.event < gameweekId).at(-1)
+        ?.totalPoints ?? 0)
+    : Math.max(
+        0,
+        (entry?.overallPoints ?? 0) - (gwMeta?.highestScore ?? 0) + hitCost
+      );
+
+  const evalSquad = picks
+    ? evaluateSquadLive(picks, livePlayers, preGwTotal, hitCost)
+    : null;
+
+  const activeCapSlot = evalSquad
+    ? ([...evalSquad.pitchStarters, ...evalSquad.benchSlots].find(
+        (s) => s.element === evalSquad.activeCaptainId
+      ) ?? null)
+    : null;
+
+  const officialHigh = gwMeta?.highestScore ?? null;
+  const liveGross = evalSquad?.grossGwPoints ?? officialHigh ?? 0;
+  const liveNet = evalSquad?.netGwPoints ?? officialHigh ?? 0;
+  const displayGwPoints =
+    isFinishedGw && officialHigh !== null
+      ? officialHigh
+      : Math.max(officialHigh ?? 0, liveGross);
+
+  const overallLeagueRow = entry?.classicLeagues?.find(
+    (l) => l.id === FPL_OVERALL_LEAGUE_ID
+  );
+  const officialRank =
+    overallLeagueRow?.entryRank ?? entry?.overallRank ?? 0;
+  const preGwRank =
+    overallLeagueRow?.entryLastRank ?? officialRank;
+  const liveTotalPoints =
+    evalSquad?.liveTotalPoints ?? entry?.overallPoints ?? displayGwPoints;
+
+  const teamName = entry?.teamName || entry?.managerName || `#${topEntryId}`;
+  const managerName = entry?.managerName || teamName;
+
+  const standingItem: LiveMiniLeagueStandingItem = {
+    entry: topEntryId,
+    entryName: teamName,
+    playerName: managerName,
+    isViewer: false,
+    officialRank,
+    preGwLeagueRank: preGwRank,
+    liveLeagueRank: officialRank,
+    leagueRankDelta:
+      preGwRank > 0 && officialRank > 0 ? preGwRank - officialRank : 0,
+    preGwTotalPoints: preGwTotal,
+    liveGrossGwPoints: liveGross,
+    transferHitCost: hitCost,
+    liveNetGwPoints: liveNet,
+    liveTotalPoints,
+    pointsGapToLeader:
+      leaderPoints > 0 ? liveTotalPoints - leaderPoints : 0,
+    pointsGapToViewer: 0,
+    activeChip: evalSquad?.activeChip ?? null,
+    captainId: evalSquad?.activeCaptainId ?? null,
+    captainName: activeCapSlot?.player?.webName ?? null,
+    captainPoints: activeCapSlot?.multipliedPoints ?? 0,
+    viceCaptainActivated: evalSquad?.viceCaptainActivated ?? false,
+    playedScoringSlots: evalSquad?.playedScoringSlots ?? 0,
+    totalScoringSlots: evalSquad?.totalScoringSlots ?? 11,
+    remainingFixtureAppearances: evalSquad?.remainingFixtureAppearances ?? 0,
+    squad: evalSquad,
+  };
+
+  const resolved: GlobalGwKingResolved = {
+    entry: topEntryId,
+    teamName,
+    managerName,
+    gwPoints: displayGwPoints,
+    officialHighestScore: officialHigh,
+    classicLeagueIds: (entry?.classicLeagues ?? []).map((l) => l.id),
+    standingItem,
+  };
+
+  globalGwKingMemoryCache.set(
+    cacheKey,
+    resolved,
+    isFinishedGw ? 15 * 60_000 : 2 * 60_000
+  );
+  return { gwMeta, king: resolved };
 }
 
 async function readOrFetchClassicLeaguePage(
@@ -3460,37 +3801,34 @@ export async function loadLiveManagerDashboard(
   };
 }
 
-function buildStandingRowItem(params: {
+function buildBaseRowItem(params: {
   row: FplClassicLeagueStandingRow;
   picks: FplManagerPicks | undefined;
   livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
   nightlyBatchApplied: boolean;
-  viewerId: number | null;
-  exactViewerPreGwTotal: number | null;
-}): Omit<
-  LiveMiniLeagueStandingItem,
-  | "liveLeagueRank"
-  | "leagueRankDelta"
-  | "pointsGapToLeader"
-  | "pointsGapToViewer"
-> {
+  exactPreGwTotalOverride?: number | null;
+}): EvaluatedLeagueBaseItem {
   const {
     row,
     picks,
     livePlayers,
     nightlyBatchApplied,
-    viewerId,
-    exactViewerPreGwTotal,
+    exactPreGwTotalOverride = null,
   } = params;
 
-  const isViewer = viewerId !== null && row.entry === viewerId;
   const hitCost = picks?.entryHistory?.eventTransfersCost ?? 0;
   const preGwTotalPoints =
-    isViewer && exactViewerPreGwTotal !== null
-      ? exactViewerPreGwTotal
+    exactPreGwTotalOverride !== null
+      ? exactPreGwTotalOverride
       : inferPreGwTotalFromLeagueRow(row, hitCost, nightlyBatchApplied);
 
-  const preGwLeagueRank = row.lastRank > 0 ? row.lastRank : row.rank;
+  const preGwLeagueRank = nightlyBatchApplied
+    ? row.lastRank > 0
+      ? row.lastRank
+      : row.rank
+    : row.rank > 0
+      ? row.rank
+      : row.lastRank;
 
   if (!picks) {
     const fallbackTotal = nightlyBatchApplied
@@ -3500,8 +3838,8 @@ function buildStandingRowItem(params: {
       entry: row.entry,
       entryName: row.entryName,
       playerName: row.playerName,
-      isViewer,
       officialRank: row.rank,
+      officialTotal: row.total,
       preGwLeagueRank,
       preGwTotalPoints,
       liveGrossGwPoints: row.eventTotal,
@@ -3536,8 +3874,8 @@ function buildStandingRowItem(params: {
     entry: row.entry,
     entryName: row.entryName,
     playerName: row.playerName,
-    isViewer,
     officialRank: row.rank,
+    officialTotal: row.total,
     preGwLeagueRank,
     preGwTotalPoints,
     liveGrossGwPoints: evalSquad.grossGwPoints,
@@ -3556,133 +3894,25 @@ function buildStandingRowItem(params: {
   };
 }
 
-export async function loadLiveMiniLeagueStandings(params: {
-  leagueId: number;
-  gameweekId: number;
-  viewerManagerId?: number | null;
-  page?: number;
-  forceFresh?: boolean;
-}): Promise<
-  | { ok: true; data: LiveMiniLeaguePayload; needsLiveRefresh: boolean }
-  | { ok: false; reason: "invalid_id" | "not_found" | "unavailable" }
-> {
+function rankLeagueBaseItems(params: {
+  rawItems: readonly EvaluatedLeagueBaseItem[];
+  pageOffset: number;
+  leaderPointsOverride?: number | null;
+  isCompleteLeague: boolean;
+  isFinishedGw: boolean;
+  nightlyBatchApplied: boolean;
+}): {
+  leaderPoints: number;
+  ranked: CachedLeagueScopeBase["rankedOverall"];
+} {
   const {
-    leagueId,
-    gameweekId,
-    viewerManagerId = null,
-    page = 1,
-    forceFresh = false,
-  } = params;
-
-  if (!Number.isInteger(leagueId) || leagueId <= 0) {
-    return { ok: false, reason: "invalid_id" };
-  }
-
-  const [
-    leagueRes,
-    { bundle, needsBackgroundRefresh },
-    players,
-    gameweeks,
-    viewerBatch,
-  ] = await Promise.all([
-    readOrFetchClassicLeaguePage(leagueId, page, forceFresh),
-    getSmartLiveBundle(gameweekId, { forceFresh }),
-    loadAllLivePlayersMeta(),
-    loadGameweeksCached(),
-    viewerManagerId
-      ? loadManagerBundleWithL1({
-          managerId: viewerManagerId,
-          gameweekId,
-          isFinishedGw: false,
-          forceFresh: false,
-        })
-      : Promise.resolve(null),
-  ]);
-
-  if (!leagueRes.ok) {
-    return { ok: false, reason: leagueRes.reason };
-  }
-
-  const standingsPage = leagueRes.standings;
-  const livePlayers = getCachedLivePlayerMap(
-    gameweekId,
-    bundle.data ?? null,
-    bundle.meta.updatedAt,
-    players
-  );
-  const gwRow = gameweeks.find((g) => g.id === gameweekId) ?? null;
-  const isFinishedGw = Boolean(gwRow?.finished) || Boolean(bundle.data?.allFinished);
-  const viewerHistory = viewerBatch?.history ?? null;
-  const viewerEntry = viewerBatch?.entry ?? null;
-
-  const viewerInPage =
-    viewerManagerId !== null &&
-    standingsPage.results.some((r) => r.entry === viewerManagerId);
-  const viewerLeagueInfo = viewerEntry?.classicLeagues?.find(
-    (l) => l.id === leagueId
-  );
-
-  let externalViewerRow: FplClassicLeagueStandingRow | null = null;
-  if (
-    viewerManagerId !== null &&
-    !viewerInPage &&
-    viewerLeagueInfo?.entryRank
-  ) {
-    const viewerPage = Math.max(1, Math.ceil(viewerLeagueInfo.entryRank / 50));
-    if (viewerPage !== page && viewerPage <= 50000) {
-      const vPageRes = await readOrFetchClassicLeaguePage(leagueId, viewerPage);
-      if (vPageRes.ok) {
-        externalViewerRow =
-          vPageRes.standings.results.find((r) => r.entry === viewerManagerId) ??
-          null;
-      }
-    }
-  }
-
-  const allEntryIds = [
-    ...standingsPage.results.map((r) => r.entry),
-    ...(externalViewerRow ? [externalViewerRow.entry] : []),
-  ];
-
-  const picksByEntry = await loadBatchManagerGwPicks(
-    allEntryIds,
-    gameweekId,
+    rawItems,
+    pageOffset,
+    leaderPointsOverride = null,
+    isCompleteLeague,
     isFinishedGw,
-    15
-  );
-
-  const exactViewerPreGwTotal = viewerHistory
-    ? (viewerHistory.current
-        .filter((r) => r.event < gameweekId)
-        .at(-1)?.totalPoints ?? 0)
-    : null;
-
-  let nightlyBatchApplied = standingsPage.results.some((r) => r.eventTotal > 0);
-  if (!nightlyBatchApplied && exactViewerPreGwTotal !== null) {
-    const vRow =
-      standingsPage.results.find((r) => r.entry === viewerManagerId) ??
-      externalViewerRow;
-    if (vRow && viewerManagerId !== null) {
-      const vCost =
-        picksByEntry.get(viewerManagerId)?.entryHistory?.eventTransfersCost ?? 0;
-      const diffApplied = Math.abs(
-        vRow.total - vRow.eventTotal + vCost - exactViewerPreGwTotal
-      );
-      const diffPre = Math.abs(vRow.total - exactViewerPreGwTotal);
-      nightlyBatchApplied = diffApplied < diffPre;
-    }
-  }
-
-  const rawItems = standingsPage.results.map((row) =>
-    buildStandingRowItem({
-      row,
-      picks: picksByEntry.get(row.entry),
-      livePlayers,
-      nightlyBatchApplied,
-      viewerId: viewerManagerId,
-      exactViewerPreGwTotal,
-    })
-  );
+    nightlyBatchApplied,
+  } = params;
 
   const sorted = [...rawItems].sort(
     (a, b) =>
@@ -3691,10 +3921,8 @@ export async function loadLiveMiniLeagueStandings(params: {
       a.officialRank - b.officialRank
   );
 
-  const pageOffset = (standingsPage.page - 1) * 50;
-
-  const preGwOrderRanks = new Map<number, number>();
-  if (standingsPage.page === 1) {
+  const preGwFallbackRanks = new Map<number, number>();
+  if (isCompleteLeague && rawItems.some((r) => r.preGwLeagueRank === 0)) {
     const byPreTotal = [...rawItems].sort(
       (a, b) =>
         b.preGwTotalPoints - a.preGwTotalPoints ||
@@ -3707,71 +3935,286 @@ export async function loadLiveMiniLeagueStandings(params: {
         currentRank = idx + 1;
         prevPts = item.preGwTotalPoints;
       }
-      preGwOrderRanks.set(item.entry, currentRank);
+      preGwFallbackRanks.set(item.entry, currentRank);
     });
   }
 
-  let leaderPoints = sorted[0]?.liveTotalPoints ?? 0;
-  let viewerLiveTotal =
-    sorted.find((x) => x.isViewer)?.liveTotalPoints ?? null;
-
-  let pinnedBase: ReturnType<typeof buildStandingRowItem> | null = null;
-  if (externalViewerRow) {
-    pinnedBase = buildStandingRowItem({
-      row: externalViewerRow,
-      picks: picksByEntry.get(externalViewerRow.entry),
-      livePlayers,
-      nightlyBatchApplied,
-      viewerId: viewerManagerId,
-      exactViewerPreGwTotal,
-    });
-    viewerLiveTotal = pinnedBase.liveTotalPoints;
-    if (standingsPage.page > 1 && pinnedBase.liveTotalPoints > leaderPoints) {
-      leaderPoints = pinnedBase.liveTotalPoints;
-    }
-  }
+  const leaderPoints =
+    leaderPointsOverride !== null
+      ? leaderPointsOverride
+      : (sorted[0]?.liveTotalPoints ?? 0);
 
   let prevLiveTotal: number | null = null;
   let tiedLiveRank = pageOffset + 1;
 
-  const standings: LiveMiniLeagueStandingItem[] = sorted.map((item, idx) => {
+  const ranked = sorted.map((item, idx) => {
     if (prevLiveTotal === null || item.liveTotalPoints < prevLiveTotal) {
       tiedLiveRank = pageOffset + idx + 1;
       prevLiveTotal = item.liveTotalPoints;
     }
+
+    const useOfficialRank =
+      isFinishedGw &&
+      nightlyBatchApplied &&
+      item.officialRank > 0 &&
+      item.liveTotalPoints === item.officialTotal;
+
+    const liveLeagueRank = useOfficialRank ? item.officialRank : tiedLiveRank;
     const baselinePreRank =
-      standingsPage.page === 1
-        ? (preGwOrderRanks.get(item.entry) ?? item.preGwLeagueRank)
-        : item.preGwLeagueRank;
+      item.preGwLeagueRank > 0
+        ? item.preGwLeagueRank
+        : isCompleteLeague
+          ? (preGwFallbackRanks.get(item.entry) ?? 0)
+          : 0;
 
     return {
       ...item,
       preGwLeagueRank: baselinePreRank,
-      liveLeagueRank: tiedLiveRank,
+      liveLeagueRank,
       leagueRankDelta:
-        baselinePreRank > 0 ? baselinePreRank - tiedLiveRank : 0,
+        baselinePreRank > 0 ? baselinePreRank - liveLeagueRank : 0,
       pointsGapToLeader: item.liveTotalPoints - leaderPoints,
-      pointsGapToViewer:
-        viewerLiveTotal !== null ? item.liveTotalPoints - viewerLiveTotal : 0,
     };
   });
 
-  const pinnedViewerRow: LiveMiniLeagueStandingItem | null = pinnedBase
-    ? {
-        ...pinnedBase,
-        liveLeagueRank: pinnedBase.officialRank,
-        leagueRankDelta:
-          pinnedBase.preGwLeagueRank > 0
-            ? pinnedBase.preGwLeagueRank - pinnedBase.officialRank
-            : 0,
-        pointsGapToLeader: pinnedBase.liveTotalPoints - leaderPoints,
-        pointsGapToViewer: 0,
-      }
-    : null;
+  return { leaderPoints, ranked };
+}
 
-  // Compute Competitor-Beating Mini-League Intelligence (League Avg, Captains, Active Chips, GW Awards, Mini-League EO & Threats)
-  const squadsInLeague = standings.filter((s) => s.squad !== null);
-  const sampleSize = squadsInLeague.length;
+function materializeStandingItem(
+  row: CachedLeagueScopeBase["rankedOverall"][number],
+  viewerManagerId: number | null,
+  viewerLiveTotal: number | null,
+  gwLeagueRank?: number
+): LiveMiniLeagueStandingItem {
+  const { officialTotal: _omit, ...rest } = row;
+  void _omit;
+  return {
+    ...rest,
+    isViewer: viewerManagerId !== null && row.entry === viewerManagerId,
+    gwLeagueRank,
+    pointsGapToViewer:
+      viewerLiveTotal !== null ? row.liveTotalPoints - viewerLiveTotal : 0,
+  };
+}
+
+async function loadLeagueScopeBase(params: {
+  leagueId: number;
+  gameweekId: number;
+  knownTotalMembers: number | null;
+  livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
+  bundleStamp: string | null | undefined;
+  isFinishedGw: boolean;
+  forceFresh: boolean;
+}): Promise<
+  | { ok: true; base: CachedLeagueScopeBase; page1: ClassicLeaguePageValue }
+  | { ok: false; reason: "invalid_id" | "not_found" | "unavailable" }
+> {
+  const {
+    leagueId,
+    gameweekId,
+    knownTotalMembers,
+    livePlayers,
+    bundleStamp,
+    isFinishedGw,
+    forceFresh,
+  } = params;
+
+  const cacheKey = `${leagueId}:${gameweekId}:${bundleStamp ?? "none"}`;
+  if (!forceFresh) {
+    const cachedBase = leagueScopeBaseMemoryCache.get(cacheKey);
+    const cachedPage1 = classicLeaguePageMemoryCache.get(
+      CACHE_KEYS.classicLeague(leagueId, 1)
+    );
+    if (cachedBase && cachedPage1) {
+      return { ok: true, base: cachedBase, page1: cachedPage1 };
+    }
+  }
+
+  const page1Res = await readOrFetchClassicLeaguePage(leagueId, 1, forceFresh);
+  if (!page1Res.ok) {
+    return { ok: false, reason: page1Res.reason };
+  }
+  const page1 = page1Res.standings;
+  const startEvent = page1.league.startEvent ?? 1;
+  const leagueType = page1.league.leagueType ?? "x";
+
+  let isCompleteLeague = !page1.hasNext;
+  const baseRows: FplClassicLeagueStandingRow[] = [...page1.results];
+
+  if (page1.hasNext) {
+    const definitelyLarge =
+      leagueId === FPL_OVERALL_LEAGUE_ID ||
+      (knownTotalMembers !== null &&
+        knownTotalMembers > COMPLETE_LEAGUE_MAX_MEMBERS);
+
+    if (!definitelyLarge) {
+      const pagesToFetch =
+        knownTotalMembers !== null
+          ? Array.from(
+              {
+                length: Math.max(
+                  1,
+                  Math.min(
+                    COMPLETE_LEAGUE_MAX_PAGES,
+                    Math.ceil(knownTotalMembers / 50)
+                  ) - 1
+                ),
+              },
+              (_, i) => i + 2
+            )
+          : [2, 3, 4, 5, 6];
+
+      const extraRes = await Promise.all(
+        pagesToFetch.map((p) =>
+          readOrFetchClassicLeaguePage(leagueId, p, forceFresh)
+        )
+      );
+
+      let overflow = false;
+      const validExtraPages: ClassicLeaguePageValue[] = [];
+      for (let i = 0; i < extraRes.length; i += 1) {
+        const res = extraRes[i]!;
+        const pNum = pagesToFetch[i]!;
+        if (!res.ok) continue;
+        if (pNum > COMPLETE_LEAGUE_MAX_PAGES) {
+          if (res.standings.results.length > 0) overflow = true;
+          continue;
+        }
+        if (res.standings.results.length > 0) {
+          validExtraPages.push(res.standings);
+          if (pNum === COMPLETE_LEAGUE_MAX_PAGES && res.standings.hasNext) {
+            overflow = true;
+          }
+        }
+      }
+
+      // If knownTotalMembers was slightly stale and the last expected page still hasNext,
+      // probe remaining pages up to COMPLETE_LEAGUE_MAX_PAGES + 1.
+      const lastFetched = validExtraPages.at(-1);
+      if (
+        !overflow &&
+        knownTotalMembers !== null &&
+        lastFetched &&
+        lastFetched.hasNext &&
+        lastFetched.page < COMPLETE_LEAGUE_MAX_PAGES
+      ) {
+        const tailPages: number[] = [];
+        for (
+          let p = lastFetched.page + 1;
+          p <= COMPLETE_LEAGUE_MAX_PAGES + 1;
+          p += 1
+        ) {
+          tailPages.push(p);
+        }
+        const tailRes = await Promise.all(
+          tailPages.map((p) =>
+            readOrFetchClassicLeaguePage(leagueId, p, forceFresh)
+          )
+        );
+        for (let i = 0; i < tailRes.length; i += 1) {
+          const res = tailRes[i]!;
+          const pNum = tailPages[i]!;
+          if (!res.ok) continue;
+          if (pNum > COMPLETE_LEAGUE_MAX_PAGES) {
+            if (res.standings.results.length > 0) overflow = true;
+            continue;
+          }
+          if (res.standings.results.length > 0) {
+            validExtraPages.push(res.standings);
+            if (pNum === COMPLETE_LEAGUE_MAX_PAGES && res.standings.hasNext) {
+              overflow = true;
+            }
+          }
+        }
+      }
+
+      if (!overflow) {
+        isCompleteLeague = true;
+        const seen = new Set(baseRows.map((r) => r.entry));
+        for (const extraPage of validExtraPages) {
+          for (const row of extraPage.results) {
+            if (!seen.has(row.entry)) {
+              seen.add(row.entry);
+              baseRows.push(row);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const picksByEntry = await loadBatchManagerGwPicks(
+    baseRows.map((r) => r.entry),
+    gameweekId,
+    isFinishedGw,
+    20
+  );
+
+  const nightlyBatchApplied = baseRows.some((r) => r.eventTotal > 0);
+  const rawBaseItems = baseRows.map((row) =>
+    buildBaseRowItem({
+      row,
+      picks: picksByEntry.get(row.entry),
+      livePlayers,
+      nightlyBatchApplied,
+    })
+  );
+
+  const { leaderPoints, ranked } = rankLeagueBaseItems({
+    rawItems: rawBaseItems,
+    pageOffset: 0,
+    isCompleteLeague,
+    isFinishedGw,
+    nightlyBatchApplied,
+  });
+
+  const base: CachedLeagueScopeBase = {
+    leagueId: page1.league.id,
+    leagueName: page1.league.name,
+    startEvent,
+    leagueType,
+    isCompleteLeague,
+    totalMembers: isCompleteLeague ? ranked.length : knownTotalMembers,
+    nightlyBatchApplied,
+    isFinishedGw,
+    leaderPoints,
+    rankedOverall: ranked,
+  };
+
+  leagueScopeBaseMemoryCache.set(
+    cacheKey,
+    base,
+    isFinishedGw ? 5 * 60_000 : 45_000
+  );
+
+  return { ok: true, base, page1 };
+}
+
+function buildInsightsFromSquads(params: {
+  scope: "full" | "top_50";
+  sampleRows: readonly LiveMiniLeagueStandingItem[];
+  viewerLeagueRow: LiveMiniLeagueStandingItem | null;
+  livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
+  exactGlobalGwKing: GlobalGwKingResolved | null;
+  viewerManagerId: number | null;
+  avgOverride?: number | null;
+}): LiveMiniLeagueInsights {
+  const {
+    scope,
+    sampleRows,
+    viewerLeagueRow,
+    livePlayers,
+    exactGlobalGwKing,
+    viewerManagerId,
+    avgOverride = null,
+  } = params;
+
+  const squadsInSample = sampleRows.filter((s) => s.squad !== null);
+  const sampleSize = squadsInSample.length;
+  const viewerInSample =
+    viewerManagerId !== null &&
+    squadsInSample.some((s) => s.entry === viewerManagerId);
+
   const capCounts = new Map<number, number>();
   const ownerCounts = new Map<number, number>();
   const multSums = new Map<number, number>();
@@ -3789,7 +4232,7 @@ export async function loadLiveMiniLeagueStandings(params: {
     null;
   let benchPain: LiveMiniLeagueInsights["gwAwards"]["benchPain"] = null;
 
-  for (const row of squadsInLeague) {
+  for (const row of squadsInSample) {
     const sq = row.squad!;
     gwPtsTotal += row.liveNetGwPoints;
 
@@ -3800,6 +4243,7 @@ export async function loadLiveMiniLeagueStandings(params: {
         managerName: row.playerName,
         gwPoints: row.liveNetGwPoints,
         isViewer: row.isViewer,
+        isFullLeagueExact: scope === "full",
       };
     }
 
@@ -3863,13 +4307,28 @@ export async function loadLiveMiniLeagueStandings(params: {
     }
   }
 
+  if (exactGlobalGwKing) {
+    gwKing = {
+      entry: exactGlobalGwKing.entry,
+      teamName: exactGlobalGwKing.teamName,
+      managerName: exactGlobalGwKing.managerName,
+      gwPoints: exactGlobalGwKing.gwPoints,
+      isViewer:
+        viewerManagerId !== null &&
+        exactGlobalGwKing.entry === viewerManagerId,
+      isFullLeagueExact: true,
+    };
+  }
+
   activeChipUsers.sort((a, b) => b.gwPoints - a.gwPoints);
 
   const leagueAvgGwPoints =
-    sampleSize > 0 ? Math.round((gwPtsTotal / sampleSize) * 10) / 10 : 0;
+    avgOverride !== null
+      ? Math.round(avgOverride * 10) / 10
+      : sampleSize > 0
+        ? Math.round((gwPtsTotal / sampleSize) * 10) / 10
+        : 0;
 
-  const viewerLeagueRow =
-    standings.find((s) => s.isViewer) ?? pinnedViewerRow ?? null;
   const viewerCaptainId = viewerLeagueRow?.squad?.activeCaptainId ?? null;
   const viewerMultMap = viewerLeagueRow?.squad?.multiplierByElement ?? {};
 
@@ -3889,9 +4348,7 @@ export async function loadLiveMiniLeagueStandings(params: {
       };
     })
     .filter(
-      (
-        x
-      ): x is LiveMiniLeagueInsights["topCaptains"][number] => x !== null
+      (x): x is LiveMiniLeagueInsights["topCaptains"][number] => x !== null
     );
 
   const bestCaptainEntry = [...topCaptains].sort(
@@ -3908,7 +4365,6 @@ export async function loadLiveMiniLeagueStandings(params: {
         }
       : null;
 
-  // Mini-League Effective Ownership & Threat Matrix
   const leagueOwnershipAll: LeagueOwnershipPlayerItem[] = [];
   if (sampleSize > 0) {
     for (const [pid, owners] of ownerCounts.entries()) {
@@ -3924,7 +4380,10 @@ export async function loadLiveMiniLeagueStandings(params: {
         (viewerMultiplier === 0 && eoPercent >= 25) ||
         (viewerMultiplier > 0 && eoPercent >= viewerMultiplier * 100 + 25);
       const isUniqueYours =
-        viewerMultiplier > 0 && owners === 1 && sampleSize >= 2;
+        scope === "full" &&
+        viewerMultiplier > 0 &&
+        owners === 1 &&
+        sampleSize >= 2;
 
       leagueOwnershipAll.push({
         player: rt.player,
@@ -3948,7 +4407,6 @@ export async function loadLiveMiniLeagueStandings(params: {
       b.livePoints - a.livePoints
   );
 
-  // Biggest single threat inside THIS mini-league (hurting viewer the most relative to league EO)
   let biggestLeagueThreat: LiveMiniLeagueInsights["biggestLeagueThreat"] = null;
   let maxThreatScore = 0;
   for (const item of leagueOwnershipAll) {
@@ -3966,7 +4424,6 @@ export async function loadLiveMiniLeagueStandings(params: {
     }
   }
 
-  // Best unique differential owned by viewer inside this league
   let uniqueViewerDifferential: LiveMiniLeagueInsights["uniqueViewerDifferential"] =
     null;
   if (viewerLeagueRow?.squad && sampleSize >= 2) {
@@ -3977,7 +4434,7 @@ export async function loadLiveMiniLeagueStandings(params: {
 
     for (const slot of activeViewerSlots) {
       const pid = slot.element;
-      const owners = ownerCounts.get(pid) ?? 1;
+      const owners = ownerCounts.get(pid) ?? (viewerInSample ? 1 : 0);
       const pct = Math.round((owners / sampleSize) * 100);
       if (pct > 30 && owners > 1) continue;
       if (slot.rawPoints < 4 && slot.allFixturesFinished) continue;
@@ -3998,11 +4455,13 @@ export async function loadLiveMiniLeagueStandings(params: {
     }
   }
 
-  const insights: LiveMiniLeagueInsights = {
+  return {
+    scope,
     sampleSize,
     leagueAvgGwPoints,
     topCaptains,
     chipCounts,
+    chipUsagePct: null,
     activeChipUsers,
     gwAwards: {
       gwKing,
@@ -4014,6 +4473,672 @@ export async function loadLiveMiniLeagueStandings(params: {
     biggestLeagueThreat,
     uniqueViewerDifferential,
   };
+}
+
+function buildGlobalOverallInsights(params: {
+  preEval: PreEvaluatedGlobalCohort;
+  sampleSize: number;
+  officialAverageScore: number | null;
+  globalGwKing: GlobalGwKingResolved | null;
+  viewerLeagueRow: LiveMiniLeagueStandingItem | null;
+  livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
+  viewerManagerId: number | null;
+  isFinishedGw: boolean;
+  nightlyBatchApplied: boolean;
+}): LiveMiniLeagueInsights {
+  const {
+    preEval,
+    sampleSize,
+    officialAverageScore,
+    globalGwKing,
+    viewerLeagueRow,
+    livePlayers,
+    viewerManagerId,
+    isFinishedGw,
+    nightlyBatchApplied,
+  } = params;
+
+  const leagueAvgGwPoints =
+    (isFinishedGw || nightlyBatchApplied) && officialAverageScore !== null
+      ? Math.round(officialAverageScore * 10) / 10
+      : preEval.overallAverageNet > 0
+        ? Math.round(preEval.overallAverageNet * 10) / 10
+        : (officialAverageScore ?? 0);
+
+  const gwKing: LiveMiniLeagueInsights["gwAwards"]["gwKing"] = globalGwKing
+    ? {
+        entry: globalGwKing.entry,
+        teamName: globalGwKing.teamName,
+        managerName: globalGwKing.managerName,
+        gwPoints: globalGwKing.gwPoints,
+        isViewer:
+          viewerManagerId !== null && globalGwKing.entry === viewerManagerId,
+        isFullLeagueExact: true,
+      }
+    : null;
+
+  const viewerCaptainId = viewerLeagueRow?.squad?.activeCaptainId ?? null;
+  const viewerMultMap = viewerLeagueRow?.squad?.multiplierByElement ?? {};
+
+  const topCaptains = [...preEval.normalizedOverall.entries()]
+    .filter(([, agg]) => agg.captainFraction >= 0.005)
+    .sort((a, b) => b[1].captainFraction - a[1].captainFraction)
+    .slice(0, 5)
+    .map(([pid, agg]) => {
+      const rt = livePlayers.get(pid);
+      if (!rt) return null;
+      return {
+        player: rt.player,
+        count: Math.round(agg.captainFraction * sampleSize),
+        percent: Math.round(agg.captainFraction * 100),
+        rawPoints: rt.livePoints,
+        doubledPoints: rt.livePoints * 2,
+        isYourCaptain: viewerCaptainId === pid,
+      };
+    })
+    .filter(
+      (x): x is LiveMiniLeagueInsights["topCaptains"][number] => x !== null
+    );
+
+  const bestCaptainEntry = [...topCaptains].sort(
+    (a, b) => b.doubledPoints - a.doubledPoints || b.percent - a.percent
+  )[0];
+  const bestCaptain: LiveMiniLeagueInsights["gwAwards"]["bestCaptain"] =
+    bestCaptainEntry && bestCaptainEntry.doubledPoints > 0
+      ? {
+          player: bestCaptainEntry.player,
+          multipliedPoints: bestCaptainEntry.doubledPoints,
+          count: bestCaptainEntry.count,
+          percent: bestCaptainEntry.percent,
+          isYourCaptain: bestCaptainEntry.isYourCaptain,
+        }
+      : null;
+
+  const leagueOwnershipAll: LeagueOwnershipPlayerItem[] = [];
+  for (const [pid, agg] of preEval.normalizedOverall.entries()) {
+    const rt = livePlayers.get(pid);
+    if (!rt) continue;
+    const ownerPercent = Math.round(agg.ownershipFraction * 100);
+    const captainPercent = Math.round(agg.captainFraction * 100);
+    const eoPercent = Math.round(agg.eoFraction * 100);
+    if (eoPercent < 2 && (viewerMultMap[pid] ?? 0) === 0) continue;
+
+    const viewerMultiplier = viewerMultMap[pid] ?? 0;
+    const isThreat =
+      (viewerMultiplier === 0 && eoPercent >= 25) ||
+      (viewerMultiplier > 0 && eoPercent >= viewerMultiplier * 100 + 25);
+
+    leagueOwnershipAll.push({
+      player: rt.player,
+      ownerCount: Math.round(agg.ownershipFraction * sampleSize),
+      ownerPercent,
+      captainCount: Math.round(agg.captainFraction * sampleSize),
+      captainPercent,
+      eoPercent,
+      livePoints: rt.livePoints,
+      viewerMultiplier,
+      isThreat,
+      isUniqueYours: false,
+    });
+  }
+
+  leagueOwnershipAll.sort(
+    (a, b) =>
+      b.eoPercent - a.eoPercent ||
+      b.ownerPercent - a.ownerPercent ||
+      b.livePoints - a.livePoints
+  );
+
+  let biggestLeagueThreat: LiveMiniLeagueInsights["biggestLeagueThreat"] = null;
+  let maxThreatScore = 0;
+  for (const item of leagueOwnershipAll) {
+    if (!item.isThreat || item.livePoints < 4) continue;
+    const edge = item.eoPercent / 100 - item.viewerMultiplier;
+    const damage = edge * item.livePoints;
+    if (damage > maxThreatScore) {
+      maxThreatScore = damage;
+      biggestLeagueThreat = {
+        player: item.player,
+        ownerPercent: item.ownerPercent,
+        eoPercent: item.eoPercent,
+        livePoints: item.livePoints,
+      };
+    }
+  }
+
+  let uniqueViewerDifferential: LiveMiniLeagueInsights["uniqueViewerDifferential"] =
+    null;
+  if (viewerLeagueRow?.squad) {
+    const activeViewerSlots = [
+      ...viewerLeagueRow.squad.pitchStarters,
+      ...viewerLeagueRow.squad.benchSlots,
+    ].filter((s) => s.isActiveScoring && s.player !== null);
+
+    for (const slot of activeViewerSlots) {
+      const agg = preEval.normalizedOverall.get(slot.element);
+      const pct = agg ? Math.round(agg.ownershipFraction * 100) : 0;
+      if (pct > 25) continue;
+      if (slot.rawPoints < 4 && slot.allFixturesFinished) continue;
+
+      if (
+        !uniqueViewerDifferential ||
+        slot.rawPoints > uniqueViewerDifferential.rawPoints ||
+        (slot.rawPoints === uniqueViewerDifferential.rawPoints &&
+          pct < uniqueViewerDifferential.leagueOwnershipPct)
+      ) {
+        uniqueViewerDifferential = {
+          player: slot.player!,
+          rawPoints: slot.rawPoints,
+          leagueOwnershipPct: pct,
+          ownerCount: 0,
+        };
+      }
+    }
+  }
+
+  return {
+    scope: "global_overall",
+    sampleSize,
+    leagueAvgGwPoints,
+    topCaptains,
+    chipCounts: {
+      wildcard: 0,
+      freehit: 0,
+      bboost: 0,
+      tripleCaptain: 0,
+    },
+    chipUsagePct: preEval.chipUsageOverall,
+    activeChipUsers: [],
+    gwAwards: {
+      gwKing,
+      biggestClimber: null,
+      benchPain: null,
+      bestCaptain,
+    },
+    leagueOwnership: leagueOwnershipAll.slice(0, 18),
+    biggestLeagueThreat,
+    uniqueViewerDifferential,
+  };
+}
+
+export async function loadLiveMiniLeagueStandings(params: {
+  leagueId: number;
+  gameweekId: number;
+  viewerManagerId?: number | null;
+  page?: number;
+  sort?: "overall" | "gw";
+  forceFresh?: boolean;
+}): Promise<
+  | { ok: true; data: LiveMiniLeaguePayload; needsLiveRefresh: boolean }
+  | { ok: false; reason: "invalid_id" | "not_found" | "unavailable" }
+> {
+  const {
+    leagueId,
+    gameweekId,
+    viewerManagerId = null,
+    page = 1,
+    sort = "overall",
+    forceFresh = false,
+  } = params;
+
+  if (!Number.isInteger(leagueId) || leagueId <= 0) {
+    return { ok: false, reason: "invalid_id" };
+  }
+
+  const [
+    { bundle, needsBackgroundRefresh },
+    players,
+    gameweeks,
+    viewerBatch,
+  ] = await Promise.all([
+    getSmartLiveBundle(gameweekId, { forceFresh }),
+    loadAllLivePlayersMeta(),
+    loadGameweeksCached(),
+    viewerManagerId
+      ? loadManagerBundleWithL1({
+          managerId: viewerManagerId,
+          gameweekId,
+          isFinishedGw: false,
+          forceFresh: false,
+        })
+      : Promise.resolve(null),
+  ]);
+
+  const livePlayers = getCachedLivePlayerMap(
+    gameweekId,
+    bundle.data ?? null,
+    bundle.meta.updatedAt,
+    players
+  );
+  const gwRow = gameweeks.find((g) => g.id === gameweekId) ?? null;
+  const isFinishedGw =
+    Boolean(gwRow?.finished) || Boolean(bundle.data?.allFinished);
+  const viewerHistory = viewerBatch?.history ?? null;
+  const viewerEntry = viewerBatch?.entry ?? null;
+  const viewerLeagueInfo = viewerEntry?.classicLeagues?.find(
+    (l) => l.id === leagueId
+  );
+
+  const exactViewerPreGwTotal = viewerHistory
+    ? (viewerHistory.current
+        .filter((r) => r.event < gameweekId)
+        .at(-1)?.totalPoints ?? 0)
+    : null;
+
+  const baseRes = await loadLeagueScopeBase({
+    leagueId,
+    gameweekId,
+    knownTotalMembers: viewerLeagueInfo?.rankCount ?? null,
+    livePlayers,
+    bundleStamp: bundle.meta.updatedAt,
+    isFinishedGw,
+    forceFresh,
+  });
+
+  if (!baseRes.ok) {
+    return { ok: false, reason: baseRes.reason };
+  }
+
+  const { base, page1 } = baseRes;
+  const isOverallLeague = leagueId === FPL_OVERALL_LEAGUE_ID;
+
+  // -------------------------------------------------------------------------
+  // TIER 1: COMPLETE MINI-LEAGUE (<= 250 members / 1..5 pages)
+  // Full-league standings, full-league Overall/This-GW sort, and 100% consistent
+  // full-league insights across every pagination page.
+  // -------------------------------------------------------------------------
+  if (base.isCompleteLeague) {
+    const viewerRawRow =
+      viewerManagerId !== null
+        ? (base.rankedOverall.find((r) => r.entry === viewerManagerId) ?? null)
+        : null;
+    const viewerLiveTotal = viewerRawRow?.liveTotalPoints ?? null;
+
+    const allOverallItems = base.rankedOverall.map((row) =>
+      materializeStandingItem(row, viewerManagerId, viewerLiveTotal)
+    );
+
+    const byGwAll = [...allOverallItems].sort(
+      (a, b) =>
+        b.liveNetGwPoints - a.liveNetGwPoints ||
+        b.liveTotalPoints - a.liveTotalPoints ||
+        a.liveLeagueRank - b.liveLeagueRank
+    );
+    const gwRankByEntry = new Map<number, number>();
+    let prevGwPts: number | null = null;
+    let currentGwRank = 1;
+    byGwAll.forEach((item, idx) => {
+      if (prevGwPts === null || item.liveNetGwPoints < prevGwPts) {
+        currentGwRank = idx + 1;
+        prevGwPts = item.liveNetGwPoints;
+      }
+      gwRankByEntry.set(item.entry, currentGwRank);
+    });
+
+    const orderedFull =
+      sort === "gw"
+        ? byGwAll.map((item) => ({
+            ...item,
+            gwLeagueRank: gwRankByEntry.get(item.entry) ?? item.liveLeagueRank,
+          }))
+        : allOverallItems.map((item) => ({
+            ...item,
+            gwLeagueRank: gwRankByEntry.get(item.entry) ?? item.liveLeagueRank,
+          }));
+
+    const totalMembers = orderedFull.length;
+    const totalPages = Math.max(1, Math.ceil(totalMembers / 50));
+    const safePage = Math.min(Math.max(1, page), totalPages);
+    const startIdx = (safePage - 1) * 50;
+    const standings = orderedFull.slice(startIdx, startIdx + 50);
+    const hasNext = safePage < totalPages;
+
+    const viewerOverallIdx =
+      viewerManagerId !== null
+        ? allOverallItems.findIndex((r) => r.entry === viewerManagerId)
+        : -1;
+    const viewerFullRow =
+      viewerOverallIdx >= 0 ? allOverallItems[viewerOverallIdx]! : null;
+    const viewerInPage =
+      viewerManagerId !== null &&
+      standings.some((s) => s.entry === viewerManagerId);
+    const pinnedViewerRow =
+      !viewerInPage && viewerFullRow ? viewerFullRow : null;
+
+    const leagueLeader = allOverallItems[0] ?? null;
+    const chaseAboveRow =
+      viewerOverallIdx > 0 ? allOverallItems[viewerOverallIdx - 1]! : null;
+
+    const insights = buildInsightsFromSquads({
+      scope: "full",
+      sampleRows: allOverallItems,
+      viewerLeagueRow: viewerFullRow,
+      livePlayers,
+      exactGlobalGwKing: null,
+      viewerManagerId,
+    });
+
+    const inPageEntries = new Set(standings.map((s) => s.entry));
+    const fullByEntry = new Map(allOverallItems.map((r) => [r.entry, r]));
+    const highlightEntries = new Set<number>();
+    if (insights.gwAwards.gwKing) {
+      highlightEntries.add(insights.gwAwards.gwKing.entry);
+    }
+    if (insights.gwAwards.biggestClimber) {
+      highlightEntries.add(insights.gwAwards.biggestClimber.entry);
+    }
+    if (insights.gwAwards.benchPain) {
+      highlightEntries.add(insights.gwAwards.benchPain.entry);
+    }
+    for (const u of insights.activeChipUsers.slice(0, 12)) {
+      highlightEntries.add(u.entry);
+    }
+    const highlightRivals: LiveMiniLeagueStandingItem[] = [];
+    for (const eid of highlightEntries) {
+      if (inPageEntries.has(eid) || eid === viewerManagerId) continue;
+      const found = fullByEntry.get(eid);
+      if (found && found.squad) highlightRivals.push(found);
+    }
+
+    return {
+      ok: true,
+      needsLiveRefresh: needsBackgroundRefresh,
+      data: {
+        gameweekId,
+        league: {
+          id: base.leagueId,
+          name: base.leagueName,
+          page: safePage,
+          hasNext,
+          totalMembers,
+          totalPages,
+          startEvent: base.startEvent,
+          sortMode: sort,
+        },
+        standings,
+        pinnedViewerRow,
+        leagueLeader,
+        chaseAboveRow,
+        highlightRivals,
+        insights,
+        meta: bundle.meta,
+      },
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // TIERS 2 & 3: LARGE LEAGUES (> 250 members)
+  // - Overall (314): Official global GW Top Scorer + Official global avg +
+  //   47-stratum weighted global cohort insights (never shifts on pagination).
+  // - Other Large Leagues: Page 1 Top-50 anchored insights (never shifts on
+  //   pagination) + Global GW #1 Membership Theorem when exact GW #1 is in league.
+  // -------------------------------------------------------------------------
+  const [requestedPageRes, globalKingBundle, cachedCohort] = await Promise.all([
+    page === 1
+      ? Promise.resolve({ ok: true as const, standings: page1 })
+      : readOrFetchClassicLeaguePage(leagueId, page, forceFresh),
+    loadGlobalGwKing({
+      gameweekId,
+      livePlayers,
+      bundleStamp: bundle.meta.updatedAt,
+      isFinishedGw,
+      leaderPoints: base.leaderPoints,
+      forceFresh,
+    }),
+    isOverallLeague ? readCachedGwCohortOnly(gameweekId) : Promise.resolve(null),
+  ]);
+
+  if (!requestedPageRes.ok) {
+    return { ok: false, reason: requestedPageRes.reason };
+  }
+
+  const currentPage = requestedPageRes.standings;
+  let currentPageRanked: CachedLeagueScopeBase["rankedOverall"];
+
+  if (page === 1) {
+    currentPageRanked = base.rankedOverall;
+  } else {
+    const pagePicks = await loadBatchManagerGwPicks(
+      currentPage.results.map((r) => r.entry),
+      gameweekId,
+      isFinishedGw,
+      20
+    );
+    const pageRaw = currentPage.results.map((row) =>
+      buildBaseRowItem({
+        row,
+        picks: pagePicks.get(row.entry),
+        livePlayers,
+        nightlyBatchApplied: base.nightlyBatchApplied,
+      })
+    );
+    currentPageRanked = rankLeagueBaseItems({
+      rawItems: pageRaw,
+      pageOffset: (currentPage.page - 1) * 50,
+      leaderPointsOverride: base.leaderPoints,
+      isCompleteLeague: false,
+      isFinishedGw,
+      nightlyBatchApplied: base.nightlyBatchApplied,
+    }).ranked;
+  }
+
+  const viewerInCurrentPage =
+    viewerManagerId !== null &&
+    currentPageRanked.some((r) => r.entry === viewerManagerId);
+
+  let pinnedViewerRow: LiveMiniLeagueStandingItem | null = null;
+  let viewerLiveTotal: number | null =
+    viewerInCurrentPage && viewerManagerId !== null
+      ? (currentPageRanked.find((r) => r.entry === viewerManagerId)
+          ?.liveTotalPoints ?? null)
+      : null;
+
+  if (viewerManagerId !== null && !viewerInCurrentPage) {
+    // Check if viewer is already evaluated on Page 1 (e.g. Top 50 member browsing Page 2)
+    const viewerOnPage1 = base.rankedOverall.find(
+      (r) => r.entry === viewerManagerId
+    );
+    if (viewerOnPage1) {
+      viewerLiveTotal = viewerOnPage1.liveTotalPoints;
+      pinnedViewerRow = materializeStandingItem(
+        viewerOnPage1,
+        viewerManagerId,
+        viewerLiveTotal
+      );
+    } else if (
+      base.startEvent === 1 &&
+      viewerEntry &&
+      viewerBatch?.picks?.data &&
+      exactViewerPreGwTotal !== null &&
+      viewerLeagueInfo?.entryRank
+    ) {
+      // Zero-latency synthesis for startEvent=1 leagues at ANY rank (even #3M+ or #11M!)
+      const vPicks = viewerBatch.picks.data;
+      const vHit = vPicks.entryHistory?.eventTransfersCost ?? 0;
+      const vEval = evaluateSquadLive(
+        vPicks,
+        livePlayers,
+        exactViewerPreGwTotal,
+        vHit
+      );
+      const vCapSlot =
+        [...vEval.pitchStarters, ...vEval.benchSlots].find(
+          (s) => s.element === vEval.activeCaptainId
+        ) ?? null;
+      const officialRank = viewerLeagueInfo.entryRank;
+      const preGwRank = base.nightlyBatchApplied
+        ? viewerLeagueInfo.entryLastRank && viewerLeagueInfo.entryLastRank > 0
+          ? viewerLeagueInfo.entryLastRank
+          : officialRank
+        : officialRank;
+      viewerLiveTotal = vEval.liveTotalPoints;
+      pinnedViewerRow = {
+        entry: viewerManagerId,
+        entryName: viewerEntry.teamName || viewerEntry.managerName,
+        playerName: viewerEntry.managerName,
+        isViewer: true,
+        officialRank,
+        preGwLeagueRank: preGwRank,
+        liveLeagueRank: officialRank,
+        leagueRankDelta:
+          preGwRank > 0 && officialRank > 0 ? preGwRank - officialRank : 0,
+        preGwTotalPoints: exactViewerPreGwTotal,
+        liveGrossGwPoints: vEval.grossGwPoints,
+        transferHitCost: vEval.transferHitCost,
+        liveNetGwPoints: vEval.netGwPoints,
+        liveTotalPoints: vEval.liveTotalPoints,
+        pointsGapToLeader: vEval.liveTotalPoints - base.leaderPoints,
+        pointsGapToViewer: 0,
+        activeChip: vEval.activeChip,
+        captainId: vEval.activeCaptainId,
+        captainName: vCapSlot?.player?.webName ?? null,
+        captainPoints: vCapSlot?.multipliedPoints ?? 0,
+        viceCaptainActivated: vEval.viceCaptainActivated,
+        playedScoringSlots: vEval.playedScoringSlots,
+        totalScoringSlots: vEval.totalScoringSlots,
+        remainingFixtureAppearances: vEval.remainingFixtureAppearances,
+        squad: vEval,
+      };
+    } else if (viewerLeagueInfo?.entryRank) {
+      const viewerPage = Math.max(1, Math.ceil(viewerLeagueInfo.entryRank / 50));
+      if (viewerPage !== page && viewerPage <= 50_000) {
+        const vPageRes = await readOrFetchClassicLeaguePage(leagueId, viewerPage);
+        if (vPageRes.ok) {
+          const extRow =
+            vPageRes.standings.results.find(
+              (r) => r.entry === viewerManagerId
+            ) ?? null;
+          if (extRow) {
+            const vPicksMap = await loadBatchManagerGwPicks(
+              [extRow.entry],
+              gameweekId,
+              isFinishedGw,
+              1
+            );
+            const vBase = buildBaseRowItem({
+              row: extRow,
+              picks: vPicksMap.get(extRow.entry),
+              livePlayers,
+              nightlyBatchApplied: base.nightlyBatchApplied,
+              exactPreGwTotalOverride:
+                base.startEvent === 1 ? exactViewerPreGwTotal : null,
+            });
+            viewerLiveTotal = vBase.liveTotalPoints;
+            const { officialTotal: _omit, ...restBase } = vBase;
+            void _omit;
+            pinnedViewerRow = {
+              ...restBase,
+              isViewer: true,
+              liveLeagueRank: vBase.officialRank,
+              leagueRankDelta:
+                vBase.preGwLeagueRank > 0 && vBase.officialRank > 0
+                  ? vBase.preGwLeagueRank - vBase.officialRank
+                  : 0,
+              pointsGapToLeader: vBase.liveTotalPoints - base.leaderPoints,
+              pointsGapToViewer: 0,
+            };
+          }
+        }
+      }
+    }
+  }
+
+  const standings = currentPageRanked.map((row) =>
+    materializeStandingItem(row, viewerManagerId, viewerLiveTotal)
+  );
+  const top50Items = base.rankedOverall.map((row) =>
+    materializeStandingItem(row, viewerManagerId, viewerLiveTotal)
+  );
+  const leagueLeader = top50Items[0] ?? null;
+
+  const viewerLeagueRow =
+    standings.find((s) => s.isViewer) ?? pinnedViewerRow ?? null;
+
+  const globalGwKing = globalKingBundle.king;
+  const globalKingInThisLeague =
+    globalGwKing !== null &&
+    (isOverallLeague || globalGwKing.classicLeagueIds.includes(leagueId));
+
+  let insights: LiveMiniLeagueInsights;
+
+  if (isOverallLeague && cachedCohort) {
+    const preEval = getPreEvaluatedGlobalCohort(
+      cachedCohort,
+      livePlayers,
+      bundle.meta.updatedAt
+    );
+    insights = buildGlobalOverallInsights({
+      preEval,
+      sampleSize: cachedCohort.squads.length,
+      officialAverageScore:
+        globalKingBundle.gwMeta?.averageScore ?? gwRow?.averageScore ?? null,
+      globalGwKing,
+      viewerLeagueRow,
+      livePlayers,
+      viewerManagerId,
+      isFinishedGw,
+      nightlyBatchApplied: base.nightlyBatchApplied,
+    });
+  } else {
+    insights = buildInsightsFromSquads({
+      scope: "top_50",
+      sampleRows: top50Items,
+      viewerLeagueRow,
+      livePlayers,
+      exactGlobalGwKing: globalKingInThisLeague ? globalGwKing : null,
+      viewerManagerId,
+      avgOverride: isOverallLeague
+        ? (globalKingBundle.gwMeta?.averageScore ?? gwRow?.averageScore ?? null)
+        : null,
+    });
+    // If Overall was requested before cohort warmed and FPL hasn't published highest_scoring_entry yet,
+    // never misattribute a Page-1 manager as world GW Top Scorer.
+    if (isOverallLeague && !globalGwKing) {
+      insights.scope = "global_overall";
+      insights.gwAwards.gwKing = null;
+      insights.gwAwards.biggestClimber = null;
+      insights.gwAwards.benchPain = null;
+    }
+  }
+
+  const inPageEntries = new Set(standings.map((s) => s.entry));
+  const top50ByEntry = new Map(top50Items.map((r) => [r.entry, r]));
+  const highlightRivals: LiveMiniLeagueStandingItem[] = [];
+  const addedHighlights = new Set<number>();
+
+  const pushHighlight = (item: LiveMiniLeagueStandingItem | null | undefined) => {
+    if (!item || !item.squad) return;
+    if (inPageEntries.has(item.entry) || addedHighlights.has(item.entry)) return;
+    if (viewerManagerId !== null && item.entry === viewerManagerId) return;
+    addedHighlights.add(item.entry);
+    highlightRivals.push({
+      ...item,
+      pointsGapToViewer:
+        viewerLiveTotal !== null ? item.liveTotalPoints - viewerLiveTotal : 0,
+    });
+  };
+
+  if (globalKingInThisLeague && globalGwKing) {
+    pushHighlight(globalGwKing.standingItem);
+  }
+  if (insights.gwAwards.gwKing) {
+    pushHighlight(top50ByEntry.get(insights.gwAwards.gwKing.entry));
+  }
+  if (insights.gwAwards.biggestClimber) {
+    pushHighlight(top50ByEntry.get(insights.gwAwards.biggestClimber.entry));
+  }
+  if (insights.gwAwards.benchPain) {
+    pushHighlight(top50ByEntry.get(insights.gwAwards.benchPain.entry));
+  }
+  for (const u of insights.activeChipUsers.slice(0, 12)) {
+    pushHighlight(top50ByEntry.get(u.entry));
+  }
+
+  const totalMembers =
+    viewerLeagueInfo?.rankCount ??
+    (isOverallLeague ? DEFAULT_TOTAL_MANAGERS : base.totalMembers);
+  const totalPages =
+    totalMembers !== null ? Math.max(1, Math.ceil(totalMembers / 50)) : null;
 
   return {
     ok: true,
@@ -4021,13 +5146,20 @@ export async function loadLiveMiniLeagueStandings(params: {
     data: {
       gameweekId,
       league: {
-        id: standingsPage.league.id,
-        name: standingsPage.league.name,
-        page: standingsPage.page,
-        hasNext: standingsPage.hasNext,
+        id: base.leagueId,
+        name: base.leagueName,
+        page: currentPage.page,
+        hasNext: currentPage.hasNext,
+        totalMembers,
+        totalPages,
+        startEvent: base.startEvent,
+        sortMode: "overall",
       },
       standings,
       pinnedViewerRow,
+      leagueLeader,
+      chaseAboveRow: null,
+      highlightRivals,
       insights,
       meta: bundle.meta,
     },

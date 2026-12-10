@@ -326,15 +326,44 @@ export function LiveLeaguesPanel({
     [isDesktop]
   );
 
-  const handleSelectRivalById = useCallback(
-    (entryId: number) => {
-      if (!payload) return;
-      const found = payload.standings.find(
+  const findRivalByEntry = useCallback(
+    (entryId: number): LiveMiniLeagueStandingItem | null => {
+      if (!payload) return null;
+      const inStandings = payload.standings.find(
         (s) => s.entry === entryId && !s.isViewer && s.squad !== null
       );
+      if (inStandings) return inStandings;
+      const inHighlights = (payload.highlightRivals ?? []).find(
+        (s) => s.entry === entryId && !s.isViewer && s.squad !== null
+      );
+      if (inHighlights) return inHighlights;
+      if (
+        payload.leagueLeader &&
+        payload.leagueLeader.entry === entryId &&
+        !payload.leagueLeader.isViewer &&
+        payload.leagueLeader.squad !== null
+      ) {
+        return payload.leagueLeader;
+      }
+      if (
+        payload.chaseAboveRow &&
+        payload.chaseAboveRow.entry === entryId &&
+        !payload.chaseAboveRow.isViewer &&
+        payload.chaseAboveRow.squad !== null
+      ) {
+        return payload.chaseAboveRow;
+      }
+      return null;
+    },
+    [payload]
+  );
+
+  const handleSelectRivalById = useCallback(
+    (entryId: number) => {
+      const found = findRivalByEntry(entryId);
       if (found) handleSelectRival(found);
     },
-    [payload, handleSelectRival]
+    [findRivalByEntry, handleSelectRival]
   );
 
   useEffect(() => {
@@ -345,12 +374,14 @@ export function LiveLeaguesPanel({
       null;
     setSelectedLeagueId(nextDefault);
     setPage(1);
+    setSortMode("overall");
   }, [viewerManagerId, leagues]);
 
   const fetchLeague = useCallback(
     async (
       leagueId: number,
       targetPage: number,
+      targetSort: StandingsSortMode,
       options: { silent?: boolean; forceFresh?: boolean } = {}
     ) => {
       const cached = !options.forceFresh
@@ -359,6 +390,7 @@ export function LiveLeaguesPanel({
             gameweekId,
             viewerManagerId,
             page: targetPage,
+            sort: targetSort,
           })
         : null;
 
@@ -379,6 +411,7 @@ export function LiveLeaguesPanel({
         gameweekId,
         viewerManagerId,
         page: targetPage,
+        sort: targetSort,
         forceFresh: options.forceFresh,
       });
 
@@ -392,19 +425,28 @@ export function LiveLeaguesPanel({
     [gameweekId, viewerManagerId, copy.errorUnavailable]
   );
 
+  const isMultiPageCompleteLeague =
+    payload !== null &&
+    payload.league.id === selectedLeagueId &&
+    payload.insights.scope === "full" &&
+    (payload.league.totalPages ?? 1) > 1;
+  const effectiveFetchSort: StandingsSortMode = isMultiPageCompleteLeague
+    ? sortMode
+    : "overall";
+
   useEffect(() => {
     if (selectedLeagueId === null) return;
     rememberLeagueId(viewerManagerId, selectedLeagueId);
-    void fetchLeague(selectedLeagueId, page);
-  }, [selectedLeagueId, page, viewerManagerId, fetchLeague]);
+    void fetchLeague(selectedLeagueId, page, effectiveFetchSort);
+  }, [selectedLeagueId, page, effectiveFetchSort, viewerManagerId, fetchLeague]);
 
   useEffect(() => {
     if (refreshVersion === 0 || selectedLeagueId === null) return;
-    void fetchLeague(selectedLeagueId, page, {
+    void fetchLeague(selectedLeagueId, page, effectiveFetchSort, {
       silent: true,
       forceFresh: true,
     });
-  }, [refreshVersion, selectedLeagueId, page, fetchLeague]);
+  }, [refreshVersion, selectedLeagueId, page, effectiveFetchSort, fetchLeague]);
 
   const activeLeagueMeta = useMemo(
     () => leagues.find((l) => l.id === selectedLeagueId) ?? null,
@@ -429,13 +471,19 @@ export function LiveLeaguesPanel({
       viewerIdx !== -1
         ? payload.standings[viewerIdx]!
         : payload.pinnedViewerRow;
-    const leaderRow = payload.standings[0]!;
+    const leaderRow = payload.leagueLeader ?? payload.standings[0]!;
     if (!viewerRow) return null;
 
     const aboveRow =
-      viewerIdx > 0 ? payload.standings[viewerIdx - 1]! : null;
+      payload.chaseAboveRow ??
+      (viewerIdx > 0 && payload.league.sortMode === "overall"
+        ? payload.standings[viewerIdx - 1]!
+        : null);
     const runnerUpRow =
-      viewerRow.liveLeagueRank === 1 && payload.standings.length > 1
+      viewerRow.liveLeagueRank === 1 &&
+      payload.league.sortMode === "overall" &&
+      payload.league.page === 1 &&
+      payload.standings.length > 1
         ? payload.standings[1]!
         : null;
 
@@ -476,12 +524,24 @@ export function LiveLeaguesPanel({
     setSelectedRival(preferred);
   }, [isDesktop, payload, chaseTarget]);
 
+  const canSortByGw = payload?.insights.scope === "full";
+  const effectiveSortMode: StandingsSortMode = canSortByGw
+    ? sortMode
+    : "overall";
+
   const displayedStandings = useMemo(() => {
     if (!payload) return [];
-    if (sortMode === "overall") {
+    if (effectiveSortMode === "overall") {
       return payload.standings.map((item) => ({
         item,
         displayRank: item.liveLeagueRank,
+      }));
+    }
+    if (payload.league.sortMode === "gw") {
+      const pageOffset = (payload.league.page - 1) * 50;
+      return payload.standings.map((item, idx) => ({
+        item,
+        displayRank: item.gwLeagueRank ?? pageOffset + idx + 1,
       }));
     }
     const byGw = [...payload.standings].sort(
@@ -496,9 +556,9 @@ export function LiveLeaguesPanel({
         rank = idx + 1;
         prevPts = item.liveNetGwPoints;
       }
-      return { item, displayRank: rank };
+      return { item, displayRank: item.gwLeagueRank ?? rank };
     });
-  }, [payload, sortMode]);
+  }, [payload, effectiveSortMode]);
 
   const ownershipCounts = useMemo(() => {
     const list = payload?.insights.leagueOwnership ?? [];
@@ -524,6 +584,7 @@ export function LiveLeaguesPanel({
     if (Number.isInteger(parsed) && parsed > 0) {
       setSelectedLeagueId(parsed);
       setPage(1);
+      setSortMode("overall");
       setCustomInput("");
       setDropdownOpen(false);
     }
@@ -543,6 +604,7 @@ export function LiveLeaguesPanel({
         onClick={() => {
           setSelectedLeagueId(league.id);
           setPage(1);
+          setSortMode("overall");
           setDropdownOpen(false);
         }}
         className={cn(
@@ -600,7 +662,23 @@ export function LiveLeaguesPanel({
 
   const liveViewerRank =
     chaseTarget?.viewerRow.liveLeagueRank ?? activeLeagueMeta?.entryRank ?? null;
+  const insightsScope = payload?.insights.scope ?? "full";
   const leagueAvg = payload?.insights.leagueAvgGwPoints ?? null;
+  const leagueAvgLabel =
+    insightsScope === "global_overall"
+      ? copy.leagueAvgOverallLabel
+      : insightsScope === "top_50"
+        ? copy.leagueAvgTop50Label
+        : copy.leagueAvgLabel;
+  const formatOwnedInScope = (pct: number) =>
+    format(
+      insightsScope === "global_overall"
+        ? copy.leagueAwardOwnedOverall
+        : insightsScope === "top_50"
+          ? copy.leagueAwardOwnedInTop50
+          : copy.leagueAwardOwnedInLeague,
+      { pct }
+    );
   const viewerVsAvg =
     leagueAvg !== null && chaseTarget
       ? Math.round((chaseTarget.viewerRow.liveNetGwPoints - leagueAvg) * 10) / 10
@@ -739,7 +817,7 @@ export function LiveLeaguesPanel({
             <div className="flex flex-wrap items-center justify-between gap-2 ps-3 sm:justify-end sm:ps-0">
               {!loading && leagueAvg !== null ? (
                 <div className="inline-flex items-center gap-1.5 rounded-xl bg-slate-50 px-2.5 py-1 text-[length:var(--text-live-micro)] font-bold text-slate-500 tabular-nums">
-                  <span>{copy.leagueAvgLabel}</span>
+                  <span>{leagueAvgLabel}</span>
                   <span
                     dir="ltr"
                     className="font-heading text-xs font-black text-navy"
@@ -815,39 +893,53 @@ export function LiveLeaguesPanel({
                 <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[length:var(--text-live-micro)] font-bold text-slate-500 tabular-nums">
                   {format(copy.leagueMembersCount, {
                     count: numberFormat.format(
-                      activeLeagueMeta?.rankCount ?? payload.standings.length
+                      payload.league.totalMembers ??
+                        activeLeagueMeta?.rankCount ??
+                        payload.standings.length
                     ),
                   })}
                 </span>
               ) : null}
             </div>
 
-            <div className="inline-flex rounded-xl bg-slate-100 p-0.5">
-              <button
-                type="button"
-                onClick={() => startTransition(() => setSortMode("overall"))}
-                className={cn(
-                  "h-7 cursor-pointer rounded-lg px-2.5 text-[length:var(--text-live-micro)] font-extrabold whitespace-nowrap transition-colors",
-                  sortMode === "overall"
-                    ? "bg-navy text-pitch shadow-2xs"
-                    : "text-slate-600 hover:text-navy"
-                )}
-              >
-                {copy.leagueSortOverall}
-              </button>
-              <button
-                type="button"
-                onClick={() => startTransition(() => setSortMode("gw"))}
-                className={cn(
-                  "h-7 cursor-pointer rounded-lg px-2.5 text-[length:var(--text-live-micro)] font-extrabold whitespace-nowrap transition-colors",
-                  sortMode === "gw"
-                    ? "bg-navy text-pitch shadow-2xs"
-                    : "text-slate-600 hover:text-navy"
-                )}
-              >
-                {copy.leagueSortGw}
-              </button>
-            </div>
+            {canSortByGw ? (
+              <div className="inline-flex rounded-xl bg-slate-100 p-0.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    startTransition(() => {
+                      setSortMode("overall");
+                      if (isMultiPageCompleteLeague) setPage(1);
+                    })
+                  }
+                  className={cn(
+                    "h-7 cursor-pointer rounded-lg px-2.5 text-[length:var(--text-live-micro)] font-extrabold whitespace-nowrap transition-colors",
+                    effectiveSortMode === "overall"
+                      ? "bg-navy text-pitch shadow-2xs"
+                      : "text-slate-600 hover:text-navy"
+                  )}
+                >
+                  {copy.leagueSortOverall}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    startTransition(() => {
+                      setSortMode("gw");
+                      if (isMultiPageCompleteLeague) setPage(1);
+                    })
+                  }
+                  className={cn(
+                    "h-7 cursor-pointer rounded-lg px-2.5 text-[length:var(--text-live-micro)] font-extrabold whitespace-nowrap transition-colors",
+                    effectiveSortMode === "gw"
+                      ? "bg-navy text-pitch shadow-2xs"
+                      : "text-slate-600 hover:text-navy"
+                  )}
+                >
+                  {copy.leagueSortGw}
+                </button>
+              </div>
+            ) : null}
           </div>
 
           {/* Integrated Single-Row Target Chase Banner */}
@@ -1015,7 +1107,7 @@ export function LiveLeaguesPanel({
                       key={item.entry}
                       item={item}
                       displayRank={displayRank}
-                      sortMode={sortMode}
+                      sortMode={effectiveSortMode}
                       isSelectedRival={selectedRival?.entry === item.entry}
                       copy={copy}
                       onSelect={handleSelectRival}
@@ -1040,6 +1132,15 @@ export function LiveLeaguesPanel({
                 <h3 className="font-sans text-sm font-extrabold tracking-tight text-navy sm:text-base">
                   {copy.leagueIntelTitle}
                 </h3>
+                {insightsScope === "top_50" ? (
+                  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-slate-600">
+                    {copy.leagueScopeTop50Badge}
+                  </span>
+                ) : insightsScope === "global_overall" ? (
+                  <span className="rounded-md bg-navy/8 px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-navy">
+                    {copy.leagueScopeOverallBadge}
+                  </span>
+                ) : null}
               </div>
 
               <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-0.5 sm:inline-flex sm:shrink-0">
@@ -1086,12 +1187,17 @@ export function LiveLeaguesPanel({
                       className={cn(
                         "flex items-center justify-between gap-2.5 border-b border-slate-100 px-4 py-3 sm:border-e",
                         !payload.insights.gwAwards.gwKing.isViewer &&
+                          findRivalByEntry(
+                            payload.insights.gwAwards.gwKing.entry
+                          ) !== null &&
                           "cursor-pointer transition-colors hover:bg-slate-50/70"
                       )}
                     >
                       <div className="min-w-0">
                         <p className="text-[length:var(--text-live-micro)] font-extrabold text-pitch-strong">
-                          {copy.leagueAwardGwKing}
+                          {payload.insights.gwAwards.gwKing.isFullLeagueExact
+                            ? copy.leagueAwardGwKing
+                            : copy.leagueAwardGwKingTop50}
                         </p>
                         <p
                           dir="auto"
@@ -1111,6 +1217,20 @@ export function LiveLeaguesPanel({
                           payload.insights.gwAwards.gwKing.gwPoints,
                           copy
                         )}
+                      </span>
+                    </div>
+                  ) : insightsScope === "global_overall" ? (
+                    <div className="flex items-center justify-between gap-2.5 border-b border-slate-100 px-4 py-3 sm:border-e">
+                      <div className="min-w-0">
+                        <p className="text-[length:var(--text-live-micro)] font-extrabold text-pitch-strong">
+                          {copy.leagueAwardGwKing}
+                        </p>
+                        <p className="mt-0.5 text-xs font-semibold text-slate-500">
+                          {copy.leagueAwardGwKingPending}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-xl bg-slate-100 px-2.5 py-1 font-heading text-xs font-black text-slate-400">
+                        —
                       </span>
                     </div>
                   ) : null}
@@ -1147,13 +1267,14 @@ export function LiveLeaguesPanel({
                             }
                           </p>
                           <p className="text-[length:var(--text-live-micro)] font-semibold text-slate-500">
-                            {payload.insights.uniqueViewerDifferential
+                            {insightsScope === "full" &&
+                            payload.insights.uniqueViewerDifferential
                               .ownerCount === 1
                               ? copy.leagueAwardOnlyYou
-                              : format(copy.leagueAwardOwnedInLeague, {
-                                  pct: payload.insights.uniqueViewerDifferential
-                                    .leagueOwnershipPct,
-                                })}
+                              : formatOwnedInScope(
+                                  payload.insights.uniqueViewerDifferential
+                                    .leagueOwnershipPct
+                                )}
                           </p>
                         </div>
                       </div>
@@ -1191,10 +1312,9 @@ export function LiveLeaguesPanel({
                             {payload.insights.biggestLeagueThreat.player.webName}
                           </p>
                           <p className="text-[length:var(--text-live-micro)] font-semibold text-slate-500">
-                            {format(copy.leagueAwardOwnedInLeague, {
-                              pct: payload.insights.biggestLeagueThreat
-                                .ownerPercent,
-                            })}
+                            {formatOwnedInScope(
+                              payload.insights.biggestLeagueThreat.ownerPercent
+                            )}
                           </p>
                         </div>
                       </div>
@@ -1217,6 +1337,9 @@ export function LiveLeaguesPanel({
                       className={cn(
                         "flex items-center justify-between gap-2.5 px-4 py-3 sm:border-e sm:border-slate-100",
                         !payload.insights.gwAwards.biggestClimber.isViewer &&
+                          findRivalByEntry(
+                            payload.insights.gwAwards.biggestClimber.entry
+                          ) !== null &&
                           "cursor-pointer transition-colors hover:bg-slate-50/70"
                       )}
                     >
@@ -1273,10 +1396,9 @@ export function LiveLeaguesPanel({
                             }
                           </p>
                           <p className="text-[length:var(--text-live-micro)] text-slate-500 tabular-nums">
-                            {format(copy.leagueAwardOwnedInLeague, {
-                              pct: payload.insights.gwAwards.bestCaptain
-                                .percent,
-                            })}
+                            {formatOwnedInScope(
+                              payload.insights.gwAwards.bestCaptain.percent
+                            )}
                           </p>
                         </div>
                       </div>
@@ -1300,6 +1422,9 @@ export function LiveLeaguesPanel({
                       className={cn(
                         "flex items-center justify-between gap-2.5 px-4 py-3",
                         !payload.insights.gwAwards.benchPain.isViewer &&
+                          findRivalByEntry(
+                            payload.insights.gwAwards.benchPain.entry
+                          ) !== null &&
                           "cursor-pointer transition-colors hover:bg-slate-50/70"
                       )}
                     >
@@ -1357,10 +1482,9 @@ export function LiveLeaguesPanel({
                             {payload.insights.biggestLeagueThreat.player.webName}
                           </p>
                           <p className="text-[length:var(--text-live-micro)] text-slate-500">
-                            {format(copy.leagueAwardOwnedInLeague, {
-                              pct: payload.insights.biggestLeagueThreat
-                                .ownerPercent,
-                            })}
+                            {formatOwnedInScope(
+                              payload.insights.biggestLeagueThreat.ownerPercent
+                            )}
                           </p>
                         </div>
                       </div>
@@ -1445,39 +1569,89 @@ export function LiveLeaguesPanel({
                     )}
                   >
                     <p className="mb-2 text-[length:var(--text-live-micro)] font-extrabold text-slate-500">
-                      {copy.leagueChipsTitle}
+                      {insightsScope === "global_overall" &&
+                      payload.insights.chipUsagePct
+                        ? copy.leagueChipsOverallTitle
+                        : copy.leagueChipsTitle}
                     </p>
-                    {payload.insights.activeChipUsers.length === 0 ? (
+                    {insightsScope === "global_overall" &&
+                    payload.insights.chipUsagePct ? (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(
+                          [
+                            {
+                              code: "wildcard",
+                              label: copy.rivalChipShortWc,
+                              pct: payload.insights.chipUsagePct.wildcardPct,
+                            },
+                            {
+                              code: "freehit",
+                              label: copy.rivalChipShortFh,
+                              pct: payload.insights.chipUsagePct.freehitPct,
+                            },
+                            {
+                              code: "bboost",
+                              label: copy.rivalChipShortBb,
+                              pct: payload.insights.chipUsagePct.bboostPct,
+                            },
+                            {
+                              code: "3xc",
+                              label: copy.rivalChipShortTc,
+                              pct: payload.insights.chipUsagePct.tripleCapPct,
+                            },
+                          ] as const
+                        ).map((chip) => (
+                          <div
+                            key={chip.code}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[length:var(--text-live-micro)] tabular-nums"
+                          >
+                            <span className="font-bold text-slate-600">
+                              {chip.label}
+                            </span>
+                            <span
+                              dir="ltr"
+                              className="font-heading text-xs font-black text-navy"
+                            >
+                              {chip.pct.toFixed(1)}%
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : payload.insights.activeChipUsers.length === 0 ? (
                       <p className="text-xs text-slate-400">
                         {copy.leaguePulseNoChips}
                       </p>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
-                        {payload.insights.activeChipUsers.map((u) => (
-                          <button
-                            key={`${u.entry}-${u.chip}`}
-                            type="button"
-                            disabled={u.isViewer}
-                            onClick={() => {
-                              if (!u.isViewer) handleSelectRivalById(u.entry);
-                            }}
-                            className={cn(
-                              "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[length:var(--text-live-micro)] tabular-nums",
-                              !u.isViewer &&
-                                "cursor-pointer transition-colors hover:border-navy/35 hover:bg-white"
-                            )}
-                          >
-                            <span className="rounded-md bg-sky-soft px-1.5 py-0.5 font-extrabold text-sky-strong">
-                              {formatChipName(u.chip, copy) ?? u.chip}
-                            </span>
-                            <span dir="auto" className="font-bold text-navy">
-                              {u.teamName}
-                            </span>
-                            <span className="font-extrabold text-slate-500">
-                              ({formatPointsText(u.gwPoints, copy)})
-                            </span>
-                          </button>
-                        ))}
+                        {payload.insights.activeChipUsers.map((u) => {
+                          const canDuelChip =
+                            !u.isViewer && findRivalByEntry(u.entry) !== null;
+                          return (
+                            <button
+                              key={`${u.entry}-${u.chip}`}
+                              type="button"
+                              disabled={!canDuelChip}
+                              onClick={() => {
+                                if (canDuelChip) handleSelectRivalById(u.entry);
+                              }}
+                              className={cn(
+                                "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[length:var(--text-live-micro)] tabular-nums",
+                                canDuelChip &&
+                                  "cursor-pointer transition-colors hover:border-navy/35 hover:bg-white"
+                              )}
+                            >
+                              <span className="rounded-md bg-sky-soft px-1.5 py-0.5 font-extrabold text-sky-strong">
+                                {formatChipName(u.chip, copy) ?? u.chip}
+                              </span>
+                              <span dir="auto" className="font-bold text-navy">
+                                {u.teamName}
+                              </span>
+                              <span className="font-extrabold text-slate-500">
+                                ({formatPointsText(u.gwPoints, copy)})
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1488,7 +1662,11 @@ export function LiveLeaguesPanel({
               <div>
                 <div className="flex flex-col gap-2 border-b border-slate-100 bg-slate-50/50 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-[length:var(--text-live-micro)] font-semibold text-slate-500">
-                    {copy.leagueOwnSubtitle}
+                    {insightsScope === "global_overall"
+                      ? copy.leagueOwnSubtitleOverall
+                      : insightsScope === "top_50"
+                        ? copy.leagueOwnSubtitleTop50
+                        : copy.leagueOwnSubtitle}
                   </p>
                   <div className="flex flex-wrap items-center gap-1">
                     <button
@@ -1545,7 +1723,11 @@ export function LiveLeaguesPanel({
                         {copy.leagueOwnColPlayer}
                       </span>
                       <span className="col-span-4 text-center">
-                        {copy.leagueOwnColLeagueEo}
+                        {insightsScope === "global_overall"
+                          ? copy.leagueOwnColOverallEo
+                          : insightsScope === "top_50"
+                            ? copy.leagueOwnColTop50Eo
+                            : copy.leagueOwnColLeagueEo}
                       </span>
                       <span className="col-span-2 text-end">
                         {copy.leagueOwnColPts}
@@ -1586,7 +1768,8 @@ export function LiveLeaguesPanel({
                                   <span className="rounded bg-navy px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-pitch">
                                     {copy.leagueOwnBadgeCap}
                                   </span>
-                                ) : item.isUniqueYours ? (
+                                ) : item.isUniqueYours &&
+                                  insightsScope === "full" ? (
                                   <span className="rounded bg-pitch-soft px-1.5 py-0.5 text-[length:var(--text-badge-micro)] font-extrabold text-pitch-strong">
                                     {copy.leagueOwnBadgeUnique}
                                   </span>
@@ -1618,13 +1801,15 @@ export function LiveLeaguesPanel({
                               >
                                 {item.ownerPercent}%
                               </span>
-                              <span
-                                dir="ltr"
-                                className="text-[length:var(--text-badge-micro)] font-semibold text-slate-400"
-                              >
-                                ({item.ownerCount}/
-                                {payload.insights.sampleSize})
-                              </span>
+                              {insightsScope !== "global_overall" ? (
+                                <span
+                                  dir="ltr"
+                                  className="text-[length:var(--text-badge-micro)] font-semibold text-slate-400"
+                                >
+                                  ({item.ownerCount}/
+                                  {payload.insights.sampleSize})
+                                </span>
+                              ) : null}
                             </div>
                             <div className="h-1.5 w-full max-w-20 overflow-hidden rounded-full bg-slate-100">
                               <div

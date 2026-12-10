@@ -459,26 +459,192 @@ async function main(): Promise<void> {
   }
 
   if (liveDash.ok && liveDash.data.leagues.length > 0) {
-    const firstLeague =
-      liveDash.data.leagues.find((l) => l.leagueType === "x") ??
-      liveDash.data.leagues[0]!;
-    const ml = await loadLiveMiniLeagueStandings({
-      leagueId: firstLeague.id,
-      gameweekId: liveDash.data.gameweekId,
+    const gw = liveDash.data.gameweekId;
+    const { dehydrateMiniLeaguePayload, hydrateMiniLeaguePayload } =
+      await import("../src/lib/live-wire");
+
+    // A. Overall League (314) — Page 1 vs Page 2 stability, exact official GW King & Avg, true rank deltas, pinned >2.5M viewer
+    const [overallP1, overallP2] = await Promise.all([
+      loadLiveMiniLeagueStandings({
+        leagueId: 314,
+        gameweekId: gw,
+        viewerManagerId: 696395,
+        page: 1,
+      }),
+      loadLiveMiniLeagueStandings({
+        leagueId: 314,
+        gameweekId: gw,
+        viewerManagerId: 696395,
+        page: 2,
+      }),
+    ]);
+
+    const vanDeHecke = overallP1.ok
+      ? overallP1.data.standings.find((s) => s.entry === 42821)
+      : undefined;
+    const mushypeas = overallP1.ok
+      ? overallP1.data.standings.find((s) => s.entry === 135772)
+      : undefined;
+
+    check(
+      "Overall (314): official GW Top Scorer & Avg match FPL and stay 100% identical across Page 1 & Page 2",
+      overallP1.ok &&
+        overallP2.ok &&
+        overallP1.data.insights.scope === "global_overall" &&
+        overallP1.data.insights.gwAwards.gwKing !== null &&
+        overallP1.data.insights.gwAwards.gwKing.isFullLeagueExact === true &&
+        overallP1.data.insights.gwAwards.gwKing.gwPoints >= 100 &&
+        overallP1.data.insights.gwAwards.gwKing.entry ===
+          overallP2.data.insights.gwAwards.gwKing?.entry &&
+        overallP1.data.insights.leagueAvgGwPoints ===
+          overallP2.data.insights.leagueAvgGwPoints &&
+        overallP1.data.insights.leagueAvgGwPoints <= 70 &&
+        overallP1.data.pinnedViewerRow !== null &&
+        overallP2.data.standings[0]!.pointsGapToLeader < 0 &&
+        overallP1.data.highlightRivals.some(
+          (r) =>
+            r.entry === overallP1.data.insights.gwAwards.gwKing?.entry &&
+            r.squad !== null
+        ),
+      overallP1.ok && overallP2.ok
+        ? `scope=${overallP1.data.insights.scope}, gwKing=${overallP1.data.insights.gwAwards.gwKing?.teamName}(${overallP1.data.insights.gwAwards.gwKing?.gwPoints}), avg=${overallP1.data.insights.leagueAvgGwPoints}, pinnedViewer=#${overallP1.data.pinnedViewerRow?.liveLeagueRank ?? "none"}, p2Row0Gap=${overallP2.data.standings[0]?.pointsGapToLeader}`
+        : "overall load failed"
+    );
+
+    check(
+      "Overall (314): pre-GW rank deltas use true official last_rank (never fake Page-1 1..50 clamp)",
+      (vanDeHecke === undefined || vanDeHecke.leagueRankDelta > 50) &&
+        (mushypeas === undefined || mushypeas.leagueRankDelta > 500),
+      `FPL VAN DE HECKE delta=${vanDeHecke?.leagueRankDelta ?? "n/a"}, Real Mushypeas delta=${mushypeas?.leagueRankDelta ?? "n/a"}`
+    );
+
+    // B. Complete Multi-Page Mini-League (1383581, 68 members, 2 pages) — Full-league insights + full-league GW sort
+    const [fullP1, fullP2, fullGwP1, fullGwP2] = await Promise.all([
+      loadLiveMiniLeagueStandings({
+        leagueId: 1383581,
+        gameweekId: gw,
+        viewerManagerId: 696395,
+        page: 1,
+        sort: "overall",
+      }),
+      loadLiveMiniLeagueStandings({
+        leagueId: 1383581,
+        gameweekId: gw,
+        viewerManagerId: 696395,
+        page: 2,
+        sort: "overall",
+      }),
+      loadLiveMiniLeagueStandings({
+        leagueId: 1383581,
+        gameweekId: gw,
+        viewerManagerId: 696395,
+        page: 1,
+        sort: "gw",
+      }),
+      loadLiveMiniLeagueStandings({
+        leagueId: 1383581,
+        gameweekId: gw,
+        viewerManagerId: 696395,
+        page: 2,
+        sort: "gw",
+      }),
+    ]);
+
+    check(
+      "Complete Multi-Page League (1383581, 68 members): Page 1 & Page 2 share identical full-league insights, real #1 gap, and full-league GW sort",
+      fullP1.ok &&
+        fullP2.ok &&
+        fullGwP1.ok &&
+        fullGwP2.ok &&
+        fullP1.data.insights.scope === "full" &&
+        fullP1.data.league.totalMembers !== null &&
+        fullP1.data.league.totalMembers > 50 &&
+        fullP1.data.insights.sampleSize === fullP1.data.league.totalMembers &&
+        fullP1.data.insights.gwAwards.gwKing?.entry ===
+          fullP2.data.insights.gwAwards.gwKing?.entry &&
+        fullP1.data.insights.leagueAvgGwPoints ===
+          fullP2.data.insights.leagueAvgGwPoints &&
+        fullP2.data.standings[0]!.pointsGapToLeader < 0 &&
+        fullGwP1.data.standings[0]!.entry ===
+          fullP1.data.insights.gwAwards.gwKing?.entry &&
+        fullGwP2.data.standings[0]!.liveNetGwPoints <=
+          fullGwP1.data.standings[49]!.liveNetGwPoints &&
+        (fullGwP2.data.standings[0]?.gwLeagueRank ?? 0) >=
+          (fullGwP1.data.standings[49]?.gwLeagueRank ?? 0) &&
+        (fullGwP2.data.standings[0]?.gwLeagueRank ?? 0) > 1,
+      fullP1.ok && fullP2.ok && fullGwP1.ok && fullGwP2.ok
+        ? `members=${fullP1.data.league.totalMembers}, avg=${fullP1.data.insights.leagueAvgGwPoints}, gwKing=${fullP1.data.insights.gwAwards.gwKing?.teamName}(${fullP1.data.insights.gwAwards.gwKing?.gwPoints}), p2Gap=${fullP2.data.standings[0]?.pointsGapToLeader}, gwSortP2FirstRank=${fullGwP2.data.standings[0]?.gwLeagueRank}`
+        : "complete multi-page league load failed"
+    );
+
+    // C. Large Non-Overall League (318736 Doctor Fantasy, 44k members) — Anchored to Page 1 Top 50 across pages
+    const [largeP1, largeP2] = await Promise.all([
+      loadLiveMiniLeagueStandings({
+        leagueId: 318736,
+        gameweekId: gw,
+        viewerManagerId: 696395,
+        page: 1,
+      }),
+      loadLiveMiniLeagueStandings({
+        leagueId: 318736,
+        gameweekId: gw,
+        viewerManagerId: 696395,
+        page: 2,
+      }),
+    ]);
+
+    check(
+      "Large League (318736, 44k members): Top-50 anchored insights stay identical on Page 1 & Page 2, no fake 'Only You', real #1 gap on Page 2",
+      largeP1.ok &&
+        largeP2.ok &&
+        largeP1.data.insights.scope === "top_50" &&
+        largeP1.data.insights.gwAwards.gwKing?.entry ===
+          largeP2.data.insights.gwAwards.gwKing?.entry &&
+        largeP1.data.insights.leagueAvgGwPoints ===
+          largeP2.data.insights.leagueAvgGwPoints &&
+        largeP1.data.insights.leagueOwnership.every((p) => !p.isUniqueYours) &&
+        largeP2.data.standings[0]!.pointsGapToLeader < 0,
+      largeP1.ok && largeP2.ok
+        ? `scope=${largeP1.data.insights.scope}, gwBest=${largeP1.data.insights.gwAwards.gwKing?.teamName}(${largeP1.data.insights.gwAwards.gwKing?.gwPoints}, exact=${largeP1.data.insights.gwAwards.gwKing?.isFullLeagueExact}), top50Avg=${largeP1.data.insights.leagueAvgGwPoints}, p2Gap=${largeP2.data.standings[0]?.pointsGapToLeader}`
+        : "large league load failed"
+    );
+
+    // D. Global GW #1 Membership Theorem (Gameweek 1 league #276)
+    const gw1League = await loadLiveMiniLeagueStandings({
+      leagueId: 276,
+      gameweekId: gw,
       viewerManagerId: 696395,
+      page: 1,
     });
     check(
-      "live Mini-League standings and competitor-beating insights (avg, awards, chips, league EO) resolve cleanly",
-      ml.ok &&
-        ml.data.standings.length > 0 &&
-        ml.data.insights.topCaptains.length > 0 &&
-        ml.data.insights.leagueAvgGwPoints > 0 &&
-        ml.data.insights.gwAwards.gwKing !== null &&
-        ml.data.insights.leagueOwnership.length > 0,
-      ml.ok
-        ? `${ml.data.league.name}: ${ml.data.standings.length} rows, avg=${ml.data.insights.leagueAvgGwPoints}, gwKing=${ml.data.insights.gwAwards.gwKing?.teamName}(${ml.data.insights.gwAwards.gwKing?.gwPoints}), benchPain=${ml.data.insights.gwAwards.benchPain ? `${ml.data.insights.gwAwards.benchPain.teamName}(${ml.data.insights.gwAwards.benchPain.benchPoints})` : "none"}, chips=${ml.data.insights.activeChipUsers.length}, leagueOwnRows=${ml.data.insights.leagueOwnership.length}, topThreat=${ml.data.insights.biggestLeagueThreat?.player.webName ?? "none"}`
-        : ml.reason
+      "Global GW #1 Membership Theorem: Gameweek 1 (276) resolves exact official GW Top Scorer",
+      gw1League.ok &&
+        overallP1.ok &&
+        gw1League.data.insights.gwAwards.gwKing?.entry ===
+          overallP1.data.insights.gwAwards.gwKing?.entry &&
+        gw1League.data.insights.gwAwards.gwKing?.isFullLeagueExact === true,
+      gw1League.ok
+        ? `gwKing=${gw1League.data.insights.gwAwards.gwKing?.teamName}(${gw1League.data.insights.gwAwards.gwKing?.gwPoints})`
+        : "gw1 league load failed"
     );
+
+    // E. Wire Codec v2 Roundtrip Losslessness
+    if (overallP1.ok) {
+      const wire = dehydrateMiniLeaguePayload(overallP1.data);
+      const hydrated = hydrateMiniLeaguePayload(wire);
+      check(
+        "Mini-League Wire Codec v2 preserves leagueLeader, highlightRivals, pinnedViewerRow & insights losslessly",
+        hydrated.leagueLeader?.entry === overallP1.data.leagueLeader?.entry &&
+          hydrated.highlightRivals.length ===
+            overallP1.data.highlightRivals.length &&
+          hydrated.pinnedViewerRow?.entry ===
+            overallP1.data.pinnedViewerRow?.entry &&
+          hydrated.insights.scope === overallP1.data.insights.scope &&
+          hydrated.insights.gwAwards.gwKing?.entry ===
+            overallP1.data.insights.gwAwards.gwKing?.entry,
+        `highlights=${hydrated.highlightRivals.length}, slotPool=${Object.keys(wire.slotPool).length}`
+      );
+    }
   }
 
   console.log(
