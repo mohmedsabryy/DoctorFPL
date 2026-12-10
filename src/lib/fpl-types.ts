@@ -89,6 +89,11 @@ export type FplElementType = {
   singular_name_short: string;
 };
 
+export type FplEventChipPlay = {
+  chip_name: string;
+  num_played: number;
+};
+
 export type FplEvent = {
   id: number;
   name: string;
@@ -100,6 +105,16 @@ export type FplEvent = {
   average_entry_score: number;
   highest_score: number | null;
   highest_scoring_entry?: number | null;
+  ranked_count?: number | null;
+  chip_plays?: FplEventChipPlay[] | null;
+  most_captained?: number | null;
+  most_transferred_in?: number | null;
+  top_element?: number | null;
+  top_element_info?: {
+    id: number;
+    points: number;
+  } | null;
+  transfers_made?: number | null;
 };
 
 export type FplFixtures = FplFixture[];

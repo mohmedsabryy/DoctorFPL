@@ -486,11 +486,22 @@ async function main(): Promise<void> {
       ? overallP1.data.standings.find((s) => s.entry === 135772)
       : undefined;
 
+    const officialOver = overallP1.ok
+      ? overallP1.data.insights.officialOverall
+      : null;
+
     check(
-      "Overall (314): official GW Top Scorer & Avg match FPL and stay 100% identical across Page 1 & Page 2",
+      "Overall (314): 100%-exact official FPL GW summary (GW King, Avg, official chip_plays counts & %, topPlayer, mostCaptained, transfers) identical on Page 1 & Page 2",
       overallP1.ok &&
         overallP2.ok &&
         overallP1.data.insights.scope === "global_overall" &&
+        officialOver !== null &&
+        officialOver.averageScore === overallP1.data.insights.leagueAvgGwPoints &&
+        officialOver.chipsPlayed.length === 4 &&
+        officialOver.chipsPlayed.every((c) => c.count > 0 && c.percent > 0) &&
+        officialOver.topPlayer !== null &&
+        officialOver.mostCaptained !== null &&
+        (officialOver.transfersMade ?? 0) > 1_000_000 &&
         overallP1.data.insights.gwAwards.gwKing !== null &&
         overallP1.data.insights.gwAwards.gwKing.isFullLeagueExact === true &&
         overallP1.data.insights.gwAwards.gwKing.gwPoints >= 100 &&
@@ -498,7 +509,7 @@ async function main(): Promise<void> {
           overallP2.data.insights.gwAwards.gwKing?.entry &&
         overallP1.data.insights.leagueAvgGwPoints ===
           overallP2.data.insights.leagueAvgGwPoints &&
-        overallP1.data.insights.leagueAvgGwPoints <= 70 &&
+        overallP1.data.insights.leagueOwnership.length === 0 &&
         overallP1.data.pinnedViewerRow !== null &&
         overallP2.data.standings[0]!.pointsGapToLeader < 0 &&
         overallP1.data.highlightRivals.some(
@@ -506,8 +517,8 @@ async function main(): Promise<void> {
             r.entry === overallP1.data.insights.gwAwards.gwKing?.entry &&
             r.squad !== null
         ),
-      overallP1.ok && overallP2.ok
-        ? `scope=${overallP1.data.insights.scope}, gwKing=${overallP1.data.insights.gwAwards.gwKing?.teamName}(${overallP1.data.insights.gwAwards.gwKing?.gwPoints}), avg=${overallP1.data.insights.leagueAvgGwPoints}, pinnedViewer=#${overallP1.data.pinnedViewerRow?.liveLeagueRank ?? "none"}, p2Row0Gap=${overallP2.data.standings[0]?.pointsGapToLeader}`
+      overallP1.ok && overallP2.ok && officialOver
+        ? `gwKing=${overallP1.data.insights.gwAwards.gwKing?.teamName}(${overallP1.data.insights.gwAwards.gwKing?.gwPoints}), avg=${officialOver.averageScore}, topPlayer=${officialOver.topPlayer?.player.webName}(${officialOver.topPlayer?.points}), mostCap=${officialOver.mostCaptained?.player.webName}, chips=${officialOver.chipsPlayed.map((c) => `${c.chip}:${c.percent}%(${c.count})`).join(", ")}, pinned=#${overallP1.data.pinnedViewerRow?.liveLeagueRank ?? "none"}, p2Gap=${overallP2.data.standings[0]?.pointsGapToLeader}`
         : "overall load failed"
     );
 
@@ -577,7 +588,7 @@ async function main(): Promise<void> {
         : "complete multi-page league load failed"
     );
 
-    // C. Large Non-Overall League (318736 Doctor Fantasy, 44k members) — Anchored to Page 1 Top 50 across pages
+    // C. Large Non-Overall League (318736 Doctor Fantasy, 44k members) — Clean standings-only (zero partial/estimated insights)
     const [largeP1, largeP2] = await Promise.all([
       loadLiveMiniLeagueStandings({
         leagueId: 318736,
@@ -594,52 +605,35 @@ async function main(): Promise<void> {
     ]);
 
     check(
-      "Large League (318736, 44k members): Top-50 anchored insights stay identical on Page 1 & Page 2, no fake 'Only You', real #1 gap on Page 2",
+      "Large League (318736, 44k members): clean standings-only (no partial/estimated insights), pinned viewer rank, real #1 gap on Page 2",
       largeP1.ok &&
         largeP2.ok &&
-        largeP1.data.insights.scope === "top_50" &&
-        largeP1.data.insights.gwAwards.gwKing?.entry ===
-          largeP2.data.insights.gwAwards.gwKing?.entry &&
-        largeP1.data.insights.leagueAvgGwPoints ===
-          largeP2.data.insights.leagueAvgGwPoints &&
-        largeP1.data.insights.leagueOwnership.every((p) => !p.isUniqueYours) &&
+        largeP1.data.insights.scope === "large_standings_only" &&
+        largeP2.data.insights.scope === "large_standings_only" &&
+        largeP1.data.insights.sampleSize === 0 &&
+        largeP1.data.insights.officialOverall === null &&
+        largeP1.data.insights.gwAwards.gwKing === null &&
+        largeP1.data.insights.leagueOwnership.length === 0 &&
+        largeP1.data.pinnedViewerRow !== null &&
         largeP2.data.standings[0]!.pointsGapToLeader < 0,
       largeP1.ok && largeP2.ok
-        ? `scope=${largeP1.data.insights.scope}, gwBest=${largeP1.data.insights.gwAwards.gwKing?.teamName}(${largeP1.data.insights.gwAwards.gwKing?.gwPoints}, exact=${largeP1.data.insights.gwAwards.gwKing?.isFullLeagueExact}), top50Avg=${largeP1.data.insights.leagueAvgGwPoints}, p2Gap=${largeP2.data.standings[0]?.pointsGapToLeader}`
+        ? `scope=${largeP1.data.insights.scope}, pinned=#${largeP1.data.pinnedViewerRow?.liveLeagueRank ?? "none"}, p2Gap=${largeP2.data.standings[0]?.pointsGapToLeader}`
         : "large league load failed"
     );
 
-    // D. Global GW #1 Membership Theorem (Gameweek 1 league #276)
-    const gw1League = await loadLiveMiniLeagueStandings({
-      leagueId: 276,
-      gameweekId: gw,
-      viewerManagerId: 696395,
-      page: 1,
-    });
-    check(
-      "Global GW #1 Membership Theorem: Gameweek 1 (276) resolves exact official GW Top Scorer",
-      gw1League.ok &&
-        overallP1.ok &&
-        gw1League.data.insights.gwAwards.gwKing?.entry ===
-          overallP1.data.insights.gwAwards.gwKing?.entry &&
-        gw1League.data.insights.gwAwards.gwKing?.isFullLeagueExact === true,
-      gw1League.ok
-        ? `gwKing=${gw1League.data.insights.gwAwards.gwKing?.teamName}(${gw1League.data.insights.gwAwards.gwKing?.gwPoints})`
-        : "gw1 league load failed"
-    );
-
-    // E. Wire Codec v2 Roundtrip Losslessness
+    // D. Wire Codec v2 Roundtrip Losslessness
     if (overallP1.ok) {
       const wire = dehydrateMiniLeaguePayload(overallP1.data);
       const hydrated = hydrateMiniLeaguePayload(wire);
       check(
-        "Mini-League Wire Codec v2 preserves leagueLeader, highlightRivals, pinnedViewerRow & insights losslessly",
+        "Mini-League Wire Codec v2 preserves leagueLeader, highlightRivals, pinnedViewerRow & officialOverall losslessly",
         hydrated.leagueLeader?.entry === overallP1.data.leagueLeader?.entry &&
           hydrated.highlightRivals.length ===
             overallP1.data.highlightRivals.length &&
           hydrated.pinnedViewerRow?.entry ===
             overallP1.data.pinnedViewerRow?.entry &&
           hydrated.insights.scope === overallP1.data.insights.scope &&
+          hydrated.insights.officialOverall?.chipsPlayed.length === 4 &&
           hydrated.insights.gwAwards.gwKing?.entry ===
             overallP1.data.insights.gwAwards.gwKing?.entry,
         `highlights=${hydrated.highlightRivals.length}, slotPool=${Object.keys(wire.slotPool).length}`

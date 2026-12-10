@@ -2631,9 +2631,16 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `live.matchDetailsLink` | Match details | تفاصيل المباراة |
 | `live.leagueAvgLabel` | League Avg | متوسط الدوري |
 | `live.leagueAvgOverallLabel` | Overall Avg | متوسط الجولة |
-| `live.leagueAvgTop50Label` | Top 50 Avg | متوسط أول 50 |
-| `live.leagueScopeTop50Badge` | Top 50 | أول 50 |
-| `live.leagueScopeOverallBadge` | All Overall | الدوري العام |
+| `live.leagueOfficialSummaryTitle` | Official GW Summary | ملخص الجولة الرسمي |
+| `live.leagueOfficialBadge` | Official FPL | بيانات FPL الرسمية |
+| `live.leagueOfficialTopPlayer` | Top GW Player | أعلى لاعب نقاطاً |
+| `live.leagueOfficialMostCap` | Most Captained | الأكثر كابتنة |
+| `live.leagueOfficialTransfers` | GW Transfers | انتقالات الجولة |
+| `live.leagueOfficialMostBought` | Most bought: {name} | الأكثر شراءً: {name} |
+| `live.leagueOfficialChipsTitle` | Official Chips Played This GW | الخواص المفعّلة رسمياً هذه الجولة |
+| `live.leagueOfficialChipCountK` | {val}k | {val} ألف |
+| `live.leagueOfficialChipCountM` | {val}M | {val} مليون |
+| `live.leagueLargeInsightsNote` | Full league insights are available for leagues up to 250 managers to guarantee 100% accuracy. | تحليل الدوري الكامل متاح للدوريات حتى 250 مدرباً لضمان دقة الأرقام 100%. |
 | `live.leagueStandingsTitle` | Live Standings | جدول الترتيب |
 | `live.leagueSortOverall` | Overall | الإجمالي |
 | `live.leagueSortGw` | This GW | الجولة |
@@ -2652,14 +2659,12 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `live.leaguePulseCaptainsTitle` | League Captains | كباتن الدوري |
 | `live.leaguePulseRadarTitle` | League Insights | تحليل الدوري |
 | `live.leagueChipsTitle` | Chips Played This GW | الخواص المفعّلة هذه الجولة |
-| `live.leagueChipsOverallTitle` | Overall Chip Usage | نسب الخواص إجمالاً |
 | `live.leaguePulseNoChips` | No chips played this Gameweek | لم يفعّل أحد خواص هذه الجولة |
 | `live.leaguePulseYourDiff` | Your Secret Weapon: {name} ({pct}% in league) | سلاحك السري: {name} ({pct}% في الدوري) |
 | `live.leagueIntelTitle` | League Insights | تحليل الدوري |
 | `live.leagueTabPulse` | League Pulse | نبض الدوري |
 | `live.leagueTabOwnership` | League Ownership | ملكية الدوري |
 | `live.leagueAwardGwKing` | GW Top Scorer | نجم الجولة |
-| `live.leagueAwardGwKingTop50` | Top 50 GW Best | الأعلى في أول 50 |
 | `live.leagueAwardGwKingPending` | Awaiting official FPL update | بانتظار التحديث الرسمي |
 | `live.leagueAwardClimber` | Biggest Climber | أكبر قفزة |
 | `live.leagueAwardClimberSub` | +{delta} places | صعد {delta} |
@@ -2669,19 +2674,13 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `live.leagueAwardSecretWeapon` | Your Secret Weapon | سلاحك السري |
 | `live.leagueAwardOnlyYou` | Only you own him | تملكه وحدك في الدوري |
 | `live.leagueAwardOwnedInLeague` | {pct}% in league | {pct}% في الدوري |
-| `live.leagueAwardOwnedInTop50` | {pct}% in Top 50 | {pct}% في أول 50 |
-| `live.leagueAwardOwnedOverall` | {pct}% overall | {pct}% إجمالاً |
 | `live.leagueAwardTopThreat` | League Threat | أكبر خطر في الدوري |
 | `live.leagueOwnSubtitle` | Ownership & captaincy inside this mini-league only | نسب الملكية والكابتنة داخل هذا الدوري فقط |
-| `live.leagueOwnSubtitleTop50` | Ownership & captaincy among the Top 50 in this league | نسب الملكية والكابتنة بين أول 50 متصدراً في هذا الدوري |
-| `live.leagueOwnSubtitleOverall` | Estimated ownership & captaincy across all FPL managers | نسب الملكية والكابتنة على مستوى جميع مدربي الفانتازي |
 | `live.leagueOwnFilterAll` | All | الكل |
 | `live.leagueOwnFilterThreats` | Threats ({count}) | تهديدات ({count}) |
 | `live.leagueOwnFilterMine` | Yours ({count}) | تملكهم ({count}) |
 | `live.leagueOwnColPlayer` | Player | اللاعب |
 | `live.leagueOwnColLeagueEo` | In League | في الدوري |
-| `live.leagueOwnColTop50Eo` | In Top 50 | في أول 50 |
-| `live.leagueOwnColOverallEo` | Overall | الإجمالي |
 | `live.leagueOwnColPts` | Pts | النقاط |
 | `live.leagueOwnBadgeUnique` | Only You | وحدك |
 | `live.leagueOwnBadgeOwned` | Owned | تملكه |
@@ -3247,4 +3246,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3097 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3096 keys, generated from `src/i18n/dictionaries/en.ts`._

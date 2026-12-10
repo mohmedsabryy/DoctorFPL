@@ -21,7 +21,7 @@ import { getRedis } from "./redis";
 
 export const CACHE_KEYS = {
   bootstrap: () => "bootstrap:current",
-  bootstrapGwMeta: () => "bootstrap:gw-meta:v1",
+  bootstrapGwMeta: () => "bootstrap:gw-meta:v2",
   fixtures: (gameweekId: number) => `fixtures:gw:${gameweekId}`,
   liveEvent: (gameweekId: number) => `live:event:${gameweekId}`,
   liveBundle: (gameweekId: number) => `live:bundle:v1:${gameweekId}`,

@@ -81,6 +81,13 @@ type BootstrapGwMetaEvent = {
   averageScore: number | null;
   highestScore: number | null;
   highestScoringEntry: number | null;
+  rankedCount: number | null;
+  chipPlays: Array<{ chip: FplChipCode; count: number }>;
+  mostCaptained: number | null;
+  mostTransferredIn: number | null;
+  topElementId: number | null;
+  topElementPoints: number | null;
+  transfersMade: number | null;
   finished: boolean;
   dataChecked: boolean;
 };
@@ -205,12 +212,7 @@ type PreEvaluatedGlobalCohort = {
   overallWeightSum: number;
   overallAverageNet: number;
   overallCapAvg: number;
-  normalizedOverall: Map<
-    number,
-    { eoFraction: number; ownershipFraction: number; captainFraction: number }
-  >;
   chipUsageTop10k: TierChipUsage;
-  chipUsageOverall: TierChipUsage;
 };
 
 const evaluatedGlobalCohortCache = new MemoryLruCache<PreEvaluatedGlobalCohort>(
@@ -403,11 +405,6 @@ function getPreEvaluatedGlobalCohort(
   let overallWeightSum = 0;
   let overallNetWeightedSum = 0;
   let overallCapWeightedSum = 0;
-  const overallMap = new Map<
-    number,
-    { multSum: number; ownSum: number; capSum: number }
-  >();
-  const overallChipWeights = { wildcard: 0, freehit: 0, bboost: 0, "3xc": 0 };
   for (const st of cohort.strata) {
     const items = byStratum.get(st.index) ?? [];
     if (items.length === 0) continue;
@@ -416,50 +413,8 @@ function getPreEvaluatedGlobalCohort(
       overallWeightSum += perW;
       overallNetWeightedSum += item.ev.postSubsNetGw * perW;
       overallCapWeightedSum += item.ev.captainContribution * perW;
-      if (item.sq.chip && item.sq.chip in overallChipWeights) {
-        overallChipWeights[item.sq.chip] += perW;
-      }
-      for (const [elId, mult] of item.ev.activeMultipliers) {
-        const cur = overallMap.get(elId) ?? { multSum: 0, ownSum: 0, capSum: 0 };
-        cur.multSum += mult * perW;
-        cur.ownSum += perW;
-        if (mult >= 2) cur.capSum += perW;
-        overallMap.set(elId, cur);
-      }
     }
   }
-
-  const normalizedOverall = new Map<
-    number,
-    { eoFraction: number; ownershipFraction: number; captainFraction: number }
-  >();
-  if (overallWeightSum > 0) {
-    for (const [elId, agg] of overallMap.entries()) {
-      normalizedOverall.set(elId, {
-        eoFraction: agg.multSum / overallWeightSum,
-        ownershipFraction: agg.ownSum / overallWeightSum,
-        captainFraction: agg.capSum / overallWeightSum,
-      });
-    }
-  }
-
-  const chipUsageOverall: TierChipUsage =
-    overallWeightSum > 0
-      ? {
-          wildcardPct:
-            Math.round((overallChipWeights.wildcard / overallWeightSum) * 1000) /
-            10,
-          freehitPct:
-            Math.round((overallChipWeights.freehit / overallWeightSum) * 1000) /
-            10,
-          bboostPct:
-            Math.round((overallChipWeights.bboost / overallWeightSum) * 1000) /
-            10,
-          tripleCapPct:
-            Math.round((overallChipWeights["3xc"] / overallWeightSum) * 1000) /
-            10,
-        }
-      : { wildcardPct: 0, freehitPct: 0, bboostPct: 0, tripleCapPct: 0 };
 
   const normalizedTop10k = new Map<
     number,
@@ -517,9 +472,7 @@ function getPreEvaluatedGlobalCohort(
       overallWeightSum > 0
         ? Math.round((overallCapWeightedSum / overallWeightSum) * 10) / 10
         : 8,
-    normalizedOverall,
     chipUsageTop10k,
-    chipUsageOverall,
   };
 
   if (cacheKey) {
@@ -892,7 +845,36 @@ export type LiveMiniLeagueStandingItem = {
   squad: EvaluatedSquadLive | null;
 };
 
-export type LeagueInsightsScope = "full" | "global_overall" | "top_50";
+export type LeagueInsightsScope =
+  | "full"
+  | "global_overall"
+  | "large_standings_only";
+
+export type OfficialOverallChipStat = {
+  chip: FplChipCode;
+  count: number;
+  percent: number;
+};
+
+export type OfficialOverallGwSnapshot = {
+  rankedManagers: number;
+  averageScore: number | null;
+  transfersMade: number | null;
+  topPlayer: {
+    player: LivePlayerMeta;
+    points: number;
+  } | null;
+  mostCaptained: {
+    player: LivePlayerMeta;
+    rawPoints: number;
+    doubledPoints: number;
+    isYourCaptain: boolean;
+  } | null;
+  mostTransferredIn: {
+    player: LivePlayerMeta;
+  } | null;
+  chipsPlayed: OfficialOverallChipStat[];
+};
 
 export type LeagueOwnershipPlayerItem = {
   player: LivePlayerMeta;
@@ -934,7 +916,7 @@ export type LiveMiniLeagueInsights = {
     bboost: number;
     tripleCaptain: number;
   };
-  chipUsagePct: TierChipUsage | null;
+  officialOverall: OfficialOverallGwSnapshot | null;
   activeChipUsers: LeagueActiveChipUser[];
   gwAwards: {
     gwKing: {
@@ -1223,24 +1205,78 @@ async function loadBootstrapGwMeta(
       ? rawTotal
       : DEFAULT_TOTAL_MANAGERS;
 
-  const events: BootstrapGwMetaEvent[] = boot.data.events.map((ev) => ({
-    id: ev.id,
-    averageScore:
-      typeof ev.average_entry_score === "number" && ev.average_entry_score > 0
-        ? ev.average_entry_score
-        : null,
-    highestScore:
-      typeof ev.highest_score === "number" && ev.highest_score > 0
-        ? ev.highest_score
-        : null,
-    highestScoringEntry:
-      typeof ev.highest_scoring_entry === "number" &&
-      ev.highest_scoring_entry > 0
-        ? ev.highest_scoring_entry
-        : null,
-    finished: Boolean(ev.finished),
-    dataChecked: Boolean(ev.data_checked),
-  }));
+  const validChipCode = (code: string): code is FplChipCode =>
+    code === "wildcard" ||
+    code === "freehit" ||
+    code === "bboost" ||
+    code === "3xc";
+
+  const events: BootstrapGwMetaEvent[] = boot.data.events.map((ev) => {
+    const chipPlays: Array<{ chip: FplChipCode; count: number }> = [];
+    if (Array.isArray(ev.chip_plays)) {
+      for (const cp of ev.chip_plays) {
+        if (
+          cp &&
+          typeof cp.chip_name === "string" &&
+          validChipCode(cp.chip_name) &&
+          typeof cp.num_played === "number" &&
+          cp.num_played >= 0
+        ) {
+          chipPlays.push({ chip: cp.chip_name, count: cp.num_played });
+        }
+      }
+    }
+    const topElementId =
+      typeof ev.top_element_info?.id === "number" && ev.top_element_info.id > 0
+        ? ev.top_element_info.id
+        : typeof ev.top_element === "number" && ev.top_element > 0
+          ? ev.top_element
+          : null;
+    const topElementPoints =
+      typeof ev.top_element_info?.points === "number"
+        ? ev.top_element_info.points
+        : null;
+
+    return {
+      id: ev.id,
+      averageScore:
+        typeof ev.average_entry_score === "number" &&
+        ev.average_entry_score > 0
+          ? ev.average_entry_score
+          : null,
+      highestScore:
+        typeof ev.highest_score === "number" && ev.highest_score > 0
+          ? ev.highest_score
+          : null,
+      highestScoringEntry:
+        typeof ev.highest_scoring_entry === "number" &&
+        ev.highest_scoring_entry > 0
+          ? ev.highest_scoring_entry
+          : null,
+      rankedCount:
+        typeof ev.ranked_count === "number" && ev.ranked_count > 0
+          ? ev.ranked_count
+          : null,
+      chipPlays,
+      mostCaptained:
+        typeof ev.most_captained === "number" && ev.most_captained > 0
+          ? ev.most_captained
+          : null,
+      mostTransferredIn:
+        typeof ev.most_transferred_in === "number" &&
+        ev.most_transferred_in > 0
+          ? ev.most_transferred_in
+          : null,
+      topElementId,
+      topElementPoints,
+      transfersMade:
+        typeof ev.transfers_made === "number" && ev.transfers_made >= 0
+          ? ev.transfers_made
+          : null,
+      finished: Boolean(ev.finished),
+      dataChecked: Boolean(ev.data_checked),
+    };
+  });
 
   const snapshot: BootstrapGwMetaSnapshot = { totalPlayers, events };
   bootstrapGwMetaMemoryCache.set(memKey, snapshot, 2 * 60_000);
@@ -1257,24 +1293,6 @@ async function detectTotalManagersFromBootstrap(): Promise<number> {
   return meta?.totalPlayers ?? DEFAULT_TOTAL_MANAGERS;
 }
 
-async function readCachedGwCohortOnly(
-  gameweekId: number
-): Promise<GwCohortSnapshot | null> {
-  const memKey = String(gameweekId);
-  const mem = cohortMemoryCache.get(memKey);
-  if (mem) return mem;
-
-  const cached = await cacheGet<GwCohortSnapshot>(
-    CACHE_KEYS.liveCohort(gameweekId)
-  );
-  if (cached && isCohortSnapshot(cached.value)) {
-    const isFull = cached.value.strata.length >= 38;
-    cohortMemoryCache.set(memKey, cached.value, isFull ? 15 * 60_000 : 60_000);
-    return cached.value;
-  }
-  return null;
-}
-
 async function loadGlobalGwKing(params: {
   gameweekId: number;
   livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
@@ -1283,6 +1301,7 @@ async function loadGlobalGwKing(params: {
   leaderPoints: number;
   forceFresh?: boolean;
 }): Promise<{
+  totalPlayers: number;
   gwMeta: BootstrapGwMetaEvent | null;
   king: GlobalGwKingResolved | null;
 }> {
@@ -1296,17 +1315,18 @@ async function loadGlobalGwKing(params: {
   } = params;
 
   const bootMeta = await loadBootstrapGwMeta(forceFresh);
+  const totalPlayers = bootMeta?.totalPlayers ?? DEFAULT_TOTAL_MANAGERS;
   const gwMeta = bootMeta?.events.find((e) => e.id === gameweekId) ?? null;
   const topEntryId = gwMeta?.highestScoringEntry ?? null;
   if (!topEntryId) {
-    return { gwMeta, king: null };
+    return { totalPlayers, gwMeta, king: null };
   }
 
   const cacheKey = `${gameweekId}:${topEntryId}:${bundleStamp ?? "none"}`;
   if (!forceFresh) {
     const mem = globalGwKingMemoryCache.get(cacheKey);
     if (mem !== undefined) {
-      return { gwMeta, king: mem };
+      return { totalPlayers, gwMeta, king: mem };
     }
   }
 
@@ -1405,7 +1425,7 @@ async function loadGlobalGwKing(params: {
     resolved,
     isFinishedGw ? 15 * 60_000 : 2 * 60_000
   );
-  return { gwMeta, king: resolved };
+  return { totalPlayers, gwMeta, king: resolved };
 }
 
 async function readOrFetchClassicLeaguePage(
@@ -4191,23 +4211,12 @@ async function loadLeagueScopeBase(params: {
 }
 
 function buildInsightsFromSquads(params: {
-  scope: "full" | "top_50";
   sampleRows: readonly LiveMiniLeagueStandingItem[];
   viewerLeagueRow: LiveMiniLeagueStandingItem | null;
   livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
-  exactGlobalGwKing: GlobalGwKingResolved | null;
   viewerManagerId: number | null;
-  avgOverride?: number | null;
 }): LiveMiniLeagueInsights {
-  const {
-    scope,
-    sampleRows,
-    viewerLeagueRow,
-    livePlayers,
-    exactGlobalGwKing,
-    viewerManagerId,
-    avgOverride = null,
-  } = params;
+  const { sampleRows, viewerLeagueRow, livePlayers, viewerManagerId } = params;
 
   const squadsInSample = sampleRows.filter((s) => s.squad !== null);
   const sampleSize = squadsInSample.length;
@@ -4243,7 +4252,7 @@ function buildInsightsFromSquads(params: {
         managerName: row.playerName,
         gwPoints: row.liveNetGwPoints,
         isViewer: row.isViewer,
-        isFullLeagueExact: scope === "full",
+        isFullLeagueExact: true,
       };
     }
 
@@ -4307,27 +4316,10 @@ function buildInsightsFromSquads(params: {
     }
   }
 
-  if (exactGlobalGwKing) {
-    gwKing = {
-      entry: exactGlobalGwKing.entry,
-      teamName: exactGlobalGwKing.teamName,
-      managerName: exactGlobalGwKing.managerName,
-      gwPoints: exactGlobalGwKing.gwPoints,
-      isViewer:
-        viewerManagerId !== null &&
-        exactGlobalGwKing.entry === viewerManagerId,
-      isFullLeagueExact: true,
-    };
-  }
-
   activeChipUsers.sort((a, b) => b.gwPoints - a.gwPoints);
 
   const leagueAvgGwPoints =
-    avgOverride !== null
-      ? Math.round(avgOverride * 10) / 10
-      : sampleSize > 0
-        ? Math.round((gwPtsTotal / sampleSize) * 10) / 10
-        : 0;
+    sampleSize > 0 ? Math.round((gwPtsTotal / sampleSize) * 10) / 10 : 0;
 
   const viewerCaptainId = viewerLeagueRow?.squad?.activeCaptainId ?? null;
   const viewerMultMap = viewerLeagueRow?.squad?.multiplierByElement ?? {};
@@ -4380,10 +4372,7 @@ function buildInsightsFromSquads(params: {
         (viewerMultiplier === 0 && eoPercent >= 25) ||
         (viewerMultiplier > 0 && eoPercent >= viewerMultiplier * 100 + 25);
       const isUniqueYours =
-        scope === "full" &&
-        viewerMultiplier > 0 &&
-        owners === 1 &&
-        sampleSize >= 2;
+        viewerMultiplier > 0 && owners === 1 && sampleSize >= 2;
 
       leagueOwnershipAll.push({
         player: rt.player,
@@ -4456,12 +4445,12 @@ function buildInsightsFromSquads(params: {
   }
 
   return {
-    scope,
+    scope: "full",
     sampleSize,
     leagueAvgGwPoints,
     topCaptains,
     chipCounts,
-    chipUsagePct: null,
+    officialOverall: null,
     activeChipUsers,
     gwAwards: {
       gwKing,
@@ -4475,35 +4464,32 @@ function buildInsightsFromSquads(params: {
   };
 }
 
-function buildGlobalOverallInsights(params: {
-  preEval: PreEvaluatedGlobalCohort;
-  sampleSize: number;
-  officialAverageScore: number | null;
+function buildOfficialOverallInsights(params: {
+  gwMeta: BootstrapGwMetaEvent | null;
+  totalPlayers: number;
+  fallbackAverageScore: number | null;
   globalGwKing: GlobalGwKingResolved | null;
   viewerLeagueRow: LiveMiniLeagueStandingItem | null;
   livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
   viewerManagerId: number | null;
-  isFinishedGw: boolean;
-  nightlyBatchApplied: boolean;
 }): LiveMiniLeagueInsights {
   const {
-    preEval,
-    sampleSize,
-    officialAverageScore,
+    gwMeta,
+    totalPlayers,
+    fallbackAverageScore,
     globalGwKing,
     viewerLeagueRow,
     livePlayers,
     viewerManagerId,
-    isFinishedGw,
-    nightlyBatchApplied,
   } = params;
 
+  const rankedManagers =
+    gwMeta?.rankedCount && gwMeta.rankedCount > 0
+      ? gwMeta.rankedCount
+      : totalPlayers;
+  const averageScore = gwMeta?.averageScore ?? fallbackAverageScore ?? null;
   const leagueAvgGwPoints =
-    (isFinishedGw || nightlyBatchApplied) && officialAverageScore !== null
-      ? Math.round(officialAverageScore * 10) / 10
-      : preEval.overallAverageNet > 0
-        ? Math.round(preEval.overallAverageNet * 10) / 10
-        : (officialAverageScore ?? 0);
+    averageScore !== null ? Math.round(averageScore * 10) / 10 : 0;
 
   const gwKing: LiveMiniLeagueInsights["gwAwards"]["gwKing"] = globalGwKing
     ? {
@@ -4518,146 +4504,115 @@ function buildGlobalOverallInsights(params: {
     : null;
 
   const viewerCaptainId = viewerLeagueRow?.squad?.activeCaptainId ?? null;
-  const viewerMultMap = viewerLeagueRow?.squad?.multiplierByElement ?? {};
 
-  const topCaptains = [...preEval.normalizedOverall.entries()]
-    .filter(([, agg]) => agg.captainFraction >= 0.005)
-    .sort((a, b) => b[1].captainFraction - a[1].captainFraction)
-    .slice(0, 5)
-    .map(([pid, agg]) => {
-      const rt = livePlayers.get(pid);
-      if (!rt) return null;
-      return {
-        player: rt.player,
-        count: Math.round(agg.captainFraction * sampleSize),
-        percent: Math.round(agg.captainFraction * 100),
-        rawPoints: rt.livePoints,
-        doubledPoints: rt.livePoints * 2,
-        isYourCaptain: viewerCaptainId === pid,
-      };
-    })
-    .filter(
-      (x): x is LiveMiniLeagueInsights["topCaptains"][number] => x !== null
-    );
-
-  const bestCaptainEntry = [...topCaptains].sort(
-    (a, b) => b.doubledPoints - a.doubledPoints || b.percent - a.percent
-  )[0];
-  const bestCaptain: LiveMiniLeagueInsights["gwAwards"]["bestCaptain"] =
-    bestCaptainEntry && bestCaptainEntry.doubledPoints > 0
-      ? {
-          player: bestCaptainEntry.player,
-          multipliedPoints: bestCaptainEntry.doubledPoints,
-          count: bestCaptainEntry.count,
-          percent: bestCaptainEntry.percent,
-          isYourCaptain: bestCaptainEntry.isYourCaptain,
-        }
-      : null;
-
-  const leagueOwnershipAll: LeagueOwnershipPlayerItem[] = [];
-  for (const [pid, agg] of preEval.normalizedOverall.entries()) {
-    const rt = livePlayers.get(pid);
-    if (!rt) continue;
-    const ownerPercent = Math.round(agg.ownershipFraction * 100);
-    const captainPercent = Math.round(agg.captainFraction * 100);
-    const eoPercent = Math.round(agg.eoFraction * 100);
-    if (eoPercent < 2 && (viewerMultMap[pid] ?? 0) === 0) continue;
-
-    const viewerMultiplier = viewerMultMap[pid] ?? 0;
-    const isThreat =
-      (viewerMultiplier === 0 && eoPercent >= 25) ||
-      (viewerMultiplier > 0 && eoPercent >= viewerMultiplier * 100 + 25);
-
-    leagueOwnershipAll.push({
-      player: rt.player,
-      ownerCount: Math.round(agg.ownershipFraction * sampleSize),
-      ownerPercent,
-      captainCount: Math.round(agg.captainFraction * sampleSize),
-      captainPercent,
-      eoPercent,
-      livePoints: rt.livePoints,
-      viewerMultiplier,
-      isThreat,
-      isUniqueYours: false,
-    });
-  }
-
-  leagueOwnershipAll.sort(
-    (a, b) =>
-      b.eoPercent - a.eoPercent ||
-      b.ownerPercent - a.ownerPercent ||
-      b.livePoints - a.livePoints
-  );
-
-  let biggestLeagueThreat: LiveMiniLeagueInsights["biggestLeagueThreat"] = null;
-  let maxThreatScore = 0;
-  for (const item of leagueOwnershipAll) {
-    if (!item.isThreat || item.livePoints < 4) continue;
-    const edge = item.eoPercent / 100 - item.viewerMultiplier;
-    const damage = edge * item.livePoints;
-    if (damage > maxThreatScore) {
-      maxThreatScore = damage;
-      biggestLeagueThreat = {
-        player: item.player,
-        ownerPercent: item.ownerPercent,
-        eoPercent: item.eoPercent,
-        livePoints: item.livePoints,
-      };
-    }
-  }
-
-  let uniqueViewerDifferential: LiveMiniLeagueInsights["uniqueViewerDifferential"] =
-    null;
-  if (viewerLeagueRow?.squad) {
-    const activeViewerSlots = [
-      ...viewerLeagueRow.squad.pitchStarters,
-      ...viewerLeagueRow.squad.benchSlots,
-    ].filter((s) => s.isActiveScoring && s.player !== null);
-
-    for (const slot of activeViewerSlots) {
-      const agg = preEval.normalizedOverall.get(slot.element);
-      const pct = agg ? Math.round(agg.ownershipFraction * 100) : 0;
-      if (pct > 25) continue;
-      if (slot.rawPoints < 4 && slot.allFixturesFinished) continue;
-
-      if (
-        !uniqueViewerDifferential ||
-        slot.rawPoints > uniqueViewerDifferential.rawPoints ||
-        (slot.rawPoints === uniqueViewerDifferential.rawPoints &&
-          pct < uniqueViewerDifferential.leagueOwnershipPct)
-      ) {
-        uniqueViewerDifferential = {
-          player: slot.player!,
-          rawPoints: slot.rawPoints,
-          leagueOwnershipPct: pct,
-          ownerCount: 0,
-        };
+  const topPlayerRt = gwMeta?.topElementId
+    ? (livePlayers.get(gwMeta.topElementId) ?? null)
+    : null;
+  const topPlayer = topPlayerRt
+    ? {
+        player: topPlayerRt.player,
+        points: gwMeta?.topElementPoints ?? topPlayerRt.livePoints,
       }
-    }
+    : null;
+
+  const mostCapRt = gwMeta?.mostCaptained
+    ? (livePlayers.get(gwMeta.mostCaptained) ?? null)
+    : null;
+  const mostCaptained = mostCapRt
+    ? {
+        player: mostCapRt.player,
+        rawPoints: mostCapRt.livePoints,
+        doubledPoints: mostCapRt.livePoints * 2,
+        isYourCaptain: viewerCaptainId === mostCapRt.player.id,
+      }
+    : null;
+
+  const mostBoughtRt = gwMeta?.mostTransferredIn
+    ? (livePlayers.get(gwMeta.mostTransferredIn) ?? null)
+    : null;
+  const mostTransferredIn = mostBoughtRt
+    ? { player: mostBoughtRt.player }
+    : null;
+
+  const canonicalChips: readonly FplChipCode[] = [
+    "freehit",
+    "bboost",
+    "3xc",
+    "wildcard",
+  ];
+  const countByChip = new Map<FplChipCode, number>();
+  for (const cp of gwMeta?.chipPlays ?? []) {
+    countByChip.set(cp.chip, cp.count);
   }
+  const chipsPlayed: OfficialOverallChipStat[] = canonicalChips
+    .map((chip) => {
+      const count = countByChip.get(chip) ?? 0;
+      const percent =
+        rankedManagers > 0
+          ? Math.round((count / rankedManagers) * 1000) / 10
+          : 0;
+      return { chip, count, percent };
+    })
+    .sort((a, b) => b.count - a.count);
+
+  const officialOverall: OfficialOverallGwSnapshot = {
+    rankedManagers,
+    averageScore,
+    transfersMade: gwMeta?.transfersMade ?? null,
+    topPlayer,
+    mostCaptained,
+    mostTransferredIn,
+    chipsPlayed,
+  };
 
   return {
     scope: "global_overall",
-    sampleSize,
+    sampleSize: rankedManagers,
     leagueAvgGwPoints,
-    topCaptains,
+    topCaptains: [],
+    chipCounts: {
+      wildcard: countByChip.get("wildcard") ?? 0,
+      freehit: countByChip.get("freehit") ?? 0,
+      bboost: countByChip.get("bboost") ?? 0,
+      tripleCaptain: countByChip.get("3xc") ?? 0,
+    },
+    officialOverall,
+    activeChipUsers: [],
+    gwAwards: {
+      gwKing,
+      biggestClimber: null,
+      benchPain: null,
+      bestCaptain: null,
+    },
+    leagueOwnership: [],
+    biggestLeagueThreat: null,
+    uniqueViewerDifferential: null,
+  };
+}
+
+function buildEmptyLargeLeagueInsights(): LiveMiniLeagueInsights {
+  return {
+    scope: "large_standings_only",
+    sampleSize: 0,
+    leagueAvgGwPoints: 0,
+    topCaptains: [],
     chipCounts: {
       wildcard: 0,
       freehit: 0,
       bboost: 0,
       tripleCaptain: 0,
     },
-    chipUsagePct: preEval.chipUsageOverall,
+    officialOverall: null,
     activeChipUsers: [],
     gwAwards: {
-      gwKing,
+      gwKing: null,
       biggestClimber: null,
       benchPain: null,
-      bestCaptain,
+      bestCaptain: null,
     },
-    leagueOwnership: leagueOwnershipAll.slice(0, 18),
-    biggestLeagueThreat,
-    uniqueViewerDifferential,
+    leagueOwnership: [],
+    biggestLeagueThreat: null,
+    uniqueViewerDifferential: null,
   };
 }
 
@@ -4810,11 +4765,9 @@ export async function loadLiveMiniLeagueStandings(params: {
       viewerOverallIdx > 0 ? allOverallItems[viewerOverallIdx - 1]! : null;
 
     const insights = buildInsightsFromSquads({
-      scope: "full",
       sampleRows: allOverallItems,
       viewerLeagueRow: viewerFullRow,
       livePlayers,
-      exactGlobalGwKing: null,
       viewerManagerId,
     });
 
@@ -4868,24 +4821,26 @@ export async function loadLiveMiniLeagueStandings(params: {
 
   // -------------------------------------------------------------------------
   // TIERS 2 & 3: LARGE LEAGUES (> 250 members)
-  // - Overall (314): Official global GW Top Scorer + Official global avg +
-  //   47-stratum weighted global cohort insights (never shifts on pagination).
-  // - Other Large Leagues: Page 1 Top-50 anchored insights (never shifts on
-  //   pagination) + Global GW #1 Membership Theorem when exact GW #1 is in league.
+  // - Overall (314): 100% exact official FPL GW stats from bootstrap-static
+  //   (official GW Top Scorer, official GW Avg, official chip_plays counts & %,
+  //   top player, most captained, transfers made — zero statistical sampling!).
+  // - Other Large Leagues (> 250): Exact standings table + pagination + pinned
+  //   viewer rank + real #1 gap + 1v1 Rival Duel, with zero partial insights.
   // -------------------------------------------------------------------------
-  const [requestedPageRes, globalKingBundle, cachedCohort] = await Promise.all([
+  const [requestedPageRes, globalKingBundle] = await Promise.all([
     page === 1
       ? Promise.resolve({ ok: true as const, standings: page1 })
       : readOrFetchClassicLeaguePage(leagueId, page, forceFresh),
-    loadGlobalGwKing({
-      gameweekId,
-      livePlayers,
-      bundleStamp: bundle.meta.updatedAt,
-      isFinishedGw,
-      leaderPoints: base.leaderPoints,
-      forceFresh,
-    }),
-    isOverallLeague ? readCachedGwCohortOnly(gameweekId) : Promise.resolve(null),
+    isOverallLeague
+      ? loadGlobalGwKing({
+          gameweekId,
+          livePlayers,
+          bundleStamp: bundle.meta.updatedAt,
+          isFinishedGw,
+          leaderPoints: base.leaderPoints,
+          forceFresh,
+        })
+      : Promise.resolve(null),
   ]);
 
   if (!requestedPageRes.ok) {
@@ -5054,89 +5009,45 @@ export async function loadLiveMiniLeagueStandings(params: {
   const viewerLeagueRow =
     standings.find((s) => s.isViewer) ?? pinnedViewerRow ?? null;
 
-  const globalGwKing = globalKingBundle.king;
-  const globalKingInThisLeague =
-    globalGwKing !== null &&
-    (isOverallLeague || globalGwKing.classicLeagueIds.includes(leagueId));
+  const globalGwKing = globalKingBundle?.king ?? null;
 
-  let insights: LiveMiniLeagueInsights;
-
-  if (isOverallLeague && cachedCohort) {
-    const preEval = getPreEvaluatedGlobalCohort(
-      cachedCohort,
-      livePlayers,
-      bundle.meta.updatedAt
-    );
-    insights = buildGlobalOverallInsights({
-      preEval,
-      sampleSize: cachedCohort.squads.length,
-      officialAverageScore:
-        globalKingBundle.gwMeta?.averageScore ?? gwRow?.averageScore ?? null,
-      globalGwKing,
-      viewerLeagueRow,
-      livePlayers,
-      viewerManagerId,
-      isFinishedGw,
-      nightlyBatchApplied: base.nightlyBatchApplied,
-    });
-  } else {
-    insights = buildInsightsFromSquads({
-      scope: "top_50",
-      sampleRows: top50Items,
-      viewerLeagueRow,
-      livePlayers,
-      exactGlobalGwKing: globalKingInThisLeague ? globalGwKing : null,
-      viewerManagerId,
-      avgOverride: isOverallLeague
-        ? (globalKingBundle.gwMeta?.averageScore ?? gwRow?.averageScore ?? null)
-        : null,
-    });
-    // If Overall was requested before cohort warmed and FPL hasn't published highest_scoring_entry yet,
-    // never misattribute a Page-1 manager as world GW Top Scorer.
-    if (isOverallLeague && !globalGwKing) {
-      insights.scope = "global_overall";
-      insights.gwAwards.gwKing = null;
-      insights.gwAwards.biggestClimber = null;
-      insights.gwAwards.benchPain = null;
-    }
-  }
+  const insights: LiveMiniLeagueInsights = isOverallLeague
+    ? buildOfficialOverallInsights({
+        gwMeta: globalKingBundle?.gwMeta ?? null,
+        totalPlayers: globalKingBundle?.totalPlayers ?? DEFAULT_TOTAL_MANAGERS,
+        fallbackAverageScore: gwRow?.averageScore ?? null,
+        globalGwKing,
+        viewerLeagueRow,
+        livePlayers,
+        viewerManagerId,
+      })
+    : buildEmptyLargeLeagueInsights();
 
   const inPageEntries = new Set(standings.map((s) => s.entry));
-  const top50ByEntry = new Map(top50Items.map((r) => [r.entry, r]));
   const highlightRivals: LiveMiniLeagueStandingItem[] = [];
-  const addedHighlights = new Set<number>();
-
-  const pushHighlight = (item: LiveMiniLeagueStandingItem | null | undefined) => {
-    if (!item || !item.squad) return;
-    if (inPageEntries.has(item.entry) || addedHighlights.has(item.entry)) return;
-    if (viewerManagerId !== null && item.entry === viewerManagerId) return;
-    addedHighlights.add(item.entry);
+  if (
+    isOverallLeague &&
+    globalGwKing &&
+    globalGwKing.standingItem.squad &&
+    !inPageEntries.has(globalGwKing.entry) &&
+    (viewerManagerId === null || globalGwKing.entry !== viewerManagerId)
+  ) {
     highlightRivals.push({
-      ...item,
+      ...globalGwKing.standingItem,
       pointsGapToViewer:
-        viewerLiveTotal !== null ? item.liveTotalPoints - viewerLiveTotal : 0,
+        viewerLiveTotal !== null
+          ? globalGwKing.standingItem.liveTotalPoints - viewerLiveTotal
+          : 0,
     });
-  };
-
-  if (globalKingInThisLeague && globalGwKing) {
-    pushHighlight(globalGwKing.standingItem);
-  }
-  if (insights.gwAwards.gwKing) {
-    pushHighlight(top50ByEntry.get(insights.gwAwards.gwKing.entry));
-  }
-  if (insights.gwAwards.biggestClimber) {
-    pushHighlight(top50ByEntry.get(insights.gwAwards.biggestClimber.entry));
-  }
-  if (insights.gwAwards.benchPain) {
-    pushHighlight(top50ByEntry.get(insights.gwAwards.benchPain.entry));
-  }
-  for (const u of insights.activeChipUsers.slice(0, 12)) {
-    pushHighlight(top50ByEntry.get(u.entry));
   }
 
   const totalMembers =
     viewerLeagueInfo?.rankCount ??
-    (isOverallLeague ? DEFAULT_TOTAL_MANAGERS : base.totalMembers);
+    (isOverallLeague
+      ? (globalKingBundle?.gwMeta?.rankedCount ??
+        globalKingBundle?.totalPlayers ??
+        DEFAULT_TOTAL_MANAGERS)
+      : base.totalMembers);
   const totalPages =
     totalMembers !== null ? Math.max(1, Math.ceil(totalMembers / 50)) : null;
 
