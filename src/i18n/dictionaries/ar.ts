@@ -3695,28 +3695,29 @@ export const ar: Dictionary = {
 
     squadRadarInSquadTag: "فريقك",
 
-    tightropeTitle: "على بُعد بطاقة من الإيقاف",
-    tightropeShowAll: "عرض الكل ({count})",
-    tightropeShowLess: "عرض أقل",
+    tightropeTitle: "على بُعد إنذار من الإيقاف",
+    tightropeShowAll: "عرض الكل",
+    tightropeShowLess: "أقل",
+    tightropeNextGwLabel: "القادمة",
     tightropeEmpty:
       "لا يوجد لاعبون على بُعد بطاقة صفراء واحدة من الإيقاف حاليًا.",
     tightropeEmptySquad:
       "لا يوجد أي لاعب في فريقك على بُعد بطاقة صفراء واحدة من الإيقاف حاليًا.",
 
     tabInjuries: "الإصابات",
-    tabYellowCards: "البطاقات",
-    tabByClub: "الأندية",
+    tabYellowCards: "البطاقات والإيقافات",
 
     filterAllActive: "الكل",
     filterInjured: "مصاب",
     filterDoubtful: "مشكوك",
-    filterSuspended: "موقوف",
 
     filterCardsAll: "الكل",
+    filterCardsSuspended: "موقوف",
     filterCardsOneAway: "باقي إنذار",
-    filterCardsReds: "حمراء",
 
     searchPlaceholder: "ابحث باسم اللاعب أو النادي...",
+    filterClubsAll: "الأندية",
+    filterClubsAllOption: "كل الأندية",
     resetFilters: "إعادة ضبط",
 
     statusInjured: "مصاب",
@@ -3754,17 +3755,8 @@ export const ar: Dictionary = {
     loadMore: "عرض المزيد (متبقي {remaining})",
     emptyInjuriesTitle: "لا يوجد لاعبون بهذه الفلاتر",
     emptyInjuriesBody: "جرّب مسح البحث أو اختيار نادٍ أو حالة أخرى.",
-    emptyCardsTitle: "لا يوجد لاعبون لديهم بطاقات بهذه الفلاتر",
+    emptyCardsTitle: "لا يوجد لاعبون بهذه الفلاتر",
     emptyCardsBody: "جرّب مسح البحث أو التبديل بين الفلاتر.",
-
-    clubCardInjured: "{count} مصاب",
-    clubCardDoubtful: "{count} مشكوك",
-    clubCardSuspended: "{count} موقوف",
-    clubCardOneAway: "{count} باقي إنذار",
-    clubCardAllClear: "الفريق مكتمل الصفوف",
-    clubCardNoIssues: "لا توجد إصابات أو إيقافات أو تهديدات في هذا النادي.",
-    clubSectionAbsences: "الإصابات والشكوك والإيقافات",
-    clubSectionTightrope: "مراقبة البطاقات الصفراء",
 
     replacementTitle: "أفضل بدائل جاهزة مكان {name}",
     replacementSubtitle: "{pos} · ضمن ميزانية {budget} (لاعبون جاهزون فقط)",

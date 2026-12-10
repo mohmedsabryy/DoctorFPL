@@ -12,10 +12,11 @@ import {
 import dynamic from "next/dynamic";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import {
+  Check,
+  ChevronDown,
   Info,
   RefreshCw,
   Search,
-  Settings2,
   ShieldCheck,
 } from "lucide-react";
 import { Container } from "@/components/container";
@@ -23,7 +24,6 @@ import { useActiveLocale } from "@/components/locale-provider";
 import { PlayerImage } from "@/components/player-image";
 import { FixtureStrip } from "@/components/players/fixture-strip";
 import { PositionBadge } from "@/components/players/position-badge";
-import { ClubFilterPopover } from "@/components/price-changes/price-filter-popovers";
 import { TeamBadge } from "@/components/team-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,7 +39,6 @@ import { normalizeSearchToken } from "@/lib/player-names";
 import type { PlayerBoardItem, PlayerHistoryItem } from "@/lib/player-types";
 import { formatTenthsPrice } from "@/lib/price-changes-engine";
 import { cn } from "@/lib/utils";
-import { ClubAvailabilityGrid } from "./club-availability-grid";
 import {
   formatNewsAgeLabel,
   parseInjuryDetails,
@@ -69,13 +68,134 @@ const PlayerCompareDialog = dynamic(
   { ssr: false }
 );
 
-type MainTab = "injuries" | "cards" | "clubs";
-type InjurySubFilter = "all" | "injured" | "doubtful" | "suspended";
-type CardsSubFilter = "all" | "one_away" | "reds";
+type MainTab = "injuries" | "cards";
+type InjurySubFilter = "all" | "injured" | "doubtful";
+type CardsSubFilter = "all" | "suspended" | "one_away";
 
 const GUEST_MANAGER_STORAGE_KEY = "dfpl:injuries-manager-id:v1";
 const FALLBACK_PRICE_MANAGER_KEY = "dfpl:price-manager-id:v1";
 const PAGE_BATCH = 40;
+
+type ClubOption = {
+  id: number;
+  code: number;
+  shortName: string;
+};
+
+/**
+ * Roomy, height-matched Club Filter Popover (`h-9.5 px-3`) so the trigger sits
+ * flush beside the search bar with generous horizontal padding and zero clipping.
+ */
+function InjuriesClubFilterPopover({
+  locale,
+  teams,
+  value,
+  onChange,
+}: {
+  locale: Locale;
+  teams: ReadonlyArray<ClubOption>;
+  value: number;
+  onChange: (teamId: number) => void;
+}) {
+  const copy = getDictionary(locale).injuries;
+  const [open, setOpen] = useState(false);
+  const selected = teams.find((t) => t.id === value) ?? null;
+
+  return (
+    <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
+      <PopoverPrimitive.Trigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "inline-flex h-9.5 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-navy/30 focus-visible:outline-none",
+            selected
+              ? "border-navy bg-navy text-white shadow-2xs"
+              : "border-slate-200 bg-white text-navy hover:border-navy/30 hover:bg-slate-50"
+          )}
+        >
+          {selected ? (
+            <>
+              <TeamBadge
+                code={selected.code}
+                shortName={selected.shortName}
+                className="size-3.5 shrink-0"
+              />
+              <span dir="ltr">{selected.shortName}</span>
+            </>
+          ) : (
+            <span>{copy.filterClubsAll}</span>
+          )}
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              "size-3.5 shrink-0 opacity-75 transition-transform duration-150",
+              open && "rotate-180"
+            )}
+          />
+        </button>
+      </PopoverPrimitive.Trigger>
+
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          align="end"
+          sideOffset={6}
+          collisionPadding={12}
+          className="z-50 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl outline-none"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onChange(0);
+              setOpen(false);
+            }}
+            className={cn(
+              "mb-1.5 flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-xs font-extrabold transition-colors",
+              value === 0
+                ? "bg-navy text-white"
+                : "bg-slate-50 text-navy hover:bg-slate-100"
+            )}
+          >
+            <span>{copy.filterClubsAllOption}</span>
+            {value === 0 ? (
+              <Check aria-hidden="true" className="size-3.5 text-pitch" />
+            ) : null}
+          </button>
+
+          <div className="grid max-h-64 grid-cols-2 gap-1 overflow-y-auto">
+            {teams.map((t) => {
+              const active = t.id === value;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    onChange(t.id);
+                    setOpen(false);
+                  }}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-start text-xs font-bold transition-colors",
+                    active
+                      ? "bg-navy text-white"
+                      : "text-navy hover:bg-slate-100"
+                  )}
+                >
+                  <TeamBadge
+                    code={t.code}
+                    shortName={t.shortName}
+                    className="size-4 shrink-0"
+                  />
+                  <span dir="ltr" className="truncate">
+                    {t.shortName}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  );
+}
 
 export function InjuriesHub({
   locale: propLocale,
@@ -95,7 +215,7 @@ export function InjuriesHub({
   const [board, setBoard] = useState<InjuriesBoardData>(initialBoard);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Linked or entered FPL squad (used as 1-tap toggle across the whole page)
+  // Linked or entered FPL squad (1-tap toggle across the whole page)
   const [squad, setSquad] = useState<ManagerSquadInjuryLink | null>(
     initialSquad
   );
@@ -104,7 +224,7 @@ export function InjuriesHub({
   const [teamModalOpen, setTeamModalOpen] = useState(false);
   const [onlyMyTeam, setOnlyMyTeam] = useState(false);
 
-  // Minimalist navigation & filter state
+  // Clean 2-tab navigation & 2-control filters
   const [activeTab, setActiveTab] = useState<MainTab>("injuries");
   const [injuryFilter, setInjuryFilter] = useState<InjurySubFilter>("all");
   const [cardsFilter, setCardsFilter] = useState<CardsSubFilter>("all");
@@ -347,7 +467,6 @@ export function InjuriesHub({
     [catalogPlayers, compareSlotB]
   );
 
-  // Pre-indexed bilingual search haystack
   const searchIndex = useMemo(() => {
     const map = new Map<number, string>();
     for (const p of board.players) {
@@ -361,7 +480,7 @@ export function InjuriesHub({
     return map;
   }, [board.players]);
 
-  const clubFilterOptions = useMemo(
+  const clubFilterOptions = useMemo<ClubOption[]>(
     () =>
       [...board.teams]
         .sort((a, b) => a.shortName.localeCompare(b.shortName))
@@ -369,13 +488,13 @@ export function InjuriesHub({
           id: t.id,
           code: t.code,
           shortName: t.shortName,
-          name: t.name,
-          nameAr: t.nameAr,
         })),
     [board.teams]
   );
 
-  // Active players strictly excluding departed/unavailable players
+  // Strictly excludes departed/unavailable players.
+  // Tab 1 (`Injuries`): Injured & Doubtful only.
+  // Tab 2 (`Cards & Bans`): All booked + Suspended players.
   const filteredPlayers = useMemo(() => {
     const q = normalizeSearchToken(deferredSearch);
 
@@ -391,27 +510,21 @@ export function InjuriesHub({
 
       if (activeTab === "injuries") {
         if (injuryFilter === "all") {
-          return (
-            p.category === "injured" ||
-            p.category === "doubtful" ||
-            p.category === "suspended"
-          );
+          return p.category === "injured" || p.category === "doubtful";
         }
         if (injuryFilter === "injured") return p.category === "injured";
         if (injuryFilter === "doubtful") return p.category === "doubtful";
-        if (injuryFilter === "suspended") return p.category === "suspended";
         return false;
       }
 
-      if (activeTab === "cards") {
-        if (cardsFilter === "all") {
-          return p.yellowCards > 0 || p.redCards > 0 || p.status === "s";
-        }
-        if (cardsFilter === "one_away") return p.riskTier === "one_away";
-        if (cardsFilter === "reds") return p.redCards > 0;
-        return false;
+      // Tab 2: Cards & Bans
+      if (cardsFilter === "all") {
+        return (
+          p.category === "suspended" || p.yellowCards > 0 || p.redCards > 0
+        );
       }
-
+      if (cardsFilter === "suspended") return p.category === "suspended";
+      if (cardsFilter === "one_away") return p.riskTier === "one_away";
       return false;
     });
 
@@ -435,7 +548,6 @@ export function InjuriesHub({
         return b.selectedByPercent - a.selectedByPercent;
       }
 
-      // Injuries: highest ownership first, owned squad highlighted naturally
       if (b.selectedByPercent !== a.selectedByPercent) {
         return b.selectedByPercent - a.selectedByPercent;
       }
@@ -454,20 +566,6 @@ export function InjuriesHub({
     injuryFilter,
     cardsFilter,
   ]);
-
-  const filteredTeams = useMemo(() => {
-    const q = normalizeSearchToken(deferredSearch);
-    return board.teams.filter((t) => {
-      if (teamId !== 0 && t.id !== teamId) return false;
-      if (q.length > 0) {
-        const hay = normalizeSearchToken(
-          `${t.shortName} ${t.name} ${t.nameAr ?? ""}`
-        );
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [board.teams, teamId, deferredSearch]);
 
   const visiblePlayers = filteredPlayers.slice(0, visibleCount);
   const remainingCount = Math.max(0, filteredPlayers.length - visibleCount);
@@ -510,89 +608,109 @@ export function InjuriesHub({
     { id: "all", label: copy.filterAllActive },
     { id: "injured", label: copy.filterInjured },
     { id: "doubtful", label: copy.filterDoubtful },
-    { id: "suspended", label: copy.filterSuspended },
   ];
 
   const cardsSubTabs: ReadonlyArray<{ id: CardsSubFilter; label: string }> = [
     { id: "all", label: copy.filterCardsAll },
+    { id: "suspended", label: copy.filterCardsSuspended },
     { id: "one_away", label: copy.filterCardsOneAway },
-    { id: "reds", label: copy.filterCardsReds },
   ];
 
   return (
     <div className="min-h-screen bg-canvas pb-14">
       {/* ================================================================
-          ZONE 1: SINGLE-ROW COMPACT HERO HEADER (Zero Extra Stacked Bars)
+          ZONE 1: CLEAN UNCLIPPED HERO HEADER
+          - Mobile (< sm): Balanced 2-row header (Row 1: full Title + (i) | Refresh;
+            Row 2: My Team toggle + Change ID) — zero title truncation!
+          - Desktop (sm+): Spacious single-row broadcast header.
          ================================================================ */}
       <section className="bg-hero-arena text-white">
         <Container className="py-3.5 md:py-4.5">
-          <div className="flex items-center justify-between gap-2">
-            {/* Title + Compact (i) Rules Popover */}
-            <div className="flex min-w-0 items-center gap-1.5">
-              <h1 className="truncate font-sans text-base font-extrabold tracking-tight text-white sm:text-xl">
-                {copy.title}
-              </h1>
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            {/* Row 1 (Mobile) / Start (Desktop): Full Unclipped Title + (i) Rules + Mobile Refresh */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h1 className="font-sans text-lg font-extrabold tracking-tight text-white sm:text-xl">
+                  {copy.title}
+                </h1>
 
-              <PopoverPrimitive.Root>
-                <PopoverPrimitive.Trigger asChild>
-                  <button
-                    type="button"
-                    aria-label={copy.rulesAria}
-                    className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
-                  >
-                    <Info aria-hidden="true" className="size-3.5" />
-                  </button>
-                </PopoverPrimitive.Trigger>
-                <PopoverPrimitive.Portal>
-                  <PopoverPrimitive.Content
-                    align="start"
-                    sideOffset={8}
-                    collisionPadding={14}
-                    className="z-50 w-76 rounded-2xl border border-slate-200 bg-white p-3.5 text-navy shadow-2xl outline-none sm:w-80 sm:p-4"
-                  >
-                    <div className="flex items-center gap-2">
-                      <DualRefereeCardsIcon className="size-5" />
-                      <h3 className="font-sans text-xs font-extrabold text-navy sm:text-sm">
-                        {copy.rulesTitle}
-                      </h3>
-                    </div>
-                    <p className="mt-1.5 text-chip-gw leading-relaxed text-slate-600 sm:text-xs">
-                      {copy.rulesIntro}
-                    </p>
-                    <ul className="mt-2.5 space-y-1.5 text-chip-gw sm:text-xs">
-                      <li className="rounded-xl border border-gold/40 bg-gold-soft/45 px-2.5 py-2">
-                        <p className="font-extrabold text-navy">
-                          {copy.rule5Title}
-                        </p>
-                        <p className="mt-0.5 text-slate-700">{copy.rule5Desc}</p>
-                      </li>
-                      <li className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
-                        <p className="font-extrabold text-navy">
-                          {copy.rule10Title}
-                        </p>
-                        <p className="mt-0.5 text-slate-600">
-                          {copy.rule10Desc}
-                        </p>
-                      </li>
-                      <li className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
-                        <p className="font-extrabold text-navy">
-                          {copy.rule15Title}
-                        </p>
-                        <p className="mt-0.5 text-slate-600">
-                          {copy.rule15Desc}
-                        </p>
-                      </li>
-                    </ul>
-                    <p className="mt-2 text-chip-gw leading-relaxed text-slate-500">
-                      {copy.rulesNote}
-                    </p>
-                  </PopoverPrimitive.Content>
-                </PopoverPrimitive.Portal>
-              </PopoverPrimitive.Root>
+                <PopoverPrimitive.Root>
+                  <PopoverPrimitive.Trigger asChild>
+                    <button
+                      type="button"
+                      aria-label={copy.rulesAria}
+                      className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
+                    >
+                      <Info aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </PopoverPrimitive.Trigger>
+                  <PopoverPrimitive.Portal>
+                    <PopoverPrimitive.Content
+                      align="start"
+                      sideOffset={8}
+                      collisionPadding={14}
+                      className="z-50 w-76 rounded-2xl border border-slate-200 bg-white p-3.5 text-navy shadow-2xl outline-none sm:w-80 sm:p-4"
+                    >
+                      <div className="flex items-center gap-2">
+                        <DualRefereeCardsIcon className="size-5" />
+                        <h3 className="font-sans text-xs font-extrabold text-navy sm:text-sm">
+                          {copy.rulesTitle}
+                        </h3>
+                      </div>
+                      <p className="mt-1.5 text-chip-gw leading-relaxed text-slate-600 sm:text-xs">
+                        {copy.rulesIntro}
+                      </p>
+                      <ul className="mt-2.5 space-y-1.5 text-chip-gw sm:text-xs">
+                        <li className="rounded-xl border border-gold/40 bg-gold-soft/45 px-2.5 py-2">
+                          <p className="font-extrabold text-navy">
+                            {copy.rule5Title}
+                          </p>
+                          <p className="mt-0.5 text-slate-700">
+                            {copy.rule5Desc}
+                          </p>
+                        </li>
+                        <li className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
+                          <p className="font-extrabold text-navy">
+                            {copy.rule10Title}
+                          </p>
+                          <p className="mt-0.5 text-slate-600">
+                            {copy.rule10Desc}
+                          </p>
+                        </li>
+                        <li className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
+                          <p className="font-extrabold text-navy">
+                            {copy.rule15Title}
+                          </p>
+                          <p className="mt-0.5 text-slate-600">
+                            {copy.rule15Desc}
+                          </p>
+                        </li>
+                      </ul>
+                      <p className="mt-2 text-chip-gw leading-relaxed text-slate-500">
+                        {copy.rulesNote}
+                      </p>
+                    </PopoverPrimitive.Content>
+                  </PopoverPrimitive.Portal>
+                </PopoverPrimitive.Root>
+              </div>
+
+              {/* Mobile-only Refresh icon aligned neatly on Row 1 */}
+              <button
+                type="button"
+                onClick={() => void handleRefresh()}
+                disabled={refreshing}
+                aria-label={copy.refreshBtn}
+                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-xl border border-white/18 bg-white/10 text-white transition-colors hover:bg-white/18 active:scale-95 disabled:opacity-60 sm:hidden"
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={cn("size-3.5", refreshing && "animate-spin")}
+                />
+              </button>
             </div>
 
-            {/* Right Controls: 1-Tap My Team Toggle + Change ID + Refresh */}
-            <div className="flex shrink-0 items-center gap-1.5">
+            {/* Row 2 (Mobile) / End (Desktop): My Team Toggle + Change ID + Desktop Refresh */}
+            <div className="flex items-center gap-2">
               {squad ? (
                 <>
                   <button
@@ -602,7 +720,7 @@ export function InjuriesHub({
                       setVisibleCount(PAGE_BATCH);
                     }}
                     className={cn(
-                      "inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-xs font-extrabold whitespace-nowrap transition-all active:scale-95",
+                      "inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold whitespace-nowrap transition-all active:scale-95",
                       onlyMyTeam
                         ? "border-pitch bg-pitch text-navy-deep shadow-xs"
                         : "border-pitch/50 bg-pitch/15 text-pitch hover:bg-pitch/25"
@@ -619,18 +737,16 @@ export function InjuriesHub({
                   <button
                     type="button"
                     onClick={() => setTeamModalOpen(true)}
-                    aria-label={copy.myTeamChangeAria}
-                    title={copy.myTeamChangeBtn}
-                    className="inline-flex size-8.5 cursor-pointer items-center justify-center rounded-xl border border-white/18 bg-white/10 text-white/85 transition-colors hover:bg-white/18 hover:text-white active:scale-95"
+                    className="inline-flex h-8.5 cursor-pointer items-center rounded-xl border border-white/15 bg-white/8 px-2.5 text-chip-gw font-bold whitespace-nowrap text-white/85 transition-colors hover:bg-white/16 hover:text-white active:scale-95"
                   >
-                    <Settings2 aria-hidden="true" className="size-3.5" />
+                    {copy.myTeamChangeBtn}
                   </button>
                 </>
               ) : (
                 <button
                   type="button"
                   onClick={() => setTeamModalOpen(true)}
-                  className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2.5 text-xs font-extrabold whitespace-nowrap text-white transition-all hover:bg-white/18 active:scale-95"
+                  className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-extrabold whitespace-nowrap text-white transition-all hover:bg-white/18 active:scale-95"
                 >
                   <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
                   <span>{copy.myTeamBtn}</span>
@@ -642,12 +758,15 @@ export function InjuriesHub({
                 onClick={() => void handleRefresh()}
                 disabled={refreshing}
                 aria-label={copy.refreshBtn}
-                className="inline-flex size-8.5 cursor-pointer items-center justify-center rounded-xl border border-white/18 bg-white/10 text-white transition-colors hover:bg-white/18 active:scale-95 disabled:opacity-60"
+                className="hidden h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-white/18 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/18 active:scale-95 disabled:opacity-60 sm:inline-flex"
               >
                 <RefreshCw
                   aria-hidden="true"
                   className={cn("size-3.5", refreshing && "animate-spin")}
                 />
+                <span>
+                  {refreshing ? copy.refreshingBtn : copy.refreshBtn}
+                </span>
               </button>
             </div>
           </div>
@@ -673,7 +792,7 @@ export function InjuriesHub({
         ) : null}
 
         {/* ================================================================
-            ZONE 2: COMPACT 1-YELLOW-AWAY SPOTLIGHT CARDS
+            ZONE 2: SNUG COMPACT 1-CARD-AWAY SPOTLIGHT CARDS
            ================================================================ */}
         <TightropeSpotlight
           locale={locale}
@@ -687,22 +806,21 @@ export function InjuriesHub({
         />
 
         {/* ================================================================
-            ZONE 3: ZERO-OVERFLOW 3-TAB WORKSPACE (2 FILTERS ONLY)
+            ZONE 3: ULTRA-CLEAN 2-TAB WORKSPACE (Injuries | Cards & Bans)
            ================================================================ */}
         <section className="space-y-3">
           <div className="space-y-2.5 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xs">
-            {/* Row 1: Single-Word 3-Way Broadcast Tabs (Impossible to Overflow) */}
+            {/* Row 1: 2 Equal Symmetric Tabs (50% / 50%) + Search & Roomy Club Filter */}
             <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
               <div
                 role="tablist"
                 aria-label={copy.title}
-                className="live-tab-dock grid grid-cols-3 gap-1 rounded-xl p-1 lg:w-80 lg:shrink-0"
+                className="live-tab-dock grid grid-cols-2 gap-1 rounded-xl p-1 lg:w-72 lg:shrink-0"
               >
                 {(
                   [
                     { id: "injuries", label: copy.tabInjuries },
                     { id: "cards", label: copy.tabYellowCards },
-                    { id: "clubs", label: copy.tabByClub },
                   ] as const
                 ).map((t) => {
                   const active = activeTab === t.id;
@@ -722,7 +840,6 @@ export function InjuriesHub({
                 })}
               </div>
 
-              {/* Row 2: Search + Club Filter ONLY (Zero Truncation) */}
               <div className="flex items-center gap-2 lg:flex-1 lg:justify-end">
                 <div className="relative min-w-0 flex-1 lg:max-w-xs">
                   <Search
@@ -738,27 +855,25 @@ export function InjuriesHub({
                       setVisibleCount(PAGE_BATCH);
                     }}
                     placeholder={copy.searchPlaceholder}
-                    className="h-8.5 rounded-xl border-slate-200 bg-slate-50/70 ps-9 text-xs font-medium text-navy focus-visible:bg-white sm:h-9"
+                    className="h-9.5 rounded-xl border-slate-200 bg-slate-50/70 ps-9 text-xs font-medium text-navy focus-visible:bg-white"
                   />
                 </div>
 
-                <div className="shrink-0">
-                  <ClubFilterPopover
-                    locale={locale}
-                    teams={clubFilterOptions}
-                    value={teamId}
-                    onChange={(id) => {
-                      setTeamId(id);
-                      setVisibleCount(PAGE_BATCH);
-                    }}
-                  />
-                </div>
+                <InjuriesClubFilterPopover
+                  locale={locale}
+                  teams={clubFilterOptions}
+                  value={teamId}
+                  onChange={(id) => {
+                    setTeamId(id);
+                    setVisibleCount(PAGE_BATCH);
+                  }}
+                />
               </div>
             </div>
 
-            {/* Row 3: Fixed Single-Row Sub-Filter Pills (Zero Horizontal Scroll) */}
+            {/* Row 2: Fixed Single-Row 3-Way Sub-Filters (Zero Horizontal Scroll) */}
             {activeTab === "injuries" ? (
-              <div className="grid grid-cols-4 gap-1.5 border-t border-slate-100 pt-2.5 sm:flex sm:items-center sm:gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5 border-t border-slate-100 pt-2.5 sm:flex sm:items-center sm:gap-1.5">
                 {injurySubTabs.map((sub) => {
                   const active = injuryFilter === sub.id;
                   return (
@@ -770,7 +885,7 @@ export function InjuriesHub({
                         setVisibleCount(PAGE_BATCH);
                       }}
                       className={cn(
-                        "flex h-8 cursor-pointer items-center justify-center rounded-full border px-2 text-chip-gw font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:text-xs",
+                        "flex h-8 cursor-pointer items-center justify-center rounded-full border px-3 text-xs font-bold whitespace-nowrap transition-colors sm:px-4",
                         active
                           ? "border-navy bg-navy text-white shadow-2xs"
                           : "border-slate-200 bg-slate-50/80 text-slate-700 hover:border-navy/30 hover:bg-white hover:text-navy"
@@ -781,7 +896,7 @@ export function InjuriesHub({
                   );
                 })}
               </div>
-            ) : activeTab === "cards" ? (
+            ) : (
               <div className="grid grid-cols-3 gap-1.5 border-t border-slate-100 pt-2.5 sm:flex sm:items-center sm:gap-1.5">
                 {cardsSubTabs.map((sub) => {
                   const active = cardsFilter === sub.id;
@@ -794,7 +909,7 @@ export function InjuriesHub({
                         setVisibleCount(PAGE_BATCH);
                       }}
                       className={cn(
-                        "flex h-8 cursor-pointer items-center justify-center rounded-full border px-2 text-chip-gw font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:text-xs",
+                        "flex h-8 cursor-pointer items-center justify-center rounded-full border px-3 text-xs font-bold whitespace-nowrap transition-colors sm:px-4",
                         active
                           ? "border-navy bg-navy text-white shadow-2xs"
                           : "border-slate-200 bg-slate-50/80 text-slate-700 hover:border-navy/30 hover:bg-white hover:text-navy"
@@ -805,22 +920,13 @@ export function InjuriesHub({
                   );
                 })}
               </div>
-            ) : null}
+            )}
           </div>
 
           {/* ==============================================================
               DATA BODY BY ACTIVE TAB (ZERO DUPLICATE DOM, ZERO OVERFLOW)
              ============================================================== */}
-          {activeTab === "clubs" ? (
-            <ClubAvailabilityGrid
-              locale={locale}
-              teams={filteredTeams}
-              players={board.players}
-              ownedIds={ownedIdSet}
-              onlyMyTeam={onlyMyTeam}
-              onSelectPlayer={(p) => void handleOpenDossier(p)}
-            />
-          ) : filteredPlayers.length === 0 ? (
+          {filteredPlayers.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center shadow-2xs">
               <p className="text-sm font-extrabold text-navy">
                 {activeTab === "injuries"
@@ -948,14 +1054,11 @@ export function InjuriesHub({
                           <td className="px-3 py-2.5">
                             <span
                               className={cn(
-                                "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-chip-gw font-extrabold whitespace-nowrap",
+                                "inline-flex items-center rounded-full px-2.5 py-0.5 text-chip-gw font-extrabold whitespace-nowrap",
                                 statusChip.className
                               )}
                             >
-                              {player.category === "suspended" ? (
-                                <RedCardIcon className="size-3" />
-                              ) : null}
-                              <span>{statusChip.label}</span>
+                              {statusChip.label}
                             </span>
                           </td>
 
@@ -964,7 +1067,7 @@ export function InjuriesHub({
                               {parsed?.reasonText ?? copy.noOfficialDetails}
                             </p>
                             {ageLabel ? (
-                              <p className="mt-0.5 text-chip-gw font-medium text-slate-500">
+                              <p className="mt-0.5 text-chip-gw font-medium text-slate-400">
                                 {ageLabel}
                               </p>
                             ) : null}
@@ -980,7 +1083,7 @@ export function InjuriesHub({
                                 </span>
                               ) : null}
                               {parsed?.returnText ? (
-                                <span className="text-xs font-semibold text-slate-700">
+                                <span className="text-xs font-semibold text-slate-600">
                                   {parsed.returnText}
                                 </span>
                               ) : !player.expectedReturnGw ? (
@@ -1011,7 +1114,7 @@ export function InjuriesHub({
                 </table>
               </div>
             ) : (
-              /* Mobile Clean 2-Line Clickable Injury Cards (Zero Replace Button) */
+              /* Mobile Clean 2-Line Clickable Injury Cards */
               <div className="space-y-2">
                 {visiblePlayers.map((player) => {
                   const statusChip = resolveStatusChip(player, copy);
@@ -1087,14 +1190,11 @@ export function InjuriesHub({
 
                         <span
                           className={cn(
-                            "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-chip-gw font-extrabold whitespace-nowrap",
+                            "inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-chip-gw font-extrabold whitespace-nowrap",
                             statusChip.className
                           )}
                         >
-                          {player.category === "suspended" ? (
-                            <RedCardIcon className="size-3" />
-                          ) : null}
-                          <span>{statusChip.label}</span>
+                          {statusChip.label}
                         </span>
                       </div>
 
@@ -1111,9 +1211,11 @@ export function InjuriesHub({
                             </span>
                           ) : null}
                           {parsed?.returnText ? (
-                            <span>{parsed.returnText}</span>
+                            <span className="text-slate-600">
+                              {parsed.returnText}
+                            </span>
                           ) : !player.expectedReturnGw && ageLabel ? (
-                            <span>{ageLabel}</span>
+                            <span className="text-slate-400">{ageLabel}</span>
                           ) : null}
                         </div>
                       </div>
@@ -1123,7 +1225,7 @@ export function InjuriesHub({
               </div>
             )
           ) : isDesktop ? (
-            /* Desktop Clean 5-Column Cards Table (Zero Reset In / Zero YC/90 Noise) */
+            /* Desktop Clean 5-Column Cards & Bans Table */
             <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
               <table className="w-full table-fixed border-collapse text-start">
                 <thead>
@@ -1131,16 +1233,16 @@ export function InjuriesHub({
                     <th className="w-[34%] px-4 py-3 text-start">
                       {copy.colPlayer}
                     </th>
-                    <th className="w-[26%] px-3 py-3 text-start">
+                    <th className="w-[24%] px-3 py-3 text-start">
                       {copy.colYellowProgress}
                     </th>
-                    <th className="w-[10%] px-2 py-3 text-center">
+                    <th className="w-[9%] px-2 py-3 text-center">
                       {copy.colRedCards}
                     </th>
-                    <th className="w-[16%] px-3 py-3 text-center">
+                    <th className="w-[21%] px-3 py-3 text-center">
                       {copy.colDisciplineStatus}
                     </th>
-                    <th className="w-[14%] px-3 py-3 text-center">
+                    <th className="w-[12%] px-3 py-3 text-center">
                       {copy.colNextFixture}
                     </th>
                   </tr>
@@ -1148,6 +1250,10 @@ export function InjuriesHub({
                 <tbody className="divide-y divide-slate-100">
                   {visiblePlayers.map((player) => {
                     const risk = resolveRiskPill(player, copy);
+                    const parsed =
+                      player.category === "suspended"
+                        ? parseInjuryDetails(player, locale, dictionary)
+                        : null;
                     const isOwned = ownedIdSet.has(player.id);
                     const nextFx = player.next3Fixtures[0] ?? null;
 
@@ -1236,18 +1342,32 @@ export function InjuriesHub({
                         </td>
 
                         <td className="px-3 py-2.5 text-center">
-                          {risk ? (
-                            <span
-                              className={cn(
-                                "inline-flex items-center rounded-full px-2.5 py-0.5 text-chip-gw font-extrabold whitespace-nowrap",
-                                risk.className
-                              )}
-                            >
-                              {risk.label}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-slate-300">–</span>
-                          )}
+                          <div className="flex flex-col items-center gap-1">
+                            {risk ? (
+                              <span
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-chip-gw font-extrabold whitespace-nowrap",
+                                  risk.className
+                                )}
+                              >
+                                {player.category === "suspended" ? (
+                                  <RedCardIcon className="size-3" />
+                                ) : null}
+                                <span>{risk.label}</span>
+                              </span>
+                            ) : (
+                              <span className="text-xs text-slate-300">–</span>
+                            )}
+                            {player.category === "suspended" &&
+                            (player.expectedReturnGw || parsed?.reasonText) ? (
+                              <span className="text-chip-gw font-semibold text-slate-500">
+                                {parsed?.reasonText}
+                                {player.expectedReturnGw
+                                  ? ` · ${format(copy.returnGwPill, { gw: player.expectedReturnGw })}`
+                                  : ""}
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
 
                         <td className="px-3 py-2.5 text-center">
@@ -1270,7 +1390,7 @@ export function InjuriesHub({
               </table>
             </div>
           ) : (
-            /* Mobile Razor-Sharp 3-Column Cards Table (Zero Truncation, Zero Reset In) */
+            /* Mobile Razor-Sharp 3-Column Cards & Bans Table (Zero Truncation) */
             <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
               <table className="w-full table-fixed border-collapse text-start">
                 <thead>
@@ -1361,18 +1481,28 @@ export function InjuriesHub({
                         </td>
 
                         <td className="px-2 py-2.5 text-end">
-                          {risk ? (
-                            <span
-                              className={cn(
-                                "inline-flex items-center rounded-full px-2 py-0.5 text-chip-gw font-extrabold whitespace-nowrap",
-                                risk.className
-                              )}
-                            >
-                              {risk.label}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-slate-300">–</span>
-                          )}
+                          <div className="flex flex-col items-end gap-0.5">
+                            {risk ? (
+                              <span
+                                className={cn(
+                                  "inline-flex items-center rounded-full px-2 py-0.5 text-chip-gw font-extrabold whitespace-nowrap",
+                                  risk.className
+                                )}
+                              >
+                                {risk.label}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-slate-300">–</span>
+                            )}
+                            {player.category === "suspended" &&
+                            player.expectedReturnGw ? (
+                              <span className="text-chip-gw font-bold text-slate-500 tabular-nums">
+                                {format(copy.returnGwPill, {
+                                  gw: player.expectedReturnGw,
+                                })}
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1383,7 +1513,7 @@ export function InjuriesHub({
           )}
 
           {/* Progressive Load More Button */}
-          {activeTab !== "clubs" && remainingCount > 0 ? (
+          {remainingCount > 0 ? (
             <div className="flex justify-center pt-1">
               <Button
                 type="button"

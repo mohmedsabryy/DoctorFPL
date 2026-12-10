@@ -3723,28 +3723,29 @@ export const en = {
 
     squadRadarInSquadTag: "Yours",
 
-    tightropeTitle: "1 Yellow Card Away From Ban",
-    tightropeShowAll: "Show all ({count})",
+    tightropeTitle: "1 Card Away From Ban",
+    tightropeShowAll: "Show all",
     tightropeShowLess: "Show less",
+    tightropeNextGwLabel: "Next GW",
     tightropeEmpty:
       "No Premier League players are currently 1 yellow card away from a suspension.",
     tightropeEmptySquad:
       "None of your squad players are currently 1 yellow card away from a ban.",
 
     tabInjuries: "Injuries",
-    tabYellowCards: "Cards",
-    tabByClub: "Clubs",
+    tabYellowCards: "Cards & Bans",
 
     filterAllActive: "All",
     filterInjured: "Injured",
     filterDoubtful: "Doubtful",
-    filterSuspended: "Suspended",
 
     filterCardsAll: "All",
+    filterCardsSuspended: "Suspended",
     filterCardsOneAway: "1 Away",
-    filterCardsReds: "Red Cards",
 
     searchPlaceholder: "Search player or club...",
+    filterClubsAll: "Clubs",
+    filterClubsAllOption: "All Clubs",
     resetFilters: "Reset",
 
     statusInjured: "Injured",
@@ -3782,17 +3783,8 @@ export const en = {
     loadMore: "Show more ({remaining} remaining)",
     emptyInjuriesTitle: "No players match your filter",
     emptyInjuriesBody: "Try clearing the search or choosing another club or status.",
-    emptyCardsTitle: "No booked players match your filter",
+    emptyCardsTitle: "No players match your filter",
     emptyCardsBody: "Try clearing the search or switching filters.",
-
-    clubCardInjured: "{count} Injured",
-    clubCardDoubtful: "{count} Doubt",
-    clubCardSuspended: "{count} Banned",
-    clubCardOneAway: "{count} on 1 Away",
-    clubCardAllClear: "All fit & clear",
-    clubCardNoIssues: "No injuries, bans, or yellow-card threats at this club.",
-    clubSectionAbsences: "Injuries, Doubts & Suspensions",
-    clubSectionTightrope: "Yellow Card Watch",
 
     replacementTitle: "Best Fit Replacements for {name}",
     replacementSubtitle: "{pos} · Budget up to {budget} (fit & available only)",

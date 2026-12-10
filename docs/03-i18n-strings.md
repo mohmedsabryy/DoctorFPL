@@ -3249,22 +3249,23 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `injuries.myTeamChangeAria` | Change FPL Manager ID | تغيير رقم الفريق |
 | `injuries.myTeamChangeBtn` | Change ID | تغيير الرقم |
 | `injuries.squadRadarInSquadTag` | Yours | فريقك |
-| `injuries.tightropeTitle` | 1 Yellow Card Away From Ban | على بُعد بطاقة من الإيقاف |
-| `injuries.tightropeShowAll` | Show all ({count}) | عرض الكل ({count}) |
-| `injuries.tightropeShowLess` | Show less | عرض أقل |
+| `injuries.tightropeTitle` | 1 Card Away From Ban | على بُعد إنذار من الإيقاف |
+| `injuries.tightropeShowAll` | Show all | عرض الكل |
+| `injuries.tightropeShowLess` | Show less | أقل |
+| `injuries.tightropeNextGwLabel` | Next GW | القادمة |
 | `injuries.tightropeEmpty` | No Premier League players are currently 1 yellow card away from a suspension. | لا يوجد لاعبون على بُعد بطاقة صفراء واحدة من الإيقاف حاليًا. |
 | `injuries.tightropeEmptySquad` | None of your squad players are currently 1 yellow card away from a ban. | لا يوجد أي لاعب في فريقك على بُعد بطاقة صفراء واحدة من الإيقاف حاليًا. |
 | `injuries.tabInjuries` | Injuries | الإصابات |
-| `injuries.tabYellowCards` | Cards | البطاقات |
-| `injuries.tabByClub` | Clubs | الأندية |
+| `injuries.tabYellowCards` | Cards & Bans | البطاقات والإيقافات |
 | `injuries.filterAllActive` | All | الكل |
 | `injuries.filterInjured` | Injured | مصاب |
 | `injuries.filterDoubtful` | Doubtful | مشكوك |
-| `injuries.filterSuspended` | Suspended | موقوف |
 | `injuries.filterCardsAll` | All | الكل |
+| `injuries.filterCardsSuspended` | Suspended | موقوف |
 | `injuries.filterCardsOneAway` | 1 Away | باقي إنذار |
-| `injuries.filterCardsReds` | Red Cards | حمراء |
 | `injuries.searchPlaceholder` | Search player or club... | ابحث باسم اللاعب أو النادي... |
+| `injuries.filterClubsAll` | Clubs | الأندية |
+| `injuries.filterClubsAllOption` | All Clubs | كل الأندية |
 | `injuries.resetFilters` | Reset | إعادة ضبط |
 | `injuries.statusInjured` | Injured | مصاب |
 | `injuries.statusDoubtful` | Doubtful | مشكوك |
@@ -3296,16 +3297,8 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `injuries.loadMore` | Show more ({remaining} remaining) | عرض المزيد (متبقي {remaining}) |
 | `injuries.emptyInjuriesTitle` | No players match your filter | لا يوجد لاعبون بهذه الفلاتر |
 | `injuries.emptyInjuriesBody` | Try clearing the search or choosing another club or status. | جرّب مسح البحث أو اختيار نادٍ أو حالة أخرى. |
-| `injuries.emptyCardsTitle` | No booked players match your filter | لا يوجد لاعبون لديهم بطاقات بهذه الفلاتر |
+| `injuries.emptyCardsTitle` | No players match your filter | لا يوجد لاعبون بهذه الفلاتر |
 | `injuries.emptyCardsBody` | Try clearing the search or switching filters. | جرّب مسح البحث أو التبديل بين الفلاتر. |
-| `injuries.clubCardInjured` | {count} Injured | {count} مصاب |
-| `injuries.clubCardDoubtful` | {count} Doubt | {count} مشكوك |
-| `injuries.clubCardSuspended` | {count} Banned | {count} موقوف |
-| `injuries.clubCardOneAway` | {count} on 1 Away | {count} باقي إنذار |
-| `injuries.clubCardAllClear` | All fit & clear | الفريق مكتمل الصفوف |
-| `injuries.clubCardNoIssues` | No injuries, bans, or yellow-card threats at this club. | لا توجد إصابات أو إيقافات أو تهديدات في هذا النادي. |
-| `injuries.clubSectionAbsences` | Injuries, Doubts & Suspensions | الإصابات والشكوك والإيقافات |
-| `injuries.clubSectionTightrope` | Yellow Card Watch | مراقبة البطاقات الصفراء |
 | `injuries.replacementTitle` | Best Fit Replacements for {name} | أفضل بدائل جاهزة مكان {name} |
 | `injuries.replacementSubtitle` | {pos} · Budget up to {budget} (fit & available only) | {pos} · ضمن ميزانية {budget} (لاعبون جاهزون فقط) |
 | `injuries.replacementNoMatches` | No fit same-position replacements found within this budget right now. | لا يوجد بديل جاهز في نفس المركز ضمن هذه الميزانية حاليًا. |
@@ -3350,4 +3343,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3195 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3188 keys, generated from `src/i18n/dictionaries/en.ts`._

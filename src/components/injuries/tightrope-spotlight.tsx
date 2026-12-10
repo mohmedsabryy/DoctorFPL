@@ -16,11 +16,11 @@ import { YellowCardIcon, YellowCardMeter } from "./referee-card-icons";
 const DEFAULT_VISIBLE = 8;
 
 /**
- * Compact, zero-clutter Spotlight for players 1 Yellow Card Away From Ban:
- * - Single-row header with count + quiet Show all toggle
- * - One subtle rule reminder line (never repeated inside cards)
- * - Ultra-clean 2-row cards (Portrait + Full Name + Club/Own% | Visual 4/5 Meter + Next FDR)
- * - Horizontal Snap Carousel on mobile -> 4-column grid on desktop
+ * Compact, zero-truncation Spotlight for players 1 Yellow Card Away From Ban:
+ * - Unclipped single-row header (`1 Card Away From Ban [23] | Show all`)
+ * - One quiet rule summary line underneath
+ * - Snug 2-row cards (`14rem` mobile width so the 2nd card clearly peeks)
+ *   showing `YellowCardMeter` + `4/5` paired with `Next GW` + `EVE (H)`.
  */
 export function TightropeSpotlight({
   locale,
@@ -68,14 +68,14 @@ export function TightropeSpotlight({
 
   return (
     <section aria-labelledby="tightrope-heading" className="space-y-2.5">
-      {/* Clean Single-Row Header */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Unclipped Single-Row Header */}
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <YellowCardIcon className="size-4 shrink-0" />
             <h2
               id="tightrope-heading"
-              className="truncate font-sans text-sm font-extrabold text-navy sm:text-base"
+              className="font-sans text-sm font-extrabold leading-tight text-navy sm:text-base"
             >
               {copy.tightropeTitle}
             </h2>
@@ -92,12 +92,10 @@ export function TightropeSpotlight({
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-chip-gw font-bold text-navy transition-colors hover:border-navy/30 hover:bg-slate-50"
+            className="inline-flex h-7.5 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-chip-gw font-bold whitespace-nowrap text-navy transition-colors hover:border-navy/30 hover:bg-slate-50"
           >
             <span>
-              {expanded
-                ? copy.tightropeShowLess
-                : format(copy.tightropeShowAll, { count: filtered.length })}
+              {expanded ? copy.tightropeShowLess : copy.tightropeShowAll}
             </span>
             {expanded ? (
               <ChevronUp aria-hidden="true" className="size-3.5" />
@@ -131,14 +129,14 @@ export function TightropeSpotlight({
                 type="button"
                 onClick={() => onSelectPlayer(player)}
                 className={cn(
-                  "inj-card-enter group flex cursor-pointer flex-col gap-2.5 rounded-2xl p-3 text-start focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:outline-none",
+                  "inj-card-enter group flex cursor-pointer flex-col gap-2 rounded-2xl p-2.5 text-start focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:outline-none sm:p-3",
                   !expanded && "inj-tightrope-slide shrink-0 md:w-auto",
                   isOwned ? "inj-tightrope-card-owned" : "inj-tightrope-card"
                 )}
               >
-                {/* Row 1: Portrait + Unclipped Name + Club / Own% */}
-                <div className="flex items-center gap-2.5">
-                  <div className="live-trio-portrait-stage relative size-10.5 shrink-0 overflow-hidden rounded-xl">
+                {/* Row 1: Portrait + Unclipped Name + Club/Price/Own% */}
+                <div className="flex items-center gap-2">
+                  <div className="live-trio-portrait-stage relative size-9.5 shrink-0 overflow-hidden rounded-xl sm:size-10.5">
                     <PlayerImage
                       code={player.code}
                       alt={player.webName}
@@ -148,10 +146,10 @@ export function TightropeSpotlight({
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center justify-between gap-1">
                       <span
                         dir="ltr"
-                        className="truncate text-sm font-extrabold text-navy group-hover:text-action"
+                        className="truncate text-xs font-extrabold text-navy group-hover:text-action sm:text-sm"
                       >
                         {player.webName}
                       </span>
@@ -162,15 +160,18 @@ export function TightropeSpotlight({
                       ) : null}
                     </div>
 
-                    <div className="mt-0.5 flex items-center gap-1.5 text-chip-gw font-semibold text-slate-500">
+                    <div className="mt-0.5 flex items-center gap-1 text-chip-gw font-semibold text-slate-500">
                       <TeamBadge
                         code={player.teamCode}
                         shortName={player.teamShort}
-                        className="size-3.5 shrink-0"
+                        className="size-3 shrink-0"
                       />
                       <span dir="ltr">{player.teamShort}</span>
                       <span>·</span>
-                      <span dir="ltr" className="font-bold text-navy tabular-nums">
+                      <span
+                        dir="ltr"
+                        className="font-bold text-navy tabular-nums"
+                      >
                         {formatTenthsPrice(player.nowCost)}
                       </span>
                       <span>·</span>
@@ -181,9 +182,9 @@ export function TightropeSpotlight({
                   </div>
                 </div>
 
-                {/* Row 2: Visual 4/5 Card Meter + Next Fixture Chip */}
-                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50/90 px-2.5 py-1.5">
-                  <div className="flex items-center gap-1.5">
+                {/* Row 2: Visual 4/5 Meter + Next GW Fixture Label & Chip */}
+                <div className="flex items-center justify-between gap-1.5 rounded-xl bg-slate-50/90 px-2 py-1.5">
+                  <div className="flex items-center gap-1">
                     <YellowCardMeter
                       yellowCards={player.yellowCards}
                       activeThreshold={player.activeThreshold}
@@ -202,11 +203,16 @@ export function TightropeSpotlight({
                   </div>
 
                   {nextFx ? (
-                    <FixtureStrip
-                      fixtures={[nextFx]}
-                      locale={locale}
-                      limit={1}
-                    />
+                    <div className="flex shrink-0 items-center gap-1">
+                      <span className="text-chip-gw font-semibold text-slate-500 whitespace-nowrap">
+                        {copy.tightropeNextGwLabel}
+                      </span>
+                      <FixtureStrip
+                        fixtures={[nextFx]}
+                        locale={locale}
+                        limit={1}
+                      />
+                    </div>
                   ) : null}
                 </div>
               </button>
