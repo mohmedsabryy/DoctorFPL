@@ -418,7 +418,7 @@ export function NotificationsCard({
                   variant={ch.isPrimary ? "default" : "outline"}
                   size="sm"
                   className={cn(
-                    "min-h-10 w-full justify-center gap-1.5 rounded-xl text-xs font-extrabold",
+                    "min-h-10 w-full justify-center gap-1 rounded-xl px-2 text-chip-name font-extrabold whitespace-nowrap sm:gap-1.5 sm:px-3.5 sm:text-xs",
                     ch.isPrimary
                       ? "btn-tactile-pitch text-navy-deep"
                       : "border-slate-300 bg-card text-navy hover:border-navy hover:bg-slate-50"
@@ -426,10 +426,10 @@ export function NotificationsCard({
                 >
                   <a href={ch.url} target="_blank" rel="noopener noreferrer">
                     <TelegramPaperPlane className="size-3.5 shrink-0" />
-                    <span className="truncate">{ch.label}</span>
+                    <span>{ch.label}</span>
                     <ExternalLink
                       aria-hidden="true"
-                      className="size-3 shrink-0 opacity-75"
+                      className="hidden size-3 shrink-0 opacity-75 sm:inline-block"
                     />
                   </a>
                 </Button>
