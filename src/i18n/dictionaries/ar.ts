@@ -81,6 +81,7 @@ export const ar: Dictionary = {
     players: "اللاعبون",
     fdr: "FDR",
     fdrFull: "جدول الصعوبة FDR",
+    fdrCard: "جدول الصعوبة FDR",
     priceChanges: "الأسعار",
     priceChangesFull: "تغيّرات الأسعار",
     injuries: "الإصابات",

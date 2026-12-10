@@ -119,6 +119,7 @@ numeral systems inside one table destroys column scanning.
 | `nav.players` | Players | اللاعبون |
 | `nav.fdr` | FDR | FDR |
 | `nav.fdrFull` | Fixture Difficulty (FDR) | جدول الصعوبة FDR |
+| `nav.fdrCard` | Fixture Difficulty | جدول الصعوبة FDR |
 | `nav.priceChanges` | Prices | الأسعار |
 | `nav.priceChangesFull` | Price Changes | تغيّرات الأسعار |
 | `nav.injuries` | Injuries | الإصابات |
@@ -3246,4 +3247,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3096 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3097 keys, generated from `src/i18n/dictionaries/en.ts`._

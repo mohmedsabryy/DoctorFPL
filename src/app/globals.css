@@ -2446,17 +2446,306 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   animation: reaction-tray-enter 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Mobile Bottom Sheet & Editorial Reader Rail */
+/* ===========================================================================
+   MOBILE SECTIONS VISUAL BROADCAST SHEET (`.mobile-sections-sheet`)
+   =========================================================================== */
 .mobile-sections-sheet {
-  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  background: linear-gradient(180deg, #102654 0%, #081634 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 -22px 48px -12px rgba(4, 11, 26, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  max-height: calc(100dvh - var(--mobile-nav-height) - 3.75rem);
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .mobile-sections-sheet[data-open="false"] {
-  transform: translateY(104%);
+  transform: translateY(106%);
+  pointer-events: none;
 }
 
 .mobile-sections-sheet[data-open="true"] {
   transform: translateY(0);
+}
+
+@keyframes sectionsTileEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sections-tile {
+  position: relative;
+  display: block;
+  height: 6.5rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 10px 22px -12px rgba(3, 8, 22, 0.72);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease-out,
+    box-shadow 180ms ease-out;
+}
+
+.sections-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 82% 18%,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0) 58%
+  );
+}
+
+[dir="rtl"] .sections-tile::before {
+  background: radial-gradient(
+    circle at 18% 18%,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0) 58%
+  );
+}
+
+.sections-tile:active {
+  transform: scale(0.97);
+}
+
+.sections-tile[data-active="true"] {
+  border-color: var(--color-pitch);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0 0 1px var(--color-pitch),
+    0 10px 24px -10px rgba(0, 230, 118, 0.38);
+}
+
+.mobile-sections-sheet[data-open="true"] .sections-tile {
+  animation: sectionsTileEnter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.mobile-sections-sheet[data-open="true"] .sections-tile:nth-child(2) {
+  animation-delay: 28ms;
+}
+.mobile-sections-sheet[data-open="true"] .sections-tile:nth-child(3) {
+  animation-delay: 56ms;
+}
+.mobile-sections-sheet[data-open="true"] .sections-tile:nth-child(4) {
+  animation-delay: 84ms;
+}
+.mobile-sections-sheet[data-open="true"] .sections-tile:nth-child(5) {
+  animation-delay: 112ms;
+}
+.mobile-sections-sheet[data-open="true"] .sections-tile:nth-child(6) {
+  animation-delay: 140ms;
+}
+
+/* Directional legibility scrim: protects white title on reading-start & bottom */
+.sections-tile-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      0deg,
+      rgba(5, 13, 30, 0.84) 0%,
+      rgba(5, 13, 30, 0.34) 44%,
+      rgba(5, 13, 30, 0) 76%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(5, 13, 30, 0.52) 0%,
+      rgba(5, 13, 30, 0.12) 48%,
+      rgba(5, 13, 30, 0) 72%
+    );
+}
+
+[dir="rtl"] .sections-tile-scrim {
+  background:
+    linear-gradient(
+      0deg,
+      rgba(5, 13, 30, 0.84) 0%,
+      rgba(5, 13, 30, 0.34) 44%,
+      rgba(5, 13, 30, 0) 76%
+    ),
+    linear-gradient(
+      270deg,
+      rgba(5, 13, 30, 0.52) 0%,
+      rgba(5, 13, 30, 0.12) 48%,
+      rgba(5, 13, 30, 0) 72%
+    );
+}
+
+.sections-tile-title {
+  text-shadow: 0 1px 8px rgba(4, 10, 24, 0.65);
+}
+
+/* Section Card Themes */
+.sections-card-fixtures {
+  background: linear-gradient(135deg, #163d86 0%, #0b2250 56%, #06132e 100%);
+}
+
+.sections-card-players {
+  background: linear-gradient(135deg, #0b6d55 0%, #0d3a5c 54%, #081839 100%);
+}
+
+.sections-card-fdr {
+  background: linear-gradient(135deg, #243462 0%, #142147 58%, #0a1430 100%);
+}
+
+.sections-card-prices {
+  background:
+    radial-gradient(circle at 90% 85%, rgba(230, 57, 70, 0.26) 0%, rgba(230, 57, 70, 0) 52%),
+    linear-gradient(135deg, #065a44 0%, #09303b 56%, #07192d 100%);
+}
+
+.sections-card-profile {
+  background: linear-gradient(135deg, #32348a 0%, #182760 56%, #0a1638 100%);
+}
+
+/* Official 2026/27 Premier League Club Gradients (18 Managers with Portraits) */
+.sections-mgr-ars {
+  background: linear-gradient(135deg, #d81920 0%, #8c0c19 58%, #3c0812 100%);
+}
+.sections-mgr-avl {
+  background: linear-gradient(135deg, #7c1843 0%, #4e0c29 60%, #1d1e40 100%);
+}
+.sections-mgr-bha {
+  background: linear-gradient(135deg, #0066cc 0%, #07397d 58%, #071a3e 100%);
+}
+.sections-mgr-bou {
+  background: linear-gradient(135deg, #cf241c 0%, #6d1216 58%, #1a0c12 100%);
+}
+.sections-mgr-bre {
+  background: linear-gradient(135deg, #d71920 0%, #7f0d16 58%, #260b12 100%);
+}
+.sections-mgr-che {
+  background: linear-gradient(135deg, #0a58b8 0%, #083376 58%, #061840 100%);
+}
+.sections-mgr-cov {
+  background: linear-gradient(135deg, #0ea5d9 0%, #0d5886 58%, #072341 100%);
+}
+.sections-mgr-eve {
+  background: linear-gradient(135deg, #0e46b5 0%, #092c78 58%, #06163f 100%);
+}
+.sections-mgr-ful {
+  background: linear-gradient(135deg, #334155 0%, #1a2436 58%, #0b111e 100%);
+}
+.sections-mgr-hul {
+  background: linear-gradient(135deg, #d97706 0%, #854107 58%, #291408 100%);
+}
+.sections-mgr-ips {
+  background: linear-gradient(135deg, #1d57d8 0%, #123386 58%, #081844 100%);
+}
+.sections-mgr-lee {
+  background: linear-gradient(135deg, #1f4ea1 0%, #14326e 58%, #0a1b40 100%);
+}
+.sections-mgr-liv {
+  background: linear-gradient(135deg, #c8102e 0%, #7d0a20 58%, #360714 100%);
+}
+.sections-mgr-mci {
+  background: linear-gradient(135deg, #2ea8e6 0%, #135a8f 58%, #0a2549 100%);
+}
+.sections-mgr-new {
+  background: linear-gradient(135deg, #374151 0%, #1f2937 58%, #090d16 100%);
+}
+.sections-mgr-nfo {
+  background: linear-gradient(135deg, #d61c1c 0%, #840d15 58%, #350710 100%);
+}
+.sections-mgr-sun {
+  background: linear-gradient(135deg, #dc2626 0%, #861117 58%, #33080e 100%);
+}
+.sections-mgr-tot {
+  background: linear-gradient(135deg, #253b7a 0%, #152452 58%, #0a122e 100%);
+}
+
+/* Portrait & Cutout Studio Framing inside Sections Cards */
+.sections-mgr-photo {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: -0.25rem;
+  height: 6.15rem;
+  width: 6.15rem;
+  object-fit: contain;
+  object-position: bottom center;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 10px rgba(4, 10, 24, 0.55));
+}
+
+.sections-players-stage {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: -0.15rem;
+  height: 6.15rem;
+  width: 7.75rem;
+  pointer-events: none;
+}
+
+.sections-player-flank-start {
+  position: absolute;
+  bottom: 0;
+  inset-inline-start: 0.15rem;
+  height: 4.35rem;
+  width: 4.35rem;
+  object-fit: contain;
+  object-position: bottom center;
+  opacity: 0.94;
+  filter: drop-shadow(0 4px 8px rgba(4, 10, 24, 0.5));
+}
+
+.sections-player-flank-end {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0;
+  height: 4.35rem;
+  width: 4.35rem;
+  object-fit: contain;
+  object-position: bottom center;
+  opacity: 0.94;
+  filter: drop-shadow(0 4px 8px rgba(4, 10, 24, 0.5));
+}
+
+.sections-player-center {
+  position: absolute;
+  bottom: 0;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  height: 5.35rem;
+  width: 5.35rem;
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 6px 12px rgba(4, 10, 24, 0.68));
+}
+
+[dir="rtl"] .sections-player-center {
+  transform: translateX(50%);
+}
+
+.sections-fixture-crest {
+  filter: drop-shadow(0 6px 10px rgba(3, 10, 28, 0.58));
+}
+
+.sections-fdr-mini {
+  background-color: rgba(8, 22, 52, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 22px -10px rgba(3, 8, 22, 0.78);
+}
+
+.sections-admin-bar {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 230, 118, 0.15) 0%,
+    rgba(0, 200, 255, 0.1) 100%
+  );
+  border: 1px solid rgba(0, 230, 118, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 /* ===========================================================================
@@ -3054,8 +3343,10 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   .news-card-shell,
   .reaction-picker-orb,
   .reaction-trigger-btn,
-  .mobile-sections-sheet {
+  .mobile-sections-sheet,
+  .sections-tile {
     transition: none !important;
+    animation: none !important;
   }
   .animate-reaction-pop,
   .reaction-tray-popover,

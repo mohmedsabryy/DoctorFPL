@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import type { Locale } from "@/i18n/config";
 import { getSession } from "@/lib/session";
+import { getSectionsPreviewData } from "@/server/services/sections-preview";
 
 /**
  * The outer chrome every route shares: header, growing middle, footer, and
@@ -18,7 +19,10 @@ export async function SiteShell({
   variant?: "full" | "minimal";
   children: ReactNode;
 }) {
-  const session = variant === "minimal" ? null : await getSession();
+  const [session, sectionsPreview] =
+    variant === "minimal"
+      ? [null, null]
+      : await Promise.all([getSession(), getSectionsPreviewData()]);
   const sessionRole =
     session && "role" in session.user
       ? String((session.user as { role?: unknown }).role ?? "")
@@ -37,7 +41,9 @@ export async function SiteShell({
       <SiteHeader locale={locale} variant={variant} />
       <div className="flex min-w-0 w-full flex-1 flex-col">{children}</div>
       <SiteFooter locale={locale} variant={variant} />
-      {variant === "minimal" ? null : <MobileBottomNav user={userSummary} />}
+      {variant === "minimal" ? null : (
+        <MobileBottomNav user={userSummary} sectionsPreview={sectionsPreview} />
+      )}
     </>
   );
 }
