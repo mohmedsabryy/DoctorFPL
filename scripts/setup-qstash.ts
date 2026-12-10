@@ -57,6 +57,25 @@ const SCHEDULES: Schedule[] = [
     cron: "* 10-23 * * *",
     retries: 0,
   },
+  {
+    // Nightly instant price-change watcher right after 00:00 UTC flip (5/day)
+    id: "doctorfpl-price-watch",
+    path: "/api/cron/price-changes",
+    cron: "2,6,12,20,35 0 * * *",
+  },
+  {
+    // Pre-midnight 95%+ price warning checks (2/day)
+    id: "doctorfpl-price-warn",
+    path: "/api/cron/price-changes",
+    cron: "0 21,22 * * *",
+  },
+  {
+    // 24/7 15-min deadline reminder cadence (96/day; total = 979/day < 1,000 free cap)
+    id: "doctorfpl-deadlines",
+    path: "/api/cron/deadlines",
+    cron: "*/15 * * * *",
+    retries: 0,
+  },
 ];
 
 function scheduleHeaders(

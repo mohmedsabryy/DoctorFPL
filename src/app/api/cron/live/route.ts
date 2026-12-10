@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkAndDispatchDeadlineReminders } from "@/server/services/social-notifications";
 import { runLiveJob } from "@/server/sync/live";
 import { isCronAuthorized } from "../auth";
 
@@ -23,9 +24,16 @@ export async function GET(request: Request) {
   }
 
   try {
+    // Ultra-fast Redis-throttled deadline check (every 2 mins, 0 DB queries
+    // outside the 24.5h pre-deadline window) for exact T10M / T30M precision.
+    const deadlinePromise = checkAndDispatchDeadlineReminders({
+      throttleSeconds: 110,
+    }).catch(() => null);
+
     const first = await runLiveJob();
 
     if (first.status === "SKIPPED") {
+      await deadlinePromise;
       return NextResponse.json({ ok: true, polls: 1, summary: first });
     }
 
@@ -34,6 +42,7 @@ export async function GET(request: Request) {
     // polls fail does the trigger report an error.
     await sleep(SECOND_POLL_DELAY_MS);
     const second = await runLiveJob();
+    await deadlinePromise;
 
     return NextResponse.json(
       { ok: second.status !== "FAILED", polls: 2, summary: second },

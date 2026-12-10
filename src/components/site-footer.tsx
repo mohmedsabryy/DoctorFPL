@@ -5,8 +5,19 @@ import {
 } from "@/components/brand-icons";
 import { Container } from "@/components/container";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import {
+  FacebookSocialIcon,
+  InstagramSocialIcon,
+  TelegramSocialIcon,
+  TikTokSocialIcon,
+  WhatsAppSocialIcon,
+  XSocialIcon,
+  YouTubeSocialIcon,
+} from "@/components/social-icons";
 import { localePath, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { resolveLocaleTelegramChannels } from "@/lib/social-settings";
+import { getSocialSettings } from "@/server/services/social-settings";
 
 /**
  * Sports Media Footer.
@@ -15,7 +26,7 @@ import { getDictionary } from "@/i18n/dictionaries";
  * legal bar when `minimal` is requested on auth screens (if ever needed;
  * SiteShell passes variant down).
  */
-export function SiteFooter({
+export async function SiteFooter({
   locale,
   variant = "full",
 }: {
@@ -38,6 +49,89 @@ export function SiteFooter({
     );
   }
 
+  const socialSettings = await getSocialSettings();
+  const tgChannels = resolveLocaleTelegramChannels(socialSettings, locale);
+  const links = socialSettings.socialLinks;
+
+  const socialItems: Array<{
+    key: string;
+    label: string;
+    href: string;
+    icon: typeof TelegramSocialIcon;
+  }> = [];
+
+  if (links.facebookUrl) {
+    socialItems.push({
+      key: "facebook",
+      label: copy.socialFacebook,
+      href: links.facebookUrl,
+      icon: FacebookSocialIcon,
+    });
+  }
+  if (tgChannels.primary) {
+    socialItems.push({
+      key: "telegram-primary",
+      label: tgChannels.secondary
+        ? tgChannels.primary.locale === "ar"
+          ? copy.socialTelegramAr
+          : copy.socialTelegramEn
+        : copy.socialTelegram,
+      href: tgChannels.primary.url,
+      icon: TelegramSocialIcon,
+    });
+  }
+  if (tgChannels.secondary) {
+    socialItems.push({
+      key: "telegram-secondary",
+      label:
+        tgChannels.secondary.locale === "ar"
+          ? copy.socialTelegramAr
+          : copy.socialTelegramEn,
+      href: tgChannels.secondary.url,
+      icon: TelegramSocialIcon,
+    });
+  }
+  if (links.xUrl) {
+    socialItems.push({
+      key: "x",
+      label: copy.socialX,
+      href: links.xUrl,
+      icon: XSocialIcon,
+    });
+  }
+  if (links.instagramUrl) {
+    socialItems.push({
+      key: "instagram",
+      label: copy.socialInstagram,
+      href: links.instagramUrl,
+      icon: InstagramSocialIcon,
+    });
+  }
+  if (links.youtubeUrl) {
+    socialItems.push({
+      key: "youtube",
+      label: copy.socialYouTube,
+      href: links.youtubeUrl,
+      icon: YouTubeSocialIcon,
+    });
+  }
+  if (links.whatsappUrl) {
+    socialItems.push({
+      key: "whatsapp",
+      label: copy.socialWhatsApp,
+      href: links.whatsappUrl,
+      icon: WhatsAppSocialIcon,
+    });
+  }
+  if (links.tiktokUrl) {
+    socialItems.push({
+      key: "tiktok",
+      label: copy.socialTikTok,
+      href: links.tiktokUrl,
+      icon: TikTokSocialIcon,
+    });
+  }
+
   return (
     <footer className="mt-auto border-t border-white/10 bg-navy-deep pb-[var(--mobile-nav-height)] text-white lg:pb-0">
       <div aria-hidden="true" className="bg-header-strip h-0.5 w-full opacity-80" />
@@ -55,12 +149,39 @@ export function SiteFooter({
             <p className="mt-3.5 max-w-md text-sm leading-relaxed text-white/70">
               {copy.tagline}
             </p>
-            <div className="mt-5">
+            <div className="mt-5 flex flex-wrap items-center gap-3">
               <LanguageSwitcher
                 locale={locale}
                 label={dictionary.common.language}
               />
             </div>
+
+            {socialItems.length > 0 ? (
+              <div className="mt-5">
+                <p className="text-micro font-extrabold tracking-wider text-white/55 uppercase">
+                  {copy.followHeading}
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  {socialItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <a
+                        key={item.key}
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={item.label}
+                        title={item.label}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/14 bg-white/6 px-3 text-xs font-bold text-white/85 transition-colors hover:border-pitch/50 hover:bg-pitch/14 hover:text-pitch focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+                      >
+                        <Icon className="size-4 shrink-0" />
+                        <span>{item.label}</span>
+                      </a>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="md:col-span-3">

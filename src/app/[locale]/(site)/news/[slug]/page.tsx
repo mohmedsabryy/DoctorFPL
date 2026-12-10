@@ -53,6 +53,12 @@ export async function generateMetadata({
       modifiedTime: post.updatedAt,
       images: post.heroImageUrl ? [{ url: post.heroImageUrl }] : undefined,
     },
+    twitter: {
+      card: post.heroImageUrl ? "summary_large_image" : "summary",
+      title,
+      description,
+      images: post.heroImageUrl ? [post.heroImageUrl] : undefined,
+    },
   };
 }
 

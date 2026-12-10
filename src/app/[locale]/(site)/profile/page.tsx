@@ -12,6 +12,8 @@ import { CACHE_KEYS, CACHE_TTL_SECONDS, cacheGet, cacheSet } from "@/lib/fpl-cac
 import { loadManagerHistory } from "@/lib/fpl-manager";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
+import { resolveTelegramChannelJoinUrl } from "@/lib/social-settings";
+import { getSocialSettings } from "@/server/services/social-settings";
 import { FplManagerHub } from "./fpl-manager-hub";
 import { LinkedAccounts, type OauthReturnFeedback } from "./linked-accounts";
 import { NotificationsCard } from "./notifications-card";
@@ -130,7 +132,7 @@ async function ProfileStreamedContent({
     preferencesRow,
     initialSummary,
     initialHistory,
-    gwRows,
+    socialSettings,
   ] = await Promise.all([
     prisma.account.findMany({
       where: { userId: user.id },
@@ -156,15 +158,27 @@ async function ProfileStreamedContent({
         notifyCaptaincy: true,
         notifyPressConf: true,
         notifyArticle: true,
+        notifyPriceChanges: true,
+        notifyPricePredictions: true,
       },
     }),
     loadManagerSummary(user.fplManagerId),
     loadManagerHistory(user.fplManagerId),
-    prisma.gameweek.findMany({
-      where: { averageScore: { not: null } },
-      select: { id: true, averageScore: true },
-    }),
+    getSocialSettings(),
   ]);
+
+  const telegramChannels = {
+    arUrl:
+      resolveTelegramChannelJoinUrl(
+        socialSettings.telegramChannelArUrl,
+        socialSettings.telegramChannelArId
+      ) || null,
+    enUrl:
+      resolveTelegramChannelJoinUrl(
+        socialSettings.telegramChannelEnUrl,
+        socialSettings.telegramChannelEnId
+      ) || null,
+  };
 
   const initialClub = await getFavouriteClub(initialSummary?.favouriteTeamId);
 
@@ -215,14 +229,9 @@ async function ProfileStreamedContent({
     notifyCaptaincy: preferencesRow?.notifyCaptaincy ?? true,
     notifyPressConf: preferencesRow?.notifyPressConf ?? true,
     notifyArticle: preferencesRow?.notifyArticle ?? true,
+    notifyPriceChanges: preferencesRow?.notifyPriceChanges ?? true,
+    notifyPricePredictions: preferencesRow?.notifyPricePredictions ?? true,
   };
-
-  const gwAverages: Record<number, number> = {};
-  for (const row of gwRows) {
-    if (typeof row.averageScore === "number") {
-      gwAverages[row.id] = row.averageScore;
-    }
-  }
 
   return (
     <div>
@@ -237,19 +246,16 @@ async function ProfileStreamedContent({
 
       <Container className="py-5 md:py-8">
         <div className="flex flex-col gap-5 md:gap-6 lg:grid lg:grid-cols-12 lg:items-start">
-          {/* Primary Column on lg+ (7 cols); interleaved via CSS order on mobile */}
-          <FplManagerHub
-            locale={locale}
-            initialValue={user.fplManagerId ?? null}
-            initialSummary={initialSummary}
-            initialClub={initialClub}
-            initialHistory={initialHistory}
-            gwAverages={gwAverages}
-          />
+          {/* Primary Column (7 cols on lg+; #1 Team Card + #2 Telegram Channels & Bot on mobile & desktop) */}
+          <div className="flex flex-col gap-5 md:gap-6 lg:col-span-7">
+            <FplManagerHub
+              initialValue={user.fplManagerId ?? null}
+              initialSummary={initialSummary}
+              initialClub={initialClub}
+              initialHistory={initialHistory}
+            />
 
-          {/* Secondary Column on lg+ (5 cols): Telegram & Alerts at top, Account & Security below */}
-          <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-6">
-            <section className="profile-surface order-2 rounded-2xl p-4 md:p-6 lg:order-none">
+            <section className="profile-surface rounded-2xl p-4 md:p-6">
               <h2 className="font-sans text-lg font-bold tracking-tight text-navy">
                 {copy.notifications.title}
               </h2>
@@ -261,11 +267,15 @@ async function ProfileStreamedContent({
                     active: telegramRow?.active ?? false,
                   }}
                   initialPreferences={initialPreferences}
+                  telegramChannels={telegramChannels}
                 />
               </div>
             </section>
+          </div>
 
-            <section className="profile-surface order-4 rounded-2xl p-4 md:p-6 lg:order-none">
+          {/* Secondary Column (5 cols on lg+): Account Details, Linked Accounts & Security */}
+          <div className="flex flex-col gap-5 md:gap-6 lg:col-span-5">
+            <section className="profile-surface rounded-2xl p-4 md:p-6">
               <h2 className="font-sans text-lg font-bold tracking-tight text-navy">
                 {copy.profile.title}
               </h2>
@@ -278,7 +288,7 @@ async function ProfileStreamedContent({
               </div>
             </section>
 
-            <section className="profile-surface order-5 rounded-2xl p-4 md:p-6 lg:order-none">
+            <section className="profile-surface rounded-2xl p-4 md:p-6">
               <h2 className="font-sans text-lg font-bold tracking-tight text-navy">
                 {copy.linkedAccounts.title}
               </h2>
@@ -292,7 +302,7 @@ async function ProfileStreamedContent({
               </div>
             </section>
 
-            <section className="profile-surface order-6 rounded-2xl p-4 md:p-6 lg:order-none">
+            <section className="profile-surface rounded-2xl p-4 md:p-6">
               <h2 className="font-sans text-lg font-bold tracking-tight text-navy">
                 {copy.security.title}
               </h2>

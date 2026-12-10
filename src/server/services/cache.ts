@@ -26,6 +26,8 @@ export const TAGS = {
   playerPages: "player-pages",
   /** Written by admin content mutations: articles, leaks, press conferences, tips. */
   content: "content",
+  /** Written by admin social/Telegram settings mutations. */
+  social: "social",
 } as const;
 
 export function cachedRead<TArgs extends unknown[], TResult>(

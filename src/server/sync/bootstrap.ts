@@ -1,6 +1,12 @@
 import { fetchBootstrap } from "@/lib/fpl-api";
-import { CACHE_KEYS, CACHE_TTL_SECONDS, cacheSet } from "@/lib/fpl-cache";
+import {
+  CACHE_KEYS,
+  CACHE_TTL_SECONDS,
+  cacheDel,
+  cacheSet,
+} from "@/lib/fpl-cache";
 import { prisma } from "@/lib/prisma";
+import { dispatchOfficialPriceChangesBroadcast } from "@/server/services/social-notifications";
 import { invalidateLiveWindowScheduleCache } from "./live";
 import { gameweekRow, playerRow, positionRow, teamRow } from "./mappers";
 import { syncMissingPlayerGameweekStats } from "./player-gw-stats";
@@ -153,9 +159,16 @@ export async function syncBootstrap(): Promise<SyncCounts> {
     activeEvent?.id ?? null
   );
 
+  if (priceChangesRecorded > 0) {
+    await dispatchOfficialPriceChangesBroadcast().catch((err) => {
+      console.error("[bootstrap] official price Telegram dispatch failed:", err);
+    });
+  }
+
   await writeSnapshot("bootstrap-static", result.data);
   await Promise.all([
     cacheSet(CACHE_KEYS.bootstrap(), result.data, CACHE_TTL_SECONDS.bootstrap),
+    cacheDel(CACHE_KEYS.nextDeadlineMeta()),
     invalidateLiveWindowScheduleCache(),
   ]);
   const gwStatRows = await syncMissingPlayerGameweekStats(6);

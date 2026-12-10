@@ -1,0 +1,239 @@
+import assert from "node:assert/strict";
+import { loadEnvFile } from "./load-env";
+
+loadEnvFile(".env");
+
+import { prisma } from "../src/lib/prisma";
+import {
+  normalizeSocialSettings,
+  normalizeSocialUrl,
+  normalizeTelegramChannelId,
+  resolveLocaleTelegramChannels,
+} from "../src/lib/social-settings";
+import {
+  formatDeadlineReminderMessage,
+  formatEditorialTelegramMessage,
+  formatOfficialPriceChangesMessage,
+  formatPreMidnightPriceWarningMessage,
+  truncateTelegramHtml,
+} from "../src/lib/telegram-formatters";
+import { renderPriceChangesCardBuffer } from "../src/server/services/price-card-image";
+import { querySocialSettings } from "../src/server/services/social-settings";
+
+async function main() {
+  console.log("1. Checking social settings normalization & sanitization...");
+  assert.equal(normalizeTelegramChannelId("DoctorFPL_AR"), "@DoctorFPL_AR");
+  assert.equal(
+    normalizeTelegramChannelId("https://t.me/DoctorFPL_EN/"),
+    "@DoctorFPL_EN"
+  );
+  assert.equal(normalizeTelegramChannelId("-1001987654321"), "-1001987654321");
+  assert.equal(normalizeTelegramChannelId("javascript:alert(1)"), "");
+  assert.equal(normalizeSocialUrl("javascript:alert(1)"), "");
+  assert.equal(
+    normalizeSocialUrl("facebook.com/DoctorFantasy/"),
+    "https://facebook.com/DoctorFantasy"
+  );
+
+  const normalized = normalizeSocialSettings({
+    telegramChannelArId: "https://t.me/DoctorFPL_AR",
+    telegramChannelEnId: "@DoctorFPL_EN",
+    preMidnightLeadHours: 99,
+    channelDeadlineTiers: ["T10M", "INVALID", "T24H"],
+  });
+  assert.equal(normalized.telegramChannelArUrl, "https://t.me/DoctorFPL_AR");
+  assert.equal(normalized.telegramChannelEnUrl, "https://t.me/DoctorFPL_EN");
+  assert.equal(normalized.preMidnightLeadHours, 6);
+  assert.deepEqual(normalized.channelDeadlineTiers, ["T24H", "T10M"]);
+
+  const arChannels = resolveLocaleTelegramChannels(normalized, "ar");
+  assert.equal(arChannels.primary?.locale, "ar");
+  assert.equal(arChannels.secondary?.locale, "en");
+  const enChannels = resolveLocaleTelegramChannels(normalized, "en");
+  assert.equal(enChannels.primary?.locale, "en");
+  assert.equal(enChannels.secondary?.locale, "ar");
+
+  console.log("2. Checking safe Telegram HTML truncation...");
+  const longHtml = `<b>${"Hello &amp; ".repeat(60)}<i>nested text</i></b>`;
+  const truncated = truncateTelegramHtml(longHtml, 120);
+  assert.ok(truncated.length <= 125, "Truncated length within safe ceiling");
+  assert.ok(truncated.endsWith("</b>"), "Closes open <b> tag cleanly");
+  assert.ok(!truncated.includes("<b\0") && !truncated.endsWith("&amp"), "No broken entity or tag");
+
+  console.log("3. Checking emoji-rich AR & EN Telegram formatters...");
+  const officialAr = formatOfficialPriceChangesMessage({
+    locale: "ar",
+    gameweekId: 15,
+    changeDate: "2026-12-10",
+    risers: [
+      {
+        playerId: 1,
+        webName: "Haaland",
+        teamShort: "MCI",
+        oldCost: 150,
+        newCost: 151,
+        delta: 1,
+        selectedByPercent: 64.2,
+      },
+    ],
+    fallers: [
+      {
+        playerId: 2,
+        webName: "Saka",
+        teamShort: "ARS",
+        oldCost: 101,
+        newCost: 100,
+        delta: -1,
+        selectedByPercent: 31.4,
+      },
+    ],
+    ownedPlayerIds: new Set([1]),
+  });
+  assert.ok(officialAr.html.includes("💰"), "Official AR has emoji header");
+  assert.ok(officialAr.html.includes("🛡️"), "Official AR includes squad highlight");
+  assert.ok(officialAr.html.includes("Haaland"), "Official AR includes riser");
+  assert.ok(officialAr.html.includes("Saka"), "Official AR includes faller");
+
+  const predictEn = formatPreMidnightPriceWarningMessage({
+    locale: "en",
+    gameweekId: 15,
+    leadHours: 2,
+    risers: [
+      {
+        playerId: 1,
+        webName: "Palmer",
+        teamShort: "CHE",
+        nowCost: 108,
+        priceChangePercent: 103.2,
+        tonightLikelihood: 5,
+      },
+    ],
+    fallers: [
+      {
+        playerId: 2,
+        webName: "Watkins",
+        teamShort: "AVL",
+        nowCost: 89,
+        priceChangePercent: -98.4,
+        tonightLikelihood: -5,
+      },
+    ],
+    ownedPlayerIds: new Set([2]),
+  });
+  assert.ok(predictEn.html.includes("⚠️"), "Prediction EN has warning emoji");
+  assert.ok(predictEn.html.includes("Watkins"), "Prediction EN includes squad risk");
+
+  const deadlineAr = formatDeadlineReminderMessage({
+    locale: "ar",
+    gameweekId: 15,
+    tier: "T10M",
+    deadlineIso: new Date(Date.now() + 10 * 60_000).toISOString(),
+    firstMatchLabel: "ARS vs CHE",
+    squadCheck: {
+      flaggedPlayers: [
+        { webName: "Saka", teamShort: "ARS", status: "d", chanceOfPlaying: 75 },
+      ],
+      captainName: "Haaland",
+    },
+  });
+  assert.ok(deadlineAr.html.includes("🚨"), "Urgent T10M deadline uses urgent emoji");
+  assert.ok(deadlineAr.html.includes("ARS vs CHE"), "Includes first kickoff match");
+  assert.ok(deadlineAr.html.includes("Haaland"), "Includes captain name");
+  assert.ok(deadlineAr.buttons.length === 2, "Includes 2 rows of quick action buttons");
+
+  const editorialAr = formatEditorialTelegramMessage({
+    locale: "ar",
+    kind: "QUICK_POST",
+    slug: "test-post",
+    gameweekId: 15,
+    clubLabel: "أرسنال",
+    headline: "تحديث عاجل قبل الجولة",
+    excerpt: null,
+    bodyHtml: "<p>تفاصيل مهمة جداً لملاك ساكا قبل الديدلاين!</p>",
+    taggedPlayers: [{ webName: "Saka", nowCost: 100 }],
+  });
+  assert.ok(editorialAr.html.includes("⚡"), "Quick post includes flash emoji");
+  assert.ok(editorialAr.facebookText.includes("Saka"), "Facebook copy includes tagged player");
+
+  console.log("4. Checking PNG card generator (AR portrait + EN OG)...");
+  const sampleRisers = [
+    {
+      id: 1,
+      code: 223094,
+      webName: "Haaland",
+      teamCode: 43,
+      teamShort: "MCI",
+      positionShort: "FWD",
+      oldCost: 150,
+      newCost: 151,
+      delta: 1,
+      priceChangePercent: 104,
+      selectedByPercent: 64.2,
+    },
+  ];
+  const sampleFallers = [
+    {
+      id: 2,
+      code: 223340,
+      webName: "Saka",
+      teamCode: 3,
+      teamShort: "ARS",
+      positionShort: "MID",
+      oldCost: 101,
+      newCost: 100,
+      delta: -1,
+      priceChangePercent: -98,
+      selectedByPercent: 31.4,
+    },
+  ];
+  const [arPng, ogPng] = await Promise.all([
+    renderPriceChangesCardBuffer({
+      locale: "ar",
+      mode: "official",
+      aspect: "portrait",
+      gameweekId: 15,
+      dateLabel: "2026-12-10",
+      risers: sampleRisers,
+      fallers: sampleFallers,
+    }),
+    renderPriceChangesCardBuffer({
+      locale: "en",
+      mode: "predictions",
+      aspect: "og",
+      gameweekId: 15,
+      dateLabel: "2026-12-10",
+      risers: sampleRisers,
+      fallers: sampleFallers,
+    }),
+  ]);
+
+  assert.equal(arPng[0], 0x89, "AR PNG magic byte 0");
+  assert.equal(arPng[1], 0x50, "AR PNG magic byte 1");
+  assert.ok(arPng.byteLength > 20_000, "AR PNG non-trivial size");
+  assert.equal(ogPng[0], 0x89, "OG PNG magic byte 0");
+  assert.ok(ogPng.byteLength > 20_000, "OG PNG non-trivial size");
+
+  console.log("5. Checking DB schema tables (SocialSettings, SocialBroadcastLog, UserPreferences)...");
+  const settingsFromDb = await querySocialSettings();
+  assert.equal(typeof settingsFromDb.autoSendArticlesToTelegram, "boolean");
+  const logCount = await prisma.socialBroadcastLog.count();
+  assert.ok(logCount >= 0, "SocialBroadcastLog table accessible");
+  const prefSample = await prisma.userPreferences.findFirst({
+    select: { notifyPriceChanges: true, notifyPricePredictions: true },
+  });
+  if (prefSample) {
+    assert.equal(typeof prefSample.notifyPriceChanges, "boolean");
+    assert.equal(typeof prefSample.notifyPricePredictions, "boolean");
+  }
+
+  console.log(
+    `\nAll social & Telegram checks passed! (AR PNG: ${arPng.byteLength}B, OG PNG: ${ogPng.byteLength}B, logs: ${logCount})`
+  );
+  await prisma.$disconnect();
+}
+
+main().catch(async (err) => {
+  console.error("social-check FAILED:", err);
+  await prisma.$disconnect().catch(() => {});
+  process.exit(1);
+});

@@ -100,6 +100,9 @@ enum NotifyType {
   PRESS_CONFERENCE
   CAPTAINCY_OPEN
   DEADLINE_REMINDER
+  PRICE_CHANGE
+  PRICE_PREDICTION
+  CUSTOM_BROADCAST
 }
 
 enum NotifyStatus {
@@ -196,15 +199,17 @@ model Verification {
 }
 
 model UserPreferences {
-  id              String         @id @default(cuid())
-  userId          String         @unique
-  locale          Locale         @default(EN)
-  deadlineTiers   DeadlineTier[] @default([T24H, T2H, T10M])
-  notifyArticle   Boolean        @default(true)
-  notifyExpert    Boolean        @default(true)
-  notifyLeak      Boolean        @default(true)
-  notifyPressConf Boolean        @default(true)
-  notifyCaptaincy Boolean        @default(true)
+  id                     String         @id @default(cuid())
+  userId                 String         @unique
+  locale                 Locale         @default(EN)
+  deadlineTiers          DeadlineTier[] @default([T24H, T2H, T10M])
+  notifyArticle          Boolean        @default(true)
+  notifyExpert           Boolean        @default(true)
+  notifyLeak             Boolean        @default(true)
+  notifyPressConf        Boolean        @default(true)
+  notifyCaptaincy        Boolean        @default(true)
+  notifyPriceChanges     Boolean        @default(true)
+  notifyPricePredictions Boolean        @default(true)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -1005,5 +1010,26 @@ model NotificationLog {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, sentAt])
+  @@index([userId, type, sentAt])
   @@map("notification_logs")
+}
+
+model SocialBroadcastLog {
+  id          String       @id @default(cuid())
+  dedupKey    String?      @unique
+  type        NotifyType
+  target      String // CHANNEL_AR | CHANNEL_EN | BOT_USERS
+  locale      Locale       @default(AR)
+  title       String?
+  summary     String?      @db.Text
+  sentCount   Int          @default(0)
+  failedCount Int          @default(0)
+  status      NotifyStatus @default(SENT)
+  error       String?
+  metadata    Json?
+  createdAt   DateTime     @default(now())
+
+  @@index([type, createdAt])
+  @@index([createdAt])
+  @@map("social_broadcast_logs")
 }

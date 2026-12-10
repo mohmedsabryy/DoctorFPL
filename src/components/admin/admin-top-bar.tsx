@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   ExternalLink,
   FilePlus2,
+  Megaphone,
   Menu,
   Mic,
   Newspaper,
@@ -52,6 +53,7 @@ export function AdminTopBar({
 
   const postsHref = localePath("ar", "/admin");
   const newPostHref = localePath("ar", "/admin/posts/new");
+  const socialHref = localePath("ar", "/admin/social");
   const staffHref = localePath("ar", "/admin/staff");
   const liveSiteHref = localePath("ar", "/news");
 
@@ -59,6 +61,7 @@ export function AdminTopBar({
     pathname === postsHref ||
     (pathname.startsWith(`${postsHref}/posts/`) && pathname !== newPostHref);
   const isNewPostActive = pathname === newPostHref;
+  const isSocialActive = pathname === socialHref;
   const isStaffActive = pathname === staffHref;
   const isAdminRole = actor.role === "ADMIN";
   const actorRoleLabel = isAdminRole ? copy.roleAdmin : copy.roleEditor;
@@ -158,6 +161,20 @@ export function AdminTopBar({
               <p className="px-2.5 text-micro font-extrabold text-white/50">
                 {copy.sidebarSettingsLabel}
               </p>
+              <Link
+                href={socialHref}
+                onClick={onNavigate}
+                aria-current={isSocialActive ? "page" : undefined}
+                className={cn(
+                  "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
+                  isSocialActive
+                    ? "bg-white/14 text-pitch"
+                    : "text-white/80 hover:bg-white/8 hover:text-white"
+                )}
+              >
+                <Megaphone aria-hidden="true" className="size-4 shrink-0" />
+                <span>{copy.navSocial}</span>
+              </Link>
               <Link
                 href={staffHref}
                 onClick={onNavigate}

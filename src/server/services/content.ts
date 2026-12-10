@@ -10,7 +10,6 @@ import {
   buildAutoExcerpt,
   classifyShortEditorialPost,
   estimateReadingMinutes,
-  extractFirstImageFromHtml,
   extractFirstImageMetaFromHtml,
   extractPlainTextFromHtml,
   normalizeSocialPastedHtml,
@@ -31,11 +30,15 @@ import { getPlayerImage } from "@/lib/player-image";
 import { prisma } from "@/lib/prisma";
 import { getTeamBadge } from "@/lib/team-badge";
 import {
-  escapeTelegramHtml,
-  sendTelegramRichNotification,
+  sendTelegramBatch,
+  sendTelegramPhotoAlbum,
+  sendTelegramRichDetailed,
 } from "@/lib/telegram";
+import { formatEditorialTelegramMessage } from "@/lib/telegram-formatters";
 import { cachedRead, TAGS } from "./cache";
 import { getPlayerBoard, queryPlayerBoard } from "./players";
+import { recordSocialBroadcastLog } from "./social-notifications";
+import { querySocialSettings } from "./social-settings";
 
 type RawArticleWithRelations = {
   id: string;
@@ -1112,21 +1115,28 @@ export async function getAdminStaffMembers() {
 }
 
 // ---------------------------------------------------------------------------
-// Telegram Broadcast Helper for Editorial Content
+// Telegram Broadcast Helper for Editorial Content (AR/EN Channels + Personal Bot)
 // ---------------------------------------------------------------------------
 
-function resolveSiteBaseUrl(): string {
-  const pub = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (pub) return pub.replace(/\/+$/, "");
-  const authUrl = process.env.BETTER_AUTH_URL?.trim();
-  if (authUrl) return authUrl.replace(/\/+$/, "");
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-  return "http://localhost:3000";
+function extractAllImagesFromHtml(html: string | null | undefined): string[] {
+  if (!html) return [];
+  const urls: string[] = [];
+  const re = /<img\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi;
+  for (const m of html.matchAll(re)) {
+    const raw = m[1]?.trim();
+    if (!raw) continue;
+    const normalized = normalizeLegacyLocalMediaUrl(raw) ?? raw;
+    if (!urls.includes(normalized)) urls.push(normalized);
+  }
+  return urls;
 }
 
 export async function dispatchEditorialTelegramNotification(
-  articleId: string
+  articleId: string,
+  options?: { force?: boolean }
 ): Promise<number> {
+  const force = Boolean(options?.force);
+
   const post = await prisma.article.findUnique({
     where: { id: articleId },
     select: {
@@ -1148,46 +1158,23 @@ export async function dispatchEditorialTelegramNotification(
           nameAr: true,
         },
       },
-    },
-  });
-
-  if (!post || post.status !== "PUBLISHED") return 0;
-
-  const prefFilter =
-    post.kind === "LEAK"
-      ? { notifyLeak: true }
-      : post.kind === "PRESS_CONFERENCE"
-        ? { notifyPressConf: true }
-        : { notifyArticle: true };
-
-  const links = await prisma.telegramLink.findMany({
-    where: {
-      active: true,
-      user: {
-        preferences: prefFilter,
-      },
-    },
-    select: {
-      chatId: true,
-      userId: true,
-      user: {
+      players: {
         select: {
-          locale: true,
-          preferences: { select: { locale: true } },
+          player: {
+            select: {
+              webName: true,
+              nowCost: true,
+            },
+          },
         },
       },
     },
   });
 
-  if (links.length === 0) {
-    await prisma.article.update({
-      where: { id: post.id },
-      data: { telegramNotifiedAt: new Date() },
-    });
-    return 0;
-  }
+  if (!post || post.status !== "PUBLISHED") return 0;
 
-  const baseUrl = resolveSiteBaseUrl();
+  const settings = await querySocialSettings();
+
   const notifyType =
     post.kind === "LEAK"
       ? "LEAK"
@@ -1195,90 +1182,210 @@ export async function dispatchEditorialTelegramNotification(
         ? "PRESS_CONFERENCE"
         : "ARTICLE";
 
-  const heroImage =
-    normalizeLegacyLocalMediaUrl(post.coverImageUrl) ??
-    extractFirstImageFromHtml(post.bodyAr) ??
-    extractFirstImageFromHtml(post.bodyEn);
+  const taggedPlayers = post.players.map((p) => ({
+    webName: p.player.webName,
+    nowCost: p.player.nowCost,
+  }));
 
-  let delivered = 0;
+  const normalizedCover = normalizeLegacyLocalMediaUrl(post.coverImageUrl);
+  const arBodyImgs = extractAllImagesFromHtml(post.bodyAr);
+  const enBodyImgs = extractAllImagesFromHtml(post.bodyEn);
+  const primaryImages = normalizedCover
+    ? [normalizedCover]
+    : arBodyImgs.length > 0
+      ? arBodyImgs
+      : enBodyImgs;
 
-  for (const sub of links) {
-    const targetLocale =
-      (sub.user.preferences?.locale ?? sub.user.locale) === "EN" ? "en" : "ar";
-    const copy = getDictionary(targetLocale).news.telegramAlert;
-
-    const prefix =
-      post.kind === "QUICK_POST"
-        ? copy.quickPostPrefix
-        : post.kind === "LEAK"
-          ? copy.leakPrefix
-          : post.kind === "PRESS_CONFERENCE"
-            ? copy.pressPrefix
-            : post.kind === "TIP"
-              ? copy.tipPrefix
-              : copy.articlePrefix;
-
+  const sendPayloadToChat = async (
+    chatId: bigint | number | string,
+    targetLocale: Locale
+  ) => {
     const clubLabel = post.team
       ? targetLocale === "ar"
         ? post.team.nameAr || post.team.name
         : post.team.name
       : null;
 
-    const gwLabel = post.gameweekId
-      ? format(copy.gwTag, { gw: post.gameweekId })
-      : null;
-
-    const badgeParts = [prefix, clubLabel, gwLabel].filter(
-      (part): part is string => Boolean(part)
-    );
-    const headerHtml = badgeParts
-      .map((part) => `<b>${escapeTelegramHtml(part)}</b>`)
-      .join(" • ");
-
     const headline =
       targetLocale === "en"
         ? post.titleEn?.trim() || post.titleAr?.trim() || ""
         : post.titleAr?.trim() || post.titleEn?.trim() || "";
 
-    const teaser =
+    const bodyHtml =
       targetLocale === "en"
-        ? buildAutoExcerpt(post.excerptEn, post.bodyEn, 210) ||
-          buildAutoExcerpt(post.excerptAr, post.bodyAr, 210) ||
-          ""
-        : buildAutoExcerpt(post.excerptAr, post.bodyAr, 210) ||
-          buildAutoExcerpt(post.excerptEn, post.bodyEn, 210) ||
-          "";
+        ? post.bodyEn || post.bodyAr
+        : post.bodyAr || post.bodyEn;
+    const excerpt =
+      targetLocale === "en"
+        ? post.excerptEn || post.excerptAr
+        : post.excerptAr || post.excerptEn;
 
-    const postUrl =
-      post.kind === "QUICK_POST"
-        ? `${baseUrl}${localePath(targetLocale, "/news")}#${post.slug}`
-        : `${baseUrl}${localePath(targetLocale, `/news/${post.slug}`)}`;
-    const htmlSections = [
-      headerHtml,
-      headline ? `<b>${escapeTelegramHtml(headline)}</b>` : "",
-      teaser ? escapeTelegramHtml(teaser) : "",
-    ].filter(Boolean);
-
-    const ok = await sendTelegramRichNotification({
-      chatId: sub.chatId,
-      html: htmlSections.join("\n\n"),
-      imageUrl: heroImage,
-      button: {
-        text: copy.openButton,
-        url: postUrl,
-      },
+    const formatted = formatEditorialTelegramMessage({
+      locale: targetLocale,
+      kind: post.kind,
+      slug: post.slug,
+      gameweekId: post.gameweekId,
+      clubLabel,
+      headline,
+      excerpt,
+      bodyHtml,
+      taggedPlayers,
     });
-    if (ok) delivered += 1;
 
-    await prisma.notificationLog.create({
-      data: {
-        userId: sub.userId,
+    const localeImages = normalizedCover
+      ? [normalizedCover]
+      : targetLocale === "en" && enBodyImgs.length > 0
+        ? enBodyImgs
+        : primaryImages;
+
+    if (localeImages.length >= 2 && post.kind === "QUICK_POST") {
+      return sendTelegramPhotoAlbum({
+        chatId,
+        imageUrls: localeImages,
+        captionHtml: formatted.html,
+        button: formatted.button,
+      });
+    }
+
+    return sendTelegramRichDetailed({
+      chatId,
+      html: formatted.html,
+      imageUrl: localeImages[0] ?? null,
+      button: formatted.button,
+    });
+  };
+
+  let totalDelivered = 0;
+
+  // 1. Arabic Public Channel
+  if (settings.telegramChannelArId) {
+    const dedupKey = `article:${post.id}:CHANNEL_AR`;
+    const exists =
+      !force &&
+      Boolean(
+        await prisma.socialBroadcastLog.findUnique({
+          where: { dedupKey },
+          select: { id: true },
+        })
+      );
+    if (!exists) {
+      const res = await sendPayloadToChat(settings.telegramChannelArId, "ar");
+      if (res.ok) totalDelivered += 1;
+      await recordSocialBroadcastLog({
+        dedupKey: force ? null : dedupKey,
         type: notifyType,
-        payload: { articleId: post.id, slug: post.slug, kind: post.kind },
-        sentAt: ok ? new Date() : null,
-        status: ok ? "SENT" : "FAILED",
+        target: "CHANNEL_AR",
+        locale: "ar",
+        title: post.titleAr?.trim() || post.titleEn?.trim() || post.slug,
+        summary: post.slug,
+        sentCount: res.ok ? 1 : 0,
+        failedCount: res.ok ? 0 : 1,
+        error: res.description ?? null,
+        metadata: { articleId: post.id, slug: post.slug, kind: post.kind },
+      });
+    }
+  }
+
+  // 2. English Public Channel
+  if (settings.telegramChannelEnId) {
+    const dedupKey = `article:${post.id}:CHANNEL_EN`;
+    const exists =
+      !force &&
+      Boolean(
+        await prisma.socialBroadcastLog.findUnique({
+          where: { dedupKey },
+          select: { id: true },
+        })
+      );
+    if (!exists) {
+      const res = await sendPayloadToChat(settings.telegramChannelEnId, "en");
+      if (res.ok) totalDelivered += 1;
+      await recordSocialBroadcastLog({
+        dedupKey: force ? null : dedupKey,
+        type: notifyType,
+        target: "CHANNEL_EN",
+        locale: "en",
+        title: post.titleEn?.trim() || post.titleAr?.trim() || post.slug,
+        summary: post.slug,
+        sentCount: res.ok ? 1 : 0,
+        failedCount: res.ok ? 0 : 1,
+        error: res.description ?? null,
+        metadata: { articleId: post.id, slug: post.slug, kind: post.kind },
+      });
+    }
+  }
+
+  // 3. Personal Bot Subscribers (rate-limited waves + 403 auto-cleanup)
+  if (settings.enableBotPersonalAlerts) {
+    const prefFilter =
+      post.kind === "LEAK"
+        ? { notifyLeak: true }
+        : post.kind === "PRESS_CONFERENCE"
+          ? { notifyPressConf: true }
+          : { notifyArticle: true };
+
+    const links = await prisma.telegramLink.findMany({
+      where: {
+        active: true,
+        user: {
+          OR: [{ preferences: null }, { preferences: prefFilter }],
+        },
+      },
+      select: {
+        chatId: true,
+        userId: true,
+        user: {
+          select: {
+            locale: true,
+            preferences: { select: { locale: true } },
+          },
+        },
       },
     });
+
+    if (links.length > 0) {
+      const batch = await sendTelegramBatch(links, async (sub) => {
+        const targetLocale: Locale =
+          (sub.user.preferences?.locale ?? sub.user.locale) === "EN"
+            ? "en"
+            : "ar";
+        return sendPayloadToChat(sub.chatId, targetLocale);
+      });
+
+      totalDelivered += batch.sentCount;
+
+      await prisma.notificationLog
+        .createMany({
+          data: batch.results.map(({ recipient, result }) => ({
+            userId: recipient.userId,
+            type: notifyType,
+            payload: { articleId: post.id, slug: post.slug, kind: post.kind },
+            sentAt: result.ok ? new Date() : null,
+            status: result.ok ? "SENT" : "FAILED",
+            error: result.description ?? null,
+          })),
+        })
+        .catch(() => {
+          // Non-fatal
+        });
+
+      await recordSocialBroadcastLog({
+        dedupKey: force ? null : `article:${post.id}:BOT_USERS`,
+        type: notifyType,
+        target: "BOT_USERS",
+        locale: "ar",
+        title: post.titleAr?.trim() || post.titleEn?.trim() || post.slug,
+        summary: post.slug,
+        sentCount: batch.sentCount,
+        failedCount: batch.failedCount,
+        metadata: {
+          articleId: post.id,
+          slug: post.slug,
+          kind: post.kind,
+          blockedCount: batch.blockedUserIds.length,
+        },
+      });
+    }
   }
 
   await prisma.article.update({
@@ -1286,7 +1393,7 @@ export async function dispatchEditorialTelegramNotification(
     data: { telegramNotifiedAt: new Date() },
   });
 
-  return delivered;
+  return totalDelivered;
 }
 
 export function isValidEditorialKind(

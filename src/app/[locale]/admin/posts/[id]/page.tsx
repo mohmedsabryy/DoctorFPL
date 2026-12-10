@@ -7,6 +7,7 @@ import {
   getAdminEditorBootstrap,
   getAdminPostById,
 } from "@/server/services/content";
+import { querySocialSettings } from "@/server/services/social-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +19,11 @@ export default async function AdminEditPostPage({
   const { locale: raw, id } = await params;
   if (!isLocale(raw)) notFound();
 
-  const [actor, bootstrap, post] = await Promise.all([
+  const [actor, bootstrap, post, socialSettings] = await Promise.all([
     getStaffActor(),
     getAdminEditorBootstrap(),
     getAdminPostById(id),
+    querySocialSettings(),
   ]);
 
   if (!post) notFound();
@@ -33,6 +35,7 @@ export default async function AdminEditPostPage({
         canPublish={canPublishContent(actor?.role)}
         bootstrap={bootstrap}
         initialPost={post}
+        defaultSendTelegram={socialSettings.autoSendArticlesToTelegram}
       />
     </Container>
   );

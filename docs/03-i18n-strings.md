@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{shared}`, `{shown}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{val}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{captain}`, `{channel}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{hours}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{match}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{risers}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -593,6 +593,16 @@ numeral systems inside one table destroys column scanning.
 | `footer.newsLink` | News, Leaks & Tips | الأخبار والتسريبات والنصائح |
 | `footer.fdrLink` | FDR Matrix | مصفوفة الصعوبة (FDR) |
 | `footer.fdrSoon` | FDR Matrix (Soon) | جدول الصعوبة FDR (قريبًا) |
+| `footer.followHeading` | Follow DoctorFPL | تابع دكتور فانتازي |
+| `footer.socialFacebook` | Facebook | فيسبوك |
+| `footer.socialTelegramAr` | Telegram (Arabic) | تليجرام (عربي) |
+| `footer.socialTelegramEn` | Telegram (English) | تليجرام (إنجليزي) |
+| `footer.socialTelegram` | Telegram Channel | قناة تليجرام |
+| `footer.socialX` | X (Twitter) | منصة X |
+| `footer.socialInstagram` | Instagram | إنستجرام |
+| `footer.socialYouTube` | YouTube | يوتيوب |
+| `footer.socialWhatsApp` | WhatsApp | واتساب |
+| `footer.socialTikTok` | TikTok | تيك توك |
 | `footer.disclaimer` | Independent FPL companion site, not affiliated with or endorsed by the Premier League or Fantasy Premier League. | منصة فانتازي مستقلة، غير تابعة رسميًا للدوري الإنجليزي الممتاز أو موقع Fantasy Premier League. |
 | `footer.copyright` | © {year} DoctorFPL | © {year} DoctorFPL |
 
@@ -1547,6 +1557,30 @@ numeral systems inside one table destroys column scanning.
 | `settings.notifications.topicCaptaincy` | Captaincy poll opening | فتح باب تصويت الكابتن |
 | `settings.notifications.topicPressConf` | Manager press conference roundups | ملخص المؤتمرات الصحفية وأخبار الإصابات |
 | `settings.notifications.topicArticle` | New tactical articles & guides | المقالات والتحليلات الجديدة |
+| `settings.notifications.topicPriceChanges` | Instant nightly price changes (+ your squad) | تغيّرات الأسعار الليلية الفورية (+ تمييز تشكيلتك) |
+| `settings.notifications.topicPricePredictions` | Pre-midnight 95%+ price warnings | تحذير ما قبل منتصف الليل (95%+) للاعبين الأقرب للتغيّر |
+| `settings.notifications.channelsLabel` | Join Our Telegram Channels | انضم لقنواتنا على تليجرام |
+| `settings.notifications.channelArName` | Arabic Channel | القناة العربية |
+| `settings.notifications.channelEnName` | English Channel | القناة الإنجليزية |
+| `settings.notifications.channelJoinSub` | Faster FPL news & instant price alerts | لأخبار وتغيّرات أسعار أسرع |
+| `settings.notifications.joinChannelAction` | Join Channel | انضم للقناة |
+| `settings.notifications.otherChannelHint` | Also available: | متاح أيضًا: |
+| `settings.notifications.channelsInfoAria` | What do the Telegram Channels include? | ما مميزات قنوات التليجرام؟ |
+| `settings.notifications.channelsInfoTitle` | DoctorFPL Official Telegram Channels | قنوات دكتور فانتازي الرسمية على تليجرام |
+| `settings.notifications.channelsInfoSubtitle` | Join our Arabic or English channel in one tap — no setup needed — for instant FPL updates: | انضم للقناة العربية أو الإنجليزية بضغطة واحدة لمتابعة كل جديد الفانتازي فور حدوثه: |
+| `settings.notifications.channelsInfoPerkPrices` | Instant nightly FPL price rises & falls with our auto-generated graphic card | تغيّرات أسعار اللاعبين الليلية فورًا مع كارت الصاعدين والهابطين الجاهز |
+| `settings.notifications.channelsInfoPerkPredict` | Pre-midnight warnings for players at 95%+ about to rise or fall tonight | تحذير ما قبل منتصف الليل بأبرز اللاعبين القريبين من الصعود أو الهبوط |
+| `settings.notifications.channelsInfoPerkContent` | Every new DoctorFPL article, quick post, press conference & pre-deadline leak | كل مقال وبوست سريع ومؤتمر صحفي وتسريب ينزل على الموقع لحظة نشره |
+| `settings.notifications.channelsInfoPerkDeadlines` | Clear Gameweek deadline countdown alerts before transfers lock | تذكيرات ديدلاين الجولات الرئيسية قبل قفل التبديلات |
+| `settings.notifications.botInfoAria` | Why connect the Personal Bot? | ما مميزات ربط البوت الشخصي؟ |
+| `settings.notifications.botInfoTitle` | Why Connect the Personal Bot? | لماذا تربط البوت الشخصي بجانب القناة؟ |
+| `settings.notifications.botInfoSubtitle` | Our public channels broadcast every update for everyone — the Personal Bot unlocks tailored alerts just for your squad: | القناة العامة تنشر كل التحديثات للجميع — أما البوت الشخصي فيمنحك تنبيهات مخصصة لتشكيلتك وحدك: |
+| `settings.notifications.botInfoPerkDeadlines` | Custom deadline reminders at your exact chosen times (24h, 6h, 2h, 1h, 30m, 10m) | تذكيرات الديدلاين بالمواعيد التي تختارها بنفسك (24س، 6س، ساعتان، ساعة، 30د، 10د) |
+| `settings.notifications.botInfoPerkSquadPrices` | Highlights your own 15 FPL squad players when prices rise, fall, or risk dropping tonight | يميز لاعبي تشكيلتك الـ 15 فورًا عند ارتفاع أو هبوط سعر أي لاعب أو اقترابه من الهبوط الليلة |
+| `settings.notifications.botInfoPerkSquadCheck` | Pre-deadline squad check warning you about injured, doubtful, or suspended players | فحص سريع لتشكيلتك قبل الديدلاين للتنبيه بوجود أي لاعب مصاب أو مشكوك أو موقوف |
+| `settings.notifications.botInfoPerkCommands` | Interactive bot commands anytime inside Telegram (/prices, /deadline, /myteam) | أوامر فورية داخل تليجرام في أي وقت (/prices و /deadline و /myteam) |
+| `settings.notifications.botInfoPerkControl` | Full control over alert language (AR / EN) and exact topics you care about | تحكم كامل في لغة الإشعارات (عربي / إنجليزي) ونوع التنبيهات التي تهمك فقط |
+| `settings.notifications.botInfoClose` | Got it | فهمت |
 | `settings.notifications.languageSectionTitle` | Notification Language | لغة الرسائل والإشعارات |
 | `settings.notifications.langAr` | العربية | العربية |
 | `settings.notifications.langEn` | English | English |
@@ -1554,19 +1588,21 @@ numeral systems inside one table destroys column scanning.
 | `settings.notifications.prefsSavedToast` | Notification preferences saved. | تم حفظ تفضيلات التنبيهات. |
 | `settings.notifications.rateLimited` | Too many requests. Wait a moment and try again. | محاولات كثيرة متتالية. انتظر لحظة ثم حاول مجددًا. |
 | `settings.notifications.botWelcome` | Welcome {name}! Your DoctorFPL account is now linked.
-You'll receive FPL deadline reminders and breaking updates based on your preferences.
-Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك في DoctorFPL بنجاح.
-ستصلك هنا تذكيرات الديدلاين والتسريبات العاجلة حسب تفضيلاتك.
-لإيقاف التنبيهات في أي وقت أرسل /stop. |
-| `settings.notifications.botWelcomeTitle` | 👋 Welcome {name} to the official DoctorFPL Bot! ⚽🔥 | 👋 أهلًا بك يا {name} في بوت DoctorFPL الرسمي! ⚽🔥 |
-| `settings.notifications.botWelcomeFeatures` | ✅ Your account is linked! You'll receive:
-• ⏰ Custom FPL deadline reminders
-• 🚨 Breaking lineup leaks & late news
-• 🎙️ Press conference briefings & tactical guides | ✅ تم ربط حسابك بنجاح، وستصلك هنا فورًا:
-• ⏰ تذكيرات الديدلاين في مواعيدك المفضلة
-• 🚨 تسريبات التشكيلات والغيابات العاجلة
-• 🎙️ ملخصات المؤتمرات الصحفية ومقالات الجولة |
-| `settings.notifications.botWelcomeFooter` | Send /stop anytime to pause alerts. | لإيقاف التنبيهات مؤقتًا في أي وقت أرسل /stop. |
+You'll receive FPL deadline reminders, price alerts, and breaking updates based on your preferences.
+Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك في DoctorFPL بنجاح.
+ستصلك هنا تذكيرات الديدلاين، تغيّرات الأسعار، والتسريبات العاجلة حسب تفضيلاتك.
+أرسل /help لعرض الأوامر أو /stop لإيقاف التنبيهات مؤقتًا. |
+| `settings.notifications.botWelcomeTitle` | 👋 Welcome {name} to the official DoctorFPL Bot! ⚽🔥 | 👋 أهلًا بك يا {name} في بوت دكتور فانتازي الرسمي! ⚽🔥 |
+| `settings.notifications.botWelcomeFeatures` | ✅ Your account is linked! You now unlock:
+• ⏰ Custom FPL deadline reminders + squad injury check
+• 💰 Instant nightly price changes & pre-midnight warnings
+• 📰 Breaking lineup leaks, press conferences & tactical posts
+• ⚡ Quick commands: /prices • /deadline • /myteam • /settings | ✅ تم ربط حسابك بنجاح، وستحصل هنا فورًا على:
+• ⏰ تذكيرات الديدلاين بمواعيدك المفضلة + فحص إصابات تشكيلتك
+• 💰 تغيّرات الأسعار الفورية وتحذير ما قبل منتصف الليل
+• 📰 التسريبات العاجلة والمؤتمرات الصحفية ومحتوى الدكتور
+• ⚡ أوامر سريعة: /prices • /deadline • /myteam • /settings |
+| `settings.notifications.botWelcomeFooter` | Send /help for commands or /stop anytime to pause alerts. | أرسل /help لعرض الأوامر أو /stop لإيقاف التنبيهات في أي وقت. |
 | `settings.notifications.botOpenSiteButton` | 🌐 Open DoctorFPL ↗ | 🌐 تصفح موقع DoctorFPL ↗ |
 | `settings.notifications.botPaused` | ⏸️ DoctorFPL alerts are paused. Send /start anytime to resume them. | ⏸️ تم إيقاف تنبيهات DoctorFPL مؤقتًا. أرسل /start في أي وقت لإعادة تفعيلها. |
 | `settings.notifications.botResumed` | ✅ DoctorFPL alerts are active on your account again! ⚽ | ✅ تنبيهات DoctorFPL مفعّلة لحسابك الآن من جديد! ⚽ |
@@ -1812,6 +1848,14 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `news.telegramAlert.gwTag` | GW {gw} | الجولة {gw} |
 | `news.telegramAlert.openButton` | 📖 Read Full Post on DoctorFPL ↗ | 📖 اقرأ التفاصيل كاملة على DoctorFPL ↗ |
 | `news.telegramAlert.readMore` | Read full details on DoctorFPL: | اقرأ التفاصيل كاملة على الموقع: |
+| `news.telegramAlert.playersLine` | 👤 Players: {players} | 👤 اللاعبون: {players} |
+| `news.telegramAlert.shareMenuTitle` | Share post | مشاركة المنشور |
+| `news.telegramAlert.shareCopyLink` | Copy link | نسخ الرابط |
+| `news.telegramAlert.shareWhatsApp` | WhatsApp | واتساب |
+| `news.telegramAlert.shareTelegram` | Telegram | تليجرام |
+| `news.telegramAlert.shareFacebook` | Facebook | فيسبوك |
+| `news.telegramAlert.shareX` | X | منصة X |
+| `news.telegramAlert.shareNative` | More options | خيارات أخرى |
 
 ### 3.17 pressConferences
 
@@ -1843,6 +1887,7 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `admin.navCelebsSoon` | Celebrities League | دوري المشاهير |
 | `admin.navLineupsSoon` | Predicted Lineups | التشكيلات المتوقعة |
 | `admin.navSoonBadge` | Next | قادم |
+| `admin.navSocial` | Social & Telegram | السوشيال والتليجرام |
 | `admin.navStaff` | Staff & Permissions | المشرفون والصلاحيات |
 | `admin.menuToggleAria` | Open admin menu | فتح قائمة لوحة التحكم |
 | `admin.sidebarSectionsLabel` | Sections | أقسام المحتوى |
@@ -2940,6 +2985,218 @@ Send /stop anytime to pause alerts. | أهلًا {name}! تم ربط حسابك 
 | `priceChanges.recentSeasonFallers` | Biggest Fallers This Season | الأكثر هبوطاً هذا الموسم |
 | `priceChanges.recentGwEmpty` | No price changes yet in Gameweek {gw}. | لم تتغير أسعار لاعبين في الجولة {gw} بعد. |
 
+### 3.21 social
+
+| Key | English | العربية |
+|---|---|---|
+| `social.bannerPricesTitle` | Get instant midnight price alerts on Telegram | استلم تغيّرات الأسعار فورًا على تليجرام |
+| `social.bannerPricesSub` | Nightly risers & fallers card + pre-midnight warnings straight to your phone. | تقرير وكارت الصاعدين والهابطين لحظة التحديث الليلي + تحذير قبل منتصف الليل. |
+| `social.bannerNewsTitle` | Never miss a DoctorFPL post or pre-deadline leak | تابع كل منشورات وتسريبات الدكتور لحظة بلحظة |
+| `social.bannerNewsSub` | Join our official Telegram channel for instant tactical updates and deadline alerts. | انضم لقناتنا الرسمية على تليجرام لاستلام المقالات، المؤتمرات، وتذكيرات الديدلاين فورًا. |
+| `social.bannerJoinCta` | Join Telegram Channel | انضم لقناة التليجرام |
+| `social.bannerBotCta` | Personal Bot Alerts | تنبيهات البوت الشخصي |
+| `social.bannerOtherChannel` | Arabic Channel | القناة الإنجليزية |
+| `social.copyForFacebookAction` | Copy for Facebook | نسخ جاهز لفيسبوك |
+| `social.copiedForFacebookToast` | Facebook-ready post copied! | تم نسخ النص المنسّق — جاهز للنشر على فيسبوك! |
+| `social.cardTitleOfficial` | FPL PRICE CHANGES | تغيّرات أسعار اللاعبين |
+| `social.cardTitlePredictions` | TONIGHT'S PRICE PREDICTIONS | توقعات تغيّر الأسعار الليلة |
+| `social.cardRisersHeading` | PRICE RISES | ارتفع سعرهم |
+| `social.cardFallersHeading` | PRICE FALLS | انخفض سعرهم |
+| `social.cardGwBadge` | GW {gw} | الجولة {gw} |
+| `social.cardMoreCount` | +{count} more on doctorfpl.com | +{count} لاعبين آخرين على doctorfpl.com |
+| `social.cardNoRisers` | No price rises tonight | لا يوجد لاعبون ارتفع سعرهم الليلة |
+| `social.cardNoFallers` | No price falls tonight | لا يوجد لاعبون انخفض سعرهم الليلة |
+| `social.cardFooterFollow` | doctorfpl.com/price-changes | doctorfpl.com/price-changes |
+| `social.cardUpdatedLabel` | OFFICIAL FPL DATA | بيانات FPL الرسمية |
+
+#### social.tg
+
+| Key | English | العربية |
+|---|---|---|
+| `social.tg.priceOfficialTitle` | 💰 FPL Price Changes — Official Update! | 💰 تغيّرات أسعار فانتازي الدوري الإنجليزي — الليلة! |
+| `social.tg.priceOfficialMeta` | 📅 GW {gw} • {date} • ▲ {risers} Up | ▼ {fallers} Down | 📅 الجولة {gw} • {date} • ▲ {risers} صعود | ▼ {fallers} هبوط |
+| `social.tg.priceRisersHeader` | 🟢 Price Rises (+£0.1m): | 🟢 ارتفع سعرهم (+£0.1m): |
+| `social.tg.priceFallersHeader` | 🔴 Price Falls (-£0.1m): | 🔴 انخفض سعرهم (-£0.1m): |
+| `social.tg.priceNoChanges` | 😴 Quiet night — zero FPL price changes recorded. | 😴 ليلة هادئة — لم يتغيّر سعر أي لاعب الليلة. |
+| `social.tg.priceSquadHeader` | 🛡️ In Your FPL Squad Tonight: | 🛡️ في تشكيلتك الليلة: |
+| `social.tg.priceFooter` | 📊 Track tonight's live predictions & team value on DoctorFPL 👇 | 📊 تابع توقعات الليلة القادمة وقيمة فريقك لحظة بلحظة على دكتور فانتازي 👇 |
+| `social.tg.priceOpenButton` | 💰 Open Live Price Changes ↗ | 💰 فتح صفحة تغيّرات الأسعار ↗ |
+| `social.tg.pricePredictTitle` | ⚠️ FPL Price Change Warning — Before Midnight! | ⚠️ تحذير تغيّر الأسعار — قبل منتصف الليل! |
+| `social.tg.pricePredictMeta` | ⏳ ~{hours}h left until the daily price update (GW {gw}) | ⏳ متبقي قرابة {hours} ساعات على التحديث اليومي (الجولة {gw}) |
+| `social.tg.pricePredictRisersHeader` | 🔥 Most Likely to Rise Tonight: | 🔥 الأقرب للارتفاع الليلة: |
+| `social.tg.pricePredictFallersHeader` | ❄️ Most Likely to Fall Tonight: | ❄️ الأقرب للانخفاض الليلة: |
+| `social.tg.pricePredictSquadHeader` | 🛡️ Alert for Your FPL Squad: | 🛡️ تنبيه خاص لتشكيلتك: |
+| `social.tg.pricePredictSquadRise` | 🟢 ▲ {name} ({pct}%) — likely to rise tonight! | 🟢 ▲ {name} ({pct}%) — قريب جدًا من الصعود الليلة! |
+| `social.tg.pricePredictSquadFall` | 🔴 ▼ {name} ({pct}%) — at risk of dropping tonight! | 🔴 ▼ {name} ({pct}%) — مهدد بالهبوط الليلة! |
+| `social.tg.pricePredictFooter` | 💡 Check full 3-night forecasts & lock status before moving 👇 | 💡 راجع توقعات الـ 3 ليالي القادمة وحالة القفل قبل التبديل 👇 |
+| `social.tg.deadlineTitle` | ⏰ FPL Deadline Reminder — GW {gw} | ⏰ تذكير ديدلاين الفانتازي — الجولة {gw} |
+| `social.tg.deadlineUrgentTitle` | 🚨 FINAL CALL — GW {gw} Deadline! | 🚨 النداء الأخير — ديدلاين الجولة {gw}! |
+| `social.tg.deadlineCountdown` | ⏳ Only {remaining} left before transfers lock! | ⏳ متبقي {remaining} فقط قبل إغلاق التغييرات! |
+| `social.tg.deadlineTimeLabel` | 🗓️ Deadline: {time} | 🗓️ موعد الديدلاين: {time} |
+| `social.tg.deadlineFirstMatchLabel` | ⚽ First Kick-off: {match} | ⚽ أول مباراة: {match} |
+| `social.tg.deadlineSquadHeader` | 🛡️ Quick Check on Your Linked Squad: | 🛡️ فحص سريع لتشكيلتك المربوطة: |
+| `social.tg.deadlineSquadFlagged` | ⚠️ {count} player(s) flagged in your squad: | ⚠️ يوجد {count} لاعب/لاعبين بحالة إصابة أو شك في تشكيلتك: |
+| `social.tg.deadlineSquadAllFit` | ✅ All 15 players in your squad are currently fit! | ✅ كل الـ 15 لاعب في تشكيلتك جاهزون حاليًا بدون إصابات! |
+| `social.tg.deadlineSquadCaptain` | 👑 Current Captain: {captain} | 👑 كابتنك الحالي: {captain} |
+| `social.tg.deadlineFooter` | ✅ Lock your captain, bench order & transfers in time 👇 | ✅ راجع الكابتن، ترتيب الدكة، والتبديلات قبل قفل الجولة 👇 |
+| `social.tg.deadlinePlannerBtn` | 🧠 Team Planner ↗ | 🧠 مخطط التشكيلة ↗ |
+| `social.tg.deadlinePricesBtn` | 💰 Price Changes ↗ | 💰 تغيّرات الأسعار ↗ |
+| `social.tg.deadlineNewsBtn` | 📰 Doctor Content ↗ | 📰 محتوى الدكتور ↗ |
+| `social.tg.channelTestTitle` | ✅ DoctorFPL Official Channel Connected! | ✅ تم ربط قناة دكتور فانتازي الرسمية بنجاح! |
+| `social.tg.channelTestBody` | 🚀 Live automated alerts are ready:
+• 💰 Instant nightly FPL price changes + graphic card
+• ⚠️ Pre-midnight price warnings
+• 📰 Every new article, leak & press conference
+• ⏰ Gameweek deadline countdowns | 🚀 التنبيهات التلقائية جاهزة الآن:
+• 💰 تغيّرات الأسعار الليلية فورًا + كارت الصورة
+• ⚠️ تحذير الأسعار قبل منتصف الليل
+• 📰 كل مقال وبوست سريع ومؤتمر صحفي فور نشره
+• ⏰ تذكيرات ديدلاين الجولات |
+| `social.tg.cmdPricesTitle` | 📊 Tonight's Top FPL Price Movers (GW {gw}) | 📊 أقرب اللاعبين لتغيّر السعر الليلة (الجولة {gw}) |
+| `social.tg.cmdPricesEmpty` | ✨ No players are close to moving right now — market is calm. | ✨ السوق هادئ حاليًا — لا يوجد لاعبون على وشك التغيّر الليلة. |
+| `social.tg.cmdDeadlineTitle` | ⏰ Next FPL Deadline — GW {gw} | ⏰ الديدلاين القادم — الجولة {gw} |
+| `social.tg.cmdDeadlineNone` | 📅 No upcoming Gameweek deadline scheduled right now. | 📅 لا يوجد ديدلاين قادم مجدول حاليًا. |
+| `social.tg.cmdMyTeamUnlinked` | 🔗 Link your DoctorFPL account first to scan your 15-man FPL squad here! | 🔗 اربط حسابك في دكتور فانتازي أولًا لتفحص تشكيلتك الـ 15 مباشرة من هنا! |
+| `social.tg.cmdMyTeamUnlinkedBtn` | 🔗 Open Profile & Link Account ↗ | 🔗 فتح حسابي وربط التليجرام ↗ |
+| `social.tg.cmdMyTeamNoFplId` | ⚽ Your Telegram is linked, but no FPL Manager ID is saved yet! Add your FPL ID on your Profile to unlock /myteam. | ⚽ تليجرام مربوط بنجاح، لكنك لم تحفظ رقم فريقك (FPL ID) بعد! أضفه من صفحة حسابي لتفعيل أمر /myteam. |
+| `social.tg.cmdMyTeamTitle` | 🛡️ Squad Pulse — {team} (GW {gw}) | 🛡️ نبض تشكيلتك — {team} (الجولة {gw}) |
+| `social.tg.cmdMyTeamFlagsHeader` | ⚠️ Availability Flags: | ⚠️ حالات الإصابات والغياب: |
+| `social.tg.cmdMyTeamAllFit` | ✅ Zero injuries or suspensions in your 15-man squad! | ✅ تشكيلتك الـ 15 سليمة تمامًا بدون إصابات أو إيقافات! |
+| `social.tg.cmdMyTeamPricesHeader` | 💰 Tonight's Price Risk / Gain: | 💰 لاعبو تشكيلتك القريبون من تغيّر السعر: |
+| `social.tg.cmdMyTeamNoMovers` | 😌 None of your 15 players are close to a price change tonight. | 😌 لا يوجد أي لاعب في تشكيلتك مهدد بتغيّر السعر الليلة. |
+| `social.tg.cmdSettingsTitle` | ⚙️ Your DoctorFPL Bot Preferences | ⚙️ إعدادات إشعارات بوت دكتور فانتازي |
+| `social.tg.cmdSettingsBtnPriceOn` | 💰 Price Alerts: ON ✅ | 💰 تنبيهات الأسعار: مفعّلة ✅ |
+| `social.tg.cmdSettingsBtnPriceOff` | 💰 Price Alerts: OFF 🔇 | 💰 تنبيهات الأسعار: متوقفة 🔇 |
+| `social.tg.cmdSettingsBtnContentOn` | 📰 Content Alerts: ON ✅ | 📰 تنبيهات المحتوى: مفعّلة ✅ |
+| `social.tg.cmdSettingsBtnContentOff` | 📰 Content Alerts: OFF 🔇 | 📰 تنبيهات المحتوى: متوقفة 🔇 |
+| `social.tg.cmdSettingsBtnLang` | 🌐 Language: {lang} (Tap to switch) | 🌐 اللغة: {lang} (اضغط للتبديل) |
+| `social.tg.cmdSettingsUpdated` | ✅ Updated! | ✅ تم التحديث! |
+| `social.tg.cmdHelpBody` | 🤖 <b>DoctorFPL Assistant Commands</b>
+
+• /prices — Tonight's closest risers & fallers
+• /deadline — Exact countdown to next GW deadline
+• /myteam — Scan your 15-man squad for injuries & price risks
+• /settings — Quick alert toggles & language
+• /stop — Pause alerts
+• /start — Resume alerts | 🤖 <b>أوامر بوت دكتور فانتازي السريعة</b>
+
+• /prices — أقرب اللاعبين للزيادة والهبوط الليلة
+• /deadline — العد التنازلي الدقيق للديدلاين القادم
+• /myteam — فحص إصابات وتغيّرات أسعار لاعبي تشكيلتك
+• /settings — تعديل سريع للتنبيهات واللغة
+• /stop — إيقاف الإشعارات مؤقتًا
+• /start — إعادة تفعيل الإشعارات |
+
+#### social.adminHub
+
+| Key | English | العربية |
+|---|---|---|
+| `social.adminHub.title` | Social Media & Telegram Command Center | مركز إدارة السوشيال والتليجرام |
+| `social.adminHub.subtitle` | Manage your Arabic & English Telegram channels, personal bot alerts, nightly price cards, and website social links. | إدارة قناتي التليجرام (العربية والإنجليزية)، البوت الشخصي، كارت تغيّرات الأسعار الجاهز، وروابط السوشيال بالموقع. |
+| `social.adminHub.kpiArChannel` | Arabic Channel | القناة العربية |
+| `social.adminHub.kpiEnChannel` | English Channel | القناة الإنجليزية |
+| `social.adminHub.kpiSubscribers` | Bot Subscribers | مشتركو البوت الشخصي |
+| `social.adminHub.kpiSubscribersSplit` | {ar} AR · {en} EN | {ar} عربي · {en} إنجليزي |
+| `social.adminHub.kpiWebhook` | Bot Webhook | حالة Webhook البوت |
+| `social.adminHub.statusConnected` | Configured | مربوطة |
+| `social.adminHub.statusNotSet` | Not set | غير مضبوطة |
+| `social.adminHub.statusWebhookLive` | Live | مفعّل |
+| `social.adminHub.statusWebhookLocal` | Polling / Off | محلي / متوقف |
+| `social.adminHub.channelsCardTitle` | Official Telegram Channels (AR & EN) | قناتا التليجرام الرسميتان (عربي وإنجليزي) |
+| `social.adminHub.channelsCardHint` | Add @{bot} as an Admin with 'Post Messages' permission in each channel, then enter the @username or -100... Channel ID. | أضف البوت ⁦@{bot}⁩ كأدمن بصلاحية النشر داخل كل قناة، ثم أدخل معرّف القناة (@username أو رقم القناة -100...). |
+| `social.adminHub.channelArIdLabel` | Arabic Channel ID / @username | معرّف القناة العربية (@username أو ID) |
+| `social.adminHub.channelArIdPlaceholder` | @DoctorFPL_AR or -1001234567890 | @DoctorFPL_AR أو -1001234567890 |
+| `social.adminHub.channelArUrlLabel` | Arabic Public Join URL (optional — auto-built for @username) | رابط الانضمام للقناة العربية (اختياري — يُبنى تلقائيًا مع @) |
+| `social.adminHub.channelArUrlPlaceholder` | https://t.me/DoctorFPL_AR | https://t.me/DoctorFPL_AR |
+| `social.adminHub.channelEnIdLabel` | English Channel ID / @username | معرّف القناة الإنجليزية (@username أو ID) |
+| `social.adminHub.channelEnIdPlaceholder` | @DoctorFPL_EN or -1001234567890 | @DoctorFPL_EN أو -1001234567890 |
+| `social.adminHub.channelEnUrlLabel` | English Public Join URL (optional — auto-built for @username) | رابط الانضمام للقناة الإنجليزية (اختياري — يُبنى تلقائيًا مع @) |
+| `social.adminHub.channelEnUrlPlaceholder` | https://t.me/DoctorFPL_EN | https://t.me/DoctorFPL_EN |
+| `social.adminHub.testChannelAction` | Test Channel | اختبار الإرسال |
+| `social.adminHub.testingChannel` | Testing... | جارٍ الاختبار... |
+| `social.adminHub.webhookCardTitle` | Personal Bot Webhook & Commands | إعداد Webhook البوت الشخصي والأوامر |
+| `social.adminHub.webhookCurrentUrl` | Current Webhook: {url} | الرابط المسجل حاليًا: {url} |
+| `social.adminHub.webhookNotConfigured` | No production HTTPS webhook registered yet. | لم يتم تسجيل Webhook إنتاج عبر HTTPS بعد. |
+| `social.adminHub.webhookPendingCount` | Pending updates: {count} | الرسائل المعلقة: {count} |
+| `social.adminHub.registerWebhookAction` | Activate Production Webhook & Commands | تفعيل Webhook الإنتاج وقائمة الأوامر |
+| `social.adminHub.registeringWebhook` | Activating... | جارٍ التفعيل... |
+| `social.adminHub.automationCardTitle` | Automated Alerts & Schedules | الأتمتة وإشعارات القنوات والبوت |
+| `social.adminHub.toggleAutoArticles` | Default 'Send to Telegram' ON when publishing new content | تفعيل خيار «إرسال لتليجرام» تلقائيًا عند نشر أي محتوى جديد |
+| `social.adminHub.toggleOfficialPrices` | Send instant nightly official price changes (+ PNG card) | إرسال تغيّرات الأسعار الليلية فورًا (+ كارت الصورة) |
+| `social.adminHub.togglePreMidnightPrices` | Send pre-midnight 95%+ price warning alert | إرسال تحذير ما قبل منتصف الليل لأبرز اللاعبين (95%+) |
+| `social.adminHub.preMidnightLeadLabel` | Hours before midnight UTC | قبل التحديث اليومي (00:00 UTC) بكم ساعة؟ |
+| `social.adminHub.preMidnightHoursOption` | {hours}h before | قبل {hours} ساعات |
+| `social.adminHub.toggleBotPersonal` | Enable personal Bot DMs (custom deadlines & squad alerts) | تفعيل رسائل البوت الشخصي (مواعيد الديدلاين الخاصة + تنبيهات التشكيلة) |
+| `social.adminHub.channelDeadlinesLabel` | Public Channels Deadline Reminder Times | مواعيد تذكيرات الديدلاين على القناتين العامتين |
+| `social.adminHub.linksCardTitle` | Website Social Media Links | روابط السوشيال ميديا بالموقع |
+| `social.adminHub.linksCardHint` | Any link saved here automatically appears in the website Footer. | أي رابط تحفظه هنا يظهر تلقائيًا بشكل أنيق في الفوتر أسفل الموقع. |
+| `social.adminHub.facebookLabel` | Facebook Page URL | رابط صفحة فيسبوك |
+| `social.adminHub.facebookPlaceholder` | https://facebook.com/DoctorFantasy | https://facebook.com/DoctorFantasy |
+| `social.adminHub.xLabel` | X (Twitter) URL | رابط حساب X (تويتر) |
+| `social.adminHub.xPlaceholder` | https://x.com/DoctorFPL | https://x.com/DoctorFPL |
+| `social.adminHub.instagramLabel` | Instagram URL | رابط إنستجرام |
+| `social.adminHub.instagramPlaceholder` | https://instagram.com/DoctorFPL | https://instagram.com/DoctorFPL |
+| `social.adminHub.youtubeLabel` | YouTube Channel URL | رابط قناة يوتيوب |
+| `social.adminHub.youtubePlaceholder` | https://youtube.com/@DoctorFPL | https://youtube.com/@DoctorFPL |
+| `social.adminHub.whatsappLabel` | WhatsApp Channel URL | رابط قناة واتساب |
+| `social.adminHub.whatsappPlaceholder` | https://whatsapp.com/channel/... | https://whatsapp.com/channel/... |
+| `social.adminHub.tiktokLabel` | TikTok URL | رابط تيك توك |
+| `social.adminHub.tiktokPlaceholder` | https://tiktok.com/@DoctorFPL | https://tiktok.com/@DoctorFPL |
+| `social.adminHub.saveSettingsAction` | Save All Settings | حفظ جميع الإعدادات |
+| `social.adminHub.savingSettings` | Saving... | جارٍ الحفظ... |
+| `social.adminHub.settingsSavedToast` | Social & Telegram settings saved. | تم حفظ إعدادات السوشيال والتليجرام بنجاح. |
+| `social.adminHub.priceCardTitle` | Auto-Generated Price Changes Card (Ready for Telegram & Facebook) | كارت تغيّرات الأسعار الجاهز (تليجرام وفيسبوك) |
+| `social.adminHub.priceCardSubtitle` | Preview the live graphic card, download PNG for Facebook, copy the emoji caption, or push immediately to Telegram. | عاين الكارت مباشرة، حمّله بصيغة PNG لفيسبوك، انسخ النص المرتّب بالإيموجي، أو أرسله فورًا لتليجرام. |
+| `social.adminHub.cardLangAr` | Arabic Card | الكارت العربي |
+| `social.adminHub.cardLangEn` | English Card | الكارت الإنجليزي |
+| `social.adminHub.cardModeOfficial` | Official Changes | تغيّرات اليوم الرسمية |
+| `social.adminHub.cardModePredictions` | Tonight's Predictions | توقعات الليلة |
+| `social.adminHub.downloadCardAction` | Download PNG | تحميل الصورة PNG |
+| `social.adminHub.copyCaptionAction` | Copy Caption for Facebook | نسخ النص جاهز لفيسبوك |
+| `social.adminHub.captionCopiedToast` | Caption copied — ready to paste on Facebook! | تم نسخ النص بالإيموجي — جاهز للنشر على فيسبوك! |
+| `social.adminHub.pushOfficialNowAction` | Push Official Changes Now | إرسال التغيّرات الرسمية الآن |
+| `social.adminHub.pushPredictNowAction` | Push Predictions Warning Now | إرسال تحذير التوقعات الآن |
+| `social.adminHub.pushingAlert` | Sending... | جارٍ الإرسال... |
+| `social.adminHub.broadcastCardTitle` | Urgent Custom Broadcast | بث رسالة عاجلة يدويًا |
+| `social.adminHub.broadcastCardSubtitle` | Send a manual announcement or breaking pre-deadline alert directly to your channels and/or bot subscribers. | أرسل تنبيهًا عاجلًا أو خبرًا قبل الديدلاين مباشرة إلى القناتين أو مشتركي البوت. |
+| `social.adminHub.broadcastArLabel` | Arabic Message (emojis supported) | الرسالة بالعربية (يدعم الإيموجي) |
+| `social.adminHub.broadcastArPlaceholder` | 🚨 عاجل قبل الديدلاين... | 🚨 عاجل قبل الديدلاين... |
+| `social.adminHub.broadcastEnLabel` | English Message (optional) | الرسالة بالإنجليزية (اختياري) |
+| `social.adminHub.broadcastEnPlaceholder` | 🚨 Breaking pre-deadline update... | 🚨 Breaking pre-deadline update... |
+| `social.adminHub.broadcastBtnTextLabel` | Button Text (optional) | نص الزر (اختياري) |
+| `social.adminHub.broadcastBtnTextPlaceholder` | Open DoctorFPL | فتح دكتور فانتازي |
+| `social.adminHub.broadcastBtnUrlLabel` | Button URL (optional, https://...) | رابط الزر (اختياري، يبدأ بـ https://) |
+| `social.adminHub.broadcastBtnUrlPlaceholder` | https://doctorfpl.com/ar/news | https://doctorfpl.com/ar/news |
+| `social.adminHub.broadcastTargetAr` | Arabic Channel | القناة العربية |
+| `social.adminHub.broadcastTargetEn` | English Channel | القناة الإنجليزية |
+| `social.adminHub.broadcastTargetBot` | Personal Bot Users | مشتركو البوت الشخصي |
+| `social.adminHub.sendBroadcastAction` | Send Broadcast Now | إرسال البث الآن |
+| `social.adminHub.sendingBroadcast` | Broadcasting... | جارٍ الإرسال... |
+| `social.adminHub.logsCardTitle` | Recent Broadcasts & Alerts Log | سجل آخر الإشعارات والبث |
+| `social.adminHub.logsEmpty` | No Telegram broadcasts recorded yet. | لم يتم تسجيل أي بث تليجرام بعد. |
+| `social.adminHub.logSentCount` | {sent} sent | وصلت لـ {sent} |
+| `social.adminHub.logFailedCount` | {failed} failed | فشلت {failed} |
+| `social.adminHub.logTypeOfficialPrice` | Official Price Changes | تغيّرات الأسعار الرسمية |
+| `social.adminHub.logTypePredictPrice` | Pre-Midnight Warning | تحذير ما قبل منتصف الليل |
+| `social.adminHub.logTypeDeadline` | Deadline Reminder | تذكير الديدلاين |
+| `social.adminHub.logTypeArticle` | Editorial Post | محتوى جديد |
+| `social.adminHub.logTypeLeak` | Breaking Leak | تسريب عاجل |
+| `social.adminHub.logTypePress` | Press Conference | مؤتمر صحفي |
+| `social.adminHub.logTypeCustom` | Custom Broadcast | بث يدوي |
+| `social.adminHub.logTargetAr` | AR Channel | القناة العربية |
+| `social.adminHub.logTargetEn` | EN Channel | القناة الإنجليزية |
+| `social.adminHub.logTargetBot` | Bot Users | مشتركو البوت |
+| `social.adminHub.errBotTokenMissing` | TELEGRAM_BOT_TOKEN is not configured on the server. | متغير TELEGRAM_BOT_TOKEN غير مضبوط على السيرفر. |
+| `social.adminHub.errChannelNotSet` | Enter and save the channel ID first. | أدخل معرّف القناة واحفظه أولًا. |
+| `social.adminHub.errChannelVerifyFailed` | Couldn't post to channel. Ensure @{bot} is added as an Admin with Post permission. | تعذر النشر في القناة. تأكد من إضافة البوت ⁦@{bot}⁩ كأدمن بصلاحية النشر. |
+| `social.adminHub.errWebhookLocalhost` | Production HTTPS URL required (NEXT_PUBLIC_APP_URL cannot be localhost). | يتطلب تفعيل الـ Webhook رابط HTTPS إنتاجي (لا يمكن أن يكون localhost). |
+| `social.adminHub.errBroadcastEmpty` | Write an Arabic or English message and select at least one target. | اكتب رسالة بالعربية أو الإنجليزية واختر جهة إرسال واحدة على الأقل. |
+| `social.adminHub.testChannelSuccess` | Test message sent successfully to {channel}! | تم إرسال رسالة تجريبية بنجاح إلى {channel}! |
+| `social.adminHub.webhookSuccess` | Webhook & bot commands registered for {url}! | تم تفعيل Webhook وقائمة أوامر البوت على {url}! |
+| `social.adminHub.broadcastSuccess` | Broadcast delivered ({sent} sent, {failed} failed). | تم إرسال البث بنجاح (وصلت لـ {sent}، فشلت {failed}). |
+| `social.adminHub.pricePushSuccess` | Price alert delivered ({sent} sent). | تم إرسال تنبيه الأسعار بنجاح (وصلت لـ {sent}). |
+| `social.adminHub.pricePushEmpty` | No qualifying price movers found to send right now. | لا يوجد لاعبون مؤهلون لإرسال تنبيه أسعار لهم حاليًا. |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -2976,4 +3233,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_2865 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3083 keys, generated from `src/i18n/dictionaries/en.ts`._

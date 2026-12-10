@@ -8,12 +8,18 @@ import {
   type PointerEvent,
   type TouchEvent,
 } from "react";
-import { Share2 } from "lucide-react";
+import { Copy, Share2 } from "lucide-react";
 import {
   ReactionOutlineLikeIcon,
   ReactionSummaryCluster,
   ReactionVectorIcon,
 } from "@/components/news/reaction-icons";
+import {
+  FacebookSocialIcon,
+  TelegramSocialIcon,
+  WhatsAppSocialIcon,
+  XSocialIcon,
+} from "@/components/social-icons";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
@@ -90,6 +96,7 @@ export function ReactionsBar({
   const [hoveredType, setHoveredType] =
     useState<EditorialReactionType | null>(null);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
 
   const clearTimers = () => {
@@ -110,7 +117,7 @@ export function ReactionsBar({
   useEffect(() => clearTimers, []);
 
   useEffect(() => {
-    if (!pickerOpen && !breakdownOpen) return;
+    if (!pickerOpen && !breakdownOpen && !shareOpen) return;
 
     const handlePointerDownOutside = (e: Event) => {
       const node = containerRef.current;
@@ -118,6 +125,7 @@ export function ReactionsBar({
         setPickerOpen(false);
         setHoveredType(null);
         setBreakdownOpen(false);
+        setShareOpen(false);
       }
     };
 
@@ -126,6 +134,7 @@ export function ReactionsBar({
         setPickerOpen(false);
         setHoveredType(null);
         setBreakdownOpen(false);
+        setShareOpen(false);
       }
     };
 
@@ -135,7 +144,7 @@ export function ReactionsBar({
       document.removeEventListener("pointerdown", handlePointerDownOutside);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [pickerOpen, breakdownOpen]);
+  }, [pickerOpen, breakdownOpen, shareOpen]);
 
   useEffect(() => {
     if (hydratedViewerReaction !== undefined) {
@@ -383,12 +392,25 @@ export function ReactionsBar({
     }
   };
 
-  const handleShare = async () => {
-    const fullUrl =
-      typeof window !== "undefined"
-        ? new URL(sharePath, window.location.origin).toString()
-        : sharePath;
+  const resolveShareFullUrl = () =>
+    typeof window !== "undefined"
+      ? new URL(sharePath, window.location.origin).toString()
+      : sharePath;
 
+  const handleCopyShareLink = async () => {
+    setShareOpen(false);
+    const fullUrl = resolveShareFullUrl();
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      toastSuccess("article-link-copied", dict.news.linkCopiedToast);
+    } catch {
+      // Non-fatal
+    }
+  };
+
+  const handleNativeShare = async () => {
+    setShareOpen(false);
+    const fullUrl = resolveShareFullUrl();
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({ title: shareTitle, url: fullUrl });
@@ -397,13 +419,26 @@ export function ReactionsBar({
         // User dismissed native share sheet
       }
     }
+    await handleCopyShareLink();
+  };
 
-    try {
-      await navigator.clipboard.writeText(fullUrl);
-      toastSuccess("article-link-copied", dict.news.linkCopiedToast);
-    } catch {
-      // Non-fatal
-    }
+  const shareCopy = dict.news.telegramAlert;
+  const openSocialShareTarget = (
+    platform: "whatsapp" | "telegram" | "facebook" | "x"
+  ) => {
+    setShareOpen(false);
+    const fullUrl = resolveShareFullUrl();
+    const encUrl = encodeURIComponent(fullUrl);
+    const encTitle = encodeURIComponent(shareTitle);
+    const targetUrl =
+      platform === "whatsapp"
+        ? `https://wa.me/?text=${encodeURIComponent(`${shareTitle} ${fullUrl}`)}`
+        : platform === "telegram"
+          ? `https://t.me/share/url?url=${encUrl}&text=${encTitle}`
+          : platform === "facebook"
+            ? `https://www.facebook.com/sharer/sharer.php?u=${encUrl}`
+            : `https://twitter.com/intent/tweet?url=${encUrl}&text=${encTitle}`;
+    window.open(targetUrl, "_blank", "noopener,noreferrer");
   };
 
   const activeBreakdownTypes = EDITORIAL_REACTIONS.filter(
@@ -529,16 +564,89 @@ export function ReactionsBar({
         ) : null}
       </div>
 
-      {/* End Side: Icon-Only Circular Share Button (Matches Old Card Design) */}
-      <button
-        type="button"
-        title={dict.news.shareArticle}
-        aria-label={dict.news.shareArticle}
-        onClick={handleShare}
-        className="inline-flex size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-navy shadow-2xs transition-all hover:border-action hover:text-action active:scale-95 focus-visible:ring-2 focus-visible:ring-action focus-visible:outline-none sm:size-9"
-      >
-        <Share2 aria-hidden="true" className="size-4" />
-      </button>
+      {/* End Side: Icon-Only Circular Share Button + Multi-Platform Share Popover */}
+      <div className="relative inline-flex">
+        {shareOpen ? (
+          <div
+            role="menu"
+            aria-label={shareCopy.shareMenuTitle}
+            className="reaction-breakdown-popover absolute end-0 bottom-full z-30 mb-2 flex w-44 flex-col gap-0.5 rounded-2xl p-1.5"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => openSocialShareTarget("whatsapp")}
+              className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-bold text-navy transition-colors hover:bg-slate-100"
+            >
+              <WhatsAppSocialIcon className="size-4 text-pitch-strong" />
+              <span>{shareCopy.shareWhatsApp}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => openSocialShareTarget("telegram")}
+              className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-bold text-navy transition-colors hover:bg-slate-100"
+            >
+              <TelegramSocialIcon className="size-4 text-sky-strong" />
+              <span>{shareCopy.shareTelegram}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => openSocialShareTarget("facebook")}
+              className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-bold text-navy transition-colors hover:bg-slate-100"
+            >
+              <FacebookSocialIcon className="size-4 text-action" />
+              <span>{shareCopy.shareFacebook}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => openSocialShareTarget("x")}
+              className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-bold text-navy transition-colors hover:bg-slate-100"
+            >
+              <XSocialIcon className="size-3.5 text-navy" />
+              <span>{shareCopy.shareX}</span>
+            </button>
+            <div className="my-0.5 h-px bg-slate-200/80" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void handleCopyShareLink()}
+              className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-bold text-navy transition-colors hover:bg-slate-100"
+            >
+              <Copy aria-hidden="true" className="size-3.5 text-slate-600" />
+              <span>{shareCopy.shareCopyLink}</span>
+            </button>
+            {typeof navigator !== "undefined" && "share" in navigator ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleNativeShare()}
+                className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-bold text-navy transition-colors hover:bg-slate-100"
+              >
+                <Share2 aria-hidden="true" className="size-3.5 text-slate-600" />
+                <span>{shareCopy.shareNative}</span>
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        <button
+          type="button"
+          title={dict.news.shareArticle}
+          aria-label={dict.news.shareArticle}
+          aria-expanded={shareOpen}
+          onClick={() => {
+            setPickerOpen(false);
+            setBreakdownOpen(false);
+            setShareOpen((prev) => !prev);
+          }}
+          className="inline-flex size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-navy shadow-2xs transition-all hover:border-action hover:text-action active:scale-95 focus-visible:ring-2 focus-visible:ring-action focus-visible:outline-none sm:size-9"
+        >
+          <Share2 aria-hidden="true" className="size-4" />
+        </button>
+      </div>
     </div>
   );
 }

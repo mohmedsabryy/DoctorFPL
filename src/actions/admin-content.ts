@@ -361,9 +361,13 @@ export async function pushEditorialTelegramAction(
     return { ok: false, error: dict.admin.forbiddenBody };
   }
 
-  const count = await dispatchEditorialTelegramNotification(postId);
+  const count = await dispatchEditorialTelegramNotification(postId, {
+    force: true,
+  });
   revalidatePath(`/ar/admin/posts/${postId}`);
   revalidatePath(`/en/admin/posts/${postId}`);
+  revalidatePath("/ar/admin/social");
+  revalidatePath("/en/admin/social");
 
   return {
     ok: true,

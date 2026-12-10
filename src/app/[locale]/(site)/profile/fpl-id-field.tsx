@@ -8,14 +8,12 @@ import {
   ChevronDown,
   HelpCircle,
   Minus,
-  RefreshCw,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
 import {
   linkFplManagerAction,
   previewFplManagerAction,
-  refreshFplManagerAction,
   unlinkFplManagerAction,
 } from "@/actions/fpl-manager";
 import { FplIdDialog } from "@/components/fpl-id-dialog";
@@ -31,27 +29,17 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
-import type { Dictionary } from "@/i18n/dictionaries/en";
 import type { FplManagerSummary } from "@/lib/fpl-api";
 import {
-  getChipImageSrc,
   getSquadValueTenths,
   parseFplManagerInput,
   type FavouriteClubInfo,
-  type FplChipCode,
   type FplManagerHistory,
 } from "@/lib/profile";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { ShareTeamCardDialog } from "./share-team-card-dialog";
 
 type ModalState =
   | { kind: "closed" }
@@ -93,22 +81,6 @@ function resolveClubName(
   return clubsMap[club.shortName] ?? club.name;
 }
 
-function chipLabel(
-  code: FplChipCode,
-  chipsCopy: Dictionary["settings"]["fplId"]["chips"]
-) {
-  switch (code) {
-    case "wildcard":
-      return chipsCopy.wildcard;
-    case "freehit":
-      return chipsCopy.freehit;
-    case "bboost":
-      return chipsCopy.bboost;
-    case "3xc":
-      return chipsCopy.tripleCaptain;
-  }
-}
-
 function DetailRow({
   label,
   children,
@@ -131,16 +103,12 @@ export function FplIdField({
   initialSummary = null,
   initialClub = null,
   history = null,
-  focusedGw = null,
-  onSelectGw,
   onTeamStateChange,
 }: {
   initialValue: number | null;
   initialSummary?: FplManagerSummary | null;
   initialClub?: FavouriteClubInfo | null;
   history?: FplManagerHistory | null;
-  focusedGw?: number | null;
-  onSelectGw?: (gw: number) => void;
   onTeamStateChange?: (next: TeamStatePayload) => void;
 }) {
   const router = useRouter();
@@ -160,8 +128,6 @@ export function FplIdField({
   const [modal, setModal] = useState<ModalState>({ kind: "closed" });
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [confirmingUnlink, setConfirmingUnlink] = useState(false);
-  const [selectedChip, setSelectedChip] = useState<FplChipCode | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const pathname = usePathname();
@@ -285,35 +251,9 @@ export function FplIdField({
     setDialogInput("");
     setDialogError(null);
     setConfirmingUnlink(false);
-    setSelectedChip(null);
     setModal({ kind: "closed" });
     onTeamStateChange?.({
       id: managerId,
-      summary: result.manager,
-      club: result.favouriteClub,
-      history: result.history,
-    });
-    router.refresh();
-  }
-
-  async function onRefresh() {
-    if (refreshing || busy) return;
-    setInlineError(null);
-    setRefreshing(true);
-    const result = await refreshFplManagerAction();
-    setRefreshing(false);
-
-    if (!result.ok) {
-      toastError("fpl-refresh", result.error);
-      setInlineError(result.error);
-      return;
-    }
-
-    toastSuccess("fpl-refresh", copy.refreshedToast);
-    setSavedSummary(result.manager);
-    setSavedClub(result.favouriteClub);
-    onTeamStateChange?.({
-      id: savedId,
       summary: result.manager,
       club: result.favouriteClub,
       history: result.history,
@@ -339,7 +279,6 @@ export function FplIdField({
     setUnlinkedInput("");
     setDialogInput("");
     setConfirmingUnlink(false);
-    setSelectedChip(null);
     onTeamStateChange?.({
       id: null,
       summary: null,
@@ -664,26 +603,6 @@ export function FplIdField({
 
     const topPercent = latestGw?.overallRankPercent ?? null;
 
-    const pointsByEvent = new Map<number, number>();
-    for (const row of gwPointsList) {
-      pointsByEvent.set(row.event, row.points);
-    }
-
-    const activeChipRecord = selectedChip
-      ? (history?.chips.find((c) => c.code === selectedChip) ?? null)
-      : null;
-    const activeChipLabels = activeChipRecord
-      ? chipLabel(activeChipRecord.code, copy.chips)
-      : null;
-    const activeChipLastGw =
-      activeChipRecord && activeChipRecord.events.length > 0
-        ? activeChipRecord.events[activeChipRecord.events.length - 1]!
-        : null;
-    const activeChipPts =
-      activeChipLastGw !== null
-        ? pointsByEvent.get(activeChipLastGw)
-        : undefined;
-
     return (
       <div className="flex flex-col gap-3">
         {/* Stadium FPL Manager Passport */}
@@ -719,15 +638,14 @@ export function FplIdField({
               ) : null}
             </div>
 
-            <div className="relative z-10 mt-3.5">
-              <h2
-                dir="auto"
-                className="line-clamp-2 font-heading text-2xl leading-tight font-extrabold tracking-tight break-words text-white md:text-3xl"
-              >
-                {savedSummary?.teamName ||
-                  (savedSummary
-                    ? copy.unnamedTeam
-                    : format(copy.idLabel, { id: savedId }))}
+            <div className="relative z-10 mt-3.5 text-start">
+              <h2 className="line-clamp-2 text-start font-heading text-2xl leading-tight font-extrabold tracking-tight break-words text-white md:text-3xl">
+                <span dir="auto" className="inline-block max-w-full">
+                  {savedSummary?.teamName ||
+                    (savedSummary
+                      ? copy.unnamedTeam
+                      : format(copy.idLabel, { id: savedId }))}
+                </span>
               </h2>
 
               {savedSummary ? (
@@ -908,236 +826,7 @@ export function FplIdField({
             </dl>
           ) : null}
 
-          {/* Interactive 4-Chip Status Strip (Compact Horizontal on Mobile, Vertical Showcase on md+) */}
-          {history?.chips && history.chips.length > 0 ? (
-            <div className="border-t border-border bg-slate-50/75 px-3.5 py-3 md:px-5 md:py-3.5">
-              <div className="mb-2 flex items-center justify-between gap-2 md:mb-2.5">
-                <span className="text-xs font-bold tracking-wide text-navy">
-                  {copy.chipsHeading}
-                </span>
-              </div>
-
-              <TooltipProvider delayDuration={120}>
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-2.5">
-                  {history.chips.map((chip) => {
-                    const labels = chipLabel(chip.code, copy.chips);
-                    const isUsed = chip.events.length > 0;
-                    const lastEvent = isUsed
-                      ? chip.events[chip.events.length - 1]!
-                      : null;
-                    const gwPoints =
-                      lastEvent !== null
-                        ? pointsByEvent.get(lastEvent)
-                        : undefined;
-                    const isFocused =
-                      (lastEvent !== null && focusedGw === lastEvent) ||
-                      selectedChip === chip.code;
-
-                    const tooltipText = isUsed
-                      ? gwPoints !== undefined
-                        ? format(copy.chipPlayedSummary, {
-                            gw: lastEvent!,
-                            points: gwPoints,
-                          })
-                        : format(copy.chipUsedSimple, { gw: lastEvent! })
-                      : labels.hint;
-
-                    return (
-                      <Tooltip key={chip.code}>
-                        <TooltipTrigger asChild>
-                          {isUsed && lastEvent !== null ? (
-                            <button
-                              type="button"
-                              aria-pressed={selectedChip === chip.code}
-                              onClick={() => {
-                                setSelectedChip((prev) =>
-                                  prev === chip.code ? null : chip.code
-                                );
-                                onSelectGw?.(lastEvent);
-                              }}
-                              className={cn(
-                                "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-2 py-2 text-start transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:flex-col md:items-stretch md:justify-between md:gap-2.5 md:p-3",
-                                isFocused
-                                  ? "chip-tile-played-active shadow-xs"
-                                  : "chip-tile-played"
-                              )}
-                            >
-                              <Image
-                                src={getChipImageSrc(chip.code)}
-                                alt=""
-                                width={80}
-                                height={80}
-                                unoptimized
-                                className="size-6 shrink-0 object-contain sm:size-7 md:hidden"
-                              />
-                              <div className="hidden w-full items-center justify-between gap-1.5 md:flex">
-                                <Image
-                                  src={getChipImageSrc(chip.code)}
-                                  alt=""
-                                  width={80}
-                                  height={80}
-                                  unoptimized
-                                  className="size-10 shrink-0 object-contain"
-                                />
-                                <span
-                                  className={cn(
-                                    "text-chart-axis shrink-0 rounded-sm px-1.5 py-0.5 font-bold whitespace-nowrap tabular-nums",
-                                    isFocused
-                                      ? "bg-gold text-navy"
-                                      : "bg-white/15 text-sky-bright"
-                                  )}
-                                >
-                                  {format(copy.chipUsedGw, { gw: lastEvent })}
-                                </span>
-                              </div>
-                              <div className="min-w-0 flex-1 md:flex-none">
-                                <span className="text-chip-name block truncate font-extrabold text-white md:text-sm md:leading-snug">
-                                  {labels.name}
-                                </span>
-                                <span
-                                  className={cn(
-                                    "text-chip-gw mt-0.5 inline-flex rounded-xs px-1.5 py-px font-bold whitespace-nowrap tabular-nums md:hidden",
-                                    isFocused
-                                      ? "bg-gold text-navy"
-                                      : "bg-white/15 text-sky-bright"
-                                  )}
-                                >
-                                  {format(copy.chipUsedGw, { gw: lastEvent })}
-                                </span>
-                              </div>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              aria-pressed={selectedChip === chip.code}
-                              onClick={() =>
-                                setSelectedChip((prev) =>
-                                  prev === chip.code ? null : chip.code
-                                )
-                              }
-                              className={cn(
-                                "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-2 py-2 text-start shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:flex-col md:items-stretch md:justify-between md:gap-2.5 md:p-3",
-                                selectedChip === chip.code
-                                  ? "border-navy/40 bg-slate-50 ring-2 ring-navy/10"
-                                  : "border-border bg-card hover:border-slate-300"
-                              )}
-                            >
-                              <Image
-                                src={getChipImageSrc(chip.code)}
-                                alt=""
-                                width={80}
-                                height={80}
-                                unoptimized
-                                className="size-6 shrink-0 object-contain sm:size-7 md:hidden"
-                              />
-                              <div className="hidden w-full items-center justify-between gap-1.5 md:flex">
-                                <Image
-                                  src={getChipImageSrc(chip.code)}
-                                  alt=""
-                                  width={80}
-                                  height={80}
-                                  unoptimized
-                                  className="size-10 shrink-0 object-contain"
-                                />
-                                <span className="text-chart-axis shrink-0 rounded-sm bg-pitch-soft px-1.5 py-0.5 font-bold whitespace-nowrap text-pitch-strong">
-                                  {copy.chipAvailable}
-                                </span>
-                              </div>
-                              <div className="min-w-0 flex-1 md:flex-none">
-                                <span className="text-chip-name block truncate font-extrabold text-navy md:text-sm md:leading-snug">
-                                  {labels.name}
-                                </span>
-                                <span className="text-chip-gw mt-0.5 inline-flex rounded-xs bg-pitch-soft px-1.5 py-px font-bold whitespace-nowrap text-pitch-strong md:hidden">
-                                  {copy.chipAvailable}
-                                </span>
-                              </div>
-                            </button>
-                          )}
-                        </TooltipTrigger>
-                        <TooltipContent className="max-md:hidden">
-                          {tooltipText}
-                        </TooltipContent>
-                      </Tooltip>
-                    );
-                  })}
-                </div>
-              </TooltipProvider>
-
-              {/* Single-line friendly chip detail bar (never orphans 'نقطة' / 'pts') */}
-              {activeChipRecord && activeChipLabels ? (
-                activeChipLastGw !== null ? (
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Image
-                        src={getChipImageSrc(activeChipRecord.code)}
-                        alt=""
-                        width={40}
-                        height={40}
-                        unoptimized
-                        className="size-5 shrink-0 object-contain"
-                      />
-                      <span className="font-extrabold whitespace-nowrap text-navy">
-                        {activeChipLabels.name}
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="text-muted-foreground/50"
-                      >
-                        ·
-                      </span>
-                      <span className="font-semibold whitespace-nowrap text-muted-foreground">
-                        {format(copy.chipUsedGw, { gw: activeChipLastGw })}
-                      </span>
-                      {activeChipPts !== undefined ? (
-                        <span className="rounded-md bg-pitch-soft px-2 py-0.5 font-heading font-extrabold whitespace-nowrap tabular-nums text-pitch-strong">
-                          {format(dictionary.settings.journey.yourPoints, {
-                            pts: activeChipPts,
-                          })}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelectGw?.(activeChipLastGw);
-                        document
-                          .getElementById("season-journey-card")
-                          ?.scrollIntoView({
-                            behavior: "smooth",
-                            block: "start",
-                          });
-                      }}
-                      className="-my-1 ms-auto inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-lg px-2 font-bold whitespace-nowrap text-sky-strong underline underline-offset-4 transition-colors hover:text-navy md:my-0 md:min-h-8"
-                    >
-                      {copy.viewChipInChart}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs">
-                    <Image
-                      src={getChipImageSrc(activeChipRecord.code)}
-                      alt=""
-                      width={40}
-                      height={40}
-                      unoptimized
-                      className="size-5 shrink-0 object-contain"
-                    />
-                    <p className="min-w-0 leading-relaxed text-navy">
-                      <span className="font-extrabold">
-                        {activeChipLabels.name}:
-                      </span>{" "}
-                      <span className="text-muted-foreground">
-                        {activeChipLabels.hint}
-                      </span>
-                    </p>
-                  </div>
-                )
-              ) : null}
-            </div>
-          ) : null}
-
-          {/* Footer Action Bar */}
+          {/* Clean Footer Action Bar: Change FPL ID & Unlink only */}
           <div className="border-t border-border bg-slate-50/60 px-4 py-3 md:px-5">
             {confirmingUnlink ? (
               <div className="flex flex-col gap-2.5 rounded-xl bg-danger/5 p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1168,51 +857,24 @@ export function FplIdField({
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                  {savedSummary ? (
-                    <ShareTeamCardDialog
-                      locale={locale}
-                      managerId={savedId}
-                      summary={savedSummary}
-                      club={savedClub}
-                      clubDisplayName={clubDisplayName}
-                      history={history}
-                    />
-                  ) : null}
-
-                  <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      loading={refreshing}
-                      disabled={busy}
-                      className="min-h-11 w-full sm:w-auto md:min-h-10"
-                      onClick={onRefresh}
-                    >
-                      <RefreshCw aria-hidden="true" className="size-3.5" />
-                      {copy.refresh}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={refreshing || busy}
-                      className="min-h-11 w-full sm:w-auto md:min-h-10"
-                      onClick={openEditDialog}
-                    >
-                      {copy.update}
-                    </Button>
-                  </div>
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  className="min-h-10 font-semibold"
+                  onClick={openEditDialog}
+                >
+                  {copy.update}
+                </Button>
 
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  disabled={refreshing || busy}
-                  className="min-h-11 w-full text-danger hover:bg-danger/10 hover:text-danger sm:w-auto md:min-h-10"
+                  disabled={busy}
+                  className="min-h-10 font-semibold text-danger hover:bg-danger/10 hover:text-danger"
                   onClick={() => setConfirmingUnlink(true)}
                 >
                   {copy.unlink}

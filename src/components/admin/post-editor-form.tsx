@@ -40,6 +40,7 @@ import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type { EditorialDetailItem, EditorialKind } from "@/lib/content-types";
 import { extractMediaStructureFromHtml } from "@/lib/editorial-split";
+import { formatEditorialTelegramMessage } from "@/lib/telegram-formatters";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { AdminEditorBootstrap } from "@/server/services/content";
@@ -73,11 +74,13 @@ export function PostEditorForm({
   canPublish,
   bootstrap,
   initialPost,
+  defaultSendTelegram = true,
 }: {
   locale: Locale;
   canPublish: boolean;
   bootstrap: AdminEditorBootstrap;
   initialPost: EditorialDetailItem | null;
+  defaultSendTelegram?: boolean;
 }) {
   void _locale;
   const router = useRouter();
@@ -137,7 +140,9 @@ export function PostEditorForm({
     () => initialPost?.taggedPlayers.map((p) => p.id) ?? []
   );
   const [playerSearch, setPlayerSearch] = useState<string>("");
-  const [sendTelegram, setSendTelegram] = useState<boolean>(false);
+  const [sendTelegram, setSendTelegram] = useState<boolean>(
+    initialPost?.telegramNotifiedAt ? false : defaultSendTelegram
+  );
 
   const [recoverableDraft, setRecoverableDraft] =
     useState<SavedLocalDraft | null>(null);
@@ -1152,7 +1157,44 @@ export function PostEditorForm({
           </label>
 
           {canPublish ? (
-            <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  const formatted = formatEditorialTelegramMessage({
+                    locale: "ar",
+                    kind: resolvedSaveKind,
+                    slug: initialPost?.slug ?? "news",
+                    gameweekId: isQuickMode ? null : gameweekId,
+                    clubLabel: selectedClub
+                      ? selectedClub.nameAr || selectedClub.nameEn
+                      : null,
+                    headline: titleAr || titleEn,
+                    excerpt: null,
+                    bodyHtml: bodyAr || bodyEn,
+                    taggedPlayers: selectedPlayers.map((p) => ({
+                      webName: p.webName,
+                      nowCost: p.nowCost,
+                    })),
+                  });
+                  try {
+                    await navigator.clipboard.writeText(formatted.facebookText);
+                    toastSuccess(
+                      "fb-copy-post",
+                      dict.social.copiedForFacebookToast
+                    );
+                  } catch {
+                    // Clipboard ignored
+                  }
+                }}
+                className="gap-1.5 rounded-xl text-xs font-extrabold"
+              >
+                <Copy aria-hidden="true" className="size-3.5 text-action" />
+                <span>{dict.social.copyForFacebookAction}</span>
+              </Button>
+
               {initialPost?.telegramNotifiedAt ? (
                 <div className="text-xs font-semibold text-pitch-strong">
                   <span>

@@ -7,6 +7,7 @@ import {
   getAdminEditorBootstrap,
   getAdminQuickPostsDashboard,
 } from "@/server/services/content";
+import { querySocialSettings } from "@/server/services/social-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -29,10 +30,11 @@ export default async function AdminQuickPostsPage({
         ? (rawEdit[0] ?? null)
         : null;
 
-  const [actor, bootstrap, items] = await Promise.all([
+  const [actor, bootstrap, items, socialSettings] = await Promise.all([
     getStaffActor(),
     getAdminEditorBootstrap(),
     getAdminQuickPostsDashboard(),
+    querySocialSettings(),
   ]);
 
   return (
@@ -42,6 +44,7 @@ export default async function AdminQuickPostsPage({
         bootstrap={bootstrap}
         items={items}
         initialEditId={initialEditId}
+        defaultSendTelegram={socialSettings.autoSendArticlesToTelegram}
       />
     </Container>
   );

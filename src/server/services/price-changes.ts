@@ -49,6 +49,7 @@ import {
   type DetectedPriceChangeInput,
 } from "@/server/sync/price-changes";
 import { getPlayerBoard, queryPlayerBoard } from "./players";
+import { dispatchOfficialPriceChangesBroadcast } from "./social-notifications";
 
 /**
  * Server-side data engine for `/price-changes` (`توقعات تغيّر الأسعار`).
@@ -282,9 +283,16 @@ async function buildFreshPriceChangesBoard(): Promise<PriceChangesBoardData> {
       }
     }
     if (newlyDetectedChanges.length > 0) {
-      await recordDetectedPriceChanges(newlyDetectedChanges, activeGw, now).catch(
-        () => 0
-      );
+      const recorded = await recordDetectedPriceChanges(
+        newlyDetectedChanges,
+        activeGw,
+        now
+      ).catch(() => 0);
+      if (recorded > 0) {
+        void dispatchOfficialPriceChangesBroadcast().catch((err) => {
+          console.error("[price-changes] Telegram dispatch failed:", err);
+        });
+      }
     }
   }
 

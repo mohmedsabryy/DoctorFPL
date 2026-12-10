@@ -4,6 +4,7 @@ import { Container } from "@/components/container";
 import { isLocale } from "@/i18n/config";
 import { canPublishContent, getStaffActor } from "@/lib/admin-auth";
 import { getAdminEditorBootstrap } from "@/server/services/content";
+import { querySocialSettings } from "@/server/services/social-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -15,9 +16,10 @@ export default async function AdminNewPostPage({
   const { locale: raw } = await params;
   if (!isLocale(raw)) notFound();
 
-  const [actor, bootstrap] = await Promise.all([
+  const [actor, bootstrap, socialSettings] = await Promise.all([
     getStaffActor(),
     getAdminEditorBootstrap(),
+    querySocialSettings(),
   ]);
 
   return (
@@ -27,6 +29,7 @@ export default async function AdminNewPostPage({
         canPublish={canPublishContent(actor?.role)}
         bootstrap={bootstrap}
         initialPost={null}
+        defaultSendTelegram={socialSettings.autoSendArticlesToTelegram}
       />
     </Container>
   );

@@ -2,18 +2,22 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
+import { Container } from "@/components/container";
 import { PriceChangesHub } from "@/components/price-changes/price-changes-hub";
+import { TelegramChannelBanner } from "@/components/social/telegram-channel-banner";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { resolveLocaleTelegramChannels } from "@/lib/social-settings";
 import {
   loadManagerSquadPriceShield,
   loadPriceChangesBoard,
   triggerBackgroundPriceChangesRefresh,
 } from "@/server/services/price-changes";
+import { getSocialSettings } from "@/server/services/social-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -28,10 +32,31 @@ export async function generateMetadata({
   const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
   const dictionary = getDictionary(locale);
 
+  const ogImageUrl = `/api/social/price-card?locale=${locale}&mode=official&aspect=og&fallback=1`;
+
   return {
     title: dictionary.priceChanges.metaTitle,
     description: dictionary.priceChanges.metaDescription,
     alternates: alternatesFor("/price-changes", locale),
+    openGraph: {
+      title: dictionary.priceChanges.metaTitle,
+      description: dictionary.priceChanges.metaDescription,
+      type: "website",
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: dictionary.priceChanges.metaTitle,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: dictionary.priceChanges.metaTitle,
+      description: dictionary.priceChanges.metaDescription,
+      images: [ogImageUrl],
+    },
   };
 }
 
@@ -44,10 +69,13 @@ async function resolveLinkedManagerId(userId: string): Promise<number | null> {
 }
 
 async function PriceChangesStreamedContent({ locale }: { locale: Locale }) {
-  const [{ board, needsRefresh }, session] = await Promise.all([
+  const [{ board, needsRefresh }, session, socialSettings] = await Promise.all([
     loadPriceChangesBoard(),
     getSession(),
+    getSocialSettings(),
   ]);
+
+  const tgChannels = resolveLocaleTelegramChannels(socialSettings, locale);
 
   if (needsRefresh) {
     after(async () => {
@@ -70,11 +98,25 @@ async function PriceChangesStreamedContent({ locale }: { locale: Locale }) {
   }
 
   return (
-    <PriceChangesHub
-      locale={locale}
-      initialBoard={board}
-      initialShield={initialShield}
-    />
+    <>
+      <PriceChangesHub
+        locale={locale}
+        initialBoard={board}
+        initialShield={initialShield}
+      />
+      {tgChannels.primary ? (
+        <div className="bg-canvas pb-6">
+          <Container>
+            <TelegramChannelBanner
+              locale={locale}
+              variant="prices"
+              primaryChannelUrl={tgChannels.primary.url}
+              secondaryChannelUrl={tgChannels.secondary?.url ?? null}
+            />
+          </Container>
+        </div>
+      ) : null}
+    </>
   );
 }
 

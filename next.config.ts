@@ -12,6 +12,20 @@ export default function nextConfig(phase: string): NextConfig {
     experimental: {
       optimizePackageImports: ["lucide-react", "radix-ui"],
     },
+    outputFileTracingIncludes: {
+      "/api/social/price-card": [
+        "./public/fonts/**/*",
+        "./src/app/globals.css",
+      ],
+      "/api/cron/price-changes": [
+        "./public/fonts/**/*",
+        "./src/app/globals.css",
+      ],
+      "/api/cron/bootstrap": [
+        "./public/fonts/**/*",
+        "./src/app/globals.css",
+      ],
+    },
     images: {
       remotePatterns: [
         {

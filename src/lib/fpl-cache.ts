@@ -51,6 +51,14 @@ export const CACHE_KEYS = {
     `lock:live:pop-transfers:v1:${gameweekId}`,
   priceChangesBoard: () => "price-changes:board:v1",
   priceChangesRefreshLock: () => "lock:price-changes:refresh:v1",
+  priceChangesNotifyLock: (changeDate: string) =>
+    `lock:social:price-official:${changeDate}`,
+  pricePredictionNotifyLock: (changeDate: string) =>
+    `lock:social:price-predict:${changeDate}`,
+  nextDeadlineMeta: () => "social:deadline:next-gw:v1",
+  deadlineCheckThrottle: () => "lock:social:deadline:tick",
+  deadlineTierLock: (gameweekId: number, tier: string) =>
+    `lock:social:deadline:gw${gameweekId}:${tier}`,
 } as const;
 
 export const CACHE_TTL_SECONDS = {
@@ -89,6 +97,8 @@ export const CACHE_TTL_SECONDS = {
   liveBundleHistorical: 12 * 60 * 60,
   /** Price changes board soft Redis TTL (freshness window is 15m matching FPL cadence). */
   priceChangesBoardSoft: 2 * 60 * 60,
+  /** Cached next GW deadline schedule so 1-min live ticks make 0 DB queries off-window. */
+  nextDeadlineMeta: 15 * 60,
 } as const;
 
 export type CachedValue<T> = {

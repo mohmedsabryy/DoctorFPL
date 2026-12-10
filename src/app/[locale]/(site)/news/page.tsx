@@ -1,12 +1,16 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Container } from "@/components/container";
 import { NewsHub } from "@/components/news/news-hub";
+import { TelegramChannelBanner } from "@/components/social/telegram-channel-banner";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
+import { resolveLocaleTelegramChannels } from "@/lib/social-settings";
 import { getPublicEditorialFeed } from "@/server/services/content";
+import { getSocialSettings } from "@/server/services/social-settings";
 
 export const revalidate = 60;
 
@@ -29,8 +33,28 @@ export async function generateMetadata({
 }
 
 async function DoctorContentStreamed({ locale }: { locale: Locale }) {
-  const items = await getPublicEditorialFeed();
-  return <NewsHub locale={locale} items={items} />;
+  const [items, socialSettings] = await Promise.all([
+    getPublicEditorialFeed(),
+    getSocialSettings(),
+  ]);
+  const tgChannels = resolveLocaleTelegramChannels(socialSettings, locale);
+  return (
+    <>
+      <NewsHub locale={locale} items={items} />
+      {tgChannels.primary ? (
+        <div className="bg-canvas pb-6">
+          <Container className="max-w-5xl">
+            <TelegramChannelBanner
+              locale={locale}
+              variant="news"
+              primaryChannelUrl={tgChannels.primary.url}
+              secondaryChannelUrl={tgChannels.secondary?.url ?? null}
+            />
+          </Container>
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 export default async function DoctorContentPage({ params }: PageProps) {

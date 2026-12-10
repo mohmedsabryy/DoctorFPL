@@ -55,11 +55,13 @@ export function QuickPostsStudio({
   bootstrap,
   items,
   initialEditId,
+  defaultSendTelegram = true,
 }: {
   canPublish: boolean;
   bootstrap: AdminEditorBootstrap;
   items: EditorialDetailItem[];
   initialEditId?: string | null;
+  defaultSendTelegram?: boolean;
 }) {
   const router = useRouter();
   const dict = getDictionary("ar");
@@ -112,7 +114,9 @@ export function QuickPostsStudio({
   const [isPinned, setIsPinned] = useState<boolean>(
     initialEditTarget?.isPinned ?? false
   );
-  const [sendTelegram, setSendTelegram] = useState<boolean>(false);
+  const [sendTelegram, setSendTelegram] = useState<boolean>(
+    initialEditTarget?.telegramNotifiedAt ? false : defaultSendTelegram
+  );
   const [deleteTarget, setDeleteTarget] = useState<EditorialDetailItem | null>(
     null
   );
@@ -143,7 +147,7 @@ export function QuickPostsStudio({
     setTaggedPlayerIds([]);
     setPlayerSearch("");
     setIsPinned(false);
-    setSendTelegram(false);
+    setSendTelegram(defaultSendTelegram);
     setActiveLangTab("ar");
     setEditorSessionKey(`new-${Date.now()}`);
   };

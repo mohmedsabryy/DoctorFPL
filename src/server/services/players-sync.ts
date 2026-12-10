@@ -10,6 +10,7 @@ import {
 } from "@/server/sync/price-changes";
 import { runInWaves } from "@/server/sync/waves";
 import { TAGS } from "./cache";
+import { dispatchOfficialPriceChangesBroadcast } from "./social-notifications";
 
 const BG_PLAYERS_SYNC_TTL_SECONDS = 60 * 60;
 const DIFF_WAVE_SIZE = 80;
@@ -130,10 +131,15 @@ export async function triggerPlayersBackgroundSync(): Promise<void> {
       }
 
       if (detectedPriceChanges.length > 0) {
-        await recordDetectedPriceChanges(
+        const recorded = await recordDetectedPriceChanges(
           detectedPriceChanges,
           activeEvent?.id ?? null
         );
+        if (recorded > 0) {
+          await dispatchOfficialPriceChangesBroadcast().catch((err) => {
+            console.error("[players-sync] price Telegram dispatch failed:", err);
+          });
+        }
       }
 
       await prisma.syncRun.create({
