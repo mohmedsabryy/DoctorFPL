@@ -18,6 +18,7 @@ import { FplManagerHub } from "./fpl-manager-hub";
 import { LinkedAccounts, type OauthReturnFeedback } from "./linked-accounts";
 import { NotificationsCard } from "./notifications-card";
 import { ProfileCard } from "./profile-card";
+import { ProfileHeading } from "./profile-headings";
 import { SecurityControls } from "./security-controls";
 
 export async function generateMetadata({
@@ -238,9 +239,12 @@ async function ProfileStreamedContent({
       {/* Clean Typographic Stadium Banner */}
       <section className="bg-hero-arena border-b border-white/10 text-white">
         <Container className="py-4 md:py-6">
-          <h1 className="font-heading text-display font-extrabold tracking-tight text-white">
-            {copy.title}
-          </h1>
+          <ProfileHeading
+            initialLocale={locale}
+            section="pageTitle"
+            as="h1"
+            className="font-heading text-display font-extrabold tracking-tight text-white"
+          />
         </Container>
       </section>
 
@@ -256,9 +260,11 @@ async function ProfileStreamedContent({
             />
 
             <section className="profile-surface rounded-2xl p-4 md:p-6">
-              <h2 className="font-sans text-lg font-bold tracking-tight text-navy">
-                {copy.notifications.title}
-              </h2>
+              <ProfileHeading
+                initialLocale={locale}
+                section="notifications"
+                className="font-sans text-lg font-bold tracking-tight text-navy"
+              />
               <div className="mt-4">
                 <NotificationsCard
                   initialTelegram={{
@@ -276,9 +282,11 @@ async function ProfileStreamedContent({
           {/* Secondary Column (5 cols on lg+): Account Details, Linked Accounts & Security */}
           <div className="flex flex-col gap-5 md:gap-6 lg:col-span-5">
             <section className="profile-surface rounded-2xl p-4 md:p-6">
-              <h2 className="font-sans text-lg font-bold tracking-tight text-navy">
-                {copy.profile.title}
-              </h2>
+              <ProfileHeading
+                initialLocale={locale}
+                section="profile"
+                className="font-sans text-lg font-bold tracking-tight text-navy"
+              />
               <div className="mt-4">
                 <ProfileCard
                   name={user.name}
@@ -289,9 +297,11 @@ async function ProfileStreamedContent({
             </section>
 
             <section className="profile-surface rounded-2xl p-4 md:p-6">
-              <h2 className="font-sans text-lg font-bold tracking-tight text-navy">
-                {copy.linkedAccounts.title}
-              </h2>
+              <ProfileHeading
+                initialLocale={locale}
+                section="linkedAccounts"
+                className="font-sans text-lg font-bold tracking-tight text-navy"
+              />
 
               <div className="mt-4">
                 <LinkedAccounts
@@ -303,9 +313,11 @@ async function ProfileStreamedContent({
             </section>
 
             <section className="profile-surface rounded-2xl p-4 md:p-6">
-              <h2 className="font-sans text-lg font-bold tracking-tight text-navy">
-                {copy.security.title}
-              </h2>
+              <ProfileHeading
+                initialLocale={locale}
+                section="security"
+                className="font-sans text-lg font-bold tracking-tight text-navy"
+              />
 
               <div className="mt-4">
                 <SecurityControls

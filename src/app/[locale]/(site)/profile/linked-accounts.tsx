@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useActiveLocale } from "@/components/locale-provider";
 import { Check } from "lucide-react";
 import { unlinkSocialAccountAction } from "@/actions/profile";
 import { FacebookMark, GoogleMark } from "@/components/brand-icons";
@@ -54,7 +55,8 @@ export function LinkedAccounts({
 
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
-  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const locale = useActiveLocale(pathLocale);
   const dictionary = getDictionary(locale);
   const copy = dictionary.settings.linkedAccounts;
 

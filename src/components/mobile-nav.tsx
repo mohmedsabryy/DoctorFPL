@@ -12,9 +12,19 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
+import { useActiveLocale } from "@/components/locale-provider";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { cn } from "@/lib/utils";
+
+function stripLocaleSegment(pathname: string): string {
+  const parts = pathname.split("/");
+  if (parts.length > 1 && isLocale(parts[1])) {
+    const rest = parts.slice(2).join("/");
+    return rest ? `/${rest}` : "/";
+  }
+  return pathname || "/";
+}
 
 /**
  * Effortless Mobile Navigation (`< lg`):
@@ -37,7 +47,9 @@ export function MobileBottomNav({
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const segment = pathname.split("/")[1] ?? "";
-  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const locale = useActiveLocale(pathLocale);
+  const routePath = stripLocaleSegment(pathname);
   const copy = getDictionary(locale).nav;
 
   useEffect(() => {
@@ -69,48 +81,44 @@ export function MobileBottomNav({
   const priceChangesHref = localePath(locale, "/price-changes");
   const profileHref = localePath(locale, "/profile");
 
+  const matchesRoute = (basePath: string) =>
+    routePath === basePath || routePath.startsWith(`${basePath}/`);
+
   const isSheetRouteActive =
-    pathname === fixturesHref ||
-    pathname.startsWith(`${fixturesHref}/`) ||
-    pathname === pressHref ||
-    pathname.startsWith(`${pressHref}/`) ||
-    pathname === playersHref ||
-    pathname.startsWith(`${playersHref}/`) ||
-    pathname === fdrHref ||
-    pathname.startsWith(`${fdrHref}/`) ||
-    pathname === priceChangesHref ||
-    pathname.startsWith(`${priceChangesHref}/`) ||
-    pathname === profileHref ||
-    pathname.startsWith(`${profileHref}/`);
+    matchesRoute("/fixtures") ||
+    matchesRoute("/press-conferences") ||
+    matchesRoute("/players") ||
+    matchesRoute("/fdr") ||
+    matchesRoute("/price-changes") ||
+    matchesRoute("/profile");
 
   const primaryTabs = [
     {
       key: "home",
       href: homeHref,
       label: copy.home,
-      active: pathname === homeHref,
+      active: routePath === "/",
       icon: Home,
     },
     {
       key: "live",
       href: liveHref,
       label: copy.live,
-      active: pathname === liveHref || pathname.startsWith(`${liveHref}/`),
+      active: matchesRoute("/live"),
       icon: TrendingUp,
     },
     {
       key: "planner",
       href: plannerHref,
       label: copy.planner,
-      active:
-        pathname === plannerHref || pathname.startsWith(`${plannerHref}/`),
+      active: matchesRoute("/planner"),
       icon: ClipboardList,
     },
     {
       key: "doctor-content",
       href: newsHref,
       label: copy.doctorContent,
-      active: pathname === newsHref || pathname.startsWith(`${newsHref}/`),
+      active: matchesRoute("/news"),
       icon: Newspaper,
     },
   ];
@@ -120,42 +128,37 @@ export function MobileBottomNav({
       key: "fixtures",
       href: fixturesHref,
       label: copy.fixtures,
-      active:
-        pathname === fixturesHref || pathname.startsWith(`${fixturesHref}/`),
+      active: matchesRoute("/fixtures"),
     },
     {
       key: "press",
       href: pressHref,
       label: copy.pressConferences,
-      active: pathname === pressHref || pathname.startsWith(`${pressHref}/`),
+      active: matchesRoute("/press-conferences"),
     },
     {
       key: "players",
       href: playersHref,
       label: copy.players,
-      active:
-        pathname === playersHref || pathname.startsWith(`${playersHref}/`),
+      active: matchesRoute("/players"),
     },
     {
       key: "fdr",
       href: fdrHref,
       label: copy.fdrFull,
-      active: pathname === fdrHref || pathname.startsWith(`${fdrHref}/`),
+      active: matchesRoute("/fdr"),
     },
     {
       key: "price-changes",
       href: priceChangesHref,
       label: copy.priceChangesFull,
-      active:
-        pathname === priceChangesHref ||
-        pathname.startsWith(`${priceChangesHref}/`),
+      active: matchesRoute("/price-changes"),
     },
     {
       key: "profile",
       href: profileHref,
       label: copy.profile,
-      active:
-        pathname === profileHref || pathname.startsWith(`${profileHref}/`),
+      active: matchesRoute("/profile"),
     },
   ];
 

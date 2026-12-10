@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Mic, Search, X } from "lucide-react";
+import { useLocaleContext } from "@/components/locale-provider";
 import { NewsCard } from "@/components/news/news-card";
 import { CONTENT_LANG_STORAGE_KEY } from "@/components/news/news-hub";
 import { TeamBadge } from "@/components/team-badge";
@@ -22,12 +23,14 @@ import { cn } from "@/lib/utils";
  * club filtering across clubs that have published updates.
  */
 export function PressConferencesHub({
-  locale,
+  locale: propLocale,
   items,
 }: {
   locale: Locale;
   items: EditorialCardItem[];
 }) {
+  const { locale: ctxLocale, switchSeq } = useLocaleContext();
+  const locale = ctxLocale ?? propLocale;
   const dict = getDictionary(locale);
   const copy = dict.pressConferences;
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -38,6 +41,13 @@ export function PressConferencesHub({
   const [preferredPostLang, setPreferredPostLang] = useState<"ar" | "en">(
     locale
   );
+  const [syncedSwitchSeq, setSyncedSwitchSeq] = useState(switchSeq);
+
+  if (switchSeq !== syncedSwitchSeq) {
+    setSyncedSwitchSeq(switchSeq);
+    setPreferredPostLang(locale);
+  }
+
   const [liveReactionsByPost, setLiveReactionsByPost] = useState<
     Record<
       string,
@@ -59,6 +69,15 @@ export function PressConferencesHub({
       // Ignore storage errors
     }
   }, []);
+
+  useEffect(() => {
+    if (switchSeq === 0) return;
+    try {
+      window.localStorage.setItem(CONTENT_LANG_STORAGE_KEY, locale);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [locale, switchSeq]);
 
   const handleTogglePostLang = (nextLang: "ar" | "en") => {
     setPreferredPostLang(nextLang);

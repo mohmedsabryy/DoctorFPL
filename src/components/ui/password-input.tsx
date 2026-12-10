@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
+import { useActiveLocale } from "@/components/locale-provider";
 import { Input } from "@/components/ui/input";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -20,7 +21,8 @@ export function PasswordInput({
 
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
-  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const locale = useActiveLocale(pathLocale);
   const labels = getDictionary(locale).a11y;
 
   return (

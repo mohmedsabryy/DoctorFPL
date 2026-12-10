@@ -2,9 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useActiveLocale } from "@/components/locale-provider";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { cn } from "@/lib/utils";
+
+function stripLocaleSegment(pathname: string): string {
+  const parts = pathname.split("/");
+  if (parts.length > 1 && isLocale(parts[1])) {
+    const rest = parts.slice(2).join("/");
+    return rest ? `/${rest}` : "/";
+  }
+  return pathname || "/";
+}
 
 /**
  * Clean, icon-free editorial & sports typography navigation (`PremierLeague.com` /
@@ -22,7 +32,9 @@ export function NavLinks({
 }) {
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
-  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const locale = useActiveLocale(pathLocale);
+  const routePath = stripLocaleSegment(pathname);
   const copy = getDictionary(locale).nav;
 
   const homeHref = localePath(locale, "/");
@@ -67,8 +79,8 @@ export function NavLinks({
           const href =
             item.path === "/" ? homeHref : localePath(locale, item.path);
           const active = item.exact
-            ? pathname === href
-            : pathname === href || pathname.startsWith(`${href}/`);
+            ? routePath === item.path
+            : routePath === item.path || routePath.startsWith(`${item.path}/`);
 
           return (
             <li key={item.key}>

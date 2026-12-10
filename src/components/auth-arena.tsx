@@ -1,8 +1,20 @@
+"use client";
+
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
+import { useActiveLocale } from "@/components/locale-provider";
+import { Button } from "@/components/ui/button";
 import { localePath, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+
+export type AuthArenaCopyKey =
+  | "signIn"
+  | "signUp"
+  | "forgotPassword"
+  | "resetPassword"
+  | "resetPasswordInvalid";
 
 /**
  * Clerk / Vercel-inspired Double-Bezel Pedestal Card for all 5 Auth screens.
@@ -12,8 +24,9 @@ import { getDictionary } from "@/i18n/dictionaries";
  *   heading, and a recessed pedestal footer tray for Sign in <-> Sign up switching.
  */
 export function AuthArena({
-  locale,
+  locale: propLocale,
   mode = "signin",
+  copyKey,
   nextPath = null,
   heading,
   subtitle,
@@ -23,15 +36,79 @@ export function AuthArena({
 }: {
   locale: Locale;
   mode?: "signin" | "signup" | "security";
+  copyKey?: AuthArenaCopyKey;
   nextPath?: string | null;
-  heading: string;
-  subtitle: string;
+  heading?: string;
+  subtitle?: string;
   statusIcon?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   footer?: ReactNode;
 }) {
+  const locale = useActiveLocale(propLocale);
   const auth = getDictionary(locale).auth;
   const nextQuery = nextPath ? `?next=${encodeURIComponent(nextPath)}` : "";
+
+  let resolvedHeading = heading ?? "";
+  let resolvedSubtitle = subtitle ?? "";
+  let resolvedFooter = footer;
+
+  if (copyKey === "signIn") {
+    resolvedHeading = auth.signIn.heading;
+    resolvedSubtitle = auth.signIn.subtitle;
+  } else if (copyKey === "signUp") {
+    resolvedHeading = auth.signUp.heading;
+    resolvedSubtitle = auth.signUp.subtitle;
+  } else if (copyKey === "forgotPassword") {
+    resolvedHeading = auth.forgotPassword.heading;
+    resolvedSubtitle = auth.forgotPassword.subtitle;
+    resolvedFooter = (
+      <p className="inline-flex flex-wrap items-center justify-center gap-1.5">
+        <span>{auth.forgotPassword.remembered}</span>
+        <Link
+          href={localePath(locale, "/signin")}
+          className="inline-flex items-center gap-1 font-bold text-sky-strong underline underline-offset-4 hover:text-navy"
+        >
+          <ArrowLeft aria-hidden="true" className="size-3.5 rtl:rotate-180" />
+          {auth.forgotPassword.backToSignIn}
+        </Link>
+      </p>
+    );
+  } else if (copyKey === "resetPassword") {
+    resolvedHeading = auth.resetPassword.heading;
+    resolvedSubtitle = auth.resetPassword.subtitle;
+    resolvedFooter = (
+      <Link
+        href={localePath(locale, "/signin")}
+        className="inline-flex items-center gap-1.5 font-bold text-sky-strong underline underline-offset-4 hover:text-navy"
+      >
+        <ArrowLeft aria-hidden="true" className="size-3.5 rtl:rotate-180" />
+        {auth.resetPassword.backToSignIn}
+      </Link>
+    );
+  } else if (copyKey === "resetPasswordInvalid") {
+    resolvedHeading = auth.resetPassword.invalidHeading;
+    resolvedSubtitle = auth.resetPassword.invalidBody;
+    resolvedFooter = (
+      <Link
+        href={localePath(locale, "/signin")}
+        className="inline-flex items-center gap-1.5 font-bold text-sky-strong underline underline-offset-4 hover:text-navy"
+      >
+        <ArrowLeft aria-hidden="true" className="size-3.5 rtl:rotate-180" />
+        {auth.resetPassword.backToSignIn}
+      </Link>
+    );
+  }
+
+  const resolvedChildren =
+    copyKey === "resetPasswordInvalid" ? (
+      <Button asChild size="lg" className="w-full">
+        <Link href={localePath(locale, "/forgot-password")}>
+          {auth.resetPassword.requestNew}
+        </Link>
+      </Button>
+    ) : (
+      children
+    );
 
   return (
     <div className="m-auto w-full px-4 py-8 sm:px-6 md:py-12">
@@ -48,14 +125,14 @@ export function AuthArena({
             )}
 
             <h1 className="font-sans text-xl font-bold tracking-tight text-navy sm:text-2xl">
-              {heading}
+              {resolvedHeading}
             </h1>
             <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-              {subtitle}
+              {resolvedSubtitle}
             </p>
           </div>
 
-          <div className="mt-6 flex flex-col gap-4">{children}</div>
+          <div className="mt-6 flex flex-col gap-4">{resolvedChildren}</div>
         </div>
 
         {/* Recessed Pedestal Footer */}
@@ -79,9 +156,9 @@ export function AuthArena({
               {auth.signUp.signIn}
             </Link>
           </div>
-        ) : footer ? (
+        ) : resolvedFooter ? (
           <div className="px-4 py-3 text-center text-xs text-muted-foreground sm:text-sm">
-            {footer}
+            {resolvedFooter}
           </div>
         ) : null}
       </div>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ViewerSquadState } from "@/app/api/fixtures/live/route";
+import { useActiveLocale } from "@/components/locale-provider";
 import type { Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { dayKeyInSiteZone, formatDayHeading } from "@/lib/datetime";
@@ -76,7 +77,7 @@ interface Group {
 export function FixturesBoard({
   fixtures,
   gameweekId,
-  locale,
+  locale: propLocale,
   initialMatchId = null,
 }: {
   fixtures: FixtureListItem[];
@@ -85,6 +86,7 @@ export function FixturesBoard({
   /** The ?match= deep link, already validated against this gameweek's list. */
   initialMatchId?: number | null;
 }) {
+  const locale = useActiveLocale(propLocale);
   const dictionary = getDictionary(locale);
   const copy = dictionary.fixtures;
 

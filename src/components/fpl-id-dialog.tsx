@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { HelpCircle } from "lucide-react";
+import { useActiveLocale } from "@/components/locale-provider";
 import {
   Dialog,
   DialogContent,
@@ -24,7 +25,8 @@ export function FplIdDialog({ className }: { className?: string }) {
   // a locale segment, so copy is resolved from the pathname.
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
-  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const locale = useActiveLocale(pathLocale);
   const copy = getDictionary(locale).settings.fplId;
 
   return (

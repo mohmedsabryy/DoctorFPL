@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
+import { useActiveLocale } from "@/components/locale-provider"
 import { Button } from "@/components/ui/button"
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config"
 import { getDictionary } from "@/i18n/dictionaries"
@@ -18,7 +19,8 @@ import { getDictionary } from "@/i18n/dictionaries"
 function useCloseLabel(): string {
   const pathname = usePathname()
   const segment = pathname.split("/")[1] ?? ""
-  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE
+  const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE
+  const locale = useActiveLocale(pathLocale)
   return getDictionary(locale).common.close
 }
 

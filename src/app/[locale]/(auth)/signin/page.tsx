@@ -34,15 +34,12 @@ export default async function SignInPage({
     redirect(localePath(locale, nextPath ?? "/"));
   }
 
-  const copy = getDictionary(locale).auth.signIn;
-
   return (
     <AuthArena
       locale={locale}
       mode="signin"
+      copyKey="signIn"
       nextPath={nextPath}
-      heading={copy.heading}
-      subtitle={copy.subtitle}
     >
       <SocialButtons callbackURL={localePath(locale, nextPath ?? "/")} />
       <SignInForm nextPath={nextPath} />

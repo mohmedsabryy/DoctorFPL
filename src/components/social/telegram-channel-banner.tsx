@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import { BellRing, ExternalLink } from "lucide-react";
+import { useActiveLocale } from "@/components/locale-provider";
 import { TelegramSocialIcon } from "@/components/social-icons";
 import { localePath, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -11,19 +14,43 @@ import { cn } from "@/lib/utils";
  * Telegram channel URL is configured in `/admin/social`.
  */
 export function TelegramChannelBanner({
-  locale,
+  locale: propLocale,
   variant,
   primaryChannelUrl,
   secondaryChannelUrl,
+  arChannelUrl,
+  enChannelUrl,
   className,
 }: {
   locale: Locale;
   variant: "prices" | "news";
-  primaryChannelUrl: string | null;
+  primaryChannelUrl?: string | null;
   secondaryChannelUrl?: string | null;
+  arChannelUrl?: string | null;
+  enChannelUrl?: string | null;
   className?: string;
 }) {
-  if (!primaryChannelUrl) return null;
+  const locale = useActiveLocale(propLocale);
+
+  const hasExplicitLocaleUrls =
+    arChannelUrl !== undefined || enChannelUrl !== undefined;
+
+  let resolvedPrimary: string | null = primaryChannelUrl ?? null;
+  let resolvedSecondary: string | null = secondaryChannelUrl ?? null;
+
+  if (hasExplicitLocaleUrls) {
+    const ar = arChannelUrl || null;
+    const en = enChannelUrl || null;
+    if (locale === "ar") {
+      resolvedPrimary = ar ?? en;
+      resolvedSecondary = ar && en ? en : null;
+    } else {
+      resolvedPrimary = en ?? ar;
+      resolvedSecondary = ar && en ? ar : null;
+    }
+  }
+
+  if (!resolvedPrimary) return null;
 
   const copy = getDictionary(locale).social;
   const title =
@@ -54,7 +81,7 @@ export function TelegramChannelBanner({
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <a
-            href={primaryChannelUrl}
+            href={resolvedPrimary}
             target="_blank"
             rel="noopener noreferrer"
             className="btn-tactile-pitch inline-flex h-9.5 items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold whitespace-nowrap text-navy-deep"
@@ -72,9 +99,9 @@ export function TelegramChannelBanner({
             <span>{copy.bannerBotCta}</span>
           </Link>
 
-          {secondaryChannelUrl ? (
+          {resolvedSecondary ? (
             <a
-              href={secondaryChannelUrl}
+              href={resolvedSecondary}
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs font-bold text-white/75 underline decoration-white/30 underline-offset-4 transition-colors hover:text-pitch"

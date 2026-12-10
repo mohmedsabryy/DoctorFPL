@@ -8,7 +8,10 @@ import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
-import { resolveLocaleTelegramChannels } from "@/lib/social-settings";
+import {
+  resolveLocaleTelegramChannels,
+  resolveTelegramChannelJoinUrl,
+} from "@/lib/social-settings";
 import { getPublicEditorialFeed } from "@/server/services/content";
 import { getSocialSettings } from "@/server/services/social-settings";
 
@@ -38,6 +41,16 @@ async function DoctorContentStreamed({ locale }: { locale: Locale }) {
     getSocialSettings(),
   ]);
   const tgChannels = resolveLocaleTelegramChannels(socialSettings, locale);
+  const arChannelUrl =
+    resolveTelegramChannelJoinUrl(
+      socialSettings.telegramChannelArUrl,
+      socialSettings.telegramChannelArId
+    ) || null;
+  const enChannelUrl =
+    resolveTelegramChannelJoinUrl(
+      socialSettings.telegramChannelEnUrl,
+      socialSettings.telegramChannelEnId
+    ) || null;
   return (
     <>
       <NewsHub locale={locale} items={items} />
@@ -49,6 +62,8 @@ async function DoctorContentStreamed({ locale }: { locale: Locale }) {
               variant="news"
               primaryChannelUrl={tgChannels.primary.url}
               secondaryChannelUrl={tgChannels.secondary?.url ?? null}
+              arChannelUrl={arChannelUrl}
+              enChannelUrl={enChannelUrl}
             />
           </Container>
         </div>

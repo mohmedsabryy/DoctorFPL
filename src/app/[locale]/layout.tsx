@@ -8,6 +8,7 @@ import {
   Inter,
 } from "next/font/google";
 import { ActionFeedbackDialog } from "@/components/action-feedback-dialog";
+import { LocaleProvider } from "@/components/locale-provider";
 import { NavigationProgressBar } from "@/components/navigation-progress";
 import { Toaster } from "@/components/ui/sonner";
 import { LOCALES, dirFor, htmlLang, isLocale } from "@/i18n/config";
@@ -148,14 +149,16 @@ export default async function LocaleLayout({
         />
       </head>
       <body className="flex min-h-dvh flex-col">
-        <Suspense fallback={null}>
-          <NavigationProgressBar />
-        </Suspense>
-        {children}
-        {/* Mounted once at the root so both route groups share one feedback host,
-            and so it survives the /[locale] move without being duplicated. */}
-        <ActionFeedbackDialog locale={locale} />
-        <Toaster />
+        <LocaleProvider initialLocale={locale}>
+          <Suspense fallback={null}>
+            <NavigationProgressBar />
+          </Suspense>
+          {children}
+          {/* Mounted once at the root so both route groups share one feedback host,
+              and so it survives the /[locale] move without being duplicated. */}
+          <ActionFeedbackDialog locale={locale} />
+          <Toaster />
+        </LocaleProvider>
       </body>
     </html>
   );

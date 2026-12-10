@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { linkFplManagerAction } from "@/actions/fpl-manager";
 import { Container } from "@/components/container";
+import { useActiveLocale } from "@/components/locale-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -273,7 +274,7 @@ export function LiveHub({
   initialData,
   initialViewer,
   initialRequestedId,
-  locale,
+  locale: propLocale,
 }: {
   initialData: LiveManagerDashboardData | null;
   initialViewer: {
@@ -283,6 +284,7 @@ export function LiveHub({
   initialRequestedId: number | null;
   locale: Locale;
 }) {
+  const locale = useActiveLocale(propLocale);
   const dictionary = getDictionary(locale);
   const copy = dictionary.live;
 

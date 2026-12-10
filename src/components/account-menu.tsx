@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown, LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { useActiveLocale } from "@/components/locale-provider";
 import { SignOutConfirmContent } from "@/components/sign-out-button";
 import { UserAvatar } from "@/components/user-avatar";
 import {
@@ -13,7 +14,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Dialog } from "@/components/ui/dialog";
-import { localePath, type Locale } from "@/i18n/config";
+import { dirFor, localePath, type Locale } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
 import { cn } from "@/lib/utils";
 
 /**
@@ -25,9 +27,9 @@ import { cn } from "@/lib/utils";
  *   icon-paired `Manager Profile` and `Sign out` actions.
  */
 export function AccountMenu({
-  locale,
+  locale: propLocale,
   user,
-  labels,
+  labels: initialLabels,
 }: {
   locale: Locale;
   user: {
@@ -36,7 +38,7 @@ export function AccountMenu({
     image: string | null;
     isStaff?: boolean;
   };
-  labels: {
+  labels?: {
     accountMenu: string;
     profile: string;
     admin?: string;
@@ -45,12 +47,25 @@ export function AccountMenu({
     cancel: string;
   };
 }) {
+  const locale = useActiveLocale(propLocale);
+  const dict = getDictionary(locale);
+  const labels =
+    locale === propLocale && initialLabels
+      ? initialLabels
+      : {
+          accountMenu: dict.nav.accountMenu,
+          profile: dict.nav.profile,
+          admin: dict.nav.admin,
+          signOut: dict.nav.signOut,
+          signOutConfirmTitle: dict.nav.signOutConfirmTitle,
+          cancel: dict.common.cancel,
+        };
   const [confirmOpen, setConfirmOpen] = useState(false);
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu dir={dirFor(locale)}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"

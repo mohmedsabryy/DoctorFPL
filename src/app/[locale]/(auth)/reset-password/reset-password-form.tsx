@@ -6,6 +6,7 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { usePathname } from "next/navigation";
+import { useActiveLocale } from "@/components/locale-provider";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary, format } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
@@ -22,7 +23,8 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
-  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const locale = useActiveLocale(pathLocale);
   const copy = getDictionary(locale).auth.resetPassword;
 
   const bothLongEnough =

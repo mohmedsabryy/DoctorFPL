@@ -655,21 +655,6 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   }
 }
 
-/* Smooth cross-fade when flipping locale & writing direction (RTL <-> LTR) */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 165ms;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
-  }
-}
-
 /* ── Quiet Auth Pitch-Blueprint Canvas & Vercel/Clerk Pedestal Card ──────── */
 .bg-auth-blueprint {
   background-color: var(--color-canvas);

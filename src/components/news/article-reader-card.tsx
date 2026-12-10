@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Clock, Languages } from "lucide-react";
 import { AdSlot, areAdsRenderable } from "@/components/ad-slot";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
+import { useLocaleContext } from "@/components/locale-provider";
 import { LocalTime } from "@/components/local-time";
 import { EditorialHtmlContent } from "@/components/news/editorial-html-content";
 import { CONTENT_LANG_STORAGE_KEY } from "@/components/news/news-hub";
@@ -38,7 +39,7 @@ const CREDIBILITY_STYLE: Record<EditorialCredibility, string> = {
  * - Standalone `Read Next` card separated cleanly on the canvas.
  */
 export function ArticleReaderCard({
-  locale,
+  locale: propLocale,
   post,
   safeBodyAr,
   safeBodyEn,
@@ -50,6 +51,8 @@ export function ArticleReaderCard({
   safeBodyEn: string;
   related: EditorialCardItem[];
 }) {
+  const { locale: ctxLocale, switchSeq } = useLocaleContext();
+  const locale = ctxLocale ?? propLocale;
   const siteCopy = getDictionary(locale).news;
   const isBilingual = post.hasAr && post.hasEn;
 
@@ -57,6 +60,12 @@ export function ArticleReaderCard({
   const progressFillRef = useRef<HTMLDivElement | null>(null);
 
   const [preferredLang, setPreferredLang] = useState<"ar" | "en">(locale);
+  const [syncedSwitchSeq, setSyncedSwitchSeq] = useState(switchSeq);
+
+  if (switchSeq !== syncedSwitchSeq) {
+    setSyncedSwitchSeq(switchSeq);
+    setPreferredLang(locale);
+  }
 
   useEffect(() => {
     try {
@@ -68,6 +77,28 @@ export function ArticleReaderCard({
       // Ignore storage errors
     }
   }, []);
+
+  useEffect(() => {
+    if (switchSeq === 0) return;
+    try {
+      window.localStorage.setItem(CONTENT_LANG_STORAGE_KEY, locale);
+    } catch {
+      // Ignore storage errors
+    }
+    const nextTitle =
+      locale === "ar"
+        ? post.titleAr ||
+          post.shortTextAr?.slice(0, 70) ||
+          post.titleEn ||
+          post.shortTextEn?.slice(0, 70) ||
+          post.slug
+        : post.titleEn ||
+          post.shortTextEn?.slice(0, 70) ||
+          post.titleAr ||
+          post.shortTextAr?.slice(0, 70) ||
+          post.slug;
+    document.title = `${nextTitle} — DoctorFPL`;
+  }, [locale, post, switchSeq]);
 
   // Zero-rerender 60fps reading progress bar synced to `<article>` bounds
   useEffect(() => {

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/user-avatar";
 import { usePathname } from "next/navigation";
+import { useActiveLocale } from "@/components/locale-provider";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { toastError, toastSuccess } from "@/lib/toast";
@@ -25,7 +26,8 @@ export function ProfileCard({
 }) {
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
-  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const locale = useActiveLocale(pathLocale);
   const copy = getDictionary(locale).settings.profile;
 
   const [editing, setEditing] = useState(false);

@@ -3,8 +3,13 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { FacebookMark, GoogleMark } from "@/components/brand-icons";
+import { useActiveLocale } from "@/components/locale-provider";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import {
+  DEFAULT_LOCALE,
+  isLocale,
+  switchLocaleInPath,
+} from "@/i18n/config";
 import { getDictionary, format } from "@/i18n/dictionaries";
 import { authClient } from "@/lib/auth-client";
 
@@ -26,17 +31,15 @@ export function SocialButtons({
 
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
-  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const locale = useActiveLocale(pathLocale);
   const copy = getDictionary(locale).auth.social;
 
   async function start(provider: Provider) {
     setError(null);
     setPending(provider);
 
-    const targetCallback =
-      callbackURL === `/${locale}` || callbackURL.startsWith(`/${locale}/`)
-        ? callbackURL
-        : localePath(locale, callbackURL);
+    const targetCallback = switchLocaleInPath(callbackURL, locale);
 
     const { error: signInError } = await authClient.signIn.social({
       provider,

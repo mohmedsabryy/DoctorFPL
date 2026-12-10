@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, SearchX } from "lucide-react";
 import { Container } from "@/components/container";
 import { DataFreshness } from "@/components/data-freshness";
+import { useActiveLocale } from "@/components/locale-provider";
 import { Pagination } from "@/components/players/pagination";
 import {
   CompareDock,
@@ -51,7 +52,7 @@ export function PlayersHub({
   initialQuery,
   initialHistory,
   meta,
-  locale,
+  locale: propLocale,
 }: {
   rows: PlayerBoardItem[];
   teams: PlayerTeamRef[];
@@ -61,6 +62,7 @@ export function PlayersHub({
   meta: FreshMeta;
   locale: Locale;
 }) {
+  const locale = useActiveLocale(propLocale);
   const dictionary = getDictionary(locale);
   const copy = dictionary.players;
 

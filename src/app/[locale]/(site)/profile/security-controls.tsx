@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useActiveLocale } from "@/components/locale-provider";
 import { MailCheck } from "lucide-react";
 import {
   deleteAccountAction,
@@ -32,12 +33,11 @@ export function SecurityControls({
   email,
   hasPassword,
   otherSessionsCount,
-  signOutLabels,
 }: {
   email: string;
   hasPassword: boolean;
   otherSessionsCount: number;
-  signOutLabels: {
+  signOutLabels?: {
     title: string;
     cancel: string;
     confirm: string;
@@ -46,9 +46,15 @@ export function SecurityControls({
   const router = useRouter();
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
-  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const locale = useActiveLocale(pathLocale);
   const dictionary = getDictionary(locale);
   const copy = dictionary.settings.security;
+  const signOutLabels = {
+    title: dictionary.nav.signOutConfirmTitle,
+    cancel: dictionary.common.cancel,
+    confirm: dictionary.nav.signOut,
+  };
 
   // Password modal state
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);

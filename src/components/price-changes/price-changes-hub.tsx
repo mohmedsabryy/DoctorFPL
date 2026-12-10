@@ -24,6 +24,7 @@ import {
   Star,
 } from "lucide-react";
 import { Container } from "@/components/container";
+import { useActiveLocale } from "@/components/locale-provider";
 import { FixtureStrip } from "@/components/players/fixture-strip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -156,7 +157,7 @@ function shortAssessmentTag(
 }
 
 export function PriceChangesHub({
-  locale,
+  locale: propLocale,
   initialBoard,
   initialShield,
 }: {
@@ -164,6 +165,7 @@ export function PriceChangesHub({
   initialBoard: PriceChangesBoardData;
   initialShield: ManagerSquadPriceShield | null;
 }) {
+  const locale = useActiveLocale(propLocale);
   const copy = getDictionary(locale).priceChanges;
   const [, startTransition] = useTransition();
 

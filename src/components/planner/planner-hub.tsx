@@ -26,6 +26,7 @@ import {
   syncGuestDraftsAction,
 } from "@/actions/planner";
 import { Container } from "@/components/container";
+import { useActiveLocale } from "@/components/locale-provider";
 import { CompareDraftsDialog } from "@/components/planner/compare-drafts-dialog";
 import { ImportPlannerTeamDialog } from "@/components/planner/import-team-dialog";
 import { PlannerAuthGateDialog } from "@/components/planner/planner-auth-gate-dialog";
@@ -222,7 +223,7 @@ function appendCollapsedMove(
 export function PlannerHub({
   wireDataset,
   baseGw,
-  locale,
+  locale: propLocale,
   isAuthenticated,
   linkedManagerId,
   initialServerDrafts,
@@ -238,6 +239,7 @@ export function PlannerHub({
   initialLinkedSeedPayload: PlannerDraftPayload | null;
   initialLinkedTeamName: string | null;
 }) {
+  const locale = useActiveLocale(propLocale);
   const dataset = useMemo(
     () => hydratePlannerDataset(wireDataset),
     [wireDataset]

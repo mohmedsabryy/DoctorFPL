@@ -5,6 +5,7 @@ import { Container } from "@/components/container";
 import { FdrMatrix } from "@/components/fdr/fdr-matrix";
 import { FdrToolbar } from "@/components/fdr/fdr-toolbar";
 import { SaveFdrImageDialog } from "@/components/fdr/save-fdr-image-dialog";
+import { useActiveLocale } from "@/components/locale-provider";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
@@ -32,13 +33,14 @@ export function FdrHub({
   dataset,
   initialQuery,
   defaultOpenGwId,
-  locale,
+  locale: propLocale,
 }: {
   dataset: FdrDataset;
   initialQuery: FdrQuery;
   defaultOpenGwId: number;
   locale: Locale;
 }) {
+  const locale = useActiveLocale(propLocale);
   const dictionary = getDictionary(locale);
   const copy = dictionary.fdr;
 

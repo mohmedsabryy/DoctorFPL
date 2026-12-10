@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AlertCircle, Check } from "lucide-react";
 import { FacebookMark, GoogleMark } from "@/components/brand-icons";
+import { useActiveLocale } from "@/components/locale-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -45,7 +46,8 @@ function ProviderMark({ provider }: { provider: FeedbackProvider }) {
   return <TelegramGlyph className="size-7 text-sky-strong" />;
 }
 
-export function ActionFeedbackDialog({ locale }: { locale: Locale }) {
+export function ActionFeedbackDialog({ locale: propLocale }: { locale: Locale }) {
+  const locale = useActiveLocale(propLocale);
   const feedback = useSyncExternalStore(
     subscribeFeedback,
     getFeedbackSnapshot,

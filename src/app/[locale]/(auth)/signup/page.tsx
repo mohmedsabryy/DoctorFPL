@@ -34,15 +34,12 @@ export default async function SignUpPage({
     redirect(localePath(locale, nextPath ?? "/"));
   }
 
-  const copy = getDictionary(locale).auth.signUp;
-
   return (
     <AuthArena
       locale={locale}
       mode="signup"
+      copyKey="signUp"
       nextPath={nextPath}
-      heading={copy.heading}
-      subtitle={copy.subtitle}
     >
       <SocialButtons callbackURL={localePath(locale, nextPath ?? "/")} />
       <SignUpForm nextPath={nextPath} />

@@ -11,7 +11,10 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { resolveLocaleTelegramChannels } from "@/lib/social-settings";
+import {
+  resolveLocaleTelegramChannels,
+  resolveTelegramChannelJoinUrl,
+} from "@/lib/social-settings";
 import {
   loadManagerSquadPriceShield,
   loadPriceChangesBoard,
@@ -76,6 +79,16 @@ async function PriceChangesStreamedContent({ locale }: { locale: Locale }) {
   ]);
 
   const tgChannels = resolveLocaleTelegramChannels(socialSettings, locale);
+  const arChannelUrl =
+    resolveTelegramChannelJoinUrl(
+      socialSettings.telegramChannelArUrl,
+      socialSettings.telegramChannelArId
+    ) || null;
+  const enChannelUrl =
+    resolveTelegramChannelJoinUrl(
+      socialSettings.telegramChannelEnUrl,
+      socialSettings.telegramChannelEnId
+    ) || null;
 
   if (needsRefresh) {
     after(async () => {
@@ -112,6 +125,8 @@ async function PriceChangesStreamedContent({ locale }: { locale: Locale }) {
               variant="prices"
               primaryChannelUrl={tgChannels.primary.url}
               secondaryChannelUrl={tgChannels.secondary?.url ?? null}
+              arChannelUrl={arChannelUrl}
+              enChannelUrl={enChannelUrl}
             />
           </Container>
         </div>

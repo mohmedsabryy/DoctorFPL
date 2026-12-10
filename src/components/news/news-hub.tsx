@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Newspaper, Search, X } from "lucide-react";
 import { AdSlot, areAdsRenderable } from "@/components/ad-slot";
+import { useLocaleContext } from "@/components/locale-provider";
 import { NewsCard } from "@/components/news/news-card";
 import { Button } from "@/components/ui/button";
 import type { Locale } from "@/i18n/config";
@@ -22,12 +23,14 @@ export const CONTENT_LANG_STORAGE_KEY = "doctorfpl_content_lang";
  * uncluttered vertical feed, each post distinguished by its subtle tag.
  */
 export function NewsHub({
-  locale,
+  locale: propLocale,
   items,
 }: {
   locale: Locale;
   items: EditorialCardItem[];
 }) {
+  const { locale: ctxLocale, switchSeq } = useLocaleContext();
+  const locale = ctxLocale ?? propLocale;
   const copy = getDictionary(locale).news;
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const adsActive = areAdsRenderable();
@@ -37,6 +40,13 @@ export function NewsHub({
   const [preferredPostLang, setPreferredPostLang] = useState<"ar" | "en">(
     locale
   );
+  const [syncedSwitchSeq, setSyncedSwitchSeq] = useState(switchSeq);
+
+  if (switchSeq !== syncedSwitchSeq) {
+    setSyncedSwitchSeq(switchSeq);
+    setPreferredPostLang(locale);
+  }
+
   const [liveReactionsByPost, setLiveReactionsByPost] = useState<
     Record<
       string,
@@ -58,6 +68,15 @@ export function NewsHub({
       // Ignore storage errors
     }
   }, []);
+
+  useEffect(() => {
+    if (switchSeq === 0) return;
+    try {
+      window.localStorage.setItem(CONTENT_LANG_STORAGE_KEY, locale);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [locale, switchSeq]);
 
   const handleTogglePostLang = (nextLang: "ar" | "en") => {
     setPreferredPostLang(nextLang);

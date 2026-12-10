@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useActiveLocale } from "@/components/locale-provider";
 import type { DeadlineTier } from "@prisma/client";
 import {
   Bell,
@@ -111,7 +112,8 @@ export function NotificationsCard({
   const router = useRouter();
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
-  const locale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE;
+  const locale = useActiveLocale(pathLocale);
   const dictionary = getDictionary(locale);
   const copy = dictionary.settings.notifications;
 
