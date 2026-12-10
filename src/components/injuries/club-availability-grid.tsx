@@ -1,10 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowLeftRight, CheckCircle2, ChevronDown } from "lucide-react";
+import { CheckCircle2, ChevronDown } from "lucide-react";
 import { FixtureStrip } from "@/components/players/fixture-strip";
 import { PlayerImage } from "@/components/player-image";
-import { PositionBadge } from "@/components/players/position-badge";
 import { TeamBadge } from "@/components/team-badge";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
@@ -15,17 +14,13 @@ import type {
 } from "@/lib/injuries-types";
 import { formatTenthsPrice } from "@/lib/price-changes-engine";
 import { cn } from "@/lib/utils";
-import {
-  formatMissedMatchesLabel,
-  parseInjuryDetails,
-  resolveStatusChip,
-} from "./injury-helpers";
+import { parseInjuryDetails, resolveStatusChip } from "./injury-helpers";
 import { YellowCardMeter } from "./referee-card-icons";
 
 /**
- * Tab 3: "By Club" (`حسب النادي`) — 20 Premier League club accordion cards
- * showing every club's injuries, doubts, suspensions, and 1–2 yellow-card
- * tightrope watch list in one scannable pre-deadline view.
+ * Tab 3: "Clubs" (`الأندية`) — 20 Premier League club accordion cards showing
+ * active injuries, doubts, suspensions, and 1–2 yellow-card watch players
+ * (strictly excluding departed/unavailable players and redundant action buttons).
  */
 export function ClubAvailabilityGrid({
   locale,
@@ -34,7 +29,6 @@ export function ClubAvailabilityGrid({
   ownedIds,
   onlyMyTeam,
   onSelectPlayer,
-  onFindReplacement,
 }: {
   locale: Locale;
   teams: ReadonlyArray<InjuryTeamSummary>;
@@ -42,7 +36,6 @@ export function ClubAvailabilityGrid({
   ownedIds: ReadonlySet<number>;
   onlyMyTeam: boolean;
   onSelectPlayer: (player: InjuryPlayerItem) => void;
-  onFindReplacement: (player: InjuryPlayerItem) => void;
 }) {
   const dictionary = getDictionary(locale);
   const copy = dictionary.injuries;
@@ -58,14 +51,14 @@ export function ClubAvailabilityGrid({
     }
     for (const p of players) {
       if (onlyMyTeam && !ownedIds.has(p.id)) continue;
+      if (p.category === "unavailable") continue;
       const bucket = map.get(p.teamId);
       if (!bucket) continue;
 
       if (
         p.category === "injured" ||
         p.category === "doubtful" ||
-        p.category === "suspended" ||
-        (p.category === "unavailable" && !p.isDepartedOrLoaned)
+        p.category === "suspended"
       ) {
         bucket.absences.push(p);
       }
@@ -76,7 +69,13 @@ export function ClubAvailabilityGrid({
 
     for (const bucket of map.values()) {
       bucket.absences.sort((a, b) => {
-        const order = { suspended: 0, injured: 1, doubtful: 2, unavailable: 3, available: 4 };
+        const order = {
+          suspended: 0,
+          injured: 1,
+          doubtful: 2,
+          unavailable: 3,
+          available: 4,
+        };
         if (order[a.category] !== order[b.category]) {
           return order[a.category] - order[b.category];
         }
@@ -102,7 +101,7 @@ export function ClubAvailabilityGrid({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-3.5">
+    <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 lg:gap-3">
       {teams.map((team) => {
         const bucket = playersByTeam.get(team.id) ?? {
           absences: [],
@@ -119,12 +118,6 @@ export function ClubAvailabilityGrid({
           locale,
           dictionary
         );
-
-        const activeCutoff = team.finishedFixtures < 19 ? 19 : 32;
-        const activeMatchesLeft =
-          team.finishedFixtures < 19
-            ? team.matchesUntil5Reset
-            : team.matchesUntil10Reset;
 
         const hasAbsences =
           team.injuredCount + team.doubtfulCount + team.suspendedCount > 0;
@@ -144,22 +137,21 @@ export function ClubAvailabilityGrid({
                 <TeamBadge
                   code={team.code}
                   shortName={team.shortName}
-                  className="size-8 shrink-0 sm:size-9"
+                  className="size-8 shrink-0"
                 />
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex items-center gap-1.5">
                     <span className="truncate text-sm font-extrabold text-navy">
                       {localizedClub}
                     </span>
                     <span
                       dir="ltr"
-                      className="rounded-md bg-slate-100 px-1.5 py-0.5 text-chip-gw font-bold text-slate-600"
+                      className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-chip-gw font-bold text-slate-600"
                     >
                       {team.shortName}
                     </span>
                   </div>
 
-                  {/* Compact Club Status Pills */}
                   <div className="mt-1 flex flex-wrap items-center gap-1">
                     {!hasAbsences && team.oneAwayCount === 0 ? (
                       <span className="inj-pill-owned inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-chip-gw font-bold">
@@ -203,23 +195,15 @@ export function ClubAvailabilityGrid({
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
-                <div className="hidden flex-col items-end gap-0.5 sm:flex">
-                  {team.nextFixture ? (
+                {team.nextFixture ? (
+                  <div className="hidden sm:block">
                     <FixtureStrip
                       fixtures={[team.nextFixture]}
                       locale={locale}
                       limit={1}
                     />
-                  ) : null}
-                  {activeMatchesLeft > 0 ? (
-                    <span className="text-chip-gw font-semibold text-slate-500 tabular-nums">
-                      {format(copy.clubCardResetMeta, {
-                        matches: activeMatchesLeft,
-                        cutoff: activeCutoff,
-                      })}
-                    </span>
-                  ) : null}
-                </div>
+                  </div>
+                ) : null}
 
                 <span className="inline-flex size-7 items-center justify-center rounded-full bg-slate-100 text-slate-600">
                   <ChevronDown
@@ -233,7 +217,6 @@ export function ClubAvailabilityGrid({
               </div>
             </button>
 
-            {/* Smooth CSS-Grid Inline Accordion Body */}
             <div
               className="fixture-accordion"
               data-open={isOpen ? "true" : "false"}
@@ -248,7 +231,7 @@ export function ClubAvailabilityGrid({
                     <div className="space-y-3">
                       {bucket.absences.length > 0 ? (
                         <div className="space-y-1.5">
-                          <p className="text-chip-gw font-extrabold text-slate-500 uppercase">
+                          <p className="text-chip-gw font-extrabold text-slate-500">
                             {copy.clubSectionAbsences}
                           </p>
                           <div className="space-y-1.5">
@@ -259,21 +242,15 @@ export function ClubAvailabilityGrid({
                                 locale,
                                 dictionary
                               );
-                              const missedTxt = formatMissedMatchesLabel(
-                                player.missedMatchesEstimate,
-                                copy
-                              );
 
                               return (
-                                <div
+                                <button
                                   key={player.id}
-                                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-2.5 py-2"
+                                  type="button"
+                                  onClick={() => onSelectPlayer(player)}
+                                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-2.5 py-2 text-start transition-colors hover:bg-slate-50"
                                 >
-                                  <button
-                                    type="button"
-                                    onClick={() => onSelectPlayer(player)}
-                                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-start"
-                                  >
+                                  <div className="flex min-w-0 flex-1 items-center gap-2">
                                     <div className="relative size-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
                                       <PlayerImage
                                         code={player.code}
@@ -283,24 +260,18 @@ export function ClubAvailabilityGrid({
                                       />
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                      <div className="flex flex-wrap items-center gap-1.5">
+                                      <div className="flex items-center gap-1.5">
                                         <span
                                           dir="ltr"
                                           className="truncate text-xs font-extrabold text-navy"
                                         >
                                           {player.webName}
                                         </span>
-                                        <PositionBadge
-                                          positionId={player.positionId}
-                                          label={player.positionShort}
-                                        />
                                         <span
-                                          className={cn(
-                                            "rounded-full px-1.5 py-0.5 text-chip-gw font-extrabold",
-                                            statusChip.className
-                                          )}
+                                          dir="ltr"
+                                          className="text-chip-gw font-semibold text-slate-500 tabular-nums"
                                         >
-                                          {statusChip.label}
+                                          {player.selectedByPercent.toFixed(1)}%
                                         </span>
                                       </div>
                                       <p className="mt-0.5 truncate text-chip-gw text-slate-600">
@@ -312,28 +283,21 @@ export function ClubAvailabilityGrid({
                                             {format(copy.returnGwPill, {
                                               gw: player.expectedReturnGw,
                                             })}
-                                            {missedTxt ? ` (${missedTxt})` : ""}
                                           </span>
                                         ) : null}
                                       </p>
                                     </div>
-                                  </button>
+                                  </div>
 
-                                  <button
-                                    type="button"
-                                    onClick={() => onFindReplacement(player)}
-                                    aria-label={copy.actionReplace}
-                                    className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 text-chip-gw font-bold text-navy hover:border-navy hover:bg-navy hover:text-white"
+                                  <span
+                                    className={cn(
+                                      "shrink-0 rounded-full px-2 py-0.5 text-chip-gw font-extrabold whitespace-nowrap",
+                                      statusChip.className
+                                    )}
                                   >
-                                    <ArrowLeftRight
-                                      aria-hidden="true"
-                                      className="size-3"
-                                    />
-                                    <span className="hidden sm:inline">
-                                      {copy.actionReplace}
-                                    </span>
-                                  </button>
-                                </div>
+                                    {statusChip.label}
+                                  </span>
+                                </button>
                               );
                             })}
                           </div>
@@ -342,7 +306,7 @@ export function ClubAvailabilityGrid({
 
                       {bucket.cardWatch.length > 0 ? (
                         <div className="space-y-1.5">
-                          <p className="text-chip-gw font-extrabold text-slate-500 uppercase">
+                          <p className="text-chip-gw font-extrabold text-slate-500">
                             {copy.clubSectionTightrope}
                           </p>
                           <div className="space-y-1.5">
@@ -365,30 +329,23 @@ export function ClubAvailabilityGrid({
                                       />
                                     </div>
                                     <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5">
-                                        <span
-                                          dir="ltr"
-                                          className="truncate text-xs font-extrabold text-navy"
-                                        >
-                                          {player.webName}
-                                        </span>
-                                        <span
-                                          dir="ltr"
-                                          className="text-chip-gw font-semibold text-slate-500 tabular-nums"
-                                        >
-                                          {formatTenthsPrice(player.nowCost)}
-                                        </span>
-                                      </div>
+                                      <span
+                                        dir="ltr"
+                                        className="block truncate text-xs font-extrabold text-navy"
+                                      >
+                                        {player.webName}
+                                      </span>
                                       <span
                                         dir="ltr"
                                         className="text-chip-gw font-semibold text-slate-500 tabular-nums"
                                       >
+                                        {formatTenthsPrice(player.nowCost)} ·{" "}
                                         {player.selectedByPercent.toFixed(1)}%
                                       </span>
                                     </div>
                                   </div>
 
-                                  <div className="flex shrink-0 items-center gap-2">
+                                  <div className="flex shrink-0 items-center gap-1.5">
                                     <YellowCardMeter
                                       yellowCards={player.yellowCards}
                                       activeThreshold={player.activeThreshold}

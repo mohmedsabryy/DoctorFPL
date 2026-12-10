@@ -22,21 +22,16 @@ export function parseInjuryDetails(
 export function resolveStatusChip(
   player: InjuryPlayerItem,
   copy: Dictionary["injuries"]
-): { label: string; subLabel: string | null; className: string } {
+): { label: string; className: string } {
   if (player.category === "suspended") {
     return {
       label: copy.statusSuspended,
-      subLabel: null,
       className: "inj-pill-suspended",
     };
   }
   if (player.category === "injured") {
     return {
       label: copy.statusInjured,
-      subLabel:
-        player.chanceOfPlaying !== null && player.chanceOfPlaying > 0
-          ? format(copy.chancePill, { pct: player.chanceOfPlaying })
-          : copy.chanceZero,
       className: "inj-pill-injured",
     };
   }
@@ -48,28 +43,23 @@ export function resolveStatusChip(
         player.chanceOfPlaying < 100
           ? format(copy.chancePill, { pct: player.chanceOfPlaying })
           : copy.statusDoubtful,
-      subLabel: copy.statusDoubtful,
       className: "inj-pill-doubtful",
-    };
-  }
-  if (player.category === "unavailable") {
-    return {
-      label: copy.statusUnavailable,
-      subLabel: null,
-      className: "inj-pill-unavailable",
     };
   }
   return {
     label: copy.statusAvailable,
-    subLabel: null,
     className: "inj-pill-owned",
   };
 }
 
+/**
+ * Short, unclipped status badge for the Cards table (`Banned`, `1 Away`, `2 Away`, `5+ YC`).
+ * Returns `null` for low-risk 1–2 yellow players so the table stays calm and clean.
+ */
 export function resolveRiskPill(
   player: InjuryPlayerItem,
   copy: Dictionary["injuries"]
-): { label: string; className: string } {
+): { label: string; className: string } | null {
   switch (player.riskTier) {
     case "suspended":
       return { label: copy.riskSuspended, className: "inj-pill-suspended" };
@@ -79,16 +69,8 @@ export function resolveRiskPill(
       return { label: copy.riskTwoAway, className: "inj-pill-two-away" };
     case "past_threshold":
       return { label: copy.riskPastThreshold, className: "inj-pill-served" };
-    case "watch":
-      return {
-        label: format(copy.riskWatch, { count: player.yellowCards }),
-        className: "bg-slate-100 text-slate-700 border border-slate-200",
-      };
     default:
-      return {
-        label: copy.riskClear,
-        className: "bg-slate-50 text-slate-500 border border-slate-200",
-      };
+      return null;
   }
 }
 
@@ -107,13 +89,4 @@ export function formatNewsAgeLabel(
   const days = Math.floor(hours / 24);
   if (days <= 14) return format(copy.updatedDaysAgo, { days });
   return null;
-}
-
-export function formatMissedMatchesLabel(
-  missed: number | null,
-  copy: Dictionary["injuries"]
-): string | null {
-  if (missed === null || missed <= 0) return null;
-  if (missed === 1) return copy.missesOneMatch;
-  return format(copy.missesMatches, { count: missed });
 }

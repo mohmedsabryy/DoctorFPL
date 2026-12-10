@@ -180,7 +180,7 @@ export function InjuryReplacementDialog({
                         </span>
                         {cand.riskTier === "one_away" ? (
                           <span className="inj-pill-one-away rounded-md px-1.5 py-0.5 text-chip-gw font-extrabold">
-                            {copy.tightropeOneAwayBadge}
+                            {copy.riskOneAway}
                           </span>
                         ) : null}
                       </div>

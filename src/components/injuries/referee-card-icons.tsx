@@ -102,12 +102,12 @@ export function DualRefereeCardsIcon({ className }: { className?: string }) {
 }
 
 /**
- * Visual Yellow-Card Accumulation Meter:
- * - For the 5-card threshold: renders 5 crisp vertical referee-card pips
- *   (filled Championship Gold pips + pulsing crimson dashed danger slot when 4/5).
- * - For the 10-card / 15-card threshold: renders the active 5-card segment
- *   (`6..10` or `11..15`) alongside a compact served-block indicator so the
- *   meter stays ultra-scannable at any viewport width without wrapping.
+ * Honest, immediately scannable Yellow-Card Visual Meter:
+ * - 1..5 yellow cards (phase 5 or newly hit 5): renders 5 vertical gold pips
+ *   (with a pulsing crimson dashed `!` on the 5th slot when 1 card away).
+ * - 6+ yellow cards (tracking toward 10/15): renders 5 solid filled gold pips
+ *   plus `+N` overflow badge (or pulsing `!` when at 9/10 / 14/15) so players
+ *   with 5+ yellows ALWAYS look visibly booked — never empty grey boxes.
  */
 export function YellowCardMeter({
   yellowCards,
@@ -122,13 +122,44 @@ export function YellowCardMeter({
   compact?: boolean;
   className?: string;
 }) {
-  const segmentStart = Math.max(0, activeThreshold - 5);
-  const filledInSegment = Math.max(
-    0,
-    Math.min(5, yellowCards - segmentStart)
-  );
-  const hasPriorBlock = segmentStart > 0;
   const pipBase = compact ? "inj-card-pip-sm" : "inj-card-pip";
+
+  // 5-yellow window OR players sitting right on 5 yellows (e.g. just banned at 5)
+  if (yellowCards <= 5 && (activeThreshold === 5 || yellowCards === 5)) {
+    const filled = Math.max(0, Math.min(5, yellowCards));
+    return (
+      <div
+        dir="ltr"
+        aria-hidden="true"
+        className={cn("inline-flex items-center gap-0.5", className)}
+      >
+        {[0, 1, 2, 3, 4].map((idx) => {
+          const isFilled = idx < filled;
+          const isDangerFinal = isOneAway && idx === 4 && filled === 4;
+          return (
+            <span
+              key={idx}
+              className={cn(
+                pipBase,
+                "inline-flex items-center justify-center font-heading text-chip-gw font-black leading-none",
+                isFilled
+                  ? "inj-card-pip-filled"
+                  : isDangerFinal
+                    ? "inj-card-pip-danger"
+                    : "inj-card-pip-empty"
+              )}
+            >
+              {isDangerFinal ? "!" : null}
+            </span>
+          );
+        })}
+      </div>
+    );
+  }
+
+  // 6+ yellows or post-Match-19 10-card / 15-card phase: show clear gold progress
+  const segmentStart = Math.max(0, activeThreshold - 5);
+  const filledInSegment = Math.max(0, Math.min(5, yellowCards - segmentStart));
 
   return (
     <div
@@ -136,33 +167,30 @@ export function YellowCardMeter({
       aria-hidden="true"
       className={cn("inline-flex items-center gap-1", className)}
     >
-      {hasPriorBlock ? (
+      {segmentStart > 0 && yellowCards >= segmentStart ? (
         <span
           className={cn(
-            "inline-flex items-center justify-center rounded-sm bg-slate-200/90 font-heading font-black text-slate-600 tabular-nums",
+            "inj-card-pip-filled inline-flex items-center justify-center rounded-sm font-heading font-black text-navy-deep tabular-nums",
             compact ? "h-3.5 px-1 text-chip-gw" : "h-4.5 px-1.5 text-micro"
           )}
         >
-          {segmentStart}+
+          {segmentStart}
         </span>
       ) : null}
 
       <div className="inline-flex items-center gap-0.5">
-        {[0, 1, 2, 3, 4].map((slotIdx) => {
-          const isFilled = slotIdx < filledInSegment;
+        {[0, 1, 2, 3, 4].map((idx) => {
+          const isFilled = idx < filledInSegment;
           const isDangerFinal =
-            isOneAway && slotIdx === 4 && filledInSegment === 4;
-
+            isOneAway && idx === 4 && filledInSegment === 4;
           return (
             <span
-              key={slotIdx}
+              key={idx}
               className={cn(
                 pipBase,
                 "inline-flex items-center justify-center font-heading text-chip-gw font-black leading-none",
                 isFilled
-                  ? hasPriorBlock
-                    ? "inj-card-pip-served"
-                    : "inj-card-pip-filled"
+                  ? "inj-card-pip-filled"
                   : isDangerFinal
                     ? "inj-card-pip-danger"
                     : "inj-card-pip-empty"
