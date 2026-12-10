@@ -3447,11 +3447,10 @@ export const ar: Dictionary = {
     bannerPricesTitle: "استلم تغيّرات الأسعار فورًا على تليجرام",
     bannerPricesSub:
       "تقرير وكارت الصاعدين والهابطين لحظة التحديث الليلي + تحذير قبل منتصف الليل.",
-    bannerNewsTitle: "تابع كل منشورات وتسريبات الدكتور لحظة بلحظة",
-    bannerNewsSub:
-      "انضم لقناتنا الرسمية على تليجرام لاستلام المقالات، المؤتمرات، وتذكيرات الديدلاين فورًا.",
-    bannerJoinCta: "انضم لقناة التليجرام",
-    bannerBotCta: "تنبيهات البوت الشخصي",
+    bannerNewsTitle: "تابع الدكتور على تليجرام",
+    bannerNewsSub: "المنشورات، التسريبات وتنبيهات الديدلاين فورًا.",
+    bannerJoinCta: "انضم للقناة",
+    bannerBotCta: "البوت الشخصي",
     bannerOtherChannel: "القناة الإنجليزية",
     copyForFacebookAction: "نسخ جاهز لفيسبوك",
     copiedForFacebookToast: "تم نسخ النص المنسّق — جاهز للنشر على فيسبوك!",

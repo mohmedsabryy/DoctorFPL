@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Container } from "@/components/container";
 import { NewsHub } from "@/components/news/news-hub";
 import { TelegramChannelBanner } from "@/components/social/telegram-channel-banner";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
@@ -51,25 +50,18 @@ async function DoctorContentStreamed({ locale }: { locale: Locale }) {
       socialSettings.telegramChannelEnUrl,
       socialSettings.telegramChannelEnId
     ) || null;
-  return (
-    <>
-      <NewsHub locale={locale} items={items} />
-      {tgChannels.primary ? (
-        <div className="bg-canvas pb-6">
-          <Container className="max-w-5xl">
-            <TelegramChannelBanner
-              locale={locale}
-              variant="news"
-              primaryChannelUrl={tgChannels.primary.url}
-              secondaryChannelUrl={tgChannels.secondary?.url ?? null}
-              arChannelUrl={arChannelUrl}
-              enChannelUrl={enChannelUrl}
-            />
-          </Container>
-        </div>
-      ) : null}
-    </>
-  );
+  const topBanner = tgChannels.primary ? (
+    <TelegramChannelBanner
+      locale={locale}
+      variant="news"
+      primaryChannelUrl={tgChannels.primary.url}
+      secondaryChannelUrl={tgChannels.secondary?.url ?? null}
+      arChannelUrl={arChannelUrl}
+      enChannelUrl={enChannelUrl}
+    />
+  ) : null;
+
+  return <NewsHub locale={locale} items={items} topBanner={topBanner} />;
 }
 
 export default async function DoctorContentPage({ params }: PageProps) {

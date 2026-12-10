@@ -3475,11 +3475,10 @@ export const en = {
     bannerPricesTitle: "Get instant midnight price alerts on Telegram",
     bannerPricesSub:
       "Nightly risers & fallers card + pre-midnight warnings straight to your phone.",
-    bannerNewsTitle: "Never miss a DoctorFPL post or pre-deadline leak",
-    bannerNewsSub:
-      "Join our official Telegram channel for instant tactical updates and deadline alerts.",
-    bannerJoinCta: "Join Telegram Channel",
-    bannerBotCta: "Personal Bot Alerts",
+    bannerNewsTitle: "DoctorFPL on Telegram",
+    bannerNewsSub: "Posts, pre-deadline leaks & deadline alerts.",
+    bannerJoinCta: "Join Channel",
+    bannerBotCta: "Personal Bot",
     bannerOtherChannel: "Arabic Channel",
     copyForFacebookAction: "Copy for Facebook",
     copiedForFacebookToast: "Facebook-ready post copied!",

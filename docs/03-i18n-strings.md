@@ -3003,10 +3003,10 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 |---|---|---|
 | `social.bannerPricesTitle` | Get instant midnight price alerts on Telegram | استلم تغيّرات الأسعار فورًا على تليجرام |
 | `social.bannerPricesSub` | Nightly risers & fallers card + pre-midnight warnings straight to your phone. | تقرير وكارت الصاعدين والهابطين لحظة التحديث الليلي + تحذير قبل منتصف الليل. |
-| `social.bannerNewsTitle` | Never miss a DoctorFPL post or pre-deadline leak | تابع كل منشورات وتسريبات الدكتور لحظة بلحظة |
-| `social.bannerNewsSub` | Join our official Telegram channel for instant tactical updates and deadline alerts. | انضم لقناتنا الرسمية على تليجرام لاستلام المقالات، المؤتمرات، وتذكيرات الديدلاين فورًا. |
-| `social.bannerJoinCta` | Join Telegram Channel | انضم لقناة التليجرام |
-| `social.bannerBotCta` | Personal Bot Alerts | تنبيهات البوت الشخصي |
+| `social.bannerNewsTitle` | DoctorFPL on Telegram | تابع الدكتور على تليجرام |
+| `social.bannerNewsSub` | Posts, pre-deadline leaks & deadline alerts. | المنشورات، التسريبات وتنبيهات الديدلاين فورًا. |
+| `social.bannerJoinCta` | Join Channel | انضم للقناة |
+| `social.bannerBotCta` | Personal Bot | البوت الشخصي |
 | `social.bannerOtherChannel` | Arabic Channel | القناة الإنجليزية |
 | `social.copyForFacebookAction` | Copy for Facebook | نسخ جاهز لفيسبوك |
 | `social.copiedForFacebookToast` | Facebook-ready post copied! | تم نسخ النص المنسّق — جاهز للنشر على فيسبوك! |

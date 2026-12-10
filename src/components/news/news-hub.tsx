@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Newspaper, Search, X } from "lucide-react";
 import { AdSlot, areAdsRenderable } from "@/components/ad-slot";
 import { useLocaleContext } from "@/components/locale-provider";
@@ -25,9 +25,11 @@ export const CONTENT_LANG_STORAGE_KEY = "doctorfpl_content_lang";
 export function NewsHub({
   locale: propLocale,
   items,
+  topBanner,
 }: {
   locale: Locale;
   items: EditorialCardItem[];
+  topBanner?: ReactNode;
 }) {
   const { locale: ctxLocale, switchSeq } = useLocaleContext();
   const locale = ctxLocale ?? propLocale;
@@ -157,7 +159,7 @@ export function NewsHub({
   }, [items, search]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {/* Clean Uncluttered Header */}
       <div className="bg-hero-arena py-5 text-white sm:py-6">
         <div className="mx-auto max-w-2xl px-4 sm:px-6">
@@ -228,7 +230,8 @@ export function NewsHub({
       </div>
 
       {/* Centered Timeline Feed (`max-w-2xl`) */}
-      <div className="mx-auto max-w-2xl px-3.5 pb-12 sm:px-6">
+      <div className="mx-auto max-w-2xl space-y-4 px-3.5 pb-12 sm:space-y-5 sm:px-6">
+        {topBanner}
         {filtered.length === 0 ? (
           <div className="news-card-shell rounded-2xl p-10 text-center">
             <div className="mx-auto flex size-11 items-center justify-center rounded-xl bg-slate-100 text-navy">

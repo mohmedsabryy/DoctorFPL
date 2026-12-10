@@ -9,8 +9,8 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { cn } from "@/lib/utils";
 
 /**
- * Compact, clutter-free Telegram Channel CTA banner for high-intent FPL pages
- * (`/price-changes` & `/news`). Automatically hides itself if no public
+ * Compact, balanced Telegram Channel CTA banner for high-intent FPL pages
+ * (`/news` & `/price-changes`). Automatically hides itself if no public
  * Telegram channel URL is configured in `/admin/social`.
  */
 export function TelegramChannelBanner({
@@ -53,60 +53,102 @@ export function TelegramChannelBanner({
   if (!resolvedPrimary) return null;
 
   const copy = getDictionary(locale).social;
-  const title =
-    variant === "prices" ? copy.bannerPricesTitle : copy.bannerNewsTitle;
-  const sub = variant === "prices" ? copy.bannerPricesSub : copy.bannerNewsSub;
+  const isNews = variant === "news";
+  const title = isNews ? copy.bannerNewsTitle : copy.bannerPricesTitle;
+  const sub = isNews ? copy.bannerNewsSub : copy.bannerPricesSub;
 
   return (
     <div
       className={cn(
-        "bg-pitch-card overflow-hidden rounded-2xl border border-white/12 px-4 py-3 text-white shadow-sm sm:px-5 sm:py-3.5",
+        "bg-pitch-card overflow-hidden rounded-2xl border border-white/12 px-3.5 py-2.5 text-white shadow-sm sm:px-4 sm:py-3",
         className
       )}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-sky-bright/30 bg-sky-bright/15 text-sky-bright">
-            <TelegramSocialIcon className="size-5" />
+      <div
+        className={cn(
+          "flex flex-col gap-2.5",
+          !isNews && "lg:flex-row lg:items-center lg:justify-between lg:gap-4"
+        )}
+      >
+        <div className="flex min-w-0 items-start gap-2.5 sm:items-center sm:gap-3">
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-sky-bright/30 bg-sky-bright/15 text-sky-bright sm:size-9">
+            <TelegramSocialIcon className="size-4 sm:size-4.5" />
           </span>
-          <div className="min-w-0">
-            <p className="text-sm font-extrabold leading-snug text-white">
-              {title}
-            </p>
-            <p className="mt-0.5 text-xs leading-relaxed text-white/75">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <p className="text-xs font-extrabold leading-tight text-white sm:text-sm">
+                {title}
+              </p>
+              {resolvedSecondary ? (
+                <a
+                  href={resolvedSecondary}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/8 px-2 py-0.5 text-chart-axis font-bold whitespace-nowrap text-white/85 transition-colors hover:border-pitch/50 hover:bg-white/14 hover:text-pitch focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none",
+                    !isNews && "lg:hidden"
+                  )}
+                >
+                  <span>{copy.bannerOtherChannel}</span>
+                  <ExternalLink
+                    aria-hidden="true"
+                    className="size-2.5 shrink-0 opacity-75 rtl:-scale-x-100"
+                  />
+                </a>
+              ) : null}
+            </div>
+            <p className="mt-0.5 text-chip-name leading-snug text-white/75">
               {sub}
             </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div
+          className={cn(
+            "grid grid-cols-2 gap-2",
+            !isNews && "lg:flex lg:shrink-0 lg:items-center lg:gap-2"
+          )}
+        >
           <a
             href={resolvedPrimary}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn-tactile-pitch inline-flex h-9.5 items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold whitespace-nowrap text-navy-deep"
+            className={cn(
+              "btn-tactile-pitch inline-flex h-9.5 w-full items-center justify-center gap-1.5 rounded-lg px-2.5 text-chip-name font-extrabold whitespace-nowrap text-navy-deep transition-transform active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:ring-offset-2 focus-visible:ring-offset-navy focus-visible:outline-none sm:px-3.5 sm:text-xs",
+              !isNews && "lg:w-auto"
+            )}
           >
-            <TelegramSocialIcon className="size-3.5" />
+            <TelegramSocialIcon className="size-3.5 shrink-0" />
             <span>{copy.bannerJoinCta}</span>
-            <ExternalLink aria-hidden="true" className="size-3 opacity-75" />
+            <ExternalLink
+              aria-hidden="true"
+              className="size-3 shrink-0 opacity-75 rtl:-scale-x-100"
+            />
           </a>
 
           <Link
             href={localePath(locale, "/profile")}
-            className="inline-flex h-9.5 items-center gap-1.5 rounded-xl border border-white/20 bg-white/8 px-3 text-xs font-bold whitespace-nowrap text-white transition-colors hover:bg-white/15"
+            className={cn(
+              "inline-flex h-9.5 w-full items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 text-chip-name font-bold whitespace-nowrap text-white transition-all hover:border-white/35 hover:bg-white/16 active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:ring-offset-2 focus-visible:ring-offset-navy focus-visible:outline-none sm:px-3.5 sm:text-xs",
+              !isNews && "lg:w-auto"
+            )}
           >
-            <BellRing aria-hidden="true" className="size-3.5 text-pitch" />
+            <BellRing aria-hidden="true" className="size-3.5 shrink-0 text-pitch" />
             <span>{copy.bannerBotCta}</span>
           </Link>
 
-          {resolvedSecondary ? (
+          {!isNews && resolvedSecondary ? (
             <a
               href={resolvedSecondary}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs font-bold text-white/75 underline decoration-white/30 underline-offset-4 transition-colors hover:text-pitch"
+              className="hidden h-9.5 shrink-0 items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-3 text-xs font-bold whitespace-nowrap text-white/85 transition-colors hover:border-pitch/50 hover:bg-white/14 hover:text-pitch focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none lg:inline-flex"
             >
-              {copy.bannerOtherChannel}
+              <span>{copy.bannerOtherChannel}</span>
+              <ExternalLink
+                aria-hidden="true"
+                className="size-3 shrink-0 opacity-75 rtl:-scale-x-100"
+              />
             </a>
           ) : null}
         </div>
