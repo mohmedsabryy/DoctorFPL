@@ -28,6 +28,7 @@
     "players:check": "tsx scripts/players-check.ts",
     "fdr:check": "tsx scripts/fdr-check.ts",
     "price-changes:check": "tsx scripts/price-changes-check.ts",
+    "injuries:check": "tsx scripts/injuries-check.ts",
     "social:check": "tsx scripts/social-check.ts",
     "planner:check": "tsx scripts/planner-check.ts",
     "content:check": "tsx scripts/content-check.ts",

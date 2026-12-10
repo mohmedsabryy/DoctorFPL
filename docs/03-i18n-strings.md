@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{captain}`, `{channel}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{date}`, `{day}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{hours}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{match}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{risers}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{captain}`, `{cards}`, `{channel}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{flagged}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{hours}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{match}`, `{matches}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{risers}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{tightrope}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -72,6 +72,7 @@ numeral systems inside one table destroys column scanning.
 | `loading.players` | Loading players & stats... | جارٍ تحميل اللاعبين والإحصائيات... |
 | `loading.fdr` | Loading fixture difficulty matrix... | جارٍ تحميل جدول صعوبة المباريات... |
 | `loading.priceChanges` | Loading live price changes... | جارٍ تحديث توقعات تغيّر الأسعار... |
+| `loading.injuries` | Loading injuries & disciplinary tracker... | جارٍ تحميل مرصد الإصابات والبطاقات... |
 | `loading.news` | Loading Doctor Content... | جارٍ تحميل محتوى الدكتور... |
 | `loading.article` | Loading article... | جارٍ تحميل المقال... |
 | `loading.press` | Loading press conferences... | جارٍ تحميل المؤتمرات الصحفية... |
@@ -123,6 +124,7 @@ numeral systems inside one table destroys column scanning.
 | `nav.priceChanges` | Prices | الأسعار |
 | `nav.priceChangesFull` | Price Changes | تغيّرات الأسعار |
 | `nav.injuries` | Injuries | الإصابات |
+| `nav.injuriesFull` | Injuries & Cards | الإصابات والبطاقات |
 | `nav.admin` | Admin Studio | لوحة التحكم |
 | `nav.more` | Sections | الأقسام |
 | `nav.moreMenuTitle` | Sections | أقسام الموقع |
@@ -3211,6 +3213,151 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `social.adminHub.pricePushSuccess` | Price alert delivered ({sent} sent). | تم إرسال تنبيه الأسعار بنجاح (وصلت لـ {sent}). |
 | `social.adminHub.pricePushEmpty` | No qualifying price movers found to send right now. | لا يوجد لاعبون مؤهلون لإرسال تنبيه أسعار لهم حاليًا. |
 
+### 3.22 injuries
+
+| Key | English | العربية |
+|---|---|---|
+| `injuries.metaTitle` | FPL Injuries, Suspensions & Yellow Cards — DoctorFPL | الإصابات والإيقافات والبطاقات الصفراء — دكتور فانتازي |
+| `injuries.metaDescription` | Live Premier League injury news, return dates, suspended players, and every FPL player 1 yellow card away from a ban — with instant replacement finder. | تابع أحدث إصابات وإيقافات الدوري الإنجليزي، مواعيد العودة المتوقعة، واللاعبين على بُعد بطاقة صفراء واحدة من الإيقاف مع إيجاد أفضل بديل فورًا. |
+| `injuries.title` | Injuries & Suspensions | الإصابات والإيقافات |
+| `injuries.gwBadge` | GW {gw} | الجولة {gw} |
+| `injuries.cutoffBadge` | {threshold}-Yellow Reset: After Match {cutoff} | تصفير الـ {threshold} بطاقات: بعد المباراة {cutoff} |
+| `injuries.cutoffMatchesLeft` | {count} matches left | متبقي {count} مباريات |
+| `injuries.cutoffResetPassed` | Cutoff active | العتبة نشطة |
+| `injuries.rulesAria` | Premier League yellow card suspension rules | قواعد الإيقاف بسبب تراكم البطاقات في البريميرليج |
+| `injuries.rulesTitle` | Premier League Suspension Rules | قواعد الإيقاف بالبطاقات الصفراء (البريميرليج) |
+| `injuries.rulesIntro` | Yellow card bans are counted strictly by each club's Premier League matches played (cup cards do not count): | تُحسب البطاقات الصفراء بناءً على عدد مباريات كل نادٍ في الدوري الإنجليزي فقط (بطاقات الكؤوس لا تُحسب): |
+| `injuries.rule5Title` | 5 Yellow Cards (First 19 Club Matches) | 5 بطاقات صفراء (أول 19 مباراة للنادي) |
+| `injuries.rule5Desc` | 1-match suspension. Resets once a club completes its 19th league match. | إيقاف مباراة واحدة، وتُصفّر العتبة بمجرد خوض النادي مباراته الـ 19. |
+| `injuries.rule10Title` | 10 Yellow Cards (First 32 Club Matches) | 10 بطاقات صفراء (أول 32 مباراة للنادي) |
+| `injuries.rule10Desc` | 2-match suspension. Players who already served a 5-card ban track toward 10. | إيقاف مباراتين. من أنهى إيقاف الـ 5 بطاقات ينتقل تلقائيًا لعتبة الـ 10. |
+| `injuries.rule15Title` | 15 Yellow Cards (All 38 Matches) | 15 بطاقة صفراء (طوال الـ 38 مباراة) |
+| `injuries.rule15Desc` | 3-match suspension across the full season. | إيقاف 3 مباريات على مدار الموسم بالكامل. |
+| `injuries.rulesNote` | Two yellow cards in one match result in a red card and do not add to the season yellow accumulation tally. | الحصول على إنذارين في نفس المباراة (طرد) لا يُضاف إلى رصيد البطاقات الصفراء المتراكمة. |
+| `injuries.refreshBtn` | Refresh | تحديث |
+| `injuries.refreshingBtn` | Refreshing... | جارٍ التحديث... |
+| `injuries.updatedMeta` | Updated {time} | آخر تحديث {time} |
+| `injuries.myTeamBtn` | My Team | فريقي |
+| `injuries.myTeamActiveBtn` | My Team ({count}) | فريقي ({count}) |
+| `injuries.myTeamDialogTitle` | Scan Your FPL Squad | فحص إصابات وبطاقات فريقك |
+| `injuries.myTeamDialogDesc` | Enter your FPL Manager ID or team link to flag every injured, doubtful, suspended, or 1-yellow-away player in your 15-man squad. | أدخل رقم فريقك في الفانتازي (FPL ID) أو رابط الفريق لكشف كل لاعب مصاب أو مشكوك في مشاركته أو مهدد بالإيقاف في تشكيلتك. |
+| `injuries.myTeamPlaceholder` | e.g. 696395 or fantasy.premierleague.com/entry/696395/... | مثال: 696395 أو رابط فريقك من موقع الفانتازي |
+| `injuries.myTeamSubmit` | Scan Squad | فحص الفريق |
+| `injuries.myTeamLoading` | Loading squad... | جارٍ سحب الفريق... |
+| `injuries.myTeamInvalidId` | Enter a valid numeric FPL Manager ID or team link. | أدخل رقم FPL ID صحيحًا أو رابط الفريق. |
+| `injuries.myTeamLoadError` | Couldn't load your FPL squad right now. Please try again. | تعذر تحميل تشكيلتك الآن، حاول مرة أخرى. |
+| `injuries.myTeamClearAria` | Disconnect squad | إلغاء ربط الفريق |
+| `injuries.myTeamChangeBtn` | Change ID | تغيير الرقم |
+| `injuries.squadRadarTitle` | Your Squad Risk Radar | رادار إصابات وبطاقات فريقك |
+| `injuries.squadRadarAllClear` | All 15 players in your squad are fit and clear of immediate yellow-card bans. | تشكيلتك جاهزة بالكامل — لا توجد إصابات أو تهديدات إيقاف فورية حاليًا. |
+| `injuries.squadRadarSummary` | {flagged} flagged · {tightrope} on 1-card tightrope | {flagged} غياب/شك · {tightrope} على بُعد إنذار |
+| `injuries.squadRadarInSquadTag` | In Your Team | في فريقك |
+| `injuries.tightropeTitle` | 1 Yellow Card Away From Ban | على بُعد بطاقة صفراء من الإيقاف |
+| `injuries.tightropeThresholdPill` | {cards}/{threshold} before Match {cutoff} | {cards}/{threshold} قبل المباراة {cutoff} |
+| `injuries.tightropeCountPill` | {count} players | {count} لاعبًا |
+| `injuries.tightropeOnlyMyTeam` | My Team | فريقي فقط |
+| `injuries.tightropeShowAll` | Show all ({count}) | عرض الكل ({count}) |
+| `injuries.tightropeShowLess` | Show top {count} | عرض أبرز {count} |
+| `injuries.tightropeOpenTable` | Full yellow card table | جدول البطاقات كاملًا |
+| `injuries.tightropeBan1Match` | 1-match ban if booked | إيقاف مباراة عند الإنذار القادم |
+| `injuries.tightropeBan2Matches` | 2-match ban if booked | إيقاف مباراتين عند الإنذار القادم |
+| `injuries.tightropeBan3Matches` | 3-match ban if booked | إيقاف 3 مباريات عند الإنذار القادم |
+| `injuries.tightropeOneAwayBadge` | 1 Away | باقي إنذار |
+| `injuries.tightropeMatchesToReset` | {count} matches to reset | متبقي {count} مباريات للتصفير |
+| `injuries.tightropeMatchesToResetShort` | {count}m to reset | متبقي {count}م للتصفير |
+| `injuries.tightropeResetNextMatch` | Final match before reset | آخر مباراة قبل التصفير |
+| `injuries.tightropeOwnLabel` | {pct}% owned | ملكية {pct}% |
+| `injuries.tightropeEmpty` | No Premier League players are currently 1 yellow card away from a suspension. | لا يوجد لاعبون في الدوري على بُعد بطاقة صفراء واحدة من الإيقاف حاليًا. |
+| `injuries.tightropeEmptySquad` | None of your 15 squad players are currently 1 yellow card away from a ban. | لا يوجد أي لاعب في فريقك على بُعد بطاقة صفراء واحدة من الإيقاف حاليًا. |
+| `injuries.tabInjuries` | Injuries & Bans | الإصابات والإيقافات |
+| `injuries.tabYellowCards` | Yellow Cards | البطاقات الصفراء |
+| `injuries.tabByClub` | By Club | حسب النادي |
+| `injuries.filterAllActive` | All | الكل |
+| `injuries.filterInjured` | Injured | مصاب |
+| `injuries.filterDoubtful` | Doubtful | مشكوك |
+| `injuries.filterSuspended` | Suspended | موقوف |
+| `injuries.filterRecent` | New Updates | تحديثات جديدة |
+| `injuries.filterUnavailable` | Unavailable | غير متاح |
+| `injuries.filterCardsAll` | All Booked | كل البطاقات |
+| `injuries.filterCardsOneAway` | 1 Card Away | باقي إنذار (1) |
+| `injuries.filterCardsTwoAway` | 2 Cards Away | باقي إنذاران (2) |
+| `injuries.filterCardsPast5` | 5+ Cards (→ 10) | 5+ بطاقات (نحو 10) |
+| `injuries.filterCardsReds` | Red Cards | بطاقات حمراء |
+| `injuries.searchPlaceholder` | Search player or club... | ابحث باسم اللاعب أو النادي... |
+| `injuries.onlyMyTeamFilter` | My Team | فريقي |
+| `injuries.resetFilters` | Reset | إعادة ضبط |
+| `injuries.sortLabel` | Sort | الترتيب |
+| `injuries.sortOwnership` | Highest Ownership | الأعلى ملكية |
+| `injuries.sortRecent` | Latest Updates | الأحدث تحديثًا |
+| `injuries.sortReturnSoon` | Earliest Return | الأقرب للعودة |
+| `injuries.sortMostCards` | Most Yellow Cards | الأكثر بطاقات |
+| `injuries.sortRiskFirst` | Closest to Ban | الأقرب للإيقاف |
+| `injuries.sortCardsPer90` | Cards / 90 | معدل البطاقات/90د |
+| `injuries.sortPrice` | Price | السعر |
+| `injuries.statusInjured` | Injured | مصاب |
+| `injuries.statusDoubtful` | Doubtful | مشكوك |
+| `injuries.statusSuspended` | Suspended | موقوف |
+| `injuries.statusUnavailable` | Unavailable | غير متاح |
+| `injuries.statusAvailable` | Fit | جاهز |
+| `injuries.chancePill` | {pct}% chance | جاهزية {pct}% |
+| `injuries.chanceZero` | 0% · Out | 0% · غائب |
+| `injuries.newBadge` | NEW | جديد |
+| `injuries.updatedHoursAgo` | {hours}h ago | منذ {hours} س |
+| `injuries.updatedDaysAgo` | {days}d ago | منذ {days} ي |
+| `injuries.updatedToday` | Today | اليوم |
+| `injuries.returnGwPill` | GW {gw} | الجولة {gw} |
+| `injuries.missesOneMatch` | Misses 1 match | يغيب مباراة واحدة |
+| `injuries.missesMatches` | Misses ~{count} matches | يغيب ~{count} مباريات |
+| `injuries.returnUnknown` | Unknown return | عودة غير محددة |
+| `injuries.noOfficialDetails` | Awaiting official club update | بانتظار تحديث رسمي من النادي |
+| `injuries.colPlayer` | Player | اللاعب |
+| `injuries.colStatus` | Status | الحالة |
+| `injuries.colDetails` | News & Reason | السبب والخبر الرسمي |
+| `injuries.colReturn` | Expected Return | العودة المتوقعة |
+| `injuries.colOwnership` | Own % | الملكية |
+| `injuries.colNextFixture` | Next | القادمة |
+| `injuries.colAction` | Action | إجراء |
+| `injuries.colYellowProgress` | Yellow Cards | البطاقات الصفراء |
+| `injuries.colDisciplineStatus` | Ban Risk | خطر الإيقاف |
+| `injuries.colRedCards` | Red | حمراء |
+| `injuries.colResetIn` | Reset In | التصفير بعد |
+| `injuries.colCardsPer90` | YC/90 | بطاقة/90د |
+| `injuries.riskOneAway` | 1 Card Away | باقي إنذار |
+| `injuries.riskTwoAway` | 2 Cards Away | باقي إنذاران |
+| `injuries.riskSuspended` | Suspended | موقوف الآن |
+| `injuries.riskPastThreshold` | Served 5 · → 10 | أنهى الـ 5 ← نحو 10 |
+| `injuries.riskWatch` | On {count} | {count} بطاقات |
+| `injuries.riskClear` | Clear | آمن |
+| `injuries.cardsOfThreshold` | {count}/{threshold} | {count}/{threshold} |
+| `injuries.resetAfterMatch` | {matches}m (M{cutoff}) | {matches}م (م{cutoff}) |
+| `injuries.resetCompleted` | Reset done | تم التصفير |
+| `injuries.redsTooltip` | {count} red card(s) this season | {count} بطاقة حمراء هذا الموسم |
+| `injuries.actionReplace` | Replace | بديل |
+| `injuries.actionCompare` | Compare | مقارنة |
+| `injuries.actionDossier` | Profile | الملف |
+| `injuries.loadMore` | Show more ({remaining} remaining) | عرض المزيد (متبقي {remaining}) |
+| `injuries.resultsCount` | {count} players | {count} لاعبًا |
+| `injuries.emptyInjuriesTitle` | No players match these filters | لا يوجد لاعبون بهذه الفلاتر |
+| `injuries.emptyInjuriesBody` | Try clearing the search query or switching status filters. | جرّب مسح البحث أو التبديل بين فلاتر الحالة. |
+| `injuries.emptyCardsTitle` | No booked players match these filters | لا يوجد لاعبون لديهم بطاقات بهذه الفلاتر |
+| `injuries.emptyCardsBody` | Try resetting your club, position, or card-risk filters. | جرّب إعادة ضبط النادي أو المركز أو مستوى البطاقات. |
+| `injuries.clubCardInjured` | {count} Injured | {count} مصاب |
+| `injuries.clubCardDoubtful` | {count} Doubt | {count} مشكوك |
+| `injuries.clubCardSuspended` | {count} Banned | {count} موقوف |
+| `injuries.clubCardOneAway` | {count} on 1 Away | {count} باقي إنذار |
+| `injuries.clubCardAllClear` | Clean bill of health | الفريق مكتمل الصفوف |
+| `injuries.clubCardResetMeta` | {matches} matches to M{cutoff} reset | متبقي {matches}م لتصفير م{cutoff} |
+| `injuries.clubCardNoIssues` | No injuries, suspensions, or 1-card threats at this club. | لا توجد إصابات أو إيقافات أو تهديدات فورية في هذا النادي. |
+| `injuries.clubSectionAbsences` | Injuries, Doubts & Suspensions | الإصابات والشكوك والإيقافات |
+| `injuries.clubSectionTightrope` | Yellow Card Watch (1–2 Away) | مراقبة البطاقات الصفراء (باقي 1–2) |
+| `injuries.replacementTitle` | Best Fit Replacements for {name} | أفضل بدائل جاهزة مكان {name} |
+| `injuries.replacementSubtitle` | {pos} · Budget up to {budget} (fit & available only) | {pos} · ضمن ميزانية {budget} (لاعبون جاهزون فقط) |
+| `injuries.replacementNoMatches` | No fit same-position replacements found within this budget right now. | لا يوجد بديل جاهز في نفس المركز ضمن هذه الميزانية حاليًا. |
+| `injuries.replacementXptsShort` | {pts} xP | {pts} توقع |
+| `injuries.replacementSave` | Save {amount} | توفير {amount} |
+| `injuries.replacementExtra` | +{amount} | زيادة {amount} |
+| `injuries.replacementSame` | Same price | نفس السعر |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -3247,4 +3394,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3097 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3239 keys, generated from `src/i18n/dictionaries/en.ts`._

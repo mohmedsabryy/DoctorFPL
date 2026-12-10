@@ -2538,6 +2538,9 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .mobile-sections-sheet[data-open="true"] .sections-tile:nth-child(6) {
   animation-delay: 120ms;
 }
+.mobile-sections-sheet[data-open="true"] .sections-tile:nth-child(7) {
+  animation-delay: 144ms;
+}
 
 /* Bottom-anchored legibility scrim for centered white tile labels */
 .sections-tile-scrim {
@@ -2577,6 +2580,13 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 
 .sections-card-profile {
   background: linear-gradient(155deg, #32348a 0%, #182760 56%, #0a1638 100%);
+}
+
+.sections-card-injuries {
+  background:
+    radial-gradient(circle at 80% 18%, rgba(251, 191, 36, 0.24) 0%, rgba(251, 191, 36, 0) 56%),
+    radial-gradient(circle at 22% 76%, rgba(230, 57, 70, 0.28) 0%, rgba(230, 57, 70, 0) 58%),
+    linear-gradient(155deg, #3c162d 0%, #1d163b 54%, #091532 100%);
 }
 
 /* Official 2026/27 Premier League Club Gradients (18 Managers with Portraits) */
@@ -3356,7 +3366,9 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   .pc-chart-bar-rise,
   .pc-chart-bar-fall,
   .pc-gauge-arc,
-  .pc-card-enter {
+  .pc-card-enter,
+  .inj-card-pip-danger,
+  .inj-card-enter {
     animation: none !important;
     transition: none !important;
   }
@@ -3648,4 +3660,220 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .pc-neon-digit {
   color: var(--color-pitch);
   text-shadow: 0 0 12px color-mix(in srgb, var(--color-pitch) 42%, transparent);
+}
+
+/* ===========================================================================
+   INJURIES, SUSPENSIONS & YELLOW CARDS HUB (`/injuries`)
+   =========================================================================== */
+
+@theme static {
+  --inj-tightrope-mobile-w: 17.25rem;
+  --inj-sticky-mobile-w: 9.75rem;
+  --inj-sticky-desktop-w: 15.5rem;
+  --inj-card-pip-w: 0.75rem;
+  --inj-card-pip-h: 1.0625rem;
+  --inj-card-pip-sm-w: 0.625rem;
+  --inj-card-pip-sm-h: 0.875rem;
+}
+
+@keyframes injDangerPulse {
+  0%,
+  100% {
+    border-color: var(--color-danger);
+    background-color: color-mix(in srgb, var(--color-danger) 10%, var(--color-white));
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-danger) 35%, transparent);
+  }
+  50% {
+    border-color: var(--color-fdr-4);
+    background-color: color-mix(in srgb, var(--color-danger) 20%, var(--color-white));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 18%, transparent);
+  }
+}
+
+@keyframes injCardFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.inj-card-enter {
+  animation: injCardFadeUp 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.inj-tightrope-carousel {
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.inj-tightrope-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.inj-tightrope-slide {
+  width: var(--inj-tightrope-mobile-w);
+  scroll-snap-align: start;
+}
+
+.inj-tightrope-card {
+  background-color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 45%, var(--color-slate-200));
+  box-shadow:
+    inset 0 3px 0 var(--color-gold),
+    0 4px 16px -10px color-mix(in srgb, var(--color-navy-deep) 22%, transparent);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease-out;
+}
+
+.inj-tightrope-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--color-gold-strong) 55%, var(--color-gold));
+  box-shadow:
+    inset 0 3px 0 var(--color-danger),
+    0 12px 26px -14px color-mix(in srgb, var(--color-navy-deep) 30%, transparent);
+}
+
+.inj-tightrope-card-owned {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-gold-soft) 45%, var(--color-white)) 0%,
+    var(--color-white) 48%
+  );
+  border: 1.5px solid color-mix(in srgb, var(--color-danger) 55%, var(--color-gold));
+  box-shadow:
+    inset 0 3px 0 var(--color-danger),
+    0 6px 20px -10px color-mix(in srgb, var(--color-danger) 28%, transparent);
+}
+
+.inj-card-pip {
+  width: var(--inj-card-pip-w);
+  height: var(--inj-card-pip-h);
+  border-radius: 0.1875rem;
+}
+
+.inj-card-pip-sm {
+  width: var(--inj-card-pip-sm-w);
+  height: var(--inj-card-pip-sm-h);
+  border-radius: 0.15rem;
+}
+
+.inj-card-pip-filled {
+  background: linear-gradient(
+    160deg,
+    #FDE047 0%,
+    var(--color-gold) 62%,
+    #F59E0B 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-gold-strong) 55%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 2px 4px -2px rgba(180, 83, 9, 0.45);
+}
+
+.inj-card-pip-served {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-gold) 62%, var(--color-slate-200)) 0%,
+    color-mix(in srgb, var(--color-gold-strong) 48%, var(--color-slate-300)) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-gold-strong) 40%, transparent);
+}
+
+.inj-card-pip-danger {
+  border: 1.5px dashed var(--color-danger);
+  color: var(--color-danger);
+  animation: injDangerPulse 2s ease-in-out infinite;
+}
+
+.inj-card-pip-empty {
+  background-color: var(--color-slate-100);
+  border: 1px solid var(--color-slate-300);
+}
+
+.inj-card-red-chip {
+  background: linear-gradient(
+    160deg,
+    var(--color-fdr-4) 0%,
+    var(--color-danger) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-fdr-5) 60%, transparent);
+  color: var(--color-white);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.inj-pill-injured {
+  background-color: color-mix(in srgb, var(--color-danger) 11%, var(--color-white));
+  border: 1px solid color-mix(in srgb, var(--color-danger) 30%, var(--color-white));
+  color: var(--color-fdr-5);
+}
+
+.inj-pill-suspended {
+  background-color: var(--color-danger);
+  border: 1px solid var(--color-fdr-5);
+  color: var(--color-white);
+}
+
+.inj-pill-doubtful {
+  background-color: var(--color-gold-soft);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 70%, var(--color-white));
+  color: var(--color-gold-strong);
+}
+
+.inj-pill-unavailable {
+  background-color: var(--color-slate-100);
+  border: 1px solid var(--color-slate-300);
+  color: var(--color-slate-700);
+}
+
+.inj-pill-one-away {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-danger) 12%, var(--color-gold-soft)) 0%,
+    var(--color-gold-soft) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-danger) 42%, var(--color-gold));
+  color: var(--color-fdr-5);
+}
+
+.inj-pill-two-away {
+  background-color: var(--color-gold-soft);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 65%, var(--color-white));
+  color: var(--color-gold-strong);
+}
+
+.inj-pill-served {
+  background-color: var(--color-sky-soft);
+  border: 1px solid color-mix(in srgb, var(--color-sky) 35%, var(--color-white));
+  color: var(--color-sky-strong);
+}
+
+.inj-pill-recent {
+  background-color: var(--color-navy);
+  color: var(--color-pitch);
+}
+
+.inj-pill-owned {
+  background-color: var(--color-pitch-soft);
+  border: 1px solid color-mix(in srgb, var(--color-pitch-strong) 35%, var(--color-white));
+  color: var(--color-pitch-strong);
+}
+
+.inj-row-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}
+
+.inj-no-scrollbar {
+  scrollbar-width: none;
+}
+
+.inj-no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

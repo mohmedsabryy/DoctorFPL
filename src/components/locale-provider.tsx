@@ -138,6 +138,7 @@ function resolveDocumentTitle(destination: string, locale: Locale): string | nul
   if (route === "/players") return dictionary.metadata.titles.players;
   if (route === "/fdr") return dictionary.metadata.titles.fdr;
   if (route === "/price-changes") return dictionary.priceChanges.metaTitle;
+  if (route === "/injuries") return dictionary.injuries.metaTitle;
   if (route === "/news") return dictionary.news.metaTitle;
   if (route === "/press-conferences") return dictionary.pressConferences.metaTitle;
   if (route === "/profile") return dictionary.metadata.titles.profile;

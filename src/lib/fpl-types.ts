@@ -41,6 +41,7 @@ export type FplElement = {
   status: string;
   chance_of_playing_next_round: number | null;
   news: string;
+  news_added?: string | null;
   total_points: number;
   event_points: number;
   minutes: number;

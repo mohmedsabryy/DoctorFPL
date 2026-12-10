@@ -214,6 +214,7 @@ export function MobileBottomNav({
   const playersHref = localePath(locale, "/players");
   const fdrHref = localePath(locale, "/fdr");
   const priceChangesHref = localePath(locale, "/price-changes");
+  const injuriesHref = localePath(locale, "/injuries");
   const profileHref = localePath(locale, "/profile");
 
   const matchesRoute = (basePath: string) =>
@@ -224,6 +225,7 @@ export function MobileBottomNav({
   const playersActive = matchesRoute("/players");
   const fdrActive = matchesRoute("/fdr");
   const pricesActive = matchesRoute("/price-changes");
+  const injuriesActive = matchesRoute("/injuries");
   const profileActive = matchesRoute("/profile");
 
   const isSheetRouteActive =
@@ -232,6 +234,7 @@ export function MobileBottomNav({
     playersActive ||
     fdrActive ||
     pricesActive ||
+    injuriesActive ||
     profileActive;
 
   const primaryTabs = [
@@ -575,7 +578,108 @@ export function MobileBottomNav({
             </span>
           </Link>
 
-          {/* 6. Manager Profile — Centered Avatar / Brand Passport Medallion */}
+          {/* 6. Injuries & Cards — Centered Opposing Tilted Yellow & Red Referee Cards */}
+          <Link
+            href={injuriesHref}
+            data-active={injuriesActive ? "true" : "false"}
+            onClick={() => setSheetOpen(false)}
+            className="sections-tile sections-card-injuries group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+          >
+            {/* Centered Opposing Tilted Referee Cards Artwork */}
+            <div
+              aria-hidden="true"
+              dir="ltr"
+              className="pointer-events-none absolute inset-x-0 top-2.5 flex items-center justify-center"
+            >
+              <svg
+                viewBox="0 0 88 56"
+                fill="none"
+                className="h-12 w-20 transition-transform duration-200 group-hover:scale-105"
+              >
+                {/* Yellow Card (Left Tilt) */}
+                <g transform="rotate(-13 32 28)">
+                  <rect
+                    x="18"
+                    y="7"
+                    width="28"
+                    height="40"
+                    rx="5"
+                    fill="var(--color-gold)"
+                    stroke="var(--color-gold-strong)"
+                    strokeWidth="1.6"
+                  />
+                  <line
+                    x1="24"
+                    y1="14"
+                    x2="40"
+                    y2="14"
+                    stroke="var(--color-white)"
+                    strokeOpacity="0.65"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                  <text
+                    x="32"
+                    y="34"
+                    textAnchor="middle"
+                    fill="var(--color-navy-deep)"
+                    fontSize="11"
+                    fontWeight="900"
+                  >
+                    {"4/5" /* i18n-exempt: universal card threshold ratio */}
+                  </text>
+                </g>
+                {/* Red Card (Right Tilt) */}
+                <g transform="rotate(12 56 28)">
+                  <rect
+                    x="42"
+                    y="6"
+                    width="28"
+                    height="40"
+                    rx="5"
+                    fill="var(--color-danger)"
+                    stroke="var(--color-fdr-5)"
+                    strokeWidth="1.6"
+                  />
+                  <line
+                    x1="48"
+                    y1="13"
+                    x2="64"
+                    y2="13"
+                    stroke="var(--color-white)"
+                    strokeOpacity="0.45"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                  <circle
+                    cx="56"
+                    cy="29"
+                    r="5.5"
+                    stroke="var(--color-white)"
+                    strokeOpacity="0.9"
+                    strokeWidth="1.8"
+                  />
+                  <line
+                    x1="52.3"
+                    y1="32.7"
+                    x2="59.7"
+                    y2="25.3"
+                    stroke="var(--color-white)"
+                    strokeOpacity="0.9"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                </g>
+              </svg>
+            </div>
+
+            <div aria-hidden="true" className="sections-tile-scrim" />
+            <span className="sections-tile-title absolute inset-x-1.5 bottom-2 z-20 text-center text-micro font-bold leading-tight text-white">
+              {copy.injuriesFull}
+            </span>
+          </Link>
+
+          {/* 7. Manager Profile — Centered Avatar / Brand Passport Medallion */}
           <Link
             href={profileHref}
             data-active={profileActive ? "true" : "false"}

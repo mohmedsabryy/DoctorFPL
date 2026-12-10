@@ -64,6 +64,12 @@ export function NavLinks({
       label: copy.priceChanges,
       exact: false,
     },
+    {
+      key: "injuries",
+      path: "/injuries",
+      label: copy.injuries,
+      exact: false,
+    },
   ];
 
   return (
@@ -71,7 +77,7 @@ export function NavLinks({
       <ul
         className={cn(
           variant === "header"
-            ? "flex items-center gap-1"
+            ? "flex items-center gap-0.5 xl:gap-1"
             : "flex flex-col gap-1"
         )}
       >
@@ -90,7 +96,7 @@ export function NavLinks({
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   variant === "header"
-                    ? "inline-flex h-9 shrink-0 items-center rounded-lg px-2.5 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none xl:px-3"
+                    ? "inline-flex h-9 shrink-0 items-center rounded-lg px-2 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none xl:px-2.5"
                     : "flex min-h-11 items-center rounded-xl px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
                   variant === "header"
                     ? active

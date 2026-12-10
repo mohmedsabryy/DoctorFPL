@@ -264,6 +264,14 @@ export function SiteFooterView({
                   {nav.priceChangesFull}
                 </Link>
               </li>
+              <li>
+                <Link
+                  href={localePath(locale, "/injuries")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {nav.injuriesFull}
+                </Link>
+              </li>
             </ul>
           </div>
 
