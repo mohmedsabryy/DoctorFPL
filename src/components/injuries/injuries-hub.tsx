@@ -15,7 +15,6 @@ import {
   Check,
   ChevronDown,
   Info,
-  RefreshCw,
   Search,
   ShieldCheck,
 } from "lucide-react";
@@ -212,8 +211,7 @@ export function InjuriesHub({
   const isDesktop = useIsDesktop();
   const [, startTransition] = useTransition();
 
-  const [board, setBoard] = useState<InjuriesBoardData>(initialBoard);
-  const [refreshing, setRefreshing] = useState(false);
+  const [board] = useState<InjuriesBoardData>(initialBoard);
 
   // Linked or entered FPL squad (1-tap toggle across the whole page)
   const [squad, setSquad] = useState<ManagerSquadInjuryLink | null>(
@@ -319,23 +317,6 @@ export function InjuriesHub({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  const handleRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      const res = await fetch("/api/injuries?refresh=1");
-      if (res.ok) {
-        const json = (await res.json()) as { data?: InjuriesBoardData };
-        if (json.data && Array.isArray(json.data.players)) {
-          setBoard(json.data);
-        }
-      }
-    } catch {
-      // Keep current state intact on silent failure
-    } finally {
-      setRefreshing(false);
-    }
   }, []);
 
   const handleClearTeam = useCallback(() => {
@@ -619,98 +600,79 @@ export function InjuriesHub({
   return (
     <div className="min-h-screen bg-canvas pb-14">
       {/* ================================================================
-          ZONE 1: CLEAN UNCLIPPED HERO HEADER
-          - Mobile (< sm): Balanced 2-row header (Row 1: full Title + (i) | Refresh;
-            Row 2: My Team toggle + Change ID) — zero title truncation!
-          - Desktop (sm+): Spacious single-row broadcast header.
+          ZONE 1: SINGLE-ROW COMPACT HERO HEADER (Title + (i) | My Team + Change)
          ================================================================ */}
       <section className="bg-hero-arena text-white">
         <Container className="py-3.5 md:py-4.5">
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-            {/* Row 1 (Mobile) / Start (Desktop): Full Unclipped Title + (i) Rules + Mobile Refresh */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h1 className="font-sans text-lg font-extrabold tracking-tight text-white sm:text-xl">
-                  {copy.title}
-                </h1>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Start: Full Unclipped Title + (i) Rules Popover */}
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+              <h1 className="font-sans text-sm font-extrabold tracking-tight whitespace-nowrap text-white sm:text-xl">
+                {copy.title}
+              </h1>
 
-                <PopoverPrimitive.Root>
-                  <PopoverPrimitive.Trigger asChild>
-                    <button
-                      type="button"
-                      aria-label={copy.rulesAria}
-                      className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
-                    >
-                      <Info aria-hidden="true" className="size-3.5" />
-                    </button>
-                  </PopoverPrimitive.Trigger>
-                  <PopoverPrimitive.Portal>
-                    <PopoverPrimitive.Content
-                      align="start"
-                      sideOffset={8}
-                      collisionPadding={14}
-                      className="z-50 w-76 rounded-2xl border border-slate-200 bg-white p-3.5 text-navy shadow-2xl outline-none sm:w-80 sm:p-4"
-                    >
-                      <div className="flex items-center gap-2">
-                        <DualRefereeCardsIcon className="size-5" />
-                        <h3 className="font-sans text-xs font-extrabold text-navy sm:text-sm">
-                          {copy.rulesTitle}
-                        </h3>
-                      </div>
-                      <p className="mt-1.5 text-chip-gw leading-relaxed text-slate-600 sm:text-xs">
-                        {copy.rulesIntro}
-                      </p>
-                      <ul className="mt-2.5 space-y-1.5 text-chip-gw sm:text-xs">
-                        <li className="rounded-xl border border-gold/40 bg-gold-soft/45 px-2.5 py-2">
-                          <p className="font-extrabold text-navy">
-                            {copy.rule5Title}
-                          </p>
-                          <p className="mt-0.5 text-slate-700">
-                            {copy.rule5Desc}
-                          </p>
-                        </li>
-                        <li className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
-                          <p className="font-extrabold text-navy">
-                            {copy.rule10Title}
-                          </p>
-                          <p className="mt-0.5 text-slate-600">
-                            {copy.rule10Desc}
-                          </p>
-                        </li>
-                        <li className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
-                          <p className="font-extrabold text-navy">
-                            {copy.rule15Title}
-                          </p>
-                          <p className="mt-0.5 text-slate-600">
-                            {copy.rule15Desc}
-                          </p>
-                        </li>
-                      </ul>
-                      <p className="mt-2 text-chip-gw leading-relaxed text-slate-500">
-                        {copy.rulesNote}
-                      </p>
-                    </PopoverPrimitive.Content>
-                  </PopoverPrimitive.Portal>
-                </PopoverPrimitive.Root>
-              </div>
-
-              {/* Mobile-only Refresh icon aligned neatly on Row 1 */}
-              <button
-                type="button"
-                onClick={() => void handleRefresh()}
-                disabled={refreshing}
-                aria-label={copy.refreshBtn}
-                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-xl border border-white/18 bg-white/10 text-white transition-colors hover:bg-white/18 active:scale-95 disabled:opacity-60 sm:hidden"
-              >
-                <RefreshCw
-                  aria-hidden="true"
-                  className={cn("size-3.5", refreshing && "animate-spin")}
-                />
-              </button>
+              <PopoverPrimitive.Root>
+                <PopoverPrimitive.Trigger asChild>
+                  <button
+                    type="button"
+                    aria-label={copy.rulesAria}
+                    className="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white sm:size-7"
+                  >
+                    <Info aria-hidden="true" className="size-3.5" />
+                  </button>
+                </PopoverPrimitive.Trigger>
+                <PopoverPrimitive.Portal>
+                  <PopoverPrimitive.Content
+                    align="start"
+                    sideOffset={8}
+                    collisionPadding={14}
+                    className="z-50 w-76 rounded-2xl border border-slate-200 bg-white p-3.5 text-navy shadow-2xl outline-none sm:w-80 sm:p-4"
+                  >
+                    <div className="flex items-center gap-2">
+                      <DualRefereeCardsIcon className="size-5" />
+                      <h3 className="font-sans text-xs font-extrabold text-navy sm:text-sm">
+                        {copy.rulesTitle}
+                      </h3>
+                    </div>
+                    <p className="mt-1.5 text-chip-gw leading-relaxed text-slate-600 sm:text-xs">
+                      {copy.rulesIntro}
+                    </p>
+                    <ul className="mt-2.5 space-y-1.5 text-chip-gw sm:text-xs">
+                      <li className="rounded-xl border border-gold/40 bg-gold-soft/45 px-2.5 py-2">
+                        <p className="font-extrabold text-navy">
+                          {copy.rule5Title}
+                        </p>
+                        <p className="mt-0.5 text-slate-700">
+                          {copy.rule5Desc}
+                        </p>
+                      </li>
+                      <li className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
+                        <p className="font-extrabold text-navy">
+                          {copy.rule10Title}
+                        </p>
+                        <p className="mt-0.5 text-slate-600">
+                          {copy.rule10Desc}
+                        </p>
+                      </li>
+                      <li className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
+                        <p className="font-extrabold text-navy">
+                          {copy.rule15Title}
+                        </p>
+                        <p className="mt-0.5 text-slate-600">
+                          {copy.rule15Desc}
+                        </p>
+                      </li>
+                    </ul>
+                    <p className="mt-2 text-chip-gw leading-relaxed text-slate-500">
+                      {copy.rulesNote}
+                    </p>
+                  </PopoverPrimitive.Content>
+                </PopoverPrimitive.Portal>
+              </PopoverPrimitive.Root>
             </div>
 
-            {/* Row 2 (Mobile) / End (Desktop): My Team Toggle + Change ID + Desktop Refresh */}
-            <div className="flex items-center gap-2">
+            {/* End: My Team Toggle + Change Team (No Refresh Clutter) */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {squad ? (
                 <>
                   <button
@@ -720,7 +682,7 @@ export function InjuriesHub({
                       setVisibleCount(PAGE_BATCH);
                     }}
                     className={cn(
-                      "inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold whitespace-nowrap transition-all active:scale-95",
+                      "inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border px-2 text-chip-gw font-extrabold whitespace-nowrap transition-all active:scale-95 sm:h-8.5 sm:gap-1.5 sm:px-3 sm:text-xs",
                       onlyMyTeam
                         ? "border-pitch bg-pitch text-navy-deep shadow-xs"
                         : "border-pitch/50 bg-pitch/15 text-pitch hover:bg-pitch/25"
@@ -737,37 +699,25 @@ export function InjuriesHub({
                   <button
                     type="button"
                     onClick={() => setTeamModalOpen(true)}
-                    className="inline-flex h-8.5 cursor-pointer items-center rounded-xl border border-white/15 bg-white/8 px-2.5 text-chip-gw font-bold whitespace-nowrap text-white/85 transition-colors hover:bg-white/16 hover:text-white active:scale-95"
+                    aria-label={copy.myTeamChangeAria}
+                    className="inline-flex h-8 cursor-pointer items-center rounded-xl border border-white/15 bg-white/8 px-2 text-chip-gw font-bold whitespace-nowrap text-white/85 transition-colors hover:bg-white/16 hover:text-white active:scale-95 sm:h-8.5 sm:px-3 sm:text-xs"
                   >
-                    {copy.myTeamChangeBtn}
+                    <span className="sm:hidden">{copy.myTeamChangeBtn}</span>
+                    <span className="hidden sm:inline">
+                      {copy.myTeamChangeFull}
+                    </span>
                   </button>
                 </>
               ) : (
                 <button
                   type="button"
                   onClick={() => setTeamModalOpen(true)}
-                  className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-extrabold whitespace-nowrap text-white transition-all hover:bg-white/18 active:scale-95"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2.5 text-xs font-extrabold whitespace-nowrap text-white transition-all hover:bg-white/18 active:scale-95 sm:h-8.5 sm:px-3"
                 >
                   <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
                   <span>{copy.myTeamBtn}</span>
                 </button>
               )}
-
-              <button
-                type="button"
-                onClick={() => void handleRefresh()}
-                disabled={refreshing}
-                aria-label={copy.refreshBtn}
-                className="hidden h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-white/18 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/18 active:scale-95 disabled:opacity-60 sm:inline-flex"
-              >
-                <RefreshCw
-                  aria-hidden="true"
-                  className={cn("size-3.5", refreshing && "animate-spin")}
-                />
-                <span>
-                  {refreshing ? copy.refreshingBtn : copy.refreshBtn}
-                </span>
-              </button>
             </div>
           </div>
         </Container>

@@ -3690,8 +3690,9 @@ export const ar: Dictionary = {
     myTeamInvalidId: "أدخل رقم FPL ID صحيحًا أو رابط الفريق.",
     myTeamLoadError: "تعذر تحميل تشكيلتك الآن، حاول مرة أخرى.",
     myTeamClearAria: "إلغاء ربط الفريق",
-    myTeamChangeAria: "تغيير رقم الفريق",
-    myTeamChangeBtn: "تغيير الرقم",
+    myTeamChangeAria: "تغيير الفريق",
+    myTeamChangeBtn: "تغيير الفريق",
+    myTeamChangeFull: "تغيير الفريق",
 
     squadRadarInSquadTag: "فريقك",
 

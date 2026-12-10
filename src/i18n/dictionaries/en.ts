@@ -3718,8 +3718,9 @@ export const en = {
     myTeamInvalidId: "Enter a valid numeric FPL Manager ID or team link.",
     myTeamLoadError: "Couldn't load your FPL squad right now. Please try again.",
     myTeamClearAria: "Disconnect squad",
-    myTeamChangeAria: "Change FPL Manager ID",
-    myTeamChangeBtn: "Change ID",
+    myTeamChangeAria: "Change FPL Team",
+    myTeamChangeBtn: "Change",
+    myTeamChangeFull: "Change Team",
 
     squadRadarInSquadTag: "Yours",
 

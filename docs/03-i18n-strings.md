@@ -3246,8 +3246,9 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `injuries.myTeamInvalidId` | Enter a valid numeric FPL Manager ID or team link. | أدخل رقم FPL ID صحيحًا أو رابط الفريق. |
 | `injuries.myTeamLoadError` | Couldn't load your FPL squad right now. Please try again. | تعذر تحميل تشكيلتك الآن، حاول مرة أخرى. |
 | `injuries.myTeamClearAria` | Disconnect squad | إلغاء ربط الفريق |
-| `injuries.myTeamChangeAria` | Change FPL Manager ID | تغيير رقم الفريق |
-| `injuries.myTeamChangeBtn` | Change ID | تغيير الرقم |
+| `injuries.myTeamChangeAria` | Change FPL Team | تغيير الفريق |
+| `injuries.myTeamChangeBtn` | Change | تغيير الفريق |
+| `injuries.myTeamChangeFull` | Change Team | تغيير الفريق |
 | `injuries.squadRadarInSquadTag` | Yours | فريقك |
 | `injuries.tightropeTitle` | 1 Card Away From Ban | على بُعد إنذار من الإيقاف |
 | `injuries.tightropeShowAll` | Show all | عرض الكل |
@@ -3343,4 +3344,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3188 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3189 keys, generated from `src/i18n/dictionaries/en.ts`._

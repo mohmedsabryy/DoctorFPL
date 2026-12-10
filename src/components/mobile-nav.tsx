@@ -13,7 +13,6 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
-import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { useActiveLocale } from "@/components/locale-provider";
 import { TeamBadge } from "@/components/team-badge";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
@@ -116,16 +115,6 @@ function SectionPlayerCutout({
   );
 }
 
-function getInitials(name: string): string {
-  const trimmed = name.trim();
-  if (!trimmed) return "DF"; // i18n-exempt: brand monogram fallback
-  const parts = trimmed.split(/\s+/);
-  if (parts.length >= 2) {
-    return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
-  }
-  return trimmed.slice(0, 2).toUpperCase();
-}
-
 /**
  * Effortless Mobile Navigation (`< lg`):
  * - Clean 5-slot thumb dock (`Home · Live Rank · Planner · Doctor Content · Sections`).
@@ -215,7 +204,6 @@ export function MobileBottomNav({
   const fdrHref = localePath(locale, "/fdr");
   const priceChangesHref = localePath(locale, "/price-changes");
   const injuriesHref = localePath(locale, "/injuries");
-  const profileHref = localePath(locale, "/profile");
 
   const matchesRoute = (basePath: string) =>
     routePath === basePath || routePath.startsWith(`${basePath}/`);
@@ -226,7 +214,6 @@ export function MobileBottomNav({
   const fdrActive = matchesRoute("/fdr");
   const pricesActive = matchesRoute("/price-changes");
   const injuriesActive = matchesRoute("/injuries");
-  const profileActive = matchesRoute("/profile");
 
   const isSheetRouteActive =
     fixturesActive ||
@@ -234,8 +221,7 @@ export function MobileBottomNav({
     playersActive ||
     fdrActive ||
     pricesActive ||
-    injuriesActive ||
-    profileActive;
+    injuriesActive;
 
   const primaryTabs = [
     {
@@ -676,51 +662,6 @@ export function MobileBottomNav({
             <div aria-hidden="true" className="sections-tile-scrim" />
             <span className="sections-tile-title absolute inset-x-1.5 bottom-2 z-20 text-center text-micro font-bold leading-tight text-white">
               {copy.injuriesFull}
-            </span>
-          </Link>
-
-          {/* 7. Manager Profile — Centered Avatar / Brand Passport Medallion */}
-          <Link
-            href={profileHref}
-            data-active={profileActive ? "true" : "false"}
-            onClick={() => setSheetOpen(false)}
-            className="sections-tile sections-card-profile group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
-          >
-            {/* Subtle Centered DoctorFPL Lion Crest Watermark */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-1 flex justify-center opacity-15"
-            >
-              <DoctorFplLogoMark tone="light" className="size-16" />
-            </div>
-
-            {/* Centered Personal Avatar or Brand Passport Medallion */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-2.5 mx-auto flex size-11 items-center justify-center overflow-hidden rounded-full border border-white/25 bg-navy-deep/75 ring-2 ring-pitch/75 shadow-lg transition-transform duration-200 group-hover:scale-105"
-            >
-              {user?.image ? (
-                // eslint-disable-next-line @next/next/no-img-element -- OAuth user avatar already loaded in header.
-                <img
-                  src={user.image}
-                  alt=""
-                  width={44}
-                  height={44}
-                  referrerPolicy="no-referrer"
-                  className="size-full object-cover"
-                />
-              ) : user ? (
-                <span className="font-heading text-xs font-black text-white">
-                  {getInitials(user.name)}
-                </span>
-              ) : (
-                <DoctorFplLogoMark tone="light" className="size-7" />
-              )}
-            </div>
-
-            <div aria-hidden="true" className="sections-tile-scrim" />
-            <span className="sections-tile-title absolute inset-x-1.5 bottom-2 z-20 text-center text-micro font-bold leading-tight text-white">
-              {copy.profile}
             </span>
           </Link>
         </div>
