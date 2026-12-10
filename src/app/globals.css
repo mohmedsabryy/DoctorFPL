@@ -396,6 +396,9 @@
   --header-height: 4rem; /* 64px */
   --header-mobile-height: 3.5rem; /* 56px */
   --mobile-nav-height: 3.75rem; /* 60px */
+  --sections-hcard-strip-h: 3.5rem; /* 56px compact desktop landscape strip card */
+  --sections-hcard-popover-h: 4.125rem; /* 66px spacious desktop popover card */
+  --sections-popover-w: 42rem; /* 672px desktop 3x2 broadcast sections popover */
   --content-max: 76rem; /* 1216px */
   --dialog-inset: 2rem;
   --auth-card-width: 26rem;
@@ -635,6 +638,41 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   background-color: rgba(255, 255, 255, 0.055);
   border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow: inset 0 1px 2px rgba(4, 11, 26, 0.32);
+}
+
+.nav-pill-active {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 6px 14px -8px rgba(0, 230, 118, 0.55);
+}
+
+.btn-header-sections {
+  background-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.btn-header-sections:hover {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+.desktop-scroll-sections-slot {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translateY(-2px) scale(0.94);
+  transition:
+    max-width 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms ease-out,
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.desktop-scroll-sections-slot[data-visible="true"] {
+  max-width: 11.5rem;
+  opacity: 1;
+  overflow: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
 }
 
 .mobile-bottom-dock {
@@ -2748,6 +2786,253 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 }
 
 /* ===========================================================================
+   DESKTOP BROADCAST HORIZONTAL SECTIONS STRIP & SCROLL POPOVER
+   =========================================================================== */
+.desktop-sections-strip {
+  background-color: var(--color-white);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-slate-200) 92%, transparent);
+  box-shadow: 0 6px 18px -14px rgba(8, 22, 52, 0.24);
+}
+
+@keyframes desktopSectionsPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.desktop-sections-popover {
+  max-width: calc(100vw - 2rem);
+  background-color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-slate-200) 94%, transparent);
+  box-shadow:
+    0 24px 48px -16px rgba(8, 22, 52, 0.32),
+    0 6px 16px -6px rgba(8, 22, 52, 0.1);
+  animation: desktopSectionsPopoverIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sections-hcard {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--sections-hcard-strip-h);
+  overflow: hidden;
+  border-radius: 0.875rem;
+  border: 1px solid rgba(8, 22, 52, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 6px 14px -8px rgba(8, 22, 52, 0.44);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease-out,
+    box-shadow 180ms ease-out;
+}
+
+.sections-hcard[data-layout="popover"] {
+  height: var(--sections-hcard-popover-h);
+  border-radius: 0.9375rem;
+}
+
+.sections-hcard::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 75% 18%,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0) 64%
+  );
+}
+
+[dir="rtl"] .sections-hcard::before {
+  background: radial-gradient(
+    circle at 25% 18%,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0) 64%
+  );
+}
+
+.sections-hcard:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 12px 22px -10px rgba(8, 22, 52, 0.56);
+}
+
+.sections-hcard:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.sections-hcard[data-active="true"] {
+  border-color: var(--color-pitch);
+  box-shadow:
+    0 0 0 2px var(--color-white),
+    0 0 0 4px var(--color-pitch),
+    0 10px 20px -10px rgba(0, 230, 118, 0.55);
+}
+
+/* Directional legibility scrim: crisp dark anchor behind start label, full-bright artwork on end */
+.sections-hcard-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(5, 13, 30, 0.86) 0%,
+    rgba(5, 13, 30, 0.48) 44%,
+    rgba(5, 13, 30, 0.06) 68%,
+    rgba(5, 13, 30, 0) 100%
+  );
+}
+
+[dir="rtl"] .sections-hcard-scrim {
+  background: linear-gradient(
+    270deg,
+    rgba(5, 13, 30, 0.86) 0%,
+    rgba(5, 13, 30, 0.48) 44%,
+    rgba(5, 13, 30, 0.06) 68%,
+    rgba(5, 13, 30, 0) 100%
+  );
+}
+
+/* End-anchored Manager & 3-Star Cutout Studio Framing inside Landscape Cards */
+.sections-hmgr-crest-wrap {
+  position: absolute;
+  top: 0.2rem;
+  inset-inline-end: 2.65rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.65rem;
+  width: 1.65rem;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.16) 54%,
+    rgba(255, 255, 255, 0) 76%
+  );
+}
+
+.sections-hmgr-crest-wrap-lg {
+  top: 0.25rem;
+  inset-inline-end: 3.5rem;
+  height: 2rem;
+  width: 2rem;
+}
+
+.sections-hmgr-photo {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0.125rem;
+  z-index: 10;
+  height: 3.35rem;
+  width: 3.35rem;
+  object-fit: contain;
+  object-position: bottom center;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 8px rgba(4, 10, 24, 0.55));
+}
+
+.sections-hmgr-photo-lg {
+  inset-inline-end: 0.35rem;
+  height: 4rem;
+  width: 4rem;
+}
+
+.sections-hplayers-stage {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0;
+  z-index: 10;
+  height: 100%;
+  width: 4.9rem;
+  pointer-events: none;
+}
+
+.sections-hplayers-stage-lg {
+  width: 6.75rem;
+}
+
+.sections-hplayer-flank-start {
+  position: absolute;
+  bottom: 0;
+  inset-inline-start: -0.25rem;
+  height: 2.75rem;
+  width: 2.75rem;
+  object-fit: contain;
+  object-position: bottom center;
+  opacity: 0.94;
+  filter: drop-shadow(0 3px 6px rgba(4, 10, 24, 0.52));
+}
+
+.sections-hplayer-flank-end {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: -0.35rem;
+  height: 2.75rem;
+  width: 2.75rem;
+  object-fit: contain;
+  object-position: bottom center;
+  opacity: 0.94;
+  filter: drop-shadow(0 3px 6px rgba(4, 10, 24, 0.52));
+}
+
+.sections-hplayer-center {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  margin-inline: auto;
+  height: 3.35rem;
+  width: 3.35rem;
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 5px 10px rgba(4, 10, 24, 0.72));
+}
+
+.sections-hplayers-stage-lg .sections-hplayer-flank-start,
+.sections-hplayers-stage-lg .sections-hplayer-flank-end {
+  height: 3.45rem;
+  width: 3.45rem;
+}
+
+.sections-hplayers-stage-lg .sections-hplayer-center {
+  height: 4rem;
+  width: 4rem;
+}
+
+@media (min-width: 80rem) {
+  .sections-hmgr-crest-wrap:not(.sections-hmgr-crest-wrap-lg) {
+    inset-inline-end: 3rem;
+  }
+  .sections-hmgr-photo:not(.sections-hmgr-photo-lg) {
+    inset-inline-end: 0.25rem;
+    height: 3.5rem;
+    width: 3.5rem;
+  }
+  .sections-hplayers-stage:not(.sections-hplayers-stage-lg) {
+    width: 5.75rem;
+  }
+  .sections-hplayers-stage:not(.sections-hplayers-stage-lg) .sections-hplayer-flank-start,
+  .sections-hplayers-stage:not(.sections-hplayers-stage-lg) .sections-hplayer-flank-end {
+    height: 3rem;
+    width: 3rem;
+  }
+  .sections-hplayers-stage:not(.sections-hplayers-stage-lg) .sections-hplayer-center {
+    height: 3.5rem;
+    width: 3.5rem;
+  }
+}
+
+/* ===========================================================================
    LIVE RANK, POINTS & MINI-LEAGUES BROADCAST SURFACES
    =========================================================================== */
 .live-kpi-card {
@@ -3343,7 +3628,10 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   .reaction-picker-orb,
   .reaction-trigger-btn,
   .mobile-sections-sheet,
-  .sections-tile {
+  .sections-tile,
+  .sections-hcard,
+  .desktop-scroll-sections-slot,
+  .desktop-sections-popover {
     transition: none !important;
     animation: none !important;
   }

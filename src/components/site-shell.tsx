@@ -38,7 +38,12 @@ export async function SiteShell({
 
   return (
     <>
-      <SiteHeader locale={locale} variant={variant} />
+      <SiteHeader
+        locale={locale}
+        variant={variant}
+        userSummary={userSummary}
+        sectionsPreview={sectionsPreview}
+      />
       <div className="flex min-w-0 w-full flex-1 flex-col">{children}</div>
       <SiteFooter locale={locale} variant={variant} />
       {variant === "minimal" ? null : (

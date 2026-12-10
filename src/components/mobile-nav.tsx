@@ -14,10 +14,17 @@ import {
   X,
 } from "lucide-react";
 import { useActiveLocale } from "@/components/locale-provider";
+import {
+  FALLBACK_MARQUEE,
+  FALLBACK_STAR_POOL,
+  FDR_MINI_TILES,
+  pickRandomPlayerTrio,
+  RefereeCardsArtwork,
+  SectionPlayerCutout,
+} from "@/components/sections-cards";
 import { TeamBadge } from "@/components/team-badge";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { getPlayerImage, playerImageChain } from "@/lib/player-image";
 import {
   pickNextRandomManagerIndex,
   SECTION_MANAGERS,
@@ -32,87 +39,6 @@ function stripLocaleSegment(pathname: string): string {
     return rest ? `/${rest}` : "/";
   }
   return pathname || "/";
-}
-
-const FALLBACK_MARQUEE = {
-  home: { code: 43, shortName: "MCI" }, // i18n-exempt: Premier League club code
-  away: { code: 8, shortName: "CHE" }, // i18n-exempt: Premier League club code
-};
-
-/** Verified 2026/27 PL outfield star codes used only if live preview is empty. */
-const FALLBACK_STAR_POOL = [
-  223094, 465730, 201658, 226597, 494595, 244850, 219168, 469142, 177815,
-] as const;
-
-const FDR_MINI_TILES = [
-  { level: 2, cls: "bg-fdr-2 text-navy-deep" },
-  { level: 3, cls: "bg-fdr-3 text-navy" },
-  { level: 4, cls: "bg-fdr-4 text-white" },
-  { level: 1, cls: "bg-fdr-1 text-white" },
-  { level: 2, cls: "bg-fdr-2 text-navy-deep" },
-  { level: 5, cls: "bg-fdr-5 text-white" },
-] as const;
-
-/**
- * Picks 3 distinct indices from `poolSize`, ensuring the center hero (`[0]`)
- * rotates away from `prevCenter` so every open reveals a fresh star trio.
- */
-function pickRandomPlayerTrio(
-  poolSize: number,
-  prevCenter: number
-): [number, number, number] {
-  if (poolSize <= 3) {
-    return [0, Math.min(1, poolSize - 1), Math.min(2, poolSize - 1)];
-  }
-  const indices = Array.from({ length: poolSize }, (_, i) => i);
-  // Fisher-Yates partial shuffle for 3 distinct indices
-  for (let i = 0; i < 3; i++) {
-    const j = i + Math.floor(Math.random() * (poolSize - i));
-    const tmp = indices[i];
-    indices[i] = indices[j];
-    indices[j] = tmp;
-  }
-  if (indices[0] === prevCenter) {
-    const swapIdx = 1 + Math.floor(Math.random() * 2);
-    const tmp = indices[0];
-    indices[0] = indices[swapIdx];
-    indices[swapIdx] = tmp;
-  }
-  return [indices[0], indices[1], indices[2]];
-}
-
-/**
- * Lightweight cutout image with graceful CDN size fallback (`500 -> 110 -> 40`)
- * for the overlapping 3-star Players broadcast card.
- */
-function SectionPlayerCutout({
-  code,
-  className,
-}: {
-  code: number;
-  className: string;
-}) {
-  const chain = playerImageChain(500);
-  const [state, setState] = useState({ code, step: 0 });
-  if (state.code !== code) {
-    setState({ code, step: 0 });
-  }
-  const activeSize = chain[state.step];
-  const src = activeSize ? getPlayerImage(code, activeSize) : null;
-  if (!src) return null;
-
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- Premier League static CDN cutout with onError size fallback.
-    <img
-      src={src}
-      alt=""
-      width={180}
-      height={180}
-      decoding="async"
-      onError={() => setState({ code, step: state.step + 1 })}
-      className={className}
-    />
-  );
 }
 
 /**
@@ -577,86 +503,7 @@ export function MobileBottomNav({
               dir="ltr"
               className="pointer-events-none absolute inset-x-0 top-2.5 flex items-center justify-center"
             >
-              <svg
-                viewBox="0 0 88 56"
-                fill="none"
-                className="h-12 w-20 transition-transform duration-200 group-hover:scale-105"
-              >
-                {/* Yellow Card (Left Tilt) */}
-                <g transform="rotate(-13 32 28)">
-                  <rect
-                    x="18"
-                    y="7"
-                    width="28"
-                    height="40"
-                    rx="5"
-                    fill="var(--color-gold)"
-                    stroke="var(--color-gold-strong)"
-                    strokeWidth="1.6"
-                  />
-                  <line
-                    x1="24"
-                    y1="14"
-                    x2="40"
-                    y2="14"
-                    stroke="var(--color-white)"
-                    strokeOpacity="0.65"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                  />
-                  <text
-                    x="32"
-                    y="34"
-                    textAnchor="middle"
-                    fill="var(--color-navy-deep)"
-                    fontSize="11"
-                    fontWeight="900"
-                  >
-                    {"4/5" /* i18n-exempt: universal card threshold ratio */}
-                  </text>
-                </g>
-                {/* Red Card (Right Tilt) */}
-                <g transform="rotate(12 56 28)">
-                  <rect
-                    x="42"
-                    y="6"
-                    width="28"
-                    height="40"
-                    rx="5"
-                    fill="var(--color-danger)"
-                    stroke="var(--color-fdr-5)"
-                    strokeWidth="1.6"
-                  />
-                  <line
-                    x1="48"
-                    y1="13"
-                    x2="64"
-                    y2="13"
-                    stroke="var(--color-white)"
-                    strokeOpacity="0.45"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                  />
-                  <circle
-                    cx="56"
-                    cy="29"
-                    r="5.5"
-                    stroke="var(--color-white)"
-                    strokeOpacity="0.9"
-                    strokeWidth="1.8"
-                  />
-                  <line
-                    x1="52.3"
-                    y1="32.7"
-                    x2="59.7"
-                    y2="25.3"
-                    stroke="var(--color-white)"
-                    strokeOpacity="0.9"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
-                </g>
-              </svg>
+              <RefereeCardsArtwork className="h-12 w-20 transition-transform duration-200 group-hover:scale-105" />
             </div>
 
             <div aria-hidden="true" className="sections-tile-scrim" />

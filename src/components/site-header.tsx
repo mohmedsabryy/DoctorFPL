@@ -4,43 +4,66 @@ import {
 } from "@/components/site-header-view";
 import type { Locale } from "@/i18n/config";
 import { getSession } from "@/lib/session";
+import {
+  getSectionsPreviewData,
+  type SectionsPreviewData,
+} from "@/server/services/sections-preview";
 
 /**
- * Clean Single-Row SiteHeader (`PremierLeague.com` / `The Athletic` pattern):
- * - Zero secondary sub-bars, zero decorative nav icons, zero clutter.
- * - Mobile (`< lg`): Brand Lockup on start + compact `EN`/`عربي` pill + circular Avatar on end.
- * - Desktop (`lg+`): Brand Lockup + pure typographic links + compact Language & Account.
+ * Broadcast SiteHeader:
+ * - Mobile (`< lg`): Brand Lockup on start + compact `EN`/`عربي` pill + Avatar on end.
+ * - Desktop (`lg+`): Sticky top bar with the 4 flagship pillars (`Home · Live Rank
+ *   · Planner · Doctor Content`) + scroll-revealed `Sections` quick popover, paired
+ *   with a non-sticky split-horizontal 6-card Broadcast Sections strip underneath.
  */
 export async function SiteHeader({
   locale,
   variant = "full",
+  userSummary: providedUserSummary,
+  sectionsPreview: providedSectionsPreview,
 }: {
   locale: Locale;
   variant?: "full" | "minimal";
+  userSummary?: HeaderUserSummary | null;
+  sectionsPreview?: SectionsPreviewData | null;
 }) {
   const minimal = variant === "minimal";
-  const session = minimal ? null : await getSession();
 
-  const sessionRole =
-    session && "role" in session.user
-      ? String((session.user as { role?: unknown }).role ?? "")
-      : "";
-  const isStaff = sessionRole === "ADMIN" || sessionRole === "EDITOR";
+  let userSummary: HeaderUserSummary | null = null;
+  let sectionsPreview: SectionsPreviewData | null = null;
 
-  const userSummary: HeaderUserSummary | null = session
-    ? {
-        name: session.user.name,
-        email: session.user.email,
-        image: session.user.image ?? null,
-        isStaff,
-      }
-    : null;
+  if (!minimal) {
+    const [resolvedSession, resolvedPreview] = await Promise.all([
+      providedUserSummary === undefined ? getSession() : Promise.resolve(null),
+      providedSectionsPreview === undefined
+        ? getSectionsPreviewData()
+        : Promise.resolve(providedSectionsPreview),
+    ]);
+
+    sectionsPreview = resolvedPreview;
+
+    if (providedUserSummary !== undefined) {
+      userSummary = providedUserSummary;
+    } else if (resolvedSession) {
+      const sessionRole =
+        "role" in resolvedSession.user
+          ? String((resolvedSession.user as { role?: unknown }).role ?? "")
+          : "";
+      userSummary = {
+        name: resolvedSession.user.name,
+        email: resolvedSession.user.email,
+        image: resolvedSession.user.image ?? null,
+        isStaff: sessionRole === "ADMIN" || sessionRole === "EDITOR",
+      };
+    }
+  }
 
   return (
     <SiteHeaderView
       initialLocale={locale}
       minimal={minimal}
       userSummary={userSummary}
+      sectionsPreview={sectionsPreview}
     />
   );
 }

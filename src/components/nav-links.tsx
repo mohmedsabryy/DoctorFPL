@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ClipboardList, Home, Newspaper, TrendingUp } from "lucide-react";
 import { useActiveLocale } from "@/components/locale-provider";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -17,9 +18,9 @@ function stripLocaleSegment(pathname: string): string {
 }
 
 /**
- * Clean, icon-free editorial & sports typography navigation (`PremierLeague.com` /
- * `The Athletic` pattern):
- * `Home · Planner · Doctor Content · Press Conferences · Fixtures · Players · FDR`
+ * Primary 4-pillar navigation matching the mobile bottom dock (`Home · Live Rank
+ * · Planner · Doctor Content`) with matching icons for instant cross-device
+ * symmetry and zero header crowding.
  */
 export function NavLinks({
   variant,
@@ -40,35 +41,27 @@ export function NavLinks({
   const homeHref = localePath(locale, "/");
 
   const items = [
-    { key: "home", path: "/", label: copy.home, exact: true },
-    { key: "live", path: "/live", label: copy.live, exact: false },
-    { key: "planner", path: "/planner", label: copy.planner, exact: false },
+    { key: "home", path: "/", label: copy.home, exact: true, icon: Home },
+    {
+      key: "live",
+      path: "/live",
+      label: copy.live,
+      exact: false,
+      icon: TrendingUp,
+    },
+    {
+      key: "planner",
+      path: "/planner",
+      label: copy.planner,
+      exact: false,
+      icon: ClipboardList,
+    },
     {
       key: "doctor-content",
       path: "/news",
       label: copy.doctorContent,
       exact: false,
-    },
-    {
-      key: "press",
-      path: "/press-conferences",
-      label: copy.pressConferences,
-      exact: false,
-    },
-    { key: "fixtures", path: "/fixtures", label: copy.fixtures, exact: false },
-    { key: "players", path: "/players", label: copy.players, exact: false },
-    { key: "fdr", path: "/fdr", label: copy.fdr, exact: false },
-    {
-      key: "price-changes",
-      path: "/price-changes",
-      label: copy.priceChanges,
-      exact: false,
-    },
-    {
-      key: "injuries",
-      path: "/injuries",
-      label: copy.injuries,
-      exact: false,
+      icon: Newspaper,
     },
   ];
 
@@ -77,11 +70,12 @@ export function NavLinks({
       <ul
         className={cn(
           variant === "header"
-            ? "flex items-center gap-0.5 xl:gap-1"
+            ? "flex items-center gap-1 xl:gap-1.5"
             : "flex flex-col gap-1"
         )}
       >
         {items.map((item) => {
+          const Icon = item.icon;
           const href =
             item.path === "/" ? homeHref : localePath(locale, item.path);
           const active = item.exact
@@ -96,18 +90,31 @@ export function NavLinks({
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   variant === "header"
-                    ? "inline-flex h-9 shrink-0 items-center rounded-lg px-2 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none xl:px-2.5"
-                    : "flex min-h-11 items-center rounded-xl px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                    ? "group inline-flex h-9.5 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-xs whitespace-nowrap transition-all duration-150 focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none active:scale-[0.98] xl:gap-2 xl:px-3.5 xl:text-sm"
+                    : "flex min-h-11 items-center gap-2.5 rounded-xl px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
                   variant === "header"
                     ? active
-                      ? "bg-pitch font-bold text-navy-deep"
-                      : "text-white/80 hover:bg-white/10 hover:text-white"
+                      ? "nav-pill-active bg-pitch font-bold text-navy-deep"
+                      : "font-semibold text-white/85 hover:bg-white/10 hover:text-white"
                     : active
                       ? "bg-pitch-soft font-bold text-pitch-strong"
                       : "text-navy hover:bg-muted"
                 )}
               >
-                {item.label}
+                <Icon
+                  aria-hidden="true"
+                  className={cn(
+                    "size-4 shrink-0 transition-colors",
+                    variant === "header"
+                      ? active
+                        ? "text-navy-deep"
+                        : "text-white/65 group-hover:text-pitch"
+                      : active
+                        ? "text-pitch-strong"
+                        : "text-navy/65"
+                  )}
+                />
+                <span>{item.label}</span>
               </Link>
             </li>
           );
