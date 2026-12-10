@@ -3002,12 +3002,13 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `social.cardTitlePredictions` | TONIGHT'S PRICE PREDICTIONS | توقعات تغيّر الأسعار الليلة |
 | `social.cardRisersHeading` | PRICE RISES | ارتفع سعرهم |
 | `social.cardFallersHeading` | PRICE FALLS | انخفض سعرهم |
+| `social.cardPredictRisersHeading` | LIKELY RISERS | الأقرب للصعود |
+| `social.cardPredictFallersHeading` | LIKELY FALLERS | الأقرب للهبوط |
 | `social.cardGwBadge` | GW {gw} | الجولة {gw} |
 | `social.cardMoreCount` | +{count} more on doctorfpl.com | +{count} لاعبين آخرين على doctorfpl.com |
 | `social.cardNoRisers` | No price rises tonight | لا يوجد لاعبون ارتفع سعرهم الليلة |
 | `social.cardNoFallers` | No price falls tonight | لا يوجد لاعبون انخفض سعرهم الليلة |
 | `social.cardFooterFollow` | doctorfpl.com/price-changes | doctorfpl.com/price-changes |
-| `social.cardUpdatedLabel` | OFFICIAL FPL DATA | بيانات FPL الرسمية |
 
 #### social.tg
 
@@ -3233,4 +3234,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3083 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3084 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -3447,12 +3447,13 @@ export const ar: Dictionary = {
     cardTitlePredictions: "توقعات تغيّر الأسعار الليلة",
     cardRisersHeading: "ارتفع سعرهم",
     cardFallersHeading: "انخفض سعرهم",
+    cardPredictRisersHeading: "الأقرب للصعود",
+    cardPredictFallersHeading: "الأقرب للهبوط",
     cardGwBadge: "الجولة {gw}",
     cardMoreCount: "+{count} لاعبين آخرين على doctorfpl.com",
     cardNoRisers: "لا يوجد لاعبون ارتفع سعرهم الليلة",
     cardNoFallers: "لا يوجد لاعبون انخفض سعرهم الليلة",
     cardFooterFollow: "doctorfpl.com/price-changes",
-    cardUpdatedLabel: "بيانات FPL الرسمية",
 
     tg: {
       priceOfficialTitle: "💰 تغيّرات أسعار فانتازي الدوري الإنجليزي — الليلة!",

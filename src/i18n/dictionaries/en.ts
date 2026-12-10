@@ -3475,12 +3475,13 @@ export const en = {
     cardTitlePredictions: "TONIGHT'S PRICE PREDICTIONS",
     cardRisersHeading: "PRICE RISES",
     cardFallersHeading: "PRICE FALLS",
+    cardPredictRisersHeading: "LIKELY RISERS",
+    cardPredictFallersHeading: "LIKELY FALLERS",
     cardGwBadge: "GW {gw}",
     cardMoreCount: "+{count} more on doctorfpl.com",
     cardNoRisers: "No price rises tonight",
     cardNoFallers: "No price falls tonight",
     cardFooterFollow: "doctorfpl.com/price-changes",
-    cardUpdatedLabel: "OFFICIAL FPL DATA",
 
     tg: {
       priceOfficialTitle: "💰 FPL Price Changes — Official Update!",

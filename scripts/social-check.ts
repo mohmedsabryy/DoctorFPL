@@ -4,6 +4,7 @@ import { loadEnvFile } from "./load-env";
 loadEnvFile(".env");
 
 import { prisma } from "../src/lib/prisma";
+import { prepareArabicForSatori, shapeArabicWord } from "../src/lib/arabic-satori";
 import {
   normalizeSocialSettings,
   normalizeSocialUrl,
@@ -155,7 +156,19 @@ async function main() {
   assert.ok(editorialAr.html.includes("⚡"), "Quick post includes flash emoji");
   assert.ok(editorialAr.facebookText.includes("Saka"), "Facebook copy includes tagged player");
 
-  console.log("4. Checking PNG card generator (AR portrait + EN OG)...");
+  console.log("4. Checking Arabic Satori reshaper & PNG card generator (AR official + AR predictions + EN OG)...");
+  const shapedLamAlef = shapeArabicWord("اللاعبين");
+  assert.ok(
+    shapedLamAlef.includes("\uFEFC") || shapedLamAlef.includes("\uFEFB"),
+    "Lam-Alef ligature applied in Presentation Forms-B"
+  );
+  const visualGw = prepareArabicForSatori("الجولة 14");
+  assert.ok(visualGw.startsWith("14 "), "Mixed Arabic + number keeps LTR number at visual left");
+  const visualMixed = prepareArabicForSatori("+3 لاعبين آخرين على doctorfpl.com");
+  assert.ok(
+    visualMixed.startsWith("doctorfpl.com ") && visualMixed.endsWith(" +3"),
+    "Mixed Arabic + domain + count preserves RTL visual order"
+  );
   const sampleRisers = [
     {
       id: 1,
@@ -186,10 +199,19 @@ async function main() {
       selectedByPercent: 31.4,
     },
   ];
-  const [arPng, ogPng] = await Promise.all([
+  const [arOfficialPng, arPredPng, ogPng] = await Promise.all([
     renderPriceChangesCardBuffer({
       locale: "ar",
       mode: "official",
+      aspect: "portrait",
+      gameweekId: 15,
+      dateLabel: "2026-12-10",
+      risers: sampleRisers,
+      fallers: sampleFallers,
+    }),
+    renderPriceChangesCardBuffer({
+      locale: "ar",
+      mode: "predictions",
       aspect: "portrait",
       gameweekId: 15,
       dateLabel: "2026-12-10",
@@ -207,9 +229,11 @@ async function main() {
     }),
   ]);
 
-  assert.equal(arPng[0], 0x89, "AR PNG magic byte 0");
-  assert.equal(arPng[1], 0x50, "AR PNG magic byte 1");
-  assert.ok(arPng.byteLength > 20_000, "AR PNG non-trivial size");
+  assert.equal(arOfficialPng[0], 0x89, "AR Official PNG magic byte 0");
+  assert.equal(arOfficialPng[1], 0x50, "AR Official PNG magic byte 1");
+  assert.ok(arOfficialPng.byteLength > 20_000, "AR Official PNG non-trivial size");
+  assert.equal(arPredPng[0], 0x89, "AR Predictions PNG magic byte 0");
+  assert.ok(arPredPng.byteLength > 20_000, "AR Predictions PNG non-trivial size");
   assert.equal(ogPng[0], 0x89, "OG PNG magic byte 0");
   assert.ok(ogPng.byteLength > 20_000, "OG PNG non-trivial size");
 
@@ -227,7 +251,7 @@ async function main() {
   }
 
   console.log(
-    `\nAll social & Telegram checks passed! (AR PNG: ${arPng.byteLength}B, OG PNG: ${ogPng.byteLength}B, logs: ${logCount})`
+    `\nAll social & Telegram checks passed! (AR Official: ${arOfficialPng.byteLength}B, AR Pred: ${arPredPng.byteLength}B, OG: ${ogPng.byteLength}B, logs: ${logCount})`
   );
   await prisma.$disconnect();
 }
