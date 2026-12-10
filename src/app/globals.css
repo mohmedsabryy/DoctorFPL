@@ -2636,6 +2636,31 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 }
 
 /* Centered Portrait & Cutout Studio Framing inside Compact 3-Col Tiles */
+.sections-mgr-crest-wrap {
+  position: absolute;
+  top: 0.25rem;
+  inset-inline-start: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.25rem;
+  width: 2.25rem;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.48) 0%,
+    rgba(255, 255, 255, 0.18) 54%,
+    rgba(255, 255, 255, 0) 76%
+  );
+}
+
+.sections-mgr-crest {
+  opacity: 0.72;
+  filter: contrast(1.06) drop-shadow(0 1px 2px rgba(255, 255, 255, 0.35))
+    drop-shadow(0 2px 4px rgba(4, 10, 24, 0.32));
+}
+
 .sections-mgr-photo {
   position: absolute;
   bottom: 0;

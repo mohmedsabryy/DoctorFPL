@@ -405,15 +405,12 @@ export function MobileBottomNav({
               activeManager.gradientClass
             )}
           >
-            {/* Subtle Club Crest Watermark Behind Manager */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1.5 start-1.5 opacity-20"
-            >
+            {/* Luminous Club Crest Badge Behind Manager (Visible on All 18 Club Colors) */}
+            <div aria-hidden="true" className="sections-mgr-crest-wrap">
               <TeamBadge
                 code={activeManager.clubCode}
                 shortName=""
-                className="size-6.5"
+                className="sections-mgr-crest size-6.5"
               />
             </div>
 
