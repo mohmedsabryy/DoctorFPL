@@ -1114,10 +1114,6 @@ async function renderOfficialPortraitPoster(
     Math.min(1460, headerH + bodyVerticalPad + contentH + footerH)
   );
 
-  const gwBadgeText = formatCardText(
-    format(copy.cardGwBadge, { gw: input.gameweekId }),
-    isAr
-  );
   const heroTitleText = formatCardText(copy.cardTitleOfficial, isAr);
   const overflowLabel =
     overflowCount > 0
@@ -1167,7 +1163,7 @@ async function renderOfficialPortraitPoster(
         >
           <HeroChevrons color={palette.pitch} width={width} height={headerH} />
 
-          {/* Top Bar: DOCTOR FPL Lockup | Vibrant Mint GW Pill + Date Pill */}
+          {/* Top Bar: DOCTOR FPL Lockup | Vibrant Mint Date Pill */}
           <div
             style={{
               display: "flex",
@@ -1182,48 +1178,19 @@ async function renderOfficialPortraitPoster(
             <div
               style={{
                 display: "flex",
-                flexDirection: "row",
                 alignItems: "center",
-                gap: 10,
+                backgroundColor: palette.pitch,
+                color: palette.navyDeep,
+                borderRadius: 999,
+                paddingTop: 6,
+                paddingBottom: 6,
+                paddingLeft: 18,
+                paddingRight: 18,
+                fontSize: 19,
+                fontWeight: 700,
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  backgroundColor: palette.pitch,
-                  color: palette.navyDeep,
-                  borderRadius: 999,
-                  paddingTop: 6,
-                  paddingBottom: 6,
-                  paddingLeft: 18,
-                  paddingRight: 18,
-                  fontSize: 19,
-                  fontWeight: 700,
-                }}
-              >
-                {gwBadgeText}
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  backgroundColor: withAlpha(palette.white, 0.12),
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor: withAlpha(palette.white, 0.2),
-                  color: palette.white,
-                  borderRadius: 999,
-                  paddingTop: 6,
-                  paddingBottom: 6,
-                  paddingLeft: 16,
-                  paddingRight: 16,
-                  fontSize: 19,
-                  fontWeight: 500,
-                }}
-              >
-                {input.dateLabel}
-              </div>
+              {input.dateLabel}
             </div>
           </div>
 
@@ -1678,10 +1645,6 @@ export async function renderPriceChangesCardResponse(
       : copy.cardPredictFallersHeading,
     isAr
   );
-  const gwBadgeText = formatCardText(
-    format(copy.cardGwBadge, { gw: input.gameweekId }),
-    isAr
-  );
   const overflowLabel =
     overflowCount > 0
       ? formatCardText(
@@ -1725,7 +1688,7 @@ export async function renderPriceChangesCardResponse(
         >
           <HeroChevrons color={palette.pitch} width={width} height={headerH} />
 
-          {/* Top Brand Bar: Lion Mark + DOCTOR FPL | Mint GW & Date Pills */}
+          {/* Top Brand Bar: Lion Mark + DOCTOR FPL | Mint Date Pill */}
           <div
             style={{
               display: "flex",
@@ -1740,47 +1703,19 @@ export async function renderPriceChangesCardResponse(
             <div
               style={{
                 display: "flex",
-                flexDirection: "row",
                 alignItems: "center",
-                gap: 10,
+                backgroundColor: palette.pitch,
+                color: palette.navyDeep,
+                borderRadius: 999,
+                paddingTop: 5,
+                paddingBottom: 5,
+                paddingLeft: 16,
+                paddingRight: 16,
+                fontSize: isOg ? 17 : 19,
+                fontWeight: 700,
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  backgroundColor: palette.pitch,
-                  color: palette.navyDeep,
-                  borderRadius: 999,
-                  paddingTop: 5,
-                  paddingBottom: 5,
-                  paddingLeft: 16,
-                  paddingRight: 16,
-                  fontSize: isOg ? 17 : 19,
-                  fontWeight: 700,
-                }}
-              >
-                {gwBadgeText}
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  backgroundColor: withAlpha(palette.white, 0.12),
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor: withAlpha(palette.white, 0.2),
-                  color: palette.white,
-                  borderRadius: 999,
-                  paddingTop: 5,
-                  paddingBottom: 5,
-                  paddingLeft: 16,
-                  paddingRight: 16,
-                  fontSize: isOg ? 17 : 19,
-                  fontWeight: 500,
-                }}
-              >
-                {input.dateLabel}
-              </div>
+              {input.dateLabel}
             </div>
           </div>
 
