@@ -119,7 +119,7 @@ numeral systems inside one table destroys column scanning.
 | `nav.players` | Players | اللاعبون |
 | `nav.fdr` | FDR | FDR |
 | `nav.fdrFull` | Fixture Difficulty (FDR) | جدول الصعوبة FDR |
-| `nav.fdrCard` | Fixture Difficulty | جدول الصعوبة FDR |
+| `nav.fdrCard` | FDR Matrix | جدول الصعوبة |
 | `nav.priceChanges` | Prices | الأسعار |
 | `nav.priceChangesFull` | Price Changes | تغيّرات الأسعار |
 | `nav.injuries` | Injuries | الإصابات |

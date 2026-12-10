@@ -38,7 +38,7 @@ const EMPTY_PREVIEW: SectionsPreviewData = {
 
 const L1_TTL_MS = 30 * 60 * 1000;
 const sectionsPreviewCache = new MemoryLruCache<SectionsPreviewData>(
-  "sections-preview-v1",
+  "sections-preview-v2",
   4
 );
 
@@ -102,7 +102,7 @@ export async function querySectionsPreviewData(): Promise<SectionsPreviewData> {
     queryGameweeks(),
     prisma.player.findMany({
       where: { positionId: { not: 1 } },
-      take: 24,
+      take: 64,
       orderBy: [{ totalPoints: "desc" }, { selectedByPercent: "desc" }],
       select: {
         code: true,
@@ -128,7 +128,8 @@ export async function querySectionsPreviewData(): Promise<SectionsPreviewData> {
     marqueeFixture = pickMarqueeFixture(activeGwId, fixturesFresh.data ?? []);
   }
 
-  // Rank outfield stars by combined points + ownership and pick 3 distinct clubs.
+  // Rank outfield stars by combined points + ownership and pick up to 18 from
+  // distinct clubs so the Players card rotates fresh 3-star trios smoothly.
   const rankedPlayers = [...rawPlayers].sort((a, b) => {
     const scoreA = a.totalPoints * 0.7 + Number(a.selectedByPercent ?? 0) * 0.9;
     const scoreB = b.totalPoints * 0.7 + Number(b.selectedByPercent ?? 0) * 0.9;
@@ -139,7 +140,7 @@ export async function querySectionsPreviewData(): Promise<SectionsPreviewData> {
   const seenTeams = new Set<number>();
 
   for (const player of rankedPlayers) {
-    if (featuredPlayers.length >= 3) break;
+    if (featuredPlayers.length >= 18) break;
     if (seenTeams.has(player.teamId)) continue;
     seenTeams.add(player.teamId);
     featuredPlayers.push({
@@ -157,7 +158,7 @@ export async function querySectionsPreviewData(): Promise<SectionsPreviewData> {
 
 const getCachedSectionsPreview = cachedRead(
   querySectionsPreviewData,
-  ["sections-preview-v1"],
+  ["sections-preview-v2"],
   {
     revalidate: 3600,
     tags: [TAGS.bootstrap, TAGS.fixtures],

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -40,7 +40,10 @@ const FALLBACK_MARQUEE = {
   away: { code: 8, shortName: "CHE" }, // i18n-exempt: Premier League club code
 };
 
-const FALLBACK_STAR_CODES = [223094, 226597, 494595] as const;
+/** Verified 2026/27 PL outfield star codes used only if live preview is empty. */
+const FALLBACK_STAR_POOL = [
+  223094, 465730, 201658, 226597, 494595, 244850, 219168, 469142, 177815,
+] as const;
 
 const FDR_MINI_TILES = [
   { level: 2, cls: "bg-fdr-2 text-navy-deep" },
@@ -50,6 +53,34 @@ const FDR_MINI_TILES = [
   { level: 2, cls: "bg-fdr-2 text-navy-deep" },
   { level: 5, cls: "bg-fdr-5 text-white" },
 ] as const;
+
+/**
+ * Picks 3 distinct indices from `poolSize`, ensuring the center hero (`[0]`)
+ * rotates away from `prevCenter` so every open reveals a fresh star trio.
+ */
+function pickRandomPlayerTrio(
+  poolSize: number,
+  prevCenter: number
+): [number, number, number] {
+  if (poolSize <= 3) {
+    return [0, Math.min(1, poolSize - 1), Math.min(2, poolSize - 1)];
+  }
+  const indices = Array.from({ length: poolSize }, (_, i) => i);
+  // Fisher-Yates partial shuffle for 3 distinct indices
+  for (let i = 0; i < 3; i++) {
+    const j = i + Math.floor(Math.random() * (poolSize - i));
+    const tmp = indices[i];
+    indices[i] = indices[j];
+    indices[j] = tmp;
+  }
+  if (indices[0] === prevCenter) {
+    const swapIdx = 1 + Math.floor(Math.random() * 2);
+    const tmp = indices[0];
+    indices[0] = indices[swapIdx];
+    indices[swapIdx] = tmp;
+  }
+  return [indices[0], indices[1], indices[2]];
+}
 
 /**
  * Lightweight cutout image with graceful CDN size fallback (`500 -> 110 -> 40`)
@@ -78,7 +109,6 @@ function SectionPlayerCutout({
       alt=""
       width={180}
       height={180}
-      loading="lazy"
       decoding="async"
       onError={() => setState({ code, step: state.step + 1 })}
       className={className}
@@ -99,9 +129,9 @@ function getInitials(name: string): string {
 /**
  * Effortless Mobile Navigation (`< lg`):
  * - Clean 5-slot thumb dock (`Home · Live Rank · Planner · Doctor Content · Sections`).
- * - Tapping `Sections` slides up a Broadcast Visual Card Grid anchored directly
- *   above the dock with bespoke sports artwork, live marquee crests, overlapping
- *   star cutouts, and rotating official Premier League managers on club gradients.
+ * - Tapping `Sections` slides up a crisp White Broadcast Card Grid (`3` cards
+ *   per row) with centered sports visuals, live marquee crests, rotating 3-star
+ *   player cutouts, and rotating official Premier League managers on club gradients.
  */
 export function MobileBottomNav({
   user,
@@ -118,6 +148,9 @@ export function MobileBottomNav({
   const pathname = usePathname();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [managerIndex, setManagerIndex] = useState(0);
+  const [playerTrio, setPlayerTrio] = useState<[number, number, number]>([
+    0, 1, 2,
+  ]);
   const initializedRef = useRef(false);
 
   const segment = pathname.split("/")[1] ?? "";
@@ -125,6 +158,13 @@ export function MobileBottomNav({
   const locale = useActiveLocale(pathLocale);
   const routePath = stripLocaleSegment(pathname);
   const copy = getDictionary(locale).nav;
+
+  const starPool = useMemo<readonly number[]>(() => {
+    if (sectionsPreview && sectionsPreview.featuredPlayers.length >= 3) {
+      return sectionsPreview.featuredPlayers.map((p) => p.code);
+    }
+    return FALLBACK_STAR_POOL;
+  }, [sectionsPreview]);
 
   useEffect(() => {
     setSheetOpen(false);
@@ -144,20 +184,22 @@ export function MobileBottomNav({
     };
   }, [sheetOpen]);
 
-  // Pre-roll a fresh random manager on initial client mount and after the sheet
-  // finishes sliding closed so every open reveals a new club instantaneously.
+  // Pre-roll a fresh random manager and fresh 3-star player trio on initial mount
+  // and after the sheet slides closed so every open feels alive with zero flash.
   useEffect(() => {
     if (sheetOpen) return;
     if (!initializedRef.current) {
       initializedRef.current = true;
       setManagerIndex(Math.floor(Math.random() * SECTION_MANAGERS.length));
+      setPlayerTrio(pickRandomPlayerTrio(starPool.length, -1));
       return;
     }
     const timer = window.setTimeout(() => {
       setManagerIndex((curr) => pickNextRandomManagerIndex(curr));
+      setPlayerTrio((curr) => pickRandomPlayerTrio(starPool.length, curr[0]));
     }, 280);
     return () => window.clearTimeout(timer);
-  }, [sheetOpen]);
+  }, [sheetOpen, starPool.length]);
 
   const handleToggleSheet = () => {
     setSheetOpen((prev) => !prev);
@@ -226,10 +268,9 @@ export function MobileBottomNav({
   const activeManager = SECTION_MANAGERS[managerIndex] ?? SECTION_MANAGERS[0];
   const marquee = sectionsPreview?.marqueeFixture ?? FALLBACK_MARQUEE;
 
-  const starCodes: readonly number[] =
-    sectionsPreview && sectionsPreview.featuredPlayers.length >= 3
-      ? sectionsPreview.featuredPlayers.slice(0, 3).map((p) => p.code)
-      : FALLBACK_STAR_CODES;
+  const centerStarCode = starPool[playerTrio[0]] ?? FALLBACK_STAR_POOL[0];
+  const leftFlankCode = starPool[playerTrio[1]] ?? FALLBACK_STAR_POOL[1];
+  const rightFlankCode = starPool[playerTrio[2]] ?? FALLBACK_STAR_POOL[2];
 
   const upcomingItems = [
     copy.expertsFull,
@@ -244,24 +285,24 @@ export function MobileBottomNav({
         aria-hidden="true"
         onClick={() => setSheetOpen(false)}
         className={cn(
-          "fixed inset-0 z-40 bg-navy-deep/65 backdrop-blur-xs transition-opacity duration-200 lg:hidden",
+          "fixed inset-0 z-40 bg-navy-deep/55 backdrop-blur-xs transition-opacity duration-200 lg:hidden",
           sheetOpen ? "opacity-100" : "pointer-events-none opacity-0"
         )}
       />
 
-      {/* Broadcast Visual Sections Grid Sheet (Anchored Above Bottom Dock) */}
+      {/* Crisp White 3-Column Broadcast Sections Sheet (Anchored Above Bottom Dock) */}
       <div
         data-open={sheetOpen ? "true" : "false"}
         role="dialog"
         aria-modal={sheetOpen ? "true" : undefined}
         aria-hidden={!sheetOpen}
         aria-label={copy.moreMenuTitle}
-        className="mobile-sections-sheet fixed inset-x-0 bottom-[var(--mobile-nav-height)] z-40 overflow-y-auto rounded-t-3xl px-4 pt-2.5 pb-4 lg:hidden"
+        className="mobile-sections-sheet fixed inset-x-0 bottom-[var(--mobile-nav-height)] z-40 overflow-y-auto rounded-t-3xl px-3.5 pt-2.5 pb-4 lg:hidden"
       >
         {/* Subtle Native Grab Pill */}
         <div
           aria-hidden="true"
-          className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-white/25"
+          className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-slate-300"
         />
 
         {/* Sheet Header */}
@@ -269,9 +310,9 @@ export function MobileBottomNav({
           <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="h-4 w-1 rounded-full bg-pitch"
+              className="h-4 w-1 rounded-full bg-pitch-strong"
             />
-            <span className="text-sm font-bold text-white">
+            <span className="text-sm font-bold text-navy">
               {copy.moreMenuTitle}
             </span>
           </div>
@@ -279,15 +320,15 @@ export function MobileBottomNav({
             type="button"
             onClick={() => setSheetOpen(false)}
             aria-label={copy.closeDrawerAria}
-            className="inline-flex size-7.5 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
+            className="inline-flex size-7.5 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-navy active:scale-95"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
         </div>
 
-        {/* Balanced 2x3 Broadcast Poster Card Grid */}
-        <div className="grid grid-cols-2 gap-2.5">
-          {/* 1. Fixtures — Marquee Clash Twin Tilted Crests + VS */}
+        {/* Compact 3-Column Broadcast Poster Card Grid */}
+        <div className="grid grid-cols-3 gap-2">
+          {/* 1. Fixtures — Centered Marquee Clash Twin Tilted Crests + VS */}
           <Link
             href={fixturesHref}
             data-active={fixturesActive ? "true" : "false"}
@@ -297,64 +338,64 @@ export function MobileBottomNav({
             {/* Subtle Pitch Halfway-Line & Center-Circle Watermark */}
             <svg
               aria-hidden="true"
-              viewBox="0 0 180 110"
+              viewBox="0 0 120 110"
               fill="none"
               className="pointer-events-none absolute inset-0 size-full opacity-15"
             >
               <line
-                x1="90"
+                x1="60"
                 y1="0"
-                x2="90"
+                x2="60"
                 y2="110"
                 stroke="currentColor"
                 strokeWidth="1.25"
                 className="text-white"
               />
               <circle
-                cx="90"
-                cy="55"
-                r="26"
+                cx="60"
+                cy="44"
+                r="22"
                 stroke="currentColor"
                 strokeWidth="1.25"
                 className="text-white"
               />
-              <circle cx="90" cy="55" r="2.5" fill="currentColor" className="text-pitch" />
+              <circle
+                cx="60"
+                cy="44"
+                r="2"
+                fill="currentColor"
+                className="text-pitch"
+              />
             </svg>
 
-            {/* Marquee GW Match Crests with Opposing Tilt & VS Capsule */}
+            {/* Centered Marquee GW Match Crests with Opposing Tilt & VS Capsule */}
             <div
               aria-hidden="true"
               dir="ltr"
-              className="pointer-events-none absolute top-2.5 end-2.5 flex items-center gap-1"
+              className="pointer-events-none absolute inset-x-0 top-4 flex items-center justify-center gap-1"
             >
               <TeamBadge
                 code={marquee.home.code}
                 shortName={marquee.home.shortName}
-                className="sections-fixture-crest size-9.5 -rotate-12 transition-transform duration-200 group-hover:-rotate-6"
+                className="sections-fixture-crest size-8 -rotate-12 transition-transform duration-200 group-hover:-rotate-6"
               />
-              <span className="inline-flex h-5 items-center justify-center rounded-full border border-white/25 bg-navy-deep/85 px-1.5 font-heading text-chip-gw font-black text-pitch shadow-sm">
+              <span className="inline-flex h-4.5 items-center justify-center rounded-full border border-white/25 bg-navy-deep/90 px-1.5 font-heading text-chip-gw font-black text-pitch shadow-sm">
                 {"VS" /* i18n-exempt: universal sports match separator */}
               </span>
               <TeamBadge
                 code={marquee.away.code}
                 shortName={marquee.away.shortName}
-                className="sections-fixture-crest size-9.5 rotate-12 transition-transform duration-200 group-hover:rotate-6"
+                className="sections-fixture-crest size-8 rotate-12 transition-transform duration-200 group-hover:rotate-6"
               />
             </div>
 
             <div aria-hidden="true" className="sections-tile-scrim" />
-            {fixturesActive ? (
-              <span
-                aria-hidden="true"
-                className="absolute top-2.5 start-2.5 size-2 rounded-full bg-pitch shadow-sm"
-              />
-            ) : null}
-            <span className="sections-tile-title absolute bottom-2.5 start-3 z-20 max-w-[82%] text-start text-sm font-bold leading-tight text-white">
+            <span className="sections-tile-title absolute inset-x-1.5 bottom-2 z-20 text-center text-micro font-bold leading-tight text-white">
               {copy.fixtures}
             </span>
           </Link>
 
-          {/* 2. Press Conferences — Random PL Manager on Authentic Club Gradient */}
+          {/* 2. Press Conferences — Centered Random PL Manager on Club Gradient */}
           <Link
             href={pressHref}
             data-active={pressActive ? "true" : "false"}
@@ -367,16 +408,16 @@ export function MobileBottomNav({
             {/* Subtle Club Crest Watermark Behind Manager */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-2 start-2.5 opacity-20"
+              className="pointer-events-none absolute top-1.5 start-1.5 opacity-20"
             >
               <TeamBadge
                 code={activeManager.clubCode}
                 shortName=""
-                className="size-8"
+                className="size-6.5"
               />
             </div>
 
-            {/* Official 2026/27 PL Manager Transparent Cutout */}
+            {/* Centered Official 2026/27 PL Manager Transparent Cutout */}
             {/* eslint-disable-next-line @next/next/no-img-element -- locally optimized WebP cutout under public/images/managers/. */}
             <img
               src={activeManager.imageSrc}
@@ -388,30 +429,24 @@ export function MobileBottomNav({
             />
 
             <div aria-hidden="true" className="sections-tile-scrim" />
-            {pressActive ? (
-              <span
-                aria-hidden="true"
-                className="absolute top-2.5 start-2.5 size-2 rounded-full bg-pitch shadow-sm"
-              />
-            ) : null}
-            <span className="sections-tile-title absolute bottom-2.5 start-3 z-20 max-w-[60%] text-start text-xs font-bold leading-snug text-white sm:text-sm">
+            <span className="sections-tile-title absolute inset-x-1.5 bottom-2 z-20 text-center text-micro font-bold leading-tight text-white">
               {copy.pressConferences}
             </span>
           </Link>
 
-          {/* 3. Players — 3 Overlapping 2026/27 Star Cutouts */}
+          {/* 3. Players — Centered Rotating 3-Star Cutout Combination */}
           <Link
             href={playersHref}
             data-active={playersActive ? "true" : "false"}
             onClick={() => setSheetOpen(false)}
             className="sections-tile sections-card-players group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
           >
-            {/* Subtle Hexagonal Stat-Radar Watermark */}
+            {/* Subtle Centered Hexagonal Stat-Radar Watermark */}
             <svg
               aria-hidden="true"
               viewBox="0 0 120 120"
               fill="none"
-              className="pointer-events-none absolute -top-3 start-0 size-24 opacity-15"
+              className="pointer-events-none absolute inset-x-0 -top-2 mx-auto size-22 opacity-15"
             >
               <polygon
                 points="60,12 102,36 102,84 60,108 18,84 18,36"
@@ -427,52 +462,46 @@ export function MobileBottomNav({
               />
             </svg>
 
-            {/* 3-Player Overlapping Cutout Trio (2 Flanks + Front Hero Center) */}
+            {/* Centered 3-Player Overlapping Cutout Trio (Enlarged Flanks + Hero) */}
             <div aria-hidden="true" className="sections-players-stage">
               <SectionPlayerCutout
-                code={starCodes[1] ?? FALLBACK_STAR_CODES[1]}
+                code={leftFlankCode}
                 className="sections-player-flank-start z-10"
               />
               <SectionPlayerCutout
-                code={starCodes[2] ?? FALLBACK_STAR_CODES[2]}
+                code={rightFlankCode}
                 className="sections-player-flank-end z-10"
               />
               <SectionPlayerCutout
-                code={starCodes[0] ?? FALLBACK_STAR_CODES[0]}
+                code={centerStarCode}
                 className="sections-player-center z-20 transition-transform duration-200 group-hover:scale-105"
               />
             </div>
 
             <div aria-hidden="true" className="sections-tile-scrim z-20" />
-            {playersActive ? (
-              <span
-                aria-hidden="true"
-                className="absolute top-2.5 start-2.5 z-30 size-2 rounded-full bg-pitch shadow-sm"
-              />
-            ) : null}
-            <span className="sections-tile-title absolute bottom-2.5 start-3 z-30 max-w-[65%] text-start text-sm font-bold leading-tight text-white">
+            <span className="sections-tile-title absolute inset-x-1.5 bottom-2 z-30 text-center text-micro font-bold leading-tight text-white">
               {copy.players}
             </span>
           </Link>
 
-          {/* 4. Fixture Difficulty (FDR) — Angled Official 4-Color Mini Matrix */}
+          {/* 4. Fixture Difficulty (FDR) — Centered Angled Official Mini Matrix */}
           <Link
             href={fdrHref}
             data-active={fdrActive ? "true" : "false"}
             onClick={() => setSheetOpen(false)}
             className="sections-tile sections-card-fdr group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
           >
-            {/* Tilted Miniature Official FPL FDR Color Matrix */}
+            {/* Centered Miniature Official FPL FDR Color Matrix */}
             <div
               aria-hidden="true"
               dir="ltr"
-              className="sections-fdr-mini pointer-events-none absolute top-2 end-2.5 grid w-24 -rotate-6 grid-cols-3 gap-1 rounded-xl p-1.5 transition-transform duration-200 group-hover:-rotate-3 rtl:rotate-6 rtl:group-hover:rotate-3"
+              className="sections-fdr-mini pointer-events-none absolute inset-x-0 top-2.5 mx-auto grid w-21 -rotate-3 grid-cols-3 gap-1 rounded-xl p-1.5 transition-transform duration-200 group-hover:rotate-0 rtl:rotate-3 rtl:group-hover:rotate-0"
             >
               {FDR_MINI_TILES.map((tile, idx) => (
                 <span
                   key={idx}
                   className={cn(
-                    "flex h-5 items-center justify-center rounded-md font-heading text-chip-gw font-black tabular-nums",
+                    "flex h-4.5 items-center justify-center rounded-sm font-heading text-chip-gw font-black tabular-nums",
                     tile.cls
                   )}
                 >
@@ -482,18 +511,12 @@ export function MobileBottomNav({
             </div>
 
             <div aria-hidden="true" className="sections-tile-scrim" />
-            {fdrActive ? (
-              <span
-                aria-hidden="true"
-                className="absolute top-2.5 start-2.5 size-2 rounded-full bg-pitch shadow-sm"
-              />
-            ) : null}
-            <span className="sections-tile-title absolute bottom-2.5 start-3 z-20 max-w-[82%] text-start text-xs font-bold leading-snug text-white sm:text-sm">
+            <span className="sections-tile-title absolute inset-x-1.5 bottom-2 z-20 text-center text-micro font-bold leading-tight text-white">
               {copy.fdrCard}
             </span>
           </Link>
 
-          {/* 5. Price Changes — Market Curve + Riser/Faller Capsules */}
+          {/* 5. Price Changes — Centered Market Curve + Riser/Faller Capsules */}
           <Link
             href={priceChangesHref}
             data-active={pricesActive ? "true" : "false"}
@@ -503,25 +526,31 @@ export function MobileBottomNav({
             {/* Rising Broadcast Sparkline */}
             <svg
               aria-hidden="true"
-              viewBox="0 0 180 110"
+              viewBox="0 0 120 110"
               fill="none"
-              className="pointer-events-none absolute inset-0 size-full opacity-35"
+              className="pointer-events-none absolute inset-0 size-full opacity-30"
             >
               <path
-                d="M8 94 L46 76 L78 82 L116 48 L146 54 L172 22"
+                d="M6 90 L34 72 L56 78 L84 44 L102 50 L114 22"
                 stroke="currentColor"
-                strokeWidth="2.5"
+                strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 className="text-pitch"
               />
-              <circle cx="172" cy="22" r="4" fill="currentColor" className="text-pitch" />
+              <circle
+                cx="114"
+                cy="22"
+                r="3.2"
+                fill="currentColor"
+                className="text-pitch"
+              />
             </svg>
 
-            {/* Floating Riser & Faller Broadcast Pills */}
+            {/* Centered Floating Riser & Faller Broadcast Pills */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-2.5 end-2.5 flex flex-col items-end gap-1.5"
+              className="pointer-events-none absolute inset-x-0 top-2.5 flex flex-col items-center gap-1.5"
             >
               <span
                 dir="ltr"
@@ -544,36 +573,30 @@ export function MobileBottomNav({
             </div>
 
             <div aria-hidden="true" className="sections-tile-scrim" />
-            {pricesActive ? (
-              <span
-                aria-hidden="true"
-                className="absolute top-2.5 start-2.5 size-2 rounded-full bg-pitch shadow-sm"
-              />
-            ) : null}
-            <span className="sections-tile-title absolute bottom-2.5 start-3 z-20 max-w-[78%] text-start text-xs font-bold leading-snug text-white sm:text-sm">
+            <span className="sections-tile-title absolute inset-x-1.5 bottom-2 z-20 text-center text-micro font-bold leading-tight text-white">
               {copy.priceChangesFull}
             </span>
           </Link>
 
-          {/* 6. Manager Profile — Personal Avatar / Brand Passport Medallion */}
+          {/* 6. Manager Profile — Centered Avatar / Brand Passport Medallion */}
           <Link
             href={profileHref}
             data-active={profileActive ? "true" : "false"}
             onClick={() => setSheetOpen(false)}
             className="sections-tile sections-card-profile group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
           >
-            {/* Subtle DoctorFPL Lion Crest Watermark */}
+            {/* Subtle Centered DoctorFPL Lion Crest Watermark */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -top-2 start-1.5 opacity-15"
+              className="pointer-events-none absolute inset-x-0 top-1 flex justify-center opacity-15"
             >
               <DoctorFplLogoMark tone="light" className="size-16" />
             </div>
 
-            {/* Personal Avatar or Brand Passport Medallion */}
+            {/* Centered Personal Avatar or Brand Passport Medallion */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-2.5 end-3 flex size-11 items-center justify-center overflow-hidden rounded-full border border-white/25 bg-navy-deep/75 ring-2 ring-pitch/70 shadow-lg transition-transform duration-200 group-hover:scale-105"
+              className="pointer-events-none absolute inset-x-0 top-2.5 mx-auto flex size-11 items-center justify-center overflow-hidden rounded-full border border-white/25 bg-navy-deep/75 ring-2 ring-pitch/75 shadow-lg transition-transform duration-200 group-hover:scale-105"
             >
               {user?.image ? (
                 // eslint-disable-next-line @next/next/no-img-element -- OAuth user avatar already loaded in header.
@@ -595,24 +618,18 @@ export function MobileBottomNav({
             </div>
 
             <div aria-hidden="true" className="sections-tile-scrim" />
-            {profileActive ? (
-              <span
-                aria-hidden="true"
-                className="absolute top-2.5 start-2.5 size-2 rounded-full bg-pitch shadow-sm"
-              />
-            ) : null}
-            <span className="sections-tile-title absolute bottom-2.5 start-3 z-20 max-w-[78%] text-start text-xs font-bold leading-snug text-white sm:text-sm">
+            <span className="sections-tile-title absolute inset-x-1.5 bottom-2 z-20 text-center text-micro font-bold leading-tight text-white">
               {copy.profile}
             </span>
           </Link>
         </div>
 
-        {/* Staff-Only Admin Studio Full-Width Command Bar (Preserves 2x3 Grid Symmetry) */}
+        {/* Staff-Only Admin Studio Full-Width Command Bar (Preserves 3-Col Symmetry) */}
         {user?.isStaff ? (
           <Link
             href="/ar/admin"
             onClick={() => setSheetOpen(false)}
-            className="sections-admin-bar mt-2.5 flex min-h-11 items-center justify-between rounded-xl px-3.5 py-2 text-sm font-bold text-pitch transition-transform active:scale-[0.985]"
+            className="sections-admin-bar mt-2.5 flex min-h-10.5 items-center justify-between rounded-xl px-3.5 py-2 text-xs font-bold text-pitch-strong transition-transform active:scale-[0.985]"
           >
             <span className="flex items-center gap-2">
               <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
@@ -620,20 +637,20 @@ export function MobileBottomNav({
             </span>
             <ChevronRight
               aria-hidden="true"
-              className="size-4 text-pitch rtl:rotate-180"
+              className="size-4 text-pitch-strong rtl:rotate-180"
             />
           </Link>
         ) : null}
 
         {/* Refined Compact Upcoming Strip */}
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-          <span className="text-micro font-bold text-pitch/85">
+        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5">
+          <span className="text-micro font-bold text-pitch-strong">
             {copy.soonBadge}:
           </span>
           {upcomingItems.map((item) => (
             <span
               key={item}
-              className="rounded-full border border-white/10 bg-white/6 px-2 py-0.5 text-micro font-medium text-white/65"
+              className="rounded-full border border-slate-200/90 bg-slate-100/90 px-2 py-0.5 text-micro font-medium text-slate-600"
             >
               {item}
             </span>

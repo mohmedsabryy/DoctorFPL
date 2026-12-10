@@ -80,7 +80,7 @@ export const en = {
     players: "Players",
     fdr: "FDR",
     fdrFull: "Fixture Difficulty (FDR)",
-    fdrCard: "Fixture Difficulty",
+    fdrCard: "FDR Matrix",
     priceChanges: "Prices",
     priceChangesFull: "Price Changes",
     injuries: "Injuries",
