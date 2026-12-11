@@ -25,6 +25,8 @@ export const CACHE_KEYS = {
   fixtures: (gameweekId: number) => `fixtures:gw:${gameweekId}`,
   liveEvent: (gameweekId: number) => `live:event:${gameweekId}`,
   liveBundle: (gameweekId: number) => `live:bundle:v1:${gameweekId}`,
+  liveTickSnapshot: (gameweekId: number) => `live:tick:v1:${gameweekId}`,
+  liveTickBuildLock: (gameweekId: number) => `lock:live:tick:v1:${gameweekId}`,
   liveWindowSchedule: () => "live:window:schedule:v1",
   liveRefreshLock: (gameweekId: number) => `lock:live:bundle:${gameweekId}`,
   dbFixtureSyncLock: (gameweekId: number) =>
@@ -83,18 +85,27 @@ export const CACHE_TTL_SECONDS = {
    */
   historicalLive: 12 * 60 * 60,
   element: 6 * 60 * 60,
-  entry: 10 * 60,
-  entryHistory: 10 * 60,
-  entryTransfers: 10 * 60,
-  entryPicks: 15 * 60,
-  historicalEntryPicks: 12 * 60 * 60,
-  classicLeague: 5 * 60,
+  /** Manager entry metadata (team name, classic league list). */
+  entry: 30 * 60,
+  /** Past-GW history never mutates mid-GW (only after nightly batch). */
+  entryHistory: 6 * 60 * 60,
+  /** Locked GW transfers never mutate once the deadline passes. */
+  entryTransfers: 6 * 60 * 60,
+  /** Locked 15-player GW picks are 100% immutable once the deadline passes. */
+  entryPicks: 7 * 24 * 60 * 60,
+  historicalEntryPicks: 7 * 24 * 60 * 60,
+  /** Official classic league standings only mutate on FPL's nightly batch. */
+  classicLeague: 15 * 60,
   liveCohort: 24 * 60 * 60,
-  liveNearBucketActive: 20 * 60,
-  liveNearBucketFinished: 12 * 60 * 60,
+  /** Locked near-rank bucket squads stay immutable within the GW (rebuilt post-nightly-batch). */
+  liveNearBucketActive: 12 * 60 * 60,
+  liveNearBucketFinished: 24 * 60 * 60,
   popularTransfers: 6 * 60 * 60,
   /** Soft Redis retention for SWR live bundles (freshness window is 25s). */
   liveBundleSoft: 15 * 60,
+  /** Soft Redis retention for shared CDN live tick snapshots (`tick.json`). */
+  liveTickSoft: 15 * 60,
+  liveTickHistorical: 12 * 60 * 60,
   /** Cached matchday kickoff schedule so 1-min QStash live checks make 0 DB queries outside match windows. */
   liveWindowSchedule: 15 * 60,
   /** Finished gameweeks with confirmed bonus stay cached for 12 hours. */

@@ -43,14 +43,19 @@ import {
 import { Input } from "@/components/ui/input";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
+import { computeDashboardFromTick } from "@/lib/live-client-engine";
+import type { LiveTickSnapshotV1 } from "@/lib/live-tick-types";
 import { parseFplManagerInput } from "@/lib/profile";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { LiveManagerDashboardData } from "@/server/services/live-rank";
 import { LiveClubImpactCard } from "./live-club-impact";
 import {
+  fetchLiveTickCached,
+  fetchManagerStaticCached,
   fetchMiniLeagueCached,
   fetchWhatIfCatalogCached,
+  getCachedManagerStatic,
   getRememberedLeagueId,
 } from "./live-client-cache";
 import {
@@ -111,7 +116,9 @@ const SaveLiveRankImageDialog = dynamic(loadShareDialog, {
 });
 
 const GUEST_MANAGER_STORAGE_KEY = "doctorfpl:live:guestManagerId";
-const LIVE_POLL_INTERVAL_MS = 25_000;
+const LIVE_POLL_BASE_MS = 20_000;
+const LIVE_POLL_JITTER_MS = 8_000;
+const VISIBILITY_POLL_THROTTLE_MS = 10_000;
 const numberFormat = new Intl.NumberFormat("en-US");
 
 type MainLiveTab = "team" | "matches" | "leagues" | "ownership";
@@ -304,6 +311,8 @@ export function LiveHub({
   const [refreshing, setRefreshing] = useState(false);
   const [linkingAccount, setLinkingAccount] = useState(false);
   const [refreshVersion, setRefreshVersion] = useState(0);
+  const [latestTick, setLatestTick] = useState<LiveTickSnapshotV1 | null>(null);
+  const lastPollAtRef = useRef<number>(0);
 
   const [rawIdInput, setRawIdInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(
@@ -474,7 +483,7 @@ export function LiveHub({
   const activeManagerId = data?.manager.id ?? null;
   const activeGameweekId = data?.gameweekId ?? null;
 
-  // Polite idle prefetch of secondary tab JS chunks after initial paint
+  // Polite idle prefetch of secondary tab JS chunks & immutable ManagerStaticBundle
   useEffect(() => {
     if (activeManagerId === null || typeof window === "undefined") return;
     const win = window as Window & {
@@ -485,6 +494,9 @@ export function LiveHub({
       void loadMatchdayRadar();
       void loadLeaguesPanel();
       void loadWhatIfPanel();
+      if (activeGameweekId !== null) {
+        void fetchManagerStaticCached(activeManagerId, activeGameweekId);
+      }
     };
     if (typeof win.requestIdleCallback === "function") {
       const id = win.requestIdleCallback(warm, { timeout: 2500 });
@@ -492,7 +504,7 @@ export function LiveHub({
     }
     const timer = window.setTimeout(warm, 1400);
     return () => window.clearTimeout(timer);
-  }, [activeManagerId]);
+  }, [activeManagerId, activeGameweekId]);
 
   useEffect(() => {
     if (initialData !== null || initialRequestedId !== null) return;
@@ -526,35 +538,106 @@ export function LiveHub({
       (hasLiveFixture || !data.allBonusConfirmed || data.isCohortWarming)
   );
 
+  const pollLiveTick = useCallback(
+    async (
+      managerId: number,
+      gwId: number,
+      options: { forceFresh?: boolean } = {}
+    ): Promise<boolean> => {
+      const prevData = dataRef.current;
+      if (!prevData || prevData.manager.id !== managerId) return false;
+
+      if (options.forceFresh) setRefreshing(true);
+      lastPollAtRef.current = Date.now();
+
+      try {
+        const staticBundle =
+          getCachedManagerStatic(managerId, gwId) ??
+          (await fetchManagerStaticCached(managerId, gwId));
+
+        if (staticBundle && !prevData.isCohortWarming) {
+          const tickRes = await fetchLiveTickCached(gwId, {
+            forceFresh: options.forceFresh,
+          });
+          if (tickRes) {
+            const { tick, status } = tickRes;
+            if (
+              status === "unchanged" &&
+              prevData.meta.updatedAt === tick.updatedAt &&
+              !options.forceFresh
+            ) {
+              return true;
+            }
+            if (
+              tick.cohortSize > 0 &&
+              (prevData.meta.updatedAt !== tick.updatedAt ||
+                options.forceFresh ||
+                latestTick === null)
+            ) {
+              const recomputed = computeDashboardFromTick({
+                staticBundle,
+                tick,
+                gameweeks: prevData.gameweeks,
+                lean: true,
+              });
+              setData(recomputed);
+              setLatestTick(tick);
+              setRefreshVersion((v) => v + 1);
+              return true;
+            }
+            return true;
+          }
+        }
+
+        // Seamless automatic fallback to `/api/live/manager` if tick or static bundle unavailable
+        return await fetchDashboard(managerId, {
+          gwId,
+          silent: !options.forceFresh,
+          forceFresh: options.forceFresh,
+        });
+      } finally {
+        if (options.forceFresh) setRefreshing(false);
+      }
+    },
+    [fetchDashboard, latestTick]
+  );
+
   useEffect(() => {
     if (activeManagerId === null || activeGameweekId === null || !shouldAutoPoll) {
       return;
     }
 
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        void fetchDashboard(activeManagerId, {
-          gwId: activeGameweekId,
-          silent: true,
-        });
-      }
-    }, LIVE_POLL_INTERVAL_MS);
+    let timeoutId: number | null = null;
+    let cancelled = false;
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      const delayMs =
+        LIVE_POLL_BASE_MS + Math.floor(Math.random() * LIVE_POLL_JITTER_MS);
+      timeoutId = window.setTimeout(() => {
+        if (document.visibilityState === "visible") {
+          void pollLiveTick(activeManagerId, activeGameweekId);
+        }
+        scheduleNext();
+      }, delayMs);
+    };
+
+    scheduleNext();
 
     const onVisibility = () => {
-      if (document.visibilityState === "visible") {
-        void fetchDashboard(activeManagerId, {
-          gwId: activeGameweekId,
-          silent: true,
-        });
-      }
+      if (document.visibilityState !== "visible") return;
+      const elapsed = Date.now() - lastPollAtRef.current;
+      if (elapsed < VISIBILITY_POLL_THROTTLE_MS) return;
+      void pollLiveTick(activeManagerId, activeGameweekId);
     };
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      window.clearInterval(timer);
+      cancelled = true;
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [activeManagerId, activeGameweekId, shouldAutoPoll, fetchDashboard]);
+  }, [activeManagerId, activeGameweekId, shouldAutoPoll, pollLiveTick]);
 
   const handleEntrySubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -710,8 +793,7 @@ export function LiveHub({
                     type="button"
                     disabled={refreshing}
                     onClick={() =>
-                      void fetchDashboard(data.manager.id, {
-                        gwId: data.gameweekId,
+                      void pollLiveTick(data.manager.id, data.gameweekId, {
                         forceFresh: true,
                       })
                     }
@@ -1461,6 +1543,7 @@ export function LiveHub({
                 viewerTransfersReceipt={data.transfersReceipt}
                 viewerSeasonChips={data.seasonChips}
                 refreshVersion={refreshVersion}
+                latestTick={latestTick}
                 locale={locale}
               />
             ) : (

@@ -1,0 +1,19 @@
+[Unit]
+Description=DoctorFPL Standalone Live Rank Engine (SoA + Cloudflare R2)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=doctorfpl
+WorkingDirectory=/opt/doctorfpl
+EnvironmentFile=/opt/doctorfpl/.env.engine
+ExecStart=/usr/bin/npx tsx engine/src/live-loop.ts
+Restart=always
+RestartSec=2
+MemoryMax=2G
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

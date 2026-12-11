@@ -6,8 +6,9 @@ import {
   cacheGet,
   cacheSet,
 } from "@/lib/fpl-cache";
-import { fixtureIsFinished } from "@/lib/fpl-types";
+import { fixtureIsFinished, type FplFixtures } from "@/lib/fpl-types";
 import { prisma } from "@/lib/prisma";
+import { warmLiveBundleFromRaw } from "@/server/services/live-matchday";
 import { runSyncJob, type SyncCounts, type SyncSummary } from "./runner";
 import { writeSnapshot } from "./snapshot";
 
@@ -144,8 +145,9 @@ export async function syncLive(gameweekId: number): Promise<SyncCounts> {
 
   const fixturesResult = await fetchFixtures();
   let fixtureScores = 0;
+  let gameweekFixtures: FplFixtures = [];
   if (fixturesResult.ok) {
-    const gameweekFixtures = fixturesResult.data
+    gameweekFixtures = fixturesResult.data
       .filter((fixture) => fixture.event === gameweekId)
       .map((fixture) => ({
         ...fixture,
@@ -161,6 +163,12 @@ export async function syncLive(gameweekId: number): Promise<SyncCounts> {
     console.error(
       `[sync] live fixtures refresh failed: ${fixturesResult.reason}`
     );
+  }
+
+  // Keep `live:bundle:v1:{gw}` directly warm from the scheduled QStash tick so
+  // `/live`, `/api/live/tick`, and `/fixtures` share zero-duplicate FPL polls.
+  if (gameweekFixtures.length > 0) {
+    await warmLiveBundleFromRaw(gameweekId, result.data, gameweekFixtures);
   }
 
   const endpoint = `event/${gameweekId}/live`;

@@ -607,6 +607,69 @@ export async function syncGameweekFlagsInBackground(): Promise<void> {
   }
 }
 
+export async function warmLiveBundleFromRaw(
+  gameweekId: number,
+  rawLive: FplEventLive | null,
+  gwFixtures: FplFixtures
+): Promise<LiveGwBundle> {
+  const teamIds = [
+    ...new Set(gwFixtures.flatMap((f) => [f.team_h, f.team_a])),
+  ];
+
+  const teamFixtureCounts = new Map<number, number>();
+  for (const f of gwFixtures) {
+    teamFixtureCounts.set(f.team_h, (teamFixtureCounts.get(f.team_h) ?? 0) + 1);
+    teamFixtureCounts.set(f.team_a, (teamFixtureCounts.get(f.team_a) ?? 0) + 1);
+  }
+  const dgwTeamIds = [...teamFixtureCounts.entries()]
+    .filter(([, count]) => count > 1)
+    .map(([id]) => id);
+
+  const players =
+    dgwTeamIds.length > 0
+      ? ((await queryPlayerIndexForTeams(dgwTeamIds)).data ?? [])
+      : [];
+
+  const projectedFixtures = projectFixturesPayload(gwFixtures);
+  const projectedLive = projectLivePayload(rawLive, gwFixtures, players);
+
+  const allFinished =
+    projectedFixtures.length > 0 &&
+    projectedFixtures.every((fix) => fix.finished);
+  const allBonusConfirmed =
+    allFinished &&
+    Boolean(projectedLive?.elements.some((el) => (el.stats.bonus ?? 0) > 0));
+
+  const bundle: LiveGwBundle = {
+    gameweekId,
+    live: projectedLive,
+    fixtures: projectedFixtures,
+    teamIds,
+    allFinished,
+    allBonusConfirmed,
+  };
+
+  const updatedAt = new Date().toISOString();
+  liveBundleMemoryCache.set(
+    String(gameweekId),
+    { value: bundle, fetchedAt: updatedAt },
+    allFinished && allBonusConfirmed
+      ? LIVE_BUNDLE_MEMORY_FINISHED_MS
+      : LIVE_BUNDLE_MEMORY_ACTIVE_MS
+  );
+
+  const redisTtl =
+    allFinished && allBonusConfirmed
+      ? CACHE_TTL_SECONDS.liveBundleHistorical
+      : CACHE_TTL_SECONDS.liveBundleSoft;
+
+  await cacheSet(CACHE_KEYS.liveBundle(gameweekId), bundle, redisTtl);
+  if (projectedFixtures.length > 0) {
+    void syncChangedFixturesToMirror(gameweekId, projectedFixtures);
+  }
+  return bundle;
+}
+
 export async function triggerBackgroundLiveRefresh(
   gameweekId: number
 ): Promise<void> {

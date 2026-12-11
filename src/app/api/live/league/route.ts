@@ -7,6 +7,7 @@ import { triggerBackgroundLiveRefresh } from "@/server/services/live-matchday";
 import { loadLiveMiniLeagueStandings } from "@/server/services/live-rank";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, max-age=0",

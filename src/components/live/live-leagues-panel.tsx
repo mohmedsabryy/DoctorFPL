@@ -6,6 +6,7 @@ import {
   useDeferredValue,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useTransition,
   type FormEvent,
@@ -34,6 +35,8 @@ import {
   computeH2HComebackProjection,
   type EvaluatedSquadLive,
 } from "@/lib/live-scoring";
+import { recomputeMiniLeagueFromTick } from "@/lib/live-client-engine";
+import type { LiveTickSnapshotV1 } from "@/lib/live-tick-types";
 import type {
   GwTransfersReceipt,
   LiveMiniLeaguePayload,
@@ -44,8 +47,10 @@ import { cn } from "@/lib/utils";
 import {
   fetchMiniLeagueCached,
   getCachedMiniLeague,
+  getLatestLiveTick,
   getRememberedLeagueId,
   rememberLeagueId,
+  updateCachedMiniLeague,
 } from "./live-client-cache";
 import { formatChipName, formatPointsText } from "./live-format";
 import {
@@ -266,6 +271,7 @@ export function LiveLeaguesPanel({
   viewerTransfersReceipt,
   viewerSeasonChips,
   refreshVersion,
+  latestTick = null,
   locale,
 }: {
   leagues: readonly FplManagerClassicLeague[];
@@ -276,6 +282,7 @@ export function LiveLeaguesPanel({
   viewerTransfersReceipt: GwTransfersReceipt;
   viewerSeasonChips: SeasonChipsSummary;
   refreshVersion: number;
+  latestTick?: LiveTickSnapshotV1 | null;
   locale: Locale;
 }) {
   const copy = getDictionary(locale).live;
@@ -307,6 +314,8 @@ export function LiveLeaguesPanel({
       })?.payload ?? null
     );
   });
+  const payloadRef = useRef<LiveMiniLeaguePayload | null>(payload);
+  payloadRef.current = payload;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedRival, setSelectedRival] =
@@ -442,11 +451,52 @@ export function LiveLeaguesPanel({
 
   useEffect(() => {
     if (refreshVersion === 0 || selectedLeagueId === null) return;
+
+    // 1. Zero-server local recomputation (`< 5ms`) from the latest CDN `tick.json`!
+    const activeTick = latestTick ?? getLatestLiveTick(gameweekId);
+    const currentPayload = payloadRef.current;
+    if (
+      activeTick &&
+      currentPayload &&
+      currentPayload.league.id === selectedLeagueId
+    ) {
+      const recomputed = recomputeMiniLeagueFromTick({
+        prev: currentPayload,
+        tick: activeTick,
+        viewerManagerId,
+      });
+      if (recomputed) {
+        setPayload(recomputed);
+        updateCachedMiniLeague(
+          {
+            leagueId: selectedLeagueId,
+            gameweekId,
+            viewerManagerId,
+            page,
+            sort: effectiveFetchSort,
+          },
+          recomputed
+        );
+        return;
+      }
+    }
+
+    // 2. Polite fallback for multi-page complete leagues (`51..250` members):
+    // NEVER send `forceFresh: true` on routine live ticks (keeps Redis/FPL safe!).
     void fetchLeague(selectedLeagueId, page, effectiveFetchSort, {
       silent: true,
-      forceFresh: true,
+      forceFresh: false,
     });
-  }, [refreshVersion, selectedLeagueId, page, effectiveFetchSort, fetchLeague]);
+  }, [
+    refreshVersion,
+    latestTick,
+    selectedLeagueId,
+    gameweekId,
+    viewerManagerId,
+    page,
+    effectiveFetchSort,
+    fetchLeague,
+  ]);
 
   const activeLeagueMeta = useMemo(
     () => leagues.find((l) => l.id === selectedLeagueId) ?? null,

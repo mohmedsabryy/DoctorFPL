@@ -8,6 +8,10 @@ import {
 } from "@/lib/live-wire";
 import type { LivePlayerMeta } from "@/lib/live-scoring";
 import type {
+  LiveTickSnapshotV1,
+  ManagerStaticBundleV1,
+} from "@/lib/live-tick-types";
+import type {
   GwTransfersReceipt,
   LiveMiniLeaguePayload,
   SeasonChipsSummary,
@@ -30,6 +34,31 @@ type TimedEntry<T> = {
 const LEAGUE_CACHE_TTL_MS = 60_000;
 const RIVAL_SPY_CACHE_TTL_MS = 3 * 60_000;
 const WHATIF_CACHE_TTL_MS = 2 * 60_000;
+const MANAGER_STATIC_STORAGE_PREFIX = "doctorfpl:live:static:v1:";
+const MANAGER_STATIC_SESSION_TTL_MS = 2 * 60 * 60_000;
+const CDN_TICK_MAX_STALE_MS = 120_000;
+
+const PUBLIC_LIVE_CDN_URL = (process.env.NEXT_PUBLIC_LIVE_CDN_URL ?? "")
+  .trim()
+  .replace(/\/+$/, "");
+
+type TickCacheEntry = {
+  tick: LiveTickSnapshotV1;
+  etag: string | null;
+  fetchedAt: number;
+};
+
+const tickCache = new Map<number, TickCacheEntry>();
+const inflightTicks = new Map<
+  string,
+  Promise<{ status: "updated" | "unchanged"; tick: LiveTickSnapshotV1 } | null>
+>();
+
+const managerStaticCache = new Map<string, ManagerStaticBundleV1>();
+const inflightManagerStatic = new Map<
+  string,
+  Promise<ManagerStaticBundleV1 | null>
+>();
 
 const leagueCache = new Map<string, TimedEntry<LiveMiniLeaguePayload>>();
 const inflightLeagues = new Map<string, Promise<LiveMiniLeaguePayload | null>>();
@@ -249,5 +278,246 @@ export async function fetchWhatIfCatalogCached(
   })();
 
   inflightWhatIfCatalog.set(exactKey, promise);
+  return promise;
+}
+
+export function getLatestLiveTick(
+  gameweekId: number
+): LiveTickSnapshotV1 | null {
+  return tickCache.get(gameweekId)?.tick ?? null;
+}
+
+export function updateCachedMiniLeague(
+  params: {
+    leagueId: number;
+    gameweekId: number;
+    viewerManagerId: number;
+    page: number;
+    sort?: "overall" | "gw";
+  },
+  payload: LiveMiniLeaguePayload
+): void {
+  const key = leagueCacheKey(params);
+  leagueCache.set(key, { value: payload, savedAt: Date.now() });
+  pruneMap(leagueCache, 24);
+}
+
+async function fetchTickFromUrl(
+  url: string,
+  prevEntry: TickCacheEntry | undefined,
+  forceFresh: boolean
+): Promise<
+  | { status: "unchanged"; tick: LiveTickSnapshotV1 }
+  | { status: "updated"; tick: LiveTickSnapshotV1; etag: string | null }
+  | null
+> {
+  const headers: Record<string, string> = {};
+  if (!forceFresh && prevEntry?.etag) {
+    headers["If-None-Match"] = prevEntry.etag;
+  }
+  const res = await fetch(url, {
+    headers,
+    cache: forceFresh ? "no-store" : "default",
+  });
+  if (res.status === 304 && prevEntry) {
+    return { status: "unchanged", tick: prevEntry.tick };
+  }
+  if (!res.ok) return null;
+  const tick = (await res.json()) as LiveTickSnapshotV1;
+  if (!tick || tick.v !== 1 || !Array.isArray(tick.fixtures)) return null;
+  const etag = res.headers.get("etag");
+  return { status: "updated", tick, etag };
+}
+
+/**
+ * Fetches the globally shared `LiveTickSnapshotV1` with automatic failover:
+ *  1. Reads directly from `NEXT_PUBLIC_LIVE_CDN_URL` (Cloudflare R2 + CDN)
+ *     when configured and fresh (`<= 120s` during live play).
+ *  2. Automatically falls back to `/api/live/tick?gw={gw}` (Vercel Edge CDN)
+ *     whenever CDN is unset, unreachable, or stale > 120s.
+ * Uses `ETag` (`If-None-Match`) so unchanged polls return `304 Not Modified`.
+ */
+export async function fetchLiveTickCached(
+  gameweekId: number,
+  options: { forceFresh?: boolean } = {}
+): Promise<{ status: "updated" | "unchanged"; tick: LiveTickSnapshotV1 } | null> {
+  const forceFresh = Boolean(options.forceFresh);
+  const inflightKey = `${gameweekId}:${forceFresh ? "f" : "n"}`;
+  const existing = inflightTicks.get(inflightKey);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    try {
+      const prevEntry = tickCache.get(gameweekId);
+
+      // 1. Primary path: direct Cloudflare CDN tick from standalone Hetzner Engine
+      if (PUBLIC_LIVE_CDN_URL && !forceFresh) {
+        try {
+          const cdnRes = await fetchTickFromUrl(
+            `${PUBLIC_LIVE_CDN_URL}/live/gw${gameweekId}/tick.json`,
+            prevEntry,
+            false
+          );
+          if (cdnRes) {
+            const ageMs = Math.max(
+              0,
+              Date.now() - Date.parse(cdnRes.tick.updatedAt)
+            );
+            const isImmutable =
+              cdnRes.tick.allFinished && cdnRes.tick.allBonusConfirmed;
+            if (isImmutable || (Number.isFinite(ageMs) && ageMs <= CDN_TICK_MAX_STALE_MS)) {
+              if (cdnRes.status === "updated") {
+                tickCache.set(gameweekId, {
+                  tick: cdnRes.tick,
+                  etag: cdnRes.etag,
+                  fetchedAt: Date.now(),
+                });
+              }
+              return { status: cdnRes.status, tick: cdnRes.tick };
+            }
+          }
+        } catch {
+          // Seamless fallback to Next.js CDN tick endpoint below
+        }
+      }
+
+      // 2. Fallback / Phase 1 primary path: `/api/live/tick`
+      const qs = new URLSearchParams({ gw: String(gameweekId) });
+      if (forceFresh) qs.set("refresh", "1");
+      const apiRes = await fetchTickFromUrl(
+        `/api/live/tick?${qs.toString()}`,
+        prevEntry,
+        forceFresh
+      );
+      if (!apiRes) return null;
+      if (apiRes.status === "updated") {
+        tickCache.set(gameweekId, {
+          tick: apiRes.tick,
+          etag: apiRes.etag,
+          fetchedAt: Date.now(),
+        });
+      }
+      return { status: apiRes.status, tick: apiRes.tick };
+    } catch {
+      return null;
+    } finally {
+      inflightTicks.delete(inflightKey);
+    }
+  })();
+
+  inflightTicks.set(inflightKey, promise);
+  return promise;
+}
+
+export function getCachedManagerStatic(
+  managerId: number,
+  gameweekId: number
+): ManagerStaticBundleV1 | null {
+  const key = `${gameweekId}:${managerId}`;
+  const mem = managerStaticCache.get(key);
+  if (mem) return mem;
+
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.sessionStorage.getItem(
+        `${MANAGER_STATIC_STORAGE_PREFIX}${key}`
+      );
+      if (raw) {
+        const parsed = JSON.parse(raw) as ManagerStaticBundleV1;
+        const ageMs = Date.now() - Date.parse(parsed.fetchedAt);
+        if (
+          parsed &&
+          parsed.v === 1 &&
+          parsed.gameweekId === gameweekId &&
+          parsed.manager?.id === managerId &&
+          Number.isFinite(ageMs) &&
+          ageMs <= MANAGER_STATIC_SESSION_TTL_MS
+        ) {
+          managerStaticCache.set(key, parsed);
+          pruneMap(managerStaticCache, 16);
+          return parsed;
+        }
+      }
+    } catch {
+      // Safe no-op on restricted storage.
+    }
+  }
+  return null;
+}
+
+function saveManagerStaticToCache(bundle: ManagerStaticBundleV1): void {
+  const key = `${bundle.gameweekId}:${bundle.manager.id}`;
+  managerStaticCache.set(key, bundle);
+  pruneMap(managerStaticCache, 16);
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage.setItem(
+        `${MANAGER_STATIC_STORAGE_PREFIX}${key}`,
+        JSON.stringify(bundle)
+      );
+    } catch {
+      // Safe no-op if storage quota is full.
+    }
+  }
+}
+
+/**
+ * Loads the manager's immutable Gameweek static bundle ONCE per session/GW so
+ * live matchday updates compute 100% locally in the browser via `tick.json`.
+ */
+export async function fetchManagerStaticCached(
+  managerId: number,
+  gameweekId: number,
+  options: { forceFresh?: boolean } = {}
+): Promise<ManagerStaticBundleV1 | null> {
+  const forceFresh = Boolean(options.forceFresh);
+  if (!forceFresh) {
+    const cached = getCachedManagerStatic(managerId, gameweekId);
+    if (cached) return cached;
+  }
+
+  const key = `${gameweekId}:${managerId}:${forceFresh ? "f" : "n"}`;
+  const existing = inflightManagerStatic.get(key);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    try {
+      // Try R2 CDN direct hit first when configured
+      if (PUBLIC_LIVE_CDN_URL && !forceFresh) {
+        try {
+          const cdnRes = await fetch(
+            `${PUBLIC_LIVE_CDN_URL}/m/gw${gameweekId}/${managerId}.json`
+          );
+          if (cdnRes.ok) {
+            const bundle = (await cdnRes.json()) as ManagerStaticBundleV1;
+            if (bundle && bundle.v === 1 && bundle.manager?.id === managerId) {
+              saveManagerStaticToCache(bundle);
+              return bundle;
+            }
+          }
+        } catch {
+          // Fall through to `/api/live/manager-static`
+        }
+      }
+
+      const qs = new URLSearchParams({
+        id: String(managerId),
+        gw: String(gameweekId),
+      });
+      if (forceFresh) qs.set("refresh", "1");
+      const res = await fetch(`/api/live/manager-static?${qs.toString()}`);
+      if (!res.ok) return null;
+      const json = (await res.json()) as { data?: ManagerStaticBundleV1 };
+      if (!json.data || json.data.v !== 1) return null;
+      saveManagerStaticToCache(json.data);
+      return json.data;
+    } catch {
+      return null;
+    } finally {
+      inflightManagerStatic.delete(key);
+    }
+  })();
+
+  inflightManagerStatic.set(key, promise);
   return promise;
 }

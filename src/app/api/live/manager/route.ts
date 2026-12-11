@@ -9,10 +9,12 @@ import {
   checkLiveBundleUnchanged,
   loadLiveManagerDashboard,
   triggerBackgroundFullCohortBuild,
+  triggerBackgroundNearBucketWarm,
   triggerBackgroundPopularTransfersWarm,
 } from "@/server/services/live-rank";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, max-age=0",
@@ -165,19 +167,25 @@ export async function GET(request: Request) {
   if (
     loaded.needsLiveRefresh ||
     loaded.needsFullCohortBuild ||
-    loaded.needsPopularTransfersWarm
+    loaded.needsNightlyCohortRebuild ||
+    loaded.needsPopularTransfersWarm ||
+    loaded.pendingNearBucketWarm !== null
   ) {
+    const nearWarm = loaded.pendingNearBucketWarm;
     after(async () => {
       await Promise.allSettled([
         loaded.needsLiveRefresh
           ? triggerBackgroundLiveRefresh(activeGw)
           : Promise.resolve(),
-        loaded.needsFullCohortBuild
-          ? triggerBackgroundFullCohortBuild(activeGw)
+        loaded.needsFullCohortBuild || loaded.needsNightlyCohortRebuild
+          ? triggerBackgroundFullCohortBuild(activeGw, {
+              forceRebuild: loaded.needsNightlyCohortRebuild,
+            })
           : Promise.resolve(),
         loaded.needsPopularTransfersWarm
           ? triggerBackgroundPopularTransfersWarm(activeGw)
           : Promise.resolve(),
+        nearWarm ? triggerBackgroundNearBucketWarm(nearWarm) : Promise.resolve(),
       ]);
     });
   }
