@@ -35,8 +35,14 @@ export const CACHE_KEYS = {
   playersBgSyncLock: () => "lock:bg:players-sync",
   element: (playerId: number) => `element:${playerId}`,
   entry: (managerId: number) => `entry:${managerId}`,
-  entryHistory: (managerId: number) => `entry:history:${managerId}`,
-  entryTransfers: (managerId: number) => `entry:transfers:${managerId}`,
+  entryHistory: (managerId: number, gameweekId?: number) =>
+    gameweekId
+      ? `entry:history:gw${gameweekId}:${managerId}`
+      : `entry:history:${managerId}`,
+  entryTransfers: (managerId: number, gameweekId?: number) =>
+    gameweekId
+      ? `entry:transfers:gw${gameweekId}:${managerId}`
+      : `entry:transfers:${managerId}`,
   entryPicks: (managerId: number, gameweekId: number) =>
     `entry:picks:${managerId}:${gameweekId}`,
   classicLeague: (leagueId: number, page: number) =>
@@ -87,10 +93,13 @@ export const CACHE_TTL_SECONDS = {
   element: 6 * 60 * 60,
   /** Manager entry metadata (team name, classic league list). */
   entry: 30 * 60,
-  /** Past-GW history never mutates mid-GW (only after nightly batch). */
+  /** GW-scoped history never mutates mid-GW (and flips immediately on next GW deadline!). */
   entryHistory: 6 * 60 * 60,
-  /** Locked GW transfers never mutate once the deadline passes. */
+  /** Unscoped history (e.g. /profile) stays short to stay fresh across deadlines. */
+  entryHistoryUnscoped: 10 * 60,
+  /** GW-scoped transfers never mutate once the deadline passes (flips cleanly on Boxing Day!). */
   entryTransfers: 6 * 60 * 60,
+  entryTransfersUnscoped: 10 * 60,
   /** Locked 15-player GW picks are 100% immutable once the deadline passes. */
   entryPicks: 7 * 24 * 60 * 60,
   historicalEntryPicks: 7 * 24 * 60 * 60,

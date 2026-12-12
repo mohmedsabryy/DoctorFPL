@@ -124,14 +124,14 @@ export async function refreshManager(
  */
 export async function loadManagerHistory(
   managerId: number | null | undefined,
-  forceRefresh = false
+  forceRefresh = false,
+  gameweekId?: number
 ): Promise<FplManagerHistory | null> {
   if (!isValidManagerId(managerId)) return null;
 
+  const key = CACHE_KEYS.entryHistory(managerId, gameweekId);
   if (!forceRefresh) {
-    const cached = await cacheGet<FplManagerHistory>(
-      CACHE_KEYS.entryHistory(managerId)
-    );
+    const cached = await cacheGet<FplManagerHistory>(key);
     if (cached) return cached.value;
   }
 
@@ -139,9 +139,11 @@ export async function loadManagerHistory(
   if (!result.ok) return null;
 
   await cacheSet(
-    CACHE_KEYS.entryHistory(managerId),
+    key,
     result.history,
-    CACHE_TTL_SECONDS.entryHistory
+    gameweekId
+      ? CACHE_TTL_SECONDS.entryHistory
+      : CACHE_TTL_SECONDS.entryHistoryUnscoped
   );
   return result.history;
 }
@@ -152,14 +154,14 @@ export async function loadManagerHistory(
  */
 export async function loadManagerTransfers(
   managerId: number | null | undefined,
-  forceRefresh = false
+  forceRefresh = false,
+  gameweekId?: number
 ): Promise<FplManagerTransfer[] | null> {
   if (!isValidManagerId(managerId)) return null;
 
+  const key = CACHE_KEYS.entryTransfers(managerId, gameweekId);
   if (!forceRefresh) {
-    const cached = await cacheGet<FplManagerTransfer[]>(
-      CACHE_KEYS.entryTransfers(managerId)
-    );
+    const cached = await cacheGet<FplManagerTransfer[]>(key);
     if (cached) return cached.value;
   }
 
@@ -167,9 +169,11 @@ export async function loadManagerTransfers(
   if (!result.ok) return null;
 
   await cacheSet(
-    CACHE_KEYS.entryTransfers(managerId),
+    key,
     result.transfers,
-    CACHE_TTL_SECONDS.entryTransfers
+    gameweekId
+      ? CACHE_TTL_SECONDS.entryTransfers
+      : CACHE_TTL_SECONDS.entryTransfersUnscoped
   );
   return result.transfers;
 }
@@ -311,8 +315,8 @@ export async function loadManagerLiveBundleBatch(params: {
     const [cachedEntry, cachedHistory, cachedTransfers, cachedPicks] =
       await cacheMGet<unknown>([
         CACHE_KEYS.entry(managerId),
-        CACHE_KEYS.entryHistory(managerId),
-        CACHE_KEYS.entryTransfers(managerId),
+        CACHE_KEYS.entryHistory(managerId, gameweekId),
+        CACHE_KEYS.entryTransfers(managerId, gameweekId),
         CACHE_KEYS.entryPicks(managerId, gameweekId),
       ]);
 
@@ -334,8 +338,12 @@ export async function loadManagerLiveBundleBatch(params: {
 
   const [entryRes, historyRes, transfersRes, picksRes] = await Promise.all([
     entry ? Promise.resolve(entry) : loadManagerEntryWithLeagues(managerId, true),
-    history ? Promise.resolve(history) : loadManagerHistory(managerId, true),
-    transfers ? Promise.resolve(transfers) : loadManagerTransfers(managerId, true),
+    history
+      ? Promise.resolve(history)
+      : loadManagerHistory(managerId, true, gameweekId),
+    transfers
+      ? Promise.resolve(transfers)
+      : loadManagerTransfers(managerId, true, gameweekId),
     picks
       ? Promise.resolve(picks)
       : loadManagerGwPicks(managerId, gameweekId, {

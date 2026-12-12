@@ -1228,8 +1228,8 @@ export async function loadManagerPlannerSeed({
   if (cacheOnly) {
     const [cEntry, cHist, cTrans, cPicks] = await Promise.all([
       cacheGet<FplManagerSummary>(CACHE_KEYS.entry(managerId)),
-      cacheGet<FplManagerHistory>(CACHE_KEYS.entryHistory(managerId)),
-      cacheGet<FplManagerTransfer[]>(CACHE_KEYS.entryTransfers(managerId)),
+      cacheGet<FplManagerHistory>(CACHE_KEYS.entryHistory(managerId, latestLockedGw)),
+      cacheGet<FplManagerTransfer[]>(CACHE_KEYS.entryTransfers(managerId, latestLockedGw)),
       cacheGet<FplManagerPicks>(CACHE_KEYS.entryPicks(managerId, latestLockedGw)),
     ]);
 
@@ -1279,8 +1279,8 @@ export async function loadManagerPlannerSeed({
   );
 
   const [history, transfers, primaryPicks] = await Promise.all([
-    loadManagerHistory(managerId, forceRefresh),
-    loadManagerTransfers(managerId, forceRefresh),
+    loadManagerHistory(managerId, forceRefresh, targetLockedGw),
+    loadManagerTransfers(managerId, forceRefresh, targetLockedGw),
     loadManagerGwPicks(managerId, targetLockedGw),
   ]);
 
