@@ -2790,9 +2790,12 @@ export function computeLiveRankIntelligence(params: {
     "postSubs"
   );
 
+  // Safety Score = minimum integer GW points needed to avoid a Red Arrow
+  // (using ceiling with tiny tie tolerance so Red Arrow never says "Right on Safety").
   const preSubsSafetyScore =
-    Math.round(preSubsRequiredTotal - userPreGwTotal) || 0;
-  const safetyScore = Math.round(postSubsRequiredTotal - userPreGwTotal) || 0;
+    Math.ceil(preSubsRequiredTotal - userPreGwTotal - 0.02) || 0;
+  const safetyScore =
+    Math.ceil(postSubsRequiredTotal - userPreGwTotal - 0.02) || 0;
 
   const rankDelta =
     userPreGwRank !== null ? userPreGwRank - postSubsRank : null;
@@ -5598,18 +5601,20 @@ export async function buildLiveTickSnapshot(
     }
   }
 
-  // Prefer fresh standalone Hetzner Engine snapshot on R2 when configured
-  if (!options.forceFresh) {
-    const r2Tick = await getFreshHetznerR2Tick(gameweekId, false);
-    if (r2Tick) {
-      return {
-        ok: true,
-        tick: r2Tick,
-        needsLiveRefresh: false,
-        needsFullCohortBuild: false,
-        needsPopularTransfersWarm: false,
-      };
-    }
+  // Prefer fresh standalone Hetzner Engine snapshot on R2 even on `forceFresh`
+  // (bypasses L1 cache to pull the latest 150k-squad tick without downgrading to fallback).
+  const r2Tick = await getFreshHetznerR2Tick(
+    gameweekId,
+    Boolean(options.forceFresh)
+  );
+  if (r2Tick) {
+    return {
+      ok: true,
+      tick: r2Tick,
+      needsLiveRefresh: false,
+      needsFullCohortBuild: false,
+      needsPopularTransfersWarm: false,
+    };
   }
 
   const activeGwRef = gameweeks.find((gw) => gw.id === gameweekId) ?? null;

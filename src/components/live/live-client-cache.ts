@@ -351,12 +351,14 @@ export async function fetchLiveTickCached(
       const prevEntry = tickCache.get(gameweekId);
 
       // 1. Primary path: direct Cloudflare CDN tick from standalone Hetzner Engine
-      if (PUBLIC_LIVE_CDN_URL && !forceFresh) {
+      // Always prefer Hetzner's 150k-squad tick even on manual Refresh (using
+      // `cache: "no-store"` so Refresh never downgrades to the 720-squad fallback!).
+      if (PUBLIC_LIVE_CDN_URL) {
         try {
           const cdnRes = await fetchTickFromUrl(
             `${PUBLIC_LIVE_CDN_URL}/live/gw${gameweekId}/tick.json`,
             prevEntry,
-            false
+            forceFresh
           );
           if (cdnRes) {
             const ageMs = Math.max(

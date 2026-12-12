@@ -854,9 +854,12 @@ export function computeDashboardFromTick(params: {
     "postSubs"
   );
 
+  // Safety Score = minimum integer GW points needed to avoid a Red Arrow
+  // (using ceiling with tiny tie tolerance so Red Arrow never says "Right on Safety").
   const preSubsSafetyScore =
-    Math.round(preSubsRequiredTotal - userPreGwTotal) || 0;
-  const safetyScore = Math.round(postSubsRequiredTotal - userPreGwTotal) || 0;
+    Math.ceil(preSubsRequiredTotal - userPreGwTotal - 0.02) || 0;
+  const safetyScore =
+    Math.ceil(postSubsRequiredTotal - userPreGwTotal - 0.02) || 0;
 
   const rankDelta =
     userPreGwRank !== null ? userPreGwRank - postSubsRank : null;
