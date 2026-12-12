@@ -3,6 +3,7 @@ import {
   fetchBootstrap,
   fetchClassicLeagueStandings,
   fetchManagerHistory,
+  fetchManagerPicks,
   isValidManagerId,
   type FplClassicLeagueStandingRow,
   type FplManagerClassicLeague,
@@ -187,6 +188,7 @@ const leagueScopeBaseMemoryCache = new MemoryLruCache<CachedLeagueScopeBase>(
   "live:league-scope-base:l1",
   32
 );
+const gwReadyMemoryCache = new MemoryLruCache<boolean>("live:gw-ready:l1", 8);
 
 type EvaluatedCompactSquadResult = ReturnType<typeof evaluateCompactCohortSquad>;
 
@@ -1015,6 +1017,91 @@ export function resolveActiveLiveGameweekId(
   if (latestLocked) return latestLocked.id;
   const current = sorted.find((gw) => gw.isCurrent);
   return current?.id ?? sorted[0]?.id ?? null;
+}
+
+const POST_DEADLINE_UPDATE_WINDOW_MS = 6 * 60 * 60_000;
+
+/**
+ * Deterministic post-deadline `"The game is being updated"` detector.
+ *
+ * Right after a Gameweek deadline locks (Friday, Saturday, midweek, or Boxing
+ * Day), Official FPL enters maintenance for ~20–45 minutes while processing
+ * transfers and locking squads. During this window `/entry/{id}/event/{gw}/picks/`
+ * returns 404/503.
+ *
+ * Probing entry `#1` (which has existed since GW1) cached globally (`25s` while
+ * updating, `24h` once ready) lets `/live` display a clean broadcast updating
+ * screen WITHOUT leaking old GW squads, and switch automatically the instant
+ * official picks open.
+ */
+export async function checkGameweekUpdatingState(
+  requestedGw?: number | null
+): Promise<{ isUpdating: boolean; gameweekId: number | null }> {
+  const gameweeks = await loadGameweeksCached();
+  const activeGwId = resolveActiveLiveGameweekId(gameweeks);
+  if (activeGwId === null) {
+    return { isUpdating: false, gameweekId: null };
+  }
+
+  // Explicit request for an older historical GW never shows the updating screen
+  if (
+    requestedGw &&
+    Number.isInteger(requestedGw) &&
+    requestedGw > 0 &&
+    requestedGw < activeGwId
+  ) {
+    return { isUpdating: false, gameweekId: requestedGw };
+  }
+
+  const activeGwRef = gameweeks.find((g) => g.id === activeGwId) ?? null;
+  if (!activeGwRef || activeGwRef.finished) {
+    return { isUpdating: false, gameweekId: activeGwId };
+  }
+
+  const memKey = String(activeGwId);
+  const memHit = gwReadyMemoryCache.get(memKey);
+  if (memHit === true) return { isUpdating: false, gameweekId: activeGwId };
+  if (memHit === false) return { isUpdating: true, gameweekId: activeGwId };
+
+  const redisHit = await cacheGet<boolean>(
+    CACHE_KEYS.liveGwReadyProbe(activeGwId)
+  );
+  if (redisHit) {
+    gwReadyMemoryCache.set(memKey, redisHit.value, redisHit.value ? 15 * 60_000 : 20_000);
+    return { isUpdating: !redisHit.value, gameweekId: activeGwId };
+  }
+
+  const deadlineMs = Date.parse(activeGwRef.deadlineTime);
+  const msSinceDeadline = Number.isNaN(deadlineMs)
+    ? Infinity
+    : Date.now() - deadlineMs;
+  const inTransitionWindow =
+    !activeGwRef.isCurrent ||
+    (msSinceDeadline >= 0 && msSinceDeadline <= POST_DEADLINE_UPDATE_WINDOW_MS);
+
+  if (!inTransitionWindow) {
+    gwReadyMemoryCache.set(memKey, true, 15 * 60_000);
+    return { isUpdating: false, gameweekId: activeGwId };
+  }
+
+  const probe = await fetchManagerPicks(1, activeGwId);
+  if (probe.ok && probe.picks.picks.length >= 15) {
+    gwReadyMemoryCache.set(memKey, true, 15 * 60_000);
+    await cacheSet(
+      CACHE_KEYS.liveGwReadyProbe(activeGwId),
+      true,
+      CACHE_TTL_SECONDS.gwReadyTrue
+    );
+    return { isUpdating: false, gameweekId: activeGwId };
+  }
+
+  gwReadyMemoryCache.set(memKey, false, 20_000);
+  await cacheSet(
+    CACHE_KEYS.liveGwReadyProbe(activeGwId),
+    false,
+    CACHE_TTL_SECONDS.gwReadyFalse
+  );
+  return { isUpdating: true, gameweekId: activeGwId };
 }
 
 function asPosId(v: number): FplPositionId {
@@ -3615,6 +3702,11 @@ export async function loadLiveManagerDashboard(
       ok: false;
       reason: "invalid_id" | "not_found" | "unavailable";
     }
+  | {
+      ok: false;
+      reason: "gameweek_updating";
+      gameweekId: number;
+    }
 > {
   if (!isValidManagerId(managerId)) {
     return { ok: false, reason: "invalid_id" };
@@ -3641,6 +3733,14 @@ export async function loadLiveManagerDashboard(
 
   const activeGwRef = gameweeks.find((gw) => gw.id === gameweekId) ?? null;
   const isFinishedGwMeta = Boolean(activeGwRef?.finished);
+
+  // Never show old GW squads during FPL's post-deadline `"The game is being updated"` window!
+  if (gameweekId === activeGwId && !isFinishedGwMeta) {
+    const upd = await checkGameweekUpdatingState(gameweekId);
+    if (upd.isUpdating) {
+      return { ok: false, reason: "gameweek_updating", gameweekId };
+    }
+  }
 
   const [
     managerBatch,
@@ -3669,7 +3769,20 @@ export async function loadLiveManagerDashboard(
   if (!managerEntry) {
     return { ok: false, reason: "not_found" };
   }
+  if (loadedPicks?.isProjected) {
+    return { ok: false, reason: "gameweek_updating", gameweekId };
+  }
   if (!loadedPicks?.data) {
+    if (gameweekId === activeGwId && !isFinishedGwMeta) {
+      const deadlineMs = activeGwRef ? Date.parse(activeGwRef.deadlineTime) : NaN;
+      if (
+        !activeGwRef?.isCurrent ||
+        (!Number.isNaN(deadlineMs) &&
+          Date.now() - deadlineMs <= POST_DEADLINE_UPDATE_WINDOW_MS)
+      ) {
+        return { ok: false, reason: "gameweek_updating", gameweekId };
+      }
+    }
     return { ok: false, reason: "unavailable" };
   }
 
@@ -5339,6 +5452,7 @@ export async function buildLiveTickSnapshot(
       needsPopularTransfersWarm: boolean;
     }
   | { ok: false; reason: "unavailable" }
+  | { ok: false; reason: "gameweek_updating"; gameweekId: number }
 > {
   const gameweeks = await loadGameweeksCached();
   const activeGwId = resolveActiveLiveGameweekId(gameweeks);
@@ -5352,6 +5466,13 @@ export async function buildLiveTickSnapshot(
       : activeGwId;
 
   if (!gameweekId) return { ok: false, reason: "unavailable" };
+
+  if (gameweekId === activeGwId) {
+    const upd = await checkGameweekUpdatingState(gameweekId);
+    if (upd.isUpdating) {
+      return { ok: false, reason: "gameweek_updating", gameweekId };
+    }
+  }
 
   // Prefer fresh standalone Hetzner Engine snapshot on R2 when configured
   if (!options.forceFresh && isR2Configured()) {
@@ -5561,6 +5682,7 @@ export async function loadManagerStaticBundle(
 ): Promise<
   | { ok: true; bundle: ManagerStaticBundleV1; gameweeks: GameweekRef[] }
   | { ok: false; reason: "invalid_id" | "not_found" | "unavailable" }
+  | { ok: false; reason: "gameweek_updating"; gameweekId: number }
 > {
   if (!isValidManagerId(managerId)) {
     return { ok: false, reason: "invalid_id" };
@@ -5581,6 +5703,13 @@ export async function loadManagerStaticBundle(
   const activeGwRef = gameweeks.find((gw) => gw.id === gameweekId) ?? null;
   const isFinishedGw = Boolean(activeGwRef?.finished);
 
+  if (gameweekId === activeGwId && !isFinishedGw) {
+    const upd = await checkGameweekUpdatingState(gameweekId);
+    if (upd.isUpdating) {
+      return { ok: false, reason: "gameweek_updating", gameweekId };
+    }
+  }
+
   const managerBatch = await loadManagerBundleWithL1({
     managerId,
     gameweekId,
@@ -5589,6 +5718,9 @@ export async function loadManagerStaticBundle(
   });
 
   if (!managerBatch.entry) return { ok: false, reason: "not_found" };
+  if (managerBatch.picks?.isProjected) {
+    return { ok: false, reason: "gameweek_updating", gameweekId };
+  }
   if (!managerBatch.picks?.data) return { ok: false, reason: "unavailable" };
 
   const entry = managerBatch.entry;

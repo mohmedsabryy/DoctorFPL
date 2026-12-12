@@ -59,6 +59,12 @@ export async function GET(request: Request) {
   });
 
   if (!loaded.ok) {
+    if (loaded.reason === "gameweek_updating") {
+      return NextResponse.json(
+        { updating: { gameweekId: loaded.gameweekId } },
+        { status: 200, headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
+    }
     const status =
       loaded.reason === "not_found"
         ? 404

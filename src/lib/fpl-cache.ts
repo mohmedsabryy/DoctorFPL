@@ -27,6 +27,7 @@ export const CACHE_KEYS = {
   liveBundle: (gameweekId: number) => `live:bundle:v1:${gameweekId}`,
   liveTickSnapshot: (gameweekId: number) => `live:tick:v1:${gameweekId}`,
   liveTickBuildLock: (gameweekId: number) => `lock:live:tick:v1:${gameweekId}`,
+  liveGwReadyProbe: (gameweekId: number) => `live:gw-ready:v1:${gameweekId}`,
   liveWindowSchedule: () => "live:window:schedule:v1",
   liveRefreshLock: (gameweekId: number) => `lock:live:bundle:${gameweekId}`,
   dbFixtureSyncLock: (gameweekId: number) =>
@@ -115,6 +116,9 @@ export const CACHE_TTL_SECONDS = {
   /** Soft Redis retention for shared CDN live tick snapshots (`tick.json`). */
   liveTickSoft: 15 * 60,
   liveTickHistorical: 12 * 60 * 60,
+  /** Post-deadline FPL gameweek readiness probe TTLs. */
+  gwReadyTrue: 24 * 60 * 60,
+  gwReadyFalse: 25,
   /** Cached matchday kickoff schedule so 1-min QStash live checks make 0 DB queries outside match windows. */
   liveWindowSchedule: 15 * 60,
   /** Finished gameweeks with confirmed bonus stay cached for 12 hours. */

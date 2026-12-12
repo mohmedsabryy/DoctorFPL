@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { triggerBackgroundLiveRefresh } from "@/server/services/live-matchday";
 import {
+  checkGameweekUpdatingState,
   loadLiveManagerDashboard,
   triggerBackgroundFullCohortBuild,
   triggerBackgroundNearBucketWarm,
@@ -80,10 +81,18 @@ async function LiveRankStreamedContent({
 
   const userId = session?.user?.id ?? null;
 
+  const gwUpdatingCheck = await checkGameweekUpdatingState(requestedGw);
   let linkedManagerId: number | null = null;
   let loaded: Awaited<ReturnType<typeof loadLiveManagerDashboard>> | null = null;
+  let initialUpdatingGw: number | null =
+    gwUpdatingCheck.isUpdating && gwUpdatingCheck.gameweekId !== null
+      ? gwUpdatingCheck.gameweekId
+      : null;
 
-  if (requestedId !== null) {
+  if (initialUpdatingGw !== null) {
+    // Post-deadline FPL maintenance: NEVER render old squads — only resolve viewer link state!
+    linkedManagerId = userId ? await resolveLinkedManagerId(userId) : null;
+  } else if (requestedId !== null) {
     // Parallelize viewer DB lookup with dashboard loading when `?id=` is already known
     const [linked, dash] = await Promise.all([
       userId ? resolveLinkedManagerId(userId) : Promise.resolve(null),
@@ -105,7 +114,9 @@ async function LiveRankStreamedContent({
   }
 
   let initialData = null;
-  if (loaded?.ok) {
+  if (loaded && !loaded.ok && loaded.reason === "gameweek_updating") {
+    initialUpdatingGw = loaded.gameweekId;
+  } else if (loaded?.ok) {
     initialData = loaded.data;
     const activeGw = loaded.data.gameweekId;
     if (
@@ -143,6 +154,7 @@ async function LiveRankStreamedContent({
         linkedManagerId,
       }}
       initialRequestedId={requestedId}
+      initialUpdatingGw={initialUpdatingGw}
       locale={locale}
     />
   );

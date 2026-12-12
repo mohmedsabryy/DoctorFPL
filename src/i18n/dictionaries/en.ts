@@ -2611,6 +2611,16 @@ export const en = {
     errorNotFound: "No FPL team found with ID #{id}. Double-check the number and try again.",
     errorUnavailable:
       "Official FPL servers are busy right now. Please try refreshing in a moment.",
+    gwUpdatingBadge: "GW {gw} · Official Update",
+    gwUpdatingTitle: "The game is being updated",
+    gwUpdatingSubtitle:
+      "The Gameweek {gw} deadline has passed and FPL is finalizing squads and transfers. Your team, live points, and Live Rank will appear here automatically once the update completes.",
+    gwUpdatingStepDeadline: "Deadline locked",
+    gwUpdatingStepProcessing: "Finalizing squads",
+    gwUpdatingStepLive: "Live Rank ready",
+    gwUpdatingAutoCheck: "Checking automatically every 25 seconds…",
+    gwUpdatingCheckNow: "Check now",
+    gwUpdatingCheckingNow: "Checking…",
     switchTeamDialogTitle: "Track Any FPL Team Live",
     switchTeamDialogDesc:
       "Paste any FPL Manager ID or official Points URL to inspect their live rank, EO, and Mini-Leagues.",

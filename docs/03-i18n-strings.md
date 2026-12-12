@@ -2176,6 +2176,15 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `live.errorInvalidId` | Enter a valid numeric FPL ID or /entry/123456/ URL. | أدخل رقم فانتازي صحيح أو رابط يحتوي على /entry/123456/. |
 | `live.errorNotFound` | No FPL team found with ID #{id}. Double-check the number and try again. | لم نجد فريقاً برقم #{id}. تأكد من الرقم وجرّب مرة أخرى. |
 | `live.errorUnavailable` | Official FPL servers are busy right now. Please try refreshing in a moment. | خوادم الفانتازي الرسمي مزدحمة حالياً، جرّب التحديث بعد لحظات. |
+| `live.gwUpdatingBadge` | GW {gw} · Official Update | الجولة {gw} · تحديث رسمي |
+| `live.gwUpdatingTitle` | The game is being updated | جاري تحديث اللعبة الآن |
+| `live.gwUpdatingSubtitle` | The Gameweek {gw} deadline has passed and FPL is finalizing squads and transfers. Your team, live points, and Live Rank will appear here automatically once the update completes. | تم إغلاق ديدلاين الجولة {gw}، وتعمل فانتازي البريميرليج حالياً على تثبيت التشكيلات والانتقالات. ستظهر تشكيلتك ونقاطك وترتيبك المباشر هنا تلقائياً فور انتهاء التحديث. |
+| `live.gwUpdatingStepDeadline` | Deadline locked | إغلاق الديدلاين |
+| `live.gwUpdatingStepProcessing` | Finalizing squads | تثبيت التشكيلات |
+| `live.gwUpdatingStepLive` | Live Rank ready | انطلاق الترتيب المباشر |
+| `live.gwUpdatingAutoCheck` | Checking automatically every 25 seconds… | يتم الفحص تلقائياً كل 25 ثانية… |
+| `live.gwUpdatingCheckNow` | Check now | تحقق الآن |
+| `live.gwUpdatingCheckingNow` | Checking… | جارٍ التحقق… |
 | `live.switchTeamDialogTitle` | Track Any FPL Team Live | متابعة أي فريق فانتازي مباشرة |
 | `live.switchTeamDialogDesc` | Paste any FPL Manager ID or official Points URL to inspect their live rank, EO, and Mini-Leagues. | أدخل رقم أي مدرب (FPL ID) أو الصق رابط فريقه لعرض ترتيبه المباشر ودورياته فوراً. |
 | `live.kpiGwPoints` | Live GW Points | نقاط الجولة |
@@ -3344,4 +3353,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3189 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3198 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -4,6 +4,7 @@ import {
   fetchClassicLeagueStandings,
   fetchEventLive,
   fetchFixtures,
+  fetchManagerPicks,
 } from "../../src/lib/fpl-api";
 import type { FplPositionId } from "../../src/lib/fpl-rules";
 import type { LivePlayerMeta } from "../../src/lib/live-scoring";
@@ -251,11 +252,28 @@ async function runDaemon(): Promise<void> {
 
       const gw = state.gw;
 
-      // Load or build SoA cohort for this GW
+      // Load or build SoA cohort for this GW (waiting calmly during FPL's post-deadline maintenance!)
       if (!currentCohort || currentCohort.header.gameweekId !== gw) {
         currentCohort = await loadPersistedCohort(gw);
         if (!currentCohort) {
-          console.log(`[engine] no persisted cohort for GW${gw}; starting ingestion...`);
+          // Gameweek Ready Probe: wait smoothly if FPL is still in "The game is being updated"
+          const probe = await fetchManagerPicks(1, gw);
+          if (!probe.ok || probe.picks.picks.length < 15) {
+            console.log(
+              `[engine] GW${gw} deadline passed — FPL is still updating squads (maintenance window). Re-probing in 30s...`
+            );
+            state.consecutiveFailures = 0;
+            if (onceMode) break;
+            await sleep(30_000);
+            continue;
+          }
+
+          console.log(
+            `[engine] GW${gw} picks unlocked on FPL! Starting automated cohort ingestion...`
+          );
+          await sendTelegramAdminAlert(
+            `GW${gw} unlocked on FPL — starting automated Top 10k + global cohort ingestion.`
+          );
           currentCohort = await ingestAndPersistCohort({
             gameweekId: gw,
             onProgress: (msg) => console.log(`[ingestor] ${msg}`),

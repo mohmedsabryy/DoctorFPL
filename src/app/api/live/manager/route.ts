@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { allowPublicRead } from "@/lib/rate-limit";
 import { triggerBackgroundLiveRefresh } from "@/server/services/live-matchday";
 import {
+  checkGameweekUpdatingState,
   checkLiveBundleUnchanged,
   loadLiveManagerDashboard,
   triggerBackgroundFullCohortBuild,
@@ -112,11 +113,6 @@ export async function GET(request: Request) {
     targetManagerId = viewer.linkedManagerId;
   }
 
-  if (!targetManagerId) {
-    // i18n-exempt: machine-facing error envelope, never rendered in UI.
-    return errorResponse("UNLINKED", "No manager ID provided", 404);
-  }
-
   const requestedGw =
     rawGw !== null && rawGw.trim() !== "" ? Number(rawGw) : null;
   if (
@@ -125,6 +121,23 @@ export async function GET(request: Request) {
   ) {
     // i18n-exempt: machine-facing error envelope, never rendered in UI.
     return errorResponse("BAD_REQUEST", "Invalid gameweek", 400);
+  }
+
+  // Post-deadline `"The game is being updated"` guard (applies even to guests!)
+  const gwUpdateState = await checkGameweekUpdatingState(requestedGw);
+  if (gwUpdateState.isUpdating && gwUpdateState.gameweekId !== null) {
+    return NextResponse.json(
+      {
+        updating: { gameweekId: gwUpdateState.gameweekId },
+        meta: { updatedAt: new Date().toISOString(), stale: false, source: "fpl" },
+      },
+      { headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (!targetManagerId) {
+    // i18n-exempt: machine-facing error envelope, never rendered in UI.
+    return errorResponse("UNLINKED", "No manager ID provided", 404);
   }
 
   // Zero-work 2ms short-circuit for silent polls when the live bundle timestamp is unchanged
@@ -151,6 +164,15 @@ export async function GET(request: Request) {
   });
 
   if (!loaded.ok) {
+    if (loaded.reason === "gameweek_updating") {
+      return NextResponse.json(
+        {
+          updating: { gameweekId: loaded.gameweekId },
+          meta: { updatedAt: new Date().toISOString(), stale: false, source: "fpl" },
+        },
+        { headers: NO_STORE_HEADERS }
+      );
+    }
     if (loaded.reason === "not_found") {
       // i18n-exempt: machine-facing error envelope, never rendered in UI.
       return errorResponse("NOT_FOUND", "Manager not found", 404);

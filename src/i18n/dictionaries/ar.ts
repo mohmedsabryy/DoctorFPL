@@ -2583,6 +2583,16 @@ export const ar: Dictionary = {
     errorNotFound: "لم نجد فريقاً برقم #{id}. تأكد من الرقم وجرّب مرة أخرى.",
     errorUnavailable:
       "خوادم الفانتازي الرسمي مزدحمة حالياً، جرّب التحديث بعد لحظات.",
+    gwUpdatingBadge: "الجولة {gw} · تحديث رسمي",
+    gwUpdatingTitle: "جاري تحديث اللعبة الآن",
+    gwUpdatingSubtitle:
+      "تم إغلاق ديدلاين الجولة {gw}، وتعمل فانتازي البريميرليج حالياً على تثبيت التشكيلات والانتقالات. ستظهر تشكيلتك ونقاطك وترتيبك المباشر هنا تلقائياً فور انتهاء التحديث.",
+    gwUpdatingStepDeadline: "إغلاق الديدلاين",
+    gwUpdatingStepProcessing: "تثبيت التشكيلات",
+    gwUpdatingStepLive: "انطلاق الترتيب المباشر",
+    gwUpdatingAutoCheck: "يتم الفحص تلقائياً كل 25 ثانية…",
+    gwUpdatingCheckNow: "تحقق الآن",
+    gwUpdatingCheckingNow: "جارٍ التحقق…",
     switchTeamDialogTitle: "متابعة أي فريق فانتازي مباشرة",
     switchTeamDialogDesc:
       "أدخل رقم أي مدرب (FPL ID) أو الصق رابط فريقه لعرض ترتيبه المباشر ودورياته فوراً.",

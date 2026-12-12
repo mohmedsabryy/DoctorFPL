@@ -40,6 +40,12 @@ export async function GET(request: Request) {
 
   const res = await buildLiveTickSnapshot(requestedGw, { forceFresh });
   if (!res.ok) {
+    if (res.reason === "gameweek_updating") {
+      return NextResponse.json(
+        { updating: { gameweekId: res.gameweekId } },
+        { status: 200, headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
+    }
     return NextResponse.json(
       // i18n-exempt: machine-facing JSON error envelope.
       { error: { code: "UNAVAILABLE", message: "Live tick unavailable" } },

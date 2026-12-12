@@ -67,6 +67,7 @@ import { LiveGwAudit } from "./live-gw-audit";
 import { LivePitchView } from "./live-pitch-view";
 import { LiveRankLadderCard } from "./live-rank-ladder";
 import { LiveSpotlightTrio } from "./live-spotlight-trio";
+import { LiveUpdatingCard } from "./live-updating-card";
 
 function TabPanelLoader() {
   return (
@@ -281,6 +282,7 @@ export function LiveHub({
   initialData,
   initialViewer,
   initialRequestedId,
+  initialUpdatingGw = null,
   locale: propLocale,
 }: {
   initialData: LiveManagerDashboardData | null;
@@ -289,6 +291,7 @@ export function LiveHub({
     linkedManagerId: number | null;
   };
   initialRequestedId: number | null;
+  initialUpdatingGw?: number | null;
   locale: Locale;
 }) {
   const locale = useActiveLocale(propLocale);
@@ -312,11 +315,13 @@ export function LiveHub({
   const [linkingAccount, setLinkingAccount] = useState(false);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [latestTick, setLatestTick] = useState<LiveTickSnapshotV1 | null>(null);
+  const [updatingGw, setUpdatingGw] = useState<number | null>(initialUpdatingGw);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const lastPollAtRef = useRef<number>(0);
 
   const [rawIdInput, setRawIdInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(
-    initialRequestedId !== null && initialData === null
+    initialRequestedId !== null && initialData === null && initialUpdatingGw === null
       ? format(copy.errorNotFound, { id: initialRequestedId })
       : null
   );
@@ -442,13 +447,21 @@ export function LiveHub({
 
         const json = (await res.json()) as {
           unchanged?: boolean;
+          updating?: { gameweekId: number };
           data?: LiveManagerDashboardData;
         };
+        if (json.updating?.gameweekId) {
+          setData(null);
+          setLatestTick(null);
+          setUpdatingGw(json.updating.gameweekId);
+          return true;
+        }
         if (json.unchanged) {
           return true;
         }
         if (!json.data) return false;
 
+        setUpdatingGw(null);
         setData(json.data);
         if (options.persistGuest && typeof window !== "undefined") {
           try {
@@ -507,7 +520,13 @@ export function LiveHub({
   }, [activeManagerId, activeGameweekId]);
 
   useEffect(() => {
-    if (initialData !== null || initialRequestedId !== null) return;
+    if (
+      initialData !== null ||
+      initialRequestedId !== null ||
+      initialUpdatingGw !== null
+    ) {
+      return;
+    }
     if (typeof window === "undefined") return;
     try {
       const stored = window.localStorage.getItem(GUEST_MANAGER_STORAGE_KEY);
@@ -521,6 +540,79 @@ export function LiveHub({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const checkGameweekUpdateReady = useCallback(
+    async (manual = false) => {
+      if (updatingGw === null) return;
+      if (manual) setCheckingUpdate(true);
+      lastPollAtRef.current = Date.now();
+
+      try {
+        let resumeManagerId: number | null =
+          initialRequestedId ?? linkedManagerId ?? null;
+        if (resumeManagerId === null && typeof window !== "undefined") {
+          try {
+            const stored = window.localStorage.getItem(GUEST_MANAGER_STORAGE_KEY);
+            const parsed = stored ? Number(stored) : NaN;
+            if (Number.isInteger(parsed) && parsed > 0) {
+              resumeManagerId = parsed;
+            }
+          } catch {
+            // Safe no-op.
+          }
+        }
+
+        if (resumeManagerId !== null) {
+          await fetchDashboard(resumeManagerId, {
+            silent: !manual,
+            forceFresh: manual,
+          });
+          return;
+        }
+
+        // Guest with no stored team ID: probe `/api/live/tick` to see when FPL opens picks
+        const res = await fetch("/api/live/tick", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          updating?: { gameweekId: number };
+          v?: number;
+        };
+        if (json.updating?.gameweekId) {
+          setUpdatingGw(json.updating.gameweekId);
+        } else if (json.v === 1) {
+          setUpdatingGw(null);
+        }
+      } catch {
+        // Keep calm updating card until next check.
+      } finally {
+        if (manual) setCheckingUpdate(false);
+      }
+    },
+    [updatingGw, initialRequestedId, linkedManagerId, fetchDashboard]
+  );
+
+  // Auto-check every 25s while Official FPL is in `"The game is being updated"` maintenance
+  useEffect(() => {
+    if (updatingGw === null) return;
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void checkGameweekUpdateReady(false);
+      }
+    }, 25_000);
+
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastPollAtRef.current < VISIBILITY_POLL_THROTTLE_MS) return;
+      void checkGameweekUpdateReady(false);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [updatingGw, checkGameweekUpdateReady]);
 
   const hasLiveFixture = useMemo(
     () => Boolean(data?.fixtures.some((f) => f.started && !f.finished)),
@@ -910,7 +1002,14 @@ export function LiveHub({
       </section>
 
       {/* Main Content */}
-      {loadingInitial ? (
+      {updatingGw !== null ? (
+        <LiveUpdatingCard
+          gameweekId={updatingGw}
+          locale={locale}
+          checking={checkingUpdate}
+          onCheckNow={() => void checkGameweekUpdateReady(true)}
+        />
+      ) : loadingInitial ? (
         <DoctorFplPageLoader locale={locale} scene="live" compact />
       ) : !data ? (
         <Container className="py-6 sm:py-10">
