@@ -24,6 +24,7 @@ import {
   type ManagerStaticBundleV1,
   type TickEoTriple,
   type TickNearBand,
+  type TickScoreCdf,
 } from "./live-tick-types";
 import type { FplChipCode, FplManagerHistory } from "./profile";
 import type { GameweekRef } from "@/server/services/fixtures";
@@ -62,6 +63,183 @@ type ScoreRankAnchor = {
   preSubsScore: number;
   postSubsScore: number;
 };
+
+type DecodedScoreCdf = {
+  minScore: number;
+  maxScore: number;
+  preCounts: readonly number[];
+  postCounts: readonly number[];
+  preGwCounts: readonly number[];
+  preAbove: Float64Array;
+  postAbove: Float64Array;
+  preGwAbove: Float64Array;
+  preMaxActiveScore: number;
+  postMaxActiveScore: number;
+};
+
+function decodeScoreCdf(raw: TickScoreCdf | undefined): DecodedScoreCdf | null {
+  if (
+    !raw ||
+    !Array.isArray(raw.preCounts) ||
+    raw.preCounts.length === 0 ||
+    raw.postCounts.length !== raw.preCounts.length ||
+    raw.preGwCounts.length !== raw.preCounts.length
+  ) {
+    return null;
+  }
+
+  const len = raw.preCounts.length;
+  const preAbove = new Float64Array(len);
+  const postAbove = new Float64Array(len);
+  const preGwAbove = new Float64Array(len);
+
+  let runPre = 0;
+  let runPost = 0;
+  let runPreGw = 0;
+  let preMaxIdx = 0;
+  let postMaxIdx = 0;
+
+  for (let k = len - 1; k >= 0; k -= 1) {
+    const cPre = raw.preCounts[k] ?? 0;
+    const cPost = raw.postCounts[k] ?? 0;
+    const cPreGw = raw.preGwCounts[k] ?? 0;
+    if (cPre > 0 && preMaxIdx === 0) preMaxIdx = k;
+    if (cPost > 0 && postMaxIdx === 0) postMaxIdx = k;
+    preAbove[k] = runPre;
+    postAbove[k] = runPost;
+    preGwAbove[k] = runPreGw;
+    runPre += cPre;
+    runPost += cPost;
+    runPreGw += cPreGw;
+  }
+
+  if (runPre <= 0 || runPost <= 0) return null;
+
+  return {
+    minScore: raw.minScore,
+    maxScore: raw.minScore + len - 1,
+    preCounts: raw.preCounts,
+    postCounts: raw.postCounts,
+    preGwCounts: raw.preGwCounts,
+    preAbove,
+    postAbove,
+    preGwAbove,
+    preMaxActiveScore: raw.minScore + preMaxIdx,
+    postMaxActiveScore: raw.minScore + postMaxIdx,
+  };
+}
+
+function resolveUserTieFraction(
+  cdf: DecodedScoreCdf | null,
+  userPreGwRank: number | null,
+  userPreGwTotal: number
+): number {
+  if (
+    !cdf ||
+    userPreGwRank === null ||
+    userPreGwRank < 1 ||
+    userPreGwTotal <= 0
+  ) {
+    return 0.5;
+  }
+  const idx = userPreGwTotal - cdf.minScore;
+  if (idx < 0 || idx >= cdf.preGwCounts.length) return 0.5;
+  const tied = cdf.preGwCounts[idx] ?? 0;
+  if (tied < 20) return 0.5;
+  const above = cdf.preGwAbove[idx] ?? 0;
+  const uRaw = (userPreGwRank - 1 - above) / Math.max(1, tied - 1);
+  // Guard against late-GW joiners or mismatched pre-GW ranks falling outside the tier.
+  if (!Number.isFinite(uRaw) || uRaw < -0.5 || uRaw > 1.5) return 0.5;
+  const uClamped = Math.max(0.05, Math.min(0.95, uRaw));
+  // 25% Empirical Bayes shrinkage toward tier midpoint (0.5).
+  return 0.5 + 0.75 * (uClamped - 0.5);
+}
+
+function lookupCdfIntegerRank(
+  scoreInt: number,
+  cdf: DecodedScoreCdf,
+  mode: "preSubs" | "postSubs",
+  tieFraction: number,
+  totalManagers: number
+): number {
+  const counts = mode === "postSubs" ? cdf.postCounts : cdf.preCounts;
+  const aboveArr = mode === "postSubs" ? cdf.postAbove : cdf.preAbove;
+  const maxActive =
+    mode === "postSubs" ? cdf.postMaxActiveScore : cdf.preMaxActiveScore;
+
+  if (scoreInt > maxActive) {
+    const topIdx = maxActive - cdf.minScore;
+    const topTied = counts[topIdx] ?? 1;
+    const topRank = Math.max(
+      1,
+      1 + (aboveArr[topIdx] ?? 0) + tieFraction * Math.max(0, topTied - 1)
+    );
+    const excess = scoreInt - maxActive;
+    return Math.max(1, Math.min(topRank, topRank * Math.exp(-0.45 * excess)));
+  }
+
+  if (scoreInt < cdf.minScore) {
+    return totalManagers;
+  }
+
+  const idx = scoreInt - cdf.minScore;
+  const above = aboveArr[idx] ?? 0;
+  const tied = counts[idx] ?? 0;
+  return Math.max(
+    1,
+    Math.min(totalManagers, 1 + above + tieFraction * Math.max(0, tied - 1))
+  );
+}
+
+function lookupCdfExactRank(
+  score: number,
+  cdf: DecodedScoreCdf,
+  mode: "preSubs" | "postSubs",
+  tieFraction: number,
+  totalManagers: number
+): number {
+  const floorS = Math.floor(score);
+  const frac = score - floorS;
+  if (frac < 1e-6) {
+    return lookupCdfIntegerRank(floorS, cdf, mode, tieFraction, totalManagers);
+  }
+  const rLo = lookupCdfIntegerRank(
+    floorS,
+    cdf,
+    mode,
+    tieFraction,
+    totalManagers
+  );
+  const rHi = lookupCdfIntegerRank(
+    floorS + 1,
+    cdf,
+    mode,
+    tieFraction,
+    totalManagers
+  );
+  return rLo + frac * (rHi - rLo);
+}
+
+function findMinScoreForRank(
+  targetRank: number,
+  mode: "preSubs" | "postSubs",
+  cdf: DecodedScoreCdf,
+  rankAtScore: (score: number, m: "preSubs" | "postSubs") => number
+): number {
+  let lo = cdf.minScore - 20;
+  let hi = cdf.maxScore + 120;
+  if (rankAtScore(lo, mode) <= targetRank) return lo;
+  if (rankAtScore(hi, mode) > targetRank) return hi;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (rankAtScore(mid, mode) <= targetRank) {
+      hi = mid;
+    } else {
+      lo = mid + 1;
+    }
+  }
+  return lo;
+}
 
 type NormalizedEoEntry = {
   eoFraction: number;
@@ -724,6 +902,26 @@ export function computeDashboardFromTick(params: {
   );
 
   const anchors = buildMonotoneAnchors(rawAnchors);
+  const decodedCdf = decodeScoreCdf(tick.scoreCdf);
+  const userTieFraction = resolveUserTieFraction(
+    decodedCdf,
+    userPreGwRank,
+    userPreGwTotal
+  );
+
+  const rawRankAtScore = (
+    score: number,
+    mode: "preSubs" | "postSubs"
+  ): number =>
+    decodedCdf
+      ? lookupCdfExactRank(
+          score,
+          decodedCdf,
+          mode,
+          userTieFraction,
+          totalManagers
+        )
+      : interpolateExactRankFromAnchors(score, anchors, mode, totalManagers);
 
   let anyMatchInPlay = false;
   let anyFixtureStarted = false;
@@ -735,18 +933,11 @@ export function computeDashboardFromTick(params: {
     if (anyMatchInPlay && anyFixtureStarted) break;
   }
 
-  const rawInterpPreSubs = interpolateExactRankFromAnchors(
+  const rawInterpPreSubs = rawRankAtScore(
     userEval.preSubsLiveTotalPoints,
-    anchors,
-    "preSubs",
-    totalManagers
+    "preSubs"
   );
-  const rawInterpPostSubs = interpolateExactRankFromAnchors(
-    userEval.liveTotalPoints,
-    anchors,
-    "postSubs",
-    totalManagers
-  );
+  const rawInterpPostSubs = rawRankAtScore(userEval.liveTotalPoints, "postSubs");
 
   const overallLeagueMeta =
     staticBundle.leagues.find((l) => l.id === 314) ?? null;
@@ -816,12 +1007,7 @@ export function computeDashboardFromTick(params: {
     ) {
       return anchorOfficialRank!;
     }
-    const raw = interpolateExactRankFromAnchors(
-      score,
-      anchors,
-      mode,
-      totalManagers
-    );
+    const raw = rawRankAtScore(score, mode);
     return Math.max(1, Math.min(totalManagers, raw * rankCalibRatio));
   };
 
@@ -845,21 +1031,42 @@ export function computeDashboardFromTick(params: {
     );
 
   const refRankForSafety = userPreGwRank ?? postSubsRank;
-  const preSubsRequiredTotal = calibratedScoreAtRank(
-    refRankForSafety,
-    "preSubs"
-  );
-  const postSubsRequiredTotal = calibratedScoreAtRank(
-    refRankForSafety,
-    "postSubs"
-  );
 
-  // Safety Score = minimum integer GW points needed to avoid a Red Arrow
-  // (using ceiling with tiny tie tolerance so Red Arrow never says "Right on Safety").
-  const preSubsSafetyScore =
-    Math.ceil(preSubsRequiredTotal - userPreGwTotal - 0.02) || 0;
-  const safetyScore =
-    Math.ceil(postSubsRequiredTotal - userPreGwTotal - 0.02) || 0;
+  // Safety Score = minimum integer GW points needed to avoid a Red Arrow.
+  // When exact Empirical CDF is present, solve directly by binary search on
+  // `calibratedRank(total, mode) <= refRankForSafety` so Safety Score and the
+  // Green/Red Arrow badge can never contradict each other.
+  let preSubsSafetyScore: number;
+  let safetyScore: number;
+  if (decodedCdf) {
+    preSubsSafetyScore =
+      findMinScoreForRank(
+        refRankForSafety,
+        "preSubs",
+        decodedCdf,
+        calibratedRank
+      ) - userPreGwTotal;
+    safetyScore =
+      findMinScoreForRank(
+        refRankForSafety,
+        "postSubs",
+        decodedCdf,
+        calibratedRank
+      ) - userPreGwTotal;
+  } else {
+    const preSubsRequiredTotal = calibratedScoreAtRank(
+      refRankForSafety,
+      "preSubs"
+    );
+    const postSubsRequiredTotal = calibratedScoreAtRank(
+      refRankForSafety,
+      "postSubs"
+    );
+    preSubsSafetyScore =
+      Math.ceil(preSubsRequiredTotal - userPreGwTotal - 0.02) || 0;
+    safetyScore =
+      Math.ceil(postSubsRequiredTotal - userPreGwTotal - 0.02) || 0;
+  }
 
   const rankDelta =
     userPreGwRank !== null ? userPreGwRank - postSubsRank : null;
@@ -978,7 +1185,9 @@ export function computeDashboardFromTick(params: {
   const milestones: RankMilestoneItem[] = MILESTONE_SPECS.filter(
     (m) => m.targetRank < totalManagers
   ).map((m) => {
-    const req = Math.ceil(calibratedScoreAtRank(m.targetRank, "postSubs"));
+    const req = decodedCdf
+      ? findMinScoreForRank(m.targetRank, "postSubs", decodedCdf, calibratedRank)
+      : Math.ceil(calibratedScoreAtRank(m.targetRank, "postSubs"));
     return {
       key: m.key,
       targetRank: m.targetRank,

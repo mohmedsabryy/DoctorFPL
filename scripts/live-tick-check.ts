@@ -458,14 +458,135 @@ async function main(): Promise<void> {
   });
 
   const tickBytes = Buffer.byteLength(JSON.stringify(bench.tick), "utf8");
+  const cdfPreSum = (bench.tick.scoreCdf?.preCounts ?? []).reduce(
+    (acc, n) => acc + n,
+    0
+  );
   check(
-    "250,000-squad O(N) Histogram + O(1) Bitmask Auto-Sub evaluation runs < 500ms",
+    "250,000-squad O(N) Histogram + Exact Empirical CDF + O(1) Bitmask Auto-Sub evaluation runs < 500ms",
     bench.evalDurationMs < 500 &&
       bench.tick.rankAnchors.length >= 20 &&
       bench.tick.gwRankCurve.length >= 50 &&
       bench.tick.nearBands.length >= 10 &&
-      bench.tick.top10kExact === true,
-    `eval=${bench.evalDurationMs.toFixed(1)}ms, rawTick=${(tickBytes / 1024).toFixed(1)} KB, anchors=${bench.tick.rankAnchors.length}, nearBands=${bench.tick.nearBands.length}`
+      bench.tick.top10kExact === true &&
+      Boolean(bench.tick.scoreCdf) &&
+      Math.abs(cdfPreSum - 11_350_000) <= 50,
+    `eval=${bench.evalDurationMs.toFixed(1)}ms, rawTick=${(tickBytes / 1024).toFixed(1)} KB, anchors=${bench.tick.rankAnchors.length}, cdfSum=${cdfPreSum.toLocaleString()}`
+  );
+
+  // -------------------------------------------------------------------------
+  // 2b. Exact Empirical CDF + Pre-GW Tiebreaker Calibration & Top-1 Milestone
+  // -------------------------------------------------------------------------
+  const cdfMin = 770;
+  const cdfMax = 800;
+  const cdfLen = cdfMax - cdfMin + 1;
+  const preCounts = new Array<number>(cdfLen).fill(0);
+  const postCounts = new Array<number>(cdfLen).fill(0);
+  const preGwCounts = new Array<number>(cdfLen).fill(0);
+  // 1 manager at #1 (score 800), 2,959,999 above 786 (at 790), 40,000 tied at 786,
+  // 40,000 tied at 785, and the rest below.
+  preCounts[800 - cdfMin] = 1;
+  preCounts[790 - cdfMin] = 2_959_999;
+  preCounts[786 - cdfMin] = 40_000;
+  preCounts[785 - cdfMin] = 40_000;
+  preCounts[784 - cdfMin] = 40_000;
+  preCounts[770 - cdfMin] = 8_270_000;
+  for (let k = 0; k < cdfLen; k += 1) postCounts[k] = preCounts[k]!;
+  // Pre-GW distribution: 3,010,000 above 775 (at 780), 40,000 tied at 775, rest at 770
+  preGwCounts[780 - cdfMin] = 3_010_000;
+  preGwCounts[775 - cdfMin] = 40_000;
+  preGwCounts[770 - cdfMin] = 8_300_000;
+
+  const syntheticCdfTick = {
+    ...bench.tick,
+    scoreCdf: {
+      minScore: cdfMin,
+      preCounts,
+      postCounts,
+      preGwCounts,
+    },
+  };
+  const makeCdfStatic = (preGwRank: number) => ({
+    v: 1 as const,
+    gameweekId: 15,
+    fetchedAt: new Date().toISOString(),
+    manager: {
+      id: 999999,
+      managerName: "CDF Tester",
+      teamName: "CDF FC",
+      countryName: null,
+      countryIso: null,
+      favouriteTeamId: null,
+      teamValueTenths: 1000,
+      bankTenths: 0,
+    },
+    picks: {
+      activeChip: null,
+      automaticSubs: [],
+      entryHistory: {
+        event: 15,
+        points: 0,
+        totalPoints: 775,
+        rank: null,
+        overallRank: preGwRank,
+        bank: 0,
+        value: 1000,
+        eventTransfers: 0,
+        eventTransfersCost: 0,
+        pointsOnBench: 0,
+      },
+      picks: Array.from({ length: 15 }, (_, idx) => ({
+        element: idx + 1,
+        position: idx + 1,
+        multiplier: idx === 10 ? 2 : idx < 11 ? 1 : 0,
+        isCaptain: idx === 10,
+        isViceCaptain: idx === 9,
+      })),
+    },
+    transfers: [],
+    history: null,
+    leagues: [],
+    preGwTotalPoints: 775,
+    preGwRank,
+    hitCost: 0,
+    exactPreGwPageRow: null,
+  });
+
+  // In mockBundle, players 1..15 with teamId<=2 score 7 pts (+provisional bonus), so let's
+  // build a clean 11-pt bundle (single starter scoring 11) for exact total = 786.
+  const elevenPtTick = {
+    ...syntheticCdfTick,
+    fixtures: mockBundle.fixtures,
+    liveElements: [[1, 90, 11, 10, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] as typeof bench.tick.liveElements,
+  };
+  const lowTransferDash = computeDashboardFromTick({
+    staticBundle: makeCdfStatic(3_012_000),
+    tick: elevenPtTick,
+    gameweeks: [{ id: 15, name: "Gameweek 15", deadlineTime: "2026-12-12T13:30:00Z", isCurrent: true, isNext: false, finished: false, dataChecked: false, averageScore: 10 }],
+    lean: true,
+  });
+  const highTransferDash = computeDashboardFromTick({
+    staticBundle: makeCdfStatic(3_048_000),
+    tick: elevenPtTick,
+    gameweeks: [{ id: 15, name: "Gameweek 15", deadlineTime: "2026-12-12T13:30:00Z", isCurrent: true, isNext: false, finished: false, dataChecked: false, averageScore: 10 }],
+    lean: true,
+  });
+  const top1Milestone = lowTransferDash.rank.milestones.find((m) => m.key === "top1");
+
+  check(
+    "Exact Empirical CDF + Shrunk Pre-GW Tiebreaker orders tied managers inside [2,960,001..3,000,000] & Top-1 requires exact 800",
+    lowTransferDash.squad.liveTotalPoints === 786 &&
+      lowTransferDash.rank.preSubsRank >= 2_960_001 &&
+      lowTransferDash.rank.preSubsRank <= 2_978_000 &&
+      highTransferDash.rank.preSubsRank >= 2_982_000 &&
+      highTransferDash.rank.preSubsRank <= 3_000_000 &&
+      lowTransferDash.rank.preSubsRank < highTransferDash.rank.preSubsRank &&
+      top1Milestone?.requiredScore === 800 &&
+      lowTransferDash.rank.safetyScore === 10 &&
+      highTransferDash.rank.safetyScore === 10 &&
+      (lowTransferDash.squad.netGwPoints >= lowTransferDash.rank.safetyScore) ===
+        ((lowTransferDash.rank.rankDelta ?? 0) >= 0),
+    `lowTransferRank=${lowTransferDash.rank.preSubsRank.toLocaleString()}, highTransferRank=${highTransferDash.rank.preSubsRank.toLocaleString()}, top1Req=${top1Milestone?.requiredScore}, safety=${lowTransferDash.rank.safetyScore}`
   );
 
   // -------------------------------------------------------------------------

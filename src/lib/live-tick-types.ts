@@ -101,6 +101,23 @@ export type TickNearBand = {
  */
 export type TickStratumShiftTuple = [number, number, number, number];
 
+/**
+ * Exact Horvitz-Thompson weighted total-score histogram emitted by the
+ * standalone engine (`N >= 5,000` squads) so clients reconstruct the exact
+ * Empirical CDF in O(scores) without Jensen's-inequality mean-shift bias.
+ * Counts are error-diffused integers (`<= 0.5` cumulative drift across all scores).
+ */
+export type TickScoreCdf = {
+  /** Minimum integer total score represented by index `0`. */
+  minScore: number;
+  /** Weighted manager count at each integer pre-subs live total (`minScore + k`). */
+  preCounts: number[];
+  /** Weighted manager count at each integer post-subs live total (`minScore + k`). */
+  postCounts: number[];
+  /** Weighted manager count at each integer pre-GW total (`minScore + k`, before GW hits) for tiebreaker percentile calibration. */
+  preGwCounts: number[];
+};
+
 export type LiveTickSnapshotV1 = {
   v: typeof LIVE_TICK_SCHEMA_VERSION;
   gw: number;
@@ -123,6 +140,8 @@ export type LiveTickSnapshotV1 = {
   chipUsageTop10k: TierChipUsage;
   /** Monotone League-314 anchors: `[rank, preSubsScore, postSubsScore]` sorted ascending by rank. */
   rankAnchors: Array<[number, number, number]>;
+  /** Exact Empirical CDF total-score histograms (present on engine ticks with N >= 5,000). */
+  scoreCdf?: TickScoreCdf;
   /** Stratum shift tuples for exact pre-GW page safety anchoring. */
   stratumShifts: TickStratumShiftTuple[];
   /**

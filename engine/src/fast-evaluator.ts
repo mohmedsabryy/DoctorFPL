@@ -9,6 +9,7 @@ import {
   type LiveTickSnapshotV1,
   type TickEoTriple,
   type TickNearBand,
+  type TickScoreCdf,
   type TickStratumShiftTuple,
 } from "../../src/lib/live-tick-types";
 import type { LiveGwBundle } from "../../src/server/services/live-matchday";
@@ -28,6 +29,90 @@ import type { SoaCohort } from "./binary-cohort";
 const MAX_PLAYER_ID = 2048;
 const GW_HIST_OFFSET = 30;
 const GW_HIST_SIZE = 240; // covers net GW scores -30..+209
+const TOTAL_HIST_OFFSET = 50;
+const TOTAL_HIST_SIZE = 4096; // covers total scores -50..+4045 (GW1..GW38)
+const MIN_COHORT_FOR_EXACT_CDF = 5_000;
+
+function encodeErrorDiffusedCounts(
+  hist: Float64Array,
+  minIdx: number,
+  maxIdx: number
+): number[] {
+  const len = maxIdx - minIdx + 1;
+  const out = new Array<number>(len);
+  let runningExact = 0;
+  let runningRounded = 0;
+  // Diffuse rounding error from highest score downward so top-rank suffix sums
+  // (`above(S)`) never accumulate drift (<= 0.5 manager error at every score).
+  for (let k = len - 1; k >= 0; k -= 1) {
+    runningExact += hist[minIdx + k]!;
+    const nextRounded = Math.round(runningExact);
+    out[k] = Math.max(0, nextRounded - runningRounded);
+    runningRounded = nextRounded;
+  }
+  return out;
+}
+
+function buildTotalSuffixAbove(
+  hist: Float64Array,
+  minIdx: number,
+  maxIdx: number
+): Float64Array {
+  const suffix = new Float64Array(maxIdx - minIdx + 1);
+  let run = 0;
+  for (let idx = maxIdx; idx >= minIdx; idx -= 1) {
+    suffix[idx - minIdx] = run;
+    run += hist[idx]!;
+  }
+  return suffix;
+}
+
+/**
+ * Inverts a Horvitz-Thompson total-score histogram at `targetRank` into a
+ * continuous quantile score where the midpoint of score `S` maps to `S.0`.
+ */
+function quantileScoreAtRank(
+  hist: Float64Array,
+  suffixAbove: Float64Array,
+  minIdx: number,
+  maxIdx: number,
+  targetRank: number
+): number {
+  const len = maxIdx - minIdx + 1;
+  if (len <= 0) return 0;
+  const totalWeight = suffixAbove[0]! + hist[minIdx]!;
+  if (totalWeight <= 0) return 0;
+  const clampedRank = Math.max(0.5, Math.min(totalWeight, targetRank));
+
+  // suffixAbove[k] decreases monotonically as k increases (higher score -> fewer above).
+  // Find largest k such that suffixAbove[k] < clampedRank.
+  let lo = 0;
+  let hi = len - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >>> 1;
+    if (suffixAbove[mid]! < clampedRank) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+
+  // If this bucket has zero mass (sparse gap or tail beyond this series' max),
+  // step down to the nearest non-empty bucket that spans clampedRank.
+  let k = lo;
+  while (k > 0 && hist[minIdx + k]! <= 0) {
+    k -= 1;
+  }
+  const bucketWeight = hist[minIdx + k]!;
+  const score = minIdx + k - TOTAL_HIST_OFFSET;
+  if (bucketWeight <= 0) return score;
+
+  const frac = Math.max(
+    0,
+    Math.min(1, (clampedRank - 0.5 - suffixAbove[k]!) / bucketWeight)
+  );
+  return score + 0.5 - frac;
+}
 
 const CANONICAL_NEAR_BANDS: readonly number[] = [
   25_000,
@@ -158,8 +243,11 @@ export function evaluateSoaCohortToTick(params: {
   const stratumPreShiftSum = new Float64Array(numStrata);
   const stratumPostShiftSum = new Float64Array(numStrata);
 
-  // O(N) GW net points weighted histogram (zero sorting!)
+  // O(N) GW net points & Total Live Score weighted histograms (zero sorting!)
   const gwNetHist = new Float64Array(GW_HIST_SIZE);
+  const totalPreHist = new Float64Array(TOTAL_HIST_SIZE);
+  const totalPostHist = new Float64Array(TOTAL_HIST_SIZE);
+  const totalPreGwHist = new Float64Array(TOTAL_HIST_SIZE);
 
   // Top 10k & Elite accumulators
   const top10kMultSum = new Float64Array(MAX_PLAYER_ID);
@@ -325,9 +413,26 @@ export function evaluateSoaCohortToTick(params: {
         ? pPts[elements[baseOffset + activeCapSlot]!]! * capMult
         : 0;
 
-    // Bin into exact GW net points weighted histogram (`O(1)`)
+    // Bin into exact GW net points & total-score weighted histograms (`O(1)`)
     const histIdx = Math.max(0, Math.min(GW_HIST_SIZE - 1, postNetGw + GW_HIST_OFFSET));
     gwNetHist[histIdx]! += htW;
+
+    const preGwTotal = baseTotal + hitCost[i]!;
+    const preTotalIdx = Math.max(
+      0,
+      Math.min(TOTAL_HIST_SIZE - 1, preLiveTotal + TOTAL_HIST_OFFSET)
+    );
+    const postTotalIdx = Math.max(
+      0,
+      Math.min(TOTAL_HIST_SIZE - 1, postLiveTotal + TOTAL_HIST_OFFSET)
+    );
+    const preGwTotalIdx = Math.max(
+      0,
+      Math.min(TOTAL_HIST_SIZE - 1, preGwTotal + TOTAL_HIST_OFFSET)
+    );
+    totalPreHist[preTotalIdx]! += htW;
+    totalPostHist[postTotalIdx]! += htW;
+    totalPreGwHist[preGwTotalIdx]! += htW;
 
     overallW += htW;
     overallNetSum += postNetGw * htW;
@@ -417,14 +522,71 @@ export function evaluateSoaCohortToTick(params: {
     return wSum > 0 ? { pre: preW / wSum, post: postW / wSum } : { pre: 0, post: 0 };
   };
 
-  const baseRawAnchors = stratumShiftsRaw.map((row) => {
-    const sm = smoothShift(row.logRank);
-    return {
-      rank: row.st.topRank,
-      pre: row.st.officialTableScore + sm.pre,
-      post: row.st.officialTableScore + sm.post,
-    };
-  });
+  // 3. Build Exact Empirical CDF (`scoreCdf`) + monotone rank anchors
+  let scoreCdf: TickScoreCdf | undefined;
+  let baseRawAnchors: Array<{ rank: number; pre: number; post: number }>;
+
+  if (N >= MIN_COHORT_FOR_EXACT_CDF) {
+    let minIdx = TOTAL_HIST_SIZE - 1;
+    let maxIdx = 0;
+    for (let idx = 0; idx < TOTAL_HIST_SIZE; idx += 1) {
+      if (
+        totalPreHist[idx]! > 0.001 ||
+        totalPostHist[idx]! > 0.001 ||
+        totalPreGwHist[idx]! > 0.001
+      ) {
+        if (idx < minIdx) minIdx = idx;
+        if (idx > maxIdx) maxIdx = idx;
+      }
+    }
+
+    if (maxIdx >= minIdx) {
+      scoreCdf = {
+        minScore: minIdx - TOTAL_HIST_OFFSET,
+        preCounts: encodeErrorDiffusedCounts(totalPreHist, minIdx, maxIdx),
+        postCounts: encodeErrorDiffusedCounts(totalPostHist, minIdx, maxIdx),
+        preGwCounts: encodeErrorDiffusedCounts(totalPreGwHist, minIdx, maxIdx),
+      };
+
+      const preSuffix = buildTotalSuffixAbove(totalPreHist, minIdx, maxIdx);
+      const postSuffix = buildTotalSuffixAbove(totalPostHist, minIdx, maxIdx);
+      baseRawAnchors = stratumShiftsRaw.map((row) => ({
+        rank: row.st.topRank,
+        pre: quantileScoreAtRank(
+          totalPreHist,
+          preSuffix,
+          minIdx,
+          maxIdx,
+          row.st.topRank
+        ),
+        post: quantileScoreAtRank(
+          totalPostHist,
+          postSuffix,
+          minIdx,
+          maxIdx,
+          row.st.topRank
+        ),
+      }));
+    } else {
+      baseRawAnchors = stratumShiftsRaw.map((row) => {
+        const sm = smoothShift(row.logRank);
+        return {
+          rank: row.st.topRank,
+          pre: row.st.officialTableScore + sm.pre,
+          post: row.st.officialTableScore + sm.post,
+        };
+      });
+    }
+  } else {
+    baseRawAnchors = stratumShiftsRaw.map((row) => {
+      const sm = smoothShift(row.logRank);
+      return {
+        rank: row.st.topRank,
+        pre: row.st.officialTableScore + sm.pre,
+        post: row.st.officialTableScore + sm.post,
+      };
+    });
+  }
   const rankAnchors = buildMonotoneAnchors(baseRawAnchors);
 
   const stratumShifts: TickStratumShiftTuple[] = stratumShiftsRaw.map((row) => [
@@ -536,6 +698,7 @@ export function evaluateSoaCohortToTick(params: {
           }
         : { wildcardPct: 0, freehitPct: 0, bboostPct: 0, tripleCapPct: 0 },
     rankAnchors,
+    ...(scoreCdf ? { scoreCdf } : {}),
     stratumShifts,
     gwRankCurve,
     teams,
