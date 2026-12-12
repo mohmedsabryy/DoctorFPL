@@ -439,11 +439,13 @@ function SleekFooterPill({
   footerUrl,
   overflowLabel,
   compact,
+  height,
 }: {
   palette: BroadcastPalette;
   footerUrl: string;
   overflowLabel: string | null;
   compact: boolean;
+  height?: number;
 }) {
   return (
     <div
@@ -452,11 +454,13 @@ function SleekFooterPill({
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        gap: 14,
-        paddingTop: compact ? 6 : 10,
-        paddingBottom: compact ? 18 : 26,
-        paddingLeft: 36,
-        paddingRight: 36,
+        gap: compact ? 10 : 14,
+        height,
+        flexShrink: 0,
+        paddingTop: compact ? 4 : 8,
+        paddingBottom: compact ? 14 : 22,
+        paddingLeft: 32,
+        paddingRight: 32,
       }}
     >
       <div
@@ -470,23 +474,24 @@ function SleekFooterPill({
           borderStyle: "solid",
           borderColor: palette.slate200,
           borderRadius: 999,
-          paddingTop: compact ? 8 : 10,
-          paddingBottom: compact ? 8 : 10,
-          paddingLeft: compact ? 20 : 26,
-          paddingRight: compact ? 20 : 26,
+          paddingTop: compact ? 7 : 9,
+          paddingBottom: compact ? 7 : 9,
+          paddingLeft: compact ? 18 : 24,
+          paddingRight: compact ? 18 : 24,
+          whiteSpace: "nowrap",
         }}
       >
         <svg
           viewBox="16 4 224 248"
-          width={compact ? 20 : 22}
-          height={compact ? 22 : 24}
+          width={compact ? 19 : 22}
+          height={compact ? 21 : 24}
         >
           <path fill={palette.pitch} fillRule="evenodd" d={LION_CROWN_D} />
           <path fill={palette.navy} d={LION_HEX_BODY_D} />
         </svg>
         <span
           style={{
-            fontSize: compact ? 18 : 20,
+            fontSize: compact ? 17 : 20,
             fontWeight: 700,
             color: palette.navy,
           }}
@@ -502,13 +507,14 @@ function SleekFooterPill({
             alignItems: "center",
             backgroundColor: palette.navy,
             borderRadius: 999,
-            paddingTop: compact ? 8 : 10,
-            paddingBottom: compact ? 8 : 10,
-            paddingLeft: 20,
-            paddingRight: 20,
-            fontSize: compact ? 17 : 18,
+            paddingTop: compact ? 7 : 9,
+            paddingBottom: compact ? 7 : 9,
+            paddingLeft: compact ? 16 : 20,
+            paddingRight: compact ? 16 : 20,
+            fontSize: compact ? 16 : 18,
             fontWeight: 700,
             color: palette.white,
+            whiteSpace: "nowrap",
           }}
         >
           {overflowLabel}
@@ -518,21 +524,596 @@ function SleekFooterPill({
   );
 }
 
+export type OfficialPosterTierKey =
+  | "hero"
+  | "standard"
+  | "compact"
+  | "dense"
+  | "ultra";
+
+export type OfficialTierSpec = {
+  key: OfficialPosterTierKey;
+  maxCols: number;
+  headerHeight: number;
+  headerPadTop: number;
+  headerPadBottom: number;
+  headerCompactBrand: boolean;
+  headerTitleMarginTop: number;
+  headerTitleSize: number;
+  headerTitleGap: number;
+  headerPillHeight: number;
+  headerPillFontSize: number;
+  bodyPadTop: number;
+  bodyPadBottom: number;
+  bodyPadX: number;
+  sectionHeaderHeight: number;
+  sectionTitleSize: number;
+  sectionCountSize: number;
+  sectionInnerGap: number;
+  rowGap: number;
+  colGap: number;
+  dividerMarginY: number;
+  footerHeight: number;
+  footerCompact: boolean;
+  cardRadius: number;
+  cardPadTop: number;
+  cardPadBottom: number;
+  cardPadX: number;
+  stageHeight: number;
+  stageRadius: number;
+  stageHeadroom: number;
+  crestSize: number;
+  crestInset: number;
+  deltaFontSize: number;
+  deltaPadY: number;
+  deltaPadX: number;
+  nameMarginTop: number;
+  nameBlockHeight: number;
+  nameBaseFontSize: number;
+  nameMinFontSize: number;
+  metaFontSize: number;
+  capsuleMarginTop: number;
+  capsuleHeight: number;
+  capsuleRadius: number;
+  capsuleFontSize: number;
+};
+
+const OFFICIAL_POSTER_WIDTH = 1080;
+const OFFICIAL_POSTER_MIN_HEIGHT = 680;
+const OFFICIAL_MAX_TOTAL_ROWS = 5;
+const OFFICIAL_EMPTY_CARD_HEIGHT = 156;
+
+const OFFICIAL_TIER_SPECS: Record<OfficialPosterTierKey, OfficialTierSpec> = {
+  hero: {
+    key: "hero",
+    maxCols: 4,
+    headerHeight: 236,
+    headerPadTop: 26,
+    headerPadBottom: 20,
+    headerCompactBrand: false,
+    headerTitleMarginTop: 14,
+    headerTitleSize: 48,
+    headerTitleGap: 12,
+    headerPillHeight: 38,
+    headerPillFontSize: 21,
+    bodyPadTop: 26,
+    bodyPadBottom: 18,
+    bodyPadX: 40,
+    sectionHeaderHeight: 38,
+    sectionTitleSize: 24,
+    sectionCountSize: 18,
+    sectionInnerGap: 16,
+    rowGap: 16,
+    colGap: 16,
+    dividerMarginY: 20,
+    footerHeight: 78,
+    footerCompact: false,
+    cardRadius: 22,
+    cardPadTop: 8,
+    cardPadBottom: 14,
+    cardPadX: 8,
+    stageHeight: 204,
+    stageRadius: 16,
+    stageHeadroom: 10,
+    crestSize: 34,
+    crestInset: 10,
+    deltaFontSize: 13,
+    deltaPadY: 3,
+    deltaPadX: 10,
+    nameMarginTop: 11,
+    nameBlockHeight: 48,
+    nameBaseFontSize: 23,
+    nameMinFontSize: 16,
+    metaFontSize: 14,
+    capsuleMarginTop: 11,
+    capsuleHeight: 48,
+    capsuleRadius: 13,
+    capsuleFontSize: 19,
+  },
+  standard: {
+    key: "standard",
+    maxCols: 4,
+    headerHeight: 228,
+    headerPadTop: 24,
+    headerPadBottom: 18,
+    headerCompactBrand: false,
+    headerTitleMarginTop: 12,
+    headerTitleSize: 46,
+    headerTitleGap: 12,
+    headerPillHeight: 36,
+    headerPillFontSize: 20,
+    bodyPadTop: 22,
+    bodyPadBottom: 16,
+    bodyPadX: 38,
+    sectionHeaderHeight: 34,
+    sectionTitleSize: 23,
+    sectionCountSize: 17,
+    sectionInnerGap: 14,
+    rowGap: 14,
+    colGap: 14,
+    dividerMarginY: 16,
+    footerHeight: 74,
+    footerCompact: false,
+    cardRadius: 20,
+    cardPadTop: 8,
+    cardPadBottom: 12,
+    cardPadX: 8,
+    stageHeight: 174,
+    stageRadius: 14,
+    stageHeadroom: 9,
+    crestSize: 32,
+    crestInset: 9,
+    deltaFontSize: 13,
+    deltaPadY: 3,
+    deltaPadX: 9,
+    nameMarginTop: 9,
+    nameBlockHeight: 46,
+    nameBaseFontSize: 21,
+    nameMinFontSize: 15,
+    metaFontSize: 14,
+    capsuleMarginTop: 9,
+    capsuleHeight: 44,
+    capsuleRadius: 12,
+    capsuleFontSize: 18,
+  },
+  compact: {
+    key: "compact",
+    maxCols: 4,
+    headerHeight: 214,
+    headerPadTop: 22,
+    headerPadBottom: 16,
+    headerCompactBrand: false,
+    headerTitleMarginTop: 10,
+    headerTitleSize: 44,
+    headerTitleGap: 10,
+    headerPillHeight: 34,
+    headerPillFontSize: 19,
+    bodyPadTop: 18,
+    bodyPadBottom: 14,
+    bodyPadX: 36,
+    sectionHeaderHeight: 32,
+    sectionTitleSize: 21,
+    sectionCountSize: 16,
+    sectionInnerGap: 12,
+    rowGap: 12,
+    colGap: 14,
+    dividerMarginY: 14,
+    footerHeight: 70,
+    footerCompact: true,
+    cardRadius: 18,
+    cardPadTop: 7,
+    cardPadBottom: 10,
+    cardPadX: 7,
+    stageHeight: 148,
+    stageRadius: 13,
+    stageHeadroom: 8,
+    crestSize: 30,
+    crestInset: 8,
+    deltaFontSize: 12,
+    deltaPadY: 2,
+    deltaPadX: 8,
+    nameMarginTop: 8,
+    nameBlockHeight: 44,
+    nameBaseFontSize: 19,
+    nameMinFontSize: 14,
+    metaFontSize: 13,
+    capsuleMarginTop: 8,
+    capsuleHeight: 40,
+    capsuleRadius: 11,
+    capsuleFontSize: 17,
+  },
+  dense: {
+    key: "dense",
+    maxCols: 5,
+    headerHeight: 198,
+    headerPadTop: 20,
+    headerPadBottom: 14,
+    headerCompactBrand: true,
+    headerTitleMarginTop: 8,
+    headerTitleSize: 42,
+    headerTitleGap: 10,
+    headerPillHeight: 34,
+    headerPillFontSize: 18,
+    bodyPadTop: 16,
+    bodyPadBottom: 12,
+    bodyPadX: 36,
+    sectionHeaderHeight: 28,
+    sectionTitleSize: 20,
+    sectionCountSize: 15,
+    sectionInnerGap: 10,
+    rowGap: 11,
+    colGap: 12,
+    dividerMarginY: 12,
+    footerHeight: 66,
+    footerCompact: true,
+    cardRadius: 16,
+    cardPadTop: 6,
+    cardPadBottom: 9,
+    cardPadX: 6,
+    stageHeight: 128,
+    stageRadius: 11,
+    stageHeadroom: 6,
+    crestSize: 26,
+    crestInset: 7,
+    deltaFontSize: 11,
+    deltaPadY: 2,
+    deltaPadX: 7,
+    nameMarginTop: 7,
+    nameBlockHeight: 40,
+    nameBaseFontSize: 17,
+    nameMinFontSize: 12,
+    metaFontSize: 12,
+    capsuleMarginTop: 7,
+    capsuleHeight: 36,
+    capsuleRadius: 10,
+    capsuleFontSize: 15,
+  },
+  ultra: {
+    key: "ultra",
+    maxCols: 5,
+    headerHeight: 192,
+    headerPadTop: 18,
+    headerPadBottom: 14,
+    headerCompactBrand: true,
+    headerTitleMarginTop: 8,
+    headerTitleSize: 40,
+    headerTitleGap: 8,
+    headerPillHeight: 32,
+    headerPillFontSize: 17,
+    bodyPadTop: 14,
+    bodyPadBottom: 10,
+    bodyPadX: 36,
+    sectionHeaderHeight: 26,
+    sectionTitleSize: 19,
+    sectionCountSize: 14,
+    sectionInnerGap: 8,
+    rowGap: 9,
+    colGap: 12,
+    dividerMarginY: 10,
+    footerHeight: 62,
+    footerCompact: true,
+    cardRadius: 15,
+    cardPadTop: 5,
+    cardPadBottom: 8,
+    cardPadX: 6,
+    stageHeight: 108,
+    stageRadius: 10,
+    stageHeadroom: 5,
+    crestSize: 24,
+    crestInset: 6,
+    deltaFontSize: 11,
+    deltaPadY: 2,
+    deltaPadX: 6,
+    nameMarginTop: 6,
+    nameBlockHeight: 36,
+    nameBaseFontSize: 16,
+    nameMinFontSize: 12,
+    metaFontSize: 11,
+    capsuleMarginTop: 6,
+    capsuleHeight: 32,
+    capsuleRadius: 9,
+    capsuleFontSize: 14,
+  },
+};
+
+export function computeExactOfficialCardHeight(spec: OfficialTierSpec): number {
+  return (
+    4 +
+    spec.cardPadTop +
+    spec.cardPadBottom +
+    spec.stageHeight +
+    spec.nameMarginTop +
+    spec.nameBlockHeight +
+    spec.capsuleMarginTop +
+    spec.capsuleHeight
+  );
+}
+
 /**
- * Splits a list of players into balanced rows (max 4 per row; avoids single-card
- * orphan rows on 5 or 6 players by using 3+2 or 3+3).
+ * Splits a list of players into evenly balanced rows up to `maxCols` per row
+ * so single-card orphan rows (like 4+4+1) never appear.
  */
-function chunkBalancedRows<T>(items: ReadonlyArray<T>): T[][] {
+export function chunkBalancedRows<T>(
+  items: ReadonlyArray<T>,
+  maxCols: number
+): T[][] {
   const n = items.length;
   if (n === 0) return [];
-  if (n <= 4) return [items.slice()];
-  if (n === 5) return [items.slice(0, 3), items.slice(3, 5)];
-  if (n === 6) return [items.slice(0, 3), items.slice(3, 6)];
+  const safeMaxCols = Math.max(1, maxCols);
+  const rowCount = Math.ceil(n / safeMaxCols);
+  const base = Math.floor(n / rowCount);
+  const extra = n % rowCount;
   const rows: T[][] = [];
-  for (let i = 0; i < n; i += 4) {
-    rows.push(items.slice(i, i + 4));
+  let cursor = 0;
+  for (let r = 0; r < rowCount; r += 1) {
+    const size = base + (r < extra ? 1 : 0);
+    rows.push(items.slice(cursor, cursor + size));
+    cursor += size;
   }
   return rows;
+}
+
+function allocatePlayersWithinRowBudget<T>(
+  risers: ReadonlyArray<T>,
+  fallers: ReadonlyArray<T>,
+  maxCols: number,
+  maxTotalRows: number
+): {
+  shownRisers: T[];
+  shownFallers: T[];
+  overflowCount: number;
+} {
+  const rNeeded = risers.length > 0 ? Math.ceil(risers.length / maxCols) : 0;
+  const fNeeded = fallers.length > 0 ? Math.ceil(fallers.length / maxCols) : 0;
+
+  if (rNeeded + fNeeded <= maxTotalRows) {
+    return {
+      shownRisers: risers.slice(),
+      shownFallers: fallers.slice(),
+      overflowCount: 0,
+    };
+  }
+
+  let rRows = 0;
+  let fRows = 0;
+  if (risers.length === 0) {
+    fRows = maxTotalRows;
+  } else if (fallers.length === 0) {
+    rRows = maxTotalRows;
+  } else {
+    rRows = 1;
+    fRows = 1;
+    let remaining = Math.max(0, maxTotalRows - 2);
+    while (remaining > 0) {
+      const rUnshown = Math.max(0, risers.length - rRows * maxCols);
+      const fUnshown = Math.max(0, fallers.length - fRows * maxCols);
+      if (rUnshown === 0 && fUnshown === 0) break;
+      if (rUnshown >= fUnshown) rRows += 1;
+      else fRows += 1;
+      remaining -= 1;
+    }
+  }
+
+  const shownRisers = risers.slice(0, rRows * maxCols);
+  const shownFallers = fallers.slice(0, fRows * maxCols);
+  const overflowCount =
+    Math.max(0, risers.length - shownRisers.length) +
+    Math.max(0, fallers.length - shownFallers.length);
+
+  return { shownRisers, shownFallers, overflowCount };
+}
+
+function computeOfficialCardWidthForSection(
+  maxRowLen: number,
+  spec: OfficialTierSpec
+): number {
+  const safeCols = Math.max(1, maxRowLen);
+  const innerWidth = OFFICIAL_POSTER_WIDTH - spec.bodyPadX * 2;
+  const maxAllowed = Math.floor(
+    (innerWidth - (safeCols - 1) * spec.colGap) / safeCols
+  );
+
+  let preferred: number;
+  if (spec.key === "hero") {
+    preferred =
+      safeCols >= 4 ? 238 : safeCols === 3 ? 268 : safeCols === 2 ? 288 : 310;
+  } else if (spec.key === "standard") {
+    preferred =
+      safeCols >= 4 ? 240 : safeCols === 3 ? 262 : safeCols === 2 ? 280 : 296;
+  } else if (spec.key === "compact") {
+    preferred =
+      safeCols >= 4 ? 240 : safeCols === 3 ? 256 : safeCols === 2 ? 270 : 284;
+  } else if (spec.key === "dense") {
+    preferred =
+      safeCols >= 5
+        ? 192
+        : safeCols === 4
+          ? 212
+          : safeCols === 3
+            ? 224
+            : safeCols === 2
+              ? 236
+              : 248;
+  } else {
+    preferred =
+      safeCols >= 5
+        ? 192
+        : safeCols === 4
+          ? 206
+          : safeCols === 3
+            ? 216
+            : safeCols === 2
+              ? 226
+              : 236;
+  }
+
+  return Math.min(preferred, maxAllowed);
+}
+
+export type OfficialPosterLayoutPlan<T> = {
+  tier: OfficialTierSpec;
+  useSideBySideSplit: boolean;
+  shownRisers: T[];
+  shownFallers: T[];
+  overflowCount: number;
+  riserRows: T[][];
+  fallerRows: T[][];
+  totalGridRows: number;
+  cardHeight: number;
+  riserCardWidth: number;
+  fallerCardWidth: number;
+  splitCardWidth: number;
+  bodyContentHeight: number;
+  requiredPosterHeight: number;
+  width: number;
+  height: number;
+};
+
+/**
+ * Computes an exact, collision-proof layout for the Official Price Changes
+ * portrait poster. Selects the largest card tier that cleanly fits all players
+ * (up to 5 rows / 25 players) and guarantees `height >= requiredPosterHeight`
+ * so cards never overlap the hero headline or footer pill.
+ */
+export function planOfficialPosterLayout<T>(
+  risers: ReadonlyArray<T>,
+  fallers: ReadonlyArray<T>
+): OfficialPosterLayoutPlan<T> {
+  const useSideBySideSplit =
+    risers.length > 0 &&
+    fallers.length > 0 &&
+    risers.length <= 2 &&
+    fallers.length <= 2;
+
+  let tier: OfficialTierSpec;
+  let shownRisers: T[];
+  let shownFallers: T[];
+  let overflowCount = 0;
+
+  if (risers.length === 0 && fallers.length === 0) {
+    tier = OFFICIAL_TIER_SPECS.hero;
+    shownRisers = [];
+    shownFallers = [];
+  } else if (useSideBySideSplit) {
+    tier = OFFICIAL_TIER_SPECS.hero;
+    shownRisers = risers.slice();
+    shownFallers = fallers.slice();
+  } else {
+    const rowsAt4 =
+      (risers.length > 0 ? Math.ceil(risers.length / 4) : 0) +
+      (fallers.length > 0 ? Math.ceil(fallers.length / 4) : 0);
+    const rowsAt5 =
+      (risers.length > 0 ? Math.ceil(risers.length / 5) : 0) +
+      (fallers.length > 0 ? Math.ceil(fallers.length / 5) : 0);
+
+    if (rowsAt4 <= 1) {
+      tier = OFFICIAL_TIER_SPECS.hero;
+      shownRisers = risers.slice();
+      shownFallers = fallers.slice();
+    } else if (rowsAt4 <= 2) {
+      tier = OFFICIAL_TIER_SPECS.standard;
+      shownRisers = risers.slice();
+      shownFallers = fallers.slice();
+    } else if (rowsAt4 <= 3) {
+      tier = OFFICIAL_TIER_SPECS.compact;
+      shownRisers = risers.slice();
+      shownFallers = fallers.slice();
+    } else if (rowsAt5 <= 4) {
+      tier = OFFICIAL_TIER_SPECS.dense;
+      shownRisers = risers.slice();
+      shownFallers = fallers.slice();
+    } else {
+      tier = OFFICIAL_TIER_SPECS.ultra;
+      const allocated = allocatePlayersWithinRowBudget(
+        risers,
+        fallers,
+        tier.maxCols,
+        OFFICIAL_MAX_TOTAL_ROWS
+      );
+      shownRisers = allocated.shownRisers;
+      shownFallers = allocated.shownFallers;
+      overflowCount = allocated.overflowCount;
+    }
+  }
+
+  const riserRows = useSideBySideSplit
+    ? []
+    : chunkBalancedRows(shownRisers, tier.maxCols);
+  const fallerRows = useSideBySideSplit
+    ? []
+    : chunkBalancedRows(shownFallers, tier.maxCols);
+
+  const totalGridRows =
+    shownRisers.length === 0 && shownFallers.length === 0
+      ? 0
+      : useSideBySideSplit
+        ? 1
+        : riserRows.length + fallerRows.length;
+
+  const cardHeight = computeExactOfficialCardHeight(tier);
+  const splitCardWidth =
+    shownRisers.length + shownFallers.length === 4 ? 226 : 248;
+
+  const maxRiserCols = riserRows.reduce((m, r) => Math.max(m, r.length), 1);
+  const maxFallerCols = fallerRows.reduce((m, r) => Math.max(m, r.length), 1);
+  const riserCardWidth = computeOfficialCardWidthForSection(maxRiserCols, tier);
+  const fallerCardWidth = computeOfficialCardWidthForSection(
+    maxFallerCols,
+    tier
+  );
+
+  let bodyContentHeight = 0;
+  if (shownRisers.length === 0 && shownFallers.length === 0) {
+    bodyContentHeight = OFFICIAL_EMPTY_CARD_HEIGHT;
+  } else if (useSideBySideSplit) {
+    bodyContentHeight =
+      tier.sectionHeaderHeight + tier.sectionInnerGap + cardHeight;
+  } else {
+    const measureSection = (rowsCount: number): number => {
+      if (rowsCount <= 0) return 0;
+      return (
+        tier.sectionHeaderHeight +
+        tier.sectionInnerGap +
+        rowsCount * cardHeight +
+        Math.max(0, rowsCount - 1) * tier.rowGap
+      );
+    };
+    const rHeight = measureSection(riserRows.length);
+    const fHeight = measureSection(fallerRows.length);
+    const dividerHeight =
+      riserRows.length > 0 && fallerRows.length > 0
+        ? tier.dividerMarginY * 2 + 2
+        : 0;
+    bodyContentHeight = rHeight + dividerHeight + fHeight;
+  }
+
+  const requiredPosterHeight =
+    tier.headerHeight +
+    tier.bodyPadTop +
+    bodyContentHeight +
+    tier.bodyPadBottom +
+    tier.footerHeight;
+
+  const height = Math.max(OFFICIAL_POSTER_MIN_HEIGHT, requiredPosterHeight);
+
+  return {
+    tier,
+    useSideBySideSplit,
+    shownRisers,
+    shownFallers,
+    overflowCount,
+    riserRows,
+    fallerRows,
+    totalGridRows,
+    cardHeight,
+    riserCardWidth,
+    fallerCardWidth,
+    splitCardWidth,
+    bodyContentHeight,
+    requiredPosterHeight,
+    width: OFFICIAL_POSTER_WIDTH,
+    height,
+  };
 }
 
 function SectionDotHeader({
@@ -541,12 +1122,14 @@ function SectionDotHeader({
   direction,
   isAr,
   palette,
+  spec,
 }: {
   title: string;
   count: number;
   direction: "rise" | "fall";
   isAr: boolean;
   palette: BroadcastPalette;
+  spec: OfficialTierSpec;
 }) {
   const dotColor = direction === "rise" ? palette.pitch : palette.danger;
   const textColor = direction === "rise" ? palette.navy : palette.danger;
@@ -555,6 +1138,7 @@ function SectionDotHeader({
       ? withAlpha(palette.pitch, 0.2)
       : withAlpha(palette.danger, 0.14);
   const countInk = direction === "rise" ? palette.pitchStrong : palette.danger;
+  const dotSize = spec.sectionTitleSize >= 22 ? 12 : 10;
 
   return (
     <div
@@ -563,23 +1147,26 @@ function SectionDotHeader({
         flexDirection: isAr ? "row-reverse" : "row",
         alignItems: "center",
         justifyContent: "center",
+        height: spec.sectionHeaderHeight,
+        flexShrink: 0,
         gap: 10,
       }}
     >
       <div
         style={{
-          width: 12,
-          height: 12,
+          width: dotSize,
+          height: dotSize,
           borderRadius: 999,
           backgroundColor: dotColor,
         }}
       />
       <span
         style={{
-          fontSize: 24,
+          fontSize: spec.sectionTitleSize,
           fontWeight: 700,
           color: textColor,
           letterSpacing: isAr ? 0 : 0.6,
+          whiteSpace: "nowrap",
         }}
       >
         {formatCardText(title, isAr)}
@@ -594,9 +1181,9 @@ function SectionDotHeader({
           borderRadius: 999,
           paddingTop: 2,
           paddingBottom: 2,
-          paddingLeft: 11,
-          paddingRight: 11,
-          fontSize: 18,
+          paddingLeft: 10,
+          paddingRight: 10,
+          fontSize: spec.sectionCountSize,
           fontWeight: 700,
         }}
       >
@@ -608,18 +1195,18 @@ function SectionDotHeader({
 
 /**
  * Live-Rank-style vertical player showcase card for Official Price Changes:
- * - White rounded-2xl frame with thin Mint (riser) or Crimson (faller) border
+ * - White rounded frame with thin Mint (riser) or Crimson (faller) border
  * - Dark Royal Navy studio portrait box with club crest top-left, +/-£0.1m pill
  *   top-right, and high-res completely uncropped player cutout
- * - Centered bold webName + CLUB · POS
+ * - Centered bold webName + CLUB · POS with auto-shrinking typography for long names
  * - Solid bold bottom price capsule (£old → £new)
  */
 function OfficialPortraitCard({
   player,
   direction,
   cardWidth,
-  stageHeight,
-  compact,
+  cardHeight,
+  spec,
   palette,
   portrait,
   crestUri,
@@ -627,8 +1214,8 @@ function OfficialPortraitCard({
   player: PriceCardPlayerRow;
   direction: "rise" | "fall";
   cardWidth: number;
-  stageHeight: number;
-  compact: boolean;
+  cardHeight: number;
+  spec: OfficialTierSpec;
   palette: BroadcastPalette;
   portrait: PortraitAsset | null;
   crestUri: string | null;
@@ -641,8 +1228,8 @@ function OfficialPortraitCard({
   const deltaText = `${deltaSign}${formatTenthsPrice(Math.abs(player.delta || 1))}`;
   const priceTransition = `${formatTenthsPrice(player.oldCost)} → ${formatTenthsPrice(player.newCost)}`;
 
-  const innerStageW = cardWidth - 20;
-  const maxPortraitH = stageHeight - 12;
+  const innerStageW = Math.max(80, cardWidth - spec.cardPadX * 2 - 4);
+  const maxPortraitH = Math.max(40, spec.stageHeight - spec.stageHeadroom);
   const portraitH = portrait
     ? portrait.isSquare
       ? Math.min(maxPortraitH, innerStageW)
@@ -654,13 +1241,23 @@ function OfficialPortraitCard({
       : Math.round(portraitH * (110 / 140))
     : 0;
 
-  const baseNameSize = compact ? 20 : 23;
-  const nameFontSize =
-    player.webName.length > 14
-      ? baseNameSize - 4
-      : player.webName.length > 11
-        ? baseNameSize - 2
-        : baseNameSize;
+  const availableNameW = Math.max(80, innerStageW - 8);
+  const estimatedFitFont = Math.floor(
+    availableNameW / Math.max(1, player.webName.length * 0.6)
+  );
+  const nameFontSize = Math.max(
+    spec.nameMinFontSize,
+    Math.min(spec.nameBaseFontSize, estimatedFitFont)
+  );
+
+  const capsuleInnerW = Math.max(80, innerStageW - 12);
+  const capsuleFitFont = Math.floor(
+    capsuleInnerW / Math.max(1, priceTransition.length * 0.56)
+  );
+  const capsuleFontSize = Math.max(
+    12,
+    Math.min(spec.capsuleFontSize, capsuleFitFont)
+  );
 
   return (
     <div
@@ -670,15 +1267,17 @@ function OfficialPortraitCard({
         flexDirection: "column",
         alignItems: "center",
         width: cardWidth,
+        height: cardHeight,
+        flexShrink: 0,
         backgroundColor: palette.white,
-        borderRadius: 22,
+        borderRadius: spec.cardRadius,
         borderWidth: 2,
         borderStyle: "solid",
         borderColor,
-        paddingTop: 8,
-        paddingBottom: compact ? 12 : 14,
-        paddingLeft: 8,
-        paddingRight: 8,
+        paddingTop: spec.cardPadTop,
+        paddingBottom: spec.cardPadBottom,
+        paddingLeft: spec.cardPadX,
+        paddingRight: spec.cardPadX,
       }}
     >
       {/* Top Dark Studio Portrait Stage */}
@@ -689,8 +1288,9 @@ function OfficialPortraitCard({
           alignItems: "flex-end",
           justifyContent: "center",
           width: "100%",
-          height: stageHeight,
-          borderRadius: 16,
+          height: spec.stageHeight,
+          flexShrink: 0,
+          borderRadius: spec.stageRadius,
           backgroundImage: `linear-gradient(180deg, ${palette.navyLight} 0%, ${palette.navyDeep} 100%)`,
           overflow: "hidden",
         }}
@@ -712,9 +1312,12 @@ function OfficialPortraitCard({
           <img
             src={crestUri}
             alt=""
-            width={88}
-            height={88}
-            style={{ objectFit: "contain", marginBottom: 42 }}
+            width={Math.round(spec.stageHeight * 0.45)}
+            height={Math.round(spec.stageHeight * 0.45)}
+            style={{
+              objectFit: "contain",
+              marginBottom: Math.round(spec.stageHeight * 0.24),
+            }}
           />
         ) : null}
 
@@ -724,12 +1327,12 @@ function OfficialPortraitCard({
           <img
             src={crestUri}
             alt=""
-            width={34}
-            height={34}
+            width={spec.crestSize}
+            height={spec.crestSize}
             style={{
               position: "absolute",
-              top: 10,
-              left: 10,
+              top: spec.crestInset,
+              left: spec.crestInset,
               objectFit: "contain",
             }}
           />
@@ -740,19 +1343,20 @@ function OfficialPortraitCard({
           style={{
             display: "flex",
             position: "absolute",
-            top: 10,
-            right: 10,
+            top: spec.crestInset,
+            right: spec.crestInset,
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: isRise ? palette.pitch : palette.danger,
             color: isRise ? palette.navyDeep : palette.white,
             borderRadius: 999,
-            paddingTop: 3,
-            paddingBottom: 3,
-            paddingLeft: 10,
-            paddingRight: 10,
-            fontSize: 13,
+            paddingTop: spec.deltaPadY,
+            paddingBottom: spec.deltaPadY,
+            paddingLeft: spec.deltaPadX,
+            paddingRight: spec.deltaPadX,
+            fontSize: spec.deltaFontSize,
             fontWeight: 700,
+            whiteSpace: "nowrap",
           }}
         >
           {deltaText}
@@ -765,17 +1369,23 @@ function OfficialPortraitCard({
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
+          justifyContent: "center",
           width: "100%",
-          marginTop: compact ? 10 : 12,
+          height: spec.nameBlockHeight,
+          flexShrink: 0,
+          marginTop: spec.nameMarginTop,
           paddingLeft: 4,
           paddingRight: 4,
           gap: 2,
+          overflow: "hidden",
         }}
       >
         <div
           style={{
             display: "flex",
             justifyContent: "center",
+            maxWidth: "100%",
+            overflow: "hidden",
             fontSize: nameFontSize,
             fontWeight: 700,
             color: palette.navy,
@@ -789,9 +1399,11 @@ function OfficialPortraitCard({
           style={{
             display: "flex",
             justifyContent: "center",
-            fontSize: 14,
+            fontSize: spec.metaFontSize,
             fontWeight: 500,
             color: palette.slate500,
+            lineHeight: 1.15,
+            whiteSpace: "nowrap",
           }}
         >
           {`${player.teamShort} · ${player.positionShort}`}
@@ -805,14 +1417,14 @@ function OfficialPortraitCard({
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
-          gap: 6,
-          width: cardWidth - 32,
-          height: compact ? 44 : 50,
-          marginTop: compact ? 10 : 12,
-          borderRadius: 13,
+          width: "100%",
+          height: spec.capsuleHeight,
+          flexShrink: 0,
+          marginTop: spec.capsuleMarginTop,
+          borderRadius: spec.capsuleRadius,
           backgroundColor: isRise ? palette.pitchStrong : palette.danger,
           color: palette.white,
-          fontSize: compact ? 17 : 19,
+          fontSize: capsuleFontSize,
           fontWeight: 700,
           whiteSpace: "nowrap",
         }}
@@ -823,8 +1435,106 @@ function OfficialPortraitCard({
   );
 }
 
+type ListDensitySpec = {
+  rowHeight: number;
+  rowGap: number;
+  avatarBox: number;
+  padY: number;
+  padLeft: number;
+  padRight: number;
+  gap: number;
+  nameSize: number;
+  metaSize: number;
+  crestSize: number;
+  badgeSize: number;
+  badgePadY: number;
+  badgePadX: number;
+  triangleSize: number;
+  radius: number;
+};
+
+function resolveListDensitySpec(
+  isOg: boolean,
+  maxRows: number
+): ListDensitySpec {
+  if (isOg) {
+    return {
+      rowHeight: 74,
+      rowGap: 8,
+      avatarBox: 56,
+      padY: 8,
+      padLeft: 11,
+      padRight: 13,
+      gap: 10,
+      nameSize: 20,
+      metaSize: 15,
+      crestSize: 18,
+      badgeSize: 18,
+      badgePadY: 6,
+      badgePadX: 10,
+      triangleSize: 13,
+      radius: 16,
+    };
+  }
+  if (maxRows >= 9) {
+    return {
+      rowHeight: 62,
+      rowGap: 7,
+      avatarBox: 48,
+      padY: 6,
+      padLeft: 10,
+      padRight: 12,
+      gap: 9,
+      nameSize: 18,
+      metaSize: 13,
+      crestSize: 16,
+      badgeSize: 17,
+      badgePadY: 5,
+      badgePadX: 9,
+      triangleSize: 12,
+      radius: 14,
+    };
+  }
+  if (maxRows >= 6) {
+    return {
+      rowHeight: 74,
+      rowGap: 9,
+      avatarBox: 56,
+      padY: 8,
+      padLeft: 11,
+      padRight: 13,
+      gap: 10,
+      nameSize: 20,
+      metaSize: 15,
+      crestSize: 18,
+      badgeSize: 19,
+      badgePadY: 6,
+      badgePadX: 10,
+      triangleSize: 13,
+      radius: 16,
+    };
+  }
+  return {
+    rowHeight: 90,
+    rowGap: 11,
+    avatarBox: 68,
+    padY: 10,
+    padLeft: 14,
+    padRight: 16,
+    gap: 14,
+    nameSize: 23,
+    metaSize: 17,
+    crestSize: 20,
+    badgeSize: 21,
+    badgePadY: 8,
+    badgePadX: 13,
+    triangleSize: 15,
+    radius: 18,
+  };
+}
+
 /**
- * Compact horizontal row item used for Predictions (up to 16 players) and
+ * Compact horizontal row item used for Predictions (up to 20 players) and
  * OG landscape cards. Portrait container fits the full 110x140 cutout head-to-
  * jersey with headroom above the player's head so faces are NEVER cropped.
  */
@@ -832,7 +1542,7 @@ function renderListPlayerItem({
   player,
   direction,
   mode,
-  compact,
+  density,
   palette,
   portrait,
   crestUri,
@@ -840,7 +1550,7 @@ function renderListPlayerItem({
   player: PriceCardPlayerRow;
   direction: "rise" | "fall";
   mode: PriceCardMode;
-  compact: boolean;
+  density: ListDensitySpec;
   palette: BroadcastPalette;
   portrait: PortraitAsset | null;
   crestUri: string | null;
@@ -863,15 +1573,17 @@ function renderListPlayerItem({
   const secondaryPrice =
     mode === "predictions" ? formatTenthsPrice(player.newCost) : null;
 
-  const rowHeight = compact ? 76 : 92;
-  const avatarBox = compact ? 58 : 70;
   // Fit full 110x140 cutout inside square frame with top headroom — zero cropped faces!
-  const imgH = avatarBox - 4;
+  const imgH = density.avatarBox - 4;
   const imgW = portrait?.isSquare
     ? imgH
     : Math.round(imgH * (110 / 140));
-  const nameSize = compact ? 21 : 24;
-  const badgeSize = compact ? 19 : 22;
+  const scaledNameSize =
+    player.webName.length > 15
+      ? Math.max(14, density.nameSize - 4)
+      : player.webName.length > 12
+        ? Math.max(15, density.nameSize - 2)
+        : density.nameSize;
 
   return (
     <div
@@ -881,16 +1593,18 @@ function renderListPlayerItem({
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
+        gap: 10,
         backgroundColor: palette.white,
-        borderRadius: 18,
+        borderRadius: density.radius,
         borderWidth: 1,
         borderStyle: "solid",
         borderColor: palette.slate200,
-        paddingTop: compact ? 8 : 10,
-        paddingBottom: compact ? 8 : 10,
-        paddingLeft: compact ? 11 : 14,
-        paddingRight: compact ? 13 : 16,
-        height: rowHeight,
+        paddingTop: density.padY,
+        paddingBottom: density.padY,
+        paddingLeft: density.padLeft,
+        paddingRight: density.padRight,
+        height: density.rowHeight,
+        flexShrink: 0,
         width: "100%",
       }}
     >
@@ -900,8 +1614,9 @@ function renderListPlayerItem({
           display: "flex",
           flexDirection: "row",
           alignItems: "center",
-          gap: compact ? 10 : 14,
+          gap: density.gap,
           flex: 1,
+          minWidth: 0,
           overflow: "hidden",
         }}
       >
@@ -910,9 +1625,9 @@ function renderListPlayerItem({
             display: "flex",
             alignItems: "flex-end",
             justifyContent: "center",
-            width: avatarBox,
-            height: avatarBox,
-            borderRadius: 14,
+            width: density.avatarBox,
+            height: density.avatarBox,
+            borderRadius: Math.max(10, density.radius - 4),
             backgroundColor: palette.slate100,
             borderWidth: 1,
             borderStyle: "solid",
@@ -938,9 +1653,9 @@ function renderListPlayerItem({
             <img
               src={crestUri}
               alt=""
-              width={Math.round(avatarBox * 0.65)}
-              height={Math.round(avatarBox * 0.65)}
-              style={{ objectFit: "contain", marginBottom: 8 }}
+              width={Math.round(density.avatarBox * 0.65)}
+              height={Math.round(density.avatarBox * 0.65)}
+              style={{ objectFit: "contain", marginBottom: 6 }}
             />
           ) : null}
         </div>
@@ -950,17 +1665,19 @@ function renderListPlayerItem({
             display: "flex",
             flexDirection: "column",
             gap: 2,
+            minWidth: 0,
             overflow: "hidden",
           }}
         >
           <div
             style={{
               display: "flex",
-              fontSize: nameSize,
+              fontSize: scaledNameSize,
               fontWeight: 700,
               color: palette.navy,
               lineHeight: 1.15,
               whiteSpace: "nowrap",
+              overflow: "hidden",
             }}
           >
             {player.webName}
@@ -971,9 +1688,10 @@ function renderListPlayerItem({
               flexDirection: "row",
               alignItems: "center",
               gap: 6,
-              fontSize: compact ? 15 : 17,
+              fontSize: density.metaSize,
               fontWeight: 500,
               color: palette.slate500,
+              whiteSpace: "nowrap",
             }}
           >
             {crestUri ? (
@@ -981,8 +1699,8 @@ function renderListPlayerItem({
               <img
                 src={crestUri}
                 alt=""
-                width={compact ? 18 : 20}
-                height={compact ? 18 : 20}
+                width={density.crestSize}
+                height={density.crestSize}
                 style={{ objectFit: "contain" }}
               />
             ) : null}
@@ -998,18 +1716,18 @@ function renderListPlayerItem({
           display: "flex",
           flexDirection: "row",
           alignItems: "center",
-          gap: 7,
+          gap: 6,
           backgroundColor: pillBg,
           borderWidth: 1,
           borderStyle: "solid",
           borderColor: pillBorder,
-          borderRadius: 12,
-          paddingTop: compact ? 6 : 8,
-          paddingBottom: compact ? 6 : 8,
-          paddingLeft: compact ? 10 : 13,
-          paddingRight: compact ? 10 : 13,
+          borderRadius: 11,
+          paddingTop: density.badgePadY,
+          paddingBottom: density.badgePadY,
+          paddingLeft: density.badgePadX,
+          paddingRight: density.badgePadX,
           color: accent,
-          fontSize: badgeSize,
+          fontSize: density.badgeSize,
           fontWeight: 700,
           whiteSpace: "nowrap",
           flexShrink: 0,
@@ -1018,7 +1736,7 @@ function renderListPlayerItem({
         <DirectionTriangle
           direction={direction}
           color={accent}
-          size={compact ? 13 : 15}
+          size={density.triangleSize}
         />
         <span>{mainBadgeText}</span>
       </div>
@@ -1029,6 +1747,8 @@ function renderListPlayerItem({
 /**
  * Renders the Live-Rank-inspired vertical portrait card poster for Official
  * FPL Price Changes (`mode === "official"` & `aspect === "portrait"`).
+ * Automatically adapts card scale and column density (up to 5 columns x 5 rows)
+ * so high-volume nights display every mover cleanly with zero overlap.
  */
 async function renderOfficialPortraitPoster(
   input: PriceCardInput,
@@ -1037,81 +1757,26 @@ async function renderOfficialPortraitPoster(
 ): Promise<ImageResponse> {
   const copy = getDictionary(input.locale).social;
   const isAr = input.locale === "ar";
-  const width = 1080;
-
-  // Cap up to 12 player cards cleanly so the poster stays crisp & scannable
-  const totalCap = 12;
-  let shownRisers = input.risers.slice(0, totalCap);
-  let shownFallers = input.fallers.slice(0, totalCap);
-
-  if (shownRisers.length + shownFallers.length > totalCap) {
-    if (shownRisers.length > 0 && shownFallers.length > 0) {
-      const half = 6;
-      const rTake = Math.min(
-        shownRisers.length,
-        Math.max(half, totalCap - shownFallers.length)
-      );
-      const fTake = Math.min(shownFallers.length, totalCap - rTake);
-      shownRisers = shownRisers.slice(0, rTake);
-      shownFallers = shownFallers.slice(0, fTake);
-    } else {
-      shownRisers = shownRisers.slice(0, totalCap);
-      shownFallers = shownFallers.slice(0, totalCap);
-    }
-  }
-
-  const overflowCount =
-    Math.max(0, input.risers.length - shownRisers.length) +
-    Math.max(0, input.fallers.length - shownFallers.length);
+  const plan = planOfficialPosterLayout(input.risers, input.fallers);
+  const {
+    tier,
+    useSideBySideSplit,
+    shownRisers,
+    shownFallers,
+    overflowCount,
+    riserRows,
+    fallerRows,
+    cardHeight,
+    riserCardWidth,
+    fallerCardWidth,
+    splitCardWidth,
+    width,
+    height,
+  } = plan;
 
   const { portraits, crests } = await hydratePlayerAssets(
     [...shownRisers, ...shownFallers],
     true
-  );
-
-  // Use Live Rank's signature side-by-side split row when both sides exist and
-  // fit comfortably in 1 horizontal row (1-2 risers + 1-2 fallers)!
-  const useSideBySideSplit =
-    shownRisers.length > 0 &&
-    shownFallers.length > 0 &&
-    shownRisers.length <= 2 &&
-    shownFallers.length <= 2;
-
-  const riserRows = useSideBySideSplit ? [] : chunkBalancedRows(shownRisers);
-  const fallerRows = useSideBySideSplit ? [] : chunkBalancedRows(shownFallers);
-  const totalGridRows = useSideBySideSplit
-    ? 1
-    : Math.max(1, riserRows.length + fallerRows.length);
-
-  const isMultiRow = totalGridRows >= 2;
-  const compactCards = totalGridRows >= 3;
-  const stageHeight = compactCards ? 166 : isMultiRow ? 186 : 210;
-  const estimatedCardH = stageHeight + (compactCards ? 136 : 150);
-
-  const sectionCount = useSideBySideSplit
-    ? 1
-    : (shownRisers.length > 0 ? 1 : 0) + (shownFallers.length > 0 ? 1 : 0);
-
-  const headerH = 252;
-  const footerH = 74;
-  const bodyVerticalPad = 56;
-  const sectionHeadersH = Math.max(1, sectionCount) * 44;
-  const interSectionGap = sectionCount === 2 ? 32 : 0;
-  const rowGapsH = Math.max(0, totalGridRows - sectionCount) * 18;
-  const emptyCardH =
-    shownRisers.length === 0 && shownFallers.length === 0 ? 160 : 0;
-
-  const contentH =
-    emptyCardH > 0
-      ? emptyCardH
-      : sectionHeadersH +
-        totalGridRows * estimatedCardH +
-        rowGapsH +
-        interSectionGap;
-
-  const height = Math.max(
-    680,
-    Math.min(1460, headerH + bodyVerticalPad + contentH + footerH)
   );
 
   const heroTitleText = formatCardText(copy.cardTitleOfficial, isAr);
@@ -1122,13 +1787,6 @@ async function renderOfficialPortraitPoster(
           isAr
         )
       : null;
-
-  const computeCardWidthForRow = (rowLen: number): number => {
-    if (rowLen >= 4) return 236;
-    if (rowLen === 3) return 266;
-    if (rowLen === 2) return 286;
-    return 308;
-  };
 
   return new ImageResponse(
     (
@@ -1149,10 +1807,11 @@ async function renderOfficialPortraitPoster(
             flexDirection: "column",
             position: "relative",
             width: "100%",
-            height: headerH,
+            height: tier.headerHeight,
+            flexShrink: 0,
             backgroundImage: `linear-gradient(135deg, ${palette.navyDeep} 0%, ${palette.navy} 62%, ${palette.navyLight} 100%)`,
-            paddingTop: 30,
-            paddingBottom: 24,
+            paddingTop: tier.headerPadTop,
+            paddingBottom: tier.headerPadBottom,
             paddingLeft: 44,
             paddingRight: 44,
             borderBottomWidth: 5,
@@ -1161,7 +1820,11 @@ async function renderOfficialPortraitPoster(
             overflow: "hidden",
           }}
         >
-          <HeroChevrons color={palette.pitch} width={width} height={headerH} />
+          <HeroChevrons
+            color={palette.pitch}
+            width={width}
+            height={tier.headerHeight}
+          />
 
           {/* Top Bar: DOCTOR FPL Lockup | Vibrant Mint Date Pill */}
           <div
@@ -1171,9 +1834,10 @@ async function renderOfficialPortraitPoster(
               alignItems: "center",
               justifyContent: "space-between",
               width: "100%",
+              flexShrink: 0,
             }}
           >
-            <BrandLockup palette={palette} compact={false} />
+            <BrandLockup palette={palette} compact={tier.headerCompactBrand} />
 
             <div
               style={{
@@ -1182,12 +1846,13 @@ async function renderOfficialPortraitPoster(
                 backgroundColor: palette.pitch,
                 color: palette.navyDeep,
                 borderRadius: 999,
-                paddingTop: 6,
-                paddingBottom: 6,
-                paddingLeft: 18,
-                paddingRight: 18,
-                fontSize: 19,
+                paddingTop: tier.headerCompactBrand ? 5 : 6,
+                paddingBottom: tier.headerCompactBrand ? 5 : 6,
+                paddingLeft: tier.headerCompactBrand ? 16 : 18,
+                paddingRight: tier.headerCompactBrand ? 16 : 18,
+                fontSize: tier.headerCompactBrand ? 17 : 19,
                 fontWeight: 700,
+                whiteSpace: "nowrap",
               }}
             >
               {input.dateLabel}
@@ -1202,17 +1867,18 @@ async function renderOfficialPortraitPoster(
               alignItems: "center",
               justifyContent: "center",
               width: "100%",
-              marginTop: 18,
-              gap: 14,
+              marginTop: tier.headerTitleMarginTop,
+              gap: tier.headerTitleGap,
             }}
           >
             <div
               style={{
                 display: "flex",
-                fontSize: 48,
+                fontSize: tier.headerTitleSize,
                 fontWeight: 700,
                 color: palette.white,
                 lineHeight: 1.15,
+                whiteSpace: "nowrap",
               }}
             >
               {heroTitleText}
@@ -1224,7 +1890,7 @@ async function renderOfficialPortraitPoster(
                 display: "flex",
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 14,
+                gap: 12,
               }}
             >
               <div
@@ -1232,6 +1898,8 @@ async function renderOfficialPortraitPoster(
                   display: "flex",
                   flexDirection: "row",
                   alignItems: "center",
+                  justifyContent: "center",
+                  height: tier.headerPillHeight,
                   gap: 8,
                   backgroundColor: withAlpha(palette.pitch, 0.2),
                   borderWidth: 1,
@@ -1239,18 +1907,16 @@ async function renderOfficialPortraitPoster(
                   borderColor: withAlpha(palette.pitch, 0.45),
                   color: palette.pitch,
                   borderRadius: 999,
-                  paddingTop: 6,
-                  paddingBottom: 6,
-                  paddingLeft: 18,
-                  paddingRight: 18,
-                  fontSize: 22,
+                  paddingLeft: 16,
+                  paddingRight: 16,
+                  fontSize: tier.headerPillFontSize,
                   fontWeight: 700,
                 }}
               >
                 <DirectionTriangle
                   direction="rise"
                   color={palette.pitch}
-                  size={15}
+                  size={14}
                 />
                 <span>{String(input.risers.length)}</span>
               </div>
@@ -1260,22 +1926,22 @@ async function renderOfficialPortraitPoster(
                   display: "flex",
                   flexDirection: "row",
                   alignItems: "center",
+                  justifyContent: "center",
+                  height: tier.headerPillHeight,
                   gap: 8,
                   backgroundColor: palette.danger,
                   color: palette.white,
                   borderRadius: 999,
-                  paddingTop: 6,
-                  paddingBottom: 6,
-                  paddingLeft: 18,
-                  paddingRight: 18,
-                  fontSize: 22,
+                  paddingLeft: 16,
+                  paddingRight: 16,
+                  fontSize: tier.headerPillFontSize,
                   fontWeight: 700,
                 }}
               >
                 <DirectionTriangle
                   direction="fall"
                   color={palette.white}
-                  size={15}
+                  size={14}
                 />
                 <span>{String(input.fallers.length)}</span>
               </div>
@@ -1290,11 +1956,10 @@ async function renderOfficialPortraitPoster(
             flexDirection: "column",
             justifyContent: "center",
             flex: 1,
-            paddingTop: 28,
-            paddingBottom: 18,
-            paddingLeft: 44,
-            paddingRight: 44,
-            gap: 28,
+            paddingTop: tier.bodyPadTop,
+            paddingBottom: tier.bodyPadBottom,
+            paddingLeft: tier.bodyPadX,
+            paddingRight: tier.bodyPadX,
           }}
         >
           {shownRisers.length === 0 && shownFallers.length === 0 ? (
@@ -1304,7 +1969,7 @@ async function renderOfficialPortraitPoster(
                 alignItems: "center",
                 justifyContent: "center",
                 width: "100%",
-                height: 150,
+                height: OFFICIAL_EMPTY_CARD_HEIGHT,
                 backgroundColor: palette.white,
                 borderRadius: 22,
                 borderWidth: 1,
@@ -1336,7 +2001,7 @@ async function renderOfficialPortraitPoster(
                   flexDirection: "column",
                   alignItems: "center",
                   flex: shownRisers.length,
-                  gap: 16,
+                  gap: tier.sectionInnerGap,
                 }}
               >
                 <SectionDotHeader
@@ -1345,13 +2010,14 @@ async function renderOfficialPortraitPoster(
                   direction="rise"
                   isAr={isAr}
                   palette={palette}
+                  spec={tier}
                 />
                 <div
                   style={{
                     display: "flex",
                     flexDirection: "row",
                     justifyContent: "center",
-                    gap: 16,
+                    gap: tier.colGap,
                   }}
                 >
                   {shownRisers.map((player) => (
@@ -1359,13 +2025,9 @@ async function renderOfficialPortraitPoster(
                       key={`split-r-${player.id}`}
                       player={player}
                       direction="rise"
-                      cardWidth={
-                        shownRisers.length + shownFallers.length === 4
-                          ? 226
-                          : 248
-                      }
-                      stageHeight={stageHeight}
-                      compact={false}
+                      cardWidth={splitCardWidth}
+                      cardHeight={cardHeight}
+                      spec={tier}
                       palette={palette}
                       portrait={portraits.get(player.code) ?? null}
                       crestUri={crests.get(player.teamCode) ?? null}
@@ -1391,7 +2053,7 @@ async function renderOfficialPortraitPoster(
                   flexDirection: "column",
                   alignItems: "center",
                   flex: shownFallers.length,
-                  gap: 16,
+                  gap: tier.sectionInnerGap,
                 }}
               >
                 <SectionDotHeader
@@ -1400,13 +2062,14 @@ async function renderOfficialPortraitPoster(
                   direction="fall"
                   isAr={isAr}
                   palette={palette}
+                  spec={tier}
                 />
                 <div
                   style={{
                     display: "flex",
                     flexDirection: "row",
                     justifyContent: "center",
-                    gap: 16,
+                    gap: tier.colGap,
                   }}
                 >
                   {shownFallers.map((player) => (
@@ -1414,13 +2077,9 @@ async function renderOfficialPortraitPoster(
                       key={`split-f-${player.id}`}
                       player={player}
                       direction="fall"
-                      cardWidth={
-                        shownRisers.length + shownFallers.length === 4
-                          ? 226
-                          : 248
-                      }
-                      stageHeight={stageHeight}
-                      compact={false}
+                      cardWidth={splitCardWidth}
+                      cardHeight={cardHeight}
+                      spec={tier}
                       palette={palette}
                       portrait={portraits.get(player.code) ?? null}
                       crestUri={crests.get(player.teamCode) ?? null}
@@ -1436,7 +2095,6 @@ async function renderOfficialPortraitPoster(
                 display: "flex",
                 flexDirection: "column",
                 width: "100%",
-                gap: 28,
               }}
             >
               {shownRisers.length > 0 && (
@@ -1446,7 +2104,6 @@ async function renderOfficialPortraitPoster(
                     flexDirection: "column",
                     alignItems: "center",
                     width: "100%",
-                    gap: 16,
                   }}
                 >
                   <SectionDotHeader
@@ -1455,19 +2112,26 @@ async function renderOfficialPortraitPoster(
                     direction="rise"
                     isAr={isAr}
                     palette={palette}
+                    spec={tier}
                   />
-                  {riserRows.map((row, rowIdx) => {
-                    const cardW = computeCardWidthForRow(
-                      Math.max(...riserRows.map((r) => r.length))
-                    );
-                    return (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      width: "100%",
+                      marginTop: tier.sectionInnerGap,
+                      gap: tier.rowGap,
+                    }}
+                  >
+                    {riserRows.map((row, rowIdx) => (
                       <div
                         key={`r-row-${rowIdx}`}
                         style={{
                           display: "flex",
                           flexDirection: "row",
                           justifyContent: "center",
-                          gap: 16,
+                          gap: tier.colGap,
                           width: "100%",
                         }}
                       >
@@ -1476,17 +2140,17 @@ async function renderOfficialPortraitPoster(
                             key={`r-${player.id}`}
                             player={player}
                             direction="rise"
-                            cardWidth={cardW}
-                            stageHeight={stageHeight}
-                            compact={compactCards}
+                            cardWidth={riserCardWidth}
+                            cardHeight={cardHeight}
+                            spec={tier}
                             palette={palette}
                             portrait={portraits.get(player.code) ?? null}
                             crestUri={crests.get(player.teamCode) ?? null}
                           />
                         ))}
                       </div>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -1495,7 +2159,10 @@ async function renderOfficialPortraitPoster(
                   style={{
                     width: "100%",
                     height: 2,
+                    marginTop: tier.dividerMarginY,
+                    marginBottom: tier.dividerMarginY,
                     backgroundColor: palette.slate200,
+                    flexShrink: 0,
                   }}
                 />
               )}
@@ -1507,7 +2174,6 @@ async function renderOfficialPortraitPoster(
                     flexDirection: "column",
                     alignItems: "center",
                     width: "100%",
-                    gap: 16,
                   }}
                 >
                   <SectionDotHeader
@@ -1516,19 +2182,26 @@ async function renderOfficialPortraitPoster(
                     direction="fall"
                     isAr={isAr}
                     palette={palette}
+                    spec={tier}
                   />
-                  {fallerRows.map((row, rowIdx) => {
-                    const cardW = computeCardWidthForRow(
-                      Math.max(...fallerRows.map((r) => r.length))
-                    );
-                    return (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      width: "100%",
+                      marginTop: tier.sectionInnerGap,
+                      gap: tier.rowGap,
+                    }}
+                  >
+                    {fallerRows.map((row, rowIdx) => (
                       <div
                         key={`f-row-${rowIdx}`}
                         style={{
                           display: "flex",
                           flexDirection: "row",
                           justifyContent: "center",
-                          gap: 16,
+                          gap: tier.colGap,
                           width: "100%",
                         }}
                       >
@@ -1537,17 +2210,17 @@ async function renderOfficialPortraitPoster(
                             key={`f-${player.id}`}
                             player={player}
                             direction="fall"
-                            cardWidth={cardW}
-                            stageHeight={stageHeight}
-                            compact={compactCards}
+                            cardWidth={fallerCardWidth}
+                            cardHeight={cardHeight}
+                            spec={tier}
                             palette={palette}
                             portrait={portraits.get(player.code) ?? null}
                             crestUri={crests.get(player.teamCode) ?? null}
                           />
                         ))}
                       </div>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -1559,7 +2232,8 @@ async function renderOfficialPortraitPoster(
           palette={palette}
           footerUrl={copy.cardFooterFollow}
           overflowLabel={overflowLabel}
-          compact={false}
+          compact={tier.footerCompact}
+          height={tier.footerHeight}
         />
       </div>
     ),
@@ -1574,9 +2248,9 @@ async function renderOfficialPortraitPoster(
 /**
  * Renders the broadcast-grade DoctorFPL Price Changes PNG card:
  * - `official` + `portrait`: Live-Rank-style vertical player cards poster
- *   with dark studio portraits, club crests, +/-£0.1m badges, and solid price
- *   capsules.
- * - `predictions` + `portrait`: 2-column scannable list up to 16 players with
+ *   with dark studio portraits, club crests, +/-£0.1m badges, solid price
+ *   capsules, and adaptive multi-tier card scaling for busy nights.
+ * - `predictions` + `portrait`: 2-column scannable list up to 20 players with
  *   uncropped head-to-jersey cutouts and accurate Likely Risers/Fallers copy.
  * - `og`: strict 1200x630 horizontal card for social link previews.
  */
@@ -1595,7 +2269,7 @@ export async function renderPriceChangesCardResponse(
   const isOg = aspect === "og";
   const isAr = input.locale === "ar";
 
-  const maxPerSide = isOg ? 4 : 8;
+  const maxPerSide = isOg ? 4 : 10;
   const shownRisers = input.risers.slice(0, maxPerSide);
   const shownFallers = input.fallers.slice(0, maxPerSide);
   const overflowCount =
@@ -1603,24 +2277,20 @@ export async function renderPriceChangesCardResponse(
     Math.max(0, input.fallers.length - shownFallers.length);
 
   const maxRows = Math.max(shownRisers.length, shownFallers.length, 1);
-  const compact = isOg || maxRows >= 6;
-  const rowHeight = compact ? 76 : 92;
-  const rowGap = compact ? 9 : 12;
-
+  const density = resolveListDensitySpec(isOg, maxRows);
   const width = isOg ? 1200 : 1080;
-  const adaptiveHeight = Math.max(
-    560,
-    Math.min(
-      1350,
-      206 +
-        62 +
-        maxRows * rowHeight +
-        Math.max(0, maxRows - 1) * rowGap +
-        70 +
-        64
-    )
-  );
-  const height = isOg ? 630 : adaptiveHeight;
+
+  const headerH = isOg ? 144 : 186;
+  const footerH = isOg ? 62 : 70;
+  const bodyPadTop = isOg ? 14 : 20;
+  const bodyPadBottom = isOg ? 8 : 12;
+  const colHeaderH = isOg ? 40 : 48;
+  const colHeaderGap = isOg ? 9 : 11;
+  const rowsBlockH =
+    maxRows * density.rowHeight + Math.max(0, maxRows - 1) * density.rowGap;
+  const requiredPortraitH =
+    headerH + bodyPadTop + colHeaderH + colHeaderGap + rowsBlockH + bodyPadBottom + footerH;
+  const height = isOg ? 630 : Math.max(560, requiredPortraitH);
 
   const { portraits, crests } = await hydratePlayerAssets(
     [...shownRisers, ...shownFallers],
@@ -1655,7 +2325,6 @@ export async function renderPriceChangesCardResponse(
 
   const useTwoColumns =
     isOg || (shownRisers.length > 0 && shownFallers.length > 0);
-  const headerH = isOg ? 146 : 196;
 
   return new ImageResponse(
     (
@@ -1675,9 +2344,11 @@ export async function renderPriceChangesCardResponse(
             display: "flex",
             flexDirection: "column",
             position: "relative",
+            height: headerH,
+            flexShrink: 0,
             backgroundImage: `linear-gradient(135deg, ${palette.navyDeep} 0%, ${palette.navy} 62%, ${palette.navyLight} 100%)`,
-            paddingTop: isOg ? 20 : 28,
-            paddingBottom: isOg ? 18 : 26,
+            paddingTop: isOg ? 18 : 24,
+            paddingBottom: isOg ? 16 : 20,
             paddingLeft: 40,
             paddingRight: 40,
             borderBottomWidth: 5,
@@ -1713,6 +2384,7 @@ export async function renderPriceChangesCardResponse(
                 paddingRight: 16,
                 fontSize: isOg ? 17 : 19,
                 fontWeight: 700,
+                whiteSpace: "nowrap",
               }}
             >
               {input.dateLabel}
@@ -1726,17 +2398,19 @@ export async function renderPriceChangesCardResponse(
               flexDirection: isAr ? "row-reverse" : "row",
               alignItems: "center",
               justifyContent: "space-between",
-              marginTop: isOg ? 12 : 18,
+              marginTop: isOg ? 12 : 16,
               width: "100%",
+              gap: 16,
             }}
           >
             <div
               style={{
                 display: "flex",
-                fontSize: isOg ? 36 : 44,
+                fontSize: isOg ? 34 : 38,
                 fontWeight: 700,
                 color: palette.white,
                 lineHeight: 1.15,
+                whiteSpace: "nowrap",
               }}
             >
               {cardTitle}
@@ -1748,6 +2422,7 @@ export async function renderPriceChangesCardResponse(
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 10,
+                flexShrink: 0,
               }}
             >
               <div
@@ -1766,7 +2441,7 @@ export async function renderPriceChangesCardResponse(
                   paddingBottom: 6,
                   paddingLeft: 14,
                   paddingRight: 14,
-                  fontSize: isOg ? 19 : 22,
+                  fontSize: isOg ? 19 : 21,
                   fontWeight: 700,
                 }}
               >
@@ -1790,7 +2465,7 @@ export async function renderPriceChangesCardResponse(
                   paddingBottom: 6,
                   paddingLeft: 14,
                   paddingRight: 14,
-                  fontSize: isOg ? 19 : 22,
+                  fontSize: isOg ? 19 : 21,
                   fontWeight: 700,
                 }}
               >
@@ -1815,8 +2490,8 @@ export async function renderPriceChangesCardResponse(
                 : "row"
               : "column",
             gap: isOg ? 22 : 24,
-            paddingTop: isOg ? 16 : 22,
-            paddingBottom: isOg ? 10 : 14,
+            paddingTop: bodyPadTop,
+            paddingBottom: bodyPadBottom,
             paddingLeft: 36,
             paddingRight: 36,
             flex: 1,
@@ -1829,7 +2504,7 @@ export async function renderPriceChangesCardResponse(
                 display: "flex",
                 flexDirection: "column",
                 flex: 1,
-                gap: compact ? 10 : 12,
+                gap: colHeaderGap,
               }}
             >
               <div
@@ -1838,14 +2513,14 @@ export async function renderPriceChangesCardResponse(
                   flexDirection: isAr ? "row-reverse" : "row",
                   alignItems: "center",
                   justifyContent: "space-between",
+                  height: colHeaderH,
+                  flexShrink: 0,
                   backgroundColor: palette.pitchStrong,
                   color: palette.white,
                   borderRadius: 14,
-                  paddingTop: isOg ? 8 : 11,
-                  paddingBottom: isOg ? 8 : 11,
                   paddingLeft: 18,
                   paddingRight: 18,
-                  fontSize: isOg ? 20 : 23,
+                  fontSize: isOg ? 20 : 22,
                   fontWeight: 700,
                 }}
               >
@@ -1872,7 +2547,7 @@ export async function renderPriceChangesCardResponse(
                   style={{
                     display: "flex",
                     flexDirection: "column",
-                    gap: rowGap,
+                    gap: density.rowGap,
                   }}
                 >
                   {shownRisers.map((player) =>
@@ -1880,7 +2555,7 @@ export async function renderPriceChangesCardResponse(
                       player,
                       direction: "rise",
                       mode: input.mode,
-                      compact,
+                      density,
                       palette,
                       portrait: portraits.get(player.code) ?? null,
                       crestUri: crests.get(player.teamCode) ?? null,
@@ -1917,7 +2592,7 @@ export async function renderPriceChangesCardResponse(
                 display: "flex",
                 flexDirection: "column",
                 flex: 1,
-                gap: compact ? 10 : 12,
+                gap: colHeaderGap,
               }}
             >
               <div
@@ -1926,14 +2601,14 @@ export async function renderPriceChangesCardResponse(
                   flexDirection: isAr ? "row-reverse" : "row",
                   alignItems: "center",
                   justifyContent: "space-between",
+                  height: colHeaderH,
+                  flexShrink: 0,
                   backgroundColor: palette.danger,
                   color: palette.white,
                   borderRadius: 14,
-                  paddingTop: isOg ? 8 : 11,
-                  paddingBottom: isOg ? 8 : 11,
                   paddingLeft: 18,
                   paddingRight: 18,
-                  fontSize: isOg ? 20 : 23,
+                  fontSize: isOg ? 20 : 22,
                   fontWeight: 700,
                 }}
               >
@@ -1960,7 +2635,7 @@ export async function renderPriceChangesCardResponse(
                   style={{
                     display: "flex",
                     flexDirection: "column",
-                    gap: rowGap,
+                    gap: density.rowGap,
                   }}
                 >
                   {shownFallers.map((player) =>
@@ -1968,7 +2643,7 @@ export async function renderPriceChangesCardResponse(
                       player,
                       direction: "fall",
                       mode: input.mode,
-                      compact,
+                      density,
                       palette,
                       portrait: portraits.get(player.code) ?? null,
                       crestUri: crests.get(player.teamCode) ?? null,
@@ -2004,7 +2679,8 @@ export async function renderPriceChangesCardResponse(
           palette={palette}
           footerUrl={copy.cardFooterFollow}
           overflowLabel={overflowLabel}
-          compact={isOg}
+          compact={isOg || maxRows >= 9}
+          height={footerH}
         />
       </div>
     ),

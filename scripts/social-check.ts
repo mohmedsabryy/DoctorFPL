@@ -18,7 +18,10 @@ import {
   formatPreMidnightPriceWarningMessage,
   truncateTelegramHtml,
 } from "../src/lib/telegram-formatters";
-import { renderPriceChangesCardBuffer } from "../src/server/services/price-card-image";
+import {
+  planOfficialPosterLayout,
+  renderPriceChangesCardBuffer,
+} from "../src/server/services/price-card-image";
 import { querySocialSettings } from "../src/server/services/social-settings";
 
 async function main() {
@@ -236,6 +239,56 @@ async function main() {
   assert.ok(arPredPng.byteLength > 20_000, "AR Predictions PNG non-trivial size");
   assert.equal(ogPng[0], 0x89, "OG PNG magic byte 0");
   assert.ok(ogPng.byteLength > 20_000, "OG PNG non-trivial size");
+
+  console.log("4b. Verifying zero-overlap layout invariants across 0..30 x 0..30 player counts...");
+  for (let r = 0; r <= 30; r += 1) {
+    for (let f = 0; f <= 30; f += 1) {
+      const risers = Array.from({ length: r }, (_, idx) => idx + 1);
+      const fallers = Array.from({ length: f }, (_, idx) => idx + 100);
+      const plan = planOfficialPosterLayout(risers, fallers);
+
+      assert.ok(
+        plan.height >= plan.requiredPosterHeight,
+        `height (${plan.height}) must be >= required (${plan.requiredPosterHeight}) for ${r}R+${f}F`
+      );
+      assert.ok(
+        plan.totalGridRows <= 5,
+        `totalGridRows (${plan.totalGridRows}) must be <= 5 for ${r}R+${f}F`
+      );
+      assert.equal(
+        plan.shownRisers.length + plan.shownFallers.length + plan.overflowCount,
+        r + f,
+        `accounted count matches total for ${r}R+${f}F`
+      );
+
+      const innerW = plan.width - plan.tier.bodyPadX * 2;
+      for (const row of plan.riserRows) {
+        const rowW = row.length * plan.riserCardWidth + Math.max(0, row.length - 1) * plan.tier.colGap;
+        assert.ok(rowW <= innerW, `riser row width (${rowW}) <= innerW (${innerW}) for ${r}R+${f}F`);
+        if (plan.shownRisers.length >= 2) {
+          assert.ok(row.length >= 2, `no 1-card orphan riser row for ${r}R+${f}F`);
+        }
+      }
+      for (const row of plan.fallerRows) {
+        const rowW = row.length * plan.fallerCardWidth + Math.max(0, row.length - 1) * plan.tier.colGap;
+        assert.ok(rowW <= innerW, `faller row width (${rowW}) <= innerW (${innerW}) for ${r}R+${f}F`);
+        if (plan.shownFallers.length >= 2) {
+          assert.ok(row.length >= 2, `no 1-card orphan faller row for ${r}R+${f}F`);
+        }
+      }
+    }
+  }
+  const exactBusy = planOfficialPosterLayout(
+    Array.from({ length: 3 }, (_, i) => i),
+    Array.from({ length: 14 }, (_, i) => i)
+  );
+  assert.equal(exactBusy.tier.key, "dense", "3R+14F selects dense 5-col tier");
+  assert.equal(exactBusy.overflowCount, 0, "3R+14F shows all 17 players without truncation");
+  assert.deepEqual(
+    exactBusy.fallerRows.map((row) => row.length),
+    [5, 5, 4],
+    "14 fallers balance evenly into 5+5+4 rows"
+  );
 
   console.log("5. Checking DB schema tables (SocialSettings, SocialBroadcastLog, UserPreferences)...");
   const settingsFromDb = await querySocialSettings();

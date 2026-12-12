@@ -114,7 +114,7 @@ export async function GET(request: NextRequest) {
       risers = board.players
         .filter((p) => !p.lockedUntilIso && p.priceChangePercent > 0)
         .sort((a, b) => b.priceChangePercent - a.priceChangePercent)
-        .slice(0, 8)
+        .slice(0, 10)
         .map((p) => ({
           id: p.id,
           code: p.code,
@@ -132,7 +132,7 @@ export async function GET(request: NextRequest) {
       fallers = board.players
         .filter((p) => !p.lockedUntilIso && p.priceChangePercent < 0)
         .sort((a, b) => a.priceChangePercent - b.priceChangePercent)
-        .slice(0, 8)
+        .slice(0, 10)
         .map((p) => ({
           id: p.id,
           code: p.code,
