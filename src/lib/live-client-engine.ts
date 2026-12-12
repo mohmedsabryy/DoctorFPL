@@ -797,9 +797,24 @@ export function computeDashboardFromTick(params: {
     totalManagers
   );
 
+  const overallLeagueMeta =
+    staticBundle.leagues.find((l) => l.id === 314) ?? null;
+  const preKickoffOfficialRank =
+    !anyFixtureStarted &&
+    userEval.grossGwPoints === 0 &&
+    overallLeagueMeta?.entryRank &&
+    overallLeagueMeta.entryRank > 0
+      ? overallLeagueMeta.entryRank
+      : null;
+
+  const anchorOfficialRank =
+    preKickoffOfficialRank ??
+    (officialEntryHistory?.overallRank && officialEntryHistory.overallRank > 0
+      ? officialEntryHistory.overallRank
+      : null);
+
   const canAnchorOfficial = Boolean(
-    officialEntryHistory?.overallRank &&
-      officialEntryHistory.overallRank > 0 &&
+    anchorOfficialRank !== null &&
       userEval.provisionalBonusTotal === 0 &&
       !anyMatchInPlay
   );
@@ -807,22 +822,29 @@ export function computeDashboardFromTick(params: {
   let officialCalibrationMode: "postSubs" | "preSubs" | "none" = "none";
   let rankCalibRatio = 1;
 
-  if (
+  if (preKickoffOfficialRank !== null) {
+    // Before kickoff (0 pitch pts), FPL's Overall league `entryRank` already reflects
+    // exact post-hit ranks (including -4/-8 deductions), whereas `picks.entryHistory`
+    // stays pinned to pre-GW rank until the first match updates.
+    officialCalibrationMode = "postSubs";
+    rankCalibRatio =
+      preKickoffOfficialRank / Math.max(1, rawInterpPostSubs);
+  } else if (
     canAnchorOfficial &&
     tick.officialTableHasAutoSubs &&
-    officialEntryHistory!.totalPoints === userEval.liveTotalPoints
+    officialEntryHistory?.totalPoints === userEval.liveTotalPoints
   ) {
     officialCalibrationMode = "postSubs";
     rankCalibRatio =
-      officialEntryHistory!.overallRank! / Math.max(1, rawInterpPostSubs);
+      anchorOfficialRank! / Math.max(1, rawInterpPostSubs);
   } else if (
     canAnchorOfficial &&
     !tick.officialTableHasAutoSubs &&
-    officialEntryHistory!.totalPoints === userEval.preSubsLiveTotalPoints
+    officialEntryHistory?.totalPoints === userEval.preSubsLiveTotalPoints
   ) {
     officialCalibrationMode = "preSubs";
     rankCalibRatio =
-      officialEntryHistory!.overallRank! / Math.max(1, rawInterpPreSubs);
+      anchorOfficialRank! / Math.max(1, rawInterpPreSubs);
   }
 
   const calibratedExactRank = (
@@ -834,14 +856,14 @@ export function computeDashboardFromTick(params: {
       mode === "postSubs" &&
       Math.abs(score - userEval.liveTotalPoints) < 1e-6
     ) {
-      return officialEntryHistory!.overallRank!;
+      return anchorOfficialRank!;
     }
     if (
       officialCalibrationMode === "preSubs" &&
       mode === "preSubs" &&
       Math.abs(score - userEval.preSubsLiveTotalPoints) < 1e-6
     ) {
-      return officialEntryHistory!.overallRank!;
+      return anchorOfficialRank!;
     }
     const raw = interpolateExactRankFromAnchors(
       score,
@@ -892,8 +914,9 @@ export function computeDashboardFromTick(params: {
     postSubsRequiredTotal = calibratedScoreAtRank(refRankForSafety, "postSubs");
   }
 
-  const preSubsSafetyScore = Math.round(preSubsRequiredTotal - userPreGwTotal);
-  const safetyScore = Math.round(postSubsRequiredTotal - userPreGwTotal);
+  const preSubsSafetyScore =
+    Math.round(preSubsRequiredTotal - userPreGwTotal) || 0;
+  const safetyScore = Math.round(postSubsRequiredTotal - userPreGwTotal) || 0;
 
   const rankDelta =
     userPreGwRank !== null ? userPreGwRank - postSubsRank : null;

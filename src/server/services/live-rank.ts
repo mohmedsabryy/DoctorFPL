@@ -45,6 +45,7 @@ import {
   loadManagerLiveBundleBatch,
   loadManagerTransfers,
 } from "@/lib/fpl-manager";
+import { computeDashboardFromTick } from "@/lib/live-client-engine";
 import { MemoryLruCache } from "@/lib/memory-cache";
 import {
   LIVE_TICK_SCHEMA_VERSION,
@@ -73,6 +74,41 @@ const FPL_OVERALL_LEAGUE_ID = 314;
 const DEFAULT_TOTAL_MANAGERS = 11_350_000;
 const COHORT_SNAPSHOT_PREFIX = "live-cohort/v5/gw/";
 const COHORT_BUILD_LOCK_SECONDS = 55;
+const r2EngineTickMemoryCache = new MemoryLruCache<LiveTickSnapshotV1>(
+  "live:r2-tick:l1",
+  16
+);
+
+async function getFreshHetznerR2Tick(
+  gameweekId: number,
+  forceFresh = false
+): Promise<LiveTickSnapshotV1 | null> {
+  if (!isR2Configured()) return null;
+  const cacheKey = `r2-tick:${gameweekId}`;
+  if (!forceFresh) {
+    const mem = r2EngineTickMemoryCache.get(cacheKey);
+    if (mem) return mem;
+  }
+
+  const tick = await getR2Json<LiveTickSnapshotV1>(R2_KEYS.liveTick(gameweekId));
+  if (!tick || tick.v !== LIVE_TICK_SCHEMA_VERSION || tick.source !== "engine") {
+    return null;
+  }
+
+  const ageMs = Date.now() - Date.parse(tick.updatedAt);
+  const hasInPlay = tick.fixtures.some((f) => f.started && !f.finished);
+  const maxAgeMs =
+    tick.allFinished && tick.allBonusConfirmed
+      ? Number.POSITIVE_INFINITY
+      : hasInPlay
+        ? 120_000
+        : 15 * 60_000;
+
+  if (Number.isNaN(ageMs) || ageMs > maxAgeMs) return null;
+
+  r2EngineTickMemoryCache.set(cacheKey, tick, 12_000);
+  return tick;
+}
 const COMPLETE_LEAGUE_MAX_PAGES = 5;
 const COMPLETE_LEAGUE_MAX_MEMBERS = COMPLETE_LEAGUE_MAX_PAGES * 50;
 
@@ -2457,6 +2493,7 @@ export function computeLiveRankIntelligence(params: {
   userPreGwTotal: number;
   userEval: EvaluatedSquadLive;
   officialEntryHistory: FplManagerPicks["entryHistory"];
+  liveOverallLeagueRank?: number | null;
   exactPreGwPageRow: FplClassicLeagueStandingRow | null;
   nearBucketSquads?: CompactCohortSquad[] | null;
   nearBucketCacheKey?: string | null;
@@ -2472,6 +2509,7 @@ export function computeLiveRankIntelligence(params: {
     userPreGwTotal,
     userEval,
     officialEntryHistory,
+    liveOverallLeagueRank = null,
     exactPreGwPageRow,
     nearBucketSquads = null,
     nearBucketCacheKey = null,
@@ -2685,9 +2723,32 @@ export function computeLiveRankIntelligence(params: {
     totalManagers
   );
 
+  let anyFixtureStartedForAnchor = anyMatchInPlay;
+  if (!anyFixtureStartedForAnchor) {
+    for (const rt of livePlayers.values()) {
+      if (rt.startedFixtures > 0 || rt.finishedFixtures > 0) {
+        anyFixtureStartedForAnchor = true;
+        break;
+      }
+    }
+  }
+
+  const preKickoffOfficialRank =
+    !anyFixtureStartedForAnchor &&
+    userEval.grossGwPoints === 0 &&
+    liveOverallLeagueRank &&
+    liveOverallLeagueRank > 0
+      ? liveOverallLeagueRank
+      : null;
+
+  const anchorOfficialRank =
+    preKickoffOfficialRank ??
+    (officialEntryHistory?.overallRank && officialEntryHistory.overallRank > 0
+      ? officialEntryHistory.overallRank
+      : null);
+
   const canAnchorOfficial = Boolean(
-    officialEntryHistory?.overallRank &&
-      officialEntryHistory.overallRank > 0 &&
+    anchorOfficialRank !== null &&
       userEval.provisionalBonusTotal === 0 &&
       !anyMatchInPlay
   );
@@ -2695,22 +2756,26 @@ export function computeLiveRankIntelligence(params: {
   let officialCalibrationMode: "postSubs" | "preSubs" | "none" = "none";
   let rankCalibRatio = 1;
 
-  if (
+  if (preKickoffOfficialRank !== null) {
+    officialCalibrationMode = "postSubs";
+    rankCalibRatio =
+      preKickoffOfficialRank / Math.max(1, rawInterpPostSubs);
+  } else if (
     canAnchorOfficial &&
     officialTableHasAutoSubs &&
-    officialEntryHistory!.totalPoints === userEval.liveTotalPoints
+    officialEntryHistory?.totalPoints === userEval.liveTotalPoints
   ) {
     officialCalibrationMode = "postSubs";
     rankCalibRatio =
-      officialEntryHistory!.overallRank! / Math.max(1, rawInterpPostSubs);
+      anchorOfficialRank! / Math.max(1, rawInterpPostSubs);
   } else if (
     canAnchorOfficial &&
     !officialTableHasAutoSubs &&
-    officialEntryHistory!.totalPoints === userEval.preSubsLiveTotalPoints
+    officialEntryHistory?.totalPoints === userEval.preSubsLiveTotalPoints
   ) {
     officialCalibrationMode = "preSubs";
     rankCalibRatio =
-      officialEntryHistory!.overallRank! / Math.max(1, rawInterpPreSubs);
+      anchorOfficialRank! / Math.max(1, rawInterpPreSubs);
   }
 
   const calibratedExactRank = (
@@ -2722,14 +2787,14 @@ export function computeLiveRankIntelligence(params: {
       mode === "postSubs" &&
       Math.abs(score - userEval.liveTotalPoints) < 1e-6
     ) {
-      return officialEntryHistory!.overallRank!;
+      return anchorOfficialRank!;
     }
     if (
       officialCalibrationMode === "preSubs" &&
       mode === "preSubs" &&
       Math.abs(score - userEval.preSubsLiveTotalPoints) < 1e-6
     ) {
-      return officialEntryHistory!.overallRank!;
+      return anchorOfficialRank!;
     }
     const raw = interpolateExactRankFromAnchors(
       score,
@@ -2780,8 +2845,9 @@ export function computeLiveRankIntelligence(params: {
     postSubsRequiredTotal = calibratedScoreAtRank(refRankForSafety, "postSubs");
   }
 
-  const preSubsSafetyScore = Math.round(preSubsRequiredTotal - userPreGwTotal);
-  const safetyScore = Math.round(postSubsRequiredTotal - userPreGwTotal);
+  const preSubsSafetyScore =
+    Math.round(preSubsRequiredTotal - userPreGwTotal) || 0;
+  const safetyScore = Math.round(postSubsRequiredTotal - userPreGwTotal) || 0;
 
   const rankDelta =
     userPreGwRank !== null ? userPreGwRank - postSubsRank : null;
@@ -3787,6 +3853,42 @@ export async function loadLiveManagerDashboard(
     }
   }
 
+  // Fast Path: when the standalone Hetzner Engine has a fresh 150k-squad R2 tick,
+  // compute SSR directly from it in ~3ms (Exact Top 10k + 18 Near-Rank bands, 0 Redis cohort reads!).
+  const r2EngineTick = await getFreshHetznerR2Tick(gameweekId, forceFresh);
+  if (r2EngineTick) {
+    const staticRes = await loadManagerStaticBundle(managerId, gameweekId, {
+      forceFresh,
+    });
+    if (staticRes.ok) {
+      const data = computeDashboardFromTick({
+        staticBundle: staticRes.bundle,
+        tick: r2EngineTick,
+        gameweeks: staticRes.gameweeks,
+        lean,
+      });
+      return {
+        ok: true,
+        data,
+        needsLiveRefresh: false,
+        needsFullCohortBuild: false,
+        needsNightlyCohortRebuild: false,
+        needsPopularTransfersWarm: false,
+        pendingNearBucketWarm: null,
+      };
+    }
+    if (staticRes.reason === "gameweek_updating") {
+      return {
+        ok: false,
+        reason: "gameweek_updating",
+        gameweekId: staticRes.gameweekId,
+      };
+    }
+    if (staticRes.reason === "not_found" || staticRes.reason === "invalid_id") {
+      return { ok: false, reason: staticRes.reason };
+    }
+  }
+
   const [
     managerBatch,
     { bundle, needsBackgroundRefresh },
@@ -3931,6 +4033,7 @@ export async function loadLiveManagerDashboard(
     userPreGwTotal: preGwTotalPoints,
     userEval: squadEval,
     officialEntryHistory: loadedPicks.data.entryHistory,
+    liveOverallLeagueRank: overallLeagueMeta?.entryRank ?? null,
     exactPreGwPageRow,
     nearBucketSquads: nearBucketResult?.squads ?? null,
     nearBucketCacheKey: nearBucketResult
