@@ -1170,7 +1170,9 @@ export function LiveHub({
                             Math.round((shownSafety / scaleMax) * 100)
                           )
                         )
-                      : 0;
+                      : shownSafetyDelta < 0
+                        ? 50
+                        : 35;
 
                   const safetyProgressPct =
                     shownSafety > 0
@@ -1183,7 +1185,11 @@ export function LiveHub({
                             )
                           )
                         )
-                      : 100;
+                      : shownSafetyDelta < 0
+                        ? 12
+                        : shownSafetyDelta > 0
+                          ? 60
+                          : 35;
 
                   return (
                     <div
