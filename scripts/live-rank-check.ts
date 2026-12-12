@@ -12,6 +12,7 @@ function check(name: string, ok: boolean, detail = ""): void {
 async function main(): Promise<void> {
   const {
     buildLivePlayerMap,
+    buildSquadEdgeRadar,
     compareViewerWithRival,
     computeH2HComebackProjection,
     evaluateSquadLive,
@@ -259,6 +260,148 @@ async function main(): Promise<void> {
     "xPts H2H comeback projection returns valid probability",
     proj.winProbabilityPct >= 0 && proj.winProbabilityPct <= 100,
     `prob=${proj.winProbabilityPct}%, settled=${proj.isSettled}`
+  );
+
+  // Clean-sheet & 60-min Edge Radar regression checks (FWD vs DEF/MID, conceded vs intact, red card)
+  const csTestPlayers = [
+    typeMeta(201, 21, 1, "GKP"), // Team 21: live 1-0 at 54' (CS intact)
+    typeMeta(202, 21, 2, "DEF"), // Team 21: live 1-0 at 54' (CS intact -> +5)
+    typeMeta(203, 21, 3, "MID"), // Team 21: live 1-0 at 54' (CS intact -> +2)
+    typeMeta(204, 21, 4, "FWD"), // Team 21: live 1-0 at 54' (FWD NEVER CS -> +2 for 2x cap)
+    typeMeta(205, 22, 2, "DEF"), // Team 22: live 1-1 at 54' (conceded -> NO CS, +1)
+    typeMeta(206, 22, 4, "FWD"), // Team 22: live 1-1 at 54' (FWD & conceded -> NO CS, +1)
+    typeMeta(207, 21, 2, "DEF"), // Team 21: red card at 50' -> NO 60-min lock alert
+    typeMeta(208, 23, 2, "DEF"), // Team 23: FT 2-0, 90' -> cleanSheet = true
+    typeMeta(209, 23, 3, "MID"), // Team 23: FT 2-0, 90' -> cleanSheet = true
+    typeMeta(210, 23, 4, "FWD"), // Team 23: FT 2-0, 90', raw clean_sheets=1 -> cleanSheet = false!
+    typeMeta(211, 24, 3, "MID"),
+    typeMeta(212, 24, 1, "GKP"),
+    typeMeta(213, 24, 2, "DEF"),
+    typeMeta(214, 24, 3, "MID"),
+    typeMeta(215, 24, 4, "FWD"),
+  ];
+  const csTestBundle: Parameters<typeof buildLivePlayerMap>[0] = {
+    gameweekId: 15,
+    teamIds: [21, 22, 23, 24],
+    allFinished: false,
+    allBonusConfirmed: false,
+    fixtures: [
+      {
+        id: 501,
+        event: 15,
+        kickoff_time: "2026-12-12T15:00:00Z",
+        team_h: 21,
+        team_a: 24,
+        team_h_score: 1,
+        team_a_score: 0,
+        started: true,
+        finished: false,
+        minutes: 54,
+      },
+      {
+        id: 502,
+        event: 15,
+        kickoff_time: "2026-12-12T15:00:00Z",
+        team_h: 22,
+        team_a: 24,
+        team_h_score: 1,
+        team_a_score: 1,
+        started: true,
+        finished: false,
+        minutes: 54,
+      },
+      {
+        id: 503,
+        event: 15,
+        kickoff_time: "2026-12-12T12:30:00Z",
+        team_h: 23,
+        team_a: 24,
+        team_h_score: 2,
+        team_a_score: 0,
+        started: true,
+        finished: true,
+        minutes: 90,
+      },
+    ],
+    live: {
+      elements: [
+        { id: 201, stats: { minutes: 54, total_points: 1, bps: 10 }, fixtureMap: { "501": { minutes: 54 } } },
+        { id: 202, stats: { minutes: 54, total_points: 1, bps: 12 }, fixtureMap: { "501": { minutes: 54 } } },
+        { id: 203, stats: { minutes: 54, total_points: 1, bps: 11 }, fixtureMap: { "501": { minutes: 54 } } },
+        { id: 204, stats: { minutes: 54, total_points: 5, goals_scored: 1, bps: 28 }, fixtureMap: { "501": { minutes: 54 } } },
+        { id: 205, stats: { minutes: 54, total_points: 1, goals_conceded: 1, bps: 9 }, fixtureMap: { "502": { minutes: 54 } } },
+        { id: 206, stats: { minutes: 54, total_points: 5, goals_scored: 1, goals_conceded: 1, bps: 26 }, fixtureMap: { "502": { minutes: 54 } } },
+        { id: 207, stats: { minutes: 50, total_points: -2, red_cards: 1, bps: -2 }, fixtureMap: { "501": { minutes: 50 } } },
+        { id: 208, stats: { minutes: 90, total_points: 6, clean_sheets: 1, bps: 24 }, fixtureMap: { "503": { minutes: 90 } } },
+        { id: 209, stats: { minutes: 90, total_points: 3, clean_sheets: 1, bps: 16 }, fixtureMap: { "503": { minutes: 90 } } },
+        { id: 210, stats: { minutes: 90, total_points: 6, goals_scored: 1, clean_sheets: 1, bps: 30 }, fixtureMap: { "503": { minutes: 90 } } },
+        { id: 211, stats: { minutes: 0, total_points: 0, bps: 0 } },
+      ],
+    },
+  };
+  const csLiveMap = buildLivePlayerMap(csTestBundle, csTestPlayers);
+  const csPicks = {
+    activeChip: null,
+    automaticSubs: [],
+    entryHistory: {
+      event: 15,
+      points: 0,
+      totalPoints: 500,
+      rank: null,
+      overallRank: 100000,
+      bank: 10,
+      value: 1000,
+      eventTransfers: 0,
+      eventTransfersCost: 0,
+      pointsOnBench: 0,
+    },
+    picks: [
+      { element: 201, position: 1, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 202, position: 2, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 205, position: 3, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 207, position: 4, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 208, position: 5, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 203, position: 6, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 209, position: 7, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 211, position: 8, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 204, position: 9, multiplier: 2, isCaptain: true, isViceCaptain: false },
+      { element: 206, position: 10, multiplier: 1, isCaptain: false, isViceCaptain: true },
+      { element: 210, position: 11, multiplier: 1, isCaptain: false, isViceCaptain: false },
+      { element: 212, position: 12, multiplier: 0, isCaptain: false, isViceCaptain: false },
+      { element: 213, position: 13, multiplier: 0, isCaptain: false, isViceCaptain: false },
+      { element: 214, position: 14, multiplier: 0, isCaptain: false, isViceCaptain: false },
+      { element: 215, position: 15, multiplier: 0, isCaptain: false, isViceCaptain: false },
+    ],
+  };
+  const csSquad = evaluateSquadLive(csPicks, csLiveMap, 500);
+  const csRadar = buildSquadEdgeRadar(csSquad);
+  const m60For = (id: number) => csRadar.find((r) => r.id === `m60-${id}`);
+
+  check(
+    "FWD never earns cleanSheet flag even with raw clean_sheets=1 in a 2-0 win, while DEF & MID do",
+    csLiveMap.get(210)?.cleanSheet === false &&
+      csLiveMap.get(210)?.cleanSheetsCount === 0 &&
+      csLiveMap.get(208)?.cleanSheet === true &&
+      csLiveMap.get(209)?.cleanSheet === true,
+    `fwd=${csLiveMap.get(210)?.cleanSheet}, def=${csLiveMap.get(208)?.cleanSheet}, mid=${csLiveMap.get(209)?.cleanSheet}`
+  );
+
+  check(
+    "60-min radar shows CS ONLY for GKP/DEF/MID with 0 conceded; FWD & conceded DEF get appearance-only; red-carded gets none",
+    m60For(201)?.kind === "mins_60_cs_imminent" &&
+      m60For(201)?.bonusPoints === 5 &&
+      m60For(202)?.kind === "mins_60_cs_imminent" &&
+      m60For(202)?.bonusPoints === 5 &&
+      m60For(203)?.kind === "mins_60_cs_imminent" &&
+      m60For(203)?.bonusPoints === 2 &&
+      m60For(204)?.kind === "mins_60_imminent" &&
+      m60For(204)?.bonusPoints === 2 &&
+      m60For(205)?.kind === "mins_60_imminent" &&
+      m60For(205)?.bonusPoints === 1 &&
+      m60For(206)?.kind === "mins_60_imminent" &&
+      m60For(206)?.bonusPoints === 1 &&
+      m60For(207) === undefined,
+    `def0=${m60For(202)?.kind}(+${m60For(202)?.bonusPoints}), mid0=${m60For(203)?.kind}(+${m60For(203)?.bonusPoints}), fwdCap0=${m60For(204)?.kind}(+${m60For(204)?.bonusPoints}), defConceded=${m60For(205)?.kind}(+${m60For(205)?.bonusPoints})`
   );
 
   // Live FPL integration check on active Gameweek

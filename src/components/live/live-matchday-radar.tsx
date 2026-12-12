@@ -16,7 +16,11 @@ import type {
   MatchdayStakeCard,
 } from "@/lib/live-scoring";
 import { cn } from "@/lib/utils";
-import { formatCompactRankSymbol, formatPointsText } from "./live-format";
+import {
+  formatCompactRankSymbol,
+  formatMinutesText,
+  formatPointsText,
+} from "./live-format";
 
 type MatchFilterMode = "all" | "mine" | "live" | "helped" | "hurt";
 type LensTier = "near" | "top10k";
@@ -48,9 +52,15 @@ function describeLiveRadarItem(
         pts: item.bonusPoints,
         gap: item.gapValue,
       });
+    case "mins_60_cs_imminent":
+      return format(copy.radarMins60CsImminent, {
+        mins: formatMinutesText(item.gapValue, copy),
+        pts: item.bonusPoints,
+      });
     case "mins_60_imminent":
       return format(copy.radarMins60Imminent, {
-        gap: item.gapValue,
+        mins: formatMinutesText(item.gapValue, copy),
+        pts: item.bonusPoints,
       });
     default:
       return format(copy.radarBonusEarned, {
@@ -417,10 +427,13 @@ const MatchImpactCard = memo(function MatchImpactCard({
                   ? liveAlertsByPlayer.get(item.player.id)
                   : undefined;
 
+                const showCleanSheet =
+                  item.cleanSheet && item.player.positionId <= 3;
+
                 const hasTags =
                   item.goals > 0 ||
                   item.assists > 0 ||
-                  item.cleanSheet ||
+                  showCleanSheet ||
                   item.bonusPoints > 0 ||
                   item.defconEarned ||
                   item.savesEarned > 0 ||
@@ -478,7 +491,7 @@ const MatchImpactCard = memo(function MatchImpactCard({
                                 {formatAssistTag(item.assists, copy)}
                               </span>
                             ) : null}
-                            {item.cleanSheet ? (
+                            {showCleanSheet ? (
                               <span className="rounded bg-sky-soft px-1.5 py-0.5 font-bold text-sky-strong">
                                 {copy.matchTagCs}
                               </span>
@@ -617,11 +630,13 @@ const MatchImpactCard = memo(function MatchImpactCard({
 
             <div className="space-y-2">
               {rivalThreats.map((item) => {
+                const showCleanSheet =
+                  item.cleanSheet && item.player.positionId <= 3;
                 const hasTags =
                   match.started &&
                   (item.goals > 0 ||
                     item.assists > 0 ||
-                    item.cleanSheet ||
+                    showCleanSheet ||
                     item.bonusPoints > 0 ||
                     item.defconEarned ||
                     item.savesEarned > 0);
@@ -673,7 +688,7 @@ const MatchImpactCard = memo(function MatchImpactCard({
                                 {formatAssistTag(item.assists, copy)}
                               </span>
                             ) : null}
-                            {item.cleanSheet ? (
+                            {showCleanSheet ? (
                               <span className="rounded bg-sky-soft px-1.5 py-0.5 font-bold text-sky-strong">
                                 {copy.matchTagCs}
                               </span>
@@ -1130,10 +1145,12 @@ const DesktopMatchStageCard = memo(function DesktopMatchStageCard({
                   const liveAlert = isLive
                     ? liveAlertsByPlayer.get(item.player.id)
                     : undefined;
+                  const showCleanSheet =
+                    item.cleanSheet && item.player.positionId <= 3;
                   const hasTags =
                     item.goals > 0 ||
                     item.assists > 0 ||
-                    item.cleanSheet ||
+                    showCleanSheet ||
                     item.bonusPoints > 0 ||
                     item.defconEarned ||
                     item.savesEarned > 0 ||
@@ -1224,7 +1241,7 @@ const DesktopMatchStageCard = memo(function DesktopMatchStageCard({
                               {formatAssistTag(item.assists, copy)}
                             </span>
                           ) : null}
-                          {item.cleanSheet ? (
+                          {showCleanSheet ? (
                             <span className="rounded bg-sky-soft px-1.5 py-0.5 font-bold text-sky-strong">
                               {copy.matchTagCs}
                             </span>
@@ -1350,11 +1367,13 @@ const DesktopMatchStageCard = memo(function DesktopMatchStageCard({
             {showRivalsSection ? (
               <div className="space-y-2.5">
                 {rivalThreats.map((item) => {
+                  const showCleanSheet =
+                    item.cleanSheet && item.player.positionId <= 3;
                   const hasTags =
                     match.started &&
                     (item.goals > 0 ||
                       item.assists > 0 ||
-                      item.cleanSheet ||
+                      showCleanSheet ||
                       item.bonusPoints > 0 ||
                       item.defconEarned ||
                       item.savesEarned > 0);
@@ -1432,7 +1451,7 @@ const DesktopMatchStageCard = memo(function DesktopMatchStageCard({
                               {formatAssistTag(item.assists, copy)}
                             </span>
                           ) : null}
-                          {item.cleanSheet ? (
+                          {showCleanSheet ? (
                             <span className="rounded bg-sky-soft px-1.5 py-0.5 font-bold text-sky-strong">
                               {copy.matchTagCs}
                             </span>

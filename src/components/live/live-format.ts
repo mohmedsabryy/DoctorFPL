@@ -38,6 +38,19 @@ export function formatSignedPointsText(
   return `\u200E${sign}${abs} ${unit}`;
 }
 
+export function formatMinutesText(
+  mins: number,
+  copy: Dictionary["live"]
+): string {
+  const abs = Math.abs(Math.round(mins));
+  if (abs === 1) return copy.minsSingleFormatted;
+  if (abs === 2) return copy.minsDualFormatted;
+  if (abs >= 3 && abs <= 10) {
+    return format(copy.minsFewFormatted, { mins: abs });
+  }
+  return format(copy.minsFormatted, { mins: abs });
+}
+
 const plainIntFmt = new Intl.NumberFormat("en-US");
 
 /**

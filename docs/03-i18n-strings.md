@@ -2502,7 +2502,8 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `live.radarSavesImminent` | 1 save away from +{pts} pt ({cur}/{target}) | تصدي واحد يفصله عن +{pts} نقطة ({cur}/{target}) |
 | `live.radarBpsChasing` | {gap} BPS away from entering bonus! | يبعد {gap} نقطة BPS عن دخول البونص! |
 | `live.radarBpsFragile` | In +{pts} bonus — {gap} BPS cushion | داخل البونص (+{pts}) بفارق {gap} BPS |
-| `live.radarMins60Imminent` | {gap} mins to lock 60-min & CS pts | باقي {gap} دقيقة لتثبيت الـ 60 دقيقة والكلين شيت |
+| `live.radarMins60Imminent` | {mins} to lock 60-min (+{pts}) | باقي {mins} لتثبيت الـ 60 دقيقة (⁦+{pts}⁩) |
+| `live.radarMins60CsImminent` | {mins} to lock 60-min & CS (+{pts}) | باقي {mins} لتثبيت الـ 60 دقيقة والكلين شيت (⁦+{pts}⁩) |
 | `live.radarDefconEarned` | Locked +{pts} DEFCON pts ({cur}/{target}) | حصد +{pts} نقطة مساهمات دفاعية ({cur}/{target}) |
 | `live.radarDefconMiss` | Stopped at {cur}/{target} DEFCON ({gap} short) | توقف عند {cur}/{target} مساهمة دفاعية (بفارق {gap}) |
 | `live.radarBonusEarned` | Won +{pts} bonus ({cur} BPS) | حصد +{pts} بونص ({cur} BPS) |
@@ -2532,6 +2533,9 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `live.ptsFormatted` | {pts} pts | {pts} نقطة |
 | `live.ptsSingleFormatted` | 1 pt | نقطة واحدة |
 | `live.ptsDualFormatted` | 2 pts | نقطتان |
+| `live.minsSingleFormatted` | 1 min | دقيقة |
+| `live.minsDualFormatted` | 2 mins | دقيقتين |
+| `live.minsFewFormatted` | {mins} mins | {mins} دقائق |
 | `live.minsFormatted` | {mins} mins | {mins} دقيقة |
 | `live.tierName1k` | 1K | 1K |
 | `live.tierName10k` | 10K | 10K |
@@ -3353,4 +3357,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3198 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3202 keys, generated from `src/i18n/dictionaries/en.ts`._

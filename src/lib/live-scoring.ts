@@ -181,6 +181,7 @@ export type EdgeRadarKind =
   | "saves_imminent"
   | "bps_chasing"
   | "bps_fragile"
+  | "mins_60_cs_imminent"
   | "mins_60_imminent"
   | "defcon_earned"
   | "defcon_narrow_miss"
@@ -618,12 +619,17 @@ export function buildLivePlayerMap(
     const penaltiesSaved = readStat(stats, "penalties_saved");
     const penaltiesMissed = readStat(stats, "penalties_missed");
     const bps = readStat(stats, "bps");
-    const rawCleanSheets = readStat(stats, "clean_sheets");
-    const computedCleanSheets = badges.filter((b) => {
-      if (!b.started || b.minutesPlayed < 60) return false;
-      const conceded = b.isHome ? (b.awayScore ?? 0) : (b.homeScore ?? 0);
-      return conceded === 0;
-    }).length;
+    const canEarnCleanSheet = player.positionId <= 3;
+    const rawCleanSheets = canEarnCleanSheet
+      ? readStat(stats, "clean_sheets")
+      : 0;
+    const computedCleanSheets = canEarnCleanSheet
+      ? badges.filter((b) => {
+          if (!b.started || b.minutesPlayed < 60) return false;
+          const conceded = b.isHome ? (b.awayScore ?? 0) : (b.homeScore ?? 0);
+          return conceded === 0;
+        }).length
+      : 0;
     const cleanSheetsCount =
       rawCleanSheets > 0 ? rawCleanSheets : computedCleanSheets;
     const cleanSheet = cleanSheetsCount > 0;
@@ -1401,20 +1407,37 @@ export function buildSquadEdgeRadar(squad: EvaluatedSquadLive): EdgeRadarItem[] 
     const p = slot.player!;
     const mult = slot.effectiveMultiplier;
 
-    // 1. Live 60-minute appearance + CS lock countdown
-    if (slot.hasInPlayFixture && slot.minutes >= 45 && slot.minutes < 60) {
+    // 1. Live 60-minute appearance (+ CS only for GKP/DEF/MID when match CS is still intact)
+    const inPlayFix = slot.fixtures.find((f) => f.started && !f.finished);
+    const activeInPlayMinutes = inPlayFix
+      ? inPlayFix.minutesPlayed
+      : slot.minutes;
+    if (
+      slot.hasInPlayFixture &&
+      slot.redCards === 0 &&
+      activeInPlayMinutes >= 45 &&
+      activeInPlayMinutes < 60
+    ) {
+      const concededInPlay = inPlayFix
+        ? inPlayFix.isHome
+          ? (inPlayFix.awayScore ?? 0)
+          : (inPlayFix.homeScore ?? 0)
+        : 1;
+      const canLockCs = p.positionId <= 3 && concededInPlay === 0;
+      const rawPointsAt60 = canLockCs ? (p.positionId <= 2 ? 5 : 2) : 1;
+
       items.push({
         id: `m60-${p.id}`,
-        kind: "mins_60_imminent",
+        kind: canLockCs ? "mins_60_cs_imminent" : "mins_60_imminent",
         isLiveUrgent: true,
         tone: "imminent",
         player: p,
         multiplier: mult,
-        currentValue: slot.minutes,
+        currentValue: activeInPlayMinutes,
         targetValue: 60,
-        gapValue: 60 - slot.minutes,
-        bonusPoints: p.positionId <= 2 ? 5 : p.positionId === 3 ? 2 : 1,
-        progressPercent: Math.round((slot.minutes / 60) * 100),
+        gapValue: 60 - activeInPlayMinutes,
+        bonusPoints: rawPointsAt60 * mult,
+        progressPercent: Math.round((activeInPlayMinutes / 60) * 100),
       });
     }
 
