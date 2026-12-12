@@ -3173,17 +3173,31 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `social.tg.liveAlertCardRemainingPart` | {left} left | متبقي {left} |
 | `social.tg.liveAlertCardPlayedMeta` | {played} of {total} played • {left} left | لعب {played} من {total} · متبقي {left} |
 | `social.tg.liveAlertCardAllPlayed` | All {total} played | لعب {total} من {total} |
-| `social.tg.liveAlertCardRankSwingLabel` | LIVE RANK SWING | حركة الترتيب المباشر |
-| `social.tg.liveAlertCardRevealHint` | Exact rank & pitch on doctorfpl.com | ترتيبك الكامل وتشكيلتك على doctorfpl.com |
+| `social.tg.liveAlertCardRankSwingLabel` | LIVE RANK IMPACT | تأثير الترتيب المباشر |
+| `social.tg.liveAlertCardRevealHint` | Track your live rank & squad on doctorfpl.com | تابع ترتيبك المباشر وتشكيلتك على doctorfpl.com |
 | `social.tg.liveAlertCardSafety` | SAFETY | الأمان |
 | `social.tg.liveAlertCardAverage` | AVERAGE | المتوسط |
-| `social.tg.liveAlertCardTop10k` | TOP 10K AVG | متوسط أول 10K |
+| `social.tg.liveAlertCardTop10k` | TOP 10K | أول 10K |
 | `social.tg.liveAlertCardFooterUrl` | doctorfpl.com/live | doctorfpl.com/live |
 | `social.tg.liveAlertSampleTeamName` | Doctor Fantasy XI | فريق دكتور فانتازي |
 | `social.tg.liveAlertCardMultiEvent` | +{count} more | +{count} أحداث |
 | `social.tg.liveAlertCardExtraOne` | more | حدث إضافي |
 | `social.tg.liveAlertCardExtraMany` | more | أحداث أخرى |
-| `social.tg.liveAlertCardLivePulse` | LIVE MATCHDAY PULSE | نبض الجولة المباشر |
+| `social.tg.liveAlertCardLivePulse` | LIVE MATCHDAY PULSE | نبض جولتك المباشر |
+| `social.tg.liveAlertCardStarTag` | GW STAR | نجم جولتك |
+| `social.tg.liveAlertBannerGoal` | GOAL! {player} | هدف! {player} |
+| `social.tg.liveAlertBannerGoalCap` | CAPTAIN GOAL! {player} | هدف كابتنك! {player} |
+| `social.tg.liveAlertBannerGoalTc` | TRIPLE CAPTAIN GOAL! {player} | هدف تريبل كابتن! {player} |
+| `social.tg.liveAlertBannerAssist` | ASSIST! {player} | أسيست! {player} |
+| `social.tg.liveAlertBannerPenSave` | PENALTY SAVED! {player} | تصدي لركلة جزاء! {player} |
+| `social.tg.liveAlertBannerPenMiss` | PENALTY MISSED! {player} | ركلة جزاء ضائعة! {player} |
+| `social.tg.liveAlertBannerRedCard` | RED CARD! {player} | بطاقة حمراء! {player} |
+| `social.tg.liveAlertBannerOwnGoal` | OWN GOAL! {player} | هدف عكسي! {player} |
+| `social.tg.liveAlertBannerCsLost` | CLEAN SHEET WIPED! {player} | ضاع الكلين شيت! {player} |
+| `social.tg.liveAlertBannerDefcon` | DEFCON BONUS! {player} | نقاط DEFCON! {player} |
+| `social.tg.liveAlertBannerBonus` | BONUS CONFIRMED! {player} | بونص مؤكد! {player} |
+| `social.tg.liveAlertBannerVar` | VAR UPDATE! {player} | تحديث VAR! {player} |
+| `social.tg.liveAlertBannerPulse` | LIVE MATCHDAY PULSE | نبض جولتك المباشر |
 
 #### social.adminHub
 
@@ -3436,4 +3450,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3277 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3291 keys, generated from `src/i18n/dictionaries/en.ts`._

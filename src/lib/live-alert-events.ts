@@ -86,6 +86,15 @@ export type LiveAlertCardData = {
     effectivePointsDelta: number;
     extraEventsCount: number;
   } | null;
+  /** Top-performing active squad player (or Captain) featured on `/live` pulse cards. */
+  pulseStar?: {
+    playerCode: number;
+    playerName: string;
+    teamCode: number;
+    teamShort: string;
+    multiplier: number;
+    gwPoints: number;
+  } | null;
   verdictTone: "up" | "down" | "neutral";
   safetyScore: number;
   safetyDelta: number;
@@ -491,6 +500,49 @@ export function buildLiveAlertCardData({
   const hasLiveFixture = dashboard.fixtures.some((f) => f.started && !f.finished);
   const isLive = hasLiveFixture || !dashboard.allMatchesFinished;
 
+  // Resolve top GW star (or Captain) so `/live` pulse cards still showcase a hero player!
+  let pulseStar: LiveAlertCardData["pulseStar"] = null;
+  if (!primary) {
+    const scoringSlots = [
+      ...dashboard.squad.pitchStarters,
+      ...dashboard.squad.benchSlots,
+    ].filter((s) => s.isActiveScoring && s.player);
+
+    scoringSlots.sort((a, b) => {
+      if (b.multipliedPoints !== a.multipliedPoints) {
+        return b.multipliedPoints - a.multipliedPoints;
+      }
+      if (b.effectiveMultiplier !== a.effectiveMultiplier) {
+        return b.effectiveMultiplier - a.effectiveMultiplier;
+      }
+      return b.rawPoints - a.rawPoints;
+    });
+
+    const bestSlot = scoringSlots[0] ?? null;
+    if (bestSlot?.player) {
+      pulseStar = {
+        playerCode: bestSlot.player.code,
+        playerName: bestSlot.player.webName,
+        teamCode: bestSlot.player.teamCode,
+        teamShort: bestSlot.player.teamShort,
+        multiplier: bestSlot.effectiveMultiplier,
+        gwPoints: bestSlot.multipliedPoints,
+      };
+    } else if (
+      dashboard.rank.captainComparison.yourCaptainName &&
+      dashboard.rank.captainComparison.yourCaptainCode
+    ) {
+      pulseStar = {
+        playerCode: dashboard.rank.captainComparison.yourCaptainCode,
+        playerName: dashboard.rank.captainComparison.yourCaptainName,
+        teamCode: 0,
+        teamShort: "",
+        multiplier: 2,
+        gwPoints: dashboard.rank.captainComparison.yourCaptainPoints,
+      };
+    }
+  }
+
   return {
     locale,
     mode: primary ? "event" : "pulse",
@@ -510,6 +562,7 @@ export function buildLiveAlertCardData({
           extraEventsCount: Math.max(0, events.length - 1),
         }
       : null,
+    pulseStar,
     verdictTone,
     safetyScore,
     safetyDelta,
