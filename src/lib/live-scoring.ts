@@ -72,6 +72,8 @@ export type LivePlayerRuntime = {
   startedFixtures: number;
   finishedFixtures: number;
   allFixturesFinished: boolean;
+  /** True when all GW fixtures are finished OR live with lineup minutes flowing (or Blank GW). */
+  allFixturesStartedPlay: boolean;
   hasInPlayFixture: boolean;
   hasRemainingFixture: boolean;
   fixtures: PlayerFixtureBadge[];
@@ -457,6 +459,7 @@ export function buildLivePlayerMap(
   const provisionalBonusByPlayer = new Map<number, number>();
   const bpsGapByPlayer = new Map<number, number>();
   const bpsCushionByPlayer = new Map<number, number>();
+  const fixtureHasLiveLineup = new Set<number>();
 
   for (const fix of fixtures) {
     const isStarted = Boolean(fix.started) || fix.finished;
@@ -493,6 +496,13 @@ export function buildLivePlayerMap(
       if (mins > 0) {
         bpsCandidates.push({ playerId: p.id, minutes: mins, bps, confirmedBonus });
       }
+    }
+
+    // Mark fixture as having live lineups flowing once finished OR at least 1
+    // participant has `minutes > 0` (guards against kickoff 30-60s lag where
+    // `started: true` arrives before FPL populates `minutes = 1` for starters).
+    if (fix.finished || bpsCandidates.length > 0) {
+      fixtureHasLiveLineup.add(fix.id);
     }
 
     const provisionalMap = !hasConfirmedFixtureBonus
@@ -556,6 +566,7 @@ export function buildLivePlayerMap(
 
     const fixtureCount = teamFixtures.length;
     let startedFixtures = 0;
+    let startedLineupFixtures = 0;
     let finishedFixtures = 0;
 
     const badges: PlayerFixtureBadge[] = teamFixtures.map((fix) => {
@@ -563,6 +574,7 @@ export function buildLivePlayerMap(
       const oppId = isHome ? fix.team_a : fix.team_h;
       const started = Boolean(fix.started) || fix.finished;
       if (started) startedFixtures += 1;
+      if (fixtureHasLiveLineup.has(fix.id)) startedLineupFixtures += 1;
       if (fix.finished) finishedFixtures += 1;
 
       const fixStats =
@@ -586,6 +598,8 @@ export function buildLivePlayerMap(
 
     const allFixturesFinished =
       fixtureCount === 0 || finishedFixtures === fixtureCount;
+    const allFixturesStartedPlay =
+      fixtureCount === 0 || startedLineupFixtures === fixtureCount;
     const hasInPlayFixture = startedFixtures > finishedFixtures;
     const hasRemainingFixture = finishedFixtures < fixtureCount;
 
@@ -662,6 +676,7 @@ export function buildLivePlayerMap(
       startedFixtures,
       finishedFixtures,
       allFixturesFinished,
+      allFixturesStartedPlay,
       hasInPlayFixture,
       hasRemainingFixture,
       fixtures: badges,
@@ -681,9 +696,9 @@ type WorkingSlot = {
   runtime: LivePlayerRuntime | null;
 };
 
-function isLockedZeroMinutes(slot: WorkingSlot): boolean {
+function isSubEligibleZeroMinutes(slot: WorkingSlot): boolean {
   if (!slot.runtime) return false;
-  return slot.runtime.minutes === 0 && slot.runtime.allFixturesFinished;
+  return slot.runtime.minutes === 0 && slot.runtime.allFixturesStartedPlay;
 }
 
 /**
@@ -738,7 +753,7 @@ export function evaluateSquadLive(
   if (!isBenchBoost && officialAutoSubs.length === 0) {
     const starterSnapshot = [...starters];
     for (const starterSlot of starterSnapshot) {
-      if (!isLockedZeroMinutes(starterSlot)) continue;
+      if (!isSubEligibleZeroMinutes(starterSlot)) continue;
 
       const starterRules = starters.map((s) => ({
         id: s.element,
@@ -753,7 +768,7 @@ export function evaluateSquadLive(
       for (const candidate of bench) {
         if (subbedInIds.has(candidate.element)) continue;
         if (subbedOutIds.has(candidate.element)) continue;
-        if (isLockedZeroMinutes(candidate)) continue;
+        if (isSubEligibleZeroMinutes(candidate)) continue;
 
         const verdict = checkSubstitution(
           starterRules,
@@ -822,8 +837,9 @@ export function evaluateSquadLive(
   );
 
   const captainLockedOut =
-    officialVicePromoted || (captainSlot ? isLockedZeroMinutes(captainSlot) : true);
-  const viceLockedOut = viceSlot ? isLockedZeroMinutes(viceSlot) : true;
+    officialVicePromoted ||
+    (captainSlot ? isSubEligibleZeroMinutes(captainSlot) : true);
+  const viceLockedOut = viceSlot ? isSubEligibleZeroMinutes(viceSlot) : true;
 
   let activeCaptainId: number | null = null;
   let viceCaptainActivated = false;
@@ -897,11 +913,15 @@ export function evaluateSquadLive(
   const allSlots = [...pitchStarters, ...benchSlots];
   const scoringSlots = allSlots.filter((s) => s.isActiveScoring);
 
-  // Compute Pre-Subs Gross Points (original starting XI, original Captain only)
+  // Compute Pre-Subs Gross Points (original starting XI before live OR official auto-subs, original Captain only)
   const originalCapId = working.find((s) => s.isCaptain)?.element ?? null;
   let preSubsGrossGwPoints = 0;
   for (const w of working) {
-    const inOriginalScoring = isBenchBoost || w.originalSlot <= 11;
+    let inOriginalScoring = isBenchBoost || w.originalSlot <= 11;
+    if (!isBenchBoost && officialAutoSubs.length > 0) {
+      if (officialInSet.has(w.element)) inOriginalScoring = false;
+      else if (officialOutSet.has(w.element)) inOriginalScoring = true;
+    }
     if (!inOriginalScoring) continue;
     const mult = w.element === originalCapId ? capMultiplier : 1;
     preSubsGrossGwPoints += (w.runtime?.livePoints ?? 0) * mult;
@@ -997,7 +1017,7 @@ export function evaluateCompactCohortSquad(
       positionId: rt ? rt.player.positionId : (3 as FplPositionId),
       originalSlot: idx + 1,
       rt,
-      lockedZero: rt ? rt.minutes === 0 && rt.allFixturesFinished : false,
+      lockedZero: rt ? rt.minutes === 0 && rt.allFixturesStartedPlay : false,
     };
   });
 

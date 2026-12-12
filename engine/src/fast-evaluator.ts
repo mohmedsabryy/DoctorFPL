@@ -118,14 +118,14 @@ export function evaluateSoaCohortToTick(params: {
   const pPts = new Int16Array(MAX_PLAYER_ID);
   const pPos = new Uint8Array(MAX_PLAYER_ID);
   const pMins = new Uint16Array(MAX_PLAYER_ID);
-  const pFin = new Uint8Array(MAX_PLAYER_ID); // 1 = all fixtures finished
+  const pFin = new Uint8Array(MAX_PLAYER_ID); // 1 = all fixtures started play (live lineups flowing) or finished / blank
 
   for (const [pid, rt] of livePlayers.entries()) {
     if (pid <= 0 || pid >= MAX_PLAYER_ID) continue;
     pPts[pid] = rt.livePoints;
     pPos[pid] = rt.player.positionId;
     pMins[pid] = rt.minutes;
-    pFin[pid] = rt.allFixturesFinished ? 1 : 0;
+    pFin[pid] = rt.allFixturesStartedPlay ? 1 : 0;
   }
 
   const {
@@ -213,25 +213,23 @@ export function evaluateSoaCohortToTick(params: {
     const htW = si < numStrata ? stratumPerSquadWeight[si]! : 1;
     const preRank = preGwRank[i]! || 1;
 
-    // Determine effective captain (Captain -> Vice-Captain failover)
+    // Determine effective captain for Post-Subs (Captain -> Vice-Captain failover)
     const capEl = elements[baseOffset + capSlot]!;
     const viceEl = elements[baseOffset + viceSlot]!;
-    const capPlayed = pMins[capEl]! > 0;
-    const capDead = !capPlayed && pFin[capEl]! === 1;
-    const vicePlayed = pMins[viceEl]! > 0;
-    const activeCapSlot = capDead && vicePlayed ? viceSlot : capSlot;
+    const capDead = pMins[capEl]! === 0 && pFin[capEl]! === 1;
+    const viceDead = pMins[viceEl]! === 0 && pFin[viceEl]! === 1;
+    const activeCapSlot = !capDead ? capSlot : !viceDead ? viceSlot : -1;
 
-    // Pre-subs gross points
+    // 1. Pre-subs gross points (original XI + original Captain, NO auto-subs or VC failover)
     let preGross = 0;
     const xiEnd = isBenchBoost ? 15 : 11;
     for (let s = 0; s < xiEnd; s += 1) {
       const el = elements[baseOffset + s]!;
-      const mult = s === activeCapSlot ? capMult : 1;
+      const mult = s === capSlot ? capMult : 1;
       preGross += pPts[el]! * mult;
     }
 
-    // Post-subs (O(1) branchless formation counters!)
-    let postGross = preGross;
+    // 2. Post-subs active flags (O(1) branchless formation counters!)
     if (isBenchBoost) {
       for (let s = 0; s < 15; s += 1) activeFlag[s] = 1;
     } else {
@@ -255,14 +253,14 @@ export function evaluateSoaCohortToTick(params: {
         else if (pos === 4) fwdCnt += 1;
       }
 
-      // GK auto-sub (slot 0 -> slot 11)
+      // GK auto-sub (slot 0 -> slot 11): only skip bench GK if also locked 0 mins (FT)
       const gk0 = elements[baseOffset]!;
       if (pMins[gk0]! === 0 && pFin[gk0]! === 1) {
         const gkBench = elements[baseOffset + 11]!;
-        if (pMins[gkBench]! > 0) {
+        const gkBenchDead = pMins[gkBench]! === 0 && pFin[gkBench]! === 1;
+        if (!gkBenchDead) {
           activeFlag[0] = 0;
           activeFlag[11] = 1;
-          postGross += pPts[gkBench]! * (activeCapSlot === 11 ? capMult : 1);
         }
       }
 
@@ -276,7 +274,9 @@ export function evaluateSoaCohortToTick(params: {
           if (subUsed[b]! === 1) continue;
           const bSlot = 12 + b;
           const bEl = elements[baseOffset + bSlot]!;
-          if (pMins[bEl]! === 0) continue;
+          // Only skip bench players locked at 0 mins (FT); unplayed upcoming
+          // bench players claim their slot in order per official FPL rules.
+          if (pMins[bEl]! === 0 && pFin[bEl]! === 1) continue;
           const inPos = pPos[bEl]!;
 
           const nextDef = defCnt - (outPos === 2 ? 1 : 0) + (inPos === 2 ? 1 : 0);
@@ -289,11 +289,19 @@ export function evaluateSoaCohortToTick(params: {
             subUsed[b] = 1;
             activeFlag[s] = 0;
             activeFlag[bSlot] = 1;
-            postGross += pPts[bEl]!;
             break;
           }
         }
       }
+    }
+
+    // 3. Post-subs gross points (exact sum over activeFlag with VC failover!)
+    let postGross = 0;
+    for (let s = 0; s < 15; s += 1) {
+      if (activeFlag[s]! === 0) continue;
+      const el = elements[baseOffset + s]!;
+      const mult = s === activeCapSlot ? capMult : 1;
+      postGross += pPts[el]! * mult;
     }
 
     const baseTotal = baseScore[i]!;
@@ -312,8 +320,10 @@ export function evaluateSoaCohortToTick(params: {
       autoSubAbsDiffPre += Math.abs(preLiveTotal - officialTot);
     }
 
-    const capActiveEl = elements[baseOffset + activeCapSlot]!;
-    const capContrib = pPts[capActiveEl]! * capMult;
+    const capContrib =
+      activeCapSlot >= 0
+        ? pPts[elements[baseOffset + activeCapSlot]!]! * capMult
+        : 0;
 
     // Bin into exact GW net points weighted histogram (`O(1)`)
     const histIdx = Math.max(0, Math.min(GW_HIST_SIZE - 1, postNetGw + GW_HIST_OFFSET));

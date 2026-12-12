@@ -253,6 +253,140 @@ async function main(): Promise<void> {
     `kickoffTieWinners=${kickoffTieBonus.size}, separated=${separatedLiveBonus.get(1)}/${separatedLiveBonus.get(2)}/${separatedLiveBonus.get(3)}`
   );
 
+  // Pre-Subs vs Post-Subs separation in Hetzner SoA engine (Captain 0m -> VC failover + bench auto-sub + unplayed Bench #1 order)
+  const subTestBundle = {
+    ...mockBundle,
+    live: {
+      elements: mockPlayers.map((p) => {
+        if (p.id === 2) {
+          // Captain (DEF, team 2, finished match): 0 mins -> triggers VC failover + auto-sub!
+          return { id: p.id, stats: { minutes: 0, total_points: 0, bps: 0, bonus: 0 } };
+        }
+        if (p.id === 7) {
+          // Vice-Captain (MID, team 1, finished match): 90 mins, 6 pts (confirmed bonus=1 disables provisional bonus)
+          return { id: p.id, stats: { minutes: 90, total_points: 6, bps: 20, bonus: 1 } };
+        }
+        if (p.id === 14) {
+          // Bench DEF (team 2, finished match): 90 mins, 8 pts -> should auto-sub in for id=2 in Squad 0!
+          return { id: p.id, stats: { minutes: 90, total_points: 8, bps: 22, bonus: 0 } };
+        }
+        return {
+          id: p.id,
+          stats:
+            p.teamId <= 2
+              ? { minutes: 90, total_points: 2, bps: 10, bonus: 0 }
+              : { minutes: 0, total_points: 0, bps: 0, bonus: 0 },
+        };
+      }),
+    },
+  };
+  const subTestSoa = allocateSoaCohort({
+    gameweekId: 15,
+    totalManagers: 100_000,
+    nightlyBatchApplied: true,
+    top10kExact: false,
+    builtAt: new Date().toISOString(),
+    count: 2,
+    strata: [
+      { index: 0, page: 1, topRank: 1, centerRank: 500, officialTableScore: 700, weight: 100_000 },
+    ],
+  });
+  // Squad 0 (4-4-2): Captain=slot1(id=2 DEF, 0m FT), VC=slot6(id=7, 6pts), Bench1=slot12(id=14 DEF, 8pts) -> gain = +6(VC) + 8(sub) = +14!
+  const sq0Els = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 13];
+  // Squad 1 (4-4-2): Captain=slot1(id=2 DEF, 0m FT), VC=slot6(id=7, 6pts), Bench1=slot12(id=15 FWD, team3 upcoming 0m), Bench2=slot13(id=14 DEF, 8pts) -> 3-4-3 is legal so upcoming Bench1 claims slot (+0) without jumping to Bench2! gain = +6!
+  const sq1Els = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 14, 13];
+  for (let s = 0; s < 15; s += 1) {
+    subTestSoa.elements[s] = sq0Els[s]!;
+    subTestSoa.elements[15 + s] = sq1Els[s]!;
+  }
+  for (let i = 0; i < 2; i += 1) {
+    subTestSoa.stratumIndex[i] = 0;
+    subTestSoa.preGwRank[i] = 100 + i;
+    subTestSoa.officialTableTotal[i] = 700;
+    subTestSoa.baseScore[i] = 700;
+    subTestSoa.metaFlags[i] = packMetaFlags(1, 6, null);
+    subTestSoa.hitCost[i] = 0;
+  }
+  const subEval = evaluateSoaCohortToTick({
+    cohort: subTestSoa,
+    bundle: subTestBundle,
+    players: mockPlayers,
+    updatedAt: new Date().toISOString(),
+    overallAverageGross: 15,
+  });
+  const subShift = subEval.tick.stratumShifts[0];
+  check(
+    "Hetzner SoA engine cleanly separates Pre-Subs vs Post-Subs (VC failover + formation-legal unplayed bench order)",
+    Boolean(subShift && Math.abs(subShift[3] - subShift[2] - 10) < 0.05),
+    subShift ? `preShift=${subShift[2]}, postShift=${subShift[3]} (expected diff=+10.0)` : "missing shift"
+  );
+
+  // LiveFPL-style provisional in-play auto-sub lifecycle:
+  // (a) benched during live match -> subbed out; (b) enters at 65' -> reverts; (c) kickoff 0m lag -> no fake sub
+  const inPlayFixtureBundle = {
+    ...subTestBundle,
+    fixtures: subTestBundle.fixtures.map((f) =>
+      f.id === 201 ? { ...f, started: true, finished: false, minutes: 35 } : f
+    ),
+  };
+  const inPlayMap = buildLivePlayerMap(inPlayFixtureBundle, mockPlayers);
+  const inPlayPicks = {
+    ...mockPicks,
+    picks: sq0Els.map((elId, idx) => ({
+      element: elId,
+      position: idx + 1,
+      multiplier: idx === 1 ? 2 : idx < 11 ? 1 : 0,
+      isCaptain: idx === 1,
+      isViceCaptain: idx === 6,
+    })),
+  };
+  const evalWhileBenched = evaluateSquadLive(inPlayPicks, inPlayMap, 700, 0);
+
+  const subbedOnBundle = {
+    ...inPlayFixtureBundle,
+    live: {
+      elements: inPlayFixtureBundle.live.elements.map((e) =>
+        e.id === 2 ? { id: 2, stats: { minutes: 1, total_points: 1, bps: 3, bonus: 0 } } : e
+      ),
+    },
+  };
+  const evalAfterSubOn = evaluateSquadLive(
+    inPlayPicks,
+    buildLivePlayerMap(subbedOnBundle, mockPlayers),
+    700,
+    0
+  );
+
+  const kickoffLagBundle = {
+    ...inPlayFixtureBundle,
+    fixtures: inPlayFixtureBundle.fixtures.map((f) =>
+      f.id === 201 ? { ...f, started: true, finished: false, minutes: 0 } : f
+    ),
+    live: {
+      elements: mockPlayers.map((p) => ({
+        id: p.id,
+        stats: { minutes: 0, total_points: 0, bps: 0, bonus: 0 },
+      })),
+    },
+  };
+  const evalKickoffLag = evaluateSquadLive(
+    inPlayPicks,
+    buildLivePlayerMap(kickoffLagBundle, mockPlayers),
+    700,
+    0
+  );
+
+  check(
+    "Live in-play auto-subs activate while benched, revert instantly when subbed on, and guard kickoff lag",
+    evalWhileBenched.appliedAutoSubs.length === 1 &&
+      evalWhileBenched.netGwPoints > evalWhileBenched.preSubsNetGwPoints &&
+      evalWhileBenched.viceCaptainActivated === true &&
+      evalAfterSubOn.appliedAutoSubs.length === 0 &&
+      evalAfterSubOn.viceCaptainActivated === false &&
+      evalKickoffLag.appliedAutoSubs.length === 0,
+    `benchedSubs=${evalWhileBenched.appliedAutoSubs.length} (post=${evalWhileBenched.netGwPoints}/pre=${evalWhileBenched.preSubsNetGwPoints}), afterSubOn=${evalAfterSubOn.appliedAutoSubs.length}, kickoffLag=${evalKickoffLag.appliedAutoSubs.length}`
+  );
+
   // -------------------------------------------------------------------------
   // 2. 250,000-Squad SoA Binary Encoding + O(N) Histogram Speed Benchmark
   // -------------------------------------------------------------------------
