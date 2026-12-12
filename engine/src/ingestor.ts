@@ -300,20 +300,52 @@ export async function ingestAndPersistCohort(params: {
     );
   }
 
-  // Group pages into strata (keep 1 stratum per page for Top 10k/anchor accuracy,
-  // or coalesce into ~160 strata for clean shift smoothing)
-  const strataCenters = fetchedPages.map((fp, idx) => {
-    const first = fp.rows[0]!;
-    const firstRank = first.rank > 0 ? first.rank : (fp.page - 1) * 50 + 1;
+  // Group pages into <= 200 ultra-dense contiguous strata (20 fine Top-10k strata
+  // + up to 180 global strata). Every individual squad (up to 250k) is still
+  // evaluated at 100% fidelity, while keeping `tick.json` compact (~16 KB gzipped)
+  // and `smoothShift` O(200^2) (< 1ms) instead of O(5000^2).
+  const coalescePagesIntoStrata = (
+    pages: typeof fetchedPages,
+    maxBuckets: number
+  ) => {
+    if (pages.length === 0) return [];
+    const bucketCount = Math.min(pages.length, Math.max(1, maxBuckets));
+    const groups: Array<typeof fetchedPages> = [];
+    for (let b = 0; b < bucketCount; b += 1) {
+      const start = Math.floor((b * pages.length) / bucketCount);
+      const end = Math.floor(((b + 1) * pages.length) / bucketCount);
+      if (end > start) {
+        groups.push(pages.slice(start, end));
+      }
+    }
+    return groups;
+  };
+
+  const top10kPages = fetchedPages.filter((fp) => fp.page <= 200);
+  const globalPages = fetchedPages.filter((fp) => fp.page > 200);
+  const pageGroups = [
+    ...coalescePagesIntoStrata(top10kPages, 20),
+    ...coalescePagesIntoStrata(globalPages, 180),
+  ];
+
+  const strataCenters = pageGroups.map((group, idx) => {
+    const firstPage = group[0]!;
+    const lastPage = group[group.length - 1]!;
+    const first = firstPage.rows[0]!;
+    const firstRank = first.rank > 0 ? first.rank : (firstPage.page - 1) * 50 + 1;
     const firstSort = first.rankSort || firstRank;
-    const lastSort = fp.rows.at(-1)?.rankSort || fp.page * 50;
+    const lastSort = lastPage.rows.at(-1)?.rankSort || lastPage.page * 50;
+    const rows: FplClassicLeagueStandingRow[] = [];
+    for (const fp of group) {
+      rows.push(...sampleEvenly(fp.rows, fp.samplePerPage));
+    }
     return {
       index: idx,
-      page: fp.page,
+      page: firstPage.page,
       topRank: firstRank,
       centerRank: Math.max(1, Math.round((firstSort + lastSort) / 2)),
       officialTableScore: first.total,
-      rows: sampleEvenly(fp.rows, fp.samplePerPage),
+      rows,
     };
   });
 
