@@ -496,7 +496,9 @@ export function buildLivePlayerMap(
     }
 
     const provisionalMap = !hasConfirmedFixtureBonus
-      ? computeProvisionalBonus(bpsCandidates)
+      ? computeProvisionalBonus(bpsCandidates, {
+          matchFinished: fix.finished,
+        })
       : new Map<number, 1 | 2 | 3>();
 
     if (!hasConfirmedFixtureBonus) {

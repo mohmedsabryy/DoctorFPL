@@ -24,7 +24,6 @@ import {
   type ManagerStaticBundleV1,
   type TickEoTriple,
   type TickNearBand,
-  type TickStratumShiftTuple,
 } from "./live-tick-types";
 import type { FplChipCode, FplManagerHistory } from "./profile";
 import type { GameweekRef } from "@/server/services/fixtures";
@@ -209,27 +208,6 @@ function interpolateScoreAtRank(
   }
 
   return pickScore(last);
-}
-
-function smoothShiftAtLogRank(
-  targetLog: number,
-  stratumShifts: readonly TickStratumShiftTuple[]
-): { preShift: number; postShift: number } {
-  let wSum = 0;
-  let preWeighted = 0;
-  let postWeighted = 0;
-  for (const [logRank, count, meanPreShift, meanPostShift] of stratumShifts) {
-    const d = (logRank - targetLog) / 0.22;
-    const w = count * Math.exp(-0.5 * d * d);
-    wSum += w;
-    preWeighted += w * meanPreShift;
-    postWeighted += w * meanPostShift;
-  }
-  if (wSum <= 0) return { preShift: 0, postShift: 0 };
-  return {
-    preShift: preWeighted / wSum,
-    postShift: postWeighted / wSum,
-  };
 }
 
 function lookupGwRankFromCurve(
@@ -730,8 +708,13 @@ export function computeDashboardFromTick(params: {
   const userPreGwRank = staticBundle.preGwRank;
   const userPreGwTotal = staticBundle.preGwTotalPoints;
   const officialEntryHistory = staticBundle.picks.entryHistory;
-  const exactPreGwPageRow = staticBundle.exactPreGwPageRow;
 
+  // Always build anchors strictly from `tick.rankAnchors` (captured atomically
+  // from the cohort's League 314 strata at the exact same snapshot timestamp).
+  // Never mix a per-manager League 314 row fetched at visit time `T2` with
+  // cohort `stratumShifts` measured from `T1` — in live-updating FPL tables,
+  // `T2` already includes live GW points and adding `postShift` double-counts
+  // the entire Gameweek in both Safety Score and rank anchors.
   const rawAnchors: ScoreRankAnchor[] = tick.rankAnchors.map(
     ([rank, preSubsScore, postSubsScore]) => ({
       rank,
@@ -739,38 +722,6 @@ export function computeDashboardFromTick(params: {
       postSubsScore,
     })
   );
-
-  const exactRowBatchApplied = exactPreGwPageRow
-    ? exactPreGwPageRow.eventTotal > 0
-    : null;
-  const canUseExactPreGwRow = Boolean(
-    exactPreGwPageRow &&
-      exactRowBatchApplied === tick.nightlyBatchApplied &&
-      tick.stratumShifts.length > 0
-  );
-
-  if (
-    userPreGwRank !== null &&
-    userPreGwRank > 0 &&
-    canUseExactPreGwRow &&
-    exactPreGwPageRow
-  ) {
-    const targetLog = Math.log10(Math.max(25, userPreGwRank));
-    const hasVeryClose = tick.stratumShifts.some(
-      (s) => Math.abs(s[0] - targetLog) < 0.0008
-    );
-    if (!hasVeryClose) {
-      const { preShift, postShift } = smoothShiftAtLogRank(
-        targetLog,
-        tick.stratumShifts
-      );
-      rawAnchors.push({
-        rank: userPreGwRank,
-        preSubsScore: exactPreGwPageRow.total + preShift,
-        postSubsScore: exactPreGwPageRow.total + postShift,
-      });
-    }
-  }
 
   const anchors = buildMonotoneAnchors(rawAnchors);
 
@@ -894,25 +845,14 @@ export function computeDashboardFromTick(params: {
     );
 
   const refRankForSafety = userPreGwRank ?? postSubsRank;
-  let preSubsRequiredTotal: number;
-  let postSubsRequiredTotal: number;
-  if (
-    userPreGwRank !== null &&
-    userPreGwRank > 0 &&
-    canUseExactPreGwRow &&
-    exactPreGwPageRow
-  ) {
-    const targetSafetyLog = Math.log10(Math.max(25, userPreGwRank));
-    const { preShift, postShift } = smoothShiftAtLogRank(
-      targetSafetyLog,
-      tick.stratumShifts
-    );
-    preSubsRequiredTotal = exactPreGwPageRow.total + preShift;
-    postSubsRequiredTotal = exactPreGwPageRow.total + postShift;
-  } else {
-    preSubsRequiredTotal = calibratedScoreAtRank(refRankForSafety, "preSubs");
-    postSubsRequiredTotal = calibratedScoreAtRank(refRankForSafety, "postSubs");
-  }
+  const preSubsRequiredTotal = calibratedScoreAtRank(
+    refRankForSafety,
+    "preSubs"
+  );
+  const postSubsRequiredTotal = calibratedScoreAtRank(
+    refRankForSafety,
+    "postSubs"
+  );
 
   const preSubsSafetyScore =
     Math.round(preSubsRequiredTotal - userPreGwTotal) || 0;

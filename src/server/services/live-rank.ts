@@ -42,6 +42,7 @@ import {
 } from "@/lib/live-scoring";
 import {
   loadBatchManagerGwPicks,
+  loadManagerHistory,
   loadManagerLiveBundleBatch,
   loadManagerTransfers,
 } from "@/lib/fpl-manager";
@@ -2510,7 +2511,6 @@ export function computeLiveRankIntelligence(params: {
     userEval,
     officialEntryHistory,
     liveOverallLeagueRank = null,
-    exactPreGwPageRow,
     nearBucketSquads = null,
     nearBucketCacheKey = null,
     bundleStamp = null,
@@ -2647,7 +2647,6 @@ export function computeLiveRankIntelligence(params: {
     evaluatedSquads,
     byStratum,
     stratumSortedPostNetGws,
-    stratumRawShifts,
     baseRawAnchors,
     anyMatchInPlay,
     officialTableHasAutoSubs,
@@ -2658,57 +2657,10 @@ export function computeLiveRankIntelligence(params: {
     chipUsageTop10k,
   } = preEval;
 
-  const smoothShiftAtLogRank = (
-    targetLog: number
-  ): { preShift: number; postShift: number } => {
-    let wSum = 0;
-    let preWeighted = 0;
-    let postWeighted = 0;
-    for (const row of stratumRawShifts) {
-      const d = (row.logRank - targetLog) / 0.22;
-      const w = row.count * Math.exp(-0.5 * d * d);
-      wSum += w;
-      preWeighted += w * row.meanPreShift;
-      postWeighted += w * row.meanPostShift;
-    }
-    if (wSum <= 0) return { preShift: 0, postShift: 0 };
-    return {
-      preShift: preWeighted / wSum,
-      postShift: postWeighted / wSum,
-    };
-  };
-
-  const rawAnchors: ScoreRankAnchor[] = [...baseRawAnchors];
-
-  // Guard against Saturday-night -> Sunday-morning Safety Score double-counting:
-  // ONLY anchor `exactPreGwPageRow` to `smoothShiftAtLogRank` when both the cohort
-  // snapshot and the live League-314 page share the exact same `nightlyBatchApplied`
-  // state; otherwise `exactPreGwPageRow.total` already contains Saturday's points
-  // and adding `postShift` would double-count them!
-  const exactRowBatchApplied = exactPreGwPageRow
-    ? exactPreGwPageRow.eventTotal > 0
-    : null;
-  const canUseExactPreGwRow = Boolean(
-    exactPreGwPageRow && exactRowBatchApplied === cohort.nightlyBatchApplied
-  );
-
-  // Inject exact Official League 314 anchor at viewer's exact `preGwRank` page when distinct from existing strata
-  if (userPreGwRank !== null && userPreGwRank > 0 && canUseExactPreGwRow && exactPreGwPageRow) {
-    const targetLog = Math.log10(Math.max(25, userPreGwRank));
-    const hasVeryCloseStratum = stratumRawShifts.some(
-      (r) => Math.abs(r.logRank - targetLog) < 0.0008
-    );
-    if (!hasVeryCloseStratum) {
-      const { preShift, postShift } = smoothShiftAtLogRank(targetLog);
-      rawAnchors.push({
-        rank: userPreGwRank,
-        preSubsScore: exactPreGwPageRow.total + preShift,
-        postSubsScore: exactPreGwPageRow.total + postShift,
-      });
-    }
-  }
-
-  const anchors = buildMonotoneAnchors(rawAnchors);
+  // Always derive anchors and Safety Score strictly from the cohort's own
+  // atomic League-314 strata (`baseRawAnchors`) so live-updating League-314
+  // rows fetched at visit time can never double-count GW points.
+  const anchors = buildMonotoneAnchors(baseRawAnchors);
 
   const rawInterpPreSubs = interpolateExactRankFromAnchors(
     userEval.preSubsLiveTotalPoints,
@@ -2826,24 +2778,17 @@ export function computeLiveRankIntelligence(params: {
       mode
     );
 
-  // Exact Safety Score at `userPreGwRank` (anchored directly to `exactPreGwPageRow` ONLY when batch state matches!)
+  // Safety Score derived directly from the monotone `anchors` curve so it stays
+  // 100% locked to Live Overall Rank with zero time-skew double-counting.
   const refRankForSafety = userPreGwRank ?? postSubsRank;
-  let preSubsRequiredTotal: number;
-  let postSubsRequiredTotal: number;
-  if (
-    userPreGwRank !== null &&
-    userPreGwRank > 0 &&
-    canUseExactPreGwRow &&
-    exactPreGwPageRow
-  ) {
-    const targetSafetyLog = Math.log10(Math.max(25, userPreGwRank));
-    const { preShift, postShift } = smoothShiftAtLogRank(targetSafetyLog);
-    preSubsRequiredTotal = exactPreGwPageRow.total + preShift;
-    postSubsRequiredTotal = exactPreGwPageRow.total + postShift;
-  } else {
-    preSubsRequiredTotal = calibratedScoreAtRank(refRankForSafety, "preSubs");
-    postSubsRequiredTotal = calibratedScoreAtRank(refRankForSafety, "postSubs");
-  }
+  const preSubsRequiredTotal = calibratedScoreAtRank(
+    refRankForSafety,
+    "preSubs"
+  );
+  const postSubsRequiredTotal = calibratedScoreAtRank(
+    refRankForSafety,
+    "postSubs"
+  );
 
   const preSubsSafetyScore =
     Math.round(preSubsRequiredTotal - userPreGwTotal) || 0;
@@ -3662,6 +3607,40 @@ function slimPlayerEoMapForClient(
   return out;
 }
 
+function resolvePreGwRankFallback(params: {
+  gameweekId: number;
+  prevHistoryRank: number | null;
+  picks: FplManagerPicks;
+  preGwTotalPoints: number;
+  overallLeague: FplManagerClassicLeague | undefined;
+}): number | null {
+  const { gameweekId, prevHistoryRank, picks, preGwTotalPoints, overallLeague } =
+    params;
+  if (prevHistoryRank !== null && prevHistoryRank > 0) return prevHistoryRank;
+  if (gameweekId <= 1) return null;
+
+  const eh = picks.entryHistory;
+  if (
+    eh?.overallRank &&
+    eh.overallRank > 0 &&
+    eh.points === 0 &&
+    eh.totalPoints === preGwTotalPoints
+  ) {
+    return eh.overallRank;
+  }
+
+  if (
+    overallLeague?.entryLastRank &&
+    overallLeague.entryLastRank > 0 &&
+    overallLeague.entryRank &&
+    overallLeague.entryRank !== overallLeague.entryLastRank
+  ) {
+    return overallLeague.entryLastRank;
+  }
+
+  return null;
+}
+
 async function loadManagerBundleWithL1(params: {
   managerId: number;
   gameweekId: number;
@@ -3681,7 +3660,17 @@ async function loadManagerBundleWithL1(params: {
     forceRefresh: params.forceFresh,
   });
 
-  if (loaded.entry && loaded.picks) {
+  // One immediate retry if FPL `/entry/{id}/history/` failed transiently so we
+  // never lose `preGwRank` or poison caches with `history: null`.
+  if (loaded.entry && loaded.picks && loaded.history === null) {
+    loaded.history = await loadManagerHistory(
+      params.managerId,
+      true,
+      params.gameweekId
+    );
+  }
+
+  if (loaded.entry && loaded.picks && loaded.history !== null) {
     managerBatchMemoryCache.set(
       key,
       loaded,
@@ -3960,15 +3949,21 @@ export async function loadLiveManagerDashboard(
         )
       : 0;
 
-  const preGwRank = prevHistoryRow?.overallRank ?? null;
+  const overallLeagueMeta = (managerEntry.classicLeagues ?? []).find(
+    (l) => l.id === FPL_OVERALL_LEAGUE_ID
+  );
+  const preGwRank = resolvePreGwRankFallback({
+    gameweekId,
+    prevHistoryRank: prevHistoryRow?.overallRank ?? null,
+    picks: loadedPicks.data,
+    preGwTotalPoints,
+    overallLeague: overallLeagueMeta,
+  });
   const hitCost =
     loadedPicks.data.entryHistory?.eventTransfersCost ??
     currentHistoryRow?.transfersCost ??
     0;
 
-  const overallLeagueMeta = (managerEntry.classicLeagues ?? []).find(
-    (l) => l.id === FPL_OVERALL_LEAGUE_ID
-  );
   const fallbackTotalManagers =
     overallLeagueMeta?.rankCount ?? DEFAULT_TOTAL_MANAGERS;
   const effectiveTotalManagers =
@@ -3985,41 +3980,21 @@ export async function loadLiveManagerDashboard(
     deferColdSecondaryBuilds &&
     Boolean(cohortState.cohort && cohortState.cohort.squads.length > 0);
 
-  // Wave 2 (parallel): exact Pre-GW League 314 page + unbiased Near-Rank bucket (+ cold Popular Transfers if synchronous)
-  const [exactPreGwPageRow, nearBucketResult, builtPopularPairs] =
-    await Promise.all([
-      (async (): Promise<FplClassicLeagueStandingRow | null> => {
-        if (preGwRank === null || preGwRank <= 0) return null;
-        const preGwPage = Math.max(1, Math.ceil(preGwRank / 50));
-        if (preGwPage > 250_000) return null;
-        const pageRes = await readOrFetchClassicLeaguePage(
-          FPL_OVERALL_LEAGUE_ID,
-          preGwPage
-        );
-        if (!pageRes.ok || pageRes.standings.results.length === 0) return null;
-        const idxInPage = Math.min(
-          pageRes.standings.results.length - 1,
-          Math.max(0, (preGwRank - 1) % 50)
-        );
-        return (
-          pageRes.standings.results[idxInPage] ??
-          pageRes.standings.results[0] ??
-          null
-        );
-      })(),
-      getOrLoadNearRankBucket({
-        gameweekId,
-        targetRank: nearTargetRank,
-        totalManagers: effectiveTotalManagers,
-        strata: cohortState.cohort?.strata,
-        nightlyBatchApplied: cohortState.cohort?.nightlyBatchApplied ?? true,
-        isFinishedGw: Boolean(liveBundle?.allFinished) || isFinishedGwMeta,
-        deferColdBuild: deferColdSecondaryBuilds,
-      }),
-      shouldBuildPopularNow && cohortState.cohort
-        ? buildAndCachePopularPairs(gameweekId, cohortState.cohort, livePlayers)
-        : Promise.resolve(null),
-    ]);
+  // Wave 2 (parallel): unbiased Near-Rank bucket (+ cold Popular Transfers if synchronous)
+  const [nearBucketResult, builtPopularPairs] = await Promise.all([
+    getOrLoadNearRankBucket({
+      gameweekId,
+      targetRank: nearTargetRank,
+      totalManagers: effectiveTotalManagers,
+      strata: cohortState.cohort?.strata,
+      nightlyBatchApplied: cohortState.cohort?.nightlyBatchApplied ?? true,
+      isFinishedGw: Boolean(liveBundle?.allFinished) || isFinishedGwMeta,
+      deferColdBuild: deferColdSecondaryBuilds,
+    }),
+    shouldBuildPopularNow && cohortState.cohort
+      ? buildAndCachePopularPairs(gameweekId, cohortState.cohort, livePlayers)
+      : Promise.resolve(null),
+  ]);
 
   const squadEval = evaluateSquadLive(
     loadedPicks.data,
@@ -4034,7 +4009,7 @@ export async function loadLiveManagerDashboard(
     userEval: squadEval,
     officialEntryHistory: loadedPicks.data.entryHistory,
     liveOverallLeagueRank: overallLeagueMeta?.entryRank ?? null,
-    exactPreGwPageRow,
+    exactPreGwPageRow: null,
     nearBucketSquads: nearBucketResult?.squads ?? null,
     nearBucketCacheKey: nearBucketResult
       ? `${nearBucketResult.cacheKey}:${nearBucketResult.builtAt}`
@@ -4120,9 +4095,10 @@ export async function loadLiveManagerDashboard(
 
   const nightlyBatchFlipped = Boolean(
     cohortState.cohort &&
-      exactPreGwPageRow &&
-      (exactPreGwPageRow.eventTotal > 0) !==
-        cohortState.cohort.nightlyBatchApplied
+      !cohortState.cohort.nightlyBatchApplied &&
+      overallLeagueMeta?.entryRank &&
+      overallLeagueMeta.entryLastRank &&
+      overallLeagueMeta.entryRank !== overallLeagueMeta.entryLastRank
   );
 
   return {
@@ -5623,23 +5599,16 @@ export async function buildLiveTickSnapshot(
   }
 
   // Prefer fresh standalone Hetzner Engine snapshot on R2 when configured
-  if (!options.forceFresh && isR2Configured()) {
-    const r2Tick = await getR2Json<LiveTickSnapshotV1>(
-      R2_KEYS.liveTick(gameweekId)
-    );
-    if (r2Tick && r2Tick.v === LIVE_TICK_SCHEMA_VERSION && r2Tick.source === "engine") {
-      const ageMs = Math.max(0, Date.now() - Date.parse(r2Tick.updatedAt));
-      const maxAgeMs =
-        r2Tick.allFinished && r2Tick.allBonusConfirmed ? 6 * 3600_000 : 120_000;
-      if (Number.isFinite(ageMs) && ageMs <= maxAgeMs) {
-        return {
-          ok: true,
-          tick: r2Tick,
-          needsLiveRefresh: false,
-          needsFullCohortBuild: false,
-          needsPopularTransfersWarm: false,
-        };
-      }
+  if (!options.forceFresh) {
+    const r2Tick = await getFreshHetznerR2Tick(gameweekId, false);
+    if (r2Tick) {
+      return {
+        ok: true,
+        tick: r2Tick,
+        needsLiveRefresh: false,
+        needsFullCohortBuild: false,
+        needsPopularTransfersWarm: false,
+      };
     }
   }
 
@@ -5722,7 +5691,7 @@ export async function buildLiveTickSnapshot(
 
     // Precompute O(log N) GW Rank curve for net GW scores `-10..170`
     gwRankCurve = [];
-    for (let sc = -10; sc <= 170; sc += 2) {
+    for (let sc = -10; sc <= 170; sc += 1) {
       let strictlyAbove = 0;
       for (const st of cohort.strata) {
         const sortedNets = preEval.stratumSortedPostNetGws.get(st.index);
@@ -5894,33 +5863,20 @@ export async function loadManagerStaticBundle(
         )
       : 0;
 
-  const preGwRank = prevHistoryRow?.overallRank ?? null;
+  const overallLeagueMeta = (entry.classicLeagues ?? []).find(
+    (l) => l.id === FPL_OVERALL_LEAGUE_ID
+  );
+  const preGwRank = resolvePreGwRankFallback({
+    gameweekId,
+    prevHistoryRank: prevHistoryRow?.overallRank ?? null,
+    picks,
+    preGwTotalPoints,
+    overallLeague: overallLeagueMeta,
+  });
   const hitCost =
     picks.entryHistory?.eventTransfersCost ??
     currentHistoryRow?.transfersCost ??
     0;
-
-  let exactPreGwPageRow: FplClassicLeagueStandingRow | null = null;
-  if (preGwRank !== null && preGwRank > 0) {
-    const preGwPage = Math.max(1, Math.ceil(preGwRank / 50));
-    if (preGwPage <= 250_000) {
-      const pageRes = await readOrFetchClassicLeaguePage(
-        FPL_OVERALL_LEAGUE_ID,
-        preGwPage,
-        false
-      );
-      if (pageRes.ok && pageRes.standings.results.length > 0) {
-        const idxInPage = Math.min(
-          pageRes.standings.results.length - 1,
-          Math.max(0, (preGwRank - 1) % 50)
-        );
-        exactPreGwPageRow =
-          pageRes.standings.results[idxInPage] ??
-          pageRes.standings.results[0] ??
-          null;
-      }
-    }
-  }
 
   const staticBundle: ManagerStaticBundleV1 = {
     v: 1,
@@ -5943,10 +5899,12 @@ export async function loadManagerStaticBundle(
     preGwTotalPoints,
     preGwRank,
     hitCost,
-    exactPreGwPageRow,
+    exactPreGwPageRow: null,
   };
 
-  if (isR2Configured()) {
+  // Never persist an incomplete bundle (`history: null`) to R2 so transient
+  // upstream FPL hiccups can never poison CDN/browser polls with `preGwRank: null`.
+  if (isR2Configured() && history !== null) {
     void putR2Json(R2_KEYS.managerStatic(gameweekId, managerId), staticBundle, {
       cacheControl: "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
       gzip: true,

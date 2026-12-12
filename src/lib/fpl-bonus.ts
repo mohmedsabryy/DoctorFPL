@@ -20,7 +20,8 @@ export type BpsCandidate = {
  * - Sole 1st + sole 2nd + tied 3rd (1+ players): 3, 2, then 1 for all tied 3rd.
  */
 export function computeProvisionalBonus(
-  candidates: BpsCandidate[]
+  candidates: BpsCandidate[],
+  options: { matchFinished?: boolean } = {}
 ): Map<number, BonusTier> {
   const result = new Map<number, BonusTier>();
   const active = candidates.filter((item) => item.minutes > 0);
@@ -37,6 +38,13 @@ export function computeProvisionalBonus(
   );
 
   const firstGroup = groups[0] ?? [];
+  // During early in-play minutes (0-0 kickoffs), every starter starts on the
+  // baseline +3 appearance BPS, creating a 10-22 way tie for 1st. Suppress
+  // provisional bonus until Opta BPS actually separates above baseline.
+  if (!options.matchFinished && (topScore <= 3 || firstGroup.length >= 6)) {
+    return result;
+  }
+
   for (const entry of firstGroup) {
     result.set(entry.playerId, 3);
   }

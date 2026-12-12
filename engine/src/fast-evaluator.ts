@@ -434,7 +434,7 @@ export function evaluateSoaCohortToTick(params: {
   const gwRankCurve: Array<[number, number]> = [];
   const scaleToTotal =
     overallW > 0 ? header.totalManagers / overallW : 1;
-  for (let sc = -10; sc <= 170; sc += 2) {
+  for (let sc = -10; sc <= 170; sc += 1) {
     const idx = sc + GW_HIST_OFFSET;
     const above = Math.round((suffixAbove[idx] ?? 0) * scaleToTotal);
     gwRankCurve.push([

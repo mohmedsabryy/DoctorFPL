@@ -23,6 +23,7 @@ async function main(): Promise<void> {
   const { buildLivePlayerMap, evaluateSquadLive } = await import(
     "../src/lib/live-scoring"
   );
+  const { computeProvisionalBonus } = await import("../src/lib/fpl-bonus");
   const {
     allocateSoaCohort,
     decodeBinaryCohort,
@@ -203,6 +204,53 @@ async function main(): Promise<void> {
     "Saturday->Sunday nightly batch mismatch does NOT double-count Safety Score",
     guardRank.safetyScore >= 25 && guardRank.safetyScore <= 50,
     `safetyScore=${guardRank.safetyScore} (expected ~35-42, broken double-count was ~70+)`
+  );
+
+  // Also test live-updating League-314 double-count guard when BOTH cohort AND
+  // exactPreGwPageRow report `nightlyBatchApplied: true` (e.g. pre-kickoff hit
+  // deduction vs in-play live table update!).
+  const hitBatchCohort = { ...preBatchCohort, nightlyBatchApplied: true };
+  const liveUpdatedGuard = computeLiveRankIntelligence({
+    userPreGwRank: 500_000,
+    userPreGwTotal: 700,
+    userEval: mockUserEval,
+    officialEntryHistory: mockPicks.entryHistory,
+    exactPreGwPageRow: postBatchRow,
+    cohort: hitBatchCohort,
+    livePlayers: mockLiveMap,
+    overallAverageGross: 35,
+  });
+  check(
+    "Live-updating League-314 row with nightlyBatchApplied=true does NOT double-count Safety Score",
+    liveUpdatedGuard.safetyScore >= 25 && liveUpdatedGuard.safetyScore <= 50,
+    `safetyScore=${liveUpdatedGuard.safetyScore} (expected ~35-42, broken double-count was ~70+)`
+  );
+
+  // Early-minute 0-0 kickoff BPS tie guard (22 players tied at baseline 3 BPS)
+  const kickoffTieBonus = computeProvisionalBonus(
+    Array.from({ length: 22 }, (_, i) => ({
+      playerId: i + 1,
+      minutes: 5,
+      bps: 3,
+    })),
+    { matchFinished: false }
+  );
+  const separatedLiveBonus = computeProvisionalBonus(
+    [
+      { playerId: 1, minutes: 16, bps: 60 },
+      { playerId: 2, minutes: 16, bps: 29 },
+      { playerId: 3, minutes: 16, bps: 10 },
+      { playerId: 4, minutes: 16, bps: 5 },
+    ],
+    { matchFinished: false }
+  );
+  check(
+    "Early-minute 22-way baseline BPS tie suppresses fake +3 bonus while real scorers still receive +3/+2/+1",
+    kickoffTieBonus.size === 0 &&
+      separatedLiveBonus.get(1) === 3 &&
+      separatedLiveBonus.get(2) === 2 &&
+      separatedLiveBonus.get(3) === 1,
+    `kickoffTieWinners=${kickoffTieBonus.size}, separated=${separatedLiveBonus.get(1)}/${separatedLiveBonus.get(2)}/${separatedLiveBonus.get(3)}`
   );
 
   // -------------------------------------------------------------------------

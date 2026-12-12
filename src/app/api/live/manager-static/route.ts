@@ -78,9 +78,11 @@ export async function GET(request: Request) {
     );
   }
 
-  const cacheControl = forceFresh
-    ? "no-store, max-age=0"
-    : "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
+  const isIncompleteBundle = loaded.bundle.history === null;
+  const cacheControl =
+    forceFresh || isIncompleteBundle
+      ? "no-store, max-age=0"
+      : "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
 
   return NextResponse.json(
     {

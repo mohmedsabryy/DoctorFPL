@@ -677,9 +677,27 @@ export function LiveHub({
       lastPollAtRef.current = Date.now();
 
       try {
-        const staticBundle =
+        let staticBundle =
           getCachedManagerStatic(managerId, gwId) ??
           (await fetchManagerStaticCached(managerId, gwId));
+
+        // Never let an incomplete static bundle (`preGwRank: null`) wipe a known
+        // valid Pre-GW rank (which would hide Pre-GW & flip Safety to own pts).
+        if (
+          staticBundle &&
+          staticBundle.preGwRank === null &&
+          prevData.rank.preGwRank !== null
+        ) {
+          staticBundle = await fetchManagerStaticCached(managerId, gwId, {
+            forceFresh: true,
+          });
+          if (staticBundle && staticBundle.preGwRank === null) {
+            staticBundle = {
+              ...staticBundle,
+              preGwRank: prevData.rank.preGwRank,
+            };
+          }
+        }
 
         if (staticBundle && !prevData.isCohortWarming) {
           const tickRes = await fetchLiveTickCached(gwId, {
@@ -687,6 +705,13 @@ export function LiveHub({
           });
           if (tickRes) {
             const { tick, status } = tickRes;
+            if (
+              prevData.meta.updatedAt === tick.updatedAt &&
+              !options.forceFresh
+            ) {
+              if (latestTick === null) setLatestTick(tick);
+              return true;
+            }
             if (
               status === "unchanged" &&
               prevData.meta.updatedAt === tick.updatedAt &&
@@ -697,8 +722,7 @@ export function LiveHub({
             if (
               tick.cohortSize > 0 &&
               (prevData.meta.updatedAt !== tick.updatedAt ||
-                options.forceFresh ||
-                latestTick === null)
+                options.forceFresh)
             ) {
               const recomputed = computeDashboardFromTick({
                 staticBundle,

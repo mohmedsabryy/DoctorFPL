@@ -369,9 +369,10 @@ export function MatchPanel({
         playerId: entry.player.id,
         minutes: statValue(entry.stats, "minutes"),
         bps: statValue(entry.stats, "bps"),
-      }))
+      })),
+      { matchFinished: fixture.finished }
     );
-  }, [hasConfirmedBonus, played]);
+  }, [hasConfirmedBonus, played, fixture.finished]);
 
   const bonusWinners = useMemo(
     () =>

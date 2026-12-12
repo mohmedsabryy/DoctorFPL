@@ -34,7 +34,7 @@ type TimedEntry<T> = {
 const LEAGUE_CACHE_TTL_MS = 60_000;
 const RIVAL_SPY_CACHE_TTL_MS = 3 * 60_000;
 const WHATIF_CACHE_TTL_MS = 2 * 60_000;
-const MANAGER_STATIC_STORAGE_PREFIX = "doctorfpl:live:static:v1:";
+const MANAGER_STATIC_STORAGE_PREFIX = "doctorfpl:live:static:v2:";
 const MANAGER_STATIC_SESSION_TTL_MS = 2 * 60 * 60_000;
 const CDN_TICK_MAX_STALE_MS = 120_000;
 
@@ -409,13 +409,34 @@ export async function fetchLiveTickCached(
   return promise;
 }
 
+function isValidManagerStaticBundle(
+  bundle: ManagerStaticBundleV1 | null | undefined,
+  managerId: number,
+  gameweekId: number
+): bundle is ManagerStaticBundleV1 {
+  if (
+    !bundle ||
+    bundle.v !== 1 ||
+    bundle.gameweekId !== gameweekId ||
+    bundle.manager?.id !== managerId
+  ) {
+    return false;
+  }
+  // Reject incomplete bundles where FPL `/history/` failed transiently (which
+  // drops `preGwRank` to `null` and flips Safety Score to the user's own pts).
+  if (bundle.history === null) return false;
+  return true;
+}
+
 export function getCachedManagerStatic(
   managerId: number,
   gameweekId: number
 ): ManagerStaticBundleV1 | null {
   const key = `${gameweekId}:${managerId}`;
   const mem = managerStaticCache.get(key);
-  if (mem) return mem;
+  if (mem && isValidManagerStaticBundle(mem, managerId, gameweekId)) {
+    return mem;
+  }
 
   if (typeof window !== "undefined") {
     try {
@@ -426,10 +447,7 @@ export function getCachedManagerStatic(
         const parsed = JSON.parse(raw) as ManagerStaticBundleV1;
         const ageMs = Date.now() - Date.parse(parsed.fetchedAt);
         if (
-          parsed &&
-          parsed.v === 1 &&
-          parsed.gameweekId === gameweekId &&
-          parsed.manager?.id === managerId &&
+          isValidManagerStaticBundle(parsed, managerId, gameweekId) &&
           Number.isFinite(ageMs) &&
           ageMs <= MANAGER_STATIC_SESSION_TTL_MS
         ) {
@@ -446,6 +464,9 @@ export function getCachedManagerStatic(
 }
 
 function saveManagerStaticToCache(bundle: ManagerStaticBundleV1): void {
+  if (!isValidManagerStaticBundle(bundle, bundle.manager?.id, bundle.gameweekId)) {
+    return;
+  }
   const key = `${bundle.gameweekId}:${bundle.manager.id}`;
   managerStaticCache.set(key, bundle);
   pruneMap(managerStaticCache, 16);
@@ -483,6 +504,7 @@ export async function fetchManagerStaticCached(
   const promise = (async () => {
     try {
       // Try R2 CDN direct hit first when configured
+      let r2HadIncomplete = false;
       if (PUBLIC_LIVE_CDN_URL && !forceFresh) {
         try {
           const cdnRes = await fetch(
@@ -490,10 +512,11 @@ export async function fetchManagerStaticCached(
           );
           if (cdnRes.ok) {
             const bundle = (await cdnRes.json()) as ManagerStaticBundleV1;
-            if (bundle && bundle.v === 1 && bundle.manager?.id === managerId) {
+            if (isValidManagerStaticBundle(bundle, managerId, gameweekId)) {
               saveManagerStaticToCache(bundle);
               return bundle;
             }
+            r2HadIncomplete = true;
           }
         } catch {
           // Fall through to `/api/live/manager-static`
@@ -504,7 +527,7 @@ export async function fetchManagerStaticCached(
         id: String(managerId),
         gw: String(gameweekId),
       });
-      if (forceFresh) qs.set("refresh", "1");
+      if (forceFresh || r2HadIncomplete) qs.set("refresh", "1");
       const res = await fetch(`/api/live/manager-static?${qs.toString()}`);
       if (!res.ok) return null;
       const json = (await res.json()) as { data?: ManagerStaticBundleV1 };
