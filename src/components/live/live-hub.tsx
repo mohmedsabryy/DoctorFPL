@@ -44,7 +44,10 @@ import { Input } from "@/components/ui/input";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import { computeDashboardFromTick } from "@/lib/live-client-engine";
-import type { LiveTickSnapshotV1 } from "@/lib/live-tick-types";
+import {
+  LIVE_MANAGER_COOKIE,
+  type LiveTickSnapshotV1,
+} from "@/lib/live-tick-types";
 import { parseFplManagerInput } from "@/lib/profile";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -117,10 +120,54 @@ const SaveLiveRankImageDialog = dynamic(loadShareDialog, {
 });
 
 const GUEST_MANAGER_STORAGE_KEY = "doctorfpl:live:guestManagerId";
+const LIVE_MANAGER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 const LIVE_POLL_BASE_MS = 20_000;
 const LIVE_POLL_JITTER_MS = 8_000;
 const VISIBILITY_POLL_THROTTLE_MS = 10_000;
 const numberFormat = new Intl.NumberFormat("en-US");
+
+function persistLiveManagerId(managerId: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(GUEST_MANAGER_STORAGE_KEY, String(managerId));
+  } catch {
+    // Safe no-op.
+  }
+  try {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    // i18n-exempt: HTTP browser cookie attribute header, never rendered.
+    document.cookie = `${LIVE_MANAGER_COOKIE}=${managerId}; Path=/; Max-Age=${LIVE_MANAGER_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
+  } catch {
+    // Safe no-op.
+  }
+}
+
+function readPersistedLiveManagerId(): number | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const stored = window.localStorage.getItem(GUEST_MANAGER_STORAGE_KEY);
+    if (stored) {
+      const parsed = Number(stored);
+      if (Number.isInteger(parsed) && parsed > 0) return parsed;
+    }
+  } catch {
+    // Safe no-op.
+  }
+  try {
+    const prefix = `${LIVE_MANAGER_COOKIE}=`;
+    const match = document.cookie
+      .split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(prefix));
+    if (match) {
+      const parsed = Number(match.slice(prefix.length));
+      if (Number.isInteger(parsed) && parsed > 0) return parsed;
+    }
+  } catch {
+    // Safe no-op.
+  }
+  return null;
+}
 
 type MainLiveTab = "team" | "matches" | "leagues" | "ownership";
 
@@ -282,6 +329,7 @@ export function LiveHub({
   initialData,
   initialViewer,
   initialRequestedId,
+  initialRememberedId = null,
   initialUpdatingGw = null,
   locale: propLocale,
 }: {
@@ -291,6 +339,7 @@ export function LiveHub({
     linkedManagerId: number | null;
   };
   initialRequestedId: number | null;
+  initialRememberedId?: number | null;
   initialUpdatingGw?: number | null;
   locale: Locale;
 }) {
@@ -463,15 +512,8 @@ export function LiveHub({
 
         setUpdatingGw(null);
         setData(json.data);
-        if (options.persistGuest && typeof window !== "undefined") {
-          try {
-            window.localStorage.setItem(
-              GUEST_MANAGER_STORAGE_KEY,
-              String(managerId)
-            );
-          } catch {
-            // Safe no-op.
-          }
+        if (options.persistGuest) {
+          persistLiveManagerId(managerId);
         }
         syncUrlParams(managerId, options.gwId);
         if (options.silent || options.forceFresh) {
@@ -520,24 +562,17 @@ export function LiveHub({
   }, [activeManagerId, activeGameweekId]);
 
   useEffect(() => {
-    if (
-      initialData !== null ||
-      initialRequestedId !== null ||
-      initialUpdatingGw !== null
-    ) {
+    if (initialRequestedId !== null || initialUpdatingGw !== null) {
       return;
     }
-    if (typeof window === "undefined") return;
-    try {
-      const stored = window.localStorage.getItem(GUEST_MANAGER_STORAGE_KEY);
-      if (!stored) return;
-      const parsed = Number(stored);
-      if (Number.isInteger(parsed) && parsed > 0) {
-        void fetchDashboard(parsed, { persistGuest: false });
-      }
-    } catch {
-      // Safe no-op.
+    const stored = readPersistedLiveManagerId();
+    if (stored === null) return;
+    if (initialData !== null && initialData.manager.id === stored) {
+      // Keep cookie & localStorage aligned for SSR on future visits.
+      persistLiveManagerId(stored);
+      return;
     }
+    void fetchDashboard(stored, { persistGuest: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -548,19 +583,12 @@ export function LiveHub({
       lastPollAtRef.current = Date.now();
 
       try {
-        let resumeManagerId: number | null =
-          initialRequestedId ?? linkedManagerId ?? null;
-        if (resumeManagerId === null && typeof window !== "undefined") {
-          try {
-            const stored = window.localStorage.getItem(GUEST_MANAGER_STORAGE_KEY);
-            const parsed = stored ? Number(stored) : NaN;
-            if (Number.isInteger(parsed) && parsed > 0) {
-              resumeManagerId = parsed;
-            }
-          } catch {
-            // Safe no-op.
-          }
-        }
+        const resumeManagerId: number | null =
+          initialRequestedId ??
+          initialRememberedId ??
+          readPersistedLiveManagerId() ??
+          linkedManagerId ??
+          null;
 
         if (resumeManagerId !== null) {
           await fetchDashboard(resumeManagerId, {
@@ -588,7 +616,13 @@ export function LiveHub({
         if (manual) setCheckingUpdate(false);
       }
     },
-    [updatingGw, initialRequestedId, linkedManagerId, fetchDashboard]
+    [
+      updatingGw,
+      initialRequestedId,
+      initialRememberedId,
+      linkedManagerId,
+      fetchDashboard,
+    ]
   );
 
   // Auto-check every 25s while Official FPL is in `"The game is being updated"` maintenance
@@ -753,6 +787,7 @@ export function LiveHub({
       const res = await linkFplManagerAction(data.manager.id);
       if (res.ok) {
         setLinkedManagerId(data.manager.id);
+        persistLiveManagerId(data.manager.id);
         toastSuccess("live-link-team", copy.linkedSuccessToast);
       } else {
         toastError("live-link-error", res.error);
@@ -968,6 +1003,7 @@ export function LiveHub({
                       onClick={() =>
                         void fetchDashboard(linkedManagerId, {
                           gwId: data.gameweekId,
+                          persistGuest: true,
                         })
                       }
                       className="btn-tactile-pitch inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[length:var(--text-live-sub)] font-extrabold"

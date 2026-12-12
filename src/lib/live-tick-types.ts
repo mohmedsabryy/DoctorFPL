@@ -29,6 +29,7 @@ import type { TierChipUsage } from "@/server/services/live-rank";
  */
 
 export const LIVE_TICK_SCHEMA_VERSION = 1 as const;
+export const LIVE_MANAGER_COOKIE = "doctorfpl_live_id";
 
 /**
  * Compact per-player metadata tuple (~26 bytes raw JSON):

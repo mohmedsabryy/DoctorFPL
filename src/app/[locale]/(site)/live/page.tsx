@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { LiveHub } from "@/components/live/live-hub";
@@ -8,6 +9,7 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
 import { isValidManagerId } from "@/lib/fpl-api";
+import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { triggerBackgroundLiveRefresh } from "@/server/services/live-matchday";
@@ -64,14 +66,26 @@ async function LiveRankStreamedContent({
   locale: Locale;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [session, query] = await Promise.all([getSession(), searchParams]);
+  const [session, query, cookieStore] = await Promise.all([
+    getSession(),
+    searchParams,
+    cookies(),
+  ]);
 
   const rawId = firstParam(query.id);
   const rawGw = firstParam(query.gw);
+  const rawCookieId = cookieStore.get(LIVE_MANAGER_COOKIE)?.value?.trim() ?? null;
 
   const requestedId =
     rawId !== null && /^\d+$/.test(rawId) && isValidManagerId(Number(rawId))
       ? Number(rawId)
+      : null;
+
+  const rememberedId =
+    rawCookieId !== null &&
+    /^\d+$/.test(rawCookieId) &&
+    isValidManagerId(Number(rawCookieId))
+      ? Number(rawCookieId)
       : null;
 
   const requestedGw =
@@ -89,20 +103,36 @@ async function LiveRankStreamedContent({
       ? gwUpdatingCheck.gameweekId
       : null;
 
+  const directTargetId = requestedId ?? rememberedId;
+
   if (initialUpdatingGw !== null) {
     // Post-deadline FPL maintenance: NEVER render old squads — only resolve viewer link state!
     linkedManagerId = userId ? await resolveLinkedManagerId(userId) : null;
-  } else if (requestedId !== null) {
-    // Parallelize viewer DB lookup with dashboard loading when `?id=` is already known
+  } else if (directTargetId !== null) {
+    // Parallelize viewer DB lookup with dashboard loading when `?id=` or last-selected cookie is known
     const [linked, dash] = await Promise.all([
       userId ? resolveLinkedManagerId(userId) : Promise.resolve(null),
-      loadLiveManagerDashboard(requestedId, requestedGw, {
+      loadLiveManagerDashboard(directTargetId, requestedGw, {
         lean: true,
         deferColdSecondaryBuilds: true,
       }),
     ]);
     linkedManagerId = linked;
     loaded = dash;
+
+    // Defensive fallback: if a stale cookie ID no longer resolves on FPL, fall back to Profile ID
+    if (
+      requestedId === null &&
+      !dash.ok &&
+      dash.reason === "not_found" &&
+      linkedManagerId !== null &&
+      linkedManagerId !== directTargetId
+    ) {
+      loaded = await loadLiveManagerDashboard(linkedManagerId, requestedGw, {
+        lean: true,
+        deferColdSecondaryBuilds: true,
+      });
+    }
   } else if (userId) {
     linkedManagerId = await resolveLinkedManagerId(userId);
     if (linkedManagerId !== null) {
@@ -154,6 +184,7 @@ async function LiveRankStreamedContent({
         linkedManagerId,
       }}
       initialRequestedId={requestedId}
+      initialRememberedId={rememberedId}
       initialUpdatingGw={initialUpdatingGw}
       locale={locale}
     />
