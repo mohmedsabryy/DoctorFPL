@@ -1,9 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { localePath } from "@/i18n/config";
+import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { getStaffActor } from "@/lib/admin-auth";
+import {
+  formatFullRankSwing,
+  formatSignedInt,
+  type LiveAlertCardData,
+} from "@/lib/live-alert-events";
 import { prisma } from "@/lib/prisma";
 import { actionLocale } from "@/lib/session";
 import {
@@ -21,6 +26,12 @@ import {
   sendTelegramRichDetailed,
 } from "@/lib/telegram";
 import { resolvePublicSiteBaseUrl } from "@/lib/telegram-formatters";
+import {
+  buildSampleLiveAlertCardData,
+  type LiveAlertPreviewScenario,
+} from "@/server/services/live-alert-preview";
+import { renderLiveAlertCardBuffer } from "@/server/services/live-alert-card-image";
+import { formatPointsText, pointUnitForCount } from "@/components/live/live-format";
 import {
   dispatchOfficialPriceChangesBroadcast,
   dispatchPreMidnightPriceWarningBroadcast,
@@ -231,6 +242,127 @@ export async function triggerManualPriceAlertAction(
   return {
     ok: true,
     message: format(hubCopy.pricePushSuccess, { sent: res.sentCount }),
+  };
+}
+
+function buildSampleLiveAlertCaption(card: LiveAlertCardData): {
+  html: string;
+  button: { text: string; url: string };
+} {
+  const dict = getDictionary(card.locale);
+  const tg = dict.social.tg;
+  const liveCopy = dict.live;
+  const baseUrl = resolvePublicSiteBaseUrl();
+  const liveUrl = `${baseUrl}${localePath(card.locale, `/live?id=${card.managerId}`)}`;
+  const ev = card.heroEvent;
+
+  const signedPts = (pts: number) =>
+    `${formatSignedInt(pts)} ${pointUnitForCount(pts, liveCopy)}`;
+
+  const headline =
+    ev?.kind === "cs_lost"
+      ? format(tg.liveAlertCsLost, { player: ev.playerName })
+      : format(tg.liveAlertGoalCaptain, { player: ev?.playerName ?? "Haaland" });
+
+  const detailLine = ev
+    ? `👕 ${escapeTelegramHtml(ev.teamShort)} • <b>${escapeTelegramHtml(signedPts(ev.effectivePointsDelta))}</b>${ev.multiplier >= 2 ? escapeTelegramHtml(` ${tg.liveAlertCapTag2x}`) : ""}`
+    : "";
+
+  const arrowLine =
+    card.verdictTone === "up"
+      ? format(tg.liveAlertArrowGreen, { delta: signedPts(card.safetyDelta) })
+      : format(tg.liveAlertArrowRed, {
+          need: formatPointsText(Math.abs(card.safetyDelta), liveCopy),
+        });
+
+  const swingStr =
+    card.rankDelta !== null ? formatFullRankSwing(card.rankDelta) : "—";
+  const pctStr =
+    card.rankDeltaPercent !== null
+      ? `${card.rankDeltaPercent > 0 ? "+" : ""}${card.rankDeltaPercent.toFixed(1)}%`
+      : "";
+
+  const summaryLine = format(tg.liveAlertSummaryLineWithPct, {
+    gw: card.gameweekId,
+    gwPts: card.gwPoints,
+    played: card.playedCount,
+    total: card.totalCount,
+    swing: swingStr,
+    pct: pctStr,
+  });
+
+  const hookLine =
+    card.verdictTone === "up"
+      ? format(tg.liveAlertHookThreat, { swing: "▼ -42k" })
+      : format(tg.liveAlertHookCloseGreen, {
+          pts: Math.abs(card.safetyDelta),
+          left: card.remainingCount,
+        });
+
+  const html = [
+    [`<b>${escapeTelegramHtml(headline)}</b>`, detailLine]
+      .filter(Boolean)
+      .join("\n"),
+    `<b>${escapeTelegramHtml(arrowLine)}</b>\n${escapeTelegramHtml(summaryLine)}`,
+    `${escapeTelegramHtml(hookLine)}\n<b>${escapeTelegramHtml(tg.liveAlertSuspenseFooter)}</b>`,
+  ].join("\n\n");
+
+  return {
+    html,
+    button: { text: tg.liveAlertRevealBtn, url: liveUrl },
+  };
+}
+
+export async function sendTestLiveAlertAction({
+  locale,
+  scenario,
+}: {
+  locale: Locale;
+  scenario: LiveAlertPreviewScenario;
+}): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  const auth = await requireAdminActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const hubCopy = auth.dict.social.adminHub;
+
+  if (!hasTelegramBotToken()) {
+    return { ok: false, error: hubCopy.errBotTokenMissing };
+  }
+
+  const link = await prisma.telegramLink.findUnique({
+    where: { userId: auth.actor.id },
+    select: { chatId: true, user: { select: { fplManagerId: true } } },
+  });
+
+  if (!link) {
+    return { ok: false, error: hubCopy.errAdminTelegramNotLinked };
+  }
+
+  const card = await buildSampleLiveAlertCardData(locale, scenario);
+  if (link.user.fplManagerId) {
+    card.managerId = link.user.fplManagerId;
+  }
+
+  const { html, button } = buildSampleLiveAlertCaption(card);
+  const photoBuffer = await renderLiveAlertCardBuffer(card);
+
+  const res = await sendTelegramRichDetailed({
+    chatId: link.chatId,
+    html,
+    photoBuffer,
+    photoFilename: `doctorfpl-live-test-${locale}.png`,
+    button,
+  });
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: res.description ?? hubCopy.errBotTokenMissing,
+    };
+  }
+
+  return {
+    ok: true,
+    message: hubCopy.testLiveAlertSuccess,
   };
 }
 

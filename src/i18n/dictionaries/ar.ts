@@ -1922,6 +1922,7 @@ export const ar: Dictionary = {
       topicArticle: "المقالات والتحليلات الجديدة",
       topicPriceChanges: "تغيّرات الأسعار الليلية الفورية (+ تمييز تشكيلتك)",
       topicPricePredictions: "تحذير ما قبل منتصف الليل (95%+) للاعبين الأقرب للتغيّر",
+      topicLiveMatchAlerts: "أحداث لاعبيك المباشرة أثناء المباريات (أهداف، أسيست، كلين شيت، بونص)",
       channelsLabel: "انضم لقنواتنا على تليجرام",
       channelArName: "القناة العربية",
       channelEnName: "القناة الإنجليزية",
@@ -1944,6 +1945,8 @@ export const ar: Dictionary = {
       botInfoTitle: "لماذا تربط البوت الشخصي بجانب القناة؟",
       botInfoSubtitle:
         "القناة العامة تنشر كل التحديثات للجميع — أما البوت الشخصي فيمنحك تنبيهات مخصصة لتشكيلتك وحدك:",
+      botInfoPerkLiveAlerts:
+        "تنبيه فوري مع بطاقة السهم الأخضر/الأحمر فور تسجيل أي لاعب من تشكيلتك لهدف أو أسيست أو DEFCON أو بونص أو ضياع كلين شيت",
       botInfoPerkDeadlines:
         "تذكيرات الديدلاين بالمواعيد التي تختارها بنفسك (24س، 6س، ساعتان، ساعة، 30د، 10د)",
       botInfoPerkSquadPrices:
@@ -1951,7 +1954,7 @@ export const ar: Dictionary = {
       botInfoPerkSquadCheck:
         "فحص سريع لتشكيلتك قبل الديدلاين للتنبيه بوجود أي لاعب مصاب أو مشكوك أو موقوف",
       botInfoPerkCommands:
-        "أوامر فورية داخل تليجرام في أي وقت (/prices و /deadline و /myteam)",
+        "أوامر فورية داخل تليجرام في أي وقت (/live و /prices و /deadline و /myteam)",
       botInfoPerkControl:
         "تحكم كامل في لغة الإشعارات (عربي / إنجليزي) ونوع التنبيهات التي تهمك فقط",
       botInfoClose: "فهمت",
@@ -1965,7 +1968,7 @@ export const ar: Dictionary = {
         "أهلًا {name}! تم ربط حسابك في DoctorFPL بنجاح.\nستصلك هنا تذكيرات الديدلاين، تغيّرات الأسعار، والتسريبات العاجلة حسب تفضيلاتك.\nأرسل /help لعرض الأوامر أو /stop لإيقاف التنبيهات مؤقتًا.",
       botWelcomeTitle: "👋 أهلًا بك يا {name} في بوت دكتور فانتازي الرسمي! ⚽🔥",
       botWelcomeFeatures:
-        "✅ تم ربط حسابك بنجاح، وستحصل هنا فورًا على:\n• ⏰ تذكيرات الديدلاين بمواعيدك المفضلة + فحص إصابات تشكيلتك\n• 💰 تغيّرات الأسعار الفورية وتحذير ما قبل منتصف الليل\n• 📰 التسريبات العاجلة والمؤتمرات الصحفية ومحتوى الدكتور\n• ⚡ أوامر سريعة: /prices • /deadline • /myteam • /settings",
+        "✅ تم ربط حسابك بنجاح، وستحصل هنا فورًا على:\n• ⚡ تنبيهات فورية لأهداف وأسيست وبونص لاعبي تشكيلتك + بطاقة السهم المباشر\n• ⏰ تذكيرات الديدلاين بمواعيدك المفضلة + فحص إصابات تشكيلتك\n• 💰 تغيّرات الأسعار الفورية وتحذير ما قبل منتصف الليل\n• 📰 التسريبات العاجلة والمؤتمرات الصحفية ومحتوى الدكتور\n• 📲 أوامر سريعة: /live • /prices • /deadline • /myteam • /settings",
       botWelcomeFooter: "أرسل /help لعرض الأوامر أو /stop لإيقاف التنبيهات في أي وقت.",
       botOpenSiteButton: "🌐 تصفح موقع DoctorFPL ↗",
       botPaused:
@@ -3537,6 +3540,8 @@ export const ar: Dictionary = {
       cmdMyTeamPricesHeader: "💰 لاعبو تشكيلتك القريبون من تغيّر السعر:",
       cmdMyTeamNoMovers: "😌 لا يوجد أي لاعب في تشكيلتك مهدد بتغيّر السعر الليلة.",
       cmdSettingsTitle: "⚙️ إعدادات إشعارات بوت دكتور فانتازي",
+      cmdSettingsBtnLiveOn: "⚡ تنبيهات الماتشات المباشرة: مفعّلة ✅",
+      cmdSettingsBtnLiveOff: "⚡ تنبيهات الماتشات المباشرة: متوقفة 🔇",
       cmdSettingsBtnPriceOn: "💰 تنبيهات الأسعار: مفعّلة ✅",
       cmdSettingsBtnPriceOff: "💰 تنبيهات الأسعار: متوقفة 🔇",
       cmdSettingsBtnContentOn: "📰 تنبيهات المحتوى: مفعّلة ✅",
@@ -3544,7 +3549,80 @@ export const ar: Dictionary = {
       cmdSettingsBtnLang: "🌐 اللغة: {lang} (اضغط للتبديل)",
       cmdSettingsUpdated: "✅ تم التحديث!",
       cmdHelpBody:
-        "🤖 <b>أوامر بوت دكتور فانتازي السريعة</b>\n\n• /prices — أقرب اللاعبين للزيادة والهبوط الليلة\n• /deadline — العد التنازلي الدقيق للديدلاين القادم\n• /myteam — فحص إصابات وتغيّرات أسعار لاعبي تشكيلتك\n• /settings — تعديل سريع للتنبيهات واللغة\n• /stop — إيقاف الإشعارات مؤقتًا\n• /start — إعادة تفعيل الإشعارات",
+        "🤖 <b>أوامر بوت دكتور فانتازي السريعة</b>\n\n• /live — بطاقة السهم الأخضر/الأحمر ونقاط فريقك المباشرة الآن\n• /prices — أقرب اللاعبين للزيادة والهبوط الليلة\n• /deadline — العد التنازلي الدقيق للديدلاين القادم\n• /myteam — فحص إصابات وتغيّرات أسعار لاعبي تشكيلتك\n• /settings — تعديل سريع للتنبيهات واللغة\n• /stop — إيقاف الإشعارات مؤقتًا\n• /start — إعادة تفعيل الإشعارات",
+      cmdLiveNoFplId:
+        "⚽ تليجرام مربوط بنجاح، لكنك لم تحفظ رقم فريقك (FPL ID) بعد! أضفه من صفحة حسابي لتفعيل أمر /live وتنبيهات المباريات المباشرة.",
+      cmdLiveUpdating:
+        "⏳ لعبة الفانتازي تقوم بتحديث الجولة {gw} بعد الديدلاين حاليًا. ستتفعّل بطاقتك المباشرة فور فتح التشكيلات!",
+      cmdLiveUnavailable:
+        "⚠️ تعذر تحميل بطاقتك المباشرة حاليًا. جرّب مرة أخرى بعد لحظة أو تابع مباشرة على دكتور فانتازي.",
+      cmdLiveTitle: "⚡ نبض جولتك المباشر — {team} (الجولة {gw})",
+
+      liveAlertBurstTitle: "⚡🔥 لحظة مشتعلة لفريقك الآن!",
+      liveAlertGoalSingle: "⚽🔥 هدف للاعبك {player}!",
+      liveAlertGoalCaptain: "⚽👑🔥 هدف لكابتنك {player} (C)!",
+      liveAlertGoalTripleCaptain: "⚽👑🚀 هدف للتريبل كابتن {player} (3×C)!",
+      liveAlertAssistSingle: "🎯⚡ أسيست من لاعبك {player}!",
+      liveAlertAssistCaptain: "🎯👑 أسيست لكابتنك {player} (C)!",
+      liveAlertPenSave: "🧤🔥 تصدي رائع لركلة جزاء — {player}!",
+      liveAlertPenMiss: "❌😬 ركلة جزاء ضائعة من {player}!",
+      liveAlertRedCard: "🟥😱 طرد مباشر للاعبك {player}!",
+      liveAlertOwnGoal: "🥅😖 هدف عكسي على {player}!",
+      liveAlertCsLost: "💔🧱 ضاع الكلين شيت عن {player}!",
+      liveAlertDefcon: "🛡️💪 نقاط DEFCON (+2) للاعبك {player}!",
+      liveAlertBonusConfirmed: "⭐✨ تأكيد نقاط البونص بعد الصافرة — {player}!",
+      liveAlertVarCancelled: "🔄📺 تحديث VAR — تم إلغاء مساهمة {player}!",
+
+      liveAlertEventGoal: "⚽ هدف",
+      liveAlertEventAssist: "🎯 أسيست",
+      liveAlertEventPenSave: "🧤 تصدي لركلة جزاء",
+      liveAlertEventPenMiss: "❌ إهدار ركلة جزاء",
+      liveAlertEventRedCard: "🟥 بطاقة حمراء",
+      liveAlertEventOwnGoal: "🥅 هدف عكسي",
+      liveAlertEventCsLost: "💔 ضياع كلين شيت",
+      liveAlertEventDefcon: "🛡️ DEFCON",
+      liveAlertEventBonus: "⭐ بونص مؤكد",
+      liveAlertEventVar: "🔄 إلغاء VAR",
+
+      liveAlertCapTag2x: "(×2 كابتن)",
+      liveAlertCapTag3x: "(×3 تريبل كابتن)",
+      liveAlertPtsSigned: "{pts} نقطة",
+      liveAlertArrowGreen: "🟢 سهم أخضر الآن! ({delta} فوق الأمان)",
+      liveAlertArrowRed: "🔴 سهم أحمر (باقي {need} على السهم الأخضر)",
+      liveAlertArrowExact: "⚪ على خط الأمان تمامًا (الأمان {safety})",
+      liveAlertSummaryLine: "📊 الجولة {gw}: {gwPts} نقطة (لعب {played} من {total}) • حركة الترتيب: {swing}",
+      liveAlertSummaryLineWithPct:
+        "📊 الجولة {gw}: {gwPts} نقطة (لعب {played} من {total}) • حركة الترتيب: {swing} ({pct})",
+      liveAlertHookThreat:
+        "⚠️ لكن انتبه: فيه لاعب مش عندك كلّفك {swing} مركز حتى الآن — اعرف مين كابوسك في الجولة!",
+      liveAlertHookAutoSub:
+        "🔄 دكتك شغالة: التبديلات التلقائية أضافت +{pts} نقطة لرصيدك — شوف تشكيلتك بعد التبديل!",
+      liveAlertHookCloseGreen:
+        "🔥 باقيلك {pts} نقطة بس على السهم الأخضر ولسه متبقي {left} لاعبين — جرّب «ماذا لو؟» دلوقتي!",
+      liveAlertHookLeagues:
+        "🏆 دورياتك الخاصة بتشتعل الآن — شوف مين عدّيته ومين لسه قدامك في الترتيب!",
+      liveAlertSuspenseFooter:
+        "👇 اضغط الآن لتكشف ترتيبك العالمي الجديد، ترتيب الجولة، تشكيلتك ودورياتك الخاصة 👇",
+      liveAlertRevealBtn: "🚀 اكشف ترتيبك الجديد وتشكيلتك ↗",
+      liveAlertCardTagLive: "الجولة {gw} · مباشر",
+      liveAlertCardTagFinal: "الجولة {gw} · نهائي",
+      liveAlertCardPostSubs: "شامل التبديلات والبونص",
+      liveAlertCardGwPoints: "نقاط الجولة",
+      liveAlertCardPlayedPart: "لعب {played} من {total}",
+      liveAlertCardRemainingPart: "متبقي {left}",
+      liveAlertCardPlayedMeta: "لعب {played} من {total} · متبقي {left}",
+      liveAlertCardAllPlayed: "لعب {total} من {total}",
+      liveAlertCardRankSwingLabel: "حركة الترتيب المباشر",
+      liveAlertCardRevealHint: "ترتيبك الكامل وتشكيلتك على doctorfpl.com",
+      liveAlertCardSafety: "الأمان",
+      liveAlertCardAverage: "المتوسط",
+      liveAlertCardTop10k: "متوسط أول 10K",
+      liveAlertCardFooterUrl: "doctorfpl.com/live",
+      liveAlertSampleTeamName: "فريق دكتور فانتازي",
+      liveAlertCardMultiEvent: "+{count} أحداث",
+      liveAlertCardExtraOne: "حدث إضافي",
+      liveAlertCardExtraMany: "أحداث أخرى",
+      liveAlertCardLivePulse: "نبض الجولة المباشر",
     },
 
     adminHub: {
@@ -3589,6 +3667,7 @@ export const ar: Dictionary = {
       preMidnightLeadLabel: "قبل التحديث اليومي (00:00 UTC) بكم ساعة؟",
       preMidnightHoursOption: "قبل {hours} ساعات",
       toggleBotPersonal: "تفعيل رسائل البوت الشخصي (مواعيد الديدلاين الخاصة + تنبيهات التشكيلة)",
+      toggleBotLiveAlerts: "تفعيل تنبيهات أحداث المباريات المباشرة للاعبي التشكيلة (+ بطاقة السهم)",
       channelDeadlinesLabel: "مواعيد تذكيرات الديدلاين على القناتين العامتين",
 
       linksCardTitle: "روابط السوشيال ميديا بالموقع",
@@ -3624,6 +3703,17 @@ export const ar: Dictionary = {
       pushPredictNowAction: "إرسال تحذير التوقعات الآن",
       pushingAlert: "جارٍ الإرسال...",
 
+      liveAlertCardTitle: "بطاقة تنبيهات المباريات المباشرة (معاينة واختبار تليجرام)",
+      liveAlertCardSubtitle:
+        "عاين بطاقة السهم الأخضر/الأحمر المشوّقة التي تصل لمشتركي البوت الشخصي فور تسجيل لاعبيهم، أو أرسل تجربة مباشرة لحسابك على تليجرام.",
+      liveAlertScenarioGoalUp: "هدف · سهم أخضر",
+      liveAlertScenarioCsDown: "ضياع كلين شيت · سهم أحمر",
+      sendTestLiveAlertAction: "إرسال تجربة لتليجرامي الآن",
+      sendingTestLiveAlert: "جارٍ إرسال التجربة...",
+      testLiveAlertSuccess: "تم إرسال بطاقة تنبيه المباراة التجريبية إلى تليجرامك بنجاح!",
+      errAdminTelegramNotLinked:
+        "اربط حسابك بالبوت الشخصي من صفحة حسابي (/profile) أولًا لاستلام التجربة.",
+
       broadcastCardTitle: "بث رسالة عاجلة يدويًا",
       broadcastCardSubtitle:
         "أرسل تنبيهًا عاجلًا أو خبرًا قبل الديدلاين مباشرة إلى القناتين أو مشتركي البوت.",
@@ -3647,6 +3737,7 @@ export const ar: Dictionary = {
       logFailedCount: "فشلت {failed}",
       logTypeOfficialPrice: "تغيّرات الأسعار الرسمية",
       logTypePredictPrice: "تحذير ما قبل منتصف الليل",
+      logTypeLiveAlert: "تنبيه مباراة مباشر",
       logTypeDeadline: "تذكير الديدلاين",
       logTypeArticle: "محتوى جديد",
       logTypeLeak: "تسريب عاجل",

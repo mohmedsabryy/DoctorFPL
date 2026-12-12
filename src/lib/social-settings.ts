@@ -37,6 +37,7 @@ export type SocialSettings = {
   preMidnightLeadHours: number;
   channelDeadlineTiers: DeadlineTier[];
   enableBotPersonalAlerts: boolean;
+  enableBotLiveAlerts: boolean;
   socialLinks: SocialLinksConfig;
 };
 
@@ -51,6 +52,7 @@ export const DEFAULT_SOCIAL_SETTINGS: SocialSettings = {
   preMidnightLeadHours: 2,
   channelDeadlineTiers: [...DEFAULT_CHANNEL_DEADLINE_TIERS],
   enableBotPersonalAlerts: true,
+  enableBotLiveAlerts: true,
   socialLinks: {
     facebookUrl: "",
     xUrl: "",
@@ -200,6 +202,10 @@ export function normalizeSocialSettings(raw: unknown): SocialSettings {
       typeof rec.enableBotPersonalAlerts === "boolean"
         ? rec.enableBotPersonalAlerts
         : DEFAULT_SOCIAL_SETTINGS.enableBotPersonalAlerts,
+    enableBotLiveAlerts:
+      typeof rec.enableBotLiveAlerts === "boolean"
+        ? rec.enableBotLiveAlerts
+        : DEFAULT_SOCIAL_SETTINGS.enableBotLiveAlerts,
     socialLinks: {
       facebookUrl: normalizeSocialUrl(linksRec.facebookUrl),
       xUrl: normalizeSocialUrl(linksRec.xUrl),

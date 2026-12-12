@@ -263,6 +263,7 @@ export async function registerTelegramWebhookAndCommands(
   await Promise.all([
     callTelegramApiDetailed("setMyCommands", {
       commands: [
+        { command: "live", description: "Live arrow & GW points card for your team" }, // i18n-exempt: Telegram Bot API command menu metadata
         { command: "prices", description: "Tonight's FPL price risers & fallers" }, // i18n-exempt: Telegram Bot API command menu metadata
         { command: "deadline", description: "Countdown to next FPL GW deadline" }, // i18n-exempt: Telegram Bot API command menu metadata
         { command: "myteam", description: "Check squad injuries & price risks" }, // i18n-exempt: Telegram Bot API command menu metadata
@@ -274,6 +275,7 @@ export async function registerTelegramWebhookAndCommands(
     callTelegramApiDetailed("setMyCommands", {
       language_code: "ar",
       commands: [
+        { command: "live", description: "بطاقة السهم الأخضر/الأحمر ونقاط فريقك المباشرة" }, // i18n-exempt: Telegram Bot API command menu metadata
         { command: "prices", description: "توقعات تغيّر أسعار اللاعبين الليلة" }, // i18n-exempt: Telegram Bot API command menu metadata
         { command: "deadline", description: "العد التنازلي للديدلاين القادم" }, // i18n-exempt: Telegram Bot API command menu metadata
         { command: "myteam", description: "فحص إصابات وأسعار لاعبي تشكيلتك" }, // i18n-exempt: Telegram Bot API command menu metadata

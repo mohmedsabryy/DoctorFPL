@@ -39,6 +39,10 @@ ENGINE_ACTIVE_TICK_MS=15000
 ENGINE_IDLE_TICK_MS=180000
 TELEGRAM_BOT_TOKEN=optional_bot_token
 ENGINE_TELEGRAM_CHAT_ID=optional_admin_chat_id
+# Enable Personal Bot Real-Time Matchday Alerts (zero-Postgres subscriber sync):
+ENGINE_APP_URL=https://doctorfpl.com
+CRON_SECRET=same_cron_secret_as_vercel
+ENGINE_ALERT_DEBOUNCE_MS=40000
 ```
 
 4. **Dry-run one tick to verify R2 upload:**

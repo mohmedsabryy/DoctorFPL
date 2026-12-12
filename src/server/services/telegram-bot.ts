@@ -1,5 +1,7 @@
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
+import { formatLiveMatchAlertTelegram } from "@/lib/live-alert-events";
+import { computeDashboardFromTick } from "@/lib/live-client-engine";
 import { formatTenthsPrice } from "@/lib/price-changes-engine";
 import { prisma } from "@/lib/prisma";
 import {
@@ -11,6 +13,11 @@ import {
   type TelegramInlineButton,
 } from "@/lib/telegram";
 import { resolvePublicSiteBaseUrl } from "@/lib/telegram-formatters";
+import { renderLiveAlertCardBuffer } from "./live-alert-card-image";
+import {
+  buildLiveTickSnapshot,
+  loadManagerStaticBundle,
+} from "./live-rank";
 import {
   loadManagerSquadPriceShield,
   loadPriceChangesBoard,
@@ -20,6 +27,7 @@ type LinkedUserRecord = {
   userId: string;
   locale: Locale;
   fplManagerId: number | null;
+  notifyLiveMatchAlerts: boolean;
   notifyPriceChanges: boolean;
   notifyArticle: boolean;
 };
@@ -39,6 +47,7 @@ async function resolveChatUser(
           preferences: {
             select: {
               locale: true,
+              notifyLiveMatchAlerts: true,
               notifyPriceChanges: true,
               notifyArticle: true,
             },
@@ -57,6 +66,8 @@ async function resolveChatUser(
         userId: row.userId,
         locale,
         fplManagerId: row.user.fplManagerId ?? null,
+        notifyLiveMatchAlerts:
+          row.user.preferences?.notifyLiveMatchAlerts ?? true,
         notifyPriceChanges: row.user.preferences?.notifyPriceChanges ?? true,
         notifyArticle: row.user.preferences?.notifyArticle ?? true,
       },
@@ -80,6 +91,14 @@ function buildSettingsButtons(
   const baseUrl = resolvePublicSiteBaseUrl();
 
   return [
+    [
+      {
+        text: linked.notifyLiveMatchAlerts
+          ? tg.cmdSettingsBtnLiveOn
+          : tg.cmdSettingsBtnLiveOff,
+        callback_data: "dfpl:toggle:live",
+      },
+    ],
     [
       {
         text: linked.notifyPriceChanges
@@ -396,6 +415,114 @@ async function handleMyTeamCommand(
   });
 }
 
+async function handleLiveCommand(
+  chatId: bigint,
+  locale: Locale,
+  linked: LinkedUserRecord | null
+) {
+  const dict = getDictionary(locale);
+  const tg = dict.social.tg;
+  const baseUrl = resolvePublicSiteBaseUrl();
+  const profileUrl = `${baseUrl}${localePath(locale, "/profile")}`;
+
+  if (!linked) {
+    await sendTelegramRichDetailed({
+      chatId,
+      html: escapeTelegramHtml(tg.cmdMyTeamUnlinked),
+      button: { text: tg.cmdMyTeamUnlinkedBtn, url: profileUrl },
+    });
+    return;
+  }
+
+  if (!linked.fplManagerId) {
+    await sendTelegramRichDetailed({
+      chatId,
+      html: escapeTelegramHtml(tg.cmdLiveNoFplId),
+      button: { text: tg.cmdMyTeamUnlinkedBtn, url: profileUrl },
+    });
+    return;
+  }
+
+  const [staticRes, tickRes] = await Promise.all([
+    loadManagerStaticBundle(linked.fplManagerId),
+    buildLiveTickSnapshot(),
+  ]);
+
+  if (!staticRes.ok) {
+    if (staticRes.reason === "gameweek_updating") {
+      await sendTelegramRichDetailed({
+        chatId,
+        html: escapeTelegramHtml(
+          format(tg.cmdLiveUpdating, { gw: staticRes.gameweekId })
+        ),
+        button: {
+          text: tg.liveAlertRevealBtn,
+          url: `${baseUrl}${localePath(locale, `/live?id=${linked.fplManagerId}`)}`,
+        },
+      });
+      return;
+    }
+    await sendTelegramRichDetailed({
+      chatId,
+      html: escapeTelegramHtml(tg.cmdLiveUnavailable),
+      button: {
+        text: tg.liveAlertRevealBtn,
+        url: `${baseUrl}${localePath(locale, `/live?id=${linked.fplManagerId}`)}`,
+      },
+    });
+    return;
+  }
+
+  if (!tickRes.ok) {
+    if (tickRes.reason === "gameweek_updating") {
+      await sendTelegramRichDetailed({
+        chatId,
+        html: escapeTelegramHtml(
+          format(tg.cmdLiveUpdating, { gw: tickRes.gameweekId })
+        ),
+      });
+      return;
+    }
+    await sendTelegramRichDetailed({
+      chatId,
+      html: escapeTelegramHtml(tg.cmdLiveUnavailable),
+      button: {
+        text: tg.liveAlertRevealBtn,
+        url: `${baseUrl}${localePath(locale, `/live?id=${linked.fplManagerId}`)}`,
+      },
+    });
+    return;
+  }
+
+  const dashboard = computeDashboardFromTick({
+    staticBundle: staticRes.bundle,
+    tick: tickRes.tick,
+    gameweeks: staticRes.gameweeks,
+    lean: true,
+  });
+
+  const formatted = formatLiveMatchAlertTelegram({
+    locale,
+    dashboard,
+    events: [],
+  });
+
+  let photoBuffer: Uint8Array | null = null;
+  try {
+    photoBuffer = await renderLiveAlertCardBuffer(formatted.card);
+  } catch {
+    photoBuffer = null;
+  }
+
+  await sendTelegramRichDetailed({
+    chatId,
+    html: formatted.html,
+    photoBuffer,
+    photoFilename: `doctorfpl-live-gw${dashboard.gameweekId}.png`,
+    button: formatted.button,
+  });
+}
+
 async function handleSettingsCommand(
   chatId: bigint,
   locale: Locale,
@@ -443,6 +570,9 @@ export async function processTelegramWebhookMessage({
   const { locale, linked } = await resolveChatUser(chatId, languageCode);
 
   switch (cmd) {
+    case "/live":
+      await handleLiveCommand(chatId, locale, linked);
+      return;
     case "/prices":
       await handlePricesCommand(chatId, locale);
       return;
@@ -490,7 +620,21 @@ export async function processTelegramCallbackQuery({
   const action = data.slice("dfpl:toggle:".length);
   let nextLinked = { ...linked };
 
-  if (action === "prices") {
+  if (action === "live") {
+    const nextVal = !linked.notifyLiveMatchAlerts;
+    await prisma.userPreferences.upsert({
+      where: { userId: linked.userId },
+      create: {
+        userId: linked.userId,
+        locale: linked.locale === "en" ? "EN" : "AR",
+        notifyLiveMatchAlerts: nextVal,
+      },
+      update: {
+        notifyLiveMatchAlerts: nextVal,
+      },
+    });
+    nextLinked = { ...linked, notifyLiveMatchAlerts: nextVal };
+  } else if (action === "prices") {
     const nextVal = !linked.notifyPriceChanges;
     await prisma.userPreferences.upsert({
       where: { userId: linked.userId },

@@ -56,6 +56,7 @@ const ALL_TIERS: readonly DeadlineTier[] = [
 ];
 
 type TopicFlagKey =
+  | "notifyLiveMatchAlerts"
   | "notifyPriceChanges"
   | "notifyPricePredictions"
   | "notifyLeak"
@@ -65,6 +66,7 @@ type TopicFlagKey =
   | "notifyArticle";
 
 const TOPIC_KEYS: readonly TopicFlagKey[] = [
+  "notifyLiveMatchAlerts",
   "notifyPriceChanges",
   "notifyPricePredictions",
   "notifyLeak",
@@ -282,6 +284,7 @@ export function NotificationsCard({
   }
 
   const enabledTopicsCount = [
+    prefs.notifyLiveMatchAlerts,
     prefs.notifyPriceChanges,
     prefs.notifyPricePredictions,
     prefs.notifyLeak,
@@ -308,6 +311,7 @@ export function NotificationsCard({
   const manualStartCommand = handshake ? `/start ${handshake.code}` : "";
 
   const topicLabels: Record<TopicFlagKey, string> = {
+    notifyLiveMatchAlerts: copy.topicLiveMatchAlerts,
     notifyPriceChanges: copy.topicPriceChanges,
     notifyPricePredictions: copy.topicPricePredictions,
     notifyLeak: copy.topicLeak,
@@ -875,6 +879,7 @@ export function NotificationsCard({
 
           <ul className="space-y-2.5">
             {[
+              { icon: Zap, text: copy.botInfoPerkLiveAlerts },
               { icon: Clock, text: copy.botInfoPerkDeadlines },
               { icon: TrendingUp, text: copy.botInfoPerkSquadPrices },
               { icon: ShieldCheck, text: copy.botInfoPerkSquadCheck },

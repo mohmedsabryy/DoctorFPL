@@ -23,6 +23,7 @@ import {
   ingestAndPersistCohort,
   loadPersistedCohort,
 } from "./ingestor";
+import { onLiveTickForAlerts } from "./live-alerts-worker";
 
 /**
  * DoctorFPL Standalone Live Rank Engine Daemon (Hetzner CX22).
@@ -411,6 +412,10 @@ async function runDaemon(): Promise<void> {
       state.lastTickAt = updatedAt;
       state.lastEvalMs = Math.round(evalDurationMs * 10) / 10;
       state.isMatchWindow = isInsideMatchWindow(bundle, Date.now());
+
+      // Non-blocking Personal Bot Live Matchday Alerts (Option B PNG cards +
+      // 40s VAR-safe debounce) — runs concurrently so R2 ticks never wait!
+      void onLiveTickForAlerts(tick);
 
       if (state.consecutiveFailures >= 3) {
         await sendTelegramAdminAlert(

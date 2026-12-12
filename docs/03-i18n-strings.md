@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{captain}`, `{channel}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gws}`, `{half}`, `{home}`, `{hours}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{level}`, `{match}`, `{matches}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{risers}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starterOut}`, `{stat}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cap}`, `{captain}`, `{channel}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{home}`, `{hours}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{match}`, `{matches}`, `{max}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{risers}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starterOut}`, `{stat}`, `{swing}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -1562,6 +1562,7 @@ numeral systems inside one table destroys column scanning.
 | `settings.notifications.topicArticle` | New tactical articles & guides | المقالات والتحليلات الجديدة |
 | `settings.notifications.topicPriceChanges` | Instant nightly price changes (+ your squad) | تغيّرات الأسعار الليلية الفورية (+ تمييز تشكيلتك) |
 | `settings.notifications.topicPricePredictions` | Pre-midnight 95%+ price warnings | تحذير ما قبل منتصف الليل (95%+) للاعبين الأقرب للتغيّر |
+| `settings.notifications.topicLiveMatchAlerts` | Live match alerts for your players (goals, assists, CS, bonus) | أحداث لاعبيك المباشرة أثناء المباريات (أهداف، أسيست، كلين شيت، بونص) |
 | `settings.notifications.channelsLabel` | Join Our Telegram Channels | انضم لقنواتنا على تليجرام |
 | `settings.notifications.channelArName` | Arabic Channel | القناة العربية |
 | `settings.notifications.channelEnName` | English Channel | القناة الإنجليزية |
@@ -1578,10 +1579,11 @@ numeral systems inside one table destroys column scanning.
 | `settings.notifications.botInfoAria` | Why connect the Personal Bot? | ما مميزات ربط البوت الشخصي؟ |
 | `settings.notifications.botInfoTitle` | Why Connect the Personal Bot? | لماذا تربط البوت الشخصي بجانب القناة؟ |
 | `settings.notifications.botInfoSubtitle` | Our public channels broadcast every update for everyone — the Personal Bot unlocks tailored alerts just for your squad: | القناة العامة تنشر كل التحديثات للجميع — أما البوت الشخصي فيمنحك تنبيهات مخصصة لتشكيلتك وحدك: |
+| `settings.notifications.botInfoPerkLiveAlerts` | Instant matchday alerts when your players score, assist, earn DEFCON/bonus, or lose a clean sheet — with your live arrow card | تنبيه فوري مع بطاقة السهم الأخضر/الأحمر فور تسجيل أي لاعب من تشكيلتك لهدف أو أسيست أو DEFCON أو بونص أو ضياع كلين شيت |
 | `settings.notifications.botInfoPerkDeadlines` | Custom deadline reminders at your exact chosen times (24h, 6h, 2h, 1h, 30m, 10m) | تذكيرات الديدلاين بالمواعيد التي تختارها بنفسك (24س، 6س، ساعتان، ساعة، 30د، 10د) |
 | `settings.notifications.botInfoPerkSquadPrices` | Highlights your own 15 FPL squad players when prices rise, fall, or risk dropping tonight | يميز لاعبي تشكيلتك الـ 15 فورًا عند ارتفاع أو هبوط سعر أي لاعب أو اقترابه من الهبوط الليلة |
 | `settings.notifications.botInfoPerkSquadCheck` | Pre-deadline squad check warning you about injured, doubtful, or suspended players | فحص سريع لتشكيلتك قبل الديدلاين للتنبيه بوجود أي لاعب مصاب أو مشكوك أو موقوف |
-| `settings.notifications.botInfoPerkCommands` | Interactive bot commands anytime inside Telegram (/prices, /deadline, /myteam) | أوامر فورية داخل تليجرام في أي وقت (/prices و /deadline و /myteam) |
+| `settings.notifications.botInfoPerkCommands` | Interactive bot commands anytime inside Telegram (/live, /prices, /deadline, /myteam) | أوامر فورية داخل تليجرام في أي وقت (/live و /prices و /deadline و /myteam) |
 | `settings.notifications.botInfoPerkControl` | Full control over alert language (AR / EN) and exact topics you care about | تحكم كامل في لغة الإشعارات (عربي / إنجليزي) ونوع التنبيهات التي تهمك فقط |
 | `settings.notifications.botInfoClose` | Got it | فهمت |
 | `settings.notifications.languageSectionTitle` | Notification Language | لغة الرسائل والإشعارات |
@@ -1597,14 +1599,16 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 أرسل /help لعرض الأوامر أو /stop لإيقاف التنبيهات مؤقتًا. |
 | `settings.notifications.botWelcomeTitle` | 👋 Welcome {name} to the official DoctorFPL Bot! ⚽🔥 | 👋 أهلًا بك يا {name} في بوت دكتور فانتازي الرسمي! ⚽🔥 |
 | `settings.notifications.botWelcomeFeatures` | ✅ Your account is linked! You now unlock:
+• ⚡ Live match alerts when your players haul + your Green/Red Arrow card
 • ⏰ Custom FPL deadline reminders + squad injury check
 • 💰 Instant nightly price changes & pre-midnight warnings
 • 📰 Breaking lineup leaks, press conferences & tactical posts
-• ⚡ Quick commands: /prices • /deadline • /myteam • /settings | ✅ تم ربط حسابك بنجاح، وستحصل هنا فورًا على:
+• 📲 Quick commands: /live • /prices • /deadline • /myteam • /settings | ✅ تم ربط حسابك بنجاح، وستحصل هنا فورًا على:
+• ⚡ تنبيهات فورية لأهداف وأسيست وبونص لاعبي تشكيلتك + بطاقة السهم المباشر
 • ⏰ تذكيرات الديدلاين بمواعيدك المفضلة + فحص إصابات تشكيلتك
 • 💰 تغيّرات الأسعار الفورية وتحذير ما قبل منتصف الليل
 • 📰 التسريبات العاجلة والمؤتمرات الصحفية ومحتوى الدكتور
-• ⚡ أوامر سريعة: /prices • /deadline • /myteam • /settings |
+• 📲 أوامر سريعة: /live • /prices • /deadline • /myteam • /settings |
 | `settings.notifications.botWelcomeFooter` | Send /help for commands or /stop anytime to pause alerts. | أرسل /help لعرض الأوامر أو /stop لإيقاف التنبيهات في أي وقت. |
 | `settings.notifications.botOpenSiteButton` | 🌐 Open DoctorFPL ↗ | 🌐 تصفح موقع DoctorFPL ↗ |
 | `settings.notifications.botPaused` | ⏸️ DoctorFPL alerts are paused. Send /start anytime to resume them. | ⏸️ تم إيقاف تنبيهات DoctorFPL مؤقتًا. أرسل /start في أي وقت لإعادة تفعيلها. |
@@ -3094,6 +3098,8 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `social.tg.cmdMyTeamPricesHeader` | 💰 Tonight's Price Risk / Gain: | 💰 لاعبو تشكيلتك القريبون من تغيّر السعر: |
 | `social.tg.cmdMyTeamNoMovers` | 😌 None of your 15 players are close to a price change tonight. | 😌 لا يوجد أي لاعب في تشكيلتك مهدد بتغيّر السعر الليلة. |
 | `social.tg.cmdSettingsTitle` | ⚙️ Your DoctorFPL Bot Preferences | ⚙️ إعدادات إشعارات بوت دكتور فانتازي |
+| `social.tg.cmdSettingsBtnLiveOn` | ⚡ Live Match Alerts: ON ✅ | ⚡ تنبيهات الماتشات المباشرة: مفعّلة ✅ |
+| `social.tg.cmdSettingsBtnLiveOff` | ⚡ Live Match Alerts: OFF 🔇 | ⚡ تنبيهات الماتشات المباشرة: متوقفة 🔇 |
 | `social.tg.cmdSettingsBtnPriceOn` | 💰 Price Alerts: ON ✅ | 💰 تنبيهات الأسعار: مفعّلة ✅ |
 | `social.tg.cmdSettingsBtnPriceOff` | 💰 Price Alerts: OFF 🔇 | 💰 تنبيهات الأسعار: متوقفة 🔇 |
 | `social.tg.cmdSettingsBtnContentOn` | 📰 Content Alerts: ON ✅ | 📰 تنبيهات المحتوى: مفعّلة ✅ |
@@ -3102,6 +3108,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `social.tg.cmdSettingsUpdated` | ✅ Updated! | ✅ تم التحديث! |
 | `social.tg.cmdHelpBody` | 🤖 <b>DoctorFPL Assistant Commands</b>
 
+• /live — Instant live arrow & GW points card for your team
 • /prices — Tonight's closest risers & fallers
 • /deadline — Exact countdown to next GW deadline
 • /myteam — Scan your 15-man squad for injuries & price risks
@@ -3109,12 +3116,74 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 • /stop — Pause alerts
 • /start — Resume alerts | 🤖 <b>أوامر بوت دكتور فانتازي السريعة</b>
 
+• /live — بطاقة السهم الأخضر/الأحمر ونقاط فريقك المباشرة الآن
 • /prices — أقرب اللاعبين للزيادة والهبوط الليلة
 • /deadline — العد التنازلي الدقيق للديدلاين القادم
 • /myteam — فحص إصابات وتغيّرات أسعار لاعبي تشكيلتك
 • /settings — تعديل سريع للتنبيهات واللغة
 • /stop — إيقاف الإشعارات مؤقتًا
 • /start — إعادة تفعيل الإشعارات |
+| `social.tg.cmdLiveNoFplId` | ⚽ Your Telegram is linked, but no FPL Manager ID is saved yet! Add your FPL ID on your Profile to unlock /live and live match alerts. | ⚽ تليجرام مربوط بنجاح، لكنك لم تحفظ رقم فريقك (FPL ID) بعد! أضفه من صفحة حسابي لتفعيل أمر /live وتنبيهات المباريات المباشرة. |
+| `social.tg.cmdLiveUpdating` | ⏳ FPL is currently updating Gameweek {gw} after the deadline. Your live card will unlock as soon as squads go live! | ⏳ لعبة الفانتازي تقوم بتحديث الجولة {gw} بعد الديدلاين حاليًا. ستتفعّل بطاقتك المباشرة فور فتح التشكيلات! |
+| `social.tg.cmdLiveUnavailable` | ⚠️ Could not load your live Gameweek card right now. Try again in a moment or check directly on DoctorFPL. | ⚠️ تعذر تحميل بطاقتك المباشرة حاليًا. جرّب مرة أخرى بعد لحظة أو تابع مباشرة على دكتور فانتازي. |
+| `social.tg.cmdLiveTitle` | ⚡ Live Matchday Pulse — {team} (GW {gw}) | ⚡ نبض جولتك المباشر — {team} (الجولة {gw}) |
+| `social.tg.liveAlertBurstTitle` | ⚡🔥 Big Matchday Moment for Your Squad! | ⚡🔥 لحظة مشتعلة لفريقك الآن! |
+| `social.tg.liveAlertGoalSingle` | ⚽🔥 GOAL for {player}! | ⚽🔥 هدف للاعبك {player}! |
+| `social.tg.liveAlertGoalCaptain` | ⚽👑🔥 GOAL for your Captain {player} (C)! | ⚽👑🔥 هدف لكابتنك {player} (C)! |
+| `social.tg.liveAlertGoalTripleCaptain` | ⚽👑🚀 TRIPLE CAPTAIN GOAL — {player} (3×C)! | ⚽👑🚀 هدف للتريبل كابتن {player} (3×C)! |
+| `social.tg.liveAlertAssistSingle` | 🎯⚡ ASSIST by {player}! | 🎯⚡ أسيست من لاعبك {player}! |
+| `social.tg.liveAlertAssistCaptain` | 🎯👑 ASSIST for your Captain {player} (C)! | 🎯👑 أسيست لكابتنك {player} (C)! |
+| `social.tg.liveAlertPenSave` | 🧤🔥 PENALTY SAVED by {player}! | 🧤🔥 تصدي رائع لركلة جزاء — {player}! |
+| `social.tg.liveAlertPenMiss` | ❌😬 Penalty Missed by {player}! | ❌😬 ركلة جزاء ضائعة من {player}! |
+| `social.tg.liveAlertRedCard` | 🟥😱 RED CARD for {player}! | 🟥😱 طرد مباشر للاعبك {player}! |
+| `social.tg.liveAlertOwnGoal` | 🥅😖 Own Goal by {player}! | 🥅😖 هدف عكسي على {player}! |
+| `social.tg.liveAlertCsLost` | 💔🧱 Clean Sheet Wiped — {player}! | 💔🧱 ضاع الكلين شيت عن {player}! |
+| `social.tg.liveAlertDefcon` | 🛡️💪 DEFCON Bonus (+2) — {player}! | 🛡️💪 نقاط DEFCON (+2) للاعبك {player}! |
+| `social.tg.liveAlertBonusConfirmed` | ⭐✨ Bonus Points Confirmed — {player}! | ⭐✨ تأكيد نقاط البونص بعد الصافرة — {player}! |
+| `social.tg.liveAlertVarCancelled` | 🔄📺 VAR Update — {player} return chalked off! | 🔄📺 تحديث VAR — تم إلغاء مساهمة {player}! |
+| `social.tg.liveAlertEventGoal` | ⚽ Goal | ⚽ هدف |
+| `social.tg.liveAlertEventAssist` | 🎯 Assist | 🎯 أسيست |
+| `social.tg.liveAlertEventPenSave` | 🧤 Pen Saved | 🧤 تصدي لركلة جزاء |
+| `social.tg.liveAlertEventPenMiss` | ❌ Pen Missed | ❌ إهدار ركلة جزاء |
+| `social.tg.liveAlertEventRedCard` | 🟥 Red Card | 🟥 بطاقة حمراء |
+| `social.tg.liveAlertEventOwnGoal` | 🥅 Own Goal | 🥅 هدف عكسي |
+| `social.tg.liveAlertEventCsLost` | 💔 CS Wiped | 💔 ضياع كلين شيت |
+| `social.tg.liveAlertEventDefcon` | 🛡️ DEFCON | 🛡️ DEFCON |
+| `social.tg.liveAlertEventBonus` | ⭐ Bonus Confirmed | ⭐ بونص مؤكد |
+| `social.tg.liveAlertEventVar` | 🔄 VAR Cancelled | 🔄 إلغاء VAR |
+| `social.tg.liveAlertCapTag2x` | (2× Captain) | (×2 كابتن) |
+| `social.tg.liveAlertCapTag3x` | (3× Triple Captain) | (×3 تريبل كابتن) |
+| `social.tg.liveAlertPtsSigned` | {pts} pts | {pts} نقطة |
+| `social.tg.liveAlertArrowGreen` | 🟢 Green Arrow! ({delta} above Safety) | 🟢 سهم أخضر الآن! ({delta} فوق الأمان) |
+| `social.tg.liveAlertArrowRed` | 🔴 Red Arrow ({need} off Green Arrow) | 🔴 سهم أحمر (باقي {need} على السهم الأخضر) |
+| `social.tg.liveAlertArrowExact` | ⚪ On the Safety Line (Safety {safety}) | ⚪ على خط الأمان تمامًا (الأمان {safety}) |
+| `social.tg.liveAlertSummaryLine` | 📊 GW {gw}: {gwPts} pts ({played}/{total} played) • Rank Swing: {swing} | 📊 الجولة {gw}: {gwPts} نقطة (لعب {played} من {total}) • حركة الترتيب: {swing} |
+| `social.tg.liveAlertSummaryLineWithPct` | 📊 GW {gw}: {gwPts} pts ({played}/{total} played) • Rank Swing: {swing} ({pct}) | 📊 الجولة {gw}: {gwPts} نقطة (لعب {played} من {total}) • حركة الترتيب: {swing} ({pct}) |
+| `social.tg.liveAlertHookThreat` | ⚠️ Watch out: An unowned threat has cost you {swing} ranks so far — see who's hurting your rank! | ⚠️ لكن انتبه: فيه لاعب مش عندك كلّفك {swing} مركز حتى الآن — اعرف مين كابوسك في الجولة! |
+| `social.tg.liveAlertHookAutoSub` | 🔄 Bench Rescue: Auto-subs are adding +{pts} pts to your live score — check your updated XI! | 🔄 دكتك شغالة: التبديلات التلقائية أضافت +{pts} نقطة لرصيدك — شوف تشكيلتك بعد التبديل! |
+| `social.tg.liveAlertHookCloseGreen` | 🔥 Only {pts} pts away from a Green Arrow with {left} left to play — test your finish in What-If! | 🔥 باقيلك {pts} نقطة بس على السهم الأخضر ولسه متبقي {left} لاعبين — جرّب «ماذا لو؟» دلوقتي! |
+| `social.tg.liveAlertHookLeagues` | 🏆 Your Mini-Leagues are moving right now — see who you just overtook! | 🏆 دورياتك الخاصة بتشتعل الآن — شوف مين عدّيته ومين لسه قدامك في الترتيب! |
+| `social.tg.liveAlertSuspenseFooter` | 👇 Tap below to reveal your exact Live Rank, GW Rank, full pitch & Mini-Leagues 👇 | 👇 اضغط الآن لتكشف ترتيبك العالمي الجديد، ترتيب الجولة، تشكيلتك ودورياتك الخاصة 👇 |
+| `social.tg.liveAlertRevealBtn` | 🚀 Reveal Exact Rank & Squad ↗ | 🚀 اكشف ترتيبك الجديد وتشكيلتك ↗ |
+| `social.tg.liveAlertCardTagLive` | GW {gw} • LIVE | الجولة {gw} · مباشر |
+| `social.tg.liveAlertCardTagFinal` | GW {gw} • FULL TIME | الجولة {gw} · نهائي |
+| `social.tg.liveAlertCardPostSubs` | Post-Subs & Live Bonus | شامل التبديلات والبونص |
+| `social.tg.liveAlertCardGwPoints` | GW POINTS | نقاط الجولة |
+| `social.tg.liveAlertCardPlayedPart` | {played} of {total} played | لعب {played} من {total} |
+| `social.tg.liveAlertCardRemainingPart` | {left} left | متبقي {left} |
+| `social.tg.liveAlertCardPlayedMeta` | {played} of {total} played • {left} left | لعب {played} من {total} · متبقي {left} |
+| `social.tg.liveAlertCardAllPlayed` | All {total} played | لعب {total} من {total} |
+| `social.tg.liveAlertCardRankSwingLabel` | LIVE RANK SWING | حركة الترتيب المباشر |
+| `social.tg.liveAlertCardRevealHint` | Exact rank & pitch on doctorfpl.com | ترتيبك الكامل وتشكيلتك على doctorfpl.com |
+| `social.tg.liveAlertCardSafety` | SAFETY | الأمان |
+| `social.tg.liveAlertCardAverage` | AVERAGE | المتوسط |
+| `social.tg.liveAlertCardTop10k` | TOP 10K AVG | متوسط أول 10K |
+| `social.tg.liveAlertCardFooterUrl` | doctorfpl.com/live | doctorfpl.com/live |
+| `social.tg.liveAlertSampleTeamName` | Doctor Fantasy XI | فريق دكتور فانتازي |
+| `social.tg.liveAlertCardMultiEvent` | +{count} more | +{count} أحداث |
+| `social.tg.liveAlertCardExtraOne` | more | حدث إضافي |
+| `social.tg.liveAlertCardExtraMany` | more | أحداث أخرى |
+| `social.tg.liveAlertCardLivePulse` | LIVE MATCHDAY PULSE | نبض الجولة المباشر |
 
 #### social.adminHub
 
@@ -3156,6 +3225,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `social.adminHub.preMidnightLeadLabel` | Hours before midnight UTC | قبل التحديث اليومي (00:00 UTC) بكم ساعة؟ |
 | `social.adminHub.preMidnightHoursOption` | {hours}h before | قبل {hours} ساعات |
 | `social.adminHub.toggleBotPersonal` | Enable personal Bot DMs (custom deadlines & squad alerts) | تفعيل رسائل البوت الشخصي (مواعيد الديدلاين الخاصة + تنبيهات التشكيلة) |
+| `social.adminHub.toggleBotLiveAlerts` | Enable real-time matchday player event alerts (+ live arrow card) | تفعيل تنبيهات أحداث المباريات المباشرة للاعبي التشكيلة (+ بطاقة السهم) |
 | `social.adminHub.channelDeadlinesLabel` | Public Channels Deadline Reminder Times | مواعيد تذكيرات الديدلاين على القناتين العامتين |
 | `social.adminHub.linksCardTitle` | Website Social Media Links | روابط السوشيال ميديا بالموقع |
 | `social.adminHub.linksCardHint` | Any link saved here automatically appears in the website Footer. | أي رابط تحفظه هنا يظهر تلقائيًا بشكل أنيق في الفوتر أسفل الموقع. |
@@ -3186,6 +3256,14 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `social.adminHub.pushOfficialNowAction` | Push Official Changes Now | إرسال التغيّرات الرسمية الآن |
 | `social.adminHub.pushPredictNowAction` | Push Predictions Warning Now | إرسال تحذير التوقعات الآن |
 | `social.adminHub.pushingAlert` | Sending... | جارٍ الإرسال... |
+| `social.adminHub.liveAlertCardTitle` | Live Matchday Squad Alert Card (Telegram Preview & Test) | بطاقة تنبيهات المباريات المباشرة (معاينة واختبار تليجرام) |
+| `social.adminHub.liveAlertCardSubtitle` | Preview the exact High-Suspense Green/Red Arrow card sent to Personal Bot subscribers during matches, or send a live test alert to your own Telegram. | عاين بطاقة السهم الأخضر/الأحمر المشوّقة التي تصل لمشتركي البوت الشخصي فور تسجيل لاعبيهم، أو أرسل تجربة مباشرة لحسابك على تليجرام. |
+| `social.adminHub.liveAlertScenarioGoalUp` | Goal • Green Arrow | هدف · سهم أخضر |
+| `social.adminHub.liveAlertScenarioCsDown` | CS Wiped • Red Arrow | ضياع كلين شيت · سهم أحمر |
+| `social.adminHub.sendTestLiveAlertAction` | Send Test Alert to My Telegram | إرسال تجربة لتليجرامي الآن |
+| `social.adminHub.sendingTestLiveAlert` | Sending test... | جارٍ إرسال التجربة... |
+| `social.adminHub.testLiveAlertSuccess` | Test live match alert card sent to your Telegram! | تم إرسال بطاقة تنبيه المباراة التجريبية إلى تليجرامك بنجاح! |
+| `social.adminHub.errAdminTelegramNotLinked` | Link your Telegram Bot on /profile first to receive a test live alert. | اربط حسابك بالبوت الشخصي من صفحة حسابي (/profile) أولًا لاستلام التجربة. |
 | `social.adminHub.broadcastCardTitle` | Urgent Custom Broadcast | بث رسالة عاجلة يدويًا |
 | `social.adminHub.broadcastCardSubtitle` | Send a manual announcement or breaking pre-deadline alert directly to your channels and/or bot subscribers. | أرسل تنبيهًا عاجلًا أو خبرًا قبل الديدلاين مباشرة إلى القناتين أو مشتركي البوت. |
 | `social.adminHub.broadcastArLabel` | Arabic Message (emojis supported) | الرسالة بالعربية (يدعم الإيموجي) |
@@ -3207,6 +3285,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `social.adminHub.logFailedCount` | {failed} failed | فشلت {failed} |
 | `social.adminHub.logTypeOfficialPrice` | Official Price Changes | تغيّرات الأسعار الرسمية |
 | `social.adminHub.logTypePredictPrice` | Pre-Midnight Warning | تحذير ما قبل منتصف الليل |
+| `social.adminHub.logTypeLiveAlert` | Live Match Alert | تنبيه مباراة مباشر |
 | `social.adminHub.logTypeDeadline` | Deadline Reminder | تذكير الديدلاين |
 | `social.adminHub.logTypeArticle` | Editorial Post | محتوى جديد |
 | `social.adminHub.logTypeLeak` | Breaking Leak | تسريب عاجل |
@@ -3357,4 +3436,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3202 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3277 keys, generated from `src/i18n/dictionaries/en.ts`._

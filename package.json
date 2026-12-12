@@ -24,6 +24,7 @@
     "live:check": "tsx scripts/live-check.ts",
     "live-rank:check": "tsx scripts/live-rank-check.ts",
     "live-tick:check": "tsx scripts/live-tick-check.ts",
+    "live-alerts:check": "tsx scripts/live-alerts-check.ts",
     "engine:start": "tsx engine/src/live-loop.ts",
     "engine:once": "tsx engine/src/live-loop.ts --once",
     "serve:check": "tsx scripts/serve-check.ts",

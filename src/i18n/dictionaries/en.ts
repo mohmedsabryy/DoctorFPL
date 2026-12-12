@@ -1945,6 +1945,7 @@ export const en = {
       topicArticle: "New tactical articles & guides",
       topicPriceChanges: "Instant nightly price changes (+ your squad)",
       topicPricePredictions: "Pre-midnight 95%+ price warnings",
+      topicLiveMatchAlerts: "Live match alerts for your players (goals, assists, CS, bonus)",
       channelsLabel: "Join Our Telegram Channels",
       channelArName: "Arabic Channel",
       channelEnName: "English Channel",
@@ -1967,6 +1968,8 @@ export const en = {
       botInfoTitle: "Why Connect the Personal Bot?",
       botInfoSubtitle:
         "Our public channels broadcast every update for everyone — the Personal Bot unlocks tailored alerts just for your squad:",
+      botInfoPerkLiveAlerts:
+        "Instant matchday alerts when your players score, assist, earn DEFCON/bonus, or lose a clean sheet — with your live arrow card",
       botInfoPerkDeadlines:
         "Custom deadline reminders at your exact chosen times (24h, 6h, 2h, 1h, 30m, 10m)",
       botInfoPerkSquadPrices:
@@ -1974,7 +1977,7 @@ export const en = {
       botInfoPerkSquadCheck:
         "Pre-deadline squad check warning you about injured, doubtful, or suspended players",
       botInfoPerkCommands:
-        "Interactive bot commands anytime inside Telegram (/prices, /deadline, /myteam)",
+        "Interactive bot commands anytime inside Telegram (/live, /prices, /deadline, /myteam)",
       botInfoPerkControl:
         "Full control over alert language (AR / EN) and exact topics you care about",
       botInfoClose: "Got it",
@@ -1988,7 +1991,7 @@ export const en = {
         "Welcome {name}! Your DoctorFPL account is now linked.\nYou'll receive FPL deadline reminders, price alerts, and breaking updates based on your preferences.\nSend /help to view commands or /stop anytime to pause alerts.",
       botWelcomeTitle: "👋 Welcome {name} to the official DoctorFPL Bot! ⚽🔥",
       botWelcomeFeatures:
-        "✅ Your account is linked! You now unlock:\n• ⏰ Custom FPL deadline reminders + squad injury check\n• 💰 Instant nightly price changes & pre-midnight warnings\n• 📰 Breaking lineup leaks, press conferences & tactical posts\n• ⚡ Quick commands: /prices • /deadline • /myteam • /settings",
+        "✅ Your account is linked! You now unlock:\n• ⚡ Live match alerts when your players haul + your Green/Red Arrow card\n• ⏰ Custom FPL deadline reminders + squad injury check\n• 💰 Instant nightly price changes & pre-midnight warnings\n• 📰 Breaking lineup leaks, press conferences & tactical posts\n• 📲 Quick commands: /live • /prices • /deadline • /myteam • /settings",
       botWelcomeFooter: "Send /help for commands or /stop anytime to pause alerts.",
       botOpenSiteButton: "🌐 Open DoctorFPL ↗",
       botPaused:
@@ -3564,6 +3567,8 @@ export const en = {
       cmdMyTeamPricesHeader: "💰 Tonight's Price Risk / Gain:",
       cmdMyTeamNoMovers: "😌 None of your 15 players are close to a price change tonight.",
       cmdSettingsTitle: "⚙️ Your DoctorFPL Bot Preferences",
+      cmdSettingsBtnLiveOn: "⚡ Live Match Alerts: ON ✅",
+      cmdSettingsBtnLiveOff: "⚡ Live Match Alerts: OFF 🔇",
       cmdSettingsBtnPriceOn: "💰 Price Alerts: ON ✅",
       cmdSettingsBtnPriceOff: "💰 Price Alerts: OFF 🔇",
       cmdSettingsBtnContentOn: "📰 Content Alerts: ON ✅",
@@ -3571,7 +3576,80 @@ export const en = {
       cmdSettingsBtnLang: "🌐 Language: {lang} (Tap to switch)",
       cmdSettingsUpdated: "✅ Updated!",
       cmdHelpBody:
-        "🤖 <b>DoctorFPL Assistant Commands</b>\n\n• /prices — Tonight's closest risers & fallers\n• /deadline — Exact countdown to next GW deadline\n• /myteam — Scan your 15-man squad for injuries & price risks\n• /settings — Quick alert toggles & language\n• /stop — Pause alerts\n• /start — Resume alerts",
+        "🤖 <b>DoctorFPL Assistant Commands</b>\n\n• /live — Instant live arrow & GW points card for your team\n• /prices — Tonight's closest risers & fallers\n• /deadline — Exact countdown to next GW deadline\n• /myteam — Scan your 15-man squad for injuries & price risks\n• /settings — Quick alert toggles & language\n• /stop — Pause alerts\n• /start — Resume alerts",
+      cmdLiveNoFplId:
+        "⚽ Your Telegram is linked, but no FPL Manager ID is saved yet! Add your FPL ID on your Profile to unlock /live and live match alerts.",
+      cmdLiveUpdating:
+        "⏳ FPL is currently updating Gameweek {gw} after the deadline. Your live card will unlock as soon as squads go live!",
+      cmdLiveUnavailable:
+        "⚠️ Could not load your live Gameweek card right now. Try again in a moment or check directly on DoctorFPL.",
+      cmdLiveTitle: "⚡ Live Matchday Pulse — {team} (GW {gw})",
+
+      liveAlertBurstTitle: "⚡🔥 Big Matchday Moment for Your Squad!",
+      liveAlertGoalSingle: "⚽🔥 GOAL for {player}!",
+      liveAlertGoalCaptain: "⚽👑🔥 GOAL for your Captain {player} (C)!",
+      liveAlertGoalTripleCaptain: "⚽👑🚀 TRIPLE CAPTAIN GOAL — {player} (3×C)!",
+      liveAlertAssistSingle: "🎯⚡ ASSIST by {player}!",
+      liveAlertAssistCaptain: "🎯👑 ASSIST for your Captain {player} (C)!",
+      liveAlertPenSave: "🧤🔥 PENALTY SAVED by {player}!",
+      liveAlertPenMiss: "❌😬 Penalty Missed by {player}!",
+      liveAlertRedCard: "🟥😱 RED CARD for {player}!",
+      liveAlertOwnGoal: "🥅😖 Own Goal by {player}!",
+      liveAlertCsLost: "💔🧱 Clean Sheet Wiped — {player}!",
+      liveAlertDefcon: "🛡️💪 DEFCON Bonus (+2) — {player}!",
+      liveAlertBonusConfirmed: "⭐✨ Bonus Points Confirmed — {player}!",
+      liveAlertVarCancelled: "🔄📺 VAR Update — {player} return chalked off!",
+
+      liveAlertEventGoal: "⚽ Goal",
+      liveAlertEventAssist: "🎯 Assist",
+      liveAlertEventPenSave: "🧤 Pen Saved",
+      liveAlertEventPenMiss: "❌ Pen Missed",
+      liveAlertEventRedCard: "🟥 Red Card",
+      liveAlertEventOwnGoal: "🥅 Own Goal",
+      liveAlertEventCsLost: "💔 CS Wiped",
+      liveAlertEventDefcon: "🛡️ DEFCON",
+      liveAlertEventBonus: "⭐ Bonus Confirmed",
+      liveAlertEventVar: "🔄 VAR Cancelled",
+
+      liveAlertCapTag2x: "(2× Captain)",
+      liveAlertCapTag3x: "(3× Triple Captain)",
+      liveAlertPtsSigned: "{pts} pts",
+      liveAlertArrowGreen: "🟢 Green Arrow! ({delta} above Safety)",
+      liveAlertArrowRed: "🔴 Red Arrow ({need} off Green Arrow)",
+      liveAlertArrowExact: "⚪ On the Safety Line (Safety {safety})",
+      liveAlertSummaryLine: "📊 GW {gw}: {gwPts} pts ({played}/{total} played) • Rank Swing: {swing}",
+      liveAlertSummaryLineWithPct:
+        "📊 GW {gw}: {gwPts} pts ({played}/{total} played) • Rank Swing: {swing} ({pct})",
+      liveAlertHookThreat:
+        "⚠️ Watch out: An unowned threat has cost you {swing} ranks so far — see who's hurting your rank!",
+      liveAlertHookAutoSub:
+        "🔄 Bench Rescue: Auto-subs are adding +{pts} pts to your live score — check your updated XI!",
+      liveAlertHookCloseGreen:
+        "🔥 Only {pts} pts away from a Green Arrow with {left} left to play — test your finish in What-If!",
+      liveAlertHookLeagues:
+        "🏆 Your Mini-Leagues are moving right now — see who you just overtook!",
+      liveAlertSuspenseFooter:
+        "👇 Tap below to reveal your exact Live Rank, GW Rank, full pitch & Mini-Leagues 👇",
+      liveAlertRevealBtn: "🚀 Reveal Exact Rank & Squad ↗",
+      liveAlertCardTagLive: "GW {gw} • LIVE",
+      liveAlertCardTagFinal: "GW {gw} • FULL TIME",
+      liveAlertCardPostSubs: "Post-Subs & Live Bonus",
+      liveAlertCardGwPoints: "GW POINTS",
+      liveAlertCardPlayedPart: "{played} of {total} played",
+      liveAlertCardRemainingPart: "{left} left",
+      liveAlertCardPlayedMeta: "{played} of {total} played • {left} left",
+      liveAlertCardAllPlayed: "All {total} played",
+      liveAlertCardRankSwingLabel: "LIVE RANK SWING",
+      liveAlertCardRevealHint: "Exact rank & pitch on doctorfpl.com",
+      liveAlertCardSafety: "SAFETY",
+      liveAlertCardAverage: "AVERAGE",
+      liveAlertCardTop10k: "TOP 10K AVG",
+      liveAlertCardFooterUrl: "doctorfpl.com/live",
+      liveAlertSampleTeamName: "Doctor Fantasy XI",
+      liveAlertCardMultiEvent: "+{count} more",
+      liveAlertCardExtraOne: "more",
+      liveAlertCardExtraMany: "more",
+      liveAlertCardLivePulse: "LIVE MATCHDAY PULSE",
     },
 
     adminHub: {
@@ -3616,6 +3694,7 @@ export const en = {
       preMidnightLeadLabel: "Hours before midnight UTC",
       preMidnightHoursOption: "{hours}h before",
       toggleBotPersonal: "Enable personal Bot DMs (custom deadlines & squad alerts)",
+      toggleBotLiveAlerts: "Enable real-time matchday player event alerts (+ live arrow card)",
       channelDeadlinesLabel: "Public Channels Deadline Reminder Times",
 
       linksCardTitle: "Website Social Media Links",
@@ -3651,6 +3730,17 @@ export const en = {
       pushPredictNowAction: "Push Predictions Warning Now",
       pushingAlert: "Sending...",
 
+      liveAlertCardTitle: "Live Matchday Squad Alert Card (Telegram Preview & Test)",
+      liveAlertCardSubtitle:
+        "Preview the exact High-Suspense Green/Red Arrow card sent to Personal Bot subscribers during matches, or send a live test alert to your own Telegram.",
+      liveAlertScenarioGoalUp: "Goal • Green Arrow",
+      liveAlertScenarioCsDown: "CS Wiped • Red Arrow",
+      sendTestLiveAlertAction: "Send Test Alert to My Telegram",
+      sendingTestLiveAlert: "Sending test...",
+      testLiveAlertSuccess: "Test live match alert card sent to your Telegram!",
+      errAdminTelegramNotLinked:
+        "Link your Telegram Bot on /profile first to receive a test live alert.",
+
       broadcastCardTitle: "Urgent Custom Broadcast",
       broadcastCardSubtitle:
         "Send a manual announcement or breaking pre-deadline alert directly to your channels and/or bot subscribers.",
@@ -3674,6 +3764,7 @@ export const en = {
       logFailedCount: "{failed} failed",
       logTypeOfficialPrice: "Official Price Changes",
       logTypePredictPrice: "Pre-Midnight Warning",
+      logTypeLiveAlert: "Live Match Alert",
       logTypeDeadline: "Deadline Reminder",
       logTypeArticle: "Editorial Post",
       logTypeLeak: "Breaking Leak",

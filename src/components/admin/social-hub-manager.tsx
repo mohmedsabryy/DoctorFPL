@@ -19,11 +19,13 @@ import {
   Settings2,
   Users,
   XCircle,
+  Zap,
 } from "lucide-react";
 import {
   registerTelegramWebhookAction,
   saveSocialSettingsAction,
   sendCustomSocialBroadcastAction,
+  sendTestLiveAlertAction,
   testTelegramChannelAction,
   triggerManualPriceAlertAction,
 } from "@/actions/admin-social";
@@ -106,6 +108,14 @@ export function SocialHubManager({
     "official"
   );
   const [cardTick, setCardTick] = useState(0);
+
+  // Live Match Alert Card Preview Controls
+  const [liveCardLang, setLiveCardLang] = useState<"ar" | "en">("ar");
+  const [liveCardScenario, setLiveCardScenario] = useState<"goal_up" | "cs_down">(
+    "goal_up"
+  );
+  const [liveCardTick, setLiveCardTick] = useState(0);
+  const [sendingTestLiveAlert, setSendingTestLiveAlert] = useState(false);
 
   // Urgent Manual Broadcast State
   const [broadcastAr, setBroadcastAr] = useState("");
@@ -224,6 +234,24 @@ export function SocialHubManager({
     }
   };
 
+  const handleSendTestLiveAlert = async () => {
+    if (sendingTestLiveAlert) return;
+    setSendingTestLiveAlert(true);
+    try {
+      const res = await sendTestLiveAlertAction({
+        locale: liveCardLang,
+        scenario: liveCardScenario,
+      });
+      if (!res.ok) {
+        toastError("tg-live-test-err", res.error, { provider: "telegram" });
+        return;
+      }
+      toastSuccess("tg-live-test-ok", res.message, { provider: "telegram" });
+    } finally {
+      setSendingTestLiveAlert(false);
+    }
+  };
+
   const activeCaption =
     cardMode === "official"
       ? cardLang === "ar"
@@ -269,6 +297,7 @@ export function SocialHubManager({
 
   const cardPreviewUrl = `/api/social/price-card?locale=${cardLang}&mode=${cardMode}&fallback=1&v=${cardTick}`;
   const cardDownloadUrl = `/api/social/price-card?locale=${cardLang}&mode=${cardMode}&fallback=1&download=1`;
+  const liveAlertPreviewUrl = `/api/social/live-alert-card?locale=${liveCardLang}&scenario=${liveCardScenario}&v=${liveCardTick}`;
 
   const formatLogType = (type: NotifyType): string => {
     switch (type) {
@@ -276,6 +305,8 @@ export function SocialHubManager({
         return copy.logTypeOfficialPrice;
       case "PRICE_PREDICTION":
         return copy.logTypePredictPrice;
+      case "LIVE_MATCH_ALERT":
+        return copy.logTypeLiveAlert;
       case "DEADLINE_REMINDER":
         return copy.logTypeDeadline;
       case "LEAK":
@@ -694,6 +725,21 @@ export function SocialHubManager({
                   className="size-4 shrink-0 accent-navy"
                 />
               </label>
+
+              <label className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-3 text-xs font-bold text-navy">
+                <span>{copy.toggleBotLiveAlerts}</span>
+                <input
+                  type="checkbox"
+                  checked={settings.enableBotLiveAlerts}
+                  onChange={(e) =>
+                    setSettings((prev) => ({
+                      ...prev,
+                      enableBotLiveAlerts: e.target.checked,
+                    }))
+                  }
+                  className="size-4 shrink-0 accent-navy"
+                />
+              </label>
             </div>
 
             {/* Public Channels Deadline Reminder Tiers */}
@@ -1050,6 +1096,117 @@ export function SocialHubManager({
                 </span>
               </Button>
             </div>
+          </section>
+
+          {/* Card 4B: Live Matchday Squad Alert Card Preview & Test */}
+          <section className="news-card-shell space-y-4 rounded-2xl p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-navy text-pitch">
+                  <Zap aria-hidden="true" className="size-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-extrabold text-navy">
+                    {copy.liveAlertCardTitle}
+                  </h2>
+                  <p className="mt-0.5 text-micro leading-relaxed text-muted-foreground">
+                    {copy.liveAlertCardSubtitle}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label={copy.liveAlertCardTitle}
+                onClick={() => setLiveCardTick((t) => t + 1)}
+                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-navy hover:bg-slate-50"
+              >
+                <RefreshCw aria-hidden="true" className="size-3.5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setLiveCardLang("ar")}
+                  className={cn(
+                    "flex-1 cursor-pointer rounded-lg py-1.5 text-xs font-extrabold transition-colors",
+                    liveCardLang === "ar"
+                      ? "bg-navy text-white"
+                      : "text-slate-600 hover:text-navy"
+                  )}
+                >
+                  {copy.cardLangAr}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLiveCardLang("en")}
+                  className={cn(
+                    "flex-1 cursor-pointer rounded-lg py-1.5 text-xs font-extrabold transition-colors",
+                    liveCardLang === "en"
+                      ? "bg-navy text-white"
+                      : "text-slate-600 hover:text-navy"
+                  )}
+                >
+                  {copy.cardLangEn}
+                </button>
+              </div>
+
+              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setLiveCardScenario("goal_up")}
+                  className={cn(
+                    "flex-1 cursor-pointer rounded-lg py-1.5 text-xs font-extrabold transition-colors",
+                    liveCardScenario === "goal_up"
+                      ? "bg-navy text-white"
+                      : "text-slate-600 hover:text-navy"
+                  )}
+                >
+                  {copy.liveAlertScenarioGoalUp}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLiveCardScenario("cs_down")}
+                  className={cn(
+                    "flex-1 cursor-pointer rounded-lg py-1.5 text-xs font-extrabold transition-colors",
+                    liveCardScenario === "cs_down"
+                      ? "bg-navy text-white"
+                      : "text-slate-600 hover:text-navy"
+                  )}
+                >
+                  {copy.liveAlertScenarioCsDown}
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-canvas">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={liveAlertPreviewUrl}
+                alt={copy.liveAlertCardTitle}
+                className="block h-auto w-full object-contain"
+              />
+            </div>
+
+            <Button
+              type="button"
+              size="sm"
+              disabled={sendingTestLiveAlert}
+              onClick={() => void handleSendTestLiveAlert()}
+              className="btn-tactile-pitch h-10 w-full gap-1.5 rounded-xl text-xs font-extrabold text-navy-deep"
+            >
+              {sendingTestLiveAlert ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <Send aria-hidden="true" className="size-3.5" />
+              )}
+              <span>
+                {sendingTestLiveAlert
+                  ? copy.sendingTestLiveAlert
+                  : copy.sendTestLiveAlertAction}
+              </span>
+            </Button>
           </section>
 
           {/* Card 5: Urgent Custom Broadcast */}

@@ -1,0 +1,775 @@
+import {
+  formatPointsText,
+  pointUnitForCount,
+} from "@/components/live/live-format";
+import { localePath, type Locale } from "@/i18n/config";
+import { format, getDictionary } from "@/i18n/dictionaries";
+import type { FplPositionId } from "./fpl-rules";
+import type { LivePlayerRuntime, LiveSquadSlot } from "./live-scoring";
+import {
+  escapeTelegramHtml,
+  resolvePublicSiteBaseUrl,
+} from "./telegram-formatters";
+import type { LiveManagerDashboardData } from "@/server/services/live-rank";
+
+export type LiveAlertEventKind =
+  | "goal"
+  | "assist"
+  | "penalty_saved"
+  | "penalty_missed"
+  | "red_card"
+  | "own_goal"
+  | "cs_lost"
+  | "defcon"
+  | "bonus_confirmed"
+  | "var_goal_cancelled"
+  | "var_assist_cancelled";
+
+export type LiveAlertPlayerSnapshot = {
+  playerId: number;
+  code: number;
+  webName: string;
+  teamId: number;
+  teamCode: number;
+  teamShort: string;
+  positionId: FplPositionId;
+  minutes: number;
+  goals: number;
+  assists: number;
+  penaltiesSaved: number;
+  penaltiesMissed: number;
+  redCards: number;
+  ownGoals: number;
+  csLostFixturesCount: number;
+  defconEarnedCount: number;
+  confirmedBonus: number;
+  hasAnyFinishedFixture: boolean;
+  allFixturesFinished: boolean;
+};
+
+export type LivePlayerEvent = {
+  kind: LiveAlertEventKind;
+  playerId: number;
+  code: number;
+  webName: string;
+  teamId: number;
+  teamCode: number;
+  teamShort: string;
+  positionId: FplPositionId;
+  count: number;
+  rawPointsDelta: number;
+  detectedAtMs: number;
+};
+
+export type ManagerSquadLiveEvent = LivePlayerEvent & {
+  multiplier: number;
+  isCaptain: boolean;
+  isTripleCaptain: boolean;
+  effectivePointsDelta: number;
+};
+
+export type LiveAlertCardData = {
+  locale: Locale;
+  mode: "event" | "pulse";
+  gameweekId: number;
+  isLive: boolean;
+  teamName: string;
+  managerId: number;
+  /** Primary event spotlight (null when invoked via manual `/live` pulse). */
+  heroEvent: {
+    kind: LiveAlertEventKind;
+    playerCode: number;
+    playerName: string;
+    teamCode: number;
+    teamShort: string;
+    multiplier: number;
+    effectivePointsDelta: number;
+    extraEventsCount: number;
+  } | null;
+  verdictTone: "up" | "down" | "neutral";
+  safetyScore: number;
+  safetyDelta: number;
+  gwPoints: number;
+  playedCount: number;
+  totalCount: number;
+  remainingCount: number;
+  /** Option B High-Suspense: signed live rank swing only (exact rank revealed on site). */
+  rankDelta: number | null;
+  rankDeltaPercent: number | null;
+  overallAverage: number | null;
+  top10kAverage: number | null;
+};
+
+export function goalPointsForPosition(positionId: FplPositionId): number {
+  if (positionId === 1) return 10;
+  if (positionId === 2) return 6;
+  if (positionId === 3) return 5;
+  return 4;
+}
+
+/**
+ * Extracts a compact, diff-friendly stat snapshot from the live player runtime map.
+ */
+export function buildLiveAlertSnapshotMap(
+  runtimeByPlayer: ReadonlyMap<number, LivePlayerRuntime>
+): Map<number, LiveAlertPlayerSnapshot> {
+  const out = new Map<number, LiveAlertPlayerSnapshot>();
+
+  for (const [playerId, rt] of runtimeByPlayer) {
+    let csLostFixturesCount = 0;
+    let hasAnyFinishedFixture = false;
+
+    for (const fx of rt.fixtures) {
+      if (fx.finished) hasAnyFinishedFixture = true;
+      if (rt.player.positionId === 1 || rt.player.positionId === 2) {
+        const oppGoals = fx.isHome ? (fx.awayScore ?? 0) : (fx.homeScore ?? 0);
+        if (fx.minutesPlayed > 0 && oppGoals >= 1) {
+          csLostFixturesCount += 1;
+        }
+      }
+    }
+
+    // Fallback for single-fixture edge cases where per-fixture minutes aren't
+    // populated yet but `goalsConceded` & `minutes` are positive.
+    if (
+      (rt.player.positionId === 1 || rt.player.positionId === 2) &&
+      csLostFixturesCount === 0 &&
+      rt.minutes > 0 &&
+      rt.goalsConceded >= 1
+    ) {
+      csLostFixturesCount = 1;
+    }
+
+    out.set(playerId, {
+      playerId,
+      code: rt.player.code,
+      webName: rt.player.webName,
+      teamId: rt.player.teamId,
+      teamCode: rt.player.teamCode,
+      teamShort: rt.player.teamShort,
+      positionId: rt.player.positionId,
+      minutes: rt.minutes,
+      goals: rt.goals,
+      assists: rt.assists,
+      penaltiesSaved: rt.penaltiesSaved,
+      penaltiesMissed: rt.penaltiesMissed,
+      redCards: rt.redCards,
+      ownGoals: rt.ownGoals,
+      csLostFixturesCount,
+      defconEarnedCount: rt.defconEarnedCount,
+      confirmedBonus: rt.confirmedBonus,
+      hasAnyFinishedFixture,
+      allFixturesFinished: rt.allFixturesFinished,
+    });
+  }
+
+  return out;
+}
+
+/**
+ * Computes strictly the HIGH-IMPACT matchday events between two consecutive
+ * live ticks. Ignores noisy ticks (appearance minutes, yellow cards, volatile
+ * live provisional bonus, and 2nd/3rd+ conceded goals after CS is already lost).
+ */
+export function diffLivePlayerSnapshots(
+  prevMap: ReadonlyMap<number, LiveAlertPlayerSnapshot>,
+  nextMap: ReadonlyMap<number, LiveAlertPlayerSnapshot>,
+  nowMs = Date.now()
+): LivePlayerEvent[] {
+  const events: LivePlayerEvent[] = [];
+
+  for (const [playerId, next] of nextMap) {
+    const prev = prevMap.get(playerId);
+    if (!prev) continue;
+
+    const base = {
+      playerId,
+      code: next.code,
+      webName: next.webName,
+      teamId: next.teamId,
+      teamCode: next.teamCode,
+      teamShort: next.teamShort,
+      positionId: next.positionId,
+      detectedAtMs: nowMs,
+    };
+
+    if (next.goals > prev.goals) {
+      const count = next.goals - prev.goals;
+      events.push({
+        ...base,
+        kind: "goal",
+        count,
+        rawPointsDelta: goalPointsForPosition(next.positionId) * count,
+      });
+    } else if (next.goals < prev.goals) {
+      const count = prev.goals - next.goals;
+      events.push({
+        ...base,
+        kind: "var_goal_cancelled",
+        count,
+        rawPointsDelta: -goalPointsForPosition(next.positionId) * count,
+      });
+    }
+
+    if (next.assists > prev.assists) {
+      const count = next.assists - prev.assists;
+      events.push({
+        ...base,
+        kind: "assist",
+        count,
+        rawPointsDelta: 3 * count,
+      });
+    } else if (next.assists < prev.assists) {
+      const count = prev.assists - next.assists;
+      events.push({
+        ...base,
+        kind: "var_assist_cancelled",
+        count,
+        rawPointsDelta: -3 * count,
+      });
+    }
+
+    if (next.penaltiesSaved > prev.penaltiesSaved) {
+      const count = next.penaltiesSaved - prev.penaltiesSaved;
+      events.push({
+        ...base,
+        kind: "penalty_saved",
+        count,
+        rawPointsDelta: 5 * count,
+      });
+    }
+
+    if (next.penaltiesMissed > prev.penaltiesMissed) {
+      const count = next.penaltiesMissed - prev.penaltiesMissed;
+      events.push({
+        ...base,
+        kind: "penalty_missed",
+        count,
+        rawPointsDelta: -2 * count,
+      });
+    }
+
+    if (next.redCards > prev.redCards) {
+      const count = next.redCards - prev.redCards;
+      events.push({
+        ...base,
+        kind: "red_card",
+        count,
+        rawPointsDelta: -3 * count,
+      });
+    }
+
+    if (next.ownGoals > prev.ownGoals) {
+      const count = next.ownGoals - prev.ownGoals;
+      events.push({
+        ...base,
+        kind: "own_goal",
+        count,
+        rawPointsDelta: -2 * count,
+      });
+    }
+
+    if (
+      (next.positionId === 1 || next.positionId === 2) &&
+      next.csLostFixturesCount > prev.csLostFixturesCount
+    ) {
+      const count = next.csLostFixturesCount - prev.csLostFixturesCount;
+      events.push({
+        ...base,
+        kind: "cs_lost",
+        count,
+        rawPointsDelta: -4 * count,
+      });
+    }
+
+    if (next.defconEarnedCount > prev.defconEarnedCount) {
+      const count = next.defconEarnedCount - prev.defconEarnedCount;
+      events.push({
+        ...base,
+        kind: "defcon",
+        count,
+        rawPointsDelta: 2 * count,
+      });
+    }
+
+    if (
+      next.confirmedBonus > prev.confirmedBonus &&
+      (next.hasAnyFinishedFixture || next.allFixturesFinished)
+    ) {
+      const delta = next.confirmedBonus - prev.confirmedBonus;
+      events.push({
+        ...base,
+        kind: "bonus_confirmed",
+        count: delta,
+        rawPointsDelta: delta,
+      });
+    }
+  }
+
+  return events;
+}
+
+/**
+ * Coalesces a subscriber's pending event queue accumulated inside the 40-second
+ * debounce window:
+ * - Cancels out fast VAR reversals (`goal` + `var_goal_cancelled` for the same
+ *   player inside the window vanish completely -> zero false alerts!).
+ * - Combines duplicate `(playerId, kind)` entries cleanly.
+ * - Sorts highest-impact events first (Captain goals -> Goals -> Pen Saves ->
+ *   Assists -> Red Cards -> Pen Miss -> CS Lost -> DEFCON -> Bonus -> VAR).
+ */
+export function coalescePendingEvents(
+  rawEvents: ReadonlyArray<LivePlayerEvent>
+): LivePlayerEvent[] {
+  const byKey = new Map<string, LivePlayerEvent>();
+
+  for (const ev of rawEvents) {
+    const key = `${ev.playerId}:${ev.kind}`;
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.count += ev.count;
+      existing.rawPointsDelta += ev.rawPointsDelta;
+      existing.detectedAtMs = Math.max(existing.detectedAtMs, ev.detectedAtMs);
+    } else {
+      byKey.set(key, { ...ev });
+    }
+  }
+
+  // Cancel opposing VAR pairs for the same player inside the same debounce window
+  const cancelPairs: Array<[LiveAlertEventKind, LiveAlertEventKind]> = [
+    ["goal", "var_goal_cancelled"],
+    ["assist", "var_assist_cancelled"],
+  ];
+
+  const playerIds = new Set(Array.from(byKey.values()).map((e) => e.playerId));
+  for (const pid of playerIds) {
+    for (const [posKind, negKind] of cancelPairs) {
+      const posKey = `${pid}:${posKind}`;
+      const negKey = `${pid}:${negKind}`;
+      const posEv = byKey.get(posKey);
+      const negEv = byKey.get(negKey);
+      if (!posEv || !negEv) continue;
+
+      const cancelCount = Math.min(posEv.count, negEv.count);
+      const perUnitPos = posEv.count > 0 ? posEv.rawPointsDelta / posEv.count : 0;
+      const perUnitNeg = negEv.count > 0 ? negEv.rawPointsDelta / negEv.count : 0;
+
+      posEv.count -= cancelCount;
+      posEv.rawPointsDelta = Math.round(posEv.count * perUnitPos);
+      negEv.count -= cancelCount;
+      negEv.rawPointsDelta = Math.round(negEv.count * perUnitNeg);
+
+      if (posEv.count <= 0) byKey.delete(posKey);
+      if (negEv.count <= 0) byKey.delete(negKey);
+    }
+  }
+
+  return Array.from(byKey.values());
+}
+
+const EVENT_PRIORITY: Record<LiveAlertEventKind, number> = {
+  goal: 100,
+  penalty_saved: 95,
+  red_card: 90,
+  assist: 85,
+  penalty_missed: 80,
+  own_goal: 75,
+  cs_lost: 65,
+  defcon: 60,
+  bonus_confirmed: 55,
+  var_goal_cancelled: 50,
+  var_assist_cancelled: 45,
+};
+
+/**
+ * Filters coalesced match events strictly to a manager's ACTIVE SCORING slots
+ * (`effectiveMultiplier > 0`: Starting XI, active Auto-Subs, or all 15 on BB).
+ * Non-scoring benchwarmers are ignored to eliminate notification noise.
+ */
+export function filterEventsForManagerSquad(
+  events: ReadonlyArray<LivePlayerEvent>,
+  dashboard: LiveManagerDashboardData
+): ManagerSquadLiveEvent[] {
+  const slotByElement = new Map<number, LiveSquadSlot>();
+  for (const slot of dashboard.squad.pitchStarters) {
+    slotByElement.set(slot.element, slot);
+  }
+  for (const slot of dashboard.squad.benchSlots) {
+    slotByElement.set(slot.element, slot);
+  }
+
+  const matched: ManagerSquadLiveEvent[] = [];
+  for (const ev of events) {
+    const slot = slotByElement.get(ev.playerId);
+    if (!slot || !slot.isActiveScoring || slot.effectiveMultiplier <= 0) {
+      continue;
+    }
+
+    const mult = slot.effectiveMultiplier;
+    matched.push({
+      ...ev,
+      multiplier: mult,
+      isCaptain: mult >= 2,
+      isTripleCaptain: mult >= 3,
+      effectivePointsDelta: ev.rawPointsDelta * mult,
+    });
+  }
+
+  matched.sort((a, b) => {
+    const scoreA = EVENT_PRIORITY[a.kind] + (a.isCaptain ? 12 : 0) + Math.abs(a.effectivePointsDelta);
+    const scoreB = EVENT_PRIORITY[b.kind] + (b.isCaptain ? 12 : 0) + Math.abs(b.effectivePointsDelta);
+    return scoreB - scoreA;
+  });
+
+  return matched;
+}
+
+export function formatSignedInt(value: number): string {
+  const rounded = Math.round(value);
+  if (rounded > 0) return `+${rounded.toLocaleString("en-US")}`;
+  if (rounded < 0) return `-${Math.abs(rounded).toLocaleString("en-US")}`;
+  return "0";
+}
+
+export function formatCompactRankSwing(delta: number): string {
+  const abs = Math.abs(Math.round(delta));
+  const prefix = delta > 0 ? "▲ +" : delta < 0 ? "▼ -" : "";
+  if (abs >= 1_000_000) {
+    return `${prefix}${(abs / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M`;
+  }
+  if (abs >= 10_000) {
+    return `${prefix}${(abs / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
+  }
+  if (abs >= 1_000) {
+    return `${prefix}${abs.toLocaleString("en-US")}`;
+  }
+  return `${prefix}${abs}`;
+}
+
+export function formatFullRankSwing(delta: number): string {
+  const abs = Math.abs(Math.round(delta));
+  if (delta > 0) return `▲ +${abs.toLocaleString("en-US")}`;
+  if (delta < 0) return `▼ -${abs.toLocaleString("en-US")}`;
+  return "0";
+}
+
+export function isPositiveAlertEvent(kind: LiveAlertEventKind): boolean {
+  return (
+    kind === "goal" ||
+    kind === "assist" ||
+    kind === "penalty_saved" ||
+    kind === "defcon" ||
+    kind === "bonus_confirmed"
+  );
+}
+
+/**
+ * Builds the Option B High-Suspense Broadcast Card payload from a live dashboard
+ * and optional triggering squad events.
+ */
+export function buildLiveAlertCardData({
+  locale,
+  dashboard,
+  events,
+}: {
+  locale: Locale;
+  dashboard: LiveManagerDashboardData;
+  events: ReadonlyArray<ManagerSquadLiveEvent>;
+}): LiveAlertCardData {
+  const primary = events[0] ?? null;
+  const safetyScore = dashboard.rank.safetyScore;
+  const safetyDelta = dashboard.rank.safetyDelta;
+  const rankDelta = dashboard.rank.rankDelta;
+
+  const verdictTone: "up" | "down" | "neutral" =
+    safetyDelta > 0 || (safetyDelta === 0 && (rankDelta ?? 0) > 0)
+      ? "up"
+      : safetyDelta < 0 || (safetyDelta === 0 && (rankDelta ?? 0) < 0)
+        ? "down"
+        : "neutral";
+
+  const hasLiveFixture = dashboard.fixtures.some((f) => f.started && !f.finished);
+  const isLive = hasLiveFixture || !dashboard.allMatchesFinished;
+
+  return {
+    locale,
+    mode: primary ? "event" : "pulse",
+    gameweekId: dashboard.gameweekId,
+    isLive,
+    teamName: dashboard.manager.teamName || dashboard.manager.managerName,
+    managerId: dashboard.manager.id,
+    heroEvent: primary
+      ? {
+          kind: primary.kind,
+          playerCode: primary.code,
+          playerName: primary.webName,
+          teamCode: primary.teamCode,
+          teamShort: primary.teamShort,
+          multiplier: primary.multiplier,
+          effectivePointsDelta: primary.effectivePointsDelta,
+          extraEventsCount: Math.max(0, events.length - 1),
+        }
+      : null,
+    verdictTone,
+    safetyScore,
+    safetyDelta,
+    gwPoints: dashboard.squad.netGwPoints,
+    playedCount: dashboard.squad.playedScoringSlots,
+    totalCount: dashboard.squad.totalScoringSlots,
+    remainingCount: dashboard.squad.toPlayScoringSlots,
+    rankDelta,
+    rankDeltaPercent: dashboard.rank.rankDeltaPercent,
+    overallAverage:
+      dashboard.rank.overallAverageGross ?? dashboard.rank.overallAverageNet,
+    top10kAverage: dashboard.rank.top10kAverageNet,
+  };
+}
+
+function resolveSingleEventHeadline(
+  locale: Locale,
+  ev: ManagerSquadLiveEvent
+): string {
+  const tg = getDictionary(locale).social.tg;
+  const player = ev.webName;
+
+  switch (ev.kind) {
+    case "goal":
+      if (ev.isTripleCaptain) {
+        return format(tg.liveAlertGoalTripleCaptain, { player });
+      }
+      if (ev.isCaptain) {
+        return format(tg.liveAlertGoalCaptain, { player });
+      }
+      return format(tg.liveAlertGoalSingle, { player });
+    case "assist":
+      if (ev.isCaptain) {
+        return format(tg.liveAlertAssistCaptain, { player });
+      }
+      return format(tg.liveAlertAssistSingle, { player });
+    case "penalty_saved":
+      return format(tg.liveAlertPenSave, { player });
+    case "penalty_missed":
+      return format(tg.liveAlertPenMiss, { player });
+    case "red_card":
+      return format(tg.liveAlertRedCard, { player });
+    case "own_goal":
+      return format(tg.liveAlertOwnGoal, { player });
+    case "cs_lost":
+      return format(tg.liveAlertCsLost, { player });
+    case "defcon":
+      return format(tg.liveAlertDefcon, { player });
+    case "bonus_confirmed":
+      return format(tg.liveAlertBonusConfirmed, { player });
+    case "var_goal_cancelled":
+    case "var_assist_cancelled":
+      return format(tg.liveAlertVarCancelled, { player });
+  }
+}
+
+export function resolveEventShortLabel(
+  locale: Locale,
+  kind: LiveAlertEventKind
+): string {
+  const tg = getDictionary(locale).social.tg;
+  switch (kind) {
+    case "goal":
+      return tg.liveAlertEventGoal;
+    case "assist":
+      return tg.liveAlertEventAssist;
+    case "penalty_saved":
+      return tg.liveAlertEventPenSave;
+    case "penalty_missed":
+      return tg.liveAlertEventPenMiss;
+    case "red_card":
+      return tg.liveAlertEventRedCard;
+    case "own_goal":
+      return tg.liveAlertEventOwnGoal;
+    case "cs_lost":
+      return tg.liveAlertEventCsLost;
+    case "defcon":
+      return tg.liveAlertEventDefcon;
+    case "bonus_confirmed":
+      return tg.liveAlertEventBonus;
+    case "var_goal_cancelled":
+    case "var_assist_cancelled":
+      return tg.liveAlertEventVar;
+  }
+}
+
+/**
+ * Picks the single sharpest, personalized Option B Suspense Hook from the
+ * manager's real live dashboard — NEVER spoiling their exact rank, GW rank,
+ * or the rival threat's name so they tap straight into `/live`.
+ */
+function pickDynamicSuspenseHook(
+  locale: Locale,
+  dashboard: LiveManagerDashboardData
+): string {
+  const tg = getDictionary(locale).social.tg;
+
+  // 1. Unowned Rank Killer hurting this manager right now
+  const killer = dashboard.rank.killerPlayer;
+  if (
+    killer &&
+    killer.userMultiplier === 0 &&
+    (killer.ranksSwung <= -15_000 || killer.netImpactPoints <= -3)
+  ) {
+    const swing = formatCompactRankSwing(
+      killer.ranksSwung < 0 ? killer.ranksSwung : -Math.abs(killer.ranksSwung)
+    );
+    return format(tg.liveAlertHookThreat, { swing });
+  }
+
+  // 2. Active Auto-Sub adding real points off the bench
+  const autoSubGain =
+    dashboard.squad.netGwPoints - dashboard.squad.preSubsNetGwPoints;
+  if (autoSubGain >= 2) {
+    return format(tg.liveAlertHookAutoSub, { pts: autoSubGain });
+  }
+
+  // 3. Razor-close to flipping from Red Arrow to Green Arrow with players left
+  const safetyDelta = dashboard.rank.safetyDelta;
+  const left = dashboard.squad.toPlayScoringSlots;
+  if (safetyDelta < 0 && safetyDelta >= -6 && left > 0) {
+    return format(tg.liveAlertHookCloseGreen, {
+      pts: Math.abs(safetyDelta),
+      left,
+    });
+  }
+
+  // 4. Mini-Leagues moving live
+  return tg.liveAlertHookLeagues;
+}
+
+/**
+ * Formats the emoji-rich Arabic or English Option B High-Suspense Telegram HTML
+ * message + deep-link CTA button straight to `/{locale}/live?id={managerId}`.
+ */
+export function formatLiveMatchAlertTelegram({
+  locale,
+  dashboard,
+  events,
+}: {
+  locale: Locale;
+  dashboard: LiveManagerDashboardData;
+  events: ReadonlyArray<ManagerSquadLiveEvent>;
+}): {
+  html: string;
+  button: { text: string; url: string };
+  card: LiveAlertCardData;
+} {
+  const dict = getDictionary(locale);
+  const tg = dict.social.tg;
+  const baseUrl = resolvePublicSiteBaseUrl();
+  const liveUrl = `${baseUrl}${localePath(locale, `/live?id=${dashboard.manager.id}`)}`;
+  const card = buildLiveAlertCardData({ locale, dashboard, events });
+
+  const blocks: string[] = [];
+
+  // Block 1: Event headline & player points breakdown (or /live pulse header)
+  const liveCopy = dict.live;
+  const formatSignedPtsLabel = (pts: number): string => {
+    const unit = pointUnitForCount(pts, liveCopy);
+    return `${formatSignedInt(pts)} ${unit}`;
+  };
+
+  if (events.length === 0) {
+    const pulseTitle = format(tg.cmdLiveTitle, {
+      team: card.teamName,
+      gw: dashboard.gameweekId,
+    });
+    blocks.push(`<b>${escapeTelegramHtml(pulseTitle)}</b>`);
+  } else if (events.length === 1) {
+    const ev = events[0]!;
+    const headline = resolveSingleEventHeadline(locale, ev);
+    const ptsText = formatSignedPtsLabel(ev.effectivePointsDelta);
+    const capSuffix = ev.isTripleCaptain
+      ? ` ${tg.liveAlertCapTag3x}`
+      : ev.isCaptain
+        ? ` ${tg.liveAlertCapTag2x}`
+        : "";
+    blocks.push(
+      [
+        `<b>${escapeTelegramHtml(headline)}</b>`,
+        `👕 ${escapeTelegramHtml(ev.teamShort)} • <b>${escapeTelegramHtml(ptsText)}</b>${escapeTelegramHtml(capSuffix)}`,
+      ].join("\n")
+    );
+  } else {
+    const lines = events.slice(0, 4).map((ev) => {
+      const label = resolveEventShortLabel(locale, ev.kind);
+      const ptsText = formatSignedPtsLabel(ev.effectivePointsDelta);
+      const capBadge = ev.isTripleCaptain
+        ? " (3×C)"
+        : ev.isCaptain
+          ? " (C)"
+          : "";
+      return `• ${escapeTelegramHtml(label)} — <b>${escapeTelegramHtml(ev.webName)}${capBadge}</b> (${escapeTelegramHtml(ev.teamShort)}) <b>${escapeTelegramHtml(ptsText)}</b>`;
+    });
+    blocks.push(
+      [`<b>${escapeTelegramHtml(tg.liveAlertBurstTitle)}</b>`, ...lines].join(
+        "\n"
+      )
+    );
+  }
+
+  // Block 2: Green/Red Arrow verdict + GW Points + Rank Swing (Option B: exact rank hidden!)
+  const arrowLine =
+    card.verdictTone === "up"
+      ? format(tg.liveAlertArrowGreen, {
+          delta: formatSignedPtsLabel(card.safetyDelta),
+        })
+      : card.verdictTone === "down"
+        ? format(tg.liveAlertArrowRed, {
+            need: formatPointsText(Math.abs(card.safetyDelta), liveCopy),
+          })
+        : format(tg.liveAlertArrowExact, { safety: card.safetyScore });
+
+  const swingStr =
+    card.rankDelta !== null ? formatFullRankSwing(card.rankDelta) : "—";
+  const pctStr =
+    card.rankDeltaPercent !== null
+      ? `${card.rankDeltaPercent > 0 ? "+" : ""}${card.rankDeltaPercent.toFixed(1)}%`
+      : null;
+
+  const summaryLine = pctStr
+    ? format(tg.liveAlertSummaryLineWithPct, {
+        gw: dashboard.gameweekId,
+        gwPts: card.gwPoints,
+        played: card.playedCount,
+        total: card.totalCount,
+        swing: swingStr,
+        pct: pctStr,
+      })
+    : format(tg.liveAlertSummaryLine, {
+        gw: dashboard.gameweekId,
+        gwPts: card.gwPoints,
+        played: card.playedCount,
+        total: card.totalCount,
+        swing: swingStr,
+      });
+
+  blocks.push(
+    [
+      `<b>${escapeTelegramHtml(arrowLine)}</b>`,
+      escapeTelegramHtml(summaryLine),
+    ].join("\n")
+  );
+
+  // Block 3: Personalized Dynamic Suspense Hook + Reveal CTA
+  const hookLine = pickDynamicSuspenseHook(locale, dashboard);
+  blocks.push(
+    [
+      escapeTelegramHtml(hookLine),
+      `<b>${escapeTelegramHtml(tg.liveAlertSuspenseFooter)}</b>`,
+    ].join("\n")
+  );
+
+  return {
+    html: blocks.join("\n\n"),
+    button: {
+      text: tg.liveAlertRevealBtn,
+      url: liveUrl,
+    },
+    card,
+  };
+}
