@@ -1649,28 +1649,56 @@ export async function buildAndPersistGwCohort(
     { skipPerEntryCache: true }
   );
 
-  let nightlyBatchApplied = allSampledRows.some((x) => x.row.eventTotal > 0);
-  if (!nightlyBatchApplied && allSampledRows.length > 0) {
-    const anchor =
-      allSampledRows.find((x) => {
-        const p = picksMap.get(x.row.entry);
-        return (p?.entryHistory?.eventTransfersCost ?? 0) > 0;
-      }) ?? allSampledRows[0]!;
+  // Verify against manager history whether League 314 already includes THIS GW's points.
+  // Never rely on `row.eventTotal > 0` alone (FPL keeps GW-1's eventTotal on League 314
+  // for 5-15 minutes after deadline before resetting it to 0!).
+  let nightlyBatchApplied = false;
+  if (allSampledRows.length > 0) {
+    const anchorCandidates: typeof allSampledRows = [];
+    const seenAnchors = new Set<number>();
+    const addAnchor = (x: (typeof allSampledRows)[number] | undefined) => {
+      if (!x || seenAnchors.has(x.row.entry) || anchorCandidates.length >= 4) return;
+      seenAnchors.add(x.row.entry);
+      anchorCandidates.push(x);
+    };
+    for (const x of allSampledRows) {
+      if (x.row.eventTotal > 0) {
+        addAnchor(x);
+        if (anchorCandidates.length >= 2) break;
+      }
+    }
+    for (const x of allSampledRows) {
+      if ((picksMap.get(x.row.entry)?.entryHistory?.eventTransfersCost ?? 0) > 0) {
+        addAnchor(x);
+        if (anchorCandidates.length >= 3) break;
+      }
+    }
+    addAnchor(allSampledRows[0]);
+    addAnchor(allSampledRows[Math.floor(allSampledRows.length / 2)]);
 
-    const anchorHistory = await fetchManagerHistory(anchor.row.entry);
-    if (anchorHistory.ok) {
-      const prevRow = anchorHistory.history.current
-        .filter((r) => r.event < gameweekId)
-        .at(-1);
-      const prevTotal = prevRow?.totalPoints ?? 0;
+    let appliedVotes = 0;
+    let notAppliedVotes = 0;
+    for (const anchor of anchorCandidates) {
+      const anchorHistory = await fetchManagerHistory(anchor.row.entry);
+      if (!anchorHistory.ok) continue;
+      const prevTotal =
+        gameweekId === 1
+          ? 0
+          : (anchorHistory.history.current
+              .filter((r) => r.event < gameweekId)
+              .at(-1)?.totalPoints ?? null);
+      if (prevTotal === null) continue;
       const anchorCost =
         picksMap.get(anchor.row.entry)?.entryHistory?.eventTransfersCost ?? 0;
       const diffIfApplied = Math.abs(
         anchor.row.total - anchor.row.eventTotal + anchorCost - prevTotal
       );
       const diffIfNotApplied = Math.abs(anchor.row.total - prevTotal);
-      nightlyBatchApplied = diffIfApplied < diffIfNotApplied;
+      if (diffIfApplied === diffIfNotApplied) continue;
+      if (diffIfApplied < diffIfNotApplied) appliedVotes += 1;
+      else notAppliedVotes += 1;
     }
+    nightlyBatchApplied = appliedVotes > notAppliedVotes;
   }
 
   const squads: CompactCohortSquad[] = [];
@@ -2769,9 +2797,22 @@ export function computeLiveRankIntelligence(params: {
       ? Math.round((preSubsRankDelta / userPreGwRank) * 1000) / 10
       : null;
 
-  // Estimate GW Rank when official GW rank hasn't updated yet (O(log N) per stratum via pre-sorted net GW arrays)
+  let anyFixtureStarted = anyMatchInPlay;
+  if (!anyFixtureStarted) {
+    for (const rt of livePlayers.values()) {
+      if (rt.startedFixtures > 0 || rt.finishedFixtures > 0) {
+        anyFixtureStarted = true;
+        break;
+      }
+    }
+  }
+
+  // Estimate GW Rank once at least one match has kicked off (before kickoff, keep `null` -> "–" like FPL)
   let gwRank = officialEntryHistory?.rank ?? null;
-  if (gwRank === null || anyMatchInPlay || userEval.provisionalBonusTotal > 0) {
+  if (
+    anyFixtureStarted &&
+    (gwRank === null || anyMatchInPlay || userEval.provisionalBonusTotal > 0)
+  ) {
     let gwStrictAbove = 0;
     for (const st of cohort.strata) {
       const sortedNets = stratumSortedPostNetGws.get(st.index);

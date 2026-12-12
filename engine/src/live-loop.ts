@@ -18,7 +18,11 @@ import {
 import { loadEnvFile } from "../../scripts/load-env";
 import type { SoaCohort } from "./binary-cohort";
 import { evaluateSoaCohortToTick } from "./fast-evaluator";
-import { ingestAndPersistCohort, loadPersistedCohort } from "./ingestor";
+import {
+  detectLeague314NightlyBatchApplied,
+  ingestAndPersistCohort,
+  loadPersistedCohort,
+} from "./ingestor";
 
 /**
  * DoctorFPL Standalone Live Rank Engine Daemon (Hetzner CX22).
@@ -255,6 +259,29 @@ async function runDaemon(): Promise<void> {
       // Load or build SoA cohort for this GW (waiting calmly during FPL's post-deadline maintenance!)
       if (!currentCohort || currentCohort.header.gameweekId !== gw) {
         currentCohort = await loadPersistedCohort(gw);
+
+        // Self-healing guard: if a persisted cohort was captured during FPL's brief
+        // post-deadline stale-eventTotal window (`nightlyBatchApplied=true` while live
+        // League-314 is actually `false`), automatically discard and rebuild cleanly!
+        if (currentCohort && currentCohort.header.nightlyBatchApplied) {
+          const p1Check = await fetchClassicLeagueStandings(314, 1);
+          if (p1Check.ok && p1Check.standings.results.length > 0) {
+            const liveBatchApplied = await detectLeague314NightlyBatchApplied(
+              gw,
+              p1Check.standings.results.slice(0, 10).map((row) => ({ row }))
+            );
+            if (!liveBatchApplied) {
+              console.log(
+                `[engine] persisted GW${gw} cohort has stale nightlyBatchApplied=true while live League-314 is false — auto-rebuilding cleanly...`
+              );
+              await sendTelegramAdminAlert(
+                `GW${gw} cohort had stale pre-reset League-314 flag — auto-rebuilding cleanly with exact Top 10k now.`
+              );
+              currentCohort = null;
+            }
+          }
+        }
+
         if (!currentCohort) {
           // Gameweek Ready Probe: wait smoothly if FPL is still in "The game is being updated"
           const probe = await fetchManagerPicks(1, gw);
@@ -293,16 +320,22 @@ async function runDaemon(): Promise<void> {
       ) {
         lastBatchProbeAt = nowMs;
         const p1 = await fetchClassicLeagueStandings(314, 1);
-        if (p1.ok && p1.standings.results.some((r) => r.eventTotal > 0)) {
-          console.log(
-            `[engine] detected FPL overnight batch flip on GW${gw} — rebuilding cohort cleanly...`
+        if (p1.ok && p1.standings.results.length > 0) {
+          const batchFlipped = await detectLeague314NightlyBatchApplied(
+            gw,
+            p1.standings.results.slice(0, 10).map((row) => ({ row }))
           );
-          currentCohort = await ingestAndPersistCohort({
-            gameweekId: gw,
-            onProgress: (msg) => console.log(`[ingestor] ${msg}`),
-          });
-          state.cohortSize = currentCohort.header.count;
-          state.top10kExact = currentCohort.header.top10kExact;
+          if (batchFlipped) {
+            console.log(
+              `[engine] detected verified FPL overnight batch flip on GW${gw} — rebuilding cohort cleanly...`
+            );
+            currentCohort = await ingestAndPersistCohort({
+              gameweekId: gw,
+              onProgress: (msg) => console.log(`[ingestor] ${msg}`),
+            });
+            state.cohortSize = currentCohort.header.count;
+            state.top10kExact = currentCohort.header.top10kExact;
+          }
         }
       }
 

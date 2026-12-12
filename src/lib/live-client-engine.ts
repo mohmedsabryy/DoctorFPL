@@ -775,11 +775,13 @@ export function computeDashboardFromTick(params: {
   const anchors = buildMonotoneAnchors(rawAnchors);
 
   let anyMatchInPlay = false;
+  let anyFixtureStarted = false;
   for (const rt of livePlayers.values()) {
-    if (rt.hasInPlayFixture) {
-      anyMatchInPlay = true;
-      break;
+    if (rt.hasInPlayFixture) anyMatchInPlay = true;
+    if (rt.startedFixtures > 0 || rt.finishedFixtures > 0) {
+      anyFixtureStarted = true;
     }
+    if (anyMatchInPlay && anyFixtureStarted) break;
   }
 
   const rawInterpPreSubs = interpolateExactRankFromAnchors(
@@ -907,7 +909,10 @@ export function computeDashboardFromTick(params: {
       : null;
 
   let gwRank = officialEntryHistory?.rank ?? null;
-  if (gwRank === null || anyMatchInPlay || userEval.provisionalBonusTotal > 0) {
+  if (
+    anyFixtureStarted &&
+    (gwRank === null || anyMatchInPlay || userEval.provisionalBonusTotal > 0)
+  ) {
     gwRank =
       lookupGwRankFromCurve(
         userEval.netGwPoints,

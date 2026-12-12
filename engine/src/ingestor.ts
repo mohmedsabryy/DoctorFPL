@@ -192,6 +192,79 @@ class AdaptivePacer {
   }
 }
 
+export async function detectLeague314NightlyBatchApplied(
+  gameweekId: number,
+  candidates: ReadonlyArray<{
+    row: FplClassicLeagueStandingRow;
+    hitCost?: number;
+  }>
+): Promise<boolean> {
+  if (candidates.length === 0) return false;
+
+  const anchors: Array<{ row: FplClassicLeagueStandingRow; hitCost: number }> =
+    [];
+  const seen = new Set<number>();
+  const add = (
+    c: { row: FplClassicLeagueStandingRow; hitCost?: number } | undefined
+  ) => {
+    if (!c || seen.has(c.row.entry) || anchors.length >= 4) return;
+    seen.add(c.row.entry);
+    anchors.push({ row: c.row, hitCost: c.hitCost ?? 0 });
+  };
+
+  for (const c of candidates) {
+    if (c.row.eventTotal > 0) {
+      add(c);
+      if (anchors.length >= 2) break;
+    }
+  }
+  for (const c of candidates) {
+    if ((c.hitCost ?? 0) > 0) {
+      add(c);
+      if (anchors.length >= 3) break;
+    }
+  }
+  add(candidates[0]);
+  add(candidates[Math.floor(candidates.length / 2)]);
+
+  let appliedVotes = 0;
+  let notAppliedVotes = 0;
+
+  for (const anchor of anchors) {
+    const hist = await fetchManagerHistory(anchor.row.entry);
+    if (!hist.ok) continue;
+
+    const prevTot =
+      gameweekId === 1
+        ? 0
+        : (hist.history.current
+            .filter((r) => r.event < gameweekId)
+            .at(-1)?.totalPoints ?? null);
+    if (prevTot === null) continue;
+
+    const currentRow = hist.history.current.find((r) => r.event === gameweekId);
+    const effectiveHitCost =
+      anchor.hitCost > 0 ? anchor.hitCost : (currentRow?.transfersCost ?? 0);
+
+    // Crucial guard: right after deadline, FPL sometimes leaves GW-1's `eventTotal`
+    // in League 314 for 5-15 mins while `row.total` is STILL `prevTot` (GW-1 total).
+    // Comparing `row.total` against `prevTot` distinguishes this with 100% certainty.
+    const diffApplied = Math.abs(
+      anchor.row.total - anchor.row.eventTotal + effectiveHitCost - prevTot
+    );
+    const diffNotApplied = Math.abs(anchor.row.total - prevTot);
+
+    if (diffApplied === diffNotApplied) continue;
+    if (diffApplied < diffNotApplied) {
+      appliedVotes += 1;
+    } else {
+      notAppliedVotes += 1;
+    }
+  }
+
+  return appliedVotes > notAppliedVotes;
+}
+
 export async function loadPersistedCohort(
   gameweekId: number
 ): Promise<SoaCohort | null> {
@@ -441,23 +514,13 @@ export async function ingestAndPersistCohort(params: {
     );
   }
 
-  // 3. Detect whether FPL's overnight batch has already applied GW points to League 314
-  let nightlyBatchApplied = picksResults.some((x) => x.row.eventTotal > 0);
-  if (!nightlyBatchApplied && picksResults.length > 0) {
-    const anchor =
-      picksResults.find((x) => x.hitCost > 0) ?? picksResults[0]!;
-    const hist = await fetchManagerHistory(anchor.row.entry);
-    if (hist.ok) {
-      const prevTot =
-        hist.history.current.filter((r) => r.event < gameweekId).at(-1)
-          ?.totalPoints ?? 0;
-      const diffApplied = Math.abs(
-        anchor.row.total - anchor.row.eventTotal + anchor.hitCost - prevTot
-      );
-      const diffNotApplied = Math.abs(anchor.row.total - prevTot);
-      nightlyBatchApplied = diffApplied < diffNotApplied;
-    }
-  }
+  // 3. Detect whether FPL's overnight batch has already applied THIS GW's points to League 314
+  // (NEVER trust `row.eventTotal > 0` alone: right after deadline FPL keeps GW-1's eventTotal
+  // on League 314 for 5-15 mins before resetting it to 0!)
+  const nightlyBatchApplied = await detectLeague314NightlyBatchApplied(
+    gameweekId,
+    picksResults
+  );
 
   // 4. Pack directly into compact Structure-of-Arrays TypedArrays (`43 bytes/squad`)
   // Before FPL's overnight batch (`!nightlyBatchApplied`), League 314 `row.rank`
