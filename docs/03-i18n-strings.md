@@ -3183,7 +3183,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `social.tg.liveAlertCardMultiEvent` | +{count} more | +{count} أحداث |
 | `social.tg.liveAlertCardExtraOne` | more | حدث إضافي |
 | `social.tg.liveAlertCardExtraMany` | more | أحداث أخرى |
-| `social.tg.liveAlertCardLivePulse` | LIVE MATCHDAY PULSE | نبض جولتك المباشر |
+| `social.tg.liveAlertCardLivePulse` | LIVE RANK TRACKER | متابعة ترتيبك المباشر |
 | `social.tg.liveAlertCardStarTag` | GW STAR | نجم جولتك |
 | `social.tg.liveAlertBannerGoal` | GOAL! {player} | هدف! {player} |
 | `social.tg.liveAlertBannerGoalCap` | CAPTAIN GOAL! {player} | هدف كابتنك! {player} |
@@ -3197,7 +3197,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا {name
 | `social.tg.liveAlertBannerDefcon` | DEFCON BONUS! {player} | نقاط DEFCON! {player} |
 | `social.tg.liveAlertBannerBonus` | BONUS CONFIRMED! {player} | بونص مؤكد! {player} |
 | `social.tg.liveAlertBannerVar` | VAR UPDATE! {player} | تحديث VAR! {player} |
-| `social.tg.liveAlertBannerPulse` | LIVE MATCHDAY PULSE | نبض جولتك المباشر |
+| `social.tg.liveAlertBannerPulse` | LIVE RANK TRACKER | متابعة ترتيبك المباشر |
 
 #### social.adminHub
 

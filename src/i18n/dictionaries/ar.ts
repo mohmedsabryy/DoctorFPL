@@ -3622,7 +3622,7 @@ export const ar: Dictionary = {
       liveAlertCardMultiEvent: "+{count} أحداث",
       liveAlertCardExtraOne: "حدث إضافي",
       liveAlertCardExtraMany: "أحداث أخرى",
-      liveAlertCardLivePulse: "نبض جولتك المباشر",
+      liveAlertCardLivePulse: "متابعة ترتيبك المباشر",
       liveAlertCardStarTag: "نجم جولتك",
       liveAlertBannerGoal: "هدف! {player}",
       liveAlertBannerGoalCap: "هدف كابتنك! {player}",
@@ -3636,7 +3636,7 @@ export const ar: Dictionary = {
       liveAlertBannerDefcon: "نقاط DEFCON! {player}",
       liveAlertBannerBonus: "بونص مؤكد! {player}",
       liveAlertBannerVar: "تحديث VAR! {player}",
-      liveAlertBannerPulse: "نبض جولتك المباشر",
+      liveAlertBannerPulse: "متابعة ترتيبك المباشر",
     },
 
     adminHub: {

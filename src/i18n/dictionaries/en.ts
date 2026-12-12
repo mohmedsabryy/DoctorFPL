@@ -3649,7 +3649,7 @@ export const en = {
       liveAlertCardMultiEvent: "+{count} more",
       liveAlertCardExtraOne: "more",
       liveAlertCardExtraMany: "more",
-      liveAlertCardLivePulse: "LIVE MATCHDAY PULSE",
+      liveAlertCardLivePulse: "LIVE RANK TRACKER",
       liveAlertCardStarTag: "GW STAR",
       liveAlertBannerGoal: "GOAL! {player}",
       liveAlertBannerGoalCap: "CAPTAIN GOAL! {player}",
@@ -3663,7 +3663,7 @@ export const en = {
       liveAlertBannerDefcon: "DEFCON BONUS! {player}",
       liveAlertBannerBonus: "BONUS CONFIRMED! {player}",
       liveAlertBannerVar: "VAR UPDATE! {player}",
-      liveAlertBannerPulse: "LIVE MATCHDAY PULSE",
+      liveAlertBannerPulse: "LIVE RANK TRACKER",
     },
 
     adminHub: {

@@ -32,6 +32,7 @@ type CardPalette = {
   skyBright: string;
   gold: string;
   danger: string;
+  alertRed: string;
   white: string;
   canvas: string;
   slate100: string;
@@ -95,6 +96,7 @@ function loadCardPalette(): CardPalette {
     skyBright: pick("--color-sky-bright"),
     gold: pick("--color-gold"),
     danger: pick("--color-danger"),
+    alertRed: pick("--color-alert-red"),
     white: pick("--color-white"),
     canvas: pick("--color-canvas"),
     slate100: pick("--color-slate-100"),
@@ -535,7 +537,7 @@ export async function renderLiveAlertCardResponse(
       : Promise.resolve(null),
   ]);
 
-  // Accent palette based on event tone
+  // Accent palette based on event tone (vivid bright red — never pink — on negative events)
   const heroIsPositive = heroEvent ? isPositiveAlertEvent(heroEvent.kind) : true;
   const heroIsVar =
     heroEvent?.kind === "var_goal_cancelled" ||
@@ -545,16 +547,12 @@ export async function renderLiveAlertCardResponse(
       ? palette.gold
       : heroIsPositive
         ? palette.pitch
-        : palette.verdictDownCircle
+        : palette.alertRed
     : data.verdictTone === "down"
-      ? palette.verdictDownCircle
+      ? palette.alertRed
       : palette.pitch;
-  const heroBadgeInk =
-    heroEvent && !heroIsPositive && !heroIsVar
-      ? palette.white
-      : palette.navyDeep;
 
-  // Row 1: Big Top Broadcast Headline
+  // Row 1: Big Top Broadcast Headline (event + player on event alerts; clean title only on /live pulse)
   const bannerIconKind: LiveAlertEventKind | "pulse" =
     heroEvent?.kind ?? "pulse";
   const bannerActionText = satoriText(
@@ -563,12 +561,9 @@ export async function renderLiveAlertCardResponse(
       ? resolveBannerActionText(data.locale, heroEvent.kind, heroEvent.multiplier)
       : tgCopy.liveAlertBannerPulse
   );
-  const bannerPlayerName = heroEvent
-    ? heroEvent.playerName
-    : data.teamName.length > 22
-      ? `${data.teamName.slice(0, 21)}…`
-      : data.teamName;
-  const bannerPlayerDisplay = satoriText(data.locale, bannerPlayerName);
+  const bannerPlayerDisplay = heroEvent
+    ? satoriText(data.locale, heroEvent.playerName)
+    : null;
 
   const gwTagLeft = satoriText(
     data.locale,
@@ -738,7 +733,7 @@ export async function renderLiveAlertCardResponse(
     rankDelta !== null && rankDelta > 0
       ? palette.pitch
       : rankDelta !== null && rankDelta < 0
-        ? palette.verdictDownCircle
+        ? palette.alertRed
         : palette.white;
   const rankPctDisplay =
     data.rankDeltaPercent !== null
@@ -853,33 +848,24 @@ export async function renderLiveAlertCardResponse(
                 style={{
                   fontSize: 38,
                   fontWeight: 700,
-                  color: heroAccent,
+                  color: heroEvent ? heroAccent : palette.white,
                   lineHeight: 1.05,
                 }}
               >
                 {bannerActionText}
               </span>
-              {!heroEvent ? (
-                <div
+              {bannerPlayerDisplay ? (
+                <span
                   style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: 999,
-                    backgroundColor: withAlpha(palette.white, 0.35),
-                    display: "flex",
+                    fontSize: 38,
+                    fontWeight: 700,
+                    color: palette.white,
+                    lineHeight: 1.05,
                   }}
-                />
+                >
+                  {bannerPlayerDisplay}
+                </span>
               ) : null}
-              <span
-                style={{
-                  fontSize: 38,
-                  fontWeight: 700,
-                  color: palette.white,
-                  lineHeight: 1.05,
-                }}
-              >
-                {bannerPlayerDisplay}
-              </span>
             </div>
           </div>
 
@@ -1047,11 +1033,11 @@ export async function renderLiveAlertCardResponse(
               <div
                 style={{
                   width: 364,
-                  height: 378,
+                  height: 388,
                   display: "flex",
                   alignItems: "flex-end",
                   justifyContent: "center",
-                  paddingTop: 32,
+                  paddingTop: 26,
                   overflow: "hidden",
                 }}
               >
@@ -1060,8 +1046,8 @@ export async function renderLiveAlertCardResponse(
                   <img
                     src={portrait.uri}
                     alt=""
-                    width={portrait.isSquare ? 344 : 268}
-                    height={portrait.isSquare ? 344 : 340}
+                    width={portrait.isSquare ? 350 : 274}
+                    height={portrait.isSquare ? 350 : 348}
                     style={{
                       objectFit: "contain",
                       objectPosition: "bottom center",
@@ -1088,104 +1074,120 @@ export async function renderLiveAlertCardResponse(
                 )}
               </div>
 
-              {/* Clean Lower Pedestal: Player Name + Single Event & Points Pill ONLY */}
+              {/* Crisp White Nameplate Bar + Clean Dark Navy Event Floor (No Inner Pill Box!) */}
               <div
                 style={{
                   width: 364,
-                  height: 168,
-                  backgroundColor: withAlpha(palette.navyDeep, 0.94),
-                  borderTopWidth: 3,
-                  borderTopStyle: "solid",
-                  borderTopColor: heroAccent,
-                  paddingTop: 18,
-                  paddingBottom: 16,
-                  paddingLeft: 18,
-                  paddingRight: 18,
+                  height: 158,
                   display: "flex",
                   flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 12,
                 }}
               >
-                <span
-                  style={{
-                    fontSize: playerNameFontSize,
-                    fontWeight: 700,
-                    color: palette.white,
-                    lineHeight: 1.05,
-                  }}
-                >
-                  {heroPlayerName}
-                </span>
-
-                {/* Event + Points Capsule */}
+                {/* Full-Width White Nameplate Rectangle */}
                 <div
                   style={{
+                    width: 364,
+                    height: 68,
+                    backgroundColor: palette.white,
+                    borderBottomWidth: 3,
+                    borderBottomStyle: "solid",
+                    borderBottomColor: heroAccent,
                     display: "flex",
-                    flexDirection: isAr ? "row-reverse" : "row",
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: 10,
-                    paddingLeft: 20,
-                    paddingRight: 20,
-                    paddingTop: 9,
-                    paddingBottom: 9,
-                    borderRadius: 16,
-                    backgroundColor: heroAccent,
-                    color: heroBadgeInk,
+                    paddingLeft: 18,
+                    paddingRight: 18,
                   }}
                 >
                   <span
                     style={{
-                      fontSize: 23,
+                      fontSize: playerNameFontSize,
                       fontWeight: 700,
-                      lineHeight: 1,
+                      color: palette.navyDeep,
+                      lineHeight: 1.05,
                     }}
                   >
-                    {heroPillAction}
+                    {heroPlayerName}
                   </span>
-                  <div
-                    style={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: 999,
-                      backgroundColor: withAlpha(heroBadgeInk, 0.45),
-                      display: "flex",
-                    }}
-                  />
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: isAr ? "row-reverse" : "row",
-                      alignItems: "center",
-                      gap: 6,
-                      fontSize: 23,
-                      fontWeight: 700,
-                      lineHeight: 1,
-                    }}
-                  >
-                    <span>{heroPillPtsVal}</span>
-                    <span>{heroPillPtsUnit}</span>
-                  </div>
                 </div>
 
-                {heroExtraNum && heroExtraUnit ? (
+                {/* Clean Dark Navy Event & Points Strip (Zero Inner Box!) */}
+                <div
+                  style={{
+                    width: 364,
+                    height: 90,
+                    backgroundColor: palette.navyDeep,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 4,
+                    paddingLeft: 16,
+                    paddingRight: 16,
+                  }}
+                >
                   <div
                     style={{
                       display: "flex",
                       flexDirection: isAr ? "row-reverse" : "row",
                       alignItems: "center",
-                      gap: 6,
-                      fontSize: 17,
-                      fontWeight: 700,
-                      color: withAlpha(palette.white, 0.78),
+                      justifyContent: "center",
+                      gap: 10,
                     }}
                   >
-                    <span>{heroExtraNum}</span>
-                    <span>{heroExtraUnit}</span>
+                    <span
+                      style={{
+                        fontSize: 25,
+                        fontWeight: 700,
+                        color: heroAccent,
+                        lineHeight: 1.1,
+                      }}
+                    >
+                      {heroPillAction}
+                    </span>
+                    <div
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: 999,
+                        backgroundColor: withAlpha(palette.white, 0.35),
+                        display: "flex",
+                      }}
+                    />
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: isAr ? "row-reverse" : "row",
+                        alignItems: "center",
+                        gap: 6,
+                        fontSize: 25,
+                        fontWeight: 700,
+                        color: palette.white,
+                        lineHeight: 1.1,
+                      }}
+                    >
+                      <span>{heroPillPtsVal}</span>
+                      <span>{heroPillPtsUnit}</span>
+                    </div>
                   </div>
-                ) : null}
+
+                  {heroExtraNum && heroExtraUnit ? (
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: isAr ? "row-reverse" : "row",
+                        alignItems: "center",
+                        gap: 6,
+                        fontSize: 16,
+                        fontWeight: 700,
+                        color: withAlpha(palette.white, 0.65),
+                      }}
+                    >
+                      <span>{heroExtraNum}</span>
+                      <span>{heroExtraUnit}</span>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
           ) : null}
