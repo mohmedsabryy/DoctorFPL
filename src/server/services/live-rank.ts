@@ -1694,7 +1694,11 @@ export async function buildAndPersistGwCohort(
       entry: item.row.entry,
       stratumIndex: item.stratumIndex,
       preGwTotal,
-      preGwRank: item.row.lastRank > 0 ? item.row.lastRank : item.row.rank,
+      preGwRank: nightlyBatchApplied
+        ? item.row.lastRank > 0
+          ? item.row.lastRank
+          : item.row.rank
+        : item.row.rank,
       officialTableTotal: item.row.total,
       hitCost,
       chip: picks.activeChip,

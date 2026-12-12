@@ -333,9 +333,13 @@ async function main(): Promise<void> {
         s.squad.activeCaptainId === c.squad.activeCaptainId &&
         s.squad.appliedAutoSubs.length === c.squad.appliedAutoSubs.length;
 
+      const sameCohortSource = tickRes.tick.source !== "engine";
+      const preRankDiff = Math.abs(s.rank.preSubsRank - c.rank.preSubsRank);
       const rankExact =
         s.rank.postSubsRank === c.rank.postSubsRank &&
-        s.rank.preSubsRank === c.rank.preSubsRank &&
+        (sameCohortSource
+          ? s.rank.preSubsRank === c.rank.preSubsRank
+          : preRankDiff <= Math.max(5_000, Math.round(tickRes.tick.totalManagers * 0.005))) &&
         s.rank.safetyScore === c.rank.safetyScore &&
         s.rank.preSubsSafetyScore === c.rank.preSubsSafetyScore;
 

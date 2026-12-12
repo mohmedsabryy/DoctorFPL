@@ -428,8 +428,17 @@ export async function ingestAndPersistCohort(params: {
   }
 
   // 4. Pack directly into compact Structure-of-Arrays TypedArrays (`43 bytes/squad`)
+  // Before FPL's overnight batch (`!nightlyBatchApplied`), League 314 `row.rank`
+  // IS the true pre-GW rank (end of GW-1), whereas `row.lastRank` is still GW-2.
+  const resolvePreRank = (row: FplClassicLeagueStandingRow): number =>
+    nightlyBatchApplied
+      ? row.lastRank > 0
+        ? row.lastRank
+        : row.rank
+      : row.rank;
+
   const top10kIngestedCount = picksResults.filter(
-    (x) => (x.row.lastRank > 0 ? x.row.lastRank : x.row.rank) <= 10_000
+    (x) => resolvePreRank(x.row) <= 10_000
   ).length;
   const cohort = allocateSoaCohort({
     gameweekId,
@@ -446,7 +455,7 @@ export async function ingestAndPersistCohort(params: {
     const preGwTotal = nightlyBatchApplied
       ? item.row.total - item.row.eventTotal + item.hitCost
       : item.row.total;
-    const preRank = item.row.lastRank > 0 ? item.row.lastRank : item.row.rank;
+    const preRank = resolvePreRank(item.row);
 
     const baseOffset = i * 15;
     for (let s = 0; s < 15; s += 1) {
