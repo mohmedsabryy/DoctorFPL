@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowUpRight,
   Award,
   ChevronDown,
   Goal,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { DataFreshness } from "@/components/data-freshness";
+import { MatchLineupsView } from "@/components/lineups/match-lineups-view";
 import { LocalTime } from "@/components/local-time";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
@@ -41,6 +43,7 @@ import { cn } from "@/lib/utils";
 import { dirFor, localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { FplLiveElement, FplLiveStats } from "@/lib/fpl-types";
+import type { PublicPredictedLineup } from "@/lib/lineups-types";
 import type { FixtureListItem, TeamRef } from "@/server/services/fixtures";
 import type { PlayerRef } from "@/server/services/players";
 import type { FixtureStatus } from "./fixture-row";
@@ -265,6 +268,8 @@ export function MatchPanel({
   live,
   state,
   onRequest,
+  homePredictedLineup = null,
+  awayPredictedLineup = null,
   locale,
 }: {
   fixture: FixtureListItem;
@@ -273,6 +278,8 @@ export function MatchPanel({
   live: LivePayload | null;
   state: "idle" | "ready" | "error";
   onRequest: () => Promise<void>;
+  homePredictedLineup?: PublicPredictedLineup | null;
+  awayPredictedLineup?: PublicPredictedLineup | null;
   locale: Locale;
 }) {
   const dictionary = getDictionary(locale);
@@ -523,6 +530,26 @@ export function MatchPanel({
     hasSavesSection ||
     closingEventSections.length > 0;
 
+  const hasPredictedLineup = Boolean(
+    homePredictedLineup || awayPredictedLineup
+  );
+  const lineupsCopy = dictionary.lineups;
+
+  const homeBadge = homePredictedLineup?.team ?? {
+    id: fixture.home.id,
+    code: fixture.home.code,
+    shortName: fixture.home.shortName,
+    nameEn: fixture.home.name,
+    nameAr: clubDisplayName(fixture.home, "ar", getDictionary("ar")),
+  };
+  const awayBadge = awayPredictedLineup?.team ?? {
+    id: fixture.away.id,
+    code: fixture.away.code,
+    shortName: fixture.away.shortName,
+    nameEn: fixture.away.name,
+    nameAr: clubDisplayName(fixture.away, "ar", getDictionary("ar")),
+  };
+
   const kickoffParts = copy.panel.kickoff.split("{time}");
   const summaryFallback = notStarted ? (
     <div className="flex flex-col items-center gap-1 rounded-2xl border border-slate-300/80 bg-card py-4 text-center shadow-xs">
@@ -574,6 +601,49 @@ export function MatchPanel({
     }
     return sum;
   }, [notStarted, ownedMatchPlayers, hasConfirmedBonus, bonusByPlayerId]);
+
+  if (notStarted && hasPredictedLineup) {
+    return (
+      <section className="border-t border-border bg-canvas px-2.5 pb-4 pt-3.5 sm:px-5 sm:pb-5 sm:pt-4 md:px-6">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-300/80 bg-card px-3.5 py-2.5 shadow-2xs">
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-4 w-1 rounded-full bg-pitch-strong"
+              />
+              <span className="font-heading text-xs font-extrabold text-navy sm:text-sm">
+                {lineupsCopy.fixturesBannerTitle}
+              </span>
+            </div>
+
+            <Link
+              href={localePath(locale, "/lineups")}
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-navy/15 bg-navy px-2.5 text-micro font-extrabold text-white transition-colors hover:bg-navy-light"
+            >
+              <span>
+                {format(lineupsCopy.fixturesViewAll, { gw: gameweekId })}
+              </span>
+              <ArrowUpRight
+                aria-hidden="true"
+                className="size-3 text-pitch"
+              />
+            </Link>
+          </div>
+
+          <MatchLineupsView
+            homeTeam={homeBadge}
+            awayTeam={awayBadge}
+            homeLineup={homePredictedLineup}
+            awayLineup={awayPredictedLineup}
+            showMatchBar={false}
+            compact
+            locale={locale}
+          />
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="border-t border-border bg-canvas px-2.5 pb-4 pt-3.5 sm:px-5 sm:pb-5 sm:pt-4 md:px-6">

@@ -12,6 +12,7 @@ import { useActiveLocale } from "@/components/locale-provider";
 import { LocalTime } from "@/components/local-time";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
+import type { PublicPredictedLineup } from "@/lib/lineups-types";
 import type { FixtureListItem } from "@/server/services/fixtures";
 
 export function FixturesPageView({
@@ -20,6 +21,7 @@ export function FixturesPageView({
   gameweekIds,
   deadlineTime,
   fixtureRows,
+  predictedLineupsByTeam,
   initialMatchId,
   unavailable,
 }: {
@@ -28,6 +30,7 @@ export function FixturesPageView({
   gameweekIds: number[];
   deadlineTime: string | null;
   fixtureRows: FixtureListItem[];
+  predictedLineupsByTeam: Record<number, PublicPredictedLineup>;
   initialMatchId: number | null;
   unavailable: boolean;
 }) {
@@ -117,6 +120,7 @@ export function FixturesPageView({
             fixtures={fixtureRows}
             gameweekId={gameweek}
             locale={locale}
+            predictedLineupsByTeam={predictedLineupsByTeam}
             initialMatchId={initialMatchId}
           />
         )}

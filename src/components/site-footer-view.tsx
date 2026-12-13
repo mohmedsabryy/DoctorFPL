@@ -234,6 +234,14 @@ export function SiteFooterView({
               </li>
               <li>
                 <Link
+                  href={localePath(locale, "/lineups")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {nav.predictedLineups}
+                </Link>
+              </li>
+              <li>
+                <Link
                   href={localePath(locale, "/fixtures")}
                   className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
                 >

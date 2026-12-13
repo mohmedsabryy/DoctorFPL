@@ -54,6 +54,7 @@ export function AdminTopBar({
   const postsHref = localePath("ar", "/admin");
   const newPostHref = localePath("ar", "/admin/posts/new");
   const pressHref = localePath("ar", "/admin/press-conferences");
+  const lineupsHref = localePath("ar", "/admin/lineups");
   const socialHref = localePath("ar", "/admin/social");
   const staffHref = localePath("ar", "/admin/staff");
   const liveSiteHref = localePath("ar", "/news");
@@ -64,6 +65,8 @@ export function AdminTopBar({
   const isNewPostActive = pathname === newPostHref;
   const isPressActive =
     pathname === pressHref || pathname.startsWith(`${pressHref}/`);
+  const isLineupsActive =
+    pathname === lineupsHref || pathname.startsWith(`${lineupsHref}/`);
   const isSocialActive = pathname === socialHref;
   const isStaffActive = pathname === staffHref;
   const isAdminRole = actor.role === "ADMIN";
@@ -72,7 +75,6 @@ export function AdminTopBar({
   const upcomingSections = [
     { label: copy.navExpertsSoon, icon: Trophy },
     { label: copy.navCelebsSoon, icon: Sparkles },
-    { label: copy.navLineupsSoon, icon: Users },
   ];
 
   const renderSidebarBody = (onNavigate?: () => void) => {
@@ -151,6 +153,21 @@ export function AdminTopBar({
             >
               <Mic aria-hidden="true" className="size-4 shrink-0" />
               <span>{copy.navPressSoon}</span>
+            </Link>
+
+            <Link
+              href={lineupsHref}
+              onClick={onNavigate}
+              aria-current={isLineupsActive ? "page" : undefined}
+              className={cn(
+                "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
+                isLineupsActive
+                  ? "bg-white/14 text-pitch"
+                  : "text-white/80 hover:bg-white/8 hover:text-white"
+              )}
+            >
+              <Users aria-hidden="true" className="size-4 shrink-0" />
+              <span>{copy.navLineupsSoon}</span>
             </Link>
 
             {upcomingSections.map((sec) => {

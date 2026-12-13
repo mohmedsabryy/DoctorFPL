@@ -137,7 +137,6 @@ export function SiteHeaderView({
   const upcomingItems = [
     dictionary.nav.expertsFull,
     dictionary.nav.celebrities,
-    dictionary.nav.predictedLineups,
   ];
 
   const showScrollSections = scrolledPastStrip || sectionsPopoverOpen;

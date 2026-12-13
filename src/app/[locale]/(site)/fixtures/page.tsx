@@ -16,6 +16,7 @@ import {
   resolveDefaultGameweekId,
   type FixtureListItem,
 } from "@/server/services/fixtures";
+import { getPublishedLineupsMapForGw } from "@/server/services/lineups";
 import { syncGameweekFlagsInBackground } from "@/server/services/live-matchday";
 
 export const revalidate = 60;
@@ -116,13 +117,17 @@ async function FixturesStreamedContent({
   const query = await searchParams;
 
   const gameweek = await resolveGameweek(firstParam(query.gw));
-  const [context, gameweeks, fixtures] = await Promise.all([
-    getGameweekContext(),
-    listGameweeks(),
-    gameweek === null
-      ? Promise.resolve(null)
-      : listGameweekFixtures(gameweek),
-  ]);
+  const [context, gameweeks, fixtures, predictedLineupsByTeam] =
+    await Promise.all([
+      getGameweekContext(),
+      listGameweeks(),
+      gameweek === null
+        ? Promise.resolve(null)
+        : listGameweekFixtures(gameweek),
+      gameweek === null
+        ? Promise.resolve({})
+        : getPublishedLineupsMapForGw(gameweek),
+    ]);
 
   // Keep `finished` / `dataChecked` / `isCurrent` flags fresh in background (max 1x / 10m)
   if (gameweeks.meta.stale) {
@@ -165,6 +170,7 @@ async function FixturesStreamedContent({
         gameweekIds={gameweekIds}
         deadlineTime={deadline?.deadlineTime ?? null}
         fixtureRows={fixtureRows}
+        predictedLineupsByTeam={predictedLineupsByTeam}
         initialMatchId={initialMatchId}
         unavailable={unavailable}
       />

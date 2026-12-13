@@ -21,6 +21,7 @@ import {
   pickRandomPlayerTrio,
   RefereeCardsArtwork,
   SectionPlayerCutout,
+  TacticalFormationArtwork,
 } from "@/components/sections-cards";
 import { TeamBadge } from "@/components/team-badge";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
@@ -125,6 +126,7 @@ export function MobileBottomNav({
   const plannerHref = localePath(locale, "/planner");
   const newsHref = localePath(locale, "/news");
   const pressHref = localePath(locale, "/press-conferences");
+  const lineupsHref = localePath(locale, "/lineups");
   const fixturesHref = localePath(locale, "/fixtures");
   const playersHref = localePath(locale, "/players");
   const fdrHref = localePath(locale, "/fdr");
@@ -136,6 +138,7 @@ export function MobileBottomNav({
 
   const fixturesActive = matchesRoute("/fixtures");
   const pressActive = matchesRoute("/press-conferences");
+  const lineupsActive = matchesRoute("/lineups");
   const playersActive = matchesRoute("/players");
   const fdrActive = matchesRoute("/fdr");
   const pricesActive = matchesRoute("/price-changes");
@@ -144,6 +147,7 @@ export function MobileBottomNav({
   const isSheetRouteActive =
     fixturesActive ||
     pressActive ||
+    lineupsActive ||
     playersActive ||
     fdrActive ||
     pricesActive ||
@@ -190,7 +194,6 @@ export function MobileBottomNav({
   const upcomingItems = [
     copy.expertsFull,
     copy.celebrities,
-    copy.predictedLineups,
   ];
 
   return (
@@ -509,6 +512,26 @@ export function MobileBottomNav({
             <div aria-hidden="true" className="sections-tile-scrim" />
             <span className="sections-tile-title absolute inset-x-1.5 bottom-2 z-20 text-center text-micro font-bold leading-tight text-white">
               {copy.injuriesFull}
+            </span>
+          </Link>
+
+          {/* 7. Predicted Lineups — Full-Width Featured Horizontal Pitch Card (Zero Orphan Cells) */}
+          <Link
+            href={lineupsHref}
+            data-active={lineupsActive ? "true" : "false"}
+            onClick={() => setSheetOpen(false)}
+            className="sections-hcard sections-card-lineups group col-span-3 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 end-3 z-10 flex items-center"
+            >
+              <TacticalFormationArtwork className="h-11 w-18 transition-transform duration-200 group-hover:scale-105" />
+            </div>
+
+            <div aria-hidden="true" className="sections-hcard-scrim" />
+            <span className="sections-tile-title relative z-20 block ps-3.5 text-start text-xs font-bold leading-tight text-white">
+              {copy.predictedLineups}
             </span>
           </Link>
         </div>

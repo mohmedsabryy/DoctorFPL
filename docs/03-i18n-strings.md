@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -76,6 +76,7 @@ numeral systems inside one table destroys column scanning.
 | `loading.news` | Loading Doctor Content... | جارٍ تحميل محتوى الدكتور... |
 | `loading.article` | Loading article... | جارٍ تحميل المقال... |
 | `loading.press` | Loading press conferences... | جارٍ تحميل المؤتمرات الصحفية... |
+| `loading.lineups` | Loading predicted lineups... | جارٍ تحميل التشكيلات المتوقعة... |
 | `loading.profile` | Loading your manager profile... | جارٍ تحميل حسابك وفريقك... |
 | `loading.auth` | Preparing sign-in... | جارٍ تجهيز صفحة الحساب... |
 | `loading.admin` | Loading Admin Studio... | جارٍ تحميل لوحة التحكم... |
@@ -1896,7 +1897,60 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `pressConferences.coverImageAlt` | {club} press conference photo | صورة مؤتمر {club} |
 | `pressConferences.managerAlt` | {club} manager | مدرب {club} |
 
-### 3.18 admin
+### 3.18 lineups
+
+| Key | English | العربية |
+|---|---|---|
+| `lineups.metaTitle` | Predicted Premier League Lineups — DoctorFPL | التشكيلات المتوقعة لأندية الدوري الإنجليزي — DoctorFPL |
+| `lineups.metaDescription` | Predicted Premier League starting XIs, real tactical formations, and live FPL injury and doubt flags for every match ahead of the deadline. | التشكيلات المتوقعة لجميع مباريات الدوري الإنجليزي بالخطط التكتيكية الحقيقية مع شارات الإصابات والشكوك الرسمية من الفانتازي قبل الديدلاين. |
+| `lineups.title` | Predicted Lineups | التشكيلات المتوقعة |
+| `lineups.titleWithGw` | GW {gw} Predicted Lineups | التشكيلات المتوقعة للجولة {gw} |
+| `lineups.subtitle` | Match-by-match predicted Premier League starting XIs with real formations and live FPL fitness flags. | التشكيلة الأساسية المتوقعة لكل مباراة في الجولة بالخطط الحقيقية وتحديثات جاهزية اللاعبين قبل الديدلاين. |
+| `lineups.startingXiHeading` | Starting XI | التشكيلة الأساسية المتوقعة |
+| `lineups.potentialStartersHeading` | Potential Starters | مرشحون للمشاركة |
+| `lineups.colPlayer` | Player | اللاعب |
+| `lineups.colPos` | Pos | المركز |
+| `lineups.colLastGwMins` | GW{gw} Mins | دقائق الجولة {gw} |
+| `lineups.colMinsFallback` | Mins | الدقائق |
+| `lineups.colStartPct` | Start % | نسبة المشاركة |
+| `lineups.clubFilterAria` | Filter by club | تصفية حسب النادي |
+| `lineups.clearClubFilter` | Clear filter | إلغاء التصفية |
+| `lineups.mobileShowDetails` | Show minutes & potential starters | عرض تفاصيل الدقائق والمرشحين للمشاركة |
+| `lineups.mobileHideDetails` | Hide details | إخفاء التفاصيل |
+| `lineups.gameweekLabel` | Gameweek {gw} | الجولة {gw} |
+| `lineups.gameweekPickerAria` | Select Gameweek | اختيار الجولة |
+| `lineups.allClubs` | All Clubs | كل الأندية |
+| `lineups.searchToggleAria` | Search club or player | البحث باسم النادي أو اللاعب |
+| `lineups.searchPlaceholder` | Search club or player… | ابحث باسم النادي أو اللاعب… |
+| `lineups.publishedProgress` | {published} of {total} clubs ready | جاهز {published} من {total} نادٍ |
+| `lineups.homeShort` | H | H |
+| `lineups.awayShort` | A | A |
+| `lineups.vsLabel` | VS | VS |
+| `lineups.tbdTime` | TBD | يُحدد لاحقًا |
+| `lineups.pendingLineupTitle` | Lineup coming soon | التشكيلة قريبًا |
+| `lineups.pendingLineupBody` | Predicted XI for {club} is being finalized ahead of the deadline. | جارٍ تجهيز التشكيلة المتوقعة لنادي {club} قبل الديدلاين. |
+| `lineups.updatedAtLabel` | Updated | آخر تحديث |
+| `lineups.formationAria` | Formation {formation} | الخطة {formation} |
+| `lineups.viewFullPlayerProfile` | View player stats | ملف اللاعب الكامل |
+| `lineups.priceLabel` | Price | السعر |
+| `lineups.ownershipLabel` | Ownership | الملكية |
+| `lineups.statusInjured` | Injured | مصاب |
+| `lineups.statusSuspended` | Suspended | موقوف |
+| `lineups.statusUnavailable` | Unavailable | غير متاح |
+| `lineups.statusDoubtful` | Doubtful | شكوك |
+| `lineups.statusDoubtfulPct` | {pct}% chance | فرصة اللعب {pct}% |
+| `lineups.emptyHeading` | No predicted lineups posted yet | لا توجد تشكيلات متوقعة منشورة حاليًا |
+| `lineups.emptyGwHeading` | No predicted lineups published for Gameweek {gw} yet | لم تُنشر تشكيلات متوقعة للجولة {gw} بعد |
+| `lineups.emptyBody` | Predicted starting XIs for all 20 Premier League clubs will appear here ahead of the deadline. | ستظهر هنا التشكيلات المتوقعة لجميع أندية الدوري الإنجليزي أولاً بأول قبل الديدلاين. |
+| `lineups.emptySearchHeading` | No matching matches or players | لا توجد نتائج مطابقة لبحثك |
+| `lineups.emptySearchBody` | Try another club or player name, or view all fixtures. | جرّب البحث باسم نادٍ أو لاعب آخر، أو عرض كل المباريات. |
+| `lineups.jumpLatestGw` | View GW {gw} lineups | عرض تشكيلات الجولة {gw} |
+| `lineups.resetFilters` | Show all matches | عرض كل المباريات |
+| `lineups.fixturesBannerTitle` | Predicted Lineups | التشكيلات المتوقعة |
+| `lineups.fixturesViewAll` | All GW {gw} lineups | كل تشكيلات الجولة {gw} |
+| `lineups.fixturesPendingNote` | Predicted lineups will appear here once published. | ستظهر التشكيلات المتوقعة هنا فور نشرها. |
+
+### 3.19 admin
 
 | Key | English | العربية |
 |---|---|---|
@@ -2218,7 +2272,87 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.press.notFoundError` | Press conference not found. | لم يتم العثور على هذا المؤتمر الصحفي. |
 | `admin.press.switchingClubHint` | Opening selected club… | جارٍ فتح مؤتمر النادي المختار… |
 
-### 3.19 live
+#### admin.lineups
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.lineups.title` | Predicted Lineups | التشكيلات المتوقعة |
+| `admin.lineups.subtitle` | Build each Premier League club's real tactical starting XI with smart auto-fill and instant player swaps. | حدد التشكيلة المتوقعة لكل نادٍ بالخطط الحقيقية مع الملء التلقائي الذكي وتبديل اللاعبين بضغطة واحدة. |
+| `admin.lineups.openLivePage` | View Live Page | عرض الصفحة المباشرة |
+| `admin.lineups.gwLabel` | Gameweek {gw} | الجولة {gw} |
+| `admin.lineups.gwCurrentTag` | Current | الحالية |
+| `admin.lineups.gwNextTag` | Next | القادمة |
+| `admin.lineups.filterAll` | All ({count}) | الكل ({count}) |
+| `admin.lineups.filterPublished` | Published ({count}) | منشور ({count}) |
+| `admin.lineups.filterDraft` | Draft ({count}) | مسودة ({count}) |
+| `admin.lineups.filterRemaining` | Not added ({count}) | لم يُضف ({count}) |
+| `admin.lineups.searchClubsPlaceholder` | Search club… | ابحث باسم النادي… |
+| `admin.lineups.statusPublished` | Published | منشور |
+| `admin.lineups.statusDraft` | Draft | مسودة |
+| `admin.lineups.statusEmpty` | Not added | لم يُضف بعد |
+| `admin.lineups.playersCountPill` | {count}/11 | {count}/11 |
+| `admin.lineups.flaggedAlertPill` | {count} doubtful | {count} شكوك |
+| `admin.lineups.unavailableAlertPill` | {count} out | {count} غياب |
+| `admin.lineups.editAction` | Edit | تعديل |
+| `admin.lineups.addAction` | Set XI | إعداد التشكيلة |
+| `admin.lineups.deleteAria` | Delete {club} predicted lineup | حذف تشكيلة {club} |
+| `admin.lineups.deleteTitle` | Delete predicted lineup? | حذف التشكيلة المتوقعة؟ |
+| `admin.lineups.deleteBody` | This will permanently remove {club}'s Gameweek {gw} predicted lineup. | سيتم حذف التشكيلة المتوقعة لنادي {club} في الجولة {gw} نهائيًا. |
+| `admin.lineups.deleteConfirm` | Delete | حذف نهائي |
+| `admin.lineups.deleteCancel` | Cancel | إلغاء |
+| `admin.lineups.batchAutoFillButton` | Auto-Fill All ({count}) | ملء تلقائي للكل ({count}) |
+| `admin.lineups.batchAutoFillTitle` | Auto-fill remaining clubs as drafts? | ملء الأندية المتبقية تلقائيًا كمسودات؟ |
+| `admin.lineups.batchAutoFillBody` | Creates draft lineups for all {count} remaining clubs in Gameweek {gw} — carrying over each club's previous Gameweek lineup (auto-replacing newly injured or suspended players) or drafting from their last Premier League match. | سيتم تجهيز مسودات تلقائية لـ {count} نادٍ متبقٍ في الجولة {gw} — بنسخ تشكيلة الجولة السابقة لكل نادٍ (مع الاستبدال التلقائي لأي لاعب مصاب أو موقوف) أو التوليد الذكي من آخر مباراة في الدوري. |
+| `admin.lineups.batchAutoFillConfirm` | Auto-Fill Now | بدء الملء التلقائي |
+| `admin.lineups.batchAutoFillCancel` | Cancel | إلغاء |
+| `admin.lineups.batchAutoFillSuccess` | Auto-drafted {count} club lineups! Review and publish each club. | تم تجهيز {count} تشكيلة كمسودات بنجاح! راجع كل نادٍ وانشره. |
+| `admin.lineups.batchAutoFillNoneLeft` | All clubs already have a saved lineup for this Gameweek. | جميع الأندية لديها تشكيلة محفوظة بالفعل لهذه الجولة. |
+| `admin.lineups.backToBoard` | All Clubs | كل الأندية |
+| `admin.lineups.nextClubAction` | Next Club | النادي التالي |
+| `admin.lineups.clubSwitcherLabel` | Switch club | تبديل النادي |
+| `admin.lineups.formationLabel` | Formation | الخطة التكتيكية |
+| `admin.lineups.smartAutoFillBtn` | Smart Auto-Fill | ملء تلقائي ذكي |
+| `admin.lineups.carryOverHint` | Copies GW {gw} XI & auto-replaces unavailable players | ينسخ تشكيلة الجولة {gw} ويستبدل الغائبين تلقائيًا |
+| `admin.lineups.fromLastMatchBtn` | Draft from Last Match | من آخر مباراة (FPL) |
+| `admin.lineups.clearPitchBtn` | Clear Pitch | تفريغ الملعب |
+| `admin.lineups.saveDraftBtn` | Save Draft | حفظ كمسودة |
+| `admin.lineups.publishBtn` | Publish Lineup | نشر التشكيلة |
+| `admin.lineups.updatePublishedBtn` | Update Published | تحديث المنشور |
+| `admin.lineups.savingLabel` | Saving… | جارٍ الحفظ… |
+| `admin.lineups.swapBannerSelecting` | Selected {player} ({role}) — tap another player on the pitch to swap positions, or pick a replacement from the squad. | محدد: {player} ({role}) — اضغط على لاعب آخر في الملعب للتبديل معه، أو اختر بديلاً من قائمة النادي. |
+| `admin.lineups.swapBannerEmptySlot` | Selected empty slot ({role}) — tap any player from the club squad to place them here. | محدد مركز فارغ ({role}) — اضغط على أي لاعب من قائمة النادي لوضعه هنا. |
+| `admin.lineups.cancelSelectBtn` | Cancel | إلغاء التحديد |
+| `admin.lineups.removeSlotBtn` | Remove | إزالة من المركز |
+| `admin.lineups.autoFillNotePrevious` | Filled from GW {gw}'s saved lineup — ready to review. | تم نسخ تشكيلة الجولة {gw} المحفوظة — جاهزة للمراجعة. |
+| `admin.lineups.autoFillNotePreviousSwapped` | Copied GW {gw}'s lineup and auto-replaced {count} unavailable player(s): | تم نسخ تشكيلة الجولة {gw} واستبدال {count} لاعب غير متاح تلقائيًا: |
+| `admin.lineups.autoFillNoteLastMatch` | Auto-drafted from the club's last Premier League match & tactical roles. | تم التوليد التلقائي من آخر مباراة للنادي وتوزيع الأدوار التكتيكية. |
+| `admin.lineups.unavailableInXiWarning` | {count} player(s) currently in your XI are marked Injured, Suspended, or Unavailable in FPL. | يوجد {count} لاعب في التشكيلة حاليًا بحالة إصابة أو إيقاف أو غير متاح في الفانتازي. |
+| `admin.lineups.squadHeading` | Club Squad | قائمة لاعبي النادي |
+| `admin.lineups.squadSearchPlaceholder` | Search teammate… | ابحث باسم اللاعب… |
+| `admin.lineups.squadPosAll` | All | الكل |
+| `admin.lineups.squadPosGkp` | GKP | حراس |
+| `admin.lineups.squadPosDef` | DEF | دفاع |
+| `admin.lineups.squadPosMid` | MID | وسط |
+| `admin.lineups.squadPosFwd` | FWD | هجوم |
+| `admin.lineups.inLineupTag` | In XI | في الملعب |
+| `admin.lineups.lastMatchMins` | Last: {mins}' | آخر مباراة: {mins} د |
+| `admin.lineups.startedLastTag` | Started | أساسي |
+| `admin.lineups.seasonMins` | {mins}' total | إجمالي {mins} د |
+| `admin.lineups.emptySquadSearch` | No matching players in this club. | لا يوجد لاعب مطابق في قائمة هذا النادي. |
+| `admin.lineups.emptyBoardSearch` | No matching clubs found. | لا يوجد نادٍ مطابق لبحثك. |
+| `admin.lineups.tapSlotHint` | Tap any player to swap on pitch or pick from squad. Drag & drop also supported on desktop. | اضغط على لاعب ثم لاعب آخر لتبديل أماكنهما، أو اسحب وأفلت مباشرة على الديسكتوب. |
+| `admin.lineups.mobilePickerTitle` | Pick Player for {role} | اختيار لاعب لمركز {role} |
+| `admin.lineups.mobilePickerSubtitle` | Choose any player from {club}'s squad — no FPL position lock. | يمكنك وضع أي لاعب من قائمة {club} بدون قيود مراكز الفانتازي. |
+| `admin.lineups.validationMissingClubGw` | Please select a valid club and Gameweek. | يرجى اختيار النادي والجولة بشكل صحيح. |
+| `admin.lineups.validationInvalidFormation` | Please select a valid football formation. | يرجى اختيار خطة لعب صحيحة. |
+| `admin.lineups.validationEmptyLineup` | Place at least one player on the pitch before saving. | أضف لاعبًا واحدًا على الأقل قبل الحفظ. |
+| `admin.lineups.validationNeedEleven` | Publishing requires a full 11-player lineup (currently {count}/11). | النشر يتطلب اكتمال 11 لاعبًا في التشكيلة (الحالي {count}/11). |
+| `admin.lineups.validationInvalidPlayers` | One or more selected players do not belong to this club. | أحد اللاعبين المختارين لا ينتمي لهذا النادي. |
+| `admin.lineups.savedDraftToast` | Predicted lineup saved as draft. | تم حفظ التشكيلة كمسودة. |
+| `admin.lineups.savedPublishedToast` | Predicted lineup published! | تم نشر التشكيلة المتوقعة بنجاح! |
+| `admin.lineups.deletedToast` | Predicted lineup deleted. | تم حذف التشكيلة المتوقعة. |
+
+### 3.20 live
 
 | Key | English | العربية |
 |---|---|---|
@@ -2952,7 +3086,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `live.statNetPointsEdge` | Net Points Impact | صافي تأثير النقاط |
 | `live.statRankPlacesImpact` | Live Rank Impact | التأثير على مركزك |
 
-### 3.20 priceChanges
+### 3.21 priceChanges
 
 | Key | English | العربية |
 |---|---|---|
@@ -3091,7 +3225,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `priceChanges.recentSeasonFallers` | Biggest Fallers This Season | الأكثر هبوطاً هذا الموسم |
 | `priceChanges.recentGwEmpty` | No price changes yet in Gameweek {gw}. | لم تتغير أسعار لاعبين في الجولة {gw} بعد. |
 
-### 3.21 social
+### 3.22 social
 
 | Key | English | العربية |
 |---|---|---|
@@ -3602,7 +3736,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `social.adminHub.pricePushSuccess` | Price alert delivered ({sent} sent). | تم إرسال تنبيه الأسعار بنجاح (وصلت لـ {sent}). |
 | `social.adminHub.pricePushEmpty` | No qualifying price movers found to send right now. | لا يوجد لاعبون مؤهلون لإرسال تنبيه أسعار لهم حاليًا. |
 
-### 3.22 injuries
+### 3.23 injuries
 
 | Key | English | العربية |
 |---|---|---|
@@ -3733,4 +3867,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3531 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3655 keys, generated from `src/i18n/dictionaries/en.ts`._

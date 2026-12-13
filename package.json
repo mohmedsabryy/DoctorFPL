@@ -37,6 +37,7 @@
     "social:check": "tsx scripts/social-check.ts",
     "planner:check": "tsx scripts/planner-check.ts",
     "content:check": "tsx scripts/content-check.ts",
+    "lineups:check": "tsx scripts/lineups-check.ts",
     "admin:grant": "tsx scripts/admin-role.ts",
     "qstash:setup": "tsx scripts/setup-qstash.ts",
     "postinstall": "prisma generate"

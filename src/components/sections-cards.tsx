@@ -32,6 +32,7 @@ export const FDR_MINI_TILES = [
 export const SECONDARY_SECTION_PATHS = [
   "/fixtures",
   "/press-conferences",
+  "/lineups",
   "/players",
   "/fdr",
   "/price-changes",
@@ -195,6 +196,61 @@ export function RefereeCardsArtwork({ className }: { className?: string }) {
 }
 
 /**
+ * Mini tactical pitch artwork (`4-2-3-1` glowing Electric Mint formation nodes)
+ * for the Predicted Lineups broadcast card across Desktop & Mobile Sections.
+ */
+export function TacticalFormationArtwork({
+  className,
+}: {
+  className?: string;
+}) {
+  return (
+    <svg viewBox="0 0 88 56" fill="none" className={className}>
+      {/* Pitch outline & center line */}
+      <rect
+        x="6"
+        y="4"
+        width="76"
+        height="48"
+        rx="6"
+        stroke="var(--color-white)"
+        strokeOpacity="0.32"
+        strokeWidth="1.4"
+      />
+      <line
+        x1="44"
+        y1="4"
+        x2="44"
+        y2="52"
+        stroke="var(--color-white)"
+        strokeOpacity="0.22"
+        strokeWidth="1.1"
+      />
+      <circle
+        cx="44"
+        cy="28"
+        r="8.5"
+        stroke="var(--color-white)"
+        strokeOpacity="0.22"
+        strokeWidth="1.1"
+      />
+      {/* 4-2-3-1 horizontal formation nodes (GK -> DEF -> DM -> AM -> ST) */}
+      <circle cx="13" cy="28" r="2.7" fill="var(--color-sky-bright)" />
+      <circle cx="26" cy="12" r="2.5" fill="var(--color-pitch)" />
+      <circle cx="26" cy="22.5" r="2.5" fill="var(--color-pitch)" />
+      <circle cx="26" cy="33.5" r="2.5" fill="var(--color-pitch)" />
+      <circle cx="26" cy="44" r="2.5" fill="var(--color-pitch)" />
+      <circle cx="40" cy="21" r="2.5" fill="var(--color-white)" />
+      <circle cx="40" cy="35" r="2.5" fill="var(--color-white)" />
+      <circle cx="56" cy="14" r="2.5" fill="var(--color-pitch)" />
+      <circle cx="56" cy="28" r="2.5" fill="var(--color-pitch)" />
+      <circle cx="56" cy="42" r="2.5" fill="var(--color-pitch)" />
+      <circle cx="72" cy="28" r="2.9" fill="var(--color-gold)" />
+    </svg>
+  );
+}
+
+/**
  * Compact Split-Horizontal Broadcast Cards for Desktop (`lg+`):
  * - `layout="strip"`: Single balanced 6-column horizontal dock beneath the header.
  * - `layout="popover"`: Spacious 3x2 grid inside the scroll-triggered Sections panel.
@@ -227,6 +283,7 @@ export function HorizontalSectionsCards({
   const isPopover = layout === "popover";
   const fixturesActive = matchesSectionRoute(routePath, "/fixtures");
   const pressActive = matchesSectionRoute(routePath, "/press-conferences");
+  const lineupsActive = matchesSectionRoute(routePath, "/lineups");
   const playersActive = matchesSectionRoute(routePath, "/players");
   const fdrActive = matchesSectionRoute(routePath, "/fdr");
   const pricesActive = matchesSectionRoute(routePath, "/price-changes");
@@ -243,7 +300,7 @@ export function HorizontalSectionsCards({
     <div
       className={cn(
         "grid",
-        isPopover ? "grid-cols-3 gap-2.5" : "grid-cols-6 gap-2 xl:gap-2.5"
+        isPopover ? "grid-cols-3 gap-2.5" : "grid-cols-7 gap-1.5 xl:gap-2"
       )}
     >
       {/* 1. Fixtures — Split Marquee Clash Crests + VS */}
@@ -559,6 +616,37 @@ export function HorizontalSectionsCards({
 
         <div aria-hidden="true" className="sections-hcard-scrim" />
         <span className={titleClass}>{copy.injuriesFull}</span>
+      </Link>
+
+      {/* 7. Predicted Lineups — Mini Tactical 4-2-3-1 Pitch Board */}
+      <Link
+        href={localePath(locale, "/lineups")}
+        data-active={lineupsActive ? "true" : "false"}
+        data-layout={layout}
+        aria-current={lineupsActive ? "page" : undefined}
+        onClick={onNavigate}
+        className={cn(
+          "sections-hcard sections-card-lineups group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none",
+          isPopover && "col-span-3"
+        )}
+      >
+        <div
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-y-0 z-10 flex items-center",
+            isPopover ? "end-3" : "end-1 xl:end-1.5"
+          )}
+        >
+          <TacticalFormationArtwork
+            className={cn(
+              "transition-transform duration-200 group-hover:scale-105",
+              isPopover ? "h-12 w-20" : "h-9.5 w-14 xl:h-10.5 xl:w-16"
+            )}
+          />
+        </div>
+
+        <div aria-hidden="true" className="sections-hcard-scrim" />
+        <span className={titleClass}>{copy.predictedLineups}</span>
       </Link>
     </div>
   );

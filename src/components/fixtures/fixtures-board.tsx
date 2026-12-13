@@ -7,6 +7,7 @@ import type { Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { dayKeyInSiteZone, formatDayHeading } from "@/lib/datetime";
 import type { FplEventLive, FplFixture } from "@/lib/fpl-types";
+import type { PublicPredictedLineup } from "@/lib/lineups-types";
 import type { FreshMeta } from "@/server/services/freshness";
 import type { FixtureListItem } from "@/server/services/fixtures";
 import type { PlayerRef } from "@/server/services/players";
@@ -78,11 +79,13 @@ export function FixturesBoard({
   fixtures,
   gameweekId,
   locale: propLocale,
+  predictedLineupsByTeam = {},
   initialMatchId = null,
 }: {
   fixtures: FixtureListItem[];
   gameweekId: number;
   locale: Locale;
+  predictedLineupsByTeam?: Record<number, PublicPredictedLineup>;
   /** The ?match= deep link, already validated against this gameweek's list. */
   initialMatchId?: number | null;
 }) {
@@ -379,6 +382,12 @@ export function FixturesBoard({
                           live={live}
                           state={liveState}
                           onRequest={loadFull}
+                          homePredictedLineup={
+                            predictedLineupsByTeam[fixture.home.id] ?? null
+                          }
+                          awayPredictedLineup={
+                            predictedLineupsByTeam[fixture.away.id] ?? null
+                          }
                           locale={locale}
                         />
                       ) : null}

@@ -4302,3 +4302,265 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .inj-no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* ===========================================================================
+   PREDICTED PREMIER LEAGUE LINEUPS (`/lineups`, `/fixtures`, `/admin/lineups`)
+   =========================================================================== */
+
+@theme static {
+  --lineup-pitch-4-min-h: 25rem;
+  --lineup-pitch-5-min-h: 28.5rem;
+  --lineup-pitch-6-min-h: 31rem;
+  --lineup-pitch-4-compact-min-h: 22.75rem;
+  --lineup-pitch-5-compact-min-h: 26.25rem;
+  --lineup-pitch-6-compact-min-h: 28.5rem;
+  --lineup-pitch-desktop-min-h: 29rem;
+  --lineup-pitch-admin-min-h: 31rem;
+  --lineup-squad-max-h: 32rem;
+  --lineup-card-max-w: 5.25rem;
+  --lineup-card-sm-max-w: 5.85rem;
+  --lineup-card-compact-max-w: 5.4rem;
+  --lineup-portrait-size: 3.35rem;
+  --lineup-portrait-sm-size: 3.75rem;
+  --lineup-portrait-compact-size: 2.95rem;
+  --lineup-portrait-wide-size: 2.75rem;
+  --lineup-horiz-min-h: 25.5rem;
+  --lineup-horiz-card-max-w: 5.5rem;
+  --lineup-horiz-dense-card-max-w: 4.85rem;
+  --lineup-horiz-portrait-size: 2.95rem;
+  --lineup-horiz-portrait-wide-size: 2.55rem;
+}
+
+.sections-card-lineups {
+  background: linear-gradient(
+    135deg,
+    #062620 0%,
+    #0b3d30 52%,
+    #09273b 100%
+  );
+}
+
+.lineup-pitch-stage {
+  position: relative;
+  overflow: hidden;
+  background-color: #081c36;
+  background-image:
+    radial-gradient(
+      ellipse 92% 46% at 50% 0%,
+      rgba(0, 230, 118, 0.15) 0%,
+      rgba(0, 200, 255, 0.06) 44%,
+      transparent 74%
+    ),
+    radial-gradient(
+      ellipse 80% 42% at 50% 100%,
+      rgba(0, 230, 118, 0.1) 0%,
+      transparent 70%
+    ),
+    linear-gradient(180deg, #0b2647 0%, #091e3a 52%, #06142a 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 230, 118, 0.16),
+    inset 0 24px 44px -24px rgba(4, 10, 24, 0.52),
+    inset 0 -24px 38px -22px rgba(4, 10, 24, 0.45);
+}
+
+.lineup-horiz-pitch-stage {
+  position: relative;
+  overflow: hidden;
+  background-color: #081c36;
+  background-image:
+    radial-gradient(
+      ellipse 44% 88% at 0% 50%,
+      rgba(0, 230, 118, 0.14) 0%,
+      rgba(0, 200, 255, 0.05) 48%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 44% 88% at 100% 50%,
+      rgba(0, 230, 118, 0.14) 0%,
+      rgba(0, 200, 255, 0.05) 48%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 26% 72% at 50% 50%,
+      rgba(0, 230, 118, 0.09) 0%,
+      transparent 72%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.018) 0,
+      rgba(255, 255, 255, 0.018) 4.5rem,
+      transparent 4.5rem,
+      transparent 9rem
+    ),
+    linear-gradient(90deg, #071932 0%, #0a2444 26%, #0b2849 50%, #0a2444 74%, #071932 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 230, 118, 0.18),
+    inset 28px 0 46px -26px rgba(4, 10, 24, 0.55),
+    inset -28px 0 46px -26px rgba(4, 10, 24, 0.55);
+}
+
+.lineup-horiz-pending-card {
+  background-color: rgba(6, 18, 40, 0.62);
+  border: 1px dashed rgba(255, 255, 255, 0.24);
+  box-shadow: 0 12px 26px -14px rgba(2, 8, 22, 0.72);
+}
+
+.lineup-player-frame {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  box-shadow:
+    0 8px 16px -8px rgba(2, 8, 22, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+.lineup-player-frame-interactive {
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.lineup-player-frame-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 230, 118, 0.85);
+  box-shadow:
+    0 10px 20px -8px rgba(2, 8, 22, 0.86),
+    inset 0 1px 0 rgba(255, 255, 255, 0.52);
+}
+
+.lineup-player-frame-selected {
+  border-color: var(--color-pitch);
+  box-shadow:
+    0 0 0 2.5px var(--color-pitch),
+    0 10px 22px -6px rgba(0, 230, 118, 0.58);
+  transform: translateY(-2px) scale(1.03);
+}
+
+.lineup-player-frame-highlight {
+  border-color: var(--color-pitch);
+  box-shadow:
+    0 0 0 2.5px var(--color-pitch),
+    0 0 18px rgba(0, 230, 118, 0.52);
+}
+
+.lineup-player-frame-dragover {
+  border-color: var(--color-sky-bright);
+  box-shadow:
+    0 0 0 2.5px var(--color-sky-bright),
+    0 0 16px rgba(0, 200, 255, 0.55);
+}
+
+.lineup-player-nameplate {
+  background-color: #050f24;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 5px 12px -4px rgba(2, 8, 22, 0.85);
+}
+
+.lineup-pct-high {
+  background-color: var(--color-pitch);
+  color: var(--color-navy-deep);
+  box-shadow: 0 2px 6px rgba(2, 8, 22, 0.65);
+}
+
+.lineup-pct-med {
+  background-color: var(--color-sky-bright);
+  color: var(--color-navy-deep);
+  box-shadow: 0 2px 6px rgba(2, 8, 22, 0.65);
+}
+
+.lineup-pct-low {
+  background-color: var(--color-gold);
+  color: var(--color-navy-deep);
+  box-shadow: 0 2px 6px rgba(2, 8, 22, 0.65);
+}
+
+.lineup-prob-track {
+  background-color: rgba(12, 30, 68, 0.08);
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.lineup-prob-fill-high {
+  background: linear-gradient(90deg, var(--color-pitch-strong) 0%, var(--color-pitch) 100%);
+}
+
+.lineup-prob-fill-med {
+  background: linear-gradient(90deg, var(--color-action) 0%, var(--color-sky-bright) 100%);
+}
+
+.lineup-prob-fill-low {
+  background: linear-gradient(90deg, #d97706 0%, var(--color-gold) 100%);
+}
+
+.lineup-prob-fill-bench {
+  background: linear-gradient(90deg, #dc2626 0%, #f87171 100%);
+}
+
+.lineup-empty-slot {
+  background-color: rgba(8, 22, 52, 0.42);
+  border: 1.5px dashed rgba(255, 255, 255, 0.55);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.lineup-empty-slot:hover {
+  background-color: rgba(8, 22, 52, 0.62);
+  border-color: var(--color-pitch);
+  transform: translateY(-1px);
+}
+
+.lineup-flag-doubt {
+  background-color: var(--color-gold);
+  color: var(--color-navy-deep);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 6px rgba(4, 12, 26, 0.55);
+}
+
+.lineup-flag-out {
+  background-color: var(--color-danger);
+  color: var(--color-white);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 6px rgba(4, 12, 26, 0.55);
+}
+
+.lineup-match-card {
+  background-color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 85%, transparent);
+  box-shadow:
+    0 1px 2px rgba(8, 22, 52, 0.04),
+    0 10px 26px -16px rgba(8, 22, 52, 0.14);
+}
+
+.lineup-club-header-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(6, 16, 36, 0.72) 0%,
+    rgba(6, 16, 36, 0.32) 55%,
+    rgba(6, 16, 36, 0.56) 100%
+  );
+}
+
+.lineup-portrait-zoom {
+  transform: scale(1.14);
+  transform-origin: center top;
+}
+
+.lineup-role-pill {
+  background-color: rgba(8, 22, 52, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.lineup-card-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 560px;
+}
