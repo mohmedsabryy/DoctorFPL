@@ -34,7 +34,7 @@ type TimedEntry<T> = {
 const LEAGUE_CACHE_TTL_MS = 60_000;
 const RIVAL_SPY_CACHE_TTL_MS = 3 * 60_000;
 const WHATIF_CACHE_TTL_MS = 2 * 60_000;
-const MANAGER_STATIC_STORAGE_PREFIX = "doctorfpl:live:static:v2:";
+const MANAGER_STATIC_STORAGE_PREFIX = "doctorfpl:live:static:v3:";
 const MANAGER_STATIC_SESSION_TTL_MS = 2 * 60 * 60_000;
 const CDN_TICK_MAX_STALE_MS = 120_000;
 

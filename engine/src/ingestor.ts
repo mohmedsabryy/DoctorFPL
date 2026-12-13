@@ -317,13 +317,24 @@ export async function ingestAndPersistCohort(params: {
   } = params;
 
   const boot = await fetchBootstrap();
+  const gwEvent = boot.ok
+    ? boot.data.events.find((e) => e.id === gameweekId)
+    : undefined;
+  const rawRanked =
+    gwEvent && typeof (gwEvent as unknown as Record<string, unknown>).ranked_count === "number"
+      ? ((gwEvent as unknown as Record<string, unknown>).ranked_count as number)
+      : undefined;
   const rawTotal = boot.ok
     ? ((boot.data as unknown as Record<string, unknown>).total_players as number | undefined)
     : undefined;
+  // Prefer `events[gw].ranked_count` over `total_players` so unranked post-deadline
+  // signups (~50k–70k accounts) never inflate bottom-tail Horvitz-Thompson weights.
   const totalManagers =
-    typeof rawTotal === "number" && rawTotal > 100_000
-      ? rawTotal
-      : DEFAULT_TOTAL_MANAGERS;
+    typeof rawRanked === "number" && rawRanked > 100_000
+      ? rawRanked
+      : typeof rawTotal === "number" && rawTotal > 100_000
+        ? rawTotal
+        : DEFAULT_TOTAL_MANAGERS;
 
   const plan = buildPagePlan(totalManagers, { exactTop10k, targetSquads });
   const pacer = new AdaptivePacer(targetRps);

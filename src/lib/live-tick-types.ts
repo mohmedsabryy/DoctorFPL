@@ -132,7 +132,13 @@ export type LiveTickSnapshotV1 = {
   allBonusConfirmed: boolean;
   overallAverageGross: number | null;
   overallAverageNet: number;
+  /** Live weighted Pre-Subs Gross GW Average (matches Official FPL before auto-subs). */
+  preSubsOverallAvgGross?: number;
+  /** Live weighted Post-Subs Gross GW Average (matches Official FPL after auto-subs). */
+  postSubsOverallAvgGross?: number;
   top10kAverageNet: number;
+  /** Live weighted Top 10k Pre-Subs Net GW Average (for Pre-Subs toggle parity). */
+  preSubsTop10kAverageNet?: number;
   eliteAverageNet: number;
   top10kCapAvg: number;
   eliteCapAvg: number;
@@ -149,6 +155,8 @@ export type LiveTickSnapshotV1 = {
    * ascending by `netGwPoints` (`-10..180`). Enables O(log N) instant GW Rank!
    */
   gwRankCurve: Array<[number, number]>;
+  /** Compact Pre-Subs GW net-points rank curve: `[preSubsNetGw, estimatedGwRank]`. */
+  preSubsGwRankCurve?: Array<[number, number]>;
   /** Static team lookup (`teamId -> [teamCode, teamShort]`). */
   teams: Record<number, [number, string]>;
   /** All Premier League players metadata in compact tuple form (~18 KB raw). */
@@ -191,6 +199,12 @@ export type ManagerStaticBundleV1 = {
   preGwRank: number | null;
   hitCost: number;
   exactPreGwPageRow: FplClassicLeagueStandingRow | null;
+  /** Official live overall total points from `/entry/{id}/` at `officialEntryFetchedAt`. */
+  officialOverallPoints?: number | null;
+  /** Official live overall rank from `/entry/{id}/` at `officialEntryFetchedAt`. */
+  officialOverallRank?: number | null;
+  /** Exact ISO timestamp when `/entry/{id}/` was fetched from Official FPL. */
+  officialEntryFetchedAt?: string | null;
 };
 
 const POS_SHORT_BY_ID: Record<FplPositionId, string> = {

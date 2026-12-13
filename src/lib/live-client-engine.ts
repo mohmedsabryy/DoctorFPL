@@ -925,12 +925,14 @@ export function computeDashboardFromTick(params: {
 
   let anyMatchInPlay = false;
   let anyFixtureStarted = false;
+  let anyProvisionalBonusInGw = false;
   for (const rt of livePlayers.values()) {
     if (rt.hasInPlayFixture) anyMatchInPlay = true;
     if (rt.startedFixtures > 0 || rt.finishedFixtures > 0) {
       anyFixtureStarted = true;
     }
-    if (anyMatchInPlay && anyFixtureStarted) break;
+    if (rt.provisionalBonus > 0) anyProvisionalBonusInGw = true;
+    if (anyMatchInPlay && anyFixtureStarted && anyProvisionalBonusInGw) break;
   }
 
   const rawInterpPreSubs = rawRankAtScore(
@@ -949,19 +951,26 @@ export function computeDashboardFromTick(params: {
       ? overallLeagueMeta.entryRank
       : null;
 
-  const anchorOfficialRank =
-    preKickoffOfficialRank ??
-    (officialEntryHistory?.overallRank && officialEntryHistory.overallRank > 0
+  const historyOfficialRank =
+    officialEntryHistory?.overallRank && officialEntryHistory.overallRank > 0
       ? officialEntryHistory.overallRank
-      : null);
+      : null;
 
   const canAnchorOfficial = Boolean(
-    anchorOfficialRank !== null &&
-      userEval.provisionalBonusTotal === 0 &&
-      !anyMatchInPlay
+    userEval.provisionalBonusTotal === 0 && !anyMatchInPlay
   );
 
+  const latestFinishedFixtureReadyMs = tick.fixtures.reduce((maxMs, fix) => {
+    if (!fix.finished || !fix.kickoff_time) return maxMs;
+    const ko = Date.parse(fix.kickoff_time);
+    if (Number.isNaN(ko)) return maxMs;
+    // Require 150 mins after kickoff (~45 mins after FT) so FPL's post-match
+    // `/entry/{id}/` rank batch has settled across all managers.
+    return Math.max(maxMs, ko + 150 * 60_000);
+  }, 0);
+
   let officialCalibrationMode: "postSubs" | "preSubs" | "none" = "none";
+  let resolvedAnchorOfficialRank: number | null = null;
   let rankCalibRatio = 1;
 
   if (preKickoffOfficialRank !== null) {
@@ -969,24 +978,55 @@ export function computeDashboardFromTick(params: {
     // exact post-hit ranks (including -4/-8 deductions), whereas `picks.entryHistory`
     // stays pinned to pre-GW rank until the first match updates.
     officialCalibrationMode = "postSubs";
+    resolvedAnchorOfficialRank = preKickoffOfficialRank;
     rankCalibRatio =
       preKickoffOfficialRank / Math.max(1, rawInterpPostSubs);
   } else if (
     canAnchorOfficial &&
+    historyOfficialRank !== null &&
     tick.officialTableHasAutoSubs &&
     officialEntryHistory?.totalPoints === userEval.liveTotalPoints
   ) {
     officialCalibrationMode = "postSubs";
+    resolvedAnchorOfficialRank = historyOfficialRank;
     rankCalibRatio =
-      anchorOfficialRank! / Math.max(1, rawInterpPostSubs);
+      historyOfficialRank / Math.max(1, rawInterpPostSubs);
   } else if (
     canAnchorOfficial &&
+    historyOfficialRank !== null &&
     !tick.officialTableHasAutoSubs &&
     officialEntryHistory?.totalPoints === userEval.preSubsLiveTotalPoints
   ) {
     officialCalibrationMode = "preSubs";
+    resolvedAnchorOfficialRank = historyOfficialRank;
     rankCalibRatio =
-      anchorOfficialRank! / Math.max(1, rawInterpPreSubs);
+      historyOfficialRank / Math.max(1, rawInterpPreSubs);
+  } else if (
+    canAnchorOfficial &&
+    anyFixtureStarted &&
+    !anyProvisionalBonusInGw &&
+    !tick.officialTableHasAutoSubs &&
+    staticBundle.officialOverallRank &&
+    staticBundle.officialOverallRank > 0 &&
+    staticBundle.officialOverallPoints === userEval.preSubsLiveTotalPoints &&
+    latestFinishedFixtureReadyMs > 0
+  ) {
+    // Between matchdays (e.g. Sunday night before Monday Night Football), FPL
+    // updates `/entry/{id}/` immediately while `/picks/` `entryHistory` can lag
+    // behind on the previous day's batch. Anchor safely when the entry fetch is
+    // strictly newer than the latest matchday batch and agrees within ±8% of CDF.
+    const entryFetchedMs = staticBundle.officialEntryFetchedAt
+      ? Date.parse(staticBundle.officialEntryFetchedAt)
+      : NaN;
+    if (Number.isFinite(entryFetchedMs) && entryFetchedMs >= latestFinishedFixtureReadyMs) {
+      const candidateRatio =
+        staticBundle.officialOverallRank / Math.max(1, rawInterpPreSubs);
+      if (candidateRatio >= 0.92 && candidateRatio <= 1.08) {
+        officialCalibrationMode = "preSubs";
+        resolvedAnchorOfficialRank = staticBundle.officialOverallRank;
+        rankCalibRatio = candidateRatio;
+      }
+    }
   }
 
   const calibratedExactRank = (
@@ -996,16 +1036,18 @@ export function computeDashboardFromTick(params: {
     if (
       officialCalibrationMode === "postSubs" &&
       mode === "postSubs" &&
+      resolvedAnchorOfficialRank !== null &&
       Math.abs(score - userEval.liveTotalPoints) < 1e-6
     ) {
-      return anchorOfficialRank!;
+      return resolvedAnchorOfficialRank;
     }
     if (
       officialCalibrationMode === "preSubs" &&
       mode === "preSubs" &&
+      resolvedAnchorOfficialRank !== null &&
       Math.abs(score - userEval.preSubsLiveTotalPoints) < 1e-6
     ) {
-      return anchorOfficialRank!;
+      return resolvedAnchorOfficialRank;
     }
     const raw = rawRankAtScore(score, mode);
     return Math.max(1, Math.min(totalManagers, raw * rankCalibRatio));
@@ -1081,18 +1123,69 @@ export function computeDashboardFromTick(params: {
       ? Math.round((preSubsRankDelta / userPreGwRank) * 1000) / 10
       : null;
 
-  let gwRank = officialEntryHistory?.rank ?? null;
-  if (
-    anyFixtureStarted &&
-    (gwRank === null || anyMatchInPlay || userEval.provisionalBonusTotal > 0)
-  ) {
+  const canTrustOfficialPostGwRank = Boolean(
+    !anyMatchInPlay &&
+      userEval.provisionalBonusTotal === 0 &&
+      tick.officialTableHasAutoSubs &&
+      officialEntryHistory?.rank &&
+      officialEntryHistory.rank > 0 &&
+      officialEntryHistory.totalPoints === userEval.liveTotalPoints
+  );
+  const canTrustOfficialPreGwRank = Boolean(
+    !anyMatchInPlay &&
+      userEval.provisionalBonusTotal === 0 &&
+      !tick.officialTableHasAutoSubs &&
+      officialEntryHistory?.rank &&
+      officialEntryHistory.rank > 0 &&
+      officialEntryHistory.totalPoints === userEval.preSubsLiveTotalPoints
+  );
+
+  let gwRank: number | null = canTrustOfficialPostGwRank
+    ? (officialEntryHistory?.rank ?? null)
+    : null;
+  if (anyFixtureStarted && gwRank === null) {
     gwRank =
       lookupGwRankFromCurve(
         userEval.netGwPoints,
         tick.gwRankCurve,
         totalManagers
-      ) ?? gwRank;
+      ) ??
+      officialEntryHistory?.rank ??
+      null;
   }
+
+  let preSubsGwRank: number | null = canTrustOfficialPreGwRank
+    ? (officialEntryHistory?.rank ?? null)
+    : null;
+  if (anyFixtureStarted && preSubsGwRank === null) {
+    preSubsGwRank =
+      lookupGwRankFromCurve(
+        userEval.preSubsNetGwPoints,
+        tick.preSubsGwRankCurve ?? tick.gwRankCurve,
+        totalManagers
+      ) ??
+      gwRank ??
+      null;
+  }
+
+  const hasConfirmedOfficialAvg =
+    !anyMatchInPlay &&
+    !anyProvisionalBonusInGw &&
+    tick.overallAverageGross !== null &&
+    tick.overallAverageGross > 0;
+  const displayOverallAverage = !anyFixtureStarted
+    ? 0
+    : hasConfirmedOfficialAvg
+      ? tick.overallAverageGross!
+      : tick.officialTableHasAutoSubs
+        ? (tick.postSubsOverallAvgGross ??
+            tick.overallAverageGross ??
+            tick.overallAverageNet)
+        : (tick.preSubsOverallAvgGross ??
+            tick.overallAverageGross ??
+            tick.overallAverageNet);
+  const preSubsTop10kAverageNet =
+    tick.preSubsTop10kAverageNet ?? tick.top10kAverageNet;
 
   const normalizedTop10k = decodeEoRecord(tick.top10kEo);
   const targetRankForNear = userPreGwRank ?? postSubsRank;
@@ -1330,6 +1423,7 @@ export function computeDashboardFromTick(params: {
     rankDeltaPercent,
     preSubsDeltaPercent,
     gwRank,
+    preSubsGwRank,
     overallRankPercent: Math.max(
       0.1,
       Math.round((postSubsRank / totalManagers) * 1000) / 10
@@ -1340,9 +1434,11 @@ export function computeDashboardFromTick(params: {
     templateRating: computeTemplateRating(userEval, normalizedTop10k),
     eliteAverageNet: tick.eliteAverageNet,
     top10kAverageNet: tick.top10kAverageNet,
+    preSubsTop10kAverageNet,
     nearRankAverageNet: nearResolved.avgNet,
     overallAverageNet: tick.overallAverageNet,
     overallAverageGross: tick.overallAverageGross,
+    displayOverallAverage,
     totalManagers,
     cohortSampleSize: tick.cohortSize,
     captainComparison: {

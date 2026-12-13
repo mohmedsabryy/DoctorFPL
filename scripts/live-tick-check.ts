@@ -589,6 +589,76 @@ async function main(): Promise<void> {
     `lowTransferRank=${lowTransferDash.rank.preSubsRank.toLocaleString()}, highTransferRank=${highTransferDash.rank.preSubsRank.toLocaleString()}, top1Req=${top1Milestone?.requiredScore}, safety=${lowTransferDash.rank.safetyScore}`
   );
 
+  // 2c. Option-1 Official Average + Pre-Subs Ticker Parity + Fresh vs Stale `/entry/` Calibration Guard
+  const option1Tick = {
+    ...elevenPtTick,
+    officialTableHasAutoSubs: false,
+    overallAverageGross: 50,
+    overallAverageNet: 52.2,
+    preSubsOverallAvgGross: 50.1,
+    postSubsOverallAvgGross: 52.6,
+    top10kAverageNet: 59.5,
+    preSubsTop10kAverageNet: 58.5,
+    gwRankCurve: [
+      [0, 10_000_000],
+      [11, 3_250_000],
+      [100, 10_000],
+    ] as Array<[number, number]>,
+    preSubsGwRankCurve: [
+      [0, 10_000_000],
+      [11, 2_950_000],
+      [100, 10_000],
+    ] as Array<[number, number]>,
+  };
+  // Finished fixture kickoff is `2026-12-12T15:00:00Z` -> batch-ready at `17:30:00Z`.
+  const freshEntryDash = computeDashboardFromTick({
+    staticBundle: {
+      ...makeCdfStatic(3_012_000),
+      officialOverallPoints: 786,
+      officialOverallRank: 2_965_432,
+      officialEntryFetchedAt: "2026-12-12T18:00:00Z",
+    },
+    tick: option1Tick,
+    gameweeks: [{ id: 15, name: "Gameweek 15", deadlineTime: "2026-12-12T13:30:00Z", isCurrent: true, isNext: false, finished: false, dataChecked: false, averageScore: 50 }],
+    lean: true,
+  });
+  const staleEntryDash = computeDashboardFromTick({
+    staticBundle: {
+      ...makeCdfStatic(3_012_000),
+      officialOverallPoints: 786,
+      officialOverallRank: 2_965_432,
+      officialEntryFetchedAt: "2026-12-12T16:15:00Z", // Stale: before 15:00Z + 150m!
+    },
+    tick: option1Tick,
+    gameweeks: [{ id: 15, name: "Gameweek 15", deadlineTime: "2026-12-12T13:30:00Z", isCurrent: true, isNext: false, finished: false, dataChecked: false, averageScore: 50 }],
+    lean: true,
+  });
+  const inPlayAvgTick = {
+    ...option1Tick,
+    fixtures: option1Tick.fixtures.map((f, idx) =>
+      idx === 0 ? { ...f, started: true, finished: false, minutes: 55 } : f
+    ),
+    overallAverageGross: 44, // Lagging upstream official bootstrap avg during live match
+  };
+  const liveAvgDash = computeDashboardFromTick({
+    staticBundle: makeCdfStatic(3_012_000),
+    tick: inPlayAvgTick,
+    gameweeks: [{ id: 15, name: "Gameweek 15", deadlineTime: "2026-12-12T13:30:00Z", isCurrent: true, isNext: false, finished: false, dataChecked: false, averageScore: 44 }],
+    lean: true,
+  });
+  check(
+    "Option-1 Official Average (`50`), Pre-Subs Top10k/GW-Rank parity & fresh-only `/entry/` Pre-Subs calibration",
+    freshEntryDash.rank.displayOverallAverage === 50 &&
+      liveAvgDash.rank.displayOverallAverage === 50.1 &&
+      freshEntryDash.rank.top10kAverageNet === 59.5 &&
+      freshEntryDash.rank.preSubsTop10kAverageNet === 58.5 &&
+      freshEntryDash.rank.gwRank === 3_250_000 &&
+      freshEntryDash.rank.preSubsGwRank === 2_950_000 &&
+      freshEntryDash.rank.preSubsRank === 2_965_432 &&
+      staleEntryDash.rank.preSubsRank !== 2_965_432,
+    `confirmedAvg=${freshEntryDash.rank.displayOverallAverage}, liveAvg=${liveAvgDash.rank.displayOverallAverage}, preTop10k=${freshEntryDash.rank.preSubsTop10kAverageNet}, preGwRank=${freshEntryDash.rank.preSubsGwRank?.toLocaleString()}, freshPreRank=${freshEntryDash.rank.preSubsRank.toLocaleString()}, stalePreRank=${staleEntryDash.rank.preSubsRank.toLocaleString()}`
+  );
+
   // -------------------------------------------------------------------------
   // 3. Live FPL End-to-End Parity: Server Dashboard vs Client Tick Engine
   // -------------------------------------------------------------------------

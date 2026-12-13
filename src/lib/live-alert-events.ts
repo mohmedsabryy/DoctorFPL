@@ -605,7 +605,9 @@ export function buildLiveAlertCardData({
     rankDelta,
     rankDeltaPercent: dashboard.rank.rankDeltaPercent,
     overallAverage:
-      dashboard.rank.overallAverageGross ?? dashboard.rank.overallAverageNet,
+      dashboard.rank.displayOverallAverage ??
+      dashboard.rank.overallAverageGross ??
+      dashboard.rank.overallAverageNet,
     top10kAverage: dashboard.rank.top10kAverageNet,
   };
 }

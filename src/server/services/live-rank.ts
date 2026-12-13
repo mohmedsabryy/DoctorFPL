@@ -239,6 +239,7 @@ type PreEvaluatedGlobalCohort = {
     Array<{ sq: CompactCohortSquad; ev: EvaluatedCompactSquadResult }>
   >;
   stratumSortedPostNetGws: Map<number, number[]>;
+  stratumSortedPreNetGws: Map<number, number[]>;
   stratumRawShifts: Array<{
     st: CohortStratumMeta;
     logRank: number;
@@ -255,12 +256,15 @@ type PreEvaluatedGlobalCohort = {
   >;
   top10kCount: number;
   top10kAverageNet: number;
+  preSubsTop10kAverageNet: number;
   top10kCapAvg: number;
   eliteCount: number;
   eliteAverageNet: number;
   eliteCapAvg: number;
   overallWeightSum: number;
   overallAverageNet: number;
+  preSubsOverallAvgGross: number;
+  postSubsOverallAvgGross: number;
   overallCapAvg: number;
   chipUsageTop10k: TierChipUsage;
 };
@@ -324,6 +328,7 @@ function getPreEvaluatedGlobalCohort(
   }
 
   const stratumSortedPostNetGws = new Map<number, number[]>();
+  const stratumSortedPreNetGws = new Map<number, number[]>();
   const stratumRawShifts: PreEvaluatedGlobalCohort["stratumRawShifts"] = [];
   for (const st of cohort.strata) {
     const items = byStratum.get(st.index) ?? [];
@@ -332,14 +337,18 @@ function getPreEvaluatedGlobalCohort(
     let sumPreShift = 0;
     let sumPostShift = 0;
     const postNets: number[] = new Array(items.length);
+    const preNets: number[] = new Array(items.length);
     for (let i = 0; i < items.length; i += 1) {
       const x = items[i]!;
       sumPreShift += x.ev.preSubsLiveTotal - x.sq.officialTableTotal;
       sumPostShift += x.ev.postSubsLiveTotal - x.sq.officialTableTotal;
       postNets[i] = x.ev.postSubsNetGw;
+      preNets[i] = x.ev.preSubsNetGw;
     }
     postNets.sort((a, b) => a - b);
+    preNets.sort((a, b) => a - b);
     stratumSortedPostNetGws.set(st.index, postNets);
+    stratumSortedPreNetGws.set(st.index, preNets);
 
     stratumRawShifts.push({
       st,
@@ -413,6 +422,7 @@ function getPreEvaluatedGlobalCohort(
   >();
   let top10kCount = 0;
   let top10kNetSum = 0;
+  let top10kPreNetSum = 0;
   let top10kCapSum = 0;
   let eliteCount = 0;
   let eliteNetSum = 0;
@@ -438,6 +448,7 @@ function getPreEvaluatedGlobalCohort(
     if (preRank <= 10_000) {
       top10kCount += htWeight;
       top10kNetSum += item.ev.postSubsNetGw * htWeight;
+      top10kPreNetSum += item.ev.preSubsNetGw * htWeight;
       top10kCapSum += item.ev.captainContribution * htWeight;
       if (item.sq.chip && item.sq.chip in top10kChipWeights) {
         top10kChipWeights[item.sq.chip] += htWeight;
@@ -454,6 +465,8 @@ function getPreEvaluatedGlobalCohort(
 
   let overallWeightSum = 0;
   let overallNetWeightedSum = 0;
+  let overallPreGrossWeightedSum = 0;
+  let overallPostGrossWeightedSum = 0;
   let overallCapWeightedSum = 0;
   for (const st of cohort.strata) {
     const items = byStratum.get(st.index) ?? [];
@@ -462,6 +475,8 @@ function getPreEvaluatedGlobalCohort(
     for (const item of items) {
       overallWeightSum += perW;
       overallNetWeightedSum += item.ev.postSubsNetGw * perW;
+      overallPreGrossWeightedSum += (item.ev.preSubsNetGw + item.sq.hitCost) * perW;
+      overallPostGrossWeightedSum += (item.ev.postSubsNetGw + item.sq.hitCost) * perW;
       overallCapWeightedSum += item.ev.captainContribution * perW;
     }
   }
@@ -498,6 +513,7 @@ function getPreEvaluatedGlobalCohort(
     evaluatedSquads,
     byStratum,
     stratumSortedPostNetGws,
+    stratumSortedPreNetGws,
     stratumRawShifts,
     baseRawAnchors,
     anyMatchInPlay,
@@ -506,6 +522,8 @@ function getPreEvaluatedGlobalCohort(
     top10kCount,
     top10kAverageNet:
       top10kCount > 0 ? Math.round((top10kNetSum / top10kCount) * 10) / 10 : 0,
+    preSubsTop10kAverageNet:
+      top10kCount > 0 ? Math.round((top10kPreNetSum / top10kCount) * 10) / 10 : 0,
     top10kCapAvg:
       top10kCount > 0 ? Math.round((top10kCapSum / top10kCount) * 10) / 10 : 12,
     eliteCount,
@@ -517,6 +535,14 @@ function getPreEvaluatedGlobalCohort(
     overallAverageNet:
       overallWeightSum > 0
         ? Math.round((overallNetWeightedSum / overallWeightSum) * 10) / 10
+        : 0,
+    preSubsOverallAvgGross:
+      overallWeightSum > 0
+        ? Math.round((overallPreGrossWeightedSum / overallWeightSum) * 10) / 10
+        : 0,
+    postSubsOverallAvgGross:
+      overallWeightSum > 0
+        ? Math.round((overallPostGrossWeightedSum / overallWeightSum) * 10) / 10
         : 0,
     overallCapAvg:
       overallWeightSum > 0
@@ -744,6 +770,7 @@ export type LiveRankIntelligence = {
   rankDeltaPercent: number | null;
   preSubsDeltaPercent: number | null;
   gwRank: number | null;
+  preSubsGwRank?: number | null;
   overallRankPercent: number;
   safetyScore: number;
   preSubsSafetyScore: number;
@@ -751,9 +778,12 @@ export type LiveRankIntelligence = {
   templateRating: number;
   eliteAverageNet: number;
   top10kAverageNet: number;
+  preSubsTop10kAverageNet?: number;
   nearRankAverageNet: number;
   overallAverageNet: number;
   overallAverageGross: number | null;
+  /** Canonical displayed GW Average matching Official FPL (live Pre-Subs Gross until FPL applies auto-subs). */
+  displayOverallAverage?: number;
   totalManagers: number;
   cohortSampleSize: number;
   captainComparison: {
@@ -1423,8 +1453,16 @@ async function loadBootstrapGwMeta(
   return snapshot;
 }
 
-async function detectTotalManagersFromBootstrap(): Promise<number> {
+async function detectTotalManagersFromBootstrap(
+  gameweekId?: number
+): Promise<number> {
   const meta = await loadBootstrapGwMeta();
+  if (meta && gameweekId) {
+    const gwMeta = meta.events.find((e) => e.id === gameweekId);
+    if (gwMeta?.rankedCount && gwMeta.rankedCount > 100_000) {
+      return gwMeta.rankedCount;
+    }
+  }
   return meta?.totalPlayers ?? DEFAULT_TOTAL_MANAGERS;
 }
 
@@ -1603,7 +1641,7 @@ export async function buildAndPersistGwCohort(
       )
     : COHORT_PAGE_SPECS;
 
-  const totalManagers = await detectTotalManagersFromBootstrap();
+  const totalManagers = await detectTotalManagersFromBootstrap(gameweekId);
   const pageResponses: Array<{
     specIndex: number;
     page: number;
@@ -2495,6 +2533,10 @@ export function computeLiveRankIntelligence(params: {
   userEval: EvaluatedSquadLive;
   officialEntryHistory: FplManagerPicks["entryHistory"];
   liveOverallLeagueRank?: number | null;
+  officialOverallPoints?: number | null;
+  officialOverallRank?: number | null;
+  officialEntryFetchedAt?: string | null;
+  fixtures?: readonly ProjectedFixture[];
   exactPreGwPageRow: FplClassicLeagueStandingRow | null;
   nearBucketSquads?: CompactCohortSquad[] | null;
   nearBucketCacheKey?: string | null;
@@ -2511,6 +2553,10 @@ export function computeLiveRankIntelligence(params: {
     userEval,
     officialEntryHistory,
     liveOverallLeagueRank = null,
+    officialOverallPoints = null,
+    officialOverallRank = null,
+    officialEntryFetchedAt = null,
+    fixtures = [],
     nearBucketSquads = null,
     nearBucketCacheKey = null,
     bundleStamp = null,
@@ -2598,6 +2644,7 @@ export function computeLiveRankIntelligence(params: {
       rankDeltaPercent: 0,
       preSubsDeltaPercent: 0,
       gwRank: officialEntryHistory?.rank ?? null,
+      preSubsGwRank: officialEntryHistory?.rank ?? null,
       overallRankPercent:
         Math.round((baseRank / fallbackTotalManagers) * 1000) / 10,
       safetyScore: avgNet,
@@ -2606,9 +2653,11 @@ export function computeLiveRankIntelligence(params: {
       templateRating: 55,
       eliteAverageNet: avgNet,
       top10kAverageNet: avgNet,
+      preSubsTop10kAverageNet: avgNet,
       nearRankAverageNet: avgNet,
       overallAverageNet: avgNet,
       overallAverageGross,
+      displayOverallAverage: overallAverageGross ?? avgNet,
       totalManagers: fallbackTotalManagers,
       cohortSampleSize: 0,
       captainComparison: {
@@ -2647,6 +2696,7 @@ export function computeLiveRankIntelligence(params: {
     evaluatedSquads,
     byStratum,
     stratumSortedPostNetGws,
+    stratumSortedPreNetGws,
     baseRawAnchors,
     anyMatchInPlay,
     officialTableHasAutoSubs,
@@ -2676,13 +2726,13 @@ export function computeLiveRankIntelligence(params: {
   );
 
   let anyFixtureStartedForAnchor = anyMatchInPlay;
-  if (!anyFixtureStartedForAnchor) {
-    for (const rt of livePlayers.values()) {
-      if (rt.startedFixtures > 0 || rt.finishedFixtures > 0) {
-        anyFixtureStartedForAnchor = true;
-        break;
-      }
+  let anyProvisionalBonusInGw = false;
+  for (const rt of livePlayers.values()) {
+    if (rt.startedFixtures > 0 || rt.finishedFixtures > 0) {
+      anyFixtureStartedForAnchor = true;
     }
+    if (rt.provisionalBonus > 0) anyProvisionalBonusInGw = true;
+    if (anyFixtureStartedForAnchor && anyProvisionalBonusInGw) break;
   }
 
   const preKickoffOfficialRank =
@@ -2693,41 +2743,76 @@ export function computeLiveRankIntelligence(params: {
       ? liveOverallLeagueRank
       : null;
 
-  const anchorOfficialRank =
-    preKickoffOfficialRank ??
-    (officialEntryHistory?.overallRank && officialEntryHistory.overallRank > 0
+  const historyOfficialRank =
+    officialEntryHistory?.overallRank && officialEntryHistory.overallRank > 0
       ? officialEntryHistory.overallRank
-      : null);
+      : null;
 
   const canAnchorOfficial = Boolean(
-    anchorOfficialRank !== null &&
-      userEval.provisionalBonusTotal === 0 &&
-      !anyMatchInPlay
+    userEval.provisionalBonusTotal === 0 && !anyMatchInPlay
   );
 
+  const latestFinishedFixtureReadyMs = fixtures.reduce((maxMs, fix) => {
+    if (!fix.finished || !fix.kickoff_time) return maxMs;
+    const ko = Date.parse(fix.kickoff_time);
+    if (Number.isNaN(ko)) return maxMs;
+    return Math.max(maxMs, ko + 150 * 60_000);
+  }, 0);
+
   let officialCalibrationMode: "postSubs" | "preSubs" | "none" = "none";
+  let resolvedAnchorOfficialRank: number | null = null;
   let rankCalibRatio = 1;
 
   if (preKickoffOfficialRank !== null) {
     officialCalibrationMode = "postSubs";
+    resolvedAnchorOfficialRank = preKickoffOfficialRank;
     rankCalibRatio =
       preKickoffOfficialRank / Math.max(1, rawInterpPostSubs);
   } else if (
     canAnchorOfficial &&
+    historyOfficialRank !== null &&
     officialTableHasAutoSubs &&
     officialEntryHistory?.totalPoints === userEval.liveTotalPoints
   ) {
     officialCalibrationMode = "postSubs";
+    resolvedAnchorOfficialRank = historyOfficialRank;
     rankCalibRatio =
-      anchorOfficialRank! / Math.max(1, rawInterpPostSubs);
+      historyOfficialRank / Math.max(1, rawInterpPostSubs);
   } else if (
     canAnchorOfficial &&
+    historyOfficialRank !== null &&
     !officialTableHasAutoSubs &&
     officialEntryHistory?.totalPoints === userEval.preSubsLiveTotalPoints
   ) {
     officialCalibrationMode = "preSubs";
+    resolvedAnchorOfficialRank = historyOfficialRank;
     rankCalibRatio =
-      anchorOfficialRank! / Math.max(1, rawInterpPreSubs);
+      historyOfficialRank / Math.max(1, rawInterpPreSubs);
+  } else if (
+    canAnchorOfficial &&
+    anyFixtureStartedForAnchor &&
+    !anyProvisionalBonusInGw &&
+    !officialTableHasAutoSubs &&
+    officialOverallRank &&
+    officialOverallRank > 0 &&
+    officialOverallPoints === userEval.preSubsLiveTotalPoints &&
+    latestFinishedFixtureReadyMs > 0
+  ) {
+    const entryFetchedMs = officialEntryFetchedAt
+      ? Date.parse(officialEntryFetchedAt)
+      : NaN;
+    if (
+      Number.isFinite(entryFetchedMs) &&
+      entryFetchedMs >= latestFinishedFixtureReadyMs
+    ) {
+      const candidateRatio =
+        officialOverallRank / Math.max(1, rawInterpPreSubs);
+      if (candidateRatio >= 0.92 && candidateRatio <= 1.08) {
+        officialCalibrationMode = "preSubs";
+        resolvedAnchorOfficialRank = officialOverallRank;
+        rankCalibRatio = candidateRatio;
+      }
+    }
   }
 
   const calibratedExactRank = (
@@ -2737,16 +2822,18 @@ export function computeLiveRankIntelligence(params: {
     if (
       officialCalibrationMode === "postSubs" &&
       mode === "postSubs" &&
+      resolvedAnchorOfficialRank !== null &&
       Math.abs(score - userEval.liveTotalPoints) < 1e-6
     ) {
-      return anchorOfficialRank!;
+      return resolvedAnchorOfficialRank;
     }
     if (
       officialCalibrationMode === "preSubs" &&
       mode === "preSubs" &&
+      resolvedAnchorOfficialRank !== null &&
       Math.abs(score - userEval.preSubsLiveTotalPoints) < 1e-6
     ) {
-      return anchorOfficialRank!;
+      return resolvedAnchorOfficialRank;
     }
     const raw = interpolateExactRankFromAnchors(
       score,
@@ -2821,12 +2908,29 @@ export function computeLiveRankIntelligence(params: {
     }
   }
 
-  // Estimate GW Rank once at least one match has kicked off (before kickoff, keep `null` -> "–" like FPL)
-  let gwRank = officialEntryHistory?.rank ?? null;
-  if (
-    anyFixtureStarted &&
-    (gwRank === null || anyMatchInPlay || userEval.provisionalBonusTotal > 0)
-  ) {
+  // Estimate Post-Subs & Pre-Subs GW Rank once at least one match has kicked off
+  // (before kickoff, keep `null` -> "–" like FPL; never trust stale entryHistory.rank!).
+  const canTrustOfficialPostGwRank = Boolean(
+    !anyMatchInPlay &&
+      userEval.provisionalBonusTotal === 0 &&
+      officialTableHasAutoSubs &&
+      officialEntryHistory?.rank &&
+      officialEntryHistory.rank > 0 &&
+      officialEntryHistory.totalPoints === userEval.liveTotalPoints
+  );
+  const canTrustOfficialPreGwRank = Boolean(
+    !anyMatchInPlay &&
+      userEval.provisionalBonusTotal === 0 &&
+      !officialTableHasAutoSubs &&
+      officialEntryHistory?.rank &&
+      officialEntryHistory.rank > 0 &&
+      officialEntryHistory.totalPoints === userEval.preSubsLiveTotalPoints
+  );
+
+  let gwRank: number | null = canTrustOfficialPostGwRank
+    ? (officialEntryHistory?.rank ?? null)
+    : null;
+  if (anyFixtureStarted && gwRank === null) {
     let gwStrictAbove = 0;
     for (const st of cohort.strata) {
       const sortedNets = stratumSortedPostNetGws.get(st.index);
@@ -2838,6 +2942,26 @@ export function computeLiveRankIntelligence(params: {
       gwStrictAbove += st.weight * (aboveCount / sortedNets.length);
     }
     gwRank = Math.max(1, Math.min(totalManagers, 1 + Math.round(gwStrictAbove)));
+  }
+
+  let preSubsGwRank: number | null = canTrustOfficialPreGwRank
+    ? (officialEntryHistory?.rank ?? null)
+    : null;
+  if (anyFixtureStarted && preSubsGwRank === null) {
+    let preGwStrictAbove = 0;
+    for (const st of cohort.strata) {
+      const sortedNets = stratumSortedPreNetGws.get(st.index);
+      if (!sortedNets || sortedNets.length === 0) continue;
+      const aboveCount = countStrictlyAboveSorted(
+        sortedNets,
+        userEval.preSubsNetGwPoints
+      );
+      preGwStrictAbove += st.weight * (aboveCount / sortedNets.length);
+    }
+    preSubsGwRank = Math.max(
+      1,
+      Math.min(totalManagers, 1 + Math.round(preGwStrictAbove))
+    );
   }
 
   // Zero-Survivorship-Bias Near-Rank Aggregation (Top 10k / Elite / Overall pre-computed ONCE per live bundle!)
@@ -3008,6 +3132,8 @@ export function computeLiveRankIntelligence(params: {
 
   const top10kAverageNet =
     top10kCount > 0 ? preEval.top10kAverageNet : safetyScore;
+  const preSubsTop10kAverageNet =
+    top10kCount > 0 ? preEval.preSubsTop10kAverageNet : preSubsSafetyScore;
   const eliteAverageNet =
     eliteCount > 0 ? preEval.eliteAverageNet : top10kAverageNet;
   const nearRankAverageNet =
@@ -3018,6 +3144,22 @@ export function computeLiveRankIntelligence(params: {
     overallWeightSum > 0
       ? preEval.overallAverageNet
       : overallAverageGross ?? safetyScore;
+  const hasConfirmedOfficialAvg =
+    !anyMatchInPlay &&
+    !anyProvisionalBonusInGw &&
+    overallAverageGross !== null &&
+    overallAverageGross > 0;
+  const displayOverallAverage = !anyFixtureStarted
+    ? 0
+    : hasConfirmedOfficialAvg
+      ? overallAverageGross!
+      : officialTableHasAutoSubs
+        ? overallWeightSum > 0
+          ? preEval.postSubsOverallAvgGross
+          : overallAverageGross ?? overallAverageNet
+        : overallWeightSum > 0
+          ? preEval.preSubsOverallAvgGross
+          : overallAverageGross ?? overallAverageNet;
 
   const templateRating = computeTemplateRating(userEval, normalizedTop10k);
   const spotlights = buildSpotlightTriplets(userEval, normalizedNear, livePlayers);
@@ -3154,6 +3296,7 @@ export function computeLiveRankIntelligence(params: {
     rankDeltaPercent,
     preSubsDeltaPercent,
     gwRank,
+    preSubsGwRank,
     overallRankPercent,
     safetyScore,
     preSubsSafetyScore,
@@ -3161,9 +3304,11 @@ export function computeLiveRankIntelligence(params: {
     templateRating,
     eliteAverageNet,
     top10kAverageNet,
+    preSubsTop10kAverageNet,
     nearRankAverageNet,
     overallAverageNet,
     overallAverageGross,
+    displayOverallAverage,
     totalManagers,
     cohortSampleSize: cohort.squads.length,
     captainComparison: {
@@ -4012,6 +4157,11 @@ export async function loadLiveManagerDashboard(
     userEval: squadEval,
     officialEntryHistory: loadedPicks.data.entryHistory,
     liveOverallLeagueRank: overallLeagueMeta?.entryRank ?? null,
+    officialOverallPoints: managerEntry.overallPoints ?? null,
+    officialOverallRank:
+      managerEntry.overallRank ?? overallLeagueMeta?.entryRank ?? null,
+    officialEntryFetchedAt: managerBatch.entryFetchedAt ?? null,
+    fixtures: liveBundle?.fixtures ?? [],
     exactPreGwPageRow: null,
     nearBucketSquads: nearBucketResult?.squads ?? null,
     nearBucketCacheKey: nearBucketResult
@@ -5664,12 +5814,16 @@ export async function buildLiveTickSnapshot(
   let rankAnchors: Array<[number, number, number]> = [];
   let stratumShifts: TickStratumShiftTuple[] = [];
   let gwRankCurve: Array<[number, number]> = [];
+  let preSubsGwRankCurve: Array<[number, number]> = [];
   const top10kEo: Record<number, TickEoTriple> = {};
   let nearBands: TickNearBand[] = [];
   let officialTableHasAutoSubs = false;
   let top10kAverageNet = activeGwRef?.averageScore ?? 0;
+  let preSubsTop10kAverageNet = top10kAverageNet;
   let eliteAverageNet = top10kAverageNet;
   let overallAverageNet = activeGwRef?.averageScore ?? 0;
+  let preSubsOverallAvgGross = overallAverageNet;
+  let postSubsOverallAvgGross = overallAverageNet;
   let top10kCapAvg = 12;
   let eliteCapAvg = 14;
   let overallCapAvg = 8;
@@ -5694,19 +5848,31 @@ export async function buildLiveTickSnapshot(
       s.meanPostShift,
     ]);
 
-    // Precompute O(log N) GW Rank curve for net GW scores `-10..170`
+    // Precompute O(log N) Post-Subs & Pre-Subs GW Rank curves for net GW scores `-10..170`
     gwRankCurve = [];
+    preSubsGwRankCurve = [];
     for (let sc = -10; sc <= 170; sc += 1) {
       let strictlyAbove = 0;
+      let preStrictlyAbove = 0;
       for (const st of cohort.strata) {
         const sortedNets = preEval.stratumSortedPostNetGws.get(st.index);
-        if (!sortedNets || sortedNets.length === 0) continue;
-        const above = countStrictlyAboveSorted(sortedNets, sc);
-        strictlyAbove += st.weight * (above / sortedNets.length);
+        if (sortedNets && sortedNets.length > 0) {
+          const above = countStrictlyAboveSorted(sortedNets, sc);
+          strictlyAbove += st.weight * (above / sortedNets.length);
+        }
+        const sortedPreNets = preEval.stratumSortedPreNetGws.get(st.index);
+        if (sortedPreNets && sortedPreNets.length > 0) {
+          const preAbove = countStrictlyAboveSorted(sortedPreNets, sc);
+          preStrictlyAbove += st.weight * (preAbove / sortedPreNets.length);
+        }
       }
       gwRankCurve.push([
         sc,
         Math.max(1, Math.min(totalManagers, 1 + Math.round(strictlyAbove))),
+      ]);
+      preSubsGwRankCurve.push([
+        sc,
+        Math.max(1, Math.min(totalManagers, 1 + Math.round(preStrictlyAbove))),
       ]);
     }
 
@@ -5725,8 +5891,11 @@ export async function buildLiveTickSnapshot(
 
     officialTableHasAutoSubs = preEval.officialTableHasAutoSubs;
     top10kAverageNet = preEval.top10kAverageNet;
+    preSubsTop10kAverageNet = preEval.preSubsTop10kAverageNet;
     eliteAverageNet = preEval.eliteAverageNet;
     overallAverageNet = preEval.overallAverageNet;
+    preSubsOverallAvgGross = preEval.preSubsOverallAvgGross;
+    postSubsOverallAvgGross = preEval.postSubsOverallAvgGross;
     top10kCapAvg = preEval.top10kCapAvg;
     eliteCapAvg = preEval.eliteCapAvg;
     overallCapAvg = preEval.overallCapAvg;
@@ -5747,7 +5916,10 @@ export async function buildLiveTickSnapshot(
     allBonusConfirmed: Boolean(liveBundle?.allBonusConfirmed),
     overallAverageGross: activeGwRef?.averageScore ?? null,
     overallAverageNet,
+    preSubsOverallAvgGross,
+    postSubsOverallAvgGross,
     top10kAverageNet,
+    preSubsTop10kAverageNet,
     eliteAverageNet,
     top10kCapAvg,
     eliteCapAvg,
@@ -5756,6 +5928,7 @@ export async function buildLiveTickSnapshot(
     rankAnchors,
     stratumShifts,
     gwRankCurve,
+    preSubsGwRankCurve,
     teams,
     players: playerTuples,
     fixtures: liveBundle?.fixtures ?? [],
@@ -5905,6 +6078,10 @@ export async function loadManagerStaticBundle(
     preGwRank,
     hitCost,
     exactPreGwPageRow: null,
+    officialOverallPoints: entry.overallPoints ?? null,
+    officialOverallRank:
+      entry.overallRank ?? overallLeagueMeta?.entryRank ?? null,
+    officialEntryFetchedAt: managerBatch.entryFetchedAt ?? null,
   };
 
   // Never persist an incomplete bundle (`history: null`) to R2 so transient

@@ -297,16 +297,24 @@ export async function loadManagerLiveBundleBatch(params: {
   forceRefresh?: boolean;
 }): Promise<{
   entry: FplManagerSummary | null;
+  entryFetchedAt: string | null;
   history: FplManagerHistory | null;
   transfers: FplManagerTransfer[] | null;
   picks: LoadedManagerGwPicks | null;
 }> {
   const { managerId, gameweekId, isFinishedGw, forceRefresh = false } = params;
   if (!isValidManagerId(managerId) || !Number.isInteger(gameweekId) || gameweekId <= 0) {
-    return { entry: null, history: null, transfers: null, picks: null };
+    return {
+      entry: null,
+      entryFetchedAt: null,
+      history: null,
+      transfers: null,
+      picks: null,
+    };
   }
 
   let entry: FplManagerSummary | null = null;
+  let entryFetchedAt: string | null = null;
   let history: FplManagerHistory | null = null;
   let transfers: FplManagerTransfer[] | null = null;
   let picks: LoadedManagerGwPicks | null = null;
@@ -323,6 +331,7 @@ export async function loadManagerLiveBundleBatch(params: {
     const rawEntry = cachedEntry?.value as FplManagerSummary | undefined;
     if (rawEntry && Array.isArray(rawEntry.classicLeagues)) {
       entry = rawEntry;
+      entryFetchedAt = cachedEntry?.fetchedAt ?? null;
     }
     if (cachedHistory?.value) {
       history = cachedHistory.value as FplManagerHistory;
@@ -336,6 +345,7 @@ export async function loadManagerLiveBundleBatch(params: {
     }
   }
 
+  const fetchedFreshEntry = entry === null;
   const [entryRes, historyRes, transfersRes, picksRes] = await Promise.all([
     entry ? Promise.resolve(entry) : loadManagerEntryWithLeagues(managerId, true),
     history
@@ -353,6 +363,11 @@ export async function loadManagerLiveBundleBatch(params: {
 
   return {
     entry: entryRes,
+    entryFetchedAt: entryRes
+      ? fetchedFreshEntry
+        ? new Date().toISOString()
+        : entryFetchedAt
+      : null,
     history: historyRes,
     transfers: transfersRes,
     picks: picksRes,

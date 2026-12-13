@@ -245,6 +245,7 @@ export function evaluateSoaCohortToTick(params: {
 
   // O(N) GW net points & Total Live Score weighted histograms (zero sorting!)
   const gwNetHist = new Float64Array(GW_HIST_SIZE);
+  const preGwNetHist = new Float64Array(GW_HIST_SIZE);
   const totalPreHist = new Float64Array(TOTAL_HIST_SIZE);
   const totalPostHist = new Float64Array(TOTAL_HIST_SIZE);
   const totalPreGwHist = new Float64Array(TOTAL_HIST_SIZE);
@@ -255,6 +256,7 @@ export function evaluateSoaCohortToTick(params: {
   const top10kCapSum = new Float64Array(MAX_PLAYER_ID);
   let top10kW = 0;
   let top10kNetSum = 0;
+  let top10kPreNetSum = 0;
   let top10kCapTotal = 0;
   const top10kChips = [0, 0, 0, 0]; // wc, fh, bb, 3xc
 
@@ -264,6 +266,8 @@ export function evaluateSoaCohortToTick(params: {
 
   let overallW = 0;
   let overallNetSum = 0;
+  let overallPreGrossSum = 0;
+  let overallPostGrossSum = 0;
   let overallCapTotal = 0;
 
   let autoSubSquadCount = 0;
@@ -396,6 +400,7 @@ export function evaluateSoaCohortToTick(params: {
     const preLiveTotal = baseTotal + preGross;
     const postLiveTotal = baseTotal + postGross;
     const officialTot = officialTableTotal[i]!;
+    const preNetGw = preGross - hitCost[i]!;
     const postNetGw = postGross - hitCost[i]!;
     if (si < numStrata) {
       stratumPreShiftSum[si]! += preLiveTotal - officialTot;
@@ -416,6 +421,8 @@ export function evaluateSoaCohortToTick(params: {
     // Bin into exact GW net points & total-score weighted histograms (`O(1)`)
     const histIdx = Math.max(0, Math.min(GW_HIST_SIZE - 1, postNetGw + GW_HIST_OFFSET));
     gwNetHist[histIdx]! += htW;
+    const preHistIdx = Math.max(0, Math.min(GW_HIST_SIZE - 1, preNetGw + GW_HIST_OFFSET));
+    preGwNetHist[preHistIdx]! += htW;
 
     const preGwTotal = baseTotal + hitCost[i]!;
     const preTotalIdx = Math.max(
@@ -436,6 +443,8 @@ export function evaluateSoaCohortToTick(params: {
 
     overallW += htW;
     overallNetSum += postNetGw * htW;
+    overallPreGrossSum += preGross * htW;
+    overallPostGrossSum += postGross * htW;
     overallCapTotal += capContrib * htW;
 
     if (preRank <= 1_000) {
@@ -448,6 +457,7 @@ export function evaluateSoaCohortToTick(params: {
     if (inTop10k) {
       top10kW += htW;
       top10kNetSum += postNetGw * htW;
+      top10kPreNetSum += preNetGw * htW;
       top10kCapTotal += capContrib * htW;
       if (chip >= 1 && chip <= 4) {
         top10kChips[chip - 1]! += htW;
@@ -596,22 +606,32 @@ export function evaluateSoaCohortToTick(params: {
     Math.round(row.meanPost * 100) / 100,
   ]);
 
-  // 4. O(GW_HIST_SIZE) Suffix Sum for exact GW Rank curve
+  // 4. O(GW_HIST_SIZE) Suffix Sum for exact Post-Subs & Pre-Subs GW Rank curves
   const suffixAbove = new Float64Array(GW_HIST_SIZE);
+  const preSuffixAbove = new Float64Array(GW_HIST_SIZE);
   let running = 0;
+  let preRunning = 0;
   for (let k = GW_HIST_SIZE - 1; k >= 0; k -= 1) {
     suffixAbove[k] = running;
+    preSuffixAbove[k] = preRunning;
     running += gwNetHist[k]!;
+    preRunning += preGwNetHist[k]!;
   }
   const gwRankCurve: Array<[number, number]> = [];
+  const preSubsGwRankCurve: Array<[number, number]> = [];
   const scaleToTotal =
     overallW > 0 ? header.totalManagers / overallW : 1;
   for (let sc = -10; sc <= 170; sc += 1) {
     const idx = sc + GW_HIST_OFFSET;
     const above = Math.round((suffixAbove[idx] ?? 0) * scaleToTotal);
+    const preAbove = Math.round((preSuffixAbove[idx] ?? 0) * scaleToTotal);
     gwRankCurve.push([
       sc,
       Math.max(1, Math.min(header.totalManagers, 1 + above)),
+    ]);
+    preSubsGwRankCurve.push([
+      sc,
+      Math.max(1, Math.min(header.totalManagers, 1 + preAbove)),
     ]);
   }
 
@@ -678,8 +698,14 @@ export function evaluateSoaCohortToTick(params: {
     overallAverageGross,
     overallAverageNet:
       overallW > 0 ? Math.round((overallNetSum / overallW) * 10) / 10 : 0,
+    preSubsOverallAvgGross:
+      overallW > 0 ? Math.round((overallPreGrossSum / overallW) * 10) / 10 : 0,
+    postSubsOverallAvgGross:
+      overallW > 0 ? Math.round((overallPostGrossSum / overallW) * 10) / 10 : 0,
     top10kAverageNet:
       top10kW > 0 ? Math.round((top10kNetSum / top10kW) * 10) / 10 : 0,
+    preSubsTop10kAverageNet:
+      top10kW > 0 ? Math.round((top10kPreNetSum / top10kW) * 10) / 10 : 0,
     eliteAverageNet:
       eliteW > 0 ? Math.round((eliteNetSum / eliteW) * 10) / 10 : 0,
     top10kCapAvg:
@@ -701,6 +727,7 @@ export function evaluateSoaCohortToTick(params: {
     ...(scoreCdf ? { scoreCdf } : {}),
     stratumShifts,
     gwRankCurve,
+    preSubsGwRankCurve,
     teams,
     players: playerTuples,
     fixtures: bundle.fixtures,

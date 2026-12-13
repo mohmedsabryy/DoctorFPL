@@ -851,6 +851,23 @@ export function LiveHub({
       : data.rank.preSubsSafetyScore
     : 0;
   const shownSafetyDelta = shownGwPts - shownSafety;
+  const shownAvg = data
+    ? Math.round(
+        data.rank.displayOverallAverage ??
+          data.rank.overallAverageGross ??
+          data.rank.overallAverageNet
+      )
+    : 0;
+  const shownTop10kAvg = data
+    ? subsMode === "post"
+      ? data.rank.top10kAverageNet
+      : (data.rank.preSubsTop10kAverageNet ?? data.rank.top10kAverageNet)
+    : 0;
+  const shownGwRank = data
+    ? subsMode === "post"
+      ? data.rank.gwRank
+      : (data.rank.preSubsGwRank ?? data.rank.gwRank)
+    : null;
   const shownDeltaPctStr = useMemo(() => {
     if (
       !data?.rank.preGwRank ||
@@ -1515,7 +1532,7 @@ export function LiveHub({
                         dir="ltr"
                         className="mt-1 inline-block text-sm font-black text-sky-bright sm:text-base"
                       >
-                        {Math.round(data.rank.overallAverageNet)}
+                        {shownAvg}
                       </span>
                     </div>
                     <div className="flex flex-col items-center border-s border-white/10 px-1">
@@ -1526,7 +1543,7 @@ export function LiveHub({
                         dir="ltr"
                         className="mt-1 inline-block text-sm font-black text-white sm:text-base"
                       >
-                        {data.rank.top10kAverageNet}
+                        {shownTop10kAvg}
                       </span>
                     </div>
                     <div className="flex flex-col items-center border-s border-white/10 px-1">
@@ -1537,8 +1554,8 @@ export function LiveHub({
                         dir="ltr"
                         className="mt-1 inline-block text-sm font-black text-white sm:text-base"
                       >
-                        {data.rank.gwRank
-                          ? numberFormat.format(data.rank.gwRank)
+                        {shownGwRank
+                          ? numberFormat.format(shownGwRank)
                           : "–"}
                       </span>
                     </div>

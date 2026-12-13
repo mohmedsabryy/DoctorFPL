@@ -345,7 +345,11 @@ async function renderLiveRankCanvas(
 
   const safetyDelta = data.rank.safetyDelta;
   const absSafetyDelta = Math.abs(safetyDelta);
-  const gwAvg = Math.round(data.rank.overallAverageNet);
+  const gwAvg = Math.round(
+    data.rank.displayOverallAverage ??
+      data.rank.overallAverageGross ??
+      data.rank.overallAverageNet
+  );
   const avgDelta = data.squad.netGwPoints - gwAvg;
   const absAvgDelta = Math.abs(avgDelta);
 
