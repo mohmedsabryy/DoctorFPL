@@ -31,14 +31,19 @@ type CardPalette = {
   pitchStrong: string;
   skyBright: string;
   gold: string;
+  goldStrong: string;
   danger: string;
   alertRed: string;
   white: string;
   canvas: string;
   slate100: string;
   slate200: string;
+  slate300: string;
   slate500: string;
   slate700: string;
+  turfA: string;
+  turfB: string;
+  dugout: string;
   verdictUpBg: string;
   verdictUpBorder: string;
   verdictUpText: string;
@@ -95,14 +100,19 @@ function loadCardPalette(): CardPalette {
     pitchStrong: pick("--color-pitch-strong"),
     skyBright: pick("--color-sky-bright"),
     gold: pick("--color-gold"),
+    goldStrong: pick("--color-gold-strong"),
     danger: pick("--color-danger"),
     alertRed: pick("--color-alert-red"),
     white: pick("--color-white"),
     canvas: pick("--color-canvas"),
     slate100: pick("--color-slate-100"),
     slate200: pick("--color-slate-200"),
+    slate300: pick("--color-slate-300"),
     slate500: pick("--color-slate-500"),
     slate700: pick("--color-slate-700"),
+    turfA: pick("--color-turf-stripe-a"),
+    turfB: pick("--color-turf-stripe-b"),
+    dugout: pick("--color-dugout"),
     verdictUpBg: pick("--color-fpl-verdict-up-bg"),
     verdictUpBorder: pick("--color-fpl-verdict-up-border"),
     verdictUpText: pick("--color-fpl-verdict-up-text"),
@@ -172,7 +182,7 @@ async function fetchImageDataUri(url: string | null): Promise<string | null> {
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { "user-agent": "DoctorFPL-LiveAlertCard/2.0" },
+        headers: { "user-agent": "DoctorFPL-LiveAlertCard/3.0" },
       });
       if (!res.ok) return null;
       const mime = res.headers.get("content-type") || "image/png";
@@ -202,10 +212,6 @@ async function fetchImageDataUri(url: string | null): Promise<string | null> {
   return task;
 }
 
-/**
- * Fetches the crisp 500x500 Premier League studio cutout first and falls back
- * gracefully to 110x140 if unavailable for a newly-registered player.
- */
 async function fetchHeroPortrait(code: number): Promise<PortraitAsset | null> {
   const highRes = await fetchImageDataUri(getPlayerImage(code, 500));
   if (highRes) return { uri: highRes, isSquare: true };
@@ -294,7 +300,7 @@ function resolveBannerActionText(
 function EventVectorIcon({
   kind,
   color,
-  size = 28,
+  size = 30,
 }: {
   kind: LiveAlertEventKind | "pulse";
   color: string;
@@ -395,7 +401,7 @@ function EventVectorIcon({
 function VerdictArrowSvg({
   tone,
   palette,
-  size = 72,
+  size = 70,
 }: {
   tone: "up" | "down" | "neutral";
   palette: CardPalette;
@@ -439,7 +445,7 @@ function VerdictArrowSvg({
   );
 }
 
-function DoctorFplLionMark({
+function DoctorFplLionMarkLight({
   size,
   palette,
 }: {
@@ -448,8 +454,8 @@ function DoctorFplLionMark({
 }) {
   return (
     <svg width={size} height={size} viewBox="16 4 224 248" fill="none">
-      <path d={LION_CROWN_D} fill={palette.pitchStrong} fillRule="evenodd" />
-      <path d={LION_HEX_BODY_D} fill={palette.navyDeep} />
+      <path d={LION_CROWN_D} fill={palette.pitch} fillRule="evenodd" />
+      <path d={LION_HEX_BODY_D} fill={palette.white} />
     </svg>
   );
 }
@@ -495,15 +501,19 @@ function SuspenseLockIcon({ color }: { color: string }) {
 }
 
 /**
- * Renders DoctorFPL's Split Broadcast Poster PNG Card (`1080x840`):
- * - Row 1: Big Bold Event Broadcast Headline + Live GW Pill
+ * Renders DoctorFPL's Signature Stadium Pitch Turf Broadcast Poster (`1080x850`):
+ * - Luminous mowed 2D Stadium Turf stripes + pitch lines + floodlight glow
+ *   (matching DoctorFPL's Spotlight Player Card identity 1:1)
+ * - Row 1: Large Bold Headline inside the exact same Frosted-Glass Frame as the
+ *   player card + Live GW glass pill
  * - Row 2 (Split):
- *   - Inline-Start (`364px`): Clean High-Res `500x500` Hero Player Card
- *     (Portrait + Club Crest + Captain Armband + Name + Event & Points only)
- *   - Inline-End (`634px`): Official Green/Red Arrow Verdict Card + Clutter-Free
- *     Royal Navy Scoreboard (`GW Points` | `Live Rank Impact` + Safety/Avg/Top 10K)
- * - Row 3: Full-Width Suspense Bar (`Track your live rank & squad on doctorfpl.com`)
- * - Row 4: Branded Footer (`DOCTOR FPL` Lion Mark + `doctorfpl.com/live`)
+ *   - Inline-Start (`364px`): Frosted-Glass Hero Player Card with 3D Head
+ *     Pop-Out (`500x500` cutout + Club Crest + Captain Armband + Dark Navy
+ *     Nameplate + Pure White Event/Points floor)
+ *   - Inline-End (`634px`): Official Green/Red Arrow Verdict Card + Royal Navy
+ *     Scoreboard (`GW Points` | `Live Rank Impact` + Safety / Cyan Avg / Top 10K)
+ * - Row 3: Dark Navy Suspense Bar (`Track your live rank & squad on doctorfpl.com`)
+ * - Row 4: Branded `DOCTOR FPL` Stadium Pill + `doctorfpl.com/live`
  */
 export async function renderLiveAlertCardResponse(
   data: LiveAlertCardData
@@ -516,9 +526,11 @@ export async function renderLiveAlertCardResponse(
   const isAr = data.locale === "ar";
 
   const width = 1080;
-  const height = 840;
+  const height = 850;
+  const stripeCount = 10;
+  const stripeH = Math.ceil(height / stripeCount);
 
-  // Resolve the featured hero player (triggering event player OR `/live` GW star)
+  // Resolve featured hero player (triggering event player OR `/live` GW star)
   const heroEvent = data.mode === "event" ? data.heroEvent : null;
   const pulseStar = !heroEvent ? (data.pulseStar ?? null) : null;
   const hasHeroPlayer = Boolean(heroEvent || pulseStar);
@@ -537,7 +549,6 @@ export async function renderLiveAlertCardResponse(
       : Promise.resolve(null),
   ]);
 
-  // Accent palette based on event tone (vivid bright red — never pink — on negative events)
   const heroIsPositive = heroEvent ? isPositiveAlertEvent(heroEvent.kind) : true;
   const heroIsVar =
     heroEvent?.kind === "var_goal_cancelled" ||
@@ -551,8 +562,17 @@ export async function renderLiveAlertCardResponse(
     : data.verdictTone === "down"
       ? palette.alertRed
       : palette.pitch;
+  const heroAccentLight = heroEvent
+    ? heroIsVar
+      ? palette.goldStrong
+      : heroIsPositive
+        ? palette.pitchStrong
+        : palette.alertRed
+    : data.verdictTone === "down"
+      ? palette.alertRed
+      : palette.pitchStrong;
 
-  // Row 1: Big Top Broadcast Headline (event + player on event alerts; clean title only on /live pulse)
+  // Row 1: Big Bold Event Headline
   const bannerIconKind: LiveAlertEventKind | "pulse" =
     heroEvent?.kind ?? "pulse";
   const bannerActionText = satoriText(
@@ -574,7 +594,7 @@ export async function renderLiveAlertCardResponse(
     data.isLive ? liveCopy.liveBadge : liveCopy.finalizedBadge
   );
 
-  // Hero Player Card bottom pill (Event + Points, zero extra prose!)
+  // Hero Player Card texts
   const captainArmbandText =
     heroMultiplier >= 3
       ? "3xC" // i18n-exempt: universal FPL Triple Captain armband symbol
@@ -591,7 +611,9 @@ export async function renderLiveAlertCardResponse(
   const heroPillPtsUnit = satoriText(
     data.locale,
     pointUnitForCount(
-      heroEvent ? heroEvent.effectivePointsDelta : (pulseStar?.gwPoints ?? data.gwPoints),
+      heroEvent
+        ? heroEvent.effectivePointsDelta
+        : (pulseStar?.gwPoints ?? data.gwPoints),
       liveCopy
     )
   );
@@ -609,7 +631,7 @@ export async function renderLiveAlertCardResponse(
         )
       : null;
 
-  // Verdict card (1:1 visual parity with `/live`)
+  // Verdict card (1:1 parity with `/live`)
   const { verdictTone, safetyScore, safetyDelta, gwPoints } = data;
   const verdictBg =
     verdictTone === "up"
@@ -697,7 +719,7 @@ export async function renderLiveAlertCardResponse(
           ? 60
           : 35;
 
-  // Scoreboard labels (clean, zero fluff!)
+  // Scoreboard strings
   const gwPointsLabel = satoriText(data.locale, tgCopy.liveAlertCardGwPoints);
   const playedPartText = satoriText(
     data.locale,
@@ -748,13 +770,21 @@ export async function renderLiveAlertCardResponse(
     tgCopy.liveAlertCardRevealHint
   );
 
-  // Geometry math for exact progress bar width inside right/left panel
   const rightPanelWidth = hasHeroPlayer ? 634 : 1016;
   const progressTrackWidth = rightPanelWidth - 56;
   const markerOffset = Math.round((progressTrackWidth * safetyMarkerPct) / 100);
 
   const playerNameFontSize =
     heroPlayerName.length > 14 ? 26 : heroPlayerName.length > 10 ? 30 : 35;
+
+  // High-contrast headline colors on the luminous frosted-glass top banner
+  const bannerActionColor = heroEvent
+    ? heroIsVar
+      ? palette.gold
+      : heroIsPositive
+        ? palette.pitch
+        : palette.alertRed
+    : palette.white;
 
   return new ImageResponse(
     (
@@ -765,65 +795,150 @@ export async function renderLiveAlertCardResponse(
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          backgroundColor: palette.canvas,
-          paddingTop: 26,
-          paddingBottom: 22,
+          backgroundColor: palette.turfB,
+          paddingTop: 24,
+          paddingBottom: 20,
           paddingLeft: 32,
           paddingRight: 32,
           fontFamily: CARD_FONT_FAMILY,
+          position: "relative",
+          overflow: "hidden",
         }}
       >
-        {/* ROW 1: BIG BOLD BROADCAST EVENT HEADLINE BANNER */}
+        {/* 1. Lush 2D DoctorFPL Stadium Turf Stripes (1:1 match with Spotlight Card!) */}
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width,
+            height,
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          {Array.from({ length: stripeCount }).map((_, idx) => (
+            <div
+              key={idx}
+              style={{
+                width,
+                height: stripeH,
+                backgroundColor: idx % 2 === 0 ? palette.turfA : palette.turfB,
+                display: "flex",
+              }}
+            />
+          ))}
+        </div>
+
+        {/* 2. Subtle White Stadium Pitch Markings */}
+        <svg
+          width={width}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
+          style={{ position: "absolute", top: 0, left: 0 }}
+        >
+          <line
+            x1="0"
+            y1="440"
+            x2={width}
+            y2="440"
+            stroke={withAlpha(palette.white, 0.15)}
+            strokeWidth="3"
+          />
+          <circle
+            cx={width / 2}
+            cy="440"
+            r="195"
+            fill="none"
+            stroke={withAlpha(palette.white, 0.15)}
+            strokeWidth="3"
+          />
+          <rect
+            x="240"
+            y="-4"
+            width="600"
+            height="112"
+            fill="none"
+            stroke={withAlpha(palette.white, 0.14)}
+            strokeWidth="3"
+          />
+        </svg>
+
+        {/* 3. Luminous Stadium Floodlight Glow (Mint + Cyan) + Gentle Edge Depth */}
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width,
+            height,
+            backgroundImage: `radial-gradient(circle at 52% 44%, ${withAlpha(palette.pitch, 0.24)} 0%, ${withAlpha(palette.skyBright, 0.14)} 42%, transparent 72%)`,
+            display: "flex",
+          }}
+        />
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width,
+            height,
+            backgroundImage: `radial-gradient(circle at 50% 48%, transparent 45%, ${withAlpha(palette.navyDeep, 0.24)} 100%)`,
+            display: "flex",
+          }}
+        />
+
+        {/* ROW 1: BIG BOLD HEADLINE IN MATCHING FROSTED GLASS FRAME */}
         <div
           style={{
             display: "flex",
             flexDirection: isAr ? "row-reverse" : "row",
             alignItems: "center",
             justifyContent: "space-between",
-            height: 84,
-            borderRadius: 24,
-            backgroundImage: `linear-gradient(135deg, ${palette.navyDeep} 0%, ${palette.navy} 65%, ${palette.navyLight} 100%)`,
+            height: 92,
+            borderRadius: 26,
+            backgroundImage: `linear-gradient(180deg, ${withAlpha(palette.white, 0.24)} 0%, ${withAlpha(palette.dugout, 0.22)} 100%)`,
             borderWidth: 2,
             borderStyle: "solid",
-            borderColor: withAlpha(heroAccent, 0.45),
+            borderColor: withAlpha(palette.white, 0.72),
             paddingLeft: 26,
             paddingRight: 26,
             position: "relative",
             overflow: "hidden",
           }}
         >
-          {/* Start vivid accent stripe */}
+          {/* Start crisp accent bar */}
           <div
             style={{
               position: "absolute",
               top: 0,
               bottom: 0,
               ...(isAr ? { right: 0 } : { left: 0 }),
-              width: 10,
+              width: 9,
               backgroundColor: heroAccent,
               display: "flex",
             }}
           />
 
-          {/* Bold Event Headline + Player Name */}
+          {/* Large Bold Broadcast Event Headline + Player Name */}
           <div
             style={{
               display: "flex",
               flexDirection: isAr ? "row-reverse" : "row",
               alignItems: "center",
-              gap: 14,
+              gap: 16,
               ...(isAr ? { paddingRight: 8 } : { paddingLeft: 8 }),
             }}
           >
             <div
               style={{
-                width: 48,
-                height: 48,
-                borderRadius: 14,
-                backgroundColor: withAlpha(heroAccent, 0.18),
+                width: 52,
+                height: 52,
+                borderRadius: 16,
+                backgroundColor: withAlpha(palette.navyDeep, 0.42),
                 borderWidth: 1,
                 borderStyle: "solid",
-                borderColor: withAlpha(heroAccent, 0.45),
+                borderColor: withAlpha(palette.white, 0.35),
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -832,7 +947,7 @@ export async function renderLiveAlertCardResponse(
               <EventVectorIcon
                 kind={bannerIconKind}
                 color={heroAccent}
-                size={28}
+                size={30}
               />
             </div>
 
@@ -846,10 +961,10 @@ export async function renderLiveAlertCardResponse(
             >
               <span
                 style={{
-                  fontSize: 38,
+                  fontSize: 44,
                   fontWeight: 700,
-                  color: heroEvent ? heroAccent : palette.white,
-                  lineHeight: 1.05,
+                  color: bannerActionColor,
+                  lineHeight: 1.04,
                 }}
               >
                 {bannerActionText}
@@ -857,10 +972,10 @@ export async function renderLiveAlertCardResponse(
               {bannerPlayerDisplay ? (
                 <span
                   style={{
-                    fontSize: 38,
+                    fontSize: 44,
                     fontWeight: 700,
                     color: palette.white,
-                    lineHeight: 1.05,
+                    lineHeight: 1.04,
                   }}
                 >
                   {bannerPlayerDisplay}
@@ -869,7 +984,7 @@ export async function renderLiveAlertCardResponse(
             </div>
           </div>
 
-          {/* Live GW Badge */}
+          {/* Matching Frosted Glass Live GW Badge */}
           <div
             style={{
               display: "flex",
@@ -878,13 +993,13 @@ export async function renderLiveAlertCardResponse(
               gap: 9,
               paddingLeft: 18,
               paddingRight: 18,
-              paddingTop: 8,
-              paddingBottom: 8,
+              paddingTop: 9,
+              paddingBottom: 9,
               borderRadius: 999,
-              backgroundColor: withAlpha(palette.white, 0.1),
+              backgroundColor: withAlpha(palette.navyDeep, 0.36),
               borderWidth: 1,
               borderStyle: "solid",
-              borderColor: withAlpha(palette.white, 0.2),
+              borderColor: withAlpha(palette.white, 0.35),
             }}
           >
             <div
@@ -910,7 +1025,7 @@ export async function renderLiveAlertCardResponse(
                 width: 4,
                 height: 4,
                 borderRadius: 999,
-                backgroundColor: withAlpha(palette.white, 0.45),
+                backgroundColor: withAlpha(palette.white, 0.5),
                 display: "flex",
               }}
             />
@@ -926,118 +1041,230 @@ export async function renderLiveAlertCardResponse(
           </div>
         </div>
 
-        {/* ROW 2: SPLIT BROADCAST ARENA — HERO PLAYER CARD (START) + ARROW & STATS (END) */}
+        {/* ROW 2: SPLIT BROADCAST ARENA ON STADIUM TURF */}
         <div
           style={{
             display: "flex",
             flexDirection: isAr ? "row-reverse" : "row",
             alignItems: "stretch",
             justifyContent: "space-between",
-            height: 546,
+            height: 552,
             gap: 18,
+            position: "relative",
           }}
         >
-          {/* START HALF: HERO PLAYER CARD (364px wide — Right in AR, Left in EN) */}
+          {/* START HALF: FROSTED-GLASS HERO PLAYER CARD WITH 3D HEAD POP-OUT */}
           {hasHeroPlayer ? (
             <div
               style={{
                 width: 364,
-                height: 546,
-                borderRadius: 30,
-                backgroundImage: `linear-gradient(165deg, ${palette.navyLight} 0%, ${palette.navy} 48%, ${palette.navyDeep} 100%)`,
-                borderWidth: 2,
-                borderStyle: "solid",
-                borderColor: withAlpha(heroAccent, 0.55),
+                height: 552,
+                position: "relative",
                 display: "flex",
                 flexDirection: "column",
-                justifyContent: "space-between",
-                position: "relative",
-                overflow: "hidden",
+                justifyContent: "flex-end",
               }}
             >
-              {/* Subtle broadcast studio spotlight behind player cutout */}
-              <div
-                style={{
-                  position: "absolute",
-                  top: 24,
-                  left: 22,
-                  width: 320,
-                  height: 320,
-                  borderRadius: 999,
-                  backgroundImage: `radial-gradient(circle, ${withAlpha(heroAccent, 0.28)} 0%, ${withAlpha(heroAccent, 0.08)} 48%, transparent 72%)`,
-                  display: "flex",
-                }}
-              />
-
-              {/* Top Overlay Badges: Club Crest & Captaincy Armband */}
-              <div
-                style={{
-                  position: "absolute",
-                  top: 18,
-                  left: 18,
-                  right: 18,
-                  display: "flex",
-                  flexDirection: isAr ? "row-reverse" : "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                }}
-              >
-                {badgeUri ? (
-                  <div
-                    style={{
-                      width: 52,
-                      height: 52,
-                      borderRadius: 999,
-                      backgroundColor: palette.white,
-                      borderWidth: 2,
-                      borderStyle: "solid",
-                      borderColor: withAlpha(palette.navyDeep, 0.2),
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={badgeUri} alt="" width={36} height={36} />
-                  </div>
-                ) : (
-                  <div style={{ width: 52, height: 52, display: "flex" }} />
-                )}
-
-                {heroMultiplier >= 2 ? (
-                  <div
-                    style={{
-                      minWidth: 50,
-                      height: 50,
-                      paddingLeft: 12,
-                      paddingRight: 12,
-                      borderRadius: 999,
-                      backgroundColor: palette.gold,
-                      borderWidth: 3,
-                      borderStyle: "solid",
-                      borderColor: palette.navyDeep,
-                      color: palette.navyDeep,
-                      fontSize: heroMultiplier >= 3 ? 20 : 25,
-                      fontWeight: 700,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {captainArmbandText}
-                  </div>
-                ) : null}
-              </div>
-
-              {/* High-Res Player Cutout Stage */}
+              {/* Frosted Glass Frame (starts 20px down so player head breaks above top white rim!) */}
               <div
                 style={{
                   width: 364,
-                  height: 388,
+                  height: 532,
+                  borderRadius: 28,
+                  backgroundImage: `linear-gradient(180deg, ${withAlpha(palette.white, 0.24)} 0%, ${withAlpha(palette.dugout, 0.22)} 68%, ${withAlpha(palette.dugout, 0.32)} 100%)`,
+                  borderWidth: 3,
+                  borderStyle: "solid",
+                  borderColor: withAlpha(palette.white, 0.8),
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "flex-end",
+                  position: "relative",
+                  overflow: "hidden",
+                }}
+              >
+                {/* Top Overlay Badges: Club Crest & Captaincy Armband */}
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 16,
+                    left: 16,
+                    right: 16,
+                    display: "flex",
+                    flexDirection: isAr ? "row-reverse" : "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  {badgeUri ? (
+                    <div
+                      style={{
+                        width: 52,
+                        height: 52,
+                        borderRadius: 999,
+                        backgroundColor: palette.white,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={badgeUri} alt="" width={36} height={36} />
+                    </div>
+                  ) : (
+                    <div style={{ width: 52, height: 52, display: "flex" }} />
+                  )}
+
+                  {heroMultiplier >= 2 ? (
+                    <div
+                      style={{
+                        minWidth: 50,
+                        height: 50,
+                        paddingLeft: 12,
+                        paddingRight: 12,
+                        borderRadius: 999,
+                        backgroundColor: palette.gold,
+                        borderWidth: 3,
+                        borderStyle: "solid",
+                        borderColor: palette.white,
+                        color: palette.navyDeep,
+                        fontSize: heroMultiplier >= 3 ? 20 : 25,
+                        fontWeight: 700,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {captainArmbandText}
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Dark Navy Nameplate + Pure White Event Floor (Exact Spotlight Card DNA!) */}
+                <div
+                  style={{
+                    width: 358,
+                    height: 158,
+                    display: "flex",
+                    flexDirection: "column",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 358,
+                      height: 68,
+                      backgroundColor: palette.navyDeep,
+                      borderTopWidth: 4,
+                      borderTopStyle: "solid",
+                      borderTopColor: heroAccent,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      paddingLeft: 16,
+                      paddingRight: 16,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: playerNameFontSize,
+                        fontWeight: 700,
+                        color: palette.white,
+                        lineHeight: 1.05,
+                      }}
+                    >
+                      {heroPlayerName}
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      width: 358,
+                      height: 90,
+                      backgroundColor: palette.white,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 4,
+                      paddingLeft: 16,
+                      paddingRight: 16,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: isAr ? "row-reverse" : "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 10,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 25,
+                          fontWeight: 700,
+                          color: heroAccentLight,
+                          lineHeight: 1.1,
+                        }}
+                      >
+                        {heroPillAction}
+                      </span>
+                      <div
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: 999,
+                          backgroundColor: palette.slate300,
+                          display: "flex",
+                        }}
+                      />
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: isAr ? "row-reverse" : "row",
+                          alignItems: "center",
+                          gap: 6,
+                          fontSize: 25,
+                          fontWeight: 700,
+                          color: palette.navyDeep,
+                          lineHeight: 1.1,
+                        }}
+                      >
+                        <span>{heroPillPtsVal}</span>
+                        <span>{heroPillPtsUnit}</span>
+                      </div>
+                    </div>
+
+                    {heroExtraNum && heroExtraUnit ? (
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: isAr ? "row-reverse" : "row",
+                          alignItems: "center",
+                          gap: 6,
+                          fontSize: 16,
+                          fontWeight: 700,
+                          color: palette.slate500,
+                        }}
+                      >
+                        <span>{heroExtraNum}</span>
+                        <span>{heroExtraUnit}</span>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+
+              {/* 3D Head Pop-Out Cutout Stage */}
+              <div
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 6,
+                  width: 352,
+                  height: 392,
                   display: "flex",
                   alignItems: "flex-end",
                   justifyContent: "center",
-                  paddingTop: 26,
                   overflow: "hidden",
                 }}
               >
@@ -1046,8 +1273,8 @@ export async function renderLiveAlertCardResponse(
                   <img
                     src={portrait.uri}
                     alt=""
-                    width={portrait.isSquare ? 350 : 274}
-                    height={portrait.isSquare ? 350 : 348}
+                    width={portrait.isSquare ? 368 : 278}
+                    height={portrait.isSquare ? 368 : 352}
                     style={{
                       objectFit: "contain",
                       objectPosition: "bottom center",
@@ -1060,7 +1287,7 @@ export async function renderLiveAlertCardResponse(
                       height: 170,
                       marginBottom: 70,
                       borderRadius: 999,
-                      backgroundColor: withAlpha(palette.white, 0.1),
+                      backgroundColor: withAlpha(palette.white, 0.22),
                       color: palette.white,
                       fontSize: 64,
                       fontWeight: 700,
@@ -1073,130 +1300,15 @@ export async function renderLiveAlertCardResponse(
                   </div>
                 )}
               </div>
-
-              {/* Crisp White Nameplate Bar + Clean Dark Navy Event Floor (No Inner Pill Box!) */}
-              <div
-                style={{
-                  width: 364,
-                  height: 158,
-                  display: "flex",
-                  flexDirection: "column",
-                }}
-              >
-                {/* Full-Width White Nameplate Rectangle */}
-                <div
-                  style={{
-                    width: 364,
-                    height: 68,
-                    backgroundColor: palette.white,
-                    borderBottomWidth: 3,
-                    borderBottomStyle: "solid",
-                    borderBottomColor: heroAccent,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    paddingLeft: 18,
-                    paddingRight: 18,
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: playerNameFontSize,
-                      fontWeight: 700,
-                      color: palette.navyDeep,
-                      lineHeight: 1.05,
-                    }}
-                  >
-                    {heroPlayerName}
-                  </span>
-                </div>
-
-                {/* Clean Dark Navy Event & Points Strip (Zero Inner Box!) */}
-                <div
-                  style={{
-                    width: 364,
-                    height: 90,
-                    backgroundColor: palette.navyDeep,
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 4,
-                    paddingLeft: 16,
-                    paddingRight: 16,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: isAr ? "row-reverse" : "row",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 10,
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: 25,
-                        fontWeight: 700,
-                        color: heroAccent,
-                        lineHeight: 1.1,
-                      }}
-                    >
-                      {heroPillAction}
-                    </span>
-                    <div
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: 999,
-                        backgroundColor: withAlpha(palette.white, 0.35),
-                        display: "flex",
-                      }}
-                    />
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: isAr ? "row-reverse" : "row",
-                        alignItems: "center",
-                        gap: 6,
-                        fontSize: 25,
-                        fontWeight: 700,
-                        color: palette.white,
-                        lineHeight: 1.1,
-                      }}
-                    >
-                      <span>{heroPillPtsVal}</span>
-                      <span>{heroPillPtsUnit}</span>
-                    </div>
-                  </div>
-
-                  {heroExtraNum && heroExtraUnit ? (
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: isAr ? "row-reverse" : "row",
-                        alignItems: "center",
-                        gap: 6,
-                        fontSize: 16,
-                        fontWeight: 700,
-                        color: withAlpha(palette.white, 0.65),
-                      }}
-                    >
-                      <span>{heroExtraNum}</span>
-                      <span>{heroExtraUnit}</span>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
             </div>
           ) : null}
 
-          {/* END HALF: VERDICT STRIP + CLEAN SCOREBOARD (634px wide — Left in AR, Right in EN) */}
+          {/* END HALF: VERDICT STRIP + ROYAL NAVY SCOREBOARD FLOATING ON TURF */}
           <div
             style={{
               width: rightPanelWidth,
-              height: 546,
+              height: 552,
+              paddingTop: 20,
               display: "flex",
               flexDirection: "column",
               justifyContent: "space-between",
@@ -1207,7 +1319,7 @@ export async function renderLiveAlertCardResponse(
             <div
               style={{
                 width: rightPanelWidth,
-                height: 194,
+                height: 186,
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "space-between",
@@ -1216,8 +1328,8 @@ export async function renderLiveAlertCardResponse(
                 borderWidth: 2,
                 borderStyle: "solid",
                 borderColor: verdictBorder,
-                paddingTop: 24,
-                paddingBottom: 22,
+                paddingTop: 22,
+                paddingBottom: 20,
                 paddingLeft: 28,
                 paddingRight: 28,
               }}
@@ -1242,7 +1354,7 @@ export async function renderLiveAlertCardResponse(
                   <VerdictArrowSvg
                     tone={verdictTone}
                     palette={palette}
-                    size={72}
+                    size={70}
                   />
                   <div
                     style={{
@@ -1281,7 +1393,7 @@ export async function renderLiveAlertCardResponse(
                     display: "flex",
                     flexDirection: "column",
                     alignItems: "center",
-                    gap: 5,
+                    gap: 4,
                   }}
                 >
                   <div
@@ -1289,11 +1401,11 @@ export async function renderLiveAlertCardResponse(
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      minWidth: 92,
+                      minWidth: 90,
                       paddingLeft: 20,
                       paddingRight: 20,
-                      paddingTop: 9,
-                      paddingBottom: 9,
+                      paddingTop: 8,
+                      paddingBottom: 8,
                       borderRadius: 20,
                       backgroundColor: palette.white,
                       borderWidth: 2,
@@ -1324,7 +1436,6 @@ export async function renderLiveAlertCardResponse(
                 </div>
               </div>
 
-              {/* Calibrated Safety Progress Track */}
               {safetyScore > 0 ? (
                 <div
                   style={{
@@ -1377,36 +1488,34 @@ export async function renderLiveAlertCardResponse(
               ) : null}
             </div>
 
-            {/* Bottom Card: Clean Dark Royal Navy Scoreboard (Zero Extra Fluff!) */}
+            {/* Bottom Card: Luxury Dark Royal Navy Scoreboard */}
             <div
               style={{
                 width: rightPanelWidth,
-                height: 336,
+                height: 330,
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "space-between",
-                borderRadius: 30,
+                borderRadius: 28,
                 backgroundImage: `linear-gradient(155deg, ${palette.navyDeep} 0%, ${palette.navy} 58%, ${palette.navyLight} 100%)`,
                 borderWidth: 2,
                 borderStyle: "solid",
-                borderColor: withAlpha(palette.white, 0.12),
-                paddingTop: 28,
-                paddingBottom: 24,
+                borderColor: withAlpha(palette.white, 0.28),
+                paddingTop: 26,
+                paddingBottom: 22,
                 paddingLeft: 26,
                 paddingRight: 26,
               }}
             >
-              {/* Main Split Row: GW Points | Live Rank Impact */}
               <div
                 style={{
                   display: "flex",
                   flexDirection: isAr ? "row-reverse" : "row",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  height: 184,
+                  height: 180,
                 }}
               >
-                {/* GW Points */}
                 <div
                   style={{
                     display: "flex",
@@ -1428,7 +1537,7 @@ export async function renderLiveAlertCardResponse(
                   </span>
                   <span
                     style={{
-                      fontSize: 94,
+                      fontSize: 92,
                       fontWeight: 700,
                       color: palette.pitch,
                       lineHeight: 0.96,
@@ -1463,17 +1572,15 @@ export async function renderLiveAlertCardResponse(
                   </div>
                 </div>
 
-                {/* Vertical Divider */}
                 <div
                   style={{
                     width: 2,
-                    height: 152,
+                    height: 148,
                     backgroundColor: withAlpha(palette.white, 0.14),
                     display: "flex",
                   }}
                 />
 
-                {/* Live Rank Impact */}
                 <div
                   style={{
                     display: "flex",
@@ -1552,7 +1659,6 @@ export async function renderLiveAlertCardResponse(
                 </div>
               </div>
 
-              {/* Bottom 3-Column Ticker: Safety · Cyan Average · Top 10K */}
               <div
                 style={{
                   display: "flex",
@@ -1562,7 +1668,7 @@ export async function renderLiveAlertCardResponse(
                   borderTopWidth: 2,
                   borderTopStyle: "solid",
                   borderTopColor: withAlpha(palette.white, 0.12),
-                  paddingTop: 18,
+                  paddingTop: 16,
                 }}
               >
                 <div
@@ -1597,7 +1703,7 @@ export async function renderLiveAlertCardResponse(
                 <div
                   style={{
                     width: 2,
-                    height: 48,
+                    height: 46,
                     backgroundColor: withAlpha(palette.white, 0.12),
                     display: "flex",
                   }}
@@ -1637,7 +1743,7 @@ export async function renderLiveAlertCardResponse(
                 <div
                   style={{
                     width: 2,
-                    height: 48,
+                    height: 46,
                     backgroundColor: withAlpha(palette.white, 0.12),
                     display: "flex",
                   }}
@@ -1678,7 +1784,7 @@ export async function renderLiveAlertCardResponse(
           </div>
         </div>
 
-        {/* ROW 3: FULL-WIDTH SUSPENSE TEASER BAR */}
+        {/* ROW 3: DARK NAVY SUSPENSE TEASER BAR */}
         <div
           style={{
             display: "flex",
@@ -1686,12 +1792,13 @@ export async function renderLiveAlertCardResponse(
             alignItems: "center",
             justifyContent: "center",
             gap: 12,
-            height: 56,
+            height: 54,
             borderRadius: 18,
             backgroundColor: palette.navyDeep,
             borderWidth: 2,
             borderStyle: "solid",
-            borderColor: withAlpha(palette.skyBright, 0.4),
+            borderColor: withAlpha(palette.white, 0.25),
+            position: "relative",
           }}
         >
           <SuspenseLockIcon color={palette.skyBright} />
@@ -1706,16 +1813,17 @@ export async function renderLiveAlertCardResponse(
           </span>
         </div>
 
-        {/* ROW 4: BRANDED FOOTER ATTRIBUTION BAR */}
+        {/* ROW 4: SIGNATURE STADIUM BRAND FOOTER */}
         <div
           style={{
             display: "flex",
             flexDirection: isAr ? "row-reverse" : "row",
             alignItems: "center",
             justifyContent: "space-between",
-            height: 42,
-            paddingLeft: 8,
-            paddingRight: 8,
+            height: 44,
+            paddingLeft: 6,
+            paddingRight: 6,
+            position: "relative",
           }}
         >
           <div
@@ -1724,24 +1832,30 @@ export async function renderLiveAlertCardResponse(
               flexDirection: "row",
               alignItems: "center",
               gap: 10,
+              paddingLeft: 18,
+              paddingRight: 18,
+              paddingTop: 5,
+              paddingBottom: 5,
+              borderRadius: 999,
+              backgroundColor: withAlpha(palette.navyDeep, 0.34),
             }}
           >
-            <DoctorFplLionMark size={38} palette={palette} />
+            <DoctorFplLionMarkLight size={32} palette={palette} />
             <div
               style={{
                 display: "flex",
                 flexDirection: "row",
                 alignItems: "baseline",
                 gap: 6,
-                fontSize: 25,
+                fontSize: 23,
                 fontWeight: 700,
                 letterSpacing: 1,
               }}
             >
               {/* i18n-exempt: brand wordmark, identical in English and Arabic. */}
-              <span style={{ color: palette.navyDeep }}>DOCTOR</span>
+              <span style={{ color: palette.white }}>DOCTOR</span>
               {/* i18n-exempt: brand acronym, identical in English and Arabic. */}
-              <span style={{ color: palette.pitchStrong }}>FPL</span>
+              <span style={{ color: palette.pitch }}>FPL</span>
             </div>
           </div>
 
@@ -1755,6 +1869,9 @@ export async function renderLiveAlertCardResponse(
               paddingBottom: 6,
               borderRadius: 999,
               backgroundColor: palette.navyDeep,
+              borderWidth: 1,
+              borderStyle: "solid",
+              borderColor: withAlpha(palette.white, 0.22),
               color: palette.pitch,
               fontSize: 19,
               fontWeight: 700,
