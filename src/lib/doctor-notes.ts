@@ -26,6 +26,7 @@ export type DoctorNoteWindow = "post_gw" | "pre_deadline" | "urgent_injury";
 export type DoctorNoteTone = "danger" | "gold" | "pitch";
 
 export type DoctorNoteNextFixture = {
+  gwId?: number;
   oppShort: string;
   isHome: boolean;
   fdr: 1 | 2 | 3 | 4 | 5;
@@ -63,6 +64,8 @@ export type DoctorNotePlayerInput = {
   starts: number;
   teamFinishedFixtures: number;
   nextFixture: DoctorNoteNextFixture | null;
+  /** Up to 3 chronological upcoming fixtures for the Spotlight player card. */
+  nextFixtures?: DoctorNoteNextFixture[];
   /** Ordered newest finished GW first (`gwId` descending). */
   recentGws: PlayerRecentGwRow[];
 };
@@ -83,6 +86,7 @@ export type DoctorNoteHeroPlayer = {
   form: number;
   selectedByPercent: number;
   nextFixture: DoctorNoteNextFixture | null;
+  nextFixtures?: DoctorNoteNextFixture[];
 };
 
 export type DoctorNoteCandidate = {
@@ -121,6 +125,7 @@ export type DoctorNoteCardData = {
   kind: DoctorNoteKind;
   tone: DoctorNoteTone;
   gwId: number;
+  quoteEyebrow: string;
   tagLabel: string;
   heroHeadline: string;
   heroSubtitle: string;
@@ -152,6 +157,7 @@ function toHeroPlayer(p: DoctorNotePlayerInput): DoctorNoteHeroPlayer {
     form: p.form,
     selectedByPercent: p.selectedByPercent,
     nextFixture: p.nextFixture,
+    nextFixtures: p.nextFixtures ?? (p.nextFixture ? [p.nextFixture] : []),
   };
 }
 
@@ -633,6 +639,26 @@ function formatAvailabilityStatusText(
   return tg.noteStatusDoubtful;
 }
 
+function formatAvailabilityQuoteText(
+  locale: Locale,
+  status: string | undefined,
+  chance: number | null | undefined
+): string {
+  const tg = getDictionary(locale).social.tg;
+  if (status === "s") return tg.noteQuoteSuspended;
+  if (status === "i" || chance === 0) return tg.noteQuoteInjured;
+  if (typeof chance === "number" && chance > 0 && chance < 100) {
+    return format(tg.noteQuoteDoubtfulPct, { pct: chance });
+  }
+  return tg.noteQuoteDoubtful;
+}
+
+export function formatDoctorNoteFixtureLabel(
+  fx: DoctorNoteNextFixture
+): string {
+  return `${fx.oppShort} (${fx.isHome ? "H" : "A"})`;
+}
+
 function formatNextFixtureTile(
   locale: Locale,
   fx: DoctorNoteNextFixture | null
@@ -648,7 +674,7 @@ function formatNextFixtureTile(
   }
   return {
     label: tg.noteCardStatNext,
-    value: `${fx.oppShort} (${fx.isHome ? "H" : "A"})`,
+    value: formatDoctorNoteFixtureLabel(fx),
     fdr: fx.fdr,
   };
 }
@@ -866,7 +892,7 @@ export function formatDoctorNoteTelegram({
       buttonText = tg.noteYellowBtn;
       buttonPath = "/injuries";
       tagLabel = tg.noteCardTagYellow;
-      heroHeadline = format(tg.noteCardHeroYellow, { cards, threshold });
+      heroHeadline = tg.noteCardHeroYellow;
       heroSubtitle = format(tg.noteCardSubYellow, { cutoff });
       stats = [
         nextTile,
@@ -889,13 +915,20 @@ export function formatDoctorNoteTelegram({
         note.metrics.status,
         note.metrics.chanceOfPlaying
       );
+      const quoteStatusText = formatAvailabilityQuoteText(
+        locale,
+        note.metrics.status,
+        note.metrics.chanceOfPlaying
+      );
       line1 = format(tg.noteInjuryL1, { player: playerName });
       line2 = format(tg.noteInjuryL2, { statusText });
       line3 = tg.noteInjuryL3;
       buttonText = tg.noteInjuryBtn;
       buttonPath = "/injuries";
       tagLabel = tg.noteCardTagInjury;
-      heroHeadline = format(tg.noteCardHeroInjury, { statusText });
+      heroHeadline = format(tg.noteCardHeroInjury, {
+        statusText: quoteStatusText,
+      });
       heroSubtitle = tg.noteCardSubInjury;
       stats = [
         nextTile,
@@ -918,7 +951,7 @@ export function formatDoctorNoteTelegram({
       buttonText = tg.noteFiveFtBtn;
       buttonPath = "/planner";
       tagLabel = tg.noteCardTagFiveFt;
-      heroHeadline = tg.noteCardHeroFiveFt;
+      heroHeadline = format(tg.noteCardHeroFiveFt, { nextGw: note.nextGwId });
       heroSubtitle = format(tg.noteCardSubFiveFt, { nextGw: note.nextGwId });
       stats = [
         { label: tg.noteCardStatBanked, value: "5 FT", tone: "pitch" },
@@ -943,6 +976,7 @@ export function formatDoctorNoteTelegram({
     kind: note.kind,
     tone,
     gwId: note.kind === "five_ft_cap" ? note.nextGwId : note.gwId,
+    quoteEyebrow: tg.noteCardQuoteEyebrow,
     tagLabel,
     heroHeadline,
     heroSubtitle,

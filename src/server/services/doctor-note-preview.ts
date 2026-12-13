@@ -24,7 +24,12 @@ const FALLBACK_HERO: DoctorNoteHeroPlayer = {
   nowCost: 64,
   form: 2.3,
   selectedByPercent: 9.4,
-  nextFixture: { oppShort: "ARS", isHome: false, fdr: 4 },
+  nextFixture: { gwId: 15, oppShort: "ARS", isHome: false, fdr: 4 },
+  nextFixtures: [
+    { gwId: 15, oppShort: "ARS", isHome: false, fdr: 4 },
+    { gwId: 16, oppShort: "WHU", isHome: true, fdr: 2 },
+    { gwId: 17, oppShort: "IPS", isHome: false, fdr: 2 },
+  ],
 };
 
 async function findSamplePlayerForKind(
@@ -91,13 +96,16 @@ async function findSamplePlayerForKind(
 
     if (!row) return { hero: FALLBACK_HERO, gwId };
 
-    const nextFx = await prisma.fixture.findFirst({
+    const upcomingFixtures = await prisma.fixture.findMany({
       where: {
         finished: false,
+        gameweekId: { not: null },
         OR: [{ homeTeamId: row.team.id }, { awayTeamId: row.team.id }],
       },
       orderBy: [{ gameweekId: "asc" }, { kickoffTime: "asc" }],
+      take: 3,
       select: {
+        gameweekId: true,
         homeTeamId: true,
         teamHDifficulty: true,
         teamADifficulty: true,
@@ -106,15 +114,26 @@ async function findSamplePlayerForKind(
       },
     });
 
-    const isHome = nextFx ? nextFx.homeTeamId === row.team.id : true;
-    const rawFdr = nextFx
-      ? isHome
-        ? (nextFx.teamHDifficulty ?? 3)
-        : (nextFx.teamADifficulty ?? 3)
-      : 3;
-    const fdr = (
-      rawFdr <= 1 ? 1 : rawFdr === 2 ? 2 : rawFdr === 3 ? 3 : rawFdr === 4 ? 4 : 5
-    ) as 1 | 2 | 3 | 4 | 5;
+    const mappedFixtures = upcomingFixtures.map((fx, idx) => {
+      const isHome = fx.homeTeamId === row.team.id;
+      const rawFdr = isHome
+        ? (fx.teamHDifficulty ?? 3)
+        : (fx.teamADifficulty ?? 3);
+      const fdr = (
+        rawFdr <= 1 ? 1 : rawFdr === 2 ? 2 : rawFdr === 3 ? 3 : rawFdr === 4 ? 4 : 5
+      ) as 1 | 2 | 3 | 4 | 5;
+      return {
+        gwId: fx.gameweekId ?? gwId + idx,
+        oppShort: isHome ? fx.awayTeam.shortName : fx.homeTeam.shortName,
+        isHome,
+        fdr: kind === "hot_streak" && idx === 0 ? (2 as const) : fdr,
+      };
+    });
+
+    const nextFixtures =
+      mappedFixtures.length > 0
+        ? mappedFixtures
+        : [{ gwId, oppShort: "WHU", isHome: true, fdr: 2 as const }];
 
     const posShort =
       row.position.shortName === "GKP" ||
@@ -136,15 +155,8 @@ async function findSamplePlayerForKind(
         nowCost: row.nowCost,
         form: Number(row.form ?? 5) || 5,
         selectedByPercent: Number(row.selectedByPercent ?? 15) || 15,
-        nextFixture: nextFx
-          ? {
-              oppShort: isHome
-                ? nextFx.awayTeam.shortName
-                : nextFx.homeTeam.shortName,
-              isHome,
-              fdr: kind === "hot_streak" ? 2 : fdr,
-            }
-          : { oppShort: "WHU", isHome: true, fdr: 2 },
+        nextFixture: nextFixtures[0] ?? null,
+        nextFixtures,
       },
     };
   } catch {

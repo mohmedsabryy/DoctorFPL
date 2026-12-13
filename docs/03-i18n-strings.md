@@ -3332,34 +3332,40 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `social.tg.noteStatusSuspended` | Suspended · 0% | موقوف · 0% |
 | `social.tg.noteStatusDoubtfulPct` | Doubtful · {pct}% | مشكوك فيه · {pct}% |
 | `social.tg.noteStatusDoubtful` | Doubtful | مشكوك في مشاركته |
-| `social.tg.noteCardBrandTag` | DOCTOR NOTE | ملاحظة الدوك |
+| `social.tg.noteQuoteInjured` | Injured — 0% chance | مصاب حالياً 0% |
+| `social.tg.noteQuoteSuspended` | Suspended for next GW | موقوف عن الجولة القادمة |
+| `social.tg.noteQuoteDoubtfulPct` | Doubtful — {pct}% chance | مشكوك في مشاركته {pct}% |
+| `social.tg.noteQuoteDoubtful` | Doubtful to play | مشكوك في مشاركته |
+| `social.tg.noteCardQuoteEyebrow` | Special Alert from Doctor Fantasy | تنبيه خاص من دكتور فانتازي |
+| `social.tg.noteCardBrandTag` | Special Alert from Doctor Fantasy | تنبيه خاص من دكتور فانتازي |
 | `social.tg.noteCardGwTag` | GW {gw} | الجولة {gw} |
-| `social.tg.noteCardTagBlank` | BLANK STREAK | صيام هجومي |
-| `social.tg.noteCardTagUnlucky` | HIGH xGI · HOLD | أرقام قوية · لا تتسرع |
-| `social.tg.noteCardTagRotation` | ROTATION RISK | خطر الروتيشن |
-| `social.tg.noteCardTagCsDrought` | CS DROUGHT | نزيف الكلين شيت |
-| `social.tg.noteCardTagHotStreak` | HOT STREAK | فورمة نارية |
-| `social.tg.noteCardTagBenchRegret` | BENCH POINTS | نقاط الدكة |
-| `social.tg.noteCardTagYellow` | 1 CARD FROM BAN | إنذار واحد للإيقاف |
-| `social.tg.noteCardTagInjury` | INJURY ALERT | تحديث إصابة عاجل |
-| `social.tg.noteCardTagFiveFt` | 5 FT CAP WARNING | الحد الأقصى للتبديلات |
-| `social.tg.noteCardHeroBlank` | 0 Returns · Last {streak} GWs | 0 مساهمات · آخر {streak} جولات |
+| `social.tg.noteCardGwShort` | GW{gw} | GW{gw} |
+| `social.tg.noteCardTagBlank` | Special Alert from Doctor Fantasy | تنبيه خاص من دكتور فانتازي |
+| `social.tg.noteCardTagUnlucky` | Special Alert from Doctor Fantasy | تنبيه خاص من دكتور فانتازي |
+| `social.tg.noteCardTagRotation` | Special Alert from Doctor Fantasy | تنبيه خاص من دكتور فانتازي |
+| `social.tg.noteCardTagCsDrought` | Special Alert from Doctor Fantasy | تنبيه خاص من دكتور فانتازي |
+| `social.tg.noteCardTagHotStreak` | Special Alert from Doctor Fantasy | تنبيه خاص من دكتور فانتازي |
+| `social.tg.noteCardTagBenchRegret` | Special Alert from Doctor Fantasy | تنبيه خاص من دكتور فانتازي |
+| `social.tg.noteCardTagYellow` | Special Alert from Doctor Fantasy | تنبيه خاص من دكتور فانتازي |
+| `social.tg.noteCardTagInjury` | Special Alert from Doctor Fantasy | تنبيه خاص من دكتور فانتازي |
+| `social.tg.noteCardTagFiveFt` | Special Alert from Doctor Fantasy | تنبيه خاص من دكتور فانتازي |
+| `social.tg.noteCardHeroBlank` | 0 returns in the last {streak} GWs | 0 مساهمات آخر {streak} جولات |
 | `social.tg.noteCardSubBlank` | {mins} mins played without a goal or assist | لعب {mins} دقيقة بدون هدف أو أسيست |
-| `social.tg.noteCardHeroUnlucky` | {xgi} xGI · Last {streak} GWs | {xgi} xGI · آخر {streak} جولات |
+| `social.tg.noteCardHeroUnlucky` | {xgi} xGI in the last {streak} GWs | {xgi} xGI آخر {streak} جولات بدون تسجيل |
 | `social.tg.noteCardSubUnlucky` | Elite underlying threat despite recent blanks | صناعة فرص عالية رغم غياب التسجيل مؤخرًا |
-| `social.tg.noteCardHeroRotation` | Only {mins} Mins · Last 2 GWs | {mins} دقيقة فقط · آخر جولتين |
+| `social.tg.noteCardHeroRotation` | Only {mins} mins in the last 2 GWs | {mins} دقيقة فقط آخر جولتين |
 | `social.tg.noteCardSubRotation` | Lost his starting spot across back-to-back games | فقد مركزه الأساسي في التشكيل مؤخرًا |
-| `social.tg.noteCardHeroCsDrought` | 0 Clean Sheets · Last {streak} GWs | 0 كلين شيت · آخر {streak} جولات |
+| `social.tg.noteCardHeroCsDrought` | 0 clean sheets in the last {streak} GWs | 0 كلين شيت آخر {streak} جولات |
 | `social.tg.noteCardSubCsDrought` | {conceded} goals conceded across the run | استقبل فريقه {conceded} أهداف خلال السلسلة |
-| `social.tg.noteCardHeroHotStreak` | {returns} Returns · {streak} GWs Running | {returns} مساهمات · {streak} جولات تواليًا |
+| `social.tg.noteCardHeroHotStreak` | {returns} returns in the last {streak} GWs | {returns} مساهمات آخر {streak} جولات |
 | `social.tg.noteCardSubHotStreak` | In top form heading into a strong fixture | سلسلة مستمرة ومواجهة سهلة في الجولة القادمة |
-| `social.tg.noteCardHeroBenchRegret` | {benchPts} Pts Left on Bench | {benchPts} نقطة على الدكة |
+| `social.tg.noteCardHeroBenchRegret` | {benchPts} pts left on your bench | {benchPts} نقطة ضاعت على الدكة |
 | `social.tg.noteCardSubBenchRegret` | Top bench scorer: {player} ({starPts} pts) | نجم الدكة: {player} ({starPts} نقطة) |
-| `social.tg.noteCardHeroYellow` | {cards} / {threshold} Yellow Cards | {cards} / {threshold} بطاقات صفراء |
+| `social.tg.noteCardHeroYellow` | 1 yellow card away from a ban | بطاقة صفراء واحدة تفصله عن الإيقاف |
 | `social.tg.noteCardSubYellow` | 1 booking triggers a ban · Resets after Match {cutoff} | بطاقة واحدة إضافية تعني الإيقاف · التصفير بعد المباراة {cutoff} |
 | `social.tg.noteCardHeroInjury` | {statusText} | {statusText} |
 | `social.tg.noteCardSubInjury` | Just flagged from 100% fit — check replacements | تحوّل من جاهز 100% — راجع البدائل قبل الديدلاين |
-| `social.tg.noteCardHeroFiveFt` | 5 Free Transfers (Max Cap) | 5 تبديلات مجانية (الحد الأقصى) |
+| `social.tg.noteCardHeroFiveFt` | 5 free transfers ready before GW {nextGw} | لديك 5 تبديلات مجانية قبل الجولة {nextGw} |
 | `social.tg.noteCardSubFiveFt` | Use at least 1 transfer before GW {nextGw} deadline | استخدم تبديلًا واحدًا على الأقل قبل ديدلاين الجولة {nextGw} |
 | `social.tg.noteCardStatNext` | NEXT FIXTURE | المباراة القادمة |
 | `social.tg.noteCardStatXgi` | RECENT xGI | الـ xGI المتوقع |
@@ -3647,4 +3653,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3450 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3456 keys, generated from `src/i18n/dictionaries/en.ts`._

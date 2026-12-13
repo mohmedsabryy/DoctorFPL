@@ -149,11 +149,11 @@ async function loadLeagueNoteDataset(): Promise<{
     nextGw?.id ?? (lastFinishedGwId ? Math.min(38, lastFinishedGwId + 1) : 1);
   const nextDeadlineMs = nextGw ? nextGw.deadlineTime.getTime() : null;
 
-  // Per-club finished matches & earliest upcoming fixture
+  // Per-club finished matches & next 3 chronological upcoming fixtures
   const finishedByTeam = new Map<number, number>();
-  const nextFixtureByTeam = new Map<
+  const upcomingFixturesByTeam = new Map<
     number,
-    { gwId: number; kickoffMs: number; fx: DoctorNoteNextFixture }
+    Array<{ gwId: number; kickoffMs: number; fx: DoctorNoteNextFixture }>
   >();
   let lastFinishedGwLastKickoffMs: number | null = null;
 
@@ -186,28 +186,33 @@ async function loadLeagueNoteDataset(): Promise<{
     if (fx.gameweekId === null) continue;
     const ko = fx.kickoffTime?.getTime() ?? Number.MAX_SAFE_INTEGER;
 
-    const consider = (
+    const pushUpcoming = (
       teamId: number,
       oppShort: string,
       isHome: boolean,
       rawFdr: number | null
     ) => {
-      const prev = nextFixtureByTeam.get(teamId);
-      if (
-        !prev ||
-        fx.gameweekId! < prev.gwId ||
-        (fx.gameweekId! === prev.gwId && ko < prev.kickoffMs)
-      ) {
-        nextFixtureByTeam.set(teamId, {
-          gwId: fx.gameweekId!,
-          kickoffMs: ko,
-          fx: { oppShort, isHome, fdr: toFdr(rawFdr) },
-        });
-      }
+      const entry = {
+        gwId: fx.gameweekId!,
+        kickoffMs: ko,
+        fx: { gwId: fx.gameweekId!, oppShort, isHome, fdr: toFdr(rawFdr) },
+      };
+      const list = upcomingFixturesByTeam.get(teamId);
+      if (list) list.push(entry);
+      else upcomingFixturesByTeam.set(teamId, [entry]);
     };
 
-    consider(fx.homeTeamId, fx.awayTeam.shortName, true, fx.teamHDifficulty);
-    consider(fx.awayTeamId, fx.homeTeam.shortName, false, fx.teamADifficulty);
+    pushUpcoming(fx.homeTeamId, fx.awayTeam.shortName, true, fx.teamHDifficulty);
+    pushUpcoming(fx.awayTeamId, fx.homeTeam.shortName, false, fx.teamADifficulty);
+  }
+
+  const nextThreeByTeam = new Map<number, DoctorNoteNextFixture[]>();
+  for (const [teamId, list] of upcomingFixturesByTeam) {
+    list.sort((a, b) => a.gwId - b.gwId || a.kickoffMs - b.kickoffMs);
+    nextThreeByTeam.set(
+      teamId,
+      list.slice(0, 3).map((item) => item.fx)
+    );
   }
 
   // Pull recent 6 finished GWs of `player_gameweek_stats` in ONE query
@@ -306,7 +311,8 @@ async function loadLeagueNoteDataset(): Promise<{
       minutes: row.minutes,
       starts: rawStartsFromJson(row.raw),
       teamFinishedFixtures: finishedByTeam.get(row.teamId) ?? 0,
-      nextFixture: nextFixtureByTeam.get(row.teamId)?.fx ?? null,
+      nextFixture: nextThreeByTeam.get(row.teamId)?.[0] ?? null,
+      nextFixtures: nextThreeByTeam.get(row.teamId) ?? [],
       recentGws,
     };
     players.push(item);
