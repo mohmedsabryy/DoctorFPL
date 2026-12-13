@@ -2,6 +2,7 @@ import type { Locale } from "@/i18n/config";
 import {
   ALL_DOCTOR_NOTE_KINDS,
   formatDoctorNoteTelegram,
+  type DoctorNoteBenchPlayer,
   type DoctorNoteCandidate,
   type DoctorNoteHeroPlayer,
   type DoctorNoteKind,
@@ -164,6 +165,100 @@ async function findSamplePlayerForKind(
   }
 }
 
+async function findSampleBenchPlayers(): Promise<DoctorNoteBenchPlayer[]> {
+  try {
+    const [gkpRow, outfieldRows] = await Promise.all([
+      prisma.player.findFirst({
+        where: { position: { shortName: "GKP" } },
+        orderBy: { selectedByPercent: "desc" },
+        select: {
+          id: true,
+          code: true,
+          webName: true,
+          team: { select: { code: true, shortName: true } },
+          position: { select: { shortName: true } },
+        },
+      }),
+      prisma.player.findMany({
+        where: { position: { shortName: { in: ["DEF", "MID", "FWD"] } } },
+        orderBy: { selectedByPercent: "desc" },
+        take: 3,
+        select: {
+          id: true,
+          code: true,
+          webName: true,
+          team: { select: { code: true, shortName: true } },
+          position: { select: { shortName: true } },
+        },
+      }),
+    ]);
+
+    const ptsSamples = [2, 10, 4, 0];
+    const rows = [...(gkpRow ? [gkpRow] : []), ...outfieldRows].slice(0, 4);
+    if (rows.length === 4) {
+      return rows.map((r, idx) => {
+        const pos =
+          r.position.shortName === "GKP" ||
+          r.position.shortName === "DEF" ||
+          r.position.shortName === "MID" ||
+          r.position.shortName === "FWD"
+            ? r.position.shortName
+            : "DEF";
+        return {
+          id: r.id,
+          code: r.code,
+          webName: r.webName,
+          teamCode: r.team.code,
+          teamShort: r.team.shortName,
+          positionShort: pos,
+          points: ptsSamples[idx] ?? 0,
+        };
+      });
+    }
+  } catch {
+    // Fall back to static sample players below
+  }
+
+  return [
+    {
+      id: 1,
+      code: 154561,
+      webName: "Raya",
+      teamCode: 3,
+      teamShort: "ARS",
+      positionShort: "GKP",
+      points: 2,
+    },
+    {
+      id: 2,
+      code: 201666,
+      webName: "Barnes",
+      teamCode: 4,
+      teamShort: "NEW",
+      positionShort: "MID",
+      points: 10,
+    },
+    {
+      id: 3,
+      code: 226597,
+      webName: "Gabriel",
+      teamCode: 3,
+      teamShort: "ARS",
+      positionShort: "DEF",
+      points: 4,
+    },
+    {
+      id: 4,
+      code: 223094,
+      webName: "Haaland",
+      teamCode: 43,
+      teamShort: "MCI",
+      positionShort: "FWD",
+      points: 0,
+    },
+  ];
+}
+
 /**
  * Builds an authentic sample `DoctorNoteCandidate` + formatted Telegram message
  * and PNG Card payload for any of the 9 note kinds (used by `/admin/social`).
@@ -172,7 +267,10 @@ export async function buildSampleDoctorNotePayload(
   locale: Locale,
   kind: DoctorNoteKind
 ) {
-  const { hero, gwId } = await findSamplePlayerForKind(kind);
+  const [{ hero, gwId }, benchPlayers] = await Promise.all([
+    findSamplePlayerForKind(kind),
+    kind === "bench_regret" ? findSampleBenchPlayers() : Promise.resolve(undefined),
+  ]);
   const nextGwId = Math.min(38, gwId + 1);
 
   let note: DoctorNoteCandidate;
@@ -232,17 +330,38 @@ export async function buildSampleDoctorNotePayload(
         metrics: { streak: 3, returns: 5, minutes: 266 },
       };
       break;
-    case "bench_regret":
+    case "bench_regret": {
+      const topBench = benchPlayers
+        ? [...benchPlayers].sort((a, b) => b.points - a.points)[0]
+        : null;
+      const totalPts = benchPlayers
+        ? benchPlayers.reduce((sum, b) => sum + b.points, 0)
+        : 16;
       note = {
         kind,
         gwId,
         nextGwId,
-        playerId: hero.id,
-        heroPlayer: hero,
+        playerId: topBench?.id ?? hero.id,
+        heroPlayer: topBench
+          ? {
+              ...hero,
+              id: topBench.id,
+              code: topBench.code,
+              webName: topBench.webName,
+              teamCode: topBench.teamCode,
+              teamShort: topBench.teamShort,
+              positionShort: topBench.positionShort,
+            }
+          : hero,
+        benchPlayers,
         impactScore: 96,
-        metrics: { benchPts: 16, starPts: 10 },
+        metrics: {
+          benchPts: totalPts,
+          starPts: topBench?.points ?? 10,
+        },
       };
       break;
+    }
     case "yellow_tightrope":
       note = {
         kind,

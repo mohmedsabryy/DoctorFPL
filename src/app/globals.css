@@ -331,6 +331,12 @@
   --color-fpl-verdict-down-border: #FCD6E0;
   --color-fpl-verdict-down-text: #E11D48;
   --color-fpl-verdict-down-circle: #FC2C80;
+  --color-fpl-banner-cyan: #00F2FF;
+  --color-fpl-banner-blue: #02A1FF;
+  --color-fpl-banner-indigo: #6772FF;
+  --color-fpl-banner-violet: #9C3CFF;
+  --color-fpl-banner-ink: #3D0040;
+  --color-fpl-warn-yellow: #FFE600;
   --live-rival-dialog-w: 58rem;
   --live-share-dialog-w: 30rem;
   --live-entry-pedestal-w: 30rem;

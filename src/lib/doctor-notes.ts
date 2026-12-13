@@ -89,12 +89,23 @@ export type DoctorNoteHeroPlayer = {
   nextFixtures?: DoctorNoteNextFixture[];
 };
 
+export type DoctorNoteBenchPlayer = {
+  id: number;
+  code: number;
+  webName: string;
+  teamCode: number;
+  teamShort: string;
+  positionShort: "GKP" | "DEF" | "MID" | "FWD";
+  points: number;
+};
+
 export type DoctorNoteCandidate = {
   kind: DoctorNoteKind;
   gwId: number;
   nextGwId: number;
   playerId: number | null;
   heroPlayer: DoctorNoteHeroPlayer | null;
+  benchPlayers?: DoctorNoteBenchPlayer[];
   impactScore: number;
   metrics: {
     streak?: number;
@@ -130,6 +141,8 @@ export type DoctorNoteCardData = {
   heroHeadline: string;
   heroSubtitle: string;
   heroPlayer: DoctorNoteHeroPlayer | null;
+  benchPlayers?: DoctorNoteBenchPlayer[];
+  badgeText?: string;
   fiveFtBadge: boolean;
   stats: [DoctorNoteCardStatTile, DoctorNoteCardStatTile, DoctorNoteCardStatTile];
 };
@@ -456,6 +469,20 @@ export function evaluateSquadSpecificNotes({
     if (benchPts >= 12) {
       const topBench = [...benchPicks].sort((a, b) => b.points - a.points)[0];
       const topMeta = topBench ? playersById.get(topBench.playerId) : null;
+      const benchPlayers: DoctorNoteBenchPlayer[] = [];
+      for (const bp of benchPicks.slice(0, 4)) {
+        const meta = playersById.get(bp.playerId);
+        if (!meta) continue;
+        benchPlayers.push({
+          id: meta.id,
+          code: meta.code,
+          webName: meta.webName,
+          teamCode: meta.teamCode,
+          teamShort: meta.teamShort,
+          positionShort: meta.positionShort,
+          points: bp.points,
+        });
+      }
       if (topMeta && topBench) {
         out.push({
           kind: "bench_regret",
@@ -463,6 +490,7 @@ export function evaluateSquadSpecificNotes({
           nextGwId,
           playerId: topMeta.id,
           heroPlayer: toHeroPlayer(topMeta),
+          benchPlayers,
           impactScore: benchPts >= 15 ? 96 : 80,
           metrics: {
             benchPts,
@@ -659,6 +687,14 @@ export function formatDoctorNoteFixtureLabel(
   return `${fx.oppShort} (${fx.isHome ? "H" : "A"})`;
 }
 
+export function formatDoctorNoteBenchSlotLabel(
+  positionShort: string,
+  index: number
+): string {
+  if (index === 0 && positionShort === "GKP") return positionShort;
+  return `${index}. ${positionShort}`;
+}
+
 function formatNextFixtureTile(
   locale: Locale,
   fx: DoctorNoteNextFixture | null
@@ -701,7 +737,7 @@ export function resolveDoctorNoteTone(kind: DoctorNoteKind): DoctorNoteTone {
  * - Strictly 3-line founder-voice Telegram HTML caption (zero duplication of
  *   the card's telemetry boxes)
  * - Direct actionable deep-link button
- * - `DoctorNoteCardData` payload for the `1080×620` Satori PNG Broadcast Card
+ * - `DoctorNoteCardData` payload for the `1080×1080` Satori PNG Broadcast Card
  */
 export function formatDoctorNoteTelegram({
   locale,
@@ -729,6 +765,7 @@ export function formatDoctorNoteTelegram({
   let tagLabel = "";
   let heroHeadline = "";
   let heroSubtitle = "";
+  let badgeText: string | undefined;
   let stats: [
     DoctorNoteCardStatTile,
     DoctorNoteCardStatTile,
@@ -749,6 +786,7 @@ export function formatDoctorNoteTelegram({
       tagLabel = tg.noteCardTagBlank;
       heroHeadline = format(tg.noteCardHeroBlank, { streak });
       heroSubtitle = format(tg.noteCardSubBlank, { mins });
+      badgeText = "0 G/A";
       stats = [
         nextTile,
         { label: tg.noteCardStatXgi, value: xgi, tone: "danger" },
@@ -772,6 +810,7 @@ export function formatDoctorNoteTelegram({
       tagLabel = tg.noteCardTagUnlucky;
       heroHeadline = format(tg.noteCardHeroUnlucky, { xgi, streak });
       heroSubtitle = tg.noteCardSubUnlucky;
+      badgeText = `${xgi} xGI`;
       stats = [
         nextTile,
         { label: tg.noteCardStatXgi, value: xgi, tone: "gold" },
@@ -790,6 +829,7 @@ export function formatDoctorNoteTelegram({
       tagLabel = tg.noteCardTagRotation;
       heroHeadline = format(tg.noteCardHeroRotation, { mins });
       heroSubtitle = tg.noteCardSubRotation;
+      badgeText = `${mins}'`;
       stats = [
         nextTile,
         { label: tg.noteCardStatMins, value: `${mins}'`, tone: "danger" },
@@ -812,6 +852,7 @@ export function formatDoctorNoteTelegram({
       tagLabel = tg.noteCardTagCsDrought;
       heroHeadline = format(tg.noteCardHeroCsDrought, { streak });
       heroSubtitle = format(tg.noteCardSubCsDrought, { conceded });
+      badgeText = "0 CS";
       stats = [
         nextTile,
         {
@@ -838,6 +879,7 @@ export function formatDoctorNoteTelegram({
       tagLabel = tg.noteCardTagHotStreak;
       heroHeadline = format(tg.noteCardHeroHotStreak, { returns, streak });
       heroSubtitle = tg.noteCardSubHotStreak;
+      badgeText = `+${returns} G/A`;
       stats = [
         nextTile,
         {
@@ -894,6 +936,7 @@ export function formatDoctorNoteTelegram({
       tagLabel = tg.noteCardTagYellow;
       heroHeadline = tg.noteCardHeroYellow;
       heroSubtitle = format(tg.noteCardSubYellow, { cutoff });
+      badgeText = `${cards}/${threshold}`;
       stats = [
         nextTile,
         {
@@ -953,6 +996,7 @@ export function formatDoctorNoteTelegram({
       tagLabel = tg.noteCardTagFiveFt;
       heroHeadline = format(tg.noteCardHeroFiveFt, { nextGw: note.nextGwId });
       heroSubtitle = format(tg.noteCardSubFiveFt, { nextGw: note.nextGwId });
+      badgeText = `5 ${tg.noteCardFiveFtUnit}`;
       stats = [
         { label: tg.noteCardStatBanked, value: "5 FT", tone: "pitch" },
         { label: tg.noteCardStatCap, value: "5 / 5", tone: "gold" },
@@ -981,6 +1025,8 @@ export function formatDoctorNoteTelegram({
     heroHeadline,
     heroSubtitle,
     heroPlayer: hero,
+    benchPlayers: note.benchPlayers,
+    badgeText,
     fiveFtBadge: note.kind === "five_ft_cap",
     stats,
   };

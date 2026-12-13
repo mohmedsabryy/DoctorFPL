@@ -3384,6 +3384,11 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `social.tg.noteCardFiveFtBadgeSub` | MAX 5/5 CAP | الحد الأقصى 5/5 |
 | `social.tg.noteCardFiveFtUnit` | FT | FT |
 | `social.tg.noteCardBrandWordmark` | DOCTOR FPL | DOCTOR FPL |
+| `social.tg.noteCardBenchTitle` | YOUR BENCH | دكة البدلاء |
+| `social.tg.noteCardBenchPtsOne` | pt | نقطة |
+| `social.tg.noteCardBenchPtsTwo` | pts | نقطتان |
+| `social.tg.noteCardBenchPtsMany` | pts | نقاط |
+| `social.tg.noteCardBenchPtsSingle` | pts | نقطة |
 
 #### social.adminHub
 
@@ -3653,4 +3658,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3456 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3461 keys, generated from `src/i18n/dictionaries/en.ts`._

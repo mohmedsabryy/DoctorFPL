@@ -3844,6 +3844,11 @@ export const en = {
       noteCardFiveFtBadgeSub: "MAX 5/5 CAP",
       noteCardFiveFtUnit: "FT",
       noteCardBrandWordmark: "DOCTOR FPL",
+      noteCardBenchTitle: "YOUR BENCH",
+      noteCardBenchPtsOne: "pt",
+      noteCardBenchPtsTwo: "pts",
+      noteCardBenchPtsMany: "pts",
+      noteCardBenchPtsSingle: "pts",
     },
 
     adminHub: {

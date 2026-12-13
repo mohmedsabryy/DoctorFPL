@@ -3817,6 +3817,11 @@ export const ar: Dictionary = {
       noteCardFiveFtBadgeSub: "الحد الأقصى 5/5",
       noteCardFiveFtUnit: "FT",
       noteCardBrandWordmark: "DOCTOR FPL",
+      noteCardBenchTitle: "دكة البدلاء",
+      noteCardBenchPtsOne: "نقطة",
+      noteCardBenchPtsTwo: "نقطتان",
+      noteCardBenchPtsMany: "نقاط",
+      noteCardBenchPtsSingle: "نقطة",
     },
 
     adminHub: {
