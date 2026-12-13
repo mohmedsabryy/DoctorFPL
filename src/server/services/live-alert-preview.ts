@@ -33,10 +33,29 @@ export async function buildSampleLiveAlertCardData(
         code: true,
         webName: true,
         positionId: true,
+        teamId: true,
         team: { select: { code: true, shortName: true } },
       },
     })
     .catch(() => null);
+
+  const sampleFixture = samplePlayer?.teamId
+    ? await prisma.fixture
+        .findFirst({
+          where: {
+            gameweekId: gwId,
+            OR: [
+              { homeTeamId: samplePlayer.teamId },
+              { awayTeamId: samplePlayer.teamId },
+            ],
+          },
+          select: {
+            homeTeam: { select: { shortName: true } },
+            awayTeam: { select: { shortName: true } },
+          },
+        })
+        .catch(() => null)
+    : null;
 
   const sampleTeamName = getDictionary(locale).social.tg.liveAlertSampleTeamName;
 
@@ -57,6 +76,12 @@ export async function buildSampleLiveAlertCardData(
         multiplier: 1,
         effectivePointsDelta: -4,
         extraEventsCount: 0,
+        match: {
+          homeShort: sampleFixture?.homeTeam.shortName ?? "ARS",
+          awayShort: sampleFixture?.awayTeam.shortName ?? "EVE",
+          minute: 74,
+          finished: false,
+        },
       },
       verdictTone: "down",
       safetyScore: Math.max(26, overallAvg + 2),
@@ -87,7 +112,13 @@ export async function buildSampleLiveAlertCardData(
       teamShort: samplePlayer?.team.shortName ?? "MCI",
       multiplier: 2,
       effectivePointsDelta: samplePlayer?.positionId === 3 ? 10 : 8,
-      extraEventsCount: 1,
+      extraEventsCount: 0,
+      match: {
+        homeShort: sampleFixture?.homeTeam.shortName ?? "MCI",
+        awayShort: sampleFixture?.awayTeam.shortName ?? "CHE",
+        minute: 62,
+        finished: false,
+      },
     },
     verdictTone: "up",
     safetyScore: Math.max(26, overallAvg + 2),

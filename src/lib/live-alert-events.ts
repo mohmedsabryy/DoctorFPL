@@ -68,6 +68,13 @@ export type ManagerSquadLiveEvent = LivePlayerEvent & {
   effectivePointsDelta: number;
 };
 
+export type LiveAlertMatchContext = {
+  homeShort: string;
+  awayShort: string;
+  minute: number | null;
+  finished: boolean;
+};
+
 export type LiveAlertCardData = {
   locale: Locale;
   mode: "event" | "pulse";
@@ -85,6 +92,7 @@ export type LiveAlertCardData = {
     multiplier: number;
     effectivePointsDelta: number;
     extraEventsCount: number;
+    match?: LiveAlertMatchContext | null;
   } | null;
   /** Top-performing active squad player (or Captain) featured on `/live` pulse cards. */
   pulseStar?: {
@@ -94,6 +102,7 @@ export type LiveAlertCardData = {
     teamShort: string;
     multiplier: number;
     gwPoints: number;
+    match?: LiveAlertMatchContext | null;
   } | null;
   verdictTone: "up" | "down" | "neutral";
   safetyScore: number;
@@ -472,6 +481,27 @@ export function isPositiveAlertEvent(kind: LiveAlertEventKind): boolean {
   );
 }
 
+function resolveTeamMatchContext(
+  fixtures: LiveManagerDashboardData["fixtures"],
+  teamId: number
+): LiveAlertMatchContext | null {
+  const matching = fixtures.filter(
+    (f) => f.homeTeamId === teamId || f.awayTeamId === teamId
+  );
+  if (matching.length === 0) return null;
+  const active =
+    matching.find((f) => f.started && !f.finished) ??
+    matching.find((f) => f.started) ??
+    matching[0];
+  if (!active) return null;
+  return {
+    homeShort: active.homeShort,
+    awayShort: active.awayShort,
+    minute: active.minutes > 0 ? active.minutes : null,
+    finished: active.finished,
+  };
+}
+
 /**
  * Builds the Option B High-Suspense Broadcast Card payload from a live dashboard
  * and optional triggering squad events.
@@ -527,6 +557,10 @@ export function buildLiveAlertCardData({
         teamShort: bestSlot.player.teamShort,
         multiplier: bestSlot.effectiveMultiplier,
         gwPoints: bestSlot.multipliedPoints,
+        match: resolveTeamMatchContext(
+          dashboard.fixtures,
+          bestSlot.player.teamId
+        ),
       };
     } else if (
       dashboard.rank.captainComparison.yourCaptainName &&
@@ -539,6 +573,7 @@ export function buildLiveAlertCardData({
         teamShort: "",
         multiplier: 2,
         gwPoints: dashboard.rank.captainComparison.yourCaptainPoints,
+        match: null,
       };
     }
   }
@@ -560,6 +595,7 @@ export function buildLiveAlertCardData({
           multiplier: primary.multiplier,
           effectivePointsDelta: primary.effectivePointsDelta,
           extraEventsCount: Math.max(0, events.length - 1),
+          match: resolveTeamMatchContext(dashboard.fixtures, primary.teamId),
         }
       : null,
     pulseStar,
