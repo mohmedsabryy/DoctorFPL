@@ -740,6 +740,21 @@ export function SocialHubManager({
                   className="size-4 shrink-0 accent-navy"
                 />
               </label>
+
+              <label className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-3 text-xs font-bold text-navy">
+                <span>{copy.togglePostDeadlineUpdates}</span>
+                <input
+                  type="checkbox"
+                  checked={settings.autoSendPostDeadlineUpdates}
+                  onChange={(e) =>
+                    setSettings((prev) => ({
+                      ...prev,
+                      autoSendPostDeadlineUpdates: e.target.checked,
+                    }))
+                  }
+                  className="size-4 shrink-0 accent-navy"
+                />
+              </label>
             </div>
 
             {/* Public Channels Deadline Reminder Tiers */}

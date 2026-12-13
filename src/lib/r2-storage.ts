@@ -311,6 +311,41 @@ export async function getR2Binary(objectKey: string): Promise<Buffer | null> {
   }
 }
 
+/**
+ * Lightweight zero-bandwidth existence check (`HEAD`) for an R2 object.
+ */
+export async function headR2Object(objectKey: string): Promise<boolean> {
+  const config = getR2Config();
+  if (!config) return false;
+
+  try {
+    const emptyHash = sha256Hex("");
+    const canonicalUri = encodeR2Path(config.bucket, objectKey);
+    const signed = signR2Request({
+      config,
+      method: "HEAD",
+      canonicalUri,
+      bodyHash: emptyHash,
+    });
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    try {
+      const res = await fetch(signed.url, {
+        method: "HEAD",
+        headers: signed.headers,
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      return res.ok;
+    } finally {
+      clearTimeout(timeout);
+    }
+  } catch {
+    return false;
+  }
+}
+
 export const R2_KEYS = {
   liveTick: (gw: number) => `live/gw${gw}/tick.json`,
   managerStatic: (gw: number, managerId: number) =>

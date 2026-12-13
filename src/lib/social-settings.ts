@@ -36,6 +36,7 @@ export type SocialSettings = {
   autoSendPreMidnightPrices: boolean;
   preMidnightLeadHours: number;
   channelDeadlineTiers: DeadlineTier[];
+  autoSendPostDeadlineUpdates: boolean;
   enableBotPersonalAlerts: boolean;
   enableBotLiveAlerts: boolean;
   socialLinks: SocialLinksConfig;
@@ -51,6 +52,7 @@ export const DEFAULT_SOCIAL_SETTINGS: SocialSettings = {
   autoSendPreMidnightPrices: true,
   preMidnightLeadHours: 2,
   channelDeadlineTiers: [...DEFAULT_CHANNEL_DEADLINE_TIERS],
+  autoSendPostDeadlineUpdates: true,
   enableBotPersonalAlerts: true,
   enableBotLiveAlerts: true,
   socialLinks: {
@@ -198,6 +200,10 @@ export function normalizeSocialSettings(raw: unknown): SocialSettings {
         : DEFAULT_SOCIAL_SETTINGS.autoSendPreMidnightPrices,
     preMidnightLeadHours: Math.max(1, Math.min(6, rawLead)),
     channelDeadlineTiers: orderedTiers,
+    autoSendPostDeadlineUpdates:
+      typeof rec.autoSendPostDeadlineUpdates === "boolean"
+        ? rec.autoSendPostDeadlineUpdates
+        : DEFAULT_SOCIAL_SETTINGS.autoSendPostDeadlineUpdates,
     enableBotPersonalAlerts:
       typeof rec.enableBotPersonalAlerts === "boolean"
         ? rec.enableBotPersonalAlerts

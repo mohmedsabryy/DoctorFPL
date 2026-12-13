@@ -67,10 +67,18 @@ export const CACHE_KEYS = {
     `lock:social:price-official:${changeDate}`,
   pricePredictionNotifyLock: (changeDate: string) =>
     `lock:social:price-predict:${changeDate}`,
-  nextDeadlineMeta: () => "social:deadline:next-gw:v1",
+  nextDeadlineMeta: () => "social:deadline:next-gw:v2",
   deadlineCheckThrottle: () => "lock:social:deadline:tick",
   deadlineTierLock: (gameweekId: number, tier: string) =>
     `lock:social:deadline:gw${gameweekId}:${tier}`,
+  deadlineLockedLock: (gameweekId: number) =>
+    `lock:social:deadline-locked:gw${gameweekId}`,
+  deadlineLockedDone: (gameweekId: number) =>
+    `social:deadline-locked:done:gw${gameweekId}`,
+  gwUpdatedLock: (gameweekId: number) =>
+    `lock:social:gw-updated:gw${gameweekId}`,
+  gwUpdatedDone: (gameweekId: number) =>
+    `social:gw-updated:done:gw${gameweekId}`,
 } as const;
 
 export const CACHE_TTL_SECONDS = {

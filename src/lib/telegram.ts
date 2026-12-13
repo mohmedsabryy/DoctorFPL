@@ -481,6 +481,7 @@ export async function sendTelegramRichDetailed({
   photoBuffer,
   photoFilename = "doctorfpl-card.png",
   photoCaptionOverride,
+  overflowPhotoCaption,
   button,
   buttons,
   disableWebPagePreview = true,
@@ -491,6 +492,7 @@ export async function sendTelegramRichDetailed({
   photoBuffer?: Uint8Array | null;
   photoFilename?: string;
   photoCaptionOverride?: string | null;
+  overflowPhotoCaption?: string | null;
   button?: { text: string; url: string } | null;
   buttons?: TelegramInlineButton[][] | null;
   disableWebPagePreview?: boolean;
@@ -509,7 +511,9 @@ export async function sendTelegramRichDetailed({
     ? truncateTelegramHtml(photoCaptionOverride, PHOTO_CAPTION_LIMIT)
     : captionFitsPhoto
       ? finalHtml
-      : truncateTelegramHtml(finalHtml.split("\n\n")[0] ?? finalHtml, 220);
+      : overflowPhotoCaption
+        ? truncateTelegramHtml(overflowPhotoCaption, PHOTO_CAPTION_LIMIT)
+        : truncateTelegramHtml(finalHtml.split("\n\n")[0] ?? finalHtml, 220);
 
   // 1. Binary PNG buffer upload (highest fidelity, works from localhost & Vercel)
   if (photoBuffer && photoBuffer.byteLength > 0) {

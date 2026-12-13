@@ -299,12 +299,17 @@ function buildSampleLiveAlertCaption(card: LiveAlertCardData): {
           left: card.remainingCount,
         });
 
+  const suspenseFooter =
+    ev?.kind === "cs_lost"
+      ? tg.liveAlertSuspenseFooter
+      : tg.liveAlertSuspenseGoalFooter;
+
   const html = [
     [`<b>${escapeTelegramHtml(headline)}</b>`, detailLine]
       .filter(Boolean)
       .join("\n"),
     `<b>${escapeTelegramHtml(arrowLine)}</b>\n${escapeTelegramHtml(summaryLine)}`,
-    `${escapeTelegramHtml(hookLine)}\n<b>${escapeTelegramHtml(tg.liveAlertSuspenseFooter)}</b>`,
+    `${escapeTelegramHtml(hookLine)}\n<b>${escapeTelegramHtml(suspenseFooter)}</b>`,
   ].join("\n\n");
 
   return {

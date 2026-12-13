@@ -12,7 +12,10 @@ import {
   sendTelegramRichDetailed,
   type TelegramInlineButton,
 } from "@/lib/telegram";
-import { resolvePublicSiteBaseUrl } from "@/lib/telegram-formatters";
+import {
+  formatDeadlineLocalTime,
+  resolvePublicSiteBaseUrl,
+} from "@/lib/telegram-formatters";
 import { renderLiveAlertCardBuffer } from "./live-alert-card-image";
 import {
   buildLiveTickSnapshot,
@@ -246,16 +249,10 @@ async function handleDeadlineCommand(chatId: bigint, locale: Locale) {
     locale,
     nextGw.deadlineTime.getTime() - now.getTime()
   );
-  const formattedDeadline =
-    new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: "UTC",
-      hour12: false,
-    }).format(nextGw.deadlineTime) + " UTC";
+  const formattedDeadline = formatDeadlineLocalTime(
+    locale,
+    nextGw.deadlineTime.toISOString()
+  );
 
   const lines = [
     `<b>${escapeTelegramHtml(format(tg.cmdDeadlineTitle, { gw: nextGw.id }))}</b>`,

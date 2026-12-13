@@ -846,10 +846,14 @@ export function formatLiveMatchAlertTelegram({
 
   // Block 3: Personalized Dynamic Suspense Hook + Reveal CTA
   const hookLine = pickDynamicSuspenseHook(locale, dashboard);
+  const isGoalHero = events.length === 1 && events[0]?.kind === "goal";
+  const suspenseFooter = isGoalHero
+    ? tg.liveAlertSuspenseGoalFooter
+    : tg.liveAlertSuspenseFooter;
   blocks.push(
     [
       escapeTelegramHtml(hookLine),
-      `<b>${escapeTelegramHtml(tg.liveAlertSuspenseFooter)}</b>`,
+      `<b>${escapeTelegramHtml(suspenseFooter)}</b>`,
     ].join("\n")
   );
 

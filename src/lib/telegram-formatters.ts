@@ -143,6 +143,118 @@ export function resolvePublicSiteBaseUrl(): string {
   return "http://localhost:3000";
 }
 
+function formatLeadHoursPhrase(
+  locale: Locale,
+  hours: number,
+  grammaticalCase: "acc" | "nom"
+): string {
+  const tg = getDictionary(locale).social.tg;
+  const h = Math.max(1, Math.round(hours));
+  if (grammaticalCase === "acc") {
+    if (h === 1) return tg.hoursAccOne;
+    if (h === 2) return tg.hoursAccTwo;
+    if (h <= 10) return format(tg.hoursAccFew, { hours: h });
+    return format(tg.hoursAccMany, { hours: h });
+  }
+  if (h === 1) return tg.hoursNomOne;
+  if (h === 2) return tg.hoursNomTwo;
+  if (h <= 10) return format(tg.hoursNomFew, { hours: h });
+  return format(tg.hoursNomMany, { hours: h });
+}
+
+function resolveCairoGreeting(locale: Locale, now = new Date()): string {
+  const tg = getDictionary(locale).social.tg;
+  try {
+    const hourStr = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      hour12: false,
+      timeZone: locale === "ar" ? "Africa/Cairo" : "Europe/London",
+    }).format(now);
+    const hour = Number.parseInt(hourStr, 10);
+    if (Number.isFinite(hour) && hour >= 4 && hour < 14) {
+      return tg.greetingMorning;
+    }
+  } catch {
+    // Fall through to default morning greeting
+  }
+  return tg.greetingEvening;
+}
+
+/**
+ * Formats an FPL deadline timestamp for Telegram in viewer-relevant timezones:
+ * - Arabic: Cairo & Mecca (`Africa/Cairo` / `Asia/Riyadh`), collapsing into one
+ *   clean label when Cairo DST matches Mecca.
+ * - English: Official FPL UK time (`Europe/London`).
+ */
+export function formatDeadlineLocalTime(
+  locale: Locale,
+  deadlineIso: string
+): string {
+  const tg = getDictionary(locale).social.tg;
+  const deadlineDate = new Date(deadlineIso);
+  if (Number.isNaN(deadlineDate.getTime())) return deadlineIso;
+
+  if (locale === "ar") {
+    const datePart = new Intl.DateTimeFormat("ar-EG", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "Africa/Cairo",
+    }).format(deadlineDate);
+    const cairoTime = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Africa/Cairo",
+    }).format(deadlineDate);
+    const meccaTime = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Asia/Riyadh",
+    }).format(deadlineDate);
+
+    if (cairoTime === meccaTime) {
+      return format(tg.deadlineTimeCairoMeccaSame, {
+        date: datePart,
+        time: cairoTime,
+      });
+    }
+    return format(tg.deadlineTimeCairoMeccaSplit, {
+      date: datePart,
+      cairo: cairoTime,
+      mecca: meccaTime,
+    });
+  }
+
+  const datePart = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "Europe/London",
+  }).format(deadlineDate);
+  const ukTime = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Europe/London",
+  }).format(deadlineDate);
+
+  return format(tg.deadlineTimeCairoMeccaSame, {
+    date: datePart,
+    time: ukTime,
+  });
+}
+
+function formatMultilineHeaderHtml(header: string): string {
+  const lines = header.split("\n");
+  if (lines.length <= 1) return `<b>${escapeTelegramHtml(header)}</b>`;
+  return [
+    `<b>${escapeTelegramHtml(lines[0]!)}</b>`,
+    ...lines.slice(1).map((l) => escapeTelegramHtml(l)),
+  ].join("\n");
+}
+
 function formatPriceArrow(
   locale: Locale,
   oldCost: number,
@@ -224,7 +336,7 @@ export function formatOfficialPriceChangesMessage({
 
       sections.push(
         [
-          `<b>${escapeTelegramHtml(tg.priceRisersHeader)}</b>`,
+          formatMultilineHeaderHtml(tg.priceRisersHeader),
           ...lines.map((l) => l.html),
           overflow ? `<i>${escapeTelegramHtml(overflow)}</i>` : "",
         ]
@@ -261,7 +373,7 @@ export function formatOfficialPriceChangesMessage({
 
       sections.push(
         [
-          `<b>${escapeTelegramHtml(tg.priceFallersHeader)}</b>`,
+          formatMultilineHeaderHtml(tg.priceFallersHeader),
           ...lines.map((l) => l.html),
           overflow ? `<i>${escapeTelegramHtml(overflow)}</i>` : "",
         ]
@@ -308,7 +420,7 @@ export function formatOfficialPriceChangesMessage({
     }
   }
 
-  sections.push(`<i>${escapeTelegramHtml(tg.priceFooter)}</i>`);
+  sections.push(escapeTelegramHtml(tg.priceFooter));
   plainSections.push(`${tg.priceFooter}\n${pageUrl}`);
 
   return {
@@ -343,6 +455,7 @@ export function formatPreMidnightPriceWarningMessage({
 }): {
   html: string;
   plainText: string;
+  photoCaption: string;
   button: { text: string; url: string };
 } {
   const dict = getDictionary(locale);
@@ -353,14 +466,21 @@ export function formatPreMidnightPriceWarningMessage({
   const sections: string[] = [];
   const plainSections: string[] = [];
 
+  const hoursPhrase = formatLeadHoursPhrase(locale, leadHours, "acc");
+  const hoursPhraseNom = formatLeadHoursPhrase(locale, leadHours, "nom");
+
   const meta = format(tg.pricePredictMeta, {
-    hours: leadHours,
+    hoursPhrase,
     gw: gameweekId,
   });
   sections.push(
-    `<b>${escapeTelegramHtml(tg.pricePredictTitle)}</b>\n${escapeTelegramHtml(meta)}`
+    `<b>${escapeTelegramHtml(tg.pricePredictTitle)}</b>\n\n${escapeTelegramHtml(meta)}`
   );
-  plainSections.push(`${tg.pricePredictTitle}\n${meta}`);
+  plainSections.push(`${tg.pricePredictTitle}\n\n${meta}`);
+
+  const photoCaption = formatMultilineHeaderHtml(
+    format(tg.pricePredictPhotoCaption, { hoursPhraseNom })
+  );
 
   if (risers.length > 0) {
     const shown = risers.slice(0, maxItemsPerGroup);
@@ -421,12 +541,13 @@ export function formatPreMidnightPriceWarningMessage({
     }
   }
 
-  sections.push(`<i>${escapeTelegramHtml(tg.pricePredictFooter)}</i>`);
+  sections.push(escapeTelegramHtml(tg.pricePredictFooter));
   plainSections.push(`${tg.pricePredictFooter}\n${pageUrl}`);
 
   return {
     html: sections.join("\n\n"),
     plainText: plainSections.join("\n\n"),
+    photoCaption,
     button: {
       text: tg.priceOpenButton,
       url: pageUrl,
@@ -435,8 +556,9 @@ export function formatPreMidnightPriceWarningMessage({
 }
 
 /**
- * Formats a Gameweek Deadline Reminder message (with urgency emojis, first
- * match kickoff, and optional personalized squad health check for Bot DMs).
+ * Formats a Gameweek Deadline Reminder message with tier-specific Doctor
+ * Fantasy voice, Cairo/Mecca (AR) or UK (EN) kickoff formatting, Planner CTA
+ * priority for 24h/2h alerts, and optional linked-squad health check for Bot DMs.
  */
 export function formatDeadlineReminderMessage({
   locale,
@@ -461,32 +583,65 @@ export function formatDeadlineReminderMessage({
 } {
   const dict = getDictionary(locale);
   const tg = dict.social.tg;
-  const tiersCopy = dict.settings.notifications.tiers;
   const baseUrl = resolvePublicSiteBaseUrl();
+  const greeting = resolveCairoGreeting(locale);
 
-  const isUrgent = tier === "T30M" || tier === "T10M";
-  const titleTemplate = isUrgent ? tg.deadlineUrgentTitle : tg.deadlineTitle;
-  const title = format(titleTemplate, { gw: gameweekId });
+  let title: string;
+  let countdown: string;
+  let footer: string;
+  let showDeadlineTimestamp = true;
+  let plannerPrimary = false;
 
-  const tierHuman = tiersCopy[tier];
-  const countdown = format(tg.deadlineCountdown, { remaining: tierHuman });
+  switch (tier) {
+    case "T24H":
+      title = tg.deadlineT24hTitle;
+      countdown = format(tg.deadlineT24hCountdown, { gw: gameweekId });
+      footer = tg.deadlineT24hFooter;
+      showDeadlineTimestamp = true;
+      plannerPrimary = true;
+      break;
+    case "T6H":
+      title = format(tg.deadlineT6hTitle, { gw: gameweekId });
+      countdown = format(tg.deadlineT6hCountdown, { gw: gameweekId });
+      footer = tg.deadlineT6hFooter;
+      showDeadlineTimestamp = true;
+      plannerPrimary = false;
+      break;
+    case "T2H":
+      title = format(tg.deadlineT2hTitle, { greeting });
+      countdown = format(tg.deadlineT2hCountdown, { gw: gameweekId });
+      footer = tg.deadlineT2hFooter;
+      showDeadlineTimestamp = false;
+      plannerPrimary = true;
+      break;
+    case "T1H":
+      title = tg.deadlineT1hTitle;
+      countdown = format(tg.deadlineT1hCountdown, { gw: gameweekId });
+      footer = tg.deadlineT1hFooter;
+      showDeadlineTimestamp = false;
+      plannerPrimary = false;
+      break;
+    case "T30M":
+      title = tg.deadlineT30mTitle;
+      countdown = format(tg.deadlineT30mCountdown, { gw: gameweekId });
+      footer = tg.deadlineT30mFooter;
+      showDeadlineTimestamp = false;
+      plannerPrimary = false;
+      break;
+    case "T10M":
+      title = tg.deadlineT10mTitle;
+      countdown = format(tg.deadlineT10mCountdown, { gw: gameweekId });
+      footer = tg.deadlineT10mFooter;
+      showDeadlineTimestamp = false;
+      plannerPrimary = false;
+      break;
+  }
 
-  const deadlineDate = new Date(deadlineIso);
-  const formattedDeadline = Number.isNaN(deadlineDate.getTime())
-    ? deadlineIso
-    : new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-        hour12: false,
-      }).format(deadlineDate) + " UTC";
-
-  const detailLines: string[] = [
-    format(tg.deadlineTimeLabel, { time: formattedDeadline }),
-  ];
+  const detailLines: string[] = [];
+  if (showDeadlineTimestamp) {
+    const formattedDeadline = formatDeadlineLocalTime(locale, deadlineIso);
+    detailLines.push(format(tg.deadlineTimeLabel, { time: formattedDeadline }));
+  }
   if (firstMatchLabel) {
     detailLines.push(
       format(tg.deadlineFirstMatchLabel, { match: firstMatchLabel })
@@ -494,9 +649,12 @@ export function formatDeadlineReminderMessage({
   }
 
   const sections: string[] = [
-    `<b>${escapeTelegramHtml(title)}</b>\n${escapeTelegramHtml(countdown)}`,
-    detailLines.map((l) => escapeTelegramHtml(l)).join("\n"),
+    `<b>${escapeTelegramHtml(title)}</b>\n\n${escapeTelegramHtml(countdown)}`,
   ];
+
+  if (detailLines.length > 0) {
+    sections.push(detailLines.map((l) => escapeTelegramHtml(l)).join("\n"));
+  }
 
   if (squadCheck) {
     const sqLines: string[] = [
@@ -533,28 +691,84 @@ export function formatDeadlineReminderMessage({
     sections.push(sqLines.join("\n"));
   }
 
-  sections.push(`<i>${escapeTelegramHtml(tg.deadlineFooter)}</i>`);
+  sections.push(escapeTelegramHtml(footer));
+
+  const plannerBtn = {
+    text: tg.deadlinePlannerBtn,
+    url: `${baseUrl}${localePath(locale, "/planner")}`,
+  };
+  const newsBtn = {
+    text: tg.deadlineNewsBtn,
+    url: `${baseUrl}${localePath(locale, "/news")}`,
+  };
+  const pricesBtn = {
+    text: tg.deadlinePricesBtn,
+    url: `${baseUrl}${localePath(locale, "/price-changes")}`,
+  };
+
+  const buttons = plannerPrimary
+    ? [[plannerBtn], [newsBtn, pricesBtn]]
+    : [[plannerBtn, newsBtn], [pricesBtn]];
 
   return {
     html: sections.join("\n\n"),
-    buttons: [
-      [
-        {
-          text: tg.deadlinePlannerBtn,
-          url: `${baseUrl}${localePath(locale, "/planner")}`,
-        },
-        {
-          text: tg.deadlineNewsBtn,
-          url: `${baseUrl}${localePath(locale, "/news")}`,
-        },
-      ],
-      [
-        {
-          text: tg.deadlinePricesBtn,
-          url: `${baseUrl}${localePath(locale, "/price-changes")}`,
-        },
-      ],
-    ],
+    buttons,
+  };
+}
+
+/**
+ * Formats the "Deadline Locked / Time's Up" alert sent right at deadline lock.
+ */
+export function formatDeadlineLockedMessage({
+  locale,
+  gameweekId,
+}: {
+  locale: Locale;
+  gameweekId: number;
+}): {
+  html: string;
+  button: { text: string; url: string };
+} {
+  const tg = getDictionary(locale).social.tg;
+  const baseUrl = resolvePublicSiteBaseUrl();
+  const title = tg.deadlineLockedTitle;
+  const body = format(tg.deadlineLockedBody, { gw: gameweekId });
+
+  return {
+    html: `<b>${escapeTelegramHtml(title)}</b>\n\n${escapeTelegramHtml(body)}`,
+    button: {
+      text: tg.deadlineLockedBtn,
+      url: `${baseUrl}${localePath(locale, "/fixtures")}`,
+    },
+  };
+}
+
+/**
+ * Formats the "Gameweek Data Updated & Live" alert dispatched automatically
+ * as soon as FPL finishes its post-deadline update window (~20–40 min after
+ * lock) and Effective Ownership / Live Rank tracking unlocks.
+ */
+export function formatGameweekUpdatedMessage({
+  locale,
+  gameweekId,
+}: {
+  locale: Locale;
+  gameweekId: number;
+}): {
+  html: string;
+  button: { text: string; url: string };
+} {
+  const tg = getDictionary(locale).social.tg;
+  const baseUrl = resolvePublicSiteBaseUrl();
+  const title = tg.gwUpdatedTitle;
+  const body = format(tg.gwUpdatedBody, { gw: gameweekId });
+
+  return {
+    html: `<b>${escapeTelegramHtml(title)}</b>\n\n${escapeTelegramHtml(body)}`,
+    button: {
+      text: tg.gwUpdatedBtn,
+      url: `${baseUrl}${localePath(locale, "/live")}`,
+    },
   };
 }
 

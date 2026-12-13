@@ -1,6 +1,7 @@
 import type { DeadlineTier, NotifyType, Prisma } from "@prisma/client";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
+import { fetchManagerPicks } from "@/lib/fpl-api";
 import {
   CACHE_KEYS,
   CACHE_TTL_SECONDS,
@@ -10,13 +11,16 @@ import {
 } from "@/lib/fpl-cache";
 import { loadManagerGwPicks } from "@/lib/fpl-manager";
 import { prisma } from "@/lib/prisma";
+import { headR2Object, isR2Configured, R2_KEYS } from "@/lib/r2-storage";
 import {
   hasTelegramBotToken,
   sendTelegramBatch,
   sendTelegramRichDetailed,
 } from "@/lib/telegram";
 import {
+  formatDeadlineLockedMessage,
   formatDeadlineReminderMessage,
+  formatGameweekUpdatedMessage,
   formatOfficialPriceChangesMessage,
   formatPreMidnightPriceWarningMessage,
   type PriceMoverTelegramItem,
@@ -59,6 +63,8 @@ type NextDeadlineCacheMeta = {
   gwId: number | null;
   deadlineIso: string | null;
   firstMatchLabel: string | null;
+  recentGwId: number | null;
+  recentDeadlineIso: string | null;
 };
 
 function formatGwAuditTitle(
@@ -777,6 +783,7 @@ export async function dispatchPreMidnightPriceWarningBroadcast(options?: {
         html: msg.html,
         photoBuffer: arCardBuf,
         photoFilename: `doctorfpl-predictions-ar-${targetDate}.png`,
+        overflowPhotoCaption: msg.photoCaption,
         button: msg.button,
       });
       if (res.ok) totalSent += 1;
@@ -810,6 +817,7 @@ export async function dispatchPreMidnightPriceWarningBroadcast(options?: {
         html: msg.html,
         photoBuffer: enCardBuf,
         photoFilename: `doctorfpl-predictions-en-${targetDate}.png`,
+        overflowPhotoCaption: msg.photoCaption,
         button: msg.button,
       });
       if (res.ok) totalSent += 1;
@@ -853,6 +861,7 @@ export async function dispatchPreMidnightPriceWarningBroadcast(options?: {
           html: msg.html,
           photoBuffer: targetLocale === "en" ? enCardBuf : arCardBuf,
           photoFilename: `doctorfpl-predictions-${targetLocale}-${targetDate}.png`,
+          overflowPhotoCaption: msg.photoCaption,
           button: msg.button,
         });
       });
@@ -904,7 +913,7 @@ async function loadNextDeadlineCached(): Promise<NextDeadlineCacheMeta> {
     CACHE_KEYS.nextDeadlineMeta()
   );
   if (cached) {
-    // Re-query if cached deadline already passed
+    // Re-query if cached upcoming deadline just passed so recentGw captures it
     if (
       !cached.value.deadlineIso ||
       Date.parse(cached.value.deadlineIso) > Date.now()
@@ -914,41 +923,47 @@ async function loadNextDeadlineCached(): Promise<NextDeadlineCacheMeta> {
   }
 
   const now = new Date();
-  const nextGw = await prisma.gameweek.findFirst({
-    where: { deadlineTime: { gt: now } },
-    orderBy: { deadlineTime: "asc" },
-    select: { id: true, deadlineTime: true },
-  });
+  const recentCutoff = new Date(now.getTime() - 180 * 60_000);
 
-  if (!nextGw) {
-    const empty: NextDeadlineCacheMeta = {
-      gwId: null,
-      deadlineIso: null,
-      firstMatchLabel: null,
-    };
-    await cacheSet(
-      CACHE_KEYS.nextDeadlineMeta(),
-      empty,
-      CACHE_TTL_SECONDS.nextDeadlineMeta
-    );
-    return empty;
+  const [nextGw, recentGw] = await Promise.all([
+    prisma.gameweek.findFirst({
+      where: { deadlineTime: { gt: now } },
+      orderBy: { deadlineTime: "asc" },
+      select: { id: true, deadlineTime: true },
+    }),
+    prisma.gameweek.findFirst({
+      where: {
+        deadlineTime: {
+          lte: now,
+          gte: recentCutoff,
+        },
+      },
+      orderBy: { deadlineTime: "desc" },
+      select: { id: true, deadlineTime: true },
+    }),
+  ]);
+
+  let firstMatchLabel: string | null = null;
+  if (nextGw) {
+    const firstFixture = await prisma.fixture.findFirst({
+      where: { gameweekId: nextGw.id, kickoffTime: { not: null } },
+      orderBy: { kickoffTime: "asc" },
+      select: {
+        homeTeam: { select: { shortName: true } },
+        awayTeam: { select: { shortName: true } },
+      },
+    });
+    firstMatchLabel = firstFixture
+      ? `${firstFixture.homeTeam.shortName} vs ${firstFixture.awayTeam.shortName}`
+      : null;
   }
 
-  const firstFixture = await prisma.fixture.findFirst({
-    where: { gameweekId: nextGw.id, kickoffTime: { not: null } },
-    orderBy: { kickoffTime: "asc" },
-    select: {
-      homeTeam: { select: { shortName: true } },
-      awayTeam: { select: { shortName: true } },
-    },
-  });
-
   const meta: NextDeadlineCacheMeta = {
-    gwId: nextGw.id,
-    deadlineIso: nextGw.deadlineTime.toISOString(),
-    firstMatchLabel: firstFixture
-      ? `${firstFixture.homeTeam.shortName} vs ${firstFixture.awayTeam.shortName}`
-      : null,
+    gwId: nextGw?.id ?? null,
+    deadlineIso: nextGw ? nextGw.deadlineTime.toISOString() : null,
+    firstMatchLabel,
+    recentGwId: recentGw?.id ?? null,
+    recentDeadlineIso: recentGw ? recentGw.deadlineTime.toISOString() : null,
   };
 
   await cacheSet(
@@ -960,13 +975,379 @@ async function loadNextDeadlineCached(): Promise<NextDeadlineCacheMeta> {
 }
 
 /**
- * Zero-DB-off-window FPL Deadline Reminder dispatcher:
- * - Reads cached next deadline from Redis (0 Postgres queries outside the 24.5h
- *   pre-deadline window!)
+ * Post-deadline lifecycle broadcaster (zero DB queries outside the 2.5h window):
+ * 1. `DEADLINE_LOCKED` (0–15 min post-deadline): "Time's up / Deadline passed"
+ * 2. `GAMEWEEK_UPDATED` (8–150 min post-deadline): probes FPL entry #1 picks
+ *    (+ Hetzner R2 tick when configured, with 45m fallback) and fires the
+ *    moment live ownership & rank data unlocks!
+ */
+async function checkAndDispatchPostDeadlineLifecycleAlerts(
+  meta: NextDeadlineCacheMeta
+): Promise<{
+  sentCount: number;
+  firedPhases: Array<"DEADLINE_LOCKED" | "GAMEWEEK_UPDATED">;
+}> {
+  if (!meta.recentGwId || !meta.recentDeadlineIso) {
+    return { sentCount: 0, firedPhases: [] };
+  }
+
+  const minutesSinceDeadline =
+    (Date.now() - Date.parse(meta.recentDeadlineIso)) / 60_000;
+  if (
+    !Number.isFinite(minutesSinceDeadline) ||
+    minutesSinceDeadline < 0 ||
+    minutesSinceDeadline > 150
+  ) {
+    return { sentCount: 0, firedPhases: [] };
+  }
+
+  const gwId = meta.recentGwId;
+  const firedPhases: Array<"DEADLINE_LOCKED" | "GAMEWEEK_UPDATED"> = [];
+  let totalSent = 0;
+
+  // Phase 1: Deadline Locked (0..15 min after deadline)
+  if (minutesSinceDeadline <= 15) {
+    const doneHit = await cacheGet<boolean>(
+      CACHE_KEYS.deadlineLockedDone(gwId)
+    );
+    if (!doneHit?.value) {
+      const lock = await tryAcquireLock(
+        CACHE_KEYS.deadlineLockedLock(gwId),
+        120
+      );
+      if (lock) {
+        const settings = await querySocialSettings();
+        if (settings.autoSendPostDeadlineUpdates) {
+          let phaseSentAny = false;
+
+          if (settings.telegramChannelArId) {
+            const dedupKey = `deadline-locked:gw${gwId}:CHANNEL_AR`;
+            if (!(await hasBroadcastDedupKey(dedupKey))) {
+              const msg = formatDeadlineLockedMessage({
+                locale: "ar",
+                gameweekId: gwId,
+              });
+              const res = await sendTelegramRichDetailed({
+                chatId: settings.telegramChannelArId,
+                html: msg.html,
+                button: msg.button,
+              });
+              if (res.ok) {
+                totalSent += 1;
+                phaseSentAny = true;
+              }
+              await recordSocialBroadcastLog({
+                dedupKey,
+                type: "DEADLINE_REMINDER",
+                target: "CHANNEL_AR",
+                locale: "ar",
+                title: formatGwAuditTitle("ar", gwId, "DEADLINE_LOCKED"),
+                summary: getDictionary("ar").social.tg.deadlineLockedTitle,
+                sentCount: res.ok ? 1 : 0,
+                failedCount: res.ok ? 0 : 1,
+                error: res.description ?? null,
+                metadata: { gwId, phase: "DEADLINE_LOCKED" },
+              });
+            }
+          }
+
+          if (settings.telegramChannelEnId) {
+            const dedupKey = `deadline-locked:gw${gwId}:CHANNEL_EN`;
+            if (!(await hasBroadcastDedupKey(dedupKey))) {
+              const msg = formatDeadlineLockedMessage({
+                locale: "en",
+                gameweekId: gwId,
+              });
+              const res = await sendTelegramRichDetailed({
+                chatId: settings.telegramChannelEnId,
+                html: msg.html,
+                button: msg.button,
+              });
+              if (res.ok) {
+                totalSent += 1;
+                phaseSentAny = true;
+              }
+              await recordSocialBroadcastLog({
+                dedupKey,
+                type: "DEADLINE_REMINDER",
+                target: "CHANNEL_EN",
+                locale: "en",
+                title: formatGwAuditTitle("ar", gwId, "DEADLINE_LOCKED"),
+                summary: getDictionary("en").social.tg.deadlineLockedTitle,
+                sentCount: res.ok ? 1 : 0,
+                failedCount: res.ok ? 0 : 1,
+                error: res.description ?? null,
+                metadata: { gwId, phase: "DEADLINE_LOCKED" },
+              });
+            }
+          }
+
+          if (settings.enableBotPersonalAlerts) {
+            const botDedupKey = `deadline-locked:gw${gwId}:BOT_USERS`;
+            if (!(await hasBroadcastDedupKey(botDedupKey))) {
+              const subscribers = await prisma.telegramLink.findMany({
+                where: {
+                  active: true,
+                  user: {
+                    OR: [
+                      { preferences: null },
+                      { preferences: { NOT: { deadlineTiers: { equals: [] } } } },
+                    ],
+                  },
+                },
+                select: {
+                  chatId: true,
+                  userId: true,
+                  user: {
+                    select: {
+                      locale: true,
+                      preferences: { select: { locale: true } },
+                    },
+                  },
+                },
+              });
+
+              if (subscribers.length > 0) {
+                const batch = await sendTelegramBatch(subscribers, async (sub) => {
+                  const targetLocale: Locale =
+                    (sub.user.preferences?.locale ?? sub.user.locale) === "EN"
+                      ? "en"
+                      : "ar";
+                  const msg = formatDeadlineLockedMessage({
+                    locale: targetLocale,
+                    gameweekId: gwId,
+                  });
+                  return sendTelegramRichDetailed({
+                    chatId: sub.chatId,
+                    html: msg.html,
+                    button: msg.button,
+                  });
+                });
+
+                totalSent += batch.sentCount;
+                if (batch.sentCount > 0) phaseSentAny = true;
+
+                await recordSocialBroadcastLog({
+                  dedupKey: botDedupKey,
+                  type: "DEADLINE_REMINDER",
+                  target: "BOT_USERS",
+                  locale: "ar",
+                  title: formatGwAuditTitle("ar", gwId, "DEADLINE_LOCKED"),
+                  summary: getDictionary("ar").social.tg.deadlineLockedTitle,
+                  sentCount: batch.sentCount,
+                  failedCount: batch.failedCount,
+                  metadata: { gwId, phase: "DEADLINE_LOCKED" },
+                });
+              }
+            }
+          }
+
+          if (phaseSentAny) firedPhases.push("DEADLINE_LOCKED");
+          await cacheSet(CACHE_KEYS.deadlineLockedDone(gwId), true, 6 * 3600);
+        }
+      }
+    }
+  }
+
+  // Phase 2: Gameweek Updated & Live Ownership Ready (8..150 min after deadline)
+  if (minutesSinceDeadline >= 8) {
+    const doneHit = await cacheGet<boolean>(CACHE_KEYS.gwUpdatedDone(gwId));
+    if (!doneHit?.value) {
+      // Check if FPL unlocked official picks for this GW
+      const readyCache = await cacheGet<boolean>(
+        CACHE_KEYS.liveGwReadyProbe(gwId)
+      );
+      let picksUnlocked = readyCache?.value === true;
+
+      if (!picksUnlocked && readyCache?.value !== false) {
+        const probe = await fetchManagerPicks(1, gwId);
+        if (probe.ok && probe.picks.picks.length >= 15) {
+          picksUnlocked = true;
+          await cacheSet(
+            CACHE_KEYS.liveGwReadyProbe(gwId),
+            true,
+            CACHE_TTL_SECONDS.gwReadyTrue
+          );
+        } else {
+          await cacheSet(
+            CACHE_KEYS.liveGwReadyProbe(gwId),
+            false,
+            CACHE_TTL_SECONDS.gwReadyFalse
+          );
+        }
+      }
+
+      if (picksUnlocked) {
+        // When Hetzner R2 is configured, wait for exact Top-10k EO tick to land
+        // (with a clean 45m post-deadline fallback so the alert is never delayed).
+        const dataReady =
+          !isR2Configured() ||
+          minutesSinceDeadline >= 45 ||
+          (await headR2Object(R2_KEYS.liveTick(gwId)));
+
+        if (dataReady) {
+          const lock = await tryAcquireLock(
+            CACHE_KEYS.gwUpdatedLock(gwId),
+            150
+          );
+          if (lock) {
+            const settings = await querySocialSettings();
+            if (settings.autoSendPostDeadlineUpdates) {
+              let phaseSentAny = false;
+
+              if (settings.telegramChannelArId) {
+                const dedupKey = `gw-updated:gw${gwId}:CHANNEL_AR`;
+                if (!(await hasBroadcastDedupKey(dedupKey))) {
+                  const msg = formatGameweekUpdatedMessage({
+                    locale: "ar",
+                    gameweekId: gwId,
+                  });
+                  const res = await sendTelegramRichDetailed({
+                    chatId: settings.telegramChannelArId,
+                    html: msg.html,
+                    button: msg.button,
+                  });
+                  if (res.ok) {
+                    totalSent += 1;
+                    phaseSentAny = true;
+                  }
+                  await recordSocialBroadcastLog({
+                    dedupKey,
+                    type: "DEADLINE_REMINDER",
+                    target: "CHANNEL_AR",
+                    locale: "ar",
+                    title: formatGwAuditTitle("ar", gwId, "GW_UPDATED"),
+                    summary: getDictionary("ar").social.tg.gwUpdatedTitle,
+                    sentCount: res.ok ? 1 : 0,
+                    failedCount: res.ok ? 0 : 1,
+                    error: res.description ?? null,
+                    metadata: { gwId, phase: "GAMEWEEK_UPDATED" },
+                  });
+                }
+              }
+
+              if (settings.telegramChannelEnId) {
+                const dedupKey = `gw-updated:gw${gwId}:CHANNEL_EN`;
+                if (!(await hasBroadcastDedupKey(dedupKey))) {
+                  const msg = formatGameweekUpdatedMessage({
+                    locale: "en",
+                    gameweekId: gwId,
+                  });
+                  const res = await sendTelegramRichDetailed({
+                    chatId: settings.telegramChannelEnId,
+                    html: msg.html,
+                    button: msg.button,
+                  });
+                  if (res.ok) {
+                    totalSent += 1;
+                    phaseSentAny = true;
+                  }
+                  await recordSocialBroadcastLog({
+                    dedupKey,
+                    type: "DEADLINE_REMINDER",
+                    target: "CHANNEL_EN",
+                    locale: "en",
+                    title: formatGwAuditTitle("ar", gwId, "GW_UPDATED"),
+                    summary: getDictionary("en").social.tg.gwUpdatedTitle,
+                    sentCount: res.ok ? 1 : 0,
+                    failedCount: res.ok ? 0 : 1,
+                    error: res.description ?? null,
+                    metadata: { gwId, phase: "GAMEWEEK_UPDATED" },
+                  });
+                }
+              }
+
+              if (settings.enableBotPersonalAlerts) {
+                const botDedupKey = `gw-updated:gw${gwId}:BOT_USERS`;
+                if (!(await hasBroadcastDedupKey(botDedupKey))) {
+                  const subscribers = await prisma.telegramLink.findMany({
+                    where: {
+                      active: true,
+                      user: {
+                        OR: [
+                          { preferences: null },
+                          { preferences: { notifyLiveMatchAlerts: true } },
+                          {
+                            preferences: {
+                              NOT: { deadlineTiers: { equals: [] } },
+                            },
+                          },
+                        ],
+                      },
+                    },
+                    select: {
+                      chatId: true,
+                      userId: true,
+                      user: {
+                        select: {
+                          locale: true,
+                          preferences: { select: { locale: true } },
+                        },
+                      },
+                    },
+                  });
+
+                  if (subscribers.length > 0) {
+                    const batch = await sendTelegramBatch(
+                      subscribers,
+                      async (sub) => {
+                        const targetLocale: Locale =
+                          (sub.user.preferences?.locale ?? sub.user.locale) ===
+                          "EN"
+                            ? "en"
+                            : "ar";
+                        const msg = formatGameweekUpdatedMessage({
+                          locale: targetLocale,
+                          gameweekId: gwId,
+                        });
+                        return sendTelegramRichDetailed({
+                          chatId: sub.chatId,
+                          html: msg.html,
+                          button: msg.button,
+                        });
+                      }
+                    );
+
+                    totalSent += batch.sentCount;
+                    if (batch.sentCount > 0) phaseSentAny = true;
+
+                    await recordSocialBroadcastLog({
+                      dedupKey: botDedupKey,
+                      type: "DEADLINE_REMINDER",
+                      target: "BOT_USERS",
+                      locale: "ar",
+                      title: formatGwAuditTitle("ar", gwId, "GW_UPDATED"),
+                      summary: getDictionary("ar").social.tg.gwUpdatedTitle,
+                      sentCount: batch.sentCount,
+                      failedCount: batch.failedCount,
+                      metadata: { gwId, phase: "GAMEWEEK_UPDATED" },
+                    });
+                  }
+                }
+              }
+
+              if (phaseSentAny) firedPhases.push("GAMEWEEK_UPDATED");
+              await cacheSet(CACHE_KEYS.gwUpdatedDone(gwId), true, 6 * 3600);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return { sentCount: totalSent, firedPhases };
+}
+
+/**
+ * Zero-DB-off-window FPL Deadline Reminder & Post-Deadline Lifecycle dispatcher:
+ * - Reads cached next & recent deadline from Redis (0 Postgres queries outside
+ *   the pre-deadline / post-deadline windows!)
  * - Fires each matching tier (`T24H`, `T6H`, `T2H`, `T1H`, `T30M`, `T10M`)
  *   strictly once to AR/EN public channels (per Admin settings) AND to each
  *   subscribed Personal Bot user who selected that exact tier in `/profile`,
  *   complete with a personalized squad injury & captaincy check!
+ * - Also fires `DEADLINE_LOCKED` at lock time and `GAMEWEEK_UPDATED` once FPL
+ *   finishes updating and live ownership unlocks.
  */
 export async function checkAndDispatchDeadlineReminders(options?: {
   throttleSeconds?: number;
@@ -975,6 +1356,7 @@ export async function checkAndDispatchDeadlineReminders(options?: {
   checked: boolean;
   gwId: number | null;
   firedTiers: DeadlineTier[];
+  firedPostPhases?: Array<"DEADLINE_LOCKED" | "GAMEWEEK_UPDATED">;
   sentCount: number;
 }> {
   if (!hasTelegramBotToken()) {
@@ -992,8 +1374,17 @@ export async function checkAndDispatchDeadlineReminders(options?: {
   }
 
   const meta = await loadNextDeadlineCached();
+  const postRes = await checkAndDispatchPostDeadlineLifecycleAlerts(meta);
+
   if (!meta.gwId || !meta.deadlineIso) {
-    return { ok: true, checked: true, gwId: null, firedTiers: [], sentCount: 0 };
+    return {
+      ok: true,
+      checked: true,
+      gwId: meta.recentGwId,
+      firedTiers: [],
+      firedPostPhases: postRes.firedPhases,
+      sentCount: postRes.sentCount,
+    };
   }
 
   const minutesLeft = (Date.parse(meta.deadlineIso) - Date.now()) / 60_000;
@@ -1003,7 +1394,8 @@ export async function checkAndDispatchDeadlineReminders(options?: {
       checked: true,
       gwId: meta.gwId,
       firedTiers: [],
-      sentCount: 0,
+      firedPostPhases: postRes.firedPhases,
+      sentCount: postRes.sentCount,
     };
   }
 
@@ -1017,13 +1409,14 @@ export async function checkAndDispatchDeadlineReminders(options?: {
       checked: true,
       gwId: meta.gwId,
       firedTiers: [],
-      sentCount: 0,
+      firedPostPhases: postRes.firedPhases,
+      sentCount: postRes.sentCount,
     };
   }
 
   const settings = await querySocialSettings();
   const firedTiers: DeadlineTier[] = [];
-  let totalSent = 0;
+  let totalSent = postRes.sentCount;
 
   // Lazy-loaded player status lookup for Personal Bot squad checks
   let playerStatusMap: Map<
@@ -1300,6 +1693,7 @@ export async function checkAndDispatchDeadlineReminders(options?: {
     checked: true,
     gwId: meta.gwId,
     firedTiers,
+    firedPostPhases: postRes.firedPhases,
     sentCount: totalSent,
   };
 }

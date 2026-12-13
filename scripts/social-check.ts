@@ -12,8 +12,10 @@ import {
   resolveLocaleTelegramChannels,
 } from "../src/lib/social-settings";
 import {
+  formatDeadlineLockedMessage,
   formatDeadlineReminderMessage,
   formatEditorialTelegramMessage,
+  formatGameweekUpdatedMessage,
   formatOfficialPriceChangesMessage,
   formatPreMidnightPriceWarningMessage,
   truncateTelegramHtml,
@@ -93,10 +95,41 @@ async function main() {
     ],
     ownedPlayerIds: new Set([1]),
   });
-  assert.ok(officialAr.html.includes("💰"), "Official AR has emoji header");
+  assert.ok(officialAr.html.includes("🚨"), "Official AR has Doctor Fantasy siren header");
+  assert.ok(officialAr.html.includes("انظروا من ارتفع سعرهم اليوم"), "Official AR uses Doctor Fantasy risers copy");
+  assert.ok(officialAr.html.includes("انظروا من انخفض سعرهم اليوم"), "Official AR uses Doctor Fantasy fallers copy");
   assert.ok(officialAr.html.includes("🛡️"), "Official AR includes squad highlight");
   assert.ok(officialAr.html.includes("Haaland"), "Official AR includes riser");
   assert.ok(officialAr.html.includes("Saka"), "Official AR includes faller");
+
+  const predictAr = formatPreMidnightPriceWarningMessage({
+    locale: "ar",
+    gameweekId: 15,
+    leadHours: 2,
+    risers: [
+      {
+        playerId: 1,
+        webName: "Palmer",
+        teamShort: "CHE",
+        nowCost: 108,
+        priceChangePercent: 103.2,
+        tonightLikelihood: 5,
+      },
+    ],
+    fallers: [
+      {
+        playerId: 2,
+        webName: "Watkins",
+        teamShort: "AVL",
+        nowCost: 89,
+        priceChangePercent: -98.4,
+        tonightLikelihood: -5,
+      },
+    ],
+    ownedPlayerIds: new Set([2]),
+  });
+  assert.ok(predictAr.html.includes("متبقي ساعتين فقط"), "Prediction AR uses natural 2h dual form");
+  assert.ok(predictAr.photoCaption.includes("ساعتان فقط"), "Prediction AR overflow caption uses dual form");
 
   const predictEn = formatPreMidnightPriceWarningMessage({
     locale: "en",
@@ -127,6 +160,36 @@ async function main() {
   assert.ok(predictEn.html.includes("⚠️"), "Prediction EN has warning emoji");
   assert.ok(predictEn.html.includes("Watkins"), "Prediction EN includes squad risk");
 
+  const deadline24Ar = formatDeadlineReminderMessage({
+    locale: "ar",
+    gameweekId: 15,
+    tier: "T24H",
+    deadlineIso: "2026-12-12T11:30:00.000Z",
+    firstMatchLabel: "FUL vs BRE",
+  });
+  assert.ok(deadline24Ar.html.includes("اربطوا الأحزمة"), "T24H AR uses Doctor Fantasy header");
+  assert.ok(deadline24Ar.html.includes("القاهرة"), "T24H AR formats deadline in Cairo/Mecca time");
+  assert.ok(deadline24Ar.buttons[0]?.[0]?.url.endsWith("/ar/planner"), "T24H primary button links straight to Planner");
+
+  const deadline2hAr = formatDeadlineReminderMessage({
+    locale: "ar",
+    gameweekId: 15,
+    tier: "T2H",
+    deadlineIso: "2026-12-12T11:30:00.000Z",
+    firstMatchLabel: "FUL vs BRE",
+  });
+  assert.ok(deadline2hAr.html.includes("وجهة نظر الدوك"), "T2H AR uses Doctor Fantasy copy");
+  assert.ok(deadline2hAr.buttons[0]?.[0]?.url.endsWith("/ar/planner"), "T2H primary button links straight to Planner");
+
+  const deadline30mAr = formatDeadlineReminderMessage({
+    locale: "ar",
+    gameweekId: 15,
+    tier: "T30M",
+    deadlineIso: new Date(Date.now() + 30 * 60_000).toISOString(),
+    firstMatchLabel: "FUL vs BRE",
+  });
+  assert.ok(deadline30mAr.html.includes("النداء الأخير"), "T30M AR uses Final Call copy");
+
   const deadlineAr = formatDeadlineReminderMessage({
     locale: "ar",
     gameweekId: 15,
@@ -140,10 +203,18 @@ async function main() {
       captainName: "Haaland",
     },
   });
-  assert.ok(deadlineAr.html.includes("🚨"), "Urgent T10M deadline uses urgent emoji");
+  assert.ok(deadlineAr.html.includes("الوقت ينفددددد"), "Urgent T10M AR uses Doctor Fantasy countdown");
   assert.ok(deadlineAr.html.includes("ARS vs CHE"), "Includes first kickoff match");
   assert.ok(deadlineAr.html.includes("Haaland"), "Includes captain name");
   assert.ok(deadlineAr.buttons.length === 2, "Includes 2 rows of quick action buttons");
+
+  const lockedAr = formatDeadlineLockedMessage({ locale: "ar", gameweekId: 15 });
+  assert.ok(lockedAr.html.includes("لا مزيد من الوقت"), "Deadline locked AR copy");
+  assert.ok(lockedAr.html.includes("(15)"), "Deadline locked includes GW");
+
+  const updatedAr = formatGameweekUpdatedMessage({ locale: "ar", gameweekId: 15 });
+  assert.ok(updatedAr.html.includes("تم تحديث جميع البيانات الخاصة بالجولة"), "GW updated AR copy");
+  assert.ok(updatedAr.button.url.endsWith("/ar/live"), "GW updated CTA links directly to /live");
 
   const editorialAr = formatEditorialTelegramMessage({
     locale: "ar",
