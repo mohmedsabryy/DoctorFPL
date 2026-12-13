@@ -57,6 +57,7 @@ const ALL_TIERS: readonly DeadlineTier[] = [
 
 type TopicFlagKey =
   | "notifyLiveMatchAlerts"
+  | "notifyDoctorNotes"
   | "notifyPriceChanges"
   | "notifyPricePredictions"
   | "notifyLeak"
@@ -67,6 +68,7 @@ type TopicFlagKey =
 
 const TOPIC_KEYS: readonly TopicFlagKey[] = [
   "notifyLiveMatchAlerts",
+  "notifyDoctorNotes",
   "notifyPriceChanges",
   "notifyPricePredictions",
   "notifyLeak",
@@ -285,6 +287,7 @@ export function NotificationsCard({
 
   const enabledTopicsCount = [
     prefs.notifyLiveMatchAlerts,
+    prefs.notifyDoctorNotes,
     prefs.notifyPriceChanges,
     prefs.notifyPricePredictions,
     prefs.notifyLeak,
@@ -312,6 +315,7 @@ export function NotificationsCard({
 
   const topicLabels: Record<TopicFlagKey, string> = {
     notifyLiveMatchAlerts: copy.topicLiveMatchAlerts,
+    notifyDoctorNotes: copy.topicDoctorNotes,
     notifyPriceChanges: copy.topicPriceChanges,
     notifyPricePredictions: copy.topicPricePredictions,
     notifyLeak: copy.topicLeak,
@@ -880,6 +884,7 @@ export function NotificationsCard({
           <ul className="space-y-2.5">
             {[
               { icon: Zap, text: copy.botInfoPerkLiveAlerts },
+              { icon: Bell, text: copy.botInfoPerkDoctorNotes },
               { icon: Clock, text: copy.botInfoPerkDeadlines },
               { icon: TrendingUp, text: copy.botInfoPerkSquadPrices },
               { icon: ShieldCheck, text: copy.botInfoPerkSquadCheck },

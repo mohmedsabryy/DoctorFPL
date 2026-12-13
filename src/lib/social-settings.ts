@@ -39,6 +39,7 @@ export type SocialSettings = {
   autoSendPostDeadlineUpdates: boolean;
   enableBotPersonalAlerts: boolean;
   enableBotLiveAlerts: boolean;
+  enableBotDoctorNotes: boolean;
   socialLinks: SocialLinksConfig;
 };
 
@@ -55,6 +56,7 @@ export const DEFAULT_SOCIAL_SETTINGS: SocialSettings = {
   autoSendPostDeadlineUpdates: true,
   enableBotPersonalAlerts: true,
   enableBotLiveAlerts: true,
+  enableBotDoctorNotes: true,
   socialLinks: {
     facebookUrl: "",
     xUrl: "",
@@ -212,6 +214,10 @@ export function normalizeSocialSettings(raw: unknown): SocialSettings {
       typeof rec.enableBotLiveAlerts === "boolean"
         ? rec.enableBotLiveAlerts
         : DEFAULT_SOCIAL_SETTINGS.enableBotLiveAlerts,
+    enableBotDoctorNotes:
+      typeof rec.enableBotDoctorNotes === "boolean"
+        ? rec.enableBotDoctorNotes
+        : DEFAULT_SOCIAL_SETTINGS.enableBotDoctorNotes,
     socialLinks: {
       facebookUrl: normalizeSocialUrl(linksRec.facebookUrl),
       xUrl: normalizeSocialUrl(linksRec.xUrl),

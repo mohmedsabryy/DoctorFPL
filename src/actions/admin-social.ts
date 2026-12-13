@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { getStaffActor } from "@/lib/admin-auth";
+import type { DoctorNoteKind } from "@/lib/doctor-notes";
 import { type LiveAlertCardData } from "@/lib/live-alert-events";
 import { prisma } from "@/lib/prisma";
 import { actionLocale } from "@/lib/session";
@@ -26,6 +27,8 @@ import {
   buildSampleLiveAlertCardData,
   type LiveAlertPreviewScenario,
 } from "@/server/services/live-alert-preview";
+import { renderDoctorNoteCardBuffer } from "@/server/services/doctor-note-card-image";
+import { buildSampleDoctorNotePayload } from "@/server/services/doctor-note-preview";
 import { renderLiveAlertCardBuffer } from "@/server/services/live-alert-card-image";
 import {
   dispatchOfficialPriceChangesBroadcast,
@@ -325,6 +328,54 @@ export async function sendTestLiveAlertAction({
   return {
     ok: true,
     message: hubCopy.testLiveAlertSuccess,
+  };
+}
+
+export async function sendTestDoctorNoteAction({
+  locale,
+  kind,
+}: {
+  locale: Locale;
+  kind: DoctorNoteKind;
+}): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  const auth = await requireAdminActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const hubCopy = auth.dict.social.adminHub;
+
+  if (!hasTelegramBotToken()) {
+    return { ok: false, error: hubCopy.errBotTokenMissing };
+  }
+
+  const link = await prisma.telegramLink.findUnique({
+    where: { userId: auth.actor.id },
+    select: { chatId: true },
+  });
+
+  if (!link) {
+    return { ok: false, error: hubCopy.errAdminTelegramNotLinked };
+  }
+
+  const formatted = await buildSampleDoctorNotePayload(locale, kind);
+  const photoBuffer = await renderDoctorNoteCardBuffer(formatted.card);
+
+  const res = await sendTelegramRichDetailed({
+    chatId: link.chatId,
+    html: formatted.html,
+    photoBuffer,
+    photoFilename: `doctorfpl-note-${kind}-${locale}.png`,
+    button: formatted.button,
+  });
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: res.description ?? hubCopy.errBotTokenMissing,
+    };
+  }
+
+  return {
+    ok: true,
+    message: hubCopy.testDoctorNoteSuccess,
   };
 }
 

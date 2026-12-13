@@ -31,6 +31,7 @@ type LinkedUserRecord = {
   locale: Locale;
   fplManagerId: number | null;
   notifyLiveMatchAlerts: boolean;
+  notifyDoctorNotes: boolean;
   notifyPriceChanges: boolean;
   notifyArticle: boolean;
 };
@@ -51,6 +52,7 @@ async function resolveChatUser(
             select: {
               locale: true,
               notifyLiveMatchAlerts: true,
+              notifyDoctorNotes: true,
               notifyPriceChanges: true,
               notifyArticle: true,
             },
@@ -71,6 +73,7 @@ async function resolveChatUser(
         fplManagerId: row.user.fplManagerId ?? null,
         notifyLiveMatchAlerts:
           row.user.preferences?.notifyLiveMatchAlerts ?? true,
+        notifyDoctorNotes: row.user.preferences?.notifyDoctorNotes ?? true,
         notifyPriceChanges: row.user.preferences?.notifyPriceChanges ?? true,
         notifyArticle: row.user.preferences?.notifyArticle ?? true,
       },
@@ -100,6 +103,14 @@ function buildSettingsButtons(
           ? tg.cmdSettingsBtnLiveOn
           : tg.cmdSettingsBtnLiveOff,
         callback_data: "dfpl:toggle:live",
+      },
+    ],
+    [
+      {
+        text: linked.notifyDoctorNotes
+          ? tg.cmdSettingsBtnNotesOn
+          : tg.cmdSettingsBtnNotesOff,
+        callback_data: "dfpl:toggle:notes",
       },
     ],
     [
@@ -631,6 +642,20 @@ export async function processTelegramCallbackQuery({
       },
     });
     nextLinked = { ...linked, notifyLiveMatchAlerts: nextVal };
+  } else if (action === "notes") {
+    const nextVal = !linked.notifyDoctorNotes;
+    await prisma.userPreferences.upsert({
+      where: { userId: linked.userId },
+      create: {
+        userId: linked.userId,
+        locale: linked.locale === "en" ? "EN" : "AR",
+        notifyDoctorNotes: nextVal,
+      },
+      update: {
+        notifyDoctorNotes: nextVal,
+      },
+    });
+    nextLinked = { ...linked, notifyDoctorNotes: nextVal };
   } else if (action === "prices") {
     const nextVal = !linked.notifyPriceChanges;
     await prisma.userPreferences.upsert({

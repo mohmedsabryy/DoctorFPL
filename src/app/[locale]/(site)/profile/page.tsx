@@ -162,6 +162,7 @@ async function ProfileStreamedContent({
         notifyPriceChanges: true,
         notifyPricePredictions: true,
         notifyLiveMatchAlerts: true,
+        notifyDoctorNotes: true,
       },
     }),
     loadManagerSummary(user.fplManagerId),
@@ -234,6 +235,7 @@ async function ProfileStreamedContent({
     notifyPriceChanges: preferencesRow?.notifyPriceChanges ?? true,
     notifyPricePredictions: preferencesRow?.notifyPricePredictions ?? true,
     notifyLiveMatchAlerts: preferencesRow?.notifyLiveMatchAlerts ?? true,
+    notifyDoctorNotes: preferencesRow?.notifyDoctorNotes ?? true,
   };
 
   return (

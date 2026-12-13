@@ -54,6 +54,7 @@ export type PreferencesInput = {
   notifyPriceChanges: boolean;
   notifyPricePredictions: boolean;
   notifyLiveMatchAlerts: boolean;
+  notifyDoctorNotes: boolean;
   locale: "AR" | "EN";
 };
 
@@ -210,6 +211,7 @@ export async function updateNotificationPreferencesAction(
     notifyPriceChanges: Boolean(input.notifyPriceChanges),
     notifyPricePredictions: Boolean(input.notifyPricePredictions),
     notifyLiveMatchAlerts: Boolean(input.notifyLiveMatchAlerts),
+    notifyDoctorNotes: Boolean(input.notifyDoctorNotes),
   };
 
   await prisma.$transaction([

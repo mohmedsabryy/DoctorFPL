@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{channel}`, `{chip}`, `{club}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{risers}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starterOut}`, `{stat}`, `{swing}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -1563,6 +1563,7 @@ numeral systems inside one table destroys column scanning.
 | `settings.notifications.topicPriceChanges` | Instant nightly price changes (+ your squad) | تغيّرات الأسعار الليلية الفورية (+ تمييز تشكيلتك) |
 | `settings.notifications.topicPricePredictions` | Pre-midnight 95%+ price warnings | تحذير ما قبل منتصف الليل (95%+) للاعبين الأقرب للتغيّر |
 | `settings.notifications.topicLiveMatchAlerts` | Live match alerts for your players (goals, assists, CS, bonus) | أحداث لاعبيك المباشرة أثناء المباريات (أهداف، أسيست، كلين شيت، بونص) |
+| `settings.notifications.topicDoctorNotes` | Smart Doctor Squad Notes (blanks, rotation, 4/5 cards, sudden injuries, 5 FT) | ملاحظات الدوك الذكية عن فريقك (الخذلان، الروتيشن، الإنذارات، الإصابات، 5 تبديلات) |
 | `settings.notifications.channelsLabel` | Join Our Telegram Channels | انضم لقنواتنا على تليجرام |
 | `settings.notifications.channelArName` | Arabic Channel | القناة العربية |
 | `settings.notifications.channelEnName` | English Channel | القناة الإنجليزية |
@@ -1580,6 +1581,7 @@ numeral systems inside one table destroys column scanning.
 | `settings.notifications.botInfoTitle` | Why Connect the Personal Bot? | لماذا تربط البوت الشخصي بجانب القناة؟ |
 | `settings.notifications.botInfoSubtitle` | Our public channels broadcast every update for everyone — the Personal Bot unlocks tailored alerts just for your squad: | القناة العامة تنشر كل التحديثات للجميع — أما البوت الشخصي فيمنحك تنبيهات مخصصة لتشكيلتك وحدك: |
 | `settings.notifications.botInfoPerkLiveAlerts` | Instant matchday alerts when your players score, assist, earn DEFCON/bonus, or lose a clean sheet — with your live arrow card | تنبيه فوري مع بطاقة السهم الأخضر/الأحمر فور تسجيل أي لاعب من تشكيلتك لهدف أو أسيست أو DEFCON أو بونص أو ضياع كلين شيت |
+| `settings.notifications.botInfoPerkDoctorNotes` | Tailored squad notes with custom player cards (blank streaks, rotation warnings, 4/5 yellow cards, sudden injuries & 5 FT alerts) | ملاحظات ذكية مخصصة لفريقك ببطاقة اللاعب (سلسلة الخذلان، خطر الروتيشن، إنذارات 4/5، الإصابات المفاجئة، وتحذير الـ 5 تبديلات) |
 | `settings.notifications.botInfoPerkDeadlines` | Custom deadline reminders at your exact chosen times (24h, 6h, 2h, 1h, 30m, 10m) | تذكيرات الديدلاين بالمواعيد التي تختارها بنفسك (24س، 6س، ساعتان، ساعة، 30د، 10د) |
 | `settings.notifications.botInfoPerkSquadPrices` | Highlights your own 15 FPL squad players when prices rise, fall, or risk dropping tonight | يميز لاعبي تشكيلتك الـ 15 فورًا عند ارتفاع أو هبوط سعر أي لاعب أو اقترابه من الهبوط الليلة |
 | `settings.notifications.botInfoPerkSquadCheck` | Pre-deadline squad check warning you about injured, doubtful, or suspended players | فحص سريع لتشكيلتك قبل الديدلاين للتنبيه بوجود أي لاعب مصاب أو مشكوك أو موقوف |
@@ -3150,6 +3152,8 @@ Track your players' Effective Ownership & compare against rivals right now🤩�
 | `social.tg.cmdSettingsTitle` | ⚙️ Your DoctorFPL Bot Preferences | ⚙️ إعدادات تنبيهات دكتور فانتازي |
 | `social.tg.cmdSettingsBtnLiveOn` | ⚡ Live Match Alerts: ON ✅ | ⚡ تنبيهات الماتشات المباشرة: مفعّلة ✅ |
 | `social.tg.cmdSettingsBtnLiveOff` | ⚡ Live Match Alerts: OFF 🔇 | ⚡ تنبيهات الماتشات المباشرة: متوقفة 🔇 |
+| `social.tg.cmdSettingsBtnNotesOn` | 🕵‍♂️ Doctor Squad Notes: ON ✅ | 🕵‍♂️ ملاحظات الدوك لفريقك: مفعّلة ✅ |
+| `social.tg.cmdSettingsBtnNotesOff` | 🕵‍♂️ Doctor Squad Notes: OFF 🔇 | 🕵‍♂️ ملاحظات الدوك لفريقك: متوقفة 🔇 |
 | `social.tg.cmdSettingsBtnPriceOn` | 💰 Price Alerts: ON ✅ | 💰 تنبيهات الأسعار: مفعّلة ✅ |
 | `social.tg.cmdSettingsBtnPriceOff` | 💰 Price Alerts: OFF 🔇 | 💰 تنبيهات الأسعار: متوقفة 🔇 |
 | `social.tg.cmdSettingsBtnContentOn` | 📰 Content Alerts: ON ✅ | 📰 تنبيهات المحتوى: مفعّلة ✅ |
@@ -3283,6 +3287,97 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `social.tg.liveAlertBannerBonus` | BONUS CONFIRMED! {player} | بونص مؤكد! {player} |
 | `social.tg.liveAlertBannerVar` | VAR UPDATE! {player} | تحديث VAR! {player} |
 | `social.tg.liveAlertBannerPulse` | LIVE RANK TRACKER | متابعة ترتيبك المباشر |
+| `social.tg.noteOrd3` | 3rd | الثالثة |
+| `social.tg.noteOrd4` | 4th | الرابعة |
+| `social.tg.noteOrd5` | 5th | الخامسة |
+| `social.tg.noteOrd6` | 6th | السادسة |
+| `social.tg.noteOrdOther` | {count}th | الـ {count} |
+| `social.tg.noteBlankL1` | Your player {player} keeps blanking😬‼️ | لاعبك {player} يستمر في الخذلان😬‼️ |
+| `social.tg.noteBlankL2` | No attacking returns for the {streakOrd} Gameweek in a row🤷‍♂️❌️ | اللاعب بدون أي مساهمة هجومية للجولة {streakOrd} تواليًا🤷‍♂️❌️ |
+| `social.tg.noteBlankL3` | Is it time to sell..?🤔 | هل حان وقت بيع اللاعب..؟🤔 |
+| `social.tg.noteBlankBtn` | Find the Best Replacement on DoctorFPL 🕵‍♂️ | ابحث عن أفضل بديل على دكتور فانتازي 🕵‍♂️ |
+| `social.tg.noteUnluckyL1` | Hold on before selling {player}👀 | تمهّل قبل التفكير في بيع {player}👀 |
+| `social.tg.noteUnluckyL2` | Despite recent blanks, his attacking numbers are among the best in his position🔥 | رغم غياب المساهمات مؤخرًا، أرقامه الهجومية من الأعلى في مركزه🔥 |
+| `social.tg.noteUnluckyL3` | Patience could pay off big next Gameweek..🕵‍♂️👇 | الصبر على اللاعب قد يمنحك الفارق في الجولة القادمة..🕵‍♂️👇 |
+| `social.tg.noteUnluckyBtn` | Check Stats & Doctor Suggest 🕵‍♂️ | شاهد أرقام اللاعب وتوقعات الدوك 🕵‍♂️ |
+| `social.tg.noteRotationL1` | Important warning on your player {player}⚠️👀 | تحذير مهم بشأن لاعبك {player}⚠️👀 |
+| `social.tg.noteRotationL2` | He lost his starting spot across the last two Gameweeks😬❌️ | اللاعب فقد مكانه الأساسي في آخر جولتين تواليًا😬❌️ |
+| `social.tg.noteRotationL3` | Check the best replacements for your squad before deadline🕵‍♂️👇 | راجع بدائله المناسبة لفريقك قبل الديدلاين🕵‍♂️👇 |
+| `social.tg.noteRotationBtn` | Review Replacements in Team Planner 🕵‍♂️ | راجع بدائل اللاعب في مخطط التشكيلة 🕵‍♂️ |
+| `social.tg.noteCsDroughtL1` | Your defence is bleeding points with {player}😬❌️ | دفاعك ينزف النقاط مع {player}😬❌️ |
+| `social.tg.noteCsDroughtL2` | Zero clean sheets across the last {streak} Gameweeks in a row⚠️ | اللاعب بدون أي كلين شيت لآخر {streak} جولات تواليًا⚠️ |
+| `social.tg.noteCsDroughtL3` | Time to look for a stronger defensive pick..?🤔👇 | هل حان وقت البحث عن خيار دفاعي أفضل..؟🤔👇 |
+| `social.tg.noteCsDroughtBtn` | Compare Top Defensive Picks 🕵‍♂️ | قارن أفضل خيارات الدفاع 🕵‍♂️ |
+| `social.tg.noteHotStreakL1` | Your star {player} is unstoppable right now🔥🤩 | نجمك {player} لا يتوقف عن التألق🔥🤩 |
+| `social.tg.noteHotStreakL2` | Attacking return for the {streakOrd} straight Gameweek with a great fixture next🥶💫 | مساهمة هجومية للجولة {streakOrd} تواليًا ومباراته القادمة في المتناول🥶💫 |
+| `social.tg.noteHotStreakL3` | Does he deserve the armband for GW {nextGw}..?🤔👇 | هل يستحق شارة الكابتن في الجولة ({nextGw})..؟🤔👇 |
+| `social.tg.noteHotStreakBtn` | See Top Captain in Team Planner 🕵‍♂️ | شاهد أفضل كابتن بوجهة نظر الدوك 🕵‍♂️ |
+| `social.tg.noteBenchRegretL1` | Your bench stole the show in GW {gw}😬‼️ | دكتك خطفت الأضواء في الجولة ({gw})😬‼️ |
+| `social.tg.noteBenchRegretL2` | {benchPts} points left on the bench led by {player}🤯👋 | {benchPts} نقطة كاملة ضاعت على مقاعد البدلاء بقيادة {player}🤯👋 |
+| `social.tg.noteBenchRegretL3` | Review your starting XI & bench order carefully for next week🕵‍♂️👇 | راجع ترتيب تشكيلتك والدكة جيدًا قبل الجولة القادمة🕵‍♂️👇 |
+| `social.tg.noteBenchRegretBtn` | Set Your Lineup for Next GW 🕵‍♂️ | رتّب تشكيلتك للجولة القادمة 🕵‍♂️ |
+| `social.tg.noteYellowL1` | ⚠️ Watch out for your player {player} 👀 | ⚠️ انتبه للاعبك {player} 👀 |
+| `social.tg.noteYellowL2` | One yellow card away from a suspension ({cards}/{threshold})😬‼️ | اللاعب على بُعد بطاقة صفراء واحدة فقط من الإيقاف ({cards}/{threshold})😬‼️ |
+| `social.tg.noteYellowL3` | Track all bans & injuries live on DoctorFPL🕵‍♂️👇 | تابع موقف الإنذارات والإصابات كاملًا على دكتور فانتازي🕵‍♂️👇 |
+| `social.tg.noteYellowBtn` | Open Injuries & Suspensions Hub 🕵‍♂️ | تابع جدول الإصابات والإنذارات 🕵‍♂️ |
+| `social.tg.noteInjuryL1` | 🚨 Urgent update on your player {player} ⚠️ | 🚨 تحديث عاجل بشأن لاعبك {player} ⚠️ |
+| `social.tg.noteInjuryL2` | His availability status just changed ({statusText})😬❌️ | تغيّرت حالة جاهزية اللاعب للتو ({statusText})😬❌️ |
+| `social.tg.noteInjuryL3` | Check the latest injury news & replacements now🕵‍♂️👇 | تابع آخر تفاصيل الإصابة والبدائل المتاحة الآن🕵‍♂️👇 |
+| `social.tg.noteInjuryBtn` | Check Injury Update & Replacements 🕵‍♂️ | تابع حالة الإصابة والبدائل الآن 🕵‍♂️ |
+| `social.tg.noteFiveFtL1` | ⚠️ Important heads-up before GW {nextGw} deadline 👀 | ⚠️ تنبيه مهم قبل ديدلاين الجولة ({nextGw}) 👀 |
+| `social.tg.noteFiveFtL2` | You're sitting on 5 Free Transfers.. Rolling again means burning a free transfer😬‼️ | تملك حاليًا 5 تبديلات مجانية.. عدم استخدام تبديل واحد يعني خسارة تبديلك الجديد😬‼️ |
+| `social.tg.noteFiveFtL3` | Open the Team Planner now to see Doctor Suggest's top move for your squad🕵‍♂️👇 | ادخل دلوقتي على مخطط التشكيلة وشوف أفضل تعديل مقترح من الدوك🕵‍♂️👇 |
+| `social.tg.noteFiveFtBtn` | See Doctor Suggest for Your Team 🕵‍♂️ | شوف اقتراح الدوك لتشكيلتك 🕵‍♂️ |
+| `social.tg.noteStatusInjured` | Injured · 0% | مصاب · 0% |
+| `social.tg.noteStatusSuspended` | Suspended · 0% | موقوف · 0% |
+| `social.tg.noteStatusDoubtfulPct` | Doubtful · {pct}% | مشكوك فيه · {pct}% |
+| `social.tg.noteStatusDoubtful` | Doubtful | مشكوك في مشاركته |
+| `social.tg.noteCardBrandTag` | DOCTOR NOTE | ملاحظة الدوك |
+| `social.tg.noteCardGwTag` | GW {gw} | الجولة {gw} |
+| `social.tg.noteCardTagBlank` | BLANK STREAK | صيام هجومي |
+| `social.tg.noteCardTagUnlucky` | HIGH xGI · HOLD | أرقام قوية · لا تتسرع |
+| `social.tg.noteCardTagRotation` | ROTATION RISK | خطر الروتيشن |
+| `social.tg.noteCardTagCsDrought` | CS DROUGHT | نزيف الكلين شيت |
+| `social.tg.noteCardTagHotStreak` | HOT STREAK | فورمة نارية |
+| `social.tg.noteCardTagBenchRegret` | BENCH POINTS | نقاط الدكة |
+| `social.tg.noteCardTagYellow` | 1 CARD FROM BAN | إنذار واحد للإيقاف |
+| `social.tg.noteCardTagInjury` | INJURY ALERT | تحديث إصابة عاجل |
+| `social.tg.noteCardTagFiveFt` | 5 FT CAP WARNING | الحد الأقصى للتبديلات |
+| `social.tg.noteCardHeroBlank` | 0 Returns · Last {streak} GWs | 0 مساهمات · آخر {streak} جولات |
+| `social.tg.noteCardSubBlank` | {mins} mins played without a goal or assist | لعب {mins} دقيقة بدون هدف أو أسيست |
+| `social.tg.noteCardHeroUnlucky` | {xgi} xGI · Last {streak} GWs | {xgi} xGI · آخر {streak} جولات |
+| `social.tg.noteCardSubUnlucky` | Elite underlying threat despite recent blanks | صناعة فرص عالية رغم غياب التسجيل مؤخرًا |
+| `social.tg.noteCardHeroRotation` | Only {mins} Mins · Last 2 GWs | {mins} دقيقة فقط · آخر جولتين |
+| `social.tg.noteCardSubRotation` | Lost his starting spot across back-to-back games | فقد مركزه الأساسي في التشكيل مؤخرًا |
+| `social.tg.noteCardHeroCsDrought` | 0 Clean Sheets · Last {streak} GWs | 0 كلين شيت · آخر {streak} جولات |
+| `social.tg.noteCardSubCsDrought` | {conceded} goals conceded across the run | استقبل فريقه {conceded} أهداف خلال السلسلة |
+| `social.tg.noteCardHeroHotStreak` | {returns} Returns · {streak} GWs Running | {returns} مساهمات · {streak} جولات تواليًا |
+| `social.tg.noteCardSubHotStreak` | In top form heading into a strong fixture | سلسلة مستمرة ومواجهة سهلة في الجولة القادمة |
+| `social.tg.noteCardHeroBenchRegret` | {benchPts} Pts Left on Bench | {benchPts} نقطة على الدكة |
+| `social.tg.noteCardSubBenchRegret` | Top bench scorer: {player} ({starPts} pts) | نجم الدكة: {player} ({starPts} نقطة) |
+| `social.tg.noteCardHeroYellow` | {cards} / {threshold} Yellow Cards | {cards} / {threshold} بطاقات صفراء |
+| `social.tg.noteCardSubYellow` | 1 booking triggers a ban · Resets after Match {cutoff} | بطاقة واحدة إضافية تعني الإيقاف · التصفير بعد المباراة {cutoff} |
+| `social.tg.noteCardHeroInjury` | {statusText} | {statusText} |
+| `social.tg.noteCardSubInjury` | Just flagged from 100% fit — check replacements | تحوّل من جاهز 100% — راجع البدائل قبل الديدلاين |
+| `social.tg.noteCardHeroFiveFt` | 5 Free Transfers (Max Cap) | 5 تبديلات مجانية (الحد الأقصى) |
+| `social.tg.noteCardSubFiveFt` | Use at least 1 transfer before GW {nextGw} deadline | استخدم تبديلًا واحدًا على الأقل قبل ديدلاين الجولة {nextGw} |
+| `social.tg.noteCardStatNext` | NEXT FIXTURE | المباراة القادمة |
+| `social.tg.noteCardStatXgi` | RECENT xGI | الـ xGI المتوقع |
+| `social.tg.noteCardStatMins` | MINUTES | الدقائق |
+| `social.tg.noteCardStatForm` | FORM | الفورمة |
+| `social.tg.noteCardStatOwn` | OWNED BY | الملكية |
+| `social.tg.noteCardStatPoints` | POINTS | النقاط |
+| `social.tg.noteCardStatCards` | BOOKINGS | الإنذارات |
+| `social.tg.noteCardStatCutoff` | RESET MATCH | التصفير |
+| `social.tg.noteCardStatPrice` | PRICE | السعر |
+| `social.tg.noteCardStatBanked` | BANKED FT | المتاح حاليًا |
+| `social.tg.noteCardStatCap` | MAX CAP | الحد الأقصى |
+| `social.tg.noteCardStatTargetGw` | NEXT GW | الجولة القادمة |
+| `social.tg.noteCardStatBlankFixture` | BLANK | بلانك |
+| `social.tg.noteCardFooterDomain` | doctorfpl.com | doctorfpl.com |
+| `social.tg.noteCardFiveFtBadgeSub` | MAX 5/5 CAP | الحد الأقصى 5/5 |
+| `social.tg.noteCardFiveFtUnit` | FT | FT |
+| `social.tg.noteCardBrandWordmark` | DOCTOR FPL | DOCTOR FPL |
 
 #### social.adminHub
 
@@ -3325,6 +3420,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `social.adminHub.preMidnightHoursOption` | {hours}h before | قبل {hours} ساعات |
 | `social.adminHub.toggleBotPersonal` | Enable personal Bot DMs (custom deadlines & squad alerts) | تفعيل رسائل البوت الشخصي (مواعيد الديدلاين الخاصة + تنبيهات التشكيلة) |
 | `social.adminHub.toggleBotLiveAlerts` | Enable real-time matchday player event alerts (+ live arrow card) | تفعيل تنبيهات أحداث المباريات المباشرة للاعبي التشكيلة (+ بطاقة السهم) |
+| `social.adminHub.toggleBotDoctorNotes` | Enable smart Doctor Squad Notes (max 2 spaced notes per GW + sudden injuries) | تفعيل ملاحظات الدوك الذكية لفريق المستخدم (بحد أقصى ملاحظتان متباعدتان كل جولة + الإصابات المفاجئة) |
 | `social.adminHub.togglePostDeadlineUpdates` | Send automatic 'Deadline Locked' & 'Gameweek Updated' alerts | إرسال إشعار لحظة قفل الديدلاين + إشعار تحديث بيانات الجولة تلقائيًا |
 | `social.adminHub.channelDeadlinesLabel` | Public Channels Deadline Reminder Times | مواعيد تذكيرات الديدلاين على القناتين العامتين |
 | `social.adminHub.linksCardTitle` | Website Social Media Links | روابط السوشيال ميديا بالموقع |
@@ -3364,6 +3460,20 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `social.adminHub.sendingTestLiveAlert` | Sending test... | جارٍ إرسال التجربة... |
 | `social.adminHub.testLiveAlertSuccess` | Test live match alert card sent to your Telegram! | تم إرسال بطاقة تنبيه المباراة التجريبية إلى تليجرامك بنجاح! |
 | `social.adminHub.errAdminTelegramNotLinked` | Link your Telegram Bot on /profile first to receive a test live alert. | اربط حسابك بالبوت الشخصي من صفحة حسابي (/profile) أولًا لاستلام التجربة. |
+| `social.adminHub.doctorNoteCardTitle` | Doctor Squad Note Cards (Preview & Test All 9 Types) | بطاقات ملاحظات الدوك الذكية (معاينة واختبار الـ 9 أنواع) |
+| `social.adminHub.doctorNoteCardSubtitle` | Preview every smart Doctor Note player card in AR/EN and send any of the 9 types straight to your Telegram. | عاين كل بطاقة من الـ 9 ملاحظات الذكية بأسلوبك واختبر إرسال أي نوع منها مباشرة لحسابك على تليجرام. |
+| `social.adminHub.doctorNoteKindBlank` | Blank Streak | صيام هجومي (بارنز) |
+| `social.adminHub.doctorNoteKindUnlucky` | Unlucky High xGI | أرقام مرعبة (لا تتسرع) |
+| `social.adminHub.doctorNoteKindRotation` | Rotation Risk | خطر الدكة والروتيشن |
+| `social.adminHub.doctorNoteKindCsDrought` | CS Drought | نزيف الكلين شيت |
+| `social.adminHub.doctorNoteKindHotStreak` | Hot Streak | فورمة نارية |
+| `social.adminHub.doctorNoteKindBenchRegret` | Bench Regret | حسرة الدكة |
+| `social.adminHub.doctorNoteKindYellow` | 4/5 Yellow Tightrope | إنذار واحد للإيقاف |
+| `social.adminHub.doctorNoteKindInjury` | Sudden Injury | إصابة مفاجئة |
+| `social.adminHub.doctorNoteKindFiveFt` | 5 FT Cap Warning | تحذير 5 تبديلات |
+| `social.adminHub.sendTestDoctorNoteAction` | Send Test Note Card to My Telegram | إرسال تجربة هذه الملاحظة لتليجرامي |
+| `social.adminHub.sendingTestDoctorNote` | Sending note... | جارٍ إرسال الملاحظة... |
+| `social.adminHub.testDoctorNoteSuccess` | Test Doctor Note card sent to your Telegram! | تم إرسال بطاقة ملاحظة الدوك التجريبية إلى تليجرامك بنجاح! |
 | `social.adminHub.broadcastCardTitle` | Urgent Custom Broadcast | بث رسالة عاجلة يدويًا |
 | `social.adminHub.broadcastCardSubtitle` | Send a manual announcement or breaking pre-deadline alert directly to your channels and/or bot subscribers. | أرسل تنبيهًا عاجلًا أو خبرًا قبل الديدلاين مباشرة إلى القناتين أو مشتركي البوت. |
 | `social.adminHub.broadcastArLabel` | Arabic Message (emojis supported) | الرسالة بالعربية (يدعم الإيموجي) |
@@ -3386,6 +3496,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `social.adminHub.logTypeOfficialPrice` | Official Price Changes | تغيّرات الأسعار الرسمية |
 | `social.adminHub.logTypePredictPrice` | Pre-Midnight Warning | تحذير ما قبل منتصف الليل |
 | `social.adminHub.logTypeLiveAlert` | Live Match Alert | تنبيه مباراة مباشر |
+| `social.adminHub.logTypeDoctorNote` | Doctor Squad Note | ملاحظة الدوك الذكية |
 | `social.adminHub.logTypeDeadline` | Deadline Reminder | تذكير الديدلاين |
 | `social.adminHub.logTypeArticle` | Editorial Post | محتوى جديد |
 | `social.adminHub.logTypeLeak` | Breaking Leak | تسريب عاجل |
@@ -3536,4 +3647,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3339 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3450 keys, generated from `src/i18n/dictionaries/en.ts`._

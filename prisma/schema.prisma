@@ -103,6 +103,7 @@ enum NotifyType {
   PRICE_CHANGE
   PRICE_PREDICTION
   LIVE_MATCH_ALERT
+  DOCTOR_NOTE
   CUSTOM_BROADCAST
 }
 
@@ -212,6 +213,7 @@ model UserPreferences {
   notifyPriceChanges     Boolean        @default(true)
   notifyPricePredictions Boolean        @default(true)
   notifyLiveMatchAlerts  Boolean        @default(true)
+  notifyDoctorNotes      Boolean        @default(true)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

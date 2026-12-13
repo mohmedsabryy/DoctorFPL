@@ -79,6 +79,8 @@ export const CACHE_KEYS = {
     `lock:social:gw-updated:gw${gameweekId}`,
   gwUpdatedDone: (gameweekId: number) =>
     `social:gw-updated:done:gw${gameweekId}`,
+  doctorNotesStatusSnapshot: () => "doctor-notes:player-status:v1",
+  doctorNotesRunLock: (phase: string) => `lock:doctor-notes:${phase}`,
 } as const;
 
 export const CACHE_TTL_SECONDS = {

@@ -25,6 +25,7 @@ import {
   registerTelegramWebhookAction,
   saveSocialSettingsAction,
   sendCustomSocialBroadcastAction,
+  sendTestDoctorNoteAction,
   sendTestLiveAlertAction,
   testTelegramChannelAction,
   triggerManualPriceAlertAction,
@@ -36,6 +37,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { format, getDictionary } from "@/i18n/dictionaries";
+import {
+  ALL_DOCTOR_NOTE_KINDS,
+  type DoctorNoteKind,
+} from "@/lib/doctor-notes";
 import {
   ALL_DEADLINE_TIERS,
   type SocialSettings,
@@ -116,6 +121,13 @@ export function SocialHubManager({
   );
   const [liveCardTick, setLiveCardTick] = useState(0);
   const [sendingTestLiveAlert, setSendingTestLiveAlert] = useState(false);
+
+  // Doctor Squad Note Cards Preview Controls (All 9 Types)
+  const [noteCardLang, setNoteCardLang] = useState<"ar" | "en">("ar");
+  const [noteCardKind, setNoteCardKind] =
+    useState<DoctorNoteKind>("blank_streak");
+  const [noteCardTick, setNoteCardTick] = useState(0);
+  const [sendingTestNote, setSendingTestNote] = useState(false);
 
   // Urgent Manual Broadcast State
   const [broadcastAr, setBroadcastAr] = useState("");
@@ -252,6 +264,36 @@ export function SocialHubManager({
     }
   };
 
+  const handleSendTestDoctorNote = async () => {
+    if (sendingTestNote) return;
+    setSendingTestNote(true);
+    try {
+      const res = await sendTestDoctorNoteAction({
+        locale: noteCardLang,
+        kind: noteCardKind,
+      });
+      if (!res.ok) {
+        toastError("tg-note-test-err", res.error, { provider: "telegram" });
+        return;
+      }
+      toastSuccess("tg-note-test-ok", res.message, { provider: "telegram" });
+    } finally {
+      setSendingTestNote(false);
+    }
+  };
+
+  const noteKindLabels: Record<DoctorNoteKind, string> = {
+    blank_streak: copy.doctorNoteKindBlank,
+    unlucky_xgi: copy.doctorNoteKindUnlucky,
+    rotation_risk: copy.doctorNoteKindRotation,
+    cs_drought: copy.doctorNoteKindCsDrought,
+    hot_streak: copy.doctorNoteKindHotStreak,
+    bench_regret: copy.doctorNoteKindBenchRegret,
+    yellow_tightrope: copy.doctorNoteKindYellow,
+    sudden_injury: copy.doctorNoteKindInjury,
+    five_ft_cap: copy.doctorNoteKindFiveFt,
+  };
+
   const activeCaption =
     cardMode === "official"
       ? cardLang === "ar"
@@ -298,6 +340,7 @@ export function SocialHubManager({
   const cardPreviewUrl = `/api/social/price-card?locale=${cardLang}&mode=${cardMode}&fallback=1&v=${cardTick}`;
   const cardDownloadUrl = `/api/social/price-card?locale=${cardLang}&mode=${cardMode}&fallback=1&download=1`;
   const liveAlertPreviewUrl = `/api/social/live-alert-card?locale=${liveCardLang}&scenario=${liveCardScenario}&v=${liveCardTick}`;
+  const doctorNotePreviewUrl = `/api/social/doctor-note-card?locale=${noteCardLang}&kind=${noteCardKind}&v=${noteCardTick}`;
 
   const formatLogType = (type: NotifyType): string => {
     switch (type) {
@@ -307,6 +350,8 @@ export function SocialHubManager({
         return copy.logTypePredictPrice;
       case "LIVE_MATCH_ALERT":
         return copy.logTypeLiveAlert;
+      case "DOCTOR_NOTE":
+        return copy.logTypeDoctorNote;
       case "DEADLINE_REMINDER":
         return copy.logTypeDeadline;
       case "LEAK":
@@ -735,6 +780,21 @@ export function SocialHubManager({
                     setSettings((prev) => ({
                       ...prev,
                       enableBotLiveAlerts: e.target.checked,
+                    }))
+                  }
+                  className="size-4 shrink-0 accent-navy"
+                />
+              </label>
+
+              <label className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-3 text-xs font-bold text-navy">
+                <span>{copy.toggleBotDoctorNotes}</span>
+                <input
+                  type="checkbox"
+                  checked={settings.enableBotDoctorNotes}
+                  onChange={(e) =>
+                    setSettings((prev) => ({
+                      ...prev,
+                      enableBotDoctorNotes: e.target.checked,
                     }))
                   }
                   className="size-4 shrink-0 accent-navy"
@@ -1220,6 +1280,109 @@ export function SocialHubManager({
                 {sendingTestLiveAlert
                   ? copy.sendingTestLiveAlert
                   : copy.sendTestLiveAlertAction}
+              </span>
+            </Button>
+          </section>
+
+          {/* Card 4c: Smart Doctor Squad Notes Preview Studio (All 9 Types) */}
+          <section className="news-card-shell space-y-3.5 rounded-2xl p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex size-8 items-center justify-center rounded-xl bg-navy text-pitch">
+                  <ImageIcon aria-hidden="true" className="size-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-extrabold text-navy">
+                    {copy.doctorNoteCardTitle}
+                  </h2>
+                  <p className="mt-0.5 text-micro text-muted-foreground">
+                    {copy.doctorNoteCardSubtitle}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNoteCardTick((n) => n + 1)}
+                aria-label={copy.doctorNoteCardTitle}
+                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-navy transition-colors hover:bg-slate-50"
+              >
+                <RefreshCw aria-hidden="true" className="size-3.5" />
+              </button>
+            </div>
+
+            <div className="inline-flex w-full rounded-xl border border-slate-200 bg-slate-100/80 p-0.5">
+              <button
+                type="button"
+                onClick={() => setNoteCardLang("ar")}
+                className={cn(
+                  "flex-1 cursor-pointer rounded-lg py-1.5 text-xs font-extrabold transition-colors",
+                  noteCardLang === "ar"
+                    ? "bg-navy text-white"
+                    : "text-slate-600 hover:text-navy"
+                )}
+              >
+                {copy.cardLangAr}
+              </button>
+              <button
+                type="button"
+                onClick={() => setNoteCardLang("en")}
+                className={cn(
+                  "flex-1 cursor-pointer rounded-lg py-1.5 text-xs font-extrabold transition-colors",
+                  noteCardLang === "en"
+                    ? "bg-navy text-white"
+                    : "text-slate-600 hover:text-navy"
+                )}
+              >
+                {copy.cardLangEn}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              {ALL_DOCTOR_NOTE_KINDS.map((kind) => {
+                const active = noteCardKind === kind;
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    onClick={() => setNoteCardKind(kind)}
+                    className={cn(
+                      "cursor-pointer rounded-lg border px-2 py-1.5 text-center text-micro font-bold transition-colors",
+                      active
+                        ? "border-navy bg-navy text-white"
+                        : "border-slate-200 bg-white text-navy hover:bg-slate-50"
+                    )}
+                  >
+                    {noteKindLabels[kind]}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-canvas">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={doctorNotePreviewUrl}
+                alt={copy.doctorNoteCardTitle}
+                className="block h-auto w-full object-contain"
+              />
+            </div>
+
+            <Button
+              type="button"
+              size="sm"
+              disabled={sendingTestNote}
+              onClick={() => void handleSendTestDoctorNote()}
+              className="btn-tactile-navy h-10 w-full gap-1.5 rounded-xl text-xs font-extrabold text-white"
+            >
+              {sendingTestNote ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <Send aria-hidden="true" className="size-3.5 text-pitch" />
+              )}
+              <span>
+                {sendingTestNote
+                  ? copy.sendingTestDoctorNote
+                  : copy.sendTestDoctorNoteAction}
               </span>
             </Button>
           </section>

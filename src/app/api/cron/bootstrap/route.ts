@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { TAGS } from "@/server/services/cache";
+import { checkAndDispatchDoctorNotes } from "@/server/services/doctor-notes-dispatch";
 import { syncBootstrap } from "@/server/sync/bootstrap";
 import { runSyncJob } from "@/server/sync/runner";
 import { isCronAuthorized } from "../auth";
@@ -21,8 +22,12 @@ export async function GET(request: Request) {
   try {
     const summary = await runSyncJob("bootstrap", syncBootstrap);
     if (summary.status === "SUCCESS") revalidateTag(TAGS.bootstrap);
+    const notesSummary = await checkAndDispatchDoctorNotes().catch((err) => ({
+      ok: false,
+      error: err instanceof Error ? err.message : "notes_error",
+    }));
     return NextResponse.json(
-      { ok: summary.status !== "FAILED", summary },
+      { ok: summary.status !== "FAILED", summary, doctorNotes: notesSummary },
       { status: summary.status === "FAILED" ? 500 : 200 }
     );
   } catch (error) {
