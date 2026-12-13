@@ -1,7 +1,3 @@
-import {
-  formatPointsText,
-  pointUnitForCount,
-} from "@/components/live/live-format";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type { FplPositionId } from "./fpl-rules";
@@ -685,54 +681,46 @@ export function resolveEventShortLabel(
   }
 }
 
-/**
- * Picks the single sharpest, personalized Option B Suspense Hook from the
- * manager's real live dashboard — NEVER spoiling their exact rank, GW rank,
- * or the rival threat's name so they tap straight into `/live`.
- */
-function pickDynamicSuspenseHook(
+function resolveEventSuspenseFooter(
   locale: Locale,
-  dashboard: LiveManagerDashboardData
+  kind: LiveAlertEventKind | null
 ): string {
   const tg = getDictionary(locale).social.tg;
-
-  // 1. Unowned Rank Killer hurting this manager right now
-  const killer = dashboard.rank.killerPlayer;
-  if (
-    killer &&
-    killer.userMultiplier === 0 &&
-    (killer.ranksSwung <= -15_000 || killer.netImpactPoints <= -3)
-  ) {
-    const swing = formatCompactRankSwing(
-      killer.ranksSwung < 0 ? killer.ranksSwung : -Math.abs(killer.ranksSwung)
-    );
-    return format(tg.liveAlertHookThreat, { swing });
+  switch (kind) {
+    case "goal":
+      return tg.liveAlertSuspenseGoalFooter;
+    case "assist":
+      return tg.liveAlertSuspenseAssistFooter;
+    case "penalty_saved":
+    case "defcon":
+    case "bonus_confirmed":
+      return tg.liveAlertSuspensePositiveFooter;
+    case "penalty_missed":
+    case "red_card":
+    case "own_goal":
+    case "cs_lost":
+    case "var_goal_cancelled":
+    case "var_assist_cancelled":
+      return tg.liveAlertSuspenseNegativeFooter;
+    default:
+      return tg.liveAlertSuspenseFooter;
   }
+}
 
-  // 2. Active Auto-Sub adding real points off the bench
-  const autoSubGain =
-    dashboard.squad.netGwPoints - dashboard.squad.preSubsNetGwPoints;
-  if (autoSubGain >= 2) {
-    return format(tg.liveAlertHookAutoSub, { pts: autoSubGain });
-  }
-
-  // 3. Razor-close to flipping from Red Arrow to Green Arrow with players left
-  const safetyDelta = dashboard.rank.safetyDelta;
-  const left = dashboard.squad.toPlayScoringSlots;
-  if (safetyDelta < 0 && safetyDelta >= -6 && left > 0) {
-    return format(tg.liveAlertHookCloseGreen, {
-      pts: Math.abs(safetyDelta),
-      left,
-    });
-  }
-
-  // 4. Mini-Leagues moving live
-  return tg.liveAlertHookLeagues;
+function formatHeadlineLinesHtml(headline: string): string {
+  return headline
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => `<b>${escapeTelegramHtml(line)}</b>`)
+    .join("\n\n");
 }
 
 /**
- * Formats the emoji-rich Arabic or English Option B High-Suspense Telegram HTML
- * message + deep-link CTA button straight to `/{locale}/live?id={managerId}`.
+ * Formats the concise, high-suspense Arabic or English Telegram HTML caption
+ * matching the Doctor Fantasy brand voice (never repeating stats already
+ * displayed inside the attached broadcast PNG card) + deep-link CTA button
+ * straight to `/{locale}/live?id={managerId}`.
  */
 export function formatLiveMatchAlertTelegram({
   locale,
@@ -755,107 +743,38 @@ export function formatLiveMatchAlertTelegram({
 
   const blocks: string[] = [];
 
-  // Block 1: Event headline & player points breakdown (or /live pulse header)
-  const liveCopy = dict.live;
-  const formatSignedPtsLabel = (pts: number): string => {
-    const unit = pointUnitForCount(pts, liveCopy);
-    return `${formatSignedInt(pts)} ${unit}`;
-  };
-
   if (events.length === 0) {
     const pulseTitle = format(tg.cmdLiveTitle, {
       team: card.teamName,
       gw: dashboard.gameweekId,
     });
     blocks.push(`<b>${escapeTelegramHtml(pulseTitle)}</b>`);
+    blocks.push(escapeTelegramHtml(tg.cmdLiveFooter));
   } else if (events.length === 1) {
     const ev = events[0]!;
     const headline = resolveSingleEventHeadline(locale, ev);
-    const ptsText = formatSignedPtsLabel(ev.effectivePointsDelta);
-    const capSuffix = ev.isTripleCaptain
-      ? ` ${tg.liveAlertCapTag3x}`
-      : ev.isCaptain
-        ? ` ${tg.liveAlertCapTag2x}`
-        : "";
+    blocks.push(formatHeadlineLinesHtml(headline));
     blocks.push(
-      [
-        `<b>${escapeTelegramHtml(headline)}</b>`,
-        `👕 ${escapeTelegramHtml(ev.teamShort)} • <b>${escapeTelegramHtml(ptsText)}</b>${escapeTelegramHtml(capSuffix)}`,
-      ].join("\n")
+      escapeTelegramHtml(resolveEventSuspenseFooter(locale, ev.kind))
     );
   } else {
     const lines = events.slice(0, 4).map((ev) => {
       const label = resolveEventShortLabel(locale, ev.kind);
-      const ptsText = formatSignedPtsLabel(ev.effectivePointsDelta);
+      const ptsText = formatSignedInt(ev.effectivePointsDelta);
       const capBadge = ev.isTripleCaptain
         ? " (3×C)"
         : ev.isCaptain
           ? " (C)"
           : "";
-      return `• ${escapeTelegramHtml(label)} — <b>${escapeTelegramHtml(ev.webName)}${capBadge}</b> (${escapeTelegramHtml(ev.teamShort)}) <b>${escapeTelegramHtml(ptsText)}</b>`;
+      return `• ${escapeTelegramHtml(label)} — <b>${escapeTelegramHtml(ev.webName)}${capBadge}</b> (${escapeTelegramHtml(ptsText)})`;
     });
     blocks.push(
       [`<b>${escapeTelegramHtml(tg.liveAlertBurstTitle)}</b>`, ...lines].join(
         "\n"
       )
     );
+    blocks.push(escapeTelegramHtml(tg.liveAlertSuspenseFooter));
   }
-
-  // Block 2: Green/Red Arrow verdict + GW Points + Rank Swing (Option B: exact rank hidden!)
-  const arrowLine =
-    card.verdictTone === "up"
-      ? format(tg.liveAlertArrowGreen, {
-          delta: formatSignedPtsLabel(card.safetyDelta),
-        })
-      : card.verdictTone === "down"
-        ? format(tg.liveAlertArrowRed, {
-            need: formatPointsText(Math.abs(card.safetyDelta), liveCopy),
-          })
-        : format(tg.liveAlertArrowExact, { safety: card.safetyScore });
-
-  const swingStr =
-    card.rankDelta !== null ? formatFullRankSwing(card.rankDelta) : "—";
-  const pctStr =
-    card.rankDeltaPercent !== null
-      ? `${card.rankDeltaPercent > 0 ? "+" : ""}${card.rankDeltaPercent.toFixed(1)}%`
-      : null;
-
-  const summaryLine = pctStr
-    ? format(tg.liveAlertSummaryLineWithPct, {
-        gw: dashboard.gameweekId,
-        gwPts: card.gwPoints,
-        played: card.playedCount,
-        total: card.totalCount,
-        swing: swingStr,
-        pct: pctStr,
-      })
-    : format(tg.liveAlertSummaryLine, {
-        gw: dashboard.gameweekId,
-        gwPts: card.gwPoints,
-        played: card.playedCount,
-        total: card.totalCount,
-        swing: swingStr,
-      });
-
-  blocks.push(
-    [
-      `<b>${escapeTelegramHtml(arrowLine)}</b>`,
-      escapeTelegramHtml(summaryLine),
-    ].join("\n")
-  );
-
-  // Block 3: Personalized Dynamic Suspense Hook + Reveal CTA
-  const hookLine = pickDynamicSuspenseHook(locale, dashboard);
-  const isGoalHero = events.length === 1 && events[0]?.kind === "goal";
-  const suspenseFooter = isGoalHero
-    ? tg.liveAlertSuspenseGoalFooter
-    : tg.liveAlertSuspenseFooter;
-  blocks.push(
-    [
-      escapeTelegramHtml(hookLine),
-      `<b>${escapeTelegramHtml(suspenseFooter)}</b>`,
-    ].join("\n")
-  );
 
   return {
     html: blocks.join("\n\n"),

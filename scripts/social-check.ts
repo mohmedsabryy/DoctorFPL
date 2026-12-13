@@ -98,7 +98,7 @@ async function main() {
   assert.ok(officialAr.html.includes("🚨"), "Official AR has Doctor Fantasy siren header");
   assert.ok(officialAr.html.includes("انظروا من ارتفع سعرهم اليوم"), "Official AR uses Doctor Fantasy risers copy");
   assert.ok(officialAr.html.includes("انظروا من انخفض سعرهم اليوم"), "Official AR uses Doctor Fantasy fallers copy");
-  assert.ok(officialAr.html.includes("🛡️"), "Official AR includes squad highlight");
+  assert.ok(officialAr.html.includes("من تشكيلتك اليوم"), "Official AR includes squad highlight");
   assert.ok(officialAr.html.includes("Haaland"), "Official AR includes riser");
   assert.ok(officialAr.html.includes("Saka"), "Official AR includes faller");
 
@@ -189,6 +189,7 @@ async function main() {
     firstMatchLabel: "FUL vs BRE",
   });
   assert.ok(deadline30mAr.html.includes("النداء الأخير"), "T30M AR uses Final Call copy");
+  assert.ok(deadline30mAr.html.includes("FUL vs BRE"), "T30M AR includes first kickoff match");
 
   const deadlineAr = formatDeadlineReminderMessage({
     locale: "ar",
@@ -204,7 +205,6 @@ async function main() {
     },
   });
   assert.ok(deadlineAr.html.includes("الوقت ينفددددد"), "Urgent T10M AR uses Doctor Fantasy countdown");
-  assert.ok(deadlineAr.html.includes("ARS vs CHE"), "Includes first kickoff match");
   assert.ok(deadlineAr.html.includes("Haaland"), "Includes captain name");
   assert.ok(deadlineAr.buttons.length === 2, "Includes 2 rows of quick action buttons");
 

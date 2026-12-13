@@ -590,6 +590,7 @@ export function formatDeadlineReminderMessage({
   let countdown: string;
   let footer: string;
   let showDeadlineTimestamp = true;
+  let showFirstMatch = false;
   let plannerPrimary = false;
 
   switch (tier) {
@@ -598,6 +599,7 @@ export function formatDeadlineReminderMessage({
       countdown = format(tg.deadlineT24hCountdown, { gw: gameweekId });
       footer = tg.deadlineT24hFooter;
       showDeadlineTimestamp = true;
+      showFirstMatch = false;
       plannerPrimary = true;
       break;
     case "T6H":
@@ -605,6 +607,7 @@ export function formatDeadlineReminderMessage({
       countdown = format(tg.deadlineT6hCountdown, { gw: gameweekId });
       footer = tg.deadlineT6hFooter;
       showDeadlineTimestamp = true;
+      showFirstMatch = false;
       plannerPrimary = false;
       break;
     case "T2H":
@@ -612,13 +615,15 @@ export function formatDeadlineReminderMessage({
       countdown = format(tg.deadlineT2hCountdown, { gw: gameweekId });
       footer = tg.deadlineT2hFooter;
       showDeadlineTimestamp = false;
+      showFirstMatch = false;
       plannerPrimary = true;
       break;
     case "T1H":
-      title = tg.deadlineT1hTitle;
+      title = format(tg.deadlineT1hTitle, { gw: gameweekId });
       countdown = format(tg.deadlineT1hCountdown, { gw: gameweekId });
       footer = tg.deadlineT1hFooter;
       showDeadlineTimestamp = false;
+      showFirstMatch = true;
       plannerPrimary = false;
       break;
     case "T30M":
@@ -626,6 +631,7 @@ export function formatDeadlineReminderMessage({
       countdown = format(tg.deadlineT30mCountdown, { gw: gameweekId });
       footer = tg.deadlineT30mFooter;
       showDeadlineTimestamp = false;
+      showFirstMatch = true;
       plannerPrimary = false;
       break;
     case "T10M":
@@ -633,6 +639,7 @@ export function formatDeadlineReminderMessage({
       countdown = format(tg.deadlineT10mCountdown, { gw: gameweekId });
       footer = tg.deadlineT10mFooter;
       showDeadlineTimestamp = false;
+      showFirstMatch = false;
       plannerPrimary = false;
       break;
   }
@@ -642,7 +649,7 @@ export function formatDeadlineReminderMessage({
     const formattedDeadline = formatDeadlineLocalTime(locale, deadlineIso);
     detailLines.push(format(tg.deadlineTimeLabel, { time: formattedDeadline }));
   }
-  if (firstMatchLabel) {
+  if (showFirstMatch && firstMatchLabel) {
     detailLines.push(
       format(tg.deadlineFirstMatchLabel, { match: firstMatchLabel })
     );

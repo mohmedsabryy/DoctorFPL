@@ -396,9 +396,13 @@ async function main() {
   assert.equal(arMsg.html.includes("2,927,752"), false, "Option B AR must NOT reveal exact live rank");
   assert.equal(enMsg.html.includes("2,927,752"), false, "Option B EN must NOT reveal exact live rank");
   assert.equal(arMsg.html.includes("1,240,000"), false, "Option B AR must NOT reveal GW rank");
-  assert.equal(arMsg.html.includes("Saka"), false, "Option B AR suspense hook must NOT spoil rival threat name");
-  assert.equal(arMsg.html.includes("+112,450"), true, "Option B AR must display rank swing");
-  assert.equal(enMsg.html.includes("+112,450"), true, "Option B EN must display rank swing");
+  assert.equal(arMsg.html.includes("Saka"), false, "Option B AR must NOT spoil rival threat name");
+  assert.equal(arMsg.html.includes("انظر من سجل هدف للتو"), true, "AR uses founder's exact 3-line goal voice");
+  assert.equal(arMsg.html.includes("كابتنك Haaland"), true, "AR names captain cleanly");
+  assert.equal(arMsg.html.includes("ترتيبك تغير بشكل ملحوظ بعد الهدف"), true, "AR ends with founder's suspense CTA");
+  assert.equal(arMsg.html.includes("سهم أخضر"), false, "AR caption must NOT repeat arrow/points already shown on PNG card");
+  assert.equal(arMsg.card.rankDelta, 112_450, "Rank swing lives cleanly on the PNG card");
+  assert.equal(enMsg.card.rankDelta, 112_450, "EN rank swing lives cleanly on the PNG card");
   assert.equal(arMsg.button.url.includes("/ar/live?id=696395"), true, "AR button must deep-link to /ar/live?id=...");
   assert.equal(enMsg.button.url.includes("/en/live?id=696395"), true, "EN button must deep-link to /en/live?id=...");
 

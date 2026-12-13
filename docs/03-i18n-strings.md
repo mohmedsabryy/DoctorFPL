@@ -1594,28 +1594,23 @@ numeral systems inside one table destroys column scanning.
 | `settings.notifications.rateLimited` | Too many requests. Wait a moment and try again. | محاولات كثيرة متتالية. انتظر لحظة ثم حاول مجددًا. |
 | `settings.notifications.botWelcome` | Welcome {name}! Your DoctorFPL account is now linked.
 You'll receive FPL deadline reminders, price alerts, and breaking updates based on your preferences.
-Send /help to view commands or /stop anytime to pause alerts. | أهلًا بيك يا {name} في بوت دكتور فانتازي الرسمي🤩👋
-تم ربط حسابك بنجاح✅️.. هتوصلك هنا تذكيرات الديدلاين، تغيّرات الأسعار، والتسريبات العاجلة حسب تفضيلاتك.
-ابعت /help لعرض الأوامر أو /stop لإيقاف التنبيهات مؤقتًا 🕵‍♂️ |
-| `settings.notifications.botWelcomeTitle` | 👋 Welcome {name} to the official DoctorFPL Bot! ⚽🔥 | أهلًا بيك يا {name} في بوت دكتور فانتازي الرسمي🤩👋 |
+Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك يا {name} في بوت دكتور فانتازي🤩👋
+تم ربط حسابك بنجاح✅️.. ستصلك هنا تذكيرات الديدلاين، تغيّرات الأسعار، وأهم أخبار الجولات.
+أرسل /help لعرض الأوامر أو /stop لإيقاف التنبيهات مؤقتًا. |
+| `settings.notifications.botWelcomeTitle` | 👋 Welcome {name} to the official DoctorFPL Bot! ⚽🔥 | أهلًا بك يا {name} في بوت دكتور فانتازي🤩👋 |
 | `settings.notifications.botWelcomeFeatures` | ✅ Your account is linked! You now unlock:
 • ⚡ Live match alerts when your players haul + your Green/Red Arrow card
 • ⏰ Custom FPL deadline reminders + squad injury check
 • 💰 Instant nightly price changes & pre-midnight warnings
 • 📰 Breaking lineup leaks, press conferences & tactical posts
-• 📲 Quick commands: /live • /prices • /deadline • /myteam • /settings | تم ربط حسابك بنجاح✅️.. جاهز تخطف السهم الأخضر كل جولة؟🔥
+• 📲 Quick commands: /live • /prices • /deadline • /myteam • /settings | تم ربط حسابك بنجاح✅️
 
-هتوصلك هنا فورًا:
-• ⚡ تنبيهات لحظية لأهداف وأسيست وبونص لاعبيك + بطاقة السهم المباشر
-• ⏰ تذكيرات الديدلاين بمواعيدك + فحص إصابات تشكيلتك قبل القفل
-• 💰 تغيّرات الأسعار الرسمية وتحذير ما قبل منتصف الليل
-• 📰 التسريبات العاجلة والمؤتمرات الصحفية ومحتوى الدوك
-• 📲 أوامر سريعة: /live • /prices • /deadline • /myteam • /settings |
-| `settings.notifications.botWelcomeFooter` | Send /help for commands or /stop anytime to pause alerts. | ابعت /help لعرض كل الأوامر أو /stop لو حبيت توقف التنبيهات مؤقتًا 🕵‍♂️ |
-| `settings.notifications.botOpenSiteButton` | 🌐 Open DoctorFPL ↗ | 🕵‍♂️ افتح موقع دكتور فانتازي ↗ |
-| `settings.notifications.botPaused` | ⏸️ DoctorFPL alerts are paused. Send /start anytime to resume them. | ⏸️ تم إيقاف تنبيهات دكتور فانتازي مؤقتًا.. ابعت /start في أي وقت وترجع تاني فورًا 👋 |
-| `settings.notifications.botResumed` | ✅ DoctorFPL alerts are active on your account again! ⚽ | رجعنالك تاني🔥🤩.. تنبيهات دكتور فانتازي مفعّلة لحسابك الآن✅️ |
-| `settings.notifications.botTestAlert` | 🔔 Test alert from DoctorFPL — your Telegram is connected and ready for deadline reminders & breaking team news! 🔥 | 🔔 تجربة سريعة من دكتور فانتازي🤩👋.. حسابك مربوط وجاهز تمامًا لاستقبال تنبيهات الديدلاين، الأسعار، والماتشات المباشرة🔥🕵‍♂️ |
+ستصلك هنا تلقائيًا تنبيهات أهداف لاعبيك، تذكيرات الديدلاين، تغيّرات الأسعار، وأهم أخبار الجولات🔥🕵‍♂️ |
+| `settings.notifications.botWelcomeFooter` | Send /help for commands or /stop anytime to pause alerts. | أرسل /help لعرض الأوامر السريعة أو /settings لتخصيص التنبيهات👇 |
+| `settings.notifications.botOpenSiteButton` | 🌐 Open DoctorFPL ↗ | افتح موقع دكتور فانتازي 🕵‍♂️ |
+| `settings.notifications.botPaused` | ⏸️ DoctorFPL alerts are paused. Send /start anytime to resume them. | تم إيقاف التنبيهات مؤقتًا❌️👋.. أرسل /start في أي وقت لإعادة تفعيلها. |
+| `settings.notifications.botResumed` | ✅ DoctorFPL alerts are active on your account again! ⚽ | تم إعادة تفعيل تنبيهات دكتور فانتازي لحسابك✅️🔥 |
+| `settings.notifications.botTestAlert` | 🔔 Test alert from DoctorFPL — your Telegram is connected and ready for deadline reminders & breaking team news! 🔥 | خبر جميل🤩👋.. حسابك مربوط بنجاح وجاهز لاستقبال تنبيهات دكتور فانتازي✅️🕵‍♂️ |
 
 #### settings.linkedAccounts
 
@@ -1849,14 +1844,14 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بي�
 
 | Key | English | العربية |
 |---|---|---|
-| `news.telegramAlert.quickPostPrefix` | ⚡ Quick Update — DoctorFPL | ⚡ تحديث سريع من الدوك 🕵‍♂️ |
-| `news.telegramAlert.leakPrefix` | 🚨 Breaking FPL Leak | 🚨 تسريب فانتازي عاجل 🔥👀 |
-| `news.telegramAlert.pressPrefix` | 🎙️ Press Conference | 🎙️ ملخص المؤتمر الصحفي 🕵‍♂️ |
-| `news.telegramAlert.tipPrefix` | 💡 DoctorFPL Scout Tip | 💡 نصيحة الدوك للجولة 🔥 |
-| `news.telegramAlert.articlePrefix` | 📰 New FPL Article | 📰 تحليل جديد من دكتور فانتازي 🕵‍♂️ |
+| `news.telegramAlert.quickPostPrefix` | ⚡ Quick Update — DoctorFPL | ⚡ تحديث سريع — دكتور فانتازي |
+| `news.telegramAlert.leakPrefix` | 🚨 Breaking FPL Leak | 🚨 تسريب عاجل 👀 |
+| `news.telegramAlert.pressPrefix` | 🎙️ Press Conference | 🎙️ مؤتمر صحفي |
+| `news.telegramAlert.tipPrefix` | 💡 DoctorFPL Scout Tip | 💡 نصيحة الدوك 🕵‍♂️ |
+| `news.telegramAlert.articlePrefix` | 📰 New FPL Article | 📰 مقال جديد — دكتور فانتازي |
 | `news.telegramAlert.gwTag` | GW {gw} | الجولة {gw} |
-| `news.telegramAlert.openButton` | 📖 Read Full Post on DoctorFPL ↗ | 🕵‍♂️ اقرأ التفاصيل كاملة على دكتور فانتازي ↗ |
-| `news.telegramAlert.readMore` | Read full details on DoctorFPL: | اقرأ التفاصيل كاملة على موقع دكتور فانتازي 👇 |
+| `news.telegramAlert.openButton` | 📖 Read Full Post on DoctorFPL ↗ | اقرأ التفاصيل على دكتور فانتازي 🕵‍♂️ |
+| `news.telegramAlert.readMore` | Read full details on DoctorFPL: | اقرأ التفاصيل كاملة على موقع دكتور فانتازي👇 |
 | `news.telegramAlert.playersLine` | 👤 Players: {players} | 👤 اللاعبون: {players} |
 | `news.telegramAlert.shareMenuTitle` | Share post | مشاركة المنشور |
 | `news.telegramAlert.shareCopyLink` | Copy link | نسخ الرابط |
@@ -3056,10 +3051,10 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بي�
 | `social.tg.priceFallersHeader` | Look who dropped in price tonight😬❌️
 (-£0.1m): | انظروا من انخفض سعرهم اليوم😬❌️
 (-£0.1m): |
-| `social.tg.priceNoChanges` | 😴 Quiet night — zero FPL price changes recorded. | 😴 ليلة هادئة جدًا — مفيش أي لاعب تغيّر سعره اليوم! |
-| `social.tg.priceSquadHeader` | 🛡️ In Your FPL Squad Tonight👀: | 🛡️ من تشكيلتك اليوم👀: |
+| `social.tg.priceNoChanges` | 😴 Quiet night — zero FPL price changes recorded. | لا توجد أي تغيّرات في أسعار اللاعبين اليوم✅️ |
+| `social.tg.priceSquadHeader` | 🛡️ In Your FPL Squad Tonight👀: | ● من تشكيلتك اليوم👀: |
 | `social.tg.priceFooter` | Never miss live FPL price predictions on DoctorFPL 🕵‍♂️👇 | لا تفوتك توقعات الأسعار لحظة بلحظة على دكتور فانتازي 🕵‍♂️👇 |
-| `social.tg.priceOpenButton` | 💰 Open Live Price Changes ↗ | 💰 توقعات الأسعار على دكتور فانتازي ↗ |
+| `social.tg.priceOpenButton` | 💰 Open Live Price Changes ↗ | توقعات الأسعار على دكتور فانتازي 🕵‍♂️ |
 | `social.tg.pricePredictTitle` | ⚠️ Price Change Warning — Before Midnight!👀 | ⚠️ تحذير تغيّر الأسعار — قبل منتصف الليل!👀 |
 | `social.tg.pricePredictMeta` | ⏳ Only {hoursPhrase} left until tonight's price update🥶🔥
 
@@ -3081,23 +3076,23 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بي�
 | `social.tg.hoursNomMany` | {hours} hours | {hours} ساعة |
 | `social.tg.pricePredictRisersHeader` | ● Likely to Rise👇: | ● متوقع ارتفاع سعر👇: |
 | `social.tg.pricePredictFallersHeader` | ● Likely to Fall👇: | ● متوقع انخفاض سعر👇: |
-| `social.tg.pricePredictSquadHeader` | 🛡️ Alert for Your FPL Squad👀: | 🛡️ تنبيه خاص لتشكيلتك👀: |
-| `social.tg.pricePredictSquadRise` | 🟢 ▲ {name} ({pct}%) — set to rise tonight🔥 | 🟢 ▲ {name} ({pct}%) — قرب يرتفع سعره الليلة🔥 |
-| `social.tg.pricePredictSquadFall` | 🔴 ▼ {name} ({pct}%) — move before he drops tonight😬 | 🔴 ▼ {name} ({pct}%) — الحق قبل ما ينخفض سعره الليلة😬 |
+| `social.tg.pricePredictSquadHeader` | 🛡️ Alert for Your FPL Squad👀: | ● من تشكيلتك الليلة👀: |
+| `social.tg.pricePredictSquadRise` | 🟢 ▲ {name} ({pct}%) — set to rise tonight🔥 | 🟢 ▲ {name} ({pct}%) — متوقع ارتفاع سعره الليلة🔥 |
+| `social.tg.pricePredictSquadFall` | 🔴 ▼ {name} ({pct}%) — move before he drops tonight😬 | 🔴 ▼ {name} ({pct}%) — متوقع انخفاض سعره الليلة😬 |
 | `social.tg.pricePredictFooter` | Track all upcoming FPL price predictions on DoctorFPL..🔝👇 | يمكنك متابعة جميع توقعات الأسعار للأيام المقبلة من خلال موقع دكتور فانتازي..🔝👇 |
 | `social.tg.greetingMorning` | Good morning | صباح الخير |
 | `social.tg.greetingEvening` | Good evening | مساء الخير |
 | `social.tg.deadlineTimeCairoMeccaSame` | {date}, {time} UK | {date}، {time} بتوقيت القاهرة ومكة |
 | `social.tg.deadlineTimeCairoMeccaSplit` | {date}, {cairo} Cairo / {mecca} Mecca | {date}، {cairo} بتوقيت القاهرة / {mecca} بتوقيت مكة |
-| `social.tg.deadlineTitle` | ⏰ FPL Deadline Reminder — GW {gw}🔥 | ⏰ تذكير ديدلاين الفانتازي — الجولة ({gw})🔥 |
+| `social.tg.deadlineTitle` | ⏰ FPL Deadline Reminder — GW {gw}🔥 | ⏳ تذكير ديدلاين الجولة ({gw})🥶🔜 |
 | `social.tg.deadlineUrgentTitle` | 🚨 FINAL CALL — GW {gw} Deadline! | 🚨 النداء الأخير — ديدلاين الجولة ({gw})! |
 | `social.tg.deadlineCountdown` | ⏳ Only {remaining} left before transfers lock🥶🔜 | ⏳ متبقي {remaining} فقط على ديدلاين الجولة🥶🔜 |
 | `social.tg.deadlineT24hTitle` | 🚨 BUCKLE UP 🚨 | 🚨 اربطوا الأحزمة 🚨 |
 | `social.tg.deadlineT24hCountdown` | ⏳ Only 24 hours left until the GW {gw} deadline🔥🤩! | ⏳ متبقي 24 ساعة فقط على ديدلاين الجولة ({gw})🔥🤩! |
 | `social.tg.deadlineT24hFooter` | DoctorFPL has key squad upgrades and transfer ideas waiting for your team 👀👇 | دكتور فانتازي يقترح تعديلات مهمة جدًا على تشكيلتك لا تفوتك على موقعنا👀👇 |
-| `social.tg.deadlineT6hTitle` | ⏰ GW {gw} Deadline Getting Close 👀🔥 | ⏰ اقترب ديدلاين الجولة ({gw}) يا ملوك الفانتازي 👀🔥 |
-| `social.tg.deadlineT6hCountdown` | ⏳ Only 6 hours left until the GW {gw} deadline! | ⏳ متبقي 6 ساعات فقط على ديدلاين الجولة ({gw})! |
-| `social.tg.deadlineT6hFooter` | Check the latest injury news, press conferences & Doctor Suggest before the rush 🕵‍♂️👇 | راجع أخبار الإصابات والمؤتمرات الصحفية وتوقعات الدوك لتشكيلتك قبل الزحمة 🕵‍♂️👇 |
+| `social.tg.deadlineT6hTitle` | ⏳ Only 6 hours left until the GW {gw} deadline🥶🔜 | ⏳ متبقي 6 ساعات فقط على ديدلاين الجولة ({gw})🥶🔜 |
+| `social.tg.deadlineT6hCountdown` | Transfer lock is getting close👀 | اقترب موعد إغلاق التغييرات👀 |
+| `social.tg.deadlineT6hFooter` | Check injury updates & Doctor Suggest moves for your squad now👀👇 | راجع أخبار الإصابات وتعديلات فريقك المقترحة على موقع دكتور فانتازي الآن👀👇 |
 | `social.tg.deadlineT2hTitle` | {greeting} DoctorFPL managers🤩👋.. | {greeting} على متابعي دكتور فانتازي🤩👋.. |
 | `social.tg.deadlineT2hCountdown` | Only 2 hours left until the GW {gw} deadline🥶🔜 | ساعتان تفصلنا عن ديدلاين الجولة ({gw})🥶🔜 |
 | `social.tg.deadlineT2hFooter` | Torn between transfer options or captaincy picks..🤔⁉️
@@ -3105,9 +3100,9 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بي�
 Jump into the Team Planner now to see Doctor Suggest's best moves & top captain for your squad🕵‍♂️👇 | محتار بين عدة تغييرات أو في اختيار الكابتن..🤔⁉️
 
 ادخل دلوقتي على تخطيط فريقك وشوف اقتراح الدكتور لفريقك وأفضل كابتن بوجهة نظر الدوك🕵‍♂️👇 |
-| `social.tg.deadlineT1hTitle` | 🔥 1 HOUR TO DEADLINE! ⏰👀 | 🔥 ساعة واحدة بس على الديدلاين! ⏰👀 |
-| `social.tg.deadlineT1hCountdown` | ⏳ Just 1 hour left until GW {gw} locks🥶🔜 | ⏳ متبقي ساعة واحدة فقط وتقفل تغييرات الجولة ({gw})🥶🔜 |
-| `social.tg.deadlineT1hFooter` | Keep an eye on late team leaks and lock your final XI before the clock runs out 🕵‍♂️👇 | عينك على التسريبات الأخيرة وتشكيلة الدوك المقترحة قبل ما الوقت يجري 🕵‍♂️👇 |
+| `social.tg.deadlineT1hTitle` | ⏳ Only 1 hour left until the GW {gw} deadline🥶🔜 | ⏳ ساعة واحدة فقط تفصلنا عن ديدلاين الجولة ({gw})🥶🔜 |
+| `social.tg.deadlineT1hCountdown` | Deadline lock is coming up fast👀 | الوقت يقترب سريعًا👀 |
+| `social.tg.deadlineT1hFooter` | Check late team leaks and lock your final XI before GW lock👀👇 | راجع التسريبات الأخيرة وتشكيلتك قبل إغلاق الجولة👀👇 |
 | `social.tg.deadlineT30mTitle` | 🚨 FINAL CALL 🚨 | 🚨 النداء الأخير 🚨 |
 | `social.tg.deadlineT30mCountdown` | ⏳ Only 30 minutes left until the GW {gw} deadline🥶‼️ | ⏳ متبقي 30 دقيقة فقط على ديدلاين الجولة ({gw})🥶‼️ |
 | `social.tg.deadlineT30mFooter` | Perfect time to double-check your Captain, Bench Order & Transfers before lock 🤩👇 | وقت مثالي لتراجع الكابتن، ترتيب الدكة، والتبديلات قبل الديدلاين 🤩👇 |
@@ -3116,47 +3111,43 @@ Jump into the Team Planner now to see Doctor Suggest's best moves & top captain 
 | `social.tg.deadlineT10mFooter` | Don't overthink late tinkering — a split-second mistake can hurt for Gameweeks😬‼️ | احذر التفكير المفرط والقرارات المتأخرة، الخطأ لحظة والندم جولات😬‼️ |
 | `social.tg.deadlineTimeLabel` | ✅️ Deadline: {time} | ✅️ موعد الديدلاين: {time} |
 | `social.tg.deadlineFirstMatchLabel` | ⚽ First Kick-off: {match} | ⚽ أول مباراة: {match} |
-| `social.tg.deadlineSquadHeader` | 🛡️ Quick Check on Your Linked Squad: | 🛡️ فحص سريع لتشكيلتك المربوطة: |
-| `social.tg.deadlineSquadFlagged` | ⚠️ {count} player(s) flagged in your squad👀: | ⚠️ فيه {count} لاعب/لاعبين بحالة إصابة أو شك في تشكيلتك👀: |
-| `social.tg.deadlineSquadAllFit` | Good news✅️.. All 15 players in your squad are fit🔥 | خبر جميل✅️.. كل الـ 15 لاعب في تشكيلتك جاهزين بدون إصابات🔥 |
-| `social.tg.deadlineSquadCaptain` | 👑 Current Captain: {captain} | 👑 كابتنك الحالي: {captain} |
+| `social.tg.deadlineSquadHeader` | 🛡️ Quick Check on Your Linked Squad: | ● فحص سريع لتشكيلتك👀: |
+| `social.tg.deadlineSquadFlagged` | ⚠️ {count} player(s) flagged in your squad👀: | ⚠️ يوجد {count} لاعب بحالة إصابة أو شك في فريقك: |
+| `social.tg.deadlineSquadAllFit` | Good news✅️.. All 15 players in your squad are fit🔥 | جميع لاعبي تشكيلتك جاهزون الآن✅️ |
+| `social.tg.deadlineSquadCaptain` | 👑 Current Captain: {captain} | كابتنك الحالي: {captain} |
 | `social.tg.deadlineFooter` | Perfect time to lock your Captain, Bench Order & Transfers 🤩👇 | وقت مثالي لتراجع الكابتن، ترتيب الدكة، والتبديلات قبل الديدلاين 🤩👇 |
-| `social.tg.deadlinePlannerBtn` | 🧠 Team Planner & Doctor Suggest ↗ | 🧠 تخطيط فريقك واقتراح الدكتور ↗ |
-| `social.tg.deadlinePricesBtn` | 💰 Price Changes ↗ | 💰 تغيّرات الأسعار ↗ |
-| `social.tg.deadlineNewsBtn` | 📰 Doctor Content ↗ | 📰 محتوى الدكتور ↗ |
+| `social.tg.deadlinePlannerBtn` | 🧠 Team Planner & Doctor Suggest ↗ | تخطيط فريقك واقتراح الدكتور 🕵‍♂️ |
+| `social.tg.deadlinePricesBtn` | 💰 Price Changes ↗ | تغيّرات الأسعار 🔝 |
+| `social.tg.deadlineNewsBtn` | 📰 Doctor Content ↗ | محتوى الدكتور 🕵‍♂️ |
 | `social.tg.deadlineLockedTitle` | Time's up❌️👋 | لا مزيد من الوقت❌️👋 |
 | `social.tg.deadlineLockedBody` | GW {gw} deadline has officially passed🔥🤩 | حان موعد ديدلاين الجولة ({gw})🔥🤩 |
-| `social.tg.deadlineLockedBtn` | ⚽ Follow GW Fixtures ↗ | ⚽ متابعة مباريات الجولة ↗ |
+| `social.tg.deadlineLockedBtn` | ⚽ Follow GW Fixtures ↗ | مباريات الجولة ⚽ |
 | `social.tg.gwUpdatedTitle` | Good news for DoctorFPL managers🔥🕵‍♂️.. | خبر جميل لمتابعي دكتور فانتازي🔥🕵‍♂️.. |
 | `social.tg.gwUpdatedBody` | All GW {gw} data is now live & updated✅️
 
 Track your players' Effective Ownership & compare against rivals right now🤩👇 | تم تحديث جميع البيانات الخاصة بالجولة ({gw})✅️
 
 يمكنك متابعة ملكية لاعبيك ومقارنتها مع فرق المنافسين الآن🤩👇 |
-| `social.tg.gwUpdatedBtn` | 🚀 Track Your Live Rank & Squad Now ↗ | 🚀 تابع فريقك والترتيب المباشر الآن ↗ |
-| `social.tg.channelTestTitle` | DoctorFPL Official Channel Connected🔥✅️ | تم ربط قناة دكتور فانتازي الرسمية بنجاح🔥✅️ |
+| `social.tg.gwUpdatedBtn` | 🚀 Track Your Live Rank & Squad Now ↗ | تابع ترتيبك وملكية لاعبيك الآن 🤩 |
+| `social.tg.channelTestTitle` | DoctorFPL Official Channel Connected🔥✅️ | تم ربط قناة دكتور فانتازي بنجاح✅️🔥 |
 | `social.tg.channelTestBody` | All systems go🤩🚀
 • 💰 Instant nightly FPL price changes + graphic card
 • ⚠️ Pre-midnight price warnings
 • ⏰ Deadline reminders + GW locked & updated alerts
-• 📰 Breaking leaks, press conferences & Doctor Content🕵‍♂️ | جاهزين ننطلق يا ملوك الفانتازي🤩🚀
-• 💰 تغيّرات الأسعار الرسمية يوميًا + بطاقة الصورة
-• ⚠️ تحذير الأسعار قبل منتصف الليل
-• ⏰ تذكيرات الديدلاين + إشعار قفل وتحديث الجولة
-• 📰 التسريبات العاجلة والمؤتمرات ومحتوى الدوك أول بأول🕵‍♂️ |
+• 📰 Breaking leaks, press conferences & Doctor Content🕵‍♂️ | القناة جاهزة الآن لاستقبال تنبيهات الأسعار، الديدلاين، وتحديثات الجولات تلقائيًا🕵‍♂️👇 |
 | `social.tg.cmdPricesTitle` | 📊 Tonight's Top FPL Price Movers (GW {gw}) | ⚠️ أقرب اللاعبين لتغيّر السعر الليلة (الجولة {gw})👀 |
-| `social.tg.cmdPricesEmpty` | ✨ No players are close to moving right now — market is calm. | السوق هادي جدًا دلوقتي😴.. مفيش لاعبين قريبين من تغيّر السعر الليلة. |
-| `social.tg.cmdDeadlineTitle` | ⏰ Next FPL Deadline — GW {gw} | ⏰ الديدلاين القادم — الجولة ({gw})🔥 |
-| `social.tg.cmdDeadlineNone` | 📅 No upcoming Gameweek deadline scheduled right now. | 📅 مفيش ديدلاين قادم مجدول حاليًا. |
-| `social.tg.cmdMyTeamUnlinked` | 🔗 Link your DoctorFPL account first to scan your 15-man FPL squad here! | 🔗 اربط حسابك في دكتور فانتازي الأول علشان نفحصلك تشكيلتك الـ 15 مباشرة من هنا👀👇 |
-| `social.tg.cmdMyTeamUnlinkedBtn` | 🔗 Open Profile & Link Account ↗ | 🔗 افتح حسابي واربط التليجرام ↗ |
-| `social.tg.cmdMyTeamNoFplId` | ⚽ Your Telegram is linked, but no FPL Manager ID is saved yet! Add your FPL ID on your Profile to unlock /myteam. | تليجرام مربوط بنجاح✅️، لكن لسه مضفتش رقم فريقك (FPL ID)! ضيفه من صفحة حسابي علشان نفعّل أمر /myteam 🕵‍♂️👇 |
-| `social.tg.cmdMyTeamTitle` | 🛡️ Squad Pulse — {team} (GW {gw}) | 🛡️ فحص سريع لتشكيلتك — {team} (الجولة {gw})🕵‍♂️ |
-| `social.tg.cmdMyTeamFlagsHeader` | ⚠️ Availability Flags: | ⚠️ حالات الإصابات والشكوك في فريقك: |
-| `social.tg.cmdMyTeamAllFit` | ✅ Zero injuries or suspensions in your 15-man squad! | خبر جميل🔥.. كل الـ 15 لاعب في تشكيلتك جاهزين بدون أي إصابات أو إيقافات✅️ |
-| `social.tg.cmdMyTeamPricesHeader` | 💰 Tonight's Price Risk / Gain: | 💰 لاعبين في تشكيلتك قرب يتغيّر سعرهم الليلة👀: |
-| `social.tg.cmdMyTeamNoMovers` | 😌 None of your 15 players are close to a price change tonight. | اطمئن😌.. مفيش أي لاعب في تشكيلتك مهدد بتغيّر السعر الليلة. |
-| `social.tg.cmdSettingsTitle` | ⚙️ Your DoctorFPL Bot Preferences | ⚙️ تحكم في إشعارات بوت دكتور فانتازي 🕵‍♂️ |
+| `social.tg.cmdPricesEmpty` | ✨ No players are close to moving right now — market is calm. | السوق هادئ الآن.. لا يوجد لاعبون قريبون من تغيّر السعر الليلة✅️ |
+| `social.tg.cmdDeadlineTitle` | ⏰ Next FPL Deadline — GW {gw} | ⏳ الديدلاين القادم — الجولة ({gw})🥶🔜 |
+| `social.tg.cmdDeadlineNone` | 📅 No upcoming Gameweek deadline scheduled right now. | لا يوجد ديدلاين قادم مجدول حاليًا. |
+| `social.tg.cmdMyTeamUnlinked` | 🔗 Link your DoctorFPL account first to scan your 15-man FPL squad here! | اربط حسابك على موقع دكتور فانتازي أولًا لفحص تشكيلتك من هنا👀👇 |
+| `social.tg.cmdMyTeamUnlinkedBtn` | 🔗 Open Profile & Link Account ↗ | ربط حسابك على دكتور فانتازي 🕵‍♂️ |
+| `social.tg.cmdMyTeamNoFplId` | ⚽ Your Telegram is linked, but no FPL Manager ID is saved yet! Add your FPL ID on your Profile to unlock /myteam. | حسابك مربوط بالتليجرام✅️.. أضف رقم فريقك (FPL ID) من صفحة حسابك لتفعيل فحص التشكيلة👀👇 |
+| `social.tg.cmdMyTeamTitle` | 🛡️ Squad Pulse — {team} (GW {gw}) | فحص سريع لتشكيلتك — {team} (الجولة {gw})🕵‍♂️ |
+| `social.tg.cmdMyTeamFlagsHeader` | ⚠️ Availability Flags: | ● حالات الإصابات والشكوك⚠️: |
+| `social.tg.cmdMyTeamAllFit` | ✅ Zero injuries or suspensions in your 15-man squad! | جميع لاعبي تشكيلتك جاهزون بدون إصابات✅️ |
+| `social.tg.cmdMyTeamPricesHeader` | 💰 Tonight's Price Risk / Gain: | ● لاعبو تشكيلتك القريبون من تغيّر السعر👀: |
+| `social.tg.cmdMyTeamNoMovers` | 😌 None of your 15 players are close to a price change tonight. | لا يوجد لاعب في تشكيلتك مهدد بتغيّر السعر الليلة✅️ |
+| `social.tg.cmdSettingsTitle` | ⚙️ Your DoctorFPL Bot Preferences | ⚙️ إعدادات تنبيهات دكتور فانتازي |
 | `social.tg.cmdSettingsBtnLiveOn` | ⚡ Live Match Alerts: ON ✅ | ⚡ تنبيهات الماتشات المباشرة: مفعّلة ✅ |
 | `social.tg.cmdSettingsBtnLiveOff` | ⚡ Live Match Alerts: OFF 🔇 | ⚡ تنبيهات الماتشات المباشرة: متوقفة 🔇 |
 | `social.tg.cmdSettingsBtnPriceOn` | 💰 Price Alerts: ON ✅ | 💰 تنبيهات الأسعار: مفعّلة ✅ |
@@ -3173,20 +3164,20 @@ Track your players' Effective Ownership & compare against rivals right now🤩�
 • /myteam — Scan your 15-man squad for injuries & price risks
 • /settings — Quick alert toggles & language
 • /stop — Pause alerts
-• /start — Resume alerts | 🕵‍♂️ <b>أوامر بوت دكتور فانتازي السريعة</b>
+• /start — Resume alerts | <b>أوامر بوت دكتور فانتازي السريعة🕵‍♂️</b>
 
-• /live — بطاقة السهم الأخضر/الأحمر ونقاط فريقك المباشرة الآن🔥
-• /prices — أقرب اللاعبين للارتفاع والانخفاض الليلة💰
-• /deadline — العد التنازلي الدقيق للديدلاين القادم⏰
-• /myteam — فحص إصابات وتغيّرات أسعار لاعبي تشكيلتك🛡️
-• /settings — تعديل سريع للتنبيهات واللغة⚙️
-• /stop — إيقاف الإشعارات مؤقتًا⏸️
-• /start — إعادة تفعيل الإشعارات✅️ |
-| `social.tg.cmdLiveNoFplId` | ⚽ Your Telegram is linked, but no FPL Manager ID is saved yet! Add your FPL ID on your Profile to unlock /live and live match alerts. | تليجرام مربوط بنجاح✅️، لكن لسه مضفتش رقم فريقك (FPL ID)! ضيفه من صفحة حسابي علشان تشتغل معاك بطاقة /live وتنبيهات الماتشات المباشرة 🕵‍♂️👇 |
-| `social.tg.cmdLiveUpdating` | ⏳ FPL is currently updating Gameweek {gw} after the deadline. Your live card will unlock as soon as squads go live! | ⏳ لعبة الفانتازي بتحدث بيانات الجولة ({gw}) بعد الديدلاين دلوقتي.. أول ما تفتح التشكيلات هتوصلك بطاقتك المباشرة فورًا🔥🕵‍♂️ |
-| `social.tg.cmdLiveUnavailable` | ⚠️ Could not load your live Gameweek card right now. Try again in a moment or check directly on DoctorFPL. | ⚠️ تعذر تحميل بطاقتك المباشرة دلوقتي.. جرّب تاني بعد لحظة أو تابع مباشرة على موقع دكتور فانتازي🕵‍♂️👇 |
-| `social.tg.cmdLiveTitle` | ⚡ Live Matchday Pulse — {team} (GW {gw}) | ⚡ وضع فريقك المباشر الآن — {team} (الجولة {gw})🔥 |
-| `social.tg.liveAlertBurstTitle` | Your Gameweek is on fire right now🔥🤩 | الجولة تشتعل الآن لفريقك🔥🤩 |
+• /live — بطاقة فريقك المباشرة الآن
+• /prices — توقعات تغيّر الأسعار الليلة
+• /deadline — موعد الديدلاين القادم
+• /myteam — فحص إصابات وأسعار فريقك
+• /settings — التحكم في التنبيهات واللغة
+• /stop — إيقاف التنبيهات مؤقتًا |
+| `social.tg.cmdLiveNoFplId` | ⚽ Your Telegram is linked, but no FPL Manager ID is saved yet! Add your FPL ID on your Profile to unlock /live and live match alerts. | حسابك مربوط بالتليجرام✅️.. أضف رقم فريقك (FPL ID) من صفحة حسابك لتفعيل المتابعة المباشرة👀👇 |
+| `social.tg.cmdLiveUpdating` | ⏳ FPL is currently updating Gameweek {gw} after the deadline. Your live card will unlock as soon as squads go live! | جاري تحديث بيانات الجولة ({gw}) الآن⏳.. ستتوفر بطاقتك المباشرة فور انتهاء التحديث🔥 |
+| `social.tg.cmdLiveUnavailable` | ⚠️ Could not load your live Gameweek card right now. Try again in a moment or check directly on DoctorFPL. | تعذر تحميل بياناتك المباشرة الآن😬.. جرّب بعد لحظة أو تابع عبر الموقع🕵‍♂️👇 |
+| `social.tg.cmdLiveTitle` | Live update for {team} (GW {gw})🔥🤩 | تحديث مباشر لفريقك — {team} (الجولة {gw})🔥🤩 |
+| `social.tg.cmdLiveFooter` | Track your live rank and squad moment by moment🕵‍♂️👇 | تابع ترتيبك المباشر وتفاصيل تشكيلتك لحظة بلحظة🕵‍♂️👇 |
+| `social.tg.liveAlertBurstTitle` | Quick matchday events for your squad🔥🤩 | أحداث سريعة لفريقك الآن🔥🤩 |
 | `social.tg.liveAlertGoalSingle` | Look who just scored🔥🤩
 Your player {player}🥶💫 | انظر من سجل هدف للتو🔥🤩
 لاعبك {player}🥶💫 |
@@ -3194,48 +3185,48 @@ Your player {player}🥶💫 | انظر من سجل هدف للتو🔥🤩
 Your Captain {player}🥶💫 | انظر من سجل هدف للتو🔥🤩
 كابتنك {player}🥶💫 |
 | `social.tg.liveAlertGoalTripleCaptain` | Look who just scored🔥🤩
-Your Triple Captain {player}🥶🚀💫 | انظر من سجل هدف للتو🔥🤩
-تريبل كابتنك {player}🥶🚀💫 |
-| `social.tg.liveAlertAssistSingle` | Look who just assisted🎯🤩
-Your player {player}🔥⚡ | انظر من صنع هدف للتو🎯🤩
-لاعبك {player}🔥⚡ |
-| `social.tg.liveAlertAssistCaptain` | Look who just assisted🎯🤩
-Your Captain {player}👑🔥 | انظر من صنع هدف للتو🎯🤩
-كابتنك {player}👑🔥 |
-| `social.tg.liveAlertPenSave` | What a moment! Penalty saved🧤🔥
-Your keeper {player}🥶🤩 | يا لها من لحظة! تصدي لركلة جزاء🧤🔥
-حارسك {player}🥶🤩 |
-| `social.tg.liveAlertPenMiss` | Oh no.. Penalty missed😬❌️
-Your player {player}💔 | أوه لا.. ركلة جزاء ضائعة😬❌️
-لاعبك {player}💔 |
-| `social.tg.liveAlertRedCard` | Matchday nightmare.. Red card🟥😱
-Your player {player}😬❌️ | كابوس في الملعب.. بطاقة حمراء🟥😱
-لاعبك {player}😬❌️ |
-| `social.tg.liveAlertOwnGoal` | Ouch.. Own goal😬❌️
-On your player {player}💔 | للأسف.. هدف عكسي😬❌️
-على لاعبك {player}💔 |
-| `social.tg.liveAlertCsLost` | Clean sheet wiped💔😬
-Your player {player} just conceded❌️ | وداعًا للكلين شيت💔😬
-لاعبك {player} استقبل هدفًا للتو❌️ |
-| `social.tg.liveAlertDefcon` | Free DEFCON points incoming🛡️🤩
-Your player {player} (+2)🔥💪 | نقاط ديفكون مجانية في الطريق🛡️🤩
-لاعبك {player} (+2)🔥💪 |
-| `social.tg.liveAlertBonusConfirmed` | Good news after full time⭐🤩
-Bonus points confirmed for {player}🔥✨ | خبر جميل بعد صافرة النهاية⭐🤩
-تأكيد نقاط البونص للاعبك {player}🔥✨ |
-| `social.tg.liveAlertVarCancelled` | Breaking VAR update📺😬
-Return chalked off for {player}❌️ | تحديث VAR عاجل📺😬
+Your Triple Captain {player}🥶💫 | انظر من سجل هدف للتو🔥🤩
+التريبل كابتن {player}🥶💫 |
+| `social.tg.liveAlertAssistSingle` | Look who just assisted🔥🤩
+Your player {player}🥶💫 | انظر من صنع هدف للتو🔥🤩
+لاعبك {player}🥶💫 |
+| `social.tg.liveAlertAssistCaptain` | Look who just assisted🔥🤩
+Your Captain {player}🥶💫 | انظر من صنع هدف للتو🔥🤩
+كابتنك {player}🥶💫 |
+| `social.tg.liveAlertPenSave` | Penalty saved just now🔥🤩
+Your keeper {player}🥶💫 | تصدّي لركلة جزاء للتو🔥🤩
+حارسك {player}🥶💫 |
+| `social.tg.liveAlertPenMiss` | Penalty missed just now😬❌️
+Your player {player}❌️ | ركلة جزاء ضائعة للتو😬❌️
+لاعبك {player}❌️ |
+| `social.tg.liveAlertRedCard` | Red card just now😬❌️
+Your player {player}❌️ | بطاقة حمراء للتو😬❌️
+لاعبك {player}❌️ |
+| `social.tg.liveAlertOwnGoal` | Own goal just now😬❌️
+On your player {player}❌️ | هدف عكسي للتو😬❌️
+على لاعبك {player}❌️ |
+| `social.tg.liveAlertCsLost` | Clean sheet lost just now😬❌️
+Your player {player} conceded❌️ | ضاع الكلين شيت للتو😬❌️
+لاعبك {player} استقبل هدفًا❌️ |
+| `social.tg.liveAlertDefcon` | New DEFCON points incoming🔥🤩
+Your player {player} (+2)🥶💫 | نقاط ديفكون جديدة في رصيدك🔥🤩
+لاعبك {player} (+2)🥶💫 |
+| `social.tg.liveAlertBonusConfirmed` | Good news after full time🔥🤩
+Bonus points confirmed for {player}✅️ | خبر جميل بعد نهاية المباراة🔥🤩
+تأكيد نقاط البونص للاعبك {player}✅️ |
+| `social.tg.liveAlertVarCancelled` | VAR update just now😬❌️
+Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 تم إلغاء مساهمة لاعبك {player}❌️ |
-| `social.tg.liveAlertEventGoal` | ⚽ Goal | ⚽ هدف |
-| `social.tg.liveAlertEventAssist` | 🎯 Assist | 🎯 أسيست |
-| `social.tg.liveAlertEventPenSave` | 🧤 Pen Saved | 🧤 تصدي لركلة جزاء |
-| `social.tg.liveAlertEventPenMiss` | ❌ Pen Missed | ❌ إهدار ركلة جزاء |
-| `social.tg.liveAlertEventRedCard` | 🟥 Red Card | 🟥 بطاقة حمراء |
-| `social.tg.liveAlertEventOwnGoal` | 🥅 Own Goal | 🥅 هدف عكسي |
-| `social.tg.liveAlertEventCsLost` | 💔 CS Wiped | 💔 ضياع كلين شيت |
-| `social.tg.liveAlertEventDefcon` | 🛡️ DEFCON | 🛡️ DEFCON |
-| `social.tg.liveAlertEventBonus` | ⭐ Bonus Confirmed | ⭐ بونص مؤكد |
-| `social.tg.liveAlertEventVar` | 🔄 VAR Cancelled | 🔄 إلغاء VAR |
+| `social.tg.liveAlertEventGoal` | Goal | هدف |
+| `social.tg.liveAlertEventAssist` | Assist | أسيست |
+| `social.tg.liveAlertEventPenSave` | Pen Saved | تصدّي لركلة جزاء |
+| `social.tg.liveAlertEventPenMiss` | Pen Missed | ركلة جزاء ضائعة |
+| `social.tg.liveAlertEventRedCard` | Red Card | بطاقة حمراء |
+| `social.tg.liveAlertEventOwnGoal` | Own Goal | هدف عكسي |
+| `social.tg.liveAlertEventCsLost` | CS Lost | ضياع كلين شيت |
+| `social.tg.liveAlertEventDefcon` | DEFCON | ديفكون |
+| `social.tg.liveAlertEventBonus` | Bonus Confirmed | بونص مؤكد |
+| `social.tg.liveAlertEventVar` | VAR Cancelled | إلغاء VAR |
 | `social.tg.liveAlertCapTag2x` | (2× Captain) | (×2 كابتن) |
 | `social.tg.liveAlertCapTag3x` | (3× Triple Captain) | (×3 تريبل كابتن) |
 | `social.tg.liveAlertPtsSigned` | {pts} pts | {pts} نقطة |
@@ -3244,13 +3235,16 @@ Return chalked off for {player}❌️ | تحديث VAR عاجل📺😬
 | `social.tg.liveAlertArrowExact` | ⚪ On the Safety Line (Safety {safety}) | ⚪ على خط الأمان تمامًا (الأمان {safety}) |
 | `social.tg.liveAlertSummaryLine` | 📊 GW {gw}: {gwPts} pts ({played}/{total} played) • Rank Swing: {swing} | 📊 الجولة {gw}: {gwPts} نقطة (لعب {played} من {total}) • حركة الترتيب: {swing} |
 | `social.tg.liveAlertSummaryLineWithPct` | 📊 GW {gw}: {gwPts} pts ({played}/{total} played) • Rank Swing: {swing} ({pct}) | 📊 الجولة {gw}: {gwPts} نقطة (لعب {played} من {total}) • حركة الترتيب: {swing} ({pct}) |
-| `social.tg.liveAlertHookThreat` | ⚠️ Watch out: An unowned threat has cost you {swing} ranks so far — see who's hurting your rank! | ⚠️ انتبه: فيه لاعب مش عندك كلّفك {swing} مركز لحد دلوقتي.. اعرف مين كابوسك في الجولة👀 |
-| `social.tg.liveAlertHookAutoSub` | 🔄 Bench Rescue: Auto-subs are adding +{pts} pts to your live score — check your updated XI! | 🔄 دكتك شغالة نار: التبديلات التلقائية أضافت +{pts} نقطة لرصيدك🤩 |
-| `social.tg.liveAlertHookCloseGreen` | 🔥 Only {pts} pts away from a Green Arrow with {left} left to play — test your finish in What-If! | 🔥 باقيلك {pts} نقطة بس على السهم الأخضر ولسه متبقي {left} لاعبين🥶🔜 |
-| `social.tg.liveAlertHookLeagues` | 🏆 Your Mini-Leagues are moving right now — see who you just overtook! | 🏆 دورياتك الخاصة بتشتعل دلوقتي.. شوف مين عدّيته ومين لسه قدامك👀 |
-| `social.tg.liveAlertSuspenseGoalFooter` | Your rank just moved big after that goal.. Track your live rank moment by moment🕵‍♂️👇 | ترتيبك تغير بشكل ملحوظ بعد الهدف.. تابع ترتيبك لحظة بلحظة🕵‍♂️👇 |
-| `social.tg.liveAlertSuspenseFooter` | Your rank just moved.. Track your live rank moment by moment🕵‍♂️👇 | ترتيبك تغير بشكل ملحوظ.. تابع ترتيبك لحظة بلحظة🕵‍♂️👇 |
-| `social.tg.liveAlertRevealBtn` | 🕵‍♂️ Track Live Rank & Squad ↗ | 🕵‍♂️ تابع ترتيبك المباشر وتشكيلتك ↗ |
+| `social.tg.liveAlertHookThreat` | ⚠️ Watch out: An unowned threat has cost you {swing} ranks so far — see who's hurting your rank! | ⚠️ انتبه: فيه لاعب مش عندك كلّفك {swing} مركز.. اعرف مين كابوسك في الجولة👀 |
+| `social.tg.liveAlertHookAutoSub` | 🔄 Bench Rescue: Auto-subs are adding +{pts} pts to your live score — check your updated XI! | 🔄 التبديلات التلقائية أضافت +{pts} نقطة لرصيدك🤩 |
+| `social.tg.liveAlertHookCloseGreen` | 🔥 Only {pts} pts away from a Green Arrow with {left} left to play — test your finish in What-If! | 🔥 متبقي {pts} نقطة فقط على السهم الأخضر مع {left} لاعبين🥶🔜 |
+| `social.tg.liveAlertHookLeagues` | 🏆 Your Mini-Leagues are moving right now — see who you just overtook! | 🏆 دورياتك الخاصة تشتعل الآن.. شاهد الترتيب المباشر👀 |
+| `social.tg.liveAlertSuspenseGoalFooter` | Your rank moved noticeably after that goal.. Track your live rank moment by moment🕵‍♂️👇 | ترتيبك تغير بشكل ملحوظ بعد الهدف.. تابع ترتيبك لحظة بلحظة🕵‍♂️👇 |
+| `social.tg.liveAlertSuspenseAssistFooter` | Your rank moved after that assist.. Track your live rank moment by moment🕵‍♂️👇 | ترتيبك تغير بعد الأسيست.. تابع ترتيبك لحظة بلحظة🕵‍♂️👇 |
+| `social.tg.liveAlertSuspensePositiveFooter` | Your rank moved noticeably just now.. Track your live rank moment by moment🕵‍♂️👇 | ترتيبك تغير بشكل ملحوظ الآن.. تابع ترتيبك لحظة بلحظة🕵‍♂️👇 |
+| `social.tg.liveAlertSuspenseNegativeFooter` | Track the impact on your live rank moment by moment🕵‍♂️👇 | تابع تأثيرها على ترتيبك لحظة بلحظة🕵‍♂️👇 |
+| `social.tg.liveAlertSuspenseFooter` | Your rank moved noticeably.. Track your live rank moment by moment🕵‍♂️👇 | ترتيبك تغير بشكل ملحوظ.. تابع ترتيبك لحظة بلحظة🕵‍♂️👇 |
+| `social.tg.liveAlertRevealBtn` | Track Live Rank Moment by Moment 🕵‍♂️ | تابع ترتيبك لحظة بلحظة 🕵‍♂️ |
 | `social.tg.liveAlertCardTagLive` | GW {gw} • LIVE | الجولة {gw} · مباشر |
 | `social.tg.liveAlertCardTagFinal` | GW {gw} • FULL TIME | الجولة {gw} · نهائي |
 | `social.tg.liveAlertCardPostSubs` | Post-Subs & Live Bonus | شامل التبديلات والبونص |
@@ -3542,4 +3536,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3335 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3339 keys, generated from `src/i18n/dictionaries/en.ts`._

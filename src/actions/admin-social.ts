@@ -4,11 +4,7 @@ import { revalidatePath } from "next/cache";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { getStaffActor } from "@/lib/admin-auth";
-import {
-  formatFullRankSwing,
-  formatSignedInt,
-  type LiveAlertCardData,
-} from "@/lib/live-alert-events";
+import { type LiveAlertCardData } from "@/lib/live-alert-events";
 import { prisma } from "@/lib/prisma";
 import { actionLocale } from "@/lib/session";
 import {
@@ -31,7 +27,6 @@ import {
   type LiveAlertPreviewScenario,
 } from "@/server/services/live-alert-preview";
 import { renderLiveAlertCardBuffer } from "@/server/services/live-alert-card-image";
-import { formatPointsText, pointUnitForCount } from "@/components/live/live-format";
 import {
   dispatchOfficialPriceChangesBroadcast,
   dispatchPreMidnightPriceWarningBroadcast,
@@ -251,66 +246,28 @@ function buildSampleLiveAlertCaption(card: LiveAlertCardData): {
 } {
   const dict = getDictionary(card.locale);
   const tg = dict.social.tg;
-  const liveCopy = dict.live;
   const baseUrl = resolvePublicSiteBaseUrl();
   const liveUrl = `${baseUrl}${localePath(card.locale, `/live?id=${card.managerId}`)}`;
   const ev = card.heroEvent;
-
-  const signedPts = (pts: number) =>
-    `${formatSignedInt(pts)} ${pointUnitForCount(pts, liveCopy)}`;
 
   const headline =
     ev?.kind === "cs_lost"
       ? format(tg.liveAlertCsLost, { player: ev.playerName })
       : format(tg.liveAlertGoalCaptain, { player: ev?.playerName ?? "Haaland" });
 
-  const detailLine = ev
-    ? `👕 ${escapeTelegramHtml(ev.teamShort)} • <b>${escapeTelegramHtml(signedPts(ev.effectivePointsDelta))}</b>${ev.multiplier >= 2 ? escapeTelegramHtml(` ${tg.liveAlertCapTag2x}`) : ""}`
-    : "";
-
-  const arrowLine =
-    card.verdictTone === "up"
-      ? format(tg.liveAlertArrowGreen, { delta: signedPts(card.safetyDelta) })
-      : format(tg.liveAlertArrowRed, {
-          need: formatPointsText(Math.abs(card.safetyDelta), liveCopy),
-        });
-
-  const swingStr =
-    card.rankDelta !== null ? formatFullRankSwing(card.rankDelta) : "—";
-  const pctStr =
-    card.rankDeltaPercent !== null
-      ? `${card.rankDeltaPercent > 0 ? "+" : ""}${card.rankDeltaPercent.toFixed(1)}%`
-      : "";
-
-  const summaryLine = format(tg.liveAlertSummaryLineWithPct, {
-    gw: card.gameweekId,
-    gwPts: card.gwPoints,
-    played: card.playedCount,
-    total: card.totalCount,
-    swing: swingStr,
-    pct: pctStr,
-  });
-
-  const hookLine =
-    card.verdictTone === "up"
-      ? format(tg.liveAlertHookThreat, { swing: "▼ -42k" })
-      : format(tg.liveAlertHookCloseGreen, {
-          pts: Math.abs(card.safetyDelta),
-          left: card.remainingCount,
-        });
+  const headlineHtml = headline
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => `<b>${escapeTelegramHtml(line)}</b>`)
+    .join("\n\n");
 
   const suspenseFooter =
     ev?.kind === "cs_lost"
-      ? tg.liveAlertSuspenseFooter
+      ? tg.liveAlertSuspenseNegativeFooter
       : tg.liveAlertSuspenseGoalFooter;
 
-  const html = [
-    [`<b>${escapeTelegramHtml(headline)}</b>`, detailLine]
-      .filter(Boolean)
-      .join("\n"),
-    `<b>${escapeTelegramHtml(arrowLine)}</b>\n${escapeTelegramHtml(summaryLine)}`,
-    `${escapeTelegramHtml(hookLine)}\n<b>${escapeTelegramHtml(suspenseFooter)}</b>`,
-  ].join("\n\n");
+  const html = [headlineHtml, escapeTelegramHtml(suspenseFooter)].join("\n\n");
 
   return {
     html,
