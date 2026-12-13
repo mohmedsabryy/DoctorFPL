@@ -169,15 +169,48 @@ async function main() {
   );
 
   console.log("4. Verifying Public & Editor read queries...");
-  const [publicData, fixturesMap, editorData] = await Promise.all([
-    queryPublicLineupsByGw(board.gameweekId),
-    queryPublishedLineupsMapForGw(board.gameweekId),
-    getAdminLineupEditorData(board.gameweekId, arsenal.team.id),
-  ]);
+  const [publicData, fixturesMap, editorData, latestFinishedFixtures] =
+    await Promise.all([
+      queryPublicLineupsByGw(board.gameweekId),
+      queryPublishedLineupsMapForGw(board.gameweekId),
+      getAdminLineupEditorData(board.gameweekId, arsenal.team.id),
+      prisma.fixture.findMany({
+        where: {
+          gameweekId: { lt: board.gameweekId, not: null },
+          finished: true,
+        },
+        orderBy: [{ gameweekId: "desc" }, { kickoffTime: "desc" }, { id: "desc" }],
+        select: {
+          gameweekId: true,
+          homeTeamId: true,
+          awayTeamId: true,
+        },
+      }),
+    ]);
+
+  const expectedLastGwByTeam = new Map<number, number>();
+  for (const fx of latestFinishedFixtures) {
+    if (fx.gameweekId === null) continue;
+    if (!expectedLastGwByTeam.has(fx.homeTeamId)) {
+      expectedLastGwByTeam.set(fx.homeTeamId, fx.gameweekId);
+    }
+    if (!expectedLastGwByTeam.has(fx.awayTeamId)) {
+      expectedLastGwByTeam.set(fx.awayTeamId, fx.gameweekId);
+    }
+  }
+
   assert.equal(publicData.clubs.length, 20);
   assert.ok(Array.isArray(publicData.matches));
   assert.ok(Array.isArray(publicData.clubLineups));
   for (const clubItem of publicData.clubLineups) {
+    const expectedLastGw = expectedLastGwByTeam.get(clubItem.team.id) ?? null;
+    if (expectedLastGw !== null) {
+      assert.equal(
+        clubItem.lastPlayedGwId,
+        expectedLastGw,
+        `${clubItem.team.shortName} lastPlayedGwId (${clubItem.lastPlayedGwId}) must match its latest finished fixture GW (${expectedLastGw})`
+      );
+    }
     assert.equal(
       clubItem.lineup.players.length,
       11,

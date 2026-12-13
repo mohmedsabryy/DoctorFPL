@@ -1,5 +1,11 @@
 import { fetchEventLive } from "@/lib/fpl-api";
+import type { FplEventLive } from "@/lib/fpl-types";
 import { prisma } from "@/lib/prisma";
+import { runInWaves } from "./waves";
+
+const UPDATE_WAVE = 80;
+/** Snapshot fallback is only trusted once fetched >= 115 min after latest target kickoff. */
+const SNAPSHOT_POST_KICKOFF_MS = 115 * 60_000;
 
 type ExplainStatItem = {
   identifier?: string;
@@ -10,6 +16,25 @@ type ExplainStatItem = {
 type ExplainFixtureEntry = {
   fixture?: number;
   stats?: ExplainStatItem[];
+};
+
+type StatBatchRow = {
+  playerId: number;
+  gameweekId: number;
+  fixtureId: number;
+  minutes: number;
+  points: number;
+  bps: number;
+  bonus: number;
+  goals: number;
+  assists: number;
+  cleanSheet: boolean;
+  goalsConceded: number;
+  defcon: number;
+  expectedGoals: number;
+  expectedAssists: number;
+  value: number;
+  selected: null;
 };
 
 function parseDecOrZero(raw: string | number | undefined | null): number {
@@ -44,114 +69,177 @@ function readExplainPtsSum(stats: ReadonlyArray<ExplainStatItem>): number {
   return sum;
 }
 
+function isLivePayload(value: unknown): value is FplEventLive {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Array.isArray((value as { elements?: unknown }).elements)
+  );
+}
+
+async function resolveEventLiveForFinishedFixtures(
+  gwId: number,
+  latestTargetKickoffMs: number | null
+): Promise<FplEventLive | null> {
+  const liveRes = await fetchEventLive(gwId);
+  if (liveRes.ok) return liveRes.data;
+
+  const snap = await prisma.rawFplSnapshot.findFirst({
+    where: { endpoint: `event/${gwId}/live` },
+    orderBy: { fetchedAt: "desc" },
+    select: { fetchedAt: true, payload: true },
+  });
+  if (!snap || !isLivePayload(snap.payload)) return null;
+
+  if (
+    latestTargetKickoffMs !== null &&
+    snap.fetchedAt.getTime() < latestTargetKickoffMs + SNAPSHOT_POST_KICKOFF_MS
+  ) {
+    return null;
+  }
+
+  return snap.payload;
+}
+
 /**
- * Self-healing sync of finished Gameweeks into `player_gameweek_stats` (`GW 1..current`).
+ * Self-healing per-fixture sync of finished Premier League matches into
+ * `player_gameweek_stats`.
  *
- * Powers the EWMA time-series trajectory, anti-fluke regression, returning-star
- * detection, and sparklines across `/planner` and `/players` automatically
- * after every finished Premier League Gameweek.
+ * Syncs finished fixtures immediately (even while later matches in the same
+ * Gameweek — such as Monday Night Football — are still pending), and refreshes
+ * any recently synced fixture once official FPL bonus points are confirmed
+ * (`_sum.bonus > 0`), preventing stale prior-GW data across `/lineups`,
+ * `/players`, and `/planner`.
  */
 export async function syncMissingPlayerGameweekStats(
   maxGwsPerRun = 4
 ): Promise<number> {
-  // Lightweight check first: avoid loading 674 players + 380 fixtures when all finished GWs are already synced
-  const [allGws, existingGwGroups, unfinishedGwGroups] = await Promise.all([
-    prisma.gameweek.findMany({
-      orderBy: { id: "asc" },
-      select: { id: true, finished: true, dataChecked: true },
-    }),
-    prisma.playerGameweekStat.groupBy({
-      by: ["gameweekId"],
-      _count: { _all: true },
-    }),
-    prisma.fixture.groupBy({
-      by: ["gameweekId", "finished"],
-      where: { gameweekId: { not: null } },
-      _count: { _all: true },
-    }),
-  ]);
-
-  const gwFixtureCounts = new Map<number, { total: number; finished: number }>();
-  for (const grp of unfinishedGwGroups) {
-    if (grp.gameweekId === null) continue;
-    const prev = gwFixtureCounts.get(grp.gameweekId) ?? { total: 0, finished: 0 };
-    gwFixtureCounts.set(grp.gameweekId, {
-      total: prev.total + grp._count._all,
-      finished: prev.finished + (grp.finished ? grp._count._all : 0),
-    });
-  }
-
-  const finishedGws = allGws.filter((gw) => {
-    if (gw.finished) return true;
-    const fc = gwFixtureCounts.get(gw.id);
-    return Boolean(fc && fc.total > 0 && fc.finished === fc.total);
-  });
-
-  if (finishedGws.length === 0) return 0;
-
-  const syncedCounts = new Map<number, number>(
-    existingGwGroups.map((g) => [g.gameweekId, g._count._all])
-  );
-
-  const missingGwIds = finishedGws
-    .filter((gw) => (syncedCounts.get(gw.id) ?? 0) < 50)
-    .map((gw) => gw.id)
-    .slice(0, Math.max(1, maxGwsPerRun));
-
-  if (missingGwIds.length === 0) return 0;
-
-  const [players, fixtures] = await Promise.all([
-    prisma.player.findMany({
-      select: { id: true, teamId: true, nowCost: true },
-    }),
+  const [finishedFixtures, existingFxGroups] = await Promise.all([
     prisma.fixture.findMany({
-      where: { gameweekId: { in: missingGwIds } },
+      where: {
+        finished: true,
+        gameweekId: { not: null },
+      },
       select: {
         id: true,
         gameweekId: true,
         homeTeamId: true,
         awayTeamId: true,
+        kickoffTime: true,
       },
+    }),
+    prisma.playerGameweekStat.groupBy({
+      by: ["fixtureId"],
+      _count: { _all: true },
+      _sum: { bonus: true },
     }),
   ]);
 
+  if (finishedFixtures.length === 0) return 0;
+
+  const syncedCountByFx = new Map<number, number>();
+  const syncedBonusByFx = new Map<number, number>();
+  for (const grp of existingFxGroups) {
+    syncedCountByFx.set(grp.fixtureId, grp._count._all);
+    syncedBonusByFx.set(grp.fixtureId, grp._sum.bonus ?? 0);
+  }
+
+  const missingFxByGw = new Map<number, Set<number>>();
+  const refreshFxByGw = new Map<number, Set<number>>();
+  const latestKickoffByGw = new Map<number, number>();
+  const finishedFixtureById = new Map<
+    number,
+    { id: number; gameweekId: number; homeTeamId: number; awayTeamId: number }
+  >();
+  const clubFixturesByGwKey = new Map<string, number[]>();
+
+  for (const fx of finishedFixtures) {
+    if (fx.gameweekId === null) continue;
+    const gwId = fx.gameweekId;
+    finishedFixtureById.set(fx.id, {
+      id: fx.id,
+      gameweekId: gwId,
+      homeTeamId: fx.homeTeamId,
+      awayTeamId: fx.awayTeamId,
+    });
+
+    const homeKey = `${gwId}:${fx.homeTeamId}`;
+    const awayKey = `${gwId}:${fx.awayTeamId}`;
+    const homeList = clubFixturesByGwKey.get(homeKey) ?? [];
+    homeList.push(fx.id);
+    clubFixturesByGwKey.set(homeKey, homeList);
+    const awayList = clubFixturesByGwKey.get(awayKey) ?? [];
+    awayList.push(fx.id);
+    clubFixturesByGwKey.set(awayKey, awayList);
+
+    const existingCount = syncedCountByFx.get(fx.id) ?? 0;
+    const existingBonus = syncedBonusByFx.get(fx.id) ?? 0;
+
+    if (existingCount === 0) {
+      let set = missingFxByGw.get(gwId);
+      if (!set) {
+        set = new Set<number>();
+        missingFxByGw.set(gwId, set);
+      }
+      set.add(fx.id);
+    } else if (existingBonus === 0) {
+      let set = refreshFxByGw.get(gwId);
+      if (!set) {
+        set = new Set<number>();
+        refreshFxByGw.set(gwId, set);
+      }
+      set.add(fx.id);
+    } else {
+      continue;
+    }
+
+    if (fx.kickoffTime) {
+      const koMs = fx.kickoffTime.getTime();
+      const prev = latestKickoffByGw.get(gwId) ?? 0;
+      if (koMs > prev) latestKickoffByGw.set(gwId, koMs);
+    }
+  }
+
+  const targetGwSet = new Set<number>([
+    ...missingFxByGw.keys(),
+    ...refreshFxByGw.keys(),
+  ]);
+  if (targetGwSet.size === 0) return 0;
+
+  // Prioritize newest Gameweeks first so the active GW always syncs immediately.
+  const targetGwIds = [...targetGwSet]
+    .sort((a, b) => b - a)
+    .slice(0, Math.max(1, maxGwsPerRun));
+
+  const players = await prisma.player.findMany({
+    select: { id: true, teamId: true, nowCost: true },
+  });
   if (players.length === 0) return 0;
 
   const playerMap = new Map(players.map((p) => [p.id, p]));
-  const validFixtureIds = new Set(fixtures.map((f) => f.id));
-  const clubFixtureInGw = new Map<string, number>();
-  for (const fx of fixtures) {
-    if (fx.gameweekId === null) continue;
-    clubFixtureInGw.set(`${fx.gameweekId}:${fx.homeTeamId}`, fx.id);
-    clubFixtureInGw.set(`${fx.gameweekId}:${fx.awayTeamId}`, fx.id);
-  }
+  let totalChanged = 0;
 
-  let totalInserted = 0;
+  for (const gwId of targetGwIds) {
+    const missingSet = missingFxByGw.get(gwId) ?? new Set<number>();
+    const refreshSet = refreshFxByGw.get(gwId) ?? new Set<number>();
+    const targetFxIds = new Set<number>([...missingSet, ...refreshSet]);
+    if (targetFxIds.size === 0) continue;
 
-  for (const gwId of missingGwIds) {
-    const liveRes = await fetchEventLive(gwId);
-    if (!liveRes.ok) continue;
+    const liveData = await resolveEventLiveForFinishedFixtures(
+      gwId,
+      latestKickoffByGw.get(gwId) ?? null
+    );
+    if (!liveData) continue;
 
-    const batch: Array<{
-      playerId: number;
-      gameweekId: number;
-      fixtureId: number;
-      minutes: number;
-      points: number;
-      bps: number;
-      bonus: number;
-      goals: number;
-      assists: number;
-      cleanSheet: boolean;
-      goalsConceded: number;
-      defcon: number;
-      expectedGoals: number;
-      expectedAssists: number;
-      value: number;
-      selected: null;
-    }> = [];
+    const insertBatch: StatBatchRow[] = [];
+    const refreshBatch: StatBatchRow[] = [];
 
-    for (const el of liveRes.data.elements) {
+    const pushRow = (row: StatBatchRow) => {
+      if (missingSet.has(row.fixtureId)) insertBatch.push(row);
+      else if (refreshSet.has(row.fixtureId)) refreshBatch.push(row);
+    };
+
+    for (const el of liveData.elements) {
       const pMeta = playerMap.get(el.id);
       if (!pMeta) continue;
 
@@ -165,19 +253,29 @@ export async function syncMissingPlayerGameweekStats(
         : [];
       const validExplains = rawExplain.filter(
         (ex) =>
-          typeof ex.fixture === "number" && validFixtureIds.has(ex.fixture)
+          typeof ex.fixture === "number" && finishedFixtureById.has(ex.fixture)
       );
 
       const totalXg = parseDecOrZero(st.expected_goals);
       const totalXa = parseDecOrZero(st.expected_assists);
 
-      if (validExplains.length <= 1) {
+      if (rawExplain.length <= 1) {
+        const explainedFxId =
+          rawExplain.length === 1 && typeof rawExplain[0]?.fixture === "number"
+            ? rawExplain[0].fixture
+            : undefined;
+        const clubFxList = clubFixturesByGwKey.get(`${gwId}:${pMeta.teamId}`);
         const fallbackFxId =
-          validExplains[0]?.fixture ??
-          clubFixtureInGw.get(`${gwId}:${pMeta.teamId}`);
-        if (!fallbackFxId || !validFixtureIds.has(fallbackFxId)) continue;
+          explainedFxId !== undefined
+            ? finishedFixtureById.has(explainedFxId)
+              ? explainedFxId
+              : undefined
+            : clubFxList && clubFxList.length === 1
+              ? clubFxList[0]
+              : undefined;
+        if (!fallbackFxId || !targetFxIds.has(fallbackFxId)) continue;
 
-        batch.push({
+        pushRow({
           playerId: el.id,
           gameweekId: gwId,
           fixtureId: fallbackFxId,
@@ -199,6 +297,7 @@ export async function syncMissingPlayerGameweekStats(
         // Multi-fixture (Double / Triple GW) per-match attribution
         for (const ex of validExplains) {
           const fxId = ex.fixture!;
+          if (!targetFxIds.has(fxId)) continue;
           const exStats = Array.isArray(ex.stats) ? ex.stats : [];
           const fxMins = readExplainVal(exStats, "minutes");
           const fxPts = readExplainPtsSum(exStats);
@@ -209,7 +308,7 @@ export async function syncMissingPlayerGameweekStats(
               ? Math.min(1, Math.max(0, fxMins / totalMins))
               : 1 / validExplains.length;
 
-          batch.push({
+          pushRow({
             playerId: el.id,
             gameweekId: gwId,
             fixtureId: fxId,
@@ -231,14 +330,96 @@ export async function syncMissingPlayerGameweekStats(
       }
     }
 
-    if (batch.length > 0) {
+    if (insertBatch.length > 0) {
       const created = await prisma.playerGameweekStat.createMany({
-        data: batch,
+        data: insertBatch,
         skipDuplicates: true,
       });
-      totalInserted += created.count;
+      totalChanged += created.count;
+    }
+
+    if (refreshBatch.length > 0) {
+      const existingRows = await prisma.playerGameweekStat.findMany({
+        where: { fixtureId: { in: [...refreshSet] } },
+        select: {
+          playerId: true,
+          fixtureId: true,
+          minutes: true,
+          points: true,
+          bps: true,
+          bonus: true,
+          goals: true,
+          assists: true,
+          cleanSheet: true,
+          goalsConceded: true,
+          defcon: true,
+        },
+      });
+      const existingByKey = new Map(
+        existingRows.map((r) => [`${r.playerId}:${r.fixtureId}`, r])
+      );
+
+      const newRefreshRows: StatBatchRow[] = [];
+      const changedRefreshRows: StatBatchRow[] = [];
+
+      for (const row of refreshBatch) {
+        const cur = existingByKey.get(`${row.playerId}:${row.fixtureId}`);
+        if (!cur) {
+          newRefreshRows.push(row);
+          continue;
+        }
+        if (
+          cur.minutes !== row.minutes ||
+          cur.points !== row.points ||
+          cur.bps !== row.bps ||
+          cur.bonus !== row.bonus ||
+          cur.goals !== row.goals ||
+          cur.assists !== row.assists ||
+          cur.cleanSheet !== row.cleanSheet ||
+          cur.goalsConceded !== row.goalsConceded ||
+          (cur.defcon ?? 0) !== row.defcon
+        ) {
+          changedRefreshRows.push(row);
+        }
+      }
+
+      if (newRefreshRows.length > 0) {
+        const created = await prisma.playerGameweekStat.createMany({
+          data: newRefreshRows,
+          skipDuplicates: true,
+        });
+        totalChanged += created.count;
+      }
+
+      if (changedRefreshRows.length > 0) {
+        await runInWaves(changedRefreshRows, UPDATE_WAVE, (row) =>
+          prisma.playerGameweekStat.update({
+            where: {
+              playerId_fixtureId: {
+                playerId: row.playerId,
+                fixtureId: row.fixtureId,
+              },
+            },
+            data: {
+              minutes: row.minutes,
+              points: row.points,
+              bps: row.bps,
+              bonus: row.bonus,
+              goals: row.goals,
+              assists: row.assists,
+              cleanSheet: row.cleanSheet,
+              goalsConceded: row.goalsConceded,
+              defcon: row.defcon,
+              expectedGoals: row.expectedGoals,
+              expectedAssists: row.expectedAssists,
+            },
+            select: { id: true },
+          })
+        );
+        totalChanged += changedRefreshRows.length;
+      }
     }
   }
 
-  return totalInserted;
+  return totalChanged;
 }

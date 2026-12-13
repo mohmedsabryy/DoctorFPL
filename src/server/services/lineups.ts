@@ -27,6 +27,7 @@ import type {
 } from "@/lib/lineups-types";
 import { prisma } from "@/lib/prisma";
 import { cachedRead, TAGS } from "@/server/services/cache";
+import { getLiveEvent } from "@/server/services/fpl-data";
 
 function clampFdr(val: number | null | undefined): 1 | 2 | 3 | 4 | 5 {
   if (!val || !Number.isFinite(val)) return 3;
@@ -355,10 +356,10 @@ export async function queryPublicLineupsByGw(
     loadGwFixturesByTeam(gameweekId, teams),
   ]);
 
-  const lastPlayedGwId =
+  const fallbackLastPlayedGwId =
     [...gameweeks]
       .reverse()
-      .find((g) => g.id < gameweekId && (g.finished || g.isCurrent))?.id ??
+      .find((g) => g.id < gameweekId && g.finished)?.id ??
     (gameweekId > 1 ? gameweekId - 1 : null);
 
   const publishedTeamIds = lineupRows.map((row) => row.teamId);
@@ -370,12 +371,21 @@ export async function queryPublicLineupsByGw(
   const teamById = new Map(teams.map((t) => [t.id, toClubBadge(t)]));
   const lineupByTeamId = new Map<number, PublicPredictedLineup>();
   const clubLineups: PublicClubLineupItem[] = [];
+  let maxObservedPlayedGwId: number | null = null;
 
   for (const row of lineupRows) {
     const baseLineup = mapPublicLineup(row);
     const squad = enrichedSquadsByTeam.get(row.teamId) ?? [];
     const squadById = new Map(squad.map((p) => [p.id, p]));
     const starterIds = new Set(baseLineup.players.map((p) => p.player.id));
+    const clubLastPlayedGwId = squad[0]?.lastMatchGwId ?? null;
+    if (
+      clubLastPlayedGwId !== null &&
+      (maxObservedPlayedGwId === null ||
+        clubLastPlayedGwId > maxObservedPlayedGwId)
+    ) {
+      maxObservedPlayedGwId = clubLastPlayedGwId;
+    }
 
     const enrichedPlayers = baseLineup.players.map((assignment) => {
       const candidate = squadById.get(assignment.player.id);
@@ -403,10 +413,12 @@ export async function queryPublicLineupsByGw(
       team: enrichedLineup.team,
       fixtures: fixturesByTeam.get(row.teamId) ?? [],
       lineup: enrichedLineup,
-      lastPlayedGwId,
+      lastPlayedGwId: clubLastPlayedGwId,
       potentialStarters: buildPotentialStarters(squad, starterIds, 5),
     });
   }
+
+  const lastPlayedGwId = maxObservedPlayedGwId ?? fallbackLastPlayedGwId;
 
   const matches: PublicLineupMatchItem[] = [];
   for (const fx of fixtures) {
@@ -456,7 +468,7 @@ export async function queryPublicLineupsByGw(
 
 export const getPublicLineupsByGw = cachedRead(
   queryPublicLineupsByGw,
-  ["predicted-lineups-by-gw-v2"],
+  ["predicted-lineups-by-gw-v3"],
   { revalidate: 60, tags: [TAGS.content, TAGS.bootstrap, TAGS.fixtures] }
 );
 
@@ -500,10 +512,46 @@ type RawAdminSquadPlayer = RawLineupPlayerRow & {
   expectedGoalInvolvements: unknown;
 };
 
+type LineupStatEntry = {
+  playerId: number;
+  gameweekId: number;
+  fixtureId: number;
+  minutes: number;
+  defcon: number | null;
+};
+
+type LiveExplainStat = {
+  identifier?: string;
+  value?: number;
+};
+
+type LiveExplainEntry = {
+  fixture?: number;
+  stats?: LiveExplainStat[];
+};
+
+function sumExplainIdentifier(
+  stats: ReadonlyArray<LiveExplainStat>,
+  identifier: string
+): number {
+  let total = 0;
+  for (const item of stats) {
+    if (item.identifier === identifier && typeof item.value === "number") {
+      total += item.value;
+    }
+  }
+  return total;
+}
+
 /**
  * Loads enriched squad candidates for one or multiple teams in a single batched
- * database pass (combining live FPL availability + last 3 played matches'
+ * database pass (combining live FPL availability + last 3 finished matches'
  * minutes & DEFCON for smart real-football tactical auto-fill).
+ *
+ * Uses actual finished `Fixture` rows per club (immune to mid-season transfer
+ * distortion and chronological in DGWs) and overlays live `event/{gw}/live`
+ * minutes for any recently finished match whose `player_gameweek_stats` rows
+ * have not yet been mirrored by the hourly sync.
  */
 export async function loadEnrichedSquadsByTeam(
   teamIds: readonly number[],
@@ -513,8 +561,9 @@ export async function loadEnrichedSquadsByTeam(
   if (teamIds.length === 0) return result;
 
   const uniqueTeamIds = [...new Set(teamIds)];
+  const uniqueTeamSet = new Set(uniqueTeamIds);
 
-  const [players, recentStats] = await Promise.all([
+  const [players, finishedFixtures, recentStats] = await Promise.all([
     prisma.player.findMany({
       where: { teamId: { in: uniqueTeamIds } },
       select: {
@@ -523,6 +572,23 @@ export async function loadEnrichedSquadsByTeam(
         expectedGoals: true,
         expectedAssists: true,
         expectedGoalInvolvements: true,
+      },
+    }),
+    prisma.fixture.findMany({
+      where: {
+        gameweekId: { lt: beforeGameweekId, not: null },
+        finished: true,
+        OR: [
+          { homeTeamId: { in: uniqueTeamIds } },
+          { awayTeamId: { in: uniqueTeamIds } },
+        ],
+      },
+      orderBy: [{ gameweekId: "desc" }, { kickoffTime: "desc" }, { id: "desc" }],
+      select: {
+        id: true,
+        gameweekId: true,
+        homeTeamId: true,
+        awayTeamId: true,
       },
     }),
     prisma.playerGameweekStat.findMany({
@@ -538,38 +604,233 @@ export async function loadEnrichedSquadsByTeam(
         fixtureId: true,
         minutes: true,
         defcon: true,
-        player: {
-          select: { teamId: true },
-        },
       },
     }),
   ]);
 
-  // Identify each club's last 3 played fixture IDs (newest first)
-  const teamRecentFixtureIds = new Map<number, number[]>();
-  for (const row of recentStats) {
-    const tid = row.player.teamId;
-    let list = teamRecentFixtureIds.get(tid);
-    if (!list) {
-      list = [];
-      teamRecentFixtureIds.set(tid, list);
-    }
-    if (list.length < 3 && !list.includes(row.fixtureId)) {
-      list.push(row.fixtureId);
+  const playerTeamById = new Map<number, number>(
+    players.map((p) => [p.id, p.teamId])
+  );
+
+  // Identify each club's true last 3 finished fixtures (newest first) directly
+  // from the `fixtures` table so Blank GWs, Monday matches, and January moves
+  // never misattribute a club's latest played Gameweek.
+  const teamRecentFixtures = new Map<
+    number,
+    Array<{ id: number; gameweekId: number }>
+  >();
+  const finishedFixtureTeams = new Map<
+    number,
+    { gameweekId: number; homeTeamId: number; awayTeamId: number }
+  >();
+  const clubFinishedFxByGwKey = new Map<string, number[]>();
+
+  for (const fx of finishedFixtures) {
+    if (fx.gameweekId === null) continue;
+    finishedFixtureTeams.set(fx.id, {
+      gameweekId: fx.gameweekId,
+      homeTeamId: fx.homeTeamId,
+      awayTeamId: fx.awayTeamId,
+    });
+
+    for (const tid of [fx.homeTeamId, fx.awayTeamId]) {
+      if (!uniqueTeamSet.has(tid)) continue;
+      const gwKey = `${fx.gameweekId}:${tid}`;
+      const gwFxList = clubFinishedFxByGwKey.get(gwKey) ?? [];
+      gwFxList.push(fx.id);
+      clubFinishedFxByGwKey.set(gwKey, gwFxList);
+
+      let list = teamRecentFixtures.get(tid);
+      if (!list) {
+        list = [];
+        teamRecentFixtures.set(tid, list);
+      }
+      if (list.length < 4 && !list.some((item) => item.id === fx.id)) {
+        list.push({ id: fx.id, gameweekId: fx.gameweekId });
+      }
     }
   }
 
-  // Group stats per player across their club's last 3 played fixtures
-  const lastMatchMinsByPlayer = new Map<number, number>();
+  // Track which fixtures already exist in `player_gameweek_stats`
+  const syncedFixtureIds = new Set<number>(recentStats.map((r) => r.fixtureId));
+
+  // Only overlay missing fixtures among each club's top 3 finished matches
+  const missingFixturesByGw = new Map<number, Set<number>>();
+  for (const fxList of teamRecentFixtures.values()) {
+    for (const fx of fxList.slice(0, 3)) {
+      if (syncedFixtureIds.has(fx.id)) continue;
+      let set = missingFixturesByGw.get(fx.gameweekId);
+      if (!set) {
+        set = new Set<number>();
+        missingFixturesByGw.set(fx.gameweekId, set);
+      }
+      set.add(fx.id);
+    }
+  }
+
+  const allStats: LineupStatEntry[] = recentStats.map((r) => ({
+    playerId: r.playerId,
+    gameweekId: r.gameweekId,
+    fixtureId: r.fixtureId,
+    minutes: r.minutes,
+    defcon: r.defcon,
+  }));
+
+  if (missingFixturesByGw.size > 0) {
+    const liveOverlays = await Promise.all(
+      [...missingFixturesByGw.entries()].map(async ([gwId, missingFxIds]) => {
+        const live = await getLiveEvent(gwId);
+        return { gwId, missingFxIds, liveData: live.data };
+      })
+    );
+
+    const existingStatKeys = new Set<string>(
+      allStats.map((r) => `${r.playerId}:${r.fixtureId}`)
+    );
+
+    for (const { gwId, missingFxIds, liveData } of liveOverlays) {
+      if (!liveData) continue;
+
+      for (const el of liveData.elements) {
+        const teamId = playerTeamById.get(el.id);
+        if (teamId === undefined) continue;
+
+        const st = el.stats;
+        const totalMins = st.minutes ?? 0;
+        if (totalMins <= 0) continue;
+
+        const rawExplain = Array.isArray(el.explain)
+          ? (el.explain as LiveExplainEntry[])
+          : [];
+
+        if (rawExplain.length <= 1) {
+          const explainedFxId =
+            rawExplain.length === 1 && typeof rawExplain[0]?.fixture === "number"
+              ? rawExplain[0].fixture
+              : undefined;
+          const clubFxList = clubFinishedFxByGwKey.get(`${gwId}:${teamId}`);
+          const fxId =
+            explainedFxId !== undefined
+              ? missingFxIds.has(explainedFxId)
+                ? explainedFxId
+                : undefined
+              : clubFxList && clubFxList.length === 1 && missingFxIds.has(clubFxList[0])
+                ? clubFxList[0]
+                : undefined;
+
+          if (!fxId) continue;
+          const key = `${el.id}:${fxId}`;
+          if (existingStatKeys.has(key)) continue;
+          existingStatKeys.add(key);
+
+          allStats.push({
+            playerId: el.id,
+            gameweekId: gwId,
+            fixtureId: fxId,
+            minutes: totalMins,
+            defcon: st.defensive_contribution ?? null,
+          });
+        } else {
+          for (const ex of rawExplain) {
+            if (typeof ex.fixture !== "number" || !missingFxIds.has(ex.fixture)) {
+              continue;
+            }
+            const exStats = Array.isArray(ex.stats) ? ex.stats : [];
+            const fxMins = sumExplainIdentifier(exStats, "minutes");
+            if (fxMins <= 0) continue;
+
+            const key = `${el.id}:${ex.fixture}`;
+            if (existingStatKeys.has(key)) continue;
+            existingStatKeys.add(key);
+
+            allStats.push({
+              playerId: el.id,
+              gameweekId: gwId,
+              fixtureId: ex.fixture,
+              minutes: fxMins,
+              defcon: sumExplainIdentifier(exStats, "defensive_contribution"),
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // Keep only fixtures that actually have minute records (either persisted in
+  // `player_gameweek_stats` or overlaid from `getLiveEvent`), guaranteeing the
+  // per-club `GW{X} Mins` header NEVER diverges from the displayed minutes even
+  // during an upstream FPL outage.
+  const populatedFixtureIds = new Set<number>(allStats.map((r) => r.fixtureId));
+  for (const tid of uniqueTeamIds) {
+    const rawList = teamRecentFixtures.get(tid);
+    if (!rawList) continue;
+    const populated = rawList
+      .filter((item) => populatedFixtureIds.has(item.id))
+      .slice(0, 3);
+    if (populated.length > 0) {
+      teamRecentFixtures.set(tid, populated);
+    } else {
+      teamRecentFixtures.delete(tid);
+    }
+  }
+
+  // Fallback for clubs with stats in `player_gameweek_stats` but no `finished`
+  // fixture rows (e.g. synthetic fixtures in tests): derive from `allStats`.
+  for (const row of allStats) {
+    const tid = playerTeamById.get(row.playerId);
+    if (tid === undefined) continue;
+    if (teamRecentFixtures.has(tid)) continue;
+    const fxMeta = finishedFixtureTeams.get(row.fixtureId);
+    if (fxMeta && fxMeta.homeTeamId !== tid && fxMeta.awayTeamId !== tid) {
+      continue;
+    }
+    teamRecentFixtures.set(tid, [
+      { id: row.fixtureId, gameweekId: row.gameweekId },
+    ]);
+  }
+
+  // Build per-club quick lookup sets for:
+  // - latest finished GW (sum of club's populated finished fixtures in that GW for `GW{gw} Mins`)
+  // - single most recent finished fixture (for `startedLastMatch`)
+  // - last 3 finished fixtures (for `recent3Minutes` & `recent3Starts`)
+  const clubLastPlayedGwId = new Map<number, number | null>();
+  const clubLatestFixtureId = new Map<number, number | null>();
+  const clubLastGwFixtureIdSet = new Map<number, Set<number>>();
+  const clubRecent3FixtureIdSet = new Map<number, Set<number>>();
+
+  for (const tid of uniqueTeamIds) {
+    const list = teamRecentFixtures.get(tid) ?? [];
+    const latest = list[0] ?? null;
+    const lastGw = latest ? latest.gameweekId : null;
+    clubLastPlayedGwId.set(tid, lastGw);
+    clubLatestFixtureId.set(tid, latest ? latest.id : null);
+    clubRecent3FixtureIdSet.set(tid, new Set(list.map((item) => item.id)));
+
+    const lastGwSet = new Set<number>();
+    if (lastGw !== null) {
+      const allClubFxInLastGw = (
+        clubFinishedFxByGwKey.get(`${lastGw}:${tid}`) ?? []
+      ).filter((fid) => populatedFixtureIds.has(fid));
+      if (allClubFxInLastGw.length > 0) {
+        for (const fid of allClubFxInLastGw) lastGwSet.add(fid);
+      } else if (latest) {
+        lastGwSet.add(latest.id);
+      }
+    }
+    clubLastGwFixtureIdSet.set(tid, lastGwSet);
+  }
+
+  // Group stats per player across their club's last finished GW & last 3 matches
+  const lastGwMinsByPlayer = new Map<number, number>();
+  const latestFixtureMinsByPlayer = new Map<number, number>();
   const recent3MinsByPlayer = new Map<number, number>();
   const recent3StartsByPlayer = new Map<number, number>();
   const defconSumByPlayer = new Map<number, number>();
   const defconMinsByPlayer = new Map<number, number>();
 
-  for (const row of recentStats) {
-    const tid = row.player.teamId;
-    const clubFixtures = teamRecentFixtureIds.get(tid);
-    if (!clubFixtures || clubFixtures.length === 0) continue;
+  for (const row of allStats) {
+    const tid = playerTeamById.get(row.playerId);
+    if (tid === undefined) continue;
 
     // Accumulate season DEFCON/90 across all synced played fixtures
     if (typeof row.defcon === "number" && row.minutes > 0) {
@@ -583,14 +844,23 @@ export async function loadEnrichedSquadsByTeam(
       );
     }
 
-    if (row.fixtureId === clubFixtures[0]) {
-      lastMatchMinsByPlayer.set(
+    const lastGwSet = clubLastGwFixtureIdSet.get(tid);
+    if (lastGwSet && lastGwSet.has(row.fixtureId)) {
+      lastGwMinsByPlayer.set(
         row.playerId,
-        (lastMatchMinsByPlayer.get(row.playerId) ?? 0) + row.minutes
+        (lastGwMinsByPlayer.get(row.playerId) ?? 0) + row.minutes
       );
     }
 
-    if (clubFixtures.includes(row.fixtureId)) {
+    if (row.fixtureId === clubLatestFixtureId.get(tid)) {
+      latestFixtureMinsByPlayer.set(
+        row.playerId,
+        (latestFixtureMinsByPlayer.get(row.playerId) ?? 0) + row.minutes
+      );
+    }
+
+    const recent3Set = clubRecent3FixtureIdSet.get(tid);
+    if (recent3Set && recent3Set.has(row.fixtureId)) {
       recent3MinsByPlayer.set(
         row.playerId,
         (recent3MinsByPlayer.get(row.playerId) ?? 0) + row.minutes
@@ -615,10 +885,11 @@ export async function loadEnrichedSquadsByTeam(
 
   for (const tid of uniqueTeamIds) {
     const rawList = playersByTeam.get(tid) ?? [];
+    const lastMatchGwId = clubLastPlayedGwId.get(tid) ?? null;
     const lastMatchSorted = rawList
       .map((p) => ({
         id: p.id,
-        mins: lastMatchMinsByPlayer.get(p.id) ?? 0,
+        mins: latestFixtureMinsByPlayer.get(p.id) ?? 0,
       }))
       .filter((item) => item.mins > 0)
       .sort((a, b) => b.mins - a.mins);
@@ -645,11 +916,12 @@ export async function loadEnrichedSquadsByTeam(
       const avgDefconPer90 =
         defconMins >= 45 ? Number(((defconSum / defconMins) * 90).toFixed(2)) : 0;
 
-      const lastMatchMinutes = lastMatchMinsByPlayer.get(raw.id) ?? 0;
+      const lastMatchMinutes = lastGwMinsByPlayer.get(raw.id) ?? 0;
 
       return {
         ...base,
         lastMatchMinutes,
+        lastMatchGwId,
         startedLastMatch: lastMatchStarterIds.has(raw.id),
         recent3Minutes: recent3MinsByPlayer.get(raw.id) ?? 0,
         recent3Starts: recent3StartsByPlayer.get(raw.id) ?? 0,

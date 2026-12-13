@@ -202,6 +202,8 @@ export type AdminLineupsBoardData = {
 
 export type AdminSquadCandidate = LineupPlayerData & {
   lastMatchMinutes: number;
+  /** Gameweek ID of the club's latest finished fixture reflected in `lastMatchMinutes`. */
+  lastMatchGwId?: number | null;
   startedLastMatch: boolean;
   recent3Minutes: number;
   recent3Starts: number;
