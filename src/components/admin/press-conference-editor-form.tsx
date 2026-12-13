@@ -39,6 +39,7 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { localePath } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
+import { clubDisplayName } from "@/lib/club-name";
 import { emptyReactionCounts } from "@/lib/content-types";
 import { extractMediaStructureFromHtml } from "@/lib/editorial-split";
 import type {
@@ -134,7 +135,15 @@ export function PressConferenceEditorForm({
   );
   const clubFixtures = fixturesByTeam[teamId] ?? [];
   const clubNameAr = selectedClub
-    ? selectedClub.nameAr || selectedClub.nameEn
+    ? clubDisplayName(
+        {
+          name: selectedClub.nameEn,
+          shortName: selectedClub.shortName,
+          nameAr: selectedClub.nameAr,
+        },
+        "ar",
+        dict
+      )
     : "";
   const visual = getClubManagerVisual(selectedClub?.shortName);
 
@@ -386,9 +395,9 @@ export function PressConferenceEditorForm({
   const liveClubHref = selectedClub
     ? localePath(
         "ar",
-        `/press-conferences?gw=${gameweekId}&club=${encodeURIComponent(selectedClub.shortName)}`
+        `/press-conferences?club=${encodeURIComponent(selectedClub.shortName)}`
       )
-    : localePath("ar", `/press-conferences?gw=${gameweekId}`);
+    : localePath("ar", "/press-conferences");
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 sm:space-y-5">
@@ -616,7 +625,15 @@ export function PressConferenceEditorForm({
             >
               {bootstrap.clubs.map((club) => (
                 <option key={club.id} value={club.id}>
-                  {club.nameAr || club.nameEn}
+                  {clubDisplayName(
+                    {
+                      name: club.nameEn,
+                      shortName: club.shortName,
+                      nameAr: club.nameAr,
+                    },
+                    "ar",
+                    dict
+                  )}
                 </option>
               ))}
             </select>

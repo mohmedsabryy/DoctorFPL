@@ -1,23 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { Popover as PopoverPrimitive } from "radix-ui";
-import { Check, ChevronDown, Mic, Search, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Mic, Search, X } from "lucide-react";
 import { useLocaleContext } from "@/components/locale-provider";
-import { triggerNavigationProgress } from "@/components/navigation-progress";
 import { CONTENT_LANG_STORAGE_KEY } from "@/components/news/news-hub";
 import { PressConferenceCard } from "@/components/news/press-conference-card";
 import { TeamBadge } from "@/components/team-badge";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { dirFor, localePath, type Locale } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
+import { clubDisplayName } from "@/lib/club-name";
 import type {
   EditorialClubBadge,
   EditorialReactionType,
   ReactionCountsMap,
 } from "@/lib/content-types";
+import { normalizeSearchToken } from "@/lib/player-names";
 import type {
   PressConferenceItem,
   PressConferencesHubData,
@@ -31,8 +29,10 @@ function stripHtmlForSearch(html: string | null): string {
 
 /**
  * Public Premier League Press Conferences Hub (`/press-conferences`):
- * - Gameweek picker (defaults to upcoming open GW, browses past GWs as archive)
- * - 1-tap club crest filter bar + search toggle
+ * - Automatically displays the upcoming open GW once even 1 club is published,
+ *   staying on the previous GW with content until then (no user GW picker)
+ * - Clean full-width mobile hero header + collapsible bilingual search
+ * - 1-tap club crest filter bar synced with `?club=`
  * - Readable-immediately club press conference cards with manager portraits,
  *   GW fixture FDR chips, optional featured image, inline photos/2-up pairs,
  *   reactions, and share links.
@@ -46,17 +46,14 @@ export function PressConferencesHub({
   data: PressConferencesHubData;
   initialClubShort?: string | null;
 }) {
-  const router = useRouter();
   const { locale: ctxLocale, switchSeq } = useLocaleContext();
   const locale = ctxLocale ?? propLocale;
   const dict = getDictionary(locale);
+  const arDict = getDictionary("ar");
+  const enDict = getDictionary("en");
   const copy = dict.pressConferences;
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const activeGwRef = useRef<HTMLButtonElement | null>(null);
-
-  const [gwOpen, setGwOpen] = useState(false);
-  const [gwPending, startGwTransition] = useTransition();
 
   const initialClubId = useMemo(() => {
     if (!initialClubShort) return null;
@@ -119,14 +116,6 @@ export function PressConferencesHub({
     }
   }, [locale, switchSeq]);
 
-  useEffect(() => {
-    if (!gwOpen) return;
-    const frame = window.requestAnimationFrame(() => {
-      activeGwRef.current?.scrollIntoView({ block: "center" });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [gwOpen]);
-
   const handleTogglePostLang = (nextLang: "ar" | "en") => {
     setPreferredPostLang(nextLang);
     try {
@@ -183,13 +172,18 @@ export function PressConferencesHub({
     return [...byId.values()];
   }, [data.items]);
 
-  const handleSelectGameweek = (nextGwId: number) => {
-    setGwOpen(false);
-    if (nextGwId === data.gameweekId) return;
-    triggerNavigationProgress();
-    startGwTransition(() => {
-      router.push(localePath(locale, `/press-conferences?gw=${nextGwId}`));
-    });
+  const handleSelectClub = (clubId: number | null) => {
+    setSelectedClubId(clubId);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("gw");
+    if (clubId !== null) {
+      const club = activeClubs.find((c) => c.id === clubId);
+      if (club) url.searchParams.set("club", club.shortName);
+    } else {
+      url.searchParams.delete("club");
+    }
+    window.history.replaceState(null, "", url);
   };
 
   const handleToggleSearch = () => {
@@ -204,151 +198,86 @@ export function PressConferencesHub({
     });
   };
 
+  const searchIndexById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of data.items) {
+      const teamSource = {
+        name: item.team.nameEn,
+        shortName: item.team.shortName,
+        nameAr: item.team.nameAr,
+      };
+      const hay = normalizeSearchToken(
+        [
+          clubDisplayName(teamSource, "ar", arDict),
+          clubDisplayName(teamSource, "en", enDict),
+          item.team.nameEn,
+          item.team.shortName,
+          stripHtmlForSearch(item.bodyAr),
+          stripHtmlForSearch(item.bodyEn),
+        ].join(" ")
+      );
+      map.set(item.id, hay);
+    }
+    return map;
+  }, [data.items, arDict, enDict]);
+
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizeSearchToken(search);
     return data.items.filter((item) => {
       if (selectedClubId !== null && item.team.id !== selectedClubId) {
         return false;
       }
       if (!q) return true;
-
-      const hay = [
-        item.team.nameAr ?? "",
-        item.team.nameEn,
-        item.team.shortName,
-        stripHtmlForSearch(item.bodyAr),
-        stripHtmlForSearch(item.bodyEn),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
+      return (searchIndexById.get(item.id) ?? "").includes(q);
     });
-  }, [data.items, selectedClubId, search]);
+  }, [data.items, selectedClubId, search, searchIndexById]);
 
   const hasActiveFilters = selectedClubId !== null || Boolean(search.trim());
-  const canJumpToLatestGw =
-    data.items.length === 0 &&
-    data.latestWithContentGwId !== null &&
-    data.latestWithContentGwId !== data.gameweekId;
 
   return (
     <div className="space-y-5">
       {/* Broadcast Hero Header */}
-      <div className="bg-hero-arena py-5 text-white sm:py-6">
+      <div className="bg-hero-arena py-4 text-white sm:py-6">
         <div className="mx-auto max-w-2xl px-4 sm:px-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <h1 className="font-heading text-xl font-bold text-white sm:text-2xl md:text-3xl">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+              <h1 className="truncate font-heading text-xl font-bold text-white sm:text-2xl md:text-3xl">
                 {copy.title}
               </h1>
-              <p className="mt-1 text-xs leading-relaxed text-white/70 sm:text-sm">
-                {copy.subtitle}
-              </p>
+              <span className="inline-flex shrink-0 items-center rounded-full border border-pitch/35 bg-pitch/15 px-2.5 py-0.5 text-xs font-extrabold whitespace-nowrap text-pitch tabular-nums sm:px-3 sm:py-1">
+                <span className="sm:hidden">
+                  {format(copy.gwBadgeLabel, { gw: data.gameweekId })}
+                </span>
+                <span className="hidden sm:inline">
+                  {format(copy.gameweekLabel, { gw: data.gameweekId })}
+                </span>
+              </span>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              {/* Custom Gameweek Picker Popover */}
-              <PopoverPrimitive.Root open={gwOpen} onOpenChange={setGwOpen}>
-                <PopoverPrimitive.Trigger asChild>
-                  <button
-                    type="button"
-                    aria-label={copy.gameweekPickerAria}
-                    aria-busy={gwPending}
-                    disabled={gwPending}
-                    className="gw-switcher-pill inline-flex h-9.5 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-white transition-colors focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none disabled:opacity-65 sm:h-10 sm:px-3.5 sm:text-sm"
-                  >
-                    <span className="tabular-nums">
-                      {format(copy.gameweekLabel, { gw: data.gameweekId })}
-                    </span>
-                    {gwPending ? (
-                      <Spinner className="size-3.5 shrink-0 text-pitch" />
-                    ) : (
-                      <ChevronDown
-                        aria-hidden="true"
-                        className={cn(
-                          "size-3.5 shrink-0 text-pitch transition-transform duration-150",
-                          gwOpen && "rotate-180"
-                        )}
-                      />
-                    )}
-                  </button>
-                </PopoverPrimitive.Trigger>
-
-                <PopoverPrimitive.Portal>
-                  <PopoverPrimitive.Content
-                    dir={dirFor(locale)}
-                    align="end"
-                    sideOffset={6}
-                    className="z-50 w-72 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
-                  >
-                    <div className="grid max-h-72 grid-cols-2 gap-1 overflow-y-auto p-0.5">
-                      {data.gameweeks.map((gw) => {
-                        const active = gw.id === data.gameweekId;
-                        return (
-                          <button
-                            key={gw.id}
-                            ref={active ? activeGwRef : undefined}
-                            type="button"
-                            onClick={() => handleSelectGameweek(gw.id)}
-                            className={cn(
-                              "flex cursor-pointer items-center justify-between gap-1 rounded-xl px-2.5 py-2 text-xs font-bold transition-colors",
-                              active
-                                ? "bg-navy text-white"
-                                : "text-navy hover:bg-slate-100"
-                            )}
-                          >
-                            <span className="flex items-center gap-1.5">
-                              {active ? (
-                                <Check
-                                  aria-hidden="true"
-                                  className="size-3.5 shrink-0 text-pitch"
-                                />
-                              ) : null}
-                              <span className="tabular-nums">
-                                {format(copy.gameweekLabel, { gw: gw.id })}
-                              </span>
-                            </span>
-                            {gw.publishedCount > 0 ? (
-                              <span
-                                className={cn(
-                                  "rounded-full px-1.5 py-0.5 text-micro font-extrabold tabular-nums",
-                                  active
-                                    ? "bg-pitch/20 text-pitch"
-                                    : "bg-pitch/15 text-pitch-strong"
-                                )}
-                              >
-                                {gw.publishedCount}
-                              </span>
-                            ) : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </PopoverPrimitive.Content>
-                </PopoverPrimitive.Portal>
-              </PopoverPrimitive.Root>
-
-              {/* Search Toggle */}
-              <button
-                type="button"
-                aria-label={copy.searchToggleAria}
-                aria-expanded={searchOpen}
-                onClick={handleToggleSearch}
-                className={cn(
-                  "inline-flex size-9.5 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all active:scale-95 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none sm:size-10",
-                  searchOpen
-                    ? "border-pitch bg-pitch text-navy-deep shadow-xs"
-                    : "border-white/20 bg-white/10 text-white hover:border-white/40 hover:bg-white/16"
-                )}
-              >
-                {searchOpen ? (
-                  <X aria-hidden="true" className="size-4" />
-                ) : (
-                  <Search aria-hidden="true" className="size-4" />
-                )}
-              </button>
-            </div>
+            {/* Search Toggle */}
+            <button
+              type="button"
+              aria-label={copy.searchToggleAria}
+              aria-expanded={searchOpen}
+              onClick={handleToggleSearch}
+              className={cn(
+                "inline-flex size-9.5 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all active:scale-95 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none sm:size-10",
+                searchOpen
+                  ? "border-pitch bg-pitch text-navy-deep shadow-xs"
+                  : "border-white/20 bg-white/10 text-white hover:border-white/40 hover:bg-white/16"
+              )}
+            >
+              {searchOpen ? (
+                <X aria-hidden="true" className="size-4" />
+              ) : (
+                <Search aria-hidden="true" className="size-4" />
+              )}
+            </button>
           </div>
+
+          <p className="mt-2 text-xs leading-relaxed text-white/75 sm:text-sm">
+            {copy.subtitle}
+          </p>
 
           <div
             data-state={searchOpen ? "open" : "closed"}
@@ -390,10 +319,10 @@ export function PressConferencesHub({
       <div className="mx-auto max-w-2xl space-y-4 px-3.5 pb-12 sm:px-6">
         {/* Club Crest Quick Filter Strip */}
         {activeClubs.length > 1 ? (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="inj-no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
             <button
               type="button"
-              onClick={() => setSelectedClubId(null)}
+              onClick={() => handleSelectClub(null)}
               className={cn(
                 "inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full border px-3 text-xs font-bold whitespace-nowrap transition-colors",
                 selectedClubId === null
@@ -406,15 +335,20 @@ export function PressConferencesHub({
 
             {activeClubs.map((club) => {
               const selected = selectedClubId === club.id;
-              const clubLabel =
-                locale === "ar" && club.nameAr ? club.nameAr : club.nameEn;
+              const clubLabel = clubDisplayName(
+                {
+                  name: club.nameEn,
+                  shortName: club.shortName,
+                  nameAr: club.nameAr,
+                },
+                locale,
+                dict
+              );
               return (
                 <button
                   key={club.id}
                   type="button"
-                  onClick={() =>
-                    setSelectedClubId(selected ? null : club.id)
-                  }
+                  onClick={() => handleSelectClub(selected ? null : club.id)}
                   className={cn(
                     "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border ps-2 pe-3 text-xs font-bold whitespace-nowrap transition-colors",
                     selected
@@ -453,28 +387,13 @@ export function PressConferencesHub({
                   type="button"
                   variant="outline"
                   onClick={() => {
-                    setSelectedClubId(null);
+                    handleSelectClub(null);
                     setSearch("");
                     setSearchOpen(false);
                   }}
                   className="rounded-xl font-bold"
                 >
                   {copy.resetFilters}
-                </Button>
-              </div>
-            ) : canJumpToLatestGw && data.latestWithContentGwId ? (
-              <div className="mt-4">
-                <Button
-                  type="button"
-                  variant="pitch"
-                  onClick={() =>
-                    handleSelectGameweek(data.latestWithContentGwId!)
-                  }
-                  className="rounded-xl font-extrabold"
-                >
-                  {format(copy.jumpLatestGw, {
-                    gw: data.latestWithContentGwId,
-                  })}
                 </Button>
               </div>
             ) : null}

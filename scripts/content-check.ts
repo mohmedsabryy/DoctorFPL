@@ -28,7 +28,7 @@ import {
 import {
   getAdminPressConferenceEditorData,
   getAdminPressConferencesBoard,
-  queryPublicPressConferencesByGw,
+  queryPublicPressConferences,
 } from "../src/server/services/press-conferences";
 
 async function main() {
@@ -254,12 +254,12 @@ async function main() {
       where: { data: { not: null } },
       select: { key: true, sizeBytes: true },
     }),
-    queryPublicPressConferencesByGw(),
+    queryPublicPressConferences(),
     getAdminPressConferencesBoard(),
   ]);
 
   assert(
-    pressHub.gameweekId >= 1 && pressHub.gameweeks.length > 0,
+    pressHub.gameweekId >= 1 && pressHub.upcomingGameweekId >= 1,
     "Press Conferences hub should resolve a valid gameweek"
   );
   assert(

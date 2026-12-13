@@ -1875,6 +1875,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `pressConferences.allClubs` | All Clubs | كل الأندية |
 | `pressConferences.allClubsCount` | All ({count}) | الكل ({count}) |
 | `pressConferences.gameweekLabel` | Gameweek {gw} | الجولة {gw} |
+| `pressConferences.gwBadgeLabel` | GW {gw} | الجولة {gw} |
 | `pressConferences.gameweekPickerAria` | Select Gameweek | اختيار الجولة |
 | `pressConferences.gameweekOptionCount` | {count} posted | {count} مؤتمر |
 | `pressConferences.vsPrefix` | vs | ضد |
@@ -3867,4 +3868,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3655 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3656 keys, generated from `src/i18n/dictionaries/en.ts`._

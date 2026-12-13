@@ -43,10 +43,12 @@ export type PressGameweekOption = {
 };
 
 export type PressConferencesHubData = {
+  /** Active displayed Gameweek (upcoming GW if >=1 club published, else latest prior GW with content). */
   gameweekId: number;
-  defaultGameweekId: number;
-  latestWithContentGwId: number | null;
-  gameweeks: PressGameweekOption[];
+  /** Upcoming open pre-deadline Gameweek. */
+  upcomingGameweekId: number;
+  /** True when showing a prior Gameweek because the upcoming GW has 0 published clubs yet. */
+  isShowingPreviousGw: boolean;
   items: PressConferenceItem[];
 };
 

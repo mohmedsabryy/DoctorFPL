@@ -6,13 +6,13 @@ import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
-import { getPublicPressConferencesByGw } from "@/server/services/press-conferences";
+import { getPublicPressConferences } from "@/server/services/press-conferences";
 
 export const revalidate = 60;
 
 type PageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ gw?: string; club?: string }>;
+  searchParams: Promise<{ club?: string }>;
 };
 
 export async function generateMetadata({
@@ -31,14 +31,12 @@ export async function generateMetadata({
 
 async function PressConferencesStreamed({
   locale,
-  requestedGw,
   clubShort,
 }: {
   locale: Locale;
-  requestedGw: number | null;
   clubShort: string | null;
 }) {
-  const data = await getPublicPressConferencesByGw(requestedGw);
+  const data = await getPublicPressConferences();
   return (
     <PressConferencesHub
       locale={locale}
@@ -56,18 +54,11 @@ export default async function PressConferencesPage({
   if (!isLocale(raw)) notFound();
   const locale = raw;
 
-  const parsedGw = sp.gw ? Number.parseInt(sp.gw, 10) : null;
-  const requestedGw =
-    parsedGw && Number.isInteger(parsedGw) && parsedGw >= 1 ? parsedGw : null;
   const clubShort = sp.club?.trim() || null;
 
   return (
     <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="press" />}>
-      <PressConferencesStreamed
-        locale={locale}
-        requestedGw={requestedGw}
-        clubShort={clubShort}
-      />
+      <PressConferencesStreamed locale={locale} clubShort={clubShort} />
     </Suspense>
   );
 }

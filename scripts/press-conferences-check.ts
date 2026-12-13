@@ -6,8 +6,9 @@ import {
   getAdminPressConferenceEditorData,
   getAdminPressConferencesBoard,
   getLivePressReactionSummary,
-  queryPublicPressConferencesByGw,
+  queryPublicPressConferences,
   resolveDefaultPressGameweekId,
+  resolvePublicActivePressGameweekId,
 } from "../src/server/services/press-conferences";
 
 const ALL_20_CLUBS = [
@@ -51,16 +52,66 @@ async function main() {
     );
   }
 
-  // 2. Default GW resolution logic
-  const futureDate = new Date(Date.now() + 86_400_000);
-  const pastDate = new Date(Date.now() - 86_400_000);
+  // 2. Default & public auto-GW resolution logic
+  const now = Date.now();
+  const futureDate = new Date(now + 86_400_000);
+  const laterFutureDate = new Date(now + 7 * 86_400_000);
+  const pastDate = new Date(now - 86_400_000);
+  const olderPastDate = new Date(now - 8 * 86_400_000);
+
+  const sampleGws = [
+    { id: 14, deadlineTime: olderPastDate, isCurrent: false, isNext: false, finished: true },
+    { id: 15, deadlineTime: pastDate, isCurrent: true, isNext: false, finished: false },
+    { id: 16, deadlineTime: futureDate, isCurrent: false, isNext: true, finished: false },
+    { id: 17, deadlineTime: laterFutureDate, isCurrent: false, isNext: false, finished: false },
+  ];
+
   assert.equal(
-    resolveDefaultPressGameweekId([
-      { id: 15, deadlineTime: pastDate, isCurrent: true, isNext: false, finished: false },
-      { id: 16, deadlineTime: futureDate, isCurrent: false, isNext: true, finished: false },
-    ]),
+    resolveDefaultPressGameweekId(sampleGws, now),
     16,
-    "Should prefer isNext GW for upcoming press conferences"
+    "Should prefer earliest open pre-deadline GW for upcoming press conferences"
+  );
+
+  // 2a. Upcoming GW16 has 0 published -> stays on previous GW15
+  assert.deepEqual(
+    resolvePublicActivePressGameweekId(sampleGws, new Map([[14, 18], [15, 20]]), now),
+    { gameweekId: 15, upcomingGameweekId: 16, isShowingPreviousGw: true },
+    "When upcoming GW has 0 published clubs, public hub must stay on previous GW"
+  );
+
+  // 2b. Even 1 club published for upcoming GW16 -> immediately switches to GW16
+  assert.deepEqual(
+    resolvePublicActivePressGameweekId(sampleGws, new Map([[15, 20], [16, 1]]), now),
+    { gameweekId: 16, upcomingGameweekId: 16, isShowingPreviousGw: false },
+    "When even 1 club is published for upcoming GW, public hub must switch to upcoming GW"
+  );
+
+  // 2c. Gap fallback (GW16=0, GW15=0, GW14=5) -> falls back to latest prior GW with content (GW14)
+  assert.deepEqual(
+    resolvePublicActivePressGameweekId(sampleGws, new Map([[14, 5]]), now),
+    { gameweekId: 14, upcomingGameweekId: 16, isShowingPreviousGw: true },
+    "Should fall back to latest prior GW with published clubs if immediate previous GW is empty"
+  );
+
+  // 2d. Stale `isNext` right after GW16 deadline passes -> rolls to GW17 as upcoming,
+  // stays on GW16 while GW17 has 0 clubs, and flips to GW17 on first GW17 club.
+  const afterGw16Deadline = futureDate.getTime() + 60_000;
+  assert.deepEqual(
+    resolvePublicActivePressGameweekId(sampleGws, new Map([[15, 20], [16, 19]]), afterGw16Deadline),
+    { gameweekId: 16, upcomingGameweekId: 17, isShowingPreviousGw: true },
+    "Right after GW16 deadline, should keep showing GW16 until GW17 has at least 1 club"
+  );
+  assert.deepEqual(
+    resolvePublicActivePressGameweekId(sampleGws, new Map([[16, 19], [17, 1]]), afterGw16Deadline),
+    { gameweekId: 17, upcomingGameweekId: 17, isShowingPreviousGw: false },
+    "Right after GW16 deadline, 1 published GW17 club switches immediately to GW17"
+  );
+
+  // 2e. Fresh season with 0 published clubs anywhere -> shows upcoming GW empty state
+  assert.deepEqual(
+    resolvePublicActivePressGameweekId(sampleGws, new Map(), now),
+    { gameweekId: 16, upcomingGameweekId: 16, isShowingPreviousGw: false },
+    "With 0 published clubs anywhere, should target upcoming GW"
   );
 
   // 3. Telegram formatter (AR + EN)
@@ -73,7 +124,8 @@ async function main() {
   });
   assert(
     tgAr.html.includes("أرسنال") &&
-      tgAr.postUrl.includes("/ar/press-conferences?gw=16&club=ARS"),
+      tgAr.postUrl.includes("/ar/press-conferences?club=ARS") &&
+      !tgAr.postUrl.includes("gw="),
     `AR Telegram payload mismatch: ${tgAr.postUrl}`
   );
 
@@ -86,17 +138,21 @@ async function main() {
   });
   assert(
     tgEn.html.includes("Arsenal") &&
-      tgEn.postUrl.includes("/en/press-conferences?gw=16&club=ARS"),
+      tgEn.postUrl.includes("/en/press-conferences?club=ARS") &&
+      !tgEn.postUrl.includes("gw="),
     `EN Telegram payload mismatch: ${tgEn.postUrl}`
   );
 
   // 4. Live Neon DB queries
   const [hub, board] = await Promise.all([
-    queryPublicPressConferencesByGw(),
+    queryPublicPressConferences(),
     getAdminPressConferencesBoard(),
   ]);
 
-  assert(hub.gameweekId >= 1 && hub.gameweeks.length >= 38, "Expected 38 gameweeks");
+  assert(
+    hub.gameweekId >= 1 && hub.upcomingGameweekId >= 1,
+    "Expected valid active & upcoming gameweek"
+  );
   assert.equal(board.clubs.length, 20, `Expected 20 clubs on admin board, got ${board.clubs.length}`);
   assert.equal(
     board.kpis.published + board.kpis.drafts + board.kpis.remaining,
@@ -118,7 +174,7 @@ async function main() {
   assert.equal(emptyReaction.viewerReaction, null);
 
   console.log(
-    `press:check OK — GW ${hub.gameweekId}, 20 clubs ready, ${hub.items.length} published, all 20 manager visuals mapped.`
+    `press:check OK — active GW ${hub.gameweekId} (upcoming GW ${hub.upcomingGameweekId}, fallback=${hub.isShowingPreviousGw}), 20 clubs ready, ${hub.items.length} published, all 20 manager visuals mapped.`
   );
 }
 

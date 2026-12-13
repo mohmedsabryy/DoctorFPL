@@ -2250,6 +2250,7 @@ export const en = {
     allClubs: "All Clubs",
     allClubsCount: "All ({count})",
     gameweekLabel: "Gameweek {gw}",
+    gwBadgeLabel: "GW {gw}",
     gameweekPickerAria: "Select Gameweek",
     gameweekOptionCount: "{count} posted",
     vsPrefix: "vs",

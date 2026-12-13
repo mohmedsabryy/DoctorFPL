@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
+import { clubDisplayName } from "@/lib/club-name";
 import type {
   EditorialReactionType,
   ReactionCountsMap,
@@ -87,10 +88,15 @@ export function PressConferenceCard({
     ? item.bodyAr || item.bodyEn || ""
     : item.bodyEn || item.bodyAr || "";
 
-  const clubName =
-    postLocale === "ar" && item.team.nameAr
-      ? item.team.nameAr
-      : item.team.nameEn;
+  const clubName = clubDisplayName(
+    {
+      name: item.team.nameEn,
+      shortName: item.team.shortName,
+      nameAr: item.team.nameAr,
+    },
+    postLocale,
+    postDict
+  );
 
   const visual = getClubManagerVisual(item.team.shortName);
   const showManagerCutout = Boolean(visual.imageSrc && !managerImgFailed);
@@ -100,7 +106,7 @@ export function PressConferenceCard({
     [bodyHtml]
   );
 
-  const sharePath = `${localePath(locale, "/press-conferences")}?gw=${item.gameweekId}&club=${encodeURIComponent(item.team.shortName)}`;
+  const sharePath = `${localePath(locale, "/press-conferences")}?club=${encodeURIComponent(item.team.shortName)}`;
   const shareTitle = format(copy.shareTitle, {
     club: clubName,
     gw: item.gameweekId,
@@ -144,7 +150,7 @@ export function PressConferenceCard({
           />
         ) : null}
 
-        <div className="relative z-20 flex min-w-0 flex-1 items-center gap-3 px-4 py-3.5 pe-24 sm:gap-3.5 sm:px-5 sm:py-4 sm:pe-28">
+        <div className="relative z-20 flex min-w-0 flex-1 items-center gap-3 py-3.5 ps-4 pe-24 sm:gap-3.5 sm:py-4 sm:ps-5 sm:pe-28">
           <div className="press-card-crest-halo flex size-11 shrink-0 items-center justify-center rounded-full p-1.5 shadow-xs sm:size-12">
             <TeamBadge
               code={item.team.code}

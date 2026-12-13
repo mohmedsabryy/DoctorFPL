@@ -31,6 +31,8 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { localePath } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
+import { clubDisplayName } from "@/lib/club-name";
+import { normalizeSearchToken } from "@/lib/player-names";
 import type {
   AdminPressBoardData,
   AdminPressClubRow,
@@ -57,7 +59,15 @@ function AdminClubCard({
   const pressCopy = dict.pressConferences;
   const [imgFailed, setImgFailed] = useState(false);
 
-  const clubName = row.team.nameAr || row.team.nameEn;
+  const clubName = clubDisplayName(
+    {
+      name: row.team.nameEn,
+      shortName: row.team.shortName,
+      nameAr: row.team.nameAr,
+    },
+    "ar",
+    dict
+  );
   const visual = getClubManagerVisual(row.team.shortName);
   const showManager = Boolean(visual.imageSrc && !imgFailed);
   const editHref = localePath(
@@ -277,7 +287,7 @@ export function AdminPressBoard({
   };
 
   const filteredClubs = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizeSearchToken(search);
     return board.clubs.filter((row) => {
       if (statusFilter === "PUBLISHED" && row.entry?.status !== "PUBLISHED") {
         return false;
@@ -292,16 +302,21 @@ export function AdminPressBoard({
         return false;
       }
       if (!q) return true;
-      const hay = [
-        row.team.nameAr ?? "",
-        row.team.nameEn,
-        row.team.shortName,
-      ]
-        .join(" ")
-        .toLowerCase();
+      const arName = clubDisplayName(
+        {
+          name: row.team.nameEn,
+          shortName: row.team.shortName,
+          nameAr: row.team.nameAr,
+        },
+        "ar",
+        dict
+      );
+      const hay = normalizeSearchToken(
+        [arName, row.team.nameEn, row.team.shortName].join(" ")
+      );
       return hay.includes(q);
     });
-  }, [board.clubs, statusFilter, search]);
+  }, [board.clubs, statusFilter, search, dict]);
 
   const handleConfirmDelete = () => {
     if (!deleteTarget?.entry) return;
@@ -340,10 +355,7 @@ export function AdminPressBoard({
     },
   ];
 
-  const livePageHref = localePath(
-    "ar",
-    `/press-conferences?gw=${board.gameweekId}`
-  );
+  const livePageHref = localePath("ar", "/press-conferences");
 
   return (
     <div className="space-y-5">
@@ -546,7 +558,15 @@ export function AdminPressBoard({
             <DialogDescription>
               {deleteTarget
                 ? format(copy.deleteBody, {
-                    club: deleteTarget.team.nameAr || deleteTarget.team.nameEn,
+                    club: clubDisplayName(
+                      {
+                        name: deleteTarget.team.nameEn,
+                        shortName: deleteTarget.team.shortName,
+                        nameAr: deleteTarget.team.nameAr,
+                      },
+                      "ar",
+                      dict
+                    ),
                     gw: board.gameweekId,
                   })
                 : ""}

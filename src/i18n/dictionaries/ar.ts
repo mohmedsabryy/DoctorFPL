@@ -2224,6 +2224,7 @@ export const ar: Dictionary = {
     allClubs: "كل الأندية",
     allClubsCount: "الكل ({count})",
     gameweekLabel: "الجولة {gw}",
+    gwBadgeLabel: "الجولة {gw}",
     gameweekPickerAria: "اختيار الجولة",
     gameweekOptionCount: "{count} مؤتمر",
     vsPrefix: "ضد",

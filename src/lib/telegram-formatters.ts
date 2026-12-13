@@ -924,7 +924,7 @@ export function formatPressConferenceTelegramMessage({
       ? fullPlain
       : `${fullPlain.slice(0, 777).trimEnd()}…`;
 
-  const postUrl = `${baseUrl}${localePath(locale, "/press-conferences")}?gw=${gameweekId}&club=${encodeURIComponent(clubShort)}`;
+  const postUrl = `${baseUrl}${localePath(locale, "/press-conferences")}?club=${encodeURIComponent(clubShort)}`;
 
   const htmlSections = [
     headerHtml,

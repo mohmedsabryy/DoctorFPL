@@ -1,5 +1,7 @@
 import type { ContentStatus, ReactionType } from "@prisma/client";
 import type { Locale } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
+import { clubDisplayName } from "@/lib/club-name";
 import {
   extractPlainTextFromHtml,
   normalizeSocialPastedHtml,
@@ -65,22 +67,78 @@ type GwRowLite = {
 
 /**
  * Picks the upcoming open Gameweek for Press Conferences (pre-deadline week).
- * Prefers `isNext`, then the earliest GW whose deadline is still ahead, then
- * `isCurrent`, then the first unfinished GW, and finally the latest GW.
+ * Prefers the earliest GW whose deadline is still ahead (`deadlineTime > now`)
+ * so rollover happens the instant a deadline locks even before `isNext` syncs,
+ * then falls back to `isNext`, `isCurrent`, the first unfinished GW, and
+ * finally the latest GW.
  */
 export function resolveDefaultPressGameweekId(
-  gameweeks: ReadonlyArray<GwRowLite>
+  gameweeks: ReadonlyArray<GwRowLite>,
+  nowMs: number = Date.now()
 ): number {
-  const nowMs = Date.now();
-  const nextFlag = gameweeks.find((g) => g.isNext);
-  if (nextFlag) return nextFlag.id;
   const openDeadline = gameweeks.find((g) => g.deadlineTime.getTime() > nowMs);
   if (openDeadline) return openDeadline.id;
+  const nextFlag = gameweeks.find((g) => g.isNext);
+  if (nextFlag) return nextFlag.id;
   const current = gameweeks.find((g) => g.isCurrent);
   if (current) return current.id;
   const unfinished = gameweeks.find((g) => !g.finished);
   if (unfinished) return unfinished.id;
   return gameweeks[gameweeks.length - 1]?.id ?? 1;
+}
+
+/**
+ * Resolves the active Gameweek displayed on public `/press-conferences`:
+ * - Switches to the upcoming open GW as soon as even 1 club is `PUBLISHED`.
+ * - While the upcoming GW has 0 published clubs, stays on the most recent
+ *   previous GW (`id < upcomingGameweekId`) that has at least 1 published club.
+ * - Falls back to `upcomingGameweekId` only when no published conferences exist
+ *   yet in the season.
+ */
+export function resolvePublicActivePressGameweekId(
+  gameweeks: ReadonlyArray<GwRowLite>,
+  publishedCountByGw: ReadonlyMap<number, number>,
+  nowMs: number = Date.now()
+): {
+  gameweekId: number;
+  upcomingGameweekId: number;
+  isShowingPreviousGw: boolean;
+} {
+  const upcomingGameweekId = resolveDefaultPressGameweekId(gameweeks, nowMs);
+
+  if ((publishedCountByGw.get(upcomingGameweekId) ?? 0) >= 1) {
+    return {
+      gameweekId: upcomingGameweekId,
+      upcomingGameweekId,
+      isShowingPreviousGw: false,
+    };
+  }
+
+  let previousWithContent: number | null = null;
+  for (const gw of gameweeks) {
+    if (
+      gw.id < upcomingGameweekId &&
+      (publishedCountByGw.get(gw.id) ?? 0) >= 1
+    ) {
+      if (previousWithContent === null || gw.id > previousWithContent) {
+        previousWithContent = gw.id;
+      }
+    }
+  }
+
+  if (previousWithContent !== null) {
+    return {
+      gameweekId: previousWithContent,
+      upcomingGameweekId,
+      isShowingPreviousGw: true,
+    };
+  }
+
+  return {
+    gameweekId: upcomingGameweekId,
+    upcomingGameweekId,
+    isShowingPreviousGw: false,
+  };
 }
 
 type RawTeamRow = {
@@ -281,12 +339,10 @@ function mapPressRow(
 }
 
 // ---------------------------------------------------------------------------
-// Public Press Conferences Feed (Cached per GW)
+// Public Press Conferences Feed (Auto-Resolved Active GW)
 // ---------------------------------------------------------------------------
 
-export async function queryPublicPressConferencesByGw(
-  requestedGwId?: number | null
-): Promise<PressConferencesHubData> {
+export async function queryPublicPressConferences(): Promise<PressConferencesHubData> {
   const [gameweeks, teams, publishedCounts] = await Promise.all([
     prisma.gameweek.findMany({
       orderBy: { id: "asc" },
@@ -320,17 +376,8 @@ export async function queryPublicPressConferencesByGw(
     countByGw.set(row.gameweekId, row._count._all);
   }
 
-  const defaultGameweekId = resolveDefaultPressGameweekId(gameweeks);
-  const validGwSet = new Set(gameweeks.map((g) => g.id));
-  const gameweekId =
-    requestedGwId && validGwSet.has(requestedGwId)
-      ? requestedGwId
-      : defaultGameweekId;
-
-  const latestWithContentGwId =
-    publishedCounts
-      .map((r) => r.gameweekId)
-      .sort((a, b) => b - a)[0] ?? null;
+  const { gameweekId, upcomingGameweekId, isShowingPreviousGw } =
+    resolvePublicActivePressGameweekId(gameweeks, countByGw);
 
   const [rows, fixturesByTeam] = await Promise.all([
     prisma.pressConference.findMany({
@@ -360,26 +407,17 @@ export async function queryPublicPressConferencesByGw(
     mapPressRow(row, fixturesByTeam, reactionsMap, inlinePlayersMap)
   );
 
-  const gwOptions: PressGameweekOption[] = gameweeks.map((g) => ({
-    id: g.id,
-    isCurrent: g.isCurrent,
-    isNext: g.isNext,
-    finished: g.finished,
-    publishedCount: countByGw.get(g.id) ?? 0,
-  }));
-
   return {
     gameweekId,
-    defaultGameweekId,
-    latestWithContentGwId,
-    gameweeks: gwOptions,
+    upcomingGameweekId,
+    isShowingPreviousGw,
     items,
   };
 }
 
-export const getPublicPressConferencesByGw = cachedRead(
-  queryPublicPressConferencesByGw,
-  ["press-conferences-by-gw-v1"],
+export const getPublicPressConferences = cachedRead(
+  queryPublicPressConferences,
+  ["press-conferences-public-v2"],
   { revalidate: 60, tags: [TAGS.content, TAGS.bootstrap, TAGS.fixtures] }
 );
 
@@ -738,10 +776,16 @@ export async function dispatchPressConferenceTelegramNotification(
     chatId: bigint | number | string,
     targetLocale: Locale
   ) => {
-    const clubLabel =
-      targetLocale === "ar"
-        ? entry.team.nameAr || entry.team.name
-        : entry.team.name;
+    const targetDict = getDictionary(targetLocale);
+    const clubLabel = clubDisplayName(
+      {
+        name: entry.team.name,
+        shortName: entry.team.shortName,
+        nameAr: entry.team.nameAr,
+      },
+      targetLocale,
+      targetDict
+    );
     const bodyHtml =
       targetLocale === "en"
         ? entry.bodyEn || entry.bodyAr
@@ -775,8 +819,26 @@ export async function dispatchPressConferenceTelegramNotification(
   };
 
   let totalDelivered = 0;
-  const auditTitleAr = `${entry.team.nameAr || entry.team.name} — GW${entry.gameweekId}`;
-  const auditTitleEn = `${entry.team.name} — GW${entry.gameweekId}`;
+  const arClubLabel = clubDisplayName(
+    {
+      name: entry.team.name,
+      shortName: entry.team.shortName,
+      nameAr: entry.team.nameAr,
+    },
+    "ar",
+    getDictionary("ar")
+  );
+  const enClubLabel = clubDisplayName(
+    {
+      name: entry.team.name,
+      shortName: entry.team.shortName,
+      nameAr: entry.team.nameAr,
+    },
+    "en",
+    getDictionary("en")
+  );
+  const auditTitleAr = `${arClubLabel} — GW${entry.gameweekId}`;
+  const auditTitleEn = `${enClubLabel} — GW${entry.gameweekId}`;
   const summaryRef = `gw${entry.gameweekId}-${entry.team.shortName.toLowerCase()}`;
 
   // 1. Arabic Public Channel
