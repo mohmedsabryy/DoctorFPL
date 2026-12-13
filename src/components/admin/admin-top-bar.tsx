@@ -53,6 +53,7 @@ export function AdminTopBar({
 
   const postsHref = localePath("ar", "/admin");
   const newPostHref = localePath("ar", "/admin/posts/new");
+  const pressHref = localePath("ar", "/admin/press-conferences");
   const socialHref = localePath("ar", "/admin/social");
   const staffHref = localePath("ar", "/admin/staff");
   const liveSiteHref = localePath("ar", "/news");
@@ -61,13 +62,14 @@ export function AdminTopBar({
     pathname === postsHref ||
     (pathname.startsWith(`${postsHref}/posts/`) && pathname !== newPostHref);
   const isNewPostActive = pathname === newPostHref;
+  const isPressActive =
+    pathname === pressHref || pathname.startsWith(`${pressHref}/`);
   const isSocialActive = pathname === socialHref;
   const isStaffActive = pathname === staffHref;
   const isAdminRole = actor.role === "ADMIN";
   const actorRoleLabel = isAdminRole ? copy.roleAdmin : copy.roleEditor;
 
   const upcomingSections = [
-    { label: copy.navPressSoon, icon: Mic },
     { label: copy.navExpertsSoon, icon: Trophy },
     { label: copy.navCelebsSoon, icon: Sparkles },
     { label: copy.navLineupsSoon, icon: Users },
@@ -134,6 +136,21 @@ export function AdminTopBar({
             >
               <Newspaper aria-hidden="true" className="size-4 shrink-0" />
               <span>{copy.navPosts}</span>
+            </Link>
+
+            <Link
+              href={pressHref}
+              onClick={onNavigate}
+              aria-current={isPressActive ? "page" : undefined}
+              className={cn(
+                "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
+                isPressActive
+                  ? "bg-white/14 text-pitch"
+                  : "text-white/80 hover:bg-white/8 hover:text-white"
+              )}
+            >
+              <Mic aria-hidden="true" className="size-4 shrink-0" />
+              <span>{copy.navPressSoon}</span>
             </Link>
 
             {upcomingSections.map((sec) => {

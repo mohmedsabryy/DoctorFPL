@@ -2656,6 +2656,9 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .sections-mgr-cov {
   background: linear-gradient(155deg, #0ea5d9 0%, #0d5886 58%, #072341 100%);
 }
+.sections-mgr-cry {
+  background: linear-gradient(155deg, #1b458f 0%, #7d1736 58%, #220b24 100%);
+}
 .sections-mgr-eve {
   background: linear-gradient(155deg, #0e46b5 0%, #092c78 58%, #06163f 100%);
 }
@@ -2677,6 +2680,9 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .sections-mgr-mci {
   background: linear-gradient(155deg, #2ea8e6 0%, #135a8f 58%, #0a2549 100%);
 }
+.sections-mgr-mun {
+  background: linear-gradient(155deg, #da291c 0%, #871115 58%, #24080d 100%);
+}
 .sections-mgr-new {
   background: linear-gradient(155deg, #374151 0%, #1f2937 58%, #090d16 100%);
 }
@@ -2688,6 +2694,122 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 }
 .sections-mgr-tot {
   background: linear-gradient(155deg, #253b7a 0%, #152452 58%, #0a122e 100%);
+}
+
+/* Press Conferences Broadcast Club + Manager Header Banner */
+.press-card-banner {
+  position: relative;
+  overflow: hidden;
+  min-height: 5.5rem;
+}
+
+@media (min-width: 640px) {
+  .press-card-banner {
+    min-height: 6.25rem;
+  }
+}
+
+.press-card-banner-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(6, 15, 36, 0.42) 0%,
+    rgba(6, 15, 36, 0.14) 55%,
+    rgba(6, 15, 36, 0.04) 100%
+  );
+}
+
+[dir="rtl"] .press-card-banner-scrim {
+  background: linear-gradient(
+    270deg,
+    rgba(6, 15, 36, 0.42) 0%,
+    rgba(6, 15, 36, 0.14) 55%,
+    rgba(6, 15, 36, 0.04) 100%
+  );
+}
+
+.press-card-manager {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0.5rem;
+  height: 5.35rem;
+  width: 5.35rem;
+  object-fit: contain;
+  object-position: bottom center;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 12px rgba(4, 10, 24, 0.55));
+}
+
+@media (min-width: 640px) {
+  .press-card-manager {
+    inset-inline-end: 1rem;
+    height: 6.15rem;
+    width: 6.15rem;
+  }
+}
+
+.press-card-crest-halo {
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 255, 255, 0.72) 64%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.press-card-crest-watermark {
+  position: absolute;
+  bottom: -0.75rem;
+  inset-inline-end: 0.75rem;
+  height: 5.5rem;
+  width: 5.5rem;
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+.press-admin-club-banner {
+  position: relative;
+  overflow: hidden;
+  height: 4.25rem;
+}
+
+.press-admin-manager-thumb {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0.25rem;
+  height: 4.1rem;
+  width: 4.1rem;
+  object-fit: contain;
+  object-position: bottom center;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 8px rgba(4, 10, 24, 0.5));
+}
+
+.press-cover-frame {
+  max-height: 26rem;
+}
+
+.press-body-collapsed {
+  position: relative;
+  max-height: 20rem;
+  overflow: hidden;
+}
+
+.press-body-collapsed::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 4.5rem;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.92) 65%,
+    var(--color-white) 100%
+  );
 }
 
 /* Centered Portrait & Cutout Studio Framing inside Compact 3-Col Tiles */

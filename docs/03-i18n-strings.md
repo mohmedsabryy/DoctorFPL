@@ -1870,13 +1870,31 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `pressConferences.metaTitle` | Premier League Press Conferences & Injury Updates — DoctorFPL | المؤتمرات الصحفية وأخبار الإصابات لأندية الدوري الإنجليزي — DoctorFPL |
 | `pressConferences.metaDescription` | Manager press conference roundups, injury availability updates, and pre-match quotes across all 20 Premier League clubs. | ملخصات المؤتمرات الصحفية لمدربي الدوري الإنجليزي، تطورات الإصابات، والجاهزية قبل كل جولة فانتازي. |
 | `pressConferences.title` | Press Conferences | المؤتمرات الصحفية |
-| `pressConferences.subtitle` | Manager injury updates, fitness calls, and key pre-match quotes across Premier League clubs. | ملخصات تصريحات المدربين، تطورات الإصابات، ومواقف الجاهزية لأندية الدوري الإنجليزي قبل الديدلاين. |
+| `pressConferences.subtitle` | Key Premier League manager quotes, injury updates, and fitness calls ahead of the deadline. | أبرز تصريحات مدربي الدوري الإنجليزي وأخبار الإصابات والجاهزية قبل الديدلاين. |
 | `pressConferences.allClubs` | All Clubs | كل الأندية |
+| `pressConferences.allClubsCount` | All ({count}) | الكل ({count}) |
+| `pressConferences.gameweekLabel` | Gameweek {gw} | الجولة {gw} |
+| `pressConferences.gameweekPickerAria` | Select Gameweek | اختيار الجولة |
+| `pressConferences.gameweekOptionCount` | {count} posted | {count} مؤتمر |
+| `pressConferences.vsPrefix` | vs | ضد |
+| `pressConferences.homeShort` | H | H |
+| `pressConferences.awayShort` | A | A |
+| `pressConferences.blankGwBadge` | Blank GW | بدون مباراة |
+| `pressConferences.updatedAtLabel` | Updated | آخر تحديث |
+| `pressConferences.readFullConference` | Read full conference | قراءة المؤتمر كاملاً |
+| `pressConferences.showLessConference` | Show less | عرض أقل |
 | `pressConferences.searchToggleAria` | Search press conferences | البحث في المؤتمرات الصحفية |
-| `pressConferences.searchPlaceholder` | Search club, manager, or player… | ابحث باسم النادي، المدرب، أو اللاعب… |
+| `pressConferences.searchPlaceholder` | Search club or player… | ابحث باسم النادي أو اللاعب… |
 | `pressConferences.emptyHeading` | No press conferences posted yet | لا توجد مؤتمرات صحفية منشورة حاليًا |
-| `pressConferences.emptyBody` | Club-by-club manager quotes and injury briefings will appear here ahead of the gameweek. | ستظهر هنا ملخصات المؤتمرات الصحفية وأخبار إصابات الأندية أولًا بأول قبل كل جولة. |
+| `pressConferences.emptyGwHeading` | No press conferences posted for Gameweek {gw} yet | لا توجد مؤتمرات منشورة للجولة {gw} بعد |
+| `pressConferences.emptyBody` | Club-by-club manager quotes and injury briefings will appear here ahead of the deadline. | ستظهر هنا ملخصات المؤتمرات الصحفية لأندية الدوري الإنجليزي أولاً بأول قبل الديدلاين. |
+| `pressConferences.emptySearchHeading` | No matching press conferences | لا توجد نتائج مطابقة لبحثك |
+| `pressConferences.emptySearchBody` | Try another search term or view all clubs. | جرّب البحث بكلمة أخرى أو عرض كل الأندية. |
+| `pressConferences.jumpLatestGw` | View GW {gw} press conferences | عرض مؤتمرات الجولة {gw} |
 | `pressConferences.resetFilters` | Show all clubs | عرض كل الأندية |
+| `pressConferences.shareTitle` | {club} Press Conference — GW {gw} | مؤتمر {club} — الجولة {gw} |
+| `pressConferences.coverImageAlt` | {club} press conference photo | صورة مؤتمر {club} |
+| `pressConferences.managerAlt` | {club} manager | مدرب {club} |
 
 ### 3.18 admin
 
@@ -2142,6 +2160,63 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.quickPosts.updateQuickAction` | Update Post | تحديث البوست |
 | `admin.quickPosts.recentHeading` | Published & Draft Quick Posts | البوستات السريعة المنشورة والمسودات |
 | `admin.quickPosts.emptyQuickPosts` | No quick posts published yet — create your first one above! | لم تنشر أي بوستات سريعة بعد — ابدأ بأول بوست من الأعلى! |
+
+#### admin.press
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.press.title` | Press Conferences | المؤتمرات الصحفية |
+| `admin.press.subtitle` | Add and update each club's Gameweek press conference with image support and instant English translation. | أضف وحدّث مؤتمر كل نادٍ للجولة بسرعة — مع دعم الصور والترجمة الفورية للإنجليزية. |
+| `admin.press.openLivePage` | View Live Page | عرض الصفحة المباشرة |
+| `admin.press.gwLabel` | Gameweek {gw} | الجولة {gw} |
+| `admin.press.gwCurrentTag` | Current | الحالية |
+| `admin.press.gwNextTag` | Next | القادمة |
+| `admin.press.filterAll` | All ({count}) | الكل ({count}) |
+| `admin.press.filterPublished` | Published ({count}) | منشور ({count}) |
+| `admin.press.filterDraft` | Draft ({count}) | مسودة ({count}) |
+| `admin.press.filterRemaining` | Not added ({count}) | لم يُضف ({count}) |
+| `admin.press.searchClubsPlaceholder` | Search club… | ابحث باسم النادي… |
+| `admin.press.statusPublished` | Published | منشور |
+| `admin.press.statusDraft` | Draft | مسودة |
+| `admin.press.statusEmpty` | Not added | لم يُضف بعد |
+| `admin.press.editAction` | Edit | تعديل |
+| `admin.press.addAction` | Add | إضافة |
+| `admin.press.deleteAria` | Delete {club} press conference | حذف مؤتمر {club} |
+| `admin.press.deleteTitle` | Delete press conference? | حذف المؤتمر الصحفي؟ |
+| `admin.press.deleteBody` | This will permanently remove {club}'s Gameweek {gw} press conference. | سيتم حذف مؤتمر {club} للجولة {gw} نهائياً. |
+| `admin.press.deleteConfirm` | Delete | حذف نهائي |
+| `admin.press.deleteCancel` | Cancel | إلغاء |
+| `admin.press.editorTitleNew` | Add {club} Press Conference | إضافة مؤتمر {club} |
+| `admin.press.editorTitleEdit` | Edit {club} Press Conference | تعديل مؤتمر {club} |
+| `admin.press.backToBoard` | All Clubs | كل الأندية |
+| `admin.press.clubFieldLabel` | Club | النادي |
+| `admin.press.gameweekFieldLabel` | Gameweek | الجولة |
+| `admin.press.coverOptionalLabel` | Featured image above text (Optional) | صورة رئيسية فوق النص (اختياري) |
+| `admin.press.coverUploadButton` | Upload featured image | رفع صورة رئيسية |
+| `admin.press.coverCropButton` | Crop image | قص الصورة |
+| `admin.press.coverRemoveButton` | Remove | إزالة |
+| `admin.press.coverHint` | Displays above the press conference text. You can also insert single or side-by-side images inside the editor. | تظهر فوق نص المؤتمر، ويمكنك أيضاً إضافة صورة أو صورتين جنب بعض داخل المحرر. |
+| `admin.press.bodyArLabel` | Arabic Press Conference (Primary) | نص المؤتمر بالعربية (الأساسي) |
+| `admin.press.bodyEnLabel` | English Press Conference (Required to Publish) | نص المؤتمر بالإنجليزية (مطلوب للنشر) |
+| `admin.press.bodyArPlaceholder` | Write or paste the manager's key quotes and injury updates… You can insert single or side-by-side images from the toolbar. | اكتب أو الصق أبرز تصريحات المدرب وتحديثات الإصابات… يمكنك إضافة صورة أو صورتين جنب بعض من شريط الأدوات. |
+| `admin.press.bodyEnPlaceholder` | Write or auto-translate the English press conference summary here… | Write or auto-translate the English press conference summary here… |
+| `admin.press.telegramHeading` | Telegram | تليجرام |
+| `admin.press.telegramCheckboxLabel` | Send Telegram alert on publish | إرسال رسالة لتليجرام عند النشر |
+| `admin.press.telegramCheckboxHint` | Broadcasts to AR & EN channels and Bot press-conference subscribers. | يُرسل للقناتين العربية والإنجليزية ومشتركي تنبيهات المؤتمرات في البوت. |
+| `admin.press.telegramAlreadySent` | Sent to Telegram | تم الإرسال لتليجرام |
+| `admin.press.telegramSendNow` | Send to Telegram Now | إرسال لتليجرام الآن |
+| `admin.press.telegramResendNow` | Resend to Telegram | إعادة الإرسال لتليجرام |
+| `admin.press.previewTitle` | Press Conference Preview | معاينة المؤتمر الصحفي |
+| `admin.press.previewSubtitle` | This is how {club}'s press conference will appear to readers. | هكذا سيظهر مؤتمر {club} للزوار في صفحة المؤتمرات الصحفية. |
+| `admin.press.emptyBoardSearch` | No matching clubs found. | لا يوجد نادٍ مطابق لبحثك. |
+| `admin.press.validationMissingClubGw` | Please select a valid club and Gameweek. | يرجى اختيار النادي والجولة بشكل صحيح. |
+| `admin.press.validationEmptyDraft` | Add press conference text or an image before saving. | اكتب نص المؤتمر أو أضف صورة قبل الحفظ. |
+| `admin.press.validationBothLangs` | Publishing requires both Arabic and English press conference text — use Auto-Translate to English first. | النشر يتطلب كتابة نص المؤتمر بالعربية والإنجليزية معاً — استخدم زر «ترجمة تلقائية للإنجليزية» ثم انشر. |
+| `admin.press.savedDraftToast` | Press conference saved as draft. | تم حفظ المؤتمر كمسودة. |
+| `admin.press.publishedToast` | Press conference published! | تم نشر المؤتمر الصحفي بنجاح! |
+| `admin.press.deletedToast` | Press conference deleted. | تم حذف المؤتمر الصحفي. |
+| `admin.press.notFoundError` | Press conference not found. | لم يتم العثور على هذا المؤتمر الصحفي. |
+| `admin.press.switchingClubHint` | Opening selected club… | جارٍ فتح مؤتمر النادي المختار… |
 
 ### 3.19 live
 
@@ -3658,4 +3733,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3461 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3531 keys, generated from `src/i18n/dictionaries/en.ts`._

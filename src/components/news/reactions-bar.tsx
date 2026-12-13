@@ -52,6 +52,7 @@ function parseReactionAttribute(
  */
 export function ReactionsBar({
   articleId,
+  targetKind = "article",
   sharePath,
   shareTitle,
   locale,
@@ -61,6 +62,7 @@ export function ReactionsBar({
   onReactionMutated,
 }: {
   articleId: string;
+  targetKind?: "article" | "pressConference";
   sharePath: string;
   shareTitle: string;
   locale: Locale;
@@ -160,7 +162,9 @@ export function ReactionsBar({
   useEffect(() => {
     if (hydratedViewerReaction !== undefined) return;
     let cancelled = false;
-    fetch(`/api/reactions?articleId=${encodeURIComponent(articleId)}`)
+    const queryKey =
+      targetKind === "pressConference" ? "pressConferenceId" : "articleId";
+    fetch(`/api/reactions?${queryKey}=${encodeURIComponent(articleId)}`)
       .then((res) => (res.ok ? res.json() : null))
       .then(
         (
@@ -186,7 +190,7 @@ export function ReactionsBar({
     return () => {
       cancelled = true;
     };
-  }, [articleId, hydratedViewerReaction]);
+  }, [articleId, hydratedViewerReaction, targetKind]);
 
   const handleReact = async (type: EditorialReactionType) => {
     setPickerOpen(false);
@@ -232,10 +236,14 @@ export function ReactionsBar({
     });
 
     try {
+      const payload =
+        targetKind === "pressConference"
+          ? { pressConferenceId: articleId, type }
+          : { articleId, type };
       const res = await fetch("/api/reactions", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ articleId, type }),
+        body: JSON.stringify(payload),
       });
       const json = (await res.json()) as {
         ok?: boolean;

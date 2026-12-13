@@ -140,9 +140,10 @@ model User {
   votes            CaptaincyVote[]
   savedSquads      SavedSquad[]
   expertFollows    ExpertFollow[]
-  authoredArticles Article[]         @relation("ArticleAuthor")
-  authoredLeaks    Leak[]            @relation("LeakAuthor")
-  authoredEntries  ExpertEntry[]     @relation("EntryAuthor")
+  authoredArticles         Article[]         @relation("ArticleAuthor")
+  authoredLeaks            Leak[]            @relation("LeakAuthor")
+  authoredEntries          ExpertEntry[]     @relation("EntryAuthor")
+  authoredPressConferences PressConference[] @relation("PressAuthor")
   contentReactions ContentReaction[]
   notifications    NotificationLog[]
   media            Media[]           @relation("MediaUploader")
@@ -525,23 +526,27 @@ model ArticlePlayer {
 }
 
 model ContentReaction {
-  id            String       @id @default(cuid())
-  articleId     String?
-  expertEntryId String?
-  visitorKey    String
-  userId        String?
-  type          ReactionType
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  id                String       @id @default(cuid())
+  articleId         String?
+  expertEntryId     String?
+  pressConferenceId String?
+  visitorKey        String
+  userId            String?
+  type              ReactionType
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
-  article     Article?     @relation(fields: [articleId], references: [id], onDelete: Cascade)
-  expertEntry ExpertEntry? @relation(fields: [expertEntryId], references: [id], onDelete: Cascade)
-  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  article         Article?         @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  expertEntry     ExpertEntry?     @relation(fields: [expertEntryId], references: [id], onDelete: Cascade)
+  pressConference PressConference? @relation(fields: [pressConferenceId], references: [id], onDelete: Cascade)
+  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@unique([articleId, visitorKey])
   @@unique([expertEntryId, visitorKey])
+  @@unique([pressConferenceId, visitorKey])
   @@index([articleId, type])
   @@index([expertEntryId, type])
+  @@index([pressConferenceId, type])
   @@map("content_reactions")
 }
 
@@ -589,22 +594,31 @@ model LeakPlayer {
 }
 
 model PressConference {
-  id          String        @id @default(cuid())
-  gameweekId  Int
-  teamId      Int
-  status      ContentStatus @default(DRAFT)
-  managerName String?
-  quotesEn    String?       @db.Text
-  quotesAr    String?       @db.Text
-  takeawaysEn String?       @db.Text
-  takeawaysAr String?       @db.Text
-  publishedAt DateTime?
-  updatedAt   DateTime      @updatedAt
+  id                 String        @id @default(cuid())
+  gameweekId         Int
+  teamId             Int
+  status             ContentStatus @default(DRAFT)
+  authorId           String?
+  managerName        String?
+  quotesEn           String?       @db.Text
+  quotesAr           String?       @db.Text
+  takeawaysEn        String?       @db.Text
+  takeawaysAr        String?       @db.Text
+  bodyEn             String?       @db.Text
+  bodyAr             String?       @db.Text
+  coverImageUrl      String?
+  publishedAt        DateTime?
+  telegramNotifiedAt DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
-  gameweek Gameweek @relation(fields: [gameweekId], references: [id])
-  team     Team     @relation(fields: [teamId], references: [id])
+  gameweek  Gameweek          @relation(fields: [gameweekId], references: [id])
+  team      Team              @relation(fields: [teamId], references: [id])
+  author    User?             @relation("PressAuthor", fields: [authorId], references: [id])
+  reactions ContentReaction[]
 
   @@unique([teamId, gameweekId])
+  @@index([gameweekId, status, publishedAt])
   @@map("press_conferences")
 }
 

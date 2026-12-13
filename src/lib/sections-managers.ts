@@ -148,6 +148,64 @@ export const SECTION_MANAGERS: readonly SectionManagerEntry[] = [
   },
 ] as const;
 
+export type ClubManagerSlug = SectionManagerSlug | "mun" | "cry";
+
+export type ClubManagerVisual = {
+  slug: ClubManagerSlug | null;
+  /** Local optimized transparent cutout path under `/images/managers/{slug}.webp`. */
+  imageSrc: string | null;
+  /** Club-matched broadcast gradient class defined in `globals.css`. */
+  gradientClass: string;
+};
+
+const ALL_CLUB_MANAGER_SLUGS = new Set<string>([
+  "ars",
+  "avl",
+  "bha",
+  "bou",
+  "bre",
+  "che",
+  "cov",
+  "cry",
+  "eve",
+  "ful",
+  "hul",
+  "ips",
+  "lee",
+  "liv",
+  "mci",
+  "mun",
+  "new",
+  "nfo",
+  "sun",
+  "tot",
+]);
+
+/**
+ * Resolves the club-matched broadcast gradient and manager cutout path
+ * (`/images/managers/{slug}.webp`) for any of the 20 Premier League clubs
+ * (including `MUN` & `CRY` so manually dropped portraits light up immediately
+ * while gracefully falling back when not yet present).
+ */
+export function getClubManagerVisual(
+  shortName: string | null | undefined
+): ClubManagerVisual {
+  const normalized = shortName?.trim().toLowerCase() ?? "";
+  if (ALL_CLUB_MANAGER_SLUGS.has(normalized)) {
+    const slug = normalized as ClubManagerSlug;
+    return {
+      slug,
+      imageSrc: `/images/managers/${slug}.webp`,
+      gradientClass: `sections-mgr-${slug}`,
+    };
+  }
+  return {
+    slug: null,
+    imageSrc: null,
+    gradientClass: "bg-navy-deep",
+  };
+}
+
 /**
  * Picks a fresh random index from `SECTION_MANAGERS`, avoiding repeating the
  * immediately preceding manager when more than one entry is available.

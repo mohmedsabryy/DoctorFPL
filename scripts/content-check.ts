@@ -25,6 +25,11 @@ import {
   queryPublicEditorialFeed,
   queryPublicPressConferencesFeed,
 } from "../src/server/services/content";
+import {
+  getAdminPressConferenceEditorData,
+  getAdminPressConferencesBoard,
+  queryPublicPressConferencesByGw,
+} from "../src/server/services/press-conferences";
 
 async function main() {
   // 1. XSS stripping while preserving formatting & static pitch attributes
@@ -230,18 +235,47 @@ async function main() {
   );
 
   // 3. Live DB query verification
-  const [feed, pressFeed, clubs, bootstrap, quickPosts, cloudMediaSample] =
-    await Promise.all([
-      queryPublicEditorialFeed(),
-      queryPublicPressConferencesFeed(),
-      queryEditorialClubsList(),
-      getAdminEditorBootstrap(),
-      getAdminQuickPostsDashboard(),
-      prisma.media.findFirst({
-        where: { data: { not: null } },
-        select: { key: true, sizeBytes: true },
-      }),
-    ]);
+  const [
+    feed,
+    pressFeed,
+    clubs,
+    bootstrap,
+    quickPosts,
+    cloudMediaSample,
+    pressHub,
+    adminPressBoard,
+  ] = await Promise.all([
+    queryPublicEditorialFeed(),
+    queryPublicPressConferencesFeed(),
+    queryEditorialClubsList(),
+    getAdminEditorBootstrap(),
+    getAdminQuickPostsDashboard(),
+    prisma.media.findFirst({
+      where: { data: { not: null } },
+      select: { key: true, sizeBytes: true },
+    }),
+    queryPublicPressConferencesByGw(),
+    getAdminPressConferencesBoard(),
+  ]);
+
+  assert(
+    pressHub.gameweekId >= 1 && pressHub.gameweeks.length > 0,
+    "Press Conferences hub should resolve a valid gameweek"
+  );
+  assert(
+    adminPressBoard.clubs.length === 20,
+    `Admin Press Conferences board should list all 20 clubs, got ${adminPressBoard.clubs.length}`
+  );
+  const firstClubId = adminPressBoard.clubs[0]?.team.id ?? 1;
+  const pressEditorData = await getAdminPressConferenceEditorData(
+    adminPressBoard.gameweekId,
+    firstClubId
+  );
+  assert(
+    pressEditorData.teamId === firstClubId &&
+      pressEditorData.bootstrap.clubs.length === 20,
+    "Admin Press Conference editor data should hydrate club & bootstrap"
+  );
 
   assert(
     Array.isArray(quickPosts),

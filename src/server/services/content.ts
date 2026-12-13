@@ -144,7 +144,7 @@ export type InlinePlayerHydrationData = {
   nextDifficulty: 1 | 2 | 3 | 4 | 5;
 };
 
-function extractInlinePlayerIdsFromRows(
+export function extractInlinePlayerIdsFromRows(
   rows: Array<{ bodyAr: string | null; bodyEn: string | null }>
 ): number[] {
   const ids = new Set<number>();
@@ -161,7 +161,7 @@ function extractInlinePlayerIdsFromRows(
   return [...ids];
 }
 
-async function loadInlinePlayerHydrationMap(
+export async function loadInlinePlayerHydrationMap(
   playerIds: number[]
 ): Promise<Map<number, InlinePlayerHydrationData>> {
   const map = new Map<number, InlinePlayerHydrationData>();

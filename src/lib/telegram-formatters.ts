@@ -884,3 +884,66 @@ export function formatEditorialTelegramMessage({
     },
   };
 }
+
+/**
+ * Formats a Club Press Conference update for Telegram Channels & Personal Bot
+ * subscribers, plus a clean Facebook-ready text variant.
+ */
+export function formatPressConferenceTelegramMessage({
+  locale,
+  gameweekId,
+  clubLabel,
+  clubShort,
+  bodyHtml,
+}: {
+  locale: Locale;
+  gameweekId: number;
+  clubLabel: string;
+  clubShort: string;
+  bodyHtml: string | null;
+}): {
+  html: string;
+  facebookText: string;
+  postUrl: string;
+  button: { text: string; url: string };
+} {
+  const dict = getDictionary(locale);
+  const copy = dict.news.telegramAlert;
+  const baseUrl = resolvePublicSiteBaseUrl();
+
+  const gwLabel = `⚽ ${format(copy.gwTag, { gw: gameweekId })}`;
+  const headerParts = [copy.pressPrefix, clubLabel, gwLabel];
+  const headerHtml = headerParts
+    .map((part) => `<b>${escapeTelegramHtml(part)}</b>`)
+    .join(" • ");
+  const headerPlain = headerParts.join(" • ");
+
+  const fullPlain = stripHtmlToPlainText(bodyHtml);
+  const bodySnippet =
+    fullPlain.length <= 780
+      ? fullPlain
+      : `${fullPlain.slice(0, 777).trimEnd()}…`;
+
+  const postUrl = `${baseUrl}${localePath(locale, "/press-conferences")}?gw=${gameweekId}&club=${encodeURIComponent(clubShort)}`;
+
+  const htmlSections = [
+    headerHtml,
+    bodySnippet ? escapeTelegramHtml(bodySnippet) : "",
+  ].filter(Boolean);
+
+  const fbSections = [
+    headerPlain,
+    fullPlain,
+    `👇 ${copy.readMore}\n${postUrl}`,
+  ].filter(Boolean);
+
+  return {
+    html: htmlSections.join("\n\n"),
+    facebookText: fbSections.join("\n\n"),
+    postUrl,
+    button: {
+      text: copy.openButton,
+      url: postUrl,
+    },
+  };
+}
