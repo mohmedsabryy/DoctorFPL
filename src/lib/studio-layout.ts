@@ -145,8 +145,8 @@ export function computePlayerCardLayout(params: {
 
   const fixturesHeight = params.hasFixtures
     ? Math.max(
-        params.showFixtureGw ? 46 : 36,
-        Math.round(cardW * (params.showFixtureGw ? 0.21 : 0.165))
+        params.showFixtureGw ? 48 : 36,
+        Math.round(cardW * (params.showFixtureGw ? 0.215 : 0.165))
       )
     : 0;
   const fixturesGap = params.hasFixtures
@@ -237,6 +237,63 @@ export function formatFixtureGwLabel(
 ): string {
   if (!gameweekId || gameweekId <= 0) return "";
   return `${dictionary.studio.gwChipPrefix}${gameweekId}`;
+}
+
+export type FixturePillMetrics = {
+  pillGap: number;
+  pillWidth: number;
+  displayLabel: string;
+  gwFontSize: number;
+  matchFontSize: number;
+};
+
+/**
+ * Shared fixture pill layout & font-sizing helper used 1:1 by the Live Stage
+ * and Canvas2D PNG Exporter so wide ALL-CAPS club codes (`MUN (H)`, `BOU (A)`,
+ * `NEW (A)`) stay sharp and NEVER clip with `...` even across 5 Gameweeks.
+ */
+export function computeFixturePillMetrics(params: {
+  cardWidth: number;
+  fixturesHeight: number;
+  fixturesCount: number;
+  hasGwLabel: boolean;
+  rawLabel: string;
+}): FixturePillMetrics {
+  const { cardWidth, fixturesHeight, fixturesCount, hasGwLabel, rawLabel } =
+    params;
+  const count = Math.max(1, fixturesCount);
+  const pillGap =
+    count >= 4
+      ? Math.max(4, Math.round(cardWidth * 0.013))
+      : Math.max(5, Math.round(cardWidth * 0.022));
+  const pillWidth = (cardWidth - pillGap * (count - 1)) / count;
+
+  const upper = rawLabel.trim().toUpperCase();
+  // On ultra-tight multi-card 4–5 GW pills, drop the single internal space (`MUN(H)`)
+  // so the 3-letter club code + venue stays bold and unclipped without ellipsis.
+  const displayLabel =
+    pillWidth < 76 ? upper.replace(/^([A-Z]{2,4})\s+\(([HA])\)$/, "$1($2)") : upper;
+
+  const usableW = Math.max(24, pillWidth - 6);
+  const wideCharBoost = /[MWB]/.test(displayLabel) ? 0.42 : 0.18;
+  const charUnits = Math.max(3.6, displayLabel.length * 0.65 + wideCharBoost);
+
+  const maxByHeight = fixturesHeight * (hasGwLabel ? 0.34 : 0.42);
+  const maxByWidth = usableW / charUnits;
+  const matchFontSize = Math.max(8, Math.floor(Math.min(maxByHeight, maxByWidth)));
+
+  const gwFontSize = Math.max(
+    8,
+    Math.floor(Math.min(fixturesHeight * 0.24, usableW / 3.4, matchFontSize * 0.92))
+  );
+
+  return {
+    pillGap,
+    pillWidth,
+    displayLabel,
+    gwFontSize,
+    matchFontSize,
+  };
 }
 
 export function formatStudioLine2(

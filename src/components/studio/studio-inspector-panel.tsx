@@ -2,6 +2,7 @@
 
 import { memo, useRef } from "react";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Check,
@@ -39,6 +40,7 @@ import {
   STUDIO_CARD_THEMES,
   STUDIO_LINE2_OPTIONS,
   STUDIO_MAX_PLAYERS,
+  type StudioAvailabilityFlag,
   type StudioBackgroundId,
   type StudioCanvasFormat,
   type StudioCaptainBadge,
@@ -86,6 +88,7 @@ type StudioInspectorPanelProps = {
   onMoveSlot: (uid: string, delta: -1 | 1) => void;
   onSetCaptain: (uid: string, badge: StudioCaptainBadge) => void;
   onSetManagerBadge: (uid: string, badge: StudioManagerBadge) => void;
+  onSetAvailability: (uid: string, flag: StudioAvailabilityFlag) => void;
   onCycleSlotVisual: (uid: string) => void;
   onLoadSampleTrio: () => void;
   onUploadBackground: (file: File) => void;
@@ -267,6 +270,7 @@ export const StudioInspectorPanel = memo(function StudioInspectorPanel({
   onMoveSlot,
   onSetCaptain,
   onSetManagerBadge,
+  onSetAvailability,
   onCycleSlotVisual,
   onLoadSampleTrio,
   onUploadBackground,
@@ -736,6 +740,58 @@ export const StudioInspectorPanel = memo(function StudioInspectorPanel({
                         </button>
                       </div>
 
+                      {/* Row 2b: Per-Card Availability / Injury Status (Auto | Fit | Yellow Doubtful | Red Injured) */}
+                      <div className="flex items-center justify-between gap-2 border-t border-slate-200/75 pt-2">
+                        <span className="text-chip-gw font-bold text-slate-500">
+                          {copy.availabilityShort}
+                        </span>
+                        <div className="inline-flex rounded-lg bg-slate-200/75 p-0.5">
+                          {(
+                            ["auto", "none", "doubtful", "injured"] as StudioAvailabilityFlag[]
+                          ).map((flag) => {
+                            const active = (slot.availabilityFlag ?? "auto") === flag;
+                            const label =
+                              flag === "auto"
+                                ? copy.availabilityAuto
+                                : flag === "none"
+                                  ? copy.availabilityFit
+                                  : flag === "doubtful"
+                                    ? copy.availabilityDoubtful
+                                    : copy.availabilityInjured;
+                            return (
+                              <button
+                                key={flag}
+                                type="button"
+                                onClick={() => onSetAvailability(slot.uid, flag)}
+                                className={cn(
+                                  "inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-chip-gw font-extrabold transition-colors",
+                                  active
+                                    ? flag === "doubtful"
+                                      ? "bg-fpl-warn-yellow text-navy-deep shadow-xs"
+                                      : flag === "injured"
+                                        ? "bg-danger text-white shadow-xs"
+                                        : "bg-white text-navy-deep shadow-xs"
+                                    : "text-slate-600 hover:text-navy-deep"
+                                )}
+                              >
+                                {flag === "doubtful" || flag === "injured" ? (
+                                  <AlertTriangle
+                                    className={cn(
+                                      "size-2.5 shrink-0",
+                                      !active &&
+                                        (flag === "injured"
+                                          ? "text-danger"
+                                          : "text-gold")
+                                    )}
+                                  />
+                                ) : null}
+                                <span>{label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
                       {/* Row 3 (Expandable): Full Custom Card Text, Photo, Next Match & Fixtures Editor */}
                       {isEditing ? (
                         <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
@@ -1138,6 +1194,35 @@ export const StudioInspectorPanel = memo(function StudioInspectorPanel({
                     className={cn(
                       "block size-5 rounded-full bg-white shadow-sm transition-transform",
                       state.showClubBadge
+                        ? "translate-x-5 rtl:-translate-x-5"
+                        : "translate-x-0"
+                    )}
+                  />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5">
+                <span className="text-xs font-bold text-navy-deep">
+                  {copy.showAvailabilityFlags}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={state.showAvailabilityFlags}
+                  onClick={() =>
+                    onUpdateState({
+                      showAvailabilityFlags: !state.showAvailabilityFlags,
+                    })
+                  }
+                  className={cn(
+                    "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors",
+                    state.showAvailabilityFlags ? "bg-pitch" : "bg-slate-300"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "block size-5 rounded-full bg-white shadow-sm transition-transform",
+                      state.showAvailabilityFlags
                         ? "translate-x-5 rtl:-translate-x-5"
                         : "translate-x-0"
                     )}

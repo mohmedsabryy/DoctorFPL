@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Maximize2,
@@ -13,6 +14,7 @@ import {
   Shirt,
   Trash2,
   UserRound,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -22,6 +24,7 @@ import { dirFor, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getPlayerImage } from "@/lib/player-image";
 import {
+  computeFixturePillMetrics,
   computePlayerCardLayout,
   formatCompactFixturePill,
   formatFixtureGwLabel,
@@ -33,8 +36,11 @@ import {
 import {
   getStudioClubCssVar,
   isLightStudioBackground,
+  resolveEffectiveAvailability,
+  type StudioAvailabilityFlag,
   type StudioCaptainBadge,
   type StudioCardSlot,
+  type StudioEffectiveAvailability,
   type StudioManagerBadge,
   type StudioManagerItem,
   type StudioNextFixture,
@@ -64,6 +70,42 @@ const MANAGER_BADGES: readonly Exclude<StudioManagerBadge, "none">[] = [
   // i18n-exempt: manager badge enum values
   "STAR",
 ];
+
+function AvailabilityTriangleBadge({
+  severity,
+  size,
+}: {
+  severity: Exclude<StudioEffectiveAvailability, "none">;
+  size: number;
+}) {
+  const fill =
+    severity === "injured"
+      ? "var(--color-danger)"
+      : "var(--color-fpl-warn-yellow)";
+  const ink =
+    severity === "injured" ? "var(--color-white)" : "var(--color-navy-deep)";
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      aria-hidden="true"
+      className="drop-shadow-md"
+    >
+      <path
+        // i18n-exempt: geometric SVG path
+        d="M10.35 3.35 Q12 0.7 13.65 3.35 L22.3 18.5 Q23.8 21.1 20.8 21.1 L3.2 21.1 Q0.2 21.1 1.7 18.5 Z"
+        fill={fill}
+        stroke={ink}
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <rect x="10.75" y="7.6" width="2.5" height="6.8" rx="1.25" fill={ink} />
+      <circle cx="12" cy="17.35" r="1.45" fill={ink} />
+    </svg>
+  );
+}
 
 function fdrPillClass(difficulty: number | null): string {
   switch (difficulty) {
@@ -258,6 +300,7 @@ export type StudioStageProps = {
   onMoveSlot: (uid: string, delta: -1 | 1) => void;
   onSetCaptain: (uid: string, badge: StudioCaptainBadge) => void;
   onSetManagerBadge: (uid: string, badge: StudioManagerBadge) => void;
+  onSetAvailability: (uid: string, flag: StudioAvailabilityFlag) => void;
   onCycleSlotVisual: (uid: string) => void;
   onEditSlotText: (uid: string) => void;
   compact?: boolean;
@@ -281,6 +324,7 @@ export const StudioStage = memo(function StudioStage({
   onMoveSlot,
   onSetCaptain,
   onSetManagerBadge,
+  onSetAvailability,
   onCycleSlotVisual,
   onEditSlotText,
   compact = false,
@@ -567,25 +611,42 @@ export const StudioStage = memo(function StudioStage({
               ? slot.customLine2.trim()
               : item.defaultLine2;
           const fxs = item.nextFixtures.slice(0, state.fixturesCount);
+          const availability = resolveEffectiveAvailability(
+            slot,
+            player,
+            state.showAvailabilityFlags
+          );
 
           const nameBarBg =
-            state.cardTheme === "doctor_mint"
-              ? "var(--color-pitch)"
-              : state.cardTheme === "club_identity"
-                ? getStudioClubCssVar(team.shortName)
-                : "var(--color-navy)";
+            availability === "injured"
+              ? "var(--color-danger)"
+              : availability === "doubtful"
+                ? "var(--color-fpl-warn-yellow)"
+                : state.cardTheme === "doctor_mint"
+                  ? "var(--color-pitch)"
+                  : state.cardTheme === "club_identity"
+                    ? getStudioClubCssVar(team.shortName)
+                    : "var(--color-navy)";
 
           const nameBarTextClass =
-            state.cardTheme === "doctor_mint"
-              ? "text-navy-deep"
-              : "text-white";
+            availability === "injured"
+              ? "text-white"
+              : availability === "doubtful"
+                ? "text-navy-deep"
+                : state.cardTheme === "doctor_mint"
+                  ? "text-navy-deep"
+                  : "text-white";
 
           const accentLineBg =
-            state.cardTheme === "doctor_mint"
-              ? "var(--color-navy-deep)"
-              : state.cardTheme === "club_identity"
-                ? "color-mix(in srgb, var(--color-white) 55%, transparent)"
-                : "var(--color-pitch)";
+            availability === "injured"
+              ? "color-mix(in srgb, var(--color-white) 65%, transparent)"
+              : availability === "doubtful"
+                ? "var(--color-navy-deep)"
+                : state.cardTheme === "doctor_mint"
+                  ? "var(--color-navy-deep)"
+                  : state.cardTheme === "club_identity"
+                    ? "color-mix(in srgb, var(--color-white) 55%, transparent)"
+                    : "var(--color-pitch)";
 
           // Active top-right corner badge (Player Captaincy OR Manager Badge)
           const cornerBadgeLabel =
@@ -727,6 +788,27 @@ export const StudioStage = memo(function StudioStage({
                       {cornerBadgeLabel}
                     </span>
                   ) : null}
+
+                  {/* Optional Injury / Doubtful Warning Triangle Badge (Top-Right; stacks cleanly below role badge if both active) */}
+                  {availability !== "none" ? (
+                    <span
+                      style={{
+                        right: Math.round(rect.width * 0.048),
+                        top:
+                          Math.round(rect.width * 0.052) +
+                          (cornerBadgeLabel
+                            ? Math.round(rect.width * 0.165) +
+                              Math.round(rect.width * 0.03)
+                            : 0),
+                      }}
+                      className="pointer-events-none absolute flex items-center justify-center"
+                    >
+                      <AvailabilityTriangleBadge
+                        severity={availability}
+                        size={Math.round(rect.width * 0.175)}
+                      />
+                    </span>
+                  ) : null}
                 </div>
 
                 {/* Bottom Bands (Nameplate + Optional Line 2) */}
@@ -780,259 +862,96 @@ export const StudioStage = memo(function StudioStage({
                 </div>
               </div>
 
-              {/* Optional Upcoming Fixtures FDR Strip (ALL-CAPS + optional GW number) */}
-              {hasFixtures && rect.fixturesHeight > 0 ? (
-                <div
-                  dir="ltr"
-                  style={{
-                    marginTop: Math.max(8, Math.round(rect.width * 0.032)),
-                    height: rect.fixturesHeight,
-                    gap: Math.max(5, Math.round(rect.width * 0.022)),
-                  }}
-                  className="flex w-full items-stretch"
-                >
-                  {Array.from({ length: state.fixturesCount }).map((_, idx) => {
-                    const customFx = slot.customFixtures?.[idx];
-                    const liveFx = fxs[idx];
-                    const pillW =
-                      (rect.width -
-                        Math.max(5, Math.round(rect.width * 0.022)) *
-                          (state.fixturesCount - 1)) /
-                      state.fixturesCount;
-                    const diff = customFx
-                      ? customFx.difficulty
-                      : (liveFx?.difficulty ?? null);
-                    const rawLabel = customFx
-                      ? customFx.label || "—"
-                      : liveFx
-                        ? formatCompactFixturePill(liveFx)
-                        : "—";
-                    const label = rawLabel.toUpperCase();
-                    const gwLabel = state.showFixtureGw
-                      ? customFx?.gwLabel !== undefined
-                        ? customFx.gwLabel
-                        : formatFixtureGwLabel(
-                            liveFx?.gameweekId,
-                            state.graphicLocale,
-                            graphicDict
-                          )
-                      : "";
-
-                    const gwFont = Math.max(
-                      9,
-                      Math.round(Math.min(rect.fixturesHeight * 0.25, pillW * 0.23))
-                    );
-                    const matchFont = Math.max(
-                      10,
-                      Math.round(
-                        Math.min(
-                          rect.fixturesHeight * (gwLabel ? 0.34 : 0.4),
-                          pillW * 0.26
-                        )
-                      )
-                    );
+              {/* Optional Upcoming Fixtures FDR Strip (ALL-CAPS + optional GW number, zero truncation even at 5 GWs) */}
+              {hasFixtures && rect.fixturesHeight > 0
+                ? (() => {
+                    const stripBase = computeFixturePillMetrics({
+                      cardWidth: rect.width,
+                      fixturesHeight: rect.fixturesHeight,
+                      fixturesCount: state.fixturesCount,
+                      hasGwLabel: state.showFixtureGw,
+                      rawLabel: "MUN (H)", // i18n-exempt: calibration sample
+                    });
 
                     return (
-                      <span
-                        key={idx}
+                      <div
+                        dir="ltr"
                         style={{
-                          borderRadius: Math.max(
-                            7,
-                            Math.round(rect.fixturesHeight * 0.2)
-                          ),
+                          marginTop: Math.max(8, Math.round(rect.width * 0.032)),
+                          height: rect.fixturesHeight,
+                          gap: stripBase.pillGap,
                         }}
-                        className={cn(
-                          "flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden px-1 leading-none shadow-xs",
-                          customFx || liveFx
-                            ? fdrPillClass(diff)
-                            : "bg-slate-300/70 text-slate-700"
+                        className="flex w-full items-stretch"
+                      >
+                        {Array.from({ length: state.fixturesCount }).map(
+                          (_, idx) => {
+                            const customFx = slot.customFixtures?.[idx];
+                            const liveFx = fxs[idx];
+                            const diff = customFx
+                              ? customFx.difficulty
+                              : (liveFx?.difficulty ?? null);
+                            const rawLabel = customFx
+                              ? customFx.label || "—"
+                              : liveFx
+                                ? formatCompactFixturePill(liveFx)
+                                : "—";
+                            const gwLabel = state.showFixtureGw
+                              ? customFx?.gwLabel !== undefined
+                                ? customFx.gwLabel
+                                : formatFixtureGwLabel(
+                                    liveFx?.gameweekId,
+                                    state.graphicLocale,
+                                    graphicDict
+                                  )
+                              : "";
+
+                            const metrics = computeFixturePillMetrics({
+                              cardWidth: rect.width,
+                              fixturesHeight: rect.fixturesHeight,
+                              fixturesCount: state.fixturesCount,
+                              hasGwLabel: Boolean(gwLabel),
+                              rawLabel,
+                            });
+
+                            return (
+                              <span
+                                key={idx}
+                                style={{
+                                  borderRadius: Math.max(
+                                    7,
+                                    Math.round(rect.fixturesHeight * 0.2)
+                                  ),
+                                }}
+                                className={cn(
+                                  "flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden px-0.5 leading-none shadow-xs",
+                                  customFx || liveFx
+                                    ? fdrPillClass(diff)
+                                    : "bg-slate-300/70 text-slate-700"
+                                )}
+                              >
+                                {gwLabel ? (
+                                  <span
+                                    dir={graphicDir}
+                                    style={{ fontSize: metrics.gwFontSize }}
+                                    className="mb-0.5 max-w-full whitespace-nowrap font-bold opacity-80"
+                                  >
+                                    {gwLabel}
+                                  </span>
+                                ) : null}
+                                <span
+                                  style={{ fontSize: metrics.matchFontSize }}
+                                  className="max-w-full whitespace-nowrap font-black tracking-tight"
+                                >
+                                  {metrics.displayLabel}
+                                </span>
+                              </span>
+                            );
+                          }
                         )}
-                      >
-                        {gwLabel ? (
-                          <span
-                            dir={graphicDir}
-                            style={{ fontSize: gwFont }}
-                            className="mb-0.5 max-w-full truncate font-bold opacity-80"
-                          >
-                            {gwLabel}
-                          </span>
-                        ) : null}
-                        <span
-                          style={{ fontSize: matchFont }}
-                          className="max-w-full truncate font-black tracking-tight"
-                        >
-                          {label}
-                        </span>
-                      </span>
+                      </div>
                     );
-                  })}
-                </div>
-              ) : null}
-
-              {/* Tap-to-Edit Quick Toolbar (Editor-Only, Hidden on Export) */}
-              {isSelected ? (
-                <div
-                  dir="ltr"
-                  onClick={(e) => e.stopPropagation()}
-                  style={{
-                    // i18n-exempt: CSS transform expression
-                    transform: `translateX(-50%) scale(${Math.min(2.1, Math.max(1, 0.9 / effectiveScale))})`,
-                    transformOrigin: "bottom center",
-                    top: -14,
-                  }}
-                  className="studio-floating-card-bar absolute start-1/2 z-40 flex -translate-y-full items-center gap-1 rounded-full px-2 py-1.5 text-white"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onCycleSlotVisual(slot.uid)}
-                    title={uiCopy.cycleVisualMode}
-                    className="flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/15"
-                  >
-                    {effectiveMode === "crest" ? (
-                      <Shield className="size-4 text-gold" />
-                    ) : effectiveMode === "kit" ? (
-                      <Shirt className="size-4 text-sky-bright" />
-                    ) : (
-                      <UserRound className="size-4 text-pitch" />
-                    )}
-                  </button>
-
-                  <span
-                    className="mx-0.5 h-4 w-px bg-white/15"
-                    aria-hidden="true"
-                  />
-
-                  {slot.entityKind === "manager"
-                    ? MANAGER_BADGES.map((badge) => {
-                        const isActiveBadge = slot.managerBadge === badge;
-                        const label =
-                          // i18n-exempt: manager badge enum
-                          badge === "STAR" ? "★" : badge;
-                        const badgeTitle =
-                          // i18n-exempt: manager badge enum
-                          badge === "MGR"
-                            ? uiCopy.mgrBadgeMgr
-                            : // i18n-exempt: manager badge enum
-                              badge === "AM"
-                              ? uiCopy.mgrBadgeAm
-                              : uiCopy.mgrBadgeStar;
-                        return (
-                          <button
-                            key={badge}
-                            type="button"
-                            onClick={() =>
-                              onSetManagerBadge(
-                                slot.uid,
-                                isActiveBadge ? "none" : badge
-                              )
-                            }
-                            title={badgeTitle}
-                            className={cn(
-                              "flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-full px-1.5 text-micro font-black transition-colors",
-                              isActiveBadge
-                                ? // i18n-exempt: manager badge enum
-                                  badge === "STAR"
-                                  ? "bg-gold text-navy-deep"
-                                  : "bg-pitch text-navy-deep"
-                                : "text-white/80 hover:bg-white/15 hover:text-white"
-                            )}
-                          >
-                            {label}
-                          </button>
-                        );
-                      })
-                    : CAPTAIN_BADGES.map((badge) => {
-                        const isActiveBadge = slot.captainBadge === badge;
-                        const badgeTitle =
-                          // i18n-exempt: FPL captaincy enum value
-                          badge === "C"
-                            ? uiCopy.captainOption
-                            : // i18n-exempt: FPL captaincy enum value
-                              badge === "V"
-                              ? uiCopy.viceCaptainOption
-                              : uiCopy.tripleCaptainOption;
-                        return (
-                          <button
-                            key={badge}
-                            type="button"
-                            onClick={() =>
-                              onSetCaptain(
-                                slot.uid,
-                                isActiveBadge ? "none" : badge
-                              )
-                            }
-                            title={badgeTitle}
-                            className={cn(
-                              "flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-full px-1.5 text-micro font-black transition-colors",
-                              isActiveBadge
-                                ? // i18n-exempt: FPL captaincy enum value
-                                  badge === "TC"
-                                  ? "bg-gold text-navy-deep"
-                                  : "bg-pitch text-navy-deep"
-                                : "text-white/80 hover:bg-white/15 hover:text-white"
-                            )}
-                          >
-                            {badge}
-                          </button>
-                        );
-                      })}
-
-                  <span
-                    className="mx-0.5 h-4 w-px bg-white/15"
-                    aria-hidden="true"
-                  />
-
-                  {activeItems.length > 1 ? (
-                    <>
-                      <button
-                        type="button"
-                        disabled={index === 0}
-                        onClick={() => onMoveSlot(slot.uid, -1)}
-                        title={uiCopy.moveBack}
-                        className="flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:opacity-35"
-                      >
-                        <ArrowLeft className="size-4" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={index === activeItems.length - 1}
-                        onClick={() => onMoveSlot(slot.uid, 1)}
-                        title={uiCopy.moveForward}
-                        className="flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:opacity-35"
-                      >
-                        <ArrowRight className="size-4" />
-                      </button>
-                    </>
-                  ) : null}
-
-                  <button
-                    type="button"
-                    onClick={() => onEditSlotText(slot.uid)}
-                    title={uiCopy.editCardText}
-                    className="flex size-8 cursor-pointer items-center justify-center rounded-full text-pitch transition-colors hover:bg-white/15"
-                  >
-                    <Pencil className="size-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onSwapSlot(slot.uid)}
-                    title={uiCopy.swapPlayer}
-                    className="flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/15"
-                  >
-                    <RefreshCw className="size-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onRemoveSlot(slot.uid)}
-                    title={uiCopy.removePlayer}
-                    className="flex size-8 cursor-pointer items-center justify-center rounded-full text-danger transition-colors hover:bg-danger/20"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                </div>
-              ) : null}
+                  })()
+                : null}
             </div>
           );
         })}
@@ -1177,6 +1096,234 @@ export const StudioStage = memo(function StudioStage({
     </div>
   );
 
+  const selectedIndex = activeItems.findIndex(
+    (it) => it.slot.uid === selectedUid
+  );
+  const selectedItem =
+    selectedIndex >= 0 ? activeItems[selectedIndex] : undefined;
+
+  const activeCardQuickBar = selectedItem
+    ? (() => {
+        const { slot, player } = selectedItem;
+        const effectiveMode: StudioSlotVisualMode =
+          slot.visualModeOverride ?? state.visualMode;
+        const availability = resolveEffectiveAvailability(
+          slot,
+          player,
+          state.showAvailabilityFlags
+        );
+        const cardLabel =
+          slot.customName && slot.customName.trim().length > 0
+            ? slot.customName.trim()
+            : selectedItem.defaultName;
+
+        const cycleAvailability = () => {
+          const nextFlag: StudioAvailabilityFlag =
+            availability === "none"
+              ? "doubtful"
+              : availability === "doubtful"
+                ? "injured"
+                : "none";
+          onSetAvailability(slot.uid, nextFlag);
+        };
+
+        return (
+          <div className="mb-2 flex w-full max-w-full justify-center">
+            <div
+              dir="ltr"
+              onClick={(e) => e.stopPropagation()}
+              className="studio-floating-card-bar flex max-w-full items-center gap-1 overflow-x-auto rounded-full px-2.5 py-1 text-white shadow-lg"
+            >
+              <span
+                dir={graphicDir}
+                className="max-w-24 shrink-0 truncate rounded-full bg-white/12 px-2 py-0.5 text-micro font-bold text-white"
+              >
+                {cardLabel}
+              </span>
+
+              <span
+                className="mx-0.5 h-4 w-px shrink-0 bg-white/15"
+                aria-hidden="true"
+              />
+
+              <button
+                type="button"
+                onClick={() => onCycleSlotVisual(slot.uid)}
+                title={uiCopy.cycleVisualMode}
+                className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/15"
+              >
+                {effectiveMode === "crest" ? (
+                  <Shield className="size-3.5 text-gold" />
+                ) : effectiveMode === "kit" ? (
+                  <Shirt className="size-3.5 text-sky-bright" />
+                ) : (
+                  <UserRound className="size-3.5 text-pitch" />
+                )}
+              </button>
+
+              <span
+                className="mx-0.5 h-4 w-px shrink-0 bg-white/15"
+                aria-hidden="true"
+              />
+
+              {slot.entityKind === "manager"
+                ? MANAGER_BADGES.map((badge) => {
+                    const isActiveBadge = slot.managerBadge === badge;
+                    const label =
+                      // i18n-exempt: manager badge enum
+                      badge === "STAR" ? "★" : badge;
+                    const badgeTitle =
+                      // i18n-exempt: manager badge enum
+                      badge === "MGR"
+                        ? uiCopy.mgrBadgeMgr
+                        : // i18n-exempt: manager badge enum
+                          badge === "AM"
+                          ? uiCopy.mgrBadgeAm
+                          : uiCopy.mgrBadgeStar;
+                    return (
+                      <button
+                        key={badge}
+                        type="button"
+                        onClick={() =>
+                          onSetManagerBadge(
+                            slot.uid,
+                            isActiveBadge ? "none" : badge
+                          )
+                        }
+                        title={badgeTitle}
+                        className={cn(
+                          "flex h-7 min-w-7 shrink-0 cursor-pointer items-center justify-center rounded-full px-1.5 text-micro font-black transition-colors",
+                          isActiveBadge
+                            ? // i18n-exempt: manager badge enum
+                              badge === "STAR"
+                              ? "bg-gold text-navy-deep"
+                              : "bg-pitch text-navy-deep"
+                            : "text-white/80 hover:bg-white/15 hover:text-white"
+                        )}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })
+                : CAPTAIN_BADGES.map((badge) => {
+                    const isActiveBadge = slot.captainBadge === badge;
+                    const badgeTitle =
+                      // i18n-exempt: FPL captaincy enum value
+                      badge === "C"
+                        ? uiCopy.captainOption
+                        : // i18n-exempt: FPL captaincy enum value
+                          badge === "V"
+                          ? uiCopy.viceCaptainOption
+                          : uiCopy.tripleCaptainOption;
+                    return (
+                      <button
+                        key={badge}
+                        type="button"
+                        onClick={() =>
+                          onSetCaptain(slot.uid, isActiveBadge ? "none" : badge)
+                        }
+                        title={badgeTitle}
+                        className={cn(
+                          "flex h-7 min-w-7 shrink-0 cursor-pointer items-center justify-center rounded-full px-1.5 text-micro font-black transition-colors",
+                          isActiveBadge
+                            ? // i18n-exempt: FPL captaincy enum value
+                              badge === "TC"
+                              ? "bg-gold text-navy-deep"
+                              : "bg-pitch text-navy-deep"
+                            : "text-white/80 hover:bg-white/15 hover:text-white"
+                        )}
+                      >
+                        {badge}
+                      </button>
+                    );
+                  })}
+
+              <span
+                className="mx-0.5 h-4 w-px shrink-0 bg-white/15"
+                aria-hidden="true"
+              />
+
+              {/* 1-Tap Availability / Injury Flag Cycler (Fit -> Yellow Doubtful -> Red Injured) */}
+              <button
+                type="button"
+                onClick={cycleAvailability}
+                title={uiCopy.availabilityCycleTitle}
+                className={cn(
+                  "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors",
+                  availability === "injured"
+                    ? "bg-danger text-white"
+                    : availability === "doubtful"
+                      ? "bg-fpl-warn-yellow text-navy-deep"
+                      : "text-white/80 hover:bg-white/15 hover:text-white"
+                )}
+              >
+                <AlertTriangle className="size-3.5" />
+              </button>
+
+              {activeItems.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={selectedIndex === 0}
+                    onClick={() => onMoveSlot(slot.uid, -1)}
+                    title={uiCopy.moveBack}
+                    className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:opacity-35"
+                  >
+                    <ArrowLeft className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={selectedIndex === activeItems.length - 1}
+                    onClick={() => onMoveSlot(slot.uid, 1)}
+                    title={uiCopy.moveForward}
+                    className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:opacity-35"
+                  >
+                    <ArrowRight className="size-3.5" />
+                  </button>
+                </>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={() => onEditSlotText(slot.uid)}
+                title={uiCopy.editCardText}
+                className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-pitch transition-colors hover:bg-white/15"
+              >
+                <Pencil className="size-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSwapSlot(slot.uid)}
+                title={uiCopy.swapPlayer}
+                className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/15"
+              >
+                <RefreshCw className="size-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onRemoveSlot(slot.uid)}
+                title={uiCopy.removePlayer}
+                className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-danger transition-colors hover:bg-danger/20"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectUid(null)}
+                aria-label={uiCopy.closeQuickBar}
+                className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/65 transition-colors hover:bg-white/15 hover:text-white"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          </div>
+        );
+      })()
+    : null;
+
   return (
     <div
       className={cn(
@@ -1185,13 +1332,16 @@ export const StudioStage = memo(function StudioStage({
           "studio-cinema-backdrop fixed inset-0 z-50 justify-center p-4"
       )}
     >
+      {/* Non-Clipped Active Card Quick-Action Bar (Always 100% Visible Above Canvas) */}
+      {activeCardQuickBar}
+
       <div
         ref={wellRef}
         onClick={() => onSelectUid(null)}
         className={cn(
           "relative flex w-full items-center justify-center overflow-auto rounded-2xl transition-colors",
           cinemaOpen
-            ? "h-[85dvh] max-w-6xl bg-transparent"
+            ? "h-[82dvh] max-w-6xl bg-transparent"
             : compact
               ? "studio-stage-well h-[var(--studio-mobile-stage-h)] border border-slate-200/90"
               : "studio-stage-well min-h-[var(--studio-stage-min-h)] flex-1 border border-slate-200/90"

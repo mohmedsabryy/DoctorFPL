@@ -37,6 +37,7 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { exportPlayerCardGraphic } from "@/lib/studio-exporter";
 import {
   STUDIO_MAX_PLAYERS,
+  type StudioAvailabilityFlag,
   type StudioBoardData,
   type StudioCaptainBadge,
   type StudioCardSlot,
@@ -71,6 +72,7 @@ function buildInitialState(locale: Locale): StudioPlayerCardState {
     line2Metric: "next_fixture",
     fixturesCount: 0,
     showFixtureGw: true,
+    showAvailabilityFlags: true,
     showClubBadge: false,
     showTitle: false,
     titleText: "",
@@ -260,6 +262,18 @@ export function StudioHub({
         ...prev,
         slots: prev.slots.map((s) =>
           s.uid === uid ? { ...s, managerBadge: badge } : s
+        ),
+      }));
+    },
+    []
+  );
+
+  const handleSetAvailability = useCallback(
+    (uid: string, flag: StudioAvailabilityFlag) => {
+      setState((prev) => ({
+        ...prev,
+        slots: prev.slots.map((s) =>
+          s.uid === uid ? { ...s, availabilityFlag: flag } : s
         ),
       }));
     },
@@ -776,6 +790,7 @@ export function StudioHub({
               onMoveSlot={handleMoveSlot}
               onSetCaptain={handleSetCaptain}
               onSetManagerBadge={handleSetManagerBadge}
+              onSetAvailability={handleSetAvailability}
               onCycleSlotVisual={handleCycleSlotVisual}
               onEditSlotText={handleEditSlotText}
             />
@@ -804,6 +819,7 @@ export function StudioHub({
               onMoveSlot={handleMoveSlot}
               onSetCaptain={handleSetCaptain}
               onSetManagerBadge={handleSetManagerBadge}
+              onSetAvailability={handleSetAvailability}
               onCycleSlotVisual={handleCycleSlotVisual}
               onLoadSampleTrio={handleLoadSampleTrio}
               onUploadBackground={handleUploadBackground}
@@ -853,6 +869,7 @@ export function StudioHub({
             onMoveSlot={handleMoveSlot}
             onSetCaptain={handleSetCaptain}
             onSetManagerBadge={handleSetManagerBadge}
+            onSetAvailability={handleSetAvailability}
             onCycleSlotVisual={handleCycleSlotVisual}
             onEditSlotText={handleEditSlotText}
             compact
@@ -1077,6 +1094,7 @@ export function StudioHub({
                 onMoveSlot={handleMoveSlot}
                 onSetCaptain={handleSetCaptain}
                 onSetManagerBadge={handleSetManagerBadge}
+                onSetAvailability={handleSetAvailability}
                 onCycleSlotVisual={handleCycleSlotVisual}
                 onLoadSampleTrio={handleLoadSampleTrio}
                 onUploadBackground={handleUploadBackground}

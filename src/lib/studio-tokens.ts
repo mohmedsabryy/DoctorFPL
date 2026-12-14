@@ -11,6 +11,7 @@ export type ResolvedStudioTokens = {
   skyBright: string;
   action: string;
   gold: string;
+  fplWarnYellow: string;
   danger: string;
   white: string;
   canvas: string;
@@ -87,6 +88,7 @@ export function readStudioTokens(): ResolvedStudioTokens {
     skyBright: readVar(styles, "--color-sky-bright"),
     action: readVar(styles, "--color-action"),
     gold: readVar(styles, "--color-gold"),
+    fplWarnYellow: readVar(styles, "--color-fpl-warn-yellow"),
     danger: readVar(styles, "--color-danger"),
     white: readVar(styles, "--color-white"),
     canvas: readVar(styles, "--color-canvas"),

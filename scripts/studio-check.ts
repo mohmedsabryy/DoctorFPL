@@ -12,16 +12,20 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  computeFixturePillMetrics,
   computePlayerCardLayout,
   formatCompactFixturePill,
 } from "../src/lib/studio-layout";
 import { PL_2026_MANAGERS_BY_CLUB } from "../src/lib/studio-managers";
 import { tokenWithAlpha } from "../src/lib/studio-tokens";
 import {
+  resolveEffectiveAvailability,
   STUDIO_BACKGROUND_PRESETS,
   STUDIO_CANVAS_FORMATS,
   STUDIO_CLUB_TOKEN_KEYS,
   type StudioCanvasFormat,
+  type StudioCardSlot,
+  type StudioPlayerItem,
 } from "../src/lib/studio-types";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -102,7 +106,60 @@ function checkUppercaseFixtures() {
     }),
     "IPS (H)"
   );
-  console.log("✓ Fixtures strip strict ALL-UPPERCASE formatting verified (HUL (A), IPS (H))");
+
+  // Verify 5-GW wide labels fit comfortably without collapsing on 1-card and 5-card widths
+  const oneCard5Gw = computeFixturePillMetrics({
+    cardWidth: 530,
+    fixturesHeight: 114,
+    fixturesCount: 5,
+    hasGwLabel: true,
+    rawLabel: "MUN (H)",
+  });
+  assert.equal(oneCard5Gw.displayLabel, "MUN (H)");
+  assert.ok(oneCard5Gw.matchFontSize >= 16 && oneCard5Gw.matchFontSize <= 22);
+
+  const fiveCard5Gw = computeFixturePillMetrics({
+    cardWidth: 300,
+    fixturesHeight: 65,
+    fixturesCount: 5,
+    hasGwLabel: true,
+    rawLabel: "BOU (A)",
+  });
+  assert.equal(fiveCard5Gw.displayLabel, "BOU(A)");
+  assert.ok(fiveCard5Gw.matchFontSize >= 10);
+
+  // Verify yellow (doubtful) & red (injured) availability flag resolver (auto + manual overrides)
+  const dummySlot: StudioCardSlot = {
+    uid: "slot_test",
+    entityKind: "player",
+    entityId: 1,
+    captainBadge: "none",
+    managerBadge: "none",
+  };
+  const doubtfulPlayer = { status: "d", chanceOfPlaying: 75 } as StudioPlayerItem;
+  const injuredPlayer = { status: "i", chanceOfPlaying: 0 } as StudioPlayerItem;
+  const fitPlayer = { status: "a", chanceOfPlaying: 100 } as StudioPlayerItem;
+
+  assert.equal(resolveEffectiveAvailability(dummySlot, doubtfulPlayer, true), "doubtful");
+  assert.equal(resolveEffectiveAvailability(dummySlot, injuredPlayer, true), "injured");
+  assert.equal(resolveEffectiveAvailability(dummySlot, fitPlayer, true), "none");
+  assert.equal(resolveEffectiveAvailability(dummySlot, injuredPlayer, false), "none");
+  assert.equal(
+    resolveEffectiveAvailability({ ...dummySlot, availabilityFlag: "doubtful" }, fitPlayer, false),
+    "doubtful"
+  );
+  assert.equal(
+    resolveEffectiveAvailability({ ...dummySlot, availabilityFlag: "injured" }, fitPlayer, false),
+    "injured"
+  );
+  assert.equal(
+    resolveEffectiveAvailability({ ...dummySlot, availabilityFlag: "none" }, injuredPlayer, true),
+    "none"
+  );
+
+  console.log(
+    "✓ Fixtures strip ALL-UPPERCASE + 5-GW pill sizing & Yellow/Red availability flag resolver verified"
+  );
 }
 
 function checkLayoutGeometry() {

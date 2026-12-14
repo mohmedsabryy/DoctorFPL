@@ -95,6 +95,8 @@ export async function getStudioBoardData(): Promise<{
       cleanSheets: p.cleanSheets ?? 0,
       defcon: p.defcon ?? 0,
       xPtsNext: p.xPtsBreakdown?.total ?? null,
+      status: p.status ?? "a",
+      chanceOfPlaying: p.chanceOfPlaying ?? null,
       nextFixtures,
     };
   });

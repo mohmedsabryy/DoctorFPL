@@ -4,6 +4,7 @@ import { LION_CROWN_D, LION_HEX_BODY_D } from "@/components/brand-icons";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getPlayerImage } from "@/lib/player-image";
 import {
+  computeFixturePillMetrics,
   computePlayerCardLayout,
   formatCompactFixturePill,
   formatFixtureGwLabel,
@@ -29,8 +30,10 @@ import {
 } from "@/lib/studio-tokens";
 import {
   isLightStudioBackground,
+  resolveEffectiveAvailability,
   type StudioBackgroundId,
   type StudioCardSlot,
+  type StudioEffectiveAvailability,
   type StudioManagerItem,
   type StudioNextFixture,
   type StudioPlayerCardState,
@@ -114,6 +117,87 @@ function fitCanvasText(
     trimmed = trimmed.slice(0, -1);
   }
   return `${trimmed}…`;
+}
+
+/**
+ * Draws centered text inside a tight badge/pill by stepping font size down
+ * cleanly so standard ALL-CAPS fixtures (`MUN (H)`, `BOU (A)`) NEVER truncate.
+ */
+function drawShrinkToFitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  cy: number,
+  maxWidth: number,
+  startSize: number,
+  minSize: number,
+  weight: number,
+  family: string
+) {
+  let size = startSize;
+  ctx.font = fontSpec(weight, size, family);
+  while (size > minSize && ctx.measureText(text).width > maxWidth) {
+    size = Math.max(minSize, size - 0.5);
+    ctx.font = fontSpec(weight, size, family);
+  }
+  ctx.fillText(fitCanvasText(ctx, text, maxWidth), cx, cy);
+}
+
+/**
+ * Draws a crisp broadcast Warning Triangle with `!` for Doubtful (Yellow) or
+ * Injured / Unavailable (Red) cards, matching `StudioStage` 1:1.
+ */
+function drawAvailabilityTriangleBadge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  severity: Exclude<StudioEffectiveAvailability, "none">,
+  tokens: ResolvedStudioTokens
+) {
+  const fill = severity === "injured" ? tokens.danger : tokens.fplWarnYellow;
+  const ink = severity === "injured" ? tokens.white : tokens.navyDeep;
+
+  ctx.save();
+  ctx.translate(x, y);
+  const s = size / 24;
+  ctx.scale(s, s);
+
+  ctx.shadowColor = tokenWithAlpha(tokens.navyDeep, 0.32);
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
+
+  // Rounded equilateral warning triangle (24x24 viewBox)
+  ctx.beginPath();
+  ctx.moveTo(10.35, 3.35);
+  ctx.quadraticCurveTo(12, 0.7, 13.65, 3.35);
+  ctx.lineTo(22.3, 18.5);
+  ctx.quadraticCurveTo(23.8, 21.1, 20.8, 21.1);
+  ctx.lineTo(3.2, 21.1);
+  ctx.quadraticCurveTo(0.2, 21.1, 1.7, 18.5);
+  ctx.closePath();
+
+  ctx.fillStyle = fill;
+  ctx.fill();
+
+  ctx.shadowColor = "transparent";
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.6;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+
+  // Bold Exclamation Stem
+  ctx.fillStyle = ink;
+  ctx.beginPath();
+  ctx.roundRect(10.75, 7.6, 2.5, 6.8, 1.25);
+  ctx.fill();
+
+  // Exclamation Dot
+  ctx.beginPath();
+  ctx.arc(12, 17.35, 1.45, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
 }
 
 function loadImage(
@@ -976,6 +1060,7 @@ export type StudioExportResult = {
 
 type ResolvedExportCard = {
   slot: StudioCardSlot;
+  player?: StudioPlayerItem;
   team: StudioTeamRef;
   defaultName: string;
   defaultLine2: string;
@@ -1089,6 +1174,7 @@ export async function exportPlayerCardGraphic(params: {
         ]);
         return {
           slot: entry.slot,
+          player: entry.player,
           team: entry.team,
           defaultName: entry.defaultName,
           defaultLine2: entry.defaultLine2,
@@ -1151,25 +1237,44 @@ export async function exportPlayerCardGraphic(params: {
     const rect = layout.cards[i];
     if (!item || !rect) continue;
 
-    const { slot, team, visual, badgeImg } = item;
+    const { slot, player, team, visual, badgeImg } = item;
     const bodyHeight = rect.photoHeight + rect.nameBarHeight + rect.line2Height;
+    const availability = resolveEffectiveAvailability(
+      slot,
+      player,
+      state.showAvailabilityFlags
+    );
 
     const nameBarColor =
-      state.cardTheme === "doctor_mint"
-        ? tokens.pitch
-        : state.cardTheme === "club_identity"
-          ? resolveClubPrimaryColor(team.shortName, tokens)
-          : tokens.navy;
+      availability === "injured"
+        ? tokens.danger
+        : availability === "doubtful"
+          ? tokens.fplWarnYellow
+          : state.cardTheme === "doctor_mint"
+            ? tokens.pitch
+            : state.cardTheme === "club_identity"
+              ? resolveClubPrimaryColor(team.shortName, tokens)
+              : tokens.navy;
 
     const nameBarInk =
-      state.cardTheme === "doctor_mint" ? tokens.navyDeep : tokens.white;
+      availability === "injured"
+        ? tokens.white
+        : availability === "doubtful"
+          ? tokens.navyDeep
+          : state.cardTheme === "doctor_mint"
+            ? tokens.navyDeep
+            : tokens.white;
 
     const accentHairlineColor =
-      state.cardTheme === "doctor_mint"
-        ? tokens.navyDeep
-        : state.cardTheme === "club_identity"
-          ? tokenWithAlpha(tokens.white, 0.55)
-          : tokens.pitch;
+      availability === "injured"
+        ? tokenWithAlpha(tokens.white, 0.65)
+        : availability === "doubtful"
+          ? tokens.navyDeep
+          : state.cardTheme === "doctor_mint"
+            ? tokens.navyDeep
+            : state.cardTheme === "club_identity"
+              ? tokenWithAlpha(tokens.white, 0.55)
+              : tokens.pitch;
 
     const glassTopFill = isLightBg
       ? tokenWithAlpha(tokens.navyDeep, 0.08)
@@ -1401,14 +1506,33 @@ export async function exportPlayerCardGraphic(params: {
       ctx.restore();
     }
 
-    // Optional Upcoming Fixtures FDR Strip (ALL-CAPS + optional GW number)
+    // Optional Injury / Doubtful Warning Triangle Badge (Top-Right corner; stacks below role badge if both active)
+    if (availability !== "none") {
+      const triSize = Math.round(rect.width * 0.175);
+      const tx = rect.x + rect.width - Math.round(rect.width * 0.048) - triSize;
+      const topInset = Math.round(rect.width * 0.052);
+      const roleOffset = activeBadgeLabel
+        ? Math.round(rect.width * 0.165) + Math.round(rect.width * 0.03)
+        : 0;
+      const ty = rect.y + topInset + roleOffset;
+      drawAvailabilityTriangleBadge(ctx, tx, ty, triSize, availability, tokens);
+    }
+
+    // Optional Upcoming Fixtures FDR Strip (ALL-CAPS + optional GW number, zero truncation even at 5 GWs)
     if (hasFixtures && rect.fixturesHeight > 0) {
       const fxs = item.nextFixtures.slice(0, state.fixturesCount);
       const stripGap = Math.max(8, Math.round(rect.width * 0.032));
       const stripY = rect.y + bodyHeight + stripGap;
       const count = state.fixturesCount;
-      const pillGap = Math.max(5, Math.round(rect.width * 0.022));
-      const pillW = (rect.width - pillGap * (count - 1)) / count;
+      const baseMetrics = computeFixturePillMetrics({
+        cardWidth: rect.width,
+        fixturesHeight: rect.fixturesHeight,
+        fixturesCount: count,
+        hasGwLabel: state.showFixtureGw,
+        rawLabel: "MUN (H)", // i18n-exempt: calibration sample
+      });
+      const pillGap = baseMetrics.pillGap;
+      const pillW = baseMetrics.pillWidth;
       const pillR = Math.max(7, Math.round(rect.fixturesHeight * 0.2));
 
       for (let f = 0; f < count; f++) {
@@ -1422,7 +1546,6 @@ export async function exportPlayerCardGraphic(params: {
           : liveFx
             ? formatCompactFixturePill(liveFx)
             : "—"; // i18n-exempt: empty dash
-        const label = rawLabel.toUpperCase();
         const gwLabel = state.showFixtureGw
           ? customFx?.gwLabel !== undefined
             ? customFx.gwLabel
@@ -1432,6 +1555,14 @@ export async function exportPlayerCardGraphic(params: {
                 dictionary
               )
           : "";
+
+        const metrics = computeFixturePillMetrics({
+          cardWidth: rect.width,
+          fixturesHeight: rect.fixturesHeight,
+          fixturesCount: count,
+          hasGwLabel: Boolean(gwLabel),
+          rawLabel,
+        });
 
         const colors = resolveFdrColors(diff, tokens);
 
@@ -1444,46 +1575,50 @@ export async function exportPlayerCardGraphic(params: {
         ctx.fill();
 
         const ink = customFx || liveFx ? colors.ink : tokens.slate700;
+        const innerMaxW = Math.max(18, pillW - 5);
 
         if (gwLabel) {
-          const gwFontSize = Math.max(
-            9,
-            Math.round(Math.min(rect.fixturesHeight * 0.25, pillW * 0.23))
-          );
-          const matchFontSize = Math.max(
-            10,
-            Math.round(Math.min(rect.fixturesHeight * 0.34, pillW * 0.26))
-          );
-          ctx.font = fontSpec(700, gwFontSize, bodyFont);
-          ctx.fillStyle = tokenWithAlpha(ink, 0.78);
+          ctx.fillStyle = tokenWithAlpha(ink, 0.8);
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(
-            fitCanvasText(ctx, gwLabel, pillW - 6),
+          drawShrinkToFitText(
+            ctx,
+            gwLabel,
             px + pillW / 2,
-            stripY + rect.fixturesHeight * 0.28
+            stripY + rect.fixturesHeight * 0.28,
+            innerMaxW,
+            metrics.gwFontSize,
+            7,
+            700,
+            bodyFont
           );
 
-          ctx.font = fontSpec(900, matchFontSize, latinFont);
           ctx.fillStyle = ink;
-          ctx.fillText(
-            fitCanvasText(ctx, label, pillW - 6),
+          drawShrinkToFitText(
+            ctx,
+            metrics.displayLabel,
             px + pillW / 2,
-            stripY + rect.fixturesHeight * 0.68
+            stripY + rect.fixturesHeight * 0.68,
+            innerMaxW,
+            metrics.matchFontSize,
+            7,
+            900,
+            latinFont
           );
         } else {
-          const pillFontSize = Math.max(
-            10,
-            Math.round(Math.min(rect.fixturesHeight * 0.4, pillW * 0.26))
-          );
-          ctx.font = fontSpec(900, pillFontSize, latinFont);
           ctx.fillStyle = ink;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(
-            fitCanvasText(ctx, label, pillW - 6),
+          drawShrinkToFitText(
+            ctx,
+            metrics.displayLabel,
             px + pillW / 2,
-            stripY + rect.fixturesHeight / 2 + 1
+            stripY + rect.fixturesHeight / 2 + 1,
+            innerMaxW,
+            metrics.matchFontSize,
+            7,
+            900,
+            latinFont
           );
         }
         ctx.restore();

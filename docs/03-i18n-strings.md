@@ -3904,6 +3904,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.fixturesOff` | Off | إخفاء |
 | `studio.showFixtureGw` | Show GW Numbers | إظهار أرقام الجولات |
 | `studio.showClubBadge` | Show Club Crest | إظهار شعار النادي |
+| `studio.showAvailabilityFlags` | Auto Injury Flags (Yellow / Red) | علامات الإصابة التلقائية (أصفر / أحمر) |
 | `studio.showTitle` | Header Title | عنوان أعلى الصورة |
 | `studio.titlePlaceholder` | e.g. Best GW16 Differentials | مثال: أفضل خيارات الديفرينشال |
 | `studio.graphicLanguage` | Graphic Language | لغة الصورة |
@@ -3962,6 +3963,13 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.mgrBadgeMgr` | Manager (MGR) | مدرب (MGR) |
 | `studio.mgrBadgeAm` | Assistant Manager (AM) | المدرب المساعد (AM) |
 | `studio.mgrBadgeStar` | Manager of the Week (★) | مدرب الجولة (★) |
+| `studio.availabilityShort` | Status: | الحالة: |
+| `studio.availabilityAuto` | Auto | تلقائي |
+| `studio.availabilityFit` | Fit | سليم |
+| `studio.availabilityDoubtful` | Doubt | مشكوك |
+| `studio.availabilityInjured` | Out | مصاب |
+| `studio.availabilityCycleTitle` | Toggle injury flag (Yellow / Red) | تبديل علامة الإصابة (أصفر / أحمر) |
+| `studio.closeQuickBar` | Close quick bar | إغلاق شريط الأدوات |
 | `studio.photoShort` | Photo | صورة |
 | `studio.kitShort` | 3D Kit | تيشيرت |
 | `studio.crestShort` | Crest | الشعار |
@@ -4035,4 +4043,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3818 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3826 keys, generated from `src/i18n/dictionaries/en.ts`._

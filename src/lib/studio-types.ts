@@ -32,6 +32,17 @@ export type StudioCaptainBadge = "none" | "C" | "V" | "TC";
 
 export type StudioManagerBadge = "none" | "MGR" | "AM" | "STAR";
 
+/**
+ * Injury / availability status override for a card:
+ * - `"auto"` follows live FPL `status` / `chanceOfPlaying` when `showAvailabilityFlags` is ON
+ * - `"none"` forces normal fit appearance
+ * - `"doubtful"` forces yellow nameplate + yellow warning triangle `!`
+ * - `"injured"` forces red nameplate + red warning triangle `!`
+ */
+export type StudioAvailabilityFlag = "auto" | "none" | "doubtful" | "injured";
+
+export type StudioEffectiveAvailability = "none" | "doubtful" | "injured";
+
 export type StudioFixturesCount = 0 | 1 | 2 | 3 | 4 | 5;
 
 export type StudioBackgroundCategory = "pl" | "fpl" | "pitch" | "doctor";
@@ -112,6 +123,10 @@ export type StudioPlayerItem = {
   cleanSheets: number;
   defcon: number;
   xPtsNext: number | null;
+  /** Official FPL availability code (`a` = available, `d` = doubtful, `i`/`s`/`u`/`n` = out). */
+  status: string;
+  /** Official FPL chance of playing next round (`0`, `25`, `50`, `75`, `100`, or `null`). */
+  chanceOfPlaying: number | null;
   nextFixtures: StudioNextFixture[];
 };
 
@@ -151,6 +166,8 @@ export type StudioCardSlot = {
   captainBadge: StudioCaptainBadge;
   /** Manager card badge (`none` | `MGR` | `AM` | `STAR`). */
   managerBadge: StudioManagerBadge;
+  /** Injury/availability override (`auto` | `none` | `doubtful` yellow | `injured` red). */
+  availabilityFlag?: StudioAvailabilityFlag;
   /** Optional local client-side custom portrait uploaded for this card. */
   customPhotoUrl?: string | null;
   /** Optional user override for card nameplate display name. */
@@ -161,10 +178,41 @@ export type StudioCardSlot = {
   customFixtures?: Record<number, StudioCustomFixture>;
 };
 
+export function resolveEffectiveAvailability(
+  slot: StudioCardSlot,
+  player: StudioPlayerItem | undefined,
+  showAvailabilityFlags: boolean
+): StudioEffectiveAvailability {
+  if (slot.availabilityFlag === "doubtful") return "doubtful";
+  if (slot.availabilityFlag === "injured") return "injured";
+  if (slot.availabilityFlag === "none") return "none";
+
+  if (!showAvailabilityFlags || !player) return "none";
+
+  const st = (player.status || "a").toLowerCase();
+  if (
+    st === "i" ||
+    st === "s" ||
+    st === "u" ||
+    st === "n" ||
+    player.chanceOfPlaying === 0
+  ) {
+    return "injured";
+  }
+  if (
+    st === "d" ||
+    (player.chanceOfPlaying !== null && player.chanceOfPlaying < 100)
+  ) {
+    return "doubtful";
+  }
+  return "none";
+}
+
 export function hasSlotCustomEdits(slot: StudioCardSlot): boolean {
   if (slot.customName && slot.customName.trim().length > 0) return true;
   if (slot.customLine2 && slot.customLine2.trim().length > 0) return true;
   if (slot.customPhotoUrl) return true;
+  if (slot.availabilityFlag && slot.availabilityFlag !== "auto") return true;
   if (slot.customFixtures && Object.keys(slot.customFixtures).length > 0) {
     return true;
   }
@@ -182,6 +230,8 @@ export type StudioPlayerCardState = {
   fixturesCount: StudioFixturesCount;
   /** Show Gameweek number (`GW16`) on top of each upcoming fixture pill. */
   showFixtureGw: boolean;
+  /** Automatically apply FPL yellow (doubtful) & red (injured) card flags. */
+  showAvailabilityFlags: boolean;
   showClubBadge: boolean;
   showTitle: boolean;
   titleText: string;
