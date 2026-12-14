@@ -92,33 +92,33 @@ export function computeTeamRevealLayout(params: {
   const { width: W, height: H } = STUDIO_CANVAS_FORMATS[format];
   const counts = TEAM_REVEAL_FORMATION_COUNTS[formation];
 
-  const padX = Math.round(W * (format === "square" ? 0.036 : 0.04));
+  const padX = Math.round(W * (format === "square" ? 0.024 : 0.022));
   const topPad =
     format === "story"
-      ? 118
+      ? 96
       : format === "portrait"
-        ? 34
-        : 24;
+        ? 22
+        : 16;
   const bottomPad =
     format === "story"
-      ? 92
+      ? 74
       : format === "portrait"
-        ? 30
-        : 22;
+        ? 18
+        : 14;
 
   const headerH = hasHeader
     ? format === "story"
-      ? 112
+      ? 98
       : format === "portrait"
-        ? 86
-        : 72
+        ? 76
+        : 66
     : 0;
   const headerGap = hasHeader
     ? format === "story"
-      ? 34
+      ? 24
       : format === "portrait"
-        ? 22
-        : 16
+        ? 14
+        : 12
     : 0;
 
   const headerRect = hasHeader
@@ -132,7 +132,7 @@ export function computeTeamRevealLayout(params: {
 
   // Goal & angled DoctorFPL LED boards sit flush on top of the goal-line
   const goalH = format === "story" ? 64 : format === "portrait" ? 54 : 46;
-  const goalW = format === "story" ? 210 : format === "portrait" ? 196 : 176;
+  const goalW = format === "story" ? 216 : format === "portrait" ? 202 : 180;
   const adH = Math.round(goalH * 0.78);
   const adGap = 10;
 
@@ -143,7 +143,7 @@ export function computeTeamRevealLayout(params: {
   const bottomLeftX = padX;
   const bottomRightX = W - padX;
   const pitchBottomW = bottomRightX - bottomLeftX;
-  const topInset = Math.round(pitchBottomW * 0.072);
+  const topInset = Math.round(pitchBottomW * 0.058);
   const topLeftX = bottomLeftX + topInset;
   const topRightX = bottomRightX - topInset;
 
@@ -163,41 +163,41 @@ export function computeTeamRevealLayout(params: {
   // Partition vertical pitch budget between 4 starter rows + optional frosted bench dugout
   const starterTopPad =
     format === "story"
-      ? 32
+      ? 28
       : format === "portrait"
-        ? 18
-        : 14;
-  const benchBottomInset = format === "story" ? 24 : 16;
+        ? 14
+        : 12;
+  const benchBottomInset = format === "story" ? 18 : 12;
   const benchGapFromStarters =
     format === "story"
-      ? 36
+      ? 30
       : format === "portrait"
-        ? 22
-        : 14;
+        ? 18
+        : 12;
 
   const starterGapY =
     format === "story"
-      ? 38
+      ? 36
       : format === "portrait"
         ? showBench
-          ? 18
-          : 28
+          ? 16
+          : 26
         : showBench
-          ? 12
-          : 20;
+          ? 10
+          : 18;
 
   const maxStarterCols = Math.max(counts.def, counts.mid, counts.fwd, 4);
-  const starterRowInnerPad = Math.round(pitchBottomW * 0.028);
-  const starterGapX = maxStarterCols >= 5 ? 16 : 22;
+  const starterRowInnerPad = Math.round(pitchBottomW * 0.02);
+  const starterGapX = maxStarterCols >= 5 ? 14 : 20;
   const usablePitchRowW = pitchBottomW - starterRowInnerPad * 2;
   const maxCardWByCols = Math.floor(
     (usablePitchRowW - starterGapX * (maxStarterCols - 1)) / maxStarterCols
   );
 
   // Compute exact starter & bench card sizing jointly so every row fits with 0 overlap
-  const benchTrayPadTop = format === "story" ? 34 : 26;
-  const benchTrayPadBottom = format === "story" ? 18 : 13;
-  const benchScaleRatio = format === "square" ? 0.92 : 0.94;
+  const benchTrayPadTop = format === "story" ? 32 : 24;
+  const benchTrayPadBottom = format === "story" ? 16 : 11;
+  const benchScaleRatio = format === "square" ? 0.93 : 0.95;
 
   let starterCardH: number;
   let starterCardW: number;
@@ -221,16 +221,16 @@ export function computeTeamRevealLayout(params: {
 
     // Cap width nicely for ultra-tall 9:16 story so cards remain athletic, never oversized
     const formatMaxCardW =
-      format === "story" ? 194 : format === "portrait" ? 184 : 162;
+      format === "story" ? 204 : format === "portrait" ? 194 : 172;
 
     starterCardW = Math.min(maxCardWByCols, maxStarterWByHeight, formatMaxCardW);
     starterCardH = Math.round(starterCardW * cardAspect);
 
     // Bench fits 4 cards cleanly inside the frosted dugout tray
-    const benchTrayX = bottomLeftX + 18;
-    const benchTrayW = pitchBottomW - 36;
-    const benchGapX = 22;
-    const maxBenchWByCols = Math.floor((benchTrayW - 36 - benchGapX * 3) / 4);
+    const benchTrayX = bottomLeftX + 14;
+    const benchTrayW = pitchBottomW - 28;
+    const benchGapX = 20;
+    const maxBenchWByCols = Math.floor((benchTrayW - 32 - benchGapX * 3) / 4);
     benchCardW = Math.min(
       Math.round(starterCardW * benchScaleRatio),
       maxBenchWByCols
@@ -246,13 +246,13 @@ export function computeTeamRevealLayout(params: {
       height: benchTrayH,
     };
   } else {
-    const starterBottomPad = format === "story" ? 42 : 24;
+    const starterBottomPad = format === "story" ? 36 : 20;
     const fixedVertical = starterTopPad + starterBottomPad + starterGapY * 3;
     const availFor4RowsH = Math.max(320, pitchTotalH - fixedVertical);
     const maxStarterHByHeight = Math.floor(availFor4RowsH / 4);
     const maxStarterWByHeight = Math.floor(maxStarterHByHeight / cardAspect);
     const formatMaxCardW =
-      format === "story" ? 204 : format === "portrait" ? 196 : 180;
+      format === "story" ? 216 : format === "portrait" ? 210 : 192;
 
     starterCardW = Math.min(maxCardWByCols, maxStarterWByHeight, formatMaxCardW);
     starterCardH = Math.round(starterCardW * cardAspect);

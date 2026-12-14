@@ -616,12 +616,12 @@ function drawTeamRevealHeader(params: {
   ctx.save();
   drawRoundedRect(ctx, rect.x, rect.y, rect.width, rect.height, r);
   ctx.fillStyle = isLightBg
-    ? tokenWithAlpha(tokens.navyDeep, 0.88)
-    : tokenWithAlpha(tokens.navyDeep, 0.52);
+    ? tokenWithAlpha(tokens.navyDeep, 0.92)
+    : tokenWithAlpha(tokens.navyDeep, 0.72);
   ctx.fill();
   ctx.strokeStyle = isLightBg
-    ? tokenWithAlpha(tokens.navyDeep, 0.18)
-    : tokenWithAlpha(tokens.white, 0.24);
+    ? tokenWithAlpha(tokens.navyDeep, 0.2)
+    : tokenWithAlpha(tokens.white, 0.25);
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.restore();
@@ -645,12 +645,12 @@ function drawTeamRevealHeader(params: {
   }
 
   // Reserve end-side width for stat chips
-  const chipH = Math.round(rect.height * 0.68);
+  const chipH = Math.round(rect.height * 0.72);
   const chipGap = 10;
   const chipWidths: number[] = [];
   ctx.save();
   for (const ch of chips) {
-    ctx.font = fontSpec(800, Math.round(chipH * 0.42), latinFont);
+    ctx.font = fontSpec(800, Math.round(chipH * 0.4), latinFont);
     const valW = ctx.measureText(ch.value).width;
     ctx.font = fontSpec(700, Math.round(chipH * 0.24), bodyFont);
     const lblW = ctx.measureText(ch.label).width;
@@ -662,9 +662,20 @@ function drawTeamRevealHeader(params: {
     chipWidths.reduce((sum, w) => sum + w, 0) +
     Math.max(0, chips.length - 1) * chipGap;
 
-  // Draw stat chips
+  // Build ordered start-side items (`GW?` -> `Chip?` -> `Title?`)
+  const gwPillH = Math.round(rect.height * 0.56);
+  const gap = 12;
+  const trimmedTitle = state.titleText.trim();
+  const hasStartItems =
+    state.showGwBadge || state.activeChip !== "none" || trimmedTitle.length > 0;
+
+  // Draw stat chips (centered if no start items exist!)
   if (chips.length > 0) {
-    let cursorX = isAr ? rect.x + padX : rect.x + rect.width - padX - totalChipsW;
+    let cursorX = !hasStartItems
+      ? Math.round(rect.x + (rect.width - totalChipsW) / 2)
+      : isAr
+        ? rect.x + padX
+        : rect.x + rect.width - padX - totalChipsW;
     const chipY = Math.round(centerY - chipH / 2);
 
     for (let i = 0; i < chips.length; i++) {
@@ -686,7 +697,7 @@ function drawTeamRevealHeader(params: {
       ctx.fillText(ch.label, cursorX + cw / 2, chipY + Math.round(chipH * 0.28));
 
       ctx.direction = "ltr";
-      ctx.font = fontSpec(900, Math.round(chipH * 0.4), latinFont);
+      ctx.font = fontSpec(900, Math.round(chipH * 0.39), latinFont);
       ctx.fillStyle = tokens.white;
       ctx.fillText(ch.value, cursorX + cw / 2, chipY + Math.round(chipH * 0.69));
       ctx.restore();
@@ -695,165 +706,116 @@ function drawTeamRevealHeader(params: {
     }
   }
 
-  // Start side: GW Pill + Optional Active Chip + Title
-  const gwLabel = copy.gwBadge.replace("{gw}", String(state.gameweekNumber));
-  const titleText =
-    state.titleText.trim() || copy.trDefaultHeaderTitle;
+  if (!hasStartItems) return;
 
-  const gwPillH = Math.round(rect.height * 0.54);
   ctx.save();
-  ctx.font = fontSpec(900, Math.round(gwPillH * 0.5), bodyFont);
-  ctx.direction = isAr ? "rtl" : "ltr";
-  const gwW = Math.max(76, Math.round(ctx.measureText(gwLabel).width + 26));
-
-  let activeChipW = 0;
-  let activeChipLabel = "";
-  if (state.activeChip !== "none") {
-    activeChipLabel = state.activeChip;
-    ctx.font = fontSpec(900, Math.round(gwPillH * 0.48), latinFont);
-    activeChipW = Math.max(54, Math.round(ctx.measureText(activeChipLabel).width + 22));
-  }
-
-  const gap = 12;
-  const startEdgeX = isAr
-    ? rect.x + rect.width - padX
-    : rect.x + padX;
   const availStartW =
     rect.width - padX * 2 - (totalChipsW > 0 ? totalChipsW + 18 : 0);
 
-  // If no stat chips, center the whole title+GW cluster cleanly!
-  if (chips.length === 0) {
-    ctx.font = fontSpec(900, Math.round(rect.height * 0.42), headingFont);
-    const titleW = Math.min(
-      availStartW - gwW - (activeChipW > 0 ? activeChipW + gap : 0) - gap,
-      ctx.measureText(titleText).width
-    );
-    const groupW =
-      gwW + gap + titleW + (activeChipW > 0 ? gap + activeChipW : 0);
-    let x = Math.round(rect.x + (rect.width - groupW) / 2);
-
-    if (isAr) {
-      // Visual RTL: GW pill on right -> Title -> optional Chip on left
-      const gwX = x + groupW - gwW;
-      drawRoundedRect(ctx, gwX, centerY - gwPillH / 2, gwW, gwPillH, gwPillH / 2);
-      ctx.fillStyle = tokens.pitch;
-      ctx.fill();
-      ctx.fillStyle = tokens.navyDeep;
-      ctx.font = fontSpec(900, Math.round(gwPillH * 0.5), bodyFont);
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(gwLabel, gwX + gwW / 2, centerY + 1);
-
-      const titleEndX = gwX - gap;
-      ctx.fillStyle = tokens.white;
-      ctx.font = fontSpec(800, Math.round(rect.height * 0.42), headingFont);
-      ctx.textAlign = "right";
-      ctx.fillText(fitCanvasText(ctx, titleText, titleW + 8), titleEndX, centerY + 1);
-
-      if (activeChipW > 0) {
-        drawRoundedRect(ctx, x, centerY - gwPillH / 2, activeChipW, gwPillH, gwPillH / 2);
-        ctx.fillStyle = tokens.gold;
-        ctx.fill();
-        ctx.fillStyle = tokens.navyDeep;
-        ctx.direction = "ltr";
-        ctx.font = fontSpec(900, Math.round(gwPillH * 0.48), latinFont);
-        ctx.textAlign = "center";
-        ctx.fillText(activeChipLabel, x + activeChipW / 2, centerY + 1);
-      }
-    } else {
-      drawRoundedRect(ctx, x, centerY - gwPillH / 2, gwW, gwPillH, gwPillH / 2);
-      ctx.fillStyle = tokens.pitch;
-      ctx.fill();
-      ctx.fillStyle = tokens.navyDeep;
-      ctx.font = fontSpec(900, Math.round(gwPillH * 0.5), bodyFont);
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(gwLabel, x + gwW / 2, centerY + 1);
-      x += gwW + gap;
-
-      ctx.fillStyle = tokens.white;
-      ctx.font = fontSpec(800, Math.round(rect.height * 0.42), headingFont);
-      ctx.textAlign = "left";
-      ctx.fillText(fitCanvasText(ctx, titleText, titleW + 8), x, centerY + 1);
-      x += titleW + gap;
-
-      if (activeChipW > 0) {
-        drawRoundedRect(ctx, x, centerY - gwPillH / 2, activeChipW, gwPillH, gwPillH / 2);
-        ctx.fillStyle = tokens.gold;
-        ctx.fill();
-        ctx.fillStyle = tokens.navyDeep;
-        ctx.direction = "ltr";
-        ctx.font = fontSpec(900, Math.round(gwPillH * 0.48), latinFont);
-        ctx.textAlign = "center";
-        ctx.fillText(activeChipLabel, x + activeChipW / 2, centerY + 1);
-      }
-    }
-  } else {
-    // Aligned to inline-start alongside end-side stat chips
-    const titleMaxW = Math.max(
-      110,
-      availStartW - gwW - gap - (activeChipW > 0 ? activeChipW + gap : 0)
-    );
-    if (isAr) {
-      const gwX = startEdgeX - gwW;
-      drawRoundedRect(ctx, gwX, centerY - gwPillH / 2, gwW, gwPillH, gwPillH / 2);
-      ctx.fillStyle = tokens.pitch;
-      ctx.fill();
-      ctx.fillStyle = tokens.navyDeep;
-      ctx.font = fontSpec(900, Math.round(gwPillH * 0.5), bodyFont);
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(gwLabel, gwX + gwW / 2, centerY + 1);
-
-      let cursor = gwX - gap;
-      if (activeChipW > 0) {
-        const chipX = cursor - activeChipW;
-        drawRoundedRect(ctx, chipX, centerY - gwPillH / 2, activeChipW, gwPillH, gwPillH / 2);
-        ctx.fillStyle = tokens.gold;
-        ctx.fill();
-        ctx.fillStyle = tokens.navyDeep;
-        ctx.direction = "ltr";
-        ctx.font = fontSpec(900, Math.round(gwPillH * 0.48), latinFont);
-        ctx.textAlign = "center";
-        ctx.fillText(activeChipLabel, chipX + activeChipW / 2, centerY + 1);
-        cursor = chipX - gap;
-      }
-
-      ctx.direction = "rtl";
-      ctx.fillStyle = tokens.white;
-      ctx.font = fontSpec(800, Math.round(rect.height * 0.39), headingFont);
-      ctx.textAlign = "right";
-      ctx.fillText(fitCanvasText(ctx, titleText, titleMaxW), cursor, centerY + 1);
-    } else {
-      let cursor = startEdgeX;
-      drawRoundedRect(ctx, cursor, centerY - gwPillH / 2, gwW, gwPillH, gwPillH / 2);
-      ctx.fillStyle = tokens.pitch;
-      ctx.fill();
-      ctx.fillStyle = tokens.navyDeep;
-      ctx.font = fontSpec(900, Math.round(gwPillH * 0.5), bodyFont);
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(gwLabel, cursor + gwW / 2, centerY + 1);
-      cursor += gwW + gap;
-
-      if (activeChipW > 0) {
-        drawRoundedRect(ctx, cursor, centerY - gwPillH / 2, activeChipW, gwPillH, gwPillH / 2);
-        ctx.fillStyle = tokens.gold;
-        ctx.fill();
-        ctx.fillStyle = tokens.navyDeep;
-        ctx.direction = "ltr";
-        ctx.font = fontSpec(900, Math.round(gwPillH * 0.48), latinFont);
-        ctx.textAlign = "center";
-        ctx.fillText(activeChipLabel, cursor + activeChipW / 2, centerY + 1);
-        cursor += activeChipW + gap;
-      }
-
-      ctx.fillStyle = tokens.white;
-      ctx.font = fontSpec(800, Math.round(rect.height * 0.39), headingFont);
-      ctx.textAlign = "left";
-      ctx.fillText(fitCanvasText(ctx, titleText, titleMaxW), cursor, centerY + 1);
-    }
+  const gwLabel = copy.gwBadge.replace("{gw}", String(state.gameweekNumber));
+  let gwW = 0;
+  if (state.showGwBadge) {
+    ctx.font = fontSpec(900, Math.round(gwPillH * 0.5), bodyFont);
+    ctx.direction = isAr ? "rtl" : "ltr";
+    gwW = Math.max(76, Math.round(ctx.measureText(gwLabel).width + 26));
   }
+
+  let activeChipW = 0;
+  const activeChipLabel = state.activeChip !== "none" ? state.activeChip : "";
+  if (activeChipLabel) {
+    ctx.font = fontSpec(900, Math.round(gwPillH * 0.48), latinFont);
+    activeChipW = Math.max(
+      54,
+      Math.round(ctx.measureText(activeChipLabel).width + 22)
+    );
+  }
+
+  const fixedPillsW =
+    gwW +
+    activeChipW +
+    (gwW > 0 && activeChipW > 0 ? gap : 0);
+  const titleFontSize = Math.round(
+    rect.height * (chips.length > 0 ? 0.41 : 0.44)
+  );
+
+  let titleW = 0;
+  let fittedTitle = "";
+  if (trimmedTitle.length > 0) {
+    ctx.direction = isAr ? "rtl" : "ltr";
+    ctx.font = fontSpec(800, titleFontSize, headingFont);
+    const maxTitleW = Math.max(
+      90,
+      availStartW - fixedPillsW - (fixedPillsW > 0 ? gap : 0)
+    );
+    fittedTitle = fitCanvasText(ctx, trimmedTitle, maxTitleW);
+    titleW = Math.min(maxTitleW, Math.ceil(ctx.measureText(fittedTitle).width));
+  }
+
+  type StartToken = { kind: "gw" | "chip" | "title"; width: number };
+  const startTokens: StartToken[] = [];
+  if (gwW > 0) startTokens.push({ kind: "gw", width: gwW });
+  if (activeChipW > 0) startTokens.push({ kind: "chip", width: activeChipW });
+  if (titleW > 0) startTokens.push({ kind: "title", width: titleW });
+
+  const totalStartW =
+    startTokens.reduce((sum, t) => sum + t.width, 0) +
+    Math.max(0, startTokens.length - 1) * gap;
+
+  // Center the cluster when no Value/Bank chips exist; align to inline-start otherwise
+  const visualOrder = isAr ? [...startTokens].reverse() : startTokens;
+  let cursorX =
+    chips.length === 0
+      ? Math.round(rect.x + (rect.width - totalStartW) / 2)
+      : isAr
+        ? Math.round(rect.x + rect.width - padX - totalStartW)
+        : rect.x + padX;
+
+  for (const item of visualOrder) {
+    if (item.kind === "gw") {
+      drawRoundedRect(
+        ctx,
+        cursorX,
+        centerY - gwPillH / 2,
+        item.width,
+        gwPillH,
+        gwPillH / 2
+      );
+      ctx.fillStyle = tokens.pitch;
+      ctx.fill();
+      ctx.direction = isAr ? "rtl" : "ltr";
+      ctx.fillStyle = tokens.navyDeep;
+      ctx.font = fontSpec(900, Math.round(gwPillH * 0.5), bodyFont);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(gwLabel, cursorX + item.width / 2, centerY + 1);
+    } else if (item.kind === "chip") {
+      drawRoundedRect(
+        ctx,
+        cursorX,
+        centerY - gwPillH / 2,
+        item.width,
+        gwPillH,
+        gwPillH / 2
+      );
+      ctx.fillStyle = tokens.gold;
+      ctx.fill();
+      ctx.direction = "ltr";
+      ctx.fillStyle = tokens.navyDeep;
+      ctx.font = fontSpec(900, Math.round(gwPillH * 0.48), latinFont);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(activeChipLabel, cursorX + item.width / 2, centerY + 1);
+    } else {
+      ctx.direction = isAr ? "rtl" : "ltr";
+      ctx.fillStyle = tokens.white;
+      ctx.font = fontSpec(800, titleFontSize, headingFont);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(fittedTitle, cursorX + item.width / 2, centerY + 1);
+    }
+    cursorX += item.width + gap;
+  }
+
   ctx.restore();
 }
 
@@ -1232,11 +1194,18 @@ export async function exportTeamRevealGraphic(params: {
       (s) => s.customSubtext && s.customSubtext.trim().length > 0
     );
 
+  const hasVisibleHeaderItems =
+    state.showGwBadge ||
+    state.titleText.trim().length > 0 ||
+    state.activeChip !== "none" ||
+    state.showTeamValue ||
+    state.showBank;
+
   const layout = computeTeamRevealLayout({
     format: state.format,
     formation: state.formation,
     showBench: state.showBench,
-    hasHeader: state.showHeader,
+    hasHeader: state.showHeader && hasVisibleHeaderItems,
     hasSubline,
   });
 

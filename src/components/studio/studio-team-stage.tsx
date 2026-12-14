@@ -118,23 +118,23 @@ const TeamCardVisualMedia = memo(function TeamCardVisualMedia({
   mode,
   photoHeight,
   cardWidth,
+  useHiRes,
 }: {
   slot: TeamRevealSlot;
   player: StudioPlayerItem;
   mode: StudioVisualMode;
   photoHeight: number;
   cardWidth: number;
+  useHiRes: boolean;
 }) {
   const isGk = player.positionId === 1;
-  const [photoTier, setPhotoTier] = useState<"primary" | "mid" | "fallback">(
-    "primary"
-  );
+  const [photoFailed, setPhotoFailed] = useState(false);
   const [kitFallback, setKitFallback] = useState(false);
 
   useEffect(() => {
-    setPhotoTier("primary");
+    setPhotoFailed(false);
     setKitFallback(false);
-  }, [player.id, mode, slot.customPhotoUrl]);
+  }, [player.id, mode, slot.customPhotoUrl, useHiRes]);
 
   if (slot.customPhotoUrl) {
     return (
@@ -143,16 +143,17 @@ const TeamCardVisualMedia = memo(function TeamCardVisualMedia({
         src={slot.customPhotoUrl}
         alt=""
         draggable={false}
+        decoding="async"
         style={{
           height: Math.round(photoHeight * 1.04),
           marginBottom: -Math.round(photoHeight * 0.03),
         }}
-        className="pointer-events-none max-w-none select-none object-contain drop-shadow-md"
+        className="pointer-events-none max-w-none select-none object-contain"
       />
     );
   }
 
-  const useKit = mode === "kit" || photoTier === "fallback";
+  const useKit = mode === "kit" || photoFailed;
   if (useKit) {
     const kitSrc = kitFallback
       ? getTeamKitCdnFallback(player.team.code, isGk)
@@ -164,6 +165,7 @@ const TeamCardVisualMedia = memo(function TeamCardVisualMedia({
         src={kitSrc}
         alt=""
         draggable={false}
+        decoding="async"
         onError={() => {
           if (!kitFallback) setKitFallback(true);
         }}
@@ -171,15 +173,14 @@ const TeamCardVisualMedia = memo(function TeamCardVisualMedia({
           height: Math.round(photoHeight * 0.84),
           maxWidth: Math.round(cardWidth * 0.84),
         }}
-        className="pointer-events-none select-none object-contain drop-shadow-lg"
+        className="pointer-events-none select-none object-contain"
       />
     );
   }
 
-  const photoSrc =
-    photoTier === "primary"
-      ? getPlayerImage(player.code, 500)
-      : getPlayerImage(player.code, 110);
+  const photoSrc = useHiRes
+    ? getPlayerImage(player.code, 500)
+    : getPlayerImage(player.code, 110);
 
   if (!photoSrc) return null;
 
@@ -189,14 +190,13 @@ const TeamCardVisualMedia = memo(function TeamCardVisualMedia({
       src={photoSrc}
       alt=""
       draggable={false}
-      onError={() => {
-        setPhotoTier((curr) => (curr === "primary" ? "mid" : "fallback"));
-      }}
+      decoding="async"
+      onError={() => setPhotoFailed(true)}
       style={{
         height: Math.round(photoHeight * 1.04),
         marginBottom: -Math.round(photoHeight * 0.03),
       }}
-      className="pointer-events-none max-w-none select-none object-contain drop-shadow-md"
+      className="pointer-events-none max-w-none select-none object-contain"
     />
   );
 });
@@ -225,7 +225,6 @@ const DoctorStadiumPitchSvg = memo(function DoctorStadiumPitchSvg({
   const netId = `tr_net_${uid}`;
   const boardGradId = `tr_bgrad_${uid}`;
   const railGradId = `tr_rgrad_${uid}`;
-  const shadowId = `tr_shadow_${uid}`;
 
   const centerX = (pitch.bottomLeftX + pitch.bottomRightX) / 2;
   const pitchH = pitch.bottomY - pitch.topY;
@@ -301,16 +300,6 @@ const DoctorStadiumPitchSvg = memo(function DoctorStadiumPitchSvg({
           <path d={adRightPath} />
         </clipPath>
 
-        <filter id={shadowId} x="-10%" y="-8%" width="120%" height="120%">
-          <feDropShadow
-            dx="0"
-            dy="18"
-            stdDeviation="20"
-            floodColor="var(--color-navy-deep)"
-            floodOpacity="0.42"
-          />
-        </filter>
-
         <radialGradient
           id={floodId}
           cx="50%"
@@ -358,8 +347,13 @@ const DoctorStadiumPitchSvg = memo(function DoctorStadiumPitchSvg({
         </linearGradient>
       </defs>
 
-      {/* Soft Stadium Shadow */}
-      <path d={outerPath} fill="var(--color-turf-stripe-b)" filter={`url(#${shadowId})`} />
+      {/* Lightweight Vector Stadium Ground Shadow (Zero GPU filter pass) */}
+      <path
+        d={outerPath}
+        transform="translate(0, 14)"
+        fill="var(--color-navy-deep)"
+        fillOpacity="0.28"
+      />
 
       {/* Mowed Stadium Turf Stripes + Floodlight Luminance */}
       <g clipPath={`url(#${clipId})`}>
@@ -558,6 +552,7 @@ export type StudioTeamStageProps = {
   onSetAvailability: (uid: string, flag: StudioAvailabilityFlag) => void;
   onToggleSlotVisual: (uid: string) => void;
   onEditSlotText: (uid: string) => void;
+  onEditHeader: () => void;
   onClearSlot: (uid: string) => void;
   compact?: boolean;
 };
@@ -582,6 +577,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
   onSetAvailability,
   onToggleSlotVisual,
   onEditSlotText,
+  onEditHeader,
   onClearSlot,
   compact = false,
 }: StudioTeamStageProps) {
@@ -603,11 +599,20 @@ export const StudioTeamStage = memo(function StudioTeamStage({
       (s) => s.customSubtext && s.customSubtext.trim().length > 0
     );
 
+  const trimmedTitle = state.titleText.trim();
+  const hasVisibleHeaderItems =
+    state.showGwBadge ||
+    trimmedTitle.length > 0 ||
+    state.activeChip !== "none" ||
+    state.showTeamValue ||
+    state.showBank;
+  const effectiveShowHeader = state.showHeader && hasVisibleHeaderItems;
+
   const layout = computeTeamRevealLayout({
     format: state.format,
     formation: state.formation,
     showBench: state.showBench,
-    hasHeader: state.showHeader,
+    hasHeader: effectiveShowHeader,
     hasSubline,
   });
 
@@ -638,7 +643,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
     return () => window.removeEventListener("keydown", onKey);
   }, [cinemaOpen]);
 
-  const pad = compact ? 16 : 32;
+  const pad = compact ? 10 : 24;
   const availW = Math.max(220, wellSize.width - pad);
   const availH = Math.max(260, wellSize.height - pad);
   const fitScale = Math.min(
@@ -719,10 +724,16 @@ export const StudioTeamStage = memo(function StudioTeamStage({
           className="pointer-events-none absolute inset-0 size-full"
         />
 
-        {/* 2. Optional Sleek Unified Frosted-Glass Broadcast Header */}
+        {/* 2. Optional Sleek Unified Broadcast Header (Tap to edit title / GW) */}
         {layout.headerRect ? (
-          <div
+          <button
+            type="button"
             dir={graphicDir}
+            onClick={(e) => {
+              e.stopPropagation();
+              onEditHeader();
+            }}
+            title={uiCopy.trEditHeaderHint}
             style={{
               left: layout.headerRect.x,
               top: layout.headerRect.y,
@@ -732,68 +743,76 @@ export const StudioTeamStage = memo(function StudioTeamStage({
               paddingInline: Math.round(layout.headerRect.height * 0.28),
             }}
             className={cn(
-              "pointer-events-none absolute flex items-center gap-3 border-2 backdrop-blur-md",
+              "absolute flex cursor-pointer items-center gap-3 border-2 transition-colors hover:border-pitch/75",
               state.showTeamValue || state.showBank
                 ? "justify-between"
                 : "justify-center",
               isLightBg
-                ? "border-navy-deep/20 bg-navy-deep/88 text-white"
-                : "border-white/25 bg-navy-deep/52 text-white"
+                ? "border-navy-deep/20 bg-navy-deep/92 text-white"
+                : "border-white/25 bg-navy-deep/72 text-white"
             )}
           >
-            <div className="flex min-w-0 items-center gap-3">
-              <span
-                style={{
-                  height: Math.round(layout.headerRect.height * 0.54),
-                  fontSize: Math.round(layout.headerRect.height * 0.27),
-                }}
-                className="inline-flex shrink-0 items-center rounded-full bg-pitch px-3.5 font-black text-navy-deep"
-              >
-                {graphicCopy.gwBadge.replace(
-                  "{gw}",
-                  String(state.gameweekNumber)
-                )}
-              </span>
+            {state.showGwBadge ||
+            state.activeChip !== "none" ||
+            trimmedTitle.length > 0 ? (
+              <div className="flex min-w-0 items-center gap-3">
+                {state.showGwBadge ? (
+                  <span
+                    style={{
+                      height: Math.round(layout.headerRect.height * 0.56),
+                      fontSize: Math.round(layout.headerRect.height * 0.28),
+                    }}
+                    className="inline-flex shrink-0 items-center rounded-full bg-pitch px-3.5 font-black text-navy-deep"
+                  >
+                    {graphicCopy.gwBadge.replace(
+                      "{gw}",
+                      String(state.gameweekNumber)
+                    )}
+                  </span>
+                ) : null}
 
-              {state.activeChip !== "none" ? (
-                <span
-                  dir="ltr"
-                  style={{
-                    height: Math.round(layout.headerRect.height * 0.54),
-                    fontSize: Math.round(layout.headerRect.height * 0.26),
-                  }}
-                  className="inline-flex shrink-0 items-center rounded-full bg-gold px-3 font-black text-navy-deep"
-                >
-                  {state.activeChip}
-                </span>
-              ) : null}
+                {state.activeChip !== "none" ? (
+                  <span
+                    dir="ltr"
+                    style={{
+                      height: Math.round(layout.headerRect.height * 0.56),
+                      fontSize: Math.round(layout.headerRect.height * 0.27),
+                    }}
+                    className="inline-flex shrink-0 items-center rounded-full bg-gold px-3 font-black text-navy-deep"
+                  >
+                    {state.activeChip}
+                  </span>
+                ) : null}
 
-              <span
-                style={{
-                  fontSize: Math.round(
-                    layout.headerRect.height *
-                      (state.showTeamValue || state.showBank ? 0.39 : 0.42)
-                  ),
-                }}
-                className="truncate font-heading font-extrabold tracking-tight text-white"
-              >
-                {state.titleText.trim() || graphicCopy.trDefaultHeaderTitle}
-              </span>
-            </div>
+                {trimmedTitle.length > 0 ? (
+                  <span
+                    style={{
+                      fontSize: Math.round(
+                        layout.headerRect.height *
+                          (state.showTeamValue || state.showBank ? 0.41 : 0.44)
+                      ),
+                    }}
+                    className="truncate font-heading font-extrabold tracking-tight text-white"
+                  >
+                    {trimmedTitle}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
 
             {state.showTeamValue || state.showBank ? (
               <div className="flex shrink-0 items-center gap-2.5">
                 {state.showTeamValue ? (
                   <div
                     style={{
-                      height: Math.round(layout.headerRect.height * 0.68),
-                      borderRadius: Math.round(layout.headerRect.height * 0.16),
+                      height: Math.round(layout.headerRect.height * 0.72),
+                      borderRadius: Math.round(layout.headerRect.height * 0.17),
                     }}
                     className="flex min-w-24 flex-col items-center justify-center border border-white/20 bg-white/12 px-3"
                   >
                     <span
                       style={{
-                        fontSize: Math.round(layout.headerRect.height * 0.16),
+                        fontSize: Math.round(layout.headerRect.height * 0.17),
                       }}
                       className="font-bold leading-none text-white/75"
                     >
@@ -802,7 +821,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
                     <span
                       dir="ltr"
                       style={{
-                        fontSize: Math.round(layout.headerRect.height * 0.27),
+                        fontSize: Math.round(layout.headerRect.height * 0.28),
                       }}
                       className="mt-1 font-black leading-none tabular-nums text-white"
                     >
@@ -814,14 +833,14 @@ export const StudioTeamStage = memo(function StudioTeamStage({
                 {state.showBank ? (
                   <div
                     style={{
-                      height: Math.round(layout.headerRect.height * 0.68),
-                      borderRadius: Math.round(layout.headerRect.height * 0.16),
+                      height: Math.round(layout.headerRect.height * 0.72),
+                      borderRadius: Math.round(layout.headerRect.height * 0.17),
                     }}
                     className="flex min-w-24 flex-col items-center justify-center border border-white/20 bg-white/12 px-3"
                   >
                     <span
                       style={{
-                        fontSize: Math.round(layout.headerRect.height * 0.16),
+                        fontSize: Math.round(layout.headerRect.height * 0.17),
                       }}
                       className="font-bold leading-none text-white/75"
                     >
@@ -830,7 +849,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
                     <span
                       dir="ltr"
                       style={{
-                        fontSize: Math.round(layout.headerRect.height * 0.27),
+                        fontSize: Math.round(layout.headerRect.height * 0.28),
                       }}
                       className="mt-1 font-black leading-none tabular-nums text-white"
                     >
@@ -840,7 +859,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
                 ) : null}
               </div>
             ) : null}
-          </div>
+          </button>
         ) : null}
 
         {/* 3. DoctorFPL 3D Stadium Pitch + Honeycomb Goal + Fixed Angled LED Boards */}
@@ -914,7 +933,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
           </span>
         </div>
 
-        {/* 4. Optional Frosted Stadium Bench Dugout Tray */}
+        {/* 4. Optional Stadium Bench Dugout Tray (Zero backdrop-blur for 60fps GPU) */}
         {layout.pitch.benchTray ? (
           <div
             style={{
@@ -924,7 +943,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
               height: layout.pitch.benchTray.height,
               borderRadius: 20,
             }}
-            className="pointer-events-none absolute border-2 border-white/28 bg-navy-deep/52 backdrop-blur-sm"
+            className="pointer-events-none absolute border-2 border-white/28 bg-navy-deep/58"
           >
             <span
               dir={graphicDir}
@@ -1110,7 +1129,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
                 }}
                 style={{ borderRadius: rect.radius }}
                 className={cn(
-                  "relative flex size-full cursor-pointer flex-col border border-white/36 bg-white/16 shadow-xl backdrop-blur-xs transition-all",
+                  "relative flex size-full cursor-pointer flex-col border border-white/36 bg-white/18 shadow-md transition-colors",
                   isSelected || isSwapOrigin
                     ? "ring-4 ring-pitch"
                     : isSwapTarget
@@ -1129,6 +1148,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
                     mode={effectiveMode}
                     photoHeight={rect.photoHeight}
                     cardWidth={rect.width}
+                    useHiRes={scale > 0.65}
                   />
 
                   {/* Captaincy Armband (`C` | `V` | `TC`) */}
@@ -1292,10 +1312,6 @@ export const StudioTeamStage = memo(function StudioTeamStage({
           selectedPlayer,
           state.showAvailabilityFlags
         );
-        const cardLabel =
-          selectedSlot.customName && selectedSlot.customName.trim().length > 0
-            ? selectedSlot.customName.trim()
-            : resolveStudioPlayerName(selectedPlayer, state.graphicLocale);
 
         const cycleAvailability = () => {
           const nextFlag: StudioAvailabilityFlag =
@@ -1308,21 +1324,12 @@ export const StudioTeamStage = memo(function StudioTeamStage({
         };
 
         return (
-          <div className="mb-2 flex w-full max-w-full justify-center">
+          <div className="mb-2 flex w-full justify-center">
             <div
               dir="ltr"
               onClick={(e) => e.stopPropagation()}
-              className="studio-floating-card-bar flex max-w-full items-center gap-1 overflow-x-auto rounded-full px-2.5 py-1 text-white shadow-lg"
+              className="studio-floating-card-bar inline-flex items-center justify-center gap-0.5 rounded-full px-1.5 py-1 text-white shadow-lg sm:gap-1 sm:px-2.5"
             >
-              <span
-                dir={graphicDir}
-                className="max-w-24 shrink-0 truncate rounded-full bg-white/12 px-2 py-0.5 text-micro font-bold text-white"
-              >
-                {cardLabel}
-              </span>
-
-              <span className="mx-0.5 h-4 w-px shrink-0 bg-white/15" aria-hidden="true" />
-
               {/* Swap Position with another pitch/bench slot */}
               <button
                 type="button"
@@ -1359,7 +1366,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
 
               {selectedSlot.zone === "starter" ? (
                 <>
-                  <span className="mx-0.5 h-4 w-px shrink-0 bg-white/15" aria-hidden="true" />
+                  <span className="mx-0.5 h-3.5 w-px shrink-0 bg-white/15" aria-hidden="true" />
                   {CAPTAIN_BADGES.map((badge) => {
                     const isActive = selectedSlot.captainBadge === badge;
                     const badgeTitle =
@@ -1382,7 +1389,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
                         }
                         title={badgeTitle}
                         className={cn(
-                          "flex h-7 min-w-7 shrink-0 cursor-pointer items-center justify-center rounded-full px-1.5 text-micro font-black transition-colors",
+                          "flex h-7 min-w-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full px-1 text-micro font-black transition-colors sm:min-w-7 sm:px-1.5",
                           isActive
                             ? // i18n-exempt: FPL captaincy enum
                               badge === "TC"
@@ -1398,7 +1405,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
                 </>
               ) : null}
 
-              <span className="mx-0.5 h-4 w-px shrink-0 bg-white/15" aria-hidden="true" />
+              <span className="mx-0.5 h-3.5 w-px shrink-0 bg-white/15" aria-hidden="true" />
 
               {/* Availability flag cycler */}
               <button
@@ -1522,14 +1529,15 @@ export const StudioTeamStage = memo(function StudioTeamStage({
     <div className="flex min-w-0 flex-col">
       {activeQuickBar}
 
-      {/* Main GPU Stage Well */}
+      {/* Main GPU Stage Well (overflow-hidden in FIT mode so mobile page scroll stays 60fps) */}
       <div
         ref={wellRef}
         className={cn(
-          "studio-stage-well relative flex w-full items-center justify-center overflow-auto rounded-2xl border border-slate-200/80",
+          "studio-stage-well relative flex w-full items-center justify-center rounded-2xl border border-slate-200/80",
+          zoomMode === "fit" ? "overflow-hidden" : "overflow-auto",
           compact
-            ? "h-[var(--studio-team-mobile-stage-h)] p-2"
-            : "h-[var(--studio-panel-max-h)] min-h-[var(--studio-stage-min-h)] p-4"
+            ? "h-[var(--studio-team-mobile-stage-h)] p-1.5"
+            : "h-[var(--studio-panel-max-h)] min-h-[var(--studio-stage-min-h)] p-3"
         )}
       >
         <div

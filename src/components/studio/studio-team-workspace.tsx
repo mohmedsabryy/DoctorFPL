@@ -73,7 +73,7 @@ function buildInitialTeamState(
   const defaultFormation: TeamRevealFormation = "3-4-3";
   return {
     formation: defaultFormation,
-    slots: buildTemplateTeamSlots(defaultFormation, board.players),
+    slots: buildEmptyFormationSlots(defaultFormation),
     showBench: true,
     format: "portrait",
     backgroundId: "pl_blue_violet",
@@ -84,7 +84,8 @@ function buildInitialTeamState(
     showAvailabilityFlags: true,
     showClubBadge: false,
     showHeader: true,
-    titleText: "",
+    showGwBadge: true,
+    titleText: getDictionary(locale).studio.trDefaultHeaderTitle,
     gameweekNumber: board.currentGwId ?? 16,
     activeChip: "none",
     showTeamValue: true,
@@ -130,6 +131,7 @@ export const StudioTeamWorkspace = forwardRef<
   const [targetPickUid, setTargetPickUid] = useState<string | null>(null);
   const [swapSourceUid, setSwapSourceUid] = useState<string | null>(null);
   const [mobileSheet, setMobileSheet] = useState<MobileTeamSheetKind>(null);
+  const [headerFocusSignal, setHeaderFocusSignal] = useState(0);
 
   const desktopSearchRef = useRef<HTMLInputElement | null>(null);
   const customBgUrlRef = useRef<string | null>(null);
@@ -535,6 +537,17 @@ export const StudioTeamWorkspace = forwardRef<
     }
   }, []);
 
+  const handleEditHeader = useCallback(() => {
+    setSelectedUid(null);
+    setSwapSourceUid(null);
+    setHeaderFocusSignal((n) => n + 1);
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setMobileSheet("canvas");
+    } else {
+      setInspectorTab("canvas");
+    }
+  }, []);
+
   const handleUploadBackground = useCallback((file: File) => {
     const nextUrl = URL.createObjectURL(file);
     if (customBgUrlRef.current) URL.revokeObjectURL(customBgUrlRef.current);
@@ -789,6 +802,7 @@ export const StudioTeamWorkspace = forwardRef<
             onSetAvailability={handleSetAvailability}
             onToggleSlotVisual={handleToggleSlotVisual}
             onEditSlotText={handleEditSlotText}
+            onEditHeader={handleEditHeader}
             onClearSlot={handleClearSlot}
           />
         </main>
@@ -813,6 +827,7 @@ export const StudioTeamWorkspace = forwardRef<
             onResetSlotDefaults={handleResetSlotDefaults}
             onUploadBackground={handleUploadBackground}
             onClearCustomBackground={handleClearCustomBackground}
+            headerFocusSignal={headerFocusSignal}
           />
         </aside>
       </div>
@@ -862,6 +877,7 @@ export const StudioTeamWorkspace = forwardRef<
           onSetAvailability={handleSetAvailability}
           onToggleSlotVisual={handleToggleSlotVisual}
           onEditSlotText={handleEditSlotText}
+          onEditHeader={handleEditHeader}
           onClearSlot={handleClearSlot}
           compact
         />
@@ -987,6 +1003,7 @@ export const StudioTeamWorkspace = forwardRef<
                 onResetSlotDefaults={handleResetSlotDefaults}
                 onUploadBackground={handleUploadBackground}
                 onClearCustomBackground={handleClearCustomBackground}
+                headerFocusSignal={headerFocusSignal}
                 hideTabs
               />
             </div>

@@ -121,6 +121,8 @@ export type StudioTeamRevealState = {
   showClubBadge: boolean;
   /** Top unified glass Broadcast HUD strip. */
   showHeader: boolean;
+  /** Toggle visibility of the Gameweek pill (`GW 16`) inside the header strip. */
+  showGwBadge: boolean;
   titleText: string;
   gameweekNumber: number;
   activeChip: TeamRevealChip;

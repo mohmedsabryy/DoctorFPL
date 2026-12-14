@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import {
   Check,
   ImagePlus,
@@ -65,6 +65,8 @@ type StudioTeamInspectorProps = {
   onResetSlotDefaults: (uid: string) => void;
   onUploadBackground: (file: File) => void;
   onClearCustomBackground: () => void;
+  /** Incrementing signal to focus the header title input after tapping the stage header. */
+  headerFocusSignal?: number;
   hideTabs?: boolean;
 };
 
@@ -209,11 +211,23 @@ export const StudioTeamInspector = memo(function StudioTeamInspector({
   onResetSlotDefaults,
   onUploadBackground,
   onClearCustomBackground,
+  headerFocusSignal = 0,
   hideTabs = false,
 }: StudioTeamInspectorProps) {
   const copy = getDictionary(locale).studio;
   const bgFileInputRef = useRef<HTMLInputElement | null>(null);
   const slotPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const headerTitleInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (headerFocusSignal > 0 && activeTab === "canvas") {
+      const id = window.setTimeout(() => {
+        headerTitleInputRef.current?.focus();
+        headerTitleInputRef.current?.select();
+      }, 60);
+      return () => window.clearTimeout(id);
+    }
+  }, [headerFocusSignal, activeTab]);
 
   const editingSlot = editingUid
     ? state.slots.find((s) => s.uid === editingUid)
@@ -711,7 +725,18 @@ export const StudioTeamInspector = memo(function StudioTeamInspector({
                       <button
                         key={gl}
                         type="button"
-                        onClick={() => onUpdateState({ graphicLocale: gl })}
+                        onClick={() => {
+                          const prevDefault = getDictionary(state.graphicLocale).studio.trDefaultHeaderTitle;
+                          const nextDefault = getDictionary(gl).studio.trDefaultHeaderTitle;
+                          const shouldSwapDefaultTitle =
+                            state.titleText.trim() === prevDefault;
+                          onUpdateState({
+                            graphicLocale: gl,
+                            ...(shouldSwapDefaultTitle
+                              ? { titleText: nextDefault }
+                              : {}),
+                          });
+                        }}
                         className={cn(
                           "cursor-pointer rounded-md px-2.5 py-1 text-micro font-bold transition-colors",
                           active
@@ -792,56 +817,93 @@ export const StudioTeamInspector = memo(function StudioTeamInspector({
 
               {state.showHeader ? (
                 <div className="space-y-2.5 border-t border-slate-200/80 pt-2.5">
-                  {/* Gameweek Stepper */}
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-micro font-bold text-slate-600">
-                      {copy.trGameweekLabel}
-                    </span>
-                    <div
-                      dir="ltr"
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5"
-                    >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdateState({
-                            gameweekNumber: Math.max(1, state.gameweekNumber - 1),
-                          })
+                  {/* Editable Header Title (Clearable) */}
+                  <div>
+                    <label className="mb-1 block text-micro font-bold text-slate-600">
+                      {copy.trHeaderTitleLabel}
+                    </label>
+                    <div className="relative">
+                      <input
+                        ref={headerTitleInputRef}
+                        type="text"
+                        maxLength={32}
+                        value={state.titleText}
+                        onChange={(e) =>
+                          onUpdateState({ titleText: e.target.value })
                         }
-                        aria-label={copy.trGwPrev}
-                        className="flex size-6.5 cursor-pointer items-center justify-center rounded-md text-navy hover:bg-slate-100"
-                      >
-                        <Minus className="size-3.5" />
-                      </button>
-                      <span className="min-w-12 text-center text-xs font-black tabular-nums text-navy-deep">
-                        {copy.gwChipPrefix} {state.gameweekNumber}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdateState({
-                            gameweekNumber: Math.min(38, state.gameweekNumber + 1),
-                          })
-                        }
-                        aria-label={copy.trGwNext}
-                        className="flex size-6.5 cursor-pointer items-center justify-center rounded-md text-navy hover:bg-slate-100"
-                      >
-                        <Plus className="size-3.5" />
-                      </button>
+                        placeholder={copy.trHeaderTitlePlaceholder}
+                        className="h-8.5 w-full rounded-lg border border-slate-200 bg-white pe-8 ps-2.5 text-xs font-semibold text-navy-deep placeholder:text-slate-400 focus:border-navy focus:outline-none"
+                      />
+                      {state.titleText.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => onUpdateState({ titleText: "" })}
+                          aria-label={copy.trClearHeaderTitle}
+                          className="absolute end-1.5 top-1/2 flex size-5.5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-navy"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      ) : null}
                     </div>
                   </div>
 
-                  {/* Custom Header Title */}
-                  <input
-                    type="text"
-                    maxLength={32}
-                    value={state.titleText}
-                    onChange={(e) =>
-                      onUpdateState({ titleText: e.target.value })
-                    }
-                    placeholder={copy.trHeaderTitlePlaceholder}
-                    className="h-8.5 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-navy-deep placeholder:text-slate-400 focus:border-navy focus:outline-none"
-                  />
+                  {/* Gameweek Badge Toggle + 1..38 Stepper */}
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={state.showGwBadge}
+                        onChange={(e) =>
+                          onUpdateState({ showGwBadge: e.target.checked })
+                        }
+                        className="size-3.5 accent-navy"
+                      />
+                      <span className="text-micro font-bold text-slate-600">
+                        {copy.trShowGwBadge}
+                      </span>
+                    </label>
+
+                    {state.showGwBadge ? (
+                      <div
+                        dir="ltr"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateState({
+                              gameweekNumber: Math.max(
+                                1,
+                                state.gameweekNumber - 1
+                              ),
+                            })
+                          }
+                          aria-label={copy.trGwPrev}
+                          className="flex size-6.5 cursor-pointer items-center justify-center rounded-md text-navy hover:bg-slate-100"
+                        >
+                          <Minus className="size-3.5" />
+                        </button>
+                        <span className="min-w-12 text-center text-xs font-black tabular-nums text-navy-deep">
+                          {copy.gwChipPrefix} {state.gameweekNumber}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateState({
+                              gameweekNumber: Math.min(
+                                38,
+                                state.gameweekNumber + 1
+                              ),
+                            })
+                          }
+                          aria-label={copy.trGwNext}
+                          className="flex size-6.5 cursor-pointer items-center justify-center rounded-md text-navy hover:bg-slate-100"
+                        >
+                          <Plus className="size-3.5" />
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
 
                   {/* Active Chip Badge (`Off | WC | FH | BB | TC`) */}
                   <div>

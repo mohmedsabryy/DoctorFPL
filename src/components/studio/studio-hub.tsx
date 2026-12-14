@@ -100,7 +100,7 @@ export function StudioHub({
 
   const [activeTool, setActiveTool] = useState<StudioToolId>("player_card");
   const [teamVisited, setTeamVisited] = useState(false);
-  const [teamHasPlayers, setTeamHasPlayers] = useState(true);
+  const [teamHasPlayers, setTeamHasPlayers] = useState(false);
   const teamRef = useRef<StudioTeamWorkspaceHandle | null>(null);
 
   const [state, setState] = useState<StudioPlayerCardState>(() =>

@@ -4023,6 +4023,10 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.trQuickTip` | Tap any player on the pitch to swap positions, assign (C)/(V)/(TC), flag injuries, or edit text. | اضغط على أي لاعب في الملعب لتبديل مكانه، تحديد الكابتن، حالة الإصابة، أو تعديل اسمه. |
 | `studio.trMetricPriceOwn` | Price · Own % | السعر · الملكية |
 | `studio.trHeaderBarLabel` | Top Header Strip | الشريط العلوي |
+| `studio.trEditHeaderHint` | Tap to edit title & Gameweek | اضغط لتعديل العنوان ورقم الجولة |
+| `studio.trHeaderTitleLabel` | Header Title | عنوان الهيدر |
+| `studio.trClearHeaderTitle` | Clear title | مسح العنوان |
+| `studio.trShowGwBadge` | Show GW Badge | إظهار رقم الجولة |
 | `studio.trGameweekLabel` | Gameweek | الجولة |
 | `studio.trGwPrev` | Previous Gameweek | الجولة السابقة |
 | `studio.trGwNext` | Next Gameweek | الجولة التالية |
@@ -4072,4 +4076,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3855 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3859 keys, generated from `src/i18n/dictionaries/en.ts`._
