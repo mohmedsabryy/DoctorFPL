@@ -931,7 +931,7 @@ export const StudioStage = memo(function StudioStage({
                               >
                                 {gwLabel ? (
                                   <span
-                                    dir={graphicDir}
+                                    dir="ltr"
                                     style={{ fontSize: metrics.gwFontSize }}
                                     className="mb-0.5 max-w-full whitespace-nowrap font-bold opacity-80"
                                   >

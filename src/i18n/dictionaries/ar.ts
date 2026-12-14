@@ -4321,7 +4321,7 @@ export const ar: Dictionary = {
     title: "دكتور ستوديو",
     toolPlayerCard: "بطاقة لاعب ومدرب",
     gwBadge: "الجولة {gw}",
-    gwChipPrefix: "ج",
+    gwChipPrefix: "GW",
     pickerHeading: "اللاعبون والمدربون",
     posAll: "الكل",
     searchPlaceholder: "ابحث باسم اللاعب أو النادي...",

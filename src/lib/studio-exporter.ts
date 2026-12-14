@@ -1578,6 +1578,7 @@ export async function exportPlayerCardGraphic(params: {
         const innerMaxW = Math.max(18, pillW - 5);
 
         if (gwLabel) {
+          ctx.direction = "ltr";
           ctx.fillStyle = tokenWithAlpha(ink, 0.8);
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
@@ -1590,7 +1591,7 @@ export async function exportPlayerCardGraphic(params: {
             metrics.gwFontSize,
             7,
             700,
-            bodyFont
+            latinFont
           );
 
           ctx.fillStyle = ink;

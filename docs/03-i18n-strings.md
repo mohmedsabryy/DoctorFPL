@@ -3843,7 +3843,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.title` | Doctor Studio | دكتور ستوديو |
 | `studio.toolPlayerCard` | Player & Manager Card | بطاقة لاعب ومدرب |
 | `studio.gwBadge` | GW {gw} | الجولة {gw} |
-| `studio.gwChipPrefix` | GW | ج |
+| `studio.gwChipPrefix` | GW | GW |
 | `studio.pickerHeading` | Players & Managers | اللاعبون والمدربون |
 | `studio.posAll` | All | الكل |
 | `studio.searchPlaceholder` | Search player or club... | ابحث باسم اللاعب أو النادي... |
