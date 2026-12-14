@@ -1105,7 +1105,8 @@ function drawTeamPitchCard(params: {
     } else {
       drawH = Math.round(rect.photoHeight * 1.16);
       drawW = Math.round(drawH * natRatio);
-      drawY = rect.y + rect.photoHeight - drawH + Math.round(rect.photoHeight * 0.09);
+      // Anchor top cleanly with 2% headroom so hair/heads NEVER clip; crop extra 18% below at nameplate
+      drawY = rect.y + Math.round(rect.photoHeight * 0.02);
     }
 
     const drawX = Math.round(rect.x + (rect.width - drawW) / 2);

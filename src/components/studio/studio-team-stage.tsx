@@ -145,10 +145,10 @@ const TeamCardVisualMedia = memo(function TeamCardVisualMedia({
         draggable={false}
         decoding="async"
         style={{
-          height: Math.round(photoHeight * 1.15),
-          marginBottom: -Math.round(photoHeight * 0.08),
+          height: Math.round(photoHeight * 1.16),
+          marginTop: Math.round(photoHeight * 0.02),
         }}
-        className="pointer-events-none max-w-none select-none object-contain"
+        className="pointer-events-none max-w-none self-start select-none object-contain"
       />
     );
   }
@@ -173,7 +173,7 @@ const TeamCardVisualMedia = memo(function TeamCardVisualMedia({
           height: Math.round(photoHeight * 0.84),
           maxWidth: Math.round(cardWidth * 0.84),
         }}
-        className="pointer-events-none select-none object-contain"
+        className="pointer-events-none self-center select-none object-contain"
       />
     );
   }
@@ -194,9 +194,9 @@ const TeamCardVisualMedia = memo(function TeamCardVisualMedia({
       onError={() => setPhotoFailed(true)}
       style={{
         height: Math.round(photoHeight * 1.16),
-        marginBottom: -Math.round(photoHeight * 0.09),
+        marginTop: Math.round(photoHeight * 0.02),
       }}
-      className="pointer-events-none max-w-none select-none object-contain"
+      className="pointer-events-none max-w-none self-start select-none object-contain"
     />
   );
 });
@@ -1244,14 +1244,14 @@ export const StudioTeamStage = memo(function StudioTeamStage({
                       : "hover:ring-2 hover:ring-white/75"
                 )}
               >
-                {/* Portrait / 3D Kit Area (clean clipped zoom so faces pop crisply) */}
+                {/* Portrait / 3D Kit Area (top-anchored zoom so heads NEVER clip) */}
                 <div
                   style={{
                     height: rect.photoHeight,
                     borderTopLeftRadius: rect.radius,
                     borderTopRightRadius: rect.radius,
                   }}
-                  className="relative flex w-full items-end justify-center overflow-hidden"
+                  className="relative flex w-full justify-center overflow-hidden"
                 >
                   <TeamCardVisualMedia
                     slot={slot}
