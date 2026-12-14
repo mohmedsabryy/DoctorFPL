@@ -160,11 +160,21 @@ function drawDoctorStadiumPitch(params: {
   pitch: TeamPitchGeometry;
   tokens: ResolvedStudioTokens;
   latinFont: string;
+  latinHeadingFont: string;
   bodyFont: string;
   benchLabel: string;
   isAr: boolean;
 }) {
-  const { ctx, pitch, tokens, latinFont, bodyFont, benchLabel, isAr } = params;
+  const {
+    ctx,
+    pitch,
+    tokens,
+    latinFont,
+    latinHeadingFont,
+    bodyFont,
+    benchLabel,
+    isAr,
+  } = params;
   const centerX = (pitch.bottomLeftX + pitch.bottomRightX) / 2;
   const pitchH = pitch.bottomY - pitch.topY;
   const pitchW = pitch.bottomRightX - pitch.bottomLeftX;
@@ -405,24 +415,24 @@ function drawDoctorStadiumPitch(params: {
     ctx.closePath();
     ctx.fill();
 
-    // Centered Brand Content (Left = Lion + DOCTOR FPL, Right = Lion + doctorfpl.com)
+    // Centered Bigger & Bolder Brand Content (Left = Lion + DOCTOR FPL, Right = Lion + doctorfpl.com)
     const midY = rect.y + rect.height * 0.54;
-    const markH = Math.round(rect.height * 0.56);
+    const markH = Math.round(rect.height * (side === "left" ? 0.68 : 0.66));
     const estMarkW = markH * (224 / 248);
-    const gap = Math.round(rect.height * 0.22);
+    const gap = Math.round(rect.height * 0.24);
 
     ctx.direction = "ltr";
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
 
     if (side === "left") {
-      const fSize = Math.round(rect.height * 0.45);
-      ctx.font = fontSpec(900, fSize, latinFont);
+      const fSize = Math.round(rect.height * 0.62);
+      ctx.font = fontSpec(900, fSize, latinHeadingFont);
       // i18n-exempt: brand wordmark
       const wordDoctor = "DOCTOR";
       // i18n-exempt: brand acronym
       const wordFpl = "FPL";
-      const sp = Math.round(fSize * 0.25);
+      const sp = Math.round(fSize * 0.22);
       const wDoctor = ctx.measureText(wordDoctor).width;
       const wFpl = ctx.measureText(wordFpl).width;
       const totalW = estMarkW + gap + wDoctor + sp + wFpl;
@@ -441,8 +451,8 @@ function drawDoctorStadiumPitch(params: {
       ctx.fillStyle = tokens.pitch;
       ctx.fillText(wordFpl, startX + drawnW + gap + wDoctor + sp, midY + 1);
     } else {
-      const fSize = Math.round(rect.height * 0.43);
-      ctx.font = fontSpec(800, fSize, latinFont);
+      const fSize = Math.round(rect.height * 0.52);
+      ctx.font = fontSpec(900, fSize, latinFont);
       // i18n-exempt: official DoctorFPL domain
       const domain = "doctorfpl.com";
       const domainW = ctx.measureText(domain).width;
@@ -488,57 +498,193 @@ function drawDoctorStadiumPitch(params: {
   drawFixedLedBoard(pitch.adLeft, "left");
   drawFixedLedBoard(pitch.adRight, "right");
 
-  // 5. Center 3D Stadium Goal with Honeycomb Mesh Net
+  // 5. Broadcast 3D Box Stadium Goal (Depth Walls + Stanchions + Fine Mesh + Tubular Crossbar)
   const g = pitch.goal;
-  const insetX = Math.round(g.width * 0.085);
-  const backTopY = g.y + Math.round(g.height * 0.14);
+  const frontLeftX = g.x + 3;
+  const frontRightX = g.x + g.width - 3;
+  const frontTopY = g.y + 4;
+  const frontBotY = g.y + g.height;
+  const backInsetX = Math.round(g.width * 0.095);
+  const backTopY = g.y + Math.round(g.height * 0.28);
+  const backBotY = g.y + Math.round(g.height * 0.86);
+  const backLeftX = frontLeftX + backInsetX;
+  const backRightX = frontRightX - backInsetX;
 
+  // Goal-line ground shadow
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(g.x + insetX, backTopY);
-  ctx.lineTo(g.x + g.width - insetX, backTopY);
-  ctx.lineTo(g.x + g.width - 2, g.y + g.height);
-  ctx.lineTo(g.x + 2, g.y + g.height);
-  ctx.closePath();
-
-  ctx.fillStyle = tokenWithAlpha(tokens.navyDeep, 0.84);
+  ctx.ellipse(
+    (frontLeftX + frontRightX) / 2,
+    frontBotY + 2,
+    g.width * 0.48,
+    5,
+    0,
+    0,
+    Math.PI * 2
+  );
+  ctx.fillStyle = tokenWithAlpha(tokens.navyDeep, 0.26);
   ctx.fill();
+  ctx.restore();
+
+  // Deep interior box gradient
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(frontLeftX, frontTopY, frontRightX - frontLeftX, frontBotY - frontTopY);
+  const gGrad = ctx.createLinearGradient(0, frontTopY, 0, frontBotY);
+  gGrad.addColorStop(0, tokenWithAlpha(tokens.navyDeep, 0.88));
+  gGrad.addColorStop(0.72, tokenWithAlpha(tokens.navy, 0.72));
+  gGrad.addColorStop(1, tokenWithAlpha(tokens.turfB, 0.62));
+  ctx.fillStyle = gGrad;
+  ctx.fill();
+
+  // Interior turf floor trapezoid
+  ctx.beginPath();
+  ctx.moveTo(backLeftX, backBotY);
+  ctx.lineTo(backRightX, backBotY);
+  ctx.lineTo(frontRightX, frontBotY);
+  ctx.lineTo(frontLeftX, frontBotY);
+  ctx.closePath();
+  ctx.fillStyle = tokenWithAlpha(tokens.turfB, 0.55);
+  ctx.fill();
+
+  // Angled side depth wall shading
+  const fillQuad = (
+    p1: [number, number],
+    p2: [number, number],
+    p3: [number, number],
+    p4: [number, number],
+    fill: string
+  ) => {
+    ctx.beginPath();
+    ctx.moveTo(p1[0], p1[1]);
+    ctx.lineTo(p2[0], p2[1]);
+    ctx.lineTo(p3[0], p3[1]);
+    ctx.lineTo(p4[0], p4[1]);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+
+  fillQuad(
+    [frontLeftX, frontTopY],
+    [backLeftX, backTopY],
+    [backLeftX, backBotY],
+    [frontLeftX, frontBotY],
+    tokenWithAlpha(tokens.navyDeep, 0.34)
+  );
+  fillQuad(
+    [frontRightX, frontTopY],
+    [backRightX, backTopY],
+    [backRightX, backBotY],
+    [frontRightX, frontBotY],
+    tokenWithAlpha(tokens.navyDeep, 0.34)
+  );
+
+  // Fine diamond mesh across back & side walls
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(frontLeftX, frontTopY);
+  ctx.lineTo(backLeftX, backTopY);
+  ctx.lineTo(backRightX, backTopY);
+  ctx.lineTo(frontRightX, frontTopY);
+  ctx.lineTo(frontRightX, frontBotY);
+  ctx.lineTo(backRightX, backBotY);
+  ctx.lineTo(backLeftX, backBotY);
+  ctx.lineTo(frontLeftX, frontBotY);
+  ctx.closePath();
   ctx.clip();
 
-  ctx.strokeStyle = tokenWithAlpha(tokens.white, 0.36);
-  ctx.lineWidth = 1.15;
-  const meshStep = 10;
+  ctx.strokeStyle = tokenWithAlpha(tokens.white, 0.34);
+  ctx.lineWidth = 0.95;
+  const meshStep = 9;
   for (let d = -g.height * 2; d <= g.width + g.height * 2; d += meshStep) {
     ctx.beginPath();
-    ctx.moveTo(g.x + d, g.y);
-    ctx.lineTo(g.x + d + g.height, g.y + g.height);
+    ctx.moveTo(frontLeftX + d, frontTopY);
+    ctx.lineTo(frontLeftX + d + g.height, frontBotY);
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(g.x + d, g.y + g.height);
-    ctx.lineTo(g.x + d + g.height, g.y);
+    ctx.moveTo(frontLeftX + d, frontBotY);
+    ctx.lineTo(frontLeftX + d + g.height, frontTopY);
     ctx.stroke();
   }
   ctx.restore();
 
-  // Goal posts & crossbar with crisp 3D depth stroke
+  // Floodlit top roof net
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(frontLeftX, frontTopY);
+  ctx.lineTo(frontRightX, frontTopY);
+  ctx.lineTo(backRightX, backTopY);
+  ctx.lineTo(backLeftX, backTopY);
+  ctx.closePath();
+  ctx.fillStyle = tokenWithAlpha(tokens.white, 0.1);
+  ctx.fill();
+  ctx.clip();
+
+  ctx.strokeStyle = tokenWithAlpha(tokens.white, 0.44);
+  ctx.lineWidth = 0.9;
+  for (let rx = frontLeftX; rx <= frontRightX; rx += 10) {
+    ctx.beginPath();
+    ctx.moveTo(rx, frontTopY);
+    ctx.lineTo(rx, backTopY);
+    ctx.stroke();
+  }
+  for (let ry = frontTopY; ry <= backTopY; ry += 7) {
+    ctx.beginPath();
+    ctx.moveTo(frontLeftX, ry);
+    ctx.lineTo(frontRightX, ry);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Rear internal steel stanchion frame
+  ctx.strokeStyle = tokenWithAlpha(tokens.white, 0.55);
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(backLeftX, backBotY);
+  ctx.lineTo(backLeftX, backTopY);
+  ctx.lineTo(backRightX, backTopY);
+  ctx.lineTo(backRightX, backBotY);
+  ctx.moveTo(frontLeftX, frontTopY);
+  ctx.lineTo(backLeftX, backTopY);
+  ctx.moveTo(frontRightX, frontTopY);
+  ctx.lineTo(backRightX, backTopY);
+  ctx.moveTo(frontLeftX, frontBotY);
+  ctx.lineTo(backLeftX, backBotY);
+  ctx.moveTo(frontRightX, frontBotY);
+  ctx.lineTo(backRightX, backBotY);
+  ctx.stroke();
+
+  ctx.strokeStyle = tokenWithAlpha(tokens.white, 0.4);
+  ctx.beginPath();
+  ctx.moveTo(backLeftX, backBotY);
+  ctx.lineTo(backRightX, backBotY);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3D Tubular Front Goalposts & Crossbar
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.beginPath();
-  ctx.moveTo(g.x + 2, g.y + g.height);
-  ctx.lineTo(g.x + 2, g.y + Math.round(g.height * 0.28));
-  ctx.lineTo(g.x + insetX, backTopY);
-  ctx.lineTo(g.x + g.width - insetX, backTopY);
-  ctx.lineTo(g.x + g.width - 2, g.y + Math.round(g.height * 0.28));
-  ctx.lineTo(g.x + g.width - 2, g.y + g.height);
+  ctx.moveTo(frontLeftX, frontBotY);
+  ctx.lineTo(frontLeftX, frontTopY);
+  ctx.lineTo(frontRightX, frontTopY);
+  ctx.lineTo(frontRightX, frontBotY);
 
-  ctx.strokeStyle = tokenWithAlpha(tokens.navyDeep, 0.34);
-  ctx.lineWidth = 6.5;
+  ctx.strokeStyle = tokenWithAlpha(tokens.navyDeep, 0.45);
+  ctx.lineWidth = 8.5;
+  ctx.stroke();
+
+  ctx.strokeStyle = tokens.slate200;
+  ctx.lineWidth = 5.8;
   ctx.stroke();
 
   ctx.strokeStyle = tokens.white;
-  ctx.lineWidth = 3.8;
+  ctx.lineWidth = 3.6;
   ctx.stroke();
   ctx.restore();
 
@@ -929,15 +1075,15 @@ function drawTeamPitchCard(params: {
   ctx.stroke();
   ctx.restore();
 
-  // Player Cutout or 3D Kit framed cleanly inside the photo area
+  // Player Cutout or 3D Kit framed cleanly inside the clipped upper portrait window
   if (visual?.img) {
     ctx.save();
     drawRoundedRect(
       ctx,
       rect.x,
-      rect.y - Math.round(rect.photoHeight * 0.08),
+      rect.y,
       rect.width,
-      rect.photoHeight + Math.round(rect.photoHeight * 0.08),
+      rect.photoHeight,
       [r, r, 0, 0]
     );
     ctx.clip();
@@ -957,9 +1103,9 @@ function drawTeamPitchCard(params: {
       }
       drawY = rect.y + Math.round((rect.photoHeight - drawH) / 2);
     } else {
-      drawH = Math.round(rect.photoHeight * 1.04);
+      drawH = Math.round(rect.photoHeight * 1.16);
       drawW = Math.round(drawH * natRatio);
-      drawY = rect.y + rect.photoHeight - drawH + Math.round(rect.photoHeight * 0.03);
+      drawY = rect.y + rect.photoHeight - drawH + Math.round(rect.photoHeight * 0.09);
     }
 
     const drawX = Math.round(rect.x + (rect.width - drawW) / 2);
@@ -1282,12 +1428,15 @@ export async function exportTeamRevealGraphic(params: {
     });
   }
 
-  // 3. DoctorFPL 3D Stadium Pitch + Honeycomb Goal + Fixed DoctorFPL LED Boards
+  // 3. DoctorFPL 3D Stadium Pitch + Broadcast 3D Box Goal + Fixed Enlarged LED Boards
+  const latinHeadingFont =
+    "'Barlow Condensed', 'Plus Jakarta Sans', system-ui, sans-serif";
   drawDoctorStadiumPitch({
     ctx,
     pitch: layout.pitch,
     tokens,
     latinFont,
+    latinHeadingFont,
     bodyFont,
     benchLabel: dictionary.studio.trBenchLabel,
     isAr,

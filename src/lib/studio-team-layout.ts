@@ -131,10 +131,10 @@ export function computeTeamRevealLayout(params: {
     : null;
 
   // Goal & angled DoctorFPL LED boards sit flush on top of the goal-line
-  const goalH = format === "story" ? 64 : format === "portrait" ? 54 : 46;
-  const goalW = format === "story" ? 216 : format === "portrait" ? 202 : 180;
-  const adH = Math.round(goalH * 0.78);
-  const adGap = 10;
+  const goalH = format === "story" ? 72 : format === "portrait" ? 62 : 52;
+  const goalW = format === "story" ? 228 : format === "portrait" ? 216 : 194;
+  const adH = Math.round(goalH * 0.84);
+  const adGap = 9;
 
   const pitchTopY = topPad + headerH + headerGap + goalH;
   const pitchBottomY = H - bottomPad;

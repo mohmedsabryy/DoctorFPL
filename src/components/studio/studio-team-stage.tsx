@@ -145,8 +145,8 @@ const TeamCardVisualMedia = memo(function TeamCardVisualMedia({
         draggable={false}
         decoding="async"
         style={{
-          height: Math.round(photoHeight * 1.04),
-          marginBottom: -Math.round(photoHeight * 0.03),
+          height: Math.round(photoHeight * 1.15),
+          marginBottom: -Math.round(photoHeight * 0.08),
         }}
         className="pointer-events-none max-w-none select-none object-contain"
       />
@@ -193,8 +193,8 @@ const TeamCardVisualMedia = memo(function TeamCardVisualMedia({
       decoding="async"
       onError={() => setPhotoFailed(true)}
       style={{
-        height: Math.round(photoHeight * 1.04),
-        marginBottom: -Math.round(photoHeight * 0.03),
+        height: Math.round(photoHeight * 1.16),
+        marginBottom: -Math.round(photoHeight * 0.09),
       }}
       className="pointer-events-none max-w-none select-none object-contain"
     />
@@ -223,6 +223,8 @@ const DoctorStadiumPitchSvg = memo(function DoctorStadiumPitchSvg({
   const floodId = `tr_flood_${uid}`;
   const bottomShadeId = `tr_bshade_${uid}`;
   const netId = `tr_net_${uid}`;
+  const netRoofId = `tr_netroof_${uid}`;
+  const goalBgId = `tr_gbg_${uid}`;
   const boardGradId = `tr_bgrad_${uid}`;
   const railGradId = `tr_rgrad_${uid}`;
 
@@ -261,14 +263,32 @@ const DoctorStadiumPitchSvg = memo(function DoctorStadiumPitchSvg({
   const stripeCount = 9;
   const stripeH = pitchH / stripeCount;
 
-  // Center 3D goal geometry
+  // Broadcast 3D Box Stadium Goal Geometry (Front crossbar + angled roof + side/back net walls + rear stanchions)
   const g = pitch.goal;
-  const insetX = Math.round(g.width * 0.085);
-  const backTopY = g.y + Math.round(g.height * 0.14);
+  const frontLeftX = g.x + 3;
+  const frontRightX = g.x + g.width - 3;
+  const frontTopY = g.y + 4;
+  const frontBotY = g.y + g.height;
+  const backInsetX = Math.round(g.width * 0.095);
+  const backTopY = g.y + Math.round(g.height * 0.28);
+  const backBotY = g.y + Math.round(g.height * 0.86);
+  const backLeftX = frontLeftX + backInsetX;
+  const backRightX = frontRightX - backInsetX;
+
   // i18n-exempt: geometric SVG path
-  const goalNetPoints = `${g.x + insetX},${backTopY} ${g.x + g.width - insetX},${backTopY} ${g.x + g.width - 2},${g.y + g.height} ${g.x + 2},${g.y + g.height}`;
+  const goalOuterBoxPts = `${frontLeftX},${frontTopY} ${frontRightX},${frontTopY} ${frontRightX},${frontBotY} ${frontLeftX},${frontBotY}`;
   // i18n-exempt: geometric SVG path
-  const goalFramePath = `M ${g.x + 2} ${g.y + g.height} L ${g.x + 2} ${g.y + Math.round(g.height * 0.28)} L ${g.x + insetX} ${backTopY} L ${g.x + g.width - insetX} ${backTopY} L ${g.x + g.width - 2} ${g.y + Math.round(g.height * 0.28)} L ${g.x + g.width - 2} ${g.y + g.height}`;
+  const goalRoofPts = `${frontLeftX},${frontTopY} ${frontRightX},${frontTopY} ${backRightX},${backTopY} ${backLeftX},${backTopY}`;
+  // i18n-exempt: geometric SVG path
+  const goalLeftWallPts = `${frontLeftX},${frontTopY} ${backLeftX},${backTopY} ${backLeftX},${backBotY} ${frontLeftX},${frontBotY}`;
+  // i18n-exempt: geometric SVG path
+  const goalRightWallPts = `${frontRightX},${frontTopY} ${backRightX},${backTopY} ${backRightX},${backBotY} ${frontRightX},${frontBotY}`;
+  // i18n-exempt: geometric SVG path
+  const goalBackWallPts = `${backLeftX},${backTopY} ${backRightX},${backTopY} ${backRightX},${backBotY} ${backLeftX},${backBotY}`;
+  // i18n-exempt: geometric SVG path
+  const goalFloorPts = `${backLeftX},${backBotY} ${backRightX},${backBotY} ${frontRightX},${frontBotY} ${frontLeftX},${frontBotY}`;
+  // i18n-exempt: geometric SVG path
+  const goalFrontFramePath = `M ${frontLeftX} ${frontBotY} L ${frontLeftX} ${frontTopY} L ${frontRightX} ${frontTopY} L ${frontRightX} ${frontBotY}`;
 
   // Fixed Angled LED ad boards geometry
   const bevel = 12;
@@ -318,19 +338,41 @@ const DoctorStadiumPitchSvg = memo(function DoctorStadiumPitchSvg({
           <stop offset="100%" stopColor="var(--color-navy-deep)" stopOpacity="0.22" />
         </linearGradient>
 
+        <linearGradient id={goalBgId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--color-navy-deep)" stopOpacity="0.88" />
+          <stop offset="72%" stopColor="var(--color-navy)" stopOpacity="0.72" />
+          <stop offset="100%" stopColor="var(--color-turf-stripe-b)" stopOpacity="0.62" />
+        </linearGradient>
+
         <pattern
           id={netId}
-          width="12"
-          height="12"
+          width="9"
+          height="9"
           patternUnits="userSpaceOnUse"
         >
           <path
             // i18n-exempt: geometric SVG path
-            d="M 0 6 L 6 0 L 12 6 L 6 12 Z"
+            d="M 0 4.5 L 4.5 0 L 9 4.5 L 4.5 9 Z"
             fill="none"
             stroke="var(--color-white)"
-            strokeOpacity="0.36"
-            strokeWidth="1"
+            strokeOpacity="0.34"
+            strokeWidth="0.9"
+          />
+        </pattern>
+
+        <pattern
+          id={netRoofId}
+          width="10"
+          height="7"
+          patternUnits="userSpaceOnUse"
+        >
+          <path
+            // i18n-exempt: geometric SVG path
+            d="M 0 0 L 10 0 M 0 0 L 0 7"
+            fill="none"
+            stroke="var(--color-white)"
+            strokeOpacity="0.46"
+            strokeWidth="0.9"
           />
         </pattern>
 
@@ -508,27 +550,87 @@ const DoctorStadiumPitchSvg = memo(function DoctorStadiumPitchSvg({
         strokeWidth="1.6"
       />
 
-      {/* Center 3D Stadium Goal with Honeycomb Mesh */}
-      <polygon
-        points={goalNetPoints}
+      {/* Broadcast 3D Box Stadium Goal (Depth Walls + Stanchions + Fine Mesh + Tubular Crossbar) */}
+      {/* Goal-line ground shadow */}
+      <ellipse
+        cx={(frontLeftX + frontRightX) / 2}
+        cy={frontBotY + 2}
+        rx={g.width * 0.48}
+        ry={5}
         fill="var(--color-navy-deep)"
-        fillOpacity="0.84"
+        fillOpacity="0.26"
       />
-      <polygon points={goalNetPoints} fill={`url(#${netId})`} />
+      {/* Deep box interior */}
+      <polygon points={goalOuterBoxPts} fill={`url(#${goalBgId})`} />
+      {/* Interior grass apron floor inside goal */}
+      <polygon
+        points={goalFloorPts}
+        fill="var(--color-turf-stripe-b)"
+        fillOpacity="0.55"
+      />
+      {/* Side depth walls shading */}
+      <polygon
+        points={goalLeftWallPts}
+        fill="var(--color-navy-deep)"
+        fillOpacity="0.34"
+      />
+      <polygon
+        points={goalRightWallPts}
+        fill="var(--color-navy-deep)"
+        fillOpacity="0.34"
+      />
+      {/* Tensioned diamond mesh on back + side walls */}
+      <polygon points={goalBackWallPts} fill={`url(#${netId})`} />
+      <polygon points={goalLeftWallPts} fill={`url(#${netId})`} />
+      <polygon points={goalRightWallPts} fill={`url(#${netId})`} />
+      {/* Top roof net catching stadium floodlight */}
+      <polygon
+        points={goalRoofPts}
+        fill="var(--color-white)"
+        fillOpacity="0.1"
+      />
+      <polygon points={goalRoofPts} fill={`url(#${netRoofId})`} />
+
+      {/* Rear internal steel stanchion support frame */}
+      <g
+        fill="none"
+        stroke="var(--color-white)"
+        strokeOpacity="0.55"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <polyline points={`${backLeftX},${backBotY} ${backLeftX},${backTopY} ${backRightX},${backTopY} ${backRightX},${backBotY}`} />
+        <line x1={frontLeftX} y1={frontTopY} x2={backLeftX} y2={backTopY} />
+        <line x1={frontRightX} y1={frontTopY} x2={backRightX} y2={backTopY} />
+        <line x1={frontLeftX} y1={frontBotY} x2={backLeftX} y2={backBotY} />
+        <line x1={frontRightX} y1={frontBotY} x2={backRightX} y2={backBotY} />
+        <line x1={backLeftX} y1={backBotY} x2={backRightX} y2={backBotY} strokeOpacity="0.4" />
+      </g>
+
+      {/* 3D Tubular Front Goalposts & Crossbar */}
       <path
-        d={goalFramePath}
+        d={goalFrontFramePath}
         fill="none"
         stroke="var(--color-navy-deep)"
-        strokeOpacity="0.34"
-        strokeWidth="6.5"
+        strokeOpacity="0.45"
+        strokeWidth="8.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
-        d={goalFramePath}
+        d={goalFrontFramePath}
+        fill="none"
+        stroke="var(--color-slate-200)"
+        strokeWidth="5.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d={goalFrontFramePath}
         fill="none"
         stroke="var(--color-white)"
-        strokeWidth="3.8"
+        strokeWidth="3.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -645,7 +747,12 @@ export const StudioTeamStage = memo(function StudioTeamStage({
 
   const pad = compact ? 10 : 24;
   const availW = Math.max(220, wellSize.width - pad);
-  const availH = Math.max(260, wellSize.height - pad);
+  // On mobile FIT mode, fit cleanly to available width (capping ultra-tall 9:16 story)
+  // so the dotted stage well wraps tightly around the canvas with ZERO dead top/bottom void.
+  const mobileMaxH = Math.round(availW * 1.48);
+  const availH = compact
+    ? Math.max(260, mobileMaxH)
+    : Math.max(260, wellSize.height - pad);
   const fitScale = Math.min(
     availW / layout.canvasWidth,
     availH / layout.canvasHeight,
@@ -869,7 +976,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
           pitch={layout.pitch}
         />
 
-        {/* Fixed LED Board Labels (Locked to DoctorFPL Brand) */}
+        {/* Fixed LED Board Labels (Bigger & Bolder DoctorFPL Brand) */}
         <div
           dir="ltr"
           style={{
@@ -878,13 +985,13 @@ export const StudioTeamStage = memo(function StudioTeamStage({
             width: layout.pitch.adLeft.width,
             height: layout.pitch.adLeft.height - 3,
           }}
-          className="pointer-events-none absolute flex items-center justify-center gap-2"
+          className="pointer-events-none absolute flex items-center justify-center gap-2.5"
         >
           <svg
             aria-hidden="true"
             viewBox="16 4 224 248"
             style={{
-              height: Math.round(layout.pitch.adLeft.height * 0.56),
+              height: Math.round(layout.pitch.adLeft.height * 0.68),
               width: "auto",
             }}
             className="shrink-0"
@@ -893,8 +1000,8 @@ export const StudioTeamStage = memo(function StudioTeamStage({
             <path d={LION_HEX_BODY_D} fill="var(--color-white)" />
           </svg>
           <span
-            style={{ fontSize: Math.round(layout.pitch.adLeft.height * 0.45) }}
-            className="font-heading font-black tracking-wide text-white"
+            style={{ fontSize: Math.round(layout.pitch.adLeft.height * 0.62) }}
+            className="font-heading font-black leading-none tracking-wide text-white"
           >
             {"DOCTOR " /* i18n-exempt: brand wordmark */}
             <span className="text-pitch">
@@ -911,13 +1018,13 @@ export const StudioTeamStage = memo(function StudioTeamStage({
             width: layout.pitch.adRight.width,
             height: layout.pitch.adRight.height - 3,
           }}
-          className="pointer-events-none absolute flex items-center justify-center gap-2"
+          className="pointer-events-none absolute flex items-center justify-center gap-2.5"
         >
           <svg
             aria-hidden="true"
             viewBox="16 4 224 248"
             style={{
-              height: Math.round(layout.pitch.adRight.height * 0.56),
+              height: Math.round(layout.pitch.adRight.height * 0.66),
               width: "auto",
             }}
             className="shrink-0"
@@ -926,8 +1033,8 @@ export const StudioTeamStage = memo(function StudioTeamStage({
             <path d={LION_HEX_BODY_D} fill="var(--color-white)" />
           </svg>
           <span
-            style={{ fontSize: Math.round(layout.pitch.adRight.height * 0.43) }}
-            className="font-extrabold tracking-tight text-white"
+            style={{ fontSize: Math.round(layout.pitch.adRight.height * 0.52) }}
+            className="font-black leading-none tracking-tight text-white"
           >
             {"doctorfpl.com" /* i18n-exempt: official brand domain */}
           </span>
@@ -1137,10 +1244,14 @@ export const StudioTeamStage = memo(function StudioTeamStage({
                       : "hover:ring-2 hover:ring-white/75"
                 )}
               >
-                {/* Portrait / 3D Kit Area */}
+                {/* Portrait / 3D Kit Area (clean clipped zoom so faces pop crisply) */}
                 <div
-                  style={{ height: rect.photoHeight }}
-                  className="relative flex w-full items-end justify-center overflow-visible"
+                  style={{
+                    height: rect.photoHeight,
+                    borderTopLeftRadius: rect.radius,
+                    borderTopRightRadius: rect.radius,
+                  }}
+                  className="relative flex w-full items-end justify-center overflow-hidden"
                 >
                   <TeamCardVisualMedia
                     slot={slot}
@@ -1529,14 +1640,16 @@ export const StudioTeamStage = memo(function StudioTeamStage({
     <div className="flex min-w-0 flex-col">
       {activeQuickBar}
 
-      {/* Main GPU Stage Well (overflow-hidden in FIT mode so mobile page scroll stays 60fps) */}
+      {/* Main GPU Stage Well (hugs canvas tightly on mobile FIT with ZERO top/bottom dead void) */}
       <div
         ref={wellRef}
         className={cn(
           "studio-stage-well relative flex w-full items-center justify-center rounded-2xl border border-slate-200/80",
           zoomMode === "fit" ? "overflow-hidden" : "overflow-auto",
           compact
-            ? "h-[var(--studio-team-mobile-stage-h)] p-1.5"
+            ? zoomMode === "fit"
+              ? "p-1.5"
+              : "h-[var(--studio-team-mobile-stage-h)] p-1.5"
             : "h-[var(--studio-panel-max-h)] min-h-[var(--studio-stage-min-h)] p-3"
         )}
       >
