@@ -3842,6 +3842,8 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.metaDescription` | Design clean Fantasy Premier League player and manager cards with official photos, 3D club kits, live fixtures, and crisp PNG export. | صمّم بطاقات وجرافيكس لاعبي ومدربي فانتازي الدوري الإنجليزي بالصور الرسمية أو تيشيرتات الأندية 3D وبيانات حية مع حفظ مباشر بجودة عالية. |
 | `studio.title` | Doctor Studio | دكتور ستوديو |
 | `studio.toolPlayerCard` | Player & Manager Card | بطاقة لاعب ومدرب |
+| `studio.toolPlayerCardShort` | Player Card | كروت اللاعبين |
+| `studio.toolTeamReveal` | Team Reveal | تشكيلة الجولة |
 | `studio.gwBadge` | GW {gw} | الجولة {gw} |
 | `studio.gwChipPrefix` | GW | GW |
 | `studio.pickerHeading` | Players & Managers | اللاعبون والمدربون |
@@ -4006,6 +4008,33 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.downloadReady` | Graphic saved in high resolution. | تم حفظ الصورة بأعلى جودة. |
 | `studio.copiedImage` | Graphic copied to clipboard. | تم نسخ الصورة إلى الحافظة. |
 | `studio.exportFailed` | Could not generate the PNG. Please try again. | تعذّر إنشاء الصورة، حاول مرة أخرى. |
+| `studio.trTabSquad` | Squad | الفريق |
+| `studio.trBenchLabel` | BENCH | الدكة |
+| `studio.trDefaultHeaderTitle` | My FPL Team | تشكيلتي للجولة |
+| `studio.trTeamValueShort` | Value | القيمة |
+| `studio.trBankShort` | Bank | البنك |
+| `studio.trLoadTemplate` | Template XI | تشكيلة جاهزة |
+| `studio.trTemplateShort` | Template | جاهزة |
+| `studio.trClearPitch` | Clear Pitch | تفريغ |
+| `studio.trSquadModeLabel` | Squad Layout | حجم التشكيلة |
+| `studio.trMode15WithBench` | 15 · With Bench | 15 لاعب (بالدكة) |
+| `studio.trMode11Only` | 11 · XI Only | 11 أساسي فقط |
+| `studio.trFormationLabel` | Formation | التشكيل |
+| `studio.trQuickTip` | Tap any player on the pitch to swap positions, assign (C)/(V)/(TC), flag injuries, or edit text. | اضغط على أي لاعب في الملعب لتبديل مكانه، تحديد الكابتن، حالة الإصابة، أو تعديل اسمه. |
+| `studio.trMetricPriceOwn` | Price · Own % | السعر · الملكية |
+| `studio.trHeaderBarLabel` | Top Header Strip | الشريط العلوي |
+| `studio.trGameweekLabel` | Gameweek | الجولة |
+| `studio.trGwPrev` | Previous Gameweek | الجولة السابقة |
+| `studio.trGwNext` | Next Gameweek | الجولة التالية |
+| `studio.trHeaderTitlePlaceholder` | e.g. Wildcard Draft or My Team | مثال: تشكيلة الوايلد كارد |
+| `studio.trActiveChipLabel` | Active Chip | الشيب النشط |
+| `studio.trShowTeamValue` | Show Value | إظهار القيمة |
+| `studio.trShowBank` | Show Bank | إظهار البنك |
+| `studio.trBankOverrideLabel` | Bank (£m) | رصيد البنك |
+| `studio.trSwapPosition` | Swap position on pitch | تبديل المكان بالملعب |
+| `studio.trSwapModeBanner` | Tap another slot on the pitch to swap | اختر مكانًا آخر في الملعب للتبديل معه |
+| `studio.trPickSlotPrompt` | Pick a {pos} for this slot | اختر لاعب ({pos}) لهذا المركز |
+| `studio.trAddPlayerBeforeExport` | Add at least one player to the pitch first. | أضف لاعبًا واحدًا على الأقل في الملعب أولًا. |
 
 ## 4. FPL glossary
 
@@ -4043,4 +4072,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3826 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3855 keys, generated from `src/i18n/dictionaries/en.ts`._

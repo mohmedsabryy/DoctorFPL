@@ -17,6 +17,13 @@ import {
   formatCompactFixturePill,
 } from "../src/lib/studio-layout";
 import { PL_2026_MANAGERS_BY_CLUB } from "../src/lib/studio-managers";
+import { computeTeamRevealLayout } from "../src/lib/studio-team-layout";
+import {
+  buildEmptyFormationSlots,
+  remapSlotsToFormation,
+  TEAM_REVEAL_FORMATIONS,
+  TEAM_REVEAL_FORMATS,
+} from "../src/lib/studio-team-types";
 import { tokenWithAlpha } from "../src/lib/studio-tokens";
 import {
   resolveEffectiveAvailability,
@@ -246,9 +253,123 @@ function checkTokenAlphaHelper() {
   );
 }
 
+function checkTeamRevealGeometry() {
+  let checked = 0;
+
+  for (const format of TEAM_REVEAL_FORMATS) {
+    for (const formation of TEAM_REVEAL_FORMATIONS) {
+      for (const showBench of [true, false]) {
+        for (const hasHeader of [true, false]) {
+          for (const hasSubline of [true, false]) {
+            const layout = computeTeamRevealLayout({
+              format,
+              formation,
+              showBench,
+              hasHeader,
+              hasSubline,
+            });
+
+            assert.equal(
+              layout.starterCards.length,
+              11,
+              `${format}/${formation}: expected 11 starter cards`
+            );
+            assert.equal(
+              layout.benchCards.length,
+              showBench ? 4 : 0,
+              `${format}/${formation}: unexpected bench card count`
+            );
+
+            // Goal & fixed LED ad boards must sit strictly below optional header & in bounds
+            const headerBottom = layout.headerRect
+              ? layout.headerRect.y + layout.headerRect.height
+              : 0;
+            assert.ok(
+              layout.pitch.goal.y >= headerBottom,
+              `${format}/${formation}: goal overlaps header`
+            );
+            assert.ok(
+              layout.pitch.adLeft.x >= 0 &&
+                layout.pitch.adLeft.x + layout.pitch.adLeft.width <= layout.pitch.goal.x,
+              `${format}/${formation}: left LED board collides with goal`
+            );
+            assert.ok(
+              layout.pitch.adRight.x >= layout.pitch.goal.x + layout.pitch.goal.width &&
+                layout.pitch.adRight.x + layout.pitch.adRight.width <= layout.canvasWidth,
+              `${format}/${formation}: right LED board overflows or collides`
+            );
+
+            // Verify every card is inside canvas bounds, below goal-line, and collision-free
+            const allCards = [...layout.starterCards, ...layout.benchCards];
+            for (let i = 0; i < allCards.length; i++) {
+              const a = allCards[i];
+              assert.ok(a.x >= 0, `${format}/${formation} card ${a.uid} x < 0`);
+              assert.ok(
+                a.x + a.width <= layout.canvasWidth,
+                `${format}/${formation} card ${a.uid} overflows right`
+              );
+              assert.ok(
+                a.y >= layout.pitch.topY,
+                `${format}/${formation} card ${a.uid} overlaps goal-line`
+              );
+              assert.ok(
+                a.y + a.height <= layout.pitch.bottomY,
+                `${format}/${formation} card ${a.uid} overflows pitch bottom`
+              );
+              assert.ok(
+                a.photoHeight >= 54,
+                `${format}/${formation} card ${a.uid} photoHeight too small (${a.photoHeight})`
+              );
+
+              for (let j = i + 1; j < allCards.length; j++) {
+                const b = allCards[j];
+                const overlaps =
+                  a.x < b.x + b.width &&
+                  a.x + a.width > b.x &&
+                  a.y < b.y + b.height &&
+                  a.y + a.height > b.y;
+                assert.ok(
+                  !overlaps,
+                  `Team Reveal collision in ${format}/${formation} (${showBench ? "15" : "11"}) between ${a.uid} and ${b.uid}`
+                );
+              }
+            }
+
+            checked += 1;
+          }
+        }
+      }
+    }
+  }
+
+  // Verify lossless formation remapping preserves all 15 placed players across formation switches
+  const seed = buildEmptyFormationSlots("3-4-3");
+  const mockPlayers = new Map<number, StudioPlayerItem>();
+  seed.forEach((slot, idx) => {
+    const id = idx + 1;
+    slot.playerId = id;
+    if (slot.uid === "fwd_0") slot.captainBadge = "C";
+    mockPlayers.set(id, { positionId: slot.expectedPos } as StudioPlayerItem);
+  });
+
+  const remapped = remapSlotsToFormation(seed, "5-3-2", mockPlayers);
+  const preservedIds = new Set(remapped.map((s) => s.playerId).filter(Boolean));
+  assert.equal(preservedIds.size, 15, "Formation switch must losslessly preserve all 15 players");
+  assert.equal(
+    remapped.filter((s) => s.zone === "bench" && s.captainBadge !== "none").length,
+    0,
+    "Bench slots must never retain captaincy badge after formation switch"
+  );
+
+  console.log(
+    `✓ Team Reveal geometry & lossless formation engine verified across ${checked} permutations (0 collisions)`
+  );
+}
+
 checkLocalKits();
 checkManagersCatalog();
 checkUppercaseFixtures();
 checkClubTokensInCss();
 checkTokenAlphaHelper();
 checkLayoutGeometry();
+checkTeamRevealGeometry();

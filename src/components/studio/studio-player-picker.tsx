@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useDeferredValue, useMemo, useState } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Briefcase, Check, ChevronDown, Plus, Search, Users, X } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { TeamBadge } from "@/components/team-badge";
@@ -42,6 +42,15 @@ type StudioPlayerPickerProps = {
   isSwapping: boolean;
   onSelectEntity: (entityKind: StudioEntityKind, entityId: number) => void;
   onCancelSwap?: () => void;
+  /** Hide the Managers tab when picking strictly FPL squad players (Team Reveal). */
+  hideManagers?: boolean;
+  /** Override max selection count (defaults to `STUDIO_MAX_PLAYERS`). */
+  maxSelection?: number;
+  /** Optional externally suggested position filter (`0=All, 1=GKP, 2=DEF, 3=MID, 4=FWD`). */
+  preferredPosition?: number | null;
+  /** Optional banner message shown above search (e.g. targeting a specific pitch slot). */
+  targetPrompt?: string | null;
+  onClearTarget?: () => void;
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
   className?: string;
 };
@@ -162,6 +171,11 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
   isSwapping,
   onSelectEntity,
   onCancelSwap,
+  hideManagers = false,
+  maxSelection = STUDIO_MAX_PLAYERS,
+  preferredPosition = null,
+  targetPrompt = null,
+  onClearTarget,
   searchInputRef,
   className,
 }: StudioPlayerPickerProps) {
@@ -172,12 +186,27 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
   const [entityTab, setEntityTab] = useState<StudioEntityKind>("player");
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
-  const [positionFilter, setPositionFilter] = useState<number>(0);
+  const [positionFilter, setPositionFilter] = useState<number>(
+    preferredPosition ?? 0
+  );
   const [teamFilter, setTeamFilter] = useState<number>(0);
   const [sortMetric, setSortMetric] = useState<SortMetric>("points");
   const [visibleLimit, setVisibleLimit] = useState(BATCH_SIZE);
   const [clubOpen, setClubOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+
+  useEffect(() => {
+    if (hideManagers && entityTab === "manager") {
+      setEntityTab("player");
+    }
+  }, [hideManagers, entityTab]);
+
+  useEffect(() => {
+    if (preferredPosition !== null && preferredPosition !== undefined) {
+      setPositionFilter(preferredPosition);
+      setVisibleLimit(BATCH_SIZE);
+    }
+  }, [preferredPosition]);
 
   // Pre-build bilingual player search tokens
   const searchablePlayers = useMemo(() => {
@@ -235,7 +264,7 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
 
   const visiblePlayers = filteredPlayers.slice(0, visibleLimit);
   const hasMore = filteredPlayers.length > visibleLimit;
-  const atMax = !isSwapping && totalSelectedCount >= STUDIO_MAX_PLAYERS;
+  const atMax = !isSwapping && !targetPrompt && totalSelectedCount >= maxSelection;
 
   const activeTeam = useMemo(
     () => teams.find((t) => t.id === teamFilter) ?? null,
@@ -263,15 +292,15 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
 
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
-      {/* Swap Mode Notice */}
-      {isSwapping ? (
+      {/* Swap or Targeted Slot Mode Notice */}
+      {isSwapping || targetPrompt ? (
         <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-pitch/40 bg-pitch-soft px-3 py-2 text-xs font-bold text-navy-deep">
-          <span>{copy.swappingPrompt}</span>
-          {onCancelSwap ? (
+          <span>{targetPrompt ?? copy.swappingPrompt}</span>
+          {onClearTarget || onCancelSwap ? (
             <button
               type="button"
-              onClick={onCancelSwap}
-              className="flex size-6 cursor-pointer items-center justify-center rounded-full bg-white text-navy hover:bg-slate-100"
+              onClick={onClearTarget ?? onCancelSwap}
+              className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-navy hover:bg-slate-100"
               aria-label={copy.cancelSwap}
             >
               <X className="size-3.5" />
@@ -281,41 +310,43 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
       ) : null}
 
       {/* Primary Entity Switcher: Players | Managers */}
-      <div className="mb-2 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
-        <button
-          type="button"
-          onClick={() => {
-            setEntityTab("player");
-            setQuery("");
-          }}
-          className={cn(
-            "flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-colors",
-            entityTab === "player"
-              ? "bg-navy text-white shadow-xs"
-              : "text-slate-700 hover:text-navy"
-          )}
-        >
-          <Users className="size-3.5" />
-          <span>{copy.tabPlayers}</span>
-        </button>
+      {!hideManagers ? (
+        <div className="mb-2 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setEntityTab("player");
+              setQuery("");
+            }}
+            className={cn(
+              "flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-colors",
+              entityTab === "player"
+                ? "bg-navy text-white shadow-xs"
+                : "text-slate-700 hover:text-navy"
+            )}
+          >
+            <Users className="size-3.5" />
+            <span>{copy.tabPlayers}</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            setEntityTab("manager");
-            setQuery("");
-          }}
-          className={cn(
-            "flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-colors",
-            entityTab === "manager"
-              ? "bg-navy text-white shadow-xs"
-              : "text-slate-700 hover:text-navy"
-          )}
-        >
-          <Briefcase className="size-3.5" />
-          <span>{copy.tabManagers}</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => {
+              setEntityTab("manager");
+              setQuery("");
+            }}
+            className={cn(
+              "flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-colors",
+              entityTab === "manager"
+                ? "bg-navy text-white shadow-xs"
+                : "text-slate-700 hover:text-navy"
+            )}
+          >
+            <Briefcase className="size-3.5" />
+            <span>{copy.tabManagers}</span>
+          </button>
+        </div>
+      ) : null}
 
       {/* Instant Bilingual Search */}
       <div className="relative">
@@ -527,7 +558,7 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
             : `${filteredPlayers.length} ${copy.playersFound}`}
         </span>
         <span className="tabular-nums">
-          {totalSelectedCount} / {STUDIO_MAX_PLAYERS}
+          {totalSelectedCount} / {maxSelection}
         </span>
       </div>
 

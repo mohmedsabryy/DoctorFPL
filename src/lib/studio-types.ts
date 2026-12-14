@@ -1,6 +1,6 @@
 import type { Locale } from "@/i18n/config";
 
-export type StudioToolId = "player_card";
+export type StudioToolId = "player_card" | "team_reveal";
 
 export type StudioEntityKind = "player" | "manager";
 

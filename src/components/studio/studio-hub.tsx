@@ -5,7 +5,9 @@ import {
   Check,
   Copy,
   Download,
+  IdCard,
   Layers,
+  LayoutGrid,
   Palette,
   Pencil,
   Plus,
@@ -24,6 +26,10 @@ import {
 } from "@/components/studio/studio-inspector-panel";
 import { StudioPlayerPicker } from "@/components/studio/studio-player-picker";
 import { StudioStage } from "@/components/studio/studio-stage";
+import {
+  StudioTeamWorkspace,
+  type StudioTeamWorkspaceHandle,
+} from "@/components/studio/studio-team-workspace";
 import {
   Dialog,
   DialogContent,
@@ -48,6 +54,7 @@ import {
   type StudioPlayerCardState,
   type StudioPlayerItem,
   type StudioSlotVisualMode,
+  type StudioToolId,
   type StudioVisualMode,
 } from "@/lib/studio-types";
 import { toastError, toastSuccess } from "@/lib/toast";
@@ -91,6 +98,11 @@ export function StudioHub({
   const locale = useActiveLocale(initialLocale);
   const copy = getDictionary(locale).studio;
 
+  const [activeTool, setActiveTool] = useState<StudioToolId>("player_card");
+  const [teamVisited, setTeamVisited] = useState(false);
+  const [teamHasPlayers, setTeamHasPlayers] = useState(true);
+  const teamRef = useRef<StudioTeamWorkspaceHandle | null>(null);
+
   const [state, setState] = useState<StudioPlayerCardState>(() =>
     buildInitialState(initialLocale)
   );
@@ -102,6 +114,28 @@ export function StudioHub({
   const [mobileSheet, setMobileSheet] = useState<MobileSheetKind>(null);
   const [exporting, setExporting] = useState(false);
   const [copiedJustNow, setCopiedJustNow] = useState(false);
+
+  // Allow direct links like `/studio?tool=team` to open Team Reveal immediately
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get("tool");
+    if (t === "team" || t === "team_reveal") {
+      setActiveTool("team_reveal");
+      setTeamVisited(true);
+    }
+  }, []);
+
+  const handleSwitchTool = useCallback((tool: StudioToolId) => {
+    setActiveTool(tool);
+    if (tool === "team_reveal") setTeamVisited(true);
+    setMobileSheet(null);
+  }, []);
+
+  const handleCopiedPulse = useCallback(() => {
+    setCopiedJustNow(true);
+    window.setTimeout(() => setCopiedJustNow(false), 1800);
+  }, []);
 
   const desktopSearchRef = useRef<HTMLInputElement | null>(null);
   const customBgUrlRef = useRef<string | null>(null);
@@ -643,21 +677,86 @@ export function StudioHub({
     </div>
   );
 
+  const canExportCurrentTool =
+    activeTool === "team_reveal" ? teamHasPlayers : state.slots.length > 0;
+
+  const handleHeaderDownload = useCallback(() => {
+    if (activeTool === "team_reveal") {
+      void teamRef.current?.downloadPng();
+      return;
+    }
+    void handleDownloadPng();
+  }, [activeTool, handleDownloadPng]);
+
+  const handleHeaderCopy = useCallback(() => {
+    if (activeTool === "team_reveal") {
+      void teamRef.current?.copyImage();
+      return;
+    }
+    void handleCopyImage();
+  }, [activeTool, handleCopyImage]);
+
+  const handleHeaderShare = useCallback(() => {
+    if (activeTool === "team_reveal") {
+      void teamRef.current?.nativeShare();
+      return;
+    }
+    void handleNativeShare();
+  }, [activeTool, handleNativeShare]);
+
+  const toolSwitcherPills = (fullWidth = false) => (
+    <div
+      className={cn(
+        "inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/10 p-1 backdrop-blur-xs",
+        fullWidth && "grid w-full grid-cols-2"
+      )}
+    >
+      <button
+        type="button"
+        onClick={() => handleSwitchTool("player_card")}
+        className={cn(
+          "inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition-all",
+          activeTool === "player_card"
+            ? "bg-pitch text-navy-deep shadow-xs"
+            : "text-white/85 hover:bg-white/10 hover:text-white"
+        )}
+      >
+        <IdCard className="size-3.5 shrink-0" />
+        <span>{copy.toolPlayerCardShort}</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => handleSwitchTool("team_reveal")}
+        className={cn(
+          "inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition-all",
+          activeTool === "team_reveal"
+            ? "bg-pitch text-navy-deep shadow-xs"
+            : "text-white/85 hover:bg-white/10 hover:text-white"
+        )}
+      >
+        <LayoutGrid className="size-3.5 shrink-0" />
+        <span>{copy.toolTeamReveal}</span>
+      </button>
+    </div>
+  );
+
   return (
     <div className="pb-10 lg:pb-8">
       {/* Compact Broadcast Studio Header */}
       <section className="bg-hero-arena border-b border-white/10 text-white">
         <Container className="py-3.5 md:py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-3">
               <h1 className="font-heading text-xl font-extrabold tracking-tight text-white sm:text-2xl">
                 {copy.title}
               </h1>
-              <span className="inline-flex items-center gap-1 rounded-full border border-pitch/35 bg-pitch/15 px-2.5 py-0.5 text-micro font-bold text-pitch">
-                {copy.toolPlayerCard}
-              </span>
+
+              {/* Desktop Inline 2-Tool Switcher */}
+              <div className="hidden lg:block">{toolSwitcherPills(false)}</div>
+
               {board.currentGwId ? (
-                <span className="hidden rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-micro font-semibold text-white/85 sm:inline-flex">
+                <span className="hidden rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-micro font-semibold text-white/85 xl:inline-flex">
                   {copy.gwBadge.replace("{gw}", String(board.currentGwId))}
                 </span>
               ) : null}
@@ -667,8 +766,8 @@ export function StudioHub({
             <div className="hidden items-center gap-2 lg:flex">
               <button
                 type="button"
-                disabled={exporting || state.slots.length === 0}
-                onClick={handleCopyImage}
+                disabled={exporting || !canExportCurrentTool}
+                onClick={handleHeaderCopy}
                 className="inline-flex h-9.5 cursor-pointer items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/18 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {copiedJustNow ? (
@@ -681,8 +780,8 @@ export function StudioHub({
 
               <button
                 type="button"
-                disabled={exporting || state.slots.length === 0}
-                onClick={handleDownloadPng}
+                disabled={exporting || !canExportCurrentTool}
+                onClick={handleHeaderDownload}
                 className="btn-tactile-pitch inline-flex h-9.5 cursor-pointer items-center gap-2 rounded-xl px-4 text-xs font-extrabold text-navy-deep disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {exporting ? (
@@ -698,8 +797,8 @@ export function StudioHub({
             <div className="flex items-center gap-1.5 lg:hidden">
               <button
                 type="button"
-                disabled={exporting || state.slots.length === 0}
-                onClick={handleNativeShare}
+                disabled={exporting || !canExportCurrentTool}
+                onClick={handleHeaderShare}
                 aria-label={copy.shareGraphic}
                 className="flex size-9 cursor-pointer items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white transition-colors active:scale-95 disabled:opacity-40"
               >
@@ -707,8 +806,8 @@ export function StudioHub({
               </button>
               <button
                 type="button"
-                disabled={exporting || state.slots.length === 0}
-                onClick={handleDownloadPng}
+                disabled={exporting || !canExportCurrentTool}
+                onClick={handleHeaderDownload}
                 className="btn-tactile-pitch inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-navy-deep disabled:opacity-40"
               >
                 {exporting ? (
@@ -720,10 +819,31 @@ export function StudioHub({
               </button>
             </div>
           </div>
+
+          {/* Mobile Clean Full-Width 2-Tool Switcher Row */}
+          <div className="mt-2.5 lg:hidden">{toolSwitcherPills(true)}</div>
         </Container>
       </section>
 
       <Container className="pt-4 md:pt-5">
+        {/* Tool #2: Team Reveal (Mounted on first visit, preserves state across switches) */}
+        {teamVisited ? (
+          <div className={activeTool === "team_reveal" ? "block" : "hidden"}>
+            <StudioTeamWorkspace
+              ref={teamRef}
+              locale={locale}
+              board={board}
+              playerMap={playerMap}
+              exporting={exporting}
+              onExportingChange={setExporting}
+              onCopiedJustNow={handleCopiedPulse}
+              onHasPlayersChange={setTeamHasPlayers}
+            />
+          </div>
+        ) : null}
+
+        {/* Tool #1: Player & Manager Card */}
+        <div className={activeTool === "player_card" ? "block" : "hidden"}>
         {/* =====================================================================
             DESKTOP WORKSPACE (lg+): Clean 3-Zone Studio Grid
             ===================================================================== */}
@@ -1024,6 +1144,7 @@ export function StudioHub({
               </span>
             </button>
           </div>
+        </div>
         </div>
       </Container>
 

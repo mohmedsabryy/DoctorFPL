@@ -86,11 +86,11 @@ function fillCurvedRibbon(
   ctx.restore();
 }
 
-function fontSpec(weight: number, size: number, family: string): string {
+export function fontSpec(weight: number, size: number, family: string): string {
   return `${weight} ${Math.round(size)}${UNIT} ${family}`;
 }
 
-function drawRoundedRect(
+export function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -103,7 +103,7 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function fitCanvasText(
+export function fitCanvasText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number
@@ -123,7 +123,7 @@ function fitCanvasText(
  * Draws centered text inside a tight badge/pill by stepping font size down
  * cleanly so standard ALL-CAPS fixtures (`MUN (H)`, `BOU (A)`) NEVER truncate.
  */
-function drawShrinkToFitText(
+export function drawShrinkToFitText(
   ctx: CanvasRenderingContext2D,
   text: string,
   cx: number,
@@ -147,7 +147,7 @@ function drawShrinkToFitText(
  * Draws a crisp broadcast Warning Triangle with `!` for Doubtful (Yellow) or
  * Injured / Unavailable (Red) cards, matching `StudioStage` 1:1.
  */
-function drawAvailabilityTriangleBadge(
+export function drawAvailabilityTriangleBadge(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -200,7 +200,7 @@ function drawAvailabilityTriangleBadge(
   ctx.restore();
 }
 
-function loadImage(
+export function loadImage(
   src: string,
   anonymous = false
 ): Promise<HTMLImageElement | null> {
@@ -225,7 +225,7 @@ function loadImage(
   });
 }
 
-async function loadTeamBadgeImg(
+export async function loadTeamBadgeImg(
   teamCode: number
 ): Promise<HTMLImageElement | null> {
   const url = getTeamBadge(teamCode);
@@ -236,7 +236,7 @@ async function loadTeamBadgeImg(
   return loadImage(url, true);
 }
 
-async function loadKitVisual(
+export async function loadKitVisual(
   teamCode: number,
   isGk: boolean
 ): Promise<HTMLImageElement | null> {
@@ -330,7 +330,7 @@ async function loadSlotVisual(params: {
   return { img: null, kind: "photo" };
 }
 
-function drawCoverImage(
+export function drawCoverImage(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
   w: number,
@@ -394,7 +394,7 @@ function createCurvedFadeGradient(
 /**
  * Draws all 30 procedural backgrounds matching `StudioBackgroundSvg` 1:1 on Canvas2D.
  */
-function drawStudioBackground(
+export function drawStudioBackground(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
