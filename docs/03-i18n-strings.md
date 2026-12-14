@@ -84,6 +84,7 @@ numeral systems inside one table destroys column scanning.
 | `loading.leagues` | Updating mini-league standings... | جارٍ تحديث ترتيب الدوري... |
 | `loading.whatIf` | Loading What-If simulator... | جارٍ تجهيز محاكي ماذا لو... |
 | `loading.match` | Loading match stats... | جارٍ تحميل إحصائيات المباراة... |
+| `loading.studio` | Loading Doctor Studio... | جارٍ تجهيز دكتور ستوديو... |
 
 ### 3.3 nav
 
@@ -126,6 +127,7 @@ numeral systems inside one table destroys column scanning.
 | `nav.priceChangesFull` | Price Changes | تغيّرات الأسعار |
 | `nav.injuries` | Injuries | الإصابات |
 | `nav.injuriesFull` | Injuries & Cards | الإصابات والبطاقات |
+| `nav.doctorStudio` | Doctor Studio | دكتور ستوديو |
 | `nav.admin` | Admin Studio | لوحة التحكم |
 | `nav.more` | Sections | الأقسام |
 | `nav.moreMenuTitle` | Sections | أقسام الموقع |
@@ -3832,6 +3834,171 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `injuries.replacementExtra` | +{amount} | زيادة {amount} |
 | `injuries.replacementSame` | Same price | نفس السعر |
 
+### 3.24 studio
+
+| Key | English | العربية |
+|---|---|---|
+| `studio.metaTitle` | Doctor Studio — FPL Graphics Creator | DoctorFPL | دكتور ستوديو — تصميم جرافيكس الفانتازي | دكتور فانتازي |
+| `studio.metaDescription` | Design clean Fantasy Premier League player and manager cards with official photos, 3D club kits, live fixtures, and crisp PNG export. | صمّم بطاقات وجرافيكس لاعبي ومدربي فانتازي الدوري الإنجليزي بالصور الرسمية أو تيشيرتات الأندية 3D وبيانات حية مع حفظ مباشر بجودة عالية. |
+| `studio.title` | Doctor Studio | دكتور ستوديو |
+| `studio.toolPlayerCard` | Player & Manager Card | بطاقة لاعب ومدرب |
+| `studio.gwBadge` | GW {gw} | الجولة {gw} |
+| `studio.gwChipPrefix` | GW | ج |
+| `studio.pickerHeading` | Players & Managers | اللاعبون والمدربون |
+| `studio.posAll` | All | الكل |
+| `studio.searchPlaceholder` | Search player or club... | ابحث باسم اللاعب أو النادي... |
+| `studio.searchManagerPlaceholder` | Search manager or club... | ابحث باسم المدرب أو النادي... |
+| `studio.clearSearch` | Clear search | مسح البحث |
+| `studio.allClubs` | All Clubs | كل الأندية |
+| `studio.sortPoints` | Total Points | إجمالي النقاط |
+| `studio.sortXpts` | GW xPts | توقّع الجولة xP |
+| `studio.sortForm` | Form | الفورمة |
+| `studio.sortPrice` | Price | السعر |
+| `studio.sortOwnership` | Ownership % | نسبة الملكية |
+| `studio.playersFound` | players | لاعب |
+| `studio.managersFound` | managers | مدرب |
+| `studio.noPlayersMatch` | No players match your search. | لا يوجد لاعبون مطابقون للبحث. |
+| `studio.noManagersMatch` | No managers match your search. | لا يوجد مدربون مطابقون للبحث. |
+| `studio.loadMorePlayers` | Show more players | عرض المزيد من اللاعبين |
+| `studio.swappingPrompt` | Pick a player or manager to replace this card | اختر لاعبًا أو مدربًا بديلًا لهذه البطاقة |
+| `studio.cancelSwap` | Cancel swap | إلغاء الاستبدال |
+| `studio.tabPlayers` | Players | اللاعبون |
+| `studio.tabManagers` | Managers | المدربون |
+| `studio.tabSelected` | Selected | المختارون |
+| `studio.tabCard` | Card | البطاقة |
+| `studio.tabCanvas` | Canvas | الخلفية |
+| `studio.selectedPlayersTitle` | Selected Cards | البطاقات المختارة |
+| `studio.clearAll` | Clear | مسح الكل |
+| `studio.emptySlotsHint` | Pick 1 to 5 players or managers to build your graphic. | اختر من 1 إلى 5 لاعبين أو مدربين لإنشاء الجرافيك. |
+| `studio.loadSampleTrio` | Try 3-Player Sample | تجربة سريعة بـ 3 لاعبين |
+| `studio.sampleShort` | Sample | نموذج سريع |
+| `studio.addPlayerShort` | Add | إضافة |
+| `studio.addShort` | Add | إضافة |
+| `studio.tapCardHint` | Click any card to quick-edit | اضغط على أي بطاقة للتعديل المباشر |
+| `studio.managerRoleLabel` | Manager | مدرب |
+| `studio.visualModeLabel` | Card Visual | شكل العرض |
+| `studio.visualPhoto` | Player Photo | صورة اللاعب |
+| `studio.visualKit3d` | 3D Kit | تيشيرت 3D |
+| `studio.switchToPhoto` | Switch to player photo | التبديل لصورة اللاعب |
+| `studio.switchToKit` | Switch to 3D club kit | التبديل لتيشيرت النادي 3D |
+| `studio.cycleVisualMode` | Switch card visual | تبديل شكل العرض |
+| `studio.cardStyleLabel` | Card Style | ستايل البطاقة |
+| `studio.themeBroadcast` | Doctor Navy | دكتور كحلي |
+| `studio.themeMint` | Doctor Mint | دكتور أخضر |
+| `studio.themeClub` | Club Color | لون النادي |
+| `studio.line2Label` | Data Line | سطر البيانات |
+| `studio.metricNextFixture` | Next Fixture | المباراة القادمة |
+| `studio.metricPrice` | Price | السعر |
+| `studio.metricOwnership` | Ownership % | نسبة الملكية |
+| `studio.metricEventPoints` | Last GW Pts | نقاط آخر جولة |
+| `studio.metricTotalPoints` | Total Points | إجمالي النقاط |
+| `studio.metricForm` | Form | الفورمة |
+| `studio.metricXpts` | GW xPts | توقّع الجولة xP |
+| `studio.metricGoalsAssists` | Goals & Assists | الأهداف والأسيست |
+| `studio.metricClubName` | Club Name | اسم النادي |
+| `studio.metricNone` | Hidden | بدون سطر |
+| `studio.ptsShort` | Pts | نقطة |
+| `studio.formShort` | Form | فورمة |
+| `studio.xptsShort` | xP | xP |
+| `studio.fixturesStripLabel` | Upcoming Fixtures (FDR) | شريط المباريات القادمة (FDR) |
+| `studio.fixturesOff` | Off | إخفاء |
+| `studio.showFixtureGw` | Show GW Numbers | إظهار أرقام الجولات |
+| `studio.showClubBadge` | Show Club Crest | إظهار شعار النادي |
+| `studio.showTitle` | Header Title | عنوان أعلى الصورة |
+| `studio.titlePlaceholder` | e.g. Best GW16 Differentials | مثال: أفضل خيارات الديفرينشال |
+| `studio.graphicLanguage` | Graphic Language | لغة الصورة |
+| `studio.cardSizeLabel` | Card Size | حجم البطاقات |
+| `studio.canvasFormatLabel` | Canvas Format | مقاس الصورة |
+| `studio.formatSquare` | Square | مربع |
+| `studio.formatPortrait` | Portrait | بورتريه |
+| `studio.formatLandscape` | Wide | عريض |
+| `studio.formatStory` | Story | ستوري |
+| `studio.bgGroupPl` | Premier League Patterns | باترن البريميرليج |
+| `studio.bgGroupFpl` | FPL Neon & Waves | ألوان وموجات الفانتازي |
+| `studio.bgGroupPitch` | Pitch Turf | أرضية الملعب |
+| `studio.bgGroupDoctor` | DoctorFPL | هوية دكتور فانتازي |
+| `studio.bgPlBlueViolet` | PL Cyan-Violet | بريميرليج أزرق وموف |
+| `studio.bgPlDarkPlum` | PL Dark Plum | بريميرليج داكن |
+| `studio.bgPlSunsetCoral` | PL Sunset Coral | غروب برتقالي ووردي |
+| `studio.bgPlLimeEmerald` | PL Lime-Green | أخضر ليموني مشرق |
+| `studio.bgPlMintCyan` | PL Mint-Cyan | نعناعي وسماوي |
+| `studio.bgPlPearlWhite` | PL Pearl White | أبيض لؤلؤي نقي |
+| `studio.bgPlSplitCyan` | PL Split Cyan | مقسّم أبيض وسماوي |
+| `studio.bgPlSplitCoral` | PL Split Coral | مقسّم أبيض وبرتقالي |
+| `studio.bgPlPinkPlumBold` | PL Pink-Plum Bold | بريميرليج وردي وبنفسجي |
+| `studio.bgPlVioletCyanSide` | PL Violet-Cyan Burst | بنفسجي بلمعة سماوي |
+| `studio.bgPlMintPlumBold` | PL Mint-Plum Bold | نعناعي وبنفسجي داكن |
+| `studio.bgPlCrimsonPlum` | PL Crimson-Plum | قرمزي وبنفسجي |
+| `studio.bgPlGoldPlumSweep` | PL Gold Sweep | ذهبي وبنفسجي منحني |
+| `studio.bgPlTealLime` | PL Teal-Lime | تركواز وليموني |
+| `studio.bgPlSplitLime` | PL Split Lime | مقسّم أبيض وليموني |
+| `studio.bgFplCyberWave` | FPL Cyber Wave | موجة فانتازي نيون |
+| `studio.bgFplAurora` | FPL Aurora | موجة الفانتازي |
+| `studio.bgFplMagentaPulse` | Magenta Pulse | ماجنتا وبنفسجي |
+| `studio.bgFplMidnight` | Midnight Neon | نيون ليلي |
+| `studio.bgFplTrophyGold` | Trophy Gold | ذهبي ملكي |
+| `studio.bgPitchStripes` | Stripe Pitch | ملعب مخطط |
+| `studio.bgPitchDiagonal` | Diagonal Turf | عشب مائل |
+| `studio.bgPitchCircle` | Center Pitch | دائرة المنتصف |
+| `studio.bgDoctorNavy` | Doctor Navy | دكتور كحلي |
+| `studio.bgDoctorNavyBoldCurve` | Doctor Bold Curve | دكتور كحلي منحني |
+| `studio.bgDoctorNavyPlum` | Navy Plum | كحلي وبنفسجي |
+| `studio.bgDoctorMintWave` | Mint Wave | موجة دكتور فانتازي |
+| `studio.bgDoctorRoyalSky` | Royal Sky | أزرق سماوي |
+| `studio.bgDoctorCarbonGold` | Carbon Gold | كربون ذهبي |
+| `studio.bgDoctorLight` | Clean White | أبيض نقي |
+| `studio.customBackgroundTitle` | Custom Background | خلفية من جهازك |
+| `studio.uploadBackground` | Upload photo from device | اختر صورة خلفية من جهازك |
+| `studio.changePhoto` | Change photo | تغيير الصورة |
+| `studio.removeCustomBg` | Remove custom background | حذف الخلفية المخصصة |
+| `studio.selectPlayerCard` | Select Player | اختر لاعبًا |
+| `studio.captaincy` | Captaincy | شارة الكابتن |
+| `studio.captaincyShort` | Role: | الشارة: |
+| `studio.captainOffShort` | Off | بدون |
+| `studio.captainNone` | No captaincy badge | بدون شارة كابتن |
+| `studio.captainOption` | Captain (C) | كابتن (C) |
+| `studio.viceCaptainOption` | Vice-Captain (V) | نائب كابتن (V) |
+| `studio.tripleCaptainOption` | Triple Captain (TC) | تريبل كابتن (TC) |
+| `studio.mgrBadgeMgr` | Manager (MGR) | مدرب (MGR) |
+| `studio.mgrBadgeAm` | Assistant Manager (AM) | المدرب المساعد (AM) |
+| `studio.mgrBadgeStar` | Manager of the Week (★) | مدرب الجولة (★) |
+| `studio.photoShort` | Photo | صورة |
+| `studio.kitShort` | 3D Kit | تيشيرت |
+| `studio.crestShort` | Crest | الشعار |
+| `studio.editCardText` | Edit card text & match | تعديل نصوص وبيانات الكارت |
+| `studio.customNameLabel` | Player Name (Custom) | اسم اللاعب (تعديل حر) |
+| `studio.customManagerNameLabel` | Manager Name (Custom) | اسم المدرب (تعديل حر) |
+| `studio.customLine2Label` | Data / Next Match (Custom) | البيانات / المباراة القادمة |
+| `studio.customLine2Placeholder` | e.g. ARS (H) or +14 Pts | مثال: ARS (H) أو +14 نقطة |
+| `studio.uploadCardPhoto` | Upload custom photo | رفع صورة مخصصة |
+| `studio.changeCardPhoto` | Change custom photo | تغيير الصورة المخصصة |
+| `studio.removeCardPhoto` | Remove custom photo | حذف الصورة المخصصة |
+| `studio.customFixturesLabel` | Fixtures Strip (1-5) | شريط المباريات القادمة |
+| `studio.tapFdrColorHint` | Tap number for color | اضغط الرقم لتغيير اللون |
+| `studio.cycleFdrColor` | Change fixture difficulty color | تغيير لون صعوبة المباراة |
+| `studio.restoreDefault` | Restore Default | استعادة الافتراضي |
+| `studio.restoreShort` | Restore | استعادة |
+| `studio.restoreAllDefaults` | Restore All Defaults | استعادة الإعدادات الافتراضية |
+| `studio.removeCaptain` | Remove captaincy badge | إزالة شارة الكابتن |
+| `studio.moveBack` | Move earlier | تحريك للأمام |
+| `studio.moveForward` | Move later | تحريك للخلف |
+| `studio.swapPlayer` | Swap player | تبديل اللاعب |
+| `studio.removePlayer` | Remove player | حذف اللاعب |
+| `studio.zoomIn` | Zoom in | تكبير |
+| `studio.zoomOut` | Zoom out | تصغير |
+| `studio.zoomFit` | FIT | ملاءمة |
+| `studio.fullscreen` | Full preview | معاينة كاملة |
+| `studio.exitFullscreen` | Exit full preview | إغلاق المعاينة |
+| `studio.downloadGraphic` | Download PNG | تحميل الصورة PNG |
+| `studio.saveShort` | Save | حفظ |
+| `studio.copyImage` | Copy | نسخ |
+| `studio.copiedShort` | Copied | تم النسخ |
+| `studio.shareGraphic` | Share graphic | مشاركة الصورة |
+| `studio.addPlayerBeforeExport` | Select at least one player or manager first. | اختر لاعبًا أو مدربًا واحدًا على الأقل أولًا. |
+| `studio.downloadReady` | Graphic saved in high resolution. | تم حفظ الصورة بأعلى جودة. |
+| `studio.copiedImage` | Graphic copied to clipboard. | تم نسخ الصورة إلى الحافظة. |
+| `studio.exportFailed` | Could not generate the PNG. Please try again. | تعذّر إنشاء الصورة، حاول مرة أخرى. |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -3868,4 +4035,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3656 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3818 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -21,6 +21,7 @@ import {
   pickRandomPlayerTrio,
   RefereeCardsArtwork,
   SectionPlayerCutout,
+  StudioCardArtwork,
   TacticalFormationArtwork,
 } from "@/components/sections-cards";
 import { TeamBadge } from "@/components/team-badge";
@@ -132,6 +133,7 @@ export function MobileBottomNav({
   const fdrHref = localePath(locale, "/fdr");
   const priceChangesHref = localePath(locale, "/price-changes");
   const injuriesHref = localePath(locale, "/injuries");
+  const studioHref = localePath(locale, "/studio");
 
   const matchesRoute = (basePath: string) =>
     routePath === basePath || routePath.startsWith(`${basePath}/`);
@@ -143,6 +145,7 @@ export function MobileBottomNav({
   const fdrActive = matchesRoute("/fdr");
   const pricesActive = matchesRoute("/price-changes");
   const injuriesActive = matchesRoute("/injuries");
+  const studioActive = matchesRoute("/studio");
 
   const isSheetRouteActive =
     fixturesActive ||
@@ -151,7 +154,8 @@ export function MobileBottomNav({
     playersActive ||
     fdrActive ||
     pricesActive ||
-    injuriesActive;
+    injuriesActive ||
+    studioActive;
 
   const primaryTabs = [
     {
@@ -516,24 +520,46 @@ export function MobileBottomNav({
           </Link>
 
           {/* 7. Predicted Lineups — Full-Width Featured Horizontal Pitch Card (Zero Orphan Cells) */}
-          <Link
-            href={lineupsHref}
-            data-active={lineupsActive ? "true" : "false"}
-            onClick={() => setSheetOpen(false)}
-            className="sections-hcard sections-card-lineups group col-span-3 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
-          >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 end-3 z-10 flex items-center"
+          {/* 7 & 8. Predicted Lineups + Doctor Studio Balanced Pair */}
+          <div className="col-span-3 grid grid-cols-2 gap-2">
+            <Link
+              href={lineupsHref}
+              data-active={lineupsActive ? "true" : "false"}
+              onClick={() => setSheetOpen(false)}
+              className="sections-hcard sections-card-lineups group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
             >
-              <TacticalFormationArtwork className="h-11 w-18 transition-transform duration-200 group-hover:scale-105" />
-            </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 end-1.5 z-10 flex items-center"
+              >
+                <TacticalFormationArtwork className="h-10 w-15 transition-transform duration-200 group-hover:scale-105" />
+              </div>
 
-            <div aria-hidden="true" className="sections-hcard-scrim" />
-            <span className="sections-tile-title relative z-20 block ps-3.5 text-start text-xs font-bold leading-tight text-white">
-              {copy.predictedLineups}
-            </span>
-          </Link>
+              <div aria-hidden="true" className="sections-hcard-scrim" />
+              <span className="sections-tile-title relative z-20 block max-w-[60%] ps-3 text-start text-xs font-bold leading-tight text-white">
+                {copy.predictedLineups}
+              </span>
+            </Link>
+
+            <Link
+              href={studioHref}
+              data-active={studioActive ? "true" : "false"}
+              onClick={() => setSheetOpen(false)}
+              className="sections-hcard sections-card-studio group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 end-1 z-10 flex items-center"
+              >
+                <StudioCardArtwork className="h-10.5 w-15.5 transition-transform duration-200 group-hover:scale-105" />
+              </div>
+
+              <div aria-hidden="true" className="sections-hcard-scrim" />
+              <span className="sections-tile-title relative z-20 block max-w-[60%] ps-3 text-start text-xs font-bold leading-tight text-white">
+                {copy.doctorStudio}
+              </span>
+            </Link>
+          </div>
         </div>
 
         {/* Staff-Only Admin Studio Full-Width Command Bar (Preserves 3-Col Symmetry) */}

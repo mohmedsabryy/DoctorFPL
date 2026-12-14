@@ -37,6 +37,7 @@ export const SECONDARY_SECTION_PATHS = [
   "/fdr",
   "/price-changes",
   "/injuries",
+  "/studio",
 ] as const;
 
 export function matchesSectionRoute(routePath: string, basePath: string): boolean {
@@ -251,6 +252,94 @@ export function TacticalFormationArtwork({
 }
 
 /**
+ * Custom layered FPL player card + broadcast color-palette studio mark for the
+ * Doctor Studio broadcast card across Desktop & Mobile Sections.
+ */
+export function StudioCardArtwork({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 88 56" fill="none" className={className}>
+      {/* Back tilted cyan-mint frame card */}
+      <g transform="rotate(-11 32 30)">
+        <rect
+          x="14"
+          y="9"
+          width="32"
+          height="40"
+          rx="6"
+          fill="var(--color-fpl-banner-cyan)"
+          fillOpacity="0.22"
+          stroke="var(--color-fpl-banner-cyan)"
+          strokeOpacity="0.65"
+          strokeWidth="1.5"
+        />
+        <rect
+          x="14"
+          y="37"
+          width="32"
+          height="12"
+          rx="3"
+          fill="var(--color-navy-deep)"
+          fillOpacity="0.72"
+        />
+      </g>
+      {/* Front hero FPL player card */}
+      <g transform="rotate(7 54 29)">
+        <rect
+          x="36"
+          y="5"
+          width="35"
+          height="46"
+          rx="6.5"
+          fill="var(--color-white)"
+          fillOpacity="0.2"
+          stroke="var(--color-white)"
+          strokeOpacity="0.88"
+          strokeWidth="1.6"
+        />
+        {/* Crisp stylized player silhouette inside card */}
+        <circle
+          cx="53.5"
+          cy="18.5"
+          r="5.2"
+          fill="var(--color-white)"
+          fillOpacity="0.92"
+        />
+        <path
+          d="M44 33C44.8 27.6 48.6 25 53.5 25C58.4 25 62.2 27.6 63 33H44Z"
+          fill="var(--color-white)"
+          fillOpacity="0.88"
+        />
+        {/* DoctorFPL Navy + Electric Mint nameplate + white stat strip */}
+        <rect
+          x="36.8"
+          y="33"
+          width="33.4"
+          height="9"
+          fill="var(--color-navy)"
+        />
+        <rect
+          x="36.8"
+          y="33"
+          width="33.4"
+          height="1.6"
+          fill="var(--color-pitch)"
+        />
+        <rect
+          x="36.8"
+          y="42"
+          width="33.4"
+          height="8.2"
+          rx="2.5"
+          fill="var(--color-white)"
+        />
+        {/* Electric Mint accent dot */}
+        <circle cx="64.5" cy="11.5" r="3" fill="var(--color-pitch)" />
+      </g>
+    </svg>
+  );
+}
+
+/**
  * Compact Split-Horizontal Broadcast Cards for Desktop (`lg+`):
  * - `layout="strip"`: Single balanced 6-column horizontal dock beneath the header.
  * - `layout="popover"`: Spacious 3x2 grid inside the scroll-triggered Sections panel.
@@ -288,6 +377,7 @@ export function HorizontalSectionsCards({
   const fdrActive = matchesSectionRoute(routePath, "/fdr");
   const pricesActive = matchesSectionRoute(routePath, "/price-changes");
   const injuriesActive = matchesSectionRoute(routePath, "/injuries");
+  const studioActive = matchesSectionRoute(routePath, "/studio");
 
   const titleClass = cn(
     "sections-tile-title relative z-20 block text-start font-bold leading-tight text-white",
@@ -300,7 +390,9 @@ export function HorizontalSectionsCards({
     <div
       className={cn(
         "grid",
-        isPopover ? "grid-cols-3 gap-2.5" : "grid-cols-7 gap-1.5 xl:gap-2"
+        isPopover
+          ? "grid-cols-4 gap-2.5"
+          : "grid-cols-4 gap-1.5 xl:grid-cols-8 xl:gap-2"
       )}
     >
       {/* 1. Fixtures — Split Marquee Clash Crests + VS */}
@@ -625,28 +717,53 @@ export function HorizontalSectionsCards({
         data-layout={layout}
         aria-current={lineupsActive ? "page" : undefined}
         onClick={onNavigate}
-        className={cn(
-          "sections-hcard sections-card-lineups group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none",
-          isPopover && "col-span-3"
-        )}
+        className="sections-hcard sections-card-lineups group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
       >
         <div
           aria-hidden="true"
           className={cn(
             "pointer-events-none absolute inset-y-0 z-10 flex items-center",
-            isPopover ? "end-3" : "end-1 xl:end-1.5"
+            isPopover ? "end-2" : "end-1 xl:end-1.5"
           )}
         >
           <TacticalFormationArtwork
             className={cn(
               "transition-transform duration-200 group-hover:scale-105",
-              isPopover ? "h-12 w-20" : "h-9.5 w-14 xl:h-10.5 xl:w-16"
+              isPopover ? "h-11 w-18" : "h-9.5 w-14 xl:h-10 xl:w-15"
             )}
           />
         </div>
 
         <div aria-hidden="true" className="sections-hcard-scrim" />
         <span className={titleClass}>{copy.predictedLineups}</span>
+      </Link>
+
+      {/* 8. Doctor Studio — Layered FPL Player Card Graphics Creator */}
+      <Link
+        href={localePath(locale, "/studio")}
+        data-active={studioActive ? "true" : "false"}
+        data-layout={layout}
+        aria-current={studioActive ? "page" : undefined}
+        onClick={onNavigate}
+        className="sections-hcard sections-card-studio group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+      >
+        <div
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-y-0 z-10 flex items-center",
+            isPopover ? "end-1.5" : "end-0.5 xl:end-1"
+          )}
+        >
+          <StudioCardArtwork
+            className={cn(
+              "transition-transform duration-200 group-hover:scale-105",
+              isPopover ? "h-11 w-17" : "h-9.5 w-14 xl:h-10 xl:w-15"
+            )}
+          />
+        </div>
+
+        <div aria-hidden="true" className="sections-hcard-scrim" />
+        <span className={titleClass}>{copy.doctorStudio}</span>
       </Link>
     </div>
   );

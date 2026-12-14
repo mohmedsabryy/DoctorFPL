@@ -337,6 +337,58 @@
   --color-fpl-banner-violet: #9C3CFF;
   --color-fpl-banner-ink: #3D0040;
   --color-fpl-warn-yellow: #FFE600;
+
+  /* Doctor Studio Graphics Engine & 2026/27 Club Identity Tokens */
+  --color-studio-fpl-bar: #8B3DFF;
+  --color-studio-fpl-bar-deep: #6D28D9;
+  --color-studio-fpl-indigo-deep: #1D0B4A;
+  --color-studio-fpl-magenta: #FF2882;
+  --color-studio-fpl-mint: #00FF87;
+  --color-studio-pl-plum: #37003C;
+  --color-studio-pl-plum-dark: #28002E;
+  --color-studio-pl-plum-mid: #5A0063;
+  --color-studio-pl-violet: #8F3BFF;
+  --color-studio-pl-violet-bright: #7A23F5;
+  --color-studio-pl-cyan: #04F5FF;
+  --color-studio-pl-orange: #FF5500;
+  --color-studio-pl-pink: #FF1E6E;
+  --color-studio-pl-rose: #FF2E93;
+  --color-studio-pl-crimson: #D9043D;
+  --color-studio-pl-purple: #A314C9;
+  --color-studio-pl-lime: #C4FF00;
+  --color-studio-pl-green: #00E86B;
+  --color-studio-pl-teal: #00B87A;
+  --color-studio-pl-teal-deep: #004D47;
+  --color-studio-pearl: #E4E8F0;
+  --color-studio-carbon: #0B1220;
+  --color-studio-carbon-mid: #162238;
+  --color-club-ars: #D81920;
+  --color-club-avl: #7C1843;
+  --color-club-bha: #0066CC;
+  --color-club-bou: #C9201A;
+  --color-club-bre: #D71920;
+  --color-club-che: #0A58B8;
+  --color-club-cov: #0EA5D9;
+  --color-club-cry: #1B458F;
+  --color-club-eve: #0E46B5;
+  --color-club-ful: #273244;
+  --color-club-hul: #D97706;
+  --color-club-ips: #1D57D8;
+  --color-club-lee: #1F4EA1;
+  --color-club-liv: #C8102E;
+  --color-club-mci: #1E90D6;
+  --color-club-mun: #DA291C;
+  --color-club-new: #1F2937;
+  --color-club-nfo: #D61C1C;
+  --color-club-sun: #DC2626;
+  --color-club-tot: #1B2D63;
+  --studio-sidebar-w: 19.5rem;
+  --studio-inspector-w: 20.5rem;
+  --studio-stage-min-h: 28rem;
+  --studio-mobile-stage-h: 20.5rem;
+  --studio-panel-max-h: calc(100dvh - 9.5rem);
+  --studio-sheet-max-h: 82dvh;
+  --studio-preview-thumb-h: 3.5rem;
   --live-rival-dialog-w: 58rem;
   --live-share-dialog-w: 30rem;
   --live-entry-pedestal-w: 30rem;
@@ -405,7 +457,7 @@
   --mobile-nav-height: 3.75rem; /* 60px */
   --sections-hcard-strip-h: 3.5rem; /* 56px compact desktop landscape strip card */
   --sections-hcard-popover-h: 4.125rem; /* 66px spacious desktop popover card */
-  --sections-popover-w: 42rem; /* 672px desktop 3x2 broadcast sections popover */
+  --sections-popover-w: 54rem; /* 864px desktop 4x2 broadcast sections popover */
   --content-max: 76rem; /* 1216px */
   --dialog-inset: 2rem;
   --auth-card-width: 26rem;
@@ -4563,4 +4615,74 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .lineup-card-cv {
   content-visibility: auto;
   contain-intrinsic-size: auto 560px;
+}
+
+/* ===========================================================================
+   DOCTOR STUDIO — FPL GRAPHICS CREATOR WORKSPACE
+   =========================================================================== */
+
+.sections-card-studio {
+  background: linear-gradient(
+    135deg,
+    #250c57 0%,
+    #4c1d95 45%,
+    #0e4f96 82%,
+    #0489b5 100%
+  );
+}
+
+.studio-stage-well {
+  background-color: #e9eff7;
+  background-image: radial-gradient(
+    rgba(12, 30, 68, 0.14) 1px,
+    transparent 1px
+  );
+  background-size: 18px 18px;
+}
+
+.studio-canvas-frame {
+  box-shadow:
+    0 24px 60px -18px rgba(8, 22, 52, 0.34),
+    0 6px 18px -6px rgba(8, 22, 52, 0.16),
+    0 0 0 1px rgba(8, 22, 52, 0.08);
+  will-change: transform;
+  transform-origin: center center;
+}
+
+.studio-zoom-dock {
+  background: rgba(8, 22, 52, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 28px -10px rgba(8, 22, 52, 0.45);
+  backdrop-filter: blur(12px);
+}
+
+.studio-floating-card-bar {
+  background: rgba(8, 22, 52, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 12px 28px -6px rgba(8, 22, 52, 0.55);
+}
+
+.studio-panel-surface {
+  background-color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 80%, transparent);
+  box-shadow:
+    0 1px 2px rgba(8, 22, 52, 0.04),
+    0 10px 24px -16px rgba(8, 22, 52, 0.12);
+}
+
+.studio-mobile-action-dock {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 85%, transparent);
+  box-shadow: 0 8px 24px -10px rgba(8, 22, 52, 0.18);
+  backdrop-filter: blur(12px);
+}
+
+.studio-cinema-backdrop {
+  background: rgba(8, 22, 52, 0.92);
+  backdrop-filter: blur(10px);
+}
+
+.studio-player-row-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 58px;
 }
