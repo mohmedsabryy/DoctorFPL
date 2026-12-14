@@ -110,13 +110,13 @@ function checkUppercaseFixtures() {
   // Verify 5-GW wide labels fit comfortably without collapsing on 1-card and 5-card widths
   const oneCard5Gw = computeFixturePillMetrics({
     cardWidth: 530,
-    fixturesHeight: 114,
+    fixturesHeight: 88,
     fixturesCount: 5,
-    hasGwLabel: true,
+    hasGwLabel: false,
     rawLabel: "MUN (H)",
   });
   assert.equal(oneCard5Gw.displayLabel, "MUN (H)");
-  assert.ok(oneCard5Gw.matchFontSize >= 16 && oneCard5Gw.matchFontSize <= 22);
+  assert.ok(oneCard5Gw.matchFontSize >= 20 && oneCard5Gw.matchFontSize <= 26);
 
   const fiveCard5Gw = computeFixturePillMetrics({
     cardWidth: 300,

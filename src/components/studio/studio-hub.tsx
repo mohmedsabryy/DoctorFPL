@@ -71,7 +71,7 @@ function buildInitialState(locale: Locale): StudioPlayerCardState {
     visualMode: "photo",
     line2Metric: "next_fixture",
     fixturesCount: 0,
-    showFixtureGw: true,
+    showFixtureGw: false,
     showAvailabilityFlags: true,
     showClubBadge: false,
     showTitle: false,

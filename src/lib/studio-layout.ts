@@ -274,17 +274,16 @@ export function computeFixturePillMetrics(params: {
   const displayLabel =
     pillWidth < 76 ? upper.replace(/^([A-Z]{2,4})\s+\(([HA])\)$/, "$1($2)") : upper;
 
-  const usableW = Math.max(24, pillWidth - 6);
-  const wideCharBoost = /[MWB]/.test(displayLabel) ? 0.42 : 0.18;
-  const charUnits = Math.max(3.6, displayLabel.length * 0.65 + wideCharBoost);
+  const usableW = Math.max(24, pillWidth - 4);
+  const charUnits = Math.max(4.15, displayLabel.length * 0.58 + 0.14);
 
-  const maxByHeight = fixturesHeight * (hasGwLabel ? 0.34 : 0.42);
+  const maxByHeight = fixturesHeight * (hasGwLabel ? 0.38 : 0.48);
   const maxByWidth = usableW / charUnits;
-  const matchFontSize = Math.max(8, Math.floor(Math.min(maxByHeight, maxByWidth)));
+  const matchFontSize = Math.max(9, Math.floor(Math.min(maxByHeight, maxByWidth)));
 
   const gwFontSize = Math.max(
     8,
-    Math.floor(Math.min(fixturesHeight * 0.24, usableW / 3.4, matchFontSize * 0.92))
+    Math.floor(Math.min(fixturesHeight * 0.24, usableW / 3.4, matchFontSize * 0.85))
   );
 
   return {
