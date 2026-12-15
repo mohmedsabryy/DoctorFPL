@@ -253,10 +253,53 @@ export async function loadKitVisual(
   return null;
 }
 
-type LoadedSlotVisual = {
+export type LoadedSlotVisual = {
   img: HTMLImageElement | null;
   kind: "photo" | "kit" | "crest";
 };
+
+/**
+ * Shared high-res player visual loader (`500x500 -> 110x140 -> local 3D kit`).
+ */
+export async function loadPlayerVisual(params: {
+  player: StudioPlayerItem;
+  mode: "photo" | "kit";
+  customPhotoUrl?: string | null;
+}): Promise<LoadedSlotVisual> {
+  const { player, mode, customPhotoUrl } = params;
+
+  if (customPhotoUrl) {
+    const customImg = await loadImage(customPhotoUrl, false);
+    if (customImg) return { img: customImg, kind: "photo" };
+  }
+
+  const isGk = player.positionId === 1;
+  if (mode === "kit") {
+    const kitImg = await loadKitVisual(player.team.code, isGk);
+    return { img: kitImg, kind: "kit" };
+  }
+
+  const hdUrl = getPlayerImage(player.code, 500);
+  if (hdUrl) {
+    const proxiedHd = `/_next/image?url=${encodeURIComponent(hdUrl)}&w=640&q=95`;
+    const viaHdProxy = await loadImage(proxiedHd, false);
+    if (viaHdProxy) return { img: viaHdProxy, kind: "photo" };
+    const directHd = await loadImage(hdUrl, true);
+    if (directHd) return { img: directHd, kind: "photo" };
+  }
+
+  const midUrl = getPlayerImage(player.code, 110);
+  if (midUrl) {
+    const proxiedMid = `/_next/image?url=${encodeURIComponent(midUrl)}&w=256&q=95`;
+    const viaMidProxy = await loadImage(proxiedMid, false);
+    if (viaMidProxy) return { img: viaMidProxy, kind: "photo" };
+    const directMid = await loadImage(midUrl, true);
+    if (directMid) return { img: directMid, kind: "photo" };
+  }
+
+  const fallbackKit = await loadKitVisual(player.team.code, isGk);
+  return { img: fallbackKit, kind: "kit" };
+}
 
 async function loadSlotVisual(params: {
   slot: StudioCardSlot;

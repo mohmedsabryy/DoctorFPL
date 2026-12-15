@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeftRight,
   Check,
   Copy,
   Download,
@@ -20,6 +21,10 @@ import {
 } from "lucide-react";
 import { Container } from "@/components/container";
 import { useActiveLocale } from "@/components/locale-provider";
+import {
+  StudioCompareWorkspace,
+  type StudioCompareWorkspaceHandle,
+} from "@/components/studio/studio-compare-workspace";
 import {
   StudioInspectorPanel,
   type StudioInspectorTab,
@@ -102,6 +107,13 @@ export function StudioHub({
   const [teamVisited, setTeamVisited] = useState(false);
   const [teamHasPlayers, setTeamHasPlayers] = useState(false);
   const teamRef = useRef<StudioTeamWorkspaceHandle | null>(null);
+  const [compareVisited, setCompareVisited] = useState(false);
+  const [compareReady, setCompareReady] = useState(false);
+  const [deepLinkCompareIds, setDeepLinkCompareIds] = useState<{
+    a: number | null;
+    b: number | null;
+  }>({ a: null, b: null });
+  const compareRef = useRef<StudioCompareWorkspaceHandle | null>(null);
 
   const [state, setState] = useState<StudioPlayerCardState>(() =>
     buildInitialState(initialLocale)
@@ -115,7 +127,7 @@ export function StudioHub({
   const [exporting, setExporting] = useState(false);
   const [copiedJustNow, setCopiedJustNow] = useState(false);
 
-  // Allow direct links like `/studio?tool=team` to open Team Reveal immediately
+  // Allow direct links like `/studio?tool=team` or `/studio?tool=compare&a=1&b=2`
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -123,12 +135,22 @@ export function StudioHub({
     if (t === "team" || t === "team_reveal") {
       setActiveTool("team_reveal");
       setTeamVisited(true);
+    } else if (t === "compare" || t === "player_compare") {
+      const aNum = Number.parseInt(params.get("a") ?? "", 10);
+      const bNum = Number.parseInt(params.get("b") ?? "", 10);
+      setDeepLinkCompareIds({
+        a: Number.isFinite(aNum) && aNum > 0 ? aNum : null,
+        b: Number.isFinite(bNum) && bNum > 0 ? bNum : null,
+      });
+      setActiveTool("player_compare");
+      setCompareVisited(true);
     }
   }, []);
 
   const handleSwitchTool = useCallback((tool: StudioToolId) => {
     setActiveTool(tool);
     if (tool === "team_reveal") setTeamVisited(true);
+    if (tool === "player_compare") setCompareVisited(true);
     setMobileSheet(null);
   }, []);
 
@@ -678,11 +700,19 @@ export function StudioHub({
   );
 
   const canExportCurrentTool =
-    activeTool === "team_reveal" ? teamHasPlayers : state.slots.length > 0;
+    activeTool === "team_reveal"
+      ? teamHasPlayers
+      : activeTool === "player_compare"
+        ? compareReady
+        : state.slots.length > 0;
 
   const handleHeaderDownload = useCallback(() => {
     if (activeTool === "team_reveal") {
       void teamRef.current?.downloadPng();
+      return;
+    }
+    if (activeTool === "player_compare") {
+      void compareRef.current?.downloadPng();
       return;
     }
     void handleDownloadPng();
@@ -693,12 +723,20 @@ export function StudioHub({
       void teamRef.current?.copyImage();
       return;
     }
+    if (activeTool === "player_compare") {
+      void compareRef.current?.copyImage();
+      return;
+    }
     void handleCopyImage();
   }, [activeTool, handleCopyImage]);
 
   const handleHeaderShare = useCallback(() => {
     if (activeTool === "team_reveal") {
       void teamRef.current?.nativeShare();
+      return;
+    }
+    if (activeTool === "player_compare") {
+      void compareRef.current?.nativeShare();
       return;
     }
     void handleNativeShare();
@@ -708,14 +746,14 @@ export function StudioHub({
     <div
       className={cn(
         "inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/10 p-1 backdrop-blur-xs",
-        fullWidth && "grid w-full grid-cols-2"
+        fullWidth && "grid w-full grid-cols-3"
       )}
     >
       <button
         type="button"
         onClick={() => handleSwitchTool("player_card")}
         className={cn(
-          "inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition-all",
+          "inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-micro font-extrabold transition-all sm:gap-1.5 sm:px-3 sm:text-xs",
           activeTool === "player_card"
             ? "bg-pitch text-navy-deep shadow-xs"
             : "text-white/85 hover:bg-white/10 hover:text-white"
@@ -729,7 +767,7 @@ export function StudioHub({
         type="button"
         onClick={() => handleSwitchTool("team_reveal")}
         className={cn(
-          "inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition-all",
+          "inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-micro font-extrabold transition-all sm:gap-1.5 sm:px-3 sm:text-xs",
           activeTool === "team_reveal"
             ? "bg-pitch text-navy-deep shadow-xs"
             : "text-white/85 hover:bg-white/10 hover:text-white"
@@ -737,6 +775,20 @@ export function StudioHub({
       >
         <LayoutGrid className="size-3.5 shrink-0" />
         <span>{copy.toolTeamReveal}</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => handleSwitchTool("player_compare")}
+        className={cn(
+          "inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-micro font-extrabold transition-all sm:gap-1.5 sm:px-3 sm:text-xs",
+          activeTool === "player_compare"
+            ? "bg-pitch text-navy-deep shadow-xs"
+            : "text-white/85 hover:bg-white/10 hover:text-white"
+        )}
+      >
+        <ArrowLeftRight className="size-3.5 shrink-0" />
+        <span>{copy.toolCompareShort}</span>
       </button>
     </div>
   );
@@ -826,6 +878,24 @@ export function StudioHub({
       </section>
 
       <Container className="pt-4 md:pt-5">
+        {/* Tool #3: Player Comparison (Mounted on first visit or deep-link, preserves state across switches) */}
+        {compareVisited ? (
+          <div className={activeTool === "player_compare" ? "block" : "hidden"}>
+            <StudioCompareWorkspace
+              ref={compareRef}
+              locale={locale}
+              board={board}
+              playerMap={playerMap}
+              initialPlayerAId={deepLinkCompareIds.a}
+              initialPlayerBId={deepLinkCompareIds.b}
+              exporting={exporting}
+              onExportingChange={setExporting}
+              onCopiedJustNow={handleCopiedPulse}
+              onReadyChange={setCompareReady}
+            />
+          </div>
+        ) : null}
+
         {/* Tool #2: Team Reveal (Mounted on first visit, preserves state across switches) */}
         {teamVisited ? (
           <div className={activeTool === "team_reveal" ? "block" : "hidden"}>

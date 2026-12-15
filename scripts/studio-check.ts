@@ -12,6 +12,17 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  computeCompareLayout,
+  computeCompareStatRows,
+} from "../src/lib/studio-compare-layout";
+import {
+  buildAlignedCompareFixtures,
+  COMPARE_DEFAULT_OUTFIELD_STATS,
+  COMPARE_FIXTURES_OPTIONS,
+  COMPARE_FORMATS,
+} from "../src/lib/studio-compare-types";
+import { getDictionary } from "../src/i18n/dictionaries";
+import {
   computeFixturePillMetrics,
   computePlayerCardLayout,
   formatCompactFixturePill,
@@ -695,6 +706,181 @@ function checkTeamRevealOfficialFplRules() {
   );
 }
 
+function checkPlayerCompareEngine() {
+  let checked = 0;
+
+  // 1. Verify zero overlaps & strictly in-bounds geometry across all 4 formats x setPieces x fixtures x statCounts
+  for (const format of COMPARE_FORMATS) {
+    for (const hasSetPieces of [false, true]) {
+      for (const fixturesCount of COMPARE_FIXTURES_OPTIONS) {
+        for (const statCount of [1, 4, 6, 8]) {
+          const layout = computeCompareLayout({
+            format,
+            hasSetPieces,
+            fixturesCount,
+            statCount,
+          });
+
+          const rects = [
+            { name: "header", r: layout.headerRect },
+            { name: "hero", r: layout.heroRect },
+            ...(layout.setPiecesRect
+              ? [{ name: "setPieces", r: layout.setPiecesRect }]
+              : []),
+            { name: "stats", r: layout.statsRect },
+            ...(layout.fixturesRectStart
+              ? [{ name: "fixturesStart", r: layout.fixturesRectStart }]
+              : []),
+            ...(layout.fixturesRectEnd
+              ? [{ name: "fixturesEnd", r: layout.fixturesRectEnd }]
+              : []),
+            { name: "footer", r: layout.footerRect },
+          ];
+
+          for (const item of rects) {
+            assert.ok(
+              item.r.x >= 0 && item.r.y >= 0,
+              `Compare ${format} ${item.name} starts out of bounds`
+            );
+            assert.ok(
+              item.r.x + item.r.width <= layout.canvasWidth,
+              `Compare ${format} ${item.name} overflows right edge`
+            );
+            assert.ok(
+              item.r.y + item.r.height <= layout.canvasHeight,
+              `Compare ${format} ${item.name} overflows bottom edge`
+            );
+            assert.ok(
+              item.r.width > 0 && item.r.height > 0,
+              `Compare ${format} ${item.name} collapsed`
+            );
+          }
+
+          // Pairwise non-overlap across all top-level regions
+          for (let i = 0; i < rects.length; i++) {
+            for (let j = i + 1; j < rects.length; j++) {
+              const a = rects[i].r;
+              const b = rects[j].r;
+              const overlaps =
+                a.x < b.x + b.width &&
+                a.x + a.width > b.x &&
+                a.y < b.y + b.height &&
+                a.y + a.height > b.y;
+              assert.ok(
+                !overlaps,
+                `Compare collision in ${format} (sp=${hasSetPieces}, fx=${fixturesCount}, stats=${statCount}) between ${rects[i].name} and ${rects[j].name}`
+              );
+            }
+          }
+
+          // Verify stats rows fit cleanly inside statsRect
+          const neededStatsH =
+            layout.statsPaddingY * 2 +
+            layout.statsHeaderHeight +
+            layout.statsRowHeight * statCount;
+          assert.ok(
+            neededStatsH <= layout.statsRect.height + 2,
+            `Compare ${format} stats rows (${neededStatsH}) overflow statsRect (${layout.statsRect.height})`
+          );
+
+          checked += 1;
+        }
+      }
+    }
+  }
+
+  // 2. Verify GW-aligned horizontal fixture ticker handles DGW + BGW accurately
+  const mockA = {
+    id: 1,
+    code: 1,
+    firstName: "Erling",
+    secondName: "Haaland",
+    webName: "Haaland",
+    webNameAr: null,
+    team: { id: 1, code: 43, name: "Man City", nameAr: null, shortName: "MCI", shortNameAr: null },
+    positionId: 4,
+    positionShort: "FWD",
+    nowCost: 158,
+    totalPoints: 101,
+    eventPoints: 12,
+    form: 6.2,
+    selectedByPercent: 62.4,
+    goalsScored: 13,
+    assists: 0,
+    cleanSheets: 4,
+    defcon: 30,
+    minutes: 1339,
+    bonus: 16,
+    xgiPer90: 0.84,
+    defconPer90: 3.8,
+    savesPer90: 0,
+    xgcPer90: 0,
+    valueSeason: 6.4,
+    xPtsNext: 7.4,
+    xPtsGwId: 16,
+    penaltiesOrder: 1,
+    cornersOrder: null,
+    freekicksOrder: null,
+    status: "a",
+    chanceOfPlaying: 100,
+    nextFixtures: [
+      { gameweekId: 16, opponentShortName: "HUL", isHome: true, difficulty: 2 },
+      { gameweekId: 16, opponentShortName: "EVE", isHome: false, difficulty: 3 }, // DGW!
+      { gameweekId: 18, opponentShortName: "TOT", isHome: true, difficulty: 3 }, // GW17 = Blank!
+    ],
+  } as StudioPlayerItem;
+
+  const mockB = {
+    ...mockA,
+    id: 2,
+    webName: "Groß",
+    team: { id: 2, code: 36, name: "Brighton", nameAr: null, shortName: "BHA", shortNameAr: null },
+    positionId: 3,
+    positionShort: "MID",
+    nowCost: 63,
+    totalPoints: 92,
+    form: 4.4,
+    goalsScored: 5,
+    assists: 6,
+    minutes: 1330,
+    xgiPer90: 0.56,
+    defconPer90: 6.6,
+    xPtsNext: 5.1,
+    nextFixtures: [
+      { gameweekId: 16, opponentShortName: "IPS", isHome: true, difficulty: 2 },
+      { gameweekId: 17, opponentShortName: "FUL", isHome: false, difficulty: 2 },
+      { gameweekId: 18, opponentShortName: "MUN", isHome: true, difficulty: 3 },
+    ],
+  } as StudioPlayerItem;
+
+  const aligned = buildAlignedCompareFixtures(mockA, mockB, 5);
+  assert.equal(aligned.length, 3);
+  assert.equal(aligned[0].gameweekId, 16);
+  assert.equal(aligned[0].fixturesA.length, 2, "GW16 must retain both DGW fixtures for Player A");
+  assert.equal(aligned[1].gameweekId, 17);
+  assert.equal(aligned[1].fixturesA.length, 0, "GW17 must preserve Blank GW for Player A");
+  assert.equal(aligned[1].fixturesB.length, 1, "GW17 must preserve active fixture for Player B");
+
+  // 3. Verify lowerIsBetter (Price) and higherIsBetter (xPts) stat wins
+  const dict = getDictionary("en");
+  const rows = computeCompareStatRows({
+    statIds: COMPARE_DEFAULT_OUTFIELD_STATS,
+    playerA: mockA,
+    playerB: mockB,
+    dictionary: dict,
+    currentGwId: 16,
+  });
+  const priceRow = rows.find((r) => r.id === "price");
+  const xptsRow = rows.find((r) => r.id === "xpts");
+  assert.ok(priceRow && priceRow.bWins && !priceRow.aWins, "Lower price (£6.3m vs £15.8m) must win");
+  assert.ok(xptsRow && xptsRow.aWins && !xptsRow.bWins, "Higher GW xPts (7.4 vs 5.1) must win");
+  assert.ok(xptsRow.label.includes("16"), "GW xPts label must include active GW number");
+
+  console.log(
+    `✓ Player Comparison layout & engine verified across ${checked} format/setPieces/fixtures/stats permutations (0 collisions + DGW/BGW + Price/xPts math)`
+  );
+}
+
 checkLocalKits();
 checkManagersCatalog();
 checkUppercaseFixtures();
@@ -703,3 +889,4 @@ checkTokenAlphaHelper();
 checkLayoutGeometry();
 checkTeamRevealGeometry();
 checkTeamRevealOfficialFplRules();
+checkPlayerCompareEngine();

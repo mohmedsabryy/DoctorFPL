@@ -1,6 +1,6 @@
 import type { Locale } from "@/i18n/config";
 
-export type StudioToolId = "player_card" | "team_reveal";
+export type StudioToolId = "player_card" | "team_reveal" | "player_compare";
 
 export type StudioEntityKind = "player" | "manager";
 
@@ -122,7 +122,18 @@ export type StudioPlayerItem = {
   assists: number;
   cleanSheets: number;
   defcon: number;
+  minutes: number;
+  bonus: number;
+  xgiPer90: number;
+  defconPer90: number;
+  savesPer90: number;
+  xgcPer90: number;
+  valueSeason: number;
   xPtsNext: number | null;
+  xPtsGwId: number | null;
+  penaltiesOrder: number | null;
+  cornersOrder: number | null;
+  freekicksOrder: number | null;
   /** Official FPL availability code (`a` = available, `d` = doubtful, `i`/`s`/`u`/`n` = out). */
   status: string;
   /** Official FPL chance of playing next round (`0`, `25`, `50`, `75`, `100`, or `null`). */

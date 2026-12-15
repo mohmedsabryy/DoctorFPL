@@ -14,6 +14,7 @@ import { PlayerImage } from "@/components/player-image";
 import { FixtureStrip } from "@/components/players/fixture-strip";
 import { PlayerBadges } from "@/components/players/player-badges";
 import { PositionBadge } from "@/components/players/position-badge";
+import { SaveCompareImageDialog } from "@/components/players/save-compare-image-dialog";
 import { TeamBadge } from "@/components/team-badge";
 import {
   Dialog,
@@ -1547,18 +1548,31 @@ export function PlayerCompareDialog({
         className="flex max-h-[calc(100dvh-var(--dialog-inset))] flex-col gap-0 overflow-hidden rounded-3xl p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:m-0 max-sm:max-h-[94dvh] max-sm:max-w-none max-sm:rounded-t-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 sm:max-w-[var(--players-compare-width)]"
       >
         {/* Top Modal Header */}
-        <div className="bg-pitch-card flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-3 text-white sm:px-6 sm:py-3.5">
-          <DialogTitle className="font-sans text-base font-extrabold text-white sm:text-lg">
+        <div className="bg-pitch-card flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-3 text-white sm:px-6 sm:py-3.5">
+          <DialogTitle className="min-w-0 truncate font-sans text-base font-extrabold text-white sm:text-lg">
             {copy.compare.modalTitle}
           </DialogTitle>
           <DialogDescription className="sr-only">
             {copy.compare.modalTitle}
           </DialogDescription>
 
-          <DialogClose className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white outline-none focus-visible:ring-2 focus-visible:ring-white/70">
-            <X aria-hidden="true" className="size-4" />
-            <span className="sr-only">{dictionary.common.close}</span>
-          </DialogClose>
+          <div className="flex shrink-0 items-center gap-2">
+            {ready ? (
+              <SaveCompareImageDialog
+                playerA={playerA}
+                playerB={playerB}
+                fixturesA={fixturesA}
+                fixturesB={fixturesB}
+                locale={locale}
+                onNavigateStudio={() => handleDialogOpenChange(false)}
+              />
+            ) : null}
+
+            <DialogClose className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+              <X aria-hidden="true" className="size-4" />
+              <span className="sr-only">{dictionary.common.close}</span>
+            </DialogClose>
+          </div>
         </div>
 
         {/* Scrollable Comparison Workspace */}

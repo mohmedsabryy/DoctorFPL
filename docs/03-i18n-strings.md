@@ -3844,6 +3844,8 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.toolPlayerCard` | Player & Manager Card | بطاقة لاعب ومدرب |
 | `studio.toolPlayerCardShort` | Player Card | كروت اللاعبين |
 | `studio.toolTeamReveal` | Team Reveal | تشكيلة الجولة |
+| `studio.toolCompare` | Player Comparison | مقارنة لاعبين |
+| `studio.toolCompareShort` | Compare | مقارنة |
 | `studio.gwBadge` | GW {gw} | الجولة {gw} |
 | `studio.gwChipPrefix` | GW | GW |
 | `studio.pickerHeading` | Players & Managers | اللاعبون والمدربون |
@@ -4055,6 +4057,34 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.trRuleMaxMid` | Starting XI cannot exceed 5 midfielders. | لا يمكن أن يتجاوز خط الوسط 5 لاعبين في التشكيل الأساسي. |
 | `studio.trRuleMinFwd` | Starting XI must include at least 1 forward. | يجب تواجد مهاجم واحد على الأقل في التشكيل الأساسي. |
 | `studio.trRuleMaxFwd` | Starting XI cannot exceed 3 forwards. | لا يمكن أن يتجاوز الهجوم 3 مهاجمين في التشكيل الأساسي. |
+| `studio.langArabic` | عربي | عربي |
+| `studio.langEnglish` | EN | EN |
+| `studio.toggleOn` | On | مفعّل |
+| `studio.toggleOff` | Off | مغلق |
+| `studio.cmpQuickModalTitle` | Save Player Comparison Image | حفظ صورة مقارنة اللاعبين |
+| `studio.cmpPreviewAlt` | Player comparison graphic preview | معاينة صورة مقارنة اللاعبين |
+| `studio.cmpCustomizeInStudio` | Customize in Doctor Studio | تخصيص في دكتور استوديو |
+| `studio.cmpDefaultTitle` | Head-to-Head Comparison | مقارنة لاعبين |
+| `studio.cmpDefaultTitleGw` | Head-to-Head • GW {gw} | مقارنة لاعبين • الجولة {gw} |
+| `studio.cmpStatXpts` | Next GW xPts | النقاط المتوقعة (xPts) |
+| `studio.cmpStatXptsGw` | GW {gw} xPts | توقع الجولة {gw} (xPts) |
+| `studio.cmpStatXgcPer90` | xGC / 90 | xGC / 90 |
+| `studio.cmpOwnShort` | Own | الملكية |
+| `studio.cmpPickPlayerA` | Select 1st Player | اختر اللاعب الأول |
+| `studio.cmpPickPlayerB` | Select 2nd Player | اختر اللاعب الثاني |
+| `studio.cmpFlipSides` | Swap sides | تبديل الجهتين |
+| `studio.cmpFlipShort` | Flip | عكس |
+| `studio.cmpTabData` | Data | البيانات |
+| `studio.cmpTabStyle` | Style | التصميم |
+| `studio.cmpPlayersHeading` | Compare Players | اللاعبان |
+| `studio.cmpSampleDuel` | Sample Duel | مقارنة تجريبية |
+| `studio.cmpStatsSection` | Comparison Stats | إحصائيات المقارنة |
+| `studio.cmpShowSetPieces` | Set Pieces Bar | شريط الكرات الثابتة |
+| `studio.cmpSurfaceSection` | Card Style | نمط البطاقة |
+| `studio.cmpSurfaceSplit` | Split Broadcast | كحلي + أبيض |
+| `studio.cmpSurfaceGlass` | Studio Glass | زجاجي شفاف |
+| `studio.cmpPickBothBeforeExport` | Select both players to export the comparison. | اختر اللاعبين أولاً لتحميل صورة المقارنة. |
+| `studio.cmpFixturesCountPill` | {count} GWs | {count} جولات |
 
 ## 4. FPL glossary
 
@@ -4092,4 +4122,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3875 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3905 keys, generated from `src/i18n/dictionaries/en.ts`._
