@@ -17,7 +17,10 @@ import {
   formatCompactFixturePill,
 } from "../src/lib/studio-layout";
 import { PL_2026_MANAGERS_BY_CLUB } from "../src/lib/studio-managers";
-import { computeTeamRevealLayout } from "../src/lib/studio-team-layout";
+import {
+  computeTeamRevealLayout,
+  pitchSpanAtY,
+} from "../src/lib/studio-team-layout";
 import {
   findLegalAutoSlotForPlayer,
   getAllowedPositionsForSlot,
@@ -326,6 +329,19 @@ function checkTeamRevealGeometry() {
                 a.photoHeight >= 54,
                 `${format}/${formation} card ${a.uid} photoHeight too small (${a.photoHeight})`
               );
+
+              // Every starter card must stay strictly inside the angled 3D trapezoid touchlines
+              if (!a.uid.startsWith("bench_")) {
+                const spanAtTop = pitchSpanAtY(layout.pitch, a.y);
+                assert.ok(
+                  a.x >= spanAtTop.leftX + 12,
+                  `${format}/${formation} card ${a.uid} overhangs left touchline (${a.x} < ${spanAtTop.leftX + 12})`
+                );
+                assert.ok(
+                  a.x + a.width <= spanAtTop.rightX - 12,
+                  `${format}/${formation} card ${a.uid} overhangs right touchline (${a.x + a.width} > ${spanAtTop.rightX - 12})`
+                );
+              }
 
               for (let j = i + 1; j < allCards.length; j++) {
                 const b = allCards[j];

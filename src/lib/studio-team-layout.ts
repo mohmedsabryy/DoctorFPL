@@ -143,9 +143,18 @@ export function computeTeamRevealLayout(params: {
   const bottomLeftX = padX;
   const bottomRightX = W - padX;
   const pitchBottomW = bottomRightX - bottomLeftX;
-  const topInset = Math.round(pitchBottomW * 0.058);
+  const topInset = Math.round(pitchBottomW * 0.042);
   const topLeftX = bottomLeftX + topInset;
   const topRightX = bottomRightX - topInset;
+
+  const pitchBounds = {
+    topY: pitchTopY,
+    bottomY: pitchBottomY,
+    topLeftX,
+    topRightX,
+    bottomLeftX,
+    bottomRightX,
+  };
 
   const centerX = W / 2;
   const goalX = Math.round(centerX - goalW / 2);
@@ -187,11 +196,27 @@ export function computeTeamRevealLayout(params: {
           : 18;
 
   const maxStarterCols = Math.max(counts.def, counts.mid, counts.fwd, 4);
-  const starterRowInnerPad = Math.round(pitchBottomW * 0.02);
-  const starterGapX = maxStarterCols >= 5 ? 14 : 20;
-  const usablePitchRowW = pitchBottomW - starterRowInnerPad * 2;
+  const touchlineSafeInset = 18;
+  // Compute the narrowest trapezoid interior width where the widest line sits
+  // (DEF sits ~22% down the pitch, MID sits ~48% down) so 5-player rows stay
+  // strictly INSIDE the white touchlines without shrinking cards unnecessarily.
+  const widestLineYRatio =
+    counts.def >= maxStarterCols
+      ? 0.21
+      : counts.mid >= maxStarterCols
+        ? 0.45
+        : 0.62;
+  const widestLineSpan = pitchSpanAtY(
+    pitchBounds,
+    pitchTopY + pitchTotalH * widestLineYRatio
+  );
+  const starterGapX = maxStarterCols >= 5 ? 12 : 18;
+  const usableWidestRowW = Math.max(
+    300,
+    widestLineSpan.width - touchlineSafeInset * 2
+  );
   const maxCardWByCols = Math.floor(
-    (usablePitchRowW - starterGapX * (maxStarterCols - 1)) / maxStarterCols
+    (usableWidestRowW - starterGapX * (maxStarterCols - 1)) / maxStarterCols
   );
 
   // Compute exact starter & bench card sizing jointly so every row fits with 0 overlap
@@ -295,23 +320,31 @@ export function computeTeamRevealLayout(params: {
 
   for (const row of rowDefs) {
     const y = firstRowY + row.rowIdx * (starterCardH + effectiveGapY);
-    const gap =
-      row.count >= 5
-        ? Math.max(12, Math.floor((usablePitchRowW - row.count * starterCardW) / Math.max(1, row.count - 1)))
-        : row.count === 4
-          ? Math.min(34, Math.max(18, Math.floor((usablePitchRowW - row.count * starterCardW) / 4.2)))
-          : row.count === 3
-            ? Math.min(54, Math.max(24, Math.floor((usablePitchRowW - row.count * starterCardW) / 3.6)))
-            : row.count === 2
-              ? Math.min(82, Math.max(36, Math.floor((usablePitchRowW - row.count * starterCardW) / 3)))
-              : 0;
+    // Measure actual 3D trapezoid width at the top edge of this row so outer
+    // cards NEVER spill past the angled white touchlines.
+    const rowSpan = pitchSpanAtY(pitchBounds, y);
+    const rowUsableW = Math.max(
+      row.count * starterCardW,
+      rowSpan.width - touchlineSafeInset * 2
+    );
 
-    // Respect exact horizontal boundaries at all times
     const maxSafeGap =
       row.count > 1
-        ? Math.floor((usablePitchRowW - row.count * starterCardW) / (row.count - 1))
+        ? Math.floor((rowUsableW - row.count * starterCardW) / (row.count - 1))
         : 0;
-    const finalGap = row.count > 1 ? Math.min(gap, maxSafeGap) : 0;
+
+    const desiredGap =
+      row.count >= 5
+        ? Math.min(26, Math.max(10, Math.floor((rowUsableW - row.count * starterCardW) / 4.8)))
+        : row.count === 4
+          ? Math.min(34, Math.max(16, Math.floor((rowUsableW - row.count * starterCardW) / 4.2)))
+          : row.count === 3
+            ? Math.min(54, Math.max(24, Math.floor((rowUsableW - row.count * starterCardW) / 3.6)))
+            : row.count === 2
+              ? Math.min(82, Math.max(36, Math.floor((rowUsableW - row.count * starterCardW) / 3)))
+              : 0;
+
+    const finalGap = row.count > 1 ? Math.max(6, Math.min(desiredGap, maxSafeGap)) : 0;
 
     const totalRowW = row.count * starterCardW + Math.max(0, row.count - 1) * finalGap;
     const startX = Math.round(centerX - totalRowW / 2);
