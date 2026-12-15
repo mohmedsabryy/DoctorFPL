@@ -38,6 +38,7 @@ import { format, getDictionary } from "@/i18n/dictionaries";
 import { exportTeamRevealGraphic } from "@/lib/studio-team-exporter";
 import { positionBadgeShort } from "@/lib/studio-team-layout";
 import {
+  applyTeamCaptainBadge,
   computeSquadCounts,
   findLegalAutoSlotForPlayer,
   getAllowedPositionsForSlot,
@@ -613,20 +614,7 @@ export const StudioTeamWorkspace = forwardRef<
     (uid: string, badge: StudioCaptainBadge) => {
       setState((prev) => ({
         ...prev,
-        slots: prev.slots.map((s) => {
-          if (s.uid === uid) return { ...s, captainBadge: badge };
-          // Enforce unique Captain (C/TC) and unique Vice-Captain (V) across squad
-          if (
-            (badge === "C" || badge === "TC") &&
-            (s.captainBadge === "C" || s.captainBadge === "TC")
-          ) {
-            return { ...s, captainBadge: "none" };
-          }
-          if (badge === "V" && s.captainBadge === "V") {
-            return { ...s, captainBadge: "none" };
-          }
-          return s;
-        }),
+        slots: applyTeamCaptainBadge(prev.slots, uid, badge),
       }));
     },
     []

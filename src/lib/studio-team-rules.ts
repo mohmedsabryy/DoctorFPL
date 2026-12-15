@@ -5,7 +5,7 @@ import {
   type TeamRevealPosId,
   type TeamRevealSlot,
 } from "@/lib/studio-team-types";
-import type { StudioPlayerItem } from "@/lib/studio-types";
+import type { StudioCaptainBadge, StudioPlayerItem } from "@/lib/studio-types";
 
 /** Official FPL 15-player squad positional caps. */
 export const TEAM_REVEAL_SQUAD_QUOTA: Record<TeamRevealPosId, number> = {
@@ -624,4 +624,60 @@ function swapSlotPayloadsDirect(
   if (a.zone === "bench") a.captainBadge = "none";
   if (b.zone === "bench") b.captainBadge = "none";
   return next;
+}
+
+/**
+ * Applies a Captain (`C`), Triple Captain (`TC`), Vice-Captain (`V`), or
+ * removal (`none`) badge to `targetUid` with authentic official FPL swap logic:
+ * - Assigning `C` or `TC` to the current Vice-Captain automatically hands `V`
+ *   to the previous Captain/TC (so Vice-Captain never disappears).
+ * - Assigning `V` to the current Captain or Triple Captain automatically hands
+ *   their previous `C`/`TC` badge to the previous Vice-Captain (so Captain
+ *   never disappears).
+ */
+export function applyTeamCaptainBadge(
+  slots: readonly TeamRevealSlot[],
+  targetUid: string,
+  nextBadge: StudioCaptainBadge
+): TeamRevealSlot[] {
+  const target = slots.find((s) => s.uid === targetUid);
+  if (!target) return [...slots];
+
+  const oldTargetBadge = target.captainBadge;
+
+  // Explicit toggle-off (`none`): only clear this slot
+  if (nextBadge === "none") {
+    return slots.map((s) =>
+      s.uid === targetUid ? { ...s, captainBadge: "none" } : s
+    );
+  }
+
+  // Assigning Captain (`C`) or Triple Captain (`TC`)
+  if (nextBadge === "C" || nextBadge === "TC") {
+    const swapViceToPrevCap = oldTargetBadge === "V";
+    return slots.map((s) => {
+      if (s.uid === targetUid) {
+        return { ...s, captainBadge: nextBadge };
+      }
+      if (s.captainBadge === "C" || s.captainBadge === "TC") {
+        return { ...s, captainBadge: swapViceToPrevCap ? "V" : "none" };
+      }
+      return s;
+    });
+  }
+
+  // Assigning Vice-Captain (`V`)
+  const swapCapToPrevVice = oldTargetBadge === "C" || oldTargetBadge === "TC";
+  return slots.map((s) => {
+    if (s.uid === targetUid) {
+      return { ...s, captainBadge: "V" };
+    }
+    if (s.captainBadge === "V") {
+      return {
+        ...s,
+        captainBadge: swapCapToPrevVice ? oldTargetBadge : "none",
+      };
+    }
+    return s;
+  });
 }

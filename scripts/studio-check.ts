@@ -22,6 +22,7 @@ import {
   pitchSpanAtY,
 } from "../src/lib/studio-team-layout";
 import {
+  applyTeamCaptainBadge,
   findLegalAutoSlotForPlayer,
   getAllowedPositionsForSlot,
   validatePlacementIntoSlot,
@@ -600,8 +601,39 @@ function checkTeamRevealOfficialFplRules() {
     [1]
   );
 
+  // 11. Verify authentic C / TC <-> V automatic captaincy swaps (never drop V or C!)
+  const capTestBase = buildEmptyFormationSlots("3-4-3");
+  const getCap = (arr: typeof capTestBase, uid: string) =>
+    arr.find((s) => s.uid === uid)?.captainBadge;
+
+  // Haaland (fwd_0) = C, Gross (mid_0) = V
+  let capState = applyTeamCaptainBadge(capTestBase, "fwd_0", "C");
+  capState = applyTeamCaptainBadge(capState, "mid_0", "V");
+  assert.equal(getCap(capState, "fwd_0"), "C");
+  assert.equal(getCap(capState, "mid_0"), "V");
+
+  // Click C on V (Gross) -> Gross becomes C, Haaland automatically receives V!
+  const swapCtoV = applyTeamCaptainBadge(capState, "mid_0", "C");
+  assert.equal(getCap(swapCtoV, "mid_0"), "C");
+  assert.equal(getCap(swapCtoV, "fwd_0"), "V");
+
+  // Click TC on V (Gross) -> Gross becomes TC, Haaland automatically receives V!
+  const swapTCtoV = applyTeamCaptainBadge(capState, "mid_0", "TC");
+  assert.equal(getCap(swapTCtoV, "mid_0"), "TC");
+  assert.equal(getCap(swapTCtoV, "fwd_0"), "V");
+
+  // Click V on C (Haaland) -> Haaland becomes V, Gross automatically receives C!
+  const swapVtoC = applyTeamCaptainBadge(capState, "fwd_0", "V");
+  assert.equal(getCap(swapVtoC, "fwd_0"), "V");
+  assert.equal(getCap(swapVtoC, "mid_0"), "C");
+
+  // Click V on TC (Gross from swapTCtoV) -> Gross becomes V, Haaland automatically receives TC!
+  const swapVtoTC = applyTeamCaptainBadge(swapTCtoV, "mid_0", "V");
+  assert.equal(getCap(swapVtoTC, "mid_0"), "V");
+  assert.equal(getCap(swapVtoTC, "fwd_0"), "TC");
+
   console.log(
-    "✓ Team Reveal official FPL rules verified (2 GKP/5 DEF/5 MID/3 FWD quotas, max 3/club, strict slot positions & legal formation swaps)"
+    "✓ Team Reveal official FPL rules verified (2 GKP/5 DEF/5 MID/3 FWD quotas, max 3/club, strict slot positions, legal formation swaps & automatic C/TC <-> V swaps)"
   );
 }
 
