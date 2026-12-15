@@ -336,26 +336,42 @@ export function remapSlotsToFormation(
     if (match) assign(slot, match);
   }
 
-  // Pass 3: Place remaining bench GK in bench_0
+  // Pass 3: Place remaining bench GK strictly in bench_0
   const benchGk = nextSlots.find((s) => s.uid === "bench_0");
   if (benchGk && benchGk.playerId === null) {
     const gk = takeMatching((c) => c.posId === 1);
     if (gk) assign(benchGk, gk);
   }
 
-  // Pass 4: Fill remaining bench slots cleanly
-  for (const slot of nextSlots) {
-    if (slot.zone !== "bench" || slot.playerId !== null) continue;
-    const match =
-      takeMatching((c) => !c.wasStarter) ?? takeMatching(() => true);
-    if (match) assign(slot, match);
-  }
+  // Pass 4: Fill outfield bench slots (`bench_1..3`) strictly with remaining
+  // outfield players honoring the formation's exact remaining positional quota
+  const targetCounts = TEAM_REVEAL_FORMATION_COUNTS[targetFormation];
+  const benchQuota: Record<number, number> = {
+    2: Math.max(0, 5 - targetCounts.def),
+    3: Math.max(0, 5 - targetCounts.mid),
+    4: Math.max(0, 3 - targetCounts.fwd),
+  };
+  const placedBenchByPos: Record<number, number> = { 2: 0, 3: 0, 4: 0 };
 
-  // Pass 5: Any leftover player (e.g. from custom free-position setup) fills any open slot
   for (const slot of nextSlots) {
-    if (slot.playerId !== null) continue;
-    const leftover = takeMatching(() => true);
-    if (leftover) assign(slot, leftover);
+    if (slot.zone !== "bench" || slot.uid === "bench_0" || slot.playerId !== null) {
+      continue;
+    }
+    const match =
+      takeMatching(
+        (c) =>
+          c.posId === slot.expectedPos &&
+          (placedBenchByPos[c.posId] ?? 0) < (benchQuota[c.posId] ?? 0)
+      ) ??
+      takeMatching(
+        (c) =>
+          c.posId !== 1 &&
+          (placedBenchByPos[c.posId] ?? 0) < (benchQuota[c.posId] ?? 0)
+      );
+    if (match) {
+      assign(slot, match);
+      placedBenchByPos[match.posId] = (placedBenchByPos[match.posId] ?? 0) + 1;
+    }
   }
 
   return nextSlots;

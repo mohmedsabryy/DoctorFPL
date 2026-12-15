@@ -19,6 +19,12 @@ import {
 import { PL_2026_MANAGERS_BY_CLUB } from "../src/lib/studio-managers";
 import { computeTeamRevealLayout } from "../src/lib/studio-team-layout";
 import {
+  findLegalAutoSlotForPlayer,
+  getAllowedPositionsForSlot,
+  validatePlacementIntoSlot,
+  validateSlotSwap,
+} from "../src/lib/studio-team-rules";
+import {
   buildEmptyFormationSlots,
   remapSlotsToFormation,
   TEAM_REVEAL_FORMATIONS,
@@ -366,6 +372,223 @@ function checkTeamRevealGeometry() {
   );
 }
 
+function checkTeamRevealOfficialFplRules() {
+  const makePlayer = (
+    id: number,
+    positionId: 1 | 2 | 3 | 4,
+    teamId: number,
+    shortName: string
+  ): StudioPlayerItem =>
+    ({
+      id,
+      positionId,
+      team: { id: teamId, shortName, code: teamId, name: shortName, nameAr: null, shortNameAr: null },
+      webName: `P${id}`,
+      nowCost: 50,
+    }) as StudioPlayerItem;
+
+  const players: StudioPlayerItem[] = [
+    // 3 Brighton players + 4th Brighton candidate
+    makePlayer(1, 1, 5, "BHA"),
+    makePlayer(2, 2, 5, "BHA"),
+    makePlayer(3, 3, 5, "BHA"),
+    makePlayer(4, 2, 5, "BHA"), // 4th Brighton (must be blocked!)
+    makePlayer(5, 2, 5, "BHA"), // replacement Brighton DEF (must be allowed when replacing #2!)
+    // Other clubs
+    makePlayer(10, 1, 1, "ARS"),
+    makePlayer(11, 1, 7, "NEW"), // 3rd GK from distinct club (must be blocked by 2/2 GK quota!)
+    makePlayer(20, 2, 1, "ARS"),
+    makePlayer(21, 2, 2, "MCI"),
+    makePlayer(22, 2, 3, "LIV"),
+    makePlayer(23, 2, 4, "CHE"),
+    makePlayer(24, 2, 6, "TOT"), // 6th DEF (must be blocked!)
+    makePlayer(30, 3, 1, "ARS"),
+    makePlayer(31, 3, 2, "MCI"),
+    makePlayer(32, 3, 3, "LIV"),
+    makePlayer(33, 3, 4, "CHE"),
+    makePlayer(34, 3, 6, "TOT"), // 6th MID (must be blocked!)
+    makePlayer(40, 4, 2, "MCI"),
+    makePlayer(41, 4, 3, "LIV"), // e.g. Isak (FWD)
+    makePlayer(42, 4, 4, "CHE"),
+    makePlayer(43, 4, 6, "TOT"), // 4th FWD (must be blocked!)
+  ];
+  const map = new Map(players.map((p) => [p.id, p]));
+
+  const slots = buildEmptyFormationSlots("3-4-3");
+  const place = (uid: string, id: number) => {
+    const s = slots.find((sl) => sl.uid === uid);
+    assert.ok(s);
+    s.playerId = id;
+  };
+
+  // Fill a legal 15-man 3-4-3 squad (including 3 Brighton players: #1 GKP, #2 DEF, #3 MID)
+  place("gkp_0", 1);
+  place("def_0", 2);
+  place("def_1", 20);
+  place("def_2", 21);
+  place("mid_0", 3);
+  place("mid_1", 30);
+  place("mid_2", 31);
+  place("mid_3", 32);
+  place("fwd_0", 40);
+  place("fwd_1", 41);
+  place("fwd_2", 42);
+  place("bench_0", 10);
+  place("bench_1", 33);
+  place("bench_2", 22);
+  place("bench_3", 23);
+
+  // 1. Block placing Forward (#41 Isak) into MID slot
+  const fwdIntoMid = validatePlacementIntoSlot({
+    slots: buildEmptyFormationSlots("3-4-3"),
+    targetUid: "mid_3",
+    player: map.get(41)!,
+    formation: "3-4-3",
+    showBench: true,
+    playerMap: map,
+  });
+  assert.equal(fwdIntoMid.ok, false);
+  if (!fwdIntoMid.ok) assert.equal(fwdIntoMid.violation.code, "wrong_position");
+
+  // 2. Block placing Goalkeeper (#11 Trafford) into outfield bench slot `bench_1`
+  const gkIntoOutfieldBench = validatePlacementIntoSlot({
+    slots: buildEmptyFormationSlots("3-4-3"),
+    targetUid: "bench_1",
+    player: map.get(11)!,
+    formation: "3-4-3",
+    showBench: true,
+    playerMap: map,
+  });
+  assert.equal(gkIntoOutfieldBench.ok, false);
+  if (!gkIntoOutfieldBench.ok) {
+    assert.equal(gkIntoOutfieldBench.violation.code, "outfield_bench_only");
+  }
+
+  // 3. Block 3rd Goalkeeper via auto-place
+  const thirdGk = findLegalAutoSlotForPlayer({
+    slots,
+    player: map.get(11)!,
+    formation: "3-4-3",
+    showBench: true,
+    playerMap: map,
+  });
+  assert.equal(thirdGk.ok, false);
+  if (!thirdGk.ok) assert.equal(thirdGk.violation.code, "position_quota_full");
+
+  // 4. Block 4th Forward via auto-place
+  const fourthFwd = findLegalAutoSlotForPlayer({
+    slots,
+    player: map.get(43)!,
+    formation: "3-4-3",
+    showBench: true,
+    playerMap: map,
+  });
+  assert.equal(fourthFwd.ok, false);
+  if (!fourthFwd.ok) assert.equal(fourthFwd.violation.code, "position_quota_full");
+
+  // 5. Block 4th Brighton player into a non-Brighton DEF slot (`def_1` = Arsenal #20)
+  const fourthBrighton = validatePlacementIntoSlot({
+    slots,
+    targetUid: "def_1",
+    player: map.get(4)!,
+    formation: "3-4-3",
+    showBench: true,
+    playerMap: map,
+  });
+  assert.equal(fourthBrighton.ok, false);
+  if (!fourthBrighton.ok) assert.equal(fourthBrighton.violation.code, "club_limit");
+
+  // 6. ALLOW replacing an existing Brighton DEF (`def_0` = BHA #2) with another Brighton DEF (#5)
+  const replaceSameClub = validatePlacementIntoSlot({
+    slots,
+    targetUid: "def_0",
+    player: map.get(5)!,
+    formation: "3-4-3",
+    showBench: true,
+    playerMap: map,
+  });
+  assert.equal(replaceSameClub.ok, true);
+
+  // 7. Block cross-position starter swap (DEF <-> FWD) & GK <-> Outfield swap
+  const badStarterSwap = validateSlotSwap({
+    slots,
+    sourceUid: "def_0",
+    targetUid: "fwd_0",
+    formation: "3-4-3",
+    showBench: true,
+    playerMap: map,
+  });
+  assert.equal(badStarterSwap.ok, false);
+
+  const badGkSwap = validateSlotSwap({
+    slots,
+    sourceUid: "gkp_0",
+    targetUid: "bench_1",
+    formation: "3-4-3",
+    showBench: true,
+    playerMap: map,
+  });
+  assert.equal(badGkSwap.ok, false);
+
+  // 8. Block subbing off 3rd DEF for bench MID in 3-4-3 (violates min 3 DEF!)
+  const badMinDefSwap = validateSlotSwap({
+    slots,
+    sourceUid: "def_0",
+    targetUid: "bench_1",
+    formation: "3-4-3",
+    showBench: true,
+    playerMap: map,
+  });
+  assert.equal(badMinDefSwap.ok, false);
+  if (!badMinDefSwap.ok) {
+    assert.equal(badMinDefSwap.violation.code, "illegal_formation_min_def");
+  }
+
+  // 9. ALLOW legal cross-position Starter FWD <-> Bench MID in 3-4-3 -> auto-shifts to 3-5-2!
+  const goodFormationShift = validateSlotSwap({
+    slots,
+    sourceUid: "fwd_2",
+    targetUid: "bench_1",
+    formation: "3-4-3",
+    showBench: true,
+    playerMap: map,
+  });
+  assert.equal(goodFormationShift.ok, true);
+  if (goodFormationShift.ok) {
+    assert.equal(goodFormationShift.nextFormation, "3-5-2");
+    assert.equal(
+      goodFormationShift.nextSlots.filter((s) => s.playerId !== null).length,
+      15
+    );
+  }
+
+  // 10. Verify allowedPositions whitelist locks starter slots & bench GK strictly
+  assert.deepEqual(
+    getAllowedPositionsForSlot({
+      slots,
+      targetUid: "mid_2",
+      formation: "3-4-3",
+      showBench: true,
+      playerMap: map,
+    }),
+    [3]
+  );
+  assert.deepEqual(
+    getAllowedPositionsForSlot({
+      slots,
+      targetUid: "bench_0",
+      formation: "3-4-3",
+      showBench: true,
+      playerMap: map,
+    }),
+    [1]
+  );
+
+  console.log(
+    "✓ Team Reveal official FPL rules verified (2 GKP/5 DEF/5 MID/3 FWD quotas, max 3/club, strict slot positions & legal formation swaps)"
+  );
+}
+
 checkLocalKits();
 checkManagersCatalog();
 checkUppercaseFixtures();
@@ -373,3 +596,4 @@ checkClubTokensInCss();
 checkTokenAlphaHelper();
 checkLayoutGeometry();
 checkTeamRevealGeometry();
+checkTeamRevealOfficialFplRules();

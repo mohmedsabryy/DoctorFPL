@@ -48,6 +48,10 @@ type StudioPlayerPickerProps = {
   maxSelection?: number;
   /** Optional externally suggested position filter (`0=All, 1=GKP, 2=DEF, 3=MID, 4=FWD`). */
   preferredPosition?: number | null;
+  /** Optional strict whitelist of allowed FPL position IDs (e.g. `[2]` when targeting a DEF slot). */
+  allowedPositions?: number[] | null;
+  /** Optional validator returning a short badge label (e.g. `"3/3"`) when a player is blocked by FPL rules. */
+  getPlayerBlockedTag?: (player: StudioPlayerItem) => string | null;
   /** Optional banner message shown above search (e.g. targeting a specific pitch slot). */
   targetPrompt?: string | null;
   onClearTarget?: () => void;
@@ -174,6 +178,8 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
   hideManagers = false,
   maxSelection = STUDIO_MAX_PLAYERS,
   preferredPosition = null,
+  allowedPositions = null,
+  getPlayerBlockedTag,
   targetPrompt = null,
   onClearTarget,
   searchInputRef,
@@ -201,12 +207,33 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
     }
   }, [hideManagers, entityTab]);
 
+  const allowedPosKey = allowedPositions ? allowedPositions.join(",") : "";
+
   useEffect(() => {
+    if (allowedPositions && allowedPositions.length === 1) {
+      setPositionFilter(allowedPositions[0]);
+      setVisibleLimit(BATCH_SIZE);
+      return;
+    }
+    if (allowedPositions && allowedPositions.length > 1) {
+      if (
+        preferredPosition !== null &&
+        preferredPosition !== undefined &&
+        allowedPositions.includes(preferredPosition)
+      ) {
+        setPositionFilter(preferredPosition);
+      } else {
+        setPositionFilter(0);
+      }
+      setVisibleLimit(BATCH_SIZE);
+      return;
+    }
     if (preferredPosition !== null && preferredPosition !== undefined) {
       setPositionFilter(preferredPosition);
       setVisibleLimit(BATCH_SIZE);
     }
-  }, [preferredPosition]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preferredPosition, allowedPosKey]);
 
   // Pre-build bilingual player search tokens
   const searchablePlayers = useMemo(() => {
@@ -235,10 +262,15 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
 
   const filteredPlayers = useMemo(() => {
     const token = normalizeSearchToken(deferredQuery.trim());
+    const allowedSet =
+      allowedPositions && allowedPositions.length > 0
+        ? new Set(allowedPositions)
+        : null;
     const matches: StudioPlayerItem[] = [];
 
     for (const entry of searchablePlayers) {
       const p = entry.player;
+      if (allowedSet && !allowedSet.has(p.positionId)) continue;
       if (positionFilter !== 0 && p.positionId !== positionFilter) continue;
       if (teamFilter !== 0 && p.team.id !== teamFilter) continue;
       if (token && !entry.haystack.includes(token)) continue;
@@ -252,7 +284,14 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
     });
 
     return matches;
-  }, [searchablePlayers, deferredQuery, positionFilter, teamFilter, sortMetric]);
+  }, [
+    searchablePlayers,
+    allowedPositions,
+    deferredQuery,
+    positionFilter,
+    teamFilter,
+    sortMetric,
+  ]);
 
   const filteredManagers = useMemo(() => {
     const token = normalizeSearchToken(deferredQuery.trim());
@@ -387,19 +426,29 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
           <div className="mt-2 grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1">
             {positionTabs.map((tab) => {
               const active = positionFilter === tab.id;
+              const isLockedOut =
+                allowedPositions !== null &&
+                allowedPositions.length > 0 &&
+                (tab.id === 0
+                  ? allowedPositions.length === 1
+                  : !allowedPositions.includes(tab.id));
               return (
                 <button
                   key={tab.id}
                   type="button"
+                  disabled={isLockedOut}
                   onClick={() => {
+                    if (isLockedOut) return;
                     setPositionFilter(tab.id);
                     setVisibleLimit(BATCH_SIZE);
                   }}
                   className={cn(
-                    "cursor-pointer whitespace-nowrap rounded-lg py-1.5 text-center text-micro font-bold transition-colors",
-                    active
-                      ? "bg-navy text-white shadow-xs"
-                      : "text-slate-700 hover:text-navy"
+                    "whitespace-nowrap rounded-lg py-1.5 text-center text-micro font-bold transition-colors",
+                    isLockedOut
+                      ? "cursor-not-allowed text-slate-400 opacity-45"
+                      : active
+                        ? "cursor-pointer bg-navy text-white shadow-xs"
+                        : "cursor-pointer text-slate-700 hover:text-navy"
                   )}
                 >
                   {tab.label}
@@ -644,7 +693,11 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
             {visiblePlayers.map((player) => {
               const key = `player:${player.id}`;
               const isAdded = selectedEntityKeys.has(key);
-              const disabled = !isAdded && atMax;
+              const blockedTag =
+                !isAdded && getPlayerBlockedTag
+                  ? getPlayerBlockedTag(player)
+                  : null;
+              const disabled = !isAdded && !getPlayerBlockedTag && atMax;
               return (
                 <button
                   key={player.id}
@@ -655,7 +708,9 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
                     "studio-player-row-cv group flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-2 py-1.5 text-start transition-colors",
                     isAdded
                       ? "border-pitch/55 bg-pitch-soft/80"
-                      : "border-transparent bg-slate-50/80 hover:border-slate-200 hover:bg-white",
+                      : blockedTag
+                        ? "border-transparent bg-slate-50/60 opacity-55 hover:bg-slate-100/80"
+                        : "border-transparent bg-slate-50/80 hover:border-slate-200 hover:bg-white",
                     disabled && "cursor-not-allowed opacity-45"
                   )}
                 >
@@ -690,20 +745,29 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
                     <span className="text-xs font-extrabold tabular-nums text-navy">
                       {formatSortValue(player, sortMetric)}
                     </span>
-                    <span
-                      className={cn(
-                        "flex size-7 items-center justify-center rounded-lg transition-colors",
-                        isAdded
-                          ? "bg-pitch text-navy-deep shadow-xs"
-                          : "bg-white text-navy ring-1 ring-slate-200 group-hover:bg-navy group-hover:text-white group-hover:ring-navy"
-                      )}
-                    >
-                      {isAdded ? (
-                        <Check className="size-3.5 stroke-[2.6]" />
-                      ) : (
-                        <Plus className="size-3.5 stroke-[2.5]" />
-                      )}
-                    </span>
+                    {blockedTag ? (
+                      <span
+                        dir="ltr"
+                        className="inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-slate-200/90 px-1.5 text-chip-gw font-black tabular-nums text-slate-600"
+                      >
+                        {blockedTag}
+                      </span>
+                    ) : (
+                      <span
+                        className={cn(
+                          "flex size-7 items-center justify-center rounded-lg transition-colors",
+                          isAdded
+                            ? "bg-pitch text-navy-deep shadow-xs"
+                            : "bg-white text-navy ring-1 ring-slate-200 group-hover:bg-navy group-hover:text-white group-hover:ring-navy"
+                        )}
+                      >
+                        {isAdded ? (
+                          <Check className="size-3.5 stroke-[2.6]" />
+                        ) : (
+                          <Plus className="size-3.5 stroke-[2.5]" />
+                        )}
+                      </span>
+                    )}
                   </div>
                 </button>
               );

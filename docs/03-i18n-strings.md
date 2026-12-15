@@ -4039,6 +4039,22 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.trSwapModeBanner` | Tap another slot on the pitch to swap | اختر مكانًا آخر في الملعب للتبديل معه |
 | `studio.trPickSlotPrompt` | Pick a {pos} for this slot | اختر لاعب ({pos}) لهذا المركز |
 | `studio.trAddPlayerBeforeExport` | Add at least one player to the pitch first. | أضف لاعبًا واحدًا على الأقل في الملعب أولًا. |
+| `studio.trRuleBlockedShort` | Locked | مقفل |
+| `studio.trRuleFullShort` | Full | مكتمل |
+| `studio.trRuleClubLimit` | Max {max} players allowed from the same club ({club}). | الحد الأقصى {max} لاعبين فقط من نفس النادي ({club}). |
+| `studio.trRuleWrongPosition` | This slot only accepts {pos} players. | هذا المركز مخصّص للاعبي ({pos}) فقط. |
+| `studio.trRuleGkOnly` | This bench slot is reserved for a Goalkeeper (GKP). | هذا المكان في الدكة مخصّص لحارس المرمى فقط. |
+| `studio.trRuleOutfieldOnly` | Goalkeepers cannot be placed in an outfield bench slot. | لا يمكن وضع حارس مرمى في مركز لاعب ميداني على الدكة. |
+| `studio.trRulePosFull` | Maximum {max} {pos} players already selected for this formation. | اكتمل الحد الأقصى لمركز ({pos}) وهو {max} لاعبين لهذا التشكيل. |
+| `studio.trRuleAlreadyInSquad` | This player is already in your squad. | هذا اللاعب موجود بالفعل في تشكيلتك. |
+| `studio.trRuleSwapGkOnly` | Goalkeepers can only swap with another goalkeeper. | لا يمكن تبديل حارس المرمى إلا مع حارس مرمى آخر. |
+| `studio.trRuleSwapSamePos` | Starting players can only swap within the same position. | اللاعبون الأساسيون يُبدّلون داخل نفس المركز فقط. |
+| `studio.trRuleMinDef` | Starting XI must include at least 3 defenders. | يجب تواجد 3 مدافعين على الأقل في التشكيل الأساسي. |
+| `studio.trRuleMaxDef` | Starting XI cannot exceed 5 defenders. | لا يمكن أن يتجاوز التشكيل الأساسي 5 مدافعين. |
+| `studio.trRuleMinMid` | Starting XI must include at least 2 midfielders. | يجب تواجد لاعبين اثنين على الأقل في خط الوسط. |
+| `studio.trRuleMaxMid` | Starting XI cannot exceed 5 midfielders. | لا يمكن أن يتجاوز خط الوسط 5 لاعبين في التشكيل الأساسي. |
+| `studio.trRuleMinFwd` | Starting XI must include at least 1 forward. | يجب تواجد مهاجم واحد على الأقل في التشكيل الأساسي. |
+| `studio.trRuleMaxFwd` | Starting XI cannot exceed 3 forwards. | لا يمكن أن يتجاوز الهجوم 3 مهاجمين في التشكيل الأساسي. |
 
 ## 4. FPL glossary
 
@@ -4076,4 +4092,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3859 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3875 keys, generated from `src/i18n/dictionaries/en.ts`._

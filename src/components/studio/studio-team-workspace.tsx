@@ -38,12 +38,23 @@ import { format, getDictionary } from "@/i18n/dictionaries";
 import { exportTeamRevealGraphic } from "@/lib/studio-team-exporter";
 import { positionBadgeShort } from "@/lib/studio-team-layout";
 import {
+  computeSquadCounts,
+  findLegalAutoSlotForPlayer,
+  getAllowedPositionsForSlot,
+  getBenchQuotaForFormation,
+  TEAM_REVEAL_MAX_PER_CLUB,
+  validatePlacementIntoSlot,
+  validateSlotSwap,
+  type TeamRevealRuleViolation,
+} from "@/lib/studio-team-rules";
+import {
   buildEmptyFormationSlots,
   buildTemplateTeamSlots,
   computeTeamRevealSummary,
   remapSlotsToFormation,
   type StudioTeamRevealState,
   type TeamRevealFormation,
+  type TeamRevealPosId,
   type TeamRevealSlot,
 } from "@/lib/studio-team-types";
 import type {
@@ -174,21 +185,195 @@ export const StudioTeamWorkspace = forwardRef<
     [state.slots, targetPickUid]
   );
 
+  const allowedPositionsForPicker = useMemo(() => {
+    if (!targetPickUid) return null;
+    return getAllowedPositionsForSlot({
+      slots: state.slots,
+      targetUid: targetPickUid,
+      formation: state.formation,
+      showBench: state.showBench,
+      playerMap,
+    });
+  }, [targetPickUid, state.slots, state.formation, state.showBench, playerMap]);
+
   const targetPrompt = useMemo(() => {
     if (!targetedSlot) return null;
+    if (allowedPositionsForPicker && allowedPositionsForPicker.length > 1) {
+      const joined = allowedPositionsForPicker
+        .map((p) => positionBadgeShort(p, locale, dictionary))
+        .join(" / ");
+      return format(copy.trPickSlotPrompt, { pos: joined });
+    }
     const posLabel = positionBadgeShort(
       targetedSlot.expectedPos,
       locale,
       dictionary
     );
     return format(copy.trPickSlotPrompt, { pos: posLabel });
-  }, [targetedSlot, locale, dictionary, copy.trPickSlotPrompt]);
+  }, [
+    targetedSlot,
+    allowedPositionsForPicker,
+    locale,
+    dictionary,
+    copy.trPickSlotPrompt,
+  ]);
+
+  const formatRuleViolation = useCallback(
+    (violation: TeamRevealRuleViolation): string => {
+      switch (violation.code) {
+        case "club_limit":
+          return format(copy.trRuleClubLimit, {
+            club: violation.clubShort,
+            max: violation.max,
+          });
+        case "wrong_position":
+          return format(copy.trRuleWrongPosition, {
+            pos: positionBadgeShort(violation.expectedPos, locale, dictionary),
+          });
+        case "gk_bench_only":
+          return copy.trRuleGkOnly;
+        case "outfield_bench_only":
+          return copy.trRuleOutfieldOnly;
+        case "position_quota_full":
+        case "bench_position_quota_full":
+        case "no_empty_slot_for_position":
+          return format(copy.trRulePosFull, {
+            pos: positionBadgeShort(violation.posId, locale, dictionary),
+            max:
+              "max" in violation
+                ? violation.max
+                : violation.posId === 1
+                  ? 2
+                  : violation.posId === 4
+                    ? 3
+                    : 5,
+          });
+        case "already_in_squad":
+          return copy.trRuleAlreadyInSquad;
+        case "invalid_swap_gk":
+          return copy.trRuleSwapGkOnly;
+        case "invalid_swap_starter_positions":
+          return copy.trRuleSwapSamePos;
+        case "illegal_formation_min_def":
+          return copy.trRuleMinDef;
+        case "illegal_formation_max_def":
+          return copy.trRuleMaxDef;
+        case "illegal_formation_min_mid":
+          return copy.trRuleMinMid;
+        case "illegal_formation_max_mid":
+          return copy.trRuleMaxMid;
+        case "illegal_formation_min_fwd":
+          return copy.trRuleMinFwd;
+        case "illegal_formation_max_fwd":
+          return copy.trRuleMaxFwd;
+      }
+    },
+    [copy, locale, dictionary]
+  );
+
+  const getPlayerBlockedTag = useCallback(
+    (player: StudioPlayerItem): string | null => {
+      if (targetPickUid) {
+        const res = validatePlacementIntoSlot({
+          slots: state.slots,
+          targetUid: targetPickUid,
+          player,
+          formation: state.formation,
+          showBench: state.showBench,
+          playerMap,
+        });
+        if (res.ok) return null;
+        if (res.violation.code === "club_limit") {
+          return `${TEAM_REVEAL_MAX_PER_CLUB}/${TEAM_REVEAL_MAX_PER_CLUB}`;
+        }
+        return copy.trRuleBlockedShort;
+      }
+
+      const auto = findLegalAutoSlotForPlayer({
+        slots: state.slots,
+        player,
+        formation: state.formation,
+        showBench: state.showBench,
+        playerMap,
+      });
+      if (auto.ok) return null;
+      if (auto.violation.code === "club_limit") {
+        return `${TEAM_REVEAL_MAX_PER_CLUB}/${TEAM_REVEAL_MAX_PER_CLUB}`;
+      }
+      if (auto.violation.code === "position_quota_full") {
+        return `${auto.violation.max}/${auto.violation.max}`;
+      }
+      return copy.trRuleFullShort;
+    },
+    [
+      targetPickUid,
+      state.slots,
+      state.formation,
+      state.showBench,
+      playerMap,
+      copy.trRuleBlockedShort,
+      copy.trRuleFullShort,
+    ]
+  );
 
   const handleUpdateState = useCallback(
     (patch: Partial<StudioTeamRevealState>) => {
-      setState((prev) => ({ ...prev, ...patch }));
+      setState((prev) => {
+        const next: StudioTeamRevealState = { ...prev, ...patch };
+        // If re-enabling the bench after editing starters in 11-only mode,
+        // sanitize hidden bench slots so no duplicate, 4th club player, or
+        // position-quota overflow can ever appear.
+        if (patch.showBench === true && !prev.showBench) {
+          const starterCounts = computeSquadCounts({
+            slots: next.slots,
+            showBench: false,
+            playerMap,
+          });
+          const benchQuota = getBenchQuotaForFormation(next.formation);
+          const benchPosUsed: Record<TeamRevealPosId, number> = {
+            1: 0,
+            2: 0,
+            3: 0,
+            4: 0,
+          };
+          const clubUsed = new Map(starterCounts.clubCounts);
+          const placed = new Set(starterCounts.placedPlayerIds);
+
+          next.slots = next.slots.map((slot) => {
+            if (slot.zone !== "bench" || slot.playerId === null) return slot;
+            const p = playerMap.get(slot.playerId);
+            if (!p) return { ...slot, playerId: null };
+            const pos = p.positionId as TeamRevealPosId;
+            const isGkMismatch =
+              (slot.uid === "bench_0" && pos !== 1) ||
+              (slot.uid !== "bench_0" && pos === 1);
+            const exceedsPos = benchPosUsed[pos] >= benchQuota[pos];
+            const exceedsClub =
+              (clubUsed.get(p.team.id) ?? 0) >= TEAM_REVEAL_MAX_PER_CLUB;
+
+            if (isGkMismatch || exceedsPos || exceedsClub || placed.has(p.id)) {
+              return {
+                ...slot,
+                playerId: null,
+                captainBadge: "none",
+                availabilityFlag: "auto",
+                visualModeOverride: undefined,
+                customName: undefined,
+                customSubtext: undefined,
+                customPhotoUrl: null,
+              };
+            }
+
+            benchPosUsed[pos] += 1;
+            clubUsed.set(p.team.id, (clubUsed.get(p.team.id) ?? 0) + 1);
+            placed.add(p.id);
+            return slot;
+          });
+        }
+        return next;
+      });
     },
-    []
+    [playerMap]
   );
 
   const handleChangeFormation = useCallback(
@@ -241,100 +426,141 @@ export const StudioTeamWorkspace = forwardRef<
       const player = playerMap.get(playerId);
       if (!player) return;
 
-      setState((prev) => {
-        const nextSlots = prev.slots.map((s) => ({ ...s }));
-        const existingIdx = nextSlots.findIndex((s) => s.playerId === playerId);
-
-        // Mode A: Filling or replacing a specifically targeted pitch slot
-        if (targetPickUid) {
-          const targetIdx = nextSlots.findIndex((s) => s.uid === targetPickUid);
-          if (targetIdx < 0) return prev;
-          const target = nextSlots[targetIdx];
-
-          if (existingIdx >= 0 && existingIdx !== targetIdx) {
-            // Seamlessly swap player out of their old slot into the target slot
-            const other = nextSlots[existingIdx];
-            const prevTargetPlayerId = target.playerId;
-            target.playerId = other.playerId;
-            target.customName = other.customName;
-            target.customSubtext = other.customSubtext;
-            target.customPhotoUrl = other.customPhotoUrl;
-            target.availabilityFlag = other.availabilityFlag;
-            target.visualModeOverride = other.visualModeOverride;
-
-            other.playerId = prevTargetPlayerId;
-            other.captainBadge = "none";
-            other.customName = undefined;
-            other.customSubtext = undefined;
-            other.customPhotoUrl = null;
-            other.availabilityFlag = "auto";
-            other.visualModeOverride = undefined;
-          } else if (existingIdx < 0) {
-            target.playerId = playerId;
-            target.customName = undefined;
-            target.customSubtext = undefined;
-            target.customPhotoUrl = null;
-            target.availabilityFlag = "auto";
-            target.visualModeOverride = undefined;
-          }
-
-          return { ...prev, slots: nextSlots };
-        }
-
-        // Mode B: Toggle off if already placed on pitch
-        if (existingIdx >= 0) {
-          const removed = nextSlots[existingIdx];
-          const oldUrl = slotPhotoUrlsRef.current.get(removed.uid);
-          if (oldUrl) {
-            URL.revokeObjectURL(oldUrl);
-            slotPhotoUrlsRef.current.delete(removed.uid);
-          }
-          nextSlots[existingIdx] = {
-            ...removed,
-            playerId: null,
-            captainBadge: "none",
-            availabilityFlag: "auto",
-            visualModeOverride: undefined,
-            customName: undefined,
-            customSubtext: undefined,
-            customPhotoUrl: null,
-          };
-          return { ...prev, slots: nextSlots };
-        }
-
-        // Mode C: Smart Auto-Place into matching empty starter -> matching empty bench -> any empty slot
-        const eligible = prev.showBench
-          ? nextSlots
-          : nextSlots.filter((s) => s.zone === "starter");
-
-        const dest =
-          eligible.find(
-            (s) =>
-              s.zone === "starter" &&
-              s.playerId === null &&
-              s.expectedPos === player.positionId
-          ) ??
-          eligible.find(
-            (s) =>
-              s.zone === "bench" &&
-              s.playerId === null &&
-              s.expectedPos === player.positionId
-          ) ??
-          eligible.find((s) => s.zone === "bench" && s.playerId === null) ??
-          eligible.find((s) => s.playerId === null);
-
-        if (!dest) return prev;
-        dest.playerId = playerId;
-        dest.availabilityFlag = "auto";
-        return { ...prev, slots: nextSlots };
-      });
-
+      // Mode A: Filling or replacing a specifically targeted pitch slot (strict FPL rules!)
       if (targetPickUid) {
+        const validation = validatePlacementIntoSlot({
+          slots: state.slots,
+          targetUid: targetPickUid,
+          player,
+          formation: state.formation,
+          showBench: state.showBench,
+          playerMap,
+        });
+        if (!validation.ok) {
+          toastError(
+            "studio-team-rule",
+            formatRuleViolation(validation.violation)
+          );
+          return;
+        }
+
+        const existingSlot = state.slots.find(
+          (s) =>
+            (state.showBench || s.zone === "starter") &&
+            s.playerId === playerId &&
+            s.uid !== targetPickUid
+        );
+
+        if (existingSlot) {
+          const swapRes = validateSlotSwap({
+            slots: state.slots,
+            sourceUid: existingSlot.uid,
+            targetUid: targetPickUid,
+            formation: state.formation,
+            showBench: state.showBench,
+            playerMap,
+          });
+          if (!swapRes.ok) {
+            toastError(
+              "studio-team-rule",
+              formatRuleViolation(swapRes.violation)
+            );
+            return;
+          }
+          setState((prev) => ({
+            ...prev,
+            formation: swapRes.nextFormation,
+            slots: swapRes.nextSlots,
+          }));
+        } else {
+          setState((prev) => ({
+            ...prev,
+            slots: prev.slots.map((s) =>
+              s.uid === targetPickUid
+                ? {
+                    ...s,
+                    playerId,
+                    customName: undefined,
+                    customSubtext: undefined,
+                    customPhotoUrl: null,
+                    availabilityFlag: "auto",
+                    visualModeOverride: undefined,
+                  }
+                : s
+            ),
+          }));
+        }
+
         setTargetPickUid(null);
         setMobileSheet(null);
+        return;
       }
+
+      // Mode B: Toggle off if player is already placed in a visible slot
+      const existingVisible = state.slots.find(
+        (s) => (state.showBench || s.zone === "starter") && s.playerId === playerId
+      );
+      if (existingVisible) {
+        const oldUrl = slotPhotoUrlsRef.current.get(existingVisible.uid);
+        if (oldUrl) {
+          URL.revokeObjectURL(oldUrl);
+          slotPhotoUrlsRef.current.delete(existingVisible.uid);
+        }
+        setState((prev) => ({
+          ...prev,
+          slots: prev.slots.map((s) =>
+            s.uid === existingVisible.uid
+              ? {
+                  ...s,
+                  playerId: null,
+                  captainBadge: "none",
+                  availabilityFlag: "auto",
+                  visualModeOverride: undefined,
+                  customName: undefined,
+                  customSubtext: undefined,
+                  customPhotoUrl: null,
+                }
+              : s
+          ),
+        }));
+        return;
+      }
+
+      // Mode C: Strict Auto-Place enforcing 2 GKP / 5 DEF / 5 MID / 3 FWD & max 3 per club
+      const autoSlot = findLegalAutoSlotForPlayer({
+        slots: state.slots,
+        player,
+        formation: state.formation,
+        showBench: state.showBench,
+        playerMap,
+      });
+
+      if (!autoSlot.ok) {
+        toastError("studio-team-rule", formatRuleViolation(autoSlot.violation));
+        return;
+      }
+
+      setState((prev) => ({
+        ...prev,
+        slots: prev.slots.map((s) =>
+          s.uid === autoSlot.targetUid
+            ? {
+                ...s,
+                playerId,
+                availabilityFlag: "auto",
+              }
+            : s
+        ),
+      }));
     },
-    [playerMap, targetPickUid]
+    [
+      playerMap,
+      targetPickUid,
+      state.slots,
+      state.formation,
+      state.showBench,
+      formatRuleViolation,
+    ]
   );
 
   const handlePickForSlot = useCallback((uid: string) => {
@@ -356,42 +582,31 @@ export const StudioTeamWorkspace = forwardRef<
 
   const handleCompleteSwapPositions = useCallback(
     (sourceUid: string, targetUid: string) => {
-      setState((prev) => {
-        const next = prev.slots.map((s) => ({ ...s }));
-        const a = next.find((s) => s.uid === sourceUid);
-        const b = next.find((s) => s.uid === targetUid);
-        if (!a || !b) return prev;
-
-        const payloadA = {
-          playerId: a.playerId,
-          captainBadge: a.captainBadge,
-          availabilityFlag: a.availabilityFlag,
-          visualModeOverride: a.visualModeOverride,
-          customName: a.customName,
-          customSubtext: a.customSubtext,
-          customPhotoUrl: a.customPhotoUrl,
-        };
-        const payloadB = {
-          playerId: b.playerId,
-          captainBadge: b.captainBadge,
-          availabilityFlag: b.availabilityFlag,
-          visualModeOverride: b.visualModeOverride,
-          customName: b.customName,
-          customSubtext: b.customSubtext,
-          customPhotoUrl: b.customPhotoUrl,
-        };
-
-        Object.assign(a, payloadB);
-        Object.assign(b, payloadA);
-        // Never keep a captaincy badge on a bench slot
-        if (a.zone === "bench") a.captainBadge = "none";
-        if (b.zone === "bench") b.captainBadge = "none";
-        return { ...prev, slots: next };
+      const swapRes = validateSlotSwap({
+        slots: state.slots,
+        sourceUid,
+        targetUid,
+        formation: state.formation,
+        showBench: state.showBench,
+        playerMap,
       });
+
+      if (!swapRes.ok) {
+        toastError("studio-team-rule", formatRuleViolation(swapRes.violation));
+        setSwapSourceUid(null);
+        setSelectedUid(null);
+        return;
+      }
+
+      setState((prev) => ({
+        ...prev,
+        formation: swapRes.nextFormation,
+        slots: swapRes.nextSlots,
+      }));
       setSwapSourceUid(null);
       setSelectedUid(null);
     },
-    []
+    [state.slots, state.formation, state.showBench, playerMap, formatRuleViolation]
   );
 
   const handleSetCaptain = useCallback(
@@ -750,6 +965,8 @@ export const StudioTeamWorkspace = forwardRef<
             hideManagers
             maxSelection={summary.totalSlots}
             preferredPosition={targetedSlot?.expectedPos ?? null}
+            allowedPositions={allowedPositionsForPicker}
+            getPlayerBlockedTag={getPlayerBlockedTag}
             targetPrompt={targetPrompt}
             onClearTarget={() => setTargetPickUid(null)}
             onSelectEntity={handleSelectEntity}
@@ -974,6 +1191,8 @@ export const StudioTeamWorkspace = forwardRef<
               hideManagers
               maxSelection={summary.totalSlots}
               preferredPosition={targetedSlot?.expectedPos ?? null}
+              allowedPositions={allowedPositionsForPicker}
+              getPlayerBlockedTag={getPlayerBlockedTag}
               targetPrompt={targetPrompt}
               onClearTarget={() => setTargetPickUid(null)}
               onSelectEntity={handleSelectEntity}
