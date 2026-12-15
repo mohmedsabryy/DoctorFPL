@@ -321,19 +321,53 @@ export function remapSlotsToFormation(
   };
 
   // Pass 1: Keep starters in matching positional starter slots first
+  // (prioritize Captain / TC / Vice-Captain so armbands stay on the pitch when a line shrinks)
   for (const slot of nextSlots) {
     if (slot.zone !== "starter") continue;
-    const match = takeMatching(
-      (c) => c.wasStarter && c.posId === slot.expectedPos
-    );
+    const match =
+      takeMatching(
+        (c) =>
+          c.wasStarter &&
+          c.posId === slot.expectedPos &&
+          (c.captainBadge === "C" || c.captainBadge === "TC")
+      ) ??
+      takeMatching(
+        (c) =>
+          c.wasStarter &&
+          c.posId === slot.expectedPos &&
+          c.captainBadge === "V"
+      ) ??
+      takeMatching((c) => c.wasStarter && c.posId === slot.expectedPos);
     if (match) assign(slot, match);
   }
 
   // Pass 2: Promote matching-position bench players into newly opened starter slots
+  const promotedStarterSlots: TeamRevealSlot[] = [];
   for (const slot of nextSlots) {
     if (slot.zone !== "starter" || slot.playerId !== null) continue;
     const match = takeMatching((c) => c.posId === slot.expectedPos);
-    if (match) assign(slot, match);
+    if (match) {
+      assign(slot, match);
+      promotedStarterSlots.push(slot);
+    }
+  }
+
+  // If a Captain or Vice-Captain starter was forced to the bench by a shrinking line,
+  // hand their armband to a newly promoted starter (or open starter) so badges never vanish.
+  const displacedBadges = carried
+    .filter((_, idx) => !usedIdx.has(idx))
+    .map((c) => c.captainBadge)
+    .filter((b) => b !== "none");
+  for (const badge of displacedBadges) {
+    const recipient =
+      promotedStarterSlots.find((s) => s.captainBadge === "none") ??
+      nextSlots.find(
+        (s) =>
+          s.zone === "starter" &&
+          s.playerId !== null &&
+          s.captainBadge === "none"
+      );
+    if (recipient) recipient.captainBadge = badge;
   }
 
   // Pass 3: Place remaining bench GK strictly in bench_0

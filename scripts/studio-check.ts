@@ -632,8 +632,66 @@ function checkTeamRevealOfficialFplRules() {
   assert.equal(getCap(swapVtoTC, "mid_0"), "V");
   assert.equal(getCap(swapVtoTC, "fwd_0"), "TC");
 
+  // 12. Verify incoming bench sub INHERITS outgoing starter's C / TC / V badge (both same-pos & formation-shift!)
+  const subCapSlots = slots.map((s) => ({ ...s }));
+  subCapSlots.find((s) => s.uid === "def_0")!.captainBadge = "C";
+  subCapSlots.find((s) => s.uid === "fwd_2")!.captainBadge = "V";
+  subCapSlots.find((s) => s.uid === "gkp_0")!.captainBadge = "TC";
+
+  // Same-position DEF Starter (C) <-> DEF Bench (#22 in bench_2)
+  const samePosSub = validateSlotSwap({
+    slots: subCapSlots,
+    sourceUid: "def_0",
+    targetUid: "bench_2",
+    formation: "3-4-3",
+    showBench: true,
+    playerMap: map,
+  });
+  assert.equal(samePosSub.ok, true);
+  if (samePosSub.ok) {
+    assert.equal(samePosSub.nextSlots.find((s) => s.uid === "def_0")?.playerId, 22);
+    assert.equal(samePosSub.nextSlots.find((s) => s.uid === "def_0")?.captainBadge, "C");
+    assert.equal(samePosSub.nextSlots.find((s) => s.uid === "bench_2")?.captainBadge, "none");
+  }
+
+  // Cross-position FWD Starter (V) <-> MID Bench (#33 in bench_1) -> shifts 3-4-3 -> 3-5-2 & #33 inherits V!
+  const crossPosSub = validateSlotSwap({
+    slots: subCapSlots,
+    sourceUid: "fwd_2",
+    targetUid: "bench_1",
+    formation: "3-4-3",
+    showBench: true,
+    playerMap: map,
+  });
+  assert.equal(crossPosSub.ok, true);
+  if (crossPosSub.ok) {
+    assert.equal(crossPosSub.nextFormation, "3-5-2");
+    const promoted = crossPosSub.nextSlots.find((s) => s.playerId === 33);
+    const demoted = crossPosSub.nextSlots.find((s) => s.playerId === 42);
+    assert.equal(promoted?.zone, "starter");
+    assert.equal(promoted?.captainBadge, "V");
+    assert.equal(demoted?.zone, "bench");
+    assert.equal(demoted?.captainBadge, "none");
+  }
+
+  // GK Starter (TC) <-> GK Bench (#10 in bench_0) -> incoming GK inherits TC!
+  const gkSub = validateSlotSwap({
+    slots: subCapSlots,
+    sourceUid: "gkp_0",
+    targetUid: "bench_0",
+    formation: "3-4-3",
+    showBench: true,
+    playerMap: map,
+  });
+  assert.equal(gkSub.ok, true);
+  if (gkSub.ok) {
+    assert.equal(gkSub.nextSlots.find((s) => s.uid === "gkp_0")?.playerId, 10);
+    assert.equal(gkSub.nextSlots.find((s) => s.uid === "gkp_0")?.captainBadge, "TC");
+    assert.equal(gkSub.nextSlots.find((s) => s.uid === "bench_0")?.captainBadge, "none");
+  }
+
   console.log(
-    "✓ Team Reveal official FPL rules verified (2 GKP/5 DEF/5 MID/3 FWD quotas, max 3/club, strict slot positions, legal formation swaps & automatic C/TC <-> V swaps)"
+    "✓ Team Reveal official FPL rules verified (2 GKP/5 DEF/5 MID/3 FWD quotas, max 3/club, strict slot positions, legal formation swaps, C/TC <-> V swaps & bench sub badge inheritance)"
   );
 }
 

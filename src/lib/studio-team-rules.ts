@@ -523,6 +523,8 @@ export function validateSlotSwap(params: {
     } else if (s.uid === benchSlot.uid) {
       targetZone = "starter";
       benchOrder = 99;
+      // Incoming bench sub inherits outgoing starter's Captain / Vice / TC badge
+      captainBadge = starterSlot.captainBadge;
     }
 
     carried.push({
@@ -600,6 +602,10 @@ function swapSlotPayloadsDirect(
   const b = next.find((s) => s.uid === targetUid);
   if (!a || !b) return next;
 
+  const isStarterBenchSwap = a.zone !== b.zone;
+  const starterZoneBadge =
+    a.zone === "starter" ? a.captainBadge : b.captainBadge;
+
   const payloadA = {
     playerId: a.playerId,
     captainBadge: a.captainBadge,
@@ -621,8 +627,22 @@ function swapSlotPayloadsDirect(
 
   Object.assign(a, payloadB);
   Object.assign(b, payloadA);
-  if (a.zone === "bench") a.captainBadge = "none";
-  if (b.zone === "bench") b.captainBadge = "none";
+
+  if (isStarterBenchSwap) {
+    // Official FPL rule: incoming bench player inherits the outgoing starter's
+    // Captain / Vice-Captain / Triple Captain badge; outgoing bench player gets none.
+    if (a.zone === "starter") {
+      a.captainBadge = starterZoneBadge;
+      b.captainBadge = "none";
+    } else {
+      b.captainBadge = starterZoneBadge;
+      a.captainBadge = "none";
+    }
+  } else {
+    if (a.zone === "bench") a.captainBadge = "none";
+    if (b.zone === "bench") b.captainBadge = "none";
+  }
+
   return next;
 }
 
