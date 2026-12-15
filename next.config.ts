@@ -59,6 +59,11 @@ export default function nextConfig(phase: string): NextConfig {
           hostname: "*.public.blob.vercel-storage.com",
           pathname: "/**",
         },
+        {
+          protocol: "https",
+          hostname: "*.r2.dev",
+          pathname: "/**",
+        },
       ],
     },
   };

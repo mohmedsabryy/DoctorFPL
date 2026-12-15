@@ -242,6 +242,7 @@ async function main() {
     bootstrap,
     quickPosts,
     cloudMediaSample,
+    neonInlineMediaCount,
     pressHub,
     adminPressBoard,
   ] = await Promise.all([
@@ -251,8 +252,11 @@ async function main() {
     getAdminEditorBootstrap(),
     getAdminQuickPostsDashboard(),
     prisma.media.findFirst({
+      where: { url: { startsWith: "https://" } },
+      select: { key: true, url: true, sizeBytes: true },
+    }),
+    prisma.media.count({
       where: { data: { not: null } },
-      select: { key: true, sizeBytes: true },
     }),
     queryPublicPressConferences(),
     getAdminPressConferencesBoard(),
@@ -283,8 +287,15 @@ async function main() {
   );
 
   assert(
-    cloudMediaSample && cloudMediaSample.sizeBytes > 0,
-    "Neon cloud media fallback should hold synced binary image rows"
+    cloudMediaSample &&
+      cloudMediaSample.sizeBytes > 0 &&
+      cloudMediaSample.url.startsWith("https://"),
+    "Cloudflare R2 media catalog should hold synced HTTPS image rows"
+  );
+  assert.equal(
+    neonInlineMediaCount,
+    0,
+    "Neon media table must hold zero inline binary image payloads when R2 is active"
   );
 
   assert(Array.isArray(feed), "Doctor Content feed should return array");

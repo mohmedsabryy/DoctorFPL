@@ -37,6 +37,15 @@ export function getPublicLiveCdnBaseUrl(): string | null {
   return raw.replace(/\/+$/, "");
 }
 
+export function getPublicMediaCdnBaseUrl(): string | null {
+  const raw =
+    process.env.NEXT_PUBLIC_MEDIA_CDN_URL?.trim() ||
+    process.env.NEXT_PUBLIC_LIVE_CDN_URL?.trim() ||
+    "";
+  if (!raw) return null;
+  return raw.replace(/\/+$/, "");
+}
+
 function sha256Hex(data: Buffer | string): string {
   return createHash("sha256").update(data).digest("hex");
 }
@@ -56,7 +65,7 @@ function encodeR2Path(bucket: string, objectKey: string): string {
 
 function signR2Request(params: {
   config: R2Config;
-  method: "GET" | "PUT" | "HEAD";
+  method: "GET" | "PUT" | "HEAD" | "DELETE";
   canonicalUri: string;
   bodyHash: string;
   extraHeaders?: Record<string, string>;
@@ -346,9 +355,46 @@ export async function headR2Object(objectKey: string): Promise<boolean> {
   }
 }
 
+/**
+ * Deletes an object from Cloudflare R2 (`DELETE`).
+ */
+export async function deleteR2Object(objectKey: string): Promise<boolean> {
+  const config = getR2Config();
+  if (!config) return false;
+
+  try {
+    const emptyHash = sha256Hex("");
+    const canonicalUri = encodeR2Path(config.bucket, objectKey);
+    const signed = signR2Request({
+      config,
+      method: "DELETE",
+      canonicalUri,
+      bodyHash: emptyHash,
+    });
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(signed.url, {
+        method: "DELETE",
+        headers: signed.headers,
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      return res.ok || res.status === 404;
+    } finally {
+      clearTimeout(timeout);
+    }
+  } catch (error) {
+    console.error(`[r2-storage] DELETE ${objectKey} error`, error);
+    return false;
+  }
+}
+
 export const R2_KEYS = {
   liveTick: (gw: number) => `live/gw${gw}/tick.json`,
   managerStatic: (gw: number, managerId: number) =>
     `m/gw${gw}/${managerId}.json`,
   cohortBinary: (gw: number) => `cohorts/gw${gw}/cohort-v1.bin`,
+  media: (key: string) => `media/${key.replace(/^\/+/, "")}`,
 } as const;

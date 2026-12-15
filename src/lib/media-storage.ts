@@ -3,6 +3,13 @@ import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { del, put } from "@vercel/blob";
 import { prisma } from "./prisma";
+import {
+  deleteR2Object,
+  getPublicMediaCdnBaseUrl,
+  isR2Configured,
+  putR2Binary,
+  R2_KEYS,
+} from "./r2-storage";
 
 const ALLOWED_IMAGE_MIME_TYPES: Record<string, string> = {
   "image/webp": "webp",
@@ -31,13 +38,22 @@ function hasVercelBlobToken(): boolean {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
 }
 
+function hasR2MediaStorage(): boolean {
+  return isR2Configured() && Boolean(getPublicMediaCdnBaseUrl());
+}
+
+const IMMUTABLE_MEDIA_CACHE_CONTROL =
+  "public, max-age=31536000, s-maxage=31536000, immutable";
+
 /**
- * Dual-tier cloud-resilient media storage:
- * 1. Tier 1 (`BLOB_READ_WRITE_TOKEN` set): Uploads directly to Vercel Blob CDN.
- * 2. Tier 2 (Zero-config Cloud Fallback): Returns `inlineBytes` so `/api/admin/upload`
- *    persists the image in Neon PostgreSQL (`Media.data`) served with 1-year
- *    Vercel Edge `s-maxage=31536000, immutable` caching via `/api/media/[...key]`
- *    (plus optional local `.local-uploads/` disk cache in non-Vercel dev).
+ * Multi-tier cloud-first media storage (zero image bytes in Neon PostgreSQL
+ * whenever Cloudflare R2 is configured):
+ * 1. Tier 1 (Primary): Uploads directly to Cloudflare R2 (`media/{key}`) and
+ *    serves globally via Cloudflare CDN (`NEXT_PUBLIC_MEDIA_CDN_URL` /
+ *    `NEXT_PUBLIC_LIVE_CDN_URL`) with 1-year immutable caching and zero egress.
+ * 2. Tier 2 (Optional Legacy): Vercel Blob if `BLOB_READ_WRITE_TOKEN` is set.
+ * 3. Tier 3 (Offline Local Fallback): Writes to `.local-uploads/` on disk (and
+ *    only stores inline DB bytes on ephemeral serverless without R2/Blob).
  */
 export async function storeEditorialImage({
   file,
@@ -68,6 +84,28 @@ export async function storeEditorialImage({
   const filename = `${Date.now()}-${rand}.${ext}`;
   const key = `${folder}/${ym}/${filename}`;
 
+  if (hasR2MediaStorage()) {
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const objectKey = R2_KEYS.media(key);
+    const uploaded = await putR2Binary(objectKey, bytes, {
+      contentType: file.type,
+      cacheControl: IMMUTABLE_MEDIA_CACHE_CONTROL,
+    });
+    if (uploaded) {
+      const cdnBase = getPublicMediaCdnBaseUrl()!;
+      return {
+        ok: true,
+        media: {
+          key,
+          url: `${cdnBase}/${objectKey}`,
+          mimeType: file.type,
+          sizeBytes: bytes.length,
+          inlineBytes: null,
+        },
+      };
+    }
+  }
+
   if (hasVercelBlobToken()) {
     const blob = await put(key, file, {
       access: "public",
@@ -93,6 +131,16 @@ export async function storeEditorialImage({
       const absDir = path.join(process.cwd(), ".local-uploads", folder, ym);
       await mkdir(absDir, { recursive: true });
       await writeFile(path.join(absDir, filename), bytes);
+      return {
+        ok: true,
+        media: {
+          key,
+          url: `/api/media/${key}`,
+          mimeType: file.type,
+          sizeBytes: bytes.length,
+          inlineBytes: null,
+        },
+      };
     } catch {
       // Read-only filesystem fallback — Neon DB stores authoritative bytes
     }
@@ -104,7 +152,7 @@ export async function storeEditorialImage({
       key,
       url: `/api/media/${key}`,
       mimeType: file.type,
-      sizeBytes: file.size,
+      sizeBytes: bytes.length,
       inlineBytes: bytes,
     },
   };
@@ -182,6 +230,23 @@ export async function readLocalEditorialMediaBytes(
 
 export async function removeEditorialImage(url: string): Promise<void> {
   if (!url) return;
+
+  const r2Base = getPublicMediaCdnBaseUrl();
+  if (r2Base && url.startsWith(`${r2Base}/media/`) && isR2Configured()) {
+    const storageKey = url.slice(`${r2Base}/media/`.length);
+    try {
+      await deleteR2Object(R2_KEYS.media(storageKey));
+    } catch {
+      // Non-fatal cleanup
+    }
+    try {
+      await prisma.media.deleteMany({ where: { key: storageKey } });
+    } catch {
+      // Non-fatal DB cleanup
+    }
+    return;
+  }
+
   if (url.includes(".blob.vercel-storage.com") && hasVercelBlobToken()) {
     try {
       await del(url);
