@@ -13,6 +13,7 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
+import { DreamTeamStarBadge } from "@/components/dream-team/dream-team-badge";
 import { useActiveLocale } from "@/components/locale-provider";
 import {
   FALLBACK_MARQUEE,
@@ -134,6 +135,7 @@ export function MobileBottomNav({
   const priceChangesHref = localePath(locale, "/price-changes");
   const injuriesHref = localePath(locale, "/injuries");
   const studioHref = localePath(locale, "/studio");
+  const dreamTeamHref = localePath(locale, "/dream-team");
 
   const matchesRoute = (basePath: string) =>
     routePath === basePath || routePath.startsWith(`${basePath}/`);
@@ -146,6 +148,7 @@ export function MobileBottomNav({
   const pricesActive = matchesRoute("/price-changes");
   const injuriesActive = matchesRoute("/injuries");
   const studioActive = matchesRoute("/studio");
+  const dreamTeamActive = matchesRoute("/dream-team");
 
   const isSheetRouteActive =
     fixturesActive ||
@@ -155,7 +158,8 @@ export function MobileBottomNav({
     fdrActive ||
     pricesActive ||
     injuriesActive ||
-    studioActive;
+    studioActive ||
+    dreamTeamActive;
 
   const primaryTabs = [
     {
@@ -519,47 +523,89 @@ export function MobileBottomNav({
             </span>
           </Link>
 
-          {/* 7. Predicted Lineups — Full-Width Featured Horizontal Pitch Card (Zero Orphan Cells) */}
-          {/* 7 & 8. Predicted Lineups + Doctor Studio Balanced Pair */}
-          <div className="col-span-3 grid grid-cols-2 gap-2">
-            <Link
-              href={lineupsHref}
-              data-active={lineupsActive ? "true" : "false"}
-              onClick={() => setSheetOpen(false)}
-              className="sections-hcard sections-card-lineups group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+          {/* 7. Predicted Lineups — Centered Tactical 4-2-3-1 Pitch Board */}
+          <Link
+            href={lineupsHref}
+            data-active={lineupsActive ? "true" : "false"}
+            onClick={() => setSheetOpen(false)}
+            className="sections-tile sections-card-lineups group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-2.5 flex items-center justify-center"
             >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 end-1.5 z-10 flex items-center"
-              >
-                <TacticalFormationArtwork className="h-10 w-15 transition-transform duration-200 group-hover:scale-105" />
-              </div>
+              <TacticalFormationArtwork className="h-12 w-20 transition-transform duration-200 group-hover:scale-105" />
+            </div>
 
-              <div aria-hidden="true" className="sections-hcard-scrim" />
-              <span className="sections-tile-title relative z-20 block max-w-[60%] ps-3 text-start text-xs font-bold leading-tight text-white">
-                {copy.predictedLineups}
-              </span>
-            </Link>
+            <div aria-hidden="true" className="sections-tile-scrim" />
+            <span className="sections-tile-title absolute inset-x-1.5 bottom-2 z-20 text-center text-micro font-bold leading-tight text-white">
+              {copy.predictedLineups}
+            </span>
+          </Link>
 
-            <Link
-              href={studioHref}
-              data-active={studioActive ? "true" : "false"}
-              onClick={() => setSheetOpen(false)}
-              className="sections-hcard sections-card-studio group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+          {/* 8. Doctor Studio — Centered Layered FPL Card Studio Artwork */}
+          <Link
+            href={studioHref}
+            data-active={studioActive ? "true" : "false"}
+            onClick={() => setSheetOpen(false)}
+            className="sections-tile sections-card-studio group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-2 flex items-center justify-center"
             >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 end-1 z-10 flex items-center"
-              >
-                <StudioCardArtwork className="h-10.5 w-15.5 transition-transform duration-200 group-hover:scale-105" />
-              </div>
+              <StudioCardArtwork className="h-12.5 w-20 transition-transform duration-200 group-hover:scale-105" />
+            </div>
 
-              <div aria-hidden="true" className="sections-hcard-scrim" />
-              <span className="sections-tile-title relative z-20 block max-w-[60%] ps-3 text-start text-xs font-bold leading-tight text-white">
-                {copy.doctorStudio}
-              </span>
-            </Link>
-          </div>
+            <div aria-hidden="true" className="sections-tile-scrim" />
+            <span className="sections-tile-title absolute inset-x-1.5 bottom-2 z-20 text-center text-micro font-bold leading-tight text-white">
+              {copy.doctorStudio}
+            </span>
+          </Link>
+
+          {/* 9. Dream Team — Centered FPL Star-in-Circle Emblem (Completes 3x3 Grid!) */}
+          <Link
+            href={dreamTeamHref}
+            data-active={dreamTeamActive ? "true" : "false"}
+            onClick={() => setSheetOpen(false)}
+            className="sections-tile sections-card-dream-team group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 120 110"
+              fill="none"
+              className="pointer-events-none absolute inset-0 size-full opacity-25"
+            >
+              <circle
+                cx="60"
+                cy="42"
+                r="31"
+                stroke="var(--color-studio-fpl-mint)"
+                strokeWidth="1.2"
+                strokeDasharray="4 4"
+              />
+              <circle
+                cx="60"
+                cy="42"
+                r="23"
+                stroke="var(--color-white)"
+                strokeOpacity="0.4"
+                strokeWidth="1"
+              />
+            </svg>
+
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-2.5 flex items-center justify-center"
+            >
+              <DreamTeamStarBadge className="size-12.5 drop-shadow-md transition-transform duration-200 group-hover:scale-110" />
+            </div>
+
+            <div aria-hidden="true" className="sections-tile-scrim" />
+            <span className="sections-tile-title absolute inset-x-1.5 bottom-2 z-20 text-center text-micro font-bold leading-tight text-white">
+              {copy.dreamTeam}
+            </span>
+          </Link>
         </div>
 
         {/* Staff-Only Admin Studio Full-Width Command Bar (Preserves 3-Col Symmetry) */}

@@ -1,0 +1,10 @@
+[Unit]
+Description=DoctorFPL GitOps Auto-Deploy Check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/doctorfpl/deploy/autodeploy-check.sh
+StandardOutput=journal
+StandardError=journal

@@ -1,0 +1,11 @@
+[Unit]
+Description=Check GitHub origin/main every 60s for DoctorFPL auto-deploy
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=60s
+AccuracySec=10s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

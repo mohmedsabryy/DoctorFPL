@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { DreamTeamStarBadge } from "@/components/dream-team/dream-team-badge";
 import { TeamBadge } from "@/components/team-badge";
 import { localePath, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -38,6 +39,7 @@ export const SECONDARY_SECTION_PATHS = [
   "/price-changes",
   "/injuries",
   "/studio",
+  "/dream-team",
 ] as const;
 
 export function matchesSectionRoute(routePath: string, basePath: string): boolean {
@@ -340,13 +342,45 @@ export function StudioCardArtwork({ className }: { className?: string }) {
 }
 
 /**
+ * Dream Team star-in-circle emblem framed with subtle orbital broadcast rings
+ * for both Mobile 3x3 Sections Sheet and Desktop Horizontal Strip / Popover.
+ */
+export function DreamTeamCardArtwork({ className }: { className?: string }) {
+  return (
+    <div className={cn("relative flex items-center justify-center", className)}>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 80 56"
+        fill="none"
+        className="pointer-events-none absolute inset-0 size-full opacity-35"
+      >
+        <circle
+          cx="40"
+          cy="28"
+          r="25"
+          stroke="var(--color-studio-fpl-mint)"
+          strokeOpacity="0.45"
+          strokeWidth="1.2"
+          strokeDasharray="4 4"
+        />
+        <circle
+          cx="40"
+          cy="28"
+          r="19"
+          stroke="var(--color-white)"
+          strokeOpacity="0.24"
+          strokeWidth="1"
+        />
+      </svg>
+      <DreamTeamStarBadge className="relative z-10 size-10.5 drop-shadow-md" />
+    </div>
+  );
+}
+
+/**
  * Compact Split-Horizontal Broadcast Cards for Desktop (`lg+`):
- * - `layout="strip"`: Single balanced 6-column horizontal dock beneath the header.
- * - `layout="popover"`: Spacious 3x2 grid inside the scroll-triggered Sections panel.
- *
- * Keeps bold localized labels cleanly anchored on `inline-start` while sports
- * artwork (marquee crests, rotating PL manager, 3-star cutout trio, official
- * mini FDR matrix, +/- price pills, and referee cards) sits on `inline-end`.
+ * - `layout="strip"`: Balanced horizontal broadcast dock beneath the header.
+ * - `layout="popover"`: Spacious 3x3 grid inside the scroll-triggered Sections panel.
  */
 export function HorizontalSectionsCards({
   locale,
@@ -378,12 +412,13 @@ export function HorizontalSectionsCards({
   const pricesActive = matchesSectionRoute(routePath, "/price-changes");
   const injuriesActive = matchesSectionRoute(routePath, "/injuries");
   const studioActive = matchesSectionRoute(routePath, "/studio");
+  const dreamTeamActive = matchesSectionRoute(routePath, "/dream-team");
 
   const titleClass = cn(
     "sections-tile-title relative z-20 block text-start font-bold leading-tight text-white",
     isPopover
       ? "max-w-[58%] ps-3.5 text-xs"
-      : "max-w-[58%] ps-2.5 text-micro xl:max-w-[56%] xl:ps-3 xl:text-xs"
+      : "max-w-[58%] ps-2 text-micro xl:max-w-[58%] xl:ps-2.5 xl:text-micro"
   );
 
   return (
@@ -391,8 +426,8 @@ export function HorizontalSectionsCards({
       className={cn(
         "grid",
         isPopover
-          ? "grid-cols-4 gap-2.5"
-          : "grid-cols-4 gap-1.5 xl:grid-cols-8 xl:gap-2"
+          ? "grid-cols-3 gap-2.5"
+          : "grid-cols-3 gap-1.5 xl:grid-cols-9 xl:gap-1.5"
       )}
     >
       {/* 1. Fixtures — Split Marquee Clash Crests + VS */}
@@ -764,6 +799,34 @@ export function HorizontalSectionsCards({
 
         <div aria-hidden="true" className="sections-hcard-scrim" />
         <span className={titleClass}>{copy.doctorStudio}</span>
+      </Link>
+
+      {/* 9. Dream Team — Official FPL Team of the Week Star Emblem */}
+      <Link
+        href={localePath(locale, "/dream-team")}
+        data-active={dreamTeamActive ? "true" : "false"}
+        data-layout={layout}
+        aria-current={dreamTeamActive ? "page" : undefined}
+        onClick={onNavigate}
+        className="sections-hcard sections-card-dream-team group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+      >
+        <div
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-y-0 z-10 flex items-center",
+            isPopover ? "end-2.5" : "end-1 xl:end-1.5"
+          )}
+        >
+          <DreamTeamStarBadge
+            className={cn(
+              "transition-transform duration-200 group-hover:scale-110",
+              isPopover ? "size-11" : "size-8.5 xl:size-9"
+            )}
+          />
+        </div>
+
+        <div aria-hidden="true" className="sections-hcard-scrim" />
+        <span className={titleClass}>{copy.dreamTeam}</span>
       </Link>
     </div>
   );

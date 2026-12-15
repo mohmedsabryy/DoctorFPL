@@ -458,7 +458,7 @@
   --mobile-nav-height: 3.75rem; /* 60px */
   --sections-hcard-strip-h: 3.5rem; /* 56px compact desktop landscape strip card */
   --sections-hcard-popover-h: 4.125rem; /* 66px spacious desktop popover card */
-  --sections-popover-w: 54rem; /* 864px desktop 4x2 broadcast sections popover */
+  --sections-popover-w: 44rem; /* 704px desktop 3x3 broadcast sections popover */
   --content-max: 76rem; /* 1216px */
   --dialog-inset: 2rem;
   --auth-card-width: 26rem;
@@ -2639,6 +2639,12 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .mobile-sections-sheet[data-open="true"] .sections-tile:nth-child(7) {
   animation-delay: 144ms;
 }
+.mobile-sections-sheet[data-open="true"] .sections-tile:nth-child(8) {
+  animation-delay: 168ms;
+}
+.mobile-sections-sheet[data-open="true"] .sections-tile:nth-child(9) {
+  animation-delay: 192ms;
+}
 
 /* Bottom-anchored legibility scrim for centered white tile labels */
 .sections-tile-scrim {
@@ -4686,4 +4692,210 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .studio-player-row-cv {
   content-visibility: auto;
   contain-intrinsic-size: auto 58px;
+}
+
+/* ===========================================================================
+   DREAM TEAM — OFFICIAL FPL TEAM OF THE WEEK & SEASON OVERALL HUB
+   =========================================================================== */
+
+.sections-card-dream-team {
+  background: linear-gradient(
+    135deg,
+    #1c0430 0%,
+    #37003c 48%,
+    #11224d 100%
+  );
+}
+
+.dream-team-stage-shell {
+  background: linear-gradient(
+    180deg,
+    #24053a 0%,
+    #151441 42%,
+    #081634 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 24px 56px -24px rgba(8, 22, 52, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.dream-team-score-tile {
+  background: linear-gradient(
+    135deg,
+    var(--color-fpl-banner-indigo) 0%,
+    var(--color-fpl-banner-blue) 48%,
+    var(--color-fpl-banner-cyan) 100%
+  );
+  box-shadow:
+    0 12px 26px -10px rgba(0, 242, 255, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.dream-team-star-pedestal {
+  background: linear-gradient(
+    180deg,
+    rgba(90, 0, 99, 0.55) 0%,
+    rgba(28, 4, 48, 0.85) 100%
+  );
+  border: 1px solid rgba(0, 255, 135, 0.34);
+  box-shadow:
+    0 12px 24px -12px rgba(0, 255, 135, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.dream-team-pitch-card {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 10px 22px -12px rgba(5, 13, 30, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease-out,
+    box-shadow 180ms ease-out;
+}
+
+.dream-team-pitch-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-pitch);
+  box-shadow:
+    0 14px 26px -10px rgba(5, 13, 30, 0.72),
+    0 0 0 1px rgba(0, 230, 118, 0.45);
+}
+
+.dream-team-pitch-card[data-star="true"] {
+  border-color: rgba(0, 255, 135, 0.72);
+  box-shadow:
+    0 12px 26px -10px rgba(0, 230, 118, 0.42),
+    0 0 0 1px rgba(0, 255, 135, 0.38);
+}
+
+.dream-team-pts-bar {
+  background: linear-gradient(
+    90deg,
+    var(--color-studio-pl-plum-dark) 0%,
+    var(--color-studio-pl-plum) 55%,
+    var(--color-navy-deep) 100%
+  );
+}
+
+.dream-team-pts-bar-star {
+  background: linear-gradient(
+    90deg,
+    var(--color-pitch) 0%,
+    var(--color-studio-fpl-mint) 100%
+  );
+}
+
+.dream-team-card-w {
+  width: 4.5rem;
+}
+
+@media (min-width: 400px) {
+  .dream-team-card-w {
+    width: 4.875rem;
+  }
+}
+
+@media (min-width: 640px) {
+  .dream-team-card-w {
+    width: 6.375rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .dream-team-card-w {
+    width: 7rem;
+  }
+}
+
+.dream-team-card-w-dense {
+  width: 3.9rem;
+}
+
+@media (min-width: 400px) {
+  .dream-team-card-w-dense {
+    width: 4.25rem;
+  }
+}
+
+@media (min-width: 640px) {
+  .dream-team-card-w-dense {
+    width: 5.75rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .dream-team-card-w-dense {
+    width: 6.375rem;
+  }
+}
+
+.dream-team-media-h {
+  height: 3.125rem;
+}
+
+@media (min-width: 640px) {
+  .dream-team-media-h {
+    height: 4.5rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .dream-team-media-h {
+    height: 4.875rem;
+  }
+}
+
+.dream-team-star-box {
+  width: 5.25rem;
+  height: 5.25rem;
+}
+
+@media (min-width: 640px) {
+  .dream-team-star-box {
+    width: 6rem;
+    height: 6rem;
+  }
+}
+
+.dream-team-score-box {
+  width: 5.25rem;
+  height: 5.25rem;
+}
+
+@media (min-width: 640px) {
+  .dream-team-score-box {
+    width: 6rem;
+    height: 6rem;
+  }
+}
+
+.dream-team-modal-max-w {
+  max-width: 28rem;
+}
+
+.dream-team-pitch-wrap {
+  max-width: 46rem;
+}
+
+.dream-team-ad-ribbon {
+  background: linear-gradient(
+    90deg,
+    var(--color-navy-deep) 0%,
+    var(--color-navy) 55%,
+    var(--color-navy-light) 100%
+  );
+  border-top: 2px solid var(--color-pitch);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dream-team-pitch-card {
+    transition: none !important;
+  }
 }

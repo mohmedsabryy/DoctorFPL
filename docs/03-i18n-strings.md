@@ -77,6 +77,7 @@ numeral systems inside one table destroys column scanning.
 | `loading.article` | Loading article... | جارٍ تحميل المقال... |
 | `loading.press` | Loading press conferences... | جارٍ تحميل المؤتمرات الصحفية... |
 | `loading.lineups` | Loading predicted lineups... | جارٍ تحميل التشكيلات المتوقعة... |
+| `loading.dreamTeam` | Loading Dream Team... | جارٍ تحميل دريم تيم الجولة... |
 | `loading.profile` | Loading your manager profile... | جارٍ تحميل حسابك وفريقك... |
 | `loading.auth` | Preparing sign-in... | جارٍ تجهيز صفحة الحساب... |
 | `loading.admin` | Loading Admin Studio... | جارٍ تحميل لوحة التحكم... |
@@ -128,6 +129,7 @@ numeral systems inside one table destroys column scanning.
 | `nav.injuries` | Injuries | الإصابات |
 | `nav.injuriesFull` | Injuries & Cards | الإصابات والبطاقات |
 | `nav.doctorStudio` | Doctor Studio | دكتور ستوديو |
+| `nav.dreamTeam` | Dream Team | دريم تيم |
 | `nav.admin` | Admin Studio | لوحة التحكم |
 | `nav.more` | Sections | الأقسام |
 | `nav.moreMenuTitle` | Sections | أقسام الموقع |
@@ -4086,6 +4088,93 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.cmpPickBothBeforeExport` | Select both players to export the comparison. | اختر اللاعبين أولاً لتحميل صورة المقارنة. |
 | `studio.cmpFixturesCountPill` | {count} GWs | {count} جولات |
 
+### 3.25 dreamTeam
+
+| Key | English | العربية |
+|---|---|---|
+| `dreamTeam.metaTitle` | Dream Team — Official FPL Team of the Week | DoctorFPL | دريم تيم — فريق الأسبوع الرسمي في الفانتازي | دكتور فانتازي |
+| `dreamTeam.metaDescription` | Explore the official Fantasy Premier League Gameweek Dream Team and Season Overall XI with Player of the Week, full match stats, and instant shareable pitch graphics. | تعرّف على تشكيلة دريم تيم الرسمية لكل جولة وتشكيلة الموسم بالكامل في فانتازي البريميرليج مع نجم الجولة وإحصائيات اللاعبين وحفظ الصورة بضغطة واحدة. |
+| `dreamTeam.title` | Dream Team | دريم تيم |
+| `dreamTeam.subtitleGw` | Official FPL Team of the Week | فريق الأسبوع الرسمي للفانتازي |
+| `dreamTeam.subtitleOverall` | Official Season Dream Team | تشكيلة الموسم الرسمية |
+| `dreamTeam.gwLabel` | Gameweek {gw} | الجولة {gw} |
+| `dreamTeam.gwShort` | GW {gw} | الجولة {gw} |
+| `dreamTeam.overallLabel` | Season Overall | إجمالي الموسم |
+| `dreamTeam.overallLink` | Overall | الإجمالي |
+| `dreamTeam.overallSwitchLabel` | Season Dream Team | دريم تيم الموسم |
+| `dreamTeam.backToGwLabel` | Gameweek {gw} | الجولة {gw} |
+| `dreamTeam.prevGwAria` | Previous gameweek | الجولة السابقة |
+| `dreamTeam.nextGwAria` | Next gameweek | الجولة التالية |
+| `dreamTeam.selectGwAria` | Choose gameweek | اختر الجولة |
+| `dreamTeam.pickerHeading` | Select Gameweek | اختر الجولة |
+| `dreamTeam.provisionalBadge` | Live | مباشر |
+| `dreamTeam.formationLabel` | Formation | الخطة |
+| `dreamTeam.totalPointsLabel` | Total Points | إجمالي النقاط |
+| `dreamTeam.gwAverageLabel` | GW Avg | معدل الجولة |
+| `dreamTeam.gwHighestLabel` | Highest | أعلى نقاط |
+| `dreamTeam.playerOfWeekLabel` | Player of the Week | نجم الجولة |
+| `dreamTeam.playerOfSeasonLabel` | Player of the Season | نجم الموسم |
+| `dreamTeam.ptsUnit` | {pts} pts | {pts} نقطة |
+| `dreamTeam.ptsShort` | pts | نقطة |
+| `dreamTeam.viewPitch` | Pitch | الملعب |
+| `dreamTeam.viewList` | List | القائمة |
+| `dreamTeam.visualKits` | 3D Kits | قمصان |
+| `dreamTeam.visualPhotos` | Photos | صور |
+| `dreamTeam.metricLensAria` | Display stat | البيان المعروض |
+| `dreamTeam.metricPoints` | Points | النقاط |
+| `dreamTeam.metricPrice` | Price | السعر |
+| `dreamTeam.metricOwnership` | Own % | الملكية |
+| `dreamTeam.metricBps` | BPS | BPS |
+| `dreamTeam.metricAppearances` | TOTW × | الظهور |
+| `dreamTeam.appearancesValue` | {count}× | {count}× |
+| `dreamTeam.saveImage` | Save Image | حفظ كصورة |
+| `dreamTeam.saveImageTitle` | Save Dream Team Image | حفظ صورة دريم تيم |
+| `dreamTeam.downloadPng` | Download | تحميل |
+| `dreamTeam.copyImage` | Copy | نسخ |
+| `dreamTeam.shareImage` | Share | مشاركة |
+| `dreamTeam.copiedImage` | Image copied! | تم نسخ الصورة! |
+| `dreamTeam.downloadReady` | Dream Team image downloaded! | تم تحميل صورة دريم تيم بنجاح! |
+| `dreamTeam.exportFailed` | Could not export image. Please try again. | تعذّر حفظ الصورة، حاول مرة أخرى. |
+| `dreamTeam.graphicLangLabel` | Graphic language | لغة الصورة |
+| `dreamTeam.colPlayer` | Player | اللاعب |
+| `dreamTeam.colClub` | Club | النادي |
+| `dreamTeam.colStats` | Contributions | مساهمات الجولة |
+| `dreamTeam.colPrice` | Price | السعر |
+| `dreamTeam.colOwn` | Own % | الملكية |
+| `dreamTeam.colPts` | Pts | النقاط |
+| `dreamTeam.statMinutes` | Minutes | الدقائق |
+| `dreamTeam.statGoals` | Goals | أهداف |
+| `dreamTeam.statAssists` | Assists | أسيست |
+| `dreamTeam.statCleanSheet` | Clean Sheets | كلين شيت |
+| `dreamTeam.statSaves` | Saves | تصديات |
+| `dreamTeam.statDefcon` | DEFCON | DEFCON |
+| `dreamTeam.statBonus` | Bonus | بونص |
+| `dreamTeam.statBps` | BPS | BPS |
+| `dreamTeam.statYellow` | Yellow | صفراء |
+| `dreamTeam.statRed` | Red | حمراء |
+| `dreamTeam.statXg` | xG | xG |
+| `dreamTeam.statXa` | xA | xA |
+| `dreamTeam.statSeasonPts` | Season Pts | نقاط الموسم |
+| `dreamTeam.statTotwCount` | Dream Team | دريم تيم |
+| `dreamTeam.statTotwTimes` | {count}× this season | {count} مرات هذا الموسم |
+| `dreamTeam.gwBreakdownHeading` | Gameweek {gw} Breakdown | تفاصيل نقاط الجولة {gw} |
+| `dreamTeam.seasonBreakdownHeading` | Season Breakdown | إحصائيات الموسم |
+| `dreamTeam.viewInPlayersHub` | Open full profile in Players | عرض الملف الكامل في صفحة اللاعبين |
+| `dreamTeam.closeDialog` | Close | إغلاق |
+| `dreamTeam.unavailableTitle` | Dream Team is temporarily unavailable | بيانات دريم تيم غير متاحة مؤقتاً |
+| `dreamTeam.unavailableDesc` | We couldn't reach the official FPL Dream Team feed right now. Please retry in a moment. | تعذّر جلب تشكيلة الدريم تيم الرسمية من فانتازي البريميرليج حالياً، حاول مرة أخرى بعد لحظة. |
+| `dreamTeam.retry` | Try again | إعادة المحاولة |
+| `dreamTeam.topPlayerBadge` | Star | النجم |
+| `dreamTeam.officialSourceNote` | Official FPL Dream Team | تشكيلة الدريم تيم الرسمية |
+| `dreamTeam.chipGoalsShort` | {n}G | {n} هدف |
+| `dreamTeam.chipAssistsShort` | {n}A | {n} أسيست |
+| `dreamTeam.chipCsShort` | CS | CS |
+| `dreamTeam.chipCsMultiShort` | {n} CS | {n} CS |
+| `dreamTeam.chipSavesShort` | {n} SV | {n} تصدٍ |
+| `dreamTeam.chipDefconShort` | DC | DC |
+| `dreamTeam.chipBonusShort` | +{n}B | +{n} بونص |
+| `dreamTeam.chipMinShort` | {n}' | {n}' |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -4122,4 +4211,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3905 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3989 keys, generated from `src/i18n/dictionaries/en.ts`._

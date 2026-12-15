@@ -288,6 +288,14 @@ export function SiteFooterView({
                   {nav.doctorStudio}
                 </Link>
               </li>
+              <li>
+                <Link
+                  href={localePath(locale, "/dream-team")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {nav.dreamTeam}
+                </Link>
+              </li>
             </ul>
           </div>
 

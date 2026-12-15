@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Zero-downtime Blue/Green deployer for DoctorFPL Web on Hetzner CAX11 (ARM64).
+#
+# Layout:
+#   /opt/doctorfpl              -> Engine checkout (runs doctorfpl-engine.service)
+#   /opt/doctorfpl-web-a        -> Web slot A
+#   /opt/doctorfpl-web-b        -> Web slot B
+#   /opt/doctorfpl-web-current  -> Symlink to active web slot
+#   /etc/doctorfpl/web.env      -> Shared production env (chmod 600, doctorfpl)
+#   /var/lib/doctorfpl-uploads  -> Persistent local editorial uploads directory
+
+LOCK_FILE="/run/doctorfpl-deploy.lock"
+exec 9>"$LOCK_FILE"
+if ! flock -n 9; then
+  echo "[deploy] Another deploy is already running. Exiting."
+  exit 0
+fi
+
+BRANCH="${DEPLOY_BRANCH:-main}"
+ENV_FILE="/etc/doctorfpl/web.env"
+UPLOADS_DIR="/var/lib/doctorfpl-uploads"
+ENGINE_DIR="/opt/doctorfpl"
+SLOT_A="/opt/doctorfpl-web-a"
+SLOT_B="/opt/doctorfpl-web-b"
+CURRENT_LINK="/opt/doctorfpl-web-current"
+STATE_FILE="/var/lib/doctorfpl-web-deployed.sha"
+
+if [[ ! -f "$ENV_FILE" ]]; then
+  echo "[deploy] ERROR: Missing $ENV_FILE" >&2
+  exit 1
+fi
+
+REPO_URL="$(sudo -u doctorfpl git -C "$ENGINE_DIR" remote get-url origin)"
+mkdir -p "$UPLOADS_DIR"
+chown doctorfpl:doctorfpl "$UPLOADS_DIR"
+
+# Determine active and target (inactive) slots
+PREV_SLOT=""
+if [[ -L "$CURRENT_LINK" ]]; then
+  PREV_SLOT="$(readlink -f "$CURRENT_LINK" || true)"
+fi
+
+if [[ "$PREV_SLOT" == "$SLOT_A" ]]; then
+  TARGET_SLOT="$SLOT_B"
+else
+  TARGET_SLOT="$SLOT_A"
+fi
+
+echo "[deploy] Active slot: ${PREV_SLOT:-none} -> Building in: $TARGET_SLOT (branch: $BRANCH)"
+
+# Ensure target slot exists as a git clone
+if [[ ! -d "$TARGET_SLOT/.git" ]]; then
+  rm -rf "$TARGET_SLOT"
+  mkdir -p "$TARGET_SLOT"
+  chown doctorfpl:doctorfpl "$TARGET_SLOT"
+  sudo -u doctorfpl git clone --branch "$BRANCH" --single-branch --reference-if-able "$ENGINE_DIR" "$REPO_URL" "$TARGET_SLOT"
+fi
+
+# Fetch and reset cleanly to origin/$BRANCH
+PREV_LOCK_HASH=""
+if [[ -f "$TARGET_SLOT/package-lock.json" ]]; then
+  PREV_LOCK_HASH="$(sha256sum "$TARGET_SLOT/package-lock.json" | awk '{print $1}')"
+fi
+
+sudo -u doctorfpl git -C "$TARGET_SLOT" remote set-url origin "$REPO_URL"
+sudo -u doctorfpl git -C "$TARGET_SLOT" fetch origin "$BRANCH" --prune
+sudo -u doctorfpl git -C "$TARGET_SLOT" reset --hard "origin/$BRANCH"
+
+NEW_SHA="$(sudo -u doctorfpl git -C "$TARGET_SLOT" rev-parse HEAD)"
+NEW_LOCK_HASH="$(sha256sum "$TARGET_SLOT/package-lock.json" | awk '{print $1}')"
+
+# Wire shared env and persistent uploads before build (NEXT_PUBLIC_* baked at build time)
+ln -sfn "$ENV_FILE" "$TARGET_SLOT/.env"
+rm -rf "$TARGET_SLOT/.local-uploads"
+ln -sfn "$UPLOADS_DIR" "$TARGET_SLOT/.local-uploads"
+chown -h doctorfpl:doctorfpl "$TARGET_SLOT/.env" "$TARGET_SLOT/.local-uploads"
+
+# Install deps only if node_modules missing or package-lock.json changed
+if [[ ! -d "$TARGET_SLOT/node_modules" || "$PREV_LOCK_HASH" != "$NEW_LOCK_HASH" ]]; then
+  echo "[deploy] Installing npm dependencies in $TARGET_SLOT..."
+  sudo -u doctorfpl bash -lc "cd '$TARGET_SLOT' && npm ci --prefer-offline --no-audit --no-fund"
+else
+  echo "[deploy] package-lock.json unchanged — skipping npm ci."
+fi
+
+echo "[deploy] Running prisma generate..."
+sudo -u doctorfpl bash -lc "cd '$TARGET_SLOT' && npx prisma generate"
+
+echo "[deploy] Running next build for commit $NEW_SHA..."
+sudo -u doctorfpl bash -lc "cd '$TARGET_SLOT' && NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS='--max-old-space-size=2560' npm run build"
+
+# Atomically switch symlink and restart web service
+ln -sfn "$TARGET_SLOT" "$CURRENT_LINK"
+chown -h doctorfpl:doctorfpl "$CURRENT_LINK"
+
+echo "[deploy] Restarting doctorfpl-web.service..."
+systemctl restart doctorfpl-web.service
+
+# Wait for /api/health to report HTTP 200
+HEALTH_OK=0
+for i in $(seq 1 30); do
+  CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:3000/api/health || echo 000)"
+  if [[ "$CODE" == "200" ]]; then
+    HEALTH_OK=1
+    break
+  fi
+  sleep 1
+done
+
+if [[ "$HEALTH_OK" != "1" ]]; then
+  echo "[deploy] ERROR: Health check failed after restart (last HTTP $CODE)!" >&2
+  if [[ -n "$PREV_SLOT" && -d "$PREV_SLOT/.next" ]]; then
+    echo "[deploy] Rolling back symlink to $PREV_SLOT..." >&2
+    ln -sfn "$PREV_SLOT" "$CURRENT_LINK"
+    chown -h doctorfpl:doctorfpl "$CURRENT_LINK"
+    systemctl restart doctorfpl-web.service
+  fi
+  exit 1
+fi
+
+echo "$NEW_SHA" > "$STATE_FILE"
+echo "[deploy] Web deploy healthy! Active commit: $NEW_SHA ($TARGET_SLOT)"
+
+# Keep /opt/doctorfpl engine checkout synced too; restart engine only if relevant files changed
+ENGINE_OLD_SHA="$(sudo -u doctorfpl git -C "$ENGINE_DIR" rev-parse HEAD)"
+if [[ "$ENGINE_OLD_SHA" != "$NEW_SHA" ]]; then
+  ENGINE_PREV_LOCK="$(sha256sum "$ENGINE_DIR/package-lock.json" | awk '{print $1}')"
+  sudo -u doctorfpl git -C "$ENGINE_DIR" fetch origin "$BRANCH" --prune
+  CHANGED_FILES="$(sudo -u doctorfpl git -C "$ENGINE_DIR" diff --name-only "$ENGINE_OLD_SHA" "origin/$BRANCH" || true)"
+  sudo -u doctorfpl git -C "$ENGINE_DIR" reset --hard "origin/$BRANCH"
+  chmod +x "$ENGINE_DIR"/deploy/*.sh 2>/dev/null || true
+  ENGINE_NEW_LOCK="$(sha256sum "$ENGINE_DIR/package-lock.json" | awk '{print $1}')"
+  if [[ "$ENGINE_PREV_LOCK" != "$ENGINE_NEW_LOCK" ]]; then
+    sudo -u doctorfpl bash -lc "cd '$ENGINE_DIR' && npm ci --prefer-offline --no-audit --no-fund"
+  fi
+  if echo "$CHANGED_FILES" | grep -qE '^(engine/|src/lib/|src/server/services/live-alert|package-lock\.json)'; then
+    echo "[deploy] Engine-related files changed — restarting doctorfpl-engine.service..."
+    systemctl restart doctorfpl-engine.service
+  fi
+fi
+
+echo "[deploy] Complete."

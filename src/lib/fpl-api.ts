@@ -15,6 +15,7 @@
 
 import type {
   FplBootstrap,
+  FplDreamTeamPayload,
   FplElementSummary,
   FplEventLive,
   FplFixtures,
@@ -413,6 +414,10 @@ function isElementSummary(value: unknown): value is FplElementSummary {
   );
 }
 
+function isDreamTeamPayload(value: unknown): value is FplDreamTeamPayload {
+  return isRecord(value) && Array.isArray(value.team);
+}
+
 export function isValidManagerId(value: unknown): value is number {
   return (
     typeof value === "number" &&
@@ -487,6 +492,31 @@ export async function fetchElementSummary(
   const result = await fplGet<FplElementSummary>(`/element-summary/${playerId}/`);
   if (!result.ok) return result;
   if (!isElementSummary(result.data)) return { ok: false, reason: "unavailable" };
+  return result;
+}
+
+/**
+ * Fetches the official FPL Dream Team (Team of the Week):
+ * - Pass `gameweekId` (`1..38`) for a specific Gameweek's Team of the Week (`/dream-team/{gw}/`).
+ * - Omit `gameweekId` for the Season Overall Dream Team (`/dream-team/`).
+ */
+export async function fetchDreamTeam(
+  gameweekId?: number | null
+): Promise<FplFetchResult<FplDreamTeamPayload>> {
+  if (gameweekId !== undefined && gameweekId !== null) {
+    if (!isPositiveId(gameweekId)) return { ok: false, reason: "invalid_id" };
+  }
+
+  const path =
+    gameweekId !== undefined && gameweekId !== null
+      ? `/dream-team/${gameweekId}/`
+      : "/dream-team/";
+
+  const result = await fplGet<FplDreamTeamPayload>(path);
+  if (!result.ok) return result;
+  if (!isDreamTeamPayload(result.data)) {
+    return { ok: false, reason: "unavailable" };
+  }
   return result;
 }
 

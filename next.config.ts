@@ -27,6 +27,11 @@ export default function nextConfig(phase: string): NextConfig {
       ],
     },
     images: {
+      // Premier League player cutouts and badges are already pre-sized on the
+      // official CDN, and local assets under `public/images/` are already
+      // optimized WebP/PNG. Serving them unoptimized avoids redundant server
+      // CPU/RAM work on VPS and eliminates Vercel Image Optimization limits.
+      unoptimized: true,
       remotePatterns: [
         {
           protocol: "https",

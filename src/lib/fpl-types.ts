@@ -54,6 +54,12 @@ export type FplElement = {
   yellow_cards: number;
   red_cards: number;
   saves: number;
+  own_goals?: number;
+  penalties_saved?: number;
+  penalties_missed?: number;
+  defensive_contribution?: number;
+  in_dreamteam?: boolean;
+  dreamteam_count?: number;
   form: string;
   points_per_game: string;
   selected_by_percent: string;
@@ -191,4 +197,18 @@ export type FplElementSummary = {
   fixtures: unknown[];
   history: unknown[];
   history_past: unknown[];
+};
+
+export type FplDreamTeamPlayer = {
+  element: number;
+  points: number;
+  position: number;
+};
+
+export type FplDreamTeamPayload = {
+  top_player: {
+    id: number;
+    points: number;
+  } | null;
+  team: FplDreamTeamPlayer[];
 };

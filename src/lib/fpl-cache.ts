@@ -81,6 +81,8 @@ export const CACHE_KEYS = {
     `social:gw-updated:done:gw${gameweekId}`,
   doctorNotesStatusSnapshot: () => "doctor-notes:player-status:v1",
   doctorNotesRunLock: (phase: string) => `lock:doctor-notes:${phase}`,
+  dreamTeamGw: (gameweekId: number) => `dream-team:v1:gw:${gameweekId}`,
+  dreamTeamOverall: () => "dream-team:v1:overall",
 } as const;
 
 export const CACHE_TTL_SECONDS = {
@@ -139,6 +141,12 @@ export const CACHE_TTL_SECONDS = {
   injuriesBoardSoft: 2 * 60 * 60,
   /** Cached next GW deadline schedule so 1-min live ticks make 0 DB queries off-window. */
   nextDeadlineMeta: 15 * 60,
+  /** Official finished GW Dream Team is immutable — cache in Redis for 24h (zero DB pressure). */
+  dreamTeamFinished: 24 * 60 * 60,
+  /** Live or provisional GW Dream Team refreshes every 60s. */
+  dreamTeamLive: 60,
+  /** Season Overall Dream Team caches for 15 minutes (60s during live play). */
+  dreamTeamOverall: 15 * 60,
 } as const;
 
 export type CachedValue<T> = {
