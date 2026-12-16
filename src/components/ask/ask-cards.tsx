@@ -1,0 +1,1303 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  ChevronRight,
+  ExternalLink,
+  ShieldAlert,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
+import { FdrChip } from "@/components/fdr/fdr-chip";
+import { PlayerImage } from "@/components/player-image";
+import { TeamBadge } from "@/components/team-badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { localePath, type Locale } from "@/i18n/config";
+import { format, getDictionary } from "@/i18n/dictionaries";
+import type {
+  AskCaptaincyGridBlock,
+  AskChipStrategyBlock,
+  AskDoctorIntelBlock,
+  AskLineupAuditBlock,
+  AskLinkFplPromptBlock,
+  AskLiveImpactBlock,
+  AskPlayerCompareBlock,
+  AskPositionId,
+  AskScoutListBlock,
+  AskTransferPlanBlock,
+  AskUiBlock,
+} from "@/lib/ask-types";
+import { parseFplManagerInput } from "@/lib/profile";
+import { cn } from "@/lib/utils";
+
+const numFmt = new Intl.NumberFormat("en-US");
+
+function formatPrice(tenths: number): string {
+  return `£${(tenths / 10).toFixed(1)}m`;
+}
+
+function formatSigned(val: number): string {
+  const fixed = Math.abs(val).toFixed(1);
+  if (val > 0) return `+${fixed}`;
+  if (val < 0) return `-${fixed}`;
+  return "0.0";
+}
+
+function formatRankCompact(delta: number): string {
+  const abs = Math.abs(delta);
+  const sign = delta >= 0 ? "▲ +" : "▼ -";
+  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(2)}M`;
+  if (abs >= 1000) return `${sign}${(abs / 1000).toFixed(abs >= 100_000 ? 0 : 1)}k`;
+  return `${sign}${abs}`;
+}
+
+function positionLabel(
+  posId: AskPositionId,
+  cards: ReturnType<typeof getDictionary>["ask"]["cards"]
+): string {
+  if (posId === 1) return cards.posGkp;
+  if (posId === 2) return cards.posDef;
+  if (posId === 3) return cards.posMid;
+  return cards.posFwd;
+}
+
+function tacticalTagLabel(
+  tag: string,
+  cards: ReturnType<typeof getDictionary>["ask"]["cards"]
+): string | null {
+  switch (tag) {
+    case "oop":
+      return cards.tagOop;
+    case "defcon":
+      return cards.tagDefcon;
+    case "talisman":
+      return cards.tagTalisman;
+    case "due_haul":
+      return cards.tagDueHaul;
+    case "rising":
+      return cards.tagRising;
+    case "returning":
+      return cards.tagReturning;
+    case "dropped_risk":
+      return cards.tagDroppedRisk;
+    case "tightrope":
+      return cards.tagTightrope;
+    case "price_rise":
+      return cards.tagPriceRise;
+    case "price_drop":
+      return cards.tagPriceDrop;
+    default:
+      return null;
+  }
+}
+
+function PlayerPortraitCircle({
+  code,
+  size = "md",
+}: {
+  code: number;
+  size?: "sm" | "md";
+}) {
+  return (
+    <div
+      className={cn(
+        "relative shrink-0 overflow-hidden rounded-full border border-border/80",
+        size === "sm" ? "ask-portrait-well-sm" : "ask-portrait-well"
+      )}
+    >
+      <PlayerImage
+        code={code}
+        alt=""
+        size={110}
+        className="ask-portrait-img"
+      />
+    </div>
+  );
+}
+
+// ── 1. Captaincy Grid Card (Richer & Cleaner than Ask FFH) ──────────────────
+
+function CaptaincyGridCard({
+  block,
+  locale,
+}: {
+  block: AskCaptaincyGridBlock;
+  locale: Locale;
+}) {
+  const c = getDictionary(locale).ask.cards;
+
+  return (
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="flex items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-4 w-1 rounded-full bg-pitch-strong"
+          />
+          <h3 className="text-xs font-bold text-navy sm:text-sm">
+            {format(c.captaincyTitle, { gw: block.gwId })}
+          </h3>
+        </div>
+        <span className="rounded-full bg-navy/10 px-2.5 py-0.5 text-micro font-bold text-navy">
+          {block.scopedToSquad ? c.captaincySquadBadge : c.captaincyLeagueBadge}
+        </span>
+      </header>
+
+      <div className="grid grid-cols-2 gap-2.5 p-3 sm:gap-3 sm:p-3.5">
+        {block.candidates.map((cand, idx) => {
+          const isTop = idx === 0;
+          const roleLabel =
+            cand.roleTag === "safe"
+              ? c.roleSafe
+              : cand.roleTag === "differential"
+                ? c.roleDifferential
+                : cand.roleTag === "vice"
+                  ? c.roleVice
+                  : c.roleOption;
+          // i18n-exempt: official FPL venue code H/A
+          const venueSuffix = cand.isHome ? "H" : "A";
+          const fdrLabel = `${cand.opponentShort} (${venueSuffix})`;
+
+          return (
+            <Link
+              key={cand.playerId}
+              href={`${localePath(locale, "/players")}?player=${cand.playerId}`}
+              className={cn(
+                "group flex flex-col rounded-xl border p-3 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm",
+                isTop
+                  ? "border-pitch-strong/45 bg-pitch-soft/35"
+                  : "border-border/80 bg-white hover:border-navy/30"
+              )}
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-micro font-bold",
+                    cand.roleTag === "safe"
+                      ? "bg-pitch-strong text-white"
+                      : cand.roleTag === "differential"
+                        ? "bg-navy text-pitch"
+                        : "bg-muted text-slate-700"
+                  )}
+                >
+                  {roleLabel}
+                </span>
+                {cand.isDoubleGw ? (
+                  <span className="rounded-md bg-gold/25 px-1.5 py-0.5 text-micro font-extrabold text-navy">
+                    {c.doubleGwTag}
+                  </span>
+                ) : cand.isCurrentCaptain ? (
+                  <span className="rounded-md bg-navy/10 px-1.5 py-0.5 text-micro font-bold text-navy">
+                    {c.currentCapBadge}
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="mt-2.5 flex flex-col items-center text-center">
+                <PlayerPortraitCircle code={cand.code} size="md" />
+                <p
+                  dir="ltr"
+                  className="mt-2 max-w-full truncate text-sm font-extrabold text-navy"
+                >
+                  {cand.webName}
+                </p>
+                <p className="mt-0.5 text-micro font-semibold text-muted-foreground">
+                  <bdi dir="ltr">{cand.teamShort}</bdi> ·{" "}
+                  {positionLabel(cand.positionId, c)}
+                </p>
+
+                <div className="mt-2 flex items-baseline gap-1.5">
+                  <span
+                    dir="ltr"
+                    className={cn(
+                      "font-heading text-2xl font-black tabular-nums",
+                      isTop ? "text-pitch-strong" : "text-navy"
+                    )}
+                  >
+                    {cand.gwXpts.toFixed(1)}
+                  </span>
+                  <span className="text-micro font-semibold text-muted-foreground">
+                    {c.predictedPts}
+                  </span>
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+                  <FdrChip
+                    opponent={cand.opponentShort}
+                    suffix={venueSuffix}
+                    difficulty={cand.fdr}
+                    label={fdrLabel}
+                  />
+                  <span
+                    dir="ltr"
+                    className="rounded-sm bg-muted px-1.5 py-0.5 text-micro font-bold text-navy tabular-nums"
+                  >
+                    {c.haulOdds} {Math.round(cand.haulProb * 100)}%
+                  </span>
+                </div>
+              </div>
+
+              <dl className="mt-3 space-y-1 border-t border-border/70 pt-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">{c.price}</dt>
+                  <dd dir="ltr" className="font-bold text-navy tabular-nums">
+                    {formatPrice(cand.priceTenths)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">{c.owned}</dt>
+                  <dd dir="ltr" className="font-bold text-navy tabular-nums">
+                    {cand.ownershipPct.toFixed(1)}%
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">{c.points}</dt>
+                  <dd dir="ltr" className="font-bold text-navy tabular-nums">
+                    {cand.seasonPoints}
+                  </dd>
+                </div>
+                {cand.allTimeCapPct !== null ? (
+                  <div className="pt-1 text-center">
+                    <span className="inline-block rounded-full bg-navy/8 px-2 py-0.5 text-micro font-bold text-navy tabular-nums">
+                      {format(c.allTimeCap, {
+                        pct: cand.allTimeCapPct.toFixed(0),
+                      })}
+                    </span>
+                  </div>
+                ) : null}
+              </dl>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// ── 2. Transfer Plan Card (+ Action Bridge to `/planner`) ───────────────────
+
+function TransferPlanCard({
+  block,
+  locale,
+}: {
+  block: AskTransferPlanBlock;
+  locale: Locale;
+}) {
+  const c = getDictionary(locale).ask.cards;
+
+  const verdictLabel =
+    block.verdict === "roll"
+      ? c.verdictRoll
+      : block.verdict === "hit_worth_it"
+        ? c.verdictHitWorthIt
+        : block.verdict === "target_route"
+          ? c.verdictTargetRoute
+          : c.verdictMakeMove;
+
+  return (
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-4 w-1 rounded-full bg-pitch-strong"
+          />
+          <h3 className="text-xs font-bold text-navy sm:text-sm">
+            {format(c.transferTitle, { gw: block.gwId })}
+          </h3>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span
+            dir="ltr"
+            className="rounded-full bg-muted px-2 py-0.5 text-micro font-bold text-slate-700 tabular-nums"
+          >
+            {format(c.transferBudgetMeta, {
+              ft: block.freeTransfers,
+              bank: (block.bankTenths / 10).toFixed(1),
+            })}
+          </span>
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-0.5 text-micro font-bold",
+              block.verdict === "roll"
+                ? "bg-navy/10 text-navy"
+                : "bg-pitch-strong text-white"
+            )}
+          >
+            {verdictLabel}
+          </span>
+        </div>
+      </header>
+
+      <div className="space-y-3 p-3 sm:p-3.5">
+        {block.plans.map((plan) => (
+          <div
+            key={plan.rank}
+            className="rounded-xl border border-border/80 bg-canvas/35 p-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-extrabold text-navy">
+                  {format(c.transferOptionLabel, { rank: plan.rank })}
+                </span>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-micro font-bold tabular-nums",
+                    plan.hitCost > 0
+                      ? "bg-destructive/12 text-destructive"
+                      : "bg-pitch-soft text-pitch-strong"
+                  )}
+                >
+                  {plan.hitCost > 0
+                    ? format(c.transferHitBadge, { hit: plan.hitCost })
+                    : c.transferFreeBadge}
+                </span>
+                {plan.priceUrgency ? (
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-micro font-bold",
+                      plan.priceUrgency === "buy_tonight"
+                        ? "bg-gold/25 text-navy"
+                        : plan.priceUrgency === "sell_tonight"
+                          ? "bg-destructive/12 text-destructive"
+                          : "bg-muted text-muted-foreground"
+                    )}
+                  >
+                    {plan.priceUrgency === "buy_tonight"
+                      ? c.transferBuyTonight
+                      : plan.priceUrgency === "sell_tonight"
+                        ? c.transferSellTonight
+                        : c.transferSafeWait}
+                  </span>
+                ) : null}
+              </div>
+
+              <span
+                dir="ltr"
+                className={cn(
+                  "rounded-lg px-2 py-0.5 text-xs font-black tabular-nums",
+                  plan.netGain >= 0
+                    ? "bg-pitch-soft text-pitch-strong"
+                    : "bg-destructive/10 text-destructive"
+                )}
+              >
+                {format(c.transferNetGain, { val: formatSigned(plan.netGain) })}
+              </span>
+            </div>
+
+            <div className="mt-2.5 space-y-2">
+              {plan.moves.map((mv, mIdx) => (
+                <div
+                  key={`${mv.out.playerId}-${mv.in.playerId}-${mIdx}`}
+                  className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-xl border border-border/70 bg-white p-2"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <PlayerPortraitCircle code={mv.out.code} size="sm" />
+                    <div className="min-w-0">
+                      <p
+                        dir="ltr"
+                        className="truncate text-xs font-bold text-slate-700"
+                      >
+                        {mv.out.webName}
+                      </p>
+                      <p
+                        dir="ltr"
+                        className="text-micro font-semibold text-destructive tabular-nums"
+                      >
+                        {mv.out.teamShort} · {formatPrice(mv.outSellingPriceTenths)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span className="inline-flex size-7 items-center justify-center rounded-full bg-navy/8 text-navy">
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="size-3.5 rtl:rotate-180"
+                    />
+                  </span>
+
+                  <div className="flex min-w-0 items-center gap-2">
+                    <PlayerPortraitCircle code={mv.in.code} size="sm" />
+                    <div className="min-w-0">
+                      <p
+                        dir="ltr"
+                        className="truncate text-xs font-extrabold text-navy"
+                      >
+                        {mv.in.webName}
+                      </p>
+                      <p
+                        dir="ltr"
+                        className="text-micro font-bold text-pitch-strong tabular-nums"
+                      >
+                        {mv.in.teamShort} · {formatPrice(mv.inCostTenths)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 text-micro font-semibold text-muted-foreground tabular-nums">
+                <bdi dir="ltr">
+                  {format(c.transferGainGw, {
+                    val: formatSigned(plan.gwXptsGain),
+                  })}
+                </bdi>
+                <span>·</span>
+                <bdi dir="ltr">
+                  {format(c.transferGainHorizon, {
+                    gws: plan.horizonGws,
+                    val: formatSigned(plan.horizonXptsGain),
+                  })}
+                </bdi>
+                <span>·</span>
+                <bdi dir="ltr">
+                  {format(c.transferBankAfter, {
+                    bank: (plan.bankAfterTenths / 10).toFixed(1),
+                  })}
+                </bdi>
+              </div>
+
+              <Link
+                href={plan.plannerHref}
+                className="btn-tactile-navy group inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-white"
+              >
+                <span>{c.transferApplyPlanner}</span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                />
+              </Link>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ── 3. Player Compare Card (+ Action Bridge to `/players?compare=`) ─────────
+
+function PlayerCompareCard({
+  block,
+  locale,
+}: {
+  block: AskPlayerCompareBlock;
+  locale: Locale;
+}) {
+  const c = getDictionary(locale).ask.cards;
+  const maxHorizon = Math.max(...block.players.map((p) => p.horizonXpts), 0.1);
+
+  return (
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="flex items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-4 w-1 rounded-full bg-pitch-strong"
+          />
+          <h3 className="text-xs font-bold text-navy sm:text-sm">
+            {format(c.compareTitle, { gws: block.horizonGws })}
+          </h3>
+        </div>
+        {block.compareHref ? (
+          <Link
+            href={block.compareHref}
+            className="group inline-flex items-center gap-1 rounded-lg bg-navy px-2.5 py-1 text-micro font-bold text-white transition-colors hover:bg-navy-light"
+          >
+            <ArrowLeftRight aria-hidden="true" className="size-3" />
+            <span>{c.compareFullCta}</span>
+          </Link>
+        ) : null}
+      </header>
+
+      <div className="grid grid-cols-2 gap-2.5 p-3 sm:gap-3 sm:p-3.5">
+        {block.players.map((p) => {
+          const isLeader = p.horizonXpts >= maxHorizon - 0.05;
+          return (
+            <div
+              key={p.playerId}
+              className={cn(
+                "flex flex-col rounded-xl border p-3",
+                isLeader
+                  ? "border-pitch-strong/45 bg-pitch-soft/25"
+                  : "border-border/80 bg-white"
+              )}
+            >
+              <div className="flex items-center gap-2">
+                <PlayerPortraitCircle code={p.code} size="sm" />
+                <div className="min-w-0">
+                  <p
+                    dir="ltr"
+                    className="truncate text-xs font-extrabold text-navy sm:text-sm"
+                  >
+                    {p.webName}
+                  </p>
+                  <p
+                    dir="ltr"
+                    className="text-micro font-semibold text-muted-foreground tabular-nums"
+                  >
+                    {p.teamShort} · {formatPrice(p.priceTenths)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-lg bg-canvas/80 p-2 text-center">
+                <div>
+                  <p className="text-micro text-muted-foreground">
+                    {format(c.compareGwXp, { gw: block.gwId })}
+                  </p>
+                  <p dir="ltr" className="text-base font-black text-navy tabular-nums">
+                    {p.gwXpts.toFixed(1)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-micro text-muted-foreground">
+                    {format(c.compareHorizonXp, { gws: block.horizonGws })}
+                  </p>
+                  <p
+                    dir="ltr"
+                    className={cn(
+                      "text-base font-black tabular-nums",
+                      isLeader ? "text-pitch-strong" : "text-navy"
+                    )}
+                  >
+                    {p.horizonXpts.toFixed(1)}
+                  </p>
+                </div>
+              </div>
+
+              <dl className="mt-2.5 space-y-1 text-xs">
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">{c.compareForm}</dt>
+                  <dd dir="ltr" className="font-bold text-navy tabular-nums">
+                    {p.form.toFixed(1)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">{c.compareXgi}</dt>
+                  <dd dir="ltr" className="font-bold text-navy tabular-nums">
+                    {p.xgiPer90.toFixed(2)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">{c.owned}</dt>
+                  <dd dir="ltr" className="font-bold text-navy tabular-nums">
+                    {p.ownershipPct.toFixed(1)}%
+                  </dd>
+                </div>
+              </dl>
+
+              {p.nextFixtures.length > 0 ? (
+                <div className="mt-2.5 flex flex-wrap gap-1 border-t border-border/60 pt-2">
+                  {p.nextFixtures.slice(0, 3).map((fx, fIdx) => {
+                    // i18n-exempt: official FPL venue code H/A
+                    const suf = fx.isBlank ? "-" : fx.isHome ? "H" : "A";
+                    return (
+                      <FdrChip
+                        key={`${p.playerId}-fx-${fx.gwId}-${fIdx}`}
+                        opponent={fx.opponentShort}
+                        suffix={suf}
+                        difficulty={fx.isBlank ? null : fx.fdr}
+                        label={`${fx.opponentShort} (${suf})`}
+                      />
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// ── 4. Scout List Card ──────────────────────────────────────────────────────
+
+function ScoutListCard({
+  block,
+  locale,
+}: {
+  block: AskScoutListBlock;
+  locale: Locale;
+}) {
+  const c = getDictionary(locale).ask.cards;
+
+  return (
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="flex items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-4 w-1 rounded-full bg-pitch-strong"
+          />
+          <h3 className="text-xs font-bold text-navy sm:text-sm">
+            {format(c.scoutTitle, { gw: block.gwId })}
+          </h3>
+        </div>
+        {block.maxPriceTenths ? (
+          <span
+            dir="ltr"
+            className="rounded-full bg-navy/10 px-2 py-0.5 text-micro font-bold text-navy tabular-nums"
+          >
+            ≤ {formatPrice(block.maxPriceTenths)}
+          </span>
+        ) : null}
+      </header>
+
+      <div className="divide-y divide-border/70">
+        {block.players.map((p, idx) => (
+          <Link
+            key={p.playerId}
+            href={`${localePath(locale, "/players")}?player=${p.playerId}`}
+            className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-canvas/70"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="w-4 text-center text-xs font-black text-muted-foreground tabular-nums">
+                {idx + 1}
+              </span>
+              <PlayerPortraitCircle code={p.code} size="sm" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p dir="ltr" className="truncate text-sm font-extrabold text-navy">
+                    {p.webName}
+                  </p>
+                  {p.tacticalTags.slice(0, 1).map((tag) => {
+                    const label = tacticalTagLabel(tag, c);
+                    return label ? (
+                      <span
+                        key={tag}
+                        className="rounded-full bg-pitch-soft px-1.5 py-0.5 text-micro font-bold text-pitch-strong"
+                      >
+                        {label}
+                      </span>
+                    ) : null;
+                  })}
+                </div>
+                <p
+                  dir="ltr"
+                  className="text-micro font-semibold text-muted-foreground tabular-nums"
+                >
+                  {p.teamShort} · {formatPrice(p.priceTenths)} ·{" "}
+                  {p.ownershipPct.toFixed(1)}%
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <div className="hidden items-center gap-1 sm:flex">
+                {p.nextFixtures.slice(0, 3).map((fx, fIdx) => {
+                  // i18n-exempt: official FPL venue code H/A
+                  const suf = fx.isBlank ? "-" : fx.isHome ? "H" : "A";
+                  return (
+                    <FdrChip
+                      key={`${p.playerId}-sf-${fx.gwId}-${fIdx}`}
+                      opponent={fx.opponentShort}
+                      suffix={suf}
+                      difficulty={fx.isBlank ? null : fx.fdr}
+                      label={`${fx.opponentShort} (${suf})`}
+                    />
+                  );
+                })}
+              </div>
+              <div className="text-end">
+                <p
+                  dir="ltr"
+                  className="text-sm font-black text-pitch-strong tabular-nums"
+                >
+                  {p.horizonXpts.toFixed(1)}
+                </p>
+                <p className="text-micro font-semibold text-muted-foreground">
+                  {format(c.scoutHorizonXp, { gws: block.horizonGws })}
+                </p>
+              </div>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ── 5. Squad Audit & Best XI Card ───────────────────────────────────────────
+
+function LineupAuditCard({
+  block,
+  locale,
+}: {
+  block: AskLineupAuditBlock;
+  locale: Locale;
+}) {
+  const c = getDictionary(locale).ask.cards;
+
+  return (
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="bg-navy px-3.5 py-3 text-white">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-bold sm:text-sm">
+            {format(c.auditTitle, { gw: block.gwId })}
+          </h3>
+          <Link
+            href={block.plannerHref}
+            className="inline-flex items-center gap-1 rounded-lg bg-white/12 px-2.5 py-1 text-micro font-bold text-white transition-colors hover:bg-white/20"
+          >
+            <span>{c.auditOpenPlanner}</span>
+            <ChevronRight aria-hidden="true" className="size-3 rtl:rotate-180" />
+          </Link>
+        </div>
+
+        <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-white/8 p-2.5 text-center">
+          <div>
+            <p className="text-micro text-white/70">{c.auditRating}</p>
+            <p dir="ltr" className="text-lg font-black text-pitch tabular-nums">
+              {block.expertRatingPct.toFixed(1)}%
+            </p>
+          </div>
+          <div className="border-x border-white/12">
+            <p className="text-micro text-white/70">{c.auditProjectedXi}</p>
+            <p dir="ltr" className="text-lg font-black text-white tabular-nums">
+              {block.projectedXiXpts.toFixed(1)}
+            </p>
+          </div>
+          <div>
+            <p className="text-micro text-white/70">{c.auditFormation}</p>
+            <p dir="ltr" className="text-lg font-black text-sky-bright tabular-nums">
+              {block.formation}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div className="space-y-3 p-3.5">
+        <div className="grid grid-cols-2 gap-2.5">
+          {[
+            { id: "cap", role: c.auditCaptain, player: block.captain },
+            { id: "vice", role: c.auditVice, player: block.vice },
+          ].map((item) => (
+            <div
+              key={item.id}
+              className="flex items-center gap-2.5 rounded-xl border border-border/75 bg-canvas/50 p-2.5"
+            >
+              <PlayerPortraitCircle code={item.player.code} size="sm" />
+              <div className="min-w-0">
+                <p className="text-micro font-bold text-muted-foreground">
+                  {item.role}
+                </p>
+                <p dir="ltr" className="truncate text-xs font-extrabold text-navy">
+                  {item.player.webName}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {block.benchOrder.length > 0 ? (
+          <div>
+            <p className="mb-1.5 text-micro font-bold text-muted-foreground">
+              {c.auditBenchOrder}
+            </p>
+            <div className="grid grid-cols-4 gap-1.5">
+              {block.benchOrder.map((bp, i) => (
+                <div
+                  key={bp.playerId}
+                  className="rounded-lg border border-border/70 bg-canvas/60 px-2 py-1.5 text-center"
+                >
+                  <p className="text-micro font-bold text-muted-foreground tabular-nums">
+                    {i === 0 ? c.posGkp : `${i}.`}
+                  </p>
+                  <p dir="ltr" className="truncate text-micro font-bold text-navy">
+                    {bp.webName}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {block.alerts.length > 0 ? (
+          <div className="space-y-1.5 border-t border-border/70 pt-2.5">
+            {block.alerts.slice(0, 4).map((al, aIdx) => {
+              const player = al.playerName ?? "";
+              const detail = al.detailValue ?? "";
+              const text =
+                al.code === "injured_starter"
+                  ? format(c.alertInjured, { player, detail })
+                  : al.code === "doubtful_starter"
+                    ? format(c.alertDoubtful, { player, detail })
+                    : al.code === "yellow_tightrope"
+                      ? format(c.alertYellow, { player, detail })
+                      : al.code === "price_drop_risk"
+                        ? format(c.alertPriceDrop, { player, detail })
+                        : al.code === "idle_bank"
+                          ? format(c.alertIdleBank, { detail })
+                          : format(c.alertRotation, { player });
+
+              return (
+                <div
+                  key={`${al.code}-${aIdx}`}
+                  className={cn(
+                    "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold",
+                    al.severity === "danger"
+                      ? "bg-destructive/10 text-destructive"
+                      : al.severity === "warn"
+                        ? "bg-gold/18 text-navy"
+                        : "bg-muted text-slate-700"
+                  )}
+                >
+                  <ShieldAlert aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="min-w-0 truncate">{text}</span>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+// ── 6. Chip Strategy Card ───────────────────────────────────────────────────
+
+function ChipStrategyCard({
+  block,
+  locale,
+}: {
+  block: AskChipStrategyBlock;
+  locale: Locale;
+}) {
+  const c = getDictionary(locale).ask.cards;
+
+  return (
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="flex items-center gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
+        <span
+          aria-hidden="true"
+          className="h-4 w-1 rounded-full bg-pitch-strong"
+        />
+        <h3 className="text-xs font-bold text-navy sm:text-sm">
+          {format(c.chipsTitle, { gw: block.currentGwId })}
+        </h3>
+      </header>
+
+      <div className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-4">
+        {block.chips.map((item) => {
+          const statusLabel =
+            item.status === "used"
+              ? c.chipUsed
+              : item.status === "blocked"
+                ? c.chipBlocked
+                : item.status === "fire_now" && item.recommendedGw
+                  ? format(c.chipFireNow, { gw: item.recommendedGw })
+                  : item.status === "target_window" && item.recommendedGw
+                    ? format(c.chipTargetGw, { gw: item.recommendedGw })
+                    : c.chipHold;
+
+          return (
+            <div
+              key={item.chip}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border p-2.5 text-center",
+                item.status === "fire_now"
+                  ? "border-pitch-strong/50 bg-pitch-soft/35"
+                  : item.status === "used"
+                    ? "border-border/60 bg-muted/45 opacity-65"
+                    : "border-border/80 bg-white"
+              )}
+            >
+              <span
+                dir="ltr"
+                className="font-heading text-base font-black text-navy"
+              >
+                {item.chip}
+              </span>
+              <span
+                className={cn(
+                  "mt-1.5 rounded-full px-2 py-0.5 text-micro font-bold",
+                  item.status === "fire_now"
+                    ? "bg-pitch-strong text-white"
+                    : item.status === "blocked"
+                      ? "bg-destructive/12 text-destructive"
+                      : item.status === "target_window"
+                        ? "bg-navy/10 text-navy"
+                        : "bg-muted text-muted-foreground"
+                )}
+              >
+                {statusLabel}
+              </span>
+              {item.highlightPlayerName ? (
+                <p
+                  dir="ltr"
+                  className="mt-1.5 truncate text-micro font-bold text-navy"
+                >
+                  {item.highlightPlayerName}
+                </p>
+              ) : item.highlightGainPts && item.highlightGainPts > 0 ? (
+                <p
+                  dir="ltr"
+                  className="mt-1.5 text-micro font-bold text-pitch-strong tabular-nums"
+                >
+                  {format(c.chipGain, { pts: item.highlightGainPts.toFixed(1) })}
+                </p>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// ── 7. Doctor Verified Intel Card ───────────────────────────────────────────
+
+function DoctorIntelCard({
+  block,
+  locale,
+}: {
+  block: AskDoctorIntelBlock;
+  locale: Locale;
+}) {
+  const c = getDictionary(locale).ask.cards;
+
+  const sourceLabel = (src: AskDoctorIntelBlock["items"][number]["source"]) => {
+    if (src === "press_conference") return c.intelSourcePress;
+    if (src === "predicted_lineup") return c.intelSourceLineup;
+    if (src === "doctor_note") return c.intelSourceDoctorNote;
+    if (src === "editorial") return c.intelSourceEditorial;
+    return c.intelSourceInjury;
+  };
+
+  return (
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="flex items-center gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
+        <span
+          aria-hidden="true"
+          className="h-4 w-1 rounded-full bg-pitch-strong"
+        />
+        <h3 className="text-xs font-bold text-navy sm:text-sm">
+          {c.intelTitle}
+        </h3>
+      </header>
+
+      <div className="divide-y divide-border/70">
+        {block.items.map((item, idx) => (
+          <div key={`${item.source}-${idx}`} className="space-y-1.5 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                {item.clubCode && item.clubShort ? (
+                  <TeamBadge
+                    code={item.clubCode}
+                    shortName={item.clubShort}
+                    className="size-6"
+                  />
+                ) : null}
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-micro font-bold",
+                    item.source === "doctor_note"
+                      ? "bg-destructive/12 text-destructive"
+                      : "bg-navy/10 text-navy"
+                  )}
+                >
+                  {sourceLabel(item.source)}
+                </span>
+                <p className="min-w-0 truncate text-xs font-bold text-navy">
+                  {item.title}
+                </p>
+              </div>
+              <Link
+                href={item.href}
+                className="inline-flex shrink-0 items-center gap-1 text-micro font-bold text-pitch-strong hover:underline"
+              >
+                <span>{c.intelOpenSource}</span>
+                <ExternalLink aria-hidden="true" className="size-3" />
+              </Link>
+            </div>
+            <p className="line-clamp-3 text-xs leading-relaxed text-slate-700">
+              {item.snippet}
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ── 8. Live Rank, Threats, What-If & All-Time Card ──────────────────────────
+
+function LiveImpactCard({
+  block,
+  locale,
+}: {
+  block: AskLiveImpactBlock;
+  locale: Locale;
+}) {
+  const c = getDictionary(locale).ask.cards;
+
+  return (
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="flex items-center justify-between gap-2 bg-navy px-3.5 py-2.5 text-white">
+        <h3 className="text-xs font-bold sm:text-sm">
+          {format(c.liveTitle, { gw: block.gwId })}
+        </h3>
+        <Link
+          href={block.liveHref}
+          className="inline-flex items-center gap-1 rounded-lg bg-white/12 px-2.5 py-1 text-micro font-bold text-white hover:bg-white/20"
+        >
+          <span>{c.liveOpenHub}</span>
+          <ChevronRight aria-hidden="true" className="size-3 rtl:rotate-180" />
+        </Link>
+      </header>
+
+      <div className="space-y-3 p-3.5">
+        {block.livePoints !== null && block.liveRank !== null ? (
+          <div className="grid grid-cols-3 gap-2 rounded-xl bg-canvas p-2.5 text-center">
+            <div>
+              <p className="text-micro text-muted-foreground">
+                {c.livePointsLabel}
+              </p>
+              <p dir="ltr" className="text-lg font-black text-navy tabular-nums">
+                {block.livePoints}
+              </p>
+            </div>
+            <div className="border-x border-border/70">
+              <p className="text-micro text-muted-foreground">
+                {c.liveSafetyLabel}
+              </p>
+              <p dir="ltr" className="text-lg font-black text-sky-strong tabular-nums">
+                {block.safetyScore ?? "-"}
+              </p>
+            </div>
+            <div>
+              <p className="text-micro text-muted-foreground">
+                {c.liveRankLabel}
+              </p>
+              <p dir="ltr" className="text-base font-black text-navy tabular-nums">
+                {numFmt.format(block.liveRank)}
+              </p>
+              {block.rankDelta !== null ? (
+                <p
+                  dir="ltr"
+                  className={cn(
+                    "inline-flex items-center gap-0.5 text-micro font-bold tabular-nums",
+                    block.arrow === "green"
+                      ? "text-pitch-strong"
+                      : block.arrow === "red"
+                        ? "text-destructive"
+                        : "text-muted-foreground"
+                  )}
+                >
+                  {block.arrow === "green" ? (
+                    <TrendingUp aria-hidden="true" className="size-3" />
+                  ) : block.arrow === "red" ? (
+                    <TrendingDown aria-hidden="true" className="size-3" />
+                  ) : null}
+                  <span>{formatRankCompact(block.rankDelta)}</span>
+                </p>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {block.whatIfSummary ? (
+          <div className="rounded-xl border border-pitch-strong/40 bg-pitch-soft/30 p-3">
+            <p className="text-micro font-bold text-pitch-strong">
+              {c.liveWhatIfTitle}
+            </p>
+            <p className="mt-0.5 text-sm font-extrabold text-navy">
+              <bdi dir="ltr">{block.whatIfSummary.playerName}</bdi> ·{" "}
+              <bdi dir="ltr">
+                {numFmt.format(block.whatIfSummary.projectedRank)}
+              </bdi>
+            </p>
+            <p
+              dir="ltr"
+              className="mt-0.5 text-xs font-bold text-pitch-strong tabular-nums"
+            >
+              {format(c.liveWhatIfDelta, {
+                pts: formatSigned(block.whatIfSummary.pointsDelta),
+                swing: formatRankCompact(block.whatIfSummary.rankSwing),
+              })}
+            </p>
+          </div>
+        ) : null}
+
+        {block.threats.length > 0 ? (
+          <div>
+            <p className="mb-1.5 text-micro font-bold text-muted-foreground">
+              {c.liveThreatsTitle}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {block.threats.map((th) => (
+                <div
+                  key={th.playerId}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-destructive/20 bg-destructive/5 p-2"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <PlayerPortraitCircle code={th.code} size="sm" />
+                    <div className="min-w-0">
+                      <p dir="ltr" className="truncate text-xs font-bold text-navy">
+                        {th.webName}
+                      </p>
+                      <p
+                        dir="ltr"
+                        className="text-micro font-semibold text-muted-foreground tabular-nums"
+                      >
+                        {th.livePoints} {c.points} · {th.eoPct}%
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    dir="ltr"
+                    className="shrink-0 text-micro font-extrabold text-destructive tabular-nums"
+                  >
+                    {formatRankCompact(th.rankSwing)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {block.allTimeTopCaptains.length > 0 ? (
+          <div>
+            <p className="mb-1.5 text-micro font-bold text-muted-foreground">
+              {c.liveAllTimeTitle}
+            </p>
+            <div className="space-y-1.5">
+              {block.allTimeTopCaptains.map((cap) => (
+                <div key={cap.playerId} className="space-y-0.5">
+                  <div className="flex items-center justify-between text-xs font-bold text-navy">
+                    <span dir="ltr">
+                      {cap.webName} ({cap.teamShort})
+                    </span>
+                    <span dir="ltr" className="tabular-nums">
+                      {cap.pct.toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-pitch-strong"
+                      style={{ width: `${Math.min(100, Math.max(4, cap.pct))}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+// ── 9. Inline Open-Access FPL ID Prompt Card ────────────────────────────────
+
+function InlineLinkFplCard({
+  locale,
+  onApplyManagerId,
+}: {
+  block: AskLinkFplPromptBlock;
+  locale: Locale;
+  onApplyManagerId: (managerId: number) => Promise<boolean>;
+}) {
+  const copy = getDictionary(locale).ask;
+  const [val, setVal] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setErr(null);
+    const parsed = parseFplManagerInput(val);
+    if (!parsed.ok) {
+      setErr(copy.fplInvalidError);
+      return;
+    }
+    setLoading(true);
+    try {
+      const ok = await onApplyManagerId(parsed.id);
+      if (!ok) setErr(copy.fplNotFoundError);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section className="ask-card-surface ask-card-enter rounded-2xl border-s-4 border-s-pitch-strong p-3.5">
+      <h3 className="text-sm font-extrabold text-navy">
+        {copy.inlineLinkTitle}
+      </h3>
+      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+        {copy.inlineLinkDesc}
+      </p>
+      <form onSubmit={handleSubmit} className="mt-3 flex flex-wrap gap-2">
+        <Input
+          dir="ltr"
+          value={val}
+          onChange={(e) => {
+            setVal(e.target.value);
+            if (err) setErr(null);
+          }}
+          placeholder={copy.fplInputPlaceholder}
+          className="h-10 min-w-0 flex-1 rounded-xl bg-white"
+          disabled={loading}
+        />
+        <Button
+          type="submit"
+          disabled={loading || !val.trim()}
+          className="btn-tactile-pitch h-10 shrink-0 rounded-xl px-4 text-xs font-bold"
+        >
+          {loading ? copy.fplLoadingAction : copy.fplApplyAction}
+        </Button>
+      </form>
+      {err ? (
+        <p className="mt-1.5 text-xs font-medium text-destructive">{err}</p>
+      ) : null}
+    </section>
+  );
+}
+
+// ── Unified Block Renderer ──────────────────────────────────────────────────
+
+export function AskUiBlockView({
+  block,
+  locale,
+  onApplyManagerId,
+}: {
+  block: AskUiBlock;
+  locale: Locale;
+  onApplyManagerId: (managerId: number) => Promise<boolean>;
+}) {
+  switch (block.kind) {
+    case "captaincy_grid":
+      return <CaptaincyGridCard block={block} locale={locale} />;
+    case "transfer_plan":
+      return <TransferPlanCard block={block} locale={locale} />;
+    case "player_compare":
+      return <PlayerCompareCard block={block} locale={locale} />;
+    case "scout_list":
+      return <ScoutListCard block={block} locale={locale} />;
+    case "lineup_audit":
+      return <LineupAuditCard block={block} locale={locale} />;
+    case "chip_strategy":
+      return <ChipStrategyCard block={block} locale={locale} />;
+    case "doctor_intel":
+      return <DoctorIntelCard block={block} locale={locale} />;
+    case "live_impact":
+      return <LiveImpactCard block={block} locale={locale} />;
+    case "link_fpl_prompt":
+      return (
+        <InlineLinkFplCard
+          block={block}
+          locale={locale}
+          onApplyManagerId={onApplyManagerId}
+        />
+      );
+  }
+}

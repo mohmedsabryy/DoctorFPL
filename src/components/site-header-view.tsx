@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { ChevronDown, LayoutGrid, LogIn, X } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { AccountMenu } from "@/components/account-menu";
+import { AskDoctorIcon } from "@/components/ask/ask-emblem";
 import {
   DoctorFplLogoMark,
   DoctorFplWordmark,
@@ -62,6 +63,7 @@ export function SiteHeaderView({
   const pathname = usePathname();
   const routePath = stripLocaleSegment(pathname);
   const secondaryActive = isSecondarySectionRoute(routePath);
+  const askActive = routePath === "/ask" || routePath.startsWith("/ask/");
 
   const headerRef = useRef<HTMLElement | null>(null);
   const stripRef = useRef<HTMLElement | null>(null);
@@ -326,11 +328,26 @@ export function SiteHeaderView({
             </div>
           )}
 
-          {/* Zone 3: Minimal Language Pill + Clean Account Trigger */}
+          {/* Zone 3: Ask Doctor CTA + Language Pill + Clean Account Trigger */}
           <div
             data-slot="header-actions"
-            className="flex shrink-0 items-center gap-2"
+            className="flex shrink-0 items-center gap-1.5 sm:gap-2"
           >
+            {minimal ? null : (
+              <Link
+                href={localePath(locale, "/ask")}
+                data-active={askActive ? "true" : "false"}
+                aria-current={askActive ? "page" : undefined}
+                className="ask-header-cta inline-flex h-8.5 shrink-0 items-center gap-1 rounded-lg px-2 text-micro font-extrabold whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none active:scale-[0.98] sm:gap-1.5 sm:px-2.5 sm:text-xs xl:px-3"
+              >
+                <AskDoctorIcon
+                  inverted={askActive}
+                  className="size-3.5 shrink-0"
+                />
+                <span>{dictionary.nav.askDoctor}</span>
+              </Link>
+            )}
+
             <LanguageSwitcher
               locale={locale}
               label={dictionary.common.language}

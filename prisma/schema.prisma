@@ -120,6 +120,11 @@ enum NotifyStatus {
   FAILED
 }
 
+enum AskMessageRole {
+  USER
+  ASSISTANT
+}
+
 enum SyncStatus {
   RUNNING
   SUCCESS
@@ -154,6 +159,8 @@ model User {
   contentReactions ContentReaction[]
   notifications    NotificationLog[]
   media            Media[]           @relation("MediaUploader")
+  askThreads       AskThread[]
+  askFeedbacks     AskFeedback[]
 
   @@map("users")
 }
@@ -1129,4 +1136,58 @@ model SocialBroadcastLog {
   @@index([type, createdAt])
   @@index([createdAt])
   @@map("social_broadcast_logs")
+}
+
+// ---------------------------------------------------------------- ask doctor
+
+model AskThread {
+  id           String       @id @default(cuid())
+  userId       String
+  title        String
+  locale       Locale       @default(AR)
+  fplManagerId Int?
+  lastActiveAt DateTime     @default(now())
+  createdAt    DateTime     @default(now())
+
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages AskMessage[]
+
+  @@index([userId, lastActiveAt])
+  @@index([lastActiveAt])
+  @@map("ask_threads")
+}
+
+model AskMessage {
+  id            String         @id @default(cuid())
+  threadId      String
+  role          AskMessageRole
+  content       String         @db.Text
+  blocksJson    Json?
+  followUpsJson Json?
+  toolsUsed     String[]       @default([])
+  locale        Locale         @default(AR)
+  createdAt     DateTime       @default(now())
+
+  thread    AskThread     @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  feedbacks AskFeedback[]
+
+  @@index([threadId, createdAt])
+  @@map("ask_messages")
+}
+
+model AskFeedback {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String?
+  helpful   Boolean
+  note      String?  @db.Text
+  createdAt DateTime @default(now())
+
+  message AskMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([messageId, userId])
+  @@index([messageId])
+  @@index([createdAt])
+  @@map("ask_feedbacks")
 }

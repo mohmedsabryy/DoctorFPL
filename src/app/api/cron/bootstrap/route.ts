@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { TAGS } from "@/server/services/cache";
+import { pruneExpiredAskThreads } from "@/server/services/ask-threads";
 import { checkAndDispatchDoctorNotes } from "@/server/services/doctor-notes-dispatch";
 import { syncBootstrap } from "@/server/sync/bootstrap";
 import { syncAllExclusiveStars } from "@/server/sync/exclusive-teams";
@@ -32,12 +33,17 @@ export async function GET(request: Request) {
       skipped: true,
       reason: "exclusive_sync_error",
     }));
+    const askCleanupSummary = await pruneExpiredAskThreads().catch(() => ({
+      deletedThreads: 0,
+      skipped: true,
+    }));
     return NextResponse.json(
       {
         ok: summary.status !== "FAILED",
         summary,
         doctorNotes: notesSummary,
         exclusiveTeams: exclusiveSummary,
+        askCleanup: askCleanupSummary,
       },
       { status: summary.status === "FAILED" ? 500 : 200 }
     );

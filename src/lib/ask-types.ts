@@ -1,0 +1,401 @@
+import type { Locale } from "@/i18n/config";
+
+export const ASK_GUEST_DAILY_LIMIT = 3;
+export const ASK_USER_DAILY_LIMIT = 10;
+export const ASK_STAFF_DAILY_LIMIT = 100;
+export const ASK_THREAD_RETENTION_DAYS = 30;
+export const ASK_VISITOR_COOKIE = "doctorfpl_ask_vid";
+export const ASK_BURST_SECONDS = 3;
+export const ASK_MAX_MESSAGE_CHARS = 500;
+export const ASK_MAX_HISTORY_TURNS = 8;
+export const ASK_MAX_THREAD_TITLE_CHARS = 72;
+
+export type AskQuotaTier = "guest" | "user" | "staff";
+
+export type AskQuotaStatus = {
+  allowed: boolean;
+  tier: AskQuotaTier;
+  used: number;
+  limit: number;
+  remaining: number;
+  resetAtIso: string;
+  retryAfterSeconds: number | null;
+  reason: "ok" | "daily_limit" | "burst_limit";
+};
+
+export type AskPositionId = 1 | 2 | 3 | 4;
+export type AskChipCode = "WC" | "FH" | "BB" | "TC";
+export type AskFdrLevel = 1 | 2 | 3 | 4 | 5;
+export type AskRotationRisk = "nailed" | "low" | "medium" | "high" | "out";
+export type AskGwPhase = "pre_deadline" | "live" | "finished";
+
+export type AskFixturePill = {
+  gwId: number;
+  opponentShort: string;
+  isHome: boolean;
+  fdr: AskFdrLevel;
+  isBlank?: boolean;
+};
+
+export type AskPlayerStub = {
+  playerId: number;
+  code: number;
+  webName: string;
+  teamId: number;
+  teamShort: string;
+  teamCode: number;
+  positionId: AskPositionId;
+  priceTenths: number;
+  ownershipPct: number;
+  seasonPoints: number;
+  status: string;
+  chanceOfPlaying: number | null;
+};
+
+export type AskCaptaincyCandidate = AskPlayerStub & {
+  gwXpts: number;
+  haulProb: number;
+  opponentShort: string;
+  isHome: boolean;
+  fdr: AskFdrLevel;
+  isDoubleGw: boolean;
+  roleTag: "safe" | "differential" | "vice" | "option";
+  rotationRisk: AskRotationRisk;
+  allTimeCapPct: number | null;
+  isOwned: boolean;
+  isCurrentCaptain: boolean;
+  isCurrentVice: boolean;
+};
+
+export type AskCaptaincyGridBlock = {
+  kind: "captaincy_grid";
+  gwId: number;
+  scopedToSquad: boolean;
+  candidates: AskCaptaincyCandidate[];
+};
+
+export type AskTransferMoveItem = {
+  out: AskPlayerStub;
+  in: AskPlayerStub;
+  outSellingPriceTenths: number;
+  inCostTenths: number;
+};
+
+export type AskTransferPlanItem = {
+  rank: 1 | 2;
+  moves: AskTransferMoveItem[];
+  gwXptsGain: number;
+  horizonXptsGain: number;
+  horizonGws: number;
+  hitCost: number;
+  netGain: number;
+  bankAfterTenths: number;
+  priceUrgency: "buy_tonight" | "sell_tonight" | "safe_to_wait" | null;
+  plannerHref: string;
+};
+
+export type AskTransferPlanBlock = {
+  kind: "transfer_plan";
+  gwId: number;
+  horizonGws: number;
+  freeTransfers: number;
+  bankTenths: number;
+  verdict: "make_move" | "roll" | "hit_worth_it" | "target_route";
+  plans: AskTransferPlanItem[];
+};
+
+export type AskComparePlayerItem = AskPlayerStub & {
+  gwXpts: number;
+  horizonXpts: number;
+  haulProb: number;
+  form: number;
+  xgiPer90: number;
+  defconPer90: number;
+  rotationRisk: AskRotationRisk;
+  tacticalTags: string[];
+  nextFixtures: AskFixturePill[];
+};
+
+export type AskPlayerCompareBlock = {
+  kind: "player_compare";
+  gwId: number;
+  horizonGws: number;
+  players: AskComparePlayerItem[];
+  compareHref: string | null;
+};
+
+export type AskScoutPlayerItem = AskPlayerStub & {
+  gwXpts: number;
+  horizonXpts: number;
+  haulProb: number;
+  form: number;
+  defconPer90: number;
+  tacticalTags: string[];
+  nextFixtures: AskFixturePill[];
+};
+
+export type AskScoutListBlock = {
+  kind: "scout_list";
+  gwId: number;
+  horizonGws: number;
+  sortBy:
+    | "gw_xpts"
+    | "horizon_xpts"
+    | "haul_prob"
+    | "form"
+    | "defcon"
+    | "differential"
+    | "value";
+  positionId: AskPositionId | null;
+  maxPriceTenths: number | null;
+  players: AskScoutPlayerItem[];
+};
+
+export type AskLineupAlert = {
+  severity: "danger" | "warn" | "info";
+  code:
+    | "injured_starter"
+    | "doubtful_starter"
+    | "yellow_tightrope"
+    | "price_drop_risk"
+    | "idle_bank"
+    | "rotation_risk";
+  playerId?: number;
+  playerName?: string;
+  detailValue?: string;
+};
+
+export type AskLineupAuditBlock = {
+  kind: "lineup_audit";
+  gwId: number;
+  expertRatingPct: number;
+  formation: string;
+  projectedXiXpts: number;
+  captain: AskPlayerStub;
+  vice: AskPlayerStub;
+  benchOrder: AskPlayerStub[];
+  alerts: AskLineupAlert[];
+  plannerHref: string;
+};
+
+export type AskChipWindowItem = {
+  chip: AskChipCode;
+  available: boolean;
+  recommendedGw: number | null;
+  score: number;
+  status: "fire_now" | "target_window" | "hold" | "blocked" | "used";
+  blockedReason: string | null;
+  highlightPlayerName: string | null;
+  highlightGainPts: number | null;
+};
+
+export type AskChipStrategyBlock = {
+  kind: "chip_strategy";
+  currentGwId: number;
+  chips: AskChipWindowItem[];
+};
+
+export type AskIntelItem = {
+  source:
+    | "press_conference"
+    | "predicted_lineup"
+    | "doctor_note"
+    | "editorial"
+    | "injury";
+  title: string;
+  snippet: string;
+  clubShort: string | null;
+  clubCode: number | null;
+  gwId: number | null;
+  updatedAtIso: string | null;
+  href: string;
+  credibility: string | null;
+};
+
+export type AskDoctorIntelBlock = {
+  kind: "doctor_intel";
+  items: AskIntelItem[];
+};
+
+export type AskLiveThreatItem = AskPlayerStub & {
+  livePoints: number;
+  eoPct: number;
+  rankSwing: number;
+};
+
+export type AskLiveImpactBlock = {
+  kind: "live_impact";
+  gwId: number;
+  mode: "summary" | "threats" | "what_if" | "all_time";
+  livePoints: number | null;
+  safetyScore: number | null;
+  liveRank: number | null;
+  rankDelta: number | null;
+  arrow: "green" | "red" | "flat" | null;
+  threats: AskLiveThreatItem[];
+  whatIfSummary: {
+    playerName: string;
+    eventLabel: string;
+    pointsDelta: number;
+    projectedRank: number;
+    rankSwing: number;
+  } | null;
+  allTimeTopCaptains: Array<{
+    playerId: number;
+    webName: string;
+    teamShort: string;
+    pct: number;
+  }>;
+  liveHref: string;
+};
+
+export type AskLinkFplPromptBlock = {
+  kind: "link_fpl_prompt";
+  reason: "squad_needed" | "live_needed";
+};
+
+export type AskUiBlock =
+  | AskCaptaincyGridBlock
+  | AskTransferPlanBlock
+  | AskPlayerCompareBlock
+  | AskScoutListBlock
+  | AskLineupAuditBlock
+  | AskChipStrategyBlock
+  | AskDoctorIntelBlock
+  | AskLiveImpactBlock
+  | AskLinkFplPromptBlock;
+
+export type AskToolStepKey =
+  | "checking_squad"
+  | "computing_captaincy"
+  | "solving_transfers"
+  | "comparing_players"
+  | "scouting_market"
+  | "auditing_lineup"
+  | "evaluating_chips"
+  | "checking_prices"
+  | "checking_fixtures"
+  | "reading_doctor_intel"
+  | "checking_live_rank";
+
+export type AskStreamEvent =
+  | { type: "status"; step: AskToolStepKey }
+  | { type: "block"; block: AskUiBlock }
+  | { type: "delta"; text: string }
+  | { type: "followups"; prompts: string[] }
+  | {
+      type: "thread";
+      threadId: string;
+      messageId: string | null;
+      title: string;
+    }
+  | { type: "quota"; quota: AskQuotaStatus }
+  | { type: "done" }
+  | {
+      type: "error";
+      code:
+        | "quota_exceeded"
+        | "burst_limited"
+        | "invalid_input"
+        | "upstream_unavailable"
+        | "internal_error";
+      quota?: AskQuotaStatus;
+    };
+
+export type AskThreadSummary = {
+  id: string;
+  title: string;
+  locale: Locale;
+  fplManagerId: number | null;
+  lastActiveAt: string;
+  createdAt: string;
+};
+
+export type AskMessageDto = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  blocks: AskUiBlock[];
+  followUps: string[];
+  toolsUsed: string[];
+  locale: Locale;
+  createdAt: string;
+  feedbackHelpful: boolean | null;
+};
+
+export type AskManagerBadge = {
+  managerId: number;
+  teamName: string;
+  managerName: string;
+  overallRank: number | null;
+  bankTenths: number | null;
+  freeTransfers: number | null;
+  gwId: number;
+  source: "account" | "guest";
+};
+
+export type AskStarterPrompt = {
+  id: string;
+  label: string;
+  prompt: string;
+  category: "captaincy" | "transfer" | "audit" | "intel" | "live" | "chips";
+};
+
+export type AskBootstrapPayload = {
+  gwId: number;
+  gwPhase: AskGwPhase;
+  deadlineIso: string | null;
+  signedIn: boolean;
+  quota: AskQuotaStatus;
+  manager: AskManagerBadge | null;
+  starters: AskStarterPrompt[];
+  threads: AskThreadSummary[];
+};
+
+export type AskChatHistoryTurn = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export type AskChatRequest = {
+  message: string;
+  locale: Locale;
+  threadId?: string | null;
+  fplManagerId?: number | null;
+  guestHistory?: AskChatHistoryTurn[];
+};
+
+const VALID_BLOCK_KINDS = new Set<AskUiBlock["kind"]>([
+  "captaincy_grid",
+  "transfer_plan",
+  "player_compare",
+  "scout_list",
+  "lineup_audit",
+  "chip_strategy",
+  "doctor_intel",
+  "live_impact",
+  "link_fpl_prompt",
+]);
+
+export function isAskUiBlock(value: unknown): value is AskUiBlock {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as { kind?: unknown };
+  return (
+    typeof candidate.kind === "string" &&
+    VALID_BLOCK_KINDS.has(candidate.kind as AskUiBlock["kind"])
+  );
+}
+
+export function parseAskUiBlocks(raw: unknown): AskUiBlock[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isAskUiBlock);
+}
+
+export function parseAskFollowUps(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0)
+    .slice(0, 4);
+}

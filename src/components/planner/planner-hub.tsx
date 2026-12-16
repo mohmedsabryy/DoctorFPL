@@ -1023,6 +1023,51 @@ export function PlannerHub({
     ),
   });
 
+  // Action Bridge from Ask Doctor: `/planner?askOut=a,b&askIn=c,d` previews recommended transfers cleanly.
+  const appliedAskBridgeRef = useRef(false);
+  useEffect(() => {
+    if (appliedAskBridgeRef.current || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const rawOut = params.get("askOut");
+    const rawIn = params.get("askIn");
+    if (!rawOut || !rawIn) return;
+    if (gwState.squad.length < 15) return;
+
+    const outIds = rawOut
+      .split(",")
+      .map((v) => Number(v.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    const inIds = rawIn
+      .split(",")
+      .map((v) => Number(v.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0);
+
+    if (outIds.length === 0 || outIds.length !== inIds.length) return;
+    const squadSet = new Set(gwState.squad.map((s) => s.player.id));
+    const pairs: PlannerTransferMove[] = [];
+    for (let i = 0; i < outIds.length; i++) {
+      const outId = outIds[i]!;
+      const inId = inIds[i]!;
+      if (squadSet.has(outId) && playerMap.has(inId) && outId !== inId) {
+        pairs.push({ outId, inId });
+      }
+    }
+
+    appliedAskBridgeRef.current = true;
+    if (pairs.length > 0) {
+      handleExecuteComboMoves(pairs);
+    }
+    params.delete("askOut");
+    params.delete("askIn");
+    const nextSearch = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gwState.squad]);
+
   const handleExecuteSwap = (outId: number, inId: number) => {
     if (outId === inId) return;
     const rawSlots = getRawSlotIds();

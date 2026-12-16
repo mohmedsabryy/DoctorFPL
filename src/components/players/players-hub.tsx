@@ -99,6 +99,27 @@ export function PlayersHub({
     void loadViewer();
   }, [loadViewer]);
 
+  // Action Bridge from Ask Doctor: `/players?compare=idA,idB` opens Head-to-Head Compare immediately.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const compareParam = params.get("compare");
+    if (!compareParam) return;
+    const ids = compareParam
+      .split(",")
+      .map((part) => Number(part.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0 && rows.some((r) => r.id === n));
+    if (ids.length >= 2 && ids[0] !== ids[1]) {
+      setSlotAId(ids[0]!);
+      setSlotBId(ids[1]!);
+      setCompareModalOpen(true);
+      params.delete("compare");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`;
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [rows]);
+
   const updateQuery = useCallback(
     (next: PlayersQuery) => {
       const normalized: PlayersQuery = {

@@ -133,6 +133,7 @@ function resolveDocumentTitle(destination: string, locale: Locale): string | nul
     : rawPath || "/";
 
   if (route === "/" || route === "") return dictionary.metadata.title;
+  if (route === "/ask") return dictionary.ask.metaTitle;
   if (route === "/live") return dictionary.live.metaTitle;
   if (route === "/planner") return dictionary.metadata.titles.planner;
   if (route === "/players") return dictionary.metadata.titles.players;

@@ -1,0 +1,44 @@
+import { NextResponse } from "next/server";
+import { getSession } from "@/lib/session";
+import {
+  deleteUserAskThread,
+  getUserAskThreadWithMessages,
+} from "@/server/services/ask-threads";
+
+export const dynamic = "force-dynamic";
+
+type RouteParams = {
+  params: Promise<{ id: string }>;
+};
+
+export async function GET(_request: Request, { params }: RouteParams) {
+  const session = await getSession().catch(() => null);
+  const userId = session?.user?.id;
+  if (!userId) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await params;
+  const loaded = await getUserAskThreadWithMessages(userId, id);
+  if (!loaded) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
+  return NextResponse.json(loaded);
+}
+
+export async function DELETE(_request: Request, { params }: RouteParams) {
+  const session = await getSession().catch(() => null);
+  const userId = session?.user?.id;
+  if (!userId) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await params;
+  const deleted = await deleteUserAskThread(userId, id);
+  if (!deleted) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
+  return NextResponse.json({ ok: true });
+}

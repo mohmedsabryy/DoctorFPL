@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{ft}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{hit}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{limit}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -78,6 +78,7 @@ numeral systems inside one table destroys column scanning.
 | `loading.press` | Loading press conferences... | جارٍ تحميل المؤتمرات الصحفية... |
 | `loading.lineups` | Loading predicted lineups... | جارٍ تحميل التشكيلات المتوقعة... |
 | `loading.dreamTeam` | Loading Dream Team... | جارٍ تحميل دريم تيم الجولة... |
+| `loading.ask` | Preparing Ask Doctor... | جارٍ تجهيز اسأل الدكتور... |
 | `loading.profile` | Loading your manager profile... | جارٍ تحميل حسابك وفريقك... |
 | `loading.auth` | Preparing sign-in... | جارٍ تجهيز صفحة الحساب... |
 | `loading.admin` | Loading Admin Studio... | جارٍ تحميل لوحة التحكم... |
@@ -131,6 +132,7 @@ numeral systems inside one table destroys column scanning.
 | `nav.doctorStudio` | Doctor Studio | دكتور ستوديو |
 | `nav.dreamTeam` | Dream Team | دريم تيم |
 | `nav.exclusiveTeams` | Exclusive Teams | تشكيلات حصرية |
+| `nav.askDoctor` | Ask Doctor | اسأل الدكتور |
 | `nav.admin` | Admin Studio | لوحة التحكم |
 | `nav.more` | Sections | الأقسام |
 | `nav.moreMenuTitle` | Sections | أقسام الموقع |
@@ -4375,6 +4377,206 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `exclusiveTeams.chips.bb` | Bench Boost | بينش بوست |
 | `exclusiveTeams.chips.tc` | Triple Captain | تريبل كابتن |
 
+### 3.27 ask
+
+| Key | English | العربية |
+|---|---|---|
+| `ask.metaTitle` | Ask Doctor — Smart FPL Assistant | DoctorFPL | اسأل الدكتور — مساعد الفانتازي الذكي | دكتور فانتازي |
+| `ask.metaDescription` | Ask Doctor anything about Fantasy Premier League: personalized captaincy, transfer routes, hits, chips, price changes, press conferences, predicted lineups, and live rank. | اسأل الدكتور في كل ما يخص فانتازي البريميرليج: الكابتنة، التبديلات، السالب 4، الشيبس، تغيّرات الأسعار، المؤتمرات الصحفية، التشكيلات المتوقعة، والترتيب المباشر. |
+| `ask.title` | Ask Doctor | اسأل الدكتور |
+| `ask.betaBadge` | BETA | تجريبي |
+| `ask.subtitle` | Powered by DoctorFPL xPts, transfer solver, live rank, price watch, press conferences & predicted lineups. | مدعوم بمحركات دكتور فانتازي الحقيقية: توقعات النقاط، التبديلات، الأسعار، المؤتمرات، التشكيلات المتوقعة، واللايف. |
+| `ask.newChat` | New chat | محادثة جديدة |
+| `ask.historyButton` | History | السجل |
+| `ask.historyTitle` | Recent chats | المحادثات السابقة |
+| `ask.historyEmpty` | No saved chats yet. Your signed-in conversations stay here for 30 days. | لا توجد محادثات محفوظة بعد. تُحفظ محادثاتك بعد تسجيل الدخول لمدة 30 يومًا. |
+| `ask.historyGuestHint` | Sign in for free to save your chats for 30 days and unlock 10 questions/day. | سجّل دخولك مجانًا لحفظ محادثاتك 30 يومًا والحصول على 10 أسئلة يوميًا. |
+| `ask.historyRetention` | Saved for 30 days | تُحفظ لمدة 30 يومًا |
+| `ask.deleteThreadLabel` | Delete chat | حذف المحادثة |
+| `ask.closeHistoryLabel` | Close history | إغلاق السجل |
+| `ask.quotaBadge` | {remaining}/{limit} left today | متبقي {remaining}/{limit} اليوم |
+| `ask.quotaStaffBadge` | Unlimited | مفتوح |
+| `ask.teamBarUnlinked` | Add FPL ID for squad advice | أضف FPL ID لتحليل فريقك |
+| `ask.teamBarChange` | Change ID | تغيير الفريق |
+| `ask.teamBarBankFt` | £{bank}m · {ft} FT · GW {gw} | £{bank}m · {ft} تبديل · الجولة {gw} |
+| `ask.teamBarRank` | Rank {rank} | الترتيب {rank} |
+| `ask.fplDialogTitle` | Enter your FPL Team ID | أدخل رقم فريقك (FPL ID) |
+| `ask.fplDialogDesc` | Paste your official FPL ID or team URL to get personalized captaincy, transfers, hits, chips, and live rank advice — no sign-in required. | أدخل رقم فريقك الرسمي أو رابط التشكيلة لتحصل على نصائح مخصصة للكابتنة والتبديلات والأسعار واللايف — بدون اشتراط تسجيل الدخول. |
+| `ask.fplInputPlaceholder` | e.g. 696395 or fantasy.premierleague.com/entry/... | مثال: 696395 أو رابط فريقك في الفانتازي |
+| `ask.fplApplyAction` | Load Team | تحميل الفريق |
+| `ask.fplLoadingAction` | Loading... | جارٍ التحميل... |
+| `ask.fplClearAction` | Remove Team | إزالة الفريق |
+| `ask.fplInvalidError` | Please enter a valid numeric FPL Team ID or official entry URL. | يرجى إدخال رقم FPL ID صحيح أو رابط رسمي للفريق. |
+| `ask.fplNotFoundError` | Could not load that FPL Team ID right now. Check the number and try again. | تعذر تحميل هذا الفريق حاليًا. تأكد من الرقم وحاول مجددًا. |
+| `ask.inlineLinkTitle` | Add your FPL ID for a personalized squad answer | أضف رقم فريقك (FPL ID) لتحليل تشكيلتك بالضبط |
+| `ask.inlineLinkDesc` | No account required — paste your ID or URL to analyze your exact 15 players, selling prices, bank, and FTs. | بدون تسجيل دخول — أدخل الرقم أو الرابط ليقرأ الدكتور لاعبيك الـ 15 وأسعار البيع والبنك والتبديلات المجانية. |
+| `ask.emptyHeading` | What is your FPL dilemma today? | ما قرارك الأصعب في الفانتازي اليوم؟ |
+| `ask.emptySubheading` | Ask in Arabic or English about captaincy, transfers, hits, chips, price rises, press conferences, or your live rank. | اسأل بالعربية أو الإنجليزية عن الكابتنة، التبديلات، سالب 4، الشيبس، تغيّرات الأسعار، المؤتمرات الصحفية، أو ترتيبك الحي. |
+| `ask.placeholder` | Ask Doctor anything about FPL... | اسأل الدكتور أي سؤال في الفانتازي... |
+| `ask.sendLabel` | Send | إرسال |
+| `ask.stopLabel` | Stop | إيقاف |
+| `ask.copyLabel` | Copy | نسخ |
+| `ask.copiedLabel` | Copied | تم النسخ |
+| `ask.helpfulLabel` | Helpful | إجابة مفيدة |
+| `ask.notHelpfulLabel` | Not helpful | غير مفيدة |
+| `ask.followUpsTitle` | Ask next | أسئلة متابعة مقترحة |
+| `ask.disclaimer` | Beta · Powered by live 2026/27 DoctorFPL engines. Always confirm late team news before the deadline. | نسخة تجريبية · تعتمد على بيانات موسم 2026/27 الحية في دكتور فانتازي. تحقّق دائمًا من آخر الأخبار قبل الديدلاين. |
+| `ask.quotaGuestTitle` | You used all 3 free guest questions today | استخدمت أسئلتك الـ 3 المجانية كزائر اليوم |
+| `ask.quotaGuestBody` | Sign in for free to get 10 daily questions, 30-day chat history, and automatic FPL team sync. | سجّل دخولك مجانًا الآن لتحصل على 10 أسئلة يوميًا، وحفظ محادثاتك 30 يومًا، ومزامنة دائمة لفريقك. |
+| `ask.quotaGuestCta` | Sign in free (10/day) | تسجيل دخول مجاني (10 يوميًا) |
+| `ask.quotaUserTitle` | Daily limit reached (10/10) | وصلت إلى الحد اليومي (10/10) |
+| `ask.quotaUserBody` | Your 10 daily questions reset at 00:00 UTC. You can still browse your saved chats and use the Planner or Live Rank. | تتجدد أسئلتك الـ 10 يوميًا عند الساعة 00:00 بتوقيت UTC. يمكنك مراجعة محادثاتك السابقة أو استخدام المخطط واللايف. |
+| `ask.burstLimitMsg` | Give the Doctor a couple of seconds before sending your next question. | انتظر لحظات بسيطة قبل إرسال سؤالك التالي. |
+| `ask.errorGeneric` | Ask Doctor hit a temporary snag — your daily question credit was not used. Try again. | حدث خلل مؤقت أثناء تجهيز الإجابة — لم يُخصم السؤال من رصيدك اليومي. حاول مجددًا. |
+| `ask.retryAction` | Retry | إعادة المحاولة |
+
+#### ask.steps
+
+| Key | English | العربية |
+|---|---|---|
+| `ask.steps.checking_squad` | Checking your squad, bank & FTs... | جاري فحص تشكيلتك والبنك والتبديلات... |
+| `ask.steps.computing_captaincy` | Computing GW xPts, haul odds & All-Time picks... | جاري حساب توقعات الجولة واحتمال الانفجار والمصنفين... |
+| `ask.steps.solving_transfers` | Solving legal transfer routes & hit payoff... | جاري تحليل أفضل التبديلات وحساب السالب 4... |
+| `ask.steps.comparing_players` | Comparing xPts, underlying stats & fixtures... | جاري مقارنة التوقعات والإحصائيات والجدول... |
+| `ask.steps.scouting_market` | Scouting 2026/27 players & differentials... | جاري البحث في سوق لاعبي 2026/27 والديفرينشال... |
+| `ask.steps.auditing_lineup` | Auditing Best XI, Expert Rating & yellow cards... | جاري تقييم التشكيلة وأفضل 11 والإصابات والإنذارات... |
+| `ask.steps.evaluating_chips` | Evaluating Chip Strategy 3.0 windows... | جاري تحليل أفضل نوافذ الشيبس المتبقية... |
+| `ask.steps.checking_prices` | Checking tonight's price changes & 50% shield... | جاري فحص توقعات الأسعار الليلة وحماية الـ 50%... |
+| `ask.steps.checking_fixtures` | Analyzing calibrated FDR & DGW/BGW schedule... | جاري تحليل صعوبة الجدول (FDR) والدبل والبلانك... |
+| `ask.steps.reading_doctor_intel` | Reading press conferences, lineups & Doctor's Notes... | جاري مراجعة المؤتمرات الصحفية والتشكيلات وملاحظات الدكتور... |
+| `ask.steps.checking_live_rank` | Calculating live rank, threats & All-Time consensus... | جاري حساب الترتيب الحي والتهديدات وإجماع المصنفين... |
+
+#### ask.cards
+
+| Key | English | العربية |
+|---|---|---|
+| `ask.cards.gwPrefix` | GW {gw} | الجولة {gw} |
+| `ask.cards.captaincyTitle` | Captaincy Picks · GW {gw} | خيارات الكابتنة · الجولة {gw} |
+| `ask.cards.captaincySquadBadge` | Your Squad | من تشكيلتك |
+| `ask.cards.captaincyLeagueBadge` | Top League Picks | أقوى خيارات الجولة |
+| `ask.cards.predictedPts` | xPts | توقع النقاط |
+| `ask.cards.haulOdds` | Haul | انفجار |
+| `ask.cards.price` | Price | السعر |
+| `ask.cards.owned` | Owned | الملكية |
+| `ask.cards.points` | Pts | النقاط |
+| `ask.cards.allTimeCap` | All-Time {pct}% | المصنفون {pct}% |
+| `ask.cards.roleSafe` | Safe Pick | الخيار الآمن |
+| `ask.cards.roleDifferential` | Differential | ديفرينشال |
+| `ask.cards.roleVice` | Vice | نائب كابتن |
+| `ask.cards.roleOption` | Option | خيار |
+| `ask.cards.currentCapBadge` | Current (C) | كابتنك الحالي |
+| `ask.cards.doubleGwTag` | DGW | دبل |
+| `ask.cards.transferTitle` | Transfer Analysis · GW {gw} | تحليل التبديلات · الجولة {gw} |
+| `ask.cards.transferBudgetMeta` | {ft} FT · £{bank}m ITB | {ft} تبديل · £{bank}m بنك |
+| `ask.cards.transferOptionLabel` | Plan #{rank} | الخطة #{rank} |
+| `ask.cards.transferFreeBadge` | Free | مجاني |
+| `ask.cards.transferHitBadge` | -{hit} Hit | سالب {hit} |
+| `ask.cards.transferGainGw` | GW: {val} | الجولة: {val} |
+| `ask.cards.transferGainHorizon` | {gws} GWs: {val} | {gws} جولات: {val} |
+| `ask.cards.transferNetGain` | Net: {val} | الصافي: {val} |
+| `ask.cards.transferBankAfter` | Bank: £{bank}m | المتبقي: £{bank}m |
+| `ask.cards.transferBuyTonight` | Rising tonight | يرتفع الليلة |
+| `ask.cards.transferSellTonight` | Falling tonight | ينخفض الليلة |
+| `ask.cards.transferSafeWait` | Safe to wait | آمن للانتظار |
+| `ask.cards.transferApplyPlanner` | Try in Planner | طبّق في المخطط |
+| `ask.cards.verdictMakeMove` | Recommended | تبديل موصى به |
+| `ask.cards.verdictRoll` | Roll / Hold | الأفضل الانتظار |
+| `ask.cards.verdictHitWorthIt` | Hit Worth It | السالب يستحق |
+| `ask.cards.verdictTargetRoute` | Target Route | مسار الشراء |
+| `ask.cards.compareTitle` | Head-to-Head · Next {gws} GWs | مقارنة مباشرة · الجولات الـ {gws} القادمة |
+| `ask.cards.compareFullCta` | Full Compare | مقارنة كاملة |
+| `ask.cards.compareGwXp` | GW {gw} xP | توقع الجولة {gw} |
+| `ask.cards.compareHorizonXp` | {gws}-GW xP | توقع {gws} جولات |
+| `ask.cards.compareForm` | Form | الفورمة |
+| `ask.cards.compareXgi` | xGI/90 | xGI/90 |
+| `ask.cards.compareDefcon` | DEFCON | ديفكون |
+| `ask.cards.scoutTitle` | Scout Picks · GW {gw} | ترشيحات الكشاف · الجولة {gw} |
+| `ask.cards.scoutHorizonXp` | {gws}GW xP | توقع {gws} جولات |
+| `ask.cards.auditTitle` | Squad Audit & Best XI · GW {gw} | تقييم التشكيلة وأفضل 11 · الجولة {gw} |
+| `ask.cards.auditRating` | Expert Rating | تقييم الخبير |
+| `ask.cards.auditProjectedXi` | Best XI xP | توقع الأساسيين |
+| `ask.cards.auditFormation` | Formation | الخطة |
+| `ask.cards.auditCaptain` | Captain | الكابتن |
+| `ask.cards.auditVice` | Vice | النائب |
+| `ask.cards.auditBenchOrder` | Bench Order | ترتيب الدكة |
+| `ask.cards.auditOpenPlanner` | Open Planner | افتح المخطط |
+| `ask.cards.alertInjured` | {player}: unavailable ({detail}) | {player}: غير متاح ({detail}) |
+| `ask.cards.alertDoubtful` | {player}: {detail} chance | {player}: نسبة جاهزية {detail} |
+| `ask.cards.alertYellow` | {player}: {detail} yellows (1 away from ban) | {player}: {detail} إنذارات (على بعد بطاقة من الإيقاف) |
+| `ask.cards.alertPriceDrop` | {player}: price drop risk ({detail}) | {player}: معرض للانخفاض الليلة ({detail}) |
+| `ask.cards.alertIdleBank` | Idle bank balance ({detail}) | سيولة غير مستغلة في البنك ({detail}) |
+| `ask.cards.alertRotation` | {player}: rotation risk | {player}: مخاطرة روتيشن |
+| `ask.cards.chipsTitle` | Chip Strategy 3.0 · From GW {gw} | استراتيجية الشيبس · من الجولة {gw} |
+| `ask.cards.chipFireNow` | Play GW {gw} | فعّلها الجولة {gw} |
+| `ask.cards.chipTargetGw` | Target GW {gw} | الهدف الجولة {gw} |
+| `ask.cards.chipHold` | Hold | احتفظ بها |
+| `ask.cards.chipBlocked` | Bench not ready | الدكة غير جاهزة |
+| `ask.cards.chipUsed` | Used | مُستخدمة |
+| `ask.cards.chipGain` | +{pts} xP | +{pts} نقطة |
+| `ask.cards.intelTitle` | DoctorFPL Verified Intel | مصادر دكتور فانتازي الموثّقة |
+| `ask.cards.intelSourcePress` | Press Conference | مؤتمر صحفي |
+| `ask.cards.intelSourceLineup` | Predicted Lineup | تشكيلة متوقعة |
+| `ask.cards.intelSourceDoctorNote` | Doctor's Note | ملاحظة الدكتور |
+| `ask.cards.intelSourceEditorial` | Doctor Content | محتوى الدكتور |
+| `ask.cards.intelSourceInjury` | Injury & Cards | إصابات وإنذارات |
+| `ask.cards.intelOpenSource` | Read full source | افتح المصدر كاملًا |
+| `ask.cards.liveTitle` | Live Rank & Consensus · GW {gw} | الترتيب الحي وإجماع المصنفين · الجولة {gw} |
+| `ask.cards.livePointsLabel` | Live Pts | نقاطك الحية |
+| `ask.cards.liveSafetyLabel` | Safety | نقطة الأمان |
+| `ask.cards.liveRankLabel` | Live Rank | الترتيب الحي |
+| `ask.cards.liveThreatsTitle` | Top Rank Threats | أخطر التهديدات على ترتيبك |
+| `ask.cards.liveWhatIfTitle` | What-If Simulation | محاكاة ماذا لو؟ |
+| `ask.cards.liveWhatIfDelta` | Net {pts} pts · {swing} | صافي {pts} نقطة · {swing} |
+| `ask.cards.liveAllTimeTitle` | All-Time Managers Captains | كابتن المصنفين تاريخيًا |
+| `ask.cards.liveOpenHub` | Open Live Rank | افتح الترتيب المباشر |
+| `ask.cards.tagOop` | OOP | هجوم إضافي |
+| `ask.cards.tagDefcon` | DEFCON | ديفكون |
+| `ask.cards.tagTalisman` | Talisman | نجم الفريق |
+| `ask.cards.tagDueHaul` | Due Haul | قريب للانفجار |
+| `ask.cards.tagRising` | Rising | في تصاعد |
+| `ask.cards.tagReturning` | Returning | عائد من إصابة |
+| `ask.cards.tagDroppedRisk` | Mins Risk | خطر الدكة |
+| `ask.cards.tagTightrope` | 4 Yellows | 4 إنذارات |
+| `ask.cards.tagPriceRise` | Rising £ | ارتفاع سعر |
+| `ask.cards.tagPriceDrop` | Falling £ | انخفاض سعر |
+| `ask.cards.posGkp` | GKP | حارس |
+| `ask.cards.posDef` | DEF | مدافع |
+| `ask.cards.posMid` | MID | وسط |
+| `ask.cards.posFwd` | FWD | مهاجم |
+
+#### ask.starters
+
+| Key | English | العربية |
+|---|---|---|
+| `ask.starters.replaceFlaggedLabel` | Replace {player}? | بديل {player}؟ |
+| `ask.starters.replaceFlaggedPrompt` | Who is the best replacement for {player} within my budget for Gameweek {gw}? | من أفضل بديل للاعب {player} في حدود ميزانيتي للجولة {gw}؟ |
+| `ask.starters.priceDropLabel` | Sell {player} tonight? | هل {player} سينخفض سعره؟ |
+| `ask.starters.priceDropPrompt` | Is {player} going to drop in price tonight and should I sell him now or wait? | هل سينخفض سعر {player} الليلة وهل أستعجل ببيعه الآن أم أنتظر؟ |
+| `ask.starters.auditSquadLabel` | Rate my GW {gw} XI | قيّم تشكيلتي للجولة {gw} |
+| `ask.starters.auditSquadPrompt` | Rate my squad for Gameweek {gw}, pick my Best XI and bench order, and flag any risks. | قيّم تشكيلتي للجولة {gw} واختر أفضل 11 لاعبًا وترتيب الدكة مع كشف أي مخاطر. |
+| `ask.starters.captainSquadLabel` | Captain for GW {gw} | كابتن الجولة {gw} |
+| `ask.starters.captainSquadPrompt` | Who should I captain in Gameweek {gw} from my squad? Give me both safe and differential picks. | من أختار كابتن من تشكيلتي في الجولة {gw}؟ أعطني الخيار الآمن والديفرينشال. |
+| `ask.starters.bestTransferLabel` | Best transfer for me | أفضل تبديل لفريقي |
+| `ask.starters.bestTransferPrompt` | What is the best transfer plan for my team in Gameweek {gw}, or should I roll my free transfer? | ما أفضل تبديل متاح لفريقي في الجولة {gw}، أم الأفضل تأجيل التبديل؟ |
+| `ask.starters.chipsLabel` | My chip strategy | خطة الشيبس المتبقية |
+| `ask.starters.chipsPrompt` | When is the best window to play my remaining FPL chips? | متى أفضل وقت لاستخدام الشيبس المتبقية عندي؟ |
+| `ask.starters.liveSummaryLabel` | Analyze my live rank | تحليل ترتيبي الآن |
+| `ask.starters.liveSummaryPrompt` | How is my live rank looking in Gameweek {gw}, how far am I from a green arrow, and who is hurting me most? | ما وضع ترتيبي الحي في الجولة {gw}؟ كم نقطة تفصلني عن السهم الأخضر ومن أكثر من يضرني؟ |
+| `ask.starters.liveThreatsLabel` | Biggest rank threats | أخطر التهديدات ضدي |
+| `ask.starters.liveThreatsPrompt` | Who are the biggest threats against my live rank right now in Gameweek {gw}? | من أخطر اللاعبين الذين يهددون ترتيبي الآن في الجولة {gw}؟ |
+| `ask.starters.liveWhatIfLabel` | What if {player} scores? | لو {player} سجل هدفًا؟ |
+| `ask.starters.liveWhatIfPrompt` | What happens to my live rank if {player} scores a goal in Gameweek {gw}? | إلى أي مركز سيصل ترتيبي الحي لو سجل {player} هدفًا في الجولة {gw}؟ |
+| `ask.starters.allTimeCapsLabel` | All-Time captains | كابتن المصنفين تاريخيًا |
+| `ask.starters.allTimeCapsPrompt` | Who did Top All-Time FPL managers captain and transfer in for Gameweek {gw}? | من اختار المصنفون تاريخيًا للكابتنة وأكثر من اشتروه في الجولة {gw}؟ |
+| `ask.starters.guestCaptainLabel` | Best GW {gw} captain | أفضل كابتن للجولة {gw} |
+| `ask.starters.guestCaptainPrompt` | Who are the best captaincy picks for Gameweek {gw} (safe vs differential)? | من أفضل خيارات الكابتنة في الجولة {gw} بين الخيار الآمن والديفرينشال؟ |
+| `ask.starters.guestDiffsLabel` | Top differentials | أفضل الديفرينشال |
+| `ask.starters.guestDiffsPrompt` | Who are the best differential midfielders or forwards under £7.5m with under 12% ownership for the next 5 Gameweeks? | من أفضل لاعبي الوسط والهجوم الديفرينشال تحت £7.5m بملكية أقل من 12% في الجولات الـ 5 القادمة؟ |
+| `ask.starters.guestPricesLabel` | Price rises tonight | تغيّرات الأسعار الليلة |
+| `ask.starters.guestPricesPrompt` | Which FPL players are most likely to rise or fall in price tonight? | من أبرز اللاعبين المتوقع ارتفاع أو انخفاض أسعارهم الليلة؟ |
+| `ask.starters.guestIntelLabel` | Press conferences & leaks | المؤتمرات وملاحظات الدكتور |
+| `ask.starters.guestIntelPrompt` | Summarize the latest Premier League press conferences, predicted lineups, and Doctor's Notes for Gameweek {gw}. | لخّص لي أهم أخبار المؤتمرات الصحفية والتشكيلات المتوقعة وملاحظات الدكتور للجولة {gw}. |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -4411,4 +4613,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_4202 keys, generated from `src/i18n/dictionaries/en.ts`._
+_4384 keys, generated from `src/i18n/dictionaries/en.ts`._
