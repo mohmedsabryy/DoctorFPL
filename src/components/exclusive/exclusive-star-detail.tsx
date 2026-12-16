@@ -116,6 +116,13 @@ function formatMoneyTenths(tenths: number): string {
   return `£${(tenths / 10).toFixed(1)}m`;
 }
 
+function formatCompactRank(rank: number): string {
+  if (rank >= 1_000_000) return `${(rank / 1_000_000).toFixed(2)}M`;
+  if (rank >= 10_000) return `${Math.round(rank / 1_000)}K`;
+  if (rank >= 1_000) return `${(rank / 1_000).toFixed(1)}K`;
+  return String(rank);
+}
+
 function formatCompactDelta(delta: number): string {
   const abs = Math.abs(delta);
   if (abs >= 1_000_000) return `${(abs / 1_000_000).toFixed(1)}M`;
@@ -271,7 +278,7 @@ export function ExclusiveStarDetail({
     : "";
   const formattedOverallRank =
     activeGw && activeGw.overallRank !== null
-      ? `#${activeGw.overallRank.toLocaleString("en-US")}`
+      ? formatCompactRank(activeGw.overallRank)
       : null;
   const rankDelta = activeGw?.rankDelta ?? null;
   const isGreenArrow = rankDelta !== null && rankDelta > 0;
@@ -422,15 +429,15 @@ export function ExclusiveStarDetail({
                     </div>
 
                     {formattedOverallRank !== null ? (
-                      <div className="rounded-xl border border-white/10 bg-white/6 px-2 py-1.5">
+                      <div className="min-w-0 rounded-xl border border-white/10 bg-white/6 px-2 py-1.5">
                         <span className="block truncate text-chip-gw font-bold text-white/60">
                           {copy.overallRankShort}
                         </span>
                         <span
                           dir="ltr"
-                          className="mt-0.5 inline-flex items-center justify-center gap-0.5 font-heading text-xs font-black text-pitch tabular-nums sm:text-sm"
+                          className="mt-0.5 block font-heading text-sm font-black text-pitch tabular-nums sm:text-base"
                         >
-                          <span className="truncate">{formattedOverallRank}</span>
+                          {formattedOverallRank}
                         </span>
                         {formattedDelta ? (
                           <span

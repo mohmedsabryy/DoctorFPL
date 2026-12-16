@@ -63,7 +63,8 @@ function chipShortBadge(chip: ExclusiveChipCode): string {
 function formatCompactRank(rank: number): string {
   if (rank >= 1_000_000) return `${(rank / 1_000_000).toFixed(2)}M`;
   if (rank >= 10_000) return `${Math.round(rank / 1_000)}K`;
-  return rank.toLocaleString("en-US");
+  if (rank >= 1_000) return `${(rank / 1_000).toFixed(1)}K`;
+  return String(rank);
 }
 
 function formatMoneyTenths(tenths: number): string {
