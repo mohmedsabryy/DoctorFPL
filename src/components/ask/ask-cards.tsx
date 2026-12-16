@@ -517,14 +517,14 @@ function PlayerCompareCard({
         ) : null}
       </header>
 
-      <div className="grid grid-cols-2 gap-2.5 p-3 sm:gap-3 sm:p-3.5">
+      <div className="grid grid-cols-2 gap-2 p-2.5 sm:gap-3 sm:p-3.5">
         {block.players.map((p) => {
           const isLeader = p.horizonXpts >= maxHorizon - 0.05;
           return (
             <div
               key={p.playerId}
               className={cn(
-                "flex flex-col rounded-xl border p-3",
+                "flex flex-col rounded-xl border p-2 sm:p-3",
                 isLeader
                   ? "border-pitch-strong/45 bg-pitch-soft/25"
                   : "border-border/80 bg-white"
@@ -548,23 +548,23 @@ function PlayerCompareCard({
                 </div>
               </div>
 
-              <div className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-lg bg-canvas/80 p-2 text-center">
-                <div>
-                  <p className="text-micro text-muted-foreground">
+              <div className="mt-2.5 grid grid-cols-2 gap-1 rounded-lg bg-canvas/80 px-1.5 py-2 text-center sm:gap-1.5 sm:p-2">
+                <div className="min-w-0">
+                  <p className="whitespace-nowrap text-micro font-semibold text-muted-foreground">
                     {format(c.compareGwXp, { gw: block.gwId })}
                   </p>
-                  <p dir="ltr" className="text-base font-black text-navy tabular-nums">
+                  <p dir="ltr" className="mt-0.5 text-base font-black text-navy tabular-nums">
                     {p.gwXpts.toFixed(1)}
                   </p>
                 </div>
-                <div>
-                  <p className="text-micro text-muted-foreground">
+                <div className="min-w-0">
+                  <p className="whitespace-nowrap text-micro font-semibold text-muted-foreground">
                     {format(c.compareHorizonXp, { gws: block.horizonGws })}
                   </p>
                   <p
                     dir="ltr"
                     className={cn(
-                      "text-base font-black tabular-nums",
+                      "mt-0.5 text-base font-black tabular-nums",
                       isLeader ? "text-pitch-strong" : "text-navy"
                     )}
                   >
@@ -595,7 +595,7 @@ function PlayerCompareCard({
               </dl>
 
               {p.nextFixtures.length > 0 ? (
-                <div className="mt-2.5 flex flex-wrap gap-1 border-t border-border/60 pt-2">
+                <div className="mt-2.5 grid grid-cols-3 gap-0.5 border-t border-border/60 pt-2 sm:gap-1">
                   {p.nextFixtures.slice(0, 3).map((fx, fIdx) => {
                     // i18n-exempt: official FPL venue code H/A
                     const suf = fx.isBlank ? "-" : fx.isHome ? "H" : "A";
@@ -606,6 +606,7 @@ function PlayerCompareCard({
                         suffix={suf}
                         difficulty={fx.isBlank ? null : fx.fdr}
                         label={`${fx.opponentShort} (${suf})`}
+                        className="w-full min-w-0 px-0.5 sm:min-w-0 sm:px-1"
                       />
                     );
                   })}

@@ -4489,8 +4489,8 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.verdictTargetRoute` | Target Route | مسار الشراء |
 | `ask.cards.compareTitle` | Head-to-Head · Next {gws} GWs | مقارنة مباشرة · الجولات الـ {gws} القادمة |
 | `ask.cards.compareFullCta` | Full Compare | مقارنة كاملة |
-| `ask.cards.compareGwXp` | GW {gw} xP | توقع الجولة {gw} |
-| `ask.cards.compareHorizonXp` | {gws}-GW xP | توقع {gws} جولات |
+| `ask.cards.compareGwXp` | GW {gw} xP | الجولة {gw} |
+| `ask.cards.compareHorizonXp` | {gws}-GW xP | {gws} جولات |
 | `ask.cards.compareForm` | Form | الفورمة |
 | `ask.cards.compareXgi` | xGI/90 | xGI/90 |
 | `ask.cards.compareDefcon` | DEFCON | ديفكون |
