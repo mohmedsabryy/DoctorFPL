@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Clock, NotebookPen, X } from "lucide-react";
+import { Clock, X } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import {
   ClubLineupPitch,
@@ -72,12 +72,10 @@ function DoctorNotesCornerPopover({
         >
           <span
             aria-hidden="true"
-            className="lineup-notes-dot size-1.5 shrink-0 rounded-full"
-          />
-          <NotebookPen
-            aria-hidden="true"
-            className="size-3 shrink-0 text-pitch"
-          />
+            className="lineup-siren-icon shrink-0 text-xs"
+          >
+            🚨
+          </span>
           <span>{copy.doctorNotesTitle}</span>
         </button>
       </PopoverPrimitive.Trigger>
@@ -101,7 +99,13 @@ function DoctorNotesCornerPopover({
               <span className="truncate font-heading text-xs font-extrabold text-navy">
                 {clubLabel}
               </span>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-navy px-2 py-0.5 font-heading text-chip-gw font-extrabold text-pitch">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-navy px-2 py-0.5 font-heading text-chip-gw font-extrabold text-white">
+                <span
+                  aria-hidden="true"
+                  className="lineup-siren-icon text-micro"
+                >
+                  🚨
+                </span>
                 <span>{copy.doctorNotesTitle}</span>
               </span>
             </div>
@@ -768,8 +772,10 @@ export function MatchLineupsView({
             {homeDoctorNote ? (
               <span
                 aria-hidden="true"
-                className="lineup-notes-dot size-1.5 shrink-0 rounded-full"
-              />
+                className="lineup-siren-icon shrink-0 text-micro"
+              >
+                🚨
+              </span>
             ) : null}
             {homeLineup ? (
               <span
@@ -805,8 +811,10 @@ export function MatchLineupsView({
             {awayDoctorNote ? (
               <span
                 aria-hidden="true"
-                className="lineup-notes-dot size-1.5 shrink-0 rounded-full"
-              />
+                className="lineup-siren-icon shrink-0 text-micro"
+              >
+                🚨
+              </span>
             ) : null}
             {awayLineup ? (
               <span

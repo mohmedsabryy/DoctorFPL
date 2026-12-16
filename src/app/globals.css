@@ -4660,9 +4660,38 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
     0 0 12px rgba(0, 230, 118, 0.35);
 }
 
-.lineup-notes-dot {
-  background-color: var(--color-pitch);
-  box-shadow: 0 0 8px rgba(0, 230, 118, 0.85);
+@keyframes lineup-siren-spin {
+  0%,
+  100% {
+    transform: perspective(120px) rotateY(0deg) rotate(-5deg) scale(1);
+    filter: drop-shadow(0 0 2px rgba(239, 68, 68, 0.35));
+  }
+  25% {
+    transform: perspective(120px) rotateY(180deg) rotate(0deg) scale(1.08);
+    filter: drop-shadow(0 0 7px rgba(239, 68, 68, 0.92));
+  }
+  50% {
+    transform: perspective(120px) rotateY(360deg) rotate(5deg) scale(1);
+    filter: drop-shadow(0 0 2px rgba(239, 68, 68, 0.35));
+  }
+  75% {
+    transform: perspective(120px) rotateY(360deg) rotate(0deg) scale(1.04);
+    filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.78));
+  }
+}
+
+.lineup-siren-icon {
+  display: inline-block;
+  line-height: 1;
+  transform-origin: center 75%;
+  animation: lineup-siren-spin 2.8s ease-in-out infinite;
+  will-change: transform, filter;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lineup-siren-icon {
+    animation: none;
+  }
 }
 
 /* ===========================================================================

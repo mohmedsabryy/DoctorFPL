@@ -675,8 +675,10 @@ export function ClubLineupCard({
               <span className="inline-flex items-center gap-1.5 rounded-full bg-navy px-2.5 py-0.5 font-heading text-micro font-extrabold text-white">
                 <span
                   aria-hidden="true"
-                  className="lineup-notes-dot size-1.5 rounded-full"
-                />
+                  className="lineup-siren-icon text-xs"
+                >
+                  🚨
+                </span>
                 <span>{copy.doctorNotesTitle}</span>
               </span>
             </div>

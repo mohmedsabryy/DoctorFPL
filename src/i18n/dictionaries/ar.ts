@@ -2305,9 +2305,9 @@ export const ar: Dictionary = {
     fixturesBannerTitle: "التشكيلات المتوقعة",
     fixturesViewAll: "كل تشكيلات الجولة {gw}",
     fixturesPendingNote: "ستظهر التشكيلات المتوقعة هنا فور نشرها.",
-    doctorNotesTitle: "دكتور نوتس",
-    doctorNotesButtonAria: "عرض دكتور نوتس لنادي {club}",
-    doctorNotesCloseAria: "إغلاق دكتور نوتس",
+    doctorNotesTitle: "ملاحظات الدكتور",
+    doctorNotesButtonAria: "عرض ملاحظات الدكتور لنادي {club}",
+    doctorNotesCloseAria: "إغلاق ملاحظات الدكتور",
   },
 
   admin: {
@@ -2779,8 +2779,8 @@ export const ar: Dictionary = {
       validationNeedEleven: "النشر يتطلب اكتمال 11 لاعبًا في التشكيلة (الحالي {count}/11).",
       validationInvalidPlayers: "أحد اللاعبين المختارين لا ينتمي لهذا النادي.",
       validationNotesBothLangs:
-        "عند إضافة دكتور نوتس، يجب كتابتها بالعربية والإنجليزية معًا (اضغط تجهيز الإنجليزية عبر Gemini).",
-      notesCardTitle: "دكتور نوتس",
+        "عند إضافة ملاحظات الدكتور، يجب كتابتها بالعربية والإنجليزية معًا (اضغط تجهيز الإنجليزية عبر Gemini).",
+      notesCardTitle: "ملاحظات الدكتور",
       notesCardHint:
         "اختيارية — أضف حصريات أو تسريبات عن التشكيلة بالعربية والإنجليزية معًا.",
       notesArLabel: "الملاحظات بالعربية",
@@ -2792,10 +2792,10 @@ export const ar: Dictionary = {
       notesTranslateBtn: "تجهيز الإنجليزية (Gemini)",
       notesTranslatingBtn: "جارٍ تجهيز الإنجليزية…",
       notesTranslateEmptyError: "اكتب الملاحظات بالعربية أولاً قبل الترجمة.",
-      notesTranslateDoneToast: "تم تجهيز دكتور نوتس بالإنجليزية بنجاح!",
+      notesTranslateDoneToast: "تم تجهيز ملاحظات الدكتور بالإنجليزية بنجاح!",
       notesMissingPairHint: "مطلوب تجهيز اللغتين معًا قبل الحفظ أو النشر",
       notesClearBtn: "مسح",
-      hasNotesPill: "دكتور نوتس",
+      hasNotesPill: "ملاحظات الدكتور",
       savedDraftToast: "تم حفظ التشكيلة كمسودة.",
       savedPublishedToast: "تم نشر التشكيلة المتوقعة بنجاح!",
       deletedToast: "تم حذف التشكيلة المتوقعة.",

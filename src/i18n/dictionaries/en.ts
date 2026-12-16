@@ -2331,9 +2331,9 @@ export const en = {
     fixturesBannerTitle: "Predicted Lineups",
     fixturesViewAll: "All GW {gw} lineups",
     fixturesPendingNote: "Predicted lineups will appear here once published.",
-    doctorNotesTitle: "Doctor Notes",
-    doctorNotesButtonAria: "View Doctor Notes for {club}",
-    doctorNotesCloseAria: "Close Doctor Notes",
+    doctorNotesTitle: "Doctor's Notes",
+    doctorNotesButtonAria: "View Doctor's Notes for {club}",
+    doctorNotesCloseAria: "Close Doctor's Notes",
   },
 
   admin: {
@@ -2807,8 +2807,8 @@ export const en = {
       validationNeedEleven: "Publishing requires a full 11-player lineup (currently {count}/11).",
       validationInvalidPlayers: "One or more selected players do not belong to this club.",
       validationNotesBothLangs:
-        "Doctor Notes must be written in both Arabic and English before saving.",
-      notesCardTitle: "Doctor Notes",
+        "Doctor's Notes must be written in both Arabic and English before saving.",
+      notesCardTitle: "Doctor's Notes",
       notesCardHint:
         "Optional — share exclusive team news or leaks in both Arabic and English.",
       notesArLabel: "Arabic Notes",
@@ -2820,10 +2820,10 @@ export const en = {
       notesTranslateBtn: "Prepare English (Gemini)",
       notesTranslatingBtn: "Preparing English…",
       notesTranslateEmptyError: "Write the Arabic notes first before translating.",
-      notesTranslateDoneToast: "English Doctor Notes generated!",
+      notesTranslateDoneToast: "English Doctor's Notes generated!",
       notesMissingPairHint: "Both Arabic & English are required before saving",
       notesClearBtn: "Clear",
-      hasNotesPill: "Doctor Notes",
+      hasNotesPill: "Doctor's Notes",
       savedDraftToast: "Predicted lineup saved as draft.",
       savedPublishedToast: "Predicted lineup published!",
       deletedToast: "Predicted lineup deleted.",
