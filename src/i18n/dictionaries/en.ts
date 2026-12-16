@@ -4838,6 +4838,7 @@ export const en = {
     pointsShort: "pts",
     allTimeStatsTitle: "All-Time Managers Stats",
     allTimeManagersCount: "{count} managers",
+    seasonStatsTab: "Season",
     allTimeStatsBreakdownCount: "Out of {count} managers",
     topCaptainLabel: "Most Captained",
     mostSelectedLabel: "Most Selected",

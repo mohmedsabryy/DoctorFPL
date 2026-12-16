@@ -4811,6 +4811,7 @@ export const ar: Dictionary = {
     pointsShort: "نقطة",
     allTimeStatsTitle: "إحصائيات المصنفين التاريخيين",
     allTimeManagersCount: "{count} مدرب",
+    seasonStatsTab: "الموسم",
     allTimeStatsBreakdownCount: "من أصل {count} مدرب",
     topCaptainLabel: "الأكثر كابتنة",
     mostSelectedLabel: "الأكثر امتلاكاً",

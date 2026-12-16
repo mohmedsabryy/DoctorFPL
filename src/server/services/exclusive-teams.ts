@@ -8,7 +8,9 @@ import {
   resolveSafeFormation,
   slugFromCategory,
   type AdminExclusiveStarRow,
-  type ExclusiveAllTimeStats,
+  type ExclusiveAllTimeStatsBundle,
+  type ExclusiveAllTimeStatsMode,
+  type ExclusiveAllTimeStatsSnapshot,
   type ExclusiveCareerSeason,
   type ExclusiveCareerSummary,
   type ExclusiveCategoryBoard,
@@ -621,17 +623,248 @@ const getCachedCategoryRawStars = cachedRead(
 );
 
 /**
+ * Queries ALL synced GWs for active `ALL_TIME` stars strictly without secret IDs
+ * so both Full-Season and Selected-GW All-Time aggregate stats are 100% accurate.
+ */
+async function queryAllTimeAggregateRows() {
+  return prisma.exclusiveStar.findMany({
+    where: {
+      category: "ALL_TIME",
+      active: true,
+    },
+    select: {
+      id: true,
+      chipsHistory: true,
+      gws: {
+        orderBy: { gameweekId: "asc" },
+        select: {
+          gameweekId: true,
+          activeChip: true,
+          captainPlayerId: true,
+          picks: true,
+          transfers: true,
+        },
+      },
+    },
+  });
+}
+
+const getCachedAllTimeAggregateRows = cachedRead(
+  queryAllTimeAggregateRows,
+  ["exclusive-all-time-aggregate-v1"],
+  { revalidate: 600, tags: [TAGS.exclusiveTeams] }
+);
+
+type AllTimeAggRow = Awaited<ReturnType<typeof queryAllTimeAggregateRows>>[number];
+
+function computeAllTimeStatsSnapshot(params: {
+  rows: readonly AllTimeAggRow[];
+  playerLookup: Record<number, PlayerLookupEntry>;
+  mode: ExclusiveAllTimeStatsMode;
+  targetGwId: number | null;
+}): ExclusiveAllTimeStatsSnapshot | null {
+  const { rows, playerLookup, mode, targetGwId } = params;
+  if (rows.length === 0) return null;
+
+  const captainCounts = new Map<number, number>();
+  const selectedCounts = new Map<number, number>();
+  const starterCounts = new Map<number, number>();
+  const transferInCounts = new Map<number, number>();
+  const transferOutCounts = new Map<number, number>();
+  const chipUsedCounts = new Map<ExclusiveChipCode, number>();
+
+  let managersCount = 0;
+  let totalManagerGws = 0;
+
+  if (mode === "gw") {
+    if (targetGwId === null) return null;
+    for (const star of rows) {
+      const gw = star.gws.find((g) => g.gameweekId === targetGwId);
+      if (!gw) continue;
+      managersCount++;
+      totalManagerGws++;
+
+      if (gw.captainPlayerId !== null) {
+        captainCounts.set(
+          gw.captainPlayerId,
+          (captainCounts.get(gw.captainPlayerId) ?? 0) + 1
+        );
+      }
+
+      const compactPicks = parseCompactPicks(gw.picks);
+      const seen = new Set<number>();
+      for (const pk of compactPicks) {
+        if (seen.has(pk.e)) continue;
+        seen.add(pk.e);
+        selectedCounts.set(pk.e, (selectedCounts.get(pk.e) ?? 0) + 1);
+        if (pk.p <= 11) {
+          starterCounts.set(pk.e, (starterCounts.get(pk.e) ?? 0) + 1);
+        }
+      }
+
+      if (gw.activeChip) {
+        const chip = gw.activeChip as ExclusiveChipCode;
+        chipUsedCounts.set(chip, (chipUsedCounts.get(chip) ?? 0) + 1);
+      }
+
+      const transfers = parseCompactTransfers(gw.transfers);
+      const uniqueIns = new Set(transfers.map((t) => t.in));
+      for (const inId of uniqueIns) {
+        transferInCounts.set(inId, (transferInCounts.get(inId) ?? 0) + 1);
+      }
+      const uniqueOuts = new Set(transfers.map((t) => t.out));
+      for (const outId of uniqueOuts) {
+        transferOutCounts.set(outId, (transferOutCounts.get(outId) ?? 0) + 1);
+      }
+    }
+
+    if (managersCount === 0) return null;
+  } else {
+    // Full Season Mode across all synced GWs of every active All-Time manager
+    for (const star of rows) {
+      if (star.gws.length === 0) continue;
+      managersCount++;
+
+      const parsedChips = parseChipsHistory(star.chipsHistory, star.gws);
+      for (const ch of parsedChips) {
+        if (ch.events.length > 0) {
+          chipUsedCounts.set(ch.code, (chipUsedCounts.get(ch.code) ?? 0) + 1);
+        }
+      }
+
+      const managerBought = new Set<number>();
+      const managerSold = new Set<number>();
+
+      for (const gw of star.gws) {
+        totalManagerGws++;
+        if (gw.captainPlayerId !== null) {
+          captainCounts.set(
+            gw.captainPlayerId,
+            (captainCounts.get(gw.captainPlayerId) ?? 0) + 1
+          );
+        }
+
+        const compactPicks = parseCompactPicks(gw.picks);
+        const seen = new Set<number>();
+        for (const pk of compactPicks) {
+          if (seen.has(pk.e)) continue;
+          seen.add(pk.e);
+          selectedCounts.set(pk.e, (selectedCounts.get(pk.e) ?? 0) + 1);
+          if (pk.p <= 11) {
+            starterCounts.set(pk.e, (starterCounts.get(pk.e) ?? 0) + 1);
+          }
+        }
+
+        const transfers = parseCompactTransfers(gw.transfers);
+        for (const tr of transfers) {
+          managerBought.add(tr.in);
+          managerSold.add(tr.out);
+        }
+      }
+
+      for (const inId of managerBought) {
+        transferInCounts.set(inId, (transferInCounts.get(inId) ?? 0) + 1);
+      }
+      for (const outId of managerSold) {
+        transferOutCounts.set(outId, (transferOutCounts.get(outId) ?? 0) + 1);
+      }
+    }
+
+    if (managersCount === 0 || totalManagerGws === 0) return null;
+  }
+
+  const rankPlayers = (
+    countsMap: Map<number, number>,
+    denominator: number,
+    limit: number,
+    tieBreakMap?: Map<number, number>
+  ): ExclusiveStatPlayerEntry[] => {
+    const safeDenom = Math.max(1, denominator);
+    const entries: ExclusiveStatPlayerEntry[] = [];
+    for (const [playerId, count] of countsMap.entries()) {
+      const meta = playerLookup[playerId];
+      if (!meta) continue;
+      entries.push({
+        id: meta.id,
+        code: meta.code,
+        webName: meta.webName,
+        teamCode: meta.teamCode,
+        count,
+        denominator: safeDenom,
+        percent: Math.round((count / safeDenom) * 100),
+      });
+    }
+    entries.sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      if (tieBreakMap) {
+        const ta = tieBreakMap.get(a.id) ?? 0;
+        const tb = tieBreakMap.get(b.id) ?? 0;
+        if (tb !== ta) return tb - ta;
+      }
+      const capA = captainCounts.get(a.id) ?? 0;
+      const capB = captainCounts.get(b.id) ?? 0;
+      if (capB !== capA) return capB - capA;
+      return a.webName.localeCompare(b.webName);
+    });
+    return entries.slice(0, limit);
+  };
+
+  const chipsUsage: ExclusiveChipUsageStat[] = ALL_CHIP_CODES.map((chip) => {
+    const usedCount = chipUsedCounts.get(chip) ?? 0;
+    return {
+      chip,
+      usedCount,
+      usedPercent: Math.round((usedCount / Math.max(1, managersCount)) * 100),
+    };
+  });
+
+  const selectionDenom = mode === "gw" ? managersCount : totalManagerGws;
+
+  return {
+    mode,
+    gameweekId: mode === "gw" ? targetGwId : null,
+    managersCount,
+    mostCaptained: rankPlayers(captainCounts, selectionDenom, 5),
+    mostSelected: rankPlayers(selectedCounts, selectionDenom, 6, starterCounts),
+    mostTransferredIn: rankPlayers(transferInCounts, managersCount, 5),
+    mostTransferredOut: rankPlayers(transferOutCounts, managersCount, 5),
+    chipsUsage,
+  };
+}
+
+/**
+ * Public read for `/api/exclusive-teams/all-time-stats?gw=X` (or `?mode=season`).
+ */
+export async function getAllTimeStatsSnapshot(
+  mode: ExclusiveAllTimeStatsMode,
+  gwId: number | null
+): Promise<ExclusiveAllTimeStatsSnapshot | null> {
+  const [rows, playerLookup] = await Promise.all([
+    getCachedAllTimeAggregateRows(),
+    getCachedPlayerLookupMap(),
+  ]);
+  return computeAllTimeStatsSnapshot({
+    rows,
+    playerLookup,
+    mode,
+    targetGwId: gwId,
+  });
+}
+
+/**
  * Public read for `/exclusive-teams/[category]`.
  */
 export async function getExclusiveCategoryBoard(
   category: ExclusiveCategoryKey
 ): Promise<ExclusiveCategoryBoard> {
-  const [rawStars, categoryCounts, playerLookup, activeGwState] =
+  const isAllTimeCategory = category === "ALL_TIME";
+  const [rawStars, categoryCounts, playerLookup, activeGwState, allTimeRows] =
     await Promise.all([
       getCachedCategoryRawStars(category),
       getCachedCategoryCounts(),
       getCachedPlayerLookupMap(),
       getCachedActiveGwState(),
+      isAllTimeCategory ? getCachedAllTimeAggregateRows() : Promise.resolve([]),
     ]);
 
   const liveMap =
@@ -640,16 +873,6 @@ export async function getExclusiveCategoryBoard(
       : null;
 
   let statsGwId: number | null = activeGwState.currentGwId;
-  const isAllTimeCategory = category === "ALL_TIME";
-  const captainCounts = new Map<number, number>();
-  const selectedCounts = new Map<number, number>();
-  const starterCounts = new Map<number, number>();
-  const transferInCounts = new Map<number, number>();
-  const transferOutCounts = new Map<number, number>();
-  const gwChipCounts = new Map<ExclusiveChipCode, number>();
-  const seasonChipCounts = new Map<ExclusiveChipCode, number>();
-  let syncedInLatestCount = 0;
-
   const maxStarGw = rawStars.reduce(
     (max, s) => Math.max(max, s.gws[0]?.gameweekId ?? 0),
     0
@@ -673,18 +896,6 @@ export async function getExclusiveCategoryBoard(
     let latestGwPoints: number | null = latest ? latest.gwPoints : null;
     let totalPoints: number | null = latest ? latest.totalPoints : null;
     let captainPoints: number | null = null;
-
-    if (isAllTimeCategory) {
-      const parsedChips = parseChipsHistory(star.chipsHistory, star.gws);
-      for (const ch of parsedChips) {
-        if (ch.events.length > 0) {
-          seasonChipCounts.set(
-            ch.code,
-            (seasonChipCounts.get(ch.code) ?? 0) + 1
-          );
-        }
-      }
-    }
 
     if (latest) {
       const compactPicks = parseCompactPicks(latest.picks);
@@ -711,42 +922,6 @@ export async function getExclusiveCategoryBoard(
         if (capPick && typeof capPick.pts === "number") {
           captainPoints =
             capPick.pts * Math.max(2, capPick.m > 0 ? capPick.m : 2);
-        }
-      }
-
-      if (
-        isAllTimeCategory &&
-        statsGwId !== null &&
-        latest.gameweekId === statsGwId
-      ) {
-        syncedInLatestCount++;
-        if (latest.captainPlayerId !== null) {
-          captainCounts.set(
-            latest.captainPlayerId,
-            (captainCounts.get(latest.captainPlayerId) ?? 0) + 1
-          );
-        }
-        const seenPlayers = new Set<number>();
-        for (const pk of compactPicks) {
-          if (seenPlayers.has(pk.e)) continue;
-          seenPlayers.add(pk.e);
-          selectedCounts.set(pk.e, (selectedCounts.get(pk.e) ?? 0) + 1);
-          if (pk.p <= 11) {
-            starterCounts.set(pk.e, (starterCounts.get(pk.e) ?? 0) + 1);
-          }
-        }
-        if (latest.activeChip) {
-          const chip = latest.activeChip as ExclusiveChipCode;
-          gwChipCounts.set(chip, (gwChipCounts.get(chip) ?? 0) + 1);
-        }
-        const transfers = parseCompactTransfers(latest.transfers);
-        const uniqueIns = new Set(transfers.map((t) => t.in));
-        for (const inId of uniqueIns) {
-          transferInCounts.set(inId, (transferInCounts.get(inId) ?? 0) + 1);
-        }
-        const uniqueOuts = new Set(transfers.map((t) => t.out));
-        for (const outId of uniqueOuts) {
-          transferOutCounts.set(outId, (transferOutCounts.get(outId) ?? 0) + 1);
         }
       }
     }
@@ -820,66 +995,41 @@ export async function getExclusiveCategoryBoard(
     };
   });
 
-  // Aggregate All-Time Top-25 Stats (strictly for ALL_TIME category only)
-  let allTimeStats: ExclusiveAllTimeStats | null = null;
-  if (isAllTimeCategory && statsGwId !== null && syncedInLatestCount >= 1) {
-    const rankPlayers = (
-      countsMap: Map<number, number>,
-      limit: number,
-      tieBreakMap?: Map<number, number>
-    ): ExclusiveStatPlayerEntry[] => {
-      const entries: ExclusiveStatPlayerEntry[] = [];
-      for (const [playerId, count] of countsMap.entries()) {
-        const meta = playerLookup[playerId];
-        if (!meta) continue;
-        entries.push({
-          id: meta.id,
-          code: meta.code,
-          webName: meta.webName,
-          teamCode: meta.teamCode,
-          count,
-          percent: Math.round((count / syncedInLatestCount) * 100),
-        });
-      }
-      entries.sort((a, b) => {
-        if (b.count !== a.count) return b.count - a.count;
-        if (tieBreakMap) {
-          const ta = tieBreakMap.get(a.id) ?? 0;
-          const tb = tieBreakMap.get(b.id) ?? 0;
-          if (tb !== ta) return tb - ta;
-        }
-        const capA = captainCounts.get(a.id) ?? 0;
-        const capB = captainCounts.get(b.id) ?? 0;
-        if (capB !== capA) return capB - capA;
-        return a.webName.localeCompare(b.webName);
-      });
-      return entries.slice(0, limit);
-    };
+  // Build All-Time Managers Aggregate Stats Bundle (Latest GW + Season + Available GWs)
+  let allTimeStats: ExclusiveAllTimeStatsBundle | null = null;
+  if (isAllTimeCategory && allTimeRows.length > 0) {
+    const gwSet = new Set<number>();
+    for (const s of allTimeRows) {
+      for (const g of s.gws) gwSet.add(g.gameweekId);
+    }
+    const availableGameweeks = Array.from(gwSet).sort((a, b) => a - b);
+    const resolvedLatestGw =
+      statsGwId !== null && gwSet.has(statsGwId)
+        ? statsGwId
+        : availableGameweeks.length > 0
+          ? availableGameweeks[availableGameweeks.length - 1]!
+          : null;
 
-    const totalAllTimeStars = Math.max(1, rawStars.length);
-    const chipsUsage: ExclusiveChipUsageStat[] = ALL_CHIP_CODES.map((chip) => {
-      const seasonUsedCount = seasonChipCounts.get(chip) ?? 0;
-      const gwUsedCount = gwChipCounts.get(chip) ?? 0;
-      return {
-        chip,
-        seasonUsedCount,
-        seasonUsedPercent: Math.round(
-          (seasonUsedCount / totalAllTimeStars) * 100
-        ),
-        gwUsedCount,
-        gwUsedPercent: Math.round((gwUsedCount / syncedInLatestCount) * 100),
-      };
+    const latestGwStats = computeAllTimeStatsSnapshot({
+      rows: allTimeRows,
+      playerLookup,
+      mode: "gw",
+      targetGwId: resolvedLatestGw,
+    });
+    const seasonStats = computeAllTimeStatsSnapshot({
+      rows: allTimeRows,
+      playerLookup,
+      mode: "season",
+      targetGwId: null,
     });
 
-    allTimeStats = {
-      gameweekId: statsGwId,
-      syncedCount: syncedInLatestCount,
-      mostCaptained: rankPlayers(captainCounts, 5),
-      mostSelected: rankPlayers(selectedCounts, 6, starterCounts),
-      mostTransferredIn: rankPlayers(transferInCounts, 5),
-      mostTransferredOut: rankPlayers(transferOutCounts, 5),
-      chipsUsage,
-    };
+    if (latestGwStats && seasonStats) {
+      allTimeStats = {
+        availableGameweeks,
+        latestGwStats,
+        seasonStats,
+      };
+    }
   }
 
   return {

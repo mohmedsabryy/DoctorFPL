@@ -4263,6 +4263,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `exclusiveTeams.pointsShort` | pts | نقطة |
 | `exclusiveTeams.allTimeStatsTitle` | All-Time Managers Stats | إحصائيات المصنفين التاريخيين |
 | `exclusiveTeams.allTimeManagersCount` | {count} managers | {count} مدرب |
+| `exclusiveTeams.seasonStatsTab` | Season | الموسم |
 | `exclusiveTeams.allTimeStatsBreakdownCount` | Out of {count} managers | من أصل {count} مدرب |
 | `exclusiveTeams.topCaptainLabel` | Most Captained | الأكثر كابتنة |
 | `exclusiveTeams.mostSelectedLabel` | Most Selected | الأكثر امتلاكاً |
@@ -4410,4 +4411,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_4201 keys, generated from `src/i18n/dictionaries/en.ts`._
+_4202 keys, generated from `src/i18n/dictionaries/en.ts`._

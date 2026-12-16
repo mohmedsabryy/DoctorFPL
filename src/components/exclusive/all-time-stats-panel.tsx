@@ -1,13 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
-import type { Locale } from "@/i18n/config";
+import { Spinner } from "@/components/ui/spinner";
+import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type {
-  ExclusiveAllTimeStats,
+  ExclusiveAllTimeStatsBundle,
+  ExclusiveAllTimeStatsMode,
+  ExclusiveAllTimeStatsSnapshot,
   ExclusiveChipCode,
   ExclusiveStatPlayerEntry,
 } from "@/lib/exclusive-teams-types";
@@ -46,27 +50,88 @@ function chipFullName(
 }
 
 /**
- * Dedicated All-Time Top 25 Aggregate Stats Panel (rendered strictly on `/exclusive-teams/all-time`).
+ * Dedicated All-Time Top 25 Aggregate Stats Panel (strictly on `/exclusive-teams/all-time`).
  *
- * Shows all 5 core metrics in one scannable broadcast surface:
- * - Most Captained (`الأكثر كابتنة`)
- * - Most Selected (`الأكثر امتلاكاً`)
- * - Most Transferred In (`الأكثر شراءً`)
- * - Most Transferred Out (`الأكثر بيعاً`)
- * - Season & Active-GW Chips Usage % (`نسب استخدام الخواص`)
- *
- * Clicking any of the 4 player tiles smoothly opens a full Top-5 leaderboard
- * with player portraits, club crests, and percentage progress bars.
+ * - Royal Navy header with DoctorFPL Electric Pitch Mint 2-mode toggle:
+ *   `Selected Gameweek (الجولة X ▾)` vs `Season (الموسم)`
+ * - Unclipped player highlight tiles (`Most Captained`, `Most Selected`,
+ *   `Most Transferred In`, `Most Transferred Out`) with 1-tap Top-5 breakdown
+ * - Compact, balanced 4-chip usage strip (`WC · FH · BB · TC`) with zero overflow
  */
 export function AllTimeStatsPanel({
   locale,
   stats,
 }: {
   locale: Locale;
-  stats: ExclusiveAllTimeStats;
+  stats: ExclusiveAllTimeStatsBundle;
 }) {
   const copy = getDictionary(locale).exclusiveTeams;
+
+  const [mode, setMode] = useState<ExclusiveAllTimeStatsMode>("gw");
+  const [selectedGwId, setSelectedGwId] = useState<number>(
+    stats.latestGwStats.gameweekId ??
+      stats.availableGameweeks[stats.availableGameweeks.length - 1] ??
+      1
+  );
+  const [gwSnapshot, setGwSnapshot] = useState<ExclusiveAllTimeStatsSnapshot>(
+    stats.latestGwStats
+  );
+  const [loadingGw, setLoadingGw] = useState(false);
+  const [gwPickerOpen, setGwPickerOpen] = useState(false);
   const [expandedTab, setExpandedTab] = useState<StatTabKey | null>(null);
+
+  const gwCacheRef = useRef<Map<number, ExclusiveAllTimeStatsSnapshot>>(new Map());
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (stats.latestGwStats.gameweekId !== null) {
+      gwCacheRef.current.set(
+        stats.latestGwStats.gameweekId,
+        stats.latestGwStats
+      );
+    }
+  }, [stats.latestGwStats]);
+
+  const loadGwStats = useCallback(async (gwId: number) => {
+    setMode("gw");
+    setSelectedGwId(gwId);
+
+    const cached = gwCacheRef.current.get(gwId);
+    if (cached) {
+      setGwSnapshot(cached);
+      return;
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setLoadingGw(true);
+
+    try {
+      const res = await fetch(
+        `/api/exclusive-teams/all-time-stats?gw=${gwId}`,
+        { signal: controller.signal }
+      );
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        ok: boolean;
+        data?: ExclusiveAllTimeStatsSnapshot;
+      };
+      if (json.ok && json.data) {
+        gwCacheRef.current.set(gwId, json.data);
+        setGwSnapshot(json.data);
+      }
+    } catch {
+      // Aborted or transient error — keep previous snapshot safely
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoadingGw(false);
+      }
+    }
+  }, []);
+
+  const isSeasonMode = mode === "season";
+  const currentSnapshot = isSeasonMode ? stats.seasonStats : gwSnapshot;
 
   const tiles: Array<{
     key: StatTabKey;
@@ -77,25 +142,25 @@ export function AllTimeStatsPanel({
     {
       key: "captained",
       label: copy.topCaptainLabel,
-      entries: stats.mostCaptained,
+      entries: currentSnapshot.mostCaptained,
       tone: "mint",
     },
     {
       key: "selected",
       label: copy.mostSelectedLabel,
-      entries: stats.mostSelected,
+      entries: currentSnapshot.mostSelected,
       tone: "navy",
     },
     {
       key: "in",
       label: copy.topTransferInLabel,
-      entries: stats.mostTransferredIn,
+      entries: currentSnapshot.mostTransferredIn,
       tone: "in",
     },
     {
       key: "out",
       label: copy.topTransferOutLabel,
-      entries: stats.mostTransferredOut,
+      entries: currentSnapshot.mostTransferredOut,
       tone: "out",
     },
   ];
@@ -110,30 +175,128 @@ export function AllTimeStatsPanel({
 
   return (
     <section className="exclusive-tactical-card overflow-hidden rounded-2xl bg-white">
-      {/* Compact Royal Navy Broadcast Header */}
-      <div className="bg-gw-spotlight flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-white">
-        <div className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="h-4.5 w-1 rounded-full bg-gold"
-          />
-          <h2 className="font-heading text-sm font-black text-white sm:text-base">
-            {copy.allTimeStatsTitle}
-          </h2>
+      {/* Royal Navy Broadcast Header + Electric Pitch Mint GW / Season Toggle */}
+      <div className="bg-gw-spotlight flex flex-col gap-2.5 px-3.5 py-3 text-white sm:flex-row sm:items-center sm:justify-between sm:px-4">
+        <div className="flex items-center justify-between gap-2 sm:justify-start">
+          <div className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="h-4.5 w-1 shrink-0 rounded-full bg-gold"
+            />
+            <h2 className="font-heading text-sm font-black text-white sm:text-base">
+              {copy.allTimeStatsTitle}
+            </h2>
+          </div>
+
+          <span className="rounded-lg border border-white/15 bg-white/8 px-2 py-0.5 text-chip-gw font-bold text-white/80 tabular-nums">
+            {format(copy.allTimeManagersCount, {
+              count: currentSnapshot.managersCount,
+            })}
+          </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="rounded-lg border border-pitch/40 bg-pitch/15 px-2 py-0.5 text-chip-gw font-extrabold text-pitch tabular-nums">
-            {format(copy.gameweekLabel, { gw: stats.gameweekId })}
-          </span>
-          <span className="rounded-lg border border-white/15 bg-white/8 px-2 py-0.5 text-chip-gw font-bold text-white/85 tabular-nums">
-            {format(copy.allTimeManagersCount, { count: stats.syncedCount })}
-          </span>
+        {/* 2-Tab Electric Pitch Mint Switcher (`الجولة X ▾` | `الموسم`) */}
+        <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/14 bg-navy-deep/65 p-1 sm:inline-flex sm:items-center">
+          {/* Tab 1: Selected Gameweek with Dropdown Picker */}
+          <PopoverPrimitive.Root
+            open={gwPickerOpen}
+            onOpenChange={(nextOpen) => {
+              if (nextOpen && isSeasonMode) {
+                setMode("gw");
+                setGwPickerOpen(false);
+                return;
+              }
+              setGwPickerOpen(nextOpen);
+            }}
+          >
+            <PopoverPrimitive.Trigger asChild>
+              <button
+                type="button"
+                className={cn(
+                  "inline-flex h-8.5 cursor-pointer items-center justify-center gap-1 rounded-lg px-3 text-xs font-extrabold whitespace-nowrap transition-all duration-150 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none",
+                  !isSeasonMode
+                    ? "bg-pitch text-navy-deep shadow-xs"
+                    : "text-white/80 hover:bg-white/10 hover:text-white"
+                )}
+              >
+                {loadingGw ? (
+                  <Spinner className="size-3.5 shrink-0 text-navy-deep" />
+                ) : null}
+                <span>
+                  {format(copy.gameweekLabel, { gw: selectedGwId })}
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn(
+                    "size-3.5 shrink-0 transition-transform duration-150",
+                    gwPickerOpen && "rotate-180"
+                  )}
+                />
+              </button>
+            </PopoverPrimitive.Trigger>
+
+            <PopoverPrimitive.Portal>
+              <PopoverPrimitive.Content
+                align="center"
+                side="bottom"
+                sideOffset={8}
+                collisionPadding={16}
+                dir={dirFor(locale)}
+                className="z-50 max-h-72 w-60 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl focus:outline-none"
+              >
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[...stats.availableGameweeks].reverse().map((gwId) => {
+                    const selected = !isSeasonMode && gwId === selectedGwId;
+                    return (
+                      <button
+                        key={gwId}
+                        type="button"
+                        onClick={() => {
+                          setGwPickerOpen(false);
+                          void loadGwStats(gwId);
+                        }}
+                        className={cn(
+                          "cursor-pointer rounded-xl px-2.5 py-2 text-center text-xs font-extrabold transition-colors",
+                          selected
+                            ? "bg-pitch text-navy-deep shadow-xs"
+                            : "bg-slate-50 text-navy-deep hover:bg-slate-100"
+                        )}
+                      >
+                        {format(copy.gameweekLabel, { gw: gwId })}
+                      </button>
+                    );
+                  })}
+                </div>
+              </PopoverPrimitive.Content>
+            </PopoverPrimitive.Portal>
+          </PopoverPrimitive.Root>
+
+          {/* Tab 2: Full Season Stats */}
+          <button
+            type="button"
+            onClick={() => {
+              setGwPickerOpen(false);
+              setMode("season");
+            }}
+            className={cn(
+              "inline-flex h-8.5 cursor-pointer items-center justify-center rounded-lg px-3.5 text-xs font-extrabold whitespace-nowrap transition-all duration-150 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none",
+              isSeasonMode
+                ? "bg-pitch text-navy-deep shadow-xs"
+                : "text-white/80 hover:bg-white/10 hover:text-white"
+            )}
+          >
+            {copy.seasonStatsTab}
+          </button>
         </div>
       </div>
 
-      <div className="space-y-3.5 p-3.5 sm:p-4">
-        {/* 4 Core Player Stat Tiles (2x2 on Mobile, 4x1 on Desktop) */}
+      <div
+        className={cn(
+          "space-y-3.5 p-3.5 transition-opacity duration-150 sm:p-4",
+          loadingGw && "opacity-65"
+        )}
+      >
+        {/* 4 Core Player Stat Tiles (Stacked Name + % so player names NEVER clip on mobile!) */}
         <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           {tiles.map((tile) => {
             const leader = tile.entries[0] ?? null;
@@ -174,38 +337,37 @@ export function AllTimeStatsPanel({
                 </div>
 
                 {leader ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <PlayerImage
-                        code={leader.code}
-                        alt={leader.webName}
-                        size={110}
-                        className="size-8.5 shrink-0 rounded-lg bg-navy/8 object-cover object-top sm:size-9"
-                      />
+                  <div className="flex items-center gap-2">
+                    <PlayerImage
+                      code={leader.code}
+                      alt={leader.webName}
+                      size={110}
+                      className="size-9.5 shrink-0 rounded-lg bg-navy/8 object-cover object-top"
+                    />
+                    <div className="min-w-0 flex-1">
                       <span
                         dir="ltr"
-                        className="truncate text-start font-heading text-xs font-black text-navy-deep sm:text-sm"
+                        className="block truncate text-start font-heading text-xs font-black leading-tight text-navy-deep sm:text-sm"
                       >
                         {leader.webName}
                       </span>
+                      <span
+                        dir="ltr"
+                        className={cn(
+                          "mt-1 inline-block rounded-md px-1.5 py-0.5 font-heading text-chip-gw leading-none font-black tabular-nums",
+                          isOutTone
+                            ? "bg-danger/12 text-danger"
+                            : isMintTone || isInTone
+                              ? "bg-pitch/20 text-pitch-strong"
+                              : "bg-navy/10 text-navy"
+                        )}
+                      >
+                        {`${leader.percent}%`}
+                      </span>
                     </div>
-
-                    <span
-                      dir="ltr"
-                      className={cn(
-                        "shrink-0 rounded-lg px-1.5 py-0.5 font-heading text-chip-gw font-black tabular-nums sm:px-2 sm:text-micro",
-                        isOutTone
-                          ? "bg-danger/12 text-danger"
-                          : isMintTone || isInTone
-                            ? "bg-pitch/20 text-pitch-strong"
-                            : "bg-navy/10 text-navy"
-                      )}
-                    >
-                      {`${leader.percent}%`}
-                    </span>
                   </div>
                 ) : (
-                  <div className="flex h-8.5 items-center text-xs font-bold text-slate-400">
+                  <div className="flex h-9.5 items-center text-xs font-bold text-slate-400">
                     {copy.noTransfersShort}
                   </div>
                 )}
@@ -222,9 +384,9 @@ export function AllTimeStatsPanel({
                 {activeTile.label}
               </span>
               <span className="text-chip-gw font-bold text-slate-500">
-                {format(copy.allTimeStatsBreakdownCount, {
-                  count: stats.syncedCount,
-                })}
+                {isSeasonMode
+                  ? copy.seasonStatsTab
+                  : format(copy.gameweekLabel, { gw: selectedGwId })}
               </span>
             </div>
 
@@ -274,7 +436,7 @@ export function AllTimeStatsPanel({
                             dir="ltr"
                             className="text-chip-gw font-bold text-slate-400 tabular-nums"
                           >
-                            {`${entry.count}/${stats.syncedCount}`}
+                            {`${entry.count}/${entry.denominator}`}
                           </span>
                           <span
                             dir="ltr"
@@ -294,7 +456,9 @@ export function AllTimeStatsPanel({
 
                       <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                         <div
-                          style={{ width: `${Math.max(4, Math.min(100, entry.percent))}%` }}
+                          style={{
+                            width: `${Math.max(4, Math.min(100, entry.percent))}%`,
+                          }}
                           className={cn(
                             "h-full rounded-full transition-all duration-300",
                             isOutTone
@@ -313,71 +477,67 @@ export function AllTimeStatsPanel({
           </div>
         ) : null}
 
-        {/* Chips Usage % Strip (WC · FH · BB · TC) */}
+        {/* Compact, Zero-Overflow Chips Usage Strip (`WC · FH · BB · TC`) */}
         <div className="border-t border-slate-100 pt-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-micro font-extrabold text-navy-deep">
               {copy.chipsUsageTitle}
             </span>
             <span className="text-chip-gw font-bold text-slate-400">
-              {copy.chipsUsageSeasonHint}
+              {isSeasonMode
+                ? copy.chipsUsageSeasonHint
+                : format(copy.gameweekLabel, { gw: selectedGwId })}
             </span>
           </div>
 
-          <div className="grid grid-cols-4 gap-2">
-            {stats.chipsUsage.map((item) => {
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+            {currentSnapshot.chipsUsage.map((item) => {
               const title = chipFullName(item.chip, copy);
               return (
                 <div
                   key={item.chip}
                   title={title}
-                  className="rounded-xl border border-slate-200/85 bg-slate-50/80 px-2 py-2 sm:px-2.5"
+                  className="flex flex-col items-center rounded-xl border border-slate-200/85 bg-slate-50/80 px-1.5 py-2 text-center sm:px-2.5"
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <div className="flex items-center gap-1">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- Official bundled FPL chip badge */}
-                      <img
-                        src={getChipImageSrc(chipImageCode(item.chip))}
-                        alt={title}
-                        width={20}
-                        height={20}
-                        className="size-4.5 shrink-0 object-contain sm:size-5"
-                      />
-                      <span
-                        dir="ltr"
-                        className="font-heading text-xs font-black text-navy-deep"
-                      >
-                        {item.chip}
-                      </span>
-                    </div>
-
+                  <div className="flex items-center justify-center gap-1">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- Official bundled FPL chip badge */}
+                    <img
+                      src={getChipImageSrc(chipImageCode(item.chip))}
+                      alt={title}
+                      width={16}
+                      height={16}
+                      className="size-4 shrink-0 object-contain"
+                    />
                     <span
                       dir="ltr"
-                      className="font-heading text-xs font-black text-navy tabular-nums"
+                      className="font-heading text-chip-gw font-black text-navy-deep sm:text-micro"
                     >
-                      {`${item.seasonUsedPercent}%`}
+                      {item.chip}
                     </span>
                   </div>
 
-                  {/* Usage Progress Rail */}
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                  <span
+                    dir="ltr"
+                    className={cn(
+                      "mt-1 font-heading text-xs leading-none font-black tabular-nums sm:text-sm",
+                      item.usedPercent > 0 ? "text-navy-deep" : "text-slate-400"
+                    )}
+                  >
+                    {`${item.usedPercent}%`}
+                  </span>
+
+                  {/* Clean Progress Rail */}
+                  <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-200/80">
                     <div
                       style={{
-                        width: `${Math.min(100, item.seasonUsedPercent)}%`,
+                        width: `${Math.min(100, item.usedPercent)}%`,
                       }}
-                      className="h-full rounded-full bg-navy transition-all duration-300"
+                      className={cn(
+                        "h-full rounded-full transition-all duration-300",
+                        item.usedPercent > 0 ? "bg-pitch-strong" : "bg-transparent"
+                      )}
                     />
                   </div>
-
-                  {/* Active GW Usage Badge (Only when >= 1 manager used it this GW) */}
-                  {item.gwUsedCount > 0 ? (
-                    <span className="mt-1.5 inline-block rounded-md bg-pitch/18 px-1.5 py-0.5 text-chip-gw font-extrabold text-pitch-strong tabular-nums">
-                      {format(copy.chipsActiveInGwBadge, {
-                        gw: stats.gameweekId,
-                        percent: item.gwUsedPercent,
-                      })}
-                    </span>
-                  ) : null}
                 </div>
               );
             })}
