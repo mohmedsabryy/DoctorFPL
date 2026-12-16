@@ -28,17 +28,23 @@ export function FixtureRow({
   status,
   locale,
   expanded,
+  homeHasDoctorNote = false,
+  awayHasDoctorNote = false,
   onToggle,
 }: {
   fixture: FixtureListItem;
   status: FixtureStatus;
   locale: Locale;
   expanded: boolean;
+  homeHasDoctorNote?: boolean;
+  awayHasDoctorNote?: boolean;
   onToggle: (fixtureId: number) => void;
 }) {
   const dictionary = getDictionary(locale);
   const copy = dictionary.fixtures;
   const hasResult = status.state === "live" || status.state === "finished";
+  const showHomeSiren = Boolean(!expanded && homeHasDoctorNote);
+  const showAwaySiren = Boolean(!expanded && awayHasDoctorNote);
 
   const homeFull = clubDisplayName(fixture.home, locale, dictionary);
   const awayFull = clubDisplayName(fixture.away, locale, dictionary);
@@ -92,6 +98,14 @@ export function FixtureRow({
         <span className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-5">
           {/* Home Club */}
           <span className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-3">
+            {showHomeSiren ? (
+              <span
+                aria-hidden="true"
+                className="lineup-siren-icon shrink-0 text-xs sm:text-sm"
+              >
+                🚨
+              </span>
+            ) : null}
             <span
               className={cn(
                 "line-clamp-2 text-end font-sans text-xs leading-tight text-navy sm:hidden",
@@ -209,6 +223,14 @@ export function FixtureRow({
             >
               {awayFull}
             </span>
+            {showAwaySiren ? (
+              <span
+                aria-hidden="true"
+                className="lineup-siren-icon shrink-0 text-xs sm:text-sm"
+              >
+                🚨
+              </span>
+            ) : null}
           </span>
         </span>
       </span>

@@ -354,6 +354,25 @@ export function FixturesBoard({
                 homeScore: null,
                 awayScore: null,
               };
+              const homePredicted =
+                predictedLineupsByTeam[fixture.home.id] ?? null;
+              const awayPredicted =
+                predictedLineupsByTeam[fixture.away.id] ?? null;
+              const isScheduledMatch = rowStatus.state === "scheduled";
+              const homeHasDoctorNote = Boolean(
+                isScheduledMatch &&
+                  (locale === "ar"
+                    ? homePredicted?.notesAr
+                    : homePredicted?.notesEn
+                  )?.trim()
+              );
+              const awayHasDoctorNote = Boolean(
+                isScheduledMatch &&
+                  (locale === "ar"
+                    ? awayPredicted?.notesAr
+                    : awayPredicted?.notesEn
+                  )?.trim()
+              );
 
               return (
                 <li
@@ -366,6 +385,8 @@ export function FixturesBoard({
                     status={rowStatus}
                     locale={locale}
                     expanded={isOpen}
+                    homeHasDoctorNote={homeHasDoctorNote}
+                    awayHasDoctorNote={awayHasDoctorNote}
                     onToggle={toggleFixture}
                   />
                   <div
@@ -382,12 +403,8 @@ export function FixturesBoard({
                           live={live}
                           state={liveState}
                           onRequest={loadFull}
-                          homePredictedLineup={
-                            predictedLineupsByTeam[fixture.home.id] ?? null
-                          }
-                          awayPredictedLineup={
-                            predictedLineupsByTeam[fixture.away.id] ?? null
-                          }
+                          homePredictedLineup={homePredicted}
+                          awayPredictedLineup={awayPredicted}
                           locale={locale}
                         />
                       ) : null}

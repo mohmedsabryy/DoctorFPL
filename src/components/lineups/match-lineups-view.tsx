@@ -11,7 +11,7 @@ import { LocalTime } from "@/components/local-time";
 import { TeamBadge } from "@/components/team-badge";
 import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
-import { clubDisplayName } from "@/lib/club-name";
+import { clubCompactName, clubDisplayName } from "@/lib/club-name";
 import type { EditorialClubBadge } from "@/lib/content-types";
 import { getRealFormationSpec } from "@/lib/lineups-formations";
 import type {
@@ -700,6 +700,24 @@ export function MatchLineupsView({
     locale,
     dict
   );
+  const homeCompactLabel = clubCompactName(
+    {
+      name: homeTeam.nameEn,
+      shortName: homeTeam.shortName,
+      nameAr: homeTeam.nameAr,
+    },
+    locale,
+    dict
+  );
+  const awayCompactLabel = clubCompactName(
+    {
+      name: awayTeam.nameEn,
+      shortName: awayTeam.shortName,
+      nameAr: awayTeam.nameAr,
+    },
+    locale,
+    dict
+  );
 
   return (
     <article
@@ -757,7 +775,7 @@ export function MatchLineupsView({
             type="button"
             onClick={() => setManualSide("home")}
             className={cn(
-              "flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-extrabold transition-all",
+              "flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-xs font-extrabold transition-all sm:gap-1.5 sm:px-2",
               activeMobileSide === "home"
                 ? "bg-navy text-white shadow-xs"
                 : "text-slate-600 hover:text-navy"
@@ -768,8 +786,9 @@ export function MatchLineupsView({
               shortName={homeTeam.shortName}
               className="size-4.5 shrink-0 object-contain"
             />
-            <span className="truncate">{homeLabel}</span>
-            {homeDoctorNote ? (
+            <span className="truncate sm:hidden">{homeCompactLabel}</span>
+            <span className="hidden truncate sm:inline">{homeLabel}</span>
+            {homeDoctorNote && activeMobileSide !== "home" ? (
               <span
                 aria-hidden="true"
                 className="lineup-siren-icon shrink-0 text-micro"
@@ -796,7 +815,7 @@ export function MatchLineupsView({
             type="button"
             onClick={() => setManualSide("away")}
             className={cn(
-              "flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-extrabold transition-all",
+              "flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-xs font-extrabold transition-all sm:gap-1.5 sm:px-2",
               activeMobileSide === "away"
                 ? "bg-navy text-white shadow-xs"
                 : "text-slate-600 hover:text-navy"
@@ -807,8 +826,9 @@ export function MatchLineupsView({
               shortName={awayTeam.shortName}
               className="size-4.5 shrink-0 object-contain"
             />
-            <span className="truncate">{awayLabel}</span>
-            {awayDoctorNote ? (
+            <span className="truncate sm:hidden">{awayCompactLabel}</span>
+            <span className="hidden truncate sm:inline">{awayLabel}</span>
+            {awayDoctorNote && activeMobileSide !== "away" ? (
               <span
                 aria-hidden="true"
                 className="lineup-siren-icon shrink-0 text-micro"
