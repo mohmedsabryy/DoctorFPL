@@ -242,7 +242,7 @@ export function AllTimeStatsPanel({
                 sideOffset={8}
                 collisionPadding={16}
                 dir={dirFor(locale)}
-                className="z-50 max-h-72 w-60 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl focus:outline-none"
+                className="z-50 max-h-72 w-68 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl focus:outline-none"
               >
                 <div className="grid grid-cols-2 gap-1.5">
                   {[...stats.availableGameweeks].reverse().map((gwId) => {
@@ -256,7 +256,7 @@ export function AllTimeStatsPanel({
                           void loadGwStats(gwId);
                         }}
                         className={cn(
-                          "cursor-pointer rounded-xl px-2.5 py-2 text-center text-xs font-extrabold transition-colors",
+                          "cursor-pointer whitespace-nowrap rounded-xl px-2 py-2 text-center text-xs font-extrabold tabular-nums transition-colors",
                           selected
                             ? "bg-pitch text-navy-deep shadow-xs"
                             : "bg-slate-50 text-navy-deep hover:bg-slate-100"

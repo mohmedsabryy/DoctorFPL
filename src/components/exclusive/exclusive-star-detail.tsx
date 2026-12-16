@@ -690,7 +690,7 @@ export function ExclusiveStarDetail({
                                   : "bg-slate-50 text-navy-deep hover:bg-slate-100"
                               )}
                             >
-                              <span className="truncate">
+                              <span className="truncate whitespace-nowrap">
                                 {format(copy.gameweekLabel, {
                                   gw: item.gameweekId,
                                 })}
