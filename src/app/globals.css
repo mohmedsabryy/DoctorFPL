@@ -4673,12 +4673,12 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 @keyframes lineup-siren-glow {
   0%,
   100% {
-    opacity: 0.42;
-    transform: scale(0.84);
+    opacity: 0.24;
+    transform: scale(0.86);
   }
   50% {
-    opacity: 1;
-    transform: scale(1.42);
+    opacity: 0.72;
+    transform: scale(1.14);
   }
 }
 
@@ -4690,7 +4690,7 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   justify-content: center;
   line-height: 1;
   transform-origin: center 78%;
-  filter: saturate(1.24) brightness(1.08);
+  filter: saturate(1.1) brightness(1.03);
   animation: lineup-siren-sway 1.6s ease-in-out infinite;
   will-change: transform;
 }
@@ -4698,15 +4698,15 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .lineup-siren-icon::before {
   content: "";
   position: absolute;
-  inset: -0.22rem;
+  inset: -0.14rem;
   z-index: -1;
   border-radius: 9999px;
   pointer-events: none;
   background: radial-gradient(
     circle,
-    rgba(255, 56, 92, 0.78) 0%,
-    rgba(239, 68, 68, 0.36) 46%,
-    rgba(239, 68, 68, 0) 74%
+    rgba(239, 68, 68, 0.34) 0%,
+    rgba(239, 68, 68, 0.12) 48%,
+    rgba(239, 68, 68, 0) 72%
   );
   animation: lineup-siren-glow 1.6s ease-in-out infinite;
   will-change: transform, opacity;
