@@ -40,6 +40,7 @@
     "lineups:check": "tsx scripts/lineups-check.ts",
     "studio:check": "tsx scripts/studio-check.ts",
     "dream-team:check": "tsx scripts/dream-team-check.ts",
+    "exclusive-teams:check": "tsx scripts/exclusive-teams-check.ts",
     "admin:grant": "tsx scripts/admin-role.ts",
     "qstash:setup": "tsx scripts/setup-qstash.ts",
     "postinstall": "prisma generate"

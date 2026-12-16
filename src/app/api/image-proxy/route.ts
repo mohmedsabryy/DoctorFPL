@@ -10,6 +10,7 @@ export const runtime = "nodejs";
 const ALLOWED_PATTERNS: readonly RegExp[] = [
   /^https:\/\/resources\.premierleague\.com\/premierleague\d*\/(?:photos\/players|badges|shirts)\/[a-zA-Z0-9/_.-]+\.(?:png|webp|svg)$/i,
   /^https:\/\/flagcdn\.com\/w(?:40|80)\/[a-z]{2}(?:-[a-z]{2,3})?\.png$/i,
+  /^https:\/\/[a-z0-9.-]+\.r2\.dev\/media\/avatars\/[a-zA-Z0-9/_.-]+\.(?:png|webp|jpe?g|avif)$/i,
 ];
 
 type CacheEntry = {

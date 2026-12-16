@@ -28,6 +28,8 @@ export const TAGS = {
   content: "content",
   /** Written by admin social/Telegram settings mutations. */
   social: "social",
+  /** Written by exclusive teams admin mutations & post-deadline syncs. */
+  exclusiveTeams: "exclusive-teams",
 } as const;
 
 export function cachedRead<TArgs extends unknown[], TResult>(

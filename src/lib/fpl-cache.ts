@@ -83,6 +83,9 @@ export const CACHE_KEYS = {
   doctorNotesRunLock: (phase: string) => `lock:doctor-notes:${phase}`,
   dreamTeamGw: (gameweekId: number) => `dream-team:v1:gw:${gameweekId}`,
   dreamTeamOverall: () => "dream-team:v1:overall",
+  exclusiveSyncLock: () => "lock:exclusive-teams:sync:v1",
+  exclusiveAutoSyncGw: (gameweekId: number, phase: string) =>
+    `exclusive-teams:auto-sync:v1:gw:${gameweekId}:${phase}`,
 } as const;
 
 export const CACHE_TTL_SECONDS = {

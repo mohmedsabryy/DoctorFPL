@@ -698,26 +698,29 @@ export function drawDoctorStadiumPitch(params: {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Embedded Dugout "BENCH" / "الدكة" pill on top edge
-    const pillH = 26;
-    ctx.font = fontSpec(800, 14, bodyFont);
-    ctx.direction = isAr ? "rtl" : "ltr";
-    const textW = ctx.measureText(benchLabel).width;
-    const pillW = Math.round(textW + 26);
-    const pillX = isAr ? bt.x + bt.width - pillW - 18 : bt.x + 18;
-    const pillY = bt.y - Math.round(pillH * 0.5);
+    // Embedded Dugout "BENCH" / "الدكة" pill on top edge (omitted when benchLabel is empty)
+    const trimmedBench = benchLabel.trim();
+    if (trimmedBench.length > 0) {
+      const pillH = 26;
+      ctx.font = fontSpec(800, 14, bodyFont);
+      ctx.direction = isAr ? "rtl" : "ltr";
+      const textW = ctx.measureText(trimmedBench).width;
+      const pillW = Math.round(textW + 26);
+      const pillX = isAr ? bt.x + bt.width - pillW - 18 : bt.x + 18;
+      const pillY = bt.y - Math.round(pillH * 0.5);
 
-    drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 13);
-    ctx.fillStyle = tokens.pitch;
-    ctx.fill();
-    ctx.strokeStyle = tokenWithAlpha(tokens.navyDeep, 0.28);
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+      drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 13);
+      ctx.fillStyle = tokens.pitch;
+      ctx.fill();
+      ctx.strokeStyle = tokenWithAlpha(tokens.navyDeep, 0.28);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
 
-    ctx.fillStyle = tokens.navyDeep;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(benchLabel, pillX + pillW / 2, pillY + pillH / 2 + 1);
+      ctx.fillStyle = tokens.navyDeep;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(trimmedBench, pillX + pillW / 2, pillY + pillH / 2 + 1);
+    }
     ctx.restore();
   }
 }

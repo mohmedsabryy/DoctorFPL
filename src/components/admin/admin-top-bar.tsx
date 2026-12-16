@@ -55,6 +55,7 @@ export function AdminTopBar({
   const newPostHref = localePath("ar", "/admin/posts/new");
   const pressHref = localePath("ar", "/admin/press-conferences");
   const lineupsHref = localePath("ar", "/admin/lineups");
+  const exclusiveHref = localePath("ar", "/admin/exclusive-teams");
   const socialHref = localePath("ar", "/admin/social");
   const staffHref = localePath("ar", "/admin/staff");
   const liveSiteHref = localePath("ar", "/news");
@@ -67,6 +68,8 @@ export function AdminTopBar({
     pathname === pressHref || pathname.startsWith(`${pressHref}/`);
   const isLineupsActive =
     pathname === lineupsHref || pathname.startsWith(`${lineupsHref}/`);
+  const isExclusiveActive =
+    pathname === exclusiveHref || pathname.startsWith(`${exclusiveHref}/`);
   const isSocialActive = pathname === socialHref;
   const isStaffActive = pathname === staffHref;
   const isAdminRole = actor.role === "ADMIN";
@@ -74,7 +77,6 @@ export function AdminTopBar({
 
   const upcomingSections = [
     { label: copy.navExpertsSoon, icon: Trophy },
-    { label: copy.navCelebsSoon, icon: Sparkles },
   ];
 
   const renderSidebarBody = (onNavigate?: () => void) => {
@@ -169,6 +171,23 @@ export function AdminTopBar({
               <Users aria-hidden="true" className="size-4 shrink-0" />
               <span>{copy.navLineupsSoon}</span>
             </Link>
+
+            {isAdminRole ? (
+              <Link
+                href={exclusiveHref}
+                onClick={onNavigate}
+                aria-current={isExclusiveActive ? "page" : undefined}
+                className={cn(
+                  "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
+                  isExclusiveActive
+                    ? "bg-white/14 text-pitch"
+                    : "text-white/80 hover:bg-white/8 hover:text-white"
+                )}
+              >
+                <Sparkles aria-hidden="true" className="size-4 shrink-0" />
+                <span>{copy.navExclusiveTeams}</span>
+              </Link>
+            ) : null}
 
             {upcomingSections.map((sec) => {
               const Icon = sec.icon;

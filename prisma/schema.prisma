@@ -84,6 +84,13 @@ enum InfluencerStatus {
   INACTIVE
 }
 
+enum ExclusiveCategory {
+  FOOTBALLERS
+  ALL_TIME
+  ARAB_CREATORS
+  FPL_CREATORS
+}
+
 enum DeadlineTier {
   T24H
   T6H
@@ -362,6 +369,7 @@ model Gameweek {
   popularTransfers  PopularTransfer[]
   expertEntries     ExpertEntry[]
   influencerEntries InfluencerEntry[]
+  exclusiveStarGws  ExclusiveStarGw[]
   candidates        CaptaincyCandidate[]
   votes             CaptaincyVote[]
   priceChanges      PriceChangeEvent[]
@@ -880,6 +888,77 @@ model InfluencerEntryPlayer {
 
   @@unique([entryId, playerId])
   @@map("influencer_entry_players")
+}
+
+// ---------------------------------------------------------------- exclusive teams
+
+/// Exclusive Star profile (Footballers, Top of All Time, Arab Creators, FPL Creators).
+/// SECURITY INVARIANT: `fplManagerId` MUST NEVER be selected or serialized in any
+/// public query, API route, RSC payload, URL, error message, or log line.
+model ExclusiveStar {
+  id            String            @id @default(cuid())
+  slug          String            @unique
+  category      ExclusiveCategory
+  nameAr        String
+  nameEn        String
+  bioAr         String?
+  bioEn         String?
+  photoUrl      String?
+  avatarKey     String?
+  clubCode      Int?
+  clubLabelAr   String?
+  clubLabelEn   String?
+  allTimeRank   Int?
+  sortOrder     Int               @default(0)
+  privacyShield Boolean           @default(false)
+  active        Boolean           @default(true)
+  fplManagerId  Int               @unique
+  countryIso    String?
+  chipsHistory  Json?
+  careerSeasons Json?
+  lastSyncedGw  Int?
+  lastSyncedAt  DateTime?
+  syncError     String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  gws ExclusiveStarGw[]
+
+  @@index([category, active, sortOrder])
+  @@index([category, allTimeRank])
+  @@map("exclusive_stars")
+}
+
+/// Compact per-GW locked squad snapshot for an Exclusive Star (1 row per star/GW).
+model ExclusiveStarGw {
+  id              String   @id @default(cuid())
+  starId          String
+  gameweekId      Int
+  formation       String
+  activeChip      Chip?
+  gwPoints        Int      @default(0)
+  transferCost    Int      @default(0)
+  transfersCount  Int      @default(0)
+  pointsOnBench   Int      @default(0)
+  totalPoints     Int      @default(0)
+  teamValue       Int?
+  bank            Int?
+  overallRank     Int?
+  gwRank          Int?
+  captainPlayerId Int?
+  vicePlayerId    Int?
+  picks           Json
+  transfers       Json
+  autoSubs        Json
+  isFinalized     Boolean  @default(false)
+  syncedAt        DateTime @default(now())
+
+  star     ExclusiveStar @relation(fields: [starId], references: [id], onDelete: Cascade)
+  gameweek Gameweek      @relation(fields: [gameweekId], references: [id])
+
+  @@unique([starId, gameweekId])
+  @@index([gameweekId])
+  @@map("exclusive_star_gws")
 }
 
 // ---------------------------------------------------------------- captaincy

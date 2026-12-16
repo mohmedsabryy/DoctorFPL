@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  ArrowLeft,
   ChevronRight,
   ClipboardList,
   Home,
@@ -14,6 +15,10 @@ import {
   X,
 } from "lucide-react";
 import { DreamTeamStarBadge } from "@/components/dream-team/dream-team-badge";
+import {
+  ExclusiveCategoryTiles,
+  ExclusiveTeamsArtwork,
+} from "@/components/exclusive/exclusive-nav-cards";
 import { useActiveLocale } from "@/components/locale-provider";
 import {
   FALLBACK_MARQUEE,
@@ -65,6 +70,7 @@ export function MobileBottomNav({
 }) {
   const pathname = usePathname();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetView, setSheetView] = useState<"main" | "exclusive">("main");
   const [managerIndex, setManagerIndex] = useState(0);
   const [playerTrio, setPlayerTrio] = useState<[number, number, number]>([
     0, 1, 2,
@@ -86,6 +92,7 @@ export function MobileBottomNav({
 
   useEffect(() => {
     setSheetOpen(false);
+    setSheetView("main");
   }, [pathname]);
 
   useEffect(() => {
@@ -120,7 +127,10 @@ export function MobileBottomNav({
   }, [sheetOpen, starPool.length]);
 
   const handleToggleSheet = () => {
-    setSheetOpen((prev) => !prev);
+    setSheetOpen((prev) => {
+      if (prev) setSheetView("main");
+      return !prev;
+    });
   };
 
   const homeHref = localePath(locale, "/");
@@ -149,6 +159,7 @@ export function MobileBottomNav({
   const injuriesActive = matchesRoute("/injuries");
   const studioActive = matchesRoute("/studio");
   const dreamTeamActive = matchesRoute("/dream-team");
+  const exclusiveActive = matchesRoute("/exclusive-teams");
 
   const isSheetRouteActive =
     fixturesActive ||
@@ -159,7 +170,8 @@ export function MobileBottomNav({
     pricesActive ||
     injuriesActive ||
     studioActive ||
-    dreamTeamActive;
+    dreamTeamActive ||
+    exclusiveActive;
 
   const primaryTabs = [
     {
@@ -201,7 +213,6 @@ export function MobileBottomNav({
 
   const upcomingItems = [
     copy.expertsFull,
-    copy.celebrities,
   ];
 
   return (
@@ -233,18 +244,39 @@ export function MobileBottomNav({
 
         {/* Sheet Header */}
         <div className="mb-3 flex items-center justify-between px-0.5">
-          <div className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="h-4 w-1 rounded-full bg-pitch-strong"
-            />
-            <span className="text-sm font-bold text-navy">
-              {copy.moreMenuTitle}
+          {sheetView === "exclusive" ? (
+            <button
+              type="button"
+              onClick={() => setSheetView("main")}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-100 px-2.5 py-1.5 text-xs font-extrabold text-navy transition-colors hover:bg-slate-200 active:scale-95"
+            >
+              <ArrowLeft aria-hidden="true" className="size-3.5 rtl:rotate-180" />
+              <span>{copy.moreMenuTitle}</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-4 w-1 rounded-full bg-pitch-strong"
+              />
+              <span className="text-sm font-bold text-navy">
+                {copy.moreMenuTitle}
+              </span>
+            </div>
+          )}
+
+          {sheetView === "exclusive" ? (
+            <span className="text-sm font-extrabold text-navy-deep">
+              {copy.exclusiveTeams}
             </span>
-          </div>
+          ) : null}
+
           <button
             type="button"
-            onClick={() => setSheetOpen(false)}
+            onClick={() => {
+              setSheetOpen(false);
+              setSheetView("main");
+            }}
             aria-label={copy.closeDrawerAria}
             className="inline-flex size-7.5 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-navy active:scale-95"
           >
@@ -252,8 +284,42 @@ export function MobileBottomNav({
           </button>
         </div>
 
-        {/* Compact 3-Column Broadcast Poster Card Grid */}
-        <div className="grid grid-cols-3 gap-2">
+        {sheetView === "exclusive" ? (
+          <div className="space-y-3">
+            {/* 2x2 Broadcast Grid for the 4 Exclusive Categories */}
+            <ExclusiveCategoryTiles
+              locale={locale}
+              routePath={routePath}
+              layout="grid2x2"
+              onNavigate={() => {
+                setSheetOpen(false);
+                setSheetView("main");
+              }}
+            />
+          </div>
+        ) : (
+          <>
+            {/* Signature Exclusive Teams Tab -> Opens 2x2 Category Grid */}
+            <button
+              type="button"
+              data-active={exclusiveActive ? "true" : "false"}
+              onClick={() => setSheetView("exclusive")}
+              className="sections-card-exclusive mb-2.5 flex min-h-13 w-full cursor-pointer items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2 text-white shadow-sm transition-transform active:scale-[0.985]"
+            >
+              <div className="flex items-center gap-2.5">
+                <ExclusiveTeamsArtwork className="h-10 w-14.5 shrink-0" />
+                <span className="text-sm font-extrabold text-white">
+                  {copy.exclusiveTeams}
+                </span>
+              </div>
+              <ChevronRight
+                aria-hidden="true"
+                className="size-4.5 shrink-0 text-gold rtl:rotate-180"
+              />
+            </button>
+
+            {/* Compact 3-Column Broadcast Poster Card Grid */}
+            <div className="grid grid-cols-3 gap-2">
           {/* 1. Fixtures — Centered Marquee Clash Twin Tilted Crests + VS */}
           <Link
             href={fixturesHref}
@@ -640,6 +706,8 @@ export function MobileBottomNav({
             </span>
           ))}
         </div>
+          </>
+        )}
       </div>
 
       {/* Fixed 5-Tab Mobile Bottom Dock */}

@@ -296,6 +296,14 @@ export function SiteFooterView({
                   {nav.dreamTeam}
                 </Link>
               </li>
+              <li>
+                <Link
+                  href={localePath(locale, "/exclusive-teams")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {nav.exclusiveTeams}
+                </Link>
+              </li>
             </ul>
           </div>
 

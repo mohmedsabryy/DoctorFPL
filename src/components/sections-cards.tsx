@@ -2,9 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { X } from "lucide-react";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import { DreamTeamStarBadge } from "@/components/dream-team/dream-team-badge";
+import {
+  ExclusiveCategoryTiles,
+  ExclusiveTeamsArtwork,
+} from "@/components/exclusive/exclusive-nav-cards";
 import { TeamBadge } from "@/components/team-badge";
-import { localePath, type Locale } from "@/i18n/config";
+import { dirFor, localePath, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getPlayerImage, playerImageChain } from "@/lib/player-image";
 import { type SectionManagerEntry } from "@/lib/sections-managers";
@@ -40,6 +46,7 @@ export const SECONDARY_SECTION_PATHS = [
   "/injuries",
   "/studio",
   "/dream-team",
+  "/exclusive-teams",
 ] as const;
 
 export function matchesSectionRoute(routePath: string, basePath: string): boolean {
@@ -400,6 +407,8 @@ export function HorizontalSectionsCards({
   onNavigate?: () => void;
 }) {
   const copy = getDictionary(locale).nav;
+  const exCopy = getDictionary(locale).exclusiveTeams;
+  const [exclusiveOpen, setExclusiveOpen] = useState(false);
   const marquee = sectionsPreview?.marqueeFixture ?? FALLBACK_MARQUEE;
   const [centerStarCode, leftFlankCode, rightFlankCode] = playerCodes;
 
@@ -413,12 +422,13 @@ export function HorizontalSectionsCards({
   const injuriesActive = matchesSectionRoute(routePath, "/injuries");
   const studioActive = matchesSectionRoute(routePath, "/studio");
   const dreamTeamActive = matchesSectionRoute(routePath, "/dream-team");
+  const exclusiveActive = matchesSectionRoute(routePath, "/exclusive-teams");
 
   const titleClass = cn(
     "sections-tile-title relative z-20 block text-start font-bold leading-tight text-white",
     isPopover
-      ? "max-w-[58%] ps-3.5 text-xs"
-      : "max-w-[58%] ps-2 text-micro xl:max-w-[58%] xl:ps-2.5 xl:text-micro"
+      ? "max-w-[60%] ps-3.5 text-xs"
+      : "max-w-[66%] ps-2 text-micro xl:max-w-[66%] xl:ps-2 xl:text-chip-gw"
   );
 
   return (
@@ -427,7 +437,7 @@ export function HorizontalSectionsCards({
         "grid",
         isPopover
           ? "grid-cols-3 gap-2.5"
-          : "grid-cols-3 gap-1.5 xl:grid-cols-9 xl:gap-1.5"
+          : "grid-cols-5 gap-1.5 xl:grid-cols-10 xl:gap-1.5"
       )}
     >
       {/* 1. Fixtures — Split Marquee Clash Crests + VS */}
@@ -828,6 +838,76 @@ export function HorizontalSectionsCards({
         <div aria-hidden="true" className="sections-hcard-scrim" />
         <span className={titleClass}>{copy.dreamTeam}</span>
       </Link>
+
+      {/* 10. Exclusive Teams — Desktop Strip Popover Opening a 1x4 Horizontal Row */}
+      {!isPopover ? (
+        <PopoverPrimitive.Root
+          open={exclusiveOpen}
+          onOpenChange={setExclusiveOpen}
+        >
+          <PopoverPrimitive.Trigger asChild>
+            <button
+              type="button"
+              data-active={exclusiveActive || exclusiveOpen ? "true" : "false"}
+              data-layout={layout}
+              aria-expanded={exclusiveOpen}
+              className="sections-hcard sections-card-exclusive group cursor-pointer focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 end-0.5 z-10 flex items-center"
+              >
+                <ExclusiveTeamsArtwork className="h-8.5 w-11 transition-transform duration-200 group-hover:scale-105 xl:h-9 xl:w-11.5" />
+              </div>
+
+              <div aria-hidden="true" className="sections-hcard-scrim" />
+              <span className={titleClass}>{copy.exclusiveTeams}</span>
+            </button>
+          </PopoverPrimitive.Trigger>
+
+          <PopoverPrimitive.Portal>
+            <PopoverPrimitive.Content
+              align="end"
+              side="bottom"
+              sideOffset={10}
+              collisionPadding={16}
+              dir={dirFor(locale)}
+              className="desktop-sections-popover exclusive-row-popover z-50 rounded-2xl p-3.5 focus:outline-none"
+            >
+              <div className="mb-2.5 flex items-center justify-between px-0.5">
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-1 rounded-full bg-gold"
+                  />
+                  <span className="text-sm font-extrabold text-navy-deep">
+                    {exCopy.title}
+                  </span>
+                </div>
+                <PopoverPrimitive.Close asChild>
+                  <button
+                    type="button"
+                    aria-label={copy.closeDrawerAria}
+                    className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-navy"
+                  >
+                    <X aria-hidden="true" className="size-3.5" />
+                  </button>
+                </PopoverPrimitive.Close>
+              </div>
+
+              <ExclusiveCategoryTiles
+                locale={locale}
+                routePath={routePath}
+                layout="row4"
+                onNavigate={() => {
+                  setExclusiveOpen(false);
+                  onNavigate?.();
+                }}
+              />
+            </PopoverPrimitive.Content>
+          </PopoverPrimitive.Portal>
+        </PopoverPrimitive.Root>
+      ) : null}
     </div>
   );
 }

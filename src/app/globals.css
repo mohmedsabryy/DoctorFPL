@@ -158,6 +158,32 @@
   --color-pc-rise-ink: #047857;
   --color-pc-fall-bg: #FEF1F4;
   --color-pc-fall-border: #FECDD3;
+
+  /* Bespoke Exclusive Star Football Avatar Palette Tokens */
+  --color-avatar-skin-1: #F3CBB0;
+  --color-avatar-skin-1-shade: #DDA989;
+  --color-avatar-skin-2: #E4B28E;
+  --color-avatar-skin-2-shade: #C9916B;
+  --color-avatar-skin-3: #C98E66;
+  --color-avatar-skin-3-shade: #AA6E48;
+  --color-avatar-skin-4: #9E6844;
+  --color-avatar-skin-4-shade: #7E4E2E;
+  --color-avatar-skin-5: #72472D;
+  --color-avatar-skin-5-shade: #56331F;
+  --color-avatar-hair-dark: #151C2C;
+  --color-avatar-hair-brown: #4E3422;
+  --color-avatar-hair-blonde: #C6994A;
+  --color-avatar-bg-teal: #0B5563;
+  --color-avatar-bg-crimson: #6E1423;
+  --color-avatar-bg-violet: #3B2878;
+  --color-avatar-bg-gold: #6A4B0E;
+  --color-avatar-bg-emerald: #0B5A42;
+  --color-avatar-bg-cobalt: #123D7A;
+  --color-avatar-bg-amber: #7B4A12;
+  --color-avatar-bg-indigo: #1E336E;
+  --color-avatar-bg-slate: #293649;
+  --color-avatar-bg-claret: #5D1935;
+  --color-avatar-bg-cyan: #0B5170;
   --color-pc-fall-ink: #BE123C;
   --color-pc-lock-bg: #EFF6FF;
   --color-pc-lock-border: #BFDBFE;
@@ -5015,3 +5041,163 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
     transition: none !important;
   }
 }
+
+/* =========================================================================
+ * Exclusive Teams Hub, Navigation Cards & 15-Player 3D Stadium Pitch
+ * ========================================================================= */
+.sections-card-exclusive {
+  background: linear-gradient(
+    132deg,
+    #07142e 0%,
+    #112752 54%,
+    #2b2416 100%
+  );
+  border: 1px solid rgba(251, 191, 36, 0.36);
+}
+
+.sections-card-exclusive[data-active="true"] {
+  border-color: var(--color-pitch);
+  box-shadow: 0 0 0 1px rgba(0, 230, 118, 0.4);
+}
+
+.exclusive-row-popover {
+  width: min(56rem, calc(100vw - 2rem));
+}
+
+.exclusive-nav-tile {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 6px 16px -8px rgba(8, 22, 52, 0.45);
+}
+
+.exclusive-nav-tile[data-active="true"] {
+  border-color: var(--color-pitch);
+  box-shadow:
+    0 0 0 2px rgba(0, 230, 118, 0.35),
+    0 10px 20px -10px rgba(8, 22, 52, 0.55);
+}
+
+.exclusive-nav-footballers {
+  background: linear-gradient(135deg, #071936 0%, #0d3a4b 62%, #0a6b48 100%);
+}
+
+.exclusive-nav-all-time {
+  background: linear-gradient(135deg, #09152f 0%, #1d2647 52%, #5c4110 100%);
+}
+
+.exclusive-nav-arab-creators {
+  background: linear-gradient(135deg, #081c3a 0%, #0d4558 58%, #077068 100%);
+}
+
+.exclusive-nav-fpl-creators {
+  background: linear-gradient(135deg, #09183a 0%, #242663 58%, #0c5882 100%);
+}
+
+.exclusive-accent-footballers {
+  background: linear-gradient(90deg, var(--color-pitch) 0%, var(--color-sky-bright) 100%);
+}
+
+.exclusive-accent-all-time {
+  background: linear-gradient(90deg, var(--color-gold) 0%, #fde68a 50%, var(--color-gold) 100%);
+}
+
+.exclusive-accent-arab-creators {
+  background: linear-gradient(90deg, var(--color-pitch-strong) 0%, var(--color-pitch) 100%);
+}
+
+.exclusive-accent-fpl-creators {
+  background: linear-gradient(90deg, var(--color-fpl-violet) 0%, var(--color-sky-bright) 100%);
+}
+
+.exclusive-pts-tile {
+  background: linear-gradient(135deg, var(--color-pitch) 0%, var(--color-sky-bright) 100%);
+}
+
+.exclusive-star-card {
+  border: 1px solid rgba(12, 30, 68, 0.17);
+  box-shadow: 0 6px 18px -8px rgba(8, 22, 52, 0.14);
+}
+
+.exclusive-star-card:hover {
+  border-color: rgba(12, 30, 68, 0.34);
+  box-shadow: 0 12px 26px -10px rgba(8, 22, 52, 0.22);
+}
+
+.exclusive-tactical-card {
+  border: 1px solid color-mix(in srgb, var(--color-pitch-strong) 34%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-pitch) 12%, transparent),
+    0 6px 16px -8px rgba(8, 22, 52, 0.1);
+}
+
+.exclusive-chip-available {
+  background: rgba(0, 230, 118, 0.11);
+  border-color: rgba(0, 230, 118, 0.38);
+}
+
+.exclusive-chip-used {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.44);
+}
+
+.exclusive-chip-current {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.45);
+}
+
+.exclusive-chip-used-text {
+  color: #fca5a5;
+}
+
+.exclusive-gw-bar {
+  background: linear-gradient(180deg, var(--color-navy-deep) 0%, var(--color-navy) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 22px -10px rgba(8, 22, 52, 0.42);
+}
+
+.exclusive-bench-tray {
+  background: rgba(6, 22, 46, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.exclusive-captain-pill {
+  width: clamp(1rem, 3.1cqw, 1.375rem);
+  height: clamp(1rem, 3.1cqw, 1.375rem);
+  font-size: clamp(0.5rem, 1.8cqw, 0.72rem);
+}
+
+.exclusive-autosub-pill {
+  width: clamp(0.9rem, 2.7cqw, 1.2rem);
+  height: clamp(0.9rem, 2.7cqw, 1.2rem);
+}
+
+.exclusive-pitch-corner-tag {
+  font-size: clamp(0.45rem, 1.5cqw, 0.62rem);
+  line-height: 1;
+}
+
+.dream-team-card-pts-star {
+  background: linear-gradient(90deg, var(--color-pitch) 0%, var(--color-dream-star-fill) 100%);
+}
+
+.dream-team-card-pts-navy {
+  background: linear-gradient(90deg, var(--color-navy-deep) 0%, var(--color-navy) 55%, var(--color-navy-light) 100%);
+}
+
+.dream-team-card-name-dense {
+  font-size: clamp(0.48rem, 1.75cqw, 0.74rem);
+}
+
+.dream-team-card-pts-text {
+  font-size: clamp(0.58rem, 2.25cqw, 0.9rem);
+}
+
+.dream-team-preview-well {
+  aspect-ratio: 4 / 5;
+}
+
+.dream-team-preview-img {
+  max-height: 100%;
+}
+

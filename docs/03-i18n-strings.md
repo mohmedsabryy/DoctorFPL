@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -130,6 +130,7 @@ numeral systems inside one table destroys column scanning.
 | `nav.injuriesFull` | Injuries & Cards | الإصابات والبطاقات |
 | `nav.doctorStudio` | Doctor Studio | دكتور ستوديو |
 | `nav.dreamTeam` | Dream Team | دريم تيم |
+| `nav.exclusiveTeams` | Exclusive Teams | تشكيلات حصرية |
 | `nav.admin` | Admin Studio | لوحة التحكم |
 | `nav.more` | Sections | الأقسام |
 | `nav.moreMenuTitle` | Sections | أقسام الموقع |
@@ -1972,6 +1973,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.navExpertsSoon` | Experts Lineups | تشكيلات الخبراء |
 | `admin.navCelebsSoon` | Celebrities League | دوري المشاهير |
 | `admin.navLineupsSoon` | Predicted Lineups | التشكيلات المتوقعة |
+| `admin.navExclusiveTeams` | Exclusive Teams | تشكيلات حصرية |
 | `admin.navSoonBadge` | Next | قادم |
 | `admin.navSocial` | Social & Telegram | السوشيال والتليجرام |
 | `admin.navStaff` | Staff & Permissions | المشرفون والصلاحيات |
@@ -2222,6 +2224,57 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.quickPosts.updateQuickAction` | Update Post | تحديث البوست |
 | `admin.quickPosts.recentHeading` | Published & Draft Quick Posts | البوستات السريعة المنشورة والمسودات |
 | `admin.quickPosts.emptyQuickPosts` | No quick posts published yet — create your first one above! | لم تنشر أي بوستات سريعة بعد — ابدأ بأول بوست من الأعلى! |
+
+#### admin.exclusive
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.exclusive.title` | Exclusive Teams | تشكيلات حصرية |
+| `admin.exclusive.subtitle` | Manage Footballers, Top of All Time, Arab Creators, and FPL Creators — FPL Manager IDs remain 100% isolated server-side. | إدارة تشكيلات لاعبي كرة القدم، المصنفين تاريخياً، صناع المحتوى العرب، وصناع محتوى الفانتازي — مع عزل كامل للـ ID في السيرفر بنسبة 100%. |
+| `admin.exclusive.zeroLeakBadge` | Zero-Leak ID Isolation | حماية كاملة للـ ID |
+| `admin.exclusive.totalStarsCount` | {count} tracked | {count} حساب حصري |
+| `admin.exclusive.syncAllBtn` | Sync All Now | تحديث كل التشكيلات الآن |
+| `admin.exclusive.addNewBtn` | Add Exclusive Star | إضافة مشهور جديد |
+| `admin.exclusive.filterAll` | All | الكل |
+| `admin.exclusive.searchPlaceholder` | Search by name, bio, or club... | ابحث بالاسم أو الوصف أو النادي... |
+| `admin.exclusive.emptyTitle` | No exclusive stars added yet | لم تُضف أي تشكيلات حصرية بعد |
+| `admin.exclusive.emptySubtitle` | Add your first FPL Manager ID and DoctorFPL will auto-backfill all played Gameweeks instantly. | أضف أول ID الآن وسيقوم دكتور فانتازي تلقائياً بسحب كل الجولات السابقة والحالية فوراً. |
+| `admin.exclusive.hiddenBadge` | Hidden | مخفي |
+| `admin.exclusive.syncedGwSummary` | Gameweek {gw} · {count} GWs | الجولة {gw} · {count} جولة |
+| `admin.exclusive.notSyncedYet` | Not synced yet | بانتظار المزامنة |
+| `admin.exclusive.shieldOn` | Privacy Shield ON | درع الخصوصية مفعّل |
+| `admin.exclusive.shieldOff` | Rank Visible | الترتيب ظاهر |
+| `admin.exclusive.syncNowBtn` | Sync now | مزامنة الآن |
+| `admin.exclusive.hideBtn` | Hide from site | إخفاء من الموقع |
+| `admin.exclusive.showBtn` | Show on site | إظهار في الموقع |
+| `admin.exclusive.viewPublicBtn` | Open public page | فتح الصفحة العامة |
+| `admin.exclusive.editBtn` | Edit | تعديل |
+| `admin.exclusive.deleteBtn` | Delete | حذف |
+| `admin.exclusive.adminOnlyTitle` | Admin Permission Required | صلاحية المدير العام مطلوبة |
+| `admin.exclusive.adminOnlyDesc` | Exclusive FPL Manager IDs are strictly restricted to Admins to protect data exclusivity. | إدارة الـ IDs الحصرية متاحة للمدير العام فقط لحماية سرية الحسابات ومنع أي تسريب. |
+| `admin.exclusive.createModalTitle` | Add New Exclusive Star | إضافة مشهور جديد |
+| `admin.exclusive.editModalTitle` | Edit Exclusive Star | تعديل بيانات المشهور |
+| `admin.exclusive.modalSubtitle` | Enter the FPL Manager ID once — squads, captaincy, chips, and transfers sync automatically after every deadline. | أدخل الـ ID مرة واحدة فقط — وسيتم سحب التشكيلة، التبديلات، الكابتن، والشيبس تلقائياً بعد كل ديدلاين. |
+| `admin.exclusive.autoTranslateBtn` | Auto-translate EN | ترجمة تلقائية للإنجليزية |
+| `admin.exclusive.uploadPhotoBtn` | Upload Photo | رفع صورة |
+| `admin.exclusive.removePhotoBtn` | Remove photo | حذف الصورة |
+| `admin.exclusive.toggleOn` | ON | مفعّل |
+| `admin.exclusive.toggleOff` | OFF | متوقف |
+| `admin.exclusive.saveAndAddNextBtn` | Save & Add Next | حفظ وإضافة التالي |
+| `admin.exclusive.saveAndSyncBtn` | Save & Sync GWs | حفظ ومزامنة الجولات |
+| `admin.exclusive.saveChangesBtn` | Save Changes | حفظ التعديلات |
+| `admin.exclusive.deleteConfirmTitle` | Delete Exclusive Star? | حذف الحساب الحصري؟ |
+| `admin.exclusive.deleteConfirmBody` | Remove {name} and all synced Gameweek snapshots permanently? | هل تريد حذف {name} وجميع جولاته المحفوظة نهائياً؟ |
+| `admin.exclusive.photoUploaded` | Photo uploaded successfully. | تم رفع الصورة بنجاح. |
+| `admin.exclusive.translatedOk` | English fields translated. | تمت الترجمة للإنجليزية بنجاح. |
+| `admin.exclusive.savedWithSync` | Saved & synced {count} Gameweeks! | تم الحفظ ومزامنة {count} جولة بنجاح! |
+| `admin.exclusive.savedOk` | Saved successfully! | تم الحفظ بنجاح! |
+| `admin.exclusive.shieldEnabledToast` | Privacy Shield enabled — exact rank is now hidden. | تم تفعيل درع الخصوصية — الترتيب العام مخفي الآن. |
+| `admin.exclusive.shieldDisabledToast` | Privacy Shield disabled — rank is now visible. | تم إلغاء درع الخصوصية — الترتيب العام ظاهر الآن. |
+| `admin.exclusive.syncedSingleOk` | Synced through Gameweek {gw}! | تمت المزامنة حتى الجولة {gw} بنجاح! |
+| `admin.exclusive.syncAllBusy` | A sync is already running — try again shortly. | هناك عملية تحديث قيد التشغيل حالياً — حاول بعد لحظات. |
+| `admin.exclusive.syncAllDone` | Synced {synced} of {total} active stars! | تم تحديث {synced} من أصل {total} تشكيلة! |
+| `admin.exclusive.deletedOk` | Deleted successfully. | تم الحذف بنجاح. |
 
 #### admin.press
 
@@ -4195,6 +4248,124 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `dreamTeam.chipBonusShort` | +{n}B | +{n} بونص |
 | `dreamTeam.chipMinShort` | {n}' | {n}' |
 
+### 3.26 exclusiveTeams
+
+| Key | English | العربية |
+|---|---|---|
+| `exclusiveTeams.metaTitle` | Exclusive Teams — Footballers, Top of All Time & Creators | DoctorFPL | تشكيلات حصرية — لاعبو الكرة والمصنفون تاريخياً وصناع المحتوى | دكتور فانتازي |
+| `exclusiveTeams.metaDescription` | Track exclusive post-deadline FPL squads, transfers, captaincy, and chips from real Footballers, Top of All Time managers, Arab Creators, and global FPL Creators. | تابع حصرياً تشكيلات لاعبي كرة القدم، المصنفين تاريخياً، وصناع محتوى الفانتازي بعد كل ديدلاين مع الانتقالات والكابتنة والشيبس تلقائياً. |
+| `exclusiveTeams.title` | Exclusive Teams | تشكيلات حصرية |
+| `exclusiveTeams.exclusiveBadge` | Exclusive to DoctorFPL | حصري لـ دكتور فانتازي |
+| `exclusiveTeams.fourCategoriesPill` | 4 Categories | 4 فئات حصرية |
+| `exclusiveTeams.trackedLabel` | Tracked Teams | تشكيلة حصرية |
+| `exclusiveTeams.categoriesNavAria` | Exclusive Teams categories | فئات التشكيلات الحصرية |
+| `exclusiveTeams.gameweekLabel` | Gameweek {gw} | الجولة {gw} |
+| `exclusiveTeams.pointsShort` | pts | نقطة |
+| `exclusiveTeams.consensusTitle` | Gameweek {gw} Category Pulse | نبض الفئة في الجولة {gw} |
+| `exclusiveTeams.topCaptainLabel` | Most Captained | الأكثر كابتنة |
+| `exclusiveTeams.topTransferInLabel` | Most Bought | الأكثر شراءً |
+| `exclusiveTeams.activeChipsLabel` | Active Chips: | شيبس مفعّلة: |
+| `exclusiveTeams.searchPlaceholder` | Search by name, club, or captain... | ابحث بالاسم أو النادي أو الكابتن... |
+| `exclusiveTeams.sortDefault` | Featured | الترتيب الافتراضي |
+| `exclusiveTeams.sortGwPoints` | GW Points | نقاط الجولة |
+| `exclusiveTeams.sortTotalPoints` | Total Points | الإجمالي |
+| `exclusiveTeams.noSearchResultsTitle` | No matching stars found | لا توجد نتائج مطابقة |
+| `exclusiveTeams.noSearchResultsDesc` | Try searching with a different name, club, or captain. | جرّب البحث باسم آخر أو اسم النادي أو الكابتن. |
+| `exclusiveTeams.emptyCategoryTitle` | Lineups arriving shortly | التشكيلات تُضاف قريباً |
+| `exclusiveTeams.emptyCategoryDesc` | Exclusive squads for this category are updated automatically right after every FPL deadline. | يتم تحديث تشكيلات هذه الفئة تلقائياً بعد كل ديدلاين في فانتازي البريميرليج. |
+| `exclusiveTeams.awaitingSyncLabel` | Syncing after deadline | تُحدّث بعد الديدلاين |
+| `exclusiveTeams.saveImageBtn` | Save Image | حفظ كصورة |
+| `exclusiveTeams.saveImageTitle` | Save Exclusive Team Image | حفظ صورة التشكيلة |
+| `exclusiveTeams.allTimeRankBadge` | All-Time #{rank} | المصنف #{rank} تاريخياً |
+| `exclusiveTeams.noSyncedGwsTitle` | No Gameweek lineups synced yet | لا توجد جولات متزامنة بعد |
+| `exclusiveTeams.noSyncedGwsDesc` | This squad will appear automatically right after the upcoming Gameweek deadline. | ستظهر التشكيلة تلقائياً هنا فور انتهاء ديدلاين الجولة القادمة. |
+| `exclusiveTeams.prevGwAria` | Previous Gameweek | الجولة السابقة |
+| `exclusiveTeams.nextGwAria` | Next Gameweek | الجولة التالية |
+| `exclusiveTeams.gwLoadError` | Could not load this Gameweek right now. | تعذّر تحميل بيانات هذه الجولة الآن. |
+| `exclusiveTeams.retryBtn` | Retry | إعادة المحاولة |
+| `exclusiveTeams.livePointsLabel` | Live Points | نقاط مباشرة |
+| `exclusiveTeams.gwPointsLabel` | GW Points | نقاط الجولة |
+| `exclusiveTeams.totalPointsLabel` | Total Points | إجمالي النقاط |
+| `exclusiveTeams.totalPointsShort` | Total | الإجمالي |
+| `exclusiveTeams.benchPointsLabel` | Bench | نقاط الدكة |
+| `exclusiveTeams.overallRankLabel` | Overall Rank | الترتيب العام |
+| `exclusiveTeams.overallRankShort` | Overall Rank | الترتيب العام |
+| `exclusiveTeams.squadValueLabel` | Squad Value | قيمة الفريق |
+| `exclusiveTeams.valueShort` | Value | القيمة |
+| `exclusiveTeams.bestGwLabel` | Best GW | أعلى جولة |
+| `exclusiveTeams.bestGwShort` | Best | أعلى جولة |
+| `exclusiveTeams.avgGwShort` | Avg | المتوسط |
+| `exclusiveTeams.seasonTransfersShort` | Transfers | التبديلات |
+| `exclusiveTeams.seasonMomentumLabel` | Season Points Trend | مسار نقاط الموسم |
+| `exclusiveTeams.seasonChipsTitle` | Season Chips | الشيبس هذا الموسم |
+| `exclusiveTeams.chipAvailable` | Available | متاحة |
+| `exclusiveTeams.chipGwShort` | GW {gw} | الجولة {gw} |
+| `exclusiveTeams.prevGwShort` | Previous | السابقة |
+| `exclusiveTeams.nextGwShort` | Next | التالية |
+| `exclusiveTeams.captaincySectionTitle` | Captain & Vice-Captain | الكابتن ونائب الكابتن |
+| `exclusiveTeams.captainLabel` | Captain | الكابتن |
+| `exclusiveTeams.viceCaptainLabel` | Vice-Captain | نائب الكابتن |
+| `exclusiveTeams.viceShort` | Vice | النائب |
+| `exclusiveTeams.gwTransfersTitle` | Gameweek {gw} Transfers | تبديلات الجولة {gw} |
+| `exclusiveTeams.hitShort` | Hit | سالب |
+| `exclusiveTeams.wildcardTransfersNote` | Wildcard activated for Gameweek {gw} | تم تفعيل الوايلد كارد في الجولة {gw} |
+| `exclusiveTeams.freeHitTransfersNote` | Free Hit activated for Gameweek {gw} | تم تفعيل الفري هيت في الجولة {gw} |
+| `exclusiveTeams.rolledTransferLabel` | No Transfers | بدون انتقالات |
+| `exclusiveTeams.noTransfersLabel` | No Transfers | بدون انتقالات |
+| `exclusiveTeams.transferOutLabel` | Out | خروج |
+| `exclusiveTeams.transferInLabel` | In | دخول |
+| `exclusiveTeams.careerTitle` | FPL Career History | سجل المواسم السابقة |
+| `exclusiveTeams.careerSummaryLine` | {seasons} seasons · Best finish #{best} | {seasons} مواسم · أفضل ترتيب #{best} |
+| `exclusiveTeams.careerTop10kPill` | {count}× Top 10K | {count}× توب 10K |
+| `exclusiveTeams.benchLabel` | BENCH | الدكة |
+| `exclusiveTeams.benchBoostActive` | BENCH BOOST ACTIVE | بينش بوست مفعّل |
+| `exclusiveTeams.seasonStripTitle` | Season Gameweek History | سجل الجولات هذا الموسم |
+| `exclusiveTeams.seasonStripCount` | {count} Gameweeks | {count} جولة |
+| `exclusiveTeams.roleCaptain` | Captain (2×) | الكابتن (×2) |
+| `exclusiveTeams.roleTripleCaptain` | Triple Captain (3×) | تريبل كابتن (×3) |
+| `exclusiveTeams.roleVice` | Vice-Captain | نائب الكابتن |
+| `exclusiveTeams.roleStarter` | Starting XI | أساسي |
+| `exclusiveTeams.roleBench` | Bench | على الدكة |
+| `exclusiveTeams.playerRawPoints` | Raw Points | نقاط اللاعب |
+| `exclusiveTeams.playerCountedPoints` | Squad Points | المحتسبة بالتشكيلة |
+| `exclusiveTeams.openPlayerProfileBtn` | Open Full Player Profile | عرض الملف الكامل للاعب |
+
+#### exclusiveTeams.categories
+
+| Key | English | العربية |
+|---|---|---|
+| `exclusiveTeams.categories.footballers` | Footballers | لاعبو كرة القدم |
+| `exclusiveTeams.categories.allTime` | Top of All Time | المصنفون تاريخياً |
+| `exclusiveTeams.categories.arabCreators` | Arab Creators | صناع المحتوى العرب |
+| `exclusiveTeams.categories.fplCreators` | FPL Creators | صناع محتوى الفانتازي |
+
+#### exclusiveTeams.categoryShortDesc
+
+| Key | English | العربية |
+|---|---|---|
+| `exclusiveTeams.categoryShortDesc.footballers` | Pro PL & Arab stars | نجوم البريميرليج والعرب |
+| `exclusiveTeams.categoryShortDesc.allTime` | All-time Top 25 | أفضل 25 في التاريخ |
+| `exclusiveTeams.categoryShortDesc.arabCreators` | Arab FPL voices | نجوم الفانتازي العرب |
+| `exclusiveTeams.categoryShortDesc.fplCreators` | Global FPL creators | صناع المحتوى العالميين |
+
+#### exclusiveTeams.categorySubtitles
+
+| Key | English | العربية |
+|---|---|---|
+| `exclusiveTeams.categorySubtitles.footballers` | Follow Fantasy Premier League squads from Premier League & Arab football stars every Gameweek. | تابع تشكيلات لاعبي كرة القدم في أندية البريميرليج والأندية العربية في كل جولة. |
+| `exclusiveTeams.categorySubtitles.allTime` | Follow the Top 25 all-time greatest Fantasy Premier League managers every Gameweek. | تابع تشكيلات أفضل 25 مصنفاً تاريخياً في فانتزي البريميرليج في كل جولة. |
+| `exclusiveTeams.categorySubtitles.arabCreators` | Follow Fantasy Premier League squads from leading Arab FPL content creators every Gameweek. | تابع تشكيلات أبرز صناع محتوى الفانتازي العرب في كل جولة. |
+| `exclusiveTeams.categorySubtitles.fplCreators` | Follow Fantasy Premier League squads from international FPL content creators every Gameweek. | تابع تشكيلات أشهر صناع محتوى الفانتازي حول العالم في كل جولة. |
+
+#### exclusiveTeams.chips
+
+| Key | English | العربية |
+|---|---|---|
+| `exclusiveTeams.chips.wc` | Wildcard | وايلد كارد |
+| `exclusiveTeams.chips.fh` | Free Hit | فري هيت |
+| `exclusiveTeams.chips.bb` | Bench Boost | بينش بوست |
+| `exclusiveTeams.chips.tc` | Triple Captain | تريبل كابتن |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -4231,4 +4402,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_4009 keys, generated from `src/i18n/dictionaries/en.ts`._
+_4193 keys, generated from `src/i18n/dictionaries/en.ts`._

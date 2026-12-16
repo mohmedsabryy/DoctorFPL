@@ -144,6 +144,19 @@ function resolveDocumentTitle(destination: string, locale: Locale): string | nul
   if (route === "/lineups") return dictionary.lineups.metaTitle;
   if (route === "/studio") return dictionary.studio.metaTitle;
   if (route === "/dream-team") return dictionary.dreamTeam.metaTitle;
+  if (route === "/exclusive-teams") return dictionary.exclusiveTeams.metaTitle;
+  if (route === "/exclusive-teams/footballers") {
+    return `${dictionary.exclusiveTeams.categories.footballers} — ${dictionary.exclusiveTeams.title} | ${dictionary.common.siteName}`;
+  }
+  if (route === "/exclusive-teams/all-time") {
+    return `${dictionary.exclusiveTeams.categories.allTime} — ${dictionary.exclusiveTeams.title} | ${dictionary.common.siteName}`;
+  }
+  if (route === "/exclusive-teams/arab-creators") {
+    return `${dictionary.exclusiveTeams.categories.arabCreators} — ${dictionary.exclusiveTeams.title} | ${dictionary.common.siteName}`;
+  }
+  if (route === "/exclusive-teams/fpl-creators") {
+    return `${dictionary.exclusiveTeams.categories.fplCreators} — ${dictionary.exclusiveTeams.title} | ${dictionary.common.siteName}`;
+  }
   if (route === "/profile") return dictionary.metadata.titles.profile;
   if (route === "/signin") return dictionary.metadata.titles.signIn;
   if (route === "/signup") return dictionary.metadata.titles.signUp;

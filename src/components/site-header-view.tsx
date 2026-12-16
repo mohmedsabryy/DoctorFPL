@@ -11,6 +11,10 @@ import {
   DoctorFplWordmark,
 } from "@/components/brand-icons";
 import { Container } from "@/components/container";
+import {
+  ExclusiveCategoryTiles,
+  ExclusiveTeamsArtwork,
+} from "@/components/exclusive/exclusive-nav-cards";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { useActiveLocale } from "@/components/locale-provider";
 import { NavLinks } from "@/components/nav-links";
@@ -65,6 +69,7 @@ export function SiteHeaderView({
 
   const [scrolledPastStrip, setScrolledPastStrip] = useState(false);
   const [sectionsPopoverOpen, setSectionsPopoverOpen] = useState(false);
+  const [exclusiveRowOpen, setExclusiveRowOpen] = useState(false);
   const [managerIndex, setManagerIndex] = useState(0);
   const [playerTrio, setPlayerTrio] = useState<[number, number, number]>([
     0, 1, 2,
@@ -89,6 +94,7 @@ export function SiteHeaderView({
   // Close the scroll-triggered popover whenever the route changes.
   useEffect(() => {
     setSectionsPopoverOpen(false);
+    setExclusiveRowOpen(false);
   }, [pathname]);
 
   // Reveal the compact Sections button in the sticky desktop header once the
@@ -136,7 +142,6 @@ export function SiteHeaderView({
 
   const upcomingItems = [
     dictionary.nav.expertsFull,
-    dictionary.nav.celebrities,
   ];
 
   const showScrollSections = scrolledPastStrip || sectionsPopoverOpen;
@@ -251,6 +256,44 @@ export function SiteHeaderView({
                             <X aria-hidden="true" className="size-4" />
                           </button>
                         </PopoverPrimitive.Close>
+                      </div>
+
+                      {/* Clickable Exclusive Teams Trigger -> Expands 1x4 Horizontal Row */}
+                      <div className="mb-3">
+                        <button
+                          type="button"
+                          onClick={() => setExclusiveRowOpen((v) => !v)}
+                          aria-expanded={exclusiveRowOpen}
+                          className="sections-card-exclusive flex h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3.5 text-white shadow-xs transition-all hover:brightness-110 active:scale-[0.99]"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <ExclusiveTeamsArtwork className="h-9 w-13 shrink-0" />
+                            <span className="text-sm font-extrabold text-white">
+                              {dictionary.nav.exclusiveTeams}
+                            </span>
+                          </div>
+                          <ChevronDown
+                            aria-hidden="true"
+                            className={cn(
+                              "size-4 shrink-0 text-gold transition-transform duration-200",
+                              exclusiveRowOpen && "rotate-180"
+                            )}
+                          />
+                        </button>
+
+                        {exclusiveRowOpen ? (
+                          <div className="mt-2.5">
+                            <ExclusiveCategoryTiles
+                              locale={locale}
+                              routePath={routePath}
+                              layout="row4"
+                              onNavigate={() => {
+                                setExclusiveRowOpen(false);
+                                setSectionsPopoverOpen(false);
+                              }}
+                            />
+                          </div>
+                        ) : null}
                       </div>
 
                       <HorizontalSectionsCards

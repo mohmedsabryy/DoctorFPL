@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { TAGS } from "@/server/services/cache";
 import { checkAndDispatchDoctorNotes } from "@/server/services/doctor-notes-dispatch";
 import { syncBootstrap } from "@/server/sync/bootstrap";
+import { syncAllExclusiveStars } from "@/server/sync/exclusive-teams";
 import { runSyncJob } from "@/server/sync/runner";
 import { isCronAuthorized } from "../auth";
 
@@ -26,8 +27,18 @@ export async function GET(request: Request) {
       ok: false,
       error: err instanceof Error ? err.message : "notes_error",
     }));
+    const exclusiveSummary = await syncAllExclusiveStars().catch(() => ({
+      ok: false,
+      skipped: true,
+      reason: "exclusive_sync_error",
+    }));
     return NextResponse.json(
-      { ok: summary.status !== "FAILED", summary, doctorNotes: notesSummary },
+      {
+        ok: summary.status !== "FAILED",
+        summary,
+        doctorNotes: notesSummary,
+        exclusiveTeams: exclusiveSummary,
+      },
       { status: summary.status === "FAILED" ? 500 : 200 }
     );
   } catch (error) {
