@@ -1,24 +1,60 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { Locale } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 
 /**
  * Lightweight, XSS-safe Markdown renderer tailored for Ask Doctor replies.
  * Supports bold spans, inline code, bullet lists, numbered lists, and paragraphs,
- * while wrapping signed deltas, prices, and Latin tokens in `<bdi dir="ltr">` so
- * Arabic RTL lines never invert `-4`, `+6.8`, `£15.8m`, or `MCI`.
+ * explicitly locking RTL for Arabic and LTR for English (never fooled when an
+ * Arabic reply begins with an English player name like "Haaland"), while
+ * wrapping signed deltas, prices, and Latin tokens in `<bdi dir="ltr">` so
+ * Arabic RTL lines never invert `-4`, `+6.8`, `£15.8m`, `HUL (H)`, or `Haaland`.
  */
 
-const INLINE_TOKEN_RE =
-  /(\*\*[^*]+\*\*|`[^`]+`|[+-]?\d+(?:\.\d+)?%?|£\d+(?:\.\d+)?m?)/g;
+const ARABIC_CHAR_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/g;
+const LATIN_CHAR_RE = /[A-Za-z]/g;
 
-function renderInlineSegment(text: string, keyPrefix: string): ReactNode[] {
+export function resolveAskTextDirection(
+  text: string,
+  locale: Locale,
+  isStreaming = false
+): "rtl" | "ltr" {
+  const arabicCount = text.match(ARABIC_CHAR_RE)?.length ?? 0;
+  if (arabicCount >= 2) return "rtl";
+
+  const latinCount = text.match(LATIN_CHAR_RE)?.length ?? 0;
+  if (locale === "ar") {
+    // Stay RTL on /ar unless a genuine English-only sentence arrives, so Arabic
+    // replies starting with an English player name ("Haaland هو...") never flip LTR.
+    if (!isStreaming && arabicCount === 0 && latinCount >= 12) return "ltr";
+    if (isStreaming && arabicCount === 0 && latinCount >= 32) return "ltr";
+    return "rtl";
+  }
+
+  return "ltr";
+}
+
+const INLINE_TOKEN_LTR_RE =
+  /(\*\*[^*]+\*\*|`[^`]+`|£\d+(?:\.\d+)?m?|[+-]?\d+(?:\.\d+)?%?)/g;
+
+const INLINE_TOKEN_RTL_RE =
+  /(\*\*[^*]+\*\*|`[^`]+`|£\d+(?:\.\d+)?m?|[+-]?\d+(?:\.\d+)?%?|[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F0-9]*(?:[.'’-][A-Za-z\u00C0-\u024F0-9]+)*(?:\s+[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F0-9]*(?:[.'’-][A-Za-z\u00C0-\u024F0-9]+)*)*(?:\s+\([A-Za-z0-9, /+-]+\))?)/g;
+
+const NUMERIC_TOKEN_RE = /^(?:£\d+(?:\.\d+)?m?|[+-]?\d+(?:\.\d+)?%?)$/;
+
+function renderInlineSegment(
+  text: string,
+  keyPrefix: string,
+  isRtl: boolean
+): ReactNode[] {
   const nodes: ReactNode[] = [];
   let lastIdx = 0;
   let partIdx = 0;
+  const tokenRe = isRtl ? INLINE_TOKEN_RTL_RE : INLINE_TOKEN_LTR_RE;
 
-  for (const match of text.matchAll(INLINE_TOKEN_RE)) {
+  for (const match of text.matchAll(tokenRe)) {
     const idx = match.index ?? 0;
     const token = match[0];
     if (idx > lastIdx) {
@@ -32,7 +68,7 @@ function renderInlineSegment(text: string, keyPrefix: string): ReactNode[] {
           key={`${keyPrefix}-b-${partIdx++}`}
           className="font-bold text-navy"
         >
-          {renderInlineSegment(inner, `${keyPrefix}-bi-${partIdx}`)}
+          {renderInlineSegment(inner, `${keyPrefix}-bi-${partIdx}`, isRtl)}
         </strong>
       );
     } else if (token.startsWith("`") && token.endsWith("`") && token.length > 2) {
@@ -45,13 +81,19 @@ function renderInlineSegment(text: string, keyPrefix: string): ReactNode[] {
           {token.slice(1, -1)}
         </code>
       );
-    } else {
+    } else if (NUMERIC_TOKEN_RE.test(token)) {
       nodes.push(
         <bdi
           key={`${keyPrefix}-n-${partIdx++}`}
           dir="ltr"
           className="font-semibold tabular-nums"
         >
+          {token}
+        </bdi>
+      );
+    } else {
+      nodes.push(
+        <bdi key={`${keyPrefix}-l-${partIdx++}`} dir="ltr">
           {token}
         </bdi>
       );
@@ -135,19 +177,26 @@ function parseMarkdownBlocks(raw: string): ParsedBlock[] {
 
 export function AskMarkdown({
   content,
+  locale,
+  isStreaming = false,
   className,
 }: {
   content: string;
+  locale: Locale;
+  isStreaming?: boolean;
   className?: string;
 }) {
   const blocks = parseMarkdownBlocks(content);
   if (blocks.length === 0) return null;
 
+  const dir = resolveAskTextDirection(content, locale, isStreaming);
+  const isRtl = dir === "rtl";
+
   return (
     <div
-      dir="auto"
+      dir={dir}
       className={cn(
-        "space-y-2.5 text-sm leading-relaxed text-slate-800 sm:text-base sm:leading-7",
+        "space-y-2.5 text-start text-sm leading-relaxed text-slate-800 sm:text-base sm:leading-7",
         className
       )}
     >
@@ -155,7 +204,7 @@ export function AskMarkdown({
         if (block.kind === "paragraph") {
           return (
             <p key={`p-${bIdx}`} className="text-pretty">
-              {renderInlineSegment(block.text, `p-${bIdx}`)}
+              {renderInlineSegment(block.text, `p-${bIdx}`, isRtl)}
             </p>
           );
         }
@@ -168,7 +217,7 @@ export function AskMarkdown({
             >
               {block.items.map((item, iIdx) => (
                 <li key={`li-${bIdx}-${iIdx}`} className="list-disc">
-                  {renderInlineSegment(item, `ul-${bIdx}-${iIdx}`)}
+                  {renderInlineSegment(item, `ul-${bIdx}-${iIdx}`, isRtl)}
                 </li>
               ))}
             </ul>
@@ -182,7 +231,7 @@ export function AskMarkdown({
           >
             {block.items.map((item, iIdx) => (
               <li key={`oli-${bIdx}-${iIdx}`} className="list-decimal">
-                {renderInlineSegment(item, `ol-${bIdx}-${iIdx}`)}
+                {renderInlineSegment(item, `ol-${bIdx}-${iIdx}`, isRtl)}
               </li>
             ))}
           </ol>

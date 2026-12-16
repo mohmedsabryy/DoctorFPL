@@ -28,7 +28,7 @@ import {
 import { AskUiBlockView } from "@/components/ask/ask-cards";
 import { AskDoctorEmblem, AskDoctorIcon } from "@/components/ask/ask-emblem";
 import { AskFplIdDialog } from "@/components/ask/ask-fpl-id-dialog";
-import { AskMarkdown } from "@/components/ask/ask-markdown";
+import { AskMarkdown, resolveAskTextDirection } from "@/components/ask/ask-markdown";
 import { Container } from "@/components/container";
 import { useActiveLocale } from "@/components/locale-provider";
 import { Button } from "@/components/ui/button";
@@ -883,14 +883,18 @@ export function AskHub({
                       msg.role === "assistant" && idx === messages.length - 1;
 
                     if (msg.role === "user") {
+                      const bubbleDir = resolveAskTextDirection(
+                        msg.content,
+                        locale
+                      );
                       return (
                         <div
                           key={msg.localId}
                           className="flex justify-end"
                         >
                           <div
-                            dir="auto"
-                            className="ask-user-bubble max-w-[85%] rounded-2xl rounded-ee-sm px-4 py-2.5 text-sm font-semibold leading-relaxed sm:max-w-[78%] sm:text-base"
+                            dir={bubbleDir}
+                            className="ask-user-bubble max-w-[85%] rounded-2xl rounded-ee-sm px-4 py-2.5 text-start text-sm font-semibold leading-relaxed sm:max-w-[78%] sm:text-base"
                           >
                             {msg.content}
                           </div>
@@ -931,7 +935,11 @@ export function AskHub({
                         {/* Streamed Tactical Verdict Prose */}
                         {msg.content ? (
                           <div className="ask-card-surface rounded-2xl p-4 sm:p-5">
-                            <AskMarkdown content={msg.content} />
+                            <AskMarkdown
+                              content={msg.content}
+                              locale={locale}
+                              isStreaming={msg.isStreaming}
+                            />
 
                             {/* Subtle Utility Row (Copy + Feedback) */}
                             {!msg.isStreaming ? (
