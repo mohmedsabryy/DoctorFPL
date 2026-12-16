@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Download, Share2, Shirt, UserRound } from "lucide-react";
+import { Check, Copy, Download, Share2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -13,37 +13,28 @@ import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import { dirFor, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { exportDreamTeamGraphic } from "@/lib/dream-team-exporter";
-import type {
-  DreamTeamBoardData,
-  DreamTeamMetricLens,
-  DreamTeamVisualMode,
-} from "@/lib/dream-team-types";
+import type { DreamTeamBoardData } from "@/lib/dream-team-types";
 import type { StudioExportResult } from "@/lib/studio-exporter";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 /**
  * 1-Tap 2x Retina Dream Team Image Save & Share Modal.
+ * Always renders official player photos over the shared Studio 3D Stadium Pitch.
  */
 export function SaveDreamTeamImageDialog({
   open,
   onOpenChange,
   board,
   locale,
-  initialVisualMode,
-  metricLens,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   board: DreamTeamBoardData;
   locale: Locale;
-  initialVisualMode: DreamTeamVisualMode;
-  metricLens: DreamTeamMetricLens;
 }) {
   const copy = getDictionary(locale).dreamTeam;
   const [graphicLocale, setGraphicLocale] = useState<Locale>(locale);
-  const [visualMode, setVisualMode] =
-    useState<DreamTeamVisualMode>(initialVisualMode);
   const [rendering, setRendering] = useState(false);
   const [result, setResult] = useState<StudioExportResult | null>(null);
   const [copied, setCopied] = useState(false);
@@ -51,9 +42,8 @@ export function SaveDreamTeamImageDialog({
   useEffect(() => {
     if (open) {
       setGraphicLocale(locale);
-      setVisualMode(initialVisualMode);
     }
-  }, [open, locale, initialVisualMode]);
+  }, [open, locale]);
 
   useEffect(() => {
     if (!open) return;
@@ -62,8 +52,6 @@ export function SaveDreamTeamImageDialog({
 
     exportDreamTeamGraphic({
       board,
-      visualMode,
-      metricLens,
       graphicLocale,
     })
       .then((res) => {
@@ -82,7 +70,7 @@ export function SaveDreamTeamImageDialog({
     return () => {
       active = false;
     };
-  }, [open, board, visualMode, metricLens, graphicLocale, copy.exportFailed]);
+  }, [open, board, graphicLocale, copy.exportFailed]);
 
   const handleDownload = useCallback(() => {
     if (!result) return;
@@ -157,35 +145,11 @@ export function SaveDreamTeamImageDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {/* Compact Quick Toggles: Graphic Language + Kit/Photo */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center rounded-xl bg-slate-100 p-0.5">
-            {(["kit", "photo"] as DreamTeamVisualMode[]).map((mode) => {
-              const active = visualMode === mode;
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setVisualMode(mode)}
-                  className={cn(
-                    "inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-micro font-bold transition-colors",
-                    active
-                      ? "bg-navy text-white shadow-xs"
-                      : "text-slate-600 hover:text-navy"
-                  )}
-                >
-                  {mode === "kit" ? (
-                    <Shirt className="size-3" />
-                  ) : (
-                    <UserRound className="size-3" />
-                  )}
-                  <span>
-                    {mode === "kit" ? copy.visualKits : copy.visualPhotos}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        {/* Graphic Language Switcher Only (Photos Always Locked On) */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-slate-600">
+            {copy.graphicLangLabel}
+          </span>
 
           <div className="inline-flex items-center rounded-xl bg-slate-100 p-0.5">
             {(["ar", "en"] as Locale[]).map((gl) => {

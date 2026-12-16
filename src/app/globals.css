@@ -337,6 +337,8 @@
   --color-fpl-banner-violet: #9C3CFF;
   --color-fpl-banner-ink: #3D0040;
   --color-fpl-warn-yellow: #FFE600;
+  --color-dream-star-fill: #01F5BD;
+  --color-dream-star-edge: #19BEAC;
 
   /* Doctor Studio Graphics Engine & 2026/27 Club Identity Tokens */
   --color-studio-fpl-bar: #8B3DFF;
@@ -4796,56 +4798,69 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .sections-card-dream-team {
   background: linear-gradient(
     135deg,
-    #1c0430 0%,
-    #37003c 48%,
-    #11224d 100%
+    var(--color-navy-deep) 0%,
+    var(--color-navy) 52%,
+    var(--color-navy-light) 100%
   );
 }
 
-.dream-team-stage-shell {
+.dream-team-spotlight-card {
+  background: linear-gradient(
+    135deg,
+    var(--color-navy-deep) 0%,
+    var(--color-navy) 54%,
+    var(--color-navy-light) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 18px 40px -22px rgba(8, 22, 52, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.dream-team-pitch-frame {
   background: linear-gradient(
     180deg,
-    #24053a 0%,
-    #151441 42%,
-    #081634 100%
+    var(--color-navy) 0%,
+    var(--color-navy-deep) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(12, 30, 68, 0.16);
   box-shadow:
-    0 24px 56px -24px rgba(8, 22, 52, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    0 20px 44px -22px rgba(8, 22, 52, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .dream-team-score-tile {
   background: linear-gradient(
     135deg,
-    var(--color-fpl-banner-indigo) 0%,
-    var(--color-fpl-banner-blue) 48%,
-    var(--color-fpl-banner-cyan) 100%
+    var(--color-pitch) 0%,
+    var(--color-dream-star-fill) 48%,
+    var(--color-sky-bright) 100%
   );
   box-shadow:
-    0 12px 26px -10px rgba(0, 242, 255, 0.45),
+    0 12px 26px -10px rgba(0, 230, 118, 0.45),
     inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .dream-team-star-pedestal {
   background: linear-gradient(
     180deg,
-    rgba(90, 0, 99, 0.55) 0%,
-    rgba(28, 4, 48, 0.85) 100%
+    var(--color-navy-surface) 0%,
+    var(--color-navy-deep) 100%
   );
-  border: 1px solid rgba(0, 255, 135, 0.34);
+  border: 1px solid rgba(1, 245, 189, 0.42);
   box-shadow:
-    0 12px 24px -12px rgba(0, 255, 135, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    0 12px 24px -12px rgba(0, 230, 118, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .dream-team-pitch-card {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.16) 0%,
-    rgba(255, 255, 255, 0.06) 100%
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.08) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: clamp(0.45rem, 1.45cqw, 0.875rem);
   box-shadow:
     0 10px 22px -12px rgba(5, 13, 30, 0.62),
     inset 0 1px 0 rgba(255, 255, 255, 0.28);
@@ -4864,18 +4879,18 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 }
 
 .dream-team-pitch-card[data-star="true"] {
-  border-color: rgba(0, 255, 135, 0.72);
+  border-color: rgba(0, 255, 135, 0.78);
   box-shadow:
-    0 12px 26px -10px rgba(0, 230, 118, 0.42),
-    0 0 0 1px rgba(0, 255, 135, 0.38);
+    0 12px 26px -10px rgba(0, 230, 118, 0.45),
+    0 0 0 1px rgba(0, 255, 135, 0.4);
 }
 
 .dream-team-pts-bar {
   background: linear-gradient(
     90deg,
-    var(--color-studio-pl-plum-dark) 0%,
-    var(--color-studio-pl-plum) 55%,
-    var(--color-navy-deep) 100%
+    var(--color-navy-deep) 0%,
+    var(--color-navy) 55%,
+    var(--color-navy-light) 100%
   );
 }
 
@@ -4883,68 +4898,84 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   background: linear-gradient(
     90deg,
     var(--color-pitch) 0%,
-    var(--color-studio-fpl-mint) 100%
+    var(--color-dream-star-fill) 100%
   );
 }
 
-.dream-team-card-w {
-  width: 4.5rem;
+.dream-team-stadium-stage {
+  container-type: inline-size;
+  aspect-ratio: 1044 / 1334;
+  max-width: 40rem;
 }
 
-@media (min-width: 400px) {
-  .dream-team-card-w {
-    width: 4.875rem;
-  }
+.doctor-pitch-led-slot {
+  gap: clamp(0.2rem, 0.9cqw, 0.55rem);
+  padding-inline: clamp(0.2rem, 1cqw, 0.6rem);
 }
 
-@media (min-width: 640px) {
-  .dream-team-card-w {
-    width: 6.375rem;
-  }
+.doctor-pitch-led-lion-left {
+  height: 3.15cqw;
 }
 
-@media (min-width: 768px) {
-  .dream-team-card-w {
-    width: 7rem;
-  }
+.doctor-pitch-led-lion-right {
+  height: 3cqw;
 }
 
-.dream-team-card-w-dense {
-  width: 3.9rem;
+.doctor-pitch-led-wordmark {
+  font-size: 2.85cqw;
 }
 
-@media (min-width: 400px) {
-  .dream-team-card-w-dense {
-    width: 4.25rem;
-  }
+.doctor-pitch-led-domain {
+  font-size: 2.38cqw;
 }
 
-@media (min-width: 640px) {
-  .dream-team-card-w-dense {
-    width: 5.75rem;
-  }
+.dream-team-photo-img {
+  height: 116%;
+  margin-top: 2%;
 }
 
-@media (min-width: 768px) {
-  .dream-team-card-w-dense {
-    width: 6.375rem;
-  }
+.dream-team-card-name-row {
+  height: 15.5%;
 }
 
-.dream-team-media-h {
-  height: 3.125rem;
+.dream-team-card-name-row[data-dense="true"] {
+  height: 17%;
 }
 
-@media (min-width: 640px) {
-  .dream-team-media-h {
-    height: 4.5rem;
-  }
+.dream-team-card-name {
+  font-size: clamp(0.55rem, 2.2cqw, 0.875rem);
 }
 
-@media (min-width: 768px) {
-  .dream-team-media-h {
-    height: 4.875rem;
-  }
+.dream-team-card-name[data-dense="true"] {
+  font-size: clamp(0.5rem, 1.9cqw, 0.78rem);
+}
+
+.dream-team-card-pts-row {
+  height: 13.5%;
+}
+
+.dream-team-card-pts-row[data-dense="true"] {
+  height: 15%;
+}
+
+.dream-team-card-pts {
+  font-size: clamp(0.6rem, 2.45cqw, 0.95rem);
+}
+
+.dream-team-card-pts[data-dense="true"] {
+  font-size: clamp(0.55rem, 2.05cqw, 0.85rem);
+}
+
+.dream-team-card-star {
+  top: 3%;
+  inset-inline-end: 3.5%;
+  width: clamp(1rem, 3.4cqw, 1.5rem);
+  height: clamp(1rem, 3.4cqw, 1.5rem);
+}
+
+.dream-team-card-star-svg {
+  width: 72%;
+  height: 72%;
 }
 
 .dream-team-star-box {
@@ -4976,17 +5007,7 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 }
 
 .dream-team-pitch-wrap {
-  max-width: 46rem;
-}
-
-.dream-team-ad-ribbon {
-  background: linear-gradient(
-    90deg,
-    var(--color-navy-deep) 0%,
-    var(--color-navy) 55%,
-    var(--color-navy-light) 100%
-  );
-  border-top: 2px solid var(--color-pitch);
+  max-width: 40rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

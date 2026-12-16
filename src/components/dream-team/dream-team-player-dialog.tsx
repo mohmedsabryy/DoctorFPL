@@ -134,8 +134,8 @@ export function DreamTeamPlayerDialog({
           {breakdownHeading}
         </DialogDescription>
 
-        {/* Studio Navy-Plum Header */}
-        <div className="dream-team-stage-shell relative px-4 pt-4 pb-3.5 text-white">
+        {/* DoctorFPL Royal Broadcast Navy Header */}
+        <div className="dream-team-spotlight-card relative px-4 pt-4 pb-3.5 text-white">
           <DialogClose asChild>
             <button
               type="button"
@@ -197,7 +197,7 @@ export function DreamTeamPlayerDialog({
                 </span>
 
                 {player.isTopPlayer ? (
-                  <span className="inline-flex items-center gap-1 rounded-xl border border-studio-fpl-mint/40 bg-studio-pl-plum px-2 py-1 text-micro font-bold text-studio-fpl-mint">
+                  <span className="inline-flex items-center gap-1 rounded-xl border border-dream-star-fill/40 bg-navy-deep px-2 py-1 text-micro font-bold text-dream-star-fill">
                     <DreamTeamStarBadge
                       showOuterRing={false}
                       className="size-3.5"
@@ -245,7 +245,7 @@ export function DreamTeamPlayerDialog({
               </span>
               <span
                 dir="ltr"
-                className="mt-0.5 block font-heading text-sm font-black tabular-nums text-studio-fpl-mint"
+                className="mt-0.5 block font-heading text-sm font-black tabular-nums text-pitch"
               >
                 {format(copy.appearancesValue, {
                   count: player.dreamteamCount,

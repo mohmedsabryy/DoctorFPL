@@ -155,15 +155,15 @@ function tracePitchTrapezoidPath(
  * stadium floodlight depth glow, inset perspective markings, 3D Honeycomb Goal,
  * and fixed angled DoctorFPL LED ad boards.
  */
-function drawDoctorStadiumPitch(params: {
+export function drawDoctorStadiumPitch(params: {
   ctx: CanvasRenderingContext2D;
   pitch: TeamPitchGeometry;
   tokens: ResolvedStudioTokens;
   latinFont: string;
   latinHeadingFont: string;
-  bodyFont: string;
-  benchLabel: string;
-  isAr: boolean;
+  bodyFont?: string;
+  benchLabel?: string;
+  isAr?: boolean;
 }) {
   const {
     ctx,
@@ -171,9 +171,9 @@ function drawDoctorStadiumPitch(params: {
     tokens,
     latinFont,
     latinHeadingFont,
-    bodyFont,
-    benchLabel,
-    isAr,
+    bodyFont = latinFont,
+    benchLabel = "",
+    isAr = false,
   } = params;
   const centerX = (pitch.bottomLeftX + pitch.bottomRightX) / 2;
   const pitchH = pitch.bottomY - pitch.topY;

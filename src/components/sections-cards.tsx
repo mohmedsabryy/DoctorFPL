@@ -358,7 +358,7 @@ export function DreamTeamCardArtwork({ className }: { className?: string }) {
           cx="40"
           cy="28"
           r="25"
-          stroke="var(--color-studio-fpl-mint)"
+          stroke="var(--color-dream-star-fill)"
           strokeOpacity="0.45"
           strokeWidth="1.2"
           strokeDasharray="4 4"

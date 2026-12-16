@@ -2,17 +2,6 @@ import type { TeamRevealFormation } from "@/lib/studio-team-types";
 
 export type DreamTeamMode = "gw" | "overall";
 
-export type DreamTeamViewMode = "pitch" | "list";
-
-export type DreamTeamVisualMode = "kit" | "photo";
-
-export type DreamTeamMetricLens =
-  | "points"
-  | "price"
-  | "ownership"
-  | "bps"
-  | "dreamteam_count";
-
 export type DreamTeamTeamRef = {
   id: number;
   code: number;

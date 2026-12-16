@@ -12,6 +12,8 @@ export type ResolvedStudioTokens = {
   action: string;
   gold: string;
   fplWarnYellow: string;
+  dreamStarFill: string;
+  dreamStarEdge: string;
   danger: string;
   white: string;
   canvas: string;
@@ -89,6 +91,8 @@ export function readStudioTokens(): ResolvedStudioTokens {
     action: readVar(styles, "--color-action"),
     gold: readVar(styles, "--color-gold"),
     fplWarnYellow: readVar(styles, "--color-fpl-warn-yellow"),
+    dreamStarFill: readVar(styles, "--color-dream-star-fill"),
+    dreamStarEdge: readVar(styles, "--color-dream-star-edge"),
     danger: readVar(styles, "--color-danger"),
     white: readVar(styles, "--color-white"),
     canvas: readVar(styles, "--color-canvas"),
