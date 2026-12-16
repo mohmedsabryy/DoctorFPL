@@ -8,14 +8,15 @@ import {
   resolveSafeFormation,
   slugFromCategory,
   type AdminExclusiveStarRow,
+  type ExclusiveAllTimeStats,
   type ExclusiveCareerSeason,
   type ExclusiveCareerSummary,
   type ExclusiveCategoryBoard,
-  type ExclusiveCategoryConsensus,
   type ExclusiveCategoryCounts,
   type ExclusiveCategoryKey,
   type ExclusiveChipCode,
   type ExclusiveChipSeasonEntry,
+  type ExclusiveChipUsageStat,
   type ExclusiveCompactAutoSub,
   type ExclusiveCompactPick,
   type ExclusiveCompactTransfer,
@@ -27,6 +28,7 @@ import {
   type ExclusiveStarDetailData,
   type ExclusiveStarGwView,
   type ExclusiveStarPublicProfile,
+  type ExclusiveStatPlayerEntry,
 } from "@/lib/exclusive-teams-types";
 import { fetchEventLive } from "@/lib/fpl-api";
 import {
@@ -637,18 +639,23 @@ export async function getExclusiveCategoryBoard(
       ? await loadLiveOverlayMap(activeGwState.currentGwId)
       : null;
 
-  let consensusGwId: number | null = activeGwState.currentGwId;
+  let statsGwId: number | null = activeGwState.currentGwId;
+  const isAllTimeCategory = category === "ALL_TIME";
   const captainCounts = new Map<number, number>();
+  const selectedCounts = new Map<number, number>();
+  const starterCounts = new Map<number, number>();
   const transferInCounts = new Map<number, number>();
-  const chipCounts = new Map<ExclusiveChipCode, number>();
+  const transferOutCounts = new Map<number, number>();
+  const gwChipCounts = new Map<ExclusiveChipCode, number>();
+  const seasonChipCounts = new Map<ExclusiveChipCode, number>();
   let syncedInLatestCount = 0;
 
   const maxStarGw = rawStars.reduce(
     (max, s) => Math.max(max, s.gws[0]?.gameweekId ?? 0),
     0
   );
-  if (maxStarGw > 0 && (consensusGwId === null || maxStarGw < consensusGwId)) {
-    consensusGwId = maxStarGw;
+  if (maxStarGw > 0 && (statsGwId === null || maxStarGw < statsGwId)) {
+    statsGwId = maxStarGw;
   }
 
   const stars: ExclusiveStarCardItem[] = rawStars.map((star) => {
@@ -666,6 +673,18 @@ export async function getExclusiveCategoryBoard(
     let latestGwPoints: number | null = latest ? latest.gwPoints : null;
     let totalPoints: number | null = latest ? latest.totalPoints : null;
     let captainPoints: number | null = null;
+
+    if (isAllTimeCategory) {
+      const parsedChips = parseChipsHistory(star.chipsHistory, star.gws);
+      for (const ch of parsedChips) {
+        if (ch.events.length > 0) {
+          seasonChipCounts.set(
+            ch.code,
+            (seasonChipCounts.get(ch.code) ?? 0) + 1
+          );
+        }
+      }
+    }
 
     if (latest) {
       const compactPicks = parseCompactPicks(latest.picks);
@@ -695,7 +714,11 @@ export async function getExclusiveCategoryBoard(
         }
       }
 
-      if (consensusGwId !== null && latest.gameweekId === consensusGwId) {
+      if (
+        isAllTimeCategory &&
+        statsGwId !== null &&
+        latest.gameweekId === statsGwId
+      ) {
         syncedInLatestCount++;
         if (latest.captainPlayerId !== null) {
           captainCounts.set(
@@ -703,14 +726,27 @@ export async function getExclusiveCategoryBoard(
             (captainCounts.get(latest.captainPlayerId) ?? 0) + 1
           );
         }
+        const seenPlayers = new Set<number>();
+        for (const pk of compactPicks) {
+          if (seenPlayers.has(pk.e)) continue;
+          seenPlayers.add(pk.e);
+          selectedCounts.set(pk.e, (selectedCounts.get(pk.e) ?? 0) + 1);
+          if (pk.p <= 11) {
+            starterCounts.set(pk.e, (starterCounts.get(pk.e) ?? 0) + 1);
+          }
+        }
         if (latest.activeChip) {
           const chip = latest.activeChip as ExclusiveChipCode;
-          chipCounts.set(chip, (chipCounts.get(chip) ?? 0) + 1);
+          gwChipCounts.set(chip, (gwChipCounts.get(chip) ?? 0) + 1);
         }
         const transfers = parseCompactTransfers(latest.transfers);
         const uniqueIns = new Set(transfers.map((t) => t.in));
         for (const inId of uniqueIns) {
           transferInCounts.set(inId, (transferInCounts.get(inId) ?? 0) + 1);
+        }
+        const uniqueOuts = new Set(transfers.map((t) => t.out));
+        for (const outId of uniqueOuts) {
+          transferOutCounts.set(outId, (transferOutCounts.get(outId) ?? 0) + 1);
         }
       }
     }
@@ -784,72 +820,80 @@ export async function getExclusiveCategoryBoard(
     };
   });
 
-  let consensus: ExclusiveCategoryConsensus | null = null;
-  if (consensusGwId !== null && syncedInLatestCount >= 2) {
-    let topCapId: number | null = null;
-    let topCapCount = 0;
-    for (const [playerId, count] of captainCounts.entries()) {
-      if (count > topCapCount) {
-        topCapCount = count;
-        topCapId = playerId;
+  // Aggregate All-Time Top-25 Stats (strictly for ALL_TIME category only)
+  let allTimeStats: ExclusiveAllTimeStats | null = null;
+  if (isAllTimeCategory && statsGwId !== null && syncedInLatestCount >= 1) {
+    const rankPlayers = (
+      countsMap: Map<number, number>,
+      limit: number,
+      tieBreakMap?: Map<number, number>
+    ): ExclusiveStatPlayerEntry[] => {
+      const entries: ExclusiveStatPlayerEntry[] = [];
+      for (const [playerId, count] of countsMap.entries()) {
+        const meta = playerLookup[playerId];
+        if (!meta) continue;
+        entries.push({
+          id: meta.id,
+          code: meta.code,
+          webName: meta.webName,
+          teamCode: meta.teamCode,
+          count,
+          percent: Math.round((count / syncedInLatestCount) * 100),
+        });
       }
-    }
-    const topCapMeta = topCapId !== null ? playerLookup[topCapId] : undefined;
+      entries.sort((a, b) => {
+        if (b.count !== a.count) return b.count - a.count;
+        if (tieBreakMap) {
+          const ta = tieBreakMap.get(a.id) ?? 0;
+          const tb = tieBreakMap.get(b.id) ?? 0;
+          if (tb !== ta) return tb - ta;
+        }
+        const capA = captainCounts.get(a.id) ?? 0;
+        const capB = captainCounts.get(b.id) ?? 0;
+        if (capB !== capA) return capB - capA;
+        return a.webName.localeCompare(b.webName);
+      });
+      return entries.slice(0, limit);
+    };
 
-    let topInId: number | null = null;
-    let topInCount = 0;
-    for (const [playerId, count] of transferInCounts.entries()) {
-      if (count > topInCount) {
-        topInCount = count;
-        topInId = playerId;
-      }
-    }
-    const topInMeta = topInId !== null ? playerLookup[topInId] : undefined;
-
-    const activeChips = Array.from(chipCounts.entries())
-      .map(([chip, count]) => ({ chip, count }))
-      .sort((a, b) => b.count - a.count);
-
-    if (topCapMeta || topInMeta || activeChips.length > 0) {
-      consensus = {
-        gameweekId: consensusGwId,
-        syncedCount: syncedInLatestCount,
-        topCaptain: topCapMeta
-          ? {
-              id: topCapMeta.id,
-              code: topCapMeta.code,
-              webName: topCapMeta.webName,
-              teamCode: topCapMeta.teamCode,
-              count: topCapCount,
-              percent: Math.round((topCapCount / syncedInLatestCount) * 100),
-            }
-          : null,
-        topTransferIn: topInMeta
-          ? {
-              id: topInMeta.id,
-              code: topInMeta.code,
-              webName: topInMeta.webName,
-              teamCode: topInMeta.teamCode,
-              count: topInCount,
-            }
-          : null,
-        activeChips,
+    const totalAllTimeStars = Math.max(1, rawStars.length);
+    const chipsUsage: ExclusiveChipUsageStat[] = ALL_CHIP_CODES.map((chip) => {
+      const seasonUsedCount = seasonChipCounts.get(chip) ?? 0;
+      const gwUsedCount = gwChipCounts.get(chip) ?? 0;
+      return {
+        chip,
+        seasonUsedCount,
+        seasonUsedPercent: Math.round(
+          (seasonUsedCount / totalAllTimeStars) * 100
+        ),
+        gwUsedCount,
+        gwUsedPercent: Math.round((gwUsedCount / syncedInLatestCount) * 100),
       };
-    }
+    });
+
+    allTimeStats = {
+      gameweekId: statsGwId,
+      syncedCount: syncedInLatestCount,
+      mostCaptained: rankPlayers(captainCounts, 5),
+      mostSelected: rankPlayers(selectedCounts, 6, starterCounts),
+      mostTransferredIn: rankPlayers(transferInCounts, 5),
+      mostTransferredOut: rankPlayers(transferOutCounts, 5),
+      chipsUsage,
+    };
   }
 
   return {
     category,
     categorySlug: slugFromCategory(category),
-    activeGwId: consensusGwId,
+    activeGwId: statsGwId,
     isLiveGw: Boolean(
       activeGwState.isLiveGw &&
-        consensusGwId !== null &&
-        consensusGwId === activeGwState.currentGwId
+        statsGwId !== null &&
+        statsGwId === activeGwState.currentGwId
     ),
     categoryCounts,
     stars,
-    consensus,
+    allTimeStats,
   };
 }
 

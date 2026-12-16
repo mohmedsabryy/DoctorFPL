@@ -180,28 +180,31 @@ export type ExclusiveStarCardItem = {
   isLiveGw: boolean;
 };
 
-export type ExclusiveCategoryConsensus = {
+export type ExclusiveStatPlayerEntry = {
+  id: number;
+  code: number;
+  webName: string;
+  teamCode: number;
+  count: number;
+  percent: number;
+};
+
+export type ExclusiveChipUsageStat = {
+  chip: ExclusiveChipCode;
+  seasonUsedCount: number;
+  seasonUsedPercent: number;
+  gwUsedCount: number;
+  gwUsedPercent: number;
+};
+
+export type ExclusiveAllTimeStats = {
   gameweekId: number;
   syncedCount: number;
-  topCaptain: {
-    id: number;
-    code: number;
-    webName: string;
-    teamCode: number;
-    count: number;
-    percent: number;
-  } | null;
-  topTransferIn: {
-    id: number;
-    code: number;
-    webName: string;
-    teamCode: number;
-    count: number;
-  } | null;
-  activeChips: Array<{
-    chip: ExclusiveChipCode;
-    count: number;
-  }>;
+  mostCaptained: ExclusiveStatPlayerEntry[];
+  mostSelected: ExclusiveStatPlayerEntry[];
+  mostTransferredIn: ExclusiveStatPlayerEntry[];
+  mostTransferredOut: ExclusiveStatPlayerEntry[];
+  chipsUsage: ExclusiveChipUsageStat[];
 };
 
 export type ExclusiveCategoryCounts = Record<ExclusiveCategoryKey, number>;
@@ -213,7 +216,7 @@ export type ExclusiveCategoryBoard = {
   isLiveGw: boolean;
   categoryCounts: ExclusiveCategoryCounts;
   stars: ExclusiveStarCardItem[];
-  consensus: ExclusiveCategoryConsensus | null;
+  allTimeStats: ExclusiveAllTimeStats | null;
 };
 
 export type ExclusivePitchPlayer = {

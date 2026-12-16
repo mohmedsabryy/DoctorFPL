@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Container } from "@/components/container";
+import { AllTimeStatsPanel } from "@/components/exclusive/all-time-stats-panel";
 import { ExclusiveStarAvatar } from "@/components/exclusive/exclusive-avatar";
 import { ExclusiveCategoryArtwork } from "@/components/exclusive/exclusive-nav-cards";
 import { ExclusiveSparkline } from "@/components/exclusive/exclusive-sparkline";
@@ -182,100 +183,9 @@ export function ExclusiveCategoryHub({
       </section>
 
       <Container className="mt-5 space-y-5">
-        {/* Auto-Computed 1-Row Category Pulse Strip (Only when >= 2 stars synced) */}
-        {board.consensus ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/95 bg-white px-4 py-3 shadow-xs">
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="h-5 w-1 rounded-full bg-pitch-strong"
-              />
-              <span className="text-xs font-extrabold text-navy-deep">
-                {format(copy.consensusTitle, {
-                  gw: board.consensus.gameweekId,
-                })}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-4">
-              {board.consensus.topCaptain ? (
-                <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-2.5 py-1.5 ring-1 ring-slate-200/80">
-                  <PlayerImage
-                    code={board.consensus.topCaptain.code}
-                    alt={board.consensus.topCaptain.webName}
-                    size={40}
-                    className="size-7 shrink-0 rounded-lg bg-navy/8 object-cover object-top"
-                  />
-                  <div className="leading-tight">
-                    <span className="block text-chip-gw font-bold text-slate-500">
-                      {copy.topCaptainLabel}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        dir="ltr"
-                        className="text-xs font-extrabold text-navy-deep"
-                      >
-                        {board.consensus.topCaptain.webName}
-                      </span>
-                      <span
-                        dir="ltr"
-                        className="rounded-md bg-pitch/20 px-1.5 py-0.5 font-heading text-chip-gw font-black text-pitch-strong tabular-nums"
-                      >
-                        {`${board.consensus.topCaptain.percent}%`}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-
-              {board.consensus.topTransferIn ? (
-                <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-2.5 py-1.5 ring-1 ring-slate-200/80">
-                  <PlayerImage
-                    code={board.consensus.topTransferIn.code}
-                    alt={board.consensus.topTransferIn.webName}
-                    size={40}
-                    className="size-7 shrink-0 rounded-lg bg-navy/8 object-cover object-top"
-                  />
-                  <div className="leading-tight">
-                    <span className="block text-chip-gw font-bold text-slate-500">
-                      {copy.topTransferInLabel}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        dir="ltr"
-                        className="text-xs font-extrabold text-navy-deep"
-                      >
-                        {board.consensus.topTransferIn.webName}
-                      </span>
-                      <span
-                        dir="ltr"
-                        className="rounded-md bg-navy/8 px-1.5 py-0.5 font-heading text-chip-gw font-black text-navy tabular-nums"
-                      >
-                        {`+${board.consensus.topTransferIn.count}`}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-
-              {board.consensus.activeChips.length > 0 ? (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-chip-gw font-bold text-slate-500">
-                    {copy.activeChipsLabel}
-                  </span>
-                  {board.consensus.activeChips.map((item) => (
-                    <span
-                      key={item.chip}
-                      dir="ltr"
-                      className="rounded-lg bg-gold/20 px-2 py-1 font-heading text-chip-gw font-black text-navy-deep tabular-nums ring-1 ring-gold/40"
-                    >
-                      {`${item.count} ${chipShortBadge(item.chip)}`}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          </div>
+        {/* All-Time Managers Aggregate Stats (Strictly on All-Time category only) */}
+        {board.allTimeStats ? (
+          <AllTimeStatsPanel locale={locale} stats={board.allTimeStats} />
         ) : null}
 
         {/* Clean Sort Pills (Only when > 1 star to sort) */}

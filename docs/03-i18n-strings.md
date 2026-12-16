@@ -4261,9 +4261,17 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `exclusiveTeams.categoriesNavAria` | Exclusive Teams categories | فئات التشكيلات الحصرية |
 | `exclusiveTeams.gameweekLabel` | Gameweek {gw} | الجولة {gw} |
 | `exclusiveTeams.pointsShort` | pts | نقطة |
-| `exclusiveTeams.consensusTitle` | Gameweek {gw} Category Pulse | نبض الفئة في الجولة {gw} |
+| `exclusiveTeams.allTimeStatsTitle` | All-Time Managers Stats | إحصائيات المصنفين التاريخيين |
+| `exclusiveTeams.allTimeManagersCount` | {count} managers | {count} مدرب |
+| `exclusiveTeams.allTimeStatsBreakdownCount` | Out of {count} managers | من أصل {count} مدرب |
 | `exclusiveTeams.topCaptainLabel` | Most Captained | الأكثر كابتنة |
-| `exclusiveTeams.topTransferInLabel` | Most Bought | الأكثر شراءً |
+| `exclusiveTeams.mostSelectedLabel` | Most Selected | الأكثر امتلاكاً |
+| `exclusiveTeams.topTransferInLabel` | Most Transferred In | الأكثر شراءً |
+| `exclusiveTeams.topTransferOutLabel` | Most Transferred Out | الأكثر بيعاً |
+| `exclusiveTeams.noTransfersShort` | None this GW | لا توجد انتقالات |
+| `exclusiveTeams.chipsUsageTitle` | Chips Usage | نسب استخدام الخواص |
+| `exclusiveTeams.chipsUsageSeasonHint` | Used this season | المستخدمة هذا الموسم |
+| `exclusiveTeams.chipsActiveInGwBadge` | GW {gw}: {percent}% | الجولة {gw}: {percent}% |
 | `exclusiveTeams.activeChipsLabel` | Active Chips: | شيبس مفعّلة: |
 | `exclusiveTeams.searchPlaceholder` | Search by name, club, or captain... | ابحث بالاسم أو النادي أو الكابتن... |
 | `exclusiveTeams.sortDefault` | Featured | الترتيب الافتراضي |
@@ -4402,4 +4410,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_4193 keys, generated from `src/i18n/dictionaries/en.ts`._
+_4201 keys, generated from `src/i18n/dictionaries/en.ts`._
