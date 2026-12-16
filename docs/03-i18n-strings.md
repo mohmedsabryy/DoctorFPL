@@ -4115,12 +4115,12 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `dreamTeam.metaTitle` | Dream Team — Official FPL Team of the Week | DoctorFPL | دريم تيم — فريق الأسبوع الرسمي في الفانتازي | دكتور فانتازي |
 | `dreamTeam.metaDescription` | Explore the official Fantasy Premier League Gameweek Dream Team and Season Overall XI with Player of the Week, full match stats, and instant shareable pitch graphics. | تعرّف على تشكيلة دريم تيم الرسمية لكل جولة وتشكيلة الموسم بالكامل في فانتازي البريميرليج مع نجم الجولة وإحصائيات اللاعبين وحفظ الصورة بضغطة واحدة. |
 | `dreamTeam.title` | Dream Team | دريم تيم |
-| `dreamTeam.subtitleGw` | Official FPL Team of the Week | فريق الأسبوع الرسمي للفانتازي |
-| `dreamTeam.subtitleOverall` | Official Season Dream Team | تشكيلة الموسم الرسمية |
+| `dreamTeam.subtitleGw` | FPL Team of the Week | فريق الأسبوع الرسمي للفانتازي |
+| `dreamTeam.subtitleOverall` | FPL Season Dream Team | تشكيلة الموسم الرسمية |
 | `dreamTeam.gwLabel` | Gameweek {gw} | الجولة {gw} |
 | `dreamTeam.gwShort` | GW {gw} | الجولة {gw} |
 | `dreamTeam.overallLabel` | Season Overall | إجمالي الموسم |
-| `dreamTeam.overallLink` | Overall | الإجمالي |
+| `dreamTeam.overallLink` | Overall | الموسم |
 | `dreamTeam.overallSwitchLabel` | Season Dream Team | دريم تيم الموسم |
 | `dreamTeam.backToGwLabel` | Gameweek {gw} | الجولة {gw} |
 | `dreamTeam.prevGwAria` | Previous gameweek | الجولة السابقة |

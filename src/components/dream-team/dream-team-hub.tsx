@@ -230,7 +230,7 @@ export function DreamTeamHub({
                     </span>
                   ) : null}
                 </div>
-                <p className="mt-0.5 truncate text-xs font-medium text-white/70">
+                <p className="mt-0.5 text-micro leading-snug font-medium text-white/75 sm:text-xs">
                   {isOverall ? copy.subtitleOverall : copy.subtitleGw}
                 </p>
               </div>

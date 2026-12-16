@@ -4618,7 +4618,7 @@ export const ar: Dictionary = {
     gwLabel: "الجولة {gw}",
     gwShort: "الجولة {gw}",
     overallLabel: "إجمالي الموسم",
-    overallLink: "الإجمالي",
+    overallLink: "الموسم",
     overallSwitchLabel: "دريم تيم الموسم",
     backToGwLabel: "الجولة {gw}",
     prevGwAria: "الجولة السابقة",

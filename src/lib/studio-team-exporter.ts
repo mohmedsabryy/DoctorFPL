@@ -2,6 +2,7 @@
 
 import { LION_CROWN_D, LION_HEX_BODY_D } from "@/components/brand-icons";
 import { getDictionary } from "@/i18n/dictionaries";
+import { proxyRemoteImageUrl } from "@/lib/image-proxy";
 import { getPlayerImage } from "@/lib/player-image";
 import {
   drawAvailabilityTriangleBadge,
@@ -66,20 +67,14 @@ async function loadTeamSlotVisual(params: {
 
   const hdUrl = getPlayerImage(player.code, 500);
   if (hdUrl) {
-    const proxiedHd = `/_next/image?url=${encodeURIComponent(hdUrl)}&w=384&q=95`;
-    const viaHd = await loadImage(proxiedHd, false);
+    const viaHd = await loadImage(proxyRemoteImageUrl(hdUrl), false);
     if (viaHd) return { img: viaHd, kind: "photo" };
-    const directHd = await loadImage(hdUrl, true);
-    if (directHd) return { img: directHd, kind: "photo" };
   }
 
   const midUrl = getPlayerImage(player.code, 110);
   if (midUrl) {
-    const proxiedMid = `/_next/image?url=${encodeURIComponent(midUrl)}&w=256&q=95`;
-    const viaMid = await loadImage(proxiedMid, false);
+    const viaMid = await loadImage(proxyRemoteImageUrl(midUrl), false);
     if (viaMid) return { img: viaMid, kind: "photo" };
-    const directMid = await loadImage(midUrl, true);
-    if (directMid) return { img: directMid, kind: "photo" };
   }
 
   const fallbackKit = await loadKitVisual(

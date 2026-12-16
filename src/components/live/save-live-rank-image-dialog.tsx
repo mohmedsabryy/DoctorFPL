@@ -19,6 +19,7 @@ import {
 import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
+import { proxyRemoteImageUrl } from "@/lib/image-proxy";
 import { getPlayerImage } from "@/lib/player-image";
 import { getTeamBadge } from "@/lib/team-badge";
 import { toastError, toastSuccess } from "@/lib/toast";
@@ -116,21 +117,18 @@ function loadImg(src: string, anon = false): Promise<HTMLImageElement | null> {
 async function loadPortrait(code: number): Promise<HTMLImageElement | null> {
   const hd = getPlayerImage(code, 500);
   if (hd) {
-    const proxied = `/_next/image?url=${encodeURIComponent(hd)}&w=384&q=95`;
-    const viaProxy = await loadImg(proxied, false);
+    const viaProxy = await loadImg(proxyRemoteImageUrl(hd), false);
     if (viaProxy) return viaProxy;
   }
   const fallback = getPlayerImage(code, 110);
   if (!fallback) return null;
-  const proxiedFb = `/_next/image?url=${encodeURIComponent(fallback)}&w=256&q=95`;
-  return (await loadImg(proxiedFb, false)) ?? loadImg(fallback, true);
+  return (await loadImg(proxyRemoteImageUrl(fallback), false)) ?? loadImg(fallback, true);
 }
 
 async function loadCrest(code: number): Promise<HTMLImageElement | null> {
   const url = getTeamBadge(code);
   if (!url) return null;
-  const proxied = `/_next/image?url=${encodeURIComponent(url)}&w=96&q=95`;
-  return (await loadImg(proxied, false)) ?? loadImg(url, true);
+  return (await loadImg(proxyRemoteImageUrl(url), false)) ?? loadImg(url, true);
 }
 
 type CardTokens = {

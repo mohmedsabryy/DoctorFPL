@@ -24,6 +24,7 @@ import type {
   ResolvedPlannerGwState,
   ResolvedSquadPlayer,
 } from "@/lib/planner-types";
+import { proxyRemoteImageUrl } from "@/lib/image-proxy";
 import { getPlayerImage } from "@/lib/player-image";
 import { getTeamBadge } from "@/lib/team-badge";
 import { toastError, toastSuccess } from "@/lib/toast";
@@ -79,17 +80,16 @@ function loadSingleImage(
 async function loadPlayerCutout(code: number): Promise<HTMLImageElement | null> {
   const hdUrl = getPlayerImage(code, 500);
   if (hdUrl) {
-    const proxiedHd = `/_next/image?url=${encodeURIComponent(hdUrl)}&w=384&q=95`;
-    const viaHdProxy = await loadSingleImage(proxiedHd, false);
+    const viaHdProxy = await loadSingleImage(proxyRemoteImageUrl(hdUrl), false);
     if (viaHdProxy) return viaHdProxy;
-    const directHd = await loadSingleImage(hdUrl, true);
-    if (directHd) return directHd;
   }
 
   const fallbackUrl = getPlayerImage(code, 110);
   if (!fallbackUrl) return null;
-  const proxiedFallback = `/_next/image?url=${encodeURIComponent(fallbackUrl)}&w=256&q=95`;
-  const viaFallbackProxy = await loadSingleImage(proxiedFallback, false);
+  const viaFallbackProxy = await loadSingleImage(
+    proxyRemoteImageUrl(fallbackUrl),
+    false
+  );
   if (viaFallbackProxy) return viaFallbackProxy;
   return loadSingleImage(fallbackUrl, true);
 }
@@ -97,8 +97,7 @@ async function loadPlayerCutout(code: number): Promise<HTMLImageElement | null> 
 async function loadClubCrest(code: number): Promise<HTMLImageElement | null> {
   const url = getTeamBadge(code);
   if (!url) return null;
-  const proxied = `/_next/image?url=${encodeURIComponent(url)}&w=96&q=95`;
-  const viaProxy = await loadSingleImage(proxied, false);
+  const viaProxy = await loadSingleImage(proxyRemoteImageUrl(url), false);
   if (viaProxy) return viaProxy;
   return loadSingleImage(url, true);
 }

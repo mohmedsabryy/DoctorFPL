@@ -11,6 +11,7 @@ import type {
   DreamTeamBoardData,
   DreamTeamPlayerItem,
 } from "@/lib/dream-team-types";
+import { proxyRemoteImageUrl } from "@/lib/image-proxy";
 import { getPlayerImage } from "@/lib/player-image";
 import {
   drawRoundedRect,
@@ -31,34 +32,28 @@ import {
 const PLACEHOLDER_PHOTO_SRC = "/images/player-placeholder.svg";
 
 /**
- * Always loads the player's official Premier League cutout photo
- * (`500` -> `110` -> `40` -> silhouette fallback, never club jerseys).
+ * Always loads the player's official Premier League cutout photo via the
+ * same-origin allowlisted image proxy (`500` -> `110` -> `40` -> silhouette
+ * fallback, never club jerseys).
  */
 async function loadDreamTeamPhoto(
   player: DreamTeamPlayerItem
 ): Promise<{ img: HTMLImageElement | null; isPlaceholder: boolean }> {
   const hdUrl = getPlayerImage(player.code, 500);
   if (hdUrl) {
-    const proxied = `/_next/image?url=${encodeURIComponent(hdUrl)}&w=384&q=95`;
-    const viaProxy = await loadImage(proxied, false);
+    const viaProxy = await loadImage(proxyRemoteImageUrl(hdUrl), false);
     if (viaProxy) return { img: viaProxy, isPlaceholder: false };
-    const direct = await loadImage(hdUrl, true);
-    if (direct) return { img: direct, isPlaceholder: false };
   }
 
   const midUrl = getPlayerImage(player.code, 110);
   if (midUrl) {
-    const proxied = `/_next/image?url=${encodeURIComponent(midUrl)}&w=256&q=95`;
-    const viaProxy = await loadImage(proxied, false);
+    const viaProxy = await loadImage(proxyRemoteImageUrl(midUrl), false);
     if (viaProxy) return { img: viaProxy, isPlaceholder: false };
-    const direct = await loadImage(midUrl, true);
-    if (direct) return { img: direct, isPlaceholder: false };
   }
 
   const smallUrl = getPlayerImage(player.code, 40);
   if (smallUrl) {
-    const proxied = `/_next/image?url=${encodeURIComponent(smallUrl)}&w=128&q=95`;
-    const viaProxy = await loadImage(proxied, false);
+    const viaProxy = await loadImage(proxyRemoteImageUrl(smallUrl), false);
     if (viaProxy) return { img: viaProxy, isPlaceholder: false };
   }
 

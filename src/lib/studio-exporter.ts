@@ -2,6 +2,7 @@
 
 import { LION_CROWN_D, LION_HEX_BODY_D } from "@/components/brand-icons";
 import { getDictionary } from "@/i18n/dictionaries";
+import { proxyRemoteImageUrl } from "@/lib/image-proxy";
 import { getPlayerImage } from "@/lib/player-image";
 import {
   computeFixturePillMetrics,
@@ -210,6 +211,14 @@ export function loadImage(
   }
 
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (result: HTMLImageElement | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve(result);
+    };
+    const timer = window.setTimeout(() => finish(null), 8000);
     const img = new window.Image();
     if (anonymous) img.crossOrigin = "anonymous";
     img.onload = () => {
@@ -218,9 +227,9 @@ export function loadImage(
         if (firstKey) IMAGE_CACHE.delete(firstKey);
       }
       IMAGE_CACHE.set(src, img);
-      resolve(img);
+      finish(img);
     };
-    img.onerror = () => resolve(null);
+    img.onerror = () => finish(null);
     img.src = src;
   });
 }
@@ -230,8 +239,7 @@ export async function loadTeamBadgeImg(
 ): Promise<HTMLImageElement | null> {
   const url = getTeamBadge(teamCode);
   if (!url) return null;
-  const proxied = `/_next/image?url=${encodeURIComponent(url)}&w=128&q=95`;
-  const viaProxy = await loadImage(proxied, false);
+  const viaProxy = await loadImage(proxyRemoteImageUrl(url), false);
   if (viaProxy) return viaProxy;
   return loadImage(url, true);
 }
@@ -281,20 +289,14 @@ export async function loadPlayerVisual(params: {
 
   const hdUrl = getPlayerImage(player.code, 500);
   if (hdUrl) {
-    const proxiedHd = `/_next/image?url=${encodeURIComponent(hdUrl)}&w=640&q=95`;
-    const viaHdProxy = await loadImage(proxiedHd, false);
+    const viaHdProxy = await loadImage(proxyRemoteImageUrl(hdUrl), false);
     if (viaHdProxy) return { img: viaHdProxy, kind: "photo" };
-    const directHd = await loadImage(hdUrl, true);
-    if (directHd) return { img: directHd, kind: "photo" };
   }
 
   const midUrl = getPlayerImage(player.code, 110);
   if (midUrl) {
-    const proxiedMid = `/_next/image?url=${encodeURIComponent(midUrl)}&w=256&q=95`;
-    const viaMidProxy = await loadImage(proxiedMid, false);
+    const viaMidProxy = await loadImage(proxyRemoteImageUrl(midUrl), false);
     if (viaMidProxy) return { img: viaMidProxy, kind: "photo" };
-    const directMid = await loadImage(midUrl, true);
-    if (directMid) return { img: directMid, kind: "photo" };
   }
 
   const fallbackKit = await loadKitVisual(player.team.code, isGk);
@@ -347,20 +349,14 @@ async function loadSlotVisual(params: {
   if (player) {
     const hdUrl = getPlayerImage(player.code, 500);
     if (hdUrl) {
-      const proxiedHd = `/_next/image?url=${encodeURIComponent(hdUrl)}&w=640&q=95`;
-      const viaHdProxy = await loadImage(proxiedHd, false);
+      const viaHdProxy = await loadImage(proxyRemoteImageUrl(hdUrl), false);
       if (viaHdProxy) return { img: viaHdProxy, kind: "photo" };
-      const directHd = await loadImage(hdUrl, true);
-      if (directHd) return { img: directHd, kind: "photo" };
     }
 
     const midUrl = getPlayerImage(player.code, 110);
     if (midUrl) {
-      const proxiedMid = `/_next/image?url=${encodeURIComponent(midUrl)}&w=256&q=95`;
-      const viaMidProxy = await loadImage(proxiedMid, false);
+      const viaMidProxy = await loadImage(proxyRemoteImageUrl(midUrl), false);
       if (viaMidProxy) return { img: viaMidProxy, kind: "photo" };
-      const directMid = await loadImage(midUrl, true);
-      if (directMid) return { img: directMid, kind: "photo" };
     }
 
     const fallbackKit = await loadKitVisual(

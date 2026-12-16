@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { NextRequest } from "next/server";
+import { GET as imageProxyGet } from "@/app/api/image-proxy/route";
+import { getPlayerImage } from "@/lib/player-image";
 import {
   computeOfficialDreamTeamFallback,
   formatDreamTeamCardName,
@@ -126,8 +129,45 @@ async function main() {
   assert.equal(overall.players.length, 11);
   assert.ok(overall.totalPoints > 500, "Season Overall Dream Team points must be cumulative");
 
+  console.log("5. Verifying /api/image-proxy allowlist, real PL 500x500 cutout fetch & RAM cache...");
+  const badHostRes = await imageProxyGet(
+    new NextRequest("http://localhost/api/image-proxy?url=https://evil.example/x.png")
+  );
+  assert.equal(badHostRes.status, 400, "Disallowed host must be rejected with 400");
+
+  const traversalRes = await imageProxyGet(
+    new NextRequest(
+      "http://localhost/api/image-proxy?url=https://resources.premierleague.com/../etc/passwd"
+    )
+  );
+  assert.equal(traversalRes.status, 400, "Path traversal must be rejected with 400");
+
+  const topPhotoUrl = getPlayerImage(gw15.topPlayer.code, 500);
+  assert.ok(topPhotoUrl, "GW15 top player must produce a valid 500x500 CDN URL");
+  const t0 = Date.now();
+  const proxyRes1 = await imageProxyGet(
+    new NextRequest(
+      `http://localhost/api/image-proxy?url=${encodeURIComponent(topPhotoUrl)}`
+    )
+  );
+  const bytes1 = await proxyRes1.arrayBuffer();
+  const firstMs = Date.now() - t0;
+  assert.equal(proxyRes1.status, 200, "Official PL 500x500 cutout must return 200");
+  assert.ok(bytes1.byteLength > 10000, "Proxied cutout must contain real PNG bytes");
+
+  const t1 = Date.now();
+  const proxyRes2 = await imageProxyGet(
+    new NextRequest(
+      `http://localhost/api/image-proxy?url=${encodeURIComponent(topPhotoUrl)}`
+    )
+  );
+  const bytes2 = await proxyRes2.arrayBuffer();
+  const cachedMs = Date.now() - t1;
+  assert.equal(proxyRes2.status, 200);
+  assert.equal(bytes2.byteLength, bytes1.byteLength);
+
   console.log(
-    `ALL DREAM TEAM CHECKS PASSED! (GW15: ${gw15.formation} ${gw15.totalPoints}pts top=${gw15.topPlayer.webName}, GW7 maxClub=${maxClub7}, Overall: ${overall.formation} ${overall.totalPoints}pts top=${overall.topPlayer.webName})`
+    `ALL DREAM TEAM CHECKS PASSED! (GW15: ${gw15.formation} ${gw15.totalPoints}pts top=${gw15.topPlayer.webName}, GW7 maxClub=${maxClub7}, Overall: ${overall.formation} ${overall.totalPoints}pts top=${overall.topPlayer.webName}, ImageProxy: ${bytes1.byteLength}B ${firstMs}ms -> ${cachedMs}ms cached)`
   );
 }
 

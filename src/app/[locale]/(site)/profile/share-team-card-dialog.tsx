@@ -24,6 +24,7 @@ import {
   type FplChipCode,
   type FplManagerHistory,
 } from "@/lib/profile";
+import { proxyRemoteImageUrl } from "@/lib/image-proxy";
 import { getTeamBadge } from "@/lib/team-badge";
 import { toastError, toastSuccess } from "@/lib/toast";
 
@@ -96,8 +97,7 @@ async function loadSafeCanvasImage(
   if (!remote) {
     return loadSingleImage(url, false);
   }
-  const proxied = `/_next/image?url=${encodeURIComponent(url)}&w=128&q=95`;
-  const viaProxy = await loadSingleImage(proxied, false);
+  const viaProxy = await loadSingleImage(proxyRemoteImageUrl(url), false);
   if (viaProxy) return viaProxy;
   return loadSingleImage(url, true);
 }

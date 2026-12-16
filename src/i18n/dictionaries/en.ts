@@ -4640,8 +4640,8 @@ export const en = {
     metaDescription:
       "Explore the official Fantasy Premier League Gameweek Dream Team and Season Overall XI with Player of the Week, full match stats, and instant shareable pitch graphics.",
     title: "Dream Team",
-    subtitleGw: "Official FPL Team of the Week",
-    subtitleOverall: "Official Season Dream Team",
+    subtitleGw: "FPL Team of the Week",
+    subtitleOverall: "FPL Season Dream Team",
     gwLabel: "Gameweek {gw}",
     gwShort: "GW {gw}",
     overallLabel: "Season Overall",
