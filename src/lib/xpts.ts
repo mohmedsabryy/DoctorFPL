@@ -1381,6 +1381,8 @@ function calibratePlayerSkillsAndRole(
   let wGoals = 0;
   let wAssists = 0;
   let wDefcon = 0;
+  let recentActualGA = 0;
+  let recentStartsCount = 0;
   let recentUnluckyDiff = 0;
   let recentExpectedGI = 0;
 
@@ -1392,8 +1394,8 @@ function calibratePlayerSkillsAndRole(
       wNineties += decay * (app.minutes / 90);
       wGoals +=
         decay *
-        (0.9 * Math.max(0, app.expectedGoals) * posXgConv +
-          0.1 * Math.max(0, app.goals));
+        (0.85 * Math.max(0, app.expectedGoals) * posXgConv +
+          0.15 * Math.max(0, app.goals));
       wAssists +=
         decay *
         ((1 - assistActualWeight) * Math.max(0, app.expectedAssists) * posXaConv +
@@ -1403,7 +1405,8 @@ function calibratePlayerSkillsAndRole(
 
     const fullStarts = appearances.filter((a) => a.minutes >= 45);
     const last4Starts = fullStarts.slice(-4);
-    const recentActualGA = last4Starts.reduce(
+    recentStartsCount = last4Starts.length;
+    recentActualGA = last4Starts.reduce(
       (sum, a) => sum + Math.max(0, a.goals) + Math.max(0, a.assists),
       0
     );
@@ -1481,7 +1484,7 @@ function calibratePlayerSkillsAndRole(
   let ewmaXa90: number | null = null;
   let ewmaDefcon90: number | null = null;
   if (appearances.length >= 3) {
-    const ewmaPrior = 3.6;
+    const ewmaPrior = 2.8;
     ewmaXg90 = (wGoals + seasonShrunkXg90 * ewmaPrior) / (wNineties + ewmaPrior);
     ewmaXa90 = (wAssists + seasonShrunkXa90 * ewmaPrior) / (wNineties + ewmaPrior);
     ewmaDefcon90 = (wDefcon + priorDefcon * 2.2) / (wNineties + 2.2);
@@ -1503,15 +1506,16 @@ function calibratePlayerSkillsAndRole(
     1.12
   );
 
-  // Anchor 72% on full-season Opta rate + 28% hierarchical EWMA recency
+  // Anchor 62% on full-season Opta rate + 38% hierarchical EWMA recency
+  // (effective ~77% proven season baseline / ~23% recent form after inner EWMA shrinkage)
   const baseCalibratedXg90 =
     ewmaXg90 !== null
-      ? 0.72 * seasonShrunkXg90 + 0.28 * ewmaXg90
+      ? 0.62 * seasonShrunkXg90 + 0.38 * ewmaXg90
       : seasonShrunkXg90;
   const calibratedXg90 = baseCalibratedXg90 * finishingSkillFactor;
   const calibratedXa90 =
     ewmaXa90 !== null
-      ? 0.72 * seasonShrunkXa90 + 0.28 * ewmaXa90
+      ? 0.62 * seasonShrunkXa90 + 0.38 * ewmaXa90
       : seasonShrunkXa90;
 
   // 3. DEFCON Monster Detection (`Muharemović` high-volume ball-recovery floor)
@@ -1610,8 +1614,13 @@ function calibratePlayerSkillsAndRole(
     (startsLast3 >= 2 &&
       safeStarts >= 5 &&
       appearances.length >= 4 &&
-      recentEwmaXgi90 >=
-        Math.max(posId === 2 ? 0.24 : 0.34, rawSeasonXgi90 * 1.2))
+      (recentEwmaXgi90 >=
+        Math.max(posId === 2 ? 0.24 : 0.34, rawSeasonXgi90 * 1.15) ||
+        (posId >= 3 &&
+          recentStartsCount >= 4 &&
+          recentActualGA >= 3 &&
+          recentExpectedGI >= 1.8 &&
+          recentEwmaXgi90 >= rawSeasonXgi90 * 1.04)))
   ) {
     trajectory = "rising";
   } else if (
@@ -1624,8 +1633,10 @@ function calibratePlayerSkillsAndRole(
     posId >= 3 &&
     safeMinutes >= 450 &&
     appearances.length >= 4 &&
-    recentEwmaXgi90 < rawSeasonXgi90 * 0.6 &&
-    recentEwmaXgi90 < 0.21
+    ((recentEwmaXgi90 < rawSeasonXgi90 * 0.65 && recentEwmaXgi90 < 0.32) ||
+      (recentStartsCount >= 4 &&
+        recentActualGA === 0 &&
+        recentExpectedGI < Math.max(0.7, rawSeasonXgi90 * 4 * 0.45)))
   ) {
     trajectory = "cooling";
   }
@@ -2219,12 +2230,15 @@ export function calculatePlayerNextGwXpts(
   const shrunkYellow90 = (safeYellows + 0.13 * 5) / (nineties + 5);
   const goalPts = GOAL_POINTS[posId] ?? 4;
 
-  // Underlying trajectory skill scale (replaces naive FPL points-form chasing)
+  // Underlying trajectory skill scale (replaces naive FPL points-form chasing;
+  // avoids inflating cold defenders on `due_haul` when their goals/assists have dried up)
   const trajectorySkillScale =
     cal.profile.trajectory === "rising"
       ? 1.05
       : cal.profile.trajectory === "due_haul"
-        ? 1.03
+        ? posId >= 3
+          ? 1.025
+          : 1.0
         : cal.profile.trajectory === "cooling"
           ? 0.94
           : 1.0;

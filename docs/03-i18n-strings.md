@@ -4439,7 +4439,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | Key | English | العربية |
 |---|---|---|
 | `ask.steps.checking_squad` | Checking your squad, bank & FTs... | جاري فحص تشكيلتك والبنك والتبديلات... |
-| `ask.steps.computing_captaincy` | Computing GW xPts, haul odds & All-Time picks... | جاري حساب توقعات الجولة وفرصة الهول والمصنفين... |
+| `ask.steps.computing_captaincy` | Computing GW xPts, haul odds & All-Time picks... | جاري حساب توقعات الجولة وفرصة الـ ⁦+10⁩ نقاط والمصنفين... |
 | `ask.steps.solving_transfers` | Solving legal transfer routes & hit payoff... | جاري تحليل أفضل التبديلات وحساب السالب 4... |
 | `ask.steps.comparing_players` | Comparing xPts, underlying stats & fixtures... | جاري مقارنة التوقعات والإحصائيات والجدول... |
 | `ask.steps.scouting_market` | Scouting 2026/27 players & differentials... | جاري البحث في سوق لاعبي 2026/27 والديفرينشال... |
@@ -4459,7 +4459,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.captaincySquadBadge` | Your Squad | من تشكيلتك |
 | `ask.cards.captaincyLeagueBadge` | Top League Picks | أقوى خيارات الجولة |
 | `ask.cards.predictedPts` | xPts | توقع النقاط |
-| `ask.cards.haulOdds` | Haul | هول |
+| `ask.cards.haulOdds` | Haul | ⁦+10⁩ نقاط |
 | `ask.cards.price` | Price | السعر |
 | `ask.cards.owned` | Owned | الملكية |
 | `ask.cards.points` | Pts | النقاط |

@@ -426,6 +426,18 @@ async function main() {
   );
   assert.equal(tCapGuest.uiBlock?.kind, "captaincy_grid");
   assert.equal(tCapGuest.uiBlock.scopedToSquad, false);
+  assert.equal(tCapGuest.uiBlock.candidates.length, 4);
+  const guestClubIds = new Set(tCapGuest.uiBlock.candidates.map((c) => c.teamId));
+  const hasAnyDgwGuest = tCapGuest.uiBlock.candidates.some((c) => c.isDoubleGw);
+  assert.ok(
+    hasAnyDgwGuest || guestClubIds.size === tCapGuest.uiBlock.candidates.length,
+    "general captaincy featured cards must enforce club diversity on single GWs"
+  );
+  assert.ok(
+    Array.isArray(tCapGuest.llmData.otherStrongOptions) &&
+      tCapGuest.llmData.otherStrongOptions.length >= 3,
+    "general captaincy must surface extra attacking options for LLM awareness"
+  );
 
   // Guest transfer request must gracefully emit inline link_fpl_prompt
   assert.equal(tTransGuest.uiBlock?.kind, "link_fpl_prompt");

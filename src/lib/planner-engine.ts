@@ -3973,11 +3973,11 @@ function computeCaptaincyAdvice(
         : Math.min(1.72, Math.pow(Math.max(0, own) / 48, 0.92) * 1.72);
     const roleBonus =
       s.player.position.id >= 3
-        ? 0.3
+        ? 0.38
         : s.player.position.id === 2
           ? profile?.isOopAttacker
-            ? 0.22
-            : -0.35
+            ? -0.15
+            : -0.75
           : -1.8;
 
     const inCrisis = isClubInSevereCrisis(s.player.team.id, clubHealthByTeamId);
@@ -3990,16 +3990,24 @@ function computeCaptaincyAdvice(
     const matchupAdj = isDgw
       ? 1.25
       : Math.min(0.75, Math.max(-0.85, (3.08 - avgMatchDiff) * 0.45));
-    const penBonus = s.player.penaltiesOrder === 1 ? 0.36 : 0;
+    const penBonus = s.player.penaltiesOrder === 1 ? 0.28 : 0;
+    const formVal = s.player.form ?? 0;
+    const formAdj =
+      formVal >= 5.5
+        ? 0.22
+        : formVal < 2.8 && profile?.trajectory !== "returning_star"
+          ? -0.22
+          : 0;
     const droppedPen = profile?.trajectory === "dropped_risk" ? -2.2 : 0;
 
     return (
-      s.gwXpts * 1.44 +
-      haulProb * 3.1 +
+      s.gwXpts * 1.46 +
+      haulProb * 3.8 +
       eoShield +
       roleBonus +
       matchupAdj +
       penBonus +
+      formAdj +
       crisisPen +
       droppedPen
     );
@@ -4062,13 +4070,18 @@ function computeCaptaincyAdvice(
     const isDgw = s.gwFixtures.length >= 2;
     const avgMatchDiff = getAvgTrueMatchDiff(s);
 
-    // Defenders qualify when playing OOP Winger/Wing-Back, in a DGW, or carrying genuine haul + DEFCON/xGI upside
+    // Defenders qualify only when playing in-form OOP Winger/Wing-Back, in a DGW,
+    // or carrying genuine high-haul + DEFCON/xGI upside (blocks cold defenders from stealing armband)
     if (s.player.position.id === 2) {
+      const formVal = s.player.form ?? 0;
       const hasDefCeiling =
-        Boolean(profile?.isOopAttacker) ||
         isDgw ||
-        (haulProb >= 0.16 &&
-          ((s.player.xgiPer90 ?? 0) >= 0.22 ||
+        (Boolean(profile?.isOopAttacker) &&
+          haulProb >= 0.18 &&
+          (formVal >= 3.5 || s.gwXpts >= 6.0)) ||
+        (haulProb >= 0.18 &&
+          formVal >= 3.8 &&
+          ((s.player.xgiPer90 ?? 0) >= 0.24 ||
             Boolean(profile?.isDefconMonster)));
       if (!hasDefCeiling) return false;
     }
@@ -4094,7 +4107,7 @@ function computeCaptaincyAdvice(
       if (!talismanOk && !softMatchOk) return false;
     }
 
-    if (s.gwXpts < 4.2 || haulProb < 0.12) return false;
+    if (s.gwXpts < 4.2 || haulProb < 0.13) return false;
 
     const maxGap =
       normalNode.gwFixtures.length >= 2 && !isDgw ? 3.8 : 2.95;
@@ -4104,7 +4117,7 @@ function computeCaptaincyAdvice(
   };
 
   // When Safe Pick is a mega-owned template anchor (>=58%, e.g. Haaland 76% -> ~135% EO),
-  // any non-anchor up to 35% ownership (e.g. Evanilson 30.4% vs HUL H) carries <10% captaincy EO
+  // any non-anchor up to 35% ownership (e.g. Evanilson 31.4% vs COV H) carries <10% captaincy EO
   // and acts as a genuine high-leverage differential against the field.
   const primaryDiffCap = normalOwn >= 58 ? 35 : 25;
   let diffEligible = fitPlaying.filter((s) =>
@@ -4125,32 +4138,56 @@ function computeCaptaincyAdvice(
       const profile = s.player.tacticalProfile;
       const avgMatchDiff = getAvgTrueMatchDiff(s);
       const isDgw = s.gwFixtures.length >= 2;
+      const formVal = s.player.form ?? 0;
 
-      const upsideCore = haulProb * 13.5 + s.gwXpts * 1.24;
+      // Ground differential captaincy primarily in xPts + 10+ point haul ceiling,
+      // home matchup quality, and live form — preventing low-ownership or tag double-counting
+      // from promoting weaker away picks (e.g. 4.4 xP away) over 5.2 xP home strikers.
+      const upsideCore = s.gwXpts * 1.55 + haulProb * 14.5;
+      const posEdge =
+        s.player.position.id >= 3
+          ? 0.35
+          : profile?.isOopAttacker
+            ? -0.25
+            : -0.95;
       const leverageAnchor = normalOwn >= 58 ? 28 : 24;
       const lowOwnLeverage = Math.min(
-        1.75,
-        Math.max(-0.45, (leverageAnchor - own) * 0.08)
+        0.65,
+        Math.max(-0.15, (leverageAnchor - own) * 0.03)
       );
-      const oopEdge = profile?.isOopAttacker
-        ? 0.82 + profile.oopIndex * 0.5
-        : 0;
-      const talismanEdge = profile?.isClubTalisman ? 0.72 : 0;
+      const talismanEdge = profile?.isClubTalisman ? 0.25 : 0;
+      const formEdge =
+        formVal >= 5.5
+          ? 0.38
+          : formVal >= 4.2
+            ? 0.14
+            : formVal < 3.5 && profile?.trajectory !== "returning_star"
+              ? -0.35
+              : 0;
       const trajectoryEdge =
-        profile?.trajectory === "rising" || profile?.trajectory === "due_haul"
-          ? 0.58
-          : profile?.trajectory === "cooling"
-            ? -0.65
-            : 0;
-      const defconEdge = profile?.isDefconMonster ? 0.38 : 0;
-      const matchupEdge = isDgw
-        ? 1.2
-        : Math.min(0.95, Math.max(-0.8, (3.15 - avgMatchDiff) * 0.55));
+        profile?.trajectory === "rising"
+          ? 0.42
+          : profile?.trajectory === "due_haul" && s.player.position.id >= 3
+            ? 0.2
+            : profile?.trajectory === "cooling"
+              ? -0.65
+              : 0;
+      const defconEdge = profile?.isDefconMonster ? 0.15 : 0;
+      const homeEdge = isDgw
+        ? 0.15
+        : s.gwFixtures[0]?.isHome
+          ? 0.22
+          : -0.18;
+      const matchupEdge =
+        (isDgw
+          ? 1.35
+          : Math.min(0.85, Math.max(-0.75, (3.05 - avgMatchDiff) * 0.5))) +
+        homeEdge;
       const setPieceEdge =
         s.player.penaltiesOrder === 1
-          ? 0.48
+          ? 0.22
           : s.player.cornersOrder === 1 || s.player.freekicksOrder === 1
-            ? 0.22
+            ? 0.1
             : 0;
       const inCrisis = isClubInSevereCrisis(
         s.player.team.id,
@@ -4164,9 +4201,10 @@ function computeCaptaincyAdvice(
 
       return (
         upsideCore +
+        posEdge +
         lowOwnLeverage +
-        oopEdge +
         talismanEdge +
+        formEdge +
         trajectoryEdge +
         defconEdge +
         matchupEdge +
@@ -4227,6 +4265,291 @@ function computeCaptaincyAdvice(
   }
 
   return { normal: normalPick, aggressive: aggressivePick };
+}
+
+export type LeagueCaptaincyBoard = {
+  featured: PlannerPlayer[];
+  extraOptions: PlannerPlayer[];
+  safeId: number | null;
+  diffId: number | null;
+};
+
+/**
+ * League-wide FPL Captaincy Engine (shared by Ask Doctor general captaincy mode).
+ *
+ * Ranks attacking captaincy merit (xPts + 10+ point haul ceiling + EO rank shield +
+ * live recent form + home matchup quality), filters out low-ceiling defenders, and
+ * enforces club diversity so top attacking options across clubs (e.g. MCI, BHA, BOU,
+ * ARS, LEE) surface cleanly instead of raw xPts centre-backs or same-club duplicates.
+ */
+export function computeLeagueCaptaincyBoard({
+  dataset,
+  gwId,
+}: {
+  dataset: PlannerDataset;
+  gwId: number;
+}): LeagueCaptaincyBoard {
+  const clubHealthByTeamId = dataset.clubHealthByTeamId;
+
+  const isFitCandidate = (p: PlannerPlayer, strictDefGate: boolean): boolean => {
+    if (p.position.id === 1) return false;
+    if (p.status === "i" || p.status === "s" || p.status === "u") return false;
+    if (p.chanceOfPlaying !== null && p.chanceOfPlaying < 75) return false;
+    const fxs = dataset.teamFixtures[p.team.id]?.[gwId] ?? [];
+    if (fxs.length === 0) return false;
+    const xpts = getPlayerGwXpts(p, gwId);
+    if (xpts < (strictDefGate ? 3.8 : 0.1)) return false;
+
+    const profile = p.tacticalProfile;
+    if (strictDefGate) {
+      if (profile?.trajectory === "dropped_risk") return false;
+      if (p.rotationRiskByGw?.[gwId] === "high") return false;
+      if (p.position.id === 2) {
+        const isDgw = fxs.length >= 2;
+        const haulProb = getPlayerGwHaulProb(p, gwId);
+        const formVal = p.form ?? 0;
+        // Defenders only earn league-wide captaincy cards on a DGW or elite in-form OOP explosion
+        const qualifies =
+          isDgw ||
+          (Boolean(profile?.isOopAttacker) &&
+            haulProb >= 0.22 &&
+            formVal >= 4.0 &&
+            xpts >= 6.0);
+        if (!qualifies) return false;
+      }
+    }
+    return true;
+  };
+
+  let pool = dataset.players.filter((p) => isFitCandidate(p, true));
+  if (pool.length < 4) {
+    pool = dataset.players.filter((p) => isFitCandidate(p, false));
+  }
+  if (pool.length === 0) {
+    return { featured: [], extraOptions: [], safeId: null, diffId: null };
+  }
+
+  const getAvgDiff = (p: PlannerPlayer): number => {
+    const fxs = dataset.teamFixtures[p.team.id]?.[gwId] ?? [];
+    if (fxs.length === 0) return 4.5;
+    const sum = fxs.reduce(
+      (acc, fx) => acc + getTrueMatchupDifficulty(p, fx, clubHealthByTeamId),
+      0
+    );
+    return sum / fxs.length;
+  };
+
+  const scoreSafe = (p: PlannerPlayer): number => {
+    const fxs = dataset.teamFixtures[p.team.id]?.[gwId] ?? [];
+    const isDgw = fxs.length >= 2;
+    const xpts = getPlayerGwXpts(p, gwId);
+    const haulProb = getPlayerGwHaulProb(p, gwId);
+    const own = p.selectedByPercent ?? 0;
+    const profile = p.tacticalProfile;
+    const avgDiff = getAvgDiff(p);
+    const formVal = p.form ?? 0;
+
+    const eoShield =
+      own >= 50
+        ? 1.9 + Math.min(0.95, (own - 50) * 0.032)
+        : Math.min(1.72, Math.pow(Math.max(0, own) / 48, 0.92) * 1.72);
+    const roleBonus = p.position.id >= 3 ? 0.4 : -0.45;
+    const matchupAdj = isDgw
+      ? 1.25
+      : Math.min(0.75, Math.max(-0.85, (3.08 - avgDiff) * 0.45));
+    const penBonus = p.penaltiesOrder === 1 ? 0.25 : 0;
+    const formAdj =
+      formVal >= 5.5
+        ? 0.25
+        : formVal < 3.0 && profile?.trajectory !== "returning_star"
+          ? -0.25
+          : 0;
+    const crisisPen = isClubInSevereCrisis(p.team.id, clubHealthByTeamId)
+      ? profile?.isClubTalisman && avgDiff <= 2.8
+        ? -0.25
+        : -1.1
+      : 0;
+
+    return (
+      xpts * 1.48 +
+      haulProb * 4.2 +
+      eoShield +
+      roleBonus +
+      matchupAdj +
+      penBonus +
+      formAdj +
+      crisisPen
+    );
+  };
+
+  const scoreUpside = (p: PlannerPlayer): number => {
+    const fxs = dataset.teamFixtures[p.team.id]?.[gwId] ?? [];
+    const isDgw = fxs.length >= 2;
+    const xpts = getPlayerGwXpts(p, gwId);
+    const haulProb = getPlayerGwHaulProb(p, gwId);
+    const profile = p.tacticalProfile;
+    const avgDiff = getAvgDiff(p);
+    const formVal = p.form ?? 0;
+
+    const roleBonus = p.position.id >= 3 ? 0.35 : -0.35;
+    const homeEdge = isDgw ? 0.15 : fxs[0]?.isHome ? 0.22 : -0.18;
+    const matchupAdj =
+      (isDgw
+        ? 1.35
+        : Math.min(0.85, Math.max(-0.75, (3.05 - avgDiff) * 0.5))) + homeEdge;
+    const formEdge =
+      formVal >= 5.5
+        ? 0.42
+        : formVal >= 4.2
+          ? 0.16
+          : formVal < 3.5 && profile?.trajectory !== "returning_star"
+            ? -0.35
+            : 0;
+    const trajEdge =
+      profile?.trajectory === "rising"
+        ? 0.42
+        : profile?.trajectory === "due_haul" && p.position.id >= 3
+          ? 0.18
+          : profile?.trajectory === "cooling"
+            ? -0.65
+            : 0;
+    const penBonus =
+      p.penaltiesOrder === 1
+        ? 0.22
+        : p.cornersOrder === 1 || p.freekicksOrder === 1
+          ? 0.08
+          : 0;
+    const talismanBonus = profile?.isClubTalisman ? 0.22 : 0;
+    const crisisPen = isClubInSevereCrisis(p.team.id, clubHealthByTeamId)
+      ? profile?.isClubTalisman
+        ? -0.35
+        : -1.1
+      : 0;
+
+    return (
+      xpts * 1.52 +
+      haulProb * 14.5 +
+      roleBonus +
+      matchupAdj +
+      formEdge +
+      trajEdge +
+      penBonus +
+      talismanBonus +
+      crisisPen
+    );
+  };
+
+  const sortedSafe = [...pool].sort(
+    (a, b) =>
+      scoreSafe(b) - scoreSafe(a) ||
+      getPlayerGwXpts(b, gwId) - getPlayerGwXpts(a, gwId)
+  );
+  const safePick = sortedSafe[0]!;
+  const safeOwn = safePick.selectedByPercent ?? 0;
+
+  const sortedUpside = [...pool].sort(
+    (a, b) =>
+      scoreUpside(b) - scoreUpside(a) ||
+      getPlayerGwXpts(b, gwId) - getPlayerGwXpts(a, gwId)
+  );
+
+  const featured: PlannerPlayer[] = [safePick];
+  const seenIds = new Set<number>([safePick.id]);
+  const featuredClubs = new Set<number>([safePick.team.id]);
+
+  // Slot 2: Top overall attacking alternative (different club unless DGW)
+  const viceCand =
+    sortedUpside.find((p) => {
+      if (seenIds.has(p.id)) return false;
+      const isDgw = (dataset.teamFixtures[p.team.id]?.[gwId]?.length ?? 0) >= 2;
+      return isDgw || !featuredClubs.has(p.team.id);
+    }) ?? sortedUpside.find((p) => !seenIds.has(p.id));
+
+  if (viceCand) {
+    featured.push(viceCand);
+    seenIds.add(viceCand.id);
+    featuredClubs.add(viceCand.team.id);
+  }
+
+  // Slot 3: Best attacking Differential pick (<35% when Safe >=58%, else <25%)
+  const diffCap = safeOwn >= 58 ? 35 : 25;
+  const diffAnchor = safeOwn >= 58 ? 28 : 22;
+  const scoreDiff = (p: PlannerPlayer): number => {
+    const own = p.selectedByPercent ?? 0;
+    const ownEdge = Math.min(0.55, Math.max(-0.15, (diffAnchor - own) * 0.028));
+    return scoreUpside(p) + ownEdge;
+  };
+
+  const pickDiff = (cap: number, requireNewClub: boolean): PlannerPlayer | null => {
+    const cands = pool.filter((p) => {
+      if (seenIds.has(p.id)) return false;
+      if ((p.selectedByPercent ?? 0) >= cap) return false;
+      if (requireNewClub && featuredClubs.has(p.team.id)) return false;
+      return true;
+    });
+    if (cands.length === 0) return null;
+    cands.sort((a, b) => scoreDiff(b) - scoreDiff(a));
+    return cands[0]!;
+  };
+
+  let diffId: number | null = null;
+  if (viceCand && (viceCand.selectedByPercent ?? 0) < diffCap) {
+    // If #2 overall is already a true low-owned differential, keep it as diff
+    // and let slots 3 & 4 show the next two distinct-club attacking options.
+    diffId = viceCand.id;
+  } else {
+    const diffPick =
+      pickDiff(diffCap, true) ??
+      pickDiff(42, true) ??
+      pickDiff(diffCap, false) ??
+      pickDiff(42, false);
+    if (diffPick) {
+      diffId = diffPick.id;
+      featured.push(diffPick);
+      seenIds.add(diffPick.id);
+      featuredClubs.add(diffPick.team.id);
+    }
+  }
+
+  // Fill up to 4 featured visual cards with distinct-club attacking upside picks
+  for (const p of sortedUpside) {
+    if (featured.length >= 4) break;
+    if (seenIds.has(p.id)) continue;
+    const isDgw = (dataset.teamFixtures[p.team.id]?.[gwId]?.length ?? 0) >= 2;
+    if (!isDgw && featuredClubs.has(p.team.id)) continue;
+    featured.push(p);
+    seenIds.add(p.id);
+    featuredClubs.add(p.team.id);
+  }
+  for (const p of sortedUpside) {
+    if (featured.length >= 4) break;
+    if (seenIds.has(p.id)) continue;
+    featured.push(p);
+    seenIds.add(p.id);
+  }
+
+  // Extra strong attacking options (#5..#8) for Ask Doctor LLM awareness
+  // (allows up to 2 per club so e.g. both Tavernier & Evanilson vs COV H are visible)
+  const extraOptions: PlannerPlayer[] = [];
+  const clubCounts = new Map<number, number>();
+  for (const p of featured) {
+    clubCounts.set(p.team.id, (clubCounts.get(p.team.id) ?? 0) + 1);
+  }
+  for (const p of sortedUpside) {
+    if (extraOptions.length >= 5) break;
+    if (seenIds.has(p.id)) continue;
+    if ((clubCounts.get(p.team.id) ?? 0) >= 2) continue;
+    extraOptions.push(p);
+    seenIds.add(p.id);
+    clubCounts.set(p.team.id, (clubCounts.get(p.team.id) ?? 0) + 1);
+  }
+
+  return {
+    featured,
+    extraOptions,
+    safeId: safePick.id,
+    diffId: diffId ?? featured[1]?.id ?? null,
+  };
 }
 
 /**

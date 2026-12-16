@@ -41,6 +41,7 @@ import { lookupWhatIfCurveRank } from "@/lib/live-scoring";
 import {
   computeChipWindowRadar,
   computeDoctorSuggest,
+  computeLeagueCaptaincyBoard,
   FPL_FINAL_GW,
   getPlayerGwHaulProb,
   getPlayerGwXpts,
@@ -508,15 +509,32 @@ async function toolGetCaptaincyAnalysis(
   let safeId: number | null = null;
   let diffId: number | null = null;
   let candidatePool: PlannerPlayer[] = [];
+  let extraPool: PlannerPlayer[] = [];
 
   if (scopedToSquad && gwState) {
     const report = computeDoctorSuggest({ gwState, dataset: ctx.dataset });
     safeId = report.captaincy.normal?.node.player.id ?? null;
     diffId = report.captaincy.aggressive?.node.player.id ?? null;
 
+    const squadCaptainMerit = (p: PlannerPlayer, gwXpts: number): number => {
+      const haul = getPlayerGwHaulProb(p, gwId);
+      const posBonus =
+        p.position.id >= 3
+          ? 0.55
+          : p.tacticalProfile?.isOopAttacker
+            ? -0.15
+            : -0.85;
+      const formBonus = (p.form ?? 0) >= 5.0 ? 0.25 : 0;
+      return gwXpts * 1.4 + haul * 10 + posBonus + formBonus;
+    };
+
     const squadSorted = [...gwState.squad]
       .filter((s) => s.player.position.id !== 1 && s.gwXpts > 0)
-      .sort((a, b) => b.gwXpts - a.gwXpts)
+      .sort(
+        (a, b) =>
+          squadCaptainMerit(b.player, b.gwXpts) -
+            squadCaptainMerit(a.player, a.gwXpts) || b.gwXpts - a.gwXpts
+      )
       .map((s) => s.player);
 
     const picked: PlannerPlayer[] = [];
@@ -539,23 +557,18 @@ async function toolGetCaptaincyAnalysis(
       }
     }
     candidatePool = picked;
+    extraPool = squadSorted
+      .filter((p) => !seen.has(p.id) && p.position.id >= 3)
+      .slice(0, 2);
   } else {
-    candidatePool = [...ctx.dataset.players]
-      .filter(
-        (p) =>
-          p.position.id !== 1 &&
-          p.status !== "i" &&
-          p.status !== "s" &&
-          p.status !== "u" &&
-          getPlayerGwXpts(p, gwId) > 0
-      )
-      .sort((a, b) => getPlayerGwXpts(b, gwId) - getPlayerGwXpts(a, gwId))
-      .slice(0, 4);
-    safeId = candidatePool[0]?.id ?? null;
-    const diffCand = candidatePool
-      .slice(1)
-      .find((p) => (p.selectedByPercent ?? 0) < 25);
-    diffId = diffCand?.id ?? candidatePool[1]?.id ?? null;
+    const leagueBoard = computeLeagueCaptaincyBoard({
+      dataset: ctx.dataset,
+      gwId,
+    });
+    candidatePool = leagueBoard.featured;
+    extraPool = leagueBoard.extraOptions;
+    safeId = leagueBoard.safeId;
+    diffId = leagueBoard.diffId;
   }
 
   const candidates: AskCaptaincyCandidate[] = candidatePool.map((p, idx) => {
@@ -594,6 +607,27 @@ async function toolGetCaptaincyAnalysis(
     candidates,
   };
 
+  const toLlmExtraOption = (p: PlannerPlayer) => {
+    const fixtures = ctx.dataset.teamFixtures[p.team.id]?.[gwId] ?? [];
+    const firstFix = fixtures[0];
+    return {
+      name: p.webName,
+      team: p.team.shortName,
+      pos: p.position.shortName,
+      opp: firstFix
+        ? `${firstFix.opponentShort} (${firstFix.isHome ? "H" : "A"})`
+        : "BGW",
+      fdr: clampFdr(firstFix?.difficulty ?? 5),
+      isDoubleGw: fixtures.length > 1,
+      gwXpts: round1(getPlayerGwXpts(p, gwId)),
+      haulProbPct: Math.round(getPlayerGwHaulProb(p, gwId) * 100),
+      form: round1(p.form ?? 0),
+      ownPct: round1(p.selectedByPercent ?? 0),
+      isPenaltyTaker: p.penaltiesOrder === 1,
+      trajectory: p.tacticalProfile?.trajectory ?? "steady",
+    };
+  };
+
   return {
     toolName: "get_captaincy_analysis",
     stepKey: "computing_captaincy",
@@ -601,21 +635,29 @@ async function toolGetCaptaincyAnalysis(
     llmData: {
       gwId,
       scopedToSquad,
-      candidates: candidates.map((c) => ({
-        name: c.webName,
-        team: c.teamShort,
-        opp: `${c.opponentShort} (${c.isHome ? "H" : "A"})`,
-        fdr: c.fdr,
-        isDoubleGw: c.isDoubleGw,
-        gwXpts: c.gwXpts,
-        haulProbPct: Math.round(c.haulProb * 100),
-        ownPct: c.ownershipPct,
-        roleTag: c.roleTag,
-        rotationRisk: c.rotationRisk,
-        allTimeCapPct: c.allTimeCapPct,
-        isCurrentCaptain: c.isCurrentCaptain,
-        isCurrentVice: c.isCurrentVice,
-      })),
+      candidates: candidates.map((c) => {
+        const rawP = ctx.playerById.get(c.playerId);
+        return {
+          name: c.webName,
+          team: c.teamShort,
+          pos: rawP?.position.shortName ?? "",
+          opp: `${c.opponentShort} (${c.isHome ? "H" : "A"})`,
+          fdr: c.fdr,
+          isDoubleGw: c.isDoubleGw,
+          gwXpts: c.gwXpts,
+          haulProbPct: Math.round(c.haulProb * 100),
+          form: round1(rawP?.form ?? 0),
+          ownPct: c.ownershipPct,
+          roleTag: c.roleTag,
+          rotationRisk: c.rotationRisk,
+          isPenaltyTaker: rawP?.penaltiesOrder === 1,
+          trajectory: rawP?.tacticalProfile?.trajectory ?? "steady",
+          allTimeCapPct: c.allTimeCapPct,
+          isCurrentCaptain: c.isCurrentCaptain,
+          isCurrentVice: c.isCurrentVice,
+        };
+      }),
+      otherStrongOptions: extraPool.map(toLlmExtraOption),
     },
   };
 }

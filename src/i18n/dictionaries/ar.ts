@@ -4982,7 +4982,8 @@ export const ar: Dictionary = {
     retryAction: "إعادة المحاولة",
     steps: {
       checking_squad: "جاري فحص تشكيلتك والبنك والتبديلات...",
-      computing_captaincy: "جاري حساب توقعات الجولة وفرصة الهول والمصنفين...",
+      computing_captaincy:
+        "جاري حساب توقعات الجولة وفرصة الـ \u2066+10\u2069 نقاط والمصنفين...",
       solving_transfers: "جاري تحليل أفضل التبديلات وحساب السالب 4...",
       comparing_players: "جاري مقارنة التوقعات والإحصائيات والجدول...",
       scouting_market: "جاري البحث في سوق لاعبي 2026/27 والديفرينشال...",
@@ -4999,7 +5000,7 @@ export const ar: Dictionary = {
       captaincySquadBadge: "من تشكيلتك",
       captaincyLeagueBadge: "أقوى خيارات الجولة",
       predictedPts: "توقع النقاط",
-      haulOdds: "هول",
+      haulOdds: "\u2066+10\u2069 نقاط",
       price: "السعر",
       owned: "الملكية",
       points: "النقاط",
