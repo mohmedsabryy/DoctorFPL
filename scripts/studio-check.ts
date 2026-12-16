@@ -881,6 +881,39 @@ function checkPlayerCompareEngine() {
   );
 }
 
+function checkRtlSafeScaledCanvasAnchors() {
+  const stageFiles = [
+    "src/components/studio/studio-stage.tsx",
+    "src/components/studio/studio-team-stage.tsx",
+    "src/components/studio/studio-compare-stage.tsx",
+  ];
+
+  for (const rel of stageFiles) {
+    const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    // Scaled 1080px canvases must sit inside a `dir="ltr"` scaled wrapper with
+    // `absolute` anchoring and `transformOrigin: "0 0"` so RTL block-margin
+    // over-constraint never pushes the canvas off-screen.
+    assert.ok(
+      src.includes('transformOrigin: "0 0"'),
+      `${rel}: scaled canvas must use transformOrigin: "0 0"`
+    );
+    assert.ok(
+      !/transformOrigin:\s*"top left"/.test(src),
+      `${rel}: replace transformOrigin: "top left" with RTL-safe dir="ltr" wrapper + absolute left/top 0 + transformOrigin: "0 0"`
+    );
+    assert.ok(
+      /dir="ltr"\s+style=\{\{\s*width:\s*(?:scaledW|Math\.round\(layout\.canvasWidth \* scale\))/.test(
+        src
+      ),
+      `${rel}: outer scaled canvas wrapper must enforce dir="ltr" so RTL mode never clips the scaled canvas`
+    );
+  }
+
+  console.log(
+    `✓ RTL-safe scaled canvas anchors verified across ${stageFiles.length} Studio stages (zero RTL off-screen clipping)`
+  );
+}
+
 checkLocalKits();
 checkManagersCatalog();
 checkUppercaseFixtures();
@@ -890,3 +923,4 @@ checkLayoutGeometry();
 checkTeamRevealGeometry();
 checkTeamRevealOfficialFplRules();
 checkPlayerCompareEngine();
+checkRtlSafeScaledCanvasAnchors();

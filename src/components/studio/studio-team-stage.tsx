@@ -804,6 +804,7 @@ export const StudioTeamStage = memo(function StudioTeamStage({
 
   const renderCanvasContent = (scale: number) => (
     <div
+      dir="ltr"
       style={{
         width: Math.round(layout.canvasWidth * scale),
         height: Math.round(layout.canvasHeight * scale),
@@ -817,12 +818,14 @@ export const StudioTeamStage = memo(function StudioTeamStage({
           if (swapSourceUid) onCancelSwapPositions();
         }}
         style={{
+          left: 0,
+          top: 0,
           width: layout.canvasWidth,
           height: layout.canvasHeight,
           transform: `scale(${scale})`,
-          transformOrigin: "top left",
+          transformOrigin: "0 0",
         }}
-        className="studio-canvas-frame relative overflow-hidden rounded-2xl select-none"
+        className="studio-canvas-frame absolute overflow-hidden rounded-2xl select-none"
       >
         {/* 1. Shared 30 Studio Canvas Backgrounds (or Custom Photo) */}
         <StudioBackgroundSvg

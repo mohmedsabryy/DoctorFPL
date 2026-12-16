@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Maximize2,
@@ -287,6 +287,7 @@ export const StudioCompareStage = memo(function StudioCompareStage({
   const graphicDict = getDictionary(state.graphicLocale);
   const isRtl = state.graphicLocale === "ar";
 
+  const svgUid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const wellRef = useRef<HTMLDivElement | null>(null);
   const [fitScale, setFitScale] = useState(0.45);
   const [zoomMode, setZoomMode] = useState<"fit" | "manual">("fit");
@@ -333,6 +334,7 @@ export const StudioCompareStage = memo(function StudioCompareStage({
 
     const recompute = () => {
       const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || (!compact && rect.height <= 0)) return;
       const pad = compact ? 12 : 24;
       const availW = Math.max(180, rect.width - pad);
       const availH = compact
@@ -758,7 +760,8 @@ export const StudioCompareStage = memo(function StudioCompareStage({
     );
   };
 
-  const renderCanvasContent = (scale: number) => {
+  const renderCanvasContent = (scale: number, instanceKey: string) => {
+    const vsRingId = `cmp-vs-ring-${svgUid}-${instanceKey}`;
     const resolvedTitle =
       state.titleText.trim() ||
       resolveCompareDefaultTitle(
@@ -832,6 +835,7 @@ export const StudioCompareStage = memo(function StudioCompareStage({
 
     return (
       <div
+        dir="ltr"
         style={{
           width: Math.round(layout.canvasWidth * scale),
           height: Math.round(layout.canvasHeight * scale),
@@ -842,13 +846,15 @@ export const StudioCompareStage = memo(function StudioCompareStage({
           dir={dirFor(state.graphicLocale)}
           onClick={() => onSelectSlot(null)}
           style={{
+            left: 0,
+            top: 0,
             width: layout.canvasWidth,
             height: layout.canvasHeight,
             transform: `scale(${scale})`,
-            transformOrigin: "top left",
+            transformOrigin: "0 0",
           }}
           className={cn(
-            "relative overflow-hidden font-sans select-none",
+            "absolute overflow-hidden font-sans select-none",
             isSplit ? "bg-canvas" : "bg-navy-deep"
           )}
         >
@@ -994,7 +1000,7 @@ export const StudioCompareStage = memo(function StudioCompareStage({
               aria-hidden="true"
             >
               <defs>
-                <linearGradient id="cmp-vs-ring" x1="0%" y1="0%" x2="100%" y2="0%">
+                <linearGradient id={vsRingId} x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop
                     offset="0%"
                     stopColor={
@@ -1016,7 +1022,7 @@ export const StudioCompareStage = memo(function StudioCompareStage({
               <polygon
                 points="50,4 92,27 92,73 50,96 8,73 8,27"
                 fill="var(--color-navy-deep)"
-                stroke="url(#cmp-vs-ring)"
+                stroke={`url(#${vsRingId})`}
                 strokeWidth="5"
               />
             </svg>
@@ -1500,7 +1506,7 @@ export const StudioCompareStage = memo(function StudioCompareStage({
           }}
           className="flex items-center justify-center"
         >
-          {renderCanvasContent(activeScale)}
+          {renderCanvasContent(activeScale, "stage")}
         </div>
       </div>
 
@@ -1548,7 +1554,8 @@ export const StudioCompareStage = memo(function StudioCompareStage({
                 (typeof window !== "undefined" ? window.innerHeight * 0.78 : 700) /
                   layout.canvasHeight,
                 1
-              )
+              ),
+              "cinema"
             )}
           </div>
         </div>
