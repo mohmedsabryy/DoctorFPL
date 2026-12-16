@@ -326,7 +326,7 @@ export function ExclusiveCategoryHub({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
             {displayedStars.map((star) => {
               const displayName = locale === "ar" ? star.nameAr : star.nameEn;
               const displayBio = locale === "ar" ? star.bioAr : star.bioEn;
@@ -361,28 +361,28 @@ export function ExclusiveCategoryHub({
                   {star.latestActiveChip ? (
                     <span
                       dir="ltr"
-                      className="absolute end-3 top-3.5 z-10 inline-flex items-center rounded-md bg-pitch px-2 py-0.5 font-heading text-chip-gw font-black text-navy-deep shadow-xs"
+                      className="absolute end-2 top-2.5 z-10 inline-flex items-center rounded-md bg-pitch px-1.5 py-0.5 font-heading text-chip-gw font-black text-navy-deep shadow-xs sm:end-3 sm:top-3.5 sm:px-2"
                     >
                       {chipShortBadge(star.latestActiveChip)}
                     </span>
                   ) : null}
 
                   {/* Centered Circular Avatar + Identity */}
-                  <div className="flex flex-col items-center px-4 pt-5 pb-4 text-center">
+                  <div className="flex flex-col items-center px-2.5 pt-3.5 pb-3 text-center sm:px-4 sm:pt-5 sm:pb-4">
                     <div className="relative">
                       <ExclusiveStarAvatar
                         photoUrl={star.photoUrl}
                         avatarKey={star.avatarKey}
                         alt={displayName}
                         shape="circle"
-                        className="size-19 shadow-md ring-2 ring-slate-200 transition-transform duration-200 group-hover:scale-[1.04] sm:size-20"
+                        className="size-14 shadow-md ring-2 ring-slate-200 transition-transform duration-200 group-hover:scale-[1.04] sm:size-20"
                       />
 
                       {star.allTimeRank !== null ? (
                         <span
                           dir="ltr"
                           className={cn(
-                            "absolute -end-1 -bottom-0.5 inline-flex h-6 min-w-7 items-center justify-center rounded-full border-2 border-white px-1.5 font-heading text-chip-gw font-black tabular-nums shadow-sm",
+                            "absolute -end-1 -bottom-0.5 inline-flex h-5 min-w-6 items-center justify-center rounded-full border-2 border-white px-1 font-heading text-chip-gw font-black tabular-nums shadow-sm sm:h-6 sm:min-w-7 sm:px-1.5",
                             isTopThree
                               ? "bg-gold text-navy-deep"
                               : "bg-navy text-white"
@@ -391,17 +391,17 @@ export function ExclusiveCategoryHub({
                           {`#${star.allTimeRank}`}
                         </span>
                       ) : star.clubCode ? (
-                        <span className="absolute -end-1 -bottom-0.5 flex size-7 items-center justify-center rounded-full border-2 border-white bg-white p-0.5 shadow-sm">
+                        <span className="absolute -end-1 -bottom-0.5 flex size-6 items-center justify-center rounded-full border-2 border-white bg-white p-0.5 shadow-sm sm:size-7">
                           <TeamBadge
                             code={star.clubCode}
                             shortName=""
-                            className="size-5"
+                            className="size-4.5 sm:size-5"
                           />
                         </span>
                       ) : null}
                     </div>
 
-                    <div className="mt-3 flex max-w-full items-center justify-center gap-1.5">
+                    <div className="mt-2.5 flex max-w-full items-center justify-center gap-1 sm:mt-3 sm:gap-1.5">
                       {star.countryIso ? (
                         /* eslint-disable-next-line @next/next/no-img-element -- Official flagcdn country badge */
                         <img
@@ -410,41 +410,46 @@ export function ExclusiveCategoryHub({
                           width={18}
                           height={12}
                           decoding="async"
-                          className="h-3 w-4.5 shrink-0 rounded-xs object-cover ring-1 ring-slate-200"
+                          className="h-2.5 w-3.5 shrink-0 rounded-xs object-cover ring-1 ring-slate-200 sm:h-3 sm:w-4.5"
                         />
                       ) : null}
-                      <h2 className="truncate font-heading text-base font-black text-navy-deep transition-colors group-hover:text-action">
+                      <h2 className="truncate font-heading text-sm font-black text-navy-deep transition-colors group-hover:text-action sm:text-base">
                         {displayName}
                       </h2>
                     </div>
 
                     {displayBio ? (
-                      <p className="mt-0.5 line-clamp-1 text-xs font-medium text-slate-500">
+                      <p className="mt-0.5 line-clamp-1 text-chip-gw font-medium text-slate-500 sm:text-xs">
                         {displayBio}
                       </p>
                     ) : !star.clubCode && displayClubLabel ? (
-                      <p className="mt-0.5 line-clamp-1 text-xs font-semibold text-slate-500">
+                      <p className="mt-0.5 line-clamp-1 text-chip-gw font-semibold text-slate-500 sm:text-xs">
                         {displayClubLabel}
                       </p>
                     ) : null}
                   </div>
 
-                  {/* Structured 3-Cell Metrics Strip */}
+                  {/* Structured Metrics Strip (2 crisp cells on 2-col mobile, 3 cells on sm+) */}
                   {star.latestGwId !== null && star.latestGwPoints !== null ? (
-                    <div className="grid grid-cols-3 divide-x divide-slate-200/80 border-y border-slate-100 bg-slate-50/75 text-center rtl:divide-x-reverse">
-                      {/* Cell 1: Overall Rank (or Squad Value when Privacy Shield is ON) */}
-                      <div className="px-2 py-2.5">
+                    <div className="grid grid-cols-2 divide-x divide-slate-200/80 border-y border-slate-100 bg-slate-50/75 text-center sm:grid-cols-3 rtl:divide-x-reverse">
+                      {/* Cell 1: Overall Rank (when visible) OR Squad Value (desktop sm+ only when shielded) */}
+                      <div
+                        className={cn(
+                          "px-1.5 py-2 sm:px-2 sm:py-2.5",
+                          !hasRank && "hidden sm:block"
+                        )}
+                      >
                         <span className="block truncate text-chip-gw font-bold text-slate-500">
                           {hasRank
                             ? copy.overallRankShort
                             : star.teamValueTenths !== null
-                              ? copy.squadValueLabel
+                              ? copy.valueShort
                               : copy.totalPointsShort}
                         </span>
                         {hasRank ? (
                           <span
                             dir="ltr"
-                            className="mt-0.5 inline-flex items-center justify-center gap-0.5 font-heading text-xs font-black text-navy-deep tabular-nums sm:text-sm"
+                            className="mt-0.5 flex items-center justify-center gap-0.5 font-heading text-xs font-black text-navy-deep tabular-nums sm:text-sm"
                           >
                             <span>{formatCompactRank(star.overallRank!)}</span>
                             {isGreenArrow ? (
@@ -476,22 +481,22 @@ export function ExclusiveCategoryHub({
                         )}
                       </div>
 
-                      {/* Cell 2: Latest Gameweek Points */}
-                      <div className="px-2 py-2.5">
-                        <span className="inline-flex items-center justify-center gap-1 truncate text-chip-gw font-bold text-slate-500">
+                      {/* Cell 2: Latest Gameweek Points (Stacked cleanly vertically!) */}
+                      <div className="px-1.5 py-2 sm:px-2 sm:py-2.5">
+                        <span className="flex items-center justify-center gap-1 truncate text-chip-gw font-bold text-slate-500">
                           {star.isLiveGw ? (
                             <span
                               aria-hidden="true"
-                              className="size-1.5 animate-pulse rounded-full bg-pitch-strong"
+                              className="size-1.5 shrink-0 animate-pulse rounded-full bg-pitch-strong"
                             />
                           ) : null}
-                          <span>
+                          <span className="truncate">
                             {format(copy.gameweekLabel, { gw: star.latestGwId })}
                           </span>
                         </span>
                         <span
                           dir="ltr"
-                          className="mt-0.5 inline-flex items-baseline justify-center gap-0.5 font-heading text-sm font-black text-pitch-strong tabular-nums"
+                          className="mt-0.5 flex items-baseline justify-center gap-0.5 font-heading text-xs font-black text-pitch-strong tabular-nums sm:text-sm"
                         >
                           <span>{star.latestGwPoints}</span>
                           {star.latestTransferCost > 0 ? (
@@ -502,8 +507,13 @@ export function ExclusiveCategoryHub({
                         </span>
                       </div>
 
-                      {/* Cell 3: Total Season Points */}
-                      <div className="px-2 py-2.5">
+                      {/* Cell 3: Total Season Points (Always shown on sm+; shown on mobile when Rank is shielded) */}
+                      <div
+                        className={cn(
+                          "px-1.5 py-2 sm:px-2 sm:py-2.5",
+                          hasRank && "hidden sm:block"
+                        )}
+                      >
                         <span className="block truncate text-chip-gw font-bold text-slate-500">
                           {copy.totalPointsShort}
                         </span>
@@ -516,28 +526,28 @@ export function ExclusiveCategoryHub({
                       </div>
                     </div>
                   ) : (
-                    <div className="border-y border-slate-100 bg-slate-50/75 px-3 py-2.5 text-center text-chip-gw font-bold text-slate-400">
+                    <div className="border-y border-slate-100 bg-slate-50/75 px-3 py-2 text-center text-chip-gw font-bold text-slate-400">
                       {copy.awaitingSyncLabel}
                     </div>
                   )}
 
                   {/* Bottom Momentum Sparkline + Captain Pill */}
-                  <div className="mt-auto flex flex-col gap-2 px-4 pt-3 pb-3.5">
+                  <div className="mt-auto flex flex-col gap-1.5 px-2.5 pt-2.5 pb-3 sm:gap-2 sm:px-4 sm:pt-3 sm:pb-3.5">
                     {star.latestCaptain ? (
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex min-w-0 items-center gap-1.5">
-                          <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-navy-deep font-heading text-chip-gw font-black text-pitch">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="inline-flex min-w-0 items-center gap-1 sm:gap-1.5">
+                          <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-navy-deep font-heading text-chip-gw font-black text-pitch sm:size-4.5">
                             {"C" /* i18n-exempt: universal FPL captain symbol */}
                           </span>
                           <PlayerImage
                             code={star.latestCaptain.code}
                             alt={star.latestCaptain.webName}
                             size={40}
-                            className="size-5.5 shrink-0 rounded-full bg-navy/8 object-cover object-top"
+                            className="hidden size-5.5 shrink-0 rounded-full bg-navy/8 object-cover object-top sm:block"
                           />
                           <span
                             dir="ltr"
-                            className="truncate text-xs font-extrabold text-navy-deep"
+                            className="truncate text-micro font-extrabold text-navy-deep sm:text-xs"
                           >
                             {star.latestCaptain.webName}
                           </span>
@@ -547,7 +557,8 @@ export function ExclusiveCategoryHub({
                             dir="ltr"
                             className="shrink-0 rounded-md bg-pitch/15 px-1.5 py-0.5 font-heading text-chip-gw font-black text-pitch-strong tabular-nums"
                           >
-                            {`${star.latestCaptain.points} ${copy.pointsShort}`}
+                            {star.latestCaptain.points}
+                            <span className="hidden sm:inline">{` ${copy.pointsShort}`}</span>
                           </span>
                         ) : null}
                       </div>
@@ -558,7 +569,7 @@ export function ExclusiveCategoryHub({
                         <ExclusiveSparkline
                           points={star.sparkline}
                           variant="card"
-                          className="h-9"
+                          className="h-7 sm:h-9"
                         />
                       </div>
                     ) : null}

@@ -335,12 +335,16 @@ export async function exportExclusiveTeamGraphic(params: {
       ctx.globalAlpha = 0.92;
     }
 
+    const subH = Math.max(rect.sublineHeight, Math.round(rect.height * 0.165));
+    const nameH = rect.nameBarHeight;
+    const photoH = Math.max(48, rect.height - nameH - subH);
+
     drawRoundedRect(ctx, rect.x, rect.y, rect.width, rect.height, rect.radius);
     const cardBg = ctx.createLinearGradient(
       rect.x,
       rect.y,
       rect.x,
-      rect.y + rect.photoHeight
+      rect.y + photoH
     );
     cardBg.addColorStop(0, tokenWithAlpha(tokens.white, 0.22));
     cardBg.addColorStop(1, tokenWithAlpha(tokens.white, 0.08));
@@ -356,30 +360,30 @@ export async function exportExclusiveTeamGraphic(params: {
       const ih = photo.img.naturalHeight;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(rect.x, rect.y, rect.width, rect.photoHeight);
+      ctx.rect(rect.x, rect.y, rect.width, photoH);
       ctx.clip();
 
       if (photo.isPlaceholder) {
-        const targetH = rect.photoHeight * 0.84;
+        const targetH = photoH * 0.84;
         const targetW = Math.min(rect.width * 0.84, (iw / ih) * targetH);
         const drawH = (ih / iw) * targetW;
         const dx = rect.x + (rect.width - targetW) / 2;
-        const dy = rect.y + (rect.photoHeight - drawH) / 2;
+        const dy = rect.y + (photoH - drawH) / 2;
         ctx.drawImage(photo.img, dx, dy, targetW, drawH);
       } else {
-        const drawH = rect.photoHeight * 1.16;
+        const drawH = photoH * 1.16;
         const drawW = (iw / ih) * drawH;
         const dx = rect.x + (rect.width - drawW) / 2;
-        const dy = rect.y + rect.photoHeight * 0.02;
+        const dy = rect.y + photoH * 0.02;
         ctx.drawImage(photo.img, dx, dy, drawW, drawH);
       }
       ctx.restore();
     }
 
     // Crisp White Nameplate
-    const nameY = rect.y + rect.photoHeight;
+    const nameY = rect.y + photoH;
     ctx.fillStyle = tokens.white;
-    ctx.fillRect(rect.x, nameY, rect.width, rect.nameBarHeight);
+    ctx.fillRect(rect.x, nameY, rect.width, nameH);
 
     ctx.fillStyle = tokens.navyDeep;
     ctx.textAlign = "center";
@@ -388,16 +392,16 @@ export async function exportExclusiveTeamGraphic(params: {
       ctx,
       formatDreamTeamCardName(player.webName),
       rect.x + rect.width / 2,
-      nameY + rect.nameBarHeight / 2 + 1,
+      nameY + nameH / 2 + 1,
       rect.width - 12,
-      Math.round(rect.nameBarHeight * 0.56),
+      Math.round(nameH * 0.56),
       11,
       800,
       latinBodyFont
     );
 
-    // Bottom Points Bar
-    const subY = nameY + rect.nameBarHeight;
+    // Bottom Points Bar (Generous height & vertically centered digits)
+    const subY = nameY + nameH;
     if (player.isCaptain) {
       const capGrad = ctx.createLinearGradient(
         rect.x,
@@ -411,7 +415,7 @@ export async function exportExclusiveTeamGraphic(params: {
     } else {
       ctx.fillStyle = isBench && gw.activeChip !== "BB" ? tokens.navyDeep : tokens.navy;
     }
-    ctx.fillRect(rect.x, subY, rect.width, rect.sublineHeight);
+    ctx.fillRect(rect.x, subY, rect.width, subH);
 
     ctx.fillStyle = player.isCaptain ? tokens.navyDeep : tokens.white;
     ctx.textAlign = "center";
@@ -420,9 +424,9 @@ export async function exportExclusiveTeamGraphic(params: {
       ctx,
       String(player.displayPoints),
       rect.x + rect.width / 2,
-      subY + rect.sublineHeight / 2 + 1,
+      subY + subH / 2 + 1,
       rect.width - 12,
-      Math.round(rect.sublineHeight * 0.64),
+      Math.round(subH * 0.62),
       11,
       900,
       latinHeadingFont

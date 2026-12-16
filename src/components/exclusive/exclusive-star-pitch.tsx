@@ -265,46 +265,44 @@ export const ExclusiveStarPitch = memo(function ExclusiveStarPitch({
                 </span>
               ) : null}
 
-              {/* Top-Anchored Official Cutout Portrait Window */}
-              <div
-                style={{ flexBasis: `${(rect.photoHeight / rect.height) * 100}%` }}
-                className="relative flex w-full shrink-0 items-start justify-center overflow-hidden"
-              >
+              {/* Top-Anchored Official Cutout Portrait Window (Flex-1 absorbs rounding so bottom bars never clip) */}
+              <div className="relative flex min-h-0 w-full flex-1 items-start justify-center overflow-hidden">
                 <PitchPlayerPhoto player={player} />
               </div>
 
               {/* Crisp White Nameplate */}
               <div
-                style={{
-                  flexBasis: `${(rect.nameBarHeight / rect.height) * 100}%`,
-                }}
-                className="flex w-full shrink-0 items-center justify-center bg-white px-0.5"
+                data-dense={isDense || isBench ? "true" : "false"}
+                className="exclusive-pitch-name-row flex w-full shrink-0 items-center justify-center bg-white px-0.5 sm:px-1"
               >
                 <span
+                  dir="ltr"
                   className={cn(
-                    "dream-team-card-name block w-full truncate font-extrabold text-navy-deep",
-                    isDense && "dream-team-card-name-dense"
+                    "dream-team-card-name block w-full truncate font-extrabold leading-none text-navy-deep",
+                    (isDense || isBench) && "dream-team-card-name-dense"
                   )}
                 >
                   {displayName}
                 </span>
               </div>
 
-              {/* Bottom Official GW Points Strip */}
+              {/* Bottom Official GW Points Strip (Generous height & dead-center digits) */}
               <div
-                style={{
-                  flexBasis: `${(rect.sublineHeight / rect.height) * 100}%`,
-                }}
+                data-dense={isDense || isBench ? "true" : "false"}
                 className={cn(
-                  "flex w-full shrink-0 items-center justify-center font-heading font-black tabular-nums",
+                  "exclusive-pitch-pts-row flex w-full shrink-0 items-center justify-center px-0.5 font-heading font-black tabular-nums",
                   player.isCaptain
                     ? "dream-team-card-pts-star text-navy-deep"
                     : isBench && !isBenchBoost
-                      ? "bg-navy-deep/85 text-white/80"
+                      ? "bg-navy-deep/90 text-white/90"
                       : "dream-team-card-pts-navy text-white"
                 )}
               >
-                <span className="dream-team-card-pts-text leading-none">
+                <span
+                  dir="ltr"
+                  data-dense={isDense || isBench ? "true" : "false"}
+                  className="exclusive-pitch-pts-text leading-none"
+                >
                   {player.displayPoints}
                 </span>
               </div>
