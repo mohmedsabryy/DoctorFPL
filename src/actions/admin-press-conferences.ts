@@ -41,6 +41,7 @@ export async function savePressConferenceAction(
       status: EditorialStatus;
       gameweekId: number;
       teamId: number;
+      telegramScheduled: boolean;
       message: string;
     }
   | { ok: false; error: string }
@@ -100,7 +101,9 @@ export async function savePressConferenceAction(
     },
     select: {
       id: true,
+      status: true,
       publishedAt: true,
+      telegramNotifiedAt: true,
     },
   });
 
@@ -143,7 +146,11 @@ export async function savePressConferenceAction(
 
   revalidatePressPaths();
 
-  if (wantsPublish && input.sendTelegram) {
+  const telegramScheduled = Boolean(
+    wantsPublish && input.sendTelegram && !existing?.telegramNotifiedAt
+  );
+
+  if (telegramScheduled) {
     const savedId = saved.id;
     after(async () => {
       try {
@@ -154,13 +161,22 @@ export async function savePressConferenceAction(
     });
   }
 
+  const message = !wantsPublish
+    ? copy.savedDraftToast
+    : telegramScheduled
+      ? copy.publishedWithTelegramToast
+      : existing?.status === "PUBLISHED"
+        ? editorCopy.updatedToast
+        : copy.publishedToast;
+
   return {
     ok: true,
     id: saved.id,
     status: saved.status,
     gameweekId: saved.gameweekId,
     teamId: saved.teamId,
-    message: wantsPublish ? copy.publishedToast : copy.savedDraftToast,
+    telegramScheduled,
+    message,
   };
 }
 
@@ -225,6 +241,8 @@ export async function pushPressConferenceTelegramAction(
   });
 
   revalidatePressPaths();
+  revalidatePath("/ar/admin/social");
+  revalidatePath("/en/admin/social");
 
   return {
     ok: true,

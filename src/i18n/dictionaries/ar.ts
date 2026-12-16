@@ -2669,10 +2669,13 @@ export const ar: Dictionary = {
       bodyEnPlaceholder:
         "Write or auto-translate the English press conference summary here…",
       telegramHeading: "تليجرام",
-      telegramCheckboxLabel: "إرسال رسالة لتليجرام عند النشر",
+      telegramCheckboxLabel: "إرسال تلقائي لتليجرام عند النشر",
       telegramCheckboxHint:
         "يُرسل للقناتين العربية والإنجليزية ومشتركي تنبيهات المؤتمرات في البوت.",
       telegramAlreadySent: "تم الإرسال لتليجرام",
+      telegramSendingQueued:
+        "جارٍ الإرسال الآن للقناتين العربية والإنجليزية ومشتركي البوت...",
+      telegramNotSentYet: "لم يُرسل لتليجرام بعد",
       telegramSendNow: "إرسال لتليجرام الآن",
       telegramResendNow: "إعادة الإرسال لتليجرام",
       previewTitle: "معاينة المؤتمر الصحفي",
@@ -2685,6 +2688,8 @@ export const ar: Dictionary = {
         "النشر يتطلب كتابة نص المؤتمر بالعربية والإنجليزية معاً — استخدم زر «ترجمة تلقائية للإنجليزية» ثم انشر.",
       savedDraftToast: "تم حفظ المؤتمر كمسودة.",
       publishedToast: "تم نشر المؤتمر الصحفي بنجاح!",
+      publishedWithTelegramToast:
+        "تم نشر المؤتمر الصحفي وجارٍ إرساله تلقائياً لتليجرام!",
       deletedToast: "تم حذف المؤتمر الصحفي.",
       notFoundError: "لم يتم العثور على هذا المؤتمر الصحفي.",
       switchingClubHint: "جارٍ فتح مؤتمر النادي المختار…",

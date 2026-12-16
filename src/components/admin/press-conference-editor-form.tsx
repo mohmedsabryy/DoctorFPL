@@ -77,6 +77,7 @@ export function PressConferenceEditorForm({
   fixturesByTeam,
   initialEntry,
   bootstrap,
+  defaultSendTelegram = true,
 }: {
   canPublish: boolean;
   gameweekId: number;
@@ -84,6 +85,7 @@ export function PressConferenceEditorForm({
   fixturesByTeam: Record<number, PressConferenceFixtureChip[]>;
   initialEntry: PressConferenceItem | null;
   bootstrap: AdminEditorBootstrap;
+  defaultSendTelegram?: boolean;
 }) {
   const router = useRouter();
   const dict = getDictionary("ar");
@@ -122,7 +124,13 @@ export function PressConferenceEditorForm({
   );
   const [enEditorKey, setEnEditorKey] = useState<number>(0);
 
-  const [sendTelegram, setSendTelegram] = useState<boolean>(false);
+  const isInitiallyPublished = initialEntry?.status === "PUBLISHED";
+  const [sendTelegram, setSendTelegram] = useState<boolean>(
+    initialEntry?.telegramNotifiedAt || isInitiallyPublished
+      ? false
+      : defaultSendTelegram
+  );
+  const [telegramQueued, setTelegramQueued] = useState<boolean>(false);
 
   const [recoverableDraft, setRecoverableDraft] =
     useState<SavedLocalPressDraft | null>(null);
@@ -352,6 +360,11 @@ export function PressConferenceEditorForm({
         window.localStorage.removeItem(draftStorageKey);
       } catch {
         // Ignore storage errors
+      }
+
+      if (res.telegramScheduled) {
+        setSendTelegram(false);
+        setTelegramQueued(true);
       }
 
       toastSuccess("press-saved", res.message);
@@ -866,23 +879,31 @@ export function PressConferenceEditorForm({
       {/* Simple Telegram Broadcast Option */}
       {canPublish ? (
         <div className="fdr-toolbar-card flex flex-col gap-3 rounded-2xl p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-          <label className="flex cursor-pointer items-start gap-2.5">
-            <input
-              type="checkbox"
-              checked={sendTelegram}
-              onChange={(e) => setSendTelegram(e.target.checked)}
-              className="mt-0.5 size-4 rounded border-slate-300 accent-navy"
-            />
-            <div>
+          {!isPublished && !initialEntry?.telegramNotifiedAt ? (
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                checked={sendTelegram}
+                onChange={(e) => setSendTelegram(e.target.checked)}
+                className="mt-0.5 size-4 rounded border-slate-300 accent-navy"
+              />
+              <div>
+                <p className="text-xs font-extrabold text-navy sm:text-sm">
+                  {copy.telegramCheckboxLabel}
+                </p>
+                <p className="mt-0.5 text-micro text-slate-500">
+                  {copy.telegramCheckboxHint}
+                </p>
+              </div>
+            </label>
+          ) : (
+            <div className="space-y-1">
               <p className="text-xs font-extrabold text-navy sm:text-sm">
-                {copy.telegramCheckboxLabel}
-              </p>
-              <p className="mt-0.5 text-micro text-slate-500">
-                {copy.telegramCheckboxHint}
+                {copy.telegramHeading}
               </p>
               {initialEntry?.telegramNotifiedAt ? (
-                <p className="mt-1 inline-flex items-center gap-1.5 text-micro font-bold text-pitch-strong">
-                  <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                <p className="inline-flex flex-wrap items-center gap-1.5 text-micro font-bold text-pitch-strong">
+                  <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" />
                   <span>{copy.telegramAlreadySent}</span>
                   <span>·</span>
                   <LocalTime
@@ -891,9 +912,18 @@ export function PressConferenceEditorForm({
                     variant="editorialDateTime"
                   />
                 </p>
-              ) : null}
+              ) : telegramQueued ? (
+                <p className="inline-flex items-center gap-1.5 text-micro font-bold text-pitch-strong">
+                  <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span>{copy.telegramSendingQueued}</span>
+                </p>
+              ) : (
+                <p className="text-micro text-slate-500">
+                  {copy.telegramNotSentYet}
+                </p>
+              )}
             </div>
-          </label>
+          )}
 
           {initialEntry && isPublished ? (
             <Button
@@ -910,7 +940,7 @@ export function PressConferenceEditorForm({
                 <Send aria-hidden="true" className="size-3.5 text-action" />
               )}
               <span>
-                {initialEntry.telegramNotifiedAt
+                {initialEntry.telegramNotifiedAt || telegramQueued
                   ? copy.telegramResendNow
                   : copy.telegramSendNow}
               </span>

@@ -6,6 +6,7 @@ import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { canPublishContent, getStaffActor } from "@/lib/admin-auth";
 import { getAdminPressConferenceEditorData } from "@/server/services/press-conferences";
+import { querySocialSettings } from "@/server/services/social-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -41,9 +42,10 @@ export default async function AdminPressConferenceEditPage({
       ? parsedTeam
       : null;
 
-  const [actor, data] = await Promise.all([
+  const [actor, data, socialSettings] = await Promise.all([
     getStaffActor(),
     getAdminPressConferenceEditorData(requestedGw, requestedTeam),
+    querySocialSettings(),
   ]);
 
   return (
@@ -56,6 +58,7 @@ export default async function AdminPressConferenceEditPage({
         fixturesByTeam={data.fixturesByTeam}
         initialEntry={data.existing}
         bootstrap={data.bootstrap}
+        defaultSendTelegram={socialSettings.autoSendArticlesToTelegram}
       />
     </Container>
   );

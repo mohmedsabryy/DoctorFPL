@@ -114,19 +114,23 @@ async function main() {
     "With 0 published clubs anywhere, should target upcoming GW"
   );
 
-  // 3. Telegram formatter (AR + EN)
+  // 3. Telegram formatter (AR + EN + bullet lists + emoji-safe truncation)
   const tgAr = formatPressConferenceTelegramMessage({
     locale: "ar",
     gameweekId: 16,
     clubLabel: "أرسنال",
     clubShort: "ARS",
-    bodyHtml: "<p>أرتيتا أكد جاهزية <strong>ساكا</strong> للمباراة.</p>",
+    bodyHtml:
+      '<h2><strong>🚨⚽️| ميكيل ارتيتا [ارسنال]:</strong></h2><ul><li><p>إستمرار غياب <strong>ساكا</strong>. ❌</p><p>🗣 عن ساكا: "سيعود للتدريبات خلال أسبوع."</p></li><li><p>جاهزية باقي اللاعبين. ✅</p></li></ul>',
   });
   assert(
     tgAr.html.includes("أرسنال") &&
+      tgAr.html.includes("● إستمرار غياب ساكا. ❌") &&
+      tgAr.html.includes("● جاهزية باقي اللاعبين. ✅") &&
+      !tgAr.html.includes("\n ") &&
       tgAr.postUrl.includes("/ar/press-conferences?club=ARS") &&
       !tgAr.postUrl.includes("gw="),
-    `AR Telegram payload mismatch: ${tgAr.postUrl}`
+    `AR Telegram payload mismatch:\n${tgAr.html}\n${tgAr.postUrl}`
   );
 
   const tgEn = formatPressConferenceTelegramMessage({
@@ -134,13 +138,29 @@ async function main() {
     gameweekId: 16,
     clubLabel: "Arsenal",
     clubShort: "ARS",
-    bodyHtml: "<p>Arteta confirmed Saka trained fully.</p>",
+    bodyHtml:
+      "<ul><li><p>• Arteta confirmed Saka trained fully. ✅</p></li></ul>",
   });
   assert(
     tgEn.html.includes("Arsenal") &&
+      tgEn.html.includes("• Arteta confirmed Saka trained fully. ✅") &&
+      !tgEn.html.includes("● •") &&
       tgEn.postUrl.includes("/en/press-conferences?club=ARS") &&
       !tgEn.postUrl.includes("gw="),
-    `EN Telegram payload mismatch: ${tgEn.postUrl}`
+    `EN Telegram payload mismatch:\n${tgEn.html}\n${tgEn.postUrl}`
+  );
+
+  const longEmojiBody = `<p>${"تحديث هام للإصابات 🚨✅ ".repeat(55)}</p>`;
+  const tgLong = formatPressConferenceTelegramMessage({
+    locale: "ar",
+    gameweekId: 16,
+    clubLabel: "تشيلسي",
+    clubShort: "CHE",
+    bodyHtml: longEmojiBody,
+  });
+  assert(
+    tgLong.html.endsWith("…") && !/[\uD800-\uDBFF]$/.test(tgLong.html.slice(0, -1)),
+    "Long press conference truncation must never leave a broken UTF-16 surrogate"
   );
 
   // 4. Live Neon DB queries

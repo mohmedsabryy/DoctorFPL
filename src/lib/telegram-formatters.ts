@@ -7,8 +7,10 @@ import { formatTenthsPrice } from "@/lib/price-changes-engine";
 function stripHtmlToPlainText(html: string | null | undefined): string {
   if (!html) return "";
   return html
+    .replace(/<li\b[^>]*>(?:\s*<p\b[^>]*>)?/gi, "\n● ")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|h[1-6]|li|blockquote)>/gi, "\n")
+    .replace(/<\/?(strong|b|em|i|u|s|span|a|code)\b[^>]*>/gi, "")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
@@ -17,9 +19,40 @@ function stripHtmlToPlainText(html: string | null | undefined): string {
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/^●\s*([●•▪\-*])\s*/gm, "$1 ")
     .replace(/\n{3,}/g, "\n\n")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
+}
+
+/**
+ * Truncates plain text safely without splitting UTF-16 emoji surrogate pairs
+ * and preferring clean line or word boundaries near the target budget.
+ */
+function truncatePlainTextSafely(text: string, maxLen: number): string {
+  if (text.length <= maxLen) return text;
+
+  const target = Math.max(16, maxLen - 1);
+  let cut = target;
+
+  // Avoid splitting a UTF-16 surrogate pair (e.g. emojis like 🚨, ✅, ❌)
+  const lastCode = text.charCodeAt(cut - 1);
+  if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+    cut -= 1;
+  }
+
+  // Prefer breaking cleanly on a newline or space within the final 30% window
+  const minCleanCut = Math.floor(cut * 0.7);
+  const lastBreak = Math.max(
+    text.lastIndexOf("\n", cut),
+    text.lastIndexOf(" ", cut)
+  );
+  if (lastBreak >= minCleanCut) {
+    cut = lastBreak;
+  }
+
+  return `${text.slice(0, cut).trimEnd()}…`;
 }
 
 function buildCleanTeaser(
@@ -30,8 +63,7 @@ function buildCleanTeaser(
   const source =
     explicitExcerpt?.trim() || stripHtmlToPlainText(bodyHtml);
   if (!source) return "";
-  if (source.length <= maxLen) return source;
-  return `${source.slice(0, maxLen - 1).trimEnd()}…`;
+  return truncatePlainTextSafely(source, maxLen);
 }
 
 export type PriceMoverTelegramItem = {
@@ -839,9 +871,7 @@ export function formatEditorialTelegramMessage({
   const fullPlain = stripHtmlToPlainText(bodyHtml);
   const bodySnippet =
     kind === "QUICK_POST"
-      ? fullPlain.length <= 780
-        ? fullPlain
-        : `${fullPlain.slice(0, 777).trimEnd()}…`
+      ? truncatePlainTextSafely(fullPlain, 780)
       : buildCleanTeaser(excerpt, bodyHtml, 280) || "";
 
   const playersSummary =
@@ -919,10 +949,7 @@ export function formatPressConferenceTelegramMessage({
   const headerPlain = headerParts.join(" • ");
 
   const fullPlain = stripHtmlToPlainText(bodyHtml);
-  const bodySnippet =
-    fullPlain.length <= 780
-      ? fullPlain
-      : `${fullPlain.slice(0, 777).trimEnd()}…`;
+  const bodySnippet = truncatePlainTextSafely(fullPlain, 780);
 
   const postUrl = `${baseUrl}${localePath(locale, "/press-conferences")}?club=${encodeURIComponent(clubShort)}`;
 

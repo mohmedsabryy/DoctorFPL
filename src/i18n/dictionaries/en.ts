@@ -2697,10 +2697,13 @@ export const en = {
       bodyEnPlaceholder:
         "Write or auto-translate the English press conference summary here…",
       telegramHeading: "Telegram",
-      telegramCheckboxLabel: "Send Telegram alert on publish",
+      telegramCheckboxLabel: "Auto-send to Telegram on publish",
       telegramCheckboxHint:
         "Broadcasts to AR & EN channels and Bot press-conference subscribers.",
       telegramAlreadySent: "Sent to Telegram",
+      telegramSendingQueued:
+        "Broadcasting now to AR & EN channels and Bot subscribers...",
+      telegramNotSentYet: "Not sent to Telegram yet",
       telegramSendNow: "Send to Telegram Now",
       telegramResendNow: "Resend to Telegram",
       previewTitle: "Press Conference Preview",
@@ -2713,6 +2716,8 @@ export const en = {
         "Publishing requires both Arabic and English press conference text — use Auto-Translate to English first.",
       savedDraftToast: "Press conference saved as draft.",
       publishedToast: "Press conference published!",
+      publishedWithTelegramToast:
+        "Press conference published and queued for Telegram!",
       deletedToast: "Press conference deleted.",
       notFoundError: "Press conference not found.",
       switchingClubHint: "Opening selected club…",

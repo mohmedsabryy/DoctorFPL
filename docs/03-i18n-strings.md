@@ -2260,9 +2260,11 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.press.bodyArPlaceholder` | Write or paste the manager's key quotes and injury updates… You can insert single or side-by-side images from the toolbar. | اكتب أو الصق أبرز تصريحات المدرب وتحديثات الإصابات… يمكنك إضافة صورة أو صورتين جنب بعض من شريط الأدوات. |
 | `admin.press.bodyEnPlaceholder` | Write or auto-translate the English press conference summary here… | Write or auto-translate the English press conference summary here… |
 | `admin.press.telegramHeading` | Telegram | تليجرام |
-| `admin.press.telegramCheckboxLabel` | Send Telegram alert on publish | إرسال رسالة لتليجرام عند النشر |
+| `admin.press.telegramCheckboxLabel` | Auto-send to Telegram on publish | إرسال تلقائي لتليجرام عند النشر |
 | `admin.press.telegramCheckboxHint` | Broadcasts to AR & EN channels and Bot press-conference subscribers. | يُرسل للقناتين العربية والإنجليزية ومشتركي تنبيهات المؤتمرات في البوت. |
 | `admin.press.telegramAlreadySent` | Sent to Telegram | تم الإرسال لتليجرام |
+| `admin.press.telegramSendingQueued` | Broadcasting now to AR & EN channels and Bot subscribers... | جارٍ الإرسال الآن للقناتين العربية والإنجليزية ومشتركي البوت... |
+| `admin.press.telegramNotSentYet` | Not sent to Telegram yet | لم يُرسل لتليجرام بعد |
 | `admin.press.telegramSendNow` | Send to Telegram Now | إرسال لتليجرام الآن |
 | `admin.press.telegramResendNow` | Resend to Telegram | إعادة الإرسال لتليجرام |
 | `admin.press.previewTitle` | Press Conference Preview | معاينة المؤتمر الصحفي |
@@ -2273,6 +2275,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.press.validationBothLangs` | Publishing requires both Arabic and English press conference text — use Auto-Translate to English first. | النشر يتطلب كتابة نص المؤتمر بالعربية والإنجليزية معاً — استخدم زر «ترجمة تلقائية للإنجليزية» ثم انشر. |
 | `admin.press.savedDraftToast` | Press conference saved as draft. | تم حفظ المؤتمر كمسودة. |
 | `admin.press.publishedToast` | Press conference published! | تم نشر المؤتمر الصحفي بنجاح! |
+| `admin.press.publishedWithTelegramToast` | Press conference published and queued for Telegram! | تم نشر المؤتمر الصحفي وجارٍ إرساله تلقائياً لتليجرام! |
 | `admin.press.deletedToast` | Press conference deleted. | تم حذف المؤتمر الصحفي. |
 | `admin.press.notFoundError` | Press conference not found. | لم يتم العثور على هذا المؤتمر الصحفي. |
 | `admin.press.switchingClubHint` | Opening selected club… | جارٍ فتح مؤتمر النادي المختار… |
@@ -4211,4 +4214,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3989 keys, generated from `src/i18n/dictionaries/en.ts`._
+_3992 keys, generated from `src/i18n/dictionaries/en.ts`._

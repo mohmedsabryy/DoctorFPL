@@ -23,6 +23,7 @@ import type {
 } from "@/lib/press-conferences-types";
 import { prisma } from "@/lib/prisma";
 import {
+  hasTelegramBotToken,
   sendTelegramBatch,
   sendTelegramPhotoAlbum,
   sendTelegramRichDetailed,
@@ -732,6 +733,8 @@ export async function dispatchPressConferenceTelegramNotification(
   pressConferenceId: string,
   options?: { force?: boolean }
 ): Promise<number> {
+  if (!hasTelegramBotToken()) return 0;
+
   const force = Boolean(options?.force);
 
   const entry = await prisma.pressConference.findUnique({
@@ -909,79 +912,96 @@ export async function dispatchPressConferenceTelegramNotification(
 
   // 3. Personal Bot Subscribers (`notifyPressConf: true`)
   if (settings.enableBotPersonalAlerts) {
-    const links = await prisma.telegramLink.findMany({
-      where: {
-        active: true,
-        user: {
-          OR: [{ preferences: null }, { preferences: { notifyPressConf: true } }],
-        },
-      },
-      select: {
-        chatId: true,
-        userId: true,
-        user: {
-          select: {
-            locale: true,
-            preferences: { select: { locale: true } },
+    const botDedupKey = `press:${entry.id}:BOT_USERS`;
+    const botAlreadySent =
+      !force &&
+      Boolean(
+        await prisma.socialBroadcastLog.findUnique({
+          where: { dedupKey: botDedupKey },
+          select: { id: true },
+        })
+      );
+
+    if (!botAlreadySent) {
+      const links = await prisma.telegramLink.findMany({
+        where: {
+          active: true,
+          user: {
+            OR: [
+              { preferences: null },
+              { preferences: { notifyPressConf: true } },
+            ],
           },
         },
-      },
-    });
-
-    if (links.length > 0) {
-      const batch = await sendTelegramBatch(links, async (sub) => {
-        const targetLocale: Locale =
-          (sub.user.preferences?.locale ?? sub.user.locale) === "EN"
-            ? "en"
-            : "ar";
-        return sendPayloadToChat(sub.chatId, targetLocale);
-      });
-
-      totalDelivered += batch.sentCount;
-
-      await prisma.notificationLog
-        .createMany({
-          data: batch.results.map(({ recipient, result }) => ({
-            userId: recipient.userId,
-            type: "PRESS_CONFERENCE",
-            payload: {
-              pressConferenceId: entry.id,
-              gameweekId: entry.gameweekId,
-              club: entry.team.shortName,
+        select: {
+          chatId: true,
+          userId: true,
+          user: {
+            select: {
+              locale: true,
+              preferences: { select: { locale: true } },
             },
-            sentAt: result.ok ? new Date() : null,
-            status: result.ok ? "SENT" : "FAILED",
-            error: result.description ?? null,
-          })),
-        })
-        .catch(() => {
-          // Non-fatal
-        });
-
-      await recordSocialBroadcastLog({
-        dedupKey: force ? null : `press:${entry.id}:BOT_USERS`,
-        type: "PRESS_CONFERENCE",
-        target: "BOT_USERS",
-        locale: "ar",
-        title: auditTitleAr,
-        summary: summaryRef,
-        sentCount: batch.sentCount,
-        failedCount: batch.failedCount,
-        metadata: {
-          pressConferenceId: entry.id,
-          gameweekId: entry.gameweekId,
-          club: entry.team.shortName,
-          blockedCount: batch.blockedUserIds.length,
+          },
         },
       });
+
+      if (links.length > 0) {
+        const batch = await sendTelegramBatch(links, async (sub) => {
+          const targetLocale: Locale =
+            (sub.user.preferences?.locale ?? sub.user.locale) === "EN"
+              ? "en"
+              : "ar";
+          return sendPayloadToChat(sub.chatId, targetLocale);
+        });
+
+        totalDelivered += batch.sentCount;
+
+        await prisma.notificationLog
+          .createMany({
+            data: batch.results.map(({ recipient, result }) => ({
+              userId: recipient.userId,
+              type: "PRESS_CONFERENCE",
+              payload: {
+                pressConferenceId: entry.id,
+                gameweekId: entry.gameweekId,
+                club: entry.team.shortName,
+              },
+              sentAt: result.ok ? new Date() : null,
+              status: result.ok ? "SENT" : "FAILED",
+              error: result.description ?? null,
+            })),
+          })
+          .catch(() => {
+            // Non-fatal
+          });
+
+        await recordSocialBroadcastLog({
+          dedupKey: force ? null : botDedupKey,
+          type: "PRESS_CONFERENCE",
+          target: "BOT_USERS",
+          locale: "ar",
+          title: auditTitleAr,
+          summary: summaryRef,
+          sentCount: batch.sentCount,
+          failedCount: batch.failedCount,
+          metadata: {
+            pressConferenceId: entry.id,
+            gameweekId: entry.gameweekId,
+            club: entry.team.shortName,
+            blockedCount: batch.blockedUserIds.length,
+          },
+        });
+      }
     }
   }
 
-  await prisma.pressConference.update({
-    where: { id: entry.id },
-    data: { telegramNotifiedAt: new Date() },
-    select: { id: true },
-  });
+  if (totalDelivered > 0) {
+    await prisma.pressConference.update({
+      where: { id: entry.id },
+      data: { telegramNotifiedAt: new Date() },
+      select: { id: true },
+    });
+  }
 
   return totalDelivered;
 }
