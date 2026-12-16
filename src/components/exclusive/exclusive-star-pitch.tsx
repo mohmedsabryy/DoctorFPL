@@ -157,7 +157,7 @@ export const ExclusiveStarPitch = memo(function ExclusiveStarPitch({
         {/* Fixed DoctorFPL LED Ad Board Brand Overlays */}
         <DoctorStadiumLedLabels pitch={layout.pitch} viewBox={viewBox} />
 
-        {/* Frosted Stadium Bench Dugout Tray */}
+        {/* Frosted Stadium Bench Dugout Tray (Clean — no "BENCH"/"الدكة" label) */}
         {benchTray ? (
           <div
             style={{
@@ -168,18 +168,13 @@ export const ExclusiveStarPitch = memo(function ExclusiveStarPitch({
             }}
             className="exclusive-bench-tray pointer-events-none absolute rounded-2xl"
           >
-            <div className="absolute inset-x-0 -top-2.5 flex justify-center">
-              <span
-                className={cn(
-                  "rounded-full border px-2.5 py-0.5 text-chip-gw font-black tracking-wide shadow-sm",
-                  isBenchBoost
-                    ? "border-pitch/70 bg-pitch text-navy-deep"
-                    : "border-white/25 bg-navy-deep/92 text-white"
-                )}
-              >
-                {isBenchBoost ? copy.benchBoostActive : copy.benchLabel}
-              </span>
-            </div>
+            {isBenchBoost ? (
+              <div className="absolute inset-x-0 -top-2.5 flex justify-center">
+                <span className="rounded-full border border-pitch/70 bg-pitch px-2.5 py-0.5 text-chip-gw font-black tracking-wide text-navy-deep shadow-sm">
+                  {copy.benchBoostActive}
+                </span>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -212,8 +207,8 @@ export const ExclusiveStarPitch = memo(function ExclusiveStarPitch({
                 isBench && !isBenchBoost && "opacity-92"
               )}
             >
-              {/* Bench Order Micro Tag (`GKP / 1 / 2 / 3`) */}
-              {isBench && benchIdx >= 0 ? (
+              {/* Bench Order Micro Tag (`1 / 2 / 3` only — never GKP over goalkeeper face) */}
+              {isBench && benchIdx > 0 && !player.autoSubState ? (
                 <span
                   aria-hidden="true"
                   className="exclusive-pitch-corner-tag absolute start-1 top-1 z-20 rounded-md bg-navy-deep/90 px-1 py-0.5 font-heading font-black text-white/90"
