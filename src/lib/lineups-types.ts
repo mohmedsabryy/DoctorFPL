@@ -132,6 +132,8 @@ export type PublicPredictedLineup = {
   team: EditorialClubBadge;
   formation: RealFormationId;
   status: EditorialStatus;
+  notesAr: string | null;
+  notesEn: string | null;
   updatedAt: string;
   players: LineupSlotAssignment[];
 };
@@ -184,6 +186,7 @@ export type AdminLineupClubRow = {
     playerCount: number;
     flaggedCount: number;
     unavailableCount: number;
+    hasNotes: boolean;
     updatedAt: string;
   } | null;
 };
@@ -240,6 +243,8 @@ export type AdminLineupEditorData = {
     id: string;
     formation: RealFormationId;
     status: EditorialStatus;
+    notesAr: string | null;
+    notesEn: string | null;
     updatedAt: string;
     slots: Record<number, number>;
   } | null;

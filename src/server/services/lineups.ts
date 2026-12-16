@@ -165,6 +165,8 @@ const PUBLIC_LINEUP_SELECT = {
   teamId: true,
   formation: true,
   status: true,
+  notesAr: true,
+  notesEn: true,
   updatedAt: true,
   team: {
     select: {
@@ -193,6 +195,8 @@ type RawPublicLineupRow = {
   teamId: number;
   formation: string;
   status: ContentStatus;
+  notesAr: string | null;
+  notesEn: string | null;
   updatedAt: Date;
   team: RawTeamRow;
   players: Array<{
@@ -202,6 +206,8 @@ type RawPublicLineupRow = {
 };
 
 function mapPublicLineup(row: RawPublicLineupRow): PublicPredictedLineup {
+  const notesAr = row.notesAr?.trim() || null;
+  const notesEn = row.notesEn?.trim() || null;
   return {
     id: row.id,
     gameweekId: row.gameweekId,
@@ -209,6 +215,8 @@ function mapPublicLineup(row: RawPublicLineupRow): PublicPredictedLineup {
     team: toClubBadge(row.team),
     formation: normalizeRealFormation(row.formation),
     status: row.status,
+    notesAr,
+    notesEn,
     updatedAt: row.updatedAt.toISOString(),
     players: row.players.map((p) => ({
       slot: p.slot,
@@ -468,7 +476,7 @@ export async function queryPublicLineupsByGw(
 
 export const getPublicLineupsByGw = cachedRead(
   queryPublicLineupsByGw,
-  ["predicted-lineups-by-gw-v3"],
+  ["predicted-lineups-by-gw-v4"],
   { revalidate: 60, tags: [TAGS.content, TAGS.bootstrap, TAGS.fixtures] }
 );
 
@@ -497,7 +505,7 @@ export async function queryPublishedLineupsMapForGw(
 
 export const getPublishedLineupsMapForGw = cachedRead(
   queryPublishedLineupsMapForGw,
-  ["predicted-lineups-map-v1"],
+  ["predicted-lineups-map-v2"],
   { revalidate: 60, tags: [TAGS.content, TAGS.bootstrap, TAGS.fixtures] }
 );
 
@@ -1000,6 +1008,8 @@ export async function getAdminLineupsBoard(
         teamId: true,
         formation: true,
         status: true,
+        notesAr: true,
+        notesEn: true,
         updatedAt: true,
         players: {
           where: { isStarting: true },
@@ -1037,6 +1047,7 @@ export async function getAdminLineupsBoard(
       playerCount: row.players.length,
       flaggedCount,
       unavailableCount,
+      hasNotes: Boolean(row.notesAr?.trim() || row.notesEn?.trim()),
       updatedAt: row.updatedAt.toISOString(),
     });
   }
@@ -1127,6 +1138,8 @@ export async function getAdminLineupEditorData(
           id: true,
           formation: true,
           status: true,
+          notesAr: true,
+          notesEn: true,
           updatedAt: true,
           players: {
             where: { isStarting: true },
@@ -1162,6 +1175,8 @@ export async function getAdminLineupEditorData(
         id: existingRow.id,
         formation: normalizeRealFormation(existingRow.formation),
         status: existingRow.status,
+        notesAr: existingRow.notesAr ?? null,
+        notesEn: existingRow.notesEn ?? null,
         updatedAt: existingRow.updatedAt.toISOString(),
         slots: Object.fromEntries(
           existingRow.players.map((p) => [p.slot, p.playerId])

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
@@ -468,6 +468,8 @@ export type ClubLineupPitchProps = {
   /** Drag-and-drop handlers (desktop Admin convenience). */
   onDropSlotOnSlot?: (fromSlot: number, toSlot: number) => void;
   onDropPlayerOnSlot?: (playerId: number, toSlot: number) => void;
+  /** Optional corner floating control overlaid on the empty upper-GK corner of the pitch. */
+  topCornerSlot?: ReactNode;
   className?: string;
 };
 
@@ -493,6 +495,7 @@ export function ClubLineupPitch({
   onSelectSlot,
   onDropSlotOnSlot,
   onDropPlayerOnSlot,
+  topCornerSlot,
   className,
 }: ClubLineupPitchProps) {
   const dict = getDictionary(locale);
@@ -596,6 +599,17 @@ export function ClubLineupPitch({
         )}
       >
         <TacticalPitchMarkingsSvg />
+
+        {topCornerSlot ? (
+          <div
+            className={cn(
+              "absolute top-2.5 z-30",
+              locale === "ar" ? "end-2.5" : "start-2.5"
+            )}
+          >
+            {topCornerSlot}
+          </div>
+        ) : null}
 
         {spec.rows.map((row) => {
           const wideRow = row.slots.length >= 5;

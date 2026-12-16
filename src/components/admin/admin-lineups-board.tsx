@@ -9,6 +9,7 @@ import {
   Check,
   ChevronDown,
   ExternalLink,
+  NotebookPen,
   Pencil,
   Plus,
   Search,
@@ -212,8 +213,16 @@ function AdminLineupClubCard({
           </div>
 
           {row.lineup &&
-          (row.lineup.unavailableCount > 0 || row.lineup.flaggedCount > 0) ? (
+          (row.lineup.unavailableCount > 0 ||
+            row.lineup.flaggedCount > 0 ||
+            row.lineup.hasNotes) ? (
             <div className="flex flex-wrap items-center gap-1.5">
+              {row.lineup.hasNotes ? (
+                <span className="inline-flex items-center gap-1 rounded-md border border-pitch-strong/30 bg-pitch-soft px-2 py-0.5 text-micro font-extrabold text-pitch-strong">
+                  <NotebookPen aria-hidden="true" className="size-3" />
+                  <span>{copy.hasNotesPill}</span>
+                </span>
+              ) : null}
               {row.lineup.unavailableCount > 0 ? (
                 <span className="inline-flex items-center gap-1 rounded-md border border-danger/30 bg-danger/10 px-2 py-0.5 text-micro font-extrabold text-fdr-5">
                   <AlertTriangle aria-hidden="true" className="size-3" />

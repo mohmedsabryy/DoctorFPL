@@ -1,14 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Clock } from "lucide-react";
+import { Clock, NotebookPen, X } from "lucide-react";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import {
   ClubLineupPitch,
   PublicPlayerSlot,
 } from "@/components/lineups/club-lineup-pitch";
 import { LocalTime } from "@/components/local-time";
 import { TeamBadge } from "@/components/team-badge";
-import type { Locale } from "@/i18n/config";
+import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { clubDisplayName } from "@/lib/club-name";
 import type { EditorialClubBadge } from "@/lib/content-types";
@@ -29,6 +30,97 @@ function buildSlotsMap(
     map.set(item.slot, item.player);
   }
   return map;
+}
+
+function resolveLocalizedDoctorNote(
+  lineup: PublicPredictedLineup | null,
+  locale: Locale
+): string | null {
+  if (!lineup) return null;
+  const raw = locale === "ar" ? lineup.notesAr : lineup.notesEn;
+  const trimmed = raw?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : null;
+}
+
+function DoctorNotesCornerPopover({
+  team,
+  note,
+  locale,
+  align = "end",
+}: {
+  team: EditorialClubBadge;
+  note: string;
+  locale: Locale;
+  align?: "start" | "end";
+}) {
+  const dict = getDictionary(locale);
+  const copy = dict.lineups;
+  const clubLabel = clubDisplayName(
+    { name: team.nameEn, shortName: team.shortName, nameAr: team.nameAr },
+    locale,
+    dict
+  );
+
+  return (
+    <PopoverPrimitive.Root>
+      <PopoverPrimitive.Trigger asChild>
+        <button
+          type="button"
+          dir={dirFor(locale)}
+          aria-label={format(copy.doctorNotesButtonAria, { club: clubLabel })}
+          className="lineup-notes-corner-btn inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 font-heading text-chip-gw font-extrabold focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+        >
+          <span
+            aria-hidden="true"
+            className="lineup-notes-dot size-1.5 shrink-0 rounded-full"
+          />
+          <NotebookPen
+            aria-hidden="true"
+            className="size-3 shrink-0 text-pitch"
+          />
+          <span>{copy.doctorNotesTitle}</span>
+        </button>
+      </PopoverPrimitive.Trigger>
+
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          dir={dirFor(locale)}
+          side="bottom"
+          align={align}
+          sideOffset={8}
+          collisionPadding={12}
+          className="z-50 w-72 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl focus:outline-none sm:w-80"
+        >
+          <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <TeamBadge
+                code={team.code}
+                shortName={team.shortName}
+                className="size-5 shrink-0 object-contain"
+              />
+              <span className="truncate font-heading text-xs font-extrabold text-navy">
+                {clubLabel}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-navy px-2 py-0.5 font-heading text-chip-gw font-extrabold text-pitch">
+                <span>{copy.doctorNotesTitle}</span>
+              </span>
+            </div>
+
+            <PopoverPrimitive.Close
+              aria-label={copy.doctorNotesCloseAria}
+              className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-navy"
+            >
+              <X aria-hidden="true" className="size-3.5" />
+            </PopoverPrimitive.Close>
+          </div>
+
+          <p className="max-h-60 overflow-y-auto whitespace-pre-line text-xs leading-relaxed font-medium text-navy sm:text-sm">
+            {note}
+          </p>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  );
 }
 
 /**
@@ -305,6 +397,7 @@ function HorizontalPitchTeamHalf({
   const denseColumns = spec.rowCount >= 6;
   const orderedRows =
     attackDirection === "ltr-attack" ? spec.rows : [...spec.rows].reverse();
+  const doctorNote = resolveLocalizedDoctorNote(lineup, locale);
 
   return (
     <div
@@ -315,6 +408,30 @@ function HorizontalPitchTeamHalf({
           : "ps-5 pe-2.5 xl:ps-6 xl:pe-4"
       )}
     >
+      {doctorNote ? (
+        <div
+          className={cn(
+            "absolute top-2.5 z-30",
+            attackDirection === "ltr-attack" ? "start-2.5" : "end-2.5"
+          )}
+        >
+          <DoctorNotesCornerPopover
+            team={team}
+            note={doctorNote}
+            locale={locale}
+            align={
+              locale === "ar"
+                ? attackDirection === "ltr-attack"
+                  ? "end"
+                  : "start"
+                : attackDirection === "ltr-attack"
+                  ? "start"
+                  : "end"
+            }
+          />
+        </div>
+      ) : null}
+
       {orderedRows.map((row) => {
         const wideRow = row.slots.length >= 5;
         // Real-football flank alignment on a horizontal pitch:
@@ -558,6 +675,8 @@ export function MatchLineupsView({
 
   const homeSlotsMap = useMemo(() => buildSlotsMap(homeLineup), [homeLineup]);
   const awaySlotsMap = useMemo(() => buildSlotsMap(awayLineup), [awayLineup]);
+  const homeDoctorNote = resolveLocalizedDoctorNote(homeLineup, locale);
+  const awayDoctorNote = resolveLocalizedDoctorNote(awayLineup, locale);
 
   const homeLabel = clubDisplayName(
     {
@@ -646,6 +765,12 @@ export function MatchLineupsView({
               className="size-4.5 shrink-0 object-contain"
             />
             <span className="truncate">{homeLabel}</span>
+            {homeDoctorNote ? (
+              <span
+                aria-hidden="true"
+                className="lineup-notes-dot size-1.5 shrink-0 rounded-full"
+              />
+            ) : null}
             {homeLineup ? (
               <span
                 dir="ltr"
@@ -677,6 +802,12 @@ export function MatchLineupsView({
               className="size-4.5 shrink-0 object-contain"
             />
             <span className="truncate">{awayLabel}</span>
+            {awayDoctorNote ? (
+              <span
+                aria-hidden="true"
+                className="lineup-notes-dot size-1.5 shrink-0 rounded-full"
+              />
+            ) : null}
             {awayLineup ? (
               <span
                 dir="ltr"
@@ -706,6 +837,16 @@ export function MatchLineupsView({
                 hideHeader
                 compact={compact}
                 highlightedPlayerIds={highlightedPlayerIds}
+                topCornerSlot={
+                  homeDoctorNote ? (
+                    <DoctorNotesCornerPopover
+                      team={homeTeam}
+                      note={homeDoctorNote}
+                      locale={locale}
+                      align="start"
+                    />
+                  ) : undefined
+                }
               />
             ) : (
               <PendingClubLineupCard
@@ -724,6 +865,16 @@ export function MatchLineupsView({
               hideHeader
               compact={compact}
               highlightedPlayerIds={highlightedPlayerIds}
+              topCornerSlot={
+                awayDoctorNote ? (
+                  <DoctorNotesCornerPopover
+                    team={awayTeam}
+                    note={awayDoctorNote}
+                    locale={locale}
+                    align="start"
+                  />
+                ) : undefined
+              }
             />
           ) : (
             <PendingClubLineupCard

@@ -707,3 +707,60 @@ export async function translateEditorialArabicToEnglish({
     provider,
   };
 }
+
+/**
+ * Translates plain multi-line Arabic notes (e.g. Predicted Lineups Doctor Notes)
+ * into crisp FPL English while preserving exact line breaks, bullets, quotes,
+ * and emojis with zero HTML escaping artifacts.
+ */
+export async function translatePlainArabicToEnglish({
+  textAr,
+  requireGemini = false,
+}: {
+  textAr?: string | null;
+  requireGemini?: boolean;
+}): Promise<{
+  textEn: string;
+  provider: TranslationProvider;
+}> {
+  const normalized = (textAr ?? "").replace(/\r\n?/g, "\n").trim();
+  if (!normalized) {
+    return { textEn: "", provider: requireGemini ? "gemini" : "builtin" };
+  }
+
+  const glossary = requireGemini ? [] : await getDynamicFootballGlossary();
+  const lines = normalized.split("\n");
+  const segments: string[] = [];
+  const lineMeta = lines.map((rawLine) => {
+    const leadWs = rawLine.match(/^\s*/)?.[0] ?? "";
+    const core = rawLine.trim();
+    const needsTranslation = core.length > 0 && ARABIC_CHAR_RE.test(core);
+    if (needsTranslation) {
+      segments.push(core);
+    }
+    return { leadWs, core, needsTranslation };
+  });
+
+  if (segments.length === 0) {
+    return { textEn: normalized, provider: requireGemini ? "gemini" : "builtin" };
+  }
+
+  const { outputs, provider } = await translateBatchSegments(
+    segments,
+    glossary,
+    requireGemini
+  );
+
+  let cursor = 0;
+  const translatedLines = lineMeta.map((meta) => {
+    if (!meta.core) return "";
+    if (!meta.needsTranslation) return `${meta.leadWs}${meta.core}`;
+    const translated = (outputs[cursor++] ?? meta.core).trim();
+    return `${meta.leadWs}${translated}`;
+  });
+
+  return {
+    textEn: translatedLines.join("\n").trim(),
+    provider,
+  };
+}

@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getStaffActor } from "@/lib/admin-auth";
-import { translateEditorialArabicToEnglish } from "@/lib/fpl-translator";
+import {
+  translateEditorialArabicToEnglish,
+  translatePlainArabicToEnglish,
+} from "@/lib/fpl-translator";
 import { actionLocale } from "@/lib/session";
 
 export async function POST(request: Request) {
@@ -10,23 +13,41 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
   }
 
-  let payload: { titleAr?: string | null; bodyAr?: string | null };
+  let payload: {
+    titleAr?: string | null;
+    bodyAr?: string | null;
+    plainTextAr?: string | null;
+  };
   try {
     payload = (await request.json()) as {
       titleAr?: string | null;
       bodyAr?: string | null;
+      plainTextAr?: string | null;
     };
   } catch {
     return NextResponse.json({ ok: false, error: "bad_request" }, { status: 400 });
   }
 
+  const rawPlain = payload.plainTextAr?.trim() ?? "";
   const rawTitle = payload.titleAr?.trim() ?? "";
   const rawBody = payload.bodyAr?.trim() ?? "";
-  if (!rawTitle && !rawBody) {
+  if (!rawPlain && !rawTitle && !rawBody) {
     return NextResponse.json({ ok: false, error: "empty" }, { status: 400 });
   }
 
   try {
+    if (rawPlain) {
+      const translated = await translatePlainArabicToEnglish({
+        textAr: payload.plainTextAr ?? "",
+        requireGemini: true,
+      });
+      return NextResponse.json({
+        ok: true,
+        textEn: translated.textEn,
+        provider: translated.provider,
+      });
+    }
+
     const translated = await translateEditorialArabicToEnglish({
       titleAr: rawTitle,
       bodyAr: rawBody,

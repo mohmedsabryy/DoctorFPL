@@ -20,8 +20,16 @@ export type SavePredictedLineupInput = {
   formation: string;
   /** Map of slot (0..10) -> playerId. */
   slots: Record<number, number>;
+  notesAr?: string | null;
+  notesEn?: string | null;
   intent: "draft" | "publish";
 };
+
+function normalizeLineupNote(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/\r\n?/g, "\n").trim();
+  return cleaned.length > 0 ? cleaned.slice(0, 1500) : null;
+}
 
 function revalidateLineupsPaths() {
   revalidateTag(TAGS.content);
@@ -106,6 +114,15 @@ export async function savePredictedLineupAction(
     };
   }
 
+  const notesAr = normalizeLineupNote(input.notesAr);
+  const notesEn = normalizeLineupNote(input.notesEn);
+  if (Boolean(notesAr) !== Boolean(notesEn)) {
+    return {
+      ok: false,
+      error: copy.validationNotesBothLangs,
+    };
+  }
+
   // Verify every assigned player actually belongs to this Premier League club
   const validClubPlayers = await prisma.player.findMany({
     where: {
@@ -136,10 +153,14 @@ export async function savePredictedLineupAction(
         teamId,
         formation,
         status: nextStatus,
+        notesAr,
+        notesEn,
       },
       update: {
         formation,
         status: nextStatus,
+        notesAr,
+        notesEn,
       },
       select: {
         id: true,

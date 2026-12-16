@@ -1954,6 +1954,9 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `lineups.fixturesBannerTitle` | Predicted Lineups | التشكيلات المتوقعة |
 | `lineups.fixturesViewAll` | All GW {gw} lineups | كل تشكيلات الجولة {gw} |
 | `lineups.fixturesPendingNote` | Predicted lineups will appear here once published. | ستظهر التشكيلات المتوقعة هنا فور نشرها. |
+| `lineups.doctorNotesTitle` | Doctor Notes | دكتور نوتس |
+| `lineups.doctorNotesButtonAria` | View Doctor Notes for {club} | عرض دكتور نوتس لنادي {club} |
+| `lineups.doctorNotesCloseAria` | Close Doctor Notes | إغلاق دكتور نوتس |
 
 ### 3.19 admin
 
@@ -2356,6 +2359,20 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.lineups.validationEmptyLineup` | Place at least one player on the pitch before saving. | أضف لاعبًا واحدًا على الأقل قبل الحفظ. |
 | `admin.lineups.validationNeedEleven` | Publishing requires a full 11-player lineup (currently {count}/11). | النشر يتطلب اكتمال 11 لاعبًا في التشكيلة (الحالي {count}/11). |
 | `admin.lineups.validationInvalidPlayers` | One or more selected players do not belong to this club. | أحد اللاعبين المختارين لا ينتمي لهذا النادي. |
+| `admin.lineups.validationNotesBothLangs` | Doctor Notes must be written in both Arabic and English before saving. | عند إضافة دكتور نوتس، يجب كتابتها بالعربية والإنجليزية معًا (اضغط تجهيز الإنجليزية عبر Gemini). |
+| `admin.lineups.notesCardTitle` | Doctor Notes | دكتور نوتس |
+| `admin.lineups.notesCardHint` | Optional — share exclusive team news or leaks in both Arabic and English. | اختيارية — أضف حصريات أو تسريبات عن التشكيلة بالعربية والإنجليزية معًا. |
+| `admin.lineups.notesArLabel` | Arabic Notes | الملاحظات بالعربية |
+| `admin.lineups.notesArPlaceholder` | e.g. Confirmed team news or exclusive starting XI update for this Gameweek… | مثال: تسريبات مؤكدة بغياب اللاعب أو مشاركته أساسيًا في هذه الجولة… |
+| `admin.lineups.notesEnLabel` | English Notes | الملاحظات بالإنجليزية |
+| `admin.lineups.notesEnPlaceholder` | Auto-generated via Gemini or write directly in English… | تُجهّز تلقائيًا عبر Gemini أو اكتبها مباشرة بالإنجليزية… |
+| `admin.lineups.notesTranslateBtn` | Prepare English (Gemini) | تجهيز الإنجليزية (Gemini) |
+| `admin.lineups.notesTranslatingBtn` | Preparing English… | جارٍ تجهيز الإنجليزية… |
+| `admin.lineups.notesTranslateEmptyError` | Write the Arabic notes first before translating. | اكتب الملاحظات بالعربية أولاً قبل الترجمة. |
+| `admin.lineups.notesTranslateDoneToast` | English Doctor Notes generated! | تم تجهيز دكتور نوتس بالإنجليزية بنجاح! |
+| `admin.lineups.notesMissingPairHint` | Both Arabic & English are required before saving | مطلوب تجهيز اللغتين معًا قبل الحفظ أو النشر |
+| `admin.lineups.notesClearBtn` | Clear | مسح |
+| `admin.lineups.hasNotesPill` | Doctor Notes | دكتور نوتس |
 | `admin.lineups.savedDraftToast` | Predicted lineup saved as draft. | تم حفظ التشكيلة كمسودة. |
 | `admin.lineups.savedPublishedToast` | Predicted lineup published! | تم نشر التشكيلة المتوقعة بنجاح! |
 | `admin.lineups.deletedToast` | Predicted lineup deleted. | تم حذف التشكيلة المتوقعة. |
@@ -4214,4 +4231,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_3992 keys, generated from `src/i18n/dictionaries/en.ts`._
+_4009 keys, generated from `src/i18n/dictionaries/en.ts`._

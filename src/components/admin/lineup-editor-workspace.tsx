@@ -11,6 +11,7 @@ import {
   Check,
   ChevronDown,
   Eraser,
+  NotebookPen,
   RefreshCw,
   Save,
   Search,
@@ -121,6 +122,7 @@ export function LineupEditorWorkspace({
   const router = useRouter();
   const dict = getDictionary("ar");
   const copy = dict.admin.lineups;
+  const editorCopy = dict.admin.editor;
   const lineupsCopy = dict.lineups;
   const pressCopy = dict.pressConferences;
 
@@ -130,6 +132,9 @@ export function LineupEditorWorkspace({
   const [slots, setSlots] = useState<Record<number, number>>(
     data.existing ? { ...data.existing.slots } : {}
   );
+  const [notesAr, setNotesAr] = useState<string>(data.existing?.notesAr ?? "");
+  const [notesEn, setNotesEn] = useState<string>(data.existing?.notesEn ?? "");
+  const [isTranslatingNotes, setIsTranslatingNotes] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [autoFillInfo, setAutoFillInfo] = useState<AutoFillLineupResult | null>(
     null
@@ -350,13 +355,63 @@ export function LineupEditorWorkspace({
     setSelectedSlot(null);
   };
 
+  const hasArNote = notesAr.trim().length > 0;
+  const hasEnNote = notesEn.trim().length > 0;
+  const notesIncomplete = hasArNote !== hasEnNote;
+
+  const handleAutoTranslateNotes = async () => {
+    if (!notesAr.trim()) {
+      toastError("lineup-notes-empty", copy.notesTranslateEmptyError);
+      return;
+    }
+
+    setIsTranslatingNotes(true);
+    try {
+      const res = await fetch("/api/admin/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plainTextAr: notesAr }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        textEn?: string;
+        message?: string;
+      };
+
+      if (!res.ok || !json.ok || typeof json.textEn !== "string") {
+        toastError(
+          "lineup-notes-translate-error",
+          json.message || editorCopy.autoTranslateFailedError
+        );
+        return;
+      }
+
+      setNotesEn(json.textEn);
+      toastSuccess("lineup-notes-translate-ok", copy.notesTranslateDoneToast);
+    } catch {
+      toastError(
+        "lineup-notes-translate-error",
+        editorCopy.autoTranslateFailedError
+      );
+    } finally {
+      setIsTranslatingNotes(false);
+    }
+  };
+
   const handleSave = (intent: "draft" | "publish") => {
+    if (notesIncomplete) {
+      toastError("lineup-notes-both-langs", copy.validationNotesBothLangs);
+      return;
+    }
+
     startSaving(async () => {
       const res = await savePredictedLineupAction({
         gameweekId: data.gameweekId,
         teamId: data.team.id,
         formation,
         slots,
+        notesAr,
+        notesEn,
         intent,
       });
 
@@ -946,6 +1001,109 @@ export function LineupEditorWorkspace({
               setSelectedSlot(null);
             }}
           />
+
+          {/* Bilingual Doctor Notes Card (Optional; when filled, both AR & EN are required) */}
+          <section className="fdr-toolbar-card space-y-3 rounded-2xl p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-navy text-pitch shadow-2xs">
+                  <NotebookPen aria-hidden="true" className="size-4" />
+                </span>
+                <div>
+                  <h2 className="font-heading text-sm font-extrabold text-navy">
+                    {copy.notesCardTitle}
+                  </h2>
+                  <p className="text-micro font-medium text-slate-500">
+                    {copy.notesCardHint}
+                  </p>
+                </div>
+              </div>
+
+              {hasArNote || hasEnNote ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotesAr("");
+                    setNotesEn("");
+                  }}
+                  className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-micro font-bold text-slate-500 transition-colors hover:border-danger/35 hover:text-danger"
+                >
+                  <Eraser aria-hidden="true" className="size-3" />
+                  <span>{copy.notesClearBtn}</span>
+                </button>
+              ) : null}
+            </div>
+
+            <div className="space-y-3">
+              {/* Arabic Notes */}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="lineup-notes-ar"
+                  className="block text-xs font-extrabold text-navy"
+                >
+                  {copy.notesArLabel}
+                </label>
+                <textarea
+                  id="lineup-notes-ar"
+                  dir="rtl"
+                  rows={3}
+                  maxLength={1500}
+                  value={notesAr}
+                  onChange={(e) => setNotesAr(e.target.value)}
+                  placeholder={copy.notesArPlaceholder}
+                  className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm leading-relaxed text-navy placeholder:text-slate-400 focus:border-navy/40 focus:ring-2 focus:ring-navy/15 focus:outline-none"
+                />
+              </div>
+
+              {/* 1-Click Gemini English Translate Row */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  disabled={isTranslatingNotes || !hasArNote}
+                  onClick={() => void handleAutoTranslateNotes()}
+                  className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-navy px-3.5 text-xs font-extrabold text-pitch shadow-xs transition-colors hover:bg-navy-light disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  {isTranslatingNotes ? (
+                    <Spinner className="size-3.5 text-pitch" />
+                  ) : (
+                    <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
+                  )}
+                  <span>
+                    {isTranslatingNotes
+                      ? copy.notesTranslatingBtn
+                      : copy.notesTranslateBtn}
+                  </span>
+                </button>
+
+                {notesIncomplete ? (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-micro font-bold text-amber-800">
+                    <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
+                    <span>{copy.notesMissingPairHint}</span>
+                  </span>
+                ) : null}
+              </div>
+
+              {/* English Notes */}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="lineup-notes-en"
+                  className="block text-xs font-extrabold text-navy"
+                >
+                  {copy.notesEnLabel}
+                </label>
+                <textarea
+                  id="lineup-notes-en"
+                  dir="ltr"
+                  rows={3}
+                  maxLength={1500}
+                  value={notesEn}
+                  onChange={(e) => setNotesEn(e.target.value)}
+                  placeholder={copy.notesEnPlaceholder}
+                  className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm leading-relaxed text-navy placeholder:text-slate-400 focus:border-navy/40 focus:ring-2 focus:ring-navy/15 focus:outline-none"
+                />
+              </div>
+            </div>
+          </section>
         </div>
 
         {/* Right/Secondary (`lg+`): Sticky Club Squad Panel */}

@@ -449,6 +449,9 @@ export function ClubLineupCard({
   );
 
   const primaryFixture = item.fixtures[0] ?? null;
+  const doctorNoteText =
+    (locale === "ar" ? item.lineup.notesAr : item.lineup.notesEn)?.trim() ||
+    null;
   const primaryOppLabel = primaryFixture
     ? clubDisplayName(
         {
@@ -665,6 +668,24 @@ export function ClubLineupCard({
 
       {/* Main Content Body */}
       <div className="space-y-3.5 p-3 sm:p-4 lg:space-y-4 lg:p-5">
+        {/* Optional Bilingual Doctor Notes Banner (Shown above pitch when present) */}
+        {doctorNoteText ? (
+          <div className="lineup-doctor-notes-banner rounded-xl px-3.5 py-3 sm:px-4">
+            <div className="mb-1.5 flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-navy px-2.5 py-0.5 font-heading text-micro font-extrabold text-white">
+                <span
+                  aria-hidden="true"
+                  className="lineup-notes-dot size-1.5 rounded-full"
+                />
+                <span>{copy.doctorNotesTitle}</span>
+              </span>
+            </div>
+            <p className="whitespace-pre-line text-xs leading-relaxed font-semibold text-navy sm:text-sm">
+              {doctorNoteText}
+            </p>
+          </div>
+        ) : null}
+
         {/* Top Split: Pitch + Starting XI (Side-by-side matched height on Desktop; Stacked w/ collapsible details on Mobile) */}
         <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 lg:items-stretch lg:gap-5">
           {/* Tactical Pitch */}
