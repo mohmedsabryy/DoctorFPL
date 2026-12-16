@@ -97,18 +97,21 @@ export function FixtureRow({
       <span className="min-w-0 flex-1">
         <span className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-5">
           {/* Home Club */}
-          <span className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-3">
+          <span className="flex min-w-0 items-center justify-end gap-1 sm:gap-3">
             {showHomeSiren ? (
               <span
                 aria-hidden="true"
-                className="lineup-siren-icon shrink-0 text-xs sm:text-sm"
+                className="lineup-siren-icon shrink-0 text-micro sm:text-sm"
               >
                 🚨
               </span>
             ) : null}
             <span
               className={cn(
-                "line-clamp-2 text-end font-sans text-xs leading-tight text-navy sm:hidden",
+                "text-end font-sans leading-tight text-navy sm:hidden",
+                locale === "ar"
+                  ? "text-chart-axis whitespace-nowrap"
+                  : "line-clamp-2 text-xs",
                 homeWon ? "font-extrabold" : "font-bold"
               )}
             >
@@ -200,7 +203,7 @@ export function FixtureRow({
           </span>
 
           {/* Away Club */}
-          <span className="flex min-w-0 items-center justify-start gap-1.5 sm:gap-3">
+          <span className="flex min-w-0 items-center justify-start gap-1 sm:gap-3">
             <TeamBadge
               code={fixture.away.code}
               shortName={fixture.away.shortName}
@@ -208,7 +211,10 @@ export function FixtureRow({
             />
             <span
               className={cn(
-                "line-clamp-2 text-start font-sans text-xs leading-tight text-navy sm:hidden",
+                "text-start font-sans leading-tight text-navy sm:hidden",
+                locale === "ar"
+                  ? "text-chart-axis whitespace-nowrap"
+                  : "line-clamp-2 text-xs",
                 awayWon ? "font-extrabold" : "font-bold"
               )}
             >
@@ -226,7 +232,7 @@ export function FixtureRow({
             {showAwaySiren ? (
               <span
                 aria-hidden="true"
-                className="lineup-siren-icon shrink-0 text-xs sm:text-sm"
+                className="lineup-siren-icon shrink-0 text-micro sm:text-sm"
               >
                 🚨
               </span>

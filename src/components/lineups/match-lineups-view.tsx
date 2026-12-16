@@ -786,7 +786,14 @@ export function MatchLineupsView({
               shortName={homeTeam.shortName}
               className="size-4.5 shrink-0 object-contain"
             />
-            <span className="truncate sm:hidden">{homeCompactLabel}</span>
+            <span
+              className={cn(
+                "truncate sm:hidden",
+                locale === "ar" && "text-chart-axis"
+              )}
+            >
+              {homeCompactLabel}
+            </span>
             <span className="hidden truncate sm:inline">{homeLabel}</span>
             {homeDoctorNote && activeMobileSide !== "home" ? (
               <span
@@ -826,7 +833,14 @@ export function MatchLineupsView({
               shortName={awayTeam.shortName}
               className="size-4.5 shrink-0 object-contain"
             />
-            <span className="truncate sm:hidden">{awayCompactLabel}</span>
+            <span
+              className={cn(
+                "truncate sm:hidden",
+                locale === "ar" && "text-chart-axis"
+              )}
+            >
+              {awayCompactLabel}
+            </span>
             <span className="hidden truncate sm:inline">{awayLabel}</span>
             {awayDoctorNote && activeMobileSide !== "away" ? (
               <span
