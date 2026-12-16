@@ -100,7 +100,7 @@ function parseMarkdownBlocks(raw: string): ParsedBlock[] {
       continue;
     }
 
-    const ulMatch = line.match(/^(?:[-*•●])\s+(.*)$/);
+    const ulMatch = line.match(/^(?:[*•●]\s+|-\s+|-(?=[^\d\s\-*]))(.*)$/);
     if (ulMatch?.[1]) {
       flushPara();
       if (!currentList || currentList.kind !== "ul") {

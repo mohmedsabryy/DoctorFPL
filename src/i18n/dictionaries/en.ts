@@ -4965,8 +4965,12 @@ export const en = {
     quotaBadge: "{remaining}/{limit} left today",
     quotaStaffBadge: "Unlimited",
     teamBarUnlinked: "Add FPL ID for squad advice",
+    teamBarUnlinkedShort: "Link ID",
     teamBarChange: "Change ID",
     teamBarBankFt: "£{bank}m · {ft} FT · GW {gw}",
+    teamBarGw: "GW {gw}",
+    teamBarFtSingle: "1 FT",
+    teamBarFtPlural: "{ft} FT",
     teamBarRank: "Rank {rank}",
     fplDialogTitle: "Enter your FPL Team ID",
     fplDialogDesc:

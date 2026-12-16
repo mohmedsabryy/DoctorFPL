@@ -173,10 +173,10 @@ function CaptaincyGridCard({
                   : "border-border/80 bg-white hover:border-navy/30"
               )}
             >
-              <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center justify-between gap-1">
                 <span
                   className={cn(
-                    "rounded-full px-2 py-0.5 text-micro font-bold",
+                    "whitespace-nowrap rounded-full px-1.5 py-0.5 text-micro font-bold leading-tight sm:px-2",
                     cand.roleTag === "safe"
                       ? "bg-pitch-strong text-white"
                       : cand.roleTag === "differential"
@@ -187,11 +187,11 @@ function CaptaincyGridCard({
                   {roleLabel}
                 </span>
                 {cand.isDoubleGw ? (
-                  <span className="rounded-md bg-gold/25 px-1.5 py-0.5 text-micro font-extrabold text-navy">
+                  <span className="whitespace-nowrap rounded-md bg-gold/25 px-1.5 py-0.5 text-micro font-extrabold leading-tight text-navy">
                     {c.doubleGwTag}
                   </span>
                 ) : cand.isCurrentCaptain ? (
-                  <span className="rounded-md bg-navy/10 px-1.5 py-0.5 text-micro font-bold text-navy">
+                  <span className="whitespace-nowrap rounded-md bg-navy/10 px-1.5 py-0.5 text-micro font-bold leading-tight text-navy">
                     {c.currentCapBadge}
                   </span>
                 ) : null}
@@ -232,11 +232,9 @@ function CaptaincyGridCard({
                     difficulty={cand.fdr}
                     label={fdrLabel}
                   />
-                  <span
-                    dir="ltr"
-                    className="rounded-sm bg-muted px-1.5 py-0.5 text-micro font-bold text-navy tabular-nums"
-                  >
-                    {c.haulOdds} {Math.round(cand.haulProb * 100)}%
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-muted px-1.5 py-0.5 text-micro font-bold text-navy tabular-nums">
+                    <span>{c.haulOdds}</span>
+                    <bdi dir="ltr">{Math.round(cand.haulProb * 100)}%</bdi>
                   </span>
                 </div>
               </div>
@@ -311,18 +309,22 @@ function TransferPlanCard({
           </h3>
         </div>
         <div className="flex items-center gap-1.5">
-          <span
-            dir="ltr"
-            className="rounded-full bg-muted px-2 py-0.5 text-micro font-bold text-slate-700 tabular-nums"
-          >
-            {format(c.transferBudgetMeta, {
-              ft: block.freeTransfers,
-              bank: (block.bankTenths / 10).toFixed(1),
-            })}
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-micro font-bold text-slate-700 tabular-nums">
+            <span>
+              {block.freeTransfers === 1
+                ? getDictionary(locale).ask.teamBarFtSingle
+                : format(getDictionary(locale).ask.teamBarFtPlural, {
+                    ft: block.freeTransfers,
+                  })}
+            </span>
+            <span aria-hidden="true" className="opacity-45">
+              ·
+            </span>
+            <bdi dir="ltr">{formatPrice(block.bankTenths)}</bdi>
           </span>
           <span
             className={cn(
-              "rounded-full px-2.5 py-0.5 text-micro font-bold",
+              "whitespace-nowrap rounded-full px-2.5 py-0.5 text-micro font-bold",
               block.verdict === "roll"
                 ? "bg-navy/10 text-navy"
                 : "bg-pitch-strong text-white"
@@ -377,9 +379,8 @@ function TransferPlanCard({
               </div>
 
               <span
-                dir="ltr"
                 className={cn(
-                  "rounded-lg px-2 py-0.5 text-xs font-black tabular-nums",
+                  "whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-black tabular-nums",
                   plan.netGain >= 0
                     ? "bg-pitch-soft text-pitch-strong"
                     : "bg-destructive/10 text-destructive"
@@ -443,24 +444,24 @@ function TransferPlanCard({
 
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="flex flex-wrap items-center gap-2 text-micro font-semibold text-muted-foreground tabular-nums">
-                <bdi dir="ltr">
+                <span className="whitespace-nowrap">
                   {format(c.transferGainGw, {
                     val: formatSigned(plan.gwXptsGain),
                   })}
-                </bdi>
-                <span>·</span>
-                <bdi dir="ltr">
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="whitespace-nowrap">
                   {format(c.transferGainHorizon, {
                     gws: plan.horizonGws,
                     val: formatSigned(plan.horizonXptsGain),
                   })}
-                </bdi>
-                <span>·</span>
-                <bdi dir="ltr">
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="whitespace-nowrap">
                   {format(c.transferBankAfter, {
                     bank: (plan.bankAfterTenths / 10).toFixed(1),
                   })}
-                </bdi>
+                </span>
               </div>
 
               <Link
@@ -938,10 +939,7 @@ function ChipStrategyCard({
                   {item.highlightPlayerName}
                 </p>
               ) : item.highlightGainPts && item.highlightGainPts > 0 ? (
-                <p
-                  dir="ltr"
-                  className="mt-1.5 text-micro font-bold text-pitch-strong tabular-nums"
-                >
+                <p className="mt-1.5 text-micro font-bold text-pitch-strong tabular-nums">
                   {format(c.chipGain, { pts: item.highlightGainPts.toFixed(1) })}
                 </p>
               ) : null}
@@ -1115,10 +1113,7 @@ function LiveImpactCard({
                 {numFmt.format(block.whatIfSummary.projectedRank)}
               </bdi>
             </p>
-            <p
-              dir="ltr"
-              className="mt-0.5 text-xs font-bold text-pitch-strong tabular-nums"
-            >
+            <p className="mt-0.5 text-xs font-bold text-pitch-strong tabular-nums">
               {format(c.liveWhatIfDelta, {
                 pts: formatSigned(block.whatIfSummary.pointsDelta),
                 swing: formatRankCompact(block.whatIfSummary.rankSwing),
@@ -1144,11 +1139,11 @@ function LiveImpactCard({
                       <p dir="ltr" className="truncate text-xs font-bold text-navy">
                         {th.webName}
                       </p>
-                      <p
-                        dir="ltr"
-                        className="text-micro font-semibold text-muted-foreground tabular-nums"
-                      >
-                        {th.livePoints} {c.points} · {th.eoPct}%
+                      <p className="inline-flex items-center gap-1 text-micro font-semibold text-muted-foreground tabular-nums">
+                        <bdi dir="ltr">{th.livePoints}</bdi>
+                        <span>{c.points}</span>
+                        <span aria-hidden="true">·</span>
+                        <bdi dir="ltr">{th.eoPct}%</bdi>
                       </p>
                     </div>
                   </div>

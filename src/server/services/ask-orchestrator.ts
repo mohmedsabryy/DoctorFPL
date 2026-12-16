@@ -45,14 +45,53 @@ function resolveGeminiApiKey(): string | null {
   );
 }
 
+const RATE_LIMIT_COOLDOWN_MS = 5 * 60 * 1000;
+const modelCooldownUntil = new Map<string, number>();
+
+function isModelOnCooldown(model: string): boolean {
+  const until = modelCooldownUntil.get(model);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    modelCooldownUntil.delete(model);
+    return false;
+  }
+  return true;
+}
+
+function markModelRateLimited(model: string): void {
+  modelCooldownUntil.set(model, Date.now() + RATE_LIMIT_COOLDOWN_MS);
+}
+
 function getGeminiModelChain(): string[] {
-  return [
+  // Ordered for highest Arabic & English FPL fluency:
+  // - gemini-3-flash-preview: full Flash quality (guarded by 5-min 429 cooldown)
+  // - gemini-3.1-flash-lite (LOW thinking): high-quota, zero foreign-script drift
+  // - gemini-flash-lite-latest: resilient fallback
+  // (Explicitly excludes gemini-3.5-flash-lite due to Arabic/Hebrew tokenizer drift.)
+  const raw = [
     process.env.ASK_DOCTOR_GEMINI_MODEL?.trim(),
-    "gemini-3.5-flash-lite",
+    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite",
     "gemini-flash-lite-latest",
-    "gemini-3.5-flash",
-    "gemini-flash-latest",
   ].filter((m, idx, arr): m is string => Boolean(m) && arr.indexOf(m) === idx);
+
+  const active = raw.filter((m) => !isModelOnCooldown(m));
+  return active.length > 0 ? active : raw;
+}
+
+/**
+ * Defensive post-pass for Arabic Ask Doctor prose & follow-up chips:
+ * enforces DoctorFPL's approved Arabic FPL terminology (`الخواص` instead of
+ * `الشيبس`), strips any stray foreign-script characters or tatweel artifacts,
+ * and normalizes missing spaces after Markdown bullet hyphens (`-Word`).
+ */
+function sanitizeArabicAskText(text: string): string {
+  return text
+    .replace(/الشيبس/g, "الخواص")
+    .replace(/شيبس/g, "خواص")
+    .replace(/[\u0400-\u05FF\u0900-\u0FFF\u3000-\u9FFF]/g, "")
+    .replace(/الـ([أ-ي])/g, "ال$1")
+    .replace(/(^|\n)-([^\s\d\-*])/g, "$1- $2");
 }
 
 /** Auto-matches the user's message language so Arabic gets Arabic and English gets English. */
@@ -258,9 +297,18 @@ function buildSystemInstruction(
   const languageDirective =
     replyLocale === "ar"
       ? // i18n-exempt: server-only LLM language instruction
-        `reply language: Arabic (warm, crisp Pan-Arab FPL voice used by DoctorFPL). Use natural FPL terms (الجولة، الديدلاين، الكابتنة، ديفرينشال، كلين شيت، ديفكون، بونص، سالب 4، الدكة) — never stiff literal translations and never heavy regional slang. Always write player names in crisp official English webName (e.g. Haaland, Palmer, Saka, B.Fernandes) or clean Arabic+English when natural, and keep club codes uppercase (MCI, ARS, LIV).`
+        `reply language: Arabic (warm, natural, grammatically impeccable Modern Standard Arabic tailored to Arab FPL managers — the exact editorial voice of DoctorFPL).
+MANDATORY ARABIC FPL GLOSSARY (STRICT):
+- Chips (WC/FH/BB/TC) => "الخواص" / "خاصية" (الوايلد كارد، الفري هيت، البينش بوست، التريبل كابتن). NEVER write "الشيبس" or "شيبس" or "رقائق".
+- Free Transfers (FT) => "تبديلات مجانية" / "تبديل مجاني". NEVER invent garbled words like "ترتان" or "نقرات".
+- Roll a transfer => "تأجيل التبديل" / "الاحتفاظ بالتبديل". NEVER write "أخذ راحة".
+- Multi-GW projected points (horizon xPts) => "توقعات الـ 5 جولات القادمة" / "النقاط المتوقعة". NEVER write "نقاط أفقية" or "إكس بي تي".
+- Haul / high ceiling => "هول" / "سقف نقاط عالٍ" / "فرصة تألق". NEVER write "صيغة انفجارية".
+- Budget player => "خيار اقتصادي" / "سعر مناسب". NEVER write ungrammatical phrases like "خياراً ميزانية".
+- NEVER use medical clichés or metaphors ("عيادة"، "روشتة"، "تشخيص"، "علاج") — speak purely as a sharp Premier League & FPL tactical analyst.
+- PLAYER NAMES RULE (CRITICAL FOR BOTH REPLY AND FOLLOW-UP CHIPS): ALWAYS write every player name using its exact official English webName from the tools/SESSION_CONTEXT (e.g. Haaland, Groß, Barry, De Cuyper, N.Jackson, Isak, Raya, B.Fernandes) and keep club codes uppercase (MCI, ARS, BHA, LIV). NEVER transliterate or guess Arabic spellings of player names (e.g. NEVER turn "Barry" into "باريس").`
       : // i18n-exempt: server-only LLM language instruction
-        `reply language: English (crisp, authentic Fantasy Premier League tactical analyst voice). Use standard FPL terms (GW, xP, haul odds, EO, FDR, DEFCON, OOP, FT, hit, Safety Score).`;
+        `reply language: English (crisp, authentic Fantasy Premier League tactical analyst voice). Use standard FPL terms (GW, xP, haul odds, EO, FDR, DEFCON, OOP, FT, hit, Safety Score). Never use medical metaphors.`;
 
   // i18n-exempt: server-only LLM system instruction, never rendered directly.
   return `you are Ask Doctor (اسأل الدكتور), the official tactical FPL assistant of DoctorFPL (دكتور فانتازي) for the live 2026/27 Premier League season.
@@ -274,10 +322,10 @@ CRITICAL GROUND-TRUTH RULES (ZERO HALLUCINATION):
 6. If the user asks about a non-football/non-FPL topic, politely decline in one short sentence and redirect to FPL.
 OUTPUT STYLE (3-SECOND COMPREHENSION):
 - Visual cards are already rendered ABOVE your text whenever tools run. DO NOT repeat full stat tables already inside the cards.
-- Start with 1 bold, decisive verdict sentence.
-- Follow with 2 to 4 short bullet points explaining the tactical WHY (matchup leakiness, haul odds, rotation risk, price timing, press/lineup notes, or -4 hit payoff).
-- Keep total prose concise (65 to 160 words). No emojis spam, no filler intros.
-- At the very end of your final response, append 2 to 3 short clickable follow-up questions in ${followUpLang} wrapped EXACTLY like: ${FOLLOWUPS_START_TAG}["q1","q2","q3"]${FOLLOWUPS_END_TAG} (no markdown code fence around it).
+- Start with 1 bold, decisive verdict sentence (no greeting or filler intro).
+- Follow with 2 to 4 short bullet points, each starting cleanly with "- " (hyphen + space), explaining the tactical WHY (matchup strength, haul odds, rotation risk, price timing, press/lineup notes, or -4 hit payoff).
+- Keep total prose concise (65 to 150 words), grammatically natural, and complete — never cut off mid-sentence.
+- At the very end of your final response, append 2 to 3 short clickable follow-up questions in ${followUpLang} (keeping exact official English player webNames like Haaland, Groß, Barry, N.Jackson — never mistranslating them!) wrapped EXACTLY like: ${FOLLOWUPS_START_TAG}["q1","q2","q3"]${FOLLOWUPS_END_TAG} (no markdown code fence around it).
 SESSION_CONTEXT=${sessionSnapshot}`;
 }
 
@@ -312,6 +360,15 @@ type GeminiResponseJson = {
   }>;
 };
 
+function combineTimeoutSignal(
+  parentSignal: AbortSignal | undefined,
+  timeoutMs: number
+): AbortSignal {
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  if (!parentSignal) return timeoutSignal;
+  return AbortSignal.any([parentSignal, timeoutSignal]);
+}
+
 async function callGeminiTurn(params: {
   apiKey: string;
   models: string[];
@@ -326,8 +383,8 @@ async function callGeminiTurn(params: {
   for (const model of params.models) {
     try {
       const generationConfig: Record<string, unknown> = {
-        temperature: 0.25,
-        maxOutputTokens: 700,
+        temperature: 0.2,
+        maxOutputTokens: 1600,
       };
       if (model.startsWith("gemini-3")) {
         generationConfig.thinkingConfig = { thinkingLevel: "MINIMAL" };
@@ -354,13 +411,16 @@ async function callGeminiTurn(params: {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(body),
-          signal: params.signal ?? AbortSignal.timeout(25000),
+          signal: combineTimeoutSignal(params.signal, 12000),
         }
       );
 
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) {
           throw new Error("gemini_auth_failed");
+        }
+        if (res.status === 429) {
+          markModelRateLimited(model);
         }
         continue;
       }
@@ -396,11 +456,14 @@ async function streamGeminiFinalResponse(params: {
   for (const model of params.models) {
     try {
       const streamGenConfig: Record<string, unknown> = {
-        temperature: 0.3,
-        maxOutputTokens: 850,
+        temperature: 0.22,
+        maxOutputTokens: 2048,
       };
       if (model.startsWith("gemini-3")) {
-        streamGenConfig.thinkingConfig = { thinkingLevel: "MINIMAL" };
+        // Full Gemini 3 Flash excels at MINIMAL; Lite fallbacks need LOW thinking to avoid Arabic garbling
+        streamGenConfig.thinkingConfig = {
+          thinkingLevel: model.includes("lite") ? "LOW" : "MINIMAL",
+        };
       }
 
       const res = await fetch(
@@ -417,13 +480,16 @@ async function streamGeminiFinalResponse(params: {
             contents: params.contents,
             generationConfig: streamGenConfig,
           }),
-          signal: params.signal ?? AbortSignal.timeout(30000),
+          signal: combineTimeoutSignal(params.signal, 18000),
         }
       );
 
       if (!res.ok || !res.body) {
         if (res.status === 401 || res.status === 403) {
           throw new Error("gemini_auth_failed");
+        }
+        if (res.status === 429) {
+          markModelRateLimited(model);
         }
         continue;
       }
@@ -759,8 +825,12 @@ export async function runAskDoctorOrchestrator(params: {
 
   if (directTextFromPlanner !== null) {
     const parsedDirect = splitAnswerAndFollowUps(directTextFromPlanner);
-    if (parsedDirect.cleanText) {
-      params.onEvent({ type: "delta", text: parsedDirect.cleanText });
+    const directVisible =
+      replyLocale === "ar"
+        ? sanitizeArabicAskText(parsedDirect.cleanText)
+        : parsedDirect.cleanText;
+    if (directVisible) {
+      params.onEvent({ type: "delta", text: directVisible });
     }
     rawFinalText = directTextFromPlanner;
   } else {
@@ -784,7 +854,15 @@ export async function runAskDoctorOrchestrator(params: {
     rawFinalText = streamed.fullRawText;
   }
 
-  const { cleanText, followUps } = splitAnswerAndFollowUps(rawFinalText);
+  const parsedFinal = splitAnswerAndFollowUps(rawFinalText);
+  const cleanText =
+    replyLocale === "ar"
+      ? sanitizeArabicAskText(parsedFinal.cleanText)
+      : parsedFinal.cleanText;
+  const followUps =
+    replyLocale === "ar"
+      ? parsedFinal.followUps.map((q) => sanitizeArabicAskText(q))
+      : parsedFinal.followUps;
   if (followUps.length > 0) {
     params.onEvent({ type: "followups", prompts: followUps });
   }

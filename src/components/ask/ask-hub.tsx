@@ -55,6 +55,10 @@ const GUEST_MANAGER_STORAGE_KEY = "doctorfpl:live:guestManagerId";
 const MANAGER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 const numFmt = new Intl.NumberFormat("en-US");
 
+function formatBank(tenths: number): string {
+  return `£${(tenths / 10).toFixed(1)}m`;
+}
+
 function persistGuestManagerId(managerId: number): void {
   if (typeof window === "undefined") return;
   try {
@@ -692,34 +696,34 @@ export function AskHub({
 
   return (
     <div className="flex min-h-[calc(100dvh-var(--header-height)-var(--mobile-nav-height))] flex-col bg-canvas lg:min-h-[calc(100dvh-var(--header-height))]">
-      {/* Compact Broadcast Header Strip */}
-      <section className="bg-hero-arena border-b border-white/10 py-3.5 sm:py-4">
+      {/* Compact Broadcast Header Strip — strictly 1 row (+ slim team bar below) */}
+      <section className="bg-hero-arena border-b border-white/10 py-2.5 sm:py-3.5">
         <Container>
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
-                <AskDoctorIcon className="size-5" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white sm:size-9 sm:rounded-xl">
+                <AskDoctorIcon className="size-4 sm:size-5" />
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h1 className="truncate font-sans text-lg font-extrabold text-white sm:text-xl">
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <h1 className="truncate font-sans text-sm font-extrabold text-white sm:text-xl">
                     {copy.title}
                   </h1>
-                  <span className="ask-beta-pill rounded-full px-2 py-0.5 text-micro font-black">
+                  <span className="ask-beta-pill shrink-0 rounded-full px-1.5 py-0.5 text-micro font-black sm:px-2">
                     {copy.betaBadge}
                   </span>
                 </div>
-                <p className="hidden truncate text-xs text-white/75 sm:block">
+                <p className="hidden truncate text-xs text-white/75 md:block">
                   {copy.subtitle}
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {/* Quota Counter Pill */}
               <span
                 className={cn(
-                  "inline-flex h-8 items-center rounded-full border px-2.5 text-micro font-bold tabular-nums",
+                  "inline-flex h-7 items-center whitespace-nowrap rounded-full border px-2 text-micro font-bold tabular-nums sm:h-8 sm:px-2.5",
                   isDailyExhausted
                     ? "border-destructive/50 bg-destructive/20 text-white"
                     : "border-white/15 bg-white/10 text-white/90"
@@ -733,80 +737,67 @@ export function AskHub({
                     })}
               </span>
 
-              {/* Open-Access FPL Team Button (Guests + Signed-in) */}
-              <button
-                type="button"
-                onClick={() => setFplDialogOpen(true)}
-                className={cn(
-                  "inline-flex h-8 max-w-[var(--ask-team-pill-max-w)] items-center gap-1.5 rounded-full border px-2.5 text-xs font-bold transition-colors",
-                  manager
-                    ? "border-pitch/45 bg-pitch/15 text-white hover:bg-pitch/25"
-                    : "border-white/20 bg-white/10 text-white hover:bg-white/20"
-                )}
-              >
-                {manager ? (
-                  <>
-                    <UserCheck
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0 text-pitch"
-                    />
-                    <span className="truncate">{manager.teamName}</span>
-                  </>
-                ) : (
-                  <>
-                    <UserPlus
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0 text-pitch"
-                    />
-                    <span className="truncate">{copy.teamBarUnlinked}</span>
-                  </>
-                )}
-              </button>
-
-              {/* History Button (Mobile + Desktop) */}
+              {/* History Button (Mobile/Tablet — icon on phone, pill on sm+) */}
               <button
                 type="button"
                 onClick={() => setHistoryOpen((v) => !v)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 text-xs font-bold text-white transition-colors hover:bg-white/20 lg:hidden"
+                aria-label={copy.historyButton}
+                title={copy.historyButton}
+                className="inline-flex size-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/10 text-micro font-bold text-white transition-colors hover:bg-white/20 sm:h-8 sm:w-auto sm:px-2.5 sm:text-xs lg:hidden"
               >
-                <History aria-hidden="true" className="size-3.5" />
-                <span>{copy.historyButton}</span>
+                <History aria-hidden="true" className="size-3.5 shrink-0" />
+                <span className="hidden sm:inline">{copy.historyButton}</span>
               </button>
 
-              {/* New Chat Button */}
+              {/* New Chat Button (compact icon on narrow mobile, full pill on sm+) */}
               {messages.length > 0 ? (
                 <button
                   type="button"
                   onClick={handleNewChat}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-pitch px-3 text-xs font-extrabold text-navy-deep transition-transform hover:bg-pitch-hover active:scale-[0.98]"
+                  aria-label={copy.newChat}
+                  title={copy.newChat}
+                  className="inline-flex size-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-pitch text-xs font-extrabold text-navy-deep transition-transform hover:bg-pitch-hover active:scale-[0.98] sm:h-8 sm:w-auto sm:px-3"
                 >
-                  <MessageSquarePlus aria-hidden="true" className="size-3.5" />
-                  <span>{copy.newChat}</span>
+                  <MessageSquarePlus aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="hidden sm:inline">{copy.newChat}</span>
                 </button>
               ) : null}
             </div>
           </div>
 
-          {/* Slim Active Manager Context Strip when FPL ID is loaded */}
+          {/* Slim Single-Row Team Context Strip (Linked Manager OR Unlinked CTA — RTL/LTR BiDi-Safe) */}
           {manager ? (
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/8 px-3 py-1.5 text-xs text-white/90">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-bold text-white">{manager.teamName}</span>
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/8 px-2.5 py-1.5 text-xs text-white/90 sm:px-3">
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+                <UserCheck
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-pitch"
+                />
                 <span
                   dir="ltr"
-                  className="rounded-md bg-white/10 px-1.5 py-0.5 text-micro font-bold text-pitch tabular-nums"
+                  className="min-w-0 truncate text-xs font-extrabold text-white"
                 >
-                  {format(copy.teamBarBankFt, {
-                    bank: ((manager.bankTenths ?? 0) / 10).toFixed(1),
-                    ft: manager.freeTransfers ?? 1,
-                    gw: manager.gwId,
-                  })}
+                  {manager.teamName}
                 </span>
+                <div className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-white/10 px-1.5 py-0.5 text-micro font-bold text-pitch tabular-nums sm:gap-1.5 sm:px-2">
+                  <span>{format(copy.teamBarGw, { gw: manager.gwId })}</span>
+                  <span aria-hidden="true" className="opacity-45">
+                    ·
+                  </span>
+                  <span>
+                    {(manager.freeTransfers ?? 1) === 1
+                      ? copy.teamBarFtSingle
+                      : format(copy.teamBarFtPlural, {
+                          ft: manager.freeTransfers ?? 1,
+                        })}
+                  </span>
+                  <span aria-hidden="true" className="opacity-45">
+                    ·
+                  </span>
+                  <bdi dir="ltr">{formatBank(manager.bankTenths ?? 0)}</bdi>
+                </div>
                 {manager.overallRank ? (
-                  <span
-                    dir="ltr"
-                    className="hidden text-micro text-white/75 tabular-nums sm:inline"
-                  >
+                  <span className="hidden shrink-0 whitespace-nowrap text-micro text-white/75 tabular-nums sm:inline">
                     {format(copy.teamBarRank, {
                       rank: numFmt.format(manager.overallRank),
                     })}
@@ -816,12 +807,29 @@ export function AskHub({
               <button
                 type="button"
                 onClick={() => setFplDialogOpen(true)}
-                className="text-micro font-bold text-pitch hover:underline"
+                className="shrink-0 whitespace-nowrap text-micro font-bold text-pitch hover:underline"
               >
                 {copy.teamBarChange}
               </button>
             </div>
-          ) : null}
+          ) : (
+            <button
+              type="button"
+              onClick={() => setFplDialogOpen(true)}
+              className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-pitch/35 bg-pitch/12 px-2.5 py-1.5 text-start text-xs text-white/90 transition-colors hover:bg-pitch/20 sm:px-3"
+            >
+              <span className="flex min-w-0 items-center gap-1.5 font-semibold">
+                <UserPlus
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-pitch"
+                />
+                <span className="truncate">{copy.teamBarUnlinked}</span>
+              </span>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-pitch px-2 py-0.5 text-micro font-extrabold text-navy-deep">
+                {copy.teamBarUnlinkedShort}
+              </span>
+            </button>
+          )}
         </Container>
       </section>
 
@@ -869,7 +877,7 @@ export function AskHub({
                 </div>
               ) : (
                 /* Conversation Stream */
-                <div className="flex-1 space-y-5 pb-4">
+                <div className="flex-1 space-y-5 pb-10">
                   {messages.map((msg, idx) => {
                     const isLatestAssistant =
                       msg.role === "assistant" && idx === messages.length - 1;
@@ -1094,8 +1102,8 @@ export function AskHub({
                 </p>
               ) : null}
 
-              {/* Sticky Bottom Broadcast Composer */}
-              <div className="ask-composer-sticky sticky z-10 pt-2">
+              {/* Sticky Bottom Broadcast Composer (full-bleed solid backdrop on mobile) */}
+              <div className="ask-composer-sticky sticky z-20 -mx-4 px-4 pt-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
                 <form
                   onSubmit={handleFormSubmit}
                   className="ask-composer-dock flex items-end gap-2 rounded-2xl p-2"
