@@ -24,7 +24,10 @@ export type AskQuotaTier = "guest" | "user" | "staff";
 
 export type AskGlobalControlMode = "auto" | "paused" | "force_open";
 
+export type AskExperienceMode = "guided" | "ai";
+
 export type AskServiceStatus = {
+  experienceMode: AskExperienceMode;
   paused: boolean;
   reason: "quota_threshold" | "manual_pause" | null;
   mode: AskGlobalControlMode;
@@ -381,6 +384,174 @@ export type AskLinkFplPromptBlock = {
   reason: "squad_needed" | "live_needed";
 };
 
+export type AskGuidedCategoryKey =
+  | "my_team"
+  | "market"
+  | "fixtures_clubs"
+  | "intel"
+  | "exclusive"
+  | "site_guide";
+
+export type AskFaqCategoryEnum =
+  | "MY_TEAM"
+  | "MARKET"
+  | "FIXTURES_CLUBS"
+  | "INTEL"
+  | "EXCLUSIVE"
+  | "SITE_GUIDE";
+
+export type AskCustomFaqDto = {
+  id: string;
+  category: AskFaqCategoryEnum;
+  questionAr: string;
+  questionEn: string;
+  answerAr: string;
+  answerEn: string;
+  ctaLabelAr: string | null;
+  ctaLabelEn: string | null;
+  ctaHref: string | null;
+  sortOrder: number;
+  active: boolean;
+  updatedAt: string;
+};
+
+export type AskExclusiveCategorySlug =
+  | "footballers"
+  | "all-time"
+  | "arab-creators"
+  | "fpl-creators";
+
+export type AskExclusiveStarDigest = {
+  slug: string;
+  categorySlug: AskExclusiveCategorySlug;
+  nameAr: string;
+  nameEn: string;
+  photoUrl: string | null;
+  avatarKey: string;
+  clubCode: number | null;
+  allTimeRank: number | null;
+  privacyShield: boolean;
+  gwId: number | null;
+  gwPoints: number | null;
+  transferCost: number;
+  totalPoints: number | null;
+  /** Strictly null whenever `privacyShield === true`. */
+  overallRank: number | null;
+  activeChip: AskChipCode | null;
+  captainName: string | null;
+  captainPoints: number | null;
+  captainCode: number | null;
+  viceName: string | null;
+  transfersSummary: Array<{ outName: string; inName: string }>;
+  isLive: boolean;
+  href: string;
+};
+
+export type AskExclusiveSnapshotBlock = {
+  kind: "exclusive_snapshot";
+  mode: "star_spotlight" | "category_board" | "all_time_consensus";
+  gwId: number | null;
+  categorySlug: AskExclusiveCategorySlug;
+  isLive: boolean;
+  spotlight: AskExclusiveStarDigest | null;
+  stars: AskExclusiveStarDigest[];
+  consensus: {
+    managersCount: number;
+    mostCaptained: Array<{
+      webName: string;
+      code: number;
+      teamCode: number;
+      percent: number;
+    }>;
+    mostSelected: Array<{
+      webName: string;
+      code: number;
+      teamCode: number;
+      percent: number;
+    }>;
+    mostTransferredIn: Array<{
+      webName: string;
+      code: number;
+      teamCode: number;
+      percent: number;
+    }>;
+    mostTransferredOut: Array<{
+      webName: string;
+      code: number;
+      teamCode: number;
+      percent: number;
+    }>;
+    chipsUsage: Array<{ chip: AskChipCode; usedPercent: number }>;
+  } | null;
+  exploreHref: string;
+};
+
+export type AskFixtureCardItem = {
+  id: number;
+  kickoffIso: string | null;
+  homeShort: string;
+  homeCode: number;
+  awayShort: string;
+  awayCode: number;
+  homeScore: number | null;
+  awayScore: number | null;
+  started: boolean;
+  finished: boolean;
+  homeFdr: AskFdrLevel;
+  awayFdr: AskFdrLevel;
+};
+
+export type AskFixturesSummaryBlock = {
+  kind: "fixtures_summary";
+  gwId: number;
+  deadlineIso: string | null;
+  focusClubShort: string | null;
+  fixtures: AskFixtureCardItem[];
+  fixturesHref: string;
+};
+
+export type AskDreamTeamPlayerDigest = {
+  id: number;
+  code: number;
+  webName: string;
+  teamShort: string;
+  teamCode: number;
+  positionId: AskPositionId;
+  points: number;
+  isTopPlayer: boolean;
+  priceTenths: number;
+};
+
+export type AskDreamTeamBlock = {
+  kind: "dream_team_card";
+  mode: "gw" | "overall";
+  gwId: number | null;
+  formation: string;
+  totalPoints: number;
+  averageGwScore: number | null;
+  highestGwScore: number | null;
+  isProvisional: boolean;
+  players: AskDreamTeamPlayerDigest[];
+  dreamTeamHref: string;
+};
+
+export type AskSiteGuideAction = {
+  labelAr: string;
+  labelEn: string;
+  href: string;
+  primary?: boolean;
+};
+
+export type AskSiteGuideBlock = {
+  kind: "site_guide_card";
+  badgeKey: AskGuidedCategoryKey;
+  titleAr: string;
+  titleEn: string;
+  highlightsAr: string[];
+  highlightsEn: string[];
+  actions: AskSiteGuideAction[];
+};
+
 export type AskUiBlock =
   | AskCaptaincyGridBlock
   | AskTransferPlanBlock
@@ -392,7 +563,95 @@ export type AskUiBlock =
   | AskLiveImpactBlock
   | AskPriceOutlookBlock
   | AskLeagueIntelBlock
-  | AskLinkFplPromptBlock;
+  | AskLinkFplPromptBlock
+  | AskExclusiveSnapshotBlock
+  | AskFixturesSummaryBlock
+  | AskDreamTeamBlock
+  | AskSiteGuideBlock;
+
+export type AskGuidedPickerKind =
+  | "my_squad_player"
+  | "compare_two_players"
+  | "club"
+  | "exclusive_star"
+  | "leaderboard_metric"
+  | "exclusive_category"
+  | "dream_team_mode";
+
+export type AskGuidedQuestionItem = {
+  id: string;
+  category: AskGuidedCategoryKey;
+  labelAr: string;
+  labelEn: string;
+  subtitleAr?: string;
+  subtitleEn?: string;
+  requiresSquad?: boolean;
+  personalizedBadge?: boolean;
+  urgent?: boolean;
+  isCustomFaq?: boolean;
+  pickerKind?: AskGuidedPickerKind;
+  params?: Record<string, string | number>;
+};
+
+export type AskGuidedClubOption = {
+  id: number;
+  code: number;
+  shortName: string;
+  name: string;
+};
+
+export type AskGuidedPlayerOption = {
+  id: number;
+  code: number;
+  webName: string;
+  teamShort: string;
+  teamCode: number;
+  positionId: AskPositionId;
+  priceTenths: number;
+  ownershipPct: number;
+  status: string;
+  isOwned?: boolean;
+};
+
+export type AskGuidedExclusiveStarOption = {
+  slug: string;
+  categorySlug: AskExclusiveCategorySlug;
+  nameAr: string;
+  nameEn: string;
+  allTimeRank: number | null;
+  latestGwPoints: number | null;
+  clubCode: number | null;
+  photoUrl: string | null;
+  avatarKey: string;
+};
+
+export type AskGuidedBootstrapData = {
+  featured: AskGuidedQuestionItem[];
+  questions: AskGuidedQuestionItem[];
+  mySquadPlayers: AskGuidedPlayerOption[];
+  plClubs: AskGuidedClubOption[];
+  topPlayersPool: AskGuidedPlayerOption[];
+  exclusiveStars: AskGuidedExclusiveStarOption[];
+};
+
+export type AskGuidedFollowUpAction = {
+  questionId: string;
+  labelAr: string;
+  labelEn: string;
+  params?: Record<string, string | number>;
+};
+
+export type AskGuidedAnswerPayload = {
+  questionId: string;
+  questionTextAr: string;
+  questionTextEn: string;
+  answerAr: string;
+  answerEn: string;
+  blocks: AskUiBlock[];
+  followUps: AskGuidedFollowUpAction[];
+  gwId: number;
+  personalized: boolean;
+};
 
 export type AskToolStepKey =
   | "checking_squad"
@@ -486,6 +745,7 @@ export type AskBootstrapPayload = {
   manager: AskManagerBadge | null;
   starters: AskStarterPrompt[];
   threads: AskThreadSummary[];
+  guided?: AskGuidedBootstrapData;
 };
 
 export type AskChatHistoryTurn = {
@@ -518,6 +778,10 @@ const VALID_BLOCK_KINDS = new Set<AskUiBlock["kind"]>([
   "price_outlook",
   "league_intel",
   "link_fpl_prompt",
+  "exclusive_snapshot",
+  "fixtures_summary",
+  "dream_team_card",
+  "site_guide_card",
 ]);
 
 export function isAskUiBlock(value: unknown): value is AskUiBlock {

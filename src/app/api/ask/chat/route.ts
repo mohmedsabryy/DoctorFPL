@@ -117,6 +117,19 @@ export async function POST(request: Request) {
 
   const actor = await resolveAskActor(request, overrideFplId);
 
+  // Hard AI Experience Lock: when Ask Doctor is published in zero-AI `guided` mode,
+  // block ALL public/non-admin calls to the Gemini endpoint ($0 spend) while keeping
+  // `/admin/ask/lab` fully functional for ADMIN testing and iteration.
+  if (preStatus.experienceMode === "guided" && actor.role !== "ADMIN") {
+    return NextResponse.json(
+      {
+        error: "ai_mode_disabled",
+        serviceStatus: preStatus,
+      },
+      { status: 403 }
+    );
+  }
+
   // Guard against using POST /api/ask/chat to scrape arbitrary FPL IDs via override/cookie
   if (actor.fplManagerId !== null && actor.managerSource !== "account") {
     const callerKey = actor.userId

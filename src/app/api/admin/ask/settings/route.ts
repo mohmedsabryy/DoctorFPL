@@ -10,7 +10,7 @@ import {
   getAskServiceStatus,
   saveAskGlobalSettings,
 } from "@/lib/ask-quota";
-import type { AskGlobalControlMode } from "@/lib/ask-types";
+import type { AskExperienceMode, AskGlobalControlMode } from "@/lib/ask-types";
 import {
   getGeminiKeyPoolStatus,
   resetGeminiKeyHealth,
@@ -44,6 +44,7 @@ export async function POST(request: Request) {
 
   let body: {
     action?: unknown;
+    experienceMode?: unknown;
     mode?: unknown;
     dailyLimit?: unknown;
     warnPct?: unknown;
@@ -90,12 +91,16 @@ export async function POST(request: Request) {
 
   if (body.action === "update_settings") {
     const patch: {
+      experienceMode?: AskExperienceMode;
       mode?: AskGlobalControlMode;
       dailyLimit?: number;
       warnPct?: number;
       pausePct?: number;
     } = {};
 
+    if (body.experienceMode === "guided" || body.experienceMode === "ai") {
+      patch.experienceMode = body.experienceMode;
+    }
     if (
       body.mode === "auto" ||
       body.mode === "paused" ||

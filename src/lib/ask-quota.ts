@@ -12,6 +12,7 @@ import {
   ASK_STAFF_DAILY_LIMIT,
   ASK_USER_DAILY_LIMIT,
   ASK_USER_IP_DAILY_LIMIT,
+  type AskExperienceMode,
   type AskGlobalControlMode,
   type AskQuotaStatus,
   type AskQuotaTier,
@@ -30,6 +31,7 @@ const SETTINGS_CACHE_TTL_MS = 5_000;
 const MAX_LOCAL_MAP_SIZE = 2500;
 
 export type AskGlobalSettings = {
+  experienceMode: AskExperienceMode;
   dailyLimit: number;
   minuteLimit: number;
   warnPct: number;
@@ -107,7 +109,12 @@ function normalizeControlMode(val: unknown): AskGlobalControlMode {
   return "auto";
 }
 
+function normalizeExperienceMode(val: unknown): AskExperienceMode {
+  return val === "ai" ? "ai" : "guided";
+}
+
 function getEnvDefaultGlobalSettings(): AskGlobalSettings {
+  const experienceMode = normalizeExperienceMode(process.env.ASK_EXPERIENCE_MODE);
   const dailyLimit = clampInt(
     process.env.ASK_GLOBAL_DAILY_LIMIT,
     10,
@@ -131,6 +138,7 @@ function getEnvDefaultGlobalSettings(): AskGlobalSettings {
     clampInt(process.env.ASK_GLOBAL_WARN_PCT, 10, 99, ASK_GLOBAL_WARN_PCT)
   );
   return {
+    experienceMode,
     dailyLimit,
     minuteLimit,
     warnPct,
@@ -144,6 +152,9 @@ function mergeGlobalSettings(
 ): AskGlobalSettings {
   const defaults = getEnvDefaultGlobalSettings();
   if (!raw) return defaults;
+  const experienceMode = normalizeExperienceMode(
+    raw.experienceMode ?? defaults.experienceMode
+  );
   const dailyLimit = clampInt(raw.dailyLimit, 10, 100_000, defaults.dailyLimit);
   const minuteLimit = clampInt(raw.minuteLimit, 5, 2000, defaults.minuteLimit);
   const pausePct = clampInt(raw.pausePct, 20, 100, defaults.pausePct);
@@ -152,7 +163,7 @@ function mergeGlobalSettings(
     clampInt(raw.warnPct, 10, 99, defaults.warnPct)
   );
   const mode = normalizeControlMode(raw.mode ?? defaults.mode);
-  return { dailyLimit, minuteLimit, warnPct, pausePct, mode };
+  return { experienceMode, dailyLimit, minuteLimit, warnPct, pausePct, mode };
 }
 
 /** Loads live Ask Doctor global quota & auto-pause settings from Redis (5s L1 cache). */
@@ -805,6 +816,7 @@ function buildServiceStatus(params: {
   }
 
   return {
+    experienceMode: params.settings.experienceMode,
     paused,
     reason,
     mode: params.settings.mode,

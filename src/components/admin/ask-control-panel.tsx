@@ -3,6 +3,8 @@
 import { useState } from "react";
 import {
   Bell,
+  Bot,
+  Compass,
   KeyRound,
   PauseCircle,
   PlayCircle,
@@ -13,7 +15,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type { AskGlobalSettings } from "@/lib/ask-quota";
-import type { AskGlobalControlMode, AskServiceStatus } from "@/lib/ask-types";
+import type {
+  AskExperienceMode,
+  AskGlobalControlMode,
+  AskServiceStatus,
+} from "@/lib/ask-types";
 import type { GeminiKeyStatusSnapshot } from "@/lib/gemini-keys";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +39,9 @@ export function AskControlPanel({
   const copy = getDictionary("ar").admin.askMonitor;
 
   const [status, setStatus] = useState<AskServiceStatus>(initialStatus);
+  const [experienceMode, setExperienceMode] = useState<AskExperienceMode>(
+    initialSettings.experienceMode
+  );
   const [mode, setMode] = useState<AskGlobalControlMode>(initialSettings.mode);
   const [dailyLimit, setDailyLimit] = useState<string>(
     String(initialSettings.dailyLimit)
@@ -52,16 +61,21 @@ export function AskControlPanel({
     text: string;
   } | null>(null);
 
-  const saveSettings = async (overrideMode?: AskGlobalControlMode) => {
+  const saveSettings = async (
+    overrideMode?: AskGlobalControlMode,
+    overrideExperience?: AskExperienceMode
+  ) => {
     setSaving(true);
     setFeedback(null);
     const nextMode = overrideMode ?? mode;
+    const nextExperience = overrideExperience ?? experienceMode;
     try {
       const res = await fetch("/api/admin/ask/settings", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           action: "update_settings",
+          experienceMode: nextExperience,
           mode: nextMode,
           dailyLimit: Number(dailyLimit),
           warnPct: Number(warnPct),
@@ -81,6 +95,7 @@ export function AskControlPanel({
       }
 
       setStatus(data.serviceStatus);
+      setExperienceMode(data.settings.experienceMode);
       setMode(data.settings.mode);
       setDailyLimit(String(data.settings.dailyLimit));
       setWarnPct(String(data.settings.warnPct));
@@ -167,6 +182,95 @@ export function AskControlPanel({
 
   return (
     <section className="space-y-4 rounded-2xl border border-border/80 bg-white p-4 shadow-2xs sm:p-5">
+      {/* Public Experience Mode Switch (Guided Zero-AI vs Gemini AI) */}
+      <div className="space-y-3 rounded-2xl border border-navy/15 bg-canvas/70 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-extrabold text-navy sm:text-base">
+              {copy.experienceTitle}
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {copy.experienceSubtitle}
+            </p>
+          </div>
+          <span
+            className={cn(
+              "inline-flex items-center rounded-full px-3 py-1 text-micro font-extrabold",
+              experienceMode === "guided"
+                ? "bg-pitch-soft text-pitch-strong"
+                : "bg-gold/25 text-navy"
+            )}
+          >
+            {experienceMode === "guided"
+              ? copy.experienceGuidedLabel
+              : copy.experienceAiLabel}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void saveSettings(undefined, "guided")}
+            className={cn(
+              "flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-start transition-all",
+              experienceMode === "guided"
+                ? "border-pitch-strong bg-white ring-2 ring-pitch/40"
+                : "border-border/80 bg-white/70 hover:border-navy/30"
+            )}
+          >
+            <div className="flex w-full items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-navy">
+                <Compass aria-hidden="true" className="size-4 text-pitch-strong" />
+                <span>{copy.experienceGuidedLabel}</span>
+              </span>
+              {experienceMode === "guided" ? (
+                <span className="rounded-full bg-pitch px-2 py-0.5 text-micro font-extrabold text-navy-deep">
+                  {copy.experienceActiveBadge}
+                </span>
+              ) : null}
+            </div>
+            <p className="text-micro leading-relaxed text-muted-foreground">
+              {copy.experienceGuidedDesc}
+            </p>
+          </button>
+
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void saveSettings(undefined, "ai")}
+            className={cn(
+              "flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-start transition-all",
+              experienceMode === "ai"
+                ? "border-navy bg-white ring-2 ring-navy/25"
+                : "border-border/80 bg-white/70 hover:border-navy/30"
+            )}
+          >
+            <div className="flex w-full items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-navy">
+                <Bot aria-hidden="true" className="size-4 text-navy" />
+                <span>{copy.experienceAiLabel}</span>
+              </span>
+              <span
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-micro font-extrabold",
+                  experienceMode === "ai"
+                    ? "bg-navy text-pitch"
+                    : "bg-muted text-muted-foreground"
+                )}
+              >
+                {experienceMode === "ai"
+                  ? copy.experienceActiveBadge
+                  : copy.experienceHiddenBadge}
+              </span>
+            </div>
+            <p className="text-micro leading-relaxed text-muted-foreground">
+              {copy.experienceAiDesc}
+            </p>
+          </button>
+        </div>
+      </div>
+
       {/* Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">

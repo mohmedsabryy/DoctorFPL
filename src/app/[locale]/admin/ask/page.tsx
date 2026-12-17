@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import {
   Bot,
   ExternalLink,
+  FlaskConical,
   MessageSquare,
   ShieldAlert,
   ThumbsDown,
@@ -11,6 +12,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { AskControlPanel } from "@/components/admin/ask-control-panel";
+import { AskFaqManager } from "@/components/admin/ask-faq-manager";
 import { Container } from "@/components/container";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -20,6 +22,7 @@ import { getAskGlobalSettings, getAskServiceStatus } from "@/lib/ask-quota";
 import { getAskTelemetrySummary7d } from "@/lib/ask-security";
 import { getGeminiKeyPoolStatus } from "@/lib/gemini-keys";
 import { cn } from "@/lib/utils";
+import { listAllAskCustomFaqsAdmin } from "@/server/services/ask-faqs";
 import { getAdminAskQualitySnapshot } from "@/server/services/ask-threads";
 
 export const dynamic = "force-dynamic";
@@ -58,13 +61,14 @@ export default async function AdminAskMonitorPage({
   const filter: "all" | "dislikes" | "helpful" =
     sp.filter === "dislikes" || sp.filter === "helpful" ? sp.filter : "all";
 
-  const [snapshot, telemetry, serviceStatus, settings, adminChatIds] =
+  const [snapshot, telemetry, serviceStatus, settings, adminChatIds, customFaqs] =
     await Promise.all([
       getAdminAskQualitySnapshot(filter, 45),
       getAskTelemetrySummary7d(),
       getAskServiceStatus(new Date(), true),
       getAskGlobalSettings(true),
       resolveAdminAlertChatIds(),
+      listAllAskCustomFaqsAdmin(),
     ]);
   const keyPool = getGeminiKeyPoolStatus();
   const copy = getDictionary("ar").admin.askMonitor;
@@ -152,22 +156,34 @@ export default async function AdminAskMonitorPage({
             </div>
           </div>
 
-          <Link
-            href={localePath("ar", "/ask")}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-pitch px-3.5 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
-          >
-            <span>{copy.openLiveAsk}</span>
-            <ExternalLink aria-hidden="true" className="size-3.5" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={localePath("ar", "/admin/ask/lab")}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-gold/40 bg-gold/15 px-3.5 text-xs font-extrabold text-gold transition-colors hover:bg-gold/25"
+            >
+              <FlaskConical aria-hidden="true" className="size-3.5" />
+              <span>{copy.openAiLab}</span>
+            </Link>
+            <Link
+              href={localePath("ar", "/ask")}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-pitch px-3.5 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+            >
+              <span>{copy.openLiveAsk}</span>
+              <ExternalLink aria-hidden="true" className="size-3.5" />
+            </Link>
+          </div>
         </header>
 
-        {/* Live Quota Shield, Auto-Pause & API Keys Control Panel */}
+        {/* Live Public Experience Switch, Quota Shield & API Keys */}
         <AskControlPanel
           initialStatus={serviceStatus}
           initialSettings={settings}
           initialKeyPool={keyPool}
           linkedTelegramCount={adminChatIds.length}
         />
+
+        {/* Custom Bilingual Q&A Studio */}
+        <AskFaqManager initialFaqs={customFaqs} />
 
         {/* 4 Compact 7-Day KPI Tiles */}
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">

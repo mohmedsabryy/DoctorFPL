@@ -30,6 +30,8 @@ export const TAGS = {
   social: "social",
   /** Written by exclusive teams admin mutations & post-deadline syncs. */
   exclusiveTeams: "exclusive-teams",
+  /** Written by Ask Doctor custom Q&A admin mutations. */
+  askFaqs: "ask-faqs",
 } as const;
 
 export function cachedRead<TArgs extends unknown[], TResult>(

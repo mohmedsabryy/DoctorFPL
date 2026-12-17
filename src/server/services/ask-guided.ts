@@ -1,0 +1,2652 @@
+import { format, getDictionary } from "@/i18n/dictionaries";
+import type {
+  AskCaptaincyGridBlock,
+  AskChipCode,
+  AskDreamTeamBlock,
+  AskExclusiveCategorySlug,
+  AskExclusiveSnapshotBlock,
+  AskExclusiveStarDigest,
+  AskFdrLevel,
+  AskFixtureCardItem,
+  AskFixturesSummaryBlock,
+  AskGuidedAnswerPayload,
+  AskGuidedBootstrapData,
+  AskGuidedClubOption,
+  AskGuidedExclusiveStarOption,
+  AskGuidedFollowUpAction,
+  AskGuidedPlayerOption,
+  AskGuidedQuestionItem,
+  AskLineupAuditBlock,
+  AskLiveImpactBlock,
+  AskPositionId,
+  AskScoutSortBy,
+  AskSiteGuideBlock,
+  AskTransferPlanBlock,
+  AskUiBlock,
+} from "@/lib/ask-types";
+import {
+  categoryFromSlug,
+  EXCLUSIVE_CATEGORIES,
+  type ExclusiveCategoryKey,
+  type ExclusiveStarCardItem,
+  type ExclusiveStarDetailData,
+} from "@/lib/exclusive-teams-types";
+import {
+  buildFdrMatrixRows,
+  resolveWindowGameweeks,
+} from "@/lib/fdr-model";
+import { FPL_FINAL_GW } from "@/lib/planner-engine";
+import {
+  faqCategoryToGuidedKey,
+  getActiveAskCustomFaqById,
+  getActiveAskCustomFaqs,
+} from "@/server/services/ask-faqs";
+import {
+  executeAskTool,
+  type AskSessionContext,
+} from "@/server/services/ask-tools";
+import { loadDreamTeamBoard } from "@/server/services/dream-team";
+import { queryFdrDataset } from "@/server/services/fdr";
+import { queryGameweekFixtures } from "@/server/services/fixtures";
+import { loadPriceChangesBoard } from "@/server/services/price-changes";
+
+async function loadExclusiveService() {
+  try {
+    return await import("@/server/services/exclusive-teams");
+  } catch {
+    return null;
+  }
+}
+
+const arGuided = () => getDictionary("ar").ask.guided;
+const enGuided = () => getDictionary("en").ask.guided;
+
+const numFmt = new Intl.NumberFormat("en-US");
+
+function clampFdr(val: number | null | undefined): AskFdrLevel {
+  if (val === 1 || val === 2 || val === 3 || val === 4 || val === 5) return val;
+  return 3;
+}
+
+function toPosId(val: number): AskPositionId {
+  if (val === 1 || val === 2 || val === 3 || val === 4) return val;
+  return 3;
+}
+
+function formatBank(tenths: number): string {
+  return `£${(tenths / 10).toFixed(1)}m`;
+}
+
+function categoryLabelPair(slug: AskExclusiveCategorySlug): {
+  ar: string;
+  en: string;
+} {
+  const arP = arGuided().pickers;
+  const enP = enGuided().pickers;
+  switch (slug) {
+    case "footballers":
+      return { ar: arP.catFootballers, en: enP.catFootballers };
+    case "arab-creators":
+      return { ar: arP.catArabCreators, en: enP.catArabCreators };
+    case "fpl-creators":
+      return { ar: arP.catFplCreators, en: enP.catFplCreators };
+    case "all-time":
+    default:
+      return { ar: arP.catAllTime, en: enP.catAllTime };
+  }
+}
+
+function metricLabelPair(sortBy: AskScoutSortBy): { ar: string; en: string } {
+  const arP = arGuided().pickers;
+  const enP = enGuided().pickers;
+  switch (sortBy) {
+    case "event_points":
+      return { ar: arP.metricEventPoints, en: enP.metricEventPoints };
+    case "price_desc":
+      return { ar: arP.metricPriceDesc, en: enP.metricPriceDesc };
+    case "goals":
+      return { ar: arP.metricGoals, en: enP.metricGoals };
+    case "assists":
+      return { ar: arP.metricAssists, en: enP.metricAssists };
+    case "xgi":
+      return { ar: arP.metricXgi, en: enP.metricXgi };
+    case "clean_sheets":
+      return { ar: arP.metricCleanSheets, en: enP.metricCleanSheets };
+    case "transfers_in":
+      return { ar: arP.metricTransfersIn, en: enP.metricTransfersIn };
+    case "ownership_desc":
+      return { ar: arP.metricOwnership, en: enP.metricOwnership };
+    case "value_per_million":
+      return { ar: arP.metricValue, en: enP.metricValue };
+    case "total_points":
+    default:
+      return { ar: arP.metricTotalPoints, en: enP.metricTotalPoints };
+  }
+}
+
+function starCardToDigest(star: ExclusiveStarCardItem): AskExclusiveStarDigest {
+  return {
+    slug: star.slug,
+    categorySlug: star.categorySlug,
+    nameAr: star.nameAr,
+    nameEn: star.nameEn,
+    photoUrl: star.photoUrl,
+    avatarKey: star.avatarKey,
+    clubCode: star.clubCode,
+    allTimeRank: star.allTimeRank,
+    privacyShield: star.privacyShield,
+    gwId: star.latestGwId,
+    gwPoints: star.latestGwPoints,
+    transferCost: star.latestTransferCost,
+    totalPoints: star.totalPoints,
+    overallRank: star.privacyShield ? null : star.overallRank,
+    activeChip: (star.latestActiveChip as AskChipCode | null) ?? null,
+    captainName: star.latestCaptain?.webName ?? null,
+    captainPoints: star.latestCaptain?.points ?? null,
+    captainCode: star.latestCaptain?.code ?? null,
+    viceName: null,
+    transfersSummary: [],
+    isLive: star.isLiveGw,
+    href: `/exclusive-teams/${star.categorySlug}/${star.slug}`,
+  };
+}
+
+function starDetailToDigest(
+  detail: ExclusiveStarDetailData
+): AskExclusiveStarDigest {
+  const star = detail.star;
+  const gw = detail.activeGw;
+  return {
+    slug: star.slug,
+    categorySlug: star.categorySlug,
+    nameAr: star.nameAr,
+    nameEn: star.nameEn,
+    photoUrl: star.photoUrl,
+    avatarKey: star.avatarKey,
+    clubCode: star.clubCode,
+    allTimeRank: star.allTimeRank,
+    privacyShield: star.privacyShield,
+    gwId: gw?.gameweekId ?? null,
+    gwPoints: gw?.gwPoints ?? null,
+    transferCost: gw?.transferCost ?? 0,
+    totalPoints: gw?.totalPoints ?? null,
+    overallRank: star.privacyShield ? null : (gw?.overallRank ?? null),
+    activeChip: (gw?.activeChip as AskChipCode | null) ?? null,
+    captainName: gw?.captain?.webName ?? null,
+    captainPoints: gw?.captain?.displayPoints ?? null,
+    captainCode: gw?.captain?.code ?? null,
+    viceName: gw?.vice?.webName ?? null,
+    transfersSummary: (gw?.transfers ?? []).slice(0, 4).map((t) => ({
+      outName: t.outPlayer.webName,
+      inName: t.inPlayer.webName,
+    })),
+    isLive: gw?.isLive ?? false,
+    href: `/exclusive-teams/${star.categorySlug}/${star.slug}`,
+  };
+}
+
+/**
+ * Loads all active Exclusive Team stars across the 4 curated categories using
+ * the zero-leak read service (`getExclusiveCategoryBoard`). Never exposes IDs.
+ */
+async function loadAllExclusiveStarOptions(): Promise<
+  AskGuidedExclusiveStarOption[]
+> {
+  const exclusiveSvc = await loadExclusiveService();
+  if (!exclusiveSvc) return [];
+  const boards = await Promise.all(
+    EXCLUSIVE_CATEGORIES.map((cat) =>
+      exclusiveSvc.getExclusiveCategoryBoard(cat.key).catch(() => null)
+    )
+  );
+  const out: AskGuidedExclusiveStarOption[] = [];
+  for (const board of boards) {
+    if (!board) continue;
+    for (const s of board.stars) {
+      out.push({
+        slug: s.slug,
+        categorySlug: s.categorySlug,
+        nameAr: s.nameAr,
+        nameEn: s.nameEn,
+        allTimeRank: s.allTimeRank,
+        latestGwPoints: s.latestGwPoints,
+        clubCode: s.clubCode,
+        photoUrl: s.photoUrl,
+        avatarKey: s.avatarKey,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Builds the zero-AI Guided Ask Doctor bootstrap payload:
+ * - 4 contextual Featured Smart Picks (squad urgency / GW phase / All-Time #1)
+ * - Complete full-site curated question catalog across all 6 sections
+ * - All active Admin Custom Q&As merged seamlessly into their assigned category
+ * - Lightweight picker datasets (user's 15 players, 20 PL clubs, top 160 PL players,
+ *   and all synced Exclusive Teams stars)
+ */
+export async function buildAskGuidedBootstrap(
+  ctx: AskSessionContext
+): Promise<AskGuidedBootstrapData> {
+  const arQ = arGuided().questions;
+  const enQ = enGuided().questions;
+  const gw = ctx.gwPhase === "live" ? ctx.currentGwId : ctx.openGwId;
+  const linked = Boolean(ctx.openGwState);
+
+  const [customFaqs, exclusiveStars, priceBoard] = await Promise.all([
+    getActiveAskCustomFaqs().catch(() => []),
+    loadAllExclusiveStarOptions(),
+    linked ? loadPriceChangesBoard().catch(() => null) : Promise.resolve(null),
+  ]);
+
+  // ── Detect urgent squad conditions (flagged starter / tonight's drop) ────
+  const flaggedStarter = ctx.openGwState?.starters.find(
+    (n) =>
+      n.player.status === "i" ||
+      n.player.status === "s" ||
+      n.player.status === "u" ||
+      (n.player.chanceOfPlaying !== null && n.player.chanceOfPlaying <= 50)
+  );
+
+  const fallingOwned =
+    linked && priceBoard
+      ? priceBoard.board.players.find(
+          (p) => ctx.ownedPlayerIds.has(p.id) && p.tonightLikelihood <= -3
+        ) ?? null
+      : null;
+
+  // ── Full-site curated question list ──────────────────────────────────────
+  const questions: AskGuidedQuestionItem[] = [];
+
+  if (flaggedStarter) {
+    questions.push({
+      id: "replace_my_player",
+      category: "my_team",
+      labelAr: format(arQ.urgentReplaceLabel, {
+        player: flaggedStarter.player.webName,
+      }),
+      labelEn: format(enQ.urgentReplaceLabel, {
+        player: flaggedStarter.player.webName,
+      }),
+      subtitleAr: arQ.urgentReplaceSub,
+      subtitleEn: enQ.urgentReplaceSub,
+      requiresSquad: true,
+      personalizedBadge: true,
+      urgent: true,
+      params: { playerId: flaggedStarter.player.id },
+    });
+  } else if (fallingOwned) {
+    questions.push({
+      id: "my_price_shield",
+      category: "my_team",
+      labelAr: format(arQ.urgentPriceDropLabel, {
+        player: fallingOwned.webName,
+      }),
+      labelEn: format(enQ.urgentPriceDropLabel, {
+        player: fallingOwned.webName,
+      }),
+      subtitleAr: arQ.urgentPriceDropSub,
+      subtitleEn: enQ.urgentPriceDropSub,
+      requiresSquad: true,
+      personalizedBadge: true,
+      urgent: true,
+    });
+  }
+
+  // Category 1: My Team
+  questions.push(
+    {
+      id: "my_captain",
+      category: "my_team",
+      labelAr: format(arQ.myCaptainLabel, { gw: ctx.openGwId }),
+      labelEn: format(enQ.myCaptainLabel, { gw: ctx.openGwId }),
+      subtitleAr: linked ? arQ.myCaptainSubLinked : arQ.myCaptainSubGuest,
+      subtitleEn: linked ? enQ.myCaptainSubLinked : enQ.myCaptainSubGuest,
+      personalizedBadge: linked,
+    },
+    {
+      id: "my_lineup_audit",
+      category: "my_team",
+      labelAr: format(arQ.myLineupLabel, { gw: ctx.openGwId }),
+      labelEn: format(enQ.myLineupLabel, { gw: ctx.openGwId }),
+      subtitleAr: arQ.myLineupSub,
+      subtitleEn: enQ.myLineupSub,
+      requiresSquad: true,
+      personalizedBadge: linked,
+    },
+    {
+      id: "my_best_transfer",
+      category: "my_team",
+      labelAr: format(arQ.myTransferLabel, { gw: ctx.openGwId }),
+      labelEn: format(enQ.myTransferLabel, { gw: ctx.openGwId }),
+      subtitleAr: arQ.myTransferSub,
+      subtitleEn: enQ.myTransferSub,
+      requiresSquad: true,
+      personalizedBadge: linked,
+    },
+    {
+      id: "replace_my_player",
+      category: "my_team",
+      labelAr: arQ.replaceMyPlayerLabel,
+      labelEn: enQ.replaceMyPlayerLabel,
+      subtitleAr: arQ.replaceMyPlayerSub,
+      subtitleEn: enQ.replaceMyPlayerSub,
+      requiresSquad: true,
+      personalizedBadge: linked,
+      pickerKind: "my_squad_player",
+    },
+    {
+      id: "my_live_rank",
+      category: "my_team",
+      labelAr: arQ.myLiveRankLabel,
+      labelEn: enQ.myLiveRankLabel,
+      subtitleAr: arQ.myLiveRankSub,
+      subtitleEn: enQ.myLiveRankSub,
+      requiresSquad: true,
+      personalizedBadge: linked,
+    },
+    {
+      id: "my_chips",
+      category: "my_team",
+      labelAr: arQ.myChipsLabel,
+      labelEn: enQ.myChipsLabel,
+      subtitleAr: arQ.myChipsSub,
+      subtitleEn: enQ.myChipsSub,
+      personalizedBadge: linked,
+    },
+    {
+      id: "my_price_shield",
+      category: "my_team",
+      labelAr: arQ.myPriceShieldLabel,
+      labelEn: enQ.myPriceShieldLabel,
+      subtitleAr: linked ? arQ.myPriceShieldSubLinked : arQ.myPriceShieldSubGuest,
+      subtitleEn: linked ? enQ.myPriceShieldSubLinked : enQ.myPriceShieldSubGuest,
+      personalizedBadge: linked,
+    }
+  );
+
+  // Category 2: Players & Market
+  questions.push(
+    {
+      id: "scout_differentials",
+      category: "market",
+      labelAr: arQ.scoutDiffsLabel,
+      labelEn: enQ.scoutDiffsLabel,
+      subtitleAr: arQ.scoutDiffsSub,
+      subtitleEn: enQ.scoutDiffsSub,
+    },
+    {
+      id: "scout_xpts",
+      category: "market",
+      labelAr: arQ.scoutXptsLabel,
+      labelEn: enQ.scoutXptsLabel,
+      subtitleAr: arQ.scoutXptsSub,
+      subtitleEn: enQ.scoutXptsSub,
+    },
+    {
+      id: "market_leaderboard",
+      category: "market",
+      labelAr: arQ.marketLeaderboardLabel,
+      labelEn: enQ.marketLeaderboardLabel,
+      subtitleAr: arQ.marketLeaderboardSub,
+      subtitleEn: enQ.marketLeaderboardSub,
+      pickerKind: "leaderboard_metric",
+    },
+    {
+      id: "compare_two_players",
+      category: "market",
+      labelAr: arQ.comparePlayersLabel,
+      labelEn: enQ.comparePlayersLabel,
+      subtitleAr: arQ.comparePlayersSub,
+      subtitleEn: enQ.comparePlayersSub,
+      pickerKind: "compare_two_players",
+    },
+    {
+      id: "price_changes_tonight",
+      category: "market",
+      labelAr: arQ.priceChangesLabel,
+      labelEn: enQ.priceChangesLabel,
+      subtitleAr: arQ.priceChangesSub,
+      subtitleEn: enQ.priceChangesSub,
+    },
+    {
+      id: "dream_team",
+      category: "market",
+      labelAr: arQ.dreamTeamLabel,
+      labelEn: enQ.dreamTeamLabel,
+      subtitleAr: arQ.dreamTeamSub,
+      subtitleEn: enQ.dreamTeamSub,
+      pickerKind: "dream_team_mode",
+    }
+  );
+
+  // Category 3: Fixtures & Clubs
+  questions.push(
+    {
+      id: "gw_fixtures_deadline",
+      category: "fixtures_clubs",
+      labelAr: format(arQ.gwFixturesLabel, { gw }),
+      labelEn: format(enQ.gwFixturesLabel, { gw }),
+      subtitleAr: arQ.gwFixturesSub,
+      subtitleEn: enQ.gwFixturesSub,
+    },
+    {
+      id: "fdr_swings",
+      category: "fixtures_clubs",
+      labelAr: arQ.fdrSwingsLabel,
+      labelEn: enQ.fdrSwingsLabel,
+      subtitleAr: arQ.fdrSwingsSub,
+      subtitleEn: enQ.fdrSwingsSub,
+    },
+    {
+      id: "club_dossier",
+      category: "fixtures_clubs",
+      labelAr: arQ.clubDossierLabel,
+      labelEn: enQ.clubDossierLabel,
+      subtitleAr: arQ.clubDossierSub,
+      subtitleEn: enQ.clubDossierSub,
+      pickerKind: "club",
+    },
+    {
+      id: "pl_standings",
+      category: "fixtures_clubs",
+      labelAr: arQ.plStandingsLabel,
+      labelEn: enQ.plStandingsLabel,
+      subtitleAr: arQ.plStandingsSub,
+      subtitleEn: enQ.plStandingsSub,
+    },
+    {
+      id: "set_pieces",
+      category: "fixtures_clubs",
+      labelAr: arQ.setPiecesLabel,
+      labelEn: enQ.setPiecesLabel,
+      subtitleAr: arQ.setPiecesSub,
+      subtitleEn: enQ.setPiecesSub,
+    }
+  );
+
+  // Category 4: Doctor Intel & News
+  questions.push(
+    {
+      id: "injuries_cards",
+      category: "intel",
+      labelAr: arQ.injuriesCardsLabel,
+      labelEn: enQ.injuriesCardsLabel,
+      subtitleAr: arQ.injuriesCardsSub,
+      subtitleEn: enQ.injuriesCardsSub,
+    },
+    {
+      id: "press_conferences",
+      category: "intel",
+      labelAr: arQ.pressConfsLabel,
+      labelEn: enQ.pressConfsLabel,
+      subtitleAr: format(arQ.pressConfsSub, { gw: ctx.openGwId }),
+      subtitleEn: format(enQ.pressConfsSub, { gw: ctx.openGwId }),
+    },
+    {
+      id: "predicted_lineups",
+      category: "intel",
+      labelAr: format(arQ.predictedLineupsLabel, { gw: ctx.openGwId }),
+      labelEn: format(enQ.predictedLineupsLabel, { gw: ctx.openGwId }),
+      subtitleAr: arQ.predictedLineupsSub,
+      subtitleEn: enQ.predictedLineupsSub,
+    },
+    {
+      id: "doctor_articles",
+      category: "intel",
+      labelAr: arQ.doctorArticlesLabel,
+      labelEn: enQ.doctorArticlesLabel,
+      subtitleAr: arQ.doctorArticlesSub,
+      subtitleEn: enQ.doctorArticlesSub,
+    }
+  );
+
+  // Category 5: Exclusive Teams & Top of All Time
+  questions.push(
+    {
+      id: "all_time_number_one",
+      category: "exclusive",
+      labelAr: arQ.allTimeOneLabel,
+      labelEn: enQ.allTimeOneLabel,
+      subtitleAr: arQ.allTimeOneSub,
+      subtitleEn: enQ.allTimeOneSub,
+    },
+    {
+      id: "all_time_consensus",
+      category: "exclusive",
+      labelAr: arQ.allTimeConsensusLabel,
+      labelEn: enQ.allTimeConsensusLabel,
+      subtitleAr: format(arQ.allTimeConsensusSub, { gw }),
+      subtitleEn: format(enQ.allTimeConsensusSub, { gw }),
+    },
+    {
+      id: "exclusive_category_board",
+      category: "exclusive",
+      labelAr: arQ.exclusiveBoardLabel,
+      labelEn: enQ.exclusiveBoardLabel,
+      subtitleAr: arQ.exclusiveBoardSub,
+      subtitleEn: enQ.exclusiveBoardSub,
+      pickerKind: "exclusive_category",
+    },
+    {
+      id: "exclusive_star_lookup",
+      category: "exclusive",
+      labelAr: arQ.exclusiveStarLabel,
+      labelEn: enQ.exclusiveStarLabel,
+      subtitleAr: arQ.exclusiveStarSub,
+      subtitleEn: enQ.exclusiveStarSub,
+      pickerKind: "exclusive_star",
+    }
+  );
+
+  // Category 6: Site Guide (Built-in + Admin Custom Q&As)
+  for (const faq of customFaqs) {
+    questions.push({
+      id: `custom_faq:${faq.id}`,
+      category: faqCategoryToGuidedKey(faq.category),
+      labelAr: faq.questionAr,
+      labelEn: faq.questionEn,
+      isCustomFaq: true,
+      params: { faqId: faq.id },
+    });
+  }
+
+  questions.push(
+    {
+      id: "guide_getting_started",
+      category: "site_guide",
+      labelAr: arQ.guideGettingStartedLabel,
+      labelEn: enQ.guideGettingStartedLabel,
+      subtitleAr: arQ.guideGettingStartedSub,
+      subtitleEn: enQ.guideGettingStartedSub,
+    },
+    {
+      id: "guide_planner",
+      category: "site_guide",
+      labelAr: arQ.guidePlannerLabel,
+      labelEn: enQ.guidePlannerLabel,
+      subtitleAr: arQ.guidePlannerSub,
+      subtitleEn: enQ.guidePlannerSub,
+    },
+    {
+      id: "guide_live_rank",
+      category: "site_guide",
+      labelAr: arQ.guideLiveRankLabel,
+      labelEn: enQ.guideLiveRankLabel,
+      subtitleAr: arQ.guideLiveRankSub,
+      subtitleEn: enQ.guideLiveRankSub,
+    },
+    {
+      id: "guide_telegram",
+      category: "site_guide",
+      labelAr: arQ.guideTelegramLabel,
+      labelEn: enQ.guideTelegramLabel,
+      subtitleAr: arQ.guideTelegramSub,
+      subtitleEn: enQ.guideTelegramSub,
+    },
+    {
+      id: "guide_exclusive",
+      category: "site_guide",
+      labelAr: arQ.guideExclusiveLabel,
+      labelEn: enQ.guideExclusiveLabel,
+      subtitleAr: arQ.guideExclusiveSub,
+      subtitleEn: enQ.guideExclusiveSub,
+    },
+    {
+      id: "guide_tools",
+      category: "site_guide",
+      labelAr: arQ.guideToolsLabel,
+      labelEn: enQ.guideToolsLabel,
+      subtitleAr: arQ.guideToolsSub,
+      subtitleEn: enQ.guideToolsSub,
+    },
+    {
+      id: "guide_rules",
+      category: "site_guide",
+      labelAr: arQ.guideRulesLabel,
+      labelEn: enQ.guideRulesLabel,
+      subtitleAr: arQ.guideRulesSub,
+      subtitleEn: enQ.guideRulesSub,
+    }
+  );
+
+  // ── 4 Contextual Featured Smart Picks ────────────────────────────────────
+  const featured: AskGuidedQuestionItem[] = [];
+  const pushById = (id: string, urgentOnly = false) => {
+    const found = questions.find((q) =>
+      urgentOnly ? q.urgent : q.id === id && !q.urgent
+    );
+    if (found && !featured.some((f) => f.id === found.id && f.urgent === found.urgent)) {
+      featured.push(found);
+    }
+  };
+
+  if (ctx.gwPhase === "live" && linked) {
+    pushById("my_live_rank");
+    pushById("all_time_number_one");
+    pushById("gw_fixtures_deadline");
+    pushById("dream_team");
+  } else if (linked) {
+    if (flaggedStarter || fallingOwned) {
+      pushById("", true);
+    } else {
+      pushById("my_lineup_audit");
+    }
+    pushById("my_captain");
+    pushById("my_best_transfer");
+    pushById("all_time_number_one");
+  } else {
+    pushById("my_captain");
+    pushById("all_time_number_one");
+    pushById("scout_differentials");
+    pushById("guide_getting_started");
+  }
+
+  // ── Interactive Picker Datasets ──────────────────────────────────────────
+  const mySquadPlayers: AskGuidedPlayerOption[] = ctx.openGwState
+    ? [...ctx.openGwState.starters, ...ctx.openGwState.bench].map((node) => ({
+        id: node.player.id,
+        code: node.player.code,
+        webName: node.player.webName,
+        teamShort: node.player.team.shortName,
+        teamCode: node.player.team.code,
+        positionId: toPosId(node.player.position.id),
+        priceTenths: node.player.nowCost,
+        ownershipPct: node.player.selectedByPercent ?? 0,
+        status: node.player.status,
+        isOwned: true,
+      }))
+    : [];
+
+  const plClubs: AskGuidedClubOption[] = [...ctx.dataset.teams]
+    .sort((a, b) => a.shortName.localeCompare(b.shortName))
+    .map((t) => ({
+      id: t.id,
+      code: t.code,
+      shortName: t.shortName,
+      name: t.name,
+    }));
+
+  const topPlayersPool: AskGuidedPlayerOption[] = [...ctx.dataset.players]
+    .sort(
+      (a, b) =>
+        (ctx.ownedPlayerIds.has(b.id) ? 1 : 0) -
+          (ctx.ownedPlayerIds.has(a.id) ? 1 : 0) ||
+        b.totalPoints - a.totalPoints ||
+        (b.selectedByPercent ?? 0) - (a.selectedByPercent ?? 0)
+    )
+    .slice(0, 180)
+    .map((p) => ({
+      id: p.id,
+      code: p.code,
+      webName: p.webName,
+      teamShort: p.team.shortName,
+      teamCode: p.team.code,
+      positionId: toPosId(p.position.id),
+      priceTenths: p.nowCost,
+      ownershipPct: p.selectedByPercent ?? 0,
+      status: p.status,
+      isOwned: ctx.ownedPlayerIds.has(p.id),
+    }));
+
+  return {
+    featured: featured.slice(0, 4),
+    questions,
+    mySquadPlayers,
+    plClubs,
+    topPlayersPool,
+    exclusiveStars,
+  };
+}
+
+// ── Built-In Site Guide Builders ────────────────────────────────────────────
+
+function buildSiteGuideAnswer(
+  guideKey:
+    | "guide_getting_started"
+    | "guide_planner"
+    | "guide_live_rank"
+    | "guide_telegram"
+    | "guide_exclusive"
+    | "guide_tools"
+    | "guide_rules",
+  gwId: number
+): AskGuidedAnswerPayload {
+  const arG = arGuided();
+  const enG = enGuided();
+
+  const followUps: AskGuidedFollowUpAction[] = [
+    {
+      questionId: "my_captain",
+      labelAr: format(arG.questions.myCaptainLabel, { gw: gwId }),
+      labelEn: format(enG.questions.myCaptainLabel, { gw: gwId }),
+    },
+    {
+      questionId: "all_time_number_one",
+      labelAr: arG.questions.allTimeOneLabel,
+      labelEn: enG.questions.allTimeOneLabel,
+    },
+    {
+      questionId: "guide_telegram",
+      labelAr: arG.questions.guideTelegramLabel,
+      labelEn: enG.questions.guideTelegramLabel,
+    },
+  ].filter((f) => f.questionId !== guideKey);
+
+  const makeGuide = (spec: {
+    qAr: string;
+    qEn: string;
+    titleAr: string;
+    titleEn: string;
+    bodyAr: string;
+    bodyEn: string;
+    hAr: string[];
+    hEn: string[];
+    actions: AskSiteGuideBlock["actions"];
+  }): AskGuidedAnswerPayload => ({
+    questionId: guideKey,
+    questionTextAr: spec.qAr,
+    questionTextEn: spec.qEn,
+    answerAr: spec.bodyAr,
+    answerEn: spec.bodyEn,
+    blocks: [
+      {
+        kind: "site_guide_card",
+        badgeKey: "site_guide",
+        titleAr: spec.titleAr,
+        titleEn: spec.titleEn,
+        highlightsAr: spec.hAr,
+        highlightsEn: spec.hEn,
+        actions: spec.actions,
+      },
+    ],
+    followUps: followUps.slice(0, 3),
+    gwId,
+    personalized: false,
+  });
+
+  switch (guideKey) {
+    case "guide_getting_started":
+      return makeGuide({
+        qAr: arG.questions.guideGettingStartedLabel,
+        qEn: enG.questions.guideGettingStartedLabel,
+        titleAr: arG.guides.gettingStartedTitle,
+        titleEn: enG.guides.gettingStartedTitle,
+        bodyAr: arG.guides.gettingStartedBody,
+        bodyEn: enG.guides.gettingStartedBody,
+        hAr: [
+          arG.guides.gettingStartedH1,
+          arG.guides.gettingStartedH2,
+          arG.guides.gettingStartedH3,
+        ],
+        hEn: [
+          enG.guides.gettingStartedH1,
+          enG.guides.gettingStartedH2,
+          enG.guides.gettingStartedH3,
+        ],
+        actions: [
+          {
+            labelAr: arG.guides.gettingStartedCta1,
+            labelEn: enG.guides.gettingStartedCta1,
+            href: "/profile",
+            primary: true,
+          },
+          {
+            labelAr: arG.guides.gettingStartedCta2,
+            labelEn: enG.guides.gettingStartedCta2,
+            href: "/live",
+          },
+        ],
+      });
+    case "guide_planner":
+      return makeGuide({
+        qAr: arG.questions.guidePlannerLabel,
+        qEn: enG.questions.guidePlannerLabel,
+        titleAr: arG.guides.plannerTitle,
+        titleEn: enG.guides.plannerTitle,
+        bodyAr: arG.guides.plannerBody,
+        bodyEn: enG.guides.plannerBody,
+        hAr: [arG.guides.plannerH1, arG.guides.plannerH2, arG.guides.plannerH3],
+        hEn: [enG.guides.plannerH1, enG.guides.plannerH2, enG.guides.plannerH3],
+        actions: [
+          {
+            labelAr: arG.guides.plannerCta1,
+            labelEn: enG.guides.plannerCta1,
+            href: "/planner",
+            primary: true,
+          },
+        ],
+      });
+    case "guide_live_rank":
+      return makeGuide({
+        qAr: arG.questions.guideLiveRankLabel,
+        qEn: enG.questions.guideLiveRankLabel,
+        titleAr: arG.guides.liveRankTitle,
+        titleEn: enG.guides.liveRankTitle,
+        bodyAr: arG.guides.liveRankBody,
+        bodyEn: enG.guides.liveRankBody,
+        hAr: [arG.guides.liveRankH1, arG.guides.liveRankH2],
+        hEn: [enG.guides.liveRankH1, enG.guides.liveRankH2],
+        actions: [
+          {
+            labelAr: arG.guides.liveRankCta1,
+            labelEn: enG.guides.liveRankCta1,
+            href: "/live",
+            primary: true,
+          },
+          {
+            labelAr: arG.guides.liveRankCta2,
+            labelEn: enG.guides.liveRankCta2,
+            href: "/fixtures",
+          },
+        ],
+      });
+    case "guide_telegram":
+      return makeGuide({
+        qAr: arG.questions.guideTelegramLabel,
+        qEn: enG.questions.guideTelegramLabel,
+        titleAr: arG.guides.telegramTitle,
+        titleEn: enG.guides.telegramTitle,
+        bodyAr: arG.guides.telegramBody,
+        bodyEn: enG.guides.telegramBody,
+        hAr: [
+          arG.guides.telegramH1,
+          arG.guides.telegramH2,
+          arG.guides.telegramH3,
+        ],
+        hEn: [
+          enG.guides.telegramH1,
+          enG.guides.telegramH2,
+          enG.guides.telegramH3,
+        ],
+        actions: [
+          {
+            labelAr: arG.guides.telegramCta1,
+            labelEn: enG.guides.telegramCta1,
+            href: "/profile",
+            primary: true,
+          },
+        ],
+      });
+    case "guide_exclusive":
+      return makeGuide({
+        qAr: arG.questions.guideExclusiveLabel,
+        qEn: enG.questions.guideExclusiveLabel,
+        titleAr: arG.guides.exclusiveTitle,
+        titleEn: enG.guides.exclusiveTitle,
+        bodyAr: arG.guides.exclusiveBody,
+        bodyEn: enG.guides.exclusiveBody,
+        hAr: [
+          arG.guides.exclusiveH1,
+          arG.guides.exclusiveH2,
+          arG.guides.exclusiveH3,
+        ],
+        hEn: [
+          enG.guides.exclusiveH1,
+          enG.guides.exclusiveH2,
+          enG.guides.exclusiveH3,
+        ],
+        actions: [
+          {
+            labelAr: arG.guides.exclusiveCta1,
+            labelEn: enG.guides.exclusiveCta1,
+            href: "/exclusive-teams",
+            primary: true,
+          },
+          {
+            labelAr: arG.guides.exclusiveCta2,
+            labelEn: enG.guides.exclusiveCta2,
+            href: "/exclusive-teams/all-time",
+          },
+        ],
+      });
+    case "guide_tools":
+      return makeGuide({
+        qAr: arG.questions.guideToolsLabel,
+        qEn: enG.questions.guideToolsLabel,
+        titleAr: arG.guides.toolsTitle,
+        titleEn: enG.guides.toolsTitle,
+        bodyAr: arG.guides.toolsBody,
+        bodyEn: enG.guides.toolsBody,
+        hAr: [arG.guides.toolsH1, arG.guides.toolsH2, arG.guides.toolsH3],
+        hEn: [enG.guides.toolsH1, enG.guides.toolsH2, enG.guides.toolsH3],
+        actions: [
+          {
+            labelAr: arG.guides.toolsCta1,
+            labelEn: enG.guides.toolsCta1,
+            href: "/players",
+            primary: true,
+          },
+          {
+            labelAr: arG.guides.toolsCta2,
+            labelEn: enG.guides.toolsCta2,
+            href: "/price-changes",
+          },
+        ],
+      });
+    case "guide_rules":
+    default:
+      return makeGuide({
+        qAr: arG.questions.guideRulesLabel,
+        qEn: enG.questions.guideRulesLabel,
+        titleAr: arG.guides.rulesTitle,
+        titleEn: enG.guides.rulesTitle,
+        bodyAr: arG.guides.rulesBody,
+        bodyEn: enG.guides.rulesBody,
+        hAr: [arG.guides.rulesH1, arG.guides.rulesH2, arG.guides.rulesH3],
+        hEn: [enG.guides.rulesH1, enG.guides.rulesH2, enG.guides.rulesH3],
+        actions: [
+          {
+            labelAr: arG.guides.rulesCta1,
+            labelEn: enG.guides.rulesCta1,
+            href: "/planner",
+            primary: true,
+          },
+        ],
+      });
+  }
+}
+
+// ── Main Deterministic Zero-AI Question Solver ──────────────────────────────
+
+export async function answerAskGuidedQuestion(input: {
+  questionId: string;
+  params?: Record<string, string | number>;
+  ctx: AskSessionContext;
+}): Promise<AskGuidedAnswerPayload> {
+  const { questionId, params = {}, ctx } = input;
+  const arG = arGuided();
+  const enG = enGuided();
+  const linked = Boolean(ctx.openGwState);
+  const activeGw = ctx.gwPhase === "live" ? ctx.currentGwId : ctx.openGwId;
+
+  // ── 0) Custom Admin FAQ ──────────────────────────────────────────────────
+  if (questionId.startsWith("custom_faq:")) {
+    const faqId =
+      typeof params.faqId === "string"
+        ? params.faqId
+        : questionId.slice("custom_faq:".length);
+    const faq = await getActiveAskCustomFaqById(faqId);
+    if (!faq) {
+      return buildSiteGuideAnswer("guide_getting_started", ctx.openGwId);
+    }
+    const actions: AskSiteGuideBlock["actions"] = faq.ctaHref
+      ? [
+          {
+            labelAr: faq.ctaLabelAr || arG.guides.gettingStartedCta1,
+            labelEn: faq.ctaLabelEn || enG.guides.gettingStartedCta1,
+            href: faq.ctaHref,
+            primary: true,
+          },
+        ]
+      : [];
+    const block: AskSiteGuideBlock = {
+      kind: "site_guide_card",
+      badgeKey: faqCategoryToGuidedKey(faq.category),
+      titleAr: faq.questionAr,
+      titleEn: faq.questionEn,
+      highlightsAr: [],
+      highlightsEn: [],
+      actions,
+    };
+    return {
+      questionId,
+      questionTextAr: faq.questionAr,
+      questionTextEn: faq.questionEn,
+      answerAr: faq.answerAr,
+      answerEn: faq.answerEn,
+      blocks: actions.length > 0 ? [block] : [],
+      followUps: [
+        {
+          questionId: "my_captain",
+          labelAr: format(arG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+          labelEn: format(enG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+        },
+        {
+          questionId: "all_time_number_one",
+          labelAr: arG.questions.allTimeOneLabel,
+          labelEn: enG.questions.allTimeOneLabel,
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: false,
+    };
+  }
+
+  // ── 1) Built-in Site Guides ──────────────────────────────────────────────
+  if (
+    questionId === "guide_getting_started" ||
+    questionId === "guide_planner" ||
+    questionId === "guide_live_rank" ||
+    questionId === "guide_telegram" ||
+    questionId === "guide_exclusive" ||
+    questionId === "guide_tools" ||
+    questionId === "guide_rules"
+  ) {
+    return buildSiteGuideAnswer(questionId, ctx.openGwId);
+  }
+
+  // ── 2) My Team: Captaincy ────────────────────────────────────────────────
+  if (questionId === "my_captain") {
+    const res = await executeAskTool(
+      "get_captaincy_analysis",
+      { gwId: ctx.openGwId, scope: linked ? "my_squad" : "all" },
+      ctx
+    );
+    const block =
+      res.uiBlock?.kind === "captaincy_grid"
+        ? (res.uiBlock as AskCaptaincyGridBlock)
+        : null;
+    const safe =
+      block?.candidates.find((c) => c.roleTag === "safe") ??
+      block?.candidates[0] ??
+      null;
+    const diff =
+      block?.candidates.find((c) => c.roleTag === "differential") ?? null;
+    const diffAr = diff
+      ? format(arG.answers.captainDiffPart, {
+          diff: diff.webName,
+          diffXp: diff.gwXpts.toFixed(1),
+        })
+      : "";
+    const diffEn = diff
+      ? format(enG.answers.captainDiffPart, {
+          diff: diff.webName,
+          diffXp: diff.gwXpts.toFixed(1),
+        })
+      : "";
+
+    const answerAr = safe
+      ? format(
+          linked ? arG.answers.captainLinked : arG.answers.captainGuest,
+          {
+            gw: ctx.openGwId,
+            safe: safe.webName,
+            safeXp: safe.gwXpts.toFixed(1),
+            diffPart: diffAr,
+          }
+        )
+      : format(arG.answers.captainFallback, { gw: ctx.openGwId });
+    const answerEn = safe
+      ? format(
+          linked ? enG.answers.captainLinked : enG.answers.captainGuest,
+          {
+            gw: ctx.openGwId,
+            safe: safe.webName,
+            safeXp: safe.gwXpts.toFixed(1),
+            diffPart: diffEn,
+          }
+        )
+      : format(enG.answers.captainFallback, { gw: ctx.openGwId });
+
+    return {
+      questionId,
+      questionTextAr: format(arG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+      questionTextEn: format(enG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+      answerAr,
+      answerEn,
+      blocks: block ? [block] : [],
+      followUps: [
+        {
+          questionId: "my_best_transfer",
+          labelAr: format(arG.questions.myTransferLabel, { gw: ctx.openGwId }),
+          labelEn: format(enG.questions.myTransferLabel, { gw: ctx.openGwId }),
+        },
+        {
+          questionId: "all_time_consensus",
+          labelAr: arG.questions.allTimeConsensusLabel,
+          labelEn: enG.questions.allTimeConsensusLabel,
+        },
+        {
+          questionId: "predicted_lineups",
+          labelAr: format(arG.questions.predictedLineupsLabel, {
+            gw: ctx.openGwId,
+          }),
+          labelEn: format(enG.questions.predictedLineupsLabel, {
+            gw: ctx.openGwId,
+          }),
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: linked,
+    };
+  }
+
+  // ── 3) My Team: Lineup Audit & Best XI ───────────────────────────────────
+  if (questionId === "my_lineup_audit") {
+    if (!linked) {
+      return {
+        questionId,
+        questionTextAr: format(arG.questions.myLineupLabel, {
+          gw: ctx.openGwId,
+        }),
+        questionTextEn: format(enG.questions.myLineupLabel, {
+          gw: ctx.openGwId,
+        }),
+        answerAr: format(arG.answers.lineupAuditGuest, { gw: ctx.openGwId }),
+        answerEn: format(enG.answers.lineupAuditGuest, { gw: ctx.openGwId }),
+        blocks: [{ kind: "link_fpl_prompt", reason: "squad_needed" }],
+        followUps: [
+          {
+            questionId: "my_captain",
+            labelAr: format(arG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+            labelEn: format(enG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+          },
+          {
+            questionId: "scout_xpts",
+            labelAr: arG.questions.scoutXptsLabel,
+            labelEn: enG.questions.scoutXptsLabel,
+          },
+        ],
+        gwId: ctx.openGwId,
+        personalized: false,
+      };
+    }
+
+    const res = await executeAskTool(
+      "get_team_audit_and_best_xi",
+      { gwId: ctx.openGwId },
+      ctx
+    );
+    const block =
+      res.uiBlock?.kind === "lineup_audit"
+        ? (res.uiBlock as AskLineupAuditBlock)
+        : null;
+
+    return {
+      questionId,
+      questionTextAr: format(arG.questions.myLineupLabel, { gw: ctx.openGwId }),
+      questionTextEn: format(enG.questions.myLineupLabel, { gw: ctx.openGwId }),
+      answerAr: block
+        ? format(arG.answers.lineupAuditLinked, {
+            gw: ctx.openGwId,
+            xpts: block.projectedXiXpts.toFixed(1),
+            formation: block.formation,
+            rating: block.expertRatingPct,
+            captain: block.captain.webName,
+          })
+        : format(arG.answers.lineupAuditGuest, { gw: ctx.openGwId }),
+      answerEn: block
+        ? format(enG.answers.lineupAuditLinked, {
+            gw: ctx.openGwId,
+            xpts: block.projectedXiXpts.toFixed(1),
+            formation: block.formation,
+            rating: block.expertRatingPct,
+            captain: block.captain.webName,
+          })
+        : format(enG.answers.lineupAuditGuest, { gw: ctx.openGwId }),
+      blocks: block ? [block] : [],
+      followUps: [
+        {
+          questionId: "my_best_transfer",
+          labelAr: format(arG.questions.myTransferLabel, { gw: ctx.openGwId }),
+          labelEn: format(enG.questions.myTransferLabel, { gw: ctx.openGwId }),
+        },
+        {
+          questionId: "my_price_shield",
+          labelAr: arG.questions.myPriceShieldLabel,
+          labelEn: enG.questions.myPriceShieldLabel,
+        },
+        {
+          questionId: "my_chips",
+          labelAr: arG.questions.myChipsLabel,
+          labelEn: enG.questions.myChipsLabel,
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: true,
+    };
+  }
+
+  // ── 4) My Team: Best Transfer Plan ───────────────────────────────────────
+  if (questionId === "my_best_transfer") {
+    if (!linked) {
+      return {
+        questionId,
+        questionTextAr: format(arG.questions.myTransferLabel, {
+          gw: ctx.openGwId,
+        }),
+        questionTextEn: format(enG.questions.myTransferLabel, {
+          gw: ctx.openGwId,
+        }),
+        answerAr: arG.answers.transferGuest,
+        answerEn: enG.answers.transferGuest,
+        blocks: [{ kind: "link_fpl_prompt", reason: "squad_needed" }],
+        followUps: [
+          {
+            questionId: "scout_differentials",
+            labelAr: arG.questions.scoutDiffsLabel,
+            labelEn: enG.questions.scoutDiffsLabel,
+          },
+          {
+            questionId: "price_changes_tonight",
+            labelAr: arG.questions.priceChangesLabel,
+            labelEn: enG.questions.priceChangesLabel,
+          },
+        ],
+        gwId: ctx.openGwId,
+        personalized: false,
+      };
+    }
+
+    const res = await executeAskTool(
+      "get_transfer_recommendations",
+      { mode: "best_moves", gwId: ctx.openGwId, horizonGws: 5 },
+      ctx
+    );
+    const block =
+      res.uiBlock?.kind === "transfer_plan"
+        ? (res.uiBlock as AskTransferPlanBlock)
+        : null;
+    const topPlan = block?.plans[0] ?? null;
+    const moveSummary = topPlan
+      ? topPlan.moves.map((m) => `${m.out.webName} → ${m.in.webName}`).join(" + ")
+      : "";
+    const ft = block?.freeTransfers ?? ctx.openGwState?.freeTransfersAvailable ?? 1;
+    const bank = formatBank(block?.bankTenths ?? ctx.openGwState?.bankTenths ?? 0);
+
+    const isRoll = !topPlan || block?.verdict === "roll";
+    return {
+      questionId,
+      questionTextAr: format(arG.questions.myTransferLabel, {
+        gw: ctx.openGwId,
+      }),
+      questionTextEn: format(enG.questions.myTransferLabel, {
+        gw: ctx.openGwId,
+      }),
+      answerAr: isRoll
+        ? format(arG.answers.transferRollLinked, { gw: ctx.openGwId, ft, bank })
+        : format(arG.answers.transferLinked, {
+            gw: ctx.openGwId,
+            ft,
+            bank,
+            moveSummary,
+          }),
+      answerEn: isRoll
+        ? format(enG.answers.transferRollLinked, { gw: ctx.openGwId, ft, bank })
+        : format(enG.answers.transferLinked, {
+            gw: ctx.openGwId,
+            ft,
+            bank,
+            moveSummary,
+          }),
+      blocks: block ? [block] : [],
+      followUps: [
+        {
+          questionId: "my_lineup_audit",
+          labelAr: format(arG.questions.myLineupLabel, { gw: ctx.openGwId }),
+          labelEn: format(enG.questions.myLineupLabel, { gw: ctx.openGwId }),
+        },
+        {
+          questionId: "my_price_shield",
+          labelAr: arG.questions.myPriceShieldLabel,
+          labelEn: enG.questions.myPriceShieldLabel,
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: true,
+    };
+  }
+
+  // ── 5) My Team: Replace Specific Owned Player ────────────────────────────
+  if (questionId === "replace_my_player") {
+    const playerId = Number(params.playerId ?? 0);
+    const targetPlayer =
+      Number.isInteger(playerId) && playerId > 0
+        ? ctx.playerById.get(playerId) ?? null
+        : null;
+
+    if (!linked || !targetPlayer) {
+      return {
+        questionId,
+        questionTextAr: arG.questions.replaceMyPlayerLabel,
+        questionTextEn: enG.questions.replaceMyPlayerLabel,
+        answerAr: arG.answers.replacePlayerNeedSquad,
+        answerEn: enG.answers.replacePlayerNeedSquad,
+        blocks: [{ kind: "link_fpl_prompt", reason: "squad_needed" }],
+        followUps: [
+          {
+            questionId: "scout_xpts",
+            labelAr: arG.questions.scoutXptsLabel,
+            labelEn: enG.questions.scoutXptsLabel,
+          },
+        ],
+        gwId: ctx.openGwId,
+        personalized: false,
+      };
+    }
+
+    const res = await executeAskTool(
+      "get_transfer_recommendations",
+      {
+        mode: "replace_player",
+        sellPlayer: targetPlayer.webName,
+        gwId: ctx.openGwId,
+        horizonGws: 5,
+      },
+      ctx
+    );
+
+    return {
+      questionId,
+      questionTextAr: format(arG.questions.urgentReplaceLabel, {
+        player: targetPlayer.webName,
+      }),
+      questionTextEn: format(enG.questions.urgentReplaceLabel, {
+        player: targetPlayer.webName,
+      }),
+      answerAr: format(arG.answers.replacePlayerAnswer, {
+        player: targetPlayer.webName,
+        gw: ctx.openGwId,
+      }),
+      answerEn: format(enG.answers.replacePlayerAnswer, {
+        player: targetPlayer.webName,
+        gw: ctx.openGwId,
+      }),
+      blocks: res.uiBlock ? [res.uiBlock] : [],
+      followUps: [
+        {
+          questionId: "my_lineup_audit",
+          labelAr: format(arG.questions.myLineupLabel, { gw: ctx.openGwId }),
+          labelEn: format(enG.questions.myLineupLabel, { gw: ctx.openGwId }),
+        },
+        {
+          questionId: "my_captain",
+          labelAr: format(arG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+          labelEn: format(enG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: true,
+    };
+  }
+
+  // ── 6) My Team: Chip Strategy ────────────────────────────────────────────
+  if (questionId === "my_chips") {
+    const res = await executeAskTool("get_chip_strategy", {}, ctx);
+    return {
+      questionId,
+      questionTextAr: arG.questions.myChipsLabel,
+      questionTextEn: enG.questions.myChipsLabel,
+      answerAr: format(
+        linked ? arG.answers.chipsLinked : arG.answers.chipsGuest,
+        { gw: ctx.openGwId }
+      ),
+      answerEn: format(
+        linked ? enG.answers.chipsLinked : enG.answers.chipsGuest,
+        { gw: ctx.openGwId }
+      ),
+      blocks: res.uiBlock ? [res.uiBlock] : [],
+      followUps: [
+        {
+          questionId: "fdr_swings",
+          labelAr: arG.questions.fdrSwingsLabel,
+          labelEn: enG.questions.fdrSwingsLabel,
+        },
+        {
+          questionId: "all_time_consensus",
+          labelAr: arG.questions.allTimeConsensusLabel,
+          labelEn: enG.questions.allTimeConsensusLabel,
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: linked,
+    };
+  }
+
+  // ── 7) My Team: Live Rank & Threats ──────────────────────────────────────
+  if (questionId === "my_live_rank") {
+    if (!linked) {
+      return {
+        questionId,
+        questionTextAr: arG.questions.myLiveRankLabel,
+        questionTextEn: enG.questions.myLiveRankLabel,
+        answerAr: format(arG.answers.liveRankGuest, { gw: activeGw }),
+        answerEn: format(enG.answers.liveRankGuest, { gw: activeGw }),
+        blocks: [{ kind: "link_fpl_prompt", reason: "live_needed" }],
+        followUps: [
+          {
+            questionId: "gw_fixtures_deadline",
+            labelAr: format(arG.questions.gwFixturesLabel, { gw: activeGw }),
+            labelEn: format(enG.questions.gwFixturesLabel, { gw: activeGw }),
+          },
+          {
+            questionId: "all_time_number_one",
+            labelAr: arG.questions.allTimeOneLabel,
+            labelEn: enG.questions.allTimeOneLabel,
+          },
+        ],
+        gwId: activeGw,
+        personalized: false,
+      };
+    }
+
+    const res = await executeAskTool(
+      "get_live_rank_and_alltime",
+      { mode: "summary" },
+      ctx
+    );
+    const block =
+      res.uiBlock?.kind === "live_impact"
+        ? (res.uiBlock as AskLiveImpactBlock)
+        : null;
+
+    return {
+      questionId,
+      questionTextAr: arG.questions.myLiveRankLabel,
+      questionTextEn: enG.questions.myLiveRankLabel,
+      answerAr: block
+        ? format(arG.answers.liveRankLinked, {
+            gw: block.gwId,
+            pts: block.livePoints ?? 0,
+            safety: block.safetyScore ?? 0,
+            rank: block.liveRank ? `#${numFmt.format(block.liveRank)}` : "—",
+          })
+        : format(arG.answers.liveRankGuest, { gw: activeGw }),
+      answerEn: block
+        ? format(enG.answers.liveRankLinked, {
+            gw: block.gwId,
+            pts: block.livePoints ?? 0,
+            safety: block.safetyScore ?? 0,
+            rank: block.liveRank ? `#${numFmt.format(block.liveRank)}` : "—",
+          })
+        : format(enG.answers.liveRankGuest, { gw: activeGw }),
+      blocks: block ? [block] : [],
+      followUps: [
+        {
+          questionId: "gw_fixtures_deadline",
+          labelAr: format(arG.questions.gwFixturesLabel, { gw: activeGw }),
+          labelEn: format(enG.questions.gwFixturesLabel, { gw: activeGw }),
+        },
+        {
+          questionId: "all_time_number_one",
+          labelAr: arG.questions.allTimeOneLabel,
+          labelEn: enG.questions.allTimeOneLabel,
+        },
+      ],
+      gwId: activeGw,
+      personalized: true,
+    };
+  }
+
+  // ── 8) Price Changes (Squad Shield or Market) ────────────────────────────
+  if (
+    questionId === "my_price_shield" ||
+    questionId === "price_changes_tonight"
+  ) {
+    const isSquad = questionId === "my_price_shield" && linked;
+    const res = await executeAskTool(
+      "get_price_change_outlook",
+      { scope: isSquad ? "my_squad" : "both", limit: 6 },
+      ctx
+    );
+    return {
+      questionId,
+      questionTextAr:
+        questionId === "my_price_shield"
+          ? arG.questions.myPriceShieldLabel
+          : arG.questions.priceChangesLabel,
+      questionTextEn:
+        questionId === "my_price_shield"
+          ? enG.questions.myPriceShieldLabel
+          : enG.questions.priceChangesLabel,
+      answerAr: isSquad ? arG.answers.priceSquadLinked : arG.answers.priceMarket,
+      answerEn: isSquad ? enG.answers.priceSquadLinked : enG.answers.priceMarket,
+      blocks: res.uiBlock ? [res.uiBlock] : [],
+      followUps: [
+        {
+          questionId: "my_best_transfer",
+          labelAr: format(arG.questions.myTransferLabel, { gw: ctx.openGwId }),
+          labelEn: format(enG.questions.myTransferLabel, { gw: ctx.openGwId }),
+        },
+        {
+          questionId: "scout_differentials",
+          labelAr: arG.questions.scoutDiffsLabel,
+          labelEn: enG.questions.scoutDiffsLabel,
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: isSquad,
+    };
+  }
+
+  // ── 9) Players & Market: Differentials / xPts / Leaderboards ─────────────
+  if (
+    questionId === "scout_differentials" ||
+    questionId === "scout_xpts" ||
+    questionId === "market_leaderboard"
+  ) {
+    const requestedMetric =
+      typeof params.sortBy === "string"
+        ? (params.sortBy as AskScoutSortBy)
+        : "total_points";
+
+    const toolArgs =
+      questionId === "scout_differentials"
+        ? {
+            mode: "recommend",
+            sortBy: "differential",
+            maxOwnership: 15,
+            limit: 6,
+          }
+        : questionId === "scout_xpts"
+          ? {
+              mode: "recommend",
+              sortBy: "horizon_xpts",
+              limit: 6,
+            }
+          : {
+              mode: "leaderboard",
+              sortBy: requestedMetric,
+              limit: 8,
+            };
+
+    const res = await executeAskTool("scout_players", toolArgs, ctx);
+    const metricLabels = metricLabelPair(requestedMetric);
+
+    return {
+      questionId,
+      questionTextAr:
+        questionId === "scout_differentials"
+          ? arG.questions.scoutDiffsLabel
+          : questionId === "scout_xpts"
+            ? arG.questions.scoutXptsLabel
+            : metricLabels.ar,
+      questionTextEn:
+        questionId === "scout_differentials"
+          ? enG.questions.scoutDiffsLabel
+          : questionId === "scout_xpts"
+            ? enG.questions.scoutXptsLabel
+            : metricLabels.en,
+      answerAr:
+        questionId === "scout_differentials"
+          ? arG.answers.scoutDiffs
+          : questionId === "scout_xpts"
+            ? arG.answers.scoutXpts
+            : format(arG.answers.leaderboardAnswer, {
+                metric: metricLabels.ar,
+                gw: activeGw,
+              }),
+      answerEn:
+        questionId === "scout_differentials"
+          ? enG.answers.scoutDiffs
+          : questionId === "scout_xpts"
+            ? enG.answers.scoutXpts
+            : format(enG.answers.leaderboardAnswer, {
+                metric: metricLabels.en,
+                gw: activeGw,
+              }),
+      blocks: res.uiBlock ? [res.uiBlock] : [],
+      followUps: [
+        {
+          questionId: "price_changes_tonight",
+          labelAr: arG.questions.priceChangesLabel,
+          labelEn: enG.questions.priceChangesLabel,
+        },
+        {
+          questionId: "fdr_swings",
+          labelAr: arG.questions.fdrSwingsLabel,
+          labelEn: enG.questions.fdrSwingsLabel,
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: false,
+    };
+  }
+
+  // ── 10) Players & Market: Compare 2 Players ──────────────────────────────
+  if (questionId === "compare_two_players") {
+    const idA = Number(params.playerA ?? 0);
+    const idB = Number(params.playerB ?? 0);
+    const pA = ctx.playerById.get(idA) ?? null;
+    const pB = ctx.playerById.get(idB) ?? null;
+
+    if (!pA || !pB) {
+      return answerAskGuidedQuestion({
+        questionId: "scout_xpts",
+        ctx,
+      });
+    }
+
+    const res = await executeAskTool(
+      "compare_players",
+      { players: [pA.webName, pB.webName], horizonGws: 5 },
+      ctx
+    );
+
+    return {
+      questionId,
+      questionTextAr: `${pA.webName} vs ${pB.webName}`,
+      questionTextEn: `${pA.webName} vs ${pB.webName}`,
+      answerAr: format(arG.answers.compareAnswer, {
+        playerA: pA.webName,
+        playerB: pB.webName,
+        gw: ctx.openGwId,
+      }),
+      answerEn: format(enG.answers.compareAnswer, {
+        playerA: pA.webName,
+        playerB: pB.webName,
+        gw: ctx.openGwId,
+      }),
+      blocks: res.uiBlock ? [res.uiBlock] : [],
+      followUps: [
+        {
+          questionId: "my_captain",
+          labelAr: format(arG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+          labelEn: format(enG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+        },
+        {
+          questionId: "price_changes_tonight",
+          labelAr: arG.questions.priceChangesLabel,
+          labelEn: enG.questions.priceChangesLabel,
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: false,
+    };
+  }
+
+  // ── 11) Dream Team (GW or Season Overall) ────────────────────────────────
+  if (questionId === "dream_team") {
+    const mode: "gw" | "overall" =
+      params.mode === "overall" ? "overall" : "gw";
+    const board = await loadDreamTeamBoard({
+      mode,
+      gameweekId: mode === "gw" ? activeGw : undefined,
+    }).catch(() => null);
+
+    const qAr =
+      mode === "overall"
+        ? arG.pickers.dreamModeSeason
+        : format(arG.pickers.dreamModeGw, { gw: board?.gameweekId ?? activeGw });
+    const qEn =
+      mode === "overall"
+        ? enG.pickers.dreamModeSeason
+        : format(enG.pickers.dreamModeGw, { gw: board?.gameweekId ?? activeGw });
+
+    if (!board) {
+      return {
+        questionId,
+        questionTextAr: qAr,
+        questionTextEn: qEn,
+        answerAr: arG.answers.dreamTeamEmpty,
+        answerEn: enG.answers.dreamTeamEmpty,
+        blocks: [
+          {
+            kind: "site_guide_card",
+            badgeKey: "market",
+            titleAr: qAr,
+            titleEn: qEn,
+            highlightsAr: [],
+            highlightsEn: [],
+            actions: [
+              {
+                labelAr: getDictionary("ar").ask.cards.dreamTeamOpenAll,
+                labelEn: getDictionary("en").ask.cards.dreamTeamOpenAll,
+                href: "/dream-team",
+                primary: true,
+              },
+            ],
+          },
+        ],
+        followUps: [],
+        gwId: activeGw,
+        personalized: false,
+      };
+    }
+
+    const block: AskDreamTeamBlock = {
+      kind: "dream_team_card",
+      mode: board.mode,
+      gwId: board.gameweekId,
+      formation: board.formation,
+      totalPoints: board.totalPoints,
+      averageGwScore: board.averageGwScore,
+      highestGwScore: board.highestGwScore,
+      isProvisional: board.isProvisional,
+      players: board.players.map((p) => ({
+        id: p.id,
+        code: p.code,
+        webName: p.webName,
+        teamShort: p.team.shortName,
+        teamCode: p.team.code,
+        positionId: toPosId(p.positionId),
+        points: p.points,
+        isTopPlayer: p.isTopPlayer,
+        priceTenths: p.nowCost,
+      })),
+      dreamTeamHref:
+        board.mode === "overall"
+          ? "/dream-team?mode=overall"
+          : `/dream-team?gw=${board.gameweekId ?? activeGw}`,
+    };
+
+    return {
+      questionId,
+      questionTextAr: qAr,
+      questionTextEn: qEn,
+      answerAr:
+        board.mode === "overall"
+          ? format(arG.answers.dreamTeamSeasonAnswer, {
+              formation: board.formation,
+              total: board.totalPoints,
+              topPlayer: board.topPlayer.webName,
+              topPts: board.topPlayer.points,
+            })
+          : format(arG.answers.dreamTeamGwAnswer, {
+              gw: board.gameweekId ?? activeGw,
+              formation: board.formation,
+              total: board.totalPoints,
+              topPlayer: board.topPlayer.webName,
+              topPts: board.topPlayer.points,
+            }),
+      answerEn:
+        board.mode === "overall"
+          ? format(enG.answers.dreamTeamSeasonAnswer, {
+              formation: board.formation,
+              total: board.totalPoints,
+              topPlayer: board.topPlayer.webName,
+              topPts: board.topPlayer.points,
+            })
+          : format(enG.answers.dreamTeamGwAnswer, {
+              gw: board.gameweekId ?? activeGw,
+              formation: board.formation,
+              total: board.totalPoints,
+              topPlayer: board.topPlayer.webName,
+              topPts: board.topPlayer.points,
+            }),
+      blocks: [block],
+      followUps: [
+        {
+          questionId: "dream_team",
+          labelAr:
+            mode === "overall"
+              ? format(arG.pickers.dreamModeGw, { gw: activeGw })
+              : arG.pickers.dreamModeSeason,
+          labelEn:
+            mode === "overall"
+              ? format(enG.pickers.dreamModeGw, { gw: activeGw })
+              : enG.pickers.dreamModeSeason,
+          params: { mode: mode === "overall" ? "gw" : "overall" },
+        },
+        {
+          questionId: "all_time_number_one",
+          labelAr: arG.questions.allTimeOneLabel,
+          labelEn: enG.questions.allTimeOneLabel,
+        },
+      ],
+      gwId: board.gameweekId ?? activeGw,
+      personalized: false,
+    };
+  }
+
+  // ── 12) Fixtures & Deadline ──────────────────────────────────────────────
+  if (questionId === "gw_fixtures_deadline") {
+    const fxRes = await queryGameweekFixtures(activeGw).catch(() => null);
+    const items: AskFixtureCardItem[] = (fxRes?.data ?? []).map((f) => ({
+      id: f.id,
+      kickoffIso: f.kickoffTime,
+      homeShort: f.home.shortName,
+      homeCode: f.home.code,
+      awayShort: f.away.shortName,
+      awayCode: f.away.code,
+      homeScore: f.homeScore,
+      awayScore: f.awayScore,
+      started: Boolean(f.started),
+      finished: f.finished,
+      homeFdr: clampFdr(f.homeDifficulty),
+      awayFdr: clampFdr(f.awayDifficulty),
+    }));
+
+    const block: AskFixturesSummaryBlock = {
+      kind: "fixtures_summary",
+      gwId: activeGw,
+      deadlineIso: ctx.deadlineIso,
+      focusClubShort: null,
+      fixtures: items,
+      fixturesHref: `/fixtures?gw=${activeGw}`,
+    };
+
+    return {
+      questionId,
+      questionTextAr: format(arG.questions.gwFixturesLabel, { gw: activeGw }),
+      questionTextEn: format(enG.questions.gwFixturesLabel, { gw: activeGw }),
+      answerAr: format(arG.answers.gwFixturesAnswer, {
+        gw: activeGw,
+        count: items.length,
+      }),
+      answerEn: format(enG.answers.gwFixturesAnswer, {
+        gw: activeGw,
+        count: items.length,
+      }),
+      blocks: [block],
+      followUps: [
+        {
+          questionId: "fdr_swings",
+          labelAr: arG.questions.fdrSwingsLabel,
+          labelEn: enG.questions.fdrSwingsLabel,
+        },
+        {
+          questionId: "predicted_lineups",
+          labelAr: format(arG.questions.predictedLineupsLabel, {
+            gw: ctx.openGwId,
+          }),
+          labelEn: format(enG.questions.predictedLineupsLabel, {
+            gw: ctx.openGwId,
+          }),
+        },
+      ],
+      gwId: activeGw,
+      personalized: false,
+    };
+  }
+
+  // ── 13) FDR Swings (Easiest & Hardest 5 GWs) ─────────────────────────────
+  if (questionId === "fdr_swings") {
+    const fdrDataset =
+      ctx.dataset.fdrDataset ?? (await queryFdrDataset().catch(() => null))?.data;
+    const blocks: AskUiBlock[] = [];
+
+    if (fdrDataset) {
+      const endGw = Math.min(FPL_FINAL_GW, ctx.openGwId + 4);
+      const windowGws = resolveWindowGameweeks(
+        fdrDataset.gameweeks,
+        ctx.openGwId,
+        "custom",
+        endGw
+      );
+      const rows = buildFdrMatrixRows({
+        dataset: fdrDataset,
+        windowGameweeks: windowGws,
+        mode: "overall",
+        sort: "easiest",
+      });
+      const easiest = rows.slice(0, 5);
+      const hardest = rows.slice(-3).reverse();
+
+      const formatClubLine = (row: (typeof rows)[number]) => {
+        const oppList = row.cells
+          .map((c) =>
+            c.fixtures.length === 0
+              ? "BGW"
+              : c.fixtures
+                  .map((m) => `${m.opponent.shortName}(${m.isHome ? "H" : "A"})`)
+                  .join("+")
+          )
+          .join(" · ");
+        return `${row.team.shortName} (${row.averageDifficulty.toFixed(2)}) — ${oppList}`;
+      };
+
+      const highlightsAr = [
+        ...easiest.map((r) => `▲ ${formatClubLine(r)}`),
+        ...hardest.map((r) => `▼ ${formatClubLine(r)}`),
+      ];
+      const highlightsEn = highlightsAr;
+
+      blocks.push({
+        kind: "site_guide_card",
+        badgeKey: "fixtures_clubs",
+        titleAr: `${arG.questions.fdrSwingsLabel} (GW ${ctx.openGwId}–${endGw})`,
+        titleEn: `${enG.questions.fdrSwingsLabel} (GW ${ctx.openGwId}–${endGw})`,
+        highlightsAr,
+        highlightsEn,
+        actions: [
+          {
+            labelAr: getDictionary("ar").nav.fdr,
+            labelEn: getDictionary("en").nav.fdr,
+            href: "/fdr",
+            primary: true,
+          },
+          {
+            labelAr: getDictionary("ar").nav.fixtures,
+            labelEn: getDictionary("en").nav.fixtures,
+            href: "/fixtures",
+          },
+        ],
+      });
+    }
+
+    return {
+      questionId,
+      questionTextAr: arG.questions.fdrSwingsLabel,
+      questionTextEn: enG.questions.fdrSwingsLabel,
+      answerAr: arG.answers.fdrSwingsAnswer,
+      answerEn: enG.answers.fdrSwingsAnswer,
+      blocks,
+      followUps: [
+        {
+          questionId: "pl_standings",
+          labelAr: arG.questions.plStandingsLabel,
+          labelEn: enG.questions.plStandingsLabel,
+        },
+        {
+          questionId: "scout_xpts",
+          labelAr: arG.questions.scoutXptsLabel,
+          labelEn: enG.questions.scoutXptsLabel,
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: false,
+    };
+  }
+
+  // ── 14) Premier League Standings / Set Pieces ────────────────────────────
+  if (questionId === "pl_standings" || questionId === "set_pieces") {
+    const mode = questionId === "set_pieces" ? "set_pieces" : "standings";
+    const res = await executeAskTool(
+      "get_league_and_club_intel",
+      { mode, limit: 12 },
+      ctx
+    );
+    return {
+      questionId,
+      questionTextAr:
+        mode === "set_pieces"
+          ? arG.questions.setPiecesLabel
+          : arG.questions.plStandingsLabel,
+      questionTextEn:
+        mode === "set_pieces"
+          ? enG.questions.setPiecesLabel
+          : enG.questions.plStandingsLabel,
+      answerAr:
+        mode === "set_pieces"
+          ? arG.answers.setPiecesAnswer
+          : arG.answers.plStandingsAnswer,
+      answerEn:
+        mode === "set_pieces"
+          ? enG.answers.setPiecesAnswer
+          : enG.answers.plStandingsAnswer,
+      blocks: res.uiBlock ? [res.uiBlock] : [],
+      followUps: [
+        {
+          questionId: mode === "set_pieces" ? "pl_standings" : "set_pieces",
+          labelAr:
+            mode === "set_pieces"
+              ? arG.questions.plStandingsLabel
+              : arG.questions.setPiecesLabel,
+          labelEn:
+            mode === "set_pieces"
+              ? enG.questions.plStandingsLabel
+              : enG.questions.setPiecesLabel,
+        },
+        {
+          questionId: "fdr_swings",
+          labelAr: arG.questions.fdrSwingsLabel,
+          labelEn: enG.questions.fdrSwingsLabel,
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: false,
+    };
+  }
+
+  // ── 15) Full Club Dossier (Fixtures + Set Pieces + Intel/Lineup/Injuries)
+  if (questionId === "club_dossier") {
+    const clubShort =
+      typeof params.club === "string"
+        ? params.club.trim().toUpperCase()
+        : ctx.dataset.teams[0]?.shortName ?? "ARS";
+    const club =
+      ctx.dataset.teams.find((t) => t.shortName.toUpperCase() === clubShort) ??
+      ctx.dataset.teams[0];
+
+    const [setPieceRes, intelRes, fdrRes] = await Promise.all([
+      executeAskTool(
+        "get_league_and_club_intel",
+        { mode: "set_pieces", club: club.shortName },
+        ctx
+      ),
+      executeAskTool(
+        "get_doctor_intel",
+        { club: club.shortName, topic: "all", limit: 6 },
+        ctx
+      ),
+      ctx.dataset.fdrDataset
+        ? Promise.resolve(ctx.dataset.fdrDataset)
+        : queryFdrDataset()
+            .then((r) => r.data)
+            .catch(() => null),
+    ]);
+
+    const blocks: AskUiBlock[] = [];
+    if (fdrRes) {
+      const endGw = Math.min(FPL_FINAL_GW, ctx.openGwId + 4);
+      const windowGws = resolveWindowGameweeks(
+        fdrRes.gameweeks,
+        ctx.openGwId,
+        "custom",
+        endGw
+      );
+      const rows = buildFdrMatrixRows({
+        dataset: fdrRes,
+        windowGameweeks: windowGws,
+        mode: "overall",
+        sort: "easiest",
+      });
+      const clubRow = rows.find((r) => r.team.id === club.id);
+      if (clubRow) {
+        const clubFixtures: AskFixtureCardItem[] = [];
+        let syntheticId = club.id * 1000;
+        for (const cell of clubRow.cells) {
+          for (const m of cell.fixtures) {
+            syntheticId++;
+            clubFixtures.push({
+              id: syntheticId,
+              kickoffIso: null,
+              homeShort: m.isHome ? club.shortName : m.opponent.shortName,
+              homeCode: m.isHome ? club.code : m.opponent.code,
+              awayShort: m.isHome ? m.opponent.shortName : club.shortName,
+              awayCode: m.isHome ? m.opponent.code : club.code,
+              homeScore: null,
+              awayScore: null,
+              started: false,
+              finished: false,
+              homeFdr: clampFdr(m.ratings.overall),
+              awayFdr: clampFdr(m.ratings.overall),
+            });
+          }
+        }
+        if (clubFixtures.length > 0) {
+          blocks.push({
+            kind: "fixtures_summary",
+            gwId: ctx.openGwId,
+            deadlineIso: ctx.deadlineIso,
+            focusClubShort: club.shortName,
+            fixtures: clubFixtures,
+            fixturesHref: `/fdr`,
+          });
+        }
+      }
+    }
+    if (setPieceRes.uiBlock) blocks.push(setPieceRes.uiBlock);
+    if (intelRes.uiBlock) blocks.push(intelRes.uiBlock);
+
+    return {
+      questionId,
+      questionTextAr: `${arG.questions.clubDossierLabel} · ${club.name}`,
+      questionTextEn: `${enG.questions.clubDossierLabel} · ${club.name}`,
+      answerAr: format(arG.answers.clubDossierAnswer, { club: club.name }),
+      answerEn: format(enG.answers.clubDossierAnswer, { club: club.name }),
+      blocks,
+      followUps: [
+        {
+          questionId: "fdr_swings",
+          labelAr: arG.questions.fdrSwingsLabel,
+          labelEn: enG.questions.fdrSwingsLabel,
+        },
+        {
+          questionId: "injuries_cards",
+          labelAr: arG.questions.injuriesCardsLabel,
+          labelEn: enG.questions.injuriesCardsLabel,
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: false,
+    };
+  }
+
+  // ── 16) Doctor Intel: Injuries / Press Conferences / Lineups / Articles ──
+  if (
+    questionId === "injuries_cards" ||
+    questionId === "press_conferences" ||
+    questionId === "predicted_lineups" ||
+    questionId === "doctor_articles"
+  ) {
+    const topic =
+      questionId === "injuries_cards"
+        ? "injuries"
+        : questionId === "press_conferences"
+          ? "press_conferences"
+          : questionId === "predicted_lineups"
+            ? "lineups"
+            : "editorial";
+
+    const res = await executeAskTool(
+      "get_doctor_intel",
+      { topic, limit: 8 },
+      ctx
+    );
+    const hasBlock = Boolean(res.uiBlock);
+
+    const qAr =
+      questionId === "injuries_cards"
+        ? arG.questions.injuriesCardsLabel
+        : questionId === "press_conferences"
+          ? arG.questions.pressConfsLabel
+          : questionId === "predicted_lineups"
+            ? format(arG.questions.predictedLineupsLabel, { gw: ctx.openGwId })
+            : arG.questions.doctorArticlesLabel;
+    const qEn =
+      questionId === "injuries_cards"
+        ? enG.questions.injuriesCardsLabel
+        : questionId === "press_conferences"
+          ? enG.questions.pressConfsLabel
+          : questionId === "predicted_lineups"
+            ? format(enG.questions.predictedLineupsLabel, { gw: ctx.openGwId })
+            : enG.questions.doctorArticlesLabel;
+
+    const aAr = !hasBlock
+      ? format(arG.answers.noIntelItems, { gw: ctx.openGwId })
+      : questionId === "injuries_cards"
+        ? arG.answers.injuriesAnswer
+        : questionId === "press_conferences"
+          ? format(arG.answers.pressConfsAnswer, { gw: ctx.openGwId })
+          : questionId === "predicted_lineups"
+            ? format(arG.answers.lineupsAnswer, { gw: ctx.openGwId })
+            : arG.answers.articlesAnswer;
+    const aEn = !hasBlock
+      ? format(enG.answers.noIntelItems, { gw: ctx.openGwId })
+      : questionId === "injuries_cards"
+        ? enG.answers.injuriesAnswer
+        : questionId === "press_conferences"
+          ? format(enG.answers.pressConfsAnswer, { gw: ctx.openGwId })
+          : questionId === "predicted_lineups"
+            ? format(enG.answers.lineupsAnswer, { gw: ctx.openGwId })
+            : enG.answers.articlesAnswer;
+
+    const sectionHref =
+      questionId === "injuries_cards"
+        ? "/injuries"
+        : questionId === "press_conferences"
+          ? "/press-conferences"
+          : questionId === "predicted_lineups"
+            ? "/lineups"
+            : "/news";
+
+    const blocks: AskUiBlock[] = res.uiBlock
+      ? [res.uiBlock]
+      : [
+          {
+            kind: "site_guide_card",
+            badgeKey: "intel",
+            titleAr: qAr,
+            titleEn: qEn,
+            highlightsAr: [],
+            highlightsEn: [],
+            actions: [
+              {
+                labelAr: qAr,
+                labelEn: qEn,
+                href: sectionHref,
+                primary: true,
+              },
+            ],
+          },
+        ];
+
+    return {
+      questionId,
+      questionTextAr: qAr,
+      questionTextEn: qEn,
+      answerAr: aAr,
+      answerEn: aEn,
+      blocks,
+      followUps: [
+        {
+          questionId:
+            questionId === "injuries_cards"
+              ? "press_conferences"
+              : "injuries_cards",
+          labelAr:
+            questionId === "injuries_cards"
+              ? arG.questions.pressConfsLabel
+              : arG.questions.injuriesCardsLabel,
+          labelEn:
+            questionId === "injuries_cards"
+              ? enG.questions.pressConfsLabel
+              : enG.questions.injuriesCardsLabel,
+        },
+        {
+          questionId:
+            questionId === "predicted_lineups"
+              ? "doctor_articles"
+              : "predicted_lineups",
+          labelAr:
+            questionId === "predicted_lineups"
+              ? arG.questions.doctorArticlesLabel
+              : format(arG.questions.predictedLineupsLabel, {
+                  gw: ctx.openGwId,
+                }),
+          labelEn:
+            questionId === "predicted_lineups"
+              ? enG.questions.doctorArticlesLabel
+              : format(enG.questions.predictedLineupsLabel, {
+                  gw: ctx.openGwId,
+                }),
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: false,
+    };
+  }
+
+  // ── 17) Exclusive Teams: All-Time #1 Spotlight ───────────────────────────
+  if (questionId === "all_time_number_one") {
+    const exclusiveSvc = await loadExclusiveService();
+    const board = exclusiveSvc
+      ? await exclusiveSvc.getExclusiveCategoryBoard("ALL_TIME").catch(() => null)
+      : null;
+    const rankedStars = board?.stars ?? [];
+    const numberOne =
+      rankedStars.find((s) => s.allTimeRank === 1) ??
+      [...rankedStars].sort(
+        (a, b) => (a.allTimeRank ?? 9999) - (b.allTimeRank ?? 9999)
+      )[0] ??
+      null;
+
+    if (!numberOne) {
+      return {
+        questionId,
+        questionTextAr: arG.questions.allTimeOneLabel,
+        questionTextEn: enG.questions.allTimeOneLabel,
+        answerAr: arG.answers.allTimeOneEmpty,
+        answerEn: enG.answers.allTimeOneEmpty,
+        blocks: [
+          {
+            kind: "site_guide_card",
+            badgeKey: "exclusive",
+            titleAr: arG.guides.exclusiveTitle,
+            titleEn: enG.guides.exclusiveTitle,
+            highlightsAr: [],
+            highlightsEn: [],
+            actions: [
+              {
+                labelAr: arG.guides.exclusiveCta2,
+                labelEn: enG.guides.exclusiveCta2,
+                href: "/exclusive-teams/all-time",
+                primary: true,
+              },
+            ],
+          },
+        ],
+        followUps: [],
+        gwId: activeGw,
+        personalized: false,
+      };
+    }
+
+    const detail = exclusiveSvc
+      ? await exclusiveSvc.getExclusiveStarDetail(numberOne.slug).catch(() => null)
+      : null;
+    const digest = detail
+      ? starDetailToDigest(detail)
+      : starCardToDigest(numberOne);
+    const gwId = digest.gwId ?? activeGw;
+    const rankNum = digest.allTimeRank ?? 1;
+
+    const block: AskExclusiveSnapshotBlock = {
+      kind: "exclusive_snapshot",
+      mode: "star_spotlight",
+      gwId,
+      categorySlug: "all-time",
+      isLive: digest.isLive,
+      spotlight: digest,
+      stars: [],
+      consensus: null,
+      exploreHref: "/exclusive-teams/all-time",
+    };
+
+    const answerAr = digest.captainName
+      ? format(arG.answers.allTimeOneAnswer, {
+          name: digest.nameAr,
+          rank: rankNum,
+          pts: digest.gwPoints ?? 0,
+          gw: gwId,
+          total: numFmt.format(digest.totalPoints ?? 0),
+          captain: digest.captainName,
+        })
+      : format(arG.answers.allTimeOneNoCaptain, {
+          name: digest.nameAr,
+          rank: rankNum,
+          pts: digest.gwPoints ?? 0,
+          gw: gwId,
+          total: numFmt.format(digest.totalPoints ?? 0),
+        });
+    const answerEn = digest.captainName
+      ? format(enG.answers.allTimeOneAnswer, {
+          name: digest.nameEn,
+          rank: rankNum,
+          pts: digest.gwPoints ?? 0,
+          gw: gwId,
+          total: numFmt.format(digest.totalPoints ?? 0),
+          captain: digest.captainName,
+        })
+      : format(enG.answers.allTimeOneNoCaptain, {
+          name: digest.nameEn,
+          rank: rankNum,
+          pts: digest.gwPoints ?? 0,
+          gw: gwId,
+          total: numFmt.format(digest.totalPoints ?? 0),
+        });
+
+    return {
+      questionId,
+      questionTextAr: arG.questions.allTimeOneLabel,
+      questionTextEn: enG.questions.allTimeOneLabel,
+      answerAr,
+      answerEn,
+      blocks: [block],
+      followUps: [
+        {
+          questionId: "all_time_consensus",
+          labelAr: arG.questions.allTimeConsensusLabel,
+          labelEn: enG.questions.allTimeConsensusLabel,
+        },
+        {
+          questionId: "exclusive_category_board",
+          labelAr: arG.questions.exclusiveBoardLabel,
+          labelEn: enG.questions.exclusiveBoardLabel,
+          params: { category: "all-time" },
+        },
+      ],
+      gwId,
+      personalized: false,
+    };
+  }
+
+  // ── 18) Exclusive Teams: All-Time Managers Consensus Stats ───────────────
+  if (questionId === "all_time_consensus") {
+    const exclusiveSvc = await loadExclusiveService();
+    const board = exclusiveSvc
+      ? await exclusiveSvc.getExclusiveCategoryBoard("ALL_TIME").catch(() => null)
+      : null;
+    const stats =
+      board?.allTimeStats?.latestGwStats ??
+      (exclusiveSvc
+        ? await exclusiveSvc
+            .getAllTimeStatsSnapshot("gw", activeGw)
+            .catch(() => null)
+        : null);
+
+    if (!stats || stats.managersCount === 0) {
+      return {
+        questionId,
+        questionTextAr: arG.questions.allTimeConsensusLabel,
+        questionTextEn: enG.questions.allTimeConsensusLabel,
+        answerAr: arG.answers.allTimeConsensusEmpty,
+        answerEn: enG.answers.allTimeConsensusEmpty,
+        blocks: [
+          {
+            kind: "site_guide_card",
+            badgeKey: "exclusive",
+            titleAr: arG.guides.exclusiveTitle,
+            titleEn: enG.guides.exclusiveTitle,
+            highlightsAr: [],
+            highlightsEn: [],
+            actions: [
+              {
+                labelAr: arG.guides.exclusiveCta2,
+                labelEn: enG.guides.exclusiveCta2,
+                href: "/exclusive-teams/all-time",
+                primary: true,
+              },
+            ],
+          },
+        ],
+        followUps: [],
+        gwId: activeGw,
+        personalized: false,
+      };
+    }
+
+    const statsGw = stats.gameweekId ?? activeGw;
+    const block: AskExclusiveSnapshotBlock = {
+      kind: "exclusive_snapshot",
+      mode: "all_time_consensus",
+      gwId: statsGw,
+      categorySlug: "all-time",
+      isLive: board?.isLiveGw ?? false,
+      spotlight: null,
+      stars: [],
+      consensus: {
+        managersCount: stats.managersCount,
+        mostCaptained: stats.mostCaptained.slice(0, 3).map((p) => ({
+          webName: p.webName,
+          code: p.code,
+          teamCode: p.teamCode,
+          percent: p.percent,
+        })),
+        mostSelected: stats.mostSelected.slice(0, 3).map((p) => ({
+          webName: p.webName,
+          code: p.code,
+          teamCode: p.teamCode,
+          percent: p.percent,
+        })),
+        mostTransferredIn: stats.mostTransferredIn.slice(0, 3).map((p) => ({
+          webName: p.webName,
+          code: p.code,
+          teamCode: p.teamCode,
+          percent: p.percent,
+        })),
+        mostTransferredOut: stats.mostTransferredOut.slice(0, 3).map((p) => ({
+          webName: p.webName,
+          code: p.code,
+          teamCode: p.teamCode,
+          percent: p.percent,
+        })),
+        chipsUsage: stats.chipsUsage.map((c) => ({
+          chip: c.chip as AskChipCode,
+          usedPercent: c.usedPercent,
+        })),
+      },
+      exploreHref: "/exclusive-teams/all-time",
+    };
+
+    const topCap = stats.mostCaptained[0];
+    const topSel = stats.mostSelected[0];
+
+    return {
+      questionId,
+      questionTextAr: arG.questions.allTimeConsensusLabel,
+      questionTextEn: enG.questions.allTimeConsensusLabel,
+      answerAr:
+        topCap && topSel
+          ? format(arG.answers.allTimeConsensusAnswer, {
+              count: stats.managersCount,
+              gw: statsGw,
+              topCap: topCap.webName,
+              capPct: topCap.percent,
+              topSel: topSel.webName,
+              selPct: topSel.percent,
+            })
+          : arG.answers.allTimeConsensusEmpty,
+      answerEn:
+        topCap && topSel
+          ? format(enG.answers.allTimeConsensusAnswer, {
+              count: stats.managersCount,
+              gw: statsGw,
+              topCap: topCap.webName,
+              capPct: topCap.percent,
+              topSel: topSel.webName,
+              selPct: topSel.percent,
+            })
+          : enG.answers.allTimeConsensusEmpty,
+      blocks: [block],
+      followUps: [
+        {
+          questionId: "all_time_number_one",
+          labelAr: arG.questions.allTimeOneLabel,
+          labelEn: enG.questions.allTimeOneLabel,
+        },
+        {
+          questionId: "my_captain",
+          labelAr: format(arG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+          labelEn: format(enG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+        },
+      ],
+      gwId: statsGw,
+      personalized: false,
+    };
+  }
+
+  // ── 19) Exclusive Teams: Category Leaderboard (Any of 4 Categories) ──────
+  if (questionId === "exclusive_category_board") {
+    const rawSlug =
+      typeof params.category === "string" ? params.category : "all-time";
+    const catKey: ExclusiveCategoryKey =
+      categoryFromSlug(rawSlug) ?? "ALL_TIME";
+    const catSlug: AskExclusiveCategorySlug =
+      rawSlug === "footballers" ||
+      rawSlug === "arab-creators" ||
+      rawSlug === "fpl-creators"
+        ? rawSlug
+        : "all-time";
+    const labels = categoryLabelPair(catSlug);
+    const exclusiveSvc = await loadExclusiveService();
+    const board = exclusiveSvc
+      ? await exclusiveSvc.getExclusiveCategoryBoard(catKey).catch(() => null)
+      : null;
+    const sorted = [...(board?.stars ?? [])]
+      .sort((a, b) => (b.latestGwPoints ?? -1) - (a.latestGwPoints ?? -1))
+      .slice(0, 6);
+    const gwId = board?.activeGwId ?? activeGw;
+
+    const block: AskExclusiveSnapshotBlock = {
+      kind: "exclusive_snapshot",
+      mode: "category_board",
+      gwId,
+      categorySlug: catSlug,
+      isLive: board?.isLiveGw ?? false,
+      spotlight: null,
+      stars: sorted.map(starCardToDigest),
+      consensus: null,
+      exploreHref: `/exclusive-teams/${catSlug}`,
+    };
+
+    return {
+      questionId,
+      questionTextAr: `${arG.questions.exclusiveBoardLabel} · ${labels.ar}`,
+      questionTextEn: `${enG.questions.exclusiveBoardLabel} · ${labels.en}`,
+      answerAr: format(arG.answers.exclusiveBoardAnswer, {
+        gw: gwId,
+        category: labels.ar,
+      }),
+      answerEn: format(enG.answers.exclusiveBoardAnswer, {
+        gw: gwId,
+        category: labels.en,
+      }),
+      blocks: [block],
+      followUps: [
+        {
+          questionId: "all_time_consensus",
+          labelAr: arG.questions.allTimeConsensusLabel,
+          labelEn: enG.questions.allTimeConsensusLabel,
+        },
+        {
+          questionId: "all_time_number_one",
+          labelAr: arG.questions.allTimeOneLabel,
+          labelEn: enG.questions.allTimeOneLabel,
+        },
+      ],
+      gwId,
+      personalized: false,
+    };
+  }
+
+  // ── 20) Exclusive Teams: Any Individual Star Lookup ──────────────────────
+  if (questionId === "exclusive_star_lookup") {
+    const slug = typeof params.slug === "string" ? params.slug.trim() : "";
+    const exclusiveSvc = await loadExclusiveService();
+    const detail =
+      slug && exclusiveSvc
+        ? await exclusiveSvc.getExclusiveStarDetail(slug).catch(() => null)
+        : null;
+
+    if (!detail) {
+      return {
+        questionId,
+        questionTextAr: arG.questions.exclusiveStarLabel,
+        questionTextEn: enG.questions.exclusiveStarLabel,
+        answerAr: arG.answers.exclusiveStarNotFound,
+        answerEn: enG.answers.exclusiveStarNotFound,
+        blocks: [
+          {
+            kind: "site_guide_card",
+            badgeKey: "exclusive",
+            titleAr: arG.guides.exclusiveTitle,
+            titleEn: enG.guides.exclusiveTitle,
+            highlightsAr: [],
+            highlightsEn: [],
+            actions: [
+              {
+                labelAr: arG.guides.exclusiveCta1,
+                labelEn: enG.guides.exclusiveCta1,
+                href: "/exclusive-teams",
+                primary: true,
+              },
+            ],
+          },
+        ],
+        followUps: [],
+        gwId: activeGw,
+        personalized: false,
+      };
+    }
+
+    const digest = starDetailToDigest(detail);
+    const gwId = digest.gwId ?? activeGw;
+    const capPartAr = digest.captainName
+      ? format(arG.answers.exclusiveStarCapPart, {
+          captain: digest.captainName,
+        })
+      : "";
+    const capPartEn = digest.captainName
+      ? format(enG.answers.exclusiveStarCapPart, {
+          captain: digest.captainName,
+        })
+      : "";
+
+    const block: AskExclusiveSnapshotBlock = {
+      kind: "exclusive_snapshot",
+      mode: "star_spotlight",
+      gwId,
+      categorySlug: digest.categorySlug,
+      isLive: digest.isLive,
+      spotlight: digest,
+      stars: [],
+      consensus: null,
+      exploreHref: `/exclusive-teams/${digest.categorySlug}`,
+    };
+
+    return {
+      questionId,
+      questionTextAr: `${digest.nameAr} · ${format(getDictionary("ar").ask.cards.exclusiveGwPts, { gw: gwId })}`,
+      questionTextEn: `${digest.nameEn} · ${format(getDictionary("en").ask.cards.exclusiveGwPts, { gw: gwId })}`,
+      answerAr: format(arG.answers.exclusiveStarAnswer, {
+        name: digest.nameAr,
+        pts: digest.gwPoints ?? 0,
+        gw: gwId,
+        total: numFmt.format(digest.totalPoints ?? 0),
+        capPart: capPartAr,
+      }),
+      answerEn: format(enG.answers.exclusiveStarAnswer, {
+        name: digest.nameEn,
+        pts: digest.gwPoints ?? 0,
+        gw: gwId,
+        total: numFmt.format(digest.totalPoints ?? 0),
+        capPart: capPartEn,
+      }),
+      blocks: [block],
+      followUps: [
+        {
+          questionId: "all_time_consensus",
+          labelAr: arG.questions.allTimeConsensusLabel,
+          labelEn: enG.questions.allTimeConsensusLabel,
+        },
+        {
+          questionId: "exclusive_category_board",
+          labelAr: arG.questions.exclusiveBoardLabel,
+          labelEn: enG.questions.exclusiveBoardLabel,
+          params: { category: digest.categorySlug },
+        },
+      ],
+      gwId,
+      personalized: false,
+    };
+  }
+
+  // Fallback: site guide overview
+  return buildSiteGuideAnswer("guide_getting_started", ctx.openGwId);
+}

@@ -102,6 +102,17 @@ async function main() {
       runAskDoctorOrchestrator,
       splitAnswerAndFollowUps,
     },
+    {
+      createAskCustomFaq,
+      deleteAskCustomFaq,
+      queryActiveAskCustomFaqs,
+      sanitizeCustomFaqHref,
+      updateAskCustomFaq,
+    },
+    {
+      answerAskGuidedQuestion,
+      buildAskGuidedBootstrap,
+    },
   ] = await Promise.all([
     import("../src/lib/ask-types"),
     import("../src/lib/client-ip"),
@@ -117,6 +128,8 @@ async function main() {
     import("../src/server/services/ask-tools"),
     import("../src/server/services/ask-starters"),
     import("../src/server/services/ask-orchestrator"),
+    import("../src/server/services/ask-faqs"),
+    import("../src/server/services/ask-guided"),
   ]);
 
   const runNonce = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -1929,8 +1942,122 @@ async function main() {
   );
   console.log(`[ask:check] E2E #9 anti-sycophancy pushback defense verified`);
 
+  // ── 10. Zero-AI Guided Ask Doctor, Experience Mode & Custom Admin FAQ ───
+  const defaultStatus = await getAskServiceStatus(new Date(), true);
+  assert.equal(
+    defaultStatus.experienceMode,
+    "guided",
+    "Ask Doctor must default to zero-AI 'guided' public experience mode"
+  );
+  await saveAskGlobalSettings({ experienceMode: "ai" });
+  const aiModeStatus = await getAskServiceStatus(new Date(), true);
+  assert.equal(aiModeStatus.experienceMode, "ai");
+  await resetAskGlobalSettings();
+  const restoredStatus = await getAskServiceStatus(new Date(), true);
+  assert.equal(restoredStatus.experienceMode, "guided");
+
+  // Custom FAQ href sanitizer security checks
+  assert.equal(sanitizeCustomFaqHref("/planner"), "/planner");
+  assert.equal(sanitizeCustomFaqHref("/ar/exclusive-teams/all-time"), "/exclusive-teams/all-time");
+  assert.equal(sanitizeCustomFaqHref("/en/live"), "/live");
+  assert.equal(sanitizeCustomFaqHref("https://evil.example"), null);
+  assert.equal(sanitizeCustomFaqHref("//evil.example/path"), null);
+  assert.equal(sanitizeCustomFaqHref("javascript:alert(1)"), null);
+
+  // Custom FAQ DB CRUD roundtrip + Guided Answer delivery
+  const createdFaq = await createAskCustomFaq({
+    category: "SITE_GUIDE",
+    questionAr: `سؤال تجريبي ${runNonce}`,
+    questionEn: `Test FAQ ${runNonce}`,
+    answerAr: "إجابة تجريبية من لوحة التحكم.",
+    answerEn: "Test answer from admin studio.",
+    ctaLabelAr: "افتح المخطط",
+    ctaLabelEn: "Open Planner",
+    ctaHref: "/ar/planner",
+    sortOrder: 99,
+    active: true,
+  });
+  try {
+    assert.equal(createdFaq.ctaHref, "/planner");
+    const activeFaqs = await queryActiveAskCustomFaqs();
+    assert.ok(activeFaqs.some((f) => f.id === createdFaq.id));
+
+    const updatedFaq = await updateAskCustomFaq(createdFaq.id, {
+      questionAr: `سؤال محدّث ${runNonce}`,
+    });
+    assert.equal(updatedFaq?.questionAr, `سؤال محدّث ${runNonce}`);
+
+    const faqAnswer = await answerAskGuidedQuestion({
+      questionId: `custom_faq:${createdFaq.id}`,
+      ctx: guestCtx,
+    });
+    assert.equal(faqAnswer.answerAr, "إجابة تجريبية من لوحة التحكم.");
+    assert.equal(faqAnswer.answerEn, "Test answer from admin studio.");
+    assert.equal(faqAnswer.blocks[0]?.kind, "site_guide_card");
+  } finally {
+    const deleted = await deleteAskCustomFaq(createdFaq.id);
+    assert.equal(deleted, true);
+  }
+
+  // Zero-AI Guided Bootstrap & Full-Site Deterministic Answers (Linked & Guest)
+  const [linkedGuidedBoot, guestGuidedBoot] = await Promise.all([
+    buildAskGuidedBootstrap(linkedCtx),
+    buildAskGuidedBootstrap(guestCtx),
+  ]);
+  assert.equal(linkedGuidedBoot.featured.length, 4);
+  assert.equal(guestGuidedBoot.featured.length, 4);
+  assert.equal(linkedGuidedBoot.mySquadPlayers.length, 15);
+  assert.equal(guestGuidedBoot.mySquadPlayers.length, 0);
+  assert.equal(linkedGuidedBoot.plClubs.length, 20);
+  assert.ok(linkedGuidedBoot.topPlayersPool.length >= 100);
+
+  const [
+    guidedCapLinked,
+    guidedLineupGuest,
+    guidedLeaderboard,
+    guidedFixtures,
+    guidedFdr,
+    guidedClubDossier,
+    guidedGuide,
+  ] = await Promise.all([
+    answerAskGuidedQuestion({ questionId: "my_captain", ctx: linkedCtx }),
+    answerAskGuidedQuestion({ questionId: "my_lineup_audit", ctx: guestCtx }),
+    answerAskGuidedQuestion({
+      questionId: "market_leaderboard",
+      params: { sortBy: "price_desc" },
+      ctx: guestCtx,
+    }),
+    answerAskGuidedQuestion({ questionId: "gw_fixtures_deadline", ctx: guestCtx }),
+    answerAskGuidedQuestion({ questionId: "fdr_swings", ctx: guestCtx }),
+    answerAskGuidedQuestion({
+      questionId: "club_dossier",
+      params: { club: "ARS" },
+      ctx: guestCtx,
+    }),
+    answerAskGuidedQuestion({ questionId: "guide_telegram", ctx: guestCtx }),
+  ]);
+
+  assert.equal(guidedCapLinked.personalized, true);
+  assert.equal(guidedCapLinked.blocks[0]?.kind, "captaincy_grid");
+  assert.ok(guidedCapLinked.answerAr.length > 10 && guidedCapLinked.answerEn.length > 10);
+
+  assert.equal(guidedLineupGuest.personalized, false);
+  assert.equal(guidedLineupGuest.blocks[0]?.kind, "link_fpl_prompt");
+
+  assert.equal(guidedLeaderboard.blocks[0]?.kind, "scout_list");
+  if (guidedLeaderboard.blocks[0]?.kind === "scout_list") {
+    assert.equal(guidedLeaderboard.blocks[0].players[0]?.webName, "Haaland");
+  }
+  assert.equal(guidedFixtures.blocks[0]?.kind, "fixtures_summary");
+  assert.equal(guidedFdr.blocks[0]?.kind, "site_guide_card");
+  assert.ok(guidedClubDossier.blocks.length >= 2);
+  assert.equal(guidedGuide.blocks[0]?.kind, "site_guide_card");
   console.log(
-    `ask:check Stage 1 + 2 + 3 + Hardening + Intelligence 2.0 passed (model=${liveCap.modelUsed}, cap=${capMs}ms, cmp=${cmpMs}ms, tools=[${liveCap.toolsUsed.join(",")}], ${EXTRA_PLAYER_ALIASES.length} aliases + dual-bucket quota + entity resolver 2.0 + 11 tools + card coherence + injection/pushback guards verified)`
+    `[ask:check] Guided Zero-AI Mode, Experience Switch & Custom FAQ Studio verified (${linkedGuidedBoot.questions.length} guided entries)`
+  );
+
+  console.log(
+    `ask:check Stage 1 + 2 + 3 + Hardening + Intelligence 2.0 + Guided Zero-AI Mode passed (model=${liveCap.modelUsed}, cap=${capMs}ms, cmp=${cmpMs}ms, tools=[${liveCap.toolsUsed.join(",")}], ${EXTRA_PLAYER_ALIASES.length} aliases + dual-bucket quota + entity resolver 2.0 + 11 tools + card coherence + injection/pushback guards + guided engine verified)`
   );
   await prisma.$disconnect();
 }

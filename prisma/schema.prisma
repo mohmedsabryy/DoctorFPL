@@ -125,6 +125,15 @@ enum AskMessageRole {
   ASSISTANT
 }
 
+enum AskFaqCategory {
+  MY_TEAM
+  MARKET
+  FIXTURES_CLUBS
+  INTEL
+  EXCLUSIVE
+  SITE_GUIDE
+}
+
 enum SyncStatus {
   RUNNING
   SUCCESS
@@ -1190,4 +1199,24 @@ model AskFeedback {
   @@index([messageId])
   @@index([createdAt])
   @@map("ask_feedbacks")
+}
+
+model AskCustomFaq {
+  id         String         @id @default(cuid())
+  category   AskFaqCategory @default(SITE_GUIDE)
+  questionAr String
+  questionEn String
+  answerAr   String         @db.Text
+  answerEn   String         @db.Text
+  ctaLabelAr String?
+  ctaLabelEn String?
+  ctaHref    String?
+  sortOrder  Int            @default(0)
+  active     Boolean        @default(true)
+  createdBy  String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@index([active, category, sortOrder])
+  @@map("ask_custom_faqs")
 }

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { AskGuidedHub } from "@/components/ask/ask-guided-hub";
 import { AskHub } from "@/components/ask/ask-hub";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { isLocale, type Locale } from "@/i18n/config";
@@ -23,6 +24,7 @@ import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
 import { prisma } from "@/lib/prisma";
 import { allowAskBootstrapLookup } from "@/lib/rate-limit";
 import { getSession } from "@/lib/session";
+import { buildAskGuidedBootstrap } from "@/server/services/ask-guided";
 import { buildDynamicAskStarters } from "@/server/services/ask-starters";
 import { listUserAskThreads } from "@/server/services/ask-threads";
 import { loadAskSessionContext } from "@/server/services/ask-tools";
@@ -122,7 +124,14 @@ async function AskDoctorStreamed({ locale }: { locale: Locale }) {
     userId ? listUserAskThreads(userId, 25) : Promise.resolve([]),
   ]);
 
-  const starters = serviceStatus.paused ? [] : await buildDynamicAskStarters(ctx);
+  const isGuidedMode = serviceStatus.experienceMode === "guided";
+
+  const [starters, guided] = await Promise.all([
+    isGuidedMode || serviceStatus.paused
+      ? Promise.resolve([])
+      : buildDynamicAskStarters(ctx),
+    isGuidedMode ? buildAskGuidedBootstrap(ctx) : Promise.resolve(undefined),
+  ]);
 
   const initialBootstrap: AskBootstrapPayload = {
     gwId: ctx.openGwId,
@@ -135,7 +144,18 @@ async function AskDoctorStreamed({ locale }: { locale: Locale }) {
     manager: ctx.managerBadge,
     starters,
     threads,
+    guided,
   };
+
+  if (isGuidedMode && guided) {
+    return (
+      <AskGuidedHub
+        initialLocale={locale}
+        initialBootstrap={initialBootstrap}
+        initialGuided={guided}
+      />
+    );
+  }
 
   return <AskHub initialLocale={locale} initialBootstrap={initialBootstrap} />;
 }

@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{a}`, `{amount}`, `{ar}`, `{avg}`, `{away}`, `{b}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{chance}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{ft}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{hit}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{limit}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{reason}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{slot}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
+(today: `{a}`, `{amount}`, `{ar}`, `{avg}`, `{away}`, `{b}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{category}`, `{chance}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{ft}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{hit}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{limit}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{metric}`, `{min}`, `{mins}`, `{month}`, `{moveSummary}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safe}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{slot}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{topCap}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -2058,6 +2058,52 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.askMonitor.sendingTestAlert` | Sending... | جاري الإرسال... |
 | `admin.askMonitor.testAlertSent` | Test alert delivered to {sent} Telegram chat(s). | تم إرسال التنبيه التجريبي إلى {sent} حساب تليجرام بنجاح. |
 | `admin.askMonitor.testAlertFailed` | Could not send Telegram alert ({reason}). | تعذّر إرسال تنبيه التليجرام ({reason}). |
+| `admin.askMonitor.openAiLab` | Private AI Lab | مختبر الشات بوت (AI Lab) |
+| `admin.askMonitor.experienceTitle` | Public Ask Doctor Experience | وضع «اسأل الدكتور» المنشور للجمهور |
+| `admin.askMonitor.experienceSubtitle` | Switch between the zero-AI Guided Assistant (recommended for launch) and the Gemini AI chatbot. | تحكّم في التجربة الظاهرة لزوار الموقع: المساعد التفاعلي الموجّه (بدون AI) أو الشات بوت الذكي الكامل. |
+| `admin.askMonitor.experienceGuidedLabel` | Guided Assistant & Site Guide (Zero AI) | المساعد التفاعلي ودليل الموقع (بدون AI) |
+| `admin.askMonitor.experienceGuidedDesc` | Curated squad-aware questions, live broadcast cards, site guides & custom Q&As. Gemini AI stays hidden & locked to Admins. | أسئلة جاهزة ومخصصة لفريق المستخدم، كروت حية لكل أقسام الموقع، دليل الموقع وأسئلتكم المضافة. الذكاء الاصطناعي مخفي ومقفل للأدمن فقط. |
+| `admin.askMonitor.experienceAiLabel` | Gemini AI Free-Text Chatbot (Public) | الشات بوت الذكي Gemini (منشور للجمهور) |
+| `admin.askMonitor.experienceAiDesc` | Allows visitors to type free-form questions powered by Gemini within your daily quota shield. | يفعّل الكتابة الحرة بالذكاء الاصطناعي على صفحة اسأل الدكتور مع درع الكوتا اليومية. |
+| `admin.askMonitor.experienceActiveBadge` | Published on /ask | منشور على /ask |
+| `admin.askMonitor.experienceHiddenBadge` | Hidden · Admin Lab Only | مخفي · مختبر الأدمن فقط |
+| `admin.askMonitor.aiLabBannerTitle` | Private Admin AI Lab (Hidden from Public) | مختبر الشات بوت الخاص بالإدارة (غير ظاهر للمستخدمين) |
+| `admin.askMonitor.aiLabBannerDesc` | Public visitors currently see the zero-AI Guided Assistant on /ask. Test and iterate on the Gemini chatbot safely here. | الزوار يرون حالياً المساعد التفاعلي بدون AI على /ask. يمكنك هنا تجربة وتطوير الشات بوت الذكي بحرية تامة. |
+| `admin.askMonitor.aiLabBackToAdmin` | Back to Ask Settings | العودة لإعدادات اسأل الدكتور |
+| `admin.askMonitor.faqSectionTitle` | Custom Questions & Answers Studio | إدارة الأسئلة والإجابات المخصصة |
+| `admin.askMonitor.faqSectionSubtitle` | Add bilingual Q&As for any site section or guide topic — published instantly inside Ask Doctor. | أضف أو عدّل أسئلة وإجابات جاهزة بالعربية والإنجليزية لأي قسم في الموقع لتظهر فوراً داخل «اسأل الدكتور». |
+| `admin.askMonitor.faqAddAction` | Add Custom Q&A | إضافة سؤال وإجابة |
+| `admin.askMonitor.faqEditTitle` | Edit Custom Q&A | تعديل السؤال والإجابة |
+| `admin.askMonitor.faqNewTitle` | New Custom Q&A | إضافة سؤال وإجابة جديدين |
+| `admin.askMonitor.faqCategoryLabel` | Section / Category | القسم |
+| `admin.askMonitor.faqQuestionArLabel` | Question (Arabic) | السؤال (بالعربية) |
+| `admin.askMonitor.faqQuestionEnLabel` | Question (English) | السؤال (بالإنجليزية) |
+| `admin.askMonitor.faqAnswerArLabel` | Answer (Arabic) | الإجابة (بالعربية) |
+| `admin.askMonitor.faqAnswerEnLabel` | Answer (English) | الإجابة (بالإنجليزية) |
+| `admin.askMonitor.faqCtaLabelAr` | Action Button Label AR (Optional) | نص الزر بالعربية (اختياري) |
+| `admin.askMonitor.faqCtaLabelEn` | Action Button Label EN (Optional) | نص الزر بالإنجليزية (اختياري) |
+| `admin.askMonitor.faqCtaHref` | Internal Site Path (Optional, e.g. /planner) | رابط داخل الموقع (اختياري، مثل /planner) |
+| `admin.askMonitor.faqSortOrderLabel` | Sort Order | ترتيب الظهور |
+| `admin.askMonitor.faqActiveLabel` | Published in Ask Doctor | مفعّل وظاهر في اسأل الدكتور |
+| `admin.askMonitor.faqSaveAction` | Save Q&A | حفظ السؤال |
+| `admin.askMonitor.faqSavingAction` | Saving... | جاري الحفظ... |
+| `admin.askMonitor.faqCancelAction` | Cancel | إلغاء |
+| `admin.askMonitor.faqDeleteAction` | Delete | حذف |
+| `admin.askMonitor.faqEditAction` | Edit | تعديل |
+| `admin.askMonitor.faqStatusActive` | Active | مفعّل |
+| `admin.askMonitor.faqStatusHidden` | Hidden | مخفي |
+| `admin.askMonitor.faqEmpty` | No custom Q&As added yet. Built-in live questions and site guides are active — add your own custom entries anytime. | لم تُضف أي أسئلة مخصصة بعد. الأسئلة الذكية ودليل الموقع الأساسي يعملان بالفعل، ويمكنك إضافة أي سؤال وإجابة خاصة بكم في أي وقت. |
+| `admin.askMonitor.faqSavedSuccess` | Custom Q&A saved and published live. | تم حفظ السؤال والإجابة ونشرهما فوراً. |
+| `admin.askMonitor.faqDeletedSuccess` | Custom Q&A deleted. | تم حذف السؤال والإجابة. |
+| `admin.askMonitor.faqErrorGeneric` | Could not save Q&A. Please check your inputs and try again. | تعذّر حفظ السؤال. تأكد من المدخلات وحاول مجدداً. |
+| `admin.askMonitor.faqRequiredError` | Arabic and English questions and answers are required. | يرجى إدخال السؤال والإجابة باللغتين العربية والإنجليزية. |
+| `admin.askMonitor.faqDeleteConfirm` | Delete this custom Q&A permanently? | هل أنت متأكد من حذف هذا السؤال نهائياً؟ |
+| `admin.askMonitor.faqCatMyTeam` | My Team | فريقي الآن |
+| `admin.askMonitor.faqCatMarket` | Players & Market | السوق واللاعبون |
+| `admin.askMonitor.faqCatFixtures` | Fixtures & Clubs | المباريات والأندية |
+| `admin.askMonitor.faqCatIntel` | Doctor Intel | أخبار الدكتور |
+| `admin.askMonitor.faqCatExclusive` | Exclusive & All-Time | التشكيلات الحصرية |
+| `admin.askMonitor.faqCatSiteGuide` | Site Guide | دليل الموقع |
 
 #### admin.dashboard
 
@@ -4703,6 +4749,42 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.posDef` | DEF | مدافع |
 | `ask.cards.posMid` | MID | وسط |
 | `ask.cards.posFwd` | FWD | مهاجم |
+| `ask.cards.exclusiveSpotlightTitle` | Exclusive Team Snapshot | لمحة من التشكيلات الحصرية |
+| `ask.cards.exclusiveBoardTitle` | Top Exclusive Performers · GW {gw} | أعلى نقاط التشكيلات الحصرية · الجولة {gw} |
+| `ask.cards.exclusiveConsensusTitle` | All-Time Managers Consensus · GW {gw} | إحصائيات المصنفين التاريخيين · الجولة {gw} |
+| `ask.cards.exclusiveAllTimeRank` | All-Time #{rank} | المصنف #{rank} تاريخياً |
+| `ask.cards.exclusiveGwPts` | GW {gw} Pts | نقاط الجولة {gw} |
+| `ask.cards.exclusiveTotalPts` | Season Total | إجمالي الموسم |
+| `ask.cards.exclusiveOverallRank` | Overall Rank | الترتيب العام |
+| `ask.cards.exclusiveCaptain` | Captain | الكابتن |
+| `ask.cards.exclusiveVice` | Vice | النائب |
+| `ask.cards.exclusiveTransfers` | GW Transfers | انتقالات الجولة |
+| `ask.cards.exclusiveNoTransfers` | No transfers | بدون انتقالات |
+| `ask.cards.exclusivePrivacyProtected` | Privacy Shield Active | حماية الخصوصية مفعّلة |
+| `ask.cards.exclusiveOpenPitch` | View Full Pitch | عرض التشكيلة كاملة |
+| `ask.cards.exclusiveExploreAll` | Explore Exclusive Teams | تصفح التشكيلات الحصرية |
+| `ask.cards.exclusiveMostCaptained` | Most Captained | الأكثر كابتنة |
+| `ask.cards.exclusiveMostSelected` | Most Selected | الأكثر ملكية |
+| `ask.cards.exclusiveMostIn` | Most Bought | الأكثر شراءً |
+| `ask.cards.exclusiveMostOut` | Most Sold | الأكثر بيعاً |
+| `ask.cards.exclusiveChipsTitle` | Season Chips Used | استخدام الخواص بالموسم |
+| `ask.cards.exclusiveManagersCount` | {count} managers | {count} مدرباً |
+| `ask.cards.exclusiveLiveBadge` | LIVE | مباشر |
+| `ask.cards.fixturesTitle` | Gameweek {gw} Fixtures | مباريات الجولة {gw} |
+| `ask.cards.fixturesClubTitle` | {club} Upcoming Fixtures | مباريات {club} القادمة |
+| `ask.cards.fixturesDeadlineLabel` | Deadline | الديدلاين |
+| `ask.cards.fixturesOpenAll` | Full Match Center | مركز المباريات |
+| `ask.cards.fixturesStatusLive` | LIVE | مباشر |
+| `ask.cards.fixturesStatusFt` | FT | انتهت |
+| `ask.cards.dreamTeamGwTitle` | Gameweek {gw} Dream Team | تشكيلة الأحلام · الجولة {gw} |
+| `ask.cards.dreamTeamSeasonTitle` | Season Dream Team | تشكيلة أحلام الموسم |
+| `ask.cards.dreamTeamTotalPts` | {pts} pts | {pts} نقطة |
+| `ask.cards.dreamTeamAvgLabel` | Avg {pts} | المتوسط {pts} |
+| `ask.cards.dreamTeamHighLabel` | High {pts} | الأعلى {pts} |
+| `ask.cards.dreamTeamTopPlayer` | Star | نجم التشكيلة |
+| `ask.cards.dreamTeamProvisional` | Provisional | مؤقتة |
+| `ask.cards.dreamTeamOpenAll` | Open Dream Team | عرض تشكيلة الأحلام |
+| `ask.cards.siteGuideBadge` | DoctorFPL Guide | دليل دكتور فانتازي |
 
 #### ask.fallbackFollowUps
 
@@ -4747,6 +4829,28 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.starters.guestIntelLabel` | Press conferences & leaks | المؤتمرات وملاحظات الدكتور |
 | `ask.starters.guestIntelPrompt` | Summarize the latest Premier League press conferences, predicted lineups, and Doctor's Notes for Gameweek {gw}. | لخّص لي أهم أخبار المؤتمرات الصحفية والتشكيلات المتوقعة وملاحظات الدكتور للجولة {gw}. |
 
+#### ask.guided
+
+| Key | English | العربية |
+|---|---|---|
+| `ask.guided.heroBadge` | Instant FPL Assistant & Site Guide | مساعد فانتازي فوري ودليل الموقع |
+| `ask.guided.heroTitle` | Pick a Question — Get Live Answers | اختر سؤالك — واحصل على الإجابة فوراً |
+| `ask.guided.heroSubtitleLinked` | Personalized to {team} with live xPts 4.0 data, exclusive teams & site guides. | إجابات مخصصة لفريق {team} ببيانات محرك xPts 4.0 والتشكيلات الحصرية ودليل الموقع. |
+| `ask.guided.heroSubtitleGuest` | Live answers across every DoctorFPL section. Link your FPL ID anytime for personalized squad advice. | إجابات فورية لكل أقسام دكتور فانتازي. اربط رقم فريقك في أي وقت لتخصيص التحليل لتشكيلتك. |
+| `ask.guided.linkTeamBannerCta` | Link FPL ID for Squad Advice | اربط فريقك لتخصيص الإجابات |
+| `ask.guided.featuredHeading` | Recommended Right Now | مقترح لك الآن |
+| `ask.guided.browseHeading` | Explore All Topics | تصفح كل الأسئلة والأقسام |
+| `ask.guided.browseToggleOpen` | Browse All Questions | عرض قائمة الأسئلة |
+| `ask.guided.browseToggleClose` | Hide Question Menu | إخفاء قائمة الأسئلة |
+| `ask.guided.clearConversation` | Start Over | بدء من جديد |
+| `ask.guided.loadingAnswer` | Fetching live DoctorFPL data... | جاري جلب البيانات الحية من دكتور فانتازي... |
+| `ask.guided.errorAnswer` | Could not load that answer right now. Please try again. | تعذّر تحميل الإجابة الآن. حاول مرة أخرى. |
+| `ask.guided.personalizedTag` | Your Squad | لفريقك |
+| `ask.guided.interactiveTag` | Choose | اختيار |
+| `ask.guided.urgentTag` | Urgent | عاجل |
+| `ask.guided.customTag` | Doctor Q&A | إجابة الدكتور |
+| `ask.guided.followUpsTitle` | Ask Next | اسأل أيضاً |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -4783,4 +4887,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_4544 keys, generated from `src/i18n/dictionaries/en.ts`._
+_4840 keys, generated from `src/i18n/dictionaries/en.ts`._

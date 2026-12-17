@@ -10,6 +10,7 @@ import {
 import { clientIp } from "@/lib/client-ip";
 import { isValidManagerId } from "@/lib/fpl-api";
 import { allowAskBootstrapLookup } from "@/lib/rate-limit";
+import { buildAskGuidedBootstrap } from "@/server/services/ask-guided";
 import { buildDynamicAskStarters } from "@/server/services/ask-starters";
 import { listUserAskThreads } from "@/server/services/ask-threads";
 import { loadAskSessionContext } from "@/server/services/ask-tools";
@@ -54,7 +55,10 @@ export async function GET(request: Request) {
     actor.userId ? listUserAskThreads(actor.userId, 25) : Promise.resolve([]),
   ]);
 
-  const starters = serviceStatus.paused ? [] : await buildDynamicAskStarters(ctx);
+  const [starters, guided] = await Promise.all([
+    serviceStatus.paused ? Promise.resolve([]) : buildDynamicAskStarters(ctx),
+    buildAskGuidedBootstrap(ctx),
+  ]);
 
   const payload: AskBootstrapPayload = {
     gwId: ctx.openGwId,
@@ -67,6 +71,7 @@ export async function GET(request: Request) {
     manager: ctx.managerBadge,
     starters,
     threads,
+    guided,
   };
 
   const response = NextResponse.json(payload);

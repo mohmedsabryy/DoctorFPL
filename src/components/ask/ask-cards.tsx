@@ -5,12 +5,18 @@ import Link from "next/link";
 import {
   ArrowLeftRight,
   ArrowRight,
+  CalendarDays,
+  CheckCircle2,
   ChevronRight,
+  Crown,
   ExternalLink,
   ShieldAlert,
+  ShieldCheck,
   TrendingDown,
   TrendingUp,
+  Trophy,
 } from "lucide-react";
+import { ExclusiveStarAvatar } from "@/components/exclusive/exclusive-avatar";
 import { FdrChip } from "@/components/fdr/fdr-chip";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
@@ -22,6 +28,9 @@ import type {
   AskCaptaincyGridBlock,
   AskChipStrategyBlock,
   AskDoctorIntelBlock,
+  AskDreamTeamBlock,
+  AskExclusiveSnapshotBlock,
+  AskFixturesSummaryBlock,
   AskIllegalMoveReason,
   AskLeagueIntelBlock,
   AskLineupAuditBlock,
@@ -33,6 +42,7 @@ import type {
   AskPriceOutlookBlock,
   AskScoutListBlock,
   AskScoutPlayerItem,
+  AskSiteGuideBlock,
   AskTransferPlanBlock,
   AskUiBlock,
 } from "@/lib/ask-types";
@@ -1973,6 +1983,649 @@ function InlineLinkFplCard({
   );
 }
 
+// ── 12. Exclusive Teams Snapshot Card (Spotlight / Board / Consensus) ───────
+
+function ExclusiveSnapshotCard({
+  block,
+  locale,
+}: {
+  block: AskExclusiveSnapshotBlock;
+  locale: Locale;
+}) {
+  const cards = getDictionary(locale).ask.cards;
+
+  if (block.mode === "star_spotlight" && block.spotlight) {
+    const s = block.spotlight;
+    const starName = locale === "ar" ? s.nameAr : s.nameEn;
+    return (
+      <section className="overflow-hidden rounded-2xl border border-navy/15 bg-white shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-navy px-4 py-3 text-white">
+          <div className="flex items-center gap-2.5">
+            <ExclusiveStarAvatar
+              photoUrl={s.photoUrl}
+              avatarKey={s.avatarKey}
+              alt={starName}
+              shape="circle"
+              className="size-11 shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h3 className="truncate font-sans text-sm font-extrabold text-white">
+                  {starName}
+                </h3>
+                {s.allTimeRank !== null ? (
+                  <span className="rounded-full bg-gold/20 px-2 py-0.5 text-micro font-extrabold text-gold tabular-nums">
+                    {format(cards.exclusiveAllTimeRank, { rank: s.allTimeRank })}
+                  </span>
+                ) : null}
+                {s.isLive ? (
+                  <span className="rounded-full bg-pitch px-2 py-0.5 text-micro font-extrabold text-navy-deep">
+                    {cards.exclusiveLiveBadge}
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-0.5 text-micro text-white/75">
+                {cards.exclusiveSpotlightTitle}
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href={localePath(locale, s.href)}
+            className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-pitch px-3 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+          >
+            <span>{cards.exclusiveOpenPitch}</span>
+            <ChevronRight
+              aria-hidden="true"
+              className="size-3.5 rtl:rotate-180"
+            />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 p-3.5 sm:grid-cols-4">
+          <div className="rounded-xl border border-border/70 bg-canvas/70 px-3 py-2.5">
+            <p className="text-micro font-bold text-muted-foreground">
+              {format(cards.exclusiveGwPts, { gw: s.gwId ?? block.gwId ?? 1 })}
+            </p>
+            <p
+              dir="ltr"
+              className="mt-0.5 font-heading text-xl font-black text-navy tabular-nums"
+            >
+              {s.gwPoints ?? 0}
+              {s.transferCost > 0 ? (
+                <span className="ms-1 text-xs font-bold text-destructive">
+                  (-{s.transferCost})
+                </span>
+              ) : null}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border/70 bg-canvas/70 px-3 py-2.5">
+            <p className="text-micro font-bold text-muted-foreground">
+              {cards.exclusiveTotalPts}
+            </p>
+            <p
+              dir="ltr"
+              className="mt-0.5 font-heading text-xl font-black text-navy tabular-nums"
+            >
+              {s.totalPoints !== null ? numFmt.format(s.totalPoints) : "—"}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border/70 bg-canvas/70 px-3 py-2.5">
+            <p className="text-micro font-bold text-muted-foreground">
+              {cards.exclusiveCaptain}
+            </p>
+            <p className="mt-0.5 truncate text-sm font-extrabold text-navy">
+              {s.captainName ?? "—"}
+              {s.captainPoints !== null ? (
+                <span
+                  dir="ltr"
+                  className="ms-1 text-xs font-bold text-pitch-strong tabular-nums"
+                >
+                  ({s.captainPoints})
+                </span>
+              ) : null}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border/70 bg-canvas/70 px-3 py-2.5">
+            <p className="text-micro font-bold text-muted-foreground">
+              {s.privacyShield
+                ? cards.exclusivePrivacyProtected
+                : cards.exclusiveOverallRank}
+            </p>
+            {s.privacyShield ? (
+              <p className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-muted-foreground">
+                <ShieldCheck aria-hidden="true" className="size-3.5 text-pitch-strong" />
+                <span>—</span>
+              </p>
+            ) : (
+              <p
+                dir="ltr"
+                className="mt-0.5 font-heading text-lg font-black text-navy tabular-nums"
+              >
+                {s.overallRank !== null ? `#${numFmt.format(s.overallRank)}` : "—"}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-canvas/40 px-3.5 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-bold text-muted-foreground">
+              {cards.exclusiveTransfers}:
+            </span>
+            {s.transfersSummary.length === 0 ? (
+              <span className="font-semibold text-navy">
+                {cards.exclusiveNoTransfers}
+              </span>
+            ) : (
+              s.transfersSummary.map((t, idx) => (
+                <span
+                  key={`${t.outName}-${t.inName}-${idx}`}
+                  dir="ltr"
+                  className="rounded-lg border border-border/80 bg-white px-2 py-0.5 text-micro font-bold text-navy"
+                >
+                  {t.outName} → {t.inName}
+                </span>
+              ))
+            )}
+          </div>
+          {s.activeChip ? (
+            <span className="rounded-full bg-navy px-2.5 py-0.5 text-micro font-extrabold text-pitch">
+              {s.activeChip}
+            </span>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+
+  if (block.mode === "all_time_consensus" && block.consensus) {
+    const c = block.consensus;
+    const sections = [
+      { title: cards.exclusiveMostCaptained, list: c.mostCaptained },
+      { title: cards.exclusiveMostSelected, list: c.mostSelected },
+      { title: cards.exclusiveMostIn, list: c.mostTransferredIn },
+      { title: cards.exclusiveMostOut, list: c.mostTransferredOut },
+    ];
+    return (
+      <section className="overflow-hidden rounded-2xl border border-navy/15 bg-white shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-navy px-4 py-3 text-white">
+          <div className="flex items-center gap-2">
+            <Crown aria-hidden="true" className="size-4 text-gold" />
+            <div>
+              <h3 className="font-sans text-sm font-extrabold">
+                {format(cards.exclusiveConsensusTitle, {
+                  gw: block.gwId ?? 1,
+                })}
+              </h3>
+              <p className="text-micro text-white/75">
+                {format(cards.exclusiveManagersCount, {
+                  count: c.managersCount,
+                })}
+              </p>
+            </div>
+          </div>
+          <Link
+            href={localePath(locale, block.exploreHref)}
+            className="inline-flex min-h-8 items-center gap-1 rounded-xl bg-pitch px-3 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+          >
+            <span>{cards.exclusiveExploreAll}</span>
+            <ChevronRight
+              aria-hidden="true"
+              className="size-3.5 rtl:rotate-180"
+            />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5 p-3.5 sm:grid-cols-2">
+          {sections.map((sec) => (
+            <div
+              key={sec.title}
+              className="rounded-xl border border-border/75 bg-canvas/55 p-3"
+            >
+              <p className="mb-2 text-micro font-extrabold text-muted-foreground">
+                {sec.title}
+              </p>
+              <div className="space-y-1.5">
+                {sec.list.map((item) => (
+                  <div
+                    key={`${sec.title}-${item.webName}`}
+                    className="flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <TeamBadge
+                        code={item.teamCode}
+                        shortName={item.webName}
+                        className="size-5 shrink-0"
+                      />
+                      <span className="truncate font-bold text-navy">
+                        {item.webName}
+                      </span>
+                    </div>
+                    <span
+                      dir="ltr"
+                      className="shrink-0 font-heading text-xs font-black text-pitch-strong tabular-nums"
+                    >
+                      {item.percent}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {c.chipsUsage.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-canvas/40 px-3.5 py-2.5">
+            <span className="text-micro font-bold text-muted-foreground">
+              {cards.exclusiveChipsTitle}:
+            </span>
+            {c.chipsUsage.map((chip) => (
+              <span
+                key={chip.chip}
+                dir="ltr"
+                className="rounded-lg border border-border/80 bg-white px-2 py-0.5 text-micro font-extrabold text-navy tabular-nums"
+              >
+                {chip.chip} {chip.usedPercent}%
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </section>
+    );
+  }
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-navy/15 bg-white shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-navy px-4 py-3 text-white">
+        <div className="flex items-center gap-2">
+          <Trophy aria-hidden="true" className="size-4 text-pitch" />
+          <h3 className="font-sans text-sm font-extrabold">
+            {format(cards.exclusiveBoardTitle, { gw: block.gwId ?? 1 })}
+          </h3>
+        </div>
+        <Link
+          href={localePath(locale, block.exploreHref)}
+          className="inline-flex min-h-8 items-center gap-1 rounded-xl bg-pitch px-3 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+        >
+          <span>{cards.exclusiveExploreAll}</span>
+          <ChevronRight
+            aria-hidden="true"
+            className="size-3.5 rtl:rotate-180"
+          />
+        </Link>
+      </div>
+      <div className="divide-y divide-border/60">
+        {block.stars.map((s) => {
+          const name = locale === "ar" ? s.nameAr : s.nameEn;
+          return (
+            <Link
+              key={s.slug}
+              href={localePath(locale, s.href)}
+              className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-canvas/70"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <ExclusiveStarAvatar
+                  photoUrl={s.photoUrl}
+                  avatarKey={s.avatarKey}
+                  alt={name}
+                  shape="circle"
+                  className="size-9 shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-extrabold text-navy">
+                    {name}
+                  </p>
+                  <p className="truncate text-micro text-muted-foreground">
+                    {s.captainName
+                      ? `${cards.exclusiveCaptain}: ${s.captainName}`
+                      : cards.exclusiveSpotlightTitle}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span
+                  dir="ltr"
+                  className="rounded-lg bg-pitch/15 px-2.5 py-1 font-heading text-sm font-black text-navy tabular-nums"
+                >
+                  {s.gwPoints ?? 0}
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 text-muted-foreground rtl:rotate-180"
+                />
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// ── 13. Fixtures Summary Card ───────────────────────────────────────────────
+
+function FixturesSummaryCard({
+  block,
+  locale,
+}: {
+  block: AskFixturesSummaryBlock;
+  locale: Locale;
+}) {
+  const cards = getDictionary(locale).ask.cards;
+  const intlTag = locale === "ar" ? "ar-EG" : "en-GB";
+  const dateFmt = new Intl.DateTimeFormat(intlTag, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const timeFmt = new Intl.DateTimeFormat(intlTag, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  const formattedDeadline = block.deadlineIso
+    ? (() => {
+        try {
+          return dateFmt.format(new Date(block.deadlineIso));
+        } catch {
+          return null;
+        }
+      })()
+    : null;
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-navy/15 bg-white shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-navy px-4 py-3 text-white">
+        <div className="flex items-center gap-2">
+          <CalendarDays aria-hidden="true" className="size-4 text-pitch" />
+          <div>
+            <h3 className="font-sans text-sm font-extrabold">
+              {block.focusClubShort
+                ? format(cards.fixturesClubTitle, {
+                    club: block.focusClubShort,
+                  })
+                : format(cards.fixturesTitle, { gw: block.gwId })}
+            </h3>
+            {formattedDeadline ? (
+              <p className="text-micro text-white/75">
+                {cards.fixturesDeadlineLabel}: {formattedDeadline}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        <Link
+          href={localePath(locale, block.fixturesHref)}
+          className="inline-flex min-h-8 items-center gap-1 rounded-xl bg-pitch px-3 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+        >
+          <span>{cards.fixturesOpenAll}</span>
+          <ChevronRight
+            aria-hidden="true"
+            className="size-3.5 rtl:rotate-180"
+          />
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
+        {block.fixtures.slice(0, 10).map((f) => {
+          const isLive = f.started && !f.finished;
+          return (
+            <div
+              key={f.id}
+              className="flex items-center justify-between gap-2 rounded-xl border border-border/75 bg-canvas/55 px-3 py-2"
+            >
+              <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+                <span className="truncate text-xs font-extrabold text-navy">
+                  {f.homeShort}
+                </span>
+                <TeamBadge
+                  code={f.homeCode}
+                  shortName={f.homeShort}
+                  className="size-5 shrink-0"
+                />
+              </div>
+
+              <div className="shrink-0 text-center">
+                {f.started || f.finished ? (
+                  <div className="flex flex-col items-center">
+                    <span
+                      dir="ltr"
+                      className="rounded-lg bg-navy px-2 py-0.5 font-heading text-xs font-black text-white tabular-nums"
+                    >
+                      {f.homeScore ?? 0} - {f.awayScore ?? 0}
+                    </span>
+                    <span
+                      className={cn(
+                        "mt-0.5 text-micro font-extrabold",
+                        isLive ? "text-pitch-strong" : "text-muted-foreground"
+                      )}
+                    >
+                      {isLive ? cards.fixturesStatusLive : cards.fixturesStatusFt}
+                    </span>
+                  </div>
+                ) : (
+                  <FdrChip
+                    opponent={
+                      f.kickoffIso
+                        ? timeFmt.format(new Date(f.kickoffIso))
+                        : "—"
+                    }
+                    suffix=""
+                    difficulty={
+                      block.focusClubShort === f.awayShort
+                        ? f.awayFdr
+                        : f.homeFdr
+                    }
+                    label={
+                      f.kickoffIso
+                        ? timeFmt.format(new Date(f.kickoffIso))
+                        : "—"
+                    }
+                    className="px-2 py-0.5 text-micro"
+                  />
+                )}
+              </div>
+
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                <TeamBadge
+                  code={f.awayCode}
+                  shortName={f.awayShort}
+                  className="size-5 shrink-0"
+                />
+                <span className="truncate text-xs font-extrabold text-navy">
+                  {f.awayShort}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// ── 14. Dream Team Card ─────────────────────────────────────────────────────
+
+function DreamTeamCard({
+  block,
+  locale,
+}: {
+  block: AskDreamTeamBlock;
+  locale: Locale;
+}) {
+  const cards = getDictionary(locale).ask.cards;
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-navy/15 bg-white shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-navy px-4 py-3 text-white">
+        <div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Trophy aria-hidden="true" className="size-4 text-gold" />
+            <h3 className="font-sans text-sm font-extrabold">
+              {block.mode === "overall"
+                ? cards.dreamTeamSeasonTitle
+                : format(cards.dreamTeamGwTitle, { gw: block.gwId ?? 1 })}
+            </h3>
+            <span
+              dir="ltr"
+              className="rounded-full bg-white/15 px-2 py-0.5 text-micro font-extrabold text-white tabular-nums"
+            >
+              {block.formation}
+            </span>
+            {block.isProvisional ? (
+              <span className="rounded-full bg-gold/20 px-2 py-0.5 text-micro font-bold text-gold">
+                {cards.dreamTeamProvisional}
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-micro text-white/80 tabular-nums">
+            <span className="font-extrabold text-pitch">
+              {format(cards.dreamTeamTotalPts, { pts: block.totalPoints })}
+            </span>
+            {block.averageGwScore !== null ? (
+              <span>
+                · {format(cards.dreamTeamAvgLabel, { pts: block.averageGwScore })}
+              </span>
+            ) : null}
+            {block.highestGwScore !== null ? (
+              <span>
+                · {format(cards.dreamTeamHighLabel, { pts: block.highestGwScore })}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <Link
+          href={localePath(locale, block.dreamTeamHref)}
+          className="inline-flex min-h-8 items-center gap-1 rounded-xl bg-pitch px-3 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+        >
+          <span>{cards.dreamTeamOpenAll}</span>
+          <ChevronRight
+            aria-hidden="true"
+            className="size-3.5 rtl:rotate-180"
+          />
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3">
+        {block.players.map((p) => (
+          <div
+            key={p.id}
+            className={cn(
+              "flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2",
+              p.isTopPlayer
+                ? "border-gold/70 bg-gold/10"
+                : "border-border/75 bg-canvas/50"
+            )}
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <PlayerImage
+                code={p.code}
+                alt={p.webName}
+                size={110}
+                className="h-9 w-7 shrink-0 rounded-md object-cover object-top"
+              />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-extrabold text-navy">
+                  {p.webName}
+                </p>
+                <p className="flex items-center gap-1 text-micro text-muted-foreground">
+                  <span>{p.teamShort}</span>
+                  <span>·</span>
+                  <span>{positionLabel(p.positionId, cards)}</span>
+                </p>
+              </div>
+            </div>
+            <div className="shrink-0 text-end">
+              <span
+                dir="ltr"
+                className="font-heading text-sm font-black text-navy tabular-nums"
+              >
+                {p.points}
+              </span>
+              {p.isTopPlayer ? (
+                <p className="text-micro font-extrabold text-navy">
+                  {cards.dreamTeamTopPlayer}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ── 15. Site Guide & Custom Q&A Card ────────────────────────────────────────
+
+function SiteGuideCard({
+  block,
+  locale,
+}: {
+  block: AskSiteGuideBlock;
+  locale: Locale;
+}) {
+  const cards = getDictionary(locale).ask.cards;
+  const title = locale === "ar" ? block.titleAr : block.titleEn;
+  const highlights = locale === "ar" ? block.highlightsAr : block.highlightsEn;
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-navy/15 bg-white p-4 shadow-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded-full bg-navy/10 px-2.5 py-0.5 text-micro font-extrabold text-navy">
+          {cards.siteGuideBadge}
+        </span>
+        <h3 className="font-sans text-sm font-extrabold text-navy">{title}</h3>
+      </div>
+
+      {highlights.length > 0 ? (
+        <ul className="mt-3 space-y-2">
+          {highlights.map((item, idx) => (
+            <li
+              key={`${idx}-${item.slice(0, 20)}`}
+              className="flex items-start gap-2 text-xs leading-relaxed text-navy/90"
+            >
+              <CheckCircle2
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-pitch-strong"
+              />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {block.actions.length > 0 ? (
+        <div className="mt-3.5 flex flex-wrap items-center gap-2">
+          {block.actions.map((action, idx) => (
+            <Link
+              key={`${action.href}-${idx}`}
+              href={localePath(locale, action.href)}
+              className={cn(
+                "inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold transition-all active:translate-y-px",
+                action.primary
+                  ? "btn-tactile-pitch"
+                  : "border border-border bg-canvas text-navy hover:bg-navy/5"
+              )}
+            >
+              <span>{locale === "ar" ? action.labelAr : action.labelEn}</span>
+              <ChevronRight
+                aria-hidden="true"
+                className="size-3.5 rtl:rotate-180"
+              />
+            </Link>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 // ── Unified Block Renderer ──────────────────────────────────────────────────
 
 export function AskUiBlockView({
@@ -2005,6 +2658,14 @@ export function AskUiBlockView({
       return <PriceOutlookCard block={block} locale={locale} />;
     case "league_intel":
       return <LeagueIntelCard block={block} locale={locale} />;
+    case "exclusive_snapshot":
+      return <ExclusiveSnapshotCard block={block} locale={locale} />;
+    case "fixtures_summary":
+      return <FixturesSummaryCard block={block} locale={locale} />;
+    case "dream_team_card":
+      return <DreamTeamCard block={block} locale={locale} />;
+    case "site_guide_card":
+      return <SiteGuideCard block={block} locale={locale} />;
     case "link_fpl_prompt":
       return (
         <InlineLinkFplCard
