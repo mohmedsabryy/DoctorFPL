@@ -467,6 +467,103 @@ async function main() {
   assert.equal(tIntel.toolName, "get_doctor_intel");
   assert.equal(tAllTime.uiBlock?.kind, "live_impact");
 
+  // 5B-2. Regression Guards: replace_player, injury guard, and strict doctor_intel scoping
+  const vanHecke = linkedCtx.dataset.players.find((p) =>
+    p.webName.toLowerCase().includes("van hecke")
+  );
+  if (vanHecke && linkedCtx.openGwState) {
+    const [tReplace, tIntelScoped, tIntelBg] = await Promise.all([
+      executeAskTool(
+        "get_transfer_recommendations",
+        { mode: "replace_player", sellPlayer: vanHecke.webName },
+        linkedCtx
+      ),
+      executeAskTool(
+        "get_doctor_intel",
+        { players: [vanHecke.webName] },
+        linkedCtx
+      ),
+      executeAskTool(
+        "get_doctor_intel",
+        { players: [vanHecke.webName], backgroundOnly: true },
+        linkedCtx
+      ),
+    ]);
+
+    if (linkedCtx.ownedPlayerIds.has(vanHecke.id)) {
+      assert.equal(tReplace.uiBlock?.kind, "transfer_plan");
+      assert.ok(
+        tReplace.uiBlock.plans.length >= 1,
+        "replace_player must propose at least 1 fit replacement plan"
+      );
+      for (const plan of tReplace.uiBlock.plans) {
+        for (const mv of plan.moves) {
+          assert.equal(mv.out.playerId, vanHecke.id);
+          assert.equal(
+            mv.in.status,
+            "a",
+            `replace_player must NEVER suggest injured/flagged player ${mv.in.webName} (${mv.in.status})`
+          );
+          assert.ok(
+            mv.in.chanceOfPlaying === null || mv.in.chanceOfPlaying >= 100,
+            `replace_player must ONLY suggest 100% fit players; got ${mv.in.webName} (${mv.in.chanceOfPlaying}%)`
+          );
+        }
+      }
+    }
+
+    // Scoped doctor_intel must NEVER leak unrelated clubs (ARS/CHE press or pinned Kelleher) or raw pipe strings
+    if (tIntelScoped.uiBlock?.kind === "doctor_intel") {
+      for (const item of tIntelScoped.uiBlock.items) {
+        assert.equal(
+          item.clubShort,
+          vanHecke.team.shortName,
+          `scoped intel for ${vanHecke.webName} (${vanHecke.team.shortName}) leaked unrelated item: ${item.title} (${item.clubShort})`
+        );
+        assert.ok(
+          !item.snippet.includes("predicted_starter|") &&
+            !item.snippet.includes("potential_bench|") &&
+            !item.snippet.includes("not_in_predicted_xi|"),
+          `raw internal lineup snippet leaked to UI: ${item.snippet}`
+        );
+      }
+    }
+    assert.equal(
+      tIntelBg.uiBlock,
+      null,
+      "backgroundOnly doctor_intel must never emit a UI card"
+    );
+
+    // Explicit evaluate_move on an injured target (e.g. Virgil if flagged) must surface injury metadata & mode="evaluate"
+    const virgil = linkedCtx.dataset.players.find((p) => p.webName === "Virgil");
+    if (virgil) {
+      const tEval = await executeAskTool(
+        "get_transfer_recommendations",
+        {
+          mode: "evaluate_move",
+          sellPlayer: vanHecke.webName,
+          buyPlayer: virgil.webName,
+        },
+        linkedCtx
+      );
+      assert.equal(tEval.uiBlock?.kind, "transfer_plan");
+      assert.equal(tEval.uiBlock.mode, "evaluate");
+      if (
+        virgil.status === "i" ||
+        virgil.status === "s" ||
+        virgil.status === "u" ||
+        (virgil.chanceOfPlaying !== null && virgil.chanceOfPlaying <= 50)
+      ) {
+        assert.equal(
+          tEval.uiBlock.verdict,
+          "roll",
+          "evaluate_move must never recommend buying a hard-flagged/50%-injured player"
+        );
+        assert.equal(tEval.llmData.inPlayerFlagged, true);
+      }
+    }
+  }
+
   // 5C. Dynamic Context Starters (AR + EN, linked + guest, zero unresolved placeholders)
   const [linkedStarters, guestStarters] = await Promise.all([
     buildDynamicAskStarters(linkedCtx),
@@ -553,8 +650,49 @@ async function main() {
     `2026/27 MCI coach Maresca must be stated accurately; got: ${liveGuard.answerText}`
   );
 
+  // Live E2E #4: "Should I sell Van Hecke?" must use replace_player with fit options & keep doctor_intel background-only
+  if (vanHecke && linkedCtx.ownedPlayerIds.has(vanHecke.id)) {
+    const liveSell = await runAskDoctorOrchestrator({
+      message: "أبيع فان هيكى ولا لأ وأجيب مين مكانه؟",
+      ctx: linkedCtx,
+      history: [],
+      onEvent: () => {},
+    });
+    assert.equal(liveSell.replyLocale, "ar");
+    const transferBlock = liveSell.blocks.find((b) => b.kind === "transfer_plan");
+    assert.ok(transferBlock, "sell-player question must emit transfer_plan card");
+    assert.ok(
+      !liveSell.blocks.some((b) => b.kind === "doctor_intel"),
+      "background doctor_intel card must stay suppressed during transfer questions"
+    );
+    if (transferBlock.kind === "transfer_plan") {
+      for (const plan of transferBlock.plans) {
+        for (const mv of plan.moves) {
+          assert.equal(
+            mv.in.status,
+            "a",
+            `live sell-player must NEVER suggest flagged player ${mv.in.webName}`
+          );
+        }
+      }
+    }
+    console.log(
+      `[ask:check] E2E #4 sell-player plans: ${
+        transferBlock.kind === "transfer_plan"
+          ? transferBlock.plans
+              .map((p) =>
+                p.moves
+                  .map((m) => `${m.out.webName}->${m.in.webName}(${p.netGain >= 0 ? "+" : ""}${p.netGain}xP)`)
+                  .join("+")
+              )
+              .join(" | ")
+          : "none"
+      }`
+    );
+  }
+
   console.log(
-    `ask:check Stage 1 + 2 + 3 passed (model=${liveCap.modelUsed}, cap=${capMs}ms, cmp=${cmpMs}ms, tools=[${liveCap.toolsUsed.join(",")}], 2026/27 coach/player guard verified)`
+    `ask:check Stage 1 + 2 + 3 passed (model=${liveCap.modelUsed}, cap=${capMs}ms, cmp=${cmpMs}ms, tools=[${liveCap.toolsUsed.join(",")}], 2026/27 coach/player guard & sell-replacement verified)`
   );
   await prisma.$disconnect();
 }

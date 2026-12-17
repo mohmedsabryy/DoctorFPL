@@ -286,6 +286,33 @@ function TransferPlanCard({
   locale: Locale;
 }) {
   const c = getDictionary(locale).ask.cards;
+  const isEvalMode = block.mode === "evaluate";
+
+  const renderAvailabilityBadge = (
+    status: string,
+    chanceOfPlaying: number | null
+  ) => {
+    const isOut =
+      status === "i" ||
+      status === "s" ||
+      status === "u" ||
+      chanceOfPlaying === 0;
+    if (isOut) {
+      return (
+        <span className="inline-block rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold leading-none text-destructive">
+          {c.transferUnavailableFlag}
+        </span>
+      );
+    }
+    if (status === "d" || (chanceOfPlaying !== null && chanceOfPlaying < 100)) {
+      return (
+        <span className="inline-block rounded-full bg-gold/25 px-1.5 py-0.5 text-micro font-bold leading-none text-navy">
+          {format(c.transferInjuredFlag, { chance: chanceOfPlaying ?? 75 })}
+        </span>
+      );
+    }
+    return null;
+  };
 
   const verdictLabel =
     block.verdict === "roll"
@@ -344,7 +371,9 @@ function TransferPlanCard({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-extrabold text-navy">
-                  {format(c.transferOptionLabel, { rank: plan.rank })}
+                  {isEvalMode
+                    ? c.transferEvalLabel
+                    : format(c.transferOptionLabel, { rank: plan.rank })}
                 </span>
                 <span
                   className={cn(
@@ -399,12 +428,18 @@ function TransferPlanCard({
                   <div className="flex min-w-0 items-center gap-2">
                     <PlayerPortraitCircle code={mv.out.code} size="sm" />
                     <div className="min-w-0">
-                      <p
-                        dir="ltr"
-                        className="truncate text-xs font-bold text-slate-700"
-                      >
-                        {mv.out.webName}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <p
+                          dir="ltr"
+                          className="truncate text-xs font-bold text-slate-700"
+                        >
+                          {mv.out.webName}
+                        </p>
+                        {renderAvailabilityBadge(
+                          mv.out.status,
+                          mv.out.chanceOfPlaying
+                        )}
+                      </div>
                       <p
                         dir="ltr"
                         className="text-micro font-semibold text-destructive tabular-nums"
@@ -424,12 +459,18 @@ function TransferPlanCard({
                   <div className="flex min-w-0 items-center gap-2">
                     <PlayerPortraitCircle code={mv.in.code} size="sm" />
                     <div className="min-w-0">
-                      <p
-                        dir="ltr"
-                        className="truncate text-xs font-extrabold text-navy"
-                      >
-                        {mv.in.webName}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <p
+                          dir="ltr"
+                          className="truncate text-xs font-extrabold text-navy"
+                        >
+                          {mv.in.webName}
+                        </p>
+                        {renderAvailabilityBadge(
+                          mv.in.status,
+                          mv.in.chanceOfPlaying
+                        )}
+                      </div>
                       <p
                         dir="ltr"
                         className="text-micro font-bold text-pitch-strong tabular-nums"
@@ -464,16 +505,18 @@ function TransferPlanCard({
                 </span>
               </div>
 
-              <Link
-                href={plan.plannerHref}
-                className="btn-tactile-navy group inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-white"
-              >
-                <span>{c.transferApplyPlanner}</span>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-                />
-              </Link>
+              {!(isEvalMode && plan.netGain < 0) ? (
+                <Link
+                  href={plan.plannerHref}
+                  className="btn-tactile-navy group inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-white"
+                >
+                  <span>{c.transferApplyPlanner}</span>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                  />
+                </Link>
+              ) : null}
             </div>
           </div>
         ))}
@@ -954,6 +997,37 @@ function ChipStrategyCard({
 
 // ── 7. Doctor Verified Intel Card ───────────────────────────────────────────
 
+function formatIntelSnippet(
+  snippet: string,
+  cards: ReturnType<typeof getDictionary>["ask"]["cards"]
+): string {
+  const starterMatch = snippet.match(
+    /^predicted_starter\|prob:(\d+)%\|lastMins:(\d+)$/
+  );
+  if (starterMatch) {
+    return format(cards.intelLineupStarter, {
+      prob: starterMatch[1]!,
+      mins: starterMatch[2]!,
+    });
+  }
+  const benchMatch = snippet.match(
+    /^potential_bench\|prob:(\d+)%\|lastMins:(\d+)$/
+  );
+  if (benchMatch) {
+    return format(cards.intelLineupBench, {
+      prob: benchMatch[1]!,
+      mins: benchMatch[2]!,
+    });
+  }
+  const outMatch = snippet.match(/^not_in_predicted_xi\|formation:(.+)$/);
+  if (outMatch) {
+    return format(cards.intelLineupOut, {
+      formation: outMatch[1]!,
+    });
+  }
+  return snippet;
+}
+
 function DoctorIntelCard({
   block,
   locale,
@@ -1018,7 +1092,7 @@ function DoctorIntelCard({
               </Link>
             </div>
             <p className="line-clamp-3 text-xs leading-relaxed text-slate-700">
-              {item.snippet}
+              {formatIntelSnippet(item.snippet, c)}
             </p>
           </div>
         ))}

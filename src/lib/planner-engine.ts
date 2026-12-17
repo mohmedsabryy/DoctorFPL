@@ -5422,6 +5422,255 @@ export function solveTargetPlayerRoutes({
   };
 }
 
+export type DoctorSellReplacementOption = {
+  plan: DoctorComboPlan;
+  inPlayer: PlannerPlayer;
+  directGwGain: number;
+  directHorizonGain: number;
+};
+
+export type DoctorSellReplacementResult = {
+  outNode: ResolvedSquadPlayer;
+  horizonGwsCount: number;
+  ftRemaining: number;
+  maxBudgetTenths: number;
+  verdict: "make_move" | "roll" | "hit_worth_it";
+  featured: DoctorSellReplacementOption[];
+  otherOptions: DoctorSellReplacementOption[];
+};
+
+/**
+ * Outgoing Player Replacement Solver ("أبيع اللاعب X ولا لأ؟ وأجيب مين مكانه؟"):
+ * Evaluates strictly fit (`status === "a"`, 100% available), regular-starting,
+ * budget-legal & club-cap-legal same-position replacements for a specific squad
+ * player using the exact multi-GW Starting XI simulator.
+ */
+export function solveSellPlayerReplacements({
+  sellPlayerId,
+  gwState,
+  dataset,
+  isFreeSetupGw = false,
+  maxFeatured = 2,
+  maxOther = 3,
+}: {
+  sellPlayerId: number;
+  gwState: ResolvedPlannerGwState;
+  dataset: PlannerDataset;
+  isFreeSetupGw?: boolean;
+  maxFeatured?: number;
+  maxOther?: number;
+}): DoctorSellReplacementResult | null {
+  if (!gwState.isCompleteSquad) return null;
+  const outNode = gwState.squad.find((s) => s.player.id === sellPlayerId);
+  if (!outNode) return null;
+
+  const gw = gwState.gameweekId;
+  const pos = outNode.player.position.id;
+  const ctx = buildSquadEvaluatorContext(gwState, dataset, isFreeSetupGw);
+  const squadIds = new Set(gwState.squad.map((s) => s.player.id));
+  const maxBudgetTenths = outNode.sellingPrice + Math.max(0, gwState.bankTenths);
+
+  const { upgradePoolByPos } = buildDoctorCandidatePools(
+    dataset,
+    squadIds,
+    gw,
+    ctx.isFreeHit
+  );
+
+  const isStrictlyFitReplacement = (p: PlannerPlayer): boolean => {
+    if (p.position.id !== pos || squadIds.has(p.id)) return false;
+    if (p.nowCost > maxBudgetTenths) return false;
+    if (p.status !== "a") return false;
+    if (p.chanceOfPlaying !== null && p.chanceOfPlaying < 100) return false;
+    if (isPlayerOutInGw(p, gw)) return false;
+    if (p.tacticalProfile?.trajectory === "dropped_risk") return false;
+    if ((dataset.teamFixtures[p.team.id]?.[gw] ?? []).length === 0) return false;
+    if (
+      isIncomingScheduleTrap({
+        player: p,
+        gw,
+        isFreeHit: ctx.isFreeHit,
+        teamFixtures: dataset.teamFixtures,
+        clubHealthByTeamId: dataset.clubHealthByTeamId,
+      })
+    ) {
+      return false;
+    }
+
+    const totalFin = p.teamFinishedFixtures || 0;
+    const eligFin = Math.max(1, p.eligibleClubFixtures ?? totalFin ?? 1);
+    const startsCount = p.starts ?? 0;
+    const isMidSeasonSigning =
+      typeof p.eligibleClubFixtures === "number" &&
+      p.eligibleClubFixtures < totalFin;
+    if (isMidSeasonSigning) {
+      return startsCount >= 2 && startsCount / eligFin >= 0.6;
+    }
+    const startRatio = startsCount / eligFin;
+    const minReqStartRatio = totalFin >= 6 ? 0.5 : 0.58;
+    if (
+      totalFin >= 4 &&
+      startRatio < minReqStartRatio &&
+      !(p.tacticalProfile?.trajectory === "returning_star" && startsCount >= 5)
+    ) {
+      return false;
+    }
+    return true;
+  };
+
+  // Combine global upgrade pool with top affordable same-position fit starters so
+  // budget/mid-priced gems (e.g. £4.2m-£6.0m defenders) are never crowded out.
+  const affordableSorted = dataset.players
+    .filter(isStrictlyFitReplacement)
+    .sort((a, b) => {
+      const scoreA = ctx.isFreeHit
+        ? getPlayerGwXpts(a, gw)
+        : getPlayerGwXpts(a, gw) * 1.25 +
+          getPlayerHorizonXpts(a, gw, ctx.horizonGwsCount);
+      const scoreB = ctx.isFreeHit
+        ? getPlayerGwXpts(b, gw)
+        : getPlayerGwXpts(b, gw) * 1.25 +
+          getPlayerHorizonXpts(b, gw, ctx.horizonGwsCount);
+      return scoreB - scoreA || b.totalPoints - a.totalPoints;
+    })
+    .slice(0, 40);
+
+  const mergedMap = new Map<number, PlannerPlayer>();
+  for (const p of upgradePoolByPos.get(pos) ?? []) {
+    if (isStrictlyFitReplacement(p)) mergedMap.set(p.id, p);
+  }
+  for (const p of affordableSorted) {
+    if (!mergedMap.has(p.id)) mergedMap.set(p.id, p);
+  }
+
+  const outGwXpts = getPlayerGwXpts(outNode.player, gw);
+  const outHorizonXpts = getPlayerHorizonXpts(
+    outNode.player,
+    gw,
+    ctx.horizonGwsCount
+  );
+
+  const evaluated: Array<{
+    bundle: EvaluatedMoveBundle;
+    inPlayer: PlannerPlayer;
+    directGwGain: number;
+    directHorizonGain: number;
+  }> = [];
+
+  for (const cand of mergedMap.values()) {
+    const bundle = evaluateCandidateMoveSet({
+      rawPairs: [{ outNode, inPlayer: cand }],
+      gwState,
+      dataset,
+      ctx,
+      allowTargetOverrideId: cand.id,
+    });
+    if (!bundle) continue;
+    evaluated.push({
+      bundle,
+      inPlayer: cand,
+      directGwGain: round1(getPlayerGwXpts(cand, gw) - outGwXpts),
+      directHorizonGain: round1(
+        getPlayerHorizonXpts(cand, gw, ctx.horizonGwsCount) - outHorizonXpts
+      ),
+    });
+  }
+
+  evaluated.sort(
+    (a, b) =>
+      b.bundle.strategicScore - a.bundle.strategicScore ||
+      b.bundle.horizonXiNetGain - a.bundle.horizonXiNetGain ||
+      b.directHorizonGain - a.directHorizonGain ||
+      b.inPlayer.totalPoints - a.inPlayer.totalPoints
+  );
+
+  const toOption = (
+    entry: (typeof evaluated)[number],
+    idx: number
+  ): DoctorSellReplacementOption => ({
+    plan: {
+      id: `replace-${idx + 1}-${outNode.player.id}-${entry.inPlayer.id}`,
+      planKind: idx === 0 ? "primary_optimal" : "tactical_alt",
+      legs: entry.bundle.legs,
+      movesCount: entry.bundle.movesCount,
+      extraHitCost: entry.bundle.extraHitCost,
+      bankAfterTenths: entry.bundle.bankAfterTenths,
+      gwXiNetGain: entry.bundle.gwXiNetGain,
+      horizonXiNetGain: entry.bundle.horizonXiNetGain,
+      horizonGwsCount: entry.bundle.horizonGwsCount,
+      freeTransfersNextGw: entry.bundle.freeTransfersNextGw,
+    },
+    inPlayer: entry.inPlayer,
+    directGwGain: entry.directGwGain,
+    directHorizonGain: entry.directHorizonGain,
+  });
+
+  const featuredEntries: Array<(typeof evaluated)[number]> = [];
+  const usedIds = new Set<number>();
+
+  if (evaluated[0]) {
+    featuredEntries.push(evaluated[0]);
+    usedIds.add(evaluated[0].inPlayer.id);
+  }
+
+  if (maxFeatured >= 2 && evaluated.length >= 2) {
+    const firstTeamId = evaluated[0]!.inPlayer.team.id;
+    const rawRunnerUp = evaluated[1]!;
+    const diverseRunnerUp = evaluated.find(
+      (e) =>
+        !usedIds.has(e.inPlayer.id) &&
+        e.inPlayer.team.id !== firstTeamId &&
+        rawRunnerUp.bundle.horizonXiNetGain - e.bundle.horizonXiNetGain <= 0.8
+    );
+    const pick2 = diverseRunnerUp ?? rawRunnerUp;
+    featuredEntries.push(pick2);
+    usedIds.add(pick2.inPlayer.id);
+  }
+
+  const featured = featuredEntries.map((entry, idx) => toOption(entry, idx));
+  const otherOptions = evaluated
+    .filter((e) => !usedIds.has(e.inPlayer.id))
+    .slice(0, maxOther)
+    .map((entry, idx) => toOption(entry, featured.length + idx));
+
+  const best = featuredEntries[0]?.bundle ?? null;
+  const outBroken =
+    outNode.isFlaggedOut ||
+    outNode.gwFixtures.length === 0 ||
+    (outNode.player.chanceOfPlaying !== null &&
+      outNode.player.chanceOfPlaying <= 50);
+
+  let verdict: DoctorSellReplacementResult["verdict"] = "roll";
+  if (best) {
+    if (best.extraHitCost > 0) {
+      verdict =
+        (outBroken && best.horizonXiNetGain >= 1.5) ||
+        best.horizonXiNetGain >= 3.0
+          ? "hit_worth_it"
+          : "roll";
+    } else {
+      verdict =
+        (outBroken && best.horizonXiNetGain >= 0.5) ||
+        best.horizonXiNetGain >= 1.5 ||
+        best.gwXiNetGain >= 1.2
+          ? "make_move"
+          : "roll";
+    }
+  }
+
+  return {
+    outNode,
+    horizonGwsCount: ctx.horizonGwsCount,
+    ftRemaining: ctx.isChipUnlimited
+      ? gwState.freeTransfersAvailable
+      : ctx.ftRemaining,
+    maxBudgetTenths,
+    verdict,
+    featured,
+    otherOptions,
+  };
+}
+
 type ScoredChipCandidate = ChipTipItem & {
   score: number;
   playerObj?: PlannerPlayer;

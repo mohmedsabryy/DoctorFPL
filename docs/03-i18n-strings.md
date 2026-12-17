@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{ft}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{hit}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{limit}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{chance}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{ft}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{hit}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{limit}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -4473,16 +4473,19 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.transferTitle` | Transfer Analysis · GW {gw} | تحليل التبديلات · الجولة {gw} |
 | `ask.cards.transferBudgetMeta` | {ft} FT · £{bank}m ITB | {ft} تبديل · £{bank}m بنك |
 | `ask.cards.transferOptionLabel` | Plan #{rank} | الخطة #{rank} |
+| `ask.cards.transferEvalLabel` | Evaluated Move | تقييم التبديل |
 | `ask.cards.transferFreeBadge` | Free | مجاني |
 | `ask.cards.transferHitBadge` | -{hit} Hit | سالب {hit} |
-| `ask.cards.transferGainGw` | GW: {val} | الجولة: {val} |
-| `ask.cards.transferGainHorizon` | {gws} GWs: {val} | {gws} جولات: {val} |
-| `ask.cards.transferNetGain` | Net: {val} | الصافي: {val} |
+| `ask.cards.transferGainGw` | GW: {val} xP | الجولة: ⁦{val}⁩ نقطة |
+| `ask.cards.transferGainHorizon` | {gws} GWs: {val} xP | {gws} جولات: ⁦{val}⁩ نقطة |
+| `ask.cards.transferNetGain` | Net: {val} xP | الصافي: ⁦{val}⁩ نقطة |
 | `ask.cards.transferBankAfter` | Bank: £{bank}m | المتبقي: £{bank}m |
 | `ask.cards.transferBuyTonight` | Rising tonight | يرتفع الليلة |
 | `ask.cards.transferSellTonight` | Falling tonight | ينخفض الليلة |
 | `ask.cards.transferSafeWait` | Safe to wait | آمن للانتظار |
 | `ask.cards.transferApplyPlanner` | Try in Planner | طبّق في المخطط |
+| `ask.cards.transferInjuredFlag` | {chance}% fit | جاهزية ⁦{chance}%⁩ |
+| `ask.cards.transferUnavailableFlag` | Out | غير متاح |
 | `ask.cards.verdictMakeMove` | Recommended | تبديل موصى به |
 | `ask.cards.verdictRoll` | Roll / Hold | الأفضل الانتظار |
 | `ask.cards.verdictHitWorthIt` | Hit Worth It | السالب يستحق |
@@ -4524,6 +4527,9 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.intelSourceEditorial` | Doctor Content | محتوى الدكتور |
 | `ask.cards.intelSourceInjury` | Injury & Cards | إصابات وإنذارات |
 | `ask.cards.intelOpenSource` | Read full source | افتح المصدر كاملًا |
+| `ask.cards.intelLineupStarter` | Predicted starter · {prob}% start chance · Last match: {mins} mins | متوقع أساسيًا · نسبة المشاركة ⁦{prob}%⁩ · آخر مباراة: {mins} دقيقة |
+| `ask.cards.intelLineupBench` | Rotation watch · {prob}% start chance · Last match: {mins} mins | مرشح للدكة · نسبة المشاركة ⁦{prob}%⁩ · آخر مباراة: {mins} دقيقة |
+| `ask.cards.intelLineupOut` | Not in predicted XI ({formation}) | خارج التشكيل المتوقع ({formation}) |
 | `ask.cards.liveTitle` | Live Rank & Consensus · GW {gw} | الترتيب الحي وإجماع المصنفين · الجولة {gw} |
 | `ask.cards.livePointsLabel` | Live Pts | نقاطك الحية |
 | `ask.cards.liveSafetyLabel` | Safety | نقطة الأمان |
@@ -4617,4 +4623,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_4388 keys, generated from `src/i18n/dictionaries/en.ts`._
+_4394 keys, generated from `src/i18n/dictionaries/en.ts`._

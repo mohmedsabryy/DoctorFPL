@@ -1,4 +1,5 @@
 import { localePath, type Locale } from "@/i18n/config";
+import { format, getDictionary } from "@/i18n/dictionaries";
 import { resolveSinglePlayerId } from "@/lib/ask-entity-resolver";
 import type {
   AskCaptaincyCandidate,
@@ -48,6 +49,7 @@ import {
   getPlayerHorizonXpts,
   optimizeLineupForSquad,
   simulatePlannerHorizon,
+  solveSellPlayerReplacements,
   solveTargetPlayerRoutes,
 } from "@/lib/planner-engine";
 import type {
@@ -667,7 +669,7 @@ async function toolGetCaptaincyAnalysis(
 async function toolGetTransferRecommendations(
   args: {
     gwId?: number;
-    mode?: "best_moves" | "buy_target" | "evaluate_move";
+    mode?: "best_moves" | "replace_player" | "buy_target" | "evaluate_move";
     sellPlayer?: string | number;
     buyPlayer?: string | number;
     allowHit?: boolean;
@@ -777,8 +779,17 @@ async function toolGetTransferRecommendations(
         plannerHref: makePlannerHref([outP.id], [inP.id]),
       };
 
+      const inPlayerHardFlagged =
+        inP.status === "i" ||
+        inP.status === "s" ||
+        inP.status === "u" ||
+        (inP.chanceOfPlaying !== null && inP.chanceOfPlaying <= 50);
+      const inPlayerDoubtful =
+        inP.status !== "a" ||
+        (inP.chanceOfPlaying !== null && inP.chanceOfPlaying < 100);
+
       const verdict: AskTransferPlanBlock["verdict"] =
-        !affordable || !samePos || !clubCapOk
+        !affordable || !samePos || !clubCapOk || inPlayerHardFlagged
           ? "roll"
           : hitCost > 0
             ? netGain >= 2.0
@@ -795,6 +806,7 @@ async function toolGetTransferRecommendations(
         freeTransfers: gwState.freeTransfersAvailable,
         bankTenths: gwState.bankTenths,
         verdict,
+        mode: "evaluate",
         plans: [plan],
       };
 
@@ -806,7 +818,15 @@ async function toolGetTransferRecommendations(
           mode: "evaluate_move",
           gwId,
           outPlayer: outP.webName,
+          outPlayerStatus: outP.status,
+          outPlayerChance: outP.chanceOfPlaying,
+          outPlayerNews: outP.news ?? null,
           inPlayer: inP.webName,
+          inPlayerStatus: inP.status,
+          inPlayerChance: inP.chanceOfPlaying,
+          inPlayerNews: inP.news ?? null,
+          inPlayerFlagged: inPlayerDoubtful,
+          inPlayerHardFlagged,
           outOwned: Boolean(squadNode),
           samePosition: samePos,
           affordable,
@@ -825,6 +845,135 @@ async function toolGetTransferRecommendations(
           verdict,
         },
       };
+    }
+  }
+
+  // Case B: Find best fit replacements for a specific outgoing player ("أبيع فان هيكي ولا لأ وأجيب مين؟")
+  if (
+    args.sellPlayer !== undefined &&
+    args.buyPlayer === undefined
+  ) {
+    const outP = resolveSinglePlayerId({
+      query: args.sellPlayer,
+      dataset: ctx.dataset,
+      ownedPlayerIds: ctx.ownedPlayerIds,
+    });
+
+    if (outP) {
+      const solved = solveSellPlayerReplacements({
+        sellPlayerId: outP.id,
+        gwState,
+        dataset: ctx.dataset,
+      });
+
+      if (solved) {
+        const plans: AskTransferPlanItem[] = solved.featured
+          .slice(0, 2)
+          .map((opt, idx) => {
+            const outIds = opt.plan.legs.map((l) => l.outPlayer.player.id);
+            const inIds = opt.plan.legs.map((l) => l.inPlayer.id);
+            return {
+              rank: (idx + 1) as 1 | 2,
+              moves: opt.plan.legs.map((leg): AskTransferMoveItem => ({
+                out: toPlayerStub(leg.outPlayer.player),
+                in: toPlayerStub(leg.inPlayer),
+                outSellingPriceTenths: leg.outSellingPrice,
+                inCostTenths: leg.inCost,
+              })),
+              gwXptsGain: round1(opt.plan.gwXiNetGain),
+              horizonXptsGain: round1(
+                opt.plan.horizonXiNetGain + opt.plan.extraHitCost
+              ),
+              horizonGws: opt.plan.horizonGwsCount,
+              hitCost: opt.plan.extraHitCost,
+              netGain: round1(opt.plan.horizonXiNetGain),
+              bankAfterTenths: opt.plan.bankAfterTenths,
+              priceUrgency: computePriceUrgency(outIds, inIds),
+              plannerHref: makePlannerHref(outIds, inIds),
+            };
+          });
+
+        const uiBlock: AskTransferPlanBlock = {
+          kind: "transfer_plan",
+          gwId,
+          horizonGws: solved.horizonGwsCount,
+          freeTransfers: solved.ftRemaining,
+          bankTenths: gwState.bankTenths,
+          verdict: solved.verdict,
+          mode: "recommend",
+          plans,
+        };
+
+        const toLlmReplacement = (opt: (typeof solved.featured)[number]) => ({
+          inPlayer: opt.inPlayer.webName,
+          inTeam: opt.inPlayer.team.shortName,
+          inPrice: round1(opt.inPlayer.nowCost / 10),
+          inForm: round1(opt.inPlayer.form ?? 0),
+          inSeasonPoints: opt.inPlayer.totalPoints,
+          inOwnPct: round1(opt.inPlayer.selectedByPercent ?? 0),
+          inGwXpts: round1(getPlayerGwXpts(opt.inPlayer, gwId)),
+          inHorizonXpts: round1(
+            getPlayerHorizonXpts(opt.inPlayer, gwId, solved.horizonGwsCount)
+          ),
+          xiGwGain: round1(opt.plan.gwXiNetGain),
+          xiHorizonNetGain: round1(opt.plan.horizonXiNetGain),
+          directGwGain: opt.directGwGain,
+          directHorizonGain: opt.directHorizonGain,
+          hitCost: opt.plan.extraHitCost,
+          bankAfter: round1(opt.plan.bankAfterTenths / 10),
+          next3Fixtures: buildNextFixtures(
+            ctx.dataset,
+            opt.inPlayer.team.id,
+            gwId,
+            3
+          ).map((f) => `${f.opponentShort}(${f.isHome ? "H" : "A"})[FDR${f.fdr}]`),
+        });
+
+        return {
+          toolName: "get_transfer_recommendations",
+          stepKey: "solving_transfers",
+          uiBlock,
+          llmData: {
+            mode: "replace_player",
+            gwId,
+            horizonGws: solved.horizonGwsCount,
+            freeTransfers: solved.ftRemaining,
+            maxBudget: round1(solved.maxBudgetTenths / 10),
+            verdict: solved.verdict,
+            sellPlayer: {
+              name: outP.webName,
+              team: outP.team.shortName,
+              pos: outP.position.shortName,
+              sellingPrice: round1(solved.outNode.sellingPrice / 10),
+              gwXpts: round1(getPlayerGwXpts(outP, gwId)),
+              horizonXpts: round1(
+                getPlayerHorizonXpts(outP, gwId, solved.horizonGwsCount)
+              ),
+              status: outP.status,
+              chance: outP.chanceOfPlaying,
+              news: outP.news ?? null,
+              isStarter: gwState.starters.some((s) => s.player.id === outP.id),
+              tonightPriceLikelihood:
+                priceById.get(outP.id)?.tonightLikelihood ?? 0,
+            },
+            featuredReplacements: solved.featured.map(toLlmReplacement),
+            otherStrongReplacements: solved.otherOptions.map(toLlmReplacement),
+          },
+        };
+      }
+
+      // Outgoing player not owned in linked squad: scout fit same-position alternatives within budget
+      const fallbackBudget = outP.nowCost + Math.max(0, gwState.bankTenths);
+      return toolScoutPlayers(
+        {
+          positionId: outP.position.id as AskPositionId,
+          maxPriceTenths: fallbackBudget,
+          sortBy: "horizon_xpts",
+          excludeOwned: true,
+          limit: 5,
+        },
+        ctx
+      );
     }
   }
 
@@ -880,6 +1029,7 @@ async function toolGetTransferRecommendations(
           freeTransfers: gwState.freeTransfersAvailable,
           bankTenths: gwState.bankTenths,
           verdict: "target_route",
+          mode: "recommend",
           plans,
         };
 
@@ -953,6 +1103,7 @@ async function toolGetTransferRecommendations(
     freeTransfers: report.ftRemaining,
     bankTenths: gwState.bankTenths,
     verdict,
+    mode: "recommend",
     plans,
   };
 
@@ -1709,6 +1860,8 @@ async function toolGetDoctorIntel(
     players?: Array<string | number>;
     teamId?: number | null;
     query?: string;
+    gwId?: number | null;
+    backgroundOnly?: boolean;
   },
   ctx: AskSessionContext
 ): Promise<AskToolResult> {
@@ -1727,6 +1880,13 @@ async function toolGetDoctorIntel(
   for (const p of matchedPlayers) targetTeamIds.add(p.team.id);
 
   const normQuery = normalizeSearchToken(args.query ?? "");
+  const isScoped =
+    matchedPlayers.length > 0 || targetTeamIds.size > 0 || Boolean(normQuery);
+  const targetPressGw =
+    typeof args.gwId === "number" && args.gwId >= 1 && args.gwId <= 38
+      ? Math.trunc(args.gwId)
+      : ctx.openGwId;
+
   const [pressHub, lineupsHub, editorialFeed, injuriesRes] = await Promise.all([
     queryPublicPressConferences().catch(() => null),
     queryPublicLineupsByGw(ctx.openGwId).catch(() => null),
@@ -1734,7 +1894,16 @@ async function toolGetDoctorIntel(
     loadInjuriesBoard().catch(() => null),
   ]);
 
+  const cardsCopy = getDictionary(ctx.locale).ask.cards;
   const items: AskIntelItem[] = [];
+  const lineupFacts: Array<{
+    player: string;
+    team: string;
+    formation: string;
+    role: "predicted_starter" | "potential_bench" | "not_in_predicted_xi";
+    startProb: number | null;
+    lastMins: number | null;
+  }> = [];
 
   // 1. Official Injury / Suspension / Yellow Card Intel for asked players
   if (injuriesRes && matchedPlayers.length > 0) {
@@ -1766,6 +1935,12 @@ async function toolGetDoctorIntel(
   if (lineupsHub) {
     const matchingClubs = lineupsHub.clubLineups.filter((club) => {
       if (targetTeamIds.size > 0) return targetTeamIds.has(club.team.id);
+      if (normQuery) {
+        const noteHay = normalizeSearchToken(
+          `${club.team.shortName} ${club.lineup.notesAr ?? ""} ${club.lineup.notesEn ?? ""}`
+        );
+        return noteHay.includes(normQuery);
+      }
       return Boolean(club.lineup.notesAr || club.lineup.notesEn);
     });
 
@@ -1798,14 +1973,39 @@ async function toolGetDoctorIntel(
           );
           const prob = slot?.startProbability ?? benchPot?.startProbability ?? null;
           const mins = slot?.lastMatchMinutes ?? benchPot?.lastMatchMinutes ?? null;
+          const role = slot
+            ? ("predicted_starter" as const)
+            : benchPot
+              ? ("potential_bench" as const)
+              : ("not_in_predicted_xi" as const);
+
+          lineupFacts.push({
+            player: p.webName,
+            team: club.team.shortName,
+            formation: club.lineup.formation,
+            role,
+            startProb: prob,
+            lastMins: mins,
+          });
+
+          const humanSnippet = slot
+            ? format(cardsCopy.intelLineupStarter, {
+                prob: prob ?? 85,
+                mins: mins ?? 0,
+              })
+            : benchPot
+              ? format(cardsCopy.intelLineupBench, {
+                  prob: prob ?? 35,
+                  mins: mins ?? 0,
+                })
+              : format(cardsCopy.intelLineupOut, {
+                  formation: club.lineup.formation,
+                });
+
           items.push({
             source: "predicted_lineup",
             title: `${p.webName} (${club.team.shortName} ${club.lineup.formation})`,
-            snippet: slot
-              ? `predicted_starter|prob:${prob ?? 85}%|lastMins:${mins ?? 0}`
-              : benchPot
-                ? `potential_bench|prob:${prob ?? 35}%|lastMins:${mins ?? 0}`
-                : `not_in_predicted_xi|formation:${club.lineup.formation}`,
+            snippet: humanSnippet,
             clubShort: club.team.shortName,
             clubCode: club.team.code,
             gwId: club.lineup.gameweekId,
@@ -1818,21 +2018,25 @@ async function toolGetDoctorIntel(
     }
   }
 
-  // 3. Press Conferences (active GW)
+  // 3. Press Conferences (strictly active/requested GW; NEVER fall back to unrelated clubs)
   if (pressHub) {
-    const matchedPress = pressHub.items.filter((pc) => {
-      if (targetTeamIds.size > 0 && targetTeamIds.has(pc.team.id)) return true;
-      if (!normQuery) return false;
-      const haystack = normalizeSearchToken(
-        `${pc.team.shortName} ${pc.team.nameEn} ${pc.team.nameAr ?? ""} ${stripHtmlClean(pc.bodyAr, 600)} ${stripHtmlClean(pc.bodyEn, 600)}`
-      );
-      return haystack.includes(normQuery);
-    });
+    const activeGwPress = pressHub.items.filter(
+      (pc) => pc.gameweekId === targetPressGw
+    );
+    const matchedPress = isScoped
+      ? activeGwPress.filter((pc) => {
+          if (targetTeamIds.size > 0 && targetTeamIds.has(pc.team.id)) {
+            return true;
+          }
+          if (!normQuery) return false;
+          const haystack = normalizeSearchToken(
+            `${pc.team.shortName} ${pc.team.nameEn} ${pc.team.nameAr ?? ""} ${stripHtmlClean(pc.bodyAr, 600)} ${stripHtmlClean(pc.bodyEn, 600)}`
+          );
+          return haystack.includes(normQuery);
+        })
+      : activeGwPress;
 
-    const pressSlice =
-      matchedPress.length > 0 ? matchedPress.slice(0, 3) : pressHub.items.slice(0, 2);
-
-    for (const pc of pressSlice) {
+    for (const pc of matchedPress.slice(0, 3)) {
       const body =
         ctx.locale === "ar"
           ? pc.bodyAr || pc.bodyEn
@@ -1859,22 +2063,25 @@ async function toolGetDoctorIntel(
     }
   }
 
-  // 4. Doctor Content / Leaks / Quick Posts
+  // 4. Doctor Content / Leaks / Quick Posts (strictly matching when scoped; NEVER leak unrelated pinned posts)
   if (editorialFeed.length > 0) {
     const matchedPosts = editorialFeed.filter((post) => {
-      if (
-        matchedPlayers.some((mp) =>
-          post.taggedPlayers.some((tp) => tp.id === mp.id)
-        )
-      ) {
-        return true;
-      }
-      if (post.team && targetTeamIds.has(post.team.id)) return true;
-      if (normQuery) {
-        const hay = normalizeSearchToken(
-          `${post.titleAr ?? ""} ${post.titleEn ?? ""} ${post.excerptAr ?? ""} ${post.excerptEn ?? ""}`
-        );
-        return hay.includes(normQuery);
+      if (isScoped) {
+        if (
+          matchedPlayers.some((mp) =>
+            post.taggedPlayers.some((tp) => tp.id === mp.id)
+          )
+        ) {
+          return true;
+        }
+        if (post.team && targetTeamIds.has(post.team.id)) return true;
+        if (normQuery) {
+          const hay = normalizeSearchToken(
+            `${post.titleAr ?? ""} ${post.titleEn ?? ""} ${post.excerptAr ?? ""} ${post.excerptEn ?? ""}`
+          );
+          return hay.includes(normQuery);
+        }
+        return false;
       }
       return post.kind === "LEAK" || post.isPinned;
     });
@@ -1904,7 +2111,7 @@ async function toolGetDoctorIntel(
 
   const trimmedItems = items.slice(0, 5);
   const uiBlock: AskDoctorIntelBlock | null =
-    trimmedItems.length > 0
+    !args.backgroundOnly && trimmedItems.length > 0
       ? {
           kind: "doctor_intel",
           items: trimmedItems,
@@ -1917,9 +2124,11 @@ async function toolGetDoctorIntel(
     uiBlock,
     llmData: {
       gwId: ctx.openGwId,
+      targetPressGw,
       pressConferencesGw: pressHub?.gameweekId ?? null,
       publishedLineupsCount: lineupsHub?.publishedTeamCount ?? 0,
       itemsFound: trimmedItems.length,
+      lineupFacts,
       items: trimmedItems,
     },
   };

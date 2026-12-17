@@ -1,11 +1,17 @@
 import type { Locale } from "@/i18n/config";
-import { resolveAskEntities } from "@/lib/ask-entity-resolver";
+import {
+  resolveAskEntities,
+  resolveSinglePlayerId,
+  type ResolvedPlayerMatch,
+} from "@/lib/ask-entity-resolver";
 import {
   ASK_MAX_HISTORY_TURNS,
   type AskChatHistoryTurn,
   type AskStreamEvent,
   type AskUiBlock,
 } from "@/lib/ask-types";
+import type { PlannerPlayer } from "@/lib/planner-types";
+import { normalizeSearchToken } from "@/lib/player-names";
 import {
   ASK_TOOL_STEP_BY_NAME,
   buildCompactContextForLlm,
@@ -122,22 +128,23 @@ const ASK_FUNCTION_DECLARATIONS = [
   {
     name: "get_transfer_recommendations",
     description: // i18n-exempt: server-only Gemini tool schema description
-      "compute optimal transfer plans for the user's linked squad, solve how to buy a specific target player (1-move or 2-move legal routes), or evaluate a specific sellPlayer -> buyPlayer swap with -4 hit math and tonight price urgency",
+      "compute optimal transfer plans for the user's linked squad: use mode='best_moves' for general best transfers; use mode='replace_player' with ONLY sellPlayer when the user asks whether to sell a player or who should replace them (NEVER guess buyPlayer!); use mode='buy_target' with buyPlayer to find routes to buy a target; use mode='evaluate_move' with BOTH sellPlayer and buyPlayer ONLY when the user explicitly named both players",
     parameters: {
       type: "OBJECT",
       properties: {
         gwId: { type: "INTEGER", description: "target gameweek 1..38" },
         mode: {
           type: "STRING",
-          enum: ["best_moves", "buy_target", "evaluate_move"],
+          enum: ["best_moves", "replace_player", "buy_target", "evaluate_move"],
         },
         sellPlayer: {
           type: "STRING",
-          description: "player ID or name to sell (required for evaluate_move)",
+          description: "player ID or name to sell (used by replace_player or evaluate_move)",
         },
         buyPlayer: {
           type: "STRING",
-          description: "target player ID or name to buy (for buy_target or evaluate_move)",
+          description:
+            "target player ID or name to buy — ONLY pass if the user explicitly asked about buying this player (NEVER invent a buyPlayer for 'Should I sell X?' questions)",
         },
         allowHit: { type: "BOOLEAN" },
       },
@@ -250,7 +257,7 @@ const ASK_FUNCTION_DECLARATIONS = [
   {
     name: "get_doctor_intel",
     description: // i18n-exempt: server-only Gemini tool schema description
-      "retrieve DoctorFPL's live press conference quotes, predicted Premier League lineups with start probabilities, exclusive Doctor's Notes, recent editorial/leak posts, and official injury/yellow-card details",
+      "retrieve DoctorFPL's active-GW press conference quotes, predicted Premier League lineups with start probabilities, exclusive Doctor's Notes, matching editorial/leak posts, and official injury/yellow-card details. Runs silently in the background when paired with transfer/captaincy/lineup tools unless the user explicitly asks for press conferences, lineups, or team news.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -261,6 +268,7 @@ const ASK_FUNCTION_DECLARATIONS = [
         },
         teamId: { type: "INTEGER", description: "optional club teamId" },
         query: { type: "STRING", description: "optional keyword" },
+        gwId: { type: "INTEGER", description: "optional gameweek number if asking about a specific GW press conference" },
       },
     },
   },
@@ -319,8 +327,9 @@ CRITICAL GROUND-TRUTH RULES (ZERO HALLUCINATION):
 2. ALWAYS respect verified2026ManagersByClub in SESSION_CONTEXT (e.g. MCI is Enzo Maresca, CHE is Xabi Alonso, LIV is Andoni Iraola, MUN is Mauricio Pochettino). If a user asks about a past-season manager (e.g. Guardiola at City) or a player flagged in nonPlStarsMentioned (e.g. Salah), briefly and politely clarify they are not in the 2026/27 Premier League/club.
 3. NEVER invent any xPts, price, ownership %, fixture, injury, or rank number not returned by a tool or SESSION_CONTEXT.
 4. Always call the relevant tool(s) before giving FPL recommendations, stats, transfers, captaincy, chips, prices, fixtures, press conferences, lineups, or live rank. For compound questions (e.g. transfer + -4 hit + price timing + injury), call multiple tools IN PARALLEL in the same turn!
-5. If a tool returns needsFplId=true, briefly invite the user to enter their FPL ID in the card above (no sign-in required!) and still offer general GW advice if helpful.
-6. If the user asks about a non-football/non-FPL topic, politely decline in one short sentence and redirect to FPL.
+5. SELL/REPLACE RULE (CRITICAL): When a user asks whether to sell a player or who should replace them (e.g. "Should I sell Van Hecke?" / "أبيع فان هيكي وأجيب مين؟") WITHOUT naming a specific incoming player, ALWAYS call get_transfer_recommendations with mode="replace_player" and sellPlayer ONLY — NEVER invent or guess a buyPlayer in evaluate_move! Also highlight 1-2 strong fit alternatives from featuredReplacements / otherStrongReplacements when discussing replacement options, and ALWAYS warn if an evaluated incoming player has inPlayerFlagged=true.
+6. If a tool returns needsFplId=true, briefly invite the user to enter their FPL ID in the card above (no sign-in required!) and still offer general GW advice if helpful.
+7. If the user asks about a non-football/non-FPL topic, politely decline in one short sentence and redirect to FPL.
 OUTPUT STYLE (3-SECOND COMPREHENSION):
 - Visual cards are already rendered ABOVE your text whenever tools run. DO NOT repeat full stat tables already inside the cards.
 - Start with 1 bold, decisive verdict sentence (no greeting or filler intro).
@@ -617,6 +626,30 @@ export type OrchestratorResult = {
   modelUsed: string;
 };
 
+function isPlayerMentionedInConversation(params: {
+  player: PlannerPlayer;
+  message: string;
+  history: AskChatHistoryTurn[];
+  preResolvedPlayers: ResolvedPlayerMatch[];
+}): boolean {
+  if (params.preResolvedPlayers.some((p) => p.playerId === params.player.id)) {
+    return true;
+  }
+  const combinedNorm = normalizeSearchToken(
+    [
+      params.message,
+      ...params.history.slice(-2).map((t) => t.content),
+    ].join(" ")
+  );
+  const webNorm = normalizeSearchToken(params.player.webName);
+  if (webNorm.length >= 3 && combinedNorm.includes(webNorm)) return true;
+  const secondNorm = normalizeSearchToken(params.player.secondName ?? "");
+  if (secondNorm.length >= 4 && combinedNorm.includes(secondNorm)) return true;
+  const arNorm = normalizeSearchToken(params.player.webNameAr ?? "");
+  if (arNorm.length >= 3 && combinedNorm.includes(arNorm)) return true;
+  return false;
+}
+
 /**
  * Executes the full Ask Doctor agentic pipeline:
  * 1) Deterministic bilingual entity & constraint pre-resolution (<2ms)
@@ -735,15 +768,44 @@ export async function runAskDoctorOrchestrator(params: {
       break;
     }
 
-    // Preserve 1:1 call list (including call.id for Gemini 3.x) while deduplicating actual tool work
-    const callsToRespond = functionCalls.slice(0, 6).map((fc) => ({
-      id: fc.id,
-      name: fc.name as AskToolName,
-      args: fc.args && typeof fc.args === "object" ? fc.args : {},
-      key: `${fc.name}:${JSON.stringify(
-        fc.args && typeof fc.args === "object" ? fc.args : {}
-      )}`,
-    }));
+    // Preserve 1:1 call list (including call.id for Gemini 3.x) while deduplicating actual tool work.
+    // Guard against LLM-hallucinated `buyPlayer` args on "Should I sell X?" queries by
+    // automatically routing unmentioned incoming players to deterministic `replace_player`.
+    const callsToRespond = functionCalls.slice(0, 6).map((fc) => {
+      const rawArgs: Record<string, unknown> =
+        fc.args && typeof fc.args === "object" ? { ...fc.args } : {};
+
+      if (
+        fc.name === "get_transfer_recommendations" &&
+        rawArgs.sellPlayer !== undefined &&
+        rawArgs.buyPlayer !== undefined
+      ) {
+        const buyCand = resolveSinglePlayerId({
+          query: String(rawArgs.buyPlayer),
+          dataset: params.ctx.dataset,
+          ownedPlayerIds: params.ctx.ownedPlayerIds,
+        });
+        if (
+          !buyCand ||
+          !isPlayerMentionedInConversation({
+            player: buyCand,
+            message: params.message,
+            history: trimmedHistory,
+            preResolvedPlayers: preResolved.players,
+          })
+        ) {
+          delete rawArgs.buyPlayer;
+          rawArgs.mode = "replace_player";
+        }
+      }
+
+      return {
+        id: fc.id,
+        name: fc.name as AskToolName,
+        args: rawArgs,
+        key: `${fc.name}:${JSON.stringify(rawArgs)}`,
+      };
+    });
 
     const uniqueByKey = new Map<
       string,
@@ -786,9 +848,27 @@ export async function runAskDoctorOrchestrator(params: {
       })
     );
 
-    // Emit verified Generative UI blocks immediately before final prose streams
+    // Emit verified Generative UI blocks immediately before final prose streams.
+    // Keep `doctor_intel` silent in the background whenever another primary tactical
+    // card is rendered AND the user didn't explicitly ask for press conferences,
+    // lineups, leaks, or team news — preventing visual clutter while preserving 100%
+    // of the verified intel inside the LLM's tool context.
+    const hasPrimaryTacticalBlock = Array.from(resultByKey.values()).some(
+      (r) =>
+        r.uiBlock !== null &&
+        r.uiBlock.kind !== "doctor_intel" &&
+        r.uiBlock.kind !== "link_fpl_prompt"
+    );
+
     for (const res of resultByKey.values()) {
       if (!res.uiBlock) continue;
+      if (
+        res.uiBlock.kind === "doctor_intel" &&
+        hasPrimaryTacticalBlock &&
+        !preResolved.constraints.mentionsPressOrLineups
+      ) {
+        continue;
+      }
       const sig = `${res.uiBlock.kind}:${JSON.stringify(res.uiBlock).slice(0, 140)}`;
       if (seenBlockSignatures.has(sig)) continue;
       seenBlockSignatures.add(sig);

@@ -117,6 +117,16 @@ const EXTRA_PLAYER_ALIASES: ReadonlyArray<readonly [string, string]> = [
   // i18n-exempt: football entity phonetic lookup aliases
   ["vvd", "van dijk"],
   // i18n-exempt: football entity phonetic lookup aliases
+  ["فان هيكي", "van hecke"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["فان هيكى", "van hecke"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["فوسكوفيتش", "vuskovic"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["فوسكفيتش", "vuskovic"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["سينيسي", "senesi"],
+  // i18n-exempt: football entity phonetic lookup aliases
   ["شادي", "schade"],
   // i18n-exempt: football entity phonetic lookup aliases
   ["شاده", "schade"],
@@ -608,7 +618,7 @@ function extractConstraints(rawMessage: string): ExtractedQueryConstraints {
   );
   const mentionsPressOrLineups =
     mentionsVerifiedCoach ||
-    /(?:مؤتمر|المؤتمر|مؤتمرات|صرح|قال ايه|قال إيه|تشكيله متوقعه|التشكيله المتوقعه|هيلعب اساسي|اساسي|تسريب|تسريبات|ملاحظات الدكتور|press conference|predicted lineup|starting xi|start\?|leak|team news)/i.test(
+    /(?:مؤتمر|المؤتمر|مؤتمرات|صرح|قال ايه|قال إيه|تشكيله متوقعه|التشكيله المتوقعه|تشكيل متوقع|التشكيل المتوقع|هيلعب اساسي|اساسي|تسريب|تسريبات|ملاحظات الدكتور|مقال|مقالات|اخبار الفريق|أخبار الفريق|press conference|predicted lineup|starting xi|start\?|leak|leaks|team news|doctor's note|doctor note|article|articles)/i.test(
       norm
     );
   const mentionsLiveRank =

@@ -101,6 +101,8 @@ export type AskTransferPlanBlock = {
   freeTransfers: number;
   bankTenths: number;
   verdict: "make_move" | "roll" | "hit_worth_it" | "target_route";
+  /** Optional presentation mode (`evaluate` for user-proposed swap checks vs `recommend` for engine plans). */
+  mode?: "recommend" | "evaluate";
   plans: AskTransferPlanItem[];
 };
 
