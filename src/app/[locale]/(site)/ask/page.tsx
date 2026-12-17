@@ -12,6 +12,7 @@ import {
   ASK_VISITOR_COOKIE,
   type AskBootstrapPayload,
 } from "@/lib/ask-types";
+import { resolveClientIpFromHeaders } from "@/lib/client-ip";
 import { isValidManagerId } from "@/lib/fpl-api";
 import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
 import { prisma } from "@/lib/prisma";
@@ -78,10 +79,7 @@ async function AskDoctorStreamed({ locale }: { locale: Locale }) {
         : null;
 
   const visitorId = cookieStore.get(ASK_VISITOR_COOKIE)?.value ?? null;
-  const ip =
-    headerStore.get("cf-connecting-ip")?.trim() ||
-    headerStore.get("x-real-ip")?.trim() ||
-    null;
+  const ip = resolveClientIpFromHeaders((name) => headerStore.get(name));
 
   const quotaIdentity = buildAskQuotaIdentity({
     userId,

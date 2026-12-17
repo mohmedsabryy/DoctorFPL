@@ -46,12 +46,13 @@ export async function resolveAskActor(
     accountFplId = dbUser?.fplManagerId ?? null;
   }
 
-  const existingVisitorId = cookieStore.get(ASK_VISITOR_COOKIE)?.value?.trim();
-  const visitorId =
-    existingVisitorId && existingVisitorId.length >= 12
-      ? existingVisitorId
-      : randomUUID();
-  const needsVisitorCookie = !userId && !existingVisitorId;
+  const rawVisitorId = cookieStore.get(ASK_VISITOR_COOKIE)?.value?.trim();
+  const validExistingVisitor =
+    rawVisitorId && /^[A-Za-z0-9_-]{16,64}$/.test(rawVisitorId)
+      ? rawVisitorId
+      : null;
+  const visitorId = validExistingVisitor ?? randomUUID();
+  const needsVisitorCookie = !userId && !validExistingVisitor;
 
   const ip = clientIp(request);
   const quotaIdentity = buildAskQuotaIdentity({

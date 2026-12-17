@@ -1,9 +1,14 @@
 import type { Locale } from "@/i18n/config";
 
 export const ASK_GUEST_DAILY_LIMIT = 3;
+export const ASK_GUEST_IP_DAILY_LIMIT = 8;
+export const ASK_GUEST_IP_BURST_SECONDS = 2;
 export const ASK_USER_DAILY_LIMIT = 10;
 export const ASK_STAFF_DAILY_LIMIT = 100;
+export const ASK_GLOBAL_MINUTE_LIMIT = 90;
+export const ASK_GLOBAL_DAILY_LIMIT = 3000;
 export const ASK_THREAD_RETENTION_DAYS = 30;
+export const ASK_GUEST_HISTORY_TTL_SECONDS = 60 * 60 * 2;
 export const ASK_VISITOR_COOKIE = "doctorfpl_ask_vid";
 export const ASK_BURST_SECONDS = 3;
 export const ASK_MAX_MESSAGE_CHARS = 500;
@@ -20,7 +25,7 @@ export type AskQuotaStatus = {
   remaining: number;
   resetAtIso: string;
   retryAfterSeconds: number | null;
-  reason: "ok" | "daily_limit" | "burst_limit";
+  reason: "ok" | "daily_limit" | "burst_limit" | "global_limit";
 };
 
 export type AskPositionId = 1 | 2 | 3 | 4;
@@ -59,6 +64,8 @@ export type AskCaptaincyCandidate = AskPlayerStub & {
   isHome: boolean;
   fdr: AskFdrLevel;
   isDoubleGw: boolean;
+  /** Full GW fixtures list (surfaces both opponents on Double Gameweeks). */
+  fixtures?: AskFixturePill[];
   roleTag: "safe" | "differential" | "vice" | "option";
   rotationRisk: AskRotationRisk;
   allTimeCapPct: number | null;
@@ -99,7 +106,8 @@ export type AskIllegalMoveReason =
   | "unaffordable"
   | "wrong_position"
   | "player_unavailable"
-  | "already_owned";
+  | "already_owned"
+  | "not_owned";
 
 export type AskTransferPlanBlock = {
   kind: "transfer_plan";
@@ -142,6 +150,7 @@ export type AskScoutPlayerItem = AskPlayerStub & {
   form: number;
   defconPer90: number;
   tacticalTags: string[];
+  clubCapBlocked?: boolean;
   nextFixtures: AskFixturePill[];
 };
 
@@ -166,6 +175,7 @@ export type AskLineupAlert = {
   severity: "danger" | "warn" | "info";
   code:
     | "injured_starter"
+    | "injured_bench"
     | "doubtful_starter"
     | "yellow_tightrope"
     | "price_drop_risk"
@@ -260,6 +270,24 @@ export type AskLiveImpactBlock = {
   liveHref: string;
 };
 
+export type AskPriceMoverItem = AskPlayerStub & {
+  progressPct: number;
+  tonightLikelihood: number;
+  direction: "rise" | "fall" | "stable";
+  shieldStatus?: "danger_drop" | "profit_unlock" | "safe_buffer" | "locked" | null;
+  sellingPriceTenths?: number | null;
+};
+
+export type AskPriceOutlookBlock = {
+  kind: "price_outlook";
+  scope: "my_squad" | "risers" | "fallers" | "players" | "both";
+  nextDeadlineIso: string | null;
+  risers: AskPriceMoverItem[];
+  fallers: AskPriceMoverItem[];
+  focusPlayers: AskPriceMoverItem[];
+  pricesHref: string;
+};
+
 export type AskLinkFplPromptBlock = {
   kind: "link_fpl_prompt";
   reason: "squad_needed" | "live_needed";
@@ -274,6 +302,7 @@ export type AskUiBlock =
   | AskChipStrategyBlock
   | AskDoctorIntelBlock
   | AskLiveImpactBlock
+  | AskPriceOutlookBlock
   | AskLinkFplPromptBlock;
 
 export type AskToolStepKey =
@@ -293,6 +322,7 @@ export type AskStreamEvent =
   | { type: "status"; step: AskToolStepKey }
   | { type: "block"; block: AskUiBlock }
   | { type: "delta"; text: string }
+  | { type: "final_text"; text: string }
   | { type: "followups"; prompts: string[] }
   | {
       type: "thread";
@@ -373,6 +403,9 @@ export type AskChatRequest = {
   locale: Locale;
   threadId?: string | null;
   fplManagerId?: number | null;
+  /** Opaque client-generated UUID scoping server-side Redis guest history per chat session. */
+  guestSessionId?: string | null;
+  /** Deprecated: ignored by server (guest history is strictly stored server-side). */
   guestHistory?: AskChatHistoryTurn[];
 };
 
@@ -385,6 +418,7 @@ const VALID_BLOCK_KINDS = new Set<AskUiBlock["kind"]>([
   "chip_strategy",
   "doctor_intel",
   "live_impact",
+  "price_outlook",
   "link_fpl_prompt",
 ]);
 

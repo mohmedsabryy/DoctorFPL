@@ -37,12 +37,12 @@ export function resolveAskTextDirection(
 }
 
 const INLINE_TOKEN_LTR_RE =
-  /(\*\*[^*]+\*\*|`[^`]+`|£\d+(?:\.\d+)?m?|[+-]?\d+(?:\.\d+)?%?)/g;
+  /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`|£\d+(?:\.\d+)?m?|\d+(?:[-/]\d+)+|[+-]?\d+(?:\.\d+)?%?)/g;
 
 const INLINE_TOKEN_RTL_RE =
-  /(\*\*[^*]+\*\*|`[^`]+`|£\d+(?:\.\d+)?m?|[+-]?\d+(?:\.\d+)?%?|[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F0-9]*(?:[.'’-][A-Za-z\u00C0-\u024F0-9]+)*(?:\s+[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F0-9]*(?:[.'’-][A-Za-z\u00C0-\u024F0-9]+)*)*(?:\s+\([A-Za-z0-9, /+-]+\))?)/g;
+  /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`|£\d+(?:\.\d+)?m?|\d+(?:[-/]\d+)+|[+-]?\d+(?:\.\d+)?%?|[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F0-9]*(?:[.'’-][A-Za-z\u00C0-\u024F0-9]+)*(?:\s+[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F0-9]*(?:[.'’-][A-Za-z\u00C0-\u024F0-9]+)*)*(?:\s+\([A-Za-z0-9, /+-]+\))?)/g;
 
-const NUMERIC_TOKEN_RE = /^(?:£\d+(?:\.\d+)?m?|[+-]?\d+(?:\.\d+)?%?)$/;
+const NUMERIC_TOKEN_RE = /^(?:£\d+(?:\.\d+)?m?|\d+(?:[-/]\d+)+|[+-]?\d+(?:\.\d+)?%?)$/;
 
 function renderInlineSegment(
   text: string,
@@ -70,6 +70,18 @@ function renderInlineSegment(
         >
           {renderInlineSegment(inner, `${keyPrefix}-bi-${partIdx}`, isRtl)}
         </strong>
+      );
+    } else if (
+      token.startsWith("*") &&
+      token.endsWith("*") &&
+      !token.startsWith("**") &&
+      token.length > 2
+    ) {
+      const inner = token.slice(1, -1);
+      nodes.push(
+        <em key={`${keyPrefix}-em-${partIdx++}`} className="italic">
+          {renderInlineSegment(inner, `${keyPrefix}-ei-${partIdx}`, isRtl)}
+        </em>
       );
     } else if (token.startsWith("`") && token.endsWith("`") && token.length > 2) {
       nodes.push(
@@ -142,7 +154,7 @@ function parseMarkdownBlocks(raw: string): ParsedBlock[] {
       continue;
     }
 
-    const ulMatch = line.match(/^(?:[*•●]\s+|-\s+|-(?=[^\d\s\-*]))(.*)$/);
+    const ulMatch = line.match(/^(?:[*•●]\s+|-\s+|-(?=[^\d\s-]))(.*)$/);
     if (ulMatch?.[1]) {
       flushPara();
       if (!currentList || currentList.kind !== "ul") {

@@ -35,10 +35,8 @@ import { Button } from "@/components/ui/button";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
-  ASK_MAX_HISTORY_TURNS,
   ASK_MAX_MESSAGE_CHARS,
   type AskBootstrapPayload,
-  type AskChatHistoryTurn,
   type AskManagerBadge,
   type AskMessageDto,
   type AskQuotaStatus,
@@ -104,6 +102,13 @@ function readStoredGuestManagerId(): number | null {
   return null;
 }
 
+function makeGuestSessionId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID().replace(/-/g, "");
+  }
+  return `gs_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 type LocalChatMessage = {
   localId: string;
   serverId: string | null;
@@ -114,6 +119,7 @@ type LocalChatMessage = {
   activeStep: AskToolStepKey | null;
   isStreaming: boolean;
   isError: boolean;
+  errorKind?: "generic" | "global_busy";
   feedbackHelpful: boolean | null;
 };
 
@@ -169,6 +175,7 @@ export function AskHub({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const prevLocaleRef = useRef<Locale>(locale);
   const hydratedGuestRef = useRef(false);
+  const guestSessionIdRef = useRef<string>(makeGuestSessionId());
 
   const fetchBootstrap = useCallback(
     async (targetLocale: Locale, fplId?: number | null): Promise<boolean> => {
@@ -229,23 +236,6 @@ export function AskHub({
     endAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages.length, isStreaming]);
 
-  const handleApplyManagerId = useCallback(
-    async (managerId: number): Promise<boolean> => {
-      const ok = await fetchBootstrap(locale, managerId);
-      if (ok) {
-        persistGuestManagerId(managerId);
-      }
-      return ok;
-    },
-    [fetchBootstrap, locale]
-  );
-
-  const handleClearManagerId = useCallback(async () => {
-    clearGuestManagerIdStorage();
-    setManager(null);
-    await fetchBootstrap(locale, null);
-  }, [fetchBootstrap, locale]);
-
   const handleNewChat = useCallback(() => {
     abortRef.current?.abort();
     setIsStreaming(false);
@@ -254,8 +244,35 @@ export function AskHub({
     setLastFailedPrompt(null);
     setBurstWarning(false);
     setHistoryOpen(false);
+    guestSessionIdRef.current = makeGuestSessionId();
     textareaRef.current?.focus();
   }, []);
+
+  const handleApplyManagerId = useCallback(
+    async (managerId: number): Promise<boolean> => {
+      const prevId = manager?.managerId ?? null;
+      const ok = await fetchBootstrap(locale, managerId);
+      if (ok) {
+        persistGuestManagerId(managerId);
+        // Switching to a different team inside an active chat starts a clean thread
+        // so the model never mixes players from two different squads.
+        if (prevId !== null && prevId !== managerId && messages.length > 0) {
+          handleNewChat();
+        }
+      }
+      return ok;
+    },
+    [fetchBootstrap, handleNewChat, locale, manager?.managerId, messages.length]
+  );
+
+  const handleClearManagerId = useCallback(async () => {
+    clearGuestManagerIdStorage();
+    setManager(null);
+    if (messages.length > 0) {
+      handleNewChat();
+    }
+    await fetchBootstrap(locale, null);
+  }, [fetchBootstrap, handleNewChat, locale, messages.length]);
 
   const handleSelectThread = useCallback(async (threadId: string) => {
     abortRef.current?.abort();
@@ -335,7 +352,7 @@ export function AskHub({
   }, []);
 
   const sendMessage = useCallback(
-    async (rawText: string) => {
+    async (rawText: string, options?: { replaceFailedTail?: boolean }) => {
       const text = rawText.trim();
       if (!text || isStreaming) return;
       if (quota.remaining <= 0 && quota.reason === "daily_limit") return;
@@ -347,40 +364,39 @@ export function AskHub({
       const userLocalId = `u_${Date.now()}`;
       const assistantLocalId = `a_${Date.now() + 1}`;
 
-      const guestHistory: AskChatHistoryTurn[] = !initialBootstrap.signedIn
-        ? messages
-            .filter((m) => !m.isError && m.content.trim().length > 0)
-            .slice(-ASK_MAX_HISTORY_TURNS)
-            .map((m) => ({ role: m.role, content: m.content }))
-        : [];
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          localId: userLocalId,
-          serverId: null,
-          role: "user",
-          content: text,
-          blocks: [],
-          followUps: [],
-          activeStep: null,
-          isStreaming: false,
-          isError: false,
-          feedbackHelpful: null,
-        },
-        {
-          localId: assistantLocalId,
-          serverId: null,
-          role: "assistant",
-          content: "",
-          blocks: [],
-          followUps: [],
-          activeStep: manager ? "checking_squad" : null,
-          isStreaming: true,
-          isError: false,
-          feedbackHelpful: null,
-        },
-      ]);
+      setMessages((prev) => {
+        const base =
+          options?.replaceFailedTail && prev.length >= 2 && prev.at(-1)?.isError
+            ? prev.slice(0, -2)
+            : prev;
+        return [
+          ...base,
+          {
+            localId: userLocalId,
+            serverId: null,
+            role: "user",
+            content: text,
+            blocks: [],
+            followUps: [],
+            activeStep: null,
+            isStreaming: false,
+            isError: false,
+            feedbackHelpful: null,
+          },
+          {
+            localId: assistantLocalId,
+            serverId: null,
+            role: "assistant",
+            content: "",
+            blocks: [],
+            followUps: [],
+            activeStep: manager ? "checking_squad" : null,
+            isStreaming: true,
+            isError: false,
+            feedbackHelpful: null,
+          },
+        ];
+      });
 
       setIsStreaming(true);
       const controller = new AbortController();
@@ -395,7 +411,9 @@ export function AskHub({
             locale,
             threadId: activeThreadId,
             fplManagerId: manager?.managerId ?? null,
-            guestHistory,
+            guestSessionId: !initialBootstrap.signedIn
+              ? guestSessionIdRef.current
+              : null,
           }),
           signal: controller.signal,
         });
@@ -416,6 +434,30 @@ export function AskHub({
             setBurstWarning(true);
             setInputValue(text);
           }
+          setIsStreaming(false);
+          return;
+        }
+
+        if (res.status === 503) {
+          const errData = (await res.json().catch(() => null)) as {
+            error?: string;
+            quota?: AskQuotaStatus;
+          } | null;
+          if (errData?.quota) setQuota({ ...errData.quota, allowed: true, reason: "ok" });
+          setLastFailedPrompt(text);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.localId === assistantLocalId
+                ? {
+                    ...m,
+                    isStreaming: false,
+                    isError: true,
+                    errorKind: "global_busy",
+                    activeStep: null,
+                  }
+                : m
+            )
+          );
           setIsStreaming(false);
           return;
         }
@@ -457,6 +499,15 @@ export function AskHub({
                         activeStep: null,
                         content: m.content + event.text,
                       }
+                    : m
+                )
+              );
+              break;
+            case "final_text":
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.localId === assistantLocalId
+                    ? { ...m, content: event.text }
                     : m
                 )
               );
@@ -517,6 +568,7 @@ export function AskHub({
                         ...m,
                         isStreaming: false,
                         isError: true,
+                        errorKind: "generic",
                         activeStep: null,
                       }
                     : m
@@ -567,6 +619,7 @@ export function AskHub({
                     ...m,
                     isStreaming: false,
                     isError: true,
+                    errorKind: "generic",
                     activeStep: null,
                   }
                 : m
@@ -588,7 +641,6 @@ export function AskHub({
       isStreaming,
       locale,
       manager,
-      messages,
       quota.reason,
       quota.remaining,
     ]
@@ -942,7 +994,7 @@ export function AskHub({
                             />
 
                             {/* Subtle Utility Row (Copy + Feedback) */}
-                            {!msg.isStreaming ? (
+                            {!msg.isStreaming && !msg.isError ? (
                               <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
                                 <div className="flex items-center gap-1">
                                   <button
@@ -1026,17 +1078,26 @@ export function AskHub({
                               </div>
                             ) : null}
                           </div>
-                        ) : msg.isError ? (
+                        ) : null}
+
+                        {/* Error Banner + Clean In-Place Retry (shown even if partial stream interrupted) */}
+                        {msg.isError ? (
                           <div className="rounded-2xl border border-destructive/30 bg-destructive/6 p-4">
                             <p className="text-xs font-semibold text-destructive sm:text-sm">
-                              {copy.errorGeneric}
+                              {msg.errorKind === "global_busy"
+                                ? copy.globalBusyError
+                                : copy.errorGeneric}
                             </p>
                             {lastFailedPrompt ? (
                               <Button
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                onClick={() => void sendMessage(lastFailedPrompt)}
+                                onClick={() =>
+                                  void sendMessage(lastFailedPrompt, {
+                                    replaceFailedTail: true,
+                                  })
+                                }
                                 className="mt-2.5 h-8 gap-1.5 rounded-lg text-xs font-bold"
                               >
                                 <RotateCcw

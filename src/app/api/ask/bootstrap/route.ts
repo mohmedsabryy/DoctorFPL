@@ -6,7 +6,9 @@ import {
   ASK_VISITOR_COOKIE,
   type AskBootstrapPayload,
 } from "@/lib/ask-types";
+import { clientIp } from "@/lib/client-ip";
 import { isValidManagerId } from "@/lib/fpl-api";
+import { allowAskBootstrapLookup } from "@/lib/rate-limit";
 import { buildDynamicAskStarters } from "@/server/services/ask-starters";
 import { listUserAskThreads } from "@/server/services/ask-threads";
 import { loadAskSessionContext } from "@/server/services/ask-tools";
@@ -23,6 +25,17 @@ export async function GET(request: Request) {
     parsedFplId && isValidManagerId(parsedFplId) ? parsedFplId : undefined;
 
   const actor = await resolveAskActor(request, overrideFplId);
+
+  // Guard against anonymous scraping of arbitrary FPL IDs via `?fplId=`
+  if (overrideFplId !== undefined && actor.managerSource !== "account") {
+    const callerKey = actor.userId
+      ? `u:${actor.userId}`
+      : `g:${clientIp(request) ?? actor.visitorId}`;
+    const allowed = await allowAskBootstrapLookup(callerKey);
+    if (!allowed) {
+      return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+    }
+  }
 
   const [quota, ctx, threads] = await Promise.all([
     peekAskQuota(actor.quotaIdentity),

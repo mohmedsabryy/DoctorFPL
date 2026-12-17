@@ -1,23 +1,35 @@
 /**
  * The client IP a browser-facing route can rate-limit on.
  *
- * `cf-connecting-ip` first — the same header Better Auth is configured to
- * trust (src/lib/auth.ts `ipAddressHeaders`) — because the PRD's ingress plan
- * puts Cloudflare in front of Vercel. `x-real-ip` is the platform-added
- * fallback while the site is still reached directly. `x-forwarded-for` is
- * deliberately never parsed: the leftmost token is client-controlled unless
- * every hop is trusted (docs/01-prd.md §6.5).
+ * Only trusts `cf-connecting-ip` when `TRUST_CLOUDFLARE_PROXY === "true"`
+ * (meaning Cloudflare is the sole verified ingress in front of the server).
+ * On direct Hetzner/Caddy deployments where Cloudflare is NOT in front,
+ * trusting `cf-connecting-ip` would allow any client to spoof arbitrary IPs
+ * and bypass rate limits. In that mode we strictly read `x-real-ip` set by
+ * Caddy (`header_up X-Real-IP {remote_host}`). `x-forwarded-for` is never
+ * parsed because its leftmost token is client-controlled.
  *
- * Returning null when neither header exists is the point: the caller should
- * SKIP the limit rather than lump every anonymous caller into one bucket,
- * which would throttle the whole site instead of an abuser.
+ * Returning null when neither trusted header exists prevents lumping all
+ * anonymous callers into one shared bucket in local dev.
  */
-export function clientIp(request: Request): string | null {
-  const cf = request.headers.get("cf-connecting-ip")?.trim();
-  if (cf) return cf;
+export function isCloudflareProxyTrusted(): boolean {
+  return process.env.TRUST_CLOUDFLARE_PROXY?.trim().toLowerCase() === "true";
+}
 
-  const real = request.headers.get("x-real-ip")?.trim();
+export function resolveClientIpFromHeaders(
+  getHeader: (name: string) => string | null
+): string | null {
+  if (isCloudflareProxyTrusted()) {
+    const cf = getHeader("cf-connecting-ip")?.trim();
+    if (cf) return cf;
+  }
+
+  const real = getHeader("x-real-ip")?.trim();
   if (real) return real;
 
   return null;
+}
+
+export function clientIp(request: Request): string | null {
+  return resolveClientIpFromHeaders((name) => request.headers.get(name));
 }

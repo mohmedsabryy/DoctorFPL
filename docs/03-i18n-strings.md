@@ -1976,6 +1976,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.navCelebsSoon` | Celebrities League | دوري المشاهير |
 | `admin.navLineupsSoon` | Predicted Lineups | التشكيلات المتوقعة |
 | `admin.navExclusiveTeams` | Exclusive Teams | تشكيلات حصرية |
+| `admin.navAskMonitor` | Ask Doctor Monitor | مراقبة اسأل الدكتور |
 | `admin.navSoonBadge` | Next | قادم |
 | `admin.navSocial` | Social & Telegram | السوشيال والتليجرام |
 | `admin.navStaff` | Staff & Permissions | المشرفون والصلاحيات |
@@ -1987,6 +1988,30 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.forbiddenTitle` | Staff Access Required | هذه الصفحة مخصصة لإدارة الموقع |
 | `admin.forbiddenBody` | Your account doesn't currently have Admin or Editor permissions for the DoctorFPL Studio. | حسابك الحالي لا يملك صلاحية الدخول إلى لوحة تحكم DoctorFPL. |
 | `admin.forbiddenBackHome` | Return to DoctorFPL | العودة للرئيسية |
+
+#### admin.askMonitor
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.askMonitor.title` | Ask Doctor Quality & Feedback Monitor | مراقبة جودة «اسأل الدكتور» |
+| `admin.askMonitor.subtitle` | Track real user questions, Dislikes, tool usage, and unresolved queries to sharpen Ask Doctor. | تابع أسئلة المستخدمين الحقيقية، والتقييمات السلبية، والأدوات المستخدمة لتطوير الدقة باستمرار. |
+| `admin.askMonitor.totalMessages` | Total Replies (7d) | إجمالي الردود (7 أيام) |
+| `admin.askMonitor.helpfulCount` | Helpful | تقييم مفيد |
+| `admin.askMonitor.unhelpfulCount` | Dislikes | تقييم سلبي |
+| `admin.askMonitor.satisfactionRate` | Helpful Rate | نسبة الرضا |
+| `admin.askMonitor.dislikesSectionTitle` | Reported Dislikes (Needs Review) | الردود ذات التقييم السلبي (للمراجعة) |
+| `admin.askMonitor.dislikesEmpty` | No Dislikes recorded yet — great sign! | لا توجد تقييمات سلبية مسجّلة حتى الآن. |
+| `admin.askMonitor.recentSectionTitle` | Recent Questions & Replies | أحدث الأسئلة والردود |
+| `admin.askMonitor.recentEmpty` | No Ask Doctor conversations logged yet. | لا توجد محادثات محفوظة في اسأل الدكتور بعد. |
+| `admin.askMonitor.questionLabel` | Question | السؤال |
+| `admin.askMonitor.replyLabel` | Doctor Reply | رد الدكتور |
+| `admin.askMonitor.toolsLabel` | Tools | الأدوات |
+| `admin.askMonitor.noTools` | Direct reply (no tools) | رد مباشر (بدون أدوات) |
+| `admin.askMonitor.fplIdLabel` | FPL ID | رقم الفريق |
+| `admin.askMonitor.filterAll` | All Replies | كل الردود |
+| `admin.askMonitor.filterDislikes` | Dislikes Only | السلبية فقط |
+| `admin.askMonitor.filterHelpful` | Helpful Only | المفيدة فقط |
+| `admin.askMonitor.openLiveAsk` | Open Ask Doctor | افتح اسأل الدكتور |
 
 #### admin.dashboard
 
@@ -4432,6 +4457,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.quotaUserBody` | Your 10 daily questions reset at 00:00 UTC. You can still browse your saved chats and use the Planner or Live Rank. | تتجدد أسئلتك الـ 10 يوميًا عند الساعة 00:00 بتوقيت UTC. يمكنك مراجعة محادثاتك السابقة أو استخدام المخطط واللايف. |
 | `ask.burstLimitMsg` | Give the Doctor a couple of seconds before sending your next question. | انتظر لحظات بسيطة قبل إرسال سؤالك التالي. |
 | `ask.errorGeneric` | Ask Doctor hit a temporary snag — your daily question credit was not used. Try again. | حدث خلل مؤقت أثناء تجهيز الإجابة — لم يُخصم السؤال من رصيدك اليومي. حاول مجددًا. |
+| `ask.globalBusyError` | Ask Doctor is handling heavy traffic right now — your daily credit was not used. Please try again shortly. | يوجد ضغط مرتفع على اسأل الدكتور حاليًا — لم يُخصم السؤال من رصيدك اليومي. حاول مجددًا بعد لحظات. |
 | `ask.retryAction` | Retry | إعادة المحاولة |
 
 #### ask.steps
@@ -4490,6 +4516,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.transferIllegalBudget` | Over budget | يتجاوز الميزانية المتاحة |
 | `ask.cards.transferIllegalPos` | Different position | مركز مختلف |
 | `ask.cards.transferIllegalOwned` | Already in your squad | موجود بالفعل في تشكيلتك |
+| `ask.cards.transferIllegalNotOwned` | Not in your squad | غير موجود في تشكيلتك |
 | `ask.cards.transferIllegalUnavailable` | Player unavailable | اللاعب غير متاح |
 | `ask.cards.verdictMakeMove` | Recommended | تبديل موصى به |
 | `ask.cards.verdictRoll` | Roll / Hold | الأفضل الانتظار |
@@ -4505,6 +4532,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.compareDefcon` | DEFCON | ديفكون |
 | `ask.cards.scoutTitle` | Scout Picks · GW {gw} | ترشيحات السوق · الجولة {gw} |
 | `ask.cards.scoutHorizonXp` | {gws}GW xP | توقع {gws} جولات |
+| `ask.cards.scoutClubCapBadge` | 3/3 Club | 3/3 نادي |
 | `ask.cards.auditTitle` | Squad Audit & Best XI · GW {gw} | تقييم التشكيلة وأفضل 11 · الجولة {gw} |
 | `ask.cards.auditRating` | Expert Rating | تقييم الدكتور |
 | `ask.cards.auditProjectedXi` | Best XI xP | توقع الأساسيين |
@@ -4514,6 +4542,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.auditBenchOrder` | Bench Order | ترتيب الدكة |
 | `ask.cards.auditOpenPlanner` | Open Planner | افتح المخطط |
 | `ask.cards.alertInjured` | {player}: unavailable ({detail}) | {player}: غير متاح ({detail}) |
+| `ask.cards.alertInjuredBench` | {player} (Bench): unavailable ({detail}) | {player} (دكة): غير متاح ({detail}) |
 | `ask.cards.alertDoubtful` | {player}: {detail} chance | {player}: نسبة جاهزية {detail} |
 | `ask.cards.alertYellow` | {player}: {detail} yellows (1 away from ban) | {player}: {detail} إنذارات (على بعد بطاقة من الإيقاف) |
 | `ask.cards.alertPriceDrop` | {player}: price drop risk ({detail}) | {player}: معرض للانخفاض الليلة ({detail}) |
@@ -4524,6 +4553,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.chipTargetGw` | Target GW {gw} | الهدف الجولة {gw} |
 | `ask.cards.chipHold` | Hold | احتفظ بها |
 | `ask.cards.chipBlocked` | Bench not ready | الدكة غير جاهزة |
+| `ask.cards.chipBlockedGeneric` | Blocked now | غير متاحة الآن |
 | `ask.cards.chipUsed` | Used | مُستخدمة |
 | `ask.cards.chipGain` | +{pts} xP | +{pts} نقطة |
 | `ask.cards.intelTitle` | DoctorFPL Verified Intel | مصادر دكتور فانتازي الموثّقة |
@@ -4545,6 +4575,14 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.liveWhatIfDelta` | Net {pts} pts · {swing} | صافي {pts} نقطة · {swing} |
 | `ask.cards.liveAllTimeTitle` | All-Time Managers Captains | كابتن المصنفين تاريخيًا |
 | `ask.cards.liveOpenHub` | Open Live Rank | افتح الترتيب المباشر |
+| `ask.cards.priceOutlookTitle` | Tonight's Price Outlook | توقعات تغيّر الأسعار الليلة |
+| `ask.cards.priceOutlookSquadTitle` | Your Squad Price Shield | حماية أسعار لاعبي فريقك |
+| `ask.cards.priceOutlookRisers` | Likely Risers Tonight | الأقرب للارتفاع الليلة |
+| `ask.cards.priceOutlookFallers` | Likely Fallers Tonight | الأقرب للانخفاض الليلة |
+| `ask.cards.priceOutlookOpenAll` | All Price Changes | كل الأسعار |
+| `ask.cards.priceShieldDanger` | Drop Risk | خطر خسارة قيمة |
+| `ask.cards.priceShieldSafe` | 50% Protected | محمي 50% |
+| `ask.cards.priceShieldProfit` | Profit Unlock | زيادة ربح بيع |
 | `ask.cards.tagOop` | OOP | هجوم إضافي |
 | `ask.cards.tagDefcon` | DEFCON | ديفكون |
 | `ask.cards.tagTalisman` | Talisman | نجم الفريق |
@@ -4629,4 +4667,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_4400 keys, generated from `src/i18n/dictionaries/en.ts`._
+_4433 keys, generated from `src/i18n/dictionaries/en.ts`._

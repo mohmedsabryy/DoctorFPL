@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { FplIdDialog } from "@/components/fpl-id-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +44,13 @@ export function AskFplIdDialog({
   );
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setRawInput(currentManagerId ? String(currentManagerId) : "");
+      setErrorMsg(null);
+    }
+  }, [open, currentManagerId]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

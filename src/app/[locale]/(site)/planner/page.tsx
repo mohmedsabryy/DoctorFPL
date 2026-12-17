@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { Container } from "@/components/container";
@@ -10,6 +11,8 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
 import { resolveUpcomingOpenGameweekId } from "@/lib/fdr-model";
+import { isValidManagerId } from "@/lib/fpl-api";
+import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
 import type {
   PlannerDraftPayload,
   SavedPlannerDraftDto,
@@ -45,9 +48,10 @@ export async function generateMetadata({
 
 async function PlannerStreamedContent({ locale }: { locale: Locale }) {
   const dictionary = getDictionary(locale);
-  const [datasetRes, session] = await Promise.all([
+  const [datasetRes, session, cookieStore] = await Promise.all([
     getCompactPlannerDataset(),
     getSession(),
+    cookies(),
   ]);
 
   if (datasetRes.meta.stale) {
@@ -119,6 +123,26 @@ async function PlannerStreamedContent({ locale }: { locale: Locale }) {
       if (cachedSeed.ok) {
         initialLinkedSeedPayload = cachedSeed.payload;
         initialLinkedTeamName = cachedSeed.seed.teamName || null;
+      }
+    }
+  }
+
+  // Guest Action Bridge support (e.g. clicking "Try in Planner" from `/ask` with a guest FPL ID):
+  // hydrate from the site-wide `LIVE_MANAGER_COOKIE` so `/planner?askOut=...&askIn=...` works for guests too!
+  if (initialServerDrafts.length === 0 && initialLinkedSeedPayload === null) {
+    const cookieFplRaw = Number(cookieStore.get(LIVE_MANAGER_COOKIE)?.value ?? "");
+    if (Number.isInteger(cookieFplRaw) && isValidManagerId(cookieFplRaw)) {
+      const hydratedDataset = hydratePlannerDataset(wireDataset);
+      const guestSeed = await loadManagerPlannerSeed({
+        managerId: cookieFplRaw,
+        baseGw,
+        dataset: hydratedDataset,
+        origin: "imported",
+        cacheOnly: true,
+      });
+      if (guestSeed.ok) {
+        initialLinkedSeedPayload = guestSeed.payload;
+        initialLinkedTeamName = guestSeed.seed.teamName || null;
       }
     }
   }

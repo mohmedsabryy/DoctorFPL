@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bot,
   ExternalLink,
   FilePlus2,
   Megaphone,
@@ -56,6 +57,7 @@ export function AdminTopBar({
   const pressHref = localePath("ar", "/admin/press-conferences");
   const lineupsHref = localePath("ar", "/admin/lineups");
   const exclusiveHref = localePath("ar", "/admin/exclusive-teams");
+  const askMonitorHref = localePath("ar", "/admin/ask");
   const socialHref = localePath("ar", "/admin/social");
   const staffHref = localePath("ar", "/admin/staff");
   const liveSiteHref = localePath("ar", "/news");
@@ -70,6 +72,8 @@ export function AdminTopBar({
     pathname === lineupsHref || pathname.startsWith(`${lineupsHref}/`);
   const isExclusiveActive =
     pathname === exclusiveHref || pathname.startsWith(`${exclusiveHref}/`);
+  const isAskMonitorActive =
+    pathname === askMonitorHref || pathname.startsWith(`${askMonitorHref}/`);
   const isSocialActive = pathname === socialHref;
   const isStaffActive = pathname === staffHref;
   const isAdminRole = actor.role === "ADMIN";
@@ -186,6 +190,23 @@ export function AdminTopBar({
               >
                 <Sparkles aria-hidden="true" className="size-4 shrink-0" />
                 <span>{copy.navExclusiveTeams}</span>
+              </Link>
+            ) : null}
+
+            {isAdminRole ? (
+              <Link
+                href={askMonitorHref}
+                onClick={onNavigate}
+                aria-current={isAskMonitorActive ? "page" : undefined}
+                className={cn(
+                  "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
+                  isAskMonitorActive
+                    ? "bg-white/14 text-pitch"
+                    : "text-white/80 hover:bg-white/8 hover:text-white"
+                )}
+              >
+                <Bot aria-hidden="true" className="size-4 shrink-0" />
+                <span>{copy.navAskMonitor}</span>
               </Link>
             ) : null}
 

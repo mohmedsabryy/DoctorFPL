@@ -64,6 +64,9 @@ ${DOMAIN} {
 
 	reverse_proxy 127.0.0.1:3000 {
 		header_up X-Real-IP {remote_host}
+		# Strip client-spoofed CF-Connecting-IP when serving directly without Cloudflare proxy.
+		# If Cloudflare orange-cloud proxy is enabled later, remove this line and set TRUST_CLOUDFLARE_PROXY=true.
+		header_up -CF-Connecting-IP
 	}
 }
 EOF

@@ -109,10 +109,13 @@ export const auth = betterAuth({
   },
   advanced: {
     ipAddress: {
-      // Cloudflare sets cf-connecting-ip; x-real-ip covers direct Vercel
-      // deployments before Cloudflare ingress is active. We deliberately do NOT
-      // fall back to x-forwarded-for (client-controlled leftmost token).
-      ipAddressHeaders: ["cf-connecting-ip", "x-real-ip"],
+      // Only trust cf-connecting-ip when Cloudflare proxy is explicitly active;
+      // otherwise rely strictly on Caddy's server-set x-real-ip so clients cannot
+      // spoof CF-Connecting-IP headers to bypass rate limits.
+      ipAddressHeaders:
+        process.env.TRUST_CLOUDFLARE_PROXY?.trim().toLowerCase() === "true"
+          ? ["cf-connecting-ip", "x-real-ip"]
+          : ["x-real-ip"],
     },
   },
   databaseHooks: {

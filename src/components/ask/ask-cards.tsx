@@ -28,6 +28,8 @@ import type {
   AskLiveImpactBlock,
   AskPlayerCompareBlock,
   AskPositionId,
+  AskPriceMoverItem,
+  AskPriceOutlookBlock,
   AskScoutListBlock,
   AskTransferPlanBlock,
   AskUiBlock,
@@ -227,12 +229,28 @@ function CaptaincyGridCard({
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-                  <FdrChip
-                    opponent={cand.opponentShort}
-                    suffix={venueSuffix}
-                    difficulty={cand.fdr}
-                    label={fdrLabel}
-                  />
+                  {cand.fixtures && cand.fixtures.length > 1 ? (
+                    cand.fixtures.slice(0, 2).map((fx, fIdx) => {
+                      // i18n-exempt: official FPL venue code H/A
+                      const suf = fx.isBlank ? "-" : fx.isHome ? "H" : "A";
+                      return (
+                        <FdrChip
+                          key={`${cand.playerId}-capfx-${fIdx}`}
+                          opponent={fx.opponentShort}
+                          suffix={suf}
+                          difficulty={fx.isBlank ? null : fx.fdr}
+                          label={`${fx.opponentShort} (${suf})`}
+                        />
+                      );
+                    })
+                  ) : (
+                    <FdrChip
+                      opponent={cand.opponentShort}
+                      suffix={venueSuffix}
+                      difficulty={cand.fdr}
+                      label={fdrLabel}
+                    />
+                  )}
                   <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-muted px-1.5 py-0.5 text-micro font-bold text-navy tabular-nums">
                     <span>{c.haulOdds}</span>
                     <bdi dir="ltr">{Math.round(cand.haulProb * 100)}%</bdi>
@@ -301,6 +319,8 @@ function TransferPlanCard({
         return c.transferIllegalPos;
       case "already_owned":
         return c.transferIllegalOwned;
+      case "not_owned":
+        return c.transferIllegalNotOwned;
       case "player_unavailable":
         return c.transferIllegalUnavailable;
     }
@@ -605,12 +625,29 @@ function PlayerCompareCard({
               <div className="flex items-center gap-2">
                 <PlayerPortraitCircle code={p.code} size="sm" />
                 <div className="min-w-0">
-                  <p
-                    dir="ltr"
-                    className="truncate text-xs font-extrabold text-navy sm:text-sm"
-                  >
-                    {p.webName}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <p
+                      dir="ltr"
+                      className="truncate text-xs font-extrabold text-navy sm:text-sm"
+                    >
+                      {p.webName}
+                    </p>
+                    {p.status === "i" ||
+                    p.status === "s" ||
+                    p.status === "u" ||
+                    p.chanceOfPlaying === 0 ? (
+                      <span className="inline-block rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold leading-none text-destructive">
+                        {c.transferUnavailableFlag}
+                      </span>
+                    ) : p.status === "d" ||
+                      (p.chanceOfPlaying !== null && p.chanceOfPlaying < 100) ? (
+                      <span className="inline-block rounded-full bg-gold/25 px-1.5 py-0.5 text-micro font-bold leading-none text-navy">
+                        {format(c.transferInjuredFlag, {
+                          chance: p.chanceOfPlaying ?? 75,
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
                   <p
                     dir="ltr"
                     className="text-micro font-semibold text-muted-foreground tabular-nums"
@@ -738,10 +775,15 @@ function ScoutListCard({
               </span>
               <PlayerPortraitCircle code={p.code} size="sm" />
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <p dir="ltr" className="truncate text-sm font-extrabold text-navy">
                     {p.webName}
                   </p>
+                  {p.clubCapBlocked ? (
+                    <span className="rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold text-destructive">
+                      {c.scoutClubCapBadge}
+                    </span>
+                  ) : null}
                   {p.tacticalTags.slice(0, 1).map((tag) => {
                     const label = tacticalTagLabel(tag, c);
                     return label ? (
@@ -902,15 +944,17 @@ function LineupAuditCard({
               const text =
                 al.code === "injured_starter"
                   ? format(c.alertInjured, { player, detail })
-                  : al.code === "doubtful_starter"
-                    ? format(c.alertDoubtful, { player, detail })
-                    : al.code === "yellow_tightrope"
-                      ? format(c.alertYellow, { player, detail })
-                      : al.code === "price_drop_risk"
-                        ? format(c.alertPriceDrop, { player, detail })
-                        : al.code === "idle_bank"
-                          ? format(c.alertIdleBank, { detail })
-                          : format(c.alertRotation, { player });
+                  : al.code === "injured_bench"
+                    ? format(c.alertInjuredBench, { player, detail })
+                    : al.code === "doubtful_starter"
+                      ? format(c.alertDoubtful, { player, detail })
+                      : al.code === "yellow_tightrope"
+                        ? format(c.alertYellow, { player, detail })
+                        : al.code === "price_drop_risk"
+                          ? format(c.alertPriceDrop, { player, detail })
+                          : al.code === "idle_bank"
+                            ? format(c.alertIdleBank, { detail })
+                            : format(c.alertRotation, { player });
 
               return (
                 <div
@@ -961,11 +1005,16 @@ function ChipStrategyCard({
 
       <div className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-4">
         {block.chips.map((item) => {
+          const isBenchBoostChip =
+            // i18n-exempt
+            item.chip === "BB";
           const statusLabel =
             item.status === "used"
               ? c.chipUsed
               : item.status === "blocked"
-                ? c.chipBlocked
+                ? isBenchBoostChip
+                  ? c.chipBlocked
+                  : c.chipBlockedGeneric
                 : item.status === "fire_now" && item.recommendedGw
                   ? format(c.chipFireNow, { gw: item.recommendedGw })
                   : item.status === "target_window" && item.recommendedGw
@@ -1295,7 +1344,190 @@ function LiveImpactCard({
   );
 }
 
-// ── 9. Inline Open-Access FPL ID Prompt Card ────────────────────────────────
+// ── 9. Dedicated Price Outlook & 50% Profit Shield Card ─────────────────────
+
+function PriceMoverRow({
+  item,
+  locale,
+  c,
+}: {
+  item: AskPriceMoverItem;
+  locale: Locale;
+  c: ReturnType<typeof getDictionary>["ask"]["cards"];
+}) {
+  const isRise = item.direction === "rise";
+  const isFall = item.direction === "fall";
+  const pctAbs = Math.min(130, Math.abs(item.progressPct));
+  const shieldBadge =
+    item.shieldStatus === "danger_drop"
+      ? { label: c.priceShieldDanger, cls: "bg-destructive/12 text-destructive" }
+      : item.shieldStatus === "profit_unlock"
+        ? { label: c.priceShieldProfit, cls: "bg-pitch-soft text-pitch-strong" }
+        : item.shieldStatus === "safe_buffer"
+          ? { label: c.priceShieldSafe, cls: "bg-navy/10 text-navy" }
+          : null;
+
+  return (
+    <Link
+      href={`${localePath(locale, "/players")}?player=${item.playerId}`}
+      className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-canvas/70"
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <PlayerPortraitCircle code={item.code} size="sm" />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p dir="ltr" className="truncate text-sm font-extrabold text-navy">
+              {item.webName}
+            </p>
+            {shieldBadge ? (
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-micro font-bold",
+                  shieldBadge.cls
+                )}
+              >
+                {shieldBadge.label}
+              </span>
+            ) : null}
+          </div>
+          <p
+            dir="ltr"
+            className="text-micro font-semibold text-muted-foreground tabular-nums"
+          >
+            {item.teamShort} · {formatPrice(item.priceTenths)}
+            {item.sellingPriceTenths
+              ? ` (${formatPrice(item.sellingPriceTenths)})`
+              : ""}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2">
+        <div className="hidden w-16 sm:block">
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+            <div
+              className={cn(
+                "h-full rounded-full",
+                isRise
+                  ? "bg-pitch-strong"
+                  : isFall
+                    ? "bg-destructive"
+                    : "bg-navy/35"
+              )}
+              style={{ width: `${Math.min(100, Math.max(8, pctAbs))}%` }}
+            />
+          </div>
+        </div>
+        <span
+          dir="ltr"
+          className={cn(
+            "inline-flex items-center gap-0.5 rounded-lg px-2 py-0.5 text-xs font-black tabular-nums",
+            isRise
+              ? "bg-pitch-soft text-pitch-strong"
+              : isFall
+                ? "bg-destructive/12 text-destructive"
+                : "bg-muted text-slate-700"
+          )}
+        >
+          {isRise ? (
+            <TrendingUp aria-hidden="true" className="size-3" />
+          ) : isFall ? (
+            <TrendingDown aria-hidden="true" className="size-3" />
+          ) : null}
+          <span>
+            {item.progressPct > 0 ? "+" : ""}
+            {Math.round(item.progressPct)}%
+          </span>
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+function PriceOutlookCard({
+  block,
+  locale,
+}: {
+  block: AskPriceOutlookBlock;
+  locale: Locale;
+}) {
+  const c = getDictionary(locale).ask.cards;
+  const title =
+    block.scope === "my_squad" ? c.priceOutlookSquadTitle : c.priceOutlookTitle;
+
+  return (
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="flex items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-4 w-1 rounded-full bg-pitch-strong"
+          />
+          <h3 className="text-xs font-bold text-navy sm:text-sm">{title}</h3>
+        </div>
+        <Link
+          href={block.pricesHref}
+          className="inline-flex items-center gap-1 rounded-lg bg-navy px-2.5 py-1 text-micro font-bold text-white transition-colors hover:bg-navy-light"
+        >
+          <span>{c.priceOutlookOpenAll}</span>
+          <ChevronRight aria-hidden="true" className="size-3 rtl:rotate-180" />
+        </Link>
+      </header>
+
+      {block.focusPlayers.length > 0 ? (
+        <div className="divide-y divide-border/70">
+          {block.focusPlayers.map((item) => (
+            <PriceMoverRow
+              key={`pf-${item.playerId}`}
+              item={item}
+              locale={locale}
+              c={c}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="divide-y divide-border/70">
+          {block.risers.length > 0 ? (
+            <div>
+              <p className="bg-pitch-soft/35 px-3.5 py-1.5 text-micro font-extrabold text-pitch-strong">
+                {c.priceOutlookRisers}
+              </p>
+              <div className="divide-y divide-border/60">
+                {block.risers.map((item) => (
+                  <PriceMoverRow
+                    key={`pr-${item.playerId}`}
+                    item={item}
+                    locale={locale}
+                    c={c}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {block.fallers.length > 0 ? (
+            <div>
+              <p className="bg-destructive/8 px-3.5 py-1.5 text-micro font-extrabold text-destructive">
+                {c.priceOutlookFallers}
+              </p>
+              <div className="divide-y divide-border/60">
+                {block.fallers.map((item) => (
+                  <PriceMoverRow
+                    key={`pd-${item.playerId}`}
+                    item={item}
+                    locale={locale}
+                    c={c}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ── 10. Inline Open-Access FPL ID Prompt Card ───────────────────────────────
 
 function InlineLinkFplCard({
   locale,
@@ -1390,6 +1622,8 @@ export function AskUiBlockView({
       return <DoctorIntelCard block={block} locale={locale} />;
     case "live_impact":
       return <LiveImpactCard block={block} locale={locale} />;
+    case "price_outlook":
+      return <PriceOutlookCard block={block} locale={locale} />;
     case "link_fpl_prompt":
       return (
         <InlineLinkFplCard

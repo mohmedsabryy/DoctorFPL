@@ -147,3 +147,23 @@ export async function allowFplLookup(userId: string): Promise<boolean> {
 
   return result.allowed;
 }
+
+export const ASK_BOOTSTRAP_LOOKUP_WINDOW_SECONDS = 5 * 60;
+export const ASK_BOOTSTRAP_LOOKUP_MAX_PER_WINDOW = 10;
+
+/**
+ * Throttles ad-hoc `?fplId=` overrides on `/api/ask/bootstrap` so anonymous
+ * callers cannot use Ask Doctor as an unlimited proxy against FPL's API.
+ */
+export async function allowAskBootstrapLookup(callerKey: string): Promise<boolean> {
+  const digest = createHash("sha256")
+    .update(callerKey)
+    .digest("hex")
+    .slice(0, 32);
+  const result = await consumeRateLimit(`ask-bootstrap-fpl:${digest}`, {
+    window: ASK_BOOTSTRAP_LOOKUP_WINDOW_SECONDS,
+    max: ASK_BOOTSTRAP_LOOKUP_MAX_PER_WINDOW,
+  });
+
+  return result.allowed;
+}

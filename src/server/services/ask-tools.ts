@@ -1,6 +1,9 @@
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
-import { resolveSinglePlayerId } from "@/lib/ask-entity-resolver";
+import {
+  resolveClubFromQuery,
+  resolveSinglePlayerDetailed,
+} from "@/lib/ask-entity-resolver";
 import type {
   AskCaptaincyCandidate,
   AskCaptaincyGridBlock,
@@ -23,6 +26,8 @@ import type {
   AskPlayerCompareBlock,
   AskPlayerStub,
   AskPositionId,
+  AskPriceMoverItem,
+  AskPriceOutlookBlock,
   AskRotationRisk,
   AskScoutListBlock,
   AskScoutPlayerItem,
@@ -118,6 +123,7 @@ export type AskSessionContext = {
   deadlineIso: string | null;
   fplManagerId: number | null;
   managerSource: "account" | "guest" | null;
+  managerLoadError: "not_found" | "unavailable" | null;
   managerSeed: PlannerManagerSeed | null;
   managerBadge: AskManagerBadge | null;
   draftPayload: PlannerDraftPayload | null;
@@ -375,6 +381,7 @@ export async function loadAskSessionContext(params: {
   let horizonMap: Map<number, ResolvedPlannerGwState> | null = null;
   let openGwState: ResolvedPlannerGwState | null = null;
   let managerBadge: AskManagerBadge | null = null;
+  let managerLoadError: "not_found" | "unavailable" | null = null;
   const ownedPlayerIds = new Set<number>();
 
   if (validId) {
@@ -407,9 +414,13 @@ export async function loadAskSessionContext(params: {
           gwId: openGwId,
           source: params.managerSource ?? "guest",
         };
+      } else {
+        managerLoadError =
+          loaded.reason === "not_found" ? "not_found" : "unavailable";
       }
     } catch (error) {
       console.error("[ask-tools] failed to load manager seed", error);
+      managerLoadError = "unavailable";
     }
   }
 
@@ -423,6 +434,7 @@ export async function loadAskSessionContext(params: {
     deadlineIso,
     fplManagerId: validId,
     managerSource: validId ? (params.managerSource ?? "guest") : null,
+    managerLoadError,
     managerSeed,
     managerBadge,
     draftPayload,
@@ -446,6 +458,8 @@ export function buildCompactContextForLlm(
     gwPhase: ctx.gwPhase,
     deadlineIso: ctx.deadlineIso,
     hasLinkedSquad: Boolean(ctx.openGwState && ctx.managerSeed),
+    ...(ctx.managerLoadError ? { managerLoadError: ctx.managerLoadError } : {}),
+    verified2026Clubs: ctx.dataset.teams.map((t) => t.shortName),
     verified2026ManagersByClub: Object.fromEntries(
       Object.entries(PL_2026_MANAGERS_BY_CLUB).map(([code, m]) => [
         code,
@@ -481,6 +495,7 @@ export function buildCompactContextForLlm(
       id: ctx.managerSeed.managerId,
       teamName: ctx.managerSeed.teamName,
       overallRank: ctx.managerSeed.overallRank,
+      squadSyncedFromGw: ctx.managerSeed.sourceGw,
       bank: round1(gwState.bankTenths / 10),
       freeTransfers: gwState.freeTransfersAvailable,
       availableChips,
@@ -511,16 +526,19 @@ async function toolGetCaptaincyAnalysis(
   args: { gwId?: number; includeGeneral?: boolean },
   ctx: AskSessionContext
 ): Promise<AskToolResult> {
-  const gwId =
+  const requestedGw =
     typeof args.gwId === "number" && args.gwId >= 1 && args.gwId <= 38
       ? Math.trunc(args.gwId)
       : ctx.openGwId;
+  const pastGwRequested = requestedGw < ctx.openGwId ? requestedGw : null;
+  const gwId = pastGwRequested !== null ? ctx.openGwId : requestedGw;
   const gwState = ctx.horizonMap?.get(gwId) ?? ctx.openGwState;
   const scopedToSquad = Boolean(gwState && !args.includeGeneral);
 
   const allTimeSnap = await safeLoadAllTimeStats();
+  const allTimeMatchesGw = Boolean(allTimeSnap && allTimeSnap.gameweekId === gwId);
   const allTimeCapPctById = new Map<number, number>();
-  if (allTimeSnap) {
+  if (allTimeSnap && allTimeMatchesGw) {
     for (const entry of allTimeSnap.mostCaptained) {
       allTimeCapPctById.set(entry.id, round1(entry.percent));
     }
@@ -624,6 +642,23 @@ async function toolGetCaptaincyAnalysis(
   const candidates: AskCaptaincyCandidate[] = candidatePool.map((p, idx) => {
     const fixtures = ctx.dataset.teamFixtures[p.team.id]?.[gwId] ?? [];
     const firstFix = fixtures[0];
+    const fixturePills: AskFixturePill[] =
+      fixtures.length > 0
+        ? fixtures.map((fx) => ({
+            gwId,
+            opponentShort: fx.opponentShort,
+            isHome: fx.isHome,
+            fdr: clampFdr(fx.difficulty),
+          }))
+        : [
+            {
+              gwId,
+              opponentShort: "BGW",
+              isHome: true,
+              fdr: 5,
+              isBlank: true,
+            },
+          ];
     const roleTag: AskCaptaincyCandidate["roleTag"] =
       p.id === safeId
         ? "safe"
@@ -641,6 +676,7 @@ async function toolGetCaptaincyAnalysis(
       isHome: firstFix?.isHome ?? true,
       fdr: clampFdr(firstFix?.difficulty ?? 5),
       isDoubleGw: fixtures.length > 1,
+      fixtures: fixturePills,
       roleTag,
       rotationRisk: mapRotationRisk(p, gwId),
       allTimeCapPct: allTimeCapPctById.get(p.id) ?? null,
@@ -657,6 +693,14 @@ async function toolGetCaptaincyAnalysis(
     candidates,
   };
 
+  const formatFixturesStr = (teamId: number): string => {
+    const fxs = ctx.dataset.teamFixtures[teamId]?.[gwId] ?? [];
+    if (fxs.length === 0) return "BGW";
+    return fxs
+      .map((f) => `${f.opponentShort} (${f.isHome ? "H" : "A"})[FDR${clampFdr(f.difficulty)}]`)
+      .join(" + ");
+  };
+
   const toLlmExtraOption = (p: PlannerPlayer) => {
     const fixtures = ctx.dataset.teamFixtures[p.team.id]?.[gwId] ?? [];
     const firstFix = fixtures[0];
@@ -664,9 +708,7 @@ async function toolGetCaptaincyAnalysis(
       name: p.webName,
       team: p.team.shortName,
       pos: p.position.shortName,
-      opp: firstFix
-        ? `${firstFix.opponentShort} (${firstFix.isHome ? "H" : "A"})`
-        : "BGW",
+      opp: formatFixturesStr(p.team.id),
       fdr: clampFdr(firstFix?.difficulty ?? 5),
       isDoubleGw: fixtures.length > 1,
       gwXpts: round1(getPlayerGwXpts(p, gwId)),
@@ -684,6 +726,12 @@ async function toolGetCaptaincyAnalysis(
     uiBlock,
     llmData: {
       gwId,
+      ...(pastGwRequested !== null
+        ? {
+            pastGwRequested,
+            note: "requested_past_finished_gw_showing_upcoming_open_gw",
+          }
+        : {}),
       scopedToSquad,
       candidates: candidates.map((c) => {
         const rawP = ctx.playerById.get(c.playerId);
@@ -691,7 +739,7 @@ async function toolGetCaptaincyAnalysis(
           name: c.webName,
           team: c.teamShort,
           pos: rawP?.position.shortName ?? "",
-          opp: `${c.opponentShort} (${c.isHome ? "H" : "A"})`,
+          opp: formatFixturesStr(c.teamId),
           fdr: c.fdr,
           isDoubleGw: c.isDoubleGw,
           gwXpts: c.gwXpts,
@@ -708,11 +756,38 @@ async function toolGetCaptaincyAnalysis(
         };
       }),
       otherStrongOptions: extraPool.map(toLlmExtraOption),
+      ...(allTimeSnap && !allTimeMatchesGw
+        ? {
+            previousGwAllTimeCaptains: {
+              gwId: allTimeSnap.gameweekId,
+              top: allTimeSnap.mostCaptained.slice(0, 3).map((e) => ({
+                name: e.webName,
+                pct: round1(e.percent),
+              })),
+            },
+          }
+        : {}),
     },
   };
 }
 
 // ── Tool 2: Transfer Recommendations & Target Routes ────────────────────────
+
+function computeSquadXiXptsForGw(
+  members: ReadonlyArray<{ id: number; purchasePrice: number }>,
+  playerById: ReadonlyMap<number, PlannerPlayer>,
+  gwId: number,
+  teamFixtures: PlannerDataset["teamFixtures"]
+): number {
+  const opt = optimizeLineupForSquad(members, playerById, gwId, teamFixtures);
+  let sum = 0;
+  for (const id of opt.starterIds) {
+    const p = playerById.get(id);
+    if (!p) continue;
+    sum += getPlayerGwXpts(p, gwId) * (id === opt.captainId ? 2 : 1);
+  }
+  return sum;
+}
 
 async function toolGetTransferRecommendations(
   args: {
@@ -720,17 +795,32 @@ async function toolGetTransferRecommendations(
     mode?: "best_moves" | "replace_player" | "buy_target" | "evaluate_move";
     sellPlayer?: string | number;
     buyPlayer?: string | number;
+    moves?: Array<{ sellPlayer?: string | number; buyPlayer?: string | number }>;
     allowHit?: boolean;
   },
   ctx: AskSessionContext
 ): Promise<AskToolResult> {
-  const gwId =
+  const requestedGw =
     typeof args.gwId === "number" && args.gwId >= 1 && args.gwId <= 38
       ? Math.trunc(args.gwId)
       : ctx.openGwId;
+  const gwId = requestedGw < ctx.openGwId ? ctx.openGwId : requestedGw;
   const gwState = ctx.horizonMap?.get(gwId) ?? ctx.openGwState;
 
   if (!gwState) {
+    if (ctx.managerLoadError) {
+      return {
+        toolName: "get_transfer_recommendations",
+        stepKey: "solving_transfers",
+        uiBlock: null,
+        llmData: {
+          fplApiUnavailable: true,
+          managerLoadError: ctx.managerLoadError,
+          gwId,
+          note: "linked_squad_temporarily_unavailable_from_fpl_api",
+        },
+      };
+    }
     const promptBlock: AskLinkFplPromptBlock = {
       kind: "link_fpl_prompt",
       reason: "squad_needed",
@@ -770,421 +860,707 @@ async function toolGetTransferRecommendations(
   const makePlannerHref = (outIds: number[], inIds: number[]) =>
     `${localePath(ctx.locale, "/planner")}?askOut=${outIds.join(",")}&askIn=${inIds.join(",")}`;
 
-  // Case A: Evaluate a specific user-proposed move (sellPlayer -> buyPlayer)
-  if (args.sellPlayer !== undefined && args.buyPlayer !== undefined) {
-    const outP = resolveSinglePlayerId({
+  const isChipUnlimited =
+    gwState.activeChip === "wildcard" || gwState.activeChip === "freehit";
+
+  // Normalize explicit user-proposed move list (supports 1-for-1 and 2-for-2 swaps)
+  const proposedRawMoves: Array<{
+    sellQuery: string | number;
+    buyQuery: string | number;
+  }> = [];
+  if (Array.isArray(args.moves) && args.moves.length > 0) {
+    for (const m of args.moves.slice(0, 2)) {
+      if (m && m.sellPlayer !== undefined && m.buyPlayer !== undefined) {
+        proposedRawMoves.push({
+          sellQuery: m.sellPlayer,
+          buyQuery: m.buyPlayer,
+        });
+      }
+    }
+  } else if (args.sellPlayer !== undefined && args.buyPlayer !== undefined) {
+    proposedRawMoves.push({
+      sellQuery: args.sellPlayer,
+      buyQuery: args.buyPlayer,
+    });
+  }
+
+  // Case A: Evaluate 1-move or 2-move user-proposed swap(s)
+  if (proposedRawMoves.length > 0) {
+    const resolvedPairs: Array<{ outP: PlannerPlayer; inP: PlannerPlayer }> = [];
+    const unresolved: string[] = [];
+    const ambiguous: Array<{
+      role: "sell" | "buy";
+      query: string;
+      candidates: Array<{ id: number; name: string; team: string; pos: number }>;
+    }> = [];
+
+    for (const raw of proposedRawMoves) {
+      const outRes = resolveSinglePlayerDetailed({
+        query: raw.sellQuery,
+        dataset: ctx.dataset,
+        ownedPlayerIds: ctx.ownedPlayerIds,
+        preferOwned: "prefer",
+      });
+      if (!outRes.player) {
+        unresolved.push(String(raw.sellQuery));
+        continue;
+      }
+      if (outRes.ambiguousCandidates.length >= 2) {
+        ambiguous.push({
+          role: "sell",
+          query: String(raw.sellQuery),
+          candidates: outRes.ambiguousCandidates.map((c) => ({
+            id: c.playerId,
+            name: c.webName,
+            team: c.teamShort,
+            pos: c.positionId,
+          })),
+        });
+      }
+
+      const inRes = resolveSinglePlayerDetailed({
+        query: raw.buyQuery,
+        dataset: ctx.dataset,
+        ownedPlayerIds: ctx.ownedPlayerIds,
+        preferOwned: "avoid",
+        preferredPositionId: outRes.player.position.id as AskPositionId,
+      });
+      if (!inRes.player) {
+        unresolved.push(String(raw.buyQuery));
+        continue;
+      }
+      if (inRes.ambiguousCandidates.length >= 2) {
+        ambiguous.push({
+          role: "buy",
+          query: String(raw.buyQuery),
+          candidates: inRes.ambiguousCandidates.map((c) => ({
+            id: c.playerId,
+            name: c.webName,
+            team: c.teamShort,
+            pos: c.positionId,
+          })),
+        });
+      }
+
+      resolvedPairs.push({ outP: outRes.player, inP: inRes.player });
+    }
+
+    if (unresolved.length > 0 || resolvedPairs.length === 0) {
+      return {
+        toolName: "get_transfer_recommendations",
+        stepKey: "solving_transfers",
+        uiBlock: null,
+        llmData: {
+          error: "player_not_found",
+          mode: "evaluate_move",
+          gwId,
+          unresolvedPlayers: unresolved,
+          note: "do_not_guess_missing_player_clarify_or_explain_not_in_2026_pl",
+        },
+      };
+    }
+
+    const outIds = resolvedPairs.map((p) => p.outP.id);
+    const inIds = resolvedPairs.map((p) => p.inP.id);
+    const outIdSet = new Set(outIds);
+    const moveItems: AskTransferMoveItem[] = [];
+
+    let totalSellTenths = 0;
+    let totalBuyTenths = 0;
+    let allOutOwned = true;
+    let allSamePos = true;
+    let anyAlreadyOwned = false;
+    let anyInHardFlagged = false;
+    let anyInDoubtful = false;
+
+    for (const pair of resolvedPairs) {
+      const squadNode = gwState.squad.find((s) => s.player.id === pair.outP.id);
+      if (!squadNode) allOutOwned = false;
+      const sellTenths = squadNode?.sellingPrice ?? pair.outP.nowCost;
+      totalSellTenths += sellTenths;
+      totalBuyTenths += pair.inP.nowCost;
+
+      if (pair.outP.position.id !== pair.inP.position.id) allSamePos = false;
+      if (ctx.ownedPlayerIds.has(pair.inP.id) && !outIdSet.has(pair.inP.id)) {
+        anyAlreadyOwned = true;
+      }
+      if (
+        pair.inP.status === "i" ||
+        pair.inP.status === "s" ||
+        pair.inP.status === "u" ||
+        (pair.inP.chanceOfPlaying !== null && pair.inP.chanceOfPlaying <= 50)
+      ) {
+        anyInHardFlagged = true;
+      }
+      if (
+        pair.inP.status !== "a" ||
+        (pair.inP.chanceOfPlaying !== null && pair.inP.chanceOfPlaying < 100)
+      ) {
+        anyInDoubtful = true;
+      }
+
+      moveItems.push({
+        out: toPlayerStub(pair.outP),
+        in: toPlayerStub(pair.inP),
+        outSellingPriceTenths: sellTenths,
+        inCostTenths: pair.inP.nowCost,
+      });
+    }
+
+    // Duplicate out or in player checks
+    if (new Set(outIds).size !== outIds.length || new Set(inIds).size !== inIds.length) {
+      anyAlreadyOwned = true;
+    }
+
+    const bankAfterTenths = gwState.bankTenths + totalSellTenths - totalBuyTenths;
+    const affordable = bankAfterTenths >= 0;
+
+    // Post-transfer 3-per-club check across full combined move set
+    const remainingClubMembers = new Map<number, string[]>();
+    for (const s of gwState.squad) {
+      if (outIdSet.has(s.player.id)) continue;
+      const list = remainingClubMembers.get(s.player.team.id) ?? [];
+      list.push(s.player.webName);
+      remainingClubMembers.set(s.player.team.id, list);
+    }
+    const postClubCounts = new Map<number, number>();
+    for (const [tid, list] of remainingClubMembers.entries()) {
+      postClubCounts.set(tid, list.length);
+    }
+    let clubCapOk = true;
+    let clubCapTeam: string | null = null;
+    let existingSameClubPlayers: string[] = [];
+    for (const pair of resolvedPairs) {
+      const nextCnt = (postClubCounts.get(pair.inP.team.id) ?? 0) + 1;
+      postClubCounts.set(pair.inP.team.id, nextCnt);
+      if (nextCnt > 3) {
+        clubCapOk = false;
+        clubCapTeam = pair.inP.team.shortName;
+        existingSameClubPlayers =
+          remainingClubMembers.get(pair.inP.team.id) ?? [];
+      }
+    }
+
+    const illegalReasons: AskIllegalMoveReason[] = [];
+    if (!allOutOwned) illegalReasons.push("not_owned");
+    if (!clubCapOk) illegalReasons.push("club_cap_exceeded");
+    if (!affordable) illegalReasons.push("unaffordable");
+    if (!allSamePos) illegalReasons.push("wrong_position");
+    if (anyInHardFlagged) illegalReasons.push("player_unavailable");
+    if (anyAlreadyOwned) illegalReasons.push("already_owned");
+
+    const horizonGws = 5;
+    const directGwGain = round1(
+      resolvedPairs.reduce(
+        (acc, p) => acc + (getPlayerGwXpts(p.inP, gwId) - getPlayerGwXpts(p.outP, gwId)),
+        0
+      )
+    );
+    const directHorizonGain = round1(
+      resolvedPairs.reduce(
+        (acc, p) =>
+          acc +
+          (getPlayerHorizonXpts(p.inP, gwId, horizonGws) -
+            getPlayerHorizonXpts(p.outP, gwId, horizonGws)),
+        0
+      )
+    );
+
+    // Compute TRUE Starting XI xPts gain when move is structurally valid on the 15-man squad
+    const canSimulateXi =
+      allOutOwned && allSamePos && !anyAlreadyOwned && gwState.squad.length === 15;
+    let gwXptsGain = directGwGain;
+    let horizonXptsGain = directHorizonGain;
+    if (canSimulateXi) {
+      const preMembers = gwState.squad.map((s) => ({
+        id: s.player.id,
+        purchasePrice: s.purchasePrice,
+      }));
+      const replacementByOutId = new Map(
+        resolvedPairs.map((p) => [p.outP.id, p.inP])
+      );
+      const postMembers = preMembers.map((m) => {
+        const rep = replacementByOutId.get(m.id);
+        return rep ? { id: rep.id, purchasePrice: rep.nowCost } : m;
+      });
+      gwXptsGain = round1(
+        computeSquadXiXptsForGw(postMembers, ctx.playerById, gwId, ctx.dataset.teamFixtures) -
+          computeSquadXiXptsForGw(preMembers, ctx.playerById, gwId, ctx.dataset.teamFixtures)
+      );
+      let hGain = 0;
+      const endGw = Math.min(FPL_FINAL_GW, gwId + horizonGws - 1);
+      for (let g = gwId; g <= endGw; g++) {
+        hGain +=
+          computeSquadXiXptsForGw(postMembers, ctx.playerById, g, ctx.dataset.teamFixtures) -
+          computeSquadXiXptsForGw(preMembers, ctx.playerById, g, ctx.dataset.teamFixtures);
+      }
+      horizonXptsGain = round1(hGain);
+    }
+
+    const moveCount = resolvedPairs.length;
+    const hitCost = isChipUnlimited
+      ? 0
+      : Math.max(0, moveCount - gwState.freeTransfersAvailable) * 4;
+    const netGain = round1(horizonXptsGain - hitCost);
+    const urgency = computePriceUrgency(outIds, inIds);
+
+    const plan: AskTransferPlanItem = {
+      rank: 1,
+      moves: moveItems,
+      gwXptsGain,
+      horizonXptsGain,
+      horizonGws,
+      hitCost,
+      netGain,
+      bankAfterTenths,
+      priceUrgency: urgency,
+      plannerHref: makePlannerHref(outIds, inIds),
+    };
+
+    const verdict: AskTransferPlanBlock["verdict"] =
+      illegalReasons.length > 0
+        ? "roll"
+        : hitCost > 0
+          ? args.allowHit === false
+            ? "roll"
+            : netGain >= 2.0
+              ? "hit_worth_it"
+              : "roll"
+          : netGain >= 1.5
+            ? "make_move"
+            : "roll";
+
+    const uiBlock: AskTransferPlanBlock = {
+      kind: "transfer_plan",
+      gwId,
+      horizonGws,
+      freeTransfers: gwState.freeTransfersAvailable,
+      bankTenths: gwState.bankTenths,
+      verdict,
+      mode: "evaluate",
+      ...(illegalReasons.length > 0 ? { illegalReasons } : {}),
+      plans: [plan],
+    };
+
+    const primaryOut = resolvedPairs[0]!.outP;
+    const primaryIn = resolvedPairs[0]!.inP;
+
+    return {
+      toolName: "get_transfer_recommendations",
+      stepKey: "solving_transfers",
+      uiBlock,
+      llmData: {
+        mode: "evaluate_move",
+        gwId,
+        movesCount: resolvedPairs.length,
+        moves: resolvedPairs.map((pair, idx) => ({
+          outPlayer: pair.outP.webName,
+          outTeam: pair.outP.team.shortName,
+          outPos: pair.outP.position.shortName,
+          outStatus: pair.outP.status,
+          outChance: pair.outP.chanceOfPlaying,
+          outNews: pair.outP.news ?? null,
+          outSellingPrice: round1(moveItems[idx]!.outSellingPriceTenths / 10),
+          inPlayer: pair.inP.webName,
+          inTeam: pair.inP.team.shortName,
+          inPos: pair.inP.position.shortName,
+          inStatus: pair.inP.status,
+          inChance: pair.inP.chanceOfPlaying,
+          inNews: pair.inP.news ?? null,
+          inPrice: round1(moveItems[idx]!.inCostTenths / 10),
+        })),
+        // Primary single-move summary fields preserved for prompt/test parity
+        outPlayer: primaryOut.webName,
+        outPlayerTeam: primaryOut.team.shortName,
+        outPlayerPos: primaryOut.position.shortName,
+        outPlayerStatus: primaryOut.status,
+        outPlayerChance: primaryOut.chanceOfPlaying,
+        outPlayerNews: primaryOut.news ?? null,
+        inPlayer: primaryIn.webName,
+        inPlayerTeam: primaryIn.team.shortName,
+        inPlayerPos: primaryIn.position.shortName,
+        inPlayerStatus: primaryIn.status,
+        inPlayerChance: primaryIn.chanceOfPlaying,
+        inPlayerNews: primaryIn.news ?? null,
+        inPlayerFlagged: anyInDoubtful,
+        inPlayerHardFlagged: anyInHardFlagged,
+        outOwned: allOutOwned,
+        alreadyOwned: anyAlreadyOwned,
+        samePosition: allSamePos,
+        affordable,
+        clubCapOk,
+        illegalMove: illegalReasons.length > 0,
+        illegalReasons,
+        existingSameClubPlayers,
+        clubUnlockRequired: !clubCapOk,
+        clubCapTeam,
+        ...(ambiguous.length > 0 ? { ambiguousPlayers: ambiguous } : {}),
+        bankAfter: round1(bankAfterTenths / 10),
+        freeTransfers: gwState.freeTransfersAvailable,
+        activeChip: gwState.activeChip,
+        hitCost,
+        gwXptsGain,
+        horizon5XptsGain: horizonXptsGain,
+        directGwGain,
+        directHorizonGain,
+        net5GwGainAfterHit: netGain,
+        priceUrgency: urgency,
+        outPriceTonightLikelihood: priceById.get(primaryOut.id)?.tonightLikelihood ?? 0,
+        inPriceTonightLikelihood: priceById.get(primaryIn.id)?.tonightLikelihood ?? 0,
+        verdict,
+      },
+    };
+  }
+
+  // Case B: Find best fit replacements for a specific outgoing player ("أبيع فان هيكي ولا لأ وأجيب مين؟")
+  if (args.sellPlayer !== undefined && args.buyPlayer === undefined) {
+    const outRes = resolveSinglePlayerDetailed({
       query: args.sellPlayer,
       dataset: ctx.dataset,
       ownedPlayerIds: ctx.ownedPlayerIds,
+      preferOwned: "prefer",
     });
-    const inP = resolveSinglePlayerId({
-      query: args.buyPlayer,
+    const outP = outRes.player;
+
+    if (!outP) {
+      return {
+        toolName: "get_transfer_recommendations",
+        stepKey: "solving_transfers",
+        uiBlock: null,
+        llmData: {
+          error: "player_not_found",
+          mode: "replace_player",
+          gwId,
+          unresolvedPlayers: [String(args.sellPlayer)],
+          note: "sell_player_not_found_in_2026_pl_do_not_guess",
+        },
+      };
+    }
+
+    const solved = solveSellPlayerReplacements({
+      sellPlayerId: outP.id,
+      gwState,
       dataset: ctx.dataset,
-      ownedPlayerIds: ctx.ownedPlayerIds,
     });
 
-    if (outP && inP) {
-      const squadNode = gwState.squad.find((s) => s.player.id === outP.id);
-      const sellTenths = squadNode?.sellingPrice ?? outP.nowCost;
-      const inCostTenths = inP.nowCost;
-      const bankAfterTenths = gwState.bankTenths + sellTenths - inCostTenths;
-      const affordable = bankAfterTenths >= 0;
-      const samePos = outP.position.id === inP.position.id;
-      const alreadyOwned = ctx.ownedPlayerIds.has(inP.id);
-      const existingSameClubNodes = gwState.squad.filter(
-        (s) => s.player.team.id === inP.team.id && s.player.id !== outP.id
-      );
-      const clubCount = existingSameClubNodes.length;
-      const clubCapOk = clubCount < 3;
-
-      const horizonGws = 5;
-      const gwXptsGain = round1(
-        getPlayerGwXpts(inP, gwId) - getPlayerGwXpts(outP, gwId)
-      );
-      const horizonXptsGain = round1(
-        getPlayerHorizonXpts(inP, gwId, horizonGws) -
-          getPlayerHorizonXpts(outP, gwId, horizonGws)
-      );
-      const hitCost = gwState.freeTransfersAvailable > 0 ? 0 : 4;
-      const netGain = round1(horizonXptsGain - hitCost);
-      const urgency = computePriceUrgency([outP.id], [inP.id]);
-
-      const plan: AskTransferPlanItem = {
-        rank: 1,
-        moves: [
-          {
-            out: toPlayerStub(outP),
-            in: toPlayerStub(inP),
-            outSellingPriceTenths: sellTenths,
-            inCostTenths,
-          },
-        ],
-        gwXptsGain,
-        horizonXptsGain,
-        horizonGws,
-        hitCost,
-        netGain,
-        bankAfterTenths,
-        priceUrgency: urgency,
-        plannerHref: makePlannerHref([outP.id], [inP.id]),
-      };
-
-      const inPlayerHardFlagged =
-        inP.status === "i" ||
-        inP.status === "s" ||
-        inP.status === "u" ||
-        (inP.chanceOfPlaying !== null && inP.chanceOfPlaying <= 50);
-      const inPlayerDoubtful =
-        inP.status !== "a" ||
-        (inP.chanceOfPlaying !== null && inP.chanceOfPlaying < 100);
-
-      const illegalReasons: AskIllegalMoveReason[] = [];
-      if (!clubCapOk) illegalReasons.push("club_cap_exceeded");
-      if (!affordable) illegalReasons.push("unaffordable");
-      if (!samePos) illegalReasons.push("wrong_position");
-      if (inPlayerHardFlagged) illegalReasons.push("player_unavailable");
-      if (alreadyOwned) illegalReasons.push("already_owned");
-
-      const verdict: AskTransferPlanBlock["verdict"] =
-        illegalReasons.length > 0
+    if (solved) {
+      const hitDisallowed = args.allowHit === false;
+      const filteredFeatured = hitDisallowed
+        ? solved.featured.filter((opt) => opt.plan.extraHitCost === 0)
+        : solved.featured;
+      const effectiveVerdict: AskTransferPlanBlock["verdict"] =
+        hitDisallowed && solved.verdict === "hit_worth_it"
           ? "roll"
-          : hitCost > 0
-            ? netGain >= 2.0
-              ? "hit_worth_it"
-              : "roll"
-            : netGain >= 1.5
-              ? "make_move"
-              : "roll";
+          : solved.verdict;
 
-      const uiBlock: AskTransferPlanBlock = {
-        kind: "transfer_plan",
-        gwId,
-        horizonGws,
-        freeTransfers: gwState.freeTransfersAvailable,
-        bankTenths: gwState.bankTenths,
-        verdict,
-        mode: "evaluate",
-        ...(illegalReasons.length > 0 ? { illegalReasons } : {}),
-        plans: [plan],
-      };
+      const plans: AskTransferPlanItem[] = filteredFeatured
+        .slice(0, 2)
+        .map((opt, idx) => {
+          const outIds = opt.plan.legs.map((l) => l.outPlayer.player.id);
+          const inIds = opt.plan.legs.map((l) => l.inPlayer.id);
+          return {
+            rank: (idx + 1) as 1 | 2,
+            moves: opt.plan.legs.map((leg): AskTransferMoveItem => ({
+              out: toPlayerStub(leg.outPlayer.player),
+              in: toPlayerStub(leg.inPlayer),
+              outSellingPriceTenths: leg.outSellingPrice,
+              inCostTenths: leg.inCost,
+            })),
+            gwXptsGain: round1(opt.plan.gwXiNetGain),
+            horizonXptsGain: round1(
+              opt.plan.horizonXiNetGain + opt.plan.extraHitCost
+            ),
+            horizonGws: opt.plan.horizonGwsCount,
+            hitCost: opt.plan.extraHitCost,
+            netGain: round1(opt.plan.horizonXiNetGain),
+            bankAfterTenths: opt.plan.bankAfterTenths,
+            priceUrgency: computePriceUrgency(outIds, inIds),
+            plannerHref: makePlannerHref(outIds, inIds),
+          };
+        });
+
+      const uiBlock: AskTransferPlanBlock | null =
+        plans.length > 0
+          ? {
+              kind: "transfer_plan",
+              gwId,
+              horizonGws: solved.horizonGwsCount,
+              freeTransfers: solved.ftRemaining,
+              bankTenths: gwState.bankTenths,
+              verdict: effectiveVerdict,
+              mode: "recommend",
+              plans,
+            }
+          : null;
+
+      const toLlmReplacement = (opt: (typeof solved.featured)[number]) => ({
+        inPlayer: opt.inPlayer.webName,
+        inTeam: opt.inPlayer.team.shortName,
+        inPrice: round1(opt.inPlayer.nowCost / 10),
+        inForm: round1(opt.inPlayer.form ?? 0),
+        inSeasonPoints: opt.inPlayer.totalPoints,
+        inOwnPct: round1(opt.inPlayer.selectedByPercent ?? 0),
+        inGwXpts: round1(getPlayerGwXpts(opt.inPlayer, gwId)),
+        inHorizonXpts: round1(
+          getPlayerHorizonXpts(opt.inPlayer, gwId, solved.horizonGwsCount)
+        ),
+        xiGwGain: round1(opt.plan.gwXiNetGain),
+        xiHorizonNetGain: round1(opt.plan.horizonXiNetGain),
+        directGwGain: opt.directGwGain,
+        directHorizonGain: opt.directHorizonGain,
+        hitCost: opt.plan.extraHitCost,
+        bankAfter: round1(opt.plan.bankAfterTenths / 10),
+        next3Fixtures: buildNextFixtures(
+          ctx.dataset,
+          opt.inPlayer.team.id,
+          gwId,
+          3
+        ).map((f) => `${f.opponentShort}(${f.isHome ? "H" : "A"})[FDR${f.fdr}]`),
+      });
+
+      const clubMembersByTeamId = new Map<number, string[]>();
+      for (const s of gwState.squad) {
+        if (s.player.id === outP.id) continue;
+        const list = clubMembersByTeamId.get(s.player.team.id) ?? [];
+        list.push(s.player.webName);
+        clubMembersByTeamId.set(s.player.team.id, list);
+      }
+      const blockedTeamIds = new Set<number>(
+        Array.from(clubMembersByTeamId.entries())
+          .filter(([, names]) => names.length >= 3)
+          .map(([tid]) => tid)
+      );
+      const blockedByClubCap =
+        blockedTeamIds.size > 0
+          ? ctx.dataset.players
+              .filter(
+                (p) =>
+                  blockedTeamIds.has(p.team.id) &&
+                  p.position.id === outP.position.id &&
+                  !ctx.ownedPlayerIds.has(p.id) &&
+                  p.nowCost <= solved.maxBudgetTenths &&
+                  p.status === "a" &&
+                  (p.chanceOfPlaying === null || p.chanceOfPlaying >= 100) &&
+                  p.tacticalProfile?.trajectory !== "dropped_risk" &&
+                  getPlayerHorizonXpts(p, gwId, solved.horizonGwsCount) > 10
+              )
+              .sort(
+                (a, b) =>
+                  getPlayerHorizonXpts(b, gwId, solved.horizonGwsCount) -
+                  getPlayerHorizonXpts(a, gwId, solved.horizonGwsCount)
+              )
+              .slice(0, 2)
+              .map((p) => ({
+                name: p.webName,
+                team: p.team.shortName,
+                price: round1(p.nowCost / 10),
+                gwXpts: round1(getPlayerGwXpts(p, gwId)),
+                horizonXpts: round1(
+                  getPlayerHorizonXpts(p, gwId, solved.horizonGwsCount)
+                ),
+                reason: "club_cap_3_per_club",
+                existingClubPlayers: clubMembersByTeamId.get(p.team.id) ?? [],
+              }))
+          : [];
 
       return {
         toolName: "get_transfer_recommendations",
         stepKey: "solving_transfers",
         uiBlock,
         llmData: {
-          mode: "evaluate_move",
+          mode: "replace_player",
           gwId,
-          outPlayer: outP.webName,
-          outPlayerTeam: outP.team.shortName,
-          outPlayerPos: outP.position.shortName,
-          outPlayerStatus: outP.status,
-          outPlayerChance: outP.chanceOfPlaying,
-          outPlayerNews: outP.news ?? null,
-          inPlayer: inP.webName,
-          inPlayerTeam: inP.team.shortName,
-          inPlayerPos: inP.position.shortName,
-          inPlayerStatus: inP.status,
-          inPlayerChance: inP.chanceOfPlaying,
-          inPlayerNews: inP.news ?? null,
-          inPlayerFlagged: inPlayerDoubtful,
-          inPlayerHardFlagged,
-          outOwned: Boolean(squadNode),
-          alreadyOwned,
-          samePosition: samePos,
-          affordable,
-          clubCapOk,
-          illegalMove: illegalReasons.length > 0,
-          illegalReasons,
-          existingSameClubPlayers: !clubCapOk
-            ? existingSameClubNodes.map((s) => s.player.webName)
-            : [],
-          clubUnlockRequired: !clubCapOk,
-          clubCapTeam: !clubCapOk ? inP.team.shortName : null,
-          outSellingPrice: round1(sellTenths / 10),
-          inPrice: round1(inCostTenths / 10),
-          bankAfter: round1(bankAfterTenths / 10),
-          freeTransfers: gwState.freeTransfersAvailable,
-          hitCost,
-          gwXptsGain,
-          horizon5XptsGain: horizonXptsGain,
-          net5GwGainAfterHit: netGain,
-          priceUrgency: urgency,
-          outPriceTonightLikelihood: priceById.get(outP.id)?.tonightLikelihood ?? 0,
-          inPriceTonightLikelihood: priceById.get(inP.id)?.tonightLikelihood ?? 0,
-          verdict,
+          horizonGws: solved.horizonGwsCount,
+          freeTransfers: solved.ftRemaining,
+          maxBudget: round1(solved.maxBudgetTenths / 10),
+          verdict: effectiveVerdict,
+          ...(hitDisallowed && solved.ftRemaining === 0
+            ? { hitBlockedByUserPreference: true }
+            : {}),
+          sellPlayer: {
+            name: outP.webName,
+            team: outP.team.shortName,
+            pos: outP.position.shortName,
+            sellingPrice: round1(solved.outNode.sellingPrice / 10),
+            gwXpts: round1(getPlayerGwXpts(outP, gwId)),
+            horizonXpts: round1(
+              getPlayerHorizonXpts(outP, gwId, solved.horizonGwsCount)
+            ),
+            status: outP.status,
+            chance: outP.chanceOfPlaying,
+            news: outP.news ?? null,
+            isStarter: gwState.starters.some((s) => s.player.id === outP.id),
+            tonightPriceLikelihood:
+              priceById.get(outP.id)?.tonightLikelihood ?? 0,
+          },
+          featuredReplacements: filteredFeatured.map(toLlmReplacement),
+          otherStrongReplacements: solved.otherOptions.map(toLlmReplacement),
+          blockedByClubCap,
+        },
+      };
+    }
+
+    // Outgoing player not owned in linked squad: explicitly notify LLM + scout fit same-position options
+    const fallbackBudget = outP.nowCost + Math.max(0, gwState.bankTenths);
+    const scouted = await toolScoutPlayers(
+      {
+        positionId: outP.position.id as AskPositionId,
+        maxPriceTenths: fallbackBudget,
+        sortBy: "horizon_xpts",
+        excludeOwned: true,
+        limit: 5,
+      },
+      ctx
+    );
+    return {
+      ...scouted,
+      llmData: {
+        ...scouted.llmData,
+        note: "requested_sell_player_not_in_linked_squad_showing_same_position_alternatives",
+        notOwnedPlayer: outP.webName,
+      },
+    };
+  }
+
+  // Case C: Solve how to bring in a specific target player ("أجيب هالاند إزاي؟")
+  if (args.buyPlayer !== undefined || args.mode === "buy_target") {
+    const targetRes =
+      args.buyPlayer !== undefined
+        ? resolveSinglePlayerDetailed({
+            query: args.buyPlayer,
+            dataset: ctx.dataset,
+            ownedPlayerIds: ctx.ownedPlayerIds,
+            preferOwned: "avoid",
+          })
+        : { player: null, ambiguousCandidates: [] };
+    const target = targetRes.player;
+
+    if (!target) {
+      return {
+        toolName: "get_transfer_recommendations",
+        stepKey: "solving_transfers",
+        uiBlock: null,
+        llmData: {
+          error: "player_not_found",
+          mode: "buy_target",
+          gwId,
+          unresolvedPlayers:
+            args.buyPlayer !== undefined ? [String(args.buyPlayer)] : [],
+          note: "target_player_not_found_in_2026_pl_do_not_guess",
+        },
+      };
+    }
+
+    const solved = solveTargetPlayerRoutes({
+      targetPlayerId: target.id,
+      gwState,
+      dataset: ctx.dataset,
+    });
+
+    if (solved) {
+      const hitDisallowed = args.allowHit === false;
+      const filteredRoutes = hitDisallowed
+        ? solved.routes.filter((r) => r.extraHitCost === 0)
+        : solved.routes;
+
+      const plans: AskTransferPlanItem[] = filteredRoutes
+        .slice(0, 2)
+        .map((route, idx) => {
+          const outIds = route.legs.map((l) => l.outPlayer.player.id);
+          const inIds = route.legs.map((l) => l.inPlayer.id);
+          return {
+            rank: (idx + 1) as 1 | 2,
+            moves: route.legs.map((leg): AskTransferMoveItem => ({
+              out: toPlayerStub(leg.outPlayer.player),
+              in: toPlayerStub(leg.inPlayer),
+              outSellingPriceTenths: leg.outSellingPrice,
+              inCostTenths: leg.inCost,
+            })),
+            gwXptsGain: round1(route.gwXiNetGain),
+            horizonXptsGain: round1(
+              route.horizonXiNetGain + route.extraHitCost
+            ),
+            horizonGws: route.horizonGwsCount,
+            hitCost: route.extraHitCost,
+            netGain: round1(route.horizonXiNetGain),
+            bankAfterTenths: route.bankAfterTenths,
+            priceUrgency: computePriceUrgency(outIds, inIds),
+            plannerHref: makePlannerHref(outIds, inIds),
+          };
+        });
+
+      const existingClubPlayers = gwState.squad
+        .filter((s) => s.player.team.id === target.team.id)
+        .map((s) => s.player.webName);
+
+      // Never render a broken empty TransferPlanCard when alreadyOwned or 0 routes exist
+      const uiBlock: AskTransferPlanBlock | null =
+        plans.length > 0
+          ? {
+              kind: "transfer_plan",
+              gwId,
+              horizonGws: plans[0]?.horizonGws ?? 5,
+              freeTransfers: gwState.freeTransfersAvailable,
+              bankTenths: gwState.bankTenths,
+              verdict: "target_route",
+              mode: "recommend",
+              plans,
+            }
+          : null;
+
+      return {
+        toolName: "get_transfer_recommendations",
+        stepKey: "solving_transfers",
+        uiBlock,
+        llmData: {
+          mode: "buy_target",
+          gwId,
+          targetPlayer: target.webName,
+          targetTeam: target.team.shortName,
+          targetPos: target.position.shortName,
+          targetPrice: round1(target.nowCost / 10),
+          targetGwXpts: round1(solved.targetGwXpts),
+          targetHorizonXpts: round1(solved.targetHorizonXpts),
+          alreadyOwned: solved.alreadyOwned,
+          isTargetFlagged: solved.isTargetFlagged,
+          isTargetBlankGw: solved.isTargetBlankGw,
+          clubCapBlockedDirect: solved.clubCapBlockedDirect,
+          existingSameClubPlayers:
+            existingClubPlayers.length >= 3 ? existingClubPlayers : [],
+          minDirectDeficit: round1(solved.minDirectDeficitTenths / 10),
+          ...(targetRes.ambiguousCandidates.length >= 2
+            ? {
+                ambiguousTargetCandidates: targetRes.ambiguousCandidates.map(
+                  (c) => ({
+                    id: c.playerId,
+                    name: c.webName,
+                    team: c.teamShort,
+                    pos: c.positionId,
+                  })
+                ),
+              }
+            : {}),
+          routesCount: plans.length,
+          routes: plans.map((p) => ({
+            moves: p.moves.map((m) => `${m.out.webName} -> ${m.in.webName}`),
+            hitCost: p.hitCost,
+            netGain: p.netGain,
+            bankAfter: round1(p.bankAfterTenths / 10),
+            priceUrgency: p.priceUrgency,
+          })),
         },
       };
     }
   }
 
-  // Case B: Find best fit replacements for a specific outgoing player ("أبيع فان هيكي ولا لأ وأجيب مين؟")
-  if (
-    args.sellPlayer !== undefined &&
-    args.buyPlayer === undefined
-  ) {
-    const outP = resolveSinglePlayerId({
-      query: args.sellPlayer,
-      dataset: ctx.dataset,
-      ownedPlayerIds: ctx.ownedPlayerIds,
-    });
-
-    if (outP) {
-      const solved = solveSellPlayerReplacements({
-        sellPlayerId: outP.id,
-        gwState,
-        dataset: ctx.dataset,
-      });
-
-      if (solved) {
-        const plans: AskTransferPlanItem[] = solved.featured
-          .slice(0, 2)
-          .map((opt, idx) => {
-            const outIds = opt.plan.legs.map((l) => l.outPlayer.player.id);
-            const inIds = opt.plan.legs.map((l) => l.inPlayer.id);
-            return {
-              rank: (idx + 1) as 1 | 2,
-              moves: opt.plan.legs.map((leg): AskTransferMoveItem => ({
-                out: toPlayerStub(leg.outPlayer.player),
-                in: toPlayerStub(leg.inPlayer),
-                outSellingPriceTenths: leg.outSellingPrice,
-                inCostTenths: leg.inCost,
-              })),
-              gwXptsGain: round1(opt.plan.gwXiNetGain),
-              horizonXptsGain: round1(
-                opt.plan.horizonXiNetGain + opt.plan.extraHitCost
-              ),
-              horizonGws: opt.plan.horizonGwsCount,
-              hitCost: opt.plan.extraHitCost,
-              netGain: round1(opt.plan.horizonXiNetGain),
-              bankAfterTenths: opt.plan.bankAfterTenths,
-              priceUrgency: computePriceUrgency(outIds, inIds),
-              plannerHref: makePlannerHref(outIds, inIds),
-            };
-          });
-
-        const uiBlock: AskTransferPlanBlock = {
-          kind: "transfer_plan",
-          gwId,
-          horizonGws: solved.horizonGwsCount,
-          freeTransfers: solved.ftRemaining,
-          bankTenths: gwState.bankTenths,
-          verdict: solved.verdict,
-          mode: "recommend",
-          plans,
-        };
-
-        const toLlmReplacement = (opt: (typeof solved.featured)[number]) => ({
-          inPlayer: opt.inPlayer.webName,
-          inTeam: opt.inPlayer.team.shortName,
-          inPrice: round1(opt.inPlayer.nowCost / 10),
-          inForm: round1(opt.inPlayer.form ?? 0),
-          inSeasonPoints: opt.inPlayer.totalPoints,
-          inOwnPct: round1(opt.inPlayer.selectedByPercent ?? 0),
-          inGwXpts: round1(getPlayerGwXpts(opt.inPlayer, gwId)),
-          inHorizonXpts: round1(
-            getPlayerHorizonXpts(opt.inPlayer, gwId, solved.horizonGwsCount)
-          ),
-          xiGwGain: round1(opt.plan.gwXiNetGain),
-          xiHorizonNetGain: round1(opt.plan.horizonXiNetGain),
-          directGwGain: opt.directGwGain,
-          directHorizonGain: opt.directHorizonGain,
-          hitCost: opt.plan.extraHitCost,
-          bankAfter: round1(opt.plan.bankAfterTenths / 10),
-          next3Fixtures: buildNextFixtures(
-            ctx.dataset,
-            opt.inPlayer.team.id,
-            gwId,
-            3
-          ).map((f) => `${f.opponentShort}(${f.isHome ? "H" : "A"})[FDR${f.fdr}]`),
-        });
-
-        // Surface notable fit same-position targets excluded ONLY by the 3-per-club limit
-        // (e.g. Hill from BOU when manager already owns 3 BOU players) so the LLM understands
-        // and can accurately explain why they were excluded if asked in a follow-up.
-        const clubMembersByTeamId = new Map<number, string[]>();
-        for (const s of gwState.squad) {
-          if (s.player.id === outP.id) continue;
-          const list = clubMembersByTeamId.get(s.player.team.id) ?? [];
-          list.push(s.player.webName);
-          clubMembersByTeamId.set(s.player.team.id, list);
-        }
-        const blockedTeamIds = new Set<number>(
-          Array.from(clubMembersByTeamId.entries())
-            .filter(([, names]) => names.length >= 3)
-            .map(([tid]) => tid)
-        );
-        const blockedByClubCap =
-          blockedTeamIds.size > 0
-            ? ctx.dataset.players
-                .filter(
-                  (p) =>
-                    blockedTeamIds.has(p.team.id) &&
-                    p.position.id === outP.position.id &&
-                    !ctx.ownedPlayerIds.has(p.id) &&
-                    p.nowCost <= solved.maxBudgetTenths &&
-                    p.status === "a" &&
-                    (p.chanceOfPlaying === null || p.chanceOfPlaying >= 100) &&
-                    p.tacticalProfile?.trajectory !== "dropped_risk" &&
-                    getPlayerHorizonXpts(p, gwId, solved.horizonGwsCount) > 10
-                )
-                .sort(
-                  (a, b) =>
-                    getPlayerHorizonXpts(b, gwId, solved.horizonGwsCount) -
-                    getPlayerHorizonXpts(a, gwId, solved.horizonGwsCount)
-                )
-                .slice(0, 2)
-                .map((p) => ({
-                  name: p.webName,
-                  team: p.team.shortName,
-                  price: round1(p.nowCost / 10),
-                  gwXpts: round1(getPlayerGwXpts(p, gwId)),
-                  horizonXpts: round1(
-                    getPlayerHorizonXpts(p, gwId, solved.horizonGwsCount)
-                  ),
-                  reason: "club_cap_3_per_club",
-                  existingClubPlayers: clubMembersByTeamId.get(p.team.id) ?? [],
-                }))
-            : [];
-
-        return {
-          toolName: "get_transfer_recommendations",
-          stepKey: "solving_transfers",
-          uiBlock,
-          llmData: {
-            mode: "replace_player",
-            gwId,
-            horizonGws: solved.horizonGwsCount,
-            freeTransfers: solved.ftRemaining,
-            maxBudget: round1(solved.maxBudgetTenths / 10),
-            verdict: solved.verdict,
-            sellPlayer: {
-              name: outP.webName,
-              team: outP.team.shortName,
-              pos: outP.position.shortName,
-              sellingPrice: round1(solved.outNode.sellingPrice / 10),
-              gwXpts: round1(getPlayerGwXpts(outP, gwId)),
-              horizonXpts: round1(
-                getPlayerHorizonXpts(outP, gwId, solved.horizonGwsCount)
-              ),
-              status: outP.status,
-              chance: outP.chanceOfPlaying,
-              news: outP.news ?? null,
-              isStarter: gwState.starters.some((s) => s.player.id === outP.id),
-              tonightPriceLikelihood:
-                priceById.get(outP.id)?.tonightLikelihood ?? 0,
-            },
-            featuredReplacements: solved.featured.map(toLlmReplacement),
-            otherStrongReplacements: solved.otherOptions.map(toLlmReplacement),
-            blockedByClubCap,
-          },
-        };
-      }
-
-      // Outgoing player not owned in linked squad: scout fit same-position alternatives within budget
-      const fallbackBudget = outP.nowCost + Math.max(0, gwState.bankTenths);
-      return toolScoutPlayers(
-        {
-          positionId: outP.position.id as AskPositionId,
-          maxPriceTenths: fallbackBudget,
-          sortBy: "horizon_xpts",
-          excludeOwned: true,
-          limit: 5,
-        },
-        ctx
-      );
-    }
-  }
-
-  // Case B: Solve how to bring in a specific target player ("أجيب هالاند إزاي؟")
-  if (args.buyPlayer !== undefined || args.mode === "buy_target") {
-    const target =
-      args.buyPlayer !== undefined
-        ? resolveSinglePlayerId({
-            query: args.buyPlayer,
-            dataset: ctx.dataset,
-            ownedPlayerIds: ctx.ownedPlayerIds,
-          })
-        : null;
-
-    if (target) {
-      const solved = solveTargetPlayerRoutes({
-        targetPlayerId: target.id,
-        gwState,
-        dataset: ctx.dataset,
-      });
-
-      if (solved) {
-        const plans: AskTransferPlanItem[] = solved.routes
-          .slice(0, 2)
-          .map((route, idx) => {
-            const outIds = route.legs.map((l) => l.outPlayer.player.id);
-            const inIds = route.legs.map((l) => l.inPlayer.id);
-            return {
-              rank: (idx + 1) as 1 | 2,
-              moves: route.legs.map((leg): AskTransferMoveItem => ({
-                out: toPlayerStub(leg.outPlayer.player),
-                in: toPlayerStub(leg.inPlayer),
-                outSellingPriceTenths: leg.outSellingPrice,
-                inCostTenths: leg.inCost,
-              })),
-              gwXptsGain: round1(route.gwXiNetGain),
-              horizonXptsGain: round1(
-                route.horizonXiNetGain + route.extraHitCost
-              ),
-              horizonGws: route.horizonGwsCount,
-              hitCost: route.extraHitCost,
-              netGain: round1(route.horizonXiNetGain),
-              bankAfterTenths: route.bankAfterTenths,
-              priceUrgency: computePriceUrgency(outIds, inIds),
-              plannerHref: makePlannerHref(outIds, inIds),
-            };
-          });
-
-        const uiBlock: AskTransferPlanBlock = {
-          kind: "transfer_plan",
-          gwId,
-          horizonGws: plans[0]?.horizonGws ?? 5,
-          freeTransfers: gwState.freeTransfersAvailable,
-          bankTenths: gwState.bankTenths,
-          verdict: "target_route",
-          mode: "recommend",
-          plans,
-        };
-
-        return {
-          toolName: "get_transfer_recommendations",
-          stepKey: "solving_transfers",
-          uiBlock,
-          llmData: {
-            mode: "buy_target",
-            gwId,
-            targetPlayer: target.webName,
-            targetPrice: round1(target.nowCost / 10),
-            targetGwXpts: round1(solved.targetGwXpts),
-            targetHorizonXpts: round1(solved.targetHorizonXpts),
-            alreadyOwned: solved.alreadyOwned,
-            isTargetFlagged: solved.isTargetFlagged,
-            isTargetBlankGw: solved.isTargetBlankGw,
-            clubCapBlockedDirect: solved.clubCapBlockedDirect,
-            minDirectDeficit: round1(solved.minDirectDeficitTenths / 10),
-            routesCount: plans.length,
-            routes: plans.map((p) => ({
-              moves: p.moves.map((m) => `${m.out.webName} -> ${m.in.webName}`),
-              hitCost: p.hitCost,
-              netGain: p.netGain,
-              bankAfter: round1(p.bankAfterTenths / 10),
-              priceUrgency: p.priceUrgency,
-            })),
-          },
-        };
-      }
-    }
-  }
-
-  // Case C: Best overall transfer plans for the user's squad via computeDoctorSuggest
+  // Case D: Best overall transfer plans for the user's squad via computeDoctorSuggest
   const report = computeDoctorSuggest({ gwState, dataset: ctx.dataset });
-  const plans: AskTransferPlanItem[] = report.comboPlans
+  const hitDisallowed = args.allowHit === false;
+  const filteredCombos = hitDisallowed
+    ? report.comboPlans.filter((c) => c.extraHitCost === 0)
+    : report.comboPlans;
+
+  const plans: AskTransferPlanItem[] = filteredCombos
     .slice(0, 2)
     .map((combo, idx) => {
       const outIds = combo.legs.map((l) => l.outPlayer.player.id);
@@ -1208,12 +1584,15 @@ async function toolGetTransferRecommendations(
       };
     });
 
-  const verdict: AskTransferPlanBlock["verdict"] =
+  let verdict: AskTransferPlanBlock["verdict"] =
     report.verdictKind === "roll_ft" || report.verdictKind === "avoid_hit"
       ? "roll"
       : report.verdictKind === "take_hit"
         ? "hit_worth_it"
         : "make_move";
+  if (hitDisallowed && verdict === "hit_worth_it") {
+    verdict = plans.length > 0 ? "make_move" : "roll";
+  }
 
   const uiBlock: AskTransferPlanBlock = {
     kind: "transfer_plan",
@@ -1234,6 +1613,10 @@ async function toolGetTransferRecommendations(
       mode: "best_moves",
       gwId,
       verdictKind: report.verdictKind,
+      allowHitRequested: args.allowHit ?? null,
+      ...(args.allowHit === true && verdict === "roll"
+        ? { hitVerdictNote: "even_with_hit_allowed_no_minus4_plan_justifies_the_cost" }
+        : {}),
       ftRemaining: report.ftRemaining,
       nextGwFtIfRoll: report.nextGwFtIfRoll,
       bank: round1(gwState.bankTenths / 10),
@@ -1278,16 +1661,37 @@ async function toolComparePlayers(
   );
   const resolved: PlannerPlayer[] = [];
   const seen = new Set<number>();
+  const unresolvedPlayers: string[] = [];
+  const ambiguousPlayers: Array<{
+    query: string;
+    candidates: Array<{ id: number; name: string; team: string; pos: number }>;
+  }> = [];
 
   for (const query of (args.players ?? []).slice(0, 4)) {
-    const p = resolveSinglePlayerId({
+    const res = resolveSinglePlayerDetailed({
       query,
       dataset: ctx.dataset,
       ownedPlayerIds: ctx.ownedPlayerIds,
+      preferOwned: "neutral",
     });
-    if (p && !seen.has(p.id)) {
-      seen.add(p.id);
-      resolved.push(p);
+    if (!res.player) {
+      unresolvedPlayers.push(String(query));
+      continue;
+    }
+    if (res.ambiguousCandidates.length >= 2) {
+      ambiguousPlayers.push({
+        query: String(query),
+        candidates: res.ambiguousCandidates.map((c) => ({
+          id: c.playerId,
+          name: c.webName,
+          team: c.teamShort,
+          pos: c.positionId,
+        })),
+      });
+    }
+    if (!seen.has(res.player.id)) {
+      seen.add(res.player.id);
+      resolved.push(res.player);
     }
   }
 
@@ -1350,7 +1754,10 @@ async function toolComparePlayers(
       gwId: ctx.openGwId,
       horizonGws,
       foundCount: items.length,
+      ...(unresolvedPlayers.length > 0 ? { unresolvedPlayers } : {}),
+      ...(ambiguousPlayers.length > 0 ? { ambiguousPlayers } : {}),
       players: items.map((p) => {
+        const rawP = ctx.playerById.get(p.playerId);
         const clubMembers = fullClubsByTeamId.get(p.teamId) ?? [];
         const clubCapBlocked =
           clubMembers.length >= 3 && !ctx.ownedPlayerIds.has(p.playerId);
@@ -1369,6 +1776,8 @@ async function toolComparePlayers(
           defconPer90: p.defconPer90,
           rotationRisk: p.rotationRisk,
           status: p.status,
+          chanceOfPlaying: p.chanceOfPlaying,
+          news: rawP?.news ?? null,
           tags: p.tacticalTags,
           clubCapBlocked,
           ...(clubCapBlocked ? { existingClubPlayers: clubMembers } : {}),
@@ -1388,11 +1797,13 @@ async function toolScoutPlayers(
     positionId?: AskPositionId | null;
     maxPriceTenths?: number | null;
     minPriceTenths?: number | null;
+    club?: string | number | null;
     teamId?: number | null;
     maxOwnershipPct?: number | null;
     sortBy?: AskScoutListBlock["sortBy"];
     horizonGws?: number;
     excludeOwned?: boolean;
+    excludeClubCapBlocked?: boolean;
     limit?: number;
   },
   ctx: AskSessionContext
@@ -1407,13 +1818,48 @@ async function toolScoutPlayers(
   const effectiveMaxOwn =
     args.maxOwnershipPct ?? (sortBy === "differential" ? 15 : null);
 
-  const filtered = ctx.dataset.players.filter((p) => {
+  const clubQuery = args.club ?? args.teamId;
+  const resolvedClub = resolveClubFromQuery(clubQuery, ctx.dataset);
+  if (clubQuery !== undefined && clubQuery !== null && !resolvedClub) {
+    return {
+      toolName: "scout_players",
+      stepKey: "scouting_market",
+      uiBlock: null,
+      llmData: {
+        error: "club_not_found",
+        requestedClub: String(clubQuery),
+        verified2026Clubs: ctx.dataset.teams.map((t) => t.shortName),
+      },
+    };
+  }
+  const effectiveTeamId = resolvedClub?.id ?? null;
+
+  const scoutFullClubs = new Map<number, string[]>();
+  if (ctx.openGwState) {
+    const grouped = new Map<number, string[]>();
+    for (const s of ctx.openGwState.squad) {
+      const list = grouped.get(s.player.team.id) ?? [];
+      list.push(s.player.webName);
+      grouped.set(s.player.team.id, list);
+    }
+    for (const [tid, names] of grouped.entries()) {
+      if (names.length >= 3) scoutFullClubs.set(tid, names);
+    }
+  }
+
+  // When scouting general market targets for a linked manager (no explicit club filter),
+  // exclude 3/3-blocked club players by default so recommendations are immediately buyable.
+  const shouldExcludeClubCap =
+    args.excludeClubCapBlocked ?? (Boolean(ctx.openGwState) && effectiveTeamId === null);
+
+  const baseMatches = ctx.dataset.players.filter((p) => {
     if (p.status === "i" || p.status === "s" || p.status === "u") return false;
-    if (p.chanceOfPlaying !== null && p.chanceOfPlaying < 50) return false;
+    if (p.chanceOfPlaying !== null && p.chanceOfPlaying < 75) return false;
+    if (p.tacticalProfile?.trajectory === "dropped_risk") return false;
     if (args.positionId && p.position.id !== args.positionId) return false;
     if (args.maxPriceTenths && p.nowCost > args.maxPriceTenths) return false;
     if (args.minPriceTenths && p.nowCost < args.minPriceTenths) return false;
-    if (args.teamId && p.team.id !== args.teamId) return false;
+    if (effectiveTeamId && p.team.id !== effectiveTeamId) return false;
     if (
       effectiveMaxOwn !== null &&
       (p.selectedByPercent ?? 0) > effectiveMaxOwn
@@ -1450,42 +1896,66 @@ async function toolScoutPlayers(
     }
   };
 
-  filtered.sort((a, b) => scoreForSort(b) - scoreForSort(a));
+  baseMatches.sort((a, b) => scoreForSort(b) - scoreForSort(a));
+
+  const excludedByClubCap: Array<{
+    name: string;
+    team: string;
+    price: number;
+    horizonXpts: number;
+    existingClubPlayers: string[];
+  }> = [];
+
+  const filtered = shouldExcludeClubCap
+    ? baseMatches.filter((p) => {
+        const clubMembers = scoutFullClubs.get(p.team.id);
+        if (clubMembers && clubMembers.length >= 3 && !ctx.ownedPlayerIds.has(p.id)) {
+          if (excludedByClubCap.length < 3) {
+            excludedByClubCap.push({
+              name: p.webName,
+              team: p.team.shortName,
+              price: round1(p.nowCost / 10),
+              horizonXpts: round1(getPlayerHorizonXpts(p, gwId, horizonGws)),
+              existingClubPlayers: clubMembers,
+            });
+          }
+          return false;
+        }
+        return true;
+      })
+    : baseMatches;
+
   const picked = filtered.slice(0, limit);
 
-  const items: AskScoutPlayerItem[] = picked.map((p) => ({
-    ...toPlayerStub(p),
-    gwXpts: round1(getPlayerGwXpts(p, gwId)),
-    horizonXpts: round1(getPlayerHorizonXpts(p, gwId, horizonGws)),
-    haulProb: round2(getPlayerGwHaulProb(p, gwId)),
-    form: round1(p.form ?? 0),
-    defconPer90: round1(p.tacticalProfile?.calibratedDefcon90 ?? 0),
-    tacticalTags: extractTacticalTags(p),
-    nextFixtures: buildNextFixtures(ctx.dataset, p.team.id, gwId, 3),
-  }));
+  const items: AskScoutPlayerItem[] = picked.map((p) => {
+    const clubMembers = scoutFullClubs.get(p.team.id) ?? [];
+    const clubCapBlocked =
+      clubMembers.length >= 3 && !ctx.ownedPlayerIds.has(p.id);
+    return {
+      ...toPlayerStub(p),
+      gwXpts: round1(getPlayerGwXpts(p, gwId)),
+      horizonXpts: round1(getPlayerHorizonXpts(p, gwId, horizonGws)),
+      haulProb: round2(getPlayerGwHaulProb(p, gwId)),
+      form: round1(p.form ?? 0),
+      defconPer90: round1(p.tacticalProfile?.calibratedDefcon90 ?? 0),
+      tacticalTags: extractTacticalTags(p),
+      ...(clubCapBlocked ? { clubCapBlocked: true } : {}),
+      nextFixtures: buildNextFixtures(ctx.dataset, p.team.id, gwId, 3),
+    };
+  });
 
-  const uiBlock: AskScoutListBlock = {
-    kind: "scout_list",
-    gwId,
-    horizonGws,
-    sortBy,
-    positionId: args.positionId ?? null,
-    maxPriceTenths: args.maxPriceTenths ?? null,
-    players: items,
-  };
-
-  const scoutFullClubs = new Map<number, string[]>();
-  if (ctx.openGwState) {
-    const grouped = new Map<number, string[]>();
-    for (const s of ctx.openGwState.squad) {
-      const list = grouped.get(s.player.team.id) ?? [];
-      list.push(s.player.webName);
-      grouped.set(s.player.team.id, list);
-    }
-    for (const [tid, names] of grouped.entries()) {
-      if (names.length >= 3) scoutFullClubs.set(tid, names);
-    }
-  }
+  const uiBlock: AskScoutListBlock | null =
+    items.length > 0
+      ? {
+          kind: "scout_list",
+          gwId,
+          horizonGws,
+          sortBy,
+          positionId: args.positionId ?? null,
+          maxPriceTenths: args.maxPriceTenths ?? null,
+          players: items,
+        }
+      : null;
 
   return {
     toolName: "scout_players",
@@ -1495,9 +1965,12 @@ async function toolScoutPlayers(
       gwId,
       horizonGws,
       sortBy,
+      club: resolvedClub?.shortName ?? null,
       positionId: args.positionId ?? null,
+      minPrice: args.minPriceTenths ? round1(args.minPriceTenths / 10) : null,
       maxPrice: args.maxPriceTenths ? round1(args.maxPriceTenths / 10) : null,
       maxOwnershipPct: effectiveMaxOwn,
+      ...(excludedByClubCap.length > 0 ? { excludedByClubCap } : {}),
       players: items.map((p) => {
         const clubMembers = scoutFullClubs.get(p.teamId) ?? [];
         const clubCapBlocked =
@@ -1528,13 +2001,26 @@ async function toolGetTeamAuditAndBestXi(
   args: { gwId?: number },
   ctx: AskSessionContext
 ): Promise<AskToolResult> {
-  const gwId =
+  const requestedGw =
     typeof args.gwId === "number" && args.gwId >= 1 && args.gwId <= 38
       ? Math.trunc(args.gwId)
       : ctx.openGwId;
+  const gwId = requestedGw < ctx.openGwId ? ctx.openGwId : requestedGw;
   const gwState = ctx.horizonMap?.get(gwId) ?? ctx.openGwState;
 
   if (!gwState || !ctx.managerSeed) {
+    if (ctx.managerLoadError) {
+      return {
+        toolName: "get_team_audit_and_best_xi",
+        stepKey: "auditing_lineup",
+        uiBlock: null,
+        llmData: {
+          fplApiUnavailable: true,
+          managerLoadError: ctx.managerLoadError,
+          gwId,
+        },
+      };
+    }
     const promptBlock: AskLinkFplPromptBlock = {
       kind: "link_fpl_prompt",
       reason: "squad_needed",
@@ -1558,6 +2044,7 @@ async function toolGetTeamAuditAndBestXi(
     ctx.dataset.teamFixtures
   );
 
+  const starterIdSet = new Set(optimal.starterIds);
   const starterPlayers = optimal.starterIds
     .map((id) => ctx.playerById.get(id))
     .filter((p): p is PlannerPlayer => Boolean(p));
@@ -1570,12 +2057,26 @@ async function toolGetTeamAuditAndBestXi(
   const fwdC = starterPlayers.filter((p) => p.position.id === 4).length;
   const formation = `${defC}-${midC}-${fwdC}`;
 
+  // Align captaincy with `computeCaptaincyAdvice` (EO shield + ceiling) so
+  // LineupAuditCard and CaptaincyGridCard NEVER contradict each other!
+  const captaincyAdvice = computeCaptaincyAdvice(
+    gwState,
+    ctx.dataset.clubHealthByTeamId,
+    new Set(),
+    { includeBench: true }
+  );
+  const safeCapCandidate = captaincyAdvice.normal?.node.player ?? null;
   const captain =
+    (safeCapCandidate && starterIdSet.has(safeCapCandidate.id)
+      ? safeCapCandidate
+      : null) ??
     (optimal.captainId ? ctx.playerById.get(optimal.captainId) : null) ??
     starterPlayers[0]!;
   const vice =
-    (optimal.viceCaptainId ? ctx.playerById.get(optimal.viceCaptainId) : null) ??
-    starterPlayers[1] ??
+    (optimal.viceCaptainId && optimal.viceCaptainId !== captain.id
+      ? ctx.playerById.get(optimal.viceCaptainId)
+      : null) ??
+    starterPlayers.find((p) => p.id !== captain.id) ??
     captain;
 
   const projectedXiXpts = round1(
@@ -1601,14 +2102,21 @@ async function toolGetTeamAuditAndBestXi(
   const alerts: AskLineupAlert[] = [];
   for (const node of gwState.squad) {
     const p = node.player;
-    const isStarter = optimal.starterIds.includes(p.id);
+    const isStarter = starterIdSet.has(p.id);
+    const inj = injuryById.get(p.id);
+    const localizedNews =
+      (ctx.locale === "ar" ? inj?.newsAr : inj?.news) ??
+      inj?.news ??
+      p.news ??
+      p.status;
+
     if (p.status === "i" || p.status === "s" || p.status === "u") {
       alerts.push({
-        severity: "danger",
-        code: "injured_starter",
+        severity: isStarter ? "danger" : "warn",
+        code: isStarter ? "injured_starter" : "injured_bench",
         playerId: p.id,
         playerName: p.webName,
-        detailValue: p.news ?? p.status,
+        detailValue: localizedNews,
       });
     } else if (isStarter && p.chanceOfPlaying !== null && p.chanceOfPlaying < 100) {
       alerts.push({
@@ -1620,7 +2128,6 @@ async function toolGetTeamAuditAndBestXi(
       });
     }
 
-    const inj = injuryById.get(p.id);
     if (inj && inj.riskTier === "one_away") {
       alerts.push({
         severity: "warn",
@@ -1699,13 +2206,57 @@ async function toolGetTeamAuditAndBestXi(
 
 // ── Tool 6: Chip Strategy Engine 3.0 ────────────────────────────────────────
 
+function summarizeUpcomingSpecialGws(
+  dataset: PlannerDataset,
+  startGw: number
+): {
+  upcomingDgws: Array<{ gw: number; clubs: string[] }>;
+  upcomingBgws: Array<{ gw: number; clubs: string[] }>;
+} {
+  const upcomingDgws: Array<{ gw: number; clubs: string[] }> = [];
+  const upcomingBgws: Array<{ gw: number; clubs: string[] }> = [];
+  const teamShortById = new Map(dataset.teams.map((t) => [t.id, t.shortName]));
+
+  for (let gw = startGw; gw <= FPL_FINAL_GW; gw++) {
+    const dgwClubs: string[] = [];
+    const bgwClubs: string[] = [];
+    for (const team of dataset.teams) {
+      const fxs = dataset.teamFixtures[team.id]?.[gw] ?? [];
+      if (fxs.length >= 2) dgwClubs.push(teamShortById.get(team.id) ?? team.shortName);
+      else if (fxs.length === 0) bgwClubs.push(teamShortById.get(team.id) ?? team.shortName);
+    }
+    if (dgwClubs.length > 0) upcomingDgws.push({ gw, clubs: dgwClubs });
+    if (bgwClubs.length > 0) upcomingBgws.push({ gw, clubs: bgwClubs });
+  }
+  return {
+    upcomingDgws: upcomingDgws.slice(0, 6),
+    upcomingBgws: upcomingBgws.slice(0, 6),
+  };
+}
+
 async function toolGetChipStrategy(
   args: { chip?: AskChipCode | null },
   ctx: AskSessionContext
 ): Promise<AskToolResult> {
   const gwId = ctx.openGwId;
+  const specialGws = summarizeUpcomingSpecialGws(ctx.dataset, gwId);
 
   if (!ctx.horizonMap || !ctx.openGwState) {
+    if (ctx.managerLoadError) {
+      return {
+        toolName: "get_chip_strategy",
+        stepKey: "evaluating_chips",
+        uiBlock: null,
+        llmData: {
+          fplApiUnavailable: true,
+          managerLoadError: ctx.managerLoadError,
+          currentGwId: gwId,
+          requestedChip: args.chip ?? null,
+          half1ExpiryGw: gwId <= 19 ? 19 : null,
+          ...specialGws,
+        },
+      };
+    }
     const promptBlock: AskLinkFplPromptBlock = {
       kind: "link_fpl_prompt",
       reason: "squad_needed",
@@ -1718,6 +2269,9 @@ async function toolGetChipStrategy(
         needsFplId: true,
         currentGwId: gwId,
         requestedChip: args.chip ?? null,
+        half1ExpiryGw: gwId <= 19 ? 19 : null,
+        gwsLeftInHalf1: gwId <= 19 ? 19 - gwId + 1 : 0,
+        ...specialGws,
       },
     };
   }
@@ -1797,7 +2351,11 @@ async function toolGetChipStrategy(
 // ── Tool 7: Price Change Outlook & 50% Profit Shield ────────────────────────
 
 async function toolGetPriceChangeOutlook(
-  args: { players?: Array<string | number>; scope?: "my_squad" | "top_movers" },
+  args: {
+    players?: Array<string | number>;
+    scope?: "my_squad" | "top_movers";
+    direction?: "risers" | "fallers" | "both";
+  },
   ctx: AskSessionContext
 ): Promise<AskToolResult> {
   const { board } = await loadPriceChangesBoard();
@@ -1817,14 +2375,48 @@ async function toolGetPriceChangeOutlook(
 
   // Specific player lookup
   const requestedIds: number[] = [];
+  const unresolvedPlayers: string[] = [];
   for (const q of args.players ?? []) {
-    const p = resolveSinglePlayerId({
+    const res = resolveSinglePlayerDetailed({
       query: q,
       dataset: ctx.dataset,
       ownedPlayerIds: ctx.ownedPlayerIds,
+      preferOwned: "neutral",
     });
-    if (p) requestedIds.push(p.id);
+    if (res.player) {
+      if (!requestedIds.includes(res.player.id)) requestedIds.push(res.player.id);
+    } else {
+      unresolvedPlayers.push(String(q));
+    }
   }
+
+  const toMoverItem = (
+    item: (typeof board.players)[number]
+  ): AskPriceMoverItem | null => {
+    const p = ctx.playerById.get(item.id);
+    if (!p) return null;
+    const sh = shieldByPlayerId.get(item.id);
+    return {
+      ...toPlayerStub(p),
+      progressPct: round1(item.priceChangePercent),
+      tonightLikelihood: item.tonightLikelihood,
+      direction:
+        item.priceChangePercent > 0
+          ? "rise"
+          : item.priceChangePercent < 0
+            ? "fall"
+            : "stable",
+      shieldStatus:
+        sh?.shieldStatus === "danger_drop" ||
+        sh?.shieldStatus === "profit_unlock" ||
+        sh?.shieldStatus === "locked"
+          ? sh.shieldStatus
+          : sh?.shieldStatus === "cushion_safe"
+            ? "safe_buffer"
+            : null,
+      sellingPriceTenths: sh?.sellingPrice ?? null,
+    };
+  };
 
   const targetPlayers = requestedIds
     .map((id) => priceById.get(id))
@@ -1859,7 +2451,7 @@ async function toolGetPriceChangeOutlook(
     .sort((a, b) => a.priceChangePercent - b.priceChangePercent)
     .slice(0, 5);
 
-  const squadAtRisk =
+  const squadMoversRaw =
     shieldRes && shieldRes.ok
       ? shieldRes.shield.players
           .filter(
@@ -1867,48 +2459,68 @@ async function toolGetPriceChangeOutlook(
               s.shieldStatus === "danger_drop" ||
               s.shieldStatus === "profit_unlock"
           )
-          .map((s) => {
-            const pr = priceById.get(s.playerId);
-            return {
-              name: pr?.webName ?? String(s.playerId),
-              shieldStatus: s.shieldStatus,
-              progressPct: round1(pr?.priceChangePercent ?? 0),
-              tonightLikelihood: pr?.tonightLikelihood ?? 0,
-              sellingDeltaIfDropsOne: s.sellingDeltaIfDropsOne,
-            };
-          })
+          .map((s) => ({ shield: s, price: priceById.get(s.playerId) }))
+          .filter(
+            (x): x is { shield: typeof x.shield; price: NonNullable<typeof x.price> } =>
+              Boolean(x.price)
+          )
       : [];
 
-  // Emit visual scout list of top tonight risers when user asks general market movers
-  let uiBlock: AskScoutListBlock | null = null;
-  if (args.scope === "top_movers" || requestedIds.length === 0) {
-    const visualPlayers: AskScoutPlayerItem[] = topRisers
-      .map((r) => ctx.playerById.get(r.id))
-      .filter((p): p is PlannerPlayer => Boolean(p))
-      .slice(0, 5)
-      .map((p) => ({
-        ...toPlayerStub(p),
-        gwXpts: round1(getPlayerGwXpts(p, ctx.openGwId)),
-        horizonXpts: round1(getPlayerHorizonXpts(p, ctx.openGwId, 5)),
-        haulProb: round2(getPlayerGwHaulProb(p, ctx.openGwId)),
-        form: round1(p.form ?? 0),
-        defconPer90: round1(p.tacticalProfile?.calibratedDefcon90 ?? 0),
-        tacticalTags: extractTacticalTags(p),
-        nextFixtures: buildNextFixtures(ctx.dataset, p.team.id, ctx.openGwId, 3),
-      }));
+  const squadAtRisk = squadMoversRaw.map(({ shield: s, price: pr }) => ({
+    name: pr.webName,
+    shieldStatus: s.shieldStatus,
+    progressPct: round1(pr.priceChangePercent),
+    tonightLikelihood: pr.tonightLikelihood,
+    sellingDeltaIfDropsOne: s.sellingDeltaIfDropsOne,
+  }));
 
-    if (visualPlayers.length > 0) {
-      uiBlock = {
-        kind: "scout_list",
-        gwId: ctx.openGwId,
-        horizonGws: 5,
-        sortBy: "gw_xpts",
-        positionId: null,
-        maxPriceTenths: null,
-        players: visualPlayers,
-      };
-    }
+  // Emit dedicated PriceOutlookCard matching the exact user intent (players / my_squad / risers / fallers / both)
+  const riserItems = topRisers
+    .map(toMoverItem)
+    .filter((x): x is AskPriceMoverItem => Boolean(x));
+  const fallerItems = topFallers
+    .map(toMoverItem)
+    .filter((x): x is AskPriceMoverItem => Boolean(x));
+
+  let blockScope: AskPriceOutlookBlock["scope"] = "both";
+  let focusPlayers: AskPriceMoverItem[] = [];
+
+  if (requestedIds.length > 0) {
+    blockScope = "players";
+    focusPlayers = requestedIds
+      .map((id) => priceById.get(id))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p))
+      .map(toMoverItem)
+      .filter((x): x is AskPriceMoverItem => Boolean(x));
+  } else if (args.scope === "my_squad") {
+    blockScope = "my_squad";
+    focusPlayers = squadMoversRaw
+      .map((x) => toMoverItem(x.price))
+      .filter((x): x is AskPriceMoverItem => Boolean(x))
+      .slice(0, 6);
+  } else if (args.direction === "risers") {
+    blockScope = "risers";
+  } else if (args.direction === "fallers") {
+    blockScope = "fallers";
   }
+
+  const hasBlockContent =
+    focusPlayers.length > 0 ||
+    (blockScope !== "players" &&
+      blockScope !== "my_squad" &&
+      (riserItems.length > 0 || fallerItems.length > 0));
+
+  const uiBlock: AskPriceOutlookBlock | null = hasBlockContent
+    ? {
+        kind: "price_outlook",
+        scope: blockScope,
+        nextDeadlineIso: board.nextDeadlineIso,
+        risers: blockScope === "fallers" ? [] : riserItems.slice(0, 4),
+        fallers: blockScope === "risers" ? [] : fallerItems.slice(0, 4),
+        focusPlayers,
+        pricesHref: localePath(ctx.locale, "/price-changes"),
+      }
+    : null;
 
   return {
     toolName: "get_price_change_outlook",
@@ -1918,6 +2530,7 @@ async function toolGetPriceChangeOutlook(
       nextPriceDeadlineIso: board.nextDeadlineIso,
       likelyRisersTonight: board.summary.likelyRisersTonight,
       likelyFallersTonight: board.summary.likelyFallersTonight,
+      ...(unresolvedPlayers.length > 0 ? { unresolvedPlayers } : {}),
       requestedPlayers: targetPlayers,
       squadMovers: squadAtRisk,
       topRisers: topRisers.map((p) => ({
@@ -1942,7 +2555,7 @@ async function toolGetPriceChangeOutlook(
 // ── Tool 8: Fixtures & Calibrated FDR ───────────────────────────────────────
 
 async function toolGetFixturesAndFdr(
-  args: { teamId?: number | null; horizonGws?: number; mode?: FdrMode },
+  args: { club?: string | number | null; teamId?: number | null; horizonGws?: number; mode?: FdrMode },
   ctx: AskSessionContext
 ): Promise<AskToolResult> {
   const mode: FdrMode =
@@ -1951,6 +2564,21 @@ async function toolGetFixturesAndFdr(
     3,
     Math.min(10, Math.trunc(Number(args.horizonGws ?? 5) || 5))
   );
+
+  const clubQuery = args.club ?? args.teamId;
+  const resolvedClub = resolveClubFromQuery(clubQuery, ctx.dataset);
+  if (clubQuery !== undefined && clubQuery !== null && !resolvedClub) {
+    return {
+      toolName: "get_fixtures_and_fdr",
+      stepKey: "checking_fixtures",
+      uiBlock: null,
+      llmData: {
+        error: "club_not_found",
+        requestedClub: String(clubQuery),
+        verified2026Clubs: ctx.dataset.teams.map((t) => t.shortName),
+      },
+    };
+  }
 
   const fdrDataset =
     ctx.dataset.fdrDataset ?? (await queryFdrDataset()).data;
@@ -1993,8 +2621,8 @@ async function toolGetFixturesAndFdr(
     ),
   });
 
-  const targetRow = args.teamId
-    ? rows.find((r) => r.team.id === args.teamId) ?? null
+  const targetRow = resolvedClub
+    ? rows.find((r) => r.team.id === resolvedClub.id) ?? null
     : null;
 
   return {
@@ -2017,6 +2645,7 @@ async function toolGetFixturesAndFdr(
 async function toolGetDoctorIntel(
   args: {
     players?: Array<string | number>;
+    club?: string | number | null;
     teamId?: number | null;
     query?: string;
     gwId?: number | null;
@@ -2025,22 +2654,37 @@ async function toolGetDoctorIntel(
   ctx: AskSessionContext
 ): Promise<AskToolResult> {
   const matchedPlayers: PlannerPlayer[] = [];
+  const unresolvedPlayers: string[] = [];
   for (const q of args.players ?? []) {
-    const p = resolveSinglePlayerId({
+    const res = resolveSinglePlayerDetailed({
       query: q,
       dataset: ctx.dataset,
       ownedPlayerIds: ctx.ownedPlayerIds,
+      preferOwned: "neutral",
     });
-    if (p) matchedPlayers.push(p);
+    if (res.player) {
+      if (!matchedPlayers.some((mp) => mp.id === res.player!.id)) {
+        matchedPlayers.push(res.player);
+      }
+    } else {
+      unresolvedPlayers.push(String(q));
+    }
   }
 
+  const clubQuery = args.club ?? args.teamId;
+  const resolvedClub = resolveClubFromQuery(clubQuery, ctx.dataset);
   const targetTeamIds = new Set<number>();
-  if (args.teamId) targetTeamIds.add(args.teamId);
+  if (resolvedClub) targetTeamIds.add(resolvedClub.id);
   for (const p of matchedPlayers) targetTeamIds.add(p.team.id);
 
   const normQuery = normalizeSearchToken(args.query ?? "");
+  // Keep `isScoped = true` whenever the caller passed ANY player, club, or query —
+  // even if the player was unresolved (e.g. departed star Salah) so unrelated clubs NEVER leak!
   const isScoped =
-    matchedPlayers.length > 0 || targetTeamIds.size > 0 || Boolean(normQuery);
+    (Array.isArray(args.players) && args.players.length > 0) ||
+    (clubQuery !== undefined && clubQuery !== null) ||
+    Boolean(normQuery);
+
   const targetPressGw =
     typeof args.gwId === "number" && args.gwId >= 1 && args.gwId <= 38
       ? Math.trunc(args.gwId)
@@ -2048,13 +2692,18 @@ async function toolGetDoctorIntel(
 
   const [pressHub, lineupsHub, editorialFeed, injuriesRes] = await Promise.all([
     queryPublicPressConferences().catch(() => null),
-    queryPublicLineupsByGw(ctx.openGwId).catch(() => null),
+    queryPublicLineupsByGw(targetPressGw).catch(() => null),
     queryPublicEditorialFeed().catch(() => []),
     loadInjuriesBoard().catch(() => null),
   ]);
 
   const cardsCopy = getDictionary(ctx.locale).ask.cards;
-  const items: AskIntelItem[] = [];
+  const injuryItems: AskIntelItem[] = [];
+  const noteItems: AskIntelItem[] = [];
+  const lineupItems: AskIntelItem[] = [];
+  const pressItems: AskIntelItem[] = [];
+  const editorialItems: AskIntelItem[] = [];
+
   const lineupFacts: Array<{
     player: string;
     team: string;
@@ -2062,6 +2711,15 @@ async function toolGetDoctorIntel(
     role: "predicted_starter" | "potential_bench" | "not_in_predicted_xi";
     startProb: number | null;
     lastMins: number | null;
+  }> = [];
+
+  const predictedClubLineups: Array<{
+    club: string;
+    gwId: number;
+    formation: string;
+    starters: Array<{ name: string; pos: string; startProb: number | null }>;
+    potentialBench: Array<{ name: string; startProb: number | null }>;
+    doctorNote: string | null;
   }> = [];
 
   // 1. Official Injury / Suspension / Yellow Card Intel for asked players
@@ -2075,7 +2733,7 @@ async function toolGetDoctorIntel(
           (ctx.locale === "ar" ? inj.newsAr : inj.news) ??
           inj.news ??
           `${inj.yellowCards}/${inj.activeThreshold}`;
-        items.push({
+        injuryItems.push({
           source: "injury",
           title: `${p.webName} (${p.team.shortName})`,
           snippet: snippetText,
@@ -2091,7 +2749,7 @@ async function toolGetDoctorIntel(
   }
 
   // 2. Predicted Lineups + Exclusive Doctor's Notes
-  if (lineupsHub) {
+  if (lineupsHub && (!isScoped || targetTeamIds.size > 0 || Boolean(normQuery))) {
     const matchingClubs = lineupsHub.clubLineups.filter((club) => {
       if (targetTeamIds.size > 0) return targetTeamIds.has(club.team.id);
       if (normQuery) {
@@ -2110,7 +2768,7 @@ async function toolGetDoctorIntel(
           : club.lineup.notesEn || club.lineup.notesAr;
 
       if (doctorNote) {
-        items.push({
+        noteItems.push({
           source: "doctor_note",
           title: `${club.team.shortName} · GW${club.lineup.gameweekId}`,
           snippet: stripHtmlClean(doctorNote, 260),
@@ -2161,10 +2819,44 @@ async function toolGetDoctorIntel(
                   formation: club.lineup.formation,
                 });
 
-          items.push({
+          lineupItems.push({
             source: "predicted_lineup",
             title: `${p.webName} (${club.team.shortName} ${club.lineup.formation})`,
             snippet: humanSnippet,
+            clubShort: club.team.shortName,
+            clubCode: club.team.code,
+            gwId: club.lineup.gameweekId,
+            updatedAtIso: club.lineup.updatedAt,
+            href: `${localePath(ctx.locale, "/lineups")}?club=${club.team.shortName}`,
+            credibility: null,
+          });
+        }
+      } else if (resolvedClub && club.team.id === resolvedClub.id) {
+        // Club-level predicted XI query ("التشكيل المتوقع لأرسنال؟")
+        const sortedStarters = [...club.lineup.players]
+          .sort((a, b) => a.slot - b.slot)
+          .map((s) => ({
+            name: s.player.webName,
+            pos: s.player.positionShort,
+            startProb: s.startProbability ?? null,
+          }));
+        const potBench = club.potentialStarters.slice(0, 5).map((s) => ({
+          name: s.player.webName,
+          startProb: s.startProbability,
+        }));
+        predictedClubLineups.push({
+          club: club.team.shortName,
+          gwId: club.lineup.gameweekId,
+          formation: club.lineup.formation,
+          starters: sortedStarters,
+          potentialBench: potBench,
+          doctorNote: doctorNote ? stripHtmlClean(doctorNote, 260) : null,
+        });
+        if (sortedStarters.length > 0) {
+          lineupItems.push({
+            source: "predicted_lineup",
+            title: `${club.team.shortName} (${club.lineup.formation}) · GW${club.lineup.gameweekId}`,
+            snippet: sortedStarters.map((s) => s.name).join(" · "),
             clubShort: club.team.shortName,
             clubCode: club.team.code,
             gwId: club.lineup.gameweekId,
@@ -2178,7 +2870,7 @@ async function toolGetDoctorIntel(
   }
 
   // 3. Press Conferences (strictly active/requested GW; NEVER fall back to unrelated clubs)
-  if (pressHub) {
+  if (pressHub && (!isScoped || targetTeamIds.size > 0 || Boolean(normQuery))) {
     const activeGwPress = pressHub.items.filter(
       (pc) => pc.gameweekId === targetPressGw
     );
@@ -2206,7 +2898,7 @@ async function toolGetDoctorIntel(
           ? mgr.nameAr
           : mgr.fullName
         : null;
-      items.push({
+      pressItems.push({
         source: "press_conference",
         title: mgrLabel
           ? `${pc.team.shortName} (${mgrLabel}) · GW${pc.gameweekId}`
@@ -2222,8 +2914,8 @@ async function toolGetDoctorIntel(
     }
   }
 
-  // 4. Doctor Content / Leaks / Quick Posts (strictly matching when scoped; NEVER leak unrelated pinned posts)
-  if (editorialFeed.length > 0) {
+  // 4. Doctor Content / Leaks / Quick Posts (strictly matching when scoped)
+  if (editorialFeed.length > 0 && (!isScoped || matchedPlayers.length > 0 || targetTeamIds.size > 0 || Boolean(normQuery))) {
     const matchedPosts = editorialFeed.filter((post) => {
       if (isScoped) {
         if (
@@ -2254,7 +2946,7 @@ async function toolGetDoctorIntel(
         ctx.locale === "ar"
           ? post.shortTextAr || post.excerptAr || post.inlineBodyAr
           : post.shortTextEn || post.excerptEn || post.inlineBodyEn;
-      items.push({
+      editorialItems.push({
         source: "editorial",
         title,
         snippet: stripHtmlClean(body, 240),
@@ -2268,12 +2960,21 @@ async function toolGetDoctorIntel(
     }
   }
 
-  const trimmedItems = items.slice(0, 5);
+  // Fair balanced interleave across categories (up to 6 items) so 3 lineup rows
+  // never crowd out a press conference, doctor note, or breaking leak!
+  const balancedItems: AskIntelItem[] = [
+    ...injuryItems.slice(0, 2),
+    ...noteItems.slice(0, 2),
+    ...pressItems.slice(0, 2),
+    ...lineupItems.slice(0, 2),
+    ...editorialItems.slice(0, 2),
+  ].slice(0, 6);
+
   const uiBlock: AskDoctorIntelBlock | null =
-    !args.backgroundOnly && trimmedItems.length > 0
+    !args.backgroundOnly && balancedItems.length > 0
       ? {
           kind: "doctor_intel",
-          items: trimmedItems,
+          items: balancedItems,
         }
       : null;
 
@@ -2286,9 +2987,11 @@ async function toolGetDoctorIntel(
       targetPressGw,
       pressConferencesGw: pressHub?.gameweekId ?? null,
       publishedLineupsCount: lineupsHub?.publishedTeamCount ?? 0,
-      itemsFound: trimmedItems.length,
+      ...(unresolvedPlayers.length > 0 ? { unresolvedPlayers } : {}),
+      ...(predictedClubLineups.length > 0 ? { predictedClubLineups } : {}),
+      itemsFound: balancedItems.length,
       lineupFacts,
-      items: trimmedItems,
+      items: balancedItems,
     },
   };
 }
@@ -2421,13 +3124,20 @@ async function toolGetLiveRankAndAllTime(
 
   // Optional What-If calculation via exact calibrated whatIfCurve
   let whatIfSummary: AskLiveImpactBlock["whatIfSummary"] = null;
+  let whatIfPlayerNotFound: string | null = null;
+  let whatIfOwnedMult: number | null = null;
+  let whatIfIsBenched = false;
   if (mode === "what_if" && args.player !== undefined) {
-    const target = resolveSinglePlayerId({
+    const targetRes = resolveSinglePlayerDetailed({
       query: args.player,
       dataset: ctx.dataset,
       ownedPlayerIds: ctx.ownedPlayerIds,
+      preferOwned: "neutral",
     });
-    if (target) {
+    const target = targetRes.player;
+    if (!target) {
+      whatIfPlayerNotFound = String(args.player);
+    } else {
       const event = args.whatIfEvent ?? "goal";
       const rawEventPts =
         event === "goal"
@@ -2447,6 +3157,8 @@ async function toolGetLiveRankAndAllTime(
               : 3;
 
       const ownedMult = d.squad.multiplierByElement[target.id] ?? 0;
+      whatIfOwnedMult = ownedMult;
+      whatIfIsBenched = ownedMult === 0 && ctx.ownedPlayerIds.has(target.id);
       const nearEo = d.rank.playerEoMap?.[target.id]?.nearEo ?? 0;
       const netEffectiveDelta = round2((ownedMult - nearEo / 100) * rawEventPts);
       const projectedEffectiveScore = d.squad.netGwPoints + netEffectiveDelta;
@@ -2467,6 +3179,7 @@ async function toolGetLiveRankAndAllTime(
     }
   }
 
+  const showAllTimeOnCard = mode === "summary";
   const uiBlock: AskLiveImpactBlock = {
     kind: "live_impact",
     gwId: d.gameweekId,
@@ -2478,7 +3191,7 @@ async function toolGetLiveRankAndAllTime(
     arrow,
     threats: topThreats,
     whatIfSummary,
-    allTimeTopCaptains,
+    allTimeTopCaptains: showAllTimeOnCard ? allTimeTopCaptains : [],
     liveHref: localePath(ctx.locale, "/live"),
   };
 
@@ -2488,6 +3201,9 @@ async function toolGetLiveRankAndAllTime(
     uiBlock,
     llmData: {
       gwId: d.gameweekId,
+      gwPhase: ctx.gwPhase,
+      isLiveGw: ctx.gwPhase === "live",
+      liveGwFinished: d.gameweekId < ctx.openGwId && ctx.gwPhase !== "live",
       mode,
       livePoints: d.squad.netGwPoints,
       hitCost: d.squad.transferHitCost,
@@ -2509,6 +3225,10 @@ async function toolGetLiveRankAndAllTime(
         rankSwing: t.rankSwing,
       })),
       whatIfSummary,
+      ...(whatIfPlayerNotFound ? { whatIfPlayerNotFound } : {}),
+      ...(whatIfOwnedMult !== null
+        ? { whatIfOwnedMultiplier: whatIfOwnedMult, whatIfIsBenched }
+        : {}),
       allTimeTopCaptains,
     },
   };
