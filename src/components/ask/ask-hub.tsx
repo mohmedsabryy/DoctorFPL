@@ -513,6 +513,15 @@ export function AskHub({
                 )
               );
               break;
+            case "replace_blocks":
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.localId === assistantLocalId
+                    ? { ...m, blocks: event.blocks }
+                    : m
+                )
+              );
+              break;
             case "delta":
               setMessages((prev) =>
                 prev.map((m) =>

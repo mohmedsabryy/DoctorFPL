@@ -14,6 +14,7 @@ import type {
   AskChipCode,
   AskChipStrategyBlock,
   AskChipWindowItem,
+  AskClubSetPieceEntry,
   AskComparePlayerItem,
   AskDoctorIntelBlock,
   AskFdrLevel,
@@ -21,6 +22,8 @@ import type {
   AskGwPhase,
   AskIllegalMoveReason,
   AskIntelItem,
+  AskLeagueClubRow,
+  AskLeagueIntelBlock,
   AskLineupAlert,
   AskLineupAuditBlock,
   AskLinkFplPromptBlock,
@@ -35,6 +38,7 @@ import type {
   AskRotationRisk,
   AskScoutListBlock,
   AskScoutPlayerItem,
+  AskScoutSortBy,
   AskToolStepKey,
   AskTransferMoveItem,
   AskTransferPlanBlock,
@@ -101,6 +105,7 @@ export type AskToolName =
   | "get_chip_strategy"
   | "get_price_change_outlook"
   | "get_fixtures_and_fdr"
+  | "get_league_and_club_intel"
   | "get_doctor_intel"
   | "get_live_rank_and_alltime";
 
@@ -113,6 +118,7 @@ export const ASK_TOOL_STEP_BY_NAME: Record<AskToolName, AskToolStepKey> = {
   get_chip_strategy: "evaluating_chips",
   get_price_change_outlook: "checking_prices",
   get_fixtures_and_fdr: "checking_fixtures",
+  get_league_and_club_intel: "checking_league_intel",
   get_doctor_intel: "reading_doctor_intel",
   get_live_rank_and_alltime: "checking_live_rank",
 };
@@ -456,12 +462,25 @@ export async function loadAskSessionContext(params: {
 export function buildCompactContextForLlm(
   ctx: AskSessionContext
 ): Record<string, unknown> {
+  const deadlineReadableUtc = ctx.deadlineIso
+    ? new Date(ctx.deadlineIso).toUTCString()
+    : null;
   const base: Record<string, unknown> = {
     season: "2026/27",
     openGwId: ctx.openGwId,
     currentGwId: ctx.currentGwId,
     gwPhase: ctx.gwPhase,
     deadlineIso: ctx.deadlineIso,
+    deadlineUtc: deadlineReadableUtc,
+    coreFplRules: {
+      maxPlayersPerClub: 3,
+      maxSavedFreeTransfers: 5,
+      freeHitPreservesSavedFt: true,
+      half1ChipsExpireAfterGw: 19,
+      defconRule: "DEF >= 10 actions => +2 pts; MID/FWD >= 12 actions => +2 pts",
+      gkSavesRule: "every 3 saves => +1 pt",
+      sellingPriceRule: "50% of profit rounded down per £0.2m rise",
+    },
     hasLinkedSquad: Boolean(ctx.openGwState && ctx.managerSeed),
     ...(ctx.managerLoadError ? { managerLoadError: ctx.managerLoadError } : {}),
     verified2026Clubs: ctx.dataset.teams.map((t) => t.shortName),
@@ -1832,9 +1851,30 @@ async function toolComparePlayers(
           team: p.teamShort,
           pos: p.positionId,
           price: round1(p.priceTenths / 10),
+          costChangeSeason: round1((rawP?.costChangeStart ?? 0) / 10),
           ownPct: p.ownershipPct,
           seasonPoints: p.seasonPoints,
+          lastGwPoints: rawP?.eventPoints ?? 0,
+          last5GwPoints: rawP?.formSpark ?? [],
           form: p.form,
+          goals: rawP?.goalsScored ?? 0,
+          assists: rawP?.assists ?? 0,
+          cleanSheets: rawP?.cleanSheets ?? 0,
+          saves: rawP?.saves ?? 0,
+          bonus: rawP?.bonus ?? 0,
+          bps: rawP?.bps ?? 0,
+          minutes: rawP?.minutes ?? 0,
+          starts: rawP?.starts ?? 0,
+          yellowCards: rawP?.yellowCards ?? 0,
+          redCards: rawP?.redCards ?? 0,
+          xgTotal: round2(rawP?.expectedGoals ?? 0),
+          xaTotal: round2(rawP?.expectedAssists ?? 0),
+          xgiTotal: round2(rawP?.expectedGoalInvolvements ?? 0),
+          penaltiesOrder: rawP?.penaltiesOrder ?? null,
+          cornersOrder: rawP?.cornersOrder ?? null,
+          freekicksOrder: rawP?.freekicksOrder ?? null,
+          transfersInGw: rawP?.transfersInEvent ?? 0,
+          transfersOutGw: rawP?.transfersOutEvent ?? 0,
           gwXpts: p.gwXpts,
           horizonXpts: p.horizonXpts,
           haulProbPct: Math.round(p.haulProb * 100),
@@ -1843,7 +1883,9 @@ async function toolComparePlayers(
           rotationRisk: p.rotationRisk,
           status: p.status,
           chanceOfPlaying: p.chanceOfPlaying,
-          news: rawP?.news ?? null,
+          news: rawP?.news
+            ? sanitizeExternalFieldForPrompt(rawP.news, 120)
+            : null,
           tags: p.tacticalTags,
           clubCapBlocked,
           ...(clubCapBlocked ? { existingClubPlayers: clubMembers } : {}),
@@ -1856,17 +1898,64 @@ async function toolComparePlayers(
   };
 }
 
-// ── Tool 4: Scout Players & Differentials ───────────────────────────────────
+// ── Tool 4: Scout Players, Market Leaderboards & Differentials ──────────────
+
+const FACTUAL_LEADERBOARD_SORTS = new Set<AskScoutSortBy>([
+  "price_desc",
+  "price_asc",
+  "total_points",
+  "event_points",
+  "goals",
+  "assists",
+  "xgi",
+  "ownership_desc",
+  "transfers_in",
+  "transfers_out",
+  "clean_sheets",
+  "saves",
+  "bonus",
+  "cost_change_season",
+]);
+
+function normalizeScoutSortBy(raw: unknown): AskScoutSortBy {
+  const s = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  if (s === "value") return "value_per_million";
+  const valid: ReadonlySet<string> = new Set<AskScoutSortBy>([
+    "gw_xpts",
+    "horizon_xpts",
+    "haul_prob",
+    "form",
+    "defcon",
+    "differential",
+    "value_per_million",
+    "price_desc",
+    "price_asc",
+    "total_points",
+    "event_points",
+    "goals",
+    "assists",
+    "xgi",
+    "ownership_desc",
+    "transfers_in",
+    "transfers_out",
+    "clean_sheets",
+    "saves",
+    "bonus",
+    "cost_change_season",
+  ]);
+  return valid.has(s) ? (s as AskScoutSortBy) : "horizon_xpts";
+}
 
 async function toolScoutPlayers(
   args: {
+    mode?: "recommend" | "leaderboard" | null;
     positionId?: AskPositionId | null;
     maxPriceTenths?: number | null;
     minPriceTenths?: number | null;
     club?: string | number | null;
     teamId?: number | null;
     maxOwnershipPct?: number | null;
-    sortBy?: AskScoutListBlock["sortBy"];
+    sortBy?: AskScoutSortBy | string;
     horizonGws?: number;
     excludeOwned?: boolean;
     excludeClubCapBlocked?: boolean;
@@ -1879,8 +1968,18 @@ async function toolScoutPlayers(
     1,
     Math.min(8, Math.trunc(Number(args.horizonGws ?? 5) || 5))
   );
-  const sortBy = args.sortBy ?? "horizon_xpts";
-  const limit = Math.max(3, Math.min(6, Math.trunc(Number(args.limit ?? 5) || 5)));
+  const sortBy = normalizeScoutSortBy(args.sortBy);
+  const isFactualLeaderboard =
+    args.mode === "leaderboard" ||
+    (args.mode !== "recommend" && FACTUAL_LEADERBOARD_SORTS.has(sortBy));
+  const effectiveMode: "recommend" | "leaderboard" = isFactualLeaderboard
+    ? "leaderboard"
+    : "recommend";
+
+  const limit = Math.max(
+    3,
+    Math.min(isFactualLeaderboard ? 8 : 6, Math.trunc(Number(args.limit ?? 5) || 5))
+  );
   const effectiveMaxOwn =
     args.maxOwnershipPct ?? (sortBy === "differential" ? 15 : null);
 
@@ -1913,15 +2012,31 @@ async function toolScoutPlayers(
     }
   }
 
-  // When scouting general market targets for a linked manager (no explicit club filter),
-  // exclude 3/3-blocked club players by default so recommendations are immediately buyable.
+  // Only exclude 3/3 club-capped players in `recommend` mode (buying targets).
+  // In `leaderboard` mode ("most expensive", "top scorers", "most owned"), NEVER delete real leaders!
   const shouldExcludeClubCap =
-    args.excludeClubCapBlocked ?? (Boolean(ctx.openGwState) && effectiveTeamId === null);
+    !isFactualLeaderboard &&
+    (args.excludeClubCapBlocked ??
+      (Boolean(ctx.openGwState) && effectiveTeamId === null));
 
   const baseMatches = ctx.dataset.players.filter((p) => {
-    if (p.status === "i" || p.status === "s" || p.status === "u") return false;
-    if (p.chanceOfPlaying !== null && p.chanceOfPlaying < 75) return false;
-    if (p.tacticalProfile?.trajectory === "dropped_risk") return false;
+    if (isFactualLeaderboard) {
+      // Exclude permanently unavailable/loaned-out players with zero season contribution,
+      // while KEEPING active & injured stars (e.g. Saka £9.4m status="i") on factual leaderboards!
+      if (p.status === "u" && p.totalPoints <= 0 && p.minutes <= 0) return false;
+      if (sortBy === "saves" && (p.saves ?? 0) <= 0) return false;
+      if (sortBy === "goals" && (p.goalsScored ?? 0) <= 0) return false;
+      if (sortBy === "assists" && (p.assists ?? 0) <= 0) return false;
+      if (sortBy === "clean_sheets" && (p.cleanSheets ?? 0) <= 0) return false;
+      if (sortBy === "cost_change_season" && (p.costChangeStart ?? 0) <= 0) return false;
+    } else {
+      if (p.status === "i" || p.status === "s" || p.status === "u") return false;
+      if (p.chanceOfPlaying !== null && p.chanceOfPlaying < 75) return false;
+      if (p.tacticalProfile?.trajectory === "dropped_risk") return false;
+      if (getPlayerGwXpts(p, gwId) <= 0.4 && getPlayerHorizonXpts(p, gwId, horizonGws) <= 2) {
+        return false;
+      }
+    }
     if (args.positionId && p.position.id !== args.positionId) return false;
     if (args.maxPriceTenths && p.nowCost > args.maxPriceTenths) return false;
     if (args.minPriceTenths && p.nowCost < args.minPriceTenths) return false;
@@ -1933,9 +2048,6 @@ async function toolScoutPlayers(
       return false;
     }
     if (args.excludeOwned && ctx.ownedPlayerIds.has(p.id)) return false;
-    if (getPlayerGwXpts(p, gwId) <= 0.4 && getPlayerHorizonXpts(p, gwId, horizonGws) <= 2) {
-      return false;
-    }
     return true;
   });
 
@@ -1944,6 +2056,34 @@ async function toolScoutPlayers(
     const hXp = getPlayerHorizonXpts(p, gwId, horizonGws);
     const own = p.selectedByPercent ?? 0;
     switch (sortBy) {
+      case "price_desc":
+        return p.nowCost;
+      case "price_asc":
+        return -p.nowCost;
+      case "total_points":
+        return p.totalPoints;
+      case "event_points":
+        return p.eventPoints ?? 0;
+      case "goals":
+        return p.goalsScored ?? 0;
+      case "assists":
+        return p.assists ?? 0;
+      case "xgi":
+        return p.expectedGoalInvolvements ?? 0;
+      case "ownership_desc":
+        return own;
+      case "transfers_in":
+        return p.transfersInEvent ?? 0;
+      case "transfers_out":
+        return p.transfersOutEvent ?? 0;
+      case "clean_sheets":
+        return p.cleanSheets ?? 0;
+      case "saves":
+        return p.saves ?? 0;
+      case "bonus":
+        return p.bonus ?? 0;
+      case "cost_change_season":
+        return p.costChangeStart ?? 0;
       case "gw_xpts":
         return gwXp;
       case "haul_prob":
@@ -1954,6 +2094,7 @@ async function toolScoutPlayers(
         return (p.tacticalProfile?.calibratedDefcon90 ?? 0) + hXp * 0.2;
       case "differential":
         return hXp * (1 - Math.min(0.6, own / 100));
+      case "value_per_million":
       case "value":
         return hXp / Math.max(40, p.nowCost);
       case "horizon_xpts":
@@ -1962,7 +2103,12 @@ async function toolScoutPlayers(
     }
   };
 
-  baseMatches.sort((a, b) => scoreForSort(b) - scoreForSort(a));
+  baseMatches.sort(
+    (a, b) =>
+      scoreForSort(b) - scoreForSort(a) ||
+      b.totalPoints - a.totalPoints ||
+      (b.selectedByPercent ?? 0) - (a.selectedByPercent ?? 0)
+  );
 
   const excludedByClubCap: Array<{
     name: string;
@@ -1996,7 +2142,9 @@ async function toolScoutPlayers(
   const items: AskScoutPlayerItem[] = picked.map((p) => {
     const clubMembers = scoutFullClubs.get(p.team.id) ?? [];
     const clubCapBlocked =
-      clubMembers.length >= 3 && !ctx.ownedPlayerIds.has(p.id);
+      !isFactualLeaderboard &&
+      clubMembers.length >= 3 &&
+      !ctx.ownedPlayerIds.has(p.id);
     return {
       ...toPlayerStub(p),
       gwXpts: round1(getPlayerGwXpts(p, gwId)),
@@ -2007,6 +2155,18 @@ async function toolScoutPlayers(
       tacticalTags: extractTacticalTags(p),
       ...(clubCapBlocked ? { clubCapBlocked: true } : {}),
       nextFixtures: buildNextFixtures(ctx.dataset, p.team.id, gwId, 3),
+      goals: p.goalsScored ?? 0,
+      assists: p.assists ?? 0,
+      cleanSheets: p.cleanSheets ?? 0,
+      saves: p.saves ?? 0,
+      bonus: p.bonus ?? 0,
+      eventPoints: p.eventPoints ?? 0,
+      xgi: round2(p.expectedGoalInvolvements ?? 0),
+      transfersInEvent: p.transfersInEvent ?? 0,
+      transfersOutEvent: p.transfersOutEvent ?? 0,
+      costChangeStart: p.costChangeStart ?? 0,
+      minutes: p.minutes,
+      penaltiesOrder: p.penaltiesOrder ?? null,
     };
   });
 
@@ -2017,8 +2177,11 @@ async function toolScoutPlayers(
           gwId,
           horizonGws,
           sortBy,
+          mode: effectiveMode,
           positionId: args.positionId ?? null,
           maxPriceTenths: args.maxPriceTenths ?? null,
+          minPriceTenths: args.minPriceTenths ?? null,
+          clubShort: resolvedClub?.shortName ?? null,
           players: items,
         }
       : null;
@@ -2030,6 +2193,7 @@ async function toolScoutPlayers(
     llmData: {
       gwId,
       horizonGws,
+      mode: effectiveMode,
       sortBy,
       club: resolvedClub?.shortName ?? null,
       positionId: args.positionId ?? null,
@@ -2046,9 +2210,24 @@ async function toolScoutPlayers(
           team: p.teamShort,
           pos: p.positionId,
           price: round1(p.priceTenths / 10),
+          costChangeSeason: round1((p.costChangeStart ?? 0) / 10),
           ownPct: p.ownershipPct,
+          seasonPoints: p.seasonPoints,
+          lastGwPoints: p.eventPoints ?? 0,
+          goals: p.goals ?? 0,
+          assists: p.assists ?? 0,
+          cleanSheets: p.cleanSheets ?? 0,
+          saves: p.saves ?? 0,
+          bonus: p.bonus ?? 0,
+          xgi: p.xgi ?? 0,
+          minutes: p.minutes ?? 0,
+          transfersInGw: p.transfersInEvent ?? 0,
+          transfersOutGw: p.transfersOutEvent ?? 0,
+          status: p.status,
+          chanceOfPlaying: p.chanceOfPlaying,
           gwXpts: p.gwXpts,
           horizonXpts: p.horizonXpts,
+          valuePerMillion: round2(p.horizonXpts / Math.max(4, p.priceTenths / 10)),
           haulProbPct: Math.round(p.haulProb * 100),
           defconPer90: p.defconPer90,
           tags: p.tacticalTags,
@@ -2702,6 +2881,254 @@ async function toolGetFixturesAndFdr(
       targetClub: targetRow ? formatRow(targetRow) : null,
       easiestClubs: rows.slice(0, 6).map(formatRow),
       hardestClubs: rows.slice(-4).reverse().map(formatRow),
+    },
+  };
+}
+
+// ── Tool 8B: Premier League Table, Attack/Defence & Set-Piece Takers ────────
+
+async function toolGetLeagueAndClubIntel(
+  args: {
+    mode?: "standings" | "attack_defense" | "set_pieces";
+    club?: string | number | null;
+    limit?: number;
+  },
+  ctx: AskSessionContext
+): Promise<AskToolResult> {
+  const mode: AskLeagueIntelBlock["mode"] =
+    args.mode === "attack_defense" || args.mode === "set_pieces"
+      ? args.mode
+      : "standings";
+
+  const resolvedClub = resolveClubFromQuery(args.club, ctx.dataset);
+  if (args.club !== undefined && args.club !== null && !resolvedClub) {
+    return {
+      toolName: "get_league_and_club_intel",
+      stepKey: "checking_league_intel",
+      uiBlock: null,
+      llmData: {
+        error: "club_not_found",
+        requestedClub: String(args.club),
+        verified2026Clubs: ctx.dataset.teams.map((t) => t.shortName),
+      },
+    };
+  }
+
+  const healthMap = ctx.dataset.clubHealthByTeamId ?? {};
+  const allClubRows: AskLeagueClubRow[] = ctx.dataset.teams
+    .map((team) => {
+      const h = healthMap[team.id];
+      return {
+        teamId: team.id,
+        teamCode: team.code,
+        teamShort: team.shortName,
+        teamName: team.name,
+        leagueRank: h?.leagueRank ?? 20,
+        played: h?.played ?? 0,
+        points: h?.seasonPoints ?? 0,
+        recent5Gf: h?.recent5Gf ?? 0,
+        recent5Ga: h?.recent5Ga ?? 0,
+        attackStrengthRatio: round2(h?.attackStrengthRatio ?? 1),
+        defenceLeakinessRatio: round2(h?.defenceLeakinessRatio ?? 1),
+      };
+    })
+    .sort((a, b) => a.leagueRank - b.leagueRank || b.points - a.points);
+
+  if (mode === "set_pieces") {
+    const targetTeams = resolvedClub
+      ? [resolvedClub]
+      : ctx.dataset.teams
+          .slice()
+          .sort(
+            (a, b) =>
+              (healthMap[a.id]?.leagueRank ?? 20) -
+              (healthMap[b.id]?.leagueRank ?? 20)
+          );
+
+    const buildClubSetPieces = (
+      team: (typeof ctx.dataset.teams)[number]
+    ): AskClubSetPieceEntry => {
+      const roster = ctx.dataset.players.filter(
+        (p) => p.team.id === team.id && p.status !== "u"
+      );
+      const sortByOrder = (
+        key: "penaltiesOrder" | "cornersOrder" | "freekicksOrder"
+      ) =>
+        roster
+          .filter((p) => typeof p[key] === "number" && (p[key] ?? 0) > 0)
+          .sort(
+            (a, b) =>
+              (a[key] ?? 99) - (b[key] ?? 99) ||
+              b.minutes - a.minutes ||
+              b.totalPoints - a.totalPoints
+          );
+
+      return {
+        teamShort: team.shortName,
+        teamCode: team.code,
+        penalties: sortByOrder("penaltiesOrder")
+          .slice(0, 3)
+          .map((p) => ({
+            playerId: p.id,
+            webName: p.webName,
+            order: p.penaltiesOrder!,
+            status: p.status,
+          })),
+        corners: sortByOrder("cornersOrder")
+          .slice(0, 2)
+          .map((p) => ({
+            playerId: p.id,
+            webName: p.webName,
+            order: p.cornersOrder!,
+          })),
+        freekicks: sortByOrder("freekicksOrder")
+          .slice(0, 2)
+          .map((p) => ({
+            playerId: p.id,
+            webName: p.webName,
+            order: p.freekicksOrder!,
+          })),
+      };
+    };
+
+    const allEntries = targetTeams.map(buildClubSetPieces);
+    const cardEntries = resolvedClub ? allEntries : allEntries.slice(0, 6);
+
+    const uiBlock: AskLeagueIntelBlock | null =
+      cardEntries.length > 0
+        ? {
+            kind: "league_intel",
+            mode: "set_pieces",
+            focusClubShort: resolvedClub?.shortName ?? null,
+            clubs: [],
+            setPieces: cardEntries,
+          }
+        : null;
+
+    return {
+      toolName: "get_league_and_club_intel",
+      stepKey: "checking_league_intel",
+      uiBlock,
+      llmData: {
+        mode: "set_pieces",
+        focusClub: resolvedClub?.shortName ?? null,
+        clubs: allEntries.map((e) => ({
+          club: e.teamShort,
+          penalties: e.penalties.map((p) =>
+            p.status !== "a" ? `#${p.order} ${p.webName} (${p.status})` : `#${p.order} ${p.webName}`
+          ),
+          corners: e.corners.map((p) => `#${p.order} ${p.webName}`),
+          freekicks: e.freekicks.map((p) => `#${p.order} ${p.webName}`),
+        })),
+      },
+    };
+  }
+
+  if (mode === "attack_defense") {
+    const strongestAttack = [...allClubRows]
+      .sort((a, b) => b.attackStrengthRatio - a.attackStrengthRatio || b.recent5Gf - a.recent5Gf)
+      .slice(0, 5);
+    const weakestAttack = [...allClubRows]
+      .sort((a, b) => a.attackStrengthRatio - b.attackStrengthRatio || a.recent5Gf - b.recent5Gf)
+      .slice(0, 5);
+    const strongestDefence = [...allClubRows]
+      .sort((a, b) => a.defenceLeakinessRatio - b.defenceLeakinessRatio || a.recent5Ga - b.recent5Ga)
+      .slice(0, 5);
+    const leakiestDefence = [...allClubRows]
+      .sort((a, b) => b.defenceLeakinessRatio - a.defenceLeakinessRatio || b.recent5Ga - a.recent5Ga)
+      .slice(0, 5);
+
+    const focusRow = resolvedClub
+      ? allClubRows.find((r) => r.teamId === resolvedClub.id) ?? null
+      : null;
+
+    const cardClubs = focusRow ? [focusRow] : strongestAttack.slice(0, 5);
+    const uiBlock: AskLeagueIntelBlock | null =
+      cardClubs.length > 0
+        ? {
+            kind: "league_intel",
+            mode: "attack_defense",
+            focusClubShort: resolvedClub?.shortName ?? null,
+            clubs: cardClubs,
+            setPieces: [],
+          }
+        : null;
+
+    return {
+      toolName: "get_league_and_club_intel",
+      stepKey: "checking_league_intel",
+      uiBlock,
+      llmData: {
+        mode: "attack_defense",
+        focusClub: focusRow,
+        strongestAttack: strongestAttack.map((c) => ({
+          club: c.teamShort,
+          rank: c.leagueRank,
+          attackRatio: c.attackStrengthRatio,
+          last5Gf: c.recent5Gf,
+        })),
+        weakestAttack: weakestAttack.map((c) => ({
+          club: c.teamShort,
+          rank: c.leagueRank,
+          attackRatio: c.attackStrengthRatio,
+          last5Gf: c.recent5Gf,
+        })),
+        strongestDefence: strongestDefence.map((c) => ({
+          club: c.teamShort,
+          rank: c.leagueRank,
+          leakinessRatio: c.defenceLeakinessRatio,
+          last5Ga: c.recent5Ga,
+        })),
+        leakiestDefence: leakiestDefence.map((c) => ({
+          club: c.teamShort,
+          rank: c.leagueRank,
+          leakinessRatio: c.defenceLeakinessRatio,
+          last5Ga: c.recent5Ga,
+        })),
+      },
+    };
+  }
+
+  // Standings mode
+  const limit = Math.max(5, Math.min(20, Math.trunc(Number(args.limit ?? 6) || 6)));
+  const focusIdx = resolvedClub
+    ? allClubRows.findIndex((r) => r.teamId === resolvedClub.id)
+    : -1;
+  const cardClubs =
+    focusIdx >= 0
+      ? allClubRows.slice(
+          Math.max(0, focusIdx - 2),
+          Math.min(allClubRows.length, focusIdx + 3)
+        )
+      : allClubRows.slice(0, Math.min(6, limit));
+
+  const uiBlock: AskLeagueIntelBlock | null =
+    cardClubs.length > 0
+      ? {
+          kind: "league_intel",
+          mode: "standings",
+          focusClubShort: resolvedClub?.shortName ?? null,
+          clubs: cardClubs,
+          setPieces: [],
+        }
+      : null;
+
+  return {
+    toolName: "get_league_and_club_intel",
+    stepKey: "checking_league_intel",
+    uiBlock,
+    llmData: {
+      mode: "standings",
+      focusClub: focusIdx >= 0 ? allClubRows[focusIdx] : null,
+      table: allClubRows.map((c) => ({
+        rank: c.leagueRank,
+        club: c.teamShort,
+        name: c.teamName,
+        played: c.played,
+        pts: c.points,
+        last5Gf: c.recent5Gf,
+        last5Ga: c.recent5Ga,
+      })),
     },
   };
 }
@@ -3562,6 +3989,11 @@ export async function executeAskTool(
     case "get_fixtures_and_fdr":
       return toolGetFixturesAndFdr(
         args as Parameters<typeof toolGetFixturesAndFdr>[0],
+        ctx
+      );
+    case "get_league_and_club_intel":
+      return toolGetLeagueAndClubIntel(
+        args as Parameters<typeof toolGetLeagueAndClubIntel>[0],
         ctx
       );
     case "get_doctor_intel":

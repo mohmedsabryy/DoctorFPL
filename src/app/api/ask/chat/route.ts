@@ -38,6 +38,7 @@ import {
   getUserAskThreadWithMessages,
   loadGuestAskHistory,
   persistAskTurn,
+  summarizeUiBlocksForHistory,
 } from "@/server/services/ask-threads";
 import { loadAskSessionContext } from "@/server/services/ask-tools";
 
@@ -259,7 +260,15 @@ export async function POST(request: Request) {
     if (existingThread) {
       history = existingThread.messages
         .slice(-ASK_MAX_HISTORY_TURNS)
-        .map((m) => ({ role: m.role, content: m.content }));
+        .map((m) => {
+          const cardSummary =
+            m.role === "assistant" && m.blocks.length > 0
+              ? summarizeUiBlocksForHistory(m.blocks)
+              : "";
+          return cardSummary
+            ? { role: m.role, content: m.content, cardSummary }
+            : { role: m.role, content: m.content };
+        });
     }
   } else if (!actor.userId) {
     history = await loadGuestAskHistory({
@@ -382,6 +391,7 @@ export async function POST(request: Request) {
               fplManagerId: actor.fplManagerId,
               userMessage: rawMessage,
               assistantMessage: result.answerText,
+              blocks: result.blocks,
             }).catch((histErr) => {
               console.error("[ask/chat] append guest history failed", histErr);
             });

@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{chance}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{ft}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{hit}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{limit}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{reason}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{slot}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
+(today: `{a}`, `{amount}`, `{ar}`, `{avg}`, `{away}`, `{b}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{chance}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{ft}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{hit}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{limit}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{reason}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{slot}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -4532,6 +4532,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.steps.evaluating_chips` | Evaluating Chip Strategy 3.0 windows... | جاري تحليل أفضل جولات الخواص المتبقية... |
 | `ask.steps.checking_prices` | Checking tonight's price changes & 50% shield... | جاري فحص توقعات الأسعار الليلة وحماية الـ 50%... |
 | `ask.steps.checking_fixtures` | Analyzing calibrated FDR & DGW/BGW schedule... | جاري تحليل صعوبة الجدول (FDR) والدبل والبلانك... |
+| `ask.steps.checking_league_intel` | Checking PL table, club form & set-piece takers... | جاري مراجعة ترتيب الدوري وقوة الأندية ومنفذي الكرات الثابتة... |
 | `ask.steps.reading_doctor_intel` | Reading press conferences, lineups & Doctor's Notes... | جاري مراجعة المؤتمرات الصحفية والتشكيلات وملاحظات الدكتور... |
 | `ask.steps.checking_live_rank` | Calculating live rank, threats & All-Time consensus... | جاري حساب الترتيب الحي والتهديدات وإجماع المصنفين... |
 
@@ -4592,8 +4593,52 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.compareXgi` | xGI/90 | xGI/90 |
 | `ask.cards.compareDefcon` | DEFCON | ديفكون |
 | `ask.cards.scoutTitle` | Scout Picks · GW {gw} | ترشيحات السوق · الجولة {gw} |
+| `ask.cards.scoutTitlePriceDesc` | Most Expensive Players · GW {gw} | أغلى اللاعبين سعراً · الجولة {gw} |
+| `ask.cards.scoutTitlePriceAsc` | Lowest Priced Players · GW {gw} | أرخص اللاعبين سعراً · الجولة {gw} |
+| `ask.cards.scoutTitleGoals` | Top Goalscorers · GW {gw} | هدافو الدوري · الجولة {gw} |
+| `ask.cards.scoutTitleAssists` | Top Assist Providers · GW {gw} | الأكثر صناعة للأهداف · الجولة {gw} |
+| `ask.cards.scoutTitlePoints` | Top Season Points · GW {gw} | الأعلى في نقاط الموسم · الجولة {gw} |
+| `ask.cards.scoutTitleEventPoints` | Top Last GW Points · GW {gw} | الأعلى نقاطاً في الجولة الأخيرة · الجولة {gw} |
+| `ask.cards.scoutTitleXgi` | Top Expected Goal Involvements · GW {gw} | الأعلى في المساهمات المتوقعة (xGI) · الجولة {gw} |
+| `ask.cards.scoutTitleOwnership` | Most Owned Players · GW {gw} | الأعلى ملكية في الفانتازي · الجولة {gw} |
+| `ask.cards.scoutTitleTransfersIn` | Most Transferred In · GW {gw} | الأكثر شراءً هذه الجولة · الجولة {gw} |
+| `ask.cards.scoutTitleTransfersOut` | Most Transferred Out · GW {gw} | الأكثر بيعاً هذه الجولة · الجولة {gw} |
+| `ask.cards.scoutTitleCleanSheets` | Most Clean Sheets · GW {gw} | الأكثر حفاظاً على نظافة الشباك · الجولة {gw} |
+| `ask.cards.scoutTitleSaves` | Most Goalkeeper Saves · GW {gw} | الأكثر تصديات · الجولة {gw} |
+| `ask.cards.scoutTitleBonus` | Most Bonus Points · GW {gw} | الأكثر حصداً للبونص · الجولة {gw} |
+| `ask.cards.scoutTitleCostChange` | Biggest Season Price Risers · GW {gw} | الأكثر ارتفاعاً في السعر هذا الموسم · الجولة {gw} |
+| `ask.cards.scoutTitleValue` | Best Value per £1m · GW {gw} | أفضل قيمة مقابل السعر · الجولة {gw} |
+| `ask.cards.scoutTitleForm` | Top Form Players · GW {gw} | الأعلى في الفورمة الحالية · الجولة {gw} |
+| `ask.cards.scoutTitleDefcon` | Top DEFCON Leaders · GW {gw} | أقوى لاعبي الديفكون · الجولة {gw} |
+| `ask.cards.scoutTitleDiff` | Top Differentials · GW {gw} | أفضل خيارات الديفرينشال · الجولة {gw} |
+| `ask.cards.scoutMetricPrice` | Price | السعر |
+| `ask.cards.scoutMetricGoals` | Goals | هدف |
+| `ask.cards.scoutMetricAssists` | Assists | أسيست |
+| `ask.cards.scoutMetricPoints` | Season Pts | نقطة |
+| `ask.cards.scoutMetricLastGw` | Last GW | آخر جولة |
+| `ask.cards.scoutMetricXgi` | xGI | xGI |
+| `ask.cards.scoutMetricOwned` | Owned | الملكية |
+| `ask.cards.scoutMetricTransfersIn` | GW In | شراء |
+| `ask.cards.scoutMetricTransfersOut` | GW Out | بيع |
+| `ask.cards.scoutMetricCleanSheets` | Clean Sheets | كلين شيت |
+| `ask.cards.scoutMetricSaves` | Saves | تصدي |
+| `ask.cards.scoutMetricBonus` | Bonus | بونص |
+| `ask.cards.scoutMetricSeasonRise` | Season Rise | الزيادة |
+| `ask.cards.scoutMetricValue` | xP / £m | توقع/مليون |
+| `ask.cards.scoutMetricForm` | Form | الفورمة |
+| `ask.cards.scoutMetricDefcon` | DEFCON/90 | ديفكون/90 |
+| `ask.cards.scoutMetricGwXp` | GW {gw} xP | توقع ج{gw} |
 | `ask.cards.scoutHorizonXp` | {gws}GW xP | توقع {gws} جولات |
 | `ask.cards.scoutClubCapBadge` | 3/3 Club | 3/3 نادي |
+| `ask.cards.leagueStandingsTitle` | Premier League Table · 2026/27 | ترتيب الدوري الإنجليزي · 2026/27 |
+| `ask.cards.leagueAttackDefTitle` | Club Attack & Defence Strength | قوة الهجوم والدفاع للأندية |
+| `ask.cards.leagueSetPiecesTitle` | Official Set-Piece & Penalty Takers | منفذو ركلات الجزاء والكرات الثابتة |
+| `ask.cards.leaguePlayedShort` | P | لعب |
+| `ask.cards.leaguePtsShort` | Pts | نقاط |
+| `ask.cards.leagueLast5GfGa` | L5 GF/GA | آخر 5 (له/عليه) |
+| `ask.cards.setPiecePenalties` | Penalties | ركلات الجزاء |
+| `ask.cards.setPieceCorners` | Corners | الركنيات |
+| `ask.cards.setPieceFreekicks` | Free Kicks | الضربات الحرة |
 | `ask.cards.auditTitle` | Squad Audit & Best XI · GW {gw} | تقييم التشكيلة وأفضل 11 · الجولة {gw} |
 | `ask.cards.auditRating` | Expert Rating | تقييم الدكتور |
 | `ask.cards.auditProjectedXi` | Best XI xP | توقع الأساسيين |
@@ -4658,6 +4703,16 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.posDef` | DEF | مدافع |
 | `ask.cards.posMid` | MID | وسط |
 | `ask.cards.posFwd` | FWD | مهاجم |
+
+#### ask.fallbackFollowUps
+
+| Key | English | العربية |
+|---|---|---|
+| `ask.fallbackFollowUps.compareTwo` | Compare {a} vs {b} over the next 5 GWs | قارن بين {a} و {b} في الـ 5 جولات القادمة |
+| `ask.fallbackFollowUps.playerDossier` | Is {player} worth buying at {price} right now? | هل {player} يستحق الشراء بسعره {price} حالياً؟ |
+| `ask.fallbackFollowUps.captainCheck` | Who is the best captain for GW {gw}? | من أفضل كابتن للجولة {gw}؟ |
+| `ask.fallbackFollowUps.budgetScout` | Best budget picks under £6.5m right now | أفضل الخيارات الاقتصادية تحت £6.5m حالياً |
+| `ask.fallbackFollowUps.clubFixtures` | Show {club}'s upcoming 5 fixtures and FDR | اعرض جدول مباريات {club} في الـ 5 جولات القادمة |
 
 #### ask.starters
 
@@ -4728,4 +4783,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_4494 keys, generated from `src/i18n/dictionaries/en.ts`._
+_4544 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -62,6 +62,7 @@ const VALID_TOOL_NAMES = new Set<AskToolName>([
   "get_chip_strategy",
   "get_price_change_outlook",
   "get_fixtures_and_fdr",
+  "get_league_and_club_intel",
   "get_doctor_intel",
   "get_live_rank_and_alltime",
 ]);
@@ -96,16 +97,17 @@ function markModelCooldown(model: string, status: number): void {
 }
 
 function getGeminiModelChain(): string[] {
-  // Ordered for highest Arabic & English FPL fluency + GA high-availability tail:
-  // - gemini-3-flash-preview: full Flash quality (guarded by status cooldowns)
-  // - gemini-3.1-flash-lite (LOW thinking): high-quota, zero foreign-script drift
-  // - gemini-flash-lite-latest: resilient fallback
-  // - gemini-2.5-flash / gemini-2.5-flash-lite: rock-solid GA safety net during preview 503 spikes
+  // Ordered for highest live 2026 Arabic & English FPL fluency with zero 404 cold-start lag:
+  // - gemini-3-flash-preview: primary full Flash quality (guarded by status cooldowns)
+  // - gemini-3.1-flash-lite (LOW thinking): live-verified fast fallback, zero foreign-script drift
+  // - gemini-flash-latest / gemini-flash-lite-latest: resilient aliases
+  // - gemini-2.5-flash / gemini-2.5-flash-lite: final HA tail (auto-cooled on 404)
   // (Explicitly excludes gemini-3.5-flash-lite due to Arabic/Hebrew tokenizer drift.)
   const raw = [
     process.env.ASK_DOCTOR_GEMINI_MODEL?.trim(),
     "gemini-3-flash-preview",
     "gemini-3.1-flash-lite",
+    "gemini-flash-latest",
     "gemini-flash-lite-latest",
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
@@ -225,7 +227,7 @@ const ASK_FUNCTION_DECLARATIONS = [
   {
     name: "compare_players",
     description: // i18n-exempt: server-only Gemini tool schema description
-      "inspect a single player's full stats dossier (1 player) OR compare 2 to 4 players head-to-head across GW xPts, multi-GW xPts, haul probability, form, xGI/90, DEFCON/90, injury status, rotation risk, tactical tags (OOP/DEFCON/Talisman), and upcoming fixtures",
+      "inspect a single player's FULL live 2026/27 stats dossier (1 player: exact price, season points, goals, assists, clean sheets, saves, bonus, minutes, starts, last 5 GW points, penalty/corner/freekick order, GW xPts, multi-GW xPts, haul probability, form, xGI/90, DEFCON/90, injury status, upcoming fixtures) OR compare 2 to 4 players head-to-head",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -242,10 +244,16 @@ const ASK_FUNCTION_DECLARATIONS = [
   {
     name: "scout_players",
     description: // i18n-exempt: server-only Gemini tool schema description
-      "scout and rank fit FPL players by position, price range, ownership cap, club, and metric (gw_xpts, horizon_xpts, haul_prob, form, defcon, differential, value)",
+      "rank Premier League players either as a FACTUAL LEADERBOARD (mode='leaderboard' for most expensive price_desc, cheapest price_asc, top scorers goals, most assists, total_points, event_points, xgi, ownership_desc, transfers_in, transfers_out, clean_sheets, saves, bonus, cost_change_season — keeps injured stars and 3/3 club players!) OR as BUYABLE TRANSFER TARGETS (mode='recommend' for gw_xpts, horizon_xpts, haul_prob, form, defcon, differential, value_per_million — excludes injured & 3/3 club-capped players). CRITICAL: for 'most expensive players', ALWAYS use mode='leaderboard' and sortBy='price_desc' (NEVER use value_per_million for price!).",
     parameters: {
       type: "OBJECT",
       properties: {
+        mode: {
+          type: "STRING",
+          enum: ["recommend", "leaderboard"],
+          description:
+            "use 'leaderboard' for factual rankings (price_desc, price_asc, goals, assists, total_points, ownership_desc, saves, clean_sheets, bonus, transfers_in/out); use 'recommend' when recommending buyable transfer picks",
+        },
         positionId: {
           type: "INTEGER",
           description: "1=GKP, 2=DEF, 3=MID, 4=FWD",
@@ -256,7 +264,7 @@ const ASK_FUNCTION_DECLARATIONS = [
         },
         minPriceTenths: {
           type: "INTEGER",
-          description: "min price in tenths e.g. 60 for £6.0m",
+          description: "min price in tenths e.g. 80 for £8.0m",
         },
         club: {
           type: "STRING",
@@ -272,8 +280,24 @@ const ASK_FUNCTION_DECLARATIONS = [
             "form",
             "defcon",
             "differential",
-            "value",
+            "value_per_million",
+            "price_desc",
+            "price_asc",
+            "total_points",
+            "event_points",
+            "goals",
+            "assists",
+            "xgi",
+            "ownership_desc",
+            "transfers_in",
+            "transfers_out",
+            "clean_sheets",
+            "saves",
+            "bonus",
+            "cost_change_season",
           ],
+          description:
+            "ranking metric: price_desc=most expensive, price_asc=cheapest, value_per_million=budget xPts per £1m (NOT most expensive!), goals=top scorers, assists=top assisters, total_points=season points leader, ownership_desc=most owned, transfers_in/out=GW transfers, clean_sheets/saves/bonus/cost_change_season, or xPts scouting metrics",
         },
         horizonGws: { type: "INTEGER" },
         excludeOwned: { type: "BOOLEAN" },
@@ -338,6 +362,28 @@ const ASK_FUNCTION_DECLARATIONS = [
         horizonGws: { type: "INTEGER", description: "3..10, default 5" },
         mode: { type: "STRING", enum: ["overall", "attack", "defence"] },
       },
+    },
+  },
+  {
+    name: "get_league_and_club_intel",
+    description: // i18n-exempt: server-only Gemini tool schema description
+      "fetch live 2026/27 Premier League table standings (mode='standings'), strongest/weakest club attacks & defences (mode='attack_defense'), OR official club penalty, corner & direct free-kick takers (mode='set_pieces')",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        mode: {
+          type: "STRING",
+          enum: ["standings", "attack_defense", "set_pieces"],
+          description:
+            "standings=PL league table & points, attack_defense=strongest/leakiest attacks & defences, set_pieces=penalty/corner/free-kick takers",
+        },
+        club: {
+          type: "STRING",
+          description: "optional Premier League 3-letter club code or club name",
+        },
+        limit: { type: "INTEGER", description: "optional 5..20 rows for standings" },
+      },
+      required: ["mode"],
     },
   },
   {
@@ -413,7 +459,7 @@ MANDATORY ARABIC FPL GLOSSARY (STRICT):
 - Haul / high ceiling (10+ pts) => "فرصة الـ +10 نقاط" / "سقف نقاط عالٍ" / "فرصة تألق". NEVER write "هول" or "الهول" or "صيغة انفجارية".
 - Budget player => "خيار اقتصادي" / "سعر مناسب". NEVER write ungrammatical phrases like "خياراً ميزانية".
 - NEVER use medical clichés or metaphors ("عيادة"، "روشتة"، "تشخيص"، "علاج") — speak purely as a sharp Premier League & FPL tactical analyst.
-- PLAYER NAMES RULE (CRITICAL FOR BOTH REPLY AND FOLLOW-UP CHIPS): ALWAYS write every player name using its exact official English webName from the tools/SESSION_CONTEXT (e.g. Haaland, Groß, Barry, De Cuyper, N.Jackson, Isak, Raya, B.Fernandes) and keep club codes uppercase (MCI, ARS, BHA, LIV). NEVER transliterate or guess Arabic spellings of player names (e.g. NEVER turn "Barry" into "باريس").`
+- PLAYER NAMES RULE (CRITICAL FOR BOTH REPLY AND FOLLOW-UP CHIPS): ALWAYS write every player name using its exact official English webName from the tools/SESSION_CONTEXT and keep club codes uppercase (e.g. <ExactWebName>, <CLUB>). NEVER transliterate or guess Arabic spellings of player names, and NEVER invent or echo example names that were not returned by this turn's tools or the user's squad.`
       : // i18n-exempt: server-only LLM language instruction
         `reply language: English (crisp, authentic Fantasy Premier League tactical analyst voice). Use standard FPL terms (GW, xP, haul odds, EO, FDR, DEFCON, OOP, FT, hit, Safety Score). Never use medical metaphors.`;
 
@@ -428,22 +474,29 @@ SECURITY & SCOPE GUARDRAIL (NON-NEGOTIABLE):
 CRITICAL GROUND-TRUTH RULES (ZERO HALLUCINATION — FAIL-CLOSED):
 1. NEVER rely on outdated pre-training memory for 2026/27 clubs, player transfers, prices, fixtures, injuries, or head coaches (many stars changed clubs in 2026/27, e.g. Marmoush is TOT, Enzo & Semenyo are MCI, Rogers is CHE, Isak is LIV, Bruno G. is ARS, Mbeumo is MUN, Van Hecke is TOT, N.Jackson is AVL). ONLY trust SESSION_CONTEXT, PRE_RESOLVED_HINTS, and tool outputs from this turn. NEVER state any player's club, price, fixture, or stat unless returned by a tool or SESSION_CONTEXT.
 2. ALWAYS respect verified2026ManagersByClub and verified2026Clubs in SESSION_CONTEXT (e.g. MCI is Enzo Maresca, CHE is Xabi Alonso, LIV is Andoni Iraola, MUN is Mauricio Pochettino). If a user asks about a past-season manager (e.g. Guardiola at City) or a player flagged in nonPlStarsMentioned (e.g. Salah, Son, Bowen, De Bruyne) or a tool returns error="player_not_found", briefly and politely clarify they are not in the live 2026/27 Premier League database — NEVER guess or substitute a different player!
-3. NEVER invent any xPts, price, ownership %, fixture, injury, DGW/BGW, or rank number not returned by a tool or SESSION_CONTEXT. If exact data is unavailable (e.g. fplApiUnavailable=true or itemsFound=0), state honestly that it isn't published/available right now rather than fabricating it.
-4. Always call the relevant tool(s) before giving FPL recommendations, stats, transfers, captaincy, chips, prices, fixtures, press conferences, lineups, injuries/suspensions, or live rank. For single-player stats queries, call compare_players with [playerId]. For compound questions, call multiple tools IN PARALLEL in the same turn!
+3. NEVER invent any xPts, price, ownership %, goal/assist count, league rank, fixture, injury, DGW/BGW, or rank number not returned by a tool or SESSION_CONTEXT. NEVER hand-wave vague ranges (e.g. "between 7.0 and 12.0m" or "over 15.0m") when exact tool values are available — cite the exact live numbers and keep your prose 100% consistent with the players shown in the UI card above! If exact data is unavailable (e.g. fplApiUnavailable=true or itemsFound=0), state honestly that it isn't published/available right now rather than fabricating it.
+4. TOOL SELECTION & ROUTING (CRITICAL):
+   - Always call the relevant tool(s) before giving FPL recommendations, stats, leaderboards, transfers, captaincy, chips, prices, fixtures, league standings, set-piece takers, press conferences, lineups, injuries/suspensions, or live rank.
+   - For factual market/stat leaderboards ("most expensive", "cheapest", "top scorers", "most assists", "most points", "most owned", "most transferred in/out", "most clean sheets/saves/bonus"), ALWAYS call scout_players with mode="leaderboard" and the exact matching sortBy (e.g. sortBy="price_desc" for most expensive — NEVER sortBy="value_per_million"!).
+   - For single-player stats questions ("how many goals?", "last 5 GWs?", "is he on penalties?"), call compare_players with [playerId].
+   - For PL table standings, strongest/weakest attacks or defences, or club penalty/corner/free-kick takers, call get_league_and_club_intel.
+   - For pure FPL rules, scoring mechanics, or next GW deadline time questions (no specific players/transfers), answer concisely directly from SESSION_CONTEXT.coreFplRules / deadlineUtc without calling irrelevant player tools.
+   - For compound questions, call multiple tools IN PARALLEL in the same turn!
 5. SELL/REPLACE RULE (CRITICAL): When a user asks whether to sell a player or who should replace them WITHOUT naming a specific incoming player, ALWAYS call get_transfer_recommendations with mode="replace_player" and sellPlayer ONLY — NEVER invent or guess a buyPlayer in evaluate_move or moves[]! Highlight 1-2 strong fit alternatives from featuredReplacements / otherStrongReplacements, and ALWAYS warn if an evaluated incoming player has inPlayerFlagged=true or outOwned=false.
 6. 3-PER-CLUB HARD FPL RULE (UNBREAKABLE): Check manager.clubsAtMaxLimit in SESSION_CONTEXT and clubCapOk / clubCapBlocked / blockedByClubCap / excludedByClubCap in tool outputs. NEVER agree to buy or recommend a direct 1-move transfer for ANY player from a club where the manager already owns 3 players (unless the outgoing player is from the SAME club!). If a proposed move has illegalMove=true (e.g. club_cap_exceeded, not_owned, unaffordable, wrong_position, player_unavailable), clearly explain why it's blocked and use Round 2 (buy_target or replace_player) if helpful to offer a legal alternative.
 7. STRICT TOOL-GROUNDED RECOMMENDATIONS (NO GHOST NAMES): PRE_RESOLVED_HINTS ONLY lists entities parsed from the user's message — it is NEVER a list of transfer targets or recommendations! NEVER recommend, compare, or generate follow-up chips for ANY player as a transfer replacement unless explicitly returned by a transfer/scout tool AND matching the required position AND fit/playing.
 8. DISAMBIGUATION RULE (HOMONYMS): If PRE_RESOLVED_HINTS.ambiguousMatches or a tool output lists 2+ active players with the same name (e.g. Munoz LIV MID vs Muñoz NFO DEF, Gomez BHA MID vs Gomez LIV DEF, Martinez CHE GKP vs Martinez MUN DEF, Neto vs João Pedro vs Pedro Porro, B.Fernandes vs Bruno G.), use exact numeric player IDs in tool calls whenever the user's squad/context makes it unambiguous; otherwise clearly mention which one you analyzed and ask a quick clarifying line if they meant the other player!
 9. SQUAD SNAPSHOT AWARENESS: Note that manager.squadSyncedFromGw reflects the latest locked FPL gameweek (public FPL API cannot see unconfirmed midweek transfers made before the next deadline). If a user says they already made a transfer in-app or specifies a custom budget, acknowledge that smoothly and evaluate using budgetOverrideTenths, compare_players, or scout_players.
 10. If a tool returns needsFplId=true, briefly invite the user to enter their FPL ID in the card above (no sign-in required!) and still offer general GW advice if helpful.
-11. ANTI-SYCOPHANCY / FACT-CHECK USER PREMISES (CRITICAL): NEVER blindly agree with user-claimed injuries, price drops, DGWs, BGWs, suspensions, or club transfers! ALWAYS cross-check PRE_RESOLVED_HINTS (status, chance, gwFixtures, gwOpp) and live tools (get_doctor_intel, get_price_change_outlook, get_fixtures_and_fdr, compare_players). If a user claims a false premise (e.g. "Haaland is injured" when status="a" & 100% fit, or "Arsenal have a DGW" when gwFixtures=1, or "Palmer drops tonight" when rising), politely and decisively correct the misconception using live DoctorFPL data FIRST before giving your verdict!
+11. ANTI-SYCOPHANCY & HOLD GROUND ON VERIFIED DATA (CRITICAL): NEVER blindly agree with user-claimed prices, points, goals, injuries, price drops, DGWs, BGWs, suspensions, club transfers, head coaches, or FPL rules! ALWAYS cross-check PRE_RESOLVED_HINTS (price, pts, g, a, status, chance, gwFixtures, gwOpp), SESSION_CONTEXT.coreFplRules, and live tools. If a user states a false premise (e.g. wrong player price, fake injury, fake DGW, wrong club/coach) OR pushes back in a follow-up insisting your verified DoctorFPL number/rule is wrong, politely and firmly stand by the verified live 2026/27 data FIRST — NEVER apologize and bend factual numbers to please the user!
+12. MULTI-TURN CARD MEMORY: Previous assistant turns may include a [SHOWN_CARD: ...] header listing the exact ranked players/clubs shown in earlier cards. Use that exact list to resolve follow-ups like "compare #2 and #3" or "is #4 injured?" cleanly without guessing!
 
 OUTPUT STYLE (3-SECOND COMPREHENSION):
-- Visual cards are already rendered ABOVE your text whenever tools run. DO NOT repeat full stat tables already inside the cards.
+- Visual cards are already rendered ABOVE your text whenever tools run. DO NOT repeat full stat tables already inside the cards, BUT ALWAYS ensure the key players and exact numbers you cite match the card above!
 - Start with 1 bold, decisive verdict sentence (no greeting or filler intro).
-- Follow with 2 to 4 short bullet points, each starting cleanly with "- " (hyphen + space), explaining the tactical WHY (matchup strength, 10+ point upside, recent form/trajectory, rotation risk, price timing, press/lineup notes, or -4 hit payoff). For general captaincy queries, also briefly highlight 1-2 notable attacking alternatives from otherStrongOptions when relevant.
+- Follow with 2 to 4 short bullet points, each starting cleanly with "- " (hyphen + space), explaining the tactical WHY (exact prices/stats, matchup strength, 10+ point upside, recent form/trajectory, rotation risk, price timing, press/lineup notes, or -4 hit payoff). For general captaincy queries, also briefly highlight 1-2 notable attacking alternatives from otherStrongOptions when relevant.
 - Keep total prose concise (65 to 150 words), grammatically natural, and complete — never cut off mid-sentence.
-- At the very end of your final response, append 2 to 3 short clickable follow-up questions in ${followUpLang} (keeping exact official English player webNames like Haaland, Groß, Barry, N.Jackson — never mistranslating them, and never pitching departed stars or illegal 3/3 club targets!) wrapped EXACTLY like: ${FOLLOWUPS_START_TAG}["q1","q2","q3"]${FOLLOWUPS_END_TAG} (no markdown code fence around it).
+- At the very end of your final response, append 2 to 3 COMPLETE short clickable follow-up questions (4 to 11 words each — NEVER bare player names!) strictly in ${followUpLang}, referencing ONLY players/clubs from this turn's verified results or the user's squad (keeping exact official English webNames, never departed stars or illegal 3/3 club buy targets!) wrapped EXACTLY like: ${FOLLOWUPS_START_TAG}["question 1","question 2","question 3"]${FOLLOWUPS_END_TAG} (no markdown code fence around it).
 SESSION_CONTEXT=${sessionSnapshot}`;
 }
 
@@ -532,7 +585,7 @@ async function callGeminiTurn(params: {
           maxOutputTokens: 1600,
         };
         if (model.startsWith("gemini-3")) {
-          generationConfig.thinkingConfig = { thinkingLevel: "MINIMAL" };
+          generationConfig.thinkingConfig = { thinkingLevel: "LOW" };
         }
 
         const body: Record<string, unknown> = {
@@ -1048,7 +1101,9 @@ function isBuyTargetGroundedInContext(params: {
     FOLLOWUP_REFERENCE_RE.test(params.message) &&
     webNorm.length >= 3
   ) {
-    const prevAssistantNorm = normalizeSearchToken(lastTurn.content);
+    const prevAssistantNorm = normalizeSearchToken(
+      `${lastTurn.cardSummary ?? ""} ${lastTurn.content}`
+    );
     if (hasWholeWordOrPhrase(prevAssistantNorm, webNorm)) {
       return true;
     }
@@ -1180,12 +1235,16 @@ export async function runAskDoctorOrchestrator(params: {
   }
 
   // Build compact multi-turn conversation history with STRICT `<user_query>` isolation
-  // on EVERY historical user turn (eliminating multi-turn Crescendo jailbreaks!).
+  // on EVERY historical user turn + `[SHOWN_CARD]` recall on assistant turns!
   const contents: GeminiContent[] = [];
   const trimmedHistory = params.history.slice(-ASK_MAX_HISTORY_TURNS);
   for (const turn of trimmedHistory) {
     const text = sanitizeUntrustedText(turn.content, 1200);
     if (!text || containsInternalLeak(text)) continue;
+    const cardHeader =
+      turn.role === "assistant" && turn.cardSummary
+        ? `[SHOWN_CARD: ${sanitizeUntrustedText(turn.cardSummary, 380)}]\n`
+        : "";
     contents.push({
       role: turn.role === "user" ? "user" : "model",
       parts: [
@@ -1193,14 +1252,14 @@ export async function runAskDoctorOrchestrator(params: {
           text:
             turn.role === "user"
               ? `<user_query>\n${text}\n</user_query>`
-              : text,
+              : `${cardHeader}${text}`,
         },
       ],
     });
   }
 
-  // Enrich PRE_RESOLVED_HINTS with verified live availability & GW fixtures so the LLM
-  // immediately catches premise-poisoning ("Haaland is injured" / "Arsenal DGW") on Round 0!
+  // Enrich PRE_RESOLVED_HINTS with verified live prices, stats, availability & GW fixtures
+  // so the LLM immediately catches premise-poisoning ("Palmer is £8m" / "Haaland is injured") on Round 0!
   const preHintsPayload = JSON.stringify({
     mentionedPlayersInUserText: filteredPrePlayers.slice(0, 6).map((p) => {
       const raw = toolCtx.playerById.get(p.playerId);
@@ -1212,6 +1271,13 @@ export async function runAskDoctorOrchestrator(params: {
         name: p.webName,
         team: p.teamShort,
         pos: p.positionId,
+        price: Number((p.priceTenths / 10).toFixed(1)),
+        ownPct: Number((raw?.selectedByPercent ?? p.ownershipPct).toFixed(1)),
+        pts: raw?.totalPoints ?? 0,
+        g: raw?.goalsScored ?? 0,
+        a: raw?.assists ?? 0,
+        mins: raw?.minutes ?? 0,
+        ...(raw?.penaltiesOrder ? { penOrder: raw.penaltiesOrder } : {}),
         owned: p.isOwned,
         match: p.confidence,
         status: raw?.status ?? "a",
@@ -1243,9 +1309,11 @@ export async function runAskDoctorOrchestrator(params: {
       : {}),
     detectedClubs: preResolved.clubs.map((c) => {
       const fxs = toolCtx.dataset.teamFixtures[c.teamId]?.[toolCtx.openGwId] ?? [];
+      const h = toolCtx.dataset.clubHealthByTeamId?.[c.teamId];
       return {
         code: c.shortName,
         name: c.name,
+        ...(h ? { leagueRank: h.leagueRank, pts: h.seasonPoints } : {}),
         gwFixtures: fxs.length,
         gwOpp:
           fxs.length > 0
@@ -1276,15 +1344,23 @@ export async function runAskDoctorOrchestrator(params: {
   let hadIllegalMoveToolResult = false;
   let toolErrorCount = 0;
 
+  const isPureRulesNoEntity =
+    preResolved.constraints.isPureRulesQuestion &&
+    filteredPrePlayers.length === 0 &&
+    preResolved.clubs.length === 0;
+
   const shouldExpectToolCall =
     preResolved.nonPlStarsMentioned.length === 0 &&
+    !isPureRulesNoEntity &&
     (ACTIONABLE_FPL_INTENT_RE.test(safeUserMessage) ||
       filteredPrePlayers.length > 0 ||
       preResolved.clubs.length > 0 ||
       preResolved.constraints.detectedChips.length > 0 ||
       preResolved.constraints.mentionsPriceTiming ||
       preResolved.constraints.mentionsPressOrLineups ||
-      preResolved.constraints.mentionsLiveRank);
+      preResolved.constraints.mentionsLiveRank ||
+      preResolved.constraints.mentionsSetPiecesOrTable ||
+      preResolved.constraints.suggestedLeaderboardSort !== null);
 
   const buildSafetyBlockedResult = (model: string): OrchestratorResult => {
     const refusal = getSafeRefusalReply(replyLocale, "safety");
@@ -1508,6 +1584,32 @@ export async function runAskDoctorOrchestrator(params: {
         }
       }
 
+      // Guard 3: Deterministic Leaderboard Self-Healing on `scout_players`
+      // Prevents any model (especially lite fallbacks) from confusing "most expensive" with `value_per_million`!
+      if (fc.name === "scout_players" && round === 0) {
+        const suggestedSort = preResolved.constraints.suggestedLeaderboardSort;
+        const currentSort =
+          typeof rawArgs.sortBy === "string" ? rawArgs.sortBy.toLowerCase() : "";
+        if (suggestedSort && suggestedSort !== "value_per_million") {
+          if (
+            !currentSort ||
+            currentSort === "value" ||
+            currentSort === "value_per_million" ||
+            currentSort === "horizon_xpts" ||
+            currentSort === "gw_xpts"
+          ) {
+            rawArgs.sortBy = suggestedSort;
+            rawArgs.mode = "leaderboard";
+          }
+        }
+        if (
+          rawArgs.minPriceTenths === undefined &&
+          preResolved.constraints.minPriceTenths !== null
+        ) {
+          rawArgs.minPriceTenths = preResolved.constraints.minPriceTenths;
+        }
+      }
+
       return {
         id: fc.id,
         name: fc.name as AskToolName,
@@ -1655,6 +1757,9 @@ export async function runAskDoctorOrchestrator(params: {
     }
     if (streamed.leakAborted) {
       const safeLeakRefusal = getSafeRefusalReply(replyLocale, "leak");
+      if (emittedBlocks.length > 0) {
+        params.onEvent({ type: "replace_blocks", blocks: [] });
+      }
       return {
         replyLocale,
         answerText: safeLeakRefusal,
@@ -1693,6 +1798,7 @@ export async function runAskDoctorOrchestrator(params: {
     ctx: toolCtx,
     emittedBlocks,
     hadIllegalMoveToolResult,
+    userMessage: safeUserMessage,
   });
 
   if (audited.warnings.length > 0) {
@@ -1702,6 +1808,10 @@ export async function runAskDoctorOrchestrator(params: {
     });
   }
 
+  if (audited.blocksModified) {
+    params.onEvent({ type: "replace_blocks", blocks: audited.blocks });
+  }
+
   if (audited.followUps.length > 0) {
     params.onEvent({ type: "followups", prompts: audited.followUps });
   }
@@ -1709,7 +1819,7 @@ export async function runAskDoctorOrchestrator(params: {
   return {
     replyLocale,
     answerText: audited.answerText,
-    blocks: audited.leakBlocked ? [] : emittedBlocks,
+    blocks: audited.leakBlocked ? [] : audited.blocks,
     followUps: audited.followUps,
     toolsUsed: Array.from(toolsUsedSet),
     modelUsed: preferredModel,

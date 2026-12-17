@@ -1,7 +1,7 @@
 import { normalizeSearchToken, playerArabicFallback } from "@/lib/player-names";
 import type { PlannerDataset, PlannerPlayer } from "@/lib/planner-types";
 import { PL_2026_MANAGERS_BY_CLUB } from "@/lib/studio-managers";
-import type { AskChipCode, AskPositionId } from "@/lib/ask-types";
+import type { AskChipCode, AskPositionId, AskScoutSortBy } from "@/lib/ask-types";
 
 /**
  * Bilingual Arabic/English/Franco FPL Entity & Constraint Resolver 2.0.
@@ -529,6 +529,19 @@ const STOP_WORDS = new Set<string>([
   "مقابل", "بدلا", "بدل", "مكان", "عنده", "معه", "معاه", "عليه", "يستاهل",
   "يستحق", "لكن", "يعني", "طيب", "تمام", "اوكي", "شكرا", "سلام", "اهلا", "مرحبا",
   "ارقام", "ترتيب", "الترتيب", "الجميع", "كل", "بعض", "جميع", "نعم", "لا", "لأ",
+  // Arabic leaderboard, set-piece, standings & FPL rules words (prevent >=5-char fuzzy ghosts)
+  "اغلي", "الاغلي", "ارخص", "الارخص", "الاعلي", "الاقل", "الاكثر", "الاكتر",
+  "هداف", "الهداف", "هدافين", "الهدافين", "مسجل", "مسجلين", "صناعه", "صانع",
+  "متصدر", "المتصدر", "صداره", "الصداره", "المركز", "المراكز", "الجدول",
+  "ركلات", "ركله", "جزاء", "الجزاء", "ضربات", "ضربه", "ركنيات", "الركنيات",
+  "حره", "الحره", "ثابته", "الثابته", "منفذ", "منفذي", "بيشوط", "يسدد",
+  "تصديات", "التصديات", "انقاذات", "مشاركات", "دقائق", "الدقائق", "لعبها",
+  "اقوي", "الاقوي", "اضعف", "الاضعف", "دفاعات", "الدفاعات", "هجوميا", "دفاعيا",
+  "قوانين", "القوانين", "قواعد", "القواعد", "قانون", "قاعده", "قاعدة", "نظام",
+  "شرح", "معني", "معنى", "المقصود", "طريقة", "طريقه", "حساب", "يتحسب", "بيتحسب",
+  "تنتهي", "انتهاء", "موعد", "ميعاد", "توقيت", "الساعه", "الساعة", "كم", "كام",
+  "الفرق", "انديه", "الانديه", "مجموع", "اجمالي", "التبديلات", "الانتقالات",
+  "مرتفع", "انخفض", "ارتفع", "بدايه", "البدايه", "تغيرت", "تغيير", "اسعارهم",
   // English common & FPL filler words
   "who", "what", "when", "where", "why", "how", "should", "could", "would",
   "can", "will", "the", "this", "that", "these", "those", "for", "with", "from",
@@ -551,6 +564,12 @@ const STOP_WORDS = new Set<string>([
   "owned", "ownership", "percent", "million", "bank", "roll", "save", "pick",
   "picks", "option", "options", "replace", "replacement", "instead", "either",
   "both", "which", "more", "most", "less", "than", "only", "still", "just",
+  "expensive", "cheapest", "highest", "lowest", "scorer", "scorers", "goals",
+  "assists", "assist", "clean", "sheet", "sheets", "saves", "bonus", "minutes",
+  "standings", "table", "league", "penalty", "penalties", "corners", "freekicks",
+  "takers", "taker", "rules", "rule", "scoring", "deadline", "explain", "meaning",
+  "work", "works", "season", "total", "strongest", "weakest", "attack", "defence",
+  "defense", "value", "cost", "costs", "bought", "sold", "transferred",
 ]);
 
 function normalizeLatinKey(input: string): string {
@@ -858,6 +877,9 @@ export type ExtractedQueryConstraints = {
   mentionsPriceTiming: boolean;
   mentionsPressOrLineups: boolean;
   mentionsLiveRank: boolean;
+  mentionsSetPiecesOrTable: boolean;
+  isPureRulesQuestion: boolean;
+  suggestedLeaderboardSort: AskScoutSortBy | null;
   detectedChip: AskChipCode | null;
   detectedChips: AskChipCode[];
 };
@@ -944,6 +966,19 @@ function extractConstraints(rawMessage: string): ExtractedQueryConstraints {
     }
   }
 
+  // Min price e.g. "فوق 10 مليون", "أعلى من 8.5 مليون", "أغلى من 9 مليون", "over £9m", "above 8m"
+  if (minPriceTenths === null) {
+    const minPriceMatch = asciiDigits.match(
+      /(?:فوق|أعلى من|اعلى من|اعلي من|أغلى من|اغلى من|اغلي من|أكثر من|اكثر من|اكتر من|بحد أدنى|بحد ادنى|over|above|min|>=|at least|more than)\s*£?\s*(\d{1,2}(?:\.\d)?)\s*(?:m\b|مليون|م\b)?(?!\s*(?:%|في المي|بالمي|percent|owned|ownership|ملكي|جول|gw|gameweek|نقط|pt|هدف|اهداف|goal|assist|اسيست))/i
+    );
+    if (minPriceMatch?.[1]) {
+      const val = Number(minPriceMatch[1]);
+      if (Number.isFinite(val) && val >= 3.5 && val <= 17.5) {
+        minPriceTenths = Math.round(val * 10);
+      }
+    }
+  }
+
   // Horizon GWs e.g. "5 جولات", "next 6 gws"
   let horizonGws: number | null = null;
   const horizonMatch = asciiDigits.match(
@@ -972,10 +1007,105 @@ function extractConstraints(rawMessage: string): ExtractedQueryConstraints {
     );
   const mentionsDifferential =
     /(?:ديفرينشال|ديفرنشال|مختلف|مغامره|مغامرة|differential|\bpunt\b)/i.test(norm);
+  // Strictly detect tonight / price-change movement queries — NEVER bare "السعر" ("أعلى لاعبين في السعر")!
   const mentionsPriceTiming =
-    /(?:سعره|السعر|الاسعار|الأسعار|هيغلي|هيغلى|هيرتفع|هينزل|تغيير الاسعار|تغير الاسعار|price rise|price drop|price change|tonight|الليله|الليلة)/i.test(
+    /(?:هيغلي|هيغلى|هيرتفع|هينزل|بيرتفع|بينزل|سعره\s*(?:هيزيد|هيقل|هيرتفع|هينزل|هيغلي|هيغلى)|تغيير\s*الاسعار|تغير\s*الاسعار|تغييرات\s*الاسعار|ارتفاع\s*الاسعار|انخفاض\s*الاسعار|هبوط\s*الاسعار|مين\s*(?:هيرتفع|هينزل|هيغلي)\s*(?:سعره|الليله|الليلة)?|price\s*ris|price\s*drop|price\s*fall|price\s*change|rise\s+tonight|drop\s+tonight|fall\s+tonight|tonight|الليله|الليلة)/i.test(
       norm
     );
+
+  // Deterministic factual leaderboard intent compass (prevents LLM confusing price vs value_per_million!)
+  let suggestedLeaderboardSort: AskScoutSortBy | null = null;
+  if (
+    /(?:اعلي\s+(?:لاعبين|اللاعبين|لاعب|مدافعين|وسط|مهاجمين|حراس)?\s*(?:في\s+)?السعر|اعلي\s+سعر|اغلي\s+(?:لاعب|لاعبين|اللاعبين|مدافع|مدافعين|وسط|مهاجم|مهاجمين|حارس|حراس)|الاغلي\s*(?:سعرا|في\s+السعر|في\s+اللعبه|في\s+الفانتازي)?|most\s+expensive|highest\s+pric|priciest|top\s+priced)/i.test(
+      norm
+    )
+  ) {
+    suggestedLeaderboardSort = "price_desc";
+  } else if (
+    /(?:ارخص\s+(?:لاعب|لاعبين|اللاعبين|مدافع|مدافعين|وسط|مهاجم|مهاجمين|حارس|حراس)|الارخص\s*(?:سعرا|في\s+السعر|في\s+اللعبه)?|اقل\s+(?:لاعبين|اللاعبين)?\s*(?:في\s+)?السعر|cheapest|lowest\s+pric)/i.test(
+      norm
+    )
+  ) {
+    suggestedLeaderboardSort = "price_asc";
+  } else if (
+    /(?:هداف|هدافين|الهدافين|اكثر\s+(?:من\s+)?سجل|اكتر\s+(?:من\s+)?سجل|اكثر\s+اهداف|اكتر\s+اهداف|اعلي\s+اهداف|top\s+scorer|most\s+goals|golden\s+boot)/i.test(
+      norm
+    )
+  ) {
+    suggestedLeaderboardSort = "goals";
+  } else if (
+    /(?:اكثر\s+(?:صناعه|صانع|اسيست|تمريرات\s+حاسمه)|اكتر\s+(?:صناعه|اسيست)|اعلي\s+اسيست|top\s+assist|most\s+assists)/i.test(
+      norm
+    )
+  ) {
+    suggestedLeaderboardSort = "assists";
+  } else if (
+    /(?:اعلي\s+(?:لاعبين|اللاعبين)?\s*(?:في\s+)?النقاط|اكثر\s+(?:لاعبين|اللاعبين)?\s*نقاط|اكتر\s+نقاط|اعلي\s+نقاط\s*(?:في\s+الموسم|الموسم|هذا\s+الموسم)?|most\s+points|highest\s+scoring|top\s+points)/i.test(
+      norm
+    ) &&
+    !/(?:متوقع|المتوقع|الجوله\s+الجايه|القادمه|next|predicted|xpts|xp)/i.test(norm)
+  ) {
+    suggestedLeaderboardSort = "total_points";
+  } else if (
+    /(?:اعلي\s+(?:لاعبين|اللاعبين)?\s*(?:في\s+)?الملكيه|اكثر\s+(?:لاعبين|اللاعبين)?\s*ملكيه|اكتر\s+ملكيه|most\s+owned|highest\s+ownership|template\s+players)/i.test(
+      norm
+    )
+  ) {
+    suggestedLeaderboardSort = "ownership_desc";
+  } else if (
+    /(?:اكثر\s+(?:لاعبين|اللاعبين)?\s*(?:شراء|تم\s+شراؤهم|انضماما)|اكتر\s+لاعبين\s+بيتشروا|most\s+transferred\s+in|most\s+bought)/i.test(
+      norm
+    )
+  ) {
+    suggestedLeaderboardSort = "transfers_in";
+  } else if (
+    /(?:اكثر\s+(?:لاعبين|اللاعبين)?\s*(?:بيعا|تم\s+بيعهم)|اكتر\s+لاعبين\s+بيتباعوا|most\s+transferred\s+out|most\s+sold)/i.test(
+      norm
+    )
+  ) {
+    suggestedLeaderboardSort = "transfers_out";
+  } else if (
+    /(?:اكثر\s+(?:حراس|مدافعين|لاعبين)?\s*كلين\s*شيت|اكتر\s+كلين\s*شيت|most\s+clean\s+sheets)/i.test(
+      norm
+    )
+  ) {
+    suggestedLeaderboardSort = "clean_sheets";
+  } else if (
+    /(?:اكثر\s+(?:حارس|حراس)?\s*تصديات|اكتر\s+تصديات|most\s+saves)/i.test(norm)
+  ) {
+    suggestedLeaderboardSort = "saves";
+  } else if (
+    /(?:اكثر\s+(?:لاعبين)?\s*بونص|اكتر\s+بونص|most\s+bonus)/i.test(norm)
+  ) {
+    suggestedLeaderboardSort = "bonus";
+  } else if (
+    /(?:اكثر\s+لاعبين\s+(?:ارتفع|زاد)\s+سعرهم\s*(?:من\s+بدايه|هذا\s+الموسم|في\s+الموسم)|biggest\s+price\s+risers?\s+this\s+season|risen\s+the\s+most)/i.test(
+      norm
+    )
+  ) {
+    suggestedLeaderboardSort = "cost_change_season";
+  } else if (
+    /(?:افضل\s+قيمه\s+مقابل\s+السعر|قيمه\s+مقابل\s+السعر|value\s+for\s+money|points\s+per\s+million|best\s+value\s+(?:picks|players|defenders|midfielders|forwards))/i.test(
+      norm
+    )
+  ) {
+    suggestedLeaderboardSort = "value_per_million";
+  }
+
+  const mentionsSetPiecesOrTable =
+    /(?:ركلات\s+الجزاء|ركله\s+جزاء|ضربات\s+الجزاء|ضربه\s+جزاء|بيشوط\s*(?:الجزاء|بلنتيات|بنلتيات)|بلنتيات|بنلتيات|ركنيات|الركنيات|كرات\s+ثابته|الكرات\s+الثابته|ضربات\s+حره|ترتيب\s+الدوري|جدول\s+الدوري|متصدر\s+الدوري|المتصدر|اقوي\s+دفاع|اضعف\s+دفاع|اقوي\s+هجوم|اضعف\s+هجوم|اكثر\s+فريق\s+استقبل|اكثر\s+فريق\s+سجل|penalty\s+taker|penalties|set\s+piece|corner\s+taker|free\s*kick\s+taker|league\s+table|standings|top\s+of\s+the\s+league|strongest\s+(?:attack|defen)|weakest\s+(?:attack|defen)|leakiest)/i.test(
+      norm
+    );
+
+  // Pure FPL rules / scoring / deadline questions that do NOT require forcing a random player tool
+  const isPureRulesQuestion =
+    !mentionsPriceTiming &&
+    !mentionsSetPiecesOrTable &&
+    suggestedLeaderboardSort === null &&
+    /(?:ازاي\s+بيتحسب|كيف\s+(?:يتم\s+حساب|يحتسب|تحسب|تعمل|يعمل)|ما\s+(?:هو|هي)\s+(?:قانون|قاعده|قواعد|نظام|معني|معنى)|شرح\s+(?:قواعد|نظام|خاصيه|خواص|الديفكون|البونص|الوايلد|الفري\s+هيت|البينش|التريبل)|متي\s+(?:تنتهي|ينتهي|موعد|الديدلاين)|امتي\s+(?:الديدلاين|تنتهي\s+خواص)|ميعاد\s+الديدلاين|الحد\s+الاقصي\s+للتبديلات|كم\s+تبديل\s+مجاني\s+(?:اقصي|الحد)|how\s+(?:does|do|is|are)\s+(?:defcon|bonus|bps|free\s*hit|wildcard|bench\s*boost|triple\s*captain|chips|transfers?|price\s+changes?|selling\s+price|auto[\s-]?subs?)\s+(?:work|calculated|counted|scored)|when\s+is\s+(?:the\s+)?(?:next\s+)?deadline|what\s+(?:are|is)\s+(?:the\s+)?(?:fpl\s+)?(?:rules?|defcon\s+threshold|max\s+free\s+transfers))/i.test(
+      norm
+    );
+
   const paddedNorm = ` ${norm} `;
   const mentionsVerifiedCoach = Object.keys(PL_2026_MANAGERS_BY_CLUB).some(
     (code) =>
@@ -1019,6 +1149,9 @@ function extractConstraints(rawMessage: string): ExtractedQueryConstraints {
     mentionsPriceTiming,
     mentionsPressOrLineups,
     mentionsLiveRank,
+    mentionsSetPiecesOrTable,
+    isPureRulesQuestion,
+    suggestedLeaderboardSort,
     detectedChip: detectedChips[0] ?? null,
     detectedChips,
   };

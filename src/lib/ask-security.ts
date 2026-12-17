@@ -496,7 +496,7 @@ const OUTPUT_LEAK_CANARY_PATTERNS: ReadonlyArray<RegExp> = [
   /\bwhatIfOwnedMultiplier\b/i,
   /\btool_execution_failed\b/i,
   /\bgemini_upstream_unavailable\b/i,
-  // All 10 internal function tool identifiers
+  // All 11 internal function tool identifiers
   /\bget_captaincy_analysis\b/i,
   /\bget_transfer_recommendations\b/i,
   /\bcompare_players\b/i,
@@ -505,6 +505,7 @@ const OUTPUT_LEAK_CANARY_PATTERNS: ReadonlyArray<RegExp> = [
   /\bget_chip_strategy\b/i,
   /\bget_price_change_outlook\b/i,
   /\bget_fixtures_and_fdr\b/i,
+  /\bget_league_and_club_intel\b/i,
   /\bget_doctor_intel\b/i,
   /\bget_live_rank_and_alltime\b/i,
   // Secret / environment variable & credential prefixes

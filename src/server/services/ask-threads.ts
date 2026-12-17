@@ -325,17 +325,146 @@ function buildGuestHistoryKey(params: {
   return `${GUEST_HIST_PREFIX}${digest}`;
 }
 
+/**
+ * Produces a compact, factual digest of server-verified UI blocks shown on an
+ * assistant turn so follow-up questions ("compare #2 and #3", "is #4 injured?")
+ * remain 100% grounded across multi-turn chats without re-inflating token budget.
+ */
+export function summarizeUiBlocksForHistory(blocks: AskUiBlock[]): string {
+  if (!blocks || blocks.length === 0) return "";
+  const parts: string[] = [];
+
+  for (const blk of blocks.slice(0, 2)) {
+    switch (blk.kind) {
+      case "scout_list": {
+        const list = blk.players
+          .slice(0, 6)
+          .map(
+            (p, i) =>
+              `#${i + 1} ${p.webName}(${p.teamShort} £${(p.priceTenths / 10).toFixed(1)}m${p.status !== "a" ? ` ${p.status}` : ""})`
+          )
+          .join(", ");
+        // i18n-exempt: server-only LLM card memory digest
+        if (list) parts.push(`List(${blk.sortBy}): ${list}`);
+        break;
+      }
+      case "captaincy_grid": {
+        const list = blk.candidates
+          .slice(0, 4)
+          .map(
+            (c, i) =>
+              `#${i + 1} ${c.webName}(${c.teamShort} ${c.gwXpts.toFixed(1)}xP ${c.roleTag})`
+          )
+          .join(", ");
+        // i18n-exempt: server-only LLM card memory digest
+        if (list) parts.push(`Captains(GW${blk.gwId}): ${list}`);
+        break;
+      }
+      case "transfer_plan": {
+        const plans = blk.plans
+          .slice(0, 2)
+          .map(
+            (pl) =>
+              // i18n-exempt: server-only LLM card memory digest
+              `Opt#${pl.rank}: ${pl.moves.map((m) => `${m.out.webName}->${m.in.webName}`).join(" & ")} (net ${pl.netGain >= 0 ? "+" : ""}${pl.netGain})`
+          )
+          .join("; ");
+        // i18n-exempt: server-only LLM card memory digest
+        if (plans) parts.push(`Transfers(${blk.verdict}): ${plans}`);
+        break;
+      }
+      case "player_compare": {
+        const list = blk.players
+          .slice(0, 4)
+          .map(
+            (p) =>
+              `${p.webName}(${p.teamShort} £${(p.priceTenths / 10).toFixed(1)}m ${p.horizonXpts.toFixed(1)}xP)`
+          )
+          .join(" vs ");
+        // i18n-exempt: server-only LLM card memory digest
+        if (list) parts.push(`Compare: ${list}`);
+        break;
+      }
+      case "price_outlook": {
+        const items =
+          blk.focusPlayers.length > 0
+            ? blk.focusPlayers
+            : [...blk.risers.slice(0, 3), ...blk.fallers.slice(0, 3)];
+        const list = items
+          .slice(0, 6)
+          .map(
+            (p) =>
+              `${p.webName}(${p.progressPct > 0 ? "+" : ""}${Math.round(p.progressPct)}%)`
+          )
+          .join(", ");
+        // i18n-exempt: server-only LLM card memory digest
+        if (list) parts.push(`Prices: ${list}`);
+        break;
+      }
+      case "league_intel": {
+        if (blk.mode === "set_pieces" && blk.setPieces.length > 0) {
+          const sp = blk.setPieces
+            .slice(0, 3)
+            .map(
+              (s) =>
+                `${s.teamShort} pens:[${s.penalties.map((p) => p.webName).join(",")}]`
+            )
+            .join("; ");
+          // i18n-exempt: server-only LLM card memory digest
+          parts.push(`SetPieces: ${sp}`);
+        } else if (blk.clubs.length > 0) {
+          const tbl = blk.clubs
+            .slice(0, 6)
+            .map((c) => `#${c.leagueRank} ${c.teamShort}(${c.points}pts)`)
+            .join(", ");
+          // i18n-exempt: server-only LLM card memory digest
+          parts.push(`Table: ${tbl}`);
+        }
+        break;
+      }
+      case "lineup_audit": {
+        parts.push(
+          // i18n-exempt: server-only LLM card memory digest
+          `Audit(GW${blk.gwId}): ${blk.formation} C:${blk.captain.webName} V:${blk.vice.webName} Bench:${blk.benchOrder.map((b) => b.webName).join(",")}`
+        );
+        break;
+      }
+      case "chip_strategy": {
+        const chips = blk.chips
+          .map((c) => `${c.chip}:${c.status}${c.recommendedGw ? `(GW${c.recommendedGw})` : ""}`)
+          .join(", ");
+        // i18n-exempt: server-only LLM card memory digest
+        if (chips) parts.push(`Chips: ${chips}`);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  const joined = parts.join(" | ");
+  return joined.length > 380 ? `${joined.slice(0, 377)}...` : joined;
+}
+
 function normalizeStoredTurns(raw: unknown): AskChatHistoryTurn[] {
   if (!Array.isArray(raw)) return [];
   const out: AskChatHistoryTurn[] = [];
   for (const item of raw.slice(-ASK_MAX_HISTORY_TURNS)) {
     if (!item || typeof item !== "object") continue;
-    const rec = item as { role?: unknown; content?: unknown };
+    const rec = item as { role?: unknown; content?: unknown; cardSummary?: unknown };
     if (rec.role !== "user" && rec.role !== "assistant") continue;
     if (typeof rec.content !== "string") continue;
     const text = rec.content.trim().slice(0, 1200);
     if (!text) continue;
-    out.push({ role: rec.role, content: text });
+    const cardSummary =
+      rec.role === "assistant" && typeof rec.cardSummary === "string"
+        ? rec.cardSummary.trim().slice(0, 380)
+        : undefined;
+    out.push(
+      cardSummary
+        ? { role: rec.role, content: text, cardSummary }
+        : { role: rec.role, content: text }
+    );
   }
   return out;
 }
@@ -381,15 +510,20 @@ export async function appendGuestAskHistory(params: {
   fplManagerId?: number | null;
   userMessage: string;
   assistantMessage: string;
+  blocks?: AskUiBlock[];
 }): Promise<void> {
   const key = buildGuestHistoryKey(params);
   const existing = await loadGuestAskHistory(params);
+  const cardSummary = params.blocks
+    ? summarizeUiBlocksForHistory(params.blocks)
+    : "";
   const nextTurns: AskChatHistoryTurn[] = [
     ...existing,
     { role: "user" as const, content: params.userMessage.trim().slice(0, 800) },
     {
       role: "assistant" as const,
       content: params.assistantMessage.trim().slice(0, 1200),
+      ...(cardSummary ? { cardSummary } : {}),
     },
   ].slice(-ASK_MAX_HISTORY_TURNS);
 

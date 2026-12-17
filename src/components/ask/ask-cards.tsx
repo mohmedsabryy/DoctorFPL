@@ -23,6 +23,7 @@ import type {
   AskChipStrategyBlock,
   AskDoctorIntelBlock,
   AskIllegalMoveReason,
+  AskLeagueIntelBlock,
   AskLineupAuditBlock,
   AskLinkFplPromptBlock,
   AskLiveImpactBlock,
@@ -31,6 +32,7 @@ import type {
   AskPriceMoverItem,
   AskPriceOutlookBlock,
   AskScoutListBlock,
+  AskScoutPlayerItem,
   AskTransferPlanBlock,
   AskUiBlock,
 } from "@/lib/ask-types";
@@ -787,7 +789,134 @@ function PlayerCompareCard({
   );
 }
 
-// ── 4. Scout List Card ──────────────────────────────────────────────────────
+// ── 4. Scout List & Factual Leaderboard Card ────────────────────────────────
+
+function formatCompactCount(val: number): string {
+  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
+  if (val >= 1000) return `${(val / 1000).toFixed(val >= 100_000 ? 0 : 1)}k`;
+  return String(val);
+}
+
+function resolveScoutCardTitle(
+  block: AskScoutListBlock,
+  c: ReturnType<typeof getDictionary>["ask"]["cards"]
+): string {
+  const gw = block.gwId;
+  switch (block.sortBy) {
+    case "price_desc":
+      return format(c.scoutTitlePriceDesc, { gw });
+    case "price_asc":
+      return format(c.scoutTitlePriceAsc, { gw });
+    case "goals":
+      return format(c.scoutTitleGoals, { gw });
+    case "assists":
+      return format(c.scoutTitleAssists, { gw });
+    case "total_points":
+      return format(c.scoutTitlePoints, { gw });
+    case "event_points":
+      return format(c.scoutTitleEventPoints, { gw });
+    case "xgi":
+      return format(c.scoutTitleXgi, { gw });
+    case "ownership_desc":
+      return format(c.scoutTitleOwnership, { gw });
+    case "transfers_in":
+      return format(c.scoutTitleTransfersIn, { gw });
+    case "transfers_out":
+      return format(c.scoutTitleTransfersOut, { gw });
+    case "clean_sheets":
+      return format(c.scoutTitleCleanSheets, { gw });
+    case "saves":
+      return format(c.scoutTitleSaves, { gw });
+    case "bonus":
+      return format(c.scoutTitleBonus, { gw });
+    case "cost_change_season":
+      return format(c.scoutTitleCostChange, { gw });
+    case "value_per_million":
+    case "value":
+      return format(c.scoutTitleValue, { gw });
+    case "form":
+      return format(c.scoutTitleForm, { gw });
+    case "defcon":
+      return format(c.scoutTitleDefcon, { gw });
+    case "differential":
+      return format(c.scoutTitleDiff, { gw });
+    default:
+      return format(c.scoutTitle, { gw });
+  }
+}
+
+function resolveScoutHeroMetric(
+  p: AskScoutPlayerItem,
+  block: AskScoutListBlock,
+  c: ReturnType<typeof getDictionary>["ask"]["cards"]
+): { value: string; label: string } {
+  switch (block.sortBy) {
+    case "price_desc":
+    case "price_asc":
+      return { value: formatPrice(p.priceTenths), label: c.scoutMetricPrice };
+    case "goals":
+      return { value: String(p.goals ?? 0), label: c.scoutMetricGoals };
+    case "assists":
+      return { value: String(p.assists ?? 0), label: c.scoutMetricAssists };
+    case "total_points":
+      return { value: String(p.seasonPoints), label: c.scoutMetricPoints };
+    case "event_points":
+      return { value: String(p.eventPoints ?? 0), label: c.scoutMetricLastGw };
+    case "xgi":
+      return { value: (p.xgi ?? 0).toFixed(2), label: c.scoutMetricXgi };
+    case "ownership_desc":
+      return {
+        value: `${p.ownershipPct.toFixed(1)}%`,
+        label: c.scoutMetricOwned,
+      };
+    case "transfers_in":
+      return {
+        value: formatCompactCount(p.transfersInEvent ?? 0),
+        label: c.scoutMetricTransfersIn,
+      };
+    case "transfers_out":
+      return {
+        value: formatCompactCount(p.transfersOutEvent ?? 0),
+        label: c.scoutMetricTransfersOut,
+      };
+    case "clean_sheets":
+      return {
+        value: String(p.cleanSheets ?? 0),
+        label: c.scoutMetricCleanSheets,
+      };
+    case "saves":
+      return { value: String(p.saves ?? 0), label: c.scoutMetricSaves };
+    case "bonus":
+      return { value: String(p.bonus ?? 0), label: c.scoutMetricBonus };
+    case "cost_change_season": {
+      const delta = (p.costChangeStart ?? 0) / 10;
+      return {
+        value: `${delta >= 0 ? "+" : "-"}£${Math.abs(delta).toFixed(1)}m`,
+        label: c.scoutMetricSeasonRise,
+      };
+    }
+    case "value_per_million":
+    case "value":
+      return {
+        value: (p.horizonXpts / Math.max(4, p.priceTenths / 10)).toFixed(1),
+        label: c.scoutMetricValue,
+      };
+    case "form":
+      return { value: p.form.toFixed(1), label: c.scoutMetricForm };
+    case "defcon":
+      return { value: p.defconPer90.toFixed(1), label: c.scoutMetricDefcon };
+    case "gw_xpts":
+      return {
+        value: p.gwXpts.toFixed(1),
+        label: format(c.scoutMetricGwXp, { gw: block.gwId }),
+      };
+    default:
+      return {
+        value: p.horizonXpts.toFixed(1),
+        label: format(c.scoutHorizonXp, { gws: block.horizonGws }),
+      };
+  }
+}
 
 function ScoutListCard({
   block,
@@ -797,103 +926,150 @@ function ScoutListCard({
   locale: Locale;
 }) {
   const c = getDictionary(locale).ask.cards;
+  const cardTitle = resolveScoutCardTitle(block, c);
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
-      <header className="flex items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
         <div className="flex items-center gap-2">
           <span
             aria-hidden="true"
             className="h-4 w-1 rounded-full bg-pitch-strong"
           />
           <h3 className="text-xs font-bold text-navy sm:text-sm">
-            {format(c.scoutTitle, { gw: block.gwId })}
+            {cardTitle}
           </h3>
         </div>
-        {block.maxPriceTenths ? (
-          <span
-            dir="ltr"
-            className="rounded-full bg-navy/10 px-2 py-0.5 text-micro font-bold text-navy tabular-nums"
-          >
-            ≤ {formatPrice(block.maxPriceTenths)}
-          </span>
-        ) : null}
+        <div className="flex items-center gap-1.5">
+          {block.clubShort ? (
+            <span
+              dir="ltr"
+              className="rounded-full bg-navy/10 px-2 py-0.5 text-micro font-bold text-navy"
+            >
+              {block.clubShort}
+            </span>
+          ) : null}
+          {block.minPriceTenths ? (
+            <span
+              dir="ltr"
+              className="rounded-full bg-navy/10 px-2 py-0.5 text-micro font-bold text-navy tabular-nums"
+            >
+              ≥ {formatPrice(block.minPriceTenths)}
+            </span>
+          ) : null}
+          {block.maxPriceTenths ? (
+            <span
+              dir="ltr"
+              className="rounded-full bg-navy/10 px-2 py-0.5 text-micro font-bold text-navy tabular-nums"
+            >
+              ≤ {formatPrice(block.maxPriceTenths)}
+            </span>
+          ) : null}
+        </div>
       </header>
 
       <div className="divide-y divide-border/70">
-        {block.players.map((p, idx) => (
-          <Link
-            key={p.playerId}
-            href={`${localePath(locale, "/players")}?player=${p.playerId}`}
-            className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-canvas/70"
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="w-4 text-center text-xs font-black text-muted-foreground tabular-nums">
-                {idx + 1}
-              </span>
-              <PlayerPortraitCircle code={p.code} size="sm" />
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <p dir="ltr" className="truncate text-sm font-extrabold text-navy">
-                    {p.webName}
-                  </p>
-                  {p.clubCapBlocked ? (
-                    <span className="rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold text-destructive">
-                      {c.scoutClubCapBadge}
-                    </span>
-                  ) : null}
-                  {p.tacticalTags.slice(0, 1).map((tag) => {
-                    const label = tacticalTagLabel(tag, c);
-                    return label ? (
-                      <span
-                        key={tag}
-                        className="rounded-full bg-pitch-soft px-1.5 py-0.5 text-micro font-bold text-pitch-strong"
-                      >
-                        {label}
+        {block.players.map((p, idx) => {
+          const hero = resolveScoutHeroMetric(p, block, c);
+          const isOut =
+            p.status === "i" ||
+            p.status === "s" ||
+            p.status === "u" ||
+            p.chanceOfPlaying === 0;
+          const isDoubtful =
+            !isOut &&
+            (p.status === "d" ||
+              (p.chanceOfPlaying !== null && p.chanceOfPlaying < 100));
+
+          return (
+            <Link
+              key={p.playerId}
+              href={`${localePath(locale, "/players")}?player=${p.playerId}`}
+              className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-canvas/70"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="w-4 text-center text-xs font-black text-muted-foreground tabular-nums">
+                  {idx + 1}
+                </span>
+                <PlayerPortraitCircle code={p.code} size="sm" />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p
+                      dir="ltr"
+                      className="truncate text-sm font-extrabold text-navy"
+                    >
+                      {p.webName}
+                    </p>
+                    {isOut ? (
+                      <span className="rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold text-destructive">
+                        {c.transferUnavailableFlag}
                       </span>
-                    ) : null;
+                    ) : isDoubtful ? (
+                      <span className="rounded-full bg-gold/25 px-1.5 py-0.5 text-micro font-bold text-navy">
+                        {format(c.transferInjuredFlag, {
+                          chance: p.chanceOfPlaying ?? 75,
+                        })}
+                      </span>
+                    ) : null}
+                    {p.clubCapBlocked ? (
+                      <span className="rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold text-destructive">
+                        {c.scoutClubCapBadge}
+                      </span>
+                    ) : null}
+                    {!isOut && block.mode !== "leaderboard"
+                      ? p.tacticalTags.slice(0, 1).map((tag) => {
+                          const label = tacticalTagLabel(tag, c);
+                          return label ? (
+                            <span
+                              key={tag}
+                              className="rounded-full bg-pitch-soft px-1.5 py-0.5 text-micro font-bold text-pitch-strong"
+                            >
+                              {label}
+                            </span>
+                          ) : null;
+                        })
+                      : null}
+                  </div>
+                  <p className="text-micro font-semibold text-muted-foreground tabular-nums">
+                    <bdi dir="ltr">{p.teamShort}</bdi> ·{" "}
+                    {positionLabel(p.positionId, c)} ·{" "}
+                    <bdi dir="ltr">{formatPrice(p.priceTenths)}</bdi> ·{" "}
+                    <bdi dir="ltr">{p.ownershipPct.toFixed(1)}%</bdi>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <div className="hidden items-center gap-1 sm:flex">
+                  {p.nextFixtures.slice(0, 3).map((fx, fIdx) => {
+                    // i18n-exempt: official FPL venue code H/A
+                    const suf = fx.isBlank ? "-" : fx.isHome ? "H" : "A";
+                    return (
+                      <FdrChip
+                        key={`${p.playerId}-sf-${fx.gwId}-${fIdx}`}
+                        opponent={fx.opponentShort}
+                        suffix={suf}
+                        difficulty={fx.isBlank ? null : fx.fdr}
+                        label={`${fx.opponentShort} (${suf})`}
+                      />
+                    );
                   })}
                 </div>
-                <p
-                  dir="ltr"
-                  className="text-micro font-semibold text-muted-foreground tabular-nums"
-                >
-                  {p.teamShort} · {formatPrice(p.priceTenths)} ·{" "}
-                  {p.ownershipPct.toFixed(1)}%
-                </p>
+                <div className="text-end">
+                  <p
+                    dir="ltr"
+                    className="text-sm font-black text-pitch-strong tabular-nums"
+                  >
+                    {hero.value}
+                  </p>
+                  <p className="text-micro font-semibold text-muted-foreground">
+                    {hero.label}
+                  </p>
+                </div>
               </div>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <div className="hidden items-center gap-1 sm:flex">
-                {p.nextFixtures.slice(0, 3).map((fx, fIdx) => {
-                  // i18n-exempt: official FPL venue code H/A
-                  const suf = fx.isBlank ? "-" : fx.isHome ? "H" : "A";
-                  return (
-                    <FdrChip
-                      key={`${p.playerId}-sf-${fx.gwId}-${fIdx}`}
-                      opponent={fx.opponentShort}
-                      suffix={suf}
-                      difficulty={fx.isBlank ? null : fx.fdr}
-                      label={`${fx.opponentShort} (${suf})`}
-                    />
-                  );
-                })}
-              </div>
-              <div className="text-end">
-                <p
-                  dir="ltr"
-                  className="text-sm font-black text-pitch-strong tabular-nums"
-                >
-                  {p.horizonXpts.toFixed(1)}
-                </p>
-                <p className="text-micro font-semibold text-muted-foreground">
-                  {format(c.scoutHorizonXp, { gws: block.horizonGws })}
-                </p>
-              </div>
-            </div>
-          </Link>
-        ))}
+            </Link>
+          );
+        })}
       </div>
     </section>
   );
@@ -1585,6 +1761,151 @@ function PriceOutlookCard({
   );
 }
 
+// ── 9B. League Table, Attack/Defence & Set-Piece Takers Card ───────────────
+
+function LeagueIntelCard({
+  block,
+  locale,
+}: {
+  block: AskLeagueIntelBlock;
+  locale: Locale;
+}) {
+  const c = getDictionary(locale).ask.cards;
+  const title =
+    block.mode === "set_pieces"
+      ? c.leagueSetPiecesTitle
+      : block.mode === "attack_defense"
+        ? c.leagueAttackDefTitle
+        : c.leagueStandingsTitle;
+
+  return (
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="flex items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-4 w-1 rounded-full bg-pitch-strong"
+          />
+          <h3 className="text-xs font-bold text-navy sm:text-sm">{title}</h3>
+        </div>
+        {block.focusClubShort ? (
+          <span
+            dir="ltr"
+            className="rounded-full bg-navy/10 px-2 py-0.5 text-micro font-bold text-navy"
+          >
+            {block.focusClubShort}
+          </span>
+        ) : null}
+      </header>
+
+      {block.mode === "set_pieces" && block.setPieces.length > 0 ? (
+        <div className="divide-y divide-border/70">
+          {block.setPieces.map((entry) => (
+            <div key={entry.teamShort} className="space-y-2 p-3.5">
+              <div className="flex items-center gap-2">
+                <TeamBadge
+                  code={entry.teamCode}
+                  shortName={entry.teamShort}
+                  className="size-6"
+                />
+                <span dir="ltr" className="text-xs font-extrabold text-navy">
+                  {entry.teamShort}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div className="rounded-xl border border-border/70 bg-canvas/60 px-2.5 py-2">
+                  <p className="text-micro font-bold text-muted-foreground">
+                    {c.setPiecePenalties}
+                  </p>
+                  <p dir="ltr" className="mt-1 text-xs font-extrabold text-navy">
+                    {entry.penalties.length > 0
+                      ? entry.penalties.map((p) => p.webName).join(" · ")
+                      : "-"}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border/70 bg-canvas/60 px-2.5 py-2">
+                  <p className="text-micro font-bold text-muted-foreground">
+                    {c.setPieceCorners}
+                  </p>
+                  <p dir="ltr" className="mt-1 text-xs font-bold text-slate-700">
+                    {entry.corners.length > 0
+                      ? entry.corners.map((p) => p.webName).join(" · ")
+                      : "-"}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border/70 bg-canvas/60 px-2.5 py-2">
+                  <p className="text-micro font-bold text-muted-foreground">
+                    {c.setPieceFreekicks}
+                  </p>
+                  <p dir="ltr" className="mt-1 text-xs font-bold text-slate-700">
+                    {entry.freekicks.length > 0
+                      ? entry.freekicks.map((p) => p.webName).join(" · ")
+                      : "-"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="divide-y divide-border/70">
+          {block.clubs.map((club) => {
+            const isFocus =
+              block.focusClubShort !== null &&
+              club.teamShort === block.focusClubShort;
+            return (
+              <div
+                key={club.teamId}
+                className={cn(
+                  "flex items-center justify-between gap-2.5 px-3.5 py-2.5",
+                  isFocus ? "bg-pitch-soft/30" : ""
+                )}
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="w-5 text-center text-xs font-black text-muted-foreground tabular-nums">
+                    {club.leagueRank}
+                  </span>
+                  <TeamBadge
+                    code={club.teamCode}
+                    shortName={club.teamShort}
+                    className="size-6 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p
+                      dir="ltr"
+                      className="truncate text-xs font-extrabold text-navy sm:text-sm"
+                    >
+                      {club.teamName}
+                    </p>
+                    <p className="text-micro font-semibold text-muted-foreground tabular-nums">
+                      {c.leaguePlayedShort}: <bdi dir="ltr">{club.played}</bdi> ·{" "}
+                      {c.leagueLast5GfGa}:{" "}
+                      <bdi dir="ltr">
+                        {club.recent5Gf}/{club.recent5Ga}
+                      </bdi>
+                    </p>
+                  </div>
+                </div>
+                <div className="text-end">
+                  <p
+                    dir="ltr"
+                    className="text-sm font-black text-pitch-strong tabular-nums"
+                  >
+                    {club.points}
+                  </p>
+                  <p className="text-micro font-semibold text-muted-foreground">
+                    {c.leaguePtsShort}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
 // ── 10. Inline Open-Access FPL ID Prompt Card ───────────────────────────────
 
 function InlineLinkFplCard({
@@ -1682,6 +2003,8 @@ export function AskUiBlockView({
       return <LiveImpactCard block={block} locale={locale} />;
     case "price_outlook":
       return <PriceOutlookCard block={block} locale={locale} />;
+    case "league_intel":
+      return <LeagueIntelCard block={block} locale={locale} />;
     case "link_fpl_prompt":
       return (
         <InlineLinkFplCard

@@ -162,6 +162,30 @@ export type AskPlayerCompareBlock = {
   compareHref: string | null;
 };
 
+export type AskScoutSortBy =
+  | "gw_xpts"
+  | "horizon_xpts"
+  | "haul_prob"
+  | "form"
+  | "defcon"
+  | "differential"
+  | "value_per_million"
+  | "value"
+  | "price_desc"
+  | "price_asc"
+  | "total_points"
+  | "event_points"
+  | "goals"
+  | "assists"
+  | "xgi"
+  | "ownership_desc"
+  | "transfers_in"
+  | "transfers_out"
+  | "clean_sheets"
+  | "saves"
+  | "bonus"
+  | "cost_change_season";
+
 export type AskScoutPlayerItem = AskPlayerStub & {
   gwXpts: number;
   horizonXpts: number;
@@ -171,23 +195,68 @@ export type AskScoutPlayerItem = AskPlayerStub & {
   tacticalTags: string[];
   clubCapBlocked?: boolean;
   nextFixtures: AskFixturePill[];
+  /** Optional rich factual stats for contextual leaderboard cards. */
+  goals?: number;
+  assists?: number;
+  cleanSheets?: number;
+  saves?: number;
+  bonus?: number;
+  eventPoints?: number;
+  xgi?: number;
+  transfersInEvent?: number;
+  transfersOutEvent?: number;
+  costChangeStart?: number;
+  minutes?: number;
+  penaltiesOrder?: number | null;
 };
 
 export type AskScoutListBlock = {
   kind: "scout_list";
   gwId: number;
   horizonGws: number;
-  sortBy:
-    | "gw_xpts"
-    | "horizon_xpts"
-    | "haul_prob"
-    | "form"
-    | "defcon"
-    | "differential"
-    | "value";
+  sortBy: AskScoutSortBy;
+  /** `recommend` excludes injured/3-per-club targets; `leaderboard` ranks the true live PL pool. */
+  mode?: "recommend" | "leaderboard";
   positionId: AskPositionId | null;
   maxPriceTenths: number | null;
+  minPriceTenths?: number | null;
+  clubShort?: string | null;
   players: AskScoutPlayerItem[];
+};
+
+export type AskLeagueClubRow = {
+  teamId: number;
+  teamCode: number;
+  teamShort: string;
+  teamName: string;
+  leagueRank: number;
+  played: number;
+  points: number;
+  recent5Gf: number;
+  recent5Ga: number;
+  attackStrengthRatio: number;
+  defenceLeakinessRatio: number;
+};
+
+export type AskClubSetPieceEntry = {
+  teamShort: string;
+  teamCode: number;
+  penalties: Array<{
+    playerId: number;
+    webName: string;
+    order: number;
+    status: string;
+  }>;
+  corners: Array<{ playerId: number; webName: string; order: number }>;
+  freekicks: Array<{ playerId: number; webName: string; order: number }>;
+};
+
+export type AskLeagueIntelBlock = {
+  kind: "league_intel";
+  mode: "standings" | "attack_defense" | "set_pieces";
+  focusClubShort: string | null;
+  clubs: AskLeagueClubRow[];
+  setPieces: AskClubSetPieceEntry[];
 };
 
 export type AskLineupAlert = {
@@ -322,6 +391,7 @@ export type AskUiBlock =
   | AskDoctorIntelBlock
   | AskLiveImpactBlock
   | AskPriceOutlookBlock
+  | AskLeagueIntelBlock
   | AskLinkFplPromptBlock;
 
 export type AskToolStepKey =
@@ -334,12 +404,14 @@ export type AskToolStepKey =
   | "evaluating_chips"
   | "checking_prices"
   | "checking_fixtures"
+  | "checking_league_intel"
   | "reading_doctor_intel"
   | "checking_live_rank";
 
 export type AskStreamEvent =
   | { type: "status"; step: AskToolStepKey }
   | { type: "block"; block: AskUiBlock }
+  | { type: "replace_blocks"; blocks: AskUiBlock[] }
   | { type: "delta"; text: string }
   | { type: "final_text"; text: string }
   | { type: "followups"; prompts: string[] }
@@ -419,6 +491,8 @@ export type AskBootstrapPayload = {
 export type AskChatHistoryTurn = {
   role: "user" | "assistant";
   content: string;
+  /** Compact server-generated digest of UI cards rendered on this assistant turn for multi-turn recall. */
+  cardSummary?: string;
 };
 
 export type AskChatRequest = {
@@ -442,6 +516,7 @@ const VALID_BLOCK_KINDS = new Set<AskUiBlock["kind"]>([
   "doctor_intel",
   "live_impact",
   "price_outlook",
+  "league_intel",
   "link_fpl_prompt",
 ]);
 
