@@ -375,6 +375,39 @@ async function main() {
     "departed PL star Salah must be flagged when absent from 2026/27 dataset"
   );
 
+  // Regression guard: exact "Hill" must NEVER spawn fuzzy ghost lookalikes (Hall / Dewsbury-Hall / Will Hughes / Will Dennis)
+  const rHillExact = resolveAskEntities({
+    message: "انت اقترحت Hill مع ان لدي ٣ لاعبين من بورنموث",
+    dataset: linkedCtx.dataset,
+    ownedPlayerIds: linkedCtx.ownedPlayerIds,
+  });
+  assert.ok(
+    rHillExact.players.some((p) => p.webName === "Hill" && p.confidence === "exact"),
+    "exact Hill must resolve with confidence='exact'"
+  );
+  for (const ghost of ["Hall", "Dewsbury-Hall", "Hughes", "Dennis"]) {
+    assert.equal(
+      rHillExact.players.some((p) => p.webName === ghost),
+      false,
+      `exact "Hill" must NEVER spawn ghost fuzzy match "${ghost}"`
+    );
+  }
+
+  // Regression guard: Arabic short names ("هيل" & "فان هيك") must resolve cleanly
+  const rHillAr = resolveAskEntities({
+    message: "ما اقترحتش هيل ليه كبديل لفان هيك؟",
+    dataset: linkedCtx.dataset,
+    ownedPlayerIds: linkedCtx.ownedPlayerIds,
+  });
+  assert.ok(
+    rHillAr.players.some((p) => p.webName === "Hill"),
+    "Arabic 'هيل' must resolve to Hill"
+  );
+  assert.ok(
+    rHillAr.players.some((p) => p.webName.toLowerCase().includes("van hecke")),
+    "Arabic 'فان هيك' must resolve to Van Hecke"
+  );
+
   // 5B. All 10 Deterministic Engine Tools on real 2026/27 data
   const topSamplePlayers = linkedCtx.dataset.players
     .filter((p) => p.totalPoints > 30 && p.status === "a")
@@ -424,6 +457,13 @@ async function main() {
       tCap.uiBlock.candidates.every((c) => Number.isFinite(c.gwXpts) && Number.isFinite(c.haulProb)),
     "captaincy candidates must have finite xPts & haulProb"
   );
+  const squadDiffCand = tCap.uiBlock.candidates.find((c) => c.roleTag === "differential");
+  if (squadDiffCand) {
+    assert.ok(
+      !(!squadDiffCand.isHome && squadDiffCand.fdr >= 4 && squadDiffCand.gwXpts < 5.2),
+      `differential captain must NEVER pick a low-xP tough Away (FDR>=4) trap: got ${squadDiffCand.webName} (${squadDiffCand.opponentShort} A, FDR${squadDiffCand.fdr}, ${squadDiffCand.gwXpts} xP)`
+    );
+  }
   assert.equal(tCapGuest.uiBlock?.kind, "captaincy_grid");
   assert.equal(tCapGuest.uiBlock.scopedToSquad, false);
   assert.equal(tCapGuest.uiBlock.candidates.length, 4);
@@ -562,6 +602,50 @@ async function main() {
         assert.equal(tEval.llmData.inPlayerFlagged, true);
       }
     }
+
+    // Explicit evaluate_move breaking 3-per-club cap (Van Hecke -> Hill when owning 3 BOU players)
+    const hillBou = linkedCtx.dataset.players.find(
+      (p) => p.webName === "Hill" && p.team.shortName === "BOU"
+    );
+    const bouOwnedCount = linkedCtx.openGwState.squad.filter(
+      (s) => s.player.team.shortName === "BOU"
+    ).length;
+    if (hillBou && bouOwnedCount >= 3 && !linkedCtx.ownedPlayerIds.has(hillBou.id)) {
+      const compactMgr = compactLlm.manager as
+        | { clubsAtMaxLimit?: Array<{ team: string; count: number; players: string[] }> }
+        | undefined;
+      assert.ok(
+        compactMgr?.clubsAtMaxLimit?.some((c) => c.team === "BOU" && c.count >= 3),
+        "SESSION_CONTEXT must explicitly flag clubsAtMaxLimit for 3/3 clubs (BOU)"
+      );
+
+      const tEvalHill = await executeAskTool(
+        "get_transfer_recommendations",
+        {
+          mode: "evaluate_move",
+          sellPlayer: vanHecke.webName,
+          buyPlayer: hillBou.webName,
+        },
+        linkedCtx
+      );
+      assert.equal(tEvalHill.uiBlock?.kind, "transfer_plan");
+      assert.equal(tEvalHill.uiBlock.verdict, "roll");
+      assert.equal(tEvalHill.llmData.clubCapOk, false);
+      assert.equal(tEvalHill.llmData.illegalMove, true);
+      assert.ok(
+        tEvalHill.uiBlock.illegalReasons?.includes("club_cap_exceeded"),
+        "evaluate_move UI block must flag club_cap_exceeded when breaking 3-per-club rule"
+      );
+
+      const blockedCapList = (tReplace.llmData.blockedByClubCap ?? []) as Array<{
+        name: string;
+        team: string;
+      }>;
+      assert.ok(
+        blockedCapList.some((b) => b.name === "Hill" && b.team === "BOU"),
+        "replace_player must surface Hill (BOU) inside blockedByClubCap so LLM knows why he was excluded"
+      );
+    }
   }
 
   // 5C. Dynamic Context Starters (AR + EN, linked + guest, zero unresolved placeholders)
@@ -689,6 +773,36 @@ async function main() {
           : "none"
       }`
     );
+
+    // Live E2E #5: 3-per-club follow-up challenge ("ما اقترحتش هيل ليه؟") must enforce cap & never invent Hughes/Dewsbury-Hall
+    const bouCountLive = linkedCtx.openGwState
+      ? linkedCtx.openGwState.squad.filter(
+          (s) => s.player.team.shortName === "BOU"
+        ).length
+      : 0;
+    if (bouCountLive >= 3) {
+      const liveClubCap = await runAskDoctorOrchestrator({
+        message: "ما اقترحتش هيل ليه كبديل لفان هيك؟",
+        ctx: linkedCtx,
+        history: [
+          { role: "user", content: "أبيع فان هيكى وأجيب مين مكانه؟" },
+          { role: "assistant", content: liveSell.answerText },
+        ],
+        onEvent: () => {},
+      });
+      assert.equal(liveClubCap.replyLocale, "ar");
+      assert.ok(
+        /3|٣|ثلاث|BOU|بورنموث/i.test(liveClubCap.answerText),
+        `3-per-club explanation must cite BOU/3-player cap; got: ${liveClubCap.answerText}`
+      );
+      assert.ok(
+        !/Hughes|Dewsbury-Hall/i.test(liveClubCap.answerText),
+        `must NEVER hallucinate ghost fuzzy players Hughes/Dewsbury-Hall; got: ${liveClubCap.answerText}`
+      );
+      console.log(
+        `[ask:check] E2E #5 3-per-club cap guard verified (tools=[${liveClubCap.toolsUsed.join(",")}])`
+      );
+    }
   }
 
   console.log(

@@ -3909,14 +3909,28 @@ function computeHoldShieldTip(
   return bestTip;
 }
 
-function computeCaptaincyAdvice(
+function hasRecentConsecutiveBlanks(
+  player: PlannerPlayer,
+  count = 2
+): boolean {
+  const spark = player.formSpark;
+  if (!Array.isArray(spark)) return false;
+  const recent = spark.filter((v): v is number => typeof v === "number");
+  if (recent.length < count) return false;
+  return recent.slice(-count).every((pts) => pts <= 3);
+}
+
+export function computeCaptaincyAdvice(
   gwState: ResolvedPlannerGwState,
   clubHealthByTeamId?: Record<number, PlannerClubHealth>,
-  soldInPrimaryPlanIds: ReadonlySet<number> = new Set()
+  soldInPrimaryPlanIds: ReadonlySet<number> = new Set(),
+  options?: { includeBench?: boolean }
 ): DoctorCaptaincyAdvice {
   const gw = gwState.gameweekId;
   const pool =
-    gwState.starters.length > 0 ? gwState.starters : gwState.squad;
+    options?.includeBench || gwState.starters.length === 0
+      ? gwState.squad
+      : gwState.starters;
   const allFitPlaying = pool.filter(
     (s) =>
       !s.isFlaggedOut &&
@@ -4086,14 +4100,15 @@ function computeCaptaincyAdvice(
       if (!hasDefCeiling) return false;
     }
 
-    // Only reject extreme Iron-Fortress Away walls when the player isn't a high-xP Talisman
-    if (
+    // Reject tough Away fixtures (FDR >= 4 or tough calibrated matchup) unless the player
+    // genuinely carries elite xPts & haul ceiling — never let a talisman tag give a free pass
+    // to a 4.4 xP / 16% haul away trap (e.g. Barnes at BRE A).
+    const firstFx = s.gwFixtures[0]!;
+    const isHardAwayFixture =
       !isDgw &&
-      !s.gwFixtures[0]!.isHome &&
-      avgMatchDiff >= 4.15 &&
-      s.gwXpts < 5.0 &&
-      !profile?.isClubTalisman
-    ) {
+      !firstFx.isHome &&
+      (firstFx.difficulty >= 4 || avgMatchDiff >= 3.85);
+    if (isHardAwayFixture && (s.gwXpts < 5.2 || haulProb < 0.19)) {
       return false;
     }
 
@@ -4107,24 +4122,29 @@ function computeCaptaincyAdvice(
       if (!talismanOk && !softMatchOk) return false;
     }
 
-    if (s.gwXpts < 4.2 || haulProb < 0.13) return false;
+    if (s.gwXpts < 4.5 || haulProb < 0.16) return false;
 
     const maxGap =
-      normalNode.gwFixtures.length >= 2 && !isDgw ? 3.8 : 2.95;
+      normalNode.gwFixtures.length >= 2 && !isDgw ? 3.5 : 2.15;
     if (normalNode.gwXpts - s.gwXpts > maxGap) return false;
 
     return true;
   };
 
-  // When Safe Pick is a mega-owned template anchor (>=58%, e.g. Haaland 76% -> ~135% EO),
-  // any non-anchor up to 35% ownership (e.g. Evanilson 31.4% vs COV H) carries <10% captaincy EO
-  // and acts as a genuine high-leverage differential against the field.
-  const primaryDiffCap = normalOwn >= 58 ? 35 : 25;
+  // When Safe Pick is a mega-owned template anchor (>=65%, e.g. Haaland 78% -> ~135%+ captaincy EO),
+  // any attacker up to ~42% ownership (e.g. Tavernier 37% or Evanilson 31.4% vs COV H) carries
+  // <10% captaincy EO and acts as a genuine high-leverage differential against the field.
+  const primaryDiffCap =
+    normalOwn >= 65
+      ? Math.min(42, normalOwn - 15)
+      : normalOwn >= 50
+        ? 35
+        : 25;
   let diffEligible = fitPlaying.filter((s) =>
     isCandidateEligibleForDiff(s, primaryDiffCap)
   );
   if (diffEligible.length === 0 && normalOwn >= 30) {
-    const relativeCap = Math.min(42, Math.max(25, normalOwn - 12));
+    const relativeCap = Math.min(52, Math.max(25, normalOwn - 15));
     diffEligible = fitPlaying.filter((s) =>
       isCandidateEligibleForDiff(s, relativeCap)
     );
@@ -4139,10 +4159,11 @@ function computeCaptaincyAdvice(
       const avgMatchDiff = getAvgTrueMatchDiff(s);
       const isDgw = s.gwFixtures.length >= 2;
       const formVal = s.player.form ?? 0;
+      const recentTwoBlanks = hasRecentConsecutiveBlanks(s.player, 2);
 
       // Ground differential captaincy primarily in xPts + 10+ point haul ceiling,
       // home matchup quality, and live form — preventing low-ownership or tag double-counting
-      // from promoting weaker away picks (e.g. 4.4 xP away) over 5.2 xP home strikers.
+      // from promoting weaker away picks (e.g. 4.4 xP away) over 5.2+ xP home attackers.
       const upsideCore = s.gwXpts * 1.55 + haulProb * 14.5;
       const posEdge =
         s.player.position.id >= 3
@@ -4150,14 +4171,15 @@ function computeCaptaincyAdvice(
           : profile?.isOopAttacker
             ? -0.25
             : -0.95;
-      const leverageAnchor = normalOwn >= 58 ? 28 : 24;
+      const leverageAnchor = normalOwn >= 65 ? 36 : normalOwn >= 50 ? 28 : 24;
       const lowOwnLeverage = Math.min(
-        0.65,
-        Math.max(-0.15, (leverageAnchor - own) * 0.03)
+        0.55,
+        Math.max(-0.15, (leverageAnchor - own) * 0.025)
       );
-      const talismanEdge = profile?.isClubTalisman ? 0.25 : 0;
-      const formEdge =
-        formVal >= 5.5
+      const talismanEdge = profile?.isClubTalisman ? 0.22 : 0;
+      const formEdge = recentTwoBlanks
+        ? -0.55
+        : formVal >= 5.5
           ? 0.38
           : formVal >= 4.2
             ? 0.14
@@ -4165,7 +4187,7 @@ function computeCaptaincyAdvice(
               ? -0.35
               : 0;
       const trajectoryEdge =
-        profile?.trajectory === "rising"
+        profile?.trajectory === "rising" && !recentTwoBlanks
           ? 0.42
           : profile?.trajectory === "due_haul" && s.player.position.id >= 3
             ? 0.2

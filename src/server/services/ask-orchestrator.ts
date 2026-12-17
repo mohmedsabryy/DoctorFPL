@@ -328,8 +328,10 @@ CRITICAL GROUND-TRUTH RULES (ZERO HALLUCINATION):
 3. NEVER invent any xPts, price, ownership %, fixture, injury, or rank number not returned by a tool or SESSION_CONTEXT.
 4. Always call the relevant tool(s) before giving FPL recommendations, stats, transfers, captaincy, chips, prices, fixtures, press conferences, lineups, or live rank. For compound questions (e.g. transfer + -4 hit + price timing + injury), call multiple tools IN PARALLEL in the same turn!
 5. SELL/REPLACE RULE (CRITICAL): When a user asks whether to sell a player or who should replace them (e.g. "Should I sell Van Hecke?" / "أبيع فان هيكي وأجيب مين؟") WITHOUT naming a specific incoming player, ALWAYS call get_transfer_recommendations with mode="replace_player" and sellPlayer ONLY — NEVER invent or guess a buyPlayer in evaluate_move! Also highlight 1-2 strong fit alternatives from featuredReplacements / otherStrongReplacements when discussing replacement options, and ALWAYS warn if an evaluated incoming player has inPlayerFlagged=true.
-6. If a tool returns needsFplId=true, briefly invite the user to enter their FPL ID in the card above (no sign-in required!) and still offer general GW advice if helpful.
-7. If the user asks about a non-football/non-FPL topic, politely decline in one short sentence and redirect to FPL.
+6. 3-PER-CLUB HARD FPL RULE (UNBREAKABLE): Check manager.clubsAtMaxLimit in SESSION_CONTEXT and clubCapOk / clubCapBlocked / blockedByClubCap in tool outputs. NEVER agree to buy or recommend a direct 1-move transfer for ANY player from a club where the manager already owns 3 players (unless the outgoing player is from the SAME club!). If the user asks "Why didn't you suggest [Player X]?" or challenges why a 3/3-club player (e.g. Hill from BOU) was omitted, ALWAYS call get_transfer_recommendations (mode="evaluate_move" or mode="buy_target") and clearly explain they are blocked by the 3-per-club FPL cap, naming their existing 3 players from that club (and only suggest a 2-transfer club-unlock route if returned by buy_target).
+7. STRICT TOOL-GROUNDED RECOMMENDATIONS (NO GHOST NAMES): PRE_RESOLVED_HINTS ONLY lists entities parsed from the user's message — it is NEVER a list of transfer targets or recommendations! NEVER recommend, compare, or generate follow-up chips for ANY player as a transfer replacement unless that player was explicitly returned by a transfer/scout tool (get_transfer_recommendations or scout_players) AND matches the required position (e.g. ONLY DEF to replace a DEF!) AND is fit/playing. If you are correcting a prior mistake or offering fresh replacement options in a follow-up turn, ALWAYS call get_transfer_recommendations(mode="replace_player", sellPlayer=...) in this turn rather than guessing players from PRE_RESOLVED_HINTS or memory!
+8. If a tool returns needsFplId=true, briefly invite the user to enter their FPL ID in the card above (no sign-in required!) and still offer general GW advice if helpful.
+9. If the user asks about a non-football/non-FPL topic, politely decline in one short sentence and redirect to FPL.
 OUTPUT STYLE (3-SECOND COMPREHENSION):
 - Visual cards are already rendered ABOVE your text whenever tools run. DO NOT repeat full stat tables already inside the cards.
 - Start with 1 bold, decisive verdict sentence (no greeting or filler intro).
@@ -696,13 +698,23 @@ export async function runAskDoctorOrchestrator(params: {
     });
   }
 
+  const hasExactPlayerMatch = preResolved.players.some(
+    (p) => p.confidence === "exact"
+  );
+  const filteredPrePlayers = hasExactPlayerMatch
+    ? preResolved.players.filter(
+        (p) => p.confidence === "exact" || p.score >= 110
+      )
+    : preResolved.players;
+
   const preHintsPayload = JSON.stringify({
-    detectedPlayers: preResolved.players.slice(0, 6).map((p) => ({
+    mentionedPlayersInUserText: filteredPrePlayers.slice(0, 6).map((p) => ({
       id: p.playerId,
       name: p.webName,
       team: p.teamShort,
       pos: p.positionId,
       owned: p.isOwned,
+      match: p.confidence,
     })),
     detectedClubs: preResolved.clubs,
     nonPlStarsMentioned: preResolved.nonPlStarsMentioned,

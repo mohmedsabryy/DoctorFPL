@@ -4486,8 +4486,14 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.transferApplyPlanner` | Try in Planner | طبّق في المخطط |
 | `ask.cards.transferInjuredFlag` | {chance}% fit | جاهزية ⁦{chance}%⁩ |
 | `ask.cards.transferUnavailableFlag` | Out | غير متاح |
+| `ask.cards.transferIllegalClubCap` | 3-per-club limit reached | اكتمل حد الـ 3 لاعبين من نفس النادي |
+| `ask.cards.transferIllegalBudget` | Over budget | يتجاوز الميزانية المتاحة |
+| `ask.cards.transferIllegalPos` | Different position | مركز مختلف |
+| `ask.cards.transferIllegalOwned` | Already in your squad | موجود بالفعل في تشكيلتك |
+| `ask.cards.transferIllegalUnavailable` | Player unavailable | اللاعب غير متاح |
 | `ask.cards.verdictMakeMove` | Recommended | تبديل موصى به |
 | `ask.cards.verdictRoll` | Roll / Hold | الأفضل الانتظار |
+| `ask.cards.verdictBlocked` | Not Allowed | غير مسموح |
 | `ask.cards.verdictHitWorthIt` | Hit Worth It | السالب يستحق |
 | `ask.cards.verdictTargetRoute` | Target Route | مسار الشراء |
 | `ask.cards.compareTitle` | Head-to-Head · Next {gws} GWs | مقارنة مباشرة · الجولات الـ {gws} القادمة |
@@ -4623,4 +4629,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_4394 keys, generated from `src/i18n/dictionaries/en.ts`._
+_4400 keys, generated from `src/i18n/dictionaries/en.ts`._

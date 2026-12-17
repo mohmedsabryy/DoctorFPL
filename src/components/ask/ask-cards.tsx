@@ -22,6 +22,7 @@ import type {
   AskCaptaincyGridBlock,
   AskChipStrategyBlock,
   AskDoctorIntelBlock,
+  AskIllegalMoveReason,
   AskLineupAuditBlock,
   AskLinkFplPromptBlock,
   AskLiveImpactBlock,
@@ -287,6 +288,23 @@ function TransferPlanCard({
 }) {
   const c = getDictionary(locale).ask.cards;
   const isEvalMode = block.mode === "evaluate";
+  const illegalReasons = block.illegalReasons ?? [];
+  const isIllegalMove = illegalReasons.length > 0;
+
+  const illegalReasonLabel = (reason: AskIllegalMoveReason): string => {
+    switch (reason) {
+      case "club_cap_exceeded":
+        return c.transferIllegalClubCap;
+      case "unaffordable":
+        return c.transferIllegalBudget;
+      case "wrong_position":
+        return c.transferIllegalPos;
+      case "already_owned":
+        return c.transferIllegalOwned;
+      case "player_unavailable":
+        return c.transferIllegalUnavailable;
+    }
+  };
 
   const renderAvailabilityBadge = (
     status: string,
@@ -314,8 +332,9 @@ function TransferPlanCard({
     return null;
   };
 
-  const verdictLabel =
-    block.verdict === "roll"
+  const verdictLabel = isIllegalMove
+    ? c.verdictBlocked
+    : block.verdict === "roll"
       ? c.verdictRoll
       : block.verdict === "hit_worth_it"
         ? c.verdictHitWorthIt
@@ -352,9 +371,11 @@ function TransferPlanCard({
           <span
             className={cn(
               "whitespace-nowrap rounded-full px-2.5 py-0.5 text-micro font-bold",
-              block.verdict === "roll"
-                ? "bg-navy/10 text-navy"
-                : "bg-pitch-strong text-white"
+              isIllegalMove
+                ? "bg-destructive/12 text-destructive"
+                : block.verdict === "roll"
+                  ? "bg-navy/10 text-navy"
+                  : "bg-pitch-strong text-white"
             )}
           >
             {verdictLabel}
@@ -363,6 +384,14 @@ function TransferPlanCard({
       </header>
 
       <div className="space-y-3 p-3 sm:p-3.5">
+        {isIllegalMove ? (
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-destructive/25 bg-destructive/8 px-3 py-2 text-xs font-bold text-destructive">
+            <ShieldAlert aria-hidden="true" className="size-4 shrink-0" />
+            <span>
+              {illegalReasons.map(illegalReasonLabel).join(" · ")}
+            </span>
+          </div>
+        ) : null}
         {block.plans.map((plan) => (
           <div
             key={plan.rank}
@@ -505,7 +534,7 @@ function TransferPlanCard({
                 </span>
               </div>
 
-              {!(isEvalMode && plan.netGain < 0) ? (
+              {!isIllegalMove && !(isEvalMode && plan.netGain < 0) ? (
                 <Link
                   href={plan.plannerHref}
                   className="btn-tactile-navy group inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-white"

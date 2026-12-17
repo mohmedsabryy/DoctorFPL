@@ -105,6 +105,14 @@ const EXTRA_PLAYER_ALIASES: ReadonlyArray<readonly [string, string]> = [
   // i18n-exempt: football entity phonetic lookup aliases
   ["بارنز", "barnes"],
   // i18n-exempt: football entity phonetic lookup aliases
+  ["بارنس", "barnes"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["تافيرنييه", "tavernier"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["تافيرنيه", "tavernier"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["تافرنير", "tavernier"],
+  // i18n-exempt: football entity phonetic lookup aliases
   ["فريمبونج", "frimpong"],
   // i18n-exempt: football entity phonetic lookup aliases
   ["والتون", "walton"],
@@ -120,6 +128,40 @@ const EXTRA_PLAYER_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["فان هيكي", "van hecke"],
   // i18n-exempt: football entity phonetic lookup aliases
   ["فان هيكى", "van hecke"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["فان هيك", "van hecke"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["هيل", "hill"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["جيمس هيل", "hill"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["لويس هال", "hall"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["دوسبري هول", "dewsbury-hall"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["دوزبري هول", "dewsbury-hall"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["هيوز", "hughes"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["بوجيل", "bogle"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["بوجل", "bogle"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["بوغل", "bogle"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["جاكيه", "jacquet"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["جيريمي جاكيه", "jacquet"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["موكيلي", "mukiele"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["برانثوايت", "branthwaite"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["بيتروفيتش", "petrovic"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["رايا", "raya"],
+  // i18n-exempt: football entity phonetic lookup aliases
+  ["كالافيوري", "calafiori"],
   // i18n-exempt: football entity phonetic lookup aliases
   ["فوسكوفيتش", "vuskovic"],
   // i18n-exempt: football entity phonetic lookup aliases
@@ -328,7 +370,8 @@ const STOP_WORDS = new Set<string>([
   "ملكيه", "ملكيته", "شيبس", "وايلدكارد", "وايلد", "كارد", "فري", "هيت", "بنش",
   "بوست", "تريبل", "حارس", "حراس", "مدافع", "مدافعين", "وسط", "مهاجم", "مهاجمين",
   "لاعب", "لاعيبه", "لاعبين", "تاني", "التاني", "الاول", "ضدي", "اخطر", "قيم",
-  "قارن", "قارنلي", "مقارنه", "بديل", "هيلعب", "اساسي", "احتياطي", "روتيشن",
+  "قارن", "قارنلي", "مقارنه", "بديل", "بدائل", "بدال", "مكانه", "اقترحت", "اقترحتش",
+  "لدي", "ثلاث", "ثلاثه", "هيلعب", "اساسي", "احتياطي", "روتيشن",
   // English common & FPL filler words
   "who", "what", "when", "where", "why", "how", "should", "could", "would",
   "can", "will", "the", "this", "that", "these", "those", "for", "with", "from",
@@ -423,8 +466,10 @@ function boundedEditDistance(a: string, b: string, maxDist: number): number {
 type IndexedPlayer = {
   player: PlannerPlayer;
   webKey: string;
+  secondKey: string;
   fullKey: string;
-  parts: string[];
+  surnameParts: string[];
+  fuzzyTargets: string[];
   arabicKeys: string[];
   aliasTargets: string[];
 };
@@ -449,10 +494,16 @@ function buildPlayerIndex(players: PlannerPlayer[]): CachedIndex {
 
   const indexed: IndexedPlayer[] = players.map((player) => {
     const webKey = normalizeLatinKey(player.webName);
-    const fullKey = normalizeLatinKey(`${player.firstName} ${player.secondName}`);
-    const partSet = new Set<string>();
-    for (const raw of `${webKey} ${fullKey}`.split(/[\s.-]+/)) {
-      if (raw.length >= 3) partSet.add(raw);
+    const secondKey = normalizeLatinKey(player.secondName ?? "");
+    const fullKey = normalizeLatinKey(
+      `${player.firstName ?? ""} ${player.secondName ?? ""}`
+    );
+
+    // Surname/webName parts ONLY (explicitly excludes firstName so "Will Hughes" / "Will Dennis"
+    // never collide with surnames like "Hill").
+    const surnamePartSet = new Set<string>();
+    for (const raw of `${webKey} ${secondKey}`.split(/[\s.-]+/)) {
+      if (raw.length >= 3) surnamePartSet.add(raw);
     }
 
     const arFallback = playerArabicFallback(player.webName, player.webNameAr);
@@ -471,18 +522,39 @@ function buildPlayerIndex(players: PlannerPlayer[]): CachedIndex {
     for (const [aliasKey, targetKey] of aliasLookup.entries()) {
       if (
         webKey === targetKey ||
-        fullKey.includes(targetKey) ||
-        partSet.has(targetKey)
+        secondKey === targetKey ||
+        (targetKey.includes(" ") && fullKey.includes(targetKey)) ||
+        surnamePartSet.has(targetKey)
       ) {
         aliasTargets.push(aliasKey);
       }
     }
 
+    // Dedicated fuzzy-match target pool:
+    // - Full webName / secondName (>= 4 chars)
+    // - Surname sub-parts ONLY when >= 5 chars (blocks 4-letter compound pieces like "hall" in "Dewsbury-Hall")
+    // - Arabic keys & aliases (>= 4 chars)
+    // - NEVER includes firstName tokens ("Will", "Ben", "Jack", etc.)
+    const fuzzyTargetSet = new Set<string>();
+    if (webKey.length >= 4) fuzzyTargetSet.add(webKey);
+    if (secondKey.length >= 4) fuzzyTargetSet.add(secondKey);
+    for (const sp of surnamePartSet) {
+      if (sp.length >= 5) fuzzyTargetSet.add(sp);
+    }
+    for (const ak of arabicKeys) {
+      if (ak.length >= 4) fuzzyTargetSet.add(ak);
+    }
+    for (const al of aliasTargets) {
+      if (al.length >= 4) fuzzyTargetSet.add(al);
+    }
+
     return {
       player,
       webKey,
+      secondKey,
       fullKey,
-      parts: Array.from(partSet),
+      surnameParts: Array.from(surnamePartSet),
+      fuzzyTargets: Array.from(fuzzyTargetSet),
       arabicKeys,
       aliasTargets,
     };
@@ -670,6 +742,7 @@ export function resolveAskEntities(params: {
   // 1. Resolve clubs from synonyms + dataset.teams names
   const matchedClubs: ResolvedClubMatch[] = [];
   const seenTeamIds = new Set<number>();
+  const matchedClubTokens = new Set<string>();
   const rawTokens = normMsg.split(/\s+/).filter(Boolean);
   const expandedTokens = new Set<string>();
   for (const tok of rawTokens) {
@@ -694,10 +767,15 @@ export function resolveAskEntities(params: {
       if (syn.includes(" ")) {
         if (paddedMsg.includes(` ${syn} `)) {
           hit = true;
+          matchedClubTokens.add(syn);
+          for (const piece of syn.split(/\s+/)) {
+            if (piece.length >= 3) matchedClubTokens.add(piece);
+          }
           break;
         }
       } else if (expandedTokens.has(syn)) {
         hit = true;
+        matchedClubTokens.add(syn);
         break;
       }
     }
@@ -730,6 +808,24 @@ export function resolveAskEntities(params: {
     }
   }
 
+  // 2b. Identify tokens that ALREADY match an exact player identity so fuzzy edit-distance
+  // NEVER runs on them to spawn ghost lookalikes (e.g. "Hill" -> "Hall" / "Dewsbury-Hall" / "Will Hughes").
+  const exactMatchedTokens = new Set<string>();
+  for (const tok of candidateTokens) {
+    for (const entry of indexed) {
+      if (
+        tok === entry.webKey ||
+        tok === entry.secondKey ||
+        entry.surnameParts.includes(tok) ||
+        entry.arabicKeys.includes(tok) ||
+        entry.aliasTargets.includes(tok)
+      ) {
+        exactMatchedTokens.add(tok);
+        break;
+      }
+    }
+  }
+
   // 3. Score each indexed player against query phrases & tokens
   const scored: ResolvedPlayerMatch[] = [];
 
@@ -740,6 +836,14 @@ export function resolveAskEntities(params: {
     // Exact phrase hits (highest priority: full webName, full Arabic name, or alias phrase)
     if (entry.webKey.length >= 3 && paddedMsg.includes(` ${entry.webKey} `)) {
       bestScore = Math.max(bestScore, 120);
+      confidence = "exact";
+    }
+    if (
+      entry.secondKey.length >= 4 &&
+      entry.secondKey !== entry.webKey &&
+      paddedMsg.includes(` ${entry.secondKey} `)
+    ) {
+      bestScore = Math.max(bestScore, 118);
       confidence = "exact";
     }
     for (const ak of entry.arabicKeys) {
@@ -759,7 +863,8 @@ export function resolveAskEntities(params: {
     for (const tok of candidateTokens) {
       if (
         tok === entry.webKey ||
-        entry.parts.includes(tok) ||
+        tok === entry.secondKey ||
+        entry.surnameParts.includes(tok) ||
         entry.arabicKeys.includes(tok) ||
         entry.aliasTargets.includes(tok)
       ) {
@@ -768,21 +873,37 @@ export function resolveAskEntities(params: {
         continue;
       }
 
-      // Skip fuzzy on very short tokens (< 4 chars) to avoid false matches
-      if (tok.length < 4) continue;
-      const maxDist = tok.length >= 6 ? 2 : 1;
+      // Skip fuzzy if this token (or any sub-word inside a bigram) already resolved exactly
+      // to a player, a club synonym, or a stop word.
+      if (exactMatchedTokens.has(tok) || matchedClubTokens.has(tok)) continue;
+      if (tok.includes(" ")) {
+        const words = tok.split(/\s+/);
+        if (
+          words.some(
+            (w) =>
+              STOP_WORDS.has(w) ||
+              exactMatchedTokens.has(w) ||
+              matchedClubTokens.has(w)
+          )
+        ) {
+          continue;
+        }
+      }
 
-      const comparePool = [
-        entry.webKey,
-        ...entry.parts,
-        ...entry.arabicKeys,
-        ...entry.aliasTargets,
-      ];
+      const tokIsAr = /[\u0600-\u06FF]/.test(tok);
+      // Short 4-letter Latin tokens ("hill", "hall", "wood", "cash") have too many
+      // 1-edit-distance distinct names; require >= 5 chars for Latin fuzzy (>= 4 for Arabic).
+      const minFuzzyLen = tokIsAr ? 4 : 5;
+      if (tok.length < minFuzzyLen) continue;
+      const maxDist = tokIsAr
+        ? tok.length >= 6
+          ? 2
+          : 1
+        : tok.length >= 7
+          ? 2
+          : 1;
 
-      for (const target of comparePool) {
-        if (target.length < 4) continue;
-        // Same script check (Arabic vs Latin) keeps fuzzy fast and clean
-        const tokIsAr = /[\u0600-\u06FF]/.test(tok);
+      for (const target of entry.fuzzyTargets) {
         const targetIsAr = /[\u0600-\u06FF]/.test(target);
         if (tokIsAr !== targetIsAr) continue;
 

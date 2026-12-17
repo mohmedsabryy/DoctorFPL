@@ -94,6 +94,13 @@ export type AskTransferPlanItem = {
   plannerHref: string;
 };
 
+export type AskIllegalMoveReason =
+  | "club_cap_exceeded"
+  | "unaffordable"
+  | "wrong_position"
+  | "player_unavailable"
+  | "already_owned";
+
 export type AskTransferPlanBlock = {
   kind: "transfer_plan";
   gwId: number;
@@ -103,6 +110,8 @@ export type AskTransferPlanBlock = {
   verdict: "make_move" | "roll" | "hit_worth_it" | "target_route";
   /** Optional presentation mode (`evaluate` for user-proposed swap checks vs `recommend` for engine plans). */
   mode?: "recommend" | "evaluate";
+  /** Populated in `evaluate` mode when the proposed swap violates FPL rules or targets an unavailable player. */
+  illegalReasons?: AskIllegalMoveReason[];
   plans: AskTransferPlanItem[];
 };
 

@@ -12,6 +12,7 @@ import type {
   AskFdrLevel,
   AskFixturePill,
   AskGwPhase,
+  AskIllegalMoveReason,
   AskIntelItem,
   AskLineupAlert,
   AskLineupAuditBlock,
@@ -40,6 +41,7 @@ import {
 import { isValidManagerId } from "@/lib/fpl-api";
 import { lookupWhatIfCurveRank } from "@/lib/live-scoring";
 import {
+  computeCaptaincyAdvice,
   computeChipWindowRadar,
   computeDoctorSuggest,
   computeLeagueCaptaincyBoard,
@@ -460,6 +462,21 @@ export function buildCompactContextForLlm(
       .filter((code) => gwState.chips[code]?.status === "available")
       .map(mapChipToShort);
 
+    const playersByClub = new Map<string, string[]>();
+    for (const node of gwState.squad) {
+      const code = node.player.team.shortName;
+      const list = playersByClub.get(code) ?? [];
+      list.push(node.player.webName);
+      playersByClub.set(code, list);
+    }
+    const clubsAtMaxLimit = Array.from(playersByClub.entries())
+      .filter(([, names]) => names.length >= 3)
+      .map(([team, players]) => ({
+        team,
+        count: players.length,
+        players,
+      }));
+
     base.manager = {
       id: ctx.managerSeed.managerId,
       teamName: ctx.managerSeed.teamName,
@@ -470,6 +487,7 @@ export function buildCompactContextForLlm(
       expertRatingPct: round1(gwState.expertRating),
       captainId: gwState.captainId,
       viceCaptainId: gwState.viceCaptainId,
+      clubsAtMaxLimit,
       squad: gwState.squad.map((node) => ({
         id: node.player.id,
         name: node.player.webName,
@@ -514,24 +532,54 @@ async function toolGetCaptaincyAnalysis(
   let extraPool: PlannerPlayer[] = [];
 
   if (scopedToSquad && gwState) {
-    const report = computeDoctorSuggest({ gwState, dataset: ctx.dataset });
-    safeId = report.captaincy.normal?.node.player.id ?? null;
-    diffId = report.captaincy.aggressive?.node.player.id ?? null;
+    // Evaluate all 15 fit squad players (including bench options carried over from last GW)
+    // so high-xP attackers like Tavernier/Evanilson aren't hidden behind stale bench order.
+    const captaincy = computeCaptaincyAdvice(
+      gwState,
+      ctx.dataset.clubHealthByTeamId,
+      new Set(),
+      { includeBench: true }
+    );
+    safeId = captaincy.normal?.node.player.id ?? null;
+    diffId = captaincy.aggressive?.node.player.id ?? null;
 
     const squadCaptainMerit = (p: PlannerPlayer, gwXpts: number): number => {
       const haul = getPlayerGwHaulProb(p, gwId);
+      const formVal = p.form ?? 0;
+      const fxs = ctx.dataset.teamFixtures[p.team.id]?.[gwId] ?? [];
+      const isDgw = fxs.length >= 2;
+      const eliteOopDef =
+        p.position.id === 2 &&
+        (isDgw ||
+          (Boolean(p.tacticalProfile?.isOopAttacker) &&
+            haul >= 0.22 &&
+            formVal >= 4.0 &&
+            gwXpts >= 6.0));
       const posBonus =
-        p.position.id >= 3
-          ? 0.55
-          : p.tacticalProfile?.isOopAttacker
-            ? -0.15
-            : -0.85;
-      const formBonus = (p.form ?? 0) >= 5.0 ? 0.25 : 0;
-      return gwXpts * 1.4 + haul * 10 + posBonus + formBonus;
+        p.position.id >= 3 ? 0.65 : eliteOopDef ? -0.1 : -1.05;
+      const formBonus = formVal >= 5.0 ? 0.2 : 0;
+      const homeBonus = isDgw ? 0.35 : fxs[0]?.isHome ? 0.18 : -0.15;
+      const hardAwayPen =
+        !isDgw && !fxs[0]?.isHome && (fxs[0]?.difficulty ?? 3) >= 4 ? -0.6 : 0;
+      return (
+        gwXpts * 1.45 +
+        haul * 10 +
+        posBonus +
+        formBonus +
+        homeBonus +
+        hardAwayPen
+      );
     };
 
     const squadSorted = [...gwState.squad]
-      .filter((s) => s.player.position.id !== 1 && s.gwXpts > 0)
+      .filter(
+        (s) =>
+          s.player.position.id !== 1 &&
+          !s.isFlaggedOut &&
+          !s.isDoubtful &&
+          s.gwFixtures.length > 0 &&
+          s.gwXpts > 0
+      )
       .sort(
         (a, b) =>
           squadCaptainMerit(b.player, b.gwXpts) -
@@ -742,9 +790,11 @@ async function toolGetTransferRecommendations(
       const bankAfterTenths = gwState.bankTenths + sellTenths - inCostTenths;
       const affordable = bankAfterTenths >= 0;
       const samePos = outP.position.id === inP.position.id;
-      const clubCount = gwState.squad.filter(
+      const alreadyOwned = ctx.ownedPlayerIds.has(inP.id);
+      const existingSameClubNodes = gwState.squad.filter(
         (s) => s.player.team.id === inP.team.id && s.player.id !== outP.id
-      ).length;
+      );
+      const clubCount = existingSameClubNodes.length;
       const clubCapOk = clubCount < 3;
 
       const horizonGws = 5;
@@ -788,8 +838,15 @@ async function toolGetTransferRecommendations(
         inP.status !== "a" ||
         (inP.chanceOfPlaying !== null && inP.chanceOfPlaying < 100);
 
+      const illegalReasons: AskIllegalMoveReason[] = [];
+      if (!clubCapOk) illegalReasons.push("club_cap_exceeded");
+      if (!affordable) illegalReasons.push("unaffordable");
+      if (!samePos) illegalReasons.push("wrong_position");
+      if (inPlayerHardFlagged) illegalReasons.push("player_unavailable");
+      if (alreadyOwned) illegalReasons.push("already_owned");
+
       const verdict: AskTransferPlanBlock["verdict"] =
-        !affordable || !samePos || !clubCapOk || inPlayerHardFlagged
+        illegalReasons.length > 0
           ? "roll"
           : hitCost > 0
             ? netGain >= 2.0
@@ -807,6 +864,7 @@ async function toolGetTransferRecommendations(
         bankTenths: gwState.bankTenths,
         verdict,
         mode: "evaluate",
+        ...(illegalReasons.length > 0 ? { illegalReasons } : {}),
         plans: [plan],
       };
 
@@ -818,19 +876,31 @@ async function toolGetTransferRecommendations(
           mode: "evaluate_move",
           gwId,
           outPlayer: outP.webName,
+          outPlayerTeam: outP.team.shortName,
+          outPlayerPos: outP.position.shortName,
           outPlayerStatus: outP.status,
           outPlayerChance: outP.chanceOfPlaying,
           outPlayerNews: outP.news ?? null,
           inPlayer: inP.webName,
+          inPlayerTeam: inP.team.shortName,
+          inPlayerPos: inP.position.shortName,
           inPlayerStatus: inP.status,
           inPlayerChance: inP.chanceOfPlaying,
           inPlayerNews: inP.news ?? null,
           inPlayerFlagged: inPlayerDoubtful,
           inPlayerHardFlagged,
           outOwned: Boolean(squadNode),
+          alreadyOwned,
           samePosition: samePos,
           affordable,
           clubCapOk,
+          illegalMove: illegalReasons.length > 0,
+          illegalReasons,
+          existingSameClubPlayers: !clubCapOk
+            ? existingSameClubNodes.map((s) => s.player.webName)
+            : [],
+          clubUnlockRequired: !clubCapOk,
+          clubCapTeam: !clubCapOk ? inP.team.shortName : null,
           outSellingPrice: round1(sellTenths / 10),
           inPrice: round1(inCostTenths / 10),
           bankAfter: round1(bankAfterTenths / 10),
@@ -929,6 +999,54 @@ async function toolGetTransferRecommendations(
           ).map((f) => `${f.opponentShort}(${f.isHome ? "H" : "A"})[FDR${f.fdr}]`),
         });
 
+        // Surface notable fit same-position targets excluded ONLY by the 3-per-club limit
+        // (e.g. Hill from BOU when manager already owns 3 BOU players) so the LLM understands
+        // and can accurately explain why they were excluded if asked in a follow-up.
+        const clubMembersByTeamId = new Map<number, string[]>();
+        for (const s of gwState.squad) {
+          if (s.player.id === outP.id) continue;
+          const list = clubMembersByTeamId.get(s.player.team.id) ?? [];
+          list.push(s.player.webName);
+          clubMembersByTeamId.set(s.player.team.id, list);
+        }
+        const blockedTeamIds = new Set<number>(
+          Array.from(clubMembersByTeamId.entries())
+            .filter(([, names]) => names.length >= 3)
+            .map(([tid]) => tid)
+        );
+        const blockedByClubCap =
+          blockedTeamIds.size > 0
+            ? ctx.dataset.players
+                .filter(
+                  (p) =>
+                    blockedTeamIds.has(p.team.id) &&
+                    p.position.id === outP.position.id &&
+                    !ctx.ownedPlayerIds.has(p.id) &&
+                    p.nowCost <= solved.maxBudgetTenths &&
+                    p.status === "a" &&
+                    (p.chanceOfPlaying === null || p.chanceOfPlaying >= 100) &&
+                    p.tacticalProfile?.trajectory !== "dropped_risk" &&
+                    getPlayerHorizonXpts(p, gwId, solved.horizonGwsCount) > 10
+                )
+                .sort(
+                  (a, b) =>
+                    getPlayerHorizonXpts(b, gwId, solved.horizonGwsCount) -
+                    getPlayerHorizonXpts(a, gwId, solved.horizonGwsCount)
+                )
+                .slice(0, 2)
+                .map((p) => ({
+                  name: p.webName,
+                  team: p.team.shortName,
+                  price: round1(p.nowCost / 10),
+                  gwXpts: round1(getPlayerGwXpts(p, gwId)),
+                  horizonXpts: round1(
+                    getPlayerHorizonXpts(p, gwId, solved.horizonGwsCount)
+                  ),
+                  reason: "club_cap_3_per_club",
+                  existingClubPlayers: clubMembersByTeamId.get(p.team.id) ?? [],
+                }))
+            : [];
+
         return {
           toolName: "get_transfer_recommendations",
           stepKey: "solving_transfers",
@@ -958,6 +1076,7 @@ async function toolGetTransferRecommendations(
             },
             featuredReplacements: solved.featured.map(toLlmReplacement),
             otherStrongReplacements: solved.otherOptions.map(toLlmReplacement),
+            blockedByClubCap,
           },
         };
       }
@@ -1210,6 +1329,19 @@ async function toolComparePlayers(
         }
       : null;
 
+  const fullClubsByTeamId = new Map<number, string[]>();
+  if (ctx.openGwState) {
+    const grouped = new Map<number, string[]>();
+    for (const s of ctx.openGwState.squad) {
+      const list = grouped.get(s.player.team.id) ?? [];
+      list.push(s.player.webName);
+      grouped.set(s.player.team.id, list);
+    }
+    for (const [tid, names] of grouped.entries()) {
+      if (names.length >= 3) fullClubsByTeamId.set(tid, names);
+    }
+  }
+
   return {
     toolName: "compare_players",
     stepKey: "comparing_players",
@@ -1218,26 +1350,33 @@ async function toolComparePlayers(
       gwId: ctx.openGwId,
       horizonGws,
       foundCount: items.length,
-      players: items.map((p) => ({
-        name: p.webName,
-        team: p.teamShort,
-        pos: p.positionId,
-        price: round1(p.priceTenths / 10),
-        ownPct: p.ownershipPct,
-        seasonPoints: p.seasonPoints,
-        form: p.form,
-        gwXpts: p.gwXpts,
-        horizonXpts: p.horizonXpts,
-        haulProbPct: Math.round(p.haulProb * 100),
-        xgiPer90: p.xgiPer90,
-        defconPer90: p.defconPer90,
-        rotationRisk: p.rotationRisk,
-        status: p.status,
-        tags: p.tacticalTags,
-        nextFixtures: p.nextFixtures.map(
-          (f) => `GW${f.gwId}:${f.opponentShort}(${f.isHome ? "H" : "A"})[FDR${f.fdr}]`
-        ),
-      })),
+      players: items.map((p) => {
+        const clubMembers = fullClubsByTeamId.get(p.teamId) ?? [];
+        const clubCapBlocked =
+          clubMembers.length >= 3 && !ctx.ownedPlayerIds.has(p.playerId);
+        return {
+          name: p.webName,
+          team: p.teamShort,
+          pos: p.positionId,
+          price: round1(p.priceTenths / 10),
+          ownPct: p.ownershipPct,
+          seasonPoints: p.seasonPoints,
+          form: p.form,
+          gwXpts: p.gwXpts,
+          horizonXpts: p.horizonXpts,
+          haulProbPct: Math.round(p.haulProb * 100),
+          xgiPer90: p.xgiPer90,
+          defconPer90: p.defconPer90,
+          rotationRisk: p.rotationRisk,
+          status: p.status,
+          tags: p.tacticalTags,
+          clubCapBlocked,
+          ...(clubCapBlocked ? { existingClubPlayers: clubMembers } : {}),
+          nextFixtures: p.nextFixtures.map(
+            (f) => `GW${f.gwId}:${f.opponentShort}(${f.isHome ? "H" : "A"})[FDR${f.fdr}]`
+          ),
+        };
+      }),
     },
   };
 }
@@ -1335,6 +1474,19 @@ async function toolScoutPlayers(
     players: items,
   };
 
+  const scoutFullClubs = new Map<number, string[]>();
+  if (ctx.openGwState) {
+    const grouped = new Map<number, string[]>();
+    for (const s of ctx.openGwState.squad) {
+      const list = grouped.get(s.player.team.id) ?? [];
+      list.push(s.player.webName);
+      grouped.set(s.player.team.id, list);
+    }
+    for (const [tid, names] of grouped.entries()) {
+      if (names.length >= 3) scoutFullClubs.set(tid, names);
+    }
+  }
+
   return {
     toolName: "scout_players",
     stepKey: "scouting_market",
@@ -1346,19 +1498,26 @@ async function toolScoutPlayers(
       positionId: args.positionId ?? null,
       maxPrice: args.maxPriceTenths ? round1(args.maxPriceTenths / 10) : null,
       maxOwnershipPct: effectiveMaxOwn,
-      players: items.map((p) => ({
-        name: p.webName,
-        team: p.teamShort,
-        pos: p.positionId,
-        price: round1(p.priceTenths / 10),
-        ownPct: p.ownershipPct,
-        gwXpts: p.gwXpts,
-        horizonXpts: p.horizonXpts,
-        haulProbPct: Math.round(p.haulProb * 100),
-        defconPer90: p.defconPer90,
-        tags: p.tacticalTags,
-        next3: p.nextFixtures.map((f) => `${f.opponentShort}(${f.isHome ? "H" : "A"})`),
-      })),
+      players: items.map((p) => {
+        const clubMembers = scoutFullClubs.get(p.teamId) ?? [];
+        const clubCapBlocked =
+          clubMembers.length >= 3 && !ctx.ownedPlayerIds.has(p.playerId);
+        return {
+          name: p.webName,
+          team: p.teamShort,
+          pos: p.positionId,
+          price: round1(p.priceTenths / 10),
+          ownPct: p.ownershipPct,
+          gwXpts: p.gwXpts,
+          horizonXpts: p.horizonXpts,
+          haulProbPct: Math.round(p.haulProb * 100),
+          defconPer90: p.defconPer90,
+          tags: p.tacticalTags,
+          clubCapBlocked,
+          ...(clubCapBlocked ? { existingClubPlayers: clubMembers } : {}),
+          next3: p.nextFixtures.map((f) => `${f.opponentShort}(${f.isHome ? "H" : "A"})`),
+        };
+      }),
     },
   };
 }
