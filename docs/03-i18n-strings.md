@@ -2012,6 +2012,15 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.askMonitor.filterDislikes` | Dislikes Only | السلبية فقط |
 | `admin.askMonitor.filterHelpful` | Helpful Only | المفيدة فقط |
 | `admin.askMonitor.openLiveAsk` | Open Ask Doctor | افتح اسأل الدكتور |
+| `admin.askMonitor.securityRadarTitle` | 7-Day Security & Traffic Radar (Guests + Users) | رادار الأمان وحركة الزوار (آخر 7 أيام) |
+| `admin.askMonitor.radarGuestRequests` | Guest Calls | طلبات الزوار |
+| `admin.askMonitor.radarUserRequests` | Signed-In Calls | طلبات المسجلين |
+| `admin.askMonitor.radarInjectionBlocked` | Injections Blocked | هجمات محجوبة |
+| `admin.askMonitor.radarOffTopicBlocked` | Off-Topic Blocked | خارج الفانتازي |
+| `admin.askMonitor.radarSafetyLeakBlocked` | Safety / Leak Stops | حظر أمان / تسريب |
+| `admin.askMonitor.radarQuotaScrapeBlocked` | Quota / Scrape Blocks | حظر كوتا / سحب |
+| `admin.askMonitor.radarGroundingFlags` | Grounding Warnings | تنبيهات دقة |
+| `admin.askMonitor.radarFallbackTools` | Fallbacks / Tool Errors | تحويل موديل / أخطاء |
 
 #### admin.dashboard
 
@@ -4525,6 +4534,8 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.verdictTargetRoute` | Target Route | مسار الشراء |
 | `ask.cards.compareTitle` | Head-to-Head · Next {gws} GWs | مقارنة مباشرة · الجولات الـ {gws} القادمة |
 | `ask.cards.compareFullCta` | Full Compare | مقارنة كاملة |
+| `ask.cards.dossierTitle` | Player Dossier · Next {gws} GWs | ملف اللاعب · الجولات الـ {gws} القادمة |
+| `ask.cards.dossierOpenCta` | Full Profile | الملف الكامل |
 | `ask.cards.compareGwXp` | GW {gw} xP | الجولة {gw} |
 | `ask.cards.compareHorizonXp` | {gws}-GW xP | {gws} جولات |
 | `ask.cards.compareForm` | Form | الفورمة |
@@ -4667,4 +4678,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_4433 keys, generated from `src/i18n/dictionaries/en.ts`._
+_4444 keys, generated from `src/i18n/dictionaries/en.ts`._

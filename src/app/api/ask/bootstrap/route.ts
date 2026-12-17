@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { peekAskQuota } from "@/lib/ask-quota";
 import { resolveAskActor } from "@/lib/ask-request";
+import { recordAskSecurityMetric } from "@/lib/ask-security";
 import {
   ASK_VISITOR_COOKIE,
   type AskBootstrapPayload,
@@ -26,13 +27,18 @@ export async function GET(request: Request) {
 
   const actor = await resolveAskActor(request, overrideFplId);
 
-  // Guard against anonymous scraping of arbitrary FPL IDs via `?fplId=`
-  if (overrideFplId !== undefined && actor.managerSource !== "account") {
+  // Guard against anonymous scraping of arbitrary FPL IDs via BOTH `?fplId=`
+  // query overrides AND `doctorfpl_live_manager_id` cookie rotation!
+  if (actor.fplManagerId !== null && actor.managerSource !== "account") {
     const callerKey = actor.userId
       ? `u:${actor.userId}`
       : `g:${clientIp(request) ?? actor.visitorId}`;
-    const allowed = await allowAskBootstrapLookup(callerKey);
+    const allowed = await allowAskBootstrapLookup(
+      callerKey,
+      actor.fplManagerId
+    );
     if (!allowed) {
+      void recordAskSecurityMetric("blockedBootstrapScrape");
       return NextResponse.json({ error: "rate_limited" }, { status: 429 });
     }
   }

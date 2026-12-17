@@ -7,6 +7,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const VALID_THREAD_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+
 type RouteParams = {
   params: Promise<{ id: string }>;
 };
@@ -19,6 +21,10 @@ export async function GET(_request: Request, { params }: RouteParams) {
   }
 
   const { id } = await params;
+  if (!VALID_THREAD_ID_RE.test(id)) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
   const loaded = await getUserAskThreadWithMessages(userId, id);
   if (!loaded) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
@@ -35,6 +41,10 @@ export async function DELETE(_request: Request, { params }: RouteParams) {
   }
 
   const { id } = await params;
+  if (!VALID_THREAD_ID_RE.test(id)) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
   const deleted = await deleteUserAskThread(userId, id);
   if (!deleted) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });

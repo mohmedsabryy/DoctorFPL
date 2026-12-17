@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
+import { sanitizeUntrustedText } from "@/lib/ask-security";
+import { allowAskFeedback } from "@/lib/rate-limit";
 import { getSession } from "@/lib/session";
 import { saveAskFeedback } from "@/server/services/ask-threads";
 
 export const dynamic = "force-dynamic";
+
+const MAX_FEEDBACK_BODY_BYTES = 4096;
+const VALID_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 export async function POST(request: Request) {
   const session = await getSession().catch(() => null);
@@ -11,9 +16,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
+  const allowed = await allowAskFeedback(userId);
+  if (!allowed) {
+    return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  }
+
+  const contentLen = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLen) && contentLen > MAX_FEEDBACK_BODY_BYTES) {
+    return NextResponse.json({ error: "invalid_input" }, { status: 413 });
+  }
+
   let body: { messageId?: unknown; helpful?: unknown; note?: unknown };
   try {
-    body = (await request.json()) as {
+    const raw = await request.text();
+    if (Buffer.byteLength(raw, "utf8") > MAX_FEEDBACK_BODY_BYTES) {
+      return NextResponse.json({ error: "invalid_input" }, { status: 413 });
+    }
+    body = JSON.parse(raw) as {
       messageId?: unknown;
       helpful?: unknown;
       note?: unknown;
@@ -24,17 +43,22 @@ export async function POST(request: Request) {
 
   if (
     typeof body.messageId !== "string" ||
-    !body.messageId.trim() ||
+    !VALID_ID_RE.test(body.messageId.trim()) ||
     typeof body.helpful !== "boolean"
   ) {
     return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   }
 
+  const cleanNote =
+    typeof body.note === "string"
+      ? sanitizeUntrustedText(body.note, 400) || null
+      : null;
+
   const res = await saveAskFeedback({
     messageId: body.messageId.trim(),
     userId,
     helpful: body.helpful,
-    note: typeof body.note === "string" ? body.note : null,
+    note: cleanNote,
   });
 
   if (!res.ok) {

@@ -4,6 +4,7 @@ import {
   resolveClubFromQuery,
   resolveSinglePlayerDetailed,
 } from "@/lib/ask-entity-resolver";
+import { sanitizeTeamNameForPrompt } from "@/lib/ask-security";
 import type {
   AskCaptaincyCandidate,
   AskCaptaincyGridBlock,
@@ -493,7 +494,7 @@ export function buildCompactContextForLlm(
 
     base.manager = {
       id: ctx.managerSeed.managerId,
-      teamName: ctx.managerSeed.teamName,
+      teamName: sanitizeTeamNameForPrompt(ctx.managerSeed.teamName),
       overallRank: ctx.managerSeed.overallRank,
       squadSyncedFromGw: ctx.managerSeed.sourceGw,
       bank: round1(gwState.bankTenths / 10),
@@ -797,6 +798,7 @@ async function toolGetTransferRecommendations(
     buyPlayer?: string | number;
     moves?: Array<{ sellPlayer?: string | number; buyPlayer?: string | number }>;
     allowHit?: boolean;
+    budgetOverrideTenths?: number;
   },
   ctx: AskSessionContext
 ): Promise<AskToolResult> {
@@ -1117,6 +1119,15 @@ async function toolGetTransferRecommendations(
       plannerHref: makePlannerHref(outIds, inIds),
     };
 
+    const atMaxFreeTransfers = gwState.freeTransfersAvailable >= 5;
+    const anyOutUnavailable = resolvedPairs.some(
+      (p) =>
+        p.outP.status === "i" ||
+        p.outP.status === "s" ||
+        p.outP.status === "u" ||
+        p.outP.chanceOfPlaying === 0
+    );
+
     const verdict: AskTransferPlanBlock["verdict"] =
       illegalReasons.length > 0
         ? "roll"
@@ -1126,9 +1137,17 @@ async function toolGetTransferRecommendations(
             : netGain >= 2.0
               ? "hit_worth_it"
               : "roll"
-          : netGain >= 1.5
-            ? "make_move"
-            : "roll";
+          : atMaxFreeTransfers
+            ? netGain >= 0.3
+              ? "make_move"
+              : "roll"
+            : anyOutUnavailable
+              ? netGain >= 0.5
+                ? "make_move"
+                : "roll"
+              : netGain >= 1.5
+                ? "make_move"
+                : "roll";
 
     const uiBlock: AskTransferPlanBlock = {
       kind: "transfer_plan",
@@ -1197,6 +1216,7 @@ async function toolGetTransferRecommendations(
         ...(ambiguous.length > 0 ? { ambiguousPlayers: ambiguous } : {}),
         bankAfter: round1(bankAfterTenths / 10),
         freeTransfers: gwState.freeTransfersAvailable,
+        atMaxFreeTransfers,
         activeChip: gwState.activeChip,
         hitCost,
         gwXptsGain,
@@ -1233,6 +1253,37 @@ async function toolGetTransferRecommendations(
           gwId,
           unresolvedPlayers: [String(args.sellPlayer)],
           note: "sell_player_not_found_in_2026_pl_do_not_guess",
+        },
+      };
+    }
+
+    // Custom hypothetical budget override (e.g. "لو عندي 7.5 مليون مكان فان هيكي؟")
+    const customBudget =
+      typeof args.budgetOverrideTenths === "number" &&
+      Number.isFinite(args.budgetOverrideTenths) &&
+      args.budgetOverrideTenths >= 35 &&
+      args.budgetOverrideTenths <= 180
+        ? Math.round(args.budgetOverrideTenths)
+        : null;
+
+    if (customBudget !== null) {
+      const scoutedCustom = await toolScoutPlayers(
+        {
+          positionId: outP.position.id as AskPositionId,
+          maxPriceTenths: customBudget,
+          sortBy: "horizon_xpts",
+          excludeOwned: true,
+          limit: 5,
+        },
+        ctx
+      );
+      return {
+        ...scoutedCustom,
+        llmData: {
+          ...scoutedCustom.llmData,
+          mode: "replace_player_custom_budget",
+          sellPlayer: outP.webName,
+          budgetOverride: round1(customBudget / 10),
         },
       };
     }
@@ -1618,6 +1669,7 @@ async function toolGetTransferRecommendations(
         ? { hitVerdictNote: "even_with_hit_allowed_no_minus4_plan_justifies_the_cost" }
         : {}),
       ftRemaining: report.ftRemaining,
+      atMaxFreeTransfers: report.ftRemaining >= 5,
       nextGwFtIfRoll: report.nextGwFtIfRoll,
       bank: round1(gwState.bankTenths / 10),
       crisisCount: report.crisisCount,
@@ -1720,10 +1772,12 @@ async function toolComparePlayers(
   const compareHref =
     items.length >= 2
       ? `${localePath(ctx.locale, "/players")}?compare=${items[0]!.playerId},${items[1]!.playerId}`
-      : null;
+      : items.length === 1
+        ? `${localePath(ctx.locale, "/players")}?player=${items[0]!.playerId}`
+        : null;
 
   const uiBlock: AskPlayerCompareBlock | null =
-    items.length >= 2
+    items.length >= 1
       ? {
           kind: "player_compare",
           gwId: ctx.openGwId,
@@ -2647,6 +2701,7 @@ async function toolGetDoctorIntel(
     players?: Array<string | number>;
     club?: string | number | null;
     teamId?: number | null;
+    topic?: "all" | "injuries" | "suspensions" | "press" | "lineups";
     query?: string;
     gwId?: number | null;
     backgroundOnly?: boolean;
@@ -2677,13 +2732,23 @@ async function toolGetDoctorIntel(
   if (resolvedClub) targetTeamIds.add(resolvedClub.id);
   for (const p of matchedPlayers) targetTeamIds.add(p.team.id);
 
+  const topic = args.topic ?? "all";
   const normQuery = normalizeSearchToken(args.query ?? "");
-  // Keep `isScoped = true` whenever the caller passed ANY player, club, or query —
+  const queryMentionsInjuries =
+    topic === "injuries" ||
+    /(?:اصاب|مصاب|غائب|جاهز|injur|doubt|out|unavailable)/i.test(normQuery);
+  const queryMentionsSuspensions =
+    topic === "suspensions" ||
+    /(?:انذار|إنذار|موقوف|ايقاف|إيقاف|بطاق|yellow|card|suspend|ban|tightrope)/i.test(
+      normQuery
+    );
+
+  // Keep `isScoped = true` whenever the caller passed ANY player, club, or non-generic query —
   // even if the player was unresolved (e.g. departed star Salah) so unrelated clubs NEVER leak!
   const isScoped =
     (Array.isArray(args.players) && args.players.length > 0) ||
     (clubQuery !== undefined && clubQuery !== null) ||
-    Boolean(normQuery);
+    (Boolean(normQuery) && !queryMentionsInjuries && !queryMentionsSuspensions);
 
   const targetPressGw =
     typeof args.gwId === "number" && args.gwId >= 1 && args.gwId <= 38
@@ -2704,6 +2769,39 @@ async function toolGetDoctorIntel(
   const pressItems: AskIntelItem[] = [];
   const editorialItems: AskIntelItem[] = [];
 
+  const checkedPlayerStatuses: Array<{
+    name: string;
+    team: string;
+    status: string;
+    chanceOfPlaying: number | null;
+    isFitAndAvailable: boolean;
+    yellowCards: number | null;
+    activeThreshold: number | null;
+    riskTier: string | null;
+    news: string | null;
+  }> = [];
+
+  const clubOrLeagueInjuries: Array<{
+    name: string;
+    team: string;
+    pos: string;
+    ownPct: number;
+    status: string;
+    chanceOfPlaying: number | null;
+    category: string;
+    news: string | null;
+    expectedReturnGw: number | null;
+  }> = [];
+
+  const suspensionTightrope: Array<{
+    name: string;
+    team: string;
+    ownPct: number;
+    yellowCards: number;
+    threshold: number;
+    riskTier: string;
+  }> = [];
+
   const lineupFacts: Array<{
     player: string;
     team: string;
@@ -2722,27 +2820,170 @@ async function toolGetDoctorIntel(
     doctorNote: string | null;
   }> = [];
 
-  // 1. Official Injury / Suspension / Yellow Card Intel for asked players
-  if (injuriesRes && matchedPlayers.length > 0) {
+  // 1. Official Injury / Suspension / Yellow Card Intel (player-scoped, club-wide, OR league-wide!)
+  if (injuriesRes) {
     const injById = new Map(injuriesRes.board.players.map((p) => [p.id, p]));
-    for (const p of matchedPlayers) {
-      const inj = injById.get(p.id);
-      if (!inj) continue;
-      if (inj.status !== "a" || inj.riskTier === "one_away" || inj.news) {
+
+    if (matchedPlayers.length > 0) {
+      // 1A. Specific player check (including explicit confirmation when 100% FIT so LLM rejects false injury claims!)
+      for (const p of matchedPlayers) {
+        const inj = injById.get(p.id);
+        const isFit =
+          p.status === "a" &&
+          (p.chanceOfPlaying === null || p.chanceOfPlaying >= 100) &&
+          !p.news;
+        checkedPlayerStatuses.push({
+          name: p.webName,
+          team: p.team.shortName,
+          status: p.status,
+          chanceOfPlaying: p.chanceOfPlaying,
+          isFitAndAvailable: isFit,
+          yellowCards: inj?.yellowCards ?? null,
+          activeThreshold: inj?.activeThreshold ?? null,
+          riskTier: inj?.riskTier ?? null,
+          news:
+            (ctx.locale === "ar" ? inj?.newsAr : inj?.news) ??
+            inj?.news ??
+            p.news ??
+            null,
+        });
+
+        if (inj && (inj.status !== "a" || inj.riskTier === "one_away" || inj.news)) {
+          const snippetText =
+            (ctx.locale === "ar" ? inj.newsAr : inj.news) ??
+            inj.news ??
+            `${inj.yellowCards}/${inj.activeThreshold}`;
+          injuryItems.push({
+            source: "injury",
+            title: `${p.webName} (${p.team.shortName})`,
+            snippet: snippetText,
+            clubShort: p.team.shortName,
+            clubCode: p.team.code,
+            gwId: inj.expectedReturnGw ?? ctx.openGwId,
+            updatedAtIso: inj.newsAddedIso,
+            href: localePath(ctx.locale, "/injuries"),
+            credibility: inj.category,
+          });
+        }
+      }
+    } else if (resolvedClub) {
+      // 1B. Club-wide injury & suspension watch ("مين مصاب في أرسنال؟")
+      const clubPlayers = injuriesRes.board.players
+        .filter((ip) => ip.teamId === resolvedClub.id)
+        .sort((a, b) => (b.selectedByPercent ?? 0) - (a.selectedByPercent ?? 0));
+
+      const clubFlagged = clubPlayers.filter(
+        (ip) => ip.status !== "a" || Boolean(ip.news)
+      );
+      const clubTightrope = clubPlayers.filter(
+        (ip) => ip.riskTier === "one_away" || ip.status === "s"
+      );
+
+      for (const ip of clubFlagged.slice(0, 6)) {
+        clubOrLeagueInjuries.push({
+          name: ip.webName,
+          team: ip.teamShort,
+          pos: ip.positionShort,
+          ownPct: round1(ip.selectedByPercent ?? 0),
+          status: ip.status,
+          chanceOfPlaying: ip.chanceOfPlaying,
+          category: ip.category,
+          news: (ctx.locale === "ar" ? ip.newsAr : ip.news) ?? ip.news ?? null,
+          expectedReturnGw: ip.expectedReturnGw ?? null,
+        });
+      }
+      for (const ip of clubTightrope.slice(0, 5)) {
+        suspensionTightrope.push({
+          name: ip.webName,
+          team: ip.teamShort,
+          ownPct: round1(ip.selectedByPercent ?? 0),
+          yellowCards: ip.yellowCards,
+          threshold: ip.activeThreshold,
+          riskTier: ip.riskTier,
+        });
+      }
+
+      const cardCandidates =
+        topic === "suspensions" || queryMentionsSuspensions
+          ? clubTightrope.length > 0
+            ? clubTightrope
+            : clubFlagged
+          : clubFlagged.length > 0
+            ? clubFlagged
+            : clubTightrope;
+
+      for (const ip of cardCandidates.slice(0, 4)) {
         const snippetText =
-          (ctx.locale === "ar" ? inj.newsAr : inj.news) ??
-          inj.news ??
-          `${inj.yellowCards}/${inj.activeThreshold}`;
+          (ctx.locale === "ar" ? ip.newsAr : ip.news) ??
+          ip.news ??
+          `${ip.yellowCards}/${ip.activeThreshold}`;
         injuryItems.push({
           source: "injury",
-          title: `${p.webName} (${p.team.shortName})`,
+          title: `${ip.webName} (${ip.teamShort})`,
           snippet: snippetText,
-          clubShort: p.team.shortName,
-          clubCode: p.team.code,
-          gwId: inj.expectedReturnGw ?? ctx.openGwId,
-          updatedAtIso: inj.newsAddedIso,
+          clubShort: ip.teamShort,
+          clubCode: ip.teamCode,
+          gwId: ip.expectedReturnGw ?? ctx.openGwId,
+          updatedAtIso: ip.newsAddedIso,
+          href: `${localePath(ctx.locale, "/injuries")}?club=${ip.teamShort}`,
+          credibility: ip.category,
+        });
+      }
+    } else if (!isScoped && (queryMentionsInjuries || queryMentionsSuspensions)) {
+      // 1C. League-wide injury / yellow-card tightrope query ("مين أهم المصابين أو المهددين بالإيقاف؟")
+      const sortedAll = [...injuriesRes.board.players].sort(
+        (a, b) => (b.selectedByPercent ?? 0) - (a.selectedByPercent ?? 0)
+      );
+      const topInjured = sortedAll
+        .filter((ip) => ip.status !== "a" && (ip.selectedByPercent ?? 0) >= 1.5)
+        .slice(0, 8);
+      const topTightrope = sortedAll
+        .filter((ip) => ip.riskTier === "one_away" || ip.status === "s")
+        .slice(0, 8);
+
+      for (const ip of topInjured) {
+        clubOrLeagueInjuries.push({
+          name: ip.webName,
+          team: ip.teamShort,
+          pos: ip.positionShort,
+          ownPct: round1(ip.selectedByPercent ?? 0),
+          status: ip.status,
+          chanceOfPlaying: ip.chanceOfPlaying,
+          category: ip.category,
+          news: (ctx.locale === "ar" ? ip.newsAr : ip.news) ?? ip.news ?? null,
+          expectedReturnGw: ip.expectedReturnGw ?? null,
+        });
+      }
+      for (const ip of topTightrope) {
+        suspensionTightrope.push({
+          name: ip.webName,
+          team: ip.teamShort,
+          ownPct: round1(ip.selectedByPercent ?? 0),
+          yellowCards: ip.yellowCards,
+          threshold: ip.activeThreshold,
+          riskTier: ip.riskTier,
+        });
+      }
+
+      const cardPool =
+        topic === "suspensions" || (queryMentionsSuspensions && !queryMentionsInjuries)
+          ? topTightrope
+          : topInjured;
+      for (const ip of cardPool.slice(0, 5)) {
+        const snippetText =
+          (ctx.locale === "ar" ? ip.newsAr : ip.news) ??
+          ip.news ??
+          `${ip.yellowCards}/${ip.activeThreshold}`;
+        injuryItems.push({
+          source: "injury",
+          title: `${ip.webName} (${ip.teamShort})`,
+          snippet: snippetText,
+          clubShort: ip.teamShort,
+          clubCode: ip.teamCode,
+          gwId: ip.expectedReturnGw ?? ctx.openGwId,
+          updatedAtIso: ip.newsAddedIso,
           href: localePath(ctx.locale, "/injuries"),
-          credibility: inj.category,
+          credibility: ip.category,
         });
       }
     }
@@ -2960,15 +3201,25 @@ async function toolGetDoctorIntel(
     }
   }
 
-  // Fair balanced interleave across categories (up to 6 items) so 3 lineup rows
-  // never crowd out a press conference, doctor note, or breaking leak!
-  const balancedItems: AskIntelItem[] = [
-    ...injuryItems.slice(0, 2),
-    ...noteItems.slice(0, 2),
-    ...pressItems.slice(0, 2),
-    ...lineupItems.slice(0, 2),
-    ...editorialItems.slice(0, 2),
-  ].slice(0, 6);
+  // Fair balanced interleave across categories (up to 6 items); give priority to
+  // injuries/suspensions when explicitly requested so full club/league lists show cleanly.
+  const isInjuryOrCardFocus =
+    topic === "injuries" ||
+    topic === "suspensions" ||
+    (injuryItems.length > 0 && (queryMentionsInjuries || queryMentionsSuspensions));
+  const balancedItems: AskIntelItem[] = isInjuryOrCardFocus
+    ? [
+        ...injuryItems.slice(0, 5),
+        ...noteItems.slice(0, 1),
+        ...pressItems.slice(0, 1),
+      ].slice(0, 6)
+    : [
+        ...injuryItems.slice(0, 2),
+        ...noteItems.slice(0, 2),
+        ...pressItems.slice(0, 2),
+        ...lineupItems.slice(0, 2),
+        ...editorialItems.slice(0, 2),
+      ].slice(0, 6);
 
   const uiBlock: AskDoctorIntelBlock | null =
     !args.backgroundOnly && balancedItems.length > 0
@@ -2985,9 +3236,13 @@ async function toolGetDoctorIntel(
     llmData: {
       gwId: ctx.openGwId,
       targetPressGw,
+      topic,
       pressConferencesGw: pressHub?.gameweekId ?? null,
       publishedLineupsCount: lineupsHub?.publishedTeamCount ?? 0,
       ...(unresolvedPlayers.length > 0 ? { unresolvedPlayers } : {}),
+      ...(checkedPlayerStatuses.length > 0 ? { checkedPlayerStatuses } : {}),
+      ...(clubOrLeagueInjuries.length > 0 ? { clubOrLeagueInjuries } : {}),
+      ...(suspensionTightrope.length > 0 ? { suspensionTightrope } : {}),
       ...(predictedClubLineups.length > 0 ? { predictedClubLineups } : {}),
       itemsFound: balancedItems.length,
       lineupFacts,
@@ -3003,6 +3258,7 @@ async function toolGetLiveRankAndAllTime(
     mode?: "summary" | "threats" | "what_if" | "all_time";
     player?: string | number;
     whatIfEvent?: "goal" | "assist" | "clean_sheet" | "bonus3";
+    whatIfCount?: number;
   },
   ctx: AskSessionContext
 ): Promise<AskToolResult> {
@@ -3139,7 +3395,13 @@ async function toolGetLiveRankAndAllTime(
       whatIfPlayerNotFound = String(args.player);
     } else {
       const event = args.whatIfEvent ?? "goal";
-      const rawEventPts =
+      const rawCount =
+        typeof args.whatIfCount === "number" && Number.isFinite(args.whatIfCount)
+          ? Math.max(1, Math.min(3, Math.trunc(args.whatIfCount)))
+          : 1;
+      const effectiveCount =
+        event === "goal" || event === "assist" ? rawCount : 1;
+      const singleEventPts =
         event === "goal"
           ? target.position.id === 1 || target.position.id === 2
             ? 6
@@ -3155,6 +3417,7 @@ async function toolGetLiveRankAndAllTime(
                   ? 1
                   : 0
               : 3;
+      const rawEventPts = singleEventPts * effectiveCount;
 
       const ownedMult = d.squad.multiplierByElement[target.id] ?? 0;
       whatIfOwnedMult = ownedMult;
@@ -3171,7 +3434,7 @@ async function toolGetLiveRankAndAllTime(
 
       whatIfSummary = {
         playerName: target.webName,
-        eventLabel: event,
+        eventLabel: effectiveCount > 1 ? `${effectiveCount}x ${event}` : event,
         pointsDelta: netEffectiveDelta,
         projectedRank,
         rankSwing,

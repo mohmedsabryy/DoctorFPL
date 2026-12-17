@@ -1,20 +1,30 @@
 import { NextResponse } from "next/server";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import {
+  acquireAskInFlightLock,
+  peekAskQuota,
   refundAskQuota,
+  releaseAskInFlightLock,
   reserveAskQuota,
   reserveGlobalAskBudget,
 } from "@/lib/ask-quota";
 import { resolveAskActor } from "@/lib/ask-request";
 import {
+  recordAskSecurityMetric,
+  sanitizeUntrustedText,
+} from "@/lib/ask-security";
+import {
   ASK_MAX_HISTORY_TURNS,
   ASK_MAX_MESSAGE_CHARS,
+  ASK_MAX_REQUEST_BODY_BYTES,
   ASK_VISITOR_COOKIE,
   type AskChatHistoryTurn,
   type AskChatRequest,
   type AskStreamEvent,
 } from "@/lib/ask-types";
+import { clientIp } from "@/lib/client-ip";
 import { isValidManagerId } from "@/lib/fpl-api";
+import { allowAskBootstrapLookup } from "@/lib/rate-limit";
 import { runAskDoctorOrchestrator } from "@/server/services/ask-orchestrator";
 import {
   appendGuestAskHistory,
@@ -27,12 +37,7 @@ import { loadAskSessionContext } from "@/server/services/ask-tools";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Strips ASCII control characters while preserving tabs/newlines. */
-function cleanUserMessage(raw: string): string {
-  return raw
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
-    .trim();
-}
+const VALID_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 function encodeSseEvent(event: AskStreamEvent): Uint8Array {
   const encoder = new TextEncoder();
@@ -40,27 +45,39 @@ function encodeSseEvent(event: AskStreamEvent): Uint8Array {
 }
 
 export async function POST(request: Request) {
+  // 1) Strict payload size ceiling (<= 16 KB) protecting server RAM from JSON DoS
+  const contentLen = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLen) && contentLen > ASK_MAX_REQUEST_BODY_BYTES) {
+    return NextResponse.json({ error: "invalid_input" }, { status: 413 });
+  }
+
   let body: Partial<AskChatRequest>;
   try {
-    body = (await request.json()) as Partial<AskChatRequest>;
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, "utf8") > ASK_MAX_REQUEST_BODY_BYTES) {
+      return NextResponse.json({ error: "invalid_input" }, { status: 413 });
+    }
+    body = JSON.parse(rawBody) as Partial<AskChatRequest>;
   } catch {
     return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   }
 
   const rawMessage =
-    typeof body.message === "string" ? cleanUserMessage(body.message) : "";
+    typeof body.message === "string"
+      ? sanitizeUntrustedText(body.message)
+      : "";
   if (!rawMessage || rawMessage.length > ASK_MAX_MESSAGE_CHARS) {
     return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   }
 
   const locale = isLocale(body.locale) ? body.locale : DEFAULT_LOCALE;
   const threadId =
-    typeof body.threadId === "string" && body.threadId.trim().length > 0
+    typeof body.threadId === "string" && VALID_ID_RE.test(body.threadId.trim())
       ? body.threadId.trim()
       : null;
   const guestSessionId =
     typeof body.guestSessionId === "string" &&
-    /^[A-Za-z0-9_-]{8,64}$/.test(body.guestSessionId.trim())
+    VALID_ID_RE.test(body.guestSessionId.trim())
       ? body.guestSessionId.trim()
       : null;
 
@@ -70,9 +87,45 @@ export async function POST(request: Request) {
       : undefined;
 
   const actor = await resolveAskActor(request, overrideFplId);
-  const quota = await reserveAskQuota(actor.quotaIdentity);
 
+  // Guard against using POST /api/ask/chat to scrape arbitrary FPL IDs via override/cookie
+  if (actor.fplManagerId !== null && actor.managerSource !== "account") {
+    const callerKey = actor.userId
+      ? `u:${actor.userId}`
+      : `g:${clientIp(request) ?? actor.visitorId}`;
+    const allowedFpl = await allowAskBootstrapLookup(
+      callerKey,
+      actor.fplManagerId
+    );
+    if (!allowedFpl) {
+      void recordAskSecurityMetric("blockedBootstrapScrape");
+      return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+    }
+  }
+
+  // 2) Single-stream concurrency guard BEFORE consuming quota (prevents parallel 50s stream stacking)
+  const inFlight = await acquireAskInFlightLock(actor.quotaIdentity.subjectKey);
+  if (!inFlight.acquired) {
+    const currentQuota = await peekAskQuota(actor.quotaIdentity);
+    void recordAskSecurityMetric("blockedQuota");
+    return NextResponse.json(
+      {
+        error: "burst_limit",
+        quota: {
+          ...currentQuota,
+          allowed: false,
+          reason: "burst_limit" as const,
+          retryAfterSeconds: 3,
+        },
+      },
+      { status: 429 }
+    );
+  }
+
+  const quota = await reserveAskQuota(actor.quotaIdentity);
   if (!quota.allowed) {
+    await releaseAskInFlightLock(actor.quotaIdentity.subjectKey, inFlight.token);
+    void recordAskSecurityMetric("blockedQuota");
     const res = NextResponse.json(
       {
         error: quota.reason,
@@ -92,9 +145,10 @@ export async function POST(request: Request) {
     return res;
   }
 
-  // Site-wide spend circuit breaker (if tripped, immediately refund the user's slot).
+  // 3) Site-wide emergency spend circuit breaker (never fails open; refunds user slot if tripped)
   const globalBudget = await reserveGlobalAskBudget();
   if (!globalBudget.allowed) {
+    await releaseAskInFlightLock(actor.quotaIdentity.subjectKey, inFlight.token);
     const refunded = await refundAskQuota(actor.quotaIdentity).catch(() => quota);
     return NextResponse.json(
       {
@@ -109,6 +163,11 @@ export async function POST(request: Request) {
       { status: 503 }
     );
   }
+
+  void recordAskSecurityMetric("totalRequests");
+  void recordAskSecurityMetric(
+    actor.userId ? "userRequests" : "guestRequests"
+  );
 
   // Load multi-turn history STRICTLY from server-authoritative storage:
   // - Signed-in users: PostgreSQL thread rows
@@ -154,6 +213,7 @@ export async function POST(request: Request) {
       };
 
       let deliveredAnswer = false;
+      let disallowRefund = false;
       try {
         const ctx = await loadAskSessionContext({
           locale,
@@ -174,18 +234,47 @@ export async function POST(request: Request) {
           signal: request.signal,
         });
 
+        // Record granular security & reliability telemetry (non-blocking)
+        if (
+          result.securityAction === "prompt_injection" ||
+          result.securityAction === "system_exfiltration"
+        ) {
+          disallowRefund = true;
+          void recordAskSecurityMetric("blockedInjection");
+        } else if (result.securityAction === "off_topic") {
+          disallowRefund = true;
+          void recordAskSecurityMetric("blockedOffTopic");
+        }
+        if (result.safetyBlocked) {
+          disallowRefund = true;
+          void recordAskSecurityMetric("blockedSafety");
+        }
+        if (result.leakBlocked) {
+          disallowRefund = true;
+          void recordAskSecurityMetric("blockedOutputLeak");
+        }
+        if (result.fallbackModelUsed) {
+          void recordAskSecurityMetric("fallbackModelUsed");
+        }
+        if (result.groundingWarnings.length > 0) {
+          void recordAskSecurityMetric("groundingWarnings");
+        }
+        if (result.toolErrorCount > 0) {
+          void recordAskSecurityMetric("toolErrors", result.toolErrorCount);
+        }
+
         deliveredAnswer =
           deliveredAnswer ||
           result.answerText.trim().length > 0 ||
           result.blocks.length > 0;
 
-        // Synchronize final sanitized text so any streamed slips are cleaned in-place
+        // Synchronize final sanitized text so any streamed slips/leaks are overwritten in-place
         if (result.answerText.trim().length > 0) {
           send({ type: "final_text", text: result.answerText });
         }
 
-        // Persist 30-day thread history for signed-in users OR 2h Redis history for guests
-        if (deliveredAnswer) {
+        // Persist clean turns ONLY (blocked attacks / safety stops / leaks NEVER pollute history!)
+        if (deliveredAnswer && !result.skipHistoryPersist) {
           if (actor.userId) {
             try {
               const saved = await persistAskTurn({
@@ -228,10 +317,10 @@ export async function POST(request: Request) {
         if (!aborted) {
           console.error("[ask/chat] orchestration error", error);
         }
-        // Only refund quota on genuine server/upstream errors — NEVER on client abort
-        // (prevents attackers from burning Gemini tool/inference tokens for free by disconnecting).
+        // Only refund quota on genuine server/upstream errors — NEVER on client abort,
+        // safety blocks, or blocked adversarial inputs!
         let finalQuota = quota;
-        if (!deliveredAnswer && !aborted) {
+        if (!deliveredAnswer && !aborted && !disallowRefund) {
           finalQuota = await refundAskQuota(actor.quotaIdentity).catch(
             () => quota
           );
@@ -242,6 +331,10 @@ export async function POST(request: Request) {
           quota: finalQuota,
         });
       } finally {
+        await releaseAskInFlightLock(
+          actor.quotaIdentity.subjectKey,
+          inFlight.token
+        );
         if (!closed) {
           closed = true;
           controller.close();

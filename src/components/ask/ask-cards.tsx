@@ -584,6 +584,7 @@ function PlayerCompareCard({
   locale: Locale;
 }) {
   const c = getDictionary(locale).ask.cards;
+  const isSingleDossier = block.players.length === 1;
   const maxHorizon = Math.max(...block.players.map((p) => p.horizonXpts), 0.1);
 
   return (
@@ -595,7 +596,9 @@ function PlayerCompareCard({
             className="h-4 w-1 rounded-full bg-pitch-strong"
           />
           <h3 className="text-xs font-bold text-navy sm:text-sm">
-            {format(c.compareTitle, { gws: block.horizonGws })}
+            {format(isSingleDossier ? c.dossierTitle : c.compareTitle, {
+              gws: block.horizonGws,
+            })}
           </h3>
         </div>
         {block.compareHref ? (
@@ -603,15 +606,30 @@ function PlayerCompareCard({
             href={block.compareHref}
             className="group inline-flex items-center gap-1 rounded-lg bg-navy px-2.5 py-1 text-micro font-bold text-white transition-colors hover:bg-navy-light"
           >
-            <ArrowLeftRight aria-hidden="true" className="size-3" />
-            <span>{c.compareFullCta}</span>
+            {isSingleDossier ? (
+              <ExternalLink aria-hidden="true" className="size-3" />
+            ) : (
+              <ArrowLeftRight aria-hidden="true" className="size-3" />
+            )}
+            <span>
+              {isSingleDossier ? c.dossierOpenCta : c.compareFullCta}
+            </span>
           </Link>
         ) : null}
       </header>
 
-      <div className="grid grid-cols-2 gap-2 p-2.5 sm:gap-3 sm:p-3.5">
+      <div
+        className={cn(
+          "grid gap-2 p-2.5 sm:gap-3 sm:p-3.5",
+          isSingleDossier ? "grid-cols-1" : "grid-cols-2"
+        )}
+      >
         {block.players.map((p) => {
-          const isLeader = p.horizonXpts >= maxHorizon - 0.05;
+          const isLeader = !isSingleDossier && p.horizonXpts >= maxHorizon - 0.05;
+          const visibleFixtures = p.nextFixtures.slice(
+            0,
+            isSingleDossier ? 5 : 3
+          );
           return (
             <div
               key={p.playerId}
@@ -657,7 +675,12 @@ function PlayerCompareCard({
                 </div>
               </div>
 
-              <div className="mt-2.5 grid grid-cols-2 gap-1 rounded-lg bg-canvas/80 px-1.5 py-2 text-center sm:gap-1.5 sm:p-2">
+              <div
+                className={cn(
+                  "mt-2.5 grid gap-1 rounded-lg bg-canvas/80 px-1.5 py-2 text-center sm:gap-1.5 sm:p-2",
+                  isSingleDossier ? "grid-cols-3" : "grid-cols-2"
+                )}
+              >
                 <div className="min-w-0">
                   <p className="whitespace-nowrap text-micro font-semibold text-muted-foreground">
                     {format(c.compareGwXp, { gw: block.gwId })}
@@ -674,28 +697,58 @@ function PlayerCompareCard({
                     dir="ltr"
                     className={cn(
                       "mt-0.5 text-base font-black tabular-nums",
-                      isLeader ? "text-pitch-strong" : "text-navy"
+                      isLeader || isSingleDossier
+                        ? "text-pitch-strong"
+                        : "text-navy"
                     )}
                   >
                     {p.horizonXpts.toFixed(1)}
                   </p>
                 </div>
+                {isSingleDossier ? (
+                  <div className="min-w-0">
+                    <p className="whitespace-nowrap text-micro font-semibold text-muted-foreground">
+                      {c.haulOdds}
+                    </p>
+                    <p
+                      dir="ltr"
+                      className="mt-0.5 text-base font-black text-navy tabular-nums"
+                    >
+                      {Math.round(p.haulProb * 100)}%
+                    </p>
+                  </div>
+                ) : null}
               </div>
 
-              <dl className="mt-2.5 space-y-1 text-xs">
-                <div className="flex items-center justify-between">
+              <dl
+                className={cn(
+                  "mt-2.5 text-xs",
+                  isSingleDossier
+                    ? "grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4"
+                    : "space-y-1"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
                   <dt className="text-muted-foreground">{c.compareForm}</dt>
                   <dd dir="ltr" className="font-bold text-navy tabular-nums">
                     {p.form.toFixed(1)}
                   </dd>
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <dt className="text-muted-foreground">{c.compareXgi}</dt>
                   <dd dir="ltr" className="font-bold text-navy tabular-nums">
                     {p.xgiPer90.toFixed(2)}
                   </dd>
                 </div>
-                <div className="flex items-center justify-between">
+                {isSingleDossier ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">{c.compareDefcon}</dt>
+                    <dd dir="ltr" className="font-bold text-navy tabular-nums">
+                      {p.defconPer90.toFixed(1)}
+                    </dd>
+                  </div>
+                ) : null}
+                <div className="flex items-center justify-between gap-2">
                   <dt className="text-muted-foreground">{c.owned}</dt>
                   <dd dir="ltr" className="font-bold text-navy tabular-nums">
                     {p.ownershipPct.toFixed(1)}%
@@ -703,9 +756,14 @@ function PlayerCompareCard({
                 </div>
               </dl>
 
-              {p.nextFixtures.length > 0 ? (
-                <div className="mt-2.5 grid grid-cols-3 gap-0.5 border-t border-border/60 pt-2 sm:gap-1">
-                  {p.nextFixtures.slice(0, 3).map((fx, fIdx) => {
+              {visibleFixtures.length > 0 ? (
+                <div
+                  className={cn(
+                    "mt-2.5 grid gap-1 border-t border-border/60 pt-2",
+                    isSingleDossier ? "grid-cols-5" : "grid-cols-3 gap-0.5 sm:gap-1"
+                  )}
+                >
+                  {visibleFixtures.map((fx, fIdx) => {
                     // i18n-exempt: official FPL venue code H/A
                     const suf = fx.isBlank ? "-" : fx.isHome ? "H" : "A";
                     return (

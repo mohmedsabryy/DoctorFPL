@@ -149,21 +149,78 @@ export async function allowFplLookup(userId: string): Promise<boolean> {
 }
 
 export const ASK_BOOTSTRAP_LOOKUP_WINDOW_SECONDS = 5 * 60;
-export const ASK_BOOTSTRAP_LOOKUP_MAX_PER_WINDOW = 10;
+export const ASK_BOOTSTRAP_LOOKUP_MAX_PER_WINDOW = 20;
+export const ASK_BOOTSTRAP_DISTINCT_FPL_MAX = 8;
+
+const localDistinctFplSets = new Map<
+  string,
+  { ids: Set<number>; expiresAt: number }
+>();
 
 /**
- * Throttles ad-hoc `?fplId=` overrides on `/api/ask/bootstrap` so anonymous
- * callers cannot use Ask Doctor as an unlimited proxy against FPL's API.
+ * Throttles ad-hoc FPL ID lookups (via BOTH `?fplId=` query params AND
+ * `doctorfpl_live_manager_id` cookie rotation!) so anonymous callers cannot
+ * scrape arbitrary FPL IDs through DoctorFPL and trigger an upstream FPL IP ban.
+ *
+ * Enforces TWO limits simultaneously:
+ * 1) Max 20 total ad-hoc lookups per 5-min window per caller/IP.
+ * 2) When `targetFplId` is provided, max 8 DISTINCT FPL IDs per 5-min window
+ *    (so a legitimate guest refreshing their own team is never blocked, while
+ *    cookie-rotation or query-scraping scripts are stopped cold at ID #9).
  */
-export async function allowAskBootstrapLookup(callerKey: string): Promise<boolean> {
+export async function allowAskBootstrapLookup(
+  callerKey: string,
+  targetFplId?: number | null
+): Promise<boolean> {
   const digest = createHash("sha256")
     .update(callerKey)
     .digest("hex")
     .slice(0, 32);
-  const result = await consumeRateLimit(`ask-bootstrap-fpl:${digest}`, {
+
+  const totalResult = await consumeRateLimit(`ask-bootstrap-fpl:${digest}`, {
     window: ASK_BOOTSTRAP_LOOKUP_WINDOW_SECONDS,
     max: ASK_BOOTSTRAP_LOOKUP_MAX_PER_WINDOW,
   });
+  if (!totalResult.allowed) return false;
 
+  if (typeof targetFplId !== "number" || !Number.isInteger(targetFplId)) {
+    return true;
+  }
+
+  const redis = getRedis();
+  const distinctKey = `${KEY_PREFIX}ask-bootstrap-distinct:${digest}`;
+  if (redis) {
+    try {
+      await redis.sadd(distinctKey, String(targetFplId));
+      await redis.expire(distinctKey, ASK_BOOTSTRAP_LOOKUP_WINDOW_SECONDS);
+      const count = await redis.scard(distinctKey);
+      return Number(count) <= ASK_BOOTSTRAP_DISTINCT_FPL_MAX;
+    } catch (error) {
+      console.error(
+        "[rate-limit] distinct FPL lookup check failed, using local fallback",
+        error
+      );
+    }
+  }
+
+  const now = Date.now();
+  const entry = localDistinctFplSets.get(distinctKey);
+  if (!entry || entry.expiresAt <= now) {
+    localDistinctFplSets.set(distinctKey, {
+      ids: new Set([targetFplId]),
+      expiresAt: now + ASK_BOOTSTRAP_LOOKUP_WINDOW_SECONDS * 1000,
+    });
+    return true;
+  }
+  entry.ids.add(targetFplId);
+  return entry.ids.size <= ASK_BOOTSTRAP_DISTINCT_FPL_MAX;
+}
+
+/** Throttles Ask Doctor feedback writes per signed-in user to prevent DB spam. */
+export async function allowAskFeedback(userId: string): Promise<boolean> {
+  const result = await consumeRateLimit(`ask-feedback:${userId}`, {
+    window: 60,
+    max: 30,
+  });
   return result.allowed;
 }

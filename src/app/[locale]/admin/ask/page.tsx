@@ -5,6 +5,7 @@ import {
   Bot,
   ExternalLink,
   MessageSquare,
+  ShieldAlert,
   ThumbsDown,
   ThumbsUp,
   Wrench,
@@ -13,6 +14,7 @@ import { Container } from "@/components/container";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getStaffActor } from "@/lib/admin-auth";
+import { getAskTelemetrySummary7d } from "@/lib/ask-security";
 import { cn } from "@/lib/utils";
 import { getAdminAskQualitySnapshot } from "@/server/services/ask-threads";
 
@@ -52,8 +54,62 @@ export default async function AdminAskMonitorPage({
   const filter: "all" | "dislikes" | "helpful" =
     sp.filter === "dislikes" || sp.filter === "helpful" ? sp.filter : "all";
 
-  const snapshot = await getAdminAskQualitySnapshot(filter, 45);
+  const [snapshot, telemetry] = await Promise.all([
+    getAdminAskQualitySnapshot(filter, 45),
+    getAskTelemetrySummary7d(),
+  ]);
   const copy = getDictionary("ar").admin.askMonitor;
+
+  const securityTiles = [
+    {
+      label: copy.radarGuestRequests,
+      value: telemetry.guestRequests,
+      tone: "neutral" as const,
+    },
+    {
+      label: copy.radarUserRequests,
+      value: telemetry.userRequests,
+      tone: "neutral" as const,
+    },
+    {
+      label: copy.radarInjectionBlocked,
+      value: telemetry.blockedInjection,
+      tone: telemetry.blockedInjection > 0 ? ("danger" as const) : ("ok" as const),
+    },
+    {
+      label: copy.radarOffTopicBlocked,
+      value: telemetry.blockedOffTopic,
+      tone: "neutral" as const,
+    },
+    {
+      label: copy.radarSafetyLeakBlocked,
+      value: telemetry.blockedSafety + telemetry.blockedOutputLeak,
+      tone:
+        telemetry.blockedSafety + telemetry.blockedOutputLeak > 0
+          ? ("danger" as const)
+          : ("ok" as const),
+    },
+    {
+      label: copy.radarQuotaScrapeBlocked,
+      value: telemetry.blockedQuota + telemetry.blockedBootstrapScrape,
+      tone:
+        telemetry.blockedBootstrapScrape > 0
+          ? ("warn" as const)
+          : ("neutral" as const),
+    },
+    {
+      label: copy.radarGroundingFlags,
+      value: telemetry.groundingWarnings,
+      tone:
+        telemetry.groundingWarnings > 0 ? ("warn" as const) : ("ok" as const),
+    },
+    {
+      label: copy.radarFallbackTools,
+      value: telemetry.fallbackModelUsed + telemetry.toolErrors,
+      tone:
+        telemetry.toolErrors > 0 ? ("warn" as const) : ("neutral" as const),
+    },
+  ];
 
   const filterHref = (next: "all" | "dislikes" | "helpful") =>
     next === "all"
@@ -121,6 +177,44 @@ export default async function AdminAskMonitorPage({
                 ? `${snapshot.satisfactionPct}%`
                 : "—"}
             </p>
+          </div>
+        </section>
+
+        {/* 7-Day Security & Guest Traffic Radar */}
+        <section className="rounded-2xl border border-border/80 bg-white p-4 shadow-2xs">
+          <div className="mb-3 flex items-center gap-2">
+            <ShieldAlert
+              aria-hidden="true"
+              className="size-4 text-pitch-strong"
+            />
+            <h2 className="text-xs font-extrabold text-navy sm:text-sm">
+              {copy.securityRadarTitle}
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {securityTiles.map((tile) => (
+              <div
+                key={tile.label}
+                className="rounded-xl border border-border/70 bg-canvas/70 px-3 py-2.5"
+              >
+                <p className="text-micro font-bold text-muted-foreground">
+                  {tile.label}
+                </p>
+                <p
+                  dir="ltr"
+                  className={cn(
+                    "mt-0.5 font-heading text-lg font-black tabular-nums",
+                    tile.tone === "danger"
+                      ? "text-destructive"
+                      : tile.tone === "ok"
+                        ? "text-pitch-strong"
+                        : "text-navy"
+                  )}
+                >
+                  {tile.value}
+                </p>
+              </div>
+            ))}
           </div>
         </section>
 

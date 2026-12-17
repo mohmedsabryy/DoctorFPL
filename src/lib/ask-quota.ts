@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   ASK_BURST_SECONDS,
   ASK_GLOBAL_DAILY_LIMIT,
@@ -6,25 +6,40 @@ import {
   ASK_GUEST_DAILY_LIMIT,
   ASK_GUEST_IP_BURST_SECONDS,
   ASK_GUEST_IP_DAILY_LIMIT,
+  ASK_INFLIGHT_TTL_SECONDS,
   ASK_STAFF_DAILY_LIMIT,
   ASK_USER_DAILY_LIMIT,
+  ASK_USER_IP_DAILY_LIMIT,
   type AskQuotaStatus,
   type AskQuotaTier,
 } from "@/lib/ask-types";
+import { normalizeRateLimitIp } from "@/lib/client-ip";
 import { getRedis } from "@/lib/redis";
 
 const QUOTA_PREFIX = "ask:quota:v1:";
 const BURST_PREFIX = "ask:burst:v1:";
+const INFLIGHT_PREFIX = "ask:inflight:v1:";
 const GLOBAL_MIN_PREFIX = "ask:global:min:v1:";
 const GLOBAL_DAY_PREFIX = "ask:global:day:v1:";
+const MAX_LOCAL_MAP_SIZE = 2500;
 
 export type AskQuotaIdentity = {
   tier: AskQuotaTier;
   limit: number;
   subjectKey: string;
-  /** Secondary IP-scoped key for guests so Incognito / cookie clearing cannot bypass quotas. */
+  /** Legacy alias kept for guest callers (matches `ipBucketKey` when tier === "guest"). */
   guestIpKey: string | null;
   guestIpLimit: number;
+  /**
+   * Secondary IP-scoped daily bucket:
+   * - Guests: 8/day + 2s IP burst (blocks incognito / cookie clearing).
+   * - Signed-in non-staff users: 40/day, 0s IP burst (blocks throwaway account farms
+   *   without throttling two legitimate users on shared home Wi-Fi).
+   * - Staff: disabled (`null`).
+   */
+  ipBucketKey: string | null;
+  ipBucketLimit: number;
+  ipBucketBurstSeconds: number;
 };
 
 type LocalDailyCounter = {
@@ -36,9 +51,33 @@ type LocalBurstEntry = {
   expiresAtMs: number;
 };
 
+type LocalInFlightEntry = {
+  token: string;
+  expiresAtMs: number;
+};
+
 const localDailyCounters = new Map<string, LocalDailyCounter>();
 const localBurstLocks = new Map<string, LocalBurstEntry>();
+const localInFlightLocks = new Map<string, LocalInFlightEntry>();
 const localGlobalCounters = new Map<string, LocalDailyCounter>();
+
+function pruneLocalMap<T extends { resetAtMs?: number; expiresAtMs?: number }>(
+  map: Map<string, T>,
+  now: number
+): void {
+  if (map.size < MAX_LOCAL_MAP_SIZE) return;
+  for (const [k, v] of map.entries()) {
+    const exp = v.expiresAtMs ?? v.resetAtMs ?? 0;
+    if (exp <= now) {
+      map.delete(k);
+    }
+  }
+  while (map.size >= MAX_LOCAL_MAP_SIZE) {
+    const oldest = map.keys().next().value;
+    if (!oldest) break;
+    map.delete(oldest);
+  }
+}
 
 export function resolveAskQuotaTier(
   userId: string | null | undefined,
@@ -65,12 +104,12 @@ function sha256Short(input: string): string {
 }
 
 /**
- * Builds a privacy-preserving quota identity.
- * - Signed-in users & staff are keyed strictly by `userId`.
- * - Guests carry BOTH a browser-scoped `subjectKey` (3/day per visitor cookie)
- *   AND an IP-scoped `guestIpKey` (8/day per IP + 2s IP burst lock) so clearing
- *   cookies or opening Incognito tabs cannot bypass the daily limit while still
- *   allowing 2–3 people on the same home Wi-Fi to try Ask Doctor.
+ * Builds a privacy-preserving quota identity with IPv6 `/64` normalization.
+ * - Staff are keyed strictly by `userId` (no IP cap).
+ * - Signed-in users carry `userId` (10/day) + IP-scoped abuse cap (40/day).
+ * - Guests carry BOTH a browser-scoped `subjectKey` (3/day) AND an IP-scoped
+ *   `guestIpKey` (8/day + 2s IP burst lock) so clearing cookies, rotating IPv6
+ *   host bits, or opening Incognito tabs cannot bypass quotas.
  * Raw IPs are never stored in Redis keys.
  */
 export function buildAskQuotaIdentity(params: {
@@ -81,19 +120,28 @@ export function buildAskQuotaIdentity(params: {
 }): AskQuotaIdentity {
   const tier = resolveAskQuotaTier(params.userId, params.role);
   const limit = limitForAskTier(tier);
+  const normalizedIp =
+    normalizeRateLimitIp(params.ip) ??
+    (params.ip?.trim() ? params.ip.trim().slice(0, 64) : "");
 
   if (params.userId) {
+    const userIpKey =
+      tier === "user" && normalizedIp
+        ? `uip:${sha256Short(`user-ip:${normalizedIp}`)}`
+        : null;
     return {
       tier,
       limit,
       subjectKey: `u:${params.userId}`,
       guestIpKey: null,
       guestIpLimit: 0,
+      ipBucketKey: userIpKey,
+      ipBucketLimit: userIpKey ? ASK_USER_IP_DAILY_LIMIT : 0,
+      ipBucketBurstSeconds: 0,
     };
   }
 
   const normalizedVisitor = params.visitorId?.trim() || "";
-  const normalizedIp = params.ip?.trim() || "";
   const rawSeed = normalizedVisitor
     ? `vid:${normalizedVisitor}|ip:${normalizedIp}`
     : `ip:${normalizedIp || "anon"}`;
@@ -108,6 +156,9 @@ export function buildAskQuotaIdentity(params: {
     subjectKey: `g:${sha256Short(rawSeed)}`,
     guestIpKey,
     guestIpLimit: guestIpKey ? ASK_GUEST_IP_DAILY_LIMIT : 0,
+    ipBucketKey: guestIpKey,
+    ipBucketLimit: guestIpKey ? ASK_GUEST_IP_DAILY_LIMIT : 0,
+    ipBucketBurstSeconds: guestIpKey ? ASK_GUEST_IP_BURST_SECONDS : 0,
   };
 }
 
@@ -142,22 +193,26 @@ function burstRedisKey(subjectKey: string): string {
   return `${BURST_PREFIX}${subjectKey}`;
 }
 
+function inFlightRedisKey(subjectKey: string): string {
+  return `${INFLIGHT_PREFIX}${subjectKey}`;
+}
+
 /**
  * Atomic dual-bucket reserve script:
  * KEYS[1] = subject burstKey
  * KEYS[2] = subject quotaKey
- * Optional (guests with trusted IP):
- * KEYS[3] = guest IP burstKey
- * KEYS[4] = guest IP quotaKey
+ * Optional (IP bucket for guests or signed-in non-staff):
+ * KEYS[3] = IP burstKey
+ * KEYS[4] = IP quotaKey
  *
  * ARGV[1] = subject limit
  * ARGV[2] = daily TTL seconds
  * ARGV[3] = subject burst TTL seconds
- * ARGV[4] = guest IP limit (0 when unused)
- * ARGV[5] = guest IP burst TTL seconds (0 when unused)
+ * ARGV[4] = IP daily limit (0 when unused)
+ * ARGV[5] = IP burst TTL seconds (0 when unused)
  *
  * Returns `{ statusCode, subjectUsed, retryAfter, ipUsed }`:
- *   statusCode: 0 = ok, 1 = burst_limit, 2 = subject daily_limit, 3 = guest IP daily_limit
+ *   statusCode: 0 = ok, 1 = burst_limit, 2 = subject daily_limit, 3 = IP daily_limit
  */
 const RESERVE_LUA = `
 local burstKey = KEYS[1]
@@ -176,7 +231,7 @@ if burstLeft and burstLeft > 0 then
   return { 1, cur, burstLeft, ipCur }
 end
 
-if hasIpBucket then
+if hasIpBucket and ipBurstTtl > 0 then
   local ipBurstLeft = redis.call('TTL', KEYS[3])
   if ipBurstLeft and ipBurstLeft > 0 then
     local cur = tonumber(redis.call('GET', quotaKey) or '0')
@@ -223,9 +278,9 @@ return { 0, nextVal, 0, nextIpVal }
 `;
 
 /**
- * Atomic refund script clamped at >= 0 across both subject and optional guest-IP buckets.
+ * Atomic refund script clamped at >= 0 across both subject and optional IP buckets.
  * KEYS[1] = subject quotaKey, KEYS[2] = subject burstKey
- * Optional KEYS[3] = guest IP quotaKey, KEYS[4] = guest IP burstKey
+ * Optional KEYS[3] = IP quotaKey, KEYS[4] = IP burstKey
  */
 const REFUND_LUA = `
 local quotaKey = KEYS[1]
@@ -300,6 +355,14 @@ end
 return { 1, 0 }
 `;
 
+/** Safe compare-and-delete release for per-subject in-flight stream locks. */
+const RELEASE_INFLIGHT_LUA = `
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('DEL', KEYS[1])
+end
+return 0
+`;
+
 function buildStatus(params: {
   identity: AskQuotaIdentity;
   used: number;
@@ -312,10 +375,11 @@ function buildStatus(params: {
   const safeUsed = Math.max(0, Math.floor(params.used));
   const subjectRem = Math.max(0, params.identity.limit - safeUsed);
   const ipRem =
-    params.identity.guestIpKey && params.identity.guestIpLimit > 0
+    params.identity.ipBucketKey && params.identity.ipBucketLimit > 0
       ? Math.max(
           0,
-          params.identity.guestIpLimit - Math.max(0, Math.floor(params.ipUsed ?? 0))
+          params.identity.ipBucketLimit -
+            Math.max(0, Math.floor(params.ipUsed ?? 0))
         )
       : subjectRem;
   const remaining = Math.min(subjectRem, ipRem);
@@ -345,11 +409,11 @@ function peekLocally(
 ): AskQuotaStatus {
   const now = Date.now();
   const used = readLocalDaily(quotaRedisKey(identity.subjectKey, dayKey), now);
-  const ipUsed = identity.guestIpKey
-    ? readLocalDaily(quotaRedisKey(identity.guestIpKey, dayKey), now)
+  const ipUsed = identity.ipBucketKey
+    ? readLocalDaily(quotaRedisKey(identity.ipBucketKey, dayKey), now)
     : 0;
   const ipExhausted =
-    Boolean(identity.guestIpKey) && ipUsed >= identity.guestIpLimit;
+    Boolean(identity.ipBucketKey) && ipUsed >= identity.ipBucketLimit;
   const allowed = used < identity.limit && !ipExhausted;
   return buildStatus({
     identity,
@@ -372,12 +436,18 @@ function reserveLocally(
   burstSeconds: number
 ): AskQuotaStatus {
   const now = Date.now();
+  pruneLocalMap(localDailyCounters, now);
+  pruneLocalMap(localBurstLocks, now);
+
   const qKey = quotaRedisKey(identity.subjectKey, dayKey);
   const bKey = burstRedisKey(identity.subjectKey);
-  const ipQKey = identity.guestIpKey
-    ? quotaRedisKey(identity.guestIpKey, dayKey)
+  const ipQKey = identity.ipBucketKey
+    ? quotaRedisKey(identity.ipBucketKey, dayKey)
     : null;
-  const ipBKey = identity.guestIpKey ? burstRedisKey(identity.guestIpKey) : null;
+  const ipBKey =
+    identity.ipBucketKey && identity.ipBucketBurstSeconds > 0
+      ? burstRedisKey(identity.ipBucketKey)
+      : null;
 
   const existingBurst = localBurstLocks.get(bKey);
   const currentUsed = readLocalDaily(qKey, now);
@@ -428,7 +498,7 @@ function reserveLocally(
     });
   }
 
-  if (ipQKey && currentIpUsed >= identity.guestIpLimit) {
+  if (ipQKey && currentIpUsed >= identity.ipBucketLimit) {
     return buildStatus({
       identity,
       used: currentUsed,
@@ -452,7 +522,8 @@ function reserveLocally(
     localDailyCounters.set(ipQKey, { used: nextIpUsed, resetAtMs });
     if (ipBKey && burstSeconds > 0) {
       localBurstLocks.set(ipBKey, {
-        expiresAtMs: now + Math.min(burstSeconds, ASK_GUEST_IP_BURST_SECONDS) * 1000,
+        expiresAtMs:
+          now + Math.min(burstSeconds, identity.ipBucketBurstSeconds) * 1000,
       });
     }
   }
@@ -486,9 +557,9 @@ function refundLocally(
   }
 
   let nextIpUsed = 0;
-  if (identity.guestIpKey) {
-    const ipQKey = quotaRedisKey(identity.guestIpKey, dayKey);
-    const ipBKey = burstRedisKey(identity.guestIpKey);
+  if (identity.ipBucketKey) {
+    const ipQKey = quotaRedisKey(identity.ipBucketKey, dayKey);
+    const ipBKey = burstRedisKey(identity.ipBucketKey);
     localBurstLocks.delete(ipBKey);
     const existingIp = localDailyCounters.get(ipQKey);
     if (existingIp && existingIp.resetAtMs > now) {
@@ -499,7 +570,7 @@ function refundLocally(
 
   const allowed =
     nextUsed < identity.limit &&
-    (!identity.guestIpKey || nextIpUsed < identity.guestIpLimit);
+    (!identity.ipBucketKey || nextIpUsed < identity.ipBucketLimit);
 
   return buildStatus({
     identity,
@@ -512,9 +583,43 @@ function refundLocally(
   });
 }
 
+function reserveGlobalLocally(params: {
+  minKey: string;
+  dayKey: string;
+  minuteLimit: number;
+  dayLimit: number;
+  nowMs: number;
+  resetAtMs: number;
+  ttlSeconds: number;
+}): { allowed: boolean; retryAfterSeconds: number | null } {
+  pruneLocalMap(localGlobalCounters, params.nowMs);
+  const minEntry = localGlobalCounters.get(params.minKey);
+  const curMin =
+    minEntry && minEntry.resetAtMs > params.nowMs ? minEntry.used : 0;
+  if (curMin >= params.minuteLimit) {
+    return { allowed: false, retryAfterSeconds: 60 };
+  }
+  const dayEntry = localGlobalCounters.get(params.dayKey);
+  const curDay =
+    dayEntry && dayEntry.resetAtMs > params.nowMs ? dayEntry.used : 0;
+  if (curDay >= params.dayLimit) {
+    return { allowed: false, retryAfterSeconds: params.ttlSeconds };
+  }
+  localGlobalCounters.set(params.minKey, {
+    used: curMin + 1,
+    resetAtMs: params.nowMs + 65_000,
+  });
+  localGlobalCounters.set(params.dayKey, {
+    used: curDay + 1,
+    resetAtMs: params.resetAtMs,
+  });
+  return { allowed: true, retryAfterSeconds: null };
+}
+
 /**
  * Checks and consumes 1 slot from the global site-wide Ask Doctor emergency
  * spend circuit breaker (per-minute and per-UTC-day caps).
+ * NEVER fails open on Redis errors — falls back to a tightened local limiter.
  */
 export async function reserveGlobalAskBudget(
   now = new Date()
@@ -534,20 +639,15 @@ export async function reserveGlobalAskBudget(
   const redis = getRedis();
 
   if (!redis) {
-    const nowMs = now.getTime();
-    const minEntry = localGlobalCounters.get(minKey);
-    const curMin = minEntry && minEntry.resetAtMs > nowMs ? minEntry.used : 0;
-    if (curMin >= minuteLimit) {
-      return { allowed: false, retryAfterSeconds: 60 };
-    }
-    const dayEntry = localGlobalCounters.get(dayKey);
-    const curDay = dayEntry && dayEntry.resetAtMs > nowMs ? dayEntry.used : 0;
-    if (curDay >= dayLimit) {
-      return { allowed: false, retryAfterSeconds: window.ttlSeconds };
-    }
-    localGlobalCounters.set(minKey, { used: curMin + 1, resetAtMs: nowMs + 65_000 });
-    localGlobalCounters.set(dayKey, { used: curDay + 1, resetAtMs: window.resetAtMs });
-    return { allowed: true, retryAfterSeconds: null };
+    return reserveGlobalLocally({
+      minKey,
+      dayKey,
+      minuteLimit,
+      dayLimit,
+      nowMs: now.getTime(),
+      resetAtMs: window.resetAtMs,
+      ttlSeconds: window.ttlSeconds,
+    });
   }
 
   try {
@@ -560,11 +660,85 @@ export async function reserveGlobalAskBudget(
     const retry = Number(raw?.[1]);
     return {
       allowed: ok,
-      retryAfterSeconds: ok ? null : Number.isFinite(retry) && retry > 0 ? retry : 60,
+      retryAfterSeconds: ok
+        ? null
+        : Number.isFinite(retry) && retry > 0
+          ? retry
+          : 60,
     };
   } catch (error) {
-    console.error("[ask-quota] global circuit check failed, failing open", error);
-    return { allowed: true, retryAfterSeconds: null };
+    console.error(
+      "[ask-quota] global circuit check failed, using tightened local fallback",
+      error
+    );
+    return reserveGlobalLocally({
+      minKey,
+      dayKey,
+      minuteLimit: Math.min(minuteLimit, 30),
+      dayLimit: Math.min(dayLimit, 500),
+      nowMs: now.getTime(),
+      resetAtMs: window.resetAtMs,
+      ttlSeconds: window.ttlSeconds,
+    });
+  }
+}
+
+/**
+ * Acquires a single-stream concurrency lock per subject so no caller can stack
+ * parallel 50-second Gemini SSE streams by waiting just past the 3s burst lock.
+ */
+export async function acquireAskInFlightLock(
+  subjectKey: string,
+  ttlSeconds = ASK_INFLIGHT_TTL_SECONDS
+): Promise<{ acquired: boolean; token: string | null }> {
+  const token = randomUUID();
+  const key = inFlightRedisKey(subjectKey);
+  const redis = getRedis();
+
+  if (redis) {
+    try {
+      const res = await redis.set(key, token, { nx: true, ex: ttlSeconds });
+      if (res === "OK") {
+        return { acquired: true, token };
+      }
+      return { acquired: false, token: null };
+    } catch (error) {
+      console.error("[ask-quota] inflight acquire failed, using local fallback", error);
+    }
+  }
+
+  const now = Date.now();
+  pruneLocalMap(localInFlightLocks, now);
+  const existing = localInFlightLocks.get(key);
+  if (existing && existing.expiresAtMs > now) {
+    return { acquired: false, token: null };
+  }
+  localInFlightLocks.set(key, {
+    token,
+    expiresAtMs: now + ttlSeconds * 1000,
+  });
+  return { acquired: true, token };
+}
+
+/** Releases an acquired in-flight lock safely (compare-and-delete by token). */
+export async function releaseAskInFlightLock(
+  subjectKey: string,
+  token: string | null
+): Promise<void> {
+  if (!token) return;
+  const key = inFlightRedisKey(subjectKey);
+
+  const existingLocal = localInFlightLocks.get(key);
+  if (existingLocal && existingLocal.token === token) {
+    localInFlightLocks.delete(key);
+  }
+
+  const redis = getRedis();
+  if (!redis) return;
+  try {
+    await redis.eval(RELEASE_INFLIGHT_LUA, [key], [token]);
+  } catch {
+    // TTL will clean up automatically
   }
 }
 
@@ -576,13 +750,18 @@ export async function peekAskQuota(
   const window = getUtcDayWindow(now);
   const redis = getRedis();
   if (!redis) {
-    return peekLocally(identity, window.dayKey, window.resetAtMs, window.resetAtIso);
+    return peekLocally(
+      identity,
+      window.dayKey,
+      window.resetAtMs,
+      window.resetAtIso
+    );
   }
 
   try {
     const qKey = quotaRedisKey(identity.subjectKey, window.dayKey);
-    const ipQKey = identity.guestIpKey
-      ? quotaRedisKey(identity.guestIpKey, window.dayKey)
+    const ipQKey = identity.ipBucketKey
+      ? quotaRedisKey(identity.ipBucketKey, window.dayKey)
       : null;
 
     const [rawSub, rawIp] = await Promise.all([
@@ -602,7 +781,7 @@ export async function peekAskQuota(
       );
     }
 
-    const ipExhausted = Boolean(ipQKey) && ipUsed >= identity.guestIpLimit;
+    const ipExhausted = Boolean(ipQKey) && ipUsed >= identity.ipBucketLimit;
     const allowed = used < identity.limit && !ipExhausted;
     return buildStatus({
       identity,
@@ -615,14 +794,20 @@ export async function peekAskQuota(
     });
   } catch (error) {
     console.error("[ask-quota] peek failed, using local fallback", error);
-    return peekLocally(identity, window.dayKey, window.resetAtMs, window.resetAtIso);
+    return peekLocally(
+      identity,
+      window.dayKey,
+      window.resetAtMs,
+      window.resetAtIso
+    );
   }
 }
 
 /**
- * Atomically checks burst lock + daily quota (including guest IP dual-bucket)
+ * Atomically checks burst lock + daily quota (including guest & user IP dual-bucket)
  * and reserves 1 question slot.
- * Call `refundAskQuota` ONLY on genuine upstream server failures (never on client abort).
+ * Call `refundAskQuota` ONLY on genuine upstream server failures (never on client abort,
+ * never on safety blocks, and never on blocked injection/off-topic attempts).
  */
 export async function reserveAskQuota(
   identity: AskQuotaIdentity,
@@ -648,13 +833,13 @@ export async function reserveAskQuota(
       quotaRedisKey(identity.subjectKey, window.dayKey),
     ];
     const ipBurstSeconds =
-      burstSeconds > 0
-        ? Math.min(burstSeconds, ASK_GUEST_IP_BURST_SECONDS)
+      burstSeconds > 0 && identity.ipBucketBurstSeconds > 0
+        ? Math.min(burstSeconds, identity.ipBucketBurstSeconds)
         : 0;
-    if (identity.guestIpKey && identity.guestIpLimit > 0) {
+    if (identity.ipBucketKey && identity.ipBucketLimit > 0) {
       keys.push(
-        burstRedisKey(identity.guestIpKey),
-        quotaRedisKey(identity.guestIpKey, window.dayKey)
+        burstRedisKey(identity.ipBucketKey),
+        quotaRedisKey(identity.ipBucketKey, window.dayKey)
       );
     }
 
@@ -665,8 +850,8 @@ export async function reserveAskQuota(
         String(identity.limit),
         String(window.ttlSeconds),
         String(burstSeconds),
-        String(identity.guestIpKey ? identity.guestIpLimit : 0),
-        String(identity.guestIpKey ? ipBurstSeconds : 0),
+        String(identity.ipBucketKey ? identity.ipBucketLimit : 0),
+        String(identity.ipBucketKey ? ipBurstSeconds : 0),
       ]
     )) as [number, number, number, number];
 
@@ -753,10 +938,10 @@ export async function refundAskQuota(
       quotaRedisKey(identity.subjectKey, window.dayKey),
       burstRedisKey(identity.subjectKey),
     ];
-    if (identity.guestIpKey) {
+    if (identity.ipBucketKey) {
       keys.push(
-        quotaRedisKey(identity.guestIpKey, window.dayKey),
-        burstRedisKey(identity.guestIpKey)
+        quotaRedisKey(identity.ipBucketKey, window.dayKey),
+        burstRedisKey(identity.ipBucketKey)
       );
     }
 
@@ -768,7 +953,7 @@ export async function refundAskQuota(
     }
     const allowed =
       nextUsed < identity.limit &&
-      (!identity.guestIpKey || nextIpUsed < identity.guestIpLimit);
+      (!identity.ipBucketKey || nextIpUsed < identity.ipBucketLimit);
     return buildStatus({
       identity,
       used: nextUsed,
@@ -793,17 +978,19 @@ export async function clearAskQuotaKey(
   const keysToDelete = [
     quotaRedisKey(identity.subjectKey, window.dayKey),
     burstRedisKey(identity.subjectKey),
+    inFlightRedisKey(identity.subjectKey),
   ];
-  if (identity.guestIpKey) {
+  if (identity.ipBucketKey) {
     keysToDelete.push(
-      quotaRedisKey(identity.guestIpKey, window.dayKey),
-      burstRedisKey(identity.guestIpKey)
+      quotaRedisKey(identity.ipBucketKey, window.dayKey),
+      burstRedisKey(identity.ipBucketKey)
     );
   }
 
   for (const k of keysToDelete) {
     localDailyCounters.delete(k);
     localBurstLocks.delete(k);
+    localInFlightLocks.delete(k);
   }
 
   const redis = getRedis();
@@ -811,6 +998,6 @@ export async function clearAskQuotaKey(
   try {
     await redis.del(...keysToDelete);
   } catch {
-    // Safe cleanup no-op.
+    // Safe test cleanup no-op
   }
 }

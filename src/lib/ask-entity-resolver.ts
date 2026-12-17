@@ -64,6 +64,7 @@ export const EXTRA_PLAYER_ALIASES: ReadonlyArray<PlayerAliasSpec> = [
 
   // ── Multi-word / Disambiguated Pedro, Bruno, White, Hall, Van, Martinez, Gomez, Munoz ─
   { alias: "جواو بيدرو", targetWebKey: "joao pedro", teamShort: "CHE" },
+  { alias: "جواو بدرو", targetWebKey: "joao pedro", teamShort: "CHE" },
   { alias: "جواو بيدرو", targetWebKey: "joao pedro" },
   { alias: "بيدرو نيتو", targetWebKey: "neto", teamShort: "CHE" },
   { alias: "بيدرو بورو", targetWebKey: "pedro porro", teamShort: "TOT" },
@@ -72,6 +73,9 @@ export const EXTRA_PLAYER_ALIASES: ReadonlyArray<PlayerAliasSpec> = [
   { alias: "برنو", targetWebKey: "b.fernandes", teamShort: "MUN" },
   { alias: "برونو فيرنانديز", targetWebKey: "b.fernandes", teamShort: "MUN" },
   { alias: "برونو فرنانديز", targetWebKey: "b.fernandes", teamShort: "MUN" },
+  { alias: "برونو فرناندش", targetWebKey: "b.fernandes", teamShort: "MUN" },
+  { alias: "برونو فيرناندش", targetWebKey: "b.fernandes", teamShort: "MUN" },
+  { alias: "فرناندش", targetWebKey: "b.fernandes", teamShort: "MUN" },
   { alias: "bruno fernandes", targetWebKey: "b.fernandes", teamShort: "MUN" },
   { alias: "برونو غيماريش", targetWebKey: "bruno g.", teamShort: "ARS" },
   { alias: "برونو جيماريش", targetWebKey: "bruno g.", teamShort: "ARS" },
@@ -99,6 +103,7 @@ export const EXTRA_PLAYER_ALIASES: ReadonlyArray<PlayerAliasSpec> = [
   { alias: "فان هيكى", targetWebKey: "van hecke", teamShort: "TOT" },
   { alias: "فان هيك", targetWebKey: "van hecke", teamShort: "TOT" },
   { alias: "فاندايك", targetWebKey: "virgil", teamShort: "LIV" },
+  { alias: "فانديك", targetWebKey: "virgil", teamShort: "LIV" },
   { alias: "فان دايك", targetWebKey: "virgil", teamShort: "LIV" },
   { alias: "فيرجيل", targetWebKey: "virgil", teamShort: "LIV" },
   { alias: "فيرجيل فان دايك", targetWebKey: "virgil", teamShort: "LIV" },
@@ -212,6 +217,7 @@ export const EXTRA_PLAYER_ALIASES: ReadonlyArray<PlayerAliasSpec> = [
   { alias: "اوكافور", targetWebKey: "okafor" },
   { alias: "إيكيتيكي", targetWebKey: "ekitike" },
   { alias: "ايكيتيكي", targetWebKey: "ekitike" },
+  { alias: "اكيتيكي", targetWebKey: "ekitike" },
   { alias: "ايكيتيك", targetWebKey: "ekitike" },
   { alias: "شيشكو", targetWebKey: "sesko" },
   { alias: "سيسكو", targetWebKey: "sesko" },
@@ -979,7 +985,7 @@ function extractConstraints(rawMessage: string): ExtractedQueryConstraints {
   );
   const mentionsPressOrLineups =
     mentionsVerifiedCoach ||
-    /(?:مؤتمر|المؤتمر|مؤتمرات|صرح|قال ايه|قال إيه|تشكيله متوقعه|التشكيله المتوقعه|تشكيل متوقع|التشكيل المتوقع|هيلعب اساسي|اساسي|اساسيين|تسريب|تسريبات|ملاحظات الدكتور|مقال|مقالات|اخبار الفريق|أخبار الفريق|press conference|predicted lineup|starting xi|start\?|leak|leaks|team news|doctor's note|doctor note|article|articles)/i.test(
+    /(?:مؤتمر|المؤتمر|مؤتمرات|صرح|قال ايه|قال إيه|تشكيله متوقعه|التشكيله المتوقعه|تشكيل متوقع|التشكيل المتوقع|هيلعب اساسي|اساسي|اساسيين|تسريب|تسريبات|ملاحظات الدكتور|مقال|مقالات|اخبار الفريق|أخبار الفريق|اصابات|إصابات|مصابين|موقوفين|انذارات|إنذارات|ايقاف|إيقاف|مهدد بالايقاف|مهدد بالإيقاف|press conference|predicted lineup|starting xi|start\?|leak|leaks|team news|doctor's note|doctor note|article|articles|injuries|injured list|suspended|suspension|yellow cards|tightrope)/i.test(
       norm
     );
   const mentionsLiveRank =
@@ -1215,10 +1221,31 @@ export function resolveAskEntities(params: {
     let hitAlias: string | null = null;
     for (const alias of star.aliases) {
       const key = normalizeLatinKey(alias);
-      if (
-        (key.includes(" ") && paddedMsg.includes(` ${key} `)) ||
-        (!key.includes(" ") && expandedTokens.has(key))
-      ) {
+      if (key.includes(" ")) {
+        const keyWords = key.split(/\s+/);
+        let phraseMatched = paddedMsg.includes(` ${key} `);
+        // Also support Arabic proclitics on the first word of multi-word former stars ("لمحمد صلاح", "وهاري كين")
+        if (!phraseMatched && keyWords.length <= rawTokens.length) {
+          for (let start = 0; start <= rawTokens.length - keyWords.length; start++) {
+            let ok = true;
+            for (let k = 0; k < keyWords.length; k++) {
+              const variants = tokenVariants[start + k]!;
+              if (!variants.includes(keyWords[k]!)) {
+                ok = false;
+                break;
+              }
+            }
+            if (ok) {
+              phraseMatched = true;
+              break;
+            }
+          }
+        }
+        if (phraseMatched) {
+          hitAlias = key;
+          break;
+        }
+      } else if (expandedTokens.has(key)) {
         hitAlias = key;
         break;
       }
