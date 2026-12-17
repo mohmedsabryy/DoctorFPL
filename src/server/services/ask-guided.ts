@@ -7,7 +7,9 @@ import type {
   AskExclusiveSnapshotBlock,
   AskExclusiveStarDigest,
   AskFdrLevel,
+  AskFdrSwingRow,
   AskFixtureCardItem,
+  AskFixturePill,
   AskFixturesSummaryBlock,
   AskGuidedAnswerPayload,
   AskGuidedBootstrapData,
@@ -1242,7 +1244,9 @@ export async function answerAskGuidedQuestion(input: {
         : null;
     const topPlan = block?.plans[0] ?? null;
     const moveSummary = topPlan
-      ? topPlan.moves.map((m) => `${m.out.webName} → ${m.in.webName}`).join(" + ")
+      ? topPlan.moves
+          .map((m) => `- **${m.out.webName} → ${m.in.webName}**`)
+          .join("\n")
       : "";
     const ft = block?.freeTransfers ?? ctx.openGwState?.freeTransfersAvailable ?? 1;
     const bank = formatBank(block?.bankTenths ?? ctx.openGwState?.bankTenths ?? 0);
@@ -1787,6 +1791,7 @@ export async function answerAskGuidedQuestion(input: {
     const fxRes = await queryGameweekFixtures(activeGw).catch(() => null);
     const items: AskFixtureCardItem[] = (fxRes?.data ?? []).map((f) => ({
       id: f.id,
+      gwId: activeGw,
       kickoffIso: f.kickoffTime,
       homeShort: f.home.shortName,
       homeCode: f.home.code,
@@ -1885,13 +1890,56 @@ export async function answerAskGuidedQuestion(input: {
       ];
       const highlightsEn = highlightsAr;
 
+      const toFdrSwingRow = (
+        row: (typeof rows)[number],
+        tier: "easy" | "hard"
+      ): AskFdrSwingRow => ({
+        tier,
+        teamShort: row.team.shortName,
+        teamName: row.team.name,
+        teamCode: row.team.code,
+        avgDifficulty: row.averageDifficulty,
+        fixtures: row.cells.flatMap((c): AskFixturePill[] => {
+          if (c.fixtures.length === 0) {
+            return [
+              {
+                gwId: c.gameweekId,
+                opponentShort: "BGW",
+                isHome: true,
+                fdr: 3,
+                isBlank: true,
+              },
+            ];
+          }
+          return c.fixtures.map((m) => ({
+            gwId: c.gameweekId,
+            opponentShort: m.opponent.shortName,
+            isHome: m.isHome,
+            fdr: clampFdr(m.ratings.overall),
+            isBlank: false,
+          }));
+        }),
+      });
+
+      const fdrRows: AskFdrSwingRow[] = [
+        ...easiest.map((r) => toFdrSwingRow(r, "easy")),
+        ...hardest.map((r) => toFdrSwingRow(r, "hard")),
+      ];
+
       blocks.push({
         kind: "site_guide_card",
         badgeKey: "fixtures_clubs",
-        titleAr: `${arG.questions.fdrSwingsLabel} (GW ${ctx.openGwId}–${endGw})`,
-        titleEn: `${enG.questions.fdrSwingsLabel} (GW ${ctx.openGwId}–${endGw})`,
+        titleAr: format(arG.questions.fdrSwingsCardTitle, {
+          from: ctx.openGwId,
+          to: endGw,
+        }),
+        titleEn: format(enG.questions.fdrSwingsCardTitle, {
+          from: ctx.openGwId,
+          to: endGw,
+        }),
         highlightsAr,
         highlightsEn,
+        fdrRows,
         actions: [
           {
             labelAr: getDictionary("ar").nav.fdr,
@@ -2034,6 +2082,7 @@ export async function answerAskGuidedQuestion(input: {
             syntheticId++;
             clubFixtures.push({
               id: syntheticId,
+              gwId: cell.gameweekId,
               kickoffIso: null,
               homeShort: m.isHome ? club.shortName : m.opponent.shortName,
               homeCode: m.isHome ? club.code : m.opponent.code,

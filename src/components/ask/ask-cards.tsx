@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
+  ArrowDown,
   ArrowLeftRight,
   ArrowRight,
   CalendarDays,
@@ -16,8 +17,10 @@ import {
   TrendingUp,
   Trophy,
 } from "lucide-react";
+import { AskMarkdown } from "@/components/ask/ask-markdown";
 import { ExclusiveStarAvatar } from "@/components/exclusive/exclusive-avatar";
 import { FdrChip } from "@/components/fdr/fdr-chip";
+import { fdrColour, fdrInk, isDifficulty } from "@/components/fdr/palette";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +33,7 @@ import type {
   AskDoctorIntelBlock,
   AskDreamTeamBlock,
   AskExclusiveSnapshotBlock,
+  AskFdrSwingRow,
   AskFixturesSummaryBlock,
   AskIllegalMoveReason,
   AskLeagueIntelBlock,
@@ -134,7 +138,7 @@ function PlayerPortraitCircle({
   );
 }
 
-// ── 1. Captaincy Grid Card (Richer & Cleaner than Ask FFH) ──────────────────
+// ── 1. Captaincy Grid Card ──────────────────────────────────────────────────
 
 function CaptaincyGridCard({
   block,
@@ -147,17 +151,17 @@ function CaptaincyGridCard({
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
-      <header className="flex items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
-        <div className="flex items-center gap-2">
+      <header className="flex items-center justify-between gap-2 border-b border-border/75 bg-canvas/85 px-3.5 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-4 w-1 rounded-full bg-pitch-strong"
+            className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
           />
-          <h3 className="text-xs font-bold text-navy sm:text-sm">
+          <h3 className="truncate font-sans text-xs font-extrabold text-navy sm:text-sm">
             {format(c.captaincyTitle, { gw: block.gwId })}
           </h3>
         </div>
-        <span className="rounded-full bg-navy/10 px-2.5 py-0.5 text-micro font-bold text-navy">
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-navy/8 px-2.5 py-0.5 text-micro font-bold text-navy">
           {block.scopedToSquad ? c.captaincySquadBadge : c.captaincyLeagueBadge}
         </span>
       </header>
@@ -172,7 +176,7 @@ function CaptaincyGridCard({
                 ? c.roleDifferential
                 : cand.roleTag === "vice"
                   ? c.roleVice
-                  : c.roleOption;
+                  : null;
           // i18n-exempt: official FPL venue code H/A
           const venueSuffix = cand.isHome ? "H" : "A";
           const fdrLabel = `${cand.opponentShort} (${venueSuffix})`;
@@ -182,95 +186,103 @@ function CaptaincyGridCard({
               key={cand.playerId}
               href={`${localePath(locale, "/players")}?player=${cand.playerId}`}
               className={cn(
-                "group flex flex-col rounded-xl border p-3 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm",
+                "group flex flex-col justify-between rounded-xl border p-2.5 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm sm:p-3",
                 isTop
-                  ? "border-pitch-strong/45 bg-pitch-soft/35"
+                  ? "border-pitch-strong/45 bg-pitch-soft/30"
                   : "border-border/80 bg-white hover:border-navy/30"
               )}
             >
-              <div className="flex items-center justify-between gap-1">
-                <span
-                  className={cn(
-                    "whitespace-nowrap rounded-full px-1.5 py-0.5 text-micro font-bold leading-tight sm:px-2",
-                    cand.roleTag === "safe"
-                      ? "bg-pitch-strong text-white"
-                      : cand.roleTag === "differential"
-                        ? "bg-navy text-pitch"
-                        : "bg-muted text-slate-700"
-                  )}
-                >
-                  {roleLabel}
-                </span>
-                {cand.isDoubleGw ? (
-                  <span className="whitespace-nowrap rounded-md bg-gold/25 px-1.5 py-0.5 text-micro font-extrabold leading-tight text-navy">
-                    {c.doubleGwTag}
-                  </span>
-                ) : cand.isCurrentCaptain ? (
-                  <span className="whitespace-nowrap rounded-md bg-navy/10 px-1.5 py-0.5 text-micro font-bold leading-tight text-navy">
-                    {c.currentCapBadge}
-                  </span>
-                ) : null}
-              </div>
-
-              <div className="mt-2.5 flex flex-col items-center text-center">
-                <PlayerPortraitCircle code={cand.code} size="md" />
-                <p
-                  dir="ltr"
-                  className="mt-2 max-w-full truncate text-sm font-extrabold text-navy"
-                >
-                  {cand.webName}
-                </p>
-                <p className="mt-0.5 text-micro font-semibold text-muted-foreground">
-                  <bdi dir="ltr">{cand.teamShort}</bdi> ·{" "}
-                  {positionLabel(cand.positionId, c)}
-                </p>
-
-                <div className="mt-2 flex items-baseline gap-1.5">
-                  <span
-                    dir="ltr"
-                    className={cn(
-                      "font-heading text-2xl font-black tabular-nums",
-                      isTop ? "text-pitch-strong" : "text-navy"
-                    )}
-                  >
-                    {cand.gwXpts.toFixed(1)}
-                  </span>
-                  <span className="text-micro font-semibold text-muted-foreground">
-                    {c.predictedPts}
-                  </span>
-                </div>
-
-                <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-                  {cand.fixtures && cand.fixtures.length > 1 ? (
-                    cand.fixtures.slice(0, 2).map((fx, fIdx) => {
-                      // i18n-exempt: official FPL venue code H/A
-                      const suf = fx.isBlank ? "-" : fx.isHome ? "H" : "A";
-                      return (
-                        <FdrChip
-                          key={`${cand.playerId}-capfx-${fIdx}`}
-                          opponent={fx.opponentShort}
-                          suffix={suf}
-                          difficulty={fx.isBlank ? null : fx.fdr}
-                          label={`${fx.opponentShort} (${suf})`}
-                        />
-                      );
-                    })
+              <div>
+                <div className="flex min-h-5 items-center justify-between gap-1">
+                  {roleLabel ? (
+                    <span
+                      className={cn(
+                        "whitespace-nowrap rounded-full px-2 py-0.5 text-micro font-extrabold leading-tight",
+                        cand.roleTag === "safe"
+                          ? "bg-pitch-strong text-white"
+                          : cand.roleTag === "differential"
+                            ? "bg-navy text-pitch"
+                            : "bg-navy/10 text-navy"
+                      )}
+                    >
+                      {roleLabel}
+                    </span>
                   ) : (
-                    <FdrChip
-                      opponent={cand.opponentShort}
-                      suffix={venueSuffix}
-                      difficulty={cand.fdr}
-                      label={fdrLabel}
-                    />
+                    <span />
                   )}
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-muted px-1.5 py-0.5 text-micro font-bold text-navy tabular-nums">
-                    <span>{c.haulOdds}</span>
-                    <bdi dir="ltr">{Math.round(cand.haulProb * 100)}%</bdi>
-                  </span>
+                  {cand.isDoubleGw ? (
+                    <span className="whitespace-nowrap rounded-md bg-gold/25 px-1.5 py-0.5 text-micro font-extrabold leading-tight text-navy">
+                      {c.doubleGwTag}
+                    </span>
+                  ) : cand.isCurrentCaptain ? (
+                    <span className="whitespace-nowrap rounded-md bg-navy/10 px-1.5 py-0.5 text-micro font-bold leading-tight text-navy">
+                      {c.currentCapBadge}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="mt-2 flex flex-col items-center text-center">
+                  <PlayerPortraitCircle code={cand.code} size="md" />
+                  <p
+                    dir="ltr"
+                    className="mt-2 max-w-full truncate text-sm font-extrabold text-navy"
+                  >
+                    {cand.webName}
+                  </p>
+                  <p className="mt-0.5 text-micro font-semibold text-muted-foreground">
+                    <bdi dir="ltr">{cand.teamShort}</bdi> ·{" "}
+                    {positionLabel(cand.positionId, c)}
+                  </p>
+
+                  <div className="mt-2.5 w-full rounded-xl bg-canvas/85 px-2 py-1.5">
+                    <p
+                      dir="ltr"
+                      className={cn(
+                        "font-heading text-2xl font-black leading-none tabular-nums",
+                        isTop ? "text-pitch-strong" : "text-navy"
+                      )}
+                    >
+                      {cand.gwXpts.toFixed(1)}
+                    </p>
+                    <p className="mt-0.5 text-micro font-semibold text-muted-foreground">
+                      {c.predictedPts}
+                    </p>
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
+                    {cand.fixtures && cand.fixtures.length > 1 ? (
+                      cand.fixtures.slice(0, 2).map((fx, fIdx) => {
+                        // i18n-exempt: official FPL venue code H/A
+                        const suf = fx.isBlank ? "-" : fx.isHome ? "H" : "A";
+                        return (
+                          <FdrChip
+                            key={`${cand.playerId}-capfx-${fIdx}`}
+                            opponent={fx.opponentShort}
+                            suffix={suf}
+                            difficulty={fx.isBlank ? null : fx.fdr}
+                            label={`${fx.opponentShort} (${suf})`}
+                          />
+                        );
+                      })
+                    ) : (
+                      <FdrChip
+                        opponent={cand.opponentShort}
+                        suffix={venueSuffix}
+                        difficulty={cand.fdr}
+                        label={fdrLabel}
+                      />
+                    )}
+                  </div>
                 </div>
               </div>
 
-              <dl className="mt-3 space-y-1 border-t border-border/70 pt-2 text-xs">
+              <dl className="mt-2.5 space-y-1 border-t border-border/70 pt-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">{c.haulOdds}</dt>
+                  <dd dir="ltr" className="font-bold text-navy tabular-nums">
+                    {Math.round(cand.haulProb * 100)}%
+                  </dd>
+                </div>
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-muted-foreground">{c.price}</dt>
                   <dd dir="ltr" className="font-bold text-navy tabular-nums">
@@ -316,7 +328,8 @@ function TransferPlanCard({
   block: AskTransferPlanBlock;
   locale: Locale;
 }) {
-  const c = getDictionary(locale).ask.cards;
+  const askCopy = getDictionary(locale).ask;
+  const c = askCopy.cards;
   const isEvalMode = block.mode === "evaluate";
   const illegalReasons = block.illegalReasons ?? [];
   const isIllegalMove = illegalReasons.length > 0;
@@ -349,14 +362,14 @@ function TransferPlanCard({
       chanceOfPlaying === 0;
     if (isOut) {
       return (
-        <span className="inline-block rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold leading-none text-destructive">
+        <span className="inline-block whitespace-nowrap rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold leading-none text-destructive">
           {c.transferUnavailableFlag}
         </span>
       );
     }
     if (status === "d" || (chanceOfPlaying !== null && chanceOfPlaying < 100)) {
       return (
-        <span className="inline-block rounded-full bg-gold/25 px-1.5 py-0.5 text-micro font-bold leading-none text-navy">
+        <span className="inline-block whitespace-nowrap rounded-full bg-gold/25 px-1.5 py-0.5 text-micro font-bold leading-none text-navy">
           {format(c.transferInjuredFlag, { chance: chanceOfPlaying ?? 75 })}
         </span>
       );
@@ -376,22 +389,22 @@ function TransferPlanCard({
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
-        <div className="flex items-center gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/75 bg-canvas/85 px-3.5 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-4 w-1 rounded-full bg-pitch-strong"
+            className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
           />
-          <h3 className="text-xs font-bold text-navy sm:text-sm">
+          <h3 className="truncate font-sans text-xs font-extrabold text-navy sm:text-sm">
             {format(c.transferTitle, { gw: block.gwId })}
           </h3>
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-micro font-bold text-slate-700 tabular-nums">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-micro font-bold text-slate-700 ring-1 ring-border/80 tabular-nums">
             <span>
               {block.freeTransfers === 1
-                ? getDictionary(locale).ask.teamBarFtSingle
-                : format(getDictionary(locale).ask.teamBarFtPlural, {
+                ? askCopy.teamBarFtSingle
+                : format(askCopy.teamBarFtPlural, {
                     ft: block.freeTransfers,
                   })}
             </span>
@@ -402,7 +415,7 @@ function TransferPlanCard({
           </span>
           <span
             className={cn(
-              "whitespace-nowrap rounded-full px-2.5 py-0.5 text-micro font-bold",
+              "whitespace-nowrap rounded-full px-2.5 py-0.5 text-micro font-extrabold",
               isIllegalMove
                 ? "bg-destructive/12 text-destructive"
                 : block.verdict === "roll"
@@ -417,20 +430,19 @@ function TransferPlanCard({
 
       <div className="space-y-3 p-3 sm:p-3.5">
         {isIllegalMove ? (
-          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-destructive/25 bg-destructive/8 px-3 py-2 text-xs font-bold text-destructive">
-            <ShieldAlert aria-hidden="true" className="size-4 shrink-0" />
-            <span>
-              {illegalReasons.map(illegalReasonLabel).join(" · ")}
-            </span>
+          <div className="flex items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/8 px-3 py-2 text-xs font-bold text-destructive">
+            <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <span>{illegalReasons.map(illegalReasonLabel).join(" · ")}</span>
           </div>
         ) : null}
+
         {block.plans.map((plan) => (
           <div
             key={plan.rank}
-            className="rounded-xl border border-border/80 bg-canvas/35 p-3"
+            className="rounded-xl border border-border/80 bg-canvas/45 p-3"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <span className="text-xs font-extrabold text-navy">
                   {isEvalMode
                     ? c.transferEvalLabel
@@ -438,7 +450,7 @@ function TransferPlanCard({
                 </span>
                 <span
                   className={cn(
-                    "rounded-full px-2 py-0.5 text-micro font-bold tabular-nums",
+                    "whitespace-nowrap rounded-full px-2 py-0.5 text-micro font-bold tabular-nums",
                     plan.hitCost > 0
                       ? "bg-destructive/12 text-destructive"
                       : "bg-pitch-soft text-pitch-strong"
@@ -451,7 +463,7 @@ function TransferPlanCard({
                 {plan.priceUrgency ? (
                   <span
                     className={cn(
-                      "rounded-full px-2 py-0.5 text-micro font-bold",
+                      "whitespace-nowrap rounded-full px-2 py-0.5 text-micro font-bold",
                       plan.priceUrgency === "buy_tonight"
                         ? "bg-gold/25 text-navy"
                         : plan.priceUrgency === "sell_tonight"
@@ -470,13 +482,16 @@ function TransferPlanCard({
 
               <span
                 className={cn(
-                  "whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-black tabular-nums",
+                  "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-black tabular-nums",
                   plan.netGain >= 0
                     ? "bg-pitch-soft text-pitch-strong"
                     : "bg-destructive/10 text-destructive"
                 )}
               >
-                {format(c.transferNetGain, { val: formatSigned(plan.netGain) })}
+                <span className="text-micro font-bold opacity-85">
+                  {c.transferNetLabel}
+                </span>
+                <bdi dir="ltr">{formatSigned(plan.netGain)}</bdi>
               </span>
             </div>
 
@@ -484,92 +499,123 @@ function TransferPlanCard({
               {plan.moves.map((mv, mIdx) => (
                 <div
                   key={`${mv.out.playerId}-${mv.in.playerId}-${mIdx}`}
-                  className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-xl border border-border/70 bg-white p-2"
+                  className="overflow-hidden rounded-xl border border-border/75 bg-white"
                 >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <PlayerPortraitCircle code={mv.out.code} size="sm" />
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1">
-                        <p
-                          dir="ltr"
-                          className="truncate text-xs font-bold text-slate-700"
-                        >
-                          {mv.out.webName}
-                        </p>
-                        {renderAvailabilityBadge(
-                          mv.out.status,
-                          mv.out.chanceOfPlaying
-                        )}
+                  <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-2 sm:p-2.5">
+                    {/* OUT Player */}
+                    <div className="flex items-center justify-between gap-2.5 bg-destructive/4 px-3 py-2 sm:bg-transparent sm:p-0">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="inline-flex h-5 min-w-9 shrink-0 items-center justify-center rounded-md bg-destructive/12 px-1.5 text-micro font-extrabold text-destructive">
+                          {c.transferOutTag}
+                        </span>
+                        <PlayerPortraitCircle code={mv.out.code} size="sm" />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <p className="truncate text-xs font-bold text-slate-700 sm:text-sm">
+                              <bdi dir="ltr">{mv.out.webName}</bdi>
+                            </p>
+                            {renderAvailabilityBadge(
+                              mv.out.status,
+                              mv.out.chanceOfPlaying
+                            )}
+                          </div>
+                          <p className="truncate text-micro font-semibold text-destructive tabular-nums">
+                            <bdi dir="ltr">
+                              {mv.out.teamShort} ·{" "}
+                              {formatPrice(mv.outSellingPriceTenths)}
+                            </bdi>
+                          </p>
+                        </div>
                       </div>
-                      <p
-                        dir="ltr"
-                        className="text-micro font-semibold text-destructive tabular-nums"
-                      >
-                        {mv.out.teamShort} · {formatPrice(mv.outSellingPriceTenths)}
-                      </p>
                     </div>
-                  </div>
 
-                  <span className="inline-flex size-7 items-center justify-center rounded-full bg-navy/8 text-navy">
-                    <ArrowRight
-                      aria-hidden="true"
-                      className="size-3.5 rtl:rotate-180"
-                    />
-                  </span>
+                    {/* Swap Connector */}
+                    <div className="flex items-center justify-center border-y border-border/60 bg-canvas/55 py-1 sm:border-y-0 sm:bg-transparent sm:py-0">
+                      <span className="inline-flex size-6 items-center justify-center rounded-full bg-navy/8 text-navy sm:size-7">
+                        <ArrowDown
+                          aria-hidden="true"
+                          className="size-3.5 sm:hidden"
+                        />
+                        <ArrowRight
+                          aria-hidden="true"
+                          className="hidden size-3.5 sm:block rtl:rotate-180"
+                        />
+                      </span>
+                    </div>
 
-                  <div className="flex min-w-0 items-center gap-2">
-                    <PlayerPortraitCircle code={mv.in.code} size="sm" />
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1">
-                        <p
-                          dir="ltr"
-                          className="truncate text-xs font-extrabold text-navy"
-                        >
-                          {mv.in.webName}
-                        </p>
-                        {renderAvailabilityBadge(
-                          mv.in.status,
-                          mv.in.chanceOfPlaying
-                        )}
+                    {/* IN Player */}
+                    <div className="flex items-center justify-between gap-2.5 bg-pitch-soft/25 px-3 py-2 sm:bg-transparent sm:p-0">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="inline-flex h-5 min-w-9 shrink-0 items-center justify-center rounded-md bg-pitch-strong text-micro font-extrabold text-white">
+                          {c.transferInTag}
+                        </span>
+                        <PlayerPortraitCircle code={mv.in.code} size="sm" />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <p className="truncate text-xs font-extrabold text-navy sm:text-sm">
+                              <bdi dir="ltr">{mv.in.webName}</bdi>
+                            </p>
+                            {renderAvailabilityBadge(
+                              mv.in.status,
+                              mv.in.chanceOfPlaying
+                            )}
+                          </div>
+                          <p className="truncate text-micro font-bold text-pitch-strong tabular-nums">
+                            <bdi dir="ltr">
+                              {mv.in.teamShort} · {formatPrice(mv.inCostTenths)}
+                            </bdi>
+                          </p>
+                        </div>
                       </div>
-                      <p
-                        dir="ltr"
-                        className="text-micro font-bold text-pitch-strong tabular-nums"
-                      >
-                        {mv.in.teamShort} · {formatPrice(mv.inCostTenths)}
-                      </p>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex flex-wrap items-center gap-2 text-micro font-semibold text-muted-foreground tabular-nums">
-                <span className="whitespace-nowrap">
-                  {format(c.transferGainGw, {
-                    val: formatSigned(plan.gwXptsGain),
-                  })}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="whitespace-nowrap">
-                  {format(c.transferGainHorizon, {
-                    gws: plan.horizonGws,
-                    val: formatSigned(plan.horizonXptsGain),
-                  })}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="whitespace-nowrap">
-                  {format(c.transferBankAfter, {
-                    bank: (plan.bankAfterTenths / 10).toFixed(1),
-                  })}
-                </span>
+            <div className="mt-3 flex flex-col gap-2.5 border-t border-border/60 pt-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="grid grid-cols-3 gap-1.5 text-center sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:text-start">
+                <div className="rounded-lg bg-white px-2 py-1 ring-1 ring-border/60 sm:inline-flex sm:items-center sm:gap-1">
+                  <span className="block text-micro font-semibold text-muted-foreground sm:inline">
+                    {c.transferGainGwLabel}
+                  </span>
+                  <bdi
+                    dir="ltr"
+                    className="text-xs font-extrabold text-navy tabular-nums"
+                  >
+                    {formatSigned(plan.gwXptsGain)}
+                  </bdi>
+                </div>
+                <div className="rounded-lg bg-white px-2 py-1 ring-1 ring-border/60 sm:inline-flex sm:items-center sm:gap-1">
+                  <span className="block text-micro font-semibold text-muted-foreground sm:inline">
+                    {format(c.transferGainHorizonLabel, {
+                      gws: plan.horizonGws,
+                    })}
+                  </span>
+                  <bdi
+                    dir="ltr"
+                    className="text-xs font-extrabold text-pitch-strong tabular-nums"
+                  >
+                    {formatSigned(plan.horizonXptsGain)}
+                  </bdi>
+                </div>
+                <div className="rounded-lg bg-white px-2 py-1 ring-1 ring-border/60 sm:inline-flex sm:items-center sm:gap-1">
+                  <span className="block text-micro font-semibold text-muted-foreground sm:inline">
+                    {c.transferBankAfterLabel}
+                  </span>
+                  <bdi
+                    dir="ltr"
+                    className="text-xs font-extrabold text-navy tabular-nums"
+                  >
+                    {formatPrice(plan.bankAfterTenths)}
+                  </bdi>
+                </div>
               </div>
 
               {!isIllegalMove && !(isEvalMode && plan.netGain < 0) ? (
                 <Link
                   href={plan.plannerHref}
-                  className="btn-tactile-navy group inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-white"
+                  className="btn-tactile-navy group inline-flex h-9 w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-xs font-bold text-white sm:h-8 sm:w-auto sm:rounded-lg"
                 >
                   <span>{c.transferApplyPlanner}</span>
                   <ChevronRight
@@ -601,13 +647,13 @@ function PlayerCompareCard({
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
-      <header className="flex items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
-        <div className="flex items-center gap-2">
+      <header className="flex items-center justify-between gap-2 border-b border-border/75 bg-canvas/85 px-3.5 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-4 w-1 rounded-full bg-pitch-strong"
+            className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
           />
-          <h3 className="text-xs font-bold text-navy sm:text-sm">
+          <h3 className="truncate font-sans text-xs font-extrabold text-navy sm:text-sm">
             {format(isSingleDossier ? c.dossierTitle : c.compareTitle, {
               gws: block.horizonGws,
             })}
@@ -616,7 +662,7 @@ function PlayerCompareCard({
         {block.compareHref ? (
           <Link
             href={block.compareHref}
-            className="group inline-flex items-center gap-1 rounded-lg bg-navy px-2.5 py-1 text-micro font-bold text-white transition-colors hover:bg-navy-light"
+            className="group inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-navy px-2.5 text-micro font-extrabold text-white transition-colors hover:bg-navy-light"
           >
             {isSingleDossier ? (
               <ExternalLink aria-hidden="true" className="size-3" />
@@ -632,7 +678,7 @@ function PlayerCompareCard({
 
       <div
         className={cn(
-          "grid gap-2 p-2.5 sm:gap-3 sm:p-3.5",
+          "grid gap-2.5 p-3 sm:gap-3 sm:p-3.5",
           isSingleDossier ? "grid-cols-1" : "grid-cols-2"
         )}
       >
@@ -646,16 +692,30 @@ function PlayerCompareCard({
             <div
               key={p.playerId}
               className={cn(
-                "flex flex-col rounded-xl border p-2 sm:p-3",
+                "flex flex-col rounded-xl border p-2.5 sm:p-3",
                 isLeader
                   ? "border-pitch-strong/45 bg-pitch-soft/25"
                   : "border-border/80 bg-white"
               )}
             >
-              <div className="flex items-center gap-2">
+              <div
+                className={cn(
+                  "flex gap-2",
+                  isSingleDossier
+                    ? "items-center"
+                    : "flex-col items-center text-center sm:flex-row sm:text-start"
+                )}
+              >
                 <PlayerPortraitCircle code={p.code} size="sm" />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1">
+                <div className="min-w-0 max-w-full">
+                  <div
+                    className={cn(
+                      "flex flex-wrap items-center gap-1",
+                      isSingleDossier
+                        ? ""
+                        : "justify-center sm:justify-start"
+                    )}
+                  >
                     <p
                       dir="ltr"
                       className="truncate text-xs font-extrabold text-navy sm:text-sm"
@@ -666,12 +726,12 @@ function PlayerCompareCard({
                     p.status === "s" ||
                     p.status === "u" ||
                     p.chanceOfPlaying === 0 ? (
-                      <span className="inline-block rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold leading-none text-destructive">
+                      <span className="inline-block whitespace-nowrap rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold leading-none text-destructive">
                         {c.transferUnavailableFlag}
                       </span>
                     ) : p.status === "d" ||
                       (p.chanceOfPlaying !== null && p.chanceOfPlaying < 100) ? (
-                      <span className="inline-block rounded-full bg-gold/25 px-1.5 py-0.5 text-micro font-bold leading-none text-navy">
+                      <span className="inline-block whitespace-nowrap rounded-full bg-gold/25 px-1.5 py-0.5 text-micro font-bold leading-none text-navy">
                         {format(c.transferInjuredFlag, {
                           chance: p.chanceOfPlaying ?? 75,
                         })}
@@ -689,7 +749,7 @@ function PlayerCompareCard({
 
               <div
                 className={cn(
-                  "mt-2.5 grid gap-1 rounded-lg bg-canvas/80 px-1.5 py-2 text-center sm:gap-1.5 sm:p-2",
+                  "mt-2.5 grid gap-1 rounded-lg bg-canvas/85 px-1.5 py-2 text-center sm:gap-1.5 sm:p-2",
                   isSingleDossier ? "grid-cols-3" : "grid-cols-2"
                 )}
               >
@@ -697,7 +757,10 @@ function PlayerCompareCard({
                   <p className="whitespace-nowrap text-micro font-semibold text-muted-foreground">
                     {format(c.compareGwXp, { gw: block.gwId })}
                   </p>
-                  <p dir="ltr" className="mt-0.5 text-base font-black text-navy tabular-nums">
+                  <p
+                    dir="ltr"
+                    className="mt-0.5 text-base font-black text-navy tabular-nums"
+                  >
                     {p.gwXpts.toFixed(1)}
                   </p>
                 </div>
@@ -772,7 +835,9 @@ function PlayerCompareCard({
                 <div
                   className={cn(
                     "mt-2.5 grid gap-1 border-t border-border/60 pt-2",
-                    isSingleDossier ? "grid-cols-5" : "grid-cols-3 gap-0.5 sm:gap-1"
+                    isSingleDossier
+                      ? "grid-cols-5"
+                      : "grid-cols-3 gap-0.5 sm:gap-1"
                   )}
                 >
                   {visibleFixtures.map((fx, fIdx) => {
@@ -940,17 +1005,17 @@ function ScoutListCard({
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
-        <div className="flex items-center gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/75 bg-canvas/85 px-3.5 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-4 w-1 rounded-full bg-pitch-strong"
+            className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
           />
-          <h3 className="text-xs font-bold text-navy sm:text-sm">
+          <h3 className="truncate font-sans text-xs font-extrabold text-navy sm:text-sm">
             {cardTitle}
           </h3>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           {block.clubShort ? (
             <span
               dir="ltr"
@@ -995,34 +1060,31 @@ function ScoutListCard({
             <Link
               key={p.playerId}
               href={`${localePath(locale, "/players")}?player=${p.playerId}`}
-              className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-canvas/70"
+              className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-canvas/70 sm:px-4"
             >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="w-4 text-center text-xs font-black text-muted-foreground tabular-nums">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-canvas text-micro font-black text-muted-foreground tabular-nums">
                   {idx + 1}
                 </span>
                 <PlayerPortraitCircle code={p.code} size="sm" />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <p
-                      dir="ltr"
-                      className="truncate text-sm font-extrabold text-navy"
-                    >
-                      {p.webName}
+                    <p className="truncate text-sm font-extrabold text-navy">
+                      <bdi dir="ltr">{p.webName}</bdi>
                     </p>
                     {isOut ? (
-                      <span className="rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold text-destructive">
+                      <span className="whitespace-nowrap rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold text-destructive">
                         {c.transferUnavailableFlag}
                       </span>
                     ) : isDoubtful ? (
-                      <span className="rounded-full bg-gold/25 px-1.5 py-0.5 text-micro font-bold text-navy">
+                      <span className="whitespace-nowrap rounded-full bg-gold/25 px-1.5 py-0.5 text-micro font-bold text-navy">
                         {format(c.transferInjuredFlag, {
                           chance: p.chanceOfPlaying ?? 75,
                         })}
                       </span>
                     ) : null}
                     {p.clubCapBlocked ? (
-                      <span className="rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold text-destructive">
+                      <span className="whitespace-nowrap rounded-full bg-destructive/12 px-1.5 py-0.5 text-micro font-bold text-destructive">
                         {c.scoutClubCapBadge}
                       </span>
                     ) : null}
@@ -1032,7 +1094,7 @@ function ScoutListCard({
                           return label ? (
                             <span
                               key={tag}
-                              className="rounded-full bg-pitch-soft px-1.5 py-0.5 text-micro font-bold text-pitch-strong"
+                              className="whitespace-nowrap rounded-full bg-pitch-soft px-1.5 py-0.5 text-micro font-bold text-pitch-strong"
                             >
                               {label}
                             </span>
@@ -1040,7 +1102,7 @@ function ScoutListCard({
                         })
                       : null}
                   </div>
-                  <p className="text-micro font-semibold text-muted-foreground tabular-nums">
+                  <p className="truncate text-micro font-semibold text-muted-foreground tabular-nums">
                     <bdi dir="ltr">{p.teamShort}</bdi> ·{" "}
                     {positionLabel(p.positionId, c)} ·{" "}
                     <bdi dir="ltr">{formatPrice(p.priceTenths)}</bdi> ·{" "}
@@ -1049,7 +1111,7 @@ function ScoutListCard({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex shrink-0 items-center gap-2.5">
                 <div className="hidden items-center gap-1 sm:flex">
                   {p.nextFixtures.slice(0, 3).map((fx, fIdx) => {
                     // i18n-exempt: official FPL venue code H/A
@@ -1068,11 +1130,11 @@ function ScoutListCard({
                 <div className="text-end">
                   <p
                     dir="ltr"
-                    className="text-sm font-black text-pitch-strong tabular-nums"
+                    className="font-heading text-base font-black leading-tight text-pitch-strong tabular-nums"
                   >
                     {hero.value}
                   </p>
-                  <p className="text-micro font-semibold text-muted-foreground">
+                  <p className="whitespace-nowrap text-micro font-semibold text-muted-foreground">
                     {hero.label}
                   </p>
                 </div>
@@ -1098,14 +1160,14 @@ function LineupAuditCard({
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
-      <header className="bg-navy px-3.5 py-3 text-white">
+      <header className="bg-navy px-3.5 py-3 text-white sm:px-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-bold sm:text-sm">
+          <h3 className="min-w-0 truncate font-sans text-xs font-extrabold sm:text-sm">
             {format(c.auditTitle, { gw: block.gwId })}
           </h3>
           <Link
             href={block.plannerHref}
-            className="inline-flex items-center gap-1 rounded-lg bg-white/12 px-2.5 py-1 text-micro font-bold text-white transition-colors hover:bg-white/20"
+            className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white/14 px-2.5 text-micro font-extrabold text-white transition-colors hover:bg-white/22"
           >
             <span>{c.auditOpenPlanner}</span>
             <ChevronRight aria-hidden="true" className="size-3 rtl:rotate-180" />
@@ -1115,26 +1177,26 @@ function LineupAuditCard({
         <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-white/8 p-2.5 text-center">
           <div>
             <p className="text-micro text-white/70">{c.auditRating}</p>
-            <p dir="ltr" className="text-lg font-black text-pitch tabular-nums">
+            <p dir="ltr" className="font-heading text-lg font-black text-pitch tabular-nums">
               {block.expertRatingPct.toFixed(1)}%
             </p>
           </div>
           <div className="border-x border-white/12">
             <p className="text-micro text-white/70">{c.auditProjectedXi}</p>
-            <p dir="ltr" className="text-lg font-black text-white tabular-nums">
+            <p dir="ltr" className="font-heading text-lg font-black text-white tabular-nums">
               {block.projectedXiXpts.toFixed(1)}
             </p>
           </div>
           <div>
             <p className="text-micro text-white/70">{c.auditFormation}</p>
-            <p dir="ltr" className="text-lg font-black text-sky-bright tabular-nums">
+            <p dir="ltr" className="font-heading text-lg font-black text-sky-bright tabular-nums">
               {block.formation}
             </p>
           </div>
         </div>
       </header>
 
-      <div className="space-y-3 p-3.5">
+      <div className="space-y-3.5 p-3.5 sm:p-4">
         <div className="grid grid-cols-2 gap-2.5">
           {[
             { id: "cap", role: c.auditCaptain, player: block.captain },
@@ -1142,15 +1204,15 @@ function LineupAuditCard({
           ].map((item) => (
             <div
               key={item.id}
-              className="flex items-center gap-2.5 rounded-xl border border-border/75 bg-canvas/50 p-2.5"
+              className="flex items-center gap-2.5 rounded-xl border border-border/75 bg-canvas/55 p-2.5"
             >
               <PlayerPortraitCircle code={item.player.code} size="sm" />
               <div className="min-w-0">
                 <p className="text-micro font-bold text-muted-foreground">
                   {item.role}
                 </p>
-                <p dir="ltr" className="truncate text-xs font-extrabold text-navy">
-                  {item.player.webName}
+                <p className="truncate text-xs font-extrabold text-navy sm:text-sm">
+                  <bdi dir="ltr">{item.player.webName}</bdi>
                 </p>
               </div>
             </div>
@@ -1159,19 +1221,22 @@ function LineupAuditCard({
 
         {block.benchOrder.length > 0 ? (
           <div>
-            <p className="mb-1.5 text-micro font-bold text-muted-foreground">
+            <p className="mb-2 text-micro font-extrabold text-muted-foreground">
               {c.auditBenchOrder}
             </p>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {block.benchOrder.map((bp, i) => (
                 <div
                   key={bp.playerId}
-                  className="rounded-lg border border-border/70 bg-canvas/60 px-2 py-1.5 text-center"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-border/75 bg-canvas/55 px-2.5 py-2 sm:flex-col sm:items-center sm:gap-1 sm:text-center"
                 >
-                  <p className="text-micro font-bold text-muted-foreground tabular-nums">
-                    {i === 0 ? c.posGkp : `${i}.`}
-                  </p>
-                  <p dir="ltr" className="truncate text-micro font-bold text-navy">
+                  <span className="shrink-0 rounded-md bg-navy/8 px-1.5 py-0.5 text-micro font-extrabold text-navy tabular-nums">
+                    {i === 0 ? c.posGkp : format(c.benchSlotLabel, { n: i })}
+                  </span>
+                  <p
+                    dir="ltr"
+                    className="min-w-0 truncate text-xs font-extrabold text-navy"
+                  >
                     {bp.webName}
                   </p>
                 </div>
@@ -1181,30 +1246,29 @@ function LineupAuditCard({
         ) : null}
 
         {block.alerts.length > 0 ? (
-          <div className="space-y-1.5 border-t border-border/70 pt-2.5">
+          <div className="space-y-1.5 border-t border-border/70 pt-3">
             {block.alerts.slice(0, 4).map((al, aIdx) => {
-              const player = al.playerName ?? "";
               const detail = al.detailValue ?? "";
-              const text =
+              const bodyText =
                 al.code === "injured_starter"
-                  ? format(c.alertInjured, { player, detail })
+                  ? format(c.alertInjuredBody, { detail })
                   : al.code === "injured_bench"
-                    ? format(c.alertInjuredBench, { player, detail })
+                    ? format(c.alertInjuredBenchBody, { detail })
                     : al.code === "doubtful_starter"
-                      ? format(c.alertDoubtful, { player, detail })
+                      ? format(c.alertDoubtfulBody, { detail })
                       : al.code === "yellow_tightrope"
-                        ? format(c.alertYellow, { player, detail })
+                        ? format(c.alertYellowBody, { detail })
                         : al.code === "price_drop_risk"
-                          ? format(c.alertPriceDrop, { player, detail })
+                          ? format(c.alertPriceDropBody, { detail })
                           : al.code === "idle_bank"
                             ? format(c.alertIdleBank, { detail })
-                            : format(c.alertRotation, { player });
+                            : c.alertRotationBody;
 
               return (
                 <div
                   key={`${al.code}-${aIdx}`}
                   className={cn(
-                    "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold",
+                    "flex items-start gap-2 rounded-xl px-3 py-2 text-xs leading-snug",
                     al.severity === "danger"
                       ? "bg-destructive/10 text-destructive"
                       : al.severity === "warn"
@@ -1212,8 +1276,18 @@ function LineupAuditCard({
                         : "bg-muted text-slate-700"
                   )}
                 >
-                  <ShieldAlert aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span className="min-w-0 truncate">{text}</span>
+                  <ShieldAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <AskMarkdown
+                      content={
+                        al.playerName
+                          ? `**${al.playerName}** · ${bodyText}`
+                          : bodyText
+                      }
+                      locale={locale}
+                      className="space-y-0 text-xs font-medium leading-snug text-current sm:text-xs sm:leading-snug [&_strong]:font-extrabold [&_strong]:text-current"
+                    />
+                  </div>
                 </div>
               );
             })}
@@ -1237,17 +1311,17 @@ function ChipStrategyCard({
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
-      <header className="flex items-center gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
+      <header className="flex items-center gap-2 border-b border-border/75 bg-canvas/85 px-3.5 py-2.5 sm:px-4">
         <span
           aria-hidden="true"
-          className="h-4 w-1 rounded-full bg-pitch-strong"
+          className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
         />
-        <h3 className="text-xs font-bold text-navy sm:text-sm">
+        <h3 className="truncate font-sans text-xs font-extrabold text-navy sm:text-sm">
           {format(c.chipsTitle, { gw: block.currentGwId })}
         </h3>
       </header>
 
-      <div className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-4 sm:p-3.5">
         {block.chips.map((item) => {
           const isBenchBoostChip =
             // i18n-exempt
@@ -1269,7 +1343,7 @@ function ChipStrategyCard({
             <div
               key={item.chip}
               className={cn(
-                "flex flex-col justify-between rounded-xl border p-2.5 text-center",
+                "flex flex-col items-center justify-between rounded-xl border p-3 text-center",
                 item.status === "fire_now"
                   ? "border-pitch-strong/50 bg-pitch-soft/35"
                   : item.status === "used"
@@ -1285,7 +1359,7 @@ function ChipStrategyCard({
               </span>
               <span
                 className={cn(
-                  "mt-1.5 rounded-full px-2 py-0.5 text-micro font-bold",
+                  "mt-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-micro font-bold",
                   item.status === "fire_now"
                     ? "bg-pitch-strong text-white"
                     : item.status === "blocked"
@@ -1300,13 +1374,14 @@ function ChipStrategyCard({
               {item.highlightPlayerName ? (
                 <p
                   dir="ltr"
-                  className="mt-1.5 truncate text-micro font-bold text-navy"
+                  className="mt-1.5 max-w-full truncate text-micro font-bold text-navy"
                 >
                   {item.highlightPlayerName}
                 </p>
               ) : item.highlightGainPts && item.highlightGainPts > 0 ? (
-                <p className="mt-1.5 text-micro font-bold text-pitch-strong tabular-nums">
-                  {format(c.chipGain, { pts: item.highlightGainPts.toFixed(1) })}
+                <p className="mt-1.5 inline-flex items-center gap-1 text-micro font-bold text-pitch-strong tabular-nums">
+                  <bdi dir="ltr">+{item.highlightGainPts.toFixed(1)}</bdi>
+                  <span>{c.ptsUnit}</span>
                 </p>
               ) : null}
             </div>
@@ -1369,31 +1444,31 @@ function DoctorIntelCard({
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
-      <header className="flex items-center gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
+      <header className="flex items-center gap-2 border-b border-border/75 bg-canvas/85 px-3.5 py-2.5 sm:px-4">
         <span
           aria-hidden="true"
-          className="h-4 w-1 rounded-full bg-pitch-strong"
+          className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
         />
-        <h3 className="text-xs font-bold text-navy sm:text-sm">
+        <h3 className="truncate font-sans text-xs font-extrabold text-navy sm:text-sm">
           {c.intelTitle}
         </h3>
       </header>
 
       <div className="divide-y divide-border/70">
         {block.items.map((item, idx) => (
-          <div key={`${item.source}-${idx}`} className="space-y-1.5 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div key={`${item.source}-${idx}`} className="space-y-1.5 p-3.5 sm:p-4">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 {item.clubCode && item.clubShort ? (
                   <TeamBadge
                     code={item.clubCode}
                     shortName={item.clubShort}
-                    className="size-6"
+                    className="size-5 shrink-0"
                   />
                 ) : null}
                 <span
                   className={cn(
-                    "rounded-full px-2 py-0.5 text-micro font-bold",
+                    "whitespace-nowrap rounded-full px-2 py-0.5 text-micro font-bold",
                     item.source === "doctor_note"
                       ? "bg-destructive/12 text-destructive"
                       : "bg-navy/10 text-navy"
@@ -1401,21 +1476,25 @@ function DoctorIntelCard({
                 >
                   {sourceLabel(item.source)}
                 </span>
-                <p className="min-w-0 truncate text-xs font-bold text-navy">
-                  {item.title}
-                </p>
               </div>
               <Link
                 href={item.href}
-                className="inline-flex shrink-0 items-center gap-1 text-micro font-bold text-pitch-strong hover:underline"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-micro font-bold text-pitch-strong hover:underline"
               >
                 <span>{c.intelOpenSource}</span>
                 <ExternalLink aria-hidden="true" className="size-3" />
               </Link>
             </div>
-            <p className="line-clamp-3 text-xs leading-relaxed text-slate-700">
-              {formatIntelSnippet(item.snippet, c)}
+            <p className="text-xs font-extrabold leading-snug text-navy sm:text-sm">
+              {item.title}
             </p>
+            <div className="line-clamp-3">
+              <AskMarkdown
+                content={formatIntelSnippet(item.snippet, c)}
+                locale={locale}
+                className="space-y-1 text-xs leading-relaxed text-slate-700 sm:text-xs sm:leading-relaxed"
+              />
+            </div>
           </div>
         ))}
       </div>
@@ -1436,27 +1515,27 @@ function LiveImpactCard({
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
-      <header className="flex items-center justify-between gap-2 bg-navy px-3.5 py-2.5 text-white">
-        <h3 className="text-xs font-bold sm:text-sm">
+      <header className="flex items-center justify-between gap-2 bg-navy px-3.5 py-3 text-white sm:px-4">
+        <h3 className="min-w-0 truncate font-sans text-xs font-extrabold sm:text-sm">
           {format(c.liveTitle, { gw: block.gwId })}
         </h3>
         <Link
           href={block.liveHref}
-          className="inline-flex items-center gap-1 rounded-lg bg-white/12 px-2.5 py-1 text-micro font-bold text-white hover:bg-white/20"
+          className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white/14 px-2.5 text-micro font-extrabold text-white transition-colors hover:bg-white/22"
         >
           <span>{c.liveOpenHub}</span>
           <ChevronRight aria-hidden="true" className="size-3 rtl:rotate-180" />
         </Link>
       </header>
 
-      <div className="space-y-3 p-3.5">
+      <div className="space-y-3.5 p-3.5 sm:p-4">
         {block.livePoints !== null && block.liveRank !== null ? (
           <div className="grid grid-cols-3 gap-2 rounded-xl bg-canvas p-2.5 text-center">
             <div>
               <p className="text-micro text-muted-foreground">
                 {c.livePointsLabel}
               </p>
-              <p dir="ltr" className="text-lg font-black text-navy tabular-nums">
+              <p dir="ltr" className="font-heading text-lg font-black text-navy tabular-nums">
                 {block.livePoints}
               </p>
             </div>
@@ -1464,7 +1543,7 @@ function LiveImpactCard({
               <p className="text-micro text-muted-foreground">
                 {c.liveSafetyLabel}
               </p>
-              <p dir="ltr" className="text-lg font-black text-sky-strong tabular-nums">
+              <p dir="ltr" className="font-heading text-lg font-black text-sky-strong tabular-nums">
                 {block.safetyScore ?? "-"}
               </p>
             </div>
@@ -1472,7 +1551,7 @@ function LiveImpactCard({
               <p className="text-micro text-muted-foreground">
                 {c.liveRankLabel}
               </p>
-              <p dir="ltr" className="text-base font-black text-navy tabular-nums">
+              <p dir="ltr" className="font-heading text-base font-black text-navy tabular-nums">
                 {numFmt.format(block.liveRank)}
               </p>
               {block.rankDelta !== null ? (
@@ -1510,31 +1589,31 @@ function LiveImpactCard({
                 {numFmt.format(block.whatIfSummary.projectedRank)}
               </bdi>
             </p>
-            <p className="mt-0.5 text-xs font-bold text-pitch-strong tabular-nums">
-              {format(c.liveWhatIfDelta, {
-                pts: formatSigned(block.whatIfSummary.pointsDelta),
-                swing: formatRankCompact(block.whatIfSummary.rankSwing),
-              })}
+            <p className="mt-1 inline-flex flex-wrap items-center gap-1.5 text-xs font-bold text-pitch-strong tabular-nums">
+              <bdi dir="ltr">{formatSigned(block.whatIfSummary.pointsDelta)}</bdi>
+              <span>{c.ptsUnit}</span>
+              <span aria-hidden="true">·</span>
+              <bdi dir="ltr">{formatRankCompact(block.whatIfSummary.rankSwing)}</bdi>
             </p>
           </div>
         ) : null}
 
         {block.threats.length > 0 ? (
           <div>
-            <p className="mb-1.5 text-micro font-bold text-muted-foreground">
+            <p className="mb-2 text-micro font-extrabold text-muted-foreground">
               {c.liveThreatsTitle}
             </p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {block.threats.map((th) => (
                 <div
                   key={th.playerId}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-destructive/20 bg-destructive/5 p-2"
+                  className="flex items-center justify-between gap-2.5 rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2"
                 >
-                  <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <PlayerPortraitCircle code={th.code} size="sm" />
                     <div className="min-w-0">
-                      <p dir="ltr" className="truncate text-xs font-bold text-navy">
-                        {th.webName}
+                      <p className="truncate text-xs font-extrabold text-navy">
+                        <bdi dir="ltr">{th.webName}</bdi>
                       </p>
                       <p className="inline-flex items-center gap-1 text-micro font-semibold text-muted-foreground tabular-nums">
                         <bdi dir="ltr">{th.livePoints}</bdi>
@@ -1546,7 +1625,7 @@ function LiveImpactCard({
                   </div>
                   <span
                     dir="ltr"
-                    className="shrink-0 text-micro font-extrabold text-destructive tabular-nums"
+                    className="shrink-0 whitespace-nowrap rounded-md bg-destructive/10 px-2 py-0.5 text-micro font-extrabold text-destructive tabular-nums"
                   >
                     {formatRankCompact(th.rankSwing)}
                   </span>
@@ -1558,12 +1637,12 @@ function LiveImpactCard({
 
         {block.allTimeTopCaptains.length > 0 ? (
           <div>
-            <p className="mb-1.5 text-micro font-bold text-muted-foreground">
+            <p className="mb-2 text-micro font-extrabold text-muted-foreground">
               {c.liveAllTimeTitle}
             </p>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {block.allTimeTopCaptains.map((cap) => (
-                <div key={cap.playerId} className="space-y-0.5">
+                <div key={cap.playerId} className="space-y-1">
                   <div className="flex items-center justify-between text-xs font-bold text-navy">
                     <span dir="ltr">
                       {cap.webName} ({cap.teamShort})
@@ -1614,19 +1693,19 @@ function PriceMoverRow({
   return (
     <Link
       href={`${localePath(locale, "/players")}?player=${item.playerId}`}
-      className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-canvas/70"
+      className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-canvas/70 sm:px-4"
     >
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <PlayerPortraitCircle code={item.code} size="sm" />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <p dir="ltr" className="truncate text-sm font-extrabold text-navy">
-              {item.webName}
+            <p className="truncate text-sm font-extrabold text-navy">
+              <bdi dir="ltr">{item.webName}</bdi>
             </p>
             {shieldBadge ? (
               <span
                 className={cn(
-                  "rounded-full px-1.5 py-0.5 text-micro font-bold",
+                  "whitespace-nowrap rounded-full px-1.5 py-0.5 text-micro font-bold",
                   shieldBadge.cls
                 )}
               >
@@ -1634,14 +1713,13 @@ function PriceMoverRow({
               </span>
             ) : null}
           </div>
-          <p
-            dir="ltr"
-            className="text-micro font-semibold text-muted-foreground tabular-nums"
-          >
-            {item.teamShort} · {formatPrice(item.priceTenths)}
-            {item.sellingPriceTenths
-              ? ` (${formatPrice(item.sellingPriceTenths)})`
-              : ""}
+          <p className="truncate text-micro font-semibold text-muted-foreground tabular-nums">
+            <bdi dir="ltr">
+              {item.teamShort} · {formatPrice(item.priceTenths)}
+              {item.sellingPriceTenths
+                ? ` (${formatPrice(item.sellingPriceTenths)})`
+                : ""}
+            </bdi>
           </p>
         </div>
       </div>
@@ -1665,7 +1743,7 @@ function PriceMoverRow({
         <span
           dir="ltr"
           className={cn(
-            "inline-flex items-center gap-0.5 rounded-lg px-2 py-0.5 text-xs font-black tabular-nums",
+            "inline-flex items-center gap-0.5 whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-black tabular-nums",
             isRise
               ? "bg-pitch-soft text-pitch-strong"
               : isFall
@@ -1701,17 +1779,19 @@ function PriceOutlookCard({
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
-      <header className="flex items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
-        <div className="flex items-center gap-2">
+      <header className="flex items-center justify-between gap-2 border-b border-border/75 bg-canvas/85 px-3.5 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-4 w-1 rounded-full bg-pitch-strong"
+            className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
           />
-          <h3 className="text-xs font-bold text-navy sm:text-sm">{title}</h3>
+          <h3 className="truncate font-sans text-xs font-extrabold text-navy sm:text-sm">
+            {title}
+          </h3>
         </div>
         <Link
           href={block.pricesHref}
-          className="inline-flex items-center gap-1 rounded-lg bg-navy px-2.5 py-1 text-micro font-bold text-white transition-colors hover:bg-navy-light"
+          className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-navy px-2.5 text-micro font-extrabold text-white transition-colors hover:bg-navy-light"
         >
           <span>{c.priceOutlookOpenAll}</span>
           <ChevronRight aria-hidden="true" className="size-3 rtl:rotate-180" />
@@ -1733,7 +1813,7 @@ function PriceOutlookCard({
         <div className="divide-y divide-border/70">
           {block.risers.length > 0 ? (
             <div>
-              <p className="bg-pitch-soft/35 px-3.5 py-1.5 text-micro font-extrabold text-pitch-strong">
+              <p className="bg-pitch-soft/35 px-3.5 py-1.5 text-micro font-extrabold text-pitch-strong sm:px-4">
                 {c.priceOutlookRisers}
               </p>
               <div className="divide-y divide-border/60">
@@ -1750,7 +1830,7 @@ function PriceOutlookCard({
           ) : null}
           {block.fallers.length > 0 ? (
             <div>
-              <p className="bg-destructive/8 px-3.5 py-1.5 text-micro font-extrabold text-destructive">
+              <p className="bg-destructive/8 px-3.5 py-1.5 text-micro font-extrabold text-destructive sm:px-4">
                 {c.priceOutlookFallers}
               </p>
               <div className="divide-y divide-border/60">
@@ -1790,18 +1870,20 @@ function LeagueIntelCard({
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
-      <header className="flex items-center justify-between gap-2 border-b border-border/70 bg-canvas/70 px-3.5 py-2.5">
-        <div className="flex items-center gap-2">
+      <header className="flex items-center justify-between gap-2 border-b border-border/75 bg-canvas/85 px-3.5 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-4 w-1 rounded-full bg-pitch-strong"
+            className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
           />
-          <h3 className="text-xs font-bold text-navy sm:text-sm">{title}</h3>
+          <h3 className="truncate font-sans text-xs font-extrabold text-navy sm:text-sm">
+            {title}
+          </h3>
         </div>
         {block.focusClubShort ? (
           <span
             dir="ltr"
-            className="rounded-full bg-navy/10 px-2 py-0.5 text-micro font-bold text-navy"
+            className="shrink-0 rounded-full bg-navy/10 px-2.5 py-0.5 text-micro font-bold text-navy"
           >
             {block.focusClubShort}
           </span>
@@ -1811,43 +1893,43 @@ function LeagueIntelCard({
       {block.mode === "set_pieces" && block.setPieces.length > 0 ? (
         <div className="divide-y divide-border/70">
           {block.setPieces.map((entry) => (
-            <div key={entry.teamShort} className="space-y-2 p-3.5">
+            <div key={entry.teamShort} className="space-y-2 p-3.5 sm:p-4">
               <div className="flex items-center gap-2">
                 <TeamBadge
                   code={entry.teamCode}
                   shortName={entry.teamShort}
-                  className="size-6"
+                  className="size-6 shrink-0"
                 />
-                <span dir="ltr" className="text-xs font-extrabold text-navy">
+                <span dir="ltr" className="text-xs font-extrabold text-navy sm:text-sm">
                   {entry.teamShort}
                 </span>
               </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <div className="rounded-xl border border-border/70 bg-canvas/60 px-2.5 py-2">
-                  <p className="text-micro font-bold text-muted-foreground">
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 sm:gap-2">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-canvas/55 px-3 py-2 sm:flex-col sm:items-start">
+                  <p className="shrink-0 text-micro font-bold text-muted-foreground">
                     {c.setPiecePenalties}
                   </p>
-                  <p dir="ltr" className="mt-1 text-xs font-extrabold text-navy">
+                  <p dir="ltr" className="truncate text-xs font-extrabold text-navy">
                     {entry.penalties.length > 0
                       ? entry.penalties.map((p) => p.webName).join(" · ")
                       : "-"}
                   </p>
                 </div>
-                <div className="rounded-xl border border-border/70 bg-canvas/60 px-2.5 py-2">
-                  <p className="text-micro font-bold text-muted-foreground">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-canvas/55 px-3 py-2 sm:flex-col sm:items-start">
+                  <p className="shrink-0 text-micro font-bold text-muted-foreground">
                     {c.setPieceCorners}
                   </p>
-                  <p dir="ltr" className="mt-1 text-xs font-bold text-slate-700">
+                  <p dir="ltr" className="truncate text-xs font-bold text-slate-700">
                     {entry.corners.length > 0
                       ? entry.corners.map((p) => p.webName).join(" · ")
                       : "-"}
                   </p>
                 </div>
-                <div className="rounded-xl border border-border/70 bg-canvas/60 px-2.5 py-2">
-                  <p className="text-micro font-bold text-muted-foreground">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-canvas/55 px-3 py-2 sm:flex-col sm:items-start">
+                  <p className="shrink-0 text-micro font-bold text-muted-foreground">
                     {c.setPieceFreekicks}
                   </p>
-                  <p dir="ltr" className="mt-1 text-xs font-bold text-slate-700">
+                  <p dir="ltr" className="truncate text-xs font-bold text-slate-700">
                     {entry.freekicks.length > 0
                       ? entry.freekicks.map((p) => p.webName).join(" · ")
                       : "-"}
@@ -1867,12 +1949,12 @@ function LeagueIntelCard({
               <div
                 key={club.teamId}
                 className={cn(
-                  "flex items-center justify-between gap-2.5 px-3.5 py-2.5",
+                  "flex items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-4",
                   isFocus ? "bg-pitch-soft/30" : ""
                 )}
               >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="w-5 text-center text-xs font-black text-muted-foreground tabular-nums">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-canvas text-micro font-black text-muted-foreground tabular-nums">
                     {club.leagueRank}
                   </span>
                   <TeamBadge
@@ -1880,12 +1962,9 @@ function LeagueIntelCard({
                     shortName={club.teamShort}
                     className="size-6 shrink-0"
                   />
-                  <div className="min-w-0">
-                    <p
-                      dir="ltr"
-                      className="truncate text-xs font-extrabold text-navy sm:text-sm"
-                    >
-                      {club.teamName}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-extrabold text-navy sm:text-sm">
+                      <bdi dir="ltr">{club.teamName}</bdi>
                     </p>
                     <p className="text-micro font-semibold text-muted-foreground tabular-nums">
                       {c.leaguePlayedShort}: <bdi dir="ltr">{club.played}</bdi> ·{" "}
@@ -1896,10 +1975,10 @@ function LeagueIntelCard({
                     </p>
                   </div>
                 </div>
-                <div className="text-end">
+                <div className="shrink-0 text-end">
                   <p
                     dir="ltr"
-                    className="text-sm font-black text-pitch-strong tabular-nums"
+                    className="font-heading text-base font-black leading-tight text-pitch-strong tabular-nums"
                   >
                     {club.points}
                   </p>
@@ -1949,14 +2028,17 @@ function InlineLinkFplCard({
   };
 
   return (
-    <section className="ask-card-surface ask-card-enter rounded-2xl border-s-4 border-s-pitch-strong p-3.5">
-      <h3 className="text-sm font-extrabold text-navy">
+    <section className="ask-card-surface ask-card-enter rounded-2xl border-s-4 border-s-pitch-strong p-4">
+      <h3 className="font-sans text-sm font-extrabold text-navy">
         {copy.inlineLinkTitle}
       </h3>
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
         {copy.inlineLinkDesc}
       </p>
-      <form onSubmit={handleSubmit} className="mt-3 flex flex-wrap gap-2">
+      <form
+        onSubmit={handleSubmit}
+        className="mt-3 flex flex-col gap-2 sm:flex-row"
+      >
         <Input
           dir="ltr"
           value={val}
@@ -1998,15 +2080,15 @@ function ExclusiveSnapshotCard({
     const s = block.spotlight;
     const starName = locale === "ar" ? s.nameAr : s.nameEn;
     return (
-      <section className="overflow-hidden rounded-2xl border border-navy/15 bg-white shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-navy px-4 py-3 text-white">
-          <div className="flex items-center gap-2.5">
+      <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+        <header className="flex items-center justify-between gap-2.5 bg-navy px-3.5 py-3 text-white sm:px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
             <ExclusiveStarAvatar
               photoUrl={s.photoUrl}
               avatarKey={s.avatarKey}
               alt={starName}
               shape="circle"
-              className="size-11 shrink-0"
+              className="size-10 shrink-0 sm:size-11"
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -2014,12 +2096,12 @@ function ExclusiveSnapshotCard({
                   {starName}
                 </h3>
                 {s.allTimeRank !== null ? (
-                  <span className="rounded-full bg-gold/20 px-2 py-0.5 text-micro font-extrabold text-gold tabular-nums">
+                  <span className="whitespace-nowrap rounded-full bg-gold/20 px-2 py-0.5 text-micro font-extrabold text-gold tabular-nums">
                     {format(cards.exclusiveAllTimeRank, { rank: s.allTimeRank })}
                   </span>
                 ) : null}
                 {s.isLive ? (
-                  <span className="rounded-full bg-pitch px-2 py-0.5 text-micro font-extrabold text-navy-deep">
+                  <span className="whitespace-nowrap rounded-full bg-pitch px-2 py-0.5 text-micro font-extrabold text-navy-deep">
                     {cards.exclusiveLiveBadge}
                   </span>
                 ) : null}
@@ -2032,7 +2114,7 @@ function ExclusiveSnapshotCard({
 
           <Link
             href={localePath(locale, s.href)}
-            className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-pitch px-3 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+            className="hidden h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-pitch px-3 text-micro font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover sm:inline-flex"
           >
             <span>{cards.exclusiveOpenPitch}</span>
             <ChevronRight
@@ -2040,7 +2122,7 @@ function ExclusiveSnapshotCard({
               className="size-3.5 rtl:rotate-180"
             />
           </Link>
-        </div>
+        </header>
 
         <div className="grid grid-cols-2 gap-2.5 p-3.5 sm:grid-cols-4">
           <div className="rounded-xl border border-border/70 bg-canvas/70 px-3 py-2.5">
@@ -2076,15 +2158,17 @@ function ExclusiveSnapshotCard({
             <p className="text-micro font-bold text-muted-foreground">
               {cards.exclusiveCaptain}
             </p>
-            <p className="mt-0.5 truncate text-sm font-extrabold text-navy">
-              {s.captainName ?? "—"}
+            <p className="mt-0.5 flex items-baseline gap-1 truncate text-sm font-extrabold text-navy">
+              <bdi dir="ltr" className="truncate">
+                {s.captainName ?? "—"}
+              </bdi>
               {s.captainPoints !== null ? (
-                <span
+                <bdi
                   dir="ltr"
-                  className="ms-1 text-xs font-bold text-pitch-strong tabular-nums"
+                  className="shrink-0 text-xs font-bold text-pitch-strong tabular-nums"
                 >
                   ({s.captainPoints})
-                </span>
+                </bdi>
               ) : null}
             </p>
           </div>
@@ -2111,7 +2195,7 @@ function ExclusiveSnapshotCard({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-canvas/40 px-3.5 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-canvas/45 px-3.5 py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-bold text-muted-foreground">
               {cards.exclusiveTransfers}:
@@ -2133,10 +2217,26 @@ function ExclusiveSnapshotCard({
             )}
           </div>
           {s.activeChip ? (
-            <span className="rounded-full bg-navy px-2.5 py-0.5 text-micro font-extrabold text-pitch">
+            <span
+              dir="ltr"
+              className="rounded-full bg-navy px-2.5 py-0.5 text-micro font-extrabold text-pitch"
+            >
               {s.activeChip}
             </span>
           ) : null}
+        </div>
+
+        <div className="border-t border-border/60 p-3 sm:hidden">
+          <Link
+            href={localePath(locale, s.href)}
+            className="btn-tactile-pitch inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold"
+          >
+            <span>{cards.exclusiveOpenPitch}</span>
+            <ChevronRight
+              aria-hidden="true"
+              className="size-3.5 rtl:rotate-180"
+            />
+          </Link>
         </div>
       </section>
     );
@@ -2149,14 +2249,14 @@ function ExclusiveSnapshotCard({
       { title: cards.exclusiveMostSelected, list: c.mostSelected },
       { title: cards.exclusiveMostIn, list: c.mostTransferredIn },
       { title: cards.exclusiveMostOut, list: c.mostTransferredOut },
-    ];
+    ].filter((sec) => sec.list.length > 0);
     return (
-      <section className="overflow-hidden rounded-2xl border border-navy/15 bg-white shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-navy px-4 py-3 text-white">
-          <div className="flex items-center gap-2">
-            <Crown aria-hidden="true" className="size-4 text-gold" />
-            <div>
-              <h3 className="font-sans text-sm font-extrabold">
+      <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+        <header className="flex items-center justify-between gap-2 bg-navy px-3.5 py-3 text-white sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <Crown aria-hidden="true" className="size-4 shrink-0 text-gold" />
+            <div className="min-w-0">
+              <h3 className="truncate font-sans text-xs font-extrabold sm:text-sm">
                 {format(cards.exclusiveConsensusTitle, {
                   gw: block.gwId ?? 1,
                 })}
@@ -2170,7 +2270,7 @@ function ExclusiveSnapshotCard({
           </div>
           <Link
             href={localePath(locale, block.exploreHref)}
-            className="inline-flex min-h-8 items-center gap-1 rounded-xl bg-pitch px-3 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+            className="hidden h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-pitch px-2.5 text-micro font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover sm:inline-flex"
           >
             <span>{cards.exclusiveExploreAll}</span>
             <ChevronRight
@@ -2178,7 +2278,7 @@ function ExclusiveSnapshotCard({
               className="size-3.5 rtl:rotate-180"
             />
           </Link>
-        </div>
+        </header>
 
         <div className="grid grid-cols-1 gap-2.5 p-3.5 sm:grid-cols-2">
           {sections.map((sec) => (
@@ -2201,7 +2301,7 @@ function ExclusiveSnapshotCard({
                         shortName={item.webName}
                         className="size-5 shrink-0"
                       />
-                      <span className="truncate font-bold text-navy">
+                      <span dir="ltr" className="truncate font-bold text-navy">
                         {item.webName}
                       </span>
                     </div>
@@ -2219,7 +2319,7 @@ function ExclusiveSnapshotCard({
         </div>
 
         {c.chipsUsage.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-canvas/40 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-canvas/45 px-3.5 py-2.5">
             <span className="text-micro font-bold text-muted-foreground">
               {cards.exclusiveChipsTitle}:
             </span>
@@ -2234,22 +2334,35 @@ function ExclusiveSnapshotCard({
             ))}
           </div>
         ) : null}
+
+        <div className="border-t border-border/60 p-3 sm:hidden">
+          <Link
+            href={localePath(locale, block.exploreHref)}
+            className="btn-tactile-pitch inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold"
+          >
+            <span>{cards.exclusiveExploreAll}</span>
+            <ChevronRight
+              aria-hidden="true"
+              className="size-3.5 rtl:rotate-180"
+            />
+          </Link>
+        </div>
       </section>
     );
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-navy/15 bg-white shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-navy px-4 py-3 text-white">
-        <div className="flex items-center gap-2">
-          <Trophy aria-hidden="true" className="size-4 text-pitch" />
-          <h3 className="font-sans text-sm font-extrabold">
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="flex items-center justify-between gap-2 bg-navy px-3.5 py-3 text-white sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <Trophy aria-hidden="true" className="size-4 shrink-0 text-pitch" />
+          <h3 className="truncate font-sans text-xs font-extrabold sm:text-sm">
             {format(cards.exclusiveBoardTitle, { gw: block.gwId ?? 1 })}
           </h3>
         </div>
         <Link
           href={localePath(locale, block.exploreHref)}
-          className="inline-flex min-h-8 items-center gap-1 rounded-xl bg-pitch px-3 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+          className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-pitch px-2.5 text-micro font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
         >
           <span>{cards.exclusiveExploreAll}</span>
           <ChevronRight
@@ -2257,7 +2370,7 @@ function ExclusiveSnapshotCard({
             className="size-3.5 rtl:rotate-180"
           />
         </Link>
-      </div>
+      </header>
       <div className="divide-y divide-border/60">
         {block.stars.map((s) => {
           const name = locale === "ar" ? s.nameAr : s.nameEn;
@@ -2265,9 +2378,9 @@ function ExclusiveSnapshotCard({
             <Link
               key={s.slug}
               href={localePath(locale, s.href)}
-              className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-canvas/70"
+              className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-canvas/70 sm:px-4"
             >
-              <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <ExclusiveStarAvatar
                   photoUrl={s.photoUrl}
                   avatarKey={s.avatarKey}
@@ -2275,14 +2388,21 @@ function ExclusiveSnapshotCard({
                   shape="circle"
                   className="size-9 shrink-0"
                 />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-extrabold text-navy">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-extrabold text-navy sm:text-sm">
                     {name}
                   </p>
                   <p className="truncate text-micro text-muted-foreground">
-                    {s.captainName
-                      ? `${cards.exclusiveCaptain}: ${s.captainName}`
-                      : cards.exclusiveSpotlightTitle}
+                    {s.captainName ? (
+                      <>
+                        {cards.exclusiveCaptain}:{" "}
+                        <bdi dir="ltr" className="font-bold text-navy">
+                          {s.captainName}
+                        </bdi>
+                      </>
+                    ) : (
+                      cards.exclusiveSpotlightTitle
+                    )}
                   </p>
                 </div>
               </div>
@@ -2324,9 +2444,10 @@ function FixturesSummaryCard({
     hour: "2-digit",
     minute: "2-digit",
   });
-  const timeFmt = new Intl.DateTimeFormat(intlTag, {
+  const timeFmt = new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
+    hour12: false,
   });
 
   const formattedDeadline = block.deadlineIso
@@ -2340,12 +2461,12 @@ function FixturesSummaryCard({
     : null;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-navy/15 bg-white shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-navy px-4 py-3 text-white">
-        <div className="flex items-center gap-2">
-          <CalendarDays aria-hidden="true" className="size-4 text-pitch" />
-          <div>
-            <h3 className="font-sans text-sm font-extrabold">
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="flex items-center justify-between gap-2 bg-navy px-3.5 py-3 text-white sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-pitch" />
+          <div className="min-w-0">
+            <h3 className="truncate font-sans text-xs font-extrabold sm:text-sm">
               {block.focusClubShort
                 ? format(cards.fixturesClubTitle, {
                     club: block.focusClubShort,
@@ -2353,7 +2474,7 @@ function FixturesSummaryCard({
                 : format(cards.fixturesTitle, { gw: block.gwId })}
             </h3>
             {formattedDeadline ? (
-              <p className="text-micro text-white/75">
+              <p className="truncate text-micro text-white/75">
                 {cards.fixturesDeadlineLabel}: {formattedDeadline}
               </p>
             ) : null}
@@ -2361,7 +2482,7 @@ function FixturesSummaryCard({
         </div>
         <Link
           href={localePath(locale, block.fixturesHref)}
-          className="inline-flex min-h-8 items-center gap-1 rounded-xl bg-pitch px-3 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+          className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-pitch px-2.5 text-micro font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
         >
           <span>{cards.fixturesOpenAll}</span>
           <ChevronRight
@@ -2369,17 +2490,35 @@ function FixturesSummaryCard({
             className="size-3.5 rtl:rotate-180"
           />
         </Link>
-      </div>
+      </header>
 
-      <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 sm:p-3.5">
         {block.fixtures.slice(0, 10).map((f) => {
           const isLive = f.started && !f.finished;
+          const focusDiff =
+            block.focusClubShort === f.awayShort ? f.awayFdr : f.homeFdr;
+          const pillColour =
+            block.focusClubShort && isDifficulty(focusDiff)
+              ? fdrColour(focusDiff)
+              : null;
+          const pillInk =
+            block.focusClubShort && isDifficulty(focusDiff)
+              ? fdrInk(focusDiff)
+              : null;
+
+          const centerText = f.kickoffIso
+            ? timeFmt.format(new Date(f.kickoffIso))
+            : f.gwId
+              ? format(cards.gwShort, { gw: f.gwId })
+              : "—";
+
           return (
             <div
               key={f.id}
-              className="flex items-center justify-between gap-2 rounded-xl border border-border/75 bg-canvas/55 px-3 py-2"
+              dir="ltr"
+              className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-xl border border-border/75 bg-canvas/55 px-3 py-2"
             >
-              <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+              <div className="flex min-w-0 items-center justify-end gap-1.5">
                 <span className="truncate text-xs font-extrabold text-navy">
                   {f.homeShort}
                 </span>
@@ -2393,10 +2532,7 @@ function FixturesSummaryCard({
               <div className="shrink-0 text-center">
                 {f.started || f.finished ? (
                   <div className="flex flex-col items-center">
-                    <span
-                      dir="ltr"
-                      className="rounded-lg bg-navy px-2 py-0.5 font-heading text-xs font-black text-white tabular-nums"
-                    >
+                    <span className="rounded-lg bg-navy px-2 py-0.5 font-heading text-xs font-black text-white tabular-nums">
                       {f.homeScore ?? 0} - {f.awayScore ?? 0}
                     </span>
                     <span
@@ -2408,30 +2544,24 @@ function FixturesSummaryCard({
                       {isLive ? cards.fixturesStatusLive : cards.fixturesStatusFt}
                     </span>
                   </div>
+                ) : pillColour && pillInk ? (
+                  <span
+                    className="inline-flex min-w-12 items-center justify-center rounded-md border border-black/10 px-2 py-1 text-micro font-extrabold whitespace-nowrap tabular-nums"
+                    style={{
+                      backgroundColor: `var(${pillColour})`,
+                      color: `var(${pillInk})`,
+                    }}
+                  >
+                    {centerText}
+                  </span>
                 ) : (
-                  <FdrChip
-                    opponent={
-                      f.kickoffIso
-                        ? timeFmt.format(new Date(f.kickoffIso))
-                        : "—"
-                    }
-                    suffix=""
-                    difficulty={
-                      block.focusClubShort === f.awayShort
-                        ? f.awayFdr
-                        : f.homeFdr
-                    }
-                    label={
-                      f.kickoffIso
-                        ? timeFmt.format(new Date(f.kickoffIso))
-                        : "—"
-                    }
-                    className="px-2 py-0.5 text-micro"
-                  />
+                  <span className="inline-flex min-w-12 items-center justify-center rounded-md border border-border/80 bg-white px-2 py-1 text-micro font-extrabold text-navy whitespace-nowrap tabular-nums">
+                    {centerText}
+                  </span>
                 )}
               </div>
 
-              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <TeamBadge
                   code={f.awayCode}
                   shortName={f.awayShort}
@@ -2461,58 +2591,69 @@ function DreamTeamCard({
   const cards = getDictionary(locale).ask.cards;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-navy/15 bg-white shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-navy px-4 py-3 text-white">
-        <div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Trophy aria-hidden="true" className="size-4 text-gold" />
-            <h3 className="font-sans text-sm font-extrabold">
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="bg-navy px-3.5 py-3 text-white sm:px-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Trophy aria-hidden="true" className="size-4 shrink-0 text-gold" />
+            <h3 className="truncate font-sans text-xs font-extrabold sm:text-sm">
               {block.mode === "overall"
                 ? cards.dreamTeamSeasonTitle
                 : format(cards.dreamTeamGwTitle, { gw: block.gwId ?? 1 })}
             </h3>
             <span
               dir="ltr"
-              className="rounded-full bg-white/15 px-2 py-0.5 text-micro font-extrabold text-white tabular-nums"
+              className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-micro font-extrabold text-white tabular-nums"
             >
               {block.formation}
             </span>
-            {block.isProvisional ? (
-              <span className="rounded-full bg-gold/20 px-2 py-0.5 text-micro font-bold text-gold">
-                {cards.dreamTeamProvisional}
-              </span>
-            ) : null}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-micro text-white/80 tabular-nums">
-            <span className="font-extrabold text-pitch">
-              {format(cards.dreamTeamTotalPts, { pts: block.totalPoints })}
-            </span>
-            {block.averageGwScore !== null ? (
-              <span>
-                · {format(cards.dreamTeamAvgLabel, { pts: block.averageGwScore })}
-              </span>
-            ) : null}
-            {block.highestGwScore !== null ? (
-              <span>
-                · {format(cards.dreamTeamHighLabel, { pts: block.highestGwScore })}
-              </span>
-            ) : null}
-          </div>
+
+          <Link
+            href={localePath(locale, block.dreamTeamHref)}
+            className="hidden h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-pitch px-2.5 text-micro font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover sm:inline-flex"
+          >
+            <span>{cards.dreamTeamOpenAll}</span>
+            <ChevronRight
+              aria-hidden="true"
+              className="size-3.5 rtl:rotate-180"
+            />
+          </Link>
         </div>
 
-        <Link
-          href={localePath(locale, block.dreamTeamHref)}
-          className="inline-flex min-h-8 items-center gap-1 rounded-xl bg-pitch px-3 text-xs font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
-        >
-          <span>{cards.dreamTeamOpenAll}</span>
-          <ChevronRight
-            aria-hidden="true"
-            className="size-3.5 rtl:rotate-180"
-          />
-        </Link>
-      </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-micro text-white/80 tabular-nums">
+          <span className="font-extrabold text-pitch">
+            {format(cards.dreamTeamTotalPts, { pts: block.totalPoints })}
+          </span>
+          {block.averageGwScore !== null ? (
+            <>
+              <span aria-hidden="true" className="opacity-45">
+                ·
+              </span>
+              <span>
+                {format(cards.dreamTeamAvgLabel, { pts: block.averageGwScore })}
+              </span>
+            </>
+          ) : null}
+          {block.highestGwScore !== null ? (
+            <>
+              <span aria-hidden="true" className="opacity-45">
+                ·
+              </span>
+              <span>
+                {format(cards.dreamTeamHighLabel, { pts: block.highestGwScore })}
+              </span>
+            </>
+          ) : null}
+          {block.isProvisional ? (
+            <span className="rounded-full bg-gold/20 px-2 py-0.5 text-micro font-bold text-gold">
+              {cards.dreamTeamProvisional}
+            </span>
+          ) : null}
+        </div>
+      </header>
 
-      <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 sm:p-3.5">
         {block.players.map((p) => (
           <div
             key={p.id}
@@ -2532,16 +2673,15 @@ function DreamTeamCard({
               />
               <div className="min-w-0">
                 <p className="truncate text-xs font-extrabold text-navy">
-                  {p.webName}
+                  <bdi dir="ltr">{p.webName}</bdi>
                 </p>
-                <p className="flex items-center gap-1 text-micro text-muted-foreground">
-                  <span>{p.teamShort}</span>
-                  <span>·</span>
-                  <span>{positionLabel(p.positionId, cards)}</span>
+                <p className="truncate text-micro text-muted-foreground">
+                  <bdi dir="ltr">{p.teamShort}</bdi> ·{" "}
+                  {positionLabel(p.positionId, cards)}
                 </p>
               </div>
             </div>
-            <div className="shrink-0 text-end">
+            <div className="flex shrink-0 flex-col items-end">
               <span
                 dir="ltr"
                 className="font-heading text-sm font-black text-navy tabular-nums"
@@ -2549,19 +2689,120 @@ function DreamTeamCard({
                 {p.points}
               </span>
               {p.isTopPlayer ? (
-                <p className="text-micro font-extrabold text-navy">
-                  {cards.dreamTeamTopPlayer}
-                </p>
+                <Crown
+                  aria-label={cards.dreamTeamTopPlayer}
+                  className="size-3.5 text-gold"
+                />
               ) : null}
             </div>
           </div>
         ))}
       </div>
+
+      <div className="border-t border-border/60 p-3 sm:hidden">
+        <Link
+          href={localePath(locale, block.dreamTeamHref)}
+          className="btn-tactile-pitch inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold"
+        >
+          <span>{cards.dreamTeamOpenAll}</span>
+          <ChevronRight
+            aria-hidden="true"
+            className="size-3.5 rtl:rotate-180"
+          />
+        </Link>
+      </div>
     </section>
   );
 }
 
-// ── 15. Site Guide & Custom Q&A Card ────────────────────────────────────────
+// ── 15. Site Guide, FDR Swings & Custom Q&A Card ────────────────────────────
+
+function FdrSwingList({
+  rows,
+  heading,
+  tone,
+  avgLabel,
+}: {
+  rows: AskFdrSwingRow[];
+  heading: string;
+  tone: "easy" | "hard";
+  avgLabel: string;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "size-2 rounded-full",
+            tone === "easy" ? "bg-pitch-strong" : "bg-destructive"
+          )}
+        />
+        <p
+          className={cn(
+            "text-micro font-extrabold",
+            tone === "easy" ? "text-pitch-strong" : "text-destructive"
+          )}
+        >
+          {heading}
+        </p>
+      </div>
+
+      <div className="space-y-2">
+        {rows.map((row) => (
+          <div
+            key={`${tone}-${row.teamShort}`}
+            className="rounded-xl border border-border/75 bg-canvas/55 p-2.5"
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <TeamBadge
+                  code={row.teamCode}
+                  shortName={row.teamShort}
+                  className="size-5 shrink-0"
+                />
+                <span
+                  dir="ltr"
+                  className="truncate text-xs font-extrabold text-navy"
+                >
+                  {row.teamName}
+                </span>
+              </div>
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-micro font-extrabold tabular-nums",
+                  tone === "easy"
+                    ? "bg-pitch-soft text-pitch-strong"
+                    : "bg-destructive/12 text-destructive"
+                )}
+              >
+                <span>{avgLabel}</span>
+                <bdi dir="ltr">{row.avgDifficulty.toFixed(2)}</bdi>
+              </span>
+            </div>
+            <div className="grid grid-cols-5 gap-1">
+              {row.fixtures.slice(0, 5).map((fx, fIdx) => {
+                // i18n-exempt: official FPL venue code H/A
+                const suf = fx.isBlank ? "-" : fx.isHome ? "H" : "A";
+                return (
+                  <FdrChip
+                    key={`${row.teamShort}-sw-${fx.gwId}-${fIdx}`}
+                    opponent={fx.opponentShort}
+                    suffix={suf}
+                    difficulty={fx.isBlank ? null : fx.fdr}
+                    label={`${fx.opponentShort} (${suf})`}
+                    className="w-full min-w-0 px-0.5 sm:min-w-0 sm:px-1"
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function SiteGuideCard({
   block,
@@ -2573,55 +2814,87 @@ function SiteGuideCard({
   const cards = getDictionary(locale).ask.cards;
   const title = locale === "ar" ? block.titleAr : block.titleEn;
   const highlights = locale === "ar" ? block.highlightsAr : block.highlightsEn;
+  const easyFdr = (block.fdrRows ?? []).filter((r) => r.tier === "easy");
+  const hardFdr = (block.fdrRows ?? []).filter((r) => r.tier === "hard");
+  const hasFdrRows = easyFdr.length > 0 || hardFdr.length > 0;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-navy/15 bg-white p-4 shadow-xs">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-navy/10 px-2.5 py-0.5 text-micro font-extrabold text-navy">
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="flex items-center justify-between gap-2 border-b border-border/75 bg-canvas/85 px-3.5 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
+          />
+          <h3 className="truncate font-sans text-xs font-extrabold text-navy sm:text-sm">
+            {title}
+          </h3>
+        </div>
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-navy/8 px-2.5 py-0.5 text-micro font-bold text-navy">
           {cards.siteGuideBadge}
         </span>
-        <h3 className="font-sans text-sm font-extrabold text-navy">{title}</h3>
+      </header>
+
+      <div className="space-y-3.5 p-3.5 sm:p-4">
+        {hasFdrRows ? (
+          <div className="space-y-4">
+            <FdrSwingList
+              rows={easyFdr}
+              heading={cards.fdrEasiestHeading}
+              tone="easy"
+              avgLabel={cards.fdrAvgLabel}
+            />
+            <FdrSwingList
+              rows={hardFdr}
+              heading={cards.fdrHardestHeading}
+              tone="hard"
+              avgLabel={cards.fdrAvgLabel}
+            />
+          </div>
+        ) : highlights.length > 0 ? (
+          <ul className="space-y-2.5">
+            {highlights.map((item, idx) => (
+              <li
+                key={`${idx}-${item.slice(0, 20)}`}
+                className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-700"
+              >
+                <CheckCircle2
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-pitch-strong"
+                />
+                <AskMarkdown
+                  content={item}
+                  locale={locale}
+                  className="min-w-0 flex-1 space-y-0 text-xs leading-relaxed text-slate-700 sm:text-xs sm:leading-relaxed"
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        {block.actions.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {block.actions.map((action, idx) => (
+              <Link
+                key={`${action.href}-${idx}`}
+                href={localePath(locale, action.href)}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold transition-all active:translate-y-px",
+                  action.primary
+                    ? "btn-tactile-pitch"
+                    : "border border-border bg-canvas text-navy hover:bg-navy/5"
+                )}
+              >
+                <span>{locale === "ar" ? action.labelAr : action.labelEn}</span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-3.5 rtl:rotate-180"
+                />
+              </Link>
+            ))}
+          </div>
+        ) : null}
       </div>
-
-      {highlights.length > 0 ? (
-        <ul className="mt-3 space-y-2">
-          {highlights.map((item, idx) => (
-            <li
-              key={`${idx}-${item.slice(0, 20)}`}
-              className="flex items-start gap-2 text-xs leading-relaxed text-navy/90"
-            >
-              <CheckCircle2
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-pitch-strong"
-              />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {block.actions.length > 0 ? (
-        <div className="mt-3.5 flex flex-wrap items-center gap-2">
-          {block.actions.map((action, idx) => (
-            <Link
-              key={`${action.href}-${idx}`}
-              href={localePath(locale, action.href)}
-              className={cn(
-                "inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold transition-all active:translate-y-px",
-                action.primary
-                  ? "btn-tactile-pitch"
-                  : "border border-border bg-canvas text-navy hover:bg-navy/5"
-              )}
-            >
-              <span>{locale === "ar" ? action.labelAr : action.labelEn}</span>
-              <ChevronRight
-                aria-hidden="true"
-                className="size-3.5 rtl:rotate-180"
-              />
-            </Link>
-          ))}
-        </div>
-      ) : null}
     </section>
   );
 }

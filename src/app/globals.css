@@ -5436,6 +5436,15 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   scrollbar-color: color-mix(in srgb, var(--color-slate-300) 80%, transparent) transparent;
 }
 
+.ask-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.ask-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ask-card-enter,
   .ask-status-dot {

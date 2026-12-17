@@ -4587,14 +4587,16 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | Key | English | العربية |
 |---|---|---|
 | `ask.cards.gwPrefix` | GW {gw} | الجولة {gw} |
-| `ask.cards.captaincyTitle` | Captaincy Picks · GW {gw} | خيارات الكابتنة · الجولة {gw} |
+| `ask.cards.gwShort` | GW {gw} | ج{gw} |
+| `ask.cards.captaincyTitle` | Captaincy Picks · GW {gw} | خيارات الكابتنة · الجولة {gw} |
 | `ask.cards.captaincySquadBadge` | Your Squad | من تشكيلتك |
 | `ask.cards.captaincyLeagueBadge` | Top League Picks | أقوى خيارات الجولة |
 | `ask.cards.predictedPts` | xPts | توقع النقاط |
-| `ask.cards.haulOdds` | Haul | ⁦+10⁩ نقاط |
+| `ask.cards.haulOdds` | +10 Haul | فرصة ⁦+10⁩ |
 | `ask.cards.price` | Price | السعر |
 | `ask.cards.owned` | Owned | الملكية |
 | `ask.cards.points` | Pts | النقاط |
+| `ask.cards.ptsUnit` | xP | نقطة |
 | `ask.cards.allTimeCap` | All-Time {pct}% | المصنفون {pct}% |
 | `ask.cards.roleSafe` | Safe Pick | الخيار الآمن |
 | `ask.cards.roleDifferential` | Differential | ديفرينشال |
@@ -4602,16 +4604,22 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.roleOption` | Option | خيار |
 | `ask.cards.currentCapBadge` | Current (C) | كابتنك |
 | `ask.cards.doubleGwTag` | DGW | دبل |
-| `ask.cards.transferTitle` | Transfer Analysis · GW {gw} | تحليل التبديلات · الجولة {gw} |
+| `ask.cards.transferTitle` | Transfer Analysis · GW {gw} | تحليل التبديلات · الجولة {gw} |
 | `ask.cards.transferBudgetMeta` | {ft} FT · £{bank}m ITB | {ft} تبديل · £{bank}m بنك |
 | `ask.cards.transferOptionLabel` | Plan #{rank} | الخطة #{rank} |
 | `ask.cards.transferEvalLabel` | Evaluated Move | تقييم التبديل |
+| `ask.cards.transferOutTag` | OUT | بيع |
+| `ask.cards.transferInTag` | IN | شراء |
 | `ask.cards.transferFreeBadge` | Free | مجاني |
 | `ask.cards.transferHitBadge` | -{hit} Hit | سالب {hit} |
 | `ask.cards.transferGainGw` | GW: {val} xP | الجولة: ⁦{val}⁩ نقطة |
 | `ask.cards.transferGainHorizon` | {gws} GWs: {val} xP | {gws} جولات: ⁦{val}⁩ نقطة |
 | `ask.cards.transferNetGain` | Net: {val} xP | الصافي: ⁦{val}⁩ نقطة |
-| `ask.cards.transferBankAfter` | Bank: £{bank}m | المتبقي: £{bank}m |
+| `ask.cards.transferBankAfter` | Bank: £{bank}m | المتبقي: ⁦£{bank}m⁩ |
+| `ask.cards.transferGainGwLabel` | This GW | الجولة |
+| `ask.cards.transferGainHorizonLabel` | {gws} GWs | {gws} جولات |
+| `ask.cards.transferBankAfterLabel` | ITB | المتبقي |
+| `ask.cards.transferNetLabel` | Net | الصافي |
 | `ask.cards.transferBuyTonight` | Rising tonight | يرتفع الليلة |
 | `ask.cards.transferSellTonight` | Falling tonight | ينخفض الليلة |
 | `ask.cards.transferSafeWait` | Safe to wait | آمن للانتظار |
@@ -4685,13 +4693,14 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.setPiecePenalties` | Penalties | ركلات الجزاء |
 | `ask.cards.setPieceCorners` | Corners | الركنيات |
 | `ask.cards.setPieceFreekicks` | Free Kicks | الضربات الحرة |
-| `ask.cards.auditTitle` | Squad Audit & Best XI · GW {gw} | تقييم التشكيلة وأفضل 11 · الجولة {gw} |
+| `ask.cards.auditTitle` | Best XI & Squad Audit · GW {gw} | أفضل 11 وتقييم التشكيلة · الجولة {gw} |
 | `ask.cards.auditRating` | Expert Rating | تقييم الدكتور |
 | `ask.cards.auditProjectedXi` | Best XI xP | توقع الأساسيين |
 | `ask.cards.auditFormation` | Formation | الخطة |
 | `ask.cards.auditCaptain` | Captain | الكابتن |
 | `ask.cards.auditVice` | Vice | النائب |
 | `ask.cards.auditBenchOrder` | Bench Order | ترتيب الدكة |
+| `ask.cards.benchSlotLabel` | Sub {n} | بديل {n} |
 | `ask.cards.auditOpenPlanner` | Open Planner | افتح المخطط |
 | `ask.cards.alertInjured` | {player}: unavailable ({detail}) | {player}: غير متاح ({detail}) |
 | `ask.cards.alertInjuredBench` | {player} (Bench): unavailable ({detail}) | {player} (دكة): غير متاح ({detail}) |
@@ -4700,7 +4709,13 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.alertPriceDrop` | {player}: price drop risk ({detail}) | {player}: معرض للانخفاض الليلة ({detail}) |
 | `ask.cards.alertIdleBank` | Idle bank balance ({detail}) | سيولة غير مستغلة في البنك ({detail}) |
 | `ask.cards.alertRotation` | {player}: rotation risk | {player}: مخاطرة روتيشن |
-| `ask.cards.chipsTitle` | Chip Strategy 3.0 · From GW {gw} | استراتيجية الخواص · من الجولة {gw} |
+| `ask.cards.alertInjuredBody` | Unavailable ({detail}) | غير متاح ({detail}) |
+| `ask.cards.alertInjuredBenchBody` | Bench · unavailable ({detail}) | على الدكة · غير متاح ({detail}) |
+| `ask.cards.alertDoubtfulBody` | {detail} chance of playing | نسبة جاهزية {detail} |
+| `ask.cards.alertYellowBody` | {detail} yellows · 1 away from suspension | {detail} إنذارات · على بُعد بطاقة من الإيقاف |
+| `ask.cards.alertPriceDropBody` | Price-drop risk tonight ({detail}) | معرض للانخفاض الليلة ({detail}) |
+| `ask.cards.alertRotationBody` | Rotation risk | مخاطرة روتيشن |
+| `ask.cards.chipsTitle` | Chip Strategy · From GW {gw} | استراتيجية الخواص · من الجولة {gw} |
 | `ask.cards.chipFireNow` | Play GW {gw} | فعّلها الجولة {gw} |
 | `ask.cards.chipTargetGw` | Target GW {gw} | الهدف الجولة {gw} |
 | `ask.cards.chipHold` | Hold | احتفظ بها |
@@ -4714,11 +4729,11 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.intelSourceDoctorNote` | Doctor's Note | ملاحظة الدكتور |
 | `ask.cards.intelSourceEditorial` | Doctor Content | محتوى الدكتور |
 | `ask.cards.intelSourceInjury` | Injury & Cards | إصابات وإنذارات |
-| `ask.cards.intelOpenSource` | Read full source | افتح المصدر كاملًا |
+| `ask.cards.intelOpenSource` | Source | المصدر |
 | `ask.cards.intelLineupStarter` | Predicted starter · {prob}% start chance · Last match: {mins} mins | متوقع أساسيًا · نسبة المشاركة ⁦{prob}%⁩ · آخر مباراة: {mins} دقيقة |
 | `ask.cards.intelLineupBench` | Rotation watch · {prob}% start chance · Last match: {mins} mins | مرشح للدكة · نسبة المشاركة ⁦{prob}%⁩ · آخر مباراة: {mins} دقيقة |
 | `ask.cards.intelLineupOut` | Not in predicted XI ({formation}) | خارج التشكيل المتوقع ({formation}) |
-| `ask.cards.liveTitle` | Live Rank & Consensus · GW {gw} | الترتيب الحي وإجماع المصنفين · الجولة {gw} |
+| `ask.cards.liveTitle` | Live Rank & Consensus · GW {gw} | الترتيب الحي وإجماع المصنفين · الجولة {gw} |
 | `ask.cards.livePointsLabel` | Live Pts | نقاطك الحية |
 | `ask.cards.liveSafetyLabel` | Safety | نقطة الأمان |
 | `ask.cards.liveRankLabel` | Live Rank | الترتيب الحي |
@@ -4726,7 +4741,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.liveWhatIfTitle` | What-If Simulation | محاكاة ماذا لو؟ |
 | `ask.cards.liveWhatIfDelta` | Net {pts} pts · {swing} | صافي {pts} نقطة · {swing} |
 | `ask.cards.liveAllTimeTitle` | All-Time Managers Captains | كابتن المصنفين تاريخيًا |
-| `ask.cards.liveOpenHub` | Open Live Rank | افتح الترتيب المباشر |
+| `ask.cards.liveOpenHub` | Live Rank | الترتيب المباشر |
 | `ask.cards.priceOutlookTitle` | Tonight's Price Outlook | توقعات تغيّر الأسعار الليلة |
 | `ask.cards.priceOutlookSquadTitle` | Your Squad Price Shield | حماية أسعار لاعبي فريقك |
 | `ask.cards.priceOutlookRisers` | Likely Risers Tonight | الأقرب للارتفاع الليلة |
@@ -4762,7 +4777,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.exclusiveNoTransfers` | No transfers | بدون انتقالات |
 | `ask.cards.exclusivePrivacyProtected` | Privacy Shield Active | حماية الخصوصية مفعّلة |
 | `ask.cards.exclusiveOpenPitch` | View Full Pitch | عرض التشكيلة كاملة |
-| `ask.cards.exclusiveExploreAll` | Explore Exclusive Teams | تصفح التشكيلات الحصرية |
+| `ask.cards.exclusiveExploreAll` | Exclusive Teams | التشكيلات الحصرية |
 | `ask.cards.exclusiveMostCaptained` | Most Captained | الأكثر كابتنة |
 | `ask.cards.exclusiveMostSelected` | Most Selected | الأكثر ملكية |
 | `ask.cards.exclusiveMostIn` | Most Bought | الأكثر شراءً |
@@ -4770,13 +4785,17 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.exclusiveChipsTitle` | Season Chips Used | استخدام الخواص بالموسم |
 | `ask.cards.exclusiveManagersCount` | {count} managers | {count} مدرباً |
 | `ask.cards.exclusiveLiveBadge` | LIVE | مباشر |
-| `ask.cards.fixturesTitle` | Gameweek {gw} Fixtures | مباريات الجولة {gw} |
+| `ask.cards.fixturesTitle` | Gameweek {gw} Fixtures | مباريات الجولة {gw} |
 | `ask.cards.fixturesClubTitle` | {club} Upcoming Fixtures | مباريات {club} القادمة |
 | `ask.cards.fixturesDeadlineLabel` | Deadline | الديدلاين |
-| `ask.cards.fixturesOpenAll` | Full Match Center | مركز المباريات |
+| `ask.cards.fixturesOpenAll` | Match Center | مركز المباريات |
 | `ask.cards.fixturesStatusLive` | LIVE | مباشر |
 | `ask.cards.fixturesStatusFt` | FT | انتهت |
-| `ask.cards.dreamTeamGwTitle` | Gameweek {gw} Dream Team | تشكيلة الأحلام · الجولة {gw} |
+| `ask.cards.fixturesBgw` | BGW | بلانك |
+| `ask.cards.fdrEasiestHeading` | Easiest 5 Fixture Runs | أسهل 5 أندية في الجدول |
+| `ask.cards.fdrHardestHeading` | Toughest 3 Fixture Runs | أصعب 3 أندية في الجدول |
+| `ask.cards.fdrAvgLabel` | Avg | متوسط |
+| `ask.cards.dreamTeamGwTitle` | Dream Team · GW {gw} | تشكيلة الأحلام · الجولة {gw} |
 | `ask.cards.dreamTeamSeasonTitle` | Season Dream Team | تشكيلة أحلام الموسم |
 | `ask.cards.dreamTeamTotalPts` | {pts} pts | {pts} نقطة |
 | `ask.cards.dreamTeamAvgLabel` | Avg {pts} | المتوسط {pts} |
@@ -4835,19 +4854,25 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 |---|---|---|
 | `ask.guided.heroBadge` | Instant FPL Assistant & Site Guide | مساعد فانتازي فوري ودليل الموقع |
 | `ask.guided.heroTitle` | Pick a Question — Get Live Answers | اختر سؤالك — واحصل على الإجابة فوراً |
-| `ask.guided.heroSubtitleLinked` | Personalized to {team} with live xPts 4.0 data, exclusive teams & site guides. | إجابات مخصصة لفريق {team} ببيانات محرك xPts 4.0 والتشكيلات الحصرية ودليل الموقع. |
+| `ask.guided.heroSubtitleClean` | Pick any question for instant answers backed by live DoctorFPL data. | اختر أي سؤال للحصول على تحليل فوري من بيانات دكتور فانتازي الحية. |
+| `ask.guided.heroSubtitleLinked` | Instant live answers tailored to {team} with DoctorFPL data. | تحليلات فورية مخصصة لفريق {team} من بيانات دكتور فانتازي الحية. |
 | `ask.guided.heroSubtitleGuest` | Live answers across every DoctorFPL section. Link your FPL ID anytime for personalized squad advice. | إجابات فورية لكل أقسام دكتور فانتازي. اربط رقم فريقك في أي وقت لتخصيص التحليل لتشكيلتك. |
 | `ask.guided.linkTeamBannerCta` | Link FPL ID for Squad Advice | اربط فريقك لتخصيص الإجابات |
+| `ask.guided.speakerYou` | You | أنت |
+| `ask.guided.speakerDoctor` | Doctor FPL | دكتور فانتازي |
+| `ask.guided.speakerInstantTag` | Your Squad | مخصص لفريقك |
 | `ask.guided.featuredHeading` | Recommended Right Now | مقترح لك الآن |
-| `ask.guided.browseHeading` | Explore All Topics | تصفح كل الأسئلة والأقسام |
-| `ask.guided.browseToggleOpen` | Browse All Questions | عرض قائمة الأسئلة |
-| `ask.guided.browseToggleClose` | Hide Question Menu | إخفاء قائمة الأسئلة |
-| `ask.guided.clearConversation` | Start Over | بدء من جديد |
-| `ask.guided.loadingAnswer` | Fetching live DoctorFPL data... | جاري جلب البيانات الحية من دكتور فانتازي... |
+| `ask.guided.browseHeading` | Browse by Topic | تصفح حسب القسم |
+| `ask.guided.browseToggleOpen` | Ask Another Question | اسأل سؤالاً آخر |
+| `ask.guided.browseToggleClose` | Hide Questions | إخفاء قائمة الأسئلة |
+| `ask.guided.clearConversation` | New Chat | محادثة جديدة |
+| `ask.guided.questionsCount` | {count} topics | {count} أسئلة |
+| `ask.guided.pickerSelectHint` | Choose an option below for an instant answer | اختر من القائمة بالأسفل لعرض التحليل فوراً |
+| `ask.guided.loadingAnswer` | Fetching live DoctorFPL data... | جاري تجهيز الإجابة من بيانات الجولة الحية... |
 | `ask.guided.errorAnswer` | Could not load that answer right now. Please try again. | تعذّر تحميل الإجابة الآن. حاول مرة أخرى. |
 | `ask.guided.personalizedTag` | Your Squad | لفريقك |
 | `ask.guided.interactiveTag` | Choose | اختيار |
-| `ask.guided.urgentTag` | Urgent | عاجل |
+| `ask.guided.urgentTag` | Urgent Alert | تنبيه عاجل |
 | `ask.guided.customTag` | Doctor Q&A | إجابة الدكتور |
 | `ask.guided.followUpsTitle` | Ask Next | اسأل أيضاً |
 
@@ -4887,4 +4912,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_4840 keys, generated from `src/i18n/dictionaries/en.ts`._
+_4866 keys, generated from `src/i18n/dictionaries/en.ts`._

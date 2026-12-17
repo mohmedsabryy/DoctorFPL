@@ -488,6 +488,7 @@ export type AskExclusiveSnapshotBlock = {
 
 export type AskFixtureCardItem = {
   id: number;
+  gwId?: number | null;
   kickoffIso: string | null;
   homeShort: string;
   homeCode: number;
@@ -542,6 +543,15 @@ export type AskSiteGuideAction = {
   primary?: boolean;
 };
 
+export type AskFdrSwingRow = {
+  tier: "easy" | "hard";
+  teamShort: string;
+  teamName: string;
+  teamCode: number;
+  avgDifficulty: number;
+  fixtures: AskFixturePill[];
+};
+
 export type AskSiteGuideBlock = {
   kind: "site_guide_card";
   badgeKey: AskGuidedCategoryKey;
@@ -549,6 +559,7 @@ export type AskSiteGuideBlock = {
   titleEn: string;
   highlightsAr: string[];
   highlightsEn: string[];
+  fdrRows?: AskFdrSwingRow[];
   actions: AskSiteGuideAction[];
 };
 
