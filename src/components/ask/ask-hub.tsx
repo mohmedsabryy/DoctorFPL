@@ -11,18 +11,24 @@ import {
 import Link from "next/link";
 import {
   ArrowUp,
+  CalendarDays,
   Check,
   Copy,
   History,
+  LayoutGrid,
   LogIn,
   MessageSquarePlus,
+  Radio,
   RotateCcw,
+  Settings,
+  ShieldAlert,
   Square,
   ThumbsDown,
   ThumbsUp,
   Trash2,
   UserCheck,
   UserPlus,
+  Users,
   X,
 } from "lucide-react";
 import { AskUiBlockView } from "@/components/ask/ask-cards";
@@ -40,6 +46,7 @@ import {
   type AskManagerBadge,
   type AskMessageDto,
   type AskQuotaStatus,
+  type AskServiceStatus,
   type AskStarterPrompt,
   type AskStreamEvent,
   type AskThreadSummary,
@@ -149,6 +156,9 @@ export function AskHub({
   const copy = getDictionary(locale).ask;
 
   const [quota, setQuota] = useState<AskQuotaStatus>(initialBootstrap.quota);
+  const [serviceStatus, setServiceStatus] = useState<AskServiceStatus>(
+    initialBootstrap.serviceStatus
+  );
   const [manager, setManager] = useState<AskManagerBadge | null>(
     initialBootstrap.manager
   );
@@ -187,6 +197,7 @@ export function AskHub({
       if (!res.ok) return false;
       const data = (await res.json()) as AskBootstrapPayload;
       setQuota(data.quota);
+      if (data.serviceStatus) setServiceStatus(data.serviceStatus);
       setStarters(data.starters);
       if (data.threads.length > 0 || initialBootstrap.signedIn) {
         setThreads(data.threads);
@@ -442,7 +453,19 @@ export function AskHub({
           const errData = (await res.json().catch(() => null)) as {
             error?: string;
             quota?: AskQuotaStatus;
+            serviceStatus?: AskServiceStatus;
           } | null;
+          if (errData?.error === "service_paused" && errData.serviceStatus) {
+            setServiceStatus(errData.serviceStatus);
+            setMessages((prev) =>
+              prev.filter(
+                (m) =>
+                  m.localId !== userLocalId && m.localId !== assistantLocalId
+              )
+            );
+            setIsStreaming(false);
+            return;
+          }
           if (errData?.quota) setQuota({ ...errData.quota, allowed: true, reason: "ok" });
           setLastFailedPrompt(text);
           setMessages((prev) =>
@@ -658,6 +681,7 @@ export function AskHub({
     }
   };
 
+  const isServicePaused = serviceStatus.paused;
   const isDailyExhausted = !quota.allowed && quota.reason === "daily_limit";
   const signInHref = `${localePath(locale, "/signin")}?next=${encodeURIComponent(
     localePath(locale, "/ask")
@@ -772,37 +796,41 @@ export function AskHub({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              {/* Quota Counter Pill */}
+              {/* Quota Counter OR Paused Pill */}
               <span
                 className={cn(
                   "inline-flex h-7 items-center whitespace-nowrap rounded-full border px-2 text-micro font-bold tabular-nums sm:h-8 sm:px-2.5",
-                  isDailyExhausted
+                  isServicePaused || isDailyExhausted
                     ? "border-destructive/50 bg-destructive/20 text-white"
                     : "border-white/15 bg-white/10 text-white/90"
                 )}
               >
-                {quota.tier === "staff"
-                  ? copy.quotaStaffBadge
-                  : format(copy.quotaBadge, {
-                      remaining: quota.remaining,
-                      limit: quota.limit,
-                    })}
+                {isServicePaused
+                  ? copy.pausedBadge
+                  : quota.tier === "staff"
+                    ? copy.quotaStaffBadge
+                    : format(copy.quotaBadge, {
+                        remaining: quota.remaining,
+                        limit: quota.limit,
+                      })}
               </span>
 
-              {/* History Button (Mobile/Tablet — icon on phone, pill on sm+) */}
-              <button
-                type="button"
-                onClick={() => setHistoryOpen((v) => !v)}
-                aria-label={copy.historyButton}
-                title={copy.historyButton}
-                className="inline-flex size-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/10 text-micro font-bold text-white transition-colors hover:bg-white/20 sm:h-8 sm:w-auto sm:px-2.5 sm:text-xs lg:hidden"
-              >
-                <History aria-hidden="true" className="size-3.5 shrink-0" />
-                <span className="hidden sm:inline">{copy.historyButton}</span>
-              </button>
+              {/* History Button (Mobile/Tablet — hidden while paused) */}
+              {!isServicePaused ? (
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen((v) => !v)}
+                  aria-label={copy.historyButton}
+                  title={copy.historyButton}
+                  className="inline-flex size-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/10 text-micro font-bold text-white transition-colors hover:bg-white/20 sm:h-8 sm:w-auto sm:px-2.5 sm:text-xs lg:hidden"
+                >
+                  <History aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="hidden sm:inline">{copy.historyButton}</span>
+                </button>
+              ) : null}
 
               {/* New Chat Button (compact icon on narrow mobile, full pill on sm+) */}
-              {messages.length > 0 ? (
+              {!isServicePaused && messages.length > 0 ? (
                 <button
                   type="button"
                   onClick={handleNewChat}
@@ -817,76 +845,169 @@ export function AskHub({
             </div>
           </div>
 
-          {/* Slim Single-Row Team Context Strip (Linked Manager OR Unlinked CTA — RTL/LTR BiDi-Safe) */}
-          {manager ? (
-            <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/8 px-2.5 py-1.5 text-xs text-white/90 sm:px-3">
-              <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
-                <UserCheck
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-pitch"
-                />
-                <span
-                  dir="ltr"
-                  className="min-w-0 truncate text-xs font-extrabold text-white"
-                >
-                  {manager.teamName}
-                </span>
-                <div className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-white/10 px-1.5 py-0.5 text-micro font-bold text-pitch tabular-nums sm:gap-1.5 sm:px-2">
-                  <span>{format(copy.teamBarGw, { gw: manager.gwId })}</span>
-                  <span aria-hidden="true" className="opacity-45">
-                    ·
+          {/* Slim Single-Row Team Context Strip (Hidden while service is paused) */}
+          {!isServicePaused ? (
+            manager ? (
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/8 px-2.5 py-1.5 text-xs text-white/90 sm:px-3">
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+                  <UserCheck
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-pitch"
+                  />
+                  <span
+                    dir="ltr"
+                    className="min-w-0 truncate text-xs font-extrabold text-white"
+                  >
+                    {manager.teamName}
                   </span>
-                  <span>
-                    {(manager.freeTransfers ?? 1) === 1
-                      ? copy.teamBarFtSingle
-                      : format(copy.teamBarFtPlural, {
-                          ft: manager.freeTransfers ?? 1,
-                        })}
-                  </span>
-                  <span aria-hidden="true" className="opacity-45">
-                    ·
-                  </span>
-                  <bdi dir="ltr">{formatBank(manager.bankTenths ?? 0)}</bdi>
+                  <div className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-white/10 px-1.5 py-0.5 text-micro font-bold text-pitch tabular-nums sm:gap-1.5 sm:px-2">
+                    <span>{format(copy.teamBarGw, { gw: manager.gwId })}</span>
+                    <span aria-hidden="true" className="opacity-45">
+                      ·
+                    </span>
+                    <span>
+                      {(manager.freeTransfers ?? 1) === 1
+                        ? copy.teamBarFtSingle
+                        : format(copy.teamBarFtPlural, {
+                            ft: manager.freeTransfers ?? 1,
+                          })}
+                    </span>
+                    <span aria-hidden="true" className="opacity-45">
+                      ·
+                    </span>
+                    <bdi dir="ltr">{formatBank(manager.bankTenths ?? 0)}</bdi>
+                  </div>
+                  {manager.overallRank ? (
+                    <span className="hidden shrink-0 whitespace-nowrap text-micro text-white/75 tabular-nums sm:inline">
+                      {format(copy.teamBarRank, {
+                        rank: numFmt.format(manager.overallRank),
+                      })}
+                    </span>
+                  ) : null}
                 </div>
-                {manager.overallRank ? (
-                  <span className="hidden shrink-0 whitespace-nowrap text-micro text-white/75 tabular-nums sm:inline">
-                    {format(copy.teamBarRank, {
-                      rank: numFmt.format(manager.overallRank),
-                    })}
-                  </span>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setFplDialogOpen(true)}
+                  className="shrink-0 whitespace-nowrap text-micro font-bold text-pitch hover:underline"
+                >
+                  {copy.teamBarChange}
+                </button>
               </div>
+            ) : (
               <button
                 type="button"
                 onClick={() => setFplDialogOpen(true)}
-                className="shrink-0 whitespace-nowrap text-micro font-bold text-pitch hover:underline"
+                className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-pitch/35 bg-pitch/12 px-2.5 py-1.5 text-start text-xs text-white/90 transition-colors hover:bg-pitch/20 sm:px-3"
               >
-                {copy.teamBarChange}
+                <span className="flex min-w-0 items-center gap-1.5 font-semibold">
+                  <UserPlus
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-pitch"
+                  />
+                  <span className="truncate">{copy.teamBarUnlinked}</span>
+                </span>
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-pitch px-2 py-0.5 text-micro font-extrabold text-navy-deep">
+                  {copy.teamBarUnlinkedShort}
+                </span>
               </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setFplDialogOpen(true)}
-              className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-pitch/35 bg-pitch/12 px-2.5 py-1.5 text-start text-xs text-white/90 transition-colors hover:bg-pitch/20 sm:px-3"
-            >
-              <span className="flex min-w-0 items-center gap-1.5 font-semibold">
-                <UserPlus
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-pitch"
-                />
-                <span className="truncate">{copy.teamBarUnlinked}</span>
-              </span>
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-pitch px-2 py-0.5 text-micro font-extrabold text-navy-deep">
-                {copy.teamBarUnlinkedShort}
-              </span>
-            </button>
-          )}
+            )
+          ) : null}
         </Container>
       </section>
 
-      {/* Main Split Workspace: Desktop 30-Day Rail + Broadcast Chat Stage */}
-      <Container className="flex min-h-0 flex-1 py-4 sm:py-5">
+      {/* Auto-Pause / Capacity Shield View — hides ALL question inputs when >= 90% or manually paused */}
+      {isServicePaused ? (
+        <Container className="flex flex-1 items-center justify-center py-8 sm:py-12">
+          <div className="ask-card-surface mx-auto w-full max-w-2xl rounded-3xl p-6 text-center sm:p-8">
+            <div className="flex justify-center">
+              <AskDoctorEmblem className="size-16 sm:size-18" />
+            </div>
+
+            <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-destructive/25 bg-destructive/8 px-3 py-1 text-micro font-extrabold text-destructive">
+              <ShieldAlert aria-hidden="true" className="size-3.5" />
+              <span>{copy.pausedPill}</span>
+            </div>
+
+            <h2 className="mt-3 font-sans text-xl font-black text-navy sm:text-2xl">
+              {serviceStatus.reason === "manual_pause"
+                ? copy.pausedManualTitle
+                : copy.pausedQuotaTitle}
+            </h2>
+
+            <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {serviceStatus.reason === "manual_pause"
+                ? copy.pausedManualBody
+                : copy.pausedQuotaBody}
+            </p>
+
+            <p className="mt-2 text-micro font-bold text-navy/75">
+              {copy.pausedResetHint}
+            </p>
+
+            <div className="mt-6 border-t border-border/70 pt-5">
+              <p className="text-micro font-extrabold text-muted-foreground">
+                {copy.pausedExploreTitle}
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <Link
+                  href={localePath(locale, "/planner")}
+                  className="ask-starter-chip flex flex-col items-center justify-center gap-1.5 rounded-2xl px-3 py-3 text-xs font-extrabold text-navy"
+                >
+                  <LayoutGrid
+                    aria-hidden="true"
+                    className="size-4 text-pitch-strong"
+                  />
+                  <span>{copy.pausedLinkPlanner}</span>
+                </Link>
+                <Link
+                  href={localePath(locale, "/live")}
+                  className="ask-starter-chip flex flex-col items-center justify-center gap-1.5 rounded-2xl px-3 py-3 text-xs font-extrabold text-navy"
+                >
+                  <Radio
+                    aria-hidden="true"
+                    className="size-4 text-pitch-strong"
+                  />
+                  <span>{copy.pausedLinkLive}</span>
+                </Link>
+                <Link
+                  href={localePath(locale, "/players")}
+                  className="ask-starter-chip flex flex-col items-center justify-center gap-1.5 rounded-2xl px-3 py-3 text-xs font-extrabold text-navy"
+                >
+                  <Users
+                    aria-hidden="true"
+                    className="size-4 text-pitch-strong"
+                  />
+                  <span>{copy.pausedLinkPlayers}</span>
+                </Link>
+                <Link
+                  href={localePath(locale, "/fixtures")}
+                  className="ask-starter-chip flex flex-col items-center justify-center gap-1.5 rounded-2xl px-3 py-3 text-xs font-extrabold text-navy"
+                >
+                  <CalendarDays
+                    aria-hidden="true"
+                    className="size-4 text-pitch-strong"
+                  />
+                  <span>{copy.pausedLinkFixtures}</span>
+                </Link>
+              </div>
+            </div>
+
+            {initialBootstrap.isStaff ? (
+              <div className="mt-5">
+                <Link
+                  href={localePath("ar", "/admin/ask")}
+                  className="btn-tactile-navy inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-extrabold"
+                >
+                  <Settings aria-hidden="true" className="size-4" />
+                  <span>{copy.pausedAdminCta}</span>
+                </Link>
+              </div>
+            ) : null}
+          </div>
+        </Container>
+      ) : (
+        /* Main Split Workspace: Desktop 30-Day Rail + Broadcast Chat Stage */
+        <Container className="flex min-h-0 flex-1 py-4 sm:py-5">
         <div className="flex min-h-0 w-full flex-1 gap-5">
           {/* Desktop Persistent History Rail */}
           <aside className="ask-history-rail hidden w-[var(--ask-sidebar-w)] shrink-0 overflow-hidden rounded-2xl border border-border/80 bg-white shadow-2xs lg:sticky lg:top-20 lg:flex lg:flex-col">
@@ -1218,9 +1339,10 @@ export function AskHub({
           </main>
         </div>
       </Container>
+      )}
 
       {/* Mobile Slide-Over History Sheet */}
-      {historyOpen ? (
+      {!isServicePaused && historyOpen ? (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
             aria-hidden="true"

@@ -8,6 +8,8 @@ export const ASK_USER_IP_DAILY_LIMIT = 40;
 export const ASK_STAFF_DAILY_LIMIT = 100;
 export const ASK_GLOBAL_MINUTE_LIMIT = 90;
 export const ASK_GLOBAL_DAILY_LIMIT = 3000;
+export const ASK_GLOBAL_WARN_PCT = 75;
+export const ASK_GLOBAL_PAUSE_PCT = 90;
 export const ASK_THREAD_RETENTION_DAYS = 30;
 export const ASK_GUEST_HISTORY_TTL_SECONDS = 60 * 60 * 2;
 export const ASK_VISITOR_COOKIE = "doctorfpl_ask_vid";
@@ -20,6 +22,20 @@ export const ASK_MAX_THREAD_TITLE_CHARS = 72;
 
 export type AskQuotaTier = "guest" | "user" | "staff";
 
+export type AskGlobalControlMode = "auto" | "paused" | "force_open";
+
+export type AskServiceStatus = {
+  paused: boolean;
+  reason: "quota_threshold" | "manual_pause" | null;
+  mode: AskGlobalControlMode;
+  usedToday: number;
+  dailyLimit: number;
+  usagePct: number;
+  warnPct: number;
+  pausePct: number;
+  resetAtIso: string;
+};
+
 export type AskQuotaStatus = {
   allowed: boolean;
   tier: AskQuotaTier;
@@ -28,7 +44,7 @@ export type AskQuotaStatus = {
   remaining: number;
   resetAtIso: string;
   retryAfterSeconds: number | null;
-  reason: "ok" | "daily_limit" | "burst_limit" | "global_limit";
+  reason: "ok" | "daily_limit" | "burst_limit" | "global_limit" | "service_paused";
 };
 
 export type AskPositionId = 1 | 2 | 3 | 4;
@@ -340,10 +356,12 @@ export type AskStreamEvent =
       code:
         | "quota_exceeded"
         | "burst_limited"
+        | "service_paused"
         | "invalid_input"
         | "upstream_unavailable"
         | "internal_error";
       quota?: AskQuotaStatus;
+      serviceStatus?: AskServiceStatus;
     };
 
 export type AskThreadSummary = {
@@ -390,7 +408,9 @@ export type AskBootstrapPayload = {
   gwPhase: AskGwPhase;
   deadlineIso: string | null;
   signedIn: boolean;
+  isStaff?: boolean;
   quota: AskQuotaStatus;
+  serviceStatus: AskServiceStatus;
   manager: AskManagerBadge | null;
   starters: AskStarterPrompt[];
   threads: AskThreadSummary[];

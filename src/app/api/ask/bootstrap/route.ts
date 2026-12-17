@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
-import { peekAskQuota } from "@/lib/ask-quota";
+import { getAskServiceStatus, peekAskQuota } from "@/lib/ask-quota";
 import { resolveAskActor } from "@/lib/ask-request";
 import { recordAskSecurityMetric } from "@/lib/ask-security";
 import {
@@ -43,8 +43,9 @@ export async function GET(request: Request) {
     }
   }
 
-  const [quota, ctx, threads] = await Promise.all([
+  const [quota, serviceStatus, ctx, threads] = await Promise.all([
     peekAskQuota(actor.quotaIdentity),
+    getAskServiceStatus(),
     loadAskSessionContext({
       locale,
       fplManagerId: actor.fplManagerId,
@@ -53,14 +54,16 @@ export async function GET(request: Request) {
     actor.userId ? listUserAskThreads(actor.userId, 25) : Promise.resolve([]),
   ]);
 
-  const starters = await buildDynamicAskStarters(ctx);
+  const starters = serviceStatus.paused ? [] : await buildDynamicAskStarters(ctx);
 
   const payload: AskBootstrapPayload = {
     gwId: ctx.openGwId,
     gwPhase: ctx.gwPhase,
     deadlineIso: ctx.deadlineIso,
     signedIn: actor.signedIn,
+    isStaff: actor.role === "ADMIN" || actor.role === "EDITOR",
     quota,
+    serviceStatus,
     manager: ctx.managerBadge,
     starters,
     threads,

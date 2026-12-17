@@ -7,7 +7,12 @@ import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
-import { buildAskQuotaIdentity, peekAskQuota } from "@/lib/ask-quota";
+import {
+  buildAskQuotaIdentity,
+  getAskServiceStatus,
+  peekAskQuota,
+} from "@/lib/ask-quota";
+import { recordAskSecurityMetric } from "@/lib/ask-security";
 import {
   ASK_VISITOR_COOKIE,
   type AskBootstrapPayload,
@@ -16,6 +21,7 @@ import { resolveClientIpFromHeaders } from "@/lib/client-ip";
 import { isValidManagerId } from "@/lib/fpl-api";
 import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
 import { prisma } from "@/lib/prisma";
+import { allowAskBootstrapLookup } from "@/lib/rate-limit";
 import { getSession } from "@/lib/session";
 import { buildDynamicAskStarters } from "@/server/services/ask-starters";
 import { listUserAskThreads } from "@/server/services/ask-threads";
@@ -71,15 +77,32 @@ async function AskDoctorStreamed({ locale }: { locale: Locale }) {
     accountFplId && isValidManagerId(accountFplId)
       ? accountFplId
       : cookieFplId;
-  const managerSource =
+  const managerSource: "account" | "guest" | null =
     accountFplId && isValidManagerId(accountFplId)
       ? "account"
       : cookieFplId
         ? "guest"
         : null;
 
-  const visitorId = cookieStore.get(ASK_VISITOR_COOKIE)?.value ?? null;
+  const rawVisitorId = cookieStore.get(ASK_VISITOR_COOKIE)?.value?.trim();
+  const visitorId =
+    rawVisitorId && /^[A-Za-z0-9_-]{16,64}$/.test(rawVisitorId)
+      ? rawVisitorId
+      : null;
   const ip = resolveClientIpFromHeaders((name) => headerStore.get(name));
+
+  // Guard SSR page against anonymous FPL ID scraping via rotating LIVE_MANAGER_COOKIE
+  let safeFplManagerId = fplManagerId;
+  let safeManagerSource = managerSource;
+  if (safeFplManagerId !== null && safeManagerSource !== "account") {
+    const callerKey = userId ? `u:${userId}` : `g:${ip ?? visitorId ?? "anon"}`;
+    const allowed = await allowAskBootstrapLookup(callerKey, safeFplManagerId);
+    if (!allowed) {
+      void recordAskSecurityMetric("blockedBootstrapScrape");
+      safeFplManagerId = null;
+      safeManagerSource = null;
+    }
+  }
 
   const quotaIdentity = buildAskQuotaIdentity({
     userId,
@@ -88,24 +111,27 @@ async function AskDoctorStreamed({ locale }: { locale: Locale }) {
     visitorId,
   });
 
-  const [quota, ctx, threads] = await Promise.all([
+  const [quota, serviceStatus, ctx, threads] = await Promise.all([
     peekAskQuota(quotaIdentity),
+    getAskServiceStatus(),
     loadAskSessionContext({
       locale,
-      fplManagerId,
-      managerSource,
+      fplManagerId: safeFplManagerId,
+      managerSource: safeManagerSource,
     }),
     userId ? listUserAskThreads(userId, 25) : Promise.resolve([]),
   ]);
 
-  const starters = await buildDynamicAskStarters(ctx);
+  const starters = serviceStatus.paused ? [] : await buildDynamicAskStarters(ctx);
 
   const initialBootstrap: AskBootstrapPayload = {
     gwId: ctx.openGwId,
     gwPhase: ctx.gwPhase,
     deadlineIso: ctx.deadlineIso,
     signedIn: Boolean(userId),
+    isStaff: role === "ADMIN" || role === "EDITOR",
     quota,
+    serviceStatus,
     manager: ctx.managerBadge,
     starters,
     threads,

@@ -4,7 +4,10 @@ import {
   resolveClubFromQuery,
   resolveSinglePlayerDetailed,
 } from "@/lib/ask-entity-resolver";
-import { sanitizeTeamNameForPrompt } from "@/lib/ask-security";
+import {
+  sanitizeExternalFieldForPrompt,
+  sanitizeTeamNameForPrompt,
+} from "@/lib/ask-security";
 import type {
   AskCaptaincyCandidate,
   AskCaptaincyGridBlock,
@@ -269,8 +272,9 @@ function stripHtmlClean(html: string | null | undefined, maxLen = 260): string {
     .replace(/&#39;/gi, "'")
     .replace(/\s+/g, " ")
     .trim();
-  if (plain.length <= maxLen) return plain;
-  return `${plain.slice(0, maxLen - 1).trimEnd()}…`;
+  const safe = sanitizeExternalFieldForPrompt(plain, maxLen + 20);
+  if (safe.length <= maxLen) return safe;
+  return `${safe.slice(0, maxLen - 1).trimEnd()}…`;
 }
 
 function resolveGwPhase(dataset: PlannerDataset): {
@@ -1178,14 +1182,18 @@ async function toolGetTransferRecommendations(
           outPos: pair.outP.position.shortName,
           outStatus: pair.outP.status,
           outChance: pair.outP.chanceOfPlaying,
-          outNews: pair.outP.news ?? null,
+          outNews: pair.outP.news
+            ? sanitizeExternalFieldForPrompt(pair.outP.news, 120)
+            : null,
           outSellingPrice: round1(moveItems[idx]!.outSellingPriceTenths / 10),
           inPlayer: pair.inP.webName,
           inTeam: pair.inP.team.shortName,
           inPos: pair.inP.position.shortName,
           inStatus: pair.inP.status,
           inChance: pair.inP.chanceOfPlaying,
-          inNews: pair.inP.news ?? null,
+          inNews: pair.inP.news
+            ? sanitizeExternalFieldForPrompt(pair.inP.news, 120)
+            : null,
           inPrice: round1(moveItems[idx]!.inCostTenths / 10),
         })),
         // Primary single-move summary fields preserved for prompt/test parity
@@ -1194,7 +1202,9 @@ async function toolGetTransferRecommendations(
         outPlayerPos: primaryOut.position.shortName,
         outPlayerStatus: primaryOut.status,
         outPlayerChance: primaryOut.chanceOfPlaying,
-        outPlayerNews: primaryOut.news ?? null,
+        outPlayerNews: primaryOut.news
+          ? sanitizeExternalFieldForPrompt(primaryOut.news, 120)
+          : null,
         inPlayer: primaryIn.webName,
         inPlayerTeam: primaryIn.team.shortName,
         inPlayerPos: primaryIn.position.shortName,
@@ -1439,7 +1449,9 @@ async function toolGetTransferRecommendations(
             ),
             status: outP.status,
             chance: outP.chanceOfPlaying,
-            news: outP.news ?? null,
+            news: outP.news
+              ? sanitizeExternalFieldForPrompt(outP.news, 120)
+              : null,
             isStarter: gwState.starters.some((s) => s.player.id === outP.id),
             tonightPriceLikelihood:
               priceById.get(outP.id)?.tonightLikelihood ?? 0,
@@ -2888,7 +2900,11 @@ async function toolGetDoctorIntel(
           status: ip.status,
           chanceOfPlaying: ip.chanceOfPlaying,
           category: ip.category,
-          news: (ctx.locale === "ar" ? ip.newsAr : ip.news) ?? ip.news ?? null,
+          news:
+            sanitizeExternalFieldForPrompt(
+              (ctx.locale === "ar" ? ip.newsAr : ip.news) ?? ip.news,
+              140
+            ) || null,
           expectedReturnGw: ip.expectedReturnGw ?? null,
         });
       }
@@ -2950,7 +2966,11 @@ async function toolGetDoctorIntel(
           status: ip.status,
           chanceOfPlaying: ip.chanceOfPlaying,
           category: ip.category,
-          news: (ctx.locale === "ar" ? ip.newsAr : ip.news) ?? ip.news ?? null,
+          news:
+            sanitizeExternalFieldForPrompt(
+              (ctx.locale === "ar" ? ip.newsAr : ip.news) ?? ip.news,
+              140
+            ) || null,
           expectedReturnGw: ip.expectedReturnGw ?? null,
         });
       }

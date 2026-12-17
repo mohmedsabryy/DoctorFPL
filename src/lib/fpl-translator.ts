@@ -1,4 +1,10 @@
+import { notifyGeminiKeyFailoverAlert } from "@/lib/ask-alerts";
 import { sanitizeEditorialHtml } from "@/lib/content-html";
+import {
+  buildGeminiRequestHeaders,
+  getOrderedGeminiKeys,
+  markGeminiKeyUnhealthy,
+} from "@/lib/gemini-keys";
 import { playerArabicFallback } from "@/lib/player-names";
 import { prisma } from "@/lib/prisma";
 
@@ -316,9 +322,13 @@ function parseJsonTranslationArray(
 }
 
 async function translateViaGemini(
-  segments: string[],
-  apiKey: string
+  segments: string[]
 ): Promise<{ outputs: string[] | null; invalidKey: boolean }> {
+  const keys = getOrderedGeminiKeys();
+  if (keys.length === 0) {
+    return { outputs: null, invalidKey: false };
+  }
+
   // Support optional OpenAI-compatible Gemini gateway when GEMINI_BASE_URL is explicitly set
   const customBaseUrl = process.env.GEMINI_BASE_URL?.trim();
   if (customBaseUrl) {
@@ -326,81 +336,121 @@ async function translateViaGemini(
       ? customBaseUrl
       : `${customBaseUrl.replace(/\/+$/, "")}/chat/completions`;
     const customModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-    const out = await translateViaOpenAiCompatible({
-      segments,
-      apiKey,
-      endpointUrl,
-      model: customModel,
-    });
-    return { outputs: out, invalidKey: out === null };
+    for (const keySlot of keys) {
+      const out = await translateViaOpenAiCompatible({
+        segments,
+        apiKey: keySlot.value,
+        endpointUrl,
+        model: customModel,
+      });
+      if (out) return { outputs: out, invalidKey: false };
+    }
+    return { outputs: null, invalidKey: true };
   }
 
   const models = [
     process.env.GEMINI_MODEL?.trim(),
-    "gemini-3.5-flash-lite",
-    "gemini-flash-lite-latest",
+    "gemini-3-flash-preview",
     "gemini-3.1-flash-lite",
-    "gemini-3.8-flash",
-    "gemini-3.5-flash",
-    "gemini-flash-latest",
-  ].filter((m): m is string => Boolean(m));
+    "gemini-flash-lite-latest",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+  ].filter((m, idx, arr): m is string => Boolean(m) && arr.indexOf(m) === idx);
 
   const userPayload = JSON.stringify(segments);
   let sawInvalidKey = false;
+  let sawNonAuthFailure = false;
 
   for (const model of models) {
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
-          apiKey
-        )}`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: FPL_LLM_SYSTEM_PROMPT }],
-            },
-            contents: [{ parts: [{ text: userPayload }] }],
-            generationConfig: {
-              temperature: 0.2,
-              responseMimeType: "application/json",
-            },
-          }),
-          signal: AbortSignal.timeout(20000),
-        }
-      );
+    const activeKeys = getOrderedGeminiKeys(Date.now(), model);
+    if (activeKeys.length === 0) continue;
 
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-          sawInvalidKey = true;
+    for (const keySlot of activeKeys) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: "POST",
+            headers: buildGeminiRequestHeaders(keySlot.value),
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [{ text: FPL_LLM_SYSTEM_PROMPT }],
+              },
+              contents: [{ parts: [{ text: userPayload }] }],
+              generationConfig: {
+                temperature: 0.2,
+                responseMimeType: "application/json",
+              },
+            }),
+            signal: AbortSignal.timeout(20000),
+          }
+        );
+
+        if (!res.ok) {
+          const errBody = await res.text().catch(() => "");
+          if (
+            res.status === 401 ||
+            res.status === 403 ||
+            (res.status === 400 && errBody.includes("API_KEY_INVALID"))
+          ) {
+            sawInvalidKey = true;
+            const health = markGeminiKeyUnhealthy({
+              key: keySlot,
+              reason: "auth",
+            });
+            void notifyGeminiKeyFailoverAlert({
+              slot: keySlot.slot,
+              masked: keySlot.masked,
+              reason: "auth",
+              remainingHealthyKeys: health.remainingHealthyKeys,
+              totalKeys: health.totalKeys,
+            });
+            continue;
+          }
+
+          sawNonAuthFailure = true;
+          if (res.status === 429 && activeKeys.length > 1) {
+            const health = markGeminiKeyUnhealthy({
+              key: keySlot,
+              reason: "quota",
+              model,
+              isDailyQuotaExhausted: /RESOURCE_EXHAUSTED|quota|daily/i.test(
+                errBody
+              ),
+            });
+            if (health.shouldAlertAdmin) {
+              void notifyGeminiKeyFailoverAlert({
+                slot: keySlot.slot,
+                masked: keySlot.masked,
+                reason: "quota",
+                remainingHealthyKeys: health.remainingHealthyKeys,
+                totalKeys: health.totalKeys,
+              });
+            }
+            continue;
+          }
           break;
         }
-        if (res.status === 400) {
-          const errBody = await res.text().catch(() => "");
-          if (errBody.includes("API_KEY_INVALID")) {
-            sawInvalidKey = true;
-            break;
-          }
-        }
-        continue;
-      }
 
-      const json = (await res.json()) as {
-        candidates?: Array<{
-          content?: { parts?: Array<{ text?: string }> };
-        }>;
-      };
-      const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-      const parsed = parseJsonTranslationArray(rawText, segments.length);
-      if (parsed) {
-        return { outputs: parsed, invalidKey: false };
+        const json = (await res.json()) as {
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string }> };
+          }>;
+        };
+        const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+        const parsed = parseJsonTranslationArray(rawText, segments.length);
+        if (parsed) {
+          return { outputs: parsed, invalidKey: false };
+        }
+        sawNonAuthFailure = true;
+        break;
+      } catch {
+        sawNonAuthFailure = true;
+        break;
       }
-    } catch {
-      // Try next Gemini model
     }
   }
-  return { outputs: null, invalidKey: sawInvalidKey };
+  return { outputs: null, invalidKey: sawInvalidKey && !sawNonAuthFailure };
 }
 
 async function translateViaOpenAiCompatible({
@@ -479,18 +529,6 @@ async function translateViaNeuralEndpoint(text: string): Promise<string> {
   return postprocessEnglishFplSegment(combined || text);
 }
 
-function resolveGeminiApiKey(): string | undefined {
-  const candidates = [
-    process.env.GOOGLE_GEMINI_API_KEY?.trim(),
-    process.env.GEMINI_API_KEY?.trim(),
-  ].filter((k): k is string => Boolean(k));
-
-  return (
-    candidates.find((k) => k.startsWith("AQ.") || k.startsWith("AIza")) ??
-    candidates[0]
-  );
-}
-
 async function translateBatchSegments(
   segments: string[],
   glossary: ReadonlyArray<readonly [string, string]>,
@@ -503,12 +541,12 @@ async function translateBatchSegments(
     };
   }
 
-  const geminiKey = resolveGeminiApiKey();
+  const hasGeminiKey = getOrderedGeminiKeys().length > 0;
   if (requireGemini) {
-    if (!geminiKey) {
+    if (!hasGeminiKey) {
       throw new Error("GEMINI_KEY_MISSING");
     }
-    const geminiAttempt = await translateViaGemini(segments, geminiKey);
+    const geminiAttempt = await translateViaGemini(segments);
     if (geminiAttempt.invalidKey) {
       throw new Error("GEMINI_KEY_INVALID");
     }
@@ -521,9 +559,9 @@ async function translateBatchSegments(
     };
   }
 
-  // 1. Optional Gemini AI FPL Editor (free tier via Google AI Studio)
-  if (geminiKey) {
-    const geminiAttempt = await translateViaGemini(segments, geminiKey);
+  // 1. Optional Gemini AI FPL Editor (Header auth + multi-key failover)
+  if (hasGeminiKey) {
+    const geminiAttempt = await translateViaGemini(segments);
     if (geminiAttempt.outputs) {
       return {
         outputs: geminiAttempt.outputs.map((item) => item.trim()),

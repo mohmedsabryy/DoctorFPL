@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{chance}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{ft}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{hit}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{limit}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
+(today: `{amount}`, `{ar}`, `{avg}`, `{away}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{captain}`, `{cards}`, `{chance}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{ft}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{hit}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{limit}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{min}`, `{mins}`, `{month}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{raw}`, `{reaction}`, `{reason}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{slot}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -2021,6 +2021,43 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.askMonitor.radarQuotaScrapeBlocked` | Quota / Scrape Blocks | حظر كوتا / سحب |
 | `admin.askMonitor.radarGroundingFlags` | Grounding Warnings | تنبيهات دقة |
 | `admin.askMonitor.radarFallbackTools` | Fallbacks / Tool Errors | تحويل موديل / أخطاء |
+| `admin.askMonitor.radarCsrfBlocked` | Origin / CSRF Blocks | حظر أصل / CSRF |
+| `admin.askMonitor.radarKeyFailovers` | API Key Failovers | تبديل مفاتيح API |
+| `admin.askMonitor.controlTitle` | Quota Shield, Auto-Pause & API Keys | درع الكوتا والإيقاف التلقائي ومفاتيح API |
+| `admin.askMonitor.controlSubtitle` | Automatically pauses /ask and alerts you on Telegram when daily usage hits your threshold. | يوقف صفحة اسأل الدكتور تلقائياً ويرسل لك تنبيهاً فورياً على التليجرام عند الوصول للنسبة المحددة. |
+| `admin.askMonitor.statusActive` | Live & Active | يعمل بشكل طبيعي |
+| `admin.askMonitor.statusAutoPaused` | Auto-Paused (Quota) | متوقف تلقائياً (الكوتا) |
+| `admin.askMonitor.statusManualPaused` | Manually Paused | متوقف يدوياً |
+| `admin.askMonitor.statusForceOpen` | Force Open (up to 100%) | مفتوح إجبارياً (حتى 100%) |
+| `admin.askMonitor.usageLabel` | Today's Global Usage (UTC) | الاستهلاك اليومي للموقع (UTC) |
+| `admin.askMonitor.usageSummary` | {used} / {limit} requests ({pct}%) | {used} / {limit} سؤال ({pct}%) |
+| `admin.askMonitor.warnMarker` | Telegram Warn: {pct}% | تحذير تليجرام: {pct}% |
+| `admin.askMonitor.pauseMarker` | Auto-Pause: {pct}% | إيقاف تلقائي: {pct}% |
+| `admin.askMonitor.modeAuto` | Auto ({pct}%) | تلقائي ({pct}%) |
+| `admin.askMonitor.modePaused` | Pause Now | إيقاف مؤقت الآن |
+| `admin.askMonitor.modeForceOpen` | Force Open | فتح إجباري اليوم |
+| `admin.askMonitor.dailyLimitLabel` | Daily Global Limit | الحد اليومي العام |
+| `admin.askMonitor.warnPctLabel` | Telegram Warn % | تحذير تليجرام (%) |
+| `admin.askMonitor.pausePctLabel` | Auto-Pause % | الإيقاف التلقائي (%) |
+| `admin.askMonitor.saveSettings` | Save Shield Settings | حفظ إعدادات الدرع |
+| `admin.askMonitor.savingSettings` | Saving... | جاري الحفظ... |
+| `admin.askMonitor.settingsSaved` | Shield settings updated live. | تم تحديث إعدادات درع الكوتا فوراً. |
+| `admin.askMonitor.settingsError` | Could not save settings. Try again. | تعذّر حفظ الإعدادات. حاول مجدداً. |
+| `admin.askMonitor.keysTitle` | Gemini API Key Pool | مفاتيح Gemini API المفعّلة |
+| `admin.askMonitor.keysEmpty` | No Gemini API key configured in environment. | لا يوجد مفتاح Gemini مضاف في متغيرات البيئة. |
+| `admin.askMonitor.keySlotLabel` | Key #{slot} | مفتاح #{slot} |
+| `admin.askMonitor.keyHealthy` | Healthy | سليم ونشط |
+| `admin.askMonitor.keyCooldownQuota` | Quota Cooldown | تبريد كوتا (429) |
+| `admin.askMonitor.keyCooldownAuth` | Auth Error | خطأ صلاحية |
+| `admin.askMonitor.resetKeysAction` | Reset Key Cooldowns | إعادة تنشيط المفاتيح |
+| `admin.askMonitor.keysResetSuccess` | Key cooldowns cleared. | تمت إعادة تنشيط جميع المفاتيح. |
+| `admin.askMonitor.telegramTitle` | Admin Telegram Alerts | تنبيهات التليجرام للإدارة |
+| `admin.askMonitor.telegramLinkedCount` | {count} admin Telegram chat(s) linked | مربوط {count} حساب تليجرام للتنبيهات |
+| `admin.askMonitor.telegramNoneLinked` | No admin Telegram chat linked — link Telegram on /profile or set ASK_ALERT_TELEGRAM_CHAT_ID. | لا يوجد حساب تليجرام مربوط للإدارة — اربط حسابك من صفحة حسابي أو أضف ASK_ALERT_TELEGRAM_CHAT_ID. |
+| `admin.askMonitor.sendTestAlert` | Send Test Telegram Alert | إرسال تنبيه تجريبي للتليجرام |
+| `admin.askMonitor.sendingTestAlert` | Sending... | جاري الإرسال... |
+| `admin.askMonitor.testAlertSent` | Test alert delivered to {sent} Telegram chat(s). | تم إرسال التنبيه التجريبي إلى {sent} حساب تليجرام بنجاح. |
+| `admin.askMonitor.testAlertFailed` | Could not send Telegram alert ({reason}). | تعذّر إرسال تنبيه التليجرام ({reason}). |
 
 #### admin.dashboard
 
@@ -4467,6 +4504,19 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.burstLimitMsg` | Give the Doctor a couple of seconds before sending your next question. | انتظر لحظات بسيطة قبل إرسال سؤالك التالي. |
 | `ask.errorGeneric` | Ask Doctor hit a temporary snag — your daily question credit was not used. Try again. | حدث خلل مؤقت أثناء تجهيز الإجابة — لم يُخصم السؤال من رصيدك اليومي. حاول مجددًا. |
 | `ask.globalBusyError` | Ask Doctor is handling heavy traffic right now — your daily credit was not used. Please try again shortly. | يوجد ضغط مرتفع على اسأل الدكتور حاليًا — لم يُخصم السؤال من رصيدك اليومي. حاول مجددًا بعد لحظات. |
+| `ask.pausedBadge` | Paused | متوقف مؤقتًا |
+| `ask.pausedPill` | Temporarily Paused | توقف مؤقت · حماية السعة |
+| `ask.pausedQuotaTitle` | Ask Doctor has reached today's capacity | اسأل الدكتور وصل للسعة اليومية القصوى |
+| `ask.pausedManualTitle` | Ask Doctor is under quick maintenance | اسأل الدكتور في تحديث سريع حاليًا |
+| `ask.pausedQuotaBody` | We temporarily paused new questions to keep DoctorFPL fast and reliable while we expand daily capacity. Questions reopen automatically at 00:00 UTC. | أوقفنا استقبال الأسئلة مؤقتًا للحفاظ على سرعة وجودة الأداء لحين توسيع السعة اليومية. ستعود الخدمة تلقائيًا عند تجديد اليوم الجديد (00:00 بتوقيت UTC). |
+| `ask.pausedManualBody` | We are tuning Ask Doctor and expanding capacity right now. New questions will be back online shortly. | نعمل حاليًا على تحديث وضبط سعة «اسأل الدكتور»، وستعود الأسئلة للعمل خلال وقت قصير. |
+| `ask.pausedResetHint` | Daily capacity resets automatically at 00:00 UTC. | تتجدد السعة اليومية تلقائيًا عند الساعة 00:00 بتوقيت UTC. |
+| `ask.pausedExploreTitle` | Keep using DoctorFPL's live tools | تابع استخدام أدوات دكتور فانتازي الحية |
+| `ask.pausedLinkPlanner` | Team Planner | مخطط التشكيلة |
+| `ask.pausedLinkLive` | Live Rank | الترتيب الحي |
+| `ask.pausedLinkPlayers` | Players Hub | إحصائيات اللاعبين |
+| `ask.pausedLinkFixtures` | Fixtures | المباريات والنتائج |
+| `ask.pausedAdminCta` | Manage Quota Shield (Admin) | إدارة درع الكوتا (الإدارة) |
 | `ask.retryAction` | Retry | إعادة المحاولة |
 
 #### ask.steps
@@ -4678,4 +4728,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_4444 keys, generated from `src/i18n/dictionaries/en.ts`._
+_4494 keys, generated from `src/i18n/dictionaries/en.ts`._

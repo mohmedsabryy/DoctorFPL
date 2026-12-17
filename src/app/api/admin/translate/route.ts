@@ -2,15 +2,46 @@ import { NextResponse } from "next/server";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getStaffActor } from "@/lib/admin-auth";
 import {
+  hasJsonContentType,
+  isAllowedSameOriginRequest,
+} from "@/lib/ask-origin";
+import {
   translateEditorialArabicToEnglish,
   translatePlainArabicToEnglish,
 } from "@/lib/fpl-translator";
+import { redactSecretsFromLog } from "@/lib/gemini-keys";
+import { consumeRateLimit } from "@/lib/rate-limit";
 import { actionLocale } from "@/lib/session";
 
+const MAX_TRANSLATE_BODY_BYTES = 65_536;
+
 export async function POST(request: Request) {
+  if (!isAllowedSameOriginRequest(request)) {
+    return NextResponse.json({ ok: false, error: "forbidden_origin" }, { status: 403 });
+  }
+  if (!hasJsonContentType(request)) {
+    return NextResponse.json({ ok: false, error: "unsupported_media_type" }, { status: 415 });
+  }
+
   const actor = await getStaffActor();
   if (!actor) {
     return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
+  }
+
+  const [minLimit, dayLimit] = await Promise.all([
+    consumeRateLimit(`admin-translate:min:${actor.id}`, { window: 60, max: 20 }),
+    consumeRateLimit(`admin-translate:day:${actor.id}`, {
+      window: 24 * 60 * 60,
+      max: 120,
+    }),
+  ]);
+  if (!minLimit.allowed || !dayLimit.allowed) {
+    return NextResponse.json({ ok: false, error: "rate_limited" }, { status: 429 });
+  }
+
+  const contentLen = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLen) && contentLen > MAX_TRANSLATE_BODY_BYTES) {
+    return NextResponse.json({ ok: false, error: "payload_too_large" }, { status: 413 });
   }
 
   let payload: {
@@ -19,7 +50,11 @@ export async function POST(request: Request) {
     plainTextAr?: string | null;
   };
   try {
-    payload = (await request.json()) as {
+    const raw = await request.text();
+    if (Buffer.byteLength(raw, "utf8") > MAX_TRANSLATE_BODY_BYTES) {
+      return NextResponse.json({ ok: false, error: "payload_too_large" }, { status: 413 });
+    }
+    payload = JSON.parse(raw) as {
       titleAr?: string | null;
       bodyAr?: string | null;
       plainTextAr?: string | null;
@@ -86,7 +121,10 @@ export async function POST(request: Request) {
       );
     }
 
-    console.error("[admin-translate] Gemini failed:", err);
+    console.error(
+      "[admin-translate] Gemini failed:",
+      redactSecretsFromLog(err instanceof Error ? err.message : String(err))
+    );
     return NextResponse.json(
       {
         ok: false,

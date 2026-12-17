@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { notifyAskQuotaThresholdAlert } from "@/lib/ask-alerts";
+import {
+  hasJsonContentType,
+  isAllowedSameOriginRequest,
+} from "@/lib/ask-origin";
 import {
   acquireAskInFlightLock,
+  getAskServiceStatus,
   peekAskQuota,
   refundAskQuota,
   releaseAskInFlightLock,
@@ -24,6 +30,7 @@ import {
 } from "@/lib/ask-types";
 import { clientIp } from "@/lib/client-ip";
 import { isValidManagerId } from "@/lib/fpl-api";
+import { redactSecretsFromLog } from "@/lib/gemini-keys";
 import { allowAskBootstrapLookup } from "@/lib/rate-limit";
 import { runAskDoctorOrchestrator } from "@/server/services/ask-orchestrator";
 import {
@@ -45,6 +52,27 @@ function encodeSseEvent(event: AskStreamEvent): Uint8Array {
 }
 
 export async function POST(request: Request) {
+  // 0) Same-Origin + JSON Content-Type guard (blocks cross-site no-cors botnet quota drain)
+  if (!isAllowedSameOriginRequest(request)) {
+    void recordAskSecurityMetric("blockedOriginCsrf");
+    return NextResponse.json({ error: "forbidden_origin" }, { status: 403 });
+  }
+  if (!hasJsonContentType(request)) {
+    return NextResponse.json({ error: "invalid_input" }, { status: 415 });
+  }
+
+  // 0B) Hard Service Pause Check (90% auto-pause OR manual admin pause — $0 Gemini spend!)
+  const preStatus = await getAskServiceStatus();
+  if (preStatus.paused) {
+    return NextResponse.json(
+      {
+        error: "service_paused",
+        serviceStatus: preStatus,
+      },
+      { status: 503 }
+    );
+  }
+
   // 1) Strict payload size ceiling (<= 16 KB) protecting server RAM from JSON DoS
   const contentLen = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(contentLen) && contentLen > ASK_MAX_REQUEST_BODY_BYTES) {
@@ -103,8 +131,15 @@ export async function POST(request: Request) {
     }
   }
 
-  // 2) Single-stream concurrency guard BEFORE consuming quota (prevents parallel 50s stream stacking)
-  const inFlight = await acquireAskInFlightLock(actor.quotaIdentity.subjectKey);
+  // 2) Single-stream concurrency guard BEFORE consuming quota (locks BOTH subject & guest IP
+  //    so anonymous callers cannot stack parallel 50s streams via cookie rotation!)
+  const guestIpInFlightKey =
+    actor.quotaIdentity.tier === "guest" ? actor.quotaIdentity.ipBucketKey : null;
+  const inFlight = await acquireAskInFlightLock(
+    actor.quotaIdentity.subjectKey,
+    undefined,
+    guestIpInFlightKey
+  );
   if (!inFlight.acquired) {
     const currentQuota = await peekAskQuota(actor.quotaIdentity);
     void recordAskSecurityMetric("blockedQuota");
@@ -124,7 +159,11 @@ export async function POST(request: Request) {
 
   const quota = await reserveAskQuota(actor.quotaIdentity);
   if (!quota.allowed) {
-    await releaseAskInFlightLock(actor.quotaIdentity.subjectKey, inFlight.token);
+    await releaseAskInFlightLock(
+      actor.quotaIdentity.subjectKey,
+      inFlight.token,
+      guestIpInFlightKey
+    );
     void recordAskSecurityMetric("blockedQuota");
     const res = NextResponse.json(
       {
@@ -145,11 +184,50 @@ export async function POST(request: Request) {
     return res;
   }
 
-  // 3) Site-wide emergency spend circuit breaker (never fails open; refunds user slot if tripped)
+  // 3) Site-wide emergency spend circuit breaker & 90% auto-pause shield
   const globalBudget = await reserveGlobalAskBudget();
+  if (globalBudget.crossedPause) {
+    void notifyAskQuotaThresholdAlert({
+      kind: "pause",
+      dayKey: globalBudget.dayKey,
+      usedToday: globalBudget.usedToday,
+      dailyLimit: globalBudget.dailyLimit,
+      usagePct: globalBudget.usagePct,
+      thresholdPct: globalBudget.pausePct,
+    });
+  } else if (globalBudget.crossedWarn) {
+    void notifyAskQuotaThresholdAlert({
+      kind: "warn",
+      dayKey: globalBudget.dayKey,
+      usedToday: globalBudget.usedToday,
+      dailyLimit: globalBudget.dailyLimit,
+      usagePct: globalBudget.usagePct,
+      thresholdPct: globalBudget.warnPct,
+    });
+  }
+
   if (!globalBudget.allowed) {
-    await releaseAskInFlightLock(actor.quotaIdentity.subjectKey, inFlight.token);
+    await releaseAskInFlightLock(
+      actor.quotaIdentity.subjectKey,
+      inFlight.token,
+      guestIpInFlightKey
+    );
     const refunded = await refundAskQuota(actor.quotaIdentity).catch(() => quota);
+    if (globalBudget.paused) {
+      return NextResponse.json(
+        {
+          error: "service_paused",
+          serviceStatus: globalBudget.serviceStatus,
+          quota: {
+            ...refunded,
+            allowed: false,
+            reason: "service_paused" as const,
+            retryAfterSeconds: globalBudget.retryAfterSeconds,
+          },
+        },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       {
         error: "global_limit",
@@ -315,7 +393,12 @@ export async function POST(request: Request) {
       } catch (error) {
         const aborted = clientAborted || request.signal.aborted;
         if (!aborted) {
-          console.error("[ask/chat] orchestration error", error);
+          console.error(
+            "[ask/chat] orchestration error",
+            redactSecretsFromLog(
+              error instanceof Error ? error.message : String(error)
+            )
+          );
         }
         // Only refund quota on genuine server/upstream errors — NEVER on client abort,
         // safety blocks, or blocked adversarial inputs!
@@ -333,7 +416,8 @@ export async function POST(request: Request) {
       } finally {
         await releaseAskInFlightLock(
           actor.quotaIdentity.subjectKey,
-          inFlight.token
+          inFlight.token,
+          guestIpInFlightKey
         );
         if (!closed) {
           closed = true;

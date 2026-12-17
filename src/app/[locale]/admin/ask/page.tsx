@@ -10,11 +10,15 @@ import {
   ThumbsUp,
   Wrench,
 } from "lucide-react";
+import { AskControlPanel } from "@/components/admin/ask-control-panel";
 import { Container } from "@/components/container";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getStaffActor } from "@/lib/admin-auth";
+import { resolveAdminAlertChatIds } from "@/lib/ask-alerts";
+import { getAskGlobalSettings, getAskServiceStatus } from "@/lib/ask-quota";
 import { getAskTelemetrySummary7d } from "@/lib/ask-security";
+import { getGeminiKeyPoolStatus } from "@/lib/gemini-keys";
 import { cn } from "@/lib/utils";
 import { getAdminAskQualitySnapshot } from "@/server/services/ask-threads";
 
@@ -54,10 +58,15 @@ export default async function AdminAskMonitorPage({
   const filter: "all" | "dislikes" | "helpful" =
     sp.filter === "dislikes" || sp.filter === "helpful" ? sp.filter : "all";
 
-  const [snapshot, telemetry] = await Promise.all([
-    getAdminAskQualitySnapshot(filter, 45),
-    getAskTelemetrySummary7d(),
-  ]);
+  const [snapshot, telemetry, serviceStatus, settings, adminChatIds] =
+    await Promise.all([
+      getAdminAskQualitySnapshot(filter, 45),
+      getAskTelemetrySummary7d(),
+      getAskServiceStatus(new Date(), true),
+      getAskGlobalSettings(true),
+      resolveAdminAlertChatIds(),
+    ]);
+  const keyPool = getGeminiKeyPoolStatus();
   const copy = getDictionary("ar").admin.askMonitor;
 
   const securityTiles = [
@@ -96,6 +105,16 @@ export default async function AdminAskMonitorPage({
         telemetry.blockedBootstrapScrape > 0
           ? ("warn" as const)
           : ("neutral" as const),
+    },
+    {
+      label: copy.radarCsrfBlocked,
+      value: telemetry.blockedOriginCsrf,
+      tone: telemetry.blockedOriginCsrf > 0 ? ("danger" as const) : ("ok" as const),
+    },
+    {
+      label: copy.radarKeyFailovers,
+      value: telemetry.keyFailovers,
+      tone: telemetry.keyFailovers > 0 ? ("warn" as const) : ("ok" as const),
     },
     {
       label: copy.radarGroundingFlags,
@@ -141,6 +160,14 @@ export default async function AdminAskMonitorPage({
             <ExternalLink aria-hidden="true" className="size-3.5" />
           </Link>
         </header>
+
+        {/* Live Quota Shield, Auto-Pause & API Keys Control Panel */}
+        <AskControlPanel
+          initialStatus={serviceStatus}
+          initialSettings={settings}
+          initialKeyPool={keyPool}
+          linkedTelegramCount={adminChatIds.length}
+        />
 
         {/* 4 Compact 7-Day KPI Tiles */}
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -191,7 +218,7 @@ export default async function AdminAskMonitorPage({
               {copy.securityRadarTitle}
             </h2>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
             {securityTiles.map((tile) => (
               <div
                 key={tile.label}

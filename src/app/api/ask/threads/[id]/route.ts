@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { isAllowedSameOriginRequest } from "@/lib/ask-origin";
+import { recordAskSecurityMetric } from "@/lib/ask-security";
 import { getSession } from "@/lib/session";
 import {
   deleteUserAskThread,
@@ -33,7 +35,12 @@ export async function GET(_request: Request, { params }: RouteParams) {
   return NextResponse.json(loaded);
 }
 
-export async function DELETE(_request: Request, { params }: RouteParams) {
+export async function DELETE(request: Request, { params }: RouteParams) {
+  if (!isAllowedSameOriginRequest(request)) {
+    void recordAskSecurityMetric("blockedOriginCsrf");
+    return NextResponse.json({ error: "forbidden_origin" }, { status: 403 });
+  }
+
   const session = await getSession().catch(() => null);
   const userId = session?.user?.id;
   if (!userId) {

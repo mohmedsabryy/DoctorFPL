@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { sanitizeUntrustedText } from "@/lib/ask-security";
+import {
+  hasJsonContentType,
+  isAllowedSameOriginRequest,
+} from "@/lib/ask-origin";
+import { recordAskSecurityMetric, sanitizeUntrustedText } from "@/lib/ask-security";
 import { allowAskFeedback } from "@/lib/rate-limit";
 import { getSession } from "@/lib/session";
 import { saveAskFeedback } from "@/server/services/ask-threads";
@@ -10,6 +14,14 @@ const MAX_FEEDBACK_BODY_BYTES = 4096;
 const VALID_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 export async function POST(request: Request) {
+  if (!isAllowedSameOriginRequest(request)) {
+    void recordAskSecurityMetric("blockedOriginCsrf");
+    return NextResponse.json({ error: "forbidden_origin" }, { status: 403 });
+  }
+  if (!hasJsonContentType(request)) {
+    return NextResponse.json({ error: "invalid_input" }, { status: 415 });
+  }
+
   const session = await getSession().catch(() => null);
   const userId = session?.user?.id;
   if (!userId) {
