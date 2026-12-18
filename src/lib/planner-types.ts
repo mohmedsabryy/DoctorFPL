@@ -50,6 +50,12 @@ export type PlayerFormState =
   | "overperforming"
   | "cold";
 
+export type PlayerMarketRole =
+  | "template"
+  | "rising_template"
+  | "differential"
+  | "punt";
+
 export type ClubDefenceTrend = "fortress" | "improving" | "steady" | "leaking";
 export type ClubAttackTrend = "surging" | "steady" | "blunt";
 
@@ -98,6 +104,10 @@ export type PlayerTacticalProfile = {
   seasonXgiDelta?: number;
   /** Last-5-GW `xGI - (G + A)`: positive = recent bad luck with high chance volume. */
   recent5XgiDelta?: number;
+  /** Bayesian-shrunk match-by-match threat/return consistency rate (`0..1`). */
+  threatConsistency?: number;
+  /** Live FPL ecosystem market role (`template` | `rising_template` | `differential` | `punt`). */
+  marketRole?: PlayerMarketRole;
 };
 
 export type PlannerPlayer = PlayerBoardItem & {

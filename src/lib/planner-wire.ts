@@ -2,6 +2,7 @@ import type {
   PlannerDataset,
   PlannerPlayer,
   PlayerFormState,
+  PlayerMarketRole,
   PlayerParticipationTier,
   PlayerPriceSignal,
   PlayerRotationRiskLevel,
@@ -97,6 +98,20 @@ const FORM_STATE_CODE: Record<PlayerFormState, number> = {
   cold: 4,
 };
 
+const MARKET_ROLES: ReadonlyArray<PlayerMarketRole> = [
+  "template",
+  "rising_template",
+  "differential",
+  "punt",
+];
+
+const MARKET_ROLE_CODE: Record<PlayerMarketRole, number> = {
+  template: 0,
+  rising_template: 1,
+  differential: 2,
+  punt: 3,
+};
+
 type CompactBreakdownTuple = [
   number,
   number,
@@ -117,6 +132,8 @@ type CompactTacticalTuple = [
   number,
   number,
   0 | 1,
+  number,
+  number,
   number,
   number,
   number,
@@ -189,6 +206,8 @@ function encodeTacticalProfile(
     profile.recent5Assists ?? 0,
     profile.seasonXgiDelta ?? 0,
     profile.recent5XgiDelta ?? 0,
+    profile.threatConsistency ?? 0.4,
+    MARKET_ROLE_CODE[profile.marketRole ?? "differential"] ?? 2,
   ];
 }
 
@@ -219,6 +238,8 @@ function decodeTacticalProfile(
     recent5Assists: tuple[19] ?? 0,
     seasonXgiDelta: tuple[20] ?? 0,
     recent5XgiDelta: tuple[21] ?? 0,
+    threatConsistency: tuple[22] ?? 0.4,
+    marketRole: MARKET_ROLES[tuple[23]] ?? "differential",
   };
 }
 

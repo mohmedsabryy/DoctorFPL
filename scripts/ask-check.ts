@@ -2078,19 +2078,81 @@ async function main() {
     answerAskGuidedQuestion({ questionId: "doctor_articles", ctx: linkedCtx }),
   ]);
 
-  // Bug Fix #1: Differentials & xPts exclude already-owned squad players & honor <=15% cap
+  // Bug Fix #1 + xPts 6.0 Differentials Guard:
+  // Differentials exclude owned players, enforce <=10% true differential cap by default,
+  // stay strictly monotonic in 5-GW xP (zero card contradictions), exclude GKPs on mixed lists,
+  // respect max-2/club & max-2 DEF diversity, and support 1-tap <=15% expansion.
   assert.equal(guidedDiffsLinked.blocks[0]?.kind, "scout_list");
   if (guidedDiffsLinked.blocks[0]?.kind === "scout_list") {
-    for (const p of guidedDiffsLinked.blocks[0].players) {
+    const diffPlayers = guidedDiffsLinked.blocks[0].players;
+    assert.ok(diffPlayers.length >= 4, "scout_differentials must return at least 4 picks");
+    const clubCounts = new Map<number, number>();
+    let defCount = 0;
+    for (let i = 0; i < diffPlayers.length; i += 1) {
+      const p = diffPlayers[i]!;
       assert.ok(
         !linkedCtx.ownedPlayerIds.has(p.playerId),
         `scout_differentials must exclude owned player ${p.webName}`
       );
       assert.ok(
-        p.ownershipPct <= 15.01,
-        `scout_differentials must enforce <=15% ownership; got ${p.webName} (${p.ownershipPct}%)`
+        p.ownershipPct <= 10.01,
+        `scout_differentials default must enforce <=10% true differential cap; got ${p.webName} (${p.ownershipPct}%)`
       );
+      assert.notEqual(
+        p.positionId,
+        1,
+        `mixed scout_differentials must exclude GKP ${p.webName}`
+      );
+      if (i > 0) {
+        const prev = diffPlayers[i - 1]!;
+        assert.ok(
+          prev.horizonXpts + 0.01 >= p.horizonXpts,
+          `scout_differentials must be strictly monotonic in 5-GW xP: ${prev.webName}(${prev.horizonXpts}) < ${p.webName}(${p.horizonXpts})`
+        );
+      }
+      clubCounts.set(p.teamId, (clubCounts.get(p.teamId) ?? 0) + 1);
+      if (p.positionId === 2) defCount += 1;
     }
+    for (const [tid, count] of clubCounts.entries()) {
+      assert.ok(count <= 2, `scout_differentials must cap club ${tid} at <=2 players (got ${count})`);
+    }
+    assert.ok(defCount <= 2, `mixed scout_differentials must cap DEF at <=2 (got ${defCount})`);
+  }
+
+  // Verify 1-tap <=15% differential expansion works cleanly and stays monotonic
+  const guidedDiffs15 = await answerAskGuidedQuestion({
+    questionId: "scout_differentials",
+    params: { maxOwnershipPct: 15 },
+    ctx: linkedCtx,
+  });
+  assert.equal(guidedDiffs15.blocks[0]?.kind, "scout_list");
+  if (guidedDiffs15.blocks[0]?.kind === "scout_list") {
+    const d15 = guidedDiffs15.blocks[0].players;
+    for (let i = 0; i < d15.length; i += 1) {
+      assert.ok(d15[i]!.ownershipPct <= 15.01, `<=15% expansion cap honored for ${d15[i]!.webName}`);
+      if (i > 0) {
+        assert.ok(
+          d15[i - 1]!.horizonXpts + 0.01 >= d15[i]!.horizonXpts,
+          `<=15% expansion must stay monotonic in 5-GW xP`
+        );
+      }
+    }
+  }
+
+  // Verify xPts 6.0 returning regular classification (e.g. Thiago 12/15 starts + 90+90 back from ban)
+  const thiagoLive = linkedCtx.dataset.players.find(
+    (p) => p.webName === "Thiago" && p.team.shortName === "BRE"
+  );
+  if (thiagoLive && (thiagoLive.starts ?? 0) >= 10 && (thiagoLive.tacticalProfile?.recent5Starts ?? 0) >= 2) {
+    assert.ok(
+      thiagoLive.tacticalProfile?.participationTier === "ironman" ||
+        thiagoLive.tacticalProfile?.participationTier === "nailed",
+      `Returning regular Thiago must not be downgraded to rotation; got ${thiagoLive.tacticalProfile?.participationTier}`
+    );
+    assert.ok(
+      (thiagoLive.tacticalProfile?.threatConsistency ?? 0) >= 0.5,
+      `High-volume starter Thiago must carry strong threatConsistency`
+    );
   }
   assert.equal(guidedXptsLinked.blocks[0]?.kind, "scout_list");
   if (guidedXptsLinked.blocks[0]?.kind === "scout_list") {

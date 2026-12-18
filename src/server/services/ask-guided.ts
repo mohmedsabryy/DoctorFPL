@@ -2086,6 +2086,12 @@ export async function answerAskGuidedQuestion(input: {
       Number.isFinite(rawMaxPrice) && rawMaxPrice >= 40 && rawMaxPrice <= 180
         ? Math.round(rawMaxPrice)
         : null;
+    const rawMaxOwn = Number(params.maxOwnershipPct ?? 0);
+    const customMaxOwnPct =
+      Number.isFinite(rawMaxOwn) && rawMaxOwn >= 5 && rawMaxOwn <= 25
+        ? Math.round(rawMaxOwn)
+        : null;
+    const diffMaxOwnPct = customMaxOwnPct ?? 10;
 
     const toolArgs =
       questionId === "scout_by_filter"
@@ -2094,7 +2100,8 @@ export async function answerAskGuidedQuestion(input: {
             sortBy: requestedMetric,
             positionId,
             maxPriceTenths,
-            maxOwnershipPct: requestedMetric === "differential" ? 15 : null,
+            maxOwnershipPct:
+              requestedMetric === "differential" ? diffMaxOwnPct : null,
             excludeOwned: linked,
             limit: 6,
           }
@@ -2102,7 +2109,7 @@ export async function answerAskGuidedQuestion(input: {
           ? {
               mode: "recommend",
               sortBy: "differential",
-              maxOwnershipPct: 15,
+              maxOwnershipPct: diffMaxOwnPct,
               excludeOwned: linked,
               limit: 6,
             }
@@ -2175,13 +2182,17 @@ export async function answerAskGuidedQuestion(input: {
       questionId === "scout_by_filter"
         ? `${arG.questions.scoutFilterLabel} · ${posLabel(positionId, "ar")}${maxPriceTenths ? ` · ≤ ${formatBank(maxPriceTenths)}` : ""}`
         : questionId === "scout_differentials"
-          ? arG.questions.scoutDiffsLabel
+          ? customMaxOwnPct && customMaxOwnPct !== 10
+            ? `${arG.questions.scoutDiffsLabel} · ≤ ${customMaxOwnPct}%`
+            : arG.questions.scoutDiffsLabel
           : arG.questions.scoutXptsLabel;
     const filterSummaryEn =
       questionId === "scout_by_filter"
         ? `${enG.questions.scoutFilterLabel} · ${posLabel(positionId, "en")}${maxPriceTenths ? ` · ≤ ${formatBank(maxPriceTenths)}` : ""}`
         : questionId === "scout_differentials"
-          ? enG.questions.scoutDiffsLabel
+          ? customMaxOwnPct && customMaxOwnPct !== 10
+            ? `${enG.questions.scoutDiffsLabel} · ≤ ${customMaxOwnPct}%`
+            : enG.questions.scoutDiffsLabel
           : enG.questions.scoutXptsLabel;
 
     return {

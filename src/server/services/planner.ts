@@ -332,6 +332,17 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     }
   }
 
+  const fixtureTeamsById = new Map<
+    number,
+    { homeTeamId: number; awayTeamId: number }
+  >();
+  for (const fx of fixtures) {
+    fixtureTeamsById.set(fx.id, {
+      homeTeamId: fx.homeTeamId,
+      awayTeamId: fx.awayTeamId,
+    });
+  }
+
   for (const stat of statRows) {
     syncedFixtureIds.add(stat.fixtureId);
 
@@ -360,6 +371,9 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     }
     gwMins.set(stat.gameweekId, (gwMins.get(stat.gameweekId) ?? 0) + stat.minutes);
 
+    const fxTeams = fixtureTeamsById.get(stat.fixtureId);
+    const matchedHome = fxTeams && statTeamId === fxTeams.homeTeamId;
+    const matchedAway = fxTeams && statTeamId === fxTeams.awayTeamId;
     const pointEntry: PlayerGwHistoryPoint = {
       gameweekId: stat.gameweekId,
       fixtureId: stat.fixtureId,
@@ -373,6 +387,11 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       expectedAssists: dec(stat.expectedAssists) ?? 0,
       bps: stat.bps,
       bonus: stat.bonus,
+      ...(matchedHome
+        ? { opponentId: fxTeams.awayTeamId, isHome: true }
+        : matchedAway
+          ? { opponentId: fxTeams.homeTeamId, isHome: false }
+          : {}),
     };
     const hist = historyByPlayer.get(stat.playerId);
     if (hist) hist.push(pointEntry);
@@ -893,10 +912,16 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
         freekicksOrder,
         priceChangePercent: rawNum(raw, "price_change_percent"),
         netTransfersEvent,
+        selectedByPercent,
+        transfersInEvent,
       },
     };
 
-    const tacticalProfile = computePlayerTacticalProfile(xptsInput);
+    const tacticalProfile = computePlayerTacticalProfile(
+      xptsInput,
+      strengthMap,
+      strengthAverages
+    );
     const returnFromGw = resolvePlayerReturnFromGw(
       xptsInput,
       defaultOpenGwId,
@@ -1261,7 +1286,7 @@ async function queryCompactPlannerDataset(): Promise<
 
 export const getCompactPlannerDataset = cachedRead(
   queryCompactPlannerDataset,
-  ["planner-dataset-v12"],
+  ["planner-dataset-v13"],
   {
     revalidate: 3600,
     tags: [TAGS.bootstrap, TAGS.fixtures, TAGS.content],

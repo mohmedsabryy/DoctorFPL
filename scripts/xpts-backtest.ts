@@ -86,6 +86,7 @@ async function main(): Promise<void> {
   ]);
 
   const playerById = new Map(players.map((p) => [p.id, p]));
+  const fixtureById = new Map(fixtures.map((f) => [f.id, f]));
   const statsByPlayer = new Map<number, typeof allStats>();
   const fixtureTeamXg = new Map<number, Map<number, number>>();
   for (const s of allStats) {
@@ -328,20 +329,30 @@ async function main(): Promise<void> {
           nextFixtures: nextFx,
           openGameweekId: targetGw,
           latestFinishedGwId: targetGw - 1,
-          gwHistory: prevRows.map((r) => ({
-            gameweekId: r.gameweekId,
-            fixtureId: r.fixtureId,
-            minutes: r.minutes,
-            points: r.points,
-            goals: r.goals,
-            assists: r.assists,
-            cleanSheet: r.cleanSheet,
-            defcon: r.defcon ?? 0,
-            expectedGoals: Number(r.expectedGoals ?? 0),
-            expectedAssists: Number(r.expectedAssists ?? 0),
-            bps: r.bps,
-            bonus: r.bonus,
-          })),
+          gwHistory: prevRows.map((r) => {
+            const fxMeta = fixtureById.get(r.fixtureId);
+            const matchedHome = fxMeta && fxMeta.homeTeamId === p.teamId;
+            const matchedAway = fxMeta && fxMeta.awayTeamId === p.teamId;
+            return {
+              gameweekId: r.gameweekId,
+              fixtureId: r.fixtureId,
+              minutes: r.minutes,
+              points: r.points,
+              goals: r.goals,
+              assists: r.assists,
+              cleanSheet: r.cleanSheet,
+              defcon: r.defcon ?? 0,
+              expectedGoals: Number(r.expectedGoals ?? 0),
+              expectedAssists: Number(r.expectedAssists ?? 0),
+              bps: r.bps,
+              bonus: r.bonus,
+              ...(matchedHome
+                ? { opponentId: fxMeta.awayTeamId, isHome: true }
+                : matchedAway
+                  ? { opponentId: fxMeta.homeTeamId, isHome: false }
+                  : {}),
+            };
+          }),
           recentClubMinutes,
           clubTotalXgi: clubXgiTot.get(p.teamId) ?? 0,
           clubTotalXg: clubXgTot.get(p.teamId) ?? 0,

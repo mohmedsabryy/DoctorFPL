@@ -2766,7 +2766,7 @@ function getTrueMatchupDifficulty(
  * normal fixtures like `MCI vs HUL(H)`, `LIV vs TOT(H)`, or `AVL vs CHE(A)` — moderate
  * fixture difficulty is scored smoothly via `computeIncomingSchedulePenalty`.
  */
-function isIncomingScheduleTrap({
+export function isIncomingScheduleTrap({
   player,
   gw,
   isFreeHit,

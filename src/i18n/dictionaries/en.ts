@@ -5647,7 +5647,7 @@ export const en = {
         myPriceShieldSubLinked: "Check which players in your squad risk dropping tonight",
         myPriceShieldSubGuest: "Tonight's biggest likely price risers and fallers",
         scoutDiffsLabel: "Best low-ownership differentials",
-        scoutDiffsSub: "High-upside picks under 15% ownership for the next 5 GWs",
+        scoutDiffsSub: "True high-upside picks ≤ 10% owned for the next 5 GWs",
         scoutXptsLabel: "Top projected points (5 GWs)",
         scoutXptsSub: "Highest projected returns across all positions for the next 5 GWs",
         marketLeaderboardLabel: "Premier League stat leaders",
@@ -5755,7 +5755,7 @@ export const en = {
         liveThreatsCalm:
           "Your Gameweek {gw} rank looks steady (Points: **{pts}** · Rank: **{rank}**) — no major unowned threats are hurting your rank right now.",
         scoutDiffs:
-          "Here are the top low-ownership differential picks (<15% owned) projected over the next 5 Gameweeks.",
+          "Here are the top true differential picks (≤ 10% owned) projected over the next 5 Gameweeks.",
         scoutXpts:
           "Here are the highest-projected players over the next 5 Gameweeks based on live DoctorFPL forecasts.",
         leaderboardAnswer:
@@ -5938,10 +5938,21 @@ export const en = {
           "**Verdict:** **{top1}** ({team} · {price}) tops your shortlist at **{horizonXp} xP** over 5 GWs (excluding owned players & 3/3 clubs).",
         sctVerdictGuest:
           "**Verdict:** **{top1}** ({team} · {price}) leads the shortlist at **{horizonXp} xP** over the next 5 GWs ({own}% owned).",
+        sctVerdictDiffLinked:
+          "**Verdict:** **{top1}** ({team} · {price} · {own}% owned) leads your ≤ {maxOwn}% differentials at **{horizonXp} xP** over 5 GWs (excluding owned players & 3/3 clubs).",
+        sctVerdictDiffGuest:
+          "**Verdict:** **{top1}** ({team} · {price} · {own}% owned) leads ≤ {maxOwn}% differentials at **{horizonXp} xP** over the next 5 GWs.",
+        sctBulletDiffHorizonNote:
+          "- **5-GW schedule view:** GW {gw} vs {opp} is a {tone} opener, but the lead comes from the wider 5-GW run ({run}).",
+        sctBulletRisingTemplate:
+          "- **Just outside 10% (rising template):** {list}.",
         sctBulletStandouts:
           "- **Top standouts:** {list}.",
         sctBulletEmpty:
           "No fit players matched those exact filters — try raising the max price or selecting All positions.",
+        fuExpandDiff15: "Expand differentials up to 15% owned",
+        sctToneTough: "tough",
+        sctToneMedium: "medium",
         fuComparePair: "Compare {a} vs {b} stats",
         fuStartBenchPair: "Start {a} or {b} in GW {gw}?",
         fuClubDossier: "{club} full club dossier",

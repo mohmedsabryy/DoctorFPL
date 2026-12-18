@@ -356,6 +356,17 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     }
   }
 
+  const fixtureTeamsById = new Map<
+    number,
+    { homeTeamId: number; awayTeamId: number }
+  >();
+  for (const fx of fixtures) {
+    fixtureTeamsById.set(fx.id, {
+      homeTeamId: fx.homeTeamId,
+      awayTeamId: fx.awayTeamId,
+    });
+  }
+
   for (const stat of statRows) {
     syncedFixtureIds.add(stat.fixtureId);
 
@@ -384,6 +395,9 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     }
     gwMins.set(stat.gameweekId, (gwMins.get(stat.gameweekId) ?? 0) + stat.minutes);
 
+    const fxTeams = fixtureTeamsById.get(stat.fixtureId);
+    const matchedHome = fxTeams && statTeamId === fxTeams.homeTeamId;
+    const matchedAway = fxTeams && statTeamId === fxTeams.awayTeamId;
     const pointEntry: PlayerGwHistoryPoint = {
       gameweekId: stat.gameweekId,
       fixtureId: stat.fixtureId,
@@ -397,6 +411,11 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
       expectedAssists: dec(stat.expectedAssists) ?? 0,
       bps: stat.bps,
       bonus: stat.bonus,
+      ...(matchedHome
+        ? { opponentId: fxTeams.awayTeamId, isHome: true }
+        : matchedAway
+          ? { opponentId: fxTeams.homeTeamId, isHome: false }
+          : {}),
     };
     const hist = historyByPlayer.get(stat.playerId);
     if (hist) hist.push(pointEntry);
@@ -851,6 +870,8 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
           freekicksOrder,
           priceChangePercent: rawNum(raw, "price_change_percent"),
           netTransfersEvent,
+          selectedByPercent,
+          transfersInEvent,
         },
       },
       targetPlayerGwId,
@@ -972,7 +993,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
   return { data: rows, meta };
 }
 
-export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v12"], {
+export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v13"], {
   revalidate: 3600,
   tags: [TAGS.bootstrap, TAGS.fixtures, TAGS.content],
 });

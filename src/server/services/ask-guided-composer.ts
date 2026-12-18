@@ -2733,22 +2733,45 @@ export function composeScoutReply(input: {
     };
   }
 
+  const isDifferential = block?.sortBy === "differential";
+  const maxOwnRaw = Number(toolResult.llmData.maxOwnershipPct ?? 10);
+  const maxOwn = Number.isFinite(maxOwnRaw) && maxOwnRaw > 0 ? Math.round(maxOwnRaw) : 10;
+
+  const verdictArTpl = isDifferential
+    ? linked
+      ? arV.sctVerdictDiffLinked
+      : arV.sctVerdictDiffGuest
+    : linked
+      ? arV.sctVerdictLinked
+      : arV.sctVerdictGuest;
+  const verdictEnTpl = isDifferential
+    ? linked
+      ? enV.sctVerdictDiffLinked
+      : enV.sctVerdictDiffGuest
+    : linked
+      ? enV.sctVerdictLinked
+      : enV.sctVerdictGuest;
+
+  const ownDisplay =
+    top1.ownershipPct < 10 ? top1.ownershipPct.toFixed(1) : fmtOwn(top1.ownershipPct);
   const linesAr: string[] = [
-    format(linked ? arV.sctVerdictLinked : arV.sctVerdictGuest, {
+    format(verdictArTpl, {
       top1: top1.webName,
       team: top1.teamShort,
       price: fmtPrice(top1.priceTenths),
       horizonXp: top1.horizonXpts.toFixed(1),
-      own: fmtOwn(top1.ownershipPct),
+      own: ownDisplay,
+      maxOwn,
     }),
   ];
   const linesEn: string[] = [
-    format(linked ? enV.sctVerdictLinked : enV.sctVerdictGuest, {
+    format(verdictEnTpl, {
       top1: top1.webName,
       team: top1.teamShort,
       price: fmtPrice(top1.priceTenths),
       horizonXp: top1.horizonXpts.toFixed(1),
-      own: fmtOwn(top1.ownershipPct),
+      own: ownDisplay,
+      maxOwn,
     }),
   ];
 
@@ -2771,7 +2794,52 @@ export function composeScoutReply(input: {
           gwId,
           ctx,
         });
-        if (oppLine) {
+        const firstFx = ctx.dataset.teamFixtures[top1Player.team.id]?.[gwId]?.[0];
+        const oppHealth = firstFx
+          ? ctx.dataset.clubHealthByTeamId?.[firstFx.opponentId]
+          : undefined;
+        const isTightOpenerOn5GwRun =
+          (block?.horizonGws ?? 5) >= 4 &&
+          firstFx &&
+          oppHealth &&
+          (top1Player.position.id >= 3 ||
+            Boolean(top1Player.tacticalProfile?.isOopAttacker)) &&
+          (oppHealth.defTrend === "fortress" ||
+            oppHealth.defTrend === "improving" ||
+            oppHealth.recent5Ga <= 4);
+
+        if (isTightOpenerOn5GwRun && firstFx) {
+          const runParts: string[] = [];
+          for (let g = gwId + 1; g <= Math.min(38, gwId + 4); g++) {
+            const gFx = ctx.dataset.teamFixtures[top1Player.team.id]?.[g]?.[0];
+            if (gFx) {
+              runParts.push(`${gFx.opponentShort} (${gFx.isHome ? "H" : "A"})`);
+            }
+          }
+          if (runParts.length > 0) {
+            const isFortress = oppHealth.defTrend === "fortress";
+            const oppLabel = `${firstFx.opponentShort} (${firstFx.isHome ? "H" : "A"})`;
+            linesAr.push(
+              format(arV.sctBulletDiffHorizonNote, {
+                gw: gwId,
+                opp: oppLabel,
+                tone: isFortress ? arV.sctToneTough : arV.sctToneMedium,
+                run: runParts.slice(0, 3).join("، "),
+              })
+            );
+            linesEn.push(
+              format(enV.sctBulletDiffHorizonNote, {
+                gw: gwId,
+                opp: oppLabel,
+                tone: isFortress ? enV.sctToneTough : enV.sctToneMedium,
+                run: runParts.slice(0, 3).join(", "),
+              })
+            );
+          } else if (oppLine) {
+            linesAr.push(oppLine.ar);
+            linesEn.push(oppLine.en);
+          }
+        } else if (oppLine) {
           linesAr.push(oppLine.ar);
           linesEn.push(oppLine.en);
         }
@@ -2791,6 +2859,25 @@ export function composeScoutReply(input: {
     );
     linesEn.push(
       format(enV.sctBulletStandouts, { list: runnerList.join(", ") })
+    );
+  }
+
+  const risingWatch = (toolResult.llmData.risingTemplateWatch ?? []) as Array<{
+    name: string;
+    team: string;
+    ownPct: number;
+    horizonXpts: number;
+  }>;
+  if (isDifferential && risingWatch.length > 0) {
+    const rwList = risingWatch.map(
+      (r) =>
+        `**${r.name}** (${r.team} · ${r.ownPct.toFixed(1)}% · ${r.horizonXpts.toFixed(1)} xP)`
+    );
+    linesAr.push(
+      format(arV.sctBulletRisingTemplate, { list: rwList.join("، ") })
+    );
+    linesEn.push(
+      format(enV.sctBulletRisingTemplate, { list: rwList.join(", ") })
     );
   }
 
@@ -2827,6 +2914,14 @@ export function composeScoutReply(input: {
       labelAr: format(arV.fuBuyStar, { player: top1.webName }),
       labelEn: format(enV.fuBuyStar, { player: top1.webName }),
       params: { playerId: top1.playerId },
+    });
+  }
+  if (isDifferential && maxOwn <= 10) {
+    followUps.push({
+      questionId: "scout_differentials",
+      labelAr: arV.fuExpandDiff15,
+      labelEn: enV.fuExpandDiff15,
+      params: { maxOwnershipPct: 15 },
     });
   }
   followUps.push(

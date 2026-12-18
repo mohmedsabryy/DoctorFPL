@@ -63,6 +63,7 @@ import {
   getPlayerGwHaulProb,
   getPlayerGwXpts,
   getPlayerHorizonXpts,
+  isIncomingScheduleTrap,
   optimizeLineupForSquad,
   simulatePlannerHorizon,
   solveSellPlayerReplacements,
@@ -2203,7 +2204,7 @@ async function toolScoutPlayers(
     Math.min(isFactualLeaderboard ? 8 : 6, Math.trunc(Number(args.limit ?? 5) || 5))
   );
   const effectiveMaxOwn =
-    args.maxOwnershipPct ?? (sortBy === "differential" ? 15 : null);
+    args.maxOwnershipPct ?? (sortBy === "differential" ? 10 : null);
 
   const clubQuery = args.club ?? args.teamId;
   const resolvedClub = resolveClubFromQuery(clubQuery, ctx.dataset);
@@ -2320,25 +2321,10 @@ async function toolScoutPlayers(
         return (p.form ?? 0) + hXp * 0.1;
       case "defcon":
         return (p.tacticalProfile?.calibratedDefcon90 ?? 0) + hXp * 0.2;
-      case "differential": {
-        const tier = p.tacticalProfile?.participationTier;
-        const partMult =
-          tier === "ironman"
-            ? 1.06
-            : tier === "nailed"
-              ? 1.02
-              : tier === "rotation"
-                ? 0.9
-                : 0.78;
-        const formState = p.tacticalProfile?.formState;
-        const formMult =
-          formState === "overdue" || formState === "surging"
-            ? 1.04
-            : formState === "cold"
-              ? 0.94
-              : 1.0;
-        return hXp * partMult * formMult * (1 - Math.min(0.18, own / 120));
-      }
+      case "differential":
+        // Pure xPts 6.0 horizon projection: ownership is a clean tier filter (never an artificial
+        // -12% score penalty), and consistency/minutes/set-piece skill are already calibrated inside hXp.
+        return hXp;
       case "value_per_million":
       case "value":
         return hXp / Math.max(40, p.nowCost);
@@ -2348,12 +2334,62 @@ async function toolScoutPlayers(
     }
   };
 
-  baseMatches.sort(
-    (a, b) =>
-      scoreForSort(b) - scoreForSort(a) ||
+  const compareScoutCandidates = (a: PlannerPlayer, b: PlannerPlayer): number => {
+    const scoreDiff = scoreForSort(b) - scoreForSort(a);
+    if (sortBy === "differential" && Math.abs(scoreDiff) < 0.05) {
+      const consDiff =
+        (b.tacticalProfile?.threatConsistency ?? 0) -
+        (a.tacticalProfile?.threatConsistency ?? 0);
+      if (Math.abs(consDiff) >= 0.02) return consDiff;
+      const gwDiff = getPlayerGwXpts(b, gwId) - getPlayerGwXpts(a, gwId);
+      if (Math.abs(gwDiff) >= 0.05) return gwDiff;
+      const haulDiff =
+        getPlayerGwHaulProb(b, gwId) - getPlayerGwHaulProb(a, gwId);
+      if (Math.abs(haulDiff) >= 0.01) return haulDiff;
+      return b.totalPoints - a.totalPoints;
+    }
+    return (
+      scoreDiff ||
       b.totalPoints - a.totalPoints ||
       (b.selectedByPercent ?? 0) - (a.selectedByPercent ?? 0)
-  );
+    );
+  };
+
+  baseMatches.sort(compareScoutCandidates);
+
+  // For league-wide differential scouting, separate proven low-owned regulars with clean schedules
+  // from speculative punts / rotation risks / schedule traps, gracefully backfilling only when narrow
+  // user filters leave fewer than `limit` proven candidates.
+  let prioritizedMatches = baseMatches;
+  if (!isFactualLeaderboard && sortBy === "differential") {
+    const proven: PlannerPlayer[] = [];
+    const fallback: PlannerPlayer[] = [];
+    for (const p of baseMatches) {
+      if (!args.positionId && p.position.id === 1) {
+        fallback.push(p);
+        continue;
+      }
+      const tp = p.tacticalProfile;
+      const isScheduleTrap = isIncomingScheduleTrap({
+        player: p,
+        gw: gwId,
+        isFreeHit: false,
+        teamFixtures: ctx.dataset.teamFixtures,
+        clubHealthByTeamId: ctx.dataset.clubHealthByTeamId,
+      });
+      const isProvenDiff =
+        tp?.participationTier !== "rotation" &&
+        tp?.marketRole !== "punt" &&
+        !isScheduleTrap;
+      if (isProvenDiff) {
+        proven.push(p);
+      } else {
+        fallback.push(p);
+      }
+    }
+    prioritizedMatches =
+      proven.length >= limit ? proven : [...proven, ...fallback];
+  }
 
   const excludedByClubCap: Array<{
     name: string;
@@ -2364,7 +2400,7 @@ async function toolScoutPlayers(
   }> = [];
 
   const filtered = shouldExcludeClubCap
-    ? baseMatches.filter((p) => {
+    ? prioritizedMatches.filter((p) => {
         const clubMembers = scoutFullClubs.get(p.team.id);
         if (clubMembers && clubMembers.length >= 3 && !ctx.ownedPlayerIds.has(p.id)) {
           if (excludedByClubCap.length < 3) {
@@ -2380,18 +2416,23 @@ async function toolScoutPlayers(
         }
         return true;
       })
-    : baseMatches;
+    : prioritizedMatches;
 
   let picked: PlannerPlayer[];
   if (!isFactualLeaderboard && effectiveTeamId === null && limit >= 4) {
-    // Prevent 3+ players from the same club from crowding out league-wide scout recommendations
+    // Prevent 3+ players from the same club (or 3+ defenders on mixed differential lists)
+    // from crowding out balanced league-wide recommendations.
     const clubSeen = new Map<number, number>();
+    let defSeen = 0;
+    const capDefenders = sortBy === "differential" && !args.positionId;
     const diversified: PlannerPlayer[] = [];
     const overflow: PlannerPlayer[] = [];
     for (const p of filtered) {
       const c = clubSeen.get(p.team.id) ?? 0;
-      if (c < 2 && diversified.length < limit) {
+      const defBlocked = capDefenders && p.position.id === 2 && defSeen >= 2;
+      if (c < 2 && !defBlocked && diversified.length < limit) {
         clubSeen.set(p.team.id, c + 1);
+        if (p.position.id === 2) defSeen += 1;
         diversified.push(p);
       } else {
         overflow.push(p);
@@ -2403,6 +2444,66 @@ async function toolScoutPlayers(
         : [...diversified, ...overflow].slice(0, limit);
   } else {
     picked = filtered.slice(0, limit);
+  }
+
+  // When scouting strict <=10% true differentials, surface the top 1..2 emerging-template picks
+  // sitting in 10%..15% so the Doctor stays transparently aware of the broader FPL market.
+  const risingTemplateWatch: Array<{
+    name: string;
+    team: string;
+    price: number;
+    ownPct: number;
+    horizonXpts: number;
+    marketRole: string;
+  }> = [];
+  if (
+    !isFactualLeaderboard &&
+    sortBy === "differential" &&
+    effectiveMaxOwn !== null &&
+    effectiveMaxOwn <= 10 &&
+    effectiveTeamId === null
+  ) {
+    const midOwnPool = ctx.dataset.players
+      .filter((p) => {
+        const own = p.selectedByPercent ?? 0;
+        if (own <= effectiveMaxOwn || own > 15) return false;
+        if (p.status === "i" || p.status === "s" || p.status === "u") return false;
+        if (p.chanceOfPlaying !== null && p.chanceOfPlaying < 75) return false;
+        if (!args.positionId && p.position.id === 1) return false;
+        if (args.positionId && p.position.id !== args.positionId) return false;
+        if (args.maxPriceTenths && p.nowCost > args.maxPriceTenths) return false;
+        if (args.minPriceTenths && p.nowCost < args.minPriceTenths) return false;
+        if (args.excludeOwned && ctx.ownedPlayerIds.has(p.id)) return false;
+        if (shouldExcludeClubCap) {
+          const members = scoutFullClubs.get(p.team.id);
+          if (members && members.length >= 3 && !ctx.ownedPlayerIds.has(p.id)) {
+            return false;
+          }
+        }
+        const tp = p.tacticalProfile;
+        if (
+          tp?.trajectory === "dropped_risk" ||
+          tp?.participationTier === "fringe" ||
+          tp?.participationTier === "impact_sub" ||
+          tp?.participationTier === "rotation"
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .sort(compareScoutCandidates)
+      .slice(0, 2);
+
+    for (const mp of midOwnPool) {
+      risingTemplateWatch.push({
+        name: mp.webName,
+        team: mp.team.shortName,
+        price: round1(mp.nowCost / 10),
+        ownPct: round1(mp.selectedByPercent ?? 0),
+        horizonXpts: round1(getPlayerHorizonXpts(mp, gwId, horizonGws)),
+        marketRole: mp.tacticalProfile?.marketRole ?? "rising_template",
+      });
+    }
   }
 
   const items: AskScoutPlayerItem[] = picked.map((p) => {
@@ -2467,10 +2568,12 @@ async function toolScoutPlayers(
       maxPrice: args.maxPriceTenths ? round1(args.maxPriceTenths / 10) : null,
       maxOwnershipPct: effectiveMaxOwn,
       ...(excludedByClubCap.length > 0 ? { excludedByClubCap } : {}),
+      ...(risingTemplateWatch.length > 0 ? { risingTemplateWatch } : {}),
       players: items.map((p) => {
         const clubMembers = scoutFullClubs.get(p.teamId) ?? [];
         const clubCapBlocked =
           clubMembers.length >= 3 && !ctx.ownedPlayerIds.has(p.playerId);
+        const rawPlayer = ctx.playerById.get(p.playerId);
         return {
           name: p.webName,
           team: p.teamShort,
@@ -2487,16 +2590,16 @@ async function toolScoutPlayers(
           bonus: p.bonus ?? 0,
           xgi: p.xgi ?? 0,
           minutes: p.minutes ?? 0,
-          starts: ctx.playerById.get(p.playerId)?.starts ?? 0,
+          starts: rawPlayer?.starts ?? 0,
           participationTier:
-            ctx.playerById.get(p.playerId)?.tacticalProfile?.participationTier ??
-            "rotation",
-          formState:
-            ctx.playerById.get(p.playerId)?.tacticalProfile?.formState ?? "steady",
-          recent5Xg:
-            ctx.playerById.get(p.playerId)?.tacticalProfile?.recent5Xg ?? 0,
-          recent5Goals:
-            ctx.playerById.get(p.playerId)?.tacticalProfile?.recent5Goals ?? 0,
+            rawPlayer?.tacticalProfile?.participationTier ?? "rotation",
+          formState: rawPlayer?.tacticalProfile?.formState ?? "steady",
+          threatConsistency:
+            rawPlayer?.tacticalProfile?.threatConsistency ?? 0.4,
+          marketRole:
+            rawPlayer?.tacticalProfile?.marketRole ?? "differential",
+          recent5Xg: rawPlayer?.tacticalProfile?.recent5Xg ?? 0,
+          recent5Goals: rawPlayer?.tacticalProfile?.recent5Goals ?? 0,
           transfersInGw: p.transfersInEvent ?? 0,
           transfersOutGw: p.transfersOutEvent ?? 0,
           status: p.status,
