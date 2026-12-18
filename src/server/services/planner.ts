@@ -31,6 +31,8 @@ import {
   reconstructSquadPurchasePrices,
 } from "@/lib/planner-engine";
 import type {
+  ClubAttackTrend,
+  ClubDefenceTrend,
   PlannerClubHealth,
   PlannerDataset,
   PlannerDraftPayload,
@@ -265,6 +267,10 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
 
   const defaultOpenGwId = resolveUpcomingOpenGameweekId(gameweeks);
   const finishedGameweeks = gameweekRows.filter((gw) => gw.finished);
+  const latestFinishedGwId =
+    finishedGameweeks.length > 0
+      ? finishedGameweeks[finishedGameweeks.length - 1]!.id
+      : null;
   const lastFive = finishedGameweeks.slice(-5);
   const sparkIndex = new Map<number, number>();
   lastFive.forEach((gw, idx) => {
@@ -864,6 +870,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       nextFixtures: allTeamUpcoming,
       news: player.news,
       openGameweekId: defaultOpenGwId,
+      latestFinishedGwId,
       referenceTimeMs: nowMs,
       gwHistory: historyByPlayer.get(player.id),
       recentClubMinutes,
@@ -1073,21 +1080,35 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
 
   const tableRows = sortedTeams.map((t) => {
     const rec = clubRecord.get(t.id);
+    const allMatches = rec?.recentMatches ?? [];
     const played = (rec?.homePlayed ?? 0) + (rec?.awayPlayed ?? 0);
     const gf = (rec?.homeGoalsFor ?? 0) + (rec?.awayGoalsFor ?? 0);
     const ga = (rec?.homeGoalsAgainst ?? 0) + (rec?.awayGoalsAgainst ?? 0);
     const pts = rec?.seasonPoints ?? 0;
-    const last5 = rec ? rec.recentMatches.slice(-5) : [];
+    const cleanSheets = allMatches.filter((m) => m.ga === 0).length;
+    const conceded2PlusCount = allMatches.filter((m) => m.ga >= 2).length;
+    let no2PlusStreak = 0;
+    for (let i = allMatches.length - 1; i >= 0; i -= 1) {
+      if (allMatches[i]!.ga < 2) no2PlusStreak += 1;
+      else break;
+    }
+    const last5 = allMatches.slice(-5);
     return {
       teamId: t.id,
       played,
       pts,
       gd: gf - ga,
       gf,
+      ga,
+      cleanSheets,
+      conceded2PlusCount,
+      no2PlusStreak,
       recent5Played: last5.length,
       recent5Points: last5.reduce((s, m) => s + m.pts, 0),
       recent5Gf: last5.reduce((s, m) => s + m.gf, 0),
       recent5Ga: last5.reduce((s, m) => s + m.ga, 0),
+      recent5CleanSheets: last5.filter((m) => m.ga === 0).length,
+      recent5Conceded2Plus: last5.filter((m) => m.ga >= 2).length,
     };
   });
   tableRows.sort(
@@ -1114,6 +1135,54 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
         ) / 100
       : 1;
 
+    const recentDefMomentum = st?.recentDefMomentum ?? 1;
+    const recentAttMomentum = st?.recentAttMomentum ?? 1;
+    const conceded2PlusRate =
+      st?.conceded2PlusRate ??
+      (row.played > 0
+        ? Math.round((row.conceded2PlusCount / row.played) * 100) / 100
+        : 0.38);
+
+    let defTrend: ClubDefenceTrend = "steady";
+    if (
+      (defenceLeakinessRatio <= 0.8 && row.recent5Ga <= 5) ||
+      (row.recent5Played >= 4 &&
+        row.recent5Ga <= 3 &&
+        row.no2PlusStreak >= 3) ||
+      (defenceLeakinessRatio <= 0.86 &&
+        recentDefMomentum <= 0.89 &&
+        row.recent5Ga <= 4)
+    ) {
+      defTrend = "fortress";
+    } else if (
+      defenceLeakinessRatio >= 1.15 ||
+      (row.recent5Played >= 4 && row.recent5Ga >= 10) ||
+      (recentDefMomentum >= 1.14 && row.recent5Ga >= 8)
+    ) {
+      defTrend = "leaking";
+    } else if (
+      row.recent5Played >= 4 &&
+      recentDefMomentum <= 0.89 &&
+      row.recent5Ga <= 5
+    ) {
+      defTrend = "improving";
+    }
+
+    let attTrend: ClubAttackTrend = "steady";
+    if (
+      (attackStrengthRatio >= 1.15 && row.recent5Gf >= 8) ||
+      (row.recent5Played >= 4 && row.recent5Gf >= 10) ||
+      (recentAttMomentum >= 1.14 && row.recent5Gf >= 7)
+    ) {
+      attTrend = "surging";
+    } else if (
+      (attackStrengthRatio <= 0.84 && row.recent5Gf <= 5) ||
+      (row.recent5Played >= 4 && row.recent5Gf <= 3) ||
+      (recentAttMomentum <= 0.86 && row.recent5Gf <= 5)
+    ) {
+      attTrend = "blunt";
+    }
+
     clubHealthByTeamId[row.teamId] = {
       leagueRank: idx + 1,
       played: row.played,
@@ -1128,6 +1197,18 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       recent5Ga: row.recent5Ga,
       defenceLeakinessRatio,
       attackStrengthRatio,
+      seasonGf: row.gf,
+      seasonGa: row.ga,
+      cleanSheets: row.cleanSheets,
+      conceded2PlusCount: row.conceded2PlusCount,
+      no2PlusStreak: row.no2PlusStreak,
+      recent5CleanSheets: row.recent5CleanSheets,
+      recent5Conceded2Plus: row.recent5Conceded2Plus,
+      recentDefMomentum,
+      recentAttMomentum,
+      defTrend,
+      attTrend,
+      conceded2PlusRate,
     };
   });
 
@@ -1179,7 +1260,7 @@ async function queryCompactPlannerDataset(): Promise<
 
 export const getCompactPlannerDataset = cachedRead(
   queryCompactPlannerDataset,
-  ["planner-dataset-v10"],
+  ["planner-dataset-v11"],
   {
     revalidate: 3600,
     tags: [TAGS.bootstrap, TAGS.fixtures, TAGS.content],

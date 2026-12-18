@@ -113,6 +113,7 @@ async function main() {
       answerAskGuidedQuestion,
       buildAskGuidedBootstrap,
     },
+    { diagnoseSquadSignals },
   ] = await Promise.all([
     import("../src/lib/ask-types"),
     import("../src/lib/client-ip"),
@@ -130,6 +131,7 @@ async function main() {
     import("../src/server/services/ask-orchestrator"),
     import("../src/server/services/ask-faqs"),
     import("../src/server/services/ask-guided"),
+    import("../src/server/services/ask-squad-signals"),
   ]);
 
   const runNonce = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -2052,8 +2054,491 @@ async function main() {
   assert.equal(guidedFdr.blocks[0]?.kind, "site_guide_card");
   assert.ok(guidedClubDossier.blocks.length >= 2);
   assert.equal(guidedGuide.blocks[0]?.kind, "site_guide_card");
+
+  // ── 10B. Phase 1 Guided Bug Fixes & Squad Diagnostic Diversity Checks ───
+  const [
+    guidedDiffsLinked,
+    guidedXptsLinked,
+    guidedCapLeagueOverride,
+    guidedPriceShieldLinked,
+    guidedPressOnly,
+    guidedLineupsOnly,
+    guidedEditorialOnly,
+  ] = await Promise.all([
+    answerAskGuidedQuestion({ questionId: "scout_differentials", ctx: linkedCtx }),
+    answerAskGuidedQuestion({ questionId: "scout_xpts", ctx: linkedCtx }),
+    answerAskGuidedQuestion({
+      questionId: "my_captain",
+      params: { scope: "all" },
+      ctx: linkedCtx,
+    }),
+    answerAskGuidedQuestion({ questionId: "my_price_shield", ctx: linkedCtx }),
+    answerAskGuidedQuestion({ questionId: "press_conferences", ctx: linkedCtx }),
+    answerAskGuidedQuestion({ questionId: "predicted_lineups", ctx: linkedCtx }),
+    answerAskGuidedQuestion({ questionId: "doctor_articles", ctx: linkedCtx }),
+  ]);
+
+  // Bug Fix #1: Differentials & xPts exclude already-owned squad players & honor <=15% cap
+  assert.equal(guidedDiffsLinked.blocks[0]?.kind, "scout_list");
+  if (guidedDiffsLinked.blocks[0]?.kind === "scout_list") {
+    for (const p of guidedDiffsLinked.blocks[0].players) {
+      assert.ok(
+        !linkedCtx.ownedPlayerIds.has(p.playerId),
+        `scout_differentials must exclude owned player ${p.webName}`
+      );
+      assert.ok(
+        p.ownershipPct <= 15.01,
+        `scout_differentials must enforce <=15% ownership; got ${p.webName} (${p.ownershipPct}%)`
+      );
+    }
+  }
+  assert.equal(guidedXptsLinked.blocks[0]?.kind, "scout_list");
+  if (guidedXptsLinked.blocks[0]?.kind === "scout_list") {
+    for (const p of guidedXptsLinked.blocks[0].players) {
+      assert.ok(
+        !linkedCtx.ownedPlayerIds.has(p.playerId),
+        `scout_xpts must exclude owned player ${p.webName}`
+      );
+    }
+  }
+
+  // Bug Fix #2: Captaincy scope='all' override returns league-wide captains even when linked
+  assert.equal(guidedCapLeagueOverride.blocks[0]?.kind, "captaincy_grid");
+  if (guidedCapLeagueOverride.blocks[0]?.kind === "captaincy_grid") {
+    assert.equal(guidedCapLeagueOverride.blocks[0].scopedToSquad, false);
+  }
+
+  // Bug Fix #3: Squad Price Shield ALWAYS renders a price_outlook card (never blank)
+  assert.equal(
+    guidedPriceShieldLinked.blocks[0]?.kind,
+    "price_outlook",
+    "my_price_shield must always emit a price_outlook block even when squad is safe tonight"
+  );
+
+  // Bug Fix #4: Doctor Intel topic isolation (press / lineups / editorial never cross-contaminate)
+  if (guidedPressOnly.blocks[0]?.kind === "doctor_intel") {
+    assert.ok(
+      guidedPressOnly.blocks[0].items.every(
+        (it) => it.source === "press_conference"
+      ),
+      "press_conferences must only return press_conference items"
+    );
+  }
+  if (guidedLineupsOnly.blocks[0]?.kind === "doctor_intel") {
+    assert.ok(
+      guidedLineupsOnly.blocks[0].items.every(
+        (it) => it.source === "predicted_lineup" || it.source === "doctor_note"
+      ),
+      "predicted_lineups must only return predicted_lineup or doctor_note items"
+    );
+  }
+  if (guidedEditorialOnly.blocks[0]?.kind === "doctor_intel") {
+    assert.ok(
+      guidedEditorialOnly.blocks[0].items.every(
+        (it) => it.source === "editorial"
+      ),
+      "doctor_articles must only return editorial items"
+    );
+  }
+
+  // Squad Diagnostic Diversity: two distinct accounts MUST get distinct personalized signals
+  assert.ok(linkedCtx.openGwState, "linkedCtx must have openGwState for signal test");
+  const baseState = linkedCtx.openGwState!;
+  const injuredTarget = baseState.starters.find((s) => s.player.position.id >= 2) ?? baseState.starters[0]!;
+  const ctxSquadA = {
+    ...linkedCtx,
+    gwPhase: "pre_deadline" as const,
+    openGwState: {
+      ...baseState,
+      freeTransfersAvailable: 2,
+      bankTenths: 34, // £3.4m idle bank
+      starters: baseState.starters.map((s) =>
+        s.player.id === injuredTarget.player.id
+          ? { ...s, player: { ...s.player, status: "i", chanceOfPlaying: 0 } }
+          : s
+      ),
+      squad: baseState.squad.map((s) =>
+        s.player.id === injuredTarget.player.id
+          ? { ...s, player: { ...s.player, status: "i", chanceOfPlaying: 0 } }
+          : s
+      ),
+    },
+  };
+
+  const haalandId = linkedCtx.dataset.players.find(
+    (p) => p.webName.toLowerCase() === "haaland"
+  )?.id;
+  const replacementFwd = linkedCtx.dataset.players.find(
+    (p) =>
+      p.position.id === 4 &&
+      p.status === "a" &&
+      p.id !== haalandId &&
+      !linkedCtx.ownedPlayerIds.has(p.id)
+  );
+  const ownedWithoutHaaland = new Set(linkedCtx.ownedPlayerIds);
+  if (haalandId) ownedWithoutHaaland.delete(haalandId);
+  if (replacementFwd) ownedWithoutHaaland.add(replacementFwd.id);
+
+  const squadBList = baseState.squad.map((s) => {
+    const cleanP = { ...s.player, status: "a", chanceOfPlaying: 100 };
+    if (haalandId && replacementFwd && s.player.id === haalandId) {
+      return { ...s, player: { ...replacementFwd, status: "a", chanceOfPlaying: 100 } };
+    }
+    return { ...s, player: cleanP };
+  });
+  const startersBList = baseState.starters.map((s) => {
+    const cleanP = { ...s.player, status: "a", chanceOfPlaying: 100 };
+    if (haalandId && replacementFwd && s.player.id === haalandId) {
+      return { ...s, player: { ...replacementFwd, status: "a", chanceOfPlaying: 100 } };
+    }
+    return { ...s, player: cleanP };
+  });
+  const squadBState = {
+    ...baseState,
+    freeTransfersAvailable: 5, // 5 FT burn risk
+    bankTenths: 4, // £0.4m bank
+    squad: squadBList,
+    starters: startersBList,
+  };
+  const ctxSquadB = {
+    ...linkedCtx,
+    gwPhase: "pre_deadline" as const,
+    ownedPlayerIds: ownedWithoutHaaland,
+    openGwState: squadBState,
+    horizonMap: new Map([[linkedCtx.openGwId, squadBState]]),
+  };
+  const ctxLiveC = {
+    ...linkedCtx,
+    gwPhase: "live" as const,
+  };
+
+  const signalsA = diagnoseSquadSignals({ ctx: ctxSquadA });
+  const signalsB = diagnoseSquadSignals({ ctx: ctxSquadB });
+  const signalsLiveC = diagnoseSquadSignals({ ctx: ctxLiveC });
+
+  assert.ok(
+    signalsA.some((s) => s.signalKey.startsWith("sig:injured:")),
+    "Squad A with injured starter must diagnose sig:injured"
+  );
+  assert.ok(
+    signalsA.some((s) => s.signalKey.startsWith("sig:idle_bank:")),
+    "Squad A with £3.4m bank must diagnose sig:idle_bank"
+  );
+  assert.ok(
+    signalsB.some((s) => s.signalKey.startsWith("sig:five_ft:")),
+    "Squad B with 5 FT must diagnose sig:five_ft"
+  );
+  assert.ok(
+    signalsB.some((s) => s.signalKey.startsWith("sig:missing_star:")),
+    "Squad B without Haaland must diagnose sig:missing_star"
+  );
+  assert.notEqual(
+    signalsA[0]?.signalKey,
+    signalsB[0]?.signalKey,
+    "Distinct squads must produce distinct top diagnostic signals"
+  );
+  assert.ok(
+    signalsLiveC.some((s) => s.item.id === "live_what_if") &&
+      signalsLiveC.some((s) => s.item.id === "live_threats"),
+    "Live GW phase must diagnose live_what_if and live_threats signals"
+  );
+
+  // Verify buy_player_route handler runs cleanly for a non-owned target
+  if (haalandId) {
+    const buyRouteRes = await answerAskGuidedQuestion({
+      questionId: "buy_player_route",
+      params: { playerId: haalandId },
+      ctx: ctxSquadB,
+    });
+    assert.equal(buyRouteRes.personalized, true);
+    assert.ok(buyRouteRes.answerAr.includes("Haaland") && buyRouteRes.answerEn.includes("Haaland"));
+  }
+
+  // ── 10C. Phase 2: Tactical Verdict Composer, 4 New Interactive Flows & Dynamic Follow-Ups ─
+  assert.ok(
+    linkedGuidedBoot.questions.some(
+      (q) => q.id === "evaluate_my_transfer" && q.pickerKind === "evaluate_transfer"
+    ),
+    "evaluate_my_transfer interactive picker must be registered in guided catalog"
+  );
+  assert.ok(
+    linkedGuidedBoot.questions.some(
+      (q) => q.id === "buy_player_route" && q.pickerKind === "buy_target_player"
+    ),
+    "buy_player_route interactive picker must be registered in guided catalog"
+  );
+  assert.ok(
+    linkedGuidedBoot.questions.some(
+      (q) => q.id === "start_vs_bench" && q.pickerKind === "start_vs_bench"
+    ),
+    "start_vs_bench interactive picker must be registered in guided catalog"
+  );
+  assert.ok(
+    linkedGuidedBoot.questions.some(
+      (q) => q.id === "scout_by_filter" && q.pickerKind === "scout_filter"
+    ),
+    "scout_by_filter interactive picker must be registered in guided catalog"
+  );
+
+  const squadMid = baseState.squad.find((s) => s.player.position.id === 3)?.player;
+  const squadOutfieldA = baseState.starters.find((s) => s.player.position.id >= 2)?.player;
+  const squadOutfieldB = baseState.bench.find((s) => s.player.position.id >= 2)?.player;
+  const marketMidTarget = linkedCtx.dataset.players.find(
+    (p) =>
+      p.position.id === 3 &&
+      p.status === "a" &&
+      !linkedCtx.ownedPlayerIds.has(p.id) &&
+      p.nowCost <= 75
+  );
+
+  const [guidedEvalSwap, guidedStartBench, guidedFilteredScout, guidedTransferTactical] =
+    await Promise.all([
+      squadMid && marketMidTarget
+        ? answerAskGuidedQuestion({
+            questionId: "evaluate_my_transfer",
+            params: { sellId: squadMid.id, buyId: marketMidTarget.id },
+            ctx: linkedCtx,
+          })
+        : Promise.resolve(null),
+      squadOutfieldA && squadOutfieldB
+        ? answerAskGuidedQuestion({
+            questionId: "start_vs_bench",
+            params: { playerA: squadOutfieldA.id, playerB: squadOutfieldB.id },
+            ctx: linkedCtx,
+          })
+        : Promise.resolve(null),
+      answerAskGuidedQuestion({
+        questionId: "scout_by_filter",
+        params: { positionId: 3, maxPriceTenths: 75, sortBy: "horizon_xpts" },
+        ctx: linkedCtx,
+      }),
+      answerAskGuidedQuestion({ questionId: "my_best_transfer", ctx: linkedCtx }),
+    ]);
+
+  // Verify structured Verdict + bullets on Captaincy & Transfer replies
+  assert.ok(
+    guidedCapLinked.answerAr.includes("**الحكم") &&
+      guidedCapLinked.answerAr.includes("\n\n- ") &&
+      guidedCapLinked.answerEn.includes("**Verdict"),
+    `Captaincy reply must include structured verdict + bullets; got: ${guidedCapLinked.answerAr}`
+  );
+  assert.ok(
+    guidedTransferTactical.answerAr.includes("**الحكم:**") &&
+      guidedTransferTactical.followUps.some((f) => f.pickerKind === "evaluate_transfer"),
+    "Best transfer reply must emit structured verdict and picker-enabled evaluate follow-up"
+  );
+
+  if (guidedEvalSwap) {
+    assert.equal(guidedEvalSwap.blocks[0]?.kind, "transfer_plan");
+    assert.ok(
+      guidedEvalSwap.answerAr.includes("**الحكم:**") &&
+        guidedEvalSwap.answerEn.includes("**Verdict:**")
+    );
+    assert.ok(
+      guidedEvalSwap.followUps.some((f) => f.questionId === "compare_two_players"),
+      "evaluate_my_transfer must suggest comparing the two evaluated players"
+    );
+  }
+  if (guidedStartBench) {
+    assert.equal(guidedStartBench.blocks[0]?.kind, "player_compare");
+    assert.ok(
+      guidedStartBench.answerAr.includes("**الحكم") &&
+        guidedStartBench.answerEn.includes("Verdict:**")
+    );
+  }
+  assert.equal(guidedFilteredScout.blocks[0]?.kind, "scout_list");
+  if (guidedFilteredScout.blocks[0]?.kind === "scout_list") {
+    for (const p of guidedFilteredScout.blocks[0].players) {
+      assert.equal(p.positionId, 3, "scout_by_filter must honor positionId=3 (MID)");
+      assert.ok(p.priceTenths <= 75, `scout_by_filter must honor <= £7.5m; got ${p.webName} £${p.priceTenths / 10}m`);
+      assert.ok(!linkedCtx.ownedPlayerIds.has(p.playerId), `scout_by_filter must exclude owned player ${p.webName}`);
+    }
+  }
+
+  // ── 10D. Phase 3: Manager Playstyle Lens (Safe / Balanced / Aggressive) ─
+  const { resolveDefaultManagerStyle } = await import("../src/lib/ask-types");
+  assert.equal(resolveDefaultManagerStyle(45_000), "safe");
+  assert.equal(resolveDefaultManagerStyle(500_000), "balanced");
+  assert.equal(resolveDefaultManagerStyle(2_100_000), "aggressive");
+  assert.equal(resolveDefaultManagerStyle(null), "balanced");
+
+  const [
+    bootSafe,
+    bootAgg,
+    capSafe,
+    capAgg,
+    diffSafe,
+    diffAgg,
+    xptsAgg,
+    transferSafe,
+  ] = await Promise.all([
+    buildAskGuidedBootstrap(linkedCtx, "safe"),
+    buildAskGuidedBootstrap(linkedCtx, "aggressive"),
+    answerAskGuidedQuestion({ questionId: "my_captain", style: "safe", ctx: linkedCtx }),
+    answerAskGuidedQuestion({ questionId: "my_captain", style: "aggressive", ctx: linkedCtx }),
+    answerAskGuidedQuestion({ questionId: "scout_differentials", style: "safe", ctx: linkedCtx }),
+    answerAskGuidedQuestion({ questionId: "scout_differentials", style: "aggressive", ctx: linkedCtx }),
+    answerAskGuidedQuestion({ questionId: "scout_xpts", style: "aggressive", ctx: linkedCtx }),
+    answerAskGuidedQuestion({ questionId: "my_best_transfer", style: "safe", ctx: linkedCtx }),
+  ]);
+
+  assert.equal(bootSafe.managerStyle, "safe");
+  assert.equal(bootAgg.managerStyle, "aggressive");
+  assert.equal(capSafe.style, "safe");
+  assert.equal(capAgg.style, "aggressive");
+  assert.notEqual(
+    capSafe.answerAr,
+    capAgg.answerAr,
+    "Safe and Aggressive lenses must produce distinct captaincy verdicts"
+  );
+  assert.ok(
+    capSafe.answerAr.includes("أسلوب آمن") && capAgg.answerAr.includes("أسلوب هجومي"),
+    "Captaincy verdicts must clearly communicate the active risk lens"
+  );
+
+  // Aggressive differentials must tighten ownership cap strictly to <= 10%
+  assert.equal(diffAgg.blocks[0]?.kind, "scout_list");
+  if (diffAgg.blocks[0]?.kind === "scout_list") {
+    for (const p of diffAgg.blocks[0].players) {
+      assert.ok(
+        p.ownershipPct <= 10.01,
+        `Aggressive scout_differentials must enforce <=10% ownership; got ${p.webName} (${p.ownershipPct}%)`
+      );
+    }
+  }
+  assert.equal(diffSafe.blocks[0]?.kind, "scout_list");
+  assert.equal(xptsAgg.blocks[0]?.kind, "scout_list");
+  if (xptsAgg.blocks[0]?.kind === "scout_list") {
+    assert.equal(
+      xptsAgg.blocks[0].sortBy,
+      "haul_prob",
+      "Aggressive scout_xpts must sort by haul_prob ceiling"
+    );
+  }
+  // Safe transfer plan must NEVER emit a -4 hit plan
+  if (transferSafe.blocks[0]?.kind === "transfer_plan") {
+    for (const plan of transferSafe.blocks[0].plans) {
+      assert.equal(
+        plan.hitCost,
+        0,
+        "Safe style transfer plan must filter out -4 hit routes"
+      );
+    }
+  }
+
+  // ── 10E. Self-Adapting xPts 4.5 Club/Player Intelligence & Tactical Prose ─
+  {
+    const {
+      computeIterativeClubStrengths,
+      computeLeagueStrengthAverages,
+    } = await import("../src/lib/xpts");
+    const synthClubs = Array.from({ length: 20 }, (_, i) => ({
+      id: i + 1,
+      strength: 3,
+      strengthAttackHome: 0,
+      strengthAttackAway: 0,
+      strengthDefHome: 0,
+      strengthDefAway: 0,
+      rawOverallHome: 3,
+      rawOverallAway: 3,
+      homePlayed: 15,
+      homeGoalsFor: 20,
+      homeGoalsAgainst: 20,
+      awayPlayed: 15,
+      awayGoalsFor: 18,
+      awayGoalsAgainst: 22,
+      teamTotalXg: 38,
+      teamTotalXgc: 38,
+    }));
+    const synthFixtures: Array<{
+      homeTeamId: number;
+      awayTeamId: number;
+      gameweekId: number;
+      homeGoals: number;
+      awayGoals: number;
+      homeXg: number;
+      awayXg: number;
+    }> = [];
+    for (let gw = 1; gw <= 30; gw++) {
+      for (let m = 0; m < 10; m++) {
+        const h = ((m + gw) % 20) + 1;
+        const a = ((m + gw + 10) % 20) + 1;
+        const rateGa = (tid: number) =>
+          tid === 1 ? (gw <= 20 ? 0.6 : 2.9) : tid === 2 ? (gw <= 20 ? 2.5 : 0.4) : 1.35;
+        synthFixtures.push({
+          homeTeamId: h,
+          awayTeamId: a,
+          gameweekId: gw,
+          homeGoals: Math.round(rateGa(a)),
+          awayGoals: Math.round(rateGa(h)),
+          homeXg: rateGa(a),
+          awayXg: rateGa(h),
+        });
+      }
+    }
+    const gw15Map = computeIterativeClubStrengths(
+      synthClubs,
+      synthFixtures.filter((f) => f.gameweekId <= 15)
+    );
+    const gw15Avg = computeLeagueStrengthAverages(gw15Map.values());
+    const gw30Map = computeIterativeClubStrengths(synthClubs, synthFixtures);
+    const gw30Avg = computeLeagueStrengthAverages(gw30Map.values());
+    const leakRatio = (
+      map: typeof gw15Map,
+      avg: typeof gw15Avg,
+      id: number
+    ) => {
+      const s = map.get(id)!;
+      return 0.5 * (avg.defHome / s.strengthDefHome + avg.defAway / s.strengthDefAway);
+    };
+    assert.ok(
+      leakRatio(gw15Map, gw15Avg, 1) < 1.02 &&
+        leakRatio(gw30Map, gw30Avg, 1) > 1.3,
+      "Club collapsing in GW21-30 must automatically shift from fortress to leaking"
+    );
+    assert.ok(
+      leakRatio(gw15Map, gw15Avg, 2) > 1.4 &&
+        leakRatio(gw30Map, gw30Avg, 2) < 0.9,
+      "Club tightening in GW21-30 must automatically shift from leaking to fortress"
+    );
+
+    const hulDossier = await answerAskGuidedQuestion({
+      questionId: "club_dossier",
+      params: { club: "HUL" },
+      ctx: guestCtx,
+    });
+    assert.ok(
+      hulDossier.answerAr.includes("Hull City") &&
+        hulDossier.answerAr.includes("آخر 5 جولات") &&
+        hulDossier.answerEn.includes("Hull City") &&
+        hulDossier.answerEn.includes("last 5 GWs"),
+      "Club dossier must include live table & recent-5 momentum narrative"
+    );
+
+    const standingsRes = await answerAskGuidedQuestion({
+      questionId: "pl_standings",
+      ctx: guestCtx,
+    });
+    assert.ok(
+      standingsRes.answerAr.includes("آخر 5 جولات") &&
+        standingsRes.answerEn.includes("last 5 GWs"),
+      "PL standings reply must synthesize live defensive leaders & recent leakers"
+    );
+
+    // Every player must carry live participationTier & formState
+    const samplePlayers = guestCtx.dataset.players.slice(0, 50);
+    assert.ok(
+      samplePlayers.every(
+        (p) =>
+          Boolean(p.tacticalProfile?.participationTier) &&
+          Boolean(p.tacticalProfile?.formState)
+      ),
+      "All PlannerPlayers must carry orthogonal participationTier & formState profiles"
+    );
+  }
+
   console.log(
-    `[ask:check] Guided Zero-AI Mode, Experience Switch & Custom FAQ Studio verified (${linkedGuidedBoot.questions.length} guided entries)`
+    `[ask:check] Guided Zero-AI Mode, Phase 1 + Phase 2 + Phase 3 Style Lens + Adaptive Intelligence 4.5 verified (${linkedGuidedBoot.questions.length} guided entries, A=${signalsA.length} sigs, B=${signalsB.length} sigs, Live=${signalsLiveC.length} sigs)`
   );
 
   console.log(

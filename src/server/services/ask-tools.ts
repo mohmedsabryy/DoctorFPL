@@ -728,6 +728,10 @@ async function toolGetCaptaincyAnalysis(
   const toLlmExtraOption = (p: PlannerPlayer) => {
     const fixtures = ctx.dataset.teamFixtures[p.team.id]?.[gwId] ?? [];
     const firstFix = fixtures[0];
+    const oppHealth = firstFix
+      ? ctx.dataset.clubHealthByTeamId?.[firstFix.opponentId]
+      : undefined;
+    const tp = p.tacticalProfile;
     return {
       name: p.webName,
       team: p.team.shortName,
@@ -735,12 +739,21 @@ async function toolGetCaptaincyAnalysis(
       opp: formatFixturesStr(p.team.id),
       fdr: clampFdr(firstFix?.difficulty ?? 5),
       isDoubleGw: fixtures.length > 1,
+      oppRank: oppHealth?.leagueRank ?? null,
+      oppDefTrend: oppHealth?.defTrend ?? null,
+      oppRecent5Ga: oppHealth?.recent5Ga ?? null,
+      oppNo2PlusStreak: oppHealth?.no2PlusStreak ?? null,
       gwXpts: round1(getPlayerGwXpts(p, gwId)),
       haulProbPct: Math.round(getPlayerGwHaulProb(p, gwId) * 100),
       form: round1(p.form ?? 0),
       ownPct: round1(p.selectedByPercent ?? 0),
       isPenaltyTaker: p.penaltiesOrder === 1,
-      trajectory: p.tacticalProfile?.trajectory ?? "steady",
+      trajectory: tp?.trajectory ?? "steady",
+      participationTier: tp?.participationTier ?? "rotation",
+      formState: tp?.formState ?? "steady",
+      seasonStarts: `${p.starts ?? 0}/${p.teamFinishedFixtures ?? 0}`,
+      recent5Xg: tp?.recent5Xg ?? 0,
+      recent5Goals: tp?.recent5Goals ?? 0,
     };
   };
 
@@ -759,6 +772,11 @@ async function toolGetCaptaincyAnalysis(
       scopedToSquad,
       candidates: candidates.map((c) => {
         const rawP = ctx.playerById.get(c.playerId);
+        const fxs = ctx.dataset.teamFixtures[c.teamId]?.[gwId] ?? [];
+        const oppHealth = fxs[0]
+          ? ctx.dataset.clubHealthByTeamId?.[fxs[0].opponentId]
+          : undefined;
+        const tp = rawP?.tacticalProfile;
         return {
           name: c.webName,
           team: c.teamShort,
@@ -766,6 +784,10 @@ async function toolGetCaptaincyAnalysis(
           opp: formatFixturesStr(c.teamId),
           fdr: c.fdr,
           isDoubleGw: c.isDoubleGw,
+          oppRank: oppHealth?.leagueRank ?? null,
+          oppDefTrend: oppHealth?.defTrend ?? null,
+          oppRecent5Ga: oppHealth?.recent5Ga ?? null,
+          oppNo2PlusStreak: oppHealth?.no2PlusStreak ?? null,
           gwXpts: c.gwXpts,
           haulProbPct: Math.round(c.haulProb * 100),
           form: round1(rawP?.form ?? 0),
@@ -773,7 +795,12 @@ async function toolGetCaptaincyAnalysis(
           roleTag: c.roleTag,
           rotationRisk: c.rotationRisk,
           isPenaltyTaker: rawP?.penaltiesOrder === 1,
-          trajectory: rawP?.tacticalProfile?.trajectory ?? "steady",
+          trajectory: tp?.trajectory ?? "steady",
+          participationTier: tp?.participationTier ?? "rotation",
+          formState: tp?.formState ?? "steady",
+          seasonStarts: `${rawP?.starts ?? 0}/${rawP?.teamFinishedFixtures ?? 0}`,
+          recent5Xg: tp?.recent5Xg ?? 0,
+          recent5Goals: tp?.recent5Goals ?? 0,
           allTimeCapPct: c.allTimeCapPct,
           isCurrentCaptain: c.isCurrentCaptain,
           isCurrentVice: c.isCurrentVice,
@@ -1870,6 +1897,16 @@ async function toolComparePlayers(
           xgTotal: round2(rawP?.expectedGoals ?? 0),
           xaTotal: round2(rawP?.expectedAssists ?? 0),
           xgiTotal: round2(rawP?.expectedGoalInvolvements ?? 0),
+          participationTier: rawP?.tacticalProfile?.participationTier ?? "rotation",
+          formState: rawP?.tacticalProfile?.formState ?? "steady",
+          seasonStartPct: rawP?.tacticalProfile?.seasonStartPct ?? 0,
+          avgStartMins: rawP?.tacticalProfile?.avgStartMins ?? 0,
+          recent5Starts: rawP?.tacticalProfile?.recent5Starts ?? 0,
+          recent5Xg: rawP?.tacticalProfile?.recent5Xg ?? 0,
+          recent5Xa: rawP?.tacticalProfile?.recent5Xa ?? 0,
+          recent5Goals: rawP?.tacticalProfile?.recent5Goals ?? 0,
+          recent5Assists: rawP?.tacticalProfile?.recent5Assists ?? 0,
+          seasonXgiDelta: rawP?.tacticalProfile?.seasonXgiDelta ?? 0,
           penaltiesOrder: rawP?.penaltiesOrder ?? null,
           cornersOrder: rawP?.cornersOrder ?? null,
           freekicksOrder: rawP?.freekicksOrder ?? null,
@@ -2033,6 +2070,12 @@ async function toolScoutPlayers(
       if (p.status === "i" || p.status === "s" || p.status === "u") return false;
       if (p.chanceOfPlaying !== null && p.chanceOfPlaying < 75) return false;
       if (p.tacticalProfile?.trajectory === "dropped_risk") return false;
+      if (
+        p.tacticalProfile?.participationTier === "fringe" ||
+        p.tacticalProfile?.participationTier === "impact_sub"
+      ) {
+        return false;
+      }
       if (getPlayerGwXpts(p, gwId) <= 0.4 && getPlayerHorizonXpts(p, gwId, horizonGws) <= 2) {
         return false;
       }
@@ -2092,8 +2135,25 @@ async function toolScoutPlayers(
         return (p.form ?? 0) + hXp * 0.1;
       case "defcon":
         return (p.tacticalProfile?.calibratedDefcon90 ?? 0) + hXp * 0.2;
-      case "differential":
-        return hXp * (1 - Math.min(0.6, own / 100));
+      case "differential": {
+        const tier = p.tacticalProfile?.participationTier;
+        const partMult =
+          tier === "ironman"
+            ? 1.06
+            : tier === "nailed"
+              ? 1.02
+              : tier === "rotation"
+                ? 0.9
+                : 0.78;
+        const formState = p.tacticalProfile?.formState;
+        const formMult =
+          formState === "overdue" || formState === "surging"
+            ? 1.04
+            : formState === "cold"
+              ? 0.94
+              : 1.0;
+        return hXp * partMult * formMult * (1 - Math.min(0.18, own / 120));
+      }
       case "value_per_million":
       case "value":
         return hXp / Math.max(40, p.nowCost);
@@ -2221,6 +2281,16 @@ async function toolScoutPlayers(
           bonus: p.bonus ?? 0,
           xgi: p.xgi ?? 0,
           minutes: p.minutes ?? 0,
+          starts: ctx.playerById.get(p.playerId)?.starts ?? 0,
+          participationTier:
+            ctx.playerById.get(p.playerId)?.tacticalProfile?.participationTier ??
+            "rotation",
+          formState:
+            ctx.playerById.get(p.playerId)?.tacticalProfile?.formState ?? "steady",
+          recent5Xg:
+            ctx.playerById.get(p.playerId)?.tacticalProfile?.recent5Xg ?? 0,
+          recent5Goals:
+            ctx.playerById.get(p.playerId)?.tacticalProfile?.recent5Goals ?? 0,
           transfersInGw: p.transfersInEvent ?? 0,
           transfersOutGw: p.transfersOutEvent ?? 0,
           status: p.status,
@@ -2749,10 +2819,18 @@ async function toolGetPriceChangeOutlook(
     blockScope = "fallers";
   }
 
+  const squadSafeTonight =
+    args.scope === "my_squad" &&
+    requestedIds.length === 0 &&
+    focusPlayers.length === 0;
+
+  if (squadSafeTonight) {
+    blockScope = "both";
+  }
+
   const hasBlockContent =
     focusPlayers.length > 0 ||
     (blockScope !== "players" &&
-      blockScope !== "my_squad" &&
       (riserItems.length > 0 || fallerItems.length > 0));
 
   const uiBlock: AskPriceOutlookBlock | null = hasBlockContent
@@ -2775,6 +2853,7 @@ async function toolGetPriceChangeOutlook(
       nextPriceDeadlineIso: board.nextDeadlineIso,
       likelyRisersTonight: board.summary.likelyRisersTonight,
       likelyFallersTonight: board.summary.likelyFallersTonight,
+      squadSafeTonight,
       ...(unresolvedPlayers.length > 0 ? { unresolvedPlayers } : {}),
       requestedPlayers: targetPlayers,
       squadMovers: squadAtRisk,
@@ -3120,15 +3199,24 @@ async function toolGetLeagueAndClubIntel(
     llmData: {
       mode: "standings",
       focusClub: focusIdx >= 0 ? allClubRows[focusIdx] : null,
-      table: allClubRows.map((c) => ({
-        rank: c.leagueRank,
-        club: c.teamShort,
-        name: c.teamName,
-        played: c.played,
-        pts: c.points,
-        last5Gf: c.recent5Gf,
-        last5Ga: c.recent5Ga,
-      })),
+      table: allClubRows.map((c) => {
+        const h = healthMap[c.teamId];
+        return {
+          rank: c.leagueRank,
+          club: c.teamShort,
+          name: c.teamName,
+          played: c.played,
+          pts: c.points,
+          seasonGf: h?.seasonGf ?? 0,
+          seasonGa: h?.seasonGa ?? 0,
+          cleanSheets: h?.cleanSheets ?? 0,
+          no2PlusStreak: h?.no2PlusStreak ?? 0,
+          defTrend: h?.defTrend ?? "steady",
+          attTrend: h?.attTrend ?? "steady",
+          last5Gf: c.recent5Gf,
+          last5Ga: c.recent5Ga,
+        };
+      }),
     },
   };
 }
@@ -3140,7 +3228,14 @@ async function toolGetDoctorIntel(
     players?: Array<string | number>;
     club?: string | number | null;
     teamId?: number | null;
-    topic?: "all" | "injuries" | "suspensions" | "press" | "lineups";
+    topic?:
+      | "all"
+      | "injuries"
+      | "suspensions"
+      | "press"
+      | "press_conferences"
+      | "lineups"
+      | "editorial";
     query?: string;
     gwId?: number | null;
     backgroundOnly?: boolean;
@@ -3171,7 +3266,8 @@ async function toolGetDoctorIntel(
   if (resolvedClub) targetTeamIds.add(resolvedClub.id);
   for (const p of matchedPlayers) targetTeamIds.add(p.team.id);
 
-  const topic = args.topic ?? "all";
+  const topic =
+    args.topic === "press_conferences" ? "press" : (args.topic ?? "all");
   const normQuery = normalizeSearchToken(args.query ?? "");
   const queryMentionsInjuries =
     topic === "injuries" ||
@@ -3438,6 +3534,13 @@ async function toolGetDoctorIntel(
 
   // 2. Predicted Lineups + Exclusive Doctor's Notes
   if (lineupsHub && (!isScoped || targetTeamIds.size > 0 || Boolean(normQuery))) {
+    const ownedTeamIds = new Set<number>();
+    if (ctx.openGwState) {
+      for (const s of ctx.openGwState.squad) {
+        ownedTeamIds.add(s.player.team.id);
+      }
+    }
+
     const matchingClubs = lineupsHub.clubLineups.filter((club) => {
       if (targetTeamIds.size > 0) return targetTeamIds.has(club.team.id);
       if (normQuery) {
@@ -3446,10 +3549,34 @@ async function toolGetDoctorIntel(
         );
         return noteHay.includes(normQuery);
       }
+      if (topic === "lineups") {
+        return club.lineup.players.length > 0;
+      }
       return Boolean(club.lineup.notesAr || club.lineup.notesEn);
     });
 
-    for (const club of matchingClubs.slice(0, 3)) {
+    const orderedClubs =
+      topic === "lineups" && !isScoped
+        ? [...matchingClubs].sort((a, b) => {
+            const ownDiff =
+              (ownedTeamIds.has(b.team.id) ? 1 : 0) -
+              (ownedTeamIds.has(a.team.id) ? 1 : 0);
+            if (ownDiff !== 0) return ownDiff;
+            const noteDiff =
+              (b.lineup.notesAr || b.lineup.notesEn ? 1 : 0) -
+              (a.lineup.notesAr || a.lineup.notesEn ? 1 : 0);
+            if (noteDiff !== 0) return noteDiff;
+            const rankA =
+              ctx.dataset.clubHealthByTeamId?.[a.team.id]?.leagueRank ?? 20;
+            const rankB =
+              ctx.dataset.clubHealthByTeamId?.[b.team.id]?.leagueRank ?? 20;
+            return rankA - rankB;
+          })
+        : matchingClubs;
+
+    const clubSliceLimit = topic === "lineups" && !isScoped ? 6 : 3;
+
+    for (const club of orderedClubs.slice(0, clubSliceLimit)) {
       const doctorNote =
         ctx.locale === "ar"
           ? club.lineup.notesAr || club.lineup.notesEn
@@ -3519,8 +3646,11 @@ async function toolGetDoctorIntel(
             credibility: null,
           });
         }
-      } else if (resolvedClub && club.team.id === resolvedClub.id) {
-        // Club-level predicted XI query ("التشكيل المتوقع لأرسنال؟")
+      } else if (
+        (resolvedClub && club.team.id === resolvedClub.id) ||
+        (topic === "lineups" && !isScoped)
+      ) {
+        // Club-level or league-wide predicted XI query ("التشكيلات المتوقعة للجولة")
         const sortedStarters = [...club.lineup.players]
           .sort((a, b) => a.slot - b.slot)
           .map((s) => ({
@@ -3575,7 +3705,9 @@ async function toolGetDoctorIntel(
         })
       : activeGwPress;
 
-    for (const pc of matchedPress.slice(0, 3)) {
+    const pressSliceLimit = topic === "press" && !isScoped ? 6 : 3;
+
+    for (const pc of matchedPress.slice(0, pressSliceLimit)) {
       const body =
         ctx.locale === "ar"
           ? pc.bodyAr || pc.bodyEn
@@ -3622,10 +3754,15 @@ async function toolGetDoctorIntel(
         }
         return false;
       }
+      if (topic === "editorial") {
+        return true;
+      }
       return post.kind === "LEAK" || post.isPinned;
     });
 
-    for (const post of matchedPosts.slice(0, 2)) {
+    const editorialSliceLimit = topic === "editorial" && !isScoped ? 6 : 2;
+
+    for (const post of matchedPosts.slice(0, editorialSliceLimit)) {
       const title =
         ctx.locale === "ar"
           ? post.titleAr || post.titleEn || post.slug
@@ -3648,25 +3785,31 @@ async function toolGetDoctorIntel(
     }
   }
 
-  // Fair balanced interleave across categories (up to 6 items); give priority to
-  // injuries/suspensions when explicitly requested so full club/league lists show cleanly.
+  // Strict topic isolation when explicitly requested; balanced interleave for "all".
   const isInjuryOrCardFocus =
     topic === "injuries" ||
     topic === "suspensions" ||
     (injuryItems.length > 0 && (queryMentionsInjuries || queryMentionsSuspensions));
-  const balancedItems: AskIntelItem[] = isInjuryOrCardFocus
-    ? [
-        ...injuryItems.slice(0, 5),
-        ...noteItems.slice(0, 1),
-        ...pressItems.slice(0, 1),
-      ].slice(0, 6)
-    : [
-        ...injuryItems.slice(0, 2),
-        ...noteItems.slice(0, 2),
-        ...pressItems.slice(0, 2),
-        ...lineupItems.slice(0, 2),
-        ...editorialItems.slice(0, 2),
-      ].slice(0, 6);
+  const balancedItems: AskIntelItem[] =
+    topic === "press"
+      ? pressItems.slice(0, 6)
+      : topic === "lineups"
+        ? [...lineupItems.slice(0, 5), ...noteItems.slice(0, 2)].slice(0, 6)
+        : topic === "editorial"
+          ? editorialItems.slice(0, 6)
+          : isInjuryOrCardFocus
+            ? [
+                ...injuryItems.slice(0, 5),
+                ...noteItems.slice(0, 1),
+                ...pressItems.slice(0, 1),
+              ].slice(0, 6)
+            : [
+                ...injuryItems.slice(0, 2),
+                ...noteItems.slice(0, 2),
+                ...pressItems.slice(0, 2),
+                ...lineupItems.slice(0, 2),
+                ...editorialItems.slice(0, 2),
+              ].slice(0, 6);
 
   const uiBlock: AskDoctorIntelBlock | null =
     !args.backgroundOnly && balancedItems.length > 0

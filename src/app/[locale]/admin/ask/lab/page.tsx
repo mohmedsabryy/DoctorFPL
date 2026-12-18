@@ -105,6 +105,11 @@ export default async function AdminAskAiLabPage({
     deadlineIso: ctx.deadlineIso,
     signedIn: true,
     isStaff: true,
+    user: {
+      name: actor.name,
+      email: actor.email,
+      image: actor.image,
+    },
     quota,
     serviceStatus,
     manager: ctx.managerBadge,

@@ -37,6 +37,7 @@ import { AskFplIdDialog } from "@/components/ask/ask-fpl-id-dialog";
 import { AskMarkdown, resolveAskTextDirection } from "@/components/ask/ask-markdown";
 import { Container } from "@/components/container";
 import { useActiveLocale } from "@/components/locale-provider";
+import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@/components/ui/button";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
@@ -1072,8 +1073,21 @@ export function AskHub({
                       return (
                         <div
                           key={msg.localId}
-                          className="flex justify-end"
+                          className="flex flex-col items-end gap-1.5"
                         >
+                          {initialBootstrap.user ? (
+                            <div className="flex items-center gap-1.5 px-1">
+                              <span className="text-micro font-bold text-muted-foreground">
+                                {copy.guided.speakerYou}
+                              </span>
+                              <UserAvatar
+                                image={initialBootstrap.user.image}
+                                name={initialBootstrap.user.name}
+                                email={initialBootstrap.user.email ?? undefined}
+                                className="size-5 bg-navy text-micro ring-2 ring-white shadow-2xs"
+                              />
+                            </div>
+                          ) : null}
                           <div
                             dir={bubbleDir}
                             className="ask-user-bubble max-w-[85%] rounded-2xl rounded-ee-sm px-4 py-2.5 text-start text-sm font-semibold leading-relaxed sm:max-w-[78%] sm:text-base"
@@ -1089,7 +1103,7 @@ export function AskHub({
                         key={msg.localId}
                         className="space-y-3"
                       >
-                        {/* Live Tool-Step Progress Indicator */}
+                        {/* Live Tool-Step Progress or Bouncing Typing Dots */}
                         {msg.activeStep ? (
                           <div className="inline-flex items-center gap-2 rounded-full border border-pitch-strong/30 bg-white px-3 py-1.5 text-xs font-bold text-navy shadow-2xs">
                             <span
@@ -1097,6 +1111,19 @@ export function AskHub({
                               className="ask-status-dot size-2 rounded-full bg-pitch-strong"
                             />
                             <span>{copy.steps[msg.activeStep]}</span>
+                          </div>
+                        ) : msg.isStreaming && !msg.content ? (
+                          <div
+                            role="status"
+                            aria-live="polite"
+                            className="ask-card-surface inline-flex items-center gap-1.5 rounded-2xl rounded-ss-sm border-s-4 border-s-pitch-strong px-4 py-3.5"
+                          >
+                            <span aria-hidden="true" className="ask-typing-dot" />
+                            <span aria-hidden="true" className="ask-typing-dot" />
+                            <span aria-hidden="true" className="ask-typing-dot" />
+                            <span className="sr-only">
+                              {copy.guided.typingAnswer}
+                            </span>
                           </div>
                         ) : null}
 
@@ -1121,6 +1148,7 @@ export function AskHub({
                               content={msg.content}
                               locale={locale}
                               isStreaming={msg.isStreaming}
+                              showCursor={msg.isStreaming}
                             />
 
                             {/* Subtle Utility Row (Copy + Feedback) */}

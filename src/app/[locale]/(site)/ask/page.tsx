@@ -17,6 +17,7 @@ import { recordAskSecurityMetric } from "@/lib/ask-security";
 import {
   ASK_VISITOR_COOKIE,
   type AskBootstrapPayload,
+  type AskUserAvatarProfile,
 } from "@/lib/ask-types";
 import { resolveClientIpFromHeaders } from "@/lib/client-ip";
 import { isValidManagerId } from "@/lib/fpl-api";
@@ -59,14 +60,26 @@ async function AskDoctorStreamed({ locale }: { locale: Locale }) {
   const userId = session?.user?.id ?? null;
   let role: string | null = null;
   let accountFplId: number | null = null;
+  let userProfile: AskUserAvatarProfile | null = null;
 
   if (userId) {
     const dbUser = await prisma.user.findUnique({
       where: { id: userId },
-      select: { role: true, fplManagerId: true },
+      select: {
+        role: true,
+        fplManagerId: true,
+        name: true,
+        email: true,
+        image: true,
+      },
     });
     role = dbUser?.role ?? "USER";
     accountFplId = dbUser?.fplManagerId ?? null;
+    userProfile = {
+      name: dbUser?.name ?? session?.user?.name ?? "",
+      email: dbUser?.email ?? session?.user?.email ?? null,
+      image: dbUser?.image ?? session?.user?.image ?? null,
+    };
   }
 
   const cookieFplRaw = Number(cookieStore.get(LIVE_MANAGER_COOKIE)?.value ?? "");
@@ -139,6 +152,7 @@ async function AskDoctorStreamed({ locale }: { locale: Locale }) {
     deadlineIso: ctx.deadlineIso,
     signedIn: Boolean(userId),
     isStaff: role === "ADMIN" || role === "EDITOR",
+    user: userProfile,
     quota,
     serviceStatus,
     manager: ctx.managerBadge,

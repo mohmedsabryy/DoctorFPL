@@ -1,6 +1,8 @@
 import type {
   PlannerDataset,
   PlannerPlayer,
+  PlayerFormState,
+  PlayerParticipationTier,
   PlayerPriceSignal,
   PlayerRotationRiskLevel,
   PlayerTacticalProfile,
@@ -63,6 +65,38 @@ const RISK_CODE: Record<PlayerRotationRiskLevel, 0 | 1 | 2> = {
   high: 2,
 };
 
+const PARTICIPATION_TIERS: ReadonlyArray<PlayerParticipationTier> = [
+  "ironman",
+  "nailed",
+  "rotation",
+  "impact_sub",
+  "fringe",
+];
+
+const PARTICIPATION_CODE: Record<PlayerParticipationTier, number> = {
+  ironman: 0,
+  nailed: 1,
+  rotation: 2,
+  impact_sub: 3,
+  fringe: 4,
+};
+
+const FORM_STATES: ReadonlyArray<PlayerFormState> = [
+  "surging",
+  "overdue",
+  "steady",
+  "overperforming",
+  "cold",
+];
+
+const FORM_STATE_CODE: Record<PlayerFormState, number> = {
+  surging: 0,
+  overdue: 1,
+  steady: 2,
+  overperforming: 3,
+  cold: 4,
+};
+
 type CompactBreakdownTuple = [
   number,
   number,
@@ -83,6 +117,18 @@ type CompactTacticalTuple = [
   number,
   number,
   0 | 1,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
   number,
 ];
 
@@ -131,6 +177,18 @@ function encodeTacticalProfile(
     profile.recentEwmaXgi90,
     profile.onSuspensionTightrope ? 1 : 0,
     PRICE_SIGNAL_CODE[profile.priceSignal] ?? 2,
+    PARTICIPATION_CODE[profile.participationTier ?? "rotation"] ?? 2,
+    FORM_STATE_CODE[profile.formState ?? "steady"] ?? 2,
+    profile.seasonStartPct ?? 0,
+    profile.avgStartMins ?? 0,
+    profile.recent5Starts ?? 0,
+    profile.recent5Mins ?? 0,
+    profile.recent5Xg ?? 0,
+    profile.recent5Xa ?? 0,
+    profile.recent5Goals ?? 0,
+    profile.recent5Assists ?? 0,
+    profile.seasonXgiDelta ?? 0,
+    profile.recent5XgiDelta ?? 0,
   ];
 }
 
@@ -149,6 +207,18 @@ function decodeTacticalProfile(
     recentEwmaXgi90: tuple[7],
     onSuspensionTightrope: tuple[8] === 1,
     priceSignal: PRICE_SIGNALS[tuple[9]] ?? "stable",
+    participationTier: PARTICIPATION_TIERS[tuple[10]] ?? "rotation",
+    formState: FORM_STATES[tuple[11]] ?? "steady",
+    seasonStartPct: tuple[12] ?? 0,
+    avgStartMins: tuple[13] ?? 0,
+    recent5Starts: tuple[14] ?? 0,
+    recent5Mins: tuple[15] ?? 0,
+    recent5Xg: tuple[16] ?? 0,
+    recent5Xa: tuple[17] ?? 0,
+    recent5Goals: tuple[18] ?? 0,
+    recent5Assists: tuple[19] ?? 0,
+    seasonXgiDelta: tuple[20] ?? 0,
+    recent5XgiDelta: tuple[21] ?? 0,
   };
 }
 

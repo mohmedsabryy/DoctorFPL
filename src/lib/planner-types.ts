@@ -36,6 +36,23 @@ export type PlayerPriceSignal = "rising_soon" | "falling_soon" | "stable";
 export type PlayerMatchRoleKind = "start" | "sub" | "bench";
 export type PlayerRotationRiskLevel = "low" | "medium" | "high";
 
+export type PlayerParticipationTier =
+  | "ironman"
+  | "nailed"
+  | "rotation"
+  | "impact_sub"
+  | "fringe";
+
+export type PlayerFormState =
+  | "surging"
+  | "overdue"
+  | "steady"
+  | "overperforming"
+  | "cold";
+
+export type ClubDefenceTrend = "fortress" | "improving" | "steady" | "leaking";
+export type ClubAttackTrend = "surging" | "steady" | "blunt";
+
 export type PlayerTacticalProfile = {
   /** True for defenders operating in an attacking winger / inverted wing-back role (`De Cuyper`). */
   isOopAttacker: boolean;
@@ -57,6 +74,30 @@ export type PlayerTacticalProfile = {
   onSuspensionTightrope: boolean;
   /** Official FPL price-rise / price-drop momentum signal. */
   priceSignal: PlayerPriceSignal;
+  /** Season + recent participation security tier (`ironman` .. `fringe`). */
+  participationTier?: PlayerParticipationTier;
+  /** Underlying chance-creation vs actual returns state (`surging`, `overdue`, `overperforming`, `cold`). */
+  formState?: PlayerFormState;
+  /** Season starts as percentage (`0..100`) of eligible club fixtures. */
+  seasonStartPct?: number;
+  /** Expected minutes played when starting (`0..90`). */
+  avgStartMins?: number;
+  /** Starts in the club's last `<= 5` finished PL matches (`0..5`). */
+  recent5Starts?: number;
+  /** Minutes played in the club's last `<= 5` finished PL matches. */
+  recent5Mins?: number;
+  /** Opta `xG` accumulated over the last `<= 5` finished PL gameweeks. */
+  recent5Xg?: number;
+  /** Opta `xA` accumulated over the last `<= 5` finished PL gameweeks. */
+  recent5Xa?: number;
+  /** Goals scored over the last `<= 5` finished PL gameweeks. */
+  recent5Goals?: number;
+  /** Assists recorded over the last `<= 5` finished PL gameweeks. */
+  recent5Assists?: number;
+  /** Full-season `xGI - (G + A)`: positive = unlucky/overdue, negative = overperforming. */
+  seasonXgiDelta?: number;
+  /** Last-5-GW `xGI - (G + A)`: positive = recent bad luck with high chance volume. */
+  recent5XgiDelta?: number;
 };
 
 export type PlannerPlayer = PlayerBoardItem & {
@@ -101,6 +142,27 @@ export type PlannerClubHealth = {
   defenceLeakinessRatio: number;
   /** True attacking firepower ratio (`> 1.1` = potent attack; `< 0.85` = blunt attack). */
   attackStrengthRatio: number;
+  /** Full-season goals scored & conceded. */
+  seasonGf?: number;
+  seasonGa?: number;
+  /** Full-season clean sheets & matches conceding `2+` goals. */
+  cleanSheets?: number;
+  conceded2PlusCount?: number;
+  /** Consecutive recent finished PL matches conceding `< 2` goals. */
+  no2PlusStreak?: number;
+  /** Last-5 clean sheets & last-5 matches conceding `2+` goals. */
+  recent5CleanSheets?: number;
+  recent5Conceded2Plus?: number;
+  /** Opponent-adjusted recent-6 defensive multiplier (`< 0.88` tightening, `> 1.14` leaking). */
+  recentDefMomentum?: number;
+  /** Opponent-adjusted recent-6 attacking multiplier (`> 1.14` surging, `< 0.86` blunt). */
+  recentAttMomentum?: number;
+  /** Live self-adapting defensive status label. */
+  defTrend?: ClubDefenceTrend;
+  /** Live self-adapting attacking status label. */
+  attTrend?: ClubAttackTrend;
+  /** Empirical Bayes probability (`0..1`) of conceding `2+` goals in an average PL match. */
+  conceded2PlusRate?: number;
 };
 
 export type PlannerDataset = {

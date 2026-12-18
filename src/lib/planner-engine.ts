@@ -3601,10 +3601,44 @@ function evaluateCandidateMoveSet({
 
     const fin = Math.max(1, inPlayer.teamFinishedFixtures || 1);
     const startRatio = (inPlayer.starts ?? 0) / fin;
-    if (
-      startRatio >= 0.85 ||
+    const inTier = inProfile?.participationTier;
+    if (inTier === "ironman" || startRatio >= 0.85) {
+      strategicAdj += 0.42;
+    } else if (
+      inTier === "nailed" ||
       inProfile?.trajectory === "rising" ||
       inProfile?.trajectory === "returning_star"
+    ) {
+      strategicAdj += 0.28;
+    } else if (inTier === "rotation") {
+      strategicAdj -= 0.24;
+    }
+
+    const inFormState = inProfile?.formState;
+    if (!isExplicitTarget) {
+      if (inFormState === "overdue") {
+        const curInFx0 = dataset.teamFixtures[inPlayer.team.id]?.[ctx.gw]?.[0];
+        const oppLeak = curInFx0
+          ? getOpponentLeakiness(
+              curInFx0.opponentId,
+              curInFx0.difficulty,
+              dataset.clubHealthByTeamId
+            )
+          : 1;
+        strategicAdj += oppLeak >= 1.1 ? 0.4 : 0.22;
+      } else if (inFormState === "surging") {
+        strategicAdj += 0.28;
+      } else if (inFormState === "overperforming") {
+        strategicAdj -= 0.16;
+      } else if (inFormState === "cold") {
+        strategicAdj -= 0.35;
+      }
+    }
+
+    if (
+      allowTargetOverrideId === null &&
+      !outNode.isFlaggedOut &&
+      outProfile?.formState === "cold"
     ) {
       strategicAdj += 0.32;
     }
@@ -4187,13 +4221,27 @@ export function computeCaptaincyAdvice(
               ? -0.35
               : 0;
       const trajectoryEdge =
-        profile?.trajectory === "rising" && !recentTwoBlanks
+        profile?.formState === "surging" && !recentTwoBlanks
           ? 0.42
-          : profile?.trajectory === "due_haul" && s.player.position.id >= 3
-            ? 0.2
-            : profile?.trajectory === "cooling"
+          : profile?.formState === "overdue" && s.player.position.id >= 3
+            ? getMaxOpponentLeak(s) >= 1.1
+              ? 0.42
+              : 0.24
+            : profile?.formState === "cold" || profile?.trajectory === "cooling"
               ? -0.65
-              : 0;
+              : profile?.formState === "overperforming"
+                ? -0.15
+                : 0;
+      const oppHealth0 = s.gwFixtures[0]
+        ? clubHealthByTeamId?.[s.gwFixtures[0].opponentId]
+        : undefined;
+      const fortressPen =
+        !isDgw &&
+        s.player.position.id >= 3 &&
+        oppHealth0?.defTrend === "fortress" &&
+        (oppHealth0.no2PlusStreak ?? 0) >= 3
+          ? -0.28
+          : 0;
       const defconEdge = profile?.isDefconMonster ? 0.15 : 0;
       const homeEdge = isDgw
         ? 0.15
@@ -4230,6 +4278,7 @@ export function computeCaptaincyAdvice(
         trajectoryEdge +
         defconEdge +
         matchupEdge +
+        fortressPen +
         setPieceEdge +
         crisisPen
       );
@@ -4428,13 +4477,15 @@ export function computeLeagueCaptaincyBoard({
             ? -0.35
             : 0;
     const trajEdge =
-      profile?.trajectory === "rising"
+      profile?.formState === "surging"
         ? 0.42
-        : profile?.trajectory === "due_haul" && p.position.id >= 3
-          ? 0.18
-          : profile?.trajectory === "cooling"
+        : profile?.formState === "overdue" && p.position.id >= 3
+          ? 0.28
+          : profile?.formState === "cold" || profile?.trajectory === "cooling"
             ? -0.65
-            : 0;
+            : profile?.formState === "overperforming"
+              ? -0.15
+              : 0;
     const penBonus =
       p.penaltiesOrder === 1
         ? 0.22

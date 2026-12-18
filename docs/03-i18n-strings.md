@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{a}`, `{amount}`, `{ar}`, `{avg}`, `{away}`, `{b}`, `{bank}`, `{bench}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{category}`, `{chance}`, `{channel}`, `{chip}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{form}`, `{formation}`, `{from}`, `{ft}`, `{gain}`, `{gap}`, `{greeting}`, `{gw}`, `{gwPts}`, `{gws}`, `{half}`, `{hit}`, `{home}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPts}`, `{lang}`, `{language}`, `{left}`, `{level}`, `{limit}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{metric}`, `{min}`, `{mins}`, `{month}`, `{moveSummary}`, `{mult}`, `{n}`, `{name}`, `{need}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{owned}`, `{page}`, `{pages}`, `{pct}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{safe}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{slot}`, `{starPts}`, `{starterOut}`, `{stat}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{topCap}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{xgi}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
+(today: `{a}`, `{alt}`, `{altOpp}`, `{altR5ga}`, `{altRank}`, `{altXp}`, `{amount}`, `{ar}`, `{atPart}`, `{attNote}`, `{avg}`, `{avgMins}`, `{away}`, `{b}`, `{bank}`, `{bankAfter}`, `{bench}`, `{bench1}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bestDef}`, `{bestDefGa}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capA}`, `{capB}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{category}`, `{chance}`, `{channel}`, `{cheaper}`, `{chip}`, `{chips}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cs}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{defcon90}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{easy}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{fixtures}`, `{form}`, `{formA}`, `{formB}`, `{formLose}`, `{formWin}`, `{formation}`, `{from}`, `{ft}`, `{futureXp}`, `{fxLose}`, `{fxWin}`, `{ga}`, `{gain}`, `{gainPart}`, `{gap}`, `{gf}`, `{greeting}`, `{gw}`, `{gwEdge}`, `{gwGain}`, `{gwLoseXp}`, `{gwPts}`, `{gwWinXp}`, `{gwWinner}`, `{gwXp}`, `{gws}`, `{gwsLeft}`, `{half}`, `{hard}`, `{haul}`, `{haulA}`, `{haulB}`, `{haulLose}`, `{haulWin}`, `{hit}`, `{hitLabel}`, `{home}`, `{horizonXp}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPlayer}`, `{inPts}`, `{lPlayed}`, `{lStarts}`, `{lang}`, `{language}`, `{leader}`, `{leakiest}`, `{leakiestR5}`, `{left}`, `{level}`, `{limit}`, `{list}`, `{loseXp}`, `{loser}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{members}`, `{metric}`, `{min}`, `{mins}`, `{month}`, `{moveSummary}`, `{moves}`, `{mult}`, `{n}`, `{name}`, `{names}`, `{need}`, `{net}`, `{netGain}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{ownA}`, `{ownB}`, `{owned}`, `{pCheap}`, `{pExp}`, `{page}`, `{pages}`, `{pct}`, `{penPart}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{playerPart}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{r5ga}`, `{r5gf}`, `{r5st}`, `{r5xgi}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{reasons}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{runnerUp}`, `{safe}`, `{safeOpp}`, `{safeR5ga}`, `{safeRank}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{slot}`, `{star}`, `{starPts}`, `{starterOut}`, `{starts}`, `{stat}`, `{statusNote}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{summary}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{top1}`, `{topCap}`, `{topIn}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{vice}`, `{wPlayed}`, `{wStarts}`, `{winXp}`, `{winner}`, `{xgi}`, `{xp}`, `{xpA}`, `{xpB}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -4869,12 +4869,23 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.guided.questionsCount` | {count} topics | {count} أسئلة |
 | `ask.guided.pickerSelectHint` | Choose an option below for an instant answer | اختر من القائمة بالأسفل لعرض التحليل فوراً |
 | `ask.guided.loadingAnswer` | Fetching live DoctorFPL data... | جاري تجهيز الإجابة من بيانات الجولة الحية... |
+| `ask.guided.typingAnswer` | Doctor FPL is typing... | دكتور فانتازي يكتب الإجابة... |
 | `ask.guided.errorAnswer` | Could not load that answer right now. Please try again. | تعذّر تحميل الإجابة الآن. حاول مرة أخرى. |
 | `ask.guided.personalizedTag` | Your Squad | لفريقك |
 | `ask.guided.interactiveTag` | Choose | اختيار |
 | `ask.guided.urgentTag` | Urgent Alert | تنبيه عاجل |
 | `ask.guided.customTag` | Doctor Q&A | إجابة الدكتور |
 | `ask.guided.followUpsTitle` | Ask Next | اسأل أيضاً |
+| `ask.guided.styleBarLabel` | Advisor Style | أسلوب التحليل |
+| `ask.guided.styleMatchedHint` | Matched to rank | مقترح لترتيبك |
+| `ask.guided.styleSafe` | Safe | آمن |
+| `ask.guided.styleSafeDesc` | Protect rank & EO | حماية الترتيب و EO |
+| `ask.guided.styleBalanced` | Balanced | متوازن |
+| `ask.guided.styleBalancedDesc` | xPts & risk balance | توازن النقاط والمخاطرة |
+| `ask.guided.styleAggressive` | Aggressive | هجومي |
+| `ask.guided.styleAggressiveDesc` | Differentials & chase | ديفرينشال ومطاردة ترتيب |
+| `ask.guided.styleBadgeSafe` | Safe lens | أسلوب آمن |
+| `ask.guided.styleBadgeAggressive` | Aggressive lens | أسلوب هجومي |
 
 ## 4. FPL glossary
 
@@ -4912,4 +4923,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_4866 keys, generated from `src/i18n/dictionaries/en.ts`._
+_5061 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -148,6 +148,13 @@ function CaptaincyGridCard({
   locale: Locale;
 }) {
   const c = getDictionary(locale).ask.cards;
+  const candidateCount = block.candidates.length;
+  const gridColsClass =
+    candidateCount >= 4
+      ? "grid-cols-2 md:grid-cols-4"
+      : candidateCount === 3
+        ? "grid-cols-2 md:grid-cols-3"
+        : "grid-cols-2";
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
@@ -166,7 +173,12 @@ function CaptaincyGridCard({
         </span>
       </header>
 
-      <div className="grid grid-cols-2 gap-2.5 p-3 sm:gap-3 sm:p-3.5">
+      <div
+        className={cn(
+          "grid gap-2.5 p-3 sm:gap-3 sm:p-3.5",
+          gridColsClass
+        )}
+      >
         {block.candidates.map((cand, idx) => {
           const isTop = idx === 0;
           const roleLabel =
@@ -186,7 +198,7 @@ function CaptaincyGridCard({
               key={cand.playerId}
               href={`${localePath(locale, "/players")}?player=${cand.playerId}`}
               className={cn(
-                "group flex flex-col justify-between rounded-xl border p-2.5 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm sm:p-3",
+                "group flex min-w-0 flex-col justify-between rounded-xl border p-2.5 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm",
                 isTop
                   ? "border-pitch-strong/45 bg-pitch-soft/30"
                   : "border-border/80 bg-white hover:border-navy/30"
@@ -222,29 +234,29 @@ function CaptaincyGridCard({
                 </div>
 
                 <div className="mt-2 flex flex-col items-center text-center">
-                  <PlayerPortraitCircle code={cand.code} size="md" />
+                  <PlayerPortraitCircle code={cand.code} size="sm" />
                   <p
                     dir="ltr"
-                    className="mt-2 max-w-full truncate text-sm font-extrabold text-navy"
+                    className="mt-1.5 max-w-full truncate text-sm font-extrabold text-navy"
                   >
                     {cand.webName}
                   </p>
-                  <p className="mt-0.5 text-micro font-semibold text-muted-foreground">
+                  <p className="mt-0.5 whitespace-nowrap text-micro font-semibold text-muted-foreground">
                     <bdi dir="ltr">{cand.teamShort}</bdi> ·{" "}
                     {positionLabel(cand.positionId, c)}
                   </p>
 
-                  <div className="mt-2.5 w-full rounded-xl bg-canvas/85 px-2 py-1.5">
+                  <div className="mt-2 w-full rounded-lg bg-canvas/85 px-2 py-1.5">
                     <p
                       dir="ltr"
                       className={cn(
-                        "font-heading text-2xl font-black leading-none tabular-nums",
+                        "font-heading text-xl font-black leading-none tabular-nums",
                         isTop ? "text-pitch-strong" : "text-navy"
                       )}
                     >
                       {cand.gwXpts.toFixed(1)}
                     </p>
-                    <p className="mt-0.5 text-micro font-semibold text-muted-foreground">
+                    <p className="mt-0.5 whitespace-nowrap text-micro font-semibold text-muted-foreground">
                       {c.predictedPts}
                     </p>
                   </div>
@@ -276,34 +288,54 @@ function CaptaincyGridCard({
                 </div>
               </div>
 
-              <dl className="mt-2.5 space-y-1 border-t border-border/70 pt-2 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-muted-foreground">{c.haulOdds}</dt>
-                  <dd dir="ltr" className="font-bold text-navy tabular-nums">
+              <dl className="mt-2 space-y-1 border-t border-border/70 pt-2 text-micro sm:text-xs">
+                <div className="flex items-center justify-between gap-1.5">
+                  <dt className="whitespace-nowrap text-muted-foreground">
+                    {c.haulOdds}
+                  </dt>
+                  <dd
+                    dir="ltr"
+                    className="whitespace-nowrap font-bold text-navy tabular-nums"
+                  >
                     {Math.round(cand.haulProb * 100)}%
                   </dd>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-muted-foreground">{c.price}</dt>
-                  <dd dir="ltr" className="font-bold text-navy tabular-nums">
+                <div className="flex items-center justify-between gap-1.5">
+                  <dt className="whitespace-nowrap text-muted-foreground">
+                    {c.price}
+                  </dt>
+                  <dd
+                    dir="ltr"
+                    className="whitespace-nowrap font-bold text-navy tabular-nums"
+                  >
                     {formatPrice(cand.priceTenths)}
                   </dd>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-muted-foreground">{c.owned}</dt>
-                  <dd dir="ltr" className="font-bold text-navy tabular-nums">
+                <div className="flex items-center justify-between gap-1.5">
+                  <dt className="whitespace-nowrap text-muted-foreground">
+                    {c.owned}
+                  </dt>
+                  <dd
+                    dir="ltr"
+                    className="whitespace-nowrap font-bold text-navy tabular-nums"
+                  >
                     {cand.ownershipPct.toFixed(1)}%
                   </dd>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-muted-foreground">{c.points}</dt>
-                  <dd dir="ltr" className="font-bold text-navy tabular-nums">
+                <div className="flex items-center justify-between gap-1.5">
+                  <dt className="whitespace-nowrap text-muted-foreground">
+                    {c.points}
+                  </dt>
+                  <dd
+                    dir="ltr"
+                    className="whitespace-nowrap font-bold text-navy tabular-nums"
+                  >
                     {cand.seasonPoints}
                   </dd>
                 </div>
                 {cand.allTimeCapPct !== null ? (
                   <div className="pt-1 text-center">
-                    <span className="inline-block rounded-full bg-navy/8 px-2 py-0.5 text-micro font-bold text-navy tabular-nums">
+                    <span className="inline-block whitespace-nowrap rounded-full bg-navy/8 px-2 py-0.5 text-micro font-bold text-navy tabular-nums">
                       {format(c.allTimeCap, {
                         pct: cand.allTimeCapPct.toFixed(0),
                       })}
@@ -2371,14 +2403,20 @@ function ExclusiveSnapshotCard({
           />
         </Link>
       </header>
-      <div className="divide-y divide-border/60">
-        {block.stars.map((s) => {
+      <div className="grid grid-cols-1 divide-y divide-border/60 sm:grid-cols-2 sm:divide-y-0">
+        {block.stars.map((s, sIdx) => {
           const name = locale === "ar" ? s.nameAr : s.nameEn;
+          const totalStars = block.stars.length;
+          const lastStarRow = totalStars - (totalStars % 2 === 0 ? 2 : 1);
           return (
             <Link
               key={s.slug}
               href={localePath(locale, s.href)}
-              className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-canvas/70 sm:px-4"
+              className={cn(
+                "flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-canvas/70 sm:px-4",
+                sIdx < lastStarRow ? "sm:border-b sm:border-border/60" : "",
+                sIdx % 2 === 0 ? "sm:border-e sm:border-border/60" : ""
+              )}
             >
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <ExclusiveStarAvatar
@@ -2653,7 +2691,7 @@ function DreamTeamCard({
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 sm:p-3.5">
+      <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-4 sm:p-3.5">
         {block.players.map((p) => (
           <div
             key={p.id}

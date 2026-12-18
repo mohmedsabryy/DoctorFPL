@@ -291,6 +291,10 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     : null;
 
   const finishedGameweeks = gameweeks.filter((gameweek) => gameweek.finished);
+  const latestFinishedGwId =
+    finishedGameweeks.length > 0
+      ? finishedGameweeks[finishedGameweeks.length - 1]!.id
+      : null;
   const lastFive = finishedGameweeks.slice(-5);
   const sparkIndex = new Map<number, number>();
   lastFive.forEach((gameweek, index) => {
@@ -824,6 +828,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         nextFixtures,
         news: player.news,
         openGameweekId: transfersGameweekId,
+        latestFinishedGwId,
         referenceTimeMs: nowMs,
         gwHistory: historyByPlayer.get(player.id),
         recentClubMinutes,
@@ -966,7 +971,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
   return { data: rows, meta };
 }
 
-export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v10"], {
+export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v11"], {
   revalidate: 3600,
   tags: [TAGS.bootstrap, TAGS.fixtures, TAGS.content],
 });

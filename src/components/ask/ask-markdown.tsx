@@ -192,11 +192,13 @@ export function AskMarkdown({
   content,
   locale,
   isStreaming = false,
+  showCursor = false,
   className,
 }: {
   content: string;
   locale: Locale;
   isStreaming?: boolean;
+  showCursor?: boolean;
   className?: string;
 }) {
   const blocks = parseMarkdownBlocks(content);
@@ -204,6 +206,10 @@ export function AskMarkdown({
 
   const dir = resolveAskTextDirection(content, locale, isStreaming);
   const isRtl = dir === "rtl";
+  const lastBlockIdx = blocks.length - 1;
+  const cursorNode = showCursor ? (
+    <span aria-hidden="true" className="ask-stream-cursor" />
+  ) : null;
 
   return (
     <div
@@ -214,10 +220,13 @@ export function AskMarkdown({
       )}
     >
       {blocks.map((block, bIdx) => {
+        const isLastBlock = bIdx === lastBlockIdx;
+
         if (block.kind === "paragraph") {
           return (
             <p key={`p-${bIdx}`} className="text-pretty">
               {renderInlineSegment(block.text, `p-${bIdx}`, isRtl)}
+              {isLastBlock ? cursorNode : null}
             </p>
           );
         }
@@ -231,6 +240,9 @@ export function AskMarkdown({
               {block.items.map((item, iIdx) => (
                 <li key={`li-${bIdx}-${iIdx}`} className="list-disc">
                   {renderInlineSegment(item, `ul-${bIdx}-${iIdx}`, isRtl)}
+                  {isLastBlock && iIdx === block.items.length - 1
+                    ? cursorNode
+                    : null}
                 </li>
               ))}
             </ul>
@@ -245,6 +257,9 @@ export function AskMarkdown({
             {block.items.map((item, iIdx) => (
               <li key={`oli-${bIdx}-${iIdx}`} className="list-decimal">
                 {renderInlineSegment(item, `ol-${bIdx}-${iIdx}`, isRtl)}
+                {isLastBlock && iIdx === block.items.length - 1
+                  ? cursorNode
+                  : null}
               </li>
             ))}
           </ol>

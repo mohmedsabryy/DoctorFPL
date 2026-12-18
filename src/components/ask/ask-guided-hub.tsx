@@ -10,12 +10,15 @@ import {
   ChevronRight,
   ChevronUp,
   Crown,
+  Flame,
   LayoutGrid,
   MessageSquarePlus,
   Newspaper,
   RotateCcw,
+  Scale,
   Search,
   Settings,
+  Shield,
   SlidersHorizontal,
   TrendingUp,
   User,
@@ -32,6 +35,7 @@ import { ExclusiveStarAvatar } from "@/components/exclusive/exclusive-avatar";
 import { useActiveLocale } from "@/components/locale-provider";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
+import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -43,23 +47,46 @@ import {
 import { Input } from "@/components/ui/input";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
-import type {
-  AskBootstrapPayload,
-  AskExclusiveCategorySlug,
-  AskGuidedAnswerPayload,
-  AskGuidedBootstrapData,
-  AskGuidedCategoryKey,
-  AskGuidedFollowUpAction,
-  AskGuidedPickerKind,
-  AskGuidedQuestionItem,
-  AskManagerBadge,
-  AskScoutSortBy,
+import {
+  isAskManagerStyle,
+  type AskBootstrapPayload,
+  type AskExclusiveCategorySlug,
+  type AskGuidedAnswerPayload,
+  type AskGuidedBootstrapData,
+  type AskGuidedCategoryKey,
+  type AskGuidedFollowUpAction,
+  type AskGuidedPickerKind,
+  type AskGuidedPlayerOption,
+  type AskGuidedQuestionItem,
+  type AskManagerBadge,
+  type AskManagerStyle,
+  type AskScoutSortBy,
 } from "@/lib/ask-types";
 import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
 import { cn } from "@/lib/utils";
 
 const GUEST_MANAGER_STORAGE_KEY = "doctorfpl:live:guestManagerId";
+const MANAGER_STYLE_STORAGE_KEY = "doctorfpl:ask:managerStyle";
 const MANAGER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+function readStoredManagerStyle(): AskManagerStyle | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(MANAGER_STYLE_STORAGE_KEY);
+    return isAskManagerStyle(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistManagerStyle(style: AskManagerStyle): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(MANAGER_STYLE_STORAGE_KEY, style);
+  } catch {
+    // Safe no-op.
+  }
+}
 
 function formatBank(tenths: number): string {
   return `£${(tenths / 10).toFixed(1)}m`;
@@ -110,13 +137,148 @@ function readStoredGuestManagerId(): number | null {
   return null;
 }
 
+const MIN_THINKING_MS = 520;
+
+type StreamToken = {
+  piece: string;
+  pauseMs: number;
+};
+
+/**
+ * Splits a Markdown reply into BiDi- and delimiter-safe word chunks so
+ * streaming word-by-word never flashes raw `**` asterisks, disconnects Arabic
+ * letters, splits numeric/venue tokens like `HUL (H)`, or leaves an empty
+ * bullet point on screen.
+ */
+function tokenizeStreamText(raw: string): StreamToken[] {
+  const normalized = raw.replace(/\r\n/g, "\n").trim();
+  if (!normalized) return [];
+
+  const lines = normalized.split("\n");
+  const tokens: StreamToken[] = [];
+  let pendingNewlines = "";
+
+  const pushPiece = (rawPiece: string, needsSpaceBefore: boolean) => {
+    const trimmedEnd = rawPiece.trimEnd();
+    let pauseMs = 0;
+    if (/[.؟?!:]$/.test(trimmedEnd)) {
+      pauseMs = 55;
+    } else if (/[،,;]$/.test(trimmedEnd)) {
+      pauseMs = 28;
+    }
+    const prefix = pendingNewlines
+      ? pendingNewlines
+      : needsSpaceBefore
+        ? " "
+        : "";
+    pendingNewlines = "";
+    tokens.push({ piece: `${prefix}${rawPiece}`, pauseMs });
+  };
+
+  const inlineRe = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`|\S+)/g;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      if (tokens.length > 0 && pendingNewlines.length < 2) {
+        pendingNewlines = "\n\n";
+      }
+      continue;
+    }
+
+    if (tokens.length > 0 && !pendingNewlines) {
+      pendingNewlines = "\n";
+    }
+
+    let listPrefix = "";
+    let body = line;
+    const listMatch = line.match(/^((?:[*•●]|-)\s+|\d+[.)]\s+)(.*)$/);
+    if (listMatch?.[1] && listMatch[2]) {
+      listPrefix = listMatch[1];
+      body = listMatch[2].trim();
+    }
+
+    const rawMatches = Array.from(body.matchAll(inlineRe), (m) => m[0]);
+    const atomicUnits: string[] = [];
+
+    for (let i = 0; i < rawMatches.length; i += 1) {
+      const part = rawMatches[i]!;
+      const next = rawMatches[i + 1];
+
+      // Keep club + venue pairs like `HUL (H)` or `COV (A)` together in one beat
+      if (
+        next &&
+        /^\([HA]\)[.,،؟?!]?$/.test(next) &&
+        !part.startsWith("**") &&
+        !part.startsWith("`")
+      ) {
+        atomicUnits.push(`${part} ${next}`);
+        i += 1;
+        continue;
+      }
+
+      if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+        const words = part.slice(2, -2).trim().split(/\s+/).filter(Boolean);
+        for (const w of words) {
+          atomicUnits.push(`**${w}**`);
+        }
+        continue;
+      }
+
+      if (
+        part.startsWith("*") &&
+        part.endsWith("*") &&
+        !part.startsWith("**") &&
+        part.length > 2
+      ) {
+        const words = part.slice(1, -1).trim().split(/\s+/).filter(Boolean);
+        for (const w of words) {
+          atomicUnits.push(`*${w}*`);
+        }
+        continue;
+      }
+
+      atomicUnits.push(part);
+    }
+
+    atomicUnits.forEach((unit, uIdx) => {
+      const withList = uIdx === 0 && listPrefix ? `${listPrefix}${unit}` : unit;
+      pushPiece(withList, uIdx > 0);
+    });
+  }
+
+  return tokens;
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function buildQuestionSignature(
+  questionId: string,
+  params?: Record<string, string | number>,
+  style?: AskManagerStyle
+): string {
+  const entries = Object.entries(params ?? {}).sort(([a], [b]) =>
+    a.localeCompare(b)
+  );
+  return `${questionId}:${style ?? "balanced"}:${JSON.stringify(entries)}`;
+}
+
+type GuidedTurnPhase = "thinking" | "streaming" | "done" | "error";
+
 type GuidedTurn = {
   id: string;
+  signature: string;
   questionTextAr: string;
   questionTextEn: string;
   answer: AskGuidedAnswerPayload | null;
-  loading: boolean;
-  error: boolean;
+  phase: GuidedTurnPhase;
+  streamTokens: StreamToken[];
+  revealedCount: number;
 };
 
 type CategoryTab = AskGuidedCategoryKey | "all";
@@ -213,6 +375,9 @@ export function AskGuidedHub({
 
   const [bootstrap, setBootstrap] = useState<AskBootstrapPayload>(initialBootstrap);
   const [guided, setGuided] = useState<AskGuidedBootstrapData>(initialGuided);
+  const [managerStyle, setManagerStyle] = useState<AskManagerStyle>(
+    initialGuided.managerStyle ?? "balanced"
+  );
   const [activeCategory, setActiveCategory] = useState<CategoryTab>(
     initialBootstrap.manager ? "my_team" : "market"
   );
@@ -227,6 +392,13 @@ export function AskGuidedHub({
   } | null>(null);
   const [pickerSearch, setPickerSearch] = useState("");
   const [compareSelection, setCompareSelection] = useState<number[]>([]);
+  const [evalSellPlayer, setEvalSellPlayer] =
+    useState<AskGuidedPlayerOption | null>(null);
+  const [scoutPos, setScoutPos] = useState<0 | 1 | 2 | 3 | 4>(0);
+  const [scoutMaxPrice, setScoutMaxPrice] = useState<number>(0);
+  const [scoutMetric, setScoutMetric] = useState<
+    "horizon_xpts" | "gw_xpts" | "differential" | "value_per_million" | "defcon"
+  >("horizon_xpts");
   const [starCatFilter, setStarCatFilter] = useState<
     "all" | AskExclusiveCategorySlug
   >("all");
@@ -234,16 +406,137 @@ export function AskGuidedHub({
   const latestTurnRef = useRef<HTMLElement | null>(null);
   const catalogRef = useRef<HTMLElement | null>(null);
   const hydratedGuestRef = useRef(false);
+  const hydratedStyleRef = useRef(false);
+  const activeTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
+    new Map()
+  );
+  const mountedRef = useRef(true);
+  const prevLocaleRef = useRef<Locale>(locale);
 
   const manager: AskManagerBadge | null = bootstrap.manager;
   const hasConversation = turns.length > 0;
 
+  const clearTurnTimer = useCallback((turnId: string) => {
+    const existing = activeTimersRef.current.get(turnId);
+    if (existing !== undefined) {
+      clearTimeout(existing);
+      activeTimersRef.current.delete(turnId);
+    }
+  }, []);
+
+  const clearAllTimers = useCallback(() => {
+    for (const timer of activeTimersRef.current.values()) {
+      clearTimeout(timer);
+    }
+    activeTimersRef.current.clear();
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearAllTimers();
+    };
+  }, [clearAllTimers]);
+
+  // If the user switches AR <-> EN mid-stream, immediately finish any active
+  // typewriter turn cleanly so the new language renders in full without drift.
+  useEffect(() => {
+    if (prevLocaleRef.current === locale) return;
+    prevLocaleRef.current = locale;
+    clearAllTimers();
+    setTurns((prev) =>
+      prev.map((t) =>
+        t.phase === "streaming" && t.answer
+          ? { ...t, phase: "done", revealedCount: t.streamTokens.length }
+          : t
+      )
+    );
+  }, [clearAllTimers, locale]);
+
+  const completeTurnImmediately = useCallback(
+    (turnId: string) => {
+      clearTurnTimer(turnId);
+      setTurns((prev) =>
+        prev.map((t) =>
+          t.id === turnId && t.answer
+            ? { ...t, phase: "done", revealedCount: t.streamTokens.length }
+            : t
+        )
+      );
+    },
+    [clearTurnTimer]
+  );
+
+  const startStreamingTurn = useCallback(
+    (turnId: string, tokens: StreamToken[]) => {
+      if (!mountedRef.current) return;
+      if (tokens.length === 0 || prefersReducedMotion()) {
+        setTurns((prev) =>
+          prev.map((t) =>
+            t.id === turnId
+              ? { ...t, phase: "done", revealedCount: tokens.length }
+              : t
+          )
+        );
+        return;
+      }
+
+      // Target ~0.95s–1.65s total streaming time regardless of answer length
+      // so replies feel lively and natural without ever feeling slow.
+      const baseStepMs = Math.max(
+        18,
+        Math.min(40, Math.round(1180 / Math.max(tokens.length, 1)))
+      );
+
+      let index = 0;
+      const step = () => {
+        if (!mountedRef.current) return;
+        index += 1;
+        const done = index >= tokens.length;
+
+        setTurns((prev) =>
+          prev.map((t) =>
+            t.id === turnId
+              ? {
+                  ...t,
+                  phase: done ? "done" : "streaming",
+                  revealedCount: index,
+                }
+              : t
+          )
+        );
+
+        if (done) {
+          activeTimersRef.current.delete(turnId);
+          return;
+        }
+
+        const currentToken = tokens[index - 1];
+        const delay = baseStepMs + (currentToken?.pauseMs ?? 0);
+        const handle = setTimeout(step, delay);
+        activeTimersRef.current.set(turnId, handle);
+      };
+
+      const initialHandle = setTimeout(step, 30);
+      activeTimersRef.current.set(turnId, initialHandle);
+    },
+    []
+  );
+
   const reloadBootstrap = useCallback(
-    async (fplIdOverride?: number | null): Promise<boolean> => {
+    async (
+      fplIdOverride?: number | null,
+      styleOverride?: AskManagerStyle
+    ): Promise<boolean> => {
       try {
         const qs = new URLSearchParams({ locale });
         if (typeof fplIdOverride === "number" && fplIdOverride > 0) {
           qs.set("fplId", String(fplIdOverride));
+        }
+        const effectiveStyle = styleOverride ?? readStoredManagerStyle();
+        if (effectiveStyle) {
+          qs.set("style", effectiveStyle);
         }
         const res = await fetch(`/api/ask/bootstrap?${qs.toString()}`, {
           cache: "no-store",
@@ -253,6 +546,7 @@ export function AskGuidedHub({
         setBootstrap(data);
         if (data.guided) {
           setGuided(data.guided);
+          setManagerStyle(data.guided.managerStyle);
         }
         return Boolean(
           fplIdOverride === undefined ||
@@ -264,6 +558,33 @@ export function AskGuidedHub({
       }
     },
     [locale]
+  );
+
+  // Hydrate explicit user style preference from localStorage on first visit
+  useEffect(() => {
+    if (hydratedStyleRef.current) return;
+    hydratedStyleRef.current = true;
+    const storedStyle = readStoredManagerStyle();
+    if (storedStyle && storedStyle !== initialGuided.managerStyle) {
+      setManagerStyle(storedStyle);
+      setScoutMetric(
+        storedStyle === "aggressive" ? "differential" : "horizon_xpts"
+      );
+      void reloadBootstrap(manager?.managerId, storedStyle);
+    }
+  }, [initialGuided.managerStyle, manager?.managerId, reloadBootstrap]);
+
+  const handleSelectStyle = useCallback(
+    (nextStyle: AskManagerStyle) => {
+      if (nextStyle === managerStyle) return;
+      setManagerStyle(nextStyle);
+      persistManagerStyle(nextStyle);
+      setScoutMetric(
+        nextStyle === "aggressive" ? "differential" : "horizon_xpts"
+      );
+      void reloadBootstrap(manager?.managerId, nextStyle);
+    },
+    [manager?.managerId, managerStyle, reloadBootstrap]
   );
 
   // Hydrate guest FPL ID from localStorage on first visit if cookie wasn't set yet
@@ -295,11 +616,12 @@ export function AskGuidedHub({
   }, [reloadBootstrap]);
 
   const handleResetConversation = useCallback(() => {
+    clearAllTimers();
     setTurns([]);
     setActivePicker(null);
     setCatalogOpen(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
+  }, [clearAllTimers]);
 
   const executeQuestion = useCallback(
     async (payload: {
@@ -307,22 +629,38 @@ export function AskGuidedHub({
       labelAr: string;
       labelEn: string;
       params?: Record<string, string | number>;
+      preserveLabel?: boolean;
     }) => {
       const turnId = `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const signature = buildQuestionSignature(
+        payload.questionId,
+        payload.params,
+        managerStyle
+      );
+      const startedAt = performance.now();
+      clearAllTimers();
       setActivePicker(null);
       setPickerSearch("");
       setCompareSelection([]);
+      setEvalSellPlayer(null);
       setCatalogOpen(false);
 
       setTurns((prev) => [
-        ...prev,
+        // Finish any prior streaming turn cleanly before appending the new one
+        ...prev.map((t) =>
+          t.phase === "streaming" && t.answer
+            ? { ...t, phase: "done" as const, revealedCount: t.streamTokens.length }
+            : t
+        ),
         {
           id: turnId,
+          signature,
           questionTextAr: payload.labelAr,
           questionTextEn: payload.labelEn,
           answer: null,
-          loading: true,
-          error: false,
+          phase: "thinking",
+          streamTokens: [],
+          revealedCount: 0,
         },
       ]);
 
@@ -344,6 +682,7 @@ export function AskGuidedHub({
             params: payload.params ?? {},
             locale,
             fplManagerId: manager?.managerId ?? null,
+            style: managerStyle,
           }),
         });
 
@@ -352,38 +691,80 @@ export function AskGuidedHub({
         }
 
         const data = (await res.json()) as AskGuidedAnswerPayload;
-        setTurns((prev) =>
-          prev.map((t) =>
-            t.id === turnId
-              ? {
-                  ...t,
-                  questionTextAr: data.questionTextAr || t.questionTextAr,
-                  questionTextEn: data.questionTextEn || t.questionTextEn,
-                  answer: data,
-                  loading: false,
-                  error: false,
-                }
-              : t
-          )
-        );
+        const activeLocaleText =
+          locale === "ar" ? data.answerAr : data.answerEn;
+        const tokens = tokenizeStreamText(activeLocaleText);
+        const reduceMotion = prefersReducedMotion();
+        const elapsed = performance.now() - startedAt;
+        const waitMs = reduceMotion
+          ? 0
+          : Math.max(0, MIN_THINKING_MS - elapsed);
+
+        const beginReveal = () => {
+          if (!mountedRef.current) return;
+          setTurns((prev) =>
+            prev.map((t) =>
+              t.id === turnId
+                ? {
+                    ...t,
+                    questionTextAr: payload.preserveLabel
+                      ? t.questionTextAr
+                      : data.questionTextAr || t.questionTextAr,
+                    questionTextEn: payload.preserveLabel
+                      ? t.questionTextEn
+                      : data.questionTextEn || t.questionTextEn,
+                    answer: data,
+                    phase:
+                      reduceMotion || tokens.length === 0
+                        ? "done"
+                        : "streaming",
+                    streamTokens: tokens,
+                    revealedCount:
+                      reduceMotion || tokens.length === 0 ? tokens.length : 0,
+                  }
+                : t
+            )
+          );
+
+          if (!reduceMotion && tokens.length > 0) {
+            startStreamingTurn(turnId, tokens);
+          }
+        };
+
+        if (waitMs > 0) {
+          const thinkHandle = setTimeout(() => {
+            activeTimersRef.current.delete(turnId);
+            beginReveal();
+          }, waitMs);
+          activeTimersRef.current.set(turnId, thinkHandle);
+        } else {
+          beginReveal();
+        }
       } catch {
+        if (!mountedRef.current) return;
         setTurns((prev) =>
-          prev.map((t) =>
-            t.id === turnId ? { ...t, loading: false, error: true } : t
-          )
+          prev.map((t) => (t.id === turnId ? { ...t, phase: "error" } : t))
         );
       }
     },
-    [locale, manager?.managerId]
+    [clearAllTimers, locale, manager?.managerId, managerStyle, startStreamingTurn]
+  );
+
+  const openPickerModal = useCallback(
+    (kind: AskGuidedPickerKind, question: AskGuidedQuestionItem) => {
+      setPickerSearch("");
+      setCompareSelection([]);
+      setEvalSellPlayer(null);
+      setStarCatFilter("all");
+      setActivePicker({ kind, question });
+    },
+    []
   );
 
   const handleQuestionTap = useCallback(
     (q: AskGuidedQuestionItem) => {
       if (q.pickerKind) {
-        setPickerSearch("");
-        setCompareSelection([]);
-        setStarCatFilter("all");
-        setActivePicker({ kind: q.pickerKind, question: q });
+        openPickerModal(q.pickerKind, q);
         return;
       }
       void executeQuestion({
@@ -391,13 +772,25 @@ export function AskGuidedHub({
         labelAr: q.labelAr,
         labelEn: q.labelEn,
         params: q.params,
+        preserveLabel: Boolean(q.signalKey),
       });
     },
-    [executeQuestion]
+    [executeQuestion, openPickerModal]
   );
 
   const handleFollowUpTap = useCallback(
     (f: AskGuidedFollowUpAction) => {
+      if (f.pickerKind) {
+        openPickerModal(f.pickerKind, {
+          id: f.questionId,
+          category: "my_team",
+          labelAr: f.labelAr,
+          labelEn: f.labelEn,
+          pickerKind: f.pickerKind,
+          params: f.params,
+        });
+        return;
+      }
       void executeQuestion({
         questionId: f.questionId,
         labelAr: f.labelAr,
@@ -405,7 +798,12 @@ export function AskGuidedHub({
         params: f.params,
       });
     },
-    [executeQuestion]
+    [executeQuestion, openPickerModal]
+  );
+
+  const askedSignatures = useMemo(
+    () => new Set(turns.map((t) => t.signature)),
+    [turns]
   );
 
   const handleToggleCatalog = useCallback(() => {
@@ -423,16 +821,25 @@ export function AskGuidedHub({
     });
   }, []);
 
-  // Avoid duplicating an urgent card that is already featured at the top of the empty state.
+  // Avoid duplicating any featured diagnostic signal card directly below in the
+  // empty-state directory; once the user starts chatting, reveal all items cleanly.
   const directoryQuestions = useMemo(() => {
+    if (hasConversation) return guided.questions;
+    const featuredSignalKeys = new Set(
+      guided.featured
+        .map((f) => f.signalKey)
+        .filter((k): k is string => Boolean(k))
+    );
     const featuredUrgentIds = new Set(
-      !hasConversation
-        ? guided.featured.filter((f) => f.urgent).map((f) => f.id)
-        : []
+      guided.featured
+        .filter((f) => f.urgent && !f.signalKey)
+        .map((f) => f.id)
     );
-    return guided.questions.filter(
-      (q) => !(q.urgent && featuredUrgentIds.has(q.id))
-    );
+    return guided.questions.filter((q) => {
+      if (q.signalKey && featuredSignalKeys.has(q.signalKey)) return false;
+      if (q.urgent && !q.signalKey && featuredUrgentIds.has(q.id)) return false;
+      return true;
+    });
   }, [guided.featured, guided.questions, hasConversation]);
 
   const visibleQuestions = useMemo(() => {
@@ -458,6 +865,50 @@ export function AskGuidedHub({
       )
       .slice(0, 36);
   }, [guided.topPlayersPool, pickerSearch]);
+
+  const filteredBuyTargetPool = useMemo(() => {
+    const q = pickerSearch.trim().toLowerCase();
+    return guided.topPlayersPool
+      .filter((p) => {
+        if (p.isOwned) return false;
+        if (!q) return true;
+        return (
+          p.webName.toLowerCase().includes(q) ||
+          p.teamShort.toLowerCase().includes(q)
+        );
+      })
+      .slice(0, 36);
+  }, [guided.topPlayersPool, pickerSearch]);
+
+  const evalAvailableBudgetTenths = useMemo(() => {
+    if (!evalSellPlayer) return 0;
+    const bank = manager?.bankTenths ?? 0;
+    const sellPrice =
+      evalSellPlayer.sellingPriceTenths ?? evalSellPlayer.priceTenths;
+    return bank + sellPrice;
+  }, [evalSellPlayer, manager?.bankTenths]);
+
+  const filteredEvalIncomingPool = useMemo(() => {
+    if (!evalSellPlayer) return [];
+    const q = pickerSearch.trim().toLowerCase();
+    return guided.topPlayersPool
+      .filter((p) => {
+        if (p.isOwned || p.positionId !== evalSellPlayer.positionId) {
+          return false;
+        }
+        if (!q) return true;
+        return (
+          p.webName.toLowerCase().includes(q) ||
+          p.teamShort.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const aAff = a.priceTenths <= evalAvailableBudgetTenths ? 1 : 0;
+        const bAff = b.priceTenths <= evalAvailableBudgetTenths ? 1 : 0;
+        return bAff - aAff;
+      })
+      .slice(0, 40);
+  }, [evalAvailableBudgetTenths, evalSellPlayer, guided.topPlayersPool, pickerSearch]);
 
   const filteredExclusiveStars = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
@@ -490,6 +941,18 @@ export function AskGuidedHub({
     switch (activePicker.kind) {
       case "my_squad_player":
         return pCopy.mySquadTitle;
+      case "evaluate_transfer":
+        return evalSellPlayer
+          ? format(pCopy.evalTransferStep2Title, {
+              player: evalSellPlayer.webName,
+            })
+          : pCopy.evalTransferStep1Title;
+      case "buy_target_player":
+        return pCopy.buyTargetTitle;
+      case "start_vs_bench":
+        return format(pCopy.startBenchTitle, { gw: bootstrap.gwId });
+      case "scout_filter":
+        return pCopy.scoutFilterTitle;
       case "compare_two_players":
         return pCopy.compareTitle;
       case "club":
@@ -504,18 +967,29 @@ export function AskGuidedHub({
       default:
         return pCopy.leaderboardTitle;
     }
-  }, [activePicker, gCopy.pickers]);
+  }, [activePicker, bootstrap.gwId, evalSellPlayer, gCopy.pickers]);
 
-  const renderDirectoryRow = (q: AskGuidedQuestionItem, idx: number) => {
+  const renderDirectoryRow = (
+    q: AskGuidedQuestionItem,
+    idx: number,
+    total: number
+  ) => {
     const label = locale === "ar" ? q.labelAr : q.labelEn;
     const sub = locale === "ar" ? q.subtitleAr : q.subtitleEn;
+    const lastRowStart = total - (total % 2 === 0 ? 2 : 1);
+    const hasBottomBorder = idx < lastRowStart;
+    const isStartColumn = idx % 2 === 0;
 
     return (
       <button
         key={`${q.id}-${q.urgent ? "u" : "n"}-${idx}`}
         type="button"
         onClick={() => handleQuestionTap(q)}
-        className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-canvas/75 active:bg-canvas"
+        className={cn(
+          "group flex w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-canvas/75 active:bg-canvas",
+          hasBottomBorder ? "sm:border-b sm:border-border/60" : "",
+          isStartColumn ? "sm:border-e sm:border-border/60" : ""
+        )}
       >
         <div className="min-w-0 flex-1 space-y-0.5">
           <p className="font-sans text-xs font-extrabold leading-snug text-navy sm:text-sm">
@@ -557,7 +1031,7 @@ export function AskGuidedHub({
       {/* Compact Broadcast Header — Strictly 1 Title Row + 1 Slim Team Strip */}
       <section className="bg-hero-arena border-b border-white/10 py-3 text-white sm:py-3.5">
         <Container>
-          <div className="mx-auto max-w-3xl">
+          <div className="mx-auto max-w-4xl">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2.5">
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white sm:size-9">
@@ -677,9 +1151,78 @@ export function AskGuidedHub({
         </Container>
       </section>
 
-      {/* Main Centered Broadcast Workspace */}
-      <Container className="mt-5">
-        <div className="mx-auto w-full max-w-3xl space-y-5">
+      {/* Main Centered Broadcast Workspace — Sized to leave balanced ad gutters */}
+      <Container className="mt-4">
+        <div className="mx-auto w-full max-w-4xl space-y-4">
+          {/* Sleek 1-Row Advisor Style Lens (Safe / Balanced / Aggressive) */}
+          <div className="ask-card-surface flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="text-xs font-extrabold text-navy">
+                {gCopy.styleBarLabel}
+              </span>
+              {manager && managerStyle === guided.suggestedStyle ? (
+                <span className="whitespace-nowrap rounded-full bg-pitch-soft px-2 py-0.5 text-micro font-bold text-pitch-strong">
+                  {gCopy.styleMatchedHint}
+                </span>
+              ) : null}
+            </div>
+
+            <div
+              role="group"
+              aria-label={gCopy.styleBarLabel}
+              className="flex w-full items-center gap-1 rounded-xl bg-canvas p-1 sm:w-auto"
+            >
+              {(
+                [
+                  {
+                    key: "safe" as const,
+                    label: gCopy.styleSafe,
+                    desc: gCopy.styleSafeDesc,
+                    Icon: Shield,
+                  },
+                  {
+                    key: "balanced" as const,
+                    label: gCopy.styleBalanced,
+                    desc: gCopy.styleBalancedDesc,
+                    Icon: Scale,
+                  },
+                  {
+                    key: "aggressive" as const,
+                    label: gCopy.styleAggressive,
+                    desc: gCopy.styleAggressiveDesc,
+                    Icon: Flame,
+                  },
+                ] as const
+              ).map(({ key, label, desc, Icon }) => {
+                const active = managerStyle === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    title={desc}
+                    aria-pressed={active}
+                    onClick={() => handleSelectStyle(key)}
+                    className={cn(
+                      "inline-flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-extrabold transition-all active:scale-[0.985] sm:flex-none",
+                      active
+                        ? "bg-navy text-white shadow-xs"
+                        : "text-navy/80 hover:bg-white hover:text-navy"
+                    )}
+                  >
+                    <Icon
+                      aria-hidden="true"
+                      className={cn(
+                        "size-3.5 shrink-0",
+                        active ? "text-pitch" : "text-muted-foreground"
+                      )}
+                    />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Active Conversation Thread */}
           {hasConversation ? (
             <section className="space-y-6">
@@ -687,11 +1230,20 @@ export function AskGuidedHub({
                 const isLatest = turnIdx === turns.length - 1;
                 const qText =
                   locale === "ar" ? turn.questionTextAr : turn.questionTextEn;
-                const aText = turn.answer
+                const fullAnswerText = turn.answer
                   ? locale === "ar"
                     ? turn.answer.answerAr
                     : turn.answer.answerEn
                   : "";
+                const isStreamingTurn = turn.phase === "streaming";
+                const displayedAnswerText = isStreamingTurn
+                  ? turn.streamTokens
+                      .slice(0, turn.revealedCount)
+                      .map((tok) => tok.piece)
+                      .join("")
+                  : fullAnswerText;
+                const showRichCards =
+                  turn.phase === "done" && Boolean(turn.answer);
 
                 return (
                   <article
@@ -702,15 +1254,24 @@ export function AskGuidedHub({
                       turnIdx > 0 ? "border-t border-border/75 pt-6" : ""
                     )}
                   >
-                    {/* User Speaker Turn — Unmistakably YOU */}
+                    {/* User Speaker Turn — Unmistakably YOU with Real Account Avatar */}
                     <div className="flex flex-col items-end gap-1.5">
-                      <div className="flex items-center gap-1.5 px-1">
-                        <span className="text-micro font-bold text-muted-foreground">
+                      <div className="flex items-center gap-2 px-1">
+                        <span className="text-xs font-bold text-muted-foreground">
                           {gCopy.speakerYou}
                         </span>
-                        <span className="inline-flex size-5 items-center justify-center rounded-full bg-navy/12 text-navy">
-                          <User aria-hidden="true" className="size-3" />
-                        </span>
+                        {bootstrap.user ? (
+                          <UserAvatar
+                            image={bootstrap.user.image}
+                            name={bootstrap.user.name}
+                            email={bootstrap.user.email ?? undefined}
+                            className="size-6 bg-navy text-micro ring-2 ring-white shadow-2xs"
+                          />
+                        ) : (
+                          <span className="inline-flex size-6 items-center justify-center rounded-full bg-navy/12 text-navy ring-2 ring-white">
+                            <User aria-hidden="true" className="size-3.5" />
+                          </span>
+                        )}
                       </div>
                       <div className="ask-user-bubble max-w-[88%] rounded-2xl rounded-ee-sm px-4 py-2.5 text-start shadow-xs sm:max-w-[78%]">
                         <AskMarkdown
@@ -735,66 +1296,144 @@ export function AskGuidedHub({
                             {gCopy.speakerInstantTag}
                           </span>
                         ) : null}
+                        {turn.answer?.style === "safe" ? (
+                          <span className="rounded-full bg-navy/10 px-2 py-0.5 text-micro font-bold text-navy">
+                            {gCopy.styleBadgeSafe}
+                          </span>
+                        ) : turn.answer?.style === "aggressive" ? (
+                          <span className="rounded-full bg-gold/25 px-2 py-0.5 text-micro font-bold text-navy">
+                            {gCopy.styleBadgeAggressive}
+                          </span>
+                        ) : null}
                       </div>
 
-                      {turn.loading ? (
-                        <div className="ask-card-surface flex items-center gap-2.5 rounded-2xl px-4 py-3.5 text-xs font-bold text-navy">
-                          <span className="ask-status-dot size-2 rounded-full bg-pitch-strong" />
-                          <span>{gCopy.loadingAnswer}</span>
+                      {turn.phase === "thinking" ? (
+                        <div
+                          role="status"
+                          aria-live="polite"
+                          className="ask-card-surface inline-flex items-center gap-1.5 rounded-2xl rounded-ss-sm border-s-4 border-s-pitch-strong px-4 py-3.5"
+                        >
+                          <span aria-hidden="true" className="ask-typing-dot" />
+                          <span aria-hidden="true" className="ask-typing-dot" />
+                          <span aria-hidden="true" className="ask-typing-dot" />
+                          <span className="sr-only">{gCopy.typingAnswer}</span>
                         </div>
-                      ) : turn.error || !turn.answer ? (
+                      ) : turn.phase === "error" || !turn.answer ? (
                         <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-xs font-bold text-destructive">
                           {gCopy.errorAnswer}
                         </div>
                       ) : (
                         <>
-                          {/* Doctor Verdict Prose */}
-                          <div className="ask-card-surface rounded-2xl rounded-ss-sm border-s-4 border-s-pitch-strong px-4 py-3">
-                            <AskMarkdown
-                              content={aText}
-                              locale={locale}
-                              className="text-sm leading-relaxed text-slate-800 sm:text-sm sm:leading-relaxed"
-                            />
+                          {/* Doctor Verdict Prose (Progressive Word-by-Word Reveal; tap to finish instantly) */}
+                          <div
+                            onClick={
+                              isStreamingTurn
+                                ? () => completeTurnImmediately(turn.id)
+                                : undefined
+                            }
+                            className={cn(
+                              "ask-card-surface rounded-2xl rounded-ss-sm border-s-4 border-s-pitch-strong px-4 py-3",
+                              isStreamingTurn ? "cursor-pointer" : ""
+                            )}
+                          >
+                            {displayedAnswerText ? (
+                              <AskMarkdown
+                                content={displayedAnswerText}
+                                locale={locale}
+                                isStreaming={isStreamingTurn}
+                                showCursor={isStreamingTurn}
+                                className="text-sm leading-relaxed text-slate-800 sm:text-sm sm:leading-relaxed"
+                              />
+                            ) : (
+                              <div className="inline-flex items-center gap-1.5 py-1">
+                                <span
+                                  aria-hidden="true"
+                                  className="ask-typing-dot"
+                                />
+                                <span
+                                  aria-hidden="true"
+                                  className="ask-typing-dot"
+                                />
+                                <span
+                                  aria-hidden="true"
+                                  className="ask-typing-dot"
+                                />
+                              </div>
+                            )}
                           </div>
 
-                          {/* Full-Width Verified Broadcast Cards */}
-                          {turn.answer.blocks.map((block, idx) => (
-                            <AskUiBlockView
-                              key={`${turn.id}-blk-${idx}`}
-                              block={block}
-                              locale={locale}
-                              onApplyManagerId={handleApplyManagerId}
-                            />
-                          ))}
+                          {/* Full-Width Verified Broadcast Cards (Choreographed after prose finishes) */}
+                          {showRichCards && turn.answer
+                            ? turn.answer.blocks.map((block, idx) => (
+                                <AskUiBlockView
+                                  key={`${turn.id}-blk-${idx}`}
+                                  block={block}
+                                  locale={locale}
+                                  onApplyManagerId={handleApplyManagerId}
+                                />
+                              ))
+                            : null}
 
-                          {/* Clean Uniform Follow-Up Suggestions (Latest Turn Only) */}
-                          {isLatest && turn.answer.followUps.length > 0 ? (
-                            <div className="ask-card-surface overflow-hidden rounded-2xl">
-                              <div className="border-b border-border/70 bg-canvas/80 px-4 py-2">
-                                <p className="text-micro font-extrabold text-muted-foreground">
-                                  {gCopy.followUpsTitle}
-                                </p>
+                          {/* Clean Uniform Follow-Up Suggestions (Latest Turn Only, In-Session Deduplicated) */}
+                          {showRichCards &&
+                          isLatest &&
+                          turn.answer &&
+                          turn.answer.followUps.length > 0 ? (() => {
+                            const visibleFollowUps = turn.answer.followUps.filter(
+                              (f) =>
+                                Boolean(f.pickerKind) ||
+                                !askedSignatures.has(
+                                  buildQuestionSignature(
+                                    f.questionId,
+                                    f.params,
+                                    managerStyle
+                                  )
+                                )
+                            );
+                            if (visibleFollowUps.length === 0) return null;
+                            return (
+                              <div className="ask-card-surface ask-followup-enter overflow-hidden rounded-2xl">
+                                <div className="border-b border-border/70 bg-canvas/80 px-4 py-2">
+                                  <p className="text-micro font-extrabold text-muted-foreground">
+                                    {gCopy.followUpsTitle}
+                                  </p>
+                                </div>
+                                <div className="grid grid-cols-1 divide-y divide-border/60 sm:grid-cols-2 sm:divide-y-0">
+                                  {visibleFollowUps.map((f, fIdx) => {
+                                    const fuTotal = visibleFollowUps.length;
+                                    const fuLastRowStart =
+                                      fuTotal - (fuTotal % 2 === 0 ? 2 : 1);
+                                    return (
+                                      <button
+                                        key={`${turn.id}-fu-${fIdx}`}
+                                        type="button"
+                                        onClick={() => handleFollowUpTap(f)}
+                                        className={cn(
+                                          "group flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start text-xs font-extrabold text-navy transition-colors hover:bg-canvas/75 active:bg-canvas",
+                                          fIdx < fuLastRowStart
+                                            ? "sm:border-b sm:border-border/60"
+                                            : "",
+                                          fIdx % 2 === 0
+                                            ? "sm:border-e sm:border-border/60"
+                                            : ""
+                                        )}
+                                      >
+                                        <span className="min-w-0 truncate">
+                                          {locale === "ar"
+                                            ? f.labelAr
+                                            : f.labelEn}
+                                        </span>
+                                        <ChevronRight
+                                          aria-hidden="true"
+                                          className="size-4 shrink-0 text-pitch-strong transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                                        />
+                                      </button>
+                                    );
+                                  })}
+                                </div>
                               </div>
-                              <div className="divide-y divide-border/60">
-                                {turn.answer.followUps.map((f, fIdx) => (
-                                  <button
-                                    key={`${turn.id}-fu-${fIdx}`}
-                                    type="button"
-                                    onClick={() => handleFollowUpTap(f)}
-                                    className="group flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start text-xs font-extrabold text-navy transition-colors hover:bg-canvas/75 active:bg-canvas"
-                                  >
-                                    <span className="min-w-0 truncate">
-                                      {locale === "ar" ? f.labelAr : f.labelEn}
-                                    </span>
-                                    <ChevronRight
-                                      aria-hidden="true"
-                                      className="size-4 shrink-0 text-pitch-strong transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-                                    />
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          ) : null}
+                            );
+                          })() : null}
                         </>
                       )}
                     </div>
@@ -835,7 +1474,7 @@ export function AskGuidedHub({
             </section>
           ) : (
             /* Empty State: 4 Priority Quick-Start Cards */
-            <section className="space-y-3">
+            <section className="space-y-2.5">
               <h2 className="font-sans text-sm font-extrabold text-navy sm:text-base">
                 {gCopy.featuredHeading}
               </h2>
@@ -850,13 +1489,13 @@ export function AskGuidedHub({
                       type="button"
                       onClick={() => handleQuestionTap(q)}
                       className={cn(
-                        "group flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-start transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 sm:p-4",
+                        "group flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-start transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0",
                         q.urgent
                           ? "border-destructive/35 border-s-4 border-s-destructive bg-destructive/4 hover:border-destructive/60"
                           : "ask-starter-chip"
                       )}
                     >
-                      <div className="min-w-0 flex-1 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         {q.urgent ? (
                           <div className="inline-flex items-center gap-1.5 text-micro font-extrabold text-destructive">
                             <span
@@ -889,14 +1528,14 @@ export function AskGuidedHub({
             </section>
           )}
 
-          {/* Categorized Question Directory (Clean Divided Panel — Zero Badge Soup) */}
+          {/* Categorized Question Directory — Single-Row Tabs + Clean 2-Column Matrix */}
           {catalogOpen ? (
             <section
               ref={catalogRef}
               className="ask-card-surface scroll-mt-24 overflow-hidden rounded-2xl"
             >
-              <div className="border-b border-border/75 bg-canvas/55 px-4 pt-3.5 pb-3">
-                <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="border-b border-border/75 bg-canvas/55 px-3.5 pt-3.5 pb-3 sm:px-4">
+                <div className="mb-2.5 flex items-center justify-between gap-2">
                   <h2 className="font-sans text-sm font-extrabold text-navy sm:text-base">
                     {gCopy.browseHeading}
                   </h2>
@@ -907,8 +1546,8 @@ export function AskGuidedHub({
                   </span>
                 </div>
 
-                {/* Scrollbar-Free Tactile Category Pills */}
-                <div className="ask-no-scrollbar flex gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+                {/* Unified Single-Row Broadcast Category Bar (swipe on <lg, edge-to-edge 1 row on lg+) */}
+                <div className="ask-cat-rail ask-no-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl p-1 lg:overflow-visible">
                   {categoryTabs.map((tab) => {
                     const active = activeCategory === tab.key;
                     return (
@@ -917,10 +1556,10 @@ export function AskGuidedHub({
                         type="button"
                         onClick={() => setActiveCategory(tab.key)}
                         className={cn(
-                          "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-extrabold transition-all active:scale-[0.985]",
+                          "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-extrabold transition-all active:scale-[0.985] lg:h-9 lg:flex-auto lg:px-2",
                           active
                             ? "bg-navy text-white shadow-xs"
-                            : "border border-border/80 bg-white text-navy hover:bg-navy/5"
+                            : "text-navy/85 hover:bg-white hover:text-navy"
                         )}
                       >
                         <CategoryIcon
@@ -937,7 +1576,7 @@ export function AskGuidedHub({
                 </div>
               </div>
 
-              {/* Clean Grouped or Category-Scoped List */}
+              {/* Clean Grouped or Category-Scoped 2-Column Question Directory */}
               {activeCategory === "all" ? (
                 <div>
                   {groupedAllQuestions.map((group) => (
@@ -951,15 +1590,19 @@ export function AskGuidedHub({
                           {gCopy.categories[group.category]}
                         </span>
                       </div>
-                      <div className="divide-y divide-border/60">
-                        {group.items.map((q, idx) => renderDirectoryRow(q, idx))}
+                      <div className="grid grid-cols-1 divide-y divide-border/60 sm:grid-cols-2 sm:divide-y-0">
+                        {group.items.map((q, idx) =>
+                          renderDirectoryRow(q, idx, group.items.length)
+                        )}
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="divide-y divide-border/60">
-                  {visibleQuestions.map((q, idx) => renderDirectoryRow(q, idx))}
+                <div className="grid grid-cols-1 divide-y divide-border/60 sm:grid-cols-2 sm:divide-y-0">
+                  {visibleQuestions.map((q, idx) =>
+                    renderDirectoryRow(q, idx, visibleQuestions.length)
+                  )}
                 </div>
               )}
             </section>
@@ -984,11 +1627,16 @@ export function AskGuidedHub({
               <span>{pickerTitle}</span>
             </DialogTitle>
             <DialogDescription>
-              {activePicker?.kind === "compare_two_players"
+              {activePicker?.kind === "compare_two_players" ||
+              activePicker?.kind === "start_vs_bench"
                 ? format(gCopy.pickers.compareHint, {
                     count: compareSelection.length,
                   })
-                : gCopy.pickerSelectHint}
+                : activePicker?.kind === "evaluate_transfer" && evalSellPlayer
+                  ? format(gCopy.pickers.evalTransferBudgetHint, {
+                      budget: formatBank(evalAvailableBudgetTenths),
+                    })
+                  : gCopy.pickerSelectHint}
             </DialogDescription>
           </DialogHeader>
 
@@ -1058,6 +1706,505 @@ export function AskGuidedHub({
                     ))}
                   </div>
                 )
+              ) : null}
+
+              {/* Picker 1B: Evaluate User-Proposed Transfer (2-Step: Squad OUT -> Market IN) */}
+              {activePicker.kind === "evaluate_transfer" ? (
+                guided.mySquadPlayers.length === 0 ? (
+                  <div className="flex flex-col items-start gap-3 rounded-xl border border-border/80 bg-canvas/70 p-4">
+                    <p className="text-xs font-semibold text-navy">
+                      {gCopy.pickers.mySquadEmpty}
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setActivePicker(null);
+                        setFplDialogOpen(true);
+                      }}
+                      className="btn-tactile-pitch h-9 rounded-xl px-3.5 text-xs font-extrabold"
+                    >
+                      <UserPlus aria-hidden="true" className="size-3.5" />
+                      <span>{gCopy.linkTeamBannerCta}</span>
+                    </Button>
+                  </div>
+                ) : !evalSellPlayer ? (
+                  <div className="ask-thin-scroll grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pe-1 sm:grid-cols-3">
+                    {guided.mySquadPlayers.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setEvalSellPlayer(p);
+                          setPickerSearch("");
+                        }}
+                        className="flex min-h-12 items-center gap-2 rounded-xl border border-border/80 bg-canvas/55 px-2.5 py-2 text-start transition-all hover:border-pitch-strong hover:bg-pitch/10 active:translate-y-px"
+                      >
+                        <PlayerImage
+                          code={p.code}
+                          alt={p.webName}
+                          size={110}
+                          className="h-9 w-7 shrink-0 rounded-md object-cover object-top"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-extrabold text-navy">
+                            <bdi dir="ltr">{p.webName}</bdi>
+                          </p>
+                          <p className="truncate text-micro font-bold text-muted-foreground tabular-nums">
+                            <bdi dir="ltr">
+                              {p.teamShort} ·{" "}
+                              {formatBank(p.sellingPriceTenths ?? p.priceTenths)}
+                            </bdi>
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-pitch-strong/30 bg-pitch-soft/35 px-3 py-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <PlayerImage
+                          code={evalSellPlayer.code}
+                          alt={evalSellPlayer.webName}
+                          size={110}
+                          className="h-8 w-6 shrink-0 rounded-md object-cover object-top"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-extrabold text-navy">
+                            <bdi dir="ltr">{evalSellPlayer.webName}</bdi>
+                          </p>
+                          <p className="text-micro font-bold text-pitch-strong tabular-nums">
+                            <bdi dir="ltr">
+                              {formatBank(evalAvailableBudgetTenths)}
+                            </bdi>
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEvalSellPlayer(null);
+                          setPickerSearch("");
+                        }}
+                        className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-micro font-extrabold text-navy ring-1 ring-border hover:bg-canvas"
+                      >
+                        {gCopy.pickers.evalTransferBack}
+                      </button>
+                    </div>
+
+                    <div className="relative">
+                      <Search
+                        aria-hidden="true"
+                        className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                      />
+                      <Input
+                        value={pickerSearch}
+                        onChange={(e) => setPickerSearch(e.target.value)}
+                        placeholder={gCopy.pickers.searchPlaceholder}
+                        className="h-10 rounded-xl ps-9 text-xs"
+                      />
+                    </div>
+
+                    {filteredEvalIncomingPool.length === 0 ? (
+                      <p className="py-4 text-center text-xs font-semibold text-muted-foreground">
+                        {gCopy.pickers.noPlayersMatch}
+                      </p>
+                    ) : (
+                      <div className="ask-thin-scroll grid max-h-64 grid-cols-2 gap-2 overflow-y-auto pe-1">
+                        {filteredEvalIncomingPool.map((p) => {
+                          const overBudget =
+                            p.priceTenths > evalAvailableBudgetTenths;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() =>
+                                void executeQuestion({
+                                  questionId: "evaluate_my_transfer",
+                                  labelAr: `${evalSellPlayer.webName} → ${p.webName}`,
+                                  labelEn: `${evalSellPlayer.webName} → ${p.webName}`,
+                                  params: {
+                                    sellId: evalSellPlayer.id,
+                                    buyId: p.id,
+                                  },
+                                })
+                              }
+                              className={cn(
+                                "flex min-h-12 items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-start transition-all active:translate-y-px",
+                                overBudget
+                                  ? "border-border/60 bg-canvas/35 opacity-75 hover:border-destructive/50"
+                                  : "border-border/80 bg-canvas/55 hover:border-pitch-strong hover:bg-pitch/10"
+                              )}
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                <TeamBadge
+                                  code={p.teamCode}
+                                  shortName={p.teamShort}
+                                  className="size-5 shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-extrabold text-navy">
+                                    <bdi dir="ltr">{p.webName}</bdi>
+                                  </p>
+                                  <p className="truncate text-micro font-bold text-muted-foreground tabular-nums">
+                                    <bdi dir="ltr">
+                                      {p.teamShort} · {formatBank(p.priceTenths)}
+                                    </bdi>
+                                  </p>
+                                </div>
+                              </div>
+                              {overBudget ? (
+                                <span className="shrink-0 whitespace-nowrap rounded-md bg-destructive/10 px-1.5 py-0.5 text-micro font-bold text-destructive">
+                                  {gCopy.pickers.evalTransferOverBudget}
+                                </span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )
+              ) : null}
+
+              {/* Picker 1C: Buy Target Player Funding Routes */}
+              {activePicker.kind === "buy_target_player" ? (
+                guided.mySquadPlayers.length === 0 ? (
+                  <div className="flex flex-col items-start gap-3 rounded-xl border border-border/80 bg-canvas/70 p-4">
+                    <p className="text-xs font-semibold text-navy">
+                      {gCopy.pickers.mySquadEmpty}
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setActivePicker(null);
+                        setFplDialogOpen(true);
+                      }}
+                      className="btn-tactile-pitch h-9 rounded-xl px-3.5 text-xs font-extrabold"
+                    >
+                      <UserPlus aria-hidden="true" className="size-3.5" />
+                      <span>{gCopy.linkTeamBannerCta}</span>
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="relative">
+                      <Search
+                        aria-hidden="true"
+                        className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                      />
+                      <Input
+                        value={pickerSearch}
+                        onChange={(e) => setPickerSearch(e.target.value)}
+                        placeholder={gCopy.pickers.searchPlaceholder}
+                        className="h-10 rounded-xl ps-9 text-xs"
+                      />
+                    </div>
+                    {filteredBuyTargetPool.length === 0 ? (
+                      <p className="py-4 text-center text-xs font-semibold text-muted-foreground">
+                        {gCopy.pickers.noPlayersMatch}
+                      </p>
+                    ) : (
+                      <div className="ask-thin-scroll grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pe-1">
+                        {filteredBuyTargetPool.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() =>
+                              void executeQuestion({
+                                questionId: "buy_player_route",
+                                labelAr: format(
+                                  getDictionary("ar").ask.guided.questions
+                                    .sigMissingStarLabel,
+                                  { star: p.webName }
+                                ),
+                                labelEn: format(
+                                  getDictionary("en").ask.guided.questions
+                                    .sigMissingStarLabel,
+                                  { star: p.webName }
+                                ),
+                                params: { playerId: p.id },
+                              })
+                            }
+                            className="flex min-h-11 items-center gap-2 rounded-xl border border-border/80 bg-canvas/55 px-2.5 py-2 text-start transition-all hover:border-pitch-strong hover:bg-pitch/10 active:translate-y-px"
+                          >
+                            <TeamBadge
+                              code={p.teamCode}
+                              shortName={p.teamShort}
+                              className="size-5 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-extrabold text-navy">
+                                <bdi dir="ltr">{p.webName}</bdi>
+                              </p>
+                              <p className="truncate text-micro text-muted-foreground tabular-nums">
+                                <bdi dir="ltr">
+                                  {p.teamShort} · {formatBank(p.priceTenths)}
+                                </bdi>
+                              </p>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )
+              ) : null}
+
+              {/* Picker 1D: Start vs Bench (Pick 2 Players From Own Squad) */}
+              {activePicker.kind === "start_vs_bench" ? (
+                guided.mySquadPlayers.length === 0 ? (
+                  <div className="flex flex-col items-start gap-3 rounded-xl border border-border/80 bg-canvas/70 p-4">
+                    <p className="text-xs font-semibold text-navy">
+                      {gCopy.pickers.mySquadEmpty}
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setActivePicker(null);
+                        setFplDialogOpen(true);
+                      }}
+                      className="btn-tactile-pitch h-9 rounded-xl px-3.5 text-xs font-extrabold"
+                    >
+                      <UserPlus aria-hidden="true" className="size-3.5" />
+                      <span>{gCopy.linkTeamBannerCta}</span>
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="ask-thin-scroll grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pe-1 sm:grid-cols-3">
+                      {guided.mySquadPlayers.map((p) => {
+                        const selected = compareSelection.includes(p.id);
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setCompareSelection((prev) => {
+                                if (prev.includes(p.id)) {
+                                  return prev.filter((id) => id !== p.id);
+                                }
+                                if (prev.length >= 2) {
+                                  return [prev[1], p.id];
+                                }
+                                return [...prev, p.id];
+                              });
+                            }}
+                            className={cn(
+                              "flex min-h-12 items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-start transition-all",
+                              selected
+                                ? "border-pitch-strong bg-pitch/15 ring-1 ring-pitch-strong"
+                                : "border-border/80 bg-canvas/55 hover:border-navy/40"
+                            )}
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <PlayerImage
+                                code={p.code}
+                                alt={p.webName}
+                                size={110}
+                                className="h-8 w-6 shrink-0 rounded-md object-cover object-top"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-extrabold text-navy">
+                                  <bdi dir="ltr">{p.webName}</bdi>
+                                </p>
+                                <p className="truncate text-micro font-bold text-muted-foreground">
+                                  <bdi dir="ltr">{p.teamShort}</bdi>
+                                </p>
+                              </div>
+                            </div>
+                            {selected ? (
+                              <Check
+                                aria-hidden="true"
+                                className="size-4 shrink-0 text-pitch-strong"
+                              />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <Button
+                      type="button"
+                      disabled={compareSelection.length !== 2}
+                      onClick={() => {
+                        if (compareSelection.length !== 2) return;
+                        const pA = guided.mySquadPlayers.find(
+                          (p) => p.id === compareSelection[0]
+                        );
+                        const pB = guided.mySquadPlayers.find(
+                          (p) => p.id === compareSelection[1]
+                        );
+                        void executeQuestion({
+                          questionId: "start_vs_bench",
+                          labelAr: format(
+                            getDictionary("ar").ask.guided.verdicts
+                              .fuStartBenchPair,
+                            {
+                              a: pA?.webName ?? "",
+                              b: pB?.webName ?? "",
+                              gw: bootstrap.gwId,
+                            }
+                          ),
+                          labelEn: format(
+                            getDictionary("en").ask.guided.verdicts
+                              .fuStartBenchPair,
+                            {
+                              a: pA?.webName ?? "",
+                              b: pB?.webName ?? "",
+                              gw: bootstrap.gwId,
+                            }
+                          ),
+                          params: {
+                            playerA: compareSelection[0],
+                            playerB: compareSelection[1],
+                          },
+                        });
+                      }}
+                      className="btn-tactile-pitch h-10 w-full rounded-xl text-xs font-extrabold disabled:opacity-50"
+                    >
+                      {gCopy.pickers.startBenchConfirm}
+                    </Button>
+                  </div>
+                )
+              ) : null}
+
+              {/* Picker 1E: Scout by Position, Max Budget & Priority */}
+              {activePicker.kind === "scout_filter" ? (
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <p className="text-micro font-extrabold text-muted-foreground">
+                      {gCopy.pickers.scoutPosLabel}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { val: 0 as const, label: gCopy.pickers.scoutPosAll },
+                          { val: 1 as const, label: cardsCopy.posGkp },
+                          { val: 2 as const, label: cardsCopy.posDef },
+                          { val: 3 as const, label: cardsCopy.posMid },
+                          { val: 4 as const, label: cardsCopy.posFwd },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={`pos-${opt.val}`}
+                          type="button"
+                          onClick={() => setScoutPos(opt.val)}
+                          className={cn(
+                            "h-9 rounded-xl px-3 text-xs font-extrabold transition-all",
+                            scoutPos === opt.val
+                              ? "bg-navy text-white shadow-xs"
+                              : "bg-canvas text-navy hover:bg-navy/10"
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="text-micro font-extrabold text-muted-foreground">
+                      {gCopy.pickers.scoutBudgetLabel}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[0, 50, 65, 80, 100].map((val) => (
+                        <button
+                          key={`price-${val}`}
+                          type="button"
+                          onClick={() => setScoutMaxPrice(val)}
+                          className={cn(
+                            "h-9 rounded-xl px-3 text-xs font-extrabold tabular-nums transition-all",
+                            scoutMaxPrice === val
+                              ? "bg-navy text-white shadow-xs"
+                              : "bg-canvas text-navy hover:bg-navy/10"
+                          )}
+                        >
+                          <bdi dir={val > 0 ? "ltr" : undefined}>
+                            {val === 0
+                              ? gCopy.pickers.scoutBudgetAny
+                              : `≤ ${formatBank(val)}`}
+                          </bdi>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="text-micro font-extrabold text-muted-foreground">
+                      {gCopy.pickers.scoutMetricLabel}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          {
+                            val: "horizon_xpts" as const,
+                            label: gCopy.pickers.scoutMetricHorizon,
+                          },
+                          {
+                            val: "gw_xpts" as const,
+                            label: gCopy.pickers.scoutMetricGw,
+                          },
+                          {
+                            val: "differential" as const,
+                            label: gCopy.pickers.scoutMetricDiff,
+                          },
+                          {
+                            val: "value_per_million" as const,
+                            label: gCopy.pickers.scoutMetricValue,
+                          },
+                          {
+                            val: "defcon" as const,
+                            label: gCopy.pickers.scoutMetricDefcon,
+                          },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={`metric-${opt.val}`}
+                          type="button"
+                          onClick={() => setScoutMetric(opt.val)}
+                          className={cn(
+                            "h-9 rounded-xl px-3 text-xs font-extrabold transition-all",
+                            scoutMetric === opt.val
+                              ? "bg-navy text-white shadow-xs"
+                              : "bg-canvas text-navy hover:bg-navy/10"
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      const params: Record<string, string | number> = {
+                        sortBy: scoutMetric,
+                      };
+                      if (scoutPos > 0) params.positionId = scoutPos;
+                      if (scoutMaxPrice > 0) {
+                        params.maxPriceTenths = scoutMaxPrice;
+                      }
+                      void executeQuestion({
+                        questionId: "scout_by_filter",
+                        labelAr:
+                          getDictionary("ar").ask.guided.questions
+                            .scoutFilterLabel,
+                        labelEn:
+                          getDictionary("en").ask.guided.questions
+                            .scoutFilterLabel,
+                        params,
+                      });
+                    }}
+                    className="btn-tactile-pitch h-10 w-full rounded-xl text-xs font-extrabold"
+                  >
+                    {gCopy.pickers.scoutFilterConfirm}
+                  </Button>
+                </div>
               ) : null}
 
               {/* Picker 2: Compare Any 2 Premier League Players */}

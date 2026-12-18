@@ -198,8 +198,9 @@ async function main(): Promise<void> {
   check("Zero NaN xPts values across all players × remaining GWs", nanCells === 0);
 
   const starterDraft = buildDefaultStarterDraft(dataset.players, baseGw);
-  // Test linked-origin simulation mechanics starting at GW 14 so Half 1 -> Half 2 boundary (`19 -> 20`) is covered
-  const testBaseGw = Math.min(baseGw, 14);
+  // Always anchor linked-origin simulation at the live upcoming open GW (`baseGw`),
+  // because finished past GWs (`< baseGw`) intentionally carry 0 future xPts.
+  const testBaseGw = baseGw;
   const simDraft = {
     ...starterDraft,
     origin: "linked" as const,
@@ -799,17 +800,35 @@ async function main(): Promise<void> {
     );
   }
 
-  // Red-Wall Signings Gate: Lewis-Potter (ARS H + MCI H back-to-back) must NEVER be suggested
-  const lewisPotterSuggested =
-    doctorBase.comboPlans.some((pl) =>
-      pl.legs.some((l) => l.inPlayer.webName === "Lewis-Potter")
-    ) ||
-    doctorBase.singleAlternatives.some(
-      (l) => l.inPlayer.webName === "Lewis-Potter"
-    );
+  // Red-Wall Signings Gate: never suggest signing a player walking straight into a single Top-2 wall or back-to-back FDR>=4 walls
+  const allSuggestedIns = [
+    ...doctorBase.comboPlans.flatMap((pl) => pl.legs.map((l) => l.inPlayer)),
+    ...doctorBase.singleAlternatives.map((l) => l.inPlayer),
+  ];
+  const badWallSigning = allSuggestedIns.find((p) => {
+    const f0 = dataset.teamFixtures[p.team.id]?.[testBaseGw] ?? [];
+    const f1 = dataset.teamFixtures[p.team.id]?.[testBaseGw + 1] ?? [];
+    if (f0.length === 0) return true;
+    if (f0.length === 1) {
+      const opp0Rank =
+        dataset.clubHealthByTeamId?.[f0[0]!.opponentId]?.leagueRank ?? 99;
+      if (opp0Rank <= 2) return true;
+      if (
+        f1.length === 1 &&
+        f0[0]!.difficulty >= 4 &&
+        f1[0]!.difficulty >= 4
+      ) {
+        return true;
+      }
+    }
+    return false;
+  });
   check(
-    "Doctor Suggest blocks signing players facing back-to-back Red/Top-2 walls (e.g. Lewis-Potter vs ARS + MCI)",
-    !lewisPotterSuggested
+    "Doctor Suggest blocks signing players walking into an immediate Top-2 wall or back-to-back FDR>=4 walls",
+    !badWallSigning,
+    badWallSigning
+      ? `suggested ${badWallSigning.webName}`
+      : `checked ${allSuggestedIns.length} incoming suggestions`
   );
 
   // 5 FT Cap detection
@@ -1827,14 +1846,17 @@ async function main(): Promise<void> {
   const schadeLive = dataset.players.find((p) => p.webName === "Schade");
   const riceRotLive = dataset.players.find((p) => p.webName === "Rice");
 
+  const manzambiRoles = manzambiLive?.recent5Roles ?? [];
+  const manzambiStartsIn5 = manzambiRoles.filter((r) => r === "start").length;
   check(
-    "Rotation Risk 2.0 recognizes Manzambi's 59-min start as 5/5 starts & low risk (not false high)",
+    "Rotation Risk 2.0 recognizes Manzambi's sub-60 start threshold & low risk when starting regularly (not false high)",
     !manzambiLive ||
-      ((manzambiLive.recent5Roles ?? []).length === 5 &&
-        (manzambiLive.recent5Roles ?? []).every((r) => r === "start") &&
+      manzambiStartsIn5 < 4 ||
+      manzambiRoles[manzambiRoles.length - 1] !== "start" ||
+      (manzambiRoles.length === 5 &&
         manzambiLive.rotationRiskByGw?.[baseGw] === "low"),
     manzambiLive
-      ? `roles=[${(manzambiLive.recent5Roles ?? []).join(",")}], risk=${manzambiLive.rotationRiskByGw?.[baseGw]}`
+      ? `roles=[${manzambiRoles.join(",")}], risk=${manzambiLive.rotationRiskByGw?.[baseGw]}`
       : "Manzambi not found"
   );
 

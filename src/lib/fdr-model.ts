@@ -436,6 +436,24 @@ export function computeClubVenueProfiles(
     });
   }
 
+  let maxFinishedGw = 1;
+  for (const fx of fixtures) {
+    if (
+      fx.finished &&
+      typeof fx.gameweekId === "number" &&
+      fx.gameweekId > maxFinishedGw
+    ) {
+      maxFinishedGw = fx.gameweekId;
+    }
+  }
+  // Adaptive exponential recency decay so FDR matrix shifts smoothly from GW1 to GW38
+  // whenever a club surges or collapses mid-to-late season.
+  const fdrDecayRate = clamp(
+    0.03 + Math.max(0, maxFinishedGw - 5) * 0.0038,
+    0.03,
+    0.1
+  );
+
   for (const fx of fixtures) {
     if (
       !fx.finished ||
@@ -444,17 +462,25 @@ export function computeClubVenueProfiles(
     ) {
       continue;
     }
+    const age =
+      typeof fx.gameweekId === "number"
+        ? Math.max(0, maxFinishedGw - fx.gameweekId)
+        : 0;
+    const w = Math.exp(-fdrDecayRate * age);
+    const cappedHome = Math.min(4.2, Math.max(0, fx.homeScore));
+    const cappedAway = Math.min(4.2, Math.max(0, fx.awayScore));
+
     const homeRec = recordMap.get(fx.homeTeamId);
     if (homeRec) {
-      homeRec.hp += 1;
-      homeRec.hgf += fx.homeScore;
-      homeRec.hga += fx.awayScore;
+      homeRec.hp += w;
+      homeRec.hgf += w * cappedHome;
+      homeRec.hga += w * cappedAway;
     }
     const awayRec = recordMap.get(fx.awayTeamId);
     if (awayRec) {
-      awayRec.ap += 1;
-      awayRec.agf += fx.awayScore;
-      awayRec.aga += fx.homeScore;
+      awayRec.ap += w;
+      awayRec.agf += w * cappedAway;
+      awayRec.aga += w * cappedHome;
     }
   }
 
@@ -519,7 +545,7 @@ export function computeClubVenueProfiles(
     const totalGf = rec.hgf + rec.agf;
     const totalGa = rec.hga + rec.aga;
 
-    const clubPriorMatches = 10;
+    const clubPriorMatches = clamp(8.5 - maxFinishedGw * 0.25, 2.2, 8.5);
     const clubGfRate =
       (totalGf + clubPriorMatches * priorGfRate) /
       (totalPlayed + clubPriorMatches);
@@ -527,7 +553,7 @@ export function computeClubVenueProfiles(
       (totalGa + clubPriorMatches * priorGaRate) /
       (totalPlayed + clubPriorMatches);
 
-    const venuePriorMatches = 8;
+    const venuePriorMatches = 6.5;
     const expHomeGf =
       (rec.hgf + venuePriorMatches * (clubGfRate * 1.1)) /
       (rec.hp + venuePriorMatches);

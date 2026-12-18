@@ -26,6 +26,28 @@ export type AskGlobalControlMode = "auto" | "paused" | "force_open";
 
 export type AskExperienceMode = "guided" | "ai";
 
+export type AskManagerStyle = "safe" | "balanced" | "aggressive";
+
+export function isAskManagerStyle(raw: unknown): raw is AskManagerStyle {
+  return raw === "safe" || raw === "balanced" || raw === "aggressive";
+}
+
+/**
+ * Suggests a sensible default FPL risk lens from the manager's live Overall Rank:
+ * - Elite rank (Top 150K) => `safe` (protect rank & EO shield)
+ * - Chasing rank (1.5M+) => `aggressive` (differential upside)
+ * - Mid-table or unlinked => `balanced`
+ */
+export function resolveDefaultManagerStyle(
+  overallRank: number | null | undefined
+): AskManagerStyle {
+  if (typeof overallRank === "number" && Number.isFinite(overallRank) && overallRank > 0) {
+    if (overallRank <= 150_000) return "safe";
+    if (overallRank >= 1_500_000) return "aggressive";
+  }
+  return "balanced";
+}
+
 export type AskServiceStatus = {
   experienceMode: AskExperienceMode;
   paused: boolean;
@@ -582,6 +604,10 @@ export type AskUiBlock =
 
 export type AskGuidedPickerKind =
   | "my_squad_player"
+  | "evaluate_transfer"
+  | "buy_target_player"
+  | "start_vs_bench"
+  | "scout_filter"
   | "compare_two_players"
   | "club"
   | "exclusive_star"
@@ -591,6 +617,8 @@ export type AskGuidedPickerKind =
 
 export type AskGuidedQuestionItem = {
   id: string;
+  /** Optional unique key identifying a dynamically diagnosed squad signal (for clean deduplication). */
+  signalKey?: string;
   category: AskGuidedCategoryKey;
   labelAr: string;
   labelEn: string;
@@ -619,6 +647,8 @@ export type AskGuidedPlayerOption = {
   teamCode: number;
   positionId: AskPositionId;
   priceTenths: number;
+  /** Squad member's actual FPL selling price in tenths (when owned). */
+  sellingPriceTenths?: number;
   ownershipPct: number;
   status: string;
   isOwned?: boolean;
@@ -643,6 +673,10 @@ export type AskGuidedBootstrapData = {
   plClubs: AskGuidedClubOption[];
   topPlayersPool: AskGuidedPlayerOption[];
   exclusiveStars: AskGuidedExclusiveStarOption[];
+  /** Currently active manager risk lens used to build this payload. */
+  managerStyle: AskManagerStyle;
+  /** Rank-suggested default risk lens for this manager. */
+  suggestedStyle: AskManagerStyle;
 };
 
 export type AskGuidedFollowUpAction = {
@@ -650,6 +684,8 @@ export type AskGuidedFollowUpAction = {
   labelAr: string;
   labelEn: string;
   params?: Record<string, string | number>;
+  /** Optional interactive picker to open instead of executing immediately. */
+  pickerKind?: AskGuidedPickerKind;
 };
 
 export type AskGuidedAnswerPayload = {
@@ -662,6 +698,7 @@ export type AskGuidedAnswerPayload = {
   followUps: AskGuidedFollowUpAction[];
   gwId: number;
   personalized: boolean;
+  style?: AskManagerStyle;
 };
 
 export type AskToolStepKey =
@@ -745,12 +782,19 @@ export type AskStarterPrompt = {
   category: "captaincy" | "transfer" | "audit" | "intel" | "live" | "chips";
 };
 
+export type AskUserAvatarProfile = {
+  name: string;
+  email?: string | null;
+  image: string | null;
+};
+
 export type AskBootstrapPayload = {
   gwId: number;
   gwPhase: AskGwPhase;
   deadlineIso: string | null;
   signedIn: boolean;
   isStaff?: boolean;
+  user?: AskUserAvatarProfile | null;
   quota: AskQuotaStatus;
   serviceStatus: AskServiceStatus;
   manager: AskManagerBadge | null;

@@ -5454,20 +5454,31 @@ export const en = {
       questionsCount: "{count} topics",
       pickerSelectHint: "Choose an option below for an instant answer",
       loadingAnswer: "Fetching live DoctorFPL data...",
+      typingAnswer: "Doctor FPL is typing...",
       errorAnswer: "Could not load that answer right now. Please try again.",
       personalizedTag: "Your Squad",
       interactiveTag: "Choose",
       urgentTag: "Urgent Alert",
       customTag: "Doctor Q&A",
       followUpsTitle: "Ask Next",
+      styleBarLabel: "Advisor Style",
+      styleMatchedHint: "Matched to rank",
+      styleSafe: "Safe",
+      styleSafeDesc: "Protect rank & EO",
+      styleBalanced: "Balanced",
+      styleBalancedDesc: "xPts & risk balance",
+      styleAggressive: "Aggressive",
+      styleAggressiveDesc: "Differentials & chase",
+      styleBadgeSafe: "Safe lens",
+      styleBadgeAggressive: "Aggressive lens",
       categories: {
-        all: "All Topics",
+        all: "All",
         my_team: "My Team",
-        market: "Players & Market",
+        market: "Prices & Players",
         fixtures_clubs: "Fixtures & Clubs",
-        intel: "Doctor Intel",
-        exclusive: "Exclusive & All-Time",
-        site_guide: "Site Guide",
+        intel: "News",
+        exclusive: "Exclusive Teams",
+        site_guide: "Doctor Guide",
       },
       pickers: {
         cancel: "Cancel",
@@ -5499,12 +5510,67 @@ export const en = {
         metricValue: "Best Value (xP/£m)",
         dreamModeGw: "Gameweek {gw} Dream Team",
         dreamModeSeason: "Overall Season Dream Team",
+        evalTransferStep1Title: "Choose the squad player to sell",
+        evalTransferStep2Title: "Choose the incoming replacement for {player}",
+        evalTransferBudgetHint: "Available budget for this swap: {budget}",
+        evalTransferBack: "Change outgoing player",
+        evalTransferOverBudget: "Over budget",
+        buyTargetTitle: "Choose the target player you want to buy",
+        startBenchTitle: "Choose 2 squad players to compare for GW {gw}",
+        startBenchConfirm: "Decide Starter",
+        scoutFilterTitle: "Scout by Position & Budget",
+        scoutPosLabel: "Position",
+        scoutPosAll: "All",
+        scoutBudgetLabel: "Max Price",
+        scoutBudgetAny: "Any Price",
+        scoutMetricLabel: "Priority",
+        scoutMetricHorizon: "5-GW xPts",
+        scoutMetricGw: "Next GW xPts",
+        scoutMetricDiff: "Differential (<15%)",
+        scoutMetricValue: "Best Value",
+        scoutMetricDefcon: "DEFCON",
+        scoutFilterConfirm: "Show Best Picks",
+        noPlayersMatch: "No players match your search.",
       },
       questions: {
         urgentReplaceLabel: "Best replacement for {player}?",
         urgentReplaceSub: "Flagged in your starting XI — find legal replacements in budget",
         urgentPriceDropLabel: "Is {player} dropping tonight?",
         urgentPriceDropSub: "Price-drop alert for your squad — sell now or hold?",
+        sigFiveFtLabel: "You have {ft} Free Transfers — use one before it burns",
+        sigFiveFtSub: "Max 5 FTs saved — see the highest-impact upgrade for GW {gw}",
+        sigCaptainDuelLabel: "GW {gw} captaincy: {capA} or {capB}?",
+        sigCaptainDuelSub: "Close call in your squad ({xpA} vs {xpB} xP projected)",
+        sigCaptainSoloLabel: "Captain {capA} in GW {gw} or differential {capB}?",
+        sigCaptainSoloSub: "Safe pick ({xpA} xP) vs differential ({xpB} xP) from your squad",
+        sigMissingStarLabel: "How can I buy {star} with my current squad?",
+        sigMissingStarSub: "{own}% owned ({xp} xP) — exact 1-move & 2-move funding routes",
+        sigStartBenchLabel: "Start {playerA} or {playerB} in GW {gw}?",
+        sigStartBenchSub: "Tight bench decision in your XI ({xpA} vs {xpB} xP projected)",
+        sigIdleBankLabel: "{bank} sitting in your bank — best squad upgrade",
+        sigIdleBankSub: "Put your spare budget to work with {ft} FT ahead of GW {gw}",
+        sigDoubtfulLabel: "{player} ({detail}) — should I line up a replacement?",
+        sigDoubtfulSub: "Check legal replacements within your budget ahead of GW {gw}",
+        sigTightropeLabel: "{player} is 1 yellow card from a ban — sell or hold?",
+        sigTightropeSub: "Sitting on {cards}/{threshold} yellows — view legal replacements",
+        sigWeakFixtureLabel: "{player} faces tough fixtures — time to sell?",
+        sigWeakFixtureSub: "{horizonXp} xP projected over the next 5 GWs — see top replacements",
+        sigClubTripleLabel: "You own 3 {club} players — check their fixtures & news",
+        sigClubTripleSub: "Upcoming {club} schedule, predicted XI, injuries & set pieces",
+        sigChipFireLabel: "Is GW {gw} the right time to play {chip}?",
+        sigChipFireSub: "Chip Radar flags GW {gw} for an estimated +{gain} xP boost",
+        sigChipExpiryLabel: "{gwsLeft} GWs left before {chip} expires — when to play it?",
+        sigChipExpirySub: "First-half chips expire after GW 19 — see your best window",
+        sigRollVsMoveLabel: "Squad looks healthy — roll my FT or make a GW {gw} move?",
+        sigRollVsMoveSub: "Compare rolling your transfer vs the top projected upgrade",
+        sigLiveWhatIfLabel: "If {player} scores now — how far will my rank jump?",
+        sigLiveWhatIfSub: "Instant What-If rank simulation for a {player} goal in GW {gw}",
+        sigLiveThreatsLabel: "Which players are hurting my live rank right now?",
+        sigLiveThreatsSub: "See the biggest EO rank threats against your team in GW {gw}",
+        chipWc: "Wildcard",
+        chipFh: "Free Hit",
+        chipBb: "Bench Boost",
+        chipTc: "Triple Captain",
         myLineupLabel: "Rate my squad & Best XI (GW {gw})",
         myLineupSub: "Optimal starting XI, bench order, injuries & risks",
         myCaptainLabel: "Best captain for GW {gw}",
@@ -5514,6 +5580,14 @@ export const en = {
         myTransferSub: "Top xPts upgrades or roll verdict within your budget & FT",
         replaceMyPlayerLabel: "Replace a specific player in my team",
         replaceMyPlayerSub: "Pick any player from your squad to see legal replacements",
+        evaluateTransferLabel: "Evaluate a transfer in mind (Out → In)",
+        evaluateTransferSub: "Pick 1 squad player to sell & 1 target to check hits, budget & xP gain",
+        buyTargetLabel: "How can I buy a specific target player?",
+        buyTargetSub: "Pick any PL star to see legal 1-move & 2-move funding routes",
+        startVsBenchLabel: "Who should I start? (Start vs Bench)",
+        startVsBenchSub: "Pick 2 players from your squad for a GW {gw} start-vs-bench verdict",
+        scoutFilterLabel: "Scout players by position & budget",
+        scoutFilterSub: "Filter by position, max price & metric with owned players excluded",
         myChipsLabel: "Best windows for my FPL chips",
         myChipsSub: "Wildcard, Free Hit, Bench Boost & Triple Captain radar",
         myLiveRankLabel: "My live rank & biggest threats",
@@ -5607,8 +5681,24 @@ export const en = {
           "Link your FPL ID to track your live Gameweek {gw} rank, safety score, green/red arrow, and the exact players threatening your rank.",
         priceSquadLinked:
           "Here is your Squad Price Shield check alongside tonight's biggest expected market risers and fallers.",
+        priceSquadSafe:
+          "Your squad is safe tonight — none of your players are flagged for an immediate price drop or move. Here are tonight's top expected market movers:",
         priceMarket:
           "Here are the players closest to rising (+£0.1m) or falling (-£0.1m) in price tonight.",
+        buyRouteAnswer:
+          "Here are the strongest legal transfer routes to bring in **{player}** ({price}) from your current squad for Gameweek {gw}.",
+        buyRouteAlreadyOwned:
+          "**{player}** is already in your Gameweek {gw} squad.",
+        buyRouteUnavailable:
+          "No direct legal route to buy **{player}** fits your current budget right now — try a wider restructure in the Planner.",
+        liveWhatIfAnswer:
+          "Goal What-If for **{player}** in Gameweek {gw}: adds **{delta} net effective pts**, moving your projected rank to **{rank}**.",
+        liveWhatIfUnavailable:
+          "Could not compute the live What-If simulation for **{player}** right now. Open Live Rank for real-time tracking.",
+        liveThreatsAnswer:
+          "Here are the biggest rank threats hurting your live Gameweek {gw} rank right now (Points: **{pts}** · Rank: **{rank}**).",
+        liveThreatsCalm:
+          "Your Gameweek {gw} rank looks steady (Points: **{pts}** · Rank: **{rank}**) — no major unowned threats are hurting your rank right now.",
         scoutDiffs:
           "Here are the top low-ownership differential picks (<15% owned) projected over the next 5 Gameweeks.",
         scoutXpts:
@@ -5662,6 +5752,219 @@ export const en = {
           "No fresh updates in this feed yet for Gameweek {gw}. You can check the full section directly from the site menu.",
         customFaqFallback:
           "Here is the official answer from the DoctorFPL team.",
+      },
+      verdicts: {
+        capVerdictAlready:
+          "**Verdict:** Keep the armband on **{safe}** for GW {gw} — he leads your squad at **{safeXp} xP** vs {opp} (already your current captain).",
+        capVerdictSwitch:
+          "**Verdict:** Move the armband to **{safe}** for GW {gw} — your strongest safe captain at **{safeXp} xP** vs {opp}.",
+        capVerdictLeague:
+          "**Verdict:** **{safe}** is the premier safe captain across the league for GW {gw} at **{safeXp} xP** vs {opp}.",
+        capVerdictSafe:
+          "**Verdict (Safe lens):** Lock **{safe}** as your GW {gw} captain ({safeXp} xP vs {opp}) — his {own}% ownership shields your rank against unnecessary swings.",
+        capVerdictAggressiveDiff:
+          "**Verdict (Aggressive lens):** For rank chasing, **{diff}** stands out as your top differential captain in GW {gw} ({diffXp} xP vs {opp} · {haul}% haul odds · {own}% owned), while **{safe}** remains the {safeXp} xP safety pick.",
+        capVerdictAggressiveGuard:
+          "**Verdict (Aggressive lens):** Even when chasing upside, **{safe}** leads by too wide a margin ({safeXp} vs {diffXp} xP vs {opp}) — captain **{safe}** and attack via differential transfers instead.",
+        capVerdictAggressiveSafeLead:
+          "**Verdict (Aggressive lens):** No need to force a differential punt in GW {gw} — **{safe}** ({safeXp} xP vs {opp} · {own}% owned) already leads your squad with no viable low-ownership rival close behind.",
+        capBulletSafeWhy:
+          "- **Why {safe}?** {haul}% haul odds (+10 pts) with a {own}% ownership rank shield{penPart}{atPart}.",
+        capPenTag: ", plus first-choice penalties",
+        capAllTimeTag: ", backed by {pct}% All-Time manager captaincy",
+        capBulletDiffClose:
+          "- **Close differential:** **{diff}** ({diffXp} xP vs {opp} · {haul}% haul odds · {own}% owned) — narrow gap, great upside play if chasing rank.",
+        capBulletDiffGap:
+          "- **Differential option:** **{diff}** projects {diffXp} xP vs {opp} ({own}% owned) — best reserved for high-risk rank chasing.",
+        capBulletRunnerUp:
+          "- **Closest squad alternative:** **{alt}** ({altXp} xP vs {opp} · {haul}% haul odds · {own}% owned) — strong backup, though the current edge favours **{safe}**.",
+        capBulletRotation:
+          "- **Minutes watch:** Check predicted lineups before deadline due to rotation risk on {player}.",
+        capBulletDgw:
+          "- **Double GW boost:** {player} plays twice in GW {gw}, significantly lifting his points ceiling.",
+        trVerdictRoll:
+          "**Verdict:** Rolling your transfer is the smartest play for GW {gw} ({ft} FT · {bank} ITB) — no upgrade beats banking the flexibility.",
+        trVerdictBurn:
+          "**Verdict:** You hold the max **{ft} Free Transfers** — execute **{moves}** so a free transfer doesn't burn (net {net} xP over {gws} GWs).",
+        trVerdictMakeMove:
+          "**Verdict:** Recommended GW {gw} move: **{moves}** for a net **{net} xP** gain over the next {gws} GWs ({ft} FT · {bank} ITB).",
+        trVerdictHit:
+          "**Verdict:** The -4 hit pays off here — **{moves}** overcomes the hit for a net **{net} xP** gain over {gws} GWs.",
+        trBulletStyleSafeRoll:
+          "- **Safe lens guidance:** All -4 hit routes are filtered out; with no urgent injury, rolling your FT remains a strong low-risk alternative.",
+        trBulletStyleAggUpside:
+          "- **Aggressive lens note:** Even with a balanced squad, **{moves}** (net {net} xP) offers an attacking route if you want immediate rank upside.",
+        evalBulletStyleSafeNoHit:
+          "- **Safe lens note:** Avoid taking a -{hit} hit here — waiting to make the move for free protects your rank.",
+        sbVerdictSafe:
+          "**GW {gw} Verdict (Safe lens):** Start **{winner}** and bench **{loser}** — stronger floor and minutes security ({winXp} vs {loseXp} xP).",
+        sbVerdictAggressive:
+          "**GW {gw} Verdict (Aggressive lens):** Start **{winner}** and bench **{loser}** — higher +10 haul ceiling ({haulWin}% vs {haulLose}%) on a tight projection ({winXp} vs {loseXp} xP).",
+        sctStyleAggNote:
+          "- **Aggressive filter:** Tightened toward lower-ownership differentials and high-ceiling picks built for rank climbing.",
+        sctStyleSafeNote:
+          "- **Safe filter:** Focused on high-floor, nailed-minutes options with steady 5-GW projections.",
+        trBulletGain:
+          "- **True Starting XI impact:** {gwGain} xP in GW {gw}, net {netGain} xP across {gws} GWs (Bank after: {bankAfter}).",
+        trBulletPriceBuy:
+          "- **Price urgency:** Incoming target is likely to rise tonight (+£0.1m) — move early if your plan is locked.",
+        trBulletPriceSell:
+          "- **Price urgency:** Outgoing player risks dropping tonight (-£0.1m) — waiting could cost team value.",
+        trBulletPriceSafe:
+          "- **Price timing:** No urgent price swing tonight — safe to wait for press conferences and leaks before deadline.",
+        trBulletBenchCover:
+          "- **Bench cover:** {benchIn} covers {starterOut} cleanly for GW {gw} ({gwGain} xP), giving you freedom to roll.",
+        trBulletHoldShield:
+          "- **Profit shield:** Think twice before selling {player} — you hold {profit} locked profit with {futureXp} xP ahead.",
+        trBulletClubBlocked:
+          "- **3-per-club cap note:** Strong market targets ({names}) were excluded because you already own 3 players from their club.",
+        repVerdictOut:
+          "**Verdict:** Sell **{player}** now — currently unavailable, and **{topIn}** is your top legal replacement (net {net} xP over {gws} GWs).",
+        repVerdictSell:
+          "**Verdict:** Yes — replacing **{player}** with **{topIn}** boosts your XI by net **{net} xP** over the next {gws} GWs.",
+        repVerdictHold:
+          "**Verdict:** Hold **{player}** for now — available replacements don't justify spending a transfer this week.",
+        repBulletOutStatus:
+          "- **{player} snapshot:** Selling price {sell} · {gwXp} xP in GW {gw} ({horizonXp} xP over {gws} GWs){statusNote}.",
+        repBulletTopPick:
+          "- **Top replacement:** **{inPlayer}** ({team} · {price}) — next fixtures: {fixtures}{runnerUp}.",
+        repRunnerUpPart: " · Runner-up: **{name}** ({price})",
+        evalVerdictIllegal:
+          "**Verdict:** **{out} → {in}** is blocked right now — {reasons}.",
+        evalVerdictMake:
+          "**Verdict:** Good move — **{out} → {in}** delivers a net **{net} xP** gain over the next {gws} GWs.",
+        evalVerdictHit:
+          "**Verdict:** Worth the -4 hit — **{out} → {in}** clears the hit for a net **{net} xP** gain.",
+        evalVerdictSkip:
+          "**Verdict:** Hold off on **{out} → {in}** — net projection ({net} xP) doesn't justify the move right now.",
+        evalBulletClubCap:
+          "- **3-per-club block:** You already own 3 {club} players ({members}) — sell one first to unlock this slot.",
+        evalBulletFlaggedIn:
+          "- **Fitness warning:** Incoming target **{inPlayer}** is currently flagged ({detail}) — avoid buying until cleared.",
+        evalBulletHitCost:
+          "- **Cost & budget:** {hitLabel} · Remaining bank after swap: {bankAfter}.",
+        evalHitFree: "Free transfer",
+        evalHitPaid: "-{hit} pts hit",
+        buyVerdictFound:
+          "**Verdict:** Strongest legal route to buy **{player}** ({price}) for GW {gw}: **{moves}** (net {net} xP · {hitLabel}).",
+        buyBulletTargetStats:
+          "- **{player} outlook:** {gwXp} xP in GW {gw} and **{horizonXp} xP** across the next 5 GWs.",
+        buyBulletClubUnlock:
+          "- **Club slot unlock:** You already own 3 {club} players ({members}), so the route frees a slot first.",
+        buyBulletTargetFlagged:
+          "- **Warning:** **{player}** currently carries a fitness flag — verify club news before buying.",
+        cmpVerdictClear:
+          "**Verdict:** **{winner}** clearly leads over the next {gws} GWs ({winXp} vs {loseXp} xP){gwEdge}.",
+        cmpVerdictClose:
+          "**Verdict:** Very tight call between **{a}** ({xpA} xP) and **{b}** ({xpB} xP) over {gws} GWs — slight edge to **{winner}**.",
+        cmpGwSplitNote:
+          ", though **{gwWinner}** edges GW {gw} alone ({gwWinXp} vs {gwLoseXp})",
+        cmpBulletPrice:
+          "- **Price & ownership:** **{cheaper}** saves {diff} ({pCheap} vs {pExp}) · Ownership: {a} ({ownA}%) vs {b} ({ownB}%).",
+        cmpBulletSamePrice:
+          "- **Price & ownership:** Identical price ({price}) · Ownership: {a} ({ownA}%) vs {b} ({ownB}%).",
+        cmpBulletUpside:
+          "- **Ceiling & form:** GW {gw} haul odds (+10 pts): {a} ({haulA}%) vs {b} ({haulB}%) · Form: {formA} vs {formB}.",
+        cmpBulletPen:
+          "- **Set-piece edge:** **{player}** is first-choice penalty taker for his club.",
+        cmpBulletClubCap:
+          "- **3/3 cap alert:** You cannot directly buy **{player}** while holding 3 {club} players.",
+        sbVerdictClear:
+          "**GW {gw} Verdict:** Start **{winner}** and bench **{loser}** — projected edge of **{winXp} vs {loseXp} xP**.",
+        sbVerdictTight:
+          "**GW {gw} Verdict:** Razor-thin call ({winXp} vs {loseXp} xP) — slight edge to **{winner}** on next-match ceiling.",
+        sbBulletFixtures:
+          "- **GW {gw} matchups:** {winner} vs {fxWin} · compared to {loser} vs {fxLose}.",
+        sbBulletCeiling:
+          "- **Haul odds & form:** {winner} ({haulWin}% · form {formWin}) vs {loser} ({haulLose}% · form {formLose}).",
+        sbBulletSafety:
+          "- **Minutes alert:** {player} carries a rotation or fitness risk — make sure your first sub covers him.",
+        audVerdict:
+          "**Verdict:** Your optimal GW {gw} XI ({formation}) projects **{xpts} xP** (Doctor Rating: **{rating}%**), captaining **{captain}** (VC: **{vice}**).",
+        audBulletAlerts:
+          "- **Active alerts ({count}):** {summary}.",
+        audBulletClean:
+          "- **Squad health:** No urgent injury or ban alarms in your starting XI — ready for the deadline.",
+        audBulletBench:
+          "- **Optimal bench order:** **{bench1}** sits first sub for highest auto-sub cover.",
+        chpVerdictFire:
+          "**Verdict:** GW **{gw}** is a prime window to activate **{chip}** for an estimated **+{gain} xP** boost.",
+        chpVerdictExpiry:
+          "**Verdict:** Plan your remaining first-half chips ({chips}) carefully — they expire after GW 19 ({gwsLeft} GWs left).",
+        chpVerdictHold:
+          "**Verdict:** Hold your remaining chips for upcoming windows rather than forcing one in GW {gw}.",
+        chpBulletWindow:
+          "- **{chip}:** Best target window is **GW {gw}**{gainPart}{playerPart}.",
+        chpBulletBlocked:
+          "- **{chip}:** Blocked right now ({reason}).",
+        sctVerdictLinked:
+          "**Verdict:** **{top1}** ({team} · {price}) tops your shortlist at **{horizonXp} xP** over 5 GWs (excluding owned players & 3/3 clubs).",
+        sctVerdictGuest:
+          "**Verdict:** **{top1}** ({team} · {price}) leads the shortlist at **{horizonXp} xP** over the next 5 GWs ({own}% owned).",
+        sctBulletStandouts:
+          "- **Top standouts:** {list}.",
+        sctBulletEmpty:
+          "No fit players matched those exact filters — try raising the max price or selecting All positions.",
+        fuComparePair: "Compare {a} vs {b} stats",
+        fuStartBenchPair: "Start {a} or {b} in GW {gw}?",
+        fuClubDossier: "{club} full club dossier",
+        fuBuyStar: "How to buy {player}?",
+        fuReplacePlayer: "Best replacement for {player}?",
+        fuEvalAnother: "Evaluate another transfer",
+        fuLeagueCaptains: "Best league-wide captains",
+        fuScoutFilter: "Scout by position & budget",
+        oppFortressStreak:
+          "- **Opponent read — {opp}:** Organized defence right now (#{rank} · just {r5ga} GA in last 5, zero 2+ GA games in {streak} straight) — big-haul ceiling is tighter than against open sides.",
+        oppFortressTight:
+          "- **Opponent read — {opp}:** Tough defensive test (#{rank} · {ga} GA in {played}, just {r5ga} in last 5) — big-score upside is narrower than against open sides.",
+        oppLeaking:
+          "- **Targetable defence — {opp}:** Leaking goals right now (#{rank} · {r5ga} GA in last 5, {ga} GA all season) — prime opening for attacking returns.",
+        oppImproving:
+          "- **Improving opponent — {opp}:** Tightened up defensively lately (just {r5ga} GA in last 5 · #{rank}) — tougher than early-season stats imply.",
+        oppBluntCs:
+          "- **Clean-sheet edge — {opp}:** Opponent attack is blunt right now (just {r5gf} GF in last 5 · #{rank}), lifting clean-sheet odds.",
+        oppSurgingWarn:
+          "- **Clean-sheet warning — {opp}:** Facing a red-hot attack ({r5gf} GF in last 5 · #{rank}) — upside relies more on DEFCON or attacking returns than a clean sheet.",
+        oppContrastCap:
+          "- **Matchup contrast:** While **{safe}** meets an organized {safeOpp} defence ({safeR5ga} GA in last 5), **{alt}** faces a softer {altOpp} side (#{altRank} · {altR5ga} GA in last 5).",
+        oppContrastSafeWins:
+          "- **Matchup contrast:** **{safe}** targets leaky **{safeOpp}** (#{safeRank} · {safeR5ga} GA in last 5), whereas **{alt}** runs into organized **{altOpp}** (#{altRank} · just {altR5ga} GA in last 5).",
+        plOverdueLeaky:
+          "- **Breakout watch ({player}):** Regular starter ({starts}/{played}) posting strong underlying numbers ({xgi} xGI vs {ga} G+A), now facing a leaky {opp} defence ({r5ga} GA in last 5) — prime candidate to score.",
+        plOverdue:
+          "- **Underlying threat ahead of returns ({player}):** Started {starts}/{played} with {xgi} xGI vs just {ga} G+A ({r5xgi} xGI in last 5) — strong positive regression signals.",
+        plRotationRisk:
+          "- **Minutes watch ({player}):** Started {starts}/{played} this season ({r5st}/5 recently, ~{avgMins} mins/start) — real rotation risk to weigh before committing.",
+        plSurging:
+          "- **Data-backed form ({player}):** Nailed starter ({starts}/{played} · ~{avgMins} mins) backed by genuine last-5 output ({r5ga} G+A from {r5xgi} xGI).",
+        plOverperforming:
+          "- **Sustainability note ({player}):** Returned {ga} G+A from just {xgi} xGI ({starts}/{played} starts) — hot finishing that may cool slightly unless chance volume rises.",
+        plCold:
+          "- **Cooling threat ({player}):** Despite playing ({starts}/{played} starts), threat dropped to just {r5xgi} xGI ({r5ga} G+A) across the last 5 GWs — wait for chances to rebound.",
+        plOopDual:
+          "- **Dual-threat profile ({player}):** Attacking defender ({starts}/{played} starts · {xgi} xGI this season) combining clean-sheet potential with open-play threat.",
+        plDefconFloor:
+          "- **Reliable floor ({player}):** Regular starter ({starts}/{played}) averaging **{defcon90}** DEFCON/90 for steady baseline points.",
+        plIronmanSteady:
+          "- **Season-long reliability ({player}):** Nailed core starter ({starts}/{played} · ~{avgMins} mins/start · {xgi} xGI) with minimal rotation risk.",
+        cmpMinutesEdge:
+          "- **Season minutes security:** **{winner}** is far more nailed ({wStarts}/{wPlayed} starts) than **{loser}** ({lStarts}/{lPlayed}).",
+        clubSummaryLine:
+          "**{club} live form:** Currently **#{rank}** ({pts} pts from {played} · {gf} GF / {ga} GA · {cs} CS).",
+        clubMomentumFortress:
+          "- **Recent form (last 5 GWs):** Scored **{r5gf}** and conceded just **{r5ga}** — organized defensive fortress (no 2+ GA in {streak} straight){attNote}.",
+        clubMomentumLeaking:
+          "- **Recent form (last 5 GWs):** Scored **{r5gf}** and conceded **{r5ga}** — leaking goals lately and a prime target for opposing attackers{attNote}.",
+        clubMomentumImproving:
+          "- **Recent form (last 5 GWs):** Scored **{r5gf}** and conceded just **{r5ga}** — clear defensive improvement over early-season numbers{attNote}.",
+        clubMomentumBalanced:
+          "- **Recent form (last 5 GWs):** Scored **{r5gf}** and conceded **{r5ga}** — steady recent balance{attNote}.",
+        clubAttSurgingTag: ", with surging attacking output",
+        clubAttBluntTag: ", with blunt attacking form lately",
+        standingsTopSummary:
+          "**{leader}** lead the table ({pts} pts). Defensively **{bestDef}** stand out ({bestDefGa} GA all season), while **{leakiest}** are leaking most lately ({leakiestR5} GA in last 5 GWs).",
+        fdrSwingsDynamic:
+          "GW {from}–{to} schedule analysis calibrated to **live club strength** (auto-updating every GW): easiest runs belong to **{easy}**, while **{hard}** face the toughest stretch.",
       },
       guides: {
         gettingStartedTitle: "Getting Started & Linking Your FPL ID",

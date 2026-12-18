@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { buildAskQuotaIdentity, type AskQuotaIdentity } from "@/lib/ask-quota";
-import { ASK_VISITOR_COOKIE } from "@/lib/ask-types";
+import {
+  ASK_VISITOR_COOKIE,
+  type AskUserAvatarProfile,
+} from "@/lib/ask-types";
 import { clientIp } from "@/lib/client-ip";
 import { isValidManagerId } from "@/lib/fpl-api";
 import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
@@ -12,6 +15,7 @@ export type ResolvedAskActor = {
   userId: string | null;
   role: string | null;
   signedIn: boolean;
+  user: AskUserAvatarProfile | null;
   visitorId: string;
   needsVisitorCookie: boolean;
   quotaIdentity: AskQuotaIdentity;
@@ -36,14 +40,26 @@ export async function resolveAskActor(
   const userId = session?.user?.id ?? null;
   let role: string | null = null;
   let accountFplId: number | null = null;
+  let userProfile: AskUserAvatarProfile | null = null;
 
   if (userId) {
     const dbUser = await prisma.user.findUnique({
       where: { id: userId },
-      select: { role: true, fplManagerId: true },
+      select: {
+        role: true,
+        fplManagerId: true,
+        name: true,
+        email: true,
+        image: true,
+      },
     });
     role = dbUser?.role ?? "USER";
     accountFplId = dbUser?.fplManagerId ?? null;
+    userProfile = {
+      name: dbUser?.name ?? session?.user?.name ?? "",
+      email: dbUser?.email ?? session?.user?.email ?? null,
+      image: dbUser?.image ?? session?.user?.image ?? null,
+    };
   }
 
   const rawVisitorId = cookieStore.get(ASK_VISITOR_COOKIE)?.value?.trim();
@@ -96,6 +112,7 @@ export async function resolveAskActor(
     userId,
     role,
     signedIn: Boolean(userId),
+    user: userProfile,
     visitorId,
     needsVisitorCookie,
     quotaIdentity,
