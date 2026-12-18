@@ -2355,73 +2355,304 @@ async function main() {
     }
   }
 
-  // ── 10D. Phase 3: Manager Playstyle Lens (Safe / Balanced / Aggressive) ─
-  const { resolveDefaultManagerStyle } = await import("../src/lib/ask-types");
-  assert.equal(resolveDefaultManagerStyle(45_000), "safe");
-  assert.equal(resolveDefaultManagerStyle(500_000), "balanced");
-  assert.equal(resolveDefaultManagerStyle(2_100_000), "aggressive");
-  assert.equal(resolveDefaultManagerStyle(null), "balanced");
+  // ── 10D. Unified Doctor Intelligence, Bilingual Full-Pool Search, Best XI & New Flows ─
+  {
+    const { normalizeSearchToken } = await import("../src/lib/player-names");
+    assert.ok(
+      linkedGuidedBoot.topPlayersPool.length >= 500,
+      `topPlayersPool must include ALL active PL players (>=500); got ${linkedGuidedBoot.topPlayersPool.length}`
+    );
 
-  const [
-    bootSafe,
-    bootAgg,
-    capSafe,
-    capAgg,
-    diffSafe,
-    diffAgg,
-    xptsAgg,
-    transferSafe,
-  ] = await Promise.all([
-    buildAskGuidedBootstrap(linkedCtx, "safe"),
-    buildAskGuidedBootstrap(linkedCtx, "aggressive"),
-    answerAskGuidedQuestion({ questionId: "my_captain", style: "safe", ctx: linkedCtx }),
-    answerAskGuidedQuestion({ questionId: "my_captain", style: "aggressive", ctx: linkedCtx }),
-    answerAskGuidedQuestion({ questionId: "scout_differentials", style: "safe", ctx: linkedCtx }),
-    answerAskGuidedQuestion({ questionId: "scout_differentials", style: "aggressive", ctx: linkedCtx }),
-    answerAskGuidedQuestion({ questionId: "scout_xpts", style: "aggressive", ctx: linkedCtx }),
-    answerAskGuidedQuestion({ questionId: "my_best_transfer", style: "safe", ctx: linkedCtx }),
-  ]);
+    const findPlayerBySearch = (rawQ: string) => {
+      const q = normalizeSearchToken(rawQ);
+      return linkedGuidedBoot.topPlayersPool.find((p) =>
+        (p.searchText ?? "").includes(q)
+      );
+    };
+    assert.equal(findPlayerBySearch("هالاند")?.webName, "Haaland", "Arabic search must find Haaland");
+    assert.equal(findPlayerBySearch("بالمر")?.webName, "Palmer", "Arabic search must find Palmer");
+    assert.equal(findPlayerBySearch("جروس")?.webName, "Groß", "Arabic search must find Groß");
+    assert.equal(findPlayerBySearch("gross")?.webName, "Groß", "ASCII 'gross' must fold ß -> ss");
+    assert.equal(findPlayerBySearch("odegaard")?.webName, "Ødegaard", "ASCII 'odegaard' must fold ø -> o");
+    assert.equal(findPlayerBySearch("اوديجارد")?.webName, "Ødegaard", "Arabic search must find Ødegaard");
 
-  assert.equal(bootSafe.managerStyle, "safe");
-  assert.equal(bootAgg.managerStyle, "aggressive");
-  assert.equal(capSafe.style, "safe");
-  assert.equal(capAgg.style, "aggressive");
-  assert.notEqual(
-    capSafe.answerAr,
-    capAgg.answerAr,
-    "Safe and Aggressive lenses must produce distinct captaincy verdicts"
-  );
-  assert.ok(
-    capSafe.answerAr.includes("أسلوب آمن") && capAgg.answerAr.includes("أسلوب هجومي"),
-    "Captaincy verdicts must clearly communicate the active risk lens"
-  );
+    const arsClub = linkedGuidedBoot.plClubs.find((c) =>
+      (c.searchText ?? "").includes(normalizeSearchToken("ارسنال"))
+    );
+    assert.equal(arsClub?.shortName, "ARS", "Arabic club search must find ARS");
 
-  // Aggressive differentials must tighten ownership cap strictly to <= 10%
-  assert.equal(diffAgg.blocks[0]?.kind, "scout_list");
-  if (diffAgg.blocks[0]?.kind === "scout_list") {
-    for (const p of diffAgg.blocks[0].players) {
+    // 3 new guided flows must be registered in catalog
+    assert.ok(
+      linkedGuidedBoot.questions.some(
+        (q) => q.id === "player_dossier" && q.pickerKind === "single_player"
+      ),
+      "player_dossier picker must be registered"
+    );
+    assert.ok(
+      linkedGuidedBoot.questions.some((q) => q.id === "squad_vs_all_time"),
+      "squad_vs_all_time must be registered"
+    );
+    assert.ok(
+      linkedGuidedBoot.questions.some(
+        (q) => q.id === "live_what_if" && q.pickerKind === "live_what_if_player"
+      ),
+      "live_what_if custom picker must be registered"
+    );
+
+    const [
+      guidedLineupLinked,
+      guidedDossierHaaland,
+      guidedChipsLinked,
+      guidedMarketPrices,
+      guidedSquadVsAllTimeGuest,
+    ] = await Promise.all([
+      answerAskGuidedQuestion({ questionId: "my_lineup_audit", ctx: linkedCtx }),
+      haalandId
+        ? answerAskGuidedQuestion({
+            questionId: "player_dossier",
+            params: { playerId: haalandId },
+            ctx: linkedCtx,
+          })
+        : Promise.resolve(null),
+      answerAskGuidedQuestion({ questionId: "my_chips", ctx: linkedCtx }),
+      answerAskGuidedQuestion({ questionId: "price_changes_tonight", ctx: guestCtx }),
+      answerAskGuidedQuestion({ questionId: "squad_vs_all_time", ctx: guestCtx }),
+    ]);
+
+    // Best 11 starters populated & sorted GKP->DEF->MID->FWD + Captain/Vice merit consistency
+    assert.equal(guidedLineupLinked.blocks[0]?.kind, "lineup_audit");
+    if (guidedLineupLinked.blocks[0]?.kind === "lineup_audit") {
+      const lb = guidedLineupLinked.blocks[0];
+      assert.equal(
+        lb.starters?.length,
+        11,
+        `lineup_audit must populate all 11 optimal starters; got ${lb.starters?.length}`
+      );
+      if (lb.starters) {
+        for (let i = 1; i < lb.starters.length; i++) {
+          assert.ok(
+            lb.starters[i - 1]!.positionId <= lb.starters[i]!.positionId,
+            "lineup_audit starters must be ordered GKP -> DEF -> MID -> FWD"
+          );
+        }
+        const haalandStarter = lb.starters.find((s) => s.webName === "Haaland");
+        if (haalandStarter && haalandStarter.gwXpts >= 5.5) {
+          assert.ok(
+            lb.captain.webName === "Haaland" || lb.vice.webName === "Haaland" || lb.vice.positionId >= 3,
+            `Vice-captain must not pick a defender (${lb.vice.webName}) ahead of elite fit forward Haaland (${haalandStarter.gwXpts} xP)`
+          );
+        }
+      }
+    }
+
+    // Single-player dossier verdict + 1-player compare card
+    if (guidedDossierHaaland) {
+      assert.equal(guidedDossierHaaland.blocks[0]?.kind, "player_compare");
+      if (guidedDossierHaaland.blocks[0]?.kind === "player_compare") {
+        assert.equal(guidedDossierHaaland.blocks[0].players.length, 1);
+      }
       assert.ok(
-        p.ownershipPct <= 10.01,
-        `Aggressive scout_differentials must enforce <=10% ownership; got ${p.webName} (${p.ownershipPct}%)`
+        guidedDossierHaaland.answerAr.includes("**الحكم:**") &&
+          guidedDossierHaaland.answerAr.includes("\n\n- ") &&
+          guidedDossierHaaland.answerEn.includes("**Verdict:**"),
+        "player_dossier must emit decisive verdict + structured bullets"
       );
     }
-  }
-  assert.equal(diffSafe.blocks[0]?.kind, "scout_list");
-  assert.equal(xptsAgg.blocks[0]?.kind, "scout_list");
-  if (xptsAgg.blocks[0]?.kind === "scout_list") {
-    assert.equal(
-      xptsAgg.blocks[0].sortBy,
-      "haul_prob",
-      "Aggressive scout_xpts must sort by haul_prob ceiling"
+
+    // Chips reply always includes structured bullets (available chips list or window)
+    assert.ok(
+      guidedChipsLinked.answerAr.includes("**الحكم:**") &&
+        guidedChipsLinked.answerAr.includes("\n\n- "),
+      `my_chips must always include tactical bullets; got: ${guidedChipsLinked.answerAr}`
     );
-  }
-  // Safe transfer plan must NEVER emit a -4 hit plan
-  if (transferSafe.blocks[0]?.kind === "transfer_plan") {
-    for (const plan of transferSafe.blocks[0].plans) {
-      assert.equal(
-        plan.hitCost,
-        0,
-        "Safe style transfer plan must filter out -4 hit routes"
+
+    // Price shield & market movers produce rich tactical verdicts (not static boilerplate)
+    assert.ok(
+      guidedPriceShieldLinked.answerAr.includes("**الحكم") &&
+        guidedPriceShieldLinked.answerEn.includes("**"),
+      `my_price_shield must produce rich tactical verdict; got: ${guidedPriceShieldLinked.answerAr}`
+    );
+    assert.ok(
+      guidedMarketPrices.answerAr.includes("**ملخص السوق") &&
+        guidedMarketPrices.answerEn.includes("**Tonight's market"),
+      `price_changes_tonight must name actual risers & fallers; got: ${guidedMarketPrices.answerAr}`
+    );
+
+    // Named price urgency on transfer plan when buy_tonight / sell_tonight
+    if (guidedTransferTactical.blocks[0]?.kind === "transfer_plan") {
+      const topP = guidedTransferTactical.blocks[0].plans[0];
+      if (topP && (topP.priceUrgency === "buy_tonight" || topP.priceUrgency === "sell_tonight")) {
+        assert.ok(
+          Boolean(topP.priceUrgencyPlayer) &&
+            guidedTransferTactical.answerAr.includes(topP.priceUrgencyPlayer!),
+          `Transfer plan with ${topP.priceUrgency} must name priceUrgencyPlayer in prose`
+        );
+      }
+    }
+
+    // Guest squad_vs_all_time prompts FPL link cleanly
+    assert.equal(guidedSquadVsAllTimeGuest.blocks[0]?.kind, "link_fpl_prompt");
+
+    // Verify Advisor Style switcher is completely removed & Smart Search Bar is wired
+    const hubSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/components/ask/ask-guided-hub.tsx"),
+      "utf8"
+    );
+    const typesSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/lib/ask-types.ts"),
+      "utf8"
+    );
+    assert.ok(
+      !hubSrc.includes("styleBarLabel") &&
+        !hubSrc.includes("managerStyle") &&
+        !typesSrc.includes("AskManagerStyle"),
+      "3-mode Advisor Style switcher must be completely removed"
+    );
+    assert.ok(
+      hubSrc.includes("smartSearchPlaceholder") &&
+        hubSrc.includes("filteredSinglePlayerPool") &&
+        hubSrc.includes("filteredWhatIfPool") &&
+        hubSrc.includes("evalStagedMoves") &&
+        hubSrc.includes("evalChipMode") &&
+        hubSrc.includes("compareHintThree"),
+      "Smart Search Bar, Single-Player Dossier, What-If, 1-15 Multi-Transfer Workbench & 3-Player Compare must be wired in AskGuidedHub"
+    );
+
+    // ── 10D-2. Multi-Transfer Bundles (3+ Moves, WC, FH), Buy-Route Deficit, 4-Yellow Tightrope & 3-Way Compare ─
+    const palmerP = linkedCtx.dataset.players.find((p) => p.webName === "Palmer");
+    const tavernierP = linkedCtx.dataset.players.find((p) => p.webName === "Tavernier");
+    const odegaardP = linkedCtx.dataset.players.find((p) => p.webName === "Ødegaard");
+    const squadOut3 = baseState.squad.filter((s) => s.player.position.id >= 2).slice(0, 3);
+    const inTargets3: number[] = [];
+    const usedIn3 = new Set<number>(linkedCtx.ownedPlayerIds);
+    for (const s of squadOut3) {
+      const cand = linkedCtx.dataset.players.find(
+        (p) =>
+          p.position.id === s.player.position.id &&
+          p.status === "a" &&
+          !usedIn3.has(p.id) &&
+          p.nowCost <= s.sellingPrice &&
+          p.totalPoints >= 25
+      );
+      if (cand) {
+        usedIn3.add(cand.id);
+        inTargets3.push(cand.id);
+      }
+    }
+
+    if (squadOut3.length === 3 && inTargets3.length === 3) {
+      const sellCsv = squadOut3.map((s) => s.player.id).join(",");
+      const buyCsv = inTargets3.join(",");
+      const [bundleNormal, bundleWc, bundleFh] = await Promise.all([
+        answerAskGuidedQuestion({
+          questionId: "evaluate_my_transfer",
+          params: { sellIds: sellCsv, buyIds: buyCsv },
+          ctx: linkedCtx,
+        }),
+        answerAskGuidedQuestion({
+          questionId: "evaluate_my_transfer",
+          params: { sellIds: sellCsv, buyIds: buyCsv, chipMode: "wildcard" },
+          ctx: linkedCtx,
+        }),
+        answerAskGuidedQuestion({
+          questionId: "evaluate_my_transfer",
+          params: { sellIds: sellCsv, buyIds: buyCsv, chipMode: "freehit" },
+          ctx: linkedCtx,
+        }),
+      ]);
+
+      assert.equal(bundleNormal.blocks[0]?.kind, "transfer_plan");
+      if (bundleNormal.blocks[0]?.kind === "transfer_plan") {
+        const pl = bundleNormal.blocks[0].plans[0]!;
+        assert.equal(pl.moves.length, 3, "3-move bundle must evaluate all 3 transfers together");
+        assert.ok(
+          pl.moves.every((m) => typeof m.moveHorizonDelta === "number"),
+          "every move in multi-transfer bundle must include individual moveHorizonDelta"
+        );
+      }
+      assert.ok(bundleNormal.answerAr.includes("أقوى صفقة في الحزمة"));
+
+      assert.equal(bundleWc.blocks[0]?.kind, "transfer_plan");
+      if (bundleWc.blocks[0]?.kind === "transfer_plan") {
+        assert.equal(bundleWc.blocks[0].chipOverride, "wildcard");
+        assert.equal(bundleWc.blocks[0].plans[0]?.hitCost, 0, "Wildcard bundle must charge 0 hit");
+        assert.ok(
+          bundleWc.blocks[0].plans[0]?.plannerHref.includes("askChip=wildcard"),
+          "Wildcard plannerHref must carry askChip=wildcard"
+        );
+      }
+
+      assert.equal(bundleFh.blocks[0]?.kind, "transfer_plan");
+      if (bundleFh.blocks[0]?.kind === "transfer_plan") {
+        assert.equal(bundleFh.blocks[0].chipOverride, "freehit");
+        assert.equal(bundleFh.blocks[0].horizonGws, 1, "Free Hit bundle must evaluate strictly on 1 GW");
+        assert.equal(bundleFh.blocks[0].plans[0]?.hitCost, 0, "Free Hit bundle must charge 0 hit");
+      }
+      assert.ok(
+        !bundleFh.answerAr.includes("1 جولات"),
+        `Free Hit Arabic copy must use proper singular GW phrasing; got: ${bundleFh.answerAr}`
+      );
+    }
+
+    // Buy-target deficit math + route diversity + unified 5-GW horizon
+    if (palmerP && !linkedCtx.ownedPlayerIds.has(palmerP.id)) {
+      const buyPalmer = await answerAskGuidedQuestion({
+        questionId: "buy_player_route",
+        params: { playerId: palmerP.id },
+        ctx: linkedCtx,
+      });
+      assert.equal(buyPalmer.blocks[0]?.kind, "transfer_plan");
+      if (buyPalmer.blocks[0]?.kind === "transfer_plan") {
+        assert.equal(buyPalmer.blocks[0].horizonGws, 5, "buy_player_route must use unified 5-GW horizon");
+        if (buyPalmer.blocks[0].plans.length >= 2) {
+          const out1 = buyPalmer.blocks[0].plans[0]!.moves.find((m) => m.in.playerId === palmerP.id)?.out.playerId;
+          const out2 = buyPalmer.blocks[0].plans[1]!.moves.find((m) => m.in.playerId === palmerP.id)?.out.playerId;
+          assert.notEqual(out1, out2, "Buy target Route #2 must offer a genuinely different outgoing same-position player");
+        }
+      }
+      assert.ok(
+        buyPalmer.answerAr.includes("لماذا تبديلان؟") && buyPalmer.answerEn.includes("Why 2 moves?"),
+        "2-move deficit route must transparently explain the exact shortfall"
+      );
+    }
+
+    // 4-Yellow tightrope + easy-home keep + weaker same-line upgrade
+    if (tavernierP && linkedCtx.ownedPlayerIds.has(tavernierP.id)) {
+      const repTav = await answerAskGuidedQuestion({
+        questionId: "replace_my_player",
+        params: { playerId: tavernierP.id },
+        ctx: linkedCtx,
+      });
+      assert.equal(repTav.blocks[0]?.kind, "transfer_plan");
+      if (repTav.blocks[0]?.kind === "transfer_plan") {
+        assert.equal(repTav.blocks[0].horizonGws, 5, "replace_my_player must use unified 5-GW horizon");
+      }
+      if ((tavernierP.yellowCards ?? 0) >= 4 && linkedCtx.openGwId <= 19) {
+        assert.ok(
+          repTav.answerAr.includes("وضع الإنذارات") && repTav.answerAr.includes("الجولة 19"),
+          `4-yellow player replacement must discuss tightrope & GW19 reset; got: ${repTav.answerAr}`
+        );
+      }
+    }
+
+    // 3-Player head-to-head comparison
+    if (tavernierP && odegaardP && palmerP) {
+      const cmp3 = await answerAskGuidedQuestion({
+        questionId: "compare_two_players",
+        params: { playerA: tavernierP.id, playerB: odegaardP.id, playerC: palmerP.id },
+        ctx: linkedCtx,
+      });
+      assert.equal(cmp3.blocks[0]?.kind, "player_compare");
+      if (cmp3.blocks[0]?.kind === "player_compare") {
+        assert.equal(cmp3.blocks[0].players.length, 3, "3-player compare must return all 3 players");
+        assert.ok(
+          cmp3.blocks[0].compareHref?.includes(`${tavernierP.id},${odegaardP.id},${palmerP.id}`),
+          "3-player compareHref must include all 3 player IDs"
+        );
+      }
+      assert.ok(
+        cmp3.answerAr.includes("المقارنة الثلاثية") && cmp3.answerEn.includes("3-way race"),
+        "3-player comparison must emit dedicated 3-way verdict prose"
       );
     }
   }
@@ -2535,10 +2766,23 @@ async function main() {
       ),
       "All PlannerPlayers must carry orthogonal participationTier & formState profiles"
     );
+
+    // Exclusive star cards in Ask Doctor must use compact rank + green/red arrows (never full `#1,234,567`)
+    const askCardsSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/components/ask/ask-cards.tsx"),
+      "utf8"
+    );
+    assert.ok(
+      askCardsSrc.includes("formatExclusiveCompactRank") &&
+        askCardsSrc.includes("s.overallRankCompact") &&
+        askCardsSrc.includes("s.rankArrow") &&
+        !askCardsSrc.includes("`#${numFmt.format(s.overallRank)}`"),
+      "ExclusiveSnapshotCard must render compact rank + red/green arrow identical to star profile page"
+    );
   }
 
   console.log(
-    `[ask:check] Guided Zero-AI Mode, Phase 1 + Phase 2 + Phase 3 Style Lens + Adaptive Intelligence 4.5 verified (${linkedGuidedBoot.questions.length} guided entries, A=${signalsA.length} sigs, B=${signalsB.length} sigs, Live=${signalsLiveC.length} sigs)`
+    `[ask:check] Guided Zero-AI Mode, Unified Intelligence + Full Bilingual Search + Best XI + Adaptive 4.5 verified (${linkedGuidedBoot.questions.length} guided entries, pool=${linkedGuidedBoot.topPlayersPool.length}, A=${signalsA.length} sigs, B=${signalsB.length} sigs, Live=${signalsLiveC.length} sigs)`
   );
 
   console.log(

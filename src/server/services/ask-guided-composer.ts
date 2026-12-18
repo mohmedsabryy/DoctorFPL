@@ -5,14 +5,17 @@ import type {
   AskChipCode,
   AskChipStrategyBlock,
   AskComparePlayerItem,
+  AskDoctorIntelBlock,
   AskGuidedFollowUpAction,
   AskIllegalMoveReason,
   AskLineupAuditBlock,
-  AskManagerStyle,
+  AskLiveImpactBlock,
   AskPlayerCompareBlock,
+  AskPriceOutlookBlock,
   AskScoutListBlock,
   AskTransferPlanBlock,
 } from "@/lib/ask-types";
+import type { ExclusiveAllTimeStatsSnapshot } from "@/lib/exclusive-teams-types";
 import {
   buildCaptaincyOpponentContrastBullet,
   buildMinutesComparisonBullet,
@@ -31,7 +34,7 @@ const arDict = () => getDictionary("ar");
 const enDict = () => getDictionary("en");
 
 function fmtPrice(tenths: number): string {
-  return `£${(tenths / 10).toFixed(1)}m`;
+  return `${tenths < 0 ? "-" : ""}£${(Math.abs(tenths) / 10).toFixed(1)}m`;
 }
 
 function fmtSigned(val: number): string {
@@ -90,15 +93,26 @@ function illegalReasonLabel(
 }
 
 function priceUrgencyBullets(
-  urgency: "buy_tonight" | "sell_tonight" | "safe_to_wait" | null | undefined
+  urgency: "buy_tonight" | "sell_tonight" | "safe_to_wait" | null | undefined,
+  playerName?: string | null
 ): { ar: string; en: string } | null {
   const arV = arDict().ask.guided.verdicts;
   const enV = enDict().ask.guided.verdicts;
   if (urgency === "buy_tonight") {
-    return { ar: arV.trBulletPriceBuy, en: enV.trBulletPriceBuy };
+    return playerName
+      ? {
+          ar: format(arV.trBulletPriceBuyNamed, { player: playerName }),
+          en: format(enV.trBulletPriceBuyNamed, { player: playerName }),
+        }
+      : { ar: arV.trBulletPriceBuy, en: enV.trBulletPriceBuy };
   }
   if (urgency === "sell_tonight") {
-    return { ar: arV.trBulletPriceSell, en: enV.trBulletPriceSell };
+    return playerName
+      ? {
+          ar: format(arV.trBulletPriceSellNamed, { player: playerName }),
+          en: format(enV.trBulletPriceSellNamed, { player: playerName }),
+        }
+      : { ar: arV.trBulletPriceSell, en: enV.trBulletPriceSell };
   }
   if (urgency === "safe_to_wait") {
     return { ar: arV.trBulletPriceSafe, en: enV.trBulletPriceSafe };
@@ -131,18 +145,10 @@ export function composeCaptaincyReply(input: {
   gwId: number;
   linked: boolean;
   includeGeneral: boolean;
-  style?: AskManagerStyle;
   toolResult: AskToolResult;
   ctx: AskSessionContext;
 }): ComposedGuidedReply {
-  const {
-    gwId,
-    linked,
-    includeGeneral,
-    style = "balanced",
-    toolResult,
-    ctx,
-  } = input;
+  const { gwId, linked, includeGeneral, toolResult, ctx } = input;
   const arG = arDict().ask.guided;
   const enG = enDict().ask.guided;
   const arV = arG.verdicts;
@@ -174,7 +180,6 @@ export function composeCaptaincyReply(input: {
   }
 
   const rawSafe = ctx.playerById.get(safe.playerId);
-  const rawDiff = trueDiff ? ctx.playerById.get(trueDiff.playerId) : undefined;
   const rawSecondary = secondary
     ? ctx.playerById.get(secondary.playerId)
     : undefined;
@@ -182,105 +187,31 @@ export function composeCaptaincyReply(input: {
   const safeHaul = Math.round(safe.haulProb * 100);
   const safeOwn = fmtOwn(safe.ownershipPct);
   const isSquadScoped = Boolean(block?.scopedToSquad);
-
-  let verdictAr: string;
-  let verdictEn: string;
   const diffGap = trueDiff ? safe.gwXpts - trueDiff.gwXpts : 99;
-  const aggressiveDiffViable = Boolean(
-    trueDiff && (diffGap <= 1.6 || trueDiff.haulProb >= 0.24)
-  );
 
-  if (style === "safe") {
-    verdictAr = format(arV.capVerdictSafe, {
-      gw: gwId,
-      safe: safe.webName,
-      safeXp: safe.gwXpts.toFixed(1),
-      opp: safeOpp,
-      own: safeOwn,
-    });
-    verdictEn = format(enV.capVerdictSafe, {
-      gw: gwId,
-      safe: safe.webName,
-      safeXp: safe.gwXpts.toFixed(1),
-      opp: safeOpp,
-      own: safeOwn,
-    });
-  } else if (style === "aggressive") {
-    if (trueDiff && aggressiveDiffViable) {
-      verdictAr = format(arV.capVerdictAggressiveDiff, {
-        gw: gwId,
-        diff: trueDiff.webName,
-        diffXp: trueDiff.gwXpts.toFixed(1),
-        opp: fmtOpp(trueDiff),
-        haul: Math.round(trueDiff.haulProb * 100),
-        own: fmtOwn(trueDiff.ownershipPct),
-        safe: safe.webName,
-        safeXp: safe.gwXpts.toFixed(1),
-      });
-      verdictEn = format(enV.capVerdictAggressiveDiff, {
-        gw: gwId,
-        diff: trueDiff.webName,
-        diffXp: trueDiff.gwXpts.toFixed(1),
-        opp: fmtOpp(trueDiff),
-        haul: Math.round(trueDiff.haulProb * 100),
-        own: fmtOwn(trueDiff.ownershipPct),
-        safe: safe.webName,
-        safeXp: safe.gwXpts.toFixed(1),
-      });
-    } else if (trueDiff) {
-      verdictAr = format(arV.capVerdictAggressiveGuard, {
-        safe: safe.webName,
-        safeXp: safe.gwXpts.toFixed(1),
-        diffXp: trueDiff.gwXpts.toFixed(1),
-        opp: safeOpp,
-      });
-      verdictEn = format(enV.capVerdictAggressiveGuard, {
-        safe: safe.webName,
-        safeXp: safe.gwXpts.toFixed(1),
-        diffXp: trueDiff.gwXpts.toFixed(1),
-        opp: safeOpp,
-      });
-    } else {
-      verdictAr = format(arV.capVerdictAggressiveSafeLead, {
+  const verdictAr = isSquadScoped
+    ? format(
+        safe.isCurrentCaptain ? arV.capVerdictAlready : arV.capVerdictSwitch,
+        { gw: gwId, safe: safe.webName, safeXp: safe.gwXpts.toFixed(1), opp: safeOpp }
+      )
+    : format(arV.capVerdictLeague, {
         gw: gwId,
         safe: safe.webName,
         safeXp: safe.gwXpts.toFixed(1),
         opp: safeOpp,
-        own: safeOwn,
       });
-      verdictEn = format(enV.capVerdictAggressiveSafeLead, {
-        gw: gwId,
-        safe: safe.webName,
-        safeXp: safe.gwXpts.toFixed(1),
-        opp: safeOpp,
-        own: safeOwn,
-      });
-    }
-  } else {
-    verdictAr = isSquadScoped
-      ? format(
-          safe.isCurrentCaptain ? arV.capVerdictAlready : arV.capVerdictSwitch,
-          { gw: gwId, safe: safe.webName, safeXp: safe.gwXpts.toFixed(1), opp: safeOpp }
-        )
-      : format(arV.capVerdictLeague, {
-          gw: gwId,
-          safe: safe.webName,
-          safeXp: safe.gwXpts.toFixed(1),
-          opp: safeOpp,
-        });
 
-    verdictEn = isSquadScoped
-      ? format(
-          safe.isCurrentCaptain ? enV.capVerdictAlready : enV.capVerdictSwitch,
-          { gw: gwId, safe: safe.webName, safeXp: safe.gwXpts.toFixed(1), opp: safeOpp }
-        )
-      : format(enV.capVerdictLeague, {
-          gw: gwId,
-          safe: safe.webName,
-          safeXp: safe.gwXpts.toFixed(1),
-          opp: safeOpp,
-        });
-  }
+  const verdictEn = isSquadScoped
+    ? format(
+        safe.isCurrentCaptain ? enV.capVerdictAlready : enV.capVerdictSwitch,
+        { gw: gwId, safe: safe.webName, safeXp: safe.gwXpts.toFixed(1), opp: safeOpp }
+      )
+    : format(enV.capVerdictLeague, {
+        gw: gwId,
+        safe: safe.webName,
+        safeXp: safe.gwXpts.toFixed(1),
+        opp: safeOpp,
+      });
 
   const penPartAr = rawSafe?.penaltiesOrder === 1 ? arV.capPenTag : "";
   const penPartEn = rawSafe?.penaltiesOrder === 1 ? enV.capPenTag : "";
@@ -320,9 +251,8 @@ export function composeCaptaincyReply(input: {
   }
 
   // Live self-adapting Opponent Read, Matchup Contrast & Player Form/Minutes Story
-  const pickedAggDiff = Boolean(style === "aggressive" && trueDiff && aggressiveDiffViable);
   const contrastLine =
-    rawSafe && rawSecondary && !pickedAggDiff
+    rawSafe && rawSecondary
       ? buildCaptaincyOpponentContrastBullet({
           safePlayer: rawSafe,
           altPlayer: rawSecondary,
@@ -331,16 +261,15 @@ export function composeCaptaincyReply(input: {
         })
       : null;
 
-  const focusPlayer = pickedAggDiff && rawDiff ? rawDiff : rawSafe;
-  if (focusPlayer) {
+  if (rawSafe) {
     const profileLine = buildPlayerProfileBullet({
-      player: focusPlayer,
+      player: rawSafe,
       gwId,
       ctx,
     });
     if (!profileLine?.includesOpponent && !contrastLine?.includesOpponent) {
       const oppLine = buildOpponentMatchupBullet({
-        player: focusPlayer,
+        player: rawSafe,
         gwId,
         ctx,
       });
@@ -360,50 +289,48 @@ export function composeCaptaincyReply(input: {
     linesEn.push(contrastLine.en);
   }
 
-  if (!pickedAggDiff) {
-    if (trueDiff) {
-      const diffOpp = fmtOpp(trueDiff);
-      const isClose = diffGap <= 1.25;
-      linesAr.push(
-        format(isClose ? arV.capBulletDiffClose : arV.capBulletDiffGap, {
-          diff: trueDiff.webName,
-          diffXp: trueDiff.gwXpts.toFixed(1),
-          opp: diffOpp,
-          haul: Math.round(trueDiff.haulProb * 100),
-          own: fmtOwn(trueDiff.ownershipPct),
-        })
-      );
-      linesEn.push(
-        format(isClose ? enV.capBulletDiffClose : enV.capBulletDiffGap, {
-          diff: trueDiff.webName,
-          diffXp: trueDiff.gwXpts.toFixed(1),
-          opp: diffOpp,
-          haul: Math.round(trueDiff.haulProb * 100),
-          own: fmtOwn(trueDiff.ownershipPct),
-        })
-      );
-    } else if (runnerUp) {
-      linesAr.push(
-        format(arV.capBulletRunnerUp, {
-          alt: runnerUp.webName,
-          altXp: runnerUp.gwXpts.toFixed(1),
-          opp: fmtOpp(runnerUp),
-          haul: Math.round(runnerUp.haulProb * 100),
-          own: fmtOwn(runnerUp.ownershipPct),
-          safe: safe.webName,
-        })
-      );
-      linesEn.push(
-        format(enV.capBulletRunnerUp, {
-          alt: runnerUp.webName,
-          altXp: runnerUp.gwXpts.toFixed(1),
-          opp: fmtOpp(runnerUp),
-          haul: Math.round(runnerUp.haulProb * 100),
-          own: fmtOwn(runnerUp.ownershipPct),
-          safe: safe.webName,
-        })
-      );
-    }
+  if (trueDiff) {
+    const diffOpp = fmtOpp(trueDiff);
+    const isClose = diffGap <= 1.25;
+    linesAr.push(
+      format(isClose ? arV.capBulletDiffClose : arV.capBulletDiffGap, {
+        diff: trueDiff.webName,
+        diffXp: trueDiff.gwXpts.toFixed(1),
+        opp: diffOpp,
+        haul: Math.round(trueDiff.haulProb * 100),
+        own: fmtOwn(trueDiff.ownershipPct),
+      })
+    );
+    linesEn.push(
+      format(isClose ? enV.capBulletDiffClose : enV.capBulletDiffGap, {
+        diff: trueDiff.webName,
+        diffXp: trueDiff.gwXpts.toFixed(1),
+        opp: diffOpp,
+        haul: Math.round(trueDiff.haulProb * 100),
+        own: fmtOwn(trueDiff.ownershipPct),
+      })
+    );
+  } else if (runnerUp) {
+    linesAr.push(
+      format(arV.capBulletRunnerUp, {
+        alt: runnerUp.webName,
+        altXp: runnerUp.gwXpts.toFixed(1),
+        opp: fmtOpp(runnerUp),
+        haul: Math.round(runnerUp.haulProb * 100),
+        own: fmtOwn(runnerUp.ownershipPct),
+        safe: safe.webName,
+      })
+    );
+    linesEn.push(
+      format(enV.capBulletRunnerUp, {
+        alt: runnerUp.webName,
+        altXp: runnerUp.gwXpts.toFixed(1),
+        opp: fmtOpp(runnerUp),
+        haul: Math.round(runnerUp.haulProb * 100),
+        own: fmtOwn(runnerUp.ownershipPct),
+        safe: safe.webName,
+      })
+    );
   }
 
   const rotationCandidate = block?.candidates.find(
@@ -460,11 +387,10 @@ export function composeCaptaincyReply(input: {
 
 export function composeBestTransferReply(input: {
   gwId: number;
-  style?: AskManagerStyle;
   toolResult: AskToolResult;
   ctx: AskSessionContext;
 }): ComposedGuidedReply {
-  const { gwId, style = "balanced", toolResult, ctx } = input;
+  const { gwId, toolResult, ctx } = input;
   const arG = arDict().ask.guided;
   const enG = enDict().ask.guided;
   const arV = arG.verdicts;
@@ -563,27 +489,41 @@ export function composeBestTransferReply(input: {
       })
     );
 
-    const priceB = priceUrgencyBullets(topPlan.priceUrgency);
+    const priceB = priceUrgencyBullets(
+      topPlan.priceUrgency,
+      topPlan.priceUrgencyPlayer
+    );
     if (priceB) {
       linesAr.push(priceB.ar);
       linesEn.push(priceB.en);
     }
 
-    const firstLeg = topPlan.moves[0];
-    if (firstLeg && !isRoll) {
-      const inPlayer = ctx.playerById.get(firstLeg.in.playerId);
-      if (inPlayer) {
+    // For 1-move & 2-move combos, prioritize the primary attacking upgrade first
+    // and also surface the secondary leg's profile so both incoming players are explained.
+    if (!isRoll && topPlan.moves.length > 0) {
+      const sortedLegs = [...topPlan.moves].sort((a, b) => {
+        const aAtt = a.in.positionId >= 3 ? 1 : 0;
+        const bAtt = b.in.positionId >= 3 ? 1 : 0;
+        if (bAtt !== aAtt) return bAtt - aAtt;
+        return b.inCostTenths - a.inCostTenths;
+      });
+      let addedOpp = false;
+      for (let i = 0; i < sortedLegs.length && linesAr.length < 5; i++) {
+        const leg = sortedLegs[i]!;
+        const inPlayer = ctx.playerById.get(leg.in.playerId);
+        if (!inPlayer) continue;
         const inProfileLine = buildPlayerProfileBullet({
           player: inPlayer,
           gwId,
           ctx,
-          includeSteadyFallback: true,
+          includeSteadyFallback: i === 0,
         });
         if (inProfileLine) {
           linesAr.push(inProfileLine.ar);
           linesEn.push(inProfileLine.en);
+          if (inProfileLine.includesOpponent) addedOpp = true;
         }
-        if (!inProfileLine?.includesOpponent && linesAr.length < 5) {
+        if (i === 0 && !addedOpp && linesAr.length < 5) {
           const inOppLine = buildOpponentMatchupBullet({
             player: inPlayer,
             gwId,
@@ -592,6 +532,7 @@ export function composeBestTransferReply(input: {
           if (inOppLine) {
             linesAr.push(inOppLine.ar);
             linesEn.push(inOppLine.en);
+            addedOpp = true;
           }
         }
       }
@@ -642,45 +583,24 @@ export function composeBestTransferReply(input: {
     );
   }
 
-  const crisisCount = Number(toolResult.llmData.crisisCount ?? 0);
-  if (style === "safe" && !isRoll && ft < 5 && crisisCount === 0) {
-    linesAr.push(arV.trBulletStyleSafeRoll);
-    linesEn.push(enV.trBulletStyleSafeRoll);
-  } else if (
-    style === "aggressive" &&
-    isRoll &&
-    topPlan &&
-    topPlan.netGain >= 1.2 &&
-    movesText
-  ) {
-    linesAr.push(
-      format(arV.trBulletStyleAggUpside, {
-        moves: movesText,
-        net: fmtSigned(topPlan.netGain),
-      })
-    );
-    linesEn.push(
-      format(enV.trBulletStyleAggUpside, {
-        moves: movesText,
-        net: fmtSigned(topPlan.netGain),
-      })
-    );
-  }
-
   const followUps: AskGuidedFollowUpAction[] = [];
-  const firstMove = topPlan?.moves[0];
-  if (firstMove) {
+  const prioritizedLegs = [...(topPlan?.moves ?? [])].sort((a, b) => {
+    const aAtt = a.in.positionId >= 3 ? 1 : 0;
+    const bAtt = b.in.positionId >= 3 ? 1 : 0;
+    return bAtt - aAtt || b.inCostTenths - a.inCostTenths;
+  });
+  for (const mv of prioritizedLegs.slice(0, 2)) {
     followUps.push({
       questionId: "compare_two_players",
       labelAr: format(arV.fuComparePair, {
-        a: firstMove.out.webName,
-        b: firstMove.in.webName,
+        a: mv.out.webName,
+        b: mv.in.webName,
       }),
       labelEn: format(enV.fuComparePair, {
-        a: firstMove.out.webName,
-        b: firstMove.in.webName,
+        a: mv.out.webName,
+        b: mv.in.webName,
       }),
-      params: { playerA: firstMove.out.playerId, playerB: firstMove.in.playerId },
+      params: { playerA: mv.out.playerId, playerB: mv.in.playerId },
     });
   }
   followUps.push(
@@ -738,6 +658,22 @@ export function composeReplacePlayerReply(input: {
         horizonXpts: number;
         status: string;
         chance: number | null;
+        yellowCards?: number;
+        onSuspensionTightrope?: boolean;
+        yellowResetGw?: number;
+        gwsUntilYellowReset?: number;
+        outGwOpponent?: string;
+        outIsEasyHome?: boolean;
+        benchCoverPlayer?: { name: string; gwXpts: number } | null;
+        weakerSamePosTeammate?: {
+          id: number;
+          name: string;
+          team: string;
+          sellingPrice: number;
+          gwXpts: number;
+          horizonXpts: number;
+          gwOpp: string;
+        } | null;
       }
     | undefined;
   const featuredReps = (toolResult.llmData.featuredReplacements ?? []) as Array<{
@@ -787,6 +723,16 @@ export function composeReplacePlayerReply(input: {
   const linesAr: string[] = [];
   const linesEn: string[] = [];
 
+  const weakerSamePos = sellInfo?.weakerSamePosTeammate ?? null;
+  const shouldKeepEasyHomeAndUseWeaker = Boolean(
+    !isUnavailable &&
+      sellInfo &&
+      sellInfo.outIsEasyHome &&
+      sellInfo.gwXpts >= 5.0 &&
+      weakerSamePos &&
+      block?.verdict !== "roll"
+  );
+
   if (isUnavailable) {
     linesAr.push(
       format(arV.repVerdictOut, {
@@ -802,6 +748,27 @@ export function composeReplacePlayerReply(input: {
         topIn: topMove.in.webName,
         net: fmtSigned(topPlan.netGain),
         gws: topPlan.horizonGws,
+      })
+    );
+  } else if (shouldKeepEasyHomeAndUseWeaker && sellInfo && weakerSamePos) {
+    linesAr.push(
+      format(arV.repVerdictKeepUseWeaker, {
+        player: playerName,
+        opp: sellInfo.outGwOpponent ?? "",
+        gwXp: sellInfo.gwXpts.toFixed(1),
+        topIn: topMove.in.webName,
+        weaker: weakerSamePos.name,
+        weakerXp: weakerSamePos.gwXpts.toFixed(1),
+      })
+    );
+    linesEn.push(
+      format(enV.repVerdictKeepUseWeaker, {
+        player: playerName,
+        opp: sellInfo.outGwOpponent ?? "",
+        gwXp: sellInfo.gwXpts.toFixed(1),
+        topIn: topMove.in.webName,
+        weaker: weakerSamePos.name,
+        weakerXp: weakerSamePos.gwXpts.toFixed(1),
       })
     );
   } else if (block?.verdict === "roll") {
@@ -822,6 +789,63 @@ export function composeReplacePlayerReply(input: {
         topIn: topMove.in.webName,
         net: fmtSigned(topPlan.netGain),
         gws: topPlan.horizonGws,
+      })
+    );
+  }
+
+  if (sellInfo?.onSuspensionTightrope) {
+    const bench = sellInfo.benchCoverPlayer;
+    const benchNoteAr = bench
+      ? format(arV.repYellowBenchCover, {
+          bench: bench.name,
+          benchXp: bench.gwXpts.toFixed(1),
+        })
+      : "";
+    const benchNoteEn = bench
+      ? format(enV.repYellowBenchCover, {
+          bench: bench.name,
+          benchXp: bench.gwXpts.toFixed(1),
+        })
+      : "";
+    linesAr.push(
+      format(arV.repBulletYellowTightrope, {
+        cards: sellInfo.yellowCards ?? 4,
+        player: sellInfo.name,
+        resetGw: sellInfo.yellowResetGw ?? 19,
+        gwsLeft: sellInfo.gwsUntilYellowReset ?? 0,
+        benchNote: benchNoteAr,
+      })
+    );
+    linesEn.push(
+      format(enV.repBulletYellowTightrope, {
+        cards: sellInfo.yellowCards ?? 4,
+        player: sellInfo.name,
+        resetGw: sellInfo.yellowResetGw ?? 19,
+        gwsLeft: sellInfo.gwsUntilYellowReset ?? 0,
+        benchNote: benchNoteEn,
+      })
+    );
+  }
+
+  if (shouldKeepEasyHomeAndUseWeaker && sellInfo && weakerSamePos) {
+    linesAr.push(
+      format(arV.repBulletWeakerSwapTip, {
+        weaker: weakerSamePos.name,
+        weakerTeam: weakerSamePos.team,
+        weakerOpp: weakerSamePos.gwOpp,
+        weakerXp: weakerSamePos.gwXpts.toFixed(1),
+        player: playerName,
+        topIn: topMove.in.webName,
+      })
+    );
+    linesEn.push(
+      format(enV.repBulletWeakerSwapTip, {
+        weaker: weakerSamePos.name,
+        weakerTeam: weakerSamePos.team,
+        weakerOpp: weakerSamePos.gwOpp,
+        weakerXp: weakerSamePos.gwXpts.toFixed(1),
+        player: playerName,
+        topIn: topMove.in.webName,
       })
     );
   }
@@ -902,7 +926,10 @@ export function composeReplacePlayerReply(input: {
     );
   }
 
-  const priceB = priceUrgencyBullets(topPlan.priceUrgency);
+  const priceB = priceUrgencyBullets(
+    topPlan.priceUrgency,
+    topPlan.priceUrgencyPlayer
+  );
   if (priceB) {
     linesAr.push(priceB.ar);
     linesEn.push(priceB.en);
@@ -942,7 +969,24 @@ export function composeReplacePlayerReply(input: {
     linesEn.push(format(enV.trBulletClubBlocked, { names: namesEn }));
   }
 
-  const followUps: AskGuidedFollowUpAction[] = [
+  const followUps: AskGuidedFollowUpAction[] = [];
+  if (shouldKeepEasyHomeAndUseWeaker && weakerSamePos) {
+    followUps.push({
+      questionId: "evaluate_my_transfer",
+      labelAr: format(arV.fuEvalWeakerSwap, {
+        weaker: weakerSamePos.name,
+        topIn: topMove.in.webName,
+        player: playerName,
+      }),
+      labelEn: format(enV.fuEvalWeakerSwap, {
+        weaker: weakerSamePos.name,
+        topIn: topMove.in.webName,
+        player: playerName,
+      }),
+      params: { sellId: weakerSamePos.id, buyId: topMove.in.playerId },
+    });
+  }
+  followUps.push(
     {
       questionId: "compare_two_players",
       labelAr: format(arV.fuComparePair, {
@@ -966,8 +1010,8 @@ export function composeReplacePlayerReply(input: {
       labelAr: arV.fuEvalAnother,
       labelEn: enV.fuEvalAnother,
       pickerKind: "evaluate_transfer",
-    },
-  ];
+    }
+  );
 
   return {
     answerAr: joinReply(linesAr),
@@ -976,11 +1020,10 @@ export function composeReplacePlayerReply(input: {
   };
 }
 
-// ── 4) Evaluate User-Proposed Transfer Composer ─────────────────────────────
+// ── 4) Evaluate User-Proposed Transfer Bundle Composer (1..15 Moves + WC/FH) ─
 
 export function composeEvaluateTransferReply(input: {
   gwId: number;
-  style?: AskManagerStyle;
   outId: number;
   outName: string;
   inId: number;
@@ -988,16 +1031,7 @@ export function composeEvaluateTransferReply(input: {
   toolResult: AskToolResult;
   ctx?: AskSessionContext;
 }): ComposedGuidedReply {
-  const {
-    gwId,
-    style = "balanced",
-    outId,
-    outName,
-    inId,
-    inName,
-    toolResult,
-    ctx,
-  } = input;
+  const { gwId, outId, outName, inId, inName, toolResult, ctx } = input;
   const arV = arDict().ask.guided.verdicts;
   const enV = enDict().ask.guided.verdicts;
 
@@ -1007,6 +1041,22 @@ export function composeEvaluateTransferReply(input: {
       : null;
   const plan = block?.plans[0] ?? null;
   const illegalReasons = (block?.illegalReasons ?? []) as AskIllegalMoveReason[];
+  const moves = plan?.moves ?? [];
+  const moveCount = moves.length || 1;
+  const isMultiBundle = moveCount >= 2;
+  const chipOverride = block?.chipOverride ?? null;
+  const chipTagAr =
+    chipOverride === "wildcard"
+      ? arV.evalBundleChipTagWc
+      : chipOverride === "freehit"
+        ? arV.evalBundleChipTagFh
+        : "";
+  const chipTagEn =
+    chipOverride === "wildcard"
+      ? enV.evalBundleChipTagWc
+      : chipOverride === "freehit"
+        ? enV.evalBundleChipTagFh
+        : "";
 
   const linesAr: string[] = [];
   const linesEn: string[] = [];
@@ -1018,67 +1068,152 @@ export function composeEvaluateTransferReply(input: {
     const reasonsEn = illegalReasons
       .map((r) => illegalReasonLabel(r, "en"))
       .join(" · ");
+    if (isMultiBundle) {
+      linesAr.push(
+        format(arV.evalVerdictBundleIllegal, {
+          count: moveCount,
+          reasons: reasonsAr,
+        })
+      );
+      linesEn.push(
+        format(enV.evalVerdictBundleIllegal, {
+          count: moveCount,
+          reasons: reasonsEn,
+        })
+      );
+    } else {
+      linesAr.push(
+        format(arV.evalVerdictIllegal, {
+          out: outName,
+          in: inName,
+          reasons: reasonsAr,
+        })
+      );
+      linesEn.push(
+        format(enV.evalVerdictIllegal, {
+          out: outName,
+          in: inName,
+          reasons: reasonsEn,
+        })
+      );
+    }
+  } else if (plan && chipOverride === "freehit" && block?.verdict === "make_move") {
     linesAr.push(
-      format(arV.evalVerdictIllegal, {
-        out: outName,
-        in: inName,
-        reasons: reasonsAr,
+      format(arV.evalVerdictBundleFhMake, {
+        gw: gwId,
+        count: moveCount,
+        gwGain: fmtSigned(plan.gwXptsGain),
       })
     );
     linesEn.push(
-      format(enV.evalVerdictIllegal, {
-        out: outName,
-        in: inName,
-        reasons: reasonsEn,
+      format(enV.evalVerdictBundleFhMake, {
+        gw: gwId,
+        count: moveCount,
+        gwGain: fmtSigned(plan.gwXptsGain),
       })
     );
   } else if (plan && block?.verdict === "hit_worth_it") {
-    linesAr.push(
-      format(arV.evalVerdictHit, {
-        out: outName,
-        in: inName,
-        net: fmtSigned(plan.netGain),
-      })
-    );
-    linesEn.push(
-      format(enV.evalVerdictHit, {
-        out: outName,
-        in: inName,
-        net: fmtSigned(plan.netGain),
-      })
-    );
+    if (isMultiBundle) {
+      linesAr.push(
+        format(arV.evalVerdictBundleHit, {
+          count: moveCount,
+          hit: plan.hitCost,
+          net: fmtSigned(plan.netGain),
+          gws: plan.horizonGws,
+        })
+      );
+      linesEn.push(
+        format(enV.evalVerdictBundleHit, {
+          count: moveCount,
+          hit: plan.hitCost,
+          net: fmtSigned(plan.netGain),
+          gws: plan.horizonGws,
+        })
+      );
+    } else {
+      linesAr.push(
+        format(arV.evalVerdictHit, {
+          out: outName,
+          in: inName,
+          net: fmtSigned(plan.netGain),
+        })
+      );
+      linesEn.push(
+        format(enV.evalVerdictHit, {
+          out: outName,
+          in: inName,
+          net: fmtSigned(plan.netGain),
+        })
+      );
+    }
   } else if (plan && block?.verdict === "make_move") {
-    linesAr.push(
-      format(arV.evalVerdictMake, {
-        out: outName,
-        in: inName,
-        net: fmtSigned(plan.netGain),
-        gws: plan.horizonGws,
-      })
-    );
-    linesEn.push(
-      format(enV.evalVerdictMake, {
-        out: outName,
-        in: inName,
-        net: fmtSigned(plan.netGain),
-        gws: plan.horizonGws,
-      })
-    );
+    if (isMultiBundle || chipOverride) {
+      linesAr.push(
+        format(arV.evalVerdictBundleMake, {
+          count: moveCount,
+          chipTag: chipTagAr,
+          net: fmtSigned(plan.netGain),
+          gws: plan.horizonGws,
+        })
+      );
+      linesEn.push(
+        format(enV.evalVerdictBundleMake, {
+          count: moveCount,
+          chipTag: chipTagEn,
+          net: fmtSigned(plan.netGain),
+          gws: plan.horizonGws,
+        })
+      );
+    } else {
+      linesAr.push(
+        format(arV.evalVerdictMake, {
+          out: outName,
+          in: inName,
+          net: fmtSigned(plan.netGain),
+          gws: plan.horizonGws,
+        })
+      );
+      linesEn.push(
+        format(enV.evalVerdictMake, {
+          out: outName,
+          in: inName,
+          net: fmtSigned(plan.netGain),
+          gws: plan.horizonGws,
+        })
+      );
+    }
   } else if (plan) {
-    linesAr.push(
-      format(arV.evalVerdictSkip, {
-        out: outName,
-        in: inName,
-        net: fmtSigned(plan.netGain),
-      })
-    );
-    linesEn.push(
-      format(enV.evalVerdictSkip, {
-        out: outName,
-        in: inName,
-        net: fmtSigned(plan.netGain),
-      })
-    );
+    if (isMultiBundle || chipOverride) {
+      linesAr.push(
+        format(arV.evalVerdictBundleSkip, {
+          count: moveCount,
+          chipTag: chipTagAr,
+          net: fmtSigned(plan.netGain),
+        })
+      );
+      linesEn.push(
+        format(enV.evalVerdictBundleSkip, {
+          count: moveCount,
+          chipTag: chipTagEn,
+          net: fmtSigned(plan.netGain),
+        })
+      );
+    } else {
+      linesAr.push(
+        format(arV.evalVerdictSkip, {
+          out: outName,
+          in: inName,
+          net: fmtSigned(plan.netGain),
+        })
+      );
+      linesEn.push(
+        format(enV.evalVerdictSkip, {
+          out: outName,
+          in: inName,
+          net: fmtSigned(plan.netGain),
+        })
+      );
+    }
   }
 
   const existingClubPlayers = (toolResult.llmData.existingSameClubPlayers ??
@@ -1104,7 +1239,15 @@ export function composeEvaluateTransferReply(input: {
   }
 
   if (toolResult.llmData.inPlayerFlagged) {
-    const chance = toolResult.llmData.inPlayerChance as number | null | undefined;
+    const flaggedMove = moves.find(
+      (m) =>
+        m.in.status !== "a" ||
+        (m.in.chanceOfPlaying !== null && m.in.chanceOfPlaying < 100)
+    );
+    const flaggedName = flaggedMove?.in.webName ?? inName;
+    const chance =
+      flaggedMove?.in.chanceOfPlaying ??
+      (toolResult.llmData.inPlayerChance as number | null | undefined);
     const detailAr =
       chance !== null && chance !== undefined
         ? format(arDict().ask.cards.transferInjuredFlag, { chance })
@@ -1114,32 +1257,49 @@ export function composeEvaluateTransferReply(input: {
         ? format(enDict().ask.cards.transferInjuredFlag, { chance })
         : enDict().ask.cards.transferUnavailableFlag;
     linesAr.push(
-      format(arV.evalBulletFlaggedIn, { inPlayer: inName, detail: detailAr })
+      format(arV.evalBulletFlaggedIn, { inPlayer: flaggedName, detail: detailAr })
     );
     linesEn.push(
-      format(enV.evalBulletFlaggedIn, { inPlayer: inName, detail: detailEn })
+      format(enV.evalBulletFlaggedIn, { inPlayer: flaggedName, detail: detailEn })
     );
   }
 
   if (plan) {
-    linesAr.push(
-      format(arV.trBulletGain, {
-        gw: gwId,
-        gwGain: fmtSigned(plan.gwXptsGain),
-        netGain: fmtSigned(plan.netGain),
-        gws: plan.horizonGws,
-        bankAfter: fmtPrice(plan.bankAfterTenths),
-      })
-    );
-    linesEn.push(
-      format(enV.trBulletGain, {
-        gw: gwId,
-        gwGain: fmtSigned(plan.gwXptsGain),
-        netGain: fmtSigned(plan.netGain),
-        gws: plan.horizonGws,
-        bankAfter: fmtPrice(plan.bankAfterTenths),
-      })
-    );
+    if (plan.horizonGws <= 1) {
+      linesAr.push(
+        format(arV.trBulletGainSingleGw, {
+          gw: gwId,
+          gwGain: fmtSigned(plan.gwXptsGain),
+          bankAfter: fmtPrice(plan.bankAfterTenths),
+        })
+      );
+      linesEn.push(
+        format(enV.trBulletGainSingleGw, {
+          gw: gwId,
+          gwGain: fmtSigned(plan.gwXptsGain),
+          bankAfter: fmtPrice(plan.bankAfterTenths),
+        })
+      );
+    } else {
+      linesAr.push(
+        format(arV.trBulletGain, {
+          gw: gwId,
+          gwGain: fmtSigned(plan.gwXptsGain),
+          netGain: fmtSigned(plan.netGain),
+          gws: plan.horizonGws,
+          bankAfter: fmtPrice(plan.bankAfterTenths),
+        })
+      );
+      linesEn.push(
+        format(enV.trBulletGain, {
+          gw: gwId,
+          gwGain: fmtSigned(plan.gwXptsGain),
+          netGain: fmtSigned(plan.netGain),
+          gws: plan.horizonGws,
+          bankAfter: fmtPrice(plan.bankAfterTenths),
+        })
+      );
+    }
 
     if (plan.hitCost > 0) {
       linesAr.push(
@@ -1154,17 +1314,80 @@ export function composeEvaluateTransferReply(input: {
           bankAfter: fmtPrice(plan.bankAfterTenths),
         })
       );
-      if (style === "safe" && illegalReasons.length === 0) {
+    }
+
+    // Per-move breakdown for multi-transfer bundles (highlight strongest & any dragging leg)
+    if (isMultiBundle && moves.length >= 2) {
+      const sortedByDelta = [...moves].sort(
+        (a, b) => (b.moveHorizonDelta ?? 0) - (a.moveHorizonDelta ?? 0)
+      );
+      const bestLeg = sortedByDelta[0]!;
+      const worstLeg = sortedByDelta[sortedByDelta.length - 1]!;
+      if (plan.horizonGws <= 1) {
         linesAr.push(
-          format(arV.evalBulletStyleSafeNoHit, { hit: plan.hitCost })
+          format(arV.evalBulletBestLegSingleGw, {
+            gw: gwId,
+            out: bestLeg.out.webName,
+            inPlayer: bestLeg.in.webName,
+            delta: fmtSigned(bestLeg.moveHorizonDelta ?? 0),
+          })
         );
         linesEn.push(
-          format(enV.evalBulletStyleSafeNoHit, { hit: plan.hitCost })
+          format(enV.evalBulletBestLegSingleGw, {
+            gw: gwId,
+            out: bestLeg.out.webName,
+            inPlayer: bestLeg.in.webName,
+            delta: fmtSigned(bestLeg.moveHorizonDelta ?? 0),
+          })
+        );
+      } else {
+        linesAr.push(
+          format(arV.evalBulletBestLeg, {
+            out: bestLeg.out.webName,
+            inPlayer: bestLeg.in.webName,
+            delta: fmtSigned(bestLeg.moveHorizonDelta ?? 0),
+            gws: plan.horizonGws,
+          })
+        );
+        linesEn.push(
+          format(enV.evalBulletBestLeg, {
+            out: bestLeg.out.webName,
+            inPlayer: bestLeg.in.webName,
+            delta: fmtSigned(bestLeg.moveHorizonDelta ?? 0),
+            gws: plan.horizonGws,
+          })
+        );
+      }
+      if (
+        worstLeg !== bestLeg &&
+        (worstLeg.moveHorizonDelta ?? 0) <= -0.5
+      ) {
+        linesAr.push(
+          format(arV.evalBulletWeakLeg, {
+            out: worstLeg.out.webName,
+            inPlayer: worstLeg.in.webName,
+            delta: fmtSigned(worstLeg.moveHorizonDelta ?? 0),
+          })
+        );
+        linesEn.push(
+          format(enV.evalBulletWeakLeg, {
+            out: worstLeg.out.webName,
+            inPlayer: worstLeg.in.webName,
+            delta: fmtSigned(worstLeg.moveHorizonDelta ?? 0),
+          })
         );
       }
     }
 
-    const priceB = priceUrgencyBullets(plan.priceUrgency);
+    if (!chipOverride && plan.hitCost >= 12) {
+      linesAr.push(format(arV.evalBulletWcHint, { hit: plan.hitCost }));
+      linesEn.push(format(enV.evalBulletWcHint, { hit: plan.hitCost }));
+    }
+
+    const priceB = priceUrgencyBullets(
+      plan.priceUrgency,
+      plan.priceUrgencyPlayer
+    );
     if (
       priceB &&
       illegalReasons.length === 0 &&
@@ -1176,7 +1399,7 @@ export function composeEvaluateTransferReply(input: {
       linesEn.push(priceB.en);
     }
 
-    if (ctx && illegalReasons.length === 0) {
+    if (ctx && illegalReasons.length === 0 && !isMultiBundle) {
       const inPlayer = ctx.playerById.get(inId);
       if (inPlayer) {
         const profLine = buildPlayerProfileBullet({
@@ -1203,26 +1426,47 @@ export function composeEvaluateTransferReply(input: {
     }
   }
 
-  const followUps: AskGuidedFollowUpAction[] = [
-    {
-      questionId: "compare_two_players",
-      labelAr: format(arV.fuComparePair, { a: outName, b: inName }),
-      labelEn: format(enV.fuComparePair, { a: outName, b: inName }),
-      params: { playerA: outId, playerB: inId },
-    },
-    {
-      questionId: "replace_my_player",
-      labelAr: format(arV.fuReplacePlayer, { player: outName }),
-      labelEn: format(enV.fuReplacePlayer, { player: outName }),
-      params: { playerId: outId },
-    },
-    {
+  const followUps: AskGuidedFollowUpAction[] = [];
+  if (isMultiBundle && plan && !chipOverride && plan.hitCost >= 8) {
+    followUps.push({
       questionId: "evaluate_my_transfer",
-      labelAr: arV.fuEvalAnother,
-      labelEn: enV.fuEvalAnother,
-      pickerKind: "evaluate_transfer",
-    },
-  ];
+      labelAr: arV.fuEvalRetryWc,
+      labelEn: enV.fuEvalRetryWc,
+      params: {
+        sellIds: moves.map((m) => m.out.playerId).join(","),
+        buyIds: moves.map((m) => m.in.playerId).join(","),
+        chipMode: "wildcard",
+      },
+    });
+  }
+  if (!isMultiBundle) {
+    followUps.push(
+      {
+        questionId: "compare_two_players",
+        labelAr: format(arV.fuComparePair, { a: outName, b: inName }),
+        labelEn: format(enV.fuComparePair, { a: outName, b: inName }),
+        params: { playerA: outId, playerB: inId },
+      },
+      {
+        questionId: "replace_my_player",
+        labelAr: format(arV.fuReplacePlayer, { player: outName }),
+        labelEn: format(enV.fuReplacePlayer, { player: outName }),
+        params: { playerId: outId },
+      }
+    );
+  } else if (moves[0]) {
+    followUps.push({
+      questionId: "my_best_transfer",
+      labelAr: format(arDict().ask.guided.questions.myTransferLabel, { gw: gwId }),
+      labelEn: format(enDict().ask.guided.questions.myTransferLabel, { gw: gwId }),
+    });
+  }
+  followUps.push({
+    questionId: "evaluate_my_transfer",
+    labelAr: arV.fuEvalAnother,
+    labelEn: enV.fuEvalAnother,
+    pickerKind: "evaluate_transfer",
+  });
 
   return {
     answerAr: joinReply(linesAr),
@@ -1321,25 +1565,111 @@ export function composeBuyRouteReply(input: {
       : enV.evalHitFree;
 
   const linesAr: string[] = [
-    format(arV.buyVerdictFound, {
-      player: targetName,
-      price: fmtPrice(targetPriceTenths),
-      gw: gwId,
-      moves: movesText,
-      net: fmtSigned(topPlan.netGain),
-      hitLabel: hitAr,
-    }),
+    topPlan.netGain < 0
+      ? format(arV.buyVerdictNegativeWarn, {
+          player: targetName,
+          price: fmtPrice(targetPriceTenths),
+          moves: movesText,
+          hitLabel: hitAr,
+          net: fmtSigned(topPlan.netGain),
+          gws: topPlan.horizonGws,
+        })
+      : format(arV.buyVerdictFound, {
+          player: targetName,
+          price: fmtPrice(targetPriceTenths),
+          gw: gwId,
+          moves: movesText,
+          net: fmtSigned(topPlan.netGain),
+          hitLabel: hitAr,
+        }),
   ];
   const linesEn: string[] = [
-    format(enV.buyVerdictFound, {
-      player: targetName,
-      price: fmtPrice(targetPriceTenths),
-      gw: gwId,
-      moves: movesText,
-      net: fmtSigned(topPlan.netGain),
-      hitLabel: hitEn,
-    }),
+    topPlan.netGain < 0
+      ? format(enV.buyVerdictNegativeWarn, {
+          player: targetName,
+          price: fmtPrice(targetPriceTenths),
+          moves: movesText,
+          hitLabel: hitEn,
+          net: fmtSigned(topPlan.netGain),
+          gws: topPlan.horizonGws,
+        })
+      : format(enV.buyVerdictFound, {
+          player: targetName,
+          price: fmtPrice(targetPriceTenths),
+          gw: gwId,
+          moves: movesText,
+          net: fmtSigned(topPlan.netGain),
+          hitLabel: hitEn,
+        }),
   ];
+
+  // Transparently explain WHY 2 moves were needed (exact £0.1m+ budget deficit math!)
+  const minDirectDeficitTenths = Number(
+    toolResult.llmData.minDirectDeficitTenths ?? 0
+  );
+  const maxDirectSellPlayerName = toolResult.llmData.maxDirectSellPlayerName as
+    | string
+    | null
+    | undefined;
+  const maxDirectSellTenths = Number(
+    toolResult.llmData.maxDirectSellTenths ?? 0
+  );
+  const bankTenths = Number(
+    toolResult.llmData.bankTenths ?? block?.bankTenths ?? 0
+  );
+  if (
+    topPlan.moves.length >= 2 &&
+    minDirectDeficitTenths > 0 &&
+    maxDirectSellPlayerName
+  ) {
+    const enablerLeg =
+      topPlan.moves.find((m) => m.in.playerId !== targetId) ?? topPlan.moves[0]!;
+    linesAr.push(
+      format(arV.buyBulletDeficitWhy, {
+        maxOut: maxDirectSellPlayerName,
+        maxSell: fmtPrice(maxDirectSellTenths),
+        bank: fmtPrice(bankTenths),
+        deficit: fmtPrice(minDirectDeficitTenths),
+        player: targetName,
+        price: fmtPrice(targetPriceTenths),
+        enablerOut: enablerLeg.out.webName,
+        enablerIn: enablerLeg.in.webName,
+      })
+    );
+    linesEn.push(
+      format(enV.buyBulletDeficitWhy, {
+        maxOut: maxDirectSellPlayerName,
+        maxSell: fmtPrice(maxDirectSellTenths),
+        bank: fmtPrice(bankTenths),
+        deficit: fmtPrice(minDirectDeficitTenths),
+        player: targetName,
+        price: fmtPrice(targetPriceTenths),
+        enablerOut: enablerLeg.out.webName,
+        enablerIn: enablerLeg.in.webName,
+      })
+    );
+  }
+
+  const altPlan = block?.plans[1] ?? null;
+  if (altPlan && altPlan.moves.length > 0) {
+    const altMovesText = altPlan.moves
+      .map((m) => `${m.out.webName} → ${m.in.webName}`)
+      .join(" + ");
+    linesAr.push(
+      format(arV.buyBulletAltRoute, {
+        moves: altMovesText,
+        net: fmtSigned(altPlan.netGain),
+        bankAfter: fmtPrice(altPlan.bankAfterTenths),
+      })
+    );
+    linesEn.push(
+      format(enV.buyBulletAltRoute, {
+        moves: altMovesText,
+        net: fmtSigned(altPlan.netGain),
+        bankAfter: fmtPrice(altPlan.bankAfterTenths),
+      })
+    );
+  }
 
   const gwXp = Number(toolResult.llmData.targetGwXpts ?? 0);
   const hXp = Number(toolResult.llmData.targetHorizonXpts ?? 0);
@@ -1382,7 +1712,10 @@ export function composeBuyRouteReply(input: {
     linesEn.push(format(enV.buyBulletTargetFlagged, { player: targetName }));
   }
 
-  const priceB = priceUrgencyBullets(topPlan.priceUrgency);
+  const priceB = priceUrgencyBullets(
+    topPlan.priceUrgency,
+    topPlan.priceUrgencyPlayer
+  );
   if (priceB) {
     linesAr.push(priceB.ar);
     linesEn.push(priceB.en);
@@ -1451,19 +1784,11 @@ function formatFirstFixture(p: AskComparePlayerItem): string {
 export function composeCompareOrStartBenchReply(input: {
   gwId: number;
   mode: "compare" | "start_vs_bench";
-  style?: AskManagerStyle;
   linked: boolean;
   toolResult: AskToolResult;
   ctx: AskSessionContext;
 }): ComposedGuidedReply {
-  const {
-    gwId,
-    mode,
-    style = "balanced",
-    linked,
-    toolResult,
-    ctx,
-  } = input;
+  const { gwId, mode, linked, toolResult, ctx } = input;
   const arG = arDict().ask.guided;
   const enG = enDict().ask.guided;
   const arV = arG.verdicts;
@@ -1496,10 +1821,6 @@ export function composeCompareOrStartBenchReply(input: {
   const linesEn: string[] = [];
 
   if (mode === "start_vs_bench") {
-    // 1-GW starting decision tailored to manager style:
-    // - safe: emphasizes floor, nailed minutes & low rotation risk
-    // - balanced: balanced GW xP + haul ceiling - rotation penalty
-    // - aggressive: emphasizes +10 haul upside & ceiling on tight calls
     const scoreStart = (p: AskComparePlayerItem) => {
       const rotPen =
         p.rotationRisk === "high"
@@ -1507,85 +1828,30 @@ export function composeCompareOrStartBenchReply(input: {
           : p.rotationRisk === "medium"
             ? 0.25
             : 0;
-      if (style === "safe") {
-        return (
-          p.gwXpts -
-          rotPen * 1.6 +
-          (p.rotationRisk === "nailed" ? 0.22 : 0) +
-          Math.min(0.25, p.ownershipPct / 200)
-        );
-      }
-      if (style === "aggressive") {
-        return p.gwXpts + p.haulProb * 1.9 - rotPen * 0.6;
-      }
       return p.gwXpts + p.haulProb * 0.6 - rotPen;
     };
     const [winner, loser] =
       scoreStart(pA) >= scoreStart(pB) ? [pA, pB] : [pB, pA];
     const isTight = Math.abs(winner.gwXpts - loser.gwXpts) <= 0.45;
 
-    if (style === "safe" && isTight) {
-      linesAr.push(
-        format(arV.sbVerdictSafe, {
-          gw: gwId,
-          winner: winner.webName,
-          loser: loser.webName,
-          winXp: winner.gwXpts.toFixed(1),
-          loseXp: loser.gwXpts.toFixed(1),
-        })
-      );
-      linesEn.push(
-        format(enV.sbVerdictSafe, {
-          gw: gwId,
-          winner: winner.webName,
-          loser: loser.webName,
-          winXp: winner.gwXpts.toFixed(1),
-          loseXp: loser.gwXpts.toFixed(1),
-        })
-      );
-    } else if (style === "aggressive" && isTight) {
-      linesAr.push(
-        format(arV.sbVerdictAggressive, {
-          gw: gwId,
-          winner: winner.webName,
-          loser: loser.webName,
-          winXp: winner.gwXpts.toFixed(1),
-          loseXp: loser.gwXpts.toFixed(1),
-          haulWin: Math.round(winner.haulProb * 100),
-          haulLose: Math.round(loser.haulProb * 100),
-        })
-      );
-      linesEn.push(
-        format(enV.sbVerdictAggressive, {
-          gw: gwId,
-          winner: winner.webName,
-          loser: loser.webName,
-          winXp: winner.gwXpts.toFixed(1),
-          loseXp: loser.gwXpts.toFixed(1),
-          haulWin: Math.round(winner.haulProb * 100),
-          haulLose: Math.round(loser.haulProb * 100),
-        })
-      );
-    } else {
-      linesAr.push(
-        format(isTight ? arV.sbVerdictTight : arV.sbVerdictClear, {
-          gw: gwId,
-          winner: winner.webName,
-          loser: loser.webName,
-          winXp: winner.gwXpts.toFixed(1),
-          loseXp: loser.gwXpts.toFixed(1),
-        })
-      );
-      linesEn.push(
-        format(isTight ? enV.sbVerdictTight : enV.sbVerdictClear, {
-          gw: gwId,
-          winner: winner.webName,
-          loser: loser.webName,
-          winXp: winner.gwXpts.toFixed(1),
-          loseXp: loser.gwXpts.toFixed(1),
-        })
-      );
-    }
+    linesAr.push(
+      format(isTight ? arV.sbVerdictTight : arV.sbVerdictClear, {
+        gw: gwId,
+        winner: winner.webName,
+        loser: loser.webName,
+        winXp: winner.gwXpts.toFixed(1),
+        loseXp: loser.gwXpts.toFixed(1),
+      })
+    );
+    linesEn.push(
+      format(isTight ? enV.sbVerdictTight : enV.sbVerdictClear, {
+        gw: gwId,
+        winner: winner.webName,
+        loser: loser.webName,
+        winXp: winner.gwXpts.toFixed(1),
+        loseXp: loser.gwXpts.toFixed(1),
+      })
+    );
 
     linesAr.push(
       format(arV.sbBulletFixtures, {
@@ -1691,8 +1957,167 @@ export function composeCompareOrStartBenchReply(input: {
     };
   }
 
-  // Standard 5-GW head-to-head comparison
+  // Standard 5-GW head-to-head comparison (supports 2 OR 3 players cleanly!)
   const gws = block?.horizonGws ?? 5;
+  const allPlayers = block?.players ?? [pA, pB];
+
+  if (allPlayers.length >= 3) {
+    const ranked = [...allPlayers].sort((a, b) => b.horizonXpts - a.horizonXpts);
+    const [w1, w2, w3] = ranked as [
+      AskComparePlayerItem,
+      AskComparePlayerItem,
+      AskComparePlayerItem,
+    ];
+    const gwBest = [...allPlayers].sort((a, b) => b.gwXpts - a.gwXpts)[0]!;
+    const gwEdge =
+      gwBest.playerId !== w1.playerId && gwBest.gwXpts > w1.gwXpts + 0.3
+        ? {
+            ar: format(arV.cmpGwSplitNote, {
+              gwWinner: gwBest.webName,
+              gw: gwId,
+              gwWinXp: gwBest.gwXpts.toFixed(1),
+              gwLoseXp: w1.gwXpts.toFixed(1),
+            }),
+            en: format(enV.cmpGwSplitNote, {
+              gwWinner: gwBest.webName,
+              gw: gwId,
+              gwWinXp: gwBest.gwXpts.toFixed(1),
+              gwLoseXp: w1.gwXpts.toFixed(1),
+            }),
+          }
+        : { ar: "", en: "" };
+
+    linesAr.push(
+      format(arV.cmp3VerdictClear, {
+        winner: w1.webName,
+        gws,
+        winXp: w1.horizonXpts.toFixed(1),
+        second: w2.webName,
+        secXp: w2.horizonXpts.toFixed(1),
+        third: w3.webName,
+        thirdXp: w3.horizonXpts.toFixed(1),
+        gwEdge: gwEdge.ar,
+      })
+    );
+    linesEn.push(
+      format(enV.cmp3VerdictClear, {
+        winner: w1.webName,
+        gws,
+        winXp: w1.horizonXpts.toFixed(1),
+        second: w2.webName,
+        secXp: w2.horizonXpts.toFixed(1),
+        third: w3.webName,
+        thirdXp: w3.horizonXpts.toFixed(1),
+        gwEdge: gwEdge.en,
+      })
+    );
+
+    const cheapest = [...allPlayers].sort(
+      (a, b) => a.priceTenths - b.priceTenths
+    )[0]!;
+    const ownListAr = ranked
+      .map((p) => `${p.webName} (${Math.round(p.ownershipPct)}%)`)
+      .join(" · ");
+    linesAr.push(
+      format(arV.cmp3BulletPrices, {
+        cheaper: cheapest.webName,
+        cheapPrice: fmtPrice(cheapest.priceTenths),
+        list: ownListAr,
+      })
+    );
+    linesEn.push(
+      format(enV.cmp3BulletPrices, {
+        cheaper: cheapest.webName,
+        cheapPrice: fmtPrice(cheapest.priceTenths),
+        list: ownListAr,
+      })
+    );
+
+    const topHaul = [...allPlayers].sort((a, b) => b.haulProb - a.haulProb)[0]!;
+    const formList = ranked
+      .map((p) => `${p.webName} (${p.form.toFixed(1)})`)
+      .join(" · ");
+    linesAr.push(
+      format(arV.cmp3BulletUpside, {
+        gw: gwId,
+        topHaul: topHaul.webName,
+        haulPct: Math.round(topHaul.haulProb * 100),
+        formList,
+      })
+    );
+    linesEn.push(
+      format(enV.cmp3BulletUpside, {
+        gw: gwId,
+        topHaul: topHaul.webName,
+        haulPct: Math.round(topHaul.haulProb * 100),
+        formList,
+      })
+    );
+
+    const rawW1 = ctx.playerById.get(w1.playerId);
+    if (rawW1) {
+      const winProfile = buildPlayerProfileBullet({
+        player: rawW1,
+        gwId,
+        ctx,
+        includeSteadyFallback: true,
+      });
+      if (winProfile) {
+        linesAr.push(winProfile.ar);
+        linesEn.push(winProfile.en);
+      }
+      if (!winProfile?.includesOpponent) {
+        const winOpp = buildOpponentMatchupBullet({
+          player: rawW1,
+          gwId,
+          ctx,
+        });
+        if (winOpp) {
+          linesAr.push(winOpp.ar);
+          linesEn.push(winOpp.en);
+        }
+      }
+    }
+
+    const penTaker = ranked.find(
+      (p) => metaByName.get(p.webName)?.penaltiesOrder === 1
+    );
+    if (penTaker) {
+      linesAr.push(format(arV.cmpBulletPen, { player: penTaker.webName }));
+      linesEn.push(format(enV.cmpBulletPen, { player: penTaker.webName }));
+    }
+
+    const followUps3: AskGuidedFollowUpAction[] = [];
+    if (linked && !ctx.ownedPlayerIds.has(w1.playerId)) {
+      followUps3.push({
+        questionId: "buy_player_route",
+        labelAr: format(arV.fuBuyStar, { player: w1.webName }),
+        labelEn: format(enV.fuBuyStar, { player: w1.webName }),
+        params: { playerId: w1.playerId },
+      });
+    }
+    followUps3.push(
+      {
+        questionId: "player_dossier",
+        labelAr: format(arV.fuPlayerDossier, { player: w1.webName }),
+        labelEn: format(enV.fuPlayerDossier, { player: w1.webName }),
+        params: { playerId: w1.playerId },
+      },
+      {
+        questionId: "club_dossier",
+        labelAr: format(arV.fuClubDossier, { club: w1.teamShort }),
+        labelEn: format(enV.fuClubDossier, { club: w1.teamShort }),
+        params: { club: w1.teamShort },
+      }
+    );
+
+    return {
+      answerAr: joinReply(linesAr),
+      answerEn: joinReply(linesEn),
+      followUps: dedupeFollowUps(followUps3),
+    };
+  }
+
   const [winner, loser] =
     pA.horizonXpts >= pB.horizonXpts ? [pA, pB] : [pB, pA];
   const isClose = Math.abs(winner.horizonXpts - loser.horizonXpts) <= 1.2;
@@ -2158,7 +2583,9 @@ export function composeChipsReply(input: {
     linesEn.push(format(enV.chpVerdictHold, { gw: gwId }));
   }
 
-  for (const c of block.chips.filter((ch) => ch.available).slice(0, 3)) {
+  const availableChips = block.chips.filter((ch) => ch.available);
+  let chipBulletsAdded = 0;
+  for (const c of availableChips.slice(0, 3)) {
     if (c.status === "blocked") {
       linesAr.push(
         format(arV.chpBulletBlocked, {
@@ -2172,6 +2599,7 @@ export function composeChipsReply(input: {
           reason: enDict().ask.cards.chipBlocked,
         })
       );
+      chipBulletsAdded++;
     } else if (c.recommendedGw) {
       const gainAr =
         c.highlightGainPts && c.highlightGainPts > 0
@@ -2197,6 +2625,45 @@ export function composeChipsReply(input: {
           gw: c.recommendedGw,
           gainPart: gainEn,
           playerPart: playerEn,
+        })
+      );
+      chipBulletsAdded++;
+    }
+  }
+
+  if (chipBulletsAdded === 0) {
+    if (availableChips.length > 0) {
+      linesAr.push(
+        format(arV.chpBulletAvailableList, {
+          chips: availableChips.map((c) => chipName(c.chip, "ar")).join("، "),
+          gw: gwId,
+        })
+      );
+      linesEn.push(
+        format(enV.chpBulletAvailableList, {
+          chips: availableChips.map((c) => chipName(c.chip, "en")).join(", "),
+          gw: gwId,
+        })
+      );
+    } else {
+      linesAr.push(arV.chpBulletAllUsed);
+      linesEn.push(enV.chpBulletAllUsed);
+    }
+  }
+
+  if (!fireChip && expiring.length > 0 && gwId <= 19 && linesAr.length < 4) {
+    const alreadyMentionedExpiry = linesAr[0]?.includes("19") ?? false;
+    if (!alreadyMentionedExpiry) {
+      linesAr.push(
+        format(arV.chpBulletHalf1Remind, {
+          gwsLeft,
+          chips: expiring.map((c) => chipName(c, "ar")).join("، "),
+        })
+      );
+      linesEn.push(
+        format(enV.chpBulletHalf1Remind, {
+          gwsLeft,
+          chips: expiring.map((c) => chipName(c, "en")).join(", "),
         })
       );
     }
@@ -2229,12 +2696,11 @@ export function composeChipsReply(input: {
 
 export function composeScoutReply(input: {
   gwId: number;
-  style?: AskManagerStyle;
   linked: boolean;
   toolResult: AskToolResult;
   ctx?: AskSessionContext;
 }): ComposedGuidedReply {
-  const { gwId, style = "balanced", linked, toolResult, ctx } = input;
+  const { gwId, linked, toolResult, ctx } = input;
   const arG = arDict().ask.guided;
   const enG = enDict().ask.guided;
   const arV = arG.verdicts;
@@ -2345,14 +2811,6 @@ export function composeScoutReply(input: {
     );
   }
 
-  if (style === "aggressive") {
-    linesAr.push(arV.sctStyleAggNote);
-    linesEn.push(enV.sctStyleAggNote);
-  } else if (style === "safe") {
-    linesAr.push(arV.sctStyleSafeNote);
-    linesEn.push(enV.sctStyleSafeNote);
-  }
-
   const followUps: AskGuidedFollowUpAction[] = [];
   const top2 = players[1];
   if (top2) {
@@ -2384,6 +2842,970 @@ export function composeScoutReply(input: {
       labelEn: format(enG.questions.myTransferLabel, { gw: gwId }),
     }
   );
+
+  return {
+    answerAr: joinReply(linesAr),
+    answerEn: joinReply(linesEn),
+    followUps: dedupeFollowUps(followUps),
+  };
+}
+
+// ── 10) Single-Player Dossier Composer (Buy / Hold / Avoid Verdict) ─────────
+
+export function composePlayerDossierReply(input: {
+  gwId: number;
+  linked: boolean;
+  toolResult: AskToolResult;
+  ctx: AskSessionContext;
+}): ComposedGuidedReply {
+  const { gwId, linked, toolResult, ctx } = input;
+  const arG = arDict().ask.guided;
+  const enG = enDict().ask.guided;
+  const arV = arG.verdicts;
+  const enV = enG.verdicts;
+
+  const block =
+    toolResult.uiBlock?.kind === "player_compare"
+      ? (toolResult.uiBlock as AskPlayerCompareBlock)
+      : null;
+  const item = block?.players[0];
+  if (!item) {
+    return {
+      answerAr: arG.answers.scoutXpts,
+      answerEn: enG.answers.scoutXpts,
+      followUps: [],
+    };
+  }
+
+  const raw = ctx.playerById.get(item.playerId);
+  const llmList = (toolResult.llmData.players ?? []) as Array<{
+    name: string;
+    goals?: number;
+    assists?: number;
+    penaltiesOrder?: number | null;
+    clubCapBlocked?: boolean;
+  }>;
+  const meta = llmList[0];
+  const owned = linked && ctx.ownedPlayerIds.has(item.playerId);
+  const isOut =
+    item.status === "i" ||
+    item.status === "s" ||
+    item.status === "u" ||
+    item.chanceOfPlaying === 0;
+  const isDoubt =
+    !isOut &&
+    (item.status === "d" ||
+      (item.chanceOfPlaying !== null && item.chanceOfPlaying < 100));
+  const detailAr = isOut
+    ? arDict().ask.cards.transferUnavailableFlag
+    : format(arDict().ask.cards.transferInjuredFlag, {
+        chance: item.chanceOfPlaying ?? 75,
+      });
+  const detailEn = isOut
+    ? enDict().ask.cards.transferUnavailableFlag
+    : format(enDict().ask.cards.transferInjuredFlag, {
+        chance: item.chanceOfPlaying ?? 75,
+      });
+
+  const strongHorizonThreshold = item.positionId <= 2 ? 19.5 : 22.5;
+  const isStrong =
+    item.horizonXpts >= strongHorizonThreshold || item.gwXpts >= 5.2;
+
+  const linesAr: string[] = [];
+  const linesEn: string[] = [];
+
+  if (owned) {
+    if (isOut || isDoubt) {
+      linesAr.push(
+        format(arV.dosVerdictOwnedFlagged, {
+          player: item.webName,
+          detail: detailAr,
+        })
+      );
+      linesEn.push(
+        format(enV.dosVerdictOwnedFlagged, {
+          player: item.webName,
+          detail: detailEn,
+        })
+      );
+    } else {
+      const vp = {
+        player: item.webName,
+        team: item.teamShort,
+        price: fmtPrice(item.priceTenths),
+        gw: gwId,
+        gwXp: item.gwXpts.toFixed(1),
+        horizonXp: item.horizonXpts.toFixed(1),
+      };
+      linesAr.push(
+        format(isStrong ? arV.dosVerdictOwnedKeep : arV.dosVerdictOwnedWatch, vp)
+      );
+      linesEn.push(
+        format(isStrong ? enV.dosVerdictOwnedKeep : enV.dosVerdictOwnedWatch, vp)
+      );
+    }
+  } else if (isOut || isDoubt) {
+    linesAr.push(
+      format(arV.dosVerdictBuyAvoidFlag, {
+        player: item.webName,
+        detail: detailAr,
+      })
+    );
+    linesEn.push(
+      format(enV.dosVerdictBuyAvoidFlag, {
+        player: item.webName,
+        detail: detailEn,
+      })
+    );
+  } else {
+    const vp = {
+      player: item.webName,
+      team: item.teamShort,
+      price: fmtPrice(item.priceTenths),
+      gw: gwId,
+      gwXp: item.gwXpts.toFixed(1),
+      horizonXp: item.horizonXpts.toFixed(1),
+      own: fmtOwn(item.ownershipPct),
+    };
+    linesAr.push(
+      format(isStrong ? arV.dosVerdictBuyStrong : arV.dosVerdictBuyWatch, vp)
+    );
+    linesEn.push(
+      format(isStrong ? enV.dosVerdictBuyStrong : enV.dosVerdictBuyWatch, vp)
+    );
+  }
+
+  const penAr = meta?.penaltiesOrder === 1 ? arV.capPenTag : "";
+  const penEn = meta?.penaltiesOrder === 1 ? enV.capPenTag : "";
+  linesAr.push(
+    format(arV.dosBulletSeason, {
+      pts: item.seasonPoints,
+      goals: meta?.goals ?? raw?.goalsScored ?? 0,
+      assists: meta?.assists ?? raw?.assists ?? 0,
+      gw: gwId,
+      haul: Math.round(item.haulProb * 100),
+      form: item.form.toFixed(1),
+      penPart: penAr,
+    })
+  );
+  linesEn.push(
+    format(enV.dosBulletSeason, {
+      pts: item.seasonPoints,
+      goals: meta?.goals ?? raw?.goalsScored ?? 0,
+      assists: meta?.assists ?? raw?.assists ?? 0,
+      gw: gwId,
+      haul: Math.round(item.haulProb * 100),
+      form: item.form.toFixed(1),
+      penPart: penEn,
+    })
+  );
+
+  if (raw) {
+    const profLine = buildPlayerProfileBullet({
+      player: raw,
+      gwId,
+      ctx,
+      includeSteadyFallback: true,
+    });
+    if (profLine) {
+      linesAr.push(profLine.ar);
+      linesEn.push(profLine.en);
+    }
+    if (!profLine?.includesOpponent) {
+      const oppLine = buildOpponentMatchupBullet({
+        player: raw,
+        gwId,
+        ctx,
+      });
+      if (oppLine) {
+        linesAr.push(oppLine.ar);
+        linesEn.push(oppLine.en);
+      }
+    }
+  }
+
+  const fxStr = item.nextFixtures
+    .slice(0, 5)
+    .map((f) => (f.isBlank ? "BGW" : `${f.opponentShort}(${f.isHome ? "H" : "A"})`))
+    .join(" · ");
+  if (fxStr) {
+    linesAr.push(format(arV.dosBulletFixtures, { fixtures: fxStr }));
+    linesEn.push(format(enV.dosBulletFixtures, { fixtures: fxStr }));
+  }
+
+  if (meta?.clubCapBlocked && !owned) {
+    linesAr.push(
+      format(arV.cmpBulletClubCap, {
+        player: item.webName,
+        club: item.teamShort,
+      })
+    );
+    linesEn.push(
+      format(enV.cmpBulletClubCap, {
+        player: item.webName,
+        club: item.teamShort,
+      })
+    );
+  }
+
+  const followUps: AskGuidedFollowUpAction[] = [];
+  if (owned) {
+    followUps.push({
+      questionId: "replace_my_player",
+      labelAr: format(arV.fuReplacePlayer, { player: item.webName }),
+      labelEn: format(enV.fuReplacePlayer, { player: item.webName }),
+      params: { playerId: item.playerId },
+    });
+  } else if (linked) {
+    followUps.push({
+      questionId: "buy_player_route",
+      labelAr: format(arV.fuBuyStar, { player: item.webName }),
+      labelEn: format(enV.fuBuyStar, { player: item.webName }),
+      params: { playerId: item.playerId },
+    });
+  }
+  followUps.push(
+    {
+      questionId: "club_dossier",
+      labelAr: format(arV.fuClubDossier, { club: item.teamShort }),
+      labelEn: format(enV.fuClubDossier, { club: item.teamShort }),
+      params: { club: item.teamShort },
+    },
+    {
+      questionId: "compare_two_players",
+      labelAr: arG.questions.comparePlayersLabel,
+      labelEn: enG.questions.comparePlayersLabel,
+      pickerKind: "compare_two_players",
+    }
+  );
+
+  return {
+    answerAr: joinReply(linesAr),
+    answerEn: joinReply(linesEn),
+    followUps: dedupeFollowUps(followUps),
+  };
+}
+
+// ── 11) Price Shield & Tonight Market Movers Composer ───────────────────────
+
+export function composePriceOutlookReply(input: {
+  gwId: number;
+  isSquadScope: boolean;
+  linked: boolean;
+  toolResult: AskToolResult;
+  ctx: AskSessionContext;
+}): ComposedGuidedReply {
+  const { gwId, isSquadScope, linked, toolResult, ctx } = input;
+  const arG = arDict().ask.guided;
+  const enG = enDict().ask.guided;
+  const arV = arG.verdicts;
+  const enV = enG.verdicts;
+
+  const block =
+    toolResult.uiBlock?.kind === "price_outlook"
+      ? (toolResult.uiBlock as AskPriceOutlookBlock)
+      : null;
+
+  const squadMovers = (toolResult.llmData.squadMovers ?? []) as Array<{
+    playerId?: number;
+    name: string;
+    team?: string;
+    currentPriceTenths?: number;
+    sellingPriceTenths?: number;
+    shieldStatus: string;
+    progressPct: number;
+    tonightLikelihood: number;
+    dropCushionTenths?: number;
+  }>;
+  const topRisers = (toolResult.llmData.topRisers ?? []) as Array<{
+    name: string;
+    pct: number;
+  }>;
+  const topFallers = (toolResult.llmData.topFallers ?? []) as Array<{
+    name: string;
+    pct: number;
+  }>;
+
+  const risersSummary =
+    topRisers
+      .slice(0, 3)
+      .map((r) => `${r.name} (+${Math.round(r.pct)}%)`)
+      .join("، ") || "—";
+  const risersSummaryEn =
+    topRisers
+      .slice(0, 3)
+      .map((r) => `${r.name} (+${Math.round(r.pct)}%)`)
+      .join(", ") || "—";
+  const fallersSummary =
+    topFallers
+      .slice(0, 3)
+      .map((f) => `${f.name} (${Math.round(f.pct)}%)`)
+      .join("، ") || "—";
+  const fallersSummaryEn =
+    topFallers
+      .slice(0, 3)
+      .map((f) => `${f.name} (${Math.round(f.pct)}%)`)
+      .join(", ") || "—";
+
+  const linesAr: string[] = [];
+  const linesEn: string[] = [];
+  const followUps: AskGuidedFollowUpAction[] = [];
+
+  if (isSquadScope && linked) {
+    const dangers = squadMovers.filter((m) => m.shieldStatus === "danger_drop");
+    const cushions = squadMovers.filter((m) => m.shieldStatus === "cushion_safe");
+    const profits = squadMovers.filter((m) => m.shieldStatus === "profit_unlock");
+
+    if (dangers.length > 0) {
+      const top = dangers[0]!;
+      linesAr.push(
+        format(arV.prcVerdictDanger, {
+          count: dangers.length,
+          playerLabel:
+            dangers.length === 1 ? arV.prcPlayerSingle : arV.prcPlayerPlural,
+          topName: top.name,
+          sell: fmtPrice(top.sellingPriceTenths ?? top.currentPriceTenths ?? 50),
+          pct: Math.round(top.progressPct),
+        })
+      );
+      linesEn.push(
+        format(enV.prcVerdictDanger, {
+          count: dangers.length,
+          playerLabel:
+            dangers.length === 1 ? enV.prcPlayerSingle : enV.prcPlayerPlural,
+          topName: top.name,
+          sell: fmtPrice(top.sellingPriceTenths ?? top.currentPriceTenths ?? 50),
+          pct: Math.round(top.progressPct),
+        })
+      );
+      if (top.playerId) {
+        followUps.push({
+          questionId: "replace_my_player",
+          labelAr: format(arV.fuReplacePlayer, { player: top.name }),
+          labelEn: format(enV.fuReplacePlayer, { player: top.name }),
+          params: { playerId: top.playerId },
+        });
+      }
+    } else if (cushions.length > 0) {
+      const top = cushions[0]!;
+      linesAr.push(
+        format(arV.prcVerdictCushion, {
+          topName: top.name,
+          pct: Math.round(top.progressPct),
+          sell: fmtPrice(top.sellingPriceTenths ?? top.currentPriceTenths ?? 50),
+        })
+      );
+      linesEn.push(
+        format(enV.prcVerdictCushion, {
+          topName: top.name,
+          pct: Math.round(top.progressPct),
+          sell: fmtPrice(top.sellingPriceTenths ?? top.currentPriceTenths ?? 50),
+        })
+      );
+    } else if (profits.length > 0) {
+      const top = profits[0]!;
+      linesAr.push(
+        format(arV.prcVerdictProfit, {
+          topName: top.name,
+          pct: Math.round(top.progressPct),
+        })
+      );
+      linesEn.push(
+        format(enV.prcVerdictProfit, {
+          topName: top.name,
+          pct: Math.round(top.progressPct),
+        })
+      );
+    } else {
+      linesAr.push(arV.prcVerdictSafe);
+      linesEn.push(enV.prcVerdictSafe);
+    }
+
+    for (const d of dangers.slice(0, 2)) {
+      linesAr.push(
+        format(arV.prcBulletDangerItem, {
+          name: d.name,
+          now: fmtPrice(d.currentPriceTenths ?? 50),
+          sell: fmtPrice(d.sellingPriceTenths ?? d.currentPriceTenths ?? 50),
+          pct: Math.round(d.progressPct),
+        })
+      );
+      linesEn.push(
+        format(enV.prcBulletDangerItem, {
+          name: d.name,
+          now: fmtPrice(d.currentPriceTenths ?? 50),
+          sell: fmtPrice(d.sellingPriceTenths ?? d.currentPriceTenths ?? 50),
+          pct: Math.round(d.progressPct),
+        })
+      );
+    }
+
+    for (const c of cushions.slice(0, 2)) {
+      linesAr.push(
+        format(arV.prcBulletCushionItem, {
+          name: c.name,
+          pct: Math.round(c.progressPct),
+          cushion: fmtPrice(Math.max(1, c.dropCushionTenths ?? 1)),
+          sell: fmtPrice(c.sellingPriceTenths ?? c.currentPriceTenths ?? 50),
+        })
+      );
+      linesEn.push(
+        format(enV.prcBulletCushionItem, {
+          name: c.name,
+          pct: Math.round(c.progressPct),
+          cushion: fmtPrice(Math.max(1, c.dropCushionTenths ?? 1)),
+          sell: fmtPrice(c.sellingPriceTenths ?? c.currentPriceTenths ?? 50),
+        })
+      );
+    }
+
+    for (const pr of profits.slice(0, 1)) {
+      linesAr.push(
+        format(arV.prcBulletProfitItem, {
+          name: pr.name,
+          pct: Math.round(pr.progressPct),
+          sell: fmtPrice(pr.sellingPriceTenths ?? pr.currentPriceTenths ?? 50),
+        })
+      );
+      linesEn.push(
+        format(enV.prcBulletProfitItem, {
+          name: pr.name,
+          pct: Math.round(pr.progressPct),
+          sell: fmtPrice(pr.sellingPriceTenths ?? pr.currentPriceTenths ?? 50),
+        })
+      );
+    }
+
+    if (linesAr.length < 4 && (topRisers.length > 0 || topFallers.length > 0)) {
+      linesAr.push(
+        format(arV.prcBulletMarketMovers, {
+          risers: risersSummary,
+          fallers: fallersSummary,
+        })
+      );
+      linesEn.push(
+        format(enV.prcBulletMarketMovers, {
+          risers: risersSummaryEn,
+          fallers: fallersSummaryEn,
+        })
+      );
+    }
+  } else {
+    linesAr.push(
+      format(arV.prcVerdictMarket, {
+        risers: risersSummary,
+        fallers: fallersSummary,
+      })
+    );
+    linesEn.push(
+      format(enV.prcVerdictMarket, {
+        risers: risersSummaryEn,
+        fallers: fallersSummaryEn,
+      })
+    );
+
+    if (linked && block) {
+      const ownedNames = [...block.risers, ...block.fallers]
+        .filter((m) => ctx.ownedPlayerIds.has(m.playerId))
+        .map((m) => m.webName);
+      if (ownedNames.length > 0) {
+        const uniq = Array.from(new Set(ownedNames));
+        linesAr.push(
+          format(arV.prcBulletOwnedOnMarket, { names: uniq.join("، ") })
+        );
+        linesEn.push(
+          format(enV.prcBulletOwnedOnMarket, { names: uniq.join(", ") })
+        );
+        followUps.push({
+          questionId: "my_price_shield",
+          labelAr: arV.fuPriceShield,
+          labelEn: enV.fuPriceShield,
+        });
+      }
+    }
+  }
+
+  followUps.push(
+    {
+      questionId: "my_best_transfer",
+      labelAr: format(arG.questions.myTransferLabel, { gw: gwId }),
+      labelEn: format(enG.questions.myTransferLabel, { gw: gwId }),
+    },
+    {
+      questionId: "scout_differentials",
+      labelAr: arG.questions.scoutDiffsLabel,
+      labelEn: enG.questions.scoutDiffsLabel,
+    }
+  );
+
+  return {
+    answerAr: joinReply(linesAr),
+    answerEn: joinReply(linesEn),
+    followUps: dedupeFollowUps(followUps),
+  };
+}
+
+// ── 12) Live Rank & Threats Tactical Composer ───────────────────────────────
+
+export function composeLiveRankReply(input: {
+  block: AskLiveImpactBlock;
+}): ComposedGuidedReply {
+  const { block } = input;
+  const arG = arDict().ask.guided;
+  const enG = enDict().ask.guided;
+  const arV = arG.verdicts;
+  const enV = enG.verdicts;
+
+  const numFmt = new Intl.NumberFormat("en-US");
+  const pts = block.livePoints ?? 0;
+  const safety = block.safetyScore ?? 0;
+  const rankStr = block.liveRank ? `#${numFmt.format(block.liveRank)}` : "—";
+  const diff = Math.round(pts - safety);
+
+  const linesAr: string[] = [];
+  const linesEn: string[] = [];
+
+  if (diff > 0 || (diff === 0 && block.arrow === "green")) {
+    linesAr.push(
+      format(arV.liveVerdictGreen, {
+        gw: block.gwId,
+        pts,
+        diff: Math.max(0, diff),
+        safety,
+        rank: rankStr,
+      })
+    );
+    linesEn.push(
+      format(enV.liveVerdictGreen, {
+        gw: block.gwId,
+        pts,
+        diff: Math.max(0, diff),
+        safety,
+        rank: rankStr,
+      })
+    );
+  } else if (diff < 0 || block.arrow === "red") {
+    linesAr.push(
+      format(arV.liveVerdictRed, {
+        gw: block.gwId,
+        pts,
+        need: Math.max(1, Math.abs(diff)),
+        safety,
+        rank: rankStr,
+      })
+    );
+    linesEn.push(
+      format(enV.liveVerdictRed, {
+        gw: block.gwId,
+        pts,
+        need: Math.max(1, Math.abs(diff)),
+        safety,
+        rank: rankStr,
+      })
+    );
+  } else {
+    linesAr.push(
+      format(arV.liveVerdictFlat, {
+        gw: block.gwId,
+        pts,
+        safety,
+        rank: rankStr,
+      })
+    );
+    linesEn.push(
+      format(enV.liveVerdictFlat, {
+        gw: block.gwId,
+        pts,
+        safety,
+        rank: rankStr,
+      })
+    );
+  }
+
+  const topThreat = block.threats[0];
+  if (topThreat) {
+    const swingAbs = Math.abs(Math.round(topThreat.rankSwing));
+    const swingStr =
+      swingAbs >= 1000
+        ? `${(swingAbs / 1000).toFixed(swingAbs >= 100_000 ? 0 : 1)}K`
+        : String(swingAbs);
+    linesAr.push(
+      format(arV.liveBulletTopThreat, {
+        player: topThreat.webName,
+        pts: topThreat.livePoints,
+        eo: Math.round(topThreat.eoPct),
+        swing: swingStr,
+      })
+    );
+    linesEn.push(
+      format(enV.liveBulletTopThreat, {
+        player: topThreat.webName,
+        pts: topThreat.livePoints,
+        eo: Math.round(topThreat.eoPct),
+        swing: swingStr,
+      })
+    );
+  } else {
+    linesAr.push(arV.liveBulletNoThreats);
+    linesEn.push(enV.liveBulletNoThreats);
+  }
+
+  const topAtCap = block.allTimeTopCaptains[0];
+  if (topAtCap) {
+    linesAr.push(
+      format(arV.liveBulletAllTimeCap, {
+        player: topAtCap.webName,
+        pct: Math.round(topAtCap.pct),
+      })
+    );
+    linesEn.push(
+      format(enV.liveBulletAllTimeCap, {
+        player: topAtCap.webName,
+        pct: Math.round(topAtCap.pct),
+      })
+    );
+  }
+
+  return {
+    answerAr: joinReply(linesAr),
+    answerEn: joinReply(linesEn),
+    followUps: dedupeFollowUps([
+      {
+        questionId: "live_what_if",
+        labelAr: arV.fuLiveWhatIfCustom,
+        labelEn: enV.fuLiveWhatIfCustom,
+        pickerKind: "live_what_if_player",
+      },
+      {
+        questionId: "squad_vs_all_time",
+        labelAr: arV.fuSquadVsAllTime,
+        labelEn: enV.fuSquadVsAllTime,
+      },
+      {
+        questionId: "gw_fixtures_deadline",
+        labelAr: format(arG.questions.gwFixturesLabel, { gw: block.gwId }),
+        labelEn: format(enG.questions.gwFixturesLabel, { gw: block.gwId }),
+      },
+    ]),
+  };
+}
+
+// ── 13) Doctor Intel Squad-First Composer (Injuries / Press / Lineups / News)
+
+export function composeDoctorIntelReply(input: {
+  topic: "injuries" | "press" | "lineups" | "editorial";
+  gwId: number;
+  linked: boolean;
+  block: AskDoctorIntelBlock;
+  ctx: AskSessionContext;
+}): ComposedGuidedReply {
+  const { topic, gwId, linked, block, ctx } = input;
+  const arG = arDict().ask.guided;
+  const enG = enDict().ask.guided;
+  const arV = arG.verdicts;
+  const enV = enG.verdicts;
+
+  const linesAr: string[] = [];
+  const linesEn: string[] = [];
+
+  const ownedClubs = new Set<string>();
+  const ownedNames = new Map<string, string>();
+  if (linked && ctx.openGwState) {
+    for (const node of ctx.openGwState.squad) {
+      ownedClubs.add(node.player.team.shortName.toUpperCase());
+      ownedNames.set(node.player.webName.toLowerCase(), node.player.webName);
+    }
+  }
+
+  const matchedLabels: string[] = [];
+  let squadHits = 0;
+  if (linked && ownedClubs.size > 0) {
+    for (const item of block.items) {
+      const titleLower = item.title.toLowerCase();
+      let matched = false;
+      for (const [lower, rawName] of ownedNames.entries()) {
+        if (lower.length >= 3 && titleLower.includes(lower)) {
+          matchedLabels.push(rawName);
+          matched = true;
+          break;
+        }
+      }
+      if (!matched && item.clubShort && ownedClubs.has(item.clubShort.toUpperCase())) {
+        matchedLabels.push(item.clubShort.toUpperCase());
+        matched = true;
+      }
+      if (matched) squadHits++;
+    }
+  }
+
+  if (linked && squadHits > 0) {
+    const uniq = Array.from(new Set(matchedLabels)).slice(0, 4);
+    linesAr.push(
+      format(arV.intSquadHits, {
+        count: squadHits,
+        names: uniq.join("، "),
+      })
+    );
+    linesEn.push(
+      format(enV.intSquadHits, {
+        count: squadHits,
+        names: uniq.join(", "),
+      })
+    );
+  } else if (linked) {
+    if (topic === "injuries") {
+      linesAr.push(arV.intSquadClearInjuries);
+      linesEn.push(enV.intSquadClearInjuries);
+    } else {
+      linesAr.push(format(arV.intSquadClearGeneric, { gw: gwId }));
+      linesEn.push(format(enV.intSquadClearGeneric, { gw: gwId }));
+    }
+  } else {
+    const baseAr =
+      topic === "injuries"
+        ? arG.answers.injuriesAnswer
+        : topic === "press"
+          ? format(arG.answers.pressConfsAnswer, { gw: gwId })
+          : topic === "lineups"
+            ? format(arG.answers.lineupsAnswer, { gw: gwId })
+            : arG.answers.articlesAnswer;
+    const baseEn =
+      topic === "injuries"
+        ? enG.answers.injuriesAnswer
+        : topic === "press"
+          ? format(enG.answers.pressConfsAnswer, { gw: gwId })
+          : topic === "lineups"
+            ? format(enG.answers.lineupsAnswer, { gw: gwId })
+            : enG.answers.articlesAnswer;
+    linesAr.push(baseAr);
+    linesEn.push(baseEn);
+  }
+
+  const firstItem = block.items[0];
+  if (firstItem) {
+    linesAr.push(format(arV.intBulletTopItem, { title: firstItem.title }));
+    linesEn.push(format(enV.intBulletTopItem, { title: firstItem.title }));
+  }
+
+  return {
+    answerAr: joinReply(linesAr),
+    answerEn: joinReply(linesEn),
+    followUps: dedupeFollowUps([
+      {
+        questionId:
+          topic === "injuries" ? "press_conferences" : "injuries_cards",
+        labelAr:
+          topic === "injuries"
+            ? arG.questions.pressConfsLabel
+            : arG.questions.injuriesCardsLabel,
+        labelEn:
+          topic === "injuries"
+            ? enG.questions.pressConfsLabel
+            : enG.questions.injuriesCardsLabel,
+      },
+      {
+        questionId:
+          topic === "lineups" ? "doctor_articles" : "predicted_lineups",
+        labelAr:
+          topic === "lineups"
+            ? arG.questions.doctorArticlesLabel
+            : format(arG.questions.predictedLineupsLabel, { gw: gwId }),
+        labelEn:
+          topic === "lineups"
+            ? enG.questions.doctorArticlesLabel
+            : format(enG.questions.predictedLineupsLabel, { gw: gwId }),
+      },
+      ...(linked
+        ? [
+            {
+              questionId: "my_lineup_audit",
+              labelAr: format(arG.questions.myLineupLabel, { gw: gwId }),
+              labelEn: format(enG.questions.myLineupLabel, { gw: gwId }),
+            },
+          ]
+        : []),
+    ]),
+  };
+}
+
+// ── 14) All-Time Consensus & Squad-vs-All-Time Comparison Composer ──────────
+
+export function composeAllTimeConsensusOrCompareReply(input: {
+  mode: "consensus" | "squad_vs_all_time";
+  gwId: number;
+  linked: boolean;
+  stats: ExclusiveAllTimeStatsSnapshot;
+  ctx: AskSessionContext;
+}): ComposedGuidedReply {
+  const { mode, gwId, linked, stats, ctx } = input;
+  const arG = arDict().ask.guided;
+  const enG = enDict().ask.guided;
+  const arV = arG.verdicts;
+  const enV = enG.verdicts;
+
+  const topCap = stats.mostCaptained[0] ?? null;
+  const topSel = stats.mostSelected[0] ?? null;
+  const corePool = stats.mostSelected.slice(0, 6);
+
+  const linesAr: string[] = [];
+  const linesEn: string[] = [];
+  const followUps: AskGuidedFollowUpAction[] = [];
+
+  if (linked && ctx.openGwState) {
+    const ownedCore = corePool.filter((p) => ctx.ownedPlayerIds.has(p.id));
+    const missingCore = corePool.filter((p) => !ctx.ownedPlayerIds.has(p.id));
+
+    if (mode === "squad_vs_all_time") {
+      linesAr.push(
+        format(arV.atVerdictMatch, {
+          gw: gwId,
+          overlap: ownedCore.length,
+          total: corePool.length,
+          count: stats.managersCount,
+        })
+      );
+      linesEn.push(
+        format(enV.atVerdictMatch, {
+          gw: gwId,
+          overlap: ownedCore.length,
+          total: corePool.length,
+          count: stats.managersCount,
+        })
+      );
+    } else if (topCap && topSel) {
+      linesAr.push(
+        format(arG.answers.allTimeConsensusAnswer, {
+          count: stats.managersCount,
+          gw: gwId,
+          topCap: topCap.webName,
+          capPct: topCap.percent,
+          topSel: topSel.webName,
+          selPct: topSel.percent,
+        })
+      );
+      linesEn.push(
+        format(enG.answers.allTimeConsensusAnswer, {
+          count: stats.managersCount,
+          gw: gwId,
+          topCap: topCap.webName,
+          capPct: topCap.percent,
+          topSel: topSel.webName,
+          selPct: topSel.percent,
+        })
+      );
+    }
+
+    if (topCap) {
+      const capOwned = ctx.ownedPlayerIds.has(topCap.id);
+      linesAr.push(
+        format(capOwned ? arV.atBulletCapOwned : arV.atBulletCapMissing, {
+          cap: topCap.webName,
+          pct: topCap.percent,
+          gw: gwId,
+        })
+      );
+      linesEn.push(
+        format(capOwned ? enV.atBulletCapOwned : enV.atBulletCapMissing, {
+          cap: topCap.webName,
+          pct: topCap.percent,
+          gw: gwId,
+        })
+      );
+    }
+
+    if (missingCore.length > 0) {
+      const missingAr = missingCore
+        .slice(0, 3)
+        .map((m) => `**${m.webName}** (${m.percent}%)`)
+        .join("، ");
+      const missingEn = missingCore
+        .slice(0, 3)
+        .map((m) => `**${m.webName}** (${m.percent}%)`)
+        .join(", ");
+      linesAr.push(format(arV.atBulletMissingCore, { names: missingAr }));
+      linesEn.push(format(enV.atBulletMissingCore, { names: missingEn }));
+      const topMissing = missingCore[0]!;
+      followUps.push({
+        questionId: "buy_player_route",
+        labelAr: format(arV.fuBuyStar, { player: topMissing.webName }),
+        labelEn: format(enV.fuBuyStar, { player: topMissing.webName }),
+        params: { playerId: topMissing.id },
+      });
+    }
+
+    // Surface manager's strongest squad differentials outside the All-Time core
+    const coreIdSet = new Set(stats.mostSelected.map((p) => p.id));
+    const userDiffs = [...ctx.openGwState.starters]
+      .filter((s) => s.player.position.id !== 1 && !coreIdSet.has(s.player.id))
+      .sort((a, b) => b.gwXpts - a.gwXpts)
+      .slice(0, 3);
+    if (userDiffs.length > 0) {
+      linesAr.push(
+        format(arV.atBulletYourDiffs, {
+          names: userDiffs.map((d) => `**${d.player.webName}**`).join("، "),
+        })
+      );
+      linesEn.push(
+        format(enV.atBulletYourDiffs, {
+          names: userDiffs.map((d) => `**${d.player.webName}**`).join(", "),
+        })
+      );
+    }
+  } else if (topCap && topSel) {
+    linesAr.push(
+      format(arG.answers.allTimeConsensusAnswer, {
+        count: stats.managersCount,
+        gw: gwId,
+        topCap: topCap.webName,
+        capPct: topCap.percent,
+        topSel: topSel.webName,
+        selPct: topSel.percent,
+      })
+    );
+    linesEn.push(
+      format(enG.answers.allTimeConsensusAnswer, {
+        count: stats.managersCount,
+        gw: gwId,
+        topCap: topCap.webName,
+        capPct: topCap.percent,
+        topSel: topSel.webName,
+        selPct: topSel.percent,
+      })
+    );
+  }
+
+  if (stats.mostTransferredIn.length > 0 && linesAr.length < 4) {
+    const inAr = stats.mostTransferredIn
+      .slice(0, 3)
+      .map((p) => `**${p.webName}** (${p.percent}%)`)
+      .join("، ");
+    const inEn = stats.mostTransferredIn
+      .slice(0, 3)
+      .map((p) => `**${p.webName}** (${p.percent}%)`)
+      .join(", ");
+    linesAr.push(format(arV.atBulletMostIn, { names: inAr }));
+    linesEn.push(format(enV.atBulletMostIn, { names: inEn }));
+  }
+
+  followUps.push(
+    {
+      questionId: "all_time_number_one",
+      labelAr: arG.questions.allTimeOneLabel,
+      labelEn: enG.questions.allTimeOneLabel,
+    },
+    {
+      questionId: "my_captain",
+      labelAr: format(arG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+      labelEn: format(enG.questions.myCaptainLabel, { gw: ctx.openGwId }),
+    }
+  );
+  if (mode === "consensus" && linked) {
+    followUps.unshift({
+      questionId: "squad_vs_all_time",
+      labelAr: arV.fuSquadVsAllTime,
+      labelEn: enV.fuSquadVsAllTime,
+    });
+  }
 
   return {
     answerAr: joinReply(linesAr),

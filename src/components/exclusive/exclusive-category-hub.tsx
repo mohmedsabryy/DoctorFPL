@@ -15,6 +15,7 @@ import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
   EXCLUSIVE_CATEGORIES,
+  formatExclusiveCompactRank,
   slugFromCategory,
   type ExclusiveCategoryBoard,
   type ExclusiveCategoryKey,
@@ -59,13 +60,6 @@ function categorySubtitleFor(
 function chipShortBadge(chip: ExclusiveChipCode): string {
   // i18n-exempt: universal FPL chip abbreviations
   return chip;
-}
-
-function formatCompactRank(rank: number): string {
-  if (rank >= 1_000_000) return `${(rank / 1_000_000).toFixed(2)}M`;
-  if (rank >= 10_000) return `${Math.round(rank / 1_000)}K`;
-  if (rank >= 1_000) return `${(rank / 1_000).toFixed(1)}K`;
-  return String(rank);
 }
 
 function formatMoneyTenths(tenths: number): string {
@@ -362,7 +356,7 @@ export function ExclusiveCategoryHub({
                             dir="ltr"
                             className="mt-0.5 flex items-center justify-center gap-0.5 font-heading text-xs font-black text-navy-deep tabular-nums sm:text-sm"
                           >
-                            <span>{formatCompactRank(star.overallRank!)}</span>
+                            <span>{formatExclusiveCompactRank(star.overallRank!)}</span>
                             {isGreenArrow ? (
                               <ArrowUp
                                 aria-hidden="true"

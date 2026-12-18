@@ -1,5 +1,5 @@
 import { format, getDictionary } from "@/i18n/dictionaries";
-import type { AskGuidedQuestionItem, AskManagerStyle } from "@/lib/ask-types";
+import type { AskGuidedQuestionItem } from "@/lib/ask-types";
 import {
   computeCaptaincyAdvice,
   computeChipWindowRadar,
@@ -106,11 +106,10 @@ function averageNextFixturesFdr(
  */
 export function diagnoseSquadSignals(input: {
   ctx: AskSessionContext;
-  style?: AskManagerStyle;
   pricePlayers?: ReadonlyArray<SquadSignalPriceEntry>;
   injuryPlayers?: ReadonlyArray<SquadSignalInjuryEntry>;
 }): DiagnosedSquadSignal[] {
-  const { ctx, style = "balanced", pricePlayers = [], injuryPlayers = [] } = input;
+  const { ctx, pricePlayers = [], injuryPlayers = [] } = input;
   const gwState = ctx.openGwState;
   if (!gwState) return [];
 
@@ -757,39 +756,7 @@ export function diagnoseSquadSignals(input: {
     });
   }
 
-  // Apply style-aware priority weights so Safe, Balanced, and Aggressive
-  // managers surface the questions that truly match their FPL mindset.
-  const styleWeighted = signals.map((sig) => {
-    let delta = 0;
-    if (style === "safe") {
-      if (sig.signalKey.startsWith("sig:injured:")) delta += 5;
-      else if (sig.signalKey.startsWith("sig:price_drop:")) delta += 5;
-      else if (
-        sig.signalKey.startsWith("sig:doubtful:") ||
-        sig.signalKey.startsWith("sig:tightrope:")
-      ) {
-        delta += 6;
-      } else if (sig.signalKey.startsWith("sig:roll_vs_move:")) delta += 10;
-      else if (sig.signalKey.startsWith("sig:missing_star:")) delta += 6;
-      else if (sig.signalKey.startsWith("sig:weak_fx:")) delta -= 4;
-      else if (sig.signalKey.startsWith("sig:start_bench:")) delta -= 2;
-    } else if (style === "aggressive") {
-      if (sig.signalKey.startsWith("sig:captain:")) delta += 8;
-      else if (sig.signalKey.startsWith("sig:idle_bank:")) delta += 7;
-      else if (
-        sig.signalKey.startsWith("sig:chip_fire:") ||
-        sig.signalKey.startsWith("sig:chip_exp:")
-      ) {
-        delta += 6;
-      } else if (sig.signalKey.startsWith("sig:weak_fx:")) delta += 6;
-      else if (sig.signalKey.startsWith("sig:start_bench:")) delta += 4;
-      else if (sig.signalKey.startsWith("sig:roll_vs_move:")) delta -= 12;
-      else if (sig.signalKey.startsWith("sig:triple:")) delta -= 3;
-    }
-    return delta === 0 ? sig : { ...sig, priority: sig.priority + delta };
-  });
-
-  return styleWeighted.sort((a, b) => b.priority - a.priority);
+  return signals.sort((a, b) => b.priority - a.priority);
 }
 
 /**
@@ -799,11 +766,10 @@ export function diagnoseSquadSignals(input: {
  */
 export function selectFeaturedGuidedQuestions(input: {
   ctx: AskSessionContext;
-  style?: AskManagerStyle;
   signals: ReadonlyArray<DiagnosedSquadSignal>;
   catalogQuestions: ReadonlyArray<AskGuidedQuestionItem>;
 }): AskGuidedQuestionItem[] {
-  const { ctx, style = "balanced", signals, catalogQuestions } = input;
+  const { ctx, signals, catalogQuestions } = input;
   const linked = Boolean(ctx.openGwState);
   const featured: AskGuidedQuestionItem[] = [];
   const usedBuckets = new Set<SquadSignalBucket>();
@@ -857,26 +823,12 @@ export function selectFeaturedGuidedQuestions(input: {
             "all_time_consensus",
             "dream_team",
           ]
-        : style === "aggressive"
-          ? [
-              "scout_differentials",
-              "my_captain",
-              "scout_by_filter",
-              "all_time_number_one",
-            ]
-          : style === "safe"
-            ? [
-                "my_captain",
-                "all_time_consensus",
-                "scout_xpts",
-                "guide_getting_started",
-              ]
-            : [
-                "my_captain",
-                "all_time_number_one",
-                "scout_differentials",
-                "guide_getting_started",
-              ];
+        : [
+            "my_captain",
+            "all_time_number_one",
+            "scout_differentials",
+            "guide_getting_started",
+          ];
 
     for (const gid of guestIds) {
       pushUnique(catalogQuestions.find((q) => q.id === gid && !q.signalKey));

@@ -34,13 +34,15 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { dirFor, localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
-import type {
-  ExclusiveCategoryKey,
-  ExclusiveChipCode,
-  ExclusivePitchPlayer,
-  ExclusiveSparkPoint,
-  ExclusiveStarDetailData,
-  ExclusiveStarGwView,
+import {
+  formatExclusiveCompactDelta,
+  formatExclusiveCompactRank,
+  type ExclusiveCategoryKey,
+  type ExclusiveChipCode,
+  type ExclusivePitchPlayer,
+  type ExclusiveSparkPoint,
+  type ExclusiveStarDetailData,
+  type ExclusiveStarGwView,
 } from "@/lib/exclusive-teams-types";
 import { getChipImageSrc, type FplChipCode } from "@/lib/profile";
 import { cn } from "@/lib/utils";
@@ -114,21 +116,6 @@ function formatInt(n: number): string {
 
 function formatMoneyTenths(tenths: number): string {
   return `£${(tenths / 10).toFixed(1)}m`;
-}
-
-function formatCompactRank(rank: number): string {
-  if (rank >= 1_000_000) return `${(rank / 1_000_000).toFixed(2)}M`;
-  if (rank >= 10_000) return `${Math.round(rank / 1_000)}K`;
-  if (rank >= 1_000) return `${(rank / 1_000).toFixed(1)}K`;
-  return String(rank);
-}
-
-function formatCompactDelta(delta: number): string {
-  const abs = Math.abs(delta);
-  if (abs >= 1_000_000) return `${(abs / 1_000_000).toFixed(1)}M`;
-  if (abs >= 10_000) return `${Math.round(abs / 1_000)}K`;
-  if (abs >= 1_000) return `${(abs / 1_000).toFixed(1)}K`;
-  return abs.toLocaleString("en-US");
 }
 
 function syncUrlGw(gwId: number) {
@@ -278,13 +265,15 @@ export function ExclusiveStarDetail({
     : "";
   const formattedOverallRank =
     activeGw && activeGw.overallRank !== null
-      ? formatCompactRank(activeGw.overallRank)
+      ? formatExclusiveCompactRank(activeGw.overallRank)
       : null;
   const rankDelta = activeGw?.rankDelta ?? null;
   const isGreenArrow = rankDelta !== null && rankDelta > 0;
   const isRedArrow = rankDelta !== null && rankDelta < 0;
   const formattedDelta =
-    rankDelta !== null && rankDelta !== 0 ? formatCompactDelta(rankDelta) : null;
+    rankDelta !== null && rankDelta !== 0
+      ? formatExclusiveCompactDelta(rankDelta)
+      : null;
 
   const formattedTeamValue =
     activeGw && activeGw.teamValueTenths !== null

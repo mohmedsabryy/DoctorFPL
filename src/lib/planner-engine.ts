@@ -3219,7 +3219,8 @@ function classifyLegReason({
 function buildSquadEvaluatorContext(
   gwState: ResolvedPlannerGwState,
   dataset: PlannerDataset,
-  isFreeSetupGw: boolean
+  isFreeSetupGw: boolean,
+  horizonGwsOverride?: number
 ) {
   const gw = gwState.gameweekId;
   const isFreeHit = gwState.activeChip === "freehit";
@@ -3228,12 +3229,16 @@ function buildSquadEvaluatorContext(
     gwState.activeChip === "wildcard" ||
     gwState.activeChip === "freehit";
 
+  const requestedHorizon =
+    typeof horizonGwsOverride === "number" && horizonGwsOverride >= 1
+      ? Math.min(5, Math.trunc(horizonGwsOverride))
+      : 4;
   const horizonGwsCount = isFreeHit
     ? 1
-    : Math.max(1, Math.min(4, FPL_FINAL_GW - gw + 1));
+    : Math.max(1, Math.min(requestedHorizon, FPL_FINAL_GW - gw + 1));
   const evalGwsCount = isFreeHit
     ? 1
-    : Math.max(1, Math.min(5, FPL_FINAL_GW - gw + 1));
+    : Math.max(horizonGwsCount, Math.min(5, FPL_FINAL_GW - gw + 1));
 
   const basePlayers = gwState.squad.map((s) => s.player);
   const baseProj: SquadGwEvalResult[] = [];
@@ -4632,14 +4637,21 @@ export function computeDoctorSuggest({
   gwState,
   dataset,
   isFreeSetupGw = false,
+  horizonGws,
 }: {
   gwState: ResolvedPlannerGwState;
   dataset: PlannerDataset;
   isFreeSetupGw?: boolean;
+  horizonGws?: number;
 }): DoctorSuggestReport {
   const gw = gwState.gameweekId;
   const squadIds = new Set(gwState.squad.map((s) => s.player.id));
-  const ctx = buildSquadEvaluatorContext(gwState, dataset, isFreeSetupGw);
+  const ctx = buildSquadEvaluatorContext(
+    gwState,
+    dataset,
+    isFreeSetupGw,
+    horizonGws
+  );
 
   // Popular high-upside targets not currently in the user's squad (for "How to Get Player X?" quick pills)
   const popularTargets: PlannerPlayer[] = [];
@@ -5144,17 +5156,24 @@ export function solveTargetPlayerRoutes({
   gwState,
   dataset,
   isFreeSetupGw = false,
+  horizonGws,
 }: {
   targetPlayerId: number;
   gwState: ResolvedPlannerGwState;
   dataset: PlannerDataset;
   isFreeSetupGw?: boolean;
+  horizonGws?: number;
 }): DoctorTargetSolverResult | null {
   const targetPlayer = dataset.players.find((p) => p.id === targetPlayerId);
   if (!targetPlayer) return null;
 
   const gw = gwState.gameweekId;
-  const ctx = buildSquadEvaluatorContext(gwState, dataset, isFreeSetupGw);
+  const ctx = buildSquadEvaluatorContext(
+    gwState,
+    dataset,
+    isFreeSetupGw,
+    horizonGws
+  );
   const targetGwXpts = getPlayerGwXpts(targetPlayer, gw);
   const targetHorizonXpts = getPlayerHorizonXpts(
     targetPlayer,
@@ -5200,12 +5219,17 @@ export function solveTargetPlayerRoutes({
   const clubCapBlockedDirect =
     preTargetClubCount >= FPL_MAX_PER_CLUB && !hasSamePosTeammate;
 
-  const maxDirectSell = samePosSquad.reduce((maxVal, s) => {
+  let maxDirectSell = 0;
+  let maxDirectSellPlayerName: string | null = null;
+  for (const s of samePosSquad) {
     const clubAfter =
       preTargetClubCount - (s.player.team.id === targetPlayer.team.id ? 1 : 0);
-    if (clubAfter >= FPL_MAX_PER_CLUB) return maxVal;
-    return Math.max(maxVal, s.sellingPrice);
-  }, 0);
+    if (clubAfter >= FPL_MAX_PER_CLUB) continue;
+    if (s.sellingPrice > maxDirectSell) {
+      maxDirectSell = s.sellingPrice;
+      maxDirectSellPlayerName = s.player.webName;
+    }
+  }
   const minDirectDeficitTenths = clubCapBlockedDirect
     ? Math.max(
         0,
@@ -5257,23 +5281,48 @@ export function solveTargetPlayerRoutes({
     ctx.isFreeHit
   );
 
+  const isRegularPlayingEnabler = (p: PlannerPlayer): boolean => {
+    if (p.status !== "a") return false;
+    if (p.chanceOfPlaying !== null && p.chanceOfPlaying < 100) return false;
+    const tier = p.tacticalProfile?.participationTier;
+    if (tier === "fringe") return false;
+    const recentStarts = p.tacticalProfile?.recent5Starts ?? 0;
+    const totalFin = p.teamFinishedFixtures || 0;
+    if (totalFin >= 5) {
+      return recentStarts >= 2 || (p.minutes >= 360 && (p.starts ?? 0) >= 4);
+    }
+    return p.minutes >= 90 || recentStarts >= 1;
+  };
+
   const cheapestPlayingByPos = new Map<number, PlannerPlayer[]>();
+  const cheapestFodderByPos = new Map<number, PlannerPlayer[]>();
   for (const pos of [1, 2, 3, 4]) {
-    const cheapList = dataset.players
-      .filter(
-        (p) =>
-          p.position.id === pos &&
-          !squadIds.has(p.id) &&
-          p.id !== targetPlayer.id &&
-          !isPlayerOut(p)
+    const posEligible = dataset.players.filter(
+      (p) =>
+        p.position.id === pos &&
+        !squadIds.has(p.id) &&
+        p.id !== targetPlayer.id &&
+        !isPlayerOut(p)
+    );
+    const activeEnablers = posEligible
+      .filter(isRegularPlayingEnabler)
+      .sort(
+        (a, b) =>
+          a.nowCost - b.nowCost ||
+          getPlayerHorizonXpts(b, gw, ctx.horizonGwsCount) -
+            getPlayerHorizonXpts(a, gw, ctx.horizonGwsCount)
       )
+      .slice(0, 12);
+    const fallbackFodder = posEligible
+      .filter((p) => !isRegularPlayingEnabler(p))
       .sort(
         (a, b) =>
           a.nowCost - b.nowCost ||
           getPlayerGwXpts(b, gw) - getPlayerGwXpts(a, gw)
       )
-      .slice(0, 10);
-    cheapestPlayingByPos.set(pos, cheapList);
+      .slice(0, 6);
+    cheapestPlayingByPos.set(pos, activeEnablers);
+    cheapestFodderByPos.set(pos, fallbackFodder);
   }
 
   const directSoldStarOnly =
@@ -5299,7 +5348,7 @@ export function solveTargetPlayerRoutes({
         targetPlayer.nowCost;
       if (availForPartner < 38) continue;
 
-      const partnerPoolRaw = [
+      const partnerPoolActive = [
         ...(upgradePoolByPos.get(outOther.player.position.id) ?? []).slice(0, 10),
         ...(enablerPoolByPos.get(outOther.player.position.id) ?? []),
         ...(cheapestPlayingByPos.get(outOther.player.position.id) ?? []),
@@ -5313,20 +5362,29 @@ export function solveTargetPlayerRoutes({
         1;
       if (targetClubAfterOut > FPL_MAX_PER_CLUB) continue;
 
-      const partnerPool = Array.from(
-        new Map(partnerPoolRaw.map((p) => [p.id, p])).values()
-      ).filter((p) => {
-        if (p.id === targetPlayer.id || p.nowCost > availForPartner) {
-          return false;
-        }
-        const partnerClubAfter =
-          (ctx.preClubCounts.get(p.team.id) ?? 0) -
-          (outSameClub === p.team.id ? 1 : 0) -
-          (outOtherClub === p.team.id ? 1 : 0) +
-          (targetPlayer.team.id === p.team.id ? 1 : 0) +
-          1;
-        return partnerClubAfter <= FPL_MAX_PER_CLUB;
-      });
+      const filterLegalPartner = (list: PlannerPlayer[]) =>
+        Array.from(new Map(list.map((p) => [p.id, p])).values()).filter((p) => {
+          if (p.id === targetPlayer.id || p.nowCost > availForPartner) {
+            return false;
+          }
+          const partnerClubAfter =
+            (ctx.preClubCounts.get(p.team.id) ?? 0) -
+            (outSameClub === p.team.id ? 1 : 0) -
+            (outOtherClub === p.team.id ? 1 : 0) +
+            (targetPlayer.team.id === p.team.id ? 1 : 0) +
+            1;
+          return partnerClubAfter <= FPL_MAX_PER_CLUB;
+        });
+
+      // Strictly prefer regular-playing enablers; only fall back to 0-minute bench fodder
+      // when NO real playing player fits the remaining budget.
+      const activeLegal = filterLegalPartner(partnerPoolActive);
+      const partnerPool =
+        activeLegal.length > 0
+          ? activeLegal
+          : filterLegalPartner(
+              cheapestFodderByPos.get(outOther.player.position.id) ?? []
+            );
 
       // Evaluate top 2 highest-value affordable partners for this `(outSame, outOther)` pair
       const topPartners = partnerPool
@@ -5396,18 +5454,31 @@ export function solveTargetPlayerRoutes({
       selected.push(twoMoveCandidates[0]);
     }
   } else if (twoMoveCandidates.length > 0) {
-    selected.push(twoMoveCandidates[0]!);
-    const firstSoldKey = twoMoveCandidates[0]!.bundle.legs
+    const first = twoMoveCandidates[0]!;
+    selected.push(first);
+    const firstOutSameId =
+      first.bundle.legs.find((l) => l.inPlayer.id === targetPlayer.id)?.outPlayer
+        .player.id ?? null;
+    const firstSoldKey = first.bundle.legs
       .map((l) => l.outPlayer.player.id)
       .sort()
       .join("-");
-    const secondTwo = twoMoveCandidates.find((c) => {
+    // Prefer a genuinely diverse Route #2 that sells a DIFFERENT same-position player
+    // (e.g. Route #1 keeps Mbeumo via Manzambi + bench DEF, Route #2 sells Mbeumo -> target + playing DEF).
+    const diverseOutSameRoute = twoMoveCandidates.find((c) => {
+      const outSameId =
+        c.bundle.legs.find((l) => l.inPlayer.id === targetPlayer.id)?.outPlayer
+          .player.id ?? null;
+      return outSameId !== null && outSameId !== firstOutSameId;
+    });
+    const fallbackDistinctTwo = twoMoveCandidates.find((c) => {
       const k = c.bundle.legs
         .map((l) => l.outPlayer.player.id)
         .sort()
         .join("-");
       return k !== firstSoldKey;
     });
+    const secondTwo = diverseOutSameRoute ?? fallbackDistinctTwo;
     if (secondTwo) {
       selected.push(secondTwo);
     }
@@ -5434,8 +5505,14 @@ export function solveTargetPlayerRoutes({
             o2.sellingPrice -
             targetPlayer.nowCost;
           if (rem < 76) continue;
-          const p1Pool = cheapestPlayingByPos.get(o1.player.position.id) ?? [];
-          const p2Pool = cheapestPlayingByPos.get(o2.player.position.id) ?? [];
+          const p1Pool = [
+            ...(cheapestPlayingByPos.get(o1.player.position.id) ?? []),
+            ...(cheapestFodderByPos.get(o1.player.position.id) ?? []),
+          ];
+          const p2Pool = [
+            ...(cheapestPlayingByPos.get(o2.player.position.id) ?? []),
+            ...(cheapestFodderByPos.get(o2.player.position.id) ?? []),
+          ];
           const p1 = p1Pool.find((c) => c.nowCost <= rem - 38);
           if (!p1) continue;
           const p2 = p2Pool.find(
@@ -5491,6 +5568,8 @@ export function solveTargetPlayerRoutes({
     isTargetBlankGw,
     clubCapBlockedDirect,
     minDirectDeficitTenths,
+    maxDirectSellPlayerName,
+    maxDirectSellTenths: maxDirectSell,
     routes,
   };
 }
@@ -5523,6 +5602,7 @@ export function solveSellPlayerReplacements({
   gwState,
   dataset,
   isFreeSetupGw = false,
+  horizonGws,
   maxFeatured = 2,
   maxOther = 3,
 }: {
@@ -5530,6 +5610,7 @@ export function solveSellPlayerReplacements({
   gwState: ResolvedPlannerGwState;
   dataset: PlannerDataset;
   isFreeSetupGw?: boolean;
+  horizonGws?: number;
   maxFeatured?: number;
   maxOther?: number;
 }): DoctorSellReplacementResult | null {
@@ -5539,7 +5620,12 @@ export function solveSellPlayerReplacements({
 
   const gw = gwState.gameweekId;
   const pos = outNode.player.position.id;
-  const ctx = buildSquadEvaluatorContext(gwState, dataset, isFreeSetupGw);
+  const ctx = buildSquadEvaluatorContext(
+    gwState,
+    dataset,
+    isFreeSetupGw,
+    horizonGws
+  );
   const squadIds = new Set(gwState.squad.map((s) => s.player.id));
   const maxBudgetTenths = outNode.sellingPrice + Math.max(0, gwState.bankTenths);
 

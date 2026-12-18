@@ -26,6 +26,7 @@ import type {
   AskLeagueIntelBlock,
   AskLineupAlert,
   AskLineupAuditBlock,
+  AskLineupStarterItem,
   AskLinkFplPromptBlock,
   AskLiveImpactBlock,
   AskLiveThreatItem,
@@ -546,6 +547,38 @@ export function buildCompactContextForLlm(
 
 // ── Tool 1: Captaincy Analysis ──────────────────────────────────────────────
 
+function scoreSquadCaptainMerit(
+  p: PlannerPlayer,
+  gwId: number,
+  gwXpts: number,
+  ctx: AskSessionContext
+): number {
+  const haul = getPlayerGwHaulProb(p, gwId);
+  const formVal = p.form ?? 0;
+  const fxs = ctx.dataset.teamFixtures[p.team.id]?.[gwId] ?? [];
+  const isDgw = fxs.length >= 2;
+  const eliteOopDef =
+    p.position.id === 2 &&
+    (isDgw ||
+      (Boolean(p.tacticalProfile?.isOopAttacker) &&
+        haul >= 0.22 &&
+        formVal >= 4.0 &&
+        gwXpts >= 6.0));
+  const posBonus = p.position.id >= 3 ? 0.65 : eliteOopDef ? -0.1 : -1.05;
+  const formBonus = formVal >= 5.0 ? 0.2 : 0;
+  const homeBonus = isDgw ? 0.35 : fxs[0]?.isHome ? 0.18 : -0.15;
+  const hardAwayPen =
+    !isDgw && !fxs[0]?.isHome && (fxs[0]?.difficulty ?? 3) >= 4 ? -0.6 : 0;
+  return (
+    gwXpts * 1.45 +
+    haul * 10 +
+    posBonus +
+    formBonus +
+    homeBonus +
+    hardAwayPen
+  );
+}
+
 async function toolGetCaptaincyAnalysis(
   args: { gwId?: number; includeGeneral?: boolean },
   ctx: AskSessionContext
@@ -585,34 +618,6 @@ async function toolGetCaptaincyAnalysis(
     safeId = captaincy.normal?.node.player.id ?? null;
     diffId = captaincy.aggressive?.node.player.id ?? null;
 
-    const squadCaptainMerit = (p: PlannerPlayer, gwXpts: number): number => {
-      const haul = getPlayerGwHaulProb(p, gwId);
-      const formVal = p.form ?? 0;
-      const fxs = ctx.dataset.teamFixtures[p.team.id]?.[gwId] ?? [];
-      const isDgw = fxs.length >= 2;
-      const eliteOopDef =
-        p.position.id === 2 &&
-        (isDgw ||
-          (Boolean(p.tacticalProfile?.isOopAttacker) &&
-            haul >= 0.22 &&
-            formVal >= 4.0 &&
-            gwXpts >= 6.0));
-      const posBonus =
-        p.position.id >= 3 ? 0.65 : eliteOopDef ? -0.1 : -1.05;
-      const formBonus = formVal >= 5.0 ? 0.2 : 0;
-      const homeBonus = isDgw ? 0.35 : fxs[0]?.isHome ? 0.18 : -0.15;
-      const hardAwayPen =
-        !isDgw && !fxs[0]?.isHome && (fxs[0]?.difficulty ?? 3) >= 4 ? -0.6 : 0;
-      return (
-        gwXpts * 1.45 +
-        haul * 10 +
-        posBonus +
-        formBonus +
-        homeBonus +
-        hardAwayPen
-      );
-    };
-
     const squadSorted = [...gwState.squad]
       .filter(
         (s) =>
@@ -624,8 +629,9 @@ async function toolGetCaptaincyAnalysis(
       )
       .sort(
         (a, b) =>
-          squadCaptainMerit(b.player, b.gwXpts) -
-            squadCaptainMerit(a.player, a.gwXpts) || b.gwXpts - a.gwXpts
+          scoreSquadCaptainMerit(b.player, gwId, b.gwXpts, ctx) -
+            scoreSquadCaptainMerit(a.player, gwId, a.gwXpts, ctx) ||
+          b.gwXpts - a.gwXpts
       )
       .map((s) => s.player);
 
@@ -849,6 +855,8 @@ async function toolGetTransferRecommendations(
     moves?: Array<{ sellPlayer?: string | number; buyPlayer?: string | number }>;
     allowHit?: boolean;
     budgetOverrideTenths?: number;
+    chipMode?: "none" | "wildcard" | "freehit";
+    horizonGws?: number;
   },
   ctx: AskSessionContext
 ): Promise<AskToolResult> {
@@ -897,31 +905,49 @@ async function toolGetTransferRecommendations(
   const computePriceUrgency = (
     outIds: number[],
     inIds: number[]
-  ): AskTransferPlanItem["priceUrgency"] => {
+  ): {
+    urgency: AskTransferPlanItem["priceUrgency"];
+    playerName: string | null;
+  } => {
     for (const id of inIds) {
       const item = priceById.get(id);
-      if (item && item.tonightLikelihood >= 3) return "buy_tonight";
+      if (item && item.tonightLikelihood >= 3) {
+        return { urgency: "buy_tonight", playerName: item.webName };
+      }
     }
     for (const id of outIds) {
       const item = priceById.get(id);
-      if (item && item.tonightLikelihood <= -3) return "sell_tonight";
+      if (item && item.tonightLikelihood <= -3) {
+        return { urgency: "sell_tonight", playerName: item.webName };
+      }
     }
-    return "safe_to_wait";
+    return { urgency: "safe_to_wait", playerName: null };
   };
 
-  const makePlannerHref = (outIds: number[], inIds: number[]) =>
-    `${localePath(ctx.locale, "/planner")}?askOut=${outIds.join(",")}&askIn=${inIds.join(",")}`;
+  const makePlannerHref = (
+    outIds: number[],
+    inIds: number[],
+    chip?: "wildcard" | "freehit" | null
+  ) =>
+    `${localePath(ctx.locale, "/planner")}?askOut=${outIds.join(",")}&askIn=${inIds.join(",")}${chip ? `&askChip=${chip}` : ""}`;
+
+  const chipOverride: "wildcard" | "freehit" | null =
+    args.chipMode === "wildcard" || args.chipMode === "freehit"
+      ? args.chipMode
+      : null;
 
   const isChipUnlimited =
-    gwState.activeChip === "wildcard" || gwState.activeChip === "freehit";
+    chipOverride !== null ||
+    gwState.activeChip === "wildcard" ||
+    gwState.activeChip === "freehit";
 
-  // Normalize explicit user-proposed move list (supports 1-for-1 and 2-for-2 swaps)
+  // Normalize explicit user-proposed move list (supports 1 up to 15 simultaneous swaps)
   const proposedRawMoves: Array<{
     sellQuery: string | number;
     buyQuery: string | number;
   }> = [];
   if (Array.isArray(args.moves) && args.moves.length > 0) {
-    for (const m of args.moves.slice(0, 2)) {
+    for (const m of args.moves.slice(0, 15)) {
       if (m && m.sellPlayer !== undefined && m.buyPlayer !== undefined) {
         proposedRawMoves.push({
           sellQuery: m.sellPlayer,
@@ -1075,21 +1101,21 @@ async function toolGetTransferRecommendations(
       list.push(s.player.webName);
       remainingClubMembers.set(s.player.team.id, list);
     }
-    const postClubCounts = new Map<number, number>();
+    const postClubMembers = new Map<number, string[]>();
     for (const [tid, list] of remainingClubMembers.entries()) {
-      postClubCounts.set(tid, list.length);
+      postClubMembers.set(tid, [...list]);
     }
     let clubCapOk = true;
     let clubCapTeam: string | null = null;
     let existingSameClubPlayers: string[] = [];
     for (const pair of resolvedPairs) {
-      const nextCnt = (postClubCounts.get(pair.inP.team.id) ?? 0) + 1;
-      postClubCounts.set(pair.inP.team.id, nextCnt);
-      if (nextCnt > 3) {
+      const members = postClubMembers.get(pair.inP.team.id) ?? [];
+      members.push(pair.inP.webName);
+      postClubMembers.set(pair.inP.team.id, members);
+      if (members.length > 3) {
         clubCapOk = false;
         clubCapTeam = pair.inP.team.shortName;
-        existingSameClubPlayers =
-          remainingClubMembers.get(pair.inP.team.id) ?? [];
+        existingSameClubPlayers = members.slice(0, 3);
       }
     }
 
@@ -1101,21 +1127,30 @@ async function toolGetTransferRecommendations(
     if (anyInHardFlagged) illegalReasons.push("player_unavailable");
     if (anyAlreadyOwned) illegalReasons.push("already_owned");
 
-    const horizonGws = 5;
+    const isFreeHitEval =
+      chipOverride === "freehit" || gwState.activeChip === "freehit";
+    const horizonGws = isFreeHitEval
+      ? 1
+      : Math.max(1, Math.min(5, FPL_FINAL_GW - gwId + 1));
+
+    // Attach per-move contribution deltas so multi-move bundles clearly surface winners & drags
+    for (let i = 0; i < resolvedPairs.length; i += 1) {
+      const pair = resolvedPairs[i]!;
+      const item = moveItems[i]!;
+      item.moveGwDelta = round1(
+        getPlayerGwXpts(pair.inP, gwId) - getPlayerGwXpts(pair.outP, gwId)
+      );
+      item.moveHorizonDelta = round1(
+        getPlayerHorizonXpts(pair.inP, gwId, horizonGws) -
+          getPlayerHorizonXpts(pair.outP, gwId, horizonGws)
+      );
+    }
+
     const directGwGain = round1(
-      resolvedPairs.reduce(
-        (acc, p) => acc + (getPlayerGwXpts(p.inP, gwId) - getPlayerGwXpts(p.outP, gwId)),
-        0
-      )
+      moveItems.reduce((acc, m) => acc + (m.moveGwDelta ?? 0), 0)
     );
     const directHorizonGain = round1(
-      resolvedPairs.reduce(
-        (acc, p) =>
-          acc +
-          (getPlayerHorizonXpts(p.inP, gwId, horizonGws) -
-            getPlayerHorizonXpts(p.outP, gwId, horizonGws)),
-        0
-      )
+      moveItems.reduce((acc, m) => acc + (m.moveHorizonDelta ?? 0), 0)
     );
 
     // Compute TRUE Starting XI xPts gain when move is structurally valid on the 15-man squad
@@ -1154,7 +1189,7 @@ async function toolGetTransferRecommendations(
       ? 0
       : Math.max(0, moveCount - gwState.freeTransfersAvailable) * 4;
     const netGain = round1(horizonXptsGain - hitCost);
-    const urgency = computePriceUrgency(outIds, inIds);
+    const urgencyInfo = computePriceUrgency(outIds, inIds);
 
     const plan: AskTransferPlanItem = {
       rank: 1,
@@ -1165,8 +1200,9 @@ async function toolGetTransferRecommendations(
       hitCost,
       netGain,
       bankAfterTenths,
-      priceUrgency: urgency,
-      plannerHref: makePlannerHref(outIds, inIds),
+      priceUrgency: urgencyInfo.urgency,
+      priceUrgencyPlayer: urgencyInfo.playerName,
+      plannerHref: makePlannerHref(outIds, inIds, chipOverride),
     };
 
     const atMaxFreeTransfers = gwState.freeTransfersAvailable >= 5;
@@ -1178,26 +1214,35 @@ async function toolGetTransferRecommendations(
         p.outP.chanceOfPlaying === 0
     );
 
+    const hitMinNetThreshold = Math.max(2.0, (hitCost / 4) * 1.5);
     const verdict: AskTransferPlanBlock["verdict"] =
       illegalReasons.length > 0
         ? "roll"
-        : hitCost > 0
-          ? args.allowHit === false
-            ? "roll"
-            : netGain >= 2.0
-              ? "hit_worth_it"
-              : "roll"
-          : atMaxFreeTransfers
-            ? netGain >= 0.3
+        : isFreeHitEval
+          ? gwXptsGain >= 4.0
+            ? "make_move"
+            : "roll"
+          : chipOverride === "wildcard" || gwState.activeChip === "wildcard"
+            ? horizonXptsGain >= (moveCount >= 4 ? 8.0 : 3.5)
               ? "make_move"
               : "roll"
-            : anyOutUnavailable
-              ? netGain >= 0.5
-                ? "make_move"
-                : "roll"
-              : netGain >= 1.5
-                ? "make_move"
-                : "roll";
+            : hitCost > 0
+              ? args.allowHit === false
+                ? "roll"
+                : netGain >= hitMinNetThreshold
+                  ? "hit_worth_it"
+                  : "roll"
+              : atMaxFreeTransfers
+                ? netGain >= 0.3
+                  ? "make_move"
+                  : "roll"
+                : anyOutUnavailable
+                  ? netGain >= 0.5
+                    ? "make_move"
+                    : "roll"
+                  : netGain >= 1.5
+                    ? "make_move"
+                    : "roll";
 
     const uiBlock: AskTransferPlanBlock = {
       kind: "transfer_plan",
@@ -1207,6 +1252,7 @@ async function toolGetTransferRecommendations(
       bankTenths: gwState.bankTenths,
       verdict,
       mode: "evaluate",
+      ...(chipOverride ? { chipOverride } : {}),
       ...(illegalReasons.length > 0 ? { illegalReasons } : {}),
       plans: [plan],
     };
@@ -1221,6 +1267,8 @@ async function toolGetTransferRecommendations(
       llmData: {
         mode: "evaluate_move",
         gwId,
+        horizonGws,
+        chipOverride,
         movesCount: resolvedPairs.length,
         moves: resolvedPairs.map((pair, idx) => ({
           outPlayer: pair.outP.webName,
@@ -1241,6 +1289,8 @@ async function toolGetTransferRecommendations(
             ? sanitizeExternalFieldForPrompt(pair.inP.news, 120)
             : null,
           inPrice: round1(moveItems[idx]!.inCostTenths / 10),
+          moveGwDelta: moveItems[idx]!.moveGwDelta ?? 0,
+          moveHorizonDelta: moveItems[idx]!.moveHorizonDelta ?? 0,
         })),
         // Primary single-move summary fields preserved for prompt/test parity
         outPlayer: primaryOut.webName,
@@ -1280,7 +1330,8 @@ async function toolGetTransferRecommendations(
         directGwGain,
         directHorizonGain,
         net5GwGainAfterHit: netGain,
-        priceUrgency: urgency,
+        priceUrgency: urgencyInfo.urgency,
+        priceUrgencyPlayer: urgencyInfo.playerName,
         outPriceTonightLikelihood: priceById.get(primaryOut.id)?.tonightLikelihood ?? 0,
         inPriceTonightLikelihood: priceById.get(primaryIn.id)?.tonightLikelihood ?? 0,
         verdict,
@@ -1348,6 +1399,7 @@ async function toolGetTransferRecommendations(
       sellPlayerId: outP.id,
       gwState,
       dataset: ctx.dataset,
+      horizonGws: args.horizonGws ?? 5,
     });
 
     if (solved) {
@@ -1381,7 +1433,10 @@ async function toolGetTransferRecommendations(
             hitCost: opt.plan.extraHitCost,
             netGain: round1(opt.plan.horizonXiNetGain),
             bankAfterTenths: opt.plan.bankAfterTenths,
-            priceUrgency: computePriceUrgency(outIds, inIds),
+            ...(() => {
+              const u = computePriceUrgency(outIds, inIds);
+              return { priceUrgency: u.urgency, priceUrgencyPlayer: u.playerName };
+            })(),
             plannerHref: makePlannerHref(outIds, inIds),
           };
         });
@@ -1470,6 +1525,108 @@ async function toolGetTransferRecommendations(
               }))
           : [];
 
+      const outGwFixtures = ctx.dataset.teamFixtures[outP.team.id]?.[gwId] ?? [];
+      const firstOutFx = outGwFixtures[0] ?? null;
+      const outGwOpponent = firstOutFx
+        ? `${firstOutFx.opponentShort} (${firstOutFx.isHome ? "H" : "A"})`
+        : "BGW";
+      const outIsEasyHome = Boolean(
+        firstOutFx && firstOutFx.isHome && firstOutFx.difficulty <= 2
+      );
+      const outGwXptsVal = round1(getPlayerGwXpts(outP, gwId));
+      const outHorizonXptsVal = round1(
+        getPlayerHorizonXpts(outP, gwId, solved.horizonGwsCount)
+      );
+      const yellowResetGw = gwId <= 19 ? 19 : 32;
+      const gwsUntilYellowReset = Math.max(0, yellowResetGw - gwId);
+
+      // Best fit outfield bench cover if `outP` gets booked / misses a match
+      const fitOutfieldBench = [...gwState.bench]
+        .filter(
+          (b) =>
+            b.player.id !== outP.id &&
+            b.player.position.id >= 2 &&
+            b.player.status === "a" &&
+            (b.player.chanceOfPlaying === null || b.player.chanceOfPlaying >= 100) &&
+            b.gwXpts >= 2.5
+        )
+        .sort((a, b) => b.gwXpts - a.gwXpts)[0];
+
+      // Top-10K check: can a significantly WEAKER teammate in the same position legally
+      // fund the #1 replacement so the manager keeps an easy-home starter like Tavernier?
+      const topReplacement = filteredFeatured[0]?.inPlayer ?? null;
+      let weakerSamePosTeammate: {
+        id: number;
+        name: string;
+        team: string;
+        sellingPrice: number;
+        gwXpts: number;
+        horizonXpts: number;
+        gwOpp: string;
+      } | null = null;
+      if (topReplacement) {
+        const clubCountsNow = new Map<number, number>();
+        for (const s of gwState.squad) {
+          clubCountsNow.set(
+            s.player.team.id,
+            (clubCountsNow.get(s.player.team.id) ?? 0) + 1
+          );
+        }
+        const weakerCandidates = gwState.squad
+          .filter((s) => {
+            if (s.player.id === outP.id) return false;
+            if (s.player.position.id !== outP.position.id) return false;
+            // Must legally afford `topReplacement` & respect 3/3 club cap
+            if (gwState.bankTenths + s.sellingPrice < topReplacement.nowCost) {
+              return false;
+            }
+            const clubAfter =
+              (clubCountsNow.get(topReplacement.team.id) ?? 0) -
+              (s.player.team.id === topReplacement.team.id ? 1 : 0) +
+              1;
+            if (clubAfter > 3) return false;
+            const sGwXp = getPlayerGwXpts(s.player, gwId);
+            const sHXp = getPlayerHorizonXpts(
+              s.player,
+              gwId,
+              solved.horizonGwsCount
+            );
+            return (
+              sGwXp <= outGwXptsVal - 0.8 || sHXp <= outHorizonXptsVal - 2.0
+            );
+          })
+          .sort((a, b) => {
+            const scoreA =
+              getPlayerGwXpts(a.player, gwId) +
+              getPlayerHorizonXpts(a.player, gwId, solved.horizonGwsCount) * 0.35;
+            const scoreB =
+              getPlayerGwXpts(b.player, gwId) +
+              getPlayerHorizonXpts(b.player, gwId, solved.horizonGwsCount) * 0.35;
+            return scoreA - scoreB;
+          });
+        const weakest = weakerCandidates[0];
+        if (weakest) {
+          const wFx = ctx.dataset.teamFixtures[weakest.player.team.id]?.[gwId]?.[0];
+          weakerSamePosTeammate = {
+            id: weakest.player.id,
+            name: weakest.player.webName,
+            team: weakest.player.team.shortName,
+            sellingPrice: round1(weakest.sellingPrice / 10),
+            gwXpts: round1(getPlayerGwXpts(weakest.player, gwId)),
+            horizonXpts: round1(
+              getPlayerHorizonXpts(
+                weakest.player,
+                gwId,
+                solved.horizonGwsCount
+              )
+            ),
+            gwOpp: wFx
+              ? `${wFx.opponentShort} (${wFx.isHome ? "H" : "A"})`
+              : "BGW",
+          };
+        }
+      }
+
       return {
         toolName: "get_transfer_recommendations",
         stepKey: "solving_transfers",
@@ -1489,10 +1646,8 @@ async function toolGetTransferRecommendations(
             team: outP.team.shortName,
             pos: outP.position.shortName,
             sellingPrice: round1(solved.outNode.sellingPrice / 10),
-            gwXpts: round1(getPlayerGwXpts(outP, gwId)),
-            horizonXpts: round1(
-              getPlayerHorizonXpts(outP, gwId, solved.horizonGwsCount)
-            ),
+            gwXpts: outGwXptsVal,
+            horizonXpts: outHorizonXptsVal,
             status: outP.status,
             chance: outP.chanceOfPlaying,
             news: outP.news
@@ -1501,6 +1656,21 @@ async function toolGetTransferRecommendations(
             isStarter: gwState.starters.some((s) => s.player.id === outP.id),
             tonightPriceLikelihood:
               priceById.get(outP.id)?.tonightLikelihood ?? 0,
+            yellowCards: outP.yellowCards ?? 0,
+            onSuspensionTightrope: Boolean(
+              outP.tacticalProfile?.onSuspensionTightrope
+            ),
+            yellowResetGw,
+            gwsUntilYellowReset,
+            outGwOpponent,
+            outIsEasyHome,
+            benchCoverPlayer: fitOutfieldBench
+              ? {
+                  name: fitOutfieldBench.player.webName,
+                  gwXpts: round1(fitOutfieldBench.gwXpts),
+                }
+              : null,
+            weakerSamePosTeammate,
           },
           featuredReplacements: filteredFeatured.map(toLlmReplacement),
           otherStrongReplacements: solved.otherOptions.map(toLlmReplacement),
@@ -1564,6 +1734,7 @@ async function toolGetTransferRecommendations(
       targetPlayerId: target.id,
       gwState,
       dataset: ctx.dataset,
+      horizonGws: args.horizonGws ?? 5,
     });
 
     if (solved) {
@@ -1593,7 +1764,10 @@ async function toolGetTransferRecommendations(
             hitCost: route.extraHitCost,
             netGain: round1(route.horizonXiNetGain),
             bankAfterTenths: route.bankAfterTenths,
-            priceUrgency: computePriceUrgency(outIds, inIds),
+            ...(() => {
+              const u = computePriceUrgency(outIds, inIds);
+              return { priceUrgency: u.urgency, priceUrgencyPlayer: u.playerName };
+            })(),
             plannerHref: makePlannerHref(outIds, inIds),
           };
         });
@@ -1637,6 +1811,10 @@ async function toolGetTransferRecommendations(
           existingSameClubPlayers:
             existingClubPlayers.length >= 3 ? existingClubPlayers : [],
           minDirectDeficit: round1(solved.minDirectDeficitTenths / 10),
+          minDirectDeficitTenths: solved.minDirectDeficitTenths,
+          maxDirectSellPlayerName: solved.maxDirectSellPlayerName ?? null,
+          maxDirectSellTenths: solved.maxDirectSellTenths ?? 0,
+          bankTenths: gwState.bankTenths,
           ...(targetRes.ambiguousCandidates.length >= 2
             ? {
                 ambiguousTargetCandidates: targetRes.ambiguousCandidates.map(
@@ -1663,7 +1841,11 @@ async function toolGetTransferRecommendations(
   }
 
   // Case D: Best overall transfer plans for the user's squad via computeDoctorSuggest
-  const report = computeDoctorSuggest({ gwState, dataset: ctx.dataset });
+  const report = computeDoctorSuggest({
+    gwState,
+    dataset: ctx.dataset,
+    horizonGws: args.horizonGws ?? 5,
+  });
   const hitDisallowed = args.allowHit === false;
   const filteredCombos = hitDisallowed
     ? report.comboPlans.filter((c) => c.extraHitCost === 0)
@@ -1688,7 +1870,10 @@ async function toolGetTransferRecommendations(
         hitCost: combo.extraHitCost,
         netGain: round1(combo.horizonXiNetGain),
         bankAfterTenths: combo.bankAfterTenths,
-        priceUrgency: computePriceUrgency(outIds, inIds),
+        ...(() => {
+          const u = computePriceUrgency(outIds, inIds);
+          return { priceUrgency: u.urgency, priceUrgencyPlayer: u.playerName };
+        })(),
         plannerHref: makePlannerHref(outIds, inIds),
       };
     });
@@ -1829,7 +2014,7 @@ async function toolComparePlayers(
 
   const compareHref =
     items.length >= 2
-      ? `${localePath(ctx.locale, "/players")}?compare=${items[0]!.playerId},${items[1]!.playerId}`
+      ? `${localePath(ctx.locale, "/players")}?compare=${items.map((i) => i.playerId).join(",")}`
       : items.length === 1
         ? `${localePath(ctx.locale, "/players")}?player=${items[0]!.playerId}`
         : null;
@@ -2372,8 +2557,9 @@ async function toolGetTeamAuditAndBestXi(
   const fwdC = starterPlayers.filter((p) => p.position.id === 4).length;
   const formation = `${defC}-${midC}-${fwdC}`;
 
-  // Align captaincy with `computeCaptaincyAdvice` (EO shield + ceiling) so
-  // LineupAuditCard and CaptaincyGridCard NEVER contradict each other!
+  // Align BOTH Captain and Vice-Captain with `computeCaptaincyAdvice` + `scoreSquadCaptainMerit`
+  // so LineupAuditCard and CaptaincyGridCard NEVER contradict each other (e.g. never picking
+  // a defender VC ahead of an elite attacker like Haaland!).
   const captaincyAdvice = computeCaptaincyAdvice(
     gwState,
     ctx.dataset.clubHealthByTeamId,
@@ -2387,12 +2573,47 @@ async function toolGetTeamAuditAndBestXi(
       : null) ??
     (optimal.captainId ? ctx.playerById.get(optimal.captainId) : null) ??
     starterPlayers[0]!;
+
+  const viceCandidates = starterPlayers
+    .filter(
+      (p) =>
+        p.id !== captain.id &&
+        p.position.id !== 1 &&
+        p.status === "a" &&
+        (ctx.dataset.teamFixtures[p.team.id]?.[gwId]?.length ?? 0) > 0
+    )
+    .sort(
+      (a, b) =>
+        scoreSquadCaptainMerit(b, gwId, getPlayerGwXpts(b, gwId), ctx) -
+          scoreSquadCaptainMerit(a, gwId, getPlayerGwXpts(a, gwId), ctx) ||
+        getPlayerGwXpts(b, gwId) - getPlayerGwXpts(a, gwId)
+    );
   const vice =
+    viceCandidates[0] ??
     (optimal.viceCaptainId && optimal.viceCaptainId !== captain.id
       ? ctx.playerById.get(optimal.viceCaptainId)
       : null) ??
     starterPlayers.find((p) => p.id !== captain.id) ??
     captain;
+
+  const starterItems: AskLineupStarterItem[] = [...starterPlayers]
+    .sort(
+      (a, b) =>
+        a.position.id - b.position.id ||
+        getPlayerGwXpts(b, gwId) - getPlayerGwXpts(a, gwId)
+    )
+    .map((p) => {
+      const fxs = ctx.dataset.teamFixtures[p.team.id]?.[gwId] ?? [];
+      const firstFix = fxs[0];
+      return {
+        ...toPlayerStub(p),
+        gwXpts: round1(getPlayerGwXpts(p, gwId)),
+        opponentShort: firstFix?.opponentShort ?? "BGW",
+        isHome: firstFix?.isHome ?? true,
+        fdr: clampFdr(firstFix?.difficulty ?? 5),
+        isDoubleGw: fxs.length > 1,
+      };
+    });
 
   const projectedXiXpts = round1(
     starterPlayers.reduce(
@@ -2473,6 +2694,26 @@ async function toolGetTeamAuditAndBestXi(
     });
   }
 
+  const alertRank = (code: AskLineupAlert["code"]): number => {
+    switch (code) {
+      case "injured_starter":
+        return 1;
+      case "doubtful_starter":
+        return 2;
+      case "price_drop_risk":
+        return 3;
+      case "yellow_tightrope":
+        return 4;
+      case "injured_bench":
+        return 5;
+      case "rotation_risk":
+        return 6;
+      case "idle_bank":
+        return 7;
+    }
+  };
+  alerts.sort((a, b) => alertRank(a.code) - alertRank(b.code));
+
   const uiBlock: AskLineupAuditBlock = {
     kind: "lineup_audit",
     gwId,
@@ -2481,6 +2722,7 @@ async function toolGetTeamAuditAndBestXi(
     projectedXiXpts,
     captain: toPlayerStub(captain),
     vice: toPlayerStub(vice),
+    starters: starterItems,
     benchOrder: benchPlayers.map(toPlayerStub),
     alerts: alerts.slice(0, 6),
     plannerHref: localePath(ctx.locale, "/planner"),
@@ -2769,23 +3011,45 @@ async function toolGetPriceChangeOutlook(
   const squadMoversRaw =
     shieldRes && shieldRes.ok
       ? shieldRes.shield.players
-          .filter(
-            (s) =>
-              s.shieldStatus === "danger_drop" ||
-              s.shieldStatus === "profit_unlock"
-          )
           .map((s) => ({ shield: s, price: priceById.get(s.playerId) }))
           .filter(
-            (x): x is { shield: typeof x.shield; price: NonNullable<typeof x.price> } =>
-              Boolean(x.price)
+            (x): x is { shield: typeof x.shield; price: NonNullable<typeof x.price> } => {
+              if (!x.price) return false;
+              if (
+                x.shield.shieldStatus === "danger_drop" ||
+                x.shield.shieldStatus === "profit_unlock"
+              ) {
+                return true;
+              }
+              return (
+                x.shield.shieldStatus === "cushion_safe" &&
+                (x.price.tonightLikelihood <= -2 ||
+                  x.price.priceChangePercent <= -65)
+              );
+            }
           )
+          .sort((a, b) => {
+            const rankStatus = (st: string) =>
+              st === "danger_drop" ? 0 : st === "profit_unlock" ? 1 : 2;
+            return (
+              rankStatus(a.shield.shieldStatus) -
+                rankStatus(b.shield.shieldStatus) ||
+              Math.abs(b.price.priceChangePercent) -
+                Math.abs(a.price.priceChangePercent)
+            );
+          })
       : [];
 
   const squadAtRisk = squadMoversRaw.map(({ shield: s, price: pr }) => ({
+    playerId: pr.id,
     name: pr.webName,
+    team: pr.teamShort,
+    currentPriceTenths: pr.nowCost,
+    sellingPriceTenths: s.sellingPrice,
     shieldStatus: s.shieldStatus,
     progressPct: round1(pr.priceChangePercent),
     tonightLikelihood: pr.tonightLikelihood,
+    dropCushionTenths: s.dropCushionTenths,
     sellingDeltaIfDropsOne: s.sellingDeltaIfDropsOne,
   }));
 
@@ -3847,7 +4111,7 @@ async function toolGetLiveRankAndAllTime(
   args: {
     mode?: "summary" | "threats" | "what_if" | "all_time";
     player?: string | number;
-    whatIfEvent?: "goal" | "assist" | "clean_sheet" | "bonus3";
+    whatIfEvent?: "goal" | "assist" | "clean_sheet" | "bonus3" | "yellow_card" | "red_card";
     whatIfCount?: number;
   },
   ctx: AskSessionContext
@@ -4006,7 +4270,11 @@ async function toolGetLiveRankAndAllTime(
                 : target.position.id === 3
                   ? 1
                   : 0
-              : 3;
+              : event === "yellow_card"
+                ? -1
+                : event === "red_card"
+                  ? -3
+                  : 3;
       const rawEventPts = singleEventPts * effectiveCount;
 
       const ownedMult = d.squad.multiplierByElement[target.id] ?? 0;

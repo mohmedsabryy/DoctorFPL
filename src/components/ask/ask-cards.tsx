@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowLeftRight,
   ArrowRight,
+  ArrowUp,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
@@ -50,13 +51,14 @@ import type {
   AskTransferPlanBlock,
   AskUiBlock,
 } from "@/lib/ask-types";
+import { formatExclusiveCompactRank } from "@/lib/exclusive-teams-types";
 import { parseFplManagerInput } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 
 const numFmt = new Intl.NumberFormat("en-US");
 
 function formatPrice(tenths: number): string {
-  return `£${(tenths / 10).toFixed(1)}m`;
+  return `${tenths < 0 ? "-" : ""}£${(Math.abs(tenths) / 10).toFixed(1)}m`;
 }
 
 function formatSigned(val: number): string {
@@ -483,15 +485,28 @@ function TransferPlanCard({
                 <span
                   className={cn(
                     "whitespace-nowrap rounded-full px-2 py-0.5 text-micro font-bold tabular-nums",
-                    plan.hitCost > 0
-                      ? "bg-destructive/12 text-destructive"
-                      : "bg-pitch-soft text-pitch-strong"
+                    block.chipOverride
+                      ? "bg-navy text-pitch"
+                      : plan.hitCost > 0
+                        ? "bg-destructive/12 text-destructive"
+                        : "bg-pitch-soft text-pitch-strong"
                   )}
                 >
-                  {plan.hitCost > 0
-                    ? format(c.transferHitBadge, { hit: plan.hitCost })
-                    : c.transferFreeBadge}
+                  {block.chipOverride === "wildcard"
+                    ? c.transferChipWildcard
+                    : block.chipOverride === "freehit"
+                      ? c.transferChipFreeHit
+                      : plan.hitCost > 0
+                        ? format(c.transferHitBadge, { hit: plan.hitCost })
+                        : c.transferFreeBadge}
                 </span>
+                {plan.moves.length >= 2 ? (
+                  <span className="whitespace-nowrap rounded-full bg-navy/8 px-2 py-0.5 text-micro font-bold text-navy tabular-nums">
+                    {format(c.transferMoveCountBadge, {
+                      count: plan.moves.length,
+                    })}
+                  </span>
+                ) : null}
                 {plan.priceUrgency ? (
                   <span
                     className={cn(
@@ -527,7 +542,14 @@ function TransferPlanCard({
               </span>
             </div>
 
-            <div className="mt-2.5 space-y-2">
+            <div
+              className={cn(
+                "mt-2.5 space-y-2",
+                plan.moves.length > 4
+                  ? "ask-thin-scroll max-h-96 overflow-y-auto pe-1"
+                  : ""
+              )}
+            >
               {plan.moves.map((mv, mIdx) => (
                 <div
                   key={`${mv.out.playerId}-${mv.in.playerId}-${mIdx}`}
@@ -599,6 +621,20 @@ function TransferPlanCard({
                           </p>
                         </div>
                       </div>
+                      {plan.moves.length >= 2 &&
+                      typeof mv.moveHorizonDelta === "number" ? (
+                        <span
+                          dir="ltr"
+                          className={cn(
+                            "shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-micro font-black tabular-nums",
+                            mv.moveHorizonDelta >= 0
+                              ? "bg-pitch-soft text-pitch-strong"
+                              : "bg-destructive/10 text-destructive"
+                          )}
+                        >
+                          {formatSigned(mv.moveHorizonDelta)}
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -606,7 +642,12 @@ function TransferPlanCard({
             </div>
 
             <div className="mt-3 flex flex-col gap-2.5 border-t border-border/60 pt-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="grid grid-cols-3 gap-1.5 text-center sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:text-start">
+              <div
+                className={cn(
+                  "grid gap-1.5 text-center sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:text-start",
+                  plan.horizonGws > 1 ? "grid-cols-3" : "grid-cols-2"
+                )}
+              >
                 <div className="rounded-lg bg-white px-2 py-1 ring-1 ring-border/60 sm:inline-flex sm:items-center sm:gap-1">
                   <span className="block text-micro font-semibold text-muted-foreground sm:inline">
                     {c.transferGainGwLabel}
@@ -618,19 +659,21 @@ function TransferPlanCard({
                     {formatSigned(plan.gwXptsGain)}
                   </bdi>
                 </div>
-                <div className="rounded-lg bg-white px-2 py-1 ring-1 ring-border/60 sm:inline-flex sm:items-center sm:gap-1">
-                  <span className="block text-micro font-semibold text-muted-foreground sm:inline">
-                    {format(c.transferGainHorizonLabel, {
-                      gws: plan.horizonGws,
-                    })}
-                  </span>
-                  <bdi
-                    dir="ltr"
-                    className="text-xs font-extrabold text-pitch-strong tabular-nums"
-                  >
-                    {formatSigned(plan.horizonXptsGain)}
-                  </bdi>
-                </div>
+                {plan.horizonGws > 1 ? (
+                  <div className="rounded-lg bg-white px-2 py-1 ring-1 ring-border/60 sm:inline-flex sm:items-center sm:gap-1">
+                    <span className="block text-micro font-semibold text-muted-foreground sm:inline">
+                      {format(c.transferGainHorizonLabel, {
+                        gws: plan.horizonGws,
+                      })}
+                    </span>
+                    <bdi
+                      dir="ltr"
+                      className="text-xs font-extrabold text-pitch-strong tabular-nums"
+                    >
+                      {formatSigned(plan.horizonXptsGain)}
+                    </bdi>
+                  </div>
+                ) : null}
                 <div className="rounded-lg bg-white px-2 py-1 ring-1 ring-border/60 sm:inline-flex sm:items-center sm:gap-1">
                   <span className="block text-micro font-semibold text-muted-foreground sm:inline">
                     {c.transferBankAfterLabel}
@@ -711,7 +754,11 @@ function PlayerCompareCard({
       <div
         className={cn(
           "grid gap-2.5 p-3 sm:gap-3 sm:p-3.5",
-          isSingleDossier ? "grid-cols-1" : "grid-cols-2"
+          isSingleDossier
+            ? "grid-cols-1"
+            : block.players.length >= 3
+              ? "grid-cols-1 sm:grid-cols-3"
+              : "grid-cols-2"
         )}
       >
         {block.players.map((p) => {
@@ -1251,6 +1298,96 @@ function LineupAuditCard({
           ))}
         </div>
 
+        {block.starters && block.starters.length > 0 ? (
+          <div>
+            <p className="mb-2 text-micro font-extrabold text-muted-foreground">
+              {c.auditBestXiHeading}
+            </p>
+            <div className="space-y-2">
+              {(
+                [
+                  { pos: 1 as const, label: c.lineGkp },
+                  { pos: 2 as const, label: c.lineDef },
+                  { pos: 3 as const, label: c.lineMid },
+                  { pos: 4 as const, label: c.lineFwd },
+                ] as const
+              ).map(({ pos, label }) => {
+                const linePlayers = block.starters!.filter(
+                  (sp) => sp.positionId === pos
+                );
+                if (linePlayers.length === 0) return null;
+                return (
+                  <div
+                    key={`xi-line-${pos}`}
+                    className="rounded-xl border border-border/70 bg-canvas/45 p-2"
+                  >
+                    <p className="mb-1.5 text-micro font-extrabold text-muted-foreground">
+                      {label}
+                    </p>
+                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 md:grid-cols-3">
+                      {linePlayers.map((sp) => {
+                        const isCap = sp.playerId === block.captain.playerId;
+                        const isVice = sp.playerId === block.vice.playerId;
+                        // i18n-exempt: official FPL venue code H/A
+                        const venueSuf = sp.isHome ? "H" : "A";
+                        return (
+                          <Link
+                            key={sp.playerId}
+                            href={`${localePath(locale, "/players")}?player=${sp.playerId}`}
+                            className={cn(
+                              "flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 transition-colors hover:border-pitch-strong",
+                              isCap
+                                ? "border-pitch-strong/45 bg-pitch-soft/25"
+                                : "border-border/70 bg-white"
+                            )}
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <PlayerPortraitCircle code={sp.code} size="sm" />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1">
+                                  <p className="truncate text-xs font-extrabold text-navy">
+                                    <bdi dir="ltr">{sp.webName}</bdi>
+                                  </p>
+                                  {isCap ? (
+                                    <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-pitch-strong font-heading text-micro font-black text-white">
+                                      {"C" /* i18n-exempt: universal FPL captain symbol */}
+                                    </span>
+                                  ) : isVice ? (
+                                    <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-navy font-heading text-micro font-black text-white">
+                                      {"V" /* i18n-exempt: universal FPL vice-captain symbol */}
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-1">
+                                  <FdrChip
+                                    opponent={sp.opponentShort}
+                                    suffix={venueSuf}
+                                    difficulty={
+                                      /* i18n-exempt: internal blank-gameweek code check */
+                                      sp.opponentShort === "BGW" ? null : sp.fdr
+                                    }
+                                    label={`${sp.opponentShort} (${venueSuf})`}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                            <span
+                              dir="ltr"
+                              className="shrink-0 font-heading text-sm font-black text-pitch-strong tabular-nums"
+                            >
+                              {sp.gwXpts.toFixed(1)}
+                            </span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
         {block.benchOrder.length > 0 ? (
           <div>
             <p className="mb-2 text-micro font-extrabold text-muted-foreground">
@@ -1279,7 +1416,7 @@ function LineupAuditCard({
 
         {block.alerts.length > 0 ? (
           <div className="space-y-1.5 border-t border-border/70 pt-3">
-            {block.alerts.slice(0, 4).map((al, aIdx) => {
+            {block.alerts.map((al, aIdx) => {
               const detail = al.detailValue ?? "";
               const bodyText =
                 al.code === "injured_starter"
@@ -2216,14 +2353,50 @@ function ExclusiveSnapshotCard({
                 <ShieldCheck aria-hidden="true" className="size-3.5 text-pitch-strong" />
                 <span>—</span>
               </p>
-            ) : (
-              <p
-                dir="ltr"
-                className="mt-0.5 font-heading text-lg font-black text-navy tabular-nums"
-              >
-                {s.overallRank !== null ? `#${numFmt.format(s.overallRank)}` : "—"}
-              </p>
-            )}
+            ) : (() => {
+              const compactRank =
+                s.overallRankCompact ??
+                (s.overallRank != null
+                  ? formatExclusiveCompactRank(s.overallRank)
+                  : null);
+              if (!compactRank) {
+                return (
+                  <p
+                    dir="ltr"
+                    className="mt-0.5 font-heading text-xl font-black text-navy tabular-nums"
+                  >
+                    —
+                  </p>
+                );
+              }
+              const isGreen = s.rankArrow === "up";
+              const isRed = s.rankArrow === "down";
+              return (
+                <div
+                  dir="ltr"
+                  className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5"
+                >
+                  <span className="font-heading text-xl font-black text-navy tabular-nums">
+                    {compactRank}
+                  </span>
+                  {s.rankDeltaCompact && (isGreen || isRed) ? (
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-0.5 text-micro leading-none font-extrabold tabular-nums",
+                        isGreen ? "text-pitch-strong" : "text-danger"
+                      )}
+                    >
+                      {isGreen ? (
+                        <ArrowUp aria-hidden="true" className="size-3 shrink-0" />
+                      ) : (
+                        <ArrowDown aria-hidden="true" className="size-3 shrink-0" />
+                      )}
+                      <span>{s.rankDeltaCompact}</span>
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
@@ -2445,6 +2618,34 @@ function ExclusiveSnapshotCard({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
+                {(() => {
+                  const compactRank = s.privacyShield
+                    ? null
+                    : (s.overallRankCompact ??
+                      (s.overallRank != null
+                        ? formatExclusiveCompactRank(s.overallRank)
+                        : null));
+                  if (!compactRank) return null;
+                  return (
+                    <span
+                      dir="ltr"
+                      className="inline-flex items-center gap-0.5 rounded-lg bg-canvas px-2 py-1 font-heading text-xs font-black text-navy tabular-nums"
+                    >
+                      <span>{compactRank}</span>
+                      {s.rankArrow === "up" ? (
+                        <ArrowUp
+                          aria-hidden="true"
+                          className="size-3 shrink-0 text-pitch-strong"
+                        />
+                      ) : s.rankArrow === "down" ? (
+                        <ArrowDown
+                          aria-hidden="true"
+                          className="size-3 shrink-0 text-danger"
+                        />
+                      ) : null}
+                    </span>
+                  );
+                })()}
                 <span
                   dir="ltr"
                   className="rounded-lg bg-pitch/15 px-2.5 py-1 font-heading text-sm font-black text-navy tabular-nums"

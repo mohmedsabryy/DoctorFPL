@@ -413,6 +413,29 @@ export function maskFplManagerId(fplManagerId: number): string {
 }
 
 /**
+ * Formats a star's overall rank in compact notation identical to the Exclusive
+ * Star profile page (`1.20M`, `75K`, `4.2K`, `850`).
+ */
+export function formatExclusiveCompactRank(rank: number): string {
+  if (rank >= 1_000_000) return `${(rank / 1_000_000).toFixed(2)}M`;
+  if (rank >= 10_000) return `${Math.round(rank / 1_000)}K`;
+  if (rank >= 1_000) return `${(rank / 1_000).toFixed(1)}K`;
+  return String(rank);
+}
+
+/**
+ * Formats a star's GW rank delta in compact notation identical to the Exclusive
+ * Star profile page (`1.2M`, `75K`, `4.2K`, `850`).
+ */
+export function formatExclusiveCompactDelta(delta: number): string {
+  const abs = Math.abs(delta);
+  if (abs >= 1_000_000) return `${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 10_000) return `${Math.round(abs / 1_000)}K`;
+  if (abs >= 1_000) return `${(abs / 1_000).toFixed(1)}K`;
+  return abs.toLocaleString("en-US");
+}
+
+/**
  * Generates an SEO-friendly slug from English or Arabic name.
  * SECURITY: Never accepts or embeds `fplManagerId`.
  */

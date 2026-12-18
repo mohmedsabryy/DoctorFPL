@@ -5,7 +5,6 @@ import { resolveAskActor } from "@/lib/ask-request";
 import { recordAskSecurityMetric } from "@/lib/ask-security";
 import {
   ASK_VISITOR_COOKIE,
-  isAskManagerStyle,
   type AskBootstrapPayload,
 } from "@/lib/ask-types";
 import { clientIp } from "@/lib/client-ip";
@@ -26,8 +25,6 @@ export async function GET(request: Request) {
   const parsedFplId = rawFplId ? Number(rawFplId) : null;
   const overrideFplId =
     parsedFplId && isValidManagerId(parsedFplId) ? parsedFplId : undefined;
-  const rawStyle = url.searchParams.get("style");
-  const styleOverride = isAskManagerStyle(rawStyle) ? rawStyle : undefined;
 
   const actor = await resolveAskActor(request, overrideFplId);
 
@@ -60,7 +57,7 @@ export async function GET(request: Request) {
 
   const [starters, guided] = await Promise.all([
     serviceStatus.paused ? Promise.resolve([]) : buildDynamicAskStarters(ctx),
-    buildAskGuidedBootstrap(ctx, styleOverride),
+    buildAskGuidedBootstrap(ctx),
   ]);
 
   const payload: AskBootstrapPayload = {

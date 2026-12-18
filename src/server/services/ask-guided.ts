@@ -1,7 +1,11 @@
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
-  resolveDefaultManagerStyle,
+  CLUB_SYNONYMS,
+  EXTRA_PLAYER_ALIASES,
+} from "@/lib/ask-entity-resolver";
+import {
   type AskChipCode,
+  type AskDoctorIntelBlock,
   type AskDreamTeamBlock,
   type AskExclusiveCategorySlug,
   type AskExclusiveSnapshotBlock,
@@ -19,7 +23,6 @@ import {
   type AskGuidedPlayerOption,
   type AskGuidedQuestionItem,
   type AskLiveImpactBlock,
-  type AskManagerStyle,
   type AskPositionId,
   type AskScoutSortBy,
   type AskSiteGuideBlock,
@@ -28,6 +31,8 @@ import {
 import {
   categoryFromSlug,
   EXCLUSIVE_CATEGORIES,
+  formatExclusiveCompactDelta,
+  formatExclusiveCompactRank,
   type ExclusiveCategoryKey,
   type ExclusiveStarCardItem,
   type ExclusiveStarDetailData,
@@ -36,6 +41,7 @@ import {
   buildFdrMatrixRows,
   resolveWindowGameweeks,
 } from "@/lib/fdr-model";
+import { normalizeSearchToken, playerArabicFallback } from "@/lib/player-names";
 import { FPL_FINAL_GW } from "@/lib/planner-engine";
 import {
   faqCategoryToGuidedKey,
@@ -43,13 +49,18 @@ import {
   getActiveAskCustomFaqs,
 } from "@/server/services/ask-faqs";
 import {
+  composeAllTimeConsensusOrCompareReply,
   composeBestTransferReply,
   composeBuyRouteReply,
   composeCaptaincyReply,
   composeChipsReply,
   composeCompareOrStartBenchReply,
+  composeDoctorIntelReply,
   composeEvaluateTransferReply,
   composeLineupAuditReply,
+  composeLiveRankReply,
+  composePlayerDossierReply,
+  composePriceOutlookReply,
   composeReplacePlayerReply,
   composeScoutReply,
 } from "@/server/services/ask-guided-composer";
@@ -142,7 +153,36 @@ function metricLabelPair(sortBy: AskScoutSortBy): { ar: string; en: string } {
   }
 }
 
+function buildCompactExclusiveRankFields(
+  privacyShield: boolean,
+  overallRank: number | null,
+  rankDelta: number | null
+): {
+  overallRankCompact: string | null;
+  rankDeltaCompact: string | null;
+  rankArrow: "up" | "down" | null;
+} {
+  if (privacyShield || overallRank === null) {
+    return {
+      overallRankCompact: null,
+      rankDeltaCompact: null,
+      rankArrow: null,
+    };
+  }
+  const hasDelta = rankDelta !== null && rankDelta !== 0;
+  return {
+    overallRankCompact: formatExclusiveCompactRank(overallRank),
+    rankDeltaCompact: hasDelta ? formatExclusiveCompactDelta(rankDelta) : null,
+    rankArrow: hasDelta ? (rankDelta > 0 ? "up" : "down") : null,
+  };
+}
+
 function starCardToDigest(star: ExclusiveStarCardItem): AskExclusiveStarDigest {
+  const rankFields = buildCompactExclusiveRankFields(
+    star.privacyShield,
+    star.overallRank,
+    star.rankDelta
+  );
   return {
     slug: star.slug,
     categorySlug: star.categorySlug,
@@ -157,7 +197,7 @@ function starCardToDigest(star: ExclusiveStarCardItem): AskExclusiveStarDigest {
     gwPoints: star.latestGwPoints,
     transferCost: star.latestTransferCost,
     totalPoints: star.totalPoints,
-    overallRank: star.privacyShield ? null : star.overallRank,
+    ...rankFields,
     activeChip: (star.latestActiveChip as AskChipCode | null) ?? null,
     captainName: star.latestCaptain?.webName ?? null,
     captainPoints: star.latestCaptain?.points ?? null,
@@ -174,6 +214,11 @@ function starDetailToDigest(
 ): AskExclusiveStarDigest {
   const star = detail.star;
   const gw = detail.activeGw;
+  const rankFields = buildCompactExclusiveRankFields(
+    star.privacyShield,
+    gw?.overallRank ?? null,
+    gw?.rankDelta ?? null
+  );
   return {
     slug: star.slug,
     categorySlug: star.categorySlug,
@@ -188,7 +233,7 @@ function starDetailToDigest(
     gwPoints: gw?.gwPoints ?? null,
     transferCost: gw?.transferCost ?? 0,
     totalPoints: gw?.totalPoints ?? null,
-    overallRank: star.privacyShield ? null : (gw?.overallRank ?? null),
+    ...rankFields,
     activeChip: (gw?.activeChip as AskChipCode | null) ?? null,
     captainName: gw?.captain?.webName ?? null,
     captainPoints: gw?.captain?.displayPoints ?? null,
@@ -237,26 +282,100 @@ async function loadAllExclusiveStarOptions(): Promise<
   return out;
 }
 
+function buildClubSearchText(team: {
+  shortName: string;
+  name: string;
+  nameAr?: string | null;
+}): string {
+  const tokens = new Set<string>();
+  const add = (raw: string | null | undefined) => {
+    if (!raw) return;
+    const norm = normalizeSearchToken(raw);
+    if (norm.length > 0) tokens.add(norm);
+  };
+  add(team.shortName);
+  add(team.name);
+  add(team.nameAr);
+  for (const syn of CLUB_SYNONYMS[team.shortName.toUpperCase()] ?? []) {
+    add(syn);
+  }
+  return Array.from(tokens).join(" ");
+}
+
+function buildPlayerAliasIndex(): {
+  byWebAndTeam: Map<string, string[]>;
+  byWebGlobal: Map<string, string[]>;
+} {
+  const byWebAndTeam = new Map<string, string[]>();
+  const byWebGlobal = new Map<string, string[]>();
+  for (const spec of EXTRA_PLAYER_ALIASES) {
+    const key = normalizeSearchToken(spec.targetWebKey);
+    const aliasNorm = normalizeSearchToken(spec.alias);
+    if (!key || !aliasNorm) continue;
+    if (spec.teamShort) {
+      const composite = `${key}|${spec.teamShort.toUpperCase()}`;
+      const list = byWebAndTeam.get(composite) ?? [];
+      list.push(aliasNorm);
+      byWebAndTeam.set(composite, list);
+    } else {
+      const list = byWebGlobal.get(key) ?? [];
+      list.push(aliasNorm);
+      byWebGlobal.set(key, list);
+    }
+  }
+  return { byWebAndTeam, byWebGlobal };
+}
+
+function buildPlayerSearchText(
+  p: {
+    webName: string;
+    webNameAr?: string | null;
+    firstName?: string;
+    secondName?: string;
+    team: { shortName: string; name: string; nameAr?: string | null };
+  },
+  aliasIndex: ReturnType<typeof buildPlayerAliasIndex>
+): string {
+  const tokens = new Set<string>();
+  const add = (raw: string | null | undefined) => {
+    if (!raw) return;
+    const norm = normalizeSearchToken(raw);
+    if (norm.length > 0) tokens.add(norm);
+  };
+  add(p.webName);
+  add(p.firstName);
+  add(p.secondName);
+  add(playerArabicFallback(p.webName, p.webNameAr));
+  add(p.team.shortName);
+  add(p.team.name);
+  add(p.team.nameAr);
+
+  const webKey = normalizeSearchToken(p.webName);
+  const teamShort = p.team.shortName.toUpperCase();
+  for (const a of aliasIndex.byWebAndTeam.get(`${webKey}|${teamShort}`) ?? []) {
+    tokens.add(a);
+  }
+  for (const a of aliasIndex.byWebGlobal.get(webKey) ?? []) {
+    tokens.add(a);
+  }
+  return Array.from(tokens).join(" ");
+}
+
 /**
  * Builds the zero-AI Guided Ask Doctor bootstrap payload:
  * - 4 contextual Featured Smart Picks (squad urgency / GW phase / All-Time #1)
  * - Complete full-site curated question catalog across all 6 sections
  * - All active Admin Custom Q&As merged seamlessly into their assigned category
- * - Lightweight picker datasets (user's 15 players, 20 PL clubs, top 160 PL players,
- *   and all synced Exclusive Teams stars)
+ * - Full bilingual picker datasets (user's 15 players, all 20 PL clubs, ALL ~679
+ *   PL players with normalized AR/EN searchText, and all Exclusive Teams stars)
  */
 export async function buildAskGuidedBootstrap(
-  ctx: AskSessionContext,
-  styleOverride?: AskManagerStyle
+  ctx: AskSessionContext
 ): Promise<AskGuidedBootstrapData> {
   const arQ = arGuided().questions;
   const enQ = enGuided().questions;
   const gw = ctx.gwPhase === "live" ? ctx.currentGwId : ctx.openGwId;
   const linked = Boolean(ctx.openGwState);
-  const suggestedStyle = resolveDefaultManagerStyle(
-    ctx.managerBadge?.overallRank
-  );
-  const managerStyle: AskManagerStyle = styleOverride ?? suggestedStyle;
 
   const [customFaqs, exclusiveStars, priceBoard, injuriesBoard] =
     await Promise.all([
@@ -266,11 +385,10 @@ export async function buildAskGuidedBootstrap(
       linked ? loadInjuriesBoard().catch(() => null) : Promise.resolve(null),
     ]);
 
-  // ── Run Deterministic Squad Diagnostic Brain (unique per linked account & style)
+  // ── Run Deterministic Squad Diagnostic Brain (unique per linked account)
   const diagnosedSignals = linked
     ? diagnoseSquadSignals({
         ctx,
-        style: managerStyle,
         pricePlayers: priceBoard?.board.players ?? [],
         injuryPlayers: injuriesBoard?.board.players ?? [],
       })
@@ -389,6 +507,17 @@ export async function buildAskGuidedBootstrap(
       requiresSquad: true,
       personalizedBadge: linked,
     },
+    {
+      id: "live_what_if",
+      category: "my_team",
+      labelAr: arQ.liveWhatIfCustomLabel,
+      labelEn: enQ.liveWhatIfCustomLabel,
+      subtitleAr: arQ.liveWhatIfCustomSub,
+      subtitleEn: enQ.liveWhatIfCustomSub,
+      requiresSquad: true,
+      personalizedBadge: linked,
+      pickerKind: "live_what_if_player",
+    },
     upgradedCoreById.get("my_chips") ?? {
       id: "my_chips",
       category: "my_team",
@@ -411,6 +540,15 @@ export async function buildAskGuidedBootstrap(
 
   // Category 2: Players & Market
   questions.push(
+    {
+      id: "player_dossier",
+      category: "market",
+      labelAr: arQ.playerDossierLabel,
+      labelEn: enQ.playerDossierLabel,
+      subtitleAr: arQ.playerDossierSub,
+      subtitleEn: enQ.playerDossierSub,
+      pickerKind: "single_player",
+    },
     {
       id: "scout_by_filter",
       category: "market",
@@ -573,6 +711,16 @@ export async function buildAskGuidedBootstrap(
       subtitleEn: format(enQ.allTimeConsensusSub, { gw }),
     },
     {
+      id: "squad_vs_all_time",
+      category: "exclusive",
+      labelAr: arQ.squadVsAllTimeLabel,
+      labelEn: enQ.squadVsAllTimeLabel,
+      subtitleAr: arQ.squadVsAllTimeSub,
+      subtitleEn: enQ.squadVsAllTimeSub,
+      requiresSquad: true,
+      personalizedBadge: linked,
+    },
+    {
       id: "exclusive_category_board",
       category: "exclusive",
       labelAr: arQ.exclusiveBoardLabel,
@@ -663,15 +811,16 @@ export async function buildAskGuidedBootstrap(
     }
   );
 
-  // ── 4 Contextual Featured Smart Picks (Unique per squad, GW phase & style)
+  // ── 4 Contextual Featured Smart Picks (Unique per squad & GW phase)
   const featured = selectFeaturedGuidedQuestions({
     ctx,
-    style: managerStyle,
     signals: diagnosedSignals,
     catalogQuestions: questions,
   });
 
-  // ── Interactive Picker Datasets ──────────────────────────────────────────
+  // ── Interactive Picker Datasets (Full PL Pool + Bilingual AR/EN Search) ──
+  const aliasIndex = buildPlayerAliasIndex();
+
   const mySquadPlayers: AskGuidedPlayerOption[] = ctx.openGwState
     ? [...ctx.openGwState.starters, ...ctx.openGwState.bench].map((node) => ({
         id: node.player.id,
@@ -685,6 +834,7 @@ export async function buildAskGuidedBootstrap(
         ownershipPct: node.player.selectedByPercent ?? 0,
         status: node.player.status,
         isOwned: true,
+        searchText: buildPlayerSearchText(node.player, aliasIndex),
       }))
     : [];
 
@@ -695,6 +845,7 @@ export async function buildAskGuidedBootstrap(
       code: t.code,
       shortName: t.shortName,
       name: t.name,
+      searchText: buildClubSearchText(t),
     }));
 
   const topPlayersPool: AskGuidedPlayerOption[] = [...ctx.dataset.players]
@@ -705,7 +856,6 @@ export async function buildAskGuidedBootstrap(
         b.totalPoints - a.totalPoints ||
         (b.selectedByPercent ?? 0) - (a.selectedByPercent ?? 0)
     )
-    .slice(0, 260)
     .map((p) => ({
       id: p.id,
       code: p.code,
@@ -717,6 +867,7 @@ export async function buildAskGuidedBootstrap(
       ownershipPct: p.selectedByPercent ?? 0,
       status: p.status,
       isOwned: ctx.ownedPlayerIds.has(p.id),
+      searchText: buildPlayerSearchText(p, aliasIndex),
     }));
 
   return {
@@ -726,8 +877,6 @@ export async function buildAskGuidedBootstrap(
     plClubs,
     topPlayersPool,
     exclusiveStars,
-    managerStyle,
-    suggestedStyle,
   };
 }
 
@@ -984,12 +1133,9 @@ function buildSiteGuideAnswer(
 export async function answerAskGuidedQuestion(input: {
   questionId: string;
   params?: Record<string, string | number>;
-  style?: AskManagerStyle;
   ctx: AskSessionContext;
 }): Promise<AskGuidedAnswerPayload> {
   const { questionId, params = {}, ctx } = input;
-  const style: AskManagerStyle =
-    input.style ?? resolveDefaultManagerStyle(ctx.managerBadge?.overallRank);
   const arG = arGuided();
   const enG = enGuided();
   const linked = Boolean(ctx.openGwState);
@@ -1073,7 +1219,6 @@ export async function answerAskGuidedQuestion(input: {
       gwId: ctx.openGwId,
       linked,
       includeGeneral,
-      style,
       toolResult: res,
       ctx,
     });
@@ -1092,7 +1237,6 @@ export async function answerAskGuidedQuestion(input: {
       followUps: composed.followUps,
       gwId: ctx.openGwId,
       personalized: linked && !includeGeneral,
-      style,
     };
   }
 
@@ -1187,17 +1331,11 @@ export async function answerAskGuidedQuestion(input: {
         mode: "best_moves",
         gwId: ctx.openGwId,
         horizonGws: 5,
-        ...(style === "safe"
-          ? { allowHit: false }
-          : style === "aggressive"
-            ? { allowHit: true }
-            : {}),
       },
       ctx
     );
     const composed = composeBestTransferReply({
       gwId: ctx.openGwId,
-      style,
       toolResult: res,
       ctx,
     });
@@ -1216,7 +1354,6 @@ export async function answerAskGuidedQuestion(input: {
       followUps: composed.followUps,
       gwId: ctx.openGwId,
       personalized: true,
-      style,
     };
   }
 
@@ -1255,11 +1392,6 @@ export async function answerAskGuidedQuestion(input: {
         sellPlayer: targetPlayer.webName,
         gwId: ctx.openGwId,
         horizonGws: 5,
-        ...(style === "safe"
-          ? { allowHit: false }
-          : style === "aggressive"
-            ? { allowHit: true }
-            : {}),
       },
       ctx
     );
@@ -1284,24 +1416,46 @@ export async function answerAskGuidedQuestion(input: {
       followUps: composed.followUps,
       gwId: ctx.openGwId,
       personalized: true,
-      style,
     };
   }
 
-  // ── 5A) My Team: Evaluate User-Proposed Transfer (Out -> In) ─────────────
+  // ── 5A) My Team: Evaluate User-Proposed Transfer Bundle (1..15 Moves + WC/FH)
   if (questionId === "evaluate_my_transfer") {
-    const sellId = Number(params.sellId ?? 0);
-    const buyId = Number(params.buyId ?? 0);
-    const outP =
-      Number.isInteger(sellId) && sellId > 0
-        ? ctx.playerById.get(sellId) ?? null
-        : null;
-    const inP =
-      Number.isInteger(buyId) && buyId > 0
-        ? ctx.playerById.get(buyId) ?? null
-        : null;
+    const parseIdCsv = (raw: string | number | undefined): number[] => {
+      if (typeof raw === "number" && Number.isInteger(raw) && raw > 0) {
+        return [raw];
+      }
+      if (typeof raw !== "string") return [];
+      return raw
+        .split(",")
+        .map((v) => Number(v.trim()))
+        .filter((n) => Number.isInteger(n) && n > 0)
+        .slice(0, 15);
+    };
 
-    if (!linked || !outP || !inP) {
+    const sellIds =
+      params.sellIds !== undefined
+        ? parseIdCsv(params.sellIds)
+        : parseIdCsv(params.sellId);
+    const buyIds =
+      params.buyIds !== undefined
+        ? parseIdCsv(params.buyIds)
+        : parseIdCsv(params.buyId);
+
+    const resolvedMoveList: Array<{
+      outP: NonNullable<ReturnType<typeof ctx.playerById.get>>;
+      inP: NonNullable<ReturnType<typeof ctx.playerById.get>>;
+    }> = [];
+    const pairLen = Math.min(sellIds.length, buyIds.length, 15);
+    for (let i = 0; i < pairLen; i += 1) {
+      const outP = ctx.playerById.get(sellIds[i]!) ?? null;
+      const inP = ctx.playerById.get(buyIds[i]!) ?? null;
+      if (outP && inP) {
+        resolvedMoveList.push({ outP, inP });
+      }
+    }
+
+    if (!linked || resolvedMoveList.length === 0) {
       return {
         questionId,
         questionTextAr: arG.questions.evaluateTransferLabel,
@@ -1321,39 +1475,79 @@ export async function answerAskGuidedQuestion(input: {
       };
     }
 
+    const rawChip = typeof params.chipMode === "string" ? params.chipMode : "none";
+    const chipMode: "none" | "wildcard" | "freehit" =
+      rawChip === "wildcard" || rawChip === "freehit" ? rawChip : "none";
+
+    const firstPair = resolvedMoveList[0]!;
     const res = await executeAskTool(
       "get_transfer_recommendations",
       {
         mode: "evaluate_move",
-        sellPlayer: outP.id,
-        buyPlayer: inP.id,
+        ...(resolvedMoveList.length === 1
+          ? {
+              sellPlayer: firstPair.outP.id,
+              buyPlayer: firstPair.inP.id,
+            }
+          : {
+              moves: resolvedMoveList.map((m) => ({
+                sellPlayer: m.outP.id,
+                buyPlayer: m.inP.id,
+              })),
+            }),
         gwId: ctx.openGwId,
-        allowHit: style !== "safe",
+        allowHit: true,
+        chipMode,
       },
       ctx
     );
     const composed = composeEvaluateTransferReply({
       gwId: ctx.openGwId,
-      style,
-      outId: outP.id,
-      outName: outP.webName,
-      inId: inP.id,
-      inName: inP.webName,
+      outId: firstPair.outP.id,
+      outName: firstPair.outP.webName,
+      inId: firstPair.inP.id,
+      inName: firstPair.inP.webName,
       toolResult: res,
       ctx,
     });
 
+    const chipLabelAr =
+      chipMode === "wildcard"
+        ? arG.verdicts.evalBundleChipTagWc
+        : chipMode === "freehit"
+          ? arG.verdicts.evalBundleChipTagFh
+          : "";
+    const chipLabelEn =
+      chipMode === "wildcard"
+        ? enG.verdicts.evalBundleChipTagWc
+        : chipMode === "freehit"
+          ? enG.verdicts.evalBundleChipTagFh
+          : "";
+
+    const movesSummary =
+      resolvedMoveList.length <= 2
+        ? resolvedMoveList
+            .map((m) => `${m.outP.webName} → ${m.inP.webName}`)
+            .join(" + ")
+        : null;
+
+    const qTextAr = movesSummary
+      ? `${movesSummary}${chipLabelAr}`
+      : `${format(arG.verdicts.evalBundleLabel, { count: resolvedMoveList.length })}${chipLabelAr}`;
+    const qTextEn = movesSummary
+      ? `${movesSummary}${chipLabelEn}`
+      : `${format(enG.verdicts.evalBundleLabel, { count: resolvedMoveList.length })}${chipLabelEn}`;
+
     return {
       questionId,
-      questionTextAr: `${outP.webName} → ${inP.webName}`,
-      questionTextEn: `${outP.webName} → ${inP.webName}`,
+      questionTextAr: qTextAr,
+      questionTextEn: qTextEn,
       answerAr: composed.answerAr,
       answerEn: composed.answerEn,
       blocks: res.uiBlock ? [res.uiBlock] : [],
       followUps: composed.followUps,
       gwId: ctx.openGwId,
       personalized: true,
-      style,
     };
   }
 
@@ -1399,7 +1593,6 @@ export async function answerAskGuidedQuestion(input: {
         mode: "buy_target",
         buyPlayer: targetPlayer.id,
         gwId: ctx.openGwId,
-        ...(style === "safe" ? { allowHit: false } : {}),
       },
       ctx
     );
@@ -1427,7 +1620,6 @@ export async function answerAskGuidedQuestion(input: {
       followUps: composed.followUps,
       gwId: ctx.openGwId,
       personalized: true,
-      style,
     };
   }
 
@@ -1466,7 +1658,6 @@ export async function answerAskGuidedQuestion(input: {
     const composed = composeCompareOrStartBenchReply({
       gwId: ctx.openGwId,
       mode: "start_vs_bench",
-      style,
       linked,
       toolResult: res,
       ctx,
@@ -1490,7 +1681,6 @@ export async function answerAskGuidedQuestion(input: {
       followUps: composed.followUps,
       gwId: ctx.openGwId,
       personalized: linked,
-      style,
     };
   }
 
@@ -1552,27 +1742,28 @@ export async function answerAskGuidedQuestion(input: {
         ? (res.uiBlock as AskLiveImpactBlock)
         : null;
 
+    if (block) {
+      const composed = composeLiveRankReply({ block });
+      return {
+        questionId,
+        questionTextAr: arG.questions.myLiveRankLabel,
+        questionTextEn: enG.questions.myLiveRankLabel,
+        answerAr: composed.answerAr,
+        answerEn: composed.answerEn,
+        blocks: [block],
+        followUps: composed.followUps,
+        gwId: block.gwId,
+        personalized: true,
+      };
+    }
+
     return {
       questionId,
       questionTextAr: arG.questions.myLiveRankLabel,
       questionTextEn: enG.questions.myLiveRankLabel,
-      answerAr: block
-        ? format(arG.answers.liveRankLinked, {
-            gw: block.gwId,
-            pts: block.livePoints ?? 0,
-            safety: block.safetyScore ?? 0,
-            rank: block.liveRank ? `#${numFmt.format(block.liveRank)}` : "—",
-          })
-        : format(arG.answers.liveRankGuest, { gw: activeGw }),
-      answerEn: block
-        ? format(enG.answers.liveRankLinked, {
-            gw: block.gwId,
-            pts: block.livePoints ?? 0,
-            safety: block.safetyScore ?? 0,
-            rank: block.liveRank ? `#${numFmt.format(block.liveRank)}` : "—",
-          })
-        : format(enG.answers.liveRankGuest, { gw: activeGw }),
-      blocks: block ? [block] : [],
+      answerAr: format(arG.answers.liveRankGuest, { gw: activeGw }),
+      answerEn: format(enG.answers.liveRankGuest, { gw: activeGw }),
+      blocks: [],
       followUps: [
         {
           questionId: "gw_fixtures_deadline",
@@ -1590,7 +1781,7 @@ export async function answerAskGuidedQuestion(input: {
     };
   }
 
-  // ── 7B) My Team: Live What-If Goal Simulation ────────────────────────────
+  // ── 7B) My Team: Live What-If Simulation (Goal / Assist / CS / Cards) ────
   if (questionId === "live_what_if") {
     const playerId = Number(params.playerId ?? 0);
     const targetPlayer =
@@ -1604,8 +1795,8 @@ export async function answerAskGuidedQuestion(input: {
     if (!linked || !targetPlayer) {
       return {
         questionId,
-        questionTextAr: arG.questions.myLiveRankLabel,
-        questionTextEn: enG.questions.myLiveRankLabel,
+        questionTextAr: arG.questions.liveWhatIfCustomLabel,
+        questionTextEn: enG.questions.liveWhatIfCustomLabel,
         answerAr: format(arG.answers.liveRankGuest, { gw: activeGw }),
         answerEn: format(enG.answers.liveRankGuest, { gw: activeGw }),
         blocks: [{ kind: "link_fpl_prompt", reason: "live_needed" }],
@@ -1621,12 +1812,47 @@ export async function answerAskGuidedQuestion(input: {
       };
     }
 
+    const rawEv = typeof params.event === "string" ? params.event : "goal";
+    const whatIfEvent:
+      | "goal"
+      | "assist"
+      | "clean_sheet"
+      | "yellow_card"
+      | "red_card" =
+      rawEv === "assist" ||
+      rawEv === "clean_sheet" ||
+      rawEv === "yellow_card" ||
+      rawEv === "red_card"
+        ? rawEv
+        : "goal";
+
+    const evLabelAr =
+      whatIfEvent === "assist"
+        ? arG.pickers.whatIfEventAssist
+        : whatIfEvent === "clean_sheet"
+          ? arG.pickers.whatIfEventCs
+          : whatIfEvent === "yellow_card"
+            ? arG.pickers.whatIfEventYellow
+            : whatIfEvent === "red_card"
+              ? arG.pickers.whatIfEventRed
+              : arG.pickers.whatIfEventGoal;
+    const evLabelEn =
+      whatIfEvent === "assist"
+        ? enG.pickers.whatIfEventAssist
+        : whatIfEvent === "clean_sheet"
+          ? enG.pickers.whatIfEventCs
+          : whatIfEvent === "yellow_card"
+            ? enG.pickers.whatIfEventYellow
+            : whatIfEvent === "red_card"
+              ? enG.pickers.whatIfEventRed
+              : enG.pickers.whatIfEventGoal;
+
     const res = await executeAskTool(
       "get_live_rank_and_alltime",
       {
         mode: "what_if",
-        player: targetPlayer.webName,
-        whatIfEvent: "goal",
+        player: targetPlayer.id,
+        whatIfEvent,
       },
       ctx
     );
@@ -1639,37 +1865,70 @@ export async function answerAskGuidedQuestion(input: {
       ? `${wi.pointsDelta >= 0 ? "+" : ""}${wi.pointsDelta.toFixed(1)}`
       : "0";
     const rankStr = wi ? `#${numFmt.format(wi.projectedRank)}` : "—";
+    const isCustomEvent = whatIfEvent !== "goal";
 
     return {
       questionId,
-      questionTextAr: format(arG.questions.sigLiveWhatIfLabel, {
-        player: targetPlayer.webName,
-      }),
-      questionTextEn: format(enG.questions.sigLiveWhatIfLabel, {
-        player: targetPlayer.webName,
-      }),
-      answerAr: wi
-        ? format(arG.answers.liveWhatIfAnswer, {
+      questionTextAr: isCustomEvent
+        ? format(arG.answers.liveWhatIfEventQuestion, {
             player: targetPlayer.webName,
-            gw: block?.gwId ?? activeGw,
-            delta: signedDelta,
-            rank: rankStr,
+            event: evLabelAr,
           })
+        : format(arG.questions.sigLiveWhatIfLabel, {
+            player: targetPlayer.webName,
+          }),
+      questionTextEn: isCustomEvent
+        ? format(enG.answers.liveWhatIfEventQuestion, {
+            player: targetPlayer.webName,
+            event: evLabelEn,
+          })
+        : format(enG.questions.sigLiveWhatIfLabel, {
+            player: targetPlayer.webName,
+          }),
+      answerAr: wi
+        ? isCustomEvent
+          ? format(arG.answers.liveWhatIfEventAnswer, {
+              event: evLabelAr,
+              player: targetPlayer.webName,
+              gw: block?.gwId ?? activeGw,
+              delta: signedDelta,
+              rank: rankStr,
+            })
+          : format(arG.answers.liveWhatIfAnswer, {
+              player: targetPlayer.webName,
+              gw: block?.gwId ?? activeGw,
+              delta: signedDelta,
+              rank: rankStr,
+            })
         : format(arG.answers.liveWhatIfUnavailable, {
             player: targetPlayer.webName,
           }),
       answerEn: wi
-        ? format(enG.answers.liveWhatIfAnswer, {
-            player: targetPlayer.webName,
-            gw: block?.gwId ?? activeGw,
-            delta: signedDelta,
-            rank: rankStr,
-          })
+        ? isCustomEvent
+          ? format(enG.answers.liveWhatIfEventAnswer, {
+              event: evLabelEn,
+              player: targetPlayer.webName,
+              gw: block?.gwId ?? activeGw,
+              delta: signedDelta,
+              rank: rankStr,
+            })
+          : format(enG.answers.liveWhatIfAnswer, {
+              player: targetPlayer.webName,
+              gw: block?.gwId ?? activeGw,
+              delta: signedDelta,
+              rank: rankStr,
+            })
         : format(enG.answers.liveWhatIfUnavailable, {
             player: targetPlayer.webName,
           }),
       blocks: block ? [block] : [],
       followUps: [
+        {
+          questionId: "live_what_if",
+          labelAr: arG.verdicts.fuLiveWhatIfCustom,
+          labelEn: enG.verdicts.fuLiveWhatIfCustom,
+          pickerKind: "live_what_if_player",
+        },
         {
           questionId: "live_threats",
           labelAr: arG.questions.sigLiveThreatsLabel,
@@ -1777,7 +2036,13 @@ export async function answerAskGuidedQuestion(input: {
       { scope: isSquad ? "my_squad" : "top_movers", direction: "both" },
       ctx
     );
-    const squadSafeTonight = Boolean(isSquad && res.llmData.squadSafeTonight);
+    const composed = composePriceOutlookReply({
+      gwId: ctx.openGwId,
+      isSquadScope: isSquad,
+      linked,
+      toolResult: res,
+      ctx,
+    });
     return {
       questionId,
       questionTextAr:
@@ -1788,29 +2053,10 @@ export async function answerAskGuidedQuestion(input: {
         questionId === "my_price_shield"
           ? enG.questions.myPriceShieldLabel
           : enG.questions.priceChangesLabel,
-      answerAr: isSquad
-        ? squadSafeTonight
-          ? arG.answers.priceSquadSafe
-          : arG.answers.priceSquadLinked
-        : arG.answers.priceMarket,
-      answerEn: isSquad
-        ? squadSafeTonight
-          ? enG.answers.priceSquadSafe
-          : enG.answers.priceSquadLinked
-        : enG.answers.priceMarket,
+      answerAr: composed.answerAr,
+      answerEn: composed.answerEn,
       blocks: res.uiBlock ? [res.uiBlock] : [],
-      followUps: [
-        {
-          questionId: "my_best_transfer",
-          labelAr: format(arG.questions.myTransferLabel, { gw: ctx.openGwId }),
-          labelEn: format(enG.questions.myTransferLabel, { gw: ctx.openGwId }),
-        },
-        {
-          questionId: "scout_differentials",
-          labelAr: arG.questions.scoutDiffsLabel,
-          labelEn: enG.questions.scoutDiffsLabel,
-        },
-      ],
+      followUps: composed.followUps,
       gwId: ctx.openGwId,
       personalized: isSquad,
     };
@@ -1841,9 +2087,6 @@ export async function answerAskGuidedQuestion(input: {
         ? Math.round(rawMaxPrice)
         : null;
 
-    const diffCapPct =
-      style === "aggressive" ? 10 : style === "safe" ? 20 : 15;
-
     const toolArgs =
       questionId === "scout_by_filter"
         ? {
@@ -1851,24 +2094,22 @@ export async function answerAskGuidedQuestion(input: {
             sortBy: requestedMetric,
             positionId,
             maxPriceTenths,
-            maxOwnershipPct:
-              requestedMetric === "differential" ? diffCapPct : null,
+            maxOwnershipPct: requestedMetric === "differential" ? 15 : null,
             excludeOwned: linked,
             limit: 6,
           }
         : questionId === "scout_differentials"
           ? {
               mode: "recommend",
-              sortBy: style === "safe" ? "horizon_xpts" : "differential",
-              maxOwnershipPct: diffCapPct,
+              sortBy: "differential",
+              maxOwnershipPct: 15,
               excludeOwned: linked,
               limit: 6,
             }
           : questionId === "scout_xpts"
             ? {
                 mode: "recommend",
-                sortBy:
-                  style === "aggressive" ? "haul_prob" : "horizon_xpts",
+                sortBy: "horizon_xpts",
                 excludeOwned: linked,
                 limit: 6,
               }
@@ -1915,7 +2156,6 @@ export async function answerAskGuidedQuestion(input: {
 
     const composed = composeScoutReply({
       gwId: ctx.openGwId,
-      style,
       linked,
       toolResult: res,
       ctx,
@@ -1954,18 +2194,18 @@ export async function answerAskGuidedQuestion(input: {
       followUps: composed.followUps,
       gwId: ctx.openGwId,
       personalized: linked,
-      style,
     };
   }
 
-  // ── 10) Players & Market: Compare 2 Players ──────────────────────────────
-  if (questionId === "compare_two_players") {
-    const idA = Number(params.playerA ?? 0);
-    const idB = Number(params.playerB ?? 0);
-    const pA = ctx.playerById.get(idA) ?? null;
-    const pB = ctx.playerById.get(idB) ?? null;
+  // ── 10A) Players & Market: Single-Player Dossier (Buy / Hold / Avoid) ────
+  if (questionId === "player_dossier") {
+    const playerId = Number(params.playerId ?? 0);
+    const targetPlayer =
+      Number.isInteger(playerId) && playerId > 0
+        ? ctx.playerById.get(playerId) ?? null
+        : null;
 
-    if (!pA || !pB) {
+    if (!targetPlayer) {
       return answerAskGuidedQuestion({
         questionId: "scout_xpts",
         ctx,
@@ -1974,7 +2214,56 @@ export async function answerAskGuidedQuestion(input: {
 
     const res = await executeAskTool(
       "compare_players",
-      { players: [pA.id, pB.id], horizonGws: 5 },
+      { players: [targetPlayer.id], horizonGws: 5 },
+      ctx
+    );
+    const composed = composePlayerDossierReply({
+      gwId: ctx.openGwId,
+      linked,
+      toolResult: res,
+      ctx,
+    });
+
+    return {
+      questionId,
+      questionTextAr: format(arG.verdicts.fuPlayerDossier, {
+        player: targetPlayer.webName,
+      }),
+      questionTextEn: format(enG.verdicts.fuPlayerDossier, {
+        player: targetPlayer.webName,
+      }),
+      answerAr: composed.answerAr,
+      answerEn: composed.answerEn,
+      blocks: res.uiBlock ? [res.uiBlock] : [],
+      followUps: composed.followUps,
+      gwId: ctx.openGwId,
+      personalized: linked,
+    };
+  }
+
+  // ── 10) Players & Market: Compare 2 or 3 Players ─────────────────────────
+  if (questionId === "compare_two_players") {
+    const idA = Number(params.playerA ?? 0);
+    const idB = Number(params.playerB ?? 0);
+    const idC = Number(params.playerC ?? 0);
+    const pA = ctx.playerById.get(idA) ?? null;
+    const pB = ctx.playerById.get(idB) ?? null;
+    const pC =
+      Number.isInteger(idC) && idC > 0 && idC !== idA && idC !== idB
+        ? ctx.playerById.get(idC) ?? null
+        : null;
+
+    if (!pA || !pB) {
+      return answerAskGuidedQuestion({
+        questionId: "scout_xpts",
+        ctx,
+      });
+    }
+
+    const playerIds = pC ? [pA.id, pB.id, pC.id] : [pA.id, pB.id];
+    const res = await executeAskTool(
+      "compare_players",
+      { players: playerIds, horizonGws: 5 },
       ctx
     );
     const composed = composeCompareOrStartBenchReply({
@@ -1985,10 +2274,14 @@ export async function answerAskGuidedQuestion(input: {
       ctx,
     });
 
+    const title = pC
+      ? `${pA.webName} vs ${pB.webName} vs ${pC.webName}`
+      : `${pA.webName} vs ${pB.webName}`;
+
     return {
       questionId,
-      questionTextAr: `${pA.webName} vs ${pB.webName}`,
-      questionTextEn: `${pA.webName} vs ${pB.webName}`,
+      questionTextAr: title,
+      questionTextEn: title,
       answerAr: composed.answerAr,
       answerEn: composed.answerEn,
       blocks: res.uiBlock ? [res.uiBlock] : [],
@@ -2586,7 +2879,10 @@ export async function answerAskGuidedQuestion(input: {
       { topic },
       ctx
     );
-    const hasBlock = Boolean(res.uiBlock);
+    const intelBlock =
+      res.uiBlock?.kind === "doctor_intel"
+        ? (res.uiBlock as AskDoctorIntelBlock)
+        : null;
 
     const qAr =
       questionId === "injuries_cards"
@@ -2605,24 +2901,26 @@ export async function answerAskGuidedQuestion(input: {
             ? format(enG.questions.predictedLineupsLabel, { gw: ctx.openGwId })
             : enG.questions.doctorArticlesLabel;
 
-    const aAr = !hasBlock
-      ? format(arG.answers.noIntelItems, { gw: ctx.openGwId })
-      : questionId === "injuries_cards"
-        ? arG.answers.injuriesAnswer
-        : questionId === "press_conferences"
-          ? format(arG.answers.pressConfsAnswer, { gw: ctx.openGwId })
-          : questionId === "predicted_lineups"
-            ? format(arG.answers.lineupsAnswer, { gw: ctx.openGwId })
-            : arG.answers.articlesAnswer;
-    const aEn = !hasBlock
-      ? format(enG.answers.noIntelItems, { gw: ctx.openGwId })
-      : questionId === "injuries_cards"
-        ? enG.answers.injuriesAnswer
-        : questionId === "press_conferences"
-          ? format(enG.answers.pressConfsAnswer, { gw: ctx.openGwId })
-          : questionId === "predicted_lineups"
-            ? format(enG.answers.lineupsAnswer, { gw: ctx.openGwId })
-            : enG.answers.articlesAnswer;
+    if (intelBlock && intelBlock.items.length > 0) {
+      const composed = composeDoctorIntelReply({
+        topic,
+        gwId: ctx.openGwId,
+        linked,
+        block: intelBlock,
+        ctx,
+      });
+      return {
+        questionId,
+        questionTextAr: qAr,
+        questionTextEn: qEn,
+        answerAr: composed.answerAr,
+        answerEn: composed.answerEn,
+        blocks: [intelBlock],
+        followUps: composed.followUps,
+        gwId: ctx.openGwId,
+        personalized: linked,
+      };
+    }
 
     const sectionHref =
       questionId === "injuries_cards"
@@ -2633,33 +2931,31 @@ export async function answerAskGuidedQuestion(input: {
             ? "/lineups"
             : "/news";
 
-    const blocks: AskUiBlock[] = res.uiBlock
-      ? [res.uiBlock]
-      : [
+    const blocks: AskUiBlock[] = [
+      {
+        kind: "site_guide_card",
+        badgeKey: "intel",
+        titleAr: qAr,
+        titleEn: qEn,
+        highlightsAr: [],
+        highlightsEn: [],
+        actions: [
           {
-            kind: "site_guide_card",
-            badgeKey: "intel",
-            titleAr: qAr,
-            titleEn: qEn,
-            highlightsAr: [],
-            highlightsEn: [],
-            actions: [
-              {
-                labelAr: qAr,
-                labelEn: qEn,
-                href: sectionHref,
-                primary: true,
-              },
-            ],
+            labelAr: qAr,
+            labelEn: qEn,
+            href: sectionHref,
+            primary: true,
           },
-        ];
+        ],
+      },
+    ];
 
     return {
       questionId,
       questionTextAr: qAr,
       questionTextEn: qEn,
-      answerAr: aAr,
-      answerEn: aEn,
+      answerAr: format(arG.answers.noIntelItems, { gw: ctx.openGwId }),
+      answerEn: format(enG.answers.noIntelItems, { gw: ctx.openGwId }),
       blocks,
       followUps: [
         {
@@ -2824,8 +3120,44 @@ export async function answerAskGuidedQuestion(input: {
     };
   }
 
-  // ── 18) Exclusive Teams: All-Time Managers Consensus Stats ───────────────
-  if (questionId === "all_time_consensus") {
+  // ── 18) Exclusive Teams: All-Time Consensus & Squad-vs-All-Time Compare ──
+  if (
+    questionId === "all_time_consensus" ||
+    questionId === "squad_vs_all_time"
+  ) {
+    const isCompareMode = questionId === "squad_vs_all_time";
+    const qLabelAr = isCompareMode
+      ? arG.questions.squadVsAllTimeLabel
+      : arG.questions.allTimeConsensusLabel;
+    const qLabelEn = isCompareMode
+      ? enG.questions.squadVsAllTimeLabel
+      : enG.questions.allTimeConsensusLabel;
+
+    if (isCompareMode && !linked) {
+      return {
+        questionId,
+        questionTextAr: qLabelAr,
+        questionTextEn: qLabelEn,
+        answerAr: format(arG.answers.lineupAuditGuest, { gw: ctx.openGwId }),
+        answerEn: format(enG.answers.lineupAuditGuest, { gw: ctx.openGwId }),
+        blocks: [{ kind: "link_fpl_prompt", reason: "squad_needed" }],
+        followUps: [
+          {
+            questionId: "all_time_consensus",
+            labelAr: arG.questions.allTimeConsensusLabel,
+            labelEn: enG.questions.allTimeConsensusLabel,
+          },
+          {
+            questionId: "all_time_number_one",
+            labelAr: arG.questions.allTimeOneLabel,
+            labelEn: enG.questions.allTimeOneLabel,
+          },
+        ],
+        gwId: activeGw,
+        personalized: false,
+      };
+    }
+
     const exclusiveSvc = await loadExclusiveService();
     const board = exclusiveSvc
       ? await exclusiveSvc.getExclusiveCategoryBoard("ALL_TIME").catch(() => null)
@@ -2841,8 +3173,8 @@ export async function answerAskGuidedQuestion(input: {
     if (!stats || stats.managersCount === 0) {
       return {
         questionId,
-        questionTextAr: arG.questions.allTimeConsensusLabel,
-        questionTextEn: enG.questions.allTimeConsensusLabel,
+        questionTextAr: qLabelAr,
+        questionTextEn: qLabelEn,
         answerAr: arG.answers.allTimeConsensusEmpty,
         answerEn: enG.answers.allTimeConsensusEmpty,
         blocks: [
@@ -2912,50 +3244,24 @@ export async function answerAskGuidedQuestion(input: {
       exploreHref: "/exclusive-teams/all-time",
     };
 
-    const topCap = stats.mostCaptained[0];
-    const topSel = stats.mostSelected[0];
+    const composed = composeAllTimeConsensusOrCompareReply({
+      mode: isCompareMode ? "squad_vs_all_time" : "consensus",
+      gwId: statsGw,
+      linked,
+      stats,
+      ctx,
+    });
 
     return {
       questionId,
-      questionTextAr: arG.questions.allTimeConsensusLabel,
-      questionTextEn: enG.questions.allTimeConsensusLabel,
-      answerAr:
-        topCap && topSel
-          ? format(arG.answers.allTimeConsensusAnswer, {
-              count: stats.managersCount,
-              gw: statsGw,
-              topCap: topCap.webName,
-              capPct: topCap.percent,
-              topSel: topSel.webName,
-              selPct: topSel.percent,
-            })
-          : arG.answers.allTimeConsensusEmpty,
-      answerEn:
-        topCap && topSel
-          ? format(enG.answers.allTimeConsensusAnswer, {
-              count: stats.managersCount,
-              gw: statsGw,
-              topCap: topCap.webName,
-              capPct: topCap.percent,
-              topSel: topSel.webName,
-              selPct: topSel.percent,
-            })
-          : enG.answers.allTimeConsensusEmpty,
+      questionTextAr: qLabelAr,
+      questionTextEn: qLabelEn,
+      answerAr: composed.answerAr,
+      answerEn: composed.answerEn,
       blocks: [block],
-      followUps: [
-        {
-          questionId: "all_time_number_one",
-          labelAr: arG.questions.allTimeOneLabel,
-          labelEn: enG.questions.allTimeOneLabel,
-        },
-        {
-          questionId: "my_captain",
-          labelAr: format(arG.questions.myCaptainLabel, { gw: ctx.openGwId }),
-          labelEn: format(enG.questions.myCaptainLabel, { gw: ctx.openGwId }),
-        },
-      ],
+      followUps: composed.followUps,
       gwId: statsGw,
-      personalized: false,
+      personalized: linked,
     };
   }
 

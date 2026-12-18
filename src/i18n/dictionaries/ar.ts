@@ -5162,6 +5162,9 @@ export const ar: Dictionary = {
       transferInTag: "شراء",
       transferFreeBadge: "مجاني",
       transferHitBadge: "سالب {hit}",
+      transferChipWildcard: "وايلد كارد · بدون سالب",
+      transferChipFreeHit: "فري هيت · جولة واحدة",
+      transferMoveCountBadge: "{count} تبديلات",
       transferGainGw: "الجولة: \u2066{val}\u2069 نقطة",
       transferGainHorizon: "{gws} جولات: \u2066{val}\u2069 نقطة",
       transferNetGain: "الصافي: \u2066{val}\u2069 نقطة",
@@ -5249,6 +5252,11 @@ export const ar: Dictionary = {
       auditFormation: "الخطة",
       auditCaptain: "الكابتن",
       auditVice: "النائب",
+      auditBestXiHeading: "أفضل 11 أساسياً",
+      lineGkp: "حراسة",
+      lineDef: "دفاع",
+      lineMid: "وسط",
+      lineFwd: "هجوم",
       auditBenchOrder: "ترتيب الدكة",
       benchSlotLabel: "بديل {n}",
       auditOpenPlanner: "افتح المخطط",
@@ -5435,16 +5443,18 @@ export const ar: Dictionary = {
       urgentTag: "تنبيه عاجل",
       customTag: "إجابة الدكتور",
       followUpsTitle: "اسأل أيضاً",
-      styleBarLabel: "أسلوب التحليل",
-      styleMatchedHint: "مقترح لترتيبك",
-      styleSafe: "آمن",
-      styleSafeDesc: "حماية الترتيب و EO",
-      styleBalanced: "متوازن",
-      styleBalancedDesc: "توازن النقاط والمخاطرة",
-      styleAggressive: "هجومي",
-      styleAggressiveDesc: "ديفرينشال ومطاردة ترتيب",
-      styleBadgeSafe: "أسلوب آمن",
-      styleBadgeAggressive: "أسلوب هجومي",
+      smartSearchPlaceholder:
+        "ابحث عن سؤال، لاعب (عربي أو إنجليزي)، نادٍ، أو مشهور...",
+      smartSearchClear: "مسح البحث",
+      smartSearchEmpty:
+        "لا توجد نتائج مطابقة — جرّب اسم لاعب آخر أو تصفح الأقسام بالأسفل.",
+      smartSearchQuestionsGroup: "أسئلة مطابقة",
+      smartSearchPlayersGroup: "لاعبو البريميرليج",
+      smartSearchClubsGroup: "الأندية",
+      smartSearchStarsGroup: "تشكيلات المشاهير",
+      smartSearchActionDossier: "تقييم",
+      smartSearchActionReplace: "بديل",
+      smartSearchActionBuy: "شراء",
       categories: {
         all: "الكل",
         my_team: "فريقي",
@@ -5460,8 +5470,9 @@ export const ar: Dictionary = {
         searchPlaceholder: "ابحث باسم اللاعب أو النادي...",
         mySquadTitle: "اختر اللاعب الذي تريد استبداله من تشكيلتك",
         mySquadEmpty: "اربط رقم فريقك أولاً لتختار لاعباً من تشكيلتك الـ 15.",
-        compareTitle: "اختر لاعبين من الدوري الإنجليزي للمقارنة",
+        compareTitle: "اختر 2 أو 3 لاعبين من البريميرليج للمقارنة",
         compareHint: "اختر لاعبين ({count}/2)",
+        compareHintThree: "اختر 2 أو 3 لاعبين ({count}/3)",
         clubTitle: "اختر أي نادٍ في البريميرليج لعرض ملفه الكامل",
         exclusiveStarTitle: "اختر أي نجم من التشكيلات الحصرية لعرض نقاطه وتشكيلته",
         exclusiveStarEmpty: "لا توجد تشكيلات حصرية متاحة حالياً.",
@@ -5489,6 +5500,26 @@ export const ar: Dictionary = {
         evalTransferBudgetHint: "الميزانية المتاحة لهذا التبديل: {budget}",
         evalTransferBack: "تغيير اللاعب المُباع",
         evalTransferOverBudget: "فوق الميزانية",
+        evalMultiTitle: "بناء وتقييم تبديلاتك (من 1 حتى 15 تبديلاً)",
+        evalMultiSubtitle:
+          "أضف تبديلاً واحداً أو حزمة متعددة التبديلات (أو وايلد كارد / فري هيت) ليقيّمها الدكتور معاً",
+        evalStagedCount: "{count} تبديلات جاهزة",
+        evalStagedSingle: "تبديل واحد جاهز",
+        evalLiveBank: "البنك المتبقي",
+        evalLiveHit: "التكلفة",
+        evalChipNone: "عادي",
+        evalChipWc: "وايلد كارد",
+        evalChipFh: "فري هيت",
+        evalAddAnotherMove: "+ أضف تبديلاً آخر",
+        evalSubmitBundle: "قيّم التبديلات الآن ({count})",
+        evalSubmitSingle: "قيّم هذا التبديل الآن",
+        evalRemoveMove: "حذف التبديل",
+        evalClubCapLiveWarn:
+          "تنبيه 3/3: لديك أكثر من 3 لاعبين من {club} في التشكيلة المقترحة",
+        evalOverBudgetLiveNote:
+          "عجز {deficit} — أضف تبديلاً آخر لتوفير الميزانية أو عدّل اختياراتك",
+        evalMaxMovesReached: "وصلت للحد الأقصى (15 تبديلاً)",
+        evalNoMoreSquad: "تم إدراج جميع لاعبي تشكيلتك الـ 15.",
         buyTargetTitle: "اختر اللاعب الذي تريد شراءه لتشكيلتك",
         startBenchTitle: "اختر لاعبين من تشكيلتك للمقارنة للجولة {gw}",
         startBenchConfirm: "حدّد من يبدأ أساسياً",
@@ -5504,6 +5535,16 @@ export const ar: Dictionary = {
         scoutMetricValue: "أفضل قيمة",
         scoutMetricDefcon: "ديفكون",
         scoutFilterConfirm: "اعرض أفضل الترشيحات",
+        singlePlayerTitle: "اختر أي لاعب لعرض ملفه وتقييمه الكامل",
+        whatIfTitle: "اختر لاعباً والحدث لمحاكاة أثره على ترتيبك الحي",
+        whatIfEventLabel: "الحدث",
+        whatIfEventGoal: "هدف",
+        whatIfEventAssist: "أسيست",
+        whatIfEventCs: "كلين شيت",
+        whatIfEventYellow: "بطاقة صفراء",
+        whatIfEventRed: "طرد",
+        whatIfSquadTab: "لاعبي فريقي",
+        whatIfRivalsTab: "أخطر نجوم الدوري",
         noPlayersMatch: "لا يوجد لاعب يطابق هذا البحث.",
       },
       questions: {
@@ -5554,14 +5595,24 @@ export const ar: Dictionary = {
         myTransferSub: "أقوى التبديلات أو تأجيل التبديل حسب ميزانيتك وعدد تبديلاتك",
         replaceMyPlayerLabel: "بديل لاعب محدد من فريقي",
         replaceMyPlayerSub: "اختر أي لاعب من تشكيلتك لترى أفضل بديلين قانونيين",
-        evaluateTransferLabel: "قيّم تبديلاً في بالي (بيع ← شراء)",
-        evaluateTransferSub: "اختر لاعباً من فريقك ولاعباً من السوق لحساب السالب 4 والمكسب الصافي",
+        evaluateTransferLabel: "قيّم تبديلاً أو حزمة تبديلات (1 إلى 15)",
+        evaluateTransferSub:
+          "اختر تبديلاً واحداً أو عدة تبديلات (أو وايلد كارد / فري هيت) لحساب السالب والمكسب الصافي",
         buyTargetLabel: "كيف أشتري لاعباً معيّناً من تشكيلتي؟",
         buyTargetSub: "اختر أي نجم في الدوري لترى أفضل مسارات شرائه بتبديل أو تبديلين",
         startVsBenchLabel: "أبدأ بمين أساسي؟ (مقارنة دكة/أساسي)",
         startVsBenchSub: "اختر لاعبين من تشكيلتك لتحديد الأحق بالأساسي في الجولة {gw}",
         scoutFilterLabel: "رشّح لي لاعباً حسب المركز والميزانية",
         scoutFilterSub: "فلتر حسب المركز والسعر والأولوية مع استبعاد لاعبيك المملوكين",
+        playerDossierLabel: "ملف وتقييم أي لاعب (أشتريه أم أحتفظ به؟)",
+        playerDossierSub:
+          "ابحث بالعربي أو الإنجليزي عن أي لاعب لعرض أرقامه وجدوله وحكم الدكتور",
+        squadVsAllTimeLabel: "مقارنة تشكيلتي مع إجماع المصنفين التاريخيين",
+        squadVsAllTimeSub:
+          "كم لاعباً تشاركهم؟ ومن أخطر نجم لديهم وغير موجود في فريقك؟",
+        liveWhatIfCustomLabel: "محاكاة «ماذا لو؟» لأي لاعب في الجولة الحية",
+        liveWhatIfCustomSub:
+          "اختر أي لاعب من فريقك أو الدوري لحساب قفزة ترتيبك لو سجل أو صنع",
         myChipsLabel: "أفضل توقيت للخواص المتبقية",
         myChipsSub: "رادار الخواص المتبقية وأفضل الجولات لاستخدام كل خاصية",
         myLiveRankLabel: "ترتيبي المباشر وأخطر التهديدات",
@@ -5575,8 +5626,9 @@ export const ar: Dictionary = {
         scoutXptsSub: "أقوى توقعات النقاط للـ 5 جولات القادمة في كل المراكز",
         marketLeaderboardLabel: "متصدرو إحصائيات الدوري",
         marketLeaderboardSub: "الهدافون، الأغلى سعراً، النقاط، xGI والمزيد",
-        comparePlayersLabel: "قارن بين أي لاعبين وجهاً لوجه",
-        comparePlayersSub: "اختر لاعبين لمقارنة النقاط المتوقعة والجدول وفرصة الـ \u2066+10\u2069 نقاط",
+        comparePlayersLabel: "قارن بين 2 أو 3 لاعبين وجهاً لوجه",
+        comparePlayersSub:
+          "اختر لاعبين أو ثلاثة لمقارنة النقاط المتوقعة والجدول وفرصة الـ \u2066+10\u2069 نقاط",
         priceChangesLabel: "تغيرات الأسعار المتوقعة الليلة",
         priceChangesSub: "اللاعبون الأقرب للارتفاع \u2066+£0.1m\u2069 أو الانخفاض \u2066-£0.1m\u2069",
         dreamTeamLabel: "تشكيلة الأحلام الرسمية",
@@ -5667,6 +5719,9 @@ export const ar: Dictionary = {
           "لم تتوفر خطة مباشرة قانونية لشراء **{player}** حالياً من ميزانيتك الحالية — يمكنك تجربة تبديلات أوسع من مخطط الجولات.",
         liveWhatIfAnswer:
           "محاكاة هدف للاعب **{player}** في الجولة {gw}: سيضيف لك صافي **{delta} نقطة فعّالة** ليصل ترتيبك المتوقع إلى **{rank}**.",
+        liveWhatIfEventAnswer:
+          "محاكاة **{event}** للاعب **{player}** في الجولة {gw}: الأثر الصافي على نقاطك الفعّالة هو **{delta} نقطة** ليصل ترتيبك المتوقع إلى **{rank}**.",
+        liveWhatIfEventQuestion: "ماذا لو: {player} ({event})؟",
         liveWhatIfUnavailable:
           "تعذّر حساب محاكاة «ماذا لو» للاعب **{player}** حالياً. يمكنك متابعة الترتيب المباشر بالكامل من صفحة اللايف.",
         liveThreatsAnswer:
@@ -5734,14 +5789,6 @@ export const ar: Dictionary = {
           "**الحكم:** انقل شارة الكابتنة إلى **{safe}** في الجولة {gw} — الخيار الأقوى والأكثر أماناً بـ **{safeXp} نقطة متوقعة** أمام {opp}.",
         capVerdictLeague:
           "**الحكم:** **{safe}** هو الكابتن الآمن الأبرز في الدوري للجولة {gw} بتوقع **{safeXp} نقطة** أمام {opp}.",
-        capVerdictSafe:
-          "**الحكم (أسلوب آمن):** ثبّت **{safe}** كابتن للجولة {gw} ({safeXp} نقطة أمام {opp}) — ملكيته العالية ({own}%) تحمي ترتيبك من أي خسارة غير مبررة.",
-        capVerdictAggressiveDiff:
-          "**الحكم (أسلوب هجومي):** لمطاردة الترتيب، يبرز **{diff}** كأقوى كابتن ديفرينشال في الجولة {gw} ({diffXp} نقطة أمام {opp} · فرصة +10: {haul}% · ملكية {own}%)، مع بقاء **{safe}** خيار الأمان بـ {safeXp} نقطة.",
-        capVerdictAggressiveGuard:
-          "**الحكم (أسلوب هجومي):** حتى مع البحث عن المخاطرة، يتفوق **{safe}** بفارق واضح ({safeXp} مقابل {diffXp} نقطة أمام {opp}) — الأفضل كابتنة **{safe}** وصناعة الفارق عبر التبديلات لا الشارة.",
-        capVerdictAggressiveSafeLead:
-          "**الحكم (أسلوب هجومي):** لا حاجة لمغامرة ديفرينشال مصطنعة في الجولة {gw} — **{safe}** ({safeXp} نقطة أمام {opp} · ملكية {own}%) هو بالفعل أعلى خيار في تشكيلتك ولا يوجد بديل منخفض الملكية يقاربه.",
         capBulletSafeWhy:
           "- **لماذا {safe}؟** فرصة الـ +10 نقاط تبلغ {haul}% بملكية {own}% تحمي ترتيبك{penPart}{atPart}.",
         capPenTag: "، كما أنه المنفّذ الأول لركلات الجزاء",
@@ -5764,26 +5811,16 @@ export const ar: Dictionary = {
           "**الحكم:** تبديل موصى به للجولة {gw}: **{moves}** لتحقيق صافي **{net} نقطة** خلال الـ {gws} جولات القادمة ({ft} تبديل · {bank} بنك).",
         trVerdictHit:
           "**الحكم:** السالب -4 يستحق في هذه الحالة — خطة **{moves}** تعوّض الخصم وتحقق صافي **{net} نقطة** في {gws} جولات.",
-        trBulletStyleSafeRoll:
-          "- **توجيه الأسلوب الآمن:** تجنّبنا أي خطة بسالب -4؛ وإن لم تكن هناك إصابة عاجلة يمكنك أيضاً تأجيل التبديل (Roll) لمضاعفة مرونتك في الجولة القادمة.",
-        trBulletStyleAggUpside:
-          "- **توجيه الأسلوب الهجومي:** رغم توازن التشكيلة، يمكنك المخاطرة بخطة **{moves}** (صافي {net} نقطة) إن كنت تطارد صعوداً سريعاً في الترتيب.",
-        evalBulletStyleSafeNoHit:
-          "- **توجيه الأسلوب الآمن:** نفضّل تجنّب السالب -{hit} والانتظار للجولة القادمة للتنفيذ مجاناً حفاظاً على الترتيب.",
-        sbVerdictSafe:
-          "**الحكم للجولة {gw} (أسلوب آمن):** ابدأ بـ **{winner}** أساسياً وضع **{loser}** على الدكة — خيار أكثر أماناً في الدقائق والتوقعات ({winXp} مقابل {loseXp} نقطة).",
-        sbVerdictAggressive:
-          "**الحكم للجولة {gw} (أسلوب هجومي):** ابدأ بـ **{winner}** أساسياً وضع **{loser}** على الدكة — سقف أعلى لفرصة الـ +10 نقاط ({haulWin}% مقابل {haulLose}%) رغم تقارب التوقعات ({winXp} مقابل {loseXp}).",
-        sctStyleAggNote:
-          "- **فلتر الأسلوب الهجومي:** تم تشديد البحث للتركيز على خيارات الديفرينشال وسقف النقاط العالي لصناعة الفارق في الترتيب.",
-        sctStyleSafeNote:
-          "- **فلتر الأسلوب الآمن:** تم التركيز على الخيارات الأكثر استقراراً وثباتاً في الدقائق والتوقعات على مدى 5 جولات.",
         trBulletGain:
           "- **الأثر الفعلي على الأساسيين:** {gwGain} نقطة في الجولة {gw}، وصافي {netGain} نقطة في الـ {gws} جولات (المتبقي في البنك: {bankAfter}).",
         trBulletPriceBuy:
           "- **توقيت السعر (عاجل):** اللاعب القادم مرشح لارتفاع السعر الليلة (+£0.1m) — نفّذ مبكراً إن حسمت قرارك.",
+        trBulletPriceBuyNamed:
+          "- **توقيت السعر (عاجل):** **{player}** مرشح لارتفاع السعر الليلة (+£0.1m) — نفّذ مبكراً إن حسمت قرارك.",
         trBulletPriceSell:
           "- **توقيت السعر (عاجل):** اللاعب الخارج مهدد بانخفاض السعر الليلة (-£0.1m) — التأخير قد يقلل قيمة البيع.",
+        trBulletPriceSellNamed:
+          "- **توقيت السعر (عاجل):** **{player}** مهدد بانخفاض السعر الليلة (-£0.1m) — التأخير قد يقلل قيمة البيع.",
         trBulletPriceSafe:
           "- **توقيت السعر:** الأسعار مستقرة الليلة — الأفضل انتظار المؤتمرات الصحفية والتسريبات قبل الديدلاين.",
         trBulletBenchCover:
@@ -5939,6 +5976,130 @@ export const ar: Dictionary = {
           "يتصدر **{leader}** الجدول حالياً ({pts} نقطة). دفاعياً يبرز **{bestDef}** ({bestDefGa} هدفاً مستقبَلاً فقط هذا الموسم)، بينما يُعد **{leakiest}** الأكثر استقبالاً مؤخراً ({leakiestR5} هدفاً في آخر 5 جولات).",
         fdrSwingsDynamic:
           "تحليل الجولات {from}–{to} بناءً على **مستوى الأندية الفعلي حالياً** (المحدّث تلقائياً بعد كل جولة): أسهل المسارات لدى **{easy}**، بينما تواجه **{hard}** أصعب السلاسل.",
+        dosVerdictOwnedKeep:
+          "**الحكم:** احتفظ بـ **{player}** ({team} · {price}) في تشكيلتك — يتوقع **{gwXp} نقطة** في الجولة {gw} و**{horizonXp} نقطة** خلال الـ 5 جولات القادمة.",
+        dosVerdictOwnedWatch:
+          "**الحكم:** **{player}** ({team} · {price}) في تشكيلتك لكنه بتوقعات متوسطة حالياً ({gwXp} نقطة في الجولة {gw} · {horizonXp} نقطة في 5 جولات) — راقب بدائل الترقية في مركزه.",
+        dosVerdictOwnedFlagged:
+          "**الحكم:** **{player}** في تشكيلتك يحمل تنبيه جاهزية ({detail}) — فكّر جدياً في تجهيز بديل قانوني قبل الديدلاين.",
+        dosVerdictBuyStrong:
+          "**الحكم:** **{player}** ({team} · {price}) خيار شراء قوي حالياً — يتوقع **{gwXp} نقطة** في الجولة {gw} و**{horizonXp} نقطة** في الـ 5 جولات (ملكية {own}%).",
+        dosVerdictBuyWatch:
+          "**الحكم:** **{player}** ({team} · {price}) خيار متوسط حالياً ({horizonXp} نقطة في 5 جولات · {gwXp} في الجولة {gw}) — لا تستعجل شراءه إلا لو يناسب خطتك وميزانيتك.",
+        dosVerdictBuyAvoidFlag:
+          "**الحكم:** تجنّب شراء **{player}** حالياً — اللاعب غير جاهز 100% ({detail}) حتى تتضح أخبار ناديه.",
+        dosBulletSeason:
+          "- **أرقام الموسم والسقف:** {pts} نقطة ({goals} هدف · {assists} أسيست) · فرصة الـ +10 في الجولة {gw}: {haul}% · الفورمة: {form}{penPart}.",
+        dosBulletFixtures:
+          "- **الجدول القادم (5 جولات):** {fixtures}.",
+        prcVerdictDanger:
+          "**الحكم العاجل:** لديك **{count}** {playerLabel} في تشكيلتك معرض لخسارة فعلية في سعر البيع الليلة — أبرزهم **{topName}** (سعر البيع {sell} · التقدم {pct}%).",
+        prcVerdictCushion:
+          "**الحكم:** **{topName}** في تشكيلتك مرشح للانخفاض الليلة ({pct}%)، لكنه **محمي بقاعدة الـ 50%** (سعر بيعك {sell} لن ينقص بانخفاض £0.1m) — لا داعي للاستعجال.",
+        prcVerdictProfit:
+          "**الحكم:** خبر إيجابي لفريقك — **{topName}** قريب من الارتفاع الليلة ({pct}%) مما يرفع سعر بيعك بـ +£0.1m تلقائياً.",
+        prcVerdictSafe:
+          "**الحكم:** تشكيلتك آمنة تماماً الليلة — لا يوجد أي لاعب في فريقك مهدد بخسارة قيمة بيع قبل تحديث الأسعار.",
+        prcVerdictMarket:
+          "**ملخص السوق الليلة:** الأقرب للارتفاع **{risers}**، بينما يقترب **{fallers}** من الانخفاض (-£0.1m).",
+        prcBulletDangerItem:
+          "- **خطر خسارة £0.1m ({name}):** سعره الحالي {now} وسعر بيعك {sell} ({pct}%) — إن كنت تنوي بيعه، نفّذ قبل تحديث الأسعار الليلة.",
+        prcBulletCushionItem:
+          "- **محمي بالـ 50% ({name}):** رغم قرب انخفاضه ({pct}%)، تملك هامش حماية ({cushion}) يحفظ سعر بيعك ({sell}).",
+        prcBulletProfitItem:
+          "- **ربح بيع متوقع ({name}):** ارتفاعه الليلة ({pct}%) يرفع سعر بيعك فوق {sell}.",
+        prcBulletMarketMovers:
+          "- **أبرز تحركات السوق الليلة:** صعود متوقع لـ {risers} · وهبوط متوقع لـ {fallers}.",
+        prcBulletOwnedOnMarket:
+          "- **تنبيه لفريقك:** يظهر من تشكيلتك ضمن حركة السوق الليلة: **{names}**.",
+        prcPlayerSingle: "لاعب",
+        prcPlayerPlural: "لاعبين",
+        liveVerdictGreen:
+          "**الحكم المباشر (الجولة {gw}):** أنت في **السهم الأخضر** بـ **{pts} نقطة** (تتقدم بـ **+{diff} نقطة** فوق نقطة الأمان {safety}) · ترتيبك الحي **{rank}**.",
+        liveVerdictRed:
+          "**الحكم المباشر (الجولة {gw}):** وضعك حالياً **سهم أحمر** بـ **{pts} نقطة** — تحتاج **+{need} نقطة** للوصول لنقطة الأمان ({safety}) والعودة للسهم الأخضر · ترتيبك الحي **{rank}**.",
+        liveVerdictFlat:
+          "**الحكم المباشر (الجولة {gw}):** نقاطك (**{pts}**) متطابقة تماماً مع نقطة الأمان ({safety}) · ترتيبك الحي **{rank}**.",
+        liveBulletTopThreat:
+          "- **أخطر تهديد ضدك الآن:** **{player}** ({pts} نقطة · ملكية فعّالة {eo}%) سحب من ترتيبك نحو **{swing}** مركز.",
+        liveBulletNoThreats:
+          "- **درع الترتيب:** لا توجد تهديدات كبيرة غير مملوكة تضغط على ترتيبك حالياً.",
+        liveBulletAllTimeCap:
+          "- **إجماع المصنفين التاريخيين:** يتصدر **{player}** شارة الكابتنة بنسبة **{pct}%**.",
+        chpBulletAvailableList:
+          "- **الخواص المتاحة لديك حالياً:** {chips} — لا توجد نافذة حاسمة تبرر استعجالها في الجولة {gw}.",
+        chpBulletAllUsed:
+          "- **حالة الخواص:** استخدمت جميع خواص النصف الحالي بالفعل — ركّز على إدارة التبديلات المجانية وبناء التشكيلة.",
+        chpBulletHalf1Remind:
+          "- **تنبيه النصف الأول:** تبقّى **{gwsLeft} جولات** قبل نهاية الجولة 19 لانتهاء صلاحية خواص النصف الأول ({chips}).",
+        intSquadHits:
+          "**تنبيه مخصص لفريقك:** رصدنا **{count}** تحديثات تمس لاعبيك أو أنديتهم في هذا القسم (**{names}**) — راجعها أولاً بالأسفل.",
+        intSquadClearInjuries:
+          "**خبر مطمئن لفريقك:** لا يوجد لاعبون من تشكيلتك في قائمة الإصابات أو الإيقافات العاجلة أدناه — وإليك أبرز مستجدات الدوري.",
+        intSquadClearGeneric:
+          "لا توجد تنبيهات عاجلة تخص أندية لاعبيك في هذا التحديث — إليك أبرز المستجدات للجولة {gw} بالأسفل.",
+        intBulletTopItem: "- **أبرز تحديث:** {title}.",
+        atVerdictMatch:
+          "**مقارنة فريقك مع إجماع المصنفين (الجولة {gw}):** تشاركهم **{overlap} من أبرز {total} لاعبين** في التمبليت الأساسي لـ {count} مدرباً تاريخياً.",
+        atBulletCapOwned:
+          "- **كابتن المصنفين ({cap} · {pct}%):** موجود في تشكيلتك بالفعل — ترتيبك محمي من أكبر موجة كابتنة.",
+        atBulletCapMissing:
+          "- **تنبيه كابتن المصنفين ({cap} · {pct}%):** غير موجود في تشكيلتك حالياً — يمثل أكبر مخاطرة ترتيب إن تألق في الجولة {gw}.",
+        atBulletMissingCore:
+          "- **أبرز نجوم التمبليت الغائبين عن فريقك:** {names} — فكّر في مسار شراء أحدهم لتقليل المخاطرة.",
+        atBulletYourDiffs:
+          "- **أقوى أسلحة الديفرينشال في فريقك:** {names} (خارج النواة الأساسية للمصنفين) — هم مصدر صعودك السريع.",
+        atBulletMostIn:
+          "- **أكثر الصفقات إقبالاً بين المصنفين:** {names}.",
+        fuPlayerDossier: "ملف وتقييم {player} الكامل",
+        fuSquadVsAllTime: "قارن تشكيلتي مع المصنفين التاريخيين",
+        fuLiveWhatIfCustom: "محاكاة «ماذا لو؟» للاعب آخر",
+        fuPriceShield: "فحص حماية أسعار فريقي الليلة",
+        evalBundleLabel: "حزمة {count} تبديلات",
+        evalBundleChipTagWc: " (بتفعيل الوايلد كارد)",
+        evalBundleChipTagFh: " (بتفعيل الفري هيت · جولة واحدة)",
+        evalVerdictBundleMake:
+          "**الحكم:** حزمة ممتازة وموصى بها (**{count} تبديلات{chipTag}**) — ترفع تشكيلتك بصافي **{net} نقطة** في الـ {gws} جولات القادمة.",
+        evalVerdictBundleFhMake:
+          "**الحكم:** فري هيت قوي للجولة {gw} (**{count} تبديلات**) — يرفع توقع تشكيلتك الأساسية بـ **{gwGain} نقطة** في هذه الجولة.",
+        evalVerdictBundleHit:
+          "**الحكم:** الحزمة (**{count} تبديلات**) تستحق السالب -{hit} — تحقق صافي **{net} نقطة** بعد خصم السالب خلال الـ {gws} جولات القادمة.",
+        evalVerdictBundleSkip:
+          "**الحكم:** لا يُنصح بتنفيذ هذه الحزمة (**{count} تبديلات{chipTag}**) بهذا الشكل — العائد الصافي ({net} نقطة) لا يبرر التغيير.",
+        evalVerdictBundleIllegal:
+          "**الحكم:** حزمة الـ **{count} تبديلات** غير مسموحة حالياً — {reasons}.",
+        evalBulletBestLeg:
+          "- **أقوى صفقة في الحزمة:** **{out} → {inPlayer}** ({delta} نقطة على أفق {gws} جولات).",
+        evalBulletBestLegSingleGw:
+          "- **أقوى صفقة في الجولة {gw}:** **{out} → {inPlayer}** ({delta} نقطة).",
+        trBulletGainSingleGw:
+          "- **الأثر الفعلي على الأساسيين (الجولة {gw}):** {gwGain} نقطة متوقعة (المتبقي في البنك: {bankAfter}).",
+        evalBulletWeakLeg:
+          "- **صفقة تسحب الحزمة للأسفل:** **{out} → {inPlayer}** ({delta} نقطة) — جرّب إزالتها أو استبدالها بخيار أقوى لرفع العائد.",
+        evalBulletWcHint:
+          "- **نصيحة محترف:** خصم **-{hit} نقطة** كبير على تبديلات عادية — جرّب تقييم نفس الحزمة بخيار **الوايلد كارد** أو **الفري هيت** إن كانت متاحة لديك.",
+        fuEvalRetryWc: "قيّم نفس الحزمة بتفعيل الوايلد كارد",
+        buyVerdictNegativeWarn:
+          "**الحكم (تحذير الدكتور):** أقوى مسار قانوني لشراء **{player}** ({price}) هو **{moves}** ({hitLabel})، لكنه **يخفض توقعات فريقك بـ {net} نقطة** خلال الـ {gws} جولات — لا تستعجل شرائه الآن.",
+        buyBulletDeficitWhy:
+          "- **لماذا تبديلان؟** بيع أغلى لاعب في نفس المركز (**{maxOut}** · {maxSell}) + البنك ({bank}) لا يكفي — ينقصك **{deficit}** فقط لشراء **{player}** ({price}) مباشرة، لذلك استخدمنا **{enablerOut} → {enablerIn}** لفتح الميزانية.",
+        buyBulletAltRoute:
+          "- **المسار البديل المتاح:** **{moves}** (صافي {net} نقطة · متبقي {bankAfter} في البنك) إن أردت التضحية بلاعب مختلف.",
+        repVerdictKeepUseWeaker:
+          "**الحكم:** لا تستعجل ببيع **{player}** قبل مباراته السهلة على أرضه أمام **{opp}** ({gwXp} نقطة متوقعة) — يمكنك ضم **{topIn}** ببيع **{weaker}** الأضعف في نفس الخط ({weakerXp} نقطة) واللعب بالاثنين معاً!",
+        repBulletYellowTightrope:
+          "- **وضع الإنذارات ({cards}/5):** **{player}** على بُعد إنذار واحد من إيقاف مباراة واحدة، لكن الإنذارات تُصفّر بعد **الجولة {resetGw}** (تبقّى {gwsLeft} جولات){benchNote}.",
+        repYellowBenchCover:
+          " — ولديك **{bench}** جاهز على الدكة ({benchXp} نقطة) لتغطيته لو حصل على الإنذار",
+        repBulletWeakerSwapTip:
+          "- **أذكى ترقية في نفس الخط:** **{weaker}** ({weakerTeam} · {weakerOpp} · {weakerXp} نقطة) أضعف بوضوح من **{player}** ويمكنه تمويل **{topIn}** مباشرة.",
+        fuEvalWeakerSwap: "قيّم {weaker} → {topIn} بدلاً من بيع {player}",
+        cmp3VerdictClear:
+          "**الحكم:** يتصدر **{winner}** هذه المقارنة الثلاثية خلال الـ {gws} جولات القادمة (**{winXp} نقطة**)، يليه **{second}** ({secXp}) ثم **{third}** ({thirdXp}){gwEdge}.",
+        cmp3BulletPrices:
+          "- **السعر والملكية:** الأوفر سعراً **{cheaper}** ({cheapPrice}) · الملكية: {list}.",
+        cmp3BulletUpside:
+          "- **السقف الهجومي والفورمة (الجولة {gw}):** أعلى فرصة +10 نقاط لدى **{topHaul}** ({haulPct}%) · الفورمة: {formList}.",
       },
       guides: {
         gettingStartedTitle: "كيف تبدأ وتربط فريقك في دكتور فانتازي",

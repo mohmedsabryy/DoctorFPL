@@ -6,7 +6,7 @@ import {
 } from "@/lib/ask-origin";
 import { resolveAskActor } from "@/lib/ask-request";
 import { recordAskSecurityMetric } from "@/lib/ask-security";
-import { ASK_VISITOR_COOKIE, isAskManagerStyle } from "@/lib/ask-types";
+import { ASK_VISITOR_COOKIE } from "@/lib/ask-types";
 import { clientIp } from "@/lib/client-ip";
 import { isValidManagerId } from "@/lib/fpl-api";
 import { allowAskBootstrapLookup } from "@/lib/rate-limit";
@@ -32,7 +32,7 @@ function sanitizeParams(
       count++;
     } else if (typeof v === "string") {
       const trimmed = v.trim();
-      if (trimmed.length > 0 && trimmed.length <= 80) {
+      if (trimmed.length > 0 && trimmed.length <= 160) {
         out[k] = trimmed;
         count++;
       }
@@ -62,7 +62,6 @@ export async function POST(request: Request) {
     params?: unknown;
     locale?: unknown;
     fplManagerId?: unknown;
-    style?: unknown;
   };
   try {
     const raw = await request.text();
@@ -81,7 +80,6 @@ export async function POST(request: Request) {
   }
 
   const locale = isLocale(body.locale) ? body.locale : DEFAULT_LOCALE;
-  const style = isAskManagerStyle(body.style) ? body.style : undefined;
   const overrideFplId =
     typeof body.fplManagerId === "number" && isValidManagerId(body.fplManagerId)
       ? body.fplManagerId
@@ -114,7 +112,6 @@ export async function POST(request: Request) {
     const answer = await answerAskGuidedQuestion({
       questionId,
       params: sanitizeParams(body.params),
-      style,
       ctx,
     });
 

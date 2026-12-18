@@ -1030,8 +1030,12 @@ export function PlannerHub({
     const params = new URLSearchParams(window.location.search);
     const rawOut = params.get("askOut");
     const rawIn = params.get("askIn");
+    const rawChip = params.get("askChip");
     if (!rawOut || !rawIn) return;
     if (gwState.squad.length < 15) return;
+
+    const askChip: "wildcard" | "freehit" | undefined =
+      rawChip === "wildcard" || rawChip === "freehit" ? rawChip : undefined;
 
     const outIds = rawOut
       .split(",")
@@ -1055,10 +1059,11 @@ export function PlannerHub({
 
     appliedAskBridgeRef.current = true;
     if (pairs.length > 0) {
-      handleExecuteComboMoves(pairs);
+      handleExecuteComboMoves(pairs, askChip);
     }
     params.delete("askOut");
     params.delete("askIn");
+    params.delete("askChip");
     const nextSearch = params.toString();
     window.history.replaceState(
       null,
@@ -1121,7 +1126,8 @@ export function PlannerHub({
   };
 
   const handleExecuteComboMoves = (
-    moves: ReadonlyArray<PlannerTransferMove>
+    moves: ReadonlyArray<PlannerTransferMove>,
+    chipOverride?: "wildcard" | "freehit"
   ) => {
     const validMoves = moves.filter(
       (m) => m.outId > 0 && m.inId > 0 && m.outId !== m.inId
@@ -1180,6 +1186,9 @@ export function PlannerHub({
     }
     dec.transfers = updatedTransfers;
     dec.lineup = optimizedLineup;
+    if (chipOverride) {
+      dec.chip = chipOverride;
+    }
     nextDecisions[String(effectiveGw)] = dec;
     commitPayload({ ...payload, decisions: nextDecisions });
     setReplacingPlayerId(null);

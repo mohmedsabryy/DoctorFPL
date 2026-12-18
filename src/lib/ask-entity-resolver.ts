@@ -166,11 +166,12 @@ export const EXTRA_PLAYER_ALIASES: ReadonlyArray<PlayerAliasSpec> = [
   { alias: "mbuemo", targetWebKey: "mbeumo" },
   { alias: "سمنيو", targetWebKey: "semenyo" },
   { alias: "سيمينو", targetWebKey: "semenyo" },
-  { alias: "جروس", targetWebKey: "gros" },
-  { alias: "غروس", targetWebKey: "gros" },
-  { alias: "جروص", targetWebKey: "gros" },
-  { alias: "باسكال جروس", targetWebKey: "gros" },
-  { alias: "gross", targetWebKey: "gros" },
+  { alias: "جروس", targetWebKey: "gross" },
+  { alias: "غروس", targetWebKey: "gross" },
+  { alias: "جروص", targetWebKey: "gross" },
+  { alias: "باسكال جروس", targetWebKey: "gross" },
+  { alias: "gross", targetWebKey: "gross" },
+  { alias: "gros", targetWebKey: "gross" },
   { alias: "كالفيرت لوين", targetWebKey: "calvert-lewin" },
   { alias: "كالفرت لوين", targetWebKey: "calvert-lewin" },
   { alias: "كالفيرت", targetWebKey: "calvert-lewin" },
@@ -399,7 +400,7 @@ const UPPERCASE_ONLY_CLUB_CODES = new Set<string>([
  * 2026/27 Premier League club shortCode -> Arabic & English club nicknames ONLY.
  * Head coach aliases are derived dynamically from `PL_2026_MANAGERS_BY_CLUB`.
  */
-const CLUB_SYNONYMS: Record<string, readonly string[]> = {
+export const CLUB_SYNONYMS: Record<string, readonly string[]> = {
   // i18n-exempt: football club lookup aliases
   ARS: ["ars", "arsenal", "gunners", "ارسنال", "ارسنل", "الجانرز", "المدفعجيه"],
   AVL: ["avl", "aston villa", "villa", "استون فيلا", "فيلا", "الفيلانز"],

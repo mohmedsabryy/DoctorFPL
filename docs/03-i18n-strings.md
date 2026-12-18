@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{a}`, `{alt}`, `{altOpp}`, `{altR5ga}`, `{altRank}`, `{altXp}`, `{amount}`, `{ar}`, `{atPart}`, `{attNote}`, `{avg}`, `{avgMins}`, `{away}`, `{b}`, `{bank}`, `{bankAfter}`, `{bench}`, `{bench1}`, `{benchIn}`, `{benchPts}`, `{best}`, `{bestDef}`, `{bestDefGa}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capA}`, `{capB}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{category}`, `{chance}`, `{channel}`, `{cheaper}`, `{chip}`, `{chips}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cs}`, `{cur}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{defcon90}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{easy}`, `{email}`, `{en}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{fixtures}`, `{form}`, `{formA}`, `{formB}`, `{formLose}`, `{formWin}`, `{formation}`, `{from}`, `{ft}`, `{futureXp}`, `{fxLose}`, `{fxWin}`, `{ga}`, `{gain}`, `{gainPart}`, `{gap}`, `{gf}`, `{greeting}`, `{gw}`, `{gwEdge}`, `{gwGain}`, `{gwLoseXp}`, `{gwPts}`, `{gwWinXp}`, `{gwWinner}`, `{gwXp}`, `{gws}`, `{gwsLeft}`, `{half}`, `{hard}`, `{haul}`, `{haulA}`, `{haulB}`, `{haulLose}`, `{haulWin}`, `{hit}`, `{hitLabel}`, `{home}`, `{horizonXp}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPlayer}`, `{inPts}`, `{lPlayed}`, `{lStarts}`, `{lang}`, `{language}`, `{leader}`, `{leakiest}`, `{leakiestR5}`, `{left}`, `{level}`, `{limit}`, `{list}`, `{loseXp}`, `{loser}`, `{match}`, `{matches}`, `{max}`, `{mecca}`, `{members}`, `{metric}`, `{min}`, `{mins}`, `{month}`, `{moveSummary}`, `{moves}`, `{mult}`, `{n}`, `{name}`, `{names}`, `{need}`, `{net}`, `{netGain}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{own}`, `{ownA}`, `{ownB}`, `{owned}`, `{pCheap}`, `{pExp}`, `{page}`, `{pages}`, `{pct}`, `{penPart}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{playerPart}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{r5ga}`, `{r5gf}`, `{r5st}`, `{r5xgi}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{reasons}`, `{remaining}`, `{req}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{runnerUp}`, `{safe}`, `{safeOpp}`, `{safeR5ga}`, `{safeRank}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{slot}`, `{star}`, `{starPts}`, `{starterOut}`, `{starts}`, `{stat}`, `{statusNote}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{summary}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{top1}`, `{topCap}`, `{topIn}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{vice}`, `{wPlayed}`, `{wStarts}`, `{winXp}`, `{winner}`, `{xgi}`, `{xp}`, `{xpA}`, `{xpB}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
+(today: `{a}`, `{alt}`, `{altOpp}`, `{altR5ga}`, `{altRank}`, `{altXp}`, `{amount}`, `{ar}`, `{assists}`, `{atPart}`, `{attNote}`, `{avg}`, `{avgMins}`, `{away}`, `{b}`, `{bank}`, `{bankAfter}`, `{bench}`, `{bench1}`, `{benchIn}`, `{benchNote}`, `{benchPts}`, `{benchXp}`, `{best}`, `{bestDef}`, `{bestDefGa}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capA}`, `{capB}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{category}`, `{chance}`, `{channel}`, `{cheapPrice}`, `{cheaper}`, `{chip}`, `{chipTag}`, `{chips}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cs}`, `{cur}`, `{cushion}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{defcon90}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{easy}`, `{email}`, `{en}`, `{enablerIn}`, `{enablerOut}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{fixtures}`, `{form}`, `{formA}`, `{formB}`, `{formList}`, `{formLose}`, `{formWin}`, `{formation}`, `{from}`, `{ft}`, `{futureXp}`, `{fxLose}`, `{fxWin}`, `{ga}`, `{gain}`, `{gainPart}`, `{gap}`, `{gf}`, `{goals}`, `{greeting}`, `{gw}`, `{gwEdge}`, `{gwGain}`, `{gwLoseXp}`, `{gwPts}`, `{gwWinXp}`, `{gwWinner}`, `{gwXp}`, `{gws}`, `{gwsLeft}`, `{half}`, `{hard}`, `{haul}`, `{haulA}`, `{haulB}`, `{haulLose}`, `{haulPct}`, `{haulWin}`, `{hit}`, `{hitLabel}`, `{home}`, `{horizonXp}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPlayer}`, `{inPts}`, `{lPlayed}`, `{lStarts}`, `{lang}`, `{language}`, `{leader}`, `{leakiest}`, `{leakiestR5}`, `{left}`, `{level}`, `{limit}`, `{list}`, `{loseXp}`, `{loser}`, `{match}`, `{matches}`, `{max}`, `{maxOut}`, `{maxSell}`, `{mecca}`, `{members}`, `{metric}`, `{min}`, `{mins}`, `{month}`, `{moveSummary}`, `{moves}`, `{mult}`, `{n}`, `{name}`, `{names}`, `{need}`, `{net}`, `{netGain}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{overlap}`, `{own}`, `{ownA}`, `{ownB}`, `{owned}`, `{pCheap}`, `{pExp}`, `{page}`, `{pages}`, `{pct}`, `{penPart}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{playerLabel}`, `{playerPart}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{r5ga}`, `{r5gf}`, `{r5st}`, `{r5xgi}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{reasons}`, `{remaining}`, `{req}`, `{resetGw}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{runnerUp}`, `{safe}`, `{safeOpp}`, `{safeR5ga}`, `{safeRank}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{secXp}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{slot}`, `{star}`, `{starPts}`, `{starterOut}`, `{starts}`, `{stat}`, `{statusNote}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{summary}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{third}`, `{thirdXp}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{top1}`, `{topCap}`, `{topHaul}`, `{topIn}`, `{topName}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{vice}`, `{wPlayed}`, `{wStarts}`, `{weaker}`, `{weakerOpp}`, `{weakerTeam}`, `{weakerXp}`, `{winXp}`, `{winner}`, `{xgi}`, `{xp}`, `{xpA}`, `{xpB}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -4612,6 +4612,9 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.transferInTag` | IN | شراء |
 | `ask.cards.transferFreeBadge` | Free | مجاني |
 | `ask.cards.transferHitBadge` | -{hit} Hit | سالب {hit} |
+| `ask.cards.transferChipWildcard` | Wildcard · 0 hit | وايلد كارد · بدون سالب |
+| `ask.cards.transferChipFreeHit` | Free Hit · 1 GW | فري هيت · جولة واحدة |
+| `ask.cards.transferMoveCountBadge` | {count} transfers | {count} تبديلات |
 | `ask.cards.transferGainGw` | GW: {val} xP | الجولة: ⁦{val}⁩ نقطة |
 | `ask.cards.transferGainHorizon` | {gws} GWs: {val} xP | {gws} جولات: ⁦{val}⁩ نقطة |
 | `ask.cards.transferNetGain` | Net: {val} xP | الصافي: ⁦{val}⁩ نقطة |
@@ -4699,6 +4702,11 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.auditFormation` | Formation | الخطة |
 | `ask.cards.auditCaptain` | Captain | الكابتن |
 | `ask.cards.auditVice` | Vice | النائب |
+| `ask.cards.auditBestXiHeading` | Optimal Starting XI | أفضل 11 أساسياً |
+| `ask.cards.lineGkp` | GKP | حراسة |
+| `ask.cards.lineDef` | DEF | دفاع |
+| `ask.cards.lineMid` | MID | وسط |
+| `ask.cards.lineFwd` | FWD | هجوم |
 | `ask.cards.auditBenchOrder` | Bench Order | ترتيب الدكة |
 | `ask.cards.benchSlotLabel` | Sub {n} | بديل {n} |
 | `ask.cards.auditOpenPlanner` | Open Planner | افتح المخطط |
@@ -4876,16 +4884,16 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.guided.urgentTag` | Urgent Alert | تنبيه عاجل |
 | `ask.guided.customTag` | Doctor Q&A | إجابة الدكتور |
 | `ask.guided.followUpsTitle` | Ask Next | اسأل أيضاً |
-| `ask.guided.styleBarLabel` | Advisor Style | أسلوب التحليل |
-| `ask.guided.styleMatchedHint` | Matched to rank | مقترح لترتيبك |
-| `ask.guided.styleSafe` | Safe | آمن |
-| `ask.guided.styleSafeDesc` | Protect rank & EO | حماية الترتيب و EO |
-| `ask.guided.styleBalanced` | Balanced | متوازن |
-| `ask.guided.styleBalancedDesc` | xPts & risk balance | توازن النقاط والمخاطرة |
-| `ask.guided.styleAggressive` | Aggressive | هجومي |
-| `ask.guided.styleAggressiveDesc` | Differentials & chase | ديفرينشال ومطاردة ترتيب |
-| `ask.guided.styleBadgeSafe` | Safe lens | أسلوب آمن |
-| `ask.guided.styleBadgeAggressive` | Aggressive lens | أسلوب هجومي |
+| `ask.guided.smartSearchPlaceholder` | Search any question, player (EN/AR), club, or exclusive star... | ابحث عن سؤال، لاعب (عربي أو إنجليزي)، نادٍ، أو مشهور... |
+| `ask.guided.smartSearchClear` | Clear search | مسح البحث |
+| `ask.guided.smartSearchEmpty` | No matching results — try another player, club, or browse topics below. | لا توجد نتائج مطابقة — جرّب اسم لاعب آخر أو تصفح الأقسام بالأسفل. |
+| `ask.guided.smartSearchQuestionsGroup` | Matching Questions | أسئلة مطابقة |
+| `ask.guided.smartSearchPlayersGroup` | Premier League Players | لاعبو البريميرليج |
+| `ask.guided.smartSearchClubsGroup` | Clubs | الأندية |
+| `ask.guided.smartSearchStarsGroup` | Exclusive Stars | تشكيلات المشاهير |
+| `ask.guided.smartSearchActionDossier` | Dossier | تقييم |
+| `ask.guided.smartSearchActionReplace` | Replace | بديل |
+| `ask.guided.smartSearchActionBuy` | Buy | شراء |
 
 ## 4. FPL glossary
 
@@ -4923,4 +4931,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_5061 keys, generated from `src/i18n/dictionaries/en.ts`._
+_5164 keys, generated from `src/i18n/dictionaries/en.ts`._

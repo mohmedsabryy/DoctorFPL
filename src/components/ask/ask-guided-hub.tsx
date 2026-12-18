@@ -10,21 +10,19 @@ import {
   ChevronRight,
   ChevronUp,
   Crown,
-  Flame,
   LayoutGrid,
   MessageSquarePlus,
   Newspaper,
   RotateCcw,
-  Scale,
   Search,
   Settings,
-  Shield,
   SlidersHorizontal,
   TrendingUp,
   User,
   UserCheck,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { AskUiBlockView } from "@/components/ask/ask-cards";
 import { AskDoctorIcon } from "@/components/ask/ask-emblem";
@@ -48,7 +46,6 @@ import { Input } from "@/components/ui/input";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
-  isAskManagerStyle,
   type AskBootstrapPayload,
   type AskExclusiveCategorySlug,
   type AskGuidedAnswerPayload,
@@ -59,33 +56,21 @@ import {
   type AskGuidedPlayerOption,
   type AskGuidedQuestionItem,
   type AskManagerBadge,
-  type AskManagerStyle,
   type AskScoutSortBy,
 } from "@/lib/ask-types";
 import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
+import { normalizeSearchToken } from "@/lib/player-names";
 import { cn } from "@/lib/utils";
 
 const GUEST_MANAGER_STORAGE_KEY = "doctorfpl:live:guestManagerId";
-const MANAGER_STYLE_STORAGE_KEY = "doctorfpl:ask:managerStyle";
 const MANAGER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
-function readStoredManagerStyle(): AskManagerStyle | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(MANAGER_STYLE_STORAGE_KEY);
-    return isAskManagerStyle(raw) ? raw : null;
-  } catch {
-    return null;
-  }
-}
-
-function persistManagerStyle(style: AskManagerStyle): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(MANAGER_STYLE_STORAGE_KEY, style);
-  } catch {
-    // Safe no-op.
-  }
+function matchesNormalizedQuery(haystack: string, rawQuery: string): boolean {
+  const normQ = normalizeSearchToken(rawQuery);
+  if (!normQ) return true;
+  const words = normQ.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  return words.every((w) => haystack.includes(w));
 }
 
 function formatBank(tenths: number): string {
@@ -259,13 +244,12 @@ function prefersReducedMotion(): boolean {
 
 function buildQuestionSignature(
   questionId: string,
-  params?: Record<string, string | number>,
-  style?: AskManagerStyle
+  params?: Record<string, string | number>
 ): string {
   const entries = Object.entries(params ?? {}).sort(([a], [b]) =>
     a.localeCompare(b)
   );
-  return `${questionId}:${style ?? "balanced"}:${JSON.stringify(entries)}`;
+  return `${questionId}:${JSON.stringify(entries)}`;
 }
 
 type GuidedTurnPhase = "thinking" | "streaming" | "done" | "error";
@@ -375,15 +359,13 @@ export function AskGuidedHub({
 
   const [bootstrap, setBootstrap] = useState<AskBootstrapPayload>(initialBootstrap);
   const [guided, setGuided] = useState<AskGuidedBootstrapData>(initialGuided);
-  const [managerStyle, setManagerStyle] = useState<AskManagerStyle>(
-    initialGuided.managerStyle ?? "balanced"
-  );
   const [activeCategory, setActiveCategory] = useState<CategoryTab>(
     initialBootstrap.manager ? "my_team" : "market"
   );
   const [turns, setTurns] = useState<GuidedTurn[]>([]);
   const [catalogOpen, setCatalogOpen] = useState<boolean>(true);
   const [fplDialogOpen, setFplDialogOpen] = useState(false);
+  const [smartQuery, setSmartQuery] = useState("");
 
   // Interactive Picker Dialog State
   const [activePicker, setActivePicker] = useState<{
@@ -394,6 +376,13 @@ export function AskGuidedHub({
   const [compareSelection, setCompareSelection] = useState<number[]>([]);
   const [evalSellPlayer, setEvalSellPlayer] =
     useState<AskGuidedPlayerOption | null>(null);
+  const [evalStagedMoves, setEvalStagedMoves] = useState<
+    Array<{ out: AskGuidedPlayerOption; inP: AskGuidedPlayerOption }>
+  >([]);
+  const [evalChipMode, setEvalChipMode] = useState<
+    "none" | "wildcard" | "freehit"
+  >("none");
+  const [evalAddingStep, setEvalAddingStep] = useState<boolean>(true);
   const [scoutPos, setScoutPos] = useState<0 | 1 | 2 | 3 | 4>(0);
   const [scoutMaxPrice, setScoutMaxPrice] = useState<number>(0);
   const [scoutMetric, setScoutMetric] = useState<
@@ -402,11 +391,14 @@ export function AskGuidedHub({
   const [starCatFilter, setStarCatFilter] = useState<
     "all" | AskExclusiveCategorySlug
   >("all");
+  const [whatIfEvent, setWhatIfEvent] = useState<
+    "goal" | "assist" | "clean_sheet" | "yellow_card" | "red_card"
+  >("goal");
+  const [whatIfTab, setWhatIfTab] = useState<"squad" | "rivals">("squad");
 
   const latestTurnRef = useRef<HTMLElement | null>(null);
   const catalogRef = useRef<HTMLElement | null>(null);
   const hydratedGuestRef = useRef(false);
-  const hydratedStyleRef = useRef(false);
   const activeTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map()
   );
@@ -525,18 +517,11 @@ export function AskGuidedHub({
   );
 
   const reloadBootstrap = useCallback(
-    async (
-      fplIdOverride?: number | null,
-      styleOverride?: AskManagerStyle
-    ): Promise<boolean> => {
+    async (fplIdOverride?: number | null): Promise<boolean> => {
       try {
         const qs = new URLSearchParams({ locale });
         if (typeof fplIdOverride === "number" && fplIdOverride > 0) {
           qs.set("fplId", String(fplIdOverride));
-        }
-        const effectiveStyle = styleOverride ?? readStoredManagerStyle();
-        if (effectiveStyle) {
-          qs.set("style", effectiveStyle);
         }
         const res = await fetch(`/api/ask/bootstrap?${qs.toString()}`, {
           cache: "no-store",
@@ -546,7 +531,6 @@ export function AskGuidedHub({
         setBootstrap(data);
         if (data.guided) {
           setGuided(data.guided);
-          setManagerStyle(data.guided.managerStyle);
         }
         return Boolean(
           fplIdOverride === undefined ||
@@ -558,33 +542,6 @@ export function AskGuidedHub({
       }
     },
     [locale]
-  );
-
-  // Hydrate explicit user style preference from localStorage on first visit
-  useEffect(() => {
-    if (hydratedStyleRef.current) return;
-    hydratedStyleRef.current = true;
-    const storedStyle = readStoredManagerStyle();
-    if (storedStyle && storedStyle !== initialGuided.managerStyle) {
-      setManagerStyle(storedStyle);
-      setScoutMetric(
-        storedStyle === "aggressive" ? "differential" : "horizon_xpts"
-      );
-      void reloadBootstrap(manager?.managerId, storedStyle);
-    }
-  }, [initialGuided.managerStyle, manager?.managerId, reloadBootstrap]);
-
-  const handleSelectStyle = useCallback(
-    (nextStyle: AskManagerStyle) => {
-      if (nextStyle === managerStyle) return;
-      setManagerStyle(nextStyle);
-      persistManagerStyle(nextStyle);
-      setScoutMetric(
-        nextStyle === "aggressive" ? "differential" : "horizon_xpts"
-      );
-      void reloadBootstrap(manager?.managerId, nextStyle);
-    },
-    [manager?.managerId, managerStyle, reloadBootstrap]
   );
 
   // Hydrate guest FPL ID from localStorage on first visit if cookie wasn't set yet
@@ -634,15 +591,18 @@ export function AskGuidedHub({
       const turnId = `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const signature = buildQuestionSignature(
         payload.questionId,
-        payload.params,
-        managerStyle
+        payload.params
       );
       const startedAt = performance.now();
       clearAllTimers();
       setActivePicker(null);
       setPickerSearch("");
+      setSmartQuery("");
       setCompareSelection([]);
       setEvalSellPlayer(null);
+      setEvalStagedMoves([]);
+      setEvalChipMode("none");
+      setEvalAddingStep(true);
       setCatalogOpen(false);
 
       setTurns((prev) => [
@@ -682,7 +642,6 @@ export function AskGuidedHub({
             params: payload.params ?? {},
             locale,
             fplManagerId: manager?.managerId ?? null,
-            style: managerStyle,
           }),
         });
 
@@ -747,7 +706,7 @@ export function AskGuidedHub({
         );
       }
     },
-    [clearAllTimers, locale, manager?.managerId, managerStyle, startStreamingTurn]
+    [clearAllTimers, locale, manager?.managerId, startStreamingTurn]
   );
 
   const openPickerModal = useCallback(
@@ -755,7 +714,12 @@ export function AskGuidedHub({
       setPickerSearch("");
       setCompareSelection([]);
       setEvalSellPlayer(null);
+      setEvalStagedMoves([]);
+      setEvalChipMode("none");
+      setEvalAddingStep(true);
       setStarCatFilter("all");
+      setWhatIfEvent("goal");
+      setWhatIfTab("squad");
       setActivePicker({ kind, question });
     },
     []
@@ -854,53 +818,141 @@ export function AskGuidedHub({
     })).filter((g) => g.items.length > 0);
   }, [directoryQuestions]);
 
+  const clubSearchByShort = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of guided.plClubs) {
+      map.set(
+        c.shortName.toUpperCase(),
+        c.searchText ?? normalizeSearchToken(`${c.shortName} ${c.name}`)
+      );
+    }
+    return map;
+  }, [guided.plClubs]);
+
+  const playerMatches = useCallback(
+    (p: AskGuidedPlayerOption, query: string): boolean => {
+      const base =
+        p.searchText ?? normalizeSearchToken(`${p.webName} ${p.teamShort}`);
+      const clubExtra = clubSearchByShort.get(p.teamShort.toUpperCase()) ?? "";
+      return matchesNormalizedQuery(`${base} ${clubExtra}`, query);
+    },
+    [clubSearchByShort]
+  );
+
   const filteredComparePool = useMemo(() => {
-    const q = pickerSearch.trim().toLowerCase();
+    const q = pickerSearch.trim();
     if (!q) return guided.topPlayersPool.slice(0, 36);
     return guided.topPlayersPool
-      .filter(
-        (p) =>
-          p.webName.toLowerCase().includes(q) ||
-          p.teamShort.toLowerCase().includes(q)
-      )
+      .filter((p) => playerMatches(p, q))
       .slice(0, 36);
-  }, [guided.topPlayersPool, pickerSearch]);
+  }, [guided.topPlayersPool, pickerSearch, playerMatches]);
+
+  const filteredSinglePlayerPool = useMemo(() => {
+    const q = pickerSearch.trim();
+    if (!q) return guided.topPlayersPool.slice(0, 40);
+    return guided.topPlayersPool
+      .filter((p) => playerMatches(p, q))
+      .slice(0, 40);
+  }, [guided.topPlayersPool, pickerSearch, playerMatches]);
+
+  const filteredWhatIfPool = useMemo(() => {
+    const base =
+      whatIfTab === "squad" ? guided.mySquadPlayers : guided.topPlayersPool;
+    const q = pickerSearch.trim();
+    if (!q) return base.slice(0, 36);
+    return base.filter((p) => playerMatches(p, q)).slice(0, 36);
+  }, [
+    guided.mySquadPlayers,
+    guided.topPlayersPool,
+    pickerSearch,
+    playerMatches,
+    whatIfTab,
+  ]);
+
+  const filteredClubPool = useMemo(() => {
+    const q = pickerSearch.trim();
+    if (!q) return guided.plClubs;
+    return guided.plClubs.filter((c) =>
+      matchesNormalizedQuery(
+        c.searchText ?? normalizeSearchToken(`${c.shortName} ${c.name}`),
+        q
+      )
+    );
+  }, [guided.plClubs, pickerSearch]);
 
   const filteredBuyTargetPool = useMemo(() => {
-    const q = pickerSearch.trim().toLowerCase();
+    const q = pickerSearch.trim();
     return guided.topPlayersPool
       .filter((p) => {
         if (p.isOwned) return false;
         if (!q) return true;
-        return (
-          p.webName.toLowerCase().includes(q) ||
-          p.teamShort.toLowerCase().includes(q)
-        );
+        return playerMatches(p, q);
       })
       .slice(0, 36);
-  }, [guided.topPlayersPool, pickerSearch]);
+  }, [guided.topPlayersPool, pickerSearch, playerMatches]);
+
+  const evalStagedOutIds = useMemo(
+    () => new Set(evalStagedMoves.map((m) => m.out.id)),
+    [evalStagedMoves]
+  );
+
+  const evalStagedInIds = useMemo(
+    () => new Set(evalStagedMoves.map((m) => m.inP.id)),
+    [evalStagedMoves]
+  );
+
+  const evalRemainingSquad = useMemo(
+    () => guided.mySquadPlayers.filter((p) => !evalStagedOutIds.has(p.id)),
+    [evalStagedOutIds, guided.mySquadPlayers]
+  );
+
+  const evalLiveBankTenths = useMemo(() => {
+    let bank = manager?.bankTenths ?? 0;
+    for (const m of evalStagedMoves) {
+      bank += (m.out.sellingPriceTenths ?? m.out.priceTenths) - m.inP.priceTenths;
+    }
+    return bank;
+  }, [evalStagedMoves, manager?.bankTenths]);
+
+  const evalLiveClubViolation = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of evalRemainingSquad) {
+      const k = p.teamShort.toUpperCase();
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    for (const m of evalStagedMoves) {
+      const k = m.inP.teamShort.toUpperCase();
+      const next = (counts.get(k) ?? 0) + 1;
+      counts.set(k, next);
+      if (next > 3) return k;
+    }
+    return null;
+  }, [evalRemainingSquad, evalStagedMoves]);
+
+  const evalLiveHitCost = useMemo(() => {
+    if (evalChipMode !== "none") return 0;
+    const ft = manager?.freeTransfers ?? 1;
+    return Math.max(0, evalStagedMoves.length - ft) * 4;
+  }, [evalChipMode, evalStagedMoves.length, manager?.freeTransfers]);
 
   const evalAvailableBudgetTenths = useMemo(() => {
-    if (!evalSellPlayer) return 0;
-    const bank = manager?.bankTenths ?? 0;
+    if (!evalSellPlayer) return evalLiveBankTenths;
     const sellPrice =
       evalSellPlayer.sellingPriceTenths ?? evalSellPlayer.priceTenths;
-    return bank + sellPrice;
-  }, [evalSellPlayer, manager?.bankTenths]);
+    return evalLiveBankTenths + sellPrice;
+  }, [evalLiveBankTenths, evalSellPlayer]);
 
   const filteredEvalIncomingPool = useMemo(() => {
     if (!evalSellPlayer) return [];
-    const q = pickerSearch.trim().toLowerCase();
+    const q = pickerSearch.trim();
     return guided.topPlayersPool
       .filter((p) => {
-        if (p.isOwned || p.positionId !== evalSellPlayer.positionId) {
-          return false;
-        }
+        if (p.positionId !== evalSellPlayer.positionId) return false;
+        if (p.id === evalSellPlayer.id) return false;
+        if (p.isOwned && !evalStagedOutIds.has(p.id)) return false;
+        if (evalStagedInIds.has(p.id)) return false;
         if (!q) return true;
-        return (
-          p.webName.toLowerCase().includes(q) ||
-          p.teamShort.toLowerCase().includes(q)
-        );
+        return playerMatches(p, q);
       })
       .sort((a, b) => {
         const aAff = a.priceTenths <= evalAvailableBudgetTenths ? 1 : 0;
@@ -908,22 +960,78 @@ export function AskGuidedHub({
         return bAff - aAff;
       })
       .slice(0, 40);
-  }, [evalAvailableBudgetTenths, evalSellPlayer, guided.topPlayersPool, pickerSearch]);
+  }, [
+    evalAvailableBudgetTenths,
+    evalSellPlayer,
+    evalStagedInIds,
+    evalStagedOutIds,
+    guided.topPlayersPool,
+    pickerSearch,
+    playerMatches,
+  ]);
 
   const filteredExclusiveStars = useMemo(() => {
-    const q = pickerSearch.trim().toLowerCase();
+    const q = pickerSearch.trim();
     return guided.exclusiveStars.filter((s) => {
       if (starCatFilter !== "all" && s.categorySlug !== starCatFilter) {
         return false;
       }
       if (!q) return true;
-      return (
-        s.nameAr.toLowerCase().includes(q) ||
-        s.nameEn.toLowerCase().includes(q) ||
-        s.slug.toLowerCase().includes(q)
+      return matchesNormalizedQuery(
+        normalizeSearchToken(`${s.nameAr} ${s.nameEn} ${s.slug}`),
+        q
       );
     });
   }, [guided.exclusiveStars, pickerSearch, starCatFilter]);
+
+  const smartResults = useMemo(() => {
+    const q = smartQuery.trim();
+    if (!q) return null;
+    const questions = guided.questions
+      .filter((item) =>
+        matchesNormalizedQuery(
+          normalizeSearchToken(
+            `${item.labelAr} ${item.labelEn} ${item.subtitleAr ?? ""} ${item.subtitleEn ?? ""}`
+          ),
+          q
+        )
+      )
+      .slice(0, 4);
+    const players = guided.topPlayersPool
+      .filter((p) => playerMatches(p, q))
+      .slice(0, 6);
+    const clubs = guided.plClubs
+      .filter((c) =>
+        matchesNormalizedQuery(
+          c.searchText ?? normalizeSearchToken(`${c.shortName} ${c.name}`),
+          q
+        )
+      )
+      .slice(0, 4);
+    const stars = guided.exclusiveStars
+      .filter((s) =>
+        matchesNormalizedQuery(
+          normalizeSearchToken(`${s.nameAr} ${s.nameEn} ${s.slug}`),
+          q
+        )
+      )
+      .slice(0, 4);
+    return {
+      questions,
+      players,
+      clubs,
+      stars,
+      total:
+        questions.length + players.length + clubs.length + stars.length,
+    };
+  }, [
+    guided.exclusiveStars,
+    guided.plClubs,
+    guided.questions,
+    guided.topPlayersPool,
+    playerMatches,
+    smartQuery,
+  ]);
 
   const categoryTabs: Array<{ key: CategoryTab; label: string }> = [
     { key: "my_team", label: gCopy.categories.my_team },
@@ -946,7 +1054,7 @@ export function AskGuidedHub({
           ? format(pCopy.evalTransferStep2Title, {
               player: evalSellPlayer.webName,
             })
-          : pCopy.evalTransferStep1Title;
+          : pCopy.evalMultiTitle;
       case "buy_target_player":
         return pCopy.buyTargetTitle;
       case "start_vs_bench":
@@ -955,6 +1063,10 @@ export function AskGuidedHub({
         return pCopy.scoutFilterTitle;
       case "compare_two_players":
         return pCopy.compareTitle;
+      case "single_player":
+        return pCopy.singlePlayerTitle;
+      case "live_what_if_player":
+        return pCopy.whatIfTitle;
       case "club":
         return pCopy.clubTitle;
       case "exclusive_star":
@@ -1154,73 +1266,307 @@ export function AskGuidedHub({
       {/* Main Centered Broadcast Workspace — Sized to leave balanced ad gutters */}
       <Container className="mt-4">
         <div className="mx-auto w-full max-w-4xl space-y-4">
-          {/* Sleek 1-Row Advisor Style Lens (Safe / Balanced / Aggressive) */}
-          <div className="ask-card-surface flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="text-xs font-extrabold text-navy">
-                {gCopy.styleBarLabel}
-              </span>
-              {manager && managerStyle === guided.suggestedStyle ? (
-                <span className="whitespace-nowrap rounded-full bg-pitch-soft px-2 py-0.5 text-micro font-bold text-pitch-strong">
-                  {gCopy.styleMatchedHint}
-                </span>
+          {/* Instant $0-AI Bilingual Smart Command Search (Questions · Players · Clubs · Stars) */}
+          <div className="ask-card-surface overflow-hidden rounded-2xl">
+            <div className="relative flex items-center">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-pitch-strong"
+              />
+              <Input
+                value={smartQuery}
+                onChange={(e) => setSmartQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  // i18n-exempt: DOM KeyboardEvent.key identifier
+                  if (e.key === "Escape") setSmartQuery("");
+                }}
+                placeholder={gCopy.smartSearchPlaceholder}
+                aria-label={gCopy.smartSearchPlaceholder}
+                className="h-11 border-0 bg-transparent ps-10 pe-10 text-sm font-semibold text-navy shadow-none placeholder:text-muted-foreground/80 focus-visible:ring-0"
+              />
+              {smartQuery.trim().length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setSmartQuery("")}
+                  aria-label={gCopy.smartSearchClear}
+                  className="absolute end-2.5 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-canvas text-muted-foreground transition-colors hover:bg-navy/10 hover:text-navy"
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
               ) : null}
             </div>
 
-            <div
-              role="group"
-              aria-label={gCopy.styleBarLabel}
-              className="flex w-full items-center gap-1 rounded-xl bg-canvas p-1 sm:w-auto"
-            >
-              {(
-                [
-                  {
-                    key: "safe" as const,
-                    label: gCopy.styleSafe,
-                    desc: gCopy.styleSafeDesc,
-                    Icon: Shield,
-                  },
-                  {
-                    key: "balanced" as const,
-                    label: gCopy.styleBalanced,
-                    desc: gCopy.styleBalancedDesc,
-                    Icon: Scale,
-                  },
-                  {
-                    key: "aggressive" as const,
-                    label: gCopy.styleAggressive,
-                    desc: gCopy.styleAggressiveDesc,
-                    Icon: Flame,
-                  },
-                ] as const
-              ).map(({ key, label, desc, Icon }) => {
-                const active = managerStyle === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    title={desc}
-                    aria-pressed={active}
-                    onClick={() => handleSelectStyle(key)}
-                    className={cn(
-                      "inline-flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-extrabold transition-all active:scale-[0.985] sm:flex-none",
-                      active
-                        ? "bg-navy text-white shadow-xs"
-                        : "text-navy/80 hover:bg-white hover:text-navy"
-                    )}
-                  >
-                    <Icon
-                      aria-hidden="true"
-                      className={cn(
-                        "size-3.5 shrink-0",
-                        active ? "text-pitch" : "text-muted-foreground"
-                      )}
-                    />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {smartResults ? (
+              <div className="ask-thin-scroll max-h-96 divide-y divide-border/70 overflow-y-auto border-t border-border/70 bg-white">
+                {smartResults.total === 0 ? (
+                  <p className="px-4 py-5 text-center text-xs font-semibold text-muted-foreground">
+                    {gCopy.smartSearchEmpty}
+                  </p>
+                ) : (
+                  <>
+                    {smartResults.questions.length > 0 ? (
+                      <div>
+                        <p className="bg-canvas/75 px-4 py-1.5 text-micro font-extrabold text-muted-foreground">
+                          {gCopy.smartSearchQuestionsGroup}
+                        </p>
+                        <div className="divide-y divide-border/50">
+                          {smartResults.questions.map((q, qIdx) => (
+                            <button
+                              key={`sq-${q.id}-${qIdx}`}
+                              type="button"
+                              onClick={() => {
+                                setSmartQuery("");
+                                handleQuestionTap(q);
+                              }}
+                              className="group flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start transition-colors hover:bg-canvas/75"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-extrabold text-navy sm:text-sm">
+                                  {locale === "ar" ? q.labelAr : q.labelEn}
+                                </p>
+                                {(locale === "ar"
+                                  ? q.subtitleAr
+                                  : q.subtitleEn) ? (
+                                  <p className="truncate text-micro text-muted-foreground">
+                                    {locale === "ar"
+                                      ? q.subtitleAr
+                                      : q.subtitleEn}
+                                  </p>
+                                ) : null}
+                              </div>
+                              <ChevronRight
+                                aria-hidden="true"
+                                className="size-4 shrink-0 text-pitch-strong transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {smartResults.players.length > 0 ? (
+                      <div>
+                        <p className="bg-canvas/75 px-4 py-1.5 text-micro font-extrabold text-muted-foreground">
+                          {gCopy.smartSearchPlayersGroup}
+                        </p>
+                        <div className="divide-y divide-border/50">
+                          {smartResults.players.map((p) => (
+                            <div
+                              key={`sp-${p.id}`}
+                              className="flex items-center justify-between gap-2 px-3.5 py-2 hover:bg-canvas/60"
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void executeQuestion({
+                                    questionId: "player_dossier",
+                                    labelAr: format(
+                                      getDictionary("ar").ask.guided.verdicts
+                                        .fuPlayerDossier,
+                                      { player: p.webName }
+                                    ),
+                                    labelEn: format(
+                                      getDictionary("en").ask.guided.verdicts
+                                        .fuPlayerDossier,
+                                      { player: p.webName }
+                                    ),
+                                    params: { playerId: p.id },
+                                  })
+                                }
+                                className="flex min-w-0 flex-1 items-center gap-2.5 text-start"
+                              >
+                                <TeamBadge
+                                  code={p.teamCode}
+                                  shortName={p.teamShort}
+                                  className="size-5 shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="truncate text-xs font-extrabold text-navy sm:text-sm">
+                                      <bdi dir="ltr">{p.webName}</bdi>
+                                    </p>
+                                    {p.isOwned ? (
+                                      <span className="shrink-0 rounded-full bg-pitch-soft px-1.5 py-0.5 text-micro font-bold text-pitch-strong">
+                                        {gCopy.personalizedTag}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <p className="truncate text-micro font-semibold text-muted-foreground tabular-nums">
+                                    <bdi dir="ltr">
+                                      {p.teamShort} · {formatBank(p.priceTenths)}{" "}
+                                      · {p.ownershipPct.toFixed(1)}%
+                                    </bdi>
+                                  </p>
+                                </div>
+                              </button>
+
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void executeQuestion({
+                                      questionId: "player_dossier",
+                                      labelAr: format(
+                                        getDictionary("ar").ask.guided.verdicts
+                                          .fuPlayerDossier,
+                                        { player: p.webName }
+                                      ),
+                                      labelEn: format(
+                                        getDictionary("en").ask.guided.verdicts
+                                          .fuPlayerDossier,
+                                        { player: p.webName }
+                                      ),
+                                      params: { playerId: p.id },
+                                    })
+                                  }
+                                  className="h-7 whitespace-nowrap rounded-lg bg-navy px-2.5 text-micro font-extrabold text-white transition-colors hover:bg-navy-deep"
+                                >
+                                  {gCopy.smartSearchActionDossier}
+                                </button>
+                                {manager ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void executeQuestion(
+                                        p.isOwned
+                                          ? {
+                                              questionId: "replace_my_player",
+                                              labelAr: format(
+                                                getDictionary("ar").ask.guided
+                                                  .questions.urgentReplaceLabel,
+                                                { player: p.webName }
+                                              ),
+                                              labelEn: format(
+                                                getDictionary("en").ask.guided
+                                                  .questions.urgentReplaceLabel,
+                                                { player: p.webName }
+                                              ),
+                                              params: { playerId: p.id },
+                                            }
+                                          : {
+                                              questionId: "buy_player_route",
+                                              labelAr: format(
+                                                getDictionary("ar").ask.guided
+                                                  .questions
+                                                  .sigMissingStarLabel,
+                                                { star: p.webName }
+                                              ),
+                                              labelEn: format(
+                                                getDictionary("en").ask.guided
+                                                  .questions
+                                                  .sigMissingStarLabel,
+                                                { star: p.webName }
+                                              ),
+                                              params: { playerId: p.id },
+                                            }
+                                      )
+                                    }
+                                    className="h-7 whitespace-nowrap rounded-lg bg-pitch-soft px-2.5 text-micro font-extrabold text-pitch-strong transition-colors hover:bg-pitch/25"
+                                  >
+                                    {p.isOwned
+                                      ? gCopy.smartSearchActionReplace
+                                      : gCopy.smartSearchActionBuy}
+                                  </button>
+                                ) : null}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {smartResults.clubs.length > 0 ? (
+                      <div>
+                        <p className="bg-canvas/75 px-4 py-1.5 text-micro font-extrabold text-muted-foreground">
+                          {gCopy.smartSearchClubsGroup}
+                        </p>
+                        <div className="grid grid-cols-2 divide-y divide-border/50">
+                          {smartResults.clubs.map((club) => (
+                            <button
+                              key={`sc-${club.id}`}
+                              type="button"
+                              onClick={() =>
+                                void executeQuestion({
+                                  questionId: "club_dossier",
+                                  labelAr: `${getDictionary("ar").ask.guided.questions.clubDossierLabel} · ${club.name}`,
+                                  labelEn: `${getDictionary("en").ask.guided.questions.clubDossierLabel} · ${club.name}`,
+                                  params: { club: club.shortName },
+                                })
+                              }
+                              className="flex items-center gap-2.5 px-3.5 py-2 text-start transition-colors hover:bg-canvas/75"
+                            >
+                              <TeamBadge
+                                code={club.code}
+                                shortName={club.shortName}
+                                className="size-5 shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-extrabold text-navy">
+                                  <bdi dir="ltr">{club.shortName}</bdi>
+                                </p>
+                                <p className="truncate text-micro text-muted-foreground">
+                                  <bdi dir="ltr">{club.name}</bdi>
+                                </p>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {smartResults.stars.length > 0 ? (
+                      <div>
+                        <p className="bg-canvas/75 px-4 py-1.5 text-micro font-extrabold text-muted-foreground">
+                          {gCopy.smartSearchStarsGroup}
+                        </p>
+                        <div className="divide-y divide-border/50">
+                          {smartResults.stars.map((star) => {
+                            const displayName =
+                              locale === "ar" ? star.nameAr : star.nameEn;
+                            return (
+                              <button
+                                key={`ss-${star.slug}`}
+                                type="button"
+                                onClick={() =>
+                                  void executeQuestion({
+                                    questionId: "exclusive_star_lookup",
+                                    labelAr: star.nameAr,
+                                    labelEn: star.nameEn,
+                                    params: { slug: star.slug },
+                                  })
+                                }
+                                className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2 text-start transition-colors hover:bg-canvas/75"
+                              >
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <ExclusiveStarAvatar
+                                    photoUrl={star.photoUrl}
+                                    avatarKey={star.avatarKey}
+                                    alt={displayName}
+                                    shape="circle"
+                                    className="size-7 shrink-0"
+                                  />
+                                  <span className="truncate text-xs font-extrabold text-navy">
+                                    {displayName}
+                                  </span>
+                                </div>
+                                {star.latestGwPoints !== null ? (
+                                  <span
+                                    dir="ltr"
+                                    className="shrink-0 rounded-lg bg-navy/10 px-2 py-0.5 font-heading text-xs font-black text-navy tabular-nums"
+                                  >
+                                    {star.latestGwPoints}
+                                  </span>
+                                ) : null}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            ) : null}
           </div>
 
           {/* Active Conversation Thread */}
@@ -1294,15 +1640,6 @@ export function AskGuidedHub({
                         {turn.answer?.personalized ? (
                           <span className="rounded-full bg-pitch-soft px-2 py-0.5 text-micro font-bold text-pitch-strong">
                             {gCopy.speakerInstantTag}
-                          </span>
-                        ) : null}
-                        {turn.answer?.style === "safe" ? (
-                          <span className="rounded-full bg-navy/10 px-2 py-0.5 text-micro font-bold text-navy">
-                            {gCopy.styleBadgeSafe}
-                          </span>
-                        ) : turn.answer?.style === "aggressive" ? (
-                          <span className="rounded-full bg-gold/25 px-2 py-0.5 text-micro font-bold text-navy">
-                            {gCopy.styleBadgeAggressive}
                           </span>
                         ) : null}
                       </div>
@@ -1383,11 +1720,7 @@ export function AskGuidedHub({
                               (f) =>
                                 Boolean(f.pickerKind) ||
                                 !askedSignatures.has(
-                                  buildQuestionSignature(
-                                    f.questionId,
-                                    f.params,
-                                    managerStyle
-                                  )
+                                  buildQuestionSignature(f.questionId, f.params)
                                 )
                             );
                             if (visibleFollowUps.length === 0) return null;
@@ -1627,16 +1960,24 @@ export function AskGuidedHub({
               <span>{pickerTitle}</span>
             </DialogTitle>
             <DialogDescription>
-              {activePicker?.kind === "compare_two_players" ||
-              activePicker?.kind === "start_vs_bench"
-                ? format(gCopy.pickers.compareHint, {
+              {activePicker?.kind === "compare_two_players"
+                ? format(gCopy.pickers.compareHintThree, {
                     count: compareSelection.length,
                   })
-                : activePicker?.kind === "evaluate_transfer" && evalSellPlayer
-                  ? format(gCopy.pickers.evalTransferBudgetHint, {
-                      budget: formatBank(evalAvailableBudgetTenths),
+                : activePicker?.kind === "start_vs_bench"
+                  ? format(gCopy.pickers.compareHint, {
+                      count: compareSelection.length,
                     })
-                  : gCopy.pickerSelectHint}
+                  : activePicker?.kind === "evaluate_transfer"
+                    ? evalSellPlayer
+                      ? format(gCopy.pickers.evalTransferBudgetHint, {
+                          budget:
+                            evalAvailableBudgetTenths < 0
+                              ? `-${formatBank(Math.abs(evalAvailableBudgetTenths))}`
+                              : formatBank(evalAvailableBudgetTenths),
+                        })
+                      : gCopy.pickers.evalMultiSubtitle
+                    : gCopy.pickerSelectHint}
             </DialogDescription>
           </DialogHeader>
 
@@ -1708,7 +2049,7 @@ export function AskGuidedHub({
                 )
               ) : null}
 
-              {/* Picker 1B: Evaluate User-Proposed Transfer (2-Step: Squad OUT -> Market IN) */}
+              {/* Picker 1B: Evaluate 1..15 Transfers + Wildcard / Free Hit Workbench */}
               {activePicker.kind === "evaluate_transfer" ? (
                 guided.mySquadPlayers.length === 0 ? (
                   <div className="flex flex-col items-start gap-3 rounded-xl border border-border/80 bg-canvas/70 p-4">
@@ -1728,142 +2069,390 @@ export function AskGuidedHub({
                       <span>{gCopy.linkTeamBannerCta}</span>
                     </Button>
                   </div>
-                ) : !evalSellPlayer ? (
-                  <div className="ask-thin-scroll grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pe-1 sm:grid-cols-3">
-                    {guided.mySquadPlayers.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setEvalSellPlayer(p);
-                          setPickerSearch("");
-                        }}
-                        className="flex min-h-12 items-center gap-2 rounded-xl border border-border/80 bg-canvas/55 px-2.5 py-2 text-start transition-all hover:border-pitch-strong hover:bg-pitch/10 active:translate-y-px"
-                      >
-                        <PlayerImage
-                          code={p.code}
-                          alt={p.webName}
-                          size={110}
-                          className="h-9 w-7 shrink-0 rounded-md object-cover object-top"
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-extrabold text-navy">
-                            <bdi dir="ltr">{p.webName}</bdi>
-                          </p>
-                          <p className="truncate text-micro font-bold text-muted-foreground tabular-nums">
-                            <bdi dir="ltr">
-                              {p.teamShort} ·{" "}
-                              {formatBank(p.sellingPriceTenths ?? p.priceTenths)}
-                            </bdi>
-                          </p>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
                 ) : (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-pitch-strong/30 bg-pitch-soft/35 px-3 py-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <PlayerImage
-                          code={evalSellPlayer.code}
-                          alt={evalSellPlayer.webName}
-                          size={110}
-                          className="h-8 w-6 shrink-0 rounded-md object-cover object-top"
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-extrabold text-navy">
-                            <bdi dir="ltr">{evalSellPlayer.webName}</bdi>
-                          </p>
-                          <p className="text-micro font-bold text-pitch-strong tabular-nums">
-                            <bdi dir="ltr">
-                              {formatBank(evalAvailableBudgetTenths)}
-                            </bdi>
-                          </p>
+                    {/* Live Multi-Transfer Telemetry & Chip Mode Strip */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-canvas/75 px-3 py-2">
+                      <div className="flex items-center gap-3 text-micro font-extrabold tabular-nums">
+                        <div className="flex items-center gap-1">
+                          <span className="text-muted-foreground">
+                            {gCopy.pickers.evalLiveBank}:
+                          </span>
+                          <bdi
+                            dir="ltr"
+                            className={cn(
+                              evalLiveBankTenths < 0
+                                ? "text-destructive"
+                                : "text-pitch-strong"
+                            )}
+                          >
+                            {evalLiveBankTenths < 0
+                              ? `-${formatBank(Math.abs(evalLiveBankTenths))}`
+                              : formatBank(evalLiveBankTenths)}
+                          </bdi>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <span className="text-muted-foreground">
+                            {gCopy.pickers.evalLiveHit}:
+                          </span>
+                          <span
+                            className={cn(
+                              evalChipMode !== "none"
+                                ? "text-navy"
+                                : evalLiveHitCost > 0
+                                  ? "text-destructive"
+                                  : "text-pitch-strong"
+                            )}
+                          >
+                            {evalChipMode === "wildcard"
+                              ? gCopy.pickers.evalChipWc
+                              : evalChipMode === "freehit"
+                                ? gCopy.pickers.evalChipFh
+                                : evalLiveHitCost > 0
+                                  ? format(cardsCopy.transferHitBadge, {
+                                      hit: evalLiveHitCost,
+                                    })
+                                  : cardsCopy.transferFreeBadge}
+                          </span>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEvalSellPlayer(null);
-                          setPickerSearch("");
-                        }}
-                        className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-micro font-extrabold text-navy ring-1 ring-border hover:bg-canvas"
-                      >
-                        {gCopy.pickers.evalTransferBack}
-                      </button>
-                    </div>
 
-                    <div className="relative">
-                      <Search
-                        aria-hidden="true"
-                        className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                      />
-                      <Input
-                        value={pickerSearch}
-                        onChange={(e) => setPickerSearch(e.target.value)}
-                        placeholder={gCopy.pickers.searchPlaceholder}
-                        className="h-10 rounded-xl ps-9 text-xs"
-                      />
-                    </div>
-
-                    {filteredEvalIncomingPool.length === 0 ? (
-                      <p className="py-4 text-center text-xs font-semibold text-muted-foreground">
-                        {gCopy.pickers.noPlayersMatch}
-                      </p>
-                    ) : (
-                      <div className="ask-thin-scroll grid max-h-64 grid-cols-2 gap-2 overflow-y-auto pe-1">
-                        {filteredEvalIncomingPool.map((p) => {
-                          const overBudget =
-                            p.priceTenths > evalAvailableBudgetTenths;
-                          return (
-                            <button
-                              key={p.id}
-                              type="button"
-                              onClick={() =>
-                                void executeQuestion({
-                                  questionId: "evaluate_my_transfer",
-                                  labelAr: `${evalSellPlayer.webName} → ${p.webName}`,
-                                  labelEn: `${evalSellPlayer.webName} → ${p.webName}`,
-                                  params: {
-                                    sellId: evalSellPlayer.id,
-                                    buyId: p.id,
-                                  },
-                                })
-                              }
-                              className={cn(
-                                "flex min-h-12 items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-start transition-all active:translate-y-px",
-                                overBudget
-                                  ? "border-border/60 bg-canvas/35 opacity-75 hover:border-destructive/50"
-                                  : "border-border/80 bg-canvas/55 hover:border-pitch-strong hover:bg-pitch/10"
-                              )}
-                            >
-                              <div className="flex min-w-0 items-center gap-2">
-                                <TeamBadge
-                                  code={p.teamCode}
-                                  shortName={p.teamShort}
-                                  className="size-5 shrink-0"
-                                />
-                                <div className="min-w-0">
-                                  <p className="truncate text-xs font-extrabold text-navy">
-                                    <bdi dir="ltr">{p.webName}</bdi>
-                                  </p>
-                                  <p className="truncate text-micro font-bold text-muted-foreground tabular-nums">
-                                    <bdi dir="ltr">
-                                      {p.teamShort} · {formatBank(p.priceTenths)}
-                                    </bdi>
-                                  </p>
-                                </div>
-                              </div>
-                              {overBudget ? (
-                                <span className="shrink-0 whitespace-nowrap rounded-md bg-destructive/10 px-1.5 py-0.5 text-micro font-bold text-destructive">
-                                  {gCopy.pickers.evalTransferOverBudget}
-                                </span>
-                              ) : null}
-                            </button>
-                          );
-                        })}
+                      <div className="flex items-center gap-1 rounded-lg bg-white p-0.5 ring-1 ring-border/70">
+                        {(
+                          [
+                            { key: "none" as const, label: gCopy.pickers.evalChipNone },
+                            { key: "wildcard" as const, label: gCopy.pickers.evalChipWc },
+                            { key: "freehit" as const, label: gCopy.pickers.evalChipFh },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setEvalChipMode(opt.key)}
+                            className={cn(
+                              "h-6 whitespace-nowrap rounded-md px-2 text-micro font-extrabold transition-colors",
+                              evalChipMode === opt.key
+                                ? "bg-navy text-white"
+                                : "text-navy/75 hover:bg-canvas"
+                            )}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
                       </div>
-                    )}
+                    </div>
+
+                    {/* Staged Moves List + Instant Evaluate & Add-More Controls */}
+                    {evalStagedMoves.length > 0 ? (
+                      <div className="space-y-2 rounded-xl border border-pitch-strong/30 bg-pitch-soft/20 p-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-micro font-extrabold text-navy">
+                            {evalStagedMoves.length === 1
+                              ? gCopy.pickers.evalStagedSingle
+                              : format(gCopy.pickers.evalStagedCount, {
+                                  count: evalStagedMoves.length,
+                                })}
+                          </span>
+                          {evalStagedMoves.length >= 15 ? (
+                            <span className="text-micro font-bold text-muted-foreground">
+                              {gCopy.pickers.evalMaxMovesReached}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <div className="ask-thin-scroll max-h-32 space-y-1.5 overflow-y-auto pe-0.5">
+                          {evalStagedMoves.map((mv, idx) => (
+                            <div
+                              key={`staged-${mv.out.id}-${mv.inP.id}`}
+                              className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 text-xs ring-1 ring-border/70"
+                            >
+                              <div className="flex min-w-0 items-center gap-1.5 font-extrabold text-navy">
+                                <span className="text-micro text-muted-foreground tabular-nums">
+                                  {idx + 1}.
+                                </span>
+                                <bdi
+                                  dir="ltr"
+                                  className="truncate text-destructive"
+                                >
+                                  {mv.out.webName}
+                                </bdi>
+                                <span
+                                  aria-hidden="true"
+                                  className="text-muted-foreground"
+                                >
+                                  →
+                                </span>
+                                <bdi
+                                  dir="ltr"
+                                  className="truncate text-pitch-strong"
+                                >
+                                  {mv.inP.webName}
+                                </bdi>
+                              </div>
+                              <button
+                                type="button"
+                                aria-label={gCopy.pickers.evalRemoveMove}
+                                onClick={() => {
+                                  const next = evalStagedMoves.filter(
+                                    (_, i) => i !== idx
+                                  );
+                                  setEvalStagedMoves(next);
+                                  if (next.length === 0) {
+                                    setEvalAddingStep(true);
+                                  }
+                                }}
+                                className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                <X aria-hidden="true" className="size-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+
+                        {evalLiveBankTenths < 0 ? (
+                          <p className="rounded-lg bg-destructive/10 px-2.5 py-1.5 text-micro font-bold text-destructive">
+                            {format(gCopy.pickers.evalOverBudgetLiveNote, {
+                              deficit: formatBank(Math.abs(evalLiveBankTenths)),
+                            })}
+                          </p>
+                        ) : null}
+
+                        {evalLiveClubViolation ? (
+                          <p className="rounded-lg bg-destructive/10 px-2.5 py-1.5 text-micro font-bold text-destructive">
+                            {format(gCopy.pickers.evalClubCapLiveWarn, {
+                              club: evalLiveClubViolation,
+                            })}
+                          </p>
+                        ) : null}
+
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <Button
+                            type="button"
+                            onClick={() => {
+                              const arV = getDictionary("ar").ask.guided.verdicts;
+                              const enV = getDictionary("en").ask.guided.verdicts;
+                              const chipAr =
+                                evalChipMode === "wildcard"
+                                  ? arV.evalBundleChipTagWc
+                                  : evalChipMode === "freehit"
+                                    ? arV.evalBundleChipTagFh
+                                    : "";
+                              const chipEn =
+                                evalChipMode === "wildcard"
+                                  ? enV.evalBundleChipTagWc
+                                  : evalChipMode === "freehit"
+                                    ? enV.evalBundleChipTagFh
+                                    : "";
+                              const summary =
+                                evalStagedMoves.length <= 2
+                                  ? evalStagedMoves
+                                      .map((m) => `${m.out.webName} → ${m.inP.webName}`)
+                                      .join(" + ")
+                                  : null;
+                              void executeQuestion({
+                                questionId: "evaluate_my_transfer",
+                                labelAr: summary
+                                  ? `${summary}${chipAr}`
+                                  : `${format(arV.evalBundleLabel, { count: evalStagedMoves.length })}${chipAr}`,
+                                labelEn: summary
+                                  ? `${summary}${chipEn}`
+                                  : `${format(enV.evalBundleLabel, { count: evalStagedMoves.length })}${chipEn}`,
+                                params: {
+                                  sellIds: evalStagedMoves
+                                    .map((m) => m.out.id)
+                                    .join(","),
+                                  buyIds: evalStagedMoves
+                                    .map((m) => m.inP.id)
+                                    .join(","),
+                                  ...(evalChipMode !== "none"
+                                    ? { chipMode: evalChipMode }
+                                    : {}),
+                                },
+                              });
+                            }}
+                            className="btn-tactile-pitch h-9 flex-1 rounded-xl px-3.5 text-xs font-extrabold"
+                          >
+                            {evalStagedMoves.length === 1
+                              ? gCopy.pickers.evalSubmitSingle
+                              : format(gCopy.pickers.evalSubmitBundle, {
+                                  count: evalStagedMoves.length,
+                                })}
+                          </Button>
+                          {!evalAddingStep &&
+                          evalStagedMoves.length < 15 &&
+                          evalRemainingSquad.length > 0 ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => {
+                                setEvalSellPlayer(null);
+                                setPickerSearch("");
+                                setEvalAddingStep(true);
+                              }}
+                              className="h-9 shrink-0 rounded-xl bg-white px-3 text-xs font-extrabold text-navy hover:bg-canvas"
+                            >
+                              {gCopy.pickers.evalAddAnotherMove}
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {/* Step 1 or Step 2 Player Selection when adding a swap */}
+                    {evalAddingStep ? (
+                      !evalSellPlayer ? (
+                        evalRemainingSquad.length === 0 ? (
+                          <p className="py-3 text-center text-xs font-semibold text-muted-foreground">
+                            {gCopy.pickers.evalNoMoreSquad}
+                          </p>
+                        ) : (
+                          <div className="space-y-1.5">
+                            <p className="text-micro font-extrabold text-muted-foreground">
+                              {gCopy.pickers.evalTransferStep1Title}
+                            </p>
+                            <div className="ask-thin-scroll grid max-h-60 grid-cols-2 gap-2 overflow-y-auto pe-1 sm:grid-cols-3">
+                              {evalRemainingSquad.map((p) => (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setEvalSellPlayer(p);
+                                    setPickerSearch("");
+                                  }}
+                                  className="flex min-h-12 items-center gap-2 rounded-xl border border-border/80 bg-canvas/55 px-2.5 py-2 text-start transition-all hover:border-pitch-strong hover:bg-pitch/10 active:translate-y-px"
+                                >
+                                  <PlayerImage
+                                    code={p.code}
+                                    alt={p.webName}
+                                    size={110}
+                                    className="h-9 w-7 shrink-0 rounded-md object-cover object-top"
+                                  />
+                                  <div className="min-w-0">
+                                    <p className="truncate text-xs font-extrabold text-navy">
+                                      <bdi dir="ltr">{p.webName}</bdi>
+                                    </p>
+                                    <p className="truncate text-micro font-bold text-muted-foreground tabular-nums">
+                                      <bdi dir="ltr">
+                                        {p.teamShort} ·{" "}
+                                        {formatBank(
+                                          p.sellingPriceTenths ?? p.priceTenths
+                                        )}
+                                      </bdi>
+                                    </p>
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )
+                      ) : (
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-pitch-strong/30 bg-pitch-soft/35 px-3 py-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <PlayerImage
+                                code={evalSellPlayer.code}
+                                alt={evalSellPlayer.webName}
+                                size={110}
+                                className="h-8 w-6 shrink-0 rounded-md object-cover object-top"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-extrabold text-navy">
+                                  <bdi dir="ltr">{evalSellPlayer.webName}</bdi>
+                                </p>
+                                <p className="text-micro font-bold text-pitch-strong tabular-nums">
+                                  <bdi dir="ltr">
+                                    {evalAvailableBudgetTenths < 0
+                                      ? `-${formatBank(Math.abs(evalAvailableBudgetTenths))}`
+                                      : formatBank(evalAvailableBudgetTenths)}
+                                  </bdi>
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEvalSellPlayer(null);
+                                setPickerSearch("");
+                              }}
+                              className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-micro font-extrabold text-navy ring-1 ring-border hover:bg-canvas"
+                            >
+                              {gCopy.pickers.evalTransferBack}
+                            </button>
+                          </div>
+
+                          <div className="relative">
+                            <Search
+                              aria-hidden="true"
+                              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                            />
+                            <Input
+                              value={pickerSearch}
+                              onChange={(e) => setPickerSearch(e.target.value)}
+                              placeholder={gCopy.pickers.searchPlaceholder}
+                              className="h-10 rounded-xl ps-9 text-xs"
+                            />
+                          </div>
+
+                          {filteredEvalIncomingPool.length === 0 ? (
+                            <p className="py-4 text-center text-xs font-semibold text-muted-foreground">
+                              {gCopy.pickers.noPlayersMatch}
+                            </p>
+                          ) : (
+                            <div className="ask-thin-scroll grid max-h-56 grid-cols-2 gap-2 overflow-y-auto pe-1">
+                              {filteredEvalIncomingPool.map((p) => {
+                                const overBudget =
+                                  p.priceTenths > evalAvailableBudgetTenths;
+                                return (
+                                  <button
+                                    key={p.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setEvalStagedMoves((prev) => [
+                                        ...prev,
+                                        { out: evalSellPlayer, inP: p },
+                                      ]);
+                                      setEvalSellPlayer(null);
+                                      setPickerSearch("");
+                                      setEvalAddingStep(false);
+                                    }}
+                                    className={cn(
+                                      "flex min-h-12 items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-start transition-all active:translate-y-px",
+                                      overBudget
+                                        ? "border-border/60 bg-canvas/35 opacity-80 hover:border-destructive/50"
+                                        : "border-border/80 bg-canvas/55 hover:border-pitch-strong hover:bg-pitch/10"
+                                    )}
+                                  >
+                                    <div className="flex min-w-0 items-center gap-2">
+                                      <TeamBadge
+                                        code={p.teamCode}
+                                        shortName={p.teamShort}
+                                        className="size-5 shrink-0"
+                                      />
+                                      <div className="min-w-0">
+                                        <p className="truncate text-xs font-extrabold text-navy">
+                                          <bdi dir="ltr">{p.webName}</bdi>
+                                        </p>
+                                        <p className="truncate text-micro font-bold text-muted-foreground tabular-nums">
+                                          <bdi dir="ltr">
+                                            {p.teamShort} ·{" "}
+                                            {formatBank(p.priceTenths)}
+                                          </bdi>
+                                        </p>
+                                      </div>
+                                    </div>
+                                    {overBudget ? (
+                                      <span className="shrink-0 whitespace-nowrap rounded-md bg-destructive/10 px-1.5 py-0.5 text-micro font-bold text-destructive">
+                                        {gCopy.pickers.evalTransferOverBudget}
+                                      </span>
+                                    ) : null}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    ) : null}
                   </div>
                 )
               ) : null}
@@ -2207,7 +2796,7 @@ export function AskGuidedHub({
                 </div>
               ) : null}
 
-              {/* Picker 2: Compare Any 2 Premier League Players */}
+              {/* Picker 2: Compare Any 2 or 3 Premier League Players */}
               {activePicker.kind === "compare_two_players" ? (
                 <div className="space-y-3">
                   <div className="flex flex-col gap-2 sm:flex-row">
@@ -2225,24 +2814,38 @@ export function AskGuidedHub({
                     </div>
                     <Button
                       type="button"
-                      disabled={compareSelection.length !== 2}
+                      disabled={
+                        compareSelection.length < 2 ||
+                        compareSelection.length > 3
+                      }
                       onClick={() => {
-                        if (compareSelection.length !== 2) return;
-                        const pA = guided.topPlayersPool.find(
-                          (p) => p.id === compareSelection[0]
-                        );
-                        const pB = guided.topPlayersPool.find(
-                          (p) => p.id === compareSelection[1]
-                        );
-                        const pairText = `${pA?.webName ?? ""} vs ${pB?.webName ?? ""}`;
+                        if (
+                          compareSelection.length < 2 ||
+                          compareSelection.length > 3
+                        ) {
+                          return;
+                        }
+                        const picked = compareSelection
+                          .map((id) =>
+                            guided.topPlayersPool.find((p) => p.id === id)
+                          )
+                          .filter(
+                            (p): p is AskGuidedPlayerOption => Boolean(p)
+                          );
+                        if (picked.length < 2) return;
+                        const labelText = picked
+                          .map((p) => p.webName)
+                          .join(" vs ");
+                        const params: Record<string, string | number> = {
+                          playerA: picked[0]!.id,
+                          playerB: picked[1]!.id,
+                        };
+                        if (picked[2]) params.playerC = picked[2].id;
                         void executeQuestion({
                           questionId: "compare_two_players",
-                          labelAr: pairText,
-                          labelEn: pairText,
-                          params: {
-                            playerA: compareSelection[0],
-                            playerB: compareSelection[1],
-                          },
+                          labelAr: labelText,
+                          labelEn: labelText,
+                          params,
                         });
                       }}
                       className="btn-tactile-pitch h-10 shrink-0 rounded-xl px-4 text-xs font-extrabold disabled:opacity-50"
@@ -2251,30 +2854,109 @@ export function AskGuidedHub({
                     </Button>
                   </div>
 
-                  <div className="ask-thin-scroll grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pe-1">
-                    {filteredComparePool.map((p) => {
-                      const selected = compareSelection.includes(p.id);
-                      return (
+                  {filteredComparePool.length === 0 ? (
+                    <p className="py-4 text-center text-xs font-semibold text-muted-foreground">
+                      {gCopy.pickers.noPlayersMatch}
+                    </p>
+                  ) : (
+                    <div className="ask-thin-scroll grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pe-1">
+                      {filteredComparePool.map((p) => {
+                        const selected = compareSelection.includes(p.id);
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setCompareSelection((prev) => {
+                                if (prev.includes(p.id)) {
+                                  return prev.filter((id) => id !== p.id);
+                                }
+                                if (prev.length >= 3) {
+                                  return [prev[1]!, prev[2]!, p.id];
+                                }
+                                return [...prev, p.id];
+                              });
+                            }}
+                            className={cn(
+                              "flex min-h-11 items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-start transition-all",
+                              selected
+                                ? "border-pitch-strong bg-pitch/15 ring-1 ring-pitch-strong"
+                                : "border-border/75 bg-canvas/50 hover:border-navy/40"
+                            )}
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <TeamBadge
+                                code={p.teamCode}
+                                shortName={p.teamShort}
+                                className="size-5 shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-extrabold text-navy">
+                                  <bdi dir="ltr">{p.webName}</bdi>
+                                </p>
+                                <p className="truncate text-micro text-muted-foreground tabular-nums">
+                                  <bdi dir="ltr">
+                                    {p.teamShort} · {formatBank(p.priceTenths)}
+                                  </bdi>
+                                </p>
+                              </div>
+                            </div>
+                            {selected ? (
+                              <Check
+                                aria-hidden="true"
+                                className="size-4 shrink-0 text-pitch-strong"
+                              />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
+              {/* Picker 2B: Single-Player Dossier (Full PL Pool · AR/EN Search) */}
+              {activePicker.kind === "single_player" ? (
+                <div className="space-y-3">
+                  <div className="relative">
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <Input
+                      value={pickerSearch}
+                      onChange={(e) => setPickerSearch(e.target.value)}
+                      placeholder={gCopy.pickers.searchPlaceholder}
+                      className="h-10 rounded-xl ps-9 text-xs"
+                    />
+                  </div>
+                  {filteredSinglePlayerPool.length === 0 ? (
+                    <p className="py-4 text-center text-xs font-semibold text-muted-foreground">
+                      {gCopy.pickers.noPlayersMatch}
+                    </p>
+                  ) : (
+                    <div className="ask-thin-scroll grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pe-1">
+                      {filteredSinglePlayerPool.map((p) => (
                         <button
                           key={p.id}
                           type="button"
-                          onClick={() => {
-                            setCompareSelection((prev) => {
-                              if (prev.includes(p.id)) {
-                                return prev.filter((id) => id !== p.id);
-                              }
-                              if (prev.length >= 2) {
-                                return [prev[1], p.id];
-                              }
-                              return [...prev, p.id];
-                            });
-                          }}
-                          className={cn(
-                            "flex min-h-11 items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-start transition-all",
-                            selected
-                              ? "border-pitch-strong bg-pitch/15 ring-1 ring-pitch-strong"
-                              : "border-border/75 bg-canvas/50 hover:border-navy/40"
-                          )}
+                          onClick={() =>
+                            void executeQuestion({
+                              questionId: "player_dossier",
+                              labelAr: format(
+                                getDictionary("ar").ask.guided.verdicts
+                                  .fuPlayerDossier,
+                                { player: p.webName }
+                              ),
+                              labelEn: format(
+                                getDictionary("en").ask.guided.verdicts
+                                  .fuPlayerDossier,
+                                { player: p.webName }
+                              ),
+                              params: { playerId: p.id },
+                            })
+                          }
+                          className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border/80 bg-canvas/55 px-2.5 py-2 text-start transition-all hover:border-pitch-strong hover:bg-pitch/10 active:translate-y-px"
                         >
                           <div className="flex min-w-0 items-center gap-2">
                             <TeamBadge
@@ -2293,51 +2975,275 @@ export function AskGuidedHub({
                               </p>
                             </div>
                           </div>
-                          {selected ? (
-                            <Check
-                              aria-hidden="true"
-                              className="size-4 shrink-0 text-pitch-strong"
-                            />
+                          {p.isOwned ? (
+                            <span className="shrink-0 rounded-full bg-pitch-soft px-1.5 py-0.5 text-micro font-bold text-pitch-strong">
+                              {gCopy.personalizedTag}
+                            </span>
                           ) : null}
                         </button>
-                      );
-                    })}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
+              ) : null}
+
+              {/* Picker 2C: Custom Live What-If Player & Event Simulator */}
+              {activePicker.kind === "live_what_if_player" ? (
+                guided.mySquadPlayers.length === 0 ? (
+                  <div className="flex flex-col items-start gap-3 rounded-xl border border-border/80 bg-canvas/70 p-4">
+                    <p className="text-xs font-semibold text-navy">
+                      {gCopy.pickers.mySquadEmpty}
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setActivePicker(null);
+                        setFplDialogOpen(true);
+                      }}
+                      className="btn-tactile-pitch h-9 rounded-xl px-3.5 text-xs font-extrabold"
+                    >
+                      <UserPlus aria-hidden="true" className="size-3.5" />
+                      <span>{gCopy.linkTeamBannerCta}</span>
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <p className="text-micro font-extrabold text-muted-foreground">
+                        {gCopy.pickers.whatIfEventLabel}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            {
+                              val: "goal" as const,
+                              label: gCopy.pickers.whatIfEventGoal,
+                            },
+                            {
+                              val: "assist" as const,
+                              label: gCopy.pickers.whatIfEventAssist,
+                            },
+                            {
+                              val: "clean_sheet" as const,
+                              label: gCopy.pickers.whatIfEventCs,
+                            },
+                            {
+                              val: "yellow_card" as const,
+                              label: gCopy.pickers.whatIfEventYellow,
+                            },
+                            {
+                              val: "red_card" as const,
+                              label: gCopy.pickers.whatIfEventRed,
+                            },
+                          ] as const
+                        ).map((ev) => (
+                          <button
+                            key={ev.val}
+                            type="button"
+                            onClick={() => setWhatIfEvent(ev.val)}
+                            className={cn(
+                              "h-8 rounded-xl px-2.5 text-xs font-extrabold transition-all",
+                              whatIfEvent === ev.val
+                                ? "bg-navy text-white shadow-xs"
+                                : "bg-canvas text-navy hover:bg-navy/10"
+                            )}
+                          >
+                            {ev.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {(
+                        [
+                          {
+                            key: "squad" as const,
+                            label: gCopy.pickers.whatIfSquadTab,
+                          },
+                          {
+                            key: "rivals" as const,
+                            label: gCopy.pickers.whatIfRivalsTab,
+                          },
+                        ] as const
+                      ).map((tab) => (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onClick={() => {
+                            setWhatIfTab(tab.key);
+                            setPickerSearch("");
+                          }}
+                          className={cn(
+                            "h-8 flex-1 rounded-xl px-3 text-xs font-extrabold transition-colors",
+                            whatIfTab === tab.key
+                              ? "bg-pitch-soft text-pitch-strong ring-1 ring-pitch-strong/30"
+                              : "bg-canvas text-navy/80 hover:bg-navy/10"
+                          )}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="relative">
+                      <Search
+                        aria-hidden="true"
+                        className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                      />
+                      <Input
+                        value={pickerSearch}
+                        onChange={(e) => setPickerSearch(e.target.value)}
+                        placeholder={gCopy.pickers.searchPlaceholder}
+                        className="h-10 rounded-xl ps-9 text-xs"
+                      />
+                    </div>
+
+                    {filteredWhatIfPool.length === 0 ? (
+                      <p className="py-4 text-center text-xs font-semibold text-muted-foreground">
+                        {gCopy.pickers.noPlayersMatch}
+                      </p>
+                    ) : (
+                      <div className="ask-thin-scroll grid max-h-60 grid-cols-2 gap-2 overflow-y-auto pe-1">
+                        {filteredWhatIfPool.map((p) => {
+                          const arPick = getDictionary("ar").ask.guided.pickers;
+                          const enPick = getDictionary("en").ask.guided.pickers;
+                          const evAr =
+                            whatIfEvent === "assist"
+                              ? arPick.whatIfEventAssist
+                              : whatIfEvent === "clean_sheet"
+                                ? arPick.whatIfEventCs
+                                : whatIfEvent === "yellow_card"
+                                  ? arPick.whatIfEventYellow
+                                  : whatIfEvent === "red_card"
+                                    ? arPick.whatIfEventRed
+                                    : arPick.whatIfEventGoal;
+                          const evEn =
+                            whatIfEvent === "assist"
+                              ? enPick.whatIfEventAssist
+                              : whatIfEvent === "clean_sheet"
+                                ? enPick.whatIfEventCs
+                                : whatIfEvent === "yellow_card"
+                                  ? enPick.whatIfEventYellow
+                                  : whatIfEvent === "red_card"
+                                    ? enPick.whatIfEventRed
+                                    : enPick.whatIfEventGoal;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() =>
+                                void executeQuestion({
+                                  questionId: "live_what_if",
+                                  labelAr:
+                                    whatIfEvent === "goal"
+                                      ? format(
+                                          getDictionary("ar").ask.guided
+                                            .questions.sigLiveWhatIfLabel,
+                                          { player: p.webName }
+                                        )
+                                      : format(
+                                          getDictionary("ar").ask.guided.answers
+                                            .liveWhatIfEventQuestion,
+                                          { player: p.webName, event: evAr }
+                                        ),
+                                  labelEn:
+                                    whatIfEvent === "goal"
+                                      ? format(
+                                          getDictionary("en").ask.guided
+                                            .questions.sigLiveWhatIfLabel,
+                                          { player: p.webName }
+                                        )
+                                      : format(
+                                          getDictionary("en").ask.guided.answers
+                                            .liveWhatIfEventQuestion,
+                                          { player: p.webName, event: evEn }
+                                        ),
+                                  params: {
+                                    playerId: p.id,
+                                    event: whatIfEvent,
+                                  },
+                                })
+                              }
+                              className="flex min-h-11 items-center gap-2 rounded-xl border border-border/80 bg-canvas/55 px-2.5 py-2 text-start transition-all hover:border-pitch-strong hover:bg-pitch/10 active:translate-y-px"
+                            >
+                              <TeamBadge
+                                code={p.teamCode}
+                                shortName={p.teamShort}
+                                className="size-5 shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-extrabold text-navy">
+                                  <bdi dir="ltr">{p.webName}</bdi>
+                                </p>
+                                <p className="truncate text-micro text-muted-foreground tabular-nums">
+                                  <bdi dir="ltr">
+                                    {p.teamShort} · {formatBank(p.priceTenths)}
+                                  </bdi>
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )
               ) : null}
 
               {/* Picker 3: Any Premier League Club */}
               {activePicker.kind === "club" ? (
-                <div className="ask-thin-scroll grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pe-1 sm:grid-cols-3">
-                  {guided.plClubs.map((club) => (
-                    <button
-                      key={club.id}
-                      type="button"
-                      onClick={() =>
-                        void executeQuestion({
-                          questionId: "club_dossier",
-                          labelAr: `${activePicker.question.labelAr} · ${club.name}`,
-                          labelEn: `${activePicker.question.labelEn} · ${club.name}`,
-                          params: { club: club.shortName },
-                        })
-                      }
-                      className="flex min-h-11 items-center gap-2 rounded-xl border border-border/80 bg-canvas/55 px-3 py-2 text-start transition-all hover:border-pitch-strong hover:bg-pitch/10 active:translate-y-px"
-                    >
-                      <TeamBadge
-                        code={club.code}
-                        shortName={club.shortName}
-                        className="size-6 shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-navy">
-                          <bdi dir="ltr">{club.shortName}</bdi>
-                        </p>
-                        <p className="truncate text-micro text-muted-foreground">
-                          <bdi dir="ltr">{club.name}</bdi>
-                        </p>
-                      </div>
-                    </button>
-                  ))}
+                <div className="space-y-3">
+                  <div className="relative">
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <Input
+                      value={pickerSearch}
+                      onChange={(e) => setPickerSearch(e.target.value)}
+                      placeholder={gCopy.pickers.searchPlaceholder}
+                      className="h-10 rounded-xl ps-9 text-xs"
+                    />
+                  </div>
+                  {filteredClubPool.length === 0 ? (
+                    <p className="py-4 text-center text-xs font-semibold text-muted-foreground">
+                      {gCopy.pickers.noPlayersMatch}
+                    </p>
+                  ) : (
+                    <div className="ask-thin-scroll grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pe-1 sm:grid-cols-3">
+                      {filteredClubPool.map((club) => (
+                        <button
+                          key={club.id}
+                          type="button"
+                          onClick={() =>
+                            void executeQuestion({
+                              questionId: "club_dossier",
+                              labelAr: `${activePicker.question.labelAr} · ${club.name}`,
+                              labelEn: `${activePicker.question.labelEn} · ${club.name}`,
+                              params: { club: club.shortName },
+                            })
+                          }
+                          className="flex min-h-11 items-center gap-2 rounded-xl border border-border/80 bg-canvas/55 px-3 py-2 text-start transition-all hover:border-pitch-strong hover:bg-pitch/10 active:translate-y-px"
+                        >
+                          <TeamBadge
+                            code={club.code}
+                            shortName={club.shortName}
+                            className="size-6 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-navy">
+                              <bdi dir="ltr">{club.shortName}</bdi>
+                            </p>
+                            <p className="truncate text-micro text-muted-foreground">
+                              <bdi dir="ltr">{club.name}</bdi>
+                            </p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : null}
 

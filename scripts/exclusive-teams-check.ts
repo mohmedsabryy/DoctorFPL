@@ -11,6 +11,8 @@ import {
   buildExclusiveSlug,
   categoryFromSlug,
   EXCLUSIVE_CATEGORIES,
+  formatExclusiveCompactDelta,
+  formatExclusiveCompactRank,
   maskFplManagerId,
   resolveSafeFormation,
   slugFromCategory,
@@ -128,6 +130,16 @@ for (const id of secretIds) {
 
 assert.equal(buildExclusiveSlug("Erling Haaland", "إيرلينغ هالاند"), "erling-haaland");
 assert.equal(buildExclusiveSlug("Ben Crellin #1", "بن كريلن"), "ben-crellin-1");
+
+// Compact rank & delta formatters (single source of truth across Exclusive Teams & Ask Doctor)
+assert.equal(formatExclusiveCompactRank(1_204_500), "1.20M");
+assert.equal(formatExclusiveCompactRank(75_400), "75K");
+assert.equal(formatExclusiveCompactRank(4_230), "4.2K");
+assert.equal(formatExclusiveCompactRank(850), "850");
+assert.equal(formatExclusiveCompactDelta(1_250_000), "1.3M");
+assert.equal(formatExclusiveCompactDelta(-75_400), "75K");
+assert.equal(formatExclusiveCompactDelta(4_230), "4.2K");
+assert.equal(formatExclusiveCompactDelta(-850), "850");
 
 assert.equal(EXCLUSIVE_CATEGORIES.length, 4);
 for (const cat of EXCLUSIVE_CATEGORIES) {

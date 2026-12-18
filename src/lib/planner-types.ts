@@ -560,6 +560,9 @@ export type DoctorTargetSolverResult = {
   isTargetBlankGw: boolean;
   clubCapBlockedDirect: boolean;
   minDirectDeficitTenths: number;
+  /** Priciest legally sellable same-position squad player (for transparent deficit math). */
+  maxDirectSellPlayerName?: string | null;
+  maxDirectSellTenths?: number;
   routes: DoctorTargetRoute[];
 };
 

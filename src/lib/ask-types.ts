@@ -26,28 +26,6 @@ export type AskGlobalControlMode = "auto" | "paused" | "force_open";
 
 export type AskExperienceMode = "guided" | "ai";
 
-export type AskManagerStyle = "safe" | "balanced" | "aggressive";
-
-export function isAskManagerStyle(raw: unknown): raw is AskManagerStyle {
-  return raw === "safe" || raw === "balanced" || raw === "aggressive";
-}
-
-/**
- * Suggests a sensible default FPL risk lens from the manager's live Overall Rank:
- * - Elite rank (Top 150K) => `safe` (protect rank & EO shield)
- * - Chasing rank (1.5M+) => `aggressive` (differential upside)
- * - Mid-table or unlinked => `balanced`
- */
-export function resolveDefaultManagerStyle(
-  overallRank: number | null | undefined
-): AskManagerStyle {
-  if (typeof overallRank === "number" && Number.isFinite(overallRank) && overallRank > 0) {
-    if (overallRank <= 150_000) return "safe";
-    if (overallRank >= 1_500_000) return "aggressive";
-  }
-  return "balanced";
-}
-
 export type AskServiceStatus = {
   experienceMode: AskExperienceMode;
   paused: boolean;
@@ -130,6 +108,9 @@ export type AskTransferMoveItem = {
   in: AskPlayerStub;
   outSellingPriceTenths: number;
   inCostTenths: number;
+  /** Optional individual move delta over the bundle horizon (multi-move evaluator). */
+  moveHorizonDelta?: number;
+  moveGwDelta?: number;
 };
 
 export type AskTransferPlanItem = {
@@ -142,6 +123,8 @@ export type AskTransferPlanItem = {
   netGain: number;
   bankAfterTenths: number;
   priceUrgency: "buy_tonight" | "sell_tonight" | "safe_to_wait" | null;
+  /** Exact player name triggering `buy_tonight` or `sell_tonight` urgency (critical for 2-move combos). */
+  priceUrgencyPlayer?: string | null;
   plannerHref: string;
 };
 
@@ -164,6 +147,8 @@ export type AskTransferPlanBlock = {
   mode?: "recommend" | "evaluate";
   /** Populated in `evaluate` mode when the proposed swap violates FPL rules or targets an unavailable player. */
   illegalReasons?: AskIllegalMoveReason[];
+  /** Optional simulated chip override (`wildcard` | `freehit`) when evaluating a multi-move bundle. */
+  chipOverride?: "wildcard" | "freehit" | null;
   plans: AskTransferPlanItem[];
 };
 
@@ -299,6 +284,14 @@ export type AskLineupAlert = {
   detailValue?: string;
 };
 
+export type AskLineupStarterItem = AskPlayerStub & {
+  gwXpts: number;
+  opponentShort: string;
+  isHome: boolean;
+  fdr: AskFdrLevel;
+  isDoubleGw?: boolean;
+};
+
 export type AskLineupAuditBlock = {
   kind: "lineup_audit";
   gwId: number;
@@ -307,6 +300,8 @@ export type AskLineupAuditBlock = {
   projectedXiXpts: number;
   captain: AskPlayerStub;
   vice: AskPlayerStub;
+  /** Optimal 11 starters ordered GKP -> DEF -> MID -> FWD for instant visual verification. */
+  starters?: AskLineupStarterItem[];
   benchOrder: AskPlayerStub[];
   alerts: AskLineupAlert[];
   plannerHref: string;
@@ -457,8 +452,14 @@ export type AskExclusiveStarDigest = {
   gwPoints: number | null;
   transferCost: number;
   totalPoints: number | null;
-  /** Strictly null whenever `privacyShield === true`. */
-  overallRank: number | null;
+  /** Compact formatted overall rank matching the star's profile page (`1.20M`, `75K`, `4.2K`). Strictly null when `privacyShield === true`. */
+  overallRankCompact: string | null;
+  /** Compact formatted GW rank delta (`12K`, `4.2K`). Strictly null when `privacyShield === true` or delta is 0. */
+  rankDeltaCompact: string | null;
+  /** Rank movement arrow vs previous GW (`up` = green, `down` = red). Strictly null when `privacyShield === true`. */
+  rankArrow: "up" | "down" | null;
+  /** @deprecated Legacy raw overall rank kept optional only for cached turns; new payloads strictly send `overallRankCompact`. */
+  overallRank?: number | null;
   activeChip: AskChipCode | null;
   captainName: string | null;
   captainPoints: number | null;
@@ -608,7 +609,9 @@ export type AskGuidedPickerKind =
   | "buy_target_player"
   | "start_vs_bench"
   | "scout_filter"
+  | "single_player"
   | "compare_two_players"
+  | "live_what_if_player"
   | "club"
   | "exclusive_star"
   | "leaderboard_metric"
@@ -637,6 +640,8 @@ export type AskGuidedClubOption = {
   code: number;
   shortName: string;
   name: string;
+  /** Pre-normalized bilingual Arabic + English search tokens. */
+  searchText?: string;
 };
 
 export type AskGuidedPlayerOption = {
@@ -652,6 +657,8 @@ export type AskGuidedPlayerOption = {
   ownershipPct: number;
   status: string;
   isOwned?: boolean;
+  /** Pre-normalized bilingual Arabic + English + phonetic aliases search tokens. */
+  searchText?: string;
 };
 
 export type AskGuidedExclusiveStarOption = {
@@ -673,10 +680,6 @@ export type AskGuidedBootstrapData = {
   plClubs: AskGuidedClubOption[];
   topPlayersPool: AskGuidedPlayerOption[];
   exclusiveStars: AskGuidedExclusiveStarOption[];
-  /** Currently active manager risk lens used to build this payload. */
-  managerStyle: AskManagerStyle;
-  /** Rank-suggested default risk lens for this manager. */
-  suggestedStyle: AskManagerStyle;
 };
 
 export type AskGuidedFollowUpAction = {
@@ -698,7 +701,6 @@ export type AskGuidedAnswerPayload = {
   followUps: AskGuidedFollowUpAction[];
   gwId: number;
   personalized: boolean;
-  style?: AskManagerStyle;
 };
 
 export type AskToolStepKey =
