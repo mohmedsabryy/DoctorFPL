@@ -2382,7 +2382,28 @@ async function toolScoutPlayers(
       })
     : baseMatches;
 
-  const picked = filtered.slice(0, limit);
+  let picked: PlannerPlayer[];
+  if (!isFactualLeaderboard && effectiveTeamId === null && limit >= 4) {
+    // Prevent 3+ players from the same club from crowding out league-wide scout recommendations
+    const clubSeen = new Map<number, number>();
+    const diversified: PlannerPlayer[] = [];
+    const overflow: PlannerPlayer[] = [];
+    for (const p of filtered) {
+      const c = clubSeen.get(p.team.id) ?? 0;
+      if (c < 2 && diversified.length < limit) {
+        clubSeen.set(p.team.id, c + 1);
+        diversified.push(p);
+      } else {
+        overflow.push(p);
+      }
+    }
+    picked =
+      diversified.length >= limit
+        ? diversified
+        : [...diversified, ...overflow].slice(0, limit);
+  } else {
+    picked = filtered.slice(0, limit);
+  }
 
   const items: AskScoutPlayerItem[] = picked.map((p) => {
     const clubMembers = scoutFullClubs.get(p.team.id) ?? [];

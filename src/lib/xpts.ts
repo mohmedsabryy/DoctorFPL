@@ -146,6 +146,8 @@ export type PlayerRawTacticalSignals = {
 export type XptsPlayerInput = {
   positionId: number;
   teamId: number;
+  /** Current FPL market price in tenths (e.g. `95` = £9.5m) used as a soft Bayesian talent prior. */
+  nowCost?: number | null;
   status: string;
   chanceOfPlaying: number | null;
   minutes: number;
@@ -199,7 +201,7 @@ const HOME_BASELINE_GOALS = 1.52;
 const AWAY_BASELINE_GOALS = 1.26;
 const MATCH_BASELINE_GOALS = 1.39;
 const STRENGTH_EXPONENT = 0.9;
-const EWMA_DECAY = 0.74;
+const EWMA_DECAY = 0.84;
 
 /** Venue-aware Tier Priors (1..5): expected GF & GA against an average PL side. */
 const HOME_TIER_GF_PRIOR: Record<number, number> = {
@@ -282,14 +284,67 @@ const POS_XG_CONVERSION: Record<number, number> = {
 /**
  * Empirical Opta xA -> FPL Assist multipliers:
  * Opta xA omits FPL fantasy assists (penalties won, saved-shot rebounds, forced own
- * goals, deflections), which occur systematically more often for forwards & midfielders.
+ * goals, deflections), which occur systematically more often for forwards (~2.05x) & midfielders (~1.22x).
  */
 const POS_XA_TO_FPL_ASSIST: Record<number, number> = {
   1: 1.0,
-  2: 1.08,
-  3: 1.15,
-  4: 1.42,
+  2: 1.12,
+  3: 1.22,
+  4: 2.05,
 };
+
+/**
+ * Computes soft Bayesian per-90 attacking priors anchored on official FPL market price (`nowCost`)
+ * and club scoring environment so elite stars (`£8.0m..£15.8m`) aren't shrunk toward `£4.5m` averages.
+ */
+function resolvePriceScaledAttackPriors(
+  posId: number,
+  nowCostTenths: number | null | undefined,
+  clubPriorScale: number
+): { priorXg: number; priorXa: number; hasPricePrior: boolean } {
+  const hasPrice =
+    typeof nowCostTenths === "number" &&
+    Number.isFinite(nowCostTenths) &&
+    nowCostTenths >= 35;
+
+  if (!hasPrice) {
+    return {
+      priorXg: (POS_PRIOR_XG90[posId] ?? 0.15) * clubPriorScale,
+      priorXa: (POS_PRIOR_XA90[posId] ?? 0.12) * clubPriorScale,
+      hasPricePrior: false,
+    };
+  }
+
+  const priceM = nowCostTenths / 10;
+  // Blend club scale gently (55%) so club quality already priced into `nowCost` isn't double-counted
+  const dampClubScale = 0.45 + 0.55 * clubPriorScale;
+
+  if (posId === 1) {
+    return { priorXg: 0.0, priorXa: 0.01, hasPricePrior: true };
+  }
+  if (posId === 2) {
+    const excess = clamp(priceM - 4.0, 0, 4.5);
+    return {
+      priorXg: (0.045 + 0.016 * excess) * dampClubScale,
+      priorXa: (0.055 + 0.022 * excess) * dampClubScale,
+      hasPricePrior: true,
+    };
+  }
+  if (posId === 3) {
+    const excess = clamp(priceM - 4.5, 0, 8.5);
+    return {
+      priorXg: clamp(0.11 + 0.052 * Math.pow(excess, 0.9), 0.11, 0.48) * dampClubScale,
+      priorXa: clamp(0.1 + 0.036 * Math.pow(excess, 0.84), 0.1, 0.32) * dampClubScale,
+      hasPricePrior: true,
+    };
+  }
+  const excess = clamp(priceM - 4.5, 0, 11.5);
+  return {
+    priorXg: clamp(0.24 + 0.058 * Math.pow(excess, 0.88), 0.24, 0.78) * dampClubScale,
+    priorXa: clamp(0.08 + 0.014 * Math.pow(excess, 0.82), 0.08, 0.17) * dampClubScale,
+    hasPricePrior: true,
+  };
+}
 
 function finiteOr(value: number | null | undefined, fallback = 0): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
@@ -859,7 +914,7 @@ export function computeIterativeClubStrengths(
     conceded2PlusRateByClub.set(club.id, round2(c2Rate));
     oppTailFactorByClub.set(club.id, round3(tailFactor));
 
-    const sA = clamp(a * Math.pow(attMom, 0.45), 0.54, 1.72);
+    const sA = clamp(a * Math.pow(attMom, 0.55), 0.54, 1.72);
     const sD = clamp(d * Math.pow(defMom, 0.55), 0.5, 1.74);
     shiftedAlpha.set(club.id, sA);
     shiftedDelta.set(club.id, sD);
@@ -1441,6 +1496,9 @@ type InternalCalibration = {
   calibratedBonus90: number;
   baseRole60: number;
   baseRoleSub: number;
+  isRotationSlip: boolean;
+  baseRole60BeforeSlip: number;
+  baseRoleSubBeforeSlip: number;
   p60Base: number;
   pSubBase: number;
   startRatio: number;
@@ -1529,23 +1587,27 @@ function calibratePlayerSkillsAndRole(
   // Avoids taxing forwards for defender set-piece header misses while capturing
   // real FPL fantasy assists (penalties won, rebounds, deflections) omitted by Opta xA.
   const posXgConv = POS_XG_CONVERSION[posId] ?? 0.96;
-  const posXaConv = POS_XA_TO_FPL_ASSIST[posId] ?? 1.15;
+  const posXaConv = POS_XA_TO_FPL_ASSIST[posId] ?? 1.22;
   const seasonExpectedGoals = safeXg * posXgConv;
-  const assistActualWeight = posId === 4 ? 0.22 : 0.14;
+  const assistActualWeight = posId === 4 ? 0.26 : 0.16;
   const blendedSeasonAssists =
     (1 - assistActualWeight) * (safeXa * posXaConv) +
     assistActualWeight * safeAssists;
 
-  // Club-scaled positional priors + smooth Bayesian penalty prior (no cliff at 4 matches)
+  // Club & market-price scaled positional priors + smooth Bayesian penalty prior
   const clubPriorScale = clamp(
     teamBaselineGf / MATCH_BASELINE_GOALS,
     0.76,
     1.28
   );
+  const pricePriors = resolvePriceScaledAttackPriors(
+    posId,
+    input.nowCost,
+    clubPriorScale
+  );
   const priorXg =
-    (POS_PRIOR_XG90[posId] ?? 0.15) * clubPriorScale +
-    (input.penaltiesOrder === 1 ? 0.095 : 0);
-  const priorXa = (POS_PRIOR_XA90[posId] ?? 0.12) * clubPriorScale;
+    pricePriors.priorXg + (input.penaltiesOrder === 1 ? 0.095 : 0);
+  const priorXa = pricePriors.priorXa;
   const priorDefcon = POS_PRIOR_DEFCON90[posId] ?? 4.0;
 
   // 1. Pre-compute OOP tactical role, EWMA sums & exact rolling last-5-GW club window
@@ -1663,10 +1725,12 @@ function calibratePlayerSkillsAndRole(
     (oopIndex >= 0.46 || effectiveRawXgi90 >= 0.27);
 
   // Level 1 Hierarchical Empirical Bayes: adaptive prior shrinks low-minute players firmly
-  // while letting nailed 10+ ninety stars retain their true underlying output.
+  // while keeping a disciplined price/talent anchor so elite stars don't collapse on noisy xG runs.
   const attPriorNineties = isOopAttacker
-    ? 2.0
-    : clamp(3.2 - Math.max(0, nineties - 3) * 0.18, 1.15, 3.2);
+    ? 2.2
+    : pricePriors.hasPricePrior
+      ? clamp(4.6 - Math.max(0, nineties - 4) * 0.13, 2.4, 4.6)
+      : clamp(3.4 - Math.max(0, nineties - 3) * 0.15, 1.6, 3.4);
   const seasonShrunkXg90 =
     (seasonExpectedGoals + priorXg * attPriorNineties) /
     (nineties + attPriorNineties);
@@ -1674,17 +1738,16 @@ function calibratePlayerSkillsAndRole(
     (blendedSeasonAssists + priorXa * attPriorNineties) /
     (nineties + attPriorNineties);
 
-  // Level 2 Hierarchical EWMA: shrink recent EWMA toward the player's OWN shrunk season
-  // rate (eliminating the 49% generic prior tax on superstars while keeping full anti-fluke
-  // protection on low-minute breakouts whose seasonShrunk rate is already shrunk to prior).
+  // Level 2 Hierarchical EWMA: smooth recency signal anchored firmly on the player's OWN
+  // season rate so 1-match spikes (e.g. a single brace after 4 blanks) never whip-saw rankings.
   let ewmaXg90: number | null = null;
   let ewmaXa90: number | null = null;
   let ewmaDefcon90: number | null = null;
   if (appearances.length >= 3) {
-    const ewmaPrior = 2.8;
+    const ewmaPrior = 3.8;
     ewmaXg90 = (wGoals + seasonShrunkXg90 * ewmaPrior) / (wNineties + ewmaPrior);
     ewmaXa90 = (wAssists + seasonShrunkXa90 * ewmaPrior) / (wNineties + ewmaPrior);
-    ewmaDefcon90 = (wDefcon + priorDefcon * 2.2) / (wNineties + 2.2);
+    ewmaDefcon90 = (wDefcon + priorDefcon * 2.4) / (wNineties + 2.4);
   }
 
   const recentEwmaXgi90 =
@@ -1699,14 +1762,14 @@ function calibratePlayerSkillsAndRole(
     1 +
       xgConfidence *
         ((safeGoals - seasonExpectedGoals) / (seasonExpectedGoals + 14.0)),
-    0.92,
-    1.12
+    0.93,
+    1.1
   );
 
-  // Adaptive season-vs-EWMA blend: as the season deepens (GW12..GW38), recent
-  // EWMA carries up to 46% weight so form surges or late-season slumps adapt fast!
+  // Disciplined season-vs-EWMA blend (backtest-calibrated: full-season xGI90 strongly dominates
+  // short-window noise, so recency carries 22..28% instead of over-chasing last week's brace)
   const ewmaBlendWeight =
-    appearances.length >= 12 ? 0.46 : appearances.length >= 7 ? 0.41 : 0.35;
+    appearances.length >= 12 ? 0.28 : appearances.length >= 7 ? 0.25 : 0.22;
   const seasonBlendWeight = 1 - ewmaBlendWeight;
   const baseCalibratedXg90 =
     ewmaXg90 !== null
@@ -1877,6 +1940,18 @@ function calibratePlayerSkillsAndRole(
     (posId === 3 && rawSeasonXgi90 >= 0.26) ||
     (posId === 2 && isOopAttacker && rawSeasonXgi90 >= 0.22);
 
+  const recent5ReturnGames = recent5Rows.filter(
+    (r) => Math.max(0, finiteOr(r.goals, 0)) + Math.max(0, finiteOr(r.assists, 0)) >= 1
+  ).length;
+  const recent5ThreatGames = recent5Rows.filter(
+    (r) =>
+      Math.max(0, finiteOr(r.expectedGoals, 0)) +
+        Math.max(0, finiteOr(r.expectedAssists, 0)) >=
+      0.28
+  ).length;
+  const seasonConvertedXgi = seasonExpectedGoals + safeXa * posXaConv;
+  const seasonConvertedDelta = seasonConvertedXgi - seasonActualGA;
+
   let formState: PlayerFormState = "steady";
   if (
     isRegularAttacker &&
@@ -1888,19 +1963,22 @@ function calibratePlayerSkillsAndRole(
     formState = "overdue";
   } else if (
     isRegularAttacker &&
+    recent5ReturnGames >= 2 &&
+    recent5ThreatGames >= 2 &&
     ((recent5ActualGA >= 3 && recent5Xgi >= 1.55) ||
       (recent5ActualGA >= 2 &&
         appearances.length >= 4 &&
         recentEwmaXgi90 >=
-          Math.max(posId === 2 ? 0.24 : 0.36, rawSeasonXgi90 * 1.15)))
+          Math.max(posId === 2 ? 0.24 : 0.36, rawSeasonXgi90 * 1.12)))
   ) {
     formState = "surging";
   } else if (
     (posId >= 3 || isOopAttacker) &&
     safeMinutes >= 360 &&
     seasonActualGA >= 4 &&
-    seasonXgiDelta <= -2.1 &&
-    seasonActualGA / Math.max(1.2, seasonXgi) >= 1.38
+    safeGoals - seasonExpectedGoals >= 1.2 &&
+    seasonConvertedDelta <= -2.2 &&
+    seasonActualGA / Math.max(1.4, seasonConvertedXgi) >= 1.38
   ) {
     formState = "overperforming";
   } else if (
@@ -1929,10 +2007,11 @@ function calibratePlayerSkillsAndRole(
     formState === "surging" ||
     (isBreakoutStarter && safeStarts >= 5) ||
     (startsLast3 >= 2 &&
+      recent5ThreatGames >= 2 &&
       safeStarts >= 5 &&
       appearances.length >= 4 &&
       recentEwmaXgi90 >=
-        Math.max(posId === 2 ? 0.24 : 0.36, rawSeasonXgi90 * 1.16))
+        Math.max(posId === 2 ? 0.24 : 0.36, rawSeasonXgi90 * 1.14))
   ) {
     trajectory = "rising";
   } else if (formState === "cold") {
@@ -2008,17 +2087,25 @@ function calibratePlayerSkillsAndRole(
     }
   }
 
+  const baseRole60BeforeSlip = clamp(
+    0.88 * startRatio +
+      0.12 * Math.max(minuteRatio, startRatio * (avgMinsPerStart / 90)),
+    0,
+    0.96
+  );
+  const baseRoleSubBeforeSlip = clamp(
+    (1 - startRatio) * 0.42 * Math.min(1, minuteRatio * 3.2) +
+      startRatio * 0.035,
+    0,
+    0.52
+  );
   const baseRole60 = clamp(
-    (0.88 * startRatio +
-      0.12 * Math.max(minuteRatio, startRatio * (avgMinsPerStart / 90))) *
-      recencyMultiplier,
+    baseRole60BeforeSlip * recencyMultiplier,
     0,
     0.96
   );
   const baseRoleSub = clamp(
-    ((1 - startRatio) * 0.42 * Math.min(1, minuteRatio * 3.2) +
-      startRatio * 0.035) *
-      Math.min(1, recencyMultiplier * 1.15),
+    baseRoleSubBeforeSlip * Math.min(1, recencyMultiplier * 1.15),
     0,
     0.52
   );
@@ -2074,6 +2161,9 @@ function calibratePlayerSkillsAndRole(
     calibratedBonus90,
     baseRole60,
     baseRoleSub,
+    isRotationSlip,
+    baseRole60BeforeSlip,
+    baseRoleSubBeforeSlip,
     p60Base,
     pSubBase,
     startRatio,
@@ -2323,9 +2413,16 @@ function computeSingleFixtureHaulAndMediumProb({
   const pG1 = lamG * pG0;
   // Compact low-block defences (oppTailFactor < 1) suppress multi-goal braces/hat-tricks;
   // chaotic open defences (oppTailFactor > 1) expand tail scoring variance.
+  // Forwards & attacking mids exhibit empirical Negative-Binomial multi-goal overdispersion
+  // relative to independent Poisson (when a club dominates/wins a pen, brace odds rise).
   const tailScale = clamp(oppTailFactor, 0.84, 1.16);
+  const posBraceDispersion = posId === 4 ? 1.24 : posId === 3 ? 1.08 : 1.0;
   const rawPG2Plus = clamp(1 - pG0 - pG1, 0, 1);
-  const pG2Plus = clamp(rawPG2Plus * Math.pow(tailScale, 0.75), 0, 0.85);
+  const pG2Plus = clamp(
+    rawPG2Plus * posBraceDispersion * Math.pow(tailScale, 0.75),
+    0,
+    0.85
+  );
 
   const pA0 = Math.exp(-lamA);
   const pA1 = lamA * pA0;
@@ -2337,24 +2434,24 @@ function computeSingleFixtureHaulAndMediumProb({
   let condMed = 0;
 
   if (posId === 1) {
-    condHaul = csProbGiven60 * clamp(0.07 + savePts * 0.14, 0, 0.34);
-    condMed = csProbGiven60 * (1 - clamp(0.07 + savePts * 0.14, 0, 0.34));
+    condHaul = csProbGiven60 * clamp(0.09 + savePts * 0.16, 0, 0.36);
+    condMed = csProbGiven60 * (1 - clamp(0.09 + savePts * 0.16, 0, 0.36));
   } else if (posId === 2) {
     // Defender: CS (+4) + Goal (+6) = 12+ pts; CS (+4) + Assist (+3) + Bonus/DEFCON = 10+ pts
     const anyGoal = 1 - pG0;
     const goalHaul =
       anyGoal *
-      (csProbGiven60 + (1 - csProbGiven60) * clamp(0.5 + 0.36 * defTailProb, 0, 0.92));
+      (csProbGiven60 + (1 - csProbGiven60) * clamp(0.42 + 0.3 * defTailProb, 0, 0.85));
     const twoAssistHaul =
-      pG0 * pA2Plus * (csProbGiven60 + (1 - csProbGiven60) * 0.58);
+      pG0 * pA2Plus * (csProbGiven60 + (1 - csProbGiven60) * 0.52);
     const oneAssistCsHaul =
-      pG0 * pA1 * csProbGiven60 * clamp(0.56 + 0.34 * defTailProb, 0, 0.92);
-    const pureDefHaul = pG0 * pA0 * csProbGiven60 * defTailProb * 0.24;
+      pG0 * pA1 * csProbGiven60 * clamp(0.46 + 0.28 * defTailProb, 0, 0.85);
+    const pureDefHaul = pG0 * pA0 * csProbGiven60 * defTailProb * 0.18;
 
     condHaul = clamp(
       goalHaul + twoAssistHaul + oneAssistCsHaul + pureDefHaul,
       0,
-      0.86
+      0.84
     );
     condMed = clamp(
       pG0 * pA0 * csProbGiven60 * 0.85 + pG0 * pA1 * (1 - csProbGiven60) * 0.65,
@@ -2368,7 +2465,7 @@ function computeSingleFixtureHaulAndMediumProb({
     const singleGoalHaul =
       pG1 *
       pA0 *
-      clamp(0.28 + 0.24 * csProbGiven60 + 0.3 * defTailProb, 0, 0.8);
+      clamp(0.26 + 0.22 * csProbGiven60 + 0.28 * defTailProb, 0, 0.78);
     const multiAssistHaul =
       pG0 *
       (pA2 * clamp(0.46 + 0.22 * csProbGiven60 + 0.24 * defTailProb, 0, 0.82) +
@@ -2387,13 +2484,13 @@ function computeSingleFixtureHaulAndMediumProb({
   } else {
     // Forward exact FPL scoring:
     // - 2+ Goals = 2 (app) + 8+ (goals) + bonus = 10+ pts (100%)
-    // - 1G + 1A = 2 + 4 + 3 = 9 base -> reaches 10+ whenever >=1 Bonus (~84%)
-    // - 1G + 0A = 2 + 4 = 6 base -> MAX 9 pts with 3 Bonus! Reaches 10+ ONLY with DEFCON (+2) + >=2B!
-    // - 0G + 2A = 2 + 6 = 8 base -> needs >=2 Bonus (~42%); 0G + 3A = 11+ (~95%)
+    // - 1G + 1A = 2 + 4 + 3 = 9 base -> reaches 10+ whenever >=1 Bonus (~88%)
+    // - 1G + 0A = 2 + 4 = 6 base -> MAX 9 pts with 3 Bonus; reaches 10+ only with DEFCON (+2) + >=2B
+    // - 0G + 2A = 2 + 6 = 8 base -> needs >=2 Bonus (~48%); 0G + 3A = 11+ (~96%)
     const braceHaul = pG2Plus;
-    const goalAssistHaul = pG1 * pA1 * 0.84 + pG1 * pA2Plus * 0.99;
+    const goalAssistHaul = pG1 * pA1 * 0.88 + pG1 * pA2Plus * 0.99;
     const singleGoalHaul = pG1 * pA0 * clamp(defTailProb * 0.55, 0, 0.35);
-    const multiAssistHaul = pG0 * (pA2 * 0.42 + pA3Plus * 0.95);
+    const multiAssistHaul = pG0 * (pA2 * 0.48 + pA3Plus * 0.96);
 
     condHaul = clamp(
       braceHaul + goalAssistHaul + singleGoalHaul + multiAssistHaul,
@@ -2493,8 +2590,27 @@ export function calculatePlayerNextGwXpts(
       teamProfile.strengthAttackHome / averages.attackHome >= 1.12
   );
 
-  let p60GwBase = gwAvailFactor * cal.baseRole60;
-  let pSubGwBase = gwAvailFactor * Math.min(1 - cal.baseRole60, cal.baseRoleSub);
+  const openGw = input.openGameweekId ?? gwId ?? 1;
+  const gwOffset = Math.max(0, (gwId ?? openGw) - openGw);
+
+  // Multi-GW recovery for proven starters who slipped into 2 cameos (`isRotationSlip`):
+  // apply an honest dip in GW+0 (0.68) while recovering smoothly toward season start rate in GW+1..GW+4.
+  let effRole60 = cal.baseRole60;
+  let effRoleSub = cal.baseRoleSub;
+  if (cal.isRotationSlip) {
+    const slipRecovery =
+      gwOffset === 0 ? 0.68 : gwOffset === 1 ? 0.8 : gwOffset === 2 ? 0.89 : 0.95;
+    effRole60 = clamp(cal.baseRole60BeforeSlip * slipRecovery, 0, 0.96);
+    const shiftedToCameo = Math.max(0, cal.baseRole60BeforeSlip - effRole60) * 0.58;
+    effRoleSub = clamp(
+      cal.baseRoleSubBeforeSlip + shiftedToCameo,
+      0,
+      Math.max(0, 0.96 - effRole60)
+    );
+  }
+
+  let p60GwBase = gwAvailFactor * effRole60;
+  let pSubGwBase = gwAvailFactor * Math.min(1 - effRole60, effRoleSub);
 
   // Integrate published `/lineups` start probabilities strictly for the upcoming open GW
   if (
@@ -2531,23 +2647,19 @@ export function calculatePlayerNextGwXpts(
   const shrunkYellow90 = (safeYellows + 0.13 * 5) / (nineties + 5);
   const goalPts = GOAL_POINTS[posId] ?? 4;
 
-  // Underlying formState + matchup synergy scale:
-  // - `surging`: genuine recent xG + returns momentum (+4.5%)
-  // - `overdue`: high xG volume unlucky so far (+2% baseline, +5.5% vs leaky opponent!)
-  // - `overperforming`: mild regression discipline (-3%) so hot flukes aren't over-projected
-  // - `cold`: real chance-creation drought (-6%)
+  // Underlying formState + matchup synergy scale (disciplined magnitudes so discrete tags never whip-saw):
   const formState = cal.profile.formState ?? "steady";
   const baseTrajectoryScale =
     formState === "surging" || cal.profile.trajectory === "rising"
-      ? 1.045
+      ? 1.03
       : formState === "overdue"
         ? posId >= 3 || cal.profile.isOopAttacker
-          ? 1.02
+          ? 1.015
           : 1.0
         : formState === "cold" || cal.profile.trajectory === "cooling"
-          ? 0.94
+          ? 0.96
           : formState === "overperforming"
-            ? 0.97
+            ? 0.985
             : 1.0;
 
   let sumAppearance = 0;
@@ -2623,22 +2735,24 @@ export function calculatePlayerNextGwXpts(
     const minsShare = expectedMins / 90;
 
     // Top-Down Team Goal Share Reconciliation + Bottom-Up Matchup Ratio:
-    // Reconciles player Opta xG/xA with club's actual `lambdaFor` goal expectancy so
-    // attacking squads cannot independently over-project above their team's goal total.
+    // Reconciles player Opta xG/xA with club's actual `lambdaFor` goal expectancy while
+    // aligning `clubGoalRate` gently with the iterative solver's `teamBaselineGf` (preventing
+    // flat-top clamping across distinct plum fixtures and respecting finishing-rich attacks).
     const bottomUpMultiplier = clamp(
-      Math.pow(lambdaFor / teamBaselineGf, 0.86),
-      0.62,
-      1.38
+      Math.pow(lambdaFor / teamBaselineGf, 0.9),
+      0.56,
+      1.48
     );
     const clubTotalXg = finiteOr(input.clubTotalXg, 0);
     let attackMultiplier = bottomUpMultiplier;
     if (clubTotalXg > 0 && safeTeamFinished >= 4) {
+      const rawClubXgRate = (clubTotalXg * xgToGoalScale) / safeTeamFinished;
       const clubGoalRate = clamp(
-        (clubTotalXg * xgToGoalScale) / safeTeamFinished,
-        0.7,
+        0.72 * rawClubXgRate + 0.28 * teamBaselineGf,
+        0.72,
         2.65
       );
-      const topDownMultiplier = clamp(lambdaFor / clubGoalRate, 0.58, 1.38);
+      const topDownMultiplier = clamp(lambdaFor / clubGoalRate, 0.54, 1.48);
       attackMultiplier = 0.55 * topDownMultiplier + 0.45 * bottomUpMultiplier;
     }
 
@@ -2669,7 +2783,7 @@ export function calculatePlayerNextGwXpts(
       formState === "overdue" &&
       (posId >= 3 || cal.profile.isOopAttacker) &&
       oppDefWeakness >= 1.08
-        ? 1.055
+        ? 1.04
         : baseTrajectoryScale;
 
     const rawMatchXg =
@@ -2737,7 +2851,9 @@ export function calculatePlayerNextGwXpts(
     }
 
     // Event-Coupled Expected Bonus (`Expected BPS`) blended with historical BPS magnetism:
-    // Reflects true FPL BPS scoring (FWD +24/goal, MID +18/goal, DEF +12/goal & +12 CS)
+    // Reflects true FPL BPS scoring (FWD +24/goal, MID +18/goal, DEF +12/goal & +12 CS).
+    // Attackers on open high-scoring clubs (e.g. 30:27 Chelsea) STILL win BPS in high-scoring games,
+    // so `attMatchFavour` tracks attacking goal expectancy (`lambdaFor`) without punishing open matches.
     const defMatchFavour = clamp(
       Math.exp(-0.5 * Math.max(0, lambdaAgainst - 0.92)) *
         (fixture.isHome ? 1.07 : 0.95),
@@ -2745,10 +2861,11 @@ export function calculatePlayerNextGwXpts(
       1.34
     );
     const attMatchFavour = clamp(
-      Math.pow(lambdaFor / Math.max(0.65, lambdaAgainst), 0.32) *
-        (fixture.isHome ? 1.05 : 0.96),
-      0.54,
-      1.45
+      Math.pow(lambdaFor / MATCH_BASELINE_GOALS, 0.36) *
+        (fixture.isHome ? 1.04 : 0.97) *
+        (lambdaAgainst > 2.1 ? 0.94 : 1.0),
+      0.62,
+      1.42
     );
     const matchFavour =
       posId === 1
@@ -2758,7 +2875,7 @@ export function calculatePlayerNextGwXpts(
             ? 0.52 * defMatchFavour + 0.48 * attMatchFavour
             : defMatchFavour
           : cal.profile.isClubTalisman
-            ? Math.max(0.84, attMatchFavour * 1.06)
+            ? Math.max(0.86, attMatchFavour * 1.05)
             : attMatchFavour;
 
     const histBonusPts = cal.calibratedBonus90 * minsShare * matchFavour;
@@ -2768,12 +2885,12 @@ export function calculatePlayerNextGwXpts(
 
     let eventBonusPts = 0;
     if (posId === 4) {
-      eventBonusPts = p60 * (1.26 * condXg + 0.42 * condXa);
+      eventBonusPts = p60 * (1.38 * condXg + 0.48 * condXa);
     } else if (posId === 3) {
       eventBonusPts =
         p60 *
-        (0.96 * condXg +
-          0.6 * condXa +
+        (1.04 * condXg +
+          0.64 * condXa +
           0.16 * csProbGiven60 +
           0.14 * defTailProb);
     } else if (posId === 2) {
@@ -2792,10 +2909,10 @@ export function calculatePlayerNextGwXpts(
     eventBonusPts = clamp(
       eventBonusPts + 0.14 * pSub * (matchXg + matchXa),
       0,
-      1.85
+      1.95
     );
 
-    const bonusPts = 0.55 * eventBonusPts + 0.45 * histBonusPts;
+    const bonusPts = 0.68 * eventBonusPts + 0.32 * histBonusPts;
 
     const cardLoad =
       posId === 2

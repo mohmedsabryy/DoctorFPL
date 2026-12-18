@@ -36,6 +36,7 @@
     "injuries:check": "tsx scripts/injuries-check.ts",
     "social:check": "tsx scripts/social-check.ts",
     "planner:check": "tsx scripts/planner-check.ts",
+    "xpts:backtest": "tsx scripts/xpts-backtest.ts",
     "content:check": "tsx scripts/content-check.ts",
     "lineups:check": "tsx scripts/lineups-check.ts",
     "studio:check": "tsx scripts/studio-check.ts",

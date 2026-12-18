@@ -847,6 +847,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     const xptsInput = {
       positionId: player.position.id,
       teamId: player.team.id,
+      nowCost: player.nowCost,
       status: player.status,
       chanceOfPlaying: player.chanceOfPlaying,
       minutes: player.minutes,
@@ -1260,7 +1261,7 @@ async function queryCompactPlannerDataset(): Promise<
 
 export const getCompactPlannerDataset = cachedRead(
   queryCompactPlannerDataset,
-  ["planner-dataset-v11"],
+  ["planner-dataset-v12"],
   {
     revalidate: 3600,
     tags: [TAGS.bootstrap, TAGS.fixtures, TAGS.content],

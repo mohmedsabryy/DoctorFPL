@@ -805,6 +805,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
       {
         positionId: player.position.id,
         teamId: player.team.id,
+        nowCost: player.nowCost,
         status: player.status,
         chanceOfPlaying: player.chanceOfPlaying,
         minutes: player.minutes,
@@ -971,7 +972,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
   return { data: rows, meta };
 }
 
-export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v11"], {
+export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v12"], {
   revalidate: 3600,
   tags: [TAGS.bootstrap, TAGS.fixtures, TAGS.content],
 });
