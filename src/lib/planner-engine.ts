@@ -4117,9 +4117,12 @@ export function computeCaptaincyAdvice(
         : -1.25
       : 0;
 
+    // Fixture difficulty is already embedded in `gwXpts` and `haulProb`; keep only a
+    // disciplined DGW edge plus a gentle single-GW tie-breaker so EO shield isn't overridden
+    // on a minor 0.3..0.5 xP gap.
     const matchupAdj = isDgw
       ? 1.25
-      : Math.min(0.75, Math.max(-0.85, (3.08 - avgMatchDiff) * 0.45));
+      : Math.min(0.18, Math.max(-0.22, (3.08 - avgMatchDiff) * 0.12));
     const penBonus = s.player.penaltiesOrder === 1 ? 0.28 : 0;
     const formVal = s.player.form ?? 0;
     const formAdj =
@@ -4247,18 +4250,24 @@ export function computeCaptaincyAdvice(
     return true;
   };
 
-  // When Safe Pick is a mega-owned template anchor (>=65%, e.g. Haaland 78% -> ~135%+ captaincy EO),
-  // any attacker up to ~42% ownership (e.g. Tavernier 37% or Evanilson 31.4% vs COV H) carries
-  // <10% captaincy EO and acts as a genuine high-leverage differential against the field.
-  const primaryDiffCap =
-    normalOwn >= 65
-      ? Math.min(42, normalOwn - 15)
-      : normalOwn >= 50
-        ? 35
-        : 25;
-  let diffEligible = fitPlaying.filter((s) =>
-    isCandidateEligibleForDiff(s, primaryDiffCap)
+  // Tiered differential ownership waterfall:
+  // 1. Prefer genuine squad differentials (`<22%` owned) whenever a genuinely competitive
+  //    high-ceiling option exists (`>= 5.2 xP`, `>= 19%` haul, within `1.35 xP` of Safe pick).
+  // 2. Relax to semi-differentials (`<30%` vs mega-template `>=65%`, else `<25%`) if none qualify.
+  // 3. Fall back to pure-template relative cap (`normalOwn - 15%`) only when the whole attack is template.
+  const tier1MinXpts = Math.max(5.2, normalNode.gwXpts - 1.35);
+  let diffEligible = fitPlaying.filter(
+    (s) =>
+      isCandidateEligibleForDiff(s, 22) &&
+      s.gwXpts >= tier1MinXpts &&
+      getPlayerGwHaulProb(s.player, gw) >= 0.19
   );
+  if (diffEligible.length === 0) {
+    const tier2Cap = normalOwn >= 65 ? 30 : 25;
+    diffEligible = fitPlaying.filter((s) =>
+      isCandidateEligibleForDiff(s, tier2Cap)
+    );
+  }
   if (diffEligible.length === 0 && normalOwn >= 30) {
     const relativeCap = Math.min(52, Math.max(25, normalOwn - 15));
     diffEligible = fitPlaying.filter((s) =>
@@ -4276,6 +4285,7 @@ export function computeCaptaincyAdvice(
       const isDgw = s.gwFixtures.length >= 2;
       const formVal = s.player.form ?? 0;
       const recentTwoBlanks = hasRecentConsecutiveBlanks(s.player, 2);
+      const recentThreeBlanks = hasRecentConsecutiveBlanks(s.player, 3);
 
       // Ground differential captaincy primarily in xPts + calibrated 10+ haul ceiling,
       // home matchup quality, and live form — balanced across forwards and midfielders.
@@ -4286,21 +4296,23 @@ export function computeCaptaincyAdvice(
           : profile?.isOopAttacker
             ? -0.25
             : -0.95;
-      const leverageAnchor = normalOwn >= 65 ? 36 : normalOwn >= 50 ? 28 : 24;
+      const leverageAnchor = normalOwn >= 65 ? 30 : normalOwn >= 50 ? 25 : 20;
       const lowOwnLeverage = Math.min(
         0.55,
         Math.max(-0.15, (leverageAnchor - own) * 0.025)
       );
       const talismanEdge = profile?.isClubTalisman ? 0.22 : 0;
-      const formEdge = recentTwoBlanks
-        ? -0.55
-        : formVal >= 5.5
-          ? 0.38
-          : formVal >= 4.2
-            ? 0.14
-            : formVal < 3.5 && profile?.trajectory !== "returning_star"
-              ? -0.35
-              : 0;
+      const formEdge = recentThreeBlanks
+        ? -0.85
+        : recentTwoBlanks
+          ? -0.48
+          : formVal >= 5.5
+            ? 0.38
+            : formVal >= 4.2
+              ? 0.14
+              : formVal < 3.5 && profile?.trajectory !== "returning_star"
+                ? -0.35
+                : 0;
       const trajectoryEdge =
         profile?.formState === "surging" && !recentTwoBlanks
           ? 0.42
@@ -4321,18 +4333,18 @@ export function computeCaptaincyAdvice(
         s.player.position.id >= 3 &&
         oppHealth0?.defTrend === "fortress" &&
         (oppHealth0.no2PlusStreak ?? 0) >= 3
-          ? -0.28
+          ? -0.22
           : 0;
       const defconEdge = profile?.isDefconMonster ? 0.15 : 0;
       const homeEdge = isDgw
         ? 0.15
         : s.gwFixtures[0]?.isHome
-          ? 0.22
-          : -0.18;
+          ? 0.15
+          : -0.12;
       const matchupEdge =
         (isDgw
           ? 1.35
-          : Math.min(0.85, Math.max(-0.75, (3.05 - avgMatchDiff) * 0.5))) +
+          : Math.min(0.28, Math.max(-0.28, (3.05 - avgMatchDiff) * 0.18))) +
         homeEdge;
       const setPieceEdge =
         s.player.penaltiesOrder === 1
@@ -4508,7 +4520,7 @@ export function computeLeagueCaptaincyBoard({
     const roleBonus = p.position.id >= 3 ? 0.4 : -0.45;
     const matchupAdj = isDgw
       ? 1.25
-      : Math.min(0.75, Math.max(-0.85, (3.08 - avgDiff) * 0.45));
+      : Math.min(0.18, Math.max(-0.22, (3.08 - avgDiff) * 0.12));
     const penBonus = p.penaltiesOrder === 1 ? 0.25 : 0;
     const formAdj =
       formVal >= 5.5
@@ -4544,21 +4556,26 @@ export function computeLeagueCaptaincyBoard({
     const formVal = p.form ?? 0;
 
     const roleBonus = p.position.id >= 3 ? 0.35 : -0.35;
-    const homeEdge = isDgw ? 0.15 : fxs[0]?.isHome ? 0.22 : -0.18;
+    const recentTwoBlanks = hasRecentConsecutiveBlanks(p, 2);
+    const recentThreeBlanks = hasRecentConsecutiveBlanks(p, 3);
+    const homeEdge = isDgw ? 0.15 : fxs[0]?.isHome ? 0.15 : -0.12;
     const matchupAdj =
       (isDgw
         ? 1.35
-        : Math.min(0.85, Math.max(-0.75, (3.05 - avgDiff) * 0.5))) + homeEdge;
-    const formEdge =
-      formVal >= 5.5
-        ? 0.42
-        : formVal >= 4.2
-          ? 0.16
-          : formVal < 3.5 && profile?.trajectory !== "returning_star"
-            ? -0.35
-            : 0;
+        : Math.min(0.28, Math.max(-0.28, (3.05 - avgDiff) * 0.18))) + homeEdge;
+    const formEdge = recentThreeBlanks
+      ? -0.8
+      : recentTwoBlanks
+        ? -0.42
+        : formVal >= 5.5
+          ? 0.42
+          : formVal >= 4.2
+            ? 0.16
+            : formVal < 3.5 && profile?.trajectory !== "returning_star"
+              ? -0.35
+              : 0;
     const trajEdge =
-      profile?.formState === "surging"
+      profile?.formState === "surging" && !recentTwoBlanks
         ? 0.42
         : profile?.formState === "overdue" && p.position.id >= 3
           ? 0.28
@@ -4630,9 +4647,10 @@ export function computeLeagueCaptaincyBoard({
     featuredClubs.add(viceCand.team.id);
   }
 
-  // Slot 3: Best attacking Differential pick (<35% when Safe >=58%, else <25%)
-  const diffCap = safeOwn >= 58 ? 35 : 25;
-  const diffAnchor = safeOwn >= 58 ? 28 : 22;
+  // Slot 3: Best true attacking Differential pick (<22% first, then <30% if Safe >=58%)
+  const diffCap = 22;
+  const diffRelaxedCap = safeOwn >= 58 ? 30 : 25;
+  const diffAnchor = 18;
   const scoreDiff = (p: PlannerPlayer): number => {
     const own = p.selectedByPercent ?? 0;
     const ownEdge = Math.min(0.55, Math.max(-0.15, (diffAnchor - own) * 0.028));
@@ -4659,9 +4677,9 @@ export function computeLeagueCaptaincyBoard({
   } else {
     const diffPick =
       pickDiff(diffCap, true) ??
-      pickDiff(42, true) ??
+      pickDiff(diffRelaxedCap, true) ??
       pickDiff(diffCap, false) ??
-      pickDiff(42, false);
+      pickDiff(diffRelaxedCap, false);
     if (diffPick) {
       diffId = diffPick.id;
       featured.push(diffPick);

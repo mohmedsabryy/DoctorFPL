@@ -282,9 +282,9 @@ const GOAL_POINTS: Record<number, number> = {
  */
 const POS_XG_CONVERSION: Record<number, number> = {
   1: 1.0,
-  2: 0.76,
-  3: 0.96,
-  4: 1.0,
+  2: 0.68,
+  3: 0.93,
+  4: 1.03,
 };
 
 /**
@@ -346,8 +346,8 @@ function resolvePriceScaledAttackPriors(
   }
   const excess = clamp(priceM - 4.5, 0, 11.5);
   return {
-    priorXg: clamp(0.24 + 0.058 * Math.pow(excess, 0.88), 0.24, 0.78) * dampClubScale,
-    priorXa: clamp(0.08 + 0.014 * Math.pow(excess, 0.82), 0.08, 0.17) * dampClubScale,
+    priorXg: clamp(0.28 + 0.056 * Math.pow(excess, 0.88), 0.28, 0.8) * dampClubScale,
+    priorXa: clamp(0.085 + 0.014 * Math.pow(excess, 0.82), 0.085, 0.175) * dampClubScale,
     hasPricePrior: true,
   };
 }
@@ -1497,6 +1497,8 @@ export function resolvePlayerReturnFromGw(
 type InternalCalibration = {
   profile: PlayerTacticalProfile;
   calibratedXg90: number;
+  calibratedNpxg90: number;
+  calibratedPenXg90: number;
   calibratedXa90: number;
   calibratedDefcon90: number;
   calibratedBonus90: number;
@@ -1628,9 +1630,8 @@ function calibratePlayerSkillsAndRole(
   // by `nowCost`, whereas £9.5m+ premiums already bake those roles into their price prior.
   const rolePriorRoom = clamp((10.0 - priceM) / 4.5, 0.2, 1.0);
 
-  const setPieceXgPrior =
-    (input.penaltiesOrder === 1 ? 0.095 : 0) +
-    (posId >= 3 && freekicksOrder === 1 ? 0.018 * rolePriorRoom : 0);
+  const fkXgPrior =
+    posId >= 3 && freekicksOrder === 1 ? 0.018 * rolePriorRoom : 0;
   const setPieceXaPrior =
     posId >= 3
       ? (cornersOrder === 1
@@ -1652,13 +1653,73 @@ function calibratePlayerSkillsAndRole(
       ? clamp((26 - creatRank) / 25, 0, 1) * 0.028 * rolePriorRoom
       : 0;
 
-  const priorXg = pricePriors.priorXg + setPieceXgPrior + fplThreatPrior;
+  // 1. Pre-compute OOP tactical role, MID/DEF penalty-vs-open-play decomposition,
+  //    opponent-adjusted Huber EWMA & exact rolling last-5-GW window
+  const fullHistory = input.gwHistory ?? [];
+  const appearances = fullHistory.filter((row) => row.minutes >= 1);
+
+  // Decompose low-open-play-volume MID/DEF #1 penalty takers (e.g. Groß, E.Le Fée, McGinn)
+  // into repeatable open-play `npxG` + heavily shrunk sustainable penalty equity (`penXg`).
+  // Strictly gated to `posId <= 3 && medMatchXg <= 0.24` so strikers' genuine 0.85+ open-play
+  // box volume is NEVER mistakenly stripped as a penalty.
+  let medMatchXg = 0;
+  if (input.penaltiesOrder === 1 && posId <= 3 && appearances.length >= 5) {
+    const sortedMatchXgs = appearances
+      .map((a) => Math.max(0, a.expectedGoals))
+      .sort((a, b) => a - b);
+    medMatchXg = sortedMatchXgs[Math.floor(sortedMatchXgs.length / 2)] ?? 0;
+  }
+  const hasMidPenDecomp =
+    input.penaltiesOrder === 1 &&
+    posId <= 3 &&
+    appearances.length >= 5 &&
+    medMatchXg <= 0.24;
+
+  const inferMidMatchPenalty = (
+    app: PlayerGwHistoryPoint
+  ): { penXg: number; penGoals: number } => {
+    if (!hasMidPenDecomp) return { penXg: 0, penGoals: 0 };
+    const rawXg = Math.max(0, app.expectedGoals);
+    const excess = rawXg - medMatchXg;
+    if (rawXg >= 1.54 && excess >= 1.25 && app.goals >= 2) {
+      return {
+        penXg: clamp(
+          1.57,
+          0,
+          Math.max(0, rawXg - Math.min(0.08, medMatchXg * 0.4))
+        ),
+        penGoals: 2,
+      };
+    }
+    if (
+      rawXg >= 0.77 &&
+      excess >= 0.5 &&
+      (app.goals >= 1 || app.points <= 0)
+    ) {
+      return {
+        penXg: clamp(
+          0.785,
+          0,
+          Math.max(0, rawXg - Math.min(0.05, medMatchXg * 0.4))
+        ),
+        penGoals: app.goals >= 1 ? 1 : 0,
+      };
+    }
+    return { penXg: 0, penGoals: 0 };
+  };
+
+  // Omit generic `+0.095` penalty prior from open-play prior when `hasMidPenDecomp` tracks
+  // sustainable penalty equity separately; preserve full penalty prior for FWD #1 takers.
+  const penXgPrior = hasMidPenDecomp
+    ? 0
+    : input.penaltiesOrder === 1
+      ? 0.095
+      : 0;
+
+  const priorXg = pricePriors.priorXg + penXgPrior + fkXgPrior + fplThreatPrior;
   const priorXa = pricePriors.priorXa + setPieceXaPrior + fplCreatPrior;
   const priorDefcon = POS_PRIOR_DEFCON90[posId] ?? 4.0;
 
-  // 1. Pre-compute OOP tactical role, opponent-adjusted Huber EWMA & exact rolling last-5-GW window
-  const fullHistory = input.gwHistory ?? [];
-  const appearances = fullHistory.filter((row) => row.minutes >= 1);
   const resolveHistOppAdj = (row: PlayerGwHistoryPoint): number => {
     if (!teamMap || !averages || typeof row.opponentId !== "number") return 1;
     const opp = teamMap.get(row.opponentId);
@@ -1675,8 +1736,11 @@ function calibratePlayerSkillsAndRole(
   let rawHistXaSum = 0;
   let oppAdjHistXgSum = 0;
   let oppAdjHistXaSum = 0;
+  let totalInferredPenXg = 0;
   for (const app of appearances) {
-    const appXg = Math.max(0, app.expectedGoals);
+    const { penXg } = inferMidMatchPenalty(app);
+    totalInferredPenXg += penXg;
+    const appXg = Math.max(0, Math.max(0, app.expectedGoals) - penXg);
     const appXa = Math.max(0, app.expectedAssists);
     rawHistXgSum += appXg;
     rawHistXaSum += appXa;
@@ -1687,6 +1751,14 @@ function calibratePlayerSkillsAndRole(
     oppAdjHistXgSum += appXg * oppAdj;
     oppAdjHistXaSum += appXa * oppAdj;
   }
+
+  const seasonInferredPenXg = hasMidPenDecomp
+    ? Math.min(safeXg, totalInferredPenXg)
+    : 0;
+  const seasonOpenPlayExpectedGoals = Math.max(
+    0,
+    (safeXg - seasonInferredPenXg) * posXgConv
+  );
 
   // Opponent-adjusted full-season expected attacking volume strictly for attackers
   // (non-OOP defenders have tiny noisy xG samples where opponent-scaling adds variance)
@@ -1704,7 +1776,7 @@ function calibratePlayerSkillsAndRole(
       ? clamp(oppAdjHistXaSum / rawHistXaSum, 0.88, 1.13)
       : 1;
   const oppAdjustedSeasonXg =
-    seasonExpectedGoals * (0.38 + 0.62 * oppSeasonXgScale);
+    seasonOpenPlayExpectedGoals * (0.38 + 0.62 * oppSeasonXgScale);
   const oppAdjustedSeasonAssists =
     blendedSeasonAssists * (0.38 + 0.62 * oppSeasonXaScale);
 
@@ -1723,7 +1795,9 @@ function calibratePlayerSkillsAndRole(
       const app = appearances[i]!;
       const decay = Math.pow(EWMA_DECAY, mLen - 1 - i);
       const oppAdj = posId >= 3 ? resolveHistOppAdj(app) : 1;
-      const rawAppXg = Math.max(0, app.expectedGoals);
+      const { penXg, penGoals } = inferMidMatchPenalty(app);
+      const rawAppXg = Math.max(0, Math.max(0, app.expectedGoals) - penXg);
+      const rawAppGoals = Math.max(0, Math.max(0, app.goals) - penGoals);
       const rawAppXa = Math.max(0, app.expectedAssists);
       const dampedXg =
         rawAppXg <= ewmaXgCap
@@ -1739,7 +1813,7 @@ function calibratePlayerSkillsAndRole(
         decay *
         oppAdj *
         (0.85 * dampedXg * posXgConv +
-          0.15 * Math.min(2.0, Math.max(0, app.goals)));
+          0.15 * Math.min(2.0, rawAppGoals));
       wAssists +=
         decay *
         oppAdj *
@@ -1890,10 +1964,28 @@ function calibratePlayerSkillsAndRole(
     ewmaDefcon90 = (wDefcon + priorDefcon * 2.4) / (wNineties + 2.4);
   }
 
+  // Heavy Empirical-Bayes shrinkage on low-median MID/DEF penalty takers' penalty equity
+  // (PL avg ~0.112 pens/90 * 0.785 xG = 0.088 scaled by club attacking quality)
+  const penPrior90 = hasMidPenDecomp
+    ? 0.088 * clamp(clubPriorScale, 0.75, 1.32)
+    : 0;
+  const calibratedPenXg90 = hasMidPenDecomp
+    ? (seasonInferredPenXg + penPrior90 * 26.0) / (nineties + 26.0)
+    : 0;
+
+  // Same-unit converted baselines for apples-to-apples EWMA form comparisons
+  const seasonConvertedXgi90 =
+    nineties >= 1.5
+      ? (seasonOpenPlayExpectedGoals +
+          calibratedPenXg90 * nineties +
+          blendedSeasonAssists) /
+        nineties
+      : priorXg + calibratedPenXg90 + priorXa;
+
   const recentEwmaXgi90 =
     ewmaXg90 !== null && ewmaXa90 !== null
-      ? ewmaXg90 + ewmaXa90
-      : rawSeasonXgi90;
+      ? ewmaXg90 + calibratedPenXg90 + ewmaXa90
+      : seasonConvertedXgi90;
 
   // Bounded Empirical Bayes Finishing Skill Multiplier calibrated against league-scaled xG
   // (single application, zero double-counting, rewards proven high-volume clinical finishers)
@@ -1914,12 +2006,13 @@ function calibratePlayerSkillsAndRole(
     posId >= 3 && substantiveApps.length >= 4
       ? clamp(1 + (threatConsistency - baseConsRate) * 0.14, 0.94, 1.06)
       : 1;
-  const baseCalibratedXg90 =
+  const baseCalibratedNpxg90 =
     ewmaXg90 !== null
       ? seasonBlendWeight * seasonShrunkXg90 + ewmaBlendWeight * ewmaXg90
       : seasonShrunkXg90;
-  const calibratedXg90 =
-    baseCalibratedXg90 * finishingSkillFactor * consistencyFactor;
+  const calibratedNpxg90 =
+    baseCalibratedNpxg90 * finishingSkillFactor * consistencyFactor;
+  const calibratedXg90 = calibratedNpxg90 + calibratedPenXg90;
   const calibratedXa90 =
     (ewmaXa90 !== null
       ? seasonBlendWeight * seasonShrunkXa90 + ewmaBlendWeight * ewmaXa90
@@ -2132,6 +2225,28 @@ function calibratePlayerSkillsAndRole(
   const seasonConvertedXgi = seasonExpectedGoals + safeXa * posXaConv;
   const seasonConvertedDelta = seasonConvertedXgi - seasonActualGA;
 
+  // Last-3-GW cold guard + raw last-5 per-90 check prevent players on 3 straight low-xGI
+  // blanks (e.g. 2,2,2 pts) from ever being falsely tagged `surging` / `rising`.
+  const recent5RawXgi90 =
+    recent5Mins >= 90 ? (recent5Xgi / recent5Mins) * 90 : rawSeasonXgi90;
+  const last3CutoffGw = Math.max(1, maxHistGw - 2);
+  const last3Rows = fullHistory.filter(
+    (row) => row.gameweekId >= last3CutoffGw && row.minutes >= 1
+  );
+  const last3GA = last3Rows.reduce(
+    (sum, r) =>
+      sum + Math.max(0, finiteOr(r.goals, 0)) + Math.max(0, finiteOr(r.assists, 0)),
+    0
+  );
+  const last3Xgi = last3Rows.reduce(
+    (sum, r) =>
+      sum +
+      Math.max(0, finiteOr(r.expectedGoals, 0)) +
+      Math.max(0, finiteOr(r.expectedAssists, 0)),
+    0
+  );
+  const isColdLast3 = last3Rows.length >= 3 && last3GA === 0 && last3Xgi < 0.9;
+
   let formState: PlayerFormState = "steady";
   if (
     isRegularAttacker &&
@@ -2143,13 +2258,15 @@ function calibratePlayerSkillsAndRole(
     formState = "overdue";
   } else if (
     isRegularAttacker &&
+    !isColdLast3 &&
     recent5ReturnGames >= 2 &&
     recent5ThreatGames >= 2 &&
     ((recent5ActualGA >= 3 && recent5Xgi >= 1.55) ||
       (recent5ActualGA >= 2 &&
         appearances.length >= 4 &&
+        recent5RawXgi90 >= rawSeasonXgi90 * 0.95 &&
         recentEwmaXgi90 >=
-          Math.max(posId === 2 ? 0.24 : 0.36, rawSeasonXgi90 * 1.12)))
+          Math.max(posId === 2 ? 0.24 : 0.36, seasonConvertedXgi90 * 1.08)))
   ) {
     formState = "surging";
   } else if (
@@ -2169,7 +2286,7 @@ function calibratePlayerSkillsAndRole(
       recent5ActualGA <= 1 &&
       recent5Xgi <
         Math.max(0.68, rawSeasonXgi90 * Math.max(1, recent5Mins / 90) * 0.52)) ||
-      (recentEwmaXgi90 < rawSeasonXgi90 * 0.65 &&
+      (recentEwmaXgi90 < seasonConvertedXgi90 * 0.7 &&
         recent5Xgi < 0.8 &&
         recent5ActualGA === 0))
   ) {
@@ -2185,13 +2302,15 @@ function calibratePlayerSkillsAndRole(
     trajectory = "due_haul";
   } else if (
     formState === "surging" ||
-    (isBreakoutStarter && safeStarts >= 5) ||
-    (startsLast3 >= 2 &&
+    (isBreakoutStarter && safeStarts >= 5 && !isColdLast3) ||
+    (!isColdLast3 &&
+      startsLast3 >= 2 &&
       recent5ThreatGames >= 2 &&
       safeStarts >= 5 &&
       appearances.length >= 4 &&
+      recent5RawXgi90 >= rawSeasonXgi90 * 0.95 &&
       recentEwmaXgi90 >=
-        Math.max(posId === 2 ? 0.24 : 0.36, rawSeasonXgi90 * 1.14))
+        Math.max(posId === 2 ? 0.24 : 0.36, seasonConvertedXgi90 * 1.1))
   ) {
     trajectory = "rising";
   } else if (formState === "cold") {
@@ -2374,6 +2493,8 @@ function calibratePlayerSkillsAndRole(
       marketRole,
     },
     calibratedXg90,
+    calibratedNpxg90,
+    calibratedPenXg90,
     calibratedXa90,
     calibratedDefcon90,
     calibratedBonus90,
@@ -2978,8 +3099,7 @@ export function calculatePlayerNextGwXpts(
 
     // Top-Down Team Goal Share Reconciliation + Bottom-Up Matchup Ratio:
     // Reconciles player Opta xG/xA with club's actual `lambdaFor` goal expectancy while
-    // aligning `clubGoalRate` gently with the iterative solver's `teamBaselineGf` (preventing
-    // flat-top clamping across distinct plum fixtures and respecting finishing-rich attacks).
+    // aligning `clubGoalRate` gently with the iterative solver's `teamBaselineGf`.
     const bottomUpMultiplier = clamp(
       Math.pow(lambdaFor / teamBaselineGf, 0.9),
       0.56,
@@ -3003,9 +3123,14 @@ export function calculatePlayerNextGwXpts(
       attackMultiplier = 0.85 * attackMultiplier + 0.15 * 1.0;
     }
 
+    const penMatchMultiplier = clamp(
+      Math.pow(attackMultiplier, 0.45),
+      0.78,
+      1.22
+    );
     const penSampleDecay = clamp(10 / (nineties + 10), 0.25, 1);
-    const penBoxEdge =
-      input.penaltiesOrder === 1
+    const legacyPenBoxEdge =
+      cal.calibratedPenXg90 === 0 && input.penaltiesOrder === 1
         ? 0.024 *
           penSampleDecay *
           clamp((lambdaFor - teamBaselineGf) / 0.85, -0.1, 0.85)
@@ -3029,7 +3154,12 @@ export function calculatePlayerNextGwXpts(
         : baseTrajectoryScale;
 
     const rawMatchXg =
-      Math.max(0, cal.calibratedXg90 * attackMultiplier + penBoxEdge) *
+      Math.max(
+        0,
+        cal.calibratedNpxg90 * attackMultiplier +
+          cal.calibratedPenXg90 * penMatchMultiplier +
+          legacyPenBoxEdge
+      ) *
       minsShare *
       fixtureTrajectoryScale;
     const matchXg =
@@ -3127,7 +3257,7 @@ export function calculatePlayerNextGwXpts(
 
     let eventBonusPts = 0;
     if (posId === 4) {
-      eventBonusPts = p60 * (1.38 * condXg + 0.48 * condXa);
+      eventBonusPts = p60 * (1.72 * condXg + 0.62 * condXa);
     } else if (posId === 3) {
       eventBonusPts =
         p60 *
