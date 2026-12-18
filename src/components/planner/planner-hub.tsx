@@ -64,6 +64,7 @@ import {
   autoCompleteSquadWithinBudget,
   buildDefaultStarterDraft,
   buildEmptyScratchDraft,
+  chipHalfForGw,
   computeChipWindowRadar,
   computeDoctorSuggest,
   emptySlotPosFromToken,
@@ -361,13 +362,27 @@ export function PlannerHub({
     [horizonMap, effectiveGw]
   );
 
+  // Keep Smart Chip Plan anchored to the current open GW while browsing future preview
+  // tabs within the same chip half (e.g. peeking at GW 17 doesn't erase GW 16 from H1 plan),
+  // while switching to Half 2 tabs (GW 20+) previews the Half 2 chip roadmap cleanly.
+  const radarAnchorGw = useMemo(() => {
+    const startGw = Math.max(baseGw, payload.baseGw);
+    if (
+      horizonMap.has(startGw) &&
+      chipHalfForGw(effectiveGw) === chipHalfForGw(startGw)
+    ) {
+      return startGw;
+    }
+    return effectiveGw;
+  }, [baseGw, payload.baseGw, horizonMap, effectiveGw]);
+
   // Lazy Chip Radar — computes ONLY while Chip Plan card is expanded
   const chipRadar = useMemo(
     () =>
       showChipRadar
         ? computeChipWindowRadar(
             horizonMap,
-            effectiveGw,
+            radarAnchorGw,
             dataset.optimalXiXptsByGw,
             dataset.teamFixtures,
             dataset.clubHealthByTeamId
@@ -376,7 +391,7 @@ export function PlannerHub({
     [
       showChipRadar,
       horizonMap,
-      effectiveGw,
+      radarAnchorGw,
       dataset.optimalXiXptsByGw,
       dataset.teamFixtures,
       dataset.clubHealthByTeamId,
