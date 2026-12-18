@@ -1817,6 +1817,224 @@ async function main(): Promise<void> {
     `fhGw=${fhDgwTip?.gameweekId}, reason=${fhDgwTip?.fhReason}, dgwTeams=${fhDgwTip?.dgwTeamsCount}`
   );
 
+  // Chip Strategy 3.1 Triple Captain calibration invariants:
+  // (a) No Home/FDR triple-counting: elite 6.9 xP / 30% haul striker beats lower-xP Home FDR-2
+  //     OOP defender (5.7 xP) and mid (4.8 xP) cleanly.
+  // (b) Future-GW yellow-card tightrope risk: when a 4-YC attacker has equal 6.5 xP / 27% haul
+  //     Home FDR-2 fixtures in `activeGw` vs `activeGw + 3` (before GW19 cutoff), TC picks today's
+  //     confirmed-available GW instead of gambling 3 matches ahead on a ban.
+  const tcBaseState = multiGwSim.get(testBaseGw);
+  if (tcBaseState && testBaseGw <= 16) {
+    const tcFwd = tcBaseState.starters.find((s) => s.player.position.id === 4);
+    const tcMid = tcBaseState.starters.find((s) => s.player.position.id === 3);
+    const tcDef = tcBaseState.starters.find((s) => s.player.position.id === 2);
+    if (tcFwd && tcMid && tcDef) {
+      const makeTcTile = (
+        gwId: number,
+        isHome: boolean,
+        difficulty: 2 | 3,
+        oppShort: string
+      ) => ({
+        fixtureId: 910_000 + gwId,
+        gameweekId: gwId,
+        opponentId: 99_900 + difficulty,
+        opponentCode: 1,
+        opponentShort: oppShort,
+        isHome,
+        difficulty,
+        kickoffTime: null,
+      });
+      const syntheticHealth: Record<number, NonNullable<typeof dataset.clubHealthByTeamId>[number]> = {
+        99_902: {
+          leagueRank: 19,
+          played: 15,
+          seasonPoints: 11,
+          seasonPpg: 0.73,
+          recent5Played: 5,
+          recent5Points: 2,
+          recent5Gf: 4,
+          recent5Ga: 13,
+          defenceLeakinessRatio: 1.49,
+          attackStrengthRatio: 0.9,
+          defTrend: "leaking",
+          attTrend: "steady",
+        },
+        99_903: {
+          leagueRank: 13,
+          played: 15,
+          seasonPoints: 18,
+          seasonPpg: 1.2,
+          recent5Played: 5,
+          recent5Points: 5,
+          recent5Gf: 6,
+          recent5Ga: 11,
+          defenceLeakinessRatio: 1.06,
+          attackStrengthRatio: 0.92,
+          defTrend: "leaking",
+          attTrend: "steady",
+        },
+      };
+      const synthHorizonNoDouble = new Map<number, typeof tcBaseState>();
+      for (let g = testBaseGw; g <= 19; g += 1) {
+        const isPeakFwdGw = g === testBaseGw + 2;
+        const starters = tcBaseState.starters.map((s) => {
+          if (s.player.id === tcFwd.player.id) {
+            return {
+              ...s,
+              isFlaggedOut: false,
+              isDoubtful: false,
+              gwXpts: isPeakFwdGw ? 6.9 : 5.4,
+              gwFixtures: [makeTcTile(g, false, 3, "EVE")],
+              player: {
+                ...s.player,
+                form: 6.2,
+                formSpark: [8, 7, 9, 6, 8] as typeof s.player.formSpark,
+                haulProbByGw: { ...(s.player.haulProbByGw ?? {}), [g]: isPeakFwdGw ? 0.3 : 0.16 },
+                rotationRiskByGw: { ...(s.player.rotationRiskByGw ?? {}), [g]: "low" as const },
+                tacticalProfile: {
+                  ...s.player.tacticalProfile!,
+                  isClubTalisman: true,
+                  onSuspensionTightrope: false,
+                  trajectory: "steady" as const,
+                  formState: "steady" as const,
+                },
+              },
+            };
+          }
+          if (s.player.id === tcDef.player.id) {
+            return {
+              ...s,
+              isFlaggedOut: false,
+              isDoubtful: false,
+              gwXpts: 5.7,
+              gwFixtures: [makeTcTile(g, true, 2, "MUN")],
+              player: {
+                ...s.player,
+                form: 5.0,
+                formSpark: [6, 5, 6, 5, 6] as typeof s.player.formSpark,
+                haulProbByGw: { ...(s.player.haulProbByGw ?? {}), [g]: 0.18 },
+                rotationRiskByGw: { ...(s.player.rotationRiskByGw ?? {}), [g]: "low" as const },
+                tacticalProfile: {
+                  ...s.player.tacticalProfile!,
+                  isOopAttacker: true,
+                  onSuspensionTightrope: false,
+                  trajectory: "steady" as const,
+                  formState: "steady" as const,
+                },
+              },
+            };
+          }
+          if (s.player.id === tcMid.player.id) {
+            return {
+              ...s,
+              isFlaggedOut: false,
+              isDoubtful: false,
+              gwXpts: 4.8,
+              gwFixtures: [makeTcTile(g, true, 2, "CRY")],
+              player: {
+                ...s.player,
+                form: 4.5,
+                formSpark: [5, 5, 5, 5, 5] as typeof s.player.formSpark,
+                haulProbByGw: { ...(s.player.haulProbByGw ?? {}), [g]: 0.15 },
+                rotationRiskByGw: { ...(s.player.rotationRiskByGw ?? {}), [g]: "low" as const },
+                tacticalProfile: {
+                  ...s.player.tacticalProfile!,
+                  onSuspensionTightrope: false,
+                  trajectory: "steady" as const,
+                  formState: "steady" as const,
+                },
+              },
+            };
+          }
+          return { ...s, gwXpts: 3.0, gwFixtures: [makeTcTile(g, true, 3, "EVE")] };
+        });
+        synthHorizonNoDouble.set(g, {
+          ...tcBaseState,
+          gameweekId: g,
+          activeChip: null,
+          starters,
+          chips: {
+            wildcard: { code: "wildcard", half: 1, status: "used_official", usedInGw: 4, expiresAfterGw: 19 },
+            bboost: { code: "bboost", half: 1, status: "used_official", usedInGw: 8, expiresAfterGw: 19 },
+            freehit: { code: "freehit", half: 1, status: "used_official", usedInGw: 10, expiresAfterGw: 19 },
+            "3xc": { code: "3xc", half: 1, status: "available", usedInGw: null, expiresAfterGw: 19 },
+          },
+        });
+      }
+      const noDoubleRadar = computeChipWindowRadar(
+        synthHorizonNoDouble,
+        testBaseGw,
+        dataset.optimalXiXptsByGw,
+        undefined,
+        syntheticHealth
+      );
+      check(
+        "Chip Strategy 3.1 TC avoids Home/FDR triple-counting (6.9 xP Away striker beats 5.7 OOP DEF & 4.8 Home F2 MID)",
+        noDoubleRadar.bestTripleCaptainGw?.player.id === tcFwd.player.id &&
+          noDoubleRadar.bestTripleCaptainGw?.gameweekId === testBaseGw + 2,
+        `picked=${noDoubleRadar.bestTripleCaptainGw?.player.webName}@GW${noDoubleRadar.bestTripleCaptainGw?.gameweekId}`
+      );
+
+      // (b) 4-yellow tightrope attacker with equal 6.5 xP / 27% Home F2 in `testBaseGw` vs `testBaseGw + 3`
+      const synthHorizonTightrope = new Map<number, typeof tcBaseState>();
+      for (let g = testBaseGw; g <= 19; g += 1) {
+        const isHomePlumGw = g === testBaseGw || g === testBaseGw + 3;
+        const starters = tcBaseState.starters.map((s) => {
+          if (s.player.id === tcMid.player.id) {
+            return {
+              ...s,
+              isFlaggedOut: false,
+              isDoubtful: false,
+              gwXpts: isHomePlumGw ? 6.5 : 4.3,
+              gwFixtures: [makeTcTile(g, true, 2, g === testBaseGw ? "IPS" : "MUN")],
+              player: {
+                ...s.player,
+                form: 5.0,
+                formSpark: [5, 5, 5, 5, 5] as typeof s.player.formSpark,
+                yellowCards: 4,
+                penaltiesOrder: 1,
+                haulProbByGw: { ...(s.player.haulProbByGw ?? {}), [g]: isHomePlumGw ? 0.27 : 0.12 },
+                rotationRiskByGw: { ...(s.player.rotationRiskByGw ?? {}), [g]: "low" as const },
+                tacticalProfile: {
+                  ...s.player.tacticalProfile!,
+                  onSuspensionTightrope: true,
+                  trajectory: "steady" as const,
+                  formState: "steady" as const,
+                },
+              },
+            };
+          }
+          return { ...s, gwXpts: 3.2, gwFixtures: [makeTcTile(g, true, 3, "EVE")] };
+        });
+        synthHorizonTightrope.set(g, {
+          ...tcBaseState,
+          gameweekId: g,
+          activeChip: null,
+          starters,
+          chips: {
+            wildcard: { code: "wildcard", half: 1, status: "used_official", usedInGw: 4, expiresAfterGw: 19 },
+            bboost: { code: "bboost", half: 1, status: "used_official", usedInGw: 8, expiresAfterGw: 19 },
+            freehit: { code: "freehit", half: 1, status: "used_official", usedInGw: 10, expiresAfterGw: 19 },
+            "3xc": { code: "3xc", half: 1, status: "available", usedInGw: null, expiresAfterGw: 19 },
+          },
+        });
+      }
+      const tightropeRadar = computeChipWindowRadar(
+        synthHorizonTightrope,
+        testBaseGw,
+        dataset.optimalXiXptsByGw,
+        undefined,
+        syntheticHealth
+      );
+      check(
+        "Chip Strategy 3.1 TC discounts future-GW 4-yellow tightrope risk before GW19 cutoff (prefers confirmed GW now)",
+        tightropeRadar.bestTripleCaptainGw?.player.id === tcMid.player.id &&
+          tightropeRadar.bestTripleCaptainGw?.gameweekId === testBaseGw,
+        `picked=${tightropeRadar.bestTripleCaptainGw?.player.webName}@GW${tightropeRadar.bestTripleCaptainGw?.gameweekId}`
+      );
+    }
+  }
+
   // Smart Rotation Risk & Last-5 Match Roles populated across all 675 players
   const allHaveRotationData = dataset.players.every(
     (p) =>

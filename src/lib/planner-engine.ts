@@ -5950,26 +5950,21 @@ function computePureStateXi2x(state: ResolvedPlannerGwState): number {
   return round1(sum + maxStarter);
 }
 
-const TC_FDR_MULTIPLIER: Record<number, number> = {
-  1: 1.38,
-  2: 1.24,
-  3: 0.92,
-  4: 0.64,
-  5: 0.46,
-};
-
 /**
- * Evaluates a starter's true explosive Haul Ceiling for Triple Captain:
- * - Strictly rejects Goalkeepers (always), non-OOP Defenders in normal mode,
- *   tough Away single matches (`!isHome && difficulty >= 4` / Iron-Fortress walls),
- *   and single `FDR 5` walls unless `allowEmergencyFallback` is set.
- * - Uses True Matchup Vulnerability (`getTrueMatchupDifficulty`), analytical
- *   `haulProb` (`P(pts >= 10)`), Club Talisman & OOP ceiling, and compares Easy
- *   Home Single GWs against Double GWs cleanly.
+ * Evaluates a starter's true explosive Haul Ceiling for Triple Captain (aligned with
+ * `xPts 6.5` & `Captaincy Intelligence 2.0` — zero venue/FDR triple-counting):
+ * - Strictly rejects Goalkeepers (always), non-OOP Defenders, and dropped/high-rotation
+ *   players in normal mode, plus tough Away (`FDR >= 4` / `trueDiff >= 3.75`) and
+ *   single `FDR 5` / iron-fortress walls unless `allowEmergencyFallback` is set.
+ * - Anchors scoring directly in calibrated `gwXpts` + analytical `haulProb` (`P(pts >= 10)`),
+ *   with disciplined open-play ceiling (FWD > MID > capped-CS OOP DEF), smooth cliff-free
+ *   matchup/venue tie-breakers, decaying near-term form & 3-blank cold guards, and future-GW
+ *   yellow-card suspension tightrope risk (`GW <= 19` / `GW <= 32` reset cutoffs).
  */
 function scoreTcStarterCandidate(
   node: ResolvedSquadPlayer,
   gw: number,
+  activeGw: number,
   allowEmergencyFallback: boolean,
   clubHealthByTeamId?: Record<number, PlannerClubHealth>
 ): number | null {
@@ -5980,22 +5975,94 @@ function scoreTcStarterCandidate(
   // NEVER recommend Triple Captain on a Goalkeeper — even in emergency fallback
   if (node.player.position.id === 1) return null;
 
+  const profile = node.player.tacticalProfile;
   const isOopDef =
-    node.player.position.id === 2 &&
-    Boolean(node.player.tacticalProfile?.isOopAttacker);
+    node.player.position.id === 2 && Boolean(profile?.isOopAttacker);
   // Attackers (MID/FWD) and confirmed OOP winger-defenders lead TC targets
   if (!allowEmergencyFallback && node.player.position.id === 2 && !isOopDef) {
     return null;
   }
 
+  const rotRisk = node.player.rotationRiskByGw?.[gw];
+  const isDroppedOrHighRot =
+    profile?.trajectory === "dropped_risk" || rotRisk === "high";
+  if (!allowEmergencyFallback && isDroppedOrHighRot) {
+    return null;
+  }
+
   const haulProb = getPlayerGwHaulProb(node.player, gw);
-  const haulBonus = haulProb * 8.5;
-  const talismanBonus = node.player.tacticalProfile?.isClubTalisman ? 0.85 : 0;
-  const oopBonus = isOopDef ? 0.65 : 0;
-  const fallbackDefPenalty =
-    allowEmergencyFallback && node.player.position.id === 2 && !isOopDef
-      ? -4.0
+  const gwsAhead = Math.max(0, gw - activeGw);
+  const nearTermWeight =
+    gwsAhead === 0 ? 1 : gwsAhead === 1 ? 0.5 : gwsAhead === 2 ? 0.25 : 0;
+
+  // Core expected value + explosive 10+ haul ceiling (`gwXpts` & `haulProb` already embed
+  // Home/Away venue, opponent defensive leakiness, penalties, and NB brace dispersion).
+  const coreXpts = node.gwXpts * 1.52;
+  const haulBonus = haulProb * 10.8;
+
+  // Open-play mega-haul ceiling: strikers carry the fattest 15+ brace/hat-trick tail;
+  // defenders (even OOP wingers) derive a large share of xP from a single capped 4-pt CS.
+  const roleCeilingAdj =
+    node.player.position.id === 4
+      ? 0.35
+      : node.player.position.id === 3
+        ? 0
+        : isOopDef
+          ? -0.85
+          : -3.5;
+
+  const talismanBonus = profile?.isClubTalisman ? 0.32 : 0;
+  const penTieBreaker = node.player.penaltiesOrder === 1 ? 0.18 : 0;
+  const minutesPenalty = isDroppedOrHighRot
+    ? -2.2
+    : profile?.participationTier === "rotation" || rotRisk === "medium"
+      ? -0.65
       : 0;
+
+  // Near-term live form & 3-blank cold guard (decays smoothly to 0 for distant GWs)
+  let formAdj = 0;
+  if (nearTermWeight > 0) {
+    const recentThreeBlanks = hasRecentConsecutiveBlanks(node.player, 3);
+    const recentTwoBlanks = hasRecentConsecutiveBlanks(node.player, 2);
+    const formVal = node.player.form ?? 0;
+    const rawForm = recentThreeBlanks
+      ? -0.8
+      : recentTwoBlanks
+        ? -0.4
+        : formVal >= 5.5
+          ? 0.28
+          : formVal < 3.2 && profile?.trajectory !== "returning_star"
+            ? -0.3
+            : 0;
+    const rawTraj =
+      profile?.formState === "surging" && !recentTwoBlanks
+        ? 0.28
+        : profile?.formState === "cold" || profile?.trajectory === "cooling"
+          ? -0.55
+          : 0;
+    formAdj = (rawForm + rawTraj) * nearTermWeight;
+  }
+
+  // Yellow-card suspension tightrope risk ONLY for future GWs before PL reset cutoffs
+  // (`GW 19` for 5 yellows, `GW 32` for 10 yellows). `GW + 1` already has a 12% xPts
+  // discount in `planner.ts`, so apply a light chip-lock caution at `+1` and fuller risk
+  // weighting at `+2..+3` where `xptsByGw` is undiscounted; `0` when `gw === activeGw`.
+  const inYellowTightropeWindow =
+    gwsAhead > 0 &&
+    Boolean(profile?.onSuspensionTightrope) &&
+    ((activeGw <= FPL_HALF_SEASON_SPLIT_GW && gw <= FPL_HALF_SEASON_SPLIT_GW) ||
+      (activeGw > FPL_HALF_SEASON_SPLIT_GW && activeGw <= 32 && gw <= 32));
+  const tightropePen = !inYellowTightropeWindow
+    ? 0
+    : gwsAhead === 1
+      ? -0.25
+      : gwsAhead === 2
+        ? -0.75
+        : -1.05;
+
+  const clubAttTrend = clubHealthByTeamId?.[node.player.team.id]?.attTrend;
+  const clubAttAdj =
+    clubAttTrend === "surging" ? 0.15 : clubAttTrend === "blunt" ? -0.22 : 0;
 
   if (fxList.length === 1) {
     const fx = fxList[0]!;
@@ -6005,49 +6072,58 @@ function scoreTcStarterCandidate(
       clubHealthByTeamId
     );
     if (!allowEmergencyFallback) {
-      // NEVER suggest Triple Captain in a tough Away match (`FDR >= 4`) or single `FDR 5` wall!
-      if (!fx.isHome && (fx.difficulty >= 4 || trueDiff >= 3.65)) return null;
-      if (fx.difficulty >= 5 || trueDiff >= 4.15) return null;
-      // Away `FDR 3` requires strong projection or leaky opponent defence
+      // NEVER suggest Triple Captain in a tough Away match (`FDR >= 4` / iron away wall)
+      // or a single `FDR 5` / elite fortress wall
+      if (!fx.isHome && (fx.difficulty >= 4 || trueDiff >= 3.75)) return null;
+      if (fx.difficulty >= 5 || trueDiff >= 4.25) return null;
+      // Away `FDR 3` requires elite projection (`>= 6.2 xP`) or genuinely soft opponent defence
       if (
         !fx.isHome &&
         fx.difficulty === 3 &&
-        trueDiff >= 2.95 &&
+        trueDiff >= 3.05 &&
         node.gwXpts < 6.2
       ) {
         return null;
       }
     }
 
-    const venueMult = fx.isHome ? 1.24 : 0.82;
-    const discreteFdrMult = TC_FDR_MULTIPLIER[fx.difficulty] ?? 0.92;
-    const trueDiffMult = Math.min(
-      1.48,
-      Math.max(0.48, 1.62 - (trueDiff - 1.5) * 0.28)
-    );
-    const fdrMult = 0.65 * trueDiffMult + 0.35 * discreteFdrMult;
-    const penEdge = node.player.penaltiesOrder === 1 ? 1.07 : 1;
-    const easyHomeSurge =
-      fx.isHome && (fx.difficulty === 1 || trueDiff <= 1.85)
-        ? 4.2
-        : fx.isHome && (fx.difficulty === 2 || trueDiff <= 2.55)
-          ? 3.1
-          : !fx.isHome && (fx.difficulty <= 2 || trueDiff <= 2.4)
-            ? 1.1
-            : -1.4;
+    // Smooth, cliff-free matchup & venue tie-breaker (no double-counting of `gwXpts`)
+    const diffEdge = Math.min(0.45, Math.max(-0.55, (3.0 - trueDiff) * 0.36));
+    const venueEdge = fx.isHome ? 0.22 : -0.18;
+    const oppHealth = clubHealthByTeamId?.[fx.opponentId];
+    const fortressPen =
+      oppHealth?.defTrend === "fortress" && (oppHealth.no2PlusStreak ?? 0) >= 3
+        ? -0.25
+        : 0;
+    const crisisPen = isClubInSevereCrisis(
+      node.player.team.id,
+      clubHealthByTeamId
+    )
+      ? profile?.isClubTalisman && trueDiff <= 2.8
+        ? -0.35
+        : -1.1
+      : 0;
 
     return (
-      node.gwXpts * venueMult * fdrMult * penEdge +
-      easyHomeSurge +
+      coreXpts +
       haulBonus +
+      roleCeilingAdj +
       talismanBonus +
-      oopBonus +
-      fallbackDefPenalty
+      penTieBreaker +
+      minutesPenalty +
+      formAdj +
+      tightropePen +
+      clubAttAdj +
+      diffEdge +
+      venueEdge +
+      fortressPen +
+      crisisPen
     );
   }
 
-  // Double / Triple Gameweek (`fxList.length >= 2`): evaluate combined match quality vs easy single Home
-  let weightedQualitySum = 0;
+  // Double / Triple Gameweek (`fxList.length >= 2`): `gwXpts` & `haulProb` already combine
+  // both fixtures; add disciplined DGW upside context & guard against tough double-away traps.
+  let trueDiffSum = 0;
   let hasEasyHomeLeg = false;
   let allToughAway = true;
 
@@ -6057,14 +6133,7 @@ function scoreTcStarterCandidate(
       fx,
       clubHealthByTeamId
     );
-    const vMult = fx.isHome ? 1.2 : 0.85;
-    const discreteFdrMult = TC_FDR_MULTIPLIER[fx.difficulty] ?? 0.9;
-    const trueDiffMult = Math.min(
-      1.45,
-      Math.max(0.5, 1.6 - (trueDiff - 1.5) * 0.27)
-    );
-    const dMult = 0.65 * trueDiffMult + 0.35 * discreteFdrMult;
-    weightedQualitySum += vMult * dMult;
+    trueDiffSum += trueDiff;
     if (fx.isHome && (fx.difficulty <= 2 || trueDiff <= 2.55)) {
       hasEasyHomeLeg = true;
     }
@@ -6073,28 +6142,42 @@ function scoreTcStarterCandidate(
     }
   }
 
-  const avgQuality = weightedQualitySum / fxList.length;
-  const penEdge = node.player.penaltiesOrder === 1 ? 1.07 : 1;
-  const dgwContextAdj = hasEasyHomeLeg
-    ? 3.8
-    : allToughAway
-      ? -4.8
-      : 1.6;
+  const avgTrueDiff = trueDiffSum / fxList.length;
+  const dgwDiffEdge = Math.min(
+    0.45,
+    Math.max(-0.55, (3.0 - avgTrueDiff) * 0.34)
+  );
+  const dgwContextAdj = hasEasyHomeLeg ? 1.85 : allToughAway ? -1.4 : 1.1;
+  const crisisPen = isClubInSevereCrisis(
+    node.player.team.id,
+    clubHealthByTeamId
+  )
+    ? profile?.isClubTalisman && avgTrueDiff <= 2.8
+      ? -0.35
+      : -1.1
+    : 0;
 
   return (
-    node.gwXpts * avgQuality * penEdge +
-    dgwContextAdj +
+    coreXpts +
     haulBonus +
+    roleCeilingAdj +
     talismanBonus +
-    oopBonus +
-    fallbackDefPenalty
+    penTieBreaker +
+    minutesPenalty +
+    formAdj +
+    tightropePen +
+    clubAttAdj +
+    dgwDiffEdge +
+    dgwContextAdj +
+    crisisPen
   );
 }
 
 /**
- * Smart Non-Overlapping 4-Chip Strategy Engine 3.0:
- * - Triple Captain: Uses True Matchup Vulnerability + `haulProb` + OOP/Talisman ceiling;
- *   never picks GKPs, blocks tough Away/FDR-5 walls, compares Easy Single Home vs DGW fairly.
+ * Smart Non-Overlapping 4-Chip Strategy Engine 3.1:
+ * - Triple Captain: Calibrated `gwXpts` + `haulProb` + open-play FWD/MID ceiling with zero
+ *   venue/FDR double-counting, decaying near-term form/3-blank guards, future-GW yellow-card
+ *   tightrope awareness (`GW <= 19` / `GW <= 32`), and fair Easy Single Home vs DGW scoring.
  * - Wildcard: Respects banked `4-5 FTs` (never wastes Crisis WC when FTs solve injuries free),
  *   plans `WC -> BB` pre-DGW setups, boosts expiring Half-1 chips (`GW 17..19`), avoids GW 38 traps.
  * - Bench Boost: Keeps `gainPts` strictly honest to real bench `xPts` & uses true matchup quality.
@@ -6195,6 +6278,7 @@ export function computeChipWindowRadar(
           const haulScore = scoreTcStarterCandidate(
             s,
             gw,
+            activeGw,
             emergencyFallback,
             clubHealthByTeamId
           );
