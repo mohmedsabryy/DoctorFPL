@@ -710,6 +710,14 @@ export function DoctorSuggestPanel({
         : chipsCopy.names.freehit;
 
     switch (report.verdictKind) {
+      case "balance_budget":
+        return {
+          title: format(v.balanceBudgetTitle, {
+            deficit: (Math.abs(gwState.bankTenths) / 10).toFixed(1),
+          }),
+          body: v.balanceBudgetBody,
+          pillClass: "bg-gold text-navy-deep",
+        };
       case "chip_active":
         return {
           title: v.chipActiveTitle,
@@ -761,6 +769,7 @@ export function DoctorSuggestPanel({
     report.crisisCount,
     report.nextGwFtIfRoll,
     report.horizonGwsCount,
+    gwState.bankTenths,
     gw,
   ]);
 
@@ -938,7 +947,14 @@ export function DoctorSuggestPanel({
                 <span className="rounded-md bg-white/10 px-1.5 py-0.5">
                   {format(dsCopy.verdict.ftPill, { count: report.ftRemaining })}
                 </span>
-                <span className="rounded-md bg-white/10 px-1.5 py-0.5">
+                <span
+                  className={cn(
+                    "rounded-md px-1.5 py-0.5",
+                    gwState.bankTenths < 0
+                      ? "bg-danger/30 text-white"
+                      : "bg-white/10"
+                  )}
+                >
                   {format(dsCopy.verdict.bankPill, {
                     value: (gwState.bankTenths / 10).toFixed(1),
                   })}

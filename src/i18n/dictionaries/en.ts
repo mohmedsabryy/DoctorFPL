@@ -1278,6 +1278,9 @@ export const en = {
         badge: "GW {gw} VERDICT",
         ftPill: "{count} FT",
         bankPill: "Bank £{value}m",
+        balanceBudgetTitle: "Balance Budget (-£{deficit}m)",
+        balanceBudgetBody:
+          "Your planned moves exceed your budget — choose the lowest-impact funding swap below without breaking your core.",
         chipActiveTitle: "Unlimited Free Moves Active",
         chipActiveBody:
           "Transfers are free in GW {gw} — build the highest-ceiling Starting XI.",

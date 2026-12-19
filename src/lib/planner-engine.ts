@@ -2409,8 +2409,14 @@ export function suggestSmartTransfers({
     }
   }
 
-  const topPoolByPos = new Map<number, PlannerPlayer[]>();
   const isFh = gwState.activeChip === "freehit";
+  const isOverBudget = gwState.bankTenths < 0;
+  const smartBenchmarks = computeLeagueAnchorBenchmarks(
+    dataset,
+    gw,
+    isFh ? 1 : Math.min(4, FPL_FINAL_GW - gw + 1)
+  );
+  const topPoolByPos = new Map<number, PlannerPlayer[]>();
   for (const pos of [1, 2, 3, 4]) {
     const list = dataset.players
       .filter((p) => {
@@ -2440,8 +2446,24 @@ export function suggestSmartTransfers({
   const usedInIds = new Set<number>();
 
   for (const outNode of outCandidates) {
+    // Never automatically suggest selling a fit Franchise Anchor unless the user explicitly focused them
+    if (
+      !focusPlayerId &&
+      isFranchiseCoreAnchor({
+        node: outNode,
+        gw,
+        isFreeHit: isFh,
+        horizonGwsCount: isFh ? 1 : Math.min(4, FPL_FINAL_GW - gw + 1),
+        teamFixtures: dataset.teamFixtures,
+        benchmarks: smartBenchmarks,
+      })
+    ) {
+      continue;
+    }
+
     const isStarter = starterIdsSet.has(outNode.player.id);
-    const maxBudget = outNode.sellingPrice + Math.max(0, gwState.bankTenths);
+    const maxBudget = outNode.sellingPrice + gwState.bankTenths;
+    if (maxBudget < 35) continue;
     const pool = topPoolByPos.get(outNode.player.position.id) ?? [];
 
     const outAvgFdr3 =
@@ -2458,6 +2480,8 @@ export function suggestSmartTransfers({
     const isBenchGkDead =
       !isStarter && outNode.player.position.id === 1 && isNonPlaying;
     const bbAvailableInHalf = gwState.chips.bboost.status === "available";
+    const outIsRotVuln = isPlayerRotationVulnerable(outNode.player, gw);
+    const outProfile = outNode.player.tacticalProfile;
 
     let urgencyBonus = 0;
     let reasonKind: SmartUpgradeReasonKind = "starter_upgrade";
@@ -2468,7 +2492,7 @@ export function suggestSmartTransfers({
       reasonKind = "fix_injury";
     } else if (outNode.isDoubtful) {
       // Mild 75% yellow knock: surface awareness without triggering knee-jerk sell alerts on stars
-      urgencyBonus = isStarter ? 0.5 : 0.1;
+      urgencyBonus = isStarter ? 0.45 : 0.1;
       reasonKind = "starter_upgrade";
     } else if (outNode.gwFixtures.length === 0) {
       urgencyBonus = isStarter ? 5.2 : 1.4;
@@ -2487,6 +2511,29 @@ export function suggestSmartTransfers({
     } else if (outAvgFdr3 >= 3.9) {
       urgencyBonus = isStarter ? 2.1 : 0.4;
       reasonKind = "fixture_swing";
+    }
+
+    // Rotation-vulnerable starters are much better sell targets than ironmen / DEFCON monsters
+    let outRetentionAdj = 0;
+    if (!focusPlayerId && !outNode.isFlaggedOut && !isSevereDoubt && !isFh) {
+      if (outIsRotVuln) {
+        outRetentionAdj += (outProfile?.recent5Starts ?? 5) <= 3 ? 1.4 : 0.9;
+      } else {
+        if (outProfile?.isDefconMonster && outNode.player.position.id === 2) {
+          outRetentionAdj -= 0.9;
+        }
+        if (outProfile?.isOopAttacker && outNode.player.position.id === 2) {
+          outRetentionAdj -= 0.8;
+        }
+        const outH4 = getPlayerHorizonXpts(outNode.player, gw, 4);
+        const posTop = Math.max(
+          10,
+          smartBenchmarks.posTopHorizonXpts[outNode.player.position.id] ?? 18
+        );
+        if (outH4 / posTop >= 0.88) {
+          outRetentionAdj -= 1.0;
+        }
+      }
     }
 
     const outHasEasyHomeThisGw = outNode.gwFixtures.some(
@@ -2515,20 +2562,27 @@ export function suggestSmartTransfers({
       const h3Gain = round1(candNext3Xpts - outNode.next3Xpts);
       const net3GwAfterHit = round1(h3Gain - extraHitForOneMoreMove);
 
-      if (h3Gain <= 0.6) continue;
+      if (!isOverBudget && h3Gain <= 0.6) continue;
       // Never suggest selling a fit starter who has an easy Home (FDR 1-2) match this GW for a GW downgrade
       if (
+        !isOverBudget &&
         isStarter &&
         !outNode.isFlaggedOut &&
-        !outNode.isDoubtful &&
+        !isSevereDoubt &&
         !isNonPlaying &&
+        !outIsRotVuln &&
         outHasEasyHomeThisGw &&
         outNode.gwXpts >= 4.2 &&
         gwGain < 0.25
       ) {
         continue;
       }
-      if (extraHitForOneMoreMove > 0 && net3GwAfterHit < 0.4 && urgencyBonus < 4) {
+      if (
+        !isOverBudget &&
+        extraHitForOneMoreMove > 0 &&
+        net3GwAfterHit < 0.4 &&
+        urgencyBonus < 4
+      ) {
         continue;
       }
 
@@ -2583,6 +2637,7 @@ export function suggestSmartTransfers({
         (net3GwAfterHit * 1.15 +
           gwGain * 0.9 +
           urgencyBonus +
+          outRetentionAdj +
           nailedBonus +
           fixtureEaseBonus +
           scheduleSoftPen) *
@@ -2954,10 +3009,191 @@ function isEligibleIncomingTransferTarget({
   return true;
 }
 
+type LeagueAnchorBenchmarks = {
+  leagueTopHorizonXpts: number;
+  leagueTopGwXpts: number;
+  posTopHorizonXpts: Record<number, number>;
+  posTopGwXpts: Record<number, number>;
+};
+
 /**
- * Detects whether an owned fit starter is ALREADY in an immediate `[gw, gw+1]`
- * favourable 2-GW run (e.g. `Bruno` facing `COV H + CRY A`!) OR an upcoming
- * `[gw+1, gw+2]` favourable 2-GW run, using both FDR and True Matchup Leakiness.
+ * Computes dynamic league-wide & per-position projection ceilings for the active
+ * horizon so asset-retention rules self-calibrate across every season and GW
+ * without ever hardcoding a single player name.
+ */
+function computeLeagueAnchorBenchmarks(
+  dataset: PlannerDataset,
+  gw: number,
+  horizonGwsCount: number
+): LeagueAnchorBenchmarks {
+  let leagueTopHorizonXpts = 0;
+  let leagueTopGwXpts = 0;
+  const posTopHorizonXpts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  const posTopGwXpts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+
+  for (const p of dataset.players) {
+    if (isPlayerOutInGw(p, gw)) continue;
+    const gwXp = getPlayerGwXpts(p, gw);
+    const hXp = getPlayerHorizonXpts(p, gw, horizonGwsCount);
+    const pos = p.position.id;
+    if (hXp > leagueTopHorizonXpts) leagueTopHorizonXpts = hXp;
+    if (gwXp > leagueTopGwXpts) leagueTopGwXpts = gwXp;
+    if (hXp > (posTopHorizonXpts[pos] ?? 0)) posTopHorizonXpts[pos] = hXp;
+    if (gwXp > (posTopGwXpts[pos] ?? 0)) posTopGwXpts[pos] = gwXp;
+  }
+
+  return {
+    leagueTopHorizonXpts,
+    leagueTopGwXpts,
+    posTopHorizonXpts,
+    posTopGwXpts,
+  };
+}
+
+/**
+ * Checks whether a cheap player is a genuinely regular-playing budget enabler
+ * (fit 100%, non-fringe, starting regularly) rather than 0-minute bench fodder.
+ */
+function isRegularPlayingBudgetEnabler(p: PlannerPlayer): boolean {
+  if (p.status !== "a") return false;
+  if (p.chanceOfPlaying !== null && p.chanceOfPlaying < 100) return false;
+  const tier = p.tacticalProfile?.participationTier;
+  if (tier === "fringe") return false;
+  if (p.tacticalProfile?.trajectory === "dropped_risk") return false;
+  const recentStarts = p.tacticalProfile?.recent5Starts ?? 0;
+  const totalFin = p.teamFinishedFixtures || 0;
+  if (totalFin >= 5) {
+    return recentStarts >= 2 || (p.minutes >= 360 && (p.starts ?? 0) >= 4);
+  }
+  return p.minutes >= 90 || recentStarts >= 1;
+}
+
+/**
+ * Pure data-driven detection of genuine minutes / rotation vulnerability.
+ * Distinguishes true tactical rotation risk (e.g. `3/5` recent starts, `medium`/`high`
+ * rotation tier) from a 1-GW `75%` yellow knock on an otherwise `5/5` ironman.
+ */
+function isPlayerRotationVulnerable(
+  player: PlannerPlayer,
+  gw: number
+): boolean {
+  const tp = player.tacticalProfile;
+  const rot = player.rotationRiskByGw?.[gw];
+  if (tp?.trajectory === "dropped_risk") return true;
+  if (
+    tp?.participationTier === "rotation" ||
+    tp?.participationTier === "impact_sub" ||
+    tp?.participationTier === "fringe"
+  ) {
+    return true;
+  }
+
+  // A 1-GW 75% yellow knock on a proven ironman is fitness noise, not tactical rotation
+  const isMildYellowIronman =
+    player.status === "d" &&
+    (player.chanceOfPlaying ?? 0) >= 75 &&
+    tp?.participationTier === "ironman" &&
+    (tp?.recent5Starts ?? 0) >= 4;
+  if (isMildYellowIronman) return false;
+
+  if (rot === "high" || rot === "medium") return true;
+  const fin = player.teamFinishedFixtures || 0;
+  if (
+    fin >= 5 &&
+    typeof tp?.recent5Starts === "number" &&
+    tp.recent5Starts <= 3
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Universal, name-agnostic Franchise Core Anchor classifier (`GW1..GW37`):
+ * Identifies healthy, nailed, mega-ownership super-premium captaincy pillars whose
+ * sale triggers both a 2–3 transfer price re-entry wall and catastrophic Effective
+ * Ownership rank exposure. Automatically releases the player if injured, suspended,
+ * blanking (`gw` or `gw+1`), dropped/rotated, or in genuine multi-GW output collapse.
+ */
+function isFranchiseCoreAnchor({
+  node,
+  gw,
+  isFreeHit,
+  horizonGwsCount,
+  teamFixtures,
+  benchmarks,
+}: {
+  node: ResolvedSquadPlayer;
+  gw: number;
+  isFreeHit: boolean;
+  horizonGwsCount: number;
+  teamFixtures: PlannerDataset["teamFixtures"];
+  benchmarks: LeagueAnchorBenchmarks;
+}): boolean {
+  // No multi-GW re-entry wall on 1-GW Free Hit or GW 38 final day
+  if (isFreeHit || gw >= FPL_FINAL_GW) return false;
+
+  const p = node.player;
+  const isSevereDoubt = node.isDoubtful && (p.chanceOfPlaying ?? 75) <= 50;
+  if (node.isFlaggedOut || isSevereDoubt) return false;
+  if (node.gwFixtures.length === 0) return false;
+
+  const nextGwFx = teamFixtures[p.team.id]?.[gw + 1] ?? [];
+  if (nextGwFx.length === 0) return false;
+
+  const tp = p.tacticalProfile;
+  if (isPlayerRotationVulnerable(p, gw)) return false;
+
+  const fin = Math.max(1, p.teamFinishedFixtures || 1);
+  const startRatio = (p.starts ?? 0) / fin;
+  if (
+    tp?.participationTier !== "ironman" &&
+    tp?.participationTier !== "nailed" &&
+    startRatio < 0.72
+  ) {
+    return false;
+  }
+
+  const own = p.selectedByPercent ?? 0;
+  const horizonXp = getPlayerHorizonXpts(p, gw, horizonGwsCount);
+  const gwXp = node.gwXpts;
+  const topH = Math.max(horizonGwsCount * 3.5, benchmarks.leagueTopHorizonXpts);
+  const topGw = Math.max(5.5, benchmarks.leagueTopGwXpts);
+
+  // Tier 0: Mega-Template Super-Premium (£13.0m+, >=50% own, elite sustained output)
+  if (node.nowCost >= 130 && own >= 50 && horizonXp >= topH * 0.72) {
+    return true;
+  }
+
+  // Tier 1: Super-Premium Captaincy Pillar (£11.5m+, >=42% own, top-tier xP & not cold)
+  if (
+    node.nowCost >= 115 &&
+    own >= 42 &&
+    tp?.formState !== "cold" &&
+    (horizonXp >= topH * 0.85 || gwXp >= topGw * 0.85)
+  ) {
+    return true;
+  }
+
+  // Tier 2: Undisputed #1 League Projection + Massive Ownership (£10.0m+, >=50% own)
+  if (
+    node.nowCost >= 100 &&
+    own >= 50 &&
+    tp?.formState !== "cold" &&
+    horizonXp >= topH * 0.94
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Detects whether a fit, NAILED (non-rotation) starter is in:
+ * - an immediate `[gw, gw+1]` favourable 2-GW run (`immediateTwoGwPlum`),
+ * - an upcoming `[gw+1, gw+2]` favourable 2-GW run (`nextTwoGwPlum`), or
+ * - an immediate plum GW0 + strong 3-GW run with >= 2 plum fixtures (`immediatePlumStrongRun`).
+ * Rotation-vulnerable players never receive nailed-starter fixture protection.
  */
 function getProtectedGreenRunStatus(
   node: ResolvedSquadPlayer,
@@ -2965,21 +3201,25 @@ function getProtectedGreenRunStatus(
   isFreeHit: boolean,
   teamFixtures: PlannerDataset["teamFixtures"],
   clubHealthByTeamId?: Record<number, PlannerClubHealth>
-): { immediateTwoGwPlum: boolean; nextTwoGwPlum: boolean } {
-  if (isFreeHit || gw >= FPL_FINAL_GW) {
-    return { immediateTwoGwPlum: false, nextTwoGwPlum: false };
-  }
-  if (node.isFlaggedOut || node.isDoubtful) {
-    return { immediateTwoGwPlum: false, nextTwoGwPlum: false };
-  }
-  if (node.player.tacticalProfile?.trajectory === "dropped_risk") {
-    return { immediateTwoGwPlum: false, nextTwoGwPlum: false };
-  }
+): {
+  immediateTwoGwPlum: boolean;
+  nextTwoGwPlum: boolean;
+  immediatePlumStrongRun: boolean;
+} {
+  const empty = {
+    immediateTwoGwPlum: false,
+    nextTwoGwPlum: false,
+    immediatePlumStrongRun: false,
+  };
+  if (isFreeHit || gw >= FPL_FINAL_GW) return empty;
+  const isSevereDoubt =
+    node.isDoubtful && (node.player.chanceOfPlaying ?? 75) <= 50;
+  if (node.isFlaggedOut || isSevereDoubt) return empty;
+  if (isPlayerRotationVulnerable(node.player, gw)) return empty;
+
   const fin = Math.max(1, node.player.teamFinishedFixtures || 1);
   const startRatio = (node.player.starts ?? 0) / fin;
-  if (node.gwXpts < 2.4 && startRatio < 0.7) {
-    return { immediateTwoGwPlum: false, nextTwoGwPlum: false };
-  }
+  if (node.gwXpts < 2.4 && startRatio < 0.7) return empty;
 
   const isPlumSlot = (list: ReadonlyArray<PlannerGwFixtureTile>): boolean => {
     if (list.length >= 2) return true;
@@ -2991,6 +3231,13 @@ function getProtectedGreenRunStatus(
     );
   };
 
+  const hasSevereWallOrBlank = (
+    list: ReadonlyArray<PlannerGwFixtureTile>
+  ): boolean => {
+    if (list.length === 0) return true;
+    return list.length === 1 && list[0]!.difficulty >= 5;
+  };
+
   const fx0 = teamFixtures[node.player.team.id]?.[gw] ?? [];
   const fx1 = teamFixtures[node.player.team.id]?.[gw + 1] ?? [];
   const fx2 =
@@ -2998,10 +3245,24 @@ function getProtectedGreenRunStatus(
       ? (teamFixtures[node.player.team.id]?.[gw + 2] ?? [])
       : [];
 
+  const p0 = isPlumSlot(fx0);
+  const p1 = isPlumSlot(fx1);
+  const p2 = gw + 2 <= FPL_FINAL_GW && isPlumSlot(fx2);
+  const immediateTwoGwPlum = p0 && p1;
+  const nextTwoGwPlum = gw + 2 <= FPL_FINAL_GW && p1 && p2;
+  const plumCount3 = (p0 ? 1 : 0) + (p1 ? 1 : 0) + (p2 ? 1 : 0);
+  const immediatePlumStrongRun =
+    !immediateTwoGwPlum &&
+    p0 &&
+    node.gwXpts >= 4.4 &&
+    plumCount3 >= 2 &&
+    !hasSevereWallOrBlank(fx1) &&
+    !hasSevereWallOrBlank(fx2);
+
   return {
-    immediateTwoGwPlum: isPlumSlot(fx0) && isPlumSlot(fx1),
-    nextTwoGwPlum:
-      gw + 2 <= FPL_FINAL_GW && isPlumSlot(fx1) && isPlumSlot(fx2),
+    immediateTwoGwPlum,
+    nextTwoGwPlum,
+    immediatePlumStrongRun,
   };
 }
 
@@ -3257,7 +3518,9 @@ function classifyLegReason({
     return "funding_enabler";
   }
 
-  if (outNode.isFlaggedOut || outNode.isDoubtful) {
+  const isSevereOutDoubt =
+    outNode.isDoubtful && (outNode.player.chanceOfPlaying ?? 75) <= 50;
+  if (outNode.isFlaggedOut || isSevereOutDoubt) {
     return "fix_injury";
   }
 
@@ -3386,6 +3649,7 @@ function buildSquadEvaluatorContext(
   const ftRemaining = isChipUnlimited
     ? 99
     : Math.max(0, gwState.freeTransfersAvailable - gwState.transfersCount);
+  const benchmarks = computeLeagueAnchorBenchmarks(dataset, gw, horizonGwsCount);
 
   return {
     gw,
@@ -3398,6 +3662,7 @@ function buildSquadEvaluatorContext(
     baseProj,
     preClubCounts,
     ftRemaining,
+    benchmarks,
   };
 }
 
@@ -3407,12 +3672,16 @@ function evaluateCandidateMoveSet({
   dataset,
   ctx,
   allowTargetOverrideId = null,
+  explicitSellPlayerId = null,
+  allowFranchiseAnchorSell = false,
 }: {
   rawPairs: ReadonlyArray<RawMovePair>;
   gwState: ResolvedPlannerGwState;
   dataset: PlannerDataset;
   ctx: ReturnType<typeof buildSquadEvaluatorContext>;
   allowTargetOverrideId?: number | null;
+  explicitSellPlayerId?: number | null;
+  allowFranchiseAnchorSell?: boolean;
 }): EvaluatedMoveBundle | null {
   if (rawPairs.length === 0) return null;
 
@@ -3509,10 +3778,13 @@ function evaluateCandidateMoveSet({
   const gwXiNetGain = round1(gwRawGain - extraHitCost);
   const horizonXiNetGain = round1(horizonRawGain - extraHitCost);
 
-  // Strategic adjustments: Locked-value protection, knee-jerk shield, DGW/BGW lookahead & role intelligence
-  let strategicAdj = -extraHitCost * 1.12;
+  const isOverBudget = gwState.bankTenths < 0;
 
-  // Penalize creating a 3rd GKP/DEF from the same club outside DGWs (clean-sheet wipeout risk)
+  // Strategic adjustments: Franchise anchor shield, rotation sellability, locked-value,
+  // knee-jerk protection, DGW/BGW lookahead & disciplined over-budget hit efficiency.
+  let strategicAdj = -extraHitCost * (isOverBudget ? 1.35 : 1.12);
+
+  // Penalize creating correlated same-club GKP/DEF stacks outside DGWs (clean-sheet wipeout risk)
   if (!ctx.isFreeHit) {
     const preDefByClub = new Map<number, number>();
     for (const p of ctx.basePlayers) {
@@ -3526,37 +3798,86 @@ function evaluateCandidateMoveSet({
         postDefByClub.set(p.team.id, (postDefByClub.get(p.team.id) ?? 0) + 1);
       }
     }
+    const inDefByClub = new Map<number, number>();
+    for (const pair of orderedPairs) {
+      if (pair.inPlayer.position.id <= 2) {
+        inDefByClub.set(
+          pair.inPlayer.team.id,
+          (inDefByClub.get(pair.inPlayer.team.id) ?? 0) + 1
+        );
+      }
+    }
     for (const [teamId, postDefCount] of postDefByClub.entries()) {
       const preDefCount = preDefByClub.get(teamId) ?? 0;
       const curTeamFx = dataset.teamFixtures[teamId]?.[ctx.gw] ?? [];
-      if (postDefCount >= 3 && postDefCount > preDefCount && curTeamFx.length < 2) {
+      if (curTeamFx.length >= 2) continue;
+
+      if (postDefCount >= 3 && postDefCount > preDefCount) {
         strategicAdj -= 2.2;
+      } else if ((inDefByClub.get(teamId) ?? 0) >= 2) {
+        // Spending 2 transfers in the same GW to double up on one club's defence concentrates CS risk
+        strategicAdj -= 1.95;
+      } else if (postDefCount === 2 && postDefCount > preDefCount) {
+        // Light correlation nudge when adding a 2nd defender/GK from a club already owned defensively
+        const health = dataset.clubHealthByTeamId?.[teamId];
+        const isEliteTitleDef =
+          health !== undefined &&
+          health.played >= 6 &&
+          health.leagueRank <= 3 &&
+          health.defenceLeakinessRatio <= 0.72;
+        strategicAdj -= isEliteTitleDef ? 0.3 : 0.6;
       }
     }
   }
 
   const starterIdsSet = new Set(gwState.starters.map((s) => s.player.id));
-  const playingStartersCount = gwState.starters.filter(
-    (s) =>
-      !s.isFlaggedOut &&
-      !s.isDoubtful &&
-      s.gwFixtures.length > 0 &&
-      s.gwXpts >= 2.0
-  ).length;
-  const playingBenchCount = gwState.bench.filter(
-    (b) =>
-      !b.isFlaggedOut &&
-      !b.isDoubtful &&
-      b.gwFixtures.length > 0 &&
-      b.gwXpts >= 2.0
-  ).length;
+  const isAvailablePlayer = (node: ResolvedSquadPlayer): boolean => {
+    if (node.isFlaggedOut || node.gwFixtures.length === 0) return false;
+    const isSevereDoubt =
+      node.isDoubtful && (node.player.chanceOfPlaying ?? 75) <= 50;
+    if (isSevereDoubt) return false;
+    return node.gwXpts >= 2.0;
+  };
+  const playingStartersCount = gwState.starters.filter(isAvailablePlayer).length;
+  const playingBenchCount = gwState.bench.filter(isAvailablePlayer).length;
 
   for (const pair of orderedPairs) {
     const { outNode, inPlayer } = pair;
     const isExplicitTarget = allowTargetOverrideId === inPlayer.id;
+    const isExplicitSell = explicitSellPlayerId === outNode.player.id;
     const outProfile = outNode.player.tacticalProfile;
     const inProfile = inPlayer.tacticalProfile;
     const isOutStarter = starterIdsSet.has(outNode.player.id);
+    const isSevereOutDoubt =
+      outNode.isDoubtful && (outNode.player.chanceOfPlaying ?? 75) <= 50;
+    const isMildOutDoubt = outNode.isDoubtful && !isSevereOutDoubt;
+
+    // Franchise Core Anchor Shield (zero hardcoded names):
+    // Protects healthy, nailed, mega-ownership super-premium captaincy pillars from
+    // being liquidated automatically or casually sacrificed to fund other signings.
+    const isOutAnchor =
+      !isExplicitSell &&
+      isFranchiseCoreAnchor({
+        node: outNode,
+        gw: ctx.gw,
+        isFreeHit: ctx.isFreeHit,
+        horizonGwsCount: ctx.horizonGwsCount,
+        teamFixtures: dataset.teamFixtures,
+        benchmarks: ctx.benchmarks,
+      });
+
+    if (isOutAnchor) {
+      if (allowTargetOverrideId === null) {
+        if (!allowFranchiseAnchorSell) {
+          return null;
+        }
+        // Last-resort over-budget fallback still carries steep structural friction
+        strategicAdj -= 10.0;
+      } else {
+        // Inside "Get Player X" routes, heavily prefer routes that KEEP the franchise anchor
+        strategicAdj -= 8.5;
+      }
+    }
 
     // Bench-Fodder Preservation: never waste a transfer or budget upgrading a £3.9m..£4.5m
     // 14th/15th-man bench enabler (e.g. Hughes £4.2m) when 11 starters + bench cover already play!
@@ -3575,6 +3896,10 @@ function evaluateCandidateMoveSet({
           return null;
         }
       } else if (inPlayer.nowCost > outNode.sellingPrice) {
+        // When over-budget, never take a multi-move hit to upgrade bench fodder!
+        if (isOverBudget && extraHitCost >= 8) {
+          return null;
+        }
         // In a 2-move combo, spending extra cash on a £4.2m bench fodder defeats the funding purpose
         if (gwRawGain < 2.2) {
           return null;
@@ -3591,6 +3916,7 @@ function evaluateCandidateMoveSet({
     if (
       allowTargetOverrideId === null &&
       !ctx.isFreeHit &&
+      !isOverBudget &&
       isOneGwBanReturningNext &&
       playingBenchCount >= 1
     ) {
@@ -3600,24 +3926,105 @@ function evaluateCandidateMoveSet({
       strategicAdj -= 2.35;
     }
 
-    // Protect healthy assets with locked resale profit, template ownership, or green turnarounds & DGWs
-    if (!outNode.isFlaggedOut && !outNode.isDoubtful && !ctx.isFreeHit) {
+    // Universal Outgoing Asset Retention & Rotation Sellability (applies to ALL players & routes
+    // except when the manager explicitly asked to replace this exact player).
+    if (!outNode.isFlaggedOut && !isSevereOutDoubt && !ctx.isFreeHit && !isExplicitSell) {
+      const retentionScale = isMildOutDoubt ? 0.55 : 1.0;
       const lockedProfit = Math.max(0, outNode.nowCost - outNode.sellingPrice);
-      strategicAdj -= lockedProfit * 0.34;
+      strategicAdj -= lockedProfit * 0.34 * retentionScale;
 
-      // Caution against casually selling a 100% nailed high-ownership (>=40%) starter playing at Home
       const outFin = Math.max(1, outNode.player.teamFinishedFixtures || 1);
       const outStartRatio = (outNode.player.starts ?? 0) / outFin;
+      const outRot = outNode.player.rotationRiskByGw?.[ctx.gw];
+      const outTier = outProfile?.participationTier;
+      const outR5s = outProfile?.recent5Starts;
+      const outAvgMins = outProfile?.avgStartMins;
+      const outIsRotVuln = isPlayerRotationVulnerable(outNode.player, ctx.gw);
+      const outH = getPlayerHorizonXpts(
+        outNode.player,
+        ctx.gw,
+        ctx.horizonGwsCount
+      );
+      const inH = getPlayerHorizonXpts(inPlayer, ctx.gw, ctx.horizonGwsCount);
+      const inGw = getPlayerGwXpts(inPlayer, ctx.gw);
+      const isLegPointsUpgrade = inH >= outH + 0.5 && inGw >= outNode.gwXpts;
+      const isLegDowngrade = inH < outH - 0.5;
+
+      // 1. Minutes Security vs Rotation Vulnerability
       if (
-        allowTargetOverrideId === null &&
+        outProfile?.trajectory === "dropped_risk" ||
+        outTier === "fringe" ||
+        outTier === "impact_sub"
+      ) {
+        strategicAdj += 1.75;
+      } else if (outIsRotVuln) {
+        let rotSellBonus = outRot === "high" ? 1.65 : 1.15;
+        if (typeof outR5s === "number" && outR5s <= 3) {
+          rotSellBonus += 0.65;
+        }
+        if (typeof outAvgMins === "number" && outAvgMins < 78) {
+          rotSellBonus += 0.25;
+        }
+        strategicAdj += rotSellBonus;
+      } else if (
+        (outTier === "ironman" || outStartRatio >= 0.88) &&
+        (outR5s ?? 5) >= 4
+      ) {
+        const ironmanShield =
+          outStartRatio >= 0.92 && (outR5s ?? 5) >= 5 ? 1.15 : 0.75;
+        strategicAdj -= ironmanShield * retentionScale;
+      }
+
+      // 2. Positional Elite Tier, DEFCON Floor, OOP Threat & Hot Form Protection
+      if (!outIsRotVuln) {
+        const posTopH = Math.max(
+          10,
+          ctx.benchmarks.posTopHorizonXpts[outNode.player.position.id] ?? 18
+        );
+        const posShare = outH / posTopH;
+        if (posShare >= 0.86) {
+          strategicAdj -=
+            Math.min(1.5, (posShare - 0.84) * 9.0) * retentionScale;
+        }
+
+        if (outProfile?.isDefconMonster && outNode.player.position.id === 2) {
+          strategicAdj -= 0.95 * retentionScale;
+        } else if (
+          outProfile?.isOopAttacker &&
+          outNode.player.position.id === 2
+        ) {
+          strategicAdj -= 0.85 * retentionScale;
+        }
+
+        if (
+          outProfile?.formState === "surging" ||
+          outProfile?.formState === "overdue"
+        ) {
+          strategicAdj -= 0.5 * retentionScale;
+        }
+      }
+
+      // 3. Template Ownership & High-Price Re-Entry Friction
+      if (
+        !outIsRotVuln &&
         isOutStarter &&
         outStartRatio >= 0.8 &&
         (outNode.player.selectedByPercent ?? 0) >= 40 &&
-        outNode.gwFixtures.some((f) => f.isHome)
+        outNode.gwXpts >= 4.5
       ) {
-        strategicAdj -= 0.85;
+        const ownPen = outNode.gwFixtures.some((f) => f.isHome) ? 1.1 : 0.75;
+        strategicAdj -= ownPen * retentionScale;
+      }
+      if (
+        !outIsRotVuln &&
+        outNode.nowCost >= 100 &&
+        outH >= ctx.benchmarks.leagueTopHorizonXpts * 0.78
+      ) {
+        strategicAdj -= 0.7 * retentionScale;
       }
 
+      // 4. Smart Green-Run Protection (nailed non-rotation starters only;
+      // NEVER hard-blocks over-budget balancing or cheaper points upgrades!)
       const greenStatus = getProtectedGreenRunStatus(
         outNode,
         ctx.gw,
@@ -3625,21 +4032,26 @@ function evaluateCandidateMoveSet({
         dataset.teamFixtures,
         dataset.clubHealthByTeamId
       );
-      const hasAnyTwoGwPlum =
-        greenStatus.immediateTwoGwPlum || greenStatus.nextTwoGwPlum;
+      const hasAnyGreenRun =
+        greenStatus.immediateTwoGwPlum ||
+        greenStatus.nextTwoGwPlum ||
+        greenStatus.immediatePlumStrongRun;
 
-      // Never sacrifice a fit starter right before or during back-to-back favourable fixtures to free funds!
+      // In normal positive-bank mode, never downgrade a nailed green-run starter just to free cash
       if (
         allowTargetOverrideId === null &&
-        hasAnyTwoGwPlum &&
+        !isOverBudget &&
+        hasAnyGreenRun &&
+        isLegDowngrade &&
         inPlayer.nowCost < outNode.sellingPrice - 3
       ) {
         return null;
       }
 
-      // Never take a -4 hit selling a fit starter who is ALREADY in a 2-GW favourable run (`[gw, gw+1]`)!
+      // In normal positive-bank mode, never take a -4 hit selling a nailed starter ALREADY in a 2-GW plum run
       if (
         allowTargetOverrideId === null &&
+        !isOverBudget &&
         greenStatus.immediateTwoGwPlum &&
         extraHitCost > 0 &&
         outNode.gwXpts >= 4.0
@@ -3647,10 +4059,26 @@ function evaluateCandidateMoveSet({
         return null;
       }
 
-      if (allowTargetOverrideId === null && greenStatus.immediateTwoGwPlum) {
-        strategicAdj -= outProfile?.isClubTalisman ? 3.8 : 2.9;
-      } else if (allowTargetOverrideId === null && greenStatus.nextTwoGwPlum) {
-        strategicAdj -= outProfile?.isClubTalisman ? 3.0 : 2.3;
+      const greenScale = isOverBudget
+        ? 0.48
+        : isLegPointsUpgrade
+          ? 0.65
+          : 1.0;
+      if (greenStatus.immediateTwoGwPlum) {
+        strategicAdj -=
+          (outProfile?.isClubTalisman ? 3.6 : 2.7) *
+          greenScale *
+          retentionScale;
+      } else if (greenStatus.immediatePlumStrongRun) {
+        strategicAdj -=
+          (outProfile?.isClubTalisman ? 2.4 : 1.85) *
+          greenScale *
+          retentionScale;
+      } else if (greenStatus.nextTwoGwPlum) {
+        strategicAdj -=
+          (outProfile?.isClubTalisman ? 2.8 : 2.1) *
+          greenScale *
+          retentionScale;
       }
 
       // Exact FPL selling-price parity: if outPlayer is about to drop in price AND loses £0.1m resale value
@@ -3664,10 +4092,6 @@ function evaluateCandidateMoveSet({
         }
       }
 
-      if (outProfile?.trajectory === "dropped_risk") {
-        strategicAdj += 1.45;
-      }
-
       const futureOutSlots = getClubGwSlotsRange(
         dataset.teamFixtures,
         outNode.player.team.id,
@@ -3676,7 +4100,7 @@ function evaluateCandidateMoveSet({
       );
       const futureStats = getSlotAvgDifficulty(futureOutSlots);
       if (futureStats.dgwCount > 0) {
-        strategicAdj -= 2.9;
+        strategicAdj -= 2.9 * retentionScale;
       }
       const curGwStats = getSlotAvgDifficulty(
         getClubGwSlotsRange(
@@ -3687,12 +4111,15 @@ function evaluateCandidateMoveSet({
         )
       );
       if (
+        !hasAnyGreenRun &&
+        !outIsRotVuln &&
         curGwStats.avgFdr >= 3.4 &&
         futureStats.blankCount === 0 &&
         futureStats.avgFdr <= 2.75 &&
         outNode.gwXpts >= 2.3
       ) {
-        strategicAdj -= 2.1;
+        strategicAdj -=
+          (isOverBudget ? 0.95 : 2.1) * retentionScale;
       }
     }
 
@@ -3768,11 +4195,11 @@ function evaluateCandidateMoveSet({
     }
 
     if (
-      allowTargetOverrideId === null &&
+      !isExplicitSell &&
       !outNode.isFlaggedOut &&
       outProfile?.formState === "cold"
     ) {
-      strategicAdj += 0.32;
+      strategicAdj += 0.45;
     }
   }
 
@@ -3876,9 +4303,9 @@ function buildDoctorCandidatePools(
           : getPlayerGwXpts(b, gw) * 1.05 + getPlayerHorizonXpts(b, gw, 5);
         return scoreB - scoreA || b.totalPoints - a.totalPoints;
       })
-      .slice(0, 48);
+      .slice(0, 64);
 
-    const maxEnablerPrice = pos === 1 ? 47 : pos === 2 ? 48 : 54;
+    const maxEnablerPrice = pos === 1 ? 48 : pos === 2 ? 49 : 58;
     const enablers = validForPos
       .filter((p) => {
         if (p.nowCost > maxEnablerPrice) return false;
@@ -3895,7 +4322,7 @@ function buildDoctorCandidatePools(
           Math.max(3.8, b.nowCost / 10);
         return valB - valA || a.nowCost - b.nowCost;
       })
-      .slice(0, 18);
+      .slice(0, 24);
 
     upgradePoolByPos.set(pos, upgrades);
     enablerPoolByPos.set(pos, enablers);
@@ -4836,6 +5263,7 @@ export function computeDoctorSuggest({
     };
   }
 
+  const isOverBudget = gwState.bankTenths < 0;
   const benchCoverTip = computeBenchCoverTip(gwState);
   const { upgradePoolByPos, enablerPoolByPos } = buildDoctorCandidatePools(
     dataset,
@@ -4844,45 +5272,86 @@ export function computeDoctorSuggest({
     ctx.isFreeHit
   );
 
+  // When over-budget, also prepare cheapest regular-playing enablers (plus last-resort
+  // cheapest non-out players only when no regular starter fits) so surgical 1-move budget
+  // balancers (e.g. rotation DEF £5.5m -> playing £3.9m DEF) are always discovered.
+  const cheapestPlayingByPos = new Map<number, PlannerPlayer[]>();
+  const cheapestFallbackByPos = new Map<number, PlannerPlayer[]>();
+  if (isOverBudget) {
+    for (const pos of [1, 2, 3, 4]) {
+      const posAvailable = dataset.players.filter(
+        (p) =>
+          p.position.id === pos &&
+          !squadIds.has(p.id) &&
+          !isPlayerOutInGw(p, gw) &&
+          !isIncomingScheduleTrap({
+            player: p,
+            gw,
+            isFreeHit: ctx.isFreeHit,
+            teamFixtures: dataset.teamFixtures,
+            clubHealthByTeamId: dataset.clubHealthByTeamId,
+          })
+      );
+      cheapestPlayingByPos.set(
+        pos,
+        posAvailable
+          .filter(
+            (p) =>
+              isRegularPlayingBudgetEnabler(p) &&
+              (getPlayerHorizonXpts(p, gw, ctx.horizonGwsCount) >= 7.0 ||
+                getPlayerGwXpts(p, gw) >= 2.0)
+          )
+          .sort(
+            (a, b) =>
+              a.nowCost - b.nowCost ||
+              getPlayerHorizonXpts(b, gw, ctx.horizonGwsCount) -
+                getPlayerHorizonXpts(a, gw, ctx.horizonGwsCount)
+          )
+          .slice(0, 14)
+      );
+      cheapestFallbackByPos.set(
+        pos,
+        dataset.players
+          .filter(
+            (p) =>
+              p.position.id === pos &&
+              !squadIds.has(p.id) &&
+              !isPlayerOutInGw(p, gw)
+          )
+          .sort(
+            (a, b) =>
+              a.nowCost - b.nowCost ||
+              getPlayerGwXpts(b, gw) - getPlayerGwXpts(a, gw)
+          )
+          .slice(0, 6)
+      );
+    }
+  }
+
   // Exclude players the manager JUST transferred in during this GW from automatic sell suggestions
   const autoSellCandidates = gwState.squad.filter(
     (s) => !s.isTransferredInThisGw
   );
 
-  // 1. Evaluate all legal 1-Move upgrades
-  const singleEvaluated: EvaluatedMoveBundle[] = [];
-  for (const outNode of autoSellCandidates) {
-    const pool = upgradePoolByPos.get(outNode.player.position.id) ?? [];
-    for (const cand of pool) {
-      if (cand.nowCost > outNode.sellingPrice + Math.max(0, gwState.bankTenths)) {
-        continue;
-      }
-      const res = evaluateCandidateMoveSet({
-        rawPairs: [{ outNode, inPlayer: cand }],
-        gwState,
-        dataset,
-        ctx,
-      });
-      if (!res) continue;
-      if (res.horizonRawGain <= 0.5 && res.gwRawGain <= 0.4 && gwState.bankTenths >= 0) {
-        continue;
-      }
-      singleEvaluated.push(res);
-    }
-  }
-  singleEvaluated.sort(
-    (a, b) =>
-      b.strategicScore - a.strategicScore ||
-      b.horizonXiNetGain - a.horizonXiNetGain
-  );
+  const isNodeAnchor = (node: ResolvedSquadPlayer): boolean =>
+    isFranchiseCoreAnchor({
+      node,
+      gw,
+      isFreeHit: ctx.isFreeHit,
+      horizonGwsCount: ctx.horizonGwsCount,
+      teamFixtures: dataset.teamFixtures,
+      benchmarks: ctx.benchmarks,
+    });
 
-  // 2. Evaluate smart 2-Move Combos (Funding Star + Enabler, Club Unlock, or Dual Upgrade)
-  // Never suggest -8 unless 2+ starters are 0.0 xP out/blank with dead bench cover
   const brokenSquadPlayers = autoSellCandidates.filter(
     (s) => s.isFlaggedOut || s.gwFixtures.length === 0 || s.gwXpts < 1.2
   );
   const playingBenchCount = gwState.bench.filter(
-    (b) => !b.isFlaggedOut && !b.isDoubtful && b.gwFixtures.length > 0 && b.gwXpts >= 2.2
+    (b) =>
+      !b.isFlaggedOut &&
+      !(b.isDoubtful && (b.player.chanceOfPlaying ?? 75) <= 50) &&
+      b.gwFixtures.length > 0 &&
+      b.gwXpts >= 2.2
   ).length;
   const urgentFireCount = Math.max(
     0,
@@ -4895,172 +5364,364 @@ export function computeDoctorSuggest({
     ctx.isChipUnlimited ||
     ctx.ftRemaining >= 1 ||
     urgentFireCount >= 2 ||
-    gwState.bankTenths < 0;
+    isOverBudget;
 
-  const twoMoveEvaluated: EvaluatedMoveBundle[] = [];
-  if (allowTwoMoveSearch && autoSellCandidates.length >= 2) {
-    // Rank top 9 sellable slots (prioritizing broken/tough-run/excess-cash slots)
-    const rankedOut = [...autoSellCandidates]
-      .sort((a, b) => {
-        const urgA =
-          (a.isFlaggedOut ? 6 : a.isDoubtful ? 3 : 0) +
-          (a.gwFixtures.length === 0 ? 5 : 0) +
-          Math.max(0, 4.5 - a.gwXpts) +
-          a.sellingPrice * 0.025;
-        const urgB =
-          (b.isFlaggedOut ? 6 : b.isDoubtful ? 3 : 0) +
-          (b.gwFixtures.length === 0 ? 5 : 0) +
-          Math.max(0, 4.5 - b.gwXpts) +
-          b.sellingPrice * 0.025;
-        return urgB - urgA;
-      })
-      .slice(0, 9);
+  const sortPoolByProjectedValue = (list: ReadonlyArray<PlannerPlayer>): PlannerPlayer[] =>
+    Array.from(new Map(list.map((p) => [p.id, p])).values()).sort((a, b) => {
+      const scoreA = ctx.isFreeHit
+        ? getPlayerGwXpts(a, gw)
+        : getPlayerGwXpts(a, gw) * 1.05 +
+          getPlayerHorizonXpts(a, gw, ctx.horizonGwsCount);
+      const scoreB = ctx.isFreeHit
+        ? getPlayerGwXpts(b, gw)
+        : getPlayerGwXpts(b, gw) * 1.05 +
+          getPlayerHorizonXpts(b, gw, ctx.horizonGwsCount);
+      return scoreB - scoreA || b.totalPoints - a.totalPoints;
+    });
 
-    for (let i = 0; i < rankedOut.length; i += 1) {
-      const outA = rankedOut[i]!;
-      const starsA = (upgradePoolByPos.get(outA.player.position.id) ?? []).slice(0, 14);
+  const scoreOutSellPriority = (node: ResolvedSquadPlayer): number => {
+    const p = node.player;
+    const tp = p.tacticalProfile;
+    const isSevereDoubt = node.isDoubtful && (p.chanceOfPlaying ?? 75) <= 50;
+    const isMildDoubt = node.isDoubtful && !isSevereDoubt;
+    const isRotVuln = isPlayerRotationVulnerable(p, gw);
+    const hXp = getPlayerHorizonXpts(p, gw, ctx.horizonGwsCount);
+    const posTopH = Math.max(
+      10,
+      ctx.benchmarks.posTopHorizonXpts[p.position.id] ?? 18
+    );
 
-      for (let j = i + 1; j < rankedOut.length; j += 1) {
-        const outB = rankedOut[j]!;
-        const combinedCap =
-          gwState.bankTenths + outA.sellingPrice + outB.sellingPrice;
-        if (combinedCap < 76) continue;
+    let prio =
+      (node.isFlaggedOut ? 6.5 : isSevereDoubt ? 3.8 : isMildDoubt ? 1.0 : 0) +
+      (node.gwFixtures.length === 0 ? 5.2 : 0) +
+      Math.max(0, 4.8 - node.gwXpts) +
+      Math.max(0, 18.5 - hXp) * 0.22;
 
-        const poolBCombined = [
-          ...(upgradePoolByPos.get(outB.player.position.id) ?? []).slice(0, 14),
-          ...(enablerPoolByPos.get(outB.player.position.id) ?? []).slice(0, 8),
-        ];
-        const uniquePoolB = Array.from(
-          new Map(poolBCombined.map((p) => [p.id, p])).values()
-        );
+    if (
+      tp?.trajectory === "dropped_risk" ||
+      tp?.participationTier === "fringe" ||
+      tp?.participationTier === "impact_sub"
+    ) {
+      prio += 2.6;
+    } else if (isRotVuln) {
+      prio += p.rotationRiskByGw?.[gw] === "high" ? 2.4 : 1.7;
+      if ((tp?.recent5Starts ?? 5) <= 3) prio += 0.7;
+    } else {
+      if (tp?.participationTier === "ironman" && hXp / posTopH >= 0.88) {
+        prio -= 2.1;
+      }
+      if (tp?.isDefconMonster && p.position.id === 2) {
+        prio -= 1.2;
+      }
+      if (tp?.isOopAttacker && p.position.id === 2) {
+        prio -= 1.0;
+      }
+    }
 
-        const canPairClubs = (inTeam1: number, inTeam2: number): boolean => {
-          const outT1 = outA.player.team.id;
-          const outT2 = outB.player.team.id;
-          const countAfter1 =
-            (ctx.preClubCounts.get(inTeam1) ?? 0) -
-            (outT1 === inTeam1 ? 1 : 0) -
-            (outT2 === inTeam1 ? 1 : 0) +
-            1 +
-            (inTeam2 === inTeam1 ? 1 : 0);
-          if (countAfter1 > FPL_MAX_PER_CLUB) return false;
-          const countAfter2 =
-            (ctx.preClubCounts.get(inTeam2) ?? 0) -
-            (outT1 === inTeam2 ? 1 : 0) -
-            (outT2 === inTeam2 ? 1 : 0) +
-            1 +
-            (inTeam1 === inTeam2 ? 1 : 0);
-          return countAfter2 <= FPL_MAX_PER_CLUB;
-        };
+    // Only boost high-priced slots as funding levers when over-budget or currently under-projecting
+    if (isOverBudget || node.gwXpts < 5.0) {
+      prio += Math.max(0, (node.sellingPrice - 58) * 0.028);
+    }
 
-        // Direction 1: Star in slot A + Best fitting partner/enabler in slot B
-        for (const inA of starsA) {
-          if (inA.nowCost > combinedCap - 38) continue;
-          const remBudget = combinedCap - inA.nowCost;
-          const bestB = uniquePoolB.find(
-            (candB) =>
-              candB.id !== inA.id &&
-              candB.nowCost <= remBudget &&
-              canPairClubs(inA.team.id, candB.team.id)
-          );
-          if (!bestB) continue;
+    if (isNodeAnchor(node)) {
+      prio -= 12.0;
+    }
+    return prio;
+  };
 
-          const bundle = evaluateCandidateMoveSet({
-            rawPairs: [
-              { outNode: outA, inPlayer: inA },
-              { outNode: outB, inPlayer: bestB },
-            ],
-            gwState,
-            dataset,
-            ctx,
-          });
-          if (!bundle) continue;
-          if (bundle.extraHitCost >= 8 && urgentFireCount < 2 && gwState.bankTenths >= 0) {
-            continue;
-          }
-          if (
-            bundle.extraHitCost === 4 &&
-            bundle.horizonXiNetGain < 1.8 &&
-            urgentFireCount < 2 &&
-            gwState.bankTenths >= 0
-          ) {
-            continue;
-          }
-          if (bundle.horizonRawGain <= 1.2 && gwState.bankTenths >= 0) continue;
-          twoMoveEvaluated.push(bundle);
+  const runCandidateSearch = (allowFranchiseAnchorSell: boolean) => {
+    // 1. Evaluate all legal 1-Move upgrades (or over-budget balancers)
+    const singles: EvaluatedMoveBundle[] = [];
+    for (const outNode of autoSellCandidates) {
+      if (!allowFranchiseAnchorSell && isNodeAnchor(outNode)) continue;
+      const pos = outNode.player.position.id;
+      const maxSingleCost = outNode.sellingPrice + gwState.bankTenths;
+      if (maxSingleCost < 35) continue;
+
+      const basePool = isOverBudget
+        ? [
+            ...(upgradePoolByPos.get(pos) ?? []),
+            ...(enablerPoolByPos.get(pos) ?? []),
+            ...(cheapestPlayingByPos.get(pos) ?? []),
+          ]
+        : (upgradePoolByPos.get(pos) ?? []);
+      const uniqueBasePool = Array.from(
+        new Map(basePool.map((p) => [p.id, p])).values()
+      );
+      const hasAffordableActive = uniqueBasePool.some(
+        (c) => c.nowCost <= maxSingleCost
+      );
+      const pool =
+        isOverBudget && !hasAffordableActive
+          ? [
+              ...uniqueBasePool,
+              ...(cheapestFallbackByPos.get(pos) ?? []),
+            ]
+          : uniqueBasePool;
+
+      for (const cand of pool) {
+        if (cand.nowCost > maxSingleCost) continue;
+        const res = evaluateCandidateMoveSet({
+          rawPairs: [{ outNode, inPlayer: cand }],
+          gwState,
+          dataset,
+          ctx,
+          allowFranchiseAnchorSell,
+        });
+        if (!res) continue;
+        if (res.horizonRawGain <= 0.5 && res.gwRawGain <= 0.4 && !isOverBudget) {
+          continue;
         }
+        singles.push(res);
+      }
+    }
+    singles.sort(
+      (a, b) =>
+        b.strategicScore - a.strategicScore ||
+        b.horizonXiNetGain - a.horizonXiNetGain
+    );
 
-        // Direction 2: Star in slot B + Best fitting partner/enabler in slot A
-        const starsB = (upgradePoolByPos.get(outB.player.position.id) ?? []).slice(0, 10);
-        const poolACombined = [
-          ...(upgradePoolByPos.get(outA.player.position.id) ?? []).slice(0, 10),
-          ...(enablerPoolByPos.get(outA.player.position.id) ?? []).slice(0, 8),
-        ];
-        const uniquePoolA = Array.from(
-          new Map(poolACombined.map((p) => [p.id, p])).values()
-        );
+    // 2. Evaluate smart 2-Move Combos (Funding Star + Enabler, Club Unlock, or Dual Upgrade)
+    const twoMoves: EvaluatedMoveBundle[] = [];
+    const eligibleTwoMoveOut = allowFranchiseAnchorSell
+      ? autoSellCandidates
+      : autoSellCandidates.filter((s) => !isNodeAnchor(s));
 
-        for (const inB of starsB) {
-          if (inB.nowCost > combinedCap - 38) continue;
-          const remBudget = combinedCap - inB.nowCost;
-          const bestA = uniquePoolA.find(
-            (candA) =>
-              candA.id !== inB.id &&
-              candA.nowCost <= remBudget &&
-              canPairClubs(candA.team.id, inB.team.id)
-          );
-          if (!bestA) continue;
+    if (allowTwoMoveSearch && eligibleTwoMoveOut.length >= 2) {
+      // Rank top 12 sellable slots using rotation-aware sell priority (never evicting rotation players via raw price)
+      const rankedOut = [...eligibleTwoMoveOut]
+        .sort((a, b) => scoreOutSellPriority(b) - scoreOutSellPriority(a))
+        .slice(0, 12);
 
-          const bundle = evaluateCandidateMoveSet({
-            rawPairs: [
+      for (let i = 0; i < rankedOut.length; i += 1) {
+        const outA = rankedOut[i]!;
+        const posA = outA.player.position.id;
+        const starsA = sortPoolByProjectedValue([
+          ...(upgradePoolByPos.get(posA) ?? []).slice(0, 26),
+          ...(isOverBudget
+            ? (enablerPoolByPos.get(posA) ?? []).slice(0, 8)
+            : []),
+        ]);
+
+        for (let j = i + 1; j < rankedOut.length; j += 1) {
+          const outB = rankedOut[j]!;
+          const posB = outB.player.position.id;
+          const combinedCap =
+            gwState.bankTenths + outA.sellingPrice + outB.sellingPrice;
+          if (combinedCap < 76) continue;
+
+          const uniquePoolB = sortPoolByProjectedValue([
+            ...(upgradePoolByPos.get(posB) ?? []).slice(0, 26),
+            ...(enablerPoolByPos.get(posB) ?? []).slice(0, 14),
+            ...(isOverBudget
+              ? (cheapestPlayingByPos.get(posB) ?? []).slice(0, 10)
+              : []),
+          ]);
+
+          const canPairClubs = (inTeam1: number, inTeam2: number): boolean => {
+            const outT1 = outA.player.team.id;
+            const outT2 = outB.player.team.id;
+            const countAfter1 =
+              (ctx.preClubCounts.get(inTeam1) ?? 0) -
+              (outT1 === inTeam1 ? 1 : 0) -
+              (outT2 === inTeam1 ? 1 : 0) +
+              1 +
+              (inTeam2 === inTeam1 ? 1 : 0);
+            if (countAfter1 > FPL_MAX_PER_CLUB) return false;
+            const countAfter2 =
+              (ctx.preClubCounts.get(inTeam2) ?? 0) -
+              (outT1 === inTeam2 ? 1 : 0) -
+              (outT2 === inTeam2 ? 1 : 0) +
+              1 +
+              (inTeam1 === inTeam2 ? 1 : 0);
+            return countAfter2 <= FPL_MAX_PER_CLUB;
+          };
+
+          const pushTwoMoveCandidate = (
+            pair1: RawMovePair,
+            pair2: RawMovePair
+          ) => {
+            const bundle = evaluateCandidateMoveSet({
+              rawPairs: [pair1, pair2],
+              gwState,
+              dataset,
+              ctx,
+              allowFranchiseAnchorSell,
+            });
+            if (!bundle) return;
+            if (bundle.extraHitCost >= 8 && urgentFireCount < 2 && !isOverBudget) {
+              return;
+            }
+            if (
+              bundle.extraHitCost === 4 &&
+              bundle.horizonXiNetGain < 1.8 &&
+              urgentFireCount < 2 &&
+              !isOverBudget
+            ) {
+              return;
+            }
+            if (bundle.horizonRawGain <= 1.2 && !isOverBudget) return;
+            twoMoves.push(bundle);
+          };
+
+          // Direction 1: Best target in slot A + Best fitting partner/enabler in slot B
+          for (const inA of starsA) {
+            if (inA.nowCost > combinedCap - 38) continue;
+            const remBudget = combinedCap - inA.nowCost;
+            const bestB = uniquePoolB.find(
+              (candB) =>
+                candB.id !== inA.id &&
+                candB.nowCost <= remBudget &&
+                canPairClubs(inA.team.id, candB.team.id)
+            );
+            if (!bestB) continue;
+
+            pushTwoMoveCandidate(
+              { outNode: outA, inPlayer: inA },
+              { outNode: outB, inPlayer: bestB }
+            );
+
+            // If both incoming defenders/GKs share the exact same club, also evaluate
+            // the top club-diversified partner so non-doubled defences compete fairly.
+            if (
+              inA.position.id <= 2 &&
+              bestB.position.id <= 2 &&
+              inA.team.id === bestB.team.id
+            ) {
+              const altDiffClubB = uniquePoolB.find(
+                (candB) =>
+                  candB.id !== inA.id &&
+                  candB.team.id !== inA.team.id &&
+                  candB.nowCost <= remBudget &&
+                  canPairClubs(inA.team.id, candB.team.id)
+              );
+              if (altDiffClubB) {
+                pushTwoMoveCandidate(
+                  { outNode: outA, inPlayer: inA },
+                  { outNode: outB, inPlayer: altDiffClubB }
+                );
+              }
+            }
+          }
+
+          // Direction 2: Best target in slot B + Best fitting partner/enabler in slot A
+          const starsB = sortPoolByProjectedValue([
+            ...(upgradePoolByPos.get(posB) ?? []).slice(0, 20),
+            ...(isOverBudget
+              ? (enablerPoolByPos.get(posB) ?? []).slice(0, 8)
+              : []),
+          ]);
+          const uniquePoolA = sortPoolByProjectedValue([
+            ...(upgradePoolByPos.get(posA) ?? []).slice(0, 20),
+            ...(enablerPoolByPos.get(posA) ?? []).slice(0, 14),
+            ...(isOverBudget
+              ? (cheapestPlayingByPos.get(posA) ?? []).slice(0, 10)
+              : []),
+          ]);
+
+          for (const inB of starsB) {
+            if (inB.nowCost > combinedCap - 38) continue;
+            const remBudget = combinedCap - inB.nowCost;
+            const bestA = uniquePoolA.find(
+              (candA) =>
+                candA.id !== inB.id &&
+                candA.nowCost <= remBudget &&
+                canPairClubs(candA.team.id, inB.team.id)
+            );
+            if (!bestA) continue;
+
+            pushTwoMoveCandidate(
               { outNode: outA, inPlayer: bestA },
-              { outNode: outB, inPlayer: inB },
-            ],
-            gwState,
-            dataset,
-            ctx,
-          });
-          if (!bundle) continue;
-          if (bundle.extraHitCost >= 8 && urgentFireCount < 2 && gwState.bankTenths >= 0) {
-            continue;
+              { outNode: outB, inPlayer: inB }
+            );
+
+            if (
+              inB.position.id <= 2 &&
+              bestA.position.id <= 2 &&
+              inB.team.id === bestA.team.id
+            ) {
+              const altDiffClubA = uniquePoolA.find(
+                (candA) =>
+                  candA.id !== inB.id &&
+                  candA.team.id !== inB.team.id &&
+                  candA.nowCost <= remBudget &&
+                  canPairClubs(candA.team.id, inB.team.id)
+              );
+              if (altDiffClubA) {
+                pushTwoMoveCandidate(
+                  { outNode: outA, inPlayer: altDiffClubA },
+                  { outNode: outB, inPlayer: inB }
+                );
+              }
+            }
           }
-          if (
-            bundle.extraHitCost === 4 &&
-            bundle.horizonXiNetGain < 1.8 &&
-            urgentFireCount < 2 &&
-            gwState.bankTenths >= 0
-          ) {
-            continue;
-          }
-          if (bundle.horizonRawGain <= 1.2 && gwState.bankTenths >= 0) continue;
-          twoMoveEvaluated.push(bundle);
         }
       }
     }
-  }
 
-  // Deduplicate 2-move bundles by unordered incoming+outgoing signature
-  const seenComboKeys = new Set<string>();
-  const uniqueTwoMove: EvaluatedMoveBundle[] = [];
-  twoMoveEvaluated.sort(
-    (a, b) =>
-      b.strategicScore - a.strategicScore ||
-      b.horizonXiNetGain - a.horizonXiNetGain
-  );
-  for (const b of twoMoveEvaluated) {
-    const key = [
-      ...b.legs.map((l) => `o${l.outPlayer.player.id}`).sort(),
-      ...b.legs.map((l) => `i${l.inPlayer.id}`).sort(),
-    ].join(":");
-    if (seenComboKeys.has(key)) continue;
-    seenComboKeys.add(key);
-    uniqueTwoMove.push(b);
-    if (uniqueTwoMove.length >= 16) break;
+    // Deduplicate 2-move bundles by unordered incoming+outgoing signature
+    const seenComboKeys = new Set<string>();
+    const uniqueTwo: EvaluatedMoveBundle[] = [];
+    twoMoves.sort(
+      (a, b) =>
+        b.strategicScore - a.strategicScore ||
+        b.horizonXiNetGain - a.horizonXiNetGain
+    );
+    for (const b of twoMoves) {
+      const key = [
+        ...b.legs.map((l) => `o${l.outPlayer.player.id}`).sort(),
+        ...b.legs.map((l) => `i${l.inPlayer.id}`).sort(),
+      ].join(":");
+      if (seenComboKeys.has(key)) continue;
+      seenComboKeys.add(key);
+      uniqueTwo.push(b);
+      if (uniqueTwo.length >= 16) break;
+    }
+
+    return { singleEvaluated: singles, uniqueTwoMove: uniqueTwo };
+  };
+
+  // Primary search strictly protects Franchise Anchors; ONLY fall back to selling one
+  // in over-budget mode if literally ZERO non-anchor legal balancing routes exist.
+  let { singleEvaluated, uniqueTwoMove } = runCandidateSearch(false);
+  if (
+    isOverBudget &&
+    singleEvaluated.length === 0 &&
+    uniqueTwoMove.length === 0
+  ) {
+    ({ singleEvaluated, uniqueTwoMove } = runCandidateSearch(true));
   }
 
   // 3. Evaluate Plan Justification & Determine Doctor's Strategic GW Verdict First
+  const bestSingleOverBudget = isOverBudget ? (singleEvaluated[0] ?? null) : null;
+  const starterIdsForOverBudget = new Set(
+    gwState.starters.map((s) => s.player.id)
+  );
   const isPlanJustified = (bundle: EvaluatedMoveBundle): boolean => {
-    if (gwState.bankTenths < 0) return true;
+    if (isOverBudget) {
+      if (
+        bestSingleOverBudget &&
+        bundle.movesCount >= 2 &&
+        bundle.extraHitCost > bestSingleOverBudget.extraHitCost
+      ) {
+        // Never take an extra -4 hit (e.g. -8 total) when balancing budget if it wastes cash
+        // upgrading bench fodder or fails to clearly justify the extra hit over a 1-move fix.
+        const upgradesBenchFodder = bundle.legs.some(
+          (l) =>
+            !starterIdsForOverBudget.has(l.outPlayer.player.id) &&
+            l.outSellingPrice <= 45 &&
+            l.inCost > l.outSellingPrice
+        );
+        if (upgradesBenchFodder) return false;
+        if (
+          bundle.horizonXiNetGain < bestSingleOverBudget.horizonXiNetGain + 1.5 &&
+          bundle.strategicScore < bestSingleOverBudget.strategicScore + 1.0
+        ) {
+          return false;
+        }
+      }
+      return true;
+    }
     if (bundle.extraHitCost === 0) {
       return bundle.horizonXiNetGain >= 0.8 && bundle.strategicScore >= 0.4;
     }
@@ -5074,20 +5735,22 @@ export function computeDoctorSuggest({
   };
 
   const validCandidates = [
-    ...singleEvaluated.slice(0, 10),
+    ...singleEvaluated.slice(0, 14),
     ...uniqueTwoMove.slice(0, 10),
   ]
     .filter(isPlanJustified)
     .sort((a, b) => {
-      const hitPrefA = a.strategicScore - (a.extraHitCost > 0 ? 0.55 : 0);
-      const hitPrefB = b.strategicScore - (b.extraHitCost > 0 ? 0.55 : 0);
+      const hitStepsA = a.extraHitCost / FPL_HIT_COST;
+      const hitStepsB = b.extraHitCost / FPL_HIT_COST;
+      const hitPrefA = a.strategicScore - hitStepsA * 0.55;
+      const hitPrefB = b.strategicScore - hitStepsB * 0.55;
       return hitPrefB - hitPrefA;
     });
 
   const crisisStarters = gwState.starters.filter(
     (s) =>
       s.isFlaggedOut ||
-      s.isDoubtful ||
+      (s.isDoubtful && (s.player.chanceOfPlaying ?? 75) <= 50) ||
       s.gwFixtures.length === 0 ||
       s.gwXpts < 1.5
   ).length;
@@ -5107,7 +5770,9 @@ export function computeDoctorSuggest({
     validCandidates.find((b) => b.extraHitCost === 4) ?? null;
 
   let verdictKind: DoctorVerdictKind = "use_ft";
-  if (ctx.isChipUnlimited) {
+  if (isOverBudget) {
+    verdictKind = "balance_budget";
+  } else if (ctx.isChipUnlimited) {
     verdictKind = "chip_active";
   } else if (recommendedChipCode !== null && urgentFireCount >= 3) {
     verdictKind = "crisis_chip";
@@ -5135,7 +5800,7 @@ export function computeDoctorSuggest({
       verdictKind = "take_hit";
     } else if (
       urgentFireCount === 0 &&
-      gwState.bankTenths >= 0 &&
+      !isOverBudget &&
       (!bestFreeCandidate ||
         (bestFreeCandidate.gwXiNetGain < 1.45 &&
           bestFreeCandidate.horizonXiNetGain < 3.1))
@@ -5150,7 +5815,7 @@ export function computeDoctorSuggest({
   const allowHitInDisplayedPlans =
     verdictKind === "take_hit" ||
     verdictKind === "crisis_chip" ||
-    gwState.bankTenths < 0;
+    verdictKind === "balance_budget";
   const harmoniousCandidates = allowHitInDisplayedPlans
     ? validCandidates
     : validCandidates.filter((b) => b.extraHitCost === 0);
@@ -5203,15 +5868,40 @@ export function computeDoctorSuggest({
     comboPlans.push(toComboPlan(planA, 0, null));
 
     const planAInIds = new Set(planA.legs.map((l) => l.inPlayer.id));
-    const planB = harmoniousCandidates.find((cand) => {
-      if (cand === planA) return false;
-      const candInIds = cand.legs.map((l) => l.inPlayer.id);
-      const overlapCount = candInIds.filter((id) => planAInIds.has(id)).length;
-      if (cand.movesCount === planA.movesCount) {
-        return overlapCount === 0;
-      }
-      return true;
-    });
+    const planAOutIds = new Set(planA.legs.map((l) => l.outPlayer.player.id));
+
+    // When balancing a negative budget, prefer Option 2 to offer a genuinely different
+    // outgoing player (so managers who want to keep Option 1's player have a clean alternative),
+    // provided it stays within a reasonable net quality band (never forcing a painful sell).
+    const diverseOutOverBudget = isOverBudget
+      ? harmoniousCandidates.find((cand) => {
+          if (cand === planA) return false;
+          const allDifferentOut = cand.legs.every(
+            (l) => !planAOutIds.has(l.outPlayer.player.id)
+          );
+          if (!allDifferentOut) return false;
+          const allDifferentIn = cand.legs.every(
+            (l) => !planAInIds.has(l.inPlayer.id)
+          );
+          if (!allDifferentIn) return false;
+          return (
+            planA.horizonXiNetGain - cand.horizonXiNetGain <= 4.5 &&
+            planA.strategicScore - cand.strategicScore <= 5.5
+          );
+        })
+      : undefined;
+
+    const planB =
+      diverseOutOverBudget ??
+      harmoniousCandidates.find((cand) => {
+        if (cand === planA) return false;
+        const candInIds = cand.legs.map((l) => l.inPlayer.id);
+        const overlapCount = candInIds.filter((id) => planAInIds.has(id)).length;
+        if (cand.movesCount === planA.movesCount) {
+          return overlapCount === 0;
+        }
+        return true;
+      });
 
     if (planB) {
       comboPlans.push(toComboPlan(planB, 1, planA));
@@ -5411,19 +6101,6 @@ export function solveTargetPlayerRoutes({
     ctx.isFreeHit
   );
 
-  const isRegularPlayingEnabler = (p: PlannerPlayer): boolean => {
-    if (p.status !== "a") return false;
-    if (p.chanceOfPlaying !== null && p.chanceOfPlaying < 100) return false;
-    const tier = p.tacticalProfile?.participationTier;
-    if (tier === "fringe") return false;
-    const recentStarts = p.tacticalProfile?.recent5Starts ?? 0;
-    const totalFin = p.teamFinishedFixtures || 0;
-    if (totalFin >= 5) {
-      return recentStarts >= 2 || (p.minutes >= 360 && (p.starts ?? 0) >= 4);
-    }
-    return p.minutes >= 90 || recentStarts >= 1;
-  };
-
   const cheapestPlayingByPos = new Map<number, PlannerPlayer[]>();
   const cheapestFodderByPos = new Map<number, PlannerPlayer[]>();
   for (const pos of [1, 2, 3, 4]) {
@@ -5435,7 +6112,7 @@ export function solveTargetPlayerRoutes({
         !isPlayerOut(p)
     );
     const activeEnablers = posEligible
-      .filter(isRegularPlayingEnabler)
+      .filter(isRegularPlayingBudgetEnabler)
       .sort(
         (a, b) =>
           a.nowCost - b.nowCost ||
@@ -5444,7 +6121,7 @@ export function solveTargetPlayerRoutes({
       )
       .slice(0, 12);
     const fallbackFodder = posEligible
-      .filter((p) => !isRegularPlayingEnabler(p))
+      .filter((p) => !isRegularPlayingBudgetEnabler(p))
       .sort(
         (a, b) =>
           a.nowCost - b.nowCost ||
@@ -5479,7 +6156,7 @@ export function solveTargetPlayerRoutes({
       if (availForPartner < 38) continue;
 
       const partnerPoolActive = [
-        ...(upgradePoolByPos.get(outOther.player.position.id) ?? []).slice(0, 10),
+        ...(upgradePoolByPos.get(outOther.player.position.id) ?? []).slice(0, 18),
         ...(enablerPoolByPos.get(outOther.player.position.id) ?? []),
         ...(cheapestPlayingByPos.get(outOther.player.position.id) ?? []),
       ];
@@ -5564,24 +6241,44 @@ export function solveTargetPlayerRoutes({
     kind: DoctorTargetRouteKind;
   }> = [];
 
+  const routeSellsAnchor = (bundle: EvaluatedMoveBundle): boolean =>
+    bundle.orderedPairs.some((p) =>
+      isFranchiseCoreAnchor({
+        node: p.outNode,
+        gw,
+        isFreeHit: ctx.isFreeHit,
+        horizonGwsCount: ctx.horizonGwsCount,
+        teamFixtures: dataset.teamFixtures,
+        benchmarks: ctx.benchmarks,
+      })
+    );
+
   if (directCandidates.length > 0) {
-    selected.push(directCandidates[0]!);
-    // Second route: either a "Keep Your Star" 2-move pairing or an alternative 1-move out slot
+    const direct0 = directCandidates[0]!;
     const keepStarAlt = twoMoveCandidates.find(
       (c) =>
-        c.kind === "keep_stars_2" &&
+        (c.kind === "keep_stars_2" || !routeSellsAnchor(c.bundle)) &&
         c.bundle.orderedPairs.every(
           (p) =>
             p.outNode.player.id !==
-            directCandidates[0]!.bundle.orderedPairs[0]!.outNode.player.id
+            direct0.bundle.orderedPairs[0]!.outNode.player.id
         )
     );
-    if (keepStarAlt) {
+
+    // If the only direct 1-move swap sacrifices a fit Franchise Anchor, lead with
+    // the 2-move route that KEEPS the anchor and surface the direct swap as Route #2.
+    if (routeSellsAnchor(direct0.bundle) && keepStarAlt) {
       selected.push(keepStarAlt);
-    } else if (directCandidates[1]) {
-      selected.push(directCandidates[1]);
-    } else if (twoMoveCandidates[0]) {
-      selected.push(twoMoveCandidates[0]);
+      selected.push(direct0);
+    } else {
+      selected.push(direct0);
+      if (keepStarAlt && keepStarAlt.kind === "keep_stars_2") {
+        selected.push(keepStarAlt);
+      } else if (directCandidates[1]) {
+        selected.push(directCandidates[1]);
+      } else if (twoMoveCandidates[0]) {
+        selected.push(twoMoveCandidates[0]);
+      }
     }
   } else if (twoMoveCandidates.length > 0) {
     const first = twoMoveCandidates[0]!;
@@ -5825,6 +6522,7 @@ export function solveSellPlayerReplacements({
       dataset,
       ctx,
       allowTargetOverrideId: cand.id,
+      explicitSellPlayerId: outNode.player.id,
     });
     if (!bundle) continue;
     evaluated.push({

@@ -1268,6 +1268,9 @@ export const ar: Dictionary = {
         badge: "توصية الجولة {gw}",
         ftPill: "{count} تبديل متاح",
         bankPill: "البنك £{value}m",
+        balanceBudgetTitle: "تعديل الميزانية (-£{deficit}m)",
+        balanceBudgetBody:
+          "التبديلات المختارة تتجاوز ميزانيتك — اختر أقل تبديل تأثيراً على نقاط فريقك لتوازن البنك بدون التضحية بأعمدة التشكيل.",
         chipActiveTitle: "تبديلات مفتوحة مجاناً",
         chipActiveBody:
           "تبديلاتك مجانية في الجولة {gw} — ركّز على أعلى سقف نقاط للتشكيل الأساسي.",

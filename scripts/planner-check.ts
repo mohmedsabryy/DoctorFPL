@@ -2576,6 +2576,211 @@ async function main(): Promise<void> {
     `raw=${rawKb}KB -> wire=${wireKb}KB (-${Math.round(((rawKb - wireKb) / Math.max(1, rawKb)) * 100)}%)`
   );
 
+  // ── Transfer Intelligence 3.0: Universal Asset Retention, Franchise Anchor Shield & Over-Budget Balancing ──
+  {
+    const anchorCandidate = [...dataset.players]
+      .filter(
+        (p) =>
+          p.status === "a" &&
+          p.nowCost >= 130 &&
+          (p.selectedByPercent ?? 0) >= 50 &&
+          (dataset.teamFixtures[p.team.id]?.[testBaseGw]?.length ?? 0) > 0 &&
+          (dataset.teamFixtures[p.team.id]?.[Math.min(38, testBaseGw + 1)]?.length ?? 0) > 0
+      )
+      .sort((a, b) => (b.xptsByGw[testBaseGw] ?? 0) - (a.xptsByGw[testBaseGw] ?? 0))[0];
+
+    const ironmanDefconDef = [...dataset.players]
+      .filter(
+        (p) =>
+          p.position.id === 2 &&
+          p.status === "a" &&
+          p.nowCost >= 54 &&
+          p.nowCost <= 65 &&
+          p.tacticalProfile?.participationTier === "ironman" &&
+          p.tacticalProfile?.isDefconMonster === true &&
+          p.rotationRiskByGw?.[testBaseGw] === "low"
+      )
+      .sort((a, b) => (b.xptsByGw[testBaseGw] ?? 0) - (a.xptsByGw[testBaseGw] ?? 0))[0];
+
+    const rotRiskDef = [...dataset.players]
+      .filter(
+        (p) =>
+          p.position.id === 2 &&
+          p.status === "a" &&
+          p.nowCost >= 52 &&
+          p.nowCost <= 65 &&
+          p.id !== ironmanDefconDef?.id &&
+          p.team.id !== ironmanDefconDef?.team.id &&
+          (p.rotationRiskByGw?.[testBaseGw] === "medium" ||
+            p.rotationRiskByGw?.[testBaseGw] === "high" ||
+            p.tacticalProfile?.participationTier === "rotation")
+      )
+      .sort((a, b) => b.nowCost - a.nowCost)[0];
+
+    if (anchorCandidate && ironmanDefconDef && rotRiskDef) {
+      // Build a legal 15-man squad containing the Franchise Anchor, Ironman DEFCON DEF, and Rotation-Risk DEF
+      const tiSquadMembers = [...simDraft.initialSquad];
+      const replacePosSlot = (target: typeof anchorCandidate, avoidIds: Set<number>) => {
+        if (tiSquadMembers.some((m) => m.id === target.id)) return;
+        const idx = tiSquadMembers.findIndex((m) => {
+          const pl = dataset.players.find((x) => x.id === m.id);
+          return pl && pl.position.id === target.position.id && !avoidIds.has(m.id);
+        });
+        if (idx !== -1) {
+          tiSquadMembers[idx] = { id: target.id, purchasePrice: target.nowCost };
+        }
+      };
+      const protectedIds = new Set<number>([anchorCandidate.id, ironmanDefconDef.id, rotRiskDef.id]);
+      replacePosSlot(anchorCandidate, protectedIds);
+      replacePosSlot(ironmanDefconDef, protectedIds);
+      replacePosSlot(rotRiskDef, protectedIds);
+
+      // Ensure club counts <= 3
+      const tiClubCounts = new Map<number, number>();
+      for (let idx = 0; idx < tiSquadMembers.length; idx += 1) {
+        const m = tiSquadMembers[idx]!;
+        const pl = dataset.players.find((x) => x.id === m.id)!;
+        const c = (tiClubCounts.get(pl.team.id) ?? 0) + 1;
+        if (c > 3 && !protectedIds.has(m.id)) {
+          const usedSet = new Set(tiSquadMembers.map((x) => x.id));
+          const sub = dataset.players.find(
+            (x) =>
+              x.position.id === pl.position.id &&
+              x.status === "a" &&
+              !usedSet.has(x.id) &&
+              (tiClubCounts.get(x.team.id) ?? 0) < 2
+          );
+          if (sub) {
+            tiSquadMembers[idx] = { id: sub.id, purchasePrice: sub.nowCost };
+            tiClubCounts.set(sub.team.id, (tiClubCounts.get(sub.team.id) ?? 0) + 1);
+            continue;
+          }
+        }
+        tiClubCounts.set(pl.team.id, c);
+      }
+
+      const tiDraftBase = {
+        ...simDraft,
+        initialBank: 0,
+        initialFreeTransfers: 2,
+        initialSquad: tiSquadMembers,
+        initialLineup: { starterIds: [], benchIds: [], captainId: null, viceCaptainId: null },
+        decisions: {},
+      };
+
+      // (a) Positive bank (2 FT): Franchise Anchor must NEVER be recommended for sale
+      const tiPosState = simulatePlannerHorizon(tiDraftBase, dataset).get(testBaseGw)!;
+      const tiPosReport = computeDoctorSuggest({ gwState: tiPosState, dataset });
+      const soldAnchorPos =
+        tiPosReport.comboPlans.some((pl) =>
+          pl.legs.some((l) => l.outPlayer.player.id === anchorCandidate.id)
+        ) ||
+        tiPosReport.singleAlternatives.some(
+          (l) => l.outPlayer.player.id === anchorCandidate.id
+        );
+      check(
+        "Transfer Intelligence 3.0: Healthy Franchise Anchor is never auto-sold at positive bank (2 FT)",
+        !soldAnchorPos,
+        `anchor=${anchorCandidate.webName}, plans=${tiPosReport.comboPlans.length}`
+      );
+
+      // (b) Over-budget (-£1.5m, 0 FT left): must return `balance_budget`, protect Franchise Anchor,
+      // avoid -8 bench-fodder looting, and NEVER sacrifice Ironman DEFCON DEF ahead of Rotation DEF
+      const overBudgetDeficit = Math.min(15, Math.max(10, rotRiskDef.nowCost - 40));
+      const tiNegState = simulatePlannerHorizon(
+        {
+          ...tiDraftBase,
+          initialBank: -overBudgetDeficit,
+          initialFreeTransfers: 0,
+        },
+        dataset
+      ).get(testBaseGw)!;
+      const tiNegReport = computeDoctorSuggest({ gwState: tiNegState, dataset });
+      const soldAnchorNeg =
+        tiNegReport.comboPlans.some((pl) =>
+          pl.legs.some((l) => l.outPlayer.player.id === anchorCandidate.id)
+        ) ||
+        tiNegReport.singleAlternatives.some(
+          (l) => l.outPlayer.player.id === anchorCandidate.id
+        );
+      const topNegPlan = tiNegReport.comboPlans[0] ?? null;
+      const topSoldIronmanDefcon =
+        topNegPlan?.legs.some((l) => l.outPlayer.player.id === ironmanDefconDef.id) ??
+        false;
+      check(
+        "Transfer Intelligence 3.0: Over-budget emits `balance_budget`, keeps Franchise Anchor & Ironman DEFCON DEF, and balances legally",
+        tiNegReport.verdictKind === "balance_budget" &&
+          topNegPlan !== null &&
+          topNegPlan.bankAfterTenths >= 0 &&
+          topNegPlan.extraHitCost <= 4 &&
+          !soldAnchorNeg &&
+          !topSoldIronmanDefcon,
+        `verdict=${tiNegReport.verdictKind}, top=${topNegPlan?.legs.map((l) => `${l.outPlayer.player.webName}->${l.inPlayer.webName}`).join("+") ?? "none"} (hit=-${topNegPlan?.extraHitCost ?? 0}, bank=${topNegPlan?.bankAfterTenths ?? -1})`
+      );
+
+      // (c) Injured Franchise Anchor (status="i", 0 xP): anchor lock automatically releases!
+      const injAnchorDataset = {
+        ...dataset,
+        players: dataset.players.map((p) =>
+          p.id === anchorCandidate.id
+            ? {
+                ...p,
+                status: "i" as const,
+                chanceOfPlaying: 0,
+                returnFromGw: null,
+                xptsByGw: Object.fromEntries(
+                  Object.entries(p.xptsByGw).map(([k, v]) => [
+                    k,
+                    Number(k) >= testBaseGw ? 0 : v,
+                  ])
+                ),
+              }
+            : p
+        ),
+      };
+      const tiInjState = simulatePlannerHorizon(tiDraftBase, injAnchorDataset).get(testBaseGw)!;
+      const tiInjReport = computeDoctorSuggest({
+        gwState: tiInjState,
+        dataset: injAnchorDataset,
+      });
+      const releasedInjuredAnchor = tiInjReport.comboPlans.some((pl) =>
+        pl.legs.some((l) => l.outPlayer.player.id === anchorCandidate.id)
+      );
+      check(
+        "Transfer Intelligence 3.0: Injured Franchise Anchor automatically releases lock and is recommended to sell",
+        releasedInjuredAnchor,
+        `anchor=${anchorCandidate.webName}, opt1=${tiInjReport.comboPlans[0]?.legs.map((l) => `${l.outPlayer.player.webName}->${l.inPlayer.webName}`).join("+") ?? "none"}`
+      );
+
+      // (d) Target Player Route Solver keeps Franchise Anchor as Route #1 when signing another expensive same-pos star
+      const altExpensiveSamePos = dataset.players.find(
+        (p) =>
+          p.position.id === anchorCandidate.position.id &&
+          p.id !== anchorCandidate.id &&
+          !tiSquadMembers.some((m) => m.id === p.id) &&
+          p.status === "a" &&
+          p.nowCost >= 85 &&
+          p.nowCost <= 110
+      );
+      if (altExpensiveSamePos) {
+        const routeRes = solveTargetPlayerRoutes({
+          targetPlayerId: altExpensiveSamePos.id,
+          gwState: tiPosState,
+          dataset,
+        });
+        const r0 = routeRes?.routes[0] ?? null;
+        const r0KeepsAnchor =
+          r0 !== null &&
+          r0.legs.every((l) => l.outPlayer.player.id !== anchorCandidate.id);
+        check(
+          "Transfer Intelligence 3.0: Target Route Solver leads with a route that keeps the Franchise Anchor",
+          r0KeepsAnchor,
+          `target=${altExpensiveSamePos.webName}, r0=${r0?.legs.map((l) => `${l.outPlayer.player.webName}->${l.inPlayer.webName}`).join("+") ?? "none"}`
+        );
+      }
+    }
+  }
+
   const { prisma } = await import("../src/lib/prisma");
   await prisma.$disconnect();
 

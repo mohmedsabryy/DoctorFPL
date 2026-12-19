@@ -480,6 +480,7 @@ export type DoctorComboPlan = {
 };
 
 export type DoctorVerdictKind =
+  | "balance_budget"
   | "chip_active"
   | "crisis_chip"
   | "max_ft_use"
