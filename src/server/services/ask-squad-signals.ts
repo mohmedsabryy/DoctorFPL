@@ -30,6 +30,7 @@ export type SquadSignalInjuryEntry = {
 
 export type SquadSignalBucket =
   | "injury"
+  | "special_gw"
   | "price"
   | "captain"
   | "transfer"
@@ -210,7 +211,8 @@ export function diagnoseSquadSignals(input: {
     members,
     ctx.playerById,
     openGw,
-    ctx.dataset.teamFixtures
+    ctx.dataset.teamFixtures,
+    ctx.dataset.clubHealthByTeamId
   );
   const starterIdSet = new Set(optimal.starterIds);
 
@@ -254,6 +256,99 @@ export function diagnoseSquadSignals(input: {
         params: { playerId: p.id },
       },
     });
+  }
+
+  // 1B) Blank GW Alert (`openGw` or `openGw + 1` with >=2 blanking squad players or >=1 blanking starter in openGw)
+  const bgwScanEnd = Math.min(FPL_FINAL_GW, openGw + 1);
+  let alertedBgw: { gw: number; count: number; urgent: boolean } | null = null;
+  for (let g = openGw; g <= bgwScanEnd; g += 1) {
+    const blankMembers = gwState.squad.filter(
+      (m) => (ctx.dataset.teamFixtures[m.player.team.id]?.[g]?.length ?? 0) === 0
+    );
+    const blankStartersNow =
+      g === openGw
+        ? blankMembers.filter((m) => starterIdSet.has(m.player.id)).length
+        : 0;
+    if (
+      (g === openGw && (blankStartersNow >= 1 || blankMembers.length >= 2)) ||
+      (g > openGw && blankMembers.length >= 2)
+    ) {
+      alertedBgw = {
+        gw: g,
+        count: blankMembers.length,
+        urgent: g === openGw || blankMembers.length >= 3,
+      };
+      break;
+    }
+  }
+  if (alertedBgw) {
+    const key = `sig:bgw_alert:${alertedBgw.gw}`;
+    signals.push({
+      signalKey: key,
+      bucket: "special_gw",
+      priority: alertedBgw.gw === openGw ? 96 : 87,
+      item: {
+        id: "dgw_bgw_radar",
+        signalKey: key,
+        category: "my_team",
+        labelAr: format(arQ.sigBgwAlertLabel, {
+          gw: alertedBgw.gw,
+          count: alertedBgw.count,
+        }),
+        labelEn: format(enQ.sigBgwAlertLabel, {
+          gw: alertedBgw.gw,
+          count: alertedBgw.count,
+        }),
+        subtitleAr: format(arQ.sigBgwAlertSub, { gw: alertedBgw.gw }),
+        subtitleEn: format(enQ.sigBgwAlertSub, { gw: alertedBgw.gw }),
+        requiresSquad: true,
+        personalizedBadge: true,
+        urgent: alertedBgw.urgent,
+      },
+    });
+  }
+
+  // 1C) Double GW Radar (`openGw..openGw+4` with >=2 officially doubling clubs)
+  const dgwScanEnd = Math.min(FPL_FINAL_GW, openGw + 4);
+  for (let g = openGw; g <= dgwScanEnd; g += 1) {
+    const dgwClubIds = new Set<number>();
+    for (const team of ctx.dataset.teams) {
+      if ((ctx.dataset.teamFixtures[team.id]?.[g]?.length ?? 0) >= 2) {
+        dgwClubIds.add(team.id);
+      }
+    }
+    if (dgwClubIds.size >= 2) {
+      const ownedDgwCount = gwState.squad.filter((m) =>
+        dgwClubIds.has(m.player.team.id)
+      ).length;
+      const key = `sig:dgw_prep:${g}`;
+      signals.push({
+        signalKey: key,
+        bucket: alertedBgw ? "chips" : "special_gw",
+        priority: g === openGw ? 91 : 80,
+        item: {
+          id: "dgw_bgw_radar",
+          signalKey: key,
+          category: "my_team",
+          labelAr: format(arQ.sigDgwPrepLabel, {
+            gw: g,
+            owned: ownedDgwCount,
+            clubs: dgwClubIds.size,
+          }),
+          labelEn: format(enQ.sigDgwPrepLabel, {
+            gw: g,
+            owned: ownedDgwCount,
+            clubs: dgwClubIds.size,
+          }),
+          subtitleAr: arQ.sigDgwPrepSub,
+          subtitleEn: enQ.sigDgwPrepSub,
+          requiresSquad: true,
+          personalizedBadge: true,
+          urgent: g === openGw && ownedDgwCount <= 2,
+        },
+      });
+      break;
+    }
   }
 
   // 2) 5 Free Transfers Burn Risk

@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{a}`, `{alt}`, `{altOpp}`, `{altR5ga}`, `{altRank}`, `{altXp}`, `{amount}`, `{ar}`, `{assists}`, `{atPart}`, `{attNote}`, `{avg}`, `{avgMins}`, `{away}`, `{b}`, `{bank}`, `{bankAfter}`, `{bench}`, `{bench1}`, `{benchIn}`, `{benchNote}`, `{benchPts}`, `{benchXp}`, `{best}`, `{bestDef}`, `{bestDefGa}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capA}`, `{capB}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{category}`, `{chance}`, `{channel}`, `{cheapPrice}`, `{cheaper}`, `{chip}`, `{chipTag}`, `{chips}`, `{club}`, `{conceded}`, `{cost}`, `{count}`, `{cs}`, `{cur}`, `{cushion}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{defcon90}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{easy}`, `{email}`, `{en}`, `{enablerIn}`, `{enablerOut}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{fixtures}`, `{form}`, `{formA}`, `{formB}`, `{formList}`, `{formLose}`, `{formWin}`, `{formation}`, `{from}`, `{ft}`, `{futureXp}`, `{fxLose}`, `{fxWin}`, `{ga}`, `{gain}`, `{gainPart}`, `{gap}`, `{gf}`, `{goals}`, `{greeting}`, `{gw}`, `{gwEdge}`, `{gwGain}`, `{gwLoseXp}`, `{gwPts}`, `{gwWinXp}`, `{gwWinner}`, `{gwXp}`, `{gws}`, `{gwsLeft}`, `{half}`, `{hard}`, `{haul}`, `{haulA}`, `{haulB}`, `{haulLose}`, `{haulPct}`, `{haulWin}`, `{hit}`, `{hitLabel}`, `{home}`, `{horizonXp}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPlayer}`, `{inPts}`, `{lPlayed}`, `{lStarts}`, `{lang}`, `{language}`, `{leader}`, `{leakiest}`, `{leakiestR5}`, `{left}`, `{level}`, `{limit}`, `{list}`, `{loseXp}`, `{loser}`, `{match}`, `{matches}`, `{max}`, `{maxOut}`, `{maxOwn}`, `{maxSell}`, `{mecca}`, `{members}`, `{metric}`, `{min}`, `{mins}`, `{month}`, `{moveSummary}`, `{moves}`, `{mult}`, `{n}`, `{name}`, `{names}`, `{need}`, `{net}`, `{netGain}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{overlap}`, `{own}`, `{ownA}`, `{ownB}`, `{owned}`, `{pCheap}`, `{pExp}`, `{page}`, `{pages}`, `{pct}`, `{penPart}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{playerLabel}`, `{playerPart}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{r5ga}`, `{r5gf}`, `{r5st}`, `{r5xgi}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{reasons}`, `{remaining}`, `{req}`, `{resetGw}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{run}`, `{runnerUp}`, `{safe}`, `{safeOpp}`, `{safeR5ga}`, `{safeRank}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{secXp}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{slot}`, `{star}`, `{starPts}`, `{starterOut}`, `{starts}`, `{stat}`, `{statusNote}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{summary}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{third}`, `{thirdXp}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{tone}`, `{top1}`, `{topCap}`, `{topHaul}`, `{topIn}`, `{topName}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{vice}`, `{wPlayed}`, `{wStarts}`, `{weaker}`, `{weakerOpp}`, `{weakerTeam}`, `{weakerXp}`, `{winXp}`, `{winner}`, `{xgi}`, `{xp}`, `{xpA}`, `{xpB}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
+(today: `{a}`, `{alt}`, `{altOpp}`, `{altR5ga}`, `{altRank}`, `{altXp}`, `{amount}`, `{ar}`, `{assists}`, `{atPart}`, `{attNote}`, `{avg}`, `{avgMins}`, `{away}`, `{b}`, `{bank}`, `{bankAfter}`, `{bench}`, `{bench1}`, `{benchIn}`, `{benchNote}`, `{benchPts}`, `{benchXp}`, `{best}`, `{bestDef}`, `{bestDefGa}`, `{bgwCount}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capA}`, `{capB}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{category}`, `{chance}`, `{channel}`, `{cheapPrice}`, `{cheaper}`, `{chip}`, `{chipTag}`, `{chips}`, `{club}`, `{clubs}`, `{conceded}`, `{cost}`, `{count}`, `{cs}`, `{cur}`, `{cushion}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{defcon90}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{dgwCount}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{easy}`, `{email}`, `{en}`, `{enablerIn}`, `{enablerOut}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{fixtures}`, `{form}`, `{formA}`, `{formB}`, `{formList}`, `{formLose}`, `{formWin}`, `{formation}`, `{from}`, `{ft}`, `{futureXp}`, `{fxLose}`, `{fxWin}`, `{ga}`, `{gain}`, `{gainPart}`, `{gap}`, `{gf}`, `{goals}`, `{greeting}`, `{gw}`, `{gwEdge}`, `{gwGain}`, `{gwLoseXp}`, `{gwPts}`, `{gwWinXp}`, `{gwWinner}`, `{gwXp}`, `{gws}`, `{gwsLeft}`, `{half}`, `{halfTag}`, `{hard}`, `{haul}`, `{haulA}`, `{haulB}`, `{haulLose}`, `{haulPct}`, `{haulWin}`, `{hit}`, `{hitLabel}`, `{home}`, `{horizonXp}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPlayer}`, `{inPts}`, `{kind}`, `{lPlayed}`, `{lStarts}`, `{lang}`, `{language}`, `{leader}`, `{leakiest}`, `{leakiestR5}`, `{left}`, `{level}`, `{limit}`, `{list}`, `{loseXp}`, `{loser}`, `{match}`, `{matches}`, `{max}`, `{maxOut}`, `{maxOwn}`, `{maxSell}`, `{mecca}`, `{members}`, `{metric}`, `{min}`, `{mins}`, `{month}`, `{moveSummary}`, `{moves}`, `{mult}`, `{n}`, `{name}`, `{names}`, `{need}`, `{net}`, `{netGain}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{overlap}`, `{own}`, `{ownA}`, `{ownB}`, `{owned}`, `{pCheap}`, `{pExp}`, `{page}`, `{pages}`, `{pct}`, `{penPart}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{playerLabel}`, `{playerPart}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{r5ga}`, `{r5gf}`, `{r5st}`, `{r5xgi}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{reasons}`, `{remaining}`, `{req}`, `{resetGw}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{run}`, `{runnerUp}`, `{safe}`, `{safeOpp}`, `{safeR5ga}`, `{safeRank}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{secXp}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{slot}`, `{squadPart}`, `{star}`, `{starPts}`, `{starterOut}`, `{starts}`, `{stat}`, `{statusNote}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{summary}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{third}`, `{thirdXp}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{tone}`, `{top1}`, `{topCap}`, `{topHaul}`, `{topIn}`, `{topName}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{vice}`, `{wPlayed}`, `{wStarts}`, `{weaker}`, `{weakerOpp}`, `{weakerTeam}`, `{weakerXp}`, `{winXp}`, `{winner}`, `{xgi}`, `{xp}`, `{xpA}`, `{xpB}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -917,9 +917,16 @@ numeral systems inside one table destroys column scanning.
 | `planner.chips.tipReasonTc` | {player} · {fixture} | {player} · {fixture} |
 | `planner.chips.tipReasonBb` | {count}/4 bench playing | {count}/4 دكة تشارك |
 | `planner.chips.tipReasonBbDgw` | Double GW 15-player surge | استغلال جولة الدبل بـ 15 لاعباً |
+| `planner.chips.tipReasonBbWcChain` | WC → DGW {gw} Bench Boost chain | سلسلة وايلدكارد ← بنش بوست في دبل الجولة {gw} |
+| `planner.chips.projectedAdvisoryHeading` | Projected DGW/BGW Watch (Unconfirmed — keep chips in mind) | تنبيه دابل/بلانك متوقع (غير مؤكد رسمياً — ضعه في حسابات الخواص) |
+| `planner.chips.projectedKindDgw` | Projected DGW | دبل متوقع |
+| `planner.chips.projectedKindBgw` | Projected BGW | بلانك متوقع |
+| `planner.chips.projectedKindMixed` | Projected DGW/BGW | دبل وبلانك متوقع |
+| `planner.chips.projectedProbTag` | ~{pct}% | ~{pct}% |
 | `planner.chips.tipReasonBbBlocked` | Hold — {count} bench players don't play | لا تفعّلها — {count} على الدكة لا يشاركون |
 | `planner.chips.fixBenchCta` | Fix Bench | جهّز الدكة |
 | `planner.chips.tipReasonFh` | {count} tough/blank starters | {count} مباريات صعبة/بلانك |
+| `planner.chips.tipReasonFhBlank` | Blank GW shield ({count} tough/blank starters) | حماية جولة البلانك ({count} صعبة/بلانك) |
 | `planner.chips.tipReasonFhDgw` | DGW surge ({count} clubs doubling) | جولة دبل لـ {count} أندية — استغلها بـ 11 لاعب |
 | `planner.chips.tipReasonWc` | GW {gw}–{endGw} fixture swing | تحوّل الجدول في الجولة {gw}–{endGw} |
 | `planner.chips.tipReasonWcCrisis` | Squad rebuild ({count} urgent issues) | إنقاذ التشكيلة ({count} مشاكل عاجلة) |
@@ -1977,6 +1984,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.navLineupsSoon` | Predicted Lineups | التشكيلات المتوقعة |
 | `admin.navExclusiveTeams` | Exclusive Teams | تشكيلات حصرية |
 | `admin.navAskMonitor` | Ask Doctor Monitor | مراقبة اسأل الدكتور |
+| `admin.navPlannerIntel` | Planner & Press Intel | ذكاء المخطط والمؤتمرات |
 | `admin.navSoonBadge` | Next | قادم |
 | `admin.navSocial` | Social & Telegram | السوشيال والتليجرام |
 | `admin.navStaff` | Staff & Permissions | المشرفون والصلاحيات |
@@ -1988,6 +1996,60 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.forbiddenTitle` | Staff Access Required | هذه الصفحة مخصصة لإدارة الموقع |
 | `admin.forbiddenBody` | Your account doesn't currently have Admin or Editor permissions for the DoctorFPL Studio. | حسابك الحالي لا يملك صلاحية الدخول إلى لوحة تحكم DoctorFPL. |
 | `admin.forbiddenBackHome` | Return to DoctorFPL | العودة للرئيسية |
+
+#### admin.plannerIntel
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.plannerIntel.title` | Planner & Press Intelligence Control | التحكم الفوري بذكاء المخطط والمؤتمرات |
+| `admin.plannerIntel.subtitle` | Manage instant Friday press availability overrides and projected DGW/BGW windows — flushes Planner, Ask Doctor & Players Hub immediately. | تعديل جاهزية اللاعبين فور مؤتمرات الجمعة وتحديد جولات الدابل والبلانك المتوقعة — ينعكس فوراً على المخطط واسأل الدكتور وصفحة اللاعبين. |
+| `admin.plannerIntel.overridesTabTitle` | Press Availability Overrides (Instant xPts Sync) | إشارات جاهزية المؤتمرات الصحفية (تحديث فوري لـ xPts) |
+| `admin.plannerIntel.overridesTabDesc` | Override stale FPL flags right after press conferences. Scoped strictly to one Gameweek so overrides expire automatically. | تجاوز حالة FPL المتأخرة فور مؤتمر المدرب. الإشارة مرتبطة بجولة واحدة وتنتهي تلقائياً بعد مرور الجولة. |
+| `admin.plannerIntel.playerSearchLabel` | Search Player | ابحث عن لاعب |
+| `admin.plannerIntel.playerSearchPlaceholder` | Search player name or club... | اكتب اسم اللاعب أو النادي... |
+| `admin.plannerIntel.gwLabel` | Target Gameweek | الجولة المستهدفة |
+| `admin.plannerIntel.statusLabel` | Availability Signal | حالة الجاهزية الفورية |
+| `admin.plannerIntel.noteArLabel` | Short Arabic Note (Optional) | ملاحظة عربية مختصرة (اختياري) |
+| `admin.plannerIntel.noteEnLabel` | Short English Note (Optional) | ملاحظة إنجليزية مختصرة (اختياري) |
+| `admin.plannerIntel.saveOverrideCta` | Apply Override Now | تطبيق الإشارة فوراً |
+| `admin.plannerIntel.savingCta` | Saving... | جارٍ الحفظ... |
+| `admin.plannerIntel.clearExpiredCta` | Clear Expired GWs | تنظيف الجولات المنتهية |
+| `admin.plannerIntel.activeOverridesHeading` | Active Press Overrides ({count}) | الإشارات النشطة حالياً ({count}) |
+| `admin.plannerIntel.noOverridesEmpty` | No active press availability overrides right now. | لا توجد تجاوزات جاهزية نشطة حالياً. |
+| `admin.plannerIntel.deleteCta` | Remove | حذف |
+| `admin.plannerIntel.statusRuledOut` | Ruled Out (0%) | مُستبعد 0% |
+| `admin.plannerIntel.statusDoubt50` | Doubtful (50%) | مشكوك 50% |
+| `admin.plannerIntel.statusLimitedMins` | Limited Mins (~60') | دقائق محدودة (~60 د) |
+| `admin.plannerIntel.statusEuropeanRest` | European Rest Risk | مخاطرة إراحة أوروبية |
+| `admin.plannerIntel.statusConfirmedFit` | Confirmed Starter (95%) | أساسي مؤكد 95% |
+| `admin.plannerIntel.projectedTabTitle` | Projected DGW / BGW Calendar (Advisory) | تقويم الدابل والبلانك المتوقع (طبقة استشارية) |
+| `admin.plannerIntel.projectedTabDesc` | Flag likely upcoming Double or Blank Gameweeks before official FPL scheduling so managers don't burn chips prematurely. | حدّد جولات الدابل أو البلانك المحتملة قبل الإعلان الرسمي لمنع حرق الخواص مبكراً (تظهر بوضوح كـ «متوقع» وليست مؤكدة). |
+| `admin.plannerIntel.kindLabel` | Window Type | نوع الجولة المتوقعة |
+| `admin.plannerIntel.kindDgw` | Projected Double GW | دبل جيمويك متوقع |
+| `admin.plannerIntel.kindBgw` | Projected Blank GW | بلانك جيمويك متوقع |
+| `admin.plannerIntel.kindMixed` | Mixed DGW + BGW | مختلط (دبل + بلانك) |
+| `admin.plannerIntel.probLabel` | Likelihood (%) | نسبة الاحتمال (%) |
+| `admin.plannerIntel.clubsLabel` | Projected Clubs ({count} selected) | الأندية المتأثرة ({count} نادٍ محدد) |
+| `admin.plannerIntel.saveProjectedCta` | Save Projected Window | حفظ الجولة المتوقعة |
+| `admin.plannerIntel.activeProjectedHeading` | Active Projected Windows ({count}) | الجولات المتوقعة المسجّلة ({count}) |
+| `admin.plannerIntel.noProjectedEmpty` | No projected DGW/BGW windows configured yet. | لا توجد جولات دابل/بلانك متوقعة مضافة حالياً. |
+| `admin.plannerIntel.savedToast` | Saved & flushed live Planner / Ask / Players caches. | تم الحفظ وتحديث كاش المخطط واسأل الدكتور واللاعبين فوراً. |
+| `admin.plannerIntel.errorToast` | Could not save right now. Check inputs and retry. | تعذر الحفظ حالياً. تأكد من المدخلات وحاول مجدداً. |
+| `admin.plannerIntel.gwOption` | GW {gw} | الجولة {gw} |
+| `admin.plannerIntel.probValue` | {pct}% | {pct}% |
+| `admin.plannerIntel.matchCtxTitle` | Match Context & Market Calibration (Optional) | سياق المباريات والاحتمالات (اختياري للجولات الحاسمة) |
+| `admin.plannerIntel.matchCtxDesc` | Add optional club-level GW signals (European sandwich, heavy market favorite, must-win push, or dead-rubber rotation). Auto-expires after the GW. | أضف إشارة اختيارية لنادٍ في جولة محددة (ضغط أوروبي، مرشح قوي جداً، مباراة مفتوحة/مغلقة، دافع حسم، أو إراحة). تنتهي تلقائياً بعد الجولة. |
+| `admin.plannerIntel.matchCtxClubLabel` | Club | النادي |
+| `admin.plannerIntel.matchCtxTagLabel` | Context Signal | سياق المباراة |
+| `admin.plannerIntel.matchCtxSaveCta` | Apply Match Context | حفظ سياق المباراة |
+| `admin.plannerIntel.matchCtxActiveHeading` | Active Match Contexts ({count}) | سياقات المباريات النشطة ({count}) |
+| `admin.plannerIntel.matchCtxEmpty` | No manual match context overrides active (automatic late-season motivation GW 33–38 stays active). | لا توجد تعديلات يدوية نشطة (طبقة دافع آخر 6 جولات GW 33–38 تعمل تلقائياً). |
+| `admin.plannerIntel.tagHeavyFavorite` | Heavy Favorite (+attack / +CS) | مرشح قوي جداً (+هجوم / +كلين شيت) |
+| `admin.plannerIntel.tagHighScoring` | High-Scoring Game (Over) | مباراة مفتوحة عالية الأهداف |
+| `admin.plannerIntel.tagTightLow` | Tight Low-Scoring (Under) | مباراة مغلقة قليلة الأهداف |
+| `admin.plannerIntel.tagEuropeanSandwich` | European Midweek Sandwich | ضغط أوروبي (مخاطرة إراحة) |
+| `admin.plannerIntel.tagMustWin` | Must-Win Motivation | دافع حسم لقب / هبوط |
+| `admin.plannerIntel.tagDeadRubber` | Dead-Rubber Rotation | مباراة تحصيل حاصل (مداورة) |
 
 #### admin.askMonitor
 
@@ -4521,6 +4583,14 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.teamBarFtSingle` | 1 FT | تبديل واحد |
 | `ask.teamBarFtPlural` | {ft} FT | {ft} تبديلات |
 | `ask.teamBarRank` | Rank {rank} | الترتيب {rank} |
+| `ask.teamBarModeDraft` | Planner Draft | مسودة المخطط |
+| `ask.teamBarModeOfficial` | Official FPL | التشكيلة الرسمية |
+| `ask.teamBarDraftSwitchToOfficial` | Switch to Official FPL squad | التبديل إلى التشكيلة الرسمية من FPL |
+| `ask.teamBarDraftSwitchToDraft` | Use Planner Draft ({name}) | استخدام مسودة المخطط ({name}) |
+| `ask.teamBarDraftMeta` | {moves} planned moves | {moves} تبديلات مخطّطة |
+| `ask.teamBarDraftChipsMeta` | {chips} planned chips | {chips} خواص مخطّطة |
+| `ask.teamBarPreDeadlineHint` | Official FPL hides pre-deadline moves — sync your active moves in Team Planner for 100% live advice. | فانتازي الرسمي لا يكشف تبديلاتك قبل الديدلاين — خطّط تبديلاتك في مخطط التشكيلة لتحصل على تحليل متطابق 100%. |
+| `ask.teamBarPreDeadlineCta` | Open Planner | افتح المخطط |
 | `ask.fplDialogTitle` | Enter your FPL Team ID | أدخل رقم فريقك (FPL ID) |
 | `ask.fplDialogDesc` | Paste your official FPL ID or team URL to get personalized captaincy, transfers, hits, chips, and live rank advice — no sign-in required. | أدخل رقم فريقك الرسمي أو رابط التشكيلة لتحصل على نصائح مخصصة للكابتنة والتبديلات والأسعار واللايف — بدون اشتراط تسجيل الدخول. |
 | `ask.fplInputPlaceholder` | e.g. 696395 or fantasy.premierleague.com/entry/... | مثال: 696395 أو رابط فريقك في الفانتازي |
@@ -4640,6 +4710,14 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.verdictBlocked` | Not Allowed | غير مسموح |
 | `ask.cards.verdictHitWorthIt` | Hit Worth It | السالب يستحق |
 | `ask.cards.verdictTargetRoute` | Target Route | مسار الشراء |
+| `ask.cards.verdictCrisisChip` | Chip Recommended | تفعيل خاصية |
+| `ask.cards.verdictBalanceBudget` | Balance Budget | ضبط الميزانية |
+| `ask.cards.transferCrisisChipCta` | Open {chip} in Planner | فعّل {chip} في المخطط |
+| `ask.cards.transferPlannedWcNote` | Dead-ending into GW {gw} Wildcard ({gws}-GW window) | تخطيط مؤقت قبل وايلدكارد الجولة {gw} (أفق {gws} جولات) |
+| `ask.cards.transferPlannedFhNote` | Skipping planned GW {gw} Free Hit | تم تخطّي فري هيت الجولة {gw} في الحساب |
+| `ask.cards.transferPlannedBbNote` | Prepping all 15 slots for GW {gw} Bench Boost | تجهيز كل الـ 15 لاعباً لبنش بوست الجولة {gw} |
+| `ask.cards.transferRollLookaheadTitle` | Roll → GW {nextGw} ({ft} FT) | ترحيل ← الجولة {nextGw} ({ft} تبديلات) |
+| `ask.cards.transferRollLookaheadBody` | Unlocks free 2-move combo: {moves} (+{gain} xP) | يفتح لك تبديلين مجانيين: {moves} (+{gain} نقطة) |
 | `ask.cards.compareTitle` | Head-to-Head · Next {gws} GWs | مقارنة مباشرة · الجولات الـ {gws} القادمة |
 | `ask.cards.compareFullCta` | Full Compare | مقارنة كاملة |
 | `ask.cards.dossierTitle` | Player Dossier · Next {gws} GWs | ملف اللاعب · الجولات الـ {gws} القادمة |
@@ -4730,7 +4808,26 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.chipBlocked` | Bench not ready | الدكة غير جاهزة |
 | `ask.cards.chipBlockedGeneric` | Blocked now | غير متاحة الآن |
 | `ask.cards.chipUsed` | Used | مُستخدمة |
+| `ask.cards.chipHalfTag` | H{half} | الدور {half} |
+| `ask.cards.chipDgwTag` | DGW | دبل |
 | `ask.cards.chipGain` | +{pts} xP | +{pts} نقطة |
+| `ask.cards.specialGwsTitle` | Double & Blank Gameweeks · GW {from}–{to} | جولات الدابل والبلانك · الجولة {from}–{to} |
+| `ask.cards.specialGwsOpenPlanner` | Plan in Planner | خطّط في المخطط |
+| `ask.cards.specialGwsNoneTitle` | No Official DGW or BGW Announced Yet | لا توجد جولات دابل أو بلانك معلنة رسمياً بعد |
+| `ask.cards.specialGwsNoneBody` | All remaining fixtures from GW {from} to GW {to} are currently standard single-match Gameweeks. DoctorFPL auto-syncs the official FPL schedule every 2 hours and updates xPts, Chip Radar, Captaincy, and Transfers immediately once postponements or doubles are announced. | كل الجولات المتبقية من الجولة {from} إلى الجولة {to} تسير حالياً بمباراة واحدة لكل نادٍ. يحدّث دكتور فانتازي الجدول تلقائياً من FPL كل ساعتين، وفور الإعلان عن أي دابل أو بلانك تتحدث توقعات النقاط ورادار الخواص والكابتن والتغييرات مباشرة. |
+| `ask.cards.specialGwsGwBadge` | GW {gw} | الجولة {gw} |
+| `ask.cards.specialGwsKindDgw` | Double GW | جولة دبل |
+| `ask.cards.specialGwsKindBgw` | Blank GW | جولة بلانك |
+| `ask.cards.specialGwsKindMixed` | DGW + BGW | دبل + بلانك |
+| `ask.cards.specialGwsChipHint` | Chip watch: {chip} | خاصية مقترحة: {chip} |
+| `ask.cards.specialGwsConfirmedBadge` | Confirmed | مؤكد رسمياً |
+| `ask.cards.specialGwsProjectedBadge` | Projected {pct}% | متوقع {pct}% |
+| `ask.cards.specialGwsDgwClubsLabel` | Doubling ({count}) | أندية الدابل ({count}) |
+| `ask.cards.specialGwsBgwClubsLabel` | Blanking ({count}) | أندية البلانك ({count}) |
+| `ask.cards.specialGwsOwnedDgw` | Your DGW players ({count}): {players} | لاعبوك في الدابل ({count}): {players} |
+| `ask.cards.specialGwsOwnedBgw` | Your BGW players ({count}): {players} | لاعبوك في البلانك ({count}): {players} |
+| `ask.cards.specialGwsOwnedZeroDgw` | Your squad currently has 0 doubling players for GW {gw}. | لا تملك حالياً أي لاعب من أندية دبل الجولة {gw}. |
+| `ask.cards.specialGwsOwnedZeroBgw` | Your squad currently has 0 blanking players for GW {gw}. | لا يوجد لديك أي لاعب بلانك في الجولة {gw}. |
 | `ask.cards.intelTitle` | DoctorFPL Verified Intel | مصادر دكتور فانتازي الموثّقة |
 | `ask.cards.intelSourcePress` | Press Conference | مؤتمر صحفي |
 | `ask.cards.intelSourceLineup` | Predicted Lineup | تشكيلة متوقعة |
@@ -4931,4 +5028,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_5174 keys, generated from `src/i18n/dictionaries/en.ts`._
+_5297 keys, generated from `src/i18n/dictionaries/en.ts`._

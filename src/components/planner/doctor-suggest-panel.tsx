@@ -24,6 +24,7 @@ import {
   FPL_FINAL_GW,
   getPlayerGwXpts,
   getPlayerHorizonXpts,
+  resolveTransferPriceUrgency,
   solveTargetPlayerRoutes,
 } from "@/lib/planner-engine";
 import type {
@@ -38,6 +39,7 @@ import type {
   PlannerDataset,
   PlannerGwFixtureTile,
   PlannerNextGwSlot,
+  PlannerPriceSignalMap,
   PlannerTransferMove,
   ResolvedPlannerGwState,
   SmartUpgradeReasonKind,
@@ -46,6 +48,7 @@ import {
   normalizeSearchToken,
   playerArabicFallback,
 } from "@/lib/player-names";
+import type { FplChipCode } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 
 type SuggestSubMode = "advice" | "unlock";
@@ -610,6 +613,8 @@ export function DoctorSuggestPanel({
   dataset,
   gwState,
   report,
+  priceSignalsById,
+  plannedChipsByGw,
   isFreeSetupGw,
   onExecuteComboMoves,
   onSwapStarterBench,
@@ -620,6 +625,8 @@ export function DoctorSuggestPanel({
   dataset: PlannerDataset;
   gwState: ResolvedPlannerGwState;
   report: DoctorSuggestReport;
+  priceSignalsById?: PlannerPriceSignalMap;
+  plannedChipsByGw?: Partial<Record<number, FplChipCode | null>>;
   isFreeSetupGw: boolean;
   onExecuteComboMoves: (moves: ReadonlyArray<PlannerTransferMove>) => void;
   onSwapStarterBench: (starterId: number, benchId: number) => boolean;
@@ -701,8 +708,9 @@ export function DoctorSuggestPanel({
       gwState,
       dataset,
       isFreeSetupGw,
+      plannedChipsByGw,
     });
-  }, [selectedTargetId, gwState, dataset, isFreeSetupGw]);
+  }, [selectedTargetId, gwState, dataset, isFreeSetupGw, plannedChipsByGw]);
 
   const verdictContent = useMemo(() => {
     const v = dsCopy.verdict;
@@ -785,6 +793,33 @@ export function DoctorSuggestPanel({
     );
   }
 
+  const renderPriceUrgencyBadge = (
+    legs: ReadonlyArray<DoctorTransferLeg>
+  ) => {
+    const outIds = legs.map((l) => l.outPlayer.player.id);
+    const inIds = legs.map((l) => l.inPlayer.id);
+    const res = resolveTransferPriceUrgency(outIds, inIds, priceSignalsById);
+    if (!res || !res.playerName || res.urgency === "safe_to_wait") {
+      return null;
+    }
+    const isRise = res.urgency === "buy_tonight";
+    return (
+      <span
+        className={cn(
+          "rounded-md px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold",
+          isRise
+            ? "bg-gold-soft text-navy"
+            : "bg-destructive/12 text-destructive"
+        )}
+      >
+        {format(
+          isRise ? dsCopy.plans.priceBuyTonight : dsCopy.plans.priceSellTonight,
+          { player: res.playerName }
+        )}
+      </span>
+    );
+  };
+
   const renderPlanCard = (plan: DoctorComboPlan, idx: number) => {
     const netVal = plan.horizonXiNetGain;
     const netSign = netVal >= 0 ? "+" : "";
@@ -815,6 +850,7 @@ export function DoctorSuggestPanel({
                 ? dsCopy.plans.freeTag
                 : format(dsCopy.plans.hitTag, { cost: plan.extraHitCost })}
             </span>
+            {renderPriceUrgencyBadge(plan.legs)}
           </div>
 
           <button
@@ -970,6 +1006,61 @@ export function DoctorSuggestPanel({
             <p className="mt-0.5 text-xs leading-relaxed text-white/80">
               {verdictContent.body}
             </p>
+
+            {/* Planned-Chip Horizon Notice (Dead-End WC / Skip FH / Prep BB) */}
+            {report.plannedChipContext ? (
+              <div className="mt-2 flex items-start gap-1.5 rounded-xl border border-gold/35 bg-gold/15 px-2.5 py-1.5 text-[length:var(--text-gw-sub)] leading-snug font-bold text-white/95">
+                <Zap
+                  aria-hidden="true"
+                  className="mt-0.5 size-3.5 shrink-0 text-gold"
+                />
+                <span>
+                  {report.plannedChipContext.kind === "dead_end_wc"
+                    ? format(dsCopy.plannedChip.deadEndWc, {
+                        gw: report.plannedChipContext.chipGw,
+                        gws: report.horizonGwsCount,
+                      })
+                    : report.plannedChipContext.kind === "skip_fh"
+                      ? format(dsCopy.plannedChip.skipFh, {
+                          gw: report.plannedChipContext.chipGw,
+                        })
+                      : format(dsCopy.plannedChip.prepBb, {
+                          gw: report.plannedChipContext.chipGw,
+                        })}
+                </span>
+              </div>
+            ) : null}
+
+            {/* Multi-GW Roll -> Free 2-Move Lookahead Callout */}
+            {report.rollIntoNextGwTip ? (
+              <div className="mt-2 rounded-xl border border-sky-bright/35 bg-sky-bright/12 px-2.5 py-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[length:var(--text-gw-sub)] font-extrabold text-sky-bright">
+                    {format(dsCopy.rollLookahead.badge, {
+                      nextGw: report.rollIntoNextGwTip.nextGw,
+                      ft: report.rollIntoNextGwTip.nextGwFreeTransfers,
+                    })}
+                  </span>
+                  {report.rollIntoNextGwTip.hasDgwTarget ? (
+                    <span className="rounded-md bg-pitch px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-navy-deep">
+                      {dsCopy.rollLookahead.dgwTag}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-0.5 text-[length:var(--text-gw-sub)] leading-snug font-semibold text-white/90">
+                  {format(dsCopy.rollLookahead.body, {
+                    nextGw: report.rollIntoNextGwTip.nextGw,
+                    moves: report.rollIntoNextGwTip.legs
+                      .map(
+                        (leg) =>
+                          `${leg.outPlayer.webName} → ${leg.inPlayer.webName}`
+                      )
+                      .join(" + "),
+                    gain: report.rollIntoNextGwTip.nextGwHorizonGain.toFixed(1),
+                  })}
+                </p>
+              </div>
+            ) : null}
 
             {/* Free Bench Fix Callout (Before Spending Any Transfer!) */}
             {report.benchCoverTip ? (
@@ -1559,6 +1650,7 @@ export function DoctorSuggestPanel({
                                   cost: route.extraHitCost,
                                 })}
                           </span>
+                          {renderPriceUrgencyBadge(route.legs)}
                         </div>
 
                         <button

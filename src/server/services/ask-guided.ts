@@ -26,6 +26,9 @@ import {
   type AskPositionId,
   type AskScoutSortBy,
   type AskSiteGuideBlock,
+  type AskSpecialGwClubDigest,
+  type AskSpecialGwItem,
+  type AskSpecialGwsBlock,
   type AskUiBlock,
 } from "@/lib/ask-types";
 import {
@@ -42,7 +45,7 @@ import {
   resolveWindowGameweeks,
 } from "@/lib/fdr-model";
 import { normalizeSearchToken, playerArabicFallback } from "@/lib/player-names";
-import { FPL_FINAL_GW } from "@/lib/planner-engine";
+import { DEFAULT_DOCTOR_HORIZON_GWS, FPL_FINAL_GW } from "@/lib/planner-engine";
 import {
   faqCategoryToGuidedKey,
   getActiveAskCustomFaqById,
@@ -620,6 +623,14 @@ export async function buildAskGuidedBootstrap(
       labelEn: format(enQ.gwFixturesLabel, { gw }),
       subtitleAr: arQ.gwFixturesSub,
       subtitleEn: enQ.gwFixturesSub,
+    },
+    {
+      id: "dgw_bgw_radar",
+      category: "fixtures_clubs",
+      labelAr: arQ.dgwBgwRadarLabel,
+      labelEn: enQ.dgwBgwRadarLabel,
+      subtitleAr: arQ.dgwBgwRadarSub,
+      subtitleEn: enQ.dgwBgwRadarSub,
     },
     {
       id: "fdr_swings",
@@ -1330,7 +1341,7 @@ export async function answerAskGuidedQuestion(input: {
       {
         mode: "best_moves",
         gwId: ctx.openGwId,
-        horizonGws: 5,
+        horizonGws: DEFAULT_DOCTOR_HORIZON_GWS,
       },
       ctx
     );
@@ -1391,7 +1402,7 @@ export async function answerAskGuidedQuestion(input: {
         mode: "replace_player",
         sellPlayer: targetPlayer.webName,
         gwId: ctx.openGwId,
-        horizonGws: 5,
+        horizonGws: DEFAULT_DOCTOR_HORIZON_GWS,
       },
       ctx
     );
@@ -1867,6 +1878,9 @@ export async function answerAskGuidedQuestion(input: {
     const rankStr = wi ? `#${numFmt.format(wi.projectedRank)}` : "—";
     const isCustomEvent = whatIfEvent !== "goal";
 
+    const useNeutralImpactCopy =
+      isCustomEvent || (wi !== null && wi.pointsDelta < 0);
+
     return {
       questionId,
       questionTextAr: isCustomEvent
@@ -1886,7 +1900,7 @@ export async function answerAskGuidedQuestion(input: {
             player: targetPlayer.webName,
           }),
       answerAr: wi
-        ? isCustomEvent
+        ? useNeutralImpactCopy
           ? format(arG.answers.liveWhatIfEventAnswer, {
               event: evLabelAr,
               player: targetPlayer.webName,
@@ -1904,7 +1918,7 @@ export async function answerAskGuidedQuestion(input: {
             player: targetPlayer.webName,
           }),
       answerEn: wi
-        ? isCustomEvent
+        ? useNeutralImpactCopy
           ? format(enG.answers.liveWhatIfEventAnswer, {
               event: evLabelEn,
               player: targetPlayer.webName,
@@ -2495,6 +2509,317 @@ export async function answerAskGuidedQuestion(input: {
       ],
       gwId: activeGw,
       personalized: false,
+    };
+  }
+
+  // ── 12B) Upcoming Double & Blank Gameweeks Radar (DGW & BGW) ─────────────
+  if (questionId === "dgw_bgw_radar") {
+    const fromGw = ctx.openGwId;
+    const toGw = FPL_FINAL_GW;
+    const items: AskSpecialGwItem[] = [];
+    let dgwGwCount = 0;
+    let bgwGwCount = 0;
+
+    for (let g = fromGw; g <= toGw; g += 1) {
+      const dgwClubs: AskSpecialGwClubDigest[] = [];
+      const bgwClubs: AskSpecialGwClubDigest[] = [];
+      const dgwTeamIds = new Set<number>();
+      const bgwTeamIds = new Set<number>();
+
+      for (const team of ctx.dataset.teams) {
+        const fxs = ctx.dataset.teamFixtures[team.id]?.[g] ?? [];
+        if (fxs.length >= 2) {
+          dgwTeamIds.add(team.id);
+          dgwClubs.push({
+            teamId: team.id,
+            teamCode: team.code,
+            teamShort: team.shortName,
+            fixtureCount: fxs.length,
+          });
+        } else if (fxs.length === 0) {
+          bgwTeamIds.add(team.id);
+          bgwClubs.push({
+            teamId: team.id,
+            teamCode: team.code,
+            teamShort: team.shortName,
+            fixtureCount: 0,
+          });
+        }
+      }
+
+      if (dgwClubs.length === 0 && bgwClubs.length === 0) continue;
+      if (dgwClubs.length > 0) dgwGwCount += 1;
+      if (bgwClubs.length > 0) bgwGwCount += 1;
+
+      const ownedDgwPlayers =
+        linked && ctx.openGwState
+          ? ctx.openGwState.squad
+              .filter((m) => dgwTeamIds.has(m.player.team.id))
+              .map((m) => m.player.webName)
+          : [];
+      const ownedBgwPlayers =
+        linked && ctx.openGwState
+          ? ctx.openGwState.squad
+              .filter((m) => bgwTeamIds.has(m.player.team.id))
+              .map((m) => m.player.webName)
+          : [];
+
+      const chipHint: AskSpecialGwItem["chipHint"] =
+        bgwClubs.length >= 4 || ownedBgwPlayers.length >= 3
+          ? "FH"
+          : dgwClubs.length >= 4 && ownedDgwPlayers.length >= 5
+            ? "BB"
+            : dgwClubs.length >= 2
+              ? "TC"
+              : null;
+
+      items.push({
+        gwId: g,
+        kind:
+          dgwClubs.length > 0 && bgwClubs.length > 0
+            ? "mixed"
+            : dgwClubs.length > 0
+              ? "dgw"
+              : "bgw",
+        dgwClubs,
+        bgwClubs,
+        ownedDgwPlayers,
+        ownedBgwPlayers,
+        chipHint,
+        isProjected: false,
+      });
+    }
+
+    // Merge unconfirmed Admin-curated Projected DGW/BGW windows cleanly separated from official GWs
+    const officialGwIds = new Set(items.map((it) => it.gwId));
+    const teamById = new Map(ctx.dataset.teams.map((t) => [t.id, t]));
+    let projectedCount = 0;
+    for (const proj of ctx.dataset.projectedSchedule ?? []) {
+      if (proj.gwId < fromGw || proj.gwId > toGw) continue;
+      if (officialGwIds.has(proj.gwId)) continue;
+      const projClubs: AskSpecialGwClubDigest[] = proj.teamIds
+        .map((tid) => teamById.get(tid))
+        .filter((t): t is NonNullable<typeof t> => Boolean(t))
+        .map((t) => ({
+          teamId: t.id,
+          teamCode: t.code,
+          teamShort: t.shortName,
+          fixtureCount: proj.kind === "bgw" ? 0 : 2,
+        }));
+      const projTeamSet = new Set(projClubs.map((c) => c.teamId));
+      const ownedProjPlayers =
+        linked && ctx.openGwState
+          ? ctx.openGwState.squad
+              .filter((m) => projTeamSet.has(m.player.team.id))
+              .map((m) => m.player.webName)
+          : [];
+      const chipHint: AskSpecialGwItem["chipHint"] =
+        proj.kind === "bgw"
+          ? "FH"
+          : proj.kind === "dgw"
+            ? projClubs.length >= 4
+              ? "BB"
+              : "TC"
+            : "FH";
+      projectedCount += 1;
+      items.push({
+        gwId: proj.gwId,
+        kind: proj.kind,
+        dgwClubs: proj.kind === "bgw" ? [] : projClubs,
+        bgwClubs: proj.kind === "dgw" ? [] : projClubs,
+        ownedDgwPlayers: proj.kind === "bgw" ? [] : ownedProjPlayers,
+        ownedBgwPlayers: proj.kind === "dgw" ? [] : ownedProjPlayers,
+        chipHint,
+        isProjected: true,
+        probabilityPct: proj.probabilityPct,
+        noteAr: proj.noteAr || undefined,
+        noteEn: proj.noteEn || undefined,
+      });
+    }
+    items.sort((a, b) => a.gwId - b.gwId);
+
+    const block: AskSpecialGwsBlock = {
+      kind: "special_gws",
+      fromGw,
+      toGw,
+      linked,
+      items: items.slice(0, 8),
+      plannerHref: "/planner",
+    };
+
+    let answerAr: string;
+    let answerEn: string;
+    if (items.length === 0) {
+      answerAr = format(arG.answers.dgwBgwNoneAnswer, { from: fromGw, to: toGw });
+      answerEn = format(enG.answers.dgwBgwNoneAnswer, { from: fromGw, to: toGw });
+    } else if (dgwGwCount === 0 && bgwGwCount === 0 && projectedCount > 0) {
+      const topProj = items[0]!;
+      const arCards = getDictionary("ar").ask.cards;
+      const enCards = getDictionary("en").ask.cards;
+      const kindAr =
+        topProj.kind === "dgw"
+          ? arCards.specialGwsKindDgw
+          : topProj.kind === "bgw"
+            ? arCards.specialGwsKindBgw
+            : arCards.specialGwsKindMixed;
+      const kindEn =
+        topProj.kind === "dgw"
+          ? enCards.specialGwsKindDgw
+          : topProj.kind === "bgw"
+            ? enCards.specialGwsKindBgw
+            : enCards.specialGwsKindMixed;
+      answerAr = format(arG.answers.dgwBgwProjectedOnlyAnswer, {
+        from: fromGw,
+        to: toGw,
+        count: projectedCount,
+        gw: topProj.gwId,
+        kind: kindAr,
+        pct: topProj.probabilityPct ?? 60,
+      });
+      answerEn = format(enG.answers.dgwBgwProjectedOnlyAnswer, {
+        from: fromGw,
+        to: toGw,
+        count: projectedCount,
+        gw: topProj.gwId,
+        kind: kindEn,
+        pct: topProj.probabilityPct ?? 60,
+      });
+    } else {
+      const linesAr: string[] = [
+        format(arG.answers.dgwBgwSummaryAnswer, {
+          from: fromGw,
+          to: toGw,
+          dgwCount: dgwGwCount,
+          bgwCount: bgwGwCount,
+        }),
+      ];
+      const linesEn: string[] = [
+        format(enG.answers.dgwBgwSummaryAnswer, {
+          from: fromGw,
+          to: toGw,
+          dgwCount: dgwGwCount,
+          bgwCount: bgwGwCount,
+        }),
+      ];
+      const nextDgw = items.find((it) => !it.isProjected && it.dgwClubs.length > 0);
+      if (nextDgw) {
+        linesAr.push(
+          format(arG.answers.dgwBgwNextDgwBullet, {
+            gw: nextDgw.gwId,
+            clubs: nextDgw.dgwClubs.length,
+            squadPart: linked
+              ? format(arG.answers.dgwBgwSquadDgwPart, {
+                  count: nextDgw.ownedDgwPlayers.length,
+                })
+              : "",
+          })
+        );
+        linesEn.push(
+          format(enG.answers.dgwBgwNextDgwBullet, {
+            gw: nextDgw.gwId,
+            clubs: nextDgw.dgwClubs.length,
+            squadPart: linked
+              ? format(enG.answers.dgwBgwSquadDgwPart, {
+                  count: nextDgw.ownedDgwPlayers.length,
+                })
+              : "",
+          })
+        );
+      }
+      const nextBgw = items.find((it) => !it.isProjected && it.bgwClubs.length > 0);
+      if (nextBgw) {
+        linesAr.push(
+          format(arG.answers.dgwBgwNextBgwBullet, {
+            gw: nextBgw.gwId,
+            clubs: nextBgw.bgwClubs.length,
+            squadPart: linked
+              ? format(arG.answers.dgwBgwSquadBgwPart, {
+                  count: nextBgw.ownedBgwPlayers.length,
+                })
+              : "",
+          })
+        );
+        linesEn.push(
+          format(enG.answers.dgwBgwNextBgwBullet, {
+            gw: nextBgw.gwId,
+            clubs: nextBgw.bgwClubs.length,
+            squadPart: linked
+              ? format(enG.answers.dgwBgwSquadBgwPart, {
+                  count: nextBgw.ownedBgwPlayers.length,
+                })
+              : "",
+          })
+        );
+      }
+      const nextProj = items.find((it) => it.isProjected);
+      if (nextProj) {
+        const arCards = getDictionary("ar").ask.cards;
+        const enCards = getDictionary("en").ask.cards;
+        const pKindAr =
+          nextProj.kind === "dgw"
+            ? arCards.specialGwsKindDgw
+            : nextProj.kind === "bgw"
+              ? arCards.specialGwsKindBgw
+              : arCards.specialGwsKindMixed;
+        const pKindEn =
+          nextProj.kind === "dgw"
+            ? enCards.specialGwsKindDgw
+            : nextProj.kind === "bgw"
+              ? enCards.specialGwsKindBgw
+              : enCards.specialGwsKindMixed;
+        linesAr.push(
+          format(arG.answers.dgwBgwProjectedBullet, {
+            gw: nextProj.gwId,
+            kind: pKindAr,
+            pct: nextProj.probabilityPct ?? 60,
+          })
+        );
+        linesEn.push(
+          format(enG.answers.dgwBgwProjectedBullet, {
+            gw: nextProj.gwId,
+            kind: pKindEn,
+            pct: nextProj.probabilityPct ?? 60,
+          })
+        );
+      }
+      answerAr = linesAr.join("\n\n");
+      answerEn = linesEn.join("\n\n");
+    }
+
+    return {
+      questionId,
+      questionTextAr: arG.questions.dgwBgwRadarLabel,
+      questionTextEn: enG.questions.dgwBgwRadarLabel,
+      answerAr,
+      answerEn,
+      blocks: [block],
+      followUps: [
+        {
+          questionId: "my_chips",
+          labelAr: arG.questions.myChipsLabel,
+          labelEn: enG.questions.myChipsLabel,
+        },
+        ...(linked
+          ? [
+              {
+                questionId: "my_best_transfer",
+                labelAr: format(arG.questions.myTransferLabel, {
+                  gw: ctx.openGwId,
+                }),
+                labelEn: format(enG.questions.myTransferLabel, {
+                  gw: ctx.openGwId,
+                }),
+              },
+            ]
+          : []),
+        {
+          questionId: "fdr_swings",
+          labelAr: arG.questions.fdrSwingsLabel,
+          labelEn: enG.questions.fdrSwingsLabel,
+        },
+      ],
+      gwId: ctx.openGwId,
+      personalized: linked,
     };
   }
 

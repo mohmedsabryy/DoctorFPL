@@ -1,5 +1,10 @@
 import { fetchElementSummary } from "@/lib/fpl-api";
 import { cacheGet, cacheSet } from "@/lib/fpl-cache";
+import {
+  resolveEffectiveStatusWithOverride,
+  type MatchContextTag,
+  type PlayerAvailabilityOverrideEntry,
+} from "@/lib/planner-intel-types";
 import { prisma } from "@/lib/prisma";
 import { playerBadgeSummary } from "@/lib/player-badges";
 import type {
@@ -18,6 +23,7 @@ import {
   type PlayerGwHistoryPoint,
 } from "@/lib/xpts";
 import { cachedRead, TAGS } from "./cache";
+import { loadPlannerIntelConfig } from "./planner-intel";
 import {
   FRESHNESS_MS,
   freshnessMeta,
@@ -313,7 +319,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
   const syncedFixtureIds = new Set<number>();
   const fixtureTeamXg = new Map<number, Map<number, number>>();
 
-  const [statRows, publishedLineupRows] = await Promise.all([
+  const [statRows, publishedLineupRows, intelConfig] = await Promise.all([
     finishedGameweeks.length > 0
       ? prisma.playerGameweekStat.findMany({
           where: { gameweekId: { in: finishedGameweeks.map((row) => row.id) } },
@@ -345,7 +351,22 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
         },
       },
     }),
+    loadPlannerIntelConfig(),
   ]);
+
+  const overrideByPlayerId = new Map<number, PlayerAvailabilityOverrideEntry>();
+  for (const ov of intelConfig.availabilityOverrides) {
+    if (ov.gwId === transfersGameweekId) {
+      overrideByPlayerId.set(ov.playerId, ov);
+    }
+  }
+  const matchContextByTeamGw: Record<string, MatchContextTag> = {};
+  for (const mc of intelConfig.matchContexts) {
+    if (mc.gwId >= transfersGameweekId) {
+      matchContextByTeamGw[`${mc.teamId}:${mc.gwId}`] = mc.tag;
+    }
+  }
+  const hasMatchContexts = Object.keys(matchContextByTeamGw).length > 0;
 
   const publishedLineupTeamIds = new Set<number>();
   const predictedStarterIds = new Set<number>();
@@ -820,13 +841,25 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     }
     const netTransfersEvent = transfersInEvent - transfersOutEvent;
 
+    const activeOverride = overrideByPlayerId.get(player.id) ?? null;
+    const effectiveAvail = resolveEffectiveStatusWithOverride({
+      status: player.status,
+      chanceOfPlaying: player.chanceOfPlaying,
+      override: activeOverride,
+      openGwId: transfersGameweekId,
+    });
+
     const xPtsBreakdown = calculatePlayerNextGwXpts(
       {
         positionId: player.position.id,
         teamId: player.team.id,
         nowCost: player.nowCost,
-        status: player.status,
-        chanceOfPlaying: player.chanceOfPlaying,
+        status: effectiveAvail.status,
+        chanceOfPlaying: effectiveAvail.chanceOfPlaying,
+        availabilityOverride: activeOverride
+          ? { gwId: activeOverride.gwId, status: activeOverride.status }
+          : null,
+        ...(hasMatchContexts ? { matchContextByTeamGw } : {}),
         minutes: player.minutes,
         starts,
         teamFinishedFixtures,
@@ -889,7 +922,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     const badges = playerBadgeSummary({
       minutes: player.minutes,
       teamFinishedFixtures,
-      status: player.status,
+      status: effectiveAvail.status,
       selectedByPercent,
       form,
     });
@@ -979,8 +1012,8 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
       freekicksOrder,
       news: player.news,
       newsAr: player.newsAr,
-      status: player.status,
-      chanceOfPlaying: player.chanceOfPlaying,
+      status: effectiveAvail.status,
+      chanceOfPlaying: effectiveAvail.chanceOfPlaying,
       teamFinishedFixtures,
       nextFixtures,
       next3Average: teamNext3Average.get(player.team.id) ?? null,
@@ -993,7 +1026,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
   return { data: rows, meta };
 }
 
-export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v14"], {
+export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v16"], {
   revalidate: 3600,
   tags: [TAGS.bootstrap, TAGS.fixtures, TAGS.content],
 });

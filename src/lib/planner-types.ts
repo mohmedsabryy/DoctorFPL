@@ -1,6 +1,10 @@
 import type { FixtureDifficulty } from "@/components/fdr/palette";
 import type { FdrDataset } from "./fdr-model";
 import type { FplPositionId } from "./fpl-rules";
+import type {
+  ProjectedChipAdvisory,
+  ProjectedSpecialGwEntry,
+} from "./planner-intel-types";
 import type { PlayerBoardItem, PlayerTeamRef } from "./player-types";
 import type { FplChipCode } from "./profile";
 
@@ -187,6 +191,8 @@ export type PlannerDataset = {
   clubHealthByTeamId?: Record<number, PlannerClubHealth>;
   /** Embedded 20-club / 380-fixture schedule dataset for below-pitch GW Fixtures & FDR Matrix tabs. */
   fdrDataset?: FdrDataset;
+  /** Admin-curated Projected DGW/BGW advisory windows before official FPL scheduling. */
+  projectedSchedule?: ProjectedSpecialGwEntry[];
 };
 
 export type PlannerSquadMember = {
@@ -578,6 +584,23 @@ export type DoctorTargetSolverResult = {
   routes: DoctorTargetRoute[];
 };
 
+export type DoctorPlannedChipContext = {
+  kind: "dead_end_wc" | "skip_fh" | "prep_bb";
+  chipGw: number;
+};
+
+export type DoctorRollNextGwTip = {
+  nextGw: number;
+  nextGwFreeTransfers: number;
+  legs: Array<{
+    outPlayer: PlannerPlayer;
+    inPlayer: PlannerPlayer;
+  }>;
+  nextGwHorizonGain: number;
+  edgeOverActingNow: number;
+  hasDgwTarget: boolean;
+};
+
 export type DoctorSuggestReport = {
   verdictKind: DoctorVerdictKind;
   ftRemaining: number;
@@ -587,6 +610,10 @@ export type DoctorSuggestReport = {
   horizonGwsCount: number;
   benchCoverTip: DoctorBenchCoverTip | null;
   holdShieldTip: DoctorHoldShieldTip | null;
+  /** Surfaces active multi-GW planned-chip awareness (Dead-End before WC, Skip FH GW, or Prep BB). */
+  plannedChipContext?: DoctorPlannedChipContext | null;
+  /** Multi-GW lookahead: rolling FT this GW unlocks a stronger free 2-move combo next GW. */
+  rollIntoNextGwTip?: DoctorRollNextGwTip | null;
   captaincy: DoctorCaptaincyAdvice;
   comboPlans: DoctorComboPlan[];
   singleAlternatives: DoctorTransferLeg[];
@@ -612,6 +639,24 @@ export type ChipTipItem = {
   isDgwChip?: boolean;
   fhReason?: "blank_wave" | "dgw_surge" | "fixture_bottleneck";
   dgwTeamsCount?: number;
+  requiresPrecedingWc?: boolean;
+};
+
+export type PlannerPriceUrgencyKind =
+  | "buy_tonight"
+  | "sell_tonight"
+  | "safe_to_wait";
+
+export type PlannerPriceSignalEntry = {
+  webName: string;
+  tonightLikelihood: number;
+};
+
+export type PlannerPriceSignalMap = Record<number, PlannerPriceSignalEntry>;
+
+export type PlannerPriceUrgencyResult = {
+  urgency: PlannerPriceUrgencyKind;
+  playerName: string | null;
 };
 
 export type ChipRadarRecommendation = {
@@ -625,4 +670,6 @@ export type ChipRadarRecommendation = {
   } | null;
   expiringHalf1Chips: FplChipCode[];
   gwsLeftInHalf1: number;
+  /** Advisory projected DGW/BGW windows in the active chip half (unconfirmed, distinct from official). */
+  projectedAdvisories?: ProjectedChipAdvisory[];
 };

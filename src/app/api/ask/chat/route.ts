@@ -26,6 +26,7 @@ import {
   ASK_VISITOR_COOKIE,
   type AskChatHistoryTurn,
   type AskChatRequest,
+  type AskDraftMode,
   type AskStreamEvent,
 } from "@/lib/ask-types";
 import { clientIp } from "@/lib/client-ip";
@@ -114,6 +115,10 @@ export async function POST(request: Request) {
     typeof body.fplManagerId === "number" && isValidManagerId(body.fplManagerId)
       ? body.fplManagerId
       : undefined;
+  const draftMode: AskDraftMode =
+    body.draftMode === "draft" || body.draftMode === "official"
+      ? body.draftMode
+      : "auto";
 
   const actor = await resolveAskActor(request, overrideFplId);
 
@@ -319,6 +324,8 @@ export async function POST(request: Request) {
           locale,
           fplManagerId: actor.fplManagerId,
           managerSource: actor.managerSource,
+          userId: actor.userId,
+          draftMode,
         });
 
         const result = await runAskDoctorOrchestrator({

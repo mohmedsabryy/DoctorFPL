@@ -927,7 +927,8 @@ export function LiveWhatIfPanel({
     const simRank = lookupWhatIfCurveRank(
       effectiveScore,
       rank.whatIfCurve,
-      rank.postSubsRank
+      rank.postSubsRank,
+      rank.totalManagers
     );
     const simGw = squad.netGwPoints + userExtraPts;
     const simSafety = Math.round(rank.safetyScore + fieldExtraPts);

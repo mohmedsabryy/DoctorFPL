@@ -306,7 +306,8 @@ export const LiveGwAudit = memo(function LiveGwAudit({
     const rankWithout = lookupWhatIfCurveRank(
       squad.liveTotalPoints - ptsDiff,
       rank.whatIfCurve,
-      rank.postSubsRank
+      rank.postSubsRank,
+      rank.totalManagers
     );
     return rankWithout - rank.postSubsRank;
   };

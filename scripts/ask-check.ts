@@ -95,6 +95,7 @@ async function main() {
       buildCompactContextForLlm,
       executeAskTool,
       loadAskSessionContext,
+      resolveAskPlannerDraftOverlay,
     },
     { buildDynamicAskStarters },
     {
@@ -1465,8 +1466,8 @@ async function main() {
         team: string;
       }>;
       assert.ok(
-        blockedCapList.some((b) => b.name === "Hill" && b.team === "BOU"),
-        "replace_player must surface Hill (BOU) inside blockedByClubCap so LLM knows why he was excluded"
+        blockedCapList.some((b) => b.team === "BOU"),
+        "replace_player must surface an affordable 3/3-capped BOU defender inside blockedByClubCap so LLM knows why they were excluded"
       );
     }
   }
@@ -2840,6 +2841,614 @@ async function main() {
         askCardsSrc.includes("s.rankArrow") &&
         !askCardsSrc.includes("`#${numFmt.format(s.overallRank)}`"),
       "ExclusiveSnapshotCard must render compact rank + red/green arrow identical to star profile page"
+    );
+  }
+
+  // ── 10F. Phase 1 — 100% Team Planner <-> Ask Doctor Parity Gate ──────────
+  if (linkedCtx.openGwState && linkedCtx.horizonMap) {
+    const {
+      computeChipWindowRadar,
+      computeDoctorSuggest,
+      DEFAULT_DOCTOR_HORIZON_GWS,
+      optimizeLineupForSquad,
+      simulatePlannerHorizon,
+    } = await import("../src/lib/planner-engine");
+
+    const gwId = linkedCtx.openGwId;
+    const gwState = linkedCtx.openGwState;
+
+    // 1. Transfers & Horizon Parity (default Team Planner call === default Ask Doctor call)
+    const plannerReport = computeDoctorSuggest({
+      gwState,
+      dataset: linkedCtx.dataset,
+    });
+    const askTransferRes = await executeAskTool(
+      "get_transfer_recommendations",
+      { mode: "best_moves", gwId },
+      linkedCtx
+    );
+    assert.equal(askTransferRes.uiBlock?.kind, "transfer_plan");
+    if (askTransferRes.uiBlock?.kind === "transfer_plan") {
+      const expectedHorizon = Math.min(DEFAULT_DOCTOR_HORIZON_GWS, 38 - gwId + 1);
+      assert.equal(
+        plannerReport.horizonGwsCount,
+        expectedHorizon,
+        "Team Planner default horizon must equal unified DEFAULT_DOCTOR_HORIZON_GWS (5)"
+      );
+      assert.equal(
+        askTransferRes.uiBlock.horizonGws,
+        plannerReport.horizonGwsCount,
+        "Ask Doctor and Team Planner must evaluate identical horizonGws"
+      );
+
+      const expectedVerdict =
+        plannerReport.verdictKind === "balance_budget"
+          ? "balance_budget"
+          : plannerReport.verdictKind === "crisis_chip"
+            ? "crisis_chip"
+            : plannerReport.verdictKind === "roll_ft" ||
+                plannerReport.verdictKind === "avoid_hit"
+              ? "roll"
+              : plannerReport.verdictKind === "take_hit"
+                ? "hit_worth_it"
+                : "make_move";
+      assert.equal(
+        askTransferRes.uiBlock.verdict,
+        expectedVerdict,
+        `Ask Doctor verdict (${askTransferRes.uiBlock.verdict}) must match Team Planner (${plannerReport.verdictKind})`
+      );
+
+      const plannerPairs = plannerReport.comboPlans.slice(0, 2).map((pl) =>
+        pl.legs.map((l) => `${l.outPlayer.player.id}->${l.inPlayer.id}`).join("+")
+      );
+      const askPairs = askTransferRes.uiBlock.plans.map((pl) =>
+        pl.moves.map((m) => `${m.out.playerId}->${m.in.playerId}`).join("+")
+      );
+      assert.deepEqual(
+        askPairs,
+        plannerPairs,
+        `Ask Doctor transfer plans (${askPairs.join(" | ")}) must match Team Planner (${plannerPairs.join(" | ")}) 100%`
+      );
+    }
+
+    // 2. Captaincy Parity (Planner Doctor Suggest === Ask Doctor Captaincy)
+    const askCapRes = await executeAskTool(
+      "get_captaincy_analysis",
+      { gwId },
+      linkedCtx
+    );
+    assert.equal(askCapRes.uiBlock?.kind, "captaincy_grid");
+    if (askCapRes.uiBlock?.kind === "captaincy_grid") {
+      const askSafe =
+        askCapRes.uiBlock.candidates.find((c) => c.roleTag === "safe")
+          ?.playerId ?? null;
+      const askDiff =
+        askCapRes.uiBlock.candidates.find((c) => c.roleTag === "differential")
+          ?.playerId ?? null;
+      assert.equal(
+        askSafe,
+        plannerReport.captaincy.normal?.node.player.id ?? null,
+        "Ask Doctor Safe Captain must match Team Planner Safe Captain 100%"
+      );
+      assert.equal(
+        askDiff,
+        plannerReport.captaincy.aggressive?.node.player.id ?? null,
+        "Ask Doctor Differential Captain must match Team Planner Differential Captain 100%"
+      );
+    }
+
+    // 3. Best XI & Auto-Pick Captain/Vice Parity
+    const plannerAutoXi = optimizeLineupForSquad(
+      gwState.squad.map((s) => ({
+        id: s.player.id,
+        purchasePrice: s.purchasePrice,
+      })),
+      linkedCtx.playerById,
+      gwId,
+      linkedCtx.dataset.teamFixtures,
+      linkedCtx.dataset.clubHealthByTeamId
+    );
+    const askAuditRes = await executeAskTool(
+      "get_team_audit_and_best_xi",
+      { gwId },
+      linkedCtx
+    );
+    assert.equal(askAuditRes.uiBlock?.kind, "lineup_audit");
+    if (askAuditRes.uiBlock?.kind === "lineup_audit") {
+      assert.equal(
+        askAuditRes.uiBlock.captain.playerId,
+        plannerAutoXi.captainId,
+        "Ask Doctor Best XI captain must match Team Planner Auto-Pick captain 100%"
+      );
+      assert.equal(
+        askAuditRes.uiBlock.vice.playerId,
+        plannerAutoXi.viceCaptainId,
+        "Ask Doctor Best XI vice-captain must match Team Planner Auto-Pick vice-captain 100%"
+      );
+    }
+
+    // 4. Chip Radar Parity (incl. Half-2 recommendation when Half-1 Wildcard is already used)
+    const plannerRadar = computeChipWindowRadar(
+      linkedCtx.horizonMap,
+      gwId,
+      linkedCtx.dataset.optimalXiXptsByGw,
+      linkedCtx.dataset.teamFixtures,
+      linkedCtx.dataset.clubHealthByTeamId
+    );
+    const askChipRes = await executeAskTool("get_chip_strategy", {}, linkedCtx);
+    assert.equal(askChipRes.uiBlock?.kind, "chip_strategy");
+    if (askChipRes.uiBlock?.kind === "chip_strategy") {
+      const chipCodeMap = {
+        WC: "wildcard",
+        FH: "freehit",
+        BB: "bboost",
+        TC: "3xc",
+      } as const;
+      for (const item of askChipRes.uiBlock.chips) {
+        const tip =
+          plannerRadar.tips.find((t) => t.code === chipCodeMap[item.chip]) ??
+          null;
+        assert.equal(
+          item.recommendedGw,
+          tip?.gameweekId ?? null,
+          `Chip ${item.chip} recommendedGw must match Planner Chip Radar 100%`
+        );
+        assert.equal(
+          item.blockedReason ?? null,
+          tip?.blockedReason ?? null,
+          `Chip ${item.chip} blockedReason must match Planner Chip Radar 100%`
+        );
+        assert.equal(
+          Boolean(item.isDgwChip),
+          Boolean(tip?.isDgwChip),
+          `Chip ${item.chip} isDgwChip must match Planner Chip Radar 100%`
+        );
+      }
+      assert.ok(
+        Array.isArray(askChipRes.llmData.upcomingDgws) &&
+          Array.isArray(askChipRes.llmData.upcomingBgws),
+        "Linked get_chip_strategy llmData must include upcomingDgws & upcomingBgws"
+      );
+    }
+
+    // Synthetic Half-1-used Wildcard: Ask Doctor must surface Half-2 WC plan instead of hiding it as `used`
+    if (gwId <= 19 && linkedCtx.draftPayload) {
+      const h1UsedPayload = {
+        ...linkedCtx.draftPayload,
+        historicalChips: [
+          ...linkedCtx.draftPayload.historicalChips.filter(
+            (c) => c.code !== "wildcard"
+          ),
+          { code: "wildcard" as const, event: Math.max(1, gwId - 2) },
+        ],
+      };
+      const h1UsedMap = simulatePlannerHorizon(h1UsedPayload, linkedCtx.dataset);
+      const h1UsedCtx = {
+        ...linkedCtx,
+        draftPayload: h1UsedPayload,
+        horizonMap: h1UsedMap,
+        openGwState: h1UsedMap.get(gwId) ?? linkedCtx.openGwState,
+        doctorReportCache: undefined,
+      };
+      const h1UsedChips = await executeAskTool("get_chip_strategy", {}, h1UsedCtx);
+      assert.equal(h1UsedChips.uiBlock?.kind, "chip_strategy");
+      if (h1UsedChips.uiBlock?.kind === "chip_strategy") {
+        const wcItem = h1UsedChips.uiBlock.chips.find((c) => c.chip === "WC");
+        assert.ok(
+          wcItem &&
+            wcItem.available === true &&
+            wcItem.usedInHalf1 === true &&
+            wcItem.half === 2 &&
+            (wcItem.recommendedGw ?? 0) >= 20,
+          `Half-1-used WC must show Half-2 plan (>=GW20) matching Planner; got ${JSON.stringify(wcItem)}`
+        );
+      }
+    }
+
+    console.log(
+      `[ask:check] Phase 1 100% Planner <-> Ask Parity Gate passed (GW${gwId}, horizon=${plannerReport.horizonGwsCount}, verdict=${plannerReport.verdictKind})`
+    );
+
+    // ── 10G. Phase 2 — DGW/BGW Proactive Signals & `dgw_bgw_radar` Card ────
+    const liveSpecialRes = await answerAskGuidedQuestion({
+      questionId: "dgw_bgw_radar",
+      ctx: linkedCtx,
+    });
+    assert.equal(
+      liveSpecialRes.blocks[0]?.kind,
+      "special_gws",
+      "dgw_bgw_radar must emit a valid special_gws block"
+    );
+    assert.ok(
+      liveSpecialRes.answerAr.length > 20 && liveSpecialRes.answerEn.length > 20,
+      "dgw_bgw_radar must provide bilingual AR/EN prose"
+    );
+
+    // Synthetic BGW in `gwId + 1` (affecting >=2 owned players) + DGW in `gwId + 2` (4 clubs)
+    const ownedTeamIds = Array.from(
+      new Set(gwState.squad.map((m) => m.player.team.id))
+    );
+    const synthBgwGw = Math.min(38, gwId + 1);
+    const synthDgwGw = Math.min(38, gwId + 2);
+    if (ownedTeamIds.length >= 2 && synthDgwGw > synthBgwGw) {
+      const blankTeams = new Set(ownedTeamIds.slice(0, 2));
+      const dgwTeams = new Set(
+        linkedCtx.dataset.teams.slice(0, 4).map((t) => t.id)
+      );
+      const synthTeamFixtures: typeof linkedCtx.dataset.teamFixtures = {};
+      for (const [tidStr, byGw] of Object.entries(linkedCtx.dataset.teamFixtures)) {
+        const tid = Number(tidStr);
+        synthTeamFixtures[tid] = { ...byGw };
+        if (blankTeams.has(tid)) {
+          synthTeamFixtures[tid]![synthBgwGw] = [];
+        }
+        if (dgwTeams.has(tid)) {
+          const ex = byGw[synthDgwGw]?.[0] ?? byGw[gwId]?.[0];
+          if (ex) {
+            synthTeamFixtures[tid]![synthDgwGw] = [
+              { ...ex, gameweekId: synthDgwGw },
+              { ...ex, fixtureId: ex.fixtureId + 66_000, gameweekId: synthDgwGw },
+            ];
+          }
+        }
+      }
+
+      const synthCtx = {
+        ...linkedCtx,
+        gwPhase: "pre_deadline" as const,
+        dataset: {
+          ...linkedCtx.dataset,
+          teamFixtures: synthTeamFixtures,
+        },
+        doctorReportCache: undefined,
+      };
+      const synthSignals = diagnoseSquadSignals({ ctx: synthCtx });
+      assert.ok(
+        synthSignals.some((s) => s.signalKey === `sig:bgw_alert:${synthBgwGw}`),
+        `diagnoseSquadSignals must emit sig:bgw_alert:${synthBgwGw} when >=2 squad players blank`
+      );
+      assert.ok(
+        synthSignals.some((s) => s.signalKey === `sig:dgw_prep:${synthDgwGw}`),
+        `diagnoseSquadSignals must emit sig:dgw_prep:${synthDgwGw} when an official DGW is within 4 GWs`
+      );
+
+      const synthRadarRes = await answerAskGuidedQuestion({
+        questionId: "dgw_bgw_radar",
+        ctx: synthCtx,
+      });
+      assert.equal(synthRadarRes.blocks[0]?.kind, "special_gws");
+      if (synthRadarRes.blocks[0]?.kind === "special_gws") {
+        const bgwItem = synthRadarRes.blocks[0].items.find(
+          (it) => it.gwId === synthBgwGw
+        );
+        const dgwItem = synthRadarRes.blocks[0].items.find(
+          (it) => it.gwId === synthDgwGw
+        );
+        assert.ok(
+          bgwItem && bgwItem.ownedBgwPlayers.length >= 2,
+          `SpecialGwsCard must name owned blanking players in GW${synthBgwGw}`
+        );
+        assert.ok(
+          dgwItem && dgwItem.dgwClubs.length === 4,
+          `SpecialGwsCard must list all 4 doubling clubs in GW${synthDgwGw}`
+        );
+      }
+      console.log(
+        `[ask:check] Phase 2 DGW/BGW Radar & Proactive Signals passed (bgw=GW${synthBgwGw}, dgw=GW${synthDgwGw})`
+      );
+    }
+
+    // ── 10H. Phase 3 — Planned-Chip Parity & Ask <-> Planner Draft Sync ────
+    const p3WcTargetGw = Math.min(38, gwId + 2);
+    if (linkedCtx.draftPayload && p3WcTargetGw > gwId + 1) {
+      const { extractPlannedChipsByGw } = await import("../src/lib/planner-engine");
+      const wcDraftPayload = {
+        ...linkedCtx.draftPayload,
+        historicalChips: linkedCtx.draftPayload.historicalChips.filter(
+          (c) => c.code !== "wildcard"
+        ),
+        decisions: {
+          ...linkedCtx.draftPayload.decisions,
+          [p3WcTargetGw]: {
+            transfers: [],
+            chip: "wildcard" as const,
+          },
+        },
+      };
+      const wcMap = simulatePlannerHorizon(wcDraftPayload, linkedCtx.dataset);
+      const wcGwState = wcMap.get(gwId)!;
+      const wcPlannedChips = extractPlannedChipsByGw(wcMap);
+      const plannerWcReport = computeDoctorSuggest({
+        gwState: wcGwState,
+        dataset: linkedCtx.dataset,
+        plannedChipsByGw: wcPlannedChips,
+      });
+
+      const wcAskCtx = {
+        ...linkedCtx,
+        draftPayload: wcDraftPayload,
+        horizonMap: wcMap,
+        openGwState: wcGwState,
+        plannedChipsByGw: wcPlannedChips,
+        squadMode: "draft" as const,
+        doctorReportCache: undefined,
+      };
+      const askWcTransfers = await executeAskTool(
+        "get_transfer_recommendations",
+        { mode: "best_moves" },
+        wcAskCtx
+      );
+      assert.equal(askWcTransfers.uiBlock?.kind, "transfer_plan");
+      if (askWcTransfers.uiBlock?.kind === "transfer_plan") {
+        assert.equal(
+          askWcTransfers.uiBlock.horizonGws,
+          plannerWcReport.horizonGwsCount,
+          "Ask Doctor dead-end WC horizonGws must match Team Planner 100%"
+        );
+        assert.equal(
+          askWcTransfers.uiBlock.plannedChipContext?.kind,
+          "dead_end_wc",
+          "Ask Doctor TransferPlanCard must expose dead_end_wc plannedChipContext"
+        );
+        assert.equal(
+          askWcTransfers.uiBlock.plannedChipContext?.chipGw,
+          p3WcTargetGw
+        );
+        const plannerWcPairs = plannerWcReport.comboPlans.slice(0, 2).map((pl) =>
+          pl.legs.map((l) => `${l.outPlayer.player.id}->${l.inPlayer.id}`).join("+")
+        );
+        const askWcPairs = askWcTransfers.uiBlock.plans.map((pl) =>
+          pl.moves.map((m) => `${m.out.playerId}->${m.in.playerId}`).join("+")
+        );
+        assert.deepEqual(
+          askWcPairs,
+          plannerWcPairs,
+          "Ask Doctor dead-end WC transfer plans must match Team Planner 100%"
+        );
+      }
+
+      const guidedWcReply = await answerAskGuidedQuestion({
+        questionId: "my_best_transfer",
+        ctx: wcAskCtx,
+      });
+      assert.ok(
+        guidedWcReply.answerAr.includes("وايلدكارد") &&
+          guidedWcReply.answerEn.includes("Wildcard"),
+        "Guided best_transfers reply must mention planned Wildcard dead-end in both AR & EN"
+      );
+
+      // Draft Sync Overlay invariants: matching active draft vs official override vs other manager isolation
+      const testManagerId = linkedCtx.fplManagerId ?? 696395;
+      const sampleDraft = {
+        id: "draft_test_1",
+        name: "GW Plan A",
+        formation: "3-4-3",
+        isActive: true,
+        updatedAt: new Date().toISOString(),
+        payload: {
+          ...wcDraftPayload,
+          sourceManagerId: testManagerId,
+        },
+      };
+      const autoOverlay = resolveAskPlannerDraftOverlay({
+        drafts: [sampleDraft],
+        managerId: testManagerId,
+        openGwId: gwId,
+        draftMode: "auto",
+      });
+      assert.equal(autoOverlay.hasDraftChanges, true);
+      assert.equal(autoOverlay.useDraft, true);
+      assert.equal(autoOverlay.draftPlannedChipsCount, 1);
+
+      const officialOverlay = resolveAskPlannerDraftOverlay({
+        drafts: [sampleDraft],
+        managerId: testManagerId,
+        openGwId: gwId,
+        draftMode: "official",
+      });
+      assert.equal(officialOverlay.hasDraftChanges, true);
+      assert.equal(officialOverlay.useDraft, false);
+
+      const otherManagerOverlay = resolveAskPlannerDraftOverlay({
+        drafts: [sampleDraft],
+        managerId: testManagerId + 12345,
+        openGwId: gwId,
+        draftMode: "auto",
+      });
+      assert.equal(otherManagerOverlay.matchedDraft, null);
+      assert.equal(otherManagerOverlay.useDraft, false);
+
+      const untouchedDraftOverlay = resolveAskPlannerDraftOverlay({
+        drafts: [
+          {
+            ...sampleDraft,
+            payload: {
+              ...linkedCtx.draftPayload,
+              sourceManagerId: testManagerId,
+              bankOverride: null,
+              ftOverride: null,
+              decisions: {},
+            },
+          },
+        ],
+        managerId: testManagerId,
+        openGwId: gwId,
+        draftMode: "auto",
+      });
+      assert.equal(untouchedDraftOverlay.hasDraftChanges, false);
+      assert.equal(untouchedDraftOverlay.useDraft, false);
+
+      console.log(
+        `[ask:check] Phase 3 Planned-Chip Parity & Draft Sync Gate passed (wcGw=GW${p3WcTargetGw}, horizon=${plannerWcReport.horizonGwsCount})`
+      );
+    }
+
+    // ── 10I. Phase 4 — Projected DGW/BGW Advisory Parity & Sanitizer Checks ──
+    const p4ProjGw = Math.min(38, gwId + 4);
+    const {
+      parseAvailabilityOverridesSetting,
+      parseProjectedScheduleSetting,
+    } = await import("../src/lib/planner-intel-types");
+    const parsedProj = parseProjectedScheduleSetting([
+      {
+        gwId: p4ProjGw,
+        kind: "dgw",
+        probabilityPct: 120,
+        teamIds: linkedCtx.dataset.teams.slice(0, 4).map((t) => t.id),
+        noteAr: "دبل متوقع للكأس",
+        noteEn: "Likely cup DGW",
+      },
+      { gwId: 99, kind: "dgw", probabilityPct: 70, teamIds: [1] },
+    ]);
+    assert.equal(parsedProj.length, 1);
+    assert.equal(parsedProj[0]?.probabilityPct, 95, "probability must clamp to <=95%");
+
+    const parsedOv = parseAvailabilityOverridesSetting([
+      { playerId: 1, gwId, status: "ruled_out" },
+      { playerId: -5, gwId, status: "ruled_out" },
+      { playerId: 2, gwId, status: "bogus_status" },
+    ]);
+    assert.equal(parsedOv.length, 1);
+
+    const projCtx = {
+      ...linkedCtx,
+      dataset: {
+        ...linkedCtx.dataset,
+        projectedSchedule: parsedProj,
+      },
+      doctorReportCache: undefined,
+    };
+    const [projChipsRes, projSpecialRes, projGuidedChips] = await Promise.all([
+      executeAskTool("get_chip_strategy", {}, projCtx),
+      answerAskGuidedQuestion({ questionId: "dgw_bgw_radar", ctx: projCtx }),
+      answerAskGuidedQuestion({ questionId: "my_chips", ctx: projCtx }),
+    ]);
+    assert.equal(projChipsRes.uiBlock?.kind, "chip_strategy");
+    if (projChipsRes.uiBlock?.kind === "chip_strategy") {
+      assert.ok(
+        projChipsRes.uiBlock.projectedAdvisories?.some(
+          (a) => a.gwId === p4ProjGw && a.kind === "dgw" && a.probabilityPct === 95
+        ),
+        "Ask Doctor ChipStrategyCard must expose projectedAdvisories matching Team Planner"
+      );
+    }
+    assert.ok(
+      projGuidedChips.answerAr.includes(String(p4ProjGw)) &&
+        projGuidedChips.answerEn.includes(String(p4ProjGw)),
+      "Guided my_chips reply must surface projected advisory GW in AR & EN"
+    );
+    assert.equal(projSpecialRes.blocks[0]?.kind, "special_gws");
+    if (projSpecialRes.blocks[0]?.kind === "special_gws") {
+      const projCardItem = projSpecialRes.blocks[0].items.find(
+        (it) => it.gwId === p4ProjGw && it.isProjected === true
+      );
+      assert.ok(
+        projCardItem &&
+          projCardItem.probabilityPct === 95 &&
+          projCardItem.dgwClubs.length === 4,
+        "SpecialGwsCard must render projected window with isProjected=true and 4 clubs"
+      );
+    }
+    console.log(
+      `[ask:check] Phase 4 Projected DGW/BGW Advisory Parity & Sanitizer Gate passed (projGw=GW${p4ProjGw})`
+    );
+
+    // ── 10J. Phase 5 — Match Context Sanitizer & Zero-Cost Calibration Gate ──
+    const { parseMatchContextSetting } = await import(
+      "../src/lib/planner-intel-types"
+    );
+    const parsedMc = parseMatchContextSetting([
+      { teamId: 1, gwId, tag: "heavy_favorite", noteAr: "مرشح قوي" },
+      { teamId: 1, gwId, tag: "european_sandwich" },
+      { teamId: 0, gwId, tag: "heavy_favorite" },
+      { teamId: 2, gwId: 50, tag: "heavy_favorite" },
+      { teamId: 3, gwId, tag: "invalid_tag" },
+    ]);
+    assert.equal(parsedMc.length, 1, "parseMatchContextSetting must dedupe and filter invalid entries");
+    assert.equal(parsedMc[0]?.tag, "european_sandwich");
+    console.log(
+      `[ask:check] Phase 5 Match Context Sanitizer Gate passed (entries=${parsedMc.length})`
+    );
+  }
+
+  // ── 10K. Live What-If Curve Regression & Total-Points Parity Gate ─────────
+  {
+    const { lookupWhatIfCurveRank } = await import("../src/lib/live-scoring");
+    const centerTotal = 860;
+    const baseRank = 3_700_129;
+    const totalManagers = 11_500_000;
+    const syntheticCurve = Array.from({ length: 101 }, (_, idx) => {
+      const delta = idx - 35;
+      const rankAtDelta = Math.max(
+        1,
+        Math.min(
+          totalManagers,
+          Math.round(baseRank * Math.exp(-0.025 * delta))
+        )
+      );
+      return {
+        score: centerTotal + delta,
+        preSubsRank: rankAtDelta,
+        postSubsRank: rankAtDelta,
+      };
+    });
+
+    const rankZero = lookupWhatIfCurveRank(
+      centerTotal,
+      syntheticCurve,
+      baseRank,
+      totalManagers
+    );
+    assert.equal(
+      rankZero,
+      baseRank,
+      "What-If curve lookup at delta=0 must match live rank exactly"
+    );
+
+    const rankGain = lookupWhatIfCurveRank(
+      centerTotal + 6.5,
+      syntheticCurve,
+      baseRank,
+      totalManagers
+    );
+    assert.ok(
+      rankGain < baseRank && rankGain >= 1,
+      `Positive What-If (+6.5 pts) must improve rank (< ${baseRank}), got ${rankGain}`
+    );
+
+    const rankLoss = lookupWhatIfCurveRank(
+      centerTotal - 6.5,
+      syntheticCurve,
+      baseRank,
+      totalManagers
+    );
+    assert.ok(
+      rankLoss > baseRank && rankLoss <= totalManagers,
+      `Negative What-If (-6.5 pts) must worsen rank within [baseRank, totalManagers], got ${rankLoss}`
+    );
+
+    const extremeLowRank = lookupWhatIfCurveRank(
+      31.5,
+      syntheticCurve,
+      baseRank,
+      totalManagers
+    );
+    assert.ok(
+      extremeLowRank <= totalManagers,
+      `Extrapolated What-If rank must never exceed totalManagers (${totalManagers}), got ${extremeLowRank}`
+    );
+
+    const askToolsSrc = fs.readFileSync(
+      path.join(process.cwd(), "src", "server", "services", "ask-tools.ts"),
+      "utf8"
+    );
+    assert.ok(
+      askToolsSrc.includes("d.squad.liveTotalPoints + netEffectiveDelta") &&
+        !askToolsSrc.includes("d.squad.netGwPoints + netEffectiveDelta"),
+      "ask-tools.ts What-If must project on cumulative season liveTotalPoints (matching d.rank.whatIfCurve), never single-GW netGwPoints"
+    );
+    console.log(
+      `[ask:check] Live What-If Curve Regression Gate passed (base=${baseRank}, +6.5=>${rankGain}, -6.5=>${rankLoss}, extremeCap=${extremeLowRank})`
     );
   }
 

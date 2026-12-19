@@ -1129,9 +1129,17 @@ export const en = {
       tipReasonTc: "{player} · {fixture}",
       tipReasonBb: "{count}/4 bench playing",
       tipReasonBbDgw: "Double GW 15-player surge",
+      tipReasonBbWcChain: "WC → DGW {gw} Bench Boost chain",
+      projectedAdvisoryHeading:
+        "Projected DGW/BGW Watch (Unconfirmed — keep chips in mind)",
+      projectedKindDgw: "Projected DGW",
+      projectedKindBgw: "Projected BGW",
+      projectedKindMixed: "Projected DGW/BGW",
+      projectedProbTag: "~{pct}%",
       tipReasonBbBlocked: "Hold — {count} bench players don't play",
       fixBenchCta: "Fix Bench",
       tipReasonFh: "{count} tough/blank starters",
+      tipReasonFhBlank: "Blank GW shield ({count} tough/blank starters)",
       tipReasonFhDgw: "DGW surge ({count} clubs doubling)",
       tipReasonWc: "GW {gw}–{endGw} fixture swing",
       tipReasonWcCrisis: "Squad rebuild ({count} urgent issues)",
@@ -1309,6 +1317,19 @@ export const en = {
         body: "Start {benchIn} ({inPts} xP) over {starterOut} ({outPts} xP) — saves a transfer.",
         action: "Sub In",
       },
+      plannedChip: {
+        deadEndWc:
+          "Dead-ending into planned GW {gw} Wildcard — evaluating the next {gws} GWs only.",
+        skipFh:
+          "Planned GW {gw} Free Hit detected — skipping GW {gw} in permanent transfer value.",
+        prepBb:
+          "Prepping for planned GW {gw} Bench Boost — evaluating all 15 players including bench.",
+      },
+      rollLookahead: {
+        badge: "GW {nextGw} Lookahead · {ft} FT",
+        dgwTag: "DGW Window",
+        body: "Rolling unlocks a free 2-move combo in GW {nextGw}: {moves} (+{gain} xP).",
+      },
       captaincy: {
         heading: "GW {gw} Captaincy",
         normalBadge: "Safe Pick",
@@ -1347,6 +1368,8 @@ export const en = {
         kindAlt: "Tactical Alternative",
         freeTag: "Free",
         hitTag: "-{cost} Hit",
+        priceBuyTonight: "{player} rising tonight",
+        priceSellTonight: "{player} falling tonight",
         netHorizonBadge: "{sign}{pts} xP ({gws} GWs)",
         netSingleGwBadge: "{sign}{pts} xP (GW {gw})",
         gwImpactSub: "GW {gw}: {sign}{pts} xP",
@@ -2356,6 +2379,62 @@ export const en = {
     navLineupsSoon: "Predicted Lineups",
     navExclusiveTeams: "Exclusive Teams",
     navAskMonitor: "Ask Doctor Monitor",
+    navPlannerIntel: "Planner & Press Intel",
+    plannerIntel: {
+      title: "Planner & Press Intelligence Control",
+      subtitle:
+        "Manage instant Friday press availability overrides and projected DGW/BGW windows — flushes Planner, Ask Doctor & Players Hub immediately.",
+      overridesTabTitle: "Press Availability Overrides (Instant xPts Sync)",
+      overridesTabDesc:
+        "Override stale FPL flags right after press conferences. Scoped strictly to one Gameweek so overrides expire automatically.",
+      playerSearchLabel: "Search Player",
+      playerSearchPlaceholder: "Search player name or club...",
+      gwLabel: "Target Gameweek",
+      statusLabel: "Availability Signal",
+      noteArLabel: "Short Arabic Note (Optional)",
+      noteEnLabel: "Short English Note (Optional)",
+      saveOverrideCta: "Apply Override Now",
+      savingCta: "Saving...",
+      clearExpiredCta: "Clear Expired GWs",
+      activeOverridesHeading: "Active Press Overrides ({count})",
+      noOverridesEmpty: "No active press availability overrides right now.",
+      deleteCta: "Remove",
+      statusRuledOut: "Ruled Out (0%)",
+      statusDoubt50: "Doubtful (50%)",
+      statusLimitedMins: "Limited Mins (~60')",
+      statusEuropeanRest: "European Rest Risk",
+      statusConfirmedFit: "Confirmed Starter (95%)",
+      projectedTabTitle: "Projected DGW / BGW Calendar (Advisory)",
+      projectedTabDesc:
+        "Flag likely upcoming Double or Blank Gameweeks before official FPL scheduling so managers don't burn chips prematurely.",
+      kindLabel: "Window Type",
+      kindDgw: "Projected Double GW",
+      kindBgw: "Projected Blank GW",
+      kindMixed: "Mixed DGW + BGW",
+      probLabel: "Likelihood (%)",
+      clubsLabel: "Projected Clubs ({count} selected)",
+      saveProjectedCta: "Save Projected Window",
+      activeProjectedHeading: "Active Projected Windows ({count})",
+      noProjectedEmpty: "No projected DGW/BGW windows configured yet.",
+      savedToast: "Saved & flushed live Planner / Ask / Players caches.",
+      errorToast: "Could not save right now. Check inputs and retry.",
+      gwOption: "GW {gw}",
+      probValue: "{pct}%",
+      matchCtxTitle: "Match Context & Market Calibration (Optional)",
+      matchCtxDesc:
+        "Add optional club-level GW signals (European sandwich, heavy market favorite, must-win push, or dead-rubber rotation). Auto-expires after the GW.",
+      matchCtxClubLabel: "Club",
+      matchCtxTagLabel: "Context Signal",
+      matchCtxSaveCta: "Apply Match Context",
+      matchCtxActiveHeading: "Active Match Contexts ({count})",
+      matchCtxEmpty: "No manual match context overrides active (automatic late-season motivation GW 33–38 stays active).",
+      tagHeavyFavorite: "Heavy Favorite (+attack / +CS)",
+      tagHighScoring: "High-Scoring Game (Over)",
+      tagTightLow: "Tight Low-Scoring (Under)",
+      tagEuropeanSandwich: "European Midweek Sandwich",
+      tagMustWin: "Must-Win Motivation",
+      tagDeadRubber: "Dead-Rubber Rotation",
+    },
     navSoonBadge: "Next",
     askMonitor: {
       title: "Ask Doctor Quality & Feedback Monitor",
@@ -5098,6 +5177,15 @@ export const en = {
     teamBarFtSingle: "1 FT",
     teamBarFtPlural: "{ft} FT",
     teamBarRank: "Rank {rank}",
+    teamBarModeDraft: "Planner Draft",
+    teamBarModeOfficial: "Official FPL",
+    teamBarDraftSwitchToOfficial: "Switch to Official FPL squad",
+    teamBarDraftSwitchToDraft: "Use Planner Draft ({name})",
+    teamBarDraftMeta: "{moves} planned moves",
+    teamBarDraftChipsMeta: "{chips} planned chips",
+    teamBarPreDeadlineHint:
+      "Official FPL hides pre-deadline moves — sync your active moves in Team Planner for 100% live advice.",
+    teamBarPreDeadlineCta: "Open Planner",
     fplDialogTitle: "Enter your FPL Team ID",
     fplDialogDesc:
       "Paste your official FPL ID or team URL to get personalized captaincy, transfers, hits, chips, and live rank advice — no sign-in required.",
@@ -5219,6 +5307,15 @@ export const en = {
       verdictBlocked: "Not Allowed",
       verdictHitWorthIt: "Hit Worth It",
       verdictTargetRoute: "Target Route",
+      verdictCrisisChip: "Chip Recommended",
+      verdictBalanceBudget: "Balance Budget",
+      transferCrisisChipCta: "Open {chip} in Planner",
+      transferPlannedWcNote:
+        "Dead-ending into GW {gw} Wildcard ({gws}-GW window)",
+      transferPlannedFhNote: "Skipping planned GW {gw} Free Hit",
+      transferPlannedBbNote: "Prepping all 15 slots for GW {gw} Bench Boost",
+      transferRollLookaheadTitle: "Roll → GW {nextGw} ({ft} FT)",
+      transferRollLookaheadBody: "Unlocks free 2-move combo: {moves} (+{gain} xP)",
       compareTitle: "Head-to-Head · Next {gws} GWs",
       compareFullCta: "Full Compare",
       dossierTitle: "Player Dossier · Next {gws} GWs",
@@ -5309,7 +5406,27 @@ export const en = {
       chipBlocked: "Bench not ready",
       chipBlockedGeneric: "Blocked now",
       chipUsed: "Used",
+      chipHalfTag: "H{half}",
+      chipDgwTag: "DGW",
       chipGain: "+{pts} xP",
+      specialGwsTitle: "Double & Blank Gameweeks · GW {from}–{to}",
+      specialGwsOpenPlanner: "Plan in Planner",
+      specialGwsNoneTitle: "No Official DGW or BGW Announced Yet",
+      specialGwsNoneBody:
+        "All remaining fixtures from GW {from} to GW {to} are currently standard single-match Gameweeks. DoctorFPL auto-syncs the official FPL schedule every 2 hours and updates xPts, Chip Radar, Captaincy, and Transfers immediately once postponements or doubles are announced.",
+      specialGwsGwBadge: "GW {gw}",
+      specialGwsKindDgw: "Double GW",
+      specialGwsKindBgw: "Blank GW",
+      specialGwsKindMixed: "DGW + BGW",
+      specialGwsChipHint: "Chip watch: {chip}",
+      specialGwsConfirmedBadge: "Confirmed",
+      specialGwsProjectedBadge: "Projected {pct}%",
+      specialGwsDgwClubsLabel: "Doubling ({count})",
+      specialGwsBgwClubsLabel: "Blanking ({count})",
+      specialGwsOwnedDgw: "Your DGW players ({count}): {players}",
+      specialGwsOwnedBgw: "Your BGW players ({count}): {players}",
+      specialGwsOwnedZeroDgw: "Your squad currently has 0 doubling players for GW {gw}.",
+      specialGwsOwnedZeroBgw: "Your squad currently has 0 blanking players for GW {gw}.",
       intelTitle: "DoctorFPL Verified Intel",
       intelSourcePress: "Press Conference",
       intelSourceLineup: "Predicted Lineup",
@@ -5606,6 +5723,10 @@ export const en = {
         sigChipFireSub: "Chip Radar flags GW {gw} for an estimated +{gain} xP boost",
         sigChipExpiryLabel: "{gwsLeft} GWs left before {chip} expires — when to play it?",
         sigChipExpirySub: "First-half chips expire after GW 19 — see your best window",
+        sigBgwAlertLabel: "Blank GW {gw} Alert: {count} of your players have no fixture",
+        sigBgwAlertSub: "Review who blanks in GW {gw} and whether to use Free Hit or transfers",
+        sigDgwPrepLabel: "DGW {gw} Radar: You own {owned} players across {clubs} doubling clubs",
+        sigDgwPrepSub: "Check doubling clubs & plan your transfers, TC, or Bench Boost",
         sigRollVsMoveLabel: "Squad looks healthy — roll my FT or make a GW {gw} move?",
         sigRollVsMoveSub: "Compare rolling your transfer vs the top projected upgrade",
         sigLiveWhatIfLabel: "If {player} scores now — how far will my rank jump?",
@@ -5665,6 +5786,8 @@ export const en = {
         dreamTeamSub: "View Team of the Week or Season Dream Team",
         gwFixturesLabel: "GW {gw} fixtures & deadline time",
         gwFixturesSub: "Full match schedule, scores & official FPL deadline",
+        dgwBgwRadarLabel: "Upcoming Double & Blank GWs (DGW & BGW)",
+        dgwBgwRadarSub: "Official announced doubles, postponements & your squad impact",
         fdrSwingsLabel: "Easiest & hardest fixture runs (FDR)",
         fdrSwingsCardTitle: "FDR Swings · GW {from}–{to}",
         fdrSwingsSub: "Clubs with the best & toughest next 5 Gameweeks",
@@ -5774,6 +5897,20 @@ export const en = {
           "Dream Team data is currently refreshing from the official FPL feed. Try opening the Dream Team page directly.",
         gwFixturesAnswer:
           "Gameweek {gw} features {count} Premier League fixtures. Full schedule, live scores, and official deadline are shown below.",
+        dgwBgwNoneAnswer:
+          "**Status:** No official **Double Gameweeks (DGW)** or **Blank Gameweeks (BGW)** are announced yet between **GW {from}** and **GW {to}**.\n\n- Every club currently has a standard single fixture per week.\n- As soon as FPL officially postpones or reschedules matches, DoctorFPL ingests them automatically (every 2 hours) and updates xPts, Captaincy, Transfer plans, and Chip Radar (`TC / BB / FH / WC`).",
+        dgwBgwSummaryAnswer:
+          "**DGW & BGW Radar (GW {from}–{to}):** **{dgwCount} Double GW(s)** and **{bgwCount} Blank GW(s)** are officially scheduled.",
+        dgwBgwNextDgwBullet:
+          "- **Nearest Double GW:** **GW {gw}** ({clubs} doubling clubs){squadPart}.",
+        dgwBgwNextBgwBullet:
+          "- **Nearest Blank GW:** **GW {gw}** ({clubs} blanking clubs){squadPart}.",
+        dgwBgwSquadDgwPart: " — you currently own **{count}** doubling player(s)",
+        dgwBgwSquadBgwPart: " — **{count}** of your squad players blank",
+        dgwBgwProjectedOnlyAnswer:
+          "**Status:** No official DGWs or BGWs are confirmed by FPL yet between **GW {from}** and **GW {to}**, but DoctorFPL is tracking **{count} projected advisory window(s)** — nearest: **GW {gw}** ({kind}, ~{pct}% likelihood, unconfirmed). Keep this in mind before burning chips.",
+        dgwBgwProjectedBullet:
+          "- **Projected advisory (unconfirmed):** **GW {gw}** ({kind}, ~{pct}% likelihood) — factor into your chip planning.",
         fdrSwingsAnswer:
           "Here are the clubs with the easiest and toughest upcoming fixture runs (FDR) over the next 5 Gameweeks.",
         plStandingsAnswer:
@@ -5841,6 +5978,10 @@ export const en = {
           "**Verdict:** Recommended GW {gw} move: **{moves}** for a net **{net} xP** gain over the next {gws} GWs ({ft} FT · {bank} ITB).",
         trVerdictHit:
           "**Verdict:** The -4 hit pays off here — **{moves}** overcomes the hit for a net **{net} xP** gain over {gws} GWs.",
+        trVerdictCrisisChip:
+          "**Verdict:** Your squad faces **{count} urgent issues** in GW {gw} — activating **{chip}** is stronger than taking multiple hits.",
+        trVerdictBalanceBudget:
+          "**Verdict:** Your draft is currently over budget — execute **{moves}** to bring your squad back to a legal bank.",
         trBulletGain:
           "- **True Starting XI impact:** {gwGain} xP in GW {gw}, net {netGain} xP across {gws} GWs (Bank after: {bankAfter}).",
         trBulletPriceBuy:
@@ -5857,6 +5998,16 @@ export const en = {
           "- **Bench cover:** {benchIn} covers {starterOut} cleanly for GW {gw} ({gwGain} xP), giving you freedom to roll.",
         trBulletHoldShield:
           "- **Profit shield:** Think twice before selling {player} — you hold {profit} locked profit with {futureXp} xP ahead.",
+        trBulletPlannedWc:
+          "- **Planned Wildcard (GW {gw}):** Moves are scored strictly as a {gws}-GW dead-end sprint before your planned Wildcard.",
+        trBulletPlannedFh:
+          "- **Planned Free Hit (GW {gw}):** GW {gw} fixtures/blanks are skipped when scoring your permanent squad horizon.",
+        trBulletPlannedBb:
+          "- **Planned Bench Boost (GW {gw}):** All 15 squad slots (including bench) are scored for your Bench Boost week.",
+        trBulletRollNextGw:
+          "- **GW {nextGw} lookahead ({ft} FT):** Rolling now unlocks a free 2-move combo next week: **{moves}** (+{gain} xP).",
+        trBulletRollNextGwDgw:
+          "- **GW {nextGw} DGW lookahead ({ft} FT):** Rolling now unlocks a free 2-move DGW attack next week: **{moves}** (+{gain} xP).",
         trBulletClubBlocked:
           "- **3-per-club cap note:** Strong market targets ({names}) were excluded because you already own 3 players from their club.",
         repVerdictOut:
@@ -5936,6 +6087,8 @@ export const en = {
           "**Verdict:** Hold your remaining chips for upcoming windows rather than forcing one in GW {gw}.",
         chpBulletWindow:
           "- **{chip}:** Best target window is **GW {gw}**{gainPart}{playerPart}.",
+        chpBulletWindowDetailed:
+          "- **{chip} ({halfTag}):** Best window is **GW {gw}** — {reason}{gainPart}.",
         chpBulletBlocked:
           "- **{chip}:** Blocked right now ({reason}).",
         sctVerdictLinked:
@@ -6067,6 +6220,8 @@ export const en = {
           "- **Rank shield:** No major unowned threats are significantly hurting your live rank right now.",
         liveBulletAllTimeCap:
           "- **All-Time Managers consensus:** **{player}** leads captaincy at **{pct}%**.",
+        chpBulletProjectedAdvisory:
+          "- **Projected schedule watch (unconfirmed):** **GW {gw}** ({kind}, ~{pct}% likelihood) — avoid burning key chips prematurely before confirmation.",
         chpBulletAvailableList:
           "- **Your available chips:** {chips} — no standout double or edge justifies firing one in GW {gw}.",
         chpBulletAllUsed:

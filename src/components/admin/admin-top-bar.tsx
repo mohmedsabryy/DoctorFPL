@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Bot,
+  CalendarClock,
   ExternalLink,
   FilePlus2,
   Megaphone,
@@ -58,6 +59,7 @@ export function AdminTopBar({
   const lineupsHref = localePath("ar", "/admin/lineups");
   const exclusiveHref = localePath("ar", "/admin/exclusive-teams");
   const askMonitorHref = localePath("ar", "/admin/ask");
+  const plannerIntelHref = localePath("ar", "/admin/planner-intel");
   const socialHref = localePath("ar", "/admin/social");
   const staffHref = localePath("ar", "/admin/staff");
   const liveSiteHref = localePath("ar", "/news");
@@ -74,6 +76,8 @@ export function AdminTopBar({
     pathname === exclusiveHref || pathname.startsWith(`${exclusiveHref}/`);
   const isAskMonitorActive =
     pathname === askMonitorHref || pathname.startsWith(`${askMonitorHref}/`);
+  const isPlannerIntelActive =
+    pathname === plannerIntelHref || pathname.startsWith(`${plannerIntelHref}/`);
   const isSocialActive = pathname === socialHref;
   const isStaffActive = pathname === staffHref;
   const isAdminRole = actor.role === "ADMIN";
@@ -174,6 +178,21 @@ export function AdminTopBar({
             >
               <Users aria-hidden="true" className="size-4 shrink-0" />
               <span>{copy.navLineupsSoon}</span>
+            </Link>
+
+            <Link
+              href={plannerIntelHref}
+              onClick={onNavigate}
+              aria-current={isPlannerIntelActive ? "page" : undefined}
+              className={cn(
+                "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
+                isPlannerIntelActive
+                  ? "bg-white/14 text-pitch"
+                  : "text-white/80 hover:bg-white/8 hover:text-white"
+              )}
+            >
+              <CalendarClock aria-hidden="true" className="size-4 shrink-0" />
+              <span>{copy.navPlannerIntel}</span>
             </Link>
 
             {isAdminRole ? (

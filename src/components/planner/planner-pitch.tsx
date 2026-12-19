@@ -829,6 +829,11 @@ function chipTipReasonText(
           count: tip.nonPlayingBenchCount ?? 2,
         });
       }
+      if (tip.requiresPrecedingWc) {
+        return format(chipsCopy.tipReasonBbWcChain, {
+          gw: tip.gameweekId,
+        });
+      }
       if (tip.isDgwChip) {
         return chipsCopy.tipReasonBbDgw;
       }
@@ -839,6 +844,11 @@ function chipTipReasonText(
       if (tip.fhReason === "dgw_surge") {
         return format(chipsCopy.tipReasonFhDgw, {
           count: tip.dgwTeamsCount ?? 4,
+        });
+      }
+      if (tip.fhReason === "blank_wave") {
+        return format(chipsCopy.tipReasonFhBlank, {
+          count: tip.hardOrBlankCount ?? 2,
         });
       }
       return format(chipsCopy.tipReasonFh, {
@@ -1260,6 +1270,45 @@ export function PlannerPitch({
               })}
             </div>
           )}
+
+          {chipRadar.projectedAdvisories &&
+          chipRadar.projectedAdvisories.length > 0 ? (
+            <div className="mt-2 space-y-1.5 border-t border-white/10 pt-2">
+              <p className="text-[length:var(--text-gw-sub)] font-extrabold text-gold">
+                {plannerCopy.chips.projectedAdvisoryHeading}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {chipRadar.projectedAdvisories.slice(0, 4).map((adv) => {
+                  const kindLabel =
+                    adv.kind === "dgw"
+                      ? plannerCopy.chips.projectedKindDgw
+                      : adv.kind === "bgw"
+                        ? plannerCopy.chips.projectedKindBgw
+                        : plannerCopy.chips.projectedKindMixed;
+                  const note = locale === "ar" ? adv.noteAr : adv.noteEn;
+                  return (
+                    <span
+                      key={`proj-adv-${adv.gwId}`}
+                      title={note || undefined}
+                      className="inline-flex items-center gap-1 rounded-lg border border-dashed border-gold/45 bg-gold/12 px-2 py-1 text-[length:var(--text-gw-sub)] font-bold text-white/95"
+                    >
+                      <span className="font-heading font-extrabold text-gold">
+                        {format(plannerCopy.chips.radarApplyBb, {
+                          gw: adv.gwId,
+                        })}
+                      </span>
+                      <span>{kindLabel}</span>
+                      <span className="text-gold/90 tabular-nums">
+                        {format(plannerCopy.chips.projectedProbTag, {
+                          pct: adv.probabilityPct,
+                        })}
+                      </span>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
 

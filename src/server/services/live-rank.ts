@@ -3209,7 +3209,8 @@ export function computeLiveRankIntelligence(params: {
     const rankWithout = lookupWhatIfCurveRank(
       centerScore - exactNetImpactPoints,
       whatIfCurve,
-      postSubsRank
+      postSubsRank,
+      totalManagers
     );
     return rankWithout - postSubsRank;
   };

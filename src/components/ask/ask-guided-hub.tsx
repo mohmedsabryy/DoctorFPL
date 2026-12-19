@@ -47,6 +47,7 @@ import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
   type AskBootstrapPayload,
+  type AskDraftMode,
   type AskExclusiveCategorySlug,
   type AskGuidedAnswerPayload,
   type AskGuidedBootstrapData,
@@ -359,6 +360,8 @@ export function AskGuidedHub({
 
   const [bootstrap, setBootstrap] = useState<AskBootstrapPayload>(initialBootstrap);
   const [guided, setGuided] = useState<AskGuidedBootstrapData>(initialGuided);
+  const [draftMode, setDraftMode] = useState<AskDraftMode>("auto");
+  const [switchingDraftMode, setSwitchingDraftMode] = useState(false);
   const [activeCategory, setActiveCategory] = useState<CategoryTab>(
     initialBootstrap.manager ? "my_team" : "market"
   );
@@ -517,11 +520,18 @@ export function AskGuidedHub({
   );
 
   const reloadBootstrap = useCallback(
-    async (fplIdOverride?: number | null): Promise<boolean> => {
+    async (
+      fplIdOverride?: number | null,
+      nextDraftMode?: AskDraftMode
+    ): Promise<boolean> => {
       try {
+        const effectiveDraftMode = nextDraftMode ?? draftMode;
         const qs = new URLSearchParams({ locale });
         if (typeof fplIdOverride === "number" && fplIdOverride > 0) {
           qs.set("fplId", String(fplIdOverride));
+        }
+        if (effectiveDraftMode !== "auto") {
+          qs.set("draftMode", effectiveDraftMode);
         }
         const res = await fetch(`/api/ask/bootstrap?${qs.toString()}`, {
           cache: "no-store",
@@ -541,8 +551,18 @@ export function AskGuidedHub({
         return false;
       }
     },
-    [locale]
+    [locale, draftMode]
   );
+
+  const handleToggleDraftMode = useCallback(async () => {
+    if (!manager?.hasPlannerDraft || switchingDraftMode) return;
+    const nextMode: AskDraftMode =
+      manager.squadMode === "draft" ? "official" : "draft";
+    setSwitchingDraftMode(true);
+    setDraftMode(nextMode);
+    await reloadBootstrap(manager.managerId, nextMode);
+    setSwitchingDraftMode(false);
+  }, [manager, switchingDraftMode, reloadBootstrap]);
 
   // Hydrate guest FPL ID from localStorage on first visit if cookie wasn't set yet
   useEffect(() => {
@@ -558,7 +578,8 @@ export function AskGuidedHub({
   const handleApplyManagerId = useCallback(
     async (managerId: number): Promise<boolean> => {
       persistGuestManagerId(managerId);
-      const ok = await reloadBootstrap(managerId);
+      setDraftMode("auto");
+      const ok = await reloadBootstrap(managerId, "auto");
       if (ok) {
         setActivePicker(null);
       }
@@ -569,7 +590,8 @@ export function AskGuidedHub({
 
   const handleClearGuestManager = useCallback(async () => {
     clearGuestManagerIdStorage();
-    await reloadBootstrap(null);
+    setDraftMode("auto");
+    await reloadBootstrap(null, "auto");
   }, [reloadBootstrap]);
 
   const handleResetConversation = useCallback(() => {
@@ -642,6 +664,7 @@ export function AskGuidedHub({
             params: payload.params ?? {},
             locale,
             fplManagerId: manager?.managerId ?? null,
+            draftMode,
           }),
         });
 
@@ -706,7 +729,7 @@ export function AskGuidedHub({
         );
       }
     },
-    [clearAllTimers, locale, manager?.managerId, startStreamingTurn]
+    [clearAllTimers, draftMode, locale, manager?.managerId, startStreamingTurn]
   );
 
   const openPickerModal = useCallback(
@@ -1193,53 +1216,100 @@ export function AskGuidedHub({
 
             {/* Slim Single-Row Team Context Strip */}
             {manager ? (
-              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-white/14 bg-white/8 px-3 py-2 text-xs text-white/95">
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <UserCheck
-                    aria-hidden="true"
-                    className="size-3.5 shrink-0 text-pitch"
-                  />
-                  <bdi
-                    dir="ltr"
-                    className="min-w-0 truncate text-xs font-extrabold text-white"
-                  >
-                    {manager.teamName}
-                  </bdi>
-                  <div className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-white/10 px-2 py-0.5 text-micro font-bold text-pitch tabular-nums">
-                    <span>
-                      {format(askCopy.teamBarGw, { gw: bootstrap.gwId })}
-                    </span>
-                    {manager.freeTransfers !== null ? (
-                      <>
-                        <span aria-hidden="true" className="opacity-45">
-                          ·
-                        </span>
+              <div className="mt-2.5 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/14 bg-white/8 px-3 py-2 text-xs text-white/95">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    <UserCheck
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0 text-pitch"
+                    />
+                    <bdi
+                      dir="ltr"
+                      className="min-w-0 truncate text-xs font-extrabold text-white"
+                    >
+                      {manager.teamName}
+                    </bdi>
+                    <div className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-white/10 px-2 py-0.5 text-micro font-bold text-pitch tabular-nums">
+                      <span>
+                        {format(askCopy.teamBarGw, { gw: bootstrap.gwId })}
+                      </span>
+                      {manager.freeTransfers !== null ? (
+                        <>
+                          <span aria-hidden="true" className="opacity-45">
+                            ·
+                          </span>
+                          <span>
+                            {manager.freeTransfers === 1
+                              ? askCopy.teamBarFtSingle
+                              : format(askCopy.teamBarFtPlural, {
+                                  ft: manager.freeTransfers,
+                                })}
+                          </span>
+                        </>
+                      ) : null}
+                      {manager.bankTenths !== null ? (
+                        <>
+                          <span aria-hidden="true" className="opacity-45">
+                            ·
+                          </span>
+                          <bdi dir="ltr">{formatBank(manager.bankTenths)}</bdi>
+                        </>
+                      ) : null}
+                    </div>
+                    {manager.hasPlannerDraft ? (
+                      <button
+                        type="button"
+                        disabled={switchingDraftMode}
+                        onClick={() => void handleToggleDraftMode()}
+                        title={
+                          manager.squadMode === "draft"
+                            ? askCopy.teamBarDraftSwitchToOfficial
+                            : format(askCopy.teamBarDraftSwitchToDraft, {
+                                name: manager.activeDraftName ?? "",
+                              })
+                        }
+                        className={cn(
+                          "inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-micro font-extrabold transition-all active:scale-[0.98] disabled:opacity-60",
+                          manager.squadMode === "draft"
+                            ? "bg-pitch text-navy-deep hover:bg-pitch-hover"
+                            : "border border-white/25 bg-white/10 text-white/90 hover:bg-white/18"
+                        )}
+                      >
+                        <SlidersHorizontal
+                          aria-hidden="true"
+                          className="size-3 shrink-0"
+                        />
                         <span>
-                          {manager.freeTransfers === 1
-                            ? askCopy.teamBarFtSingle
-                            : format(askCopy.teamBarFtPlural, {
-                                ft: manager.freeTransfers,
-                              })}
+                          {manager.squadMode === "draft"
+                            ? askCopy.teamBarModeDraft
+                            : askCopy.teamBarModeOfficial}
                         </span>
-                      </>
-                    ) : null}
-                    {manager.bankTenths !== null ? (
-                      <>
-                        <span aria-hidden="true" className="opacity-45">
-                          ·
-                        </span>
-                        <bdi dir="ltr">{formatBank(manager.bankTenths)}</bdi>
-                      </>
+                      </button>
                     ) : null}
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setFplDialogOpen(true)}
+                    className="shrink-0 whitespace-nowrap text-micro font-bold text-pitch hover:underline"
+                  >
+                    {askCopy.teamBarChange}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setFplDialogOpen(true)}
-                  className="shrink-0 whitespace-nowrap text-micro font-bold text-pitch hover:underline"
-                >
-                  {askCopy.teamBarChange}
-                </button>
+
+                {bootstrap.gwPhase === "pre_deadline" &&
+                manager.squadMode !== "draft" ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-micro text-white/75">
+                    <span className="min-w-0 flex-1 leading-snug">
+                      {askCopy.teamBarPreDeadlineHint}
+                    </span>
+                    <Link
+                      href={localePath(locale, "/planner")}
+                      className="shrink-0 whitespace-nowrap font-extrabold text-pitch hover:underline"
+                    >
+                      {askCopy.teamBarPreDeadlineCta}
+                    </Link>
+                  </div>
+                ) : null}
               </div>
             ) : (
               <button

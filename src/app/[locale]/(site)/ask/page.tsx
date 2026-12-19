@@ -133,6 +133,7 @@ async function AskDoctorStreamed({ locale }: { locale: Locale }) {
       locale,
       fplManagerId: safeFplManagerId,
       managerSource: safeManagerSource,
+      userId,
     }),
     userId ? listUserAskThreads(userId, 25) : Promise.resolve([]),
   ]);

@@ -17,6 +17,7 @@ import type {
   AskClubSetPieceEntry,
   AskComparePlayerItem,
   AskDoctorIntelBlock,
+  AskDraftMode,
   AskFdrLevel,
   AskFixturePill,
   AskGwPhase,
@@ -55,26 +56,31 @@ import {
 import { isValidManagerId } from "@/lib/fpl-api";
 import { lookupWhatIfCurveRank } from "@/lib/live-scoring";
 import {
-  computeCaptaincyAdvice,
   computeChipWindowRadar,
   computeDoctorSuggest,
   computeLeagueCaptaincyBoard,
+  DEFAULT_DOCTOR_HORIZON_GWS,
+  extractPlannedChipsByGw,
   FPL_FINAL_GW,
   getPlayerGwHaulProb,
   getPlayerGwXpts,
   getPlayerHorizonXpts,
   isIncomingScheduleTrap,
   optimizeLineupForSquad,
+  resolveTransferPriceUrgency,
+  scoreSquadCaptainMerit,
   simulatePlannerHorizon,
   solveSellPlayerReplacements,
   solveTargetPlayerRoutes,
 } from "@/lib/planner-engine";
 import type {
+  DoctorSuggestReport,
   PlannerDataset,
   PlannerDraftPayload,
   PlannerManagerSeed,
   PlannerPlayer,
   ResolvedPlannerGwState,
+  SavedPlannerDraftDto,
 } from "@/lib/planner-types";
 import { normalizeSearchToken } from "@/lib/player-names";
 import type { FplChipCode } from "@/lib/profile";
@@ -89,6 +95,7 @@ import { queryPublicLineupsByGw } from "@/server/services/lineups";
 import { loadLiveManagerDashboard } from "@/server/services/live-rank";
 import {
   getPlannerDataset,
+  listUserPlannerDrafts,
   loadManagerPlannerSeed,
   queryPlannerDataset,
 } from "@/server/services/planner";
@@ -142,7 +149,113 @@ export type AskSessionContext = {
   horizonMap: Map<number, ResolvedPlannerGwState> | null;
   openGwState: ResolvedPlannerGwState | null;
   ownedPlayerIds: Set<number>;
+  /** Planned chips by GW extracted from active Planner horizon (for Dead-End WC / Skip FH / Prep BB). */
+  plannedChipsByGw?: Partial<Record<number, FplChipCode | null>>;
+  /** Whether the active squad context comes from a saved Planner Draft or official FPL picks. */
+  squadMode?: "draft" | "official";
+  /** Session-scoped cache for `computeDoctorSuggest` ensuring 100% parity & zero duplicate compute. */
+  doctorReportCache?: Map<string, DoctorSuggestReport>;
 };
+
+function getOrComputeSquadDoctorReport(
+  ctx: AskSessionContext,
+  gwState: ResolvedPlannerGwState,
+  horizonGws = DEFAULT_DOCTOR_HORIZON_GWS
+): DoctorSuggestReport {
+  if (!ctx.doctorReportCache) {
+    ctx.doctorReportCache = new Map();
+  }
+  const cacheKey = `${gwState.gameweekId}:${horizonGws}`;
+  const cached = ctx.doctorReportCache.get(cacheKey);
+  if (cached) return cached;
+  const computed = computeDoctorSuggest({
+    gwState,
+    dataset: ctx.dataset,
+    horizonGws,
+    plannedChipsByGw: ctx.plannedChipsByGw,
+  });
+  ctx.doctorReportCache.set(cacheKey, computed);
+  return computed;
+}
+
+export type AskResolvedDraftOverlay = {
+  matchedDraft: SavedPlannerDraftDto | null;
+  hasDraftChanges: boolean;
+  useDraft: boolean;
+  draftPlannedMovesCount: number;
+  draftPlannedChipsCount: number;
+};
+
+/**
+ * Determines whether a signed-in manager has a fresh, matching Team Planner draft
+ * with active moves/chips/overrides that Ask Doctor should sync with.
+ */
+export function resolveAskPlannerDraftOverlay(params: {
+  drafts: ReadonlyArray<SavedPlannerDraftDto>;
+  managerId: number;
+  openGwId: number;
+  draftMode?: AskDraftMode;
+}): AskResolvedDraftOverlay {
+  const matching = params.drafts.filter(
+    (d) =>
+      d.payload.sourceManagerId === params.managerId &&
+      d.payload.initialSquad.length === 15 &&
+      d.payload.baseGw <= params.openGwId &&
+      params.openGwId - d.payload.baseGw <= 2
+  );
+  const candidate = matching.find((d) => d.isActive) ?? matching[0] ?? null;
+  if (!candidate) {
+    return {
+      matchedDraft: null,
+      hasDraftChanges: false,
+      useDraft: false,
+      draftPlannedMovesCount: 0,
+      draftPlannedChipsCount: 0,
+    };
+  }
+
+  let draftPlannedMovesCount = 0;
+  let draftPlannedChipsCount = 0;
+  let hasOpenOrFutureDecision = false;
+  for (const [gwStr, dec] of Object.entries(candidate.payload.decisions)) {
+    const g = Number(gwStr);
+    if (!Number.isFinite(g) || !dec) continue;
+    if (g >= params.openGwId) {
+      const movesLen = dec.transfers?.length ?? 0;
+      draftPlannedMovesCount += movesLen;
+      if (dec.chip) draftPlannedChipsCount += 1;
+      if (movesLen > 0 || dec.chip || dec.lineup) {
+        hasOpenOrFutureDecision = true;
+      }
+    }
+  }
+
+  // If the draft's baseGw is 2 GWs behind and has zero explicit open/future decisions, treat as stale.
+  if (params.openGwId - candidate.payload.baseGw >= 2 && !hasOpenOrFutureDecision) {
+    return {
+      matchedDraft: null,
+      hasDraftChanges: false,
+      useDraft: false,
+      draftPlannedMovesCount: 0,
+      draftPlannedChipsCount: 0,
+    };
+  }
+
+  const hasDraftChanges =
+    draftPlannedMovesCount > 0 ||
+    draftPlannedChipsCount > 0 ||
+    candidate.payload.bankOverride !== null ||
+    candidate.payload.ftOverride !== null ||
+    Boolean(candidate.payload.decisions[params.openGwId]?.lineup);
+
+  return {
+    matchedDraft: candidate,
+    hasDraftChanges,
+    useDraft: hasDraftChanges && params.draftMode !== "official",
+    draftPlannedMovesCount,
+    draftPlannedChipsCount,
+  };
+}
 
 export type AskToolResult = {
   toolName: AskToolName;
@@ -329,6 +442,11 @@ const L1_DATASET_TTL_MS = 60_000;
 let l1DatasetEntry: { data: PlannerDataset; expiresAt: number } | null = null;
 let l1DatasetInFlight: Promise<PlannerDataset> | null = null;
 
+/** Immediately flushes the 60s Ask Doctor in-process dataset cache after Admin intel updates. */
+export function invalidateAskDatasetL1Cache(): void {
+  l1DatasetEntry = null;
+}
+
 async function loadCachedOrRawPlannerDataset(): Promise<PlannerDataset> {
   const now = Date.now();
   if (l1DatasetEntry && l1DatasetEntry.expiresAt > now) {
@@ -378,6 +496,8 @@ export async function loadAskSessionContext(params: {
   locale: Locale;
   fplManagerId?: number | null;
   managerSource?: "account" | "guest" | null;
+  userId?: string | null;
+  draftMode?: AskDraftMode;
 }): Promise<AskSessionContext> {
   const dataset = await loadCachedOrRawPlannerDataset();
   const playerById = new Map(dataset.players.map((p) => [p.id, p]));
@@ -393,26 +513,69 @@ export async function loadAskSessionContext(params: {
   let draftPayload: PlannerDraftPayload | null = null;
   let horizonMap: Map<number, ResolvedPlannerGwState> | null = null;
   let openGwState: ResolvedPlannerGwState | null = null;
+  let plannedChipsByGw: Partial<Record<number, FplChipCode | null>> | undefined;
+  let squadMode: "draft" | "official" = "official";
   let managerBadge: AskManagerBadge | null = null;
   let managerLoadError: "not_found" | "unavailable" | null = null;
   const ownedPlayerIds = new Set<number>();
 
   if (validId) {
     try {
-      const loaded = await loadManagerPlannerSeed({
-        managerId: validId,
-        baseGw: openGwId,
-        dataset,
-        origin: params.managerSource === "account" ? "linked" : "imported",
-      });
+      const [loaded, userDrafts] = await Promise.all([
+        loadManagerPlannerSeed({
+          managerId: validId,
+          baseGw: openGwId,
+          dataset,
+          origin: params.managerSource === "account" ? "linked" : "imported",
+        }),
+        params.userId
+          ? listUserPlannerDrafts(params.userId, openGwId).catch(() => [])
+          : Promise.resolve([]),
+      ]);
       if (loaded.ok) {
         managerSeed = loaded.seed;
-        draftPayload = loaded.payload;
-        horizonMap = simulatePlannerHorizon(loaded.payload, dataset);
-        openGwState = horizonMap.get(openGwId) ?? null;
+        const overlay = resolveAskPlannerDraftOverlay({
+          drafts: userDrafts,
+          managerId: validId,
+          openGwId,
+          draftMode: params.draftMode,
+        });
 
-        for (const member of loaded.seed.initialSquad) {
-          ownedPlayerIds.add(member.id);
+        let appliedDraft = false;
+        if (overlay.useDraft && overlay.matchedDraft) {
+          const draftHorizon = simulatePlannerHorizon(
+            overlay.matchedDraft.payload,
+            dataset
+          );
+          const draftOpen = draftHorizon.get(openGwId) ?? null;
+          if (draftOpen?.isCompleteSquad) {
+            draftPayload = overlay.matchedDraft.payload;
+            horizonMap = draftHorizon;
+            openGwState = draftOpen;
+            squadMode = "draft";
+            appliedDraft = true;
+          }
+        }
+
+        if (!appliedDraft) {
+          draftPayload = loaded.payload;
+          horizonMap = simulatePlannerHorizon(loaded.payload, dataset);
+          openGwState = horizonMap.get(openGwId) ?? null;
+          squadMode = "official";
+        }
+
+        plannedChipsByGw = horizonMap
+          ? extractPlannedChipsByGw(horizonMap)
+          : undefined;
+
+        if (openGwState && openGwState.squad.length > 0) {
+          for (const node of openGwState.squad) {
+            ownedPlayerIds.add(node.player.id);
+          }
+        } else {
+          for (const member of loaded.seed.initialSquad) {
+            ownedPlayerIds.add(member.id);
+          }
         }
 
         managerBadge = {
@@ -426,6 +589,13 @@ export async function loadAskSessionContext(params: {
             loaded.seed.initialFreeTransfers,
           gwId: openGwId,
           source: params.managerSource ?? "guest",
+          squadMode,
+          hasPlannerDraft: overlay.hasDraftChanges,
+          activeDraftName: overlay.hasDraftChanges
+            ? (overlay.matchedDraft?.name ?? null)
+            : null,
+          draftPlannedMovesCount: overlay.draftPlannedMovesCount,
+          draftPlannedChipsCount: overlay.draftPlannedChipsCount,
         };
       } else {
         managerLoadError =
@@ -454,6 +624,8 @@ export async function loadAskSessionContext(params: {
     horizonMap,
     openGwState,
     ownedPlayerIds,
+    plannedChipsByGw,
+    squadMode,
   };
 }
 
@@ -522,6 +694,10 @@ export function buildCompactContextForLlm(
       teamName: sanitizeTeamNameForPrompt(ctx.managerSeed.teamName),
       overallRank: ctx.managerSeed.overallRank,
       squadSyncedFromGw: ctx.managerSeed.sourceGw,
+      squadMode: ctx.squadMode ?? "official",
+      ...(ctx.plannedChipsByGw && Object.keys(ctx.plannedChipsByGw).length > 0
+        ? { plannedChipsByGw: ctx.plannedChipsByGw }
+        : {}),
       bank: round1(gwState.bankTenths / 10),
       freeTransfers: gwState.freeTransfersAvailable,
       availableChips,
@@ -547,38 +723,6 @@ export function buildCompactContextForLlm(
 }
 
 // ── Tool 1: Captaincy Analysis ──────────────────────────────────────────────
-
-function scoreSquadCaptainMerit(
-  p: PlannerPlayer,
-  gwId: number,
-  gwXpts: number,
-  ctx: AskSessionContext
-): number {
-  const haul = getPlayerGwHaulProb(p, gwId);
-  const formVal = p.form ?? 0;
-  const fxs = ctx.dataset.teamFixtures[p.team.id]?.[gwId] ?? [];
-  const isDgw = fxs.length >= 2;
-  const eliteOopDef =
-    p.position.id === 2 &&
-    (isDgw ||
-      (Boolean(p.tacticalProfile?.isOopAttacker) &&
-        haul >= 0.22 &&
-        formVal >= 4.0 &&
-        gwXpts >= 6.0));
-  const posBonus = p.position.id >= 3 ? 0.65 : eliteOopDef ? -0.1 : -1.05;
-  const formBonus = formVal >= 5.0 ? 0.2 : 0;
-  const homeBonus = isDgw ? 0.35 : fxs[0]?.isHome ? 0.18 : -0.15;
-  const hardAwayPen =
-    !isDgw && !fxs[0]?.isHome && (fxs[0]?.difficulty ?? 3) >= 4 ? -0.6 : 0;
-  return (
-    gwXpts * 1.45 +
-    haul * 10 +
-    posBonus +
-    formBonus +
-    homeBonus +
-    hardAwayPen
-  );
-}
 
 async function toolGetCaptaincyAnalysis(
   args: { gwId?: number; includeGeneral?: boolean },
@@ -608,14 +752,10 @@ async function toolGetCaptaincyAnalysis(
   let extraPool: PlannerPlayer[] = [];
 
   if (scopedToSquad && gwState) {
-    // Evaluate all 15 fit squad players (including bench options carried over from last GW)
-    // so high-xP attackers like Tavernier/Evanilson aren't hidden behind stale bench order.
-    const captaincy = computeCaptaincyAdvice(
-      gwState,
-      ctx.dataset.clubHealthByTeamId,
-      new Set(),
-      { includeBench: true }
-    );
+    // 100% Parity with Team Planner Doctor Suggest: read `captaincy` straight from the
+    // unified `computeDoctorSuggest` report (which scans all 15 players with `includeBench: true`
+    // and respects active Option 1 outgoing exclusions so transfers & captaincy never contradict).
+    const captaincy = getOrComputeSquadDoctorReport(ctx, gwState).captaincy;
     safeId = captaincy.normal?.node.player.id ?? null;
     diffId = captaincy.aggressive?.node.player.id ?? null;
 
@@ -630,9 +770,18 @@ async function toolGetCaptaincyAnalysis(
       )
       .sort(
         (a, b) =>
-          scoreSquadCaptainMerit(b.player, gwId, b.gwXpts, ctx) -
-            scoreSquadCaptainMerit(a.player, gwId, a.gwXpts, ctx) ||
-          b.gwXpts - a.gwXpts
+          scoreSquadCaptainMerit(
+            b.player,
+            gwId,
+            b.gwXpts,
+            ctx.dataset.teamFixtures[b.player.team.id]?.[gwId] ?? []
+          ) -
+            scoreSquadCaptainMerit(
+              a.player,
+              gwId,
+              a.gwXpts,
+              ctx.dataset.teamFixtures[a.player.team.id]?.[gwId] ?? []
+            ) || b.gwXpts - a.gwXpts
       )
       .map((s) => s.player);
 
@@ -835,9 +984,16 @@ function computeSquadXiXptsForGw(
   members: ReadonlyArray<{ id: number; purchasePrice: number }>,
   playerById: ReadonlyMap<number, PlannerPlayer>,
   gwId: number,
-  teamFixtures: PlannerDataset["teamFixtures"]
+  teamFixtures: PlannerDataset["teamFixtures"],
+  clubHealthByTeamId?: PlannerDataset["clubHealthByTeamId"]
 ): number {
-  const opt = optimizeLineupForSquad(members, playerById, gwId, teamFixtures);
+  const opt = optimizeLineupForSquad(
+    members,
+    playerById,
+    gwId,
+    teamFixtures,
+    clubHealthByTeamId
+  );
   let sum = 0;
   for (const id of opt.starterIds) {
     const p = playerById.get(id);
@@ -910,19 +1066,8 @@ async function toolGetTransferRecommendations(
     urgency: AskTransferPlanItem["priceUrgency"];
     playerName: string | null;
   } => {
-    for (const id of inIds) {
-      const item = priceById.get(id);
-      if (item && item.tonightLikelihood >= 3) {
-        return { urgency: "buy_tonight", playerName: item.webName };
-      }
-    }
-    for (const id of outIds) {
-      const item = priceById.get(id);
-      if (item && item.tonightLikelihood <= -3) {
-        return { urgency: "sell_tonight", playerName: item.webName };
-      }
-    }
-    return { urgency: "safe_to_wait", playerName: null };
+    const resolved = resolveTransferPriceUrgency(outIds, inIds, priceById);
+    return resolved ?? { urgency: "safe_to_wait", playerName: null };
   };
 
   const makePlannerHref = (
@@ -1130,9 +1275,23 @@ async function toolGetTransferRecommendations(
 
     const isFreeHitEval =
       chipOverride === "freehit" || gwState.activeChip === "freehit";
-    const horizonGws = isFreeHitEval
-      ? 1
-      : Math.max(1, Math.min(5, FPL_FINAL_GW - gwId + 1));
+    const evalGwList: number[] = [];
+    if (isFreeHitEval) {
+      evalGwList.push(gwId);
+    } else {
+      for (
+        let g = gwId;
+        g <= FPL_FINAL_GW && evalGwList.length < DEFAULT_DOCTOR_HORIZON_GWS;
+        g++
+      ) {
+        const plannedChip = ctx.plannedChipsByGw?.[g] ?? null;
+        if (g > gwId && plannedChip === "wildcard") break;
+        if (g > gwId && plannedChip === "freehit") continue;
+        evalGwList.push(g);
+      }
+      if (evalGwList.length === 0) evalGwList.push(gwId);
+    }
+    const horizonGws = evalGwList.length;
 
     // Attach per-move contribution deltas so multi-move bundles clearly surface winners & drags
     for (let i = 0; i < resolvedPairs.length; i += 1) {
@@ -1141,10 +1300,12 @@ async function toolGetTransferRecommendations(
       item.moveGwDelta = round1(
         getPlayerGwXpts(pair.inP, gwId) - getPlayerGwXpts(pair.outP, gwId)
       );
-      item.moveHorizonDelta = round1(
-        getPlayerHorizonXpts(pair.inP, gwId, horizonGws) -
-          getPlayerHorizonXpts(pair.outP, gwId, horizonGws)
-      );
+      let pairHorizonDelta = 0;
+      for (const g of evalGwList) {
+        pairHorizonDelta +=
+          getPlayerGwXpts(pair.inP, g) - getPlayerGwXpts(pair.outP, g);
+      }
+      item.moveHorizonDelta = round1(pairHorizonDelta);
     }
 
     const directGwGain = round1(
@@ -1172,15 +1333,38 @@ async function toolGetTransferRecommendations(
         return rep ? { id: rep.id, purchasePrice: rep.nowCost } : m;
       });
       gwXptsGain = round1(
-        computeSquadXiXptsForGw(postMembers, ctx.playerById, gwId, ctx.dataset.teamFixtures) -
-          computeSquadXiXptsForGw(preMembers, ctx.playerById, gwId, ctx.dataset.teamFixtures)
+        computeSquadXiXptsForGw(
+          postMembers,
+          ctx.playerById,
+          gwId,
+          ctx.dataset.teamFixtures,
+          ctx.dataset.clubHealthByTeamId
+        ) -
+          computeSquadXiXptsForGw(
+            preMembers,
+            ctx.playerById,
+            gwId,
+            ctx.dataset.teamFixtures,
+            ctx.dataset.clubHealthByTeamId
+          )
       );
       let hGain = 0;
-      const endGw = Math.min(FPL_FINAL_GW, gwId + horizonGws - 1);
-      for (let g = gwId; g <= endGw; g++) {
+      for (const g of evalGwList) {
         hGain +=
-          computeSquadXiXptsForGw(postMembers, ctx.playerById, g, ctx.dataset.teamFixtures) -
-          computeSquadXiXptsForGw(preMembers, ctx.playerById, g, ctx.dataset.teamFixtures);
+          computeSquadXiXptsForGw(
+            postMembers,
+            ctx.playerById,
+            g,
+            ctx.dataset.teamFixtures,
+            ctx.dataset.clubHealthByTeamId
+          ) -
+          computeSquadXiXptsForGw(
+            preMembers,
+            ctx.playerById,
+            g,
+            ctx.dataset.teamFixtures,
+            ctx.dataset.clubHealthByTeamId
+          );
       }
       horizonXptsGain = round1(hGain);
     }
@@ -1400,7 +1584,8 @@ async function toolGetTransferRecommendations(
       sellPlayerId: outP.id,
       gwState,
       dataset: ctx.dataset,
-      horizonGws: args.horizonGws ?? 5,
+      horizonGws: args.horizonGws ?? DEFAULT_DOCTOR_HORIZON_GWS,
+      plannedChipsByGw: ctx.plannedChipsByGw,
     });
 
     if (solved) {
@@ -1735,7 +1920,8 @@ async function toolGetTransferRecommendations(
       targetPlayerId: target.id,
       gwState,
       dataset: ctx.dataset,
-      horizonGws: args.horizonGws ?? 5,
+      horizonGws: args.horizonGws ?? DEFAULT_DOCTOR_HORIZON_GWS,
+      plannedChipsByGw: ctx.plannedChipsByGw,
     });
 
     if (solved) {
@@ -1842,11 +2028,11 @@ async function toolGetTransferRecommendations(
   }
 
   // Case D: Best overall transfer plans for the user's squad via computeDoctorSuggest
-  const report = computeDoctorSuggest({
+  const report = getOrComputeSquadDoctorReport(
+    ctx,
     gwState,
-    dataset: ctx.dataset,
-    horizonGws: args.horizonGws ?? 5,
-  });
+    args.horizonGws ?? DEFAULT_DOCTOR_HORIZON_GWS
+  );
   const hitDisallowed = args.allowHit === false;
   const filteredCombos = hitDisallowed
     ? report.comboPlans.filter((c) => c.extraHitCost === 0)
@@ -1880,14 +2066,37 @@ async function toolGetTransferRecommendations(
     });
 
   let verdict: AskTransferPlanBlock["verdict"] =
-    report.verdictKind === "roll_ft" || report.verdictKind === "avoid_hit"
-      ? "roll"
-      : report.verdictKind === "take_hit"
-        ? "hit_worth_it"
-        : "make_move";
+    report.verdictKind === "balance_budget"
+      ? "balance_budget"
+      : report.verdictKind === "crisis_chip"
+        ? "crisis_chip"
+        : report.verdictKind === "roll_ft" || report.verdictKind === "avoid_hit"
+          ? "roll"
+          : report.verdictKind === "take_hit"
+            ? "hit_worth_it"
+            : "make_move";
   if (hitDisallowed && verdict === "hit_worth_it") {
     verdict = plans.length > 0 ? "make_move" : "roll";
   }
+
+  const recommendedChipCode: "wildcard" | "freehit" | null =
+    report.recommendedChipCode === "wildcard" ||
+    report.recommendedChipCode === "freehit"
+      ? report.recommendedChipCode
+      : null;
+
+  const rollTipSerialized = report.rollIntoNextGwTip
+    ? {
+        nextGw: report.rollIntoNextGwTip.nextGw,
+        nextGwFreeTransfers: report.rollIntoNextGwTip.nextGwFreeTransfers,
+        moves: report.rollIntoNextGwTip.legs.map(
+          (l) => `${l.outPlayer.webName} → ${l.inPlayer.webName}`
+        ),
+        nextGwHorizonGain: round1(report.rollIntoNextGwTip.nextGwHorizonGain),
+        edgeOverActingNow: round1(report.rollIntoNextGwTip.edgeOverActingNow),
+        hasDgwTarget: report.rollIntoNextGwTip.hasDgwTarget,
+      }
+    : null;
 
   const uiBlock: AskTransferPlanBlock = {
     kind: "transfer_plan",
@@ -1897,6 +2106,23 @@ async function toolGetTransferRecommendations(
     bankTenths: gwState.bankTenths,
     verdict,
     mode: "recommend",
+    ...(verdict === "crisis_chip" && recommendedChipCode
+      ? { recommendedChipCode, crisisCount: report.crisisCount }
+      : {}),
+    ...(report.plannedChipContext
+      ? { plannedChipContext: report.plannedChipContext }
+      : {}),
+    ...(rollTipSerialized
+      ? {
+          rollIntoNextGwTip: {
+            nextGw: rollTipSerialized.nextGw,
+            nextGwFreeTransfers: rollTipSerialized.nextGwFreeTransfers,
+            moves: rollTipSerialized.moves,
+            nextGwHorizonGain: rollTipSerialized.nextGwHorizonGain,
+            hasDgwTarget: rollTipSerialized.hasDgwTarget,
+          },
+        }
+      : {}),
     plans,
   };
 
@@ -1908,6 +2134,7 @@ async function toolGetTransferRecommendations(
       mode: "best_moves",
       gwId,
       verdictKind: report.verdictKind,
+      recommendedChipCode,
       allowHitRequested: args.allowHit ?? null,
       ...(args.allowHit === true && verdict === "roll"
         ? { hitVerdictNote: "even_with_hit_allowed_no_minus4_plan_justifies_the_cost" }
@@ -1917,6 +2144,8 @@ async function toolGetTransferRecommendations(
       nextGwFtIfRoll: report.nextGwFtIfRoll,
       bank: round1(gwState.bankTenths / 10),
       crisisCount: report.crisisCount,
+      plannedChipContext: report.plannedChipContext ?? null,
+      rollIntoNextGwTip: rollTipSerialized,
       benchCoverTip: report.benchCoverTip
         ? {
             starterOut: report.benchCoverTip.starterOut.player.webName,
@@ -2376,6 +2605,7 @@ async function toolScoutPlayers(
         isFreeHit: false,
         teamFixtures: ctx.dataset.teamFixtures,
         clubHealthByTeamId: ctx.dataset.clubHealthByTeamId,
+        plannedChipsByGw: ctx.plannedChipsByGw,
       });
       const isProvenDiff =
         tp?.participationTier !== "rotation" &&
@@ -2665,7 +2895,8 @@ async function toolGetTeamAuditAndBestXi(
     members,
     ctx.playerById,
     gwId,
-    ctx.dataset.teamFixtures
+    ctx.dataset.teamFixtures,
+    ctx.dataset.clubHealthByTeamId
   );
 
   const starterIdSet = new Set(optimal.starterIds);
@@ -2681,39 +2912,13 @@ async function toolGetTeamAuditAndBestXi(
   const fwdC = starterPlayers.filter((p) => p.position.id === 4).length;
   const formation = `${defC}-${midC}-${fwdC}`;
 
-  // Align BOTH Captain and Vice-Captain with `computeCaptaincyAdvice` + `scoreSquadCaptainMerit`
-  // so LineupAuditCard and CaptaincyGridCard NEVER contradict each other (e.g. never picking
-  // a defender VC ahead of an elite attacker like Haaland!).
-  const captaincyAdvice = computeCaptaincyAdvice(
-    gwState,
-    ctx.dataset.clubHealthByTeamId,
-    new Set(),
-    { includeBench: true }
-  );
-  const safeCapCandidate = captaincyAdvice.normal?.node.player ?? null;
+  // 100% Parity with Team Planner Auto-Pick: `optimizeLineupForSquad` already scores
+  // Captain via shared `scoreNormalCaptainMetrics` (EO Shield) and Vice-Captain via
+  // shared `scoreSquadCaptainMerit` on the optimal XI.
   const captain =
-    (safeCapCandidate && starterIdSet.has(safeCapCandidate.id)
-      ? safeCapCandidate
-      : null) ??
     (optimal.captainId ? ctx.playerById.get(optimal.captainId) : null) ??
     starterPlayers[0]!;
-
-  const viceCandidates = starterPlayers
-    .filter(
-      (p) =>
-        p.id !== captain.id &&
-        p.position.id !== 1 &&
-        p.status === "a" &&
-        (ctx.dataset.teamFixtures[p.team.id]?.[gwId]?.length ?? 0) > 0
-    )
-    .sort(
-      (a, b) =>
-        scoreSquadCaptainMerit(b, gwId, getPlayerGwXpts(b, gwId), ctx) -
-          scoreSquadCaptainMerit(a, gwId, getPlayerGwXpts(a, gwId), ctx) ||
-        getPlayerGwXpts(b, gwId) - getPlayerGwXpts(a, gwId)
-    );
   const vice =
-    viceCandidates[0] ??
     (optimal.viceCaptainId && optimal.viceCaptainId !== captain.id
       ? ctx.playerById.get(optimal.viceCaptainId)
       : null) ??
@@ -2962,7 +3167,8 @@ async function toolGetChipStrategy(
     gwId,
     ctx.dataset.optimalXiXptsByGw,
     ctx.dataset.teamFixtures,
-    ctx.dataset.clubHealthByTeamId
+    ctx.dataset.clubHealthByTeamId,
+    ctx.dataset.projectedSchedule
   );
 
   const chipOrder: readonly FplChipCode[] = [
@@ -2975,8 +3181,14 @@ async function toolGetChipStrategy(
   const chips: AskChipWindowItem[] = chipOrder.map((code) => {
     const avail = ctx.openGwState!.chips[code];
     const tip = radar.tips.find((t) => t.code === code) ?? null;
-    const isAvailable =
+    const isAvailableInCurrentHalf =
       avail?.status === "available" || avail?.status === "active";
+    // Mirror Team Planner Chip Radar 100%: when a Half-1 chip is already `used_official`
+    // during GW 1..19, surface the Half-2 window (`tip.half === 2`) instead of marking it dead!
+    const usedInHalf1 = Boolean(
+      gwId <= 19 && avail?.status === "used_official" && tip?.half === 2
+    );
+    const isAvailable = isAvailableInCurrentHalf || usedInHalf1;
 
     let status: AskChipWindowItem["status"] = "hold";
     if (!isAvailable) {
@@ -2998,6 +3210,20 @@ async function toolGetChipStrategy(
       blockedReason: tip?.blockedReason ?? null,
       highlightPlayerName: tip?.playerWebName ?? null,
       highlightGainPts: tip ? round1(tip.gainPts) : null,
+      half: tip?.half ?? (gwId <= 19 ? 1 : 2),
+      usedInHalf1,
+      isDgwChip: Boolean(tip?.isDgwChip),
+      fixtureLabel: tip?.fixtureLabel ?? null,
+      wcReason: tip?.wcReason ?? null,
+      dgwTargetGw: tip?.dgwTargetGw ?? null,
+      horizonEndGw: tip?.horizonEndGw ?? null,
+      crisisCount: tip?.crisisCount ?? null,
+      fhReason: tip?.fhReason ?? null,
+      dgwTeamsCount: tip?.dgwTeamsCount ?? null,
+      hardOrBlankCount: tip?.hardOrBlankCount ?? null,
+      playingBenchCount: tip?.playingBenchCount ?? null,
+      nonPlayingBenchCount: tip?.nonPlayingBenchCount ?? null,
+      requiresPrecedingWc: Boolean(tip?.requiresPrecedingWc),
     };
   });
 
@@ -3005,6 +3231,9 @@ async function toolGetChipStrategy(
     kind: "chip_strategy",
     currentGwId: gwId,
     chips,
+    ...(radar.projectedAdvisories && radar.projectedAdvisories.length > 0
+      ? { projectedAdvisories: radar.projectedAdvisories }
+      : {}),
   };
 
   return {
@@ -3016,14 +3245,17 @@ async function toolGetChipStrategy(
       requestedChip: args.chip ?? null,
       gwsLeftInHalf1: radar.gwsLeftInHalf1,
       expiringHalf1Chips: radar.expiringHalf1Chips.map(mapChipToShort),
+      projectedAdvisories: radar.projectedAdvisories ?? [],
       bestBenchBoostGw: radar.bestBenchBoostGw,
       bestTripleCaptainGw: radar.bestTripleCaptainGw
         ? {
             gw: radar.bestTripleCaptainGw.gameweekId,
             player: radar.bestTripleCaptainGw.player.webName,
+            fixture: radar.tips.find((t) => t.code === "3xc")?.fixtureLabel ?? null,
             extraGain: round1(radar.bestTripleCaptainGw.extraTcGain),
           }
         : null,
+      ...specialGws,
       chips,
     },
   };
@@ -4381,11 +4613,13 @@ async function toolGetLiveRankAndAllTime(
         event === "goal" || event === "assist" ? rawCount : 1;
       const singleEventPts =
         event === "goal"
-          ? target.position.id === 1 || target.position.id === 2
-            ? 6
-            : target.position.id === 3
-              ? 5
-              : 4
+          ? target.position.id === 1
+            ? 10
+            : target.position.id === 2
+              ? 6
+              : target.position.id === 3
+                ? 5
+                : 4
           : event === "assist"
             ? 3
             : event === "clean_sheet"
@@ -4406,11 +4640,15 @@ async function toolGetLiveRankAndAllTime(
       whatIfIsBenched = ownedMult === 0 && ctx.ownedPlayerIds.has(target.id);
       const nearEo = d.rank.playerEoMap?.[target.id]?.nearEo ?? 0;
       const netEffectiveDelta = round2((ownedMult - nearEo / 100) * rawEventPts);
-      const projectedEffectiveScore = d.squad.netGwPoints + netEffectiveDelta;
+      // `d.rank.whatIfCurve` is indexed by cumulative season `liveTotalPoints`
+      // (matching `/live` What-If & live-rank curve generation), never single-GW points.
+      const projectedEffectiveScore =
+        d.squad.liveTotalPoints + netEffectiveDelta;
       const projectedRank = lookupWhatIfCurveRank(
         projectedEffectiveScore,
         d.rank.whatIfCurve,
-        d.rank.postSubsRank
+        d.rank.postSubsRank,
+        d.rank.totalManagers
       );
       const rankSwing = d.rank.postSubsRank - projectedRank;
 

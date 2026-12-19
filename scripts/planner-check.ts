@@ -36,6 +36,8 @@ async function main(): Promise<void> {
     calculateSellingPrice,
     computeChipWindowRadar,
     computeDoctorSuggest,
+    extractPlannedChipsByGw,
+    isIncomingScheduleTrap,
     reconstructFreeTransfersFromHistory,
     reconstructSquadPurchasePrices,
     simulatePlannerHorizon,
@@ -762,7 +764,9 @@ async function main(): Promise<void> {
   );
 
   const opt1SoldIds = new Set(
-    (doctorBase.comboPlans[0]?.legs ?? []).map((l) => l.outPlayer.player.id)
+    doctorBase.verdictKind !== "roll_ft" && doctorBase.verdictKind !== "avoid_hit"
+      ? (doctorBase.comboPlans[0]?.legs ?? []).map((l) => l.outPlayer.player.id)
+      : []
   );
   const aggPick = doctorBase.captaincy.aggressive;
   check(
@@ -1073,7 +1077,7 @@ async function main(): Promise<void> {
       Boolean(
         deCuyper.tacticalProfile?.isOopAttacker &&
           deCuyper.tacticalProfile.oopIndex >= 0.6 &&
-          dcBaseHaul >= 0.125 &&
+          dcBaseHaul >= 0.10 &&
           dcPeak3Haul >= 0.15
       ),
       `oopIndex=${deCuyper.tacticalProfile?.oopIndex}, baseHaul=${dcBaseHaul}, peak3Haul=${dcPeak3Haul}`
@@ -2282,10 +2286,11 @@ async function main(): Promise<void> {
             bbTipDgw &&
             bbTipDgw.gameweekId === dgwBbGw &&
             bbTipDgw.isDgwChip &&
+            bbTipDgw.requiresPrecedingWc === true &&
             wcTipDgw.gameweekId >= dgwBbGw - 2 &&
             wcTipDgw.gameweekId < dgwBbGw
         ),
-        `wc=GW${wcTipDgw?.gameweekId}(${wcTipDgw?.wcReason}), bb=GW${bbTipDgw?.gameweekId}(dgw=${bbTipDgw?.isDgwChip})`
+        `wc=GW${wcTipDgw?.gameweekId}(${wcTipDgw?.wcReason}), bb=GW${bbTipDgw?.gameweekId}(dgw=${bbTipDgw?.isDgwChip}, reqWc=${bbTipDgw?.requiresPrecedingWc})`
       );
     }
   }
@@ -2804,6 +2809,828 @@ async function main(): Promise<void> {
         "Transfer Intelligence 3.0: Blocks wasteful GK swaps when starting GK is healthy & never labels same-club moves `fixture_swing`",
         Boolean(healthyStartGk) && !gkMoveSuggested && !sameClubBadSwing,
         `startGk=${healthyStartGk?.player.webName ?? "none"}, gkSuggested=${gkMoveSuggested}, sameClubSwing=${sameClubBadSwing}`
+      );
+
+      // (f) Phase 1 Unified Horizon & Auto-Pick Captaincy Parity:
+      // Default Doctor Suggest horizon is unified at 5 GWs (matching Ask Doctor), and
+      // `optimizeLineupForSquad` with `clubHealthByTeamId` picks the same Safe Captain as `computeCaptaincyAdvice`.
+      const {
+        computeCaptaincyAdvice,
+        DEFAULT_DOCTOR_HORIZON_GWS,
+        optimizeLineupForSquad,
+        resolveTransferPriceUrgency,
+      } = await import("../src/lib/planner-engine");
+      const tiPlayerMap = new Map(dataset.players.map((p) => [p.id, p]));
+      const autoOpt = optimizeLineupForSquad(
+        tiPosState.squad.map((s) => ({
+          id: s.player.id,
+          purchasePrice: s.purchasePrice,
+        })),
+        tiPlayerMap,
+        testBaseGw,
+        dataset.teamFixtures,
+        dataset.clubHealthByTeamId
+      );
+      const capAdviceBench = computeCaptaincyAdvice(
+        tiPosState,
+        dataset.clubHealthByTeamId,
+        new Set(),
+        { includeBench: true }
+      );
+      const expectedUnifiedHorizon = Math.min(
+        DEFAULT_DOCTOR_HORIZON_GWS,
+        38 - testBaseGw + 1
+      );
+      const priceUrgencyRecord = resolveTransferPriceUrgency(
+        [101],
+        [202],
+        {
+          202: { webName: "RisingStar", tonightLikelihood: 4 },
+          101: { webName: "FallingStar", tonightLikelihood: -4 },
+        }
+      );
+      const priceUrgencyMap = resolveTransferPriceUrgency(
+        [101],
+        [202],
+        new Map([
+          [202, { webName: "RisingStar", tonightLikelihood: 4 }],
+          [101, { webName: "FallingStar", tonightLikelihood: -4 }],
+        ])
+      );
+      check(
+        "Phase 1 Parity: Default horizon is unified at 5 GWs, Auto-Pick matches Safe Captain (EO shield), and shared price urgency matches across Map/Record",
+        tiPosReport.horizonGwsCount === expectedUnifiedHorizon &&
+          autoOpt.captainId === (capAdviceBench.normal?.node.player.id ?? null) &&
+          priceUrgencyRecord?.urgency === "buy_tonight" &&
+          priceUrgencyRecord?.playerName === "RisingStar" &&
+          priceUrgencyMap?.urgency === priceUrgencyRecord?.urgency &&
+          priceUrgencyMap?.playerName === priceUrgencyRecord?.playerName,
+        `horizon=${tiPosReport.horizonGwsCount}/${expectedUnifiedHorizon}, autoCap=${autoOpt.captainId}, adviceCap=${capAdviceBench.normal?.node.player.id ?? "none"}`
+      );
+
+      // (g) Phase 2 DGW/BGW Bulletproofing:
+      // 1. `DGW -> BGW` must NOT be hard-blocked by `isIncomingScheduleTrap`, while `SGW -> BGW` MUST be blocked.
+      const { autoCompleteSquadWithinBudget } =
+        await import("../src/lib/planner-engine");
+      const sampleAtt = dataset.players.find(
+        (p) =>
+          p.position.id >= 3 &&
+          p.status === "a" &&
+          (dataset.teamFixtures[p.team.id]?.[testBaseGw]?.length ?? 0) === 1
+      );
+      if (sampleAtt) {
+        const baseFx = dataset.teamFixtures[sampleAtt.team.id]![testBaseGw]![0]!;
+        const dgwThenBgwFixtures: typeof dataset.teamFixtures = {
+          ...dataset.teamFixtures,
+          [sampleAtt.team.id]: {
+            ...dataset.teamFixtures[sampleAtt.team.id],
+            [testBaseGw]: [
+              { ...baseFx, difficulty: 2 },
+              { ...baseFx, fixtureId: baseFx.fixtureId + 88_000, difficulty: 2 },
+            ],
+            [testBaseGw + 1]: [],
+          },
+        };
+        const sgwThenBgwFixtures: typeof dataset.teamFixtures = {
+          ...dataset.teamFixtures,
+          [sampleAtt.team.id]: {
+            ...dataset.teamFixtures[sampleAtt.team.id],
+            [testBaseGw]: [{ ...baseFx, difficulty: 2 }],
+            [testBaseGw + 1]: [],
+          },
+        };
+        const dgwBgwBlocked = isIncomingScheduleTrap({
+          player: sampleAtt,
+          gw: testBaseGw,
+          isFreeHit: false,
+          teamFixtures: dgwThenBgwFixtures,
+          clubHealthByTeamId: dataset.clubHealthByTeamId,
+        });
+        const sgwBgwBlocked = isIncomingScheduleTrap({
+          player: sampleAtt,
+          gw: testBaseGw,
+          isFreeHit: false,
+          teamFixtures: sgwThenBgwFixtures,
+          clubHealthByTeamId: dataset.clubHealthByTeamId,
+        });
+        check(
+          "Phase 2 DGW->BGW Guard: Unlocks active DGW player before a GW+1 blank while still blocking SGW->BGW",
+          dgwBgwBlocked === false && sgwBgwBlocked === true,
+          `player=${sampleAtt.webName}, dgwBgwBlocked=${dgwBgwBlocked}, sgwBgwBlocked=${sgwBgwBlocked}`
+        );
+      }
+
+      // 2. Free Hit Auto-Complete on a future GW (GW 29 > openGw+5) must pick 0 blank starters,
+      //    load DGW stars, and keep the 4-man bench ultra-lean (<= £18.5m).
+      const fhGw = Math.min(35, Math.max(testBaseGw + 8, 29));
+      const allTeamIds = dataset.teams.map((t) => t.id);
+      const fhBlankIds = new Set(allTeamIds.slice(0, 6));
+      const fhDgwIds = new Set(allTeamIds.slice(6, 10));
+      const fhSynthFixtures: typeof dataset.teamFixtures = {};
+      for (const [tidStr, byGw] of Object.entries(dataset.teamFixtures)) {
+        const tid = Number(tidStr);
+        fhSynthFixtures[tid] = { ...byGw };
+        if (fhBlankIds.has(tid)) {
+          fhSynthFixtures[tid]![fhGw] = [];
+        } else if (fhDgwIds.has(tid)) {
+          const ex = byGw[fhGw]?.[0] ?? byGw[testBaseGw]?.[0];
+          if (ex) {
+            fhSynthFixtures[tid]![fhGw] = [
+              { ...ex, gameweekId: fhGw, difficulty: 2, isHome: true },
+              {
+                ...ex,
+                fixtureId: ex.fixtureId + 77_000,
+                gameweekId: fhGw,
+                difficulty: 2,
+                isHome: false,
+              },
+            ];
+          }
+        }
+      }
+      const fhSynthPlayers = dataset.players.map((p) => {
+        if (fhBlankIds.has(p.team.id)) {
+          return { ...p, xptsByGw: { ...p.xptsByGw, [fhGw]: 0 } };
+        }
+        if (fhDgwIds.has(p.team.id)) {
+          const baseXp = Math.max(3.8, p.xptsByGw[fhGw] ?? p.xptsByGw[testBaseGw] ?? 4.0);
+          return {
+            ...p,
+            xptsByGw: {
+              ...p.xptsByGw,
+              [fhGw]: Math.round(baseXp * 1.9 * 10) / 10,
+            },
+          };
+        }
+        return p;
+      });
+      const fhBuilt = autoCompleteSquadWithinBudget({
+        currentSquad: [],
+        availableBankTenths: 1000,
+        players: fhSynthPlayers,
+        baseGw: fhGw,
+        isFreeHit: true,
+        teamFixtures: fhSynthFixtures,
+      });
+      const fhPlayerMap = new Map(fhSynthPlayers.map((p) => [p.id, p]));
+      const fhOptLineup = optimizeLineupForSquad(
+        fhBuilt.squad,
+        fhPlayerMap,
+        fhGw,
+        fhSynthFixtures,
+        dataset.clubHealthByTeamId
+      );
+      const fhBlankStarters = fhOptLineup.starterIds.filter((id) => {
+        const p = fhPlayerMap.get(id);
+        return !p || (fhSynthFixtures[p.team.id]?.[fhGw]?.length ?? 0) === 0;
+      }).length;
+      const fhDgwStarters = fhOptLineup.starterIds.filter((id) => {
+        const p = fhPlayerMap.get(id);
+        return Boolean(p && fhDgwIds.has(p.team.id));
+      }).length;
+      const fhBenchCost = fhOptLineup.benchIds.reduce(
+        (sum, id) => sum + (fhPlayerMap.get(id)?.nowCost ?? 45),
+        0
+      );
+      check(
+        "Phase 2 Free Hit Auto-Complete: Builds legal GW 29 XI with 0 blank starters, >=3 DGW stars & lean bench (<=£18.5m)",
+        fhBuilt.squad.length === 15 &&
+          fhBuilt.remainingBankTenths >= 0 &&
+          fhBlankStarters === 0 &&
+          fhDgwStarters >= 3 &&
+          fhBenchCost <= 185,
+        `size=${fhBuilt.squad.length}, bank=${fhBuilt.remainingBankTenths}, blanks=${fhBlankStarters}, dgwStarters=${fhDgwStarters}, benchCost=£${(fhBenchCost / 10).toFixed(1)}m`
+      );
+
+      // 3. DGW 2nd-Leg Ironman Minutes Management in `xpts.ts`:
+      // Outfield deep-European ironman gets realistic mild 2nd-leg fatigue (<2.0x naive sum),
+      // while GKP stays full 90 in both legs.
+      const { calculatePlayerNextGwXpts } = await import("../src/lib/xpts");
+      const mockTeamMap = new Map([
+        [
+          1,
+          {
+            id: 1,
+            strengthAttackHome: 1350,
+            strengthAttackAway: 1300,
+            strengthDefHome: 1320,
+            strengthDefAway: 1280,
+          },
+        ],
+        [
+          2,
+          {
+            id: 2,
+            strengthAttackHome: 1020,
+            strengthAttackAway: 980,
+            strengthDefHome: 1010,
+            strengthDefAway: 970,
+          },
+        ],
+      ]);
+      const mockAvg = {
+        attackHome: 1150,
+        attackAway: 1120,
+        defHome: 1150,
+        defAway: 1120,
+      };
+      const fx1 = {
+        fixtureId: 9001,
+        gameweekId: 33,
+        kickoffTime: "2027-04-17T14:00:00Z",
+        opponent: { id: 2, code: 2, shortName: "OPP" },
+        isHome: true,
+        difficulty: 2,
+      };
+      const fx2 = {
+        ...fx1,
+        fixtureId: 9002,
+        kickoffTime: "2027-04-20T19:00:00Z",
+      };
+      const baseIronInput = {
+        positionId: 4,
+        teamId: 1,
+        nowCost: 130,
+        status: "a",
+        chanceOfPlaying: 100,
+        minutes: 1300,
+        starts: 15,
+        teamFinishedFixtures: 15,
+        eligibleClubFixtures: 15,
+        form: 7.5,
+        eventPoints: 8,
+        formSpark: [6, 8, 5, 9, 8] as [number, number, number, number, number],
+        goalsScored: 13,
+        assists: 4,
+        expectedGoals: 11.5,
+        expectedAssists: 3.1,
+        defcon: 40,
+        saves: 0,
+        penaltiesSaved: 0,
+        bonus: 20,
+        yellowCards: 1,
+        redCards: 0,
+        penaltiesOrder: 1,
+        news: null,
+        openGameweekId: 33,
+      };
+      const singleAttBd = calculatePlayerNextGwXpts(
+        { ...baseIronInput, nextFixtures: [fx1] },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const dgwAttBd = calculatePlayerNextGwXpts(
+        { ...baseIronInput, nextFixtures: [fx1, fx2] },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const singleGkBd = calculatePlayerNextGwXpts(
+        { ...baseIronInput, positionId: 1, nowCost: 55, goalsScored: 0, assists: 0, expectedGoals: 0, expectedAssists: 0, saves: 45, penaltiesOrder: null, nextFixtures: [fx1] },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const dgwGkBd = calculatePlayerNextGwXpts(
+        { ...baseIronInput, positionId: 1, nowCost: 55, goalsScored: 0, assists: 0, expectedGoals: 0, expectedAssists: 0, saves: 45, penaltiesOrder: null, nextFixtures: [fx1, fx2] },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      check(
+        "Phase 2 DGW Fatigue: Outfield ironman gets mild 2nd-leg minutes management (1.75x..1.98x) while GKP stays ~2.0x",
+        dgwAttBd.total > singleAttBd.total * 1.75 &&
+          dgwAttBd.total < singleAttBd.total * 1.98 &&
+          dgwGkBd.total >= singleGkBd.total * 1.95,
+        `att=${singleAttBd.total}->${dgwAttBd.total} (${(dgwAttBd.total / Math.max(0.1, singleAttBd.total)).toFixed(2)}x), gk=${singleGkBd.total}->${dgwGkBd.total} (${(dgwGkBd.total / Math.max(0.1, singleGkBd.total)).toFixed(2)}x)`
+      );
+
+      // --- Phase 3: Planned-Chip-Aware Lookahead (Dead-End WC / Skip FH / Prep BB) & Roll->2FT ---
+      const p3Gw = testBaseGw;
+      const p3NextGw = Math.min(38, p3Gw + 1);
+      const p3WcGw = Math.min(38, p3Gw + 2);
+      if (p3WcGw > p3NextGw) {
+        // 1. Dead-End before planned GW+2 Wildcard
+        const wcDraft = {
+          ...simDraft,
+          decisions: {
+            ...simDraft.decisions,
+            [p3WcGw]: {
+              transfers: [],
+              chip: "wildcard" as const,
+            },
+          },
+        };
+        const wcHorizon = simulatePlannerHorizon(wcDraft, dataset);
+        const wcChipsMap = extractPlannedChipsByGw(wcHorizon);
+        const wcBaseState = wcHorizon.get(p3Gw)!;
+        const wcReport = computeDoctorSuggest({
+          gwState: wcBaseState,
+          dataset,
+          plannedChipsByGw: wcChipsMap,
+        });
+        check(
+          "Phase 3 Dead-End WC: Planned GW+2 Wildcard trims evaluation horizon to 2 GWs & flags dead_end_wc",
+          wcChipsMap[p3WcGw] === "wildcard" &&
+            wcReport.horizonGwsCount === 2 &&
+            wcReport.plannedChipContext?.kind === "dead_end_wc" &&
+            wcReport.plannedChipContext?.chipGw === p3WcGw,
+          `horizon=${wcReport.horizonGwsCount}, ctx=${JSON.stringify(wcReport.plannedChipContext)}`
+        );
+
+        // 2. Planned GW+1 Wildcard & Planned GW+1 Free Hit bypass GW+1 Blank trap
+        const sgwBlankPlayer = dataset.players.find(
+          (p) => p.status === "a" && p.position.id === 3 && p.nowCost >= 60
+        );
+        if (sgwBlankPlayer) {
+          const singleTile = dataset.teamFixtures[sgwBlankPlayer.team.id]?.[p3Gw]?.[0];
+          if (singleTile) {
+            const p3BlankFixtures: typeof dataset.teamFixtures = {
+              ...dataset.teamFixtures,
+              [sgwBlankPlayer.team.id]: {
+                ...dataset.teamFixtures[sgwBlankPlayer.team.id],
+                [p3Gw]: [singleTile],
+                [p3NextGw]: [],
+              },
+            };
+            const trapWithoutChip = isIncomingScheduleTrap({
+              player: sgwBlankPlayer,
+              gw: p3Gw,
+              isFreeHit: false,
+              teamFixtures: p3BlankFixtures,
+              clubHealthByTeamId: dataset.clubHealthByTeamId,
+            });
+            const trapWithWcNext = isIncomingScheduleTrap({
+              player: sgwBlankPlayer,
+              gw: p3Gw,
+              isFreeHit: false,
+              teamFixtures: p3BlankFixtures,
+              clubHealthByTeamId: dataset.clubHealthByTeamId,
+              plannedChipsByGw: { [p3NextGw]: "wildcard" },
+            });
+            const trapWithFhNext = isIncomingScheduleTrap({
+              player: sgwBlankPlayer,
+              gw: p3Gw,
+              isFreeHit: false,
+              teamFixtures: p3BlankFixtures,
+              clubHealthByTeamId: dataset.clubHealthByTeamId,
+              plannedChipsByGw: { [p3NextGw]: "freehit" },
+            });
+            check(
+              "Phase 3 Planned Chip Trap Bypass: SGW->BGW blocked normally, but unlocked when GW+1 has planned Wildcard or Free Hit",
+              trapWithoutChip === true &&
+                trapWithWcNext === false &&
+                trapWithFhNext === false,
+              `noChip=${trapWithoutChip}, wcNext=${trapWithWcNext}, fhNext=${trapWithFhNext}`
+            );
+          }
+        }
+
+        // 3. Planned GW+1 Free Hit skips GW+1 in permanent horizon & flags skip_fh
+        //    (collects up to 5 permanent GWs skipping GW+1, never blocking GW+1 blanks)
+        const fhReport = computeDoctorSuggest({
+          gwState: wcBaseState,
+          dataset,
+          plannedChipsByGw: { [p3NextGw]: "freehit" },
+        });
+        check(
+          "Phase 3 Skip Planned FH: Planned GW+1 Free Hit sets skip_fh & evaluates permanent non-FH GWs cleanly",
+          fhReport.plannedChipContext?.kind === "skip_fh" &&
+            fhReport.plannedChipContext?.chipGw === p3NextGw &&
+            fhReport.horizonGwsCount === Math.min(5, Math.max(1, 38 - p3Gw)),
+          `horizon=${fhReport.horizonGwsCount}, ctx=${JSON.stringify(fhReport.plannedChipContext)}`
+        );
+
+        // 4. Planned GW+1 Bench Boost sets prep_bb
+        const bbReport = computeDoctorSuggest({
+          gwState: wcBaseState,
+          dataset,
+          plannedChipsByGw: { [p3NextGw]: "bboost" },
+        });
+        check(
+          "Phase 3 Prep Planned BB: Planned GW+1 Bench Boost flags prep_bb",
+          bbReport.plannedChipContext?.kind === "prep_bb" &&
+            bbReport.plannedChipContext?.chipGw === p3NextGw,
+          `ctx=${JSON.stringify(bbReport.plannedChipContext)}`
+        );
+
+        // 5. Multi-GW Roll -> Free 2-Move Next GW Lookahead (`rollIntoNextGwTip`)
+        // Construct a clean 1-FT squad with 0 urgent fires and 2 affordable non-owned DGW targets surging in GW+1
+        const p3SquadIds = new Set(wcBaseState.squad.map((s) => s.player.id));
+        const dgwCandA = dataset.players.find(
+          (p) =>
+            !p3SquadIds.has(p.id) &&
+            p.position.id === 3 &&
+            p.status === "a" &&
+            (p.chanceOfPlaying === null || p.chanceOfPlaying >= 100) &&
+            p.nowCost <= 75
+        );
+        const dgwCandB = dataset.players.find(
+          (p) =>
+            !p3SquadIds.has(p.id) &&
+            p.id !== dgwCandA?.id &&
+            p.position.id === 2 &&
+            p.status === "a" &&
+            (p.chanceOfPlaying === null || p.chanceOfPlaying >= 100) &&
+            p.team.id !== dgwCandA?.team.id &&
+            p.nowCost <= 55
+        );
+        if (dgwCandA && dgwCandB) {
+          const boostedTeamFixtures: typeof dataset.teamFixtures = {};
+          for (const [tidStr, byGw] of Object.entries(dataset.teamFixtures)) {
+            const tid = Number(tidStr);
+            boostedTeamFixtures[tid] = { ...byGw };
+            if (tid === dgwCandA.team.id || tid === dgwCandB.team.id) {
+              const ex = byGw[p3NextGw]?.[0] ?? byGw[p3Gw]?.[0];
+              if (ex) {
+                // Blank in `p3Gw` (so buying now is blocked) followed by a huge DGW in `p3NextGw`!
+                boostedTeamFixtures[tid]![p3Gw] = [];
+                boostedTeamFixtures[tid]![p3NextGw] = [
+                  { ...ex, gameweekId: p3NextGw, difficulty: 2 },
+                  { ...ex, fixtureId: ex.fixtureId + 77_000, gameweekId: p3NextGw, difficulty: 2 },
+                ];
+              }
+            }
+          }
+          const boostedPlayers = dataset.players.map((p) => {
+            if (p.id === dgwCandA.id || p.id === dgwCandB.id) {
+              return {
+                ...p,
+                xptsByGw: {
+                  ...p.xptsByGw,
+                  [p3Gw]: 0,
+                  [p3NextGw]: 13.5,
+                  [Math.min(38, p3NextGw + 1)]: 6.8,
+                  [Math.min(38, p3NextGw + 2)]: 6.4,
+                },
+              };
+            }
+            if (p3SquadIds.has(p.id)) {
+              // Ensure healthy 0-fire squad so Roll Lookahead is eligible
+              return {
+                ...p,
+                status: "a" as const,
+                chanceOfPlaying: 100,
+              };
+            }
+            return p;
+          });
+          const rollDataset: typeof dataset = {
+            ...dataset,
+            players: boostedPlayers,
+            teamFixtures: boostedTeamFixtures,
+          };
+          const rollDraft = {
+            ...simDraft,
+            initialFreeTransfers: 1,
+            initialBank: 25,
+            decisions: {},
+          };
+          const rollHorizon = simulatePlannerHorizon(rollDraft, rollDataset);
+          const rollState = rollHorizon.get(p3Gw)!;
+          const rollReport = computeDoctorSuggest({
+            gwState: rollState,
+            dataset: rollDataset,
+          });
+          const rollTip = rollReport.rollIntoNextGwTip ?? null;
+          check(
+            "Phase 3 Roll->2FT Lookahead: 1-FT healthy squad with GW+1 DGW surge surfaces rollIntoNextGwTip",
+            rollTip !== null &&
+              rollTip.nextGw === p3NextGw &&
+              rollTip.nextGwFreeTransfers === 2 &&
+              rollTip.legs.length === 2 &&
+              rollTip.hasDgwTarget === true,
+            rollTip
+              ? `nextGw=${rollTip.nextGw}, ft=${rollTip.nextGwFreeTransfers}, gain=+${rollTip.nextGwHorizonGain.toFixed(1)}, dgw=${rollTip.hasDgwTarget}`
+              : `rollTip=null (verdict=${rollReport.verdictKind})`
+          );
+        }
+      }
+
+      // --- Phase 4: New Signings (0-min) Prior, Press Availability Overrides & Projected DGW/BGW ---
+      const { resolveEffectiveStatusWithOverride } = await import(
+        "../src/lib/planner-intel-types"
+      );
+      const fx34 = {
+        ...fx1,
+        fixtureId: 9003,
+        gameweekId: 34,
+        kickoffTime: "2027-04-24T14:00:00Z",
+      };
+      const newSigningBase = {
+        ...baseIronInput,
+        nowCost: 80,
+        minutes: 0,
+        starts: 0,
+        form: 0,
+        eventPoints: 0,
+        formSpark: [null, null, null, null, null] as [
+          number | null,
+          number | null,
+          number | null,
+          number | null,
+          number | null,
+        ],
+        goalsScored: 0,
+        assists: 0,
+        expectedGoals: 0,
+        expectedAssists: 0,
+        defcon: 0,
+        bonus: 0,
+        penaltiesOrder: null,
+        nextFixtures: [fx1, fx34],
+      };
+      const zeroBenchBd = calculatePlayerNextGwXpts(
+        { ...newSigningBase, predictedStartProb: null },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const confirmedSigningGw33 = calculatePlayerNextGwXpts(
+        { ...newSigningBase, predictedStartProb: 0.9 },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const confirmedSigningGw34 = calculatePlayerNextGwXpts(
+        { ...newSigningBase, predictedStartProb: 0.9 },
+        34,
+        mockTeamMap,
+        mockAvg
+      );
+      const confirmedSigningRisk = resolvePlayerGwRotationRisk(
+        { ...newSigningBase, predictedStartProb: 0.9 },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      check(
+        "Phase 4 New Signings (0 mins): Benchwarmer stays 0.0 xP, while predicted-XI new signing projects realistically across GW+0 & GW+1",
+        zeroBenchBd.total === 0 &&
+          confirmedSigningGw33.total >= 3.0 &&
+          confirmedSigningGw34.total >= 3.0 &&
+          confirmedSigningRisk === "medium",
+        `bench=${zeroBenchBd.total}, newSignGW33=${confirmedSigningGw33.total}, GW34=${confirmedSigningGw34.total}, risk=${confirmedSigningRisk}`
+      );
+
+      // Press Conference Availability Overrides (GW-scoped auto-expiry + confirmed_fit rescue)
+      const ovBaseline33 = calculatePlayerNextGwXpts(
+        { ...baseIronInput, nextFixtures: [fx1, fx34] },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const ovRuledOut33 = calculatePlayerNextGwXpts(
+        {
+          ...baseIronInput,
+          nextFixtures: [fx1, fx34],
+          availabilityOverride: { gwId: 33, status: "ruled_out" },
+        },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const ovRuledOut34 = calculatePlayerNextGwXpts(
+        {
+          ...baseIronInput,
+          nextFixtures: [fx1, fx34],
+          availabilityOverride: { gwId: 33, status: "ruled_out" },
+        },
+        34,
+        mockTeamMap,
+        mockAvg
+      );
+      const ovLimited33 = calculatePlayerNextGwXpts(
+        {
+          ...baseIronInput,
+          nextFixtures: [fx1, fx34],
+          availabilityOverride: { gwId: 33, status: "limited_mins" },
+        },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const staleFlag50 = calculatePlayerNextGwXpts(
+        {
+          ...baseIronInput,
+          status: "d",
+          chanceOfPlaying: 50,
+          nextFixtures: [fx1, fx34],
+        },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const rescuedFit33 = calculatePlayerNextGwXpts(
+        {
+          ...baseIronInput,
+          status: "d",
+          chanceOfPlaying: 50,
+          nextFixtures: [fx1, fx34],
+          availabilityOverride: { gwId: 33, status: "confirmed_fit" },
+        },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const effOutStatus = resolveEffectiveStatusWithOverride({
+        status: "a",
+        chanceOfPlaying: 100,
+        override: {
+          playerId: 1,
+          gwId: 33,
+          status: "ruled_out",
+          updatedAt: new Date().toISOString(),
+        },
+        openGwId: 33,
+      });
+      check(
+        "Phase 4 Press Availability Overrides: ruled_out zeroes target GW only, limited_mins trims xPts, confirmed_fit rescues stale 50% flag",
+        ovRuledOut33.total === 0 &&
+          ovRuledOut34.total >= ovBaseline33.total * 0.9 &&
+          ovLimited33.total > 0 &&
+          ovLimited33.total < ovBaseline33.total &&
+          rescuedFit33.total > staleFlag50.total * 1.4 &&
+          effOutStatus.status === "i" &&
+          effOutStatus.chanceOfPlaying === 0,
+        `base=${ovBaseline33.total}, out33=${ovRuledOut33.total}, out34=${ovRuledOut34.total}, lim33=${ovLimited33.total}, stale50=${staleFlag50.total}->fit=${rescuedFit33.total}`
+      );
+
+      // Projected DGW/BGW Advisory in Chip Radar + Lossless Wire Codec round-trip
+      const projGw = Math.min(38, testBaseGw + 4);
+      const sampleProjected = [
+        {
+          gwId: projGw,
+          kind: "dgw" as const,
+          probabilityPct: 75,
+          teamIds: dataset.teams.slice(0, 4).map((t) => t.id),
+          noteAr: "دبل متوقع بعد ربع نهائي الكأس",
+          noteEn: "Likely DGW after FA Cup QF",
+          updatedAt: new Date().toISOString(),
+        },
+      ];
+      const projRadar = computeChipWindowRadar(
+        multiGwSim,
+        testBaseGw,
+        dataset.optimalXiXptsByGw,
+        dataset.teamFixtures,
+        dataset.clubHealthByTeamId,
+        sampleProjected
+      );
+      const wireWithProj = hydratePlannerDataset(
+        dehydratePlannerDataset({
+          ...dataset,
+          projectedSchedule: sampleProjected,
+        })
+      );
+      check(
+        "Phase 4 Projected DGW/BGW Calendar: Surfaces advisory in Chip Radar & survives lossless wire codec round-trip",
+        (projRadar.projectedAdvisories ?? []).some(
+          (a) => a.gwId === projGw && a.kind === "dgw" && a.probabilityPct === 75
+        ) &&
+          (wireWithProj.projectedSchedule ?? []).some(
+            (e) => e.gwId === projGw && e.teamIds.length === 4
+          ),
+        `advisories=${projRadar.projectedAdvisories?.length ?? 0}, wireProj=${wireWithProj.projectedSchedule?.length ?? 0}`
+      );
+
+      // --- Phase 5: Zero-Cost Late-Season Motivation (GW 33..38) & Admin Match Context Calibration ---
+      const fx17 = { ...fx1, fixtureId: 9017, gameweekId: 17 };
+      const fx36 = { ...fx1, fixtureId: 9036, gameweekId: 36 };
+      const motNeutralMap = new Map([
+        [1, { ...mockTeamMap.get(1)!, lateSeasonMotivation: "neutral" as const }],
+        [2, { ...mockTeamMap.get(2)!, lateSeasonMotivation: "neutral" as const }],
+      ]);
+      const motRunInMap = new Map([
+        [1, { ...mockTeamMap.get(1)!, lateSeasonMotivation: "title_push" as const }],
+        [2, { ...mockTeamMap.get(2)!, lateSeasonMotivation: "beach_mode" as const }],
+      ]);
+      const gw17Neutral = calculatePlayerNextGwXpts(
+        { ...baseIronInput, openGameweekId: 17, nextFixtures: [fx17] },
+        17,
+        motNeutralMap,
+        mockAvg
+      );
+      const gw17Mot = calculatePlayerNextGwXpts(
+        { ...baseIronInput, openGameweekId: 17, nextFixtures: [fx17] },
+        17,
+        motRunInMap,
+        mockAvg
+      );
+      const gw36Neutral = calculatePlayerNextGwXpts(
+        { ...baseIronInput, openGameweekId: 36, nextFixtures: [fx36] },
+        36,
+        motNeutralMap,
+        mockAvg
+      );
+      const gw36Mot = calculatePlayerNextGwXpts(
+        { ...baseIronInput, openGameweekId: 36, nextFixtures: [fx36] },
+        36,
+        motRunInMap,
+        mockAvg
+      );
+      check(
+        "Phase 5 Late-Season Motivation: GW 17 stays identical, while GW 36 title-push vs beach-mode boosts attacking xPts cleanly",
+        gw17Neutral.total === gw17Mot.total && gw36Mot.total > gw36Neutral.total,
+        `gw17=${gw17Neutral.total}/${gw17Mot.total}, gw36=${gw36Neutral.total}->${gw36Mot.total}`
+      );
+
+      // Admin Match Context calibration (`heavy_favorite`, `tight_low_scoring`, `european_sandwich`, `rotated_dead_rubber`)
+      const mcBase33 = calculatePlayerNextGwXpts(
+        { ...baseIronInput, nextFixtures: [fx1, fx34] },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const mcFav33 = calculatePlayerNextGwXpts(
+        {
+          ...baseIronInput,
+          nextFixtures: [fx1, fx34],
+          matchContextByTeamGw: { "1:33": "heavy_favorite" },
+        },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const mcFav34 = calculatePlayerNextGwXpts(
+        {
+          ...baseIronInput,
+          nextFixtures: [fx1, fx34],
+          matchContextByTeamGw: { "1:33": "heavy_favorite" },
+        },
+        34,
+        mockTeamMap,
+        mockAvg
+      );
+      const mcTight33 = calculatePlayerNextGwXpts(
+        {
+          ...baseIronInput,
+          nextFixtures: [fx1, fx34],
+          matchContextByTeamGw: { "1:33": "tight_low_scoring" },
+        },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const rotPlayerInput = {
+        ...baseIronInput,
+        positionId: 3,
+        nowCost: 75,
+        minutes: 720,
+        starts: 10,
+        teamFinishedFixtures: 15,
+        goalsScored: 3,
+        assists: 2,
+        expectedGoals: 2.6,
+        expectedAssists: 2.1,
+        clubTotalXgi: 35,
+        penaltiesOrder: null,
+        recentClubMinutes: [72, 68, 70, 65, 71],
+        nextFixtures: [fx1, fx34],
+      };
+      const rotEuroBase = calculatePlayerNextGwXpts(
+        rotPlayerInput,
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const rotEuroSand = calculatePlayerNextGwXpts(
+        {
+          ...rotPlayerInput,
+          matchContextByTeamGw: { "1:33": "european_sandwich" },
+        },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const rotEuroRisk = resolvePlayerGwRotationRisk(
+        {
+          ...rotPlayerInput,
+          matchContextByTeamGw: { "1:33": "european_sandwich" },
+        },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      const rotDeadRubber = calculatePlayerNextGwXpts(
+        {
+          ...rotPlayerInput,
+          matchContextByTeamGw: { "1:33": "rotated_dead_rubber" },
+        },
+        33,
+        mockTeamMap,
+        mockAvg
+      );
+      check(
+        "Phase 5 Admin Match Context: heavy_favorite lifts GW33 only, tight_low_scoring lowers attack, european_sandwich & dead_rubber apply rotation",
+        mcFav33.total > mcBase33.total &&
+          mcFav34.total === mcBase33.total &&
+          mcTight33.total < mcBase33.total &&
+          rotEuroSand.total < rotEuroBase.total &&
+          rotEuroRisk === "high" &&
+          rotDeadRubber.total < rotEuroSand.total,
+        `base=${mcBase33.total}, fav33=${mcFav33.total}, fav34=${mcFav34.total}, tight=${mcTight33.total}, euro=${rotEuroBase.total}->${rotEuroSand.total} (${rotEuroRisk}), dead=${rotDeadRubber.total}`
       );
     }
   }

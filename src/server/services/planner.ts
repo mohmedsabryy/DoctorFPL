@@ -24,6 +24,11 @@ import {
   loadManagerTransfers,
 } from "@/lib/fpl-manager";
 import {
+  resolveEffectiveStatusWithOverride,
+  type MatchContextTag,
+  type PlayerAvailabilityOverrideEntry,
+} from "@/lib/planner-intel-types";
+import {
   computeOptimalGwXiXpts,
   FPL_FINAL_GW,
   parsePlannerDraftPayload,
@@ -66,6 +71,7 @@ import {
   type FinishedFixtureStrengthSample,
   type PlayerGwHistoryPoint,
 } from "@/lib/xpts";
+import { loadPlannerIntelConfig } from "@/server/services/planner-intel";
 import { cachedRead, TAGS } from "./cache";
 import { freshnessMeta, type Fresh } from "./freshness";
 
@@ -289,7 +295,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
   const syncedFixtureIds = new Set<number>();
   const fixtureTeamXg = new Map<number, Map<number, number>>();
 
-  const [statRows, publishedLineupRows] = await Promise.all([
+  const [statRows, publishedLineupRows, intelConfig] = await Promise.all([
     finishedGameweeks.length > 0
       ? prisma.playerGameweekStat.findMany({
           where: { gameweekId: { in: finishedGameweeks.map((r) => r.id) } },
@@ -321,7 +327,25 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
         },
       },
     }),
+    loadPlannerIntelConfig(),
   ]);
+
+  const overrideByPlayerId = new Map<number, PlayerAvailabilityOverrideEntry>();
+  for (const ov of intelConfig.availabilityOverrides) {
+    if (ov.gwId === defaultOpenGwId) {
+      overrideByPlayerId.set(ov.playerId, ov);
+    }
+  }
+  const upcomingProjectedSchedule = intelConfig.projectedSchedule.filter(
+    (entry) => entry.gwId >= defaultOpenGwId
+  );
+  const matchContextByTeamGw: Record<string, MatchContextTag> = {};
+  for (const mc of intelConfig.matchContexts) {
+    if (mc.gwId >= defaultOpenGwId) {
+      matchContextByTeamGw[`${mc.teamId}:${mc.gwId}`] = mc.tag;
+    }
+  }
+  const hasMatchContexts = Object.keys(matchContextByTeamGw).length > 0;
 
   const publishedLineupTeamIds = new Set<number>();
   const predictedStarterIds = new Set<number>();
@@ -863,12 +887,24 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
           : undefined;
     }
 
+    const activeOverride = overrideByPlayerId.get(player.id) ?? null;
+    const effectiveAvail = resolveEffectiveStatusWithOverride({
+      status: player.status,
+      chanceOfPlaying: player.chanceOfPlaying,
+      override: activeOverride,
+      openGwId: defaultOpenGwId,
+    });
+
     const xptsInput = {
       positionId: player.position.id,
       teamId: player.team.id,
       nowCost: player.nowCost,
-      status: player.status,
-      chanceOfPlaying: player.chanceOfPlaying,
+      status: effectiveAvail.status,
+      chanceOfPlaying: effectiveAvail.chanceOfPlaying,
+      availabilityOverride: activeOverride
+        ? { gwId: activeOverride.gwId, status: activeOverride.status }
+        : null,
+      ...(hasMatchContexts ? { matchContextByTeamGw } : {}),
       minutes: player.minutes,
       starts,
       teamFinishedFixtures,
@@ -990,7 +1026,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     const badges = playerBadgeSummary({
       minutes: player.minutes,
       teamFinishedFixtures,
-      status: player.status,
+      status: effectiveAvail.status,
       selectedByPercent,
       form,
     });
@@ -1070,8 +1106,8 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       freekicksOrder,
       news: player.news,
       newsAr: player.newsAr,
-      status: player.status,
-      chanceOfPlaying: player.chanceOfPlaying,
+      status: effectiveAvail.status,
+      chanceOfPlaying: effectiveAvail.chanceOfPlaying,
       teamFinishedFixtures,
       nextFixtures,
       next3Average: teamNext3Average.get(player.team.id) ?? null,
@@ -1269,6 +1305,9 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       optimalXiXptsByGw,
       clubHealthByTeamId,
       fdrDataset,
+      ...(upcomingProjectedSchedule.length > 0
+        ? { projectedSchedule: upcomingProjectedSchedule }
+        : {}),
     },
     meta,
   };
@@ -1286,7 +1325,7 @@ async function queryCompactPlannerDataset(): Promise<
 
 export const getCompactPlannerDataset = cachedRead(
   queryCompactPlannerDataset,
-  ["planner-dataset-v14"],
+  ["planner-dataset-v16"],
   {
     revalidate: 3600,
     tags: [TAGS.bootstrap, TAGS.fixtures, TAGS.content],

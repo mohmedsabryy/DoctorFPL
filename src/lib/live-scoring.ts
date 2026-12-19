@@ -2520,11 +2520,20 @@ export type WhatIfCurvePoint = {
 export function lookupWhatIfCurveRank(
   effectiveScore: number,
   curve: readonly WhatIfCurvePoint[] | undefined,
-  fallbackRank: number
+  fallbackRank: number,
+  maxRank?: number
 ): number {
   if (!curve || curve.length === 0) return fallbackRank;
   const first = curve[0]!;
   const last = curve[curve.length - 1]!;
+  const upperBound =
+    typeof maxRank === "number" && Number.isFinite(maxRank) && maxRank > 0
+      ? Math.round(maxRank)
+      : null;
+  const clampRank = (rank: number): number => {
+    const floored = Math.max(1, Math.round(rank));
+    return upperBound !== null ? Math.min(upperBound, floored) : floored;
+  };
 
   if (effectiveScore <= first.score) {
     const deficit = first.score - effectiveScore;
@@ -2540,28 +2549,29 @@ export function lookupWhatIfCurveRank(
             )
           )
         : 20_000;
-    return Math.round(first.postSubsRank + deficit * bottomSlope);
+    return clampRank(first.postSubsRank + deficit * bottomSlope);
   }
   if (effectiveScore >= last.score) {
     const excess = effectiveScore - last.score;
-    return Math.max(1, Math.round(last.postSubsRank * Math.exp(-0.28 * excess)));
+    return clampRank(last.postSubsRank * Math.exp(-0.28 * excess));
   }
 
   for (let i = 0; i < curve.length - 1; i += 1) {
     const lo = curve[i]!;
     const hi = curve[i + 1]!;
     if (effectiveScore >= lo.score && effectiveScore <= hi.score) {
-      const t = effectiveScore - lo.score;
-      if (t <= 1e-6) return lo.postSubsRank;
-      if (t >= 1 - 1e-6) return hi.postSubsRank;
+      const span = hi.score - lo.score;
+      const t = span > 0 ? (effectiveScore - lo.score) / span : 0;
+      if (t <= 1e-6) return clampRank(lo.postSubsRank);
+      if (t >= 1 - 1e-6) return clampRank(hi.postSubsRank);
       const logR =
         Math.log(Math.max(1, lo.postSubsRank)) +
         t *
           (Math.log(Math.max(1, hi.postSubsRank)) -
             Math.log(Math.max(1, lo.postSubsRank)));
-      return Math.max(1, Math.round(Math.exp(logR)));
+      return clampRank(Math.exp(logR));
     }
   }
 
-  return fallbackRank;
+  return clampRank(fallbackRank);
 }

@@ -6,7 +6,7 @@ import {
 } from "@/lib/ask-origin";
 import { resolveAskActor } from "@/lib/ask-request";
 import { recordAskSecurityMetric } from "@/lib/ask-security";
-import { ASK_VISITOR_COOKIE } from "@/lib/ask-types";
+import { ASK_VISITOR_COOKIE, type AskDraftMode } from "@/lib/ask-types";
 import { clientIp } from "@/lib/client-ip";
 import { isValidManagerId } from "@/lib/fpl-api";
 import { allowAskBootstrapLookup } from "@/lib/rate-limit";
@@ -62,6 +62,7 @@ export async function POST(request: Request) {
     params?: unknown;
     locale?: unknown;
     fplManagerId?: unknown;
+    draftMode?: unknown;
   };
   try {
     const raw = await request.text();
@@ -84,6 +85,10 @@ export async function POST(request: Request) {
     typeof body.fplManagerId === "number" && isValidManagerId(body.fplManagerId)
       ? body.fplManagerId
       : undefined;
+  const draftMode: AskDraftMode =
+    body.draftMode === "draft" || body.draftMode === "official"
+      ? body.draftMode
+      : "auto";
 
   const actor = await resolveAskActor(request, overrideFplId);
 
@@ -107,6 +112,8 @@ export async function POST(request: Request) {
       locale,
       fplManagerId: actor.fplManagerId,
       managerSource: actor.managerSource,
+      userId: actor.userId,
+      draftMode,
     });
 
     const answer = await answerAskGuidedQuestion({

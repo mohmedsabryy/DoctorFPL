@@ -36,10 +36,12 @@ import type {
   DoctorSuggestReport,
   PlannerDataset,
   PlannerPlayer,
+  PlannerPriceSignalMap,
   PlannerTransferMove,
   ResolvedPlannerGwState,
 } from "@/lib/planner-types";
 import { FPL_MAX_PER_CLUB, type FplPositionId } from "@/lib/fpl-rules";
+import type { FplChipCode } from "@/lib/profile";
 import {
   normalizeSearchToken,
   playerArabicFallback,
@@ -150,6 +152,8 @@ export function PlannerMarketDock({
   dataset,
   gwState,
   doctorReport,
+  priceSignalsById,
+  plannedChipsByGw,
   isFreeSetupGw,
   activeTab,
   onTabChange,
@@ -168,6 +172,8 @@ export function PlannerMarketDock({
   dataset: PlannerDataset;
   gwState: ResolvedPlannerGwState;
   doctorReport: DoctorSuggestReport | null;
+  priceSignalsById?: PlannerPriceSignalMap;
+  plannedChipsByGw?: Partial<Record<number, FplChipCode | null>>;
   isFreeSetupGw: boolean;
   activeTab: MarketTab;
   onTabChange: (tab: MarketTab) => void;
@@ -1254,6 +1260,8 @@ export function PlannerMarketDock({
           dataset={dataset}
           gwState={gwState}
           report={doctorReport}
+          priceSignalsById={priceSignalsById}
+          plannedChipsByGw={plannedChipsByGw}
           isFreeSetupGw={isFreeSetupGw}
           onExecuteComboMoves={onExecuteComboMoves}
           onSwapStarterBench={onSwapStarterBench}

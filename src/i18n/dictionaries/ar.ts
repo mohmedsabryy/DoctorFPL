@@ -1119,9 +1119,17 @@ export const ar: Dictionary = {
       tipReasonTc: "{player} · {fixture}",
       tipReasonBb: "{count}/4 دكة تشارك",
       tipReasonBbDgw: "استغلال جولة الدبل بـ 15 لاعباً",
+      tipReasonBbWcChain: "سلسلة وايلدكارد ← بنش بوست في دبل الجولة {gw}",
+      projectedAdvisoryHeading:
+        "تنبيه دابل/بلانك متوقع (غير مؤكد رسمياً — ضعه في حسابات الخواص)",
+      projectedKindDgw: "دبل متوقع",
+      projectedKindBgw: "بلانك متوقع",
+      projectedKindMixed: "دبل وبلانك متوقع",
+      projectedProbTag: "~{pct}%",
       tipReasonBbBlocked: "لا تفعّلها — {count} على الدكة لا يشاركون",
       fixBenchCta: "جهّز الدكة",
       tipReasonFh: "{count} مباريات صعبة/بلانك",
+      tipReasonFhBlank: "حماية جولة البلانك ({count} صعبة/بلانك)",
       tipReasonFhDgw: "جولة دبل لـ {count} أندية — استغلها بـ 11 لاعب",
       tipReasonWc: "تحوّل الجدول في الجولة {gw}–{endGw}",
       tipReasonWcCrisis: "إنقاذ التشكيلة ({count} مشاكل عاجلة)",
@@ -1299,6 +1307,19 @@ export const ar: Dictionary = {
         body: "ابدأ بـ {benchIn} ({inPts} xP) مكان {starterOut} ({outPts} xP) ووفّر تبديلك.",
         action: "إشراكه أساسياً",
       },
+      plannedChip: {
+        deadEndWc:
+          "تخطيط مؤقت قبل وايلدكارد الجولة {gw} — التقييم محسوب على {gws} جولات فقط.",
+        skipFh:
+          "فري هيت مخطّط في الجولة {gw} — تم استثناء الجولة {gw} من حساب التبديل الدائم.",
+        prepBb:
+          "تجهيز لبنش بوست الجولة {gw} — التقييم يشمل كل الـ 15 لاعباً مع الدكة.",
+      },
+      rollLookahead: {
+        badge: "نظرة للجولة {nextGw} · {ft} تبديلات",
+        dgwTag: "جولة دبل",
+        body: "ترحيل التبديل يفتح لك تبديلين مجانيين في الجولة {nextGw}: {moves} (+{gain} xP).",
+      },
       captaincy: {
         heading: "كابتن الجولة {gw}",
         normalBadge: "الاختيار الآمن",
@@ -1337,6 +1358,8 @@ export const ar: Dictionary = {
         kindAlt: "بديل تكتيكي",
         freeTag: "مجاني",
         hitTag: "سالب -{cost}",
+        priceBuyTonight: "{player} يرتفع الليلة",
+        priceSellTonight: "{player} ينخفض الليلة",
         netHorizonBadge: "{sign}{pts} xP ({gws} جولات)",
         netSingleGwBadge: "{sign}{pts} xP (الجولة {gw})",
         gwImpactSub: "أثر الجولة {gw}: {sign}{pts} xP",
@@ -2330,6 +2353,62 @@ export const ar: Dictionary = {
     navLineupsSoon: "التشكيلات المتوقعة",
     navExclusiveTeams: "تشكيلات حصرية",
     navAskMonitor: "مراقبة اسأل الدكتور",
+    navPlannerIntel: "ذكاء المخطط والمؤتمرات",
+    plannerIntel: {
+      title: "التحكم الفوري بذكاء المخطط والمؤتمرات",
+      subtitle:
+        "تعديل جاهزية اللاعبين فور مؤتمرات الجمعة وتحديد جولات الدابل والبلانك المتوقعة — ينعكس فوراً على المخطط واسأل الدكتور وصفحة اللاعبين.",
+      overridesTabTitle: "إشارات جاهزية المؤتمرات الصحفية (تحديث فوري لـ xPts)",
+      overridesTabDesc:
+        "تجاوز حالة FPL المتأخرة فور مؤتمر المدرب. الإشارة مرتبطة بجولة واحدة وتنتهي تلقائياً بعد مرور الجولة.",
+      playerSearchLabel: "ابحث عن لاعب",
+      playerSearchPlaceholder: "اكتب اسم اللاعب أو النادي...",
+      gwLabel: "الجولة المستهدفة",
+      statusLabel: "حالة الجاهزية الفورية",
+      noteArLabel: "ملاحظة عربية مختصرة (اختياري)",
+      noteEnLabel: "ملاحظة إنجليزية مختصرة (اختياري)",
+      saveOverrideCta: "تطبيق الإشارة فوراً",
+      savingCta: "جارٍ الحفظ...",
+      clearExpiredCta: "تنظيف الجولات المنتهية",
+      activeOverridesHeading: "الإشارات النشطة حالياً ({count})",
+      noOverridesEmpty: "لا توجد تجاوزات جاهزية نشطة حالياً.",
+      deleteCta: "حذف",
+      statusRuledOut: "مُستبعد 0%",
+      statusDoubt50: "مشكوك 50%",
+      statusLimitedMins: "دقائق محدودة (~60 د)",
+      statusEuropeanRest: "مخاطرة إراحة أوروبية",
+      statusConfirmedFit: "أساسي مؤكد 95%",
+      projectedTabTitle: "تقويم الدابل والبلانك المتوقع (طبقة استشارية)",
+      projectedTabDesc:
+        "حدّد جولات الدابل أو البلانك المحتملة قبل الإعلان الرسمي لمنع حرق الخواص مبكراً (تظهر بوضوح كـ «متوقع» وليست مؤكدة).",
+      kindLabel: "نوع الجولة المتوقعة",
+      kindDgw: "دبل جيمويك متوقع",
+      kindBgw: "بلانك جيمويك متوقع",
+      kindMixed: "مختلط (دبل + بلانك)",
+      probLabel: "نسبة الاحتمال (%)",
+      clubsLabel: "الأندية المتأثرة ({count} نادٍ محدد)",
+      saveProjectedCta: "حفظ الجولة المتوقعة",
+      activeProjectedHeading: "الجولات المتوقعة المسجّلة ({count})",
+      noProjectedEmpty: "لا توجد جولات دابل/بلانك متوقعة مضافة حالياً.",
+      savedToast: "تم الحفظ وتحديث كاش المخطط واسأل الدكتور واللاعبين فوراً.",
+      errorToast: "تعذر الحفظ حالياً. تأكد من المدخلات وحاول مجدداً.",
+      gwOption: "الجولة {gw}",
+      probValue: "{pct}%",
+      matchCtxTitle: "سياق المباريات والاحتمالات (اختياري للجولات الحاسمة)",
+      matchCtxDesc:
+        "أضف إشارة اختيارية لنادٍ في جولة محددة (ضغط أوروبي، مرشح قوي جداً، مباراة مفتوحة/مغلقة، دافع حسم، أو إراحة). تنتهي تلقائياً بعد الجولة.",
+      matchCtxClubLabel: "النادي",
+      matchCtxTagLabel: "سياق المباراة",
+      matchCtxSaveCta: "حفظ سياق المباراة",
+      matchCtxActiveHeading: "سياقات المباريات النشطة ({count})",
+      matchCtxEmpty: "لا توجد تعديلات يدوية نشطة (طبقة دافع آخر 6 جولات GW 33–38 تعمل تلقائياً).",
+      tagHeavyFavorite: "مرشح قوي جداً (+هجوم / +كلين شيت)",
+      tagHighScoring: "مباراة مفتوحة عالية الأهداف",
+      tagTightLow: "مباراة مغلقة قليلة الأهداف",
+      tagEuropeanSandwich: "ضغط أوروبي (مخاطرة إراحة)",
+      tagMustWin: "دافع حسم لقب / هبوط",
+      tagDeadRubber: "مباراة تحصيل حاصل (مداورة)",
+    },
     navSoonBadge: "قادم",
     askMonitor: {
       title: "مراقبة جودة «اسأل الدكتور»",
@@ -5071,6 +5150,15 @@ export const ar: Dictionary = {
     teamBarFtSingle: "تبديل واحد",
     teamBarFtPlural: "{ft} تبديلات",
     teamBarRank: "الترتيب {rank}",
+    teamBarModeDraft: "مسودة المخطط",
+    teamBarModeOfficial: "التشكيلة الرسمية",
+    teamBarDraftSwitchToOfficial: "التبديل إلى التشكيلة الرسمية من FPL",
+    teamBarDraftSwitchToDraft: "استخدام مسودة المخطط ({name})",
+    teamBarDraftMeta: "{moves} تبديلات مخطّطة",
+    teamBarDraftChipsMeta: "{chips} خواص مخطّطة",
+    teamBarPreDeadlineHint:
+      "فانتازي الرسمي لا يكشف تبديلاتك قبل الديدلاين — خطّط تبديلاتك في مخطط التشكيلة لتحصل على تحليل متطابق 100%.",
+    teamBarPreDeadlineCta: "افتح المخطط",
     fplDialogTitle: "أدخل رقم فريقك (FPL ID)",
     fplDialogDesc:
       "أدخل رقم فريقك الرسمي أو رابط التشكيلة لتحصل على نصائح مخصصة للكابتنة والتبديلات والأسعار واللايف — بدون اشتراط تسجيل الدخول.",
@@ -5194,6 +5282,16 @@ export const ar: Dictionary = {
       verdictBlocked: "غير مسموح",
       verdictHitWorthIt: "السالب يستحق",
       verdictTargetRoute: "مسار الشراء",
+      verdictCrisisChip: "تفعيل خاصية",
+      verdictBalanceBudget: "ضبط الميزانية",
+      transferCrisisChipCta: "فعّل {chip} في المخطط",
+      transferPlannedWcNote:
+        "تخطيط مؤقت قبل وايلدكارد الجولة {gw} (أفق {gws} جولات)",
+      transferPlannedFhNote: "تم تخطّي فري هيت الجولة {gw} في الحساب",
+      transferPlannedBbNote: "تجهيز كل الـ 15 لاعباً لبنش بوست الجولة {gw}",
+      transferRollLookaheadTitle: "ترحيل ← الجولة {nextGw} ({ft} تبديلات)",
+      transferRollLookaheadBody:
+        "يفتح لك تبديلين مجانيين: {moves} (+{gain} نقطة)",
       compareTitle: "مقارنة مباشرة · الجولات الـ {gws} القادمة",
       compareFullCta: "مقارنة كاملة",
       dossierTitle: "ملف اللاعب · الجولات الـ {gws} القادمة",
@@ -5284,7 +5382,27 @@ export const ar: Dictionary = {
       chipBlocked: "الدكة غير جاهزة",
       chipBlockedGeneric: "غير متاحة الآن",
       chipUsed: "مُستخدمة",
+      chipHalfTag: "الدور {half}",
+      chipDgwTag: "دبل",
       chipGain: "+{pts} نقطة",
+      specialGwsTitle: "جولات الدابل والبلانك · الجولة {from}–{to}",
+      specialGwsOpenPlanner: "خطّط في المخطط",
+      specialGwsNoneTitle: "لا توجد جولات دابل أو بلانك معلنة رسمياً بعد",
+      specialGwsNoneBody:
+        "كل الجولات المتبقية من الجولة {from} إلى الجولة {to} تسير حالياً بمباراة واحدة لكل نادٍ. يحدّث دكتور فانتازي الجدول تلقائياً من FPL كل ساعتين، وفور الإعلان عن أي دابل أو بلانك تتحدث توقعات النقاط ورادار الخواص والكابتن والتغييرات مباشرة.",
+      specialGwsGwBadge: "الجولة {gw}",
+      specialGwsKindDgw: "جولة دبل",
+      specialGwsKindBgw: "جولة بلانك",
+      specialGwsKindMixed: "دبل + بلانك",
+      specialGwsChipHint: "خاصية مقترحة: {chip}",
+      specialGwsConfirmedBadge: "مؤكد رسمياً",
+      specialGwsProjectedBadge: "متوقع {pct}%",
+      specialGwsDgwClubsLabel: "أندية الدابل ({count})",
+      specialGwsBgwClubsLabel: "أندية البلانك ({count})",
+      specialGwsOwnedDgw: "لاعبوك في الدابل ({count}): {players}",
+      specialGwsOwnedBgw: "لاعبوك في البلانك ({count}): {players}",
+      specialGwsOwnedZeroDgw: "لا تملك حالياً أي لاعب من أندية دبل الجولة {gw}.",
+      specialGwsOwnedZeroBgw: "لا يوجد لديك أي لاعب بلانك في الجولة {gw}.",
       intelTitle: "مصادر دكتور فانتازي الموثّقة",
       intelSourcePress: "مؤتمر صحفي",
       intelSourceLineup: "تشكيلة متوقعة",
@@ -5580,6 +5698,10 @@ export const ar: Dictionary = {
         sigChipFireSub: "رادار الخواص يرشّح الجولة {gw} بعائد متوقع +{gain} نقطة",
         sigChipExpiryLabel: "تبقّى {gwsLeft} جولات قبل انتهاء {chip} — متى أفعّلها؟",
         sigChipExpirySub: "خواص النصف الأول تنتهي بنهاية الجولة 19 — اعرف أفضل جولة متبقية",
+        sigBgwAlertLabel: "تحذير بلانك الجولة {gw}: لديك {count} لاعبين بدون مباراة",
+        sigBgwAlertSub: "راجع لاعبيك المتأثرين بالبلانك في الجولة {gw} وهل تحتاج فري هيت أم تبديلات",
+        sigDgwPrepLabel: "دبل الجولة {gw}: تملك {owned} لاعبين من {clubs} أندية دبل",
+        sigDgwPrepSub: "تعرّف على أندية الدابل وخطّط لتبديلاتك أو التريبل كابتن والبنش بوست",
         sigRollVsMoveLabel: "فريقك جاهز — هل أؤجل التبديل أم أستخدمه في الجولة {gw}؟",
         sigRollVsMoveSub: "قارن تأجيل التبديل (Roll) مع أقوى ترقية متاحة بميزانيتك",
         sigLiveWhatIfLabel: "لو سجل {player} هدفاً الآن — كم مركزاً سأقفز؟",
@@ -5639,6 +5761,8 @@ export const ar: Dictionary = {
         dreamTeamSub: "تشكيلة أحلام الجولة أو تشكيلة أحلام الموسم بالكامل",
         gwFixturesLabel: "مباريات الجولة {gw} وموعد الديدلاين",
         gwFixturesSub: "جدول المباريات والنتائج الحية والوقت الرسمي للديدلاين",
+        dgwBgwRadarLabel: "جولات الدابل والبلانك القادمة (DGW & BGW)",
+        dgwBgwRadarSub: "جولات الدابل والتأجيلات المعلنة رسمياً وتأثيرها على تشكيلتك",
         fdrSwingsLabel: "أسهل وأصعب جدول مباريات (FDR)",
         fdrSwingsCardTitle: "تحولات جدول الصعوبة · ج{from} إلى ج{to}",
         fdrSwingsSub: "الأندية صاحبة أسهل وأصعب 5 جولات قادمة",
@@ -5748,6 +5872,20 @@ export const ar: Dictionary = {
           "جاري تحديث بيانات تشكيلة الأحلام من الخادم الرسمي. يمكنك فتح صفحة تشكيلة الأحلام مباشرة.",
         gwFixturesAnswer:
           "تضم الجولة {gw} عدد {count} مباريات في البريميرليج. الجدول والنتائج وموعد الديدلاين الرسمي بالأسفل.",
+        dgwBgwNoneAnswer:
+          "**الحالة الحالية:** لا توجد أي **جولات دابل (DGW)** أو **جولات بلانك (BGW)** معلنة رسمياً حتى الآن بين **الجولة {from}** و**الجولة {to}**.\n\n- جميع الأندية لديها مباراة واحدة طبيعية في كل جولة حالياً.\n- فور إعلان FPL الرسمي عن أي تأجيل أو دابل، يلتقطه الموقع تلقائياً (تحديث كل ساعتين) ويعيد حساب توقعات النقاط، الكابتن، التغييرات، ورادار الخواص (`TC / BB / FH / WC`) فوراً.",
+        dgwBgwSummaryAnswer:
+          "**رادار الدابل والبلانك (الجولة {from}–{to}):** تم الإعلان رسمياً عن **{dgwCount} جولة دابل** و**{bgwCount} جولة بلانك** قادمة.",
+        dgwBgwNextDgwBullet:
+          "- **أقرب جولة دابل:** **الجولة {gw}** ({clubs} أندية دبل){squadPart}.",
+        dgwBgwNextBgwBullet:
+          "- **أقرب جولة بلانك:** **الجولة {gw}** ({clubs} أندية بلانك){squadPart}.",
+        dgwBgwSquadDgwPart: " — تملك حالياً **{count}** لاعبين من أندية الدابل",
+        dgwBgwSquadBgwPart: " — لديك **{count}** لاعبين بدون مباراة في هذه الجولة",
+        dgwBgwProjectedOnlyAnswer:
+          "**الحالة الحالية:** لا توجد جولات دابل أو بلانك مؤكدة رسمياً من FPL بين **الجولة {from}** و**الجولة {to}** حتى الآن، لكن دكتور فانتازي يتابع **{count} جولة متوقعة (استشارية)** — أقربها **الجولة {gw}** ({kind} باحتمال ~{pct}%، غير مؤكد رسمياً). ضعها في حساباتك قبل حرق الخواص.",
+        dgwBgwProjectedBullet:
+          "- **تنبيه متوقع (غير مؤكد رسمياً):** **الجولة {gw}** ({kind} باحتمال ~{pct}%) — راعه في تخطيط خواصك.",
         fdrSwingsAnswer:
           "إليك الأندية صاحبة أسهل وأصعب جدول مباريات (FDR) خلال الـ 5 جولات القادمة.",
         plStandingsAnswer:
@@ -5815,6 +5953,10 @@ export const ar: Dictionary = {
           "**الحكم:** تبديل موصى به للجولة {gw}: **{moves}** لتحقيق صافي **{net} نقطة** خلال الـ {gws} جولات القادمة ({ft} تبديل · {bank} بنك).",
         trVerdictHit:
           "**الحكم:** السالب -4 يستحق في هذه الحالة — خطة **{moves}** تعوّض الخصم وتحقق صافي **{net} نقطة** في {gws} جولات.",
+        trVerdictCrisisChip:
+          "**الحكم:** تشكيلتك تواجه **{count} مشاكل عاجلة** في الجولة {gw} — تفعيل **{chip}** أفضل من الدخول في سلسلة سوالب.",
+        trVerdictBalanceBudget:
+          "**الحكم:** مسودتك تتجاوز الميزانية حالياً — نفّذ **{moves}** لضبط البنك وجعل التشكيلة قانونية.",
         trBulletGain:
           "- **الأثر الفعلي على الأساسيين:** {gwGain} نقطة في الجولة {gw}، وصافي {netGain} نقطة في الـ {gws} جولات (المتبقي في البنك: {bankAfter}).",
         trBulletPriceBuy:
@@ -5831,6 +5973,16 @@ export const ar: Dictionary = {
           "- **غطاء الدكة:** لديك بديل جاهز ({benchIn}) يغطّي {starterOut} في الجولة {gw} ({gwGain} نقطة)، مما يمنحك مرونة لتأجيل التبديل.",
         trBulletHoldShield:
           "- **حماية الربح:** انتبه قبل بيع {player} — لديك ربح بيع محجوز ({profit}) وتوقعات {futureXp} نقطة في الجولات القادمة.",
+        trBulletPlannedWc:
+          "- **وايلدكارد مخطّط (الجولة {gw}):** تم تقييم التبديلات كتخطيط مؤقت لـ {gws} جولات فقط قبل تفعيل الوايلدكارد.",
+        trBulletPlannedFh:
+          "- **فري هيت مخطّط (الجولة {gw}):** تم استثناء مباريات وبلانك الجولة {gw} عند تقييم تشكيلتك الدائمة.",
+        trBulletPlannedBb:
+          "- **بنش بوست مخطّط (الجولة {gw}):** تم احتساب نقاط كل الـ 15 لاعباً (بما فيهم الدكة) لتجهيز جولة البنش بوست.",
+        trBulletRollNextGw:
+          "- **نظرة للجولة {nextGw} ({ft} تبديلات مجانية):** الترحيل الآن يفتح لك تبديلين مجانيين الجولة القادمة: **{moves}** (+{gain} نقطة).",
+        trBulletRollNextGwDgw:
+          "- **نظرة دبل الجولة {nextGw} ({ft} تبديلات مجانية):** الترحيل الآن يفتح لك هجوماً مزدوجاً مجانياً للجولة القادمة: **{moves}** (+{gain} نقطة).",
         trBulletClubBlocked:
           "- **تنبيه قاعدة الـ 3 لاعبين:** تم استبعاد بدائل قوية ({names}) لاكتمال حد الـ 3 لاعبين من نفس النادي في تشكيلتك.",
         repVerdictOut:
@@ -5910,6 +6062,8 @@ export const ar: Dictionary = {
           "**الحكم:** الأفضل الاحتفاظ بخواصك المتبقية للجولات القادمة بدلاً من استعجالها في الجولة {gw}.",
         chpBulletWindow:
           "- **{chip}:** أفضل نافذة حالية هي **الجولة {gw}**{gainPart}{playerPart}.",
+        chpBulletWindowDetailed:
+          "- **{chip} ({halfTag}):** أفضل نافذة هي **الجولة {gw}** — {reason}{gainPart}.",
         chpBulletBlocked:
           "- **{chip}:** غير جاهزة للتفعيل الآن ({reason}).",
         sctVerdictLinked:
@@ -6041,6 +6195,8 @@ export const ar: Dictionary = {
           "- **درع الترتيب:** لا توجد تهديدات كبيرة غير مملوكة تضغط على ترتيبك حالياً.",
         liveBulletAllTimeCap:
           "- **إجماع المصنفين التاريخيين:** يتصدر **{player}** شارة الكابتنة بنسبة **{pct}%**.",
+        chpBulletProjectedAdvisory:
+          "- **رادار متوقع (غير مؤكد رسمياً):** **الجولة {gw}** ({kind} باحتمال ~{pct}%) — تجنّب حرق الخواص الأساسية قبل اتضاح الجدول.",
         chpBulletAvailableList:
           "- **الخواص المتاحة لديك حالياً:** {chips} — لا توجد نافذة حاسمة تبرر استعجالها في الجولة {gw}.",
         chpBulletAllUsed:

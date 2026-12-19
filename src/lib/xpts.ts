@@ -1,4 +1,9 @@
 import type {
+  ClubLateSeasonMotivation,
+  MatchContextTag,
+  PlayerAvailabilityOverrideStatus,
+} from "./planner-intel-types";
+import type {
   PlayerFormState,
   PlayerMarketRole,
   PlayerMatchRoleKind,
@@ -65,6 +70,10 @@ export type TeamStrengthProfile = {
   conceded2PlusRate?: number;
   /** Tail-variance haul dispersion multiplier (`0.85..1.15`, compact low-block `<1`, open chaotic `>1`). */
   oppTailFactor?: number;
+  /** Live PL table rank (`1..20`) & points for zero-cost late-season motivation calibration (`GW >= 33`). */
+  leagueRank?: number;
+  seasonPoints?: number;
+  lateSeasonMotivation?: ClubLateSeasonMotivation;
 };
 
 export type FinishedFixtureStrengthSample = {
@@ -199,6 +208,13 @@ export type XptsPlayerInput = {
    * when the club has a published predicted XI for the upcoming Gameweek.
    */
   predictedStartProb?: number | null;
+  /** Admin Press Conference availability override strictly scoped to one GW. */
+  availabilityOverride?: {
+    gwId: number;
+    status: PlayerAvailabilityOverrideStatus;
+  } | null;
+  /** Optional Admin Match Context / Odds calibration map keyed by `"${teamId}:${gwId}"`. */
+  matchContextByTeamGw?: Readonly<Record<string, MatchContextTag>>;
   /** Rank & set-piece metadata extracted from `Player.raw`. */
   rawSignals?: PlayerRawTacticalSignals;
 };
@@ -931,6 +947,49 @@ export function computeIterativeClubStrengths(
   const meanShiftedA = sumShiftedA / Math.max(1, clubs.length);
   const meanShiftedD = sumShiftedD / Math.max(1, clubs.length);
 
+  // Pre-compute live PL table ranks & zero-cost Late-Season Motivation (`title_push` / `euro_push` /
+  // `relegation_fight` / `beach_mode`), applied strictly in the final 6 Gameweeks (`GW >= 33`).
+  const tableRanked = [...clubs].sort((a, b) => {
+    const ptsDiff = (b.seasonPoints ?? 0) - (a.seasonPoints ?? 0);
+    if (ptsDiff !== 0) return ptsDiff;
+    const gdA = a.homeGoalsFor + a.awayGoalsFor - (a.homeGoalsAgainst + a.awayGoalsAgainst);
+    const gdB = b.homeGoalsFor + b.awayGoalsFor - (b.homeGoalsAgainst + b.awayGoalsAgainst);
+    if (gdB !== gdA) return gdB - gdA;
+    return a.id - b.id;
+  });
+  const rankByClubId = new Map<number, number>();
+  const motivationByClubId = new Map<number, ClubLateSeasonMotivation>();
+  const pts1 = tableRanked[0]?.seasonPoints ?? 0;
+  const pts5 = tableRanked[Math.min(4, Math.max(0, tableRanked.length - 1))]?.seasonPoints ?? 0;
+  const pts17 = tableRanked[Math.min(16, Math.max(0, tableRanked.length - 1))]?.seasonPoints ?? 0;
+  const pts18 = tableRanked[Math.min(17, Math.max(0, tableRanked.length - 1))]?.seasonPoints ?? 0;
+  tableRanked.forEach((club, idx) => {
+    const rank = idx + 1;
+    const pts = club.seasonPoints ?? 0;
+    rankByClubId.set(club.id, rank);
+    let mot: ClubLateSeasonMotivation = "neutral";
+    if (tableRanked.length >= 10) {
+      if (pts1 - pts <= 8) {
+        mot = "title_push";
+      } else if (
+        (rank >= 15 && pts - pts18 <= 6) ||
+        (rank >= 18 && pts17 - pts <= 8)
+      ) {
+        mot = "relegation_fight";
+      } else if (rank <= 10 && Math.abs(pts - pts5) <= 6) {
+        mot = "euro_push";
+      } else if (
+        rank >= 9 &&
+        rank <= 16 &&
+        pts - pts18 >= 10 &&
+        pts5 - pts >= 10
+      ) {
+        mot = "beach_mode";
+      }
+    }
+    motivationByClubId.set(club.id, mot);
+  });
+
   // Venue residuals: allow genuine stadium-fortress attacks to keep home edge while
   // heavily shrinking noisy small-sample defensive home/away splits.
   const VENUE_PRIOR_ATT = 14.0;
@@ -993,6 +1052,9 @@ export function computeIterativeClubStrengths(
       recentDefMomentum: recentDefMomentumByClub.get(club.id) ?? 1,
       conceded2PlusRate: conceded2PlusRateByClub.get(club.id) ?? round2(league2PlusRate),
       oppTailFactor: oppTailFactorByClub.get(club.id) ?? 1,
+      leagueRank: rankByClubId.get(club.id),
+      seasonPoints: club.seasonPoints ?? 0,
+      lateSeasonMotivation: motivationByClubId.get(club.id) ?? "neutral",
     });
   }
 
@@ -1174,7 +1236,8 @@ function fixtureGoalLambdas(
   teamId: number,
   fixture: NextFixture,
   teamMap: ReadonlyMap<number, TeamStrengthProfile>,
-  averages: LeagueStrengthAverages
+  averages: LeagueStrengthAverages,
+  matchContextByTeamGw?: Readonly<Record<string, MatchContextTag>>
 ): { lambdaFor: number; lambdaAgainst: number } {
   const fdrLevel = clamp(Math.round(finiteOr(fixture.difficulty, 3)), 1, 5);
   const fdrFallback = FDR_LAMBDA[fdrLevel] ?? FDR_LAMBDA[3]!;
@@ -1236,17 +1299,95 @@ function fixtureGoalLambdas(
     earlySeasonScale * (fdrLevel >= 5 ? 0.22 : fdrLevel === 4 ? 0.12 : 0.05);
   const clubWeight = 1 - fdrWeight;
 
+  let lambdaFor = clamp(
+    clubWeight * strengthFor + fdrWeight * fdrFallback.forGoals,
+    0.42,
+    3.3
+  );
+  let lambdaAgainst = clamp(
+    clubWeight * strengthAgainst + fdrWeight * fdrFallback.againstGoals,
+    0.42,
+    3.3
+  );
+
+  // Zero-Cost Late-Season Motivation (`GW >= 33` — final 6 Gameweeks):
+  // High-stakes clubs pushing for the title/Europe/survival raise urgency while mathematically
+  // safe "on the beach" mid-table clubs concede more loosely in May.
+  if (fixture.gameweekId !== null && fixture.gameweekId >= 33) {
+    const runInScale = clamp((fixture.gameweekId - 32) / 4, 0.45, 1.0);
+    const teamMot = team.lateSeasonMotivation ?? "neutral";
+    const oppMot = opp.lateSeasonMotivation ?? "neutral";
+    if (
+      teamMot === "title_push" ||
+      teamMot === "relegation_fight" ||
+      teamMot === "euro_push"
+    ) {
+      lambdaFor *= 1 + 0.035 * runInScale;
+      lambdaAgainst *= 1 - 0.025 * runInScale;
+    }
+    if (
+      oppMot === "title_push" ||
+      oppMot === "relegation_fight" ||
+      oppMot === "euro_push"
+    ) {
+      lambdaAgainst *= 1 + 0.035 * runInScale;
+      lambdaFor *= 1 - 0.025 * runInScale;
+    }
+    if (oppMot === "beach_mode") {
+      lambdaFor *= 1 + 0.065 * runInScale;
+    }
+    if (teamMot === "beach_mode") {
+      lambdaAgainst *= 1 + 0.06 * runInScale;
+    }
+  }
+
+  // Optional Admin Match Context / Market Odds Calibration (strictly GW-scoped)
+  if (matchContextByTeamGw && fixture.gameweekId !== null) {
+    const ownTag = matchContextByTeamGw[`${teamId}:${fixture.gameweekId}`];
+    const oppTag = matchContextByTeamGw[`${fixture.opponent.id}:${fixture.gameweekId}`];
+    if (ownTag === "heavy_favorite") {
+      lambdaFor *= 1.12;
+      lambdaAgainst *= 0.86;
+    }
+    if (oppTag === "heavy_favorite") {
+      lambdaFor *= 0.86;
+      lambdaAgainst *= 1.12;
+    }
+    if (ownTag === "high_scoring_game" || oppTag === "high_scoring_game") {
+      lambdaFor *= 1.1;
+      lambdaAgainst *= 1.1;
+    }
+    if (ownTag === "tight_low_scoring" || oppTag === "tight_low_scoring") {
+      lambdaFor *= 0.88;
+      lambdaAgainst *= 0.86;
+    }
+    if (ownTag === "must_win_motivation") {
+      lambdaFor *= 1.07;
+      lambdaAgainst *= 0.94;
+    }
+    if (oppTag === "must_win_motivation") {
+      lambdaAgainst *= 1.07;
+      lambdaFor *= 0.94;
+    }
+    if (ownTag === "european_sandwich") {
+      lambdaFor *= 0.97;
+    }
+    if (oppTag === "european_sandwich") {
+      lambdaFor *= 1.03;
+    }
+    if (ownTag === "rotated_dead_rubber") {
+      lambdaFor *= 0.92;
+      lambdaAgainst *= 1.14;
+    }
+    if (oppTag === "rotated_dead_rubber") {
+      lambdaFor *= 1.14;
+      lambdaAgainst *= 0.92;
+    }
+  }
+
   return {
-    lambdaFor: clamp(
-      clubWeight * strengthFor + fdrWeight * fdrFallback.forGoals,
-      0.42,
-      3.3
-    ),
-    lambdaAgainst: clamp(
-      clubWeight * strengthAgainst + fdrWeight * fdrFallback.againstGoals,
-      0.42,
-      3.3
-    ),
+    lambdaFor: clamp(lambdaFor, 0.42, 3.45),
+    lambdaAgainst: clamp(lambdaAgainst, 0.42, 3.45),
   };
 }
 
@@ -1380,6 +1521,35 @@ export function resolveGwAvailabilityFactor(
   gwId: number | null,
   gwFixtures: ReadonlyArray<NextFixture>
 ): number {
+  const ov = input.availabilityOverride;
+  if (ov && gwId !== null && gwId === ov.gwId) {
+    if (ov.status === "ruled_out") return 0;
+    if (ov.status === "doubt_50") {
+      if (input.status === "i" || input.status === "s" || input.status === "u") {
+        return 0;
+      }
+      return 0.5;
+    }
+    if (ov.status === "limited_mins") {
+      if (input.status === "i" || input.status === "s" || input.status === "u") {
+        return 0;
+      }
+      return 0.78;
+    }
+    if (ov.status === "european_rest") {
+      if (input.status === "i" || input.status === "s" || input.status === "u") {
+        return 0;
+      }
+      return 0.55;
+    }
+    if (ov.status === "confirmed_fit") {
+      if (input.status === "s" || input.status === "u") {
+        return 0;
+      }
+      return 0.98;
+    }
+  }
+
   if (
     input.status === "a" &&
     (input.chanceOfPlaying === null || input.chanceOfPlaying >= 100)
@@ -2164,13 +2334,22 @@ function calibratePlayerSkillsAndRole(
     );
   }
 
+  const hasConfirmedStartSignal =
+    (typeof input.predictedStartProb === "number" &&
+      Number.isFinite(input.predictedStartProb) &&
+      input.predictedStartProb >= 0.5) ||
+    input.availabilityOverride?.status === "confirmed_fit";
+  const isConfirmedNewSigning = safeMinutes === 0 && hasConfirmedStartSignal;
+
   // Orthogonal Participation Tier (captures full-season + recent playing-time reality)
   const isImpactSub =
     startsLast5 <= 1 &&
     recent5Mins >= 40 &&
     (recent5ActualGA >= 2 || recent5Xgi >= 0.85);
   let participationTier: PlayerParticipationTier = "rotation";
-  if (
+  if (isConfirmedNewSigning) {
+    participationTier = "nailed";
+  } else if (
     !isDroppedRisk &&
     !isRotationSlip &&
     ((posId === 1 &&
@@ -2294,7 +2473,9 @@ function calibratePlayerSkillsAndRole(
   }
 
   let trajectory: PlayerTrajectoryKind = "steady";
-  if (isReturningStar) {
+  if (isConfirmedNewSigning) {
+    trajectory = "steady";
+  } else if (isReturningStar) {
     trajectory = "returning_star";
   } else if (isDroppedRisk) {
     trajectory = "dropped_risk";
@@ -2328,7 +2509,13 @@ function calibratePlayerSkillsAndRole(
   let startRatio = rawStartRatio;
   let recencyMultiplier = 1;
 
-  if (isReturningStar) {
+  if (isConfirmedNewSigning) {
+    // Confirmed new signing (0 PL mins yet, listed in published predicted XI or admin confirmed fit):
+    // give balanced starter minutes priors so Price-Scaled Attack/CS Priors project realistically.
+    startRatio = 0.78;
+    recencyMultiplier = 1;
+    expectedStartMins = 76;
+  } else if (isReturningStar) {
     const layoffFactor = trailingZeros <= 2 ? 0.94 : 0.86;
     startRatio = clamp(preGapStartRate * layoffFactor, 0.72, 0.92);
     recencyMultiplier = 1;
@@ -2397,18 +2584,22 @@ function calibratePlayerSkillsAndRole(
     }
   }
 
-  const baseRole60BeforeSlip = clamp(
-    0.88 * startRatio +
-      0.12 * Math.max(minuteRatio, startRatio * (avgMinsPerStart / 90)),
-    0,
-    0.96
-  );
-  const baseRoleSubBeforeSlip = clamp(
-    (1 - startRatio) * 0.42 * Math.min(1, minuteRatio * 3.2) +
-      startRatio * 0.035,
-    0,
-    0.52
-  );
+  const baseRole60BeforeSlip = isConfirmedNewSigning
+    ? 0.72
+    : clamp(
+        0.88 * startRatio +
+          0.12 * Math.max(minuteRatio, startRatio * (avgMinsPerStart / 90)),
+        0,
+        0.96
+      );
+  const baseRoleSubBeforeSlip = isConfirmedNewSigning
+    ? 0.14
+    : clamp(
+        (1 - startRatio) * 0.42 * Math.min(1, minuteRatio * 3.2) +
+          startRatio * 0.035,
+        0,
+        0.52
+      );
   const baseRole60 = clamp(
     baseRole60BeforeSlip * recencyMultiplier,
     0,
@@ -2562,6 +2753,20 @@ export function resolvePlayerGwRotationRisk(
   teamMap: ReadonlyMap<number, TeamStrengthProfile>,
   averages: LeagueStrengthAverages
 ): PlayerRotationRiskLevel {
+  const ov = input.availabilityOverride;
+  if (ov && ov.gwId === targetGameweekId) {
+    if (
+      ov.status === "ruled_out" ||
+      ov.status === "doubt_50" ||
+      ov.status === "european_rest"
+    ) {
+      return "high";
+    }
+    if (ov.status === "limited_mins") {
+      return "medium";
+    }
+  }
+
   const gwFixtures = input.nextFixtures.filter(
     (fx) => fx.gameweekId === targetGameweekId
   );
@@ -2576,8 +2781,15 @@ export function resolvePlayerGwRotationRisk(
 
   const safeStarts = Math.max(0, finiteOr(input.starts, 0));
   const safeTeamFinished = Math.max(0, finiteOr(input.teamFinishedFixtures, 0));
+  const hasConfirmedStartForGw =
+    (typeof input.predictedStartProb === "number" &&
+      Number.isFinite(input.predictedStartProb) &&
+      input.predictedStartProb >= 0.5 &&
+      (input.openGameweekId == null ||
+        targetGameweekId >= input.openGameweekId)) ||
+    (ov?.status === "confirmed_fit" && targetGameweekId >= ov.gwId);
   if (safeStarts === 0 && safeTeamFinished >= 3) {
-    return "high";
+    return hasConfirmedStartForGw ? "medium" : "high";
   }
 
   const teamProfile = teamMap.get(input.teamId);
@@ -2647,6 +2859,20 @@ export function resolvePlayerGwRotationRisk(
     cal.profile.isClubTalisman ||
     input.penaltiesOrder === 1 ||
     avgRecentStartMins >= 84;
+
+  const ownMatchCtx =
+    input.matchContextByTeamGw?.[`${input.teamId}:${targetGameweekId}`];
+  if (ownMatchCtx === "rotated_dead_rubber") {
+    return isProtectedCore && input.positionId === 1
+      ? "low"
+      : isProtectedCore
+        ? "medium"
+        : "high";
+  }
+  if (ownMatchCtx === "european_sandwich") {
+    if (!isProtectedCore) return "high";
+    if (input.positionId !== 1 && avgRecentStartMins < 78) return "medium";
+  }
 
   const hasCongestionRotationExposure =
     !isProtectedCore &&
@@ -2907,10 +3133,26 @@ export function calculatePlayerNextGwXpts(
       ? input.eventPoints
       : null;
 
-  // Unused / sub-only benchwarmers with 0 starts & near-zero form produce 0.0 xP
+  const hasConfirmedStartForGw =
+    (typeof input.predictedStartProb === "number" &&
+      Number.isFinite(input.predictedStartProb) &&
+      input.predictedStartProb >= 0.5 &&
+      (gwId === null ||
+        input.openGameweekId === null ||
+        input.openGameweekId === undefined ||
+        gwId >= input.openGameweekId)) ||
+    (input.availabilityOverride?.status === "confirmed_fit" &&
+      (gwId === null || gwId >= input.availabilityOverride.gwId));
+
+  // Unused / sub-only benchwarmers with 0 starts & near-zero form produce 0.0 xP,
+  // EXCEPT confirmed new signings listed in published predicted XI or admin-confirmed fit.
   if (
-    (safeMinutes === 0 && safeTeamFinished >= 2 && formVal <= 0) ||
-    (safeStarts === 0 && safeTeamFinished >= 3 && formVal <= 0.4 && (lastGwPts ?? 0) <= 0)
+    !hasConfirmedStartForGw &&
+    ((safeMinutes === 0 && safeTeamFinished >= 2 && formVal <= 0) ||
+      (safeStarts === 0 &&
+        safeTeamFinished >= 3 &&
+        formVal <= 0.4 &&
+        (lastGwPts ?? 0) <= 0))
   ) {
     return {
       gameweekId: gwId,
@@ -3002,6 +3244,23 @@ export function calculatePlayerNextGwXpts(
     }
   }
 
+  // Apply Admin Press Conference Availability Override minutes/start adjustments strictly on target GW
+  const activeOv =
+    input.availabilityOverride &&
+    gwId !== null &&
+    input.availabilityOverride.gwId === gwId
+      ? input.availabilityOverride
+      : null;
+  if (activeOv?.status === "confirmed_fit") {
+    p60GwBase = Math.max(p60GwBase, gwAvailFactor * 0.85);
+    pSubGwBase = clamp(pSubGwBase, 0, Math.max(0, 0.98 - p60GwBase));
+  } else if (activeOv?.status === "european_rest") {
+    const restP60 = p60GwBase * 0.82;
+    const shifted = Math.max(0, p60GwBase - restP60) * 0.55;
+    p60GwBase = restP60;
+    pSubGwBase = clamp(pSubGwBase + shifted, 0, Math.max(0, 0.98 - p60GwBase));
+  }
+
   const safeSaves = Math.max(0, finiteOr(input.saves, 0));
   const safePenSaved = Math.max(0, finiteOr(input.penaltiesSaved, 0));
   const safeYellows = Math.max(0, finiteOr(input.yellowCards, 0));
@@ -3038,7 +3297,8 @@ export function calculatePlayerNextGwXpts(
       input.teamId,
       fixture,
       teamMap,
-      averages
+      averages,
+      input.matchContextByTeamGw
     );
 
     // Congestion & Turnaround Rotation Risk (Boxing Day, midweek PL, DGW 2nd leg & deep UCL squads)
@@ -3062,28 +3322,60 @@ export function calculatePlayerNextGwXpts(
     }
 
     let congestionStartFactor = 1;
-    if (!isIronMan && posId !== 1) {
-      if (
-        fxIdx >= 1 ||
-        (turnaroundHours !== null && turnaroundHours <= 86)
-      ) {
-        congestionStartFactor = 0.86 + 0.14 * ironManScore;
-      } else if (turnaroundHours !== null && turnaroundHours <= 116) {
-        congestionStartFactor = 0.93 + 0.07 * ironManScore;
+    let dgwIronManMinsFactor = 1;
+    if (posId !== 1) {
+      if (!isIronMan) {
+        if (
+          fxIdx >= 1 ||
+          (turnaroundHours !== null && turnaroundHours <= 86)
+        ) {
+          congestionStartFactor = 0.86 + 0.14 * ironManScore;
+        } else if (turnaroundHours !== null && turnaroundHours <= 116) {
+          congestionStartFactor = 0.93 + 0.07 * ironManScore;
+        }
+
+        if (
+          isDeepEuropeanSquad &&
+          cal.avgMinsPerStart < 81 &&
+          cal.startRatio < 0.78 &&
+          input.penaltiesOrder !== 1
+        ) {
+          const month = fixture.kickoffTime
+            ? new Date(fixture.kickoffTime).getUTCMonth() + 1
+            : 0;
+          if (month >= 9 || (month >= 2 && month <= 5)) {
+            congestionStartFactor *= 0.95;
+          }
+        }
+      } else if (fxIdx >= 1) {
+        // Even nailed outfield ironmen face mild minutes management (early 70-80' subs
+        // or rare rotation on deep European squads) on the 2nd leg of a Double Gameweek.
+        if (isDeepEuropeanSquad && posId >= 3) {
+          congestionStartFactor = 0.97;
+        }
+        dgwIronManMinsFactor = isDeepEuropeanSquad ? 0.92 : 0.95;
       }
 
-      if (
-        isDeepEuropeanSquad &&
-        cal.avgMinsPerStart < 81 &&
-        cal.startRatio < 0.78 &&
-        input.penaltiesOrder !== 1
-      ) {
-        const month = fixture.kickoffTime
-          ? new Date(fixture.kickoffTime).getUTCMonth() + 1
-          : 0;
-        if (month >= 9 || (month >= 2 && month <= 5)) {
-          congestionStartFactor *= 0.95;
+      // Apply Admin Match Context & late-season beach-mode rotation factors cleanly
+      const fxMatchCtx =
+        fixture.gameweekId !== null
+          ? input.matchContextByTeamGw?.[`${input.teamId}:${fixture.gameweekId}`]
+          : undefined;
+      if (fxMatchCtx === "european_sandwich") {
+        if (!isIronMan) {
+          congestionStartFactor *= 0.84;
+        } else if (posId >= 3) {
+          dgwIronManMinsFactor *= 0.94;
         }
+      } else if (fxMatchCtx === "rotated_dead_rubber") {
+        congestionStartFactor *= isIronMan ? 0.88 : 0.72;
+      } else if (
+        fixture.gameweekId !== null &&
+        fixture.gameweekId >= 35 &&
+        teamProfile?.lateSeasonMotivation === "beach_mode" &&
+        !isIronMan
+      ) {
+        congestionStartFactor *= 0.94;
       }
     }
 
@@ -3094,7 +3386,15 @@ export function calculatePlayerNextGwXpts(
       0,
       Math.max(0, 0.98 - p60)
     );
-    const expectedMins = p60 * cal.expectedStartMins + pSub * 23;
+    const legExpectedStartMinsRaw = Math.max(
+      60,
+      cal.expectedStartMins * dgwIronManMinsFactor
+    );
+    const legExpectedStartMins =
+      activeOv?.status === "limited_mins"
+        ? Math.min(legExpectedStartMinsRaw, 62)
+        : legExpectedStartMinsRaw;
+    const expectedMins = p60 * legExpectedStartMins + pSub * 23;
     const minsShare = expectedMins / 90;
 
     // Top-Down Team Goal Share Reconciliation + Bottom-Up Matchup Ratio:

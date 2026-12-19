@@ -437,6 +437,19 @@ export function summarizeUiBlocksForHistory(blocks: AskUiBlock[]): string {
         if (chips) parts.push(`Chips: ${chips}`);
         break;
       }
+      case "special_gws": {
+        const summary = blk.items
+          .slice(0, 4)
+          .map(
+            (item) =>
+              `GW${item.gwId}(DGW:${item.dgwClubs.length},BGW:${item.bgwClubs.length})`
+          )
+          .join(", ");
+        // i18n-exempt: server-only LLM card memory digest
+        const digest = summary ? `SpecialGWs: ${summary}` : "SpecialGWs: none";
+        parts.push(digest);
+        break;
+      }
       default:
         break;
     }

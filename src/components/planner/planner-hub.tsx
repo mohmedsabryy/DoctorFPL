@@ -68,6 +68,7 @@ import {
   computeChipWindowRadar,
   computeDoctorSuggest,
   emptySlotPosFromToken,
+  extractPlannedChipsByGw,
   isEmptySlotToken,
   optimizeLineupForSquad,
   parsePlannerDraftPayload,
@@ -79,6 +80,7 @@ import type {
   PlannerDraftPayload,
   PlannerGwDecision,
   PlannerManagerSeed,
+  PlannerPriceSignalMap,
   PlannerTransferMove,
   SavedPlannerDraftDto,
 } from "@/lib/planner-types";
@@ -230,6 +232,7 @@ export function PlannerHub({
   initialServerDrafts,
   initialLinkedSeedPayload,
   initialLinkedTeamName,
+  priceSignalsById,
 }: {
   wireDataset: CompactPlannerDataset;
   baseGw: number;
@@ -239,6 +242,7 @@ export function PlannerHub({
   initialServerDrafts: SavedPlannerDraftDto[];
   initialLinkedSeedPayload: PlannerDraftPayload | null;
   initialLinkedTeamName: string | null;
+  priceSignalsById?: PlannerPriceSignalMap;
 }) {
   const locale = useActiveLocale(propLocale);
   const dataset = useMemo(
@@ -385,7 +389,8 @@ export function PlannerHub({
             radarAnchorGw,
             dataset.optimalXiXptsByGw,
             dataset.teamFixtures,
-            dataset.clubHealthByTeamId
+            dataset.clubHealthByTeamId,
+            dataset.projectedSchedule
           )
         : null,
     [
@@ -395,6 +400,7 @@ export function PlannerHub({
       dataset.optimalXiXptsByGw,
       dataset.teamFixtures,
       dataset.clubHealthByTeamId,
+      dataset.projectedSchedule,
     ]
   );
 
@@ -403,6 +409,10 @@ export function PlannerHub({
 
   // Lazy & Deferred Doctor Suggest — 0ms cost during pitch taps while closed,
   // and concurrent deferred updates when open so pitch stays locked at 60fps
+  const plannedChipsByGw = useMemo(
+    () => extractPlannedChipsByGw(horizonMap),
+    [horizonMap]
+  );
   const isDoctorSuggestVisible =
     marketTab === "smart" && (!isMobileViewport || mobileMarketOpen);
   const deferredGwState = useDeferredValue(gwState);
@@ -413,9 +423,16 @@ export function PlannerHub({
             gwState: deferredGwState,
             dataset,
             isFreeSetupGw,
+            plannedChipsByGw,
           })
         : null,
-    [isDoctorSuggestVisible, deferredGwState, dataset, isFreeSetupGw]
+    [
+      isDoctorSuggestVisible,
+      deferredGwState,
+      dataset,
+      isFreeSetupGw,
+      plannedChipsByGw,
+    ]
   );
 
   const localizedDrafts = useMemo(() => {
@@ -942,7 +959,8 @@ export function PlannerHub({
       squadMembers,
       playerMap,
       effectiveGw,
-      dataset.teamFixtures
+      dataset.teamFixtures,
+      dataset.clubHealthByTeamId
     );
     const nextDecisions = { ...payload.decisions };
     const dec = ensureGwDecision(nextDecisions, effectiveGw);
@@ -961,6 +979,8 @@ export function PlannerHub({
       availableBankTenths: gwState.bankTenths,
       players: dataset.players,
       baseGw: effectiveGw,
+      isFreeHit: gwState.activeChip === "freehit",
+      teamFixtures: dataset.teamFixtures,
     });
 
     if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
@@ -968,7 +988,8 @@ export function PlannerHub({
         squad,
         playerMap,
         effectiveGw,
-        dataset.teamFixtures
+        dataset.teamFixtures,
+        dataset.clubHealthByTeamId
       );
       commitPayload({
         ...payload,
@@ -1003,7 +1024,8 @@ export function PlannerHub({
       squad,
       playerMap,
       effectiveGw,
-      dataset.teamFixtures
+      dataset.teamFixtures,
+      dataset.clubHealthByTeamId
     );
     nextDecisions[String(effectiveGw)] = dec;
     commitPayload({ ...payload, decisions: nextDecisions });
@@ -1163,7 +1185,8 @@ export function PlannerHub({
       postMembers,
       playerMap,
       effectiveGw,
-      dataset.teamFixtures
+      dataset.teamFixtures,
+      dataset.clubHealthByTeamId
     );
 
     if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
@@ -1911,6 +1934,8 @@ export function PlannerHub({
                 dataset={dataset}
                 gwState={gwState}
                 doctorReport={doctorReport}
+                priceSignalsById={priceSignalsById}
+                plannedChipsByGw={plannedChipsByGw}
                 isFreeSetupGw={isFreeSetupGw}
                 activeTab={marketTab}
                 onTabChange={setMarketTab}
@@ -1966,6 +1991,8 @@ export function PlannerHub({
             dataset={dataset}
             gwState={gwState}
             doctorReport={doctorReport}
+            priceSignalsById={priceSignalsById}
+            plannedChipsByGw={plannedChipsByGw}
             isFreeSetupGw={isFreeSetupGw}
             activeTab={marketTab}
             onTabChange={setMarketTab}

@@ -15,6 +15,7 @@ import { isValidManagerId } from "@/lib/fpl-api";
 import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
 import type {
   PlannerDraftPayload,
+  PlannerPriceSignalMap,
   SavedPlannerDraftDto,
 } from "@/lib/planner-types";
 import { hydratePlannerDataset } from "@/lib/planner-wire";
@@ -27,6 +28,7 @@ import {
   loadManagerPlannerSeed,
 } from "@/server/services/planner";
 import { triggerPlayersBackgroundSync } from "@/server/services/players-sync";
+import { loadPriceChangesBoard } from "@/server/services/price-changes";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -48,10 +50,11 @@ export async function generateMetadata({
 
 async function PlannerStreamedContent({ locale }: { locale: Locale }) {
   const dictionary = getDictionary(locale);
-  const [datasetRes, session, cookieStore] = await Promise.all([
+  const [datasetRes, session, cookieStore, priceBoardRes] = await Promise.all([
     getCompactPlannerDataset(),
     getSession(),
     cookies(),
+    loadPriceChangesBoard().catch(() => null),
   ]);
 
   if (datasetRes.meta.stale) {
@@ -147,6 +150,16 @@ async function PlannerStreamedContent({ locale }: { locale: Locale }) {
     }
   }
 
+  const priceSignalsById: PlannerPriceSignalMap = {};
+  for (const p of priceBoardRes?.board.players ?? []) {
+    if (Math.abs(p.tonightLikelihood) >= 3) {
+      priceSignalsById[p.id] = {
+        webName: p.webName,
+        tonightLikelihood: p.tonightLikelihood,
+      };
+    }
+  }
+
   return (
     <PlannerHub
       wireDataset={wireDataset}
@@ -157,6 +170,7 @@ async function PlannerStreamedContent({ locale }: { locale: Locale }) {
       initialServerDrafts={initialServerDrafts}
       initialLinkedSeedPayload={initialLinkedSeedPayload}
       initialLinkedTeamName={initialLinkedTeamName}
+      priceSignalsById={priceSignalsById}
     />
   );
 }

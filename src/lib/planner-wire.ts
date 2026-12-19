@@ -374,6 +374,9 @@ export function dehydratePlannerDataset(
     optimalXiXptsByGw: dataset.optimalXiXptsByGw,
     clubHealthByTeamId: dataset.clubHealthByTeamId,
     fdrDataset: dataset.fdrDataset,
+    ...(dataset.projectedSchedule && dataset.projectedSchedule.length > 0
+      ? { projectedSchedule: dataset.projectedSchedule }
+      : {}),
     players: compactPlayers,
   };
 }
@@ -455,5 +458,8 @@ export function hydratePlannerDataset(
     optimalXiXptsByGw: wire.optimalXiXptsByGw,
     clubHealthByTeamId: wire.clubHealthByTeamId,
     fdrDataset: wire.fdrDataset,
+    ...(wire.projectedSchedule && wire.projectedSchedule.length > 0
+      ? { projectedSchedule: wire.projectedSchedule }
+      : {}),
   };
 }

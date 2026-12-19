@@ -403,7 +403,9 @@ export function composeBestTransferReply(input: {
   const topPlan = block?.plans[0] ?? null;
   const ft = block?.freeTransfers ?? ctx.openGwState?.freeTransfersAvailable ?? 1;
   const bank = fmtPrice(block?.bankTenths ?? ctx.openGwState?.bankTenths ?? 0);
-  const isRoll = !topPlan || block?.verdict === "roll";
+  const isCrisisChip = block?.verdict === "crisis_chip";
+  const isBalanceBudget = block?.verdict === "balance_budget";
+  const isRoll = !isCrisisChip && !isBalanceBudget && (!topPlan || block?.verdict === "roll");
   const movesText = topPlan
     ? topPlan.moves.map((m) => `${m.out.webName} → ${m.in.webName}`).join(" + ")
     : "";
@@ -411,7 +413,31 @@ export function composeBestTransferReply(input: {
   const linesAr: string[] = [];
   const linesEn: string[] = [];
 
-  if (isRoll) {
+  if (isCrisisChip) {
+    const recChip: AskChipCode =
+      block?.recommendedChipCode === "freehit" ? "FH" : "WC";
+    const crisisCount = Math.max(
+      3,
+      Number(block?.crisisCount ?? toolResult.llmData.crisisCount ?? 3)
+    );
+    linesAr.push(
+      format(arV.trVerdictCrisisChip, {
+        count: crisisCount,
+        gw: gwId,
+        chip: chipName(recChip, "ar"),
+      })
+    );
+    linesEn.push(
+      format(enV.trVerdictCrisisChip, {
+        count: crisisCount,
+        gw: gwId,
+        chip: chipName(recChip, "en"),
+      })
+    );
+  } else if (isBalanceBudget && topPlan) {
+    linesAr.push(format(arV.trVerdictBalanceBudget, { moves: movesText }));
+    linesEn.push(format(enV.trVerdictBalanceBudget, { moves: movesText }));
+  } else if (isRoll) {
     linesAr.push(format(arV.trVerdictRoll, { gw: gwId, ft, bank }));
     linesEn.push(format(enV.trVerdictRoll, { gw: gwId, ft, bank }));
   } else if (ft >= 5 && topPlan) {
@@ -537,6 +563,67 @@ export function composeBestTransferReply(input: {
         }
       }
     }
+  }
+
+  const plannedChip = toolResult.llmData.plannedChipContext as
+    | { kind: "dead_end_wc" | "skip_fh" | "prep_bb"; chipGw: number }
+    | null
+    | undefined;
+  if (plannedChip) {
+    const horizonGws = block?.horizonGws ?? 5;
+    if (plannedChip.kind === "dead_end_wc") {
+      linesAr.push(
+        format(arV.trBulletPlannedWc, {
+          gw: plannedChip.chipGw,
+          gws: horizonGws,
+        })
+      );
+      linesEn.push(
+        format(enV.trBulletPlannedWc, {
+          gw: plannedChip.chipGw,
+          gws: horizonGws,
+        })
+      );
+    } else if (plannedChip.kind === "skip_fh") {
+      linesAr.push(format(arV.trBulletPlannedFh, { gw: plannedChip.chipGw }));
+      linesEn.push(format(enV.trBulletPlannedFh, { gw: plannedChip.chipGw }));
+    } else if (plannedChip.kind === "prep_bb") {
+      linesAr.push(format(arV.trBulletPlannedBb, { gw: plannedChip.chipGw }));
+      linesEn.push(format(enV.trBulletPlannedBb, { gw: plannedChip.chipGw }));
+    }
+  }
+
+  const rollTip = toolResult.llmData.rollIntoNextGwTip as
+    | {
+        nextGw: number;
+        nextGwFreeTransfers: number;
+        moves: string[];
+        nextGwHorizonGain: number;
+        hasDgwTarget: boolean;
+      }
+    | null
+    | undefined;
+  if (rollTip && rollTip.moves.length > 0) {
+    const rollKey = rollTip.hasDgwTarget
+      ? "trBulletRollNextGwDgw"
+      : "trBulletRollNextGw";
+    const rollMovesText = rollTip.moves.join(" + ");
+    linesAr.push(
+      format(arV[rollKey], {
+        nextGw: rollTip.nextGw,
+        ft: rollTip.nextGwFreeTransfers,
+        moves: rollMovesText,
+        gain: rollTip.nextGwHorizonGain.toFixed(1),
+      })
+    );
+    linesEn.push(
+      format(enV[rollKey], {
+        nextGw: rollTip.nextGw,
+        ft: rollTip.nextGwFreeTransfers,
+        moves: rollMovesText,
+        gain: rollTip.nextGwHorizonGain.toFixed(1),
+      })
+    );
   }
 
   const benchTip = toolResult.llmData.benchCoverTip as
@@ -2583,20 +2670,90 @@ export function composeChipsReply(input: {
     linesEn.push(format(enV.chpVerdictHold, { gw: gwId }));
   }
 
+  const chipReasonForLocale = (
+    c: AskChipStrategyBlock["chips"][number],
+    loc: "ar" | "en"
+  ): string | null => {
+    const pChips = (loc === "ar" ? arDict() : enDict()).planner.chips;
+    if (c.chip === "TC") {
+      if (c.highlightPlayerName && c.fixtureLabel) {
+        return format(pChips.tipReasonTc, {
+          player: c.highlightPlayerName,
+          fixture: c.fixtureLabel,
+        });
+      }
+      return c.highlightPlayerName ?? null;
+    }
+    if (c.chip === "BB") {
+      if (c.blockedReason === "bench_not_ready") {
+        return format(pChips.tipReasonBbBlocked, {
+          count: c.nonPlayingBenchCount ?? 2,
+        });
+      }
+      if (c.requiresPrecedingWc && c.recommendedGw) {
+        return format(pChips.tipReasonBbWcChain, { gw: c.recommendedGw });
+      }
+      if (c.isDgwChip) {
+        return pChips.tipReasonBbDgw;
+      }
+      if (c.playingBenchCount) {
+        return format(pChips.tipReasonBb, { count: c.playingBenchCount });
+      }
+      return null;
+    }
+    if (c.chip === "FH") {
+      if (c.fhReason === "dgw_surge") {
+        return format(pChips.tipReasonFhDgw, {
+          count: c.dgwTeamsCount ?? 4,
+        });
+      }
+      if (c.fhReason === "blank_wave") {
+        return format(pChips.tipReasonFhBlank, {
+          count: c.hardOrBlankCount ?? 2,
+        });
+      }
+      if (c.hardOrBlankCount !== null && c.hardOrBlankCount !== undefined) {
+        return format(pChips.tipReasonFh, { count: c.hardOrBlankCount });
+      }
+      return null;
+    }
+    if (c.chip === "WC") {
+      if (c.wcReason === "crisis") {
+        return format(pChips.tipReasonWcCrisis, { count: c.crisisCount ?? 3 });
+      }
+      if (c.wcReason === "dgw_setup") {
+        return format(pChips.tipReasonWcDgw, {
+          dgw: c.dgwTargetGw ?? Math.min(38, (c.recommendedGw ?? gwId) + 1),
+        });
+      }
+      if (c.recommendedGw) {
+        return format(pChips.tipReasonWc, {
+          gw: c.recommendedGw,
+          endGw: c.horizonEndGw ?? Math.min(38, c.recommendedGw + 3),
+        });
+      }
+    }
+    return null;
+  };
+
   const availableChips = block.chips.filter((ch) => ch.available);
   let chipBulletsAdded = 0;
-  for (const c of availableChips.slice(0, 3)) {
+  for (const c of availableChips.slice(0, 4)) {
     if (c.status === "blocked") {
+      const reasonAr =
+        chipReasonForLocale(c, "ar") ?? arDict().ask.cards.chipBlocked;
+      const reasonEn =
+        chipReasonForLocale(c, "en") ?? enDict().ask.cards.chipBlocked;
       linesAr.push(
         format(arV.chpBulletBlocked, {
           chip: chipName(c.chip, "ar"),
-          reason: arDict().ask.cards.chipBlocked,
+          reason: reasonAr,
         })
       );
       linesEn.push(
         format(enV.chpBulletBlocked, {
           chip: chipName(c.chip, "en"),
-          reason: enDict().ask.cards.chipBlocked,
+          reason: reasonEn,
         })
       );
       chipBulletsAdded++;
@@ -2609,26 +2766,80 @@ export function composeChipsReply(input: {
         c.highlightGainPts && c.highlightGainPts > 0
           ? ` (+${c.highlightGainPts.toFixed(1)} ${enDict().ask.cards.ptsUnit})`
           : "";
-      const playerAr = c.highlightPlayerName ? ` · ${c.highlightPlayerName}` : "";
-      const playerEn = c.highlightPlayerName ? ` · ${c.highlightPlayerName}` : "";
-      linesAr.push(
-        format(arV.chpBulletWindow, {
-          chip: chipName(c.chip, "ar"),
-          gw: c.recommendedGw,
-          gainPart: gainAr,
-          playerPart: playerAr,
-        })
-      );
-      linesEn.push(
-        format(enV.chpBulletWindow, {
-          chip: chipName(c.chip, "en"),
-          gw: c.recommendedGw,
-          gainPart: gainEn,
-          playerPart: playerEn,
-        })
-      );
+      const reasonAr = chipReasonForLocale(c, "ar");
+      const reasonEn = chipReasonForLocale(c, "en");
+      const halfNum = c.half ?? (gwId <= 19 ? 1 : 2);
+      if (reasonAr && reasonEn) {
+        linesAr.push(
+          format(arV.chpBulletWindowDetailed, {
+            chip: chipName(c.chip, "ar"),
+            halfTag: format(arDict().ask.cards.chipHalfTag, { half: halfNum }),
+            gw: c.recommendedGw,
+            reason: reasonAr,
+            gainPart: gainAr,
+          })
+        );
+        linesEn.push(
+          format(enV.chpBulletWindowDetailed, {
+            chip: chipName(c.chip, "en"),
+            halfTag: format(enDict().ask.cards.chipHalfTag, { half: halfNum }),
+            gw: c.recommendedGw,
+            reason: reasonEn,
+            gainPart: gainEn,
+          })
+        );
+      } else {
+        const playerAr = c.highlightPlayerName ? ` · ${c.highlightPlayerName}` : "";
+        const playerEn = c.highlightPlayerName ? ` · ${c.highlightPlayerName}` : "";
+        linesAr.push(
+          format(arV.chpBulletWindow, {
+            chip: chipName(c.chip, "ar"),
+            gw: c.recommendedGw,
+            gainPart: gainAr,
+            playerPart: playerAr,
+          })
+        );
+        linesEn.push(
+          format(enV.chpBulletWindow, {
+            chip: chipName(c.chip, "en"),
+            gw: c.recommendedGw,
+            gainPart: gainEn,
+            playerPart: playerEn,
+          })
+        );
+      }
       chipBulletsAdded++;
     }
+  }
+
+  if (block.projectedAdvisories && block.projectedAdvisories.length > 0) {
+    const topAdv = block.projectedAdvisories[0]!;
+    const kindAr =
+      topAdv.kind === "dgw"
+        ? arDict().ask.cards.specialGwsKindDgw
+        : topAdv.kind === "bgw"
+          ? arDict().ask.cards.specialGwsKindBgw
+          : arDict().ask.cards.specialGwsKindMixed;
+    const kindEn =
+      topAdv.kind === "dgw"
+        ? enDict().ask.cards.specialGwsKindDgw
+        : topAdv.kind === "bgw"
+          ? enDict().ask.cards.specialGwsKindBgw
+          : enDict().ask.cards.specialGwsKindMixed;
+    linesAr.push(
+      format(arV.chpBulletProjectedAdvisory, {
+        gw: topAdv.gwId,
+        kind: kindAr,
+        pct: topAdv.probabilityPct,
+      })
+    );
+    linesEn.push(
+      format(enV.chpBulletProjectedAdvisory, {
+        gw: topAdv.gwId,
+        kind: kindEn,
+        pct: topAdv.probabilityPct,
+      })
+    );
   }
 
   if (chipBulletsAdded === 0) {

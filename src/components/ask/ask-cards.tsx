@@ -17,6 +17,7 @@ import {
   TrendingDown,
   TrendingUp,
   Trophy,
+  Zap,
 } from "lucide-react";
 import { AskMarkdown } from "@/components/ask/ask-markdown";
 import { ExclusiveStarAvatar } from "@/components/exclusive/exclusive-avatar";
@@ -48,6 +49,7 @@ import type {
   AskScoutListBlock,
   AskScoutPlayerItem,
   AskSiteGuideBlock,
+  AskSpecialGwsBlock,
   AskTransferPlanBlock,
   AskUiBlock,
 } from "@/lib/ask-types";
@@ -413,13 +415,17 @@ function TransferPlanCard({
 
   const verdictLabel = isIllegalMove
     ? c.verdictBlocked
-    : block.verdict === "roll"
-      ? c.verdictRoll
-      : block.verdict === "hit_worth_it"
-        ? c.verdictHitWorthIt
-        : block.verdict === "target_route"
-          ? c.verdictTargetRoute
-          : c.verdictMakeMove;
+    : block.verdict === "crisis_chip"
+      ? c.verdictCrisisChip
+      : block.verdict === "balance_budget"
+        ? c.verdictBalanceBudget
+        : block.verdict === "roll"
+          ? c.verdictRoll
+          : block.verdict === "hit_worth_it"
+            ? c.verdictHitWorthIt
+            : block.verdict === "target_route"
+              ? c.verdictTargetRoute
+              : c.verdictMakeMove;
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
@@ -452,9 +458,12 @@ function TransferPlanCard({
               "whitespace-nowrap rounded-full px-2.5 py-0.5 text-micro font-extrabold",
               isIllegalMove
                 ? "bg-destructive/12 text-destructive"
-                : block.verdict === "roll"
-                  ? "bg-navy/10 text-navy"
-                  : "bg-pitch-strong text-white"
+                : block.verdict === "crisis_chip" ||
+                    block.verdict === "balance_budget"
+                  ? "bg-gold text-navy-deep"
+                  : block.verdict === "roll"
+                    ? "bg-navy/10 text-navy"
+                    : "bg-pitch-strong text-white"
             )}
           >
             {verdictLabel}
@@ -463,6 +472,76 @@ function TransferPlanCard({
       </header>
 
       <div className="space-y-3 p-3 sm:p-3.5">
+        {block.verdict === "crisis_chip" && block.recommendedChipCode ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold/45 bg-gold/12 px-3 py-2">
+            <span className="text-xs font-extrabold text-navy">
+              {block.recommendedChipCode === "freehit"
+                ? c.transferChipFreeHit
+                : c.transferChipWildcard}
+            </span>
+            <Link
+              href={{
+                pathname: localePath(locale, "/planner"),
+                query: { askChip: block.recommendedChipCode },
+              }}
+              className="inline-flex items-center gap-1 rounded-lg bg-navy px-2.5 py-1 text-micro font-extrabold text-pitch transition-colors hover:bg-navy-light"
+            >
+              <span>
+                {format(c.transferCrisisChipCta, {
+                  chip:
+                    block.recommendedChipCode === "freehit"
+                      ? c.transferChipFreeHit
+                      : c.transferChipWildcard,
+                })}
+              </span>
+            </Link>
+          </div>
+        ) : null}
+        {block.plannedChipContext ? (
+          <div className="flex items-center gap-2 rounded-xl border border-gold/40 bg-gold/10 px-3 py-1.5 text-micro font-extrabold text-navy">
+            <Zap
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-gold-strong"
+            />
+            <span>
+              {block.plannedChipContext.kind === "dead_end_wc"
+                ? format(c.transferPlannedWcNote, {
+                    gw: block.plannedChipContext.chipGw,
+                    gws: block.horizonGws,
+                  })
+                : block.plannedChipContext.kind === "skip_fh"
+                  ? format(c.transferPlannedFhNote, {
+                      gw: block.plannedChipContext.chipGw,
+                    })
+                  : format(c.transferPlannedBbNote, {
+                      gw: block.plannedChipContext.chipGw,
+                    })}
+            </span>
+          </div>
+        ) : null}
+        {block.rollIntoNextGwTip && block.rollIntoNextGwTip.moves.length > 0 ? (
+          <div className="rounded-xl border border-sky-bright/35 bg-sky-soft/45 px-3 py-2 text-navy">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-micro font-extrabold text-sky-strong">
+                {format(c.transferRollLookaheadTitle, {
+                  nextGw: block.rollIntoNextGwTip.nextGw,
+                  ft: block.rollIntoNextGwTip.nextGwFreeTransfers,
+                })}
+              </span>
+              {block.rollIntoNextGwTip.hasDgwTarget ? (
+                <span className="rounded-full bg-pitch px-1.5 py-0.5 text-micro font-extrabold text-navy-deep">
+                  {c.doubleGwTag}
+                </span>
+              ) : null}
+            </div>
+            <p className="mt-0.5 text-micro leading-snug font-semibold text-navy/90">
+              {format(c.transferRollLookaheadBody, {
+                moves: block.rollIntoNextGwTip.moves.join(" + "),
+                gain: block.rollIntoNextGwTip.nextGwHorizonGain.toFixed(1),
+              })}
+            </p>
+          </div>
+        ) : null}
         {isIllegalMove ? (
           <div className="flex items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/8 px-3 py-2 text-xs font-bold text-destructive">
             <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -1476,7 +1555,72 @@ function ChipStrategyCard({
   block: AskChipStrategyBlock;
   locale: Locale;
 }) {
-  const c = getDictionary(locale).ask.cards;
+  const dict = getDictionary(locale);
+  const c = dict.ask.cards;
+  const pChips = dict.planner.chips;
+
+  const chipReasonSubtitle = (
+    item: AskChipStrategyBlock["chips"][number]
+  ): string | null => {
+    if (item.status === "used") return null;
+    if (item.chip === "TC") {
+      if (item.highlightPlayerName && item.fixtureLabel) {
+        return format(pChips.tipReasonTc, {
+          player: item.highlightPlayerName,
+          fixture: item.fixtureLabel,
+        });
+      }
+      return item.highlightPlayerName;
+    }
+    if (item.chip === "BB") {
+      if (item.blockedReason === "bench_not_ready") {
+        return format(pChips.tipReasonBbBlocked, {
+          count: item.nonPlayingBenchCount ?? 2,
+        });
+      }
+      if (item.requiresPrecedingWc && item.recommendedGw) {
+        return format(pChips.tipReasonBbWcChain, { gw: item.recommendedGw });
+      }
+      if (item.isDgwChip) return pChips.tipReasonBbDgw;
+      if (item.playingBenchCount) {
+        return format(pChips.tipReasonBb, { count: item.playingBenchCount });
+      }
+      return null;
+    }
+    if (item.chip === "FH") {
+      if (item.fhReason === "dgw_surge") {
+        return format(pChips.tipReasonFhDgw, {
+          count: item.dgwTeamsCount ?? 4,
+        });
+      }
+      if (item.fhReason === "blank_wave") {
+        return format(pChips.tipReasonFhBlank, {
+          count: item.hardOrBlankCount ?? 2,
+        });
+      }
+      if (item.hardOrBlankCount !== null && item.hardOrBlankCount !== undefined) {
+        return format(pChips.tipReasonFh, { count: item.hardOrBlankCount });
+      }
+      return null;
+    }
+    if (item.chip === "WC") {
+      if (item.wcReason === "crisis") {
+        return format(pChips.tipReasonWcCrisis, { count: item.crisisCount ?? 3 });
+      }
+      if (item.wcReason === "dgw_setup") {
+        return format(pChips.tipReasonWcDgw, {
+          dgw: item.dgwTargetGw ?? Math.min(38, (item.recommendedGw ?? block.currentGwId) + 1),
+        });
+      }
+      if (item.recommendedGw) {
+        return format(pChips.tipReasonWc, {
+          gw: item.recommendedGw,
+          endGw: item.horizonEndGw ?? Math.min(38, item.recommendedGw + 3),
+        });
+      }
+    }
+    return null;
+  };
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
@@ -1507,6 +1651,8 @@ function ChipStrategyCard({
                   : item.status === "target_window" && item.recommendedGw
                     ? format(c.chipTargetGw, { gw: item.recommendedGw })
                     : c.chipHold;
+          const reasonSub = chipReasonSubtitle(item);
+          const halfNum = item.half ?? (block.currentGwId <= 19 ? 1 : 2);
 
           return (
             <div
@@ -1520,12 +1666,24 @@ function ChipStrategyCard({
                     : "border-border/80 bg-white"
               )}
             >
-              <span
-                dir="ltr"
-                className="font-heading text-base font-black text-navy"
-              >
-                {item.chip}
-              </span>
+              <div className="flex flex-wrap items-center justify-center gap-1">
+                <span
+                  dir="ltr"
+                  className="font-heading text-base font-black text-navy"
+                >
+                  {item.chip}
+                </span>
+                {item.status !== "used" ? (
+                  <span className="rounded-sm bg-navy/8 px-1.5 py-px text-micro font-bold text-navy">
+                    {format(c.chipHalfTag, { half: halfNum })}
+                  </span>
+                ) : null}
+                {item.isDgwChip && item.status !== "used" ? (
+                  <span className="rounded-sm bg-pitch-soft px-1.5 py-px text-micro font-extrabold text-pitch-strong">
+                    {c.chipDgwTag}
+                  </span>
+                ) : null}
+              </div>
               <span
                 className={cn(
                   "mt-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-micro font-bold",
@@ -1540,15 +1698,19 @@ function ChipStrategyCard({
               >
                 {statusLabel}
               </span>
-              {item.highlightPlayerName ? (
+              {reasonSub ? (
                 <p
-                  dir="ltr"
-                  className="mt-1.5 max-w-full truncate text-micro font-bold text-navy"
+                  dir="auto"
+                  className="mt-1.5 line-clamp-2 max-w-full text-micro font-semibold leading-snug text-slate-700"
                 >
-                  {item.highlightPlayerName}
+                  {reasonSub}
                 </p>
-              ) : item.highlightGainPts && item.highlightGainPts > 0 ? (
-                <p className="mt-1.5 inline-flex items-center gap-1 text-micro font-bold text-pitch-strong tabular-nums">
+              ) : null}
+              {item.highlightGainPts &&
+              item.highlightGainPts > 0 &&
+              item.status !== "used" &&
+              item.status !== "blocked" ? (
+                <p className="mt-1 inline-flex items-center gap-1 text-micro font-extrabold text-pitch-strong tabular-nums">
                   <bdi dir="ltr">+{item.highlightGainPts.toFixed(1)}</bdi>
                   <span>{c.ptsUnit}</span>
                 </p>
@@ -1557,6 +1719,42 @@ function ChipStrategyCard({
           );
         })}
       </div>
+
+      {block.projectedAdvisories && block.projectedAdvisories.length > 0 ? (
+        <div className="border-t border-border/70 bg-gold/10 px-3.5 py-2.5 sm:px-4">
+          <p className="text-micro font-extrabold text-navy">
+            {pChips.projectedAdvisoryHeading}
+          </p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {block.projectedAdvisories.slice(0, 4).map((adv) => {
+              const kindLabel =
+                adv.kind === "dgw"
+                  ? pChips.projectedKindDgw
+                  : adv.kind === "bgw"
+                    ? pChips.projectedKindBgw
+                    : pChips.projectedKindMixed;
+              const note = locale === "ar" ? adv.noteAr : adv.noteEn;
+              return (
+                <span
+                  key={`ask-proj-adv-${adv.gwId}`}
+                  title={note || undefined}
+                  className="inline-flex items-center gap-1 rounded-lg border border-dashed border-gold-strong/45 bg-white/85 px-2 py-0.5 text-micro font-bold text-navy"
+                >
+                  <span className="font-heading font-extrabold text-navy">
+                    {format(c.gwShort, { gw: adv.gwId })}
+                  </span>
+                  <span>{kindLabel}</span>
+                  <span className="font-extrabold text-gold-strong tabular-nums">
+                    {format(pChips.projectedProbTag, {
+                      pct: adv.probabilityPct,
+                    })}
+                  </span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -1747,25 +1945,57 @@ function LiveImpactCard({
           </div>
         ) : null}
 
-        {block.whatIfSummary ? (
-          <div className="rounded-xl border border-pitch-strong/40 bg-pitch-soft/30 p-3">
-            <p className="text-micro font-bold text-pitch-strong">
-              {c.liveWhatIfTitle}
-            </p>
-            <p className="mt-0.5 text-sm font-extrabold text-navy">
-              <bdi dir="ltr">{block.whatIfSummary.playerName}</bdi> ·{" "}
-              <bdi dir="ltr">
-                {numFmt.format(block.whatIfSummary.projectedRank)}
-              </bdi>
-            </p>
-            <p className="mt-1 inline-flex flex-wrap items-center gap-1.5 text-xs font-bold text-pitch-strong tabular-nums">
-              <bdi dir="ltr">{formatSigned(block.whatIfSummary.pointsDelta)}</bdi>
-              <span>{c.ptsUnit}</span>
-              <span aria-hidden="true">·</span>
-              <bdi dir="ltr">{formatRankCompact(block.whatIfSummary.rankSwing)}</bdi>
-            </p>
-          </div>
-        ) : null}
+        {block.whatIfSummary ? (() => {
+          const wi = block.whatIfSummary;
+          const isPositive =
+            wi.rankSwing > 0 || (wi.rankSwing === 0 && wi.pointsDelta > 0);
+          const isNegative =
+            wi.rankSwing < 0 || (wi.rankSwing === 0 && wi.pointsDelta < 0);
+          return (
+            <div
+              className={cn(
+                "rounded-xl border p-3",
+                isPositive
+                  ? "border-pitch-strong/40 bg-pitch-soft/30"
+                  : isNegative
+                    ? "border-destructive/30 bg-destructive/5"
+                    : "border-border bg-muted/40"
+              )}
+            >
+              <p
+                className={cn(
+                  "text-micro font-bold",
+                  isPositive
+                    ? "text-pitch-strong"
+                    : isNegative
+                      ? "text-destructive"
+                      : "text-muted-foreground"
+                )}
+              >
+                {c.liveWhatIfTitle}
+              </p>
+              <p className="mt-0.5 text-sm font-extrabold text-navy">
+                <bdi dir="ltr">{wi.playerName}</bdi> ·{" "}
+                <bdi dir="ltr">{numFmt.format(wi.projectedRank)}</bdi>
+              </p>
+              <p
+                className={cn(
+                  "mt-1 inline-flex flex-wrap items-center gap-1.5 text-xs font-bold tabular-nums",
+                  isPositive
+                    ? "text-pitch-strong"
+                    : isNegative
+                      ? "text-destructive"
+                      : "text-muted-foreground"
+                )}
+              >
+                <bdi dir="ltr">{formatSigned(wi.pointsDelta)}</bdi>
+                <span>{c.ptsUnit}</span>
+                <span aria-hidden="true">·</span>
+                <bdi dir="ltr">{formatRankCompact(wi.rankSwing)}</bdi>
+              </p>
+            </div>
+          );
+        })() : null}
 
         {block.threats.length > 0 ? (
           <div>
@@ -3138,6 +3368,215 @@ function SiteGuideCard({
   );
 }
 
+// ── 16. Double & Blank Gameweeks Radar Card ─────────────────────────────────
+
+function SpecialGwsCard({
+  block,
+  locale,
+}: {
+  block: AskSpecialGwsBlock;
+  locale: Locale;
+}) {
+  const c = getDictionary(locale).ask.cards;
+
+  return (
+    <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/75 bg-canvas/85 px-3.5 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
+          />
+          <h3 className="truncate font-sans text-xs font-extrabold text-navy sm:text-sm">
+            {format(c.specialGwsTitle, { from: block.fromGw, to: block.toGw })}
+          </h3>
+        </div>
+        <Link
+          href={localePath(locale, block.plannerHref)}
+          className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-pitch px-2.5 text-micro font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
+        >
+          <span>{c.specialGwsOpenPlanner}</span>
+          <ChevronRight
+            aria-hidden="true"
+            className="size-3.5 rtl:rotate-180"
+          />
+        </Link>
+      </header>
+
+      <div className="p-3 sm:p-3.5">
+        {block.items.length === 0 ? (
+          <div className="flex items-start gap-2.5 rounded-xl border border-pitch-strong/25 bg-pitch-soft/30 p-3">
+            <CheckCircle2
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-pitch-strong"
+            />
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-extrabold text-navy">
+                {c.specialGwsNoneTitle}
+              </p>
+              <p className="text-micro font-medium leading-relaxed text-slate-700">
+                {format(c.specialGwsNoneBody, {
+                  from: block.fromGw,
+                  to: block.toGw,
+                })}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {block.items.map((item) => {
+              const kindLabel =
+                item.kind === "mixed"
+                  ? c.specialGwsKindMixed
+                  : item.kind === "dgw"
+                    ? c.specialGwsKindDgw
+                    : c.specialGwsKindBgw;
+              const itemNote = locale === "ar" ? item.noteAr : item.noteEn;
+              return (
+                <div
+                  key={`${item.gwId}-${item.isProjected ? "proj" : "off"}`}
+                  className={cn(
+                    "rounded-xl border p-3",
+                    item.isProjected
+                      ? "border-dashed border-gold-strong/45 bg-gold/8"
+                      : "border-border/80 bg-white"
+                  )}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-navy px-2 py-0.5 font-heading text-micro font-black text-white tabular-nums">
+                        <CalendarDays aria-hidden="true" className="size-3" />
+                        <span>{format(c.specialGwsGwBadge, { gw: item.gwId })}</span>
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-micro font-extrabold",
+                          item.kind === "dgw"
+                            ? "bg-pitch-soft text-pitch-strong"
+                            : item.kind === "bgw"
+                              ? "bg-destructive/12 text-destructive"
+                              : "bg-gold/25 text-navy"
+                        )}
+                      >
+                        {kindLabel}
+                      </span>
+                      {item.isProjected ? (
+                        <span className="rounded-full border border-dashed border-gold-strong/50 bg-white/85 px-2 py-0.5 text-micro font-extrabold text-gold-strong tabular-nums">
+                          {format(c.specialGwsProjectedBadge, {
+                            pct: item.probabilityPct ?? 60,
+                          })}
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-pitch/20 px-2 py-0.5 text-micro font-extrabold text-pitch-strong">
+                          {c.specialGwsConfirmedBadge}
+                        </span>
+                      )}
+                    </div>
+                    {item.chipHint ? (
+                      <span className="rounded-full bg-navy/8 px-2 py-0.5 text-micro font-extrabold text-navy">
+                        {format(c.specialGwsChipHint, { chip: item.chipHint })}
+                      </span>
+                    ) : null}
+                  </div>
+                  {itemNote ? (
+                    <p
+                      dir="auto"
+                      className="mt-1.5 text-micro font-semibold text-slate-700"
+                    >
+                      {itemNote}
+                    </p>
+                  ) : null}
+
+                  {item.dgwClubs.length > 0 ? (
+                    <div className="mt-2">
+                      <p className="mb-1 text-micro font-bold text-pitch-strong">
+                        {format(c.specialGwsDgwClubsLabel, {
+                          count: item.dgwClubs.length,
+                        })}
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        {item.dgwClubs.map((club) => (
+                          <span
+                            key={`dgw-${item.gwId}-${club.teamId}`}
+                            className="inline-flex items-center gap-1 rounded-md border border-pitch-strong/25 bg-pitch-soft/35 px-1.5 py-0.5 text-micro font-extrabold text-navy"
+                          >
+                            <TeamBadge
+                              code={club.teamCode}
+                              shortName={club.teamShort}
+                              className="size-3.5 shrink-0"
+                            />
+                            <bdi dir="ltr">{club.teamShort}</bdi>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {item.bgwClubs.length > 0 ? (
+                    <div className="mt-2">
+                      <p className="mb-1 text-micro font-bold text-destructive">
+                        {format(c.specialGwsBgwClubsLabel, {
+                          count: item.bgwClubs.length,
+                        })}
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        {item.bgwClubs.map((club) => (
+                          <span
+                            key={`bgw-${item.gwId}-${club.teamId}`}
+                            className="inline-flex items-center gap-1 rounded-md border border-destructive/20 bg-destructive/8 px-1.5 py-0.5 text-micro font-extrabold text-destructive"
+                          >
+                            <TeamBadge
+                              code={club.teamCode}
+                              shortName={club.teamShort}
+                              className="size-3.5 shrink-0"
+                            />
+                            <bdi dir="ltr">{club.teamShort}</bdi>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {block.linked ? (
+                    <div className="mt-2 space-y-1 border-t border-border/60 pt-2 text-micro font-semibold">
+                      {item.dgwClubs.length > 0 ? (
+                        <p className="text-pitch-strong">
+                          {item.ownedDgwPlayers.length > 0
+                            ? format(c.specialGwsOwnedDgw, {
+                                count: item.ownedDgwPlayers.length,
+                                players: item.ownedDgwPlayers.join(", "),
+                              })
+                            : format(c.specialGwsOwnedZeroDgw, { gw: item.gwId })}
+                        </p>
+                      ) : null}
+                      {item.bgwClubs.length > 0 ? (
+                        <p
+                          className={
+                            item.ownedBgwPlayers.length > 0
+                              ? "text-destructive"
+                              : "text-slate-600"
+                          }
+                        >
+                          {item.ownedBgwPlayers.length > 0
+                            ? format(c.specialGwsOwnedBgw, {
+                                count: item.ownedBgwPlayers.length,
+                                players: item.ownedBgwPlayers.join(", "),
+                              })
+                            : format(c.specialGwsOwnedZeroBgw, { gw: item.gwId })}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 // ── Unified Block Renderer ──────────────────────────────────────────────────
 
 export function AskUiBlockView({
@@ -3174,6 +3613,8 @@ export function AskUiBlockView({
       return <ExclusiveSnapshotCard block={block} locale={locale} />;
     case "fixtures_summary":
       return <FixturesSummaryCard block={block} locale={locale} />;
+    case "special_gws":
+      return <SpecialGwsCard block={block} locale={locale} />;
     case "dream_team_card":
       return <DreamTeamCard block={block} locale={locale} />;
     case "site_guide_card":

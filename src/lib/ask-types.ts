@@ -1,4 +1,5 @@
 import type { Locale } from "@/i18n/config";
+import type { ProjectedChipAdvisory } from "@/lib/planner-intel-types";
 
 export const ASK_GUEST_DAILY_LIMIT = 3;
 export const ASK_GUEST_IP_DAILY_LIMIT = 8;
@@ -55,6 +56,7 @@ export type AskChipCode = "WC" | "FH" | "BB" | "TC";
 export type AskFdrLevel = 1 | 2 | 3 | 4 | 5;
 export type AskRotationRisk = "nailed" | "low" | "medium" | "high" | "out";
 export type AskGwPhase = "pre_deadline" | "live" | "finished";
+export type AskDraftMode = "auto" | "draft" | "official";
 
 export type AskFixturePill = {
   gwId: number;
@@ -142,13 +144,36 @@ export type AskTransferPlanBlock = {
   horizonGws: number;
   freeTransfers: number;
   bankTenths: number;
-  verdict: "make_move" | "roll" | "hit_worth_it" | "target_route";
+  verdict:
+    | "make_move"
+    | "roll"
+    | "hit_worth_it"
+    | "target_route"
+    | "crisis_chip"
+    | "balance_budget";
   /** Optional presentation mode (`evaluate` for user-proposed swap checks vs `recommend` for engine plans). */
   mode?: "recommend" | "evaluate";
   /** Populated in `evaluate` mode when the proposed swap violates FPL rules or targets an unavailable player. */
   illegalReasons?: AskIllegalMoveReason[];
   /** Optional simulated chip override (`wildcard` | `freehit`) when evaluating a multi-move bundle. */
   chipOverride?: "wildcard" | "freehit" | null;
+  /** Populated when `verdict === "crisis_chip"` so Ask Doctor matches Team Planner's WC/FH crisis call 100%. */
+  recommendedChipCode?: "wildcard" | "freehit" | null;
+  /** Count of flagged/blank/crisis squad issues triggering `crisis_chip`. */
+  crisisCount?: number;
+  /** Active planned-chip context from Team Planner draft (dead-end WC / skip FH / prep BB). */
+  plannedChipContext?: {
+    kind: "dead_end_wc" | "skip_fh" | "prep_bb";
+    chipGw: number;
+  } | null;
+  /** Multi-GW `Roll -> 2 Free Transfers` lookahead tip when holding 1..4 FT. */
+  rollIntoNextGwTip?: {
+    nextGw: number;
+    nextGwFreeTransfers: number;
+    moves: string[];
+    nextGwHorizonGain: number;
+    hasDgwTarget: boolean;
+  } | null;
   plans: AskTransferPlanItem[];
 };
 
@@ -316,12 +341,30 @@ export type AskChipWindowItem = {
   blockedReason: string | null;
   highlightPlayerName: string | null;
   highlightGainPts: number | null;
+  /** Chip season half (`1` = GW1..19, `2` = GW20..38) matching Team Planner Chip Radar 100%. */
+  half?: 1 | 2;
+  /** True when the Half-1 chip was already played and this card previews the Half-2 window. */
+  usedInHalf1?: boolean;
+  isDgwChip?: boolean;
+  fixtureLabel?: string | null;
+  wcReason?: "crisis" | "dgw_setup" | "swing" | null;
+  dgwTargetGw?: number | null;
+  horizonEndGw?: number | null;
+  crisisCount?: number | null;
+  fhReason?: "blank_wave" | "dgw_surge" | "fixture_bottleneck" | null;
+  dgwTeamsCount?: number | null;
+  hardOrBlankCount?: number | null;
+  playingBenchCount?: number | null;
+  nonPlayingBenchCount?: number | null;
+  requiresPrecedingWc?: boolean;
 };
 
 export type AskChipStrategyBlock = {
   kind: "chip_strategy";
   currentGwId: number;
   chips: AskChipWindowItem[];
+  /** Unconfirmed admin-curated projected DGW/BGW advisories matching Team Planner Chip Radar. */
+  projectedAdvisories?: ProjectedChipAdvisory[];
 };
 
 export type AskIntelItem = {
@@ -586,6 +629,37 @@ export type AskSiteGuideBlock = {
   actions: AskSiteGuideAction[];
 };
 
+export type AskSpecialGwClubDigest = {
+  teamId: number;
+  teamCode: number;
+  teamShort: string;
+  fixtureCount: number;
+};
+
+export type AskSpecialGwItem = {
+  gwId: number;
+  kind: "dgw" | "bgw" | "mixed";
+  dgwClubs: AskSpecialGwClubDigest[];
+  bgwClubs: AskSpecialGwClubDigest[];
+  ownedDgwPlayers: string[];
+  ownedBgwPlayers: string[];
+  chipHint: "TC" | "BB" | "FH" | null;
+  /** True for unconfirmed admin-curated projected windows before official FPL scheduling. */
+  isProjected?: boolean;
+  probabilityPct?: number;
+  noteAr?: string;
+  noteEn?: string;
+};
+
+export type AskSpecialGwsBlock = {
+  kind: "special_gws";
+  fromGw: number;
+  toGw: number;
+  linked: boolean;
+  items: AskSpecialGwItem[];
+  plannerHref: string;
+};
+
 export type AskUiBlock =
   | AskCaptaincyGridBlock
   | AskTransferPlanBlock
@@ -600,6 +674,7 @@ export type AskUiBlock =
   | AskLinkFplPromptBlock
   | AskExclusiveSnapshotBlock
   | AskFixturesSummaryBlock
+  | AskSpecialGwsBlock
   | AskDreamTeamBlock
   | AskSiteGuideBlock;
 
@@ -775,6 +850,16 @@ export type AskManagerBadge = {
   freeTransfers: number | null;
   gwId: number;
   source: "account" | "guest";
+  /** Whether Ask Doctor is reading the user's active Team Planner draft or official FPL squad. */
+  squadMode?: "draft" | "official";
+  /** True when the signed-in user has a matching saved Team Planner draft with active moves/chips. */
+  hasPlannerDraft?: boolean;
+  /** Name of the matching Team Planner draft (for toggle tooltip/accessibility). */
+  activeDraftName?: string | null;
+  /** Count of planned transfer moves in the open GW and future GWs inside the matching draft. */
+  draftPlannedMovesCount?: number;
+  /** Count of planned chips in the open GW and future GWs inside the matching draft. */
+  draftPlannedChipsCount?: number;
 };
 
 export type AskStarterPrompt = {
@@ -817,6 +902,7 @@ export type AskChatRequest = {
   locale: Locale;
   threadId?: string | null;
   fplManagerId?: number | null;
+  draftMode?: AskDraftMode;
   /** Opaque client-generated UUID scoping server-side Redis guest history per chat session. */
   guestSessionId?: string | null;
   /** Deprecated: ignored by server (guest history is strictly stored server-side). */
@@ -837,6 +923,7 @@ const VALID_BLOCK_KINDS = new Set<AskUiBlock["kind"]>([
   "link_fpl_prompt",
   "exclusive_snapshot",
   "fixtures_summary",
+  "special_gws",
   "dream_team_card",
   "site_guide_card",
 ]);

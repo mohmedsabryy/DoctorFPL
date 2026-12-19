@@ -6,6 +6,7 @@ import { recordAskSecurityMetric } from "@/lib/ask-security";
 import {
   ASK_VISITOR_COOKIE,
   type AskBootstrapPayload,
+  type AskDraftMode,
 } from "@/lib/ask-types";
 import { clientIp } from "@/lib/client-ip";
 import { isValidManagerId } from "@/lib/fpl-api";
@@ -25,6 +26,11 @@ export async function GET(request: Request) {
   const parsedFplId = rawFplId ? Number(rawFplId) : null;
   const overrideFplId =
     parsedFplId && isValidManagerId(parsedFplId) ? parsedFplId : undefined;
+  const rawDraftMode = url.searchParams.get("draftMode");
+  const draftMode: AskDraftMode =
+    rawDraftMode === "draft" || rawDraftMode === "official"
+      ? rawDraftMode
+      : "auto";
 
   const actor = await resolveAskActor(request, overrideFplId);
 
@@ -51,6 +57,8 @@ export async function GET(request: Request) {
       locale,
       fplManagerId: actor.fplManagerId,
       managerSource: actor.managerSource,
+      userId: actor.userId,
+      draftMode,
     }),
     actor.userId ? listUserAskThreads(actor.userId, 25) : Promise.resolve([]),
   ]);
