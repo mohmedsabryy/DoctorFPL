@@ -2479,6 +2479,29 @@ export function suggestSmartTransfers({
       outNode.gwXpts < 1.3;
     const isBenchGkDead =
       !isStarter && outNode.player.position.id === 1 && isNonPlaying;
+
+    // Never auto-suggest swapping a healthy playing backup GK when a fit starting GK is already active
+    if (
+      !focusPlayerId &&
+      !isStarter &&
+      outNode.player.position.id === 1 &&
+      !isBenchGkDead &&
+      !isOverBudget &&
+      gwState.activeChip !== "bboost" &&
+      gwState.activeChip !== "wildcard" &&
+      gwState.activeChip !== "freehit"
+    ) {
+      const hasFitStartingGk = gwState.starters.some(
+        (s) =>
+          s.player.position.id === 1 &&
+          !s.isFlaggedOut &&
+          !(s.isDoubtful && (s.player.chanceOfPlaying ?? 75) <= 50) &&
+          s.gwFixtures.length > 0 &&
+          s.gwXpts >= 2.8
+      );
+      if (hasFitStartingGk) continue;
+    }
+
     const bbAvailableInHalf = gwState.chips.bboost.status === "available";
     const outIsRotVuln = isPlayerRotationVulnerable(outNode.player, gw);
     const outProfile = outNode.player.tacticalProfile;
@@ -2618,9 +2641,19 @@ export function suggestSmartTransfers({
                 : 0.26;
 
       const finalReason: SmartUpgradeReasonKind =
-        reasonKind === "starter_upgrade" && inAvgFdr3 <= 2.4
-          ? "fixture_swing"
-          : reasonKind;
+        reasonKind === "starter_upgrade" &&
+        outIsRotVuln &&
+        !isPlayerRotationVulnerable(cand, gw)
+          ? "nailed_upgrade"
+          : reasonKind === "starter_upgrade" &&
+              cand.team.id !== outNode.player.team.id &&
+              inAvgFdr3 <= 2.5 &&
+              outAvgFdr3 - inAvgFdr3 >= 0.45
+            ? "fixture_swing"
+            : reasonKind === "fixture_swing" &&
+                cand.team.id === outNode.player.team.id
+              ? "starter_upgrade"
+              : reasonKind;
 
       const fin = Math.max(1, cand.teamFinishedFixtures || 1);
       const nailedBonus = ((cand.starts ?? 0) / fin) >= 0.88 ? 0.7 : 0;
@@ -3592,8 +3625,20 @@ function classifyLegReason({
 
   const outStats = getSlotAvgDifficulty(outHorizonSlots);
   const inStats = getSlotAvgDifficulty(inHorizonSlots);
-  if (inStats.avgFdr <= 2.65 || outStats.avgFdr - inStats.avgFdr >= 0.85) {
+  const sameClubSwap = outNode.player.team.id === inPlayer.team.id;
+  if (
+    !sameClubSwap &&
+    outStats.avgFdr - inStats.avgFdr >= 0.45 &&
+    (inStats.avgFdr <= 2.75 || outStats.avgFdr - inStats.avgFdr >= 0.85)
+  ) {
     return "fixture_swing";
+  }
+
+  if (
+    isPlayerRotationVulnerable(outNode.player, gw) &&
+    !isPlayerRotationVulnerable(inPlayer, gw)
+  ) {
+    return "nailed_upgrade";
   }
 
   return "starter_upgrade";
@@ -3840,6 +3885,22 @@ function evaluateCandidateMoveSet({
   };
   const playingStartersCount = gwState.starters.filter(isAvailablePlayer).length;
   const playingBenchCount = gwState.bench.filter(isAvailablePlayer).length;
+  const healthyPlayingGkIds = new Set(
+    gwState.squad
+      .filter((s) => {
+        if (s.player.position.id !== 1) return false;
+        const isSevDoubt =
+          s.isDoubtful && (s.player.chanceOfPlaying ?? 75) <= 50;
+        return (
+          !s.isFlaggedOut &&
+          !isSevDoubt &&
+          s.gwFixtures.length > 0 &&
+          s.gwXpts >= 2.8 &&
+          !isPlayerRotationVulnerable(s.player, ctx.gw)
+        );
+      })
+      .map((s) => s.player.id)
+  );
 
   for (const pair of orderedPairs) {
     const { outNode, inPlayer } = pair;
@@ -3851,6 +3912,35 @@ function evaluateCandidateMoveSet({
     const isSevereOutDoubt =
       outNode.isDoubtful && (outNode.player.chanceOfPlaying ?? 75) <= 50;
     const isMildOutDoubt = outNode.isDoubtful && !isSevereOutDoubt;
+
+    // Goalkeeper Transfer Discipline (universal FPL rule):
+    // Never waste a regular transfer swapping a Goalkeeper (especially a backup GK!)
+    // when the manager ALREADY owns a healthy, regular-starting GK — outside Wildcard,
+    // Free Hit, Bench Boost, over-budget balancing, or a massive DGW starter upgrade.
+    if (
+      outNode.player.position.id === 1 &&
+      allowTargetOverrideId === null &&
+      !isExplicitSell &&
+      !ctx.isChipUnlimited &&
+      gwState.activeChip !== "bboost" &&
+      !isOverBudget &&
+      healthyPlayingGkIds.size >= 1
+    ) {
+      const inHasNearDgw =
+        (dataset.teamFixtures[inPlayer.team.id]?.[ctx.gw]?.length ?? 0) >= 2 ||
+        (ctx.gw < FPL_FINAL_GW &&
+          (dataset.teamFixtures[inPlayer.team.id]?.[ctx.gw + 1]?.length ?? 0) >= 2);
+      if (!isOutStarter) {
+        // Backup GK swap while starting GK is fit & playing: strictly blocked outside BB/WC/FH
+        return null;
+      }
+      if (healthyPlayingGkIds.has(outNode.player.id)) {
+        // Fit starting GK already playing: only consider a GK move for a DGW or huge >= +3.5 xP jump
+        if (!inHasNearDgw && (horizonRawGain < 3.5 || gwRawGain < 1.0)) {
+          return null;
+        }
+      }
+    }
 
     // Franchise Core Anchor Shield (zero hardcoded names):
     // Protects healthy, nailed, mega-ownership super-premium captaincy pillars from

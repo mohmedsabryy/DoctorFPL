@@ -1257,8 +1257,9 @@ export const ar: Dictionary = {
         dueHaul: "أرقام هجومية تنذر بانفجار",
         fundingEnabler: "فتح ميزانية",
         clubSlotUnlock: "تفريغ مقعد نادي",
-        fixtureSwing: "تحوّل جدول أخضر",
-        starterUpgrade: "ترقية أساسي",
+        nailedUpgrade: "أضمن في المشاركة",
+        fixtureSwing: "جدول مباريات أسهل",
+        starterUpgrade: "رفع جودة التشكيل",
       },
     },
     doctorSuggest: {

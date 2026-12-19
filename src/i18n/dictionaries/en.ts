@@ -1267,8 +1267,9 @@ export const en = {
         dueHaul: "High xGI — Due a Haul",
         fundingEnabler: "Unlocks Budget",
         clubSlotUnlock: "Frees Club Slot",
-        fixtureSwing: "Green Fixture Run",
-        starterUpgrade: "XI Upgrade",
+        nailedUpgrade: "Nailed Minutes Upgrade",
+        fixtureSwing: "Easier Fixture Run",
+        starterUpgrade: "Starting XI Upgrade",
       },
     },
     doctorSuggest: {

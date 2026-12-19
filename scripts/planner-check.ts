@@ -2778,6 +2778,33 @@ async function main(): Promise<void> {
           `target=${altExpensiveSamePos.webName}, r0=${r0?.legs.map((l) => `${l.outPlayer.player.webName}->${l.inPlayer.webName}`).join("+") ?? "none"}`
         );
       }
+
+      // (e) Goalkeeper Transfer Discipline & Same-Club `fixture_swing` Guard:
+      // With a fit regular-starting GK already in XI, Doctor Suggest never wastes a free transfer
+      // swapping a backup GK outside BB/WC/FH, and never labels a same-club swap `fixture_swing`.
+      const healthyStartGk = tiPosState.starters.find(
+        (s) => s.player.position.id === 1 && !s.isFlaggedOut && s.gwXpts >= 2.8
+      );
+      const gkMoveSuggested =
+        tiPosReport.comboPlans.some((pl) =>
+          pl.legs.some((l) => l.outPlayer.player.position.id === 1)
+        ) ||
+        tiPosReport.singleAlternatives.some(
+          (l) => l.outPlayer.player.position.id === 1
+        );
+      const sameClubBadSwing = [
+        ...tiPosReport.comboPlans.flatMap((pl) => pl.legs),
+        ...tiPosReport.singleAlternatives,
+      ].some(
+        (l) =>
+          l.outPlayer.player.team.id === l.inPlayer.team.id &&
+          l.reasonKind === "fixture_swing"
+      );
+      check(
+        "Transfer Intelligence 3.0: Blocks wasteful GK swaps when starting GK is healthy & never labels same-club moves `fixture_swing`",
+        Boolean(healthyStartGk) && !gkMoveSuggested && !sameClubBadSwing,
+        `startGk=${healthyStartGk?.player.webName ?? "none"}, gkSuggested=${gkMoveSuggested}, sameClubSwing=${sameClubBadSwing}`
+      );
     }
   }
 

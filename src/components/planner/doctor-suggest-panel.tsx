@@ -130,6 +130,8 @@ function legReasonLabel(
       return reasons.fundingEnabler;
     case "club_slot_unlock":
       return reasons.clubSlotUnlock;
+    case "nailed_upgrade":
+      return reasons.nailedUpgrade;
     case "fixture_swing":
       return reasons.fixtureSwing;
     case "starter_upgrade":

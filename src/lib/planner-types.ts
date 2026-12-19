@@ -424,6 +424,7 @@ export type SmartUpgradeReasonKind =
   | "due_haul"
   | "funding_enabler"
   | "club_slot_unlock"
+  | "nailed_upgrade"
   | "fixture_swing"
   | "starter_upgrade";
 
