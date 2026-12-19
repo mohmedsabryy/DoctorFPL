@@ -5150,6 +5150,7 @@ export const ar: Dictionary = {
     teamBarFtSingle: "تبديل واحد",
     teamBarFtPlural: "{ft} تبديلات",
     teamBarRank: "الترتيب {rank}",
+    teamBarModeLabel: "التحليل حسب:",
     teamBarModeDraft: "مسودة المخطط",
     teamBarModeOfficial: "التشكيلة الرسمية",
     teamBarDraftSwitchToOfficial: "التبديل إلى التشكيلة الرسمية من FPL",
@@ -5667,6 +5668,9 @@ export const ar: Dictionary = {
         whatIfEventRed: "طرد",
         whatIfSquadTab: "لاعبي فريقي",
         whatIfRivalsTab: "أخطر نجوم الدوري",
+        whatIfStatusLive: "مباشر",
+        whatIfStatusUpcoming: "لم يلعب",
+        whatIfStatusFinished: "انتهت",
         noPlayersMatch: "لا يوجد لاعب يطابق هذا البحث.",
       },
       questions: {
@@ -5705,8 +5709,9 @@ export const ar: Dictionary = {
         sigRollVsMoveLabel: "فريقك جاهز — هل أؤجل التبديل أم أستخدمه في الجولة {gw}؟",
         sigRollVsMoveSub: "قارن تأجيل التبديل (Roll) مع أقوى ترقية متاحة بميزانيتك",
         sigLiveWhatIfLabel: "لو سجل {player} هدفاً الآن — كم مركزاً سأقفز؟",
+        sigLiveWhatIfUpcomingLabel: "لو سجل {player} هدفاً — كم مركزاً سأقفز؟",
         sigLiveWhatIfSub: "محاكاة فورية لتأثير هدف {player} على ترتيبك المباشر في الجولة {gw}",
-        sigLiveThreatsLabel: "من أخطر اللاعبين الذين يهددون ترتيبي الآن؟",
+        sigLiveThreatsLabel: "أخطر اللاعبين تأثيراً على ترتيبي في الجولة",
         sigLiveThreatsSub: "كشف اللاعبين الأكثر تأثيراً سلبياً على ترتيبك في الجولة {gw}",
         chipWc: "الوايلد كارد",
         chipFh: "الفري هيت",
@@ -5761,6 +5766,8 @@ export const ar: Dictionary = {
         dreamTeamSub: "تشكيلة أحلام الجولة أو تشكيلة أحلام الموسم بالكامل",
         gwFixturesLabel: "مباريات الجولة {gw} وموعد الديدلاين",
         gwFixturesSub: "جدول المباريات والنتائج الحية والوقت الرسمي للديدلاين",
+        gwFixturesLiveLabel: "نتائج ومباريات الجولة {gw}",
+        gwFixturesLiveSub: "النتائج الحية والمباريات المتبقية في الجولة {gw}",
         dgwBgwRadarLabel: "جولات الدابل والبلانك القادمة (DGW & BGW)",
         dgwBgwRadarSub: "جولات الدابل والتأجيلات المعلنة رسمياً وتأثيرها على تشكيلتك",
         fdrSwingsLabel: "أسهل وأصعب جدول مباريات (FDR)",
@@ -5852,6 +5859,8 @@ export const ar: Dictionary = {
         liveWhatIfEventQuestion: "ماذا لو: {player} ({event})؟",
         liveWhatIfUnavailable:
           "تعذّر حساب محاكاة «ماذا لو» للاعب **{player}** حالياً. يمكنك متابعة الترتيب المباشر بالكامل من صفحة اللايف.",
+        liveWhatIfFinishedNote:
+          "\n\n*(ملاحظة: مباراة **{player}** في الجولة {gw} انتهت بالفعل — هذه محاكاة افتراضية لتأثير الحدث)*",
         liveThreatsAnswer:
           "هؤلاء هم أخطر اللاعبين الذين يضغطون على ترتيبك المباشر حالياً في الجولة {gw} (نقاطك: **{pts}** · الترتيب: **{rank}**).",
         liveThreatsCalm:

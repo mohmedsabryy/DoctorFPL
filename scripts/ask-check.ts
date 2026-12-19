@@ -2270,9 +2270,15 @@ async function main() {
     openGwState: squadBState,
     horizonMap: new Map([[linkedCtx.openGwId, squadBState]]),
   };
+  const liveAllUpcomingMap: Record<number, "upcoming"> = {};
+  for (const t of linkedCtx.dataset.teams) {
+    liveAllUpcomingMap[t.id] = "upcoming";
+  }
   const ctxLiveC = {
     ...linkedCtx,
     gwPhase: "live" as const,
+    liveFixtureStatusByTeamId: liveAllUpcomingMap,
+    allLiveGwFixturesFinished: false,
   };
 
   const signalsA = diagnoseSquadSignals({ ctx: ctxSquadA });
@@ -3449,6 +3455,150 @@ async function main() {
     );
     console.log(
       `[ask:check] Live What-If Curve Regression Gate passed (base=${baseRank}, +6.5=>${rankGain}, -6.5=>${rankLoss}, extremeCap=${extremeLowRank})`
+    );
+  }
+
+  // ── 10L. Stale Pre-Deadline Draft Rejection & Unfinished-Match Live Signals Gate ─
+  {
+    const { buildLiveFixtureStatusByTeamId } = await import(
+      "../src/server/services/ask-tools"
+    );
+    const {
+      selectFeaturedGuidedQuestions,
+      selectLiveWhatIfSpotlightPlayer,
+    } = await import("../src/server/services/ask-squad-signals");
+
+    // 1) Stale pre-deadline Planner draft (baseGw < openGwId) MUST be rejected even with open-GW decisions
+    const openGw = linkedCtx.openGwId;
+    const mgrId = linkedCtx.fplManagerId ?? 16145;
+    if (linkedCtx.draftPayload && openGw > 1) {
+      const staleDraft = {
+        id: "stale-prev-gw-draft",
+        name: "Pre-Deadline Old Draft",
+        formation: "3-4-3",
+        isActive: true,
+        updatedAt: new Date().toISOString(),
+        payload: {
+          ...linkedCtx.draftPayload,
+          sourceManagerId: mgrId,
+          baseGw: openGw - 1,
+          decisions: {
+            [openGw]: {
+              transfers: [{ outId: 1, inId: 2 }],
+              chip: null,
+              lineup: null,
+            },
+          },
+        },
+      };
+      const staleOverlay = resolveAskPlannerDraftOverlay({
+        drafts: [staleDraft],
+        managerId: mgrId,
+        openGwId: openGw,
+        draftMode: "auto",
+      });
+      assert.equal(
+        staleOverlay.matchedDraft,
+        null,
+        "Pre-deadline draft with baseGw < openGwId must never match active openGwId"
+      );
+      assert.equal(staleOverlay.hasDraftChanges, false);
+      assert.equal(staleOverlay.useDraft, false);
+    }
+
+    // 2) DGW-safe fixture status classifier (finished + upcoming => upcoming; finished + live => live; BGW => finished)
+    const fxStatus = buildLiveFixtureStatusByTeamId({
+      fixtures: [
+        { homeTeamId: 1, awayTeamId: 2, started: true, finished: true },
+        { homeTeamId: 1, awayTeamId: 3, started: false, finished: false }, // Team 1 DGW 2nd match upcoming
+        { homeTeamId: 4, awayTeamId: 5, started: true, finished: false }, // Live match
+      ],
+      allTeamIds: [1, 2, 3, 4, 5, 6],
+    });
+    assert.equal(fxStatus.statusByTeamId[1], "upcoming", "DGW club with 2nd match upcoming must stay eligible");
+    assert.equal(fxStatus.statusByTeamId[2], "finished", "Single-GW club after FT must be finished");
+    assert.equal(fxStatus.statusByTeamId[4], "live", "In-play club must be live");
+    assert.equal(fxStatus.statusByTeamId[6], "finished", "Blank-GW club must be finished");
+    assert.equal(fxStatus.allFinished, false);
+
+    // 3) Live What-If spotlight MUST skip finished captain and pick unfinished vice/starter (and return null when all finished)
+    const gwSt = linkedCtx.openGwState!;
+    const outfieldStarters = gwSt.starters.filter((s) => s.player.position.id !== 1);
+    const capCandidate = outfieldStarters[0]!.player;
+    const viceCandidate =
+      outfieldStarters.find((s) => s.player.team.id !== capCandidate.team.id)?.player ??
+      outfieldStarters[1]!.player;
+    const statusCapFinished: Record<number, "live" | "upcoming" | "finished"> = {};
+    const statusAllFinished: Record<number, "live" | "upcoming" | "finished"> = {};
+    for (const t of linkedCtx.dataset.teams) {
+      statusCapFinished[t.id] = t.id === capCandidate.team.id ? "finished" : "upcoming";
+      statusAllFinished[t.id] = "finished";
+    }
+    const syntheticLineup = {
+      starterIds: gwSt.starters.map((s) => s.player.id),
+      benchIds: gwSt.bench.map((s) => s.player.id),
+      captainId: capCandidate.id,
+      viceCaptainId: viceCandidate.id,
+      activeChip: null,
+    };
+
+    const ctxCapFinished = {
+      ...linkedCtx,
+      gwPhase: "live" as const,
+      liveFixtureStatusByTeamId: statusCapFinished,
+      allLiveGwFixturesFinished: false,
+      liveCurrentGwLineup: syntheticLineup,
+    };
+    const pickedAfterCapFt = selectLiveWhatIfSpotlightPlayer(ctxCapFinished);
+    assert.ok(pickedAfterCapFt, "Must pick an unfinished starter when captain's match already finished");
+    assert.notEqual(
+      pickedAfterCapFt.player.team.id,
+      capCandidate.team.id,
+      "Live What-If spotlight must NEVER pick a player whose match already finished"
+    );
+    assert.equal(
+      pickedAfterCapFt.player.id,
+      viceCandidate.id,
+      "Live What-If spotlight should promote unfinished vice-captain when captain finished"
+    );
+
+    const ctxAllFt = {
+      ...linkedCtx,
+      gwPhase: "live" as const,
+      liveFixtureStatusByTeamId: statusAllFinished,
+      allLiveGwFixturesFinished: true,
+      liveCurrentGwLineup: syntheticLineup,
+    };
+    assert.equal(
+      selectLiveWhatIfSpotlightPlayer(ctxAllFt),
+      null,
+      "Must return null when all GW fixtures have finished"
+    );
+    const allFtSignals = diagnoseSquadSignals({ ctx: ctxAllFt });
+    assert.equal(
+      allFtSignals.some((s) => s.item.id === "live_what_if"),
+      false,
+      "Must not emit live_what_if signal when all GW fixtures are finished"
+    );
+
+    // 4) Featured live cards must NEVER duplicate live_threats alongside my_live_rank
+    const liveFeatured = selectFeaturedGuidedQuestions({
+      ctx: ctxCapFinished,
+      signals: diagnoseSquadSignals({ ctx: ctxCapFinished }),
+      catalogQuestions: linkedGuidedBoot.questions,
+    });
+    assert.ok(
+      liveFeatured.some((f) => f.id === "my_live_rank"),
+      "Featured live cards must include my_live_rank"
+    );
+    assert.equal(
+      liveFeatured.some((f) => f.id === "live_threats"),
+      false,
+      "Featured live cards must not duplicate live_threats alongside my_live_rank"
+    );
+
+    console.log(
+      `[ask:check] Section 10L Stale Draft Rejection & Unfinished-Match Live Signals Gate passed (promoted=${pickedAfterCapFt.player.webName}, featured=${liveFeatured.map((f) => f.id).join(",")})`
     );
   }
 

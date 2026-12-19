@@ -5177,6 +5177,7 @@ export const en = {
     teamBarFtSingle: "1 FT",
     teamBarFtPlural: "{ft} FT",
     teamBarRank: "Rank {rank}",
+    teamBarModeLabel: "Analyzing:",
     teamBarModeDraft: "Planner Draft",
     teamBarModeOfficial: "Official FPL",
     teamBarDraftSwitchToOfficial: "Switch to Official FPL squad",
@@ -5692,6 +5693,9 @@ export const en = {
         whatIfEventRed: "Red Card",
         whatIfSquadTab: "My Squad",
         whatIfRivalsTab: "Top League Threats",
+        whatIfStatusLive: "LIVE",
+        whatIfStatusUpcoming: "To play",
+        whatIfStatusFinished: "FT",
         noPlayersMatch: "No players match your search.",
       },
       questions: {
@@ -5730,8 +5734,9 @@ export const en = {
         sigRollVsMoveLabel: "Squad looks healthy — roll my FT or make a GW {gw} move?",
         sigRollVsMoveSub: "Compare rolling your transfer vs the top projected upgrade",
         sigLiveWhatIfLabel: "If {player} scores now — how far will my rank jump?",
+        sigLiveWhatIfUpcomingLabel: "If {player} scores — how far will my rank jump?",
         sigLiveWhatIfSub: "Instant What-If rank simulation for a {player} goal in GW {gw}",
-        sigLiveThreatsLabel: "Which players are hurting my live rank right now?",
+        sigLiveThreatsLabel: "Biggest rank threats hurting my team this GW",
         sigLiveThreatsSub: "See the biggest EO rank threats against your team in GW {gw}",
         chipWc: "Wildcard",
         chipFh: "Free Hit",
@@ -5786,6 +5791,8 @@ export const en = {
         dreamTeamSub: "View Team of the Week or Season Dream Team",
         gwFixturesLabel: "GW {gw} fixtures & deadline time",
         gwFixturesSub: "Full match schedule, scores & official FPL deadline",
+        gwFixturesLiveLabel: "GW {gw} live scores & fixtures",
+        gwFixturesLiveSub: "Live scores and remaining matches in GW {gw}",
         dgwBgwRadarLabel: "Upcoming Double & Blank GWs (DGW & BGW)",
         dgwBgwRadarSub: "Official announced doubles, postponements & your squad impact",
         fdrSwingsLabel: "Easiest & hardest fixture runs (FDR)",
@@ -5877,6 +5884,8 @@ export const en = {
         liveWhatIfEventQuestion: "What if: {player} ({event})?",
         liveWhatIfUnavailable:
           "Could not compute the live What-If simulation for **{player}** right now. Open Live Rank for real-time tracking.",
+        liveWhatIfFinishedNote:
+          "\n\n*(Note: **{player}**'s GW {gw} match has already finished — this is a hypothetical simulation)*",
         liveThreatsAnswer:
           "Here are the biggest rank threats hurting your live Gameweek {gw} rank right now (Points: **{pts}** · Rank: **{rank}**).",
         liveThreatsCalm:

@@ -554,15 +554,18 @@ export function AskGuidedHub({
     [locale, draftMode]
   );
 
-  const handleToggleDraftMode = useCallback(async () => {
-    if (!manager?.hasPlannerDraft || switchingDraftMode) return;
-    const nextMode: AskDraftMode =
-      manager.squadMode === "draft" ? "official" : "draft";
-    setSwitchingDraftMode(true);
-    setDraftMode(nextMode);
-    await reloadBootstrap(manager.managerId, nextMode);
-    setSwitchingDraftMode(false);
-  }, [manager, switchingDraftMode, reloadBootstrap]);
+  const handleSelectDraftMode = useCallback(
+    async (nextMode: "draft" | "official") => {
+      if (!manager?.hasPlannerDraft || switchingDraftMode) return;
+      const currentMode = manager.squadMode === "draft" ? "draft" : "official";
+      if (currentMode === nextMode) return;
+      setSwitchingDraftMode(true);
+      setDraftMode(nextMode);
+      await reloadBootstrap(manager.managerId, nextMode);
+      setSwitchingDraftMode(false);
+    },
+    [manager, switchingDraftMode, reloadBootstrap]
+  );
 
   // Hydrate guest FPL ID from localStorage on first visit if cookie wasn't set yet
   useEffect(() => {
@@ -879,12 +882,26 @@ export function AskGuidedHub({
   }, [guided.topPlayersPool, pickerSearch, playerMatches]);
 
   const filteredWhatIfPool = useMemo(() => {
-    const base =
-      whatIfTab === "squad" ? guided.mySquadPlayers : guided.topPlayersPool;
+    const squadSource =
+      guided.liveSquadPlayers && guided.liveSquadPlayers.length > 0
+        ? guided.liveSquadPlayers
+        : guided.mySquadPlayers;
+    const base = whatIfTab === "squad" ? squadSource : guided.topPlayersPool;
+    const statusRank = (status: AskGuidedPlayerOption["liveFixtureStatus"]) =>
+      status === "live" ? 0 : status === "upcoming" ? 1 : status === "finished" ? 2 : 1;
+    const sorted =
+      bootstrap.gwPhase === "live"
+        ? [...base].sort(
+            (a, b) =>
+              statusRank(a.liveFixtureStatus) - statusRank(b.liveFixtureStatus)
+          )
+        : base;
     const q = pickerSearch.trim();
-    if (!q) return base.slice(0, 36);
-    return base.filter((p) => playerMatches(p, q)).slice(0, 36);
+    if (!q) return sorted.slice(0, 36);
+    return sorted.filter((p) => playerMatches(p, q)).slice(0, 36);
   }, [
+    bootstrap.gwPhase,
+    guided.liveSquadPlayers,
     guided.mySquadPlayers,
     guided.topPlayersPool,
     pickerSearch,
@@ -1214,86 +1231,111 @@ export function AskGuidedHub({
               </div>
             </div>
 
-            {/* Slim Single-Row Team Context Strip */}
+            {/* Slim Team Context Strip */}
             {manager ? (
               <div className="mt-2.5 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/14 bg-white/8 px-3 py-2 text-xs text-white/95">
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                    <UserCheck
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0 text-pitch"
-                    />
-                    <bdi
-                      dir="ltr"
-                      className="min-w-0 truncate text-xs font-extrabold text-white"
-                    >
-                      {manager.teamName}
-                    </bdi>
-                    <div className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-white/10 px-2 py-0.5 text-micro font-bold text-pitch tabular-nums">
-                      <span>
-                        {format(askCopy.teamBarGw, { gw: bootstrap.gwId })}
-                      </span>
-                      {manager.freeTransfers !== null ? (
-                        <>
-                          <span aria-hidden="true" className="opacity-45">
-                            ·
-                          </span>
-                          <span>
-                            {manager.freeTransfers === 1
-                              ? askCopy.teamBarFtSingle
-                              : format(askCopy.teamBarFtPlural, {
-                                  ft: manager.freeTransfers,
-                                })}
-                          </span>
-                        </>
-                      ) : null}
-                      {manager.bankTenths !== null ? (
-                        <>
-                          <span aria-hidden="true" className="opacity-45">
-                            ·
-                          </span>
-                          <bdi dir="ltr">{formatBank(manager.bankTenths)}</bdi>
-                        </>
-                      ) : null}
-                    </div>
-                    {manager.hasPlannerDraft ? (
-                      <button
-                        type="button"
-                        disabled={switchingDraftMode}
-                        onClick={() => void handleToggleDraftMode()}
-                        title={
-                          manager.squadMode === "draft"
-                            ? askCopy.teamBarDraftSwitchToOfficial
-                            : format(askCopy.teamBarDraftSwitchToDraft, {
-                                name: manager.activeDraftName ?? "",
-                              })
-                        }
-                        className={cn(
-                          "inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-micro font-extrabold transition-all active:scale-[0.98] disabled:opacity-60",
-                          manager.squadMode === "draft"
-                            ? "bg-pitch text-navy-deep hover:bg-pitch-hover"
-                            : "border border-white/25 bg-white/10 text-white/90 hover:bg-white/18"
-                        )}
+                <div className="rounded-xl border border-white/14 bg-white/8 px-3 py-2 text-xs text-white/95">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                    <div className="order-1 flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+                      <UserCheck
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 text-pitch"
+                      />
+                      <bdi
+                        dir="ltr"
+                        className="min-w-0 truncate text-xs font-extrabold text-white"
                       >
-                        <SlidersHorizontal
-                          aria-hidden="true"
-                          className="size-3 shrink-0"
-                        />
+                        {manager.teamName}
+                      </bdi>
+                    </div>
+
+                    <div className="order-3 w-full sm:order-2 sm:me-auto sm:w-auto">
+                      <div className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-white/10 px-2 py-0.5 text-micro font-bold text-pitch tabular-nums">
                         <span>
-                          {manager.squadMode === "draft"
-                            ? askCopy.teamBarModeDraft
-                            : askCopy.teamBarModeOfficial}
+                          {format(askCopy.teamBarGw, { gw: bootstrap.gwId })}
                         </span>
-                      </button>
-                    ) : null}
+                        {manager.freeTransfers !== null ? (
+                          <>
+                            <span aria-hidden="true" className="opacity-45">
+                              ·
+                            </span>
+                            <span>
+                              {manager.freeTransfers === 1
+                                ? askCopy.teamBarFtSingle
+                                : format(askCopy.teamBarFtPlural, {
+                                    ft: manager.freeTransfers,
+                                  })}
+                            </span>
+                          </>
+                        ) : null}
+                        {manager.bankTenths !== null ? (
+                          <>
+                            <span aria-hidden="true" className="opacity-45">
+                              ·
+                            </span>
+                            <bdi dir="ltr">{formatBank(manager.bankTenths)}</bdi>
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setFplDialogOpen(true)}
+                      className="order-2 inline-flex h-7 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-lg bg-white/10 px-2.5 text-micro font-bold text-pitch transition-colors hover:bg-white/18 active:scale-[0.98] sm:order-3"
+                    >
+                      {askCopy.teamBarChange}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setFplDialogOpen(true)}
-                    className="shrink-0 whitespace-nowrap text-micro font-bold text-pitch hover:underline"
-                  >
-                    {askCopy.teamBarChange}
-                  </button>
+
+                  {manager.hasPlannerDraft ? (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2">
+                      <span className="text-micro font-semibold text-white/70">
+                        {askCopy.teamBarModeLabel}
+                      </span>
+                      <div
+                        role="group"
+                        aria-label={askCopy.teamBarModeLabel}
+                        className="inline-flex items-center rounded-full border border-white/15 bg-navy-deep/45 p-0.5"
+                      >
+                        <button
+                          type="button"
+                          disabled={switchingDraftMode}
+                          aria-pressed={manager.squadMode !== "draft"}
+                          onClick={() => void handleSelectDraftMode("official")}
+                          className={cn(
+                            "inline-flex h-6 cursor-pointer items-center whitespace-nowrap rounded-full px-2.5 text-micro font-extrabold transition-all disabled:opacity-60",
+                            manager.squadMode !== "draft"
+                              ? "bg-pitch text-navy-deep shadow-xs"
+                              : "text-white/80 hover:text-white"
+                          )}
+                        >
+                          {askCopy.teamBarModeOfficial}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={switchingDraftMode}
+                          aria-pressed={manager.squadMode === "draft"}
+                          title={format(askCopy.teamBarDraftSwitchToDraft, {
+                            name: manager.activeDraftName ?? "",
+                          })}
+                          onClick={() => void handleSelectDraftMode("draft")}
+                          className={cn(
+                            "inline-flex h-6 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-micro font-extrabold transition-all disabled:opacity-60",
+                            manager.squadMode === "draft"
+                              ? "bg-pitch text-navy-deep shadow-xs"
+                              : "text-white/80 hover:text-white"
+                          )}
+                        >
+                          <SlidersHorizontal
+                            aria-hidden="true"
+                            className="size-3 shrink-0"
+                          />
+                          <span>{askCopy.teamBarModeDraft}</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
 
                 {bootstrap.gwPhase === "pre_deadline" &&
@@ -3199,6 +3241,9 @@ export function AskGuidedHub({
                                   : whatIfEvent === "red_card"
                                     ? enPick.whatIfEventRed
                                     : enPick.whatIfEventGoal;
+                          const isLiveNow = p.liveFixtureStatus === "live";
+                          const isFinishedMatch =
+                            p.liveFixtureStatus === "finished";
                           return (
                             <button
                               key={p.id}
@@ -3209,8 +3254,12 @@ export function AskGuidedHub({
                                   labelAr:
                                     whatIfEvent === "goal"
                                       ? format(
-                                          getDictionary("ar").ask.guided
-                                            .questions.sigLiveWhatIfLabel,
+                                          isLiveNow
+                                            ? getDictionary("ar").ask.guided
+                                                .questions.sigLiveWhatIfLabel
+                                            : getDictionary("ar").ask.guided
+                                                .questions
+                                                .sigLiveWhatIfUpcomingLabel,
                                           { player: p.webName }
                                         )
                                       : format(
@@ -3221,8 +3270,12 @@ export function AskGuidedHub({
                                   labelEn:
                                     whatIfEvent === "goal"
                                       ? format(
-                                          getDictionary("en").ask.guided
-                                            .questions.sigLiveWhatIfLabel,
+                                          isLiveNow
+                                            ? getDictionary("en").ask.guided
+                                                .questions.sigLiveWhatIfLabel
+                                            : getDictionary("en").ask.guided
+                                                .questions
+                                                .sigLiveWhatIfUpcomingLabel,
                                           { player: p.webName }
                                         )
                                       : format(
@@ -3236,17 +3289,40 @@ export function AskGuidedHub({
                                   },
                                 })
                               }
-                              className="flex min-h-11 items-center gap-2 rounded-xl border border-border/80 bg-canvas/55 px-2.5 py-2 text-start transition-all hover:border-pitch-strong hover:bg-pitch/10 active:translate-y-px"
+                              className={cn(
+                                "flex min-h-11 items-center gap-2 rounded-xl border border-border/80 bg-canvas/55 px-2.5 py-2 text-start transition-all hover:border-pitch-strong hover:bg-pitch/10 active:translate-y-px",
+                                isFinishedMatch ? "opacity-60" : ""
+                              )}
                             >
                               <TeamBadge
                                 code={p.teamCode}
                                 shortName={p.teamShort}
                                 className="size-5 shrink-0"
                               />
-                              <div className="min-w-0">
-                                <p className="truncate text-xs font-extrabold text-navy">
-                                  <bdi dir="ltr">{p.webName}</bdi>
-                                </p>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-1">
+                                  <p className="truncate text-xs font-extrabold text-navy">
+                                    <bdi dir="ltr">{p.webName}</bdi>
+                                  </p>
+                                  {p.liveFixtureStatus ? (
+                                    <span
+                                      className={cn(
+                                        "shrink-0 rounded-full px-1.5 py-0.5 text-micro font-extrabold leading-none",
+                                        p.liveFixtureStatus === "live"
+                                          ? "bg-pitch text-navy-deep"
+                                          : p.liveFixtureStatus === "upcoming"
+                                            ? "bg-sky/15 text-sky-strong"
+                                            : "bg-muted text-muted-foreground"
+                                      )}
+                                    >
+                                      {p.liveFixtureStatus === "live"
+                                        ? gCopy.pickers.whatIfStatusLive
+                                        : p.liveFixtureStatus === "upcoming"
+                                          ? gCopy.pickers.whatIfStatusUpcoming
+                                          : gCopy.pickers.whatIfStatusFinished}
+                                    </span>
+                                  ) : null}
+                                </div>
                                 <p className="truncate text-micro text-muted-foreground tabular-nums">
                                   <bdi dir="ltr">
                                     {p.teamShort} · {formatBank(p.priceTenths)}

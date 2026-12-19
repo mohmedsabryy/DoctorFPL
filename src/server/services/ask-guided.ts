@@ -70,6 +70,7 @@ import {
 import {
   diagnoseSquadSignals,
   selectFeaturedGuidedQuestions,
+  selectLiveWhatIfSpotlightPlayer,
 } from "@/server/services/ask-squad-signals";
 import { buildClubDossierSummary } from "@/server/services/ask-tactical-insights";
 import {
@@ -619,10 +620,22 @@ export async function buildAskGuidedBootstrap(
     {
       id: "gw_fixtures_deadline",
       category: "fixtures_clubs",
-      labelAr: format(arQ.gwFixturesLabel, { gw }),
-      labelEn: format(enQ.gwFixturesLabel, { gw }),
-      subtitleAr: arQ.gwFixturesSub,
-      subtitleEn: enQ.gwFixturesSub,
+      labelAr: format(
+        ctx.gwPhase === "live" ? arQ.gwFixturesLiveLabel : arQ.gwFixturesLabel,
+        { gw }
+      ),
+      labelEn: format(
+        ctx.gwPhase === "live" ? enQ.gwFixturesLiveLabel : enQ.gwFixturesLabel,
+        { gw }
+      ),
+      subtitleAr:
+        ctx.gwPhase === "live"
+          ? format(arQ.gwFixturesLiveSub, { gw })
+          : arQ.gwFixturesSub,
+      subtitleEn:
+        ctx.gwPhase === "live"
+          ? format(enQ.gwFixturesLiveSub, { gw })
+          : enQ.gwFixturesSub,
     },
     {
       id: "dgw_bgw_radar",
@@ -831,6 +844,8 @@ export async function buildAskGuidedBootstrap(
 
   // ── Interactive Picker Datasets (Full PL Pool + Bilingual AR/EN Search) ──
   const aliasIndex = buildPlayerAliasIndex();
+  const liveStatusByTeam =
+    ctx.gwPhase === "live" ? ctx.liveFixtureStatusByTeamId : undefined;
 
   const mySquadPlayers: AskGuidedPlayerOption[] = ctx.openGwState
     ? [...ctx.openGwState.starters, ...ctx.openGwState.bench].map((node) => ({
@@ -845,9 +860,49 @@ export async function buildAskGuidedBootstrap(
         ownershipPct: node.player.selectedByPercent ?? 0,
         status: node.player.status,
         isOwned: true,
+        ...(liveStatusByTeam
+          ? { liveFixtureStatus: liveStatusByTeam[node.player.team.id] }
+          : {}),
         searchText: buildPlayerSearchText(node.player, aliasIndex),
       }))
     : [];
+
+  // Build actual locked `currentGwId` squad options for live What-If picker
+  // (independent of any next-GW Planner draft moves/lineup).
+  let liveSquadPlayers: AskGuidedPlayerOption[] | undefined;
+  if (ctx.gwPhase === "live" && ctx.liveCurrentGwLineup) {
+    const orderedIds = [
+      ...ctx.liveCurrentGwLineup.starterIds,
+      ...ctx.liveCurrentGwLineup.benchIds,
+    ];
+    const seenLiveIds = new Set<number>();
+    const list: AskGuidedPlayerOption[] = [];
+    for (const id of orderedIds) {
+      if (seenLiveIds.has(id)) continue;
+      seenLiveIds.add(id);
+      const p = ctx.playerById.get(id);
+      if (!p) continue;
+      list.push({
+        id: p.id,
+        code: p.code,
+        webName: p.webName,
+        teamShort: p.team.shortName,
+        teamCode: p.team.code,
+        positionId: toPosId(p.position.id),
+        priceTenths: p.nowCost,
+        ownershipPct: p.selectedByPercent ?? 0,
+        status: p.status,
+        isOwned: true,
+        ...(liveStatusByTeam
+          ? { liveFixtureStatus: liveStatusByTeam[p.team.id] }
+          : {}),
+        searchText: buildPlayerSearchText(p, aliasIndex),
+      });
+    }
+    if (list.length > 0) {
+      liveSquadPlayers = list;
+    }
+  }
 
   const plClubs: AskGuidedClubOption[] = [...ctx.dataset.teams]
     .sort((a, b) => a.shortName.localeCompare(b.shortName))
@@ -878,6 +933,9 @@ export async function buildAskGuidedBootstrap(
       ownershipPct: p.selectedByPercent ?? 0,
       status: p.status,
       isOwned: ctx.ownedPlayerIds.has(p.id),
+      ...(liveStatusByTeam
+        ? { liveFixtureStatus: liveStatusByTeam[p.team.id] }
+        : {}),
       searchText: buildPlayerSearchText(p, aliasIndex),
     }));
 
@@ -885,6 +943,7 @@ export async function buildAskGuidedBootstrap(
     featured: featured.slice(0, 4),
     questions,
     mySquadPlayers,
+    ...(liveSquadPlayers ? { liveSquadPlayers } : {}),
     plClubs,
     topPlayersPool,
     exclusiveStars,
@@ -1799,6 +1858,10 @@ export async function answerAskGuidedQuestion(input: {
       (Number.isInteger(playerId) && playerId > 0
         ? ctx.playerById.get(playerId) ?? null
         : null) ??
+      selectLiveWhatIfSpotlightPlayer(ctx)?.player ??
+      (ctx.liveCurrentGwLineup?.captainId
+        ? ctx.playerById.get(ctx.liveCurrentGwLineup.captainId) ?? null
+        : null) ??
       (ctx.openGwState?.captainId
         ? ctx.playerById.get(ctx.openGwState.captainId) ?? null
         : null);
@@ -1880,6 +1943,19 @@ export async function answerAskGuidedQuestion(input: {
 
     const useNeutralImpactCopy =
       isCustomEvent || (wi !== null && wi.pointsDelta < 0);
+    const matchAlreadyFinished = Boolean(res.llmData.whatIfMatchFinished);
+    const finishedNoteAr = matchAlreadyFinished
+      ? format(arG.answers.liveWhatIfFinishedNote, {
+          player: targetPlayer.webName,
+          gw: block?.gwId ?? activeGw,
+        })
+      : "";
+    const finishedNoteEn = matchAlreadyFinished
+      ? format(enG.answers.liveWhatIfFinishedNote, {
+          player: targetPlayer.webName,
+          gw: block?.gwId ?? activeGw,
+        })
+      : "";
 
     return {
       questionId,
@@ -1888,7 +1964,7 @@ export async function answerAskGuidedQuestion(input: {
             player: targetPlayer.webName,
             event: evLabelAr,
           })
-        : format(arG.questions.sigLiveWhatIfLabel, {
+        : format(arG.questions.sigLiveWhatIfUpcomingLabel, {
             player: targetPlayer.webName,
           }),
       questionTextEn: isCustomEvent
@@ -1896,42 +1972,46 @@ export async function answerAskGuidedQuestion(input: {
             player: targetPlayer.webName,
             event: evLabelEn,
           })
-        : format(enG.questions.sigLiveWhatIfLabel, {
+        : format(enG.questions.sigLiveWhatIfUpcomingLabel, {
             player: targetPlayer.webName,
           }),
       answerAr: wi
-        ? useNeutralImpactCopy
-          ? format(arG.answers.liveWhatIfEventAnswer, {
-              event: evLabelAr,
-              player: targetPlayer.webName,
-              gw: block?.gwId ?? activeGw,
-              delta: signedDelta,
-              rank: rankStr,
-            })
-          : format(arG.answers.liveWhatIfAnswer, {
-              player: targetPlayer.webName,
-              gw: block?.gwId ?? activeGw,
-              delta: signedDelta,
-              rank: rankStr,
-            })
+        ? `${
+            useNeutralImpactCopy
+              ? format(arG.answers.liveWhatIfEventAnswer, {
+                  event: evLabelAr,
+                  player: targetPlayer.webName,
+                  gw: block?.gwId ?? activeGw,
+                  delta: signedDelta,
+                  rank: rankStr,
+                })
+              : format(arG.answers.liveWhatIfAnswer, {
+                  player: targetPlayer.webName,
+                  gw: block?.gwId ?? activeGw,
+                  delta: signedDelta,
+                  rank: rankStr,
+                })
+          }${finishedNoteAr}`
         : format(arG.answers.liveWhatIfUnavailable, {
             player: targetPlayer.webName,
           }),
       answerEn: wi
-        ? useNeutralImpactCopy
-          ? format(enG.answers.liveWhatIfEventAnswer, {
-              event: evLabelEn,
-              player: targetPlayer.webName,
-              gw: block?.gwId ?? activeGw,
-              delta: signedDelta,
-              rank: rankStr,
-            })
-          : format(enG.answers.liveWhatIfAnswer, {
-              player: targetPlayer.webName,
-              gw: block?.gwId ?? activeGw,
-              delta: signedDelta,
-              rank: rankStr,
-            })
+        ? `${
+            useNeutralImpactCopy
+              ? format(enG.answers.liveWhatIfEventAnswer, {
+                  event: evLabelEn,
+                  player: targetPlayer.webName,
+                  gw: block?.gwId ?? activeGw,
+                  delta: signedDelta,
+                  rank: rankStr,
+                })
+              : format(enG.answers.liveWhatIfAnswer, {
+                  player: targetPlayer.webName,
+                  gw: block?.gwId ?? activeGw,
+                  delta: signedDelta,
+                  rank: rankStr,
+                })
+          }${finishedNoteEn}`
         : format(enG.answers.liveWhatIfUnavailable, {
             player: targetPlayer.webName,
           }),
@@ -2480,8 +2560,18 @@ export async function answerAskGuidedQuestion(input: {
 
     return {
       questionId,
-      questionTextAr: format(arG.questions.gwFixturesLabel, { gw: activeGw }),
-      questionTextEn: format(enG.questions.gwFixturesLabel, { gw: activeGw }),
+      questionTextAr: format(
+        ctx.gwPhase === "live"
+          ? arG.questions.gwFixturesLiveLabel
+          : arG.questions.gwFixturesLabel,
+        { gw: activeGw }
+      ),
+      questionTextEn: format(
+        ctx.gwPhase === "live"
+          ? enG.questions.gwFixturesLiveLabel
+          : enG.questions.gwFixturesLabel,
+        { gw: activeGw }
+      ),
       answerAr: format(arG.answers.gwFixturesAnswer, {
         gw: activeGw,
         count: items.length,

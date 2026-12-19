@@ -1482,8 +1482,32 @@ export async function loadManagerPlannerSeed({
     });
   }
 
-  const entryRes = await readOrFetchManagerSummary(managerId, forceRefresh);
+  let entryRes = await readOrFetchManagerSummary(managerId, forceRefresh);
   if (!entryRes.ok) return entryRes;
+
+  // Guard against stale pre-deadline `entry:{id}` cache right after a GW deadline flips:
+  // if Redis still reports `currentEvent < latestLockedGw` even though `latestLockedGw` is
+  // already active (deadline passed >20m ago or marked `isCurrent`), force one fresh entry fetch
+  // so managers immediately see their newly locked GW squad & bank instead of last GW's picks.
+  if (
+    !forceRefresh &&
+    typeof entryRes.manager.currentEvent === "number" &&
+    entryRes.manager.currentEvent < latestLockedGw
+  ) {
+    const lockedGwMeta = dataset.gameweeks.find((g) => g.id === latestLockedGw);
+    const lockedDeadlineMs = lockedGwMeta
+      ? Date.parse(lockedGwMeta.deadlineTime)
+      : NaN;
+    const deadlinePassed20m =
+      Number.isFinite(lockedDeadlineMs) &&
+      Date.now() - lockedDeadlineMs >= 20 * 60_000;
+    if (lockedGwMeta?.isCurrent || deadlinePassed20m) {
+      const refreshed = await readOrFetchManagerSummary(managerId, true);
+      if (refreshed.ok) {
+        entryRes = refreshed;
+      }
+    }
+  }
 
   const summary = entryRes.manager;
   const targetLockedGw = Math.max(

@@ -29,6 +29,7 @@ import type {
   AskLineupAuditBlock,
   AskLineupStarterItem,
   AskLinkFplPromptBlock,
+  AskLiveFixtureStatus,
   AskLiveImpactBlock,
   AskLiveThreatItem,
   AskManagerBadge,
@@ -54,6 +55,7 @@ import {
   type FdrMode,
 } from "@/lib/fdr-model";
 import { isValidManagerId } from "@/lib/fpl-api";
+import { loadManagerGwPicks } from "@/lib/fpl-manager";
 import { lookupWhatIfCurveRank } from "@/lib/live-scoring";
 import {
   computeChipWindowRadar,
@@ -92,6 +94,7 @@ import { queryPublicEditorialFeed } from "@/server/services/content";
 import { queryFdrDataset } from "@/server/services/fdr";
 import { loadInjuriesBoard } from "@/server/services/injuries";
 import { queryPublicLineupsByGw } from "@/server/services/lineups";
+import { getSmartLiveBundle } from "@/server/services/live-matchday";
 import { loadLiveManagerDashboard } from "@/server/services/live-rank";
 import {
   getPlannerDataset,
@@ -153,6 +156,18 @@ export type AskSessionContext = {
   plannedChipsByGw?: Partial<Record<number, FplChipCode | null>>;
   /** Whether the active squad context comes from a saved Planner Draft or official FPL picks. */
   squadMode?: "draft" | "official";
+  /** Real-time match status per club in `currentGwId` during `gwPhase === "live"` (DGW-safe). */
+  liveFixtureStatusByTeamId?: Partial<Record<number, AskLiveFixtureStatus>>;
+  /** True when every fixture in `currentGwId` has finished (provisional or official). */
+  allLiveGwFixturesFinished?: boolean;
+  /** Manager's actual official locked `currentGwId` lineup & captaincy (never overridden by a next-GW Planner draft). */
+  liveCurrentGwLineup?: {
+    starterIds: number[];
+    benchIds: number[];
+    captainId: number | null;
+    viceCaptainId: number | null;
+    activeChip: FplChipCode | null;
+  } | null;
   /** Session-scoped cache for `computeDoctorSuggest` ensuring 100% parity & zero duplicate compute. */
   doctorReportCache?: Map<string, DoctorSuggestReport>;
 };
@@ -188,7 +203,14 @@ export type AskResolvedDraftOverlay = {
 
 /**
  * Determines whether a signed-in manager has a fresh, matching Team Planner draft
+ * built specifically for the current open transfer Gameweek (`baseGw === openGwId`)
  * with active moves/chips/overrides that Ask Doctor should sync with.
+ *
+ * Strictly rejects older pre-deadline drafts (`baseGw < openGwId`) because once a
+ * deadline passes, an older draft is anchored to an obsolete pre-deadline squad
+ * snapshot and unexecuted hypothetical moves — Ask Doctor must always default to
+ * the manager's newly locked official FPL squad until they open/sync Planner for
+ * the new open GW.
  */
 export function resolveAskPlannerDraftOverlay(params: {
   drafts: ReadonlyArray<SavedPlannerDraftDto>;
@@ -200,8 +222,7 @@ export function resolveAskPlannerDraftOverlay(params: {
     (d) =>
       d.payload.sourceManagerId === params.managerId &&
       d.payload.initialSquad.length === 15 &&
-      d.payload.baseGw <= params.openGwId &&
-      params.openGwId - d.payload.baseGw <= 2
+      d.payload.baseGw === params.openGwId
   );
   const candidate = matching.find((d) => d.isActive) ?? matching[0] ?? null;
   if (!candidate) {
@@ -216,29 +237,13 @@ export function resolveAskPlannerDraftOverlay(params: {
 
   let draftPlannedMovesCount = 0;
   let draftPlannedChipsCount = 0;
-  let hasOpenOrFutureDecision = false;
   for (const [gwStr, dec] of Object.entries(candidate.payload.decisions)) {
     const g = Number(gwStr);
     if (!Number.isFinite(g) || !dec) continue;
     if (g >= params.openGwId) {
-      const movesLen = dec.transfers?.length ?? 0;
-      draftPlannedMovesCount += movesLen;
+      draftPlannedMovesCount += dec.transfers?.length ?? 0;
       if (dec.chip) draftPlannedChipsCount += 1;
-      if (movesLen > 0 || dec.chip || dec.lineup) {
-        hasOpenOrFutureDecision = true;
-      }
     }
-  }
-
-  // If the draft's baseGw is 2 GWs behind and has zero explicit open/future decisions, treat as stale.
-  if (params.openGwId - candidate.payload.baseGw >= 2 && !hasOpenOrFutureDecision) {
-    return {
-      matchedDraft: null,
-      hasDraftChanges: false,
-      useDraft: false,
-      draftPlannedMovesCount: 0,
-      draftPlannedChipsCount: 0,
-    };
   }
 
   const hasDraftChanges =
@@ -255,6 +260,64 @@ export function resolveAskPlannerDraftOverlay(params: {
     draftPlannedMovesCount,
     draftPlannedChipsCount,
   };
+}
+
+/**
+ * Classifies every club's match status (`live` | `upcoming` | `finished`) in a
+ * live Gameweek with Double-Gameweek safety: if a club has 2 fixtures and one
+ * finished while the second is live or upcoming, the club remains `live`/`upcoming`.
+ */
+export function buildLiveFixtureStatusByTeamId(params: {
+  fixtures: ReadonlyArray<{
+    homeTeamId: number;
+    awayTeamId: number;
+    started: boolean | null;
+    finished: boolean;
+  }>;
+  allTeamIds?: ReadonlyArray<number>;
+}): {
+  statusByTeamId: Partial<Record<number, AskLiveFixtureStatus>>;
+  allFinished: boolean;
+} {
+  const statusByTeamId: Partial<Record<number, AskLiveFixtureStatus>> = {};
+
+  const mergeStatus = (teamId: number, next: AskLiveFixtureStatus) => {
+    const prev = statusByTeamId[teamId];
+    if (!prev) {
+      statusByTeamId[teamId] = next;
+      return;
+    }
+    // Priority: live > upcoming > finished (so DGW teams with a 2nd match left stay eligible)
+    if (prev === "live" || next === "live") {
+      statusByTeamId[teamId] = "live";
+    } else if (prev === "upcoming" || next === "upcoming") {
+      statusByTeamId[teamId] = "upcoming";
+    } else {
+      statusByTeamId[teamId] = "finished";
+    }
+  };
+
+  for (const fx of params.fixtures) {
+    const fxStatus: AskLiveFixtureStatus = fx.finished
+      ? "finished"
+      : fx.started
+        ? "live"
+        : "upcoming";
+    mergeStatus(fx.homeTeamId, fxStatus);
+    mergeStatus(fx.awayTeamId, fxStatus);
+  }
+
+  // Blank-GW clubs with 0 fixtures in this GW have no remaining play -> treat as finished
+  for (const tid of params.allTeamIds ?? []) {
+    if (!statusByTeamId[tid]) {
+      statusByTeamId[tid] = "finished";
+    }
+  }
+
+  const allFinished =
+    params.fixtures.length > 0 && params.fixtures.every((fx) => fx.finished);
+
+  return { statusByTeamId, allFinished };
 }
 
 export type AskToolResult = {
@@ -517,11 +580,24 @@ export async function loadAskSessionContext(params: {
   let squadMode: "draft" | "official" = "official";
   let managerBadge: AskManagerBadge | null = null;
   let managerLoadError: "not_found" | "unavailable" | null = null;
+  let liveFixtureStatusByTeamId:
+    | Partial<Record<number, AskLiveFixtureStatus>>
+    | undefined;
+  let allLiveGwFixturesFinished: boolean | undefined;
+  let liveCurrentGwLineup: AskSessionContext["liveCurrentGwLineup"] = null;
   const ownedPlayerIds = new Set<number>();
+
+  // Load real-time matchday fixture statuses in parallel with manager seed during live GWs
+  const liveBundlePromise =
+    gwPhase === "live"
+      ? getSmartLiveBundle(currentGwId)
+          .then((r) => r.bundle.data)
+          .catch(() => null)
+      : Promise.resolve(null);
 
   if (validId) {
     try {
-      const [loaded, userDrafts] = await Promise.all([
+      const [loaded, userDrafts, liveBundle] = await Promise.all([
         loadManagerPlannerSeed({
           managerId: validId,
           baseGw: openGwId,
@@ -531,9 +607,91 @@ export async function loadAskSessionContext(params: {
         params.userId
           ? listUserPlannerDrafts(params.userId, openGwId).catch(() => [])
           : Promise.resolve([]),
+        liveBundlePromise,
       ]);
+      if (gwPhase === "live") {
+        const liveFxList =
+          liveBundle && liveBundle.fixtures.length > 0
+            ? liveBundle.fixtures.map((f) => ({
+                homeTeamId: f.team_h,
+                awayTeamId: f.team_a,
+                started: f.started,
+                finished: f.finished,
+              }))
+            : (dataset.fdrDataset?.fixtures ?? [])
+                .filter((f) => f.gameweekId === currentGwId)
+                .map((f) => ({
+                  homeTeamId: f.homeTeamId,
+                  awayTeamId: f.awayTeamId,
+                  started: f.started,
+                  finished: f.finished,
+                }));
+        const computed = buildLiveFixtureStatusByTeamId({
+          fixtures: liveFxList,
+          allTeamIds: dataset.teams.map((t) => t.id),
+        });
+        liveFixtureStatusByTeamId = computed.statusByTeamId;
+        allLiveGwFixturesFinished =
+          liveBundle?.allFinished ?? computed.allFinished;
+      }
       if (loaded.ok) {
         managerSeed = loaded.seed;
+
+        // Capture manager's ACTUAL official locked `currentGwId` lineup & captaincy
+        // (independent of any next-GW Planner draft and resilient to Free Hit reversion).
+        if (gwPhase === "live") {
+          if (loaded.seed.sourceGw === currentGwId) {
+            const curChip =
+              loaded.seed.historicalChips.find((c) => c.event === currentGwId)
+                ?.code ?? null;
+            liveCurrentGwLineup = {
+              starterIds: [...loaded.seed.initialLineup.starterIds],
+              benchIds: [...loaded.seed.initialLineup.benchIds],
+              captainId: loaded.seed.initialLineup.captainId,
+              viceCaptainId: loaded.seed.initialLineup.viceCaptainId,
+              activeChip: curChip,
+            };
+          } else {
+            const livePicks = await loadManagerGwPicks(validId, currentGwId).catch(
+              () => null
+            );
+            if (livePicks && livePicks.data.picks.length > 0) {
+              const sortedPicks = [...livePicks.data.picks].sort(
+                (a, b) => a.position - b.position
+              );
+              const starterIds = sortedPicks
+                .filter((p) => p.position <= 11)
+                .map((p) => p.element);
+              const benchIds = sortedPicks
+                .filter((p) => p.position > 11)
+                .map((p) => p.element);
+              const captainId =
+                sortedPicks.find((p) => p.isCaptain)?.element ??
+                starterIds[0] ??
+                null;
+              const viceCaptainId =
+                sortedPicks.find((p) => p.isViceCaptain)?.element ??
+                starterIds.find((id) => id !== captainId) ??
+                null;
+              const rawChip = livePicks.data.activeChip;
+              const activeChip: FplChipCode | null =
+                rawChip === "wildcard" ||
+                rawChip === "freehit" ||
+                rawChip === "bboost" ||
+                rawChip === "3xc"
+                  ? rawChip
+                  : null;
+              liveCurrentGwLineup = {
+                starterIds,
+                benchIds,
+                captainId,
+                viceCaptainId,
+                activeChip,
+              };
+            }
+          }
+        }
+
         const overlay = resolveAskPlannerDraftOverlay({
           drafts: userDrafts,
           managerId: validId,
@@ -605,6 +763,30 @@ export async function loadAskSessionContext(params: {
       console.error("[ask-tools] failed to load manager seed", error);
       managerLoadError = "unavailable";
     }
+  } else if (gwPhase === "live") {
+    const liveBundle = await liveBundlePromise;
+    const liveFxList =
+      liveBundle && liveBundle.fixtures.length > 0
+        ? liveBundle.fixtures.map((f) => ({
+            homeTeamId: f.team_h,
+            awayTeamId: f.team_a,
+            started: f.started,
+            finished: f.finished,
+          }))
+        : (dataset.fdrDataset?.fixtures ?? [])
+            .filter((f) => f.gameweekId === currentGwId)
+            .map((f) => ({
+              homeTeamId: f.homeTeamId,
+              awayTeamId: f.awayTeamId,
+              started: f.started,
+              finished: f.finished,
+            }));
+    const computed = buildLiveFixtureStatusByTeamId({
+      fixtures: liveFxList,
+      allTeamIds: dataset.teams.map((t) => t.id),
+    });
+    liveFixtureStatusByTeamId = computed.statusByTeamId;
+    allLiveGwFixturesFinished = liveBundle?.allFinished ?? computed.allFinished;
   }
 
   return {
@@ -626,6 +808,9 @@ export async function loadAskSessionContext(params: {
     ownedPlayerIds,
     plannedChipsByGw,
     squadMode,
+    liveFixtureStatusByTeamId,
+    allLiveGwFixturesFinished,
+    liveCurrentGwLineup,
   };
 }
 
@@ -4593,6 +4778,7 @@ async function toolGetLiveRankAndAllTime(
   let whatIfPlayerNotFound: string | null = null;
   let whatIfOwnedMult: number | null = null;
   let whatIfIsBenched = false;
+  let whatIfMatchFinished = false;
   if (mode === "what_if" && args.player !== undefined) {
     const targetRes = resolveSinglePlayerDetailed({
       query: args.player,
@@ -4604,6 +4790,9 @@ async function toolGetLiveRankAndAllTime(
     if (!target) {
       whatIfPlayerNotFound = String(args.player);
     } else {
+      whatIfMatchFinished =
+        ctx.gwPhase === "live" &&
+        ctx.liveFixtureStatusByTeamId?.[target.team.id] === "finished";
       const event = args.whatIfEvent ?? "goal";
       const rawCount =
         typeof args.whatIfCount === "number" && Number.isFinite(args.whatIfCount)
@@ -4710,7 +4899,11 @@ async function toolGetLiveRankAndAllTime(
       whatIfSummary,
       ...(whatIfPlayerNotFound ? { whatIfPlayerNotFound } : {}),
       ...(whatIfOwnedMult !== null
-        ? { whatIfOwnedMultiplier: whatIfOwnedMult, whatIfIsBenched }
+        ? {
+            whatIfOwnedMultiplier: whatIfOwnedMult,
+            whatIfIsBenched,
+            whatIfMatchFinished,
+          }
         : {}),
       allTimeTopCaptains,
     },

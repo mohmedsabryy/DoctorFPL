@@ -1,5 +1,6 @@
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type { AskStarterPrompt } from "@/lib/ask-types";
+import { selectLiveWhatIfSpotlightPlayer } from "@/server/services/ask-squad-signals";
 import type { AskSessionContext } from "@/server/services/ask-tools";
 import { loadPriceChangesBoard } from "@/server/services/price-changes";
 
@@ -16,10 +17,8 @@ export async function buildDynamicAskStarters(
 
   // ── Case 1: Live Gameweek + Linked/Guest Squad ─────────────────────────
   if (ctx.gwPhase === "live" && ctx.openGwState) {
-    const capPlayer =
-      ctx.openGwState.captainId !== null
-        ? ctx.playerById.get(ctx.openGwState.captainId)
-        : ctx.openGwState.starters[0]?.player;
+    const spotlight = selectLiveWhatIfSpotlightPlayer(ctx);
+    const capPlayer = spotlight?.player ?? null;
 
     const starters: AskStarterPrompt[] = [
       {

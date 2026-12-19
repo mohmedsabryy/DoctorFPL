@@ -1,5 +1,8 @@
 import { format, getDictionary } from "@/i18n/dictionaries";
-import type { AskGuidedQuestionItem } from "@/lib/ask-types";
+import type {
+  AskGuidedQuestionItem,
+  AskLiveFixtureStatus,
+} from "@/lib/ask-types";
 import {
   computeCaptaincyAdvice,
   computeChipWindowRadar,
@@ -11,7 +14,10 @@ import {
 } from "@/lib/planner-engine";
 import type { PlannerPlayer } from "@/lib/planner-types";
 import type { FplChipCode } from "@/lib/profile";
-import type { AskSessionContext } from "@/server/services/ask-tools";
+import {
+  buildLiveFixtureStatusByTeamId,
+  type AskSessionContext,
+} from "@/server/services/ask-tools";
 
 export type SquadSignalPriceEntry = {
   id: number;
@@ -97,6 +103,137 @@ function averageNextFixturesFdr(
   };
 }
 
+export type LiveWhatIfSpotlight = {
+  player: PlannerPlayer;
+  matchStatus: "live" | "upcoming";
+  isCaptain: boolean;
+};
+
+function resolveLiveFixtureStatusMap(ctx: AskSessionContext): {
+  statusByTeamId: Partial<Record<number, AskLiveFixtureStatus>>;
+  allFinished: boolean;
+} {
+  if (ctx.liveFixtureStatusByTeamId) {
+    return {
+      statusByTeamId: ctx.liveFixtureStatusByTeamId,
+      allFinished: Boolean(ctx.allLiveGwFixturesFinished),
+    };
+  }
+  const gwFixtures = (ctx.dataset.fdrDataset?.fixtures ?? []).filter(
+    (f) => f.gameweekId === ctx.currentGwId
+  );
+  if (gwFixtures.length === 0) {
+    return { statusByTeamId: {}, allFinished: false };
+  }
+  return buildLiveFixtureStatusByTeamId({
+    fixtures: gwFixtures.map((f) => ({
+      homeTeamId: f.homeTeamId,
+      awayTeamId: f.awayTeamId,
+      started: f.started,
+      finished: f.finished,
+    })),
+    allTeamIds: ctx.dataset.teams.map((t) => t.id),
+  });
+}
+
+/**
+ * Selects the single highest-impact outfield player from the manager's ACTUAL
+ * locked `currentGwId` squad whose club STILL has an unfinished match (`live`
+ * or `upcoming`) in `currentGwId`.
+ *
+ * Strictly returns `null` when every eligible player's match has already
+ * finished (or all GW fixtures have finished) so Ask Doctor NEVER proposes
+ * "What if X scores now?" for a player whose match is already over.
+ */
+export function selectLiveWhatIfSpotlightPlayer(
+  ctx: AskSessionContext
+): LiveWhatIfSpotlight | null {
+  const { statusByTeamId, allFinished } = resolveLiveFixtureStatusMap(ctx);
+  if (allFinished) return null;
+
+  const lineup = ctx.liveCurrentGwLineup;
+  const gwState = ctx.openGwState;
+  const activeChip = lineup?.activeChip ?? null;
+  const captainId = lineup ? lineup.captainId : (gwState?.captainId ?? null);
+  const viceCaptainId = lineup
+    ? lineup.viceCaptainId
+    : (gwState?.viceCaptainId ?? null);
+
+  const candidateIds: number[] = lineup
+    ? activeChip === "bboost"
+      ? [...lineup.starterIds, ...lineup.benchIds]
+      : [...lineup.starterIds]
+    : gwState
+      ? gwState.starters.map((s) => s.player.id)
+      : [];
+
+  if (candidateIds.length === 0) return null;
+
+  const hasFixtureMap = Object.keys(statusByTeamId).length > 0;
+  const eligible: Array<{
+    player: PlannerPlayer;
+    matchStatus: "live" | "upcoming";
+    tier: number;
+    gwXp: number;
+  }> = [];
+
+  const seen = new Set<number>();
+  for (const id of candidateIds) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const p = ctx.playerById.get(id);
+    if (!p) continue;
+    // Goal What-If spotlight targets outfield players who aren't definitively ruled out
+    if (p.position.id === 1) continue;
+    if (
+      p.status === "i" ||
+      p.status === "s" ||
+      p.status === "u" ||
+      p.chanceOfPlaying === 0
+    ) {
+      continue;
+    }
+
+    const rawStatus: AskLiveFixtureStatus | undefined = hasFixtureMap
+      ? statusByTeamId[p.team.id]
+      : "upcoming";
+    if (!rawStatus || rawStatus === "finished") continue;
+
+    const tier =
+      p.id === captainId
+        ? 4
+        : p.id === viceCaptainId
+          ? 3
+          : rawStatus === "live"
+            ? 2
+            : 1;
+
+    eligible.push({
+      player: p,
+      matchStatus: rawStatus,
+      tier,
+      gwXp: getPlayerGwXpts(p, ctx.currentGwId),
+    });
+  }
+
+  if (eligible.length === 0) return null;
+
+  eligible.sort(
+    (a, b) =>
+      b.tier - a.tier ||
+      b.gwXp - a.gwXp ||
+      b.player.nowCost - a.player.nowCost ||
+      (b.player.selectedByPercent ?? 0) - (a.player.selectedByPercent ?? 0)
+  );
+
+  const top = eligible[0]!;
+  return {
+    player: top.player,
+    matchStatus: top.matchStatus,
+    isCaptain: top.player.id === captainId,
+  };
+}
+
 /**
  * Deterministic, zero-AI Squad Diagnostic Brain (`<5ms`, zero extra DB queries).
  *
@@ -139,16 +276,20 @@ export function diagnoseSquadSignals(input: {
       },
     });
 
-    // Spotlight What-If on user's current captain (or best fit outfield starter)
-    const capPlayer: PlannerPlayer | null =
-      (gwState.captainId !== null
-        ? ctx.playerById.get(gwState.captainId) ?? null
-        : null) ??
-      gwState.starters.find((s) => s.player.position.id !== 1)?.player ??
-      null;
-
-    if (capPlayer) {
-      const key = `sig:live:whatif:${capPlayer.id}:${activeGw}`;
+    // Spotlight What-If strictly on an UNFINISHED-match player from the manager's
+    // actual locked `currentGwId` squad (never finished matches, never next-GW draft!).
+    const spotlight = selectLiveWhatIfSpotlightPlayer(ctx);
+    if (spotlight) {
+      const sp = spotlight.player;
+      const key = `sig:live:whatif:${sp.id}:${activeGw}`;
+      const labelAr =
+        spotlight.matchStatus === "live"
+          ? format(arQ.sigLiveWhatIfLabel, { player: sp.webName })
+          : format(arQ.sigLiveWhatIfUpcomingLabel, { player: sp.webName });
+      const labelEn =
+        spotlight.matchStatus === "live"
+          ? format(enQ.sigLiveWhatIfLabel, { player: sp.webName })
+          : format(enQ.sigLiveWhatIfUpcomingLabel, { player: sp.webName });
       signals.push({
         signalKey: key,
         bucket: "live_whatif",
@@ -157,31 +298,29 @@ export function diagnoseSquadSignals(input: {
           id: "live_what_if",
           signalKey: key,
           category: "my_team",
-          labelAr: format(arQ.sigLiveWhatIfLabel, {
-            player: capPlayer.webName,
-          }),
-          labelEn: format(enQ.sigLiveWhatIfLabel, {
-            player: capPlayer.webName,
-          }),
+          labelAr,
+          labelEn,
           subtitleAr: format(arQ.sigLiveWhatIfSub, {
-            player: capPlayer.webName,
+            player: sp.webName,
             gw: activeGw,
           }),
           subtitleEn: format(enQ.sigLiveWhatIfSub, {
-            player: capPlayer.webName,
+            player: sp.webName,
             gw: activeGw,
           }),
           requiresSquad: true,
           personalizedBadge: true,
-          params: { playerId: capPlayer.id, event: "goal" },
+          params: { playerId: sp.id, event: "goal" },
         },
       });
     }
 
+    // Keep live_threats in the same `live_rank` bucket so it remains available in
+    // the My Team directory & follow-ups without duplicating `my_live_rank` in Featured.
     const threatsKey = `sig:live:threats:${activeGw}`;
     signals.push({
       signalKey: threatsKey,
-      bucket: "live_threats",
+      bucket: "live_rank",
       priority: 88,
       item: {
         id: "live_threats",
@@ -195,6 +334,36 @@ export function diagnoseSquadSignals(input: {
         personalizedBadge: true,
       },
     });
+
+    // Surface urgent tonight price-drop alerts on the manager's real owned squad
+    // even while the GW is live (price changes still fire nightly during live GWs).
+    const fallingOwnedLive = pricePlayers
+      .filter((p) => ctx.ownedPlayerIds.has(p.id) && p.tonightLikelihood <= -3)
+      .sort((a, b) => a.priceChangePercent - b.priceChangePercent)[0];
+    if (fallingOwnedLive) {
+      const key = `sig:price_drop:${fallingOwnedLive.id}`;
+      signals.push({
+        signalKey: key,
+        bucket: "price",
+        priority: 90,
+        item: {
+          id: "my_price_shield",
+          signalKey: key,
+          category: "my_team",
+          labelAr: format(arQ.urgentPriceDropLabel, {
+            player: fallingOwnedLive.webName,
+          }),
+          labelEn: format(enQ.urgentPriceDropLabel, {
+            player: fallingOwnedLive.webName,
+          }),
+          subtitleAr: arQ.urgentPriceDropSub,
+          subtitleEn: enQ.urgentPriceDropSub,
+          requiresSquad: true,
+          personalizedBadge: true,
+          urgent: true,
+        },
+      });
+    }
 
     return signals.sort((a, b) => b.priority - a.priority);
   }
@@ -896,7 +1065,12 @@ export function selectFeaturedGuidedQuestions(input: {
 
     const fallbackIds =
       ctx.gwPhase === "live"
-        ? ["gw_fixtures_deadline", "all_time_number_one", "dream_team"]
+        ? [
+            "gw_fixtures_deadline",
+            "my_best_transfer",
+            "my_captain",
+            "all_time_number_one",
+          ]
         : [
             "my_lineup_audit",
             "my_captain",

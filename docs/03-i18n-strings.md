@@ -4583,6 +4583,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.teamBarFtSingle` | 1 FT | تبديل واحد |
 | `ask.teamBarFtPlural` | {ft} FT | {ft} تبديلات |
 | `ask.teamBarRank` | Rank {rank} | الترتيب {rank} |
+| `ask.teamBarModeLabel` | Analyzing: | التحليل حسب: |
 | `ask.teamBarModeDraft` | Planner Draft | مسودة المخطط |
 | `ask.teamBarModeOfficial` | Official FPL | التشكيلة الرسمية |
 | `ask.teamBarDraftSwitchToOfficial` | Switch to Official FPL squad | التبديل إلى التشكيلة الرسمية من FPL |
@@ -5028,4 +5029,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_5297 keys, generated from `src/i18n/dictionaries/en.ts`._
+_5305 keys, generated from `src/i18n/dictionaries/en.ts`._

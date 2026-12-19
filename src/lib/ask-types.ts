@@ -57,6 +57,7 @@ export type AskFdrLevel = 1 | 2 | 3 | 4 | 5;
 export type AskRotationRisk = "nailed" | "low" | "medium" | "high" | "out";
 export type AskGwPhase = "pre_deadline" | "live" | "finished";
 export type AskDraftMode = "auto" | "draft" | "official";
+export type AskLiveFixtureStatus = "live" | "upcoming" | "finished";
 
 export type AskFixturePill = {
   gwId: number;
@@ -732,6 +733,8 @@ export type AskGuidedPlayerOption = {
   ownershipPct: number;
   status: string;
   isOwned?: boolean;
+  /** Real-time match status in the active live GW (`live` | `upcoming` | `finished`). */
+  liveFixtureStatus?: AskLiveFixtureStatus;
   /** Pre-normalized bilingual Arabic + English + phonetic aliases search tokens. */
   searchText?: string;
 };
@@ -752,6 +755,8 @@ export type AskGuidedBootstrapData = {
   featured: AskGuidedQuestionItem[];
   questions: AskGuidedQuestionItem[];
   mySquadPlayers: AskGuidedPlayerOption[];
+  /** Actual official locked squad for the active live GW (independent of any next-GW Planner draft). */
+  liveSquadPlayers?: AskGuidedPlayerOption[];
   plClubs: AskGuidedClubOption[];
   topPlayersPool: AskGuidedPlayerOption[];
   exclusiveStars: AskGuidedExclusiveStarOption[];
