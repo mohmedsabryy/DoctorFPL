@@ -273,7 +273,7 @@ export function ExclusiveCategoryHub({
                   ) : null}
 
                   {/* Centered Circular Avatar + Identity */}
-                  <div className="flex flex-col items-center px-2.5 pt-3.5 pb-3 text-center sm:px-4 sm:pt-5 sm:pb-4">
+                  <div className="flex flex-col items-center px-2.5 pt-2.5 pb-2 text-center sm:px-4 sm:pt-4 sm:pb-2.5">
                     <div className="relative">
                       <ExclusiveStarAvatar
                         photoUrl={star.photoUrl}
@@ -306,7 +306,7 @@ export function ExclusiveCategoryHub({
                       ) : null}
                     </div>
 
-                    <div className="mt-2.5 flex max-w-full items-center justify-center gap-1 sm:mt-3 sm:gap-1.5">
+                    <div className="mt-2 flex max-w-full items-center justify-center gap-1 sm:mt-2.5 sm:gap-1.5">
                       {star.countryIso ? (
                         /* eslint-disable-next-line @next/next/no-img-element -- Official flagcdn country badge */
                         <img
@@ -324,11 +324,11 @@ export function ExclusiveCategoryHub({
                     </div>
 
                     {displayBio ? (
-                      <p className="mt-0.5 line-clamp-1 text-chip-gw font-medium text-slate-500 sm:text-xs">
+                      <p className="mt-0.5 line-clamp-2 min-h-7 text-chip-gw leading-snug font-medium text-slate-500 sm:mt-1 sm:min-h-8 sm:text-xs">
                         {displayBio}
                       </p>
                     ) : !star.clubCode && displayClubLabel ? (
-                      <p className="mt-0.5 line-clamp-1 text-chip-gw font-semibold text-slate-500 sm:text-xs">
+                      <p className="mt-0.5 line-clamp-2 min-h-7 text-chip-gw leading-snug font-semibold text-slate-500 sm:mt-1 sm:min-h-8 sm:text-xs">
                         {displayClubLabel}
                       </p>
                     ) : null}
@@ -340,7 +340,7 @@ export function ExclusiveCategoryHub({
                       {/* Cell 1: Overall Rank (when visible) OR Squad Value (desktop sm+ only when shielded) */}
                       <div
                         className={cn(
-                          "px-1.5 py-2 sm:px-2 sm:py-2.5",
+                          "px-1.5 py-1.5 sm:px-2 sm:py-2",
                           !hasRank && "hidden sm:block"
                         )}
                       >
@@ -387,7 +387,7 @@ export function ExclusiveCategoryHub({
                       </div>
 
                       {/* Cell 2: Latest Gameweek Points (Stacked cleanly vertically!) */}
-                      <div className="px-1.5 py-2 sm:px-2 sm:py-2.5">
+                      <div className="px-1.5 py-1.5 sm:px-2 sm:py-2">
                         <span className="flex items-center justify-center gap-1 truncate text-chip-gw font-bold text-slate-500">
                           {star.isLiveGw ? (
                             <span
@@ -415,7 +415,7 @@ export function ExclusiveCategoryHub({
                       {/* Cell 3: Total Season Points (Always shown on sm+; shown on mobile when Rank is shielded) */}
                       <div
                         className={cn(
-                          "px-1.5 py-2 sm:px-2 sm:py-2.5",
+                          "px-1.5 py-1.5 sm:px-2 sm:py-2",
                           hasRank && "hidden sm:block"
                         )}
                       >
@@ -431,13 +431,13 @@ export function ExclusiveCategoryHub({
                       </div>
                     </div>
                   ) : (
-                    <div className="border-y border-slate-100 bg-slate-50/75 px-3 py-2 text-center text-chip-gw font-bold text-slate-400">
+                    <div className="border-y border-slate-100 bg-slate-50/75 px-3 py-1.5 text-center text-chip-gw font-bold text-slate-400">
                       {copy.awaitingSyncLabel}
                     </div>
                   )}
 
                   {/* Bottom Momentum Sparkline + Captain Pill */}
-                  <div className="mt-auto flex flex-col gap-1.5 px-2.5 pt-2.5 pb-3 sm:gap-2 sm:px-4 sm:pt-3 sm:pb-3.5">
+                  <div className="mt-auto flex flex-col gap-1.5 px-2.5 pt-2 pb-2.5 sm:gap-2 sm:px-4 sm:pt-2.5 sm:pb-3">
                     {star.latestCaptain ? (
                       <div className="flex items-center justify-between gap-1.5">
                         <span className="inline-flex min-w-0 items-center gap-1 sm:gap-1.5">
