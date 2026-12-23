@@ -25,6 +25,8 @@ import { cn } from "@/lib/utils";
 
 type SortMode = "default" | "gw" | "total";
 
+const PINNED_FIRST_STAR_SLUG = "emad-tornado";
+
 function categoryLabelFor(
   category: ExclusiveCategoryKey,
   copy: ReturnType<typeof getDictionary>["exclusiveTeams"]
@@ -102,8 +104,10 @@ export function ExclusiveCategoryHub({
   const activeCategorySubtitle = categorySubtitleFor(board.category, copy);
 
   const displayedStars = useMemo(() => {
-    if (sortBy === "default") return board.stars;
     return [...board.stars].sort((a, b) => {
+      if (a.slug === PINNED_FIRST_STAR_SLUG) return -1;
+      if (b.slug === PINNED_FIRST_STAR_SLUG) return 1;
+      if (sortBy === "default") return 0;
       if (sortBy === "gw") {
         return (b.latestGwPoints ?? -999) - (a.latestGwPoints ?? -999);
       }
@@ -318,7 +322,7 @@ export function ExclusiveCategoryHub({
                           className="h-2.5 w-3.5 shrink-0 rounded-xs object-cover ring-1 ring-slate-200 sm:h-3 sm:w-4.5"
                         />
                       ) : null}
-                      <h2 className="truncate font-heading text-sm font-black text-navy-deep transition-colors group-hover:text-action sm:text-base">
+                      <h2 className="font-heading text-xs leading-tight font-black text-navy-deep transition-colors group-hover:text-action sm:text-base">
                         {displayName}
                       </h2>
                     </div>
