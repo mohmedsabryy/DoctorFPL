@@ -343,12 +343,14 @@ async function renderLiveRankCanvas(
 
   const safetyDelta = data.rank.safetyDelta;
   const absSafetyDelta = Math.abs(safetyDelta);
-  const gwAvg = Math.round(
+  const gwAvgRaw =
     data.rank.displayOverallAverage ??
-      data.rank.overallAverageGross ??
-      data.rank.overallAverageNet
-  );
-  const avgDelta = data.squad.netGwPoints - gwAvg;
+    data.rank.overallAverageGross ??
+    data.rank.overallAverageNet;
+  const gwAvg = data.rank.isOverallAverageOfficialFinal
+    ? Math.round(gwAvgRaw)
+    : Math.round(gwAvgRaw * 10) / 10;
+  const avgDelta = Math.round((data.squad.netGwPoints - gwAvg) * 10) / 10;
   const absAvgDelta = Math.abs(avgDelta);
 
   type RunItem = { text: string; dir: "ltr" | "rtl" };

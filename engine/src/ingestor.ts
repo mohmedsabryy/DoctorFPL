@@ -88,7 +88,10 @@ function buildPagePlan(
   totalManagers: number,
   options: { exactTop10k: boolean; targetSquads: number }
 ): Array<{ page: number; samplePerPage: number }> {
-  const maxPage = Math.max(250, Math.floor((totalManagers - 80_000) / 50));
+  // Sample all the way to the true bottom tail of `ranked_count` (leaving only
+  // a tiny 5k safety margin) so the Horvitz-Thompson Overall Average captures
+  // late-joiners & inactive bottom-tail squads with minimal bias.
+  const maxPage = Math.max(250, Math.floor((totalManagers - 5_000) / 50));
   const plan: Array<{ page: number; samplePerPage: number }> = [];
   const seenPages = new Set<number>();
 

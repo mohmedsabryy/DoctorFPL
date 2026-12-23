@@ -9,6 +9,7 @@ import {
   computeEoBreakdown,
   evaluateSquadLive,
   lookupWhatIfCurveRank,
+  resolveLiveOverallAverageDisplay,
   type EoBreakdownResult,
   type EoPlayerImpactRow,
   type EvaluatedSquadLive,
@@ -1168,22 +1169,28 @@ export function computeDashboardFromTick(params: {
       null;
   }
 
-  const hasConfirmedOfficialAvg =
-    !anyMatchInPlay &&
-    !anyProvisionalBonusInGw &&
-    tick.overallAverageGross !== null &&
-    tick.overallAverageGross > 0;
-  const displayOverallAverage = !anyFixtureStarted
-    ? 0
-    : hasConfirmedOfficialAvg
-      ? tick.overallAverageGross!
-      : tick.officialTableHasAutoSubs
-        ? (tick.postSubsOverallAvgGross ??
-            tick.overallAverageGross ??
-            tick.overallAverageNet)
-        : (tick.preSubsOverallAvgGross ??
-            tick.overallAverageGross ??
-            tick.overallAverageNet);
+  const activeGwMetaForAvg = gameweeks.find((g) => g.id === tick.gw);
+  const officialGwFinalized = Boolean(
+    tick.officialGwFinalized ||
+      (activeGwMetaForAvg?.finished && activeGwMetaForAvg?.dataChecked)
+  );
+  const {
+    displayOverallAverage,
+    preSubsDisplayOverallAverage,
+    isOverallAverageOfficialFinal,
+  } = resolveLiveOverallAverageDisplay({
+    anyFixtureStarted,
+    allFinished: tick.allFinished,
+    allBonusConfirmed: tick.allBonusConfirmed,
+    anyMatchInPlay,
+    anyProvisionalBonusInGw,
+    officialGwFinalized,
+    officialTableHasAutoSubs: tick.officialTableHasAutoSubs,
+    officialAverageGross: tick.overallAverageGross,
+    preSubsOverallAvgGross: tick.preSubsOverallAvgGross,
+    postSubsOverallAvgGross: tick.postSubsOverallAvgGross,
+    overallAverageNet: tick.overallAverageNet,
+  });
   const preSubsTop10kAverageNet =
     tick.preSubsTop10kAverageNet ?? tick.top10kAverageNet;
 
@@ -1440,6 +1447,8 @@ export function computeDashboardFromTick(params: {
     overallAverageNet: tick.overallAverageNet,
     overallAverageGross: tick.overallAverageGross,
     displayOverallAverage,
+    preSubsDisplayOverallAverage,
+    isOverallAverageOfficialFinal,
     totalManagers,
     cohortSampleSize: tick.cohortSize,
     captainComparison: {

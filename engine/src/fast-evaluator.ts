@@ -1,5 +1,6 @@
 import {
   buildLivePlayerMap,
+  calibrateLiveOverallAverages,
   type LivePlayerMeta,
 } from "../../src/lib/live-scoring";
 import {
@@ -185,6 +186,7 @@ export function evaluateSoaCohortToTick(params: {
   players: readonly LivePlayerMeta[];
   updatedAt: string;
   overallAverageGross: number | null;
+  officialGwFinalized?: boolean;
   popularPairs?: Array<[number, number, number]>;
 }): { tick: LiveTickSnapshotV1; evalDurationMs: number } {
   const t0 = performance.now();
@@ -194,6 +196,7 @@ export function evaluateSoaCohortToTick(params: {
     players,
     updatedAt,
     overallAverageGross,
+    officialGwFinalized = false,
     popularPairs = [],
   } = params;
 
@@ -268,6 +271,7 @@ export function evaluateSoaCohortToTick(params: {
   let overallNetSum = 0;
   let overallPreGrossSum = 0;
   let overallPostGrossSum = 0;
+  let overallBatchGrossSum = 0;
   let overallCapTotal = 0;
 
   let autoSubSquadCount = 0;
@@ -445,6 +449,9 @@ export function evaluateSoaCohortToTick(params: {
     overallNetSum += postNetGw * htW;
     overallPreGrossSum += preGross * htW;
     overallPostGrossSum += postGross * htW;
+    if (header.nightlyBatchApplied) {
+      overallBatchGrossSum += Math.max(0, officialTot - baseTotal) * htW;
+    }
     overallCapTotal += capContrib * htW;
 
     if (preRank <= 1_000) {
@@ -681,6 +688,24 @@ export function evaluateSoaCohortToTick(params: {
     autoSubAbsDiffPost / autoSubSquadCount < 0.35 &&
     autoSubAbsDiffPost + 0.25 < autoSubAbsDiffPre;
 
+  const calibratedOverall =
+    overallW > 0
+      ? calibrateLiveOverallAverages({
+          rawNet: overallNetSum / overallW,
+          rawPreGross: overallPreGrossSum / overallW,
+          rawPostGross: overallPostGrossSum / overallW,
+          cohortBatchAvgGross: overallBatchGrossSum / overallW,
+          nightlyBatchApplied: header.nightlyBatchApplied,
+          officialTableHasAutoSubs,
+          officialAverageGross: overallAverageGross,
+        })
+      : {
+          overallAverageNet: 0,
+          preSubsOverallAvgGross: 0,
+          postSubsOverallAvgGross: 0,
+          appliedBias: 0,
+        };
+
   const { teams, tuples: playerTuples } = encodeTickPlayers(players);
 
   const tick: LiveTickSnapshotV1 = {
@@ -695,13 +720,11 @@ export function evaluateSoaCohortToTick(params: {
     officialTableHasAutoSubs,
     allFinished: bundle.allFinished,
     allBonusConfirmed: bundle.allBonusConfirmed,
+    officialGwFinalized,
     overallAverageGross,
-    overallAverageNet:
-      overallW > 0 ? Math.round((overallNetSum / overallW) * 10) / 10 : 0,
-    preSubsOverallAvgGross:
-      overallW > 0 ? Math.round((overallPreGrossSum / overallW) * 10) / 10 : 0,
-    postSubsOverallAvgGross:
-      overallW > 0 ? Math.round((overallPostGrossSum / overallW) * 10) / 10 : 0,
+    overallAverageNet: calibratedOverall.overallAverageNet,
+    preSubsOverallAvgGross: calibratedOverall.preSubsOverallAvgGross,
+    postSubsOverallAvgGross: calibratedOverall.postSubsOverallAvgGross,
     top10kAverageNet:
       top10kW > 0 ? Math.round((top10kNetSum / top10kW) * 10) / 10 : 0,
     preSubsTop10kAverageNet:

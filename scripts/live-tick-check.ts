@@ -20,9 +20,11 @@ async function main(): Promise<void> {
     loadManagerStaticBundle,
     triggerBackgroundFullCohortBuild,
   } = await import("../src/server/services/live-rank");
-  const { buildLivePlayerMap, evaluateSquadLive } = await import(
-    "../src/lib/live-scoring"
-  );
+  const {
+    buildLivePlayerMap,
+    calibrateLiveOverallAverages,
+    evaluateSquadLive,
+  } = await import("../src/lib/live-scoring");
   const { computeProvisionalBonus } = await import("../src/lib/fpl-bonus");
   const {
     allocateSoaCohort,
@@ -646,17 +648,72 @@ async function main(): Promise<void> {
     gameweeks: [{ id: 15, name: "Gameweek 15", deadlineTime: "2026-12-12T13:30:00Z", isCurrent: true, isNext: false, finished: false, dataChecked: false, averageScore: 44 }],
     lean: true,
   });
+  const finalizedAvgDash = computeDashboardFromTick({
+    staticBundle: makeCdfStatic(3_012_000),
+    tick: {
+      ...option1Tick,
+      allFinished: true,
+      allBonusConfirmed: true,
+      officialGwFinalized: true,
+      overallAverageGross: 53,
+    },
+    gameweeks: [{ id: 15, name: "Gameweek 15", deadlineTime: "2026-12-12T13:30:00Z", isCurrent: true, isNext: false, finished: true, dataChecked: true, averageScore: 53 }],
+    lean: true,
+  });
+
+  // Bias-calibration unit invariants (Day 1 unbiased, Day 2 same-batch correction, quiet Day 3 new-batch rejection)
+  const day1Cal = calibrateLiveOverallAverages({
+    rawNet: 32.1,
+    rawPreGross: 33.4,
+    rawPostGross: 34.8,
+    cohortBatchAvgGross: 0,
+    nightlyBatchApplied: false,
+    officialTableHasAutoSubs: false,
+    officialAverageGross: null,
+  });
+  const day2SameBatchCal = calibrateLiveOverallAverages({
+    rawNet: 46.8,
+    rawPreGross: 48.0,
+    rawPostGross: 49.5,
+    cohortBatchAvgGross: 35.1,
+    nightlyBatchApplied: true,
+    officialTableHasAutoSubs: false,
+    officialAverageGross: 34, // Same Saturday batch (rawBias = -1.1 -> appliedBias = -0.75)
+  });
+  const day3NewerBatchCal = calibrateLiveOverallAverages({
+    rawNet: 51.0,
+    rawPreGross: 52.2,
+    rawPostGross: 53.4,
+    cohortBatchAvgGross: 50.0,
+    nightlyBatchApplied: true,
+    officialTableHasAutoSubs: false,
+    officialAverageGross: 52, // Newer Monday batch ahead of Sunday cohort -> must NOT apply +2.0 bias!
+  });
+
   check(
-    "Option-1 Official Average (`50`), Pre-Subs Top10k/GW-Rank parity & fresh-only `/entry/` Pre-Subs calibration",
-    freshEntryDash.rank.displayOverallAverage === 50 &&
-      liveAvgDash.rank.displayOverallAverage === 50.1 &&
+    "Live Overall Average (Post/Pre-Subs live mid-GW, finalized Official lock, bias calibration & `/entry/` guard)",
+    freshEntryDash.rank.displayOverallAverage === 52.6 &&
+      freshEntryDash.rank.preSubsDisplayOverallAverage === 50.1 &&
+      freshEntryDash.rank.isOverallAverageOfficialFinal === false &&
+      liveAvgDash.rank.displayOverallAverage === 52.6 &&
+      liveAvgDash.rank.preSubsDisplayOverallAverage === 50.1 &&
+      finalizedAvgDash.rank.displayOverallAverage === 53 &&
+      finalizedAvgDash.rank.preSubsDisplayOverallAverage === 50.1 &&
+      finalizedAvgDash.rank.isOverallAverageOfficialFinal === true &&
+      day1Cal.appliedBias === 0 &&
+      day1Cal.postSubsOverallAvgGross === 34.8 &&
+      day2SameBatchCal.appliedBias === -0.75 &&
+      day2SameBatchCal.preSubsOverallAvgGross === 47.3 &&
+      day2SameBatchCal.postSubsOverallAvgGross === 48.8 &&
+      day3NewerBatchCal.appliedBias === 0 &&
+      day3NewerBatchCal.preSubsOverallAvgGross === 52.2 &&
       freshEntryDash.rank.top10kAverageNet === 59.5 &&
       freshEntryDash.rank.preSubsTop10kAverageNet === 58.5 &&
       freshEntryDash.rank.gwRank === 3_250_000 &&
       freshEntryDash.rank.preSubsGwRank === 2_950_000 &&
       freshEntryDash.rank.preSubsRank === 2_965_432 &&
       staleEntryDash.rank.preSubsRank !== 2_965_432,
-    `confirmedAvg=${freshEntryDash.rank.displayOverallAverage}, liveAvg=${liveAvgDash.rank.displayOverallAverage}, preTop10k=${freshEntryDash.rank.preSubsTop10kAverageNet}, preGwRank=${freshEntryDash.rank.preSubsGwRank?.toLocaleString()}, freshPreRank=${freshEntryDash.rank.preSubsRank.toLocaleString()}, stalePreRank=${staleEntryDash.rank.preSubsRank.toLocaleString()}`
+    `betweenMatchPost=${freshEntryDash.rank.displayOverallAverage}, betweenMatchPre=${freshEntryDash.rank.preSubsDisplayOverallAverage}, livePost=${liveAvgDash.rank.displayOverallAverage}, finalOfficial=${finalizedAvgDash.rank.displayOverallAverage}, day2Bias=${day2SameBatchCal.appliedBias}, day3Bias=${day3NewerBatchCal.appliedBias}, preTop10k=${freshEntryDash.rank.preSubsTop10kAverageNet}, freshPreRank=${freshEntryDash.rank.preSubsRank.toLocaleString()}`
   );
 
   // -------------------------------------------------------------------------

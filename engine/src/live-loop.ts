@@ -83,6 +83,7 @@ const POS_SHORT: Record<FplPositionId, string> = {
 function mapBootstrapToLivePlayers(boot: FplBootstrap): {
   activeGwId: number | null;
   averageScore: number | null;
+  officialGwFinalized: boolean;
   players: LivePlayerMeta[];
 } {
   const nowMs = Date.now();
@@ -153,9 +154,14 @@ function mapBootstrapToLivePlayers(boot: FplBootstrap): {
       ? latestLocked.average_entry_score
       : null;
 
+  const officialGwFinalized = Boolean(
+    latestLocked?.finished && latestLocked?.data_checked
+  );
+
   return {
     activeGwId: latestLocked?.id ?? null,
     averageScore: avg,
+    officialGwFinalized,
     players,
   };
 }
@@ -223,6 +229,7 @@ async function runDaemon(): Promise<void> {
   let currentCohort: SoaCohort | null = null;
   let cachedPlayers: LivePlayerMeta[] = [];
   let cachedAvgGross: number | null = null;
+  let cachedOfficialGwFinalized = false;
   let lastBootstrapAt = 0;
   let lastBatchProbeAt = 0;
 
@@ -239,6 +246,7 @@ async function runDaemon(): Promise<void> {
           const parsed = mapBootstrapToLivePlayers(boot.data);
           cachedPlayers = parsed.players;
           cachedAvgGross = parsed.averageScore;
+          cachedOfficialGwFinalized = parsed.officialGwFinalized;
           lastBootstrapAt = nowMs;
 
           if (parsed.activeGwId !== null && parsed.activeGwId !== state.gw) {
@@ -392,6 +400,7 @@ async function runDaemon(): Promise<void> {
         players: cachedPlayers,
         updatedAt,
         overallAverageGross: cachedAvgGross,
+        officialGwFinalized: cachedOfficialGwFinalized,
       });
 
       const cacheControl =

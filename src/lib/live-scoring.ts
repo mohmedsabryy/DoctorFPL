@@ -2575,3 +2575,151 @@ export function lookupWhatIfCurveRank(
 
   return clampRank(fallbackRank);
 }
+
+/**
+ * Calibrates Horvitz-Thompson stratified cohort Overall GW Averages against
+ * Official FPL's latest nightly-batch `average_entry_score` when both reflect
+ * the exact same batch state (`nightlyBatchApplied === true`).
+ *
+ * Eliminates any subtle structural tail bias (> ±0.5 integer rounding margin)
+ * while strictly refusing to apply bias when `officialAverageGross` belongs to
+ * a newer batch than the cohort snapshot.
+ */
+export function calibrateLiveOverallAverages(params: {
+  rawNet: number;
+  rawPreGross: number;
+  rawPostGross: number;
+  cohortBatchAvgGross: number;
+  nightlyBatchApplied: boolean;
+  officialTableHasAutoSubs: boolean;
+  officialAverageGross: number | null;
+}): {
+  overallAverageNet: number;
+  preSubsOverallAvgGross: number;
+  postSubsOverallAvgGross: number;
+  appliedBias: number;
+} {
+  const {
+    rawNet,
+    rawPreGross,
+    rawPostGross,
+    cohortBatchAvgGross,
+    nightlyBatchApplied,
+    officialTableHasAutoSubs,
+    officialAverageGross,
+  } = params;
+
+  let appliedBias = 0;
+  if (
+    nightlyBatchApplied &&
+    cohortBatchAvgGross >= 5 &&
+    officialAverageGross !== null &&
+    officialAverageGross >= 5
+  ) {
+    const cohortRef = officialTableHasAutoSubs ? rawPostGross : rawPreGross;
+    const rawBias = officialAverageGross - cohortBatchAvgGross;
+    const liveDeltaSinceBatch = cohortRef - cohortBatchAvgGross;
+    const isSameBatchAsCohort =
+      Math.abs(rawBias) <= 2.5 &&
+      (liveDeltaSinceBatch < 1.5 ||
+        Math.abs(officialAverageGross - cohortBatchAvgGross) <
+          Math.abs(officialAverageGross - cohortRef));
+
+    // Ignore differences within ±0.5 pts (Official FPL integer rounding/floor noise).
+    if (isSameBatchAsCohort && Math.abs(rawBias) > 0.5) {
+      const excess = Math.sign(rawBias) * (Math.abs(rawBias) - 0.35);
+      appliedBias = Math.max(-2.0, Math.min(2.0, excess));
+    }
+  }
+
+  const round1 = (val: number) =>
+    Math.round(Math.max(0, val + appliedBias) * 10) / 10;
+
+  return {
+    overallAverageNet: round1(rawNet),
+    preSubsOverallAvgGross: round1(rawPreGross),
+    postSubsOverallAvgGross: round1(rawPostGross),
+    appliedBias: Math.round(appliedBias * 100) / 100,
+  };
+}
+
+/**
+ * Resolves live Post-Subs & Pre-Subs Overall GW Averages so the metric updates
+ * continuously throughout live matchdays and between matches/days — never
+ * snapping back to a stale Official FPL nightly average — and locks cleanly to
+ * the final Official FPL integer ONLY after the Gameweek is completely
+ * finalized (`allFinished && allBonusConfirmed && (officialGwFinalized || officialTableHasAutoSubs)`).
+ */
+export function resolveLiveOverallAverageDisplay(params: {
+  anyFixtureStarted: boolean;
+  allFinished: boolean;
+  allBonusConfirmed: boolean;
+  anyMatchInPlay: boolean;
+  anyProvisionalBonusInGw: boolean;
+  officialGwFinalized: boolean;
+  officialTableHasAutoSubs: boolean;
+  officialAverageGross: number | null;
+  preSubsOverallAvgGross: number | null | undefined;
+  postSubsOverallAvgGross: number | null | undefined;
+  overallAverageNet: number;
+}): {
+  displayOverallAverage: number;
+  preSubsDisplayOverallAverage: number;
+  isOverallAverageOfficialFinal: boolean;
+} {
+  const {
+    anyFixtureStarted,
+    allFinished,
+    allBonusConfirmed,
+    anyMatchInPlay,
+    anyProvisionalBonusInGw,
+    officialGwFinalized,
+    officialTableHasAutoSubs,
+    officialAverageGross,
+    preSubsOverallAvgGross,
+    postSubsOverallAvgGross,
+    overallAverageNet,
+  } = params;
+
+  if (!anyFixtureStarted) {
+    return {
+      displayOverallAverage: 0,
+      preSubsDisplayOverallAverage: 0,
+      isOverallAverageOfficialFinal: false,
+    };
+  }
+
+  const hasValidPre =
+    typeof preSubsOverallAvgGross === "number" &&
+    Number.isFinite(preSubsOverallAvgGross);
+  const hasValidPost =
+    typeof postSubsOverallAvgGross === "number" &&
+    Number.isFinite(postSubsOverallAvgGross);
+
+  const livePost = hasValidPost
+    ? postSubsOverallAvgGross
+    : hasValidPre
+      ? preSubsOverallAvgGross
+      : (officialAverageGross ?? overallAverageNet);
+  const livePre = hasValidPre
+    ? preSubsOverallAvgGross
+    : hasValidPost
+      ? postSubsOverallAvgGross
+      : (officialAverageGross ?? overallAverageNet);
+
+  const isOfficialFinal = Boolean(
+    allFinished &&
+      allBonusConfirmed &&
+      !anyMatchInPlay &&
+      !anyProvisionalBonusInGw &&
+      officialAverageGross !== null &&
+      officialAverageGross > 0 &&
+      (officialGwFinalized || officialTableHasAutoSubs)
+  );
+
+  return {
+    displayOverallAverage: isOfficialFinal ? officialAverageGross! : livePost,
+    preSubsDisplayOverallAverage: livePre,
+    isOverallAverageOfficialFinal: isOfficialFinal,
+  };
+}

@@ -23,11 +23,13 @@ import {
   buildMatchdayStakes,
   buildSquadEdgeRadar,
   buildThreatPitchSquad,
+  calibrateLiveOverallAverages,
   compareViewerWithRival,
   computeEoBreakdown,
   evaluateCompactCohortSquad,
   evaluateSquadLive,
   lookupWhatIfCurveRank,
+  resolveLiveOverallAverageDisplay,
   type ClubRankImpactRow,
   type CompactCohortSquad,
   type EdgeRadarItem,
@@ -265,6 +267,7 @@ type PreEvaluatedGlobalCohort = {
   overallAverageNet: number;
   preSubsOverallAvgGross: number;
   postSubsOverallAvgGross: number;
+  cohortBatchAvgGross: number;
   overallCapAvg: number;
   chipUsageTop10k: TierChipUsage;
 };
@@ -467,6 +470,7 @@ function getPreEvaluatedGlobalCohort(
   let overallNetWeightedSum = 0;
   let overallPreGrossWeightedSum = 0;
   let overallPostGrossWeightedSum = 0;
+  let overallBatchGrossWeightedSum = 0;
   let overallCapWeightedSum = 0;
   for (const st of cohort.strata) {
     const items = byStratum.get(st.index) ?? [];
@@ -477,6 +481,11 @@ function getPreEvaluatedGlobalCohort(
       overallNetWeightedSum += item.ev.postSubsNetGw * perW;
       overallPreGrossWeightedSum += (item.ev.preSubsNetGw + item.sq.hitCost) * perW;
       overallPostGrossWeightedSum += (item.ev.postSubsNetGw + item.sq.hitCost) * perW;
+      if (cohort.nightlyBatchApplied) {
+        const baseScore = item.sq.preGwTotal - item.sq.hitCost;
+        overallBatchGrossWeightedSum +=
+          Math.max(0, item.sq.officialTableTotal - baseScore) * perW;
+      }
       overallCapWeightedSum += item.ev.captainContribution * perW;
     }
   }
@@ -543,6 +552,10 @@ function getPreEvaluatedGlobalCohort(
     postSubsOverallAvgGross:
       overallWeightSum > 0
         ? Math.round((overallPostGrossWeightedSum / overallWeightSum) * 10) / 10
+        : 0,
+    cohortBatchAvgGross:
+      overallWeightSum > 0 && cohort.nightlyBatchApplied
+        ? Math.round((overallBatchGrossWeightedSum / overallWeightSum) * 100) / 100
         : 0,
     overallCapAvg:
       overallWeightSum > 0
@@ -782,8 +795,12 @@ export type LiveRankIntelligence = {
   nearRankAverageNet: number;
   overallAverageNet: number;
   overallAverageGross: number | null;
-  /** Canonical displayed GW Average matching Official FPL (live Pre-Subs Gross until FPL applies auto-subs). */
+  /** Live Post-Subs Overall GW Average (locks to final Official FPL integer only after GW is finalized). */
   displayOverallAverage?: number;
+  /** Live Pre-Subs Overall GW Average (for Pre-Subs toggle parity). */
+  preSubsDisplayOverallAverage?: number;
+  /** True when Official FPL has finalized the GW (`finished && data_checked`) and `displayOverallAverage` is the official final integer. */
+  isOverallAverageOfficialFinal?: boolean;
   totalManagers: number;
   cohortSampleSize: number;
   captainComparison: {
@@ -2545,6 +2562,9 @@ export function computeLiveRankIntelligence(params: {
   cohort: GwCohortSnapshot | null;
   livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
   overallAverageGross: number | null;
+  allFinished?: boolean;
+  allBonusConfirmed?: boolean;
+  officialGwFinalized?: boolean;
   fallbackTotalManagers?: number;
 }): LiveRankIntelligence {
   const {
@@ -2564,6 +2584,9 @@ export function computeLiveRankIntelligence(params: {
     cohort,
     livePlayers,
     overallAverageGross,
+    allFinished = false,
+    allBonusConfirmed = false,
+    officialGwFinalized = false,
     fallbackTotalManagers = DEFAULT_TOTAL_MANAGERS,
   } = params;
 
@@ -2658,6 +2681,14 @@ export function computeLiveRankIntelligence(params: {
       overallAverageNet: avgNet,
       overallAverageGross,
       displayOverallAverage: overallAverageGross ?? avgNet,
+      preSubsDisplayOverallAverage: overallAverageGross ?? avgNet,
+      isOverallAverageOfficialFinal: Boolean(
+        officialGwFinalized &&
+          allFinished &&
+          allBonusConfirmed &&
+          overallAverageGross !== null &&
+          overallAverageGross > 0
+      ),
       totalManagers: fallbackTotalManagers,
       cohortSampleSize: 0,
       captainComparison: {
@@ -3140,26 +3171,39 @@ export function computeLiveRankIntelligence(params: {
     nearWeightTotal > 0
       ? Math.round((nearNetWeightedSum / nearWeightTotal) * 10) / 10
       : safetyScore;
-  const overallAverageNet =
+  const calibratedOverall =
     overallWeightSum > 0
-      ? preEval.overallAverageNet
+      ? calibrateLiveOverallAverages({
+          rawNet: preEval.overallAverageNet,
+          rawPreGross: preEval.preSubsOverallAvgGross,
+          rawPostGross: preEval.postSubsOverallAvgGross,
+          cohortBatchAvgGross: preEval.cohortBatchAvgGross,
+          nightlyBatchApplied: cohort.nightlyBatchApplied,
+          officialTableHasAutoSubs,
+          officialAverageGross: overallAverageGross,
+        })
+      : null;
+  const overallAverageNet =
+    calibratedOverall !== null
+      ? calibratedOverall.overallAverageNet
       : overallAverageGross ?? safetyScore;
-  const hasConfirmedOfficialAvg =
-    !anyMatchInPlay &&
-    !anyProvisionalBonusInGw &&
-    overallAverageGross !== null &&
-    overallAverageGross > 0;
-  const displayOverallAverage = !anyFixtureStarted
-    ? 0
-    : hasConfirmedOfficialAvg
-      ? overallAverageGross!
-      : officialTableHasAutoSubs
-        ? overallWeightSum > 0
-          ? preEval.postSubsOverallAvgGross
-          : overallAverageGross ?? overallAverageNet
-        : overallWeightSum > 0
-          ? preEval.preSubsOverallAvgGross
-          : overallAverageGross ?? overallAverageNet;
+  const {
+    displayOverallAverage,
+    preSubsDisplayOverallAverage,
+    isOverallAverageOfficialFinal,
+  } = resolveLiveOverallAverageDisplay({
+    anyFixtureStarted,
+    allFinished,
+    allBonusConfirmed,
+    anyMatchInPlay,
+    anyProvisionalBonusInGw,
+    officialGwFinalized,
+    officialTableHasAutoSubs,
+    officialAverageGross: overallAverageGross,
+    preSubsOverallAvgGross: calibratedOverall?.preSubsOverallAvgGross ?? null,
+    postSubsOverallAvgGross: calibratedOverall?.postSubsOverallAvgGross ?? null,
+    overallAverageNet,
+  });
 
   const templateRating = computeTemplateRating(userEval, normalizedTop10k);
   const spotlights = buildSpotlightTriplets(userEval, normalizedNear, livePlayers);
@@ -3310,6 +3354,8 @@ export function computeLiveRankIntelligence(params: {
     overallAverageNet,
     overallAverageGross,
     displayOverallAverage,
+    preSubsDisplayOverallAverage,
+    isOverallAverageOfficialFinal,
     totalManagers,
     cohortSampleSize: cohort.squads.length,
     captainComparison: {
@@ -4173,6 +4219,11 @@ export async function loadLiveManagerDashboard(
     cohort: cohortState.cohort,
     livePlayers,
     overallAverageGross: activeGwRef?.averageScore ?? null,
+    allFinished: Boolean(liveBundle?.allFinished),
+    allBonusConfirmed: Boolean(liveBundle?.allBonusConfirmed),
+    officialGwFinalized: Boolean(
+      activeGwRef?.finished && activeGwRef?.dataChecked
+    ),
     fallbackTotalManagers,
   });
 
@@ -5894,9 +5945,26 @@ export async function buildLiveTickSnapshot(
     top10kAverageNet = preEval.top10kAverageNet;
     preSubsTop10kAverageNet = preEval.preSubsTop10kAverageNet;
     eliteAverageNet = preEval.eliteAverageNet;
-    overallAverageNet = preEval.overallAverageNet;
-    preSubsOverallAvgGross = preEval.preSubsOverallAvgGross;
-    postSubsOverallAvgGross = preEval.postSubsOverallAvgGross;
+    const calibratedFallbackOverall =
+      preEval.overallWeightSum > 0
+        ? calibrateLiveOverallAverages({
+            rawNet: preEval.overallAverageNet,
+            rawPreGross: preEval.preSubsOverallAvgGross,
+            rawPostGross: preEval.postSubsOverallAvgGross,
+            cohortBatchAvgGross: preEval.cohortBatchAvgGross,
+            nightlyBatchApplied: cohort.nightlyBatchApplied,
+            officialTableHasAutoSubs: preEval.officialTableHasAutoSubs,
+            officialAverageGross: activeGwRef?.averageScore ?? null,
+          })
+        : null;
+    overallAverageNet =
+      calibratedFallbackOverall?.overallAverageNet ?? preEval.overallAverageNet;
+    preSubsOverallAvgGross =
+      calibratedFallbackOverall?.preSubsOverallAvgGross ??
+      preEval.preSubsOverallAvgGross;
+    postSubsOverallAvgGross =
+      calibratedFallbackOverall?.postSubsOverallAvgGross ??
+      preEval.postSubsOverallAvgGross;
     top10kCapAvg = preEval.top10kCapAvg;
     eliteCapAvg = preEval.eliteCapAvg;
     overallCapAvg = preEval.overallCapAvg;
@@ -5915,6 +5983,9 @@ export async function buildLiveTickSnapshot(
     officialTableHasAutoSubs,
     allFinished: Boolean(liveBundle?.allFinished),
     allBonusConfirmed: Boolean(liveBundle?.allBonusConfirmed),
+    officialGwFinalized: Boolean(
+      activeGwRef?.finished && activeGwRef?.dataChecked
+    ),
     overallAverageGross: activeGwRef?.averageScore ?? null,
     overallAverageNet,
     preSubsOverallAvgGross,

@@ -851,12 +851,20 @@ export function LiveHub({
       : data.rank.preSubsSafetyScore
     : 0;
   const shownSafetyDelta = shownGwPts - shownSafety;
-  const shownAvg = data
-    ? Math.round(
-        data.rank.displayOverallAverage ??
+  const shownAvgRaw = data
+    ? subsMode === "post"
+      ? (data.rank.displayOverallAverage ??
           data.rank.overallAverageGross ??
-          data.rank.overallAverageNet
-      )
+          data.rank.overallAverageNet)
+      : (data.rank.preSubsDisplayOverallAverage ??
+          data.rank.displayOverallAverage ??
+          data.rank.overallAverageGross ??
+          data.rank.overallAverageNet)
+    : 0;
+  const shownAvg = data
+    ? subsMode === "post" && data.rank.isOverallAverageOfficialFinal
+      ? Math.round(shownAvgRaw)
+      : Math.round(shownAvgRaw * 10) / 10
     : 0;
   const shownTop10kAvg = data
     ? subsMode === "post"

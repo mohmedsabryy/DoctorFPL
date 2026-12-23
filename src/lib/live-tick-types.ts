@@ -130,6 +130,8 @@ export type LiveTickSnapshotV1 = {
   officialTableHasAutoSubs: boolean;
   allFinished: boolean;
   allBonusConfirmed: boolean;
+  /** True only when Official FPL `bootstrap.events[gw]` reports `finished && data_checked`. */
+  officialGwFinalized?: boolean;
   overallAverageGross: number | null;
   overallAverageNet: number;
   /** Live weighted Pre-Subs Gross GW Average (matches Official FPL before auto-subs). */

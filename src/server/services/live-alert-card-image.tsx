@@ -1906,7 +1906,9 @@ export async function renderLiveAlertCardResponse(
                     }}
                   >
                     {data.overallAverage !== null
-                      ? Math.round(data.overallAverage)
+                      ? Number.isInteger(data.overallAverage)
+                        ? String(data.overallAverage)
+                        : data.overallAverage.toFixed(1)
                       : "—"}
                   </span>
                 </div>
