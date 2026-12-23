@@ -147,6 +147,7 @@ export type AskTransferPlanBlock = {
   bankTenths: number;
   verdict:
     | "make_move"
+    | "keep_squad"
     | "roll"
     | "hit_worth_it"
     | "target_route"
@@ -160,7 +161,15 @@ export type AskTransferPlanBlock = {
   chipOverride?: "wildcard" | "freehit" | null;
   /** Populated when `verdict === "crisis_chip"` so Ask Doctor matches Team Planner's WC/FH crisis call 100%. */
   recommendedChipCode?: "wildcard" | "freehit" | null;
-  /** Count of flagged/blank/crisis squad issues triggering `crisis_chip`. */
+  /** Specific trigger behind `crisis_chip` (`injuries_crisis`, `blank_wave`, `squad_collision`, `gw_bottleneck`, `horizon_decay`). */
+  recommendedChipReason?:
+    | "injuries_crisis"
+    | "blank_wave"
+    | "squad_collision"
+    | "gw_bottleneck"
+    | "horizon_decay"
+    | null;
+  /** Count of flagged/blank/colliding/decaying squad players triggering `crisis_chip`. */
   crisisCount?: number;
   /** Active planned-chip context from Team Planner draft (dead-end WC / skip FH / prep BB). */
   plannedChipContext?: {
@@ -338,7 +347,7 @@ export type AskChipWindowItem = {
   available: boolean;
   recommendedGw: number | null;
   score: number;
-  status: "fire_now" | "target_window" | "hold" | "blocked" | "used";
+  status: "fire_now" | "target_window" | "hold" | "blocked" | "used" | "scheduled";
   blockedReason: string | null;
   highlightPlayerName: string | null;
   highlightGainPts: number | null;

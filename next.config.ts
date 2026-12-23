@@ -9,10 +9,14 @@ export default function nextConfig(phase: string): NextConfig {
     distDir: phase === PHASE_DEVELOPMENT_SERVER ? ".next-dev" : ".next",
     reactStrictMode: true,
     poweredByHeader: false,
+    serverExternalPackages: ["highs"],
     experimental: {
       optimizePackageImports: ["lucide-react", "radix-ui"],
     },
     outputFileTracingIncludes: {
+      "/api/planner/optimize": ["./node_modules/highs/build/**/*"],
+      "/api/ask/guided": ["./node_modules/highs/build/**/*"],
+      "/api/ask/chat": ["./node_modules/highs/build/**/*"],
       "/api/social/price-card": [
         "./public/fonts/**/*",
         "./src/app/globals.css",

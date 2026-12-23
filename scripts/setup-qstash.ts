@@ -76,6 +76,13 @@ const SCHEDULES: Schedule[] = [
     cron: "*/15 * * * *",
     retries: 0,
   },
+  {
+    // Deadline-driven Market Odds + ClubElo sync (12/day; 95% are 0-credit no-ops via Pacing Governor)
+    id: "doctorfpl-odds",
+    path: "/api/cron/odds",
+    cron: "30 */2 * * *",
+    retries: 0,
+  },
 ];
 
 function scheduleHeaders(

@@ -10,6 +10,7 @@ import type {
   PlayerTrajectoryKind,
 } from "./planner-types";
 import type {
+  FixtureMinutes,
   NextFixture,
   PlayerPositionRef,
   PlayerXptsBreakdown,
@@ -157,6 +158,8 @@ export type CompactPlannerPlayer = Omit<
   | "xPtsBreakdown"
   | "xptsByGw"
   | "haulProbByGw"
+  | "tailsByGw"
+  | "minutesByGw"
   | "tacticalProfile"
   | "rotationRiskByGw"
 > & {
@@ -164,6 +167,8 @@ export type CompactPlannerPlayer = Omit<
   positionId: number;
   xpts: Record<number, number>;
   haul?: Record<number, number>;
+  tails?: Record<number, [number, number]>;
+  mins?: Record<number, FixtureMinutes[]>;
   bd?: CompactBreakdownTuple | null;
   tp?: CompactTacticalTuple;
   rotDef: 0 | 1 | 2;
@@ -265,6 +270,8 @@ export function dehydratePlannerDataset(
         xPtsBreakdown,
         xptsByGw,
         haulProbByGw,
+        tailsByGw,
+        minutesByGw,
         tacticalProfile,
         rotationRiskByGw,
         ...rest
@@ -295,6 +302,31 @@ export function dehydratePlannerDataset(
           if (val !== 0) {
             if (!haul) haul = {};
             haul[gw] = val;
+          }
+        }
+      }
+
+      const detailWindowEnd = openGwId + 5;
+      let tails: Record<number, [number, number]> | undefined;
+      if (tailsByGw) {
+        for (const gw of horizonGws) {
+          if (gw > detailWindowEnd) break;
+          const t = tailsByGw[gw];
+          if (t && (t[0] > 0 || t[1] > 0)) {
+            if (!tails) tails = {};
+            tails[gw] = t;
+          }
+        }
+      }
+
+      let mins: Record<number, FixtureMinutes[]> | undefined;
+      if (minutesByGw) {
+        for (const gw of horizonGws) {
+          if (gw > detailWindowEnd) break;
+          const m = minutesByGw[gw];
+          if (m && m.length > 0 && (xptsByGw[gw] ?? 0) > 0) {
+            if (!mins) mins = {};
+            mins[gw] = m;
           }
         }
       }
@@ -354,6 +386,8 @@ export function dehydratePlannerDataset(
         rotDef,
       };
       if (haul) compact.haul = haul;
+      if (tails) compact.tails = tails;
+      if (mins) compact.mins = mins;
       if (bd !== undefined) compact.bd = bd;
       const tp = encodeTacticalProfile(tacticalProfile);
       if (tp) compact.tp = tp;
@@ -391,8 +425,19 @@ export function hydratePlannerDataset(
   const horizonGws = wire.horizonGws;
 
   const players: PlannerPlayer[] = wire.players.map((cp) => {
-    const { teamId, positionId, xpts, haul, bd, tp, rotDef, rotDiff, ...rest } =
-      cp;
+    const {
+      teamId,
+      positionId,
+      xpts,
+      haul,
+      tails,
+      mins,
+      bd,
+      tp,
+      rotDef,
+      rotDiff,
+      ...rest
+    } = cp;
     const team = teamById.get(teamId) ?? fallbackTeam;
     const position = posById.get(positionId) ?? fallbackPos;
     const nextFixtures = wire.teamNextFixtures[teamId] ?? [];
@@ -422,6 +467,8 @@ export function hydratePlannerDataset(
         defconOrSaves: bd[4],
         bonusNet: bd[5],
         haulProb: bd[6],
+        ...(tails?.[wire.openGwId] ? { tails: tails[wire.openGwId] } : {}),
+        ...(mins?.[wire.openGwId] ? { minutesForecast: mins[wire.openGwId] } : {}),
       };
     } else {
       xPtsBreakdown = {
@@ -445,6 +492,8 @@ export function hydratePlannerDataset(
       xPtsBreakdown,
       xptsByGw,
       haulProbByGw,
+      ...(tails ? { tailsByGw: tails } : {}),
+      ...(mins ? { minutesByGw: mins } : {}),
       tacticalProfile: decodeTacticalProfile(tp),
       rotationRiskByGw,
     };

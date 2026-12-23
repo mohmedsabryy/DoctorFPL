@@ -140,9 +140,66 @@ const FPL_LLM_SYSTEM_PROMPT = [
   "- 'الجولة' means 'Gameweek' (or 'GW').", // i18n-exempt: server LLM system prompt
   "- 'الأول مليون' / 'التوب مليون' means 'the Top 1M'; 'أول 10 آلاف' means 'the Top 10k'; 'أول 100 ألف' means 'the Top 100k'.", // i18n-exempt: server LLM system prompt
   "- 'بلانك' means 'blank' / 'blanked'; 'انفجر' means 'hauled'; 'سالب 4' means '-4 hit'; 'خازوق' means 'FPL trap'.", // i18n-exempt: server LLM system prompt
+  "- Never transliterate or invent spellings for Premier League players, managers, or clubs: ALWAYS use official Premier League spellings (and strictly honor any Glossary entries provided in the prompt).", // i18n-exempt: server LLM system prompt
   "- Keep all emojis, numbers, percentages, punctuation style, and official Premier League club/player names intact.", // i18n-exempt: server LLM system prompt
   "- Return ONLY a valid JSON array of translated strings with the EXACT same length and order as the input array.", // i18n-exempt: server LLM system prompt
 ].join("\n");
+
+const AMBIGUOUS_SHORT_ARABIC_NAMES = new Set<string>([
+  "علي",
+  "هيل",
+  "كاش",
+  "وايت",
+  "بيرن",
+  "بون",
+  "صالح",
+  "عمر",
+  "سعد",
+  "فهد",
+  "آدم",
+  "ادم",
+  "جيمس",
+  "جورج",
+  "مارك",
+  "لويس",
+  "بيدرو",
+  "كارلوس",
+  "جواو",
+  "غراي",
+  "جراي",
+  "جون",
+  "بن",
+  "توم",
+  "جاك",
+  "ماكس",
+  "أليكس",
+  "اليكس",
+  "ديفيد",
+  "مارتن",
+  "روبن",
+  "أولي",
+  "اولي",
+  "ريان",
+  "رايان",
+  "لوقا",
+  "لوك",
+  "مات",
+  "سام",
+  "ويل",
+  "دان",
+]);
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildArabicWordBoundaryRe(phrase: string, global = true): RegExp {
+  const escaped = escapeRegExp(phrase);
+  return new RegExp(
+    `(?<![\\u0600-\\u06FF])([وبفل]?)(${escaped})(?![\\u0600-\\u06FF])`,
+    global ? "g" : ""
+  );
+}
 
 let cachedNamePairsPromise: Promise<
   ReadonlyArray<readonly [string, string]>
@@ -161,7 +218,13 @@ async function getDynamicFootballGlossary(): Promise<
         }),
         prisma.player.findMany({
           where: { status: { not: "u" } },
-          select: { webName: true, webNameAr: true, fullNameAr: true },
+          select: {
+            firstName: true,
+            secondName: true,
+            webName: true,
+            webNameAr: true,
+            fullNameAr: true,
+          },
         }),
       ]);
 
@@ -171,21 +234,35 @@ async function getDynamicFootballGlossary(): Promise<
       }
 
       for (const t of teams) {
-        if (t.nameAr && t.nameAr.trim().length >= 3) {
-          map.set(t.nameAr.trim(), t.name);
+        const cleanAr = t.nameAr?.trim();
+        if (cleanAr && cleanAr.length >= 3 && !AMBIGUOUS_SHORT_ARABIC_NAMES.has(cleanAr)) {
+          map.set(cleanAr, t.name);
         }
       }
 
       for (const p of players) {
-        if (p.fullNameAr && p.fullNameAr.trim().length >= 4) {
-          map.set(p.fullNameAr.trim(), p.webName);
+        const fullEn = `${p.firstName} ${p.secondName}`.trim() || p.webName;
+        const cleanFullAr = p.fullNameAr?.trim();
+        if (cleanFullAr && cleanFullAr.length >= 5) {
+          map.set(cleanFullAr, fullEn);
         }
-        if (p.webNameAr && p.webNameAr.trim().length >= 3) {
-          map.set(p.webNameAr.trim(), p.webName);
+        const cleanWebAr = p.webNameAr?.trim();
+        if (
+          cleanWebAr &&
+          cleanWebAr.length >= 4 &&
+          !AMBIGUOUS_SHORT_ARABIC_NAMES.has(cleanWebAr) &&
+          !map.has(cleanWebAr)
+        ) {
+          map.set(cleanWebAr, p.webName);
         }
-        const fb = playerArabicFallback(p.webName, p.webNameAr);
-        if (fb && fb.trim().length >= 4) {
-          map.set(fb.trim(), p.webName);
+        const fb = playerArabicFallback(p.webName, p.webNameAr)?.trim();
+        if (
+          fb &&
+          fb.length >= 4 &&
+          !AMBIGUOUS_SHORT_ARABIC_NAMES.has(fb) &&
+          !map.has(fb)
+        ) {
+          map.set(fb, p.webName);
         }
       }
 
@@ -194,6 +271,41 @@ async function getDynamicFootballGlossary(): Promise<
     })().catch(() => COMMON_FOOTBALL_NAMES);
   }
   return cachedNamePairsPromise;
+}
+
+function extractRelevantGlossaryForSegments(
+  segments: ReadonlyArray<string>,
+  glossary: ReadonlyArray<readonly [string, string]>
+): Array<readonly [string, string]> {
+  if (segments.length === 0 || glossary.length === 0) return [];
+  const combined = segments.join("\n");
+  const matched: Array<readonly [string, string]> = [];
+  const seen = new Set<string>();
+
+  for (const [arName, enName] of glossary) {
+    if (!combined.includes(arName)) continue;
+    const re = buildArabicWordBoundaryRe(arName, false);
+    if (!re.test(combined)) continue;
+    const dedupKey = `${arName}=>${enName}`;
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
+    matched.push([arName, enName]);
+    if (matched.length >= 45) break;
+  }
+  return matched;
+}
+
+function buildGroundedSystemPrompt(
+  relevantGlossary: ReadonlyArray<readonly [string, string]>
+): string {
+  if (relevantGlossary.length === 0) return FPL_LLM_SYSTEM_PROMPT;
+  const lines = relevantGlossary.map(([ar, en]) => `- ${ar} => ${en}`);
+  return [
+    FPL_LLM_SYSTEM_PROMPT,
+    "",
+    "Official Premier League Entity Glossary (use these exact spellings when these names appear):", // i18n-exempt: server LLM system prompt
+    ...lines,
+  ].join("\n");
 }
 
 function preprocessArabicFplSegment(
@@ -210,7 +322,10 @@ function preprocessArabicFplSegment(
 
   for (const [arName, enName] of glossary) {
     if (out.includes(arName)) {
-      out = out.split(arName).join(enName);
+      const re = buildArabicWordBoundaryRe(arName, true);
+      out = out.replace(re, (_full, prefix: string) =>
+        prefix ? `${prefix} ${enName}` : enName
+      );
     }
   }
 
@@ -322,7 +437,8 @@ function parseJsonTranslationArray(
 }
 
 async function translateViaGemini(
-  segments: string[]
+  segments: string[],
+  systemPrompt: string
 ): Promise<{ outputs: string[] | null; invalidKey: boolean }> {
   const keys = getOrderedGeminiKeys();
   if (keys.length === 0) {
@@ -335,26 +451,27 @@ async function translateViaGemini(
     const endpointUrl = customBaseUrl.endsWith("/chat/completions")
       ? customBaseUrl
       : `${customBaseUrl.replace(/\/+$/, "")}/chat/completions`;
-    const customModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+    const customModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-pro";
     for (const keySlot of keys) {
       const out = await translateViaOpenAiCompatible({
         segments,
         apiKey: keySlot.value,
         endpointUrl,
         model: customModel,
+        systemPrompt,
       });
       if (out) return { outputs: out, invalidKey: false };
     }
     return { outputs: null, invalidKey: true };
   }
 
+  // Prioritize flagship Pro quality for editorial translation & press-conference copy,
+  // failing over cleanly to full Flash models (NEVER weak flash-lite variants!).
   const models = [
     process.env.GEMINI_MODEL?.trim(),
+    "gemini-2.5-pro",
     "gemini-3-flash-preview",
-    "gemini-3.1-flash-lite",
-    "gemini-flash-lite-latest",
     "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
   ].filter((m, idx, arr): m is string => Boolean(m) && arr.indexOf(m) === idx);
 
   const userPayload = JSON.stringify(segments);
@@ -374,15 +491,15 @@ async function translateViaGemini(
             headers: buildGeminiRequestHeaders(keySlot.value),
             body: JSON.stringify({
               systemInstruction: {
-                parts: [{ text: FPL_LLM_SYSTEM_PROMPT }],
+                parts: [{ text: systemPrompt }],
               },
               contents: [{ parts: [{ text: userPayload }] }],
               generationConfig: {
-                temperature: 0.2,
+                temperature: 0.15,
                 responseMimeType: "application/json",
               },
             }),
-            signal: AbortSignal.timeout(20000),
+            signal: AbortSignal.timeout(45000),
           }
         );
 
@@ -458,11 +575,13 @@ async function translateViaOpenAiCompatible({
   apiKey,
   endpointUrl,
   model,
+  systemPrompt,
 }: {
   segments: string[];
   apiKey: string;
   endpointUrl: string;
   model: string;
+  systemPrompt: string;
 }): Promise<string[] | null> {
   try {
     const res = await fetch(endpointUrl, {
@@ -473,13 +592,13 @@ async function translateViaOpenAiCompatible({
       },
       body: JSON.stringify({
         model,
-        temperature: 0.2,
+        temperature: 0.15,
         messages: [
-          { role: "system", content: FPL_LLM_SYSTEM_PROMPT },
+          { role: "system", content: systemPrompt },
           { role: "user", content: JSON.stringify(segments) },
         ],
       }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(25000),
     });
 
     if (!res.ok) return null;
@@ -541,12 +660,15 @@ async function translateBatchSegments(
     };
   }
 
+  const relevantGlossary = extractRelevantGlossaryForSegments(segments, glossary);
+  const groundedPrompt = buildGroundedSystemPrompt(relevantGlossary);
+
   const hasGeminiKey = getOrderedGeminiKeys().length > 0;
   if (requireGemini) {
     if (!hasGeminiKey) {
       throw new Error("GEMINI_KEY_MISSING");
     }
-    const geminiAttempt = await translateViaGemini(segments);
+    const geminiAttempt = await translateViaGemini(segments, groundedPrompt);
     if (geminiAttempt.invalidKey) {
       throw new Error("GEMINI_KEY_INVALID");
     }
@@ -554,17 +676,21 @@ async function translateBatchSegments(
       throw new Error("GEMINI_UPSTREAM_FAILED");
     }
     return {
-      outputs: geminiAttempt.outputs.map((item) => item.trim()),
+      outputs: geminiAttempt.outputs.map((item) =>
+        postprocessEnglishFplSegment(item)
+      ),
       provider: "gemini",
     };
   }
 
-  // 1. Optional Gemini AI FPL Editor (Header auth + multi-key failover)
+  // 1. Optional Gemini AI FPL Editor (Pro-first + Header auth + multi-key failover)
   if (hasGeminiKey) {
-    const geminiAttempt = await translateViaGemini(segments);
+    const geminiAttempt = await translateViaGemini(segments, groundedPrompt);
     if (geminiAttempt.outputs) {
       return {
-        outputs: geminiAttempt.outputs.map((item) => item.trim()),
+        outputs: geminiAttempt.outputs.map((item) =>
+          postprocessEnglishFplSegment(item)
+        ),
         provider: "gemini",
       };
     }
@@ -578,6 +704,7 @@ async function translateBatchSegments(
       apiKey: groqKey,
       endpointUrl: "https://api.groq.com/openai/v1/chat/completions",
       model: "llama-3.3-70b-versatile",
+      systemPrompt: groundedPrompt,
     });
     if (groqResult) {
       return {
@@ -595,6 +722,7 @@ async function translateBatchSegments(
       apiKey: openAiKey,
       endpointUrl: "https://api.openai.com/v1/chat/completions",
       model: "gpt-4o-mini",
+      systemPrompt: groundedPrompt,
     });
     if (openAiResult) {
       return {
@@ -641,7 +769,7 @@ export async function translateEditorialArabicToEnglish({
   bodyEn: string;
   provider: TranslationProvider;
 }> {
-  const glossary = requireGemini ? [] : await getDynamicFootballGlossary();
+  const glossary = await getDynamicFootballGlossary();
   const cleanTitleAr = titleAr?.trim() ?? "";
   const cleanBodyAr = sanitizeEditorialHtml(bodyAr) ?? "";
 
@@ -766,7 +894,7 @@ export async function translatePlainArabicToEnglish({
     return { textEn: "", provider: requireGemini ? "gemini" : "builtin" };
   }
 
-  const glossary = requireGemini ? [] : await getDynamicFootballGlossary();
+  const glossary = await getDynamicFootballGlossary();
   const lines = normalized.split("\n");
   const segments: string[] = [];
   const lineMeta = lines.map((rawLine) => {

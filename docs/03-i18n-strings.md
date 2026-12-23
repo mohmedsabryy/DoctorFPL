@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{a}`, `{alt}`, `{altOpp}`, `{altR5ga}`, `{altRank}`, `{altXp}`, `{amount}`, `{ar}`, `{assists}`, `{atPart}`, `{attNote}`, `{avg}`, `{avgMins}`, `{away}`, `{b}`, `{bank}`, `{bankAfter}`, `{bench}`, `{bench1}`, `{benchIn}`, `{benchNote}`, `{benchPts}`, `{benchXp}`, `{best}`, `{bestDef}`, `{bestDefGa}`, `{bgwCount}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capA}`, `{capB}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{category}`, `{chance}`, `{channel}`, `{cheapPrice}`, `{cheaper}`, `{chip}`, `{chipTag}`, `{chips}`, `{club}`, `{clubs}`, `{conceded}`, `{cost}`, `{count}`, `{cs}`, `{cur}`, `{cushion}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{defcon90}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{dgwCount}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{easy}`, `{email}`, `{en}`, `{enablerIn}`, `{enablerOut}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{fixtures}`, `{form}`, `{formA}`, `{formB}`, `{formList}`, `{formLose}`, `{formWin}`, `{formation}`, `{from}`, `{ft}`, `{futureXp}`, `{fxLose}`, `{fxWin}`, `{ga}`, `{gain}`, `{gainPart}`, `{gap}`, `{gf}`, `{goals}`, `{greeting}`, `{gw}`, `{gwEdge}`, `{gwGain}`, `{gwLoseXp}`, `{gwPts}`, `{gwWinXp}`, `{gwWinner}`, `{gwXp}`, `{gws}`, `{gwsLeft}`, `{half}`, `{halfTag}`, `{hard}`, `{haul}`, `{haulA}`, `{haulB}`, `{haulLose}`, `{haulPct}`, `{haulWin}`, `{hit}`, `{hitLabel}`, `{home}`, `{horizonXp}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPlayer}`, `{inPts}`, `{kind}`, `{lPlayed}`, `{lStarts}`, `{lang}`, `{language}`, `{leader}`, `{leakiest}`, `{leakiestR5}`, `{left}`, `{level}`, `{limit}`, `{list}`, `{loseXp}`, `{loser}`, `{match}`, `{matches}`, `{max}`, `{maxOut}`, `{maxOwn}`, `{maxSell}`, `{mecca}`, `{members}`, `{metric}`, `{min}`, `{mins}`, `{month}`, `{moveSummary}`, `{moves}`, `{mult}`, `{n}`, `{name}`, `{names}`, `{need}`, `{net}`, `{netGain}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{overlap}`, `{own}`, `{ownA}`, `{ownB}`, `{owned}`, `{pCheap}`, `{pExp}`, `{page}`, `{pages}`, `{pct}`, `{penPart}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{playerLabel}`, `{playerPart}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{r5ga}`, `{r5gf}`, `{r5st}`, `{r5xgi}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{reasons}`, `{remaining}`, `{req}`, `{resetGw}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{run}`, `{runnerUp}`, `{safe}`, `{safeOpp}`, `{safeR5ga}`, `{safeRank}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{secXp}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shown}`, `{sign}`, `{slot}`, `{squadPart}`, `{star}`, `{starPts}`, `{starterOut}`, `{starts}`, `{stat}`, `{statusNote}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{summary}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{third}`, `{thirdXp}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{tone}`, `{top1}`, `{topCap}`, `{topHaul}`, `{topIn}`, `{topName}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{vice}`, `{wPlayed}`, `{wStarts}`, `{weaker}`, `{weakerOpp}`, `{weakerTeam}`, `{weakerXp}`, `{winXp}`, `{winner}`, `{xgi}`, `{xp}`, `{xpA}`, `{xpB}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
+(today: `{a}`, `{alt}`, `{altOpp}`, `{altR5ga}`, `{altRank}`, `{altXp}`, `{amount}`, `{ar}`, `{assists}`, `{atPart}`, `{attNote}`, `{avg}`, `{avgMins}`, `{away}`, `{b}`, `{bank}`, `{bankAfter}`, `{bench}`, `{bench1}`, `{benchIn}`, `{benchNote}`, `{benchPts}`, `{benchXp}`, `{best}`, `{bestDef}`, `{bestDefGa}`, `{bgwCount}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capA}`, `{capB}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{category}`, `{chance}`, `{channel}`, `{cheapPrice}`, `{cheaper}`, `{chip}`, `{chipTag}`, `{chips}`, `{club}`, `{clubs}`, `{conceded}`, `{cost}`, `{count}`, `{cs}`, `{cur}`, `{cushion}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{defcon90}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{dgwCount}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{easy}`, `{email}`, `{en}`, `{enablerIn}`, `{enablerOut}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{fixtures}`, `{form}`, `{formA}`, `{formB}`, `{formList}`, `{formLose}`, `{formWin}`, `{formation}`, `{from}`, `{ft}`, `{futureXp}`, `{fxLose}`, `{fxWin}`, `{ga}`, `{gain}`, `{gainPart}`, `{gap}`, `{gf}`, `{goals}`, `{greeting}`, `{gw}`, `{gwEdge}`, `{gwGain}`, `{gwLoseXp}`, `{gwPts}`, `{gwWinXp}`, `{gwWinner}`, `{gwXp}`, `{gws}`, `{gwsLeft}`, `{half}`, `{halfTag}`, `{hard}`, `{haul}`, `{haulA}`, `{haulB}`, `{haulLose}`, `{haulPct}`, `{haulWin}`, `{hit}`, `{hitLabel}`, `{hold}`, `{home}`, `{horizonXp}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPlayer}`, `{inPts}`, `{kept}`, `{kind}`, `{lPlayed}`, `{lStarts}`, `{lang}`, `{language}`, `{leader}`, `{leakiest}`, `{leakiestR5}`, `{left}`, `{level}`, `{limit}`, `{list}`, `{loseXp}`, `{loser}`, `{match}`, `{matches}`, `{max}`, `{maxOut}`, `{maxOwn}`, `{maxSell}`, `{mecca}`, `{members}`, `{metric}`, `{min}`, `{mins}`, `{model}`, `{month}`, `{moveSummary}`, `{moves}`, `{mult}`, `{n}`, `{name}`, `{names}`, `{need}`, `{net}`, `{netGain}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{overlap}`, `{own}`, `{ownA}`, `{ownB}`, `{owned}`, `{pCheap}`, `{pExp}`, `{page}`, `{pages}`, `{pct}`, `{penPart}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{playerLabel}`, `{playerPart}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{r5ga}`, `{r5gf}`, `{r5st}`, `{r5xgi}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{reasons}`, `{remaining}`, `{req}`, `{resetGw}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{run}`, `{runnerUp}`, `{safe}`, `{safeOpp}`, `{safeR5ga}`, `{safeRank}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{secXp}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shortfall}`, `{shown}`, `{sign}`, `{slot}`, `{squadPart}`, `{star}`, `{starPts}`, `{starterOut}`, `{starts}`, `{stat}`, `{statusNote}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{summary}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{third}`, `{thirdXp}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{tone}`, `{top1}`, `{topCap}`, `{topHaul}`, `{topIn}`, `{topName}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{vice}`, `{wPlayed}`, `{wStarts}`, `{weaker}`, `{weakerOpp}`, `{weakerTeam}`, `{weakerXp}`, `{winXp}`, `{winner}`, `{xgi}`, `{xp}`, `{xpA}`, `{xpB}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -167,7 +167,7 @@ numeral systems inside one table destroys column scanning.
 | `home.hotFormTitle` | In-Form Stars | نجوم الفورمة الحالية |
 | `home.hotFormSubtitle` | Hottest points momentum over recent games | أكثر اللاعبين حصدًا للنقاط في آخر الجولات |
 | `home.differentialsTitle` | Differential Gems | جواهر الديفرينشال |
-| `home.differentialsSubtitle` | Under 5% owned with green fixtures ahead | ملكية أقل من 5% ومباريات خضراء قادمة |
+| `home.differentialsSubtitle` | Under 5% owned with green fixtures ahead | ملكية أقل من 5% ومباريات سهلة قادمة |
 | `home.priceMoversTitle` | Value & Points Leaders | تحركات السوق والنقاط |
 | `home.priceMoversSubtitle` | Top price risers and overall points leaders | أبرز تغيّرات الأسعار ومتصدرو الترتيب |
 | `home.pointsShort` | {pts} pts | {pts} نقطة |
@@ -344,7 +344,7 @@ numeral systems inside one table destroys column scanning.
 | `players.presets.setPieces` | Set-Piece Takers | الكرات الثابتة |
 | `players.presets.injured` | Injuries & Doubts | إصابات وشكوك |
 | `players.presets.bestFixturesHint` | Sorted by easiest average Fixture Difficulty Rating (FDR) over the next 3 gameweeks. | مرتبون حسب أسهل متوسط صعوبة مباريات (FDR) خلال الجولات الـ 3 القادمة. |
-| `players.presets.differentialsHint` | Ownership under 5%, regular starters in strong form with green upcoming fixtures. | ملكية أقل من 5%، مشاركة منتظمة وفورمة مميزة مع جدول مباريات أخضر. |
+| `players.presets.differentialsHint` | Ownership under 5%, regular starters in strong form with green upcoming fixtures. | ملكية أقل من 5%، مشاركة منتظمة وفورمة مميزة مع جدول مباريات سهل. |
 | `players.presets.transfersInHint` | Highest net transfers in during the current gameweek. | اللاعبون الأعلى في صافي عمليات الشراء خلال الجولة الحالية. |
 | `players.presets.setPiecesHint` | Players on penalty, corner, or direct free-kick duties for their clubs. | منفذو ركلات الجزاء والركنيات والركلات الحرة المباشرة في أنديتهم. |
 | `players.presets.differentialsCriteria` | Ownership under 5%, regular starter (70%+ mins), form 4.5+, next-3 FDR average 3.0 or better, and at least one fixture at FDR 2 or easier. | ملكية أقل من 5%، مشاركة أساسية (70%+ من الدقائق)، فورمة 4.5 فأكثر، ومتوسط صعوبة المباريات الـ 3 القادمة 3.0 أو أقل. |
@@ -936,6 +936,7 @@ numeral systems inside one table destroys column scanning.
 | `planner.chips.radarBbBest` | Bench Boost: GW {gw} (+{pts} bench xP) | بنش بوست: الجولة {gw} (+{pts} xP للدكة) |
 | `planner.chips.radarTcBest` | Triple Captain: {player} in GW {gw} (+{pts} xP) | تريبل كابتن: {player} في الجولة {gw} (+{pts} xP) |
 | `planner.chips.radarApplyBb` | GW {gw} | الجولة {gw} |
+| `planner.chips.radarScheduledTag` | Scheduled | مُجدولة |
 
 #### planner.pitch
 
@@ -1036,6 +1037,7 @@ numeral systems inside one table destroys column scanning.
 | Key | English | العربية |
 |---|---|---|
 | `planner.doctorSuggest.modeAdvice` | GW Strategy | خطة الجولة |
+| `planner.doctorSuggest.modeXray` | 15-Man X-Ray | تشريح الـ 15 |
 | `planner.doctorSuggest.modeUnlock` | Get Player | ضم لاعب محدد |
 
 #### planner.drafts
@@ -2050,6 +2052,16 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.plannerIntel.tagEuropeanSandwich` | European Midweek Sandwich | ضغط أوروبي (مخاطرة إراحة) |
 | `admin.plannerIntel.tagMustWin` | Must-Win Motivation | دافع حسم لقب / هبوط |
 | `admin.plannerIntel.tagDeadRubber` | Dead-Rubber Rotation | مباراة تحصيل حاصل (مداورة) |
+| `admin.plannerIntel.aiPressTitle` | Auto-Extract Press Intel (Gemini Pro) | تحليل المؤتمرات الصحفية تلقائياً (Gemini Pro) |
+| `admin.plannerIntel.aiPressDesc` | Scans published GW press conferences in batches and extracts structured availability overrides to update xPts in one click. | يقرأ مؤتمرات الجولة المنشورة دفعة واحدة ويستخرج إشارات الإصابات والشكوك والجاهزية لتحديث xPts بضغطة واحدة. |
+| `admin.plannerIntel.aiPressRunCta` | Analyze GW {gw} Pressers | تحليل مؤتمرات الجولة {gw} |
+| `admin.plannerIntel.aiPressRunningCta` | Analyzing with Gemini Pro... | جارٍ التحليل بـ Gemini Pro... |
+| `admin.plannerIntel.aiPressApplyAllCta` | Apply Extracted Signals ({count}) | تطبيق الإشارات المستخرجة ({count}) |
+| `admin.plannerIntel.aiPressNoPressers` | No published press conferences found for GW {gw}. | لا توجد مؤتمرات صحفية منشورة للجولة {gw} حالياً. |
+| `admin.plannerIntel.aiPressEmptyResult` | No actionable injury or rotation signals found in current pressers. | لم يتم رصد إصابات أو غيابات جديدة مؤثرة في المؤتمرات الحالية. |
+| `admin.plannerIntel.aiPressFoundSummary` | Extracted {count} availability signals from {clubs} pressers ({model}). Review & apply: | تم استخراج {count} إشارة جاهزية من {clubs} مؤتمرات ({model}). راجعها ثم طبّقها: |
+| `admin.plannerIntel.aiPressAppliedToast` | Applied {count} press overrides and flushed Planner & Ask Doctor caches! | تم تطبيق {count} إشارة جاهزية وتحديث المخطط واسأل الدكتور فوراً! |
+| `admin.plannerIntel.aiPressDismissCta` | Dismiss | تجاهل |
 
 #### admin.askMonitor
 
@@ -4678,6 +4690,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.transferTitle` | Transfer Analysis · GW {gw} | تحليل التبديلات · الجولة {gw} |
 | `ask.cards.transferBudgetMeta` | {ft} FT · £{bank}m ITB | {ft} تبديل · £{bank}m بنك |
 | `ask.cards.transferOptionLabel` | Plan #{rank} | الخطة #{rank} |
+| `ask.cards.transferBestPlanLabel` | Doctor's Plan | خطة الدكتور المقترحة |
 | `ask.cards.transferEvalLabel` | Evaluated Move | تقييم التبديل |
 | `ask.cards.transferOutTag` | OUT | بيع |
 | `ask.cards.transferInTag` | IN | شراء |
@@ -4708,12 +4721,18 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.transferIllegalUnavailable` | Player unavailable | اللاعب غير متاح |
 | `ask.cards.verdictMakeMove` | Recommended | تبديل موصى به |
 | `ask.cards.verdictRoll` | Roll / Hold | الأفضل الانتظار |
+| `ask.cards.verdictKeepSquad` | Keep Squad | ثبّت تشكيلتك |
 | `ask.cards.verdictBlocked` | Not Allowed | غير مسموح |
 | `ask.cards.verdictHitWorthIt` | Hit Worth It | السالب يستحق |
 | `ask.cards.verdictTargetRoute` | Target Route | مسار الشراء |
 | `ask.cards.verdictCrisisChip` | Chip Recommended | تفعيل خاصية |
 | `ask.cards.verdictBalanceBudget` | Balance Budget | ضبط الميزانية |
 | `ask.cards.transferCrisisChipCta` | Open {chip} in Planner | فعّل {chip} في المخطط |
+| `ask.cards.transferCrisisReasonCollision` | Squad starters collide in the same GW | تصادم لاعبي تشكيلتك في نفس الجولة |
+| `ask.cards.transferCrisisReasonBottleneck` | Severe 1-GW fixture bottleneck across your XI | جولة صعبة جداً على أغلب الأساسيين |
+| `ask.cards.transferCrisisReasonDecay` | Extended tough run and dipped form across core picks | تراجع جدول ومستوى عدة لاعبين في فريقك |
+| `ask.cards.transferCrisisReasonBlank` | Blank GW wave hits your starting XI | موجة بلانك تؤثر على تشكيلتك الأساسية |
+| `ask.cards.transferCrisisReasonInjuries` | Multiple injuries and absences in your squad | أزمة إصابات وغيابات في التشكيلة |
 | `ask.cards.transferPlannedWcNote` | Dead-ending into GW {gw} Wildcard ({gws}-GW window) | تخطيط مؤقت قبل وايلدكارد الجولة {gw} (أفق {gws} جولات) |
 | `ask.cards.transferPlannedFhNote` | Skipping planned GW {gw} Free Hit | تم تخطّي فري هيت الجولة {gw} في الحساب |
 | `ask.cards.transferPlannedBbNote` | Prepping all 15 slots for GW {gw} Bench Boost | تجهيز كل الـ 15 لاعباً لبنش بوست الجولة {gw} |
@@ -4804,6 +4823,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.cards.alertRotationBody` | Rotation risk | مخاطرة روتيشن |
 | `ask.cards.chipsTitle` | Chip Strategy · From GW {gw} | استراتيجية الخواص · من الجولة {gw} |
 | `ask.cards.chipFireNow` | Play GW {gw} | فعّلها الجولة {gw} |
+| `ask.cards.chipScheduled` | Scheduled · GW {gw} | مُجدولة · الجولة {gw} |
 | `ask.cards.chipTargetGw` | Target GW {gw} | الهدف الجولة {gw} |
 | `ask.cards.chipHold` | Hold | احتفظ بها |
 | `ask.cards.chipBlocked` | Bench not ready | الدكة غير جاهزة |
@@ -5029,4 +5049,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_5305 keys, generated from `src/i18n/dictionaries/en.ts`._
+_5417 keys, generated from `src/i18n/dictionaries/en.ts`._

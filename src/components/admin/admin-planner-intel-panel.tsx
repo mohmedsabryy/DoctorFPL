@@ -7,7 +7,9 @@ import {
   Flame,
   Search,
   ShieldAlert,
+  Sparkles,
   Trash2,
+  X,
   Zap,
 } from "lucide-react";
 import { TeamBadge } from "@/components/team-badge";
@@ -112,6 +114,20 @@ export function AdminPlannerIntelPanel({
   const [projNoteEn, setProjNoteEn] = useState("");
 
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiPreview, setAiPreview] = useState<{
+    modelUsed: string;
+    pressersScanned: number;
+    items: Array<{
+      playerId: number;
+      webName: string;
+      teamShort: string;
+      gwId: number;
+      status: PlayerAvailabilityOverrideStatus;
+      noteAr: string;
+      noteEn: string;
+    }>;
+  } | null>(null);
   const [feedback, setFeedback] = useState<{
     ok: boolean;
     message: string;
@@ -257,6 +273,94 @@ export function AdminPlannerIntelPanel({
     }
   };
 
+  const handleAnalyzePressWithAi = async () => {
+    setAiBusy(true);
+    setFeedback(null);
+    setAiPreview(null);
+    try {
+      const res = await fetch("/api/admin/planner-intel/analyze-press", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "analyze", gwId: overrideGwId }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        pressersScanned?: number;
+        modelUsed?: string | null;
+        extracted?: Array<{
+          playerId: number;
+          webName: string;
+          teamShort: string;
+          gwId: number;
+          status: PlayerAvailabilityOverrideStatus;
+          noteAr: string;
+          noteEn: string;
+        }>;
+      };
+      if (!res.ok || !data.ok) {
+        setFeedback({ ok: false, message: copy.errorToast });
+        return;
+      }
+      if ((data.pressersScanned ?? 0) === 0) {
+        setFeedback({
+          ok: false,
+          message: format(copy.aiPressNoPressers, { gw: overrideGwId }),
+        });
+        return;
+      }
+      const items = data.extracted ?? [];
+      if (items.length === 0) {
+        setFeedback({ ok: true, message: copy.aiPressEmptyResult });
+        return;
+      }
+      setAiPreview({
+        modelUsed: data.modelUsed ?? "gemini-2.5-pro",
+        pressersScanned: data.pressersScanned ?? 0,
+        items,
+      });
+    } catch {
+      setFeedback({ ok: false, message: copy.errorToast });
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const handleApplyAiPressBatch = async () => {
+    if (!aiPreview || aiPreview.items.length === 0) return;
+    setAiBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/planner-intel/analyze-press", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "apply_batch", items: aiPreview.items }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        appliedCount?: number;
+        availabilityOverrides?: PlayerAvailabilityOverrideEntry[];
+      };
+      if (!res.ok || !data.ok) {
+        setFeedback({ ok: false, message: copy.errorToast });
+        return;
+      }
+      if (data.availabilityOverrides) {
+        setOverrides(data.availabilityOverrides);
+      }
+      setFeedback({
+        ok: true,
+        message: format(copy.aiPressAppliedToast, {
+          count: data.appliedCount ?? aiPreview.items.length,
+        }),
+      });
+      setAiPreview(null);
+    } catch {
+      setFeedback({ ok: false, message: copy.errorToast });
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   const handleSaveProjected = async () => {
     const ok = await postIntelAction({
       action: "upsert_projected",
@@ -331,6 +435,111 @@ export function AdminPlannerIntelPanel({
             <p className="mt-1 text-xs text-muted-foreground">
               {copy.overridesTabDesc}
             </p>
+          </div>
+
+          {/* Batched Gemini 2.5 Pro Press Conference Extractor */}
+          <div className="space-y-2.5 rounded-xl border border-navy/15 bg-canvas p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <h3 className="flex items-center gap-1.5 text-xs font-extrabold text-navy">
+                  <Sparkles aria-hidden="true" className="size-3.5 text-pitch-strong" />
+                  <span>{copy.aiPressTitle}</span>
+                </h3>
+                <p className="mt-0.5 text-micro leading-relaxed text-muted-foreground">
+                  {copy.aiPressDesc}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={aiBusy || busy}
+                onClick={() => void handleAnalyzePressWithAi()}
+                className="btn-tactile-navy inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-white transition-all disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Sparkles aria-hidden="true" className="size-3.5 text-pitch" />
+                <span>
+                  {aiBusy
+                    ? copy.aiPressRunningCta
+                    : format(copy.aiPressRunCta, { gw: overrideGwId })}
+                </span>
+              </button>
+            </div>
+
+            {aiPreview ? (
+              <div className="space-y-2 border-t border-border pt-2.5">
+                <p className="text-micro font-extrabold text-navy">
+                  {format(copy.aiPressFoundSummary, {
+                    count: aiPreview.items.length,
+                    clubs: aiPreview.pressersScanned,
+                    model: aiPreview.modelUsed,
+                  })}
+                </p>
+                <div className="max-h-52 space-y-1.5 overflow-y-auto">
+                  {aiPreview.items.map((item) => (
+                    <div
+                      key={`ai-${item.playerId}-${item.gwId}`}
+                      className="flex items-start justify-between gap-2 rounded-lg border border-border bg-white px-2.5 py-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <bdi dir="ltr" className="text-xs font-extrabold text-navy">
+                            {`${item.webName} (${item.teamShort})`}
+                          </bdi>
+                          <span className="rounded-full bg-gold/25 px-2 py-0.5 text-micro font-extrabold text-navy">
+                            {statusLabel(item.status)}
+                          </span>
+                        </div>
+                        {item.noteAr ? (
+                          <p className="mt-0.5 text-micro font-semibold text-muted-foreground">
+                            {item.noteAr}
+                          </p>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={copy.aiPressDismissCta}
+                        onClick={() =>
+                          setAiPreview((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  items: prev.items.filter(
+                                    (x) => x.playerId !== item.playerId
+                                  ),
+                                }
+                              : null
+                          )
+                        }
+                        className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-navy"
+                      >
+                        <X aria-hidden="true" className="size-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={aiBusy || aiPreview.items.length === 0}
+                    onClick={() => void handleApplyAiPressBatch()}
+                    className="btn-tactile-pitch inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Check aria-hidden="true" className="size-3.5" />
+                    <span>
+                      {format(copy.aiPressApplyAllCta, {
+                        count: aiPreview.items.length,
+                      })}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAiPreview(null)}
+                    className="inline-flex h-9 cursor-pointer items-center rounded-xl border border-border bg-white px-3 text-xs font-bold text-navy hover:bg-muted"
+                  >
+                    {copy.aiPressDismissCta}
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="space-y-3">

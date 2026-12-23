@@ -33,7 +33,9 @@ import {
   getPlayerHorizonXpts,
 } from "@/lib/planner-engine";
 import type {
+  DoctorStrategyStyle,
   DoctorSuggestReport,
+  DoctorUserConstraints,
   PlannerDataset,
   PlannerPlayer,
   PlannerPriceSignalMap,
@@ -152,6 +154,12 @@ export function PlannerMarketDock({
   dataset,
   gwState,
   doctorReport,
+  doctorConstraints,
+  isMilpLoading,
+  onToggleDoctorLock,
+  onToggleDoctorExclude,
+  onChangeDoctorStyle,
+  onClearDoctorConstraints,
   priceSignalsById,
   plannedChipsByGw,
   isFreeSetupGw,
@@ -165,6 +173,7 @@ export function PlannerMarketDock({
   onExecuteAddEmpty,
   onSwapStarterBench,
   onMakeCaptain,
+  onActivateChip,
   onOpenPlayerDossier,
   inModal = false,
 }: {
@@ -172,6 +181,12 @@ export function PlannerMarketDock({
   dataset: PlannerDataset;
   gwState: ResolvedPlannerGwState;
   doctorReport: DoctorSuggestReport | null;
+  doctorConstraints?: DoctorUserConstraints;
+  isMilpLoading?: boolean;
+  onToggleDoctorLock?: (playerId: number) => void;
+  onToggleDoctorExclude?: (playerId: number) => void;
+  onChangeDoctorStyle?: (style: DoctorStrategyStyle) => void;
+  onClearDoctorConstraints?: () => void;
   priceSignalsById?: PlannerPriceSignalMap;
   plannedChipsByGw?: Partial<Record<number, FplChipCode | null>>;
   isFreeSetupGw: boolean;
@@ -185,6 +200,7 @@ export function PlannerMarketDock({
   onExecuteAddEmpty: (inId: number) => void;
   onSwapStarterBench: (starterId: number, benchId: number) => boolean;
   onMakeCaptain: (playerId: number) => void;
+  onActivateChip?: (chip: FplChipCode) => void;
   onOpenPlayerDossier: (playerId: number) => void;
   inModal?: boolean;
 }) {
@@ -1260,12 +1276,19 @@ export function PlannerMarketDock({
           dataset={dataset}
           gwState={gwState}
           report={doctorReport}
+          doctorConstraints={doctorConstraints}
+          isMilpLoading={isMilpLoading}
+          onToggleDoctorLock={onToggleDoctorLock}
+          onToggleDoctorExclude={onToggleDoctorExclude}
+          onChangeDoctorStyle={onChangeDoctorStyle}
+          onClearDoctorConstraints={onClearDoctorConstraints}
           priceSignalsById={priceSignalsById}
           plannedChipsByGw={plannedChipsByGw}
           isFreeSetupGw={isFreeSetupGw}
           onExecuteComboMoves={onExecuteComboMoves}
           onSwapStarterBench={onSwapStarterBench}
           onMakeCaptain={onMakeCaptain}
+          onActivateChip={onActivateChip}
           onOpenPlayerDossier={onOpenPlayerDossier}
         />
       ) : null}

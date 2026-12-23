@@ -15,7 +15,9 @@ import type {
   PlayerHistoryItem,
 } from "@/lib/player-types";
 import {
+  applyMarketAndEloClubCalibration,
   calculatePlayerNextGwXpts,
+  computeClubAbsenceProfiles,
   computeIterativeClubStrengths,
   computeLeagueStrengthAverages,
   type ClubStrengthSynthesisInput,
@@ -23,6 +25,12 @@ import {
   type PlayerGwHistoryPoint,
 } from "@/lib/xpts";
 import { cachedRead, TAGS } from "./cache";
+import { loadHistoricalMatchEvidence } from "./match-starts";
+import {
+  buildMarketFixtureMap,
+  buildMarketPlayerPropsByKey,
+  loadMarketIntelBundle,
+} from "./market-odds";
 import { loadPlannerIntelConfig } from "./planner-intel";
 import {
   FRESHNESS_MS,
@@ -296,12 +304,20 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     ? latestPassedDeadlineGw.deadlineTime.getTime()
     : null;
 
-  const finishedGameweeks = gameweeks.filter((gameweek) => gameweek.finished);
+  const completedFixtures = fixtures.filter(
+    (f) => f.finished && f.gameweekId !== null
+  );
+  const completedGwIds = [
+    ...new Set(completedFixtures.map((f) => f.gameweekId!)),
+  ].sort((a, b) => a - b);
   const latestFinishedGwId =
-    finishedGameweeks.length > 0
-      ? finishedGameweeks[finishedGameweeks.length - 1]!.id
+    completedGwIds.length > 0
+      ? completedGwIds[completedGwIds.length - 1]!
       : null;
-  const lastFive = finishedGameweeks.slice(-5);
+  const completedGwSet = new Set(completedGwIds);
+  const lastFive = gameweeks
+    .filter((gameweek) => completedGwSet.has(gameweek.id))
+    .slice(-5);
   const sparkIndex = new Map<number, number>();
   lastFive.forEach((gameweek, index) => {
     sparkIndex.set(gameweek.id, 5 - lastFive.length + index);
@@ -319,40 +335,48 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
   const syncedFixtureIds = new Set<number>();
   const fixtureTeamXg = new Map<number, Map<number, number>>();
 
-  const [statRows, publishedLineupRows, intelConfig] = await Promise.all([
-    finishedGameweeks.length > 0
-      ? prisma.playerGameweekStat.findMany({
-          where: { gameweekId: { in: finishedGameweeks.map((row) => row.id) } },
-          orderBy: [{ gameweekId: "asc" }, { fixtureId: "asc" }],
-          select: {
-            playerId: true,
-            gameweekId: true,
-            fixtureId: true,
-            minutes: true,
-            points: true,
-            goals: true,
-            assists: true,
-            cleanSheet: true,
-            defcon: true,
-            expectedGoals: true,
-            expectedAssists: true,
-            bps: true,
-            bonus: true,
+  const [statRows, publishedLineupRows, intelConfig, matchEvidence, marketIntel] =
+    await Promise.all([
+      completedFixtures.length > 0
+        ? prisma.playerGameweekStat.findMany({
+            where: { fixtureId: { in: completedFixtures.map((f) => f.id) } },
+            orderBy: [{ gameweekId: "asc" }, { fixtureId: "asc" }],
+            select: {
+              playerId: true,
+              gameweekId: true,
+              fixtureId: true,
+              minutes: true,
+              points: true,
+              goals: true,
+              assists: true,
+              cleanSheet: true,
+              defcon: true,
+              expectedGoals: true,
+              expectedAssists: true,
+              bps: true,
+              bonus: true,
+            },
+          })
+        : Promise.resolve([]),
+      prisma.predictedLineup.findMany({
+        where: { gameweekId: transfersGameweekId, status: "PUBLISHED" },
+        select: {
+          teamId: true,
+          players: {
+            where: { isStarting: true },
+            select: { playerId: true },
           },
-        })
-      : Promise.resolve([]),
-    prisma.predictedLineup.findMany({
-      where: { gameweekId: transfersGameweekId, status: "PUBLISHED" },
-      select: {
-        teamId: true,
-        players: {
-          where: { isStarting: true },
-          select: { playerId: true },
         },
-      },
-    }),
-    loadPlannerIntelConfig(),
-  ]);
+      }),
+      loadPlannerIntelConfig(),
+      loadHistoricalMatchEvidence(completedGwIds),
+      loadMarketIntelBundle(),
+    ]);
+  const { startsByMatch, historicalSides } = matchEvidence;
+  const marketFixturesById = buildMarketFixtureMap(marketIntel.odds);
+  const marketPlayerPropsByKey = buildMarketPlayerPropsByKey(marketIntel.odds);
+  const hasMarketFixtures = Object.keys(marketFixturesById).length > 0;
+  const hasMarketProps = Object.keys(marketPlayerPropsByKey).length > 0;
 
   const overrideByPlayerId = new Map<number, PlayerAvailabilityOverrideEntry>();
   for (const ov of intelConfig.availabilityOverrides) {
@@ -388,11 +412,42 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     });
   }
 
+  const kickoffByCompletedFixture = new Map(
+    completedFixtures.map((f) => [f.id, f.kickoffTime?.getTime() ?? 0])
+  );
+  const playedCountByFixture = new Map<number, number>();
+  for (const s of statRows) {
+    if (s.minutes > 0) {
+      playedCountByFixture.set(
+        s.fixtureId,
+        (playedCountByFixture.get(s.fixtureId) ?? 0) + 1
+      );
+    }
+  }
+  statRows.sort(
+    (a, b) =>
+      (kickoffByCompletedFixture.get(a.fixtureId) ?? 0) -
+        (kickoffByCompletedFixture.get(b.fixtureId) ?? 0) ||
+      a.gameweekId - b.gameweekId ||
+      a.fixtureId - b.fixtureId
+  );
+
   for (const stat of statRows) {
+    if ((playedCountByFixture.get(stat.fixtureId) ?? 0) < 22) continue;
     syncedFixtureIds.add(stat.fixtureId);
 
     const statXg = dec(stat.expectedGoals) ?? 0;
-    const statTeamId = playerTeamById.get(stat.playerId);
+    const fxTeams = fixtureTeamsById.get(stat.fixtureId);
+    const verifiedHome = historicalSides.get(`${stat.playerId}/${stat.fixtureId}`);
+    const currentTeam = playerTeamById.get(stat.playerId);
+    const statTeamId =
+      verifiedHome !== undefined
+        ? verifiedHome
+          ? fxTeams?.homeTeamId
+          : fxTeams?.awayTeamId
+        : currentTeam === fxTeams?.homeTeamId || currentTeam === fxTeams?.awayTeamId
+          ? currentTeam
+          : undefined;
     if (statTeamId !== undefined && statXg > 0) {
       let byTeam = fixtureTeamXg.get(stat.fixtureId);
       if (!byTeam) {
@@ -416,18 +471,22 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     }
     gwMins.set(stat.gameweekId, (gwMins.get(stat.gameweekId) ?? 0) + stat.minutes);
 
-    const fxTeams = fixtureTeamsById.get(stat.fixtureId);
     const matchedHome = fxTeams && statTeamId === fxTeams.homeTeamId;
     const matchedAway = fxTeams && statTeamId === fxTeams.awayTeamId;
+    const officialStart = startsByMatch.get(
+      `${stat.playerId}/${stat.fixtureId}/${stat.minutes}`
+    );
     const pointEntry: PlayerGwHistoryPoint = {
       gameweekId: stat.gameweekId,
       fixtureId: stat.fixtureId,
       minutes: stat.minutes,
+      ...(officialStart !== undefined ? { started: officialStart } : {}),
       points: stat.points,
       goals: stat.goals,
       assists: stat.assists,
       cleanSheet: stat.cleanSheet,
       defcon: stat.defcon ?? 0,
+      ...(stat.defcon === null ? { defconMissing: true } : {}),
       expectedGoals: statXg,
       expectedAssists: dec(stat.expectedAssists) ?? 0,
       bps: stat.bps,
@@ -706,7 +765,50 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     clubSynthesisInputs,
     finishedFixtureSamples
   );
-  const strengthAverages = computeLeagueStrengthAverages(strengthMap.values());
+  const baseStrengthAverages = computeLeagueStrengthAverages(strengthMap.values());
+  const strengthAverages = applyMarketAndEloClubCalibration(
+    strengthMap,
+    baseStrengthAverages,
+    fixtures
+      .filter((f) => !f.finished && f.gameweekId !== null)
+      .map((f) => ({ id: f.id, homeTeamId: f.homeTeamId, awayTeamId: f.awayTeamId })),
+    hasMarketFixtures ? marketFixturesById : undefined,
+    marketIntel.clubElo?.eloByTeamId
+  );
+
+  const clubAbsenceByTeam = computeClubAbsenceProfiles(
+    players.map((player) => {
+      const raw = asRawObject(player.raw);
+      const activeOverride = overrideByPlayerId.get(player.id) ?? null;
+      const effectiveAvail = resolveEffectiveStatusWithOverride({
+        status: player.status,
+        chanceOfPlaying: player.chanceOfPlaying,
+        override: activeOverride,
+        openGwId: transfersGameweekId,
+      });
+      return {
+        id: player.id,
+        teamId: player.team.id,
+        positionId: player.position.id,
+        status: effectiveAvail.status,
+        chanceOfPlaying: effectiveAvail.chanceOfPlaying,
+        minutes: player.minutes,
+        expectedGoals: dec(player.expectedGoals) ?? 0,
+        expectedAssists: dec(player.expectedAssists) ?? 0,
+        penaltiesOrder: rawOrder(raw, "penalties_order"),
+        redCards: player.redCards,
+        news: player.news,
+        openGameweekId: transfersGameweekId,
+        referenceTimeMs: nowMs,
+        nextFixtures: nextByTeam.get(player.team.id) ?? [],
+        availabilityOverride: activeOverride
+          ? { gwId: activeOverride.gwId, status: activeOverride.status }
+          : null,
+      };
+    }),
+    minUpcomingGw,
+    Math.min(38, transfersGameweekId + 5)
+  );
 
   const rows: PlayerBoardItem[] = players.map((player) => {
     const teamFinishedFixtures = teamFinished.get(player.team.id) ?? 0;
@@ -841,6 +943,17 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
     }
     const netTransfersEvent = transfersInEvent - transfersOutEvent;
 
+    if (
+      starts > 0 &&
+      playerHist.filter((h) => h.minutes > 0).length === starts &&
+      playerHist.reduce((sum, r) => sum + r.minutes, 0) === player.minutes &&
+      !playerHist.some((h) => h.started === false)
+    ) {
+      for (const row of playerHist) {
+        if (row.minutes > 0) row.started = true;
+      }
+    }
+
     const activeOverride = overrideByPlayerId.get(player.id) ?? null;
     const effectiveAvail = resolveEffectiveStatusWithOverride({
       status: player.status,
@@ -851,6 +964,8 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
 
     const xPtsBreakdown = calculatePlayerNextGwXpts(
       {
+        playerId: player.id,
+        lastKickoffMs: curClubFinished[curClubFinished.length - 1]?.kickoffMs ?? null,
         positionId: player.position.id,
         teamId: player.team.id,
         nowCost: player.nowCost,
@@ -860,6 +975,9 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
           ? { gwId: activeOverride.gwId, status: activeOverride.status }
           : null,
         ...(hasMatchContexts ? { matchContextByTeamGw } : {}),
+        ...(hasMarketFixtures ? { marketFixturesById } : {}),
+        ...(hasMarketProps ? { marketPlayerPropsByKey } : {}),
+        clubAbsence: clubAbsenceByTeam.get(player.team.id) ?? null,
         minutes: player.minutes,
         starts,
         teamFinishedFixtures,
@@ -1026,7 +1144,7 @@ export async function queryPlayerBoard(): Promise<Fresh<PlayerBoardItem[]>> {
   return { data: rows, meta };
 }
 
-export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v16"], {
+export const getPlayerBoard = cachedRead(queryPlayerBoard, ["player-board-v21"], {
   revalidate: 3600,
   tags: [TAGS.bootstrap, TAGS.fixtures, TAGS.content],
 });

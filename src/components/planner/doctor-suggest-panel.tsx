@@ -2,11 +2,18 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 import {
+  ArrowRight,
+  Ban,
   Check,
   ChevronDown,
+  ChevronUp,
   Compass,
   Crown,
   Flame,
+  Layers,
+  Lock,
+  Radar,
+  Route,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -33,9 +40,11 @@ import type {
   DoctorComboPlan,
   DoctorComboPlanKind,
   DoctorRouteTimingKind,
+  DoctorStrategyStyle,
   DoctorSuggestReport,
   DoctorTargetRouteKind,
   DoctorTransferLeg,
+  DoctorUserConstraints,
   PlannerDataset,
   PlannerGwFixtureTile,
   PlannerNextGwSlot,
@@ -43,6 +52,9 @@ import type {
   PlannerTransferMove,
   ResolvedPlannerGwState,
   SmartUpgradeReasonKind,
+  SquadXrayReasonCode,
+  SquadXrayReplacementBucket,
+  SquadXrayVerdict,
 } from "@/lib/planner-types";
 import {
   normalizeSearchToken,
@@ -51,7 +63,8 @@ import {
 import type { FplChipCode } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 
-type SuggestSubMode = "advice" | "unlock";
+type SuggestSubMode = "advice" | "xray" | "unlock";
+type XrayFilterMode = "all" | "sell" | "hold";
 
 const FDR_PILL_CLASSES: Record<number, string> = {
   1: "bg-fdr-1 text-white",
@@ -241,6 +254,105 @@ function routeTimingLabel(
   }
 }
 
+function xrayVerdictBadge(
+  verdict: SquadXrayVerdict,
+  xrayCopy: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["xray"]
+): { label: string; toneClass: string } {
+  switch (verdict) {
+    case "urgent_sell":
+      return {
+        label: xrayCopy.verdictUrgent,
+        toneClass: "bg-danger/12 text-danger",
+      };
+    case "sell_candidate":
+      return {
+        label: xrayCopy.verdictSell,
+        toneClass: "bg-gold-soft text-gold-strong",
+      };
+    case "watch":
+      return {
+        label: xrayCopy.verdictWatch,
+        toneClass: "bg-sky-soft text-sky-strong",
+      };
+    case "hold_now":
+      return {
+        label: xrayCopy.verdictHold,
+        toneClass: "bg-pitch-soft text-pitch-strong",
+      };
+    case "core_lock":
+      return {
+        label: xrayCopy.verdictCore,
+        toneClass: "bg-navy/10 text-navy",
+      };
+  }
+}
+
+function xrayReasonLabel(
+  code: SquadXrayReasonCode,
+  gw: number,
+  reasons: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["xray"]["reasons"]
+): string {
+  switch (code) {
+    case "injured_or_suspended":
+      return reasons.injuredOrSuspended;
+    case "blank_gw":
+      return format(reasons.blankGw, { gw });
+    case "dropped_or_fringe":
+      return reasons.droppedOrFringe;
+    case "rotation_risk":
+      return reasons.rotationRisk;
+    case "cold_and_tough_run":
+      return reasons.coldAndToughRun;
+    case "cold_form":
+      return reasons.coldForm;
+    case "tough_run_ahead":
+      return reasons.toughRunAhead;
+    case "franchise_anchor":
+      return reasons.franchiseAnchor;
+    case "blazing_form":
+      return reasons.blazingForm;
+    case "easy_fixture_now":
+      return format(reasons.easyFixtureNow, { gw });
+    case "easy_run_ahead":
+      return reasons.easyRunAhead;
+    case "dgw_ahead":
+      return reasons.dgwAhead;
+    case "strong_value_starter":
+      return reasons.strongValueStarter;
+    case "reliable_gk":
+      return reasons.reliableGk;
+    case "bench_fodder_hold":
+      return reasons.benchFodderHold;
+    case "fixture_turn_watch":
+      return reasons.fixtureTurnWatch;
+    case "solid_bench_cover":
+      return reasons.solidBenchCover;
+  }
+}
+
+function xrayBucketLabel(
+  bucket: SquadXrayReplacementBucket,
+  xrayCopy: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["xray"]
+): { label: string; toneClass: string } {
+  switch (bucket) {
+    case "safest":
+      return {
+        label: xrayCopy.bucketSafest,
+        toneClass: "bg-pitch-soft text-pitch-strong",
+      };
+    case "upside":
+      return {
+        label: xrayCopy.bucketUpside,
+        toneClass: "bg-sky-soft text-sky-strong",
+      };
+    case "value":
+      return {
+        label: xrayCopy.bucketValue,
+        toneClass: "bg-gold-soft text-gold-strong",
+      };
+  }
+}
+
 function HorizonSlotStrip({
   slots,
   homeCode,
@@ -288,12 +400,16 @@ function LegComparisonBlock({
   horizonGwsCount,
   dictionary,
   onOpenPlayerDossier,
+  onLockOutPlayer,
+  onExcludeInPlayer,
 }: {
   leg: DoctorTransferLeg;
   gw: number;
   horizonGwsCount: number;
   dictionary: ReturnType<typeof getDictionary>;
   onOpenPlayerDossier: (playerId: number) => void;
+  onLockOutPlayer?: (playerId: number) => void;
+  onExcludeInPlayer?: (playerId: number) => void;
 }) {
   const dsCopy = dictionary.planner.doctorSuggest;
   const marketCopy = dictionary.planner.market;
@@ -373,20 +489,33 @@ function LegComparisonBlock({
             </span>
           </button>
 
-          <div className="flex shrink-0 flex-col items-end gap-0.5 whitespace-nowrap text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums">
-            <span>
-              {format(dsCopy.plans.gwXpShort, {
-                gw,
-                pts: leg.outGwXpts.toFixed(1),
-              })}
-            </span>
-            {horizonGwsCount > 1 ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex flex-col items-end gap-0.5 whitespace-nowrap text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums">
               <span>
-                {format(dsCopy.plans.horizonXpShort, {
-                  gws: horizonGwsCount,
-                  pts: leg.outHorizonXpts.toFixed(1),
+                {format(dsCopy.plans.gwXpShort, {
+                  gw,
+                  pts: leg.outGwXpts.toFixed(1),
                 })}
               </span>
+              {horizonGwsCount > 1 ? (
+                <span>
+                  {format(dsCopy.plans.horizonXpShort, {
+                    gws: horizonGwsCount,
+                    pts: leg.outHorizonXpts.toFixed(1),
+                  })}
+                </span>
+              ) : null}
+            </div>
+            {onLockOutPlayer ? (
+              <button
+                type="button"
+                title={dsCopy.controls.lockPlayerTitle}
+                aria-label={dsCopy.controls.lockPlayerTitle}
+                onClick={() => onLockOutPlayer(leg.outPlayer.player.id)}
+                className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-white text-navy/70 transition-colors hover:border-navy/40 hover:bg-navy hover:text-pitch focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <Lock aria-hidden="true" className="size-3" />
+              </button>
             ) : null}
           </div>
         </div>
@@ -445,20 +574,33 @@ function LegComparisonBlock({
             </span>
           </button>
 
-          <div className="flex shrink-0 flex-col items-end gap-0.5 whitespace-nowrap text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong tabular-nums">
-            <span>
-              {format(dsCopy.plans.gwXpShort, {
-                gw,
-                pts: leg.inGwXpts.toFixed(1),
-              })}
-            </span>
-            {horizonGwsCount > 1 ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex flex-col items-end gap-0.5 whitespace-nowrap text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong tabular-nums">
               <span>
-                {format(dsCopy.plans.horizonXpShort, {
-                  gws: horizonGwsCount,
-                  pts: leg.inHorizonXpts.toFixed(1),
+                {format(dsCopy.plans.gwXpShort, {
+                  gw,
+                  pts: leg.inGwXpts.toFixed(1),
                 })}
               </span>
+              {horizonGwsCount > 1 ? (
+                <span>
+                  {format(dsCopy.plans.horizonXpShort, {
+                    gws: horizonGwsCount,
+                    pts: leg.inHorizonXpts.toFixed(1),
+                  })}
+                </span>
+              ) : null}
+            </div>
+            {onExcludeInPlayer ? (
+              <button
+                type="button"
+                title={dsCopy.controls.excludePlayerTitle}
+                aria-label={dsCopy.controls.excludePlayerTitle}
+                onClick={() => onExcludeInPlayer(leg.inPlayer.id)}
+                className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-slate-50 text-muted-foreground transition-colors hover:border-danger/40 hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <Ban aria-hidden="true" className="size-3" />
+              </button>
             ) : null}
           </div>
         </div>
@@ -592,7 +734,7 @@ function CaptainPickCard({
           "mt-2 inline-flex h-7 w-full cursor-pointer items-center justify-center gap-1 rounded-lg text-chip-gw font-extrabold transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
           pick.isCurrentCaptain
             ? "cursor-default border border-pitch-strong/30 bg-pitch-soft text-pitch-strong"
-            : "bg-navy text-white hover:bg-navy-light"
+            : "btn-tactile-navy active:translate-y-px active:scale-[0.985]"
         )}
       >
         {pick.isCurrentCaptain ? (
@@ -613,24 +755,38 @@ export function DoctorSuggestPanel({
   dataset,
   gwState,
   report,
+  doctorConstraints,
+  isMilpLoading = false,
+  onToggleDoctorLock,
+  onToggleDoctorExclude,
+  onChangeDoctorStyle,
+  onClearDoctorConstraints,
   priceSignalsById,
   plannedChipsByGw,
   isFreeSetupGw,
   onExecuteComboMoves,
   onSwapStarterBench,
   onMakeCaptain,
+  onActivateChip,
   onOpenPlayerDossier,
 }: {
   locale: Locale;
   dataset: PlannerDataset;
   gwState: ResolvedPlannerGwState;
   report: DoctorSuggestReport;
+  doctorConstraints?: DoctorUserConstraints;
+  isMilpLoading?: boolean;
+  onToggleDoctorLock?: (playerId: number) => void;
+  onToggleDoctorExclude?: (playerId: number) => void;
+  onChangeDoctorStyle?: (style: DoctorStrategyStyle) => void;
+  onClearDoctorConstraints?: () => void;
   priceSignalsById?: PlannerPriceSignalMap;
   plannedChipsByGw?: Partial<Record<number, FplChipCode | null>>;
   isFreeSetupGw: boolean;
   onExecuteComboMoves: (moves: ReadonlyArray<PlannerTransferMove>) => void;
   onSwapStarterBench: (starterId: number, benchId: number) => boolean;
   onMakeCaptain: (playerId: number) => void;
+  onActivateChip?: (chip: FplChipCode) => void;
   onOpenPlayerDossier: (playerId: number) => void;
 }) {
   const dictionary = getDictionary(locale);
@@ -641,13 +797,28 @@ export function DoctorSuggestPanel({
   const awayCode = dictionary.fdr.table.awaySuffix;
 
   const [subMode, setSubMode] = useState<SuggestSubMode>("advice");
-  const [showMoreSingles, setShowMoreSingles] = useState(false);
+  const [xrayFilter, setXrayFilter] = useState<XrayFilterMode>("all");
+  const [expandedXrayId, setExpandedXrayId] = useState<number | null>(null);
   const [unlockSearch, setUnlockSearch] = useState("");
   const deferredUnlockSearch = useDeferredValue(unlockSearch);
   const [selectedTargetId, setSelectedTargetId] = useState<number | null>(null);
+  const [roadmapOpen, setRoadmapOpen] = useState(false);
+
+  const playerByIdMap = useMemo(
+    () => new Map(dataset.players.map((p) => [p.id, p])),
+    [dataset.players]
+  );
+  const activeStyle: DoctorStrategyStyle = doctorConstraints?.style ?? "balanced";
+  const lockedIds = doctorConstraints?.lockedPlayerIds ?? [];
+  const excludedIds = doctorConstraints?.excludedPlayerIds ?? [];
+  const hasActiveFilters = lockedIds.length > 0 || excludedIds.length > 0;
 
   const gw = gwState.gameweekId;
   const nextGw = Math.min(FPL_FINAL_GW, gw + 1);
+  const gwDeadlineIso = useMemo(
+    () => dataset.gameweeks.find((g) => g.id === gw)?.deadlineTime ?? null,
+    [dataset.gameweeks, gw]
+  );
 
   const squadIdsSet = useMemo(
     () => new Set(gwState.squad.map((s) => s.player.id)),
@@ -734,12 +905,50 @@ export function DoctorSuggestPanel({
           body: format(v.chipActiveBody, { gw }),
           pillClass: "bg-pitch text-navy-deep",
         };
-      case "crisis_chip":
+      case "crisis_chip": {
+        const reason = report.recommendedChipReason ?? "injuries_crisis";
+        if (reason === "squad_collision") {
+          return {
+            title: format(v.crisisCollisionTitle, {
+              count: report.collisionStartersCount ?? report.crisisCount,
+            }),
+            body: format(v.crisisCollisionBody, { chip: chipName }),
+            pillClass: "bg-gold text-navy-deep",
+          };
+        }
+        if (reason === "gw_bottleneck") {
+          return {
+            title: format(v.crisisBottleneckTitle, {
+              count: report.crisisCount,
+            }),
+            body: format(v.crisisBottleneckBody, { chip: chipName }),
+            pillClass: "bg-gold text-navy-deep",
+          };
+        }
+        if (reason === "horizon_decay") {
+          return {
+            title: format(v.crisisDecayTitle, {
+              count: report.crisisCount,
+            }),
+            body: format(v.crisisDecayBody, { chip: chipName }),
+            pillClass: "bg-gold text-navy-deep",
+          };
+        }
+        if (reason === "blank_wave") {
+          return {
+            title: format(v.crisisBlankTitle, {
+              count: report.crisisCount,
+            }),
+            body: format(v.crisisBlankBody, { chip: chipName }),
+            pillClass: "bg-gold text-navy-deep",
+          };
+        }
         return {
           title: format(v.crisisChipTitle, { count: report.crisisCount }),
           body: format(v.crisisChipBody, { chip: chipName }),
           pillClass: "bg-gold text-navy-deep",
         };
+      }
       case "max_ft_use":
         return {
           title: v.maxFtTitle,
@@ -750,6 +959,12 @@ export function DoctorSuggestPanel({
         return {
           title: v.rollFtTitle,
           body: format(v.rollFtBody, { nextFt: report.nextGwFtIfRoll }),
+          pillClass: "bg-sky-bright text-navy-deep",
+        };
+      case "keep_squad":
+        return {
+          title: v.keepSquadTitle,
+          body: format(v.keepSquadBody, { gw }),
           pillClass: "bg-sky-bright text-navy-deep",
         };
       case "take_hit":
@@ -776,6 +991,8 @@ export function DoctorSuggestPanel({
     chipsCopy.names,
     report.verdictKind,
     report.recommendedChipCode,
+    report.recommendedChipReason,
+    report.collisionStartersCount,
     report.crisisCount,
     report.nextGwFtIfRoll,
     report.horizonGwsCount,
@@ -794,38 +1011,68 @@ export function DoctorSuggestPanel({
   }
 
   const renderPriceUrgencyBadge = (
-    legs: ReadonlyArray<DoctorTransferLeg>
+    legs: ReadonlyArray<DoctorTransferLeg>,
+    bankAfterTenths?: number
   ) => {
     const outIds = legs.map((l) => l.outPlayer.player.id);
     const inIds = legs.map((l) => l.inPlayer.id);
-    const res = resolveTransferPriceUrgency(outIds, inIds, priceSignalsById);
+    const outSellingPrices: Record<
+      number,
+      { purchasePrice: number; nowCost: number }
+    > = {};
+    for (const l of legs) {
+      outSellingPrices[l.outPlayer.player.id] = {
+        purchasePrice: l.outPlayer.purchasePrice,
+        nowCost: l.outPlayer.player.nowCost,
+      };
+    }
+    const res = resolveTransferPriceUrgency(outIds, inIds, priceSignalsById, {
+      bankAfterTenths,
+      outSellingPrices,
+      deadlineIso: gwDeadlineIso,
+    });
     if (!res || !res.playerName || res.urgency === "safe_to_wait") {
       return null;
     }
+    const hasShortfall =
+      typeof res.shortfallTenths === "number" && res.shortfallTenths > 0;
     const isRise = res.urgency === "buy_tonight";
     return (
       <span
         className={cn(
           "rounded-md px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold",
-          isRise
-            ? "bg-gold-soft text-navy"
-            : "bg-destructive/12 text-destructive"
+          hasShortfall
+            ? "bg-destructive/12 text-destructive"
+            : isRise
+              ? "bg-gold-soft text-navy"
+              : "bg-destructive/12 text-destructive"
         )}
       >
-        {format(
-          isRise ? dsCopy.plans.priceBuyTonight : dsCopy.plans.priceSellTonight,
-          { player: res.playerName }
-        )}
+        {hasShortfall
+          ? format(dsCopy.plans.priceShortfall, {
+              player: res.playerName,
+              shortfall: ((res.shortfallTenths ?? 0) / 10).toFixed(1),
+            })
+          : format(
+              isRise
+                ? dsCopy.plans.priceBuyTonight
+                : dsCopy.plans.priceSellTonight,
+              { player: res.playerName }
+            )}
       </span>
     );
   };
 
-  const renderPlanCard = (plan: DoctorComboPlan, idx: number) => {
+  const renderPlanCard = (plan: DoctorComboPlan) => {
     const netVal = plan.horizonXiNetGain;
     const netSign = netVal >= 0 ? "+" : "";
     const gwSign = plan.gwXiNetGain >= 0 ? "+" : "";
-    const labelTitle = idx === 0 ? dsCopy.plans.planA : dsCopy.plans.planB;
-    const subTag = planKindLabel(plan.planKind, dsCopy.plans);
+    const labelTitle =
+      plan.movesCount === 1 ? dsCopy.plans.planSingle : dsCopy.plans.planA;
+    const subTag =
+      plan.movesCount === 3
+        ? dsCopy.plans.kindMiniRebuild3
+        : planKindLabel(plan.planKind, dsCopy.plans);
 
     return (
       <div key={plan.id} className="doctor-plan-card rounded-2xl p-2.5 sm:p-3">
@@ -850,7 +1097,7 @@ export function DoctorSuggestPanel({
                 ? dsCopy.plans.freeTag
                 : format(dsCopy.plans.hitTag, { cost: plan.extraHitCost })}
             </span>
-            {renderPriceUrgencyBadge(plan.legs)}
+            {renderPriceUrgencyBadge(plan.legs, plan.bankAfterTenths)}
           </div>
 
           <button
@@ -863,7 +1110,7 @@ export function DoctorSuggestPanel({
                 }))
               )
             }
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-pitch px-2.5 text-xs font-extrabold text-navy-deep shadow-2xs transition-colors hover:bg-pitch-hover focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="btn-tactile-pitch inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             <Sparkles aria-hidden="true" className="size-3 shrink-0" />
             <span>{dsCopy.plans.applyPlan}</span>
@@ -880,6 +1127,8 @@ export function DoctorSuggestPanel({
               horizonGwsCount={plan.horizonGwsCount}
               dictionary={dictionary}
               onOpenPlayerDossier={onOpenPlayerDossier}
+              onLockOutPlayer={onToggleDoctorLock}
+              onExcludeInPlayer={onToggleDoctorExclude}
             />
           ))}
         </div>
@@ -931,22 +1180,50 @@ export function DoctorSuggestPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      {/* Sub-Navigation Bar: `GW Strategy` vs `Get Player` */}
+      {/* Sub-Navigation Bar: `GW Strategy` vs `15-Man X-Ray` vs `Get Player` */}
       <div className="shrink-0 border-b border-border bg-slate-50/75 px-3 py-2">
-        <div className="fdr-segmented-track grid grid-cols-2 gap-1 rounded-xl p-1">
+        <div className="fdr-segmented-track grid grid-cols-3 gap-1 rounded-xl p-1">
           <button
             type="button"
             aria-pressed={subMode === "advice"}
             onClick={() => setSubMode("advice")}
             className={cn(
-              "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-xs font-extrabold transition-all",
+              "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded-lg px-1.5 py-1 text-[length:var(--text-gw-sub)] font-extrabold transition-all",
               subMode === "advice"
                 ? "fdr-pill-active-pitch"
                 : "text-navy/75 hover:text-navy"
             )}
           >
-            <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
+            <Sparkles aria-hidden="true" className="size-3 shrink-0" />
             <span className="truncate">{dsCopy.modeAdvice}</span>
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={subMode === "xray"}
+            onClick={() => setSubMode("xray")}
+            className={cn(
+              "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded-lg px-1.5 py-1 text-[length:var(--text-gw-sub)] font-extrabold transition-all",
+              subMode === "xray"
+                ? "fdr-pill-active-pitch"
+                : "text-navy/75 hover:text-navy"
+            )}
+          >
+            <Radar aria-hidden="true" className="size-3 shrink-0" />
+            <span className="truncate">{dsCopy.modeXray}</span>
+            {report.squadXray &&
+            report.squadXray.urgentCount + report.squadXray.sellCandidateCount > 0 ? (
+              <span
+                className={cn(
+                  "rounded-full px-1 py-0 text-[length:var(--text-gw-sub)] leading-tight font-extrabold tabular-nums",
+                  subMode === "xray"
+                    ? "bg-navy-deep/20 text-navy-deep"
+                    : "bg-gold-soft text-gold-strong"
+                )}
+              >
+                {report.squadXray.urgentCount + report.squadXray.sellCandidateCount}
+              </span>
+            ) : null}
           </button>
 
           <button
@@ -954,13 +1231,13 @@ export function DoctorSuggestPanel({
             aria-pressed={subMode === "unlock"}
             onClick={() => setSubMode("unlock")}
             className={cn(
-              "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-xs font-extrabold transition-all",
+              "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded-lg px-1.5 py-1 text-[length:var(--text-gw-sub)] font-extrabold transition-all",
               subMode === "unlock"
                 ? "fdr-pill-active-pitch"
                 : "text-navy/75 hover:text-navy"
             )}
           >
-            <Compass aria-hidden="true" className="size-3.5 shrink-0" />
+            <Compass aria-hidden="true" className="size-3 shrink-0" />
             <span className="truncate">{dsCopy.modeUnlock}</span>
           </button>
         </div>
@@ -1006,6 +1283,29 @@ export function DoctorSuggestPanel({
             <p className="mt-0.5 text-xs leading-relaxed text-white/80">
               {verdictContent.body}
             </p>
+
+            {/* 1-Tap Chip Activation CTA when Doctor Recommends Free Hit / Wildcard */}
+            {report.verdictKind === "crisis_chip" &&
+            report.recommendedChipCode &&
+            onActivateChip ? (
+              <div className="mt-2.5">
+                <button
+                  type="button"
+                  onClick={() => onActivateChip(report.recommendedChipCode!)}
+                  className="btn-tactile-pitch inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  <Zap aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span>
+                    {format(dsCopy.verdict.activateChipCta, {
+                      chip:
+                        report.recommendedChipCode === "wildcard"
+                          ? chipsCopy.names.wildcard
+                          : chipsCopy.names.freehit,
+                    })}
+                  </span>
+                </button>
+              </div>
+            ) : null}
 
             {/* Planned-Chip Horizon Notice (Dead-End WC / Skip FH / Prep BB) */}
             {report.plannedChipContext ? (
@@ -1095,6 +1395,195 @@ export function DoctorSuggestPanel({
             ) : null}
           </div>
 
+          {/* 1.5 Strategy Mode Selector + Active Lock/Exclude Chips + MILP Status */}
+          {onChangeDoctorStyle || hasActiveFilters || isMilpLoading || report.milpSummary ? (
+            <div className="space-y-2">
+              {onChangeDoctorStyle ? (
+                <div className="flex items-center justify-between gap-2">
+                  <div className="fdr-segmented-track grid flex-1 grid-cols-3 gap-1 rounded-xl p-0.5">
+                    {(
+                      [
+                        { id: "safe", label: dsCopy.controls.styleSafe },
+                        { id: "balanced", label: dsCopy.controls.styleBalanced },
+                        { id: "differential", label: dsCopy.controls.styleDifferential },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={activeStyle === opt.id}
+                        onClick={() => onChangeDoctorStyle(opt.id)}
+                        className={cn(
+                          "inline-flex h-7 cursor-pointer items-center justify-center rounded-lg px-2 text-[length:var(--text-gw-sub)] font-extrabold transition-all",
+                          activeStyle === opt.id
+                            ? "fdr-pill-active text-white"
+                            : "text-navy/70 hover:text-navy"
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {isMilpLoading ? (
+                <div className="flex items-center gap-1.5 px-1 text-[length:var(--text-gw-sub)] font-bold text-navy/75">
+                  <Sparkles aria-hidden="true" className="size-3 shrink-0 animate-pulse text-pitch-strong" />
+                  <span>{dsCopy.controls.milpOptimizing}</span>
+                </div>
+              ) : report.milpSummary && report.milpSummary.roadmap.length >= 2 ? (
+                <div className="rounded-xl border border-border/80 bg-slate-50/80">
+                  <button
+                    type="button"
+                    aria-expanded={roadmapOpen}
+                    onClick={() => setRoadmapOpen((v) => !v)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-2 text-start text-[length:var(--text-gw-sub)] font-extrabold text-navy transition-colors hover:bg-slate-100/80"
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <Route aria-hidden="true" className="size-3.5 shrink-0 text-pitch-strong" />
+                      <span className="truncate">
+                        {report.milpSummary.totalHorizonXiNetGain !== 0
+                          ? format(dsCopy.roadmap.toggleOpen, {
+                              gws: report.milpSummary.roadmap.length,
+                              sign: report.milpSummary.totalHorizonXiNetGain >= 0 ? "+" : "",
+                              pts: report.milpSummary.totalHorizonXiNetGain.toFixed(1),
+                            })
+                          : format(dsCopy.roadmap.toggleOpenFlat, {
+                              gws: report.milpSummary.roadmap.length,
+                            })}
+                      </span>
+                    </span>
+                    {roadmapOpen ? (
+                      <ChevronUp aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                    ) : (
+                      <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                    )}
+                  </button>
+
+                  {roadmapOpen ? (
+                    <div className="divide-y divide-border/60 border-t border-border/60 px-2.5 py-1.5">
+                      {report.milpSummary.roadmap.map((step) => (
+                        <div
+                          key={step.gameweekId}
+                          className="flex items-start justify-between gap-2 py-1.5 text-[length:var(--text-gw-sub)]"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className="font-heading font-extrabold text-navy">
+                                {format(dsCopy.roadmap.gwLabel, { gw: step.gameweekId })}
+                              </span>
+                              <span className="rounded-xs bg-navy/8 px-1 py-0.5 font-bold text-navy/80 tabular-nums">
+                                {format(dsCopy.roadmap.ftBadge, { count: step.freeTransfersBefore })}
+                              </span>
+                              {step.hitsTaken > 0 ? (
+                                <span className="rounded-xs bg-gold-soft px-1 py-0.5 font-extrabold text-gold-strong tabular-nums">
+                                  {format(dsCopy.roadmap.hitBadge, { cost: step.hitsTaken * 4 })}
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="mt-0.5 truncate font-semibold text-navy/85">
+                              {step.moves.length === 0
+                                ? dsCopy.roadmap.rollLabel
+                                : step.moves
+                                    .map((m) => `${m.outPlayer.webName} → ${m.inPlayer.webName}`)
+                                    .join(" + ")}
+                            </p>
+                          </div>
+
+                          <div className="shrink-0 text-end tabular-nums">
+                            <span className="block font-heading font-extrabold text-pitch-strong">
+                              {format(dsCopy.roadmap.xiPts, {
+                                pts: step.projectedXiXpts.toFixed(1),
+                              })}
+                            </span>
+                            {step.captainName ? (
+                              <span className="block truncate font-semibold text-muted-foreground">
+                                {format(dsCopy.roadmap.captainTag, { name: step.captainName })}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {hasActiveFilters ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {lockedIds.map((pid) => {
+                    const p = playerByIdMap.get(pid);
+                    if (!p) return null;
+                    return (
+                      <button
+                        key={`lock-${pid}`}
+                        type="button"
+                        onClick={() => onToggleDoctorLock?.(pid)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-navy/20 bg-navy/8 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-navy transition-colors hover:bg-navy/15"
+                      >
+                        <Lock aria-hidden="true" className="size-2.5 text-pitch-strong" />
+                        <span>{format(dsCopy.controls.lockedChip, { name: p.webName })}</span>
+                        <X aria-hidden="true" className="size-2.5 opacity-70" />
+                      </button>
+                    );
+                  })}
+                  {excludedIds.map((pid) => {
+                    const p = playerByIdMap.get(pid);
+                    if (!p) return null;
+                    return (
+                      <button
+                        key={`excl-${pid}`}
+                        type="button"
+                        onClick={() => onToggleDoctorExclude?.(pid)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-danger/25 bg-danger/10 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-danger transition-colors hover:bg-danger/15"
+                      >
+                        <Ban aria-hidden="true" className="size-2.5" />
+                        <span>{format(dsCopy.controls.excludedChip, { name: p.webName })}</span>
+                        <X aria-hidden="true" className="size-2.5 opacity-70" />
+                      </button>
+                    );
+                  })}
+                  {onClearDoctorConstraints ? (
+                    <button
+                      type="button"
+                      onClick={onClearDoctorConstraints}
+                      className="cursor-pointer px-1 text-[length:var(--text-gw-sub)] font-extrabold text-muted-foreground underline underline-offset-2 hover:text-navy"
+                    >
+                      {dsCopy.controls.clearAll}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* 1-Tap Entry Strip into Full 15-Player Squad X-Ray */}
+              {report.squadXray ? (
+                <button
+                  type="button"
+                  onClick={() => setSubMode("xray")}
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border/80 bg-slate-50/85 px-2.5 py-2 text-start text-[length:var(--text-gw-sub)] font-extrabold text-navy transition-colors hover:bg-slate-100/90"
+                >
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <Radar aria-hidden="true" className="size-3.5 shrink-0 text-pitch-strong" />
+                    <span className="truncate">
+                      {format(dsCopy.xray.quickLink, {
+                        sell:
+                          report.squadXray.urgentCount +
+                          report.squadXray.sellCandidateCount,
+                        hold:
+                          report.squadXray.holdCount + report.squadXray.coreCount,
+                      })}
+                    </span>
+                  </span>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-muted-foreground rtl:rotate-180"
+                  />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
           {/* 2. Compact Captaincy Hub: Normal vs Differential */}
           {report.captaincy.normal || report.captaincy.aggressive ? (
             <section className="space-y-1.5">
@@ -1144,28 +1633,166 @@ export function DoctorSuggestPanel({
             </section>
           ) : null}
 
-          {/* 3. Best 2 Transfer Combos (`Option 1` & `Option 2`) */}
-          <section className="space-y-2">
-            <div className="flex items-center gap-1.5 px-0.5">
-              <TrendingUp
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-pitch-strong"
-              />
-              <h4 className="font-sans text-xs font-extrabold text-navy">
-                {report.verdictKind === "roll_ft"
-                  ? dsCopy.plans.optionalHeading
-                  : dsCopy.plans.heading}
-              </h4>
-            </div>
+          {/* 2.5 Full Wildcard / Free Hit 15-Player Rebuild Card */}
+          {report.chipRebuildPlan && report.chipRebuildPlan.movesCount > 0 ? (() => {
+            const rebuild = report.chipRebuildPlan;
+            const gwGainSign = rebuild.gwXiNetGain >= 0 ? "+" : "";
+            const horGainSign = rebuild.horizonXiNetGain >= 0 ? "+" : "";
+            const shownChanges = rebuild.topChanges.slice(0, 5);
+            const remainingSwaps = Math.max(
+              0,
+              rebuild.movesCount - shownChanges.length
+            );
+            return (
+              <section className="doctor-plan-card rounded-2xl border border-pitch-strong/35 p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-pitch-soft px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong">
+                      <Layers aria-hidden="true" className="size-3 shrink-0" />
+                      <span>
+                        {rebuild.chip === "wildcard"
+                          ? dsCopy.rebuild.wcBadge
+                          : format(dsCopy.rebuild.fhBadge, { gw })}
+                      </span>
+                    </span>
+                    <p className="mt-1 text-xs font-extrabold text-navy tabular-nums">
+                      {format(dsCopy.rebuild.summary, {
+                        moves: rebuild.movesCount,
+                        kept: rebuild.keptCount,
+                      })}
+                    </p>
+                  </div>
 
-            {report.comboPlans.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border bg-slate-50 p-4 text-center text-xs font-semibold leading-relaxed text-muted-foreground">
-                {marketCopy.smartEmpty}
+                  <button
+                    type="button"
+                    onClick={() => onExecuteComboMoves(rebuild.moves)}
+                    className="btn-tactile-pitch inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  >
+                    <Sparkles aria-hidden="true" className="size-3 shrink-0" />
+                    <span>{dsCopy.rebuild.applyRebuild}</span>
+                  </button>
+                </div>
+
+                {/* Top Headline Swaps */}
+                {shownChanges.length > 0 ? (
+                  <div className="mt-2 space-y-1">
+                    {shownChanges.map((ch) => (
+                      <div
+                        key={`rb-${ch.outPlayer.id}-${ch.inPlayer.id}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-slate-50/80 px-2 py-1 text-[length:var(--text-gw-sub)]"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                          <span
+                            dir="ltr"
+                            className="truncate font-bold text-muted-foreground line-through"
+                          >
+                            {ch.outPlayer.webName}
+                          </span>
+                          <ArrowRight
+                            aria-hidden="true"
+                            className="size-3 shrink-0 text-pitch-strong rtl:rotate-180"
+                          />
+                          <span
+                            dir="ltr"
+                            className="truncate font-extrabold text-navy"
+                          >
+                            {ch.inPlayer.webName}
+                          </span>
+                        </div>
+                        <span
+                          dir="ltr"
+                          className="shrink-0 font-heading font-extrabold text-pitch-strong tabular-nums"
+                        >
+                          {rebuild.horizonGwsCount > 1
+                            ? `${ch.horizonDelta >= 0 ? "+" : ""}${ch.horizonDelta.toFixed(1)}`
+                            : `${ch.gwDelta >= 0 ? "+" : ""}${ch.gwDelta.toFixed(1)}`}
+                        </span>
+                      </div>
+                    ))}
+                    {remainingSwaps > 0 ? (
+                      <p className="px-1 text-[length:var(--text-gw-sub)] font-bold text-muted-foreground">
+                        {format(dsCopy.rebuild.moreSwaps, {
+                          count: remainingSwaps,
+                        })}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {/* Rebuild Summary Strip */}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-border/60 pt-2 text-[length:var(--text-gw-sub)] font-bold tabular-nums">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md bg-pitch-soft px-1.5 py-0.5 font-extrabold text-pitch-strong">
+                      {rebuild.horizonGwsCount > 1
+                        ? format(dsCopy.plans.netHorizonBadge, {
+                            sign: horGainSign,
+                            pts: rebuild.horizonXiNetGain.toFixed(1),
+                            gws: rebuild.horizonGwsCount,
+                          })
+                        : format(dsCopy.plans.netSingleGwBadge, {
+                            sign: gwGainSign,
+                            pts: rebuild.gwXiNetGain.toFixed(1),
+                            gw,
+                          })}
+                    </span>
+                    {rebuild.horizonGwsCount > 1 ? (
+                      <span className="text-muted-foreground">
+                        {format(dsCopy.plans.gwImpactSub, {
+                          gw,
+                          sign: gwGainSign,
+                          pts: rebuild.gwXiNetGain.toFixed(1),
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="ms-auto flex items-center gap-2 whitespace-nowrap text-navy/80">
+                    <span>
+                      {format(dsCopy.rebuild.benchCost, {
+                        value: (rebuild.benchCostTenths / 10).toFixed(1),
+                      })}
+                    </span>
+                    <span>
+                      {format(dsCopy.plans.bankAfterSub, {
+                        value: (rebuild.bankAfterTenths / 10).toFixed(1),
+                      })}
+                    </span>
+                  </div>
+                </div>
+              </section>
+            );
+          })() : null}
+
+          {/* 3. Best Transfer Plans (Strict Max-2; Hidden Completely on Clean Roll / Keep Squad) */}
+          {report.comboPlans.length > 0 ||
+          (report.verdictKind !== "roll_ft" &&
+            report.verdictKind !== "avoid_hit" &&
+            report.verdictKind !== "keep_squad" &&
+            !report.chipRebuildPlan) ? (
+            <section className="space-y-2">
+              <div className="flex items-center gap-1.5 px-0.5">
+                <TrendingUp
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-pitch-strong"
+                />
+                <h4 className="font-sans text-xs font-extrabold text-navy">
+                  {report.verdictKind === "roll_ft" ||
+                  report.verdictKind === "avoid_hit" ||
+                  report.verdictKind === "keep_squad"
+                    ? dsCopy.plans.optionalHeading
+                    : dsCopy.plans.heading}
+                </h4>
               </div>
-            ) : (
-              report.comboPlans.map((plan, idx) => renderPlanCard(plan, idx))
-            )}
-          </section>
+
+              {report.comboPlans.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border bg-slate-50 p-4 text-center text-xs font-semibold leading-relaxed text-muted-foreground">
+                  {marketCopy.smartEmpty}
+                </div>
+              ) : (
+                report.comboPlans.map((plan) => renderPlanCard(plan))
+              )}
+            </section>
+          ) : null}
 
           {/* 4. Patience / Hold Shield (Anti Knee-Jerk Protection) */}
           {report.holdShieldTip ? (
@@ -1202,87 +1829,420 @@ export function DoctorSuggestPanel({
               />
             </div>
           ) : null}
-
-          {/* 5. Collapsible Extra Single-Position Swaps */}
-          {report.singleAlternatives.length > 0 ? (
-            <div className="rounded-xl border border-border bg-slate-50/70">
-              <button
-                type="button"
-                aria-expanded={showMoreSingles}
-                onClick={() => setShowMoreSingles((prev) => !prev)}
-                className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-xs font-extrabold text-navy hover:bg-slate-100/80 focus-visible:outline-none"
-              >
-                <span>
-                  {format(dsCopy.alternatives.toggle, {
-                    count: report.singleAlternatives.length,
-                  })}
-                </span>
-                <ChevronDown
-                  aria-hidden="true"
-                  className={cn(
-                    "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
-                    showMoreSingles && "rotate-180"
-                  )}
-                />
-              </button>
-
-              <div
-                data-state={showMoreSingles ? "open" : "closed"}
-                className="fixture-accordion"
-              >
-                <div className="fixture-accordion-inner">
-                  <div className="space-y-2 border-t border-border/70 p-2.5">
-                    {report.singleAlternatives.map((leg) => (
-                      <div
-                        key={`alt-${leg.outPlayer.player.id}-${leg.inPlayer.id}`}
-                        className="rounded-xl border border-border bg-white p-2"
-                      >
-                        <div className="mb-1.5 flex items-center justify-between gap-2">
-                          <span className="text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums">
-                            {format(dsCopy.plans.bankAfterSub, {
-                              value: (
-                                (gwState.bankTenths +
-                                  leg.outSellingPrice -
-                                  leg.inCost) /
-                                10
-                              ).toFixed(1),
-                            })}
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onExecuteComboMoves([
-                                {
-                                  outId: leg.outPlayer.player.id,
-                                  inId: leg.inPlayer.id,
-                                },
-                              ])
-                            }
-                            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-navy px-2.5 text-chip-gw font-extrabold text-pitch transition-colors hover:bg-navy-light"
-                          >
-                            <span>{marketCopy.applyUpgrade}</span>
-                          </button>
-                        </div>
-
-                        <LegComparisonBlock
-                          leg={leg}
-                          gw={gw}
-                          horizonGwsCount={report.horizonGwsCount}
-                          dictionary={dictionary}
-                          onOpenPlayerDossier={onOpenPlayerDossier}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : null}
         </div>
       ) : null}
 
-      {/* SUB-MODE 2: TARGET PLAYER ROUTE SOLVER ("إزاي أجيب اللاعب X؟") */}
+      {/* SUB-MODE 2: FULL 15-PLAYER SQUAD X-RAY TRIAGE & TIMED REPLACEMENTS */}
+      {subMode === "xray" && report.squadXray ? (() => {
+        const xray = report.squadXray;
+        const sellTotal = xray.urgentCount + xray.sellCandidateCount;
+        const sellWatchTotal = sellTotal + xray.watchCount;
+        const holdCoreTotal = xray.holdCount + xray.coreCount;
+        const filteredRows = xray.players.filter((item) => {
+          if (xrayFilter === "sell") {
+            return (
+              item.verdict === "urgent_sell" ||
+              item.verdict === "sell_candidate" ||
+              item.verdict === "watch"
+            );
+          }
+          if (xrayFilter === "hold") {
+            return item.verdict === "hold_now" || item.verdict === "core_lock";
+          }
+          return true;
+        });
+
+        return (
+          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
+            {/* 1. Compact 15-Player Health Summary */}
+            <div className="doctor-verdict-navy rounded-2xl p-3 text-white">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="rounded-md bg-pitch px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold tracking-wide text-navy-deep uppercase">
+                  {format(dsCopy.xray.bannerBadge, { gw })}
+                </span>
+                <div className="flex items-center gap-1 text-[length:var(--text-gw-sub)] font-extrabold tabular-nums">
+                  {sellTotal > 0 ? (
+                    <span className="rounded-md bg-gold px-1.5 py-0.5 text-navy-deep">
+                      {format(dsCopy.xray.countSell, { count: sellTotal })}
+                    </span>
+                  ) : null}
+                  {xray.watchCount > 0 ? (
+                    <span className="rounded-md bg-white/15 px-1.5 py-0.5 text-white">
+                      {format(dsCopy.xray.countWatch, { count: xray.watchCount })}
+                    </span>
+                  ) : null}
+                  <span className="rounded-md bg-pitch/20 px-1.5 py-0.5 text-pitch">
+                    {format(dsCopy.xray.countHold, { count: holdCoreTotal })}
+                  </span>
+                </div>
+              </div>
+
+              <h3 className="mt-2 font-sans text-sm font-extrabold text-white">
+                {xray.squadIsHealthyToRoll
+                  ? dsCopy.xray.healthyTitle
+                  : format(dsCopy.xray.actionTitle, { count: sellTotal })}
+              </h3>
+              <p className="mt-0.5 text-xs leading-relaxed text-white/80">
+                {xray.squadIsHealthyToRoll
+                  ? dsCopy.xray.healthyBody
+                  : dsCopy.xray.actionBody}
+              </p>
+            </div>
+
+            {/* 2. Quick Triage Filter Strip */}
+            <div className="fdr-segmented-track grid grid-cols-3 gap-1 rounded-xl p-0.5">
+              {(
+                [
+                  {
+                    id: "all",
+                    label: format(dsCopy.xray.filterAll, {
+                      count: xray.players.length,
+                    }),
+                  },
+                  {
+                    id: "sell",
+                    label: format(dsCopy.xray.filterSell, {
+                      count: sellWatchTotal,
+                    }),
+                  },
+                  {
+                    id: "hold",
+                    label: format(dsCopy.xray.filterHold, {
+                      count: holdCoreTotal,
+                    }),
+                  },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={xrayFilter === tab.id}
+                  onClick={() => setXrayFilter(tab.id)}
+                  className={cn(
+                    "inline-flex h-7 cursor-pointer items-center justify-center rounded-lg px-1.5 text-[length:var(--text-gw-sub)] font-extrabold transition-all",
+                    xrayFilter === tab.id
+                      ? "fdr-pill-active text-white"
+                      : "text-navy/75 hover:text-navy"
+                  )}
+                >
+                  <span className="truncate">{tab.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* 3. Interactive 15-Player Triage Cards */}
+            <div className="space-y-1.5">
+              {filteredRows.map((item) => {
+                const p = item.node.player;
+                const badge = xrayVerdictBadge(item.verdict, dsCopy.xray);
+                const reasonText = xrayReasonLabel(
+                  item.primaryReason,
+                  gw,
+                  dsCopy.xray.reasons
+                );
+                const isExpanded = expandedXrayId === p.id;
+                const isLocked = lockedIds.includes(p.id);
+
+                return (
+                  <div
+                    key={p.id}
+                    className="rounded-xl border border-border/80 bg-white transition-colors"
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() =>
+                        setExpandedXrayId((cur) => (cur === p.id ? null : p.id))
+                      }
+                      className="flex w-full cursor-pointer items-center gap-2 p-2 text-start transition-colors hover:bg-slate-50/90"
+                    >
+                      <span className="size-8 shrink-0 overflow-hidden rounded-lg border border-border bg-slate-50">
+                        <PlayerImage
+                          code={p.code}
+                          alt=""
+                          size={110}
+                          className="player-avatar-face-zoom size-full object-cover object-top"
+                        />
+                      </span>
+
+                      <span className="min-w-0 flex-1 overflow-hidden">
+                        <span className="flex items-center gap-1">
+                          <span
+                            dir="ltr"
+                            className="truncate font-sans text-xs font-extrabold text-navy"
+                          >
+                            {p.webName}
+                          </span>
+                          <TeamBadge
+                            code={p.team.code}
+                            shortName={p.team.shortName}
+                            className="size-3 shrink-0"
+                          />
+                          <span className="shrink-0 rounded-xs bg-slate-100 px-1 py-0 text-[length:var(--text-gw-sub)] font-bold text-muted-foreground">
+                            {item.isStarter
+                              ? dsCopy.xray.starterTag
+                              : dsCopy.xray.benchTag}
+                          </span>
+                        </span>
+                        <span className="mt-0.5 block truncate text-[length:var(--text-gw-sub)] font-semibold text-muted-foreground">
+                          {reasonText}
+                        </span>
+                      </span>
+
+                      <span className="flex shrink-0 flex-col items-end gap-1 tabular-nums">
+                        <span
+                          className={cn(
+                            "rounded-md px-1.5 py-0.5 text-[length:var(--text-gw-sub)] leading-none font-extrabold",
+                            badge.toneClass
+                          )}
+                        >
+                          {badge.label}
+                        </span>
+                        <span className="flex items-center gap-1.5 text-[length:var(--text-gw-sub)] font-bold text-navy/80">
+                          <span className="text-muted-foreground">
+                            {format(dsCopy.xray.levelTag, {
+                              score: item.levelScore,
+                            })}
+                          </span>
+                          <span className="font-heading font-extrabold text-pitch-strong">
+                            {item.node.gwXpts.toFixed(1)}
+                          </span>
+                        </span>
+                      </span>
+
+                      {isExpanded ? (
+                        <ChevronUp
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0 text-muted-foreground"
+                        />
+                      ) : (
+                        <ChevronDown
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0 text-muted-foreground"
+                        />
+                      )}
+                    </button>
+
+                    {isExpanded ? (
+                      <div className="space-y-2 border-t border-border/70 bg-slate-50/75 p-2.5">
+                        {/* Player Meta + 4-GW Fixtures + Lock/Dossier Actions */}
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[length:var(--text-gw-sub)] font-bold tabular-nums">
+                          <div className="flex items-center gap-1.5">
+                            <PositionBadge
+                              positionId={p.position.id}
+                              label={p.position.shortName}
+                              locale={locale}
+                              className="px-1 py-0 text-[length:var(--text-gw-sub)]"
+                            />
+                            <span dir="ltr" className="text-navy">
+                              {format(dictionary.planner.hud.bankValue, {
+                                value: (item.node.sellingPrice / 10).toFixed(1),
+                              })}
+                            </span>
+                            <span className="text-muted-foreground">
+                              ·{" "}
+                              {format(dsCopy.plans.horizonXpShort, {
+                                gws: xray.horizonGws.length,
+                                pts: getPlayerHorizonXpts(
+                                  p,
+                                  gw,
+                                  xray.horizonGws.length
+                                ).toFixed(1),
+                              })}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            {onToggleDoctorLock ? (
+                              <button
+                                type="button"
+                                onClick={() => onToggleDoctorLock(p.id)}
+                                className={cn(
+                                  "inline-flex h-6 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[length:var(--text-gw-sub)] font-extrabold transition-colors",
+                                  isLocked
+                                    ? "bg-navy text-white"
+                                    : "border border-border bg-white text-navy hover:bg-slate-100"
+                                )}
+                              >
+                                <Lock aria-hidden="true" className="size-2.5" />
+                                <span>{dsCopy.controls.lockPlayerTitle}</span>
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => onOpenPlayerDossier(p.id)}
+                              className="inline-flex h-6 cursor-pointer items-center rounded-md border border-border bg-white px-1.5 text-[length:var(--text-gw-sub)] font-extrabold text-navy hover:bg-slate-100"
+                            >
+                              {dictionary.players.compare.tabs.stats}
+                            </button>
+                          </div>
+                        </div>
+
+                        <HorizonSlotStrip
+                          slots={item.horizonSlots}
+                          homeCode={homeCode}
+                          awayCode={awayCode}
+                          bgwLabel={dsCopy.plans.bgwChip}
+                        />
+
+                        {/* Entry-Timed Replacements List */}
+                        {item.verdict === "core_lock" ||
+                        item.slotRole === "bench_fodder" ||
+                        item.primaryReason === "reliable_gk" ? (
+                          <p className="rounded-lg bg-white px-2 py-1.5 text-[length:var(--text-gw-sub)] font-semibold text-muted-foreground">
+                            {dsCopy.xray.noReplacementsNeeded}
+                          </p>
+                        ) : item.replacements.length === 0 ? (
+                          <p className="rounded-lg bg-white px-2 py-1.5 text-[length:var(--text-gw-sub)] font-semibold text-muted-foreground">
+                            {dsCopy.xray.noAffordableReplacements}
+                          </p>
+                        ) : (
+                          <div className="space-y-1.5 pt-0.5">
+                            <p className="text-[length:var(--text-gw-sub)] font-extrabold text-navy">
+                              {format(dsCopy.xray.replacementsHeading, { gw })}
+                            </p>
+
+                            {item.replacements.map((rep) => {
+                              const bInfo = xrayBucketLabel(
+                                rep.bucket,
+                                dsCopy.xray
+                              );
+                              const hSign = rep.horizonGain >= 0 ? "+" : "";
+                              const gSign = rep.gwGain >= 0 ? "+" : "";
+                              const pSign =
+                                rep.priceDeltaTenths > 0
+                                  ? "+"
+                                  : rep.priceDeltaTenths < 0
+                                    ? "-"
+                                    : "";
+
+                              return (
+                                <div
+                                  key={`${p.id}-${rep.player.id}`}
+                                  className="rounded-xl border border-border/80 bg-white p-2"
+                                >
+                                  <div className="flex items-center justify-between gap-1.5">
+                                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                                      <span className="size-7 shrink-0 overflow-hidden rounded-md border border-border bg-slate-50">
+                                        <PlayerImage
+                                          code={rep.player.code}
+                                          alt=""
+                                          size={110}
+                                          className="player-avatar-face-zoom size-full object-cover object-top"
+                                        />
+                                      </span>
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-1">
+                                          <span
+                                            className={cn(
+                                              "shrink-0 rounded-xs px-1 py-0.5 text-[length:var(--text-gw-sub)] leading-none font-extrabold",
+                                              bInfo.toneClass
+                                            )}
+                                          >
+                                            {bInfo.label}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              onOpenPlayerDossier(rep.player.id)
+                                            }
+                                            dir="ltr"
+                                            className="truncate cursor-pointer font-sans text-xs font-extrabold text-navy hover:underline"
+                                          >
+                                            {rep.player.webName}
+                                          </button>
+                                          <TeamBadge
+                                            code={rep.player.team.code}
+                                            shortName={rep.player.team.shortName}
+                                            className="size-3 shrink-0"
+                                          />
+                                        </div>
+
+                                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[length:var(--text-gw-sub)] font-bold tabular-nums">
+                                          <span dir="ltr" className="text-navy">
+                                            {format(
+                                              dictionary.planner.hud.bankValue,
+                                              {
+                                                value: (
+                                                  rep.costTenths / 10
+                                                ).toFixed(1),
+                                              }
+                                            )}
+                                            {rep.priceDeltaTenths !== 0
+                                              ? ` (${pSign}${(Math.abs(rep.priceDeltaTenths) / 10).toFixed(1)})`
+                                              : ""}
+                                          </span>
+                                          <span
+                                            className={cn(
+                                              "font-extrabold",
+                                              rep.horizonGain >= 0
+                                                ? "text-pitch-strong"
+                                                : "text-muted-foreground"
+                                            )}
+                                          >
+                                            {format(dsCopy.plans.netHorizonBadge, {
+                                              sign: hSign,
+                                              pts: rep.horizonGain.toFixed(1),
+                                              gws: xray.horizonGws.length,
+                                            })}
+                                          </span>
+                                          <span className="text-muted-foreground">
+                                            {format(dsCopy.plans.gwImpactSub, {
+                                              gw,
+                                              sign: gSign,
+                                              pts: rep.gwGain.toFixed(1),
+                                            })}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onExecuteComboMoves([
+                                          {
+                                            outId: p.id,
+                                            inId: rep.player.id,
+                                          },
+                                        ])
+                                      }
+                                      className="btn-tactile-pitch inline-flex h-7 shrink-0 cursor-pointer items-center rounded-lg px-2 text-[length:var(--text-gw-sub)] font-extrabold transition-all active:translate-y-px active:scale-[0.985]"
+                                    >
+                                      {dsCopy.xray.applySwap}
+                                    </button>
+                                  </div>
+
+                                  {rep.waitUntilGw !== null ? (
+                                    <span className="mt-1 inline-block rounded-md bg-gold-soft px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-gold-strong">
+                                      {format(dsCopy.xray.waitUntilBadge, {
+                                        gw: rep.waitUntilGw,
+                                      })}
+                                    </span>
+                                  ) : null}
+
+                                  <HorizonSlotStrip
+                                    slots={rep.horizonSlots}
+                                    homeCode={homeCode}
+                                    awayCode={awayCode}
+                                    bgwLabel={dsCopy.plans.bgwChip}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })() : null}
+
+      {/* SUB-MODE 3: TARGET PLAYER ROUTE SOLVER ("إزاي أجيب اللاعب X؟") */}
       {subMode === "unlock" ? (
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
           {/* Intro + Search Bar */}
@@ -1650,7 +2610,7 @@ export function DoctorSuggestPanel({
                                   cost: route.extraHitCost,
                                 })}
                           </span>
-                          {renderPriceUrgencyBadge(route.legs)}
+                          {renderPriceUrgencyBadge(route.legs, route.bankAfterTenths)}
                         </div>
 
                         <button
@@ -1663,7 +2623,7 @@ export function DoctorSuggestPanel({
                               }))
                             )
                           }
-                          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-pitch px-2.5 text-xs font-extrabold text-navy-deep shadow-2xs transition-colors hover:bg-pitch-hover"
+                          className="btn-tactile-pitch inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985]"
                         >
                           <Sparkles aria-hidden="true" className="size-3 shrink-0" />
                           <span>{dsCopy.unlock.applyRoute}</span>

@@ -60,7 +60,9 @@ import type { FormSpark, NextFixture, PlayerTeamRef } from "@/lib/player-types";
 import { prisma } from "@/lib/prisma";
 import type { FplManagerHistory } from "@/lib/profile";
 import {
+  applyMarketAndEloClubCalibration,
   calculatePlayerNextGwXpts,
+  computeClubAbsenceProfiles,
   computeIterativeClubStrengths,
   computeLeagueStrengthAverages,
   computePlayerTacticalProfile,
@@ -71,9 +73,15 @@ import {
   type FinishedFixtureStrengthSample,
   type PlayerGwHistoryPoint,
 } from "@/lib/xpts";
+import {
+  buildMarketFixtureMap,
+  buildMarketPlayerPropsByKey,
+  loadMarketIntelBundle,
+} from "@/server/services/market-odds";
 import { loadPlannerIntelConfig } from "@/server/services/planner-intel";
 import { cachedRead, TAGS } from "./cache";
 import { freshnessMeta, type Fresh } from "./freshness";
+import { loadHistoricalMatchEvidence } from "./match-starts";
 
 /**
  * Server-side read & manager-import service for `/planner` (`Team Planner`).
@@ -272,12 +280,20 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
   }));
 
   const defaultOpenGwId = resolveUpcomingOpenGameweekId(gameweeks);
-  const finishedGameweeks = gameweekRows.filter((gw) => gw.finished);
+  const completedFixtures = fixtures.filter(
+    (f) => f.finished && f.gameweekId !== null
+  );
+  const completedGwIds = [
+    ...new Set(completedFixtures.map((f) => f.gameweekId!)),
+  ].sort((a, b) => a - b);
   const latestFinishedGwId =
-    finishedGameweeks.length > 0
-      ? finishedGameweeks[finishedGameweeks.length - 1]!.id
+    completedGwIds.length > 0
+      ? completedGwIds[completedGwIds.length - 1]!
       : null;
-  const lastFive = finishedGameweeks.slice(-5);
+  const completedGwSet = new Set(completedGwIds);
+  const lastFive = gameweekRows
+    .filter((gw) => completedGwSet.has(gw.id))
+    .slice(-5);
   const sparkIndex = new Map<number, number>();
   lastFive.forEach((gw, idx) => {
     sparkIndex.set(gw.id, 5 - lastFive.length + idx);
@@ -295,40 +311,48 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
   const syncedFixtureIds = new Set<number>();
   const fixtureTeamXg = new Map<number, Map<number, number>>();
 
-  const [statRows, publishedLineupRows, intelConfig] = await Promise.all([
-    finishedGameweeks.length > 0
-      ? prisma.playerGameweekStat.findMany({
-          where: { gameweekId: { in: finishedGameweeks.map((r) => r.id) } },
-          orderBy: [{ gameweekId: "asc" }, { fixtureId: "asc" }],
-          select: {
-            playerId: true,
-            gameweekId: true,
-            fixtureId: true,
-            minutes: true,
-            points: true,
-            goals: true,
-            assists: true,
-            cleanSheet: true,
-            defcon: true,
-            expectedGoals: true,
-            expectedAssists: true,
-            bps: true,
-            bonus: true,
+  const [statRows, publishedLineupRows, intelConfig, matchEvidence, marketIntel] =
+    await Promise.all([
+      completedFixtures.length > 0
+        ? prisma.playerGameweekStat.findMany({
+            where: { fixtureId: { in: completedFixtures.map((f) => f.id) } },
+            orderBy: [{ gameweekId: "asc" }, { fixtureId: "asc" }],
+            select: {
+              playerId: true,
+              gameweekId: true,
+              fixtureId: true,
+              minutes: true,
+              points: true,
+              goals: true,
+              assists: true,
+              cleanSheet: true,
+              defcon: true,
+              expectedGoals: true,
+              expectedAssists: true,
+              bps: true,
+              bonus: true,
+            },
+          })
+        : Promise.resolve([]),
+      prisma.predictedLineup.findMany({
+        where: { gameweekId: defaultOpenGwId, status: "PUBLISHED" },
+        select: {
+          teamId: true,
+          players: {
+            where: { isStarting: true },
+            select: { playerId: true },
           },
-        })
-      : Promise.resolve([]),
-    prisma.predictedLineup.findMany({
-      where: { gameweekId: defaultOpenGwId, status: "PUBLISHED" },
-      select: {
-        teamId: true,
-        players: {
-          where: { isStarting: true },
-          select: { playerId: true },
         },
-      },
-    }),
-    loadPlannerIntelConfig(),
-  ]);
+      }),
+      loadPlannerIntelConfig(),
+      loadHistoricalMatchEvidence(completedGwIds),
+      loadMarketIntelBundle(),
+    ]);
+  const { startsByMatch, historicalSides } = matchEvidence;
+  const marketFixturesById = buildMarketFixtureMap(marketIntel.odds);
+  const marketPlayerPropsByKey = buildMarketPlayerPropsByKey(marketIntel.odds);
+  const hasMarketFixtures = Object.keys(marketFixturesById).length > 0;
+  const hasMarketProps = Object.keys(marketPlayerPropsByKey).length > 0;
 
   const overrideByPlayerId = new Map<number, PlayerAvailabilityOverrideEntry>();
   for (const ov of intelConfig.availabilityOverrides) {
@@ -367,11 +391,42 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     });
   }
 
+  const kickoffByCompletedFixture = new Map(
+    completedFixtures.map((f) => [f.id, f.kickoffTime?.getTime() ?? 0])
+  );
+  const playedCountByFixture = new Map<number, number>();
+  for (const s of statRows) {
+    if (s.minutes > 0) {
+      playedCountByFixture.set(
+        s.fixtureId,
+        (playedCountByFixture.get(s.fixtureId) ?? 0) + 1
+      );
+    }
+  }
+  statRows.sort(
+    (a, b) =>
+      (kickoffByCompletedFixture.get(a.fixtureId) ?? 0) -
+        (kickoffByCompletedFixture.get(b.fixtureId) ?? 0) ||
+      a.gameweekId - b.gameweekId ||
+      a.fixtureId - b.fixtureId
+  );
+
   for (const stat of statRows) {
+    if ((playedCountByFixture.get(stat.fixtureId) ?? 0) < 22) continue;
     syncedFixtureIds.add(stat.fixtureId);
 
     const statXg = dec(stat.expectedGoals) ?? 0;
-    const statTeamId = playerTeamById.get(stat.playerId);
+    const fxTeams = fixtureTeamsById.get(stat.fixtureId);
+    const verifiedHome = historicalSides.get(`${stat.playerId}/${stat.fixtureId}`);
+    const currentTeam = playerTeamById.get(stat.playerId);
+    const statTeamId =
+      verifiedHome !== undefined
+        ? verifiedHome
+          ? fxTeams?.homeTeamId
+          : fxTeams?.awayTeamId
+        : currentTeam === fxTeams?.homeTeamId || currentTeam === fxTeams?.awayTeamId
+          ? currentTeam
+          : undefined;
     if (statTeamId !== undefined && statXg > 0) {
       let byTeam = fixtureTeamXg.get(stat.fixtureId);
       if (!byTeam) {
@@ -395,18 +450,22 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     }
     gwMins.set(stat.gameweekId, (gwMins.get(stat.gameweekId) ?? 0) + stat.minutes);
 
-    const fxTeams = fixtureTeamsById.get(stat.fixtureId);
     const matchedHome = fxTeams && statTeamId === fxTeams.homeTeamId;
     const matchedAway = fxTeams && statTeamId === fxTeams.awayTeamId;
+    const officialStart = startsByMatch.get(
+      `${stat.playerId}/${stat.fixtureId}/${stat.minutes}`
+    );
     const pointEntry: PlayerGwHistoryPoint = {
       gameweekId: stat.gameweekId,
       fixtureId: stat.fixtureId,
       minutes: stat.minutes,
+      ...(officialStart !== undefined ? { started: officialStart } : {}),
       points: stat.points,
       goals: stat.goals,
       assists: stat.assists,
       cleanSheet: stat.cleanSheet,
       defcon: stat.defcon ?? 0,
+      ...(stat.defcon === null ? { defconMissing: true } : {}),
       expectedGoals: statXg,
       expectedAssists: dec(stat.expectedAssists) ?? 0,
       bps: stat.bps,
@@ -758,7 +817,50 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     clubSynthesisInputs,
     finishedFixtureSamples
   );
-  const strengthAverages = computeLeagueStrengthAverages(strengthMap.values());
+  const baseStrengthAverages = computeLeagueStrengthAverages(strengthMap.values());
+  const strengthAverages = applyMarketAndEloClubCalibration(
+    strengthMap,
+    baseStrengthAverages,
+    fixtures
+      .filter((f) => !f.finished && f.gameweekId !== null)
+      .map((f) => ({ id: f.id, homeTeamId: f.homeTeamId, awayTeamId: f.awayTeamId })),
+    hasMarketFixtures ? marketFixturesById : undefined,
+    marketIntel.clubElo?.eloByTeamId
+  );
+
+  const clubAbsenceByTeam = computeClubAbsenceProfiles(
+    players.map((player) => {
+      const raw = asRawObject(player.raw);
+      const activeOverride = overrideByPlayerId.get(player.id) ?? null;
+      const effectiveAvail = resolveEffectiveStatusWithOverride({
+        status: player.status,
+        chanceOfPlaying: player.chanceOfPlaying,
+        override: activeOverride,
+        openGwId: defaultOpenGwId,
+      });
+      return {
+        id: player.id,
+        teamId: player.team.id,
+        positionId: player.position.id,
+        status: effectiveAvail.status,
+        chanceOfPlaying: effectiveAvail.chanceOfPlaying,
+        minutes: player.minutes,
+        expectedGoals: dec(player.expectedGoals) ?? 0,
+        expectedAssists: dec(player.expectedAssists) ?? 0,
+        penaltiesOrder: rawOrder(raw, "penalties_order"),
+        redCards: player.redCards,
+        news: player.news,
+        openGameweekId: defaultOpenGwId,
+        referenceTimeMs: nowMs,
+        nextFixtures: allUpcomingByTeam.get(player.team.id) ?? [],
+        availabilityOverride: activeOverride
+          ? { gwId: activeOverride.gwId, status: activeOverride.status }
+          : null,
+      };
+    }),
+    defaultOpenGwId,
+    Math.min(FPL_FINAL_GW, defaultOpenGwId + 5)
+  );
 
   const plannerPlayers: PlannerPlayer[] = players.map((player) => {
     const teamFinishedFixtures = teamFinished.get(player.team.id) ?? 0;
@@ -887,6 +989,19 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
           : undefined;
     }
 
+    // When every positive appearance is a known start (e.g. 16 apps, 16 starts),
+    // preserve `started = true` even on early <60' substitutions without inventing DGW splits.
+    if (
+      starts > 0 &&
+      playerHist.filter((h) => h.minutes > 0).length === starts &&
+      playerHist.reduce((sum, r) => sum + r.minutes, 0) === player.minutes &&
+      !playerHist.some((h) => h.started === false)
+    ) {
+      for (const row of playerHist) {
+        if (row.minutes > 0) row.started = true;
+      }
+    }
+
     const activeOverride = overrideByPlayerId.get(player.id) ?? null;
     const effectiveAvail = resolveEffectiveStatusWithOverride({
       status: player.status,
@@ -896,6 +1011,8 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     });
 
     const xptsInput = {
+      playerId: player.id,
+      lastKickoffMs: curClubFinished[curClubFinished.length - 1]?.kickoffMs ?? null,
       positionId: player.position.id,
       teamId: player.team.id,
       nowCost: player.nowCost,
@@ -905,6 +1022,9 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
         ? { gwId: activeOverride.gwId, status: activeOverride.status }
         : null,
       ...(hasMatchContexts ? { matchContextByTeamGw } : {}),
+      ...(hasMarketFixtures ? { marketFixturesById } : {}),
+      ...(hasMarketProps ? { marketPlayerPropsByKey } : {}),
+      clubAbsence: clubAbsenceByTeam.get(player.team.id) ?? null,
       minutes: player.minutes,
       starts,
       teamFinishedFixtures,
@@ -970,6 +1090,8 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     );
     const xptsByGw: Record<number, number> = {};
     const haulProbByGw: Record<number, number> = {};
+    const tailsByGw: Record<number, [number, number]> = {};
+    const minutesByGw: NonNullable<PlannerPlayer["minutesByGw"]> = {};
     const rotationRiskByGw: Record<number, PlayerRotationRiskLevel> = {};
     let defaultBreakdown = calculatePlayerNextGwXpts(
       xptsInput,
@@ -978,10 +1100,15 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       strengthAverages
     );
 
+    const detailWindowEnd = defaultOpenGwId + 5;
     for (let gw = defaultOpenGwId; gw <= FPL_FINAL_GW; gw += 1) {
       if (gw === defaultOpenGwId) {
         xptsByGw[gw] = defaultBreakdown.total;
         haulProbByGw[gw] = defaultBreakdown.haulProb ?? 0;
+        if (defaultBreakdown.tails) tailsByGw[gw] = defaultBreakdown.tails;
+        if (defaultBreakdown.minutesForecast?.length) {
+          minutesByGw[gw] = defaultBreakdown.minutesForecast;
+        }
       } else {
         const bd = calculatePlayerNextGwXpts(
           xptsInput,
@@ -991,6 +1118,10 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
         );
         xptsByGw[gw] = bd.total;
         haulProbByGw[gw] = bd.haulProb ?? 0;
+        if (gw <= detailWindowEnd) {
+          if (bd.tails) tailsByGw[gw] = bd.tails;
+          if (bd.minutesForecast?.length) minutesByGw[gw] = bd.minutesForecast;
+        }
       }
       rotationRiskByGw[gw] = resolvePlayerGwRotationRisk(
         xptsInput,
@@ -1116,6 +1247,8 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       availability: badges.availability,
       xptsByGw,
       haulProbByGw,
+      ...(Object.keys(tailsByGw).length > 0 ? { tailsByGw } : {}),
+      ...(Object.keys(minutesByGw).length > 0 ? { minutesByGw } : {}),
       tacticalProfile,
       returnFromGw,
       eligibleClubFixtures,
@@ -1325,7 +1458,7 @@ async function queryCompactPlannerDataset(): Promise<
 
 export const getCompactPlannerDataset = cachedRead(
   queryCompactPlannerDataset,
-  ["planner-dataset-v16"],
+  ["planner-dataset-v21"],
   {
     revalidate: 3600,
     tags: [TAGS.bootstrap, TAGS.fixtures, TAGS.content],
@@ -1446,27 +1579,36 @@ export async function loadManagerPlannerSeed({
       cacheGet<FplManagerPicks>(CACHE_KEYS.entryPicks(managerId, latestLockedGw)),
     ]);
 
-    if (!cEntry || !cHist || !cTrans || !cPicks) {
+    if (
+      !cEntry ||
+      !cHist ||
+      !cTrans ||
+      !cPicks ||
+      cPicks.value.picks.length !== 15 ||
+      (cPicks.value.entryHistory &&
+        cPicks.value.entryHistory.event !== latestLockedGw)
+    ) {
       return { ok: false, reason: "cache_miss" };
     }
 
     let effectivePicks = cPicks.value;
     let sourceGw = latestLockedGw;
-    let initialBank = cEntry.value.bank ?? 0;
+    let initialBank = cPicks.value.entryHistory?.bank ?? cEntry.value.bank ?? 0;
 
     if (effectivePicks.activeChip === "freehit" && latestLockedGw > 1) {
       const preFhCached = await cacheGet<FplManagerPicks>(
         CACHE_KEYS.entryPicks(managerId, latestLockedGw - 1)
       );
-      if (!preFhCached) return { ok: false, reason: "cache_miss" };
+      if (!preFhCached || preFhCached.value.picks.length !== 15) {
+        return { ok: false, reason: "cache_miss" };
+      }
       effectivePicks = preFhCached.value;
       sourceGw = latestLockedGw - 1;
       const preFhHistRow = cHist.value.current.find(
         (r) => r.event === latestLockedGw - 1
       );
-      if (preFhHistRow) {
-        initialBank = preFhHistRow.bank;
-      }
+      initialBank =
+        effectivePicks.entryHistory?.bank ?? preFhHistRow?.bank ?? initialBank;
     }
 
     return finalizeSeedFromLoadedData({
@@ -1510,10 +1652,7 @@ export async function loadManagerPlannerSeed({
   }
 
   const summary = entryRes.manager;
-  const targetLockedGw = Math.max(
-    1,
-    Math.min(latestLockedGw, summary.currentEvent ?? latestLockedGw)
-  );
+  const targetLockedGw = latestLockedGw;
 
   const [history, transfers, primaryPicks] = await Promise.all([
     loadManagerHistory(managerId, forceRefresh, targetLockedGw),
@@ -1521,24 +1660,25 @@ export async function loadManagerPlannerSeed({
     loadManagerGwPicks(managerId, targetLockedGw),
   ]);
 
-  if (!primaryPicks || primaryPicks.data.picks.length === 0) {
+  if (!primaryPicks || primaryPicks.data.picks.length !== 15) {
     return { ok: false, reason: "unavailable" };
   }
 
   let effectivePicks = primaryPicks.data;
   let sourceGw = primaryPicks.sourceGw;
-  let initialBank = typeof summary.bank === "number" ? summary.bank : 0;
+  let initialBank =
+    primaryPicks.data.entryHistory?.bank ??
+    (typeof summary.bank === "number" ? summary.bank : 0);
 
   // Official FPL Free Hit Revert: if `sourceGw` used Free Hit, load `sourceGw - 1`
   if (effectivePicks.activeChip === "freehit" && sourceGw > 1) {
     const reverted = await loadManagerGwPicks(managerId, sourceGw - 1);
-    if (reverted && reverted.data.picks.length > 0) {
+    if (reverted && reverted.data.picks.length === 15) {
       effectivePicks = reverted.data;
       sourceGw = reverted.sourceGw;
       const preFhRow = history?.current.find((r) => r.event === sourceGw);
-      if (preFhRow) {
-        initialBank = preFhRow.bank;
-      }
+      initialBank =
+        effectivePicks.entryHistory?.bank ?? preFhRow?.bank ?? initialBank;
     }
   }
 
@@ -1634,11 +1774,27 @@ async function finalizeSeedFromLoadedData({
     historicalChips,
   };
 
+  const recentTransfers = transfers
+    .filter(
+      (t) =>
+        t.event >= Math.max(1, baseGw - 3) &&
+        t.event < baseGw &&
+        !historicalChips.some((c) => c.event === t.event && c.code === "freehit")
+    )
+    .map((t) => ({
+      event: t.event,
+      outId: t.elementOut,
+      inId: t.elementIn,
+      soldFor: t.elementOutCost,
+    }));
+
   const payload: PlannerDraftPayload = {
     version: 1,
     origin,
     sourceManagerId: summary.id,
     sourceTeamName: summary.teamName || null,
+    sourceGw,
+    ...(recentTransfers.length > 0 ? { recentTransfers } : {}),
     baseGw,
     initialBank,
     initialFreeTransfers,

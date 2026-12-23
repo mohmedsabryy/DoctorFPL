@@ -419,13 +419,15 @@ function TransferPlanCard({
       ? c.verdictCrisisChip
       : block.verdict === "balance_budget"
         ? c.verdictBalanceBudget
-        : block.verdict === "roll"
-          ? c.verdictRoll
-          : block.verdict === "hit_worth_it"
-            ? c.verdictHitWorthIt
-            : block.verdict === "target_route"
-              ? c.verdictTargetRoute
-              : c.verdictMakeMove;
+        : block.verdict === "keep_squad"
+          ? c.verdictKeepSquad
+          : block.verdict === "roll"
+            ? c.verdictRoll
+            : block.verdict === "hit_worth_it"
+              ? c.verdictHitWorthIt
+              : block.verdict === "target_route"
+                ? c.verdictTargetRoute
+                : c.verdictMakeMove;
 
   return (
     <section className="ask-card-surface ask-card-enter overflow-hidden rounded-2xl">
@@ -461,7 +463,7 @@ function TransferPlanCard({
                 : block.verdict === "crisis_chip" ||
                     block.verdict === "balance_budget"
                   ? "bg-gold text-navy-deep"
-                  : block.verdict === "roll"
+                  : block.verdict === "roll" || block.verdict === "keep_squad"
                     ? "bg-navy/10 text-navy"
                     : "bg-pitch-strong text-white"
             )}
@@ -474,17 +476,32 @@ function TransferPlanCard({
       <div className="space-y-3 p-3 sm:p-3.5">
         {block.verdict === "crisis_chip" && block.recommendedChipCode ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold/45 bg-gold/12 px-3 py-2">
-            <span className="text-xs font-extrabold text-navy">
-              {block.recommendedChipCode === "freehit"
-                ? c.transferChipFreeHit
-                : c.transferChipWildcard}
-            </span>
+            <div className="min-w-0">
+              <span className="block text-xs font-extrabold text-navy">
+                {block.recommendedChipCode === "freehit"
+                  ? c.transferChipFreeHit
+                  : c.transferChipWildcard}
+              </span>
+              {block.recommendedChipReason ? (
+                <span className="mt-0.5 block text-micro font-semibold text-navy/80">
+                  {block.recommendedChipReason === "squad_collision"
+                    ? c.transferCrisisReasonCollision
+                    : block.recommendedChipReason === "gw_bottleneck"
+                      ? c.transferCrisisReasonBottleneck
+                      : block.recommendedChipReason === "horizon_decay"
+                        ? c.transferCrisisReasonDecay
+                        : block.recommendedChipReason === "blank_wave"
+                          ? c.transferCrisisReasonBlank
+                          : c.transferCrisisReasonInjuries}
+                </span>
+              ) : null}
+            </div>
             <Link
               href={{
                 pathname: localePath(locale, "/planner"),
                 query: { askChip: block.recommendedChipCode },
               }}
-              className="inline-flex items-center gap-1 rounded-lg bg-navy px-2.5 py-1 text-micro font-extrabold text-pitch transition-colors hover:bg-navy-light"
+              className="btn-tactile-navy inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-micro font-extrabold text-pitch transition-all active:translate-y-px active:scale-[0.985]"
             >
               <span>
                 {format(c.transferCrisisChipCta, {
@@ -559,7 +576,9 @@ function TransferPlanCard({
                 <span className="text-xs font-extrabold text-navy">
                   {isEvalMode
                     ? c.transferEvalLabel
-                    : format(c.transferOptionLabel, { rank: plan.rank })}
+                    : block.plans.length === 1
+                      ? c.transferBestPlanLabel
+                      : format(c.transferOptionLabel, { rank: plan.rank })}
                 </span>
                 <span
                   className={cn(
@@ -1642,15 +1661,17 @@ function ChipStrategyCard({
           const statusLabel =
             item.status === "used"
               ? c.chipUsed
-              : item.status === "blocked"
-                ? isBenchBoostChip
-                  ? c.chipBlocked
-                  : c.chipBlockedGeneric
-                : item.status === "fire_now" && item.recommendedGw
-                  ? format(c.chipFireNow, { gw: item.recommendedGw })
-                  : item.status === "target_window" && item.recommendedGw
-                    ? format(c.chipTargetGw, { gw: item.recommendedGw })
-                    : c.chipHold;
+              : item.status === "scheduled" && item.recommendedGw
+                ? format(c.chipScheduled, { gw: item.recommendedGw })
+                : item.status === "blocked"
+                  ? isBenchBoostChip
+                    ? c.chipBlocked
+                    : c.chipBlockedGeneric
+                  : item.status === "fire_now" && item.recommendedGw
+                    ? format(c.chipFireNow, { gw: item.recommendedGw })
+                    : item.status === "target_window" && item.recommendedGw
+                      ? format(c.chipTargetGw, { gw: item.recommendedGw })
+                      : c.chipHold;
           const reasonSub = chipReasonSubtitle(item);
           const halfNum = item.half ?? (block.currentGwId <= 19 ? 1 : 2);
 
@@ -1689,11 +1710,13 @@ function ChipStrategyCard({
                   "mt-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-micro font-bold",
                   item.status === "fire_now"
                     ? "bg-pitch-strong text-white"
-                    : item.status === "blocked"
-                      ? "bg-destructive/12 text-destructive"
-                      : item.status === "target_window"
-                        ? "bg-navy/10 text-navy"
-                        : "bg-muted text-muted-foreground"
+                    : item.status === "scheduled"
+                      ? "bg-sky-soft text-sky-strong"
+                      : item.status === "blocked"
+                        ? "bg-destructive/12 text-destructive"
+                        : item.status === "target_window"
+                          ? "bg-navy/10 text-navy"
+                          : "bg-muted text-muted-foreground"
                 )}
               >
                 {statusLabel}

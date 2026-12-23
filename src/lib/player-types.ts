@@ -44,6 +44,15 @@ export type FormSpark = [
   number | null,
 ];
 
+/** Per-fixture probabilistic minutes forecast: `[start%, 60+%, 90%, sub%, expectedMins]`. */
+export type FixtureMinutes = [
+  startPct: number,
+  sixtyPct: number,
+  fullPct: number,
+  subPct: number,
+  expected: number,
+];
+
 export type PlayerXptsBreakdown = {
   gameweekId: number | null;
   opponents: string[];
@@ -55,6 +64,10 @@ export type PlayerXptsBreakdown = {
   bonusNet: number;
   /** Probability (`0..1`) of an explosive `10+` FPL-point haul in this Gameweek. */
   haulProb?: number;
+  /** Exact scoreline/distribution tail probabilities `[P(>=8 pts), P(>=15 pts)]`. */
+  tails?: [number, number];
+  /** Per-fixture probabilistic minutes breakdown for this Gameweek. */
+  minutesForecast?: FixtureMinutes[];
 };
 
 export type PlayerBoardItem = {

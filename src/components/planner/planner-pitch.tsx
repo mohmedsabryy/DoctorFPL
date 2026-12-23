@@ -1187,6 +1187,7 @@ export function PlannerPitch({
                 const label = chipLabelFor(tip.code, plannerCopy.chips);
                 const reason = chipTipReasonText(tip, plannerCopy.chips);
                 const isBlockedBench = tip.blockedReason === "bench_not_ready";
+                const isScheduled = Boolean(tip.scheduled);
                 return (
                   <div
                     key={`${tip.code}-${tip.half}`}
@@ -1194,7 +1195,9 @@ export function PlannerPitch({
                       "flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5",
                       isBlockedBench
                         ? "border-gold/30 bg-gold/10"
-                        : "border-white/10 bg-white/7"
+                        : isScheduled
+                          ? "border-pitch/40 bg-pitch/10"
+                          : "border-white/10 bg-white/7"
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-2">
@@ -1215,6 +1218,11 @@ export function PlannerPitch({
                               half: tip.half,
                             })}
                           </span>
+                          {isScheduled ? (
+                            <span className="rounded-xs bg-pitch/20 px-1 py-px font-sans text-[length:var(--text-gw-sub)] font-extrabold text-pitch">
+                              {plannerCopy.chips.radarScheduledTag}
+                            </span>
+                          ) : null}
                         </div>
                         <span
                           dir="auto"

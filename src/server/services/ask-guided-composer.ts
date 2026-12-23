@@ -405,7 +405,12 @@ export function composeBestTransferReply(input: {
   const bank = fmtPrice(block?.bankTenths ?? ctx.openGwState?.bankTenths ?? 0);
   const isCrisisChip = block?.verdict === "crisis_chip";
   const isBalanceBudget = block?.verdict === "balance_budget";
-  const isRoll = !isCrisisChip && !isBalanceBudget && (!topPlan || block?.verdict === "roll");
+  const isKeepSquad = block?.verdict === "keep_squad";
+  const isRoll =
+    !isCrisisChip &&
+    !isBalanceBudget &&
+    !isKeepSquad &&
+    (!topPlan || block?.verdict === "roll");
   const movesText = topPlan
     ? topPlan.moves.map((m) => `${m.out.webName} → ${m.in.webName}`).join(" + ")
     : "";
@@ -416,19 +421,36 @@ export function composeBestTransferReply(input: {
   if (isCrisisChip) {
     const recChip: AskChipCode =
       block?.recommendedChipCode === "freehit" ? "FH" : "WC";
+    const chipReason = block?.recommendedChipReason ?? null;
     const crisisCount = Math.max(
       3,
       Number(block?.crisisCount ?? toolResult.llmData.crisisCount ?? 3)
     );
+    const arTemplate =
+      chipReason === "squad_collision"
+        ? arV.trVerdictCrisisCollision
+        : chipReason === "gw_bottleneck"
+          ? arV.trVerdictCrisisBottleneck
+          : chipReason === "horizon_decay"
+            ? arV.trVerdictCrisisDecay
+            : arV.trVerdictCrisisChip;
+    const enTemplate =
+      chipReason === "squad_collision"
+        ? enV.trVerdictCrisisCollision
+        : chipReason === "gw_bottleneck"
+          ? enV.trVerdictCrisisBottleneck
+          : chipReason === "horizon_decay"
+            ? enV.trVerdictCrisisDecay
+            : enV.trVerdictCrisisChip;
     linesAr.push(
-      format(arV.trVerdictCrisisChip, {
+      format(arTemplate, {
         count: crisisCount,
         gw: gwId,
         chip: chipName(recChip, "ar"),
       })
     );
     linesEn.push(
-      format(enV.trVerdictCrisisChip, {
+      format(enTemplate, {
         count: crisisCount,
         gw: gwId,
         chip: chipName(recChip, "en"),
@@ -437,6 +459,9 @@ export function composeBestTransferReply(input: {
   } else if (isBalanceBudget && topPlan) {
     linesAr.push(format(arV.trVerdictBalanceBudget, { moves: movesText }));
     linesEn.push(format(enV.trVerdictBalanceBudget, { moves: movesText }));
+  } else if (isKeepSquad) {
+    linesAr.push(format(arV.trVerdictKeepSquad, { gw: gwId, bank }));
+    linesEn.push(format(enV.trVerdictKeepSquad, { gw: gwId, bank }));
   } else if (isRoll) {
     linesAr.push(format(arV.trVerdictRoll, { gw: gwId, ft, bank }));
     linesEn.push(format(enV.trVerdictRoll, { gw: gwId, ft, bank }));
@@ -526,7 +551,7 @@ export function composeBestTransferReply(input: {
 
     // For 1-move & 2-move combos, prioritize the primary attacking upgrade first
     // and also surface the secondary leg's profile so both incoming players are explained.
-    if (!isRoll && topPlan.moves.length > 0) {
+    if (!isRoll && !isKeepSquad && topPlan.moves.length > 0) {
       const sortedLegs = [...topPlan.moves].sort((a, b) => {
         const aAtt = a.in.positionId >= 3 ? 1 : 0;
         const bAtt = b.in.positionId >= 3 ? 1 : 0;

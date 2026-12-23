@@ -14,35 +14,19 @@ import type {
   PlayerTrajectoryKind,
 } from "./planner-types";
 import type {
+  FixtureMinutes,
   FormSpark,
   NextFixture,
   PlayerXptsBreakdown,
 } from "./player-types";
 
 /**
- * DoctorFPL Self-Learning Probabilistic Expected Points Engine (`xPts 4.0`).
+ * DoctorFPL Self-Learning Probabilistic Expected Points Engine (`xPts 7.0`).
  *
- * Combines opponent-adjusted iterative Poisson club ratings, hierarchical
- * Empirical Bayes skill calibration, top-down team goal reconciliation,
- * event-coupled Expected BPS bonus, and live predicted-lineup signals:
- * 1. Iterative Opponent-Adjusted Club Ratings (`computeIterativeClubStrengths`):
- *    - Solves multiplicative attack/defence strengths adjusted for Strength of
- *      Schedule across all finished fixtures using time-decayed, league-scaled
- *      `72%` Opta `xG` + `28%` capped goals so small-sample finishing luck and
- *      uninformative preseason priors never distort club quality.
- * 2. Hierarchical Adaptive Empirical Bayes & Proven Finishing Skill:
- *    - Shrinks season chance creation toward club-scaled positional priors with
- *      adaptive sample weight, then anchors recent `EWMA` form on the player's
- *      own proven season rate (eliminating superstar prior tax while blocking
- *      low-minute flukes) plus a bounded finishing-skill multiplier.
- * 3. Top-Down Team Goal Share Reconciliation & Realistic Clean Sheets:
- *    - Reconciles individual player `xG/xA` with their club's actual `lambdaFor`
- *      goal expectancy so squads never hallucinate excess attacking output, and
- *      calibrates clean-sheet exposure to actual minutes played (`exp(-lambda)`).
- * 4. Event-Coupled Expected Bonus (`Expected BPS`) & Live Predicted Lineups:
- *    - Ties projected bonus directly to position-weighted goal/assist/CS events
- *      (`FWD +24`, `MID +18`, `DEF +12 + CS`) blended with historical BPS magnetism,
- *      and integrates published `/lineups` start probabilities for the open GW.
+ * Combines opponent-adjusted iterative Poisson club ratings, bivariate Dixon-Coles
+ * scoreline modelling, continuous state-space minutes (`xMins 2.0`), price-calibrated
+ * Empirical Bayes skill estimation, automatic teammate absence redistribution,
+ * empirical DEFCON shrinkage, and exact joint tail probabilities (`P>=8 / >=10 / >=15`).
  */
 
 export type TeamStrengthProfile = {
@@ -132,11 +116,15 @@ export type PlayerGwHistoryPoint = {
   gameweekId: number;
   fixtureId: number;
   minutes: number;
+  /** Official FPL match start flag when available from `event/{gw}/live` snapshots. */
+  started?: boolean;
   points: number;
   goals: number;
   assists: number;
   cleanSheet: boolean;
   defcon: number;
+  /** True when `defcon` was null/unavailable in the stored stat row. */
+  defconMissing?: boolean;
   expectedGoals: number;
   expectedAssists: number;
   bps: number;
@@ -158,7 +146,28 @@ export type PlayerRawTacticalSignals = {
   transfersInEvent?: number | null;
 };
 
+export type MarketFixtureCalibration = {
+  homeExpectedGoals: number;
+  awayExpectedGoals: number;
+  homeCleanSheetProb: number;
+  awayCleanSheetProb: number;
+  homeWinProb: number;
+  drawProb: number;
+  awayWinProb: number;
+  hasPinnacle: boolean;
+};
+
+export type MarketPlayerPropCalibration = {
+  anytimeGoalProb: number;
+  anytimeAssistProb: number | null;
+  impliedXgGivenStart: number;
+  impliedXaGivenStart: number | null;
+  bookmakersCount: number;
+};
+
 export type XptsPlayerInput = {
+  /** Official FPL Player ID (used for per-fixture market goalscorer/assist prop lookup). */
+  playerId?: number | null;
   positionId: number;
   teamId: number;
   /** Current FPL market price in tenths (e.g. `95` = £9.5m) used as a soft Bayesian talent prior. */
@@ -197,6 +206,8 @@ export type XptsPlayerInput = {
   gwHistory?: ReadonlyArray<PlayerGwHistoryPoint>;
   /** Minutes played in each of the current club's last `<= 6` finished PL fixtures (oldest first). */
   recentClubMinutes?: ReadonlyArray<number>;
+  /** Epoch ms of the club's most recent finished PL fixture kickoff (for turnaround rest hours). */
+  lastKickoffMs?: number | null;
   /** Total season `xGI` accumulated by all players on this player's club. */
   clubTotalXgi?: number;
   /** Total season Opta `xG` accumulated by all players on this player's club. */
@@ -215,15 +226,53 @@ export type XptsPlayerInput = {
   } | null;
   /** Optional Admin Match Context / Odds calibration map keyed by `"${teamId}:${gwId}"`. */
   matchContextByTeamGw?: Readonly<Record<string, MatchContextTag>>;
+  /** Optional sharp Market Odds match calibration map keyed by official `Fixture.id`. */
+  marketFixturesById?: Readonly<Record<number, MarketFixtureCalibration>>;
+  /** Optional sharp Market Odds player prop map keyed by `"${playerId}:${fixtureId}"`. */
+  marketPlayerPropsByKey?: Readonly<Record<string, MarketPlayerPropCalibration>>;
+  /** Optional per-club GW teammate absence profile (backup penalty promotion & xGI share). */
+  clubAbsence?: ClubAbsenceProfile | null;
   /** Rank & set-piece metadata extracted from `Player.raw`. */
   rawSignals?: PlayerRawTacticalSignals;
+};
+
+export type ClubAbsenceInput = {
+  id: number;
+  teamId: number;
+  positionId: number;
+  status: string;
+  chanceOfPlaying: number | null;
+  minutes: number;
+  expectedGoals: number;
+  expectedAssists: number;
+  penaltiesOrder: number | null;
+  redCards?: number;
+  news?: string | null;
+  openGameweekId?: number | null;
+  referenceTimeMs?: number;
+  nextFixtures: NextFixture[];
+  availabilityOverride?: {
+    gwId: number;
+    status: PlayerAvailabilityOverrideStatus;
+  } | null;
+};
+
+export type ClubAbsenceGwImpact = {
+  /** True when the club's #1 penalty taker is ruled out (`avail <= 0.15`) in this GW. */
+  pen1Out: boolean;
+  /** Fraction (`0..0.40`) of club attacking xGI absent due to ruled-out key attackers. */
+  missingAttShare: number;
+};
+
+export type ClubAbsenceProfile = {
+  byGw: Record<number, ClubAbsenceGwImpact>;
 };
 
 const HOME_BASELINE_GOALS = 1.52;
 const AWAY_BASELINE_GOALS = 1.26;
 const MATCH_BASELINE_GOALS = 1.39;
 const STRENGTH_EXPONENT = 0.9;
-const EWMA_DECAY = 0.84;
+const EWMA_DECAY = 0.8;
 
 /** Venue-aware Tier Priors (1..5): expected GF & GA against an average PL side. */
 const HOME_TIER_GF_PRIOR: Record<number, number> = {
@@ -345,25 +394,33 @@ function resolvePriceScaledAttackPriors(
     return { priorXg: 0.0, priorXa: 0.01, hasPricePrior: true };
   }
   if (posId === 2) {
-    const excess = clamp(priceM - 4.0, 0, 4.5);
+    const excess = clamp(priceM - 4.0, 0, 3.5);
     return {
-      priorXg: (0.045 + 0.016 * excess) * dampClubScale,
-      priorXa: (0.055 + 0.022 * excess) * dampClubScale,
+      priorXg: (0.045 + 0.013 * excess) * dampClubScale,
+      priorXa: (0.055 + 0.018 * excess) * dampClubScale,
       hasPricePrior: true,
     };
   }
   if (posId === 3) {
-    const excess = clamp(priceM - 4.5, 0, 8.5);
+    const excess = clamp(priceM - 4.5, 0, 8.0);
     return {
-      priorXg: clamp(0.11 + 0.052 * Math.pow(excess, 0.9), 0.11, 0.48) * dampClubScale,
-      priorXa: clamp(0.1 + 0.036 * Math.pow(excess, 0.84), 0.1, 0.32) * dampClubScale,
+      priorXg:
+        clamp(0.125 + 0.041 * Math.pow(excess, 0.62), 0.125, 0.275) *
+        dampClubScale,
+      priorXa:
+        clamp(0.108 + 0.026 * Math.pow(excess, 0.62), 0.108, 0.205) *
+        dampClubScale,
       hasPricePrior: true,
     };
   }
-  const excess = clamp(priceM - 4.5, 0, 11.5);
+  const excess = clamp(priceM - 4.5, 0, 10.5);
   return {
-    priorXg: clamp(0.28 + 0.056 * Math.pow(excess, 0.88), 0.28, 0.8) * dampClubScale,
-    priorXa: clamp(0.085 + 0.014 * Math.pow(excess, 0.82), 0.085, 0.175) * dampClubScale,
+    priorXg:
+      clamp(0.28 + 0.039 * Math.pow(excess, 0.62), 0.28, 0.455) *
+      dampClubScale,
+    priorXa:
+      clamp(0.088 + 0.011 * Math.pow(excess, 0.62), 0.088, 0.135) *
+      dampClubScale,
     hasPricePrior: true,
   };
 }
@@ -436,6 +493,85 @@ function expectedStepFloor(lambda: number, step: number, maxK: number): number {
     expected += Math.floor(k / step) * poissonPmf(lambda, k);
   }
   return expected;
+}
+
+type DixonColesOutcomes = {
+  csProbFull: number;
+  winProb: number;
+  drawProb: number;
+  cleanWinProb: number;
+  nilNilProb: number;
+  expectedGaPenaltyFull: number;
+};
+
+/**
+ * Exact `0..6 × 0..6` bivariate Dixon-Coles scoreline matrix with bounded low-score
+ * correlation (`rho = -0.075`) and modest Negative-Binomial clean-sheet overdispersion.
+ * Captures realistic `0-0`/`1-0` outcomes, clean-win BPS magnetism, and exact `>=2` GA penalties.
+ */
+function computeDixonColesMatchOutcomes(
+  lambdaFor: number,
+  lambdaAgainst: number
+): DixonColesOutcomes {
+  const MAX_G = 6;
+  const px = new Array<number>(MAX_G + 1);
+  const py = new Array<number>(MAX_G + 1);
+  let sumX = 0;
+  let sumY = 0;
+  for (let k = 0; k < MAX_G; k += 1) {
+    px[k] = poissonPmf(lambdaFor, k);
+    py[k] = poissonPmf(lambdaAgainst, k);
+    sumX += px[k]!;
+    sumY += py[k]!;
+  }
+  px[MAX_G] = Math.max(0, 1 - sumX);
+  py[MAX_G] = Math.max(0, 1 - sumY);
+
+  const maxNegRho = Math.min(
+    0.075,
+    0.85 / Math.max(1, lambdaFor),
+    0.85 / Math.max(1, lambdaAgainst)
+  );
+  const rho = -maxNegRho;
+
+  let totalMass = 0;
+  let csProbFull = 0;
+  let winProb = 0;
+  let drawProb = 0;
+  let cleanWinProb = 0;
+  let nilNilProb = 0;
+  let expectedGaPenaltyFull = 0;
+
+  for (let x = 0; x <= MAX_G; x += 1) {
+    const pX = px[x]!;
+    for (let y = 0; y <= MAX_G; y += 1) {
+      let tau = 1;
+      if (x === 0 && y === 0) tau = 1 - lambdaFor * lambdaAgainst * rho;
+      else if (x === 1 && y === 0) tau = 1 + lambdaAgainst * rho;
+      else if (x === 0 && y === 1) tau = 1 + lambdaFor * rho;
+      else if (x === 1 && y === 1) tau = 1 - rho;
+      const cell = Math.max(0, pX * py[y]! * tau);
+      totalMass += cell;
+      if (y === 0) {
+        csProbFull += cell;
+        if (x === 0) nilNilProb += cell;
+        else cleanWinProb += cell;
+      }
+      if (x > y) winProb += cell;
+      else if (x === y) drawProb += cell;
+      if (y >= 2) expectedGaPenaltyFull += Math.floor(y / 2) * cell;
+    }
+  }
+
+  const inv = totalMass > 0 ? 1 / totalMass : 1;
+  return {
+    csProbFull: clamp(csProbFull * inv, 0, 0.85),
+    winProb: clamp(winProb * inv, 0, 1),
+    drawProb: clamp(drawProb * inv, 0, 1),
+    cleanWinProb: clamp(cleanWinProb * inv, 0, 0.85),
+    nilNilProb: clamp(nilNilProb * inv, 0, 0.5),
+    expectedGaPenaltyFull: Math.max(0, expectedGaPenaltyFull * inv),
+  };
 }
 
 export function computeLeagueStrengthAverages(
@@ -724,11 +860,11 @@ export function computeIterativeClubStrengths(
 
     priorAlpha.set(club.id, pA);
     priorDelta.set(club.id, pD);
-    // Preseason prior shrinks cleanly toward ~0.55 by GW18+ so clubs are rated
-    // on actual on-pitch 2026/27 performance, never stale preseason reputation.
+    // Preseason prior shrinks cleanly toward ~1.25 by GW18+ so clubs are rated
+    // predominantly on live 2026/27 on-pitch performance without small-sample extremes.
     const pWeight = hasOfficialPrior
-      ? clamp(4.8 - totalPlayed * 0.24, 0.65, 4.8)
-      : clamp(4.0 - totalPlayed * 0.2, 0.55, 4.0);
+      ? clamp(4.8 - totalPlayed * 0.2, 1.25, 4.8)
+      : clamp(4.0 - totalPlayed * 0.17, 1.0, 4.0);
     priorWeightByClub.set(club.id, pWeight);
     alpha.set(club.id, pA);
     delta.set(club.id, pD);
@@ -870,11 +1006,47 @@ export function computeIterativeClubStrengths(
   let sumShiftedA = 0;
   let sumShiftedD = 0;
   const REC_PRIOR_ATT = 4.2;
-  const REC_PRIOR_DEF = 3.6;
+  const REC_PRIOR_DEF = 3.8;
+
+  // Compute league-average underlying season xG & xGC per match so lucky goal-conceding runs
+  // (e.g. 12 GA on 18 xGC) or unlucky 5-match GA spikes (e.g. 7 GA on low xGC) never distort
+  // multi-GW club strength ratings beyond actual on-pitch chance creation & prevention.
+  let xgRateSum = 0;
+  let xgRateCount = 0;
+  let xgRateMin = Infinity;
+  let xgRateMax = 0;
+  let xgcRateSum = 0;
+  let xgcRateCount = 0;
+  let xgcRateMin = Infinity;
+  let xgcRateMax = 0;
+  for (const club of clubs) {
+    const tp = Math.max(0, club.homePlayed + club.awayPlayed);
+    if (tp >= 5) {
+      if (typeof club.teamTotalXg === "number" && club.teamTotalXg > 0) {
+        const r = club.teamTotalXg / tp;
+        xgRateSum += r;
+        xgRateCount += 1;
+        if (r < xgRateMin) xgRateMin = r;
+        if (r > xgRateMax) xgRateMax = r;
+      }
+      if (typeof club.teamTotalXgc === "number" && club.teamTotalXgc > 0) {
+        const r = club.teamTotalXgc / tp;
+        xgcRateSum += r;
+        xgcRateCount += 1;
+        if (r < xgcRateMin) xgcRateMin = r;
+        if (r > xgcRateMax) xgcRateMax = r;
+      }
+    }
+  }
+  const meanXgPerMatch =
+    xgRateCount >= 10 && xgRateMax - xgRateMin > 0.08 ? xgRateSum / xgRateCount : 0;
+  const meanXgcPerMatch =
+    xgcRateCount >= 10 && xgcRateMax - xgcRateMin > 0.08 ? xgcRateSum / xgcRateCount : 0;
 
   for (const club of clubs) {
     const a = alpha.get(club.id) ?? 1;
     const d = delta.get(club.id) ?? 1;
+    const totalPlayedClub = Math.max(0, club.homePlayed + club.awayPlayed);
     const samples = clubSamples.get(club.id) ?? [];
     const last6 = samples.slice(-6);
 
@@ -905,7 +1077,7 @@ export function computeIterativeClubStrengths(
         ? clamp(
             (recDefObs + REC_PRIOR_DEF * muAvg * d) /
               Math.max(0.1, recDefExp + REC_PRIOR_DEF * muAvg * d),
-            0.72,
+            0.73,
             1.28
           )
         : 1;
@@ -936,8 +1108,37 @@ export function computeIterativeClubStrengths(
     conceded2PlusRateByClub.set(club.id, round2(c2Rate));
     oppTailFactorByClub.set(club.id, round3(tailFactor));
 
-    const sA = clamp(a * Math.pow(attMom, 0.55), 0.54, 1.72);
-    const sD = clamp(d * Math.pow(defMom, 0.55), 0.5, 1.74);
+    // Anchor iterative goal ratings on full-season underlying xG / xGC to strip finishing & GK luck
+    let anchoredA = a;
+    if (
+      meanXgPerMatch > 0 &&
+      totalPlayedClub >= 5 &&
+      typeof club.teamTotalXg === "number" &&
+      club.teamTotalXg > 0
+    ) {
+      const xgRatio = clamp((club.teamTotalXg / totalPlayedClub) / meanXgPerMatch, 0.58, 1.65);
+      const xgWeight = 0.34 * (totalPlayedClub / (totalPlayedClub + 5));
+      anchoredA = (1 - xgWeight) * a + xgWeight * xgRatio;
+    }
+    let anchoredD = d;
+    let hasClubXgcAnchor = false;
+    if (
+      meanXgcPerMatch > 0 &&
+      totalPlayedClub >= 5 &&
+      typeof club.teamTotalXgc === "number" &&
+      club.teamTotalXgc > 0
+    ) {
+      hasClubXgcAnchor = true;
+      const xgcRatio = clamp((club.teamTotalXgc / totalPlayedClub) / meanXgcPerMatch, 0.64, 1.62);
+      const xgcWeight = 0.56 * (totalPlayedClub / (totalPlayedClub + 3.5));
+      anchoredD = (1 - xgcWeight) * d + xgcWeight * xgcRatio;
+    }
+
+    // Damp noisy 6-match defensive GA momentum when full-season xGC anchor is active while
+    // preserving full regime-shift responsiveness during sustained multi-week collapses.
+    const defMomExp = hasClubXgcAnchor ? 0.22 : 0.5;
+    const sA = clamp(anchoredA * Math.pow(attMom, 0.48), 0.56, 1.7);
+    const sD = clamp(anchoredD * Math.pow(defMom, defMomExp), 0.67, 1.72);
     shiftedAlpha.set(club.id, sA);
     shiftedDelta.set(club.id, sD);
     sumShiftedA += sA;
@@ -1232,13 +1433,141 @@ export function synthesizeCalibratedClubStrength(
   };
 }
 
+/**
+ * Anchors multi-GW (`GW+2..GW+38`) club attack & defence ratings on live sharp
+ * Market Odds (`GW+0..GW+1`, e.g. Pinnacle) + optional ClubElo ratings via bounded
+ * Empirical Bayes shrinkage so fixtures 2–8 weeks ahead inherit sharp market reality
+ * (stopping leaky underdogs from over-projecting CS and elite clubs from under-projecting).
+ */
+export function applyMarketAndEloClubCalibration(
+  teamMap: Map<number, TeamStrengthProfile>,
+  averages: LeagueStrengthAverages,
+  upcomingFixtures: ReadonlyArray<{
+    id: number;
+    homeTeamId: number;
+    awayTeamId: number;
+  }>,
+  marketFixturesById?: Readonly<Record<number, MarketFixtureCalibration>>,
+  clubEloByTeamId?: Readonly<Record<number, { elo: number }>> | null
+): LeagueStrengthAverages {
+  const attLogSum = new Map<number, number>();
+  const attCount = new Map<number, number>();
+  const defLogSum = new Map<number, number>();
+  const defCount = new Map<number, number>();
+
+  if (marketFixturesById) {
+    for (const fx of upcomingFixtures) {
+      const mkt = marketFixturesById[fx.id];
+      if (!mkt) continue;
+      const homeProfile = teamMap.get(fx.homeTeamId);
+      const awayProfile = teamMap.get(fx.awayTeamId);
+      if (!hasPositiveTeamStrength(homeProfile) || !hasPositiveTeamStrength(awayProfile)) {
+        continue;
+      }
+
+      const modelHome = fixtureGoalLambdas(
+        fx.homeTeamId,
+        {
+          fixtureId: fx.id,
+          gameweekId: 0,
+          kickoffTime: null,
+          opponent: { id: fx.awayTeamId, code: 0, shortName: "" },
+          isHome: true,
+          difficulty: 3,
+        },
+        teamMap,
+        averages
+      );
+
+      const w = mkt.hasPinnacle ? 1.0 : 0.65;
+      const homeAttRatio = clamp(mkt.homeExpectedGoals / Math.max(0.4, modelHome.lambdaFor), 0.62, 1.58);
+      const awayAttRatio = clamp(mkt.awayExpectedGoals / Math.max(0.4, modelHome.lambdaAgainst), 0.62, 1.58);
+
+      // Split each match residual equally between attacking side & opposing defence
+      const hAttDelta = 0.5 * Math.log(homeAttRatio);
+      const aDefDelta = -0.5 * Math.log(homeAttRatio);
+      const aAttDelta = 0.5 * Math.log(awayAttRatio);
+      const hDefDelta = -0.5 * Math.log(awayAttRatio);
+
+      attLogSum.set(fx.homeTeamId, (attLogSum.get(fx.homeTeamId) ?? 0) + hAttDelta * w);
+      attCount.set(fx.homeTeamId, (attCount.get(fx.homeTeamId) ?? 0) + w);
+      defLogSum.set(fx.awayTeamId, (defLogSum.get(fx.awayTeamId) ?? 0) + aDefDelta * w);
+      defCount.set(fx.awayTeamId, (defCount.get(fx.awayTeamId) ?? 0) + w);
+
+      attLogSum.set(fx.awayTeamId, (attLogSum.get(fx.awayTeamId) ?? 0) + aAttDelta * w);
+      attCount.set(fx.awayTeamId, (attCount.get(fx.awayTeamId) ?? 0) + w);
+      defLogSum.set(fx.homeTeamId, (defLogSum.get(fx.homeTeamId) ?? 0) + hDefDelta * w);
+      defCount.set(fx.homeTeamId, (defCount.get(fx.homeTeamId) ?? 0) + w);
+    }
+  }
+
+  // Optional zero-cost ClubElo multi-season anchor
+  let meanElo = 0;
+  let eloN = 0;
+  if (clubEloByTeamId) {
+    for (const entry of Object.values(clubEloByTeamId)) {
+      if (Number.isFinite(entry.elo) && entry.elo > 1000) {
+        meanElo += entry.elo;
+        eloN += 1;
+      }
+    }
+    if (eloN > 0) meanElo /= eloN;
+  }
+
+  for (const [tid, profile] of teamMap.entries()) {
+    const aN = attCount.get(tid) ?? 0;
+    const dN = defCount.get(tid) ?? 0;
+    const mktPriorN = eloN >= 10 ? 0.85 : 0.72;
+    const mktAttFactor =
+      aN > 0
+        ? clamp(Math.exp((attLogSum.get(tid)! / (aN + mktPriorN)) * 0.76), 0.85, 1.18)
+        : 1;
+    const mktDefFactor =
+      dN > 0
+        ? clamp(Math.exp((defLogSum.get(tid)! / (dN + mktPriorN)) * 0.82), 0.83, 1.2)
+        : 1;
+
+    let eloAttFactor = 1;
+    let eloDefFactor = 1;
+    const eloEntry = clubEloByTeamId?.[tid];
+    if (eloN >= 10 && eloEntry && Number.isFinite(eloEntry.elo)) {
+      const z = clamp((eloEntry.elo - meanElo) / 140, -1.6, 1.6);
+      eloAttFactor = clamp(1 + z * 0.045, 0.93, 1.08);
+      eloDefFactor = clamp(1 + z * 0.045, 0.93, 1.08);
+    }
+
+    const totAtt = clamp(mktAttFactor * eloAttFactor, 0.84, 1.19);
+    const totDef = clamp(mktDefFactor * eloDefFactor, 0.83, 1.2);
+    if (Math.abs(totAtt - 1) > 0.002 || Math.abs(totDef - 1) > 0.002) {
+      profile.strengthAttackHome = Math.round(profile.strengthAttackHome * totAtt);
+      profile.strengthAttackAway = Math.round(profile.strengthAttackAway * totAtt);
+      profile.strengthDefHome = Math.round(profile.strengthDefHome * totDef);
+      profile.strengthDefAway = Math.round(profile.strengthDefAway * totDef);
+      if (typeof profile.baselineGf === "number") {
+        profile.baselineGf = round3(clamp(profile.baselineGf * totAtt, 0.78, 2.45));
+      }
+      if (typeof profile.baselineGa === "number") {
+        profile.baselineGa = round3(clamp(profile.baselineGa / totDef, 0.62, 2.45));
+      }
+    }
+  }
+
+  return computeLeagueStrengthAverages(teamMap.values());
+}
+
 function fixtureGoalLambdas(
   teamId: number,
   fixture: NextFixture,
   teamMap: ReadonlyMap<number, TeamStrengthProfile>,
   averages: LeagueStrengthAverages,
-  matchContextByTeamGw?: Readonly<Record<string, MatchContextTag>>
-): { lambdaFor: number; lambdaAgainst: number } {
+  matchContextByTeamGw?: Readonly<Record<string, MatchContextTag>>,
+  marketFixturesById?: Readonly<Record<number, MarketFixtureCalibration>>
+): {
+  lambdaFor: number;
+  lambdaAgainst: number;
+  marketCsProb?: number;
+  marketWinProb?: number;
+} {
   const fdrLevel = clamp(Math.round(finiteOr(fixture.difficulty, 3)), 1, 5);
   const fdrFallback = FDR_LAMBDA[fdrLevel] ?? FDR_LAMBDA[3]!;
 
@@ -1385,9 +1714,26 @@ function fixtureGoalLambdas(
     }
   }
 
+  // Anchor directly on sharp Bookmaker Market Odds (Pinnacle / sharp EU consensus) when available!
+  // Blending ~78% sharp market expected goals + ~22% iterative xG model outperforms either alone.
+  let marketCsProb: number | undefined;
+  let marketWinProb: number | undefined;
+  const mkt = marketFixturesById?.[fixture.fixtureId];
+  if (mkt) {
+    const mktFor = fixture.isHome ? mkt.homeExpectedGoals : mkt.awayExpectedGoals;
+    const mktAgainst = fixture.isHome ? mkt.awayExpectedGoals : mkt.homeExpectedGoals;
+    const mktW = mkt.hasPinnacle ? 0.78 : 0.62;
+    lambdaFor = mktW * mktFor + (1 - mktW) * lambdaFor;
+    lambdaAgainst = mktW * mktAgainst + (1 - mktW) * lambdaAgainst;
+    marketCsProb = fixture.isHome ? mkt.homeCleanSheetProb : mkt.awayCleanSheetProb;
+    marketWinProb = fixture.isHome ? mkt.homeWinProb : mkt.awayWinProb;
+  }
+
   return {
-    lambdaFor: clamp(lambdaFor, 0.42, 3.45),
-    lambdaAgainst: clamp(lambdaAgainst, 0.42, 3.45),
+    lambdaFor: clamp(lambdaFor, 0.36, 3.6),
+    lambdaAgainst: clamp(lambdaAgainst, 0.36, 3.6),
+    ...(marketCsProb !== undefined ? { marketCsProb } : {}),
+    ...(marketWinProb !== undefined ? { marketWinProb } : {}),
   };
 }
 
@@ -1610,6 +1956,9 @@ export function resolveGwAvailabilityFactor(
       input.chanceOfPlaying > 0 &&
       input.chanceOfPlaying < 100)
   ) {
+    if (gwOffset === 0 && input.chanceOfPlaying === 0) {
+      return 0;
+    }
     if (
       parsedNews.kind === "expected_back" &&
       parsedNews.returnUtcMs !== null &&
@@ -1623,9 +1972,133 @@ export function resolveGwAvailabilityFactor(
   }
 
   if (input.chanceOfPlaying === 0) {
+    if (gwOffset === 0) return 0;
+    if (
+      parsedNews.kind === "expected_back" &&
+      parsedNews.returnUtcMs !== null &&
+      earliestKickoffMs >= parsedNews.returnUtcMs
+    ) {
+      return 0.72;
+    }
     return 0;
   }
   return 1;
+}
+
+/**
+ * Computes per-club, per-Gameweek teammate absence profiles so that when a club's
+ * #1 penalty taker or key attacker (`>=15%` club xGI) is ruled out (`avail <= 0.15`),
+ * backup penalty takers (`penaltiesOrder === 2`) automatically inherit penalty equity
+ * and fit club attackers receive a bounded attacking share lift (`<= 1.07x`).
+ */
+export function computeClubAbsenceProfiles(
+  players: ReadonlyArray<ClubAbsenceInput>,
+  openGwId: number,
+  endGwId: number = openGwId + 5
+): Map<number, ClubAbsenceProfile> {
+  const byTeam = new Map<number, ClubAbsenceInput[]>();
+  for (const p of players) {
+    let list = byTeam.get(p.teamId);
+    if (!list) {
+      list = [];
+      byTeam.set(p.teamId, list);
+    }
+    list.push(p);
+  }
+
+  const profiles = new Map<number, ClubAbsenceProfile>();
+  const safeEnd = Math.max(openGwId, endGwId);
+
+  for (const [teamId, roster] of byTeam) {
+    let clubAttXgi = 0;
+    let pen1: ClubAbsenceInput | null = null;
+    for (const p of roster) {
+      if (p.positionId >= 3 && p.minutes >= 90) {
+        clubAttXgi += Math.max(0, p.expectedGoals) + Math.max(0, p.expectedAssists);
+      }
+      if (p.penaltiesOrder === 1) {
+        if (!pen1 || p.minutes > pen1.minutes) {
+          pen1 = p;
+        }
+      }
+    }
+
+    const keyAttackers =
+      clubAttXgi >= 4
+        ? roster.filter((p) => {
+            if (p.positionId < 3 || p.minutes < 240) return false;
+            const share =
+              (Math.max(0, p.expectedGoals) + Math.max(0, p.expectedAssists)) /
+              clubAttXgi;
+            return share >= 0.15;
+          })
+        : [];
+
+    const byGw: Record<number, ClubAbsenceGwImpact> = {};
+    let anyImpact = false;
+
+    const availInGw = (p: ClubAbsenceInput, gw: number): number => {
+      const fxs = p.nextFixtures.filter((fx) => fx.gameweekId === gw);
+      if (fxs.length === 0) return 1;
+      const stubInput: XptsPlayerInput = {
+        positionId: p.positionId,
+        teamId: p.teamId,
+        status: p.status,
+        chanceOfPlaying: p.chanceOfPlaying,
+        minutes: p.minutes,
+        starts: 0,
+        teamFinishedFixtures: 1,
+        form: null,
+        formSpark: [null, null, null, null, null],
+        goalsScored: 0,
+        assists: 0,
+        expectedGoals: p.expectedGoals,
+        expectedAssists: p.expectedAssists,
+        defcon: 0,
+        saves: 0,
+        bonus: 0,
+        yellowCards: 0,
+        redCards: p.redCards ?? 0,
+        penaltiesOrder: p.penaltiesOrder,
+        nextFixtures: p.nextFixtures,
+        news: p.news,
+        openGameweekId: p.openGameweekId ?? openGwId,
+        referenceTimeMs: p.referenceTimeMs,
+        availabilityOverride: p.availabilityOverride,
+      };
+      let best = 0;
+      for (const fx of fxs) {
+        const av = resolveGwAvailabilityFactor(stubInput, gw, [fx]);
+        if (av > best) best = av;
+      }
+      return best;
+    };
+
+    for (let gw = openGwId; gw <= safeEnd; gw += 1) {
+      const pen1Out = pen1 !== null && availInGw(pen1, gw) <= 0.15;
+      let missingAttShare = 0;
+      if (clubAttXgi >= 4) {
+        for (const att of keyAttackers) {
+          if (availInGw(att, gw) <= 0.15) {
+            missingAttShare +=
+              (Math.max(0, att.expectedGoals) + Math.max(0, att.expectedAssists)) /
+              clubAttXgi;
+          }
+        }
+      }
+      missingAttShare = clamp(missingAttShare, 0, 0.4);
+      if (pen1Out || missingAttShare > 0.12) {
+        byGw[gw] = { pen1Out, missingAttShare: round3(missingAttShare) };
+        anyImpact = true;
+      }
+    }
+
+    if (anyImpact) {
+      profiles.set(teamId, { byGw });
+    }
+  }
+
+  return profiles;
 }
 
 /**
@@ -1672,11 +2145,21 @@ type InternalCalibration = {
   calibratedXa90: number;
   calibratedDefcon90: number;
   calibratedBonus90: number;
+  baseStartProb: number;
   baseRole60: number;
   baseRoleSub: number;
+  earlySubRate: number;
+  full90Given60Rate: number;
+  earlyStartMins: number;
+  start60Mins: number;
+  cameoMins: number;
+  trailingZeros: number;
+  rawStartRatio: number;
+  isReturningStar: boolean;
   isRotationSlip: boolean;
   isRecentlyReturnedRegular: boolean;
   returnedLast2Started: boolean;
+  baseStartBeforeDnp: number;
   baseRole60BeforeSlip: number;
   baseRoleSubBeforeSlip: number;
   p60Base: number;
@@ -1684,6 +2167,8 @@ type InternalCalibration = {
   startRatio: number;
   avgMinsPerStart: number;
   expectedStartMins: number;
+  comparableDefStarts: number;
+  comparableDefHits: number;
 };
 
 /**
@@ -1828,12 +2313,12 @@ function calibratePlayerSkillsAndRole(
   const fullHistory = input.gwHistory ?? [];
   const appearances = fullHistory.filter((row) => row.minutes >= 1);
 
-  // Decompose low-open-play-volume MID/DEF #1 penalty takers (e.g. Groß, E.Le Fée, McGinn)
-  // into repeatable open-play `npxG` + heavily shrunk sustainable penalty equity (`penXg`).
-  // Strictly gated to `posId <= 3 && medMatchXg <= 0.24` so strikers' genuine 0.85+ open-play
-  // box volume is NEVER mistakenly stripped as a penalty.
+  // Decompose #1 penalty takers (MID/DEF with low open-play median AND FWD with
+  // penalty-spike matches) into repeatable open-play `npxG` + shrunk sustainable penalty
+  // equity (`penXg`), preventing penalty spikes from double-counting or scaling by open-play
+  // fixture multipliers (`^0.96` instead of `^0.45`).
   let medMatchXg = 0;
-  if (input.penaltiesOrder === 1 && posId <= 3 && appearances.length >= 5) {
+  if (input.penaltiesOrder === 1 && posId >= 2 && appearances.length >= 5) {
     const sortedMatchXgs = appearances
       .map((a) => Math.max(0, a.expectedGoals))
       .sort((a, b) => a - b);
@@ -1844,43 +2329,68 @@ function calibratePlayerSkillsAndRole(
     posId <= 3 &&
     appearances.length >= 5 &&
     medMatchXg <= 0.24;
+  const hasFwdPenDecomp =
+    input.penaltiesOrder === 1 &&
+    posId === 4 &&
+    appearances.length >= 5;
+  const hasPenDecomp = hasMidPenDecomp || hasFwdPenDecomp;
 
-  const inferMidMatchPenalty = (
+  const inferMatchPenalty = (
     app: PlayerGwHistoryPoint
   ): { penXg: number; penGoals: number } => {
-    if (!hasMidPenDecomp) return { penXg: 0, penGoals: 0 };
+    if (!hasPenDecomp) return { penXg: 0, penGoals: 0 };
     const rawXg = Math.max(0, app.expectedGoals);
     const excess = rawXg - medMatchXg;
-    if (rawXg >= 1.54 && excess >= 1.25 && app.goals >= 2) {
+    if (hasMidPenDecomp) {
+      if (rawXg >= 1.54 && excess >= 1.25 && app.goals >= 2) {
+        return {
+          penXg: clamp(
+            1.57,
+            0,
+            Math.max(0, rawXg - Math.min(0.08, medMatchXg * 0.4))
+          ),
+          penGoals: 2,
+        };
+      }
+      if (
+        rawXg >= 0.77 &&
+        excess >= 0.5 &&
+        (app.goals >= 1 || app.points <= 0)
+      ) {
+        return {
+          penXg: clamp(
+            0.785,
+            0,
+            Math.max(0, rawXg - Math.min(0.05, medMatchXg * 0.4))
+          ),
+          penGoals: app.goals >= 1 ? 1 : 0,
+        };
+      }
+      return { penXg: 0, penGoals: 0 };
+    }
+
+    // Forward #1 penalty taker: conservative spike extraction preserving genuine open-play volume
+    if (rawXg >= 2.05 && excess >= 1.48 && app.goals >= 2) {
       return {
-        penXg: clamp(
-          1.57,
-          0,
-          Math.max(0, rawXg - Math.min(0.08, medMatchXg * 0.4))
-        ),
+        penXg: clamp(1.57, 0, Math.max(0, rawXg - Math.min(0.35, medMatchXg * 0.7))),
         penGoals: 2,
       };
     }
     if (
-      rawXg >= 0.77 &&
-      excess >= 0.5 &&
+      rawXg >= Math.max(1.22, medMatchXg + 0.78) &&
       (app.goals >= 1 || app.points <= 0)
     ) {
       return {
-        penXg: clamp(
-          0.785,
-          0,
-          Math.max(0, rawXg - Math.min(0.05, medMatchXg * 0.4))
-        ),
+        penXg: clamp(0.785, 0, Math.max(0, rawXg - Math.min(0.28, medMatchXg * 0.6))),
         penGoals: app.goals >= 1 ? 1 : 0,
       };
     }
     return { penXg: 0, penGoals: 0 };
   };
 
-  // Omit generic `+0.095` penalty prior from open-play prior when `hasMidPenDecomp` tracks
-  // sustainable penalty equity separately; preserve full penalty prior for FWD #1 takers.
-  const penXgPrior = hasMidPenDecomp
+  // Omit generic `+0.095` penalty prior from open-play prior whenever `hasPenDecomp`
+  // models sustainable penalty equity separately (zero double-counting).
+  const penXgPrior = hasPenDecomp
     ? 0
     : input.penaltiesOrder === 1
       ? 0.095
@@ -1901,17 +2411,24 @@ function calibratePlayerSkillsAndRole(
     return 1 / Math.pow(oppDefWeak, 0.42);
   };
 
+  // Single-match season Winsorization cap so 1 freak 2.2+ xG hat-trick doesn't dominate
+  // a 16-match season average when the player blanked in the other 5 of 6 games.
+  const seasonAppXgCap = posId === 4 ? 1.2 : posId === 3 ? 0.9 : 10;
   let oppTaggedApps = 0;
   let rawHistXgSum = 0;
   let rawHistXaSum = 0;
   let oppAdjHistXgSum = 0;
   let oppAdjHistXaSum = 0;
   let totalInferredPenXg = 0;
+  let seasonOutlierTrimXg = 0;
   for (const app of appearances) {
-    const { penXg } = inferMidMatchPenalty(app);
+    const { penXg } = inferMatchPenalty(app);
     totalInferredPenXg += penXg;
     const appXg = Math.max(0, Math.max(0, app.expectedGoals) - penXg);
     const appXa = Math.max(0, app.expectedAssists);
+    if (posId >= 3 && appearances.length >= 6 && appXg > seasonAppXgCap) {
+      seasonOutlierTrimXg += (appXg - seasonAppXgCap) * 0.58;
+    }
     rawHistXgSum += appXg;
     rawHistXaSum += appXa;
     if (typeof app.opponentId === "number") {
@@ -1922,12 +2439,17 @@ function calibratePlayerSkillsAndRole(
     oppAdjHistXaSum += appXa * oppAdj;
   }
 
-  const seasonInferredPenXg = hasMidPenDecomp
-    ? Math.min(safeXg, totalInferredPenXg)
+  const seasonInferredPenXg = hasPenDecomp
+    ? Math.min(safeXg * (hasFwdPenDecomp ? 0.42 : 1), totalInferredPenXg)
     : 0;
+  const rawOpenPlaySeasonXg = Math.max(0, safeXg - seasonInferredPenXg);
+  const boundedSeasonTrim = Math.min(
+    rawOpenPlaySeasonXg * 0.24,
+    seasonOutlierTrimXg
+  );
   const seasonOpenPlayExpectedGoals = Math.max(
     0,
-    (safeXg - seasonInferredPenXg) * posXgConv
+    (rawOpenPlaySeasonXg - boundedSeasonTrim) * posXgConv
   );
 
   // Opponent-adjusted full-season expected attacking volume strictly for attackers
@@ -1951,8 +2473,8 @@ function calibratePlayerSkillsAndRole(
     blendedSeasonAssists * (0.38 + 0.62 * oppSeasonXaScale);
 
   // Single-match Huber caps for attacker EWMA recency so 1 freak outlier match doesn't hijack 5-GW projections
-  const ewmaXgCap = posId === 4 ? 0.95 : posId === 3 ? 0.72 : 10;
-  const ewmaXaCap = posId === 3 ? 0.48 : posId === 4 ? 0.4 : 10;
+  const ewmaXgCap = posId === 4 ? 0.9 : posId === 3 ? 0.7 : 10;
+  const ewmaXaCap = posId === 3 ? 0.46 : posId === 4 ? 0.38 : 10;
 
   let wNineties = 0;
   let wGoals = 0;
@@ -1965,30 +2487,30 @@ function calibratePlayerSkillsAndRole(
       const app = appearances[i]!;
       const decay = Math.pow(EWMA_DECAY, mLen - 1 - i);
       const oppAdj = posId >= 3 ? resolveHistOppAdj(app) : 1;
-      const { penXg, penGoals } = inferMidMatchPenalty(app);
+      const { penXg, penGoals } = inferMatchPenalty(app);
       const rawAppXg = Math.max(0, Math.max(0, app.expectedGoals) - penXg);
       const rawAppGoals = Math.max(0, Math.max(0, app.goals) - penGoals);
       const rawAppXa = Math.max(0, app.expectedAssists);
       const dampedXg =
         rawAppXg <= ewmaXgCap
           ? rawAppXg
-          : ewmaXgCap + (rawAppXg - ewmaXgCap) * 0.62;
+          : ewmaXgCap + (rawAppXg - ewmaXgCap) * 0.34;
       const dampedXa =
         rawAppXa <= ewmaXaCap
           ? rawAppXa
-          : ewmaXaCap + (rawAppXa - ewmaXaCap) * 0.65;
+          : ewmaXaCap + (rawAppXa - ewmaXaCap) * 0.45;
 
       wNineties += decay * (app.minutes / 90);
       wGoals +=
         decay *
         oppAdj *
-        (0.85 * dampedXg * posXgConv +
-          0.15 * Math.min(2.0, rawAppGoals));
+        (0.86 * dampedXg * posXgConv +
+          0.14 * Math.min(1.5, rawAppGoals));
       wAssists +=
         decay *
         oppAdj *
         ((1 - assistActualWeight) * dampedXa * posXaConv +
-          assistActualWeight * Math.min(2.0, Math.max(0, app.assists)));
+          assistActualWeight * Math.min(1.5, Math.max(0, app.assists)));
       wDefcon += decay * Math.max(0, app.defcon);
     }
   }
@@ -2104,12 +2626,16 @@ function calibratePlayerSkillsAndRole(
   );
 
   // Level 1 Hierarchical Empirical Bayes: preserve strong Bayesian shrinkage on defenders (whose
-  // raw xGI/90 is noisy `r=+0.025`), while letting consistent attackers separate cleanly from spiky outliers.
-  const baseAttPriorNineties = isOopAttacker
-    ? 2.2
-    : pricePriors.hasPricePrior
-      ? clamp(4.6 - Math.max(0, nineties - 4) * 0.13, 2.4, 4.6)
-      : clamp(3.4 - Math.max(0, nineties - 3) * 0.15, 1.6, 3.4);
+  // raw xGI/90 is noisy `r=+0.025`), while letting attackers' real on-pitch xG/xA dominate after 6..10 90s
+  // so £6.0-7.4m breakouts aren't dragged down and £9.0m+ cold premiums aren't subsidized forever.
+  const baseAttPriorNineties =
+    posId <= 2
+      ? isOopAttacker
+        ? 2.0
+        : clamp(4.4 - Math.max(0, nineties - 4) * 0.12, 2.5, 4.4)
+      : pricePriors.hasPricePrior
+        ? clamp(2.85 - Math.max(0, nineties - 2) * 0.24, 0.6, 2.85)
+        : clamp(2.55 - Math.max(0, nineties - 2) * 0.2, 0.6, 2.55);
   const consPriorAdj =
     posId >= 3 && substantiveApps.length >= 4
       ? clamp(1 - (threatConsistency - baseConsRate) * 0.35, 0.84, 1.18)
@@ -2123,24 +2649,29 @@ function calibratePlayerSkillsAndRole(
     (nineties + attPriorNineties);
 
   // Level 2 Hierarchical EWMA: smooth opponent-adjusted & Huber-damped recency signal anchored on
-  // the player's OWN season rate so 1-match spikes never whip-saw projections.
+  // the player's OWN season rate so 1-match spikes never whip-saw projections while genuine 4-6 GW
+  // form surges or slumps clearly separate players.
   let ewmaXg90: number | null = null;
   let ewmaXa90: number | null = null;
   let ewmaDefcon90: number | null = null;
   if (appearances.length >= 3) {
-    const ewmaPrior = 3.8;
+    const ewmaPrior = 2.8;
     ewmaXg90 = (wGoals + seasonShrunkXg90 * ewmaPrior) / (wNineties + ewmaPrior);
     ewmaXa90 = (wAssists + seasonShrunkXa90 * ewmaPrior) / (wNineties + ewmaPrior);
     ewmaDefcon90 = (wDefcon + priorDefcon * 2.4) / (wNineties + 2.4);
   }
 
-  // Heavy Empirical-Bayes shrinkage on low-median MID/DEF penalty takers' penalty equity
-  // (PL avg ~0.112 pens/90 * 0.785 xG = 0.088 scaled by club attacking quality)
+  // Heavy Empirical-Bayes shrinkage on #1 penalty takers' penalty equity (MID/DEF & FWD)
+  // (PL avg ~0.112-0.132 pens/90 * 0.785 xG = 0.088-0.104 scaled by club attacking quality)
   const penPrior90 = hasMidPenDecomp
     ? 0.088 * clamp(clubPriorScale, 0.75, 1.32)
-    : 0;
-  const calibratedPenXg90 = hasMidPenDecomp
-    ? (seasonInferredPenXg + penPrior90 * 26.0) / (nineties + 26.0)
+    : hasFwdPenDecomp
+      ? 0.104 * clamp(clubPriorScale, 0.78, 1.32)
+      : 0;
+  const penPriorNineties = hasMidPenDecomp ? 26.0 : 24.0;
+  const calibratedPenXg90 = hasPenDecomp
+    ? (seasonInferredPenXg + penPrior90 * penPriorNineties) /
+      (nineties + penPriorNineties)
     : 0;
 
   // Same-unit converted baselines for apples-to-apples EWMA form comparisons
@@ -2170,7 +2701,7 @@ function calibratePlayerSkillsAndRole(
 
   // Disciplined season-vs-EWMA blend + centered repeatability calibration for attackers
   const ewmaBlendWeight =
-    appearances.length >= 12 ? 0.28 : appearances.length >= 7 ? 0.25 : 0.22;
+    appearances.length >= 12 ? 0.35 : appearances.length >= 7 ? 0.31 : 0.26;
   const seasonBlendWeight = 1 - ewmaBlendWeight;
   const consistencyFactor =
     posId >= 3 && substantiveApps.length >= 4
@@ -2215,7 +2746,7 @@ function calibratePlayerSkillsAndRole(
         (cornersOrder === 1 || freekicksOrder === 1) &&
         calibratedXg90 + calibratedXa90 >= 0.48));
 
-  // 5. Lineup Trajectory & Returning-Star vs Healthy-Benching Learning
+  // 5. Continuous State-Space Minutes & Role Trajectory (`xMins 2.0`)
   const rawStartRatio = clamp(safeStarts / effectiveFinished, 0, 1);
   const minuteRatio = clamp(safeMinutes / (effectiveFinished * 90), 0, 1);
   const avgMinsPerStart =
@@ -2229,40 +2760,84 @@ function calibratePlayerSkillsAndRole(
     else break;
   }
 
-  const last3Club = recentMins.slice(-3);
-  const last5Club = recentMins.slice(-5);
   const personalStartCutoff = resolvePlayerPersonalStartThreshold(
     input.starts,
     input.gwHistory
   );
-  const startsLast3 = last3Club.filter((m) => m >= personalStartCutoff).length;
-  const cameosLast3 = last3Club.filter((m) => m >= 1 && m <= 34).length;
-  const startsLast5 = last5Club.filter((m) => m >= personalStartCutoff).length;
-  const recent5StartRate =
-    last5Club.length > 0 ? startsLast5 / last5Club.length : rawStartRatio;
+
+  // Recover exact recent roles (`start` | `sub` | `bench`) using official `started` flags
+  // matched backwards against `gwHistory` appearances whenever available.
+  const recentRolesAll = resolveRecentMatchRolesAll(
+    recentMins,
+    input.starts,
+    input.gwHistory,
+    personalStartCutoff
+  );
+  let trailingStarts = 0;
+  for (let i = recentRolesAll.length - 1; i >= 0; i -= 1) {
+    if (recentRolesAll[i] === "start") trailingStarts += 1;
+    else break;
+  }
+
+  const last3Club = recentMins.slice(-3);
+  const last5Club = recentMins.slice(-5);
+  const last3Roles = recentRolesAll.slice(-3);
+  const last5Roles = recentRolesAll.slice(-5);
+  const startsLast3 = last3Roles.filter((r) => r === "start").length;
+  const cameosLast3 = last3Roles.filter((r) => r === "sub").length;
+  const startsLast5 = last5Roles.filter((r) => r === "start").length;
+  const cameosLast5 = last5Roles.filter((r) => r === "sub").length;
+
+  // Exponentially weighted recent start & cameo rates across the last <= 6 club matches,
+  // plus active-only start rate (excluding trailing zeros) to avoid double-penalizing DNPs.
+  let ewmaRoleW = 0;
+  let ewmaStartNum = 0;
+  let ewmaSubNum = 0;
+  for (let i = 0; i < recentRolesAll.length; i += 1) {
+    const w = Math.pow(0.75, recentRolesAll.length - 1 - i);
+    ewmaRoleW += w;
+    if (recentRolesAll[i] === "start") ewmaStartNum += w;
+    else if (recentRolesAll[i] === "sub") ewmaSubNum += w;
+  }
+  const ewmaStartRate = ewmaRoleW > 0 ? ewmaStartNum / ewmaRoleW : rawStartRatio;
+  const ewmaSubRate = ewmaRoleW > 0 ? ewmaSubNum / ewmaRoleW : 0;
+
+  const activeEndIdx = Math.max(0, recentRolesAll.length - trailingZeros);
+  let activeRoleW = 0;
+  let activeStartNum = 0;
+  for (let i = 0; i < activeEndIdx; i += 1) {
+    const w = Math.pow(0.78, activeEndIdx - 1 - i);
+    activeRoleW += w;
+    if (recentRolesAll[i] === "start") activeStartNum += w;
+  }
+  const ewmaActiveStartRate =
+    activeRoleW > 0 ? activeStartNum / activeRoleW : rawStartRatio;
 
   const nonGapMatches = Math.max(1, effectiveFinished - trailingZeros);
   const preGapStartRate = clamp(safeStarts / nonGapMatches, 0, 1);
 
+  // Strict `isReturningStar`: requires clean 1..2 match absence with zero recent sub cameos
+  // and proven high-minute regular status (`>=5` starts, `>=80%` pre-gap start rate, `>=78m`).
+  // Prevents rotated/benched players (`Calafiori`) or silently long-absent players (`3-4` 0s)
+  // from masquerading as ironmen!
   const isReturningStar =
     rLen >= 3 &&
     isFullyAvailable &&
+    cameosLast5 === 0 &&
     trailingZeros >= 1 &&
-    trailingZeros <= 4 &&
-    safeStarts >= 4 &&
-    preGapStartRate >= 0.72 &&
-    avgMinsPerStart >= 75;
+    trailingZeros <= 2 &&
+    safeStarts >= 5 &&
+    preGapStartRate >= 0.8 &&
+    avgMinsPerStart >= 78;
 
-  // Proven ironman/regular who missed a multi-game layoff (2..3 zero-minute matches from red-card ban
-  // or short injury) and has ALREADY returned to start the latest 1..2 games: restore manager trust
-  // without misclassifying a 1-game tactical benching as a layoff return.
+  // Proven regular who missed a 2..3 game layoff and has ALREADY returned to start the latest 1..2 games
   const recent5Zeros = last5Club.filter((m) => m === 0).length;
   const last1Started =
-    last5Club.length >= 1 && last5Club[last5Club.length - 1]! >= personalStartCutoff;
+    last5Roles.length >= 1 && last5Roles[last5Roles.length - 1] === "start";
   const returnedLast2Started =
-    last5Club.length >= 2 &&
-    last5Club[last5Club.length - 1]! >= personalStartCutoff &&
-    last5Club[last5Club.length - 2]! >= personalStartCutoff;
+    last5Roles.length >= 2 &&
+    last5Roles[last5Roles.length - 1] === "start" &&
+    last5Roles[last5Roles.length - 2] === "start";
   const nonRecentGapMatches = Math.max(1, effectiveFinished - recent5Zeros);
   const nonRecentGapStartRate = clamp(safeStarts / nonRecentGapMatches, 0, 1);
   const isRecentlyReturnedRegular =
@@ -2281,11 +2856,10 @@ function calibratePlayerSkillsAndRole(
     rLen >= 3 &&
     !isRecentlyReturnedRegular &&
     trailingZeros === 0 &&
-    (startsLast3 === 3 || (last5Club.length >= 4 && startsLast5 >= 4)) &&
+    (startsLast3 === 3 || (last5Roles.length >= 4 && startsLast5 >= 4)) &&
     rawStartRatio < 0.78;
 
-  // Proven regular starter who slipped to 2 recent cameos (e.g. 11/15 starts + 2 subs):
-  // flag as rotation risk with moderate minutes discount instead of nuking like a 0-min reserve.
+  // Proven regular starter who slipped to 2 recent cameos
   const isRotationSlip =
     rLen >= 3 &&
     !isReturningStar &&
@@ -2304,20 +2878,33 @@ function calibratePlayerSkillsAndRole(
       (last3Club.length >= 2 &&
         last3Club[last3Club.length - 1]! > 0 &&
         last3Club[last3Club.length - 1]! <= 32 &&
-        last3Club[last3Club.length - 2]! < 60 &&
+        last3Roles[last3Roles.length - 2] !== "start" &&
         startsLast3 === 0) ||
       (isFullyAvailable &&
         trailingZeros >= 2 &&
-        startsLast5 <= 1 &&
-        rawStartRatio < 0.82) ||
-      (isFullyAvailable && trailingZeros >= 5));
+        startsLast5 <= 2 &&
+        rawStartRatio < 0.85) ||
+      (isFullyAvailable && trailingZeros >= 3));
 
-  // Measure actual minutes played per start early so participationTier uses real start mins
-  const actualStartRows = appearances.filter(
-    (row) => row.minutes >= personalStartCutoff
+  // Measure actual minutes played per start, early-sub rate (<60'), full-90 rate (>=85'),
+  // and sub cameo length using official `started` flags when present.
+  const actualStartRows = appearances.filter((row) =>
+    row.started !== undefined ? row.started : row.minutes >= personalStartCutoff
   );
+  const actualSubRows = appearances.filter((row) =>
+    row.started !== undefined
+      ? !row.started && row.minutes > 0
+      : row.minutes > 0 && row.minutes < personalStartCutoff
+  );
+
   let expectedStartMins = clamp(avgMinsPerStart, 68, 89.5);
-  if (actualStartRows.length >= 3) {
+  let start60Mins = clamp(avgMinsPerStart, 72, 89.8);
+  let earlySubRate = posId === 1 ? 0.005 : posId === 2 ? 0.022 : 0.034;
+  let full90Given60Rate = posId === 1 ? 0.99 : 0.64;
+  let earlyStartMins = 49;
+  let cameoMins = posId === 1 ? 30 : 20;
+
+  if (actualStartRows.length >= 2) {
     const seasonStartAvg =
       actualStartRows.reduce((s, r) => s + Math.min(90, r.minutes), 0) /
       actualStartRows.length;
@@ -2325,13 +2912,82 @@ function calibratePlayerSkillsAndRole(
     const recentStartAvg =
       last5StartRows.reduce((s, r) => s + Math.min(90, r.minutes), 0) /
       last5StartRows.length;
-    const blendedStartAvg = 0.6 * seasonStartAvg + 0.4 * recentStartAvg;
+    const blendedStartAvg = 0.58 * seasonStartAvg + 0.42 * recentStartAvg;
     expectedStartMins = clamp(
-      (actualStartRows.length * blendedStartAvg + 2.0 * 82) /
-        (actualStartRows.length + 2.0),
-      64,
-      89.5
+      (actualStartRows.length * blendedStartAvg + 1.8 * 82) /
+        (actualStartRows.length + 1.8),
+      60,
+      90
     );
+
+    const starts60Plus = actualStartRows.filter((r) => r.minutes >= 60);
+    const earlyStarts = actualStartRows.filter((r) => r.minutes < 60);
+    const fullStarts = starts60Plus.filter((r) => r.minutes >= 85);
+
+    const priorEarly =
+      posId === 1 ? 0.005 : posId === 2 ? 0.022 : posId === 3 ? 0.036 : 0.032;
+    const earlyPriorN = posId === 1 ? 12 : 6.0;
+    earlySubRate = clamp(
+      (earlyStarts.length + priorEarly * earlyPriorN) /
+        (actualStartRows.length + earlyPriorN),
+      0.004,
+      0.34
+    );
+
+    if (starts60Plus.length >= 2) {
+      const avg60 =
+        starts60Plus.reduce((s, r) => s + Math.min(90, r.minutes), 0) /
+        starts60Plus.length;
+      const last5_60 = starts60Plus.slice(-5);
+      const rec60 =
+        last5_60.reduce((s, r) => s + Math.min(90, r.minutes), 0) /
+        last5_60.length;
+      start60Mins = clamp(
+        (starts60Plus.length * (0.6 * avg60 + 0.4 * rec60) + 1.5 * 84) /
+          (starts60Plus.length + 1.5),
+        66,
+        90
+      );
+      const priorFull = posId === 1 ? 0.985 : posId === 2 ? 0.78 : 0.54;
+      full90Given60Rate = clamp(
+        (fullStarts.length + priorFull * 3.0) / (starts60Plus.length + 3.0),
+        0.1,
+        0.99
+      );
+    }
+
+    if (earlyStarts.length >= 1) {
+      const avgEarly =
+        earlyStarts.reduce((s, r) => s + r.minutes, 0) / earlyStarts.length;
+      earlyStartMins = clamp((earlyStarts.length * avgEarly + 1.5 * 49) / (earlyStarts.length + 1.5), 36, 56);
+    }
+  } else if (posId === 1) {
+    start60Mins = 89.8;
+    expectedStartMins = 89.5;
+  }
+
+  if (actualSubRows.length >= 2) {
+    const avgSub =
+      actualSubRows.reduce((s, r) => s + Math.min(45, r.minutes), 0) /
+      actualSubRows.length;
+    cameoMins = clamp(
+      (actualSubRows.length * avgSub + 2.0 * 20) / (actualSubRows.length + 2.0),
+      11,
+      31
+    );
+  }
+
+  // Comparable >=60m DEFCON hit history (excluding null/missing rows) for empirical shrinkage
+  const defThresholdForHist = posId === 2 ? 10 : 12;
+  let comparableDefStarts = 0;
+  let comparableDefHits = 0;
+  if (posId >= 2) {
+    for (const row of appearances) {
+      if (row.minutes >= 60 && !row.defconMissing) {
+        comparableDefStarts += 1;
+        if (row.defcon >= defThresholdForHist) comparableDefHits += 1;
+      }
+    }
   }
 
   const hasConfirmedStartSignal =
@@ -2358,7 +3014,7 @@ function calibratePlayerSkillsAndRole(
       (rawStartRatio >= 0.8 &&
         expectedStartMins >= 78 &&
         (startsLast5 >= 4 ||
-          isReturningStar ||
+          (isReturningStar && trailingZeros === 1) ||
           (isRecentlyReturnedRegular && returnedLast2Started))) ||
       (isRecentlyReturnedRegular &&
         returnedLast2Started &&
@@ -2374,7 +3030,11 @@ function calibratePlayerSkillsAndRole(
       (startsLast5 >= 4 && safeStarts >= 4))
   ) {
     participationTier = "nailed";
-  } else if (isRotationSlip || startsLast5 >= 2 || (startsLast5 >= 1 && rawStartRatio >= 0.5)) {
+  } else if (
+    isRotationSlip ||
+    startsLast5 >= 2 ||
+    (startsLast5 >= 1 && rawStartRatio >= 0.5)
+  ) {
     participationTier = "rotation";
   } else if (isImpactSub) {
     participationTier = "impact_sub";
@@ -2424,15 +3084,19 @@ function calibratePlayerSkillsAndRole(
       Math.max(0, finiteOr(r.expectedAssists, 0)),
     0
   );
+  const recent5CleanSheets = recent5Rows.filter(
+    (r) => r.cleanSheet && r.minutes >= 60
+  ).length;
   const isColdLast3 = last3Rows.length >= 3 && last3GA === 0 && last3Xgi < 0.9;
 
   let formState: PlayerFormState = "steady";
   if (
     isRegularAttacker &&
     safeStarts >= 4 &&
-    seasonXgiDelta >= 0.25 &&
-    ((recent5Xgi >= 1.4 && recent5XgiDelta >= 0.75) ||
-      (seasonXgi >= 3.0 && seasonXgiDelta >= 1.5 && recent5Xgi >= 0.8))
+    seasonXgiDelta >= 0.35 &&
+    recent5ActualGA <= 1 &&
+    ((recent5Xgi >= 1.65 && recent5XgiDelta >= 0.85) ||
+      (seasonXgi >= 3.5 && seasonXgiDelta >= 1.8 && recent5Xgi >= 1.45))
   ) {
     formState = "overdue";
   } else if (
@@ -2458,16 +3122,31 @@ function calibratePlayerSkillsAndRole(
   ) {
     formState = "overperforming";
   } else if (
-    hasRealAttackingBaseline &&
-    safeMinutes >= 420 &&
-    appearances.length >= 4 &&
-    ((startsLast5 >= 3 &&
-      recent5ActualGA <= 1 &&
-      recent5Xgi <
-        Math.max(0.68, rawSeasonXgi90 * Math.max(1, recent5Mins / 90) * 0.52)) ||
-      (recentEwmaXgi90 < seasonConvertedXgi90 * 0.7 &&
-        recent5Xgi < 0.8 &&
-        recent5ActualGA === 0))
+    ((posId >= 3 || isOopAttacker) &&
+      safeMinutes >= 360 &&
+      appearances.length >= 4 &&
+      ((startsLast5 >= 3 &&
+        recent5ActualGA === 0 &&
+        recent5Xgi < 1.35 &&
+        formVal < 3.4) ||
+        (isColdLast3 && recent5ActualGA <= 1 && recent5Xgi < 1.35) ||
+        (hasRealAttackingBaseline &&
+          startsLast5 >= 3 &&
+          recent5ActualGA <= 1 &&
+          recent5Xgi <
+            Math.max(0.75, rawSeasonXgi90 * Math.max(1, recent5Mins / 90) * 0.58)) ||
+        (hasRealAttackingBaseline &&
+          recentEwmaXgi90 < seasonConvertedXgi90 * 0.72 &&
+          recent5Xgi < 0.9 &&
+          recent5ActualGA === 0))) ||
+    (posId === 2 &&
+      !isOopAttacker &&
+      safeMinutes >= 360 &&
+      startsLast5 >= 3 &&
+      recent5Mins >= 240 &&
+      recent5ActualGA === 0 &&
+      recent5CleanSheets === 0 &&
+      formVal < 2.6)
   ) {
     formState = "cold";
   }
@@ -2498,7 +3177,7 @@ function calibratePlayerSkillsAndRole(
     trajectory = "cooling";
   }
 
-  // Calibrate `startRatio` and `recencyMultiplier` using Bayesian minutes progression
+  // Calibrate continuous start probability (`baseStartProb`) & cameo probability (`baseRoleSub`)
   const sparkPlayed = input.formSpark.filter((v) => v !== null && v > 0).length;
   const hasRecentActivity =
     formVal >= 1.2 ||
@@ -2506,63 +3185,97 @@ function calibratePlayerSkillsAndRole(
     (lastGwPts !== null && lastGwPts >= 2) ||
     (rawStartRatio >= 0.85 && formVal >= 0.8);
 
+  const maxStartCeiling = posId === 1 ? 0.99 : 0.985;
   let startRatio = rawStartRatio;
   let recencyMultiplier = 1;
 
+  // Two-factor non-double-counted state model:
+  //   P(start) = P(selected in XI | active) * P(in-squad / match-ready | trailingZeros)
+  // `ewmaActiveStartRate` excludes trailing zeros so consecutive DNPs are penalized ONCE.
   if (isConfirmedNewSigning) {
-    // Confirmed new signing (0 PL mins yet, listed in published predicted XI or admin confirmed fit):
-    // give balanced starter minutes priors so Price-Scaled Attack/CS Priors project realistically.
     startRatio = 0.78;
     recencyMultiplier = 1;
     expectedStartMins = 76;
+    start60Mins = 79;
   } else if (isReturningStar) {
-    const layoffFactor = trailingZeros <= 2 ? 0.94 : 0.86;
-    startRatio = clamp(preGapStartRate * layoffFactor, 0.72, 0.92);
+    // Returning proven regular after 1..2 missed games: honest single-factor GW+0 discount,
+    // recovering smoothly over GW+1..GW+4 via `baseStartBeforeDnp`.
+    const layoffFactor = trailingZeros === 1 ? 0.8 : 0.58;
+    startRatio = clamp(preGapStartRate * layoffFactor, 0.5, 0.85);
     recencyMultiplier = 1;
   } else if (isRecentlyReturnedRegular) {
-    // Proven regular back starting after a 2..3 GW ban/injury: lift startRatio smoothly toward
-    // pre-layoff rate without jumping straight to 0.94 on the first match back.
-    const retBlend = returnedLast2Started ? 0.55 : 0.35;
-    const targetRate = clamp(nonRecentGapStartRate * 0.94, 0.72, 0.92);
+    const retBlend = returnedLast2Started ? 0.65 : 0.45;
+    const targetRate = clamp(nonRecentGapStartRate * 0.96, 0.74, 0.96);
     startRatio = clamp(
       rawStartRatio * (1 - retBlend) + targetRate * retBlend,
       rawStartRatio,
-      0.92
+      0.96
     );
     recencyMultiplier = 1;
   } else if (isBreakoutStarter) {
-    // Bayesian ramp: a player with only 3/12 starts (`Longstaff`) rises modestly (~0.52..0.64),
-    // reaching 0.82+ only once backed by >= 5..6 real starts!
     const maxBreakoutCap =
-      safeStarts <= 3 ? 0.62 : safeStarts === 4 ? 0.74 : 0.87;
+      safeStarts <= 3 ? 0.72 : safeStarts === 4 ? 0.82 : 0.93;
     const blendedBreakout =
-      0.46 * rawStartRatio +
-      0.54 * recent5StartRate +
+      0.36 * rawStartRatio +
+      0.64 * ewmaActiveStartRate +
       (startsLast3 === 3 ? 0.06 : 0);
     startRatio = clamp(blendedBreakout, rawStartRatio, maxBreakoutCap);
     recencyMultiplier = 1.0;
   } else if (isRotationSlip) {
-    // Established starter with 2 recent cameos: honest rotation haircut, not exiled-reserve nuke
-    recencyMultiplier = 0.64;
+    // Cameos are ALREADY reflected in `ewmaStartRate`; apply directly without a second multiplier!
+    startRatio = clamp(0.42 * rawStartRatio + 0.58 * ewmaStartRate, 0.32, 0.78);
+    recencyMultiplier = 1.0;
   } else if (isDroppedRisk) {
-    recencyMultiplier =
-      trailingZeros >= 3 ? 0.32 : cameosLast3 >= 2 ? 0.44 : 0.5;
+    const activeBase =
+      rLen >= 3
+        ? clamp(0.45 * rawStartRatio + 0.55 * ewmaActiveStartRate, 0.14, 0.85)
+        : rawStartRatio;
+    if (trailingZeros >= 4) {
+      startRatio = activeBase;
+      recencyMultiplier = 0.16;
+    } else if (trailingZeros === 3) {
+      startRatio = activeBase;
+      recencyMultiplier = 0.26;
+    } else if (trailingZeros === 2) {
+      startRatio = activeBase;
+      recencyMultiplier = rawStartRatio >= 0.65 ? 0.46 : 0.36;
+    } else {
+      // Dropped via cameos (`trailingZeros === 0` or `1`) -> `ewmaStartRate` already captures sub slip
+      startRatio =
+        rLen >= 3
+          ? clamp(0.35 * rawStartRatio + 0.65 * ewmaStartRate, 0.12, 0.68)
+          : rawStartRatio;
+      recencyMultiplier = trailingZeros === 1 ? 0.72 : 0.88;
+    }
   } else {
+    // Active continuum: blend season rate with active-match EWMA (excluding trailing zeros),
+    // then apply a single clean consecutive-DNP availability factor if `trailingZeros >= 1`.
+    const recentBlendW = activeEndIdx >= 3 ? 0.42 : activeEndIdx >= 2 ? 0.3 : 0;
+    const blendedActive =
+      recentBlendW > 0
+        ? (1 - recentBlendW) * rawStartRatio + recentBlendW * ewmaActiveStartRate
+        : rawStartRatio;
     const fullNinetyRecoveryBoost =
       safeStarts >= 4 &&
+      trailingZeros === 0 &&
+      trailingStarts >= 2 &&
       rawStartRatio >= 0.68 &&
-      avgMinsPerStart >= 82 &&
+      avgMinsPerStart >= 80 &&
       hasRecentActivity
-        ? clamp((avgMinsPerStart - 78) / 12, 0, 1) * 0.56
+        ? clamp((avgMinsPerStart - 76) / 12, 0, 1) * 0.68
         : 0;
 
     startRatio = clamp(
-      rawStartRatio + (0.94 - rawStartRatio) * fullNinetyRecoveryBoost,
+      blendedActive + (maxStartCeiling - blendedActive) * fullNinetyRecoveryBoost,
       0,
-      0.96
+      maxStartCeiling
     );
 
-    if (safeTeamFinished >= 4 && rLen === 0) {
+    if (trailingZeros === 1 && rLen >= 3) {
+      recencyMultiplier = rawStartRatio >= 0.7 ? 0.74 : 0.62;
+    } else if (trailingZeros === 2 && rLen >= 3) {
+      recencyMultiplier = rawStartRatio >= 0.7 ? 0.48 : 0.36;
+    } else if (safeTeamFinished >= 4 && rLen === 0) {
       if (formVal === 0 && (lastGwPts === 0 || rawStartRatio < 0.72)) {
         recencyMultiplier = rawStartRatio >= 0.9 ? 0.55 : 0.22;
       } else if (
@@ -2584,35 +3297,65 @@ function calibratePlayerSkillsAndRole(
     }
   }
 
+  // Baseline start probability BEFORE GW+0 trailing-zero decay (for multi-GW recovery)
+  const baseStartBeforeDnp = isConfirmedNewSigning
+    ? 0.78
+    : clamp(
+        isReturningStar
+          ? preGapStartRate * 0.94
+          : Math.max(startRatio, rawStartRatio * 0.92),
+        0,
+        maxStartCeiling
+      );
+
+  const baseStartProb = isConfirmedNewSigning
+    ? 0.78
+    : clamp(startRatio * recencyMultiplier, 0, maxStartCeiling);
+
   const baseRole60BeforeSlip = isConfirmedNewSigning
-    ? 0.72
-    : clamp(
-        0.88 * startRatio +
-          0.12 * Math.max(minuteRatio, startRatio * (avgMinsPerStart / 90)),
-        0,
-        0.96
-      );
-  const baseRoleSubBeforeSlip = isConfirmedNewSigning
-    ? 0.14
-    : clamp(
-        (1 - startRatio) * 0.42 * Math.min(1, minuteRatio * 3.2) +
-          startRatio * 0.035,
-        0,
-        0.52
-      );
+    ? 0.73
+    : clamp(baseStartBeforeDnp * (1 - earlySubRate), 0, maxStartCeiling);
+
   const baseRole60 = clamp(
-    baseRole60BeforeSlip * recencyMultiplier,
+    baseStartProb * (1 - earlySubRate),
     0,
-    0.96
+    maxStartCeiling
   );
-  const baseRoleSub = clamp(
-    baseRoleSubBeforeSlip * Math.min(1, recencyMultiplier * 1.15),
+
+  // Cameo probability anchored on observed recent sub rate + consecutive-DNP decay
+  const dnpSubDecay =
+    trailingZeros >= 4
+      ? 0.2
+      : trailingZeros === 3
+        ? 0.35
+        : trailingZeros === 2
+          ? 0.55
+          : trailingZeros === 1
+            ? 0.75
+            : 1;
+  const seasonSubPrior = clamp(
+    (1 - rawStartRatio) * 0.38 * Math.min(1, minuteRatio * 3.0) +
+      rawStartRatio * 0.025,
     0,
-    0.52
+    0.46
+  );
+  const rawSubProb =
+    posId === 1
+      ? 0.004
+      : isConfirmedNewSigning
+        ? 0.14
+        : rLen >= 3
+          ? 0.38 * seasonSubPrior + 0.62 * ewmaSubRate
+          : seasonSubPrior;
+  const baseRoleSubBeforeSlip = clamp(rawSubProb, 0, 0.55);
+  const baseRoleSub = clamp(
+    rawSubProb * dnpSubDecay,
+    0,
+    Math.max(0, 0.985 - baseStartProb)
   );
 
   const p60Base = availFactor * baseRole60;
-  const pSubBase = availFactor * Math.min(1 - baseRole60, baseRoleSub);
+  const pSubBase = availFactor * Math.min(1 - baseStartProb, baseRoleSub);
 
   // 6. Yellow Card Suspension Tightrope & Price Momentum Signal
   const onSuspensionTightrope =
@@ -2689,11 +3432,21 @@ function calibratePlayerSkillsAndRole(
     calibratedXa90,
     calibratedDefcon90,
     calibratedBonus90,
+    baseStartProb,
     baseRole60,
     baseRoleSub,
+    earlySubRate,
+    full90Given60Rate,
+    earlyStartMins,
+    start60Mins,
+    cameoMins,
+    trailingZeros,
+    rawStartRatio,
+    isReturningStar,
     isRotationSlip,
     isRecentlyReturnedRegular,
     returnedLast2Started,
+    baseStartBeforeDnp,
     baseRole60BeforeSlip,
     baseRoleSubBeforeSlip,
     p60Base,
@@ -2701,7 +3454,48 @@ function calibratePlayerSkillsAndRole(
     startRatio,
     avgMinsPerStart,
     expectedStartMins,
+    comparableDefStarts,
+    comparableDefHits,
   };
+}
+
+function resolveRecentMatchRolesAll(
+  recentClubMinutes: ReadonlyArray<number> | undefined,
+  starts: number | null | undefined,
+  gwHistory: ReadonlyArray<PlayerGwHistoryPoint> | undefined,
+  precomputedCutoff?: number
+): PlayerMatchRoleKind[] {
+  if (!recentClubMinutes || recentClubMinutes.length === 0) return [];
+  const startCutoff =
+    precomputedCutoff ?? resolvePlayerPersonalStartThreshold(starts, gwHistory);
+  const positiveHist = gwHistory
+    ? gwHistory.filter((h) => h.minutes > 0)
+    : [];
+  let histCursor = positiveHist.length - 1;
+  const out = new Array<PlayerMatchRoleKind>(recentClubMinutes.length);
+
+  for (let i = recentClubMinutes.length - 1; i >= 0; i -= 1) {
+    const mins = recentClubMinutes[i]!;
+    if (mins <= 0) {
+      out[i] = "bench";
+      continue;
+    }
+    let officialStarted: boolean | undefined;
+    for (let j = histCursor; j >= Math.max(0, histCursor - 2); j -= 1) {
+      const row = positiveHist[j]!;
+      if (row.minutes === mins) {
+        officialStarted = row.started;
+        histCursor = j - 1;
+        break;
+      }
+    }
+    if (officialStarted !== undefined) {
+      out[i] = officialStarted ? "start" : "sub";
+    } else {
+      out[i] = mins >= startCutoff ? "start" : "sub";
+    }
+  }
+  return out;
 }
 
 export function computePlayerTacticalProfile(
@@ -2720,8 +3514,8 @@ export function computePlayerTacticalProfile(
 
 /**
  * Maps a player's chronological recent club match minutes (`<= 5` finished matches)
- * into clean pitch role tags: `"start"` (at or above the player's inferred personal
- * start threshold in `[46, 60]`), `"sub"` (`1..(cutoff - 1)` mins), or `"bench"` (`0` mins).
+ * into clean pitch role tags using official `started` flags when available, falling back
+ * to the player's inferred personal start threshold in `[46, 60]`.
  */
 export function resolveRecentMatchRoles(
   recentClubMinutes: ReadonlyArray<number> | undefined,
@@ -2729,12 +3523,9 @@ export function resolveRecentMatchRoles(
   gwHistory?: ReadonlyArray<PlayerGwHistoryPoint>
 ): PlayerMatchRoleKind[] {
   if (!recentClubMinutes || recentClubMinutes.length === 0) return [];
-  const startCutoff = resolvePlayerPersonalStartThreshold(starts, gwHistory);
-  return recentClubMinutes.slice(-5).map((mins) => {
-    if (mins >= startCutoff) return "start";
-    if (mins >= 1) return "sub";
-    return "bench";
-  });
+  return resolveRecentMatchRolesAll(recentClubMinutes, starts, gwHistory).slice(
+    -5
+  );
 }
 
 /**
@@ -2832,6 +3623,16 @@ export function resolvePlayerGwRotationRisk(
           }
         }
       }
+    } else if (
+      chronIdx === 0 &&
+      typeof input.lastKickoffMs === "number" &&
+      Number.isFinite(input.lastKickoffMs) &&
+      curMs > input.lastKickoffMs
+    ) {
+      const hrs = (curMs - input.lastKickoffMs) / 3_600_000;
+      if (minTurnaroundHours === null || hrs < minTurnaroundHours) {
+        minTurnaroundHours = hrs;
+      }
     }
   }
 
@@ -2901,7 +3702,17 @@ export function resolvePlayerGwRotationRisk(
         lastRole === "bench" &&
         input.status !== "a" &&
         safeStarts >= Math.max(4, Math.floor(safeTeamFinished * 0.72));
-      const tacticalLastNonStart = lastRole !== "start" && !missedLastDueToFlag;
+      const isSingleSubRestOnProvenRegular =
+        lastRole === "sub" &&
+        cal.rawStartRatio >= 0.78 &&
+        avgRecentStartMins >= 72 &&
+        gwAvailFactor >= 0.9 &&
+        typeof input.predictedStartProb === "number" &&
+        input.predictedStartProb >= 0.5;
+      const tacticalLastNonStart =
+        lastRole !== "start" &&
+        !missedLastDueToFlag &&
+        !isSingleSubRestOnProvenRegular;
 
       if (gwAvailFactor < 0.85 && tacticalLastNonStart) {
         return "high";
@@ -2964,8 +3775,8 @@ export function resolvePlayerGwRotationRisk(
 }
 
 /**
- * Analytical single-fixture `10+` FPL-point haul probability (`0..1`) + `6..9`
- * medium-return probability (used to combine Double Gameweek haul odds).
+ * Analytical single-fixture tail probabilities (`P>=8`, `P>=10` haul, `P>=15` mega-haul)
+ * plus `6..9` medium-return probability (for Double Gameweek convolution).
  */
 function computeSingleFixtureHaulAndMediumProb({
   posId,
@@ -2985,8 +3796,15 @@ function computeSingleFixtureHaulAndMediumProb({
   defTailProb: number;
   savePts: number;
   oppTailFactor?: number;
-}): { haulProb: number; mediumProb: number } {
-  if (p60 <= 0.03) return { haulProb: 0, mediumProb: 0 };
+}): {
+  prob8Plus: number;
+  haulProb: number;
+  prob15Plus: number;
+  mediumProb: number;
+} {
+  if (p60 <= 0.03) {
+    return { prob8Plus: 0, haulProb: 0, prob15Plus: 0, mediumProb: 0 };
+  }
 
   // Convert unconditional expected goals/assists into conditional-on-start rates
   const condDenom = Math.max(0.28, p60);
@@ -2995,18 +3813,23 @@ function computeSingleFixtureHaulAndMediumProb({
 
   const pG0 = Math.exp(-lamG);
   const pG1 = lamG * pG0;
-  // Compact low-block defences (oppTailFactor < 1) suppress multi-goal braces/hat-tricks;
-  // chaotic open defences (oppTailFactor > 1) expand tail scoring variance.
-  // Forwards & attacking mids exhibit empirical Negative-Binomial multi-goal overdispersion
-  // relative to independent Poisson (when a club dominates/wins a pen, brace odds rise).
+  const pG2Raw = (lamG * lamG * pG0) / 2;
+  const pG3PlusRaw = clamp(1 - pG0 - pG1 - pG2Raw, 0, 1);
+
   const tailScale = clamp(oppTailFactor, 0.84, 1.16);
-  const posBraceDispersion = posId === 4 ? 1.24 : posId === 3 ? 1.08 : 1.0;
+  const posBraceDispersion = posId === 4 ? 1.18 : posId === 3 ? 1.06 : 1.0;
   const rawPG2Plus = clamp(1 - pG0 - pG1, 0, 1);
   const pG2Plus = clamp(
-    rawPG2Plus * posBraceDispersion * Math.pow(tailScale, 0.75),
+    rawPG2Plus * posBraceDispersion * Math.pow(tailScale, 0.72),
     0,
     0.85
   );
+  const pG3Plus = clamp(
+    pG3PlusRaw * (posId === 4 ? 1.24 : 1.1) * Math.pow(tailScale, 0.8),
+    0,
+    pG2Plus
+  );
+  const pG2 = Math.max(0, pG2Plus - pG3Plus);
 
   const pA0 = Math.exp(-lamA);
   const pA1 = lamA * pA0;
@@ -3014,14 +3837,19 @@ function computeSingleFixtureHaulAndMediumProb({
   const pA3Plus = clamp(1 - pA0 - pA1 - pA2, 0, 1);
   const pA2Plus = clamp(1 - pA0 - pA1, 0, 1);
 
+  let cond8 = 0;
   let condHaul = 0;
+  let cond15 = 0;
   let condMed = 0;
 
   if (posId === 1) {
-    condHaul = csProbGiven60 * clamp(0.09 + savePts * 0.16, 0, 0.36);
-    condMed = csProbGiven60 * (1 - clamp(0.09 + savePts * 0.16, 0, 0.36));
+    const csBonus10 = clamp(0.085 + savePts * 0.15, 0, 0.34);
+    const csBonus8 = clamp(0.26 + savePts * 0.28, csBonus10, 0.72);
+    cond8 = clamp(csProbGiven60 * csBonus8 + (1 - csProbGiven60) * 0.015, 0, 0.75);
+    condHaul = clamp(csProbGiven60 * csBonus10, 0, cond8);
+    cond15 = clamp(csProbGiven60 * (0.008 + savePts * 0.014), 0, condHaul * 0.35);
+    condMed = clamp(csProbGiven60 * (1 - csBonus10), 0, 1 - condHaul);
   } else if (posId === 2) {
-    // Defender: CS (+4) + Goal (+6) = 12+ pts; CS (+4) + Assist (+3) + Bonus/DEFCON = 10+ pts
     const anyGoal = 1 - pG0;
     const goalHaul =
       anyGoal *
@@ -3037,28 +3865,62 @@ function computeSingleFixtureHaulAndMediumProb({
       0,
       0.84
     );
+    cond8 = clamp(
+      anyGoal * 0.96 +
+        pG0 * pA2Plus * 0.92 +
+        pG0 * pA1 * (csProbGiven60 * 0.96 + (1 - csProbGiven60) * clamp(0.14 + 0.35 * defTailProb, 0, 0.65)) +
+        pG0 * pA0 * csProbGiven60 * clamp(0.26 + 0.68 * defTailProb, 0, 0.92),
+      condHaul,
+      0.92
+    );
+    cond15 = clamp(
+      pG2Plus * 0.92 +
+        pG1 * (pA1 + pA2Plus) * (csProbGiven60 * 0.94 + (1 - csProbGiven60) * 0.32) +
+        pG1 * pA0 * csProbGiven60 * clamp(0.42 + 0.34 * defTailProb, 0, 0.84) +
+        pG0 * pA2Plus * csProbGiven60 * 0.44,
+      0,
+      Math.min(0.45, condHaul * 0.65)
+    );
     condMed = clamp(
       pG0 * pA0 * csProbGiven60 * 0.85 + pG0 * pA1 * (1 - csProbGiven60) * 0.65,
       0,
       1 - condHaul
     );
   } else if (posId === 3) {
-    // Midfielder: 2+ Goals = 12+; 1G + 1A = 10+; 1G + 0A = 7 base (needs 3B, or CS+2B, or DEFCON+1B)
     const braceHaul = pG2Plus;
     const goalAssistHaul = pG1 * (1 - pA0);
     const singleGoalHaul =
       pG1 *
       pA0 *
-      clamp(0.26 + 0.22 * csProbGiven60 + 0.28 * defTailProb, 0, 0.78);
+      clamp(0.24 + 0.22 * csProbGiven60 + 0.26 * defTailProb, 0, 0.76);
     const multiAssistHaul =
       pG0 *
-      (pA2 * clamp(0.46 + 0.22 * csProbGiven60 + 0.24 * defTailProb, 0, 0.82) +
-        pA3Plus * 0.96);
+      (pA2 * clamp(0.44 + 0.22 * csProbGiven60 + 0.24 * defTailProb, 0, 0.8) +
+        pA3Plus * 0.95);
 
     condHaul = clamp(
       braceHaul + goalAssistHaul + singleGoalHaul + multiAssistHaul,
       0,
-      0.9
+      0.88
+    );
+    cond8 = clamp(
+      pG2Plus +
+        pG1 * (1 - pA0) +
+        pG1 * pA0 * clamp(0.62 + 0.22 * csProbGiven60 + 0.16 * defTailProb, 0, 0.96) +
+        pG0 * pA2Plus * 0.94 +
+        pG0 * pA1 * clamp(0.14 + 0.18 * csProbGiven60 + 0.26 * defTailProb, 0, 0.6),
+      condHaul,
+      0.94
+    );
+    cond15 = clamp(
+      pG3Plus * 0.99 +
+        pG2 * (1 - pA0) * 0.97 +
+        pG2 * pA0 * clamp(0.56 + 0.24 * csProbGiven60 + 0.16 * defTailProb, 0, 0.9) +
+        pG1 * pA2Plus * 0.66 +
+        pG1 * pA1 * clamp(0.08 + 0.12 * csProbGiven60 + 0.14 * defTailProb, 0, 0.35) +
+        pG0 * pA3Plus * 0.32,
+      0,
+      Math.min(0.55, condHaul * 0.72)
     );
     condMed = clamp(
       pG1 * pA0 * 0.62 + pG0 * pA1 * 0.65 + pG0 * pA0 * defTailProb * 0.45,
@@ -3066,26 +3928,45 @@ function computeSingleFixtureHaulAndMediumProb({
       1 - condHaul
     );
   } else {
-    // Forward exact FPL scoring:
-    // - 2+ Goals = 2 (app) + 8+ (goals) + bonus = 10+ pts (100%)
-    // - 1G + 1A = 2 + 4 + 3 = 9 base -> reaches 10+ whenever >=1 Bonus (~88%)
-    // - 1G + 0A = 2 + 4 = 6 base -> MAX 9 pts with 3 Bonus; reaches 10+ only with DEFCON (+2) + >=2B
-    // - 0G + 2A = 2 + 6 = 8 base -> needs >=2 Bonus (~48%); 0G + 3A = 11+ (~96%)
     const braceHaul = pG2Plus;
-    const goalAssistHaul = pG1 * pA1 * 0.88 + pG1 * pA2Plus * 0.99;
-    const singleGoalHaul = pG1 * pA0 * clamp(defTailProb * 0.55, 0, 0.35);
-    const multiAssistHaul = pG0 * (pA2 * 0.48 + pA3Plus * 0.96);
+    const goalAssistHaul = pG1 * pA1 * 0.86 + pG1 * pA2Plus * 0.98;
+    const singleGoalHaul = pG1 * pA0 * clamp(defTailProb * 0.52, 0, 0.32);
+    const multiAssistHaul = pG0 * (pA2 * 0.46 + pA3Plus * 0.95);
 
     condHaul = clamp(
       braceHaul + goalAssistHaul + singleGoalHaul + multiAssistHaul,
       0,
-      0.9
+      0.88
+    );
+    cond8 = clamp(
+      pG2Plus +
+        pG1 * (1 - pA0) * 0.98 +
+        pG1 * pA0 * clamp(0.46 + 0.26 * defTailProb, 0, 0.8) +
+        pG0 * pA2Plus * 0.92 +
+        pG0 * pA1 * clamp(0.1 + 0.18 * defTailProb, 0, 0.4),
+      condHaul,
+      0.94
+    );
+    cond15 = clamp(
+      pG3Plus * 0.99 +
+        pG2 * (1 - pA0) * 0.78 +
+        pG2 * pA0 * clamp(0.04 + 0.22 * defTailProb, 0, 0.28) +
+        pG1 * pA2Plus * 0.52 +
+        pG0 * pA3Plus * 0.25,
+      0,
+      Math.min(0.55, condHaul * 0.7)
     );
     condMed = clamp(pG1 * pA0 * 0.82 + pG0 * pA1 * 0.55, 0, 1 - condHaul);
   }
 
+  const prob8Plus = clamp(p60 * cond8, 0, 0.94);
+  const haulProb = clamp(Math.min(prob8Plus, p60 * condHaul), 0, 0.86);
+  const prob15Plus = clamp(Math.min(haulProb, p60 * cond15), 0, 0.55);
+
   return {
-    haulProb: clamp(p60 * condHaul, 0, 0.86),
+    prob8Plus,
+    haulProb,
+    prob15Plus,
     mediumProb: clamp(p60 * condMed, 0, 0.9),
   };
 }
@@ -3108,9 +3989,13 @@ export function calculatePlayerNextGwXpts(
     (fix) => `${fix.opponent.shortName} (${fix.isHome ? "H" : "A"})`
   );
 
-  const gwAvailFactor = resolveGwAvailabilityFactor(input, gwId, gwFixtures);
+  const legAvailFactors = gwFixtures.map((fix) =>
+    resolveGwAvailabilityFactor(input, gwId, [fix])
+  );
+  const maxLegAvail =
+    legAvailFactors.length > 0 ? Math.max(...legAvailFactors) : 0;
 
-  if (gwFixtures.length === 0 || gwAvailFactor <= 0) {
+  if (gwFixtures.length === 0 || maxLegAvail <= 0) {
     return {
       gameweekId: gwId,
       opponents,
@@ -3121,6 +4006,12 @@ export function calculatePlayerNextGwXpts(
       defconOrSaves: 0,
       bonusNet: 0,
       haulProb: 0,
+      tails: [0, 0],
+      ...(gwFixtures.length > 0
+        ? {
+            minutesForecast: gwFixtures.map((): FixtureMinutes => [0, 0, 0, 0, 0]),
+          }
+        : {}),
     };
   }
 
@@ -3164,11 +4055,14 @@ export function calculatePlayerNextGwXpts(
       defconOrSaves: 0,
       bonusNet: 0,
       haulProb: 0,
+      tails: [0, 0],
+      minutesForecast: gwFixtures.map((): FixtureMinutes => [0, 0, 0, 0, 0]),
     };
   }
 
   const teamProfile = teamMap.get(input.teamId);
   const teamBaselineGf = resolveTeamBaselineGf(teamProfile, averages);
+  const clubPriorScale = clamp(teamBaselineGf / MATCH_BASELINE_GOALS, 0.75, 1.32);
   const xgToGoalScale = clamp(finiteOr(averages.xgToGoalScale, 1), 0.8, 1.15);
   const cal = calibratePlayerSkillsAndRole(
     input,
@@ -3181,9 +4075,13 @@ export function calculatePlayerNextGwXpts(
 
   const isIronMan =
     (posId === 1 && cal.startRatio >= 0.84) ||
-    (cal.startRatio >= 0.85 && cal.avgMinsPerStart >= 83) ||
-    (cal.profile.isClubTalisman && cal.startRatio >= 0.8) ||
-    (input.penaltiesOrder === 1 && cal.startRatio >= 0.8 && cal.avgMinsPerStart >= 78);
+    (cal.profile.participationTier === "ironman") ||
+    (cal.startRatio >= 0.85 && cal.avgMinsPerStart >= 83 && cal.trailingZeros === 0) ||
+    (cal.profile.isClubTalisman && cal.startRatio >= 0.8 && cal.trailingZeros === 0) ||
+    (input.penaltiesOrder === 1 &&
+      cal.startRatio >= 0.8 &&
+      cal.avgMinsPerStart >= 78 &&
+      cal.trailingZeros === 0);
   const ironManScore = isIronMan
     ? 1
     : clamp((cal.startRatio - 0.48) / 0.4, 0, 1) *
@@ -3197,69 +4095,56 @@ export function calculatePlayerNextGwXpts(
 
   const openGw = input.openGameweekId ?? gwId ?? 1;
   const gwOffset = Math.max(0, (gwId ?? openGw) - openGw);
+  const maxStartCeiling = posId === 1 ? 0.99 : 0.985;
 
-  // Multi-GW recovery for proven starters who slipped into 2 cameos (`isRotationSlip`):
-  // apply an honest dip in GW+0 (0.68) while recovering smoothly toward season start rate in GW+1..GW+4.
-  let effRole60 = cal.baseRole60;
+  // Multi-GW recovery for proven regulars who had a 1..2 GW absence or rotation slip:
+  // GW+0 reflects honest immediate caution, while GW+1..GW+4 recovers smoothly toward season baseline.
+  let effStartRole = cal.baseStartProb;
   let effRoleSub = cal.baseRoleSub;
   if (cal.isRotationSlip) {
     const slipRecovery =
-      gwOffset === 0 ? 0.68 : gwOffset === 1 ? 0.8 : gwOffset === 2 ? 0.89 : 0.95;
-    effRole60 = clamp(cal.baseRole60BeforeSlip * slipRecovery, 0, 0.96);
-    const shiftedToCameo = Math.max(0, cal.baseRole60BeforeSlip - effRole60) * 0.58;
+      gwOffset === 0 ? 0.82 : gwOffset === 1 ? 0.9 : gwOffset === 2 ? 0.95 : 0.98;
+    effStartRole = clamp(
+      cal.baseStartBeforeDnp * slipRecovery,
+      0,
+      maxStartCeiling
+    );
+    const shiftedToCameo = Math.max(0, cal.baseStartBeforeDnp - effStartRole) * 0.52;
     effRoleSub = clamp(
       cal.baseRoleSubBeforeSlip + shiftedToCameo,
       0,
-      Math.max(0, 0.96 - effRole60)
+      Math.max(0, 0.98 - effStartRole)
+    );
+  } else if (
+    gwOffset >= 1 &&
+    cal.trailingZeros >= 1 &&
+    (cal.isReturningStar || cal.rawStartRatio >= 0.58)
+  ) {
+    const recFrac =
+      cal.isReturningStar
+        ? 1 - 1 / (1 + 1.1 * gwOffset)
+        : 1 - 1 / (1 + 0.65 * gwOffset);
+    effStartRole = clamp(
+      cal.baseStartProb + (cal.baseStartBeforeDnp - cal.baseStartProb) * recFrac,
+      cal.baseStartProb,
+      maxStartCeiling
+    );
+    effRoleSub = clamp(
+      cal.baseRoleSub + (cal.baseRoleSubBeforeSlip - cal.baseRoleSub) * recFrac,
+      0,
+      Math.max(0, 0.98 - effStartRole)
     );
   }
 
-  let p60GwBase = gwAvailFactor * effRole60;
-  let pSubGwBase = gwAvailFactor * Math.min(1 - effRole60, effRoleSub);
-
-  // Integrate published `/lineups` start probabilities strictly for the upcoming open GW
-  if (
-    gwId !== null &&
-    input.openGameweekId !== null &&
-    input.openGameweekId !== undefined &&
-    gwId === input.openGameweekId &&
-    typeof input.predictedStartProb === "number" &&
-    Number.isFinite(input.predictedStartProb)
-  ) {
-    const predP = clamp(input.predictedStartProb, 0, 1);
-    const predAdj = gwAvailFactor * predP;
-    if (predP >= 0.5) {
-      const liftedP60 = clamp(0.65 * p60GwBase + 0.35 * predAdj, 0, 0.96);
-      p60GwBase = Math.max(p60GwBase, liftedP60);
-      pSubGwBase = clamp(pSubGwBase, 0, Math.max(0, 0.98 - p60GwBase));
-    } else {
-      const droppedP60 = clamp(0.6 * p60GwBase + 0.4 * predAdj, 0.04, p60GwBase);
-      const shiftedToSub = Math.max(0, p60GwBase - droppedP60) * 0.55;
-      p60GwBase = droppedP60;
-      pSubGwBase = clamp(
-        pSubGwBase + shiftedToSub,
-        0,
-        Math.max(0, 0.98 - p60GwBase)
-      );
-    }
-  }
-
-  // Apply Admin Press Conference Availability Override minutes/start adjustments strictly on target GW
   const activeOv =
     input.availabilityOverride &&
     gwId !== null &&
     input.availabilityOverride.gwId === gwId
       ? input.availabilityOverride
       : null;
-  if (activeOv?.status === "confirmed_fit") {
-    p60GwBase = Math.max(p60GwBase, gwAvailFactor * 0.85);
-    pSubGwBase = clamp(pSubGwBase, 0, Math.max(0, 0.98 - p60GwBase));
-  } else if (activeOv?.status === "european_rest") {
-    const restP60 = p60GwBase * 0.82;
-    const shifted = Math.max(0, p60GwBase - restP60) * 0.55;
-    p60GwBase = restP60;
-    pSubGwBase = clamp(pSubGwBase + shifted, 0, Math.max(0, 0.98 - p60GwBase));
-  }
+
+  const gwAbsence =
+    gwId !== null ? input.clubAbsence?.byGw[gwId] ?? null : null;
 
   const safeSaves = Math.max(0, finiteOr(input.saves, 0));
   const safePenSaved = Math.max(0, finiteOr(input.penaltiesSaved, 0));
@@ -3269,39 +4154,160 @@ export function calculatePlayerNextGwXpts(
   const shrunkYellow90 = (safeYellows + 0.13 * 5) / (nineties + 5);
   const goalPts = GOAL_POINTS[posId] ?? 4;
 
-  // Underlying formState + matchup synergy scale (disciplined magnitudes so discrete tags never whip-saw):
   const formState = cal.profile.formState ?? "steady";
   const baseTrajectoryScale =
     formState === "surging" || cal.profile.trajectory === "rising"
-      ? 1.03
+      ? 1.045
       : formState === "overdue"
         ? posId >= 3 || cal.profile.isOopAttacker
           ? 1.015
           : 1.0
         : formState === "cold" || cal.profile.trajectory === "cooling"
-          ? 0.96
+          ? 0.92
           : formState === "overperforming"
-            ? 0.985
+            ? 0.975
             : 1.0;
+
+  // Derive bounded player-level sharp Market Prop talent calibration from `openGw` (`>=3` books)
+  // so future GWs (`GW+1..GW+4`) inherit Vegas's true assessment of the player's current goal threat
+  // (reining in single-match xG/penalty spikes like 2.56 xG outliers while lifting undervalued starters).
+  let futurePropTalentRatio = 1;
+  if (
+    gwOffset >= 1 &&
+    posId >= 3 &&
+    typeof input.playerId === "number" &&
+    input.marketPlayerPropsByKey
+  ) {
+    const openFx = input.nextFixtures.find((f) => f.gameweekId === openGw);
+    const openProp = openFx
+      ? input.marketPlayerPropsByKey[`${input.playerId}:${openFx.fixtureId}`]
+      : undefined;
+    if (openProp && openProp.bookmakersCount >= 3 && openProp.impliedXgGivenStart >= 0.08 && openFx) {
+      const { lambdaFor: openLamFor } = fixtureGoalLambdas(
+        input.teamId,
+        openFx,
+        teamMap,
+        averages,
+        input.matchContextByTeamGw,
+        input.marketFixturesById
+      );
+      const openBottomUp = clamp(Math.pow(openLamFor / teamBaselineGf, 0.96), 0.5, 1.52);
+      const openClubXg = finiteOr(input.clubTotalXg, 0);
+      let openAttMult = openBottomUp;
+      if (openClubXg > 0 && safeTeamFinished >= 4) {
+        const openClubRate = clamp(
+          0.72 * ((openClubXg * xgToGoalScale) / safeTeamFinished) + 0.28 * teamBaselineGf,
+          0.72,
+          2.65
+        );
+        openAttMult = 0.5 * clamp(openLamFor / openClubRate, 0.5, 1.52) + 0.5 * openBottomUp;
+      }
+      if (cal.profile.isClubTalisman && openAttMult < 1) {
+        openAttMult = 0.93 * openAttMult + 0.07;
+      }
+      const openPenMult = clamp(Math.pow(openAttMult, 0.45), 0.78, 1.22);
+      const openModelStartXg =
+        cal.calibratedNpxg90 * openAttMult + cal.calibratedPenXg90 * openPenMult;
+      if (openModelStartXg >= 0.08) {
+        const rawRatio = clamp(openProp.impliedXgGivenStart / openModelStartXg, 0.68, 1.32);
+        const shrinkW = openProp.bookmakersCount >= 5 ? 0.58 : 0.44;
+        futurePropTalentRatio = clamp(Math.pow(rawRatio, shrinkW), 0.77, 1.19);
+      }
+    }
+  }
 
   let sumAppearance = 0;
   let sumAttack = 0;
   let sumCleanSheet = 0;
   let sumDefconOrSaves = 0;
   let sumBonusNet = 0;
-  const fixtureHauls: Array<{ haulProb: number; mediumProb: number }> = [];
+  const fixtureHauls: Array<{
+    prob8Plus: number;
+    haulProb: number;
+    prob15Plus: number;
+    mediumProb: number;
+  }> = [];
+  const minutesForecast: FixtureMinutes[] = [];
 
   for (let fxIdx = 0; fxIdx < gwFixtures.length; fxIdx += 1) {
     const fixture = gwFixtures[fxIdx]!;
-    const { lambdaFor, lambdaAgainst } = fixtureGoalLambdas(
+    const legAvail = legAvailFactors[fxIdx] ?? 0;
+
+    if (legAvail <= 0) {
+      minutesForecast.push([0, 0, 0, 0, 0]);
+      fixtureHauls.push({
+        prob8Plus: 0,
+        haulProb: 0,
+        prob15Plus: 0,
+        mediumProb: 0,
+      });
+      continue;
+    }
+
+    let pStartGwBase = legAvail * effStartRole;
+    let pSubGwBase = legAvail * Math.min(1 - effStartRole, effRoleSub);
+
+    // Integrate published `/lineups` start probabilities strictly for the upcoming open GW
+    if (
+      gwId !== null &&
+      input.openGameweekId !== null &&
+      input.openGameweekId !== undefined &&
+      gwId === input.openGameweekId &&
+      typeof input.predictedStartProb === "number" &&
+      Number.isFinite(input.predictedStartProb)
+    ) {
+      const predP = clamp(input.predictedStartProb, 0, 1);
+      const predAdj = legAvail * predP;
+      if (predP >= 0.5) {
+        // Guard against over-inflating chronically benched fringe players (0/5 recent starts)
+        // from a single speculative predicted lineup while still restoring regulars after short layoffs.
+        const isChronicFringe =
+          cal.profile.participationTier === "fringe" &&
+          (cal.profile.recent5Starts ?? 0) === 0 &&
+          safeMinutes > 0;
+        if (isChronicFringe) {
+          const cautiousLift = clamp(0.65 * pStartGwBase + 0.35 * predAdj, 0, 0.42);
+          pStartGwBase = Math.max(pStartGwBase, cautiousLift);
+        } else {
+          const anchorStart = Math.max(pStartGwBase, legAvail * cal.baseStartBeforeDnp * 0.85);
+          const liftedStart = clamp(0.55 * anchorStart + 0.45 * predAdj, 0, maxStartCeiling);
+          pStartGwBase = Math.max(pStartGwBase, liftedStart);
+        }
+        pSubGwBase = clamp(pSubGwBase, 0, Math.max(0, 0.985 - pStartGwBase));
+      } else {
+        const droppedStart = clamp(0.58 * pStartGwBase + 0.42 * predAdj, 0.04, pStartGwBase);
+        const shiftedToSub = Math.max(0, pStartGwBase - droppedStart) * 0.55;
+        pStartGwBase = droppedStart;
+        pSubGwBase = clamp(
+          pSubGwBase + shiftedToSub,
+          0,
+          Math.max(0, 0.985 - pStartGwBase)
+        );
+      }
+    }
+
+    // Apply Admin Press Conference Availability Override minutes/start adjustments strictly on target GW
+    if (activeOv?.status === "confirmed_fit") {
+      pStartGwBase = Math.max(pStartGwBase, legAvail * 0.88);
+      pSubGwBase = clamp(pSubGwBase, 0, Math.max(0, 0.985 - pStartGwBase));
+    } else if (activeOv?.status === "european_rest") {
+      const restStart = pStartGwBase * 0.82;
+      const shifted = Math.max(0, pStartGwBase - restStart) * 0.55;
+      pStartGwBase = restStart;
+      pSubGwBase = clamp(pSubGwBase + shifted, 0, Math.max(0, 0.985 - pStartGwBase));
+    }
+
+    const { lambdaFor, lambdaAgainst, marketCsProb, marketWinProb } = fixtureGoalLambdas(
       input.teamId,
       fixture,
       teamMap,
       averages,
-      input.matchContextByTeamGw
+      input.matchContextByTeamGw,
+      input.marketFixturesById
     );
+    const dc = computeDixonColesMatchOutcomes(lambdaFor, lambdaAgainst);
 
-    // Congestion & Turnaround Rotation Risk (Boxing Day, midweek PL, DGW 2nd leg & deep UCL squads)
+    // Congestion & Turnaround Rotation Risk (including `lastKickoffMs` for upcoming GW+0!)
     let turnaroundHours: number | null = null;
     if (fixture.kickoffTime) {
       const curMs = Date.parse(fixture.kickoffTime);
@@ -3317,6 +4323,13 @@ export function calculatePlayerNextGwXpts(
               turnaroundHours = (curMs - prevMs) / 3_600_000;
             }
           }
+        } else if (
+          chronIdx === 0 &&
+          typeof input.lastKickoffMs === "number" &&
+          Number.isFinite(input.lastKickoffMs) &&
+          curMs > input.lastKickoffMs
+        ) {
+          turnaroundHours = (curMs - input.lastKickoffMs) / 3_600_000;
         }
       }
     }
@@ -3348,15 +4361,12 @@ export function calculatePlayerNextGwXpts(
           }
         }
       } else if (fxIdx >= 1) {
-        // Even nailed outfield ironmen face mild minutes management (early 70-80' subs
-        // or rare rotation on deep European squads) on the 2nd leg of a Double Gameweek.
         if (isDeepEuropeanSquad && posId >= 3) {
           congestionStartFactor = 0.97;
         }
         dgwIronManMinsFactor = isDeepEuropeanSquad ? 0.92 : 0.95;
       }
 
-      // Apply Admin Match Context & late-season beach-mode rotation factors cleanly
       const fxMatchCtx =
         fixture.gameweekId !== null
           ? input.matchContextByTeamGw?.[`${input.teamId}:${fixture.gameweekId}`]
@@ -3379,31 +4389,55 @@ export function calculatePlayerNextGwXpts(
       }
     }
 
-    const p60 = p60GwBase * congestionStartFactor;
-    const rotatedIntoCameo = (p60GwBase - p60) * 0.55;
+    const pStart = clamp(pStartGwBase * congestionStartFactor, 0, maxStartCeiling);
+    const rotatedIntoCameo = (pStartGwBase - pStart) * 0.55;
     const pSub = clamp(
       pSubGwBase + rotatedIntoCameo,
       0,
-      Math.max(0, 0.98 - p60)
+      Math.max(0, 0.985 - pStart)
     );
-    const legExpectedStartMinsRaw = Math.max(
-      60,
-      cal.expectedStartMins * dgwIronManMinsFactor
-    );
-    const legExpectedStartMins =
+
+    const legEarlyRate =
       activeOv?.status === "limited_mins"
-        ? Math.min(legExpectedStartMinsRaw, 62)
-        : legExpectedStartMinsRaw;
-    const expectedMins = p60 * legExpectedStartMins + pSub * 23;
+        ? clamp(Math.max(cal.earlySubRate, 0.32), 0.01, 0.55)
+        : cal.earlySubRate;
+    const pEarlyStart = pStart * legEarlyRate;
+    const p60 = Math.max(0, pStart - pEarlyStart);
+    const legStart60Raw = Math.max(60, cal.start60Mins * dgwIronManMinsFactor);
+    const legStart60Mins =
+      activeOv?.status === "limited_mins"
+        ? Math.min(legStart60Raw, 64)
+        : legStart60Raw;
+    const pFull = clamp(
+      p60 *
+        (activeOv?.status === "limited_mins"
+          ? cal.full90Given60Rate * 0.35
+          : cal.full90Given60Rate * dgwIronManMinsFactor),
+      0,
+      p60
+    );
+    const pShort = pEarlyStart + pSub;
+    const shortMins =
+      pShort > 0.001
+        ? (pEarlyStart * cal.earlyStartMins + pSub * cal.cameoMins) / pShort
+        : cal.cameoMins;
+    const expectedMins =
+      p60 * legStart60Mins + pEarlyStart * cal.earlyStartMins + pSub * cal.cameoMins;
     const minsShare = expectedMins / 90;
 
-    // Top-Down Team Goal Share Reconciliation + Bottom-Up Matchup Ratio:
-    // Reconciles player Opta xG/xA with club's actual `lambdaFor` goal expectancy while
-    // aligning `clubGoalRate` gently with the iterative solver's `teamBaselineGf`.
+    minutesForecast.push([
+      Math.round(pStart * 100),
+      Math.round(p60 * 100),
+      Math.round(pFull * 100),
+      Math.round(pSub * 100),
+      round1(expectedMins),
+    ]);
+
+    // Top-Down Team Goal Share Reconciliation + Bottom-Up Matchup Ratio
     const bottomUpMultiplier = clamp(
-      Math.pow(lambdaFor / teamBaselineGf, 0.9),
-      0.56,
-      1.48
+      Math.pow(lambdaFor / teamBaselineGf, 0.96),
+      0.5,
+      1.52
     );
     const clubTotalXg = finiteOr(input.clubTotalXg, 0);
     let attackMultiplier = bottomUpMultiplier;
@@ -3414,13 +4448,12 @@ export function calculatePlayerNextGwXpts(
         0.72,
         2.65
       );
-      const topDownMultiplier = clamp(lambdaFor / clubGoalRate, 0.54, 1.48);
-      attackMultiplier = 0.55 * topDownMultiplier + 0.45 * bottomUpMultiplier;
+      const topDownMultiplier = clamp(lambdaFor / clubGoalRate, 0.5, 1.52);
+      attackMultiplier = 0.5 * topDownMultiplier + 0.5 * bottomUpMultiplier;
     }
 
-    // Club Talismans monopolize penalty/set-piece/transition xGI even in tougher matchups
     if (cal.profile.isClubTalisman && attackMultiplier < 1) {
-      attackMultiplier = 0.85 * attackMultiplier + 0.15 * 1.0;
+      attackMultiplier = 0.93 * attackMultiplier + 0.07 * 1.0;
     }
 
     const penMatchMultiplier = clamp(
@@ -3436,6 +4469,18 @@ export function calculatePlayerNextGwXpts(
           clamp((lambdaFor - teamBaselineGf) / 0.85, -0.1, 0.85)
         : 0;
 
+    // Automatic Teammate Absence Redistribution:
+    // 1. Backup penalty promotion when club's #1 taker is ruled out (`pen1Out`).
+    // 2. Bounded open-play share lift (`<= 1.07x`) when key attackers are ruled out.
+    const promotedPenXg90 =
+      gwAbsence?.pen1Out && input.penaltiesOrder === 2 && posId >= 2
+        ? 0.088 * clubPriorScale * penMatchMultiplier
+        : 0;
+    const absenceAttackLift =
+      gwAbsence && gwAbsence.missingAttShare > 0.12 && posId >= 3 && legAvail > 0.5
+        ? clamp(1 + gwAbsence.missingAttShare * 0.24, 1, 1.07)
+        : 1;
+
     const oppProfile = teamMap.get(fixture.opponent.id);
     const oppDefWeakness =
       oppProfile && hasPositiveTeamStrength(oppProfile)
@@ -3445,40 +4490,101 @@ export function calculatePlayerNextGwXpts(
           : (averages.defHome > 0 ? averages.defHome : 1160) /
             Math.max(760, oppProfile.strengthDefHome)
         : 1;
-    // Overdue high-xG attackers facing a leaky defence get a disciplined breakout bump
+    // Decay short-term hot/cold form streaks smoothly over future GWs (`gwOffset >= 1`)
+    // so 1-week finishing spikes don't inflate tough GW+3/GW+4 matches and brief cold streaks
+    // don't suppress proven starters facing bottom-tier defences (`oppDefWeakness >= 1.15`).
+    const horizonFormDecay = Math.pow(0.68, gwOffset);
+    const decayedTrajectoryScale = 1 + (baseTrajectoryScale - 1) * horizonFormDecay;
     const fixtureTrajectoryScale =
       formState === "overdue" &&
       (posId >= 3 || cal.profile.isOopAttacker) &&
       oppDefWeakness >= 1.08
-        ? 1.04
-        : baseTrajectoryScale;
+        ? 1 + 0.04 * horizonFormDecay
+        : formState === "cold" && posId >= 3 && oppDefWeakness >= 1.16
+          ? Math.max(decayedTrajectoryScale, 0.99)
+          : decayedTrajectoryScale;
 
     const rawMatchXg =
       Math.max(
         0,
-        cal.calibratedNpxg90 * attackMultiplier +
+        cal.calibratedNpxg90 * attackMultiplier * absenceAttackLift +
           cal.calibratedPenXg90 * penMatchMultiplier +
-          legacyPenBoxEdge
+          legacyPenBoxEdge +
+          promotedPenXg90
       ) *
       minsShare *
       fixtureTrajectoryScale;
-    const matchXg =
+    const modelMatchXg =
       clubTotalXg > 0 && safeTeamFinished >= 4
         ? Math.min(rawMatchXg, lambdaFor * 0.56 * minsShare)
         : rawMatchXg;
-    const matchXa =
-      cal.calibratedXa90 * minsShare * attackMultiplier * fixtureTrajectoryScale;
+    const modelMatchXa =
+      cal.calibratedXa90 *
+      minsShare *
+      attackMultiplier *
+      absenceAttackLift *
+      fixtureTrajectoryScale;
 
-    const appPts = 2 * p60 + 1 * pSub;
+    // Blend sharp Market Anytime Goalscorer / Assist props when >= 2 UK/US books price the player,
+    // strictly scaled by `minsShare` (bookmaker props are conditional on starting!).
+    const playerProp =
+      typeof input.playerId === "number" && input.marketPlayerPropsByKey
+        ? input.marketPlayerPropsByKey[`${input.playerId}:${fixture.fixtureId}`]
+        : undefined;
+    let matchXg = modelMatchXg;
+    let matchXa = modelMatchXa;
+    if (playerProp && playerProp.bookmakersCount >= 2 && minsShare > 0.01) {
+      const mktPlayerXg = playerProp.impliedXgGivenStart * minsShare;
+      const propW =
+        posId >= 3
+          ? playerProp.bookmakersCount >= 4
+            ? 0.55
+            : playerProp.bookmakersCount >= 3
+              ? 0.46
+              : 0.34
+          : playerProp.bookmakersCount >= 3
+            ? 0.28
+            : 0.18;
+      matchXg = clamp(
+        propW * mktPlayerXg + (1 - propW) * modelMatchXg,
+        0,
+        lambdaFor * 0.58 * minsShare
+      );
+      if (playerProp.impliedXaGivenStart !== null && posId >= 2) {
+        const mktPlayerXa = playerProp.impliedXaGivenStart * minsShare;
+        matchXa = clamp(
+          0.42 * mktPlayerXa + 0.58 * modelMatchXa,
+          0,
+          lambdaFor * 0.52 * minsShare
+        );
+      }
+    } else if (futurePropTalentRatio !== 1 && posId >= 3) {
+      matchXg = clamp(
+        modelMatchXg * futurePropTalentRatio,
+        0,
+        lambdaFor * 0.58 * minsShare
+      );
+    }
+
+    const appPts = 2 * p60 + 1 * pShort;
     const attPts = matchXg * goalPts + matchXa * 3;
 
-    // Clean Sheet (+4 GKP/DEF, +1 MID) & Goals Conceded (-1 per 2 conceded)
-    // Exposure scales with actual minutes played per start (1.00 for 90-min starters)
+    // Dixon-Coles Clean Sheet (+4 GKP/DEF, +1 MID) anchored on Market CS when available
     const csExposure =
       posId === 1
         ? 1.0
-        : clamp(0.92 + 0.08 * (cal.expectedStartMins / 90), 0.95, 1.0);
-    const csProbGiven60 = Math.exp(-csExposure * lambdaAgainst);
+        : clamp(0.86 + 0.14 * (legStart60Mins / 90), 0.88, 1.0);
+    const rawPoiCsFull = Math.max(1e-6, Math.exp(-lambdaAgainst));
+    const effFullCs =
+      typeof marketCsProb === "number"
+        ? 0.72 * marketCsProb + 0.28 * dc.csProbFull
+        : dc.csProbFull;
+    const dcCsFactor = effFullCs / rawPoiCsFull;
+    const csProbGiven60 = clamp(
+      Math.exp(-csExposure * lambdaAgainst) * Math.pow(dcCsFactor, csExposure),
+      0,
+      0.85
+    );
     const csPts =
       posId === 1 || posId === 2
         ? 4 * p60 * csProbGiven60
@@ -3486,19 +4592,24 @@ export function calculatePlayerNextGwXpts(
           ? 1 * p60 * csProbGiven60
           : 0;
 
+    const shortExposure = shortMins / 90;
     const concededDeduction =
       posId === 1 || posId === 2
-        ? -p60 * expectedStepFloor(csExposure * lambdaAgainst, 2, 9)
+        ? -p60 *
+            (csExposure >= 0.995
+              ? dc.expectedGaPenaltyFull
+              : expectedStepFloor(csExposure * lambdaAgainst, 2, 9)) -
+          pShort * expectedStepFloor(shortExposure * lambdaAgainst, 2, 6)
         : 0;
 
-    // 2026/27 DEFCON (+2 at >=10 DEF / >=12 MID,FWD) or conditional-on-start GK Saves (+1 per 3)
+    // 2026/27 DEFCON (+2 at >=10 DEF / >=12 MID,FWD) with Empirical Shrinkage + Short-Appearance Tail
     let defOrSavePts = 0;
     let defTailProb = 0;
     let condSavePtsForHaul = 0;
     if (posId === 1) {
       const condSaveLambda =
         shrunkSaves90 *
-        (Math.max(75, cal.avgMinsPerStart) / 90) *
+        (legStart60Mins / 90) *
         clamp(lambdaAgainst / MATCH_BASELINE_GOALS, 0.72, 1.44);
       const condSavePts = expectedStepFloor(condSaveLambda, 3, 12);
       const condPenSavePts =
@@ -3506,30 +4617,47 @@ export function calculatePlayerNextGwXpts(
         shrunkPenSave90 *
         clamp(lambdaAgainst / MATCH_BASELINE_GOALS, 0.8, 1.3);
       condSavePtsForHaul = condSavePts;
-      defOrSavePts = p60 * (condSavePts + condPenSavePts);
+      const shortSavePts =
+        pShort > 0.005
+          ? expectedStepFloor(
+              shrunkSaves90 *
+                shortExposure *
+                clamp(lambdaAgainst / MATCH_BASELINE_GOALS, 0.72, 1.44),
+              3,
+              9
+            )
+          : 0;
+      defOrSavePts = p60 * (condSavePts + condPenSavePts) + pShort * shortSavePts;
     } else {
       const defThreshold = posId === 2 ? 10 : 12;
       const defWorkload = clamp(
-        0.94 + 0.08 * lambdaAgainst + (fixture.isHome ? -0.02 : 0.04),
-        0.9,
-        1.18
+        0.97 + 0.02 * lambdaAgainst + (fixture.isHome ? -0.012 : 0.018),
+        0.95,
+        1.05
       );
       const condLambdaDef =
-        cal.calibratedDefcon90 *
-        (Math.max(68, cal.avgMinsPerStart) / 90) *
-        defWorkload;
+        cal.calibratedDefcon90 * (legStart60Mins / 90) * defWorkload;
       defTailProb = poissonTailAtLeast(condLambdaDef, defThreshold);
-      defOrSavePts = 2 * p60 * defTailProb;
+      if (cal.comparableDefStarts >= 3) {
+        defTailProb =
+          (12 * defTailProb + cal.comparableDefHits) /
+          (12 + cal.comparableDefStarts);
+      }
+      const shortDefTail =
+        pShort > 0.01 && shortMins >= 24
+          ? poissonTailAtLeast(
+              cal.calibratedDefcon90 * shortExposure * defWorkload,
+              defThreshold
+            )
+          : 0;
+      defOrSavePts = 2 * (p60 * defTailProb + pShort * shortDefTail);
     }
 
-    // Event-Coupled Expected Bonus (`Expected BPS`) blended with historical BPS magnetism:
-    // Reflects true FPL BPS scoring (FWD +24/goal, MID +18/goal, DEF +12/goal & +12 CS).
-    // Attackers on open high-scoring clubs (e.g. 30:27 Chelsea) STILL win BPS in high-scoring games,
-    // so `attMatchFavour` tracks attacking goal expectancy (`lambdaFor`) without punishing open matches.
+    // Result-Coupled Expected Bonus (`Expected BPS`) powered by Dixon-Coles win/clean-win odds
     const defMatchFavour = clamp(
-      Math.exp(-0.5 * Math.max(0, lambdaAgainst - 0.92)) *
+      Math.exp(-0.58 * Math.max(0, lambdaAgainst - 0.92)) *
         (fixture.isHome ? 1.07 : 0.95),
-      0.3,
+      0.25,
       1.34
     );
     const attMatchFavour = clamp(
@@ -3554,15 +4682,23 @@ export function calculatePlayerNextGwXpts(
     const condDenom = Math.max(0.28, p60);
     const condXg = clamp(matchXg / condDenom, 0, 2.4);
     const condXa = clamp(matchXa / condDenom, 0, 2.0);
+    const effWinProb =
+      typeof marketWinProb === "number"
+        ? 0.7 * marketWinProb + 0.3 * dc.winProb
+        : dc.winProb;
+    const winBpsLift = 0.9 + 0.22 * effWinProb;
+    const cleanWinQuality =
+      dc.csProbFull > 0.04
+        ? clamp((dc.cleanWinProb + 0.8 * dc.nilNilProb) / dc.csProbFull, 0.55, 1.0)
+        : 0.78;
 
     let eventBonusPts = 0;
     if (posId === 4) {
-      eventBonusPts = p60 * (1.72 * condXg + 0.62 * condXa);
+      eventBonusPts = p60 * (1.7 * condXg + 0.6 * condXa) * winBpsLift;
     } else if (posId === 3) {
       eventBonusPts =
         p60 *
-        (1.04 * condXg +
-          0.64 * condXa +
+        ((1.02 * condXg + 0.62 * condXa) * winBpsLift +
           0.16 * csProbGiven60 +
           0.14 * defTailProb);
     } else if (posId === 2) {
@@ -3570,16 +4706,16 @@ export function calculatePlayerNextGwXpts(
         p60 *
         (0.76 * condXg +
           0.5 * condXa +
-          0.65 * csProbGiven60 * csProbGiven60 +
-          0.2 * defTailProb * csProbGiven60);
+          0.74 * csProbGiven60 * csProbGiven60 * cleanWinQuality +
+          0.22 * defTailProb * csProbGiven60);
     } else {
       eventBonusPts =
         p60 *
-        (0.55 * csProbGiven60 +
+        (0.58 * csProbGiven60 * cleanWinQuality +
           0.28 * condSavePtsForHaul * (0.45 + 0.55 * csProbGiven60));
     }
     eventBonusPts = clamp(
-      eventBonusPts + 0.14 * pSub * (matchXg + matchXa),
+      eventBonusPts + 0.14 * pShort * (matchXg + matchXa),
       0,
       1.95
     );
@@ -3612,15 +4748,30 @@ export function calculatePlayerNextGwXpts(
     );
   }
 
+  let gwProb8 = 0;
   let gwHaulProb = 0;
+  let gwProb15 = 0;
   if (fixtureHauls.length === 1) {
+    gwProb8 = fixtureHauls[0]!.prob8Plus;
     gwHaulProb = fixtureHauls[0]!.haulProb;
+    gwProb15 = fixtureHauls[0]!.prob15Plus;
   } else if (fixtureHauls.length >= 2) {
     const f1 = fixtureHauls[0]!;
     const f2 = fixtureHauls[1]!;
+    const neither8 = (1 - f1.prob8Plus) * (1 - f2.prob8Plus);
+    const combined8 = neither8 * f1.mediumProb * f2.mediumProb * 0.92;
+    gwProb8 = clamp(1 - neither8 + combined8, 0, 0.97);
+
     const neitherSingleHaul = (1 - f1.haulProb) * (1 - f2.haulProb);
     const combinedMediumHaul = neitherSingleHaul * f1.mediumProb * f2.mediumProb * 0.85;
-    gwHaulProb = clamp(1 - neitherSingleHaul + combinedMediumHaul, 0, 0.94);
+    gwHaulProb = clamp(1 - neitherSingleHaul + combinedMediumHaul, 0, Math.min(0.94, gwProb8));
+
+    const neither15 = (1 - f1.prob15Plus) * (1 - f2.prob15Plus);
+    const combined15 =
+      neither15 *
+      (f1.haulProb * f2.mediumProb + f2.haulProb * f1.mediumProb) *
+      0.55;
+    gwProb15 = clamp(1 - neither15 + combined15, 0, Math.min(0.75, gwHaulProb));
   }
 
   const rawTotal = Math.max(
@@ -3638,5 +4789,7 @@ export function calculatePlayerNextGwXpts(
     defconOrSaves: round2(sumDefconOrSaves),
     bonusNet: round2(sumBonusNet),
     haulProb: round3(gwHaulProb),
+    tails: [round3(gwProb8), round3(gwProb15)],
+    minutesForecast,
   };
 }

@@ -127,7 +127,7 @@ export const ar: Dictionary = {
     hotFormTitle: "نجوم الفورمة الحالية",
     hotFormSubtitle: "أكثر اللاعبين حصدًا للنقاط في آخر الجولات",
     differentialsTitle: "جواهر الديفرينشال",
-    differentialsSubtitle: "ملكية أقل من 5% ومباريات خضراء قادمة",
+    differentialsSubtitle: "ملكية أقل من 5% ومباريات سهلة قادمة",
     priceMoversTitle: "تحركات السوق والنقاط",
     priceMoversSubtitle: "أبرز تغيّرات الأسعار ومتصدرو الترتيب",
     pointsShort: "{pts} نقطة",
@@ -362,7 +362,7 @@ export const ar: Dictionary = {
       bestFixturesHint:
         "مرتبون حسب أسهل متوسط صعوبة مباريات (FDR) خلال الجولات الـ 3 القادمة.",
       differentialsHint:
-        "ملكية أقل من 5%، مشاركة منتظمة وفورمة مميزة مع جدول مباريات أخضر.",
+        "ملكية أقل من 5%، مشاركة منتظمة وفورمة مميزة مع جدول مباريات سهل.",
       transfersInHint:
         "اللاعبون الأعلى في صافي عمليات الشراء خلال الجولة الحالية.",
       setPiecesHint:
@@ -1069,7 +1069,7 @@ export const ar: Dictionary = {
         captainFlagged:
           "الكابتن الحالي مصاب أو لديه جولة بلانك — غيّر شارة القيادة.",
         suboptimalCaptain:
-          "منح الكابتنية لـ {player} يرفع سقفك بـ +{pts} نقطة متوقعة.",
+          "منح الكابتنية لـ {player} يزيد نقاطك المتوقعة بـ +{pts} نقطة.",
         benchPointsLeft:
           "يوجد +{pts} نقطة متوقعة على الدكة — اضغط (أفضل 11) لضبط التشكيل.",
         flaggedStarters:
@@ -1139,6 +1139,7 @@ export const ar: Dictionary = {
       radarBbBest: "بنش بوست: الجولة {gw} (+{pts} xP للدكة)",
       radarTcBest: "تريبل كابتن: {player} في الجولة {gw} (+{pts} xP)",
       radarApplyBb: "الجولة {gw}",
+      radarScheduledTag: "مُجدولة",
       names: {
         wildcard: "وايلد كارد",
         freehit: "فري هيت",
@@ -1272,6 +1273,7 @@ export const ar: Dictionary = {
     },
     doctorSuggest: {
       modeAdvice: "خطة الجولة",
+      modeXray: "تشريح الـ 15",
       modeUnlock: "ضم لاعب محدد",
       verdict: {
         badge: "توصية الجولة {gw}",
@@ -1279,28 +1281,44 @@ export const ar: Dictionary = {
         bankPill: "البنك £{value}m",
         balanceBudgetTitle: "تعديل الميزانية (-£{deficit}m)",
         balanceBudgetBody:
-          "التبديلات المختارة تتجاوز ميزانيتك — اختر أقل تبديل تأثيراً على نقاط فريقك لتوازن البنك بدون التضحية بأعمدة التشكيل.",
+          "التبديلات المختارة تتجاوز الميزانية — اختر أنسب تبديل لضبط البنك بدون خسارة نجومك.",
         chipActiveTitle: "تبديلات مفتوحة مجاناً",
         chipActiveBody:
-          "تبديلاتك مجانية في الجولة {gw} — ركّز على أعلى سقف نقاط للتشكيل الأساسي.",
+          "تبديلاتك مجانية في الجولة {gw} — اختر أقوى 11 لاعباً لتحقيق أعلى نقاط متوقعة.",
         crisisChipTitle: "أزمة غيابات ({count} لاعبين)",
         crisisChipBody:
-          "فكّر في تفعيل {chip} بدل خصم نقاط كبير، أو عالج أهم مشكلتين بالأسفل.",
+          "فعّل {chip} بدل الدخول في سوالب، أو عالج أهم مشكلتين بالأسفل.",
+        crisisBlankTitle: "موجة بلانك في تشكيلتك ({count} لاعبين)",
+        crisisBlankBody:
+          "فريقك يفقد عدة أساسيين بسبب البلانك — فعّل {chip} لتتجنب اللعب بتشكيلة ناقصة.",
+        crisisCollisionTitle: "تصادم لاعبي تشكيلتك ({count} أساسيين)",
+        crisisCollisionBody:
+          "لاعبوك يواجهون بعضهم في نفس الجولة — تفعيل {chip} هو الحل الأذكى هذه الجولة.",
+        crisisBottleneckTitle: "جولة صعبة جداً على تشكيلتك ({count} أساسيين)",
+        crisisBottleneckBody:
+          "معظم أساسيي فريقك أمام مباريات صعبة هذه الجولة فقط — تفعيل {chip} يحمي نقاطك.",
+        crisisDecayTitle: "تراجع جدول ومستوى التشكيلة ({count} لاعبين)",
+        crisisDecayBody:
+          "عدة لاعبين في فريقك أمامهم مباريات صعبة وتراجع في الفورمة — {chip} يعيد بناء التشكيلة بقوة.",
+        activateChipCta: "تفعيل {chip}",
         maxFtTitle: "لديك 5 تبديلات (الحد الأقصى)",
         maxFtBody:
           "ترحيل التبديل يضيّعه عليك — استغل تبديلاً واحداً على الأقل لتطوير أضعف مركز.",
         rollFtTitle: "رحّل تبديلك للجولة القادمة",
         rollFtBody:
           "تشكيلتك ودكتك جاهزتان — وفّر التبديل لتدخل الجولة القادمة بـ {nextFt} تبديلات مجانية.",
+        keepSquadTitle: "ثبّت تشكيلتك للجولة الأخيرة",
+        keepSquadBody:
+          "الجولة {gw} هي الجولة الأخيرة في الموسم — تشكيلتك الحالية قوية ولا يوجد تبديل يحقق فارقاً واضحاً.",
         useFtTitle: "استخدم تبديلك المجاني",
         useFtBody:
-          "توجد ترقية واضحة ترفع نقاط التشكيل الأساسي مجاناً بدون أي سالب.",
+          "توجد ترقية واضحة ترفع نقاط التشكيل الأساسي مجاناً.",
         takeHitTitle: "سالب (-4) محسوب ويستحق",
         takeHitBody:
           "المقترح يعوّض خصم الـ 4 نقاط ويحقق مكسباً صافياً خلال {gws} جولات.",
         avoidHitTitle: "تجنّب السالب (-4) هذه الجولة",
         avoidHitBody:
-          "لا يوجد تبديل إضافي يعوّض خصم الـ 4 نقاط — اعتمد على تشكيلتك ودكتك.",
+          "لا يوجد تبديل يعوّض خصم الـ 4 نقاط — اعتمد على تشكيلتك الحالية.",
       },
       benchTip: {
         badge: "حل مجاني من دكتك",
@@ -1328,38 +1346,45 @@ export const ar: Dictionary = {
         projectedPts: "{pts} xP ({mult}×)",
         setCaptain: "تعيين (C)",
         activeCaptain: "الكابتن (C)",
+        viceBadge: "نائب الكابتن (V)",
+        viceSharesFixture: "نفس مباراة الكابتن",
+        setVice: "تعيين (V)",
+        activeVice: "النائب (V)",
         noSafeDiffTitle: "لا يوجد ديفرينشال مقنع",
         noSafeDiffBody:
           "مباريات الخيارات منخفضة الملكية صعبة — التزم بالاختيار الآمن.",
         reasons: {
-          dgwStandout: "سقف دبل جيمويك",
+          dgwStandout: "ميزة الجولة المزدوجة",
           homeBanker: "مباراة سهلة بملعبه",
           templateShield: "تمبليت يحمي الترتيب",
           highestXpts: "الأعلى توقعاً بالجولة",
-          oopDualCeiling: "دور هجومي + سقف كلين شيت",
+          oopDualCeiling: "دور هجومي + فرصة كلين شيت",
           talismanMonopoly: "محور الهجوم وركلات الجزاء",
           leakyDefenceExploit: "ضد دفاع مهتز يستقبل أهدافاً",
           risingFormSurge: "تصاعد كبير في الخطورة",
           defconPlusAttack: "تدخلات دفاعية + تهديد هجومي",
           lowOwnExplosive: "ملكية منخفضة وتهديد عالٍ",
           setPiecePunt: "ديفرينشال ركلات ثابتة",
-          greenFixturePunt: "رهان جدول أخضر",
+          greenFixturePunt: "مباراة سهلة",
           lowestOwnAttacker: "أقل مهاجميك ملكية",
         },
       },
       plans: {
-        heading: "أفضل مقترحات التبديل",
-        optionalHeading: "مقترحات بديلة (في حال عدم الترحيل)",
-        planA: "المقترح الأول",
-        planB: "المقترح الثاني",
+        heading: "توصية التبديل",
+        optionalHeading: "خيار بديل قوي (في حال عدم الترحيل)",
+        planSingle: "تبديل الدكتور المقترح",
+        planA: "خطة التبديل المقترحة",
+        planB: "خطة بديلة",
         kindOptimal: "الخيار الأقوى",
         kindFunding: "ثنائية فتح الميزانية",
         kindSaveFt: "تبديل واحد وترحيل الآخر",
         kindAlt: "بديل تكتيكي",
+        kindMiniRebuild3: "إصلاح 3 تبديلات",
         freeTag: "مجاني",
         hitTag: "سالب -{cost}",
         priceBuyTonight: "{player} يرتفع الليلة",
         priceSellTonight: "{player} ينخفض الليلة",
+        priceShortfall: "{player} يكسر الميزانية (-£{shortfall}m)",
         netHorizonBadge: "{sign}{pts} xP ({gws} جولات)",
         netSingleGwBadge: "{sign}{pts} xP (الجولة {gw})",
         gwImpactSub: "أثر الجولة {gw}: {sign}{pts} xP",
@@ -1372,13 +1397,41 @@ export const ar: Dictionary = {
         horizonXpShort: "{gws} جولات: {pts} نقطة",
         bgwChip: "بلانك",
       },
-      holdShield: {
-        badge: "احتفظ به — جدول أخضر قادم",
-        body: "لا تتسرع ببيع {player} رغم صعوبة هذه الجولة — ينتظره جدول أخضر ممتاز ({pts} xP في الـ {gws} جولات التالية).",
-        lockedValueNote: "ربح سعري £{profit}m",
+      controls: {
+        styleLabel: "أسلوب التخطيط",
+        styleSafe: "آمن",
+        styleBalanced: "متوازن",
+        styleDifferential: "ديفرينشال",
+        lockPlayerTitle: "حماية اللاعب من البيع",
+        excludePlayerTitle: "استبعاد اللاعب من الشراء",
+        lockedChip: "محمي: {name}",
+        excludedChip: "مستبعد: {name}",
+        clearAll: "مسح القيود",
+        milpOptimizing: "جارٍ حساب المسار الأمثل (5 جولات)...",
+        milpOptimalBadge: "مسار MILP الأمثل · {gws} جولات",
       },
-      alternatives: {
-        toggle: "تبديلات فردية أخرى ({count})",
+      roadmap: {
+        toggleOpen: "عرض خارطة الـ {gws} جولات ({sign}{pts} xP)",
+        toggleOpenFlat: "عرض خارطة الـ {gws} جولات",
+        gwLabel: "الجولة {gw}",
+        rollLabel: "ترحيل التبديل",
+        ftBadge: "{count} تبديل",
+        hitBadge: "سالب -{cost}",
+        xiPts: "{pts} xP",
+        captainTag: "كابتن: {name}",
+      },
+      rebuild: {
+        wcBadge: "وايلد كارد مثالية (15 لاعباً)",
+        fhBadge: "فري هيت مثالية للجولة {gw}",
+        summary: "{moves} تبديلات · الإبقاء على {kept} لاعبين",
+        benchCost: "الدكة £{value}m",
+        moreSwaps: "+{count} تبديلات أخرى",
+        applyRebuild: "تطبيق التشكيلة",
+      },
+      holdShield: {
+        badge: "احتفظ به — مباريات سهلة قادمة",
+        body: "لا تتسرع ببيع {player} بسبب صعوبة هذه الجولة — أمامه مباريات سهلة ({pts} xP في الـ {gws} جولات القادمة).",
+        lockedValueNote: "ربح سعري £{profit}m",
       },
       unlock: {
         title: "كيف تضم أي لاعب لتشكيلتك؟",
@@ -1405,6 +1458,58 @@ export const ar: Dictionary = {
         timingMultiOrWc: "قسّمه على جولتين أو بالوايلد كارد",
         applyRoute: "تطبيق المسار",
         noRoute: "ميزانية الفريق لا تكفي للوصول إلى £{cost}m خلال 3 تبديلات.",
+      },
+      xray: {
+        bannerBadge: "تشريح الـ 15 لاعباً · الجولة {gw}",
+        healthyTitle: "تشكيلتك متماسكة والترحيل آمن",
+        healthyBody:
+          "لا توجد أزمات عاجلة أو نقاط ضعف واضحة هذه الجولة — حافظ على ركائزك ورحّل تبديلك.",
+        actionTitle: "{count} مراكز تحتاج مراجعة وقراراً",
+        actionBody:
+          "اضغط على أي لاعب لعرض مستواه الحقيقي وتوقيت مبارياته وأفضل البدلاء الجاهزين الآن.",
+        countSell: "{count} للبيع",
+        countWatch: "{count} للمراقبة",
+        countHold: "{count} احتفاظ",
+        quickLink: "تشريح الـ 15 لاعباً: {sell} للبيع · {hold} احتفاظ",
+        filterAll: "الكل ({count})",
+        filterSell: "للبيع والمراقبة ({count})",
+        filterHold: "احتفاظ وركائز ({count})",
+        levelTag: "المستوى {score}",
+        starterTag: "أساسي",
+        benchTag: "دكة",
+        verdictUrgent: "بيع عاجل",
+        verdictSell: "مرشح للبيع",
+        verdictWatch: "تحت المراقبة",
+        verdictHold: "احتفظ به",
+        verdictCore: "ركيزة أساسية",
+        reasons: {
+          injuredOrSuspended: "مصاب أو موقوف أو عليه شك قوي",
+          blankGw: "مباراة بلانك في الجولة {gw}",
+          droppedOrFringe: "فقد مكانه الأساسي وقلة دقائق",
+          rotationRisk: "خطر مداورة على الدقائق الأساسية",
+          coldAndToughRun: "تراجع فورمة مع جدول صعب قادم",
+          coldForm: "فورمة باردة وضعف تهديد مؤخراً",
+          toughRunAhead: "مباريات صعبة متتالية قادمة",
+          franchiseAnchor: "ركيزة أساسية — لا يُنصح بالبيع",
+          blazingForm: "فورمة ممتازة وخطورة مستمرة",
+          easyFixtureNow: "مباراة سهلة في الجولة {gw} — احتفظ به",
+          easyRunAhead: "مباريات سهلة قادمة في الجولات المقبلة",
+          dgwAhead: "أمامه جولة مزدوجة قريبة",
+          strongValueStarter: "أساسي ثابت وتوقعه جيد",
+          reliableGk: "حارس جاهز — وفّر تبديلك للملعب",
+          benchFodderHold: "دكة رخيصة — لا تحرق تبديلك عليها",
+          fixtureTurnWatch: "استفد منه هذه الجولة ثم راقبه لاحقاً",
+          solidBenchCover: "غطاء جيد على الدكة — لا داعي للتغيير",
+        },
+        replacementsHeading: "أفضل البدلاء بتوقيت دخول مناسب (الجولة {gw})",
+        bucketSafest: "الأضمن",
+        bucketUpside: "أعلى سقف",
+        bucketValue: "توفير ميزانية",
+        waitUntilBadge: "الأفضل انتظاره للجولة {gw}",
+        cleanEntryBadge: "توقيت دخول مناسب الآن",
+        noReplacementsNeeded: "لاعب محمي — الاحتفاظ به هو القرار الأذكى هذه الجولة.",
+        noAffordableReplacements: "لا يوجد بديل أقوى متاح ضمن الميزانية الحالية.",
+        applySwap: "تبديل",
       },
     },
     drafts: {
@@ -2408,6 +2513,19 @@ export const ar: Dictionary = {
       tagEuropeanSandwich: "ضغط أوروبي (مخاطرة إراحة)",
       tagMustWin: "دافع حسم لقب / هبوط",
       tagDeadRubber: "مباراة تحصيل حاصل (مداورة)",
+      aiPressTitle: "تحليل المؤتمرات الصحفية تلقائياً (Gemini Pro)",
+      aiPressDesc:
+        "يقرأ مؤتمرات الجولة المنشورة دفعة واحدة ويستخرج إشارات الإصابات والشكوك والجاهزية لتحديث xPts بضغطة واحدة.",
+      aiPressRunCta: "تحليل مؤتمرات الجولة {gw}",
+      aiPressRunningCta: "جارٍ التحليل بـ Gemini Pro...",
+      aiPressApplyAllCta: "تطبيق الإشارات المستخرجة ({count})",
+      aiPressNoPressers: "لا توجد مؤتمرات صحفية منشورة للجولة {gw} حالياً.",
+      aiPressEmptyResult: "لم يتم رصد إصابات أو غيابات جديدة مؤثرة في المؤتمرات الحالية.",
+      aiPressFoundSummary:
+        "تم استخراج {count} إشارة جاهزية من {clubs} مؤتمرات ({model}). راجعها ثم طبّقها:",
+      aiPressAppliedToast:
+        "تم تطبيق {count} إشارة جاهزية وتحديث المخطط واسأل الدكتور فوراً!",
+      aiPressDismissCta: "تجاهل",
     },
     navSoonBadge: "قادم",
     askMonitor: {
@@ -5250,6 +5368,7 @@ export const ar: Dictionary = {
       transferTitle: "تحليل التبديلات · الجولة\u00A0{gw}",
       transferBudgetMeta: "{ft} تبديل · £{bank}m بنك",
       transferOptionLabel: "الخطة #{rank}",
+      transferBestPlanLabel: "خطة الدكتور المقترحة",
       transferEvalLabel: "تقييم التبديل",
       transferOutTag: "بيع",
       transferInTag: "شراء",
@@ -5280,12 +5399,18 @@ export const ar: Dictionary = {
       transferIllegalUnavailable: "اللاعب غير متاح",
       verdictMakeMove: "تبديل موصى به",
       verdictRoll: "الأفضل الانتظار",
+      verdictKeepSquad: "ثبّت تشكيلتك",
       verdictBlocked: "غير مسموح",
       verdictHitWorthIt: "السالب يستحق",
       verdictTargetRoute: "مسار الشراء",
       verdictCrisisChip: "تفعيل خاصية",
       verdictBalanceBudget: "ضبط الميزانية",
       transferCrisisChipCta: "فعّل {chip} في المخطط",
+      transferCrisisReasonCollision: "تصادم لاعبي تشكيلتك في نفس الجولة",
+      transferCrisisReasonBottleneck: "جولة صعبة جداً على أغلب الأساسيين",
+      transferCrisisReasonDecay: "تراجع جدول ومستوى عدة لاعبين في فريقك",
+      transferCrisisReasonBlank: "موجة بلانك تؤثر على تشكيلتك الأساسية",
+      transferCrisisReasonInjuries: "أزمة إصابات وغيابات في التشكيلة",
       transferPlannedWcNote:
         "تخطيط مؤقت قبل وايلدكارد الجولة {gw} (أفق {gws} جولات)",
       transferPlannedFhNote: "تم تخطّي فري هيت الجولة {gw} في الحساب",
@@ -5378,6 +5503,7 @@ export const ar: Dictionary = {
       alertRotationBody: "مخاطرة روتيشن",
       chipsTitle: "استراتيجية الخواص · من الجولة\u00A0{gw}",
       chipFireNow: "فعّلها الجولة {gw}",
+      chipScheduled: "مُجدولة · الجولة {gw}",
       chipTargetGw: "الهدف الجولة {gw}",
       chipHold: "احتفظ بها",
       chipBlocked: "الدكة غير جاهزة",
@@ -5953,9 +6079,11 @@ export const ar: Dictionary = {
         capBulletRotation:
           "- **تنبيه دقائق:** راقب التشكيلات المتوقعة قبل الديدلاين بسبب مخاطرة مداورة محتملة لدى {player}.",
         capBulletDgw:
-          "- **ميزة الجولة المزدوجة (DGW):** {player} يخوض مباراتين في الجولة {gw} مما يرفع سقف النقاط بوضوح.",
+          "- **ميزة الجولة المزدوجة (DGW):** {player} يخوض مباراتين في الجولة {gw} مما يعزز نقاطه المتوقعة بوضوح.",
         trVerdictRoll:
           "**الحكم:** تأجيل التبديل (Roll) هو القرار الأذكى للجولة {gw} ({ft} تبديل · {bank} في البنك) — لا توجد ترقية تفوق قيمة الاحتفاظ بالتبديل.",
+        trVerdictKeepSquad:
+          "**الحكم:** ثبّت تشكيلتك في الجولة الأخيرة (الجولة {gw}) — لا يوجد تبديل يضيف فارقاً واضحاً لتشكيلتك حالياً.",
         trVerdictBurn:
           "**الحكم:** معك **{ft} تبديلات مجانية** (الحد الأقصى) — نفّذ **{moves}** الآن حتى لا يضيع تبديل مجاني (صافي {net} نقطة في {gws} جولات).",
         trVerdictMakeMove:
@@ -5963,7 +6091,13 @@ export const ar: Dictionary = {
         trVerdictHit:
           "**الحكم:** السالب -4 يستحق في هذه الحالة — خطة **{moves}** تعوّض الخصم وتحقق صافي **{net} نقطة** في {gws} جولات.",
         trVerdictCrisisChip:
-          "**الحكم:** تشكيلتك تواجه **{count} مشاكل عاجلة** في الجولة {gw} — تفعيل **{chip}** أفضل من الدخول في سلسلة سوالب.",
+          "**الحكم:** تشكيلتك تواجه **{count} غيابات ومشاكل** في الجولة {gw} — تفعيل **{chip}** أفضل من الدخول في سوالب.",
+        trVerdictCrisisCollision:
+          "**الحكم:** **{count} لاعبين** من تشكيلتك الأساسية يواجهون بعضهم في الجولة {gw} — تفعيل **{chip}** هو القرار الأفضل هذه الجولة.",
+        trVerdictCrisisBottleneck:
+          "**الحكم:** **{count} لاعبين** من تشكيلتك الأساسية أمام مباريات صعبة في الجولة {gw} — تفعيل **{chip}** يحمي نقاطك هذه الجولة.",
+        trVerdictCrisisDecay:
+          "**الحكم:** **{count} لاعبين** في تشكيلتك يعانون من مباريات صعبة وتراجع مستوى في الجولات القادمة — تفعيل **{chip}** هو الأنسب لإعادة بناء الفريق.",
         trVerdictBalanceBudget:
           "**الحكم:** مسودتك تتجاوز الميزانية حالياً — نفّذ **{moves}** لضبط البنك وجعل التشكيلة قانونية.",
         trBulletGain:
@@ -6040,7 +6174,7 @@ export const ar: Dictionary = {
         cmpBulletSamePrice:
           "- **السعر والملكية:** كلاهما بنفس السعر ({price}) · الملكية: {a} ({ownA}%) مقابل {b} ({ownB}%).",
         cmpBulletUpside:
-          "- **السقف الهجومي والفورمة:** فرصة +10 نقاط في الجولة {gw}: {a} ({haulA}%) مقابل {b} ({haulB}%) · الفورمة: {formA} مقابل {formB}.",
+          "- **التهديد الهجومي والفورمة:** فرصة +10 نقاط في الجولة {gw}: {a} ({haulA}%) مقابل {b} ({haulB}%) · الفورمة: {formA} مقابل {formB}.",
         cmpBulletPen:
           "- **ميزة ركلات الجزاء:** **{player}** هو المنفّذ الأول لركلات الجزاء في ناديه.",
         cmpBulletClubCap:
@@ -6048,7 +6182,7 @@ export const ar: Dictionary = {
         sbVerdictClear:
           "**الحكم للجولة {gw}:** ابدأ بـ **{winner}** أساسياً وضع **{loser}** على الدكة — يتفوق بـ **{winXp} مقابل {loseXp} نقطة متوقعة**.",
         sbVerdictTight:
-          "**الحكم للجولة {gw}:** مواجهة متقاربة جداً ({winXp} مقابل {loseXp} نقطة) — الأفضلية الطفيفة لـ **{winner}** في سقف الجولة القادمة.",
+          "**الحكم للجولة {gw}:** مواجهة متقاربة جداً ({winXp} مقابل {loseXp} نقطة) — الأفضلية الطفيفة لـ **{winner}** في الجولة القادمة.",
         sbBulletFixtures:
           "- **مباراة الجولة {gw}:** {winner} أمام {fxWin} · مقابل {loser} أمام {fxLose}.",
         sbBulletCeiling:
@@ -6103,7 +6237,7 @@ export const ar: Dictionary = {
         fuLeagueCaptains: "أقوى كابتن في الدوري (خارج فريقي)",
         fuScoutFilter: "رشّح لاعباً حسب المركز والميزانية",
         oppFortressStreak:
-          "- **قراءة الخصم — {opp}:** فريق منظم دفاعياً حالياً (المركز #{rank} · استقبل {r5ga} أهداف فقط في آخر 5 جولات دون استقبال هدفين+ منذ {streak} مباريات) — سقف النقاط الكبيرة أقل من المباريات المفتوحة.",
+          "- **قراءة الخصم — {opp}:** فريق منظم دفاعياً حالياً (المركز #{rank} · استقبل {r5ga} أهداف فقط في آخر 5 جولات دون استقبال هدفين+ منذ {streak} مباريات) — فرص النقاط الكبيرة أقل من المباريات المفتوحة.",
         oppFortressTight:
           "- **قراءة الخصم — {opp}:** اختبار دفاعي صعب (المركز #{rank} · {ga} هدفاً في {played} مباراة و{r5ga} فقط في آخر 5 جولات) — فرص المهرجان التهديفي محدودة.",
         oppLeaking:
@@ -6167,7 +6301,7 @@ export const ar: Dictionary = {
         dosVerdictBuyAvoidFlag:
           "**الحكم:** تجنّب شراء **{player}** حالياً — اللاعب غير جاهز 100% ({detail}) حتى تتضح أخبار ناديه.",
         dosBulletSeason:
-          "- **أرقام الموسم والسقف:** {pts} نقطة ({goals} هدف · {assists} أسيست) · فرصة الـ +10 في الجولة {gw}: {haul}% · الفورمة: {form}{penPart}.",
+          "- **أرقام الموسم والتهديد:** {pts} نقطة ({goals} هدف · {assists} أسيست) · فرصة الـ +10 في الجولة {gw}: {haul}% · الفورمة: {form}{penPart}.",
         dosBulletFixtures:
           "- **الجدول القادم (5 جولات):** {fixtures}.",
         prcVerdictDanger:
@@ -6207,7 +6341,7 @@ export const ar: Dictionary = {
         chpBulletProjectedAdvisory:
           "- **رادار متوقع (غير مؤكد رسمياً):** **الجولة {gw}** ({kind} باحتمال ~{pct}%) — تجنّب حرق الخواص الأساسية قبل اتضاح الجدول.",
         chpBulletAvailableList:
-          "- **الخواص المتاحة لديك حالياً:** {chips} — لا توجد نافذة حاسمة تبرر استعجالها في الجولة {gw}.",
+          "- **الخواص المتاحة لديك حالياً:** {chips} — لا توجد نافذة قوية تبرر استعجالها في الجولة {gw}.",
         chpBulletAllUsed:
           "- **حالة الخواص:** استخدمت جميع خواص النصف الحالي بالفعل — ركّز على إدارة التبديلات المجانية وبناء التشكيلة.",
         chpBulletHalf1Remind:
@@ -6279,7 +6413,7 @@ export const ar: Dictionary = {
         cmp3BulletPrices:
           "- **السعر والملكية:** الأوفر سعراً **{cheaper}** ({cheapPrice}) · الملكية: {list}.",
         cmp3BulletUpside:
-          "- **السقف الهجومي والفورمة (الجولة {gw}):** أعلى فرصة +10 نقاط لدى **{topHaul}** ({haulPct}%) · الفورمة: {formList}.",
+          "- **التهديد الهجومي والفورمة (الجولة {gw}):** أعلى فرصة +10 نقاط لدى **{topHaul}** ({haulPct}%) · الفورمة: {formList}.",
       },
       guides: {
         gettingStartedTitle: "كيف تبدأ وتربط فريقك في دكتور فانتازي",

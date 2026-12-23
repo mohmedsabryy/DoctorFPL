@@ -77,6 +77,7 @@ export async function syncBootstrap(): Promise<SyncCounts> {
     select: {
       id: true,
       teamId: true,
+      raw: true,
       positionId: true,
       nowCost: true,
       costChangeEvent: true,
@@ -119,7 +120,11 @@ export async function syncBootstrap(): Promise<SyncCounts> {
     .filter((row) => {
       const cur = existingMap.get(row.id);
       if (!cur) return true;
+      const prevRaw = cur.raw as Record<string, unknown> | null;
+      const nextRaw = row.raw as Record<string, unknown>;
       return (
+        prevRaw?.defensive_contribution !== nextRaw.defensive_contribution ||
+        prevRaw?.starts !== nextRaw.starts ||
         cur.teamId !== row.teamId ||
         cur.positionId !== row.positionId ||
         cur.nowCost !== row.nowCost ||

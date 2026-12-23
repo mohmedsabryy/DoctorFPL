@@ -14,6 +14,7 @@ const eslintConfig = [
     ignores: [
       ".next/**",
       ".next-dev/**",
+      ".review/**",
       "next-env.d.ts",
       ".agents/**",
       ".opencode/**",

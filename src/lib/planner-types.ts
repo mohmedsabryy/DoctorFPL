@@ -120,6 +120,10 @@ export type PlannerPlayer = PlayerBoardItem & {
   xptsByGw: Record<number, number>;
   /** Pre-computed `10+` point explosive haul probability (`0..1`) keyed by Gameweek ID. */
   haulProbByGw?: Record<number, number>;
+  /** Pre-computed `[P(>=8), P(>=15)]` ceiling probabilities across the 6-GW decision window. */
+  tailsByGw?: Record<number, [number, number]>;
+  /** Pre-computed per-fixture minutes forecast `[start%, 60%, 90%, sub%, expMins]` across the 6-GW window. */
+  minutesByGw?: Record<number, import("./player-types").FixtureMinutes[]>;
   /** Data-driven tactical role & trajectory profile learned from per-GW match stats. */
   tacticalProfile?: PlayerTacticalProfile;
   /** First Gameweek ID (`baseGw..38`) in which a suspended/injured player is projected eligible (`null` if unknown/departed). */
@@ -231,11 +235,20 @@ export type PlannerHistoricalChip = {
 
 export type PlannerDraftOrigin = "linked" | "imported" | "scratch";
 
+export type PlannerRecentTransfer = PlannerTransferMove & {
+  event: number;
+  soldFor: number;
+};
+
 export type PlannerDraftPayload = {
   version: 1;
   origin: PlannerDraftOrigin;
   sourceManagerId: number | null;
   sourceTeamName: string | null;
+  /** Last public permanent squad GW (can predate a Free Hit GW). */
+  sourceGw?: number;
+  /** Last <=3 GWs of permanent official transfers for anti-whipsaw discipline. */
+  recentTransfers?: PlannerRecentTransfer[];
   baseGw: number;
   /** Starting bank balance entering `baseGw` in tenths (£0.1m). */
   initialBank: number;
@@ -491,6 +504,7 @@ export type DoctorVerdictKind =
   | "chip_active"
   | "crisis_chip"
   | "max_ft_use"
+  | "keep_squad"
   | "roll_ft"
   | "use_ft"
   | "take_hit"
@@ -540,6 +554,10 @@ export type DoctorCaptainPick = {
 export type DoctorCaptaincyAdvice = {
   normal: DoctorCaptainPick | null;
   aggressive: DoctorCaptainPick | null;
+  /** Smart Vice-Captain that avoids sharing the same fixture with the Safe Captain. */
+  viceCaptain?: ResolvedSquadPlayer | null;
+  /** True only when every viable Vice-Captain shares the Captain's fixture. */
+  viceSharesFixture?: boolean;
 };
 
 export type DoctorRouteTimingKind =
@@ -589,6 +607,51 @@ export type DoctorPlannedChipContext = {
   chipGw: number;
 };
 
+export type DoctorStrategyStyle = "safe" | "balanced" | "differential";
+
+export type DoctorUserConstraints = {
+  /** Squad player IDs the manager locks against selling. */
+  lockedPlayerIds?: ReadonlyArray<number>;
+  /** Market player IDs the manager excludes from buying. */
+  excludedPlayerIds?: ReadonlyArray<number>;
+  /** Risk appetite: `safe` (EO shield), `balanced` (optimal EV), `differential` (upside). */
+  style?: DoctorStrategyStyle;
+  /** Maximum paid `-4` hits allowed per Gameweek (`0` = no hits; default `1`). */
+  maxHitsPerGw?: number;
+};
+
+export type DoctorMilpGwMove = {
+  outPlayer: PlannerPlayer;
+  inPlayer: PlannerPlayer;
+  outSellingPrice: number;
+  inCost: number;
+  gwXptsGain: number;
+  horizonXptsGain: number;
+};
+
+export type DoctorMilpGwStep = {
+  gameweekId: number;
+  freeTransfersBefore: number;
+  freeTransfersAfter: number;
+  hitsTaken: number;
+  bankAfterTenths: number;
+  projectedXiXpts: number;
+  captainId: number | null;
+  captainName: string | null;
+  moves: DoctorMilpGwMove[];
+};
+
+export type DoctorMilpSummary = {
+  solver: "highs_milp";
+  status: "Optimal" | "Feasible";
+  solveMs: number;
+  horizonGws: number[];
+  style: DoctorStrategyStyle;
+  totalHorizonXiNetGain: number;
+  immediateGwNetGain: number;
+  roadmap: DoctorMilpGwStep[];
+};
+
 export type DoctorRollNextGwTip = {
   nextGw: number;
   nextGwFreeTransfers: number;
@@ -601,11 +664,126 @@ export type DoctorRollNextGwTip = {
   hasDgwTarget: boolean;
 };
 
+export type DoctorChipRebuildPlan = {
+  chip: "wildcard" | "freehit";
+  moves: PlannerTransferMove[];
+  movesCount: number;
+  keptCount: number;
+  bankAfterTenths: number;
+  benchCostTenths: number;
+  gwXiNetGain: number;
+  horizonXiNetGain: number;
+  horizonGwsCount: number;
+  /** Top headline incoming/outgoing swaps (ordered by impact) for concise display. */
+  topChanges: Array<{
+    outPlayer: PlannerPlayer;
+    inPlayer: PlannerPlayer;
+    gwDelta: number;
+    horizonDelta: number;
+  }>;
+};
+
+export type DoctorChipCrisisReason =
+  | "injuries_crisis"
+  | "blank_wave"
+  | "squad_collision"
+  | "gw_bottleneck"
+  | "horizon_decay";
+
+export type SquadXrayVerdict =
+  | "core_lock"
+  | "hold_now"
+  | "watch"
+  | "sell_candidate"
+  | "urgent_sell";
+
+export type SquadXraySlotRole =
+  | "franchise_core"
+  | "key_starter"
+  | "performing_starter"
+  | "weak_link"
+  | "urgent_fire"
+  | "bench_cover"
+  | "bench_fodder";
+
+export type SquadXrayReasonCode =
+  | "injured_or_suspended"
+  | "blank_gw"
+  | "dropped_or_fringe"
+  | "rotation_risk"
+  | "cold_and_tough_run"
+  | "cold_form"
+  | "tough_run_ahead"
+  | "franchise_anchor"
+  | "blazing_form"
+  | "easy_fixture_now"
+  | "easy_run_ahead"
+  | "dgw_ahead"
+  | "strong_value_starter"
+  | "reliable_gk"
+  | "bench_fodder_hold"
+  | "fixture_turn_watch"
+  | "solid_bench_cover";
+
+export type SquadXrayReplacementBucket = "safest" | "upside" | "value";
+
+export type SquadXrayReplacementOption = {
+  bucket: SquadXrayReplacementBucket;
+  player: PlannerPlayer;
+  costTenths: number;
+  priceDeltaTenths: number;
+  gwXpts: number;
+  horizonXpts: number;
+  gwGain: number;
+  horizonGain: number;
+  horizonSlots: PlannerNextGwSlot[];
+  cleanEntryNow: boolean;
+  waitUntilGw: number | null;
+};
+
+export type SquadXrayPlayerReport = {
+  node: ResolvedSquadPlayer;
+  isStarter: boolean;
+  sellScore: number;
+  levelScore: number;
+  verdict: SquadXrayVerdict;
+  slotRole: SquadXraySlotRole;
+  primaryReason: SquadXrayReasonCode;
+  protectedFromCasualSell: boolean;
+  recommendedMilpSellFriction: number;
+  gwMatchupDifficulty: number;
+  next3MatchupDifficulty: number;
+  hasNearDgw: boolean;
+  hasEasyFixtureNow: boolean;
+  hasEasyRunNext: boolean;
+  horizonSlots: PlannerNextGwSlot[];
+  replacements: SquadXrayReplacementOption[];
+};
+
+export type SquadXraySummary = {
+  gameweekId: number;
+  horizonGws: number[];
+  players: SquadXrayPlayerReport[];
+  urgentCount: number;
+  sellCandidateCount: number;
+  watchCount: number;
+  holdCount: number;
+  coreCount: number;
+  squadIsHealthyToRoll: boolean;
+  topSellIds: number[];
+};
+
 export type DoctorSuggestReport = {
+  /** Exact evaluated Gameweek IDs in the active decision window (respecting planned FH/WC). */
+  horizonGameweeks?: readonly number[];
   verdictKind: DoctorVerdictKind;
   ftRemaining: number;
   nextGwFtIfRoll: number;
   recommendedChipCode: FplChipCode | null;
+  /** Specific tactical trigger behind a `crisis_chip` recommendation (FH/WC). */
+  recommendedChipReason?: DoctorChipCrisisReason | null;
+  /** Number of Starting XI players facing each other head-to-head in this GW. */
+  collisionStartersCount?: number;
   crisisCount: number;
   horizonGwsCount: number;
   benchCoverTip: DoctorBenchCoverTip | null;
@@ -614,6 +792,12 @@ export type DoctorSuggestReport = {
   plannedChipContext?: DoctorPlannedChipContext | null;
   /** Multi-GW lookahead: rolling FT this GW unlocks a stronger free 2-move combo next GW. */
   rollIntoNextGwTip?: DoctorRollNextGwTip | null;
+  /** Full-squad optimizer blueprint when Wildcard or Free Hit is active in this Gameweek. */
+  chipRebuildPlan?: DoctorChipRebuildPlan | null;
+  /** True Multi-GW HiGHS MILP trajectory & exact mathematical proof (when computed server-side). */
+  milpSummary?: DoctorMilpSummary | null;
+  /** Full 15-player Squad X-Ray triage report (verdicts, levels, sell priority & entry-timed replacements). */
+  squadXray?: SquadXraySummary | null;
   captaincy: DoctorCaptaincyAdvice;
   comboPlans: DoctorComboPlan[];
   singleAlternatives: DoctorTransferLeg[];
@@ -625,6 +809,8 @@ export type ChipTipItem = {
   half: PlannerChipHalf;
   gameweekId: number;
   gainPts: number;
+  /** True when this chip is already explicitly scheduled in the user's draft. */
+  scheduled?: boolean;
   /** Context metadata used to render a concise visual reason without verbose prose. */
   playerWebName?: string;
   fixtureLabel?: string;
@@ -650,6 +836,12 @@ export type PlannerPriceUrgencyKind =
 export type PlannerPriceSignalEntry = {
   webName: string;
   tonightLikelihood: number;
+  /** Optional fresh multi-night price projection snapshot for exact budget-shortfall checks. */
+  market?: {
+    asOf: string;
+    cost: number;
+    nights: import("./price-changes-types").PriceNightProjection[];
+  };
 };
 
 export type PlannerPriceSignalMap = Record<number, PlannerPriceSignalEntry>;
@@ -657,6 +849,8 @@ export type PlannerPriceSignalMap = Record<number, PlannerPriceSignalEntry>;
 export type PlannerPriceUrgencyResult = {
   urgency: PlannerPriceUrgencyKind;
   playerName: string | null;
+  /** Exact shortfall in tenths (£0.1m) if projected overnight moves break the plan's budget. */
+  shortfallTenths?: number;
 };
 
 export type ChipRadarRecommendation = {

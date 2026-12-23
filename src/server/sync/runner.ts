@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 
-export type SyncJob = "bootstrap" | "fixtures" | "live";
+export type SyncJob = "bootstrap" | "fixtures" | "live" | "odds";
 
 export type SyncCounts = Record<string, number>;
 

@@ -1,6 +1,8 @@
 import { fetchEventLive } from "@/lib/fpl-api";
 import type { FplEventLive } from "@/lib/fpl-types";
 import { prisma } from "@/lib/prisma";
+import { refreshFixtureSides } from "./fixture-sides";
+import { writeSnapshot } from "./snapshot";
 import { runInWaves } from "./waves";
 
 const UPDATE_WAVE = 80;
@@ -30,20 +32,20 @@ type StatBatchRow = {
   assists: number;
   cleanSheet: boolean;
   goalsConceded: number;
-  defcon: number;
-  expectedGoals: number;
-  expectedAssists: number;
+  defcon: number | null;
+  expectedGoals: number | null;
+  expectedAssists: number | null;
   value: number;
   selected: null;
 };
 
-function parseDecOrZero(raw: string | number | undefined | null): number {
+function parseDecNullable(raw: string | number | undefined | null): number | null {
   if (typeof raw === "number" && Number.isFinite(raw)) return raw;
   if (typeof raw === "string" && raw.trim().length > 0) {
     const parsed = Number(raw);
     if (Number.isFinite(parsed)) return parsed;
   }
-  return 0;
+  return null;
 }
 
 function readExplainVal(
@@ -80,9 +82,11 @@ function isLivePayload(value: unknown): value is FplEventLive {
 async function resolveEventLiveForFinishedFixtures(
   gwId: number,
   latestTargetKickoffMs: number | null
-): Promise<FplEventLive | null> {
+): Promise<{ data: FplEventLive; official: boolean } | null> {
   const liveRes = await fetchEventLive(gwId);
-  if (liveRes.ok) return liveRes.data;
+  if (liveRes.ok && liveRes.data.elements.length > 0) {
+    return { data: liveRes.data, official: true };
+  }
 
   const snap = await prisma.rawFplSnapshot.findFirst({
     where: { endpoint: `event/${gwId}/live` },
@@ -98,7 +102,7 @@ async function resolveEventLiveForFinishedFixtures(
     return null;
   }
 
-  return snap.payload;
+  return { data: snap.payload, official: false };
 }
 
 /**
@@ -136,6 +140,32 @@ export async function syncMissingPlayerGameweekStats(
   ]);
 
   if (finishedFixtures.length === 0) return 0;
+
+  // Periodically reconcile the last 5 GWs against official FPL feeds so late Opta
+  // xG / xA / DEFCON / bonus corrections land automatically in Postgres.
+  const recentGwIds = [
+    ...new Set(
+      finishedFixtures.flatMap((f) => (f.gameweekId !== null ? [f.gameweekId] : []))
+    ),
+  ]
+    .sort((a, b) => b - a)
+    .slice(0, 5);
+  const reviewSnaps = await prisma.rawFplSnapshot.findMany({
+    where: { endpoint: { in: recentGwIds.map((id) => `planner/review/${id}`) } },
+    select: { endpoint: true, fetchedAt: true },
+    orderBy: { fetchedAt: "asc" },
+  });
+  const reviewedAtByEndpoint = new Map(
+    reviewSnaps.map((r) => [r.endpoint, r.fetchedAt.getTime()])
+  );
+  const dueReconcileGws = new Set(
+    recentGwIds.filter((id, idx) => {
+      const lastMs = reviewedAtByEndpoint.get(`planner/review/${id}`);
+      const windowHours = idx < 2 ? 6 : 24;
+      return !lastMs || Date.now() - lastMs >= windowHours * 3_600_000;
+    })
+  );
+  await refreshFixtureSides(finishedFixtures).catch(() => undefined);
 
   const syncedCountByFx = new Map<number, number>();
   const syncedBonusByFx = new Map<number, number>();
@@ -182,7 +212,7 @@ export async function syncMissingPlayerGameweekStats(
         missingFxByGw.set(gwId, set);
       }
       set.add(fx.id);
-    } else if (existingBonus === 0) {
+    } else if (existingBonus === 0 || dueReconcileGws.has(gwId)) {
       let set = refreshFxByGw.get(gwId);
       if (!set) {
         set = new Set<number>();
@@ -225,11 +255,18 @@ export async function syncMissingPlayerGameweekStats(
     const targetFxIds = new Set<number>([...missingSet, ...refreshSet]);
     if (targetFxIds.size === 0) continue;
 
-    const liveData = await resolveEventLiveForFinishedFixtures(
+    const response = await resolveEventLiveForFinishedFixtures(
       gwId,
       latestKickoffByGw.get(gwId) ?? null
     );
-    if (!liveData) continue;
+    if (!response) continue;
+    const liveData = response.data;
+    // Never overwrite reconciled rows with an older snapshot fallback.
+    if (!response.official) {
+      targetFxIds.clear();
+      for (const id of missingSet) targetFxIds.add(id);
+      if (targetFxIds.size === 0) continue;
+    }
 
     const insertBatch: StatBatchRow[] = [];
     const refreshBatch: StatBatchRow[] = [];
@@ -256,8 +293,8 @@ export async function syncMissingPlayerGameweekStats(
           typeof ex.fixture === "number" && finishedFixtureById.has(ex.fixture)
       );
 
-      const totalXg = parseDecOrZero(st.expected_goals);
-      const totalXa = parseDecOrZero(st.expected_assists);
+      const totalXg = parseDecNullable(st.expected_goals);
+      const totalXa = parseDecNullable(st.expected_assists);
 
       if (rawExplain.length <= 1) {
         const explainedFxId =
@@ -287,9 +324,9 @@ export async function syncMissingPlayerGameweekStats(
           assists: st.assists ?? 0,
           cleanSheet: (st.clean_sheets ?? 0) > 0,
           goalsConceded: st.goals_conceded ?? 0,
-          defcon: st.defensive_contribution ?? 0,
-          expectedGoals: Math.round(totalXg * 100) / 100,
-          expectedAssists: Math.round(totalXa * 100) / 100,
+          defcon: st.defensive_contribution ?? null,
+          expectedGoals: totalXg === null ? null : Math.round(totalXg * 100) / 100,
+          expectedAssists: totalXa === null ? null : Math.round(totalXa * 100) / 100,
           value: pMeta.nowCost,
           selected: null,
         });
@@ -321,8 +358,10 @@ export async function syncMissingPlayerGameweekStats(
             cleanSheet: readExplainVal(exStats, "clean_sheets") > 0,
             goalsConceded: readExplainVal(exStats, "goals_conceded"),
             defcon: readExplainVal(exStats, "defensive_contribution"),
-            expectedGoals: Math.round(totalXg * share * 100) / 100,
-            expectedAssists: Math.round(totalXa * share * 100) / 100,
+            expectedGoals:
+              totalXg === null ? null : Math.round(totalXg * share * 100) / 100,
+            expectedAssists:
+              totalXa === null ? null : Math.round(totalXa * share * 100) / 100,
             value: pMeta.nowCost,
             selected: null,
           });
@@ -353,6 +392,8 @@ export async function syncMissingPlayerGameweekStats(
           cleanSheet: true,
           goalsConceded: true,
           defcon: true,
+          expectedGoals: true,
+          expectedAssists: true,
         },
       });
       const existingByKey = new Map(
@@ -377,7 +418,13 @@ export async function syncMissingPlayerGameweekStats(
           cur.assists !== row.assists ||
           cur.cleanSheet !== row.cleanSheet ||
           cur.goalsConceded !== row.goalsConceded ||
-          (cur.defcon ?? 0) !== row.defcon
+          (row.defcon !== null && cur.defcon !== row.defcon) ||
+          (row.expectedGoals !== null &&
+            (cur.expectedGoals === null ||
+              Number(cur.expectedGoals) !== row.expectedGoals)) ||
+          (row.expectedAssists !== null &&
+            (cur.expectedAssists === null ||
+              Number(cur.expectedAssists) !== row.expectedAssists))
         ) {
           changedRefreshRows.push(row);
         }
@@ -409,15 +456,22 @@ export async function syncMissingPlayerGameweekStats(
               assists: row.assists,
               cleanSheet: row.cleanSheet,
               goalsConceded: row.goalsConceded,
-              defcon: row.defcon,
-              expectedGoals: row.expectedGoals,
-              expectedAssists: row.expectedAssists,
+              defcon: row.defcon ?? undefined,
+              expectedGoals: row.expectedGoals ?? undefined,
+              expectedAssists: row.expectedAssists ?? undefined,
             },
             select: { id: true },
           })
         );
         totalChanged += changedRefreshRows.length;
       }
+    }
+
+    if (response.official && (dueReconcileGws.has(gwId) || missingSet.size > 0)) {
+      await writeSnapshot(`event/${gwId}/live`, liveData);
+      await writeSnapshot(`planner/review/${gwId}`, {
+        fixtures: [...targetFxIds],
+      });
     }
   }
 

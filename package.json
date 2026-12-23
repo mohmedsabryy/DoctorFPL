@@ -64,6 +64,7 @@
     "better-auth": "^1.7.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "highs": "^1.16.1",
     "lucide-react": "^1.47.0",
     "next": "^15.0.0",
     "radix-ui": "^1.6.7",

@@ -10,6 +10,7 @@ import {
   FPL_FINAL_GW,
   getPlayerGwXpts,
   getPlayerHorizonXpts,
+  getRemainingFreeTransfers,
   optimizeLineupForSquad,
 } from "@/lib/planner-engine";
 import type { PlannerPlayer } from "@/lib/planner-types";
@@ -521,7 +522,7 @@ export function diagnoseSquadSignals(input: {
   }
 
   // 2) 5 Free Transfers Burn Risk
-  const ft = gwState.freeTransfersAvailable;
+  const ft = getRemainingFreeTransfers(gwState);
   if (ft >= 5) {
     const key = `sig:five_ft:${openGw}`;
     signals.push({
@@ -676,6 +677,7 @@ export function diagnoseSquadSignals(input: {
       const st = gwState.chips[t.code]?.status;
       return (
         (st === "available" || st === "active") &&
+        !t.scheduled &&
         !t.blockedReason &&
         t.gameweekId === openGw &&
         t.gainPts >= 4

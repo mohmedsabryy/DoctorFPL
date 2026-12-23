@@ -2854,17 +2854,17 @@ async function main() {
   if (linkedCtx.openGwState && linkedCtx.horizonMap) {
     const {
       computeChipWindowRadar,
-      computeDoctorSuggest,
       DEFAULT_DOCTOR_HORIZON_GWS,
       optimizeLineupForSquad,
       simulatePlannerHorizon,
     } = await import("../src/lib/planner-engine");
+    const { computeDoctorSuggestWithMilp } = await import("../src/lib/milp-solver");
 
     const gwId = linkedCtx.openGwId;
     const gwState = linkedCtx.openGwState;
 
-    // 1. Transfers & Horizon Parity (default Team Planner call === default Ask Doctor call)
-    const plannerReport = computeDoctorSuggest({
+    // 1. Transfers & Horizon Parity (default Team Planner MILP call === default Ask Doctor MILP call)
+    const plannerReport = await computeDoctorSuggestWithMilp({
       gwState,
       dataset: linkedCtx.dataset,
     });
@@ -3164,7 +3164,7 @@ async function main() {
       const wcMap = simulatePlannerHorizon(wcDraftPayload, linkedCtx.dataset);
       const wcGwState = wcMap.get(gwId)!;
       const wcPlannedChips = extractPlannedChipsByGw(wcMap);
-      const plannerWcReport = computeDoctorSuggest({
+      const plannerWcReport = await computeDoctorSuggestWithMilp({
         gwState: wcGwState,
         dataset: linkedCtx.dataset,
         plannedChipsByGw: wcPlannedChips,
@@ -3599,6 +3599,68 @@ async function main() {
 
     console.log(
       `[ask:check] Section 10L Stale Draft Rejection & Unfinished-Match Live Signals Gate passed (promoted=${pickedAfterCapFt.player.webName}, featured=${liveFeatured.map((f) => f.id).join(",")})`
+    );
+  }
+
+  // 10M. Planner <-> Ask Doctor 100% Engine Parity Gate (Transfers, Captaincy+VC, Scheduled Chip)
+  if (linkedCtx.openGwState) {
+    const { computeDoctorSuggestWithMilp } = await import("../src/lib/milp-solver");
+    const directReport = await computeDoctorSuggestWithMilp({
+      gwState: linkedCtx.openGwState,
+      dataset: linkedCtx.dataset,
+      plannedChipsByGw: linkedCtx.plannedChipsByGw,
+      recentTransfers: linkedCtx.draftPayload?.recentTransfers,
+    });
+    const [askTr, askCap] = await Promise.all([
+      executeAskTool("get_transfer_recommendations", { mode: "best_moves" }, linkedCtx),
+      executeAskTool("get_captaincy_analysis", {}, linkedCtx),
+    ]);
+    assert.equal(
+      askTr.llmData.verdictKind,
+      directReport.verdictKind,
+      "Ask Doctor best_moves verdictKind must match Planner computeDoctorSuggest 100%"
+    );
+    assert.equal(
+      askTr.llmData.ftRemaining,
+      directReport.ftRemaining,
+      "Ask Doctor ftRemaining must match Planner computeDoctorSuggest 100%"
+    );
+    if (directReport.comboPlans[0] && askTr.uiBlock?.kind === "transfer_plan" && askTr.uiBlock.plans[0]) {
+      const plannerOpt1 = directReport.comboPlans[0].legs
+        .map((l) => `${l.outPlayer.player.id}->${l.inPlayer.id}`)
+        .join(",");
+      const askOpt1 = askTr.uiBlock.plans[0].moves
+        .map((m) => `${m.out.playerId}->${m.in.playerId}`)
+        .join(",");
+      assert.equal(
+        askOpt1,
+        plannerOpt1,
+        "Ask Doctor Option 1 move pairs must match Planner computeDoctorSuggest 100%"
+      );
+    }
+    if (askCap.uiBlock?.kind === "captaincy_grid") {
+      const askSafe = askCap.uiBlock.candidates.find((c) => c.roleTag === "safe");
+      const askDiff = askCap.uiBlock.candidates.find((c) => c.roleTag === "differential");
+      assert.equal(
+        askSafe?.playerId ?? null,
+        directReport.captaincy.normal?.node.player.id ?? null,
+        "Ask Doctor Safe Captain must match Planner 100%"
+      );
+      assert.equal(
+        askDiff?.playerId ?? null,
+        directReport.captaincy.aggressive?.node.player.id ?? null,
+        "Ask Doctor Differential Captain must match Planner 100%"
+      );
+      if (directReport.captaincy.viceCaptain) {
+        assert.equal(
+          askCap.llmData.smartViceCaptain,
+          directReport.captaincy.viceCaptain.player.webName,
+          "Ask Doctor Smart Vice-Captain must match Planner 100%"
+        );
+      }
+    }
+    console.log(
+      `[ask:check] Section 10M Planner <-> Ask 100% Parity Gate passed (verdict=${directReport.verdictKind}, C=${directReport.captaincy.normal?.node.player.webName ?? "none"}, VC=${directReport.captaincy.viceCaptain?.player.webName ?? "none"})`
     );
   }
 

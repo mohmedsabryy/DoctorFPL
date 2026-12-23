@@ -151,11 +151,24 @@ async function PlannerStreamedContent({ locale }: { locale: Locale }) {
   }
 
   const priceSignalsById: PlannerPriceSignalMap = {};
+  const priceBoardAsOf = priceBoardRes?.board.fetchedAtIso ?? null;
   for (const p of priceBoardRes?.board.players ?? []) {
-    if (Math.abs(p.tonightLikelihood) >= 3) {
+    if (
+      Math.abs(p.tonightLikelihood) >= 3 ||
+      Math.abs(p.peakLikelihood) >= 3
+    ) {
       priceSignalsById[p.id] = {
         webName: p.webName,
         tonightLikelihood: p.tonightLikelihood,
+        ...(priceBoardAsOf && p.projections.length > 0
+          ? {
+              market: {
+                asOf: priceBoardAsOf,
+                cost: p.nowCost,
+                nights: p.projections,
+              },
+            }
+          : {}),
       };
     }
   }

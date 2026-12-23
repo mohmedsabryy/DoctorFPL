@@ -1149,6 +1149,7 @@ export const en = {
       radarBbBest: "Bench Boost: GW {gw} (+{pts} bench xP)",
       radarTcBest: "Triple Captain: {player} in GW {gw} (+{pts} xP)",
       radarApplyBb: "GW {gw}",
+      radarScheduledTag: "Scheduled",
       names: {
         wildcard: "Wildcard",
         freehit: "Free Hit",
@@ -1282,6 +1283,7 @@ export const en = {
     },
     doctorSuggest: {
       modeAdvice: "GW Strategy",
+      modeXray: "15-Man X-Ray",
       modeUnlock: "Get Player",
       verdict: {
         badge: "GW {gw} VERDICT",
@@ -1295,13 +1297,29 @@ export const en = {
           "Transfers are free in GW {gw} — build the highest-ceiling Starting XI.",
         crisisChipTitle: "Squad Crisis ({count} Issues)",
         crisisChipBody:
-          "Consider {chip} instead of heavy hits, or fix the top 2 fires below.",
+          "Activate {chip} instead of heavy hits, or fix the top 2 fires below.",
+        crisisBlankTitle: "Blank GW Wave ({count} Players)",
+        crisisBlankBody:
+          "Multiple starters blank this GW — activate {chip} to field a full high-upside XI.",
+        crisisCollisionTitle: "Squad Fixtures Collide ({count} Starters)",
+        crisisCollisionBody:
+          "Your starters face each other this GW — activating {chip} is the cleanest play.",
+        crisisBottleneckTitle: "Tough 1-GW Bottleneck ({count} Starters)",
+        crisisBottleneckBody:
+          "Most of your XI face tough matchups this GW only — activate {chip} to protect your score.",
+        crisisDecayTitle: "Squad Rebuild Window ({count} Players)",
+        crisisDecayBody:
+          "Several core players face tough runs and dipped form — {chip} unlocks a high-gain rebuild.",
+        activateChipCta: "Activate {chip}",
         maxFtTitle: "5 FT Cap — Spend at Least 1",
         maxFtBody:
           "Rolling wastes a Free Transfer — upgrade your weakest spot now.",
         rollFtTitle: "Roll Your Free Transfer",
         rollFtBody:
           "Your XI & bench cover look ready — bank it to enter next GW with {nextFt} FT.",
+        keepSquadTitle: "Keep Your Squad for GW 38",
+        keepSquadBody:
+          "GW {gw} is the season finale — no free transfer improves your projected Starting XI.",
         useFtTitle: "Use Your Free Transfer",
         useFtBody:
           "Clear Starting XI upgrade available within budget with zero hit.",
@@ -1338,6 +1356,10 @@ export const en = {
         projectedPts: "{pts} xP ({mult}×)",
         setCaptain: "Set (C)",
         activeCaptain: "Captain (C)",
+        viceBadge: "Vice (V)",
+        viceSharesFixture: "Same match as (C)",
+        setVice: "Set (V)",
+        activeVice: "Vice (V)",
         noSafeDiffTitle: "No Safe Differential",
         noSafeDiffBody:
           "Low-owned options face tough fixtures — stick with your Safe Captain.",
@@ -1358,18 +1380,21 @@ export const en = {
         },
       },
       plans: {
-        heading: "Recommended Transfer Plans",
-        optionalHeading: "Optional Plans (If Not Rolling)",
-        planA: "Option 1",
-        planB: "Option 2",
+        heading: "Recommended Transfer",
+        optionalHeading: "Optional Standout Move (If Not Rolling)",
+        planSingle: "Doctor's Best Transfer",
+        planA: "Doctor's Best Plan",
+        planB: "Alternative Plan",
         kindOptimal: "Top Pick",
         kindFunding: "2-Move Funding",
         kindSaveFt: "1 Move + Roll FT",
         kindAlt: "Tactical Alternative",
+        kindMiniRebuild3: "3-Move Overhaul",
         freeTag: "Free",
         hitTag: "-{cost} Hit",
         priceBuyTonight: "{player} rising tonight",
         priceSellTonight: "{player} falling tonight",
+        priceShortfall: "{player} breaks budget (-£{shortfall}m)",
         netHorizonBadge: "{sign}{pts} xP ({gws} GWs)",
         netSingleGwBadge: "{sign}{pts} xP (GW {gw})",
         gwImpactSub: "GW {gw}: {sign}{pts} xP",
@@ -1382,13 +1407,41 @@ export const en = {
         horizonXpShort: "{gws}GW {pts}",
         bgwChip: "BGW",
       },
+      controls: {
+        styleLabel: "Strategy",
+        styleSafe: "Safe",
+        styleBalanced: "Balanced",
+        styleDifferential: "Differential",
+        lockPlayerTitle: "Lock player (do not sell)",
+        excludePlayerTitle: "Exclude player (do not buy)",
+        lockedChip: "Locked: {name}",
+        excludedChip: "Excluded: {name}",
+        clearAll: "Reset",
+        milpOptimizing: "Solving optimal 5-GW path...",
+        milpOptimalBadge: "MILP Optimal · {gws} GWs",
+      },
+      roadmap: {
+        toggleOpen: "View {gws}-GW Roadmap ({sign}{pts} xP)",
+        toggleOpenFlat: "View {gws}-GW Roadmap",
+        gwLabel: "GW {gw}",
+        rollLabel: "Roll FT",
+        ftBadge: "{count} FT",
+        hitBadge: "-{cost} Hit",
+        xiPts: "{pts} xP",
+        captainTag: "C: {name}",
+      },
+      rebuild: {
+        wcBadge: "Optimal 15-Man Wildcard",
+        fhBadge: "Optimal GW {gw} Free Hit",
+        summary: "{moves} swaps · {kept} kept",
+        benchCost: "Bench £{value}m",
+        moreSwaps: "+{count} more swaps",
+        applyRebuild: "Apply Rebuild",
+      },
       holdShield: {
         badge: "Patience Shield — Keep",
-        body: "Don't rush to sell {player} for one tough match — green run follows ({pts} xP next {gws} GWs).",
+        body: "Don't rush to sell {player} for one tough match — easier fixtures follow ({pts} xP next {gws} GWs).",
         lockedValueNote: "£{profit}m value tied",
-      },
-      alternatives: {
-        toggle: "More Single Swaps ({count})",
       },
       unlock: {
         title: "How to Get Any Player",
@@ -1415,6 +1468,58 @@ export const en = {
         timingMultiOrWc: "Spread Over 2 GWs / Wildcard",
         applyRoute: "Apply Path",
         noRoute: "Squad value cannot reach £{cost}m within 3 moves.",
+      },
+      xray: {
+        bannerBadge: "GW {gw} · 15-PLAYER X-RAY",
+        healthyTitle: "Squad Looks Ready to Roll",
+        healthyBody:
+          "No urgent fires or clear weak links right now — protect your core and bank a Free Transfer.",
+        actionTitle: "{count} Squad Spots Need Attention",
+        actionBody:
+          "Tap any player to inspect their true level, fixture timing, and entry-verified replacements.",
+        countSell: "{count} Sell",
+        countWatch: "{count} Watch",
+        countHold: "{count} Hold",
+        quickLink: "15-Player X-Ray: {sell} sell · {hold} hold",
+        filterAll: "All ({count})",
+        filterSell: "Sell / Watch ({count})",
+        filterHold: "Hold / Core ({count})",
+        levelTag: "Lvl {score}",
+        starterTag: "XI",
+        benchTag: "Bench",
+        verdictUrgent: "Urgent Sell",
+        verdictSell: "Sell Candidate",
+        verdictWatch: "Watch",
+        verdictHold: "Hold Now",
+        verdictCore: "Core Lock",
+        reasons: {
+          injuredOrSuspended: "Ruled out or serious injury/ban flag",
+          blankGw: "Blank Gameweek in GW {gw}",
+          droppedOrFringe: "Lost starting place / fringe minutes",
+          rotationRisk: "Rotation risk on starting minutes",
+          coldAndToughRun: "Cold form entering a tough run",
+          coldForm: "Cold recent returns & low threat",
+          toughRunAhead: "Tough multi-GW schedule ahead",
+          franchiseAnchor: "Franchise core — protect from selling",
+          blazingForm: "Surging form & consistent threat",
+          easyFixtureNow: "Favourable GW {gw} fixture — hold",
+          easyRunAhead: "Strong upcoming fixture run",
+          dgwAhead: "Upcoming Double Gameweek upside",
+          strongValueStarter: "Reliable starter with solid projection",
+          reliableGk: "Fit goalkeeper — save your transfer",
+          benchFodderHold: "Budget bench enabler — do not spend FT",
+          fixtureTurnWatch: "Play this GW, then review as fixtures turn",
+          solidBenchCover: "Useful bench cover — no need to move",
+        },
+        replacementsHeading: "Best Timed Replacements (GW {gw})",
+        bucketSafest: "Safest",
+        bucketUpside: "High Ceiling",
+        bucketValue: "Save Cash",
+        waitUntilBadge: "Better entry: GW {gw}",
+        cleanEntryBadge: "Clean entry now",
+        noReplacementsNeeded: "Protected asset — keeping this slot is the smartest play.",
+        noAffordableReplacements: "No stronger legal replacement fits within current budget.",
+        applySwap: "Swap",
       },
     },
     drafts: {
@@ -2434,6 +2539,19 @@ export const en = {
       tagEuropeanSandwich: "European Midweek Sandwich",
       tagMustWin: "Must-Win Motivation",
       tagDeadRubber: "Dead-Rubber Rotation",
+      aiPressTitle: "Auto-Extract Press Intel (Gemini Pro)",
+      aiPressDesc:
+        "Scans published GW press conferences in batches and extracts structured availability overrides to update xPts in one click.",
+      aiPressRunCta: "Analyze GW {gw} Pressers",
+      aiPressRunningCta: "Analyzing with Gemini Pro...",
+      aiPressApplyAllCta: "Apply Extracted Signals ({count})",
+      aiPressNoPressers: "No published press conferences found for GW {gw}.",
+      aiPressEmptyResult: "No actionable injury or rotation signals found in current pressers.",
+      aiPressFoundSummary:
+        "Extracted {count} availability signals from {clubs} pressers ({model}). Review & apply:",
+      aiPressAppliedToast:
+        "Applied {count} press overrides and flushed Planner & Ask Doctor caches!",
+      aiPressDismissCta: "Dismiss",
     },
     navSoonBadge: "Next",
     askMonitor: {
@@ -5275,6 +5393,7 @@ export const en = {
       transferTitle: "Transfer Analysis · GW\u00A0{gw}",
       transferBudgetMeta: "{ft} FT · £{bank}m ITB",
       transferOptionLabel: "Plan #{rank}",
+      transferBestPlanLabel: "Doctor's Plan",
       transferEvalLabel: "Evaluated Move",
       transferOutTag: "OUT",
       transferInTag: "IN",
@@ -5305,12 +5424,18 @@ export const en = {
       transferIllegalUnavailable: "Player unavailable",
       verdictMakeMove: "Recommended",
       verdictRoll: "Roll / Hold",
+      verdictKeepSquad: "Keep Squad",
       verdictBlocked: "Not Allowed",
       verdictHitWorthIt: "Hit Worth It",
       verdictTargetRoute: "Target Route",
       verdictCrisisChip: "Chip Recommended",
       verdictBalanceBudget: "Balance Budget",
       transferCrisisChipCta: "Open {chip} in Planner",
+      transferCrisisReasonCollision: "Squad starters collide in the same GW",
+      transferCrisisReasonBottleneck: "Severe 1-GW fixture bottleneck across your XI",
+      transferCrisisReasonDecay: "Extended tough run and dipped form across core picks",
+      transferCrisisReasonBlank: "Blank GW wave hits your starting XI",
+      transferCrisisReasonInjuries: "Multiple injuries and absences in your squad",
       transferPlannedWcNote:
         "Dead-ending into GW {gw} Wildcard ({gws}-GW window)",
       transferPlannedFhNote: "Skipping planned GW {gw} Free Hit",
@@ -5402,6 +5527,7 @@ export const en = {
       alertRotationBody: "Rotation risk",
       chipsTitle: "Chip Strategy · From GW\u00A0{gw}",
       chipFireNow: "Play GW {gw}",
+      chipScheduled: "Scheduled · GW {gw}",
       chipTargetGw: "Target GW {gw}",
       chipHold: "Hold",
       chipBlocked: "Bench not ready",
@@ -5981,6 +6107,8 @@ export const en = {
           "- **Double GW boost:** {player} plays twice in GW {gw}, significantly lifting his points ceiling.",
         trVerdictRoll:
           "**Verdict:** Rolling your transfer is the smartest play for GW {gw} ({ft} FT · {bank} ITB) — no upgrade beats banking the flexibility.",
+        trVerdictKeepSquad:
+          "**Verdict:** Keep your current squad for the GW {gw} finale — no transfer improves your projected Starting XI.",
         trVerdictBurn:
           "**Verdict:** You hold the max **{ft} Free Transfers** — execute **{moves}** so a free transfer doesn't burn (net {net} xP over {gws} GWs).",
         trVerdictMakeMove:
@@ -5989,6 +6117,12 @@ export const en = {
           "**Verdict:** The -4 hit pays off here — **{moves}** overcomes the hit for a net **{net} xP** gain over {gws} GWs.",
         trVerdictCrisisChip:
           "**Verdict:** Your squad faces **{count} urgent issues** in GW {gw} — activating **{chip}** is stronger than taking multiple hits.",
+        trVerdictCrisisCollision:
+          "**Verdict:** **{count} of your starters** face each other head-to-head in GW {gw} — activating **{chip}** protects your ceiling this week.",
+        trVerdictCrisisBottleneck:
+          "**Verdict:** **{count} of your starters** face tough fixtures in GW {gw} before recovering next week — activating **{chip}** is the sharpest play.",
+        trVerdictCrisisDecay:
+          "**Verdict:** **{count} core players** face a tough multi-GW run or declining form — activating **{chip}** is the cleanest way to rebuild.",
         trVerdictBalanceBudget:
           "**Verdict:** Your draft is currently over budget — execute **{moves}** to bring your squad back to a legal bank.",
         trBulletGain:
