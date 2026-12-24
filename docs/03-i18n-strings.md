@@ -604,6 +604,9 @@ numeral systems inside one table destroys column scanning.
 | `footer.newsLink` | News, Leaks & Tips | الأخبار والتسريبات والنصائح |
 | `footer.fdrLink` | FDR Matrix | مصفوفة الصعوبة (FDR) |
 | `footer.fdrSoon` | FDR Matrix (Soon) | جدول الصعوبة FDR (قريبًا) |
+| `footer.legalHeading` | Legal | الخصوصية والشروط |
+| `footer.privacyLink` | Privacy Policy | سياسة الخصوصية |
+| `footer.termsLink` | Terms of Service | شروط الاستخدام |
 | `footer.followHeading` | Follow DoctorFPL | تابع دكتور فانتازي |
 | `footer.socialFacebook` | Facebook | فيسبوك |
 | `footer.socialTelegramAr` | Telegram (Arabic) | تليجرام (عربي) |
@@ -638,6 +641,8 @@ numeral systems inside one table destroys column scanning.
 | `metadata.titles.players` | FPL Player Scout & Stats — DoctorFPL | كشّاف وإحصائيات لاعبي الفانتازي — DoctorFPL |
 | `metadata.titles.fdr` | FPL Fixture Difficulty Matrix (FDR) — DoctorFPL | مصفوفة صعوبة جدول المباريات (FDR) — DoctorFPL |
 | `metadata.titles.planner` | FPL Multi-Gameweek Team Planner — DoctorFPL | تشكيلتي والتخطيط للجولات — DoctorFPL |
+| `metadata.titles.privacy` | Privacy Policy & Data Deletion — DoctorFPL | سياسة الخصوصية وحذف البيانات — DoctorFPL |
+| `metadata.titles.terms` | Terms of Service — DoctorFPL | شروط الاستخدام — DoctorFPL |
 
 #### metadata.descriptions
 
@@ -647,6 +652,20 @@ numeral systems inside one table destroys column scanning.
 | `metadata.descriptions.players` | Compare FPL player prices, points, form, ownership, xGI, and upcoming fixture difficulty ratings. | قارن أسعار لاعبي الفانتازي والنقاط والفورمة ونسبة الملكية وصعوبة المباريات القادمة. |
 | `metadata.descriptions.fdr` | Interactive 20-club Premier League Fixture Difficulty Ticker across Overall, Attack, and Defence ratings with Blank & Double Gameweek sorting. | مصفوفة تفاعلية لصعوبة جدول مباريات أندية الدوري الإنجليزي بالوضع العام والهجومي والدفاعي مع الترتيب التلقائي للأسهل ومراعاة البلانك والدبل. |
 | `metadata.descriptions.planner` | Plan multi-gameweek FPL transfers, chips, captaincy, selling prices, and expected points (xPts) with unlimited saved drafts — free in English and Arabic. | خطّط لتشكيلتك وتبديلاتك القادمة وخواص الفانتازي وأسعار البيع والنقاط المتوقعة (xPts) مع حفظ مسودات غير محدودة مجاناً. |
+| `metadata.descriptions.privacy` | How DoctorFPL handles account data, Google/Facebook sign-in, FPL Manager IDs, Telegram alerts, cookies, and instant self-service account & data deletion. | كيف يتعامل DoctorFPL مع بيانات حسابك، تسجيل الدخول بجوجل وفيسبوك، رقم الـ FPL ID، تنبيهات تليجرام، وطريقة حذف الحساب والبيانات فورًا. |
+| `metadata.descriptions.terms` | Terms of Service for using DoctorFPL, an independent Fantasy Premier League companion hub. | شروط استخدام منصة DoctorFPL المستقلة لأدوات وإحصائيات فانتازي الدوري الإنجليزي. |
+
+#### metadata.og
+
+| Key | English | العربية |
+|---|---|---|
+| `metadata.og.badge` | FANTASY PREMIER LEAGUE HUB | منصة فانتازي الدوري الإنجليزي |
+| `metadata.og.headline` | Live Rank · Team Planner · Ask Doctor | الترتيب المباشر · مخطط التشكيلة · اسأل الدكتور |
+| `metadata.og.subline` | Real-time bonus points, fixture swings, xPts projections, and instant price alerts in English & Arabic. | بونص لحظي، صعوبة الجدول، توقعات النقاط (xPts) وتنبيهات الأسعار بالعربية والإنجليزية. |
+| `metadata.og.pillLive` | Live Rank | الترتيب المباشر |
+| `metadata.og.pillPlanner` | Team Planner | تشكيلتي |
+| `metadata.og.pillAsk` | Ask Doctor | اسأل الدكتور |
+| `metadata.og.pillPrices` | Price Changes | تغيرات الأسعار |
 
 ### 3.9 fdr
 
@@ -1863,7 +1882,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 
 | Key | English | العربية |
 |---|---|---|
-| `news.telegramAlert.quickPostPrefix` | ⚡ Quick Update — DoctorFPL | ⚡ تحديث سريع — دكتور فانتازي |
+| `news.telegramAlert.quickPostPrefix` | 🕵‍♂️ DoctorFPL | 🕵‍♂️ دكتور فانتازي |
 | `news.telegramAlert.leakPrefix` | 🚨 Breaking FPL Leak | 🚨 تسريب عاجل 👀 |
 | `news.telegramAlert.pressPrefix` | 🎙️ Press Conference | 🎙️ مؤتمر صحفي |
 | `news.telegramAlert.tipPrefix` | 💡 DoctorFPL Scout Tip | 💡 نصيحة الدوك 🕵‍♂️ |
@@ -3660,8 +3679,12 @@ Track your players' Effective Ownership & compare against rivals right now🤩�
 | `social.tg.cmdLiveUpdating` | ⏳ FPL is currently updating Gameweek {gw} after the deadline. Your live card will unlock as soon as squads go live! | جاري تحديث بيانات الجولة ({gw}) الآن⏳.. ستتوفر بطاقتك المباشرة فور انتهاء التحديث🔥 |
 | `social.tg.cmdLiveUnavailable` | ⚠️ Could not load your live Gameweek card right now. Try again in a moment or check directly on DoctorFPL. | تعذر تحميل بياناتك المباشرة الآن😬.. جرّب بعد لحظة أو تابع عبر الموقع🕵‍♂️👇 |
 | `social.tg.cmdLiveTitle` | Live update for {team} (GW {gw})🔥🤩 | تحديث مباشر لفريقك — {team} (الجولة {gw})🔥🤩 |
+| `social.tg.cmdLiveTitleDown` | Live update for {team} (GW {gw})😬 | متابعة مباشرة لفريقك — {team} (الجولة {gw})😬 |
+| `social.tg.cmdLiveTitleNeutral` | Live update for {team} (GW {gw})👀 | متابعة مباشرة لفريقك — {team} (الجولة {gw})👀 |
 | `social.tg.cmdLiveFooter` | Track your live rank and squad moment by moment🕵‍♂️👇 | تابع ترتيبك المباشر وتفاصيل تشكيلتك لحظة بلحظة🕵‍♂️👇 |
 | `social.tg.liveAlertBurstTitle` | Quick matchday events for your squad🔥🤩 | أحداث سريعة لفريقك الآن🔥🤩 |
+| `social.tg.liveAlertBurstTitleNegative` | Tough matchday events for your squad😬❌️ | أحداث صعبة لفريقك الآن😬❌️ |
+| `social.tg.liveAlertBurstTitleNeutral` | Matchday events for your squad 👀 | أحداث متتالية لفريقك الآن 👀 |
 | `social.tg.liveAlertGoalSingle` | Look who just scored🔥🤩
 Your player {player}🥶💫 | انظر من سجل هدف للتو🔥🤩
 لاعبك {player}🥶💫 |
@@ -3671,15 +3694,21 @@ Your Captain {player}🥶💫 | انظر من سجل هدف للتو🔥🤩
 | `social.tg.liveAlertGoalTripleCaptain` | Look who just scored🔥🤩
 Your Triple Captain {player}🥶💫 | انظر من سجل هدف للتو🔥🤩
 التريبل كابتن {player}🥶💫 |
+| `social.tg.liveAlertGoalRankDropSingle` | Your player {player} just scored ⚽ | لاعبك {player} سجل هدفًا للتو ⚽ |
+| `social.tg.liveAlertGoalRankDropCaptain` | Your Captain {player} just scored ⚽ | كابتنك {player} سجل هدفًا للتو ⚽ |
+| `social.tg.liveAlertGoalRankDropTripleCaptain` | Your Triple Captain {player} just scored ⚽ | التريبل كابتن {player} سجل هدفًا للتو ⚽ |
 | `social.tg.liveAlertAssistSingle` | Look who just assisted🔥🤩
 Your player {player}🥶💫 | انظر من صنع هدف للتو🔥🤩
 لاعبك {player}🥶💫 |
 | `social.tg.liveAlertAssistCaptain` | Look who just assisted🔥🤩
 Your Captain {player}🥶💫 | انظر من صنع هدف للتو🔥🤩
 كابتنك {player}🥶💫 |
+| `social.tg.liveAlertAssistRankDropSingle` | Your player {player} just assisted ⚽ | لاعبك {player} صنع هدفًا للتو ⚽ |
+| `social.tg.liveAlertAssistRankDropCaptain` | Your Captain {player} just assisted ⚽ | كابتنك {player} صنع هدفًا للتو ⚽ |
 | `social.tg.liveAlertPenSave` | Penalty saved just now🔥🤩
 Your keeper {player}🥶💫 | تصدّي لركلة جزاء للتو🔥🤩
 حارسك {player}🥶💫 |
+| `social.tg.liveAlertPenSaveRankDrop` | Your keeper {player} just saved a penalty 🧤 | حارسك {player} تصدّى لركلة جزاء للتو 🧤 |
 | `social.tg.liveAlertPenMiss` | Penalty missed just now😬❌️
 Your player {player}❌️ | ركلة جزاء ضائعة للتو😬❌️
 لاعبك {player}❌️ |
@@ -3695,9 +3724,11 @@ Your player {player} conceded❌️ | ضاع الكلين شيت للتو😬❌
 | `social.tg.liveAlertDefcon` | New DEFCON points incoming🔥🤩
 Your player {player} (+2)🥶💫 | نقاط ديفكون جديدة في رصيدك🔥🤩
 لاعبك {player} (+2)🥶💫 |
+| `social.tg.liveAlertDefconRankDrop` | Your player {player} just earned DEFCON (+2) | لاعبك {player} حصل على نقاط ديفكون (+2) للتو |
 | `social.tg.liveAlertBonusConfirmed` | Good news after full time🔥🤩
 Bonus points confirmed for {player}✅️ | خبر جميل بعد نهاية المباراة🔥🤩
 تأكيد نقاط البونص للاعبك {player}✅️ |
+| `social.tg.liveAlertBonusRankDrop` | Bonus points confirmed for {player} | تأكيد نقاط البونص للاعبك {player} |
 | `social.tg.liveAlertVarCancelled` | VAR update just now😬❌️
 Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 تم إلغاء مساهمة لاعبك {player}❌️ |
@@ -3727,6 +3758,11 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `social.tg.liveAlertSuspenseAssistFooter` | Your rank moved after that assist.. Track your live rank moment by moment🕵‍♂️👇 | ترتيبك تغير بعد الأسيست.. تابع ترتيبك لحظة بلحظة🕵‍♂️👇 |
 | `social.tg.liveAlertSuspensePositiveFooter` | Your rank moved noticeably just now.. Track your live rank moment by moment🕵‍♂️👇 | ترتيبك تغير بشكل ملحوظ الآن.. تابع ترتيبك لحظة بلحظة🕵‍♂️👇 |
 | `social.tg.liveAlertSuspenseNegativeFooter` | Track the impact on your live rank moment by moment🕵‍♂️👇 | تابع تأثيرها على ترتيبك لحظة بلحظة🕵‍♂️👇 |
+| `social.tg.liveAlertSuspenseNegativeDropFooter` | Your rank slipped after that😬❌️.. Track the impact on your team live 👀👇 | ترتيبك تراجع بعد هذا الحدث😬❌️.. تابع تأثيره على فريقك لحظة بلحظة 👀👇 |
+| `social.tg.liveAlertRankDropGoalFooter` | Yet your rank dropped with this goal😬❌️.. See why and track your team live now 👀👇 | لكن مع هذا الهدف ترتيبك إنخفض😬❌️.. لمعرفة السبب ومتابعة فريقك تابع على الموقع الآن 👀👇 |
+| `social.tg.liveAlertRankDropAssistFooter` | Yet your rank dropped with this assist😬❌️.. See why and track your team live now 👀👇 | لكن مع هذا الأسيست ترتيبك إنخفض😬❌️.. لمعرفة السبب ومتابعة فريقك تابع على الموقع الآن 👀👇 |
+| `social.tg.liveAlertRankDropPositiveFooter` | Yet your rank dropped with these points😬❌️.. See why and track your team live now 👀👇 | لكن مع هذه النقاط ترتيبك إنخفض😬❌️.. لمعرفة السبب ومتابعة فريقك تابع على الموقع الآن 👀👇 |
+| `social.tg.liveAlertRankDropBurstFooter` | Yet your rank dropped with these events😬❌️.. See why and track your team live now 👀👇 | لكن مع هذه الأحداث ترتيبك إنخفض😬❌️.. لمعرفة السبب ومتابعة فريقك تابع على الموقع الآن 👀👇 |
 | `social.tg.liveAlertSuspenseFooter` | Your rank moved noticeably.. Track your live rank moment by moment🕵‍♂️👇 | ترتيبك تغير بشكل ملحوظ.. تابع ترتيبك لحظة بلحظة🕵‍♂️👇 |
 | `social.tg.liveAlertRevealBtn` | Track Live Rank Moment by Moment 🕵‍♂️ | تابع ترتيبك لحظة بلحظة 🕵‍♂️ |
 | `social.tg.liveAlertCardTagLive` | GW {gw} • LIVE | الجولة {gw} · مباشر |
@@ -5013,6 +5049,68 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `ask.guided.smartSearchActionReplace` | Replace | بديل |
 | `ask.guided.smartSearchActionBuy` | Buy | شراء |
 
+### 3.28 legal
+
+| Key | English | العربية |
+|---|---|---|
+| `legal.badge` | TRUST & TRANSPARENCY | الثقة والشفافية |
+| `legal.lastUpdatedLabel` | Last updated: {date} | آخر تحديث: {date} |
+| `legal.lastUpdatedDate` | December 2026 | ديسمبر 2026 |
+| `legal.contactEmail` | contact@doctorfpl.com | contact@doctorfpl.com |
+| `legal.switchToPrivacy` | Read Privacy Policy | اقرأ سياسة الخصوصية |
+| `legal.switchToTerms` | Read Terms of Service | اقرأ شروط الاستخدام |
+| `legal.openProfileCta` | Manage or Delete Account in Profile | إدارة أو حذف الحساب من صفحتي |
+
+#### legal.privacy
+
+| Key | English | العربية |
+|---|---|---|
+| `legal.privacy.title` | Privacy Policy & Data Deletion | سياسة الخصوصية وحذف البيانات |
+| `legal.privacy.subtitle` | Clear, plain-English details on what data DoctorFPL collects, how we protect it, and how you can delete your account and data at any time. | توضيح شفاف وبسيط للبيانات التي نجمعها في DoctorFPL، وكيف نحميها، وكيف يمكنك حذف حسابك وبياناتك بالكامل في أي وقت. |
+| `legal.privacy.summaryTitle` | Privacy at a glance | خصوصيتك باختصار |
+| `legal.privacy.summaryBody` | We collect only the minimum information needed to run your DoctorFPL account, sync your public FPL team, and deliver optional Telegram alerts. We never sell or rent your personal data. | نجمع فقط الحد الأدنى اللازم لتشغيل حسابك في DoctorFPL، وربط فريقك العام في الفانتازي، وإرسال تنبيهات تليجرام التي تختار تفعيلها. لا نبيع أو نؤجر بياناتك الشخصية لأي طرف ثالث على الإطلاق. |
+| `legal.privacy.s1Title` | 1. Information We Collect | 1. البيانات التي نجمعها |
+| `legal.privacy.s1P1` | Account Information: When you create an account with email/password or sign in with Google or Facebook, we store your name, email address, and profile picture URL provided by your chosen sign-in method. | بيانات الحساب: عند إنشاء حساب بالبريد الإلكتروني أو تسجيل الدخول عبر Google أو Facebook، نحفظ اسمك وبريدك الإلكتروني ورابط صورتك الشخصية المقدمة من مزود الدخول. |
+| `legal.privacy.s1P2` | FPL Manager ID & Squad Drafts: If you choose to link your Fantasy Premier League Manager ID, we store that ID to load publicly available FPL standings, fixtures, and squad picks, along with any Team Planner drafts or preferences you save. | رقم الفانتازي (FPL Manager ID) والمسودات: عند ربط رقم فريقك في الفانتازي، نحفظ الرقم لعرض بيانات فريقك والترتيب العام المتاحة علنًا على FPL، بالإضافة إلى مسودات مخطط التشكيلة وتفضيلاتك المحفوظة. |
+| `legal.privacy.s1P3` | Optional Telegram Alerts: If you explicitly connect your Telegram account via our bot, we store your Telegram chat ID and notification preferences so we can deliver the deadline, price, or live match alerts you enabled. | تنبيهات تليجرام الاختيارية: إذا اخترت ربط حسابك ببوت تليجرام، نحفظ معرف المحادثة (Chat ID) وإعدادات التنبيهات لإرسال تذكيرات الديدلاين والأسعار والأهداف المباشرة التي فعّلتها. |
+| `legal.privacy.s1P4` | Security & Technical Data: Essential session tokens, language preference, and short-lived IP rate-limit counters used strictly to protect the platform from abuse and automated attacks. | بيانات تقنية وأمنية: ملفات جلسة الدخول الأساسية، تفضيل اللغة، وعدّادات مؤقتة لحماية المنصة من الاستخدام الآلي المسيء. |
+| `legal.privacy.s2Title` | 2. How We Use Your Information | 2. كيف نستخدم بياناتك |
+| `legal.privacy.s2P1` | Authenticate your account and keep your saved Team Planner drafts, Ask Doctor history, and language preference synced across devices. | تسجيل دخولك وحفظ مسودات «تشكيلتي»، ومحادثات «اسأل الدكتور»، وتفضيلات اللغة عبر أجهزتك. |
+| `legal.privacy.s2P2` | Send essential transactional emails (account verification and password reset) and opt-in Telegram alerts you explicitly choose to enable. | إرسال رسائل البريد الإلكتروني الضرورية فقط (تأكيد البريد أو استعادة كلمة المرور) وتنبيهات تليجرام التي تشترك بها بإرادتك. |
+| `legal.privacy.s2P3` | Monitor site stability, prevent spam or credential abuse, and improve our Fantasy Premier League analytics tools. | الحفاظ على أمان واستقرار المنصة وتحسين دقة أدوات الفانتازي التحليلية. |
+| `legal.privacy.s3Title` | 3. Third-Party Services & Data Sharing | 3. خدمات الطرف الثالث ومشاركة البيانات |
+| `legal.privacy.s3P1` | We never sell your personal information. We only connect with trusted infrastructure providers strictly necessary to operate DoctorFPL: Google and Meta (Facebook) when you choose social sign-in, Resend for transactional auth emails, Telegram Bot API when you enable bot alerts, and the official public Fantasy Premier League API for football statistics. | لا نبيع بياناتك أبدًا. نستخدم فقط مزودين موثوقين لتشغيل الخدمة: Google و Meta (Facebook) عند اختيارك الدخول الاجتماعي، وخدمة Resend لإرسال إيميلات الحساب، وواجهة Telegram Bot عند تفعيل التنبيهات، وواجهة Fantasy Premier League الرسمية العامة لبيانات المباريات واللاعبين. |
+| `legal.privacy.s4Title` | 4. Cookies & Local Storage | 4. ملفات الارتباط (Cookies) والتخزين المحلي |
+| `legal.privacy.s4P1` | DoctorFPL uses essential HTTP-only authentication cookies to keep you signed in, a language cookie (`doctorfpl_locale`) to remember Arabic or English preference, and browser storage for optional guest FPL Manager ID lookup and draft autosave. | يستخدم DoctorFPL ملفات ارتباط أساسية آمنة للحفاظ على جلسة تسجيل الدخول، وملف تفضيل اللغة (doctorfpl_locale) لتذكّر العربية أو الإنجليزية، والتخزين المحلي للمتصفح لحفظ رقم فريق الزائر ومسودات التخطيط. |
+| `legal.privacy.s5Title` | 5. Account & User Data Deletion | 5. حذف الحساب وبيانات المستخدم |
+| `legal.privacy.s5Intro` | You have full control over your data. Whether you signed up with Email, Google, or Facebook, you can permanently delete your DoctorFPL account and all associated data immediately: | لك كامل السيطرة على بياناتك. سواء سجّلت بالبريد الإلكتروني أو عبر Google أو Facebook، يمكنك حذف حسابك وجميع بياناتك نهائيًا وفورًا: |
+| `legal.privacy.s5Step1` | Instant Self-Service Deletion: Sign in to DoctorFPL, open your Manager Profile (/profile), scroll to the Account Deletion section, and confirm permanent deletion. Your account, OAuth links (Google/Facebook), saved drafts, Telegram link, Ask Doctor threads, and active sessions are permanently erased immediately. | الحذف الفوري المباشر: سجّل الدخول إلى DoctorFPL وافتح صفحة «حسابي وفريقي» (/profile)، ثم انتقل إلى قسم حذف الحساب وأكّد الحذف النهائي. يتم مسح حسابك وروابط Google/Facebook ومسودات التخطيط وربط تليجرام ومحادثات «اسأل الدكتور» وكافة الجلسات فورًا وبشكل نهائي. |
+| `legal.privacy.s5Step2` | Revoke Facebook or Google Access: You can also remove DoctorFPL at any time from your Facebook Settings (Apps and Websites) or Google Account (Third-party apps & services). | إلغاء صلاحية Facebook أو Google: يمكنك أيضًا إزالة ربط DoctorFPL في أي وقت من إعدادات حسابك في Facebook (التطبيقات ومواقع الويب) أو حساب Google. |
+| `legal.privacy.s5Step3` | Manual Deletion Request: If you no longer have access to your account, email us at {email} from your registered address with the subject 'Data Deletion Request' and we will permanently erase all associated records within 7 business days (and no later than 30 days). | طلب الحذف عبر البريد: إذا تعذر وصولك لحسابك، راسلنا على {email} من بريدك المسجل بعنوان «طلب حذف البيانات» وسنقوم بمسح جميع سجلاتك نهائيًا خلال 7 أيام عمل (وبحد أقصى 30 يومًا). |
+| `legal.privacy.s6Title` | 6. Contact Us | 6. تواصل معنا |
+| `legal.privacy.s6Body` | Questions about privacy, cookies, or your data rights? Reach out anytime at {email}. | لأي استفسار حول الخصوصية أو ملفات الارتباط أو حقوق بياناتك، يمكنك التواصل معنا عبر {email}. |
+
+#### legal.terms
+
+| Key | English | العربية |
+|---|---|---|
+| `legal.terms.title` | Terms of Service | شروط الاستخدام |
+| `legal.terms.subtitle` | Simple, fair rules for using DoctorFPL (doctorfpl.com) and our Fantasy Premier League tools. | قواعد واضحة وبسيطة لاستخدام منصة DoctorFPL (doctorfpl.com) وجميع أدوات فانتازي الدوري الإنجليزي عليها. |
+| `legal.terms.summaryTitle` | Independent FPL Companion | منصة فانتازي مستقلة |
+| `legal.terms.summaryBody` | DoctorFPL is an independent community analytics platform built for Fantasy Premier League managers. We are not affiliated with, endorsed by, or sponsored by the Premier League or Fantasy Premier League. | DoctorFPL منصة مجتمعية وتحليلية مستقلة لمديري فانتازي الدوري الإنجليزي، وليست تابعة رسميًا أو معتمدة من رابطة الدوري الإنجليزي الممتاز أو موقع Fantasy Premier League. |
+| `legal.terms.s1Title` | 1. Using DoctorFPL | 1. استخدام المنصة |
+| `legal.terms.s1P1` | By accessing or creating an account on doctorfpl.com, you agree to use the platform lawfully and respectfully. You are responsible for keeping your login credentials secure. | باستخدامك موقع doctorfpl.com أو إنشاء حساب عليه، فإنك توافق على استخدام المنصة بشكل قانوني ومسؤول، وتتحمل مسؤولية الحفاظ على سرية بيانات دخولك. |
+| `legal.terms.s1P2` | You may not scrape, overload, reverse-engineer, bypass rate limits, or disrupt DoctorFPL services or APIs through automated bots or abusive traffic. | يُمنع سحب البيانات آليًا بشكل مسيء أو محاولة تجاوز حدود الاستخدام أو تعطيل خدمات وواجهات DoctorFPL بأي وسيلة. |
+| `legal.terms.s2Title` | 2. Analytics, Predictions & Disclaimer | 2. التحليلات والتوقعات وإخلاء المسؤولية |
+| `legal.terms.s2P1` | All Expected Points (xPts), live rank estimates, price-change probabilities, predicted lineups, injury notes, and transfer suggestions on DoctorFPL are analytical models provided for informational and entertainment purposes only. | جميع حسابات النقاط المتوقعة (xPts)، وتقديرات الترتيب المباشر، وتوقعات تغيرات الأسعار، والتشكيلات المتوقعة، وتوصيات الانتقالات هي نماذج تحليلية لأغراض المساعدة والترفيه فقط. |
+| `legal.terms.s2P2` | Official Fantasy Premier League points, bonus allocations, deadlines, and price changes are determined exclusively by the official FPL game. DoctorFPL is not liable for in-game rank or point outcomes resulting from any tool or recommendation. | النقاط الرسمية والبونص والديدلاين وتغيرات الأسعار تُحدد حصريًا عبر لعبة Fantasy Premier League الرسمية، ولا يتحمل DoctorFPL أي مسؤولية عن نتائج أو ترتيب فريقك داخل اللعبة. |
+| `legal.terms.s3Title` | 3. Intellectual Property | 3. الملكية الفكرية |
+| `legal.terms.s3P1` | DoctorFPL's design, branding, code, original articles, and custom graphics belong to DoctorFPL. Premier League club names, badges, player names, and official match data remain the property of their respective trademark owners. | تصميم وشعارات وبرمجيات ومقالات DoctorFPL مملوكة للمنصة. أما أسماء وشعارات أندية الدوري الإنجليزي واللاعبين فتظل ملكًا لأصحاب علاماتها التجارية الأصليين. |
+| `legal.terms.s4Title` | 4. Accounts & Termination | 4. الحسابات وإنهاء الخدمة |
+| `legal.terms.s4P1` | You may stop using DoctorFPL or permanently delete your account at any time from your Manager Profile page. We reserve the right to suspend or terminate accounts that engage in abuse, spam, or security violations. | يمكنك التوقف عن استخدام المنصة أو حذف حسابك نهائيًا في أي وقت من صفحة «حسابي وفريقي». نحتفظ بحق تعليق أو إغلاق أي حساب يثبت تورطه في إساءة الاستخدام أو محاولات الإضرار بالمنصة. |
+| `legal.terms.s5Title` | 5. Changes & Contact | 5. التحديثات والتواصل |
+| `legal.terms.s5P1` | We may update these Terms as DoctorFPL evolves. Continued use of the site after updates constitutes acceptance of the revised Terms. For questions, contact {email}. | قد نقوم بتحديث هذه الشروط مع تطور خدمات المنصة، ويُعد استمرارك في الاستخدام موافقة على النسخة المحدثة. لأي استفسار، تواصل معنا عبر {email}. |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -5049,4 +5147,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_5417 keys, generated from `src/i18n/dictionaries/en.ts`._
+_5495 keys, generated from `src/i18n/dictionaries/en.ts`._

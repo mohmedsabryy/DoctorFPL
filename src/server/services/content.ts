@@ -1156,6 +1156,7 @@ export async function dispatchEditorialTelegramNotification(
         select: {
           name: true,
           nameAr: true,
+          shortName: true,
         },
       },
       players: {
@@ -1202,7 +1203,11 @@ export async function dispatchEditorialTelegramNotification(
   ) => {
     const clubLabel = post.team
       ? targetLocale === "ar"
-        ? post.team.nameAr || post.team.name
+        ? post.team.nameAr ||
+          (getDictionary("ar").settings.clubs as Record<string, string>)[
+            post.team.shortName
+          ] ||
+          post.team.name
         : post.team.name
       : null;
 

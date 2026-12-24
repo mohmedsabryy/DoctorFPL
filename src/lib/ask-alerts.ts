@@ -202,9 +202,18 @@ export async function notifyGeminiKeyFailoverAlert(params: {
   const allExhausted = params.remainingHealthyKeys === 0;
   const dedupKey = allExhausted
     ? `key:all_exhausted`
-    : `key:failover:${params.slot}:${params.reason}`;
+    : params.reason === "auth"
+      ? `key:failover:${params.slot}:${params.masked}:auth`
+      : `key:failover:${params.slot}:${params.reason}`;
 
-  const locked = await acquireAlertDedupLock(dedupKey, 60 * 60);
+  // Auth errors (401/403) won't self-heal in 1h — notify at most once per 24h while backups work.
+  const dedupTtlSeconds = allExhausted
+    ? 2 * 60 * 60
+    : params.reason === "auth"
+      ? 24 * 60 * 60
+      : 6 * 60 * 60;
+
+  const locked = await acquireAlertDedupLock(dedupKey, dedupTtlSeconds);
   if (!locked) {
     return { sent: 0, deduplicated: true };
   }
@@ -228,15 +237,28 @@ export async function notifyGeminiKeyFailoverAlert(params: {
         // i18n-exempt: server-side Arabic Telegram alert sent strictly to site admin
         `راجع مفاتيح الـ API أو أوقف الخدمة مؤقتاً من لوحة التحكم 👇`,
       ].join("\n")
-    : [
-        // i18n-exempt: server-side Arabic Telegram alert sent strictly to site admin
-        `⚠️ <b>تبديل تلقائي لمفتاح Gemini API</b>`,
-        ``,
-        // i18n-exempt: server-side Arabic Telegram alert sent strictly to site admin
-        `المفتاح رقم <b>#${params.slot}</b> (<code>${safeMasked}</code>) دخل التبريد بسبب: ${reasonLabel}.`,
-        // i18n-exempt: server-side Arabic Telegram alert sent strictly to site admin
-        `تم التحويل تلقائياً للمفتاح الاحتياطي — المتبقي السليم: <b>${params.remainingHealthyKeys} / ${params.totalKeys}</b> ✅️`,
-      ].join("\n");
+    : params.reason === "auth"
+      ? [
+          // i18n-exempt: server-side Arabic Telegram alert sent strictly to site admin
+          `⚠️ <b>تنبيه مفتاح Gemini API غير صالح</b>`,
+          ``,
+          // i18n-exempt: server-side Arabic Telegram alert sent strictly to site admin
+          `المفتاح رقم <b>#${params.slot}</b> (<code>${safeMasked}</code>) مرفوض (${reasonLabel}) وتم استبعاده مؤقتاً لمدة 24 ساعة.`,
+          // i18n-exempt: server-side Arabic Telegram alert sent strictly to site admin
+          `تم التحويل تلقائياً للمفتاح السليم — المتبقي: <b>${params.remainingHealthyKeys} / ${params.totalKeys}</b> ✅️`,
+          ``,
+          // i18n-exempt: server-side Arabic Telegram alert sent strictly to site admin
+          `احذف هذا المفتاح أو استبدله من إعدادات Vercel لمنع تكرار الخطأ 👇`,
+        ].join("\n")
+      : [
+          // i18n-exempt: server-side Arabic Telegram alert sent strictly to site admin
+          `⚠️ <b>تبديل تلقائي لمفتاح Gemini API</b>`,
+          ``,
+          // i18n-exempt: server-side Arabic Telegram alert sent strictly to site admin
+          `المفتاح رقم <b>#${params.slot}</b> (<code>${safeMasked}</code>) دخل التبريد بسبب: ${reasonLabel}.`,
+          // i18n-exempt: server-side Arabic Telegram alert sent strictly to site admin
+          `تم التحويل تلقائياً للمفتاح الاحتياطي — المتبقي السليم: <b>${params.remainingHealthyKeys} / ${params.totalKeys}</b> ✅️`,
+        ].join("\n");
 
   const res = await deliverAdminTelegramAlert({
     html,

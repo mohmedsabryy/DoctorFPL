@@ -612,15 +612,47 @@ export function buildLiveAlertCardData({
   };
 }
 
+/**
+ * Computes a squad event's net rank-relative points impact against the
+ * manager's near-rank cohort (`rawPointsDelta * (multiplier - eoFraction)`).
+ *
+ * For example, owning Haaland (1x) without captaincy when near-rank EO is 165%
+ * yields `4 * (1 - 1.65) = -2.6` net points — a goal that actually drops rank.
+ */
+export function computeEventNetImpactPoints(
+  ev: ManagerSquadLiveEvent,
+  dashboard: LiveManagerDashboardData
+): number | null {
+  const eoRow = dashboard.rank.playerEoMap?.[ev.playerId];
+  const eoPercent = eoRow?.nearEo ?? eoRow?.top10kEo ?? null;
+  if (typeof eoPercent !== "number" || !Number.isFinite(eoPercent)) {
+    return null;
+  }
+  const eoFraction = eoPercent / 100;
+  return ev.rawPointsDelta * (ev.multiplier - eoFraction);
+}
+
+const RANK_DROP_EO_THRESHOLD = -0.1;
+
 function resolveSingleEventHeadline(
   locale: Locale,
-  ev: ManagerSquadLiveEvent
+  ev: ManagerSquadLiveEvent,
+  rankHurtByEo: boolean
 ): string {
   const tg = getDictionary(locale).social.tg;
   const player = ev.webName;
 
   switch (ev.kind) {
     case "goal":
+      if (rankHurtByEo) {
+        if (ev.isTripleCaptain) {
+          return format(tg.liveAlertGoalRankDropTripleCaptain, { player });
+        }
+        if (ev.isCaptain) {
+          return format(tg.liveAlertGoalRankDropCaptain, { player });
+        }
+        return format(tg.liveAlertGoalRankDropSingle, { player });
+      }
       if (ev.isTripleCaptain) {
         return format(tg.liveAlertGoalTripleCaptain, { player });
       }
@@ -629,12 +661,21 @@ function resolveSingleEventHeadline(
       }
       return format(tg.liveAlertGoalSingle, { player });
     case "assist":
+      if (rankHurtByEo) {
+        if (ev.isCaptain) {
+          return format(tg.liveAlertAssistRankDropCaptain, { player });
+        }
+        return format(tg.liveAlertAssistRankDropSingle, { player });
+      }
       if (ev.isCaptain) {
         return format(tg.liveAlertAssistCaptain, { player });
       }
       return format(tg.liveAlertAssistSingle, { player });
     case "penalty_saved":
-      return format(tg.liveAlertPenSave, { player });
+      return format(
+        rankHurtByEo ? tg.liveAlertPenSaveRankDrop : tg.liveAlertPenSave,
+        { player }
+      );
     case "penalty_missed":
       return format(tg.liveAlertPenMiss, { player });
     case "red_card":
@@ -644,9 +685,15 @@ function resolveSingleEventHeadline(
     case "cs_lost":
       return format(tg.liveAlertCsLost, { player });
     case "defcon":
-      return format(tg.liveAlertDefcon, { player });
+      return format(
+        rankHurtByEo ? tg.liveAlertDefconRankDrop : tg.liveAlertDefcon,
+        { player }
+      );
     case "bonus_confirmed":
-      return format(tg.liveAlertBonusConfirmed, { player });
+      return format(
+        rankHurtByEo ? tg.liveAlertBonusRankDrop : tg.liveAlertBonusConfirmed,
+        { player }
+      );
     case "var_goal_cancelled":
     case "var_assist_cancelled":
       return format(tg.liveAlertVarCancelled, { player });
@@ -685,25 +732,37 @@ export function resolveEventShortLabel(
 
 function resolveEventSuspenseFooter(
   locale: Locale,
-  kind: LiveAlertEventKind | null
+  kind: LiveAlertEventKind | null,
+  options?: { rankHurtByEo?: boolean; isOverallRankDown?: boolean }
 ): string {
   const tg = getDictionary(locale).social.tg;
+  const rankHurtByEo = Boolean(options?.rankHurtByEo);
+  const isOverallRankDown = Boolean(options?.isOverallRankDown);
+
   switch (kind) {
     case "goal":
-      return tg.liveAlertSuspenseGoalFooter;
+      return rankHurtByEo
+        ? tg.liveAlertRankDropGoalFooter
+        : tg.liveAlertSuspenseGoalFooter;
     case "assist":
-      return tg.liveAlertSuspenseAssistFooter;
+      return rankHurtByEo
+        ? tg.liveAlertRankDropAssistFooter
+        : tg.liveAlertSuspenseAssistFooter;
     case "penalty_saved":
     case "defcon":
     case "bonus_confirmed":
-      return tg.liveAlertSuspensePositiveFooter;
+      return rankHurtByEo
+        ? tg.liveAlertRankDropPositiveFooter
+        : tg.liveAlertSuspensePositiveFooter;
     case "penalty_missed":
     case "red_card":
     case "own_goal":
     case "cs_lost":
     case "var_goal_cancelled":
     case "var_assist_cancelled":
-      return tg.liveAlertSuspenseNegativeFooter;
+      return isOverallRankDown
+        ? tg.liveAlertSuspenseNegativeDropFooter
+        : tg.liveAlertSuspenseNegativeFooter;
     default:
       return tg.liveAlertSuspenseFooter;
   }
@@ -723,6 +782,12 @@ function formatHeadlineLinesHtml(headline: string): string {
  * matching the Doctor Fantasy brand voice (never repeating stats already
  * displayed inside the attached broadcast PNG card) + deep-link CTA button
  * straight to `/{locale}/live?id={managerId}`.
+ *
+ * Adapts tone dynamically to rank impact:
+ * - Positive event that hurts rank via high Effective Ownership (e.g. owning
+ *   Haaland 1x uncaptained when near-rank EO > 100%) drops celebratory emojis
+ *   and surfaces the rank-drop curiosity hook.
+ * - Negative events, negative bursts, and red-arrow `/live` pulses omit joy.
  */
 export function formatLiveMatchAlertTelegram({
   locale,
@@ -742,11 +807,19 @@ export function formatLiveMatchAlertTelegram({
   const baseUrl = resolvePublicSiteBaseUrl();
   const liveUrl = `${baseUrl}${localePath(locale, `/live?id=${dashboard.manager.id}`)}`;
   const card = buildLiveAlertCardData({ locale, dashboard, events });
+  const isOverallRankDown =
+    card.verdictTone === "down" || (card.rankDelta !== null && card.rankDelta < 0);
 
   const blocks: string[] = [];
 
   if (events.length === 0) {
-    const pulseTitle = format(tg.cmdLiveTitle, {
+    const titleTemplate =
+      card.verdictTone === "down"
+        ? tg.cmdLiveTitleDown
+        : card.verdictTone === "neutral"
+          ? tg.cmdLiveTitleNeutral
+          : tg.cmdLiveTitle;
+    const pulseTitle = format(titleTemplate, {
       team: card.teamName,
       gw: dashboard.gameweekId,
     });
@@ -754,12 +827,61 @@ export function formatLiveMatchAlertTelegram({
     blocks.push(escapeTelegramHtml(tg.cmdLiveFooter));
   } else if (events.length === 1) {
     const ev = events[0]!;
-    const headline = resolveSingleEventHeadline(locale, ev);
+    const netImpact = computeEventNetImpactPoints(ev, dashboard);
+    const rankHurtByEo =
+      isPositiveAlertEvent(ev.kind) &&
+      netImpact !== null &&
+      netImpact < RANK_DROP_EO_THRESHOLD;
+
+    const headline = resolveSingleEventHeadline(locale, ev, rankHurtByEo);
     blocks.push(formatHeadlineLinesHtml(headline));
     blocks.push(
-      escapeTelegramHtml(resolveEventSuspenseFooter(locale, ev.kind))
+      escapeTelegramHtml(
+        resolveEventSuspenseFooter(locale, ev.kind, {
+          rankHurtByEo,
+          isOverallRankDown,
+        })
+      )
     );
   } else {
+    let totalEffectivePts = 0;
+    let totalNetImpact = 0;
+    let eoMeasuredCount = 0;
+    let hasPositive = false;
+    let hasNegative = false;
+
+    for (const ev of events) {
+      totalEffectivePts += ev.effectivePointsDelta;
+      if (isPositiveAlertEvent(ev.kind)) hasPositive = true;
+      else hasNegative = true;
+      const imp = computeEventNetImpactPoints(ev, dashboard);
+      if (imp !== null) {
+        totalNetImpact += imp;
+        eoMeasuredCount += 1;
+      }
+    }
+
+    const burstHurtByEo =
+      totalEffectivePts > 0 &&
+      eoMeasuredCount > 0 &&
+      totalNetImpact < RANK_DROP_EO_THRESHOLD;
+    const burstIsNegative = totalEffectivePts < 0 || (!hasPositive && hasNegative);
+    const burstIsMixed = hasPositive && hasNegative && !burstIsNegative && !burstHurtByEo;
+
+    const burstTitle = burstIsNegative
+      ? tg.liveAlertBurstTitleNegative
+      : burstHurtByEo || burstIsMixed
+        ? tg.liveAlertBurstTitleNeutral
+        : tg.liveAlertBurstTitle;
+
+    const burstFooter = burstHurtByEo
+      ? tg.liveAlertRankDropBurstFooter
+      : burstIsNegative
+        ? isOverallRankDown
+          ? tg.liveAlertSuspenseNegativeDropFooter
+          : tg.liveAlertSuspenseNegativeFooter
+        : tg.liveAlertSuspenseFooter;
+
     const lines = events.slice(0, 4).map((ev) => {
       const label = resolveEventShortLabel(locale, ev.kind);
       const ptsText = formatSignedInt(ev.effectivePointsDelta);
@@ -771,11 +893,9 @@ export function formatLiveMatchAlertTelegram({
       return `• ${escapeTelegramHtml(label)} — <b>${escapeTelegramHtml(ev.webName)}${capBadge}</b> (${escapeTelegramHtml(ptsText)})`;
     });
     blocks.push(
-      [`<b>${escapeTelegramHtml(tg.liveAlertBurstTitle)}</b>`, ...lines].join(
-        "\n"
-      )
+      [`<b>${escapeTelegramHtml(burstTitle)}</b>`, ...lines].join("\n")
     );
-    blocks.push(escapeTelegramHtml(tg.liveAlertSuspenseFooter));
+    blocks.push(escapeTelegramHtml(burstFooter));
   }
 
   return {

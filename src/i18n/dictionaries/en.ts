@@ -837,6 +837,9 @@ export const en = {
     newsLink: "News, Leaks & Tips",
     fdrLink: "FDR Matrix",
     fdrSoon: "FDR Matrix (Soon)",
+    legalHeading: "Legal",
+    privacyLink: "Privacy Policy",
+    termsLink: "Terms of Service",
     followHeading: "Follow DoctorFPL",
     socialFacebook: "Facebook",
     socialTelegramAr: "Telegram (Arabic)",
@@ -866,6 +869,8 @@ export const en = {
       players: "FPL Player Scout & Stats — DoctorFPL",
       fdr: "FPL Fixture Difficulty Matrix (FDR) — DoctorFPL",
       planner: "FPL Multi-Gameweek Team Planner — DoctorFPL",
+      privacy: "Privacy Policy & Data Deletion — DoctorFPL",
+      terms: "Terms of Service — DoctorFPL",
     },
     descriptions: {
       fixtures:
@@ -875,6 +880,20 @@ export const en = {
       fdr: "Interactive 20-club Premier League Fixture Difficulty Ticker across Overall, Attack, and Defence ratings with Blank & Double Gameweek sorting.",
       planner:
         "Plan multi-gameweek FPL transfers, chips, captaincy, selling prices, and expected points (xPts) with unlimited saved drafts — free in English and Arabic.",
+      privacy:
+        "How DoctorFPL handles account data, Google/Facebook sign-in, FPL Manager IDs, Telegram alerts, cookies, and instant self-service account & data deletion.",
+      terms:
+        "Terms of Service for using DoctorFPL, an independent Fantasy Premier League companion hub.",
+    },
+    og: {
+      badge: "FANTASY PREMIER LEAGUE HUB",
+      headline: "Live Rank · Team Planner · Ask Doctor",
+      subline:
+        "Real-time bonus points, fixture swings, xPts projections, and instant price alerts in English & Arabic.",
+      pillLive: "Live Rank",
+      pillPlanner: "Team Planner",
+      pillAsk: "Ask Doctor",
+      pillPrices: "Price Changes",
     },
   },
   fdr: {
@@ -2360,7 +2379,7 @@ export const en = {
       errorToast: "Couldn't save your reaction right now.",
     },
     telegramAlert: {
-      quickPostPrefix: "⚡ Quick Update — DoctorFPL",
+      quickPostPrefix: "🕵‍♂️ DoctorFPL",
       leakPrefix: "🚨 Breaking FPL Leak",
       pressPrefix: "🎙️ Press Conference",
       tipPrefix: "💡 DoctorFPL Scout Tip",
@@ -4318,21 +4337,33 @@ export const en = {
       cmdLiveUnavailable:
         "⚠️ Could not load your live Gameweek card right now. Try again in a moment or check directly on DoctorFPL.",
       cmdLiveTitle: "Live update for {team} (GW {gw})🔥🤩",
+      cmdLiveTitleDown: "Live update for {team} (GW {gw})😬",
+      cmdLiveTitleNeutral: "Live update for {team} (GW {gw})👀",
       cmdLiveFooter: "Track your live rank and squad moment by moment🕵‍♂️👇",
 
       liveAlertBurstTitle: "Quick matchday events for your squad🔥🤩",
+      liveAlertBurstTitleNegative: "Tough matchday events for your squad😬❌️",
+      liveAlertBurstTitleNeutral: "Matchday events for your squad 👀",
       liveAlertGoalSingle: "Look who just scored🔥🤩\nYour player {player}🥶💫",
       liveAlertGoalCaptain: "Look who just scored🔥🤩\nYour Captain {player}🥶💫",
       liveAlertGoalTripleCaptain: "Look who just scored🔥🤩\nYour Triple Captain {player}🥶💫",
+      liveAlertGoalRankDropSingle: "Your player {player} just scored ⚽",
+      liveAlertGoalRankDropCaptain: "Your Captain {player} just scored ⚽",
+      liveAlertGoalRankDropTripleCaptain: "Your Triple Captain {player} just scored ⚽",
       liveAlertAssistSingle: "Look who just assisted🔥🤩\nYour player {player}🥶💫",
       liveAlertAssistCaptain: "Look who just assisted🔥🤩\nYour Captain {player}🥶💫",
+      liveAlertAssistRankDropSingle: "Your player {player} just assisted ⚽",
+      liveAlertAssistRankDropCaptain: "Your Captain {player} just assisted ⚽",
       liveAlertPenSave: "Penalty saved just now🔥🤩\nYour keeper {player}🥶💫",
+      liveAlertPenSaveRankDrop: "Your keeper {player} just saved a penalty 🧤",
       liveAlertPenMiss: "Penalty missed just now😬❌️\nYour player {player}❌️",
       liveAlertRedCard: "Red card just now😬❌️\nYour player {player}❌️",
       liveAlertOwnGoal: "Own goal just now😬❌️\nOn your player {player}❌️",
       liveAlertCsLost: "Clean sheet lost just now😬❌️\nYour player {player} conceded❌️",
       liveAlertDefcon: "New DEFCON points incoming🔥🤩\nYour player {player} (+2)🥶💫",
+      liveAlertDefconRankDrop: "Your player {player} just earned DEFCON (+2)",
       liveAlertBonusConfirmed: "Good news after full time🔥🤩\nBonus points confirmed for {player}✅️",
+      liveAlertBonusRankDrop: "Bonus points confirmed for {player}",
       liveAlertVarCancelled: "VAR update just now😬❌️\nReturn cancelled for {player}❌️",
 
       liveAlertEventGoal: "Goal",
@@ -4371,6 +4402,16 @@ export const en = {
         "Your rank moved noticeably just now.. Track your live rank moment by moment🕵‍♂️👇",
       liveAlertSuspenseNegativeFooter:
         "Track the impact on your live rank moment by moment🕵‍♂️👇",
+      liveAlertSuspenseNegativeDropFooter:
+        "Your rank slipped after that😬❌️.. Track the impact on your team live 👀👇",
+      liveAlertRankDropGoalFooter:
+        "Yet your rank dropped with this goal😬❌️.. See why and track your team live now 👀👇",
+      liveAlertRankDropAssistFooter:
+        "Yet your rank dropped with this assist😬❌️.. See why and track your team live now 👀👇",
+      liveAlertRankDropPositiveFooter:
+        "Yet your rank dropped with these points😬❌️.. See why and track your team live now 👀👇",
+      liveAlertRankDropBurstFooter:
+        "Yet your rank dropped with these events😬❌️.. See why and track your team live now 👀👇",
       liveAlertSuspenseFooter:
         "Your rank moved noticeably.. Track your live rank moment by moment🕵‍♂️👇",
       liveAlertRevealBtn: "Track Live Rank Moment by Moment 🕵‍♂️",
@@ -6494,6 +6535,68 @@ export const en = {
         rulesH3: "Auto-Subs & Captaincy: If your Captain plays 0 mins, Vice-Captain gets 2×. Unused starters auto-sub in bench order while keeping a legal formation (min 3 DEF, 1 FWD).",
         rulesCta1: "Test Rules in Planner",
       },
+    },
+  },
+  legal: {
+    badge: "TRUST & TRANSPARENCY",
+    lastUpdatedLabel: "Last updated: {date}",
+    lastUpdatedDate: "December 2026",
+    contactEmail: "contact@doctorfpl.com",
+    switchToPrivacy: "Read Privacy Policy",
+    switchToTerms: "Read Terms of Service",
+    openProfileCta: "Manage or Delete Account in Profile",
+    privacy: {
+      title: "Privacy Policy & Data Deletion",
+      subtitle:
+        "Clear, plain-English details on what data DoctorFPL collects, how we protect it, and how you can delete your account and data at any time.",
+      summaryTitle: "Privacy at a glance",
+      summaryBody:
+        "We collect only the minimum information needed to run your DoctorFPL account, sync your public FPL team, and deliver optional Telegram alerts. We never sell or rent your personal data.",
+      s1Title: "1. Information We Collect",
+      s1P1: "Account Information: When you create an account with email/password or sign in with Google or Facebook, we store your name, email address, and profile picture URL provided by your chosen sign-in method.",
+      s1P2: "FPL Manager ID & Squad Drafts: If you choose to link your Fantasy Premier League Manager ID, we store that ID to load publicly available FPL standings, fixtures, and squad picks, along with any Team Planner drafts or preferences you save.",
+      s1P3: "Optional Telegram Alerts: If you explicitly connect your Telegram account via our bot, we store your Telegram chat ID and notification preferences so we can deliver the deadline, price, or live match alerts you enabled.",
+      s1P4: "Security & Technical Data: Essential session tokens, language preference, and short-lived IP rate-limit counters used strictly to protect the platform from abuse and automated attacks.",
+      s2Title: "2. How We Use Your Information",
+      s2P1: "Authenticate your account and keep your saved Team Planner drafts, Ask Doctor history, and language preference synced across devices.",
+      s2P2: "Send essential transactional emails (account verification and password reset) and opt-in Telegram alerts you explicitly choose to enable.",
+      s2P3: "Monitor site stability, prevent spam or credential abuse, and improve our Fantasy Premier League analytics tools.",
+      s3Title: "3. Third-Party Services & Data Sharing",
+      s3P1: "We never sell your personal information. We only connect with trusted infrastructure providers strictly necessary to operate DoctorFPL: Google and Meta (Facebook) when you choose social sign-in, Resend for transactional auth emails, Telegram Bot API when you enable bot alerts, and the official public Fantasy Premier League API for football statistics.",
+      s4Title: "4. Cookies & Local Storage",
+      s4P1: "DoctorFPL uses essential HTTP-only authentication cookies to keep you signed in, a language cookie (`doctorfpl_locale`) to remember Arabic or English preference, and browser storage for optional guest FPL Manager ID lookup and draft autosave.",
+      s5Title: "5. Account & User Data Deletion",
+      s5Intro:
+        "You have full control over your data. Whether you signed up with Email, Google, or Facebook, you can permanently delete your DoctorFPL account and all associated data immediately:",
+      s5Step1:
+        "Instant Self-Service Deletion: Sign in to DoctorFPL, open your Manager Profile (/profile), scroll to the Account Deletion section, and confirm permanent deletion. Your account, OAuth links (Google/Facebook), saved drafts, Telegram link, Ask Doctor threads, and active sessions are permanently erased immediately.",
+      s5Step2:
+        "Revoke Facebook or Google Access: You can also remove DoctorFPL at any time from your Facebook Settings (Apps and Websites) or Google Account (Third-party apps & services).",
+      s5Step3:
+        "Manual Deletion Request: If you no longer have access to your account, email us at {email} from your registered address with the subject 'Data Deletion Request' and we will permanently erase all associated records within 7 business days (and no later than 30 days).",
+      s6Title: "6. Contact Us",
+      s6Body:
+        "Questions about privacy, cookies, or your data rights? Reach out anytime at {email}.",
+    },
+    terms: {
+      title: "Terms of Service",
+      subtitle:
+        "Simple, fair rules for using DoctorFPL (doctorfpl.com) and our Fantasy Premier League tools.",
+      summaryTitle: "Independent FPL Companion",
+      summaryBody:
+        "DoctorFPL is an independent community analytics platform built for Fantasy Premier League managers. We are not affiliated with, endorsed by, or sponsored by the Premier League or Fantasy Premier League.",
+      s1Title: "1. Using DoctorFPL",
+      s1P1: "By accessing or creating an account on doctorfpl.com, you agree to use the platform lawfully and respectfully. You are responsible for keeping your login credentials secure.",
+      s1P2: "You may not scrape, overload, reverse-engineer, bypass rate limits, or disrupt DoctorFPL services or APIs through automated bots or abusive traffic.",
+      s2Title: "2. Analytics, Predictions & Disclaimer",
+      s2P1: "All Expected Points (xPts), live rank estimates, price-change probabilities, predicted lineups, injury notes, and transfer suggestions on DoctorFPL are analytical models provided for informational and entertainment purposes only.",
+      s2P2: "Official Fantasy Premier League points, bonus allocations, deadlines, and price changes are determined exclusively by the official FPL game. DoctorFPL is not liable for in-game rank or point outcomes resulting from any tool or recommendation.",
+      s3Title: "3. Intellectual Property",
+      s3P1: "DoctorFPL's design, branding, code, original articles, and custom graphics belong to DoctorFPL. Premier League club names, badges, player names, and official match data remain the property of their respective trademark owners.",
+      s4Title: "4. Accounts & Termination",
+      s4P1: "You may stop using DoctorFPL or permanently delete your account at any time from your Manager Profile page. We reserve the right to suspend or terminate accounts that engage in abuse, spam, or security violations.",
+      s5Title: "5. Changes & Contact",
+      s5P1: "We may update these Terms as DoctorFPL evolves. Continued use of the site after updates constitutes acceptance of the revised Terms. For questions, contact {email}.",
     },
   },
 };

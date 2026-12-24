@@ -62,10 +62,15 @@ const cairoVerdict = Cairo({
 
 /**
  * Absolute URLs (OG images, canonical links) resolve against this. It must be
- * set in production — `NEXT_PUBLIC_APP_URL` on Vercel — or social previews will
- * point at localhost. The fallback keeps local development correct.
+ * set in production — `NEXT_PUBLIC_APP_URL` on Hetzner/Vercel — or social
+ * previews will point at localhost. In production we fall back safely to the
+ * canonical custom domain; locally we keep localhost.
  */
-const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+const appUrl =
+  process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+  (process.env.NODE_ENV === "production"
+    ? "https://doctorfpl.com"
+    : "http://localhost:3000");
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -101,10 +106,33 @@ export async function generateMetadata({
 
   const dictionary = getDictionary(locale);
 
+  const ogImageUrl = `/api/og?locale=${locale}`;
+
   return {
     metadataBase: new URL(appUrl),
     title: dictionary.metadata.title,
     description: dictionary.metadata.description,
+    openGraph: {
+      type: "website",
+      siteName: dictionary.common.siteName,
+      locale: locale === "ar" ? "ar_EG" : "en_GB",
+      title: dictionary.metadata.title,
+      description: dictionary.metadata.description,
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: dictionary.metadata.title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: dictionary.metadata.title,
+      description: dictionary.metadata.description,
+      images: [ogImageUrl],
+    },
   };
 }
 

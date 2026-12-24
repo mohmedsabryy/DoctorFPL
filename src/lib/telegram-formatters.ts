@@ -166,13 +166,43 @@ export function truncateTelegramHtml(html: string, maxLength: number): string {
   return out;
 }
 
+const PRODUCTION_FALLBACK_SITE_URL = "https://doctorfpl.com";
+
+function isLocalhostSiteUrl(url: string): boolean {
+  return /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?(\/|$)/i.test(
+    url.trim()
+  );
+}
+
+/**
+ * Resolves the canonical public HTTPS site base URL for Telegram buttons &
+ * social links. Never emits `localhost` (which Telegram rejects as an inline
+ * button and dumps as ugly raw text) even when invoked from the standalone
+ * Hetzner engine worker or local scripts.
+ */
 export function resolvePublicSiteBaseUrl(): string {
-  const pub = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (pub) return pub.replace(/\/+$/, "");
-  const authUrl = process.env.BETTER_AUTH_URL?.trim();
-  if (authUrl) return authUrl.replace(/\/+$/, "");
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-  return "http://localhost:3000";
+  const candidates = [
+    process.env.NEXT_PUBLIC_APP_URL?.trim(),
+    process.env.ENGINE_APP_URL?.trim(),
+    process.env.NEXT_PUBLIC_SITE_URL?.trim(),
+    process.env.BETTER_AUTH_URL?.trim(),
+    process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+      : undefined,
+    process.env.VERCEL_URL?.trim()
+      ? `https://${process.env.VERCEL_URL.trim()}`
+      : undefined,
+  ];
+
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const cleaned = raw.replace(/\/+$/, "");
+    if (!isLocalhostSiteUrl(cleaned)) {
+      return cleaned;
+    }
+  }
+
+  return PRODUCTION_FALLBACK_SITE_URL;
 }
 
 function formatLeadHoursPhrase(

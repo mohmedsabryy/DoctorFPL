@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import {
   coalescePendingEvents,
+  computeEventNetImpactPoints,
   diffLivePlayerSnapshots,
   filterEventsForManagerSquad,
   formatLiveMatchAlertTelegram,
   type LiveAlertPlayerSnapshot,
 } from "../src/lib/live-alert-events";
+import {
+  formatEditorialTelegramMessage,
+  resolvePublicSiteBaseUrl,
+} from "../src/lib/telegram-formatters";
 import { renderLiveAlertCardBuffer } from "../src/server/services/live-alert-card-image";
 import type { LiveManagerDashboardData } from "../src/server/services/live-rank";
 
@@ -421,8 +426,133 @@ async function main() {
   assert.ok(enCardBuf.byteLength > 20_000, "EN event PNG rendered cleanly");
   assert.ok(pulseCardBuf.byteLength > 20_000, "AR /live pulse PNG rendered cleanly");
 
+  // 6. Test EO rank-drop tone flexibility (e.g. uncaptained Haaland 1x with 165% EO)
+  const eoBackfireDash = makeMockDashboard();
+  eoBackfireDash.rank.rankDelta = -610_767;
+  eoBackfireDash.rank.safetyDelta = -16;
+  eoBackfireDash.rank.playerEoMap = {
+    10: { nearEo: 165.4, top10kEo: 182.0 },
+    20: { nearEo: 45.0, top10kEo: 52.0 },
+  };
+  const haalandUncaptainedGoal = {
+    ...activeEvents[0]!,
+    multiplier: 1,
+    isCaptain: false,
+    isTripleCaptain: false,
+    effectivePointsDelta: 4,
+  };
+  const netImpactUncap = computeEventNetImpactPoints(
+    haalandUncaptainedGoal,
+    eoBackfireDash
+  );
+  assert.ok(
+    netImpactUncap !== null && netImpactUncap < -2,
+    "Uncaptained Haaland 1x vs 165.4% EO must compute negative net impact"
+  );
+
+  const arRankDropMsg = formatLiveMatchAlertTelegram({
+    locale: "ar",
+    dashboard: eoBackfireDash,
+    events: [haalandUncaptainedGoal],
+  });
+  assert.equal(arRankDropMsg.html.includes("🔥🤩"), false, "EO rank-drop goal must NOT show celebratory emojis");
+  assert.equal(arRankDropMsg.html.includes("🥶💫"), false, "EO rank-drop goal must NOT show celebratory player emojis");
+  assert.equal(
+    arRankDropMsg.html.includes("لاعبك Haaland سجل هدفًا للتو"),
+    true,
+    "EO rank-drop goal uses calm factual headline"
+  );
+  assert.equal(
+    arRankDropMsg.html.includes("لكن مع هذا الهدف ترتيبك إنخفض😬❌️.. لمعرفة السبب ومتابعة فريقك تابع على الموقع الآن 👀👇"),
+    true,
+    "EO rank-drop goal surfaces founder's exact drop curiosity hook"
+  );
+
+  const enRankDropMsg = formatLiveMatchAlertTelegram({
+    locale: "en",
+    dashboard: eoBackfireDash,
+    events: [haalandUncaptainedGoal],
+  });
+  assert.equal(enRankDropMsg.html.includes("🔥🤩"), false, "EN EO rank-drop goal must NOT celebrate");
+  assert.equal(
+    enRankDropMsg.html.includes("Yet your rank dropped with this goal😬❌️"),
+    true,
+    "EN EO rank-drop goal surfaces rank-drop hook"
+  );
+
+  // Captained Haaland 2x vs 165.4% EO IS positive (+1.38 net pts) -> keeps joy!
+  const arCaptainPosMsg = formatLiveMatchAlertTelegram({
+    locale: "ar",
+    dashboard: eoBackfireDash,
+    events: [activeEvents[0]!],
+  });
+  assert.equal(
+    arCaptainPosMsg.html.includes("انظر من سجل هدف للتو🔥🤩"),
+    true,
+    "Captained Haaland (2x > 1.654 EO) keeps celebratory voice"
+  );
+
+  // Negative burst & red-arrow /live pulse must NEVER celebrate
+  const csEvent = activeEvents.find((e) => e.kind === "cs_lost")!;
+  const negBurstMsg = formatLiveMatchAlertTelegram({
+    locale: "ar",
+    dashboard: eoBackfireDash,
+    events: [csEvent, { ...csEvent, playerId: 21, webName: "Raya" }],
+  });
+  assert.equal(negBurstMsg.html.includes("🔥🤩"), false, "Negative burst must NOT celebrate");
+  assert.equal(negBurstMsg.html.includes("أحداث صعبة لفريقك الآن😬❌️"), true, "Negative burst uses calm somber title");
+
+  const redPulseMsg = formatLiveMatchAlertTelegram({
+    locale: "ar",
+    dashboard: eoBackfireDash,
+    events: [],
+  });
+  assert.equal(redPulseMsg.html.includes("🔥🤩"), false, "Red-arrow /live pulse must NOT celebrate");
+
+  // 7. Test resolvePublicSiteBaseUrl never returns localhost & QUICK_POST prefix
+  const prevApp = process.env.NEXT_PUBLIC_APP_URL;
+  const prevEngine = process.env.ENGINE_APP_URL;
+  const prevAuth = process.env.BETTER_AUTH_URL;
+  try {
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    delete process.env.ENGINE_APP_URL;
+    process.env.BETTER_AUTH_URL = "http://localhost:3000";
+    assert.equal(
+      resolvePublicSiteBaseUrl(),
+      "https://doctorfpl.com",
+      "resolvePublicSiteBaseUrl must skip localhost and fall back to https://doctorfpl.com"
+    );
+    process.env.ENGINE_APP_URL = "https://doctorfpl.com/";
+    assert.equal(
+      resolvePublicSiteBaseUrl(),
+      "https://doctorfpl.com",
+      "resolvePublicSiteBaseUrl must honor ENGINE_APP_URL"
+    );
+  } finally {
+    if (prevApp === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+    else process.env.NEXT_PUBLIC_APP_URL = prevApp;
+    if (prevEngine === undefined) delete process.env.ENGINE_APP_URL;
+    else process.env.ENGINE_APP_URL = prevEngine;
+    if (prevAuth === undefined) delete process.env.BETTER_AUTH_URL;
+    else process.env.BETTER_AUTH_URL = prevAuth;
+  }
+
+  const quickPostMsg = formatEditorialTelegramMessage({
+    locale: "ar",
+    kind: "QUICK_POST",
+    slug: "calafiori-shock",
+    gameweekId: null,
+    clubLabel: "آرسنال",
+    headline: "",
+    excerpt: null,
+    bodyHtml: "<p>🚨 صدمة 🚨</p>",
+  });
+  assert.equal(quickPostMsg.html.includes("تحديث سريع"), false, "QUICK_POST must NOT say تحديث سريع");
+  assert.equal(quickPostMsg.html.includes("🕵‍♂️ دكتور فانتازي"), true, "QUICK_POST uses clean Doctor Fantasy brand prefix");
+
   console.log("✅ live-alerts-check passed all assertions!");
-  console.log("\n--- Sample AR Telegram Caption ---\n" + arMsg.html);
+  console.log("\n--- Sample AR Telegram Caption (Captain Goal +EO) ---\n" + arMsg.html);
+  console.log("\n--- Sample AR Telegram Caption (Uncaptained Goal -EO) ---\n" + arRankDropMsg.html);
   console.log("\n--- Sample EN Telegram Caption ---\n" + enMsg.html);
 }
 

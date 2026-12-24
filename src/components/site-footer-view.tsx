@@ -45,7 +45,21 @@ export function SiteFooterView({
       <footer className="border-t border-border bg-card">
         <Container className="flex flex-col items-center gap-2 py-5 text-center text-xs text-muted-foreground md:flex-row md:flex-wrap md:justify-between">
           <p>{copy.disclaimer}</p>
-          <p>{copy.copyright.replace("{year}", String(year))}</p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Link
+              href={localePath(locale, "/privacy")}
+              className="transition-colors hover:text-navy"
+            >
+              {copy.privacyLink}
+            </Link>
+            <Link
+              href={localePath(locale, "/terms")}
+              className="transition-colors hover:text-navy"
+            >
+              {copy.termsLink}
+            </Link>
+            <p>{copy.copyright.replace("{year}", String(year))}</p>
+          </div>
         </Container>
       </footer>
     );
@@ -342,6 +356,28 @@ export function SiteFooterView({
                   className="transition-colors hover:text-sky-bright focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
                 >
                   {nav.signUp}
+                </Link>
+              </li>
+            </ul>
+
+            <h2 className="font-heading mt-6 text-sm font-extrabold tracking-wider text-white/75 uppercase">
+              {copy.legalHeading}
+            </h2>
+            <ul className="mt-3 flex flex-col gap-2.5 text-sm text-white/80">
+              <li>
+                <Link
+                  href={localePath(locale, "/privacy")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {copy.privacyLink}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href={localePath(locale, "/terms")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {copy.termsLink}
                 </Link>
               </li>
             </ul>

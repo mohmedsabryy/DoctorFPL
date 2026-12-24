@@ -36,7 +36,7 @@ type KeyHealthState = {
 
 const COOLDOWN_RATE_LIMIT_MS = 10 * 60 * 1000;
 const COOLDOWN_DAILY_QUOTA_MS = 60 * 60 * 1000;
-const COOLDOWN_AUTH_ERROR_MS = 60 * 60 * 1000;
+const COOLDOWN_AUTH_ERROR_MS = 24 * 60 * 60 * 1000;
 
 const keyHealthById = new Map<string, KeyHealthState>();
 const keyModelQuotaUntil = new Map<string, number>();
@@ -92,9 +92,10 @@ export function resolveGeminiKeyPool(): GeminiKeySlot[] {
     unique.push(key);
   }
 
-  // Prefer official Google Gemini key prefixes (`AIza...` / `AQ....`) ahead of generic tokens
+  // Prefer official Google AI Studio keys (`AIza...`) ahead of `AQ.` and generic tokens
   const ordered = [
-    ...unique.filter((k) => k.startsWith("AIza") || k.startsWith("AQ.")),
+    ...unique.filter((k) => k.startsWith("AIza")),
+    ...unique.filter((k) => k.startsWith("AQ.")),
     ...unique.filter((k) => !k.startsWith("AIza") && !k.startsWith("AQ.")),
   ];
 

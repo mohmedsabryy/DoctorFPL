@@ -17,6 +17,10 @@ export default function nextConfig(phase: string): NextConfig {
       "/api/planner/optimize": ["./node_modules/highs/build/**/*"],
       "/api/ask/guided": ["./node_modules/highs/build/**/*"],
       "/api/ask/chat": ["./node_modules/highs/build/**/*"],
+      "/api/og": [
+        "./public/fonts/**/*",
+        "./src/app/globals.css",
+      ],
       "/api/social/price-card": [
         "./public/fonts/**/*",
         "./src/app/globals.css",
@@ -66,6 +70,11 @@ export default function nextConfig(phase: string): NextConfig {
         {
           protocol: "https",
           hostname: "*.r2.dev",
+          pathname: "/**",
+        },
+        {
+          protocol: "https",
+          hostname: "cdn.doctorfpl.com",
           pathname: "/**",
         },
       ],
