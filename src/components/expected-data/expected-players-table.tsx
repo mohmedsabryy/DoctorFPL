@@ -233,11 +233,11 @@ export function ExpectedPlayersTable({
                 <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-lg bg-pitch-soft text-pitch-strong">
                   <Sparkles aria-hidden="true" className="size-3.5" />
                 </span>
-                <h2 className="truncate font-sans text-sm font-extrabold text-navy-deep sm:text-base">
+                <h2 className="font-sans text-sm font-extrabold leading-snug text-navy-deep sm:text-base">
                   {copy.differentialsHeading}
                 </h2>
               </div>
-              <p className="mt-0.5 truncate text-chip-gw text-muted-foreground sm:text-xs">
+              <p className="mt-0.5 text-chip-gw leading-snug text-muted-foreground sm:text-xs">
                 {copy.differentialsSub}
               </p>
             </div>
@@ -294,7 +294,7 @@ export function ExpectedPlayersTable({
                           <span
                             dir="ltr"
                             className={cn(
-                              "rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold",
+                              "shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold",
                               fdrChipClass(fx.difficulty)
                             )}
                           >
@@ -712,7 +712,7 @@ export function ExpectedPlayersTable({
                                 key={fx.fixtureId}
                                 dir="ltr"
                                 className={cn(
-                                  "rounded px-2 py-0.5 font-sans text-xs font-extrabold",
+                                  "shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-sans text-xs font-extrabold",
                                   fdrChipClass(fx.difficulty)
                                 )}
                               >
@@ -859,7 +859,7 @@ export function ExpectedPlayersTable({
                             <span
                               dir="ltr"
                               className={cn(
-                                "rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold",
+                                "shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold",
                                 fdrChipClass(p.fixtures[0].difficulty)
                               )}
                             >

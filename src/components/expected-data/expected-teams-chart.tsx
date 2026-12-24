@@ -226,7 +226,7 @@ export function ExpectedTeamsChart({
                           key={fx.fixtureId}
                           dir="ltr"
                           className={cn(
-                            "inline-flex items-center rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold",
+                            "inline-flex shrink-0 items-center whitespace-nowrap rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold",
                             fdrChipClass(fx.difficulty)
                           )}
                         >
@@ -245,7 +245,7 @@ export function ExpectedTeamsChart({
                       key={fx.fixtureId}
                       dir="ltr"
                       className={cn(
-                        "inline-flex items-center rounded px-2 py-0.5 font-sans text-xs font-extrabold",
+                        "inline-flex shrink-0 items-center whitespace-nowrap rounded px-2 py-0.5 font-sans text-xs font-extrabold",
                         fdrChipClass(fx.difficulty)
                       )}
                     >

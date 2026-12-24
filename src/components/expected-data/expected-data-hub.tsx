@@ -197,33 +197,38 @@ export function ExpectedDataHub({
             </div>
           </div>
 
-          {/* 4 Broadcast Hero KPI Cards — Larger Portraits/Crests + FDR Context, Zero Dead Space */}
+          {/* 4 Broadcast Hero KPI Cards — 2-Row Split: Zero Clipping, Zero Wrapped Chips, Larger Portraits/Crests */}
           {!showRecap ? (
-          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
             {topCleanSheetClub ? (
               <button
                 type="button"
                 onClick={handleOpenTopCleanSheet}
-                className="exp-kpi-tile flex cursor-pointer items-center justify-between gap-2 rounded-2xl p-2.5 text-start sm:gap-3 sm:p-3.5"
+                className="exp-kpi-tile flex cursor-pointer flex-col justify-between gap-2.5 rounded-2xl p-3 text-start sm:p-3.5"
               >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="font-sans text-chip-gw font-bold text-white/75 sm:text-xs">
+                    {copy.summary.topCleanSheet}
+                  </span>
+                  <span className="shrink-0 font-sans text-lg font-black leading-none tabular-nums text-pitch sm:text-2xl">
+                    {Math.round(topCleanSheetClub.cleanSheetProb * 100)}%
+                  </span>
+                </div>
                 <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                   <TeamBadge
                     code={topCleanSheetClub.team.code}
                     shortName={topCleanSheetClub.team.shortName}
                     className="size-9 shrink-0 sm:size-11"
                   />
-                  <div className="min-w-0">
-                    <div className="truncate font-sans text-chip-gw font-semibold text-white/70">
-                      {copy.summary.topCleanSheet}
-                    </div>
-                    <div className="truncate font-sans text-xs font-extrabold leading-snug text-white sm:text-sm">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-sans text-xs font-extrabold leading-tight text-white sm:text-sm">
                       {clubDisplayName(topCleanSheetClub.team, locale, dictionary)}
                     </div>
                     {topCleanSheetClub.fixtures[0] ? (
                       <span
                         dir="ltr"
                         className={cn(
-                          "mt-1 inline-flex rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold leading-none",
+                          "mt-1 inline-flex shrink-0 items-center whitespace-nowrap rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold leading-none",
                           fdrChipClass(topCleanSheetClub.fixtures[0].difficulty)
                         )}
                       >
@@ -236,9 +241,6 @@ export function ExpectedDataHub({
                     ) : null}
                   </div>
                 </div>
-                <span className="shrink-0 font-sans text-lg font-black tabular-nums text-pitch sm:text-2xl">
-                  {Math.round(topCleanSheetClub.cleanSheetProb * 100)}%
-                </span>
               </button>
             ) : null}
 
@@ -246,26 +248,31 @@ export function ExpectedDataHub({
               <button
                 type="button"
                 onClick={handleOpenTopXg}
-                className="exp-kpi-tile flex cursor-pointer items-center justify-between gap-2 rounded-2xl p-2.5 text-start sm:gap-3 sm:p-3.5"
+                className="exp-kpi-tile flex cursor-pointer flex-col justify-between gap-2.5 rounded-2xl p-3 text-start sm:p-3.5"
               >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="font-sans text-chip-gw font-bold text-white/75 sm:text-xs">
+                    {copy.summary.topExpectedGoals}
+                  </span>
+                  <span className="shrink-0 font-sans text-lg font-black leading-none tabular-nums text-sky-bright sm:text-2xl">
+                    {topXgClub.expectedGoals.toFixed(2)}
+                  </span>
+                </div>
                 <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                   <TeamBadge
                     code={topXgClub.team.code}
                     shortName={topXgClub.team.shortName}
                     className="size-9 shrink-0 sm:size-11"
                   />
-                  <div className="min-w-0">
-                    <div className="truncate font-sans text-chip-gw font-semibold text-white/70">
-                      {copy.summary.topExpectedGoals}
-                    </div>
-                    <div className="truncate font-sans text-xs font-extrabold leading-snug text-white sm:text-sm">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-sans text-xs font-extrabold leading-tight text-white sm:text-sm">
                       {clubDisplayName(topXgClub.team, locale, dictionary)}
                     </div>
                     {topXgClub.fixtures[0] ? (
                       <span
                         dir="ltr"
                         className={cn(
-                          "mt-1 inline-flex rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold leading-none",
+                          "mt-1 inline-flex shrink-0 items-center whitespace-nowrap rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold leading-none",
                           fdrChipClass(topXgClub.fixtures[0].difficulty)
                         )}
                       >
@@ -278,9 +285,6 @@ export function ExpectedDataHub({
                     ) : null}
                   </div>
                 </div>
-                <span className="shrink-0 font-sans text-lg font-black tabular-nums text-sky-bright sm:text-2xl">
-                  {topXgClub.expectedGoals.toFixed(2)}
-                </span>
               </button>
             ) : null}
 
@@ -288,8 +292,16 @@ export function ExpectedDataHub({
               <button
                 type="button"
                 onClick={handleOpenTopScorer}
-                className="exp-kpi-tile flex cursor-pointer items-center justify-between gap-2 rounded-2xl p-2.5 text-start sm:gap-3 sm:p-3.5"
+                className="exp-kpi-tile flex cursor-pointer flex-col justify-between gap-2.5 rounded-2xl p-3 text-start sm:p-3.5"
               >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="font-sans text-chip-gw font-bold text-white/75 sm:text-xs">
+                    {copy.summary.topGoalscorer}
+                  </span>
+                  <span className="shrink-0 font-sans text-lg font-black leading-none tabular-nums text-gold sm:text-2xl">
+                    {Math.round(topScorer.anytimeGoalProb * 100)}%
+                  </span>
+                </div>
                 <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                   <PlayerImage
                     code={topScorer.code}
@@ -297,11 +309,8 @@ export function ExpectedDataHub({
                     size={40}
                     className="size-10 shrink-0 rounded-full ring-2 ring-white/25 sm:size-12"
                   />
-                  <div className="min-w-0">
-                    <div className="truncate font-sans text-chip-gw font-semibold text-white/70">
-                      {copy.summary.topGoalscorer}
-                    </div>
-                    <div className="truncate font-sans text-xs font-extrabold leading-snug text-white sm:text-sm">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-sans text-xs font-extrabold leading-tight text-white sm:text-sm">
                       {locale === "ar"
                         ? topScorer.webNameAr || topScorer.webName
                         : topScorer.webName}
@@ -310,7 +319,7 @@ export function ExpectedDataHub({
                       <span
                         dir="ltr"
                         className={cn(
-                          "mt-1 inline-flex rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold leading-none",
+                          "mt-1 inline-flex shrink-0 items-center whitespace-nowrap rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold leading-none",
                           fdrChipClass(topScorer.fixtures[0].difficulty)
                         )}
                       >
@@ -323,9 +332,6 @@ export function ExpectedDataHub({
                     ) : null}
                   </div>
                 </div>
-                <span className="shrink-0 font-sans text-lg font-black tabular-nums text-gold sm:text-2xl">
-                  {Math.round(topScorer.anytimeGoalProb * 100)}%
-                </span>
               </button>
             ) : null}
 
@@ -333,8 +339,16 @@ export function ExpectedDataHub({
               <button
                 type="button"
                 onClick={handleOpenTopDifferential}
-                className="exp-kpi-tile flex cursor-pointer items-center justify-between gap-2 rounded-2xl p-2.5 text-start sm:gap-3 sm:p-3.5"
+                className="exp-kpi-tile flex cursor-pointer flex-col justify-between gap-2.5 rounded-2xl p-3 text-start sm:p-3.5"
               >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="font-sans text-chip-gw font-bold text-white/75 sm:text-xs">
+                    {copy.summary.topDifferential}
+                  </span>
+                  <span className="shrink-0 font-sans text-lg font-black leading-none tabular-nums text-pitch sm:text-2xl">
+                    {Math.round(topDifferential.anytimeGoalProb * 100)}%
+                  </span>
+                </div>
                 <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                   <PlayerImage
                     code={topDifferential.code}
@@ -342,21 +356,18 @@ export function ExpectedDataHub({
                     size={40}
                     className="size-10 shrink-0 rounded-full ring-2 ring-pitch/55 sm:size-12"
                   />
-                  <div className="min-w-0">
-                    <div className="truncate font-sans text-chip-gw font-semibold text-white/70">
-                      {copy.summary.topDifferential}
-                    </div>
-                    <div className="truncate font-sans text-xs font-extrabold leading-snug text-white sm:text-sm">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-sans text-xs font-extrabold leading-tight text-white sm:text-sm">
                       {locale === "ar"
                         ? topDifferential.webNameAr || topDifferential.webName
                         : topDifferential.webName}
                     </div>
-                    <div className="mt-1 flex items-center gap-1">
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       {topDifferential.fixtures[0] ? (
                         <span
                           dir="ltr"
                           className={cn(
-                            "inline-flex rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold leading-none",
+                            "inline-flex shrink-0 items-center whitespace-nowrap rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold leading-none",
                             fdrChipClass(
                               topDifferential.fixtures[0].difficulty
                             )
@@ -371,16 +382,13 @@ export function ExpectedDataHub({
                       ) : null}
                       <span
                         dir="ltr"
-                        className="hidden font-sans text-chip-gw font-bold tabular-nums text-white/75 xl:inline"
+                        className="hidden shrink-0 whitespace-nowrap font-sans text-chip-gw font-bold tabular-nums text-white/75 sm:inline"
                       >
                         {topDifferential.selectedByPercent.toFixed(1)}%
                       </span>
                     </div>
                   </div>
                 </div>
-                <span className="shrink-0 font-sans text-lg font-black tabular-nums text-pitch sm:text-2xl">
-                  {Math.round(topDifferential.anytimeGoalProb * 100)}%
-                </span>
               </button>
             ) : null}
           </div>

@@ -248,10 +248,10 @@ export function ExpectedGwRecapView({
         )}
       >
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          {/* Crisp 1-Line Icon + Label */}
+          {/* Crisp Icon + Label (Never Clipped) */}
           <div className="flex items-center gap-1.5">
             {icon}
-            <span className="truncate font-sans text-xs font-bold text-slate-600">
+            <span className="font-sans text-xs font-bold leading-tight text-slate-600">
               {label}
             </span>
           </div>
@@ -277,7 +277,7 @@ export function ExpectedGwRecapView({
                   shortName={highlight.team.shortName}
                   className="size-3.5 shrink-0"
                 />
-                <span className="truncate">
+                <span className="leading-tight">
                   {clubDisplayName(highlight.team, locale, dictionary)}
                 </span>
               </div>
@@ -345,7 +345,7 @@ export function ExpectedGwRecapView({
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex items-center gap-1.5">
             {icon}
-            <span className="truncate font-sans text-xs font-bold text-slate-600">
+            <span className="font-sans text-xs font-bold leading-tight text-slate-600">
               {label}
             </span>
           </div>
@@ -671,7 +671,7 @@ export function ExpectedGwRecapView({
                             >
                               <span
                                 className={cn(
-                                  "rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold",
+                                  "shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold",
                                   fdrChipClass(fx.difficulty)
                                 )}
                               >
@@ -681,7 +681,7 @@ export function ExpectedGwRecapView({
                                   : teamCopy.awayShort}
                                 )
                               </span>
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-sans text-chip-gw font-extrabold tabular-nums text-navy-deep">
+                              <span className="shrink-0 whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 font-sans text-chip-gw font-extrabold tabular-nums text-navy-deep">
                                 {fx.goalsFor}–{fx.goalsAgainst}
                               </span>
                             </span>
@@ -700,7 +700,7 @@ export function ExpectedGwRecapView({
                         >
                           <span
                             className={cn(
-                              "rounded px-2 py-0.5 font-sans text-xs font-extrabold",
+                              "shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-sans text-xs font-extrabold",
                               fdrChipClass(fx.difficulty)
                             )}
                           >
@@ -710,7 +710,7 @@ export function ExpectedGwRecapView({
                               : teamCopy.awayShort}
                             )
                           </span>
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-sans text-xs font-extrabold tabular-nums text-navy-deep">
+                          <span className="shrink-0 whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 font-sans text-xs font-extrabold tabular-nums text-navy-deep">
                             {fx.goalsFor}–{fx.goalsAgainst}
                           </span>
                         </span>
