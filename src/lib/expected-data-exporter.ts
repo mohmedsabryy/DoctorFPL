@@ -1677,15 +1677,6 @@ async function renderDifferentialsCardsSheet(params: {
   const playerCopy = dict.expectedData.players;
   const teamCopy = dict.expectedData.teams;
   const expCopy = dict.expectedData.exportImage;
-  const posLabels = dict.players.filters;
-
-  const posShortLabel = (short: string): string => {
-    if (short === "GKP") return posLabels.gkp;
-    if (short === "DEF") return posLabels.def;
-    if (short === "MID") return posLabels.mid;
-    if (short === "FWD") return posLabels.fwd;
-    return short;
-  };
 
   // Preload 500px HD Player Portraits + HQ Club Crests
   const [portraitEntries, crestEntries] = await Promise.all([
@@ -1937,7 +1928,7 @@ async function renderDifferentialsCardsSheet(params: {
     const priceText = `£${(p.nowCost / 10).toFixed(1)}m`;
     const posStyle =
       tokens.posColors[p.positionShort] ?? tokens.posColors.MID!;
-    const posText = posShortLabel(p.positionShort);
+    const posText = p.positionShort;
     const goalTier = resolveProbabilityTier(p.anytimeGoalProb, "goalProb");
 
     // Soft Card Elevation Shadow
@@ -2073,7 +2064,7 @@ async function renderDifferentialsCardsSheet(params: {
 
       // Position Pill + Ownership Differential Badge
       const metaY = ty + 118;
-      const posW = 66;
+      const posW = 54;
       const posX = colX(rightColX, rightColW, 0, posW, isRtl);
       ctx.save();
       ctx.fillStyle = posStyle.bg;
@@ -2082,7 +2073,7 @@ async function renderDifferentialsCardsSheet(params: {
       ctx.strokeStyle = posStyle.border;
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.direction = isRtl ? "rtl" : "ltr";
+      ctx.direction = "ltr";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = posStyle.ink;
@@ -2095,7 +2086,7 @@ async function renderDifferentialsCardsSheet(params: {
         12,
         10,
         800,
-        tokens.sansFamily
+        tokens.latinSansFamily
       );
       ctx.restore();
 
@@ -2401,7 +2392,6 @@ async function renderPlayersSheet(params: {
   const playerCopy = dict.expectedData.players;
   const teamCopy = dict.expectedData.teams;
   const expCopy = dict.expectedData.exportImage;
-  const posLabels = dict.players.filters;
 
   const [portraitEntries, crestEntries] = await Promise.all([
     Promise.all(
@@ -2525,14 +2515,6 @@ async function renderPlayersSheet(params: {
     ...shown.map((p) => p.anytimeGoalProb)
   );
 
-  const posShortLabel = (short: string): string => {
-    if (short === "GKP") return posLabels.gkp;
-    if (short === "DEF") return posLabels.def;
-    if (short === "MID") return posLabels.mid;
-    if (short === "FWD") return posLabels.fwd;
-    return short;
-  };
-
   shown.forEach((p, idx) => {
     const ry = bodyY + tableHeadH + idx * rowH;
     const midY = ry + rowH / 2;
@@ -2616,8 +2598,8 @@ async function renderPlayersSheet(params: {
     // Position Badge
     const posStyle =
       tokens.posColors[p.positionShort] ?? tokens.posColors.MID!;
-    const posText = posShortLabel(p.positionShort);
-    const posW = 46;
+    const posText = p.positionShort;
+    const posW = 42;
     const posX = colX(infoX, 226, 58, posW, isRtl);
     ctx.save();
     ctx.fillStyle = posStyle.bg;
@@ -2626,7 +2608,7 @@ async function renderPlayersSheet(params: {
     ctx.strokeStyle = posStyle.border;
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.direction = isRtl ? "rtl" : "ltr";
+    ctx.direction = "ltr";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = posStyle.ink;
@@ -2639,7 +2621,7 @@ async function renderPlayersSheet(params: {
       10.5,
       9,
       800,
-      tokens.sansFamily
+      tokens.latinSansFamily
     );
     ctx.restore();
 

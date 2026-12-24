@@ -99,7 +99,6 @@ export function ExpectedPlayersTable({
   const dict = getDictionary(locale);
   const copy = dict.expectedData.players;
   const teamCopy = dict.expectedData.teams;
-  const posLabels = dict.players.filters;
 
   const [search, setSearch] = useState("");
   const [position, setPosition] = useState<string>(ALL_POS_KEY);
@@ -199,14 +198,6 @@ export function ExpectedPlayersTable({
       </div>
     );
   }
-
-  const posShortLabel = (short: string): string => {
-    if (short === "GKP") return posLabels.gkp;
-    if (short === "DEF") return posLabels.def;
-    if (short === "MID") return posLabels.mid;
-    if (short === "FWD") return posLabels.fwd;
-    return short;
-  };
 
   const sortOptions: Array<{ id: ExpectedPlayerSort; label: string }> = [
     { id: "goalProb", label: copy.sortGoalProb },
@@ -389,9 +380,13 @@ export function ExpectedPlayersTable({
                         : "text-navy/75 hover:bg-white/80 hover:text-navy"
                     )}
                   >
-                    {pos === ALL_POS_KEY
-                      ? copy.allPositions
-                      : posShortLabel(pos)}
+                    {pos === ALL_POS_KEY ? (
+                      copy.allPositions
+                    ) : (
+                      <span dir="ltr" className="font-sans">
+                        {pos}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -707,12 +702,13 @@ export function ExpectedPlayersTable({
                                   {p.team.shortName}
                                 </span>
                                 <span
+                                  dir="ltr"
                                   className={cn(
-                                    "rounded border px-1.5 py-0 text-chip-gw font-bold",
+                                    "rounded border px-1.5 py-0 font-sans text-chip-gw font-extrabold",
                                     POS_BADGE_CLASSES[p.positionShort]
                                   )}
                                 >
-                                  {posShortLabel(p.positionShort)}
+                                  {p.positionShort}
                                 </span>
                               </div>
                             </div>
@@ -849,12 +845,13 @@ export function ExpectedPlayersTable({
                             {playerDisplayName(p, locale)}
                           </span>
                           <span
+                            dir="ltr"
                             className={cn(
-                              "shrink-0 rounded border px-1.5 py-0 text-chip-gw font-bold",
+                              "shrink-0 rounded border px-1.5 py-0 font-sans text-chip-gw font-extrabold",
                               POS_BADGE_CLASSES[p.positionShort]
                             )}
                           >
-                            {posShortLabel(p.positionShort)}
+                            {p.positionShort}
                           </span>
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5">
