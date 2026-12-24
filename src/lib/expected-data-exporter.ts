@@ -278,8 +278,16 @@ async function loadClubCrest(code: number): Promise<HTMLImageElement | null> {
 }
 
 async function loadPlayerPortrait(
-  code: number
+  code: number,
+  hd = false
 ): Promise<HTMLImageElement | null> {
+  if (hd) {
+    const hdUrl = getPlayerImage(code, 500);
+    if (hdUrl) {
+      const viaProxy = await loadCachedImage(proxyRemoteImageUrl(hdUrl), false);
+      if (viaProxy) return viaProxy;
+    }
+  }
   const midUrl = getPlayerImage(code, 110);
   if (midUrl) {
     const viaProxy = await loadCachedImage(proxyRemoteImageUrl(midUrl), false);
@@ -327,22 +335,33 @@ function drawCircularPortrait(
   ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = tokens.slate100;
+  const bgGrad = ctx.createRadialGradient(
+    cx,
+    cy - r * 0.25,
+    r * 0.1,
+    cx,
+    cy,
+    r
+  );
+  bgGrad.addColorStop(0, tokens.white);
+  bgGrad.addColorStop(1, tokens.slate100);
+  ctx.fillStyle = bgGrad;
   ctx.fill();
   ctx.clip();
 
   if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
     const ratio = img.naturalWidth / img.naturalHeight;
-    let drawW = diameter;
-    let drawH = diameter;
+    const zoom = diameter >= 80 ? 1.05 : 1;
+    let drawW = diameter * zoom;
+    let drawH = diameter * zoom;
     if (ratio > 1) {
-      drawW = diameter * ratio;
+      drawW = diameter * zoom * ratio;
     } else {
-      drawH = diameter / ratio;
+      drawH = (diameter * zoom) / ratio;
     }
-    // Bias slightly upward so Premier League headshots frame the face cleanly
+    // Anchor near top so Premier League studio cutouts frame head + shoulders cleanly
     const dx = cx - drawW / 2;
-    const dy = cy - r + Math.min(2, (diameter - drawH) * 0.15);
+    const dy = cy - r + Math.min(3, (diameter - drawH) * 0.12);
     ctx.drawImage(img, dx, dy, drawW, drawH);
   }
   ctx.restore();
@@ -351,7 +370,7 @@ function drawCircularPortrait(
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.strokeStyle = ringColor || tokens.slate200;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = diameter >= 100 ? 2.5 : 1.75;
   ctx.stroke();
   ctx.restore();
 }
@@ -1202,16 +1221,16 @@ async function renderMatchesSheet(params: {
   const footerH = 44;
 
   const innerPadX = 24;
-  const innerPadY = 22;
-  const colGap = 18;
-  const rowGap = 16;
+  const innerPadY = 24;
+  const colGap = 20;
+  const rowGap = 20;
   const cols = matches.length === 1 ? 1 : 2;
   const rowsCount = Math.ceil(matches.length / cols);
   const tileW =
     cols === 1
       ? cardW - innerPadX * 2
       : (cardW - innerPadX * 2 - colGap) / 2;
-  const tileH = 216;
+  const tileH = 236;
   const gridH =
     innerPadY * 2 + rowsCount * tileH + Math.max(0, rowsCount - 1) * rowGap;
   const canvasH = outerPad * 2 + headerH + gridH + footerH;
@@ -1246,8 +1265,8 @@ async function renderMatchesSheet(params: {
     dict,
   });
 
-  // Soft tray background behind match cards
-  ctx.fillStyle = tokens.slate50;
+  // Distinct cool-slate tray background so every match card stands out cleanly
+  ctx.fillStyle = tokens.slate100;
   ctx.fillRect(shell.cardX, shell.bodyY, shell.cardW, gridH);
 
   matches.forEach((m, index) => {
@@ -1269,28 +1288,48 @@ async function renderMatchesSheet(params: {
         );
     const ty = shell.bodyY + innerPadY + rowIdx * (tileH + rowGap);
 
-    // Match Card Container
+    // Subtle Card Drop Shadow
     ctx.save();
-    ctx.fillStyle = tokens.white;
-    drawRoundRect(ctx, tx, ty, tileW, tileH, 16);
+    ctx.fillStyle = tokenWithAlpha(tokens.navyDeep, 0.08);
+    drawRoundRect(ctx, tx, ty + 4, tileW, tileH, 16);
     ctx.fill();
-    ctx.strokeStyle = tokens.slate200;
-    ctx.lineWidth = 1.25;
-    ctx.stroke();
     ctx.restore();
 
-    // Kickoff Micro-Timestamp
+    // Match Card Container with Dedicated Tinted Top Kickoff Band & Crisp Border
+    ctx.save();
+    drawRoundRect(ctx, tx, ty, tileW, tileH, 16);
+    ctx.clip();
+
+    ctx.fillStyle = tokens.white;
+    ctx.fillRect(tx, ty, tileW, tileH);
+
+    // Top Kickoff Header Band (separates each fixture cleanly)
+    const topBandH = 30;
+    ctx.fillStyle = tokens.slate50;
+    ctx.fillRect(tx, ty, tileW, topBandH);
+    ctx.fillStyle = tokens.slate200;
+    ctx.fillRect(tx, ty + topBandH, tileW, 1);
+
     const kickoff = formatMatchKickoff(m.kickoffTime, locale);
     if (kickoff) {
       ctx.save();
       ctx.direction = isRtl ? "rtl" : "ltr";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = canvasFont(600, 11, tokens.sansFamily);
-      ctx.fillStyle = tokens.slate500;
-      ctx.fillText(kickoff, tx + tileW / 2, ty + 16);
+      ctx.font = canvasFont(700, 12, tokens.sansFamily);
+      ctx.fillStyle = tokens.slate700;
+      ctx.fillText(kickoff, tx + tileW / 2, ty + topBandH / 2 + 0.5);
       ctx.restore();
     }
+    ctx.restore();
+
+    // Strong Crisp Match Card Border (zero visual merging between matches)
+    ctx.save();
+    ctx.strokeStyle = tokenWithAlpha(tokens.navy, 0.22);
+    ctx.lineWidth = 2;
+    drawRoundRect(ctx, tx, ty, tileW, tileH, 16);
+    ctx.stroke();
+    ctx.restore();
 
     // Teams Header: Home (start) VS Away (end)
     const homeName = clubDisplayName(m.homeTeam, locale, dict);
@@ -1298,15 +1337,15 @@ async function renderMatchesSheet(params: {
     const homeCompact = clubCompactName(m.homeTeam, locale, dict);
     const awayCompact = clubCompactName(m.awayTeam, locale, dict);
 
-    const teamsY = ty + 46;
-    const crestSize = 32;
+    const teamsY = ty + 58;
+    const crestSize = 34;
     const homeCrestX = colX(tx, tileW, 16, crestSize, isRtl);
     const awayCrestX = colX(tx, tileW, tileW - 16 - crestSize, crestSize, isRtl);
 
     const hImg = crestMap.get(m.homeTeam.id) ?? null;
     const aImg = crestMap.get(m.awayTeam.id) ?? null;
-    if (hImg) drawContained(ctx, hImg, homeCrestX, teamsY - 16, crestSize);
-    if (aImg) drawContained(ctx, aImg, awayCrestX, teamsY - 16, crestSize);
+    if (hImg) drawContained(ctx, hImg, homeCrestX, teamsY - 17, crestSize);
+    if (aImg) drawContained(ctx, aImg, awayCrestX, teamsY - 17, crestSize);
 
     // VS Pill
     const vsW = 34;
@@ -1347,8 +1386,8 @@ async function renderMatchesSheet(params: {
       isRtl ? homeNameBoxX + sideNameW : homeNameBoxX,
       teamsY + 0.5,
       sideNameW,
-      15.5,
-      12,
+      16,
+      12.5,
       800,
       tokens.sansFamily
     );
@@ -1360,8 +1399,8 @@ async function renderMatchesSheet(params: {
       isRtl ? awayNameBoxX : awayNameBoxX + sideNameW,
       teamsY + 0.5,
       sideNameW,
-      15.5,
-      12,
+      16,
+      12.5,
       800,
       tokens.sansFamily
     );
@@ -1371,7 +1410,7 @@ async function renderMatchesSheet(params: {
     const barPad = 16;
     const barW = tileW - barPad * 2;
     const barX = tx + barPad;
-    const labelY = ty + 78;
+    const labelY = ty + 90;
 
     ctx.save();
     ctx.direction = isRtl ? "rtl" : "ltr";
@@ -1386,7 +1425,7 @@ async function renderMatchesSheet(params: {
       isRtl ? barX + barW : barX,
       labelY,
       thirdW,
-      12,
+      12.5,
       10,
       800,
       tokens.sansFamily
@@ -1400,7 +1439,7 @@ async function renderMatchesSheet(params: {
       barX + barW / 2,
       labelY,
       thirdW,
-      12,
+      12.5,
       10,
       700,
       tokens.sansFamily
@@ -1414,7 +1453,7 @@ async function renderMatchesSheet(params: {
       isRtl ? barX : barX + barW,
       labelY,
       thirdW,
-      12,
+      12.5,
       10,
       800,
       tokens.sansFamily
@@ -1422,7 +1461,7 @@ async function renderMatchesSheet(params: {
     ctx.restore();
 
     // 3-Way Bar Segments (direction-aware so home is always on start side)
-    const segY = ty + 90;
+    const segY = ty + 102;
     const segH = 9;
     const wHome = (barW * m.homeWinPct) / 100;
     const wDraw = (barW * m.drawPct) / 100;
@@ -1449,14 +1488,14 @@ async function renderMatchesSheet(params: {
     ctx.restore();
 
     // H2H Stat Tray (xG & Clean Sheet %)
-    const trayY = ty + 109;
+    const trayY = ty + 121;
     const trayH = 60;
     ctx.save();
     ctx.fillStyle = tokens.slate50;
     drawRoundRect(ctx, barX, trayY, barW, trayH, 11);
     ctx.fill();
     ctx.strokeStyle = tokens.slate200;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.restore();
 
@@ -1555,10 +1594,10 @@ async function renderMatchesSheet(params: {
       homeShare: homeCsPct / csTot,
     });
 
-    // Bottom 2-Pill Strip (Over 2.5 & BTTS)
-    const botY = ty + 178;
-    const botH = 26;
-    const botGap = 10;
+    // Bottom 2-Pill Strip (Over 2.5 & BTTS) — Distinct Self-Contained Capsules
+    const botY = ty + 191;
+    const botH = 31;
+    const botGap = 12;
     const botW = (barW - botGap) / 2;
     const over25Pct = Math.round(m.over25Prob * 100);
     const bttsPct = Math.round(m.bttsProb * 100);
@@ -1579,41 +1618,755 @@ async function renderMatchesSheet(params: {
     ].forEach((pill) => {
       const px = colX(barX, barW, pill.idx * (botW + botGap), botW, isRtl);
       ctx.save();
-      ctx.fillStyle = tokens.white;
-      drawRoundRect(ctx, px, botY, botW, botH, 8);
+      ctx.fillStyle = tokens.slate50;
+      drawRoundRect(ctx, px, botY, botW, botH, 9);
       ctx.fill();
-      ctx.strokeStyle = tokens.slate200;
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = tokens.slate300;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
       ctx.direction = isRtl ? "rtl" : "ltr";
       ctx.textAlign = isRtl ? "right" : "left";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = tokens.slate500;
+      ctx.fillStyle = tokens.slate700;
       drawFittedText(
         ctx,
         pill.label,
-        isRtl ? px + botW - 10 : px + 10,
+        isRtl ? px + botW - 11 : px + 11,
         botY + botH / 2 + 0.5,
-        botW - 62,
-        11.5,
-        9.5,
+        botW - 64,
+        12,
+        10,
         700,
         tokens.sansFamily
       );
 
       ctx.direction = "ltr";
       ctx.textAlign = isRtl ? "left" : "right";
-      ctx.font = canvasFont(900, 13, tokens.latinSansFamily);
+      ctx.font = canvasFont(900, 14, tokens.latinSansFamily);
       ctx.fillStyle = pill.color;
       ctx.fillText(
         pill.value,
-        isRtl ? px + 10 : px + botW - 10,
+        isRtl ? px + 11 : px + botW - 11,
         botY + botH / 2 + 0.5
       );
       ctx.restore();
     });
   });
+
+  shell.finish();
+  return canvas;
+}
+
+/* ============================================================================
+ * SHEET 3A: DIFFERENTIALS BROADCAST CARDS (Large HD Portraits + Crisp Tiles)
+ * ========================================================================== */
+
+async function renderDifferentialsCardsSheet(params: {
+  rows: ReadonlyArray<ExpectedPlayerRow>;
+  gameweekId: number;
+  locale: Locale;
+  dict: Dictionary;
+  tokens: ExpectedCanvasTokens;
+}): Promise<HTMLCanvasElement | null> {
+  const { rows, gameweekId, locale, dict, tokens } = params;
+  const shown = rows.slice(0, 6);
+  if (shown.length === 0) return null;
+
+  const isRtl = locale === "ar";
+  const playerCopy = dict.expectedData.players;
+  const teamCopy = dict.expectedData.teams;
+  const expCopy = dict.expectedData.exportImage;
+  const posLabels = dict.players.filters;
+
+  const posShortLabel = (short: string): string => {
+    if (short === "GKP") return posLabels.gkp;
+    if (short === "DEF") return posLabels.def;
+    if (short === "MID") return posLabels.mid;
+    if (short === "FWD") return posLabels.fwd;
+    return short;
+  };
+
+  // Preload 500px HD Player Portraits + HQ Club Crests
+  const [portraitEntries, crestEntries] = await Promise.all([
+    Promise.all(
+      shown.map(
+        async (p) => [p.playerId, await loadPlayerPortrait(p.code, true)] as const
+      )
+    ),
+    Promise.all(
+      [...new Map(shown.map((p) => [p.team.id, p.team.code])).entries()].map(
+        async ([id, code]) => [id, await loadClubCrest(code)] as const
+      )
+    ),
+  ]);
+  const portraitMap = new Map<number, HTMLImageElement | null>(portraitEntries);
+  const crestMap = new Map<number, HTMLImageElement | null>(crestEntries);
+
+  const outerPad = 28;
+  const canvasW = 1140;
+  const cardW = canvasW - outerPad * 2;
+  const headerH = 148;
+  const footerH = 44;
+
+  const innerPadX = 24;
+  const innerPadY = 24;
+  const gap = 18;
+  const usableW = cardW - innerPadX * 2;
+
+  // Balanced symmetrical card arrangement for 1..6 differential picks:
+  // - 5 picks (standard): 2 Large Hero Cards on Top + 3 Rich Feature Cards below
+  // - 4 picks: 2x2 Hero Cards
+  // - 6 picks: 3x2 Feature Cards
+  // - 1..3 picks: single row
+  type DiffSlot = {
+    player: ExpectedPlayerRow;
+    rank: number;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    variant: "hero" | "feature";
+  };
+
+  const slots: DiffSlot[] = [];
+  const heroH = 336;
+  const featureH = 374;
+  let gridH = 0;
+
+  if (shown.length === 5) {
+    const heroW = (usableW - gap) / 2;
+    const featW = (usableW - gap * 2) / 3;
+    for (let i = 0; i < 2; i++) {
+      slots.push({
+        player: shown[i]!,
+        rank: i + 1,
+        x: colX(
+          outerPad,
+          cardW,
+          innerPadX + i * (heroW + gap),
+          heroW,
+          isRtl
+        ),
+        y: outerPad + headerH + innerPadY,
+        w: heroW,
+        h: heroH,
+        variant: "hero",
+      });
+    }
+    for (let i = 0; i < 3; i++) {
+      slots.push({
+        player: shown[i + 2]!,
+        rank: i + 3,
+        x: colX(
+          outerPad,
+          cardW,
+          innerPadX + i * (featW + gap),
+          featW,
+          isRtl
+        ),
+        y: outerPad + headerH + innerPadY + heroH + gap,
+        w: featW,
+        h: featureH,
+        variant: "feature",
+      });
+    }
+    gridH = innerPadY * 2 + heroH + gap + featureH;
+  } else if (shown.length === 4 || shown.length === 2) {
+    const heroW = (usableW - gap) / 2;
+    const rowsN = Math.ceil(shown.length / 2);
+    shown.forEach((p, idx) => {
+      const r = Math.floor(idx / 2);
+      const c = idx % 2;
+      slots.push({
+        player: p,
+        rank: idx + 1,
+        x: colX(
+          outerPad,
+          cardW,
+          innerPadX + c * (heroW + gap),
+          heroW,
+          isRtl
+        ),
+        y: outerPad + headerH + innerPadY + r * (heroH + gap),
+        w: heroW,
+        h: heroH,
+        variant: "hero",
+      });
+    });
+    gridH = innerPadY * 2 + rowsN * heroH + Math.max(0, rowsN - 1) * gap;
+  } else if (shown.length === 1) {
+    const heroW = Math.min(640, usableW);
+    slots.push({
+      player: shown[0]!,
+      rank: 1,
+      x: outerPad + (cardW - heroW) / 2,
+      y: outerPad + headerH + innerPadY,
+      w: heroW,
+      h: heroH,
+      variant: "hero",
+    });
+    gridH = innerPadY * 2 + heroH;
+  } else {
+    const cols = 3;
+    const featW = (usableW - gap * 2) / 3;
+    const rowsN = Math.ceil(shown.length / cols);
+    shown.forEach((p, idx) => {
+      const r = Math.floor(idx / cols);
+      const c = idx % cols;
+      slots.push({
+        player: p,
+        rank: idx + 1,
+        x: colX(
+          outerPad,
+          cardW,
+          innerPadX + c * (featW + gap),
+          featW,
+          isRtl
+        ),
+        y: outerPad + headerH + innerPadY + r * (featureH + gap),
+        w: featW,
+        h: featureH,
+        variant: "feature",
+      });
+    });
+    gridH = innerPadY * 2 + rowsN * featureH + Math.max(0, rowsN - 1) * gap;
+  }
+
+  const canvasH = outerPad * 2 + headerH + gridH + footerH;
+  const dpr = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvasW * dpr;
+  canvas.height = canvasH * dpr;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.scale(dpr, dpr);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+
+  const shell = beginBroadcastCard({
+    ctx,
+    canvasW,
+    canvasH,
+    outerPad,
+    headerH,
+    footerH,
+    title: format(expCopy.titleDifferentials, { gw: gameweekId }),
+    pills: [
+      { text: format(expCopy.gwBadge, { gw: gameweekId }), accent: "pitch" },
+      {
+        text: format(expCopy.topPlayersBadge, { count: shown.length }),
+        accent: "glass",
+      },
+    ],
+    isRtl,
+    tokens,
+    dict,
+  });
+
+  // Cool slate tray backdrop so every player card pops cleanly
+  ctx.fillStyle = tokens.slate100;
+  ctx.fillRect(shell.cardX, shell.bodyY, shell.cardW, gridH);
+
+  const maxGoal = Math.max(0.45, ...shown.map((p) => p.anytimeGoalProb));
+
+  const drawStatTile = (opts: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    label: string;
+    value: string;
+    bg: string;
+    border?: string;
+    valueColor: string;
+    labelColor: string;
+    valueSize: number;
+    labelSize: number;
+  }) => {
+    ctx.save();
+    ctx.fillStyle = opts.bg;
+    drawRoundRect(ctx, opts.x, opts.y, opts.w, opts.h, 12);
+    ctx.fill();
+    if (opts.border) {
+      ctx.strokeStyle = opts.border;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+    }
+    ctx.direction = "ltr";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = canvasFont(900, opts.valueSize, tokens.latinSansFamily);
+    ctx.fillStyle = opts.valueColor;
+    ctx.fillText(opts.value, opts.x + opts.w / 2, opts.y + opts.h * 0.41);
+
+    ctx.direction = isRtl ? "rtl" : "ltr";
+    ctx.fillStyle = opts.labelColor;
+    drawFittedText(
+      ctx,
+      opts.label,
+      opts.x + opts.w / 2,
+      opts.y + opts.h * 0.77,
+      opts.w - 10,
+      opts.labelSize,
+      9.5,
+      700,
+      tokens.sansFamily
+    );
+    ctx.restore();
+  };
+
+  for (const slot of slots) {
+    const { player: p, rank, x: tx, y: ty, w: tw, h: th, variant } = slot;
+    const isLeader = rank === 1;
+    const pName = locale === "ar" ? p.webNameAr || p.webName : p.webName;
+    const clubName = clubDisplayName(p.team, locale, dict);
+    const clubImg = crestMap.get(p.team.id) ?? null;
+    const portrait = portraitMap.get(p.playerId) ?? null;
+    const fx = p.fixtures[0];
+    const goalPct = Math.round(p.anytimeGoalProb * 100);
+    const retPct = Math.round(p.goalOrAssistProb * 100);
+    const assistPct =
+      p.anytimeAssistProb !== null
+        ? `${Math.round(p.anytimeAssistProb * 100)}%`
+        : dict.common.notAvailable;
+    const xPtsText =
+      p.xPts !== null ? p.xPts.toFixed(1) : dict.common.notAvailable;
+    const ownText = `${p.selectedByPercent.toFixed(1)}%`;
+    // i18n-exempt: universal FPL GBP price formatting
+    const priceText = `£${(p.nowCost / 10).toFixed(1)}m`;
+    const posStyle =
+      tokens.posColors[p.positionShort] ?? tokens.posColors.MID!;
+    const posText = posShortLabel(p.positionShort);
+    const goalTier = resolveProbabilityTier(p.anytimeGoalProb, "goalProb");
+
+    // Soft Card Elevation Shadow
+    ctx.save();
+    ctx.fillStyle = tokenWithAlpha(tokens.navyDeep, 0.085);
+    drawRoundRect(ctx, tx, ty + 5, tw, th, 20);
+    ctx.fill();
+    ctx.restore();
+
+    // Card Surface + Top Accent Bar
+    ctx.save();
+    drawRoundRect(ctx, tx, ty, tw, th, 20);
+    ctx.clip();
+    ctx.fillStyle = tokens.white;
+    ctx.fillRect(tx, ty, tw, th);
+
+    const accentGrad = ctx.createLinearGradient(tx, 0, tx + tw, 0);
+    if (isLeader) {
+      accentGrad.addColorStop(0, tokens.pitchStrong);
+      accentGrad.addColorStop(1, tokens.pitch);
+    } else {
+      accentGrad.addColorStop(0, tokens.navy);
+      accentGrad.addColorStop(1, tokens.skyBright);
+    }
+    ctx.fillStyle = accentGrad;
+    ctx.fillRect(tx, ty, tw, 5);
+    ctx.restore();
+
+    // Crisp Defined Card Border
+    ctx.save();
+    ctx.strokeStyle = isLeader
+      ? tokenWithAlpha(tokens.pitchStrong, 0.42)
+      : tokenWithAlpha(tokens.navy, 0.18);
+    ctx.lineWidth = isLeader ? 2 : 1.75;
+    drawRoundRect(ctx, tx, ty, tw, th, 20);
+    ctx.stroke();
+    ctx.restore();
+
+    if (variant === "hero") {
+      // --- HERO CARD (Top Row: #1 & #2) ---
+      // Top Strip: Rank + Club Crest + Club Name + Price | FDR Fixture Chip
+      const topY = ty + 20;
+      const rankSize = 32;
+      const rankX = colX(tx, tw, 18, rankSize, isRtl);
+      drawRankPill(ctx, rankX, topY, rankSize, rank, tokens);
+
+      const crestX = colX(tx, tw, 18 + rankSize + 10, 28, isRtl);
+      if (clubImg) drawContained(ctx, clubImg, crestX, topY + 2, 28);
+
+      const clubLabelW = tw - 18 - rankSize - 10 - 28 - 10 - 118 - 18;
+      const clubLabelX = colX(
+        tx,
+        tw,
+        18 + rankSize + 10 + 28 + 8,
+        clubLabelW,
+        isRtl
+      );
+      ctx.save();
+      ctx.direction = isRtl ? "rtl" : "ltr";
+      ctx.textAlign = isRtl ? "right" : "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = tokens.slate700;
+      drawFittedText(
+        ctx,
+        `${clubName} · ${priceText}`,
+        isRtl ? clubLabelX + clubLabelW : clubLabelX,
+        topY + rankSize / 2 + 0.5,
+        clubLabelW,
+        14.5,
+        11.5,
+        700,
+        tokens.sansFamily
+      );
+      ctx.restore();
+
+      if (fx) {
+        const chipW = 98;
+        const fxX = colX(tx, tw, tw - 18 - chipW, chipW, isRtl);
+        drawFdrChip(
+          ctx,
+          fxX,
+          topY + 2,
+          chipW,
+          28,
+          `${fx.opponent.shortName} (${fx.isHome ? teamCopy.homeShort : teamCopy.awayShort})`,
+          fx.difficulty,
+          tokens
+        );
+      }
+
+      // Center Band: HUGE 136px HD Portrait + Player Name + Position/Own + Primary Goal % Spotlight
+      const portraitSize = 136;
+      const portraitX = colX(tx, tw, 20, portraitSize, isRtl);
+      const portraitCenterY = ty + 136;
+
+      drawCircularPortrait(
+        ctx,
+        portrait,
+        portraitX + portraitSize / 2,
+        portraitCenterY,
+        portraitSize,
+        tokens,
+        isLeader ? tokens.pitch : tokens.slate300
+      );
+
+      const rightColW = tw - 20 - portraitSize - 18 - 20;
+      const rightColX = colX(
+        tx,
+        tw,
+        20 + portraitSize + 18,
+        rightColW,
+        isRtl
+      );
+
+      // Player Name (Large 26px)
+      ctx.save();
+      ctx.direction = isRtl ? "rtl" : "ltr";
+      ctx.textAlign = isRtl ? "right" : "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = tokens.navyDeep;
+      drawFittedText(
+        ctx,
+        pName,
+        isRtl ? rightColX + rightColW : rightColX,
+        ty + 86,
+        rightColW,
+        26,
+        17,
+        900,
+        tokens.sansFamily
+      );
+      ctx.restore();
+
+      // Position Pill + Ownership Differential Badge
+      const metaY = ty + 118;
+      const posW = 66;
+      const posX = colX(rightColX, rightColW, 0, posW, isRtl);
+      ctx.save();
+      ctx.fillStyle = posStyle.bg;
+      drawRoundRect(ctx, posX, metaY - 12, posW, 24, 7);
+      ctx.fill();
+      ctx.strokeStyle = posStyle.border;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.direction = isRtl ? "rtl" : "ltr";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = posStyle.ink;
+      drawFittedText(
+        ctx,
+        posText,
+        posX + posW / 2,
+        metaY + 0.5,
+        posW - 8,
+        12,
+        10,
+        800,
+        tokens.sansFamily
+      );
+      ctx.restore();
+
+      const ownPillW = Math.min(156, rightColW - posW - 8);
+      const ownPillX = colX(rightColX, rightColW, posW + 8, ownPillW, isRtl);
+      ctx.save();
+      ctx.fillStyle = tokenWithAlpha(tokens.pitch, 0.16);
+      drawRoundRect(ctx, ownPillX, metaY - 12, ownPillW, 24, 7);
+      ctx.fill();
+      ctx.direction = isRtl ? "rtl" : "ltr";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = tokens.pitchStrong;
+      drawFittedText(
+        ctx,
+        `${playerCopy.colOwn}: ${ownText}`,
+        ownPillX + ownPillW / 2,
+        metaY + 0.5,
+        ownPillW - 10,
+        12,
+        10,
+        800,
+        tokens.sansFamily
+      );
+      ctx.restore();
+
+      // Primary Goal % Spotlight Tray with Progress Bar
+      const spotY = ty + 144;
+      const spotH = 66;
+      ctx.save();
+      ctx.fillStyle = isLeader
+        ? tokenWithAlpha(tokens.pitch, 0.12)
+        : tokenWithAlpha(tokens.sky, 0.1);
+      drawRoundRect(ctx, rightColX, spotY, rightColW, spotH, 13);
+      ctx.fill();
+      ctx.strokeStyle = isLeader
+        ? tokenWithAlpha(tokens.pitchStrong, 0.25)
+        : tokenWithAlpha(tokens.skyStrong, 0.22);
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+
+      ctx.direction = "ltr";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = isRtl ? "right" : "left";
+      ctx.font = canvasFont(900, 28, tokens.latinSansFamily);
+      ctx.fillStyle = isLeader ? tokens.pitchStrong : tokens.skyStrong;
+      ctx.fillText(
+        `${goalPct}%`,
+        isRtl ? rightColX + rightColW - 14 : rightColX + 14,
+        spotY + 25
+      );
+
+      ctx.direction = isRtl ? "rtl" : "ltr";
+      ctx.textAlign = isRtl ? "left" : "right";
+      ctx.fillStyle = tokens.navyDeep;
+      drawFittedText(
+        ctx,
+        playerCopy.sortGoalProb,
+        isRtl ? rightColX + 14 : rightColX + rightColW - 14,
+        spotY + 25,
+        rightColW - 110,
+        14,
+        11,
+        800,
+        tokens.sansFamily
+      );
+      ctx.restore();
+
+      drawTierProgressBar(
+        ctx,
+        rightColX + 14,
+        spotY + 48,
+        rightColW - 28,
+        8,
+        p.anytimeGoalProb / maxGoal,
+        goalTier,
+        isRtl,
+        tokens
+      );
+
+      // Bottom 3 Crisp Stat Tiles (Return %, Assist %, xPts)
+      const botY = ty + 230;
+      const botH = 86;
+      const tileGap = 10;
+      const statW = (tw - 36 - tileGap * 2) / 3;
+
+      drawStatTile({
+        x: colX(tx, tw, 18, statW, isRtl),
+        y: botY,
+        w: statW,
+        h: botH,
+        label: playerCopy.colReturn,
+        value: `${retPct}%`,
+        bg: tokenWithAlpha(tokens.sky, 0.11),
+        border: tokenWithAlpha(tokens.skyStrong, 0.2),
+        valueColor: tokens.skyStrong,
+        labelColor: tokens.slate700,
+        valueSize: 25,
+        labelSize: 13,
+      });
+
+      drawStatTile({
+        x: colX(tx, tw, 18 + statW + tileGap, statW, isRtl),
+        y: botY,
+        w: statW,
+        h: botH,
+        label: playerCopy.colAssist,
+        value: assistPct,
+        bg: tokens.slate50,
+        border: tokens.slate200,
+        valueColor: tokens.navyDeep,
+        labelColor: tokens.slate700,
+        valueSize: 25,
+        labelSize: 13,
+      });
+
+      drawStatTile({
+        x: colX(tx, tw, 18 + (statW + tileGap) * 2, statW, isRtl),
+        y: botY,
+        w: statW,
+        h: botH,
+        label: playerCopy.colXpts,
+        value: xPtsText,
+        bg: tokens.navy,
+        valueColor: tokens.pitch,
+        labelColor: tokenWithAlpha(tokens.white, 0.88),
+        valueSize: 25,
+        labelSize: 13,
+      });
+    } else {
+      // --- FEATURE CARD (Row 2: #3, #4, #5) ---
+      const topY = ty + 18;
+      const rankSize = 30;
+      const rankX = colX(tx, tw, 16, rankSize, isRtl);
+      drawRankPill(ctx, rankX, topY, rankSize, rank, tokens);
+
+      if (fx) {
+        const chipW = 90;
+        const fxX = colX(tx, tw, tw - 16 - chipW, chipW, isRtl);
+        drawFdrChip(
+          ctx,
+          fxX,
+          topY + 1,
+          chipW,
+          28,
+          `${fx.opponent.shortName} (${fx.isHome ? teamCopy.homeShort : teamCopy.awayShort})`,
+          fx.difficulty,
+          tokens
+        );
+      }
+
+      // Centered Large 118px HD Portrait + Corner Club Crest Badge
+      const pSize = 118;
+      const cx = tx + tw / 2;
+      const cy = ty + 108;
+      drawCircularPortrait(ctx, portrait, cx, cy, pSize, tokens, tokens.slate300);
+
+      if (clubImg) {
+        const badgeD = 34;
+        const bx = isRtl ? cx - pSize / 2 + 12 : cx + pSize / 2 - 12;
+        const by = cy + pSize / 2 - 12;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(bx, by, badgeD / 2, 0, Math.PI * 2);
+        ctx.fillStyle = tokens.white;
+        ctx.fill();
+        ctx.strokeStyle = tokens.slate200;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+        drawContained(ctx, clubImg, bx - 12, by - 12, 24);
+      }
+
+      // Player Name + Club/Position/Price Meta
+      ctx.save();
+      ctx.direction = isRtl ? "rtl" : "ltr";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = tokens.navyDeep;
+      drawFittedText(
+        ctx,
+        pName,
+        cx,
+        ty + 188,
+        tw - 28,
+        22,
+        15,
+        900,
+        tokens.sansFamily
+      );
+
+      ctx.fillStyle = tokens.slate500;
+      drawFittedText(
+        ctx,
+        `${clubName} · ${posText} · ${priceText}`,
+        cx,
+        ty + 214,
+        tw - 28,
+        13.5,
+        11,
+        700,
+        tokens.sansFamily
+      );
+      ctx.restore();
+
+      // 2x2 Crisp Stat Grid (Goal %, Return %, xPts, Own %)
+      const gridY = ty + 234;
+      const sGap = 8;
+      const sW = (tw - 32 - sGap) / 2;
+      const sH = 56;
+
+      drawStatTile({
+        x: colX(tx, tw, 16, sW, isRtl),
+        y: gridY,
+        w: sW,
+        h: sH,
+        label: playerCopy.colGoal,
+        value: `${goalPct}%`,
+        bg: tokenWithAlpha(tokens.sky, 0.12),
+        border: tokenWithAlpha(tokens.skyStrong, 0.22),
+        valueColor: tokens.skyStrong,
+        labelColor: tokens.slate700,
+        valueSize: 21,
+        labelSize: 12,
+      });
+
+      drawStatTile({
+        x: colX(tx, tw, 16 + sW + sGap, sW, isRtl),
+        y: gridY,
+        w: sW,
+        h: sH,
+        label: playerCopy.colReturn,
+        value: `${retPct}%`,
+        bg: tokens.slate50,
+        border: tokens.slate200,
+        valueColor: tokens.navyDeep,
+        labelColor: tokens.slate700,
+        valueSize: 21,
+        labelSize: 12,
+      });
+
+      drawStatTile({
+        x: colX(tx, tw, 16, sW, isRtl),
+        y: gridY + sH + sGap,
+        w: sW,
+        h: sH,
+        label: playerCopy.colXpts,
+        value: xPtsText,
+        bg: tokens.navy,
+        valueColor: tokens.pitch,
+        labelColor: tokenWithAlpha(tokens.white, 0.88),
+        valueSize: 21,
+        labelSize: 12,
+      });
+
+      drawStatTile({
+        x: colX(tx, tw, 16 + sW + sGap, sW, isRtl),
+        y: gridY + sH + sGap,
+        w: sW,
+        h: sH,
+        label: playerCopy.colOwn,
+        value: ownText,
+        bg: tokenWithAlpha(tokens.pitch, 0.14),
+        border: tokenWithAlpha(tokens.pitchStrong, 0.25),
+        valueColor: tokens.pitchStrong,
+        labelColor: tokens.pitchStrong,
+        valueSize: 20,
+        labelSize: 12,
+      });
+    }
+  }
 
   shell.finish();
   return canvas;
@@ -2382,7 +3135,7 @@ async function renderRecapOverviewSheet(params: {
   const [portraitEntries, crestEntries] = await Promise.all([
     Promise.all(
       [...playerCodes.entries()].map(
-        async ([id, code]) => [id, await loadPlayerPortrait(code)] as const
+        async ([id, code]) => [id, await loadPlayerPortrait(code, true)] as const
       )
     ),
     Promise.all(
@@ -2395,19 +3148,19 @@ async function renderRecapOverviewSheet(params: {
   const crestMap = new Map<number, HTMLImageElement | null>(crestEntries);
 
   const outerPad = 28;
-  const canvasW = 1140;
+  const canvasW = 1160;
   const cardW = canvasW - outerPad * 2;
   const headerH = 148;
   const footerH = 44;
 
   const innerPadX = 24;
-  const innerPadY = 22;
-  const colGap = 16;
-  const rowGap = 16;
+  const innerPadY = 24;
+  const colGap = 18;
+  const rowGap = 18;
   const cols = 3;
   const rowsCount = Math.ceil(items.length / cols);
   const tileW = (cardW - innerPadX * 2 - colGap * (cols - 1)) / cols;
-  const tileH = 216;
+  const tileH = 262;
   const gridH =
     innerPadY * 2 + rowsCount * tileH + Math.max(0, rowsCount - 1) * rowGap;
   const canvasH = outerPad * 2 + headerH + gridH + footerH;
@@ -2456,7 +3209,7 @@ async function renderRecapOverviewSheet(params: {
     dict,
   });
 
-  ctx.fillStyle = tokens.slate50;
+  ctx.fillStyle = tokens.slate100;
   ctx.fillRect(shell.cardX, shell.bodyY, shell.cardW, gridH);
 
   items.forEach((item, idx) => {
@@ -2471,49 +3224,54 @@ async function renderRecapOverviewSheet(params: {
     );
     const ty = shell.bodyY + innerPadY + r * (tileH + rowGap);
 
-    // Card surface
+    // Subtle Card Elevation Shadow
+    ctx.save();
+    ctx.fillStyle = tokenWithAlpha(tokens.navyDeep, 0.08);
+    drawRoundRect(ctx, tx, ty + 4, tileW, tileH, 18);
+    ctx.fill();
+    ctx.restore();
+
+    // Card Surface with Crisp Defined Border
     ctx.save();
     ctx.fillStyle = tokens.white;
-    drawRoundRect(ctx, tx, ty, tileW, tileH, 16);
+    drawRoundRect(ctx, tx, ty, tileW, tileH, 18);
     ctx.fill();
-    ctx.strokeStyle = tokens.slate200;
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = tokenWithAlpha(tokens.navy, 0.18);
+    ctx.lineWidth = 1.75;
     ctx.stroke();
     ctx.restore();
 
-    // Row 1: Vector Icon + Label
-    const iconSize = 26;
+    // Row 1: Larger Vector Icon + Bold Prominent Card Title + Hairline Divider
+    const iconSize = 32;
     const iconX = colX(tx, tileW, 16, iconSize, isRtl);
-    drawRecapVectorIcon(ctx, iconX, ty + 16, iconSize, item.icon, tokens);
+    drawRecapVectorIcon(ctx, iconX, ty + 14, iconSize, item.icon, tokens);
 
-    const labelX = colX(
-      tx,
-      tileW,
-      16 + iconSize + 10,
-      tileW - 32 - iconSize - 10,
-      isRtl
-    );
+    const labelW = tileW - 32 - iconSize - 10;
+    const labelX = colX(tx, tileW, 16 + iconSize + 10, labelW, isRtl);
     ctx.save();
     ctx.direction = isRtl ? "rtl" : "ltr";
     ctx.textAlign = isRtl ? "right" : "left";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = tokens.slate700;
+    ctx.fillStyle = tokens.navyDeep;
     drawFittedText(
       ctx,
       item.label,
-      isRtl ? labelX + (tileW - 32 - iconSize - 10) : labelX,
-      ty + 29,
-      tileW - 32 - iconSize - 12,
+      isRtl ? labelX + labelW : labelX,
+      ty + 30,
+      labelW - 2,
+      18,
       14,
-      11.5,
       800,
       tokens.sansFamily
     );
     ctx.restore();
 
-    // Row 2: Avatar / Club Crest + Name + Club Subtitle
-    const midY = ty + 96;
-    const mediaSize = 58;
+    ctx.fillStyle = tokens.slate200;
+    ctx.fillRect(tx + 16, ty + 55, tileW - 32, 1);
+
+    // Row 2: Enlarged HD Portrait / Club Crest + Larger Name & Club Subtitle
+    const midY = ty + 118;
+    const mediaSize = 84;
     const mediaX = colX(tx, tileW, 16, mediaSize, isRtl);
     const textW = tileW - 32 - mediaSize - 14;
     const textBoxX = colX(tx, tileW, 16 + mediaSize + 14, textW, isRtl);
@@ -2526,7 +3284,8 @@ async function renderRecapOverviewSheet(params: {
         mediaX + mediaSize / 2,
         midY,
         mediaSize,
-        tokens
+        tokens,
+        tokens.slate300
       );
 
       const pName = locale === "ar" ? p.webNameAr || p.webName : p.webName;
@@ -2539,16 +3298,16 @@ async function renderRecapOverviewSheet(params: {
         ctx,
         pName,
         isRtl ? textBoxX + textW : textBoxX,
-        midY - 10,
+        midY - 13,
         textW,
-        18,
-        13.5,
+        21,
+        15,
         800,
         tokens.sansFamily
       );
       ctx.restore();
 
-      const miniCrest = 16;
+      const miniCrest = 19;
       const mcX = colX(textBoxX, textW, 0, miniCrest, isRtl);
       const clubImg = crestMap.get(p.team.id) ?? null;
       if (clubImg) {
@@ -2571,10 +3330,10 @@ async function renderRecapOverviewSheet(params: {
         ctx,
         clubDisplayName(p.team, locale, dict),
         isRtl ? clubNameX + (textW - miniCrest - 6) : clubNameX,
-        midY + 14,
+        midY + 15.5,
         textW - miniCrest - 8,
-        13,
-        10.5,
+        14.5,
+        11.5,
         600,
         tokens.sansFamily
       );
@@ -2582,7 +3341,7 @@ async function renderRecapOverviewSheet(params: {
     } else if (item.kind === "club" && item.club) {
       const cImg = crestMap.get(item.club.team.id) ?? null;
       if (cImg) {
-        drawContained(ctx, cImg, mediaX + 3, midY - 26, 52);
+        drawContained(ctx, cImg, mediaX + 5, midY - 37, 74);
       }
       ctx.save();
       ctx.direction = isRtl ? "rtl" : "ltr";
@@ -2595,8 +3354,8 @@ async function renderRecapOverviewSheet(params: {
         isRtl ? textBoxX + textW : textBoxX,
         midY + 1,
         textW,
-        19,
-        14,
+        22,
+        15.5,
         800,
         tokens.sansFamily
       );
@@ -2605,20 +3364,20 @@ async function renderRecapOverviewSheet(params: {
 
     // Row 3: Full-Width Color-Coded Stat Readout Tile
     const statX = tx + 16;
-    const statY = ty + 146;
+    const statY = ty + 184;
     const statW = tileW - 32;
-    const statH = 54;
+    const statH = 60;
 
     ctx.save();
     ctx.fillStyle = item.boxBg;
-    drawRoundRect(ctx, statX, statY, statW, statH, 13);
+    drawRoundRect(ctx, statX, statY, statW, statH, 14);
     ctx.fill();
 
     // Big Stat Value on start side, Unit on end side
     ctx.direction = "ltr";
     ctx.textBaseline = "middle";
     ctx.textAlign = isRtl ? "right" : "left";
-    ctx.font = canvasFont(900, 24, tokens.latinSansFamily);
+    ctx.font = canvasFont(900, 27, tokens.latinSansFamily);
     ctx.fillStyle = item.numColor;
     ctx.fillText(
       item.statValue,
@@ -2634,9 +3393,9 @@ async function renderRecapOverviewSheet(params: {
       item.statUnit,
       isRtl ? statX + 16 : statX + statW - 16,
       statY + statH / 2 + 1,
-      statW - 120,
-      13.5,
-      11,
+      statW - 130,
+      15,
+      12,
       800,
       tokens.sansFamily
     );
@@ -2951,23 +3710,30 @@ export async function exportExpectedDataGraphic(
       tokens,
     });
     filename = `doctorfpl-expected-matches-gw${gameweekId}-${graphicLocale}.png`;
-  } else if (sheet === "players" || sheet === "differentials") {
-    const isDiff = sheet === "differentials";
-    const rows = isDiff
-      ? differentials.length > 0
+  } else if (sheet === "differentials") {
+    const diffRows =
+      differentials.length > 0
         ? differentials
-        : players.filter((p) => p.isDifferential)
-      : players;
+        : players.filter((p) => p.isDifferential);
+    canvas = await renderDifferentialsCardsSheet({
+      rows: diffRows,
+      gameweekId,
+      locale: graphicLocale,
+      dict,
+      tokens,
+    });
+    filename = `doctorfpl-expected-differentials-gw${gameweekId}-${graphicLocale}.png`;
+  } else if (sheet === "players") {
     canvas = await renderPlayersSheet({
-      rows,
-      isDifferentials: isDiff,
+      rows: players,
+      isDifferentials: false,
       gameweekId,
       playerSort,
       locale: graphicLocale,
       dict,
       tokens,
     });
-    filename = `doctorfpl-expected-${isDiff ? "differentials" : "players"}-gw${gameweekId}-${graphicLocale}.png`;
+    filename = `doctorfpl-expected-players-gw${gameweekId}-${graphicLocale}.png`;
   } else if (sheet === "recapOverview" && recap) {
     canvas = await renderRecapOverviewSheet({
       recap,

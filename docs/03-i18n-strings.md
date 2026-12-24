@@ -5382,7 +5382,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `expectedData.exportImage.titleCleanSheet` | Clean Sheet Probability — GW {gw} | نسب الكلين شيت المتوقعة — الجولة {gw} |
 | `expectedData.exportImage.titleExpectedGoals` | Expected Goals (xG) — GW {gw} | الأهداف المتوقعة (xG) — الجولة {gw} |
 | `expectedData.exportImage.titleScore2Plus` | Score 2+ Goals % — GW {gw} | احتمالية تسجيل هدفين+ — الجولة {gw} |
-| `expectedData.exportImage.titleMatches` | Match Odds & xG — GW {gw} | احتمالات المباريات والـ xG — الجولة {gw} |
+| `expectedData.exportImage.titleMatches` | Match Odds & xG — GW {gw} | احتمالات المباريات (xG) — الجولة {gw} |
 | `expectedData.exportImage.titlePlayers` | Player Goal & Return Odds — GW {gw} | نسب تسجيل ومساهمة اللاعبين — الجولة {gw} |
 | `expectedData.exportImage.titleDifferentials` | Top Differentials (<10%) — GW {gw} | أبرز الديفرينشال (أقل من 10%) — الجولة {gw} |
 | `expectedData.exportImage.titleRecapOverview` | Gameweek {gw} Recap | ملخص وأبرز نجوم الجولة {gw} |

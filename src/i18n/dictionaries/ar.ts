@@ -6837,7 +6837,7 @@ export const ar: Dictionary = {
       titleCleanSheet: "نسب الكلين شيت المتوقعة — الجولة {gw}",
       titleExpectedGoals: "الأهداف المتوقعة (xG) — الجولة {gw}",
       titleScore2Plus: "احتمالية تسجيل هدفين+ — الجولة {gw}",
-      titleMatches: "احتمالات المباريات والـ xG — الجولة {gw}",
+      titleMatches: "احتمالات المباريات (xG) — الجولة {gw}",
       titlePlayers: "نسب تسجيل ومساهمة اللاعبين — الجولة {gw}",
       titleDifferentials: "أبرز الديفرينشال (أقل من 10%) — الجولة {gw}",
       titleRecapOverview: "ملخص وأبرز نجوم الجولة {gw}",

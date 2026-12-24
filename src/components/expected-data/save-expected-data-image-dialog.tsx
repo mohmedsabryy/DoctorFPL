@@ -288,7 +288,7 @@ export function SaveExpectedDataImageDialog({
             <DialogTitle className="font-sans text-base font-extrabold text-navy-deep">
               {copy.modalTitle}
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="sr-only">
               {copy.modalDesc}
             </DialogDescription>
           </DialogHeader>
