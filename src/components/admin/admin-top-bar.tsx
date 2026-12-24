@@ -8,6 +8,7 @@ import {
   CalendarClock,
   ExternalLink,
   FilePlus2,
+  LayoutDashboard,
   Megaphone,
   Menu,
   Mic,
@@ -60,6 +61,7 @@ export function AdminTopBar({
   const exclusiveHref = localePath("ar", "/admin/exclusive-teams");
   const askMonitorHref = localePath("ar", "/admin/ask");
   const plannerIntelHref = localePath("ar", "/admin/planner-intel");
+  const homepageHref = localePath("ar", "/admin/homepage");
   const socialHref = localePath("ar", "/admin/social");
   const staffHref = localePath("ar", "/admin/staff");
   const liveSiteHref = localePath("ar", "/news");
@@ -78,6 +80,8 @@ export function AdminTopBar({
     pathname === askMonitorHref || pathname.startsWith(`${askMonitorHref}/`);
   const isPlannerIntelActive =
     pathname === plannerIntelHref || pathname.startsWith(`${plannerIntelHref}/`);
+  const isHomepageActive =
+    pathname === homepageHref || pathname.startsWith(`${homepageHref}/`);
   const isSocialActive = pathname === socialHref;
   const isStaffActive = pathname === staffHref;
   const isAdminRole = actor.role === "ADMIN";
@@ -254,6 +258,20 @@ export function AdminTopBar({
               <p className="px-2.5 text-micro font-extrabold text-white/50">
                 {copy.sidebarSettingsLabel}
               </p>
+              <Link
+                href={homepageHref}
+                onClick={onNavigate}
+                aria-current={isHomepageActive ? "page" : undefined}
+                className={cn(
+                  "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
+                  isHomepageActive
+                    ? "bg-white/14 text-pitch"
+                    : "text-white/80 hover:bg-white/8 hover:text-white"
+                )}
+              >
+                <LayoutDashboard aria-hidden="true" className="size-4 shrink-0" />
+                <span>{copy.navHomepage}</span>
+              </Link>
               <Link
                 href={socialHref}
                 onClick={onNavigate}

@@ -32,6 +32,8 @@ export const TAGS = {
   exclusiveTeams: "exclusive-teams",
   /** Written by Ask Doctor custom Q&A admin mutations. */
   askFaqs: "ask-faqs",
+  /** Written by Homepage Studio admin configuration mutations. */
+  homepage: "homepage",
 } as const;
 
 export function cachedRead<TArgs extends unknown[], TResult>(
