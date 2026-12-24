@@ -169,15 +169,22 @@ function TrendDownBadgeIcon() {
 export function ExpectedGwRecapView({
   recap,
   locale,
+  onClubMetricChange,
 }: {
   recap: ExpectedGwRecap;
   locale: Locale;
+  onClubMetricChange?: (metric: RecapClubMetric) => void;
 }) {
   const dictionary = getDictionary(locale);
   const copy = dictionary.expectedData.recap;
   const teamCopy = dictionary.expectedData.teams;
 
   const [clubMetric, setClubMetric] = useState<RecapClubMetric>(ATTACK_METRIC);
+
+  const handleClubMetricChange = (next: RecapClubMetric) => {
+    setClubMetric(next);
+    onClubMetricChange?.(next);
+  };
 
   const sortedClubs = useMemo(() => {
     const list = [...recap.clubs];
@@ -570,7 +577,7 @@ export function ExpectedGwRecapView({
                   type="button"
                   role="tab"
                   aria-selected={isAttack}
-                  onClick={() => setClubMetric(ATTACK_METRIC)}
+                  onClick={() => handleClubMetricChange(ATTACK_METRIC)}
                   className={cn(
                     "min-h-8 cursor-pointer rounded-md px-3.5 py-1.5 text-xs font-extrabold whitespace-nowrap transition-all",
                     isAttack
@@ -584,7 +591,7 @@ export function ExpectedGwRecapView({
                   type="button"
                   role="tab"
                   aria-selected={!isAttack}
-                  onClick={() => setClubMetric(DEFENCE_METRIC)}
+                  onClick={() => handleClubMetricChange(DEFENCE_METRIC)}
                   className={cn(
                     "min-h-8 cursor-pointer rounded-md px-3.5 py-1.5 text-xs font-extrabold whitespace-nowrap transition-all",
                     !isAttack

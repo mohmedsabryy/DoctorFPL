@@ -1,12 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { BarChart3, History, Shield, Target } from "lucide-react";
 import { Container } from "@/components/container";
 import { ExpectedGwRecapView } from "@/components/expected-data/expected-gw-recap";
 import { ExpectedMatchesGrid } from "@/components/expected-data/expected-matches-grid";
 import { ExpectedPlayersTable } from "@/components/expected-data/expected-players-table";
 import { ExpectedTeamsChart } from "@/components/expected-data/expected-teams-chart";
+import {
+  SaveExpectedDataImageDialog,
+  SaveExpectedDataTriggerButton,
+} from "@/components/expected-data/save-expected-data-image-dialog";
 import { useActiveLocale } from "@/components/locale-provider";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
@@ -17,12 +21,15 @@ import { fdrChipClass, sortExpectedClubRows } from "@/lib/expected-data-engine";
 import type {
   ExpectedDataDataset,
   ExpectedDataTab,
+  ExpectedPlayerRow,
+  ExpectedPlayerSort,
   ExpectedTeamMetric,
 } from "@/lib/expected-data-types";
 import { cn } from "@/lib/utils";
 
 const CLEAN_SHEET_METRIC: ExpectedTeamMetric = "cleanSheet";
 const EXPECTED_GOALS_METRIC: ExpectedTeamMetric = "expectedGoals";
+const DEFAULT_PLAYER_SORT: ExpectedPlayerSort = "goalProb";
 
 export function ExpectedDataHub({
   dataset,
@@ -50,6 +57,26 @@ export function ExpectedDataHub({
   const [teamMetric, setTeamMetric] =
     useState<ExpectedTeamMetric>(CLEAN_SHEET_METRIC);
   const [forceDiffFilter, setForceDiffFilter] = useState(false);
+  const [recapClubMetric, setRecapClubMetric] = useState<"attack" | "defence">(
+    "attack"
+  );
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [playersExportCtx, setPlayersExportCtx] = useState<{
+    rows: ReadonlyArray<ExpectedPlayerRow>;
+    sort: ExpectedPlayerSort;
+    differentialsOnly: boolean;
+  } | null>(null);
+
+  const handlePlayersExportCtx = useCallback(
+    (ctx: {
+      rows: ReadonlyArray<ExpectedPlayerRow>;
+      sort: ExpectedPlayerSort;
+      differentialsOnly: boolean;
+    }) => {
+      setPlayersExportCtx(ctx);
+    },
+    []
+  );
 
   const clubs = useMemo(
     () => dataset.clubsByGw[selectedGwId] ?? [],
@@ -132,23 +159,41 @@ export function ExpectedDataHub({
     { id: "players", label: copy.tabs.players, icon: Target },
   ];
 
+  const hasExportableData = showRecap
+    ? Boolean(dataset.latestRecap)
+    : activeTab === "teams"
+      ? clubs.length > 0
+      : activeTab === "matches"
+        ? matches.length > 0
+        : players.length > 0 || differentials.length > 0;
+
   return (
     <div className="min-h-screen bg-canvas pb-12">
       {/* Clean DoctorFPL Broadcast Stadium Header */}
       <section className="bg-hero-arena border-b border-white/10 text-white">
         <Container className="py-4 md:py-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <h1 className="font-heading text-2xl font-extrabold tracking-tight text-white sm:text-3xl md:text-display">
-                {copy.title}
-              </h1>
-              <p className="mt-0.5 text-xs text-white/70 sm:text-sm">
-                {copy.subtitle}
-              </p>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="font-heading text-2xl font-extrabold tracking-tight text-white sm:text-3xl md:text-display">
+                  {copy.title}
+                </h1>
+                <p className="mt-0.5 text-xs text-white/70 sm:text-sm">
+                  {copy.subtitle}
+                </p>
+              </div>
+
+              <div className="shrink-0 sm:hidden">
+                <SaveExpectedDataTriggerButton
+                  locale={locale}
+                  disabled={!hasExportableData}
+                  onClick={() => setExportDialogOpen(true)}
+                />
+              </div>
             </div>
 
-            {/* Single-Row Gameweek Switcher + Full GW Recap Pill (Crisp Sans Typography) */}
-            <div className="ask-no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
+            {/* Single-Row Gameweek Switcher + Full GW Recap Pill + Save Image CTA */}
+            <div className="ask-no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:gap-2 sm:pb-0">
               {dataset.latestRecap ? (
                 <button
                   type="button"
@@ -193,6 +238,14 @@ export function ExpectedDataHub({
                     </button>
                   );
                 })}
+              </div>
+
+              <div className="hidden shrink-0 sm:block">
+                <SaveExpectedDataTriggerButton
+                  locale={locale}
+                  disabled={!hasExportableData}
+                  onClick={() => setExportDialogOpen(true)}
+                />
               </div>
             </div>
           </div>
@@ -399,7 +452,11 @@ export function ExpectedDataHub({
       {/* Main Content Container */}
       <Container className="mt-4 space-y-4 sm:mt-5 sm:space-y-5">
         {showRecap && dataset.latestRecap ? (
-          <ExpectedGwRecapView recap={dataset.latestRecap} locale={locale} />
+          <ExpectedGwRecapView
+            recap={dataset.latestRecap}
+            locale={locale}
+            onClubMetricChange={setRecapClubMetric}
+          />
         ) : (
           <>
             {/* Crisp 3-Tab Switcher (Zero Truncation on Any Screen) */}
@@ -461,12 +518,39 @@ export function ExpectedDataHub({
                   setShowRecap(false);
                   setSelectedGwId(gwId);
                 }}
+                onExportContextChange={handlePlayersExportCtx}
                 locale={locale}
               />
             )}
           </>
         )}
       </Container>
+
+      <SaveExpectedDataImageDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        locale={locale}
+        gameweekId={selectedGwId}
+        showRecap={showRecap}
+        activeTab={activeTab}
+        teamMetric={teamMetric}
+        clubs={clubs}
+        matches={matches}
+        players={
+          activeTab === "players" && playersExportCtx
+            ? playersExportCtx.rows
+            : players
+        }
+        differentials={differentials}
+        differentialsOnly={
+          activeTab === "players" && playersExportCtx
+            ? playersExportCtx.differentialsOnly
+            : forceDiffFilter
+        }
+        playerSort={playersExportCtx?.sort ?? DEFAULT_PLAYER_SORT}
+        recap={dataset.latestRecap}
+        recapClubMetric={recapClubMetric}
+      />
     </div>
   );
 }

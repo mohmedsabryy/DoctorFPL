@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpDown,
@@ -80,6 +80,7 @@ export function ExpectedPlayersTable({
   playerPropsGameweekId,
   initialDifferentialsOnly = false,
   onSelectGameweek,
+  onExportContextChange,
   locale,
 }: {
   players: ReadonlyArray<ExpectedPlayerRow>;
@@ -88,6 +89,11 @@ export function ExpectedPlayersTable({
   playerPropsGameweekId: number | null;
   initialDifferentialsOnly?: boolean;
   onSelectGameweek: (gwId: number) => void;
+  onExportContextChange?: (ctx: {
+    rows: ReadonlyArray<ExpectedPlayerRow>;
+    sort: ExpectedPlayerSort;
+    differentialsOnly: boolean;
+  }) => void;
   locale: Locale;
 }) {
   const dict = getDictionary(locale);
@@ -156,6 +162,14 @@ export function ExpectedPlayersTable({
 
   const shownRows = filtered.slice(0, visibleCount);
   const remainingCount = Math.max(0, filtered.length - shownRows.length);
+
+  useEffect(() => {
+    onExportContextChange?.({
+      rows: filtered,
+      sort,
+      differentialsOnly,
+    });
+  }, [filtered, sort, differentialsOnly, onExportContextChange]);
   const hasFilters =
     search.trim().length > 0 ||
     position !== ALL_POS_KEY ||

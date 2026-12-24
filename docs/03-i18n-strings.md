@@ -5358,6 +5358,43 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `expectedData.players.switchToActivePropsGw` | View GW {gw} Players | عرض لاعبي الجولة {gw} |
 | `expectedData.players.emptyState` | No player probabilities available yet. | لا توجد احتمالات متاحة للاعبين حاليًا. |
 
+#### expectedData.exportImage
+
+| Key | English | العربية |
+|---|---|---|
+| `expectedData.exportImage.trigger` | Save as Image | حفظ كصورة |
+| `expectedData.exportImage.triggerShort` | Save Image | حفظ صورة |
+| `expectedData.exportImage.modalTitle` | Save Expected Data Graphic | حفظ صورة البيانات المتوقعة |
+| `expectedData.exportImage.modalDesc` | High-resolution DoctorFPL graphic ready to download or share. | صورة عالية الدقة ومرتبة بهوية DoctorFPL جاهزة للحفظ والمشاركة. |
+| `expectedData.exportImage.graphicLangLabel` | Graphic Language | لغة الصورة |
+| `expectedData.exportImage.previewAlt` | DoctorFPL Expected Data graphic preview | معاينة صورة البيانات المتوقعة من DoctorFPL |
+| `expectedData.exportImage.downloadPng` | Download | تحميل |
+| `expectedData.exportImage.copyImage` | Copy | نسخ |
+| `expectedData.exportImage.shareImage` | Share | مشاركة |
+| `expectedData.exportImage.downloadedToast` | Image saved! | تم حفظ الصورة بنجاح! |
+| `expectedData.exportImage.copiedToast` | Image copied to clipboard! | تم نسخ الصورة للحافظة! |
+| `expectedData.exportImage.exportError` | Couldn't generate the image right now. | تعذر تجهيز الصورة حاليًا. |
+| `expectedData.exportImage.gwBadge` | GW {gw} | الجولة {gw} |
+| `expectedData.exportImage.seasonFooter` | 2026/27 Premier League · Expected Data | الدوري الإنجليزي 2026/27 · البيانات المتوقعة |
+| `expectedData.exportImage.clubsCountBadge` | {count} Clubs | {count} نادي |
+| `expectedData.exportImage.matchesCountBadge` | {count} Matches | {count} مباريات |
+| `expectedData.exportImage.topPlayersBadge` | Top {count} | أفضل {count} |
+| `expectedData.exportImage.titleCleanSheet` | Clean Sheet Probability — GW {gw} | نسب الكلين شيت المتوقعة — الجولة {gw} |
+| `expectedData.exportImage.titleExpectedGoals` | Expected Goals (xG) — GW {gw} | الأهداف المتوقعة (xG) — الجولة {gw} |
+| `expectedData.exportImage.titleScore2Plus` | Score 2+ Goals % — GW {gw} | احتمالية تسجيل هدفين+ — الجولة {gw} |
+| `expectedData.exportImage.titleMatches` | Match Odds & xG — GW {gw} | احتمالات المباريات والـ xG — الجولة {gw} |
+| `expectedData.exportImage.titlePlayers` | Player Goal & Return Odds — GW {gw} | نسب تسجيل ومساهمة اللاعبين — الجولة {gw} |
+| `expectedData.exportImage.titleDifferentials` | Top Differentials (<10%) — GW {gw} | أبرز الديفرينشال (أقل من 10%) — الجولة {gw} |
+| `expectedData.exportImage.titleRecapOverview` | Gameweek {gw} Recap | ملخص وأبرز نجوم الجولة {gw} |
+| `expectedData.exportImage.titleRecapAttack` | GW {gw} Actual Attack (xG) | أقوى هجوم للأندية (xG) — الجولة {gw} |
+| `expectedData.exportImage.titleRecapDefence` | GW {gw} Actual Defence (xGC) | أقوى دفاع للأندية (xGC) — الجولة {gw} |
+| `expectedData.exportImage.sheetPlayersAll` | Top 15 | أفضل 15 |
+| `expectedData.exportImage.sheetPlayersDiff` | Differentials | الديفرينشال |
+| `expectedData.exportImage.sheetRecapOverview` | GW Stars | نجوم الجولة |
+| `expectedData.exportImage.sheetRecapAttack` | Club xG | هجوم xG |
+| `expectedData.exportImage.sheetRecapDefence` | Club xGC | دفاع xGC |
+| `expectedData.exportImage.emptySheet` | No data available to export for this view yet. | لا توجد بيانات متاحة للتصدير في هذا القسم حاليًا. |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -5394,4 +5431,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_5697 keys, generated from `src/i18n/dictionaries/en.ts`._
+_5729 keys, generated from `src/i18n/dictionaries/en.ts`._
