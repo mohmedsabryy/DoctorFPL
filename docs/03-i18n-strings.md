@@ -606,7 +606,9 @@ numeral systems inside one table destroys column scanning.
 | `footer.newsLink` | News, Leaks & Tips | الأخبار والتسريبات والنصائح |
 | `footer.fdrLink` | FDR Matrix | مصفوفة الصعوبة (FDR) |
 | `footer.fdrSoon` | FDR Matrix (Soon) | جدول الصعوبة FDR (قريبًا) |
-| `footer.legalHeading` | Legal | الخصوصية والشروط |
+| `footer.legalHeading` | About & Legal | عن المنصة والخصوصية |
+| `footer.aboutLink` | About DoctorFPL | من نحن |
+| `footer.contactLink` | Contact Us | تواصل معنا |
 | `footer.privacyLink` | Privacy Policy | سياسة الخصوصية |
 | `footer.termsLink` | Terms of Service | شروط الاستخدام |
 | `footer.followHeading` | Follow DoctorFPL | تابع دكتور فانتازي |
@@ -646,6 +648,8 @@ numeral systems inside one table destroys column scanning.
 | `metadata.titles.planner` | FPL Multi-Gameweek Team Planner — DoctorFPL | تشكيلتي والتخطيط للجولات — DoctorFPL |
 | `metadata.titles.privacy` | Privacy Policy & Data Deletion — DoctorFPL | سياسة الخصوصية وحذف البيانات — DoctorFPL |
 | `metadata.titles.terms` | Terms of Service — DoctorFPL | شروط الاستخدام — DoctorFPL |
+| `metadata.titles.about` | About DoctorFPL — Independent Fantasy Premier League Hub | من نحن — DoctorFPL منصة فانتازي الدوري الإنجليزي |
+| `metadata.titles.contact` | Contact DoctorFPL — Support, Feedback & Partnerships | تواصل معنا — DoctorFPL للدعم والمقترحات والشراكات |
 
 #### metadata.descriptions
 
@@ -658,6 +662,8 @@ numeral systems inside one table destroys column scanning.
 | `metadata.descriptions.planner` | Plan multi-gameweek FPL transfers, chips, captaincy, selling prices, and expected points (xPts) with unlimited saved drafts — free in English and Arabic. | خطّط لتشكيلتك وتبديلاتك القادمة وخواص الفانتازي وأسعار البيع والنقاط المتوقعة (xPts) مع حفظ مسودات غير محدودة مجاناً. |
 | `metadata.descriptions.privacy` | How DoctorFPL handles account data, Google/Facebook sign-in, FPL Manager IDs, Telegram alerts, cookies, and instant self-service account & data deletion. | كيف يتعامل DoctorFPL مع بيانات حسابك، تسجيل الدخول بجوجل وفيسبوك، رقم الـ FPL ID، تنبيهات تليجرام، وطريقة حذف الحساب والبيانات فورًا. |
 | `metadata.descriptions.terms` | Terms of Service for using DoctorFPL, an independent Fantasy Premier League companion hub. | شروط استخدام منصة DoctorFPL المستقلة لأدوات وإحصائيات فانتازي الدوري الإنجليزي. |
+| `metadata.descriptions.about` | Learn about DoctorFPL — our mission, independent Fantasy Premier League analytics engine, live matchday tools, and bilingual community in Arabic and English. | تعرّف على منصة DoctorFPL — رؤيتنا، أدوات فانتازي الدوري الإنجليزي التحليلية المباشرة، وخدماتنا للمديرين بالعربية والإنجليزية. |
+| `metadata.descriptions.contact` | Reach the DoctorFPL team for support, bug reports, data questions, or partnerships at contact@doctorfpl.com. | تواصل مع فريق DoctorFPL للدعم الفني أو الإبلاغ عن مشكلة أو المقترحات والشراكات عبر contact@doctorfpl.com. |
 
 #### metadata.og
 
@@ -5115,6 +5121,65 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `legal.terms.s5Title` | 5. Changes & Contact | 5. التحديثات والتواصل |
 | `legal.terms.s5P1` | We may update these Terms as DoctorFPL evolves. Continued use of the site after updates constitutes acceptance of the revised Terms. For questions, contact {email}. | قد نقوم بتحديث هذه الشروط مع تطور خدمات المنصة، ويُعد استمرارك في الاستخدام موافقة على النسخة المحدثة. لأي استفسار، تواصل معنا عبر {email}. |
 
+#### legal.about
+
+| Key | English | العربية |
+|---|---|---|
+| `legal.about.badge` | ABOUT DOCTORFPL | عن دكتور فانتازي |
+| `legal.about.title` | Built for Managers Who Want Clearer FPL Decisions | منصة مصممة لقرارات فانتازي أذكى قبل كل ديدلاين |
+| `legal.about.subtitle` | DoctorFPL is an independent Fantasy Premier League analytics and editorial platform built from scratch for Arabic and English managers worldwide. | DoctorFPL منصة تحليلية وتحريرية مستقلة لفانتازي الدوري الإنجليزي، صُمّمت من الصفر لخدمة مجتمع الفانتازي بالعربية والإنجليزية. |
+| `legal.about.missionTitle` | Our Mission | رسالتنا |
+| `legal.about.missionBody` | Every gameweek comes down to a handful of critical calls — who to captain, when to roll a free transfer, whether to jump before a price rise, and how live goals swing your mini-league rank. DoctorFPL brings all of those answers together in one fast, distraction-free bilingual hub without paywalls or cluttered spreadsheets. | كل جولة في الفانتازي تُحسم بقرارات قليلة لكنها فارقة: اختيار الكابتن، توقيت التبديل أو التوفير (Roll)، التحرك قبل تغير الأسعار، ومتابعة تأثير الأهداف على ترتيبك ودورياتك لحظة بلحظة. يجمع DoctorFPL كل هذه الأدوات والبيانات في مكان واحد سريع وواضح بدون تعقيد أو اشتراكات إجبارية. |
+| `legal.about.whatWeBuildTitle` | What You Get on DoctorFPL | ماذا نقدم في DoctorFPL؟ |
+| `legal.about.pillar1Title` | Live Rank & Matchday Engine | الترتيب المباشر ومحرك المباريات الحي |
+| `legal.about.pillar1Body` | Real-time overall and mini-league rank tracking, live provisional bonus points (BPS), effective ownership (EO) threats, and What-If match simulations updated every few seconds. | متابعة فورية للترتيب العام ودورياتك الخاصة، البونص المؤقت (BPS)، نسب الملكية الفعّالة (EO)، ومحاكاة «ماذا لو» لكل هدف وكلين شيت لحظة بلحظة. |
+| `legal.about.pillar2Title` | Team Planner & Expected Data | مخطط التشكيلة والبيانات المتوقعة |
+| `legal.about.pillar2Body` | Multi-gameweek transfer planning with exact selling prices, chip strategy, expected points (xPts), fixture difficulty (FDR), and clean-sheet / goalscorer probability models. | تخطيط ذكي للتبديلات والخواص لعدة جولات قادمة بحساب دقيق لأسعار البيع، النقاط المتوقعة (xPts)، مصفوفة صعوبة الجدول (FDR)، واحتمالات الكلين شيت والتسجيل. |
+| `legal.about.pillar3Title` | Scout Intelligence & Pressers | المؤتمرات الصحفية وتوقعات التشكيلات |
+| `legal.about.pillar3Body` | Curated Premier League press conference takeaways, injury & suspension tracking, predicted starting lineups, price-change forecasts, and exclusive elite manager teams. | ملخصات المؤتمرات الصحفية للمدربين، متابعة الإصابات والإيقافات، التشكيلات المتوقعة، توقعات تغير الأسعار اليومية، وتشكيلات نجوم وخبراء الفانتازي. |
+| `legal.about.pillar4Title` | Bilingual Community & Instant Alerts | تجربة عربية وإنجليزية وتنبيهات فورية |
+| `legal.about.pillar4Body` | First-class Arabic (RTL) and English (LTR) experience paired with optional Telegram deadline, price-change, and live match alerts. | واجهة مصممة باحترافية للغتين العربية والإنجليزية مع تنبيهات تليجرام اختيارية للديدلاين وتغيرات الأسعار وأهداف لاعبيك. |
+| `legal.about.independenceTitle` | Editorial & Platform Independence | استقلالية المنصة وإخلاء المسؤولية |
+| `legal.about.independenceBody` | DoctorFPL (doctorfpl.com) is an independent community project created and operated by Fantasy Premier League enthusiasts. We are not affiliated with, endorsed by, or officially connected to the Premier League or Fantasy Premier League. All projections and articles are independent analytical opinions. | منصة DoctorFPL (doctorfpl.com) مشروع مجتمعي مستقل يديره فريق شغوف بفانتازي الدوري الإنجليزي، وليست تابعة رسميًا أو معتمدة من رابطة الدوري الإنجليزي الممتاز أو موقع Fantasy Premier League. جميع التوقعات والتحليلات المنشورة تمثل اجتهادًا تحليليًا مستقلًا. |
+| `legal.about.ctaExplore` | Explore Live Tools | استكشف الأدوات الحية |
+| `legal.about.ctaContact` | Contact Our Team | تواصل مع الفريق |
+
+#### legal.contact
+
+| Key | English | العربية |
+|---|---|---|
+| `legal.contact.badge` | CONTACT & SUPPORT | التواصل والدعم |
+| `legal.contact.title` | Get in Touch with DoctorFPL | تواصل مع فريق DoctorFPL |
+| `legal.contact.subtitle` | Have a question, found a bug, want to suggest a feature, or interested in a partnership? Send us a message directly and our team will reply by email. | عندك استفسار، لاحظت مشكلة تقنية، حابب تقترح ميزة جديدة، أو بخصوص شراكة وإعلانات؟ ابعتلنا رسالتك مباشرة وهنرد عليك على بريدك الإلكتروني. |
+| `legal.contact.directTitle` | Direct Email | البريد الرسمي المباشر |
+| `legal.contact.directHint` | Prefer your own mail app? Email us anytime: | تفضل المراسلة من بريدك مباشرة؟ راسلنا في أي وقت: |
+| `legal.contact.copyEmail` | Copy email | نسخ البريد |
+| `legal.contact.copiedEmail` | Copied! | تم النسخ! |
+| `legal.contact.responseNote` | Typical reply time: within 24–48 hours. | متوسط وقت الرد: خلال 24 إلى 48 ساعة. |
+| `legal.contact.socialTitle` | Official Channels | القنوات الرسمية |
+| `legal.contact.socialBody` | For breaking pre-deadline team news, price alerts, and daily FPL updates, follow our official channels in the footer below. | لأخبار الجولات العاجلة وتنبيهات الأسعار والتسريبات قبل الديدلاين، تابع قنواتنا الرسمية بالأسفل. |
+| `legal.contact.formTitle` | Send a Message | أرسل رسالتك |
+| `legal.contact.nameLabel` | Your Name | الاسم |
+| `legal.contact.namePlaceholder` | e.g. Mohamed Sabry | مثال: محمد صبري |
+| `legal.contact.emailLabel` | Email Address | البريد الإلكتروني |
+| `legal.contact.emailPlaceholder` | you@example.com | you@example.com |
+| `legal.contact.topicLabel` | Topic | موضوع الرسالة |
+| `legal.contact.topicSupport` | General Question / Support | استفسار عام / دعم فني |
+| `legal.contact.topicBug` | Bug Report / Data Issue | الإبلاغ عن مشكلة أو خطأ في البيانات |
+| `legal.contact.topicFeature` | Feature Suggestion | اقتراح ميزة جديدة |
+| `legal.contact.topicPartnership` | Sponsorship / Partnership | إعلانات / رعاية وشراكات |
+| `legal.contact.topicPrivacy` | Privacy / Data Request | الخصوصية أو طلب حذف بيانات |
+| `legal.contact.messageLabel` | Message | الرسالة |
+| `legal.contact.messagePlaceholder` | Tell us how we can help — include your page link or FPL Manager ID if relevant. | اكتب تفاصيل رسالتك هنا — ويمكنك إضافة رابط الصفحة أو رقم فريقك في الفانتازي لو كان مرتبطًا بالمشكلة. |
+| `legal.contact.submitCta` | Send Message | إرسال الرسالة |
+| `legal.contact.sendingCta` | Sending... | جاري الإرسال... |
+| `legal.contact.successTitle` | Message sent! | تم إرسال رسالتك بنجاح! |
+| `legal.contact.successBody` | Thanks for reaching out to DoctorFPL. We received your message and will reply to your email shortly. | شكرًا لتواصلك مع DoctorFPL. استلمنا رسالتك وسنرد عليك على بريدك الإلكتروني في أقرب وقت. |
+| `legal.contact.sendAnother` | Send another message | إرسال رسالة أخرى |
+| `legal.contact.errorValidation` | Please fill in your name, a valid email address, and a message of at least 10 characters. | يرجى كتابة الاسم وبريد إلكتروني صحيح ورسالة لا تقل عن 10 أحرف. |
+| `legal.contact.errorRateLimit` | Too many messages sent recently. Please wait a few minutes and try again. | تم إرسال عدة رسائل مؤخرًا. يرجى الانتظار بضع دقائق ثم المحاولة مجددًا. |
+| `legal.contact.errorGeneric` | Could not send your message right now. Please email us directly at {email}. | تعذر إرسال الرسالة الآن. يمكنك مراسلتنا مباشرة على {email}. |
+
 ### 3.29 expectedData
 
 | Key | English | العربية |
@@ -5248,4 +5313,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_5566 keys, generated from `src/i18n/dictionaries/en.ts`._
+_5621 keys, generated from `src/i18n/dictionaries/en.ts`._

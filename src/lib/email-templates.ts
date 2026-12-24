@@ -184,3 +184,48 @@ export function verifyEmailAddress({
     text: `Welcome ${name},\n\nConfirm your email by opening this link:\n${url}\n\nDoctorFPL`,
   };
 }
+
+export function contactSubmissionEmail({
+  name,
+  email,
+  topic,
+  locale,
+  message,
+}: {
+  name: string;
+  email: string;
+  topic: string;
+  locale: string;
+  message: string;
+}): RenderedEmail {
+  const safeName = escapeHtml(name);
+  const safeEmail = escapeHtml(email);
+  const safeTopic = escapeHtml(topic);
+  const safeLocale = escapeHtml(locale);
+  const safeMsg = escapeHtml(message).replace(/\n/g, "<br />");
+
+  return {
+    subject: `[DoctorFPL Contact · ${topic}] ${name}`,
+    html: `<!doctype html>
+<html dir="ltr" lang="en">
+  <body style="margin:0;padding:24px;background-color:${PAGE_BG};font-family:Arial,Helvetica,sans-serif;color:${NAVY};">
+    <div style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid ${BORDER};border-radius:12px;overflow:hidden;">
+      <div style="background:${NAVY};color:#FFFFFF;padding:16px 24px;font-size:18px;font-weight:bold;">
+        DoctorFPL · Contact Message (${safeTopic})
+      </div>
+      <div style="padding:24px;font-size:14px;line-height:1.6;">
+        <p style="margin:0 0 12px 0;">
+          <strong>Name:</strong> ${safeName}<br />
+          <strong>Email:</strong> <a href="mailto:${safeEmail}" style="color:${SKY};">${safeEmail}</a><br />
+          <strong>Topic:</strong> ${safeTopic}<br />
+          <strong>Locale:</strong> ${safeLocale}
+        </p>
+        <hr style="border:none;border-top:1px solid ${BORDER};margin:16px 0;" />
+        <div style="color:#1E293B;white-space:normal;">${safeMsg}</div>
+      </div>
+    </div>
+  </body>
+</html>`,
+    text: `DoctorFPL Contact Message\nName: ${name}\nEmail: ${email}\nTopic: ${topic}\nLocale: ${locale}\n\n${message}`,
+  };
+}

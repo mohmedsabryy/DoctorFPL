@@ -47,6 +47,18 @@ export function SiteFooterView({
           <p>{copy.disclaimer}</p>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Link
+              href={localePath(locale, "/about")}
+              className="transition-colors hover:text-navy"
+            >
+              {copy.aboutLink}
+            </Link>
+            <Link
+              href={localePath(locale, "/contact")}
+              className="transition-colors hover:text-navy"
+            >
+              {copy.contactLink}
+            </Link>
+            <Link
               href={localePath(locale, "/privacy")}
               className="transition-colors hover:text-navy"
             >
@@ -372,6 +384,22 @@ export function SiteFooterView({
               {copy.legalHeading}
             </h2>
             <ul className="mt-3 flex flex-col gap-2.5 text-sm text-white/80">
+              <li>
+                <Link
+                  href={localePath(locale, "/about")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {copy.aboutLink}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href={localePath(locale, "/contact")}
+                  className="transition-colors hover:text-pitch focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+                >
+                  {copy.contactLink}
+                </Link>
+              </li>
               <li>
                 <Link
                   href={localePath(locale, "/privacy")}

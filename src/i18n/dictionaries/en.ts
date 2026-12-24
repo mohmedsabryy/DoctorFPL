@@ -839,7 +839,9 @@ export const en = {
     newsLink: "News, Leaks & Tips",
     fdrLink: "FDR Matrix",
     fdrSoon: "FDR Matrix (Soon)",
-    legalHeading: "Legal",
+    legalHeading: "About & Legal",
+    aboutLink: "About DoctorFPL",
+    contactLink: "Contact Us",
     privacyLink: "Privacy Policy",
     termsLink: "Terms of Service",
     followHeading: "Follow DoctorFPL",
@@ -874,6 +876,8 @@ export const en = {
       planner: "FPL Multi-Gameweek Team Planner — DoctorFPL",
       privacy: "Privacy Policy & Data Deletion — DoctorFPL",
       terms: "Terms of Service — DoctorFPL",
+      about: "About DoctorFPL — Independent Fantasy Premier League Hub",
+      contact: "Contact DoctorFPL — Support, Feedback & Partnerships",
     },
     descriptions: {
       fixtures:
@@ -888,6 +892,10 @@ export const en = {
         "How DoctorFPL handles account data, Google/Facebook sign-in, FPL Manager IDs, Telegram alerts, cookies, and instant self-service account & data deletion.",
       terms:
         "Terms of Service for using DoctorFPL, an independent Fantasy Premier League companion hub.",
+      about:
+        "Learn about DoctorFPL — our mission, independent Fantasy Premier League analytics engine, live matchday tools, and bilingual community in Arabic and English.",
+      contact:
+        "Reach the DoctorFPL team for support, bug reports, data questions, or partnerships at contact@doctorfpl.com.",
     },
     og: {
       badge: "FANTASY PREMIER LEAGUE HUB",
@@ -6601,6 +6609,73 @@ export const en = {
       s4P1: "You may stop using DoctorFPL or permanently delete your account at any time from your Manager Profile page. We reserve the right to suspend or terminate accounts that engage in abuse, spam, or security violations.",
       s5Title: "5. Changes & Contact",
       s5P1: "We may update these Terms as DoctorFPL evolves. Continued use of the site after updates constitutes acceptance of the revised Terms. For questions, contact {email}.",
+    },
+    about: {
+      badge: "ABOUT DOCTORFPL",
+      title: "Built for Managers Who Want Clearer FPL Decisions",
+      subtitle:
+        "DoctorFPL is an independent Fantasy Premier League analytics and editorial platform built from scratch for Arabic and English managers worldwide.",
+      missionTitle: "Our Mission",
+      missionBody:
+        "Every gameweek comes down to a handful of critical calls — who to captain, when to roll a free transfer, whether to jump before a price rise, and how live goals swing your mini-league rank. DoctorFPL brings all of those answers together in one fast, distraction-free bilingual hub without paywalls or cluttered spreadsheets.",
+      whatWeBuildTitle: "What You Get on DoctorFPL",
+      pillar1Title: "Live Rank & Matchday Engine",
+      pillar1Body:
+        "Real-time overall and mini-league rank tracking, live provisional bonus points (BPS), effective ownership (EO) threats, and What-If match simulations updated every few seconds.",
+      pillar2Title: "Team Planner & Expected Data",
+      pillar2Body:
+        "Multi-gameweek transfer planning with exact selling prices, chip strategy, expected points (xPts), fixture difficulty (FDR), and clean-sheet / goalscorer probability models.",
+      pillar3Title: "Scout Intelligence & Pressers",
+      pillar3Body:
+        "Curated Premier League press conference takeaways, injury & suspension tracking, predicted starting lineups, price-change forecasts, and exclusive elite manager teams.",
+      pillar4Title: "Bilingual Community & Instant Alerts",
+      pillar4Body:
+        "First-class Arabic (RTL) and English (LTR) experience paired with optional Telegram deadline, price-change, and live match alerts.",
+      independenceTitle: "Editorial & Platform Independence",
+      independenceBody:
+        "DoctorFPL (doctorfpl.com) is an independent community project created and operated by Fantasy Premier League enthusiasts. We are not affiliated with, endorsed by, or officially connected to the Premier League or Fantasy Premier League. All projections and articles are independent analytical opinions.",
+      ctaExplore: "Explore Live Tools",
+      ctaContact: "Contact Our Team",
+    },
+    contact: {
+      badge: "CONTACT & SUPPORT",
+      title: "Get in Touch with DoctorFPL",
+      subtitle:
+        "Have a question, found a bug, want to suggest a feature, or interested in a partnership? Send us a message directly and our team will reply by email.",
+      directTitle: "Direct Email",
+      directHint: "Prefer your own mail app? Email us anytime:",
+      copyEmail: "Copy email",
+      copiedEmail: "Copied!",
+      responseNote: "Typical reply time: within 24–48 hours.",
+      socialTitle: "Official Channels",
+      socialBody:
+        "For breaking pre-deadline team news, price alerts, and daily FPL updates, follow our official channels in the footer below.",
+      formTitle: "Send a Message",
+      nameLabel: "Your Name",
+      namePlaceholder: "e.g. Mohamed Sabry",
+      emailLabel: "Email Address",
+      emailPlaceholder: "you@example.com",
+      topicLabel: "Topic",
+      topicSupport: "General Question / Support",
+      topicBug: "Bug Report / Data Issue",
+      topicFeature: "Feature Suggestion",
+      topicPartnership: "Sponsorship / Partnership",
+      topicPrivacy: "Privacy / Data Request",
+      messageLabel: "Message",
+      messagePlaceholder:
+        "Tell us how we can help — include your page link or FPL Manager ID if relevant.",
+      submitCta: "Send Message",
+      sendingCta: "Sending...",
+      successTitle: "Message sent!",
+      successBody:
+        "Thanks for reaching out to DoctorFPL. We received your message and will reply to your email shortly.",
+      sendAnother: "Send another message",
+      errorValidation:
+        "Please fill in your name, a valid email address, and a message of at least 10 characters.",
+      errorRateLimit:
+        "Too many messages sent recently. Please wait a few minutes and try again.",
+      errorGeneric:
+        "Could not send your message right now. Please email us directly at {email}.",
     },
   },
   expectedData: {

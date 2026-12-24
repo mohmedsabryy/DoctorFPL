@@ -167,6 +167,8 @@ function resolveDocumentTitle(destination: string, locale: Locale): string | nul
   if (route === "/auth-error") return dictionary.metadata.titles.error;
   if (route === "/privacy") return dictionary.metadata.titles.privacy;
   if (route === "/terms") return dictionary.metadata.titles.terms;
+  if (route === "/about") return dictionary.metadata.titles.about;
+  if (route === "/contact") return dictionary.metadata.titles.contact;
 
   if (route === "/fixtures") {
     const gwParam = new URLSearchParams(rawQuery).get("gw");

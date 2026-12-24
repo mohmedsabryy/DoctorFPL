@@ -32,6 +32,8 @@ const STATIC_ROUTES: readonly StaticRouteSpec[] = [
   { path: "/dream-team", changeFrequency: "daily", priority: 0.8 },
   { path: "/exclusive-teams", changeFrequency: "daily", priority: 0.85 },
   { path: "/studio", changeFrequency: "weekly", priority: 0.7 },
+  { path: "/about", changeFrequency: "monthly", priority: 0.5 },
+  { path: "/contact", changeFrequency: "monthly", priority: 0.5 },
   { path: "/privacy", changeFrequency: "yearly", priority: 0.3 },
   { path: "/terms", changeFrequency: "yearly", priority: 0.3 },
 ];
