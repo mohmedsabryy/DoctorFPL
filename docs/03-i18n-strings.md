@@ -5160,7 +5160,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `legal.contact.socialBody` | For breaking pre-deadline team news, price alerts, and daily FPL updates, follow our official channels in the footer below. | لأخبار الجولات العاجلة وتنبيهات الأسعار والتسريبات قبل الديدلاين، تابع قنواتنا الرسمية بالأسفل. |
 | `legal.contact.formTitle` | Send a Message | أرسل رسالتك |
 | `legal.contact.nameLabel` | Your Name | الاسم |
-| `legal.contact.namePlaceholder` | e.g. Mohamed Sabry | مثال: محمد صبري |
+| `legal.contact.namePlaceholder` | Enter your name | اكتب اسمك |
 | `legal.contact.emailLabel` | Email Address | البريد الإلكتروني |
 | `legal.contact.emailPlaceholder` | you@example.com | you@example.com |
 | `legal.contact.topicLabel` | Topic | موضوع الرسالة |

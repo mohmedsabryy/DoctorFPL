@@ -6652,7 +6652,7 @@ export const en = {
         "For breaking pre-deadline team news, price alerts, and daily FPL updates, follow our official channels in the footer below.",
       formTitle: "Send a Message",
       nameLabel: "Your Name",
-      namePlaceholder: "e.g. Mohamed Sabry",
+      namePlaceholder: "Enter your name",
       emailLabel: "Email Address",
       emailPlaceholder: "you@example.com",
       topicLabel: "Topic",

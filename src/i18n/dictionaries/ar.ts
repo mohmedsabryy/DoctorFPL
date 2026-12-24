@@ -6627,7 +6627,7 @@ export const ar: Dictionary = {
         "لأخبار الجولات العاجلة وتنبيهات الأسعار والتسريبات قبل الديدلاين، تابع قنواتنا الرسمية بالأسفل.",
       formTitle: "أرسل رسالتك",
       nameLabel: "الاسم",
-      namePlaceholder: "مثال: محمد صبري",
+      namePlaceholder: "اكتب اسمك",
       emailLabel: "البريد الإلكتروني",
       emailPlaceholder: "you@example.com",
       topicLabel: "موضوع الرسالة",
