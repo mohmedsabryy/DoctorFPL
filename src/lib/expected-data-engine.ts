@@ -2,11 +2,14 @@ import { evaluateDixonColesSummary } from "@/lib/odds-math";
 import type {
   ExpectedClubRow,
   ExpectedDataRawFixture,
+  ExpectedGwRecap,
   ExpectedMatchCard,
   ExpectedMatchScorerPreview,
   ExpectedPlayerRow,
   ExpectedPlayerSort,
   ExpectedProbTier,
+  ExpectedRecapClubRow,
+  ExpectedRecapPlayerHighlight,
   ExpectedTeamMetric,
   ExpectedTeamRef,
 } from "@/lib/expected-data-types";
@@ -654,4 +657,350 @@ export function fdrChipClass(difficulty: number | null): string {
     default:
       return "bg-slate-100 text-slate-600";
   }
+}
+
+export type ExpectedRecapStatRowInput = {
+  playerId: number;
+  points: number;
+  goals: number;
+  minutes: number;
+  expectedGoals: number;
+  expectedAssists: number;
+};
+
+export type ExpectedRecapFixtureInput = {
+  fixtureId: number;
+  homeTeamId: number;
+  awayTeamId: number;
+  homeDifficulty: number | null;
+  awayDifficulty: number | null;
+  homeScore: number;
+  awayScore: number;
+};
+
+/**
+ * Computes interval-weighted Overall captaincy percentage & manager count for
+ * a player from `LiveTickSnapshotV1` (`nearBands` + `top10kEo` + `totalManagers`).
+ */
+export function estimateOverallCaptaincyFromTick(params: {
+  playerId: number;
+  totalManagers: number;
+  top10kCapTenths: number | null;
+  nearBands: ReadonlyArray<{ centerRank: number; capTenths: number }>;
+}): { count: number; pct: number } | null {
+  const { totalManagers, top10kCapTenths, nearBands } = params;
+  if (!Number.isFinite(totalManagers) || totalManagers <= 0) return null;
+
+  const points: Array<{ rank: number; frac: number }> = [];
+  if (top10kCapTenths !== null && Number.isFinite(top10kCapTenths)) {
+    points.push({ rank: 5_000, frac: clamp(top10kCapTenths / 1000, 0, 1) });
+  }
+  for (const b of nearBands) {
+    if (b.centerRank > 10_000 && Number.isFinite(b.capTenths)) {
+      points.push({
+        rank: b.centerRank,
+        frac: clamp(b.capTenths / 1000, 0, 1),
+      });
+    }
+  }
+  if (points.length === 0) return null;
+  points.sort((a, b) => a.rank - b.rank);
+
+  let weightedCap = 0;
+  let totalSpan = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const left =
+      i === 0 ? 1 : (points[i - 1]!.rank + points[i]!.rank) / 2;
+    const right =
+      i === points.length - 1
+        ? totalManagers
+        : (points[i]!.rank + points[i + 1]!.rank) / 2;
+    const span = Math.max(0, right - left);
+    weightedCap += span * points[i]!.frac;
+    totalSpan += span;
+  }
+  if (totalSpan <= 0) return null;
+
+  const overallFrac = clamp(weightedCap / totalSpan, 0, 1);
+  return {
+    count: Math.round(overallFrac * totalManagers),
+    pct: Math.round(overallFrac * 1000) / 10,
+  };
+}
+
+/**
+ * Pure deterministic builder for a finished Gameweek's Recap (`GW {n} Recap`),
+ * aggregating all 9 headline metrics + full 20-club actual `xG` & `xGC` rankings.
+ */
+export function buildExpectedGwRecap(params: {
+  gameweekId: number;
+  averageScore: number | null;
+  highestScore: number | null;
+  mostCaptainedId: number | null;
+  mostCaptainedCount?: number | null;
+  mostCaptainedPct?: number | null;
+  mostBoughtId: number | null;
+  mostBoughtCount?: number | null;
+  statRows: ReadonlyArray<ExpectedRecapStatRowInput>;
+  fixtures: ReadonlyArray<ExpectedRecapFixtureInput>;
+  teamXgcByTeamId: ReadonlyMap<number, number>;
+  teamsById: ReadonlyMap<number, ExpectedTeamRef>;
+  playersById: ReadonlyMap<number, ExpectedPlayerInput>;
+}): ExpectedGwRecap | null {
+  const {
+    gameweekId,
+    averageScore,
+    highestScore,
+    mostCaptainedId,
+    mostCaptainedCount = null,
+    mostCaptainedPct = null,
+    mostBoughtId,
+    mostBoughtCount = null,
+    statRows,
+    fixtures,
+    teamXgcByTeamId,
+    teamsById,
+    playersById,
+  } = params;
+
+  if (statRows.length === 0 && fixtures.length === 0) return null;
+
+  // Aggregate per-player totals across the GW (DGW-safe!)
+  type PlayerGwAgg = {
+    player: ExpectedPlayerInput;
+    team: ExpectedTeamRef;
+    points: number;
+    goals: number;
+    minutes: number;
+    xg: number;
+    xa: number;
+  };
+  const aggByPlayer = new Map<number, PlayerGwAgg>();
+  const teamXgSum = new Map<number, number>();
+
+  for (const r of statRows) {
+    const p = playersById.get(r.playerId);
+    if (!p) continue;
+    const team = teamsById.get(p.teamId);
+    if (!team) continue;
+
+    const prev = aggByPlayer.get(r.playerId) ?? {
+      player: p,
+      team,
+      points: 0,
+      goals: 0,
+      minutes: 0,
+      xg: 0,
+      xa: 0,
+    };
+    prev.points += r.points;
+    prev.goals += r.goals;
+    prev.minutes += r.minutes;
+    prev.xg += r.expectedGoals;
+    prev.xa += r.expectedAssists;
+    aggByPlayer.set(r.playerId, prev);
+
+    teamXgSum.set(p.teamId, (teamXgSum.get(p.teamId) ?? 0) + r.expectedGoals);
+  }
+
+  const allAggs = [...aggByPlayer.values()];
+  const playedAggs = allAggs.filter((a) => a.minutes > 0);
+
+  const toHighlight = (
+    p: ExpectedPlayerInput | undefined,
+    value: number | null,
+    pct: number | null = null
+  ): ExpectedRecapPlayerHighlight | null => {
+    if (!p) return null;
+    const team = teamsById.get(p.teamId);
+    if (!team) return null;
+    return {
+      playerId: p.id,
+      code: p.code,
+      webName: p.webName,
+      webNameAr: p.webNameAr,
+      team,
+      value,
+      pct,
+    };
+  };
+
+  const mostCaptained =
+    mostCaptainedId !== null
+      ? toHighlight(
+          playersById.get(mostCaptainedId),
+          mostCaptainedCount,
+          mostCaptainedPct
+        )
+      : null;
+  const mostBought =
+    mostBoughtId !== null
+      ? toHighlight(playersById.get(mostBoughtId), mostBoughtCount)
+      : null;
+
+  const topPointsAgg = [...allAggs].sort((a, b) => {
+    if (b.points !== a.points) return b.points - a.points;
+    return b.xg - a.xg;
+  })[0];
+  const mostPoints = topPointsAgg
+    ? toHighlight(topPointsAgg.player, topPointsAgg.points)
+    : null;
+
+  const topXgAgg = [...playedAggs].sort((a, b) => {
+    if (b.xg !== a.xg) return b.xg - a.xg;
+    return b.points - a.points;
+  })[0];
+  const mostXg =
+    topXgAgg && topXgAgg.xg > 0
+      ? toHighlight(topXgAgg.player, round2(topXgAgg.xg))
+      : null;
+
+  const topXaAgg = [...playedAggs].sort((a, b) => {
+    if (b.xa !== a.xa) return b.xa - a.xa;
+    return b.points - a.points;
+  })[0];
+  const mostXa =
+    topXaAgg && topXaAgg.xa > 0
+      ? toHighlight(topXaAgg.player, round2(topXaAgg.xa))
+      : null;
+
+  const topOverAgg = [...playedAggs]
+    .filter((a) => a.goals > 0)
+    .sort((a, b) => {
+      const da = a.goals - a.xg;
+      const db = b.goals - b.xg;
+      if (db !== da) return db - da;
+      return b.goals - a.goals;
+    })[0];
+  const xgOverperformer =
+    topOverAgg && topOverAgg.goals - topOverAgg.xg > 0
+      ? toHighlight(topOverAgg.player, round2(topOverAgg.goals - topOverAgg.xg))
+      : null;
+
+  const topUnderAgg = [...playedAggs]
+    .filter((a) => a.xg > 0)
+    .sort((a, b) => {
+      const da = a.goals - a.xg;
+      const db = b.goals - b.xg;
+      if (da !== db) return da - db;
+      return b.xg - a.xg;
+    })[0];
+  const xgUnderperformer =
+    topUnderAgg && topUnderAgg.goals - topUnderAgg.xg < 0
+      ? toHighlight(
+          topUnderAgg.player,
+          round2(topUnderAgg.goals - topUnderAgg.xg)
+        )
+      : null;
+
+  // Build Club xG & xGC rows
+  type ClubAcc = {
+    team: ExpectedTeamRef;
+    fixtures: ExpectedRecapClubRow["fixtures"];
+    goalsFor: number;
+    goalsAgainst: number;
+    oppXgFallback: number;
+  };
+  const clubMap = new Map<number, ClubAcc>();
+  const addClubSide = (
+    teamId: number,
+    opponentId: number,
+    isHome: boolean,
+    difficulty: number | null,
+    fixtureId: number,
+    gf: number,
+    ga: number
+  ) => {
+    const team = teamsById.get(teamId);
+    const opponent = teamsById.get(opponentId);
+    if (!team || !opponent) return;
+    const acc = clubMap.get(teamId) ?? {
+      team,
+      fixtures: [],
+      goalsFor: 0,
+      goalsAgainst: 0,
+      oppXgFallback: 0,
+    };
+    acc.fixtures.push({
+      fixtureId,
+      opponent,
+      isHome,
+      difficulty,
+      goalsFor: gf,
+      goalsAgainst: ga,
+    });
+    acc.goalsFor += gf;
+    acc.goalsAgainst += ga;
+    acc.oppXgFallback += teamXgSum.get(opponentId) ?? 0;
+    clubMap.set(teamId, acc);
+  };
+
+  for (const fx of fixtures) {
+    addClubSide(
+      fx.homeTeamId,
+      fx.awayTeamId,
+      true,
+      fx.homeDifficulty,
+      fx.fixtureId,
+      fx.homeScore,
+      fx.awayScore
+    );
+    addClubSide(
+      fx.awayTeamId,
+      fx.homeTeamId,
+      false,
+      fx.awayDifficulty,
+      fx.fixtureId,
+      fx.awayScore,
+      fx.homeScore
+    );
+  }
+
+  const clubs: ExpectedRecapClubRow[] = [...clubMap.values()].map((acc) => {
+    const liveXgc = teamXgcByTeamId.get(acc.team.id);
+    const xgc =
+      liveXgc !== undefined && Number.isFinite(liveXgc)
+        ? liveXgc
+        : acc.oppXgFallback;
+    return {
+      team: acc.team,
+      fixtures: acc.fixtures,
+      xg: round2(teamXgSum.get(acc.team.id) ?? 0),
+      xgc: round2(xgc),
+      goalsFor: acc.goalsFor,
+      goalsAgainst: acc.goalsAgainst,
+    };
+  });
+
+  const sortedByAttack = [...clubs].sort((a, b) => {
+    if (b.xg !== a.xg) return b.xg - a.xg;
+    return b.goalsFor - a.goalsFor;
+  });
+  const sortedByDefence = [...clubs].sort((a, b) => {
+    if (a.xgc !== b.xgc) return a.xgc - b.xgc;
+    return a.goalsAgainst - b.goalsAgainst;
+  });
+
+  const bestAttack = sortedByAttack[0]
+    ? { team: sortedByAttack[0].team, value: sortedByAttack[0].xg }
+    : null;
+  const bestDefence = sortedByDefence[0]
+    ? { team: sortedByDefence[0].team, value: sortedByDefence[0].xgc }
+    : null;
+
+  return {
+    gameweekId,
+    averageScore,
+    highestScore,
+    mostCaptained,
+    mostBought,
+    mostPoints,
+    mostXg,
+    mostXa,
+    xgOverperformer,
+    xgUnderperformer,
+    bestAttack,
+    bestDefence,
+    clubs: sortedByAttack,
+  };
 }

@@ -183,6 +183,55 @@ export type ExpectedDataRawFixture = {
   >;
 };
 
+export type ExpectedRecapPlayerHighlight = {
+  playerId: number;
+  code: number;
+  webName: string;
+  webNameAr: string | null;
+  team: ExpectedTeamRef;
+  /** Primary numeric value (points, xG, xA, delta, transfers-in count, or captain count). */
+  value: number | null;
+  /** Optional secondary percentage (e.g. overall captaincy % `0..100`). */
+  pct?: number | null;
+};
+
+export type ExpectedRecapClubHighlight = {
+  team: ExpectedTeamRef;
+  value: number;
+};
+
+export type ExpectedRecapClubRow = {
+  team: ExpectedTeamRef;
+  fixtures: Array<{
+    fixtureId: number;
+    opponent: ExpectedTeamRef;
+    isHome: boolean;
+    difficulty: number | null;
+    goalsFor: number;
+    goalsAgainst: number;
+  }>;
+  xg: number;
+  xgc: number;
+  goalsFor: number;
+  goalsAgainst: number;
+};
+
+export type ExpectedGwRecap = {
+  gameweekId: number;
+  averageScore: number | null;
+  highestScore: number | null;
+  mostCaptained: ExpectedRecapPlayerHighlight | null;
+  mostBought: ExpectedRecapPlayerHighlight | null;
+  mostPoints: ExpectedRecapPlayerHighlight | null;
+  mostXg: ExpectedRecapPlayerHighlight | null;
+  mostXa: ExpectedRecapPlayerHighlight | null;
+  xgOverperformer: ExpectedRecapPlayerHighlight | null;
+  xgUnderperformer: ExpectedRecapPlayerHighlight | null;
+  bestAttack: ExpectedRecapClubHighlight | null;
+  bestDefence: ExpectedRecapClubHighlight | null;
+  clubs: ExpectedRecapClubRow[];
+};
+
 export type ExpectedDataDataset = {
   defaultGameweekId: number;
   playerPropsGameweekId: number | null;
@@ -195,4 +244,5 @@ export type ExpectedDataDataset = {
   matchesByGw: Record<number, ExpectedMatchCard[]>;
   playersByGw: Record<number, ExpectedPlayerRow[]>;
   differentialsByGw: Record<number, ExpectedPlayerRow[]>;
+  latestRecap: ExpectedGwRecap | null;
 };

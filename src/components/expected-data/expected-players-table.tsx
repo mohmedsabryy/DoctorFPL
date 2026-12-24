@@ -233,7 +233,7 @@ export function ExpectedPlayersTable({
                 <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-lg bg-pitch-soft text-pitch-strong">
                   <Sparkles aria-hidden="true" className="size-3.5" />
                 </span>
-                <h2 className="truncate font-heading text-sm font-extrabold text-navy-deep sm:text-base">
+                <h2 className="truncate font-sans text-sm font-extrabold text-navy-deep sm:text-base">
                   {copy.differentialsHeading}
                 </h2>
               </div>
@@ -308,7 +308,7 @@ export function ExpectedPlayersTable({
 
                   <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2">
                     <div className="flex items-baseline gap-1">
-                      <span className="font-heading text-lg font-black tabular-nums text-pitch-strong">
+                      <span className="font-sans text-lg font-black tabular-nums text-pitch-strong">
                         {goalPct}%
                       </span>
                       <span className="text-chip-gw font-semibold text-muted-foreground">
@@ -316,7 +316,7 @@ export function ExpectedPlayersTable({
                       </span>
                     </div>
 
-                    <div className="text-end font-heading text-chip-gw font-bold tabular-nums text-slate-600">
+                    <div className="text-end font-sans text-chip-gw font-bold tabular-nums text-slate-600">
                       <div>
                         {diff.selectedByPercent.toFixed(1)}% ·{" "}
                         {formatPrice(diff.nowCost)}
@@ -728,7 +728,7 @@ export function ExpectedPlayersTable({
 
                         <td className="w-36 px-3 py-2.5">
                           <div className="flex items-center gap-2">
-                            <span className="w-10 font-heading text-sm font-black tabular-nums text-navy-deep">
+                            <span className="w-10 font-sans text-sm font-black tabular-nums text-navy-deep">
                               {goalPct}%
                             </span>
                             <div className="exp-mini-track flex-1">
@@ -743,7 +743,7 @@ export function ExpectedPlayersTable({
                           </div>
                         </td>
 
-                        <td className="px-3 py-2.5 text-end font-heading text-sm font-bold tabular-nums text-slate-700">
+                        <td className="px-3 py-2.5 text-end font-sans text-sm font-bold tabular-nums text-slate-700">
                           {assistPct !== null
                             ? `${assistPct}%`
                             : dict.common.notAvailable}
@@ -751,7 +751,7 @@ export function ExpectedPlayersTable({
 
                         <td className="w-36 px-3 py-2.5">
                           <div className="flex items-center gap-2">
-                            <span className="w-10 font-heading text-sm font-extrabold tabular-nums text-navy-deep">
+                            <span className="w-10 font-sans text-sm font-extrabold tabular-nums text-navy-deep">
                               {returnPct}%
                             </span>
                             <div className="exp-mini-track flex-1">
@@ -766,13 +766,13 @@ export function ExpectedPlayersTable({
                           </div>
                         </td>
 
-                        <td className="px-3 py-2.5 text-end font-heading text-sm font-black tabular-nums text-sky-strong">
+                        <td className="px-3 py-2.5 text-end font-sans text-sm font-black tabular-nums text-sky-strong">
                           {p.xPts !== null
                             ? p.xPts.toFixed(1)
                             : dict.common.notAvailable}
                         </td>
 
-                        <td className="px-3 py-2.5 text-end font-heading text-xs font-bold tabular-nums text-slate-600">
+                        <td className="px-3 py-2.5 text-end font-sans text-xs font-bold tabular-nums text-slate-600">
                           <span
                             className={cn(
                               p.isDifferential &&
@@ -783,7 +783,7 @@ export function ExpectedPlayersTable({
                           </span>
                         </td>
 
-                        <td className="px-4 py-2.5 text-end font-heading text-xs font-extrabold tabular-nums text-navy-deep">
+                        <td className="px-4 py-2.5 text-end font-sans text-xs font-extrabold tabular-nums text-navy-deep">
                           {formatPrice(p.nowCost)}
                         </td>
                       </tr>
@@ -874,7 +874,7 @@ export function ExpectedPlayersTable({
                       </div>
                     </div>
 
-                    <div className="shrink-0 text-end font-heading tabular-nums">
+                    <div className="shrink-0 text-end font-sans tabular-nums">
                       <div className="text-base font-black text-pitch-strong">
                         {goalPct}%
                       </div>
@@ -896,7 +896,7 @@ export function ExpectedPlayersTable({
                       <div className="text-chip-gw text-muted-foreground">
                         {copy.colAssist}
                       </div>
-                      <div className="font-heading font-extrabold text-navy-deep">
+                      <div className="font-sans font-extrabold text-navy-deep">
                         {assistPct !== null
                           ? `${assistPct}%`
                           : dict.common.notAvailable}
@@ -906,7 +906,7 @@ export function ExpectedPlayersTable({
                       <div className="text-chip-gw text-muted-foreground">
                         {copy.colReturn}
                       </div>
-                      <div className="font-heading font-extrabold text-navy-deep">
+                      <div className="font-sans font-extrabold text-navy-deep">
                         {returnPct}%
                       </div>
                     </div>
@@ -914,7 +914,7 @@ export function ExpectedPlayersTable({
                       <div className="text-chip-gw text-muted-foreground">
                         {copy.colXpts}
                       </div>
-                      <div className="font-heading font-extrabold text-sky-strong">
+                      <div className="font-sans font-extrabold text-sky-strong">
                         {p.xPts !== null
                           ? p.xPts.toFixed(1)
                           : dict.common.notAvailable}
@@ -926,7 +926,7 @@ export function ExpectedPlayersTable({
                       </div>
                       <div
                         className={cn(
-                          "font-heading font-extrabold",
+                          "font-sans font-extrabold",
                           p.isDifferential
                             ? "text-pitch-strong"
                             : "text-navy-deep"

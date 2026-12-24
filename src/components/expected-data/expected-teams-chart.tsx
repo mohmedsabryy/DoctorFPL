@@ -150,10 +150,11 @@ export function ExpectedTeamsChart({
         </div>
       </div>
 
-      {/* Horizontal Probability Bar Chart */}
+      {/* Horizontal Probability Bar Chart — Dedicated Desktop Fixture Column */}
       <div className="exp-surface-card overflow-hidden rounded-2xl">
         <div className="grid grid-cols-12 items-center gap-2 border-b border-border bg-slate-50/90 px-3 py-2.5 text-xs font-bold text-slate-600 sm:px-5">
-          <div className="col-span-7 sm:col-span-5">{copy.colClub}</div>
+          <div className="col-span-7 sm:col-span-3">{copy.colClub}</div>
+          <div className="hidden sm:col-span-2 sm:block">{copy.colFixture}</div>
           <div className="col-span-5 sm:col-span-4">{primaryColLabel}</div>
           <div className="hidden text-end sm:col-span-3 sm:grid sm:grid-cols-2 sm:gap-2">
             <span>{secondaryColALabel}</span>
@@ -193,11 +194,11 @@ export function ExpectedTeamsChart({
                 key={row.team.id}
                 className="grid grid-cols-12 items-center gap-2 px-3 py-3 transition-colors hover:bg-slate-50/80 sm:px-5"
               >
-                {/* Rank + Crest + Full Untruncated Club Name + Universal (H)/(A) */}
-                <div className="col-span-7 flex min-w-0 items-center gap-2 sm:col-span-5 sm:gap-2.5">
+                {/* Rank + Crest + Club Name (Mobile includes FDR Chip underneath) */}
+                <div className="col-span-7 flex min-w-0 items-center gap-2 sm:col-span-3 sm:gap-2.5">
                   <span
                     className={cn(
-                      "inline-flex size-6 shrink-0 items-center justify-center rounded-md font-heading text-xs font-extrabold tabular-nums",
+                      "inline-flex size-6 shrink-0 items-center justify-center rounded-md font-sans text-xs font-extrabold tabular-nums",
                       rankClass
                     )}
                   >
@@ -219,7 +220,7 @@ export function ExpectedTeamsChart({
                         </span>
                       ) : null}
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1 sm:hidden">
                       {row.fixtures.map((fx) => (
                         <span
                           key={fx.fixtureId}
@@ -237,6 +238,23 @@ export function ExpectedTeamsChart({
                   </div>
                 </div>
 
+                {/* Dedicated Desktop Fixture Column with Official FPL FDR Colors */}
+                <div className="hidden flex-wrap items-center gap-1 sm:col-span-2 sm:flex">
+                  {row.fixtures.map((fx) => (
+                    <span
+                      key={fx.fixtureId}
+                      dir="ltr"
+                      className={cn(
+                        "inline-flex items-center rounded px-2 py-0.5 font-sans text-xs font-extrabold",
+                        fdrChipClass(fx.difficulty)
+                      )}
+                    >
+                      {fx.opponent.shortName} (
+                      {fx.isHome ? copy.homeShort : copy.awayShort})
+                    </span>
+                  ))}
+                </div>
+
                 {/* Primary Graduated Horizontal Bar + Value */}
                 <div className="col-span-5 flex items-center gap-2 sm:col-span-4 sm:gap-3">
                   <div className="exp-bar-track flex-1">
@@ -247,7 +265,7 @@ export function ExpectedTeamsChart({
                   </div>
                   <span
                     className={cn(
-                      "w-10 shrink-0 text-end font-heading text-sm font-black tabular-nums sm:w-12 sm:text-base",
+                      "w-10 shrink-0 text-end font-sans text-sm font-black tabular-nums sm:w-12 sm:text-base",
                       tierValueClass(tier)
                     )}
                   >
@@ -256,7 +274,7 @@ export function ExpectedTeamsChart({
                 </div>
 
                 {/* Secondary Reference Stats (Desktop) */}
-                <div className="hidden text-end font-heading text-xs font-bold tabular-nums text-slate-600 sm:col-span-3 sm:grid sm:grid-cols-2 sm:gap-2">
+                <div className="hidden text-end font-sans text-xs font-bold tabular-nums text-slate-600 sm:col-span-3 sm:grid sm:grid-cols-2 sm:gap-2 sm:text-sm">
                   <span>{secondaryA}</span>
                   <span>{secondaryB}</span>
                 </div>

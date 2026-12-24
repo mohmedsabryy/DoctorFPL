@@ -5187,6 +5187,41 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `expectedData.title` | Expected Data | البيانات المتوقعة |
 | `expectedData.subtitle` | Clean Sheets, Team xG, Match Odds & Goalscorer Probabilities | نسب الكلين شيت، الأهداف المتوقعة (xG)، احتمالات المباريات واللاعبين |
 | `expectedData.gwOption` | GW {gw} | الجولة {gw} |
+| `expectedData.gwRecapOption` | GW {gw} Recap | ملخص الجولة {gw} |
+
+#### expectedData.recap
+
+| Key | English | العربية |
+|---|---|---|
+| `expectedData.recap.heading` | Gameweek {gw} Recap | ملخص الجولة {gw} |
+| `expectedData.recap.subline` | Key highlights & actual xG performance from last Gameweek | أبرز أرقام الجولة الماضية والأداء الفعلي للأندية واللاعبين |
+| `expectedData.recap.avgPoints` | Avg: {pts} | المتوسط: {pts} |
+| `expectedData.recap.highPoints` | High: {pts} | الأعلى: {pts} |
+| `expectedData.recap.mostCaptained` | Most Captained | الأكثر كابتنة |
+| `expectedData.recap.mostBought` | Most Bought | الأكثر شراءً |
+| `expectedData.recap.mostPoints` | Most Points | أعلى نقاط |
+| `expectedData.recap.mostXg` | Most xG | أعلى xG |
+| `expectedData.recap.bestAttack` | Best Attack | أقوى هجوم |
+| `expectedData.recap.xgOverperformer` | Over xG | تجاوز xG |
+| `expectedData.recap.mostXa` | Most xA | أعلى xA |
+| `expectedData.recap.bestDefence` | Best Defence | أقوى دفاع |
+| `expectedData.recap.xgUnderperformer` | Under xG | أقل من xG |
+| `expectedData.recap.unitPts` | pts | نقطة |
+| `expectedData.recap.unitCaptains` | captained | كابتن |
+| `expectedData.recap.unitBought` | bought | شراء |
+| `expectedData.recap.unitXg` | xG | xG |
+| `expectedData.recap.unitXa` | xA | xA |
+| `expectedData.recap.unitXgc` | xGC | xGC |
+| `expectedData.recap.unitDelta` | G - xG | أهداف - xG |
+| `expectedData.recap.clubChartTitle` | Actual Club xG & xGC | أداء الأندية الفعلي (xG و xGC) |
+| `expectedData.recap.metricAttack` | Attack (xG) | هجوم (xG) |
+| `expectedData.recap.metricDefence` | Defence (xGC) | دفاع (xGC) |
+| `expectedData.recap.colClub` | Club | النادي |
+| `expectedData.recap.colMatch` | Match | المباراة |
+| `expectedData.recap.colXg` | xG | xG |
+| `expectedData.recap.colXgc` | xGC | xGC |
+| `expectedData.recap.colGoals` | Goals | الأهداف |
+| `expectedData.recap.colConceded` | Conceded | استقبل |
 
 #### expectedData.tabs
 
@@ -5313,4 +5348,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_5621 keys, generated from `src/i18n/dictionaries/en.ts`._
+_5651 keys, generated from `src/i18n/dictionaries/en.ts`._

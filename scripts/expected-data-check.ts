@@ -258,6 +258,29 @@ async function main() {
     } else {
       console.log(`  INFO  No player props synced in active snapshot yet (GW ${activeGw}, diffs=${diffs.length})`);
     }
+
+    // 5. Latest Finished Gameweek Recap Integrity
+    const recap = ds.latestRecap;
+    check(
+      `Latest finished GW Recap loads cleanly (${recap ? `GW ${recap.gameweekId}` : "null"})`,
+      recap !== null &&
+        recap.mostPoints !== null &&
+        recap.mostXg !== null &&
+        recap.mostXa !== null &&
+        recap.bestAttack !== null &&
+        recap.bestDefence !== null &&
+        recap.clubs.length >= 10
+    );
+    if (recap) {
+      console.log(
+        `  GW ${recap.gameweekId} Recap preview:\n` +
+          `   • Most Points: ${recap.mostPoints?.webName} (${recap.mostPoints?.value})\n` +
+          `   • Most Captained: ${recap.mostCaptained?.webName ?? "-"} (${recap.mostCaptained?.value ?? "-"}, ${recap.mostCaptained?.pct ?? "-"}%) | Most Bought: ${recap.mostBought?.webName ?? "-"} (+${recap.mostBought?.value ?? "-"})\n` +
+          `   • Most xG: ${recap.mostXg?.webName} (${recap.mostXg?.value}) | Most xA: ${recap.mostXa?.webName} (${recap.mostXa?.value})\n` +
+          `   • Best Attack (xG): ${recap.bestAttack?.team.shortName} (${recap.bestAttack?.value}) | Best Defence (xGC): ${recap.bestDefence?.team.shortName} (${recap.bestDefence?.value})\n` +
+          `   • Over: ${recap.xgOverperformer?.webName} (+${recap.xgOverperformer?.value}) | Under: ${recap.xgUnderperformer?.webName} (${recap.xgUnderperformer?.value})\n`
+      );
+    }
   }
 
   await prisma.$disconnect();

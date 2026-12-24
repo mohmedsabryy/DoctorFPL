@@ -72,6 +72,7 @@ async function ExpectedDataStreamedContent({
   }
 
   const gwRaw = firstParam(rawSearch.gw);
+  const initialShowRecap = gwRaw === "recap" && Boolean(dataset.latestRecap);
   const parsedGw = gwRaw && /^\d+$/.test(gwRaw) ? Number(gwRaw) : null;
   const initialGwId =
     parsedGw !== null && dataset.gameweeks.some((g) => g.id === parsedGw)
@@ -89,6 +90,7 @@ async function ExpectedDataStreamedContent({
       dataset={dataset}
       initialGwId={initialGwId}
       initialTab={initialTab}
+      initialShowRecap={initialShowRecap}
       locale={locale}
     />
   );

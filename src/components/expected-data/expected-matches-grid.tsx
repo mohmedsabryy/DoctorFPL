@@ -164,7 +164,7 @@ export function ExpectedMatchesGrid({
                       shortName={match.homeTeam.shortName}
                       className="size-5 shrink-0"
                     />
-                    <span className="font-heading text-sm font-black tabular-nums text-navy-deep">
+                    <span className="font-sans text-sm font-black tabular-nums text-navy-deep">
                       {match.homeExpectedGoals.toFixed(2)}
                     </span>
                   </div>
@@ -174,7 +174,7 @@ export function ExpectedMatchesGrid({
                   </span>
 
                   <div className="flex items-center gap-1.5">
-                    <span className="font-heading text-sm font-black tabular-nums text-sky-strong">
+                    <span className="font-sans text-sm font-black tabular-nums text-sky-strong">
                       {match.awayExpectedGoals.toFixed(2)}
                     </span>
                     <TeamBadge
@@ -206,7 +206,7 @@ export function ExpectedMatchesGrid({
                       shortName={match.homeTeam.shortName}
                       className="size-5 shrink-0"
                     />
-                    <span className="font-heading text-sm font-black tabular-nums text-pitch-strong">
+                    <span className="font-sans text-sm font-black tabular-nums text-pitch-strong">
                       {homeCsPct}%
                     </span>
                   </div>
@@ -216,7 +216,7 @@ export function ExpectedMatchesGrid({
                   </span>
 
                   <div className="flex items-center gap-1.5">
-                    <span className="font-heading text-sm font-black tabular-nums text-sky-strong">
+                    <span className="font-sans text-sm font-black tabular-nums text-sky-strong">
                       {awayCsPct}%
                     </span>
                     <TeamBadge
@@ -247,7 +247,7 @@ export function ExpectedMatchesGrid({
                   <span className="text-xs font-semibold text-muted-foreground">
                     {copy.over25}
                   </span>
-                  <span className="font-heading text-sm font-black tabular-nums text-navy-deep">
+                  <span className="font-sans text-sm font-black tabular-nums text-navy-deep">
                     {over25Pct}%
                   </span>
                 </div>
@@ -264,7 +264,7 @@ export function ExpectedMatchesGrid({
                   <span className="text-xs font-semibold text-muted-foreground">
                     {copy.btts}
                   </span>
-                  <span className="font-heading text-sm font-black tabular-nums text-navy-deep">
+                  <span className="font-sans text-sm font-black tabular-nums text-navy-deep">
                     {bttsPct}%
                   </span>
                 </div>
@@ -348,7 +348,7 @@ export function ExpectedMatchesGrid({
                                       : sc.webName}
                                   </span>
                                 </div>
-                                <span className="shrink-0 font-heading text-xs font-extrabold tabular-nums text-pitch-strong">
+                                <span className="shrink-0 font-sans text-xs font-extrabold tabular-nums text-pitch-strong">
                                   {Math.round(sc.anytimeGoalProb * 100)}%
                                 </span>
                               </li>
