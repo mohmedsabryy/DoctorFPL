@@ -45,10 +45,37 @@ export function middleware(request: NextRequest) {
   }
 
   const locale = detectLocale(request);
-  const url = request.nextUrl.clone();
-  url.pathname = pathname === "/" ? `/${locale}` : `/${locale}${pathname}`;
+  const targetPath = pathname === "/" ? `/${locale}` : `/${locale}${pathname}`;
+  const targetUrl = new URL(
+    `${targetPath}${request.nextUrl.search}`,
+    resolvePublicOrigin(request)
+  );
 
-  return NextResponse.redirect(url);
+  return NextResponse.redirect(targetUrl);
+}
+
+/**
+ * Resolves the public origin behind reverse proxies (Caddy / Cloudflare).
+ * Next.js `request.nextUrl` can resolve to `localhost:3000` when the server
+ * binds to `127.0.0.1:3000`, so we honour `x-forwarded-host` / `host` first.
+ */
+function resolvePublicOrigin(request: NextRequest): string {
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  const host = forwardedHost || request.headers.get("host")?.trim();
+  if (host && !/^(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?$/i.test(host)) {
+    const proto =
+      request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+      (request.nextUrl.protocol === "http:" ? "http" : "https");
+    return `${proto}://${host}`;
+  }
+  const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (envUrl && process.env.NODE_ENV === "production") {
+    return envUrl.replace(/\/+$/, "");
+  }
+  return request.nextUrl.origin;
 }
 
 /** `xx` or `xx-YY`. Deliberately narrow so ordinary words are never mistaken. */
