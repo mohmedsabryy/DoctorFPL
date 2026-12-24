@@ -24,6 +24,7 @@ const STATIC_ROUTES: readonly StaticRouteSpec[] = [
   { path: "/fixtures", changeFrequency: "hourly", priority: 0.9 },
   { path: "/price-changes", changeFrequency: "hourly", priority: 0.9 },
   { path: "/fdr", changeFrequency: "daily", priority: 0.85 },
+  { path: "/expected-data", changeFrequency: "hourly", priority: 0.9 },
   { path: "/injuries", changeFrequency: "hourly", priority: 0.85 },
   { path: "/news", changeFrequency: "hourly", priority: 0.85 },
   { path: "/press-conferences", changeFrequency: "daily", priority: 0.8 },

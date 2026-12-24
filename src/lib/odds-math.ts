@@ -99,6 +99,11 @@ export function evaluateDixonColesSummary(
   bttsProb: number;
   homeCleanSheetProb: number;
   awayCleanSheetProb: number;
+  homeScore2PlusProb: number;
+  awayScore2PlusProb: number;
+  homeConcede2PlusProb: number;
+  awayConcede2PlusProb: number;
+  mostLikelyScore: { home: number; away: number; prob: number };
 } {
   const lh = clamp(lambdaHome, 0.15, 4.8);
   const la = clamp(lambdaAway, 0.15, 4.8);
@@ -120,6 +125,11 @@ export function evaluateDixonColesSummary(
   let btts = 0;
   let homeCs = 0;
   let awayCs = 0;
+  let homeScore2Plus = 0;
+  let awayScore2Plus = 0;
+  let bestScoreH = 1;
+  let bestScoreA = 1;
+  let bestScoreCell = -1;
 
   for (let h = 0; h <= MAX_GOALS; h += 1) {
     for (let a = 0; a <= MAX_GOALS; a += 1) {
@@ -137,10 +147,19 @@ export function evaluateDixonColesSummary(
       if (h >= 1 && a >= 1) btts += cell;
       if (a === 0) homeCs += cell;
       if (h === 0) awayCs += cell;
+      if (h >= 2) homeScore2Plus += cell;
+      if (a >= 2) awayScore2Plus += cell;
+      if (cell > bestScoreCell) {
+        bestScoreCell = cell;
+        bestScoreH = h;
+        bestScoreA = a;
+      }
     }
   }
 
   const inv = total > 0 ? 1 / total : 1;
+  const h2Plus = homeScore2Plus * inv;
+  const a2Plus = awayScore2Plus * inv;
   return {
     homeWinProb: homeWin * inv,
     drawProb: draw * inv,
@@ -149,6 +168,15 @@ export function evaluateDixonColesSummary(
     bttsProb: btts * inv,
     homeCleanSheetProb: homeCs * inv,
     awayCleanSheetProb: awayCs * inv,
+    homeScore2PlusProb: h2Plus,
+    awayScore2PlusProb: a2Plus,
+    homeConcede2PlusProb: a2Plus,
+    awayConcede2PlusProb: h2Plus,
+    mostLikelyScore: {
+      home: bestScoreH,
+      away: bestScoreA,
+      prob: Math.max(0, bestScoreCell) * inv,
+    },
   };
 }
 

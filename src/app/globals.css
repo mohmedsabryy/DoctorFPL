@@ -2704,6 +2704,10 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   background: linear-gradient(155deg, #243462 0%, #142147 58%, #0a1430 100%);
 }
 
+.sections-card-expected {
+  background: linear-gradient(155deg, #0b4a5e 0%, #0d2b52 56%, #081634 100%);
+}
+
 .sections-card-prices {
   background:
     radial-gradient(circle at 84% 82%, rgba(230, 57, 70, 0.24) 0%, rgba(230, 57, 70, 0) 54%),
@@ -5510,6 +5514,196 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
     animation: none;
   }
   .ask-starter-chip {
+    transition: none;
+  }
+}
+
+/* ===========================================================================
+   EXPECTED DATA HUB — DoctorFPL Broadcast Probability Charts, Matches & Odds
+   =========================================================================== */
+
+@keyframes expPanelReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.exp-panel-enter {
+  animation: expPanelReveal 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.exp-kpi-tile {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease-out,
+    border-color 180ms ease-out;
+}
+
+.exp-kpi-tile:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.15) 0%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.24);
+  transform: translateY(-1px);
+}
+
+.exp-kpi-tile:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.exp-surface-card {
+  background-color: var(--color-white);
+  border: 1px solid color-mix(in srgb, var(--color-navy) 9%, var(--color-slate-200));
+  box-shadow: 0 2px 10px -4px rgba(8, 22, 52, 0.07);
+}
+
+.exp-bar-track {
+  position: relative;
+  height: 0.6875rem;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: var(--color-slate-100);
+  box-shadow: inset 0 1px 2px rgba(8, 22, 52, 0.06);
+}
+
+.exp-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.exp-bar-elite {
+  background: linear-gradient(90deg, var(--color-pitch-strong) 0%, var(--color-pitch) 100%);
+}
+
+.exp-bar-strong {
+  background: linear-gradient(90deg, var(--color-action) 0%, var(--color-sky-bright) 100%);
+}
+
+.exp-bar-mid {
+  background: linear-gradient(90deg, var(--color-gold-strong) 0%, var(--color-gold) 100%);
+}
+
+.exp-bar-low {
+  background-color: var(--color-slate-300);
+}
+
+[dir="rtl"] .exp-bar-elite {
+  background: linear-gradient(270deg, var(--color-pitch-strong) 0%, var(--color-pitch) 100%);
+}
+
+[dir="rtl"] .exp-bar-strong {
+  background: linear-gradient(270deg, var(--color-action) 0%, var(--color-sky-bright) 100%);
+}
+
+[dir="rtl"] .exp-bar-mid {
+  background: linear-gradient(270deg, var(--color-gold-strong) 0%, var(--color-gold) 100%);
+}
+
+.exp-mini-track {
+  height: 0.375rem;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: var(--color-slate-100);
+}
+
+.exp-seg-home {
+  background: linear-gradient(90deg, var(--color-navy-deep) 0%, var(--color-navy-light) 100%);
+  color: var(--color-white);
+}
+
+.exp-seg-draw {
+  background-color: var(--color-slate-200);
+  color: var(--color-slate-700);
+}
+
+.exp-seg-away {
+  background: linear-gradient(90deg, var(--color-sky-strong) 0%, var(--color-sky) 100%);
+  color: var(--color-white);
+}
+
+.exp-h2h-home-bar {
+  background: linear-gradient(90deg, var(--color-navy) 0%, var(--color-navy-surface) 100%);
+}
+
+.exp-h2h-away-bar {
+  background: linear-gradient(90deg, var(--color-sky-strong) 0%, var(--color-sky-bright) 100%);
+}
+
+.exp-h2h-cs-home {
+  background: linear-gradient(90deg, var(--color-pitch-strong) 0%, var(--color-pitch) 100%);
+}
+
+.exp-h2h-cs-away {
+  background: linear-gradient(90deg, var(--color-action) 0%, var(--color-sky-bright) 100%);
+}
+
+.exp-diff-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    var(--color-white) 0%,
+    color-mix(in srgb, var(--color-pitch-soft) 38%, var(--color-white)) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-pitch-strong) 22%, var(--color-slate-200));
+  box-shadow: 0 2px 10px -4px rgba(8, 22, 52, 0.08);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms ease-out,
+    border-color 180ms ease-out;
+}
+
+.exp-diff-card::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 0.1875rem;
+  background: linear-gradient(90deg, var(--color-pitch-strong) 0%, var(--color-pitch) 100%);
+}
+
+.exp-diff-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--color-pitch-strong) 45%, var(--color-slate-200));
+  box-shadow: 0 12px 24px -14px rgba(8, 22, 52, 0.22);
+}
+
+.exp-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.exp-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.exp-accordion-inner {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exp-panel-enter,
+  .exp-kpi-tile,
+  .exp-bar-fill,
+  .exp-diff-card,
+  .exp-accordion {
+    animation: none;
     transition: none;
   }
 }

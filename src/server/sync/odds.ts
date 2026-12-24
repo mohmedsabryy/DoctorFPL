@@ -714,7 +714,7 @@ export async function syncMarketOddsAndElo(options?: {
       !forced && slot === "T12h" && pacingAfterMatch.allowBttsOnT12h;
     const wantAssists =
       (Boolean(options?.includeAssists) ||
-        (slot === "T90m" &&
+        ((slot === "T12h" || slot === "T90m") &&
           pacingAfterMatch.allowAssistsOnT90m &&
           !ledger.assistsSyncedGwIds.includes(gwId))) &&
       pacingAfterMatch.remainingCredits >= gwFixturesWithEvent.length * 2 + 40;
@@ -853,6 +853,16 @@ export async function syncMarketOddsAndElo(options?: {
             prevProp.anytimeAssistProb = conv.anytimeAssistProb;
             prevProp.impliedXaGivenStart = conv.impliedXaGivenStart;
             prevProp.updatedAt = nowIso;
+          } else {
+            nextProps[pId] = {
+              anytimeGoalProb: 0.04,
+              anytimeAssistProb: conv.anytimeAssistProb,
+              impliedXgGivenStart: 0.041,
+              impliedXaGivenStart: conv.impliedXaGivenStart,
+              bookmakersCount: quotes.length,
+              updatedAt: nowIso,
+            };
+            propPlayersUpdated += 1;
           }
         }
 

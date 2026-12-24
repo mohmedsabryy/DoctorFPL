@@ -22,6 +22,7 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const forceMatch = url.searchParams.get("forceMatch") === "1";
+    const includeAssists = url.searchParams.get("includeAssists") === "1";
     const forcePropsGwRaw = url.searchParams.get("forcePropsGw");
     const forcePropsGwId =
       forcePropsGwRaw && /^\d+$/.test(forcePropsGwRaw)
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
         : null;
 
     const summary = await runSyncJob("odds", () =>
-      syncMarketOddsAndElo({ forceMatch, forcePropsGwId })
+      syncMarketOddsAndElo({ forceMatch, forcePropsGwId, includeAssists })
     );
 
     if (

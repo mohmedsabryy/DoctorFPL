@@ -20,6 +20,7 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { useActiveLocale } from "@/components/locale-provider";
 import { NavLinks } from "@/components/nav-links";
 import {
+  ExpectedDataArtwork,
   FALLBACK_STAR_POOL,
   HorizontalSectionsCards,
   isSecondarySectionRoute,
@@ -260,28 +261,47 @@ export function SiteHeaderView({
                         </PopoverPrimitive.Close>
                       </div>
 
-                      {/* Clickable Exclusive Teams Trigger -> Expands 1x4 Horizontal Row */}
+                      {/* 50/50 Top Split: Exclusive Teams + Expected Data */}
                       <div className="mb-3">
-                        <button
-                          type="button"
-                          onClick={() => setExclusiveRowOpen((v) => !v)}
-                          aria-expanded={exclusiveRowOpen}
-                          className="sections-card-exclusive flex h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3.5 text-white shadow-xs transition-all hover:brightness-110 active:scale-[0.99]"
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <ExclusiveTeamsArtwork className="h-9 w-13 shrink-0" />
-                            <span className="text-sm font-extrabold text-white">
-                              {dictionary.nav.exclusiveTeams}
-                            </span>
-                          </div>
-                          <ChevronDown
-                            aria-hidden="true"
-                            className={cn(
-                              "size-4 shrink-0 text-gold transition-transform duration-200",
-                              exclusiveRowOpen && "rotate-180"
-                            )}
-                          />
-                        </button>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setExclusiveRowOpen((v) => !v)}
+                            aria-expanded={exclusiveRowOpen}
+                            className="sections-card-exclusive flex h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 text-white shadow-xs transition-all hover:brightness-110 active:scale-[0.99]"
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <ExclusiveTeamsArtwork className="h-8.5 w-12 shrink-0" />
+                              <span className="truncate text-sm font-extrabold text-white">
+                                {dictionary.nav.exclusiveTeams}
+                              </span>
+                            </div>
+                            <ChevronDown
+                              aria-hidden="true"
+                              className={cn(
+                                "size-4 shrink-0 text-gold transition-transform duration-200",
+                                exclusiveRowOpen && "rotate-180"
+                              )}
+                            />
+                          </button>
+
+                          <Link
+                            href={localePath(locale, "/expected-data")}
+                            onClick={() => setSectionsPopoverOpen(false)}
+                            className="sections-card-expected flex h-12 w-full items-center justify-between gap-2 rounded-xl px-3 text-white shadow-xs transition-all hover:brightness-110 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <ExpectedDataArtwork className="h-8.5 w-12 shrink-0" />
+                              <span className="truncate text-sm font-extrabold text-white">
+                                {dictionary.nav.expectedData}
+                              </span>
+                            </div>
+                            <span
+                              aria-hidden="true"
+                              className="size-2 shrink-0 rounded-full bg-pitch"
+                            />
+                          </Link>
+                        </div>
 
                         {exclusiveRowOpen ? (
                           <div className="mt-2.5">

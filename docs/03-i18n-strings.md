@@ -71,6 +71,7 @@ numeral systems inside one table destroys column scanning.
 | `loading.fixtures` | Loading gameweek fixtures... | جارٍ تحميل مباريات الجولة... |
 | `loading.players` | Loading players & stats... | جارٍ تحميل اللاعبين والإحصائيات... |
 | `loading.fdr` | Loading fixture difficulty matrix... | جارٍ تحميل جدول صعوبة المباريات... |
+| `loading.expectedData` | Loading expected data & probabilities... | جارٍ تحميل البيانات المتوقعة والاحتمالات... |
 | `loading.priceChanges` | Loading live price changes... | جارٍ تحديث توقعات تغيّر الأسعار... |
 | `loading.injuries` | Loading injuries & disciplinary tracker... | جارٍ تحميل مرصد الإصابات والبطاقات... |
 | `loading.news` | Loading Doctor Content... | جارٍ تحميل محتوى الدكتور... |
@@ -125,6 +126,7 @@ numeral systems inside one table destroys column scanning.
 | `nav.fdr` | FDR | FDR |
 | `nav.fdrFull` | Fixture Difficulty (FDR) | جدول الصعوبة FDR |
 | `nav.fdrCard` | FDR Matrix | جدول الصعوبة |
+| `nav.expectedData` | Expected Data | البيانات المتوقعة |
 | `nav.priceChanges` | Prices | الأسعار |
 | `nav.priceChangesFull` | Price Changes | تغيّرات الأسعار |
 | `nav.injuries` | Injuries | الإصابات |
@@ -640,6 +642,7 @@ numeral systems inside one table destroys column scanning.
 | `metadata.titles.fixtures` | Premier League Fixtures · GW {gw} — DoctorFPL | مباريات الدوري الإنجليزي · الجولة {gw} — DoctorFPL |
 | `metadata.titles.players` | FPL Player Scout & Stats — DoctorFPL | كشّاف وإحصائيات لاعبي الفانتازي — DoctorFPL |
 | `metadata.titles.fdr` | FPL Fixture Difficulty Matrix (FDR) — DoctorFPL | مصفوفة صعوبة جدول المباريات (FDR) — DoctorFPL |
+| `metadata.titles.expectedData` | FPL Expected Data · Clean Sheet, xG & Goalscorer Odds — DoctorFPL | البيانات المتوقعة · نسب الكلين شيت والـ xG واحتمالات التسجيل — DoctorFPL |
 | `metadata.titles.planner` | FPL Multi-Gameweek Team Planner — DoctorFPL | تشكيلتي والتخطيط للجولات — DoctorFPL |
 | `metadata.titles.privacy` | Privacy Policy & Data Deletion — DoctorFPL | سياسة الخصوصية وحذف البيانات — DoctorFPL |
 | `metadata.titles.terms` | Terms of Service — DoctorFPL | شروط الاستخدام — DoctorFPL |
@@ -651,6 +654,7 @@ numeral systems inside one table destroys column scanning.
 | `metadata.descriptions.fixtures` | All Premier League Gameweek {gw} fixtures with local kickoff times, live scores, BPS, and bonus points. | كل مباريات الجولة {gw} في الدوري الإنجليزي بتوقيتك المحلي مع البونص والـ BPS وإحصائيات اللاعبين. |
 | `metadata.descriptions.players` | Compare FPL player prices, points, form, ownership, xGI, and upcoming fixture difficulty ratings. | قارن أسعار لاعبي الفانتازي والنقاط والفورمة ونسبة الملكية وصعوبة المباريات القادمة. |
 | `metadata.descriptions.fdr` | Interactive 20-club Premier League Fixture Difficulty Ticker across Overall, Attack, and Defence ratings with Blank & Double Gameweek sorting. | مصفوفة تفاعلية لصعوبة جدول مباريات أندية الدوري الإنجليزي بالوضع العام والهجومي والدفاعي مع الترتيب التلقائي للأسهل ومراعاة البلانك والدبل. |
+| `metadata.descriptions.expectedData` | Premier League implied Clean Sheet %, Expected Goals (xG), Match Win/Draw/Loss odds, and Anytime Goalscorer & Assist probabilities with low-ownership Differentials. | نسب الكلين شيت، الأهداف المتوقعة (xG)، احتمالات الفوز والتعادل والخسارة، ونسب التسجيل والأسيست للاعبين مع ترشيحات الديفرينشال. |
 | `metadata.descriptions.planner` | Plan multi-gameweek FPL transfers, chips, captaincy, selling prices, and expected points (xPts) with unlimited saved drafts — free in English and Arabic. | خطّط لتشكيلتك وتبديلاتك القادمة وخواص الفانتازي وأسعار البيع والنقاط المتوقعة (xPts) مع حفظ مسودات غير محدودة مجاناً. |
 | `metadata.descriptions.privacy` | How DoctorFPL handles account data, Google/Facebook sign-in, FPL Manager IDs, Telegram alerts, cookies, and instant self-service account & data deletion. | كيف يتعامل DoctorFPL مع بيانات حسابك، تسجيل الدخول بجوجل وفيسبوك، رقم الـ FPL ID، تنبيهات تليجرام، وطريقة حذف الحساب والبيانات فورًا. |
 | `metadata.descriptions.terms` | Terms of Service for using DoctorFPL, an independent Fantasy Premier League companion hub. | شروط استخدام منصة DoctorFPL المستقلة لأدوات وإحصائيات فانتازي الدوري الإنجليزي. |
@@ -5111,6 +5115,103 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `legal.terms.s5Title` | 5. Changes & Contact | 5. التحديثات والتواصل |
 | `legal.terms.s5P1` | We may update these Terms as DoctorFPL evolves. Continued use of the site after updates constitutes acceptance of the revised Terms. For questions, contact {email}. | قد نقوم بتحديث هذه الشروط مع تطور خدمات المنصة، ويُعد استمرارك في الاستخدام موافقة على النسخة المحدثة. لأي استفسار، تواصل معنا عبر {email}. |
 
+### 3.29 expectedData
+
+| Key | English | العربية |
+|---|---|---|
+| `expectedData.title` | Expected Data | البيانات المتوقعة |
+| `expectedData.subtitle` | Clean Sheets, Team xG, Match Odds & Goalscorer Probabilities | نسب الكلين شيت، الأهداف المتوقعة (xG)، احتمالات المباريات واللاعبين |
+| `expectedData.gwOption` | GW {gw} | الجولة {gw} |
+
+#### expectedData.tabs
+
+| Key | English | العربية |
+|---|---|---|
+| `expectedData.tabs.teams` | Clubs | الأندية |
+| `expectedData.tabs.matches` | Matches | المباريات |
+| `expectedData.tabs.players` | Players | اللاعبون |
+
+#### expectedData.summary
+
+| Key | English | العربية |
+|---|---|---|
+| `expectedData.summary.topCleanSheet` | Clean Sheet | أعلى كلين شيت |
+| `expectedData.summary.topExpectedGoals` | Team xG | أعلى xG |
+| `expectedData.summary.topGoalscorer` | Top Scorer | أعلى تسجيل |
+| `expectedData.summary.topDifferential` | Differential | أبرز ديفرينشال |
+
+#### expectedData.teams
+
+| Key | English | العربية |
+|---|---|---|
+| `expectedData.teams.metricCleanSheet` | Clean Sheet % | الكلين شيت % |
+| `expectedData.teams.metricExpectedGoals` | Team xG | الأهداف xG |
+| `expectedData.teams.metricScore2Plus` | 2+ Goals % | هدفين+ % |
+| `expectedData.teams.colClub` | Club | النادي |
+| `expectedData.teams.colFixture` | Fixture | المباراة |
+| `expectedData.teams.colCleanSheet` | Clean Sheet % | الكلين شيت % |
+| `expectedData.teams.colExpectedGoals` | xG | xG |
+| `expectedData.teams.colScore2Plus` | 2+ Goals % | تسجيل 2+ % |
+| `expectedData.teams.colConcede2Plus` | Concede 2+ % | استقبال 2+ % |
+| `expectedData.teams.homeShort` | H | H |
+| `expectedData.teams.awayShort` | A | A |
+| `expectedData.teams.dgwBadge` | DGW | دبل |
+| `expectedData.teams.legendHigh` | Strong | مرتفعة |
+| `expectedData.teams.legendMid` | Moderate | متوسطة |
+| `expectedData.teams.legendLow` | Low | منخفضة |
+| `expectedData.teams.emptyGw` | No club odds available for this Gameweek yet. | لا توجد بيانات للأندية في هذه الجولة بعد. |
+
+#### expectedData.matches
+
+| Key | English | العربية |
+|---|---|---|
+| `expectedData.matches.draw` | Draw | تعادل |
+| `expectedData.matches.expectedGoals` | xG | xG |
+| `expectedData.matches.cleanSheet` | Clean Sheet | كلين شيت |
+| `expectedData.matches.over25` | Match Over 2.5 | +3 أهداف بالمباراة |
+| `expectedData.matches.btts` | BTTS | تسجيل الفريقين |
+| `expectedData.matches.likelyScorersToggle` | Top Goalscorers | أبرز الهدافين |
+| `expectedData.matches.hideScorersToggle` | Hide Scorers | إخفاء الهدافين |
+| `expectedData.matches.emptyGw` | No match odds available for this Gameweek yet. | لا توجد بيانات للمباريات في هذه الجولة بعد. |
+
+#### expectedData.players
+
+| Key | English | العربية |
+|---|---|---|
+| `expectedData.players.differentialsHeading` | Differentials | الديفرينشال |
+| `expectedData.players.differentialsSub` | Highest Goal % under 10% owned | أعلى نسبة تسجيل بملكية أقل من 10% |
+| `expectedData.players.differentialsFilterChip` | Under 10% | أقل من 10% |
+| `expectedData.players.searchPlaceholder` | Search player or club... | ابحث عن لاعب أو نادي... |
+| `expectedData.players.allPositions` | All | الكل |
+| `expectedData.players.allClubs` | All Clubs | كل الأندية |
+| `expectedData.players.clubPickerTitle` | Filter by Club | تصفية حسب النادي |
+| `expectedData.players.clubSearchPlaceholder` | Search club... | ابحث عن نادي... |
+| `expectedData.players.clearClub` | All | الكل |
+| `expectedData.players.availableOnlyToggle` | Likely starters | الأساسيون فقط |
+| `expectedData.players.sortLabel` | Sort | الترتيب |
+| `expectedData.players.sortGoalProb` | Goal % | نسبة التسجيل % |
+| `expectedData.players.sortReturnProb` | Goal or Assist % | مساهمة % |
+| `expectedData.players.sortAssistProb` | Assist % | نسبة الأسيست % |
+| `expectedData.players.sortXpts` | xPts | xPts |
+| `expectedData.players.sortOwnership` | Lowest Own % | الأقل ملكية % |
+| `expectedData.players.sortPrice` | Lowest Price | الأقل سعرًا |
+| `expectedData.players.colPlayer` | Player | اللاعب |
+| `expectedData.players.colFixture` | Fixture | المباراة |
+| `expectedData.players.colGoal` | Goal % | تسجيل % |
+| `expectedData.players.colAssist` | Assist % | أسيست % |
+| `expectedData.players.colReturn` | Return % | مساهمة % |
+| `expectedData.players.colXpts` | xPts | xPts |
+| `expectedData.players.colOwn` | Own % | الملكية |
+| `expectedData.players.colPrice` | Price | السعر |
+| `expectedData.players.doubtfulBadge` | {pct}% | {pct}% |
+| `expectedData.players.loadMore` | Show more ({remaining}) | عرض المزيد ({remaining}) |
+| `expectedData.players.resetFilters` | Reset | إعادة ضبط |
+| `expectedData.players.emptySearch` | No players match the selected filters. | لا يوجد لاعبون مطابقون للفلتر المحدد. |
+| `expectedData.players.propsNotOpenTitle` | Player Odds Opening Soon for GW {gw} | احتمالات لاعبي الجولة {gw} تُفتح قريبًا |
+| `expectedData.players.propsNotOpenBody` | Goalscorer & assist probabilities open roughly 36 hours before the deadline. Match odds and Clean Sheet % are already live. | تُطرح نسب تسجيل وأسيست اللاعبين قبل الديدلاين بنحو 36 ساعة، بينما نسب المباريات والكلين شيت متاحة الآن. |
+| `expectedData.players.switchToActivePropsGw` | View GW {gw} Players | عرض لاعبي الجولة {gw} |
+| `expectedData.players.emptyState` | No player probabilities available yet. | لا توجد احتمالات متاحة للاعبين حاليًا. |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -5147,4 +5248,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_5495 keys, generated from `src/i18n/dictionaries/en.ts`._
+_5566 keys, generated from `src/i18n/dictionaries/en.ts`._

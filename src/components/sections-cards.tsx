@@ -42,6 +42,7 @@ export const SECONDARY_SECTION_PATHS = [
   "/lineups",
   "/players",
   "/fdr",
+  "/expected-data",
   "/price-changes",
   "/injuries",
   "/studio",
@@ -349,6 +350,38 @@ export function StudioCardArtwork({ className }: { className?: string }) {
 }
 
 /**
+ * Crisp graduated horizontal probability bars vector artwork representing
+ * Expected Data (Clean Sheet %, xG, Goalscorer Odds) on Desktop & Mobile nav cards.
+ */
+export function ExpectedDataArtwork({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 88 56" fill="none" className={className} aria-hidden="true">
+      <rect
+        x="10"
+        y="9"
+        width="68"
+        height="38"
+        rx="8"
+        fill="var(--color-navy-deep)"
+        fillOpacity="0.65"
+        stroke="var(--color-white)"
+        strokeOpacity="0.2"
+        strokeWidth="1.2"
+      />
+      {/* Bar 1 (High probability - Pitch Mint) */}
+      <rect x="17" y="16" width="54" height="5.5" rx="2.75" fill="var(--color-white)" fillOpacity="0.14" />
+      <rect x="17" y="16" width="44" height="5.5" rx="2.75" fill="var(--color-pitch)" />
+      {/* Bar 2 (Strong probability - Broadcast Sky) */}
+      <rect x="17" y="25.5" width="54" height="5.5" rx="2.75" fill="var(--color-white)" fillOpacity="0.14" />
+      <rect x="17" y="25.5" width="33" height="5.5" rx="2.75" fill="var(--color-sky-bright)" />
+      {/* Bar 3 (Moderate probability - Gold) */}
+      <rect x="17" y="35" width="54" height="5.5" rx="2.75" fill="var(--color-white)" fillOpacity="0.14" />
+      <rect x="17" y="35" width="22" height="5.5" rx="2.75" fill="var(--color-gold)" />
+    </svg>
+  );
+}
+
+/**
  * Dream Team star-in-circle emblem framed with subtle orbital broadcast rings
  * for both Mobile 3x3 Sections Sheet and Desktop Horizontal Strip / Popover.
  */
@@ -418,6 +451,7 @@ export function HorizontalSectionsCards({
   const lineupsActive = matchesSectionRoute(routePath, "/lineups");
   const playersActive = matchesSectionRoute(routePath, "/players");
   const fdrActive = matchesSectionRoute(routePath, "/fdr");
+  const expectedDataActive = matchesSectionRoute(routePath, "/expected-data");
   const pricesActive = matchesSectionRoute(routePath, "/price-changes");
   const injuriesActive = matchesSectionRoute(routePath, "/injuries");
   const studioActive = matchesSectionRoute(routePath, "/studio");
@@ -437,7 +471,7 @@ export function HorizontalSectionsCards({
         "grid",
         isPopover
           ? "grid-cols-3 gap-2.5"
-          : "grid-cols-5 gap-1.5 xl:grid-cols-10 xl:gap-1.5"
+          : "grid-cols-6 gap-1.5 xl:grid-cols-11 xl:gap-1.5"
       )}
     >
       {/* 1. Fixtures — Split Marquee Clash Crests + VS */}
@@ -839,7 +873,29 @@ export function HorizontalSectionsCards({
         <span className={titleClass}>{copy.dreamTeam}</span>
       </Link>
 
-      {/* 10. Exclusive Teams — Desktop Strip Popover Opening a 1x4 Horizontal Row */}
+      {/* 10. Expected Data — Desktop Strip Only (Popover renders 50/50 split above 3x3) */}
+      {!isPopover ? (
+        <Link
+          href={localePath(locale, "/expected-data")}
+          data-active={expectedDataActive ? "true" : "false"}
+          data-layout={layout}
+          aria-current={expectedDataActive ? "page" : undefined}
+          onClick={onNavigate}
+          className="sections-hcard sections-card-expected group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 end-1 z-10 flex items-center xl:end-1.5"
+          >
+            <ExpectedDataArtwork className="h-9 w-13.5 transition-transform duration-200 group-hover:scale-105 xl:h-9.5 xl:w-14.5" />
+          </div>
+
+          <div aria-hidden="true" className="sections-hcard-scrim" />
+          <span className={titleClass}>{copy.expectedData}</span>
+        </Link>
+      ) : null}
+
+      {/* 11. Exclusive Teams — Desktop Strip Popover Opening a 1x4 Horizontal Row */}
       {!isPopover ? (
         <PopoverPrimitive.Root
           open={exclusiveOpen}

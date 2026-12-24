@@ -21,6 +21,7 @@ import {
 } from "@/components/exclusive/exclusive-nav-cards";
 import { useActiveLocale } from "@/components/locale-provider";
 import {
+  ExpectedDataArtwork,
   FALLBACK_MARQUEE,
   FALLBACK_STAR_POOL,
   FDR_MINI_TILES,
@@ -142,6 +143,7 @@ export function MobileBottomNav({
   const fixturesHref = localePath(locale, "/fixtures");
   const playersHref = localePath(locale, "/players");
   const fdrHref = localePath(locale, "/fdr");
+  const expectedDataHref = localePath(locale, "/expected-data");
   const priceChangesHref = localePath(locale, "/price-changes");
   const injuriesHref = localePath(locale, "/injuries");
   const studioHref = localePath(locale, "/studio");
@@ -155,6 +157,7 @@ export function MobileBottomNav({
   const lineupsActive = matchesRoute("/lineups");
   const playersActive = matchesRoute("/players");
   const fdrActive = matchesRoute("/fdr");
+  const expectedDataActive = matchesRoute("/expected-data");
   const pricesActive = matchesRoute("/price-changes");
   const injuriesActive = matchesRoute("/injuries");
   const studioActive = matchesRoute("/studio");
@@ -167,6 +170,7 @@ export function MobileBottomNav({
     lineupsActive ||
     playersActive ||
     fdrActive ||
+    expectedDataActive ||
     pricesActive ||
     injuriesActive ||
     studioActive ||
@@ -299,24 +303,47 @@ export function MobileBottomNav({
           </div>
         ) : (
           <>
-            {/* Signature Exclusive Teams Tab -> Opens 2x2 Category Grid */}
-            <button
-              type="button"
-              data-active={exclusiveActive ? "true" : "false"}
-              onClick={() => setSheetView("exclusive")}
-              className="sections-card-exclusive mb-2.5 flex min-h-13 w-full cursor-pointer items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2 text-white shadow-sm transition-transform active:scale-[0.985]"
-            >
-              <div className="flex items-center gap-2.5">
-                <ExclusiveTeamsArtwork className="h-10 w-14.5 shrink-0" />
-                <span className="text-sm font-extrabold text-white">
-                  {copy.exclusiveTeams}
-                </span>
-              </div>
-              <ChevronRight
-                aria-hidden="true"
-                className="size-4.5 shrink-0 text-gold rtl:rotate-180"
-              />
-            </button>
+            {/* Signature 50/50 Top Split: Exclusive Teams + Expected Data */}
+            <div className="mb-2.5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                data-active={exclusiveActive ? "true" : "false"}
+                onClick={() => setSheetView("exclusive")}
+                className="sections-card-exclusive flex min-h-13 w-full cursor-pointer items-center justify-between gap-1.5 rounded-2xl px-2.5 py-2 text-white shadow-sm transition-transform active:scale-[0.985]"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <ExclusiveTeamsArtwork className="h-8.5 w-11.5 shrink-0" />
+                  <span className="truncate text-xs font-extrabold text-white">
+                    {copy.exclusiveTeams}
+                  </span>
+                </div>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-gold rtl:rotate-180"
+                />
+              </button>
+
+              <Link
+                href={expectedDataHref}
+                data-active={expectedDataActive ? "true" : "false"}
+                onClick={() => setSheetOpen(false)}
+                className={cn(
+                  "sections-card-expected flex min-h-13 w-full items-center justify-between gap-1.5 rounded-2xl px-2.5 py-2 text-white shadow-sm transition-transform active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none",
+                  expectedDataActive && "ring-2 ring-pitch"
+                )}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <ExpectedDataArtwork className="h-8.5 w-11.5 shrink-0" />
+                  <span className="truncate text-xs font-extrabold text-white">
+                    {copy.expectedData}
+                  </span>
+                </div>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-pitch rtl:rotate-180"
+                />
+              </Link>
+            </div>
 
             {/* Compact 3-Column Broadcast Poster Card Grid */}
             <div className="grid grid-cols-3 gap-2">
