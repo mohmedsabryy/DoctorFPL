@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
+  BarChart3,
   Check,
   Copy,
   Download,
@@ -25,6 +26,10 @@ import {
   StudioCompareWorkspace,
   type StudioCompareWorkspaceHandle,
 } from "@/components/studio/studio-compare-workspace";
+import {
+  StudioFormWorkspace,
+  type StudioFormWorkspaceHandle,
+} from "@/components/studio/studio-form-workspace";
 import {
   StudioInspectorPanel,
   type StudioInspectorTab,
@@ -114,6 +119,13 @@ export function StudioHub({
     b: number | null;
   }>({ a: null, b: null });
   const compareRef = useRef<StudioCompareWorkspaceHandle | null>(null);
+  const [formVisited, setFormVisited] = useState(false);
+  const [formReady, setFormReady] = useState(false);
+  const [deepLinkFormIds, setDeepLinkFormIds] = useState<{
+    a: number | null;
+    b: number | null;
+  }>({ a: null, b: null });
+  const formRef = useRef<StudioFormWorkspaceHandle | null>(null);
 
   const [state, setState] = useState<StudioPlayerCardState>(() =>
     buildInitialState(initialLocale)
@@ -144,6 +156,15 @@ export function StudioHub({
       });
       setActiveTool("player_compare");
       setCompareVisited(true);
+    } else if (t === "form" || t === "player_form") {
+      const aNum = Number.parseInt(params.get("a") ?? "", 10);
+      const bNum = Number.parseInt(params.get("b") ?? "", 10);
+      setDeepLinkFormIds({
+        a: Number.isFinite(aNum) && aNum > 0 ? aNum : null,
+        b: Number.isFinite(bNum) && bNum > 0 ? bNum : null,
+      });
+      setActiveTool("player_form");
+      setFormVisited(true);
     }
   }, []);
 
@@ -151,6 +172,7 @@ export function StudioHub({
     setActiveTool(tool);
     if (tool === "team_reveal") setTeamVisited(true);
     if (tool === "player_compare") setCompareVisited(true);
+    if (tool === "player_form") setFormVisited(true);
     setMobileSheet(null);
   }, []);
 
@@ -704,7 +726,9 @@ export function StudioHub({
       ? teamHasPlayers
       : activeTool === "player_compare"
         ? compareReady
-        : state.slots.length > 0;
+        : activeTool === "player_form"
+          ? formReady
+          : state.slots.length > 0;
 
   const handleHeaderDownload = useCallback(() => {
     if (activeTool === "team_reveal") {
@@ -713,6 +737,10 @@ export function StudioHub({
     }
     if (activeTool === "player_compare") {
       void compareRef.current?.downloadPng();
+      return;
+    }
+    if (activeTool === "player_form") {
+      void formRef.current?.downloadPng();
       return;
     }
     void handleDownloadPng();
@@ -727,6 +755,10 @@ export function StudioHub({
       void compareRef.current?.copyImage();
       return;
     }
+    if (activeTool === "player_form") {
+      void formRef.current?.copyImage();
+      return;
+    }
     void handleCopyImage();
   }, [activeTool, handleCopyImage]);
 
@@ -739,6 +771,10 @@ export function StudioHub({
       void compareRef.current?.nativeShare();
       return;
     }
+    if (activeTool === "player_form") {
+      void formRef.current?.nativeShare();
+      return;
+    }
     void handleNativeShare();
   }, [activeTool, handleNativeShare]);
 
@@ -746,7 +782,7 @@ export function StudioHub({
     <div
       className={cn(
         "inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/10 p-1 backdrop-blur-xs",
-        fullWidth && "grid w-full grid-cols-3"
+        fullWidth && "grid w-full grid-cols-2 sm:grid-cols-4"
       )}
     >
       <button
@@ -789,6 +825,20 @@ export function StudioHub({
       >
         <ArrowLeftRight className="size-3.5 shrink-0" />
         <span>{copy.toolCompareShort}</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => handleSwitchTool("player_form")}
+        className={cn(
+          "inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-micro font-extrabold transition-all sm:gap-1.5 sm:px-3 sm:text-xs",
+          activeTool === "player_form"
+            ? "bg-pitch text-navy-deep shadow-xs"
+            : "text-white/85 hover:bg-white/10 hover:text-white"
+        )}
+      >
+        <BarChart3 className="size-3.5 shrink-0" />
+        <span>{copy.toolPlayerFormShort}</span>
       </button>
     </div>
   );
@@ -878,6 +928,24 @@ export function StudioHub({
       </section>
 
       <Container className="pt-4 md:pt-5">
+        {/* Tool #4: Player Form (Mounted on first visit or deep-link, preserves state across switches) */}
+        {formVisited ? (
+          <div className={activeTool === "player_form" ? "block" : "hidden"}>
+            <StudioFormWorkspace
+              ref={formRef}
+              locale={locale}
+              board={board}
+              playerMap={playerMap}
+              initialPlayerAId={deepLinkFormIds.a}
+              initialPlayerBId={deepLinkFormIds.b}
+              exporting={exporting}
+              onExportingChange={setExporting}
+              onCopiedJustNow={handleCopiedPulse}
+              onReadyChange={setFormReady}
+            />
+          </div>
+        ) : null}
+
         {/* Tool #3: Player Comparison (Mounted on first visit or deep-link, preserves state across switches) */}
         {compareVisited ? (
           <div className={activeTool === "player_compare" ? "block" : "hidden"}>

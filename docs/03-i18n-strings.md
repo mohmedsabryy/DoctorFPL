@@ -4162,6 +4162,8 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.toolTeamReveal` | Team Reveal | تشكيلة الجولة |
 | `studio.toolCompare` | Player Comparison | مقارنة لاعبين |
 | `studio.toolCompareShort` | Compare | مقارنة |
+| `studio.toolPlayerForm` | Player Form | فورمة اللاعب |
+| `studio.toolPlayerFormShort` | Player Form | فورمة اللاعب |
 | `studio.gwBadge` | GW {gw} | الجولة {gw} |
 | `studio.gwChipPrefix` | GW | GW |
 | `studio.pickerHeading` | Players & Managers | اللاعبون والمدربون |
@@ -4401,6 +4403,48 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.cmpSurfaceGlass` | Studio Glass | زجاجي شفاف |
 | `studio.cmpPickBothBeforeExport` | Select both players to export the comparison. | اختر اللاعبين أولاً لتحميل صورة المقارنة. |
 | `studio.cmpFixturesCountPill` | {count} GWs | {count} جولات |
+| `studio.formTabPlayers` | Photos | الصور |
+| `studio.formTabChart` | Form | الفورمة |
+| `studio.formPlayersHeading` | Players (1 or 2) | اللاعبون (1 أو 2) |
+| `studio.formPickPlayer1` | Select Player 1 | اختر اللاعب الأول |
+| `studio.formPickPlayer2Optional` | Add 2nd Player (Optional) | إضافة لاعب ثانٍ (اختياري) |
+| `studio.formSwapShort` | Swap | تبديل |
+| `studio.formPickShort` | Pick | اختيار |
+| `studio.formSampleSplit` | Try 2-Player Sample | تجربة سريعة للاعبين |
+| `studio.formEmptyTitle` | Build a Player Form Graphic | صمّم صورة فورمة اللاعب |
+| `studio.formEmptyHint` | Pick 1 or 2 players to plot recent GW points, club badges, and the upcoming ?? fixture — with your own photo or Doctor Studio canvas. | اختر لاعباً أو لاعبين لعرض نقاط الجولات الماضية وشعارات الخصوم والجولة القادمة ?? — بصورتك الخاصة أو على خلفية دكتور ستوديو. |
+| `studio.formTapSlotHint` | Click a player on the canvas to upload a photo or edit | اضغط على اللاعب في الصورة لرفع صورة مخصصة أو التعديل |
+| `studio.formUploadPhoto` | Upload custom photo | رفع صورة مخصصة للاعب |
+| `studio.formUploadPhotoShort` | Photo | رفع صورة |
+| `studio.formChangePhoto` | Change custom photo | تغيير الصورة المخصصة |
+| `studio.formChangePhotoShort` | Change | تغيير |
+| `studio.formRemovePhoto` | Remove custom photo | حذف الصورة والعودة للخلفية |
+| `studio.formResetFraming` | Reset photo position & zoom | إعادة ضبط مكان وتكبير الصورة |
+| `studio.formDragHintShort` | Drag photo to frame | اسحب الصورة لضبط الكادر |
+| `studio.formPhotoZoomLabel` | Zoom & Framing | تكبير وضبط الكادر |
+| `studio.formCustomPhotoActiveHint` | Custom full-bleed photo active — Studio background hidden. Drag directly on the canvas to center the face. | الصورة المخصصة مفعّلة بملء الإطار بدون خلفية الاستوديو — اسحب الصورة مباشرة لضبط وجه اللاعب. |
+| `studio.formStudioCanvasActiveHint` | Using Doctor Studio background + official player visual. Upload a photo anytime to go full-bleed. | يعمل على خلفية دكتور ستوديو مع الصورة الرسمية للاعب — يمكنك رفع صورة من جهازك في أي وقت. |
+| `studio.formAllCustomPhotoNote` | All active players use custom uploaded photos. Studio backgrounds apply whenever a player uses the default canvas. | كل اللاعبين المختارين يستخدمون صوراً مخصصة حالياً. خلفيات الاستوديو تُطبّق تلقائياً عند عدم رفع صورة. |
+| `studio.formPastGwsHeading` | Recent Gameweeks | عدد الجولات الماضية |
+| `studio.formShowNextGw` | Show Upcoming GW (?? PTS) | إظهار الجولة القادمة (?? PTS) |
+| `studio.formShowHomeAway` | Show Home / Away (H / A) | إظهار ملعب المباراة (H / A) |
+| `studio.formBarStyleHeading` | Bar Color Style | لون أعمدة النقاط |
+| `studio.formBarFplGreen` | FPL Green | أخضر فانتازي |
+| `studio.formBarClub` | Club Color | لون النادي |
+| `studio.formBarTier` | Haul Tiers | حسب النقاط |
+| `studio.formEndMetricHeading` | Nameplate Metric | بيان الشريط السفلي |
+| `studio.formEndPrice` | Price (£m) | السعر (£m) |
+| `studio.formEndTotal` | Window Pts | مجموع الفترة |
+| `studio.formEndOwnership` | Ownership % | نسبة الملكية |
+| `studio.formEndForm` | FPL Form | الفورمة |
+| `studio.formTitlePlaceholder` | e.g. Best Midfielders Form • GW17 | مثال: فورمة أبرز لاعبي الوسط قبل الجولة 17 |
+| `studio.formPtsUnit` | PTS | نقطة |
+| `studio.formPosGkp` | GKP | حارس |
+| `studio.formPosDef` | DEF | دفاع |
+| `studio.formPosMid` | MID | وسط |
+| `studio.formPosFwd` | FWD | هجوم |
+| `studio.formLoadingHistory` | Loading GW history... | جارٍ تحميل سجل الجولات... |
+| `studio.formSelectBeforeExport` | Select at least one player to export the graphic. | اختر لاعباً واحداً على الأقل لتحميل الصورة. |
 
 ### 3.25 dreamTeam
 
@@ -5350,4 +5394,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_5653 keys, generated from `src/i18n/dictionaries/en.ts`._
+_5697 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -15,6 +15,17 @@ import {
   computeCompareLayout,
   computeCompareStatRows,
 } from "../src/lib/studio-compare-layout";
+import { computeFormLayout } from "../src/lib/studio-form-layout";
+import {
+  buildPlayerFormColumns,
+  clampPhotoPan,
+  clampPhotoZoom,
+  computeFormBarRatio,
+  computeFormScaleMax,
+  FORM_FORMATS,
+  FORM_PAST_GW_OPTIONS,
+  formatFormEndMetric,
+} from "../src/lib/studio-form-types";
 import {
   buildAlignedCompareFixtures,
   COMPARE_DEFAULT_OUTFIELD_STATS,
@@ -881,11 +892,203 @@ function checkPlayerCompareEngine() {
   );
 }
 
+function checkPlayerFormEngine() {
+  let checked = 0;
+  for (const format of FORM_FORMATS) {
+    for (const playerCount of [1, 2] as const) {
+      for (const pastCount of FORM_PAST_GW_OPTIONS) {
+        for (const showNextGw of [true, false]) {
+          for (const showHomeAway of [false, true]) {
+            const columnCount = pastCount + (showNextGw ? 1 : 0);
+            const layout = computeFormLayout({
+              format,
+              playerCount,
+              columnCount,
+              showTitle: true,
+              showHomeAway,
+            });
+            assert.equal(layout.panels.length, playerCount);
+            assert.equal(layout.isSplit, playerCount === 2);
+            if (playerCount === 2) {
+              assert.ok(layout.dividerLine !== null, "2-player split must emit dashed divider");
+            } else {
+              assert.equal(layout.dividerLine, null);
+            }
+            assert.ok(layout.brandLockup.x >= 0 && layout.brandLockup.y >= 0);
+            for (const p of layout.panels) {
+              assert.ok(p.nameplateRect.y + p.nameplateRect.height <= p.panelRect.y + p.panelRect.height);
+              assert.ok(p.baselineY < p.badgeCenterY);
+              assert.ok(p.badgeCenterY < p.gwLabelY);
+              assert.ok(p.gwLabelY < p.nameplateRect.y);
+              assert.ok(p.baselineY - p.maxBarHeight > p.panelRect.y);
+            }
+            checked += 1;
+          }
+        }
+      }
+    }
+  }
+
+  // Verify DGW summing + BGW + upcoming ?? column + shared scale math
+  const samplePlayer: StudioPlayerItem = {
+    id: 401,
+    code: 201666,
+    firstName: "Marcus",
+    secondName: "Tavernier",
+    webName: "Tavernier",
+    webNameAr: "تافيرنييه",
+    team: {
+      id: 4,
+      code: 91,
+      name: "Bournemouth",
+      nameAr: "بورنموث",
+      shortName: "BOU",
+      shortNameAr: "بورنموث",
+    },
+    positionId: 3,
+    positionShort: "MID",
+    nowCost: 69,
+    totalPoints: 74,
+    eventPoints: 3,
+    form: 2.0,
+    selectedByPercent: 4.5,
+    goalsScored: 3,
+    assists: 4,
+    cleanSheets: 4,
+    defcon: 0,
+    minutes: 1320,
+    bonus: 5,
+    xgiPer90: 0.41,
+    defconPer90: 0,
+    savesPer90: 0,
+    xgcPer90: 1.2,
+    valueSeason: 10.7,
+    xPtsNext: 4.4,
+    xPtsGwId: 17,
+    penaltiesOrder: null,
+    cornersOrder: 1,
+    freekicksOrder: 1,
+    status: "a",
+    chanceOfPlaying: 100,
+    nextFixtures: [
+      { gameweekId: 17, opponentShortName: "TOT", isHome: false, difficulty: 3 },
+    ],
+  };
+
+  const teamMap = new Map([
+    [
+      "TOT",
+      {
+        id: 18,
+        code: 6,
+        name: "Tottenham",
+        nameAr: "توتنهام",
+        shortName: "TOT",
+        shortNameAr: "توتنهام",
+      },
+    ],
+  ]);
+
+  const cols = buildPlayerFormColumns({
+    player: samplePlayer,
+    history: [
+      {
+        gameweekId: 13,
+        fixtureId: 130,
+        opponent: { id: 5, code: 36, shortName: "BHA" },
+        isHome: true,
+        minutes: 90,
+        points: 1,
+        goals: 0,
+        assists: 0,
+        bonus: 0,
+        bps: 8,
+        expectedGoals: 0.1,
+        expectedAssists: 0.1,
+      },
+      {
+        gameweekId: 15,
+        fixtureId: 150,
+        opponent: { id: 1, code: 3, shortName: "ARS" },
+        isHome: true,
+        minutes: 90,
+        points: 2,
+        goals: 0,
+        assists: 0,
+        bonus: 0,
+        bps: 10,
+        expectedGoals: 0.2,
+        expectedAssists: 0.1,
+      },
+      {
+        gameweekId: 15,
+        fixtureId: 151,
+        opponent: { id: 10, code: 14, shortName: "LIV" },
+        isHome: false,
+        minutes: 90,
+        points: 7,
+        goals: 1,
+        assists: 0,
+        bonus: 0,
+        bps: 26,
+        expectedGoals: 0.4,
+        expectedAssists: 0.2,
+      },
+      {
+        gameweekId: 16,
+        fixtureId: 160,
+        opponent: { id: 7, code: 31, shortName: "CRY" },
+        isHome: true,
+        minutes: 90,
+        points: 3,
+        goals: 0,
+        assists: 0,
+        bonus: 0,
+        bps: 14,
+        expectedGoals: 0.3,
+        expectedAssists: 0.1,
+      },
+    ],
+    teamByShortName: teamMap,
+    pastGwCount: 4,
+    showNextGw: true,
+    endGwId: 16,
+    nextGwId: 17,
+  });
+
+  assert.equal(cols.length, 5, "4 past GWs + 1 upcoming GW must yield 5 columns");
+  assert.equal(cols[1].isBlank, true, "GW14 missing from history must render as Blank GW");
+  assert.equal(cols[2].points, 9, "GW15 DGW must sum points (2 + 7 = 9)");
+  assert.equal(cols[2].opponents.length, 2, "GW15 DGW must keep both opponent crests");
+  assert.equal(cols[4].isUpcoming, true, "GW17 must render as upcoming ?? column");
+  assert.equal(cols[4].opponents[0]?.code, 6, "GW17 opponent crest code must resolve from board.teams");
+
+  const scaleMax = computeFormScaleMax([cols]);
+  assert.equal(scaleMax, 9);
+  assert.ok(computeFormBarRatio(cols[2], scaleMax) > computeFormBarRatio(cols[0], scaleMax));
+  assert.ok(computeFormBarRatio(cols[0], scaleMax) > computeFormBarRatio(cols[4], scaleMax));
+  assert.equal(
+    formatFormEndMetric({ player: samplePlayer, columns: cols, metric: "price", ptsShortLabel: "PTS" }),
+    "£6.9m"
+  );
+  assert.equal(
+    formatFormEndMetric({ player: samplePlayer, columns: cols, metric: "window_total", ptsShortLabel: "PTS" }),
+    "13 PTS"
+  );
+  assert.equal(clampPhotoPan(99), 50);
+  assert.equal(clampPhotoZoom(5), 2.2);
+
+  console.log(
+    `✓ Player Form layout & engine verified across ${checked} format/split/GW permutations (0 overlaps + DGW/BGW/?? + pan/zoom math)`
+  );
+}
+
 function checkRtlSafeScaledCanvasAnchors() {
   const stageFiles = [
     "src/components/studio/studio-stage.tsx",
     "src/components/studio/studio-team-stage.tsx",
     "src/components/studio/studio-compare-stage.tsx",
+    "src/components/studio/studio-form-stage.tsx",
   ];
 
   for (const rel of stageFiles) {
@@ -923,4 +1126,5 @@ checkLayoutGeometry();
 checkTeamRevealGeometry();
 checkTeamRevealOfficialFplRules();
 checkPlayerCompareEngine();
+checkPlayerFormEngine();
 checkRtlSafeScaledCanvasAnchors();
