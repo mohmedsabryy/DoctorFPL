@@ -10,6 +10,12 @@ import { alternatesFor } from "@/i18n/metadata";
 import { clubDisplayName } from "@/lib/club-name";
 import type { Locale } from "@/i18n/config";
 import {
+  computeFixtureEndDate,
+  resolveClubStadiumLocation,
+  serializeJsonLd,
+} from "@/lib/seo-schema";
+import { resolvePublicSiteBaseUrl } from "@/lib/telegram-formatters";
+import {
   getGameweekContext,
   listGameweeks,
   listGameweekFixtures,
@@ -80,6 +86,9 @@ function buildJsonLd(
   locale: Locale,
   dictionary: Dictionary
 ) {
+  const origin = resolvePublicSiteBaseUrl().replace(/\/+$/, "");
+  const ogImageUrl = `${origin}/api/og?locale=${locale}`;
+
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -87,18 +96,41 @@ function buildJsonLd(
     itemListElement: fixtures.map((fixture, index) => {
       const homeName = clubDisplayName(fixture.home, locale, dictionary);
       const awayName = clubDisplayName(fixture.away, locale, dictionary);
+      const eventName = format(dictionary.fixtures.eventName, {
+        home: homeName,
+        away: awayName,
+      });
+      const endDate = computeFixtureEndDate(fixture.kickoffTime);
+      const homeTeam = { "@type": "SportsTeam", name: homeName };
+      const awayTeam = { "@type": "SportsTeam", name: awayName };
+
       return {
         "@type": "ListItem",
         position: index + 1,
         item: {
           "@type": "SportsEvent",
-          name: format(dictionary.fixtures.eventName, {
-            home: homeName,
-            away: awayName,
-          }),
+          name: eventName,
+          description: `${eventName} — ${listName}`,
+          eventAttendanceMode:
+            "https://schema.org/OfflineEventAttendanceMode",
+          eventStatus: fixture.kickoffTime
+            ? "https://schema.org/EventScheduled"
+            : "https://schema.org/EventPostponed",
           ...(fixture.kickoffTime ? { startDate: fixture.kickoffTime } : {}),
-          homeTeam: { "@type": "SportsTeam", name: homeName },
-          awayTeam: { "@type": "SportsTeam", name: awayName },
+          ...(endDate ? { endDate } : {}),
+          location: resolveClubStadiumLocation(
+            fixture.home.shortName,
+            homeName
+          ),
+          image: [ogImageUrl],
+          homeTeam,
+          awayTeam,
+          performer: [homeTeam, awayTeam],
+          organizer: {
+            "@type": "SportsOrganization",
+            name: "Premier League", // i18n-exempt: Schema.org SportsOrganization proper name
+            url: "https://www.premierleague.com",
+          },
         },
       };
     }),
@@ -178,14 +210,14 @@ async function FixturesStreamedContent({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(
+            __html: serializeJsonLd(
               buildJsonLd(
                 fixtureRows,
                 format(copy.gameweek, { gw: gameweek }),
                 locale,
                 dictionary
               )
-            ).replace(/</g, "\\u003c"),
+            ),
           }}
         />
       ) : null}

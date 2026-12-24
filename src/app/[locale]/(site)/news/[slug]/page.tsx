@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Container } from "@/components/container";
 import { ArticleReaderCard } from "@/components/news/article-reader-card";
-import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
+import { serializeJsonLd } from "@/lib/seo-schema";
+import { resolvePublicSiteBaseUrl } from "@/lib/telegram-formatters";
 import {
   getPublicEditorialBySlug,
   hydrateEditorialHtmlPair,
@@ -89,24 +92,44 @@ export default async function NewsDetailPage({ params }: PageProps) {
         post.shortTextAr?.slice(0, 70) ||
         "";
 
+  const dictionary = getDictionary(locale);
+  const origin = resolvePublicSiteBaseUrl().replace(/\/+$/, "");
+  const canonicalUrl = `${origin}${localePath(locale, `/news/${post.slug}`)}`;
+  const fallbackImage = `${origin}/api/og?locale=${locale}`;
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
     headline: metaTitle,
+    mainEntityOfPage: canonicalUrl,
     datePublished: post.publishedAt ?? post.updatedAt,
     dateModified: post.updatedAt,
+    inLanguage: locale === "ar" ? "ar" : "en",
     author: {
       "@type": "Organization",
-      name: "DoctorFPL",
+      "@id": `${origin}/#organization`,
+      name: dictionary.metadata.siteName,
+      url: `${origin}/`,
     },
-    image: post.heroImageUrl ? [post.heroImageUrl] : undefined,
+    publisher: {
+      "@type": "Organization",
+      "@id": `${origin}/#organization`,
+      name: dictionary.metadata.siteName,
+      logo: {
+        "@type": "ImageObject",
+        url: `${origin}/icon-512.png`,
+        width: 512,
+        height: 512,
+      },
+    },
+    image: [post.heroImageUrl || fallbackImage],
   };
 
   return (
     <div className="bg-canvas py-4 sm:py-7 md:py-8">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       <Container className="max-w-6xl px-3 sm:px-6">

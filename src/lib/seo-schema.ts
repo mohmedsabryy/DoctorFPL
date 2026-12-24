@@ -127,3 +127,70 @@ export function buildHomeNavigationStructuredData(
 export function serializeJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
+
+type ClubStadium = {
+  readonly name: string;
+  readonly city: string;
+};
+
+/**
+ * Official home grounds for Premier League clubs (2026/27 + recent seasons)
+ * used strictly inside `SportsEvent.location` JSON-LD so Google Search Console
+ * validates every fixture on `/[locale]/fixtures` with zero missing-location
+ * errors.
+ */
+const CLUB_STADIUMS: Readonly<Record<string, ClubStadium>> = {
+  ARS: { name: "Emirates Stadium", city: "London" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  AVL: { name: "Villa Park", city: "Birmingham" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  BOU: { name: "Vitality Stadium", city: "Bournemouth" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  BRE: { name: "Gtech Community Stadium", city: "London" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  BHA: { name: "Amex Stadium", city: "Brighton" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  BUR: { name: "Turf Moor", city: "Burnley" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  CHE: { name: "Stamford Bridge", city: "London" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  COV: { name: "Coventry Building Society Arena", city: "Coventry" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  CRY: { name: "Selhurst Park", city: "London" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  EVE: { name: "Hill Dickinson Stadium", city: "Liverpool" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  FUL: { name: "Craven Cottage", city: "London" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  HUL: { name: "MKM Stadium", city: "Hull" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  IPS: { name: "Portman Road", city: "Ipswich" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  LEE: { name: "Elland Road", city: "Leeds" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  LEI: { name: "King Power Stadium", city: "Leicester" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  LIV: { name: "Anfield", city: "Liverpool" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  MCI: { name: "Etihad Stadium", city: "Manchester" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  MUN: { name: "Old Trafford", city: "Manchester" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  NEW: { name: "St. James' Park", city: "Newcastle upon Tyne" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  NFO: { name: "The City Ground", city: "Nottingham" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  SHU: { name: "Bramall Lane", city: "Sheffield" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  SOU: { name: "St Mary's Stadium", city: "Southampton" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  SUN: { name: "Stadium of Light", city: "Sunderland" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  TOT: { name: "Tottenham Hotspur Stadium", city: "London" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  WHU: { name: "London Stadium", city: "London" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+  WOL: { name: "Molineux Stadium", city: "Wolverhampton" }, // i18n-exempt: Schema.org SportsEvent venue metadata
+};
+
+const MATCH_DURATION_MS = 2 * 60 * 60 * 1000;
+
+export function resolveClubStadiumLocation(
+  homeShortName: string,
+  homeDisplayName: string
+) {
+  const key = homeShortName.trim().toUpperCase();
+  const known = CLUB_STADIUMS[key];
+  return {
+    "@type": "Place",
+    name: known ? known.name : homeDisplayName,
+    address: {
+      "@type": "PostalAddress",
+      ...(known ? { addressLocality: known.city } : {}),
+      addressCountry: "GB",
+    },
+  };
+}
+
+export function computeFixtureEndDate(kickoffTime: string | null): string | null {
+  if (!kickoffTime) return null;
+  const parsed = Date.parse(kickoffTime);
+  if (!Number.isFinite(parsed)) return null;
+  return new Date(parsed + MATCH_DURATION_MS).toISOString();
+}
+
