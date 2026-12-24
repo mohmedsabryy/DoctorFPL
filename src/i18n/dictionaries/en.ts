@@ -6574,9 +6574,9 @@ export const en = {
       s2P2: "Send essential transactional emails (account verification and password reset) and opt-in Telegram alerts you explicitly choose to enable.",
       s2P3: "Monitor site stability, prevent spam or credential abuse, and improve our Fantasy Premier League analytics tools.",
       s3Title: "3. Third-Party Services & Data Sharing",
-      s3P1: "We never sell your personal information. We only connect with trusted infrastructure providers strictly necessary to operate DoctorFPL: Google and Meta (Facebook) when you choose social sign-in, Resend for transactional auth emails, Telegram Bot API when you enable bot alerts, and the official public Fantasy Premier League API for football statistics.",
+      s3P1: "We never sell your personal information. We only connect with trusted infrastructure providers strictly necessary to operate DoctorFPL: Google and Meta (Facebook) when you choose social sign-in, Resend for transactional auth emails, Telegram Bot API when you enable bot alerts, Google Analytics for aggregated traffic insights, and the official public Fantasy Premier League API for football statistics.",
       s4Title: "4. Cookies & Local Storage",
-      s4P1: "DoctorFPL uses essential HTTP-only authentication cookies to keep you signed in, a language cookie (`doctorfpl_locale`) to remember Arabic or English preference, and browser storage for optional guest FPL Manager ID lookup and draft autosave.",
+      s4P1: "DoctorFPL uses essential HTTP-only authentication cookies to keep you signed in, a language cookie (`doctorfpl_locale`) to remember Arabic or English preference, analytics cookies from Google Analytics to understand aggregate page usage, and browser storage for optional guest FPL Manager ID lookup and draft autosave.",
       s5Title: "5. Account & User Data Deletion",
       s5Intro:
         "You have full control over your data. Whether you signed up with Email, Google, or Facebook, you can permanently delete your DoctorFPL account and all associated data immediately:",
