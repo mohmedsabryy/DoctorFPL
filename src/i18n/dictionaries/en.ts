@@ -859,9 +859,11 @@ export const en = {
     copyright: "© {year} DoctorFPL",
   },
   metadata: {
+    siteName: "DoctorFPL",
+    alternateBrand: "Doctor Fantasy",
     title: "DoctorFPL — Fantasy Premier League Hub",
     description:
-      "FPL live match stats, BPS, player scouting, fixture difficulty, and tactical tools — in English and Arabic.",
+      "DoctorFPL: Real-time FPL live rank & bonus points, multi-gameweek team planner, price change tracker, expected data (xG/CS%), and player scouting.",
     titles: {
       signIn: "Sign in — DoctorFPL",
       signUp: "Join DoctorFPL — Free FPL Hub",

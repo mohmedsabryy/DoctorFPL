@@ -5,6 +5,7 @@ import { ExclusiveStarDetail } from "@/components/exclusive/exclusive-star-detai
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, localePath, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { alternatesFor } from "@/i18n/metadata";
 import { categoryFromSlug } from "@/lib/exclusive-teams-types";
 import { getExclusiveStarDetail } from "@/server/services/exclusive-teams";
 
@@ -31,6 +32,10 @@ export async function generateMetadata({
   return {
     title: `${starName} — ${copy.title} | ${dict.common.siteName}`,
     description: starBio ?? copy.metaDescription,
+    alternates: alternatesFor(
+      `/exclusive-teams/${detail.star.categorySlug}/${detail.star.slug}`,
+      locale
+    ),
   };
 }
 

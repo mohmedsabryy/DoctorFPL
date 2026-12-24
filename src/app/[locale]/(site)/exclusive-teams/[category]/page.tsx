@@ -5,6 +5,7 @@ import { ExclusiveCategoryHub } from "@/components/exclusive/exclusive-category-
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { alternatesFor } from "@/i18n/metadata";
 import {
   categoryFromSlug,
   type ExclusiveCategoryKey,
@@ -55,7 +56,10 @@ export async function generateMetadata({
     const copy = getDictionary(locale).exclusiveTeams;
     return { title: copy.metaTitle };
   }
-  return resolveCategoryTitle(category, locale);
+  return {
+    ...resolveCategoryTitle(category, locale),
+    alternates: alternatesFor(`/exclusive-teams/${rawCat}`, locale),
+  };
 }
 
 async function ExclusiveCategoryStream({

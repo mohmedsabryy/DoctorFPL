@@ -628,8 +628,10 @@ numeral systems inside one table destroys column scanning.
 
 | Key | English | العربية |
 |---|---|---|
-| `metadata.title` | DoctorFPL — Fantasy Premier League Hub | DoctorFPL — رفيقك في فانتازي الدوري الإنجليزي |
-| `metadata.description` | FPL live match stats, BPS, player scouting, fixture difficulty, and tactical tools — in English and Arabic. | إحصائيات الفانتازي، نتائج وبونص مباشر، لاعبو الديفرينشال، وجدول صعوبة المباريات — بالعربية والإنجليزية. |
+| `metadata.siteName` | DoctorFPL | دكتور فانتازي |
+| `metadata.alternateBrand` | Doctor Fantasy | Doctor Fantasy |
+| `metadata.title` | DoctorFPL — Fantasy Premier League Hub | دكتور فانتازي (DoctorFPL) — منصتك الشاملة لفانتازي الدوري الإنجليزي |
+| `metadata.description` | DoctorFPL: Real-time FPL live rank & bonus points, multi-gameweek team planner, price change tracker, expected data (xG/CS%), and player scouting. | دكتور فانتازي (DoctorFPL): الترتيب المباشر لحظة بلحظة، مخطط التشكيلة، توقعات الأسعار، البيانات المتوقعة (xG)، كشّاف اللاعبين والديفرينشال. |
 
 #### metadata.titles
 
@@ -5348,4 +5350,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_5651 keys, generated from `src/i18n/dictionaries/en.ts`._
+_5653 keys, generated from `src/i18n/dictionaries/en.ts`._

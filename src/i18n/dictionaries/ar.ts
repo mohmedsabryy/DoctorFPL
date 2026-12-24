@@ -851,9 +851,11 @@ export const ar: Dictionary = {
     copyright: "© {year} DoctorFPL",
   },
   metadata: {
-    title: "DoctorFPL — رفيقك في فانتازي الدوري الإنجليزي",
+    siteName: "دكتور فانتازي",
+    alternateBrand: "Doctor Fantasy",
+    title: "دكتور فانتازي (DoctorFPL) — منصتك الشاملة لفانتازي الدوري الإنجليزي",
     description:
-      "إحصائيات الفانتازي، نتائج وبونص مباشر، لاعبو الديفرينشال، وجدول صعوبة المباريات — بالعربية والإنجليزية.",
+      "دكتور فانتازي (DoctorFPL): الترتيب المباشر لحظة بلحظة، مخطط التشكيلة، توقعات الأسعار، البيانات المتوقعة (xG)، كشّاف اللاعبين والديفرينشال.",
     titles: {
       signIn: "تسجيل الدخول — DoctorFPL",
       signUp: "إنشاء حساب مجاني — DoctorFPL",

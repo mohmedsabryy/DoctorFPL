@@ -13,6 +13,11 @@ import { NavigationProgressBar } from "@/components/navigation-progress";
 import { Toaster } from "@/components/ui/sonner";
 import { LOCALES, dirFor, htmlLang, isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import {
+  buildRootStructuredData,
+  serializeJsonLd,
+} from "@/lib/seo-schema";
+import { resolvePublicSiteBaseUrl } from "@/lib/telegram-formatters";
 import "../globals.css";
 
 /**
@@ -110,11 +115,26 @@ export async function generateMetadata({
 
   return {
     metadataBase: new URL(appUrl),
+    applicationName: dictionary.metadata.siteName,
     title: dictionary.metadata.title,
     description: dictionary.metadata.description,
+    icons: {
+      icon: [
+        { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+        { url: "/icon-48.png", sizes: "48x48", type: "image/png" },
+        { url: "/icon-96.png", sizes: "96x96", type: "image/png" },
+        { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+        { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+        { url: "/icon.svg", type: "image/svg+xml" },
+      ],
+      shortcut: [{ url: "/favicon.ico" }],
+      apple: [
+        { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+      ],
+    },
     openGraph: {
       type: "website",
-      siteName: dictionary.common.siteName,
+      siteName: dictionary.metadata.siteName,
       locale: locale === "ar" ? "ar_EG" : "en_GB",
       title: dictionary.metadata.title,
       description: dictionary.metadata.description,
@@ -158,6 +178,9 @@ export default async function LocaleLayout({
    */
   const direction = dirFor(locale);
   const language = htmlLang(locale);
+  const structuredData = serializeJsonLd(
+    buildRootStructuredData(locale, resolvePublicSiteBaseUrl())
+  );
 
   return (
     <html
@@ -174,6 +197,10 @@ export default async function LocaleLayout({
         <link
           rel="dns-prefetch"
           href="https://resources.premierleague.com"
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: structuredData }}
         />
       </head>
       <body className="flex min-h-dvh flex-col">

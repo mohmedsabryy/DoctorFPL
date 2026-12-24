@@ -7,7 +7,12 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { alternatesFor } from "@/i18n/metadata";
 import { buildShowcaseSquad } from "@/lib/pitch-squad";
 import { isDifferentialBadge } from "@/lib/player-badges";
+import {
+  buildHomeNavigationStructuredData,
+  serializeJsonLd,
+} from "@/lib/seo-schema";
 import { getSession } from "@/lib/session";
+import { resolvePublicSiteBaseUrl } from "@/lib/telegram-formatters";
 import {
   getGameweekContext,
   listGameweekFixtures,
@@ -96,9 +101,19 @@ export default async function HomePage({ params }: LocaleParams) {
   if (!isLocale(raw)) notFound();
   const locale = raw;
 
+  const navStructuredData = serializeJsonLd(
+    buildHomeNavigationStructuredData(locale, resolvePublicSiteBaseUrl())
+  );
+
   return (
-    <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="home" />}>
-      <HomeStreamedContent locale={locale} />
-    </Suspense>
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: navStructuredData }}
+      />
+      <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="home" />}>
+        <HomeStreamedContent locale={locale} />
+      </Suspense>
+    </>
   );
 }
