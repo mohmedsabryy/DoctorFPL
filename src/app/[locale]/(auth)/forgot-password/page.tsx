@@ -5,6 +5,10 @@ import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { ForgotPasswordForm } from "./forgot-password-form";
 
+// Matches sibling `(auth)` routes so Next.js 15 never serves a stale
+// route-group `NoFallbackError` (404) under `[locale]` (`dynamicParams = false`).
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({
   params,
 }: {
