@@ -1,18 +1,22 @@
+"use client";
+
 import Link from "next/link";
 import { ShieldCheck, Trash2, Mail, ArrowRight, FileText } from "lucide-react";
 import { Container } from "@/components/container";
+import { useActiveLocale } from "@/components/locale-provider";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 
 type LegalPageKind = "privacy" | "terms";
 
 export function LegalDocumentPage({
-  locale,
+  locale: initialLocale,
   kind,
 }: {
   locale: Locale;
   kind: LegalPageKind;
 }) {
+  const locale = useActiveLocale(initialLocale);
   const dict = getDictionary(locale);
   const legal = dict.legal;
   const email = legal.contactEmail;
