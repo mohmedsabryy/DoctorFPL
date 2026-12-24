@@ -184,6 +184,7 @@ export function buildExpectedClubRowsForGw(
       fixtureId: fx.fixtureId,
       opponent,
       isHome,
+      difficulty: isHome ? fx.homeDifficulty : fx.awayDifficulty,
       kickoffTime: fx.kickoffTime,
     });
     existing.csProbs.push(isHome ? fx.homeCleanSheetProb : fx.awayCleanSheetProb);
@@ -398,6 +399,7 @@ export function buildExpectedPlayerRowsForGw(
         fixtureId: fx.fixtureId,
         opponent,
         isHome,
+        difficulty: isHome ? fx.homeDifficulty : fx.awayDifficulty,
         kickoffTime: fx.kickoffTime,
       });
       acc.goalProbs.push(prop.anytimeGoalProb);
@@ -631,4 +633,25 @@ export function resolveProbabilityTier(
   if (value >= 0.36) return "strong";
   if (value >= 0.22) return "mid";
   return "low";
+}
+
+/**
+ * Official Fantasy Premier League FDR chip styling (`1` Dark Green -> `5` Deep Burgundy)
+ * backed strictly by DoctorFPL CSS design tokens.
+ */
+export function fdrChipClass(difficulty: number | null): string {
+  switch (difficulty) {
+    case 1:
+      return "bg-fdr-1 text-white";
+    case 2:
+      return "bg-fdr-2 text-navy-deep";
+    case 3:
+      return "bg-fdr-3 text-navy";
+    case 4:
+      return "bg-fdr-4 text-white";
+    case 5:
+      return "bg-fdr-5 text-white";
+    default:
+      return "bg-slate-100 text-slate-600";
+  }
 }

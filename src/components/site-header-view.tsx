@@ -271,8 +271,8 @@ export function SiteHeaderView({
                             className="sections-card-exclusive flex h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 text-white shadow-xs transition-all hover:brightness-110 active:scale-[0.99]"
                           >
                             <div className="flex min-w-0 items-center gap-2">
-                              <ExclusiveTeamsArtwork className="h-8.5 w-12 shrink-0" />
-                              <span className="truncate text-sm font-extrabold text-white">
+                              <ExclusiveTeamsArtwork className="h-8 w-11 shrink-0" />
+                              <span className="text-xs font-extrabold leading-tight text-white sm:text-sm">
                                 {dictionary.nav.exclusiveTeams}
                               </span>
                             </div>
@@ -291,8 +291,8 @@ export function SiteHeaderView({
                             className="sections-card-expected flex h-12 w-full items-center justify-between gap-2 rounded-xl px-3 text-white shadow-xs transition-all hover:brightness-110 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
                           >
                             <div className="flex min-w-0 items-center gap-2">
-                              <ExpectedDataArtwork className="h-8.5 w-12 shrink-0" />
-                              <span className="truncate text-sm font-extrabold text-white">
+                              <ExpectedDataArtwork className="h-8 w-11 shrink-0" />
+                              <span className="text-xs font-extrabold leading-tight text-white sm:text-sm">
                                 {dictionary.nav.expectedData}
                               </span>
                             </div>

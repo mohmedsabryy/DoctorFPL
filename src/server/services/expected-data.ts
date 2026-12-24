@@ -74,6 +74,8 @@ export async function queryExpectedDataDataset(): Promise<
         kickoffTime: true,
         homeTeamId: true,
         awayTeamId: true,
+        teamHDifficulty: true,
+        teamADifficulty: true,
       },
     }),
     freshnessMeta("fixtures"),
@@ -116,6 +118,8 @@ export async function queryExpectedDataDataset(): Promise<
         : fx.kickoffTime,
       homeTeamId: dbFx.homeTeamId,
       awayTeamId: dbFx.awayTeamId,
+      homeDifficulty: dbFx.teamHDifficulty,
+      awayDifficulty: dbFx.teamADifficulty,
       homeWinProb: fx.homeWinProb,
       drawProb: fx.drawProb,
       awayWinProb: fx.awayWinProb,
@@ -249,7 +253,7 @@ export async function queryExpectedDataDataset(): Promise<
 
 export const getExpectedDataDataset = cachedRead(
   queryExpectedDataDataset,
-  ["expected-data-v1"],
+  ["expected-data-v2"],
   {
     revalidate: 300,
     tags: [TAGS.fixtures, TAGS.bootstrap, TAGS.content],

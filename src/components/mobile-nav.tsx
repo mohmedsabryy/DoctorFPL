@@ -303,23 +303,23 @@ export function MobileBottomNav({
           </div>
         ) : (
           <>
-            {/* Signature 50/50 Top Split: Exclusive Teams + Expected Data */}
+            {/* Signature 50/50 Top Split: Exclusive Teams + Expected Data (Zero Truncation) */}
             <div className="mb-2.5 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 data-active={exclusiveActive ? "true" : "false"}
                 onClick={() => setSheetView("exclusive")}
-                className="sections-card-exclusive flex min-h-13 w-full cursor-pointer items-center justify-between gap-1.5 rounded-2xl px-2.5 py-2 text-white shadow-sm transition-transform active:scale-[0.985]"
+                className="sections-card-exclusive flex min-h-13 w-full cursor-pointer items-center justify-between gap-1.5 rounded-2xl px-2.5 py-2 text-start text-white shadow-sm transition-transform active:scale-[0.985]"
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  <ExclusiveTeamsArtwork className="h-8.5 w-11.5 shrink-0" />
-                  <span className="truncate text-xs font-extrabold text-white">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <ExclusiveTeamsArtwork className="h-7.5 w-9.5 shrink-0" />
+                  <span className="text-micro font-extrabold leading-tight text-white">
                     {copy.exclusiveTeams}
                   </span>
                 </div>
                 <ChevronRight
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-gold rtl:rotate-180"
+                  className="size-3.5 shrink-0 text-gold rtl:rotate-180"
                 />
               </button>
 
@@ -328,19 +328,19 @@ export function MobileBottomNav({
                 data-active={expectedDataActive ? "true" : "false"}
                 onClick={() => setSheetOpen(false)}
                 className={cn(
-                  "sections-card-expected flex min-h-13 w-full items-center justify-between gap-1.5 rounded-2xl px-2.5 py-2 text-white shadow-sm transition-transform active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none",
+                  "sections-card-expected flex min-h-13 w-full items-center justify-between gap-1.5 rounded-2xl px-2.5 py-2 text-start text-white shadow-sm transition-transform active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none",
                   expectedDataActive && "ring-2 ring-pitch"
                 )}
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  <ExpectedDataArtwork className="h-8.5 w-11.5 shrink-0" />
-                  <span className="truncate text-xs font-extrabold text-white">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <ExpectedDataArtwork className="h-7.5 w-9.5 shrink-0" />
+                  <span className="text-micro font-extrabold leading-tight text-white">
                     {copy.expectedData}
                   </span>
                 </div>
                 <ChevronRight
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-pitch rtl:rotate-180"
+                  className="size-3.5 shrink-0 text-pitch rtl:rotate-180"
                 />
               </Link>
             </div>

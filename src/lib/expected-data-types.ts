@@ -33,6 +33,7 @@ export type ExpectedOpponentChip = {
   fixtureId: number;
   opponent: ExpectedTeamRef;
   isHome: boolean;
+  difficulty: number | null;
   kickoffTime: string | null;
 };
 
@@ -157,6 +158,8 @@ export type ExpectedDataRawFixture = {
   kickoffTime: string | null;
   homeTeamId: number;
   awayTeamId: number;
+  homeDifficulty: number | null;
+  awayDifficulty: number | null;
   homeWinProb: number;
   drawProb: number;
   awayWinProb: number;

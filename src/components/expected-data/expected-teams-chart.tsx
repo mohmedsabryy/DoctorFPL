@@ -6,6 +6,7 @@ import type { Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { clubDisplayName } from "@/lib/club-name";
 import {
+  fdrChipClass,
   resolveProbabilityTier,
   sortExpectedClubRows,
 } from "@/lib/expected-data-engine";
@@ -223,7 +224,10 @@ export function ExpectedTeamsChart({
                         <span
                           key={fx.fixtureId}
                           dir="ltr"
-                          className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 font-sans text-chip-gw font-bold text-slate-600"
+                          className={cn(
+                            "inline-flex items-center rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold",
+                            fdrChipClass(fx.difficulty)
+                          )}
                         >
                           {fx.opponent.shortName} (
                           {fx.isHome ? copy.homeShort : copy.awayShort})

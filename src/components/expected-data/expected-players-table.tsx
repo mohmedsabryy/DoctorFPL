@@ -25,6 +25,7 @@ import { dirFor, localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { clubDisplayName } from "@/lib/club-name";
 import {
+  fdrChipClass,
   filterAndSortExpectedPlayers,
   resolveProbabilityTier,
 } from "@/lib/expected-data-engine";
@@ -292,7 +293,10 @@ export function ExpectedPlayersTable({
                         {fx ? (
                           <span
                             dir="ltr"
-                            className="rounded bg-slate-100 px-1.5 py-0.5 font-sans text-chip-gw font-bold text-slate-600"
+                            className={cn(
+                              "rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold",
+                              fdrChipClass(fx.difficulty)
+                            )}
                           >
                             {fx.opponent.shortName} (
                             {fx.isHome ? teamCopy.homeShort : teamCopy.awayShort})
@@ -707,7 +711,10 @@ export function ExpectedPlayersTable({
                               <span
                                 key={fx.fixtureId}
                                 dir="ltr"
-                                className="rounded bg-slate-100 px-2 py-0.5 font-sans text-xs font-bold text-slate-700"
+                                className={cn(
+                                  "rounded px-2 py-0.5 font-sans text-xs font-extrabold",
+                                  fdrChipClass(fx.difficulty)
+                                )}
                               >
                                 {fx.opponent.shortName} (
                                 {fx.isHome
@@ -851,7 +858,10 @@ export function ExpectedPlayersTable({
                           {p.fixtures[0] ? (
                             <span
                               dir="ltr"
-                              className="rounded bg-slate-100 px-1.5 py-0.5 font-sans text-chip-gw font-bold text-slate-700"
+                              className={cn(
+                                "rounded px-1.5 py-0.5 font-sans text-chip-gw font-extrabold",
+                                fdrChipClass(p.fixtures[0].difficulty)
+                              )}
                             >
                               {p.fixtures[0].opponent.shortName} (
                               {p.fixtures[0].isHome
