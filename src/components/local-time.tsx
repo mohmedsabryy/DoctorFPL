@@ -93,7 +93,7 @@ export function LocalTime({
   }, [iso, locale, variant]);
 
   return (
-    <time dateTime={iso} className={className}>
+    <time dateTime={iso} suppressHydrationWarning className={className}>
       {label}
     </time>
   );

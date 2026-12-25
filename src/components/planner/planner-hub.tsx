@@ -238,6 +238,7 @@ export function PlannerHub({
   locale: propLocale,
   isAuthenticated,
   linkedManagerId,
+  initialRequestedManagerId = null,
   initialServerDrafts,
   initialLinkedSeedPayload,
   initialLinkedTeamName,
@@ -248,6 +249,7 @@ export function PlannerHub({
   locale: Locale;
   isAuthenticated: boolean;
   linkedManagerId: number | null;
+  initialRequestedManagerId?: number | null;
   initialServerDrafts: SavedPlannerDraftDto[];
   initialLinkedSeedPayload: PlannerDraftPayload | null;
   initialLinkedTeamName: string | null;
@@ -682,12 +684,14 @@ export function PlannerHub({
         const seenSession = window.sessionStorage.getItem(
           GUEST_WELCOME_SESSION_KEY
         );
-        if (!seenSession && !hasActiveWork) {
+        if (!seenSession && !hasActiveWork && initialRequestedManagerId === null) {
           window.sessionStorage.setItem(GUEST_WELCOME_SESSION_KEY, "1");
           setWelcomeModalOpen(true);
         }
       } catch {
-        setWelcomeModalOpen(true);
+        if (initialRequestedManagerId === null) {
+          setWelcomeModalOpen(true);
+        }
       }
       return;
     }
@@ -792,7 +796,89 @@ export function PlannerHub({
     defaultStarterPayload,
     initialServerDrafts,
     linkedManagerId,
+    initialRequestedManagerId,
     initialLinkedSeedPayload,
+    copy.drafts.linkedDraftName,
+    copy.drafts.defaultDraftName,
+  ]);
+
+  // Direct `?id=` import bridge (e.g. from Homepage Command Hero):
+  // auto-imports the requested FPL manager once so guests & returning users
+  // land directly on their live 15-man squad with zero extra clicks.
+  const appliedRequestedIdRef = useRef(false);
+  useEffect(() => {
+    if (
+      appliedRequestedIdRef.current ||
+      initialRequestedManagerId === null ||
+      typeof window === "undefined"
+    ) {
+      return;
+    }
+    appliedRequestedIdRef.current = true;
+
+    const cleanUrl = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.has("id")) {
+          params.delete("id");
+          const qs = params.toString();
+          window.history.replaceState(
+            null,
+            "",
+            `${window.location.pathname}${qs ? `?${qs}` : ""}`
+          );
+        }
+      } catch {
+        // Ignore history restrictions
+      }
+    };
+
+    if (initialLinkedSeedPayload?.sourceManagerId === initialRequestedManagerId) {
+      cleanUrl();
+      return;
+    }
+
+    setWelcomeModalOpen(false);
+    setSyncingLinked(true);
+    void (async () => {
+      const res = await importManagerForPlannerAction(
+        initialRequestedManagerId,
+        false
+      );
+      setSyncingLinked(false);
+      cleanUrl();
+      if (!res.ok) return;
+
+      const draftName = res.seed.teamName
+        ? format(copy.drafts.linkedDraftName, { team: res.seed.teamName })
+        : copy.drafts.defaultDraftName;
+      const draftId = isAuthenticated ? "pending-imported" : "local-1";
+      const hydrated: SavedPlannerDraftDto = {
+        id: draftId,
+        name: draftName,
+        formation: "3-4-3",
+        isActive: true,
+        updatedAt: new Date().toISOString(),
+        payload: res.payload,
+      };
+      savedBaselineByIdRef.current.set(draftId, JSON.stringify(res.payload));
+      setDrafts((prev) =>
+        isAuthenticated
+          ? [hydrated, ...prev.filter((d) => d.id !== draftId)]
+          : [hydrated]
+      );
+      setActiveDraftId(draftId);
+      setPayload(res.payload);
+      setActiveGw(res.payload.baseGw);
+      setIsDirty(false);
+      if (!isAuthenticated) {
+        writeGuestLocalDrafts([hydrated]);
+      }
+    })();
+  }, [
+    initialRequestedManagerId,
+    initialLinkedSeedPayload,
+    isAuthenticated,
     copy.drafts.linkedDraftName,
     copy.drafts.defaultDraftName,
   ]);

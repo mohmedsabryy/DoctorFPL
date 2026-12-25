@@ -1,10 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { HomeView } from "@/components/home/home-view";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { alternatesFor } from "@/i18n/metadata";
+import { isValidManagerId } from "@/lib/fpl-api";
+import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
 import { prisma } from "@/lib/prisma";
 import {
   buildHomeNavigationStructuredData,
@@ -12,7 +15,7 @@ import {
 } from "@/lib/seo-schema";
 import { getSession } from "@/lib/session";
 import { resolvePublicSiteBaseUrl } from "@/lib/telegram-formatters";
-import { loadHomepagePayload } from "@/server/services/homepage";
+import { loadHomeInitialPayload } from "@/server/services/homepage";
 
 export const dynamic = "force-dynamic";
 
@@ -27,9 +30,10 @@ export async function generateMetadata({
 }
 
 async function HomeStreamedContent({ locale }: { locale: Locale }) {
-  const [session, payload] = await Promise.all([
+  const [session, payload, cookieStore] = await Promise.all([
     getSession().catch(() => null),
-    loadHomepagePayload(),
+    loadHomeInitialPayload(),
+    cookies(),
   ]);
 
   let linkedManagerId: number | null = null;
@@ -52,11 +56,17 @@ async function HomeStreamedContent({ locale }: { locale: Locale }) {
     }
   }
 
+  const rawCookieId = cookieStore.get(LIVE_MANAGER_COOKIE)?.value?.trim() ?? "";
+  const cookieManagerId =
+    /^\d+$/.test(rawCookieId) && isValidManagerId(Number(rawCookieId))
+      ? Number(rawCookieId)
+      : null;
+
   return (
     <HomeView
       initialLocale={locale}
       payload={payload}
-      initialManagerId={linkedManagerId}
+      initialManagerId={linkedManagerId ?? cookieManagerId}
     />
   );
 }

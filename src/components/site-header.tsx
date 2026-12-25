@@ -13,8 +13,7 @@ import {
  * Broadcast SiteHeader:
  * - Mobile (`< lg`): Brand Lockup on start + compact `EN`/`عربي` pill + Avatar on end.
  * - Desktop (`lg+`): Sticky top bar with the 4 flagship pillars (`Home · Live Rank
- *   · Planner · Doctor Content`) + scroll-revealed `Sections` quick popover, paired
- *   with a non-sticky split-horizontal 6-card Broadcast Sections strip underneath.
+ *   · Planner · Doctor Content`) + always-visible `Sections` popover trigger.
  */
 export async function SiteHeader({
   locale,

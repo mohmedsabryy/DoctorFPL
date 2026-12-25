@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{a}`, `{alt}`, `{altOpp}`, `{altR5ga}`, `{altRank}`, `{altXp}`, `{amount}`, `{ar}`, `{assists}`, `{atPart}`, `{attNote}`, `{avg}`, `{avgMins}`, `{away}`, `{b}`, `{bank}`, `{bankAfter}`, `{bench}`, `{bench1}`, `{benchIn}`, `{benchNote}`, `{benchPts}`, `{benchXp}`, `{best}`, `{bestDef}`, `{bestDefGa}`, `{bgwCount}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capA}`, `{capB}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{category}`, `{chance}`, `{channel}`, `{cheapPrice}`, `{cheaper}`, `{chip}`, `{chipTag}`, `{chips}`, `{club}`, `{clubs}`, `{conceded}`, `{cost}`, `{count}`, `{cs}`, `{cur}`, `{cushion}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{defcon90}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{dgwCount}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{easy}`, `{email}`, `{en}`, `{enablerIn}`, `{enablerOut}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{fixtures}`, `{form}`, `{formA}`, `{formB}`, `{formList}`, `{formLose}`, `{formWin}`, `{formation}`, `{from}`, `{ft}`, `{futureXp}`, `{fxLose}`, `{fxWin}`, `{ga}`, `{gain}`, `{gainPart}`, `{gap}`, `{gf}`, `{goals}`, `{greeting}`, `{gw}`, `{gwEdge}`, `{gwGain}`, `{gwLoseXp}`, `{gwPts}`, `{gwWinXp}`, `{gwWinner}`, `{gwXp}`, `{gws}`, `{gwsLeft}`, `{half}`, `{halfTag}`, `{hard}`, `{haul}`, `{haulA}`, `{haulB}`, `{haulLose}`, `{haulPct}`, `{haulWin}`, `{hit}`, `{hitLabel}`, `{hold}`, `{home}`, `{horizonXp}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPlayer}`, `{inPts}`, `{index}`, `{kept}`, `{kind}`, `{lPlayed}`, `{lStarts}`, `{lang}`, `{language}`, `{leader}`, `{leakiest}`, `{leakiestR5}`, `{left}`, `{level}`, `{limit}`, `{list}`, `{loseXp}`, `{loser}`, `{match}`, `{matches}`, `{max}`, `{maxOut}`, `{maxOwn}`, `{maxSell}`, `{mecca}`, `{members}`, `{metric}`, `{min}`, `{mins}`, `{model}`, `{month}`, `{moveSummary}`, `{moves}`, `{mult}`, `{n}`, `{name}`, `{names}`, `{need}`, `{net}`, `{netGain}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{overlap}`, `{own}`, `{ownA}`, `{ownB}`, `{owned}`, `{pCheap}`, `{pExp}`, `{page}`, `{pages}`, `{pct}`, `{penPart}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{playerLabel}`, `{playerPart}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{r5ga}`, `{r5gf}`, `{r5st}`, `{r5xgi}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{reasons}`, `{remaining}`, `{req}`, `{resetGw}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{run}`, `{runnerUp}`, `{safe}`, `{safeOpp}`, `{safeR5ga}`, `{safeRank}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{secXp}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shortfall}`, `{shown}`, `{sign}`, `{slot}`, `{squadPart}`, `{star}`, `{starPts}`, `{starterOut}`, `{starts}`, `{stat}`, `{statusNote}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{summary}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{third}`, `{thirdXp}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{tone}`, `{top1}`, `{topCap}`, `{topHaul}`, `{topIn}`, `{topName}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{vice}`, `{wPlayed}`, `{wStarts}`, `{weaker}`, `{weakerOpp}`, `{weakerTeam}`, `{weakerXp}`, `{winXp}`, `{winner}`, `{xgi}`, `{xp}`, `{xpA}`, `{xpB}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
+(today: `{a}`, `{alt}`, `{altOpp}`, `{altR5ga}`, `{altRank}`, `{altXp}`, `{amount}`, `{ar}`, `{assists}`, `{atPart}`, `{attNote}`, `{avg}`, `{avgMins}`, `{away}`, `{b}`, `{bank}`, `{bankAfter}`, `{bench}`, `{bench1}`, `{benchIn}`, `{benchNote}`, `{benchPts}`, `{benchXp}`, `{best}`, `{bestDef}`, `{bestDefGa}`, `{bgwCount}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capA}`, `{capB}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{category}`, `{chance}`, `{channel}`, `{cheapPrice}`, `{cheaper}`, `{chip}`, `{chipTag}`, `{chips}`, `{club}`, `{clubs}`, `{conceded}`, `{cost}`, `{count}`, `{cs}`, `{cur}`, `{cushion}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{defcon90}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{dgwCount}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{easy}`, `{email}`, `{en}`, `{enablerIn}`, `{enablerOut}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{fixtures}`, `{form}`, `{formA}`, `{formB}`, `{formList}`, `{formLose}`, `{formWin}`, `{formation}`, `{from}`, `{ft}`, `{futureXp}`, `{fxLose}`, `{fxWin}`, `{ga}`, `{gain}`, `{gainPart}`, `{gap}`, `{gf}`, `{goals}`, `{greeting}`, `{gw}`, `{gwEdge}`, `{gwGain}`, `{gwLoseXp}`, `{gwPts}`, `{gwWinXp}`, `{gwWinner}`, `{gwXp}`, `{gws}`, `{gwsLeft}`, `{half}`, `{halfTag}`, `{hard}`, `{haul}`, `{haulA}`, `{haulB}`, `{haulLose}`, `{haulPct}`, `{haulWin}`, `{hit}`, `{hitLabel}`, `{hold}`, `{home}`, `{horizonXp}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPlayer}`, `{inPts}`, `{index}`, `{kept}`, `{kind}`, `{lPlayed}`, `{lStarts}`, `{lang}`, `{language}`, `{leader}`, `{leakiest}`, `{leakiestR5}`, `{left}`, `{level}`, `{limit}`, `{list}`, `{loseXp}`, `{loser}`, `{match}`, `{matches}`, `{max}`, `{maxOut}`, `{maxOwn}`, `{maxSell}`, `{mecca}`, `{members}`, `{metric}`, `{min}`, `{mins}`, `{model}`, `{month}`, `{moveSummary}`, `{moves}`, `{mult}`, `{n}`, `{name}`, `{names}`, `{need}`, `{net}`, `{netGain}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{overlap}`, `{own}`, `{ownA}`, `{ownB}`, `{owned}`, `{pCheap}`, `{pExp}`, `{page}`, `{pages}`, `{pct}`, `{penPart}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{playerLabel}`, `{playerPart}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{r5ga}`, `{r5gf}`, `{r5st}`, `{r5xgi}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{reasons}`, `{remaining}`, `{req}`, `{resetGw}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{run}`, `{runnerUp}`, `{safe}`, `{safeOpp}`, `{safeR5ga}`, `{safeRank}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{secXp}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shortfall}`, `{shown}`, `{sign}`, `{slot}`, `{squadPart}`, `{star}`, `{starPts}`, `{starterOut}`, `{starts}`, `{stat}`, `{statusNote}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{summary}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{third}`, `{thirdXp}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{tone}`, `{tool}`, `{top1}`, `{topCap}`, `{topHaul}`, `{topIn}`, `{topName}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{vice}`, `{wPlayed}`, `{wStarts}`, `{weaker}`, `{weakerOpp}`, `{weakerTeam}`, `{weakerXp}`, `{winXp}`, `{winner}`, `{xg}`, `{xgi}`, `{xp}`, `{xpA}`, `{xpB}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -214,108 +214,260 @@ numeral systems inside one table destroys column scanning.
 | `home.v2.defaultPromptCaptain` | Who is the best captain this GW? | أكبتن مين الجولة الجاية؟ |
 | `home.v2.defaultPromptTransfers` | Analyze my squad & best transfer | حلّل تشكيلتي واقترح أفضل تبديل |
 | `home.v2.defaultPromptDifferentials` | Best differentials under 10% owned | أقوى ديفرينشال تحت 10% ملكية |
-| `home.v2.carouselAriaLabel` | Featured articles and highlights | أبرز المقالات والبوستات والمميزات |
+| `home.v2.carouselAriaLabel` | Featured articles and updates | أبرز المقالات والبوستات |
 | `home.v2.carouselPrevAria` | Previous slide | الشريحة السابقة |
 | `home.v2.carouselNextAria` | Next slide | الشريحة التالية |
 | `home.v2.carouselSlideAria` | Go to slide {index} | الانتقال للشريحة {index} |
 | `home.v2.carouselAllNews` | All Content | كل المحتوى |
-| `home.v2.carouselReadMore` | Read Now | اقرأ التفاصيل |
-| `home.v2.carouselKindArticle` | Featured Article | مقال تحليلي |
-| `home.v2.carouselKindQuick` | Quick Update | تحديث سريع |
-| `home.v2.carouselKindLeak` | Team News & Leak | تسريب وأخبار التشكيل |
+| `home.v2.carouselReadMore` | Read More | اقرأ التفاصيل |
+| `home.v2.carouselKindArticle` | Article | مقال |
+| `home.v2.carouselKindQuick` | Quick Post | بوست سريع |
+| `home.v2.carouselKindLeak` | Team Leak | تسريب وتشكيل |
 | `home.v2.carouselKindPress` | Press Conference | مؤتمر صحفي |
 | `home.v2.carouselKindTip` | Doctor Tip | نصيحة الدوك |
-| `home.v2.carouselCustomBadge` | Spotlight | ميزة بارزة |
-| `home.v2.liveWidgetTitle` | Live Rank Radar | رادار الترتيب المباشر |
+| `home.v2.carouselCustomBadge` | Featured | مميز |
+| `home.v2.liveWidgetTitle` | Live Rank | الترتيب المباشر |
 | `home.v2.liveWidgetGwLive` | GW {gw} Live Now | الجولة {gw} جارية الآن |
-| `home.v2.liveWidgetGwSummary` | GW {gw} Benchmarks | ملخص أرقام الجولة {gw} |
-| `home.v2.liveWidgetSwitchId` | Change ID | تغيير الـ ID |
+| `home.v2.liveWidgetGwSummary` | GW {gw} Benchmarks | أرقام الجولة {gw} |
+| `home.v2.liveWidgetSwitchId` | Change ID | تغيير الرقم |
 | `home.v2.liveWidgetClearAria` | Clear saved FPL ID | مسح رقم الفريق المحفوظ |
-| `home.v2.liveWidgetLoading` | Loading live rank... | جاري جلب ترتيبك المباشر... |
+| `home.v2.liveWidgetLoading` | Loading your squad... | جاري تحميل فريقك... |
 | `home.v2.liveWidgetGwPts` | GW Pts | نقاط الجولة |
 | `home.v2.liveWidgetLiveOr` | Live OR | الترتيب العام |
 | `home.v2.liveWidgetArrow` | Arrow | التغيّر |
 | `home.v2.liveWidgetGlobalAvg` | Avg | المتوسط |
 | `home.v2.liveWidgetTop10k` | Top 10K | توب 10K |
 | `home.v2.liveWidgetElite` | Elite | النخبة |
-| `home.v2.liveWidgetInputPlaceholder` | Enter your FPL ID... | اكتب رقم فريقك (FPL ID)... |
-| `home.v2.liveWidgetTrackBtn` | Track | تابع |
-| `home.v2.liveWidgetOpenFull` | Open Full Live Rank Center | افتح مركز الترتيب المباشر الكامل |
-| `home.v2.liveWidgetInvalidId` | Enter a valid numeric FPL Manager ID. | أدخل رقم فريق (FPL ID) صحيح. |
-| `home.v2.liveWidgetNotFound` | Could not find this FPL Manager ID. | لم نتمكن من العثور على هذا الرقم. |
+| `home.v2.liveWidgetInputPlaceholder` | Enter your FPL ID... | ادخل رقم فريقك (FPL ID)... |
+| `home.v2.liveWidgetTrackBtn` | Load Team | اعرض فريقي |
+| `home.v2.liveWidgetOpenFull` | Open Live Rank | افتح الترتيب المباشر |
+| `home.v2.liveWidgetInvalidId` | Enter a valid numeric FPL Manager ID. | اكتب رقم فريق (FPL ID) صحيح. |
+| `home.v2.liveWidgetNotFound` | Could not find this FPL Manager ID. | لم نجد فريقاً بهذا الرقم. |
 | `home.v2.liveWidgetUpdating` | Gameweek is currently updating on FPL. | الجولة قيد التحديث حالياً في الفانتازي. |
-| `home.v2.plannerBadge` | TEAM PLANNER & DOCTOR SUGGEST | مخطط التشكيلة واقتراح الدكتور |
-| `home.v2.plannerTitle` | Plan 5 Gameweeks Ahead with Precision | خطّط لـ 5 جولات قادمة بذكاء ودقة |
-| `home.v2.plannerSubtitle` | Import your squad in one tap for a full 15-player X-Ray, multi-GW transfer solver, captaincy calls, and Wildcard / Free Hit rebuilds. | استورد تشكيلتك بضغطة واحدة لتحصل على تشريح كامل للـ 15 لاعب، اقتراح أفضل التبديلات، اختيار الكابتن، وخطط الوايلد كارد والفري هيت. |
+| `home.v2.plannerBadge` | Team Planner & Doctor Suggest | مخطط التشكيلة واقتراح الدكتور |
+| `home.v2.plannerTitle` | Plan Your Squad Before the Deadline | خطّط لتشكيلتك قبل الديدلاين |
+| `home.v2.plannerSubtitle` | Import your squad in one tap for a full 15-player X-Ray, multi-GW transfer recommendations, captaincy calls, and Wildcard / Free Hit builds. | استورد فريقك بضغطة واحدة لتفحص كل لاعب، تعرف أفضل تبديل للجولات القادمة، وتجهّز خطة الوايلد كارد والفري هيت. |
 | `home.v2.plannerPillXray` | 15-Player X-Ray | تشريح الـ 15 لاعب |
 | `home.v2.plannerPillHorizon` | 5-GW Roadmap | خطة 5 جولات |
 | `home.v2.plannerPillChips` | WC & FH Rebuilds | وايلد كارد وفري هيت |
 | `home.v2.plannerCaptainLabel` | Top Captain xPts | أعلى كابتن متوقع |
 | `home.v2.plannerDiffLabel` | Top Differential | أقوى ديفرينشال |
-| `home.v2.plannerPrimaryCta` | Plan Your Squad Now | خطّط لفريقك الآن |
+| `home.v2.plannerPrimaryCta` | Open Team Planner | افتح مخطط التشكيلة |
 | `home.v2.plannerAskCta` | Ask Doctor | اسأل الدكتور |
-| `home.v2.plannerPitchHeader` | Projected Top XI | أفضل تشكيلة متوقعة |
+| `home.v2.plannerPitchHeader` | Projected Top XI | التشكيلة المتوقعة |
 | `home.v2.plannerPitchAction` | Open Planner | افتح المخطط |
 | `home.v2.matchdayTabFixtures` | Fixtures | مباريات الجولة |
-| `home.v2.matchdayTabFdr` | Best FDR Runs | أسهل جدول قادم |
-| `home.v2.fdrStripTitle` | Easiest Next {n} Gameweeks | أسهل جدول في الـ {n} جولات القادمة |
+| `home.v2.matchdayTabFdr` | Easiest FDR | أسهل جدول (FDR) |
+| `home.v2.fdrStripTitle` | Easiest Next {n} Gameweeks | أسهل جدول للـ {n} جولات القادمة |
 | `home.v2.fdrViewFullMatrix` | Full FDR Matrix | جدول الصعوبة الكامل |
-| `home.v2.fdrRankBadge` | #{rank} Easiest Run | الأسهل رقم #{rank} |
-| `home.v2.intelBadge` | LIVE INTELLIGENCE HUB | مركز البيانات الحية |
-| `home.v2.intelTitle` | Market Odds, Price Movers & Form | البيانات المتوقعة، الأسعار، ونبض الفورمة |
+| `home.v2.fdrRankBadge` | #{rank} Easiest | الأسهل #{rank} |
+| `home.v2.intelBadge` | Data & Prices | الأرقام والأسعار |
+| `home.v2.intelTitle` | Gameweek Data & Price Movers | بيانات الجولة وأسعار اللاعبين |
 | `home.v2.expCardTitle` | Expected Data | البيانات المتوقعة |
 | `home.v2.expTabCs` | Clean Sheet | كلين شيت |
-| `home.v2.expTabGoals` | Goal % | احتمال التسجيل |
+| `home.v2.expTabGoals` | Goal % | التسجيل |
 | `home.v2.expTabDiffs` | Differentials | ديفرينشال |
-| `home.v2.expCardCta` | Explore Full Expected Data | استعرض كل التوقعات والاحتمالات |
-| `home.v2.priceCardTitle` | Price Changes | تغيّرات الأسعار |
-| `home.v2.priceTonightSummary` | {risers} risers · {fallers} fallers tonight | {risers} مرشح للصعود · {fallers} للهبوط الليلة |
+| `home.v2.expCardCta` | Open Expected Data | افتح البيانات المتوقعة |
+| `home.v2.priceCardTitle` | Tonight's Price Changes | تغيّرات الأسعار الليلة |
+| `home.v2.priceTonightSummary` | {risers} risers · {fallers} fallers | {risers} صعود · {fallers} هبوط |
 | `home.v2.priceTabRisers` | Likely Risers | الأقرب للصعود |
 | `home.v2.priceTabFallers` | Likely Fallers | الأقرب للهبوط |
-| `home.v2.priceCardCta` | Check Your Squad Price Shield | افحص درع حماية أسعار تشكيلتك |
-| `home.v2.playersCardTitle` | Players & Dream Team | نبض اللاعبين والأحلام |
-| `home.v2.playersFormSub` | Hottest form & upcoming xPts | أقوى فورمة حالية وأعلى xPts |
-| `home.v2.dreamTeamGwSub` | GW {gw} Dream Team Stars | نجوم تشكيلة الأحلام — الجولة {gw} |
-| `home.v2.playersTabForm` | Hot Form | الأعلى فورمة |
+| `home.v2.priceCardCta` | Check Squad Value Shield | افحص قيمة تشكيلتك |
+| `home.v2.playersCardTitle` | Hottest Form Players | أفضل اللاعبين فورمة |
+| `home.v2.playersFormSub` | Top current form and projected points ahead of the deadline | أعلى اللاعبين فورمة ونقاطاً متوقعة قبل الجولة |
+| `home.v2.dreamTeamGwSub` | GW {gw} Dream Team | تشكيلة الأحلام — الجولة {gw} |
+| `home.v2.playersTabForm` | Form | الفورمة |
 | `home.v2.playersTabDreamTeam` | Dream Team | تشكيلة الأحلام |
 | `home.v2.seasonPtsShort` | {pts} total | الموسم {pts} |
-| `home.v2.playersCardCta` | Open Player Scout | افتح رادار اللاعبين |
-| `home.v2.dreamTeamCardCta` | View Full Dream Team | شاهد تشكيلة الأحلام الكاملة |
+| `home.v2.playersCardCta` | Open Players | صفحة اللاعبين |
+| `home.v2.dreamTeamCardCta` | Full Dream Team | تشكيلة الأحلام الكاملة |
 | `home.v2.exclusiveTitle` | Exclusive Teams | التشكيلات الحصرية |
-| `home.v2.exclusiveSubtitle` | Track {count}+ top managers, PL stars & FPL creators | تابع تشكيلات {count}+ من النجوم وصناع المحتوى والتاريخيين |
+| `home.v2.exclusiveSubtitle` | Track {count}+ all-time managers, PL stars, and FPL creators | تابع تشكيلات {count}+ من التاريخيين، صناع المحتوى، ونجوم الكرة |
 | `home.v2.exclusiveViewAll` | Explore All Teams | تصفح كل التشكيلات |
 | `home.v2.intelLineupsTitle` | Predicted Lineups | التشكيلات المتوقعة |
-| `home.v2.intelLineupsReady` | {published}/{total} clubs published for GW {gw} | تم تحديث {published} من {total} نادي للجولة {gw} |
+| `home.v2.intelLineupsReady` | {published}/{total} clubs published for GW {gw} | تم تحديث {published} من {total} نادٍ للجولة {gw} |
 | `home.v2.intelLineupsFallback` | Probable Premier League starting XIs updated pre-deadline | التشكيلات المتوقعة لأندية البريميرليج قبل الديدلاين |
 | `home.v2.intelPressTitle` | Press Conferences | المؤتمرات الصحفية |
 | `home.v2.intelPressCount` | {count} manager pressers published for GW {gw} | {count} مؤتمر صحفي منشور للجولة {gw} |
-| `home.v2.intelPressFallback` | Latest Premier League manager quotes & injury updates | أبرز تصريحات المدربين وأخبار الجاهزية قبل الجولة |
+| `home.v2.intelPressFallback` | Latest Premier League manager quotes & injury updates | أبرز تصريحات المدربين وأخبار جاهزية اللاعبين قبل الجولة |
 | `home.v2.intelInjuriesTitle` | Injuries & Bans | الإصابات والإيقافات |
-| `home.v2.intelInjuriesCount` | {count} flagged players monitored live | متابعة حية لـ {count} لاعب تحت الملاحظة |
+| `home.v2.intelInjuriesCount` | {count} flagged players monitored live | {count} لاعب تحت الملاحظة والإصابة حالياً |
 | `home.v2.injuryOutShort` | Out | غائب |
-| `home.v2.toolkitBadge` | CREATOR & COMMUNITY TOOLS | أدوات الإبداع والمجتمع |
-| `home.v2.toolkitTitle` | Design, Ask & Stay Ahead Instantly | صمّم، اسأل، وتابع كل جديد لحظة بلحظة |
-| `home.v2.studioBadge` | FREE STUDIO | ستوديو مجاني |
+| `home.v2.toolkitBadge` | Studio & Alerts | التصميم والتنبيهات |
+| `home.v2.toolkitTitle` | Doctor Studio & Telegram Alerts | ستوديو التصميم وتنبيهات تليجرام |
+| `home.v2.studioBadge` | Free Tool | مجاني بالكامل |
 | `home.v2.studioTitle` | Doctor Studio | ستوديو الدكتور |
-| `home.v2.studioSubtitle` | Export crisp HD player form charts, head-to-head comparisons, and matchday squad cards in seconds. | صمّم بطاقات فورمة اللاعبين، المقارنات، وتشكيلة فريقك بجودة عالية جاهزة للنشر في ثوانٍ. |
-| `home.v2.studioToolForm` | Player Form Chart | فورمة اللاعبين |
-| `home.v2.studioToolCompare` | Player Compare | مقارنة لاعبين |
+| `home.v2.studioSubtitle` | Export crisp HD player form charts, head-to-head comparisons, and matchday squad cards in seconds. | صمّم بطاقات فورمة اللاعبين، المقارنات، وصورة تشكيلتك بجودة عالية جاهزة للنشر في ثوانٍ. |
+| `home.v2.studioToolForm` | Player Form | فورمة اللاعبين |
+| `home.v2.studioToolCompare` | Compare | مقارنة لاعبين |
 | `home.v2.studioToolTeam` | Squad Card | بطاقة التشكيلة |
 | `home.v2.studioToolCard` | Player Card | بطاقة لاعب |
 | `home.v2.studioCta` | Open Doctor Studio | افتح ستوديو الدكتور |
-| `home.v2.askBadge` | INSTANT FPL ADVISOR | مستشارك الذكي |
-| `home.v2.askTitle` | Ask Doctor | اسأل الدكتور |
-| `home.v2.askSubtitle` | Get instant answers powered by live DoctorFPL projections, fixtures, and your linked squad. | إجابات فورية مبنية على أرقام الموقع الحقيقية وتوقعات الـ xPts والجدول وتشكيلتك. |
-| `home.v2.askCta` | Start Asking Now | ابدأ المحادثة الآن |
-| `home.v2.telegramBadge` | REAL-TIME ALERTS | تنبيهات فورية |
+| `home.v2.askBadge` | Ask Doctor | اسأل الدكتور |
+| `home.v2.askTitle` | Ask Doctor Directly | اسأل الدكتور مباشرة |
+| `home.v2.askSubtitle` | Stuck on a captaincy call or transfer? Get instant answers backed by live projections and your squad. | محتار في الكابتن أو التبديل؟ احصل على إجابة فورية مبنية على أرقام الموقع وتشكيلتك. |
+| `home.v2.askCta` | Start Chat | افتح المحادثة |
+| `home.v2.telegramBadge` | Telegram Alerts | تنبيهات تليجرام |
 | `home.v2.telegramTitle` | DoctorFPL on Telegram | دكتور فانتازي على تليجرام |
-| `home.v2.telegramSubtitle` | Never miss a goal impact, midnight price change, or deadline alert — delivered straight to your phone. | تنبيهات الأهداف وتأثيرها على ترتيبك، تغيّرات الأسعار الليلية، وتذكيرات الديدلاين مباشرة على هاتفك. |
-| `home.v2.telegramFeatGoals` | Live matchday goal & rank alerts | تنبيهات الأهداف والترتيب المباشر لحظة بلحظة |
+| `home.v2.telegramSubtitle` | Instant goal alerts with your live rank impact, nightly price changes, and pre-deadline reminders straight to your phone. | تنبيه فوري عند تسجيل لاعبيك أو كابتنك مع تأثير الهدف على ترتيبك، وتحديثات الأسعار كل ليلة. |
+| `home.v2.telegramFeatGoals` | Live matchday goal & rank alerts | تنبيهات الأهداف وتأثيرها الفوري على ترتيبك |
 | `home.v2.telegramFeatPrices` | Nightly price change predictions & updates | توقعات وتحديثات تغيّر الأسعار يومياً |
 | `home.v2.telegramFeatDeadline` | Pre-deadline reminders & breaking leaks | تذكيرات الديدلاين وأهم الأخبار والتسريبات |
-| `home.v2.telegramJoinChannel` | Join Telegram Channel | اشترك في قناة التليجرام |
-| `home.v2.telegramConnectBot` | Connect Telegram Bot | اربط بوت التليجرام |
-| `home.v2.telegramManageAlerts` | Alerts | التنبيهات |
+| `home.v2.telegramJoinChannel` | Join Channel | اشترك في القناة |
+| `home.v2.telegramConnectBot` | Connect Alert Bot | اربط بوت التنبيهات |
+| `home.v2.telegramManageAlerts` | Alert Settings | إعدادات التنبيهات |
+| `home.v2.plHeadlinesTitle` | Latest Headlines | أحدث الأخبار والبوستات |
+| `home.v2.plMatchweekTitle` | Matchweek {gw} | مباريات الجولة {gw} |
+| `home.v2.commandDeadlineLabel` | GW {gw} Deadline | ديدلاين الجولة {gw} |
+| `home.v2.unitDayShort` | d | ي |
+| `home.v2.unitHourShort` | h | س |
+| `home.v2.unitMinShort` | m | د |
+| `home.v2.unitSecShort` | s | ث |
+| `home.v2.commandOpenLive` | Live Rank | الترتيب المباشر |
+| `home.v2.expCardDesc` | Bookmaker-implied Clean Sheet %, team xG, goalscorer odds, and starter-filtered differentials. | نسب الكلين شيت، أهداف الأندية المتوقعة، احتمالات التسجيل، وأفضل الديفرينشال. |
+| `home.v2.priceCardDesc` | Track tonight's likely risers and fallers and protect your team value before changes lock. | تابع الأقرب للصعود والهبوط الليلة واحمِ قيمة تشكيلتك قبل تغيّر الأسعار. |
+| `home.v2.fdrShortTab` | FDR | الجدول |
+| `home.v2.fdrCardTitle` | Fixture Difficulty Matrix | جدول صعوبة المباريات (FDR) |
+| `home.v2.fdrCardDesc` | Spot the greenest fixture runs across attack, defence, and overall difficulty. | اعرف أسهل سلاسل المباريات القادمة للأندية في الهجوم والدفاع. |
+| `home.v2.ffhShowcaseTitle` | Plan Your Squad Before the Deadline | خطّط لتشكيلتك قبل الديدلاين |
+| `home.v2.ffhCheckXray` | Instant 15-player Squad X-Ray & sell priority scores | تشريح كامل للـ 15 لاعب وتحديد أولوية البيع والشراء |
+| `home.v2.ffhCheckRoadmap` | Multi-GW transfer recommendations powered by live xPts | اقتراح أفضل تبديل للـ 5 جولات القادمة حسب الـ xPts |
+| `home.v2.ffhCheckChips` | One-tap Wildcard & Free Hit 15-man rebuilds | تجهيز تشكيلات الوايلد كارد والفري هيت بضغطة زر |
+| `home.v2.ffhCheckLive` | Live rank tracking with real-time bonus & auto-subs | تتبع الترتيب المباشر مع البونص التقديري والتبديلات التلقائية |
+| `home.v2.dreamTeamShortGw` | GW {gw} Dream Team | تشكيلة أحلام ج{gw} |
+| `home.v2.matchdayIntelEyebrow` | Pre-Deadline | قبل الديدلاين |
+| `home.v2.matchdayIntelTitle` | Lineups, Pressers & Injuries | أخبار التشكيلات والإصابات |
+| `home.v2.stepNum01` | 01 | 01 |
+| `home.v2.stepNum02` | 02 | 02 |
+| `home.v2.stepNum03` | 03 | 03 |
+| `home.v2.heroHeadline` | Every FPL Tool You Need, Built for Matchday | كل أدوات الفانتازي التي تحتاجها.. في مكان واحد |
+| `home.v2.heroSubtitle` | Track live rank every 15 seconds, plan transfers with market-calibrated xPts, and monitor prices & team news before deadline. | تابع ترتيبك المباشر كل 15 ثانية، خطّط لتبديلاتك بالأرقام المتوقعة، وراقب الأسعار والتشكيلات قبل الديدلاين. |
+| `home.v2.heroProofExclusive` | {count}+ Exclusive Teams | +{count} تشكيلة حصرية |
+| `home.v2.heroProofLive` | 15s Live Rank Updates | تحديث مباشر كل 15 ثانية |
+| `home.v2.heroProofFree` | 100% Free Tools | أدوات مجانية بالكامل |
+| `home.v2.heroPhoneTabLive` | Live Rank | الترتيب |
+| `home.v2.heroPhoneTabPitch` | Planner | التشكيلة |
+| `home.v2.heroPhoneTabOdds` | Expected | التوقعات |
+| `home.v2.heroPhoneLiveLabel` | DoctorFPL · Live | دكتور فانتازي · مباشر |
+| `home.v2.heroPhoneEnterHint` | Enter your FPL ID above to preview your live team here | أدخل رقم فريقك في الأعلى لعرض نقاطك هنا مباشرة |
+| `home.v2.heroFloatRankLabel` | Live Rank | الترتيب الحي |
+| `home.v2.heroFloatCapLabel` | Top Captain xPts | أعلى كابتن xPts |
+| `home.v2.matchdayScrollPrev` | Previous fixtures | المباريات السابقة |
+| `home.v2.matchdayScrollNext` | Next fixtures | المباريات التالية |
+| `home.v2.editorialTitle` | Latest from DoctorFPL | أحدث أخبار ومقالات دكتور فانتازي |
+| `home.v2.editorialSubtitle` | Gameweek analysis, team leaks, and press conference notes | تحليلات الجولة، التسريبات، وملخصات المؤتمرات أولاً بأول |
+| `home.v2.intelSubtitle` | Clean sheet & scorer probabilities, tonight's price movers, and pre-deadline team news | نسب الكلين شيت والتسجيل، توقعات الأسعار الليلة، وتحديثات التشكيلات والإصابات |
+| `home.v2.preDeadlineTitle` | Pre-Deadline Updates | تحديثات ما قبل الديدلاين |
+| `home.v2.preDeadlineTabLineups` | Lineups | التشكيلات |
+| `home.v2.preDeadlineTabPress` | Pressers | المؤتمرات |
+| `home.v2.preDeadlineTabInjuries` | Injuries | الإصابات |
+| `home.v2.preDeadlineOpenLineups` | View all predicted lineups | عرض كل التشكيلات المتوقعة |
+| `home.v2.preDeadlineOpenPress` | View all press conferences | عرض كل المؤتمرات الصحفية |
+| `home.v2.preDeadlineOpenInjuries` | View full injury list | عرض جدول الإصابات الكامل |
+| `home.v2.studioPreviewBadge` | Live Preview | معاينة حية |
+| `home.v2.studioPreviewPtsLabel` | Recent GW Points | نقاط آخر الجولات |
+| `home.v2.tgMockBrand` | DoctorFPL | دكتور فانتازي |
+| `home.v2.tgMockTime` | now | الآن |
+| `home.v2.tgMockLine1` | Look who just scored🔥🤩 | انظر من سجل هدف للتو🔥🤩 |
+| `home.v2.tgMockLine2` | Your captain {player}🥶💫 | كابتنك {player}🥶💫 |
+| `home.v2.tgMockLine3` | Your rank jumped noticeably after the goal.. follow live now🕵‍♂️👇 | ترتيبك تغير بشكل ملحوظ بعد الهدف.. تابع ترتيبك لحظة بلحظة🕵‍♂️👇 |
+| `home.v2.tgMockRankDelta` | Green Arrow | سهم أخضر |
+| `home.v2.browserUrlPlanner` | doctorfpl.com/planner | doctorfpl.com/planner |
+| `home.v2.editorialTabLatest` | Latest | أحدث المحتوى |
+| `home.v2.editorialTabQuick` | Quick Posts | البوستات السريعة |
+| `home.v2.editorialReadMin` | {min} min | {min} د |
+| `home.v2.editorialNoQuickPosts` | Breaking updates and quick notes will appear here ahead of the deadline. | ستظهر هنا التحديثات السريعة وأهم الملاحظات قبل الديدلاين. |
+| `home.v2.lineupsDeskTitle` | Predicted Lineups | التشكيلات المتوقعة |
+| `home.v2.lineupsDeskBadge` | {published}/{total} clubs | {published} من {total} نادٍ |
+| `home.v2.lineupsOpenClub` | Full {club} lineup & notes | تشكيلة وملاحظات {club} الكاملة |
+| `home.v2.lineupsFormationLabel` | Formation {formation} | خطة {formation} |
+| `home.v2.lineupsSelectClubAria` | Preview predicted XI for {club} | معاينة التشكيلة المتوقعة لنادي {club} |
+| `home.v2.lineupsEmptyTitle` | Predicted XIs publish ahead of the deadline | التشكيلات المتوقعة تُنشر قبل الديدلاين |
+| `home.v2.pressDeskTitle` | Press Conferences | المؤتمرات الصحفية |
+| `home.v2.pressOpenClub` | Read full {club} presser | اقرأ مؤتمر {club} الكامل |
+| `home.v2.pressSelectClubAria` | View press conference for {club} | عرض المؤتمر الصحفي لنادي {club} |
+| `home.v2.pressNoExcerpt` | Latest manager team news, injury updates, and pre-match notes. | أحدث تصريحات المدرب وأخبار جاهزية اللاعبين قبل المباراة. |
+| `home.v2.injuriesDeskTitle` | Injuries & Bans | الإصابات والإيقافات |
+| `home.v2.injuriesOwnLabel` | {own}% own | {own}% ملكية |
+| `home.v2.injuriesViewAllCount` | All flagged players ({count}) | كل الإصابات والغيابات ({count}) |
+| `home.v2.exclusiveFilterAll` | Featured | الأبرز |
+| `home.v2.exclusiveGwPtsBadge` | {pts} pts | {pts} نقطة |
+| `home.v2.dataHubTitle` | Gameweek Numbers & Market Pulse | أرقام الجولة وحركة السوق |
+| `home.v2.dataHubSubtitle` | Market-implied probabilities, tonight's price movers, and form leaders | نسب الكلين شيت والتسجيل، توقعات الأسعار الليلة، ونجوم الفورمة |
+| `home.v2.priceRisersShort` | +{count} risers | +{count} صعود |
+| `home.v2.priceFallersShort` | -{count} fallers | -{count} هبوط |
+| `home.v2.expXgShort` | xG {xg} | xG {xg} |
+| `home.v2.studioOpenTool` | Open {tool} | افتح {tool} |
+| `home.v2.studioCompareVs` | VS | ضد |
+| `home.v2.studioPreviewCompareSub` | Side-by-side stat breakdown | مقارنة إحصائية شاملة بين لاعبين |
+| `home.v2.studioPreviewTeamSub` | HD 15-man squad card export | تصدير بطاقة تشكيلتك بجودة عالية |
+| `home.v2.studioPreviewCardSub` | HD player spotlight graphic | بطاقة لاعب احترافية جاهزة للنشر |
+| `home.v2.commandStatusLive` | Live | مباشر |
+| `home.v2.commandEnterIdHint` | Track live rank: | تابع ترتيبك الحي: |
+| `home.v2.preDeadlineSectionTitle` | Pre-Deadline Matchday Desk | غرفة عمليات ما قبل الديدلاين |
+| `home.v2.preDeadlineSectionSubtitle` | Interactive predicted XIs, manager press conferences, and high-ownership injury alerts | استعرض التشكيلات المتوقعة، ملخصات المؤتمرات الصحفية، وحالة الإصابات قبل الجولة |
+| `home.v2.matchdayEmptyFixtures` | Fixtures update soon | تُحدَّث المباريات قريباً |
+| `home.v2.toolsSectionTitle` | Studio, Ask Doctor & Live Alerts | ستوديو التصميم، اسأل الدكتور والتنبيهات |
+| `home.v2.toolsSectionSubtitle` | Export HD football graphics, get instant squad advice, and receive real-time Telegram alerts | صمّم بطاقات فانتازي احترافية، اسأل الدكتور عن تشكيلتك، واستقبل تنبيهات تليجرام الفورية |
+
+#### home.v5
+
+| Key | English | العربية |
+|---|---|---|
+| `home.v5.seasonTag` | 2026/27 FPL | موسم 2026/27 |
+| `home.v5.deadlinePrefix` | Gameweek {gw} Deadline | ديدلاين الجولة {gw} |
+| `home.v5.deadlineClosed` | Gameweek {gw} Locked | أُغلق ديدلاين الجولة {gw} |
+| `home.v5.deadlineDays` | d | ي |
+| `home.v5.deadlineHours` | h | س |
+| `home.v5.deadlineMins` | m | د |
+| `home.v5.deadlineSecs` | s | ث |
+| `home.v5.toolsAriaLabel` | DoctorFPL command hero | غرفة أدوات دكتور فانتازي |
+| `home.v5.heroTitle` | Plan your Gameweek and track your Live Rank in real time | خطط لجولتك وتابع ترتيبك لايف لحظة بلحظة |
+| `home.v5.heroSubtitle` | Enter your FPL Team ID to open Team Planner, or track live points, bonus, and rank in one place. | أدخل رقم فريقك لفتح مخطط الفريق، أو تابع نقاطك والبونص وترتيبك المباشر في مكان واحد. |
+| `home.v5.idInputPlaceholder` | Enter your FPL Team ID | أدخل رقم فريقك (FPL ID) |
+| `home.v5.idInputAria` | Your FPL Team ID | رقم فريقك في الفانتازي |
+| `home.v5.idInputInvalid` | Enter digits only for your FPL Team ID | أدخل أرقاماً صحيحة فقط لرقم الفريق |
+| `home.v5.savedTeamLabel` | Your team | فريقك |
+| `home.v5.changeTeamBtn` | Change | تغيير |
+| `home.v5.ctaPlanner` | Team Planner | مخطط الفريق |
+| `home.v5.ctaLiveRank` | Live Rank | الترتيب المباشر |
+| `home.v5.chipExclusive` | Exclusive Teams ({count}+) | التشكيلات الحصرية (+{count}) |
+| `home.v5.chipPriceChanges` | Price Changes | تغيرات الأسعار |
+| `home.v5.chipExpectedData` | Expected Data | البيانات المتوقعة |
+| `home.v5.chipStudio` | Doctor Studio | دكتور ستوديو |
+| `home.v5.gwNumbersTitle` | Gameweek {gw} Numbers | أرقام الجولة {gw} |
+| `home.v5.gwNumCleanSheet` | Top Clean Sheet | أقوى كلين شيت |
+| `home.v5.gwNumGoalThreat` | Top Goal Threat | أعلى نسبة تسجيل |
+| `home.v5.gwNumPriceRise` | Likely Riser Tonight | صعود متوقع الليلة |
+| `home.v5.gwNumPriceFall` | Likely Faller Tonight | هبوط متوقع الليلة |
+| `home.v5.gwNumNextMatch` | Next Match | أقرب مباراة |
+| `home.v5.articlesTitle` | News & Articles | الأخبار والمقالات |
+| `home.v5.filterAll` | All | الكل |
+| `home.v5.filterArticles` | Articles | مقالات |
+| `home.v5.filterPress` | Pressers | مؤتمرات |
+| `home.v5.filterQuick` | Quick Updates | أخبار سريعة |
+| `home.v5.articlesEmpty` | No published items in this category yet. | لا يوجد محتوى منشور في هذا التصنيف حالياً. |
+| `home.v5.articlesViewAll` | View all | عرض الكل |
+| `home.v5.pressTitleTemplate` | {club} Press Conference — Gameweek {gw} | مؤتمر {club} الصحفي — الجولة {gw} |
+| `home.v5.pressMetaAuthor` | Press Conference | المؤتمر الصحفي |
+| `home.v5.articleAuthorDefault` | DoctorFPL | دكتور فانتازي |
+| `home.v5.fdrCardTitle` | Fixture Difficulty (FDR) | جدول صعوبة المباريات (FDR) |
+| `home.v5.fdrFullLink` | Full table | الجدول الكامل |
+| `home.v5.fdrColClub` | Club | النادي |
+| `home.v5.fdrColGwLabel` | GW {gw} | الجولة {gw} |
+| `home.v5.fdrShowMore` | Show more clubs | عرض المزيد من الأندية |
+| `home.v5.fdrShowLess` | Show less | عرض أقل |
+| `home.v5.venueHome` | H | H |
+| `home.v5.venueAway` | A | A |
+| `home.v5.tableCardTitle` | Premier League | الدوري الإنجليزي |
+| `home.v5.tableSubTitle` | England | إنجلترا |
+| `home.v5.tableColPos` | # | # |
+| `home.v5.tableColPlayed` | PL | لعب |
+| `home.v5.tableColGd` | GD | فارق |
+| `home.v5.tableColPts` | PTS | نقاط |
+| `home.v5.tableFixturesLink` | Fixtures | المباريات |
+| `home.v5.tableShowMore` | Show full table | عرض الترتيب كاملاً |
+| `home.v5.tableShowLess` | Show less | عرض أقل |
 
 #### home.pitch
 
@@ -5681,4 +5833,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_5969 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6116 keys, generated from `src/i18n/dictionaries/en.ts`._

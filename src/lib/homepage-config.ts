@@ -610,11 +610,13 @@ export type HomeFixtureCardItem = {
     code: number;
     shortName: string;
     shortNameAr: string | null;
+    nameEn?: string;
   };
   away: {
     code: number;
     shortName: string;
     shortNameAr: string | null;
+    nameEn?: string;
   };
 };
 
@@ -738,11 +740,151 @@ export type HomeInjuryAlertItem = {
 
 export type HomePressPreviewItem = {
   id: string;
+  gameweekId: number;
   teamCode: number;
   teamShort: string;
   teamNameEn: string;
   teamNameAr: string | null;
+  excerptAr: string | null;
+  excerptEn: string | null;
+  nextOpponentShort: string | null;
+  nextIsHome: boolean;
+  nextDifficulty: number | null;
+  reactionsTotal: number;
   publishedAt: string | null;
+};
+
+export type HomeLineupStarterSlot = {
+  slot: number;
+  code: number;
+  webName: string;
+  webNameAr: string | null;
+  status: string;
+  chanceOfPlaying: number | null;
+  startProbability: number | null;
+};
+
+export type HomeLineupClubPreview = {
+  teamId: number;
+  teamCode: number;
+  shortName: string;
+  nameEn: string;
+  nameAr: string | null;
+  formation: string;
+  updatedAt: string;
+  nextOpponentShort: string | null;
+  nextIsHome: boolean;
+  nextDifficulty: number | null;
+  starters: HomeLineupStarterSlot[];
+};
+
+export type HomeQuickPostItem = {
+  id: string;
+  slug: string;
+  kind: "QUICK_POST" | "LEAK" | "TIP" | "ARTICLE";
+  credibility: "CONFIRMED" | "STRONG" | "RUMOUR" | "SPECULATION" | null;
+  textAr: string;
+  textEn: string;
+  imageUrl: string | null;
+  publishedAt: string | null;
+  reactionsTotal: number;
+  team: {
+    code: number;
+    shortName: string;
+    nameAr: string | null;
+    nameEn: string;
+  } | null;
+  taggedPlayers: Array<{
+    id: number;
+    code: number;
+    webName: string;
+    webNameAr: string | null;
+  }>;
+};
+
+export type HomeSideStoryItem = {
+  id: string;
+  slug: string;
+  kind: "ARTICLE" | "QUICK_POST" | "LEAK" | "PRESS_CONFERENCE" | "TIP";
+  titleAr: string;
+  titleEn: string;
+  excerptAr: string | null;
+  excerptEn: string | null;
+  imageUrl: string | null;
+  teamCode: number | null;
+  teamShort: string | null;
+  publishedAt: string | null;
+  readingMinutes: number;
+  reactionsTotal: number;
+};
+
+export type HomePlStandingRow = {
+  rank: number;
+  teamId: number;
+  teamCode: number;
+  shortName: string;
+  shortNameAr: string | null;
+  nameEn: string;
+  nameAr: string | null;
+  played: number;
+  goalDiff: number;
+  points: number;
+};
+
+export type HomeHeroNumbers = {
+  gwId: number | null;
+  topCleanSheet: {
+    teamCode: number;
+    shortName: string;
+    shortNameAr: string | null;
+    nameEn: string;
+    nameAr: string | null;
+    cleanSheetPct: number;
+  } | null;
+  topGoalScorer: {
+    playerId: number;
+    webName: string;
+    webNameAr: string | null;
+    teamCode: number;
+    teamShort: string;
+    goalPct: number;
+  } | null;
+  topPriceMover: {
+    id: number;
+    code: number;
+    webName: string;
+    webNameAr: string | null;
+    teamCode: number;
+    teamShort: string;
+    direction: "rise" | "fall";
+    priceChangePercent: number;
+  } | null;
+  nextFixture: {
+    id: number;
+    kickoffTime: string | null;
+    homeCode: number;
+    homeShort: string;
+    homeShortAr: string | null;
+    homeNameEn: string;
+    homeNameAr: string | null;
+    awayCode: number;
+    awayShort: string;
+    awayShortAr: string | null;
+    awayNameEn: string;
+    awayNameAr: string | null;
+  } | null;
+};
+
+export type HomeInitialPayload = {
+  deadlineGw: { id: number; deadlineTime: string } | null;
+  upcomingGwId: number | null;
+  exclusiveTotal: number;
+  heroNumbers: HomeHeroNumbers;
+  latestStories: HomeSideStoryItem[];
+  quickPosts: HomeQuickPostItem[];
+  pressItems: HomePressPreviewItem[];
+  fdrClubs: HomeFdrSwingClub[];
+  plStandings: HomePlStandingRow[];
 };
 
 export type HomepageDataPayload = {
@@ -752,6 +894,9 @@ export type HomepageDataPayload = {
   activeGwId: number | null;
   upcomingGwId: number | null;
   carouselSlides: HomeCarouselSlide[];
+  latestStories: HomeSideStoryItem[];
+  quickPosts: HomeQuickPostItem[];
+  plStandings: HomePlStandingRow[];
   autoTicker: {
     kind: "live" | "deadline" | "breaking" | null;
     textAr: string;
@@ -795,11 +940,18 @@ export type HomepageDataPayload = {
       FPL_CREATORS: number;
     };
     exclusiveStars: HomeExclusiveStarItem[];
+    exclusiveByCategory: {
+      FOOTBALLERS: HomeExclusiveStarItem[];
+      ALL_TIME: HomeExclusiveStarItem[];
+      ARAB_CREATORS: HomeExclusiveStarItem[];
+      FPL_CREATORS: HomeExclusiveStarItem[];
+    };
     lineups: {
       gameweekId: number | null;
       publishedCount: number;
       totalClubs: number;
       clubCodes: Array<{ code: number; shortName: string }>;
+      clubPreviews: HomeLineupClubPreview[];
     };
     press: {
       gameweekId: number | null;

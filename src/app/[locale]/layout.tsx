@@ -59,10 +59,9 @@ const ibmPlexArabic = IBM_Plex_Sans_Arabic({
 
 const cairoVerdict = Cairo({
   subsets: ["arabic", "latin"],
-  weight: ["900"],
+  weight: ["700", "800", "900"],
   variable: "--font-verdict-display",
   display: "swap",
-  preload: false,
 });
 
 /**

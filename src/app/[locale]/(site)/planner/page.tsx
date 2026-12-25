@@ -32,7 +32,18 @@ import { loadPriceChangesBoard } from "@/server/services/price-changes";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+function firstQueryParam(
+  val: string | string[] | undefined
+): string | null {
+  if (typeof val === "string") return val.trim() || null;
+  if (Array.isArray(val) && typeof val[0] === "string") {
+    return val[0].trim() || null;
+  }
+  return null;
+}
 
 export async function generateMetadata({
   params,
@@ -48,14 +59,30 @@ export async function generateMetadata({
   };
 }
 
-async function PlannerStreamedContent({ locale }: { locale: Locale }) {
+async function PlannerStreamedContent({
+  locale,
+  searchParams,
+}: {
+  locale: Locale;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const dictionary = getDictionary(locale);
-  const [datasetRes, session, cookieStore, priceBoardRes] = await Promise.all([
-    getCompactPlannerDataset(),
-    getSession(),
-    cookies(),
-    loadPriceChangesBoard().catch(() => null),
-  ]);
+  const [datasetRes, session, cookieStore, priceBoardRes, query] =
+    await Promise.all([
+      getCompactPlannerDataset(),
+      getSession(),
+      cookies(),
+      loadPriceChangesBoard().catch(() => null),
+      searchParams,
+    ]);
+
+  const rawRequestedId = firstQueryParam(query.id);
+  const requestedManagerId =
+    rawRequestedId !== null &&
+    /^\d+$/.test(rawRequestedId) &&
+    isValidManagerId(Number(rawRequestedId))
+      ? Number(rawRequestedId)
+      : null;
 
   if (datasetRes.meta.stale) {
     after(async () => {
@@ -130,6 +157,25 @@ async function PlannerStreamedContent({ locale }: { locale: Locale }) {
     }
   }
 
+  // Explicit `?id=` bridge (from Homepage Hero) or guest cookie fallback
+  if (
+    requestedManagerId !== null &&
+    initialLinkedSeedPayload === null
+  ) {
+    const hydratedDataset = hydratePlannerDataset(wireDataset);
+    const requestedSeed = await loadManagerPlannerSeed({
+      managerId: requestedManagerId,
+      baseGw,
+      dataset: hydratedDataset,
+      origin: "imported",
+      cacheOnly: true,
+    });
+    if (requestedSeed.ok) {
+      initialLinkedSeedPayload = requestedSeed.payload;
+      initialLinkedTeamName = requestedSeed.seed.teamName || null;
+    }
+  }
+
   // Guest Action Bridge support (e.g. clicking "Try in Planner" from `/ask` with a guest FPL ID):
   // hydrate from the site-wide `LIVE_MANAGER_COOKIE` so `/planner?askOut=...&askIn=...` works for guests too!
   if (initialServerDrafts.length === 0 && initialLinkedSeedPayload === null) {
@@ -180,6 +226,7 @@ async function PlannerStreamedContent({ locale }: { locale: Locale }) {
       locale={locale}
       isAuthenticated={Boolean(session?.user)}
       linkedManagerId={linkedManagerId}
+      initialRequestedManagerId={requestedManagerId}
       initialServerDrafts={initialServerDrafts}
       initialLinkedSeedPayload={initialLinkedSeedPayload}
       initialLinkedTeamName={initialLinkedTeamName}
@@ -188,14 +235,17 @@ async function PlannerStreamedContent({ locale }: { locale: Locale }) {
   );
 }
 
-export default async function PlannerPage({ params }: PageProps) {
+export default async function PlannerPage({
+  params,
+  searchParams,
+}: PageProps) {
   const { locale: raw } = await params;
   if (!isLocale(raw)) notFound();
   const locale = raw;
 
   return (
     <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="planner" />}>
-      <PlannerStreamedContent locale={locale} />
+      <PlannerStreamedContent locale={locale} searchParams={searchParams} />
     </Suspense>
   );
 }

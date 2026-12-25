@@ -3,6 +3,7 @@ import "server-only";
 import { revalidateTag } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { format, getDictionary } from "@/i18n/dictionaries";
+import { extractPlainTextFromHtml } from "@/lib/content-html";
 import type { EditorialCardItem } from "@/lib/content-types";
 import {
   resolveExclusiveAvatarKey,
@@ -26,14 +27,20 @@ import {
   type HomeExpectedPlayerItem,
   type HomeFdrSwingClub,
   type HomeFixtureCardItem,
+  type HomeHeroNumbers,
+  type HomeInitialPayload,
   type HomeInjuryAlertItem,
+  type HomeLineupClubPreview,
   type HomeLiveGlobalSnapshot,
+  type HomePlStandingRow,
   type HomepageConfig,
   type HomepageDataPayload,
   type HomePlannerHighlightPlayer,
   type HomePlayerSpotlightItem,
   type HomePressPreviewItem,
   type HomePriceMoverItem,
+  type HomeQuickPostItem,
+  type HomeSideStoryItem,
 } from "@/lib/homepage-config";
 import { resolveLiveOverallAverageDisplay } from "@/lib/live-scoring";
 import { isDifferentialBadge } from "@/lib/player-badges";
@@ -175,19 +182,65 @@ function accentForEditorialKind(kind: EditorialCardItem["kind"]): HomeAccentTone
   }
 }
 
+function decodeHtmlEntities(input: string | null | undefined): string {
+  if (!input) return "";
+  return input
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function trimAtWordBoundary(text: string, maxLen: number): string {
+  if (text.length <= maxLen) return text;
+  const cut = text.slice(0, maxLen).replace(/\s+\S*$/, "").trim();
+  return cut ? `${cut}…` : `${text.slice(0, maxLen).trim()}…`;
+}
+
 function editorialToSlide(item: EditorialCardItem): HomeCarouselSlide {
   const titleAr =
-    item.titleAr?.trim() ||
-    item.shortTextAr?.slice(0, 96) ||
-    item.titleEn?.trim() ||
+    decodeHtmlEntities(item.titleAr) ||
+    trimAtWordBoundary(decodeHtmlEntities(item.shortTextAr), 96) ||
+    trimAtWordBoundary(decodeHtmlEntities(item.excerptAr), 96) ||
+    decodeHtmlEntities(item.titleEn) ||
+    trimAtWordBoundary(decodeHtmlEntities(item.excerptEn), 96) ||
     "";
   const titleEn =
-    item.titleEn?.trim() ||
-    item.shortTextEn?.slice(0, 96) ||
-    item.titleAr?.trim() ||
+    decodeHtmlEntities(item.titleEn) ||
+    trimAtWordBoundary(decodeHtmlEntities(item.shortTextEn), 96) ||
+    trimAtWordBoundary(decodeHtmlEntities(item.excerptEn), 96) ||
+    decodeHtmlEntities(item.titleAr) ||
+    trimAtWordBoundary(decodeHtmlEntities(item.excerptAr), 96) ||
     "";
-  const subtitleAr = item.excerptAr?.trim() || item.shortTextAr?.slice(0, 150) || null;
-  const subtitleEn = item.excerptEn?.trim() || item.shortTextEn?.slice(0, 150) || null;
+
+  const rawSubAr =
+    decodeHtmlEntities(item.excerptAr) ||
+    trimAtWordBoundary(decodeHtmlEntities(item.shortTextAr), 150) ||
+    "";
+  const rawSubEn =
+    decodeHtmlEntities(item.excerptEn) ||
+    trimAtWordBoundary(decodeHtmlEntities(item.shortTextEn), 150) ||
+    "";
+
+  const normalizeCompare = (s: string) =>
+    s
+      .replace(/[^\p{L}\p{N}]+/gu, "")
+      .toLowerCase()
+      .slice(0, 28);
+
+  const isDupText = (title: string, sub: string) => {
+    if (!sub) return true;
+    const normT = normalizeCompare(title);
+    const normS = normalizeCompare(sub);
+    return Boolean(normT) && (normS.startsWith(normT) || normT.startsWith(normS));
+  };
+
+  const subtitleAr = isDupText(titleAr, rawSubAr) ? null : rawSubAr;
+  const subtitleEn = isDupText(titleEn, rawSubEn) ? null : rawSubEn;
   const imageUrl = item.coverImageUrl || item.heroImageUrl || null;
   const firstPlayer = item.taggedPlayers[0] ?? null;
 
@@ -317,12 +370,33 @@ function buildCarouselSlides(
   return combined.slice(0, carousel.maxSlides);
 }
 
+type ExclusiveSpotlightBundle = {
+  featured: HomeExclusiveStarItem[];
+  byCategory: {
+    FOOTBALLERS: HomeExclusiveStarItem[];
+    ALL_TIME: HomeExclusiveStarItem[];
+    ARAB_CREATORS: HomeExclusiveStarItem[];
+    FPL_CREATORS: HomeExclusiveStarItem[];
+  };
+};
+
+const EMPTY_EXCLUSIVE_BUNDLE: ExclusiveSpotlightBundle = {
+  featured: [],
+  byCategory: {
+    FOOTBALLERS: [],
+    ALL_TIME: [],
+    ARAB_CREATORS: [],
+    FPL_CREATORS: [],
+  },
+};
+
 /**
- * Picks 4 spotlight Exclusive Teams stars with ZERO manager-ID exposure.
+ * Picks spotlight Exclusive Teams stars (featured + per-category interactive
+ * shelf) with ZERO manager-ID exposure.
  */
 async function loadHomepageExclusiveSpotlight(
   config: HomepageConfig
-): Promise<HomeExclusiveStarItem[]> {
+): Promise<ExclusiveSpotlightBundle> {
   try {
     const raw = await prisma.exclusiveStar.findMany({
       where: { active: true },
@@ -351,7 +425,7 @@ async function loadHomepageExclusiveSpotlight(
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     });
 
-    if (raw.length === 0) return [];
+    if (raw.length === 0) return EMPTY_EXCLUSIVE_BUNDLE;
 
     const toDto = (row: (typeof raw)[number]): HomeExclusiveStarItem => {
       const latest = row.gws[0] ?? null;
@@ -373,58 +447,68 @@ async function loadHomepageExclusiveSpotlight(
       };
     };
 
+    const pickForCategory = (cat: ExclusiveCategoryKey): HomeExclusiveStarItem[] => {
+      const matching = raw.filter((r) => r.category === cat);
+      const withPhoto = matching.filter((r) => Boolean(r.photoUrl));
+      const withoutPhoto = matching.filter((r) => !r.photoUrl);
+      return [...withPhoto, ...withoutPhoto].slice(0, 4).map(toDto);
+    };
+
+    const byCategory = {
+      FOOTBALLERS: pickForCategory("FOOTBALLERS"),
+      ALL_TIME: pickForCategory("ALL_TIME"),
+      ARAB_CREATORS: pickForCategory("ARAB_CREATORS"),
+      FPL_CREATORS: pickForCategory("FPL_CREATORS"),
+    };
+
+    let featured: HomeExclusiveStarItem[] = [];
+
     if (
       config.insider.exclusiveMode === "manual" &&
       config.insider.pinnedExclusiveSlugs.length > 0
     ) {
       const bySlug = new Map(raw.map((r) => [r.slug, r]));
-      const pinned = config.insider.pinnedExclusiveSlugs
+      featured = config.insider.pinnedExclusiveSlugs
         .map((s) => bySlug.get(s))
         .filter((r): r is (typeof raw)[number] => Boolean(r))
-        .map(toDto);
-      if (pinned.length > 0) return pinned.slice(0, 4);
-    }
-
-    if (config.insider.exclusiveMode === "top_gw") {
-      return [...raw]
+        .map(toDto)
+        .slice(0, 4);
+    } else if (config.insider.exclusiveMode === "top_gw") {
+      featured = [...raw]
         .sort((a, b) => (b.gws[0]?.gwPoints ?? -1) - (a.gws[0]?.gwPoints ?? -1))
         .slice(0, 4)
         .map(toDto);
     }
 
-    // Default `auto_mix`: pick top star (preferring real photo) from each of the 4 categories
-    const order: ExclusiveCategoryKey[] = [
-      "ARAB_CREATORS",
-      "ALL_TIME",
-      "FOOTBALLERS",
-      "FPL_CREATORS",
-    ];
-    const picked: HomeExclusiveStarItem[] = [];
-    const used = new Set<string>();
-
-    for (const cat of order) {
-      const candidates = raw.filter((r) => r.category === cat);
-      const best =
-        candidates.find((c) => Boolean(c.photoUrl)) ?? candidates[0] ?? null;
-      if (best) {
-        used.add(best.slug);
-        picked.push(toDto(best));
+    if (featured.length === 0) {
+      const order: ExclusiveCategoryKey[] = [
+        "ARAB_CREATORS",
+        "ALL_TIME",
+        "FOOTBALLERS",
+        "FPL_CREATORS",
+      ];
+      const used = new Set<string>();
+      for (const cat of order) {
+        const first = byCategory[cat][0];
+        if (first) {
+          used.add(first.slug);
+          featured.push(first);
+        }
+      }
+      if (featured.length < 4) {
+        for (const r of raw) {
+          if (used.has(r.slug)) continue;
+          used.add(r.slug);
+          featured.push(toDto(r));
+          if (featured.length >= 4) break;
+        }
       }
     }
 
-    if (picked.length < 4) {
-      for (const r of raw) {
-        if (used.has(r.slug)) continue;
-        used.add(r.slug);
-        picked.push(toDto(r));
-        if (picked.length >= 4) break;
-      }
-    }
-
-    return picked.slice(0, 4);
+    return { featured: featured.slice(0, 4), byCategory };
   } catch (error) {
     console.error("[homepage] loadHomepageExclusiveSpotlight failed:", error);
-    return [];
+    return EMPTY_EXCLUSIVE_BUNDLE;
   }
 }
 
@@ -465,6 +549,458 @@ function buildPlannerMiniXi(
   return list;
 }
 
+async function loadPlStandings(): Promise<HomePlStandingRow[]> {
+  try {
+    const [teams, finishedFixtures] = await Promise.all([
+      prisma.team.findMany({
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          nameAr: true,
+          shortName: true,
+          shortNameAr: true,
+        },
+      }),
+      prisma.fixture.findMany({
+        where: {
+          finished: true,
+          homeScore: { not: null },
+          awayScore: { not: null },
+        },
+        select: {
+          homeTeamId: true,
+          awayTeamId: true,
+          homeScore: true,
+          awayScore: true,
+        },
+      }),
+    ]);
+
+    const table = new Map<
+      number,
+      {
+        teamId: number;
+        teamCode: number;
+        shortName: string;
+        shortNameAr: string | null;
+        nameEn: string;
+        nameAr: string | null;
+        played: number;
+        gf: number;
+        ga: number;
+        points: number;
+      }
+    >();
+
+    for (const t of teams) {
+      table.set(t.id, {
+        teamId: t.id,
+        teamCode: t.code,
+        shortName: t.shortName,
+        shortNameAr: t.shortNameAr,
+        nameEn: t.name,
+        nameAr: t.nameAr,
+        played: 0,
+        gf: 0,
+        ga: 0,
+        points: 0,
+      });
+    }
+
+    for (const fx of finishedFixtures) {
+      const hs = fx.homeScore ?? 0;
+      const as = fx.awayScore ?? 0;
+      const home = table.get(fx.homeTeamId);
+      const away = table.get(fx.awayTeamId);
+      if (home) {
+        home.played += 1;
+        home.gf += hs;
+        home.ga += as;
+        home.points += hs > as ? 3 : hs === as ? 1 : 0;
+      }
+      if (away) {
+        away.played += 1;
+        away.gf += as;
+        away.ga += hs;
+        away.points += as > hs ? 3 : as === hs ? 1 : 0;
+      }
+    }
+
+    return [...table.values()]
+      .sort(
+        (a, b) =>
+          b.points - a.points ||
+          b.gf - b.ga - (a.gf - a.ga) ||
+          b.gf - a.gf ||
+          a.nameEn.localeCompare(b.nameEn)
+      )
+      .map((row, idx) => ({
+        rank: idx + 1,
+        teamId: row.teamId,
+        teamCode: row.teamCode,
+        shortName: row.shortName,
+        shortNameAr: row.shortNameAr,
+        nameEn: row.nameEn,
+        nameAr: row.nameAr,
+        played: row.played,
+        goalDiff: row.gf - row.ga,
+        points: row.points,
+      }));
+  } catch (error) {
+    console.error("[homepage] loadPlStandings failed:", error);
+    return [];
+  }
+}
+
+/**
+ * Lean, high-speed homepage data loader for Sections 1 & 2 only.
+ * Runs only the 6 lightweight queries actually displayed above & just below the
+ * fold (~300ms vs full multi-engine hydration), keeping TTFB and LCP snappy.
+ */
+export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
+  const [
+    gwCtxRes,
+    editorialRes,
+    pressRes,
+    fdrRes,
+    exclCountsRes,
+    plStandingsRes,
+    expectedRes,
+    priceRes,
+  ] = await Promise.allSettled([
+    getGameweekContext(),
+    queryPublicEditorialFeed(),
+    queryPublicPressConferences(),
+    queryFdrDataset(),
+    queryExclusiveCategoryCounts(),
+    loadPlStandings(),
+    queryExpectedDataDataset(),
+    loadPriceChangesBoard(),
+  ]);
+
+  const gwContext = gwCtxRes.status === "fulfilled" ? gwCtxRes.value.data : null;
+  const deadlineGw = gwContext?.next ?? gwContext?.current ?? null;
+  const currentGw = gwContext?.current ?? null;
+  const activeGwId =
+    currentGw && !currentGw.finished
+      ? currentGw.id
+      : (gwContext?.next?.id ?? currentGw?.id ?? null);
+  const upcomingGwId = gwContext?.next?.id ?? activeGwId;
+  const heroTargetGwId = deadlineGw?.id ?? upcomingGwId ?? activeGwId;
+
+  const gwFixturesRes = heroTargetGwId
+    ? await listGameweekFixtures(heroTargetGwId).catch(() => null)
+    : null;
+
+  const editorialFeed =
+    editorialRes.status === "fulfilled" ? editorialRes.value : [];
+
+  const latestStories: HomeSideStoryItem[] = editorialFeed
+    .slice(0, 16)
+    .map((item) => {
+      const cleanTitleAr =
+        decodeHtmlEntities(item.titleAr) ||
+        trimAtWordBoundary(decodeHtmlEntities(item.shortTextAr), 92) ||
+        trimAtWordBoundary(decodeHtmlEntities(item.excerptAr), 92) ||
+        decodeHtmlEntities(item.titleEn) ||
+        trimAtWordBoundary(decodeHtmlEntities(item.excerptEn), 92) ||
+        "";
+      const cleanTitleEn =
+        decodeHtmlEntities(item.titleEn) ||
+        trimAtWordBoundary(decodeHtmlEntities(item.shortTextEn), 92) ||
+        trimAtWordBoundary(decodeHtmlEntities(item.excerptEn), 92) ||
+        decodeHtmlEntities(item.titleAr) ||
+        trimAtWordBoundary(decodeHtmlEntities(item.excerptAr), 92) ||
+        "";
+      return {
+        id: item.id,
+        slug: item.slug,
+        kind: item.kind,
+        titleAr: cleanTitleAr,
+        titleEn: cleanTitleEn,
+        excerptAr:
+          decodeHtmlEntities(item.excerptAr || item.shortTextAr?.slice(0, 140)) ||
+          null,
+        excerptEn:
+          decodeHtmlEntities(item.excerptEn || item.shortTextEn?.slice(0, 140)) ||
+          null,
+        imageUrl: item.coverImageUrl || item.heroImageUrl || null,
+        teamCode: item.team?.code ?? null,
+        teamShort: item.team?.shortName ?? null,
+        publishedAt: item.publishedAt,
+        readingMinutes: item.readingMinutes,
+        reactionsTotal: item.reactions.total,
+      };
+    });
+
+  const quickPostsRaw = editorialFeed.filter(
+    (item) =>
+      item.kind === "QUICK_POST" ||
+      item.kind === "LEAK" ||
+      item.kind === "TIP"
+  );
+  const quickPostPool =
+    quickPostsRaw.length > 0 ? quickPostsRaw : editorialFeed;
+
+  const quickPosts: HomeQuickPostItem[] = quickPostPool
+    .slice(0, 6)
+    .map((item) => ({
+      id: item.id,
+      slug: item.slug,
+      kind:
+        item.kind === "QUICK_POST" ||
+        item.kind === "LEAK" ||
+        item.kind === "TIP"
+          ? item.kind
+          : "ARTICLE",
+      credibility: item.credibility,
+      textAr:
+        decodeHtmlEntities(item.shortTextAr) ||
+        decodeHtmlEntities(item.titleAr) ||
+        decodeHtmlEntities(item.excerptAr) ||
+        decodeHtmlEntities(item.shortTextEn) ||
+        decodeHtmlEntities(item.titleEn) ||
+        decodeHtmlEntities(item.excerptEn) ||
+        "",
+      textEn:
+        decodeHtmlEntities(item.shortTextEn) ||
+        decodeHtmlEntities(item.titleEn) ||
+        decodeHtmlEntities(item.excerptEn) ||
+        decodeHtmlEntities(item.shortTextAr) ||
+        decodeHtmlEntities(item.titleAr) ||
+        decodeHtmlEntities(item.excerptAr) ||
+        "",
+      imageUrl: item.coverImageUrl || item.heroImageUrl || null,
+      publishedAt: item.publishedAt,
+      reactionsTotal: item.reactions.total,
+      team: item.team
+        ? {
+            code: item.team.code,
+            shortName: item.team.shortName,
+            nameAr: item.team.nameAr,
+            nameEn: item.team.nameEn,
+          }
+        : null,
+      taggedPlayers: item.taggedPlayers.slice(0, 2).map((p) => ({
+        id: p.id,
+        code: p.code,
+        webName: p.webName,
+        webNameAr: p.webNameAr,
+      })),
+    }));
+
+  const trimExcerpt = (html: string | null, maxLen = 195): string | null => {
+    const plain = decodeHtmlEntities(extractPlainTextFromHtml(html));
+    if (!plain) return null;
+    if (plain.length <= maxLen) return plain;
+    const cut = plain.slice(0, maxLen).replace(/\s+\S*$/, "").trim();
+    return cut ? `${cut}…` : plain.slice(0, maxLen);
+  };
+
+  const pressData = pressRes.status === "fulfilled" ? pressRes.value : null;
+  const pressItems: HomePressPreviewItem[] = (pressData?.items ?? [])
+    .slice(0, 8)
+    .map((item) => {
+      const nextFx = item.fixtures[0] ?? null;
+      return {
+        id: item.id,
+        gameweekId: item.gameweekId,
+        teamCode: item.team.code,
+        teamShort: item.team.shortName,
+        teamNameEn: item.team.nameEn,
+        teamNameAr: item.team.nameAr,
+        excerptAr: trimExcerpt(item.bodyAr),
+        excerptEn: trimExcerpt(item.bodyEn),
+        nextOpponentShort: nextFx?.opponentShort ?? null,
+        nextIsHome: nextFx?.isHome ?? true,
+        nextDifficulty: nextFx?.difficulty ?? null,
+        reactionsTotal: item.reactions.total,
+        publishedAt: item.publishedAt,
+      };
+    });
+
+  let fdrClubs: HomeFdrSwingClub[] = [];
+  if (fdrRes.status === "fulfilled" && fdrRes.value.data) {
+    const fdrData = fdrRes.value.data;
+    const startGw = resolveUpcomingOpenGameweekId(fdrData.gameweeks);
+    const endGw = Math.min(38, startGw + 2);
+    const windowGameweeks = fdrData.gameweeks.filter(
+      (g) => g.id >= startGw && g.id <= endGw
+    );
+    const matrixRows = buildFdrMatrixRows({
+      dataset: fdrData,
+      mode: "overall",
+      windowGameweeks,
+      sort: "easiest",
+    });
+
+    fdrClubs = matrixRows.slice(0, 12).map((row) => ({
+      teamId: row.team.id,
+      code: row.team.code,
+      shortName: row.team.shortName,
+      shortNameAr: row.team.shortNameAr,
+      nameEn: row.team.name,
+      nameAr: row.team.nameAr,
+      scheduleRank: row.scheduleRank,
+      fixtures: row.cells.map((cell) => {
+        const first = cell.fixtures[0] ?? null;
+        return {
+          gw: cell.gameweekId,
+          opponentShort: first?.opponent.shortName ?? "BGW",
+          isHome: first?.isHome ?? true,
+          difficulty: first?.difficulty ?? 5,
+          isBlank: cell.kind === "blank",
+          isDouble: cell.kind === "double",
+        };
+      }),
+    }));
+  }
+
+  const exclusiveCounts =
+    exclCountsRes.status === "fulfilled"
+      ? exclCountsRes.value
+      : { FOOTBALLERS: 0, ALL_TIME: 0, ARAB_CREATORS: 0, FPL_CREATORS: 0 };
+  const exclusiveTotal =
+    exclusiveCounts.FOOTBALLERS +
+    exclusiveCounts.ALL_TIME +
+    exclusiveCounts.ARAB_CREATORS +
+    exclusiveCounts.FPL_CREATORS;
+
+  const plStandings: HomePlStandingRow[] =
+    plStandingsRes.status === "fulfilled" ? plStandingsRes.value : [];
+
+  // Compact live numbers for the Hero side card (cached snapshots — zero extra API credits)
+  const expectedDataset =
+    expectedRes.status === "fulfilled" ? expectedRes.value.data : null;
+  const expGwId =
+    expectedDataset?.gameweeks.find((g) => g.id === heroTargetGwId)?.id ??
+    expectedDataset?.gameweeks[0]?.id ??
+    null;
+  const expClubsRaw =
+    expectedDataset && expGwId !== null
+      ? (expectedDataset.clubsByGw[expGwId] ?? [])
+      : [];
+  const expPlayersRaw =
+    expectedDataset && expGwId !== null
+      ? (expectedDataset.playersByGw[expGwId] ?? [])
+      : [];
+  const bestCleanSheetClub =
+    [...expClubsRaw].sort((a, b) => b.cleanSheetProb - a.cleanSheetProb)[0] ??
+    null;
+  const bestGoalScorer =
+    [...expPlayersRaw]
+      .filter((p) => p.isLikelyStarter)
+      .sort((a, b) => b.anytimeGoalProb - a.anytimeGoalProb)[0] ?? null;
+
+  const priceBoard =
+    priceRes.status === "fulfilled" ? priceRes.value.board : null;
+  const unlockedPricePlayers = (priceBoard?.players ?? []).filter(
+    (p) => p.timingBucket !== "locked"
+  );
+  const topRiser =
+    unlockedPricePlayers
+      .filter((p) => p.priceChangePercent > 0)
+      .sort(
+        (a, b) =>
+          b.tonightLikelihood - a.tonightLikelihood ||
+          b.priceChangePercent - a.priceChangePercent
+      )[0] ?? null;
+  const topFaller =
+    !topRiser
+      ? (unlockedPricePlayers
+          .filter((p) => p.priceChangePercent < 0)
+          .sort(
+            (a, b) =>
+              a.tonightLikelihood - b.tonightLikelihood ||
+              a.priceChangePercent - b.priceChangePercent
+          )[0] ?? null)
+      : null;
+  const chosenMover = topRiser ?? topFaller;
+
+  const gwFixtures = gwFixturesRes?.data ?? [];
+  const nowMs = Date.now();
+  const nextUpcomingFixture =
+    gwFixtures
+      .filter((fx) => !fx.finished && fx.kickoffTime)
+      .sort((a, b) => {
+        const ta = a.kickoffTime ? Date.parse(a.kickoffTime) : Number.MAX_SAFE_INTEGER;
+        const tb = b.kickoffTime ? Date.parse(b.kickoffTime) : Number.MAX_SAFE_INTEGER;
+        const aFuture = ta >= nowMs - 7_200_000;
+        const bFuture = tb >= nowMs - 7_200_000;
+        if (aFuture !== bFuture) return aFuture ? -1 : 1;
+        return ta - tb;
+      })[0] ??
+    gwFixtures[0] ??
+    null;
+
+  const heroNumbers: HomeHeroNumbers = {
+    gwId: heroTargetGwId,
+    topCleanSheet: bestCleanSheetClub
+      ? {
+          teamCode: bestCleanSheetClub.team.code,
+          shortName: bestCleanSheetClub.team.shortName,
+          shortNameAr: bestCleanSheetClub.team.shortNameAr,
+          nameEn: bestCleanSheetClub.team.name,
+          nameAr: bestCleanSheetClub.team.nameAr,
+          cleanSheetPct: Math.round(bestCleanSheetClub.cleanSheetProb * 100),
+        }
+      : null,
+    topGoalScorer: bestGoalScorer
+      ? {
+          playerId: bestGoalScorer.playerId,
+          webName: bestGoalScorer.webName,
+          webNameAr: bestGoalScorer.webNameAr,
+          teamCode: bestGoalScorer.team.code,
+          teamShort: bestGoalScorer.team.shortName,
+          goalPct: Math.round(bestGoalScorer.anytimeGoalProb * 100),
+        }
+      : null,
+    topPriceMover: chosenMover
+      ? {
+          id: chosenMover.id,
+          code: chosenMover.code,
+          webName: chosenMover.webName,
+          webNameAr: chosenMover.webNameAr,
+          teamCode: chosenMover.teamCode,
+          teamShort: chosenMover.teamShort,
+          direction: chosenMover.priceChangePercent >= 0 ? "rise" : "fall",
+          priceChangePercent: Math.round(chosenMover.priceChangePercent),
+        }
+      : null,
+    nextFixture: nextUpcomingFixture
+      ? {
+          id: nextUpcomingFixture.id,
+          kickoffTime: nextUpcomingFixture.kickoffTime,
+          homeCode: nextUpcomingFixture.home.code,
+          homeShort: nextUpcomingFixture.home.shortName,
+          homeShortAr: null,
+          homeNameEn: nextUpcomingFixture.home.name,
+          homeNameAr: null,
+          awayCode: nextUpcomingFixture.away.code,
+          awayShort: nextUpcomingFixture.away.shortName,
+          awayShortAr: null,
+          awayNameEn: nextUpcomingFixture.away.name,
+          awayNameAr: null,
+        }
+      : null,
+  };
+
+  return {
+    deadlineGw: deadlineGw
+      ? { id: deadlineGw.id, deadlineTime: deadlineGw.deadlineTime }
+      : null,
+    upcomingGwId,
+    exclusiveTotal,
+    heroNumbers,
+    latestStories,
+    quickPosts,
+    pressItems,
+    fdrClubs,
+    plStandings,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Main Homepage Aggregator
 // ---------------------------------------------------------------------------
@@ -485,6 +1021,7 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
     socialRes,
     liveTickRes,
     botInfoRes,
+    plStandingsRes,
   ] = await Promise.allSettled([
     getHomepageConfig(),
     getGameweekContext(),
@@ -500,6 +1037,7 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
     getSocialSettings(),
     buildLiveTickSnapshot(null),
     getTelegramBotInfo(),
+    loadPlStandings(),
   ]);
 
   const config =
@@ -539,7 +1077,7 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
     Boolean(currentGw && !currentGw.finished && liveTick && !liveTick.allFinished);
 
   const fixtures: HomeFixtureCardItem[] = rawFixtures
-    .slice(0, config.matchday.maxFixtures)
+    .slice(0, Math.max(10, config.matchday.maxFixtures))
     .map((f) => ({
       id: f.id,
       gameweekId: activeGwId ?? f.gameweekId ?? 1,
@@ -554,11 +1092,13 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
         code: f.home.code,
         shortName: f.home.shortName,
         shortNameAr: null,
+        nameEn: f.home.name,
       },
       away: {
         code: f.away.code,
         shortName: f.away.shortName,
         shortNameAr: null,
+        nameEn: f.away.name,
       },
     }));
 
@@ -602,10 +1142,104 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
     };
   }
 
-  // Editorial carousel + auto ticker
+  // Editorial carousel + side stories + auto ticker
   const editorialFeed =
     editorialRes.status === "fulfilled" ? editorialRes.value : [];
   const carouselSlides = buildCarouselSlides(config, editorialFeed);
+
+  const latestStories: HomeSideStoryItem[] = editorialFeed
+    .slice(0, 16)
+    .map((item) => {
+      const cleanTitleAr =
+        decodeHtmlEntities(item.titleAr) ||
+        trimAtWordBoundary(decodeHtmlEntities(item.shortTextAr), 92) ||
+        trimAtWordBoundary(decodeHtmlEntities(item.excerptAr), 92) ||
+        decodeHtmlEntities(item.titleEn) ||
+        trimAtWordBoundary(decodeHtmlEntities(item.excerptEn), 92) ||
+        "";
+      const cleanTitleEn =
+        decodeHtmlEntities(item.titleEn) ||
+        trimAtWordBoundary(decodeHtmlEntities(item.shortTextEn), 92) ||
+        trimAtWordBoundary(decodeHtmlEntities(item.excerptEn), 92) ||
+        decodeHtmlEntities(item.titleAr) ||
+        trimAtWordBoundary(decodeHtmlEntities(item.excerptAr), 92) ||
+        "";
+      return {
+        id: item.id,
+        slug: item.slug,
+        kind: item.kind,
+        titleAr: cleanTitleAr,
+        titleEn: cleanTitleEn,
+        excerptAr:
+          decodeHtmlEntities(item.excerptAr || item.shortTextAr?.slice(0, 140)) ||
+          null,
+        excerptEn:
+          decodeHtmlEntities(item.excerptEn || item.shortTextEn?.slice(0, 140)) ||
+          null,
+        imageUrl: item.coverImageUrl || item.heroImageUrl || null,
+        teamCode: item.team?.code ?? null,
+        teamShort: item.team?.shortName ?? null,
+        publishedAt: item.publishedAt,
+        readingMinutes: item.readingMinutes,
+        reactionsTotal: item.reactions.total,
+      };
+    });
+
+  const quickPostsRaw = editorialFeed.filter(
+    (item) =>
+      item.kind === "QUICK_POST" ||
+      item.kind === "LEAK" ||
+      item.kind === "TIP"
+  );
+  const quickPostPool =
+    quickPostsRaw.length > 0 ? quickPostsRaw : editorialFeed;
+
+  const quickPosts: HomeQuickPostItem[] = quickPostPool
+    .slice(0, 6)
+    .map((item) => ({
+      id: item.id,
+      slug: item.slug,
+      kind:
+        item.kind === "QUICK_POST" ||
+        item.kind === "LEAK" ||
+        item.kind === "TIP"
+          ? item.kind
+          : "ARTICLE",
+      credibility: item.credibility,
+      textAr:
+        decodeHtmlEntities(item.shortTextAr) ||
+        decodeHtmlEntities(item.titleAr) ||
+        decodeHtmlEntities(item.excerptAr) ||
+        decodeHtmlEntities(item.shortTextEn) ||
+        decodeHtmlEntities(item.titleEn) ||
+        decodeHtmlEntities(item.excerptEn) ||
+        "",
+      textEn:
+        decodeHtmlEntities(item.shortTextEn) ||
+        decodeHtmlEntities(item.titleEn) ||
+        decodeHtmlEntities(item.excerptEn) ||
+        decodeHtmlEntities(item.shortTextAr) ||
+        decodeHtmlEntities(item.titleAr) ||
+        decodeHtmlEntities(item.excerptAr) ||
+        "",
+      imageUrl: item.coverImageUrl || item.heroImageUrl || null,
+      publishedAt: item.publishedAt,
+      reactionsTotal: item.reactions.total,
+      team: item.team
+        ? {
+            code: item.team.code,
+            shortName: item.team.shortName,
+            nameAr: item.team.nameAr,
+            nameEn: item.team.nameEn,
+          }
+        : null,
+      taggedPlayers: item.taggedPlayers.slice(0, 2).map((p) => ({
+        id: p.id,
+        code: p.code,
+        webName: p.webName,
+        webNameAr: p.webNameAr,
+      })),
+    }));
 
   let autoTicker: HomepageDataPayload["autoTicker"] = null;
   const deadlineMs = deadlineGw ? Date.parse(deadlineGw.deadlineTime) - Date.now() : null;
@@ -685,7 +1319,7 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
     captainPlayer?.id ?? null
   );
 
-  const rowsLimit = config.intelligence.rowsPerCard;
+  const rowsLimit = Math.max(5, config.intelligence.rowsPerCard);
 
   const hotForm: HomePlayerSpotlightItem[] = [...fitPlayers]
     .filter((p) => (p.form ?? 0) > 0)
@@ -693,13 +1327,13 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
     .slice(0, rowsLimit)
     .map(toPlayerSpotlight);
 
-  // Dream Team
+  // Dream Team (keep full XI so the pitch showcase renders a complete formation)
   const dtBoard =
     dreamTeamRes.status === "fulfilled" ? dreamTeamRes.value : null;
   const dreamTeam: HomePlayerSpotlightItem[] = (dtBoard?.players ?? [])
     .slice()
     .sort((a, b) => b.points - a.points)
-    .slice(0, rowsLimit)
+    .slice(0, 11)
     .map((p) => {
       const boardMatch = allPlayers.find((bp) => bp.id === p.id);
       return {
@@ -752,7 +1386,7 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
       sort: "easiest",
     });
 
-    fdrClubs = matrixRows.slice(0, 4).map((row) => ({
+    fdrClubs = matrixRows.slice(0, 12).map((row) => ({
       teamId: row.team.id,
       code: row.team.code,
       shortName: row.team.shortName,
@@ -886,8 +1520,12 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
     exclusiveCounts.ALL_TIME +
     exclusiveCounts.ARAB_CREATORS +
     exclusiveCounts.FPL_CREATORS;
-  const exclusiveStars =
-    exclusiveStarsRes.status === "fulfilled" ? exclusiveStarsRes.value : [];
+  const exclusiveBundle =
+    exclusiveStarsRes.status === "fulfilled"
+      ? exclusiveStarsRes.value
+      : EMPTY_EXCLUSIVE_BUNDLE;
+  const exclusiveStars = exclusiveBundle.featured;
+  const exclusiveByCategory = exclusiveBundle.byCategory;
 
   const lineupsData =
     lineupsRes.status === "fulfilled" ? lineupsRes.value : null;
@@ -896,17 +1534,84 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
     shortName: c.team.shortName,
   }));
 
+  const MARQUEE_CLUB_PRIORITY: Record<string, number> = {
+    ARS: 1,
+    LIV: 2,
+    MCI: 3,
+    CHE: 4,
+    MUN: 5,
+    TOT: 6,
+    NEW: 7,
+    AVL: 8,
+    BHA: 9,
+    BRE: 10,
+    FUL: 11,
+    EVE: 12,
+  };
+
+  const lineupClubPreviews: HomeLineupClubPreview[] = [
+    ...(lineupsData?.clubLineups ?? []),
+  ]
+    .sort((a, b) => {
+      const pa = MARQUEE_CLUB_PRIORITY[a.team.shortName] ?? 99;
+      const pb = MARQUEE_CLUB_PRIORITY[b.team.shortName] ?? 99;
+      return pa - pb || a.team.shortName.localeCompare(b.team.shortName);
+    })
+    .slice(0, 12)
+    .map((c) => {
+      const nextFx = c.fixtures[0] ?? null;
+      return {
+        teamId: c.team.id,
+        teamCode: c.team.code,
+        shortName: c.team.shortName,
+        nameEn: c.team.nameEn,
+        nameAr: c.team.nameAr,
+        formation: c.lineup.formation,
+        updatedAt: c.lineup.updatedAt,
+        nextOpponentShort: nextFx?.opponentShort ?? null,
+        nextIsHome: nextFx?.isHome ?? true,
+        nextDifficulty: nextFx?.difficulty ?? null,
+        starters: c.lineup.players.slice(0, 11).map((s) => ({
+          slot: s.slot,
+          code: s.player.code,
+          webName: s.player.webName,
+          webNameAr: s.player.webNameAr,
+          status: s.player.status,
+          chanceOfPlaying: s.player.chanceOfPlaying,
+          startProbability: s.startProbability ?? null,
+        })),
+      };
+    });
+
+  const trimExcerpt = (html: string | null, maxLen = 195): string | null => {
+    const plain = decodeHtmlEntities(extractPlainTextFromHtml(html));
+    if (!plain) return null;
+    if (plain.length <= maxLen) return plain;
+    const cut = plain.slice(0, maxLen).replace(/\s+\S*$/, "").trim();
+    return cut ? `${cut}…` : plain.slice(0, maxLen);
+  };
+
   const pressData = pressRes.status === "fulfilled" ? pressRes.value : null;
   const pressLatest: HomePressPreviewItem[] = (pressData?.items ?? [])
-    .slice(0, 3)
-    .map((item) => ({
-      id: item.id,
-      teamCode: item.team.code,
-      teamShort: item.team.shortName,
-      teamNameEn: item.team.nameEn,
-      teamNameAr: item.team.nameAr,
-      publishedAt: item.publishedAt,
-    }));
+    .slice(0, 8)
+    .map((item) => {
+      const nextFx = item.fixtures[0] ?? null;
+      return {
+        id: item.id,
+        gameweekId: item.gameweekId,
+        teamCode: item.team.code,
+        teamShort: item.team.shortName,
+        teamNameEn: item.team.nameEn,
+        teamNameAr: item.team.nameAr,
+        excerptAr: trimExcerpt(item.bodyAr),
+        excerptEn: trimExcerpt(item.bodyEn),
+        nextOpponentShort: nextFx?.opponentShort ?? null,
+        nextIsHome: nextFx?.isHome ?? true,
+        nextDifficulty: nextFx?.difficulty ?? null,
+        reactionsTotal: item.reactions.total,
+        publishedAt: item.publishedAt,
+      };
+    });
 
   const injuriesBoard =
     injuriesRes.status === "fulfilled" ? injuriesRes.value.board : null;
@@ -918,7 +1623,7 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
   );
   const injuryHighlights: HomeInjuryAlertItem[] = [...flaggedInjuries]
     .sort((a, b) => b.selectedByPercent - a.selectedByPercent)
-    .slice(0, 3)
+    .slice(0, 5)
     .map((p) => ({
       id: p.id,
       code: p.code,
@@ -954,6 +1659,9 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
     ? `https://t.me/${botInfo.username}`
     : null;
 
+  const plStandings: HomePlStandingRow[] =
+    plStandingsRes.status === "fulfilled" ? plStandingsRes.value : [];
+
   return {
     config,
     isLiveMatchday,
@@ -963,6 +1671,9 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
     activeGwId,
     upcomingGwId,
     carouselSlides,
+    latestStories,
+    quickPosts,
+    plStandings,
     autoTicker,
     liveGlobal,
     plannerHighlight: {
@@ -995,11 +1706,13 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
       exclusiveTotal,
       exclusiveCounts,
       exclusiveStars,
+      exclusiveByCategory,
       lineups: {
         gameweekId: lineupsData?.gameweekId ?? upcomingGwId,
         publishedCount: publishedLineupClubs.length,
         totalClubs: lineupsData?.clubs.length ?? 20,
-        clubCodes: publishedLineupClubs.slice(0, 6),
+        clubCodes: publishedLineupClubs.slice(0, 12),
+        clubPreviews: lineupClubPreviews,
       },
       press: {
         gameweekId: pressData?.gameweekId ?? upcomingGwId,

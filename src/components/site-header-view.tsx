@@ -66,11 +66,8 @@ export function SiteHeaderView({
   const secondaryActive = isSecondarySectionRoute(routePath);
   const askActive = routePath === "/ask" || routePath.startsWith("/ask/");
 
-  const headerRef = useRef<HTMLElement | null>(null);
-  const stripRef = useRef<HTMLElement | null>(null);
   const initializedRef = useRef(false);
 
-  const [scrolledPastStrip, setScrolledPastStrip] = useState(false);
   const [sectionsPopoverOpen, setSectionsPopoverOpen] = useState(false);
   const [exclusiveRowOpen, setExclusiveRowOpen] = useState(false);
   const [managerIndex, setManagerIndex] = useState(0);
@@ -94,47 +91,11 @@ export function SiteHeaderView({
     setPlayerTrio(pickRandomPlayerTrio(starPool.length, -1));
   }, [minimal, starPool.length]);
 
-  // Close the scroll-triggered popover whenever the route changes.
+  // Close the sections popover whenever the route changes.
   useEffect(() => {
     setSectionsPopoverOpen(false);
     setExclusiveRowOpen(false);
   }, [pathname]);
-
-  // Reveal the compact Sections button in the sticky desktop header once the
-  // non-sticky horizontal sections strip scrolls out of view.
-  useEffect(() => {
-    if (minimal) return;
-    let rafId = 0;
-
-    const evaluate = () => {
-      rafId = 0;
-      const stripEl = stripRef.current;
-      const headerEl = headerRef.current;
-      if (!stripEl || !headerEl || stripEl.offsetHeight === 0) {
-        setScrolledPastStrip(false);
-        setSectionsPopoverOpen(false);
-        return;
-      }
-      const headerBottom = headerEl.getBoundingClientRect().bottom;
-      const stripBottom = stripEl.getBoundingClientRect().bottom;
-      setScrolledPastStrip(stripBottom <= headerBottom + 2);
-    };
-
-    const schedule = () => {
-      if (rafId !== 0) return;
-      rafId = window.requestAnimationFrame(evaluate);
-    };
-
-    evaluate();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule, { passive: true });
-
-    return () => {
-      if (rafId !== 0) window.cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-    };
-  }, [minimal, pathname]);
 
   const activeManager = SECTION_MANAGERS[managerIndex] ?? SECTION_MANAGERS[0];
   const playerCodes: readonly [number, number, number] = [
@@ -147,11 +108,8 @@ export function SiteHeaderView({
     dictionary.nav.expertsFull,
   ];
 
-  const showScrollSections = scrolledPastStrip || sectionsPopoverOpen;
-
   return (
-    <>
-      <header ref={headerRef} className="bg-site-header sticky top-0 z-40">
+    <header className="bg-site-header sticky top-0 z-40">
         <Container
           className={cn(
             "flex h-[var(--header-mobile-height)] items-center justify-between gap-3 lg:h-[var(--header-height)]",
@@ -179,37 +137,31 @@ export function SiteHeaderView({
             </Link>
           </div>
 
-          {/* Zone 2: Centered 4-Pillar Icon Nav + Scroll-Revealed Sections Trigger (Desktop lg+) */}
+          {/* Zone 2: Centered 4-Pillar Icon Nav + Always-Visible Sections Trigger (Desktop lg+) */}
           {minimal ? null : (
             <div className="hidden min-w-0 items-center justify-center lg:flex">
               <NavLinks variant="header" className="shrink-0" />
 
-              <div
-                data-visible={showScrollSections ? "true" : "false"}
-                aria-hidden={!showScrollSections}
-                className="desktop-scroll-sections-slot flex items-center"
-              >
-                <span
-                  aria-hidden="true"
-                  className="ms-2 me-2 h-5 w-px shrink-0 bg-white/15"
-                />
+              <span
+                aria-hidden="true"
+                className="ms-2 me-2 h-5 w-px shrink-0 bg-white/15"
+              />
 
-                <PopoverPrimitive.Root
-                  open={sectionsPopoverOpen}
-                  onOpenChange={setSectionsPopoverOpen}
-                >
-                  <PopoverPrimitive.Trigger asChild>
-                    <button
-                      type="button"
-                      tabIndex={showScrollSections ? 0 : -1}
-                      aria-label={dictionary.nav.openDrawerAria}
-                      className={cn(
-                        "group inline-flex h-9.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-xs whitespace-nowrap transition-all duration-150 focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none active:scale-[0.98] xl:px-3 xl:text-sm",
-                        secondaryActive || sectionsPopoverOpen
-                          ? "nav-pill-active border-pitch bg-pitch font-bold text-navy-deep"
-                          : "btn-header-sections border-white/20 font-semibold text-white hover:border-pitch/65"
-                      )}
-                    >
+              <PopoverPrimitive.Root
+                open={sectionsPopoverOpen}
+                onOpenChange={setSectionsPopoverOpen}
+              >
+                <PopoverPrimitive.Trigger asChild>
+                  <button
+                    type="button"
+                    aria-label={dictionary.nav.openDrawerAria}
+                    className={cn(
+                      "group inline-flex h-9.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-xs whitespace-nowrap transition-all duration-150 focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:outline-none active:scale-[0.98] xl:px-3 xl:text-sm",
+                      secondaryActive || sectionsPopoverOpen
+                        ? "nav-pill-active border-pitch bg-pitch font-bold text-navy-deep"
+                        : "btn-header-sections border-white/20 font-semibold text-white hover:border-pitch/65"
+                    )}
+                  >
                       <LayoutGrid
                         aria-hidden="true"
                         className={cn(
@@ -344,7 +296,6 @@ export function SiteHeaderView({
                     </PopoverPrimitive.Content>
                   </PopoverPrimitive.Portal>
                 </PopoverPrimitive.Root>
-              </div>
             </div>
           )}
 
@@ -406,27 +357,5 @@ export function SiteHeaderView({
         </Container>
         <div aria-hidden="true" className="bg-header-strip h-0.5 w-full" />
       </header>
-
-      {/* Non-Sticky Desktop Broadcast Horizontal Sections Strip (Scrolls away naturally) */}
-      {minimal ? null : (
-        <nav
-          ref={stripRef}
-          aria-label={dictionary.nav.secondaryNav}
-          data-slot="desktop-sections-strip"
-          className="desktop-sections-strip hidden lg:block"
-        >
-          <Container className="py-2.5">
-            <HorizontalSectionsCards
-              locale={locale}
-              routePath={routePath}
-              layout="strip"
-              sectionsPreview={sectionsPreview}
-              activeManager={activeManager}
-              playerCodes={playerCodes}
-            />
-          </Container>
-        </nav>
-      )}
-    </>
   );
 }
