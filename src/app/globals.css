@@ -5969,57 +5969,111 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 
 .home-v5-hero {
   background-color: var(--color-home-hero-bg);
+  background-image: radial-gradient(
+    ellipse 85% 65% at 50% 0%,
+    rgba(0, 230, 118, 0.08),
+    transparent 68%
+  );
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.home-v5-deadline-pill {
+.home-v6-deadline-strip {
+  background-color: rgba(7, 13, 27, 0.65);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.home-v6-countdown-box {
   background-color: var(--color-home-hero-surface);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-.home-v5-command-box {
-  background-color: var(--color-home-hero-surface);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.home-v5-id-input {
-  background-color: rgba(9, 16, 30, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: var(--color-white);
-  transition: border-color 150ms ease-out;
-}
-
-.home-v5-id-input:focus {
-  border-color: var(--color-pitch);
-}
-
-.home-v5-panel {
-  background-color: var(--color-home-hero-surface);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: border-color 160ms ease-out, background-color 160ms ease-out;
-}
-
-.home-v5-panel-link:hover {
-  border-color: rgba(255, 255, 255, 0.22);
-}
-
-.home-v5-secondary-btn {
-  background-color: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: var(--color-white);
+.home-v6-notify-btn {
+  background-color: rgba(0, 230, 118, 0.12);
+  border: 1px solid rgba(0, 230, 118, 0.34);
+  color: var(--color-pitch);
   transition:
     background-color 150ms ease-out,
     border-color 150ms ease-out,
     transform 140ms ease-out;
 }
 
-.home-v5-secondary-btn:hover {
-  background-color: rgba(255, 255, 255, 0.13);
-  border-color: rgba(255, 255, 255, 0.28);
+.home-v6-notify-btn:hover {
+  background-color: rgba(0, 230, 118, 0.2);
+  border-color: rgba(0, 230, 118, 0.58);
 }
 
-.home-v5-secondary-btn:active {
+.home-v6-notify-btn:active {
   transform: translateY(1px) scale(0.99);
+}
+
+.home-v6-widget {
+  background-color: var(--color-home-hero-surface);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition:
+    border-color 170ms ease-out,
+    background-color 170ms ease-out,
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.home-v6-widget:hover {
+  border-color: rgba(0, 230, 118, 0.42);
+  background-color: var(--color-home-hero-plate);
+  transform: translateY(-2px);
+}
+
+.home-v6-widget-inner {
+  background-color: rgba(9, 16, 30, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.home-v6-pitch-mini {
+  background-color: rgba(8, 36, 34, 0.72);
+  border: 1px solid rgba(0, 230, 118, 0.22);
+}
+
+.home-v6-id-input-light {
+  background-color: var(--color-slate-50);
+  border: 1px solid var(--color-slate-300);
+  color: var(--color-slate-900);
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+.home-v6-id-input-light:focus {
+  background-color: var(--color-white);
+  border-color: var(--color-navy);
+}
+
+.home-v6-secondary-light {
+  background-color: var(--color-navy);
+  color: var(--color-white);
+  transition:
+    background-color 150ms ease-out,
+    transform 140ms ease-out;
+}
+
+.home-v6-secondary-light:hover {
+  background-color: var(--color-navy-deep);
+}
+
+.home-v6-secondary-light:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+.home-v6-press-pill {
+  border: 1.5px solid transparent;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+.home-v6-press-pill:hover {
+  background-color: var(--color-slate-50);
+}
+
+.home-v6-press-pill-active {
+  border-color: var(--color-navy);
+  background-color: var(--color-white);
+  box-shadow: 0 2px 8px -2px rgba(7, 19, 43, 0.12);
 }
 
 .home-v5-chip {
@@ -6043,7 +6097,7 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   color: var(--color-navy-deep);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 2px 6px rgba(0, 0, 0, 0.25);
+    0 2px 6px rgba(0, 0, 0, 0.18);
   transition:
     background-color 160ms ease-out,
     transform 140ms ease-out;
@@ -6087,34 +6141,24 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   color: var(--color-home-fdr-5-ink);
 }
 
-.home-v5-pl-ucl {
-  background-color: var(--color-pitch-strong);
-}
-
-.home-v5-pl-uel {
-  background-color: var(--color-sky);
-}
-
-.home-v5-pl-rel {
-  background-color: var(--color-danger);
-}
-
-.home-v5-pl-grid {
-  display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr) 2.25rem 2.5rem 2.5rem;
-}
-
 .home-v5-fdr-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) repeat(3, minmax(0, 1fr));
 }
 
+.home-v6-fixture-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.25rem minmax(0, 1fr);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .home-v5-panel,
-  .home-v5-secondary-btn,
+  .home-v6-widget,
+  .home-v6-notify-btn,
+  .home-v6-secondary-light,
   .home-v5-chip,
   .home-v5-cta {
     transition: none;
+    transform: none;
   }
 }
 

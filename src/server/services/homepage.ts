@@ -665,18 +665,22 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     pressRes,
     fdrRes,
     exclCountsRes,
-    plStandingsRes,
+    exclStarsRes,
     expectedRes,
     priceRes,
+    socialRes,
+    botInfoRes,
   ] = await Promise.allSettled([
     getGameweekContext(),
     queryPublicEditorialFeed(),
     queryPublicPressConferences(),
     queryFdrDataset(),
     queryExclusiveCategoryCounts(),
-    loadPlStandings(),
+    loadHomepageExclusiveSpotlight(DEFAULT_HOMEPAGE_CONFIG),
     queryExpectedDataDataset(),
     loadPriceChangesBoard(),
+    getSocialSettings(),
+    getTelegramBotInfo(),
   ]);
 
   const gwContext = gwCtxRes.status === "fulfilled" ? gwCtxRes.value.data : null;
@@ -867,10 +871,10 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     exclusiveCounts.ARAB_CREATORS +
     exclusiveCounts.FPL_CREATORS;
 
-  const plStandings: HomePlStandingRow[] =
-    plStandingsRes.status === "fulfilled" ? plStandingsRes.value : [];
+  const exclusiveStars: HomeExclusiveStarItem[] =
+    exclStarsRes.status === "fulfilled" ? exclStarsRes.value.featured : [];
 
-  // Compact live numbers for the Hero side card (cached snapshots — zero extra API credits)
+  // Compact live numbers for the Hero interactive widgets (cached snapshots — zero extra API credits)
   const expectedDataset =
     expectedRes.status === "fulfilled" ? expectedRes.value.data : null;
   const expGwId =
@@ -906,22 +910,44 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
           b.tonightLikelihood - a.tonightLikelihood ||
           b.priceChangePercent - a.priceChangePercent
       )[0] ?? null;
-  const topFaller =
-    !topRiser
-      ? (unlockedPricePlayers
-          .filter((p) => p.priceChangePercent < 0)
-          .sort(
-            (a, b) =>
-              a.tonightLikelihood - b.tonightLikelihood ||
-              a.priceChangePercent - b.priceChangePercent
-          )[0] ?? null)
-      : null;
-  const chosenMover = topRiser ?? topFaller;
+  const topFallerRow =
+    unlockedPricePlayers
+      .filter((p) => p.priceChangePercent < 0)
+      .sort(
+        (a, b) =>
+          a.tonightLikelihood - b.tonightLikelihood ||
+          a.priceChangePercent - b.priceChangePercent
+      )[0] ?? null;
+  const chosenMover = topRiser ?? topFallerRow;
 
-  const gwFixtures = gwFixturesRes?.data ?? [];
+  const rawGwFixtures = gwFixturesRes?.data ?? [];
+  const gwFixtures: HomeFixtureCardItem[] = rawGwFixtures.map((fx) => ({
+    id: fx.id,
+    gameweekId: fx.gameweekId ?? heroTargetGwId ?? 1,
+    kickoffTime: fx.kickoffTime,
+    started: fx.started ?? false,
+    finished: fx.finished,
+    homeScore: fx.homeScore,
+    awayScore: fx.awayScore,
+    homeDifficulty: fx.homeDifficulty,
+    awayDifficulty: fx.awayDifficulty,
+    home: {
+      code: fx.home.code,
+      shortName: fx.home.shortName,
+      shortNameAr: null,
+      nameEn: fx.home.name,
+    },
+    away: {
+      code: fx.away.code,
+      shortName: fx.away.shortName,
+      shortNameAr: null,
+      nameEn: fx.away.name,
+    },
+  }));
+
   const nowMs = Date.now();
   const nextUpcomingFixture =
-    gwFixtures
+    rawGwFixtures
       .filter((fx) => !fx.finished && fx.kickoffTime)
       .sort((a, b) => {
         const ta = a.kickoffTime ? Date.parse(a.kickoffTime) : Number.MAX_SAFE_INTEGER;
@@ -931,7 +957,7 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
         if (aFuture !== bFuture) return aFuture ? -1 : 1;
         return ta - tb;
       })[0] ??
-    gwFixtures[0] ??
+    rawGwFixtures[0] ??
     null;
 
   const heroNumbers: HomeHeroNumbers = {
@@ -949,11 +975,16 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     topGoalScorer: bestGoalScorer
       ? {
           playerId: bestGoalScorer.playerId,
+          code: bestGoalScorer.code,
           webName: bestGoalScorer.webName,
           webNameAr: bestGoalScorer.webNameAr,
           teamCode: bestGoalScorer.team.code,
           teamShort: bestGoalScorer.team.shortName,
           goalPct: Math.round(bestGoalScorer.anytimeGoalProb * 100),
+          xPts:
+            bestGoalScorer.xPts !== null
+              ? Number(bestGoalScorer.xPts.toFixed(1))
+              : null,
         }
       : null,
     topPriceMover: chosenMover
@@ -966,6 +997,17 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
           teamShort: chosenMover.teamShort,
           direction: chosenMover.priceChangePercent >= 0 ? "rise" : "fall",
           priceChangePercent: Math.round(chosenMover.priceChangePercent),
+        }
+      : null,
+    topPriceFaller: topFallerRow
+      ? {
+          id: topFallerRow.id,
+          code: topFallerRow.code,
+          webName: topFallerRow.webName,
+          webNameAr: topFallerRow.webNameAr,
+          teamCode: topFallerRow.teamCode,
+          teamShort: topFallerRow.teamShort,
+          priceChangePercent: Math.round(topFallerRow.priceChangePercent),
         }
       : null,
     nextFixture: nextUpcomingFixture
@@ -986,18 +1028,44 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
       : null,
   };
 
+  const socialSettings =
+    socialRes.status === "fulfilled" ? socialRes.value : null;
+  const botInfo =
+    botInfoRes.status === "fulfilled" ? botInfoRes.value : null;
+  const telegramChannelArUrl = socialSettings
+    ? resolveTelegramChannelJoinUrl(
+        socialSettings.telegramChannelArUrl,
+        socialSettings.telegramChannelArId
+      ) || null
+    : null;
+  const telegramChannelEnUrl = socialSettings
+    ? resolveTelegramChannelJoinUrl(
+        socialSettings.telegramChannelEnUrl,
+        socialSettings.telegramChannelEnId
+      ) || null
+    : null;
+  const telegramBotUrl = botInfo?.username
+    ? `https://t.me/${botInfo.username}`
+    : null;
+
   return {
     deadlineGw: deadlineGw
       ? { id: deadlineGw.id, deadlineTime: deadlineGw.deadlineTime }
       : null,
     upcomingGwId,
     exclusiveTotal,
+    exclusiveStars,
     heroNumbers,
+    gwFixtures,
     latestStories,
     quickPosts,
     pressItems,
     fdrClubs,
-    plStandings,
+    social: {
+      telegramChannelArUrl,
+      telegramChannelEnUrl,
+      telegramBotUrl,
+    },
   };
 }
 

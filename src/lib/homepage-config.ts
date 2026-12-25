@@ -843,11 +843,13 @@ export type HomeHeroNumbers = {
   } | null;
   topGoalScorer: {
     playerId: number;
+    code: number;
     webName: string;
     webNameAr: string | null;
     teamCode: number;
     teamShort: string;
     goalPct: number;
+    xPts: number | null;
   } | null;
   topPriceMover: {
     id: number;
@@ -857,6 +859,15 @@ export type HomeHeroNumbers = {
     teamCode: number;
     teamShort: string;
     direction: "rise" | "fall";
+    priceChangePercent: number;
+  } | null;
+  topPriceFaller: {
+    id: number;
+    code: number;
+    webName: string;
+    webNameAr: string | null;
+    teamCode: number;
+    teamShort: string;
     priceChangePercent: number;
   } | null;
   nextFixture: {
@@ -879,12 +890,18 @@ export type HomeInitialPayload = {
   deadlineGw: { id: number; deadlineTime: string } | null;
   upcomingGwId: number | null;
   exclusiveTotal: number;
+  exclusiveStars: HomeExclusiveStarItem[];
   heroNumbers: HomeHeroNumbers;
+  gwFixtures: HomeFixtureCardItem[];
   latestStories: HomeSideStoryItem[];
   quickPosts: HomeQuickPostItem[];
   pressItems: HomePressPreviewItem[];
   fdrClubs: HomeFdrSwingClub[];
-  plStandings: HomePlStandingRow[];
+  social: {
+    telegramChannelArUrl: string | null;
+    telegramChannelEnUrl: string | null;
+    telegramBotUrl: string | null;
+  };
 };
 
 export type HomepageDataPayload = {

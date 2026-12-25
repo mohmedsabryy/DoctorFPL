@@ -417,13 +417,32 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.seasonTag` | 2026/27 FPL | موسم 2026/27 |
 | `home.v5.deadlinePrefix` | Gameweek {gw} Deadline | ديدلاين الجولة {gw} |
 | `home.v5.deadlineClosed` | Gameweek {gw} Locked | أُغلق ديدلاين الجولة {gw} |
-| `home.v5.deadlineDays` | d | ي |
-| `home.v5.deadlineHours` | h | س |
-| `home.v5.deadlineMins` | m | د |
-| `home.v5.deadlineSecs` | s | ث |
-| `home.v5.toolsAriaLabel` | DoctorFPL command hero | غرفة أدوات دكتور فانتازي |
+| `home.v5.deadlineDays` | Days | يوم |
+| `home.v5.deadlineHours` | Hrs | ساعة |
+| `home.v5.deadlineMins` | Min | دقيقة |
+| `home.v5.deadlineSecs` | Sec | ثانية |
+| `home.v5.deadlineNotifyCta` | Get Notified | تنبيهات الديدلاين |
+| `home.v5.toolsAriaLabel` | DoctorFPL live tools hero | أدوات دكتور فانتازي المباشرة |
 | `home.v5.heroTitle` | Plan your Gameweek and track your Live Rank in real time | خطط لجولتك وتابع ترتيبك لايف لحظة بلحظة |
-| `home.v5.heroSubtitle` | Enter your FPL Team ID to open Team Planner, or track live points, bonus, and rank in one place. | أدخل رقم فريقك لفتح مخطط الفريق، أو تابع نقاطك والبونص وترتيبك المباشر في مكان واحد. |
+| `home.v5.heroSubtitle` | Every live FPL tool in one place — before the deadline and throughout matchday. | كل أدوات الفانتازي الحية في مكان واحد — قبل الديدلاين وأثناء المباريات. |
+| `home.v5.widgetLiveTitle` | Live Rank | الترتيب المباشر |
+| `home.v5.widgetLiveBadge` | Every 15s | كل 15 ثانية |
+| `home.v5.widgetLiveDesc` | Live points, provisional bonus, and auto-subs. | النقاط الحية، البونص التقديري، والتبديلات التلقائية. |
+| `home.v5.widgetLiveMetricLabel` | Next up — Gameweek {gw} | أقرب مباراة في الجولة {gw} |
+| `home.v5.widgetPlannerTitle` | Team Planner | مخطط الفريق |
+| `home.v5.widgetPlannerBadge` | 15-Man X-Ray | تشريح 15 لاعب |
+| `home.v5.widgetPlannerDesc` | Plan transfers and chips across upcoming GWs. | تخطيط التبديلات والخواص للجولات القادمة. |
+| `home.v5.widgetPlannerCaptainLabel` | Top goal threat — GW {gw} | أعلى نسبة تسجيل — الجولة {gw} |
+| `home.v5.widgetExpectedTitle` | Expected Data | البيانات المتوقعة |
+| `home.v5.widgetExpectedDesc` | Clean sheet %, goal odds, and tonight's prices. | نسب الكلين شيت، التسجيل، وتغيرات أسعار الليلة. |
+| `home.v5.widgetExclusiveTitle` | Exclusive Teams | التشكيلات الحصرية |
+| `home.v5.widgetExclusiveBadge` | {count}+ | +{count} |
+| `home.v5.widgetExclusiveDesc` | All-time greats, PL footballers, and FPL creators. | تشكيلات التاريخيين، لاعبي الدوري، وصنّاع المحتوى. |
+| `home.v5.quickMorePrices` | Price Changes | تغيرات الأسعار |
+| `home.v5.quickMoreStudio` | Doctor Studio | دكتور ستوديو |
+| `home.v5.quickMoreAsk` | Ask Doctor | اسأل الدكتور |
+| `home.v5.idBarTitle` | Jump straight to your team | ادخل مباشرة بفريقك |
+| `home.v5.idBarSub` | Enter your FPL Team ID to open Team Planner or Live Rank in one tap. | أدخل رقم فريقك (FPL ID) لفتح مخطط الفريق أو الترتيب المباشر بضغطة واحدة. |
 | `home.v5.idInputPlaceholder` | Enter your FPL Team ID | أدخل رقم فريقك (FPL ID) |
 | `home.v5.idInputAria` | Your FPL Team ID | رقم فريقك في الفانتازي |
 | `home.v5.idInputInvalid` | Enter digits only for your FPL Team ID | أدخل أرقاماً صحيحة فقط لرقم الفريق |
@@ -431,27 +450,25 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.changeTeamBtn` | Change | تغيير |
 | `home.v5.ctaPlanner` | Team Planner | مخطط الفريق |
 | `home.v5.ctaLiveRank` | Live Rank | الترتيب المباشر |
-| `home.v5.chipExclusive` | Exclusive Teams ({count}+) | التشكيلات الحصرية (+{count}) |
-| `home.v5.chipPriceChanges` | Price Changes | تغيرات الأسعار |
-| `home.v5.chipExpectedData` | Expected Data | البيانات المتوقعة |
-| `home.v5.chipStudio` | Doctor Studio | دكتور ستوديو |
-| `home.v5.gwNumbersTitle` | Gameweek {gw} Numbers | أرقام الجولة {gw} |
 | `home.v5.gwNumCleanSheet` | Top Clean Sheet | أقوى كلين شيت |
 | `home.v5.gwNumGoalThreat` | Top Goal Threat | أعلى نسبة تسجيل |
-| `home.v5.gwNumPriceRise` | Likely Riser Tonight | صعود متوقع الليلة |
-| `home.v5.gwNumPriceFall` | Likely Faller Tonight | هبوط متوقع الليلة |
-| `home.v5.gwNumNextMatch` | Next Match | أقرب مباراة |
+| `home.v5.gwNumPriceRise` | Likely Riser | صعود متوقع |
+| `home.v5.gwNumPriceFall` | Likely Faller | هبوط متوقع |
 | `home.v5.articlesTitle` | News & Articles | الأخبار والمقالات |
 | `home.v5.filterAll` | All | الكل |
 | `home.v5.filterArticles` | Articles | مقالات |
-| `home.v5.filterPress` | Pressers | مؤتمرات |
 | `home.v5.filterQuick` | Quick Updates | أخبار سريعة |
 | `home.v5.articlesEmpty` | No published items in this category yet. | لا يوجد محتوى منشور في هذا التصنيف حالياً. |
 | `home.v5.articlesViewAll` | View all | عرض الكل |
-| `home.v5.pressTitleTemplate` | {club} Press Conference — Gameweek {gw} | مؤتمر {club} الصحفي — الجولة {gw} |
-| `home.v5.pressMetaAuthor` | Press Conference | المؤتمر الصحفي |
 | `home.v5.articleAuthorDefault` | DoctorFPL | دكتور فانتازي |
-| `home.v5.fdrCardTitle` | Fixture Difficulty (FDR) | جدول صعوبة المباريات (FDR) |
+| `home.v5.matchTabFixtures` | Gameweek {gw} Fixtures | مباريات الجولة {gw} |
+| `home.v5.matchTabFdr` | Fixture Difficulty (FDR) | جدول الصعوبة (FDR) |
+| `home.v5.fixturesFullLink` | All fixtures | كل المباريات |
+| `home.v5.fixturesShowMore` | Show all matches ({count}) | عرض كل المباريات ({count}) |
+| `home.v5.fixturesShowLess` | Show less | عرض أقل |
+| `home.v5.fixturesLiveBadge` | LIVE | مباشر |
+| `home.v5.fixturesFtBadge` | FT | انتهت |
+| `home.v5.fixturesEmpty` | No fixtures available for this Gameweek yet. | لا توجد مباريات متاحة لهذه الجولة حالياً. |
 | `home.v5.fdrFullLink` | Full table | الجدول الكامل |
 | `home.v5.fdrColClub` | Club | النادي |
 | `home.v5.fdrColGwLabel` | GW {gw} | الجولة {gw} |
@@ -459,15 +476,11 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.fdrShowLess` | Show less | عرض أقل |
 | `home.v5.venueHome` | H | H |
 | `home.v5.venueAway` | A | A |
-| `home.v5.tableCardTitle` | Premier League | الدوري الإنجليزي |
-| `home.v5.tableSubTitle` | England | إنجلترا |
-| `home.v5.tableColPos` | # | # |
-| `home.v5.tableColPlayed` | PL | لعب |
-| `home.v5.tableColGd` | GD | فارق |
-| `home.v5.tableColPts` | PTS | نقاط |
-| `home.v5.tableFixturesLink` | Fixtures | المباريات |
-| `home.v5.tableShowMore` | Show full table | عرض الترتيب كاملاً |
-| `home.v5.tableShowLess` | Show less | عرض أقل |
+| `home.v5.pressTitle` | Press Conferences | المؤتمرات الصحفية |
+| `home.v5.pressGwPill` | GW {gw} | الجولة {gw} |
+| `home.v5.pressViewAll` | View all | عرض الكل |
+| `home.v5.pressReadClub` | Read full {club} presser | اقرأ مؤتمر {club} الكامل |
+| `home.v5.pressEmptyExcerpt` | Latest injury updates and manager quotes ahead of the deadline. | تفاصيل الإصابات وتصريحات المدرب قبل الجولة جاهزة داخل صفحة المؤتمر. |
 
 #### home.pitch
 
@@ -5833,4 +5846,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6116 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6129 keys, generated from `src/i18n/dictionaries/en.ts`._
