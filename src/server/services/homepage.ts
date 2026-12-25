@@ -663,6 +663,7 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     editorialRes,
     pressRes,
     fdrRes,
+    exclCountsRes,
     socialRes,
     botInfoRes,
   ] = await Promise.allSettled([
@@ -670,6 +671,7 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     queryPublicEditorialFeed(),
     queryPublicPressConferences(),
     queryFdrDataset(),
+    queryExclusiveCategoryCounts(),
     getSocialSettings(),
     getTelegramBotInfo(),
   ]);
@@ -897,11 +899,22 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     ? `https://t.me/${botInfo.username}`
     : null;
 
+  const exclusiveCounts =
+    exclCountsRes.status === "fulfilled"
+      ? exclCountsRes.value
+      : { FOOTBALLERS: 0, ALL_TIME: 0, ARAB_CREATORS: 0, FPL_CREATORS: 0 };
+  const exclusiveTotal =
+    exclusiveCounts.FOOTBALLERS +
+    exclusiveCounts.ALL_TIME +
+    exclusiveCounts.ARAB_CREATORS +
+    exclusiveCounts.FPL_CREATORS;
+
   return {
     deadlineGw: deadlineGw
       ? { id: deadlineGw.id, deadlineTime: deadlineGw.deadlineTime }
       : null,
     upcomingGwId,
+    exclusiveTotal,
     gwFixtures,
     latestStories,
     quickPosts,

@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 export function TelegramChannelBanner({
   locale: propLocale,
   variant,
+  horizontalOnDesktop = false,
   primaryChannelUrl,
   secondaryChannelUrl,
   arChannelUrl,
@@ -24,6 +25,7 @@ export function TelegramChannelBanner({
 }: {
   locale: Locale;
   variant: "prices" | "news";
+  horizontalOnDesktop?: boolean;
   primaryChannelUrl?: string | null;
   secondaryChannelUrl?: string | null;
   arChannelUrl?: string | null;
@@ -54,6 +56,7 @@ export function TelegramChannelBanner({
 
   const copy = getDictionary(locale).social;
   const isNews = variant === "news";
+  const isRowDesktop = !isNews || horizontalOnDesktop;
   const title = isNews ? copy.bannerNewsTitle : copy.bannerPricesTitle;
   const sub = isNews ? copy.bannerNewsSub : copy.bannerPricesSub;
 
@@ -67,7 +70,8 @@ export function TelegramChannelBanner({
       <div
         className={cn(
           "flex flex-col gap-2.5",
-          !isNews && "lg:flex-row lg:items-center lg:justify-between lg:gap-4"
+          isRowDesktop &&
+            "lg:flex-row lg:items-center lg:justify-between lg:gap-4"
         )}
       >
         <div className="flex min-w-0 items-start gap-2.5 sm:items-center sm:gap-3">
@@ -86,7 +90,7 @@ export function TelegramChannelBanner({
                   rel="noopener noreferrer"
                   className={cn(
                     "inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/8 px-2 py-0.5 text-chart-axis font-bold whitespace-nowrap text-white/85 transition-colors hover:border-pitch/50 hover:bg-white/14 hover:text-pitch focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none",
-                    !isNews && "lg:hidden"
+                    isRowDesktop && "lg:hidden"
                   )}
                 >
                   <span>{copy.bannerOtherChannel}</span>
@@ -106,7 +110,7 @@ export function TelegramChannelBanner({
         <div
           className={cn(
             "grid grid-cols-2 gap-2",
-            !isNews && "lg:flex lg:shrink-0 lg:items-center lg:gap-2"
+            isRowDesktop && "lg:flex lg:shrink-0 lg:items-center lg:gap-2"
           )}
         >
           <a
@@ -115,7 +119,7 @@ export function TelegramChannelBanner({
             rel="noopener noreferrer"
             className={cn(
               "btn-tactile-pitch inline-flex h-9.5 w-full items-center justify-center gap-1.5 rounded-lg px-2.5 text-chip-name font-extrabold whitespace-nowrap text-navy-deep transition-transform active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:ring-offset-2 focus-visible:ring-offset-navy focus-visible:outline-none sm:px-3.5 sm:text-xs",
-              !isNews && "lg:w-auto"
+              isRowDesktop && "lg:w-auto"
             )}
           >
             <TelegramSocialIcon className="size-3.5 shrink-0" />
@@ -130,14 +134,14 @@ export function TelegramChannelBanner({
             href={localePath(locale, "/profile")}
             className={cn(
               "inline-flex h-9.5 w-full items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 text-chip-name font-bold whitespace-nowrap text-white transition-all hover:border-white/35 hover:bg-white/16 active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:ring-offset-2 focus-visible:ring-offset-navy focus-visible:outline-none sm:px-3.5 sm:text-xs",
-              !isNews && "lg:w-auto"
+              isRowDesktop && "lg:w-auto"
             )}
           >
             <BellRing aria-hidden="true" className="size-3.5 shrink-0 text-pitch" />
             <span>{copy.bannerBotCta}</span>
           </Link>
 
-          {!isNews && resolvedSecondary ? (
+          {isRowDesktop && resolvedSecondary ? (
             <a
               href={resolvedSecondary}
               target="_blank"

@@ -422,10 +422,17 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.deadlineMins` | Min | دقيقة |
 | `home.v5.deadlineSecs` | Sec | ثانية |
 | `home.v5.deadlineNotifyCta` | Get Notified | تنبيهات الديدلاين |
+| `home.v5.facebookFollowShort` | Facebook | فيسبوك |
 | `home.v5.facebookFollowLabel` | Follow us on Facebook | تابعنا على فيسبوك |
+| `home.v5.facebookFollowersShort` | 214K+ | +214K |
 | `home.v5.facebookFollowersCount` | 214K+ followers | +214K متابع |
 | `home.v5.toolsAriaLabel` | DoctorFPL homepage hero | واجهة دكتور فانتازي الرئيسية |
-| `home.v5.heroTitle` | Plan your Gameweek and track your Live Rank in real time | خطط لجولتك وتابع ترتيبك لايف لحظة بلحظة |
+| `home.v5.heroLeadLine` | With DoctorFPL.. | مع دكتور فانتازي.. |
+| `home.v5.heroTypePhrase1` | Track your Live Rank every 15 seconds | تابع ترتيبك المباشر لحظة بلحظة |
+| `home.v5.heroTypePhrase2` | Plan transfers & chips before deadline | خطط لتبديلاتك قبل الديدلاين |
+| `home.v5.heroTypePhrase3` | Follow {count}+ expert & creator squads | شاهد تشكيلات +{count} خبير وصانع محتوى |
+| `home.v5.heroTypePhrase4` | Check clean sheet odds & price changes | تعرف على نسب الكلين شيت وتغيرات الأسعار |
+| `home.v5.heroTypePhrase5` | Ask Doctor about your squad anytime | اسأل الدكتور عن تشكيلتك فوراً |
 | `home.v5.heroSubtitle` | Every live FPL tool in one place — before the deadline and throughout matchday. | كل أدوات الفانتازي الحية في مكان واحد — قبل الديدلاين وأثناء المباريات. |
 | `home.v5.idBarTitle` | Jump straight to your team | ادخل مباشرة بفريقك |
 | `home.v5.idBarSub` | Enter your FPL Team ID to open Team Planner or Live Rank in one tap. | أدخل رقم فريقك (FPL ID) لفتح مخطط الفريق أو الترتيب المباشر بضغطة واحدة. |
@@ -5828,4 +5835,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6111 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6118 keys, generated from `src/i18n/dictionaries/en.ts`._

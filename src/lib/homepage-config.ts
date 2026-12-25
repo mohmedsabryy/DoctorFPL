@@ -834,6 +834,7 @@ export type HomePlStandingRow = {
 export type HomeInitialPayload = {
   deadlineGw: { id: number; deadlineTime: string } | null;
   upcomingGwId: number | null;
+  exclusiveTotal: number;
   gwFixtures: HomeFixtureCardItem[];
   latestStories: HomeSideStoryItem[];
   quickPosts: HomeQuickPostItem[];

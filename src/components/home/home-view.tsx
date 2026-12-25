@@ -13,12 +13,11 @@ import type { HomeInitialPayload } from "@/lib/homepage-config";
 
 /**
  * DoctorFPL Homepage:
- * 1. Clean 70% Deep-Navy Split Hero (`HomeToolHero`) with Branded Deadline
- *    Strip (`Get Notified`) and sleek Facebook 214K+ community badge.
- * 2. Floating 30% White FPL Team ID Bridge Card (`HomeManagerIdBar`).
- * 3. News & Articles (zero pressers) beside 2-Tab GW Fixtures | FDR (`HomeEditorialDesk`).
- * 4. Standalone Club-Colored Press Conferences Widget (`HomePressWidget`) +
- *    Branded Telegram Channel & Bot Banner (`TelegramChannelBanner`).
+ * 1. Slimmer Deadline + Facebook 214K+ Strip & Partial Typewriter Hero (`HomeToolHero`)
+ * 2. Floating 30% White FPL Team ID Bridge Card (`HomeManagerIdBar`)
+ * 3. Branded Telegram Channel & Personal Bot Banner (`TelegramChannelBanner`)
+ * 4. News & Articles (zero pressers) beside 2-Tab GW Fixtures | FDR (`HomeEditorialDesk`)
+ * 5. Standalone Club-Colored Interactive Press Conferences (`HomePressWidget`)
  */
 export function HomeView({
   initialLocale,
@@ -38,11 +37,11 @@ export function HomeView({
   return (
     <MotionConfig reducedMotion="user">
       <div className="bg-slate-50 pb-10">
-        {/* 1. Clean 70% Navy Split Hero: Deadline Strip + Facebook 214K+ + Copy */}
+        {/* 1. Slimmer Deadline + Facebook 214K+ Strip & Typewriter Hero */}
         <HomeToolHero
           locale={locale}
           deadlineGw={payload.deadlineGw}
-          telegramBotUrl={payload.social.telegramBotUrl}
+          exclusiveTotal={payload.exclusiveTotal}
         />
 
         {/* 2. Floating 30% White FPL Team ID Bridge Card */}
@@ -51,7 +50,22 @@ export function HomeView({
           initialManagerId={initialManagerId}
         />
 
-        {/* 3. News & Articles (Zero Pressers) + 2-Tab Fixtures | FDR */}
+        {/* 3. High-Visibility Telegram Channel & Personal Bot Banner */}
+        {hasTelegram ? (
+          <section className="bg-slate-50 pt-4 sm:pt-5">
+            <Container>
+              <TelegramChannelBanner
+                locale={locale}
+                variant="news"
+                horizontalOnDesktop
+                arChannelUrl={payload.social.telegramChannelArUrl}
+                enChannelUrl={payload.social.telegramChannelEnUrl}
+              />
+            </Container>
+          </section>
+        ) : null}
+
+        {/* 4. News & Articles (Zero Pressers) + 2-Tab Fixtures | FDR */}
         <HomeEditorialDesk
           locale={locale}
           displayGw={displayGw}
@@ -61,44 +75,15 @@ export function HomeView({
           fdrClubs={payload.fdrClubs}
         />
 
-        {/* 4. Standalone Club-Colored Press Conferences + Telegram Channel & Bot */}
-        {payload.pressItems.length > 0 || hasTelegram ? (
+        {/* 5. Standalone Club-Colored Interactive Press Conferences */}
+        {payload.pressItems.length > 0 ? (
           <section className="bg-slate-50 pt-6">
             <Container>
-              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-7">
-                {payload.pressItems.length > 0 ? (
-                  <div
-                    className={
-                      hasTelegram
-                        ? "min-w-0 lg:col-span-7"
-                        : "min-w-0 lg:col-span-12"
-                    }
-                  >
-                    <HomePressWidget
-                      locale={locale}
-                      pressItems={payload.pressItems}
-                      displayGw={displayGw}
-                    />
-                  </div>
-                ) : null}
-
-                {hasTelegram ? (
-                  <div
-                    className={
-                      payload.pressItems.length > 0
-                        ? "min-w-0 lg:col-span-5"
-                        : "min-w-0 lg:col-span-12"
-                    }
-                  >
-                    <TelegramChannelBanner
-                      locale={locale}
-                      variant="news"
-                      arChannelUrl={payload.social.telegramChannelArUrl}
-                      enChannelUrl={payload.social.telegramChannelEnUrl}
-                    />
-                  </div>
-                ) : null}
-              </div>
+              <HomePressWidget
+                locale={locale}
+                pressItems={payload.pressItems}
+                displayGw={displayGw}
+              />
             </Container>
           </section>
         ) : null}
