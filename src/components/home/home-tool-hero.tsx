@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Container } from "@/components/container";
 import { FacebookSocialIcon } from "@/components/social-icons";
+import { StudioBackgroundSvg } from "@/components/studio/studio-background-svg";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type { HomeHeroStarCutout } from "@/lib/homepage-config";
@@ -46,10 +47,6 @@ function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-/**
- * High-resolution 500px official Premier League player cutout with graceful
- * CDN fallback (`500 -> 110 -> 40`) for the 3-star broadcast banner stage.
- */
 function HeroStarCutoutImg({
   code,
   priority = false,
@@ -84,12 +81,13 @@ function HeroStarCutoutImg({
 }
 
 /**
- * Compact Premier League × DoctorFPL 3-Star Broadcast Banner:
- * - Start Side (Right in AR, Left in EN): Multi-line #1 headline directly over
- *   the subtle FPL-tinted canvas with gold medal emoji (`🥇`) and bottom shadow.
- * - End Side (Left in AR, Right in EN): Tight overlapping trio of 3 real
- *   2026/27 Premier League superstars with smooth bottom shadow scrim.
- * - Zero duplicate brand logo watermark.
+ * Compact Vibrant Premier League Zigzag 3-Star Broadcast Banner:
+ * - Uses Doctor Studio's signature Premier League cyan-to-violet sawtooth
+ *   zigzag pattern (`pl_blue_violet`) so it stands out vibrantly from the dark
+ *   navy Hero.
+ * - Distinct heavy poster typography (`Cairo 900` AR / `Barlow Condensed 800` EN)
+ *   on the Start side (Right in AR, Left in EN) + 3 live 2026/27 superstars on
+ *   the End side with smooth bottom depth shadow.
  */
 function HeroStarBroadcastBanner({
   stars,
@@ -112,52 +110,44 @@ function HeroStarBroadcastBanner({
       aria-label={ariaLabel}
       className="home-v9-star-banner relative flex h-28 w-full items-center overflow-hidden rounded-2xl sm:h-32 lg:h-40"
     >
-      {/* Subtle Angled FPL Broadcast Light Beams */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 560 180"
-        fill="none"
-        preserveAspectRatio="xMidYMid slice"
-        className="pointer-events-none absolute inset-0 size-full opacity-20"
-      >
-        <path
-          d="M270 180 L385 0 L422 0 L307 180 Z"
-          fill="currentColor"
-          className="text-pitch"
-        />
-        <path
-          d="M365 180 L475 0 L504 0 L394 180 Z"
-          fill="currentColor"
-          className="text-sky-bright"
-        />
-      </svg>
+      {/* Official Premier League Zigzag Cyan-to-Violet Backdrop */}
+      <StudioBackgroundSvg
+        backgroundId="pl_blue_violet"
+        className="pointer-events-none absolute inset-0 size-full"
+      />
 
-      {/* Start Side: Crisp Multi-Line Copy Directly Over the Banner */}
-      <div className="home-v9-banner-text relative z-30 flex w-[54%] flex-col justify-center ps-3.5 pe-1 text-start sm:w-[53%] sm:ps-5">
-        <span className="text-xs leading-snug font-extrabold text-pitch sm:text-sm lg:text-base">
+      {/* Directional Readability Gradient on Text Side (Keeps Zigzag Vibrant) */}
+      <div
+        aria-hidden="true"
+        className="home-v9-banner-readability pointer-events-none absolute inset-0 z-10"
+      />
+
+      {/* Start Side: Distinct Heavy Poster Typography Directly Over Canvas */}
+      <div className="relative z-30 flex w-[56%] flex-col justify-center ps-3.5 pe-1 text-start sm:w-[55%] sm:ps-5">
+        <span className="home-v9-banner-kicker text-xs leading-snug text-pitch sm:text-sm lg:text-base">
           {kickerLabel}
         </span>
-        <span className="home-display-title mt-0.5 text-sm leading-snug text-white sm:text-base lg:text-xl">
+        <span className="home-v9-banner-display mt-0.5 text-base text-white sm:text-xl lg:text-2xl">
           {titleLabel}
         </span>
       </div>
 
-      {/* End Side: Tight 3-Star Pyramidal 2026/27 PL Superstars Composition */}
+      {/* End Side: Tight 3-Star Pyramidal 2026/27 PL Superstars */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 end-0 w-[52%] sm:w-[50%]"
+        className="pointer-events-none absolute inset-y-0 end-0 z-10 w-[50%] sm:w-[48%]"
       >
         {startFlankStar ? (
           <HeroStarCutoutImg
             code={startFlankStar.code}
-            className="home-v9-star-flank absolute bottom-0 start-0 z-10 h-[84%] w-auto max-w-[54%] object-contain object-bottom"
+            className="home-v9-star-flank absolute bottom-0 start-0 z-10 h-[86%] w-auto max-w-[54%] object-contain object-bottom"
           />
         ) : null}
 
         {endFlankStar ? (
           <HeroStarCutoutImg
             code={endFlankStar.code}
-            className="home-v9-star-flank absolute bottom-0 end-0 z-10 h-[84%] w-auto max-w-[54%] object-contain object-bottom"
+            className="home-v9-star-flank absolute bottom-0 end-0 z-10 h-[86%] w-auto max-w-[54%] object-contain object-bottom"
           />
         ) : null}
 
@@ -165,15 +155,15 @@ function HeroStarBroadcastBanner({
           <HeroStarCutoutImg
             code={centerStar.code}
             priority
-            className="home-v9-star-cutout absolute inset-x-0 bottom-0 z-20 mx-auto h-[95%] w-auto max-w-[58%] object-contain object-bottom"
+            className="home-v9-star-cutout absolute inset-x-0 bottom-0 z-20 mx-auto h-[96%] w-auto max-w-[58%] object-contain object-bottom"
           />
         ) : null}
       </div>
 
-      {/* Smooth Bottom Shadow Blending Players & Typography Cleanly */}
+      {/* Smooth Bottom Shadow Blending Players & Banner Bottom Edge */}
       <div
         aria-hidden="true"
-        className="home-v9-star-scrim pointer-events-none absolute inset-x-0 bottom-0 z-20 h-12 sm:h-14"
+        className="home-v9-star-scrim pointer-events-none absolute inset-x-0 bottom-0 z-20 h-11 sm:h-13"
       />
     </div>
   );
@@ -181,11 +171,11 @@ function HeroStarBroadcastBanner({
 
 /**
  * Clean 70% Deep-Navy Split Hero:
- * - Slimmer top Deadline strip paired inline with the Facebook 214K+ badge
- * - 3-Star Premier League Broadcast Banner (top on mobile under deadline,
- *   side centerpiece beside the headline on desktop)
- * - Zero-CLS Enlarged Partial Typewriter headline with soft emerald highlight
- * - Bottom padding cleanly accommodates the overlapping White FPL ID Card
+ * - Desktop Deadline Bar keeps GW title + countdown tiles right beside each
+ *   other on the start side, with the Facebook 214K+ pill cleanly on the end.
+ * - Vibrant FPL Zigzag 3-Star Broadcast Banner (top on mobile under deadline,
+ *   5-col centerpiece on desktop).
+ * - Balanced Partial Typewriter headline (compact on mobile, crisp on desktop).
  */
 export function HomeToolHero({
   locale,
@@ -403,51 +393,53 @@ export function HomeToolHero({
       </svg>
 
       {/* ================================================================= */}
-      {/* SLIMMER DEADLINE STRIP + INLINE FACEBOOK 214K+ BADGE              */}
+      {/* DEADLINE STRIP: Title + Countdown Grouped Together | Facebook End */}
       {/* ================================================================= */}
       <div className="home-v6-deadline-strip relative z-10">
         <Container className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:py-2.5">
-          <div className="flex items-center justify-between gap-2 sm:justify-start">
-            {deadlineGw ? (
-              <div className="flex items-center gap-2">
-                <span
+          {/* Start Group: GW Deadline Title + Countdown Boxes Right Beside It */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3.5">
+            <div className="flex items-center justify-between gap-2 sm:justify-start">
+              {deadlineGw ? (
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="relative flex size-2 shrink-0"
+                  >
+                    <span className="absolute inline-flex size-full animate-live-pulse rounded-full bg-pitch motion-reduce:hidden" />
+                    <span className="relative inline-flex size-2 rounded-full bg-pitch" />
+                  </span>
+                  <span className="text-xs font-bold whitespace-nowrap text-white sm:text-sm">
+                    {countdown?.expired
+                      ? format(v5.deadlineClosed, { gw: deadlineGw.id })
+                      : format(v5.deadlinePrefix, { gw: deadlineGw.id })}
+                  </span>
+                </div>
+              ) : (
+                <span />
+              )}
+
+              {/* Compact Facebook 214K+ Pill on Mobile */}
+              <a
+                href={FACEBOOK_PAGE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="home-v7-fb-pill inline-flex h-7.5 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-micro sm:hidden focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+              >
+                <FacebookSocialIcon className="size-3 shrink-0 text-sky-bright" />
+                <span className="font-semibold text-white">
+                  {v5.facebookFollowShort}
+                </span>
+                <span className="font-bold tabular-nums text-pitch">
+                  {v5.facebookFollowersShort}
+                </span>
+                <ExternalLink
                   aria-hidden="true"
-                  className="relative flex size-2 shrink-0"
-                >
-                  <span className="absolute inline-flex size-full animate-live-pulse rounded-full bg-pitch motion-reduce:hidden" />
-                  <span className="relative inline-flex size-2 rounded-full bg-pitch" />
-                </span>
-                <span className="text-xs font-bold text-white sm:text-sm">
-                  {countdown?.expired
-                    ? format(v5.deadlineClosed, { gw: deadlineGw.id })
-                    : format(v5.deadlinePrefix, { gw: deadlineGw.id })}
-                </span>
-              </div>
-            ) : (
-              <span />
-            )}
+                  className="size-2.5 shrink-0 text-slate-400 rtl:-scale-x-100"
+                />
+              </a>
+            </div>
 
-            <a
-              href={FACEBOOK_PAGE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="home-v7-fb-pill inline-flex h-7.5 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-micro sm:hidden focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
-            >
-              <FacebookSocialIcon className="size-3 shrink-0 text-sky-bright" />
-              <span className="font-semibold text-white">
-                {v5.facebookFollowShort}
-              </span>
-              <span className="font-bold tabular-nums text-pitch">
-                {v5.facebookFollowersShort}
-              </span>
-              <ExternalLink
-                aria-hidden="true"
-                className="size-2.5 shrink-0 text-slate-400 rtl:-scale-x-100"
-              />
-            </a>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 sm:justify-end">
             {deadlineGw && !countdown?.expired ? (
               <div className="grid w-full grid-cols-4 gap-1.5 sm:flex sm:w-auto sm:items-center sm:gap-1.5">
                 {countdownUnits.map((unit) => (
@@ -468,38 +460,37 @@ export function HomeToolHero({
                 ))}
               </div>
             ) : null}
-
-            <a
-              href={FACEBOOK_PAGE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="home-v7-fb-pill hidden h-8.5 shrink-0 items-center gap-2 rounded-full px-3 text-xs sm:inline-flex focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
-            >
-              <FacebookSocialIcon className="size-3.5 shrink-0 text-sky-bright" />
-              <span className="font-semibold text-white">
-                {v5.facebookFollowLabel}
-              </span>
-              <span aria-hidden="true" className="h-3 w-px bg-white/15" />
-              <span className="font-bold tabular-nums text-pitch">
-                {v5.facebookFollowersCount}
-              </span>
-              <ExternalLink
-                aria-hidden="true"
-                className="size-3 shrink-0 text-slate-400 rtl:-scale-x-100"
-              />
-            </a>
           </div>
+
+          {/* End Group: Desktop Full Facebook 214K+ Pill */}
+          <a
+            href={FACEBOOK_PAGE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="home-v7-fb-pill hidden h-8.5 shrink-0 items-center gap-2 rounded-full px-3 text-xs sm:inline-flex focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+          >
+            <FacebookSocialIcon className="size-3.5 shrink-0 text-sky-bright" />
+            <span className="font-semibold text-white">
+              {v5.facebookFollowLabel}
+            </span>
+            <span aria-hidden="true" className="h-3 w-px bg-white/15" />
+            <span className="font-bold tabular-nums text-pitch">
+              {v5.facebookFollowersCount}
+            </span>
+            <ExternalLink
+              aria-hidden="true"
+              className="size-3 shrink-0 text-slate-400 rtl:-scale-x-100"
+            />
+          </a>
         </Container>
       </div>
 
       {/* ================================================================= */}
-      {/* HERO STAGE: 3-Star Broadcast Banner + Highlighted Typewriter Copy */}
-      {/* Mobile: 3-Star Banner directly under Deadline -> Typewriter Copy  */}
-      {/* Desktop: 7-Col Typewriter Copy + 5-Col 3-Star Broadcast Stage     */}
+      {/* HERO STAGE: FPL Zigzag 3-Star Banner + Compact Typewriter Copy    */}
       {/* ================================================================= */}
-      <Container className="relative z-10 pt-4 pb-12 sm:pt-6 sm:pb-14 lg:pt-7 lg:pb-15">
-        <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-12 lg:gap-8">
-          {/* 3-Star Premier League Broadcast Banner (First on Mobile, End on Desktop) */}
+      <Container className="relative z-10 pt-3.5 pb-12 sm:pt-5 sm:pb-14 lg:pt-6 lg:pb-15">
+        <div className="grid grid-cols-1 items-center gap-3.5 lg:grid-cols-12 lg:gap-8">
+          {/* 3-Star FPL Zigzag Broadcast Banner */}
           {heroStars.length > 0 ? (
             <div className="order-first min-w-0 lg:order-last lg:col-span-5">
               <HeroStarBroadcastBanner
@@ -511,13 +502,13 @@ export function HomeToolHero({
             </div>
           ) : null}
 
-          {/* Highlighted Partial Typewriter Copy Column */}
+          {/* Balanced Typewriter Copy (Smaller & Tighter on Mobile, Crisp on Desktop) */}
           <div className="min-w-0 lg:col-span-7">
-            <h1 className="home-display-title text-2xl text-white sm:text-3xl lg:text-4xl">
+            <h1 className="home-display-title text-lg text-white sm:text-2xl lg:text-3xl">
               <span className="block">{v5.heroLeadLine}</span>
               <span
                 aria-live="polite"
-                className="mt-2 block min-h-18 text-pitch sm:min-h-12 lg:min-h-14"
+                className="mt-1.5 block min-h-13 text-pitch sm:min-h-11 lg:min-h-12"
               >
                 <span className="home-v8-type-highlight">
                   {displayedPhrase}
@@ -526,7 +517,7 @@ export function HomeToolHero({
               </span>
             </h1>
 
-            <p className="mt-2 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+            <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
               {v5.heroSubtitle}
             </p>
           </div>

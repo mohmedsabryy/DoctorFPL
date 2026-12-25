@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
-import { Container } from "@/components/container";
 import { localePath, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isValidManagerId } from "@/lib/fpl-api";
@@ -86,9 +85,9 @@ function parseManagerIdInput(raw: string): number | null {
 }
 
 /**
- * Floating 30% White Split-Overlap FPL Team ID Card:
- * Straddles the dark-navy Hero edge and the light page surface so managers
- * immediately see their saved team or ID input above the fold on mobile & desktop.
+ * Compact Elevated White FPL Team ID Card:
+ * Lives cleanly inside the 7-column Start stream on Desktop (stacked above
+ * Telegram & News) and floats across the Hero edge on both Desktop & Mobile.
  */
 export function HomeManagerIdBar({
   locale,
@@ -190,135 +189,127 @@ export function HomeManagerIdBar({
   };
 
   return (
-    <section
+    <div
       aria-label={v5.idBarTitle}
-      className="relative z-20 -mt-9 sm:-mt-10"
+      className="home-v7-id-bridge rounded-2xl p-4 sm:p-5"
     >
-      <Container>
-        <div className="home-v7-id-bridge rounded-2xl p-4 sm:p-5">
-          <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
+            />
+            <h2 className="home-display-title text-sm text-slate-900 sm:text-base">
+              {v5.idBarTitle}
+            </h2>
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-slate-500">
+            {v5.idBarSub}
+          </p>
+        </div>
+
+        {!editingId && savedManager ? (
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+              <div className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
                 <span
                   aria-hidden="true"
-                  className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
+                  className="size-2 shrink-0 rounded-full bg-pitch-strong"
                 />
-                <h2 className="home-display-title text-sm text-slate-900 sm:text-base">
-                  {v5.idBarTitle}
-                </h2>
+                <span className="truncate font-bold text-slate-900">
+                  {savedManager.teamName ?? `#${savedManager.id}`}
+                </span>
+                {savedManager.teamName ? (
+                  <span
+                    dir="ltr"
+                    className="shrink-0 text-xs font-medium tabular-nums text-slate-500"
+                  >
+                    #{savedManager.id}
+                  </span>
+                ) : null}
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                {v5.idBarSub}
-              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setInputValue(String(savedManager.id));
+                  setInputError(null);
+                  setEditingId(true);
+                }}
+                className="shrink-0 cursor-pointer text-xs font-semibold text-sky-strong hover:text-navy"
+              >
+                {v5.changeTeamBtn}
+              </button>
             </div>
 
-            <div className="w-full lg:max-w-xl lg:shrink-0">
-              {!editingId && savedManager ? (
-                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-end">
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 sm:min-w-52">
-                    <div className="flex min-w-0 items-center gap-2 text-xs">
-                      <span
-                        aria-hidden="true"
-                        className="size-2 shrink-0 rounded-full bg-pitch-strong"
-                      />
-                      <span className="truncate font-bold text-slate-900">
-                        {savedManager.teamName ?? `#${savedManager.id}`}
-                      </span>
-                      {savedManager.teamName ? (
-                        <span
-                          dir="ltr"
-                          className="shrink-0 font-medium tabular-nums text-slate-500"
-                        >
-                          #{savedManager.id}
-                        </span>
-                      ) : null}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setInputValue(String(savedManager.id));
-                        setInputError(null);
-                        setEditingId(true);
-                      }}
-                      className="shrink-0 cursor-pointer text-xs font-semibold text-sky-strong hover:text-navy"
-                    >
-                      {v5.changeTeamBtn}
-                    </button>
-                  </div>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+              <button
+                type="button"
+                onClick={() => navigateWithId("planner")}
+                className="home-v5-cta group inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold whitespace-nowrap sm:text-sm focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+              >
+                <span>{v5.ctaPlanner}</span>
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                />
+              </button>
 
-                  <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => navigateWithId("planner")}
-                      className="home-v5-cta group inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold whitespace-nowrap sm:text-sm focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
-                    >
-                      <span>{v5.ctaPlanner}</span>
-                      <ArrowRight
-                        aria-hidden="true"
-                        className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-                      />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => navigateWithId("live")}
-                      className="home-v6-secondary-light inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-4 text-xs font-semibold whitespace-nowrap sm:text-sm focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
-                    >
-                      {v5.ctaLiveRank}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <form
-                  onSubmit={handleFormSubmit}
-                  className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
-                >
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    value={inputValue}
-                    onChange={(e) => {
-                      setInputValue(e.target.value);
-                      if (inputError) setInputError(null);
-                    }}
-                    placeholder={v5.idInputPlaceholder}
-                    aria-label={v5.idInputAria}
-                    className="home-v6-id-input-light min-h-11 w-full rounded-xl px-3.5 text-sm font-medium placeholder:text-slate-400 focus:outline-none sm:flex-1"
-                  />
-
-                  <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
-                    <button
-                      type="submit"
-                      className="home-v5-cta group inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold whitespace-nowrap sm:text-sm focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
-                    >
-                      <span>{v5.ctaPlanner}</span>
-                      <ArrowRight
-                        aria-hidden="true"
-                        className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-                      />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => navigateWithId("live")}
-                      className="home-v6-secondary-light inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-4 text-xs font-semibold whitespace-nowrap sm:text-sm focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
-                    >
-                      {v5.ctaLiveRank}
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {inputError ? (
-                <p className="mt-2 px-0.5 text-xs font-medium text-danger">
-                  {inputError}
-                </p>
-              ) : null}
+              <button
+                type="button"
+                onClick={() => navigateWithId("live")}
+                className="home-v6-secondary-light inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-4 text-xs font-semibold whitespace-nowrap sm:text-sm focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+              >
+                {v5.ctaLiveRank}
+              </button>
             </div>
           </div>
-        </div>
-      </Container>
-    </section>
+        ) : (
+          <form
+            onSubmit={handleFormSubmit}
+            className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
+          >
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              value={inputValue}
+              onChange={(e) => {
+                setInputValue(e.target.value);
+                if (inputError) setInputError(null);
+              }}
+              placeholder={v5.idInputPlaceholder}
+              aria-label={v5.idInputAria}
+              className="home-v6-id-input-light min-h-11 w-full rounded-xl px-3.5 text-sm font-medium placeholder:text-slate-400 focus:outline-none sm:flex-1"
+            />
+
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+              <button
+                type="submit"
+                className="home-v5-cta group inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold whitespace-nowrap sm:text-sm focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+              >
+                <span>{v5.ctaPlanner}</span>
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigateWithId("live")}
+                className="home-v6-secondary-light inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-4 text-xs font-semibold whitespace-nowrap sm:text-sm focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+              >
+                {v5.ctaLiveRank}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {inputError ? (
+          <p className="px-0.5 text-xs font-medium text-danger">{inputError}</p>
+        ) : null}
+      </div>
+    </div>
   );
 }

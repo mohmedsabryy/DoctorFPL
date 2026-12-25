@@ -2,7 +2,10 @@
 
 import { MotionConfig } from "motion/react";
 import { Container } from "@/components/container";
-import { HomeEditorialDesk } from "@/components/home/home-editorial-desk";
+import {
+  HomeArticlesCard,
+  HomeMatchdayCard,
+} from "@/components/home/home-editorial-desk";
 import { HomeManagerIdBar } from "@/components/home/home-manager-id-bar";
 import { HomePressWidget } from "@/components/home/home-press-widget";
 import { HomeToolHero } from "@/components/home/home-tool-hero";
@@ -13,11 +16,13 @@ import type { HomeInitialPayload } from "@/lib/homepage-config";
 
 /**
  * DoctorFPL Homepage:
- * 1. Slimmer Deadline + Facebook 214K+ Strip & Partial Typewriter Hero (`HomeToolHero`)
- * 2. Floating 30% White FPL Team ID Bridge Card (`HomeManagerIdBar`)
- * 3. Branded Telegram Channel & Personal Bot Banner (`TelegramChannelBanner`)
- * 4. News & Articles (zero pressers) beside 2-Tab GW Fixtures | FDR (`HomeEditorialDesk`)
- * 5. Standalone Club-Colored Interactive Press Conferences (`HomePressWidget`)
+ * 1. Slimmer Grouped Deadline + Facebook 214K+ Strip, Vibrant FPL Zigzag
+ *    3-Star Broadcast Banner & Balanced Typewriter Hero (`HomeToolHero`)
+ * 2. Unified 2-Column Split Overlap Content Grid (`-mt-9 sm:-mt-10`):
+ *    - Start Column (7 cols — Right in AR, Left in EN):
+ *      Floating White FPL ID Card -> Compact Telegram Banner -> News & Articles
+ *    - End Column (5 cols — Left in AR, Right in EN, pulled right up to the top!):
+ *      Elevated 2-Tab GW Fixtures | FDR Card -> Club-Colored Press Conferences
  */
 export function HomeView({
   initialLocale,
@@ -37,7 +42,7 @@ export function HomeView({
   return (
     <MotionConfig reducedMotion="user">
       <div className="bg-slate-50 pb-10">
-        {/* 1. Slimmer Deadline + Facebook 214K+ Strip, 3-Star Broadcast Banner & Typewriter Hero */}
+        {/* 1. Hero: Grouped Deadline + Facebook 214K+, FPL Zigzag 3-Star Banner & Typewriter */}
         <HomeToolHero
           locale={locale}
           deadlineGw={payload.deadlineGw}
@@ -45,49 +50,54 @@ export function HomeView({
           heroStars={payload.heroStars}
         />
 
-        {/* 2. Floating 30% White FPL Team ID Bridge Card */}
-        <HomeManagerIdBar
-          locale={locale}
-          initialManagerId={initialManagerId}
-        />
+        {/* 2. Unified 12-Col Overlap Grid: Start (ID + Telegram + Articles) | End (Fixtures/FDR + Press) */}
+        <section className="relative z-20 -mt-9 sm:-mt-10">
+          <Container>
+            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-7">
+              {/* START COLUMN (7 cols): FPL ID -> Telegram -> News & Articles */}
+              <div className="flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-span-7">
+                <HomeManagerIdBar
+                  locale={locale}
+                  initialManagerId={initialManagerId}
+                />
 
-        {/* 3. High-Visibility Telegram Channel & Personal Bot Banner */}
-        {hasTelegram ? (
-          <section className="bg-slate-50 pt-4 sm:pt-5">
-            <Container>
-              <TelegramChannelBanner
-                locale={locale}
-                variant="news"
-                horizontalOnDesktop
-                arChannelUrl={payload.social.telegramChannelArUrl}
-                enChannelUrl={payload.social.telegramChannelEnUrl}
-              />
-            </Container>
-          </section>
-        ) : null}
+                {hasTelegram ? (
+                  <TelegramChannelBanner
+                    locale={locale}
+                    variant="news"
+                    arChannelUrl={payload.social.telegramChannelArUrl}
+                    enChannelUrl={payload.social.telegramChannelEnUrl}
+                  />
+                ) : null}
 
-        {/* 4. News & Articles (Zero Pressers) + 2-Tab Fixtures | FDR */}
-        <HomeEditorialDesk
-          locale={locale}
-          displayGw={displayGw}
-          latestStories={payload.latestStories}
-          quickPosts={payload.quickPosts}
-          gwFixtures={payload.gwFixtures}
-          fdrClubs={payload.fdrClubs}
-        />
+                <HomeArticlesCard
+                  locale={locale}
+                  latestStories={payload.latestStories}
+                  quickPosts={payload.quickPosts}
+                />
+              </div>
 
-        {/* 5. Standalone Club-Colored Interactive Press Conferences */}
-        {payload.pressItems.length > 0 ? (
-          <section className="bg-slate-50 pt-6">
-            <Container>
-              <HomePressWidget
-                locale={locale}
-                pressItems={payload.pressItems}
-                displayGw={displayGw}
-              />
-            </Container>
-          </section>
-        ) : null}
+              {/* END COLUMN (5 cols — Pulled Up Beside ID & Telegram on Desktop!): Fixtures/FDR -> Press */}
+              <aside className="flex min-w-0 flex-col gap-5 lg:col-span-5">
+                <HomeMatchdayCard
+                  locale={locale}
+                  displayGw={displayGw}
+                  gwFixtures={payload.gwFixtures}
+                  fdrClubs={payload.fdrClubs}
+                  elevated
+                />
+
+                {payload.pressItems.length > 0 ? (
+                  <HomePressWidget
+                    locale={locale}
+                    pressItems={payload.pressItems}
+                    displayGw={displayGw}
+                  />
+                ) : null}
+              </aside>
+            </div>
+          </Container>
+        </section>
       </div>
     </MotionConfig>
   );
