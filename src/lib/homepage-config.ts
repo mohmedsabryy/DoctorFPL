@@ -831,10 +831,17 @@ export type HomePlStandingRow = {
   points: number;
 };
 
+export type HomeHeroStarCutout = {
+  code: number;
+  webName: string;
+  teamShort: string;
+};
+
 export type HomeInitialPayload = {
   deadlineGw: { id: number; deadlineTime: string } | null;
   upcomingGwId: number | null;
   exclusiveTotal: number;
+  heroStars: HomeHeroStarCutout[];
   gwFixtures: HomeFixtureCardItem[];
   latestStories: HomeSideStoryItem[];
   quickPosts: HomeQuickPostItem[];

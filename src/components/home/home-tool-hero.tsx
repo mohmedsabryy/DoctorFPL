@@ -2,10 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
+import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { Container } from "@/components/container";
 import { FacebookSocialIcon } from "@/components/social-icons";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
+import type { HomeHeroStarCutout } from "@/lib/homepage-config";
+import { getPlayerImage, playerImageChain } from "@/lib/player-image";
+import { cn } from "@/lib/utils";
 
 const FACEBOOK_PAGE_URL = "https://www.facebook.com/share/14y9pcTTbNN/";
 
@@ -44,21 +48,197 @@ function pad2(n: number): string {
 }
 
 /**
+ * High-resolution 500px official Premier League player cutout with graceful
+ * CDN fallback (`500 -> 110 -> 40`) for the 3-star broadcast banner stage.
+ */
+function HeroStarCutoutImg({
+  code,
+  priority = false,
+  className,
+}: {
+  code: number;
+  priority?: boolean;
+  className: string;
+}) {
+  const chain = playerImageChain(500);
+  const [state, setState] = useState({ code, step: 0 });
+  if (state.code !== code) {
+    setState({ code, step: 0 });
+  }
+  const activeSize = chain[state.step];
+  const src = activeSize ? getPlayerImage(code, activeSize) : null;
+  if (!src) return null;
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- Official 500px Premier League studio cutout with CDN size fallback
+    <img
+      src={src}
+      alt=""
+      width={360}
+      height={360}
+      fetchPriority={priority ? "high" : "auto"}
+      decoding="async"
+      onError={() => setState({ code, step: state.step + 1 })}
+      className={cn("pointer-events-none select-none", className)}
+    />
+  );
+}
+
+/**
+ * Premier League / beIN Sports style 3-Star Broadcast Banner:
+ * Renders 3 fresh random distinct-club 2026/27 PL stars in a pyramidal depth
+ * composition over DoctorFPL's stadium broadcast graphics and bright emerald
+ * #1 ribbon.
+ */
+function HeroStarBroadcastBanner({
+  stars,
+  ribbonLabel,
+  ariaLabel,
+}: {
+  stars: HomeHeroStarCutout[];
+  ribbonLabel: string;
+  ariaLabel: string;
+}) {
+  const centerStar = stars[0] ?? null;
+  const startFlankStar = stars[1] ?? null;
+  const endFlankStar = stars[2] ?? null;
+
+  return (
+    <div
+      role="img"
+      aria-label={ariaLabel}
+      className="home-v9-star-banner relative h-38 w-full overflow-hidden rounded-2xl sm:h-44 lg:h-52"
+    >
+      {/* Sharp Geometric Stadium Broadcast Beams & Arcs (Zero Blurry Blobs) */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 560 220"
+        fill="none"
+        preserveAspectRatio="xMidYMid slice"
+        className="pointer-events-none absolute inset-0 size-full opacity-25"
+      >
+        <path
+          d="M-30 210 L135 -10 L175 -10 L10 210 Z"
+          fill="currentColor"
+          className="text-pitch"
+        />
+        <path
+          d="M590 210 L425 -10 L385 -10 L550 210 Z"
+          fill="currentColor"
+          className="text-sky-bright"
+        />
+        <circle
+          cx="280"
+          cy="185"
+          r="118"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          className="text-white"
+        />
+        <circle
+          cx="280"
+          cy="185"
+          r="76"
+          stroke="currentColor"
+          strokeWidth="1"
+          strokeDasharray="4 4"
+          className="text-pitch"
+        />
+      </svg>
+
+      {/* Corner Brand Lion Emblem (Broadcast Watermark) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute end-3 top-2.5 z-20 inline-flex items-center gap-1.5 opacity-85"
+      >
+        <DoctorFplLogoMark tone="light" className="size-5.5 sm:size-6" />
+      </div>
+
+      {/* 3-Star Pyramidal Cutout Composition (Real 2026/27 PL 500px Cutouts) */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        {startFlankStar ? (
+          <HeroStarCutoutImg
+            code={startFlankStar.code}
+            className="home-v9-star-flank absolute bottom-5 start-2 z-10 h-[84%] w-auto max-w-[44%] object-contain object-bottom sm:start-6 lg:start-1"
+          />
+        ) : null}
+
+        {endFlankStar ? (
+          <HeroStarCutoutImg
+            code={endFlankStar.code}
+            className="home-v9-star-flank absolute bottom-5 end-2 z-10 h-[84%] w-auto max-w-[44%] object-contain object-bottom sm:end-6 lg:end-1"
+          />
+        ) : null}
+
+        {centerStar ? (
+          <HeroStarCutoutImg
+            code={centerStar.code}
+            priority
+            className="home-v9-star-cutout absolute inset-x-0 bottom-4 z-20 mx-auto h-[94%] w-auto max-w-[48%] object-contain object-bottom"
+          />
+        ) : null}
+      </div>
+
+      {/* Bottom Stadium Scrim Melting Cutouts Smoothly Into the Ribbon */}
+      <div
+        aria-hidden="true"
+        className="home-v9-star-scrim pointer-events-none absolute inset-x-0 bottom-0 z-20 h-22"
+      />
+
+      {/* Signature Bright Emerald #1 Broadcast Ribbon */}
+      <div className="home-v9-rank1-ribbon absolute inset-x-2.5 bottom-2.5 z-30 flex items-center justify-center gap-2 rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2">
+        <span
+          aria-hidden="true"
+          className="home-v9-medal-badge inline-flex size-5.5 shrink-0 items-center justify-center rounded-full text-chart-axis font-black sm:size-6"
+        >
+          <svg viewBox="0 0 20 20" fill="none" className="size-3.5">
+            <path
+              d="M6.5 2.5h7l-1.3 4.2h-4.4L6.5 2.5Z"
+              fill="currentColor"
+              opacity="0.72"
+            />
+            <circle
+              cx="10"
+              cy="12.2"
+              r="5.3"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            />
+            <path
+              d="M10.1 9.6v5.2m0-5.2-1.4 1"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+        <span className="text-center text-micro leading-tight font-extrabold tracking-tight sm:text-xs">
+          {ribbonLabel}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Clean 70% Deep-Navy Split Hero:
  * - Slimmer top Deadline strip paired inline with the Facebook 214K+ badge
- * - Subtle geometric football pitch lines backdrop
- * - Zero-CLS Partial Typewriter headline: fixed brand lead line + smooth
- *   typing/deleting feature line cycling DoctorFPL's real flagship tools
+ * - 3-Star Premier League Broadcast Banner (top on mobile under deadline,
+ *   side centerpiece beside the headline on desktop)
+ * - Zero-CLS Enlarged Partial Typewriter headline with soft emerald highlight
  * - Bottom padding cleanly accommodates the overlapping White FPL ID Card
  */
 export function HomeToolHero({
   locale,
   deadlineGw,
   exclusiveTotal,
+  heroStars,
 }: {
   locale: Locale;
   deadlineGw: { id: number; deadlineTime: string } | null;
   exclusiveTotal: number;
+  heroStars: HomeHeroStarCutout[];
 }) {
   const dict = getDictionary(locale);
   const v5 = dict.home.v5;
@@ -95,7 +275,6 @@ export function HomeToolHero({
     phase: "holding",
   });
 
-  // Reset cleanly on instant client locale switch
   const activeState =
     typeState.localeKey === locale
       ? typeState
@@ -158,7 +337,6 @@ export function HomeToolHero({
           };
         }
 
-        // phase === "typing"
         if (base.charCount < charsLen) {
           return { ...base, charCount: base.charCount + 1 };
         }
@@ -167,7 +345,13 @@ export function HomeToolHero({
     }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [activeState.phraseIdx, activeState.charCount, activeState.phase, locale, phrases]);
+  }, [
+    activeState.phraseIdx,
+    activeState.charCount,
+    activeState.phase,
+    locale,
+    phrases,
+  ]);
 
   const displayedPhrase = Array.from(phrases[activeState.phraseIdx] ?? "")
     .slice(0, activeState.charCount)
@@ -265,7 +449,6 @@ export function HomeToolHero({
       {/* ================================================================= */}
       <div className="home-v6-deadline-strip relative z-10">
         <Container className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:py-2.5">
-          {/* Row 1: GW Deadline Title + Mobile Inline Facebook 214K+ Pill */}
           <div className="flex items-center justify-between gap-2 sm:justify-start">
             {deadlineGw ? (
               <div className="flex items-center gap-2">
@@ -286,7 +469,6 @@ export function HomeToolHero({
               <span />
             )}
 
-            {/* Compact Facebook 214K+ Pill on Mobile */}
             <a
               href={FACEBOOK_PAGE_URL}
               target="_blank"
@@ -307,7 +489,6 @@ export function HomeToolHero({
             </a>
           </div>
 
-          {/* Slimmer 4 Countdown Boxes + Desktop Facebook 214K+ Pill */}
           <div className="flex items-center justify-between gap-3 sm:justify-end">
             {deadlineGw && !countdown?.expired ? (
               <div className="grid w-full grid-cols-4 gap-1.5 sm:flex sm:w-auto sm:items-center sm:gap-1.5">
@@ -330,7 +511,6 @@ export function HomeToolHero({
               </div>
             ) : null}
 
-            {/* Desktop Full Facebook 214K+ Pill */}
             <a
               href={FACEBOOK_PAGE_URL}
               target="_blank"
@@ -355,26 +535,42 @@ export function HomeToolHero({
       </div>
 
       {/* ================================================================= */}
-      {/* CALM PARTIAL TYPEWRITER HERO (Zero Layout Shift)                  */}
+      {/* HERO STAGE: 3-Star Broadcast Banner + Highlighted Typewriter Copy */}
+      {/* Mobile: 3-Star Banner directly under Deadline -> Typewriter Copy  */}
+      {/* Desktop: 7-Col Typewriter Copy + 5-Col 3-Star Broadcast Stage     */}
       {/* ================================================================= */}
-      <Container className="relative z-10 pt-5 pb-12 sm:pt-6 sm:pb-14 lg:pt-7 lg:pb-15">
-        <div className="max-w-3xl">
-          <h1 className="home-display-title text-2xl text-white sm:text-3xl lg:text-4xl">
-            <span className="block">{v5.heroLeadLine}</span>
-            <span
-              aria-live="polite"
-              className="mt-2 block min-h-18 text-pitch sm:min-h-12 lg:min-h-14"
-            >
-              <span className="home-v8-type-highlight">
-                {displayedPhrase}
-                <span aria-hidden="true" className="home-v8-caret" />
-              </span>
-            </span>
-          </h1>
+      <Container className="relative z-10 pt-4 pb-12 sm:pt-6 sm:pb-14 lg:pt-7 lg:pb-15">
+        <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-12 lg:gap-8">
+          {/* 3-Star Premier League Broadcast Banner (First on Mobile, End on Desktop) */}
+          {heroStars.length > 0 ? (
+            <div className="order-first min-w-0 lg:order-last lg:col-span-5">
+              <HeroStarBroadcastBanner
+                stars={heroStars}
+                ribbonLabel={v5.heroRankOneRibbon}
+                ariaLabel={v5.heroStarBannerAria}
+              />
+            </div>
+          ) : null}
 
-          <p className="mt-2 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
-            {v5.heroSubtitle}
-          </p>
+          {/* Highlighted Partial Typewriter Copy Column */}
+          <div className="min-w-0 lg:col-span-7">
+            <h1 className="home-display-title text-2xl text-white sm:text-3xl lg:text-4xl">
+              <span className="block">{v5.heroLeadLine}</span>
+              <span
+                aria-live="polite"
+                className="mt-2 block min-h-18 text-pitch sm:min-h-12 lg:min-h-14"
+              >
+                <span className="home-v8-type-highlight">
+                  {displayedPhrase}
+                  <span aria-hidden="true" className="home-v8-caret" />
+                </span>
+              </span>
+            </h1>
+
+            <p className="mt-2 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+              {v5.heroSubtitle}
+            </p>
+          </div>
         </div>
       </Container>
     </section>

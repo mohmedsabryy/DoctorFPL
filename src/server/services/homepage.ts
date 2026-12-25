@@ -27,6 +27,7 @@ import {
   type HomeExpectedPlayerItem,
   type HomeFdrSwingClub,
   type HomeFixtureCardItem,
+  type HomeHeroStarCutout,
   type HomeInitialPayload,
   type HomeInjuryAlertItem,
   type HomeLineupClubPreview,
@@ -60,6 +61,7 @@ import { buildLiveTickSnapshot } from "./live-rank";
 import { getPlayerBoard } from "./players";
 import { queryPublicPressConferences } from "./press-conferences";
 import { loadPriceChangesBoard } from "./price-changes";
+import { getSectionsPreviewData } from "./sections-preview";
 import { getSocialSettings } from "./social-settings";
 
 // ---------------------------------------------------------------------------
@@ -664,6 +666,7 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     pressRes,
     fdrRes,
     exclCountsRes,
+    sectionsPreviewRes,
     socialRes,
     botInfoRes,
   ] = await Promise.allSettled([
@@ -672,6 +675,7 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     queryPublicPressConferences(),
     queryFdrDataset(),
     queryExclusiveCategoryCounts(),
+    getSectionsPreviewData(),
     getSocialSettings(),
     getTelegramBotInfo(),
   ]);
@@ -909,12 +913,36 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     exclusiveCounts.ARAB_CREATORS +
     exclusiveCounts.FPL_CREATORS;
 
+  // Pick a fresh random trio of 3 distinct-club 2026/27 PL stars on the server
+  // (from L1 RAM-cached top 18 outfield stars) so every visit reveals a fresh
+  // Premier League broadcast poster with zero hydration flash or swap.
+  const starPool: HomeHeroStarCutout[] =
+    sectionsPreviewRes.status === "fulfilled" &&
+    sectionsPreviewRes.value.featuredPlayers.length >= 3
+      ? [...sectionsPreviewRes.value.featuredPlayers]
+      : [
+          { code: 223094, webName: "Haaland", teamShort: "MCI" },
+          { code: 226597, webName: "Saka", teamShort: "ARS" },
+          { code: 244850, webName: "Palmer", teamShort: "CHE" },
+          { code: 141746, webName: "B.Fernandes", teamShort: "MUN" },
+          { code: 219168, webName: "Isak", teamShort: "LIV" },
+          { code: 201658, webName: "Barnes", teamShort: "NEW" },
+        ];
+  for (let i = 0; i < Math.min(3, starPool.length); i++) {
+    const j = i + Math.floor(Math.random() * (starPool.length - i));
+    const tmp = starPool[i]!;
+    starPool[i] = starPool[j]!;
+    starPool[j] = tmp;
+  }
+  const heroStars = starPool.slice(0, 3);
+
   return {
     deadlineGw: deadlineGw
       ? { id: deadlineGw.id, deadlineTime: deadlineGw.deadlineTime }
       : null,
     upcomingGwId,
     exclusiveTotal,
+    heroStars,
     gwFixtures,
     latestStories,
     quickPosts,

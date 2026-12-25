@@ -37,11 +37,12 @@ export function HomeView({
   return (
     <MotionConfig reducedMotion="user">
       <div className="bg-slate-50 pb-10">
-        {/* 1. Slimmer Deadline + Facebook 214K+ Strip & Typewriter Hero */}
+        {/* 1. Slimmer Deadline + Facebook 214K+ Strip, 3-Star Broadcast Banner & Typewriter Hero */}
         <HomeToolHero
           locale={locale}
           deadlineGw={payload.deadlineGw}
           exclusiveTotal={payload.exclusiveTotal}
+          heroStars={payload.heroStars}
         />
 
         {/* 2. Floating 30% White FPL Team ID Bridge Card */}
