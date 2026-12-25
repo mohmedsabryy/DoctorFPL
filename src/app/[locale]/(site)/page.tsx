@@ -2,6 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import {
+  HomeDataPulseSection,
+  HomeDataPulseSkeleton,
+} from "@/components/home/home-data-pulse";
 import { HomeView } from "@/components/home/home-view";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
@@ -15,7 +19,10 @@ import {
 } from "@/lib/seo-schema";
 import { getSession } from "@/lib/session";
 import { resolvePublicSiteBaseUrl } from "@/lib/telegram-formatters";
-import { loadHomeInitialPayload } from "@/server/services/homepage";
+import {
+  loadHomeDataPulsePayload,
+  loadHomeInitialPayload,
+} from "@/server/services/homepage";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +34,11 @@ export async function generateMetadata({
   const { locale: raw } = await params;
   const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
   return { alternates: alternatesFor("/", locale) };
+}
+
+async function HomeDataPulseStream({ locale }: { locale: Locale }) {
+  const pulseData = await loadHomeDataPulsePayload();
+  return <HomeDataPulseSection initialLocale={locale} data={pulseData} />;
 }
 
 async function HomeStreamedContent({ locale }: { locale: Locale }) {
@@ -63,11 +75,16 @@ async function HomeStreamedContent({ locale }: { locale: Locale }) {
       : null;
 
   return (
-    <HomeView
-      initialLocale={locale}
-      payload={payload}
-      initialManagerId={linkedManagerId ?? cookieManagerId}
-    />
+    <div className="bg-slate-50 pb-10">
+      <HomeView
+        initialLocale={locale}
+        payload={payload}
+        initialManagerId={linkedManagerId ?? cookieManagerId}
+      />
+      <Suspense fallback={<HomeDataPulseSkeleton />}>
+        <HomeDataPulseStream locale={locale} />
+      </Suspense>
+    </div>
   );
 }
 

@@ -3,7 +3,10 @@ import "server-only";
 import { revalidateTag } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { format, getDictionary } from "@/i18n/dictionaries";
-import { extractPlainTextFromHtml } from "@/lib/content-html";
+import {
+  extractMultilineTextFromHtml,
+  extractPlainTextFromHtml,
+} from "@/lib/content-html";
 import type { EditorialCardItem } from "@/lib/content-types";
 import {
   resolveExclusiveAvatarKey,
@@ -22,6 +25,7 @@ import {
   normalizeHomepageConfig,
   type HomeAccentTone,
   type HomeCarouselSlide,
+  type HomeDataPulsePayload,
   type HomeExclusiveStarItem,
   type HomeExpectedCleanSheetItem,
   type HomeExpectedPlayerItem,
@@ -39,6 +43,7 @@ import {
   type HomePlayerSpotlightItem,
   type HomePressPreviewItem,
   type HomePriceMoverItem,
+  type HomePriceMoverPulseItem,
   type HomeQuickPostItem,
   type HomeSideStoryItem,
 } from "@/lib/homepage-config";
@@ -52,7 +57,10 @@ import { cachedRead, TAGS } from "./cache";
 import { queryPublicEditorialFeed } from "./content";
 import { loadDreamTeamBoard } from "./dream-team";
 import { queryExclusiveCategoryCounts } from "./exclusive-teams";
-import { queryExpectedDataDataset } from "./expected-data";
+import {
+  getExpectedDataDataset,
+  queryExpectedDataDataset,
+} from "./expected-data";
 import { queryFdrDataset } from "./fdr";
 import { getGameweekContext, listGameweekFixtures } from "./fixtures";
 import { loadInjuriesBoard } from "./injuries";
@@ -60,7 +68,10 @@ import { queryPublicLineupsByGw } from "./lineups";
 import { buildLiveTickSnapshot } from "./live-rank";
 import { getPlayerBoard } from "./players";
 import { queryPublicPressConferences } from "./press-conferences";
-import { loadPriceChangesBoard } from "./price-changes";
+import {
+  loadPriceChangesBoard,
+  triggerBackgroundPriceChangesRefresh,
+} from "./price-changes";
 import { getSectionsPreviewData } from "./sections-preview";
 import { getSocialSettings } from "./social-settings";
 
@@ -200,6 +211,31 @@ function trimAtWordBoundary(text: string, maxLen: number): string {
   if (text.length <= maxLen) return text;
   const cut = text.slice(0, maxLen).replace(/\s+\S*$/, "").trim();
   return cut ? `${cut}…` : `${text.slice(0, maxLen).trim()}…`;
+}
+
+/**
+ * Formats rich HTML press-conference copy into a clean, readable single-block
+ * excerpt while preserving natural spacing around line breaks and `•` bullets.
+ */
+function trimPressExcerpt(
+  html: string | null | undefined,
+  maxLen = 205
+): string | null {
+  if (!html) return null;
+  const blockSeparated = html.replace(/<\/(li|p|div|h[1-6])>/gi, "\n");
+  const raw =
+    extractMultilineTextFromHtml(blockSeparated) ||
+    extractPlainTextFromHtml(blockSeparated);
+  const plain = decodeHtmlEntities(
+    raw
+      .replace(/\r?\n+/g, " ")
+      .replace(/\s*([•●])\s*/g, " $1 ")
+      .replace(/:\s*([•●])/g, ": $1")
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!plain) return null;
+  return trimAtWordBoundary(plain, maxLen);
 }
 
 function editorialToSlide(item: EditorialCardItem): HomeCarouselSlide {
@@ -791,14 +827,6 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
       })),
     }));
 
-  const trimExcerpt = (html: string | null, maxLen = 195): string | null => {
-    const plain = decodeHtmlEntities(extractPlainTextFromHtml(html));
-    if (!plain) return null;
-    if (plain.length <= maxLen) return plain;
-    const cut = plain.slice(0, maxLen).replace(/\s+\S*$/, "").trim();
-    return cut ? `${cut}…` : plain.slice(0, maxLen);
-  };
-
   const pressData = pressRes.status === "fulfilled" ? pressRes.value : null;
   const pressItems: HomePressPreviewItem[] = (pressData?.items ?? [])
     .slice(0, 8)
@@ -811,8 +839,8 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
         teamShort: item.team.shortName,
         teamNameEn: item.team.nameEn,
         teamNameAr: item.team.nameAr,
-        excerptAr: trimExcerpt(item.bodyAr),
-        excerptEn: trimExcerpt(item.bodyEn),
+        excerptAr: trimPressExcerpt(item.bodyAr),
+        excerptEn: trimPressExcerpt(item.bodyEn),
         nextOpponentShort: nextFx?.opponentShort ?? null,
         nextIsHome: nextFx?.isHome ?? true,
         nextDifficulty: nextFx?.difficulty ?? null,
@@ -979,6 +1007,165 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
       telegramChannelArUrl,
       telegramChannelEnUrl,
       telegramBotUrl,
+    },
+  };
+}
+
+/**
+ * Streamed Stage-1 lower homepage loader (`Expected Data` + `Price Changes`).
+ * Backed 100% by cached services (`getExpectedDataDataset` 300s cache +
+ * `loadPriceChangesBoard` L1 RAM / Redis SWR) so it streams with zero Odds API
+ * cost and zero TTFB impact on the above-the-fold Hero & Editorial Desk.
+ */
+export async function loadHomeDataPulsePayload(): Promise<HomeDataPulsePayload> {
+  const [expectedRes, priceRes] = await Promise.allSettled([
+    getExpectedDataDataset(),
+    loadPriceChangesBoard(),
+  ]);
+
+  const expectedDataset =
+    expectedRes.status === "fulfilled" ? expectedRes.value.data : null;
+  const expGwId = expectedDataset?.defaultGameweekId ?? null;
+  const expClubsRaw =
+    expectedDataset && expGwId !== null
+      ? (expectedDataset.clubsByGw[expGwId] ?? [])
+      : [];
+
+  const propsGwId =
+    expectedDataset &&
+    expGwId !== null &&
+    (expectedDataset.playersByGw[expGwId]?.length ?? 0) > 0
+      ? expGwId
+      : (expectedDataset?.playerPropsGameweekId ?? expGwId);
+
+  const expPlayersRaw =
+    expectedDataset && propsGwId !== null
+      ? (expectedDataset.playersByGw[propsGwId] ?? [])
+      : [];
+  const expDiffsRaw =
+    expectedDataset && propsGwId !== null
+      ? (expectedDataset.differentialsByGw[propsGwId] ?? [])
+      : [];
+
+  const cleanSheets: HomeExpectedCleanSheetItem[] = [...expClubsRaw]
+    .sort((a, b) => b.cleanSheetProb - a.cleanSheetProb)
+    .slice(0, 5)
+    .map((c) => {
+      const first = c.fixtures[0] ?? null;
+      return {
+        teamId: c.team.id,
+        code: c.team.code,
+        shortName: c.team.shortName,
+        shortNameAr: c.team.shortNameAr,
+        nameEn: c.team.name,
+        nameAr: c.team.nameAr,
+        cleanSheetPct: Math.round(c.cleanSheetProb * 100),
+        expectedGoals: Number(c.expectedGoals.toFixed(2)),
+        opponentShort: first?.opponent.shortName ?? null,
+        isHome: first?.isHome ?? true,
+        difficulty: first?.difficulty ?? null,
+        isDouble: c.isDouble,
+      };
+    });
+
+  const mapExpPlayer = (
+    p: (typeof expPlayersRaw)[number]
+  ): HomeExpectedPlayerItem => {
+    const first = p.fixtures[0] ?? null;
+    return {
+      playerId: p.playerId,
+      code: p.code,
+      webName: p.webName,
+      webNameAr: p.webNameAr,
+      teamCode: p.team.code,
+      teamShort: p.team.shortName,
+      teamShortAr: p.team.shortNameAr,
+      positionId: p.positionId,
+      positionShort: p.positionShort,
+      nowCost: p.nowCost,
+      selectedByPercent: Number(p.selectedByPercent.toFixed(1)),
+      goalPct: Math.round(p.anytimeGoalProb * 100),
+      xPts: p.xPts !== null ? Number(p.xPts.toFixed(1)) : null,
+      opponentShort: first?.opponent.shortName ?? null,
+      isHome: first?.isHome ?? true,
+      difficulty: first?.difficulty ?? null,
+    };
+  };
+
+  const topScorers: HomeExpectedPlayerItem[] = [...expPlayersRaw]
+    .filter((p) => p.isLikelyStarter && p.anytimeGoalProb > 0)
+    .sort(
+      (a, b) =>
+        b.anytimeGoalProb - a.anytimeGoalProb ||
+        (b.xPts ?? 0) - (a.xPts ?? 0)
+    )
+    .slice(0, 5)
+    .map(mapExpPlayer);
+
+  const differentials: HomeExpectedPlayerItem[] = [...expDiffsRaw]
+    .slice(0, 5)
+    .map(mapExpPlayer);
+
+  const priceResult =
+    priceRes.status === "fulfilled" ? priceRes.value : null;
+  if (priceResult?.needsRefresh) {
+    void triggerBackgroundPriceChangesRefresh().catch(() => {});
+  }
+  const priceBoard = priceResult?.board ?? null;
+
+  const mapPulseMover = (
+    p: NonNullable<typeof priceBoard>["players"][number]
+  ): HomePriceMoverPulseItem => ({
+    id: p.id,
+    code: p.code,
+    webName: p.webName,
+    webNameAr: p.webNameAr,
+    teamCode: p.teamCode,
+    teamShort: p.teamShort,
+    teamShortAr: p.teamNameAr ? p.teamShort : null,
+    positionId: p.positionId,
+    positionShort: p.positionShort,
+    nowCost: p.nowCost,
+    priceChangePercent: Math.round(p.priceChangePercent),
+    tonightLikelihood: p.tonightLikelihood,
+    selectedByPercent: Number(p.selectedByPercent.toFixed(1)),
+    timingBucket: p.timingBucket,
+  });
+
+  const risers: HomePriceMoverPulseItem[] = (priceBoard?.players ?? [])
+    .filter((p) => p.priceChangePercent > 0 && p.timingBucket !== "locked")
+    .sort(
+      (a, b) =>
+        b.priceChangePercent - a.priceChangePercent ||
+        b.hourlyTransferRate - a.hourlyTransferRate
+    )
+    .slice(0, 5)
+    .map(mapPulseMover);
+
+  const fallers: HomePriceMoverPulseItem[] = (priceBoard?.players ?? [])
+    .filter((p) => p.priceChangePercent < 0 && p.timingBucket !== "locked")
+    .sort(
+      (a, b) =>
+        a.priceChangePercent - b.priceChangePercent ||
+        a.hourlyTransferRate - b.hourlyTransferRate
+    )
+    .slice(0, 5)
+    .map(mapPulseMover);
+
+  return {
+    expectedData: {
+      gameweekId: expGwId,
+      playerPropsGameweekId: propsGwId,
+      cleanSheets,
+      topScorers,
+      differentials,
+    },
+    priceChanges: {
+      nextDeadlineIso: priceBoard?.nextDeadlineIso ?? null,
+      likelyRisersCount: priceBoard?.summary.likelyRisersTonight ?? 0,
+      likelyFallersCount: priceBoard?.summary.likelyFallersTonight ?? 0,
+      risers,
+      fallers,
     },
   };
 }
@@ -1565,14 +1752,6 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
       };
     });
 
-  const trimExcerpt = (html: string | null, maxLen = 195): string | null => {
-    const plain = decodeHtmlEntities(extractPlainTextFromHtml(html));
-    if (!plain) return null;
-    if (plain.length <= maxLen) return plain;
-    const cut = plain.slice(0, maxLen).replace(/\s+\S*$/, "").trim();
-    return cut ? `${cut}…` : plain.slice(0, maxLen);
-  };
-
   const pressData = pressRes.status === "fulfilled" ? pressRes.value : null;
   const pressLatest: HomePressPreviewItem[] = (pressData?.items ?? [])
     .slice(0, 8)
@@ -1585,8 +1764,8 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
         teamShort: item.team.shortName,
         teamNameEn: item.team.nameEn,
         teamNameAr: item.team.nameAr,
-        excerptAr: trimExcerpt(item.bodyAr),
-        excerptEn: trimExcerpt(item.bodyEn),
+        excerptAr: trimPressExcerpt(item.bodyAr),
+        excerptEn: trimPressExcerpt(item.bodyEn),
         nextOpponentShort: nextFx?.opponentShort ?? null,
         nextIsHome: nextFx?.isHome ?? true,
         nextDifficulty: nextFx?.difficulty ?? null,

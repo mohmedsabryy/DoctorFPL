@@ -6258,6 +6258,24 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   grid-template-columns: minmax(0, 1fr) 4.25rem minmax(0, 1fr);
 }
 
+.home-pulse-bar-track {
+  height: 0.4375rem;
+}
+
+.home-pulse-price-track {
+  height: 0.375rem;
+}
+
+.home-price-badge-rise {
+  background-color: var(--color-home-fdr-2-bg);
+  color: var(--color-home-fdr-2-ink);
+}
+
+.home-price-badge-fall {
+  background-color: var(--color-home-fdr-5-bg);
+  color: var(--color-home-fdr-5-ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-v7-fb-pill,
   .home-v6-notify-btn,

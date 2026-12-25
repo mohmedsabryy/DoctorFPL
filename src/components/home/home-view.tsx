@@ -15,7 +15,7 @@ import type { Locale } from "@/i18n/config";
 import type { HomeInitialPayload } from "@/lib/homepage-config";
 
 /**
- * DoctorFPL Homepage:
+ * DoctorFPL Homepage (Above-the-Fold & Core Editorial Desk):
  * 1. Slimmer Grouped Deadline + Facebook 214K+ Strip, Vibrant FPL Zigzag
  *    3-Star Broadcast Banner & Balanced Typewriter Hero (`HomeToolHero`)
  * 2. Unified 2-Column Split Overlap Content Grid (`-mt-9 sm:-mt-10`):
@@ -41,7 +41,7 @@ export function HomeView({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="bg-slate-50 pb-10">
+      <div>
         {/* 1. Hero: Grouped Deadline + Facebook 214K+, FPL Zigzag 3-Star Banner & Typewriter */}
         <HomeToolHero
           locale={locale}

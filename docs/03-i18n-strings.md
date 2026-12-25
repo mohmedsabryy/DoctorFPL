@@ -473,6 +473,30 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.pressViewAll` | View all | عرض الكل |
 | `home.v5.pressReadClub` | Read full {club} presser | اقرأ مؤتمر {club} الكامل |
 | `home.v5.pressEmptyExcerpt` | Latest injury updates and manager quotes ahead of the deadline. | تفاصيل الإصابات وتصريحات المدرب قبل الجولة جاهزة داخل صفحة المؤتمر. |
+| `home.v5.pulseSectionAria` | Expected data and tonight's price changes | البيانات المتوقعة وتغيرات الأسعار الليلة |
+| `home.v5.expTitle` | Expected Data | البيانات المتوقعة |
+| `home.v5.expViewAll` | Full data | كل البيانات |
+| `home.v5.expTabCleanSheet` | Clean Sheet % | كلين شيت % |
+| `home.v5.expTabGoalThreat` | Goal Threat | تهديد هجومي |
+| `home.v5.expTabDifferentials` | Differentials | ديفرينشال |
+| `home.v5.expTeamXgMeta` | xG {xg} | xG {xg} |
+| `home.v5.expDgwTag` | DGW | DGW |
+| `home.v5.expPctValue` | {pct}% | {pct}% |
+| `home.v5.expOwnShort` | {own}% own | ملكية {own}% |
+| `home.v5.expXptsShort` | {xpts} xPts | {xpts} xPts |
+| `home.v5.expEmptyOdds` | Match odds for the upcoming Gameweek are syncing now. | جارٍ تحديث نسب وتوقعات الجولة القادمة. |
+| `home.v5.expEmptyProps` | Player goalscorer odds open closer to the Gameweek deadline. | تظهر نسب تسجيل اللاعبين فور توفر تسعيرات الجولة قبل الديدلاين. |
+| `home.v5.expFooterCta` | Explore Expected Data & GW Recap | تصفح البيانات المتوقعة وملخص الجولة |
+| `home.v5.priceTitle` | Price Changes | تغيرات الأسعار |
+| `home.v5.priceViewAll` | Full radar | الرادار الكامل |
+| `home.v5.priceTabRisers` | Likely Risers | أقرب للارتفاع |
+| `home.v5.priceTabFallers` | Likely Fallers | أقرب للانخفاض |
+| `home.v5.priceDeltaUp` | +£0.1 | +£0.1 |
+| `home.v5.priceDeltaDown` | -£0.1 | -£0.1 |
+| `home.v5.priceRisePct` | +{pct}% | +{pct}% |
+| `home.v5.priceFallPct` | -{pct}% | -{pct}% |
+| `home.v5.priceEmpty` | No major price movers projected in this direction right now. | لا يوجد لاعبون قريبون من التغيّر في هذا الاتجاه حالياً. |
+| `home.v5.priceFooterCta` | Check your squad's price risk | افحص لاعبي فريقك المعرضين لتغير السعر |
 
 #### home.pitch
 
@@ -5838,4 +5862,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6121 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6145 keys, generated from `src/i18n/dictionaries/en.ts`._

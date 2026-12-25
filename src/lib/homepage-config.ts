@@ -6,6 +6,8 @@
  * always fall back gracefully to clean defaults.
  */
 
+import type { PriceTimingBucket } from "./price-changes-types";
+
 export const HOMEPAGE_CONFIG_KEY = "homepage_config_v1";
 
 export const HOME_SECTION_IDS = [
@@ -835,6 +837,28 @@ export type HomeHeroStarCutout = {
   code: number;
   webName: string;
   teamShort: string;
+};
+
+export type HomePriceMoverPulseItem = HomePriceMoverItem & {
+  selectedByPercent: number;
+  timingBucket: PriceTimingBucket;
+};
+
+export type HomeDataPulsePayload = {
+  expectedData: {
+    gameweekId: number | null;
+    playerPropsGameweekId: number | null;
+    cleanSheets: HomeExpectedCleanSheetItem[];
+    topScorers: HomeExpectedPlayerItem[];
+    differentials: HomeExpectedPlayerItem[];
+  };
+  priceChanges: {
+    nextDeadlineIso: string | null;
+    likelyRisersCount: number;
+    likelyFallersCount: number;
+    risers: HomePriceMoverPulseItem[];
+    fallers: HomePriceMoverPulseItem[];
+  };
 };
 
 export type HomeInitialPayload = {
