@@ -37,6 +37,9 @@ import {
   type HomeLineupClubPreview,
   type HomeLiveGlobalSnapshot,
   type HomePlStandingRow,
+  type HomePreDeadlineCardRiskItem,
+  type HomePreDeadlineInjuryItem,
+  type HomePreDeadlinePayload,
   type HomepageConfig,
   type HomepageDataPayload,
   type HomePlannerHighlightPlayer,
@@ -63,8 +66,14 @@ import {
 } from "./expected-data";
 import { queryFdrDataset } from "./fdr";
 import { getGameweekContext, listGameweekFixtures } from "./fixtures";
-import { loadInjuriesBoard } from "./injuries";
-import { queryPublicLineupsByGw } from "./lineups";
+import {
+  loadInjuriesBoard,
+  triggerBackgroundInjuriesRefresh,
+} from "./injuries";
+import {
+  getPublicLineupsByGw,
+  queryPublicLineupsByGw,
+} from "./lineups";
 import { buildLiveTickSnapshot } from "./live-rank";
 import { getPlayerBoard } from "./players";
 import { queryPublicPressConferences } from "./press-conferences";
@@ -1170,6 +1179,182 @@ export async function loadHomeDataPulsePayload(): Promise<HomeDataPulsePayload> 
   };
 }
 
+const PREDEADLINE_MARQUEE_CLUB_PRIORITY: Record<string, number> = {
+  ARS: 1,
+  LIV: 2,
+  MCI: 3,
+  CHE: 4,
+  MUN: 5,
+  TOT: 6,
+  NEW: 7,
+  AVL: 8,
+  BHA: 9,
+  BRE: 10,
+  FUL: 11,
+  EVE: 12,
+};
+
+/**
+ * Streamed Stage-2 lower homepage loader (`Predicted Lineups` + `Injuries & Cards`).
+ * Backed 100% by cached services (`getPublicLineupsByGw` 60s cache +
+ * `loadInjuriesBoard` L1 RAM / Redis SWR) so it streams independently with zero
+ * TTFB impact on above-the-fold sections.
+ */
+export async function loadHomePreDeadlinePayload(): Promise<HomePreDeadlinePayload> {
+  const [lineupsRes, injuriesRes] = await Promise.allSettled([
+    getPublicLineupsByGw(),
+    loadInjuriesBoard(),
+  ]);
+
+  let lineupsData =
+    lineupsRes.status === "fulfilled" ? lineupsRes.value : null;
+
+  // If the brand-new upcoming GW has no published lineups yet, fall back cleanly
+  // to the latest GW that has published club lineups so the pitch stays live.
+  if (
+    lineupsData &&
+    lineupsData.clubLineups.length === 0 &&
+    lineupsData.latestWithContentGwId !== null &&
+    lineupsData.latestWithContentGwId !== lineupsData.gameweekId
+  ) {
+    const fallback = await getPublicLineupsByGw(
+      lineupsData.latestWithContentGwId
+    ).catch(() => null);
+    if (fallback && fallback.clubLineups.length > 0) {
+      lineupsData = fallback;
+    }
+  }
+
+  const clubPreviews: HomeLineupClubPreview[] = [
+    ...(lineupsData?.clubLineups ?? []),
+  ]
+    .sort((a, b) => {
+      const pa = PREDEADLINE_MARQUEE_CLUB_PRIORITY[a.team.shortName] ?? 99;
+      const pb = PREDEADLINE_MARQUEE_CLUB_PRIORITY[b.team.shortName] ?? 99;
+      return pa - pb || a.team.shortName.localeCompare(b.team.shortName);
+    })
+    .slice(0, 12)
+    .map((c) => {
+      const nextFx = c.fixtures[0] ?? null;
+      return {
+        teamId: c.team.id,
+        teamCode: c.team.code,
+        shortName: c.team.shortName,
+        nameEn: c.team.nameEn,
+        nameAr: c.team.nameAr,
+        formation: c.lineup.formation,
+        updatedAt: c.lineup.updatedAt,
+        nextOpponentShort: nextFx?.opponentShort ?? null,
+        nextIsHome: nextFx?.isHome ?? true,
+        nextDifficulty: nextFx?.difficulty ?? null,
+        starters: c.lineup.players.slice(0, 11).map((s) => ({
+          slot: s.slot,
+          code: s.player.code,
+          webName: s.player.webName,
+          webNameAr: s.player.webNameAr,
+          status: s.player.status,
+          chanceOfPlaying: s.player.chanceOfPlaying,
+          startProbability: s.startProbability ?? null,
+        })),
+      };
+    });
+
+  const injuriesResult =
+    injuriesRes.status === "fulfilled" ? injuriesRes.value : null;
+  if (injuriesResult?.needsRefresh) {
+    void triggerBackgroundInjuriesRefresh().catch(() => {});
+  }
+  const injuriesBoard = injuriesResult?.board ?? null;
+  const allInjuryPlayers = injuriesBoard?.players ?? [];
+
+  const flaggedPlayers: HomePreDeadlineInjuryItem[] = allInjuryPlayers
+    .filter(
+      (p) =>
+        !p.isDepartedOrLoaned &&
+        (p.category === "injured" ||
+          p.category === "doubtful" ||
+          p.category === "suspended")
+    )
+    .sort((a, b) => b.selectedByPercent - a.selectedByPercent)
+    .slice(0, 6)
+    .map((p) => ({
+      id: p.id,
+      code: p.code,
+      webName: p.webName,
+      webNameAr: p.webNameAr,
+      teamCode: p.teamCode,
+      teamShort: p.teamShort,
+      nowCost: p.nowCost,
+      selectedByPercent: Number(p.selectedByPercent.toFixed(1)),
+      status: p.status,
+      category: p.category,
+      chanceOfPlaying: p.chanceOfPlaying,
+      news: p.news,
+      newsAr: p.newsAr,
+      expectedReturnGw: p.expectedReturnGw,
+    }));
+
+  const riskPriority = (tier: HomePreDeadlineCardRiskItem["riskTier"]): number => {
+    switch (tier) {
+      case "one_away":
+        return 0;
+      case "suspended":
+        return 1;
+      case "two_away":
+        return 2;
+      default:
+        return 3;
+    }
+  };
+
+  const cardRiskPlayers: HomePreDeadlineCardRiskItem[] = allInjuryPlayers
+    .filter(
+      (p) =>
+        !p.isDepartedOrLoaned &&
+        (p.riskTier === "one_away" ||
+          p.riskTier === "suspended" ||
+          p.riskTier === "two_away")
+    )
+    .sort(
+      (a, b) =>
+        riskPriority(a.riskTier) - riskPriority(b.riskTier) ||
+        b.selectedByPercent - a.selectedByPercent ||
+        b.yellowCards - a.yellowCards
+    )
+    .slice(0, 6)
+    .map((p) => ({
+      id: p.id,
+      code: p.code,
+      webName: p.webName,
+      webNameAr: p.webNameAr,
+      teamCode: p.teamCode,
+      teamShort: p.teamShort,
+      selectedByPercent: Number(p.selectedByPercent.toFixed(1)),
+      yellowCards: p.yellowCards,
+      redCards: p.redCards,
+      activeThreshold: p.activeThreshold,
+      cardsRemainingToBan: p.cardsRemainingToBan,
+      matchesUntilReset: p.matchesUntilReset,
+      nextBanLength: p.nextBanLength,
+      riskTier: p.riskTier,
+    }));
+
+  return {
+    lineups: {
+      gameweekId: lineupsData?.gameweekId ?? null,
+      publishedCount: lineupsData?.publishedTeamCount ?? clubPreviews.length,
+      totalClubs: lineupsData?.totalTeamCount ?? 20,
+      clubPreviews,
+    },
+    injuries: {
+      flaggedCount: injuriesBoard?.counts.flaggedCore ?? flaggedPlayers.length,
+      oneAwayCount: injuriesBoard?.counts.oneAway ?? 0,
+      flaggedPlayers,
+      cardRiskPlayers,
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Main Homepage Aggregator
 // ---------------------------------------------------------------------------
@@ -1784,7 +1969,7 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
   );
   const injuryHighlights: HomeInjuryAlertItem[] = [...flaggedInjuries]
     .sort((a, b) => b.selectedByPercent - a.selectedByPercent)
-    .slice(0, 5)
+    .slice(0, 6)
     .map((p) => ({
       id: p.id,
       code: p.code,

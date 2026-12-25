@@ -6,6 +6,10 @@
  * always fall back gracefully to clean defaults.
  */
 
+import type {
+  CardRiskTier,
+  InjuryStatusCategory,
+} from "./injuries-types";
 import type { PriceTimingBucket } from "./price-changes-types";
 
 export const HOMEPAGE_CONFIG_KEY = "homepage_config_v1";
@@ -858,6 +862,55 @@ export type HomeDataPulsePayload = {
     likelyFallersCount: number;
     risers: HomePriceMoverPulseItem[];
     fallers: HomePriceMoverPulseItem[];
+  };
+};
+
+export type HomePreDeadlineInjuryItem = {
+  id: number;
+  code: number;
+  webName: string;
+  webNameAr: string | null;
+  teamCode: number;
+  teamShort: string;
+  nowCost: number;
+  selectedByPercent: number;
+  status: string;
+  category: InjuryStatusCategory;
+  chanceOfPlaying: number | null;
+  news: string | null;
+  newsAr: string | null;
+  expectedReturnGw: number | null;
+};
+
+export type HomePreDeadlineCardRiskItem = {
+  id: number;
+  code: number;
+  webName: string;
+  webNameAr: string | null;
+  teamCode: number;
+  teamShort: string;
+  selectedByPercent: number;
+  yellowCards: number;
+  redCards: number;
+  activeThreshold: 5 | 10 | 15 | 20;
+  cardsRemainingToBan: number;
+  matchesUntilReset: number;
+  nextBanLength: 1 | 2 | 3;
+  riskTier: CardRiskTier;
+};
+
+export type HomePreDeadlinePayload = {
+  lineups: {
+    gameweekId: number | null;
+    publishedCount: number;
+    totalClubs: number;
+    clubPreviews: HomeLineupClubPreview[];
+  };
+  injuries: {
+    flaggedCount: number;
+    oneAwayCount: number;
+    flaggedPlayers: HomePreDeadlineInjuryItem[];
+    cardRiskPlayers: HomePreDeadlineCardRiskItem[];
   };
 };
 

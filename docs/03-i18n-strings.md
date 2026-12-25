@@ -497,6 +497,21 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.priceFallPct` | -{pct}% | -{pct}% |
 | `home.v5.priceEmpty` | No major price movers projected in this direction right now. | لا يوجد لاعبون قريبون من التغيّر في هذا الاتجاه حالياً. |
 | `home.v5.priceFooterCta` | Check your squad's price risk | افحص لاعبي فريقك المعرضين لتغير السعر |
+| `home.v5.preDeadlineAria` | Predicted lineups and injuries watch | التشكيلات المتوقعة ومتابعة الإصابات والإنذارات |
+| `home.v5.lineupsTitle` | Predicted Lineups | التشكيلات المتوقعة |
+| `home.v5.lineupsViewAll` | All 20 clubs | كل الأندية |
+| `home.v5.lineupsOpenClubCta` | View full {club} lineup & odds | عرض تشكيلة {club} الكاملة والاحتمالات |
+| `home.v5.lineupsEmpty` | Predicted lineups will appear here ahead of the next deadline. | تظهر التشكيلات المتوقعة هنا قبل ديدلاين الجولة القادمة. |
+| `home.v5.injTitle` | Injuries & Cards | الإصابات والإنذارات |
+| `home.v5.injViewAll` | Full watch | القائمة الكاملة |
+| `home.v5.injTabFlags` | High-Owned Flags | أبرز الغيابات |
+| `home.v5.injTabCards` | Card Tightrope | المهددون بالإيقاف |
+| `home.v5.injReturnGwShort` | GW {gw} | الجولة {gw} |
+| `home.v5.injYellowRatio` | {count}/{limit} YC | {count}/{limit} صفراء |
+| `home.v5.injFallbackDetail` | Availability update ahead of the upcoming Gameweek. | تحديث حالة جاهزية اللاعب قبل الجولة القادمة. |
+| `home.v5.injEmptyFlags` | No high-ownership flagged players right now. | لا توجد غيابات مؤثرة حالياً. |
+| `home.v5.injEmptyCards` | No players currently one card away from suspension. | لا يوجد لاعبون مهددون بالإيقاف حالياً. |
+| `home.v5.injFooterCta` | Check your squad's injury & card risks | افحص إصابات وبطاقات لاعبي فريقك |
 
 #### home.pitch
 
@@ -5862,4 +5877,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6145 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6160 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -1,0 +1,857 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { Container } from "@/components/container";
+import {
+  DualRefereeCardsIcon,
+  YellowCardIcon,
+  YellowCardMeter,
+} from "@/components/injuries/referee-card-icons";
+import { useActiveLocale } from "@/components/locale-provider";
+import { PlayerImage } from "@/components/player-image";
+import { TeamBadge } from "@/components/team-badge";
+import { localePath, type Locale } from "@/i18n/config";
+import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
+import { clubDisplayName } from "@/lib/club-name";
+import type {
+  HomeLineupClubPreview,
+  HomeLineupStarterSlot,
+  HomePreDeadlineCardRiskItem,
+  HomePreDeadlineInjuryItem,
+  HomePreDeadlinePayload,
+} from "@/lib/homepage-config";
+import { getRealFormationSpec } from "@/lib/lineups-formations";
+import { formatPitchDisplayName } from "@/lib/pitch-squad";
+import { availabilityKind } from "@/lib/player-badges";
+import { formatPlayerDisplayName } from "@/lib/player-names";
+import { parsePlayerInjury } from "@/lib/player-news";
+import { getClubManagerVisual } from "@/lib/sections-managers";
+import { cn } from "@/lib/utils";
+
+type InjuriesTabKey = "flags" | "cards";
+
+/** Bespoke compact football tactical pitch icon for the Lineups header badge. */
+function LineupsPitchIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      fill="none"
+      className={className}
+    >
+      <rect
+        x="2.5"
+        y="3.5"
+        width="15"
+        height="13"
+        rx="2"
+        stroke="currentColor"
+        strokeOpacity="0.65"
+        strokeWidth="1.25"
+      />
+      <line
+        x1="10"
+        y1="3.5"
+        x2="10"
+        y2="16.5"
+        stroke="currentColor"
+        strokeOpacity="0.35"
+        strokeWidth="1"
+      />
+      <circle cx="5.5" cy="10" r="1.35" fill="currentColor" className="text-sky-bright" />
+      <circle cx="9.2" cy="6.8" r="1.25" fill="currentColor" className="text-pitch" />
+      <circle cx="9.2" cy="13.2" r="1.25" fill="currentColor" className="text-pitch" />
+      <circle cx="14.2" cy="10" r="1.45" fill="currentColor" className="text-gold" />
+    </svg>
+  );
+}
+
+/** Subtle half-pitch markings framing GK at top & attackers toward center circle. */
+function MiniPitchLinesSvg() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 400 320"
+      preserveAspectRatio="none"
+      fill="none"
+      className="pointer-events-none absolute inset-0 size-full opacity-22"
+    >
+      <rect
+        x="4"
+        y="2"
+        width="392"
+        height="316"
+        rx="4"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        className="text-white"
+      />
+      {/* Top penalty box (GK end) */}
+      <rect
+        x="96"
+        y="2"
+        width="208"
+        height="64"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        className="text-white"
+      />
+      <rect
+        x="148"
+        y="2"
+        width="104"
+        height="26"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        className="text-white"
+      />
+      <path
+        d="M 162 66 A 38 38 0 0 0 238 66"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        className="text-white"
+      />
+      {/* Bottom center-circle arc (FWD end) */}
+      <path
+        d="M 136 318 A 64 64 0 0 1 264 318"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        className="text-white"
+      />
+      <circle cx="200" cy="314" r="2.5" fill="currentColor" className="text-pitch" />
+    </svg>
+  );
+}
+
+function resolveStarterFlag(starter: HomeLineupStarterSlot): {
+  tone: "doubt" | "out";
+  label: string;
+} | null {
+  const kind = availabilityKind(starter.status);
+  if (kind === "injured" || kind === "suspended" || kind === "unavailable") {
+    return { tone: "out", label: "!" };
+  }
+  if (
+    kind === "doubtful" ||
+    (starter.chanceOfPlaying !== null &&
+      starter.chanceOfPlaying > 0 &&
+      starter.chanceOfPlaying < 100)
+  ) {
+    const pct =
+      starter.chanceOfPlaying !== null &&
+      starter.chanceOfPlaying > 0 &&
+      starter.chanceOfPlaying < 100
+        ? `${starter.chanceOfPlaying}%`
+        : "!";
+    return { tone: "doubt", label: pct };
+  }
+  return null;
+}
+
+function resolvePitchRowGridClass(count: number): string {
+  switch (count) {
+    case 1:
+      return "grid-cols-1 max-w-28 mx-auto";
+    case 2:
+      return "grid-cols-2 max-w-60 mx-auto";
+    case 3:
+      return "grid-cols-3 max-w-sm mx-auto";
+    case 5:
+      return "grid-cols-5";
+    default:
+      return "grid-cols-4";
+  }
+}
+
+function HomeLineupsCard({
+  locale,
+  lineups,
+}: {
+  locale: Locale;
+  lineups: HomePreDeadlinePayload["lineups"];
+}) {
+  const dict = getDictionary(locale);
+  const v5 = dict.home.v5;
+  const clubs = lineups.clubPreviews;
+  const [selectedIndex, setSelectedIndex] = useState(0);
+
+  const active: HomeLineupClubPreview | null =
+    clubs[selectedIndex] ?? clubs[0] ?? null;
+
+  const activeFormation = useMemo(
+    () => (active ? getRealFormationSpec(active.formation) : null),
+    [active]
+  );
+
+  const starterBySlot = useMemo(() => {
+    const map = new Map<number, HomeLineupStarterSlot>();
+    if (!active) return map;
+    for (const s of active.starters) {
+      map.set(s.slot, s);
+    }
+    return map;
+  }, [active]);
+
+  const activeVisual = active ? getClubManagerVisual(active.shortName) : null;
+  const activeClubName = active
+    ? clubDisplayName(
+        {
+          name: active.nameEn,
+          shortName: active.shortName,
+          nameAr: active.nameAr,
+        },
+        locale,
+        dict
+      )
+    : "";
+
+  return (
+    <div className="home-v5-surface rounded-2xl p-4 sm:p-5">
+      {/* Header Row */}
+      <div className="flex items-start justify-between gap-2 sm:items-center">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-navy text-white">
+            <LineupsPitchIcon className="size-4.5" />
+          </span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h2 className="home-display-title text-sm leading-tight text-slate-900 sm:text-lg">
+              {v5.lineupsTitle}
+            </h2>
+            {lineups.gameweekId !== null ? (
+              <span className="shrink-0 rounded-full bg-sky/12 px-2 py-0.5 text-chart-axis font-bold tabular-nums text-sky-strong">
+                {format(v5.pressGwPill, { gw: lineups.gameweekId })}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <Link
+          href={localePath(locale, "/lineups")}
+          className="group inline-flex shrink-0 items-center gap-1 pt-1 text-xs font-bold whitespace-nowrap text-sky-strong transition-colors hover:text-navy sm:pt-0"
+        >
+          <span>{v5.lineupsViewAll}</span>
+          <ArrowRight
+            aria-hidden="true"
+            className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+          />
+        </Link>
+      </div>
+
+      {active && activeFormation ? (
+        <>
+          {/* Interactive Marquee Club Selector Pills */}
+          <div
+            role="tablist"
+            aria-label={v5.lineupsTitle}
+            className="home-no-scrollbar mt-3.5 flex items-center gap-1.5 overflow-x-auto pb-1"
+          >
+            {clubs.map((club, idx) => {
+              const isSelected = idx === selectedIndex;
+              return (
+                <button
+                  key={club.teamId}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setSelectedIndex(idx)}
+                  className={cn(
+                    "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1.5 text-micro font-bold transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
+                    isSelected
+                      ? "bg-navy text-white shadow-xs"
+                      : "bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900"
+                  )}
+                >
+                  <TeamBadge
+                    code={club.teamCode}
+                    shortName={club.shortName}
+                    className="size-4 shrink-0"
+                  />
+                  <span dir="ltr">{club.shortName}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Club-Colored Header + Live 11-Starter Tactical Pitch */}
+          <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200/90 shadow-xs">
+            <div
+              className={cn(
+                "flex items-center justify-between gap-2 px-3.5 py-2 text-white sm:px-4",
+                activeVisual?.gradientClass ?? "bg-navy"
+              )}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <TeamBadge
+                  code={active.teamCode}
+                  shortName={active.shortName}
+                  className="size-5.5 shrink-0"
+                />
+                <span className="truncate text-xs font-bold text-white sm:text-sm">
+                  {activeClubName}
+                </span>
+                <span
+                  dir="ltr"
+                  className="shrink-0 rounded-md bg-white/15 px-1.5 py-0.5 text-chart-axis font-extrabold tabular-nums text-white"
+                >
+                  {active.formation}
+                </span>
+              </div>
+
+              {active.nextOpponentShort ? (
+                <span
+                  dir="ltr"
+                  className="shrink-0 rounded-lg bg-white px-2 py-0.5 text-micro font-extrabold tabular-nums text-navy shadow-xs"
+                >
+                  {`${active.nextOpponentShort} (${active.nextIsHome ? v5.venueHome : v5.venueAway})`}
+                </span>
+              ) : null}
+            </div>
+
+            {/* 11-Man Tactical Pitch Surface (LTR pitch geometry for authentic RB/LB placement) */}
+            <div
+              dir="ltr"
+              className="lineup-pitch-stage home-lineup-mini-pitch relative flex flex-col justify-between gap-2.5 px-2 py-3 sm:gap-3 sm:px-4 sm:py-3.5"
+            >
+              <MiniPitchLinesSvg />
+
+              {activeFormation.rows.map((row) => {
+                const isWideRow = row.slots.length >= 5;
+                return (
+                  <div
+                    key={row.rowIndex}
+                    className={cn(
+                      "relative z-10 grid w-full items-start gap-1 sm:gap-2",
+                      resolvePitchRowGridClass(row.slots.length)
+                    )}
+                  >
+                    {row.slots.map((slotSpec) => {
+                      const starter = starterBySlot.get(slotSpec.slot);
+                      if (!starter) {
+                        return (
+                          <div
+                            key={slotSpec.slot}
+                            className="flex flex-col items-center opacity-40"
+                          >
+                            <div className="size-8 rounded-full border border-dashed border-white/40 sm:size-9.5" />
+                          </div>
+                        );
+                      }
+
+                      const flag = resolveStarterFlag(starter);
+                      const shortName = formatPitchDisplayName(
+                        starter.webName,
+                        "en"
+                      ).label;
+
+                      return (
+                        <div
+                          key={slotSpec.slot}
+                          className="relative flex min-w-0 flex-col items-center"
+                        >
+                          <div className="relative">
+                            <PlayerImage
+                              code={starter.code}
+                              alt={starter.webName}
+                              size={40}
+                              className={cn(
+                                "rounded-full ring-2 ring-white/55 shadow-sm",
+                                isWideRow
+                                  ? "size-7.5 sm:size-9.5"
+                                  : "size-8.5 sm:size-10"
+                              )}
+                            />
+                            {flag ? (
+                              <span
+                                className={cn(
+                                  "pointer-events-none absolute -top-1 -end-1.5 z-20 inline-flex min-w-4 items-center justify-center rounded-full px-1 py-0.5 text-chip-gw leading-none font-black tabular-nums",
+                                  flag.tone === "doubt"
+                                    ? "lineup-flag-doubt"
+                                    : "lineup-flag-out"
+                                )}
+                              >
+                                {flag.label}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <span className="home-lineup-nameplate mt-1 max-w-full truncate rounded-md px-1.5 py-0.5 text-center text-chip-gw leading-none font-bold text-white sm:text-chart-axis">
+                            {shortName}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Bottom Direct Club Lineup Link */}
+          <Link
+            href={localePath(
+              locale,
+              `/lineups?club=${encodeURIComponent(active.shortName)}`
+            )}
+            className="group mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-50 py-2.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 hover:text-navy focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+          >
+            <span>{format(v5.lineupsOpenClubCta, { club: activeClubName })}</span>
+            <ArrowRight
+              aria-hidden="true"
+              className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+            />
+          </Link>
+        </>
+      ) : (
+        <div className="mt-3 rounded-xl bg-slate-50 p-8 text-center">
+          <p className="text-xs font-medium text-slate-600">
+            {v5.lineupsEmpty}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function resolveInjuryStatusPill(
+  player: HomePreDeadlineInjuryItem,
+  injCopy: Dictionary["injuries"]
+): { label: string; className: string } {
+  if (player.category === "suspended") {
+    return { label: injCopy.statusSuspended, className: "inj-pill-suspended" };
+  }
+  if (player.category === "injured") {
+    return { label: injCopy.statusInjured, className: "inj-pill-injured" };
+  }
+  if (
+    player.chanceOfPlaying !== null &&
+    player.chanceOfPlaying > 0 &&
+    player.chanceOfPlaying < 100
+  ) {
+    return {
+      label: format(injCopy.chancePill, { pct: player.chanceOfPlaying }),
+      className: "inj-pill-doubtful",
+    };
+  }
+  return { label: injCopy.statusDoubtful, className: "inj-pill-doubtful" };
+}
+
+function resolveCardRiskBadge(
+  player: HomePreDeadlineCardRiskItem,
+  injCopy: Dictionary["injuries"]
+): { label: string; className: string } {
+  if (player.riskTier === "suspended") {
+    return { label: injCopy.riskSuspended, className: "inj-pill-suspended" };
+  }
+  if (player.riskTier === "one_away") {
+    return { label: injCopy.riskOneAway, className: "inj-pill-one-away" };
+  }
+  return { label: injCopy.riskTwoAway, className: "inj-pill-two-away" };
+}
+
+function FlaggedPlayerRow({
+  locale,
+  player,
+}: {
+  locale: Locale;
+  player: HomePreDeadlineInjuryItem;
+}) {
+  const dict = getDictionary(locale);
+  const v5 = dict.home.v5;
+  const displayName = formatPlayerDisplayName(player, locale);
+  const pill = resolveInjuryStatusPill(player, dict.injuries);
+  const parsed = parsePlayerInjury({
+    news: player.news,
+    newsAr: player.newsAr,
+    availability: availabilityKind(player.status),
+    chanceOfPlaying: player.chanceOfPlaying,
+    locale,
+    dictionary: dict,
+  });
+  const parsedDetail = parsed
+    ? [parsed.reasonText, parsed.returnText].filter(Boolean).join(" · ")
+    : "";
+  const detailLine =
+    parsedDetail ||
+    (locale === "ar" ? player.newsAr || player.news : player.news || player.newsAr) ||
+    v5.injFallbackDetail;
+
+  return (
+    <Link
+      href={localePath(locale, "/injuries")}
+      className="group -mx-1.5 flex items-center gap-2.5 rounded-xl px-1.5 py-2.5 transition-colors hover:bg-slate-50/90 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+    >
+      <PlayerImage
+        code={player.code}
+        alt=""
+        size={40}
+        className="size-9 shrink-0 rounded-full ring-1 ring-slate-200 sm:size-10"
+      />
+
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-xs font-bold text-slate-900 transition-colors group-hover:text-navy sm:text-sm">
+            {displayName}
+          </span>
+          <TeamBadge
+            code={player.teamCode}
+            shortName={player.teamShort}
+            className="size-3.5 shrink-0"
+          />
+          <span dir="ltr" className="shrink-0 text-chart-axis font-semibold text-slate-500">
+            {player.teamShort}
+          </span>
+          <span aria-hidden="true" className="text-slate-400">
+            {"·" /* i18n-exempt: typographic metadata separator */}
+          </span>
+          <span dir="ltr" className="shrink-0 text-chart-axis font-semibold tabular-nums text-slate-500">
+            {format(v5.expPctValue, {
+              pct: player.selectedByPercent.toFixed(1),
+            })}
+          </span>
+        </div>
+
+        <p className="mt-0.5 line-clamp-1 text-micro text-slate-500">
+          {detailLine}
+        </p>
+      </div>
+
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <span
+          className={cn(
+            "inline-flex items-center justify-center rounded-md px-2 py-0.5 text-chart-axis leading-none font-extrabold whitespace-nowrap tabular-nums",
+            pill.className
+          )}
+        >
+          {pill.label}
+        </span>
+
+        {player.expectedReturnGw !== null ? (
+          <span className="text-chart-axis leading-none font-semibold tabular-nums text-slate-500">
+            {format(v5.injReturnGwShort, { gw: player.expectedReturnGw })}
+          </span>
+        ) : null}
+      </div>
+    </Link>
+  );
+}
+
+function CardRiskPlayerRow({
+  locale,
+  player,
+}: {
+  locale: Locale;
+  player: HomePreDeadlineCardRiskItem;
+}) {
+  const dict = getDictionary(locale);
+  const v5 = dict.home.v5;
+  const displayName = formatPlayerDisplayName(player, locale);
+  const badge = resolveCardRiskBadge(player, dict.injuries);
+  const isOneAway = player.riskTier === "one_away";
+
+  return (
+    <Link
+      href={localePath(locale, "/injuries")}
+      className="group -mx-1.5 flex items-center gap-2.5 rounded-xl px-1.5 py-2.5 transition-colors hover:bg-slate-50/90 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+    >
+      <PlayerImage
+        code={player.code}
+        alt=""
+        size={40}
+        className="size-9 shrink-0 rounded-full ring-1 ring-slate-200 sm:size-10"
+      />
+
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-xs font-bold text-slate-900 transition-colors group-hover:text-navy sm:text-sm">
+            {displayName}
+          </span>
+          <TeamBadge
+            code={player.teamCode}
+            shortName={player.teamShort}
+            className="size-3.5 shrink-0"
+          />
+          <span dir="ltr" className="shrink-0 text-chart-axis font-semibold text-slate-500">
+            {player.teamShort}
+          </span>
+          <span aria-hidden="true" className="text-slate-400">
+            {"·" /* i18n-exempt: typographic metadata separator */}
+          </span>
+          <span dir="ltr" className="shrink-0 text-chart-axis font-semibold tabular-nums text-slate-500">
+            {format(v5.expPctValue, {
+              pct: player.selectedByPercent.toFixed(1),
+            })}
+          </span>
+        </div>
+
+        <div className="mt-1 flex items-center gap-2">
+          <YellowCardMeter
+            yellowCards={player.yellowCards}
+            activeThreshold={player.activeThreshold}
+            isOneAway={isOneAway}
+            compact
+          />
+          <span
+            dir="ltr"
+            className="text-chart-axis font-bold tabular-nums text-slate-500"
+          >
+            {format(v5.injYellowRatio, {
+              count: player.yellowCards,
+              limit: player.activeThreshold,
+            })}
+          </span>
+        </div>
+      </div>
+
+      <span
+        className={cn(
+          "inline-flex shrink-0 items-center justify-center rounded-md px-2 py-1 text-chart-axis leading-none font-extrabold whitespace-nowrap",
+          badge.className
+        )}
+      >
+        {badge.label}
+      </span>
+    </Link>
+  );
+}
+
+function HomeInjuriesWatchCard({
+  locale,
+  injuries,
+}: {
+  locale: Locale;
+  injuries: HomePreDeadlinePayload["injuries"];
+}) {
+  const v5 = getDictionary(locale).home.v5;
+  const defaultTab: InjuriesTabKey =
+    injuries.flaggedPlayers.length === 0 && injuries.cardRiskPlayers.length > 0
+      ? "cards"
+      : "flags";
+  const [activeTab, setActiveTab] = useState<InjuriesTabKey>(defaultTab);
+  const isFlagsTab = activeTab === "flags";
+
+  return (
+    <div className="home-v5-surface rounded-2xl p-4 sm:p-5">
+      {/* Header Row */}
+      <div className="flex items-start justify-between gap-2 sm:items-center">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-navy text-white">
+            <DualRefereeCardsIcon className="size-4.5" />
+          </span>
+          <h2 className="home-display-title text-sm leading-tight text-slate-900 sm:text-lg">
+            {v5.injTitle}
+          </h2>
+        </div>
+
+        <Link
+          href={localePath(locale, "/injuries")}
+          className="group inline-flex shrink-0 items-center gap-1 pt-1 text-xs font-bold whitespace-nowrap text-sky-strong transition-colors hover:text-navy sm:pt-0"
+        >
+          <span>{v5.injViewAll}</span>
+          <ArrowRight
+            aria-hidden="true"
+            className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+          />
+        </Link>
+      </div>
+
+      {/* Crisp 2-Tab Switcher (Identical to Fixtures | FDR & Price Changes) */}
+      <div
+        role="tablist"
+        aria-label={v5.injTitle}
+        className="mt-3.5 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isFlagsTab}
+          onClick={() => setActiveTab("flags")}
+          className={cn(
+            "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
+            isFlagsTab
+              ? "bg-navy text-white shadow-xs"
+              : "text-slate-600 hover:text-slate-900"
+          )}
+        >
+          <span className="truncate">{v5.injTabFlags}</span>
+          {injuries.flaggedCount > 0 ? (
+            <span
+              dir="ltr"
+              className={cn(
+                "rounded-full px-1.5 py-0.5 text-chart-axis leading-none font-extrabold tabular-nums",
+                isFlagsTab
+                  ? "bg-white/15 text-white"
+                  : "bg-white text-slate-700"
+              )}
+            >
+              {injuries.flaggedCount}
+            </span>
+          ) : null}
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!isFlagsTab}
+          onClick={() => setActiveTab("cards")}
+          className={cn(
+            "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
+            !isFlagsTab
+              ? "bg-navy text-white shadow-xs"
+              : "text-slate-600 hover:text-slate-900"
+          )}
+        >
+          <YellowCardIcon className="size-3 shrink-0" />
+          <span className="truncate">{v5.injTabCards}</span>
+          {injuries.oneAwayCount > 0 ? (
+            <span
+              dir="ltr"
+              className={cn(
+                "rounded-full px-1.5 py-0.5 text-chart-axis leading-none font-extrabold tabular-nums",
+                !isFlagsTab
+                  ? "bg-gold/25 text-gold"
+                  : "bg-white text-slate-700"
+              )}
+            >
+              {injuries.oneAwayCount}
+            </span>
+          ) : null}
+        </button>
+      </div>
+
+      {/* Tab Content */}
+      {isFlagsTab ? (
+        injuries.flaggedPlayers.length > 0 ? (
+          <div className="mt-2 divide-y divide-slate-100">
+            {injuries.flaggedPlayers.map((player) => (
+              <FlaggedPlayerRow
+                key={player.id}
+                locale={locale}
+                player={player}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="py-8 text-center text-xs text-slate-500">
+            {v5.injEmptyFlags}
+          </p>
+        )
+      ) : injuries.cardRiskPlayers.length > 0 ? (
+        <div className="mt-2 divide-y divide-slate-100">
+          {injuries.cardRiskPlayers.map((player) => (
+            <CardRiskPlayerRow
+              key={player.id}
+              locale={locale}
+              player={player}
+            />
+          ))}
+        </div>
+      ) : (
+        <p className="py-8 text-center text-xs text-slate-500">
+          {v5.injEmptyCards}
+        </p>
+      )}
+
+      {/* Subtle Squad Risk Checker CTA */}
+      <Link
+        href={localePath(locale, "/injuries")}
+        className="group mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-50 py-2.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 hover:text-navy focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+      >
+        <span>{v5.injFooterCta}</span>
+        <ArrowRight
+          aria-hidden="true"
+          className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+        />
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * Stage 2 Lower Homepage Band — Pre-Deadline Matchday Watch (`7 + 5` Grid):
+ * - Start (7 cols): Interactive Club-Selectable Predicted Lineups Pitch
+ * - End (5 cols): High-Owned Injuries Watch & Yellow-Card Tightrope (Zero Medical Icons)
+ */
+export function HomePreDeadlineWatchSection({
+  initialLocale,
+  data,
+}: {
+  initialLocale: Locale;
+  data: HomePreDeadlinePayload;
+}) {
+  const locale = useActiveLocale(initialLocale);
+  const v5 = getDictionary(locale).home.v5;
+
+  const hasLineups = data.lineups.clubPreviews.length > 0;
+  const hasInjuries =
+    data.injuries.flaggedPlayers.length > 0 ||
+    data.injuries.cardRiskPlayers.length > 0;
+
+  if (!hasLineups && !hasInjuries) return null;
+
+  return (
+    <section aria-label={v5.preDeadlineAria} className="mt-5 sm:mt-6">
+      <Container>
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-7">
+          <div className="min-w-0 lg:col-span-7">
+            <HomeLineupsCard locale={locale} lineups={data.lineups} />
+          </div>
+
+          <div className="min-w-0 lg:col-span-5">
+            <HomeInjuriesWatchCard locale={locale} injuries={data.injuries} />
+          </div>
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+/** Zero-CLS Suspense Skeleton mirroring the exact 7 + 5 Stage-2 Pre-Deadline Watch grid. */
+export function HomePreDeadlineWatchSkeleton() {
+  return (
+    <section aria-hidden="true" className="mt-5 sm:mt-6">
+      <Container>
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-7">
+          <div className="home-v5-surface rounded-2xl p-4 sm:p-5 lg:col-span-7">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="size-8 animate-pulse rounded-full bg-slate-200" />
+                <div className="h-5 w-36 animate-pulse rounded-md bg-slate-200" />
+              </div>
+              <div className="h-4 w-16 animate-pulse rounded bg-slate-100" />
+            </div>
+            <div className="mt-3.5 flex gap-2">
+              {[0, 1, 2, 3, 4].map((pill) => (
+                <div
+                  key={pill}
+                  className="h-7 w-16 animate-pulse rounded-full bg-slate-100"
+                />
+              ))}
+            </div>
+            <div className="mt-3 h-76 animate-pulse rounded-2xl bg-slate-200/75" />
+          </div>
+
+          <div className="home-v5-surface rounded-2xl p-4 sm:p-5 lg:col-span-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="size-8 animate-pulse rounded-full bg-slate-200" />
+                <div className="h-5 w-32 animate-pulse rounded-md bg-slate-200" />
+              </div>
+              <div className="h-4 w-16 animate-pulse rounded bg-slate-100" />
+            </div>
+            <div className="mt-3.5 h-10 animate-pulse rounded-xl bg-slate-100" />
+            <div className="mt-3 space-y-3">
+              {[0, 1, 2, 3, 4, 5].map((row) => (
+                <div
+                  key={row}
+                  className="h-12 animate-pulse rounded-xl bg-slate-100/80"
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </Container>
+    </section>
+  );
+}

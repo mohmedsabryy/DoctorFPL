@@ -6,6 +6,10 @@ import {
   HomeDataPulseSection,
   HomeDataPulseSkeleton,
 } from "@/components/home/home-data-pulse";
+import {
+  HomePreDeadlineWatchSection,
+  HomePreDeadlineWatchSkeleton,
+} from "@/components/home/home-predeadline-watch";
 import { HomeView } from "@/components/home/home-view";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
@@ -22,6 +26,7 @@ import { resolvePublicSiteBaseUrl } from "@/lib/telegram-formatters";
 import {
   loadHomeDataPulsePayload,
   loadHomeInitialPayload,
+  loadHomePreDeadlinePayload,
 } from "@/server/services/homepage";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +44,16 @@ export async function generateMetadata({
 async function HomeDataPulseStream({ locale }: { locale: Locale }) {
   const pulseData = await loadHomeDataPulsePayload();
   return <HomeDataPulseSection initialLocale={locale} data={pulseData} />;
+}
+
+async function HomePreDeadlineStream({ locale }: { locale: Locale }) {
+  const preDeadlineData = await loadHomePreDeadlinePayload();
+  return (
+    <HomePreDeadlineWatchSection
+      initialLocale={locale}
+      data={preDeadlineData}
+    />
+  );
 }
 
 async function HomeStreamedContent({ locale }: { locale: Locale }) {
@@ -83,6 +98,9 @@ async function HomeStreamedContent({ locale }: { locale: Locale }) {
       />
       <Suspense fallback={<HomeDataPulseSkeleton />}>
         <HomeDataPulseStream locale={locale} />
+      </Suspense>
+      <Suspense fallback={<HomePreDeadlineWatchSkeleton />}>
+        <HomePreDeadlineStream locale={locale} />
       </Suspense>
     </div>
   );

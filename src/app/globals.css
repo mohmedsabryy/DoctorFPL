@@ -6276,6 +6276,22 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   color: var(--color-home-fdr-5-ink);
 }
 
+.home-lineup-mini-pitch {
+  min-height: 17.5rem;
+}
+
+@media (min-width: 640px) {
+  .home-lineup-mini-pitch {
+    min-height: 19.75rem;
+  }
+}
+
+.home-lineup-nameplate {
+  background-color: rgba(7, 19, 43, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 2px 6px rgba(2, 8, 22, 0.55);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-v7-fb-pill,
   .home-v6-notify-btn,
