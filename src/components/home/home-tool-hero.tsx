@@ -357,20 +357,22 @@ export function HomeToolHero({
       {/* ================================================================= */}
       {/* CALM PARTIAL TYPEWRITER HERO (Zero Layout Shift)                  */}
       {/* ================================================================= */}
-      <Container className="relative z-10 pt-5 pb-13 sm:pt-7 sm:pb-15 lg:pt-8 lg:pb-16">
-        <div className="max-w-2xl">
-          <h1 className="home-display-title text-xl text-white sm:text-2xl lg:text-3xl">
+      <Container className="relative z-10 pt-5 pb-12 sm:pt-6 sm:pb-14 lg:pt-7 lg:pb-15">
+        <div className="max-w-3xl">
+          <h1 className="home-display-title text-2xl text-white sm:text-3xl lg:text-4xl">
             <span className="block">{v5.heroLeadLine}</span>
             <span
               aria-live="polite"
-              className="mt-1 block min-h-14 text-pitch sm:min-h-10 lg:min-h-11"
+              className="mt-2 block min-h-18 text-pitch sm:min-h-12 lg:min-h-14"
             >
-              {displayedPhrase}
-              <span aria-hidden="true" className="home-v8-caret" />
+              <span className="home-v8-type-highlight">
+                {displayedPhrase}
+                <span aria-hidden="true" className="home-v8-caret" />
+              </span>
             </span>
           </h1>
 
-          <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+          <p className="mt-2 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
             {v5.heroSubtitle}
           </p>
         </div>
