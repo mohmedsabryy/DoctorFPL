@@ -407,7 +407,8 @@ export const en = {
       heroTypePhrase5: "Ask Doctor about your squad anytime",
       heroSubtitle:
         "Every live FPL tool in one place — before the deadline and throughout matchday.",
-      heroRankOneRibbon: "The #1 Dedicated Fantasy Premier League Website",
+      heroRankOneKicker: "🥇 The World's #1",
+      heroRankOneTitle: "Dedicated Fantasy Premier League Website",
       heroStarBannerAria: "Featured 2026/27 Fantasy Premier League stars",
       idBarTitle: "Jump straight to your team",
       idBarSub: "Enter your FPL Team ID to open Team Planner or Live Rank in one tap.",

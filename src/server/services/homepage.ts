@@ -913,21 +913,48 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     exclusiveCounts.ARAB_CREATORS +
     exclusiveCounts.FPL_CREATORS;
 
-  // Pick a fresh random trio of 3 distinct-club 2026/27 PL stars on the server
-  // (from L1 RAM-cached top 18 outfield stars) so every visit reveals a fresh
-  // Premier League broadcast poster with zero hydration flash or swap.
+  // Pick a fresh random trio of 3 distinct-club 2026/27 marquee PL superstars
+  // directly from the live DB-backed top stars pool (prioritizing marquee clubs
+  // so only the biggest 2026/27 FPL stars appear — never stale retired players).
+  const HERO_MARQUEE_CLUBS = new Set([
+    "MCI",
+    "ARS",
+    "LIV",
+    "CHE",
+    "MUN",
+    "NEW",
+    "AVL",
+    "BHA",
+    "TOT",
+    "NFO",
+  ]);
+  const liveFeatured: HomeHeroStarCutout[] =
+    sectionsPreviewRes.status === "fulfilled"
+      ? sectionsPreviewRes.value.featuredPlayers
+      : [];
+  const marqueeLive = liveFeatured.filter((p) =>
+    HERO_MARQUEE_CLUBS.has(p.teamShort)
+  );
   const starPool: HomeHeroStarCutout[] =
-    sectionsPreviewRes.status === "fulfilled" &&
-    sectionsPreviewRes.value.featuredPlayers.length >= 3
-      ? [...sectionsPreviewRes.value.featuredPlayers]
-      : [
-          { code: 223094, webName: "Haaland", teamShort: "MCI" },
-          { code: 226597, webName: "Saka", teamShort: "ARS" },
-          { code: 244850, webName: "Palmer", teamShort: "CHE" },
-          { code: 141746, webName: "B.Fernandes", teamShort: "MUN" },
-          { code: 219168, webName: "Isak", teamShort: "LIV" },
-          { code: 201658, webName: "Barnes", teamShort: "NEW" },
-        ];
+    marqueeLive.length >= 6
+      ? marqueeLive.slice(0, 10)
+      : liveFeatured.length >= 3
+        ? liveFeatured.slice(0, 10)
+        : [
+            { code: 223094, webName: "Haaland", teamShort: "MCI" },
+            { code: 494595, webName: "Wirtz", teamShort: "LIV" },
+            { code: 226597, webName: "Gabriel", teamShort: "ARS" },
+            { code: 141746, webName: "B.Fernandes", teamShort: "MUN" },
+            { code: 201666, webName: "Barnes", teamShort: "NEW" },
+            { code: 244850, webName: "Rogers", teamShort: "CHE" },
+            { code: 517052, webName: "N.Jackson", teamShort: "AVL" },
+            {
+              code: 465730,
+              // i18n-exempt: Premier League player proper name (fallback only, never rendered)
+              webName: "De Cuyper",
+              teamShort: "BHA",
+            },
+          ];
   for (let i = 0; i < Math.min(3, starPool.length); i++) {
     const j = i + Math.floor(Math.random() * (starPool.length - i));
     const tmp = starPool[i]!;

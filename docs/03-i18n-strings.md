@@ -434,7 +434,8 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.heroTypePhrase4` | Check clean sheet odds & price changes | تعرف على نسب الكلين شيت وتغيرات الأسعار |
 | `home.v5.heroTypePhrase5` | Ask Doctor about your squad anytime | اسأل الدكتور عن تشكيلتك فوراً |
 | `home.v5.heroSubtitle` | Every live FPL tool in one place — before the deadline and throughout matchday. | كل أدوات الفانتازي الحية في مكان واحد — قبل الديدلاين وأثناء المباريات. |
-| `home.v5.heroRankOneRibbon` | The #1 Dedicated Fantasy Premier League Website | الموقع رقم 1 في العالم المختص بفانتازي البريميرليج |
+| `home.v5.heroRankOneKicker` | 🥇 The World's #1 | 🥇 الموقع رقم 1 في العالم |
+| `home.v5.heroRankOneTitle` | Dedicated Fantasy Premier League Website | المختص بفانتازي البريميرليج |
 | `home.v5.heroStarBannerAria` | Featured 2026/27 Fantasy Premier League stars | نجوم فانتازي البريميرليج هذا الموسم |
 | `home.v5.idBarTitle` | Jump straight to your team | ادخل مباشرة بفريقك |
 | `home.v5.idBarSub` | Enter your FPL Team ID to open Team Planner or Live Rank in one tap. | أدخل رقم فريقك (FPL ID) لفتح مخطط الفريق أو الترتيب المباشر بضغطة واحدة. |
@@ -5837,4 +5838,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6120 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6121 keys, generated from `src/i18n/dictionaries/en.ts`._

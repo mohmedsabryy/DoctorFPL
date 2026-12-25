@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { Container } from "@/components/container";
 import { FacebookSocialIcon } from "@/components/social-icons";
 import type { Locale } from "@/i18n/config";
@@ -85,18 +84,22 @@ function HeroStarCutoutImg({
 }
 
 /**
- * Premier League / beIN Sports style 3-Star Broadcast Banner:
- * Renders 3 fresh random distinct-club 2026/27 PL stars in a pyramidal depth
- * composition over DoctorFPL's stadium broadcast graphics and bright emerald
- * #1 ribbon.
+ * Compact Premier League × DoctorFPL 3-Star Broadcast Banner:
+ * - Start Side (Right in AR, Left in EN): Multi-line #1 headline directly over
+ *   the subtle FPL-tinted canvas with gold medal emoji (`🥇`) and bottom shadow.
+ * - End Side (Left in AR, Right in EN): Tight overlapping trio of 3 real
+ *   2026/27 Premier League superstars with smooth bottom shadow scrim.
+ * - Zero duplicate brand logo watermark.
  */
 function HeroStarBroadcastBanner({
   stars,
-  ribbonLabel,
+  kickerLabel,
+  titleLabel,
   ariaLabel,
 }: {
   stars: HomeHeroStarCutout[];
-  ribbonLabel: string;
+  kickerLabel: string;
+  titleLabel: string;
   ariaLabel: string;
 }) {
   const centerStar = stars[0] ?? null;
@@ -107,66 +110,54 @@ function HeroStarBroadcastBanner({
     <div
       role="img"
       aria-label={ariaLabel}
-      className="home-v9-star-banner relative h-38 w-full overflow-hidden rounded-2xl sm:h-44 lg:h-52"
+      className="home-v9-star-banner relative flex h-28 w-full items-center overflow-hidden rounded-2xl sm:h-32 lg:h-40"
     >
-      {/* Sharp Geometric Stadium Broadcast Beams & Arcs (Zero Blurry Blobs) */}
+      {/* Subtle Angled FPL Broadcast Light Beams */}
       <svg
         aria-hidden="true"
-        viewBox="0 0 560 220"
+        viewBox="0 0 560 180"
         fill="none"
         preserveAspectRatio="xMidYMid slice"
-        className="pointer-events-none absolute inset-0 size-full opacity-25"
+        className="pointer-events-none absolute inset-0 size-full opacity-20"
       >
         <path
-          d="M-30 210 L135 -10 L175 -10 L10 210 Z"
+          d="M270 180 L385 0 L422 0 L307 180 Z"
           fill="currentColor"
           className="text-pitch"
         />
         <path
-          d="M590 210 L425 -10 L385 -10 L550 210 Z"
+          d="M365 180 L475 0 L504 0 L394 180 Z"
           fill="currentColor"
           className="text-sky-bright"
         />
-        <circle
-          cx="280"
-          cy="185"
-          r="118"
-          stroke="currentColor"
-          strokeWidth="1.25"
-          className="text-white"
-        />
-        <circle
-          cx="280"
-          cy="185"
-          r="76"
-          stroke="currentColor"
-          strokeWidth="1"
-          strokeDasharray="4 4"
-          className="text-pitch"
-        />
       </svg>
 
-      {/* Corner Brand Lion Emblem (Broadcast Watermark) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute end-3 top-2.5 z-20 inline-flex items-center gap-1.5 opacity-85"
-      >
-        <DoctorFplLogoMark tone="light" className="size-5.5 sm:size-6" />
+      {/* Start Side: Crisp Multi-Line Copy Directly Over the Banner */}
+      <div className="home-v9-banner-text relative z-30 flex w-[54%] flex-col justify-center ps-3.5 pe-1 text-start sm:w-[53%] sm:ps-5">
+        <span className="text-xs leading-snug font-extrabold text-pitch sm:text-sm lg:text-base">
+          {kickerLabel}
+        </span>
+        <span className="home-display-title mt-0.5 text-sm leading-snug text-white sm:text-base lg:text-xl">
+          {titleLabel}
+        </span>
       </div>
 
-      {/* 3-Star Pyramidal Cutout Composition (Real 2026/27 PL 500px Cutouts) */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {/* End Side: Tight 3-Star Pyramidal 2026/27 PL Superstars Composition */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 end-0 w-[52%] sm:w-[50%]"
+      >
         {startFlankStar ? (
           <HeroStarCutoutImg
             code={startFlankStar.code}
-            className="home-v9-star-flank absolute bottom-5 start-2 z-10 h-[84%] w-auto max-w-[44%] object-contain object-bottom sm:start-6 lg:start-1"
+            className="home-v9-star-flank absolute bottom-0 start-0 z-10 h-[84%] w-auto max-w-[54%] object-contain object-bottom"
           />
         ) : null}
 
         {endFlankStar ? (
           <HeroStarCutoutImg
             code={endFlankStar.code}
-            className="home-v9-star-flank absolute bottom-5 end-2 z-10 h-[84%] w-auto max-w-[44%] object-contain object-bottom sm:end-6 lg:end-1"
+            className="home-v9-star-flank absolute bottom-0 end-0 z-10 h-[84%] w-auto max-w-[54%] object-contain object-bottom"
           />
         ) : null}
 
@@ -174,49 +165,16 @@ function HeroStarBroadcastBanner({
           <HeroStarCutoutImg
             code={centerStar.code}
             priority
-            className="home-v9-star-cutout absolute inset-x-0 bottom-4 z-20 mx-auto h-[94%] w-auto max-w-[48%] object-contain object-bottom"
+            className="home-v9-star-cutout absolute inset-x-0 bottom-0 z-20 mx-auto h-[95%] w-auto max-w-[58%] object-contain object-bottom"
           />
         ) : null}
       </div>
 
-      {/* Bottom Stadium Scrim Melting Cutouts Smoothly Into the Ribbon */}
+      {/* Smooth Bottom Shadow Blending Players & Typography Cleanly */}
       <div
         aria-hidden="true"
-        className="home-v9-star-scrim pointer-events-none absolute inset-x-0 bottom-0 z-20 h-22"
+        className="home-v9-star-scrim pointer-events-none absolute inset-x-0 bottom-0 z-20 h-12 sm:h-14"
       />
-
-      {/* Signature Bright Emerald #1 Broadcast Ribbon */}
-      <div className="home-v9-rank1-ribbon absolute inset-x-2.5 bottom-2.5 z-30 flex items-center justify-center gap-2 rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2">
-        <span
-          aria-hidden="true"
-          className="home-v9-medal-badge inline-flex size-5.5 shrink-0 items-center justify-center rounded-full text-chart-axis font-black sm:size-6"
-        >
-          <svg viewBox="0 0 20 20" fill="none" className="size-3.5">
-            <path
-              d="M6.5 2.5h7l-1.3 4.2h-4.4L6.5 2.5Z"
-              fill="currentColor"
-              opacity="0.72"
-            />
-            <circle
-              cx="10"
-              cy="12.2"
-              r="5.3"
-              stroke="currentColor"
-              strokeWidth="1.6"
-            />
-            <path
-              d="M10.1 9.6v5.2m0-5.2-1.4 1"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </span>
-        <span className="text-center text-micro leading-tight font-extrabold tracking-tight sm:text-xs">
-          {ribbonLabel}
-        </span>
-      </div>
     </div>
   );
 }
@@ -546,7 +504,8 @@ export function HomeToolHero({
             <div className="order-first min-w-0 lg:order-last lg:col-span-5">
               <HeroStarBroadcastBanner
                 stars={heroStars}
-                ribbonLabel={v5.heroRankOneRibbon}
+                kickerLabel={v5.heroRankOneKicker}
+                titleLabel={v5.heroRankOneTitle}
                 ariaLabel={v5.heroStarBannerAria}
               />
             </div>
