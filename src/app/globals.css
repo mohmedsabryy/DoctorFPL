@@ -212,9 +212,9 @@
   --color-react-tear-bot: #1A85E8;
   --color-react-tray-bg: #1C1E21;
 
-  /* Font bindings */
+  /* Font bindings (English: Plus Jakarta Sans headings + Inter UI/data) */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-barlow-condensed), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-plus-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   /* Fluid display size for page titles */
   --text-display: clamp(1.95rem, 1.5rem + 1.8vw, 2.75rem);
@@ -597,6 +597,10 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  [dir="ltr"] body {
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
   h1,
   h2,
   h3,
@@ -605,7 +609,7 @@
   h6 {
     font-family: var(--font-heading);
     font-weight: 700;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
 
   th,
@@ -3339,8 +3343,16 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 }
 
 .live-verdict-title {
-  font-family: var(--font-verdict-display), var(--font-sans);
+  font-family: var(--font-heading), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+[dir="rtl"] .live-verdict-title {
+  font-family: var(--font-verdict-display), var(--font-arabic-sans), ui-sans-serif, system-ui, sans-serif;
   font-weight: 900;
+  letter-spacing: 0;
   line-height: 1.08;
 }
 
@@ -5765,10 +5777,10 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
    =========================================================================== */
 
 .home-display-title {
-  font-family: var(--font-sans);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.22;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
 }
 
 [dir="rtl"] .home-display-title {
@@ -6113,8 +6125,8 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .home-v9-banner-display {
   font-family: var(--font-heading), ui-sans-serif, system-ui, sans-serif;
   font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.08;
+  letter-spacing: -0.025em;
+  line-height: 1.14;
   text-shadow: 0 3px 14px rgba(7, 19, 43, 0.68);
 }
 
@@ -6126,9 +6138,16 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 }
 
 .home-v9-banner-kicker {
-  font-family: var(--font-verdict-display), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-heading), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-weight: 800;
+  letter-spacing: -0.01em;
   text-shadow: 0 2px 10px rgba(7, 19, 43, 0.72);
+}
+
+[dir="rtl"] .home-v9-banner-kicker {
+  font-family: var(--font-verdict-display), var(--font-arabic-sans), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

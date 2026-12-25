@@ -6,6 +6,7 @@ import {
   Cairo,
   IBM_Plex_Sans_Arabic,
   Inter,
+  Plus_Jakarta_Sans,
 } from "next/font/google";
 import { ActionFeedbackDialog } from "@/components/action-feedback-dialog";
 import { LocaleProvider } from "@/components/locale-provider";
@@ -34,6 +35,20 @@ const barlowCondensed = Barlow_Condensed({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
   variable: "--font-barlow-condensed",
+  display: "swap",
+});
+
+/**
+ * English display & heading typography.
+ *
+ * `Plus Jakarta Sans` delivers the crisp, geometric, wide-proportioned sports
+ * editorial presence used by premier football platforms (PremierLeague.com,
+ * FotMob, Fantasy Football Hub), paired with `Inter` for razor-sharp UI & data.
+ */
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-plus-jakarta",
   display: "swap",
 });
 
@@ -185,7 +200,7 @@ export default async function LocaleLayout({
     <html
       lang={language}
       dir={direction}
-      className={`${barlowCondensed.variable} ${inter.variable} ${ibmPlexArabic.variable} ${cairoVerdict.variable}`}
+      className={`${plusJakartaSans.variable} ${inter.variable} ${barlowCondensed.variable} ${ibmPlexArabic.variable} ${cairoVerdict.variable}`}
     >
       <head>
         <link
