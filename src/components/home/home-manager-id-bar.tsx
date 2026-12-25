@@ -86,9 +86,9 @@ function parseManagerIdInput(raw: string): number | null {
 }
 
 /**
- * Standalone, dedicated FPL Team ID Command Bar separated cleanly from the Hero
- * and editorial content so managers can jump straight into Team Planner or
- * Live Rank in one tap.
+ * Floating 30% White Split-Overlap FPL Team ID Card:
+ * Straddles the dark-navy Hero edge and the light page surface so managers
+ * immediately see their saved team or ID input above the fold on mobile & desktop.
  */
 export function HomeManagerIdBar({
   locale,
@@ -190,9 +190,12 @@ export function HomeManagerIdBar({
   };
 
   return (
-    <section aria-label={v5.idBarTitle} className="bg-slate-50 pt-6">
+    <section
+      aria-label={v5.idBarTitle}
+      className="relative z-20 -mt-9 sm:-mt-10"
+    >
       <Container>
-        <div className="home-v5-surface rounded-2xl p-4 sm:p-5">
+        <div className="home-v7-id-bridge rounded-2xl p-4 sm:p-5">
           <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -204,7 +207,9 @@ export function HomeManagerIdBar({
                   {v5.idBarTitle}
                 </h2>
               </div>
-              <p className="mt-1 text-xs text-slate-500">{v5.idBarSub}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                {v5.idBarSub}
+              </p>
             </div>
 
             <div className="w-full lg:max-w-xl lg:shrink-0">

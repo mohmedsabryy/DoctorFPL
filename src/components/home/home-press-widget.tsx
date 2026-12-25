@@ -8,6 +8,7 @@ import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { clubDisplayName } from "@/lib/club-name";
 import type { HomePressPreviewItem } from "@/lib/homepage-config";
+import { getClubManagerVisual } from "@/lib/sections-managers";
 import { cn } from "@/lib/utils";
 
 function ManagerAvatarCircle({
@@ -18,13 +19,19 @@ function ManagerAvatarCircle({
   teamCode: number;
 }) {
   const [failed, setFailed] = useState(false);
+  const visual = getClubManagerVisual(teamShort);
 
   return (
-    <div className="flex size-12 items-end justify-center overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200/80 sm:size-13">
-      {!failed ? (
-        /* eslint-disable-next-line @next/next/no-img-element -- local 2026/27 PL manager portrait */
+    <div
+      className={cn(
+        "flex size-12 items-end justify-center overflow-hidden rounded-full shadow-xs ring-1 ring-black/10 sm:size-13",
+        visual.gradientClass
+      )}
+    >
+      {!failed && visual.imageSrc ? (
+        /* eslint-disable-next-line @next/next/no-img-element -- local 2026/27 PL manager portrait on official club gradient */
         <img
-          src={`/images/managers/${teamShort.toLowerCase()}.webp`}
+          src={visual.imageSrc}
           alt=""
           loading="lazy"
           decoding="async"
@@ -42,8 +49,8 @@ function ManagerAvatarCircle({
 
 /**
  * Standalone Interactive Manager Press Conferences Widget:
- * Circular PL manager avatars strip + live club summary card with next
- * opponent badge and direct link to the full presser.
+ * Each club renders in its official club-identity gradient (avatar circle AND
+ * active summary card header) with zero title truncation on narrow mobile screens.
  */
 export function HomePressWidget({
   locale,
@@ -61,6 +68,7 @@ export function HomePressWidget({
   if (pressItems.length === 0) return null;
 
   const active = pressItems[selectedIndex] ?? pressItems[0]!;
+  const activeVisual = getClubManagerVisual(active.teamShort);
   const activeClubName = clubDisplayName(
     {
       name: active.teamNameEn,
@@ -78,23 +86,25 @@ export function HomePressWidget({
 
   return (
     <div className="home-v5-surface rounded-2xl p-4 sm:p-5">
-      {/* Header Row */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Header Row — Zero Text Overflow or Ellipsis on 360px+ Mobile */}
+      <div className="flex items-start justify-between gap-2 sm:items-center">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-navy text-white">
             <Mic aria-hidden="true" className="size-4" />
           </span>
-          <h2 className="home-display-title truncate text-base text-slate-900 sm:text-lg">
-            {v5.pressTitle}
-          </h2>
-          <span className="shrink-0 rounded-full bg-sky/12 px-2.5 py-0.5 text-micro font-bold text-sky-strong">
-            {format(v5.pressGwPill, { gw: gwLabel })}
-          </span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h2 className="home-display-title text-sm leading-tight text-slate-900 sm:text-lg">
+              {v5.pressTitle}
+            </h2>
+            <span className="shrink-0 rounded-full bg-sky/12 px-2 py-0.5 text-chart-axis font-bold text-sky-strong">
+              {format(v5.pressGwPill, { gw: gwLabel })}
+            </span>
+          </div>
         </div>
 
         <Link
           href={localePath(locale, "/press-conferences")}
-          className="group inline-flex shrink-0 items-center gap-1 text-xs font-bold text-sky-strong transition-colors hover:text-navy"
+          className="group inline-flex shrink-0 items-center gap-1 pt-1 text-xs font-bold whitespace-nowrap text-sky-strong transition-colors hover:text-navy sm:pt-0"
         >
           <span>{v5.pressViewAll}</span>
           <ArrowRight
@@ -104,7 +114,7 @@ export function HomePressWidget({
         </Link>
       </div>
 
-      {/* Horizontal Circular Manager Selector Strip */}
+      {/* Horizontal Circular Manager Selector Strip (Club-Colored Circles) */}
       <div
         role="tablist"
         aria-label={v5.pressTitle}
@@ -142,22 +152,29 @@ export function HomePressWidget({
         })}
       </div>
 
-      {/* Active Manager Press Summary Card */}
+      {/* Active Manager Press Summary Card (Official Club Gradient Header) */}
       <div className="mt-3.5 overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/70">
-        <div className="flex items-center justify-between gap-2 bg-navy px-4 py-2.5 text-white">
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2 px-4 py-2.5 text-white",
+            activeVisual.gradientClass
+          )}
+        >
           <div className="flex min-w-0 items-center gap-2.5">
             <TeamBadge
               code={active.teamCode}
               shortName={active.teamShort}
               className="size-6 shrink-0"
             />
-            <span className="truncate text-sm font-bold">{activeClubName}</span>
+            <span className="truncate text-sm font-bold text-white">
+              {activeClubName}
+            </span>
           </div>
 
           {active.nextOpponentShort ? (
             <span
               dir="ltr"
-              className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-micro font-extrabold tabular-nums text-navy"
+              className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-micro font-extrabold tabular-nums text-navy shadow-xs"
             >
               {active.nextOpponentShort} (
               {active.nextIsHome ? v5.venueHome : v5.venueAway})

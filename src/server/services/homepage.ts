@@ -27,7 +27,6 @@ import {
   type HomeExpectedPlayerItem,
   type HomeFdrSwingClub,
   type HomeFixtureCardItem,
-  type HomeHeroNumbers,
   type HomeInitialPayload,
   type HomeInjuryAlertItem,
   type HomeLineupClubPreview,
@@ -664,10 +663,6 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     editorialRes,
     pressRes,
     fdrRes,
-    exclCountsRes,
-    exclStarsRes,
-    expectedRes,
-    priceRes,
     socialRes,
     botInfoRes,
   ] = await Promise.allSettled([
@@ -675,10 +670,6 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     queryPublicEditorialFeed(),
     queryPublicPressConferences(),
     queryFdrDataset(),
-    queryExclusiveCategoryCounts(),
-    loadHomepageExclusiveSpotlight(DEFAULT_HOMEPAGE_CONFIG),
-    queryExpectedDataDataset(),
-    loadPriceChangesBoard(),
     getSocialSettings(),
     getTelegramBotInfo(),
   ]);
@@ -861,65 +852,6 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     }));
   }
 
-  const exclusiveCounts =
-    exclCountsRes.status === "fulfilled"
-      ? exclCountsRes.value
-      : { FOOTBALLERS: 0, ALL_TIME: 0, ARAB_CREATORS: 0, FPL_CREATORS: 0 };
-  const exclusiveTotal =
-    exclusiveCounts.FOOTBALLERS +
-    exclusiveCounts.ALL_TIME +
-    exclusiveCounts.ARAB_CREATORS +
-    exclusiveCounts.FPL_CREATORS;
-
-  const exclusiveStars: HomeExclusiveStarItem[] =
-    exclStarsRes.status === "fulfilled" ? exclStarsRes.value.featured : [];
-
-  // Compact live numbers for the Hero interactive widgets (cached snapshots — zero extra API credits)
-  const expectedDataset =
-    expectedRes.status === "fulfilled" ? expectedRes.value.data : null;
-  const expGwId =
-    expectedDataset?.gameweeks.find((g) => g.id === heroTargetGwId)?.id ??
-    expectedDataset?.gameweeks[0]?.id ??
-    null;
-  const expClubsRaw =
-    expectedDataset && expGwId !== null
-      ? (expectedDataset.clubsByGw[expGwId] ?? [])
-      : [];
-  const expPlayersRaw =
-    expectedDataset && expGwId !== null
-      ? (expectedDataset.playersByGw[expGwId] ?? [])
-      : [];
-  const bestCleanSheetClub =
-    [...expClubsRaw].sort((a, b) => b.cleanSheetProb - a.cleanSheetProb)[0] ??
-    null;
-  const bestGoalScorer =
-    [...expPlayersRaw]
-      .filter((p) => p.isLikelyStarter)
-      .sort((a, b) => b.anytimeGoalProb - a.anytimeGoalProb)[0] ?? null;
-
-  const priceBoard =
-    priceRes.status === "fulfilled" ? priceRes.value.board : null;
-  const unlockedPricePlayers = (priceBoard?.players ?? []).filter(
-    (p) => p.timingBucket !== "locked"
-  );
-  const topRiser =
-    unlockedPricePlayers
-      .filter((p) => p.priceChangePercent > 0)
-      .sort(
-        (a, b) =>
-          b.tonightLikelihood - a.tonightLikelihood ||
-          b.priceChangePercent - a.priceChangePercent
-      )[0] ?? null;
-  const topFallerRow =
-    unlockedPricePlayers
-      .filter((p) => p.priceChangePercent < 0)
-      .sort(
-        (a, b) =>
-          a.tonightLikelihood - b.tonightLikelihood ||
-          a.priceChangePercent - b.priceChangePercent
-      )[0] ?? null;
-  const chosenMover = topRiser ?? topFallerRow;
-
   const rawGwFixtures = gwFixturesRes?.data ?? [];
   const gwFixtures: HomeFixtureCardItem[] = rawGwFixtures.map((fx) => ({
     id: fx.id,
@@ -944,89 +876,6 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
       nameEn: fx.away.name,
     },
   }));
-
-  const nowMs = Date.now();
-  const nextUpcomingFixture =
-    rawGwFixtures
-      .filter((fx) => !fx.finished && fx.kickoffTime)
-      .sort((a, b) => {
-        const ta = a.kickoffTime ? Date.parse(a.kickoffTime) : Number.MAX_SAFE_INTEGER;
-        const tb = b.kickoffTime ? Date.parse(b.kickoffTime) : Number.MAX_SAFE_INTEGER;
-        const aFuture = ta >= nowMs - 7_200_000;
-        const bFuture = tb >= nowMs - 7_200_000;
-        if (aFuture !== bFuture) return aFuture ? -1 : 1;
-        return ta - tb;
-      })[0] ??
-    rawGwFixtures[0] ??
-    null;
-
-  const heroNumbers: HomeHeroNumbers = {
-    gwId: heroTargetGwId,
-    topCleanSheet: bestCleanSheetClub
-      ? {
-          teamCode: bestCleanSheetClub.team.code,
-          shortName: bestCleanSheetClub.team.shortName,
-          shortNameAr: bestCleanSheetClub.team.shortNameAr,
-          nameEn: bestCleanSheetClub.team.name,
-          nameAr: bestCleanSheetClub.team.nameAr,
-          cleanSheetPct: Math.round(bestCleanSheetClub.cleanSheetProb * 100),
-        }
-      : null,
-    topGoalScorer: bestGoalScorer
-      ? {
-          playerId: bestGoalScorer.playerId,
-          code: bestGoalScorer.code,
-          webName: bestGoalScorer.webName,
-          webNameAr: bestGoalScorer.webNameAr,
-          teamCode: bestGoalScorer.team.code,
-          teamShort: bestGoalScorer.team.shortName,
-          goalPct: Math.round(bestGoalScorer.anytimeGoalProb * 100),
-          xPts:
-            bestGoalScorer.xPts !== null
-              ? Number(bestGoalScorer.xPts.toFixed(1))
-              : null,
-        }
-      : null,
-    topPriceMover: chosenMover
-      ? {
-          id: chosenMover.id,
-          code: chosenMover.code,
-          webName: chosenMover.webName,
-          webNameAr: chosenMover.webNameAr,
-          teamCode: chosenMover.teamCode,
-          teamShort: chosenMover.teamShort,
-          direction: chosenMover.priceChangePercent >= 0 ? "rise" : "fall",
-          priceChangePercent: Math.round(chosenMover.priceChangePercent),
-        }
-      : null,
-    topPriceFaller: topFallerRow
-      ? {
-          id: topFallerRow.id,
-          code: topFallerRow.code,
-          webName: topFallerRow.webName,
-          webNameAr: topFallerRow.webNameAr,
-          teamCode: topFallerRow.teamCode,
-          teamShort: topFallerRow.teamShort,
-          priceChangePercent: Math.round(topFallerRow.priceChangePercent),
-        }
-      : null,
-    nextFixture: nextUpcomingFixture
-      ? {
-          id: nextUpcomingFixture.id,
-          kickoffTime: nextUpcomingFixture.kickoffTime,
-          homeCode: nextUpcomingFixture.home.code,
-          homeShort: nextUpcomingFixture.home.shortName,
-          homeShortAr: null,
-          homeNameEn: nextUpcomingFixture.home.name,
-          homeNameAr: null,
-          awayCode: nextUpcomingFixture.away.code,
-          awayShort: nextUpcomingFixture.away.shortName,
-          awayShortAr: null,
-          awayNameEn: nextUpcomingFixture.away.name,
-          awayNameAr: null,
-        }
-      : null,
-  };
 
   const socialSettings =
     socialRes.status === "fulfilled" ? socialRes.value : null;
@@ -1053,9 +902,6 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
       ? { id: deadlineGw.id, deadlineTime: deadlineGw.deadlineTime }
       : null,
     upcomingGwId,
-    exclusiveTotal,
-    exclusiveStars,
-    heroNumbers,
     gwFixtures,
     latestStories,
     quickPosts,

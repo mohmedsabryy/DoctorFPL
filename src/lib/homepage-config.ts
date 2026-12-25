@@ -831,67 +831,9 @@ export type HomePlStandingRow = {
   points: number;
 };
 
-export type HomeHeroNumbers = {
-  gwId: number | null;
-  topCleanSheet: {
-    teamCode: number;
-    shortName: string;
-    shortNameAr: string | null;
-    nameEn: string;
-    nameAr: string | null;
-    cleanSheetPct: number;
-  } | null;
-  topGoalScorer: {
-    playerId: number;
-    code: number;
-    webName: string;
-    webNameAr: string | null;
-    teamCode: number;
-    teamShort: string;
-    goalPct: number;
-    xPts: number | null;
-  } | null;
-  topPriceMover: {
-    id: number;
-    code: number;
-    webName: string;
-    webNameAr: string | null;
-    teamCode: number;
-    teamShort: string;
-    direction: "rise" | "fall";
-    priceChangePercent: number;
-  } | null;
-  topPriceFaller: {
-    id: number;
-    code: number;
-    webName: string;
-    webNameAr: string | null;
-    teamCode: number;
-    teamShort: string;
-    priceChangePercent: number;
-  } | null;
-  nextFixture: {
-    id: number;
-    kickoffTime: string | null;
-    homeCode: number;
-    homeShort: string;
-    homeShortAr: string | null;
-    homeNameEn: string;
-    homeNameAr: string | null;
-    awayCode: number;
-    awayShort: string;
-    awayShortAr: string | null;
-    awayNameEn: string;
-    awayNameAr: string | null;
-  } | null;
-};
-
 export type HomeInitialPayload = {
   deadlineGw: { id: number; deadlineTime: string } | null;
   upcomingGwId: number | null;
-  exclusiveTotal: number;
-  exclusiveStars: HomeExclusiveStarItem[];
-  heroNumbers: HomeHeroNumbers;
   gwFixtures: HomeFixtureCardItem[];
   latestStories: HomeSideStoryItem[];
   quickPosts: HomeQuickPostItem[];

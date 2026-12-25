@@ -13,11 +13,12 @@ import type { HomeInitialPayload } from "@/lib/homepage-config";
 
 /**
  * DoctorFPL Homepage:
- * 1. Branded Deadline Strip + 4 Live Interactive Feature Widgets (`HomeToolHero`)
- * 2. Dedicated Separate FPL Team ID Command Bar (`HomeManagerIdBar`)
- * 3. News & Articles (zero pressers) beside 2-Tab GW Fixtures | FDR (`HomeEditorialDesk`)
- * 4. Standalone Interactive Press Conferences Widget (`HomePressWidget`) +
- *    Branded Telegram Channel & Bot Banner (`TelegramChannelBanner`)
+ * 1. Clean 70% Deep-Navy Split Hero (`HomeToolHero`) with Branded Deadline
+ *    Strip (`Get Notified`) and sleek Facebook 214K+ community badge.
+ * 2. Floating 30% White FPL Team ID Bridge Card (`HomeManagerIdBar`).
+ * 3. News & Articles (zero pressers) beside 2-Tab GW Fixtures | FDR (`HomeEditorialDesk`).
+ * 4. Standalone Club-Colored Press Conferences Widget (`HomePressWidget`) +
+ *    Branded Telegram Channel & Bot Banner (`TelegramChannelBanner`).
  */
 export function HomeView({
   initialLocale,
@@ -29,11 +30,7 @@ export function HomeView({
   initialManagerId: number | null;
 }) {
   const locale = useActiveLocale(initialLocale);
-  const displayGw =
-    payload.deadlineGw?.id ??
-    payload.heroNumbers.gwId ??
-    payload.upcomingGwId ??
-    1;
+  const displayGw = payload.deadlineGw?.id ?? payload.upcomingGwId ?? 1;
   const hasTelegram = Boolean(
     payload.social.telegramChannelArUrl || payload.social.telegramChannelEnUrl
   );
@@ -41,18 +38,14 @@ export function HomeView({
   return (
     <MotionConfig reducedMotion="user">
       <div className="bg-slate-50 pb-10">
-        {/* 1. Branded Deadline Strip + 4 Eye-Catching Live Mini-Widgets Hero */}
+        {/* 1. Clean 70% Navy Split Hero: Deadline Strip + Facebook 214K+ + Copy */}
         <HomeToolHero
           locale={locale}
           deadlineGw={payload.deadlineGw}
-          upcomingGwId={payload.upcomingGwId}
-          exclusiveTotal={payload.exclusiveTotal}
-          exclusiveStars={payload.exclusiveStars}
-          heroNumbers={payload.heroNumbers}
           telegramBotUrl={payload.social.telegramBotUrl}
         />
 
-        {/* 2. Separate Dedicated FPL Team ID Bar */}
+        {/* 2. Floating 30% White FPL Team ID Bridge Card */}
         <HomeManagerIdBar
           locale={locale}
           initialManagerId={initialManagerId}
@@ -68,7 +61,7 @@ export function HomeView({
           fdrClubs={payload.fdrClubs}
         />
 
-        {/* 4. Standalone Interactive Press Conferences + Telegram Channel & Bot */}
+        {/* 4. Standalone Club-Colored Press Conferences + Telegram Channel & Bot */}
         {payload.pressItems.length > 0 || hasTelegram ? (
           <section className="bg-slate-50 pt-6">
             <Container>
@@ -76,7 +69,9 @@ export function HomeView({
                 {payload.pressItems.length > 0 ? (
                   <div
                     className={
-                      hasTelegram ? "min-w-0 lg:col-span-7" : "min-w-0 lg:col-span-12"
+                      hasTelegram
+                        ? "min-w-0 lg:col-span-7"
+                        : "min-w-0 lg:col-span-12"
                     }
                   >
                     <HomePressWidget

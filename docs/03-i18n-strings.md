@@ -422,25 +422,11 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.deadlineMins` | Min | دقيقة |
 | `home.v5.deadlineSecs` | Sec | ثانية |
 | `home.v5.deadlineNotifyCta` | Get Notified | تنبيهات الديدلاين |
-| `home.v5.toolsAriaLabel` | DoctorFPL live tools hero | أدوات دكتور فانتازي المباشرة |
+| `home.v5.facebookFollowLabel` | Follow us on Facebook | تابعنا على فيسبوك |
+| `home.v5.facebookFollowersCount` | 214K+ followers | +214K متابع |
+| `home.v5.toolsAriaLabel` | DoctorFPL homepage hero | واجهة دكتور فانتازي الرئيسية |
 | `home.v5.heroTitle` | Plan your Gameweek and track your Live Rank in real time | خطط لجولتك وتابع ترتيبك لايف لحظة بلحظة |
 | `home.v5.heroSubtitle` | Every live FPL tool in one place — before the deadline and throughout matchday. | كل أدوات الفانتازي الحية في مكان واحد — قبل الديدلاين وأثناء المباريات. |
-| `home.v5.widgetLiveTitle` | Live Rank | الترتيب المباشر |
-| `home.v5.widgetLiveBadge` | Every 15s | كل 15 ثانية |
-| `home.v5.widgetLiveDesc` | Live points, provisional bonus, and auto-subs. | النقاط الحية، البونص التقديري، والتبديلات التلقائية. |
-| `home.v5.widgetLiveMetricLabel` | Next up — Gameweek {gw} | أقرب مباراة في الجولة {gw} |
-| `home.v5.widgetPlannerTitle` | Team Planner | مخطط الفريق |
-| `home.v5.widgetPlannerBadge` | 15-Man X-Ray | تشريح 15 لاعب |
-| `home.v5.widgetPlannerDesc` | Plan transfers and chips across upcoming GWs. | تخطيط التبديلات والخواص للجولات القادمة. |
-| `home.v5.widgetPlannerCaptainLabel` | Top goal threat — GW {gw} | أعلى نسبة تسجيل — الجولة {gw} |
-| `home.v5.widgetExpectedTitle` | Expected Data | البيانات المتوقعة |
-| `home.v5.widgetExpectedDesc` | Clean sheet %, goal odds, and tonight's prices. | نسب الكلين شيت، التسجيل، وتغيرات أسعار الليلة. |
-| `home.v5.widgetExclusiveTitle` | Exclusive Teams | التشكيلات الحصرية |
-| `home.v5.widgetExclusiveBadge` | {count}+ | +{count} |
-| `home.v5.widgetExclusiveDesc` | All-time greats, PL footballers, and FPL creators. | تشكيلات التاريخيين، لاعبي الدوري، وصنّاع المحتوى. |
-| `home.v5.quickMorePrices` | Price Changes | تغيرات الأسعار |
-| `home.v5.quickMoreStudio` | Doctor Studio | دكتور ستوديو |
-| `home.v5.quickMoreAsk` | Ask Doctor | اسأل الدكتور |
 | `home.v5.idBarTitle` | Jump straight to your team | ادخل مباشرة بفريقك |
 | `home.v5.idBarSub` | Enter your FPL Team ID to open Team Planner or Live Rank in one tap. | أدخل رقم فريقك (FPL ID) لفتح مخطط الفريق أو الترتيب المباشر بضغطة واحدة. |
 | `home.v5.idInputPlaceholder` | Enter your FPL Team ID | أدخل رقم فريقك (FPL ID) |
@@ -450,10 +436,6 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.changeTeamBtn` | Change | تغيير |
 | `home.v5.ctaPlanner` | Team Planner | مخطط الفريق |
 | `home.v5.ctaLiveRank` | Live Rank | الترتيب المباشر |
-| `home.v5.gwNumCleanSheet` | Top Clean Sheet | أقوى كلين شيت |
-| `home.v5.gwNumGoalThreat` | Top Goal Threat | أعلى نسبة تسجيل |
-| `home.v5.gwNumPriceRise` | Likely Riser | صعود متوقع |
-| `home.v5.gwNumPriceFall` | Likely Faller | هبوط متوقع |
 | `home.v5.articlesTitle` | News & Articles | الأخبار والمقالات |
 | `home.v5.filterAll` | All | الكل |
 | `home.v5.filterArticles` | Articles | مقالات |
@@ -5846,4 +5828,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6129 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6111 keys, generated from `src/i18n/dictionaries/en.ts`._

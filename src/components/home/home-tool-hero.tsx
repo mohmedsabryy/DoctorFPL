@@ -2,27 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BarChart3,
-  BellRing,
-  ClipboardList,
-  TrendingUp,
-  Users,
-} from "lucide-react";
+import { BellRing, ExternalLink } from "lucide-react";
 import { Container } from "@/components/container";
-import { ExclusiveStarAvatar } from "@/components/exclusive/exclusive-avatar";
-import { LocalTime } from "@/components/local-time";
-import { PlayerImage } from "@/components/player-image";
-import { TeamBadge } from "@/components/team-badge";
+import { FacebookSocialIcon } from "@/components/social-icons";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
-import { clubCompactName, clubDisplayName } from "@/lib/club-name";
-import type {
-  HomeExclusiveStarItem,
-  HomeHeroNumbers,
-} from "@/lib/homepage-config";
-import { cn } from "@/lib/utils";
+
+const FACEBOOK_PAGE_URL = "https://www.facebook.com/share/14y9pcTTbNN/";
 
 type CountdownState = {
   expired: boolean;
@@ -51,27 +37,25 @@ function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
+/**
+ * Clean 70% Deep-Navy Split Hero:
+ * - Top Branded Deadline Strip (full readable unit words + Get Notified CTA)
+ * - Subtle geometric football pitch backdrop (zero AI blobs)
+ * - Sleek Facebook 214K+ social proof pill, crisp Headline, and light Subtitle
+ * - Extra bottom room so the White FPL Team ID Card floats smoothly across
+ *   the dark/light transition directly below.
+ */
 export function HomeToolHero({
   locale,
   deadlineGw,
-  upcomingGwId,
-  exclusiveTotal,
-  exclusiveStars,
-  heroNumbers,
   telegramBotUrl,
 }: {
   locale: Locale;
   deadlineGw: { id: number; deadlineTime: string } | null;
-  upcomingGwId: number | null;
-  exclusiveTotal: number;
-  exclusiveStars: HomeExclusiveStarItem[];
-  heroNumbers: HomeHeroNumbers;
   telegramBotUrl: string | null;
 }) {
   const dict = getDictionary(locale);
   const v5 = dict.home.v5;
-  const displayGw = deadlineGw?.id ?? heroNumbers.gwId ?? upcomingGwId ?? 1;
-  const starCount = Math.max(exclusiveTotal, 140);
 
   const [nowMs, setNowMs] = useState<number | null>(null);
 
@@ -85,62 +69,6 @@ export function HomeToolHero({
     deadlineGw && nowMs !== null
       ? computeRemaining(deadlineGw.deadlineTime, nowMs)
       : null;
-
-  const topCs = heroNumbers.topCleanSheet;
-  const topScorer = heroNumbers.topGoalScorer;
-  const topMover = heroNumbers.topPriceMover;
-  const nextMatch = heroNumbers.nextFixture;
-
-  const topCsClubLabel = topCs
-    ? clubDisplayName(
-        {
-          name: topCs.nameEn,
-          shortName: topCs.shortName,
-          nameAr: topCs.nameAr,
-          shortNameAr: topCs.shortNameAr,
-        },
-        locale,
-        dict
-      )
-    : null;
-
-  const topScorerName = topScorer
-    ? locale === "ar"
-      ? topScorer.webNameAr || topScorer.webName
-      : topScorer.webName
-    : null;
-
-  const topMoverName = topMover
-    ? locale === "ar"
-      ? topMover.webNameAr || topMover.webName
-      : topMover.webName
-    : null;
-
-  const nextHomeLabel = nextMatch
-    ? clubCompactName(
-        {
-          name: nextMatch.homeNameEn,
-          shortName: nextMatch.homeShort,
-          nameAr: nextMatch.homeNameAr,
-          shortNameAr: nextMatch.homeShortAr,
-        },
-        locale,
-        dict
-      )
-    : null;
-
-  const nextAwayLabel = nextMatch
-    ? clubCompactName(
-        {
-          name: nextMatch.awayNameEn,
-          shortName: nextMatch.awayShort,
-          nameAr: nextMatch.awayNameAr,
-          shortNameAr: nextMatch.awayShortAr,
-        },
-        locale,
-        dict
-      )
-    : null;
 
   const countdownUnits = [
     {
@@ -168,21 +96,15 @@ export function HomeToolHero({
   const notifyHref = telegramBotUrl ?? localePath(locale, "/profile");
   const isExternalNotify = Boolean(telegramBotUrl);
 
-  const quickTools = [
-    { href: "/price-changes", label: v5.quickMorePrices },
-    { href: "/studio", label: v5.quickMoreStudio },
-    { href: "/ask", label: v5.quickMoreAsk },
-  ];
-
   return (
     <section
       aria-label={v5.toolsAriaLabel}
       className="home-v5-hero relative overflow-hidden text-white"
     >
-      {/* Subtle Geometric Football Pitch Lines Backdrop (Zero AI Blobs) */}
+      {/* Subtle Geometric Football Pitch Lines Backdrop */}
       <svg
         aria-hidden="true"
-        viewBox="0 0 1200 420"
+        viewBox="0 0 1200 360"
         fill="none"
         preserveAspectRatio="xMidYMid slice"
         className="pointer-events-none absolute inset-0 size-full opacity-10"
@@ -191,41 +113,41 @@ export function HomeToolHero({
           x1="600"
           y1="0"
           x2="600"
-          y2="420"
+          y2="360"
           stroke="currentColor"
           strokeWidth="1"
           className="text-white"
         />
         <circle
           cx="600"
-          cy="210"
-          r="92"
+          cy="185"
+          r="86"
           stroke="currentColor"
           strokeWidth="1"
           className="text-pitch"
         />
         <circle
           cx="600"
-          cy="210"
-          r="4"
+          cy="185"
+          r="3.5"
           fill="currentColor"
           className="text-pitch"
         />
         <rect
           x="24"
-          y="78"
-          width="150"
-          height="264"
+          y="64"
+          width="145"
+          height="232"
           rx="2"
           stroke="currentColor"
           strokeWidth="1"
           className="text-white"
         />
         <rect
-          x="1026"
-          y="78"
-          width="150"
-          height="264"
+          x="1031"
+          y="64"
+          width="145"
+          height="232"
           rx="2"
           stroke="currentColor"
           strokeWidth="1"
@@ -239,7 +161,6 @@ export function HomeToolHero({
       {deadlineGw ? (
         <div className="home-v6-deadline-strip relative z-10">
           <Container className="flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between">
-            {/* Start: Live Indicator + GW Deadline Title */}
             <div className="flex items-center justify-between gap-3 sm:justify-start">
               <div className="flex items-center gap-2">
                 <span
@@ -256,7 +177,6 @@ export function HomeToolHero({
                 </span>
               </div>
 
-              {/* Mobile-Inline Get Notified CTA */}
               {isExternalNotify ? (
                 <a
                   href={notifyHref}
@@ -278,7 +198,6 @@ export function HomeToolHero({
               )}
             </div>
 
-            {/* Center/End: 4 Branded Countdown Boxes + Desktop Get Notified */}
             <div className="flex items-center justify-between gap-3 sm:justify-end">
               {!countdown?.expired ? (
                 <div className="grid w-full grid-cols-4 gap-1.5 sm:flex sm:w-auto sm:items-center sm:gap-2">
@@ -326,317 +245,40 @@ export function HomeToolHero({
       ) : null}
 
       {/* ================================================================= */}
-      {/* HERO BODY: Crisp Headline + 4 Live Interactive Feature Widgets    */}
+      {/* CALM HERO COPY + FACEBOOK 214K+ SOCIAL PROOF (Zero Clutter)       */}
       {/* ================================================================= */}
-      <Container className="relative z-10 py-6 sm:py-7 lg:py-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-2xl">
-            <h1 className="home-display-title text-xl text-white sm:text-2xl lg:text-3xl">
-              {v5.heroTitle}
-            </h1>
-            <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
-              {v5.heroSubtitle}
-            </p>
-          </div>
-
-          {/* Quiet Secondary Tool Links */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {quickTools.map((tool) => (
-              <Link
-                key={tool.href}
-                href={localePath(locale, tool.href)}
-                className="home-v5-chip inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
-              >
-                {tool.label}
-              </Link>
-            ))}
-          </div>
-        </div>
-
-        {/* 4 Eye-Catching Live Mini-Widgets Grid */}
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {/* WIDGET 1: Live Rank */}
-          <Link
-            href={localePath(locale, "/live")}
-            className="home-v6-widget group flex flex-col justify-between rounded-2xl p-3.5 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+      <Container className="relative z-10 pt-6 pb-14 sm:pt-8 sm:pb-16 lg:pt-9 lg:pb-18">
+        <div className="max-w-2xl">
+          {/* Sleek Facebook Community Badge */}
+          <a
+            href={FACEBOOK_PAGE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="home-v7-fb-pill inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-xs focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
           >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <TrendingUp
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-pitch"
-                  />
-                  <h2 className="text-sm font-bold text-white">
-                    {v5.widgetLiveTitle}
-                  </h2>
-                </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-pitch/15 px-2 py-0.5 text-chart-axis font-bold text-pitch">
-                  <span
-                    aria-hidden="true"
-                    className="size-1.5 rounded-full bg-pitch"
-                  />
-                  {v5.widgetLiveBadge}
-                </span>
-              </div>
+            <FacebookSocialIcon className="size-3.5 shrink-0 text-sky-bright" />
+            <span className="font-semibold text-white">
+              {v5.facebookFollowLabel}
+            </span>
+            <span aria-hidden="true" className="h-3 w-px bg-white/15" />
+            <span className="font-bold tabular-nums text-pitch">
+              {v5.facebookFollowersCount}
+            </span>
+            <ExternalLink
+              aria-hidden="true"
+              className="size-3 shrink-0 text-slate-400 rtl:-scale-x-100"
+            />
+          </a>
 
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                {v5.widgetLiveDesc}
-              </p>
-            </div>
+          {/* Primary Headline */}
+          <h1 className="home-display-title mt-4 text-xl text-white sm:text-2xl lg:text-3xl">
+            {v5.heroTitle}
+          </h1>
 
-            {/* Live Next-Match Broadcast Strip */}
-            <div className="home-v6-widget-inner mt-3.5 rounded-xl px-3 py-2.5">
-              <div className="flex items-center justify-between gap-2 text-chart-axis font-medium text-slate-400">
-                <span>{format(v5.widgetLiveMetricLabel, { gw: displayGw })}</span>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="size-3.5 text-slate-500 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-pitch rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-                />
-              </div>
-              {nextMatch && nextHomeLabel && nextAwayLabel ? (
-                <div className="mt-2 flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <TeamBadge
-                      code={nextMatch.homeCode}
-                      shortName={nextMatch.homeShort}
-                      className="size-4 shrink-0"
-                    />
-                    <span className="truncate text-xs font-bold text-white">
-                      {nextHomeLabel}
-                    </span>
-                    <span className="text-micro text-slate-500">
-                      {"×" /* i18n-exempt: match separator */}
-                    </span>
-                    <span className="truncate text-xs font-bold text-white">
-                      {nextAwayLabel}
-                    </span>
-                    <TeamBadge
-                      code={nextMatch.awayCode}
-                      shortName={nextMatch.awayShort}
-                      className="size-4 shrink-0"
-                    />
-                  </div>
-                  {nextMatch.kickoffTime ? (
-                    <LocalTime
-                      iso={nextMatch.kickoffTime}
-                      locale={locale}
-                      variant="time"
-                      className="shrink-0 text-micro font-bold tabular-nums text-pitch"
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          </Link>
-
-          {/* WIDGET 2: Team Planner */}
-          <Link
-            href={localePath(locale, "/planner")}
-            className="home-v6-widget group flex flex-col justify-between rounded-2xl p-3.5 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <ClipboardList
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-pitch"
-                  />
-                  <h2 className="text-sm font-bold text-white">
-                    {v5.widgetPlannerTitle}
-                  </h2>
-                </div>
-                <span className="rounded-full bg-white/10 px-2 py-0.5 text-chart-axis font-semibold text-slate-200">
-                  {v5.widgetPlannerBadge}
-                </span>
-              </div>
-
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                {v5.widgetPlannerDesc}
-              </p>
-            </div>
-
-            {/* Mini Pitch Captain Threat Preview */}
-            <div className="home-v6-pitch-mini mt-3.5 rounded-xl px-3 py-2">
-              <div className="flex items-center justify-between gap-2 text-chart-axis font-medium text-slate-300">
-                <span>
-                  {format(v5.widgetPlannerCaptainLabel, { gw: displayGw })}
-                </span>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="size-3.5 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-pitch rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-                />
-              </div>
-
-              {topScorer && topScorerName ? (
-                <div className="mt-1.5 flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <div className="relative shrink-0">
-                      <PlayerImage
-                        code={topScorer.code}
-                        alt=""
-                        size={40}
-                        className="size-8 rounded-full bg-navy-deep ring-1 ring-pitch/50"
-                      />
-                      <span className="absolute -end-1 -bottom-0.5 inline-flex size-4 items-center justify-center rounded-full bg-pitch text-chart-axis font-black text-navy-deep">
-                        {"C" /* i18n-exempt: universal FPL captain marker */}
-                      </span>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-white">
-                        {topScorerName}
-                      </p>
-                      <p className="text-chart-axis text-slate-300">
-                        {topScorer.teamShort}
-                      </p>
-                    </div>
-                  </div>
-                  <span
-                    dir="ltr"
-                    className="shrink-0 rounded-md bg-pitch/20 px-2 py-0.5 text-xs font-extrabold tabular-nums text-pitch"
-                  >
-                    {topScorer.goalPct}%
-                  </span>
-                </div>
-              ) : null}
-            </div>
-          </Link>
-
-          {/* WIDGET 3: Expected Data & Price Changes */}
-          <Link
-            href={localePath(locale, "/expected-data")}
-            className="home-v6-widget group flex flex-col justify-between rounded-2xl p-3.5 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <BarChart3
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-sky-bright"
-                  />
-                  <h2 className="text-sm font-bold text-white">
-                    {v5.widgetExpectedTitle}
-                  </h2>
-                </div>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="size-3.5 text-slate-500 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-pitch rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-                />
-              </div>
-
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                {v5.widgetExpectedDesc}
-              </p>
-            </div>
-
-            {/* Live Clean Sheet + Price Mover Readout */}
-            <div className="home-v6-widget-inner mt-3.5 divide-y divide-white/8 rounded-xl px-3">
-              {topCs && topCsClubLabel ? (
-                <div className="flex items-center justify-between gap-2 py-2">
-                  <span className="text-chart-axis text-slate-400">
-                    {v5.gwNumCleanSheet}
-                  </span>
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <TeamBadge
-                      code={topCs.teamCode}
-                      shortName={topCs.shortName}
-                      className="size-4 shrink-0"
-                    />
-                    <span className="truncate text-xs font-bold text-white">
-                      {topCsClubLabel}
-                    </span>
-                    <span
-                      dir="ltr"
-                      className="shrink-0 text-xs font-extrabold tabular-nums text-pitch"
-                    >
-                      {topCs.cleanSheetPct}%
-                    </span>
-                  </span>
-                </div>
-              ) : null}
-
-              {topMover && topMoverName ? (
-                <div className="flex items-center justify-between gap-2 py-2">
-                  <span className="text-chart-axis text-slate-400">
-                    {topMover.direction === "rise"
-                      ? v5.gwNumPriceRise
-                      : v5.gwNumPriceFall}
-                  </span>
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-xs font-bold text-white">
-                      {topMoverName}
-                    </span>
-                    <span
-                      dir="ltr"
-                      className={cn(
-                        "shrink-0 text-xs font-extrabold tabular-nums",
-                        topMover.direction === "rise"
-                          ? "text-pitch"
-                          : "text-danger"
-                      )}
-                    >
-                      {topMover.direction === "rise"
-                        ? "+£0.1 ▲" /* i18n-exempt: universal FPL price tick */
-                        : "-£0.1 ▼" /* i18n-exempt: universal FPL price tick */}
-                    </span>
-                  </span>
-                </div>
-              ) : null}
-            </div>
-          </Link>
-
-          {/* WIDGET 4: Exclusive Teams */}
-          <Link
-            href={localePath(locale, "/exclusive-teams")}
-            className="home-v6-widget group flex flex-col justify-between rounded-2xl p-3.5 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Users
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-gold"
-                  />
-                  <h2 className="text-sm font-bold text-white">
-                    {v5.widgetExclusiveTitle}
-                  </h2>
-                </div>
-                <span
-                  dir="ltr"
-                  className="rounded-full bg-gold/15 px-2 py-0.5 text-chart-axis font-extrabold tabular-nums text-gold"
-                >
-                  {format(v5.widgetExclusiveBadge, { count: starCount })}
-                </span>
-              </div>
-
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                {v5.widgetExclusiveDesc}
-              </p>
-            </div>
-
-            {/* Overlapping Real Exclusive Star Avatars */}
-            <div className="home-v6-widget-inner mt-3.5 flex items-center justify-between gap-2 rounded-xl px-3 py-2">
-              <div className="flex items-center">
-                {exclusiveStars.slice(0, 4).map((star, idx) => (
-                  <ExclusiveStarAvatar
-                    key={star.slug}
-                    photoUrl={star.photoUrl}
-                    avatarKey={star.avatarKey}
-                    alt={locale === "ar" ? star.nameAr : star.nameEn}
-                    shape="circle"
-                    className={cn(
-                      "size-8 ring-2 ring-home-hero-surface",
-                      idx > 0 && "-ms-2"
-                    )}
-                  />
-                ))}
-              </div>
-              <ArrowRight
-                aria-hidden="true"
-                className="size-4 shrink-0 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-pitch rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-              />
-            </div>
-          </Link>
+          {/* Calm Subtitle */}
+          <p className="mt-2.5 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+            {v5.heroSubtitle}
+          </p>
         </div>
       </Container>
     </section>
