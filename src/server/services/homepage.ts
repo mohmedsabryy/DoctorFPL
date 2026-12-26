@@ -437,9 +437,58 @@ const EMPTY_EXCLUSIVE_BUNDLE: ExclusiveSpotlightBundle = {
   },
 };
 
+const CURATED_HOME_FEATURED_SLUGS: readonly string[] = [
+  "world-no-1",
+  "lets-talk-fpl",
+  "marwan-serry",
+  "mohamed-hany",
+  "emad-tornado",
+  "harvey-barnes",
+  "ben-crellin",
+];
+
+const CURATED_HOME_CATEGORY_SLUGS: Readonly<
+  Record<ExclusiveCategoryKey, readonly string[]>
+> = {
+  ARAB_CREATORS: [
+    "emad-tornado",
+    "marwan-serry",
+    "youssef-osman",
+    "dr-mohamed-abdou",
+    "ahmed-essam-erza3",
+    "tareq-aljalahmah",
+    "dr-sameh-fantastic-fantasy",
+  ],
+  ALL_TIME: [
+    "ben-crellin",
+    "fabio-borges",
+    "tom-dollimore",
+    "ahmed-shaheen",
+    "jovan-popovic",
+    "john-walsh",
+  ],
+  FOOTBALLERS: [
+    "mohamed-hany",
+    "harvey-barnes",
+    "morgan-rogers",
+    "alfie-haaland",
+    "tammy-abraham",
+    "mcginn",
+    "amr-el-solia",
+  ],
+  FPL_CREATORS: [
+    "world-no-1",
+    "lets-talk-fpl",
+    "fpl-harry",
+    "big-man-bakar",
+    "fpl-focal",
+    "fpl-mate",
+  ],
+};
+
 /**
- * Picks spotlight Exclusive Teams stars (featured + per-category interactive
- * shelf) with ZERO manager-ID exposure.
+ * Picks spotlight Exclusive Teams stars (curated high-pull Featured 4 +
+ * curated Top 4 per category) with ZERO manager-ID exposure.
  */
 async function loadHomepageExclusiveSpotlight(
   config: HomepageConfig
@@ -474,6 +523,8 @@ async function loadHomepageExclusiveSpotlight(
 
     if (raw.length === 0) return EMPTY_EXCLUSIVE_BUNDLE;
 
+    const bySlug = new Map(raw.map((r) => [r.slug, r]));
+
     const toDto = (row: (typeof raw)[number]): HomeExclusiveStarItem => {
       const latest = row.gws[0] ?? null;
       const cat = row.category as ExclusiveCategoryKey;
@@ -495,10 +546,37 @@ async function loadHomepageExclusiveSpotlight(
     };
 
     const pickForCategory = (cat: ExclusiveCategoryKey): HomeExclusiveStarItem[] => {
-      const matching = raw.filter((r) => r.category === cat);
-      const withPhoto = matching.filter((r) => Boolean(r.photoUrl));
-      const withoutPhoto = matching.filter((r) => !r.photoUrl);
-      return [...withPhoto, ...withoutPhoto].slice(0, 4).map(toDto);
+      const chosen: (typeof raw)[number][] = [];
+      const used = new Set<string>();
+
+      for (const slug of CURATED_HOME_CATEGORY_SLUGS[cat]) {
+        const hit = bySlug.get(slug);
+        if (hit && hit.category === cat && !used.has(hit.slug)) {
+          used.add(hit.slug);
+          chosen.push(hit);
+          if (chosen.length >= 4) break;
+        }
+      }
+
+      if (chosen.length < 4) {
+        const remaining = raw
+          .filter((r) => r.category === cat && !used.has(r.slug))
+          .sort((a, b) => {
+            if (cat === "ALL_TIME") {
+              return (a.allTimeRank ?? 999) - (b.allTimeRank ?? 999);
+            }
+            const aPhoto = a.photoUrl ? 1 : 0;
+            const bPhoto = b.photoUrl ? 1 : 0;
+            return bPhoto - aPhoto || a.sortOrder - b.sortOrder;
+          });
+        for (const r of remaining) {
+          used.add(r.slug);
+          chosen.push(r);
+          if (chosen.length >= 4) break;
+        }
+      }
+
+      return chosen.slice(0, 4).map(toDto);
     };
 
     const byCategory = {
@@ -514,7 +592,6 @@ async function loadHomepageExclusiveSpotlight(
       config.insider.exclusiveMode === "manual" &&
       config.insider.pinnedExclusiveSlugs.length > 0
     ) {
-      const bySlug = new Map(raw.map((r) => [r.slug, r]));
       featured = config.insider.pinnedExclusiveSlugs
         .map((s) => bySlug.get(s))
         .filter((r): r is (typeof raw)[number] => Boolean(r))
@@ -528,25 +605,29 @@ async function loadHomepageExclusiveSpotlight(
     }
 
     if (featured.length === 0) {
-      const order: ExclusiveCategoryKey[] = [
-        "ARAB_CREATORS",
-        "ALL_TIME",
-        "FOOTBALLERS",
-        "FPL_CREATORS",
-      ];
       const used = new Set<string>();
-      for (const cat of order) {
-        const first = byCategory[cat][0];
-        if (first) {
-          used.add(first.slug);
-          featured.push(first);
+      for (const slug of CURATED_HOME_FEATURED_SLUGS) {
+        const hit = bySlug.get(slug);
+        if (hit && !used.has(hit.slug)) {
+          used.add(hit.slug);
+          featured.push(toDto(hit));
+          if (featured.length >= 4) break;
         }
       }
       if (featured.length < 4) {
-        for (const r of raw) {
-          if (used.has(r.slug)) continue;
-          used.add(r.slug);
-          featured.push(toDto(r));
+        const fallbackOrder: ExclusiveCategoryKey[] = [
+          "FPL_CREATORS",
+          "ARAB_CREATORS",
+          "FOOTBALLERS",
+          "ALL_TIME",
+        ];
+        for (const cat of fallbackOrder) {
+          for (const star of byCategory[cat]) {
+            if (used.has(star.slug)) continue;
+            used.add(star.slug);
+            featured.push(star);
+            if (featured.length >= 4) break;
+          }
           if (featured.length >= 4) break;
         }
       }

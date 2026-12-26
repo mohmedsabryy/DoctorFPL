@@ -538,8 +538,8 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.exclCatCreators` | FPL Creators | خبراء الفانتازي |
 | `home.v5.exclGwPtsPill` | {pts} pts | {pts} نقطة |
 | `home.v5.exclLiveSquadTag` | Live Squad | تشكيلة حية |
-| `home.v5.exclCardCtaGw` | GW {gw} XI & Captain | تشكيلة وكابتن ج{gw} |
-| `home.v5.exclCardCtaGeneric` | View XI & Captain | شاهد التشكيلة والكابتن |
+| `home.v5.exclCardCtaGw` | View GW {gw} XI | تشكيلة ج{gw} |
+| `home.v5.exclCardCtaGeneric` | View Squad | عرض التشكيلة |
 | `home.v5.exclMoreSquadsStrip` | +{count} more squads · Live transfers, captaincy & chip history | +{count} تشكيلة أخرى · التبديلات، الكابتن، وسجل الخواص لكل نجم |
 | `home.v5.exclExploreAllStrip` | Browse all Exclusive Teams, transfers & captain picks | تصفح كل التشكيلات الحصرية والتبديلات وخيارات الكابتن |
 | `home.v5.studioKicker` | FREE GRAPHIC STUDIO | استوديو تصميم مجاني |
@@ -548,6 +548,8 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.studioPrimaryCta` | Open Doctor Studio | افتح دكتور ستوديو |
 | `home.v5.studioSecondaryCta` | Player Form Compare | مقارنة فورمة لاعبين |
 | `home.v5.studioMockBrand` | DOCTOR FPL | DOCTOR FPL |
+| `home.v5.studioMockFormTag` | FORM | FORM |
+| `home.v5.studioMockSquadTag` | XI SQUAD | XI SQUAD |
 | `home.v5.studioMockHdTag` | HD PNG | HD PNG |
 | `home.v5.studioMockUnknown` | ?? | ?? |
 | `home.v5.studioMockGwShort` | GW{gw} | GW{gw} |
@@ -5917,4 +5919,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6200 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6202 keys, generated from `src/i18n/dictionaries/en.ts`._
