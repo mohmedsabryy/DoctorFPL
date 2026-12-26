@@ -38,9 +38,7 @@ import type {
   DoctorCaptainPick,
   DoctorCaptainReasonKind,
   DoctorComboPlan,
-  DoctorComboPlanKind,
   DoctorRouteTimingKind,
-  DoctorStrategyStyle,
   DoctorSuggestReport,
   DoctorTargetRouteKind,
   DoctorTransferLeg,
@@ -135,6 +133,10 @@ function legReasonLabel(
       return reasons.captainUpgrade;
     case "dgw_target":
       return reasons.dgwTarget;
+    case "odds_goal_threat":
+      return reasons.oddsGoalThreat;
+    case "odds_clean_sheet":
+      return reasons.oddsCleanSheet;
     case "oop_attacker":
       return reasons.oopAttacker;
     case "defcon_floor":
@@ -169,6 +171,8 @@ function captainReasonLabel(
   switch (kind) {
     case "dgw_standout":
       return reasons.dgwStandout;
+    case "odds_goal_machine":
+      return reasons.oddsGoalMachine;
     case "home_banker":
       return reasons.homeBanker;
     case "template_shield":
@@ -193,24 +197,6 @@ function captainReasonLabel(
       return reasons.greenFixturePunt;
     case "lowest_own_attacker":
       return reasons.lowestOwnAttacker;
-  }
-}
-
-function planKindLabel(
-  kind: DoctorComboPlanKind,
-  plansCopy: ReturnType<
-    typeof getDictionary
-  >["planner"]["doctorSuggest"]["plans"]
-): string {
-  switch (kind) {
-    case "primary_optimal":
-      return plansCopy.kindOptimal;
-    case "funding_combo":
-      return plansCopy.kindFunding;
-    case "save_ft_single":
-      return plansCopy.kindSaveFt;
-    case "tactical_alt":
-      return plansCopy.kindAlt;
   }
 }
 
@@ -439,20 +425,37 @@ function LegComparisonBlock({
   const deltaTenths = leg.priceDeltaTenths;
   const deltaSign = deltaTenths > 0 ? "+" : deltaTenths < 0 ? "-" : "";
   const absDeltaStr = (Math.abs(deltaTenths) / 10).toFixed(1);
+  const oddsProofText =
+    leg.inPlayer.position.id >= 3 && typeof leg.inAnytimeGoalPct === "number"
+      ? format(dsCopy.plans.oddsGoalTag, { pct: leg.inAnytimeGoalPct })
+      : leg.inPlayer.position.id <= 2 && typeof leg.inCleanSheetPct === "number"
+        ? format(dsCopy.plans.oddsCsTag, { pct: leg.inCleanSheetPct })
+        : leg.inPlayer.position.id >= 3 && typeof leg.inTeamXg === "number"
+          ? format(dsCopy.captaincy.oddsTeamXgChip, {
+              xg: leg.inTeamXg.toFixed(1),
+            })
+          : null;
 
   return (
     <div className="rounded-xl border border-border/80 bg-slate-50/70 p-2.5">
-      {/* Why Pill + Price Delta */}
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 rounded-md bg-navy/8 px-2 py-0.5 text-chip-gw font-extrabold text-navy">
-          <Zap aria-hidden="true" className="size-3 text-pitch-strong" />
-          <span>{reasonText}</span>
-        </span>
+      {/* Crisp 1-Line Reason + Live Odds Proof + Price Delta */}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 rounded-md bg-navy/8 px-2 py-0.5 text-chip-gw font-extrabold text-navy">
+            <Zap aria-hidden="true" className="size-3 shrink-0 text-pitch-strong" />
+            <span className="truncate">{reasonText}</span>
+          </span>
+          {oddsProofText ? (
+            <span className="rounded-md bg-pitch-soft px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong tabular-nums">
+              {oddsProofText}
+            </span>
+          ) : null}
+        </div>
         {deltaTenths !== 0 ? (
           <span
             dir="ltr"
             className={cn(
-              "font-heading text-chip-gw font-extrabold tabular-nums",
+              "shrink-0 font-heading text-chip-gw font-extrabold tabular-nums",
               deltaTenths < 0 ? "text-pitch-strong" : "text-muted-foreground"
             )}
           >
@@ -765,7 +768,29 @@ function CaptainPickCard({
           </span>
         </button>
 
-        <p className="mt-2 truncate text-chip-gw font-semibold text-muted-foreground">
+        {/* Live Bookmaker Odds Proof Row (Anytime Scorer %, Team xG, or Clean Sheet %) */}
+        {typeof pick.anytimeGoalPct === "number" ||
+        typeof pick.cleanSheetPct === "number" ||
+        (typeof pick.teamXg === "number" && pick.node.player.position.id >= 3) ? (
+          <div className="mt-2 flex flex-wrap items-center gap-1">
+            {typeof pick.anytimeGoalPct === "number" ? (
+              <span className="rounded-md bg-pitch-soft px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong tabular-nums">
+                {format(capCopy.oddsGoalChip, { pct: pick.anytimeGoalPct })}
+              </span>
+            ) : typeof pick.cleanSheetPct === "number" ? (
+              <span className="rounded-md bg-pitch-soft px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong tabular-nums">
+                {format(capCopy.oddsCsChip, { pct: pick.cleanSheetPct })}
+              </span>
+            ) : null}
+            {typeof pick.teamXg === "number" && pick.node.player.position.id >= 3 ? (
+              <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-bold text-navy/80 tabular-nums">
+                {format(capCopy.oddsTeamXgChip, { xg: pick.teamXg.toFixed(1) })}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        <p className="mt-1.5 truncate text-chip-gw font-semibold text-muted-foreground">
           {reasonText}
         </p>
       </div>
@@ -804,7 +829,6 @@ export function DoctorSuggestPanel({
   isMilpLoading = false,
   onToggleDoctorLock,
   onToggleDoctorExclude,
-  onChangeDoctorStyle,
   onClearDoctorConstraints,
   priceSignalsById,
   plannedChipsByGw,
@@ -824,12 +848,14 @@ export function DoctorSuggestPanel({
   isMilpLoading?: boolean;
   onToggleDoctorLock?: (playerId: number) => void;
   onToggleDoctorExclude?: (playerId: number) => void;
-  onChangeDoctorStyle?: (style: DoctorStrategyStyle) => void;
   onClearDoctorConstraints?: () => void;
   priceSignalsById?: PlannerPriceSignalMap;
   plannedChipsByGw?: Partial<Record<number, FplChipCode | null>>;
   isFreeSetupGw: boolean;
-  onExecuteComboMoves: (moves: ReadonlyArray<PlannerTransferMove>) => void;
+  onExecuteComboMoves: (
+    moves: ReadonlyArray<PlannerTransferMove>,
+    options?: { autoOptimizeLineup?: boolean }
+  ) => void;
   onSwapStarterBench: (starterId: number, benchId: number) => boolean;
   onMakeCaptain: (playerId: number) => void;
   onMakeViceCaptain?: (playerId: number) => void;
@@ -851,13 +877,13 @@ export function DoctorSuggestPanel({
   const [unlockPosFilter, setUnlockPosFilter] = useState<UnlockPosFilter>(0);
   const [selectedTargetId, setSelectedTargetId] = useState<number | null>(null);
   const [roadmapOpen, setRoadmapOpen] = useState(false);
+  const [confirmPlanKey, setConfirmPlanKey] = useState<string | null>(null);
+  const [confirmAutoLineup, setConfirmAutoLineup] = useState(false);
 
   const playerByIdMap = useMemo(
     () => new Map(dataset.players.map((p) => [p.id, p])),
     [dataset.players]
   );
-  const activeStyle: DoctorStrategyStyle =
-    doctorConstraints?.style ?? "balanced";
   const lockedIds = useMemo(
     () => doctorConstraints?.lockedPlayerIds ?? [],
     [doctorConstraints?.lockedPlayerIds]
@@ -1175,62 +1201,143 @@ export function DoctorSuggestPanel({
     );
   };
 
+  const renderApprovalBar = ({
+    confirmKey,
+    moves,
+    movesSummary,
+    bankAfterTenths,
+    ctaLabel,
+    defaultAutoLineup = false,
+  }: {
+    confirmKey: string;
+    moves: ReadonlyArray<PlannerTransferMove>;
+    movesSummary: ReadonlyArray<{ outName: string; inName: string }>;
+    bankAfterTenths: number;
+    ctaLabel: string;
+    defaultAutoLineup?: boolean;
+  }) => {
+    const isConfirming = confirmPlanKey === confirmKey;
+    if (!isConfirming) {
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            setConfirmAutoLineup(defaultAutoLineup);
+            setConfirmPlanKey(confirmKey);
+          }}
+          className="btn-tactile-pitch mt-3 inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          <Check aria-hidden="true" className="size-3.5 shrink-0 stroke-3" />
+          <span>{ctaLabel}</span>
+        </button>
+      );
+    }
+
+    return (
+      <div className="doctor-panel-enter mt-3 rounded-xl border border-pitch-strong/35 bg-pitch-soft/55 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-extrabold text-navy">
+            {dsCopy.plans.confirmHeading}
+          </span>
+          <span className="font-heading text-chip-gw font-bold text-navy/80 tabular-nums">
+            {format(dsCopy.plans.bankAfterSub, {
+              value: (bankAfterTenths / 10).toFixed(1),
+            })}
+          </span>
+        </div>
+
+        <div className="mt-1.5 space-y-1">
+          {movesSummary.slice(0, 4).map((row, idx) => (
+            <div
+              key={`${confirmKey}-sum-${idx}`}
+              className="flex items-center gap-1.5 text-chip-gw font-bold text-navy"
+            >
+              <span dir="ltr" className="truncate text-muted-foreground line-through">
+                {row.outName}
+              </span>
+              <ArrowRight
+                aria-hidden="true"
+                className="size-3 shrink-0 text-pitch-strong rtl:rotate-180"
+              />
+              <span dir="ltr" className="truncate font-extrabold text-navy">
+                {row.inName}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-chip-gw font-semibold text-navy/85 select-none">
+          <input
+            type="checkbox"
+            checked={confirmAutoLineup}
+            onChange={(e) => setConfirmAutoLineup(e.target.checked)}
+            className="size-3.5 cursor-pointer rounded accent-navy"
+          />
+          <span>{dsCopy.plans.confirmOptimizeLabel}</span>
+        </label>
+
+        <div className="mt-2.5 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmPlanKey(null);
+              onExecuteComboMoves(moves, {
+                autoOptimizeLineup: confirmAutoLineup,
+              });
+            }}
+            className="btn-tactile-pitch inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985]"
+          >
+            <Check aria-hidden="true" className="size-3.5 stroke-3" />
+            <span>{dsCopy.plans.confirmApplyCta}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmPlanKey(null)}
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-xl border border-border bg-white px-3 text-xs font-bold text-navy/80 transition-colors hover:bg-slate-100"
+          >
+            {dsCopy.plans.confirmCancelCta}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const renderPlanCard = (plan: DoctorComboPlan) => {
     const netVal = plan.horizonXiNetGain;
     const netSign = netVal >= 0 ? "+" : "";
     const gwSign = plan.gwXiNetGain >= 0 ? "+" : "";
-    const labelTitle =
-      plan.movesCount === 1 ? dsCopy.plans.planSingle : dsCopy.plans.planA;
-    const subTag =
-      plan.movesCount === 3
-        ? dsCopy.plans.kindMiniRebuild3
-        : planKindLabel(plan.planKind, dsCopy.plans);
+    const headerTitle =
+      plan.movesCount === 1
+        ? format(dsCopy.plans.gwMoveTitle, { gw })
+        : format(dsCopy.plans.gwMultiTitle, { gw, count: plan.movesCount });
+    const priceBadge = renderPriceUrgencyBadge(plan.legs, plan.bankAfterTenths);
 
     return (
       <div
         key={plan.id}
         className="doctor-plan-card doctor-panel-enter rounded-2xl p-3"
       >
-        {/* Top Plan Header + Big Tactile Apply CTA */}
+        {/* Clean 1-Line Card Header: Title + Single Cost Pill (Zero Badge Soup!) */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="font-sans text-xs font-extrabold text-navy">
-              {labelTitle}
-            </span>
-            <span className="rounded-md bg-navy/8 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-bold text-navy">
-              {subTag}
-            </span>
-            <span
-              className={cn(
-                "rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold tabular-nums",
-                plan.extraHitCost === 0
-                  ? "bg-pitch-soft text-pitch-strong"
-                  : "bg-gold-soft text-gold-strong"
-              )}
-            >
-              {plan.extraHitCost === 0
-                ? dsCopy.plans.freeTag
-                : format(dsCopy.plans.hitTag, { cost: plan.extraHitCost })}
-            </span>
-            {renderPriceUrgencyBadge(plan.legs, plan.bankAfterTenths)}
-          </div>
-
-          <button
-            type="button"
-            onClick={() =>
-              onExecuteComboMoves(
-                plan.legs.map((l) => ({
-                  outId: l.outPlayer.player.id,
-                  inId: l.inPlayer.id,
-                }))
-              )
-            }
-            className="btn-tactile-pitch inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+          <span className="font-sans text-xs font-extrabold text-navy">
+            {headerTitle}
+          </span>
+          <span
+            className={cn(
+              "shrink-0 rounded-md px-2 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold tabular-nums",
+              plan.extraHitCost === 0
+                ? "bg-pitch-soft text-pitch-strong"
+                : "bg-gold-soft text-gold-strong"
+            )}
           >
-            <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
-            <span>{dsCopy.plans.applyPlan}</span>
-          </button>
+            {plan.extraHitCost === 0
+              ? dsCopy.plans.freeTag
+              : format(dsCopy.plans.hitTag, { cost: plan.extraHitCost })}
+          </span>
         </div>
+
+        {/* Optional Single Urgent Price Alert Row */}
+        {priceBadge ? <div className="mt-1.5">{priceBadge}</div> : null}
 
         {/* Transfer Legs */}
         <div className="mt-2.5 space-y-2.5">
@@ -1302,6 +1409,26 @@ export function DoctorSuggestPanel({
             </span>
           </div>
         </div>
+
+        {/* Bottom Full-Width Review & Approval CTA */}
+        {renderApprovalBar({
+          confirmKey: plan.id,
+          moves: plan.legs.map((l) => ({
+            outId: l.outPlayer.player.id,
+            inId: l.inPlayer.id,
+          })),
+          movesSummary: plan.legs.map((l) => ({
+            outName: l.outPlayer.player.webName,
+            inName: l.inPlayer.webName,
+          })),
+          bankAfterTenths: plan.bankAfterTenths,
+          ctaLabel:
+            plan.movesCount === 1
+              ? dsCopy.plans.reviewApplyCta
+              : format(dsCopy.plans.reviewApplyMultiCta, {
+                  count: plan.movesCount,
+                }),
+        })}
       </div>
     );
   };
@@ -1384,98 +1511,64 @@ export function DoctorSuggestPanel({
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          TAB 1: GW PLAN — 3-SECOND COMPREHENSION (STYLE -> DECISION -> CAPTAIN)
+          TAB 1: GW PLAN — SINGLE UNIFIED DOCTOR BRAIN (DECISION -> CAPTAIN -> ROADMAP)
          ═══════════════════════════════════════════════════════════════════════ */}
       {subMode === "advice" ? (
         <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-3.5">
-          {/* Strategy Selector ABOVE the Verdict (Clear Cause -> Effect) */}
-          {onChangeDoctorStyle || hasActiveFilters ? (
-            <div className="space-y-2">
-              {onChangeDoctorStyle ? (
-                <div className="fdr-segmented-track grid grid-cols-3 gap-1 rounded-xl p-0.5">
-                  {(
-                    [
-                      { id: "safe", label: dsCopy.controls.styleSafe },
-                      { id: "balanced", label: dsCopy.controls.styleBalanced },
-                      {
-                        id: "differential",
-                        label: dsCopy.controls.styleDifferential,
-                      },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={activeStyle === opt.id}
-                      onClick={() => onChangeDoctorStyle(opt.id)}
-                      className={cn(
-                        "inline-flex h-8 cursor-pointer items-center justify-center rounded-lg px-2 text-chip-gw font-extrabold transition-all",
-                        activeStyle === opt.id
-                          ? "fdr-pill-active text-white"
-                          : "text-navy/70 hover:text-navy"
-                      )}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-
-              {hasActiveFilters ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {lockedIds.map((pid) => {
-                    const p = playerByIdMap.get(pid);
-                    if (!p) return null;
-                    return (
-                      <button
-                        key={`lock-${pid}`}
-                        type="button"
-                        onClick={() => onToggleDoctorLock?.(pid)}
-                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-navy/20 bg-navy/8 px-2 text-[length:var(--text-gw-sub)] font-extrabold text-navy transition-colors hover:bg-navy/15"
-                      >
-                        <Lock
-                          aria-hidden="true"
-                          className="size-2.5 text-pitch-strong"
-                        />
-                        <span>
-                          {format(dsCopy.controls.lockedChip, {
-                            name: p.webName,
-                          })}
-                        </span>
-                        <X aria-hidden="true" className="size-2.5 opacity-70" />
-                      </button>
-                    );
-                  })}
-                  {excludedIds.map((pid) => {
-                    const p = playerByIdMap.get(pid);
-                    if (!p) return null;
-                    return (
-                      <button
-                        key={`excl-${pid}`}
-                        type="button"
-                        onClick={() => onToggleDoctorExclude?.(pid)}
-                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-danger/25 bg-danger/10 px-2 text-[length:var(--text-gw-sub)] font-extrabold text-danger transition-colors hover:bg-danger/15"
-                      >
-                        <Ban aria-hidden="true" className="size-2.5" />
-                        <span>
-                          {format(dsCopy.controls.excludedChip, {
-                            name: p.webName,
-                          })}
-                        </span>
-                        <X aria-hidden="true" className="size-2.5 opacity-70" />
-                      </button>
-                    );
-                  })}
-                  {onClearDoctorConstraints ? (
-                    <button
-                      type="button"
-                      onClick={onClearDoctorConstraints}
-                      className="cursor-pointer px-1 text-[length:var(--text-gw-sub)] font-extrabold text-muted-foreground underline underline-offset-2 hover:text-navy"
-                    >
-                      {dsCopy.controls.clearAll}
-                    </button>
-                  ) : null}
-                </div>
+          {/* Active Lock / Exclude Refine Chips (Strictly When Manager Set Them) */}
+          {hasActiveFilters ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {lockedIds.map((pid) => {
+                const p = playerByIdMap.get(pid);
+                if (!p) return null;
+                return (
+                  <button
+                    key={`lock-${pid}`}
+                    type="button"
+                    onClick={() => onToggleDoctorLock?.(pid)}
+                    className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-navy/20 bg-navy/8 px-2 text-[length:var(--text-gw-sub)] font-extrabold text-navy transition-colors hover:bg-navy/15"
+                  >
+                    <Lock
+                      aria-hidden="true"
+                      className="size-2.5 text-pitch-strong"
+                    />
+                    <span>
+                      {format(dsCopy.controls.lockedChip, {
+                        name: p.webName,
+                      })}
+                    </span>
+                    <X aria-hidden="true" className="size-2.5 opacity-70" />
+                  </button>
+                );
+              })}
+              {excludedIds.map((pid) => {
+                const p = playerByIdMap.get(pid);
+                if (!p) return null;
+                return (
+                  <button
+                    key={`excl-${pid}`}
+                    type="button"
+                    onClick={() => onToggleDoctorExclude?.(pid)}
+                    className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-danger/25 bg-danger/10 px-2 text-[length:var(--text-gw-sub)] font-extrabold text-danger transition-colors hover:bg-danger/15"
+                  >
+                    <Ban aria-hidden="true" className="size-2.5" />
+                    <span>
+                      {format(dsCopy.controls.excludedChip, {
+                        name: p.webName,
+                      })}
+                    </span>
+                    <X aria-hidden="true" className="size-2.5 opacity-70" />
+                  </button>
+                );
+              })}
+              {onClearDoctorConstraints ? (
+                <button
+                  type="button"
+                  onClick={onClearDoctorConstraints}
+                  className="cursor-pointer px-1 text-[length:var(--text-gw-sub)] font-extrabold text-muted-foreground underline underline-offset-2 hover:text-navy"
+                >
+                  {dsCopy.controls.clearAll}
+                </button>
               ) : null}
             </div>
           ) : null}
@@ -1517,14 +1610,21 @@ export function DoctorSuggestPanel({
               {/* 1. Hero Decision Banner */}
               <div className="doctor-verdict-navy rounded-2xl p-3.5 text-white">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span
-                    className={cn(
-                      "rounded-md px-2 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold tracking-wide uppercase",
-                      verdictContent.pillClass
-                    )}
-                  >
-                    {format(dsCopy.verdict.badge, { gw })}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={cn(
+                        "rounded-md px-2 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold tracking-wide uppercase",
+                        verdictContent.pillClass
+                      )}
+                    >
+                      {format(dsCopy.verdict.badge, { gw })}
+                    </span>
+                    {report.oddsCoverageGw === gw ? (
+                      <span className="rounded-md bg-white/12 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-bold text-pitch">
+                        {dsCopy.verdict.oddsBackedBadge}
+                      </span>
+                    ) : null}
+                  </div>
 
                   <div className="flex items-center gap-1.5 text-[length:var(--text-gw-sub)] font-bold text-white/90 tabular-nums">
                     <span className="rounded-md bg-white/12 px-2 py-0.5">
@@ -1553,6 +1653,28 @@ export function DoctorSuggestPanel({
                 <p className="mt-1 text-xs leading-relaxed text-white/80">
                   {verdictContent.body}
                 </p>
+
+                {/* Half-1 Chip Expiry Alert (GW 17..19) */}
+                {report.expiringHalf1Chips &&
+                report.expiringHalf1Chips.length > 0 ? (
+                  <div className="mt-2.5 flex items-center gap-1.5 rounded-xl border border-gold/35 bg-gold/15 px-2.5 py-1.5 text-chip-gw font-bold text-white/95">
+                    <ShieldAlert
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0 text-gold"
+                    />
+                    <span className="truncate">
+                      {format(dsCopy.verdict.expiringChipsNote, {
+                        chips: report.expiringHalf1Chips
+                          .map((code) =>
+                            code === "3xc"
+                              ? chipsCopy.names.tripleCaptain
+                              : chipsCopy.names[code]
+                          )
+                          .join(" · "),
+                      })}
+                    </span>
+                  </div>
+                ) : null}
 
                 {/* 1-Tap Chip Activation CTA on Crisis Chip */}
                 {report.verdictKind === "crisis_chip" &&
@@ -1650,38 +1772,24 @@ export function DoctorSuggestPanel({
                     );
                     return (
                       <section className="doctor-plan-card rounded-2xl border border-pitch-strong/35 p-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1">
-                            <span className="inline-flex items-center gap-1 rounded-md bg-pitch-soft px-2 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong">
-                              <Layers
-                                aria-hidden="true"
-                                className="size-3 shrink-0"
-                              />
-                              <span>
-                                {rebuild.chip === "wildcard"
-                                  ? dsCopy.rebuild.wcBadge
-                                  : format(dsCopy.rebuild.fhBadge, { gw })}
-                              </span>
-                            </span>
-                            <p className="mt-1.5 text-xs font-extrabold text-navy tabular-nums">
-                              {format(dsCopy.rebuild.summary, {
-                                moves: rebuild.movesCount,
-                                kept: rebuild.keptCount,
-                              })}
-                            </p>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => onExecuteComboMoves(rebuild.moves)}
-                            className="btn-tactile-pitch inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-                          >
-                            <Sparkles
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-pitch-soft px-2 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong">
+                            <Layers
                               aria-hidden="true"
-                              className="size-3.5 shrink-0"
+                              className="size-3 shrink-0"
                             />
-                            <span>{dsCopy.rebuild.applyRebuild}</span>
-                          </button>
+                            <span>
+                              {rebuild.chip === "wildcard"
+                                ? dsCopy.rebuild.wcBadge
+                                : format(dsCopy.rebuild.fhBadge, { gw })}
+                            </span>
+                          </span>
+                          <p className="text-xs font-extrabold text-navy tabular-nums">
+                            {format(dsCopy.rebuild.summary, {
+                              moves: rebuild.movesCount,
+                              kept: rebuild.keptCount,
+                            })}
+                          </p>
                         </div>
 
                         {shownChanges.length > 0 ? (
@@ -1768,6 +1876,18 @@ export function DoctorSuggestPanel({
                             </span>
                           </div>
                         </div>
+
+                        {renderApprovalBar({
+                          confirmKey: `rebuild-${rebuild.chip}-${gw}`,
+                          moves: rebuild.moves,
+                          movesSummary: shownChanges.map((ch) => ({
+                            outName: ch.outPlayer.webName,
+                            inName: ch.inPlayer.webName,
+                          })),
+                          bankAfterTenths: rebuild.bankAfterTenths,
+                          ctaLabel: dsCopy.rebuild.applyRebuild,
+                          defaultAutoLineup: true,
+                        })}
                       </section>
                     );
                   })()
@@ -1868,23 +1988,7 @@ export function DoctorSuggestPanel({
                 </section>
               ) : null}
 
-              {/* 2D. Clean Calm Note When Rolling with Zero Pending Moves */}
-              {!report.chipRebuildPlan &&
-              report.comboPlans.length === 0 &&
-              !report.rollIntoNextGwTip &&
-              (report.verdictKind === "roll_ft" ||
-                report.verdictKind === "keep_squad" ||
-                report.verdictKind === "avoid_hit") ? (
-                <div className="flex items-center gap-2 rounded-xl border border-border/80 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-navy/80">
-                  <ShieldCheck
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-pitch-strong"
-                  />
-                  <span>{format(dsCopy.plans.rollCleanNote, { gw })}</span>
-                </div>
-              ) : null}
-
-              {/* 2E. Progressive Disclosure: 5-GW Roadmap Accordion */}
+              {/* 2D. Progressive Disclosure: 5-GW Roadmap Accordion (Zero Duplicate Roll Box!) */}
               {report.milpSummary && report.milpSummary.roadmap.length >= 2 ? (
                 <div className="overflow-hidden rounded-xl border border-border/80 bg-slate-50/80">
                   <button
@@ -2152,13 +2256,28 @@ export function DoctorSuggestPanel({
                       })}
                     </span>
                   </span>
-                  {shield.lockedProfitTenths >= 2 ? (
-                    <span className="rounded-md bg-white/85 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-bold text-navy tabular-nums">
-                      {format(dsCopy.holdShield.lockedValueNote, {
-                        profit: (shield.lockedProfitTenths / 10).toFixed(1),
-                      })}
-                    </span>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {typeof shield.nextCleanSheetPct === "number" ? (
+                      <span className="rounded-md bg-pitch-soft px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong tabular-nums">
+                        {format(dsCopy.holdShield.nextCsChip, {
+                          pct: shield.nextCleanSheetPct,
+                        })}
+                      </span>
+                    ) : typeof shield.nextAnytimeGoalPct === "number" ? (
+                      <span className="rounded-md bg-pitch-soft px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong tabular-nums">
+                        {format(dsCopy.holdShield.nextGoalChip, {
+                          pct: shield.nextAnytimeGoalPct,
+                        })}
+                      </span>
+                    ) : null}
+                    {shield.lockedProfitTenths >= 2 ? (
+                      <span className="rounded-md bg-white/85 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-bold text-navy tabular-nums">
+                        {format(dsCopy.holdShield.lockedValueNote, {
+                          profit: (shield.lockedProfitTenths / 10).toFixed(1),
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
 
                 <p className="mt-1 text-xs leading-snug font-semibold text-navy/85">
@@ -2656,12 +2775,15 @@ export function DoctorSuggestPanel({
                                           <button
                                             type="button"
                                             onClick={() =>
-                                              onExecuteComboMoves([
-                                                {
-                                                  outId: p.id,
-                                                  inId: rep.player.id,
-                                                },
-                                              ])
+                                              onExecuteComboMoves(
+                                                [
+                                                  {
+                                                    outId: p.id,
+                                                    inId: rep.player.id,
+                                                  },
+                                                ],
+                                                { autoOptimizeLineup: false }
+                                              )
                                             }
                                             className="btn-tactile-pitch inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg px-2.5 text-chip-gw font-extrabold transition-all active:translate-y-px active:scale-[0.985]"
                                           >
@@ -3128,47 +3250,25 @@ export function DoctorSuggestPanel({
                           <span className="rounded-md bg-navy/8 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-bold text-navy">
                             {routeKindLabel(route.routeKind, dsCopy.unlock)}
                           </span>
-                          <span
-                            className={cn(
-                              "rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold tabular-nums",
-                              route.extraHitCost === 0
-                                ? "bg-pitch-soft text-pitch-strong"
-                                : "bg-gold-soft text-gold-strong"
-                            )}
-                          >
-                            {route.extraHitCost === 0
-                              ? dsCopy.plans.freeTag
-                              : format(dsCopy.plans.hitTag, {
-                                  cost: route.extraHitCost,
-                                })}
-                          </span>
-                          {renderPriceUrgencyBadge(
-                            route.legs,
-                            route.bankAfterTenths
-                          )}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onExecuteComboMoves(
-                              route.legs.map((l) => ({
-                                outId: l.outPlayer.player.id,
-                                inId: l.inPlayer.id,
-                              }))
-                            )
-                          }
-                          className="btn-tactile-pitch inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985]"
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-md px-2 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold tabular-nums",
+                            route.extraHitCost === 0
+                              ? "bg-pitch-soft text-pitch-strong"
+                              : "bg-gold-soft text-gold-strong"
+                          )}
                         >
-                          <Sparkles
-                            aria-hidden="true"
-                            className="size-3.5 shrink-0"
-                          />
-                          <span>{dsCopy.unlock.applyRoute}</span>
-                        </button>
+                          {route.extraHitCost === 0
+                            ? dsCopy.plans.freeTag
+                            : format(dsCopy.plans.hitTag, {
+                                cost: route.extraHitCost,
+                              })}
+                        </span>
                       </div>
 
-                      <div className="mt-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <span
                           className={cn(
                             "inline-block rounded-md px-2 py-0.5 text-chip-gw font-extrabold",
@@ -3177,6 +3277,10 @@ export function DoctorSuggestPanel({
                         >
                           {timing.text}
                         </span>
+                        {renderPriceUrgencyBadge(
+                          route.legs,
+                          route.bankAfterTenths
+                        )}
                       </div>
 
                       <div className="mt-2.5 space-y-2">
@@ -3220,6 +3324,20 @@ export function DoctorSuggestPanel({
                           })}
                         </span>
                       </div>
+
+                      {renderApprovalBar({
+                        confirmKey: route.id,
+                        moves: route.legs.map((l) => ({
+                          outId: l.outPlayer.player.id,
+                          inId: l.inPlayer.id,
+                        })),
+                        movesSummary: route.legs.map((l) => ({
+                          outName: l.outPlayer.player.webName,
+                          inName: l.inPlayer.webName,
+                        })),
+                        bankAfterTenths: route.bankAfterTenths,
+                        ctaLabel: dsCopy.unlock.applyRoute,
+                      })}
                     </div>
                   );
                 })

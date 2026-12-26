@@ -11,6 +11,7 @@ import {
   computeIncomingSchedulePenalty,
   DEFAULT_DOCTOR_HORIZON_GWS,
   evaluateSquadGwProjection,
+  extractPlayerGwOddsMetrics,
   FPL_FINAL_GW,
   FPL_HIT_COST,
   FPL_MAX_FREE_TRANSFERS,
@@ -19,6 +20,7 @@ import {
   getPlayerGwXpts,
   getRemainingFreeTransfers,
   getTrueMatchupDifficulty,
+  hasUpcomingSpecialGw,
   isEligibleIncomingTransferTarget,
   isIncomingScheduleTrap,
   isPlayerOutInGw,
@@ -440,7 +442,9 @@ async function solveMultiGwMilpInternal({
 
   const t0 = Date.now();
   const gw0 = gwState.gameweekId;
-  const style: DoctorStrategyStyle = userConstraints?.style ?? "balanced";
+  // Unified single-mind Doctor Suggest brain (one authoritative optimal decision for every manager)
+  const style: DoctorStrategyStyle = "balanced";
+  const nearSpecialGw = hasUpcomingSpecialGw(dataset, gw0, 3);
   const isFreeHit = gwState.activeChip === "freehit";
   const isWildcard = gwState.activeChip === "wildcard";
   const isChipUnlimited = isFreeSetupGw || isFreeHit || isWildcard;
@@ -602,19 +606,38 @@ async function solveMultiGwMilpInternal({
 
       bounds.push(`0 <= ${xVar} <= 1`, `0 <= ${cVar} <= 1`);
 
-      const effXp = computeStyleAdjustedGwScore(p, g, style);
+      const baseEffXp = computeStyleAdjustedGwScore(p, g, style);
       const rawXp = getPlayerGwXpts(p, g);
+      // Direct Cached Odds API precision edge on GW0 (amplified on Free Hit & Bench Boost)
+      let oddsAdj = 0;
+      if (w === 0 && rawXp > 0) {
+        const odds = extractPlayerGwOddsMetrics(p, g, dataset);
+        if (p.position.id <= 2 && odds.cleanSheetPct !== null) {
+          const csWeight = isFreeHit ? 1.25 : isBbW ? 0.85 : 0.42;
+          oddsAdj = Math.max(-0.35, Math.min(0.55, ((odds.cleanSheetPct - 28) / 100) * csWeight));
+        } else if (p.position.id >= 3) {
+          const attWeight = isFreeHit ? 1.35 : isBbW ? 0.75 : 0.45;
+          if (odds.anytimeGoalPct !== null) {
+            oddsAdj += Math.max(-0.35, Math.min(0.6, ((odds.anytimeGoalPct - 25) / 100) * attWeight));
+          }
+          if (odds.teamXg !== null) {
+            oddsAdj += Math.max(-0.2, Math.min(0.3, (odds.teamXg - 1.45) * 0.16 * attWeight));
+          }
+        }
+      }
+      const effXp = Math.max(0, baseEffXp + oddsAdj);
 
       // Objective: Starting XI points + calibrated bench cover EV + Captain multiplier
       addObj(disc * (effXp - benchWeight * rawXp), xVar);
       addObj(disc * benchWeight * rawXp, sVar);
 
-      // Captaincy score
+      // Captaincy score (boosted cleanly by live Odds API goalscorer edge on GW0)
       let capScore = effXp;
-      if (style === "safe") {
-        capScore += Math.min(0.4, ((p.selectedByPercent ?? 0) / 100) * 0.5);
-      } else if (style === "differential") {
-        capScore += getPlayerGwHaulProb(p, g) * 1.1;
+      if (w === 0 && rawXp > 0) {
+        const capOdds = extractPlayerGwOddsMetrics(p, g, dataset);
+        if (capOdds.anytimeGoalPct !== null) {
+          capScore += (capOdds.anytimeGoalPct / 100) * 0.45;
+        }
       }
       addObj(disc * capMult * capScore, cVar);
 
@@ -631,11 +654,30 @@ async function solveMultiGwMilpInternal({
       if (!isUnlimitedW && isInitialOwned[i]) {
         const xr0 = xrayById.get(p.id);
         if (w === 0) {
-          sellFric = isOverBudget
-            ? xr0?.slotRole === "bench_fodder"
-              ? 1.25
-              : Math.min(1.6, (xr0?.recommendedMilpSellFriction ?? 0.6) * 0.55)
-            : (xr0?.recommendedMilpSellFriction ?? 1.0);
+          const baseFric = xr0?.recommendedMilpSellFriction ?? 1.0;
+          if (isOverBudget) {
+            sellFric =
+              xr0?.slotRole === "bench_fodder"
+                ? 1.25
+                : Math.min(1.6, baseFric * 0.55);
+          } else if (
+            initialFt >= FPL_MAX_FREE_TRANSFERS &&
+            xr0?.verdict !== "core_lock" &&
+            xr0?.slotRole !== "bench_fodder"
+          ) {
+            // At 5 FT (burn ceiling): soften non-core friction so clean free upgrades unlock
+            sellFric = baseFric * 0.52;
+          } else if (
+            initialFt === 4 &&
+            !nearSpecialGw &&
+            xr0?.verdict !== "core_lock" &&
+            xr0?.slotRole !== "bench_fodder"
+          ) {
+            // At 4 FT (normal GW): soften mild friction so we don't roll blindly into 5-FT wall
+            sellFric = baseFric * 0.72;
+          } else {
+            sellFric = baseFric;
+          }
         } else {
           sellFric = computeFutureGwSellFriction({
             player: p,
@@ -876,7 +918,10 @@ async function solveMultiGwMilpInternal({
         constraints.push(`ft_nxt_${w}: F_${w + 1} - F_${w} = 0`);
       }
     } else {
-      const maxTrW = Math.min(4, FPL_MAX_FREE_TRANSFERS + maxHitsPerGw);
+      const maxTrW = Math.min(
+        FPL_MAX_FREE_TRANSFERS + maxHitsPerGw,
+        Math.max(4, (w === 0 ? initialFt : FPL_MAX_FREE_TRANSFERS) + maxHitsPerGw)
+      );
       bounds.push(`0 <= T_${w} <= ${maxTrW}`);
       bounds.push(`0 <= H_${w} <= ${maxHitsPerGw}`);
 
@@ -885,23 +930,22 @@ async function solveMultiGwMilpInternal({
 
       const hitCostObj = isOverBudget
         ? FPL_HIT_COST + 1.35
-        : style === "safe"
-          ? FPL_HIT_COST + 1.15
-          : style === "differential"
-            ? FPL_HIT_COST + 0.05
-            : FPL_HIT_COST + 0.25;
+        : FPL_HIT_COST + 0.35;
       addObj(-disc * hitCostObj, `H_${w}`);
 
-      // Anti-churn transfer execution cost prevents marginal sideways noise (including over-budget extras)
+      // Anti-churn transfer execution cost adapts smoothly to banked FT abundance
+      // (lower at 4..5 FT so excess banked transfers get deployed instead of burned!)
       const churnCost = isOverBudget
         ? 0.38
-        : style === "differential"
-          ? w === 0
-            ? 0.32
-            : 0.52
-          : w === 0
-            ? 0.45
-            : 0.68;
+        : w === 0
+          ? initialFt >= FPL_MAX_FREE_TRANSFERS
+            ? 0.16
+            : initialFt === 4 && !nearSpecialGw
+              ? 0.24
+              : initialFt === 3 && !nearSpecialGw
+                ? 0.32
+                : 0.45
+          : 0.62;
       addObj(-disc * churnCost, `T_${w}`);
 
       if (w + 1 < activeTransferGws) {
@@ -931,17 +975,18 @@ async function solveMultiGwMilpInternal({
     bounds.push("0 <= f_2 <= 1", "0 <= f_3 <= 1", "0 <= f_4 <= 1", "0 <= f_5 <= 1");
     constraints.push(`ft_pw: F_${activeTransferGws} - f_2 - f_3 - f_4 - f_5 = 1`);
 
-    const baseTierVals: [number, number, number, number] =
-      style === "safe"
-        ? [2.7, 1.8, 1.15, 0.6]
-        : style === "differential"
-          ? [1.8, 1.2, 0.78, 0.38]
-          : [2.35, 1.55, 1.0, 0.5];
-    const healthyBoost = xray0.squadIsHealthyToRoll && !isOverBudget ? 0.45 : 0;
+    // Strictly concave decreasing marginal FT values (`w2 > w3 > w4 > w5`):
+    // Normal GWs penalize capping at 5 FT (`-0.55`) and assign tiny value to 4 FT (`0.25`)
+    // so managers never hoard useless transfers into the 5-FT wall unless a DGW/BGW approaches!
+    const baseTierVals: [number, number, number, number] = nearSpecialGw
+      ? [2.35, 1.5, 0.78, 0.15]
+      : [2.15, 1.25, 0.25, -0.55];
+    const healthyBoost =
+      xray0.squadIsHealthyToRoll && !isOverBudget && initialFt <= 2 ? 0.4 : 0;
     const endDisc = Math.pow(GAMMA, activeTransferGws);
 
     addObj(endDisc * (baseTierVals[0] + healthyBoost), "f_2");
-    addObj(endDisc * (baseTierVals[1] + healthyBoost * 0.55), "f_3");
+    addObj(endDisc * (baseTierVals[1] + healthyBoost * 0.5), "f_3");
     addObj(endDisc * baseTierVals[2], "f_4");
     addObj(endDisc * baseTierVals[3], "f_5");
   }

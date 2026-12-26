@@ -2603,31 +2603,20 @@ export function simulatePlannerHorizon(
       }
     }
 
-    let resolvedLineup: PlannerLineupPlan;
-    if (gw > startGw && !decision.lineup && isCompleteSquad) {
-      // Auto-optimize untouched future Gameweeks (`gw > startGw`) for that GW's exact
-      // fixtures & xPts so GW+1 never freezes GW0's stale bench/GK (while any explicit
-      // manual swap, captain pick, or Best XI override in `gw` is still 100% preserved).
-      resolvedLineup = optimizeLineupForSquad(
-        currentSquad,
-        playerMap,
-        gw,
-        dataset.teamFixtures,
-        dataset.clubHealthByTeamId
-      );
-    } else {
-      const mappedLineup = mapLineupThroughMoves(
-        decision.lineup ?? preGwLineup,
-        appliedMoves,
-        playerMap
-      );
-      resolvedLineup = reconcileLineupForSquad(
-        currentSquad,
-        mappedLineup,
-        playerMap,
-        gw
-      );
-    }
+    // Carry forward the manager's exact Starting XI, bench order, and Captain/Vice-Captain
+    // faithfully across future Gameweeks (just like real FPL) unless the manager explicitly
+    // edits the lineup or approves "Optimize Team" (`تحسين فريقك`).
+    const mappedLineup = mapLineupThroughMoves(
+      decision.lineup ?? preGwLineup,
+      appliedMoves,
+      playerMap
+    );
+    const resolvedLineup: PlannerLineupPlan = reconcileLineupForSquad(
+      currentSquad,
+      mappedLineup,
+      playerMap,
+      gw
+    );
 
     const resolvePlayerNode = (member: PlannerSquadMember): ResolvedSquadPlayer => {
       const p = playerMap.get(member.id)!;
@@ -4348,6 +4337,100 @@ function orderMovePairsForExecution(
   });
 }
 
+/**
+ * Extracts cached Market Odds API proof metrics (Clean Sheet %, Anytime Goalscorer %,
+ * Team Expected Goals, Win %) for a player in a specific Gameweek (`0` extra API calls).
+ */
+export function extractPlayerGwOddsMetrics(
+  player: PlannerPlayer,
+  gw: number,
+  dataset?: PlannerDataset
+): {
+  anytimeGoalPct: number | null;
+  cleanSheetPct: number | null;
+  teamXg: number | null;
+  winPct: number | null;
+  hasOdds: boolean;
+} {
+  if (!dataset) {
+    return {
+      anytimeGoalPct: null,
+      cleanSheetPct: null,
+      teamXg: null,
+      winPct: null,
+      hasOdds: false,
+    };
+  }
+  const fxs = dataset.teamFixtures[player.team.id]?.[gw] ?? [];
+  const prop = dataset.marketPlayerOddsByGw?.[gw]?.[player.id];
+  const anytimeGoalPct =
+    prop && Number.isFinite(prop.ags) && prop.ags > 0
+      ? Math.round(prop.ags * 100)
+      : null;
+
+  const csVals = fxs
+    .map((fx) => fx.cleanSheetProb)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const cleanSheetPct =
+    csVals.length > 0
+      ? Math.round((1 - csVals.reduce((acc, p) => acc * (1 - p), 1)) * 100)
+      : null;
+
+  const xgVals = fxs
+    .map((fx) => fx.teamExpectedGoals)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const teamXg =
+    xgVals.length > 0 ? round1(xgVals.reduce((s, v) => s + v, 0)) : null;
+
+  const winVals = fxs
+    .map((fx) => fx.winProb)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const winPct =
+    winVals.length > 0
+      ? Math.round(
+          (winVals.reduce((s, v) => s + v, 0) / winVals.length) * 100
+        )
+      : null;
+
+  return {
+    anytimeGoalPct,
+    cleanSheetPct,
+    teamXg,
+    winPct,
+    hasOdds:
+      anytimeGoalPct !== null || cleanSheetPct !== null || teamXg !== null,
+  };
+}
+
+/**
+ * Returns true when an official or projected Blank/Double Gameweek is approaching
+ * within `gw + 1 .. gw + lookahead` — the legitimate FPL reason to hoard 3..4 FTs.
+ */
+export function hasUpcomingSpecialGw(
+  dataset: PlannerDataset,
+  gw: number,
+  lookahead = 3
+): boolean {
+  const endGw = Math.min(FPL_FINAL_GW, gw + lookahead);
+  for (let g = gw + 1; g <= endGw; g += 1) {
+    let blankClubs = 0;
+    let doubleClubs = 0;
+    for (const team of dataset.teams) {
+      const count = dataset.teamFixtures[team.id]?.[g]?.length ?? 0;
+      if (count === 0) blankClubs += 1;
+      else if (count >= 2) doubleClubs += 1;
+    }
+    if (blankClubs >= 2 || doubleClubs >= 2) return true;
+  }
+  const projected = dataset.projectedSchedule ?? [];
+  for (const entry of projected) {
+    if (entry.gwId > gw && entry.gwId <= endGw) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function classifyLegReason({
   pair,
   allPairs,
@@ -4357,6 +4440,7 @@ function classifyLegReason({
   outHorizonSlots,
   inHorizonSlots,
   clubHealthByTeamId,
+  dataset,
 }: {
   pair: RawMovePair;
   allPairs: ReadonlyArray<RawMovePair>;
@@ -4366,6 +4450,7 @@ function classifyLegReason({
   outHorizonSlots: ReadonlyArray<PlannerNextGwSlot>;
   inHorizonSlots: ReadonlyArray<PlannerNextGwSlot>;
   clubHealthByTeamId?: Record<number, PlannerClubHealth>;
+  dataset?: PlannerDataset;
 }): SmartUpgradeReasonKind {
   const { outNode, inPlayer } = pair;
   const cashFreed = outNode.sellingPrice - inPlayer.nowCost;
@@ -4429,7 +4514,31 @@ function classifyLegReason({
     return "dgw_target";
   }
 
+  const inOdds = extractPlayerGwOddsMetrics(inPlayer, gw, dataset);
+  const outOdds = extractPlayerGwOddsMetrics(outNode.player, gw, dataset);
   const inProfile = inPlayer.tacticalProfile;
+
+  // Direct Market Odds API proof reasons (high conviction bookmaker signal)
+  if (
+    inPlayer.position.id >= 3 &&
+    inOdds.anytimeGoalPct !== null &&
+    inOdds.anytimeGoalPct >= 38 &&
+    (outOdds.anytimeGoalPct === null ||
+      inOdds.anytimeGoalPct - outOdds.anytimeGoalPct >= 7)
+  ) {
+    return "odds_goal_threat";
+  }
+
+  if (
+    inPlayer.position.id <= 2 &&
+    inOdds.cleanSheetPct !== null &&
+    inOdds.cleanSheetPct >= 38 &&
+    (outOdds.cleanSheetPct === null ||
+      inOdds.cleanSheetPct - outOdds.cleanSheetPct >= 8)
+  ) {
+    return "odds_clean_sheet";
+  }
+
   if (inProfile?.isOopAttacker) {
     return "oop_attacker";
   }
@@ -4473,7 +4582,12 @@ function classifyLegReason({
     return "fixture_swing";
   }
 
+  // Only label "Safer minutes" (`nailed_upgrade`) when the outgoing player truly has
+  // rotation/fringe risk — NEVER when selling a nailed starter (e.g. Evanilson)!
+  const outTier = outNode.player.tacticalProfile?.participationTier;
+  const outActuallyNailed = outTier === "ironman" || outTier === "nailed";
   if (
+    !outActuallyNailed &&
     isPlayerRotationVulnerable(outNode.player, gw) &&
     !isPlayerRotationVulnerable(inPlayer, gw)
   ) {
@@ -4490,8 +4604,10 @@ function buildSquadEvaluatorContext(
   horizonGwsOverride?: number,
   plannedChipsByGw?: Partial<Record<number, FplChipCode | null>>,
   recentTransfers?: ReadonlyArray<PlannerRecentTransfer>,
-  style: DoctorStrategyStyle = "balanced"
+  _legacyStyle: DoctorStrategyStyle = "balanced"
 ) {
+  void _legacyStyle;
+  const style: DoctorStrategyStyle = "balanced";
   const gw = gwState.gameweekId;
   const isFreeHit = gwState.activeChip === "freehit";
   const isChipUnlimited =
@@ -4870,7 +4986,10 @@ function buildEvaluatedBundleLegs({
       outHorizonSlots,
       inHorizonSlots,
       clubHealthByTeamId: dataset.clubHealthByTeamId,
+      dataset,
     });
+    const inOdds = extractPlayerGwOddsMetrics(pair.inPlayer, gw, dataset);
+    const outOdds = extractPlayerGwOddsMetrics(pair.outNode.player, gw, dataset);
 
     return {
       outPlayer: pair.outNode,
@@ -4885,6 +5004,11 @@ function buildEvaluatedBundleLegs({
       outHorizonSlots,
       inHorizonSlots,
       reasonKind,
+      inAnytimeGoalPct: inOdds.anytimeGoalPct,
+      inCleanSheetPct: inOdds.cleanSheetPct,
+      inTeamXg: inOdds.teamXg,
+      outCleanSheetPct: outOdds.cleanSheetPct,
+      oddsBacked: inOdds.hasOdds,
     };
   });
 }
@@ -5798,23 +5922,29 @@ function evaluateCandidateMoveSet({
       strategicAdj += 0.25;
     }
 
-    // Strategy Style Alignment (`safe` = template/nailed/hit-averse, `differential` = haul ceiling + low-own upside)
-    if (!isExplicitTarget && ctx.style !== "balanced") {
-      const inOwn = inPlayer.selectedByPercent ?? 0;
-      const inHaul = getPlayerGwHaulProb(inPlayer, ctx.gw);
-      const inTails = getPlayerGwTails(inPlayer, ctx.gw);
-      const inP15 = inTails?.[1] ?? inHaul * 0.25;
-      if (ctx.style === "safe") {
-        strategicAdj += Math.min(1.1, (inOwn / 100) * 1.45);
-        if (inTier === "ironman") strategicAdj += 0.35;
-        if (inPlayer.rotationRiskByGw?.[ctx.gw] === "medium") strategicAdj -= 0.65;
-        if (inPlayer.rotationRiskByGw?.[ctx.gw] === "high") strategicAdj -= 1.25;
-        if (extraHitCost > 0) strategicAdj -= 0.75;
-      } else if (ctx.style === "differential") {
-        if (inOwn <= 10) strategicAdj += 1.25;
-        else if (inOwn <= 18) strategicAdj += 0.75;
-        else if (inOwn <= 25) strategicAdj += 0.25;
-        strategicAdj += inHaul * 2.2 + inP15 * 3.0;
+    // Direct Cached Odds API Precision Alignment (0 extra API calls):
+    // Sharpens defender Clean Sheet % evaluation, attacker Anytime Goalscorer % & Team xG,
+    // and amplifies immediate GW0 market probabilities during Free Hit & Bench Boost.
+    if (!isExplicitTarget) {
+      const inOdds = extractPlayerGwOddsMetrics(inPlayer, ctx.gw, dataset);
+      const outOdds = extractPlayerGwOddsMetrics(outNode.player, ctx.gw, dataset);
+      const fhWeight = ctx.isFreeHit ? 1.85 : ctx.prepBbGw === ctx.gw ? 1.35 : 1.0;
+
+      if (inPlayer.position.id <= 2 && inOdds.cleanSheetPct !== null) {
+        const outCs = outOdds.cleanSheetPct ?? 26;
+        const csDelta = (inOdds.cleanSheetPct - outCs) / 100;
+        strategicAdj += Math.max(-0.55, Math.min(0.85, csDelta * 1.6 * fhWeight));
+      } else if (inPlayer.position.id >= 3) {
+        if (inOdds.anytimeGoalPct !== null) {
+          const outAgs = outOdds.anytimeGoalPct ?? 24;
+          const agsDelta = (inOdds.anytimeGoalPct - outAgs) / 100;
+          strategicAdj += Math.max(-0.5, Math.min(0.9, agsDelta * 1.8 * fhWeight));
+        }
+        if (inOdds.teamXg !== null) {
+          const outXg = outOdds.teamXg ?? 1.35;
+          const xgDelta = inOdds.teamXg - outXg;
+          strategicAdj += Math.max(-0.3, Math.min(0.45, xgDelta * 0.28 * fhWeight));
+        }
       }
     }
   }
@@ -6003,7 +6133,28 @@ export function computeHoldShieldTip(
       curFx[0]!,
       dataset.clubHealthByTeamId
     );
-    const isToughNow = curFx[0]!.difficulty >= 4 || td0 >= 3.55;
+    const curOdds = extractPlayerGwOddsMetrics(node.player, gw, dataset);
+    // Odds API reality check: a defender with >= 36% bookmaker CS% or attacker with >= 40% AGS%
+    // is NOT actually facing a scary match even if static FPL FDR is high!
+    if (
+      (node.player.position.id <= 2 &&
+        curOdds.cleanSheetPct !== null &&
+        curOdds.cleanSheetPct >= 36) ||
+      (node.player.position.id >= 3 &&
+        curOdds.anytimeGoalPct !== null &&
+        curOdds.anytimeGoalPct >= 40)
+    ) {
+      continue;
+    }
+    const oddsConfirmsToughNow =
+      (node.player.position.id <= 2 &&
+        curOdds.cleanSheetPct !== null &&
+        curOdds.cleanSheetPct <= 21) ||
+      (node.player.position.id >= 3 &&
+        curOdds.teamXg !== null &&
+        curOdds.teamXg <= 1.05);
+    const isToughNow =
+      curFx[0]!.difficulty >= 4 || td0 >= 3.55 || oddsConfirmsToughNow;
     if (!isToughNow) continue;
 
     const futureCount = Math.min(3, FPL_FINAL_GW - gw);
@@ -6028,6 +6179,7 @@ export function computeHoldShieldTip(
     const minFutureXp = node.player.position.id >= 3 ? 12.0 : 10.2;
     if (futureXpts < minFutureXp) continue;
 
+    const nextGwOdds = extractPlayerGwOddsMetrics(node.player, gw + 1, dataset);
     const lockedProfitTenths = Math.max(0, node.nowCost - node.sellingPrice);
     const score =
       futureXpts +
@@ -6044,6 +6196,10 @@ export function computeHoldShieldTip(
         currentFixtures: curFx,
         futureSlots,
         futureXpts,
+        nextCleanSheetPct:
+          node.player.position.id <= 2 ? nextGwOdds.cleanSheetPct : null,
+        nextAnytimeGoalPct:
+          node.player.position.id >= 3 ? nextGwOdds.anytimeGoalPct : null,
       };
     }
   }
@@ -6111,12 +6267,14 @@ function scoreNormalCaptainMetrics({
   gwXpts,
   gwFixtures,
   clubHealthByTeamId,
+  dataset,
 }: {
   player: PlannerPlayer;
   gw: number;
   gwXpts: number;
   gwFixtures: ReadonlyArray<{ opponentId: number; difficulty: number; isHome: boolean }>;
   clubHealthByTeamId?: Record<number, PlannerClubHealth>;
+  dataset?: PlannerDataset;
 }): number {
   const isDgw = gwFixtures.length >= 2;
   const haulProb = getPlayerGwHaulProb(player, gw);
@@ -6166,6 +6324,14 @@ function scoreNormalCaptainMetrics({
         : 0;
   const droppedPen = profile?.trajectory === "dropped_risk" ? -2.2 : 0;
 
+  // Direct Market Odds API calibration (Anytime Goalscorer % + Club Expected Goals)
+  const odds = extractPlayerGwOddsMetrics(player, gw, dataset);
+  const oddsBoost =
+    (odds.anytimeGoalPct !== null ? (odds.anytimeGoalPct / 100) * 1.85 : 0) +
+    (odds.teamXg !== null && player.position.id >= 3
+      ? Math.max(-0.2, Math.min(0.55, (odds.teamXg - 1.45) * 0.32))
+      : 0);
+
   return (
     gwXpts * 1.44 +
     haulProb * 3.4 +
@@ -6176,7 +6342,8 @@ function scoreNormalCaptainMetrics({
     penBonus +
     formAdj +
     crisisPen +
-    droppedPen
+    droppedPen +
+    oddsBoost
   );
 }
 
@@ -6184,9 +6351,10 @@ export function computeCaptaincyAdvice(
   gwState: ResolvedPlannerGwState,
   clubHealthByTeamId?: Record<number, PlannerClubHealth>,
   soldInPrimaryPlanIds: ReadonlySet<number> = new Set(),
-  options?: { includeBench?: boolean }
+  options?: { includeBench?: boolean; dataset?: PlannerDataset }
 ): DoctorCaptaincyAdvice {
   const gw = gwState.gameweekId;
+  const dataset = options?.dataset;
   const pool =
     options?.includeBench || gwState.starters.length === 0
       ? gwState.squad
@@ -6237,6 +6405,7 @@ export function computeCaptaincyAdvice(
       gwXpts: s.gwXpts,
       gwFixtures: s.gwFixtures,
       clubHealthByTeamId,
+      dataset,
     });
 
   const sortedNormal = [...fitPlaying].sort(
@@ -6248,18 +6417,21 @@ export function computeCaptaincyAdvice(
     getPlayerGwHaulProb(normalNode.player, gw) * 100
   );
   const normalProfile = normalNode.player.tacticalProfile;
+  const normalOdds = extractPlayerGwOddsMetrics(normalNode.player, gw, dataset);
   const normalReason: DoctorCaptainReasonKind =
     normalNode.gwFixtures.length >= 2
       ? "dgw_standout"
-      : normalOwn >= 48
-        ? "template_shield"
-        : normalProfile?.isOopAttacker
-          ? "oop_dual_ceiling"
-          : normalNode.gwFixtures.some((f) => f.isHome && f.difficulty <= 2)
-            ? "home_banker"
-            : normalOwn >= 28
-              ? "template_shield"
-              : "highest_xpts";
+      : normalOdds.anytimeGoalPct !== null && normalOdds.anytimeGoalPct >= 44
+        ? "odds_goal_machine"
+        : normalOwn >= 48
+          ? "template_shield"
+          : normalProfile?.isOopAttacker
+            ? "oop_dual_ceiling"
+            : normalNode.gwFixtures.some((f) => f.isHome && f.difficulty <= 2)
+              ? "home_banker"
+              : normalOwn >= 28
+                ? "template_shield"
+                : "highest_xpts";
 
   const normalPick: DoctorCaptainPick = {
     mode: "normal",
@@ -6272,6 +6444,9 @@ export function computeCaptaincyAdvice(
     fixtures: normalNode.gwFixtures,
     reasonKind: normalReason,
     isCurrentCaptain: gwState.captainId === normalNode.player.id,
+    anytimeGoalPct: normalOdds.anytimeGoalPct,
+    teamXg: normalOdds.teamXg,
+    cleanSheetPct: normalNode.player.position.id <= 2 ? normalOdds.cleanSheetPct : null,
   };
 
   // 2. Differential Pick (`aggressive`):
@@ -6344,24 +6519,20 @@ export function computeCaptaincyAdvice(
   };
 
   // Tiered differential ownership waterfall:
-  // 1. Prefer genuine squad differentials (`<22%` owned) whenever a genuinely competitive
-  //    high-ceiling option exists (`>= 5.2 xP`, `>= 19%` haul, within `1.35 xP` of Safe pick).
-  // 2. Relax to semi-differentials (`<28%` vs mega-template `>=65%`, else `<25%`) if none qualify.
-  // 3. Fall back to best honest Alternative (`isTrueDifferential = false`) ONLY when clearly lower-owned
-  //    than the Safe Captain (`own <= normalOwn - 12`), never mislabeling a 40%+ template player as a Differential!
-  const tier1MinXpts = Math.max(5.2, normalNode.gwXpts - 1.35);
+  // 1. Prefer genuine squad differentials (`< 20%` owned) whenever a genuinely competitive
+  //    high-ceiling option exists (`>= 5.0 xP`, `>= 18%` haul, within `1.6 xP` of Safe pick).
+  // 2. Otherwise fall back to best honest Alternative (`isTrueDifferential = false`) — NEVER
+  //    mislabeled a 20%+ owned player (like 26% Barnes) as a "Differential"!
+  const tier1MinXpts = Math.max(5.0, normalNode.gwXpts - 1.6);
   let isTrueDifferentialPool = true;
   let diffEligible = fitPlaying.filter(
     (s) =>
-      isCandidateEligibleForDiff(s, 22) &&
+      isCandidateEligibleForDiff(s, 20) &&
       s.gwXpts >= tier1MinXpts &&
-      getPlayerGwHaulProb(s.player, gw) >= 0.19
+      getPlayerGwHaulProb(s.player, gw) >= 0.18
   );
   if (diffEligible.length === 0) {
-    const tier2Cap = normalOwn >= 65 ? 28 : 25;
-    diffEligible = fitPlaying.filter((s) =>
-      isCandidateEligibleForDiff(s, tier2Cap)
-    );
+    diffEligible = fitPlaying.filter((s) => isCandidateEligibleForDiff(s, 20));
   }
   if (diffEligible.length === 0 && normalOwn >= 30) {
     isTrueDifferentialPool = false;
@@ -6378,7 +6549,7 @@ export function computeCaptaincyAdvice(
       if (s.player.tacticalProfile?.trajectory === "dropped_risk") return false;
       if (s.gwXpts < 3.8) return false;
       const own = s.player.selectedByPercent ?? 0;
-      return own < 25 || own <= normalOwn - 12;
+      return own < 20 || own <= normalOwn - 12;
     });
   }
 
@@ -6395,10 +6566,17 @@ export function computeCaptaincyAdvice(
       const formVal = s.player.form ?? 0;
       const recentTwoBlanks = hasRecentConsecutiveBlanks(s.player, 2);
       const recentThreeBlanks = hasRecentConsecutiveBlanks(s.player, 3);
+      const sOdds = extractPlayerGwOddsMetrics(s.player, gw, dataset);
 
-      // Ground differential captaincy in xPts + calibrated 10+ haul AND 15+ mega-haul ceiling
+      // Ground differential captaincy in xPts + calibrated 10+ haul + 15+ mega-haul + live Odds API AGS%
       const upsideCore =
-        s.gwXpts * 1.5 + haulProb * 9.5 + megaHaulProb * 14.0;
+        s.gwXpts * 1.5 +
+        haulProb * 9.5 +
+        megaHaulProb * 14.0 +
+        (sOdds.anytimeGoalPct !== null ? (sOdds.anytimeGoalPct / 100) * 2.2 : 0) +
+        (sOdds.teamXg !== null && s.player.position.id >= 3
+          ? Math.max(-0.2, Math.min(0.55, (sOdds.teamXg - 1.45) * 0.35))
+          : 0);
       const posEdge =
         s.player.position.id >= 3
           ? 0.35
@@ -6497,35 +6675,40 @@ export function computeCaptaincyAdvice(
     const bestDiff = Math.min(...aggNode.gwFixtures.map((f) => f.difficulty));
     const maxOppLeak = getMaxOpponentLeak(aggNode);
 
+    const aggOdds = extractPlayerGwOddsMetrics(aggNode.player, gw, dataset);
+
     const aggReason: DoctorCaptainReasonKind =
       aggNode.gwFixtures.length >= 2
         ? "dgw_standout"
-        : aggProfile?.isOopAttacker
-          ? "oop_dual_ceiling"
-          : maxOppLeak >= 1.16 && bestDiff >= 3
-            ? "leaky_defence_exploit"
-            : aggProfile?.isClubTalisman &&
-                aggNode.player.penaltiesOrder === 1
-              ? "talisman_monopoly"
-              : aggProfile?.trajectory === "rising" ||
-                  aggProfile?.trajectory === "due_haul"
-                ? "rising_form_surge"
-                : aggProfile?.isDefconMonster &&
-                    (aggNode.player.xgiPer90 ?? 0) >= 0.16
-                  ? "defcon_plus_attack"
-                  : aggOwn < 16 && aggHaulProb >= 0.17
-                    ? "low_own_explosive"
-                    : aggNode.player.penaltiesOrder === 1 ||
-                        aggNode.player.cornersOrder === 1 ||
-                        aggNode.player.freekicksOrder === 1
-                      ? "set_piece_punt"
-                      : bestDiff <= 2
-                        ? "green_fixture_punt"
-                        : "lowest_own_attacker";
+        : aggOdds.anytimeGoalPct !== null && aggOdds.anytimeGoalPct >= 42
+          ? "odds_goal_machine"
+          : aggProfile?.isOopAttacker
+            ? "oop_dual_ceiling"
+            : maxOppLeak >= 1.16 && bestDiff >= 3
+              ? "leaky_defence_exploit"
+              : aggProfile?.isClubTalisman &&
+                  aggNode.player.penaltiesOrder === 1
+                ? "talisman_monopoly"
+                : aggProfile?.trajectory === "rising" ||
+                    aggProfile?.trajectory === "due_haul"
+                  ? "rising_form_surge"
+                  : aggProfile?.isDefconMonster &&
+                      (aggNode.player.xgiPer90 ?? 0) >= 0.16
+                    ? "defcon_plus_attack"
+                    : aggOwn < 16 && aggHaulProb >= 0.17
+                      ? "low_own_explosive"
+                      : aggNode.player.penaltiesOrder === 1 ||
+                          aggNode.player.cornersOrder === 1 ||
+                          aggNode.player.freekicksOrder === 1
+                        ? "set_piece_punt"
+                        : bestDiff <= 2
+                          ? "green_fixture_punt"
+                          : "lowest_own_attacker";
 
+    // Strictly honest Differential classification: ONLY `< 20%` owned players earn the Differential badge!
     const qualifiesAsTrueDiff =
       isTrueDifferentialPool &&
-      (aggOwn < 22 || (normalOwn >= 65 && aggOwn <= 26)) &&
+      aggOwn < 20 &&
       normalNode.gwXpts - aggNode.gwXpts <= 2.25;
 
     aggressivePick = {
@@ -6540,6 +6723,9 @@ export function computeCaptaincyAdvice(
       reasonKind: aggReason,
       isCurrentCaptain: gwState.captainId === aggNode.player.id,
       isTrueDifferential: qualifiesAsTrueDiff,
+      anytimeGoalPct: aggOdds.anytimeGoalPct,
+      teamXg: aggOdds.teamXg,
+      cleanSheetPct: aggNode.player.position.id <= 2 ? aggOdds.cleanSheetPct : null,
     };
   }
 
@@ -7292,18 +7478,23 @@ export function getMarginalFtOptionValue({
   gw,
   isChipUnlimited,
   deadEndNextGw,
+  hasNearSpecialGw = false,
 }: {
   ftRemaining: number;
   gw: number;
   isChipUnlimited: boolean;
   deadEndNextGw: boolean;
+  hasNearSpecialGw?: boolean;
 }): number {
   if (isChipUnlimited || gw >= FPL_FINAL_GW || deadEndNextGw) return 0;
-  if (ftRemaining >= FPL_MAX_FREE_TRANSFERS) return -0.85;
-  if (ftRemaining === 4) return 0.4;
-  if (ftRemaining === 3) return 0.8;
-  if (ftRemaining === 2) return 1.2;
-  if (ftRemaining === 1) return 1.65;
+  // 5 FT: strictly penalize burning a free transfer at the FPL ceiling!
+  if (ftRemaining >= FPL_MAX_FREE_TRANSFERS) return -1.5;
+  // 4 FT: rolling hits the 5-FT ceiling next GW — only save if an imminent DGW/BGW justifies it
+  if (ftRemaining === 4) return hasNearSpecialGw ? 0.3 : -0.5;
+  // 3 FT: ample flexibility already banked — lower roll bar outside imminent DGW/BGW
+  if (ftRemaining === 3) return hasNearSpecialGw ? 0.8 : 0.25;
+  if (ftRemaining === 2) return hasNearSpecialGw ? 1.3 : 0.9;
+  if (ftRemaining === 1) return hasNearSpecialGw ? 1.75 : 1.45;
   return 0;
 }
 
@@ -8421,45 +8612,63 @@ export function computeDoctorSuggest({
       actionableWeakLinks += 1;
     }
   }
-  const hasIdleBank = gwState.bankTenths >= 20;
+  const hasIdleBank = gwState.bankTenths >= 12;
+  const nearSpecialGw = hasUpcomingSpecialGw(dataset, gw, 3);
 
   const baseFtOptionValue = getMarginalFtOptionValue({
     ftRemaining: ctx.ftRemaining,
     gw,
     isChipUnlimited: ctx.isChipUnlimited,
     deadEndNextGw: ctx.deadEndWcGw === gw + 1,
+    hasNearSpecialGw: nearSpecialGw,
   });
   const weakLinkRollScale =
     actionableWeakLinks >= 2
-      ? 0.48
+      ? 0.45
       : actionableWeakLinks === 1 || hasIdleBank
-        ? 0.72
+        ? 0.68
         : 1.0;
   const effectiveFtOptionValue =
     baseFtOptionValue > 0
       ? baseFtOptionValue * weakLinkRollScale
       : baseFtOptionValue;
 
-  // Roll threshold derived directly from squad-health-calibrated FT Option Value:
-  // Healthy squads roll calmly; squads with cold/tough-run weak links or idle cash act decisively!
-  const minHorizonToSpendFt = Math.max(
-    0.7,
-    1.45 + effectiveFtOptionValue * 0.9
-  );
-  const minGwToSpendFt = Math.max(
-    0.5,
-    0.7 + Math.max(0, effectiveFtOptionValue) * 0.38
-  );
+  // Unified Roll threshold:
+  // - 5 FT: any net-positive upgrade beats burning a free transfer!
+  // - 4 FT (no imminent DGW/BGW): act on any clean >= +0.65 horizon / +0.4 GW upgrade instead of hitting 5 FT wall.
+  // - 3 FT (no imminent DGW/BGW): spend on clear upgrades (~+1.1..+1.35) especially when holding £1.2m+ bank.
+  const minHorizonToSpendFt =
+    ctx.ftRemaining >= FPL_MAX_FREE_TRANSFERS && gw < FPL_FINAL_GW
+      ? 0.25
+      : ctx.ftRemaining === 4 && !nearSpecialGw
+        ? 0.65
+        : ctx.ftRemaining === 3 && !nearSpecialGw
+          ? Math.max(0.85, 1.25 + effectiveFtOptionValue * 0.65 - (hasIdleBank ? 0.25 : 0))
+          : Math.max(0.7, 1.45 + effectiveFtOptionValue * 0.88);
+  const minGwToSpendFt =
+    ctx.ftRemaining >= FPL_MAX_FREE_TRANSFERS && gw < FPL_FINAL_GW
+      ? 0.2
+      : ctx.ftRemaining === 4 && !nearSpecialGw
+        ? 0.4
+        : Math.max(0.5, 0.7 + Math.max(0, effectiveFtOptionValue) * 0.35);
 
   // Never let a low-XI-gain bench swap hijack `bestFreeCandidate` and hide genuine XI upgrades!
   const freeCandidates = validCandidates.filter((b) => b.extraHitCost === 0);
+  const positiveFreeCandidates = freeCandidates.filter(
+    (b) => b.horizonXiNetGain >= 0.25 || b.gwXiNetGain >= 0.2
+  );
   const actionableFreeCandidates = freeCandidates.filter(
     (b) =>
       b.horizonXiNetGain >= minHorizonToSpendFt ||
       b.gwXiNetGain >= minGwToSpendFt
   );
   const bestFreeCandidate =
-    actionableFreeCandidates[0] ?? freeCandidates[0] ?? null;
+    actionableFreeCandidates[0] ??
+    (ctx.ftRemaining >= FPL_MAX_FREE_TRANSFERS
+      ? positiveFreeCandidates[0]
+      : null) ??
+    freeCandidates[0] ??
+    null;
   const bestHitCandidate =
     validCandidates.find((b) => b.extraHitCost === 4) ?? null;
 
@@ -8475,7 +8684,9 @@ export function computeDoctorSuggest({
     ctx.ftRemaining >= FPL_MAX_FREE_TRANSFERS &&
     gw < FPL_FINAL_GW
   ) {
-    verdictKind = bestFreeCandidate ? "max_ft_use" : "keep_squad";
+    // Hard 5-FT burn lock: NEVER roll at 5 FT! Always spend on best positive free upgrade if any exists.
+    verdictKind =
+      positiveFreeCandidates.length > 0 ? "max_ft_use" : "keep_squad";
   } else if (!ctx.isChipUnlimited && ctx.ftRemaining === 0) {
     if (bestHitCandidate) {
       verdictKind = "take_hit";
@@ -8483,7 +8694,7 @@ export function computeDoctorSuggest({
       verdictKind = gw >= FPL_FINAL_GW ? "keep_squad" : "avoid_hit";
     }
   } else {
-    // User has >= 1 Free Transfer remaining (and < 5 FT, or GW38)
+    // User has 1..4 Free Transfers remaining
     if (
       bestHitCandidate &&
       validCandidates[0] === bestHitCandidate &&
@@ -8505,16 +8716,14 @@ export function computeDoctorSuggest({
   }
 
   // Multi-GW Lookahead (`Roll Now -> Free 2-Move Next GW`):
-  // When holding 1..4 FTs with zero urgent fires and no GW+1 WC/FH wipe, compare acting now
-  // vs rolling the FT to unlock a stronger free 2-move combo in `gw + 1` (zero -4 hit!).
-  // Evaluates both current-GW 2-move combos AND dedicated `GW + 1` targets (e.g. a club
-  // blanking or facing a tough fixture in `gw` before exploding into a `gw + 1` DGW!).
+  // Only evaluate rolling lookahead when holding 1..3 FT (or 4 FT strictly ahead of a DGW/BGW);
+  // never preach rolling into the 5-FT ceiling during normal Gameweeks!
   let rollIntoNextGwTip: DoctorRollNextGwTip | null = null;
   if (
     !ctx.isChipUnlimited &&
     !isOverBudget &&
     ctx.ftRemaining >= 1 &&
-    ctx.ftRemaining < FPL_MAX_FREE_TRANSFERS &&
+    (ctx.ftRemaining <= 3 || (ctx.ftRemaining === 4 && nearSpecialGw)) &&
     gw < FPL_FINAL_GW &&
     urgentFireCount === 0 &&
     ctx.deadEndWcGw !== gw + 1 &&
@@ -8954,19 +9163,34 @@ export function computeDoctorSuggest({
     gwState,
     dataset.clubHealthByTeamId,
     planASoldIds,
-    { includeBench: true }
+    { includeBench: true, dataset }
   );
   const holdShieldTip =
     verdictKind === "roll_ft" || verdictKind === "keep_squad"
       ? null
       : computeHoldShieldTip(gwState, dataset, planASoldIds);
 
+  // Detect live Odds API coverage for this Gameweek & Half-1 chip expiry alert (GW 17..19)
+  const hasGwOddsCoverage =
+    Boolean(dataset.marketPlayerOddsByGw?.[gw]) ||
+    gwState.squad.some((s) =>
+      s.gwFixtures.some(
+        (fx) =>
+          typeof fx.cleanSheetProb === "number" ||
+          typeof fx.teamExpectedGoals === "number"
+      )
+    );
+  const expiringHalf1Chips: FplChipCode[] =
+    gw >= FPL_HALF_SEASON_SPLIT_GW - 2 && gw <= FPL_HALF_SEASON_SPLIT_GW
+      ? ALL_FPL_CHIPS.filter((code) => gwState.chips[code]?.status === "available")
+      : [];
+
   // 6. Strict Max-2 Editorial Discipline: never flood the user with 4+ extra single swaps
   const singleAlternatives: DoctorTransferLeg[] = [];
 
   return {
     horizonGameweeks: ctx.evalGwList,
-    style: userConstraints?.style ?? "balanced",
+    style: "balanced",
     verdictKind,
     ftRemaining: ctx.isChipUnlimited
       ? gwState.freeTransfersAvailable
@@ -8982,6 +9206,8 @@ export function computeDoctorSuggest({
     plannedChipContext: ctx.plannedChipContext,
     rollIntoNextGwTip,
     chipRebuildPlan,
+    oddsCoverageGw: hasGwOddsCoverage ? gw : null,
+    ...(expiringHalf1Chips.length > 0 ? { expiringHalf1Chips } : {}),
     captaincy,
     comboPlans,
     singleAlternatives,

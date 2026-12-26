@@ -77,9 +77,8 @@ export async function POST(request: Request) {
     }
 
     const plannedChipsByGw = extractPlannedChipsByGw(horizonMap);
-    const rawStyle = body.constraints?.style;
-    const style: DoctorStrategyStyle =
-      rawStyle === "safe" || rawStyle === "differential" ? rawStyle : "balanced";
+    // Single unified Doctor brain (`balanced` optimal EV across all managers)
+    const style: DoctorStrategyStyle = "balanced";
     const userConstraints: DoctorUserConstraints = {
       lockedPlayerIds: sanitizeIdList(body.constraints?.lockedPlayerIds),
       excludedPlayerIds: sanitizeIdList(body.constraints?.excludedPlayerIds),

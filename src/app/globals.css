@@ -6641,7 +6641,50 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   border: 1px dashed rgba(0, 230, 118, 0.65);
 }
 
+.planner-action-doctor {
+  background: linear-gradient(180deg, #dcfce7 0%, #c8f9dc 100%);
+  border: 1px solid rgba(5, 150, 105, 0.36);
+  color: var(--color-pitch-strong);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 2px 6px -3px rgba(5, 150, 105, 0.28);
+}
+
+.planner-action-doctor:hover {
+  background: linear-gradient(180deg, #cffae0 0%, #b5f5cf 100%);
+  border-color: rgba(5, 150, 105, 0.54);
+}
+
+@keyframes planner-pitch-scan {
+  0% {
+    background-position: 0% -120%;
+  }
+  100% {
+    background-position: 0% 220%;
+  }
+}
+
+.planner-pitch-optimizing-scan {
+  background:
+    linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(0, 230, 118, 0.06) 35%,
+      rgba(0, 230, 118, 0.26) 50%,
+      rgba(0, 200, 255, 0.14) 60%,
+      transparent 100%
+    ),
+    rgba(7, 19, 43, 0.26);
+  background-size: 100% 220%;
+  animation: planner-pitch-scan 0.75s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .planner-pitch-optimizing-scan {
+    animation: none;
+    background: rgba(0, 230, 118, 0.12);
+  }
+
   .home-v7-fb-pill,
   .home-v6-notify-btn,
   .home-v6-secondary-light,

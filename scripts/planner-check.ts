@@ -4942,12 +4942,71 @@ async function main(): Promise<void> {
         );
         const aggHonest =
           !obRep.captaincy.aggressive ||
-          obRep.captaincy.aggressive.ownershipPct < 28 ||
+          obRep.captaincy.aggressive.ownershipPct < 20 ||
           obRep.captaincy.aggressive.isTrueDifferential === false;
         check(
-          "Doctor Suggest 6.0 Squad Check always sums to 15, blocks negative non-urgent swaps, & flags differential honestly",
+          "Doctor Suggest 6.0/7.0 Squad Check always sums to 15, blocks negative non-urgent swaps, & flags differential strictly (<20%)",
           sum15 === 15 && allNonUrgentRepsPositive && aggHonest,
           `sum=${sum15}, nonUrgentPos=${allNonUrgentRepsPositive}, aggHonest=${aggHonest}`
+        );
+
+        // (f) Doctor Suggest 7.0 Invariants:
+        //   1. Navigating to future GWs (`gw + 1`, `gw + 3`) faithfully preserves user's lineup without auto-optimizing
+        //   2. Hard 5-FT Burn Lock: never recommends `roll_ft` at 5 FT!
+        //   3. Single Unified Doctor Brain: produces identical verdict regardless of legacy style param
+        const carryMap = simulatePlannerHorizon(
+          { ...simDraft, decisions: {} },
+          dataset
+        );
+        const gw0State = carryMap.get(testBaseGw)!;
+        const gwNextState = carryMap.get(Math.min(38, testBaseGw + 1))!;
+        const gw0StarterKey = gw0State.starters.map((s) => s.player.id).join(",");
+        const gwNextStarterKey = gwNextState.starters
+          .map((s) => s.player.id)
+          .join(",");
+        check(
+          "Doctor Suggest 7.0 future-GW navigation faithfully carries over manager lineup & captain without silent auto-optimization",
+          gw0StarterKey === gwNextStarterKey &&
+            gw0State.captainId === gwNextState.captainId &&
+            gw0State.viceCaptainId === gwNextState.viceCaptainId,
+          `gw0Cap=${gw0State.captainId}, gwNextCap=${gwNextState.captainId}`
+        );
+
+        const ft5State = simulatePlannerHorizon(
+          {
+            ...simDraft,
+            initialFreeTransfers: 5,
+            ftOverride: 5,
+            decisions: {},
+          },
+          dataset
+        ).get(testBaseGw)!;
+        const ft5Rep = await computeDoctorSuggestWithMilp({
+          gwState: ft5State,
+          dataset,
+        });
+        check(
+          "Doctor Suggest 7.0 hard 5-FT burn lock never recommends rolling at 5 FT",
+          ft5Rep.verdictKind !== "roll_ft",
+          `verdict=${ft5Rep.verdictKind}, plans=${ft5Rep.comboPlans.length}`
+        );
+
+        const unifiedSafe = await computeDoctorSuggestWithMilp({
+          gwState: gw0State,
+          dataset,
+          userConstraints: { style: "safe" },
+        });
+        const unifiedDiff = await computeDoctorSuggestWithMilp({
+          gwState: gw0State,
+          dataset,
+          userConstraints: { style: "differential" },
+        });
+        check(
+          "Doctor Suggest 7.0 single unified brain produces consistent verdict across legacy style inputs",
+          unifiedSafe.verdictKind === unifiedDiff.verdictKind &&
+            unifiedSafe.style === "balanced" &&
+            unifiedDiff.style === "balanced",
+          `safe=${unifiedSafe.verdictKind}(${unifiedSafe.style}), diff=${unifiedDiff.verdictKind}(${unifiedDiff.style})`
         );
       }
     }

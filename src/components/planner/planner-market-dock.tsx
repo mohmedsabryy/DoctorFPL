@@ -33,7 +33,6 @@ import {
   getPlayerHorizonXpts,
 } from "@/lib/planner-engine";
 import type {
-  DoctorStrategyStyle,
   DoctorSuggestReport,
   DoctorUserConstraints,
   PlannerDataset,
@@ -158,7 +157,6 @@ export function PlannerMarketDock({
   isMilpLoading,
   onToggleDoctorLock,
   onToggleDoctorExclude,
-  onChangeDoctorStyle,
   onClearDoctorConstraints,
   priceSignalsById,
   plannedChipsByGw,
@@ -186,7 +184,6 @@ export function PlannerMarketDock({
   isMilpLoading?: boolean;
   onToggleDoctorLock?: (playerId: number) => void;
   onToggleDoctorExclude?: (playerId: number) => void;
-  onChangeDoctorStyle?: (style: DoctorStrategyStyle) => void;
   onClearDoctorConstraints?: () => void;
   priceSignalsById?: PlannerPriceSignalMap;
   plannedChipsByGw?: Partial<Record<number, FplChipCode | null>>;
@@ -197,7 +194,10 @@ export function PlannerMarketDock({
   addingPosId: FplPositionId | null;
   onCancelContext: () => void;
   onExecuteSwap: (outId: number, inId: number) => void;
-  onExecuteComboMoves: (moves: ReadonlyArray<PlannerTransferMove>) => void;
+  onExecuteComboMoves: (
+    moves: ReadonlyArray<PlannerTransferMove>,
+    options?: { autoOptimizeLineup?: boolean }
+  ) => void;
   onExecuteAddEmpty: (inId: number) => void;
   onSwapStarterBench: (starterId: number, benchId: number) => boolean;
   onMakeCaptain: (playerId: number) => void;
@@ -1282,7 +1282,6 @@ export function PlannerMarketDock({
           isMilpLoading={isMilpLoading}
           onToggleDoctorLock={onToggleDoctorLock}
           onToggleDoctorExclude={onToggleDoctorExclude}
-          onChangeDoctorStyle={onChangeDoctorStyle}
           onClearDoctorConstraints={onClearDoctorConstraints}
           priceSignalsById={priceSignalsById}
           plannedChipsByGw={plannedChipsByGw}

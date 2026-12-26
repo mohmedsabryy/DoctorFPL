@@ -411,6 +411,11 @@ export function dehydratePlannerDataset(
     ...(dataset.projectedSchedule && dataset.projectedSchedule.length > 0
       ? { projectedSchedule: dataset.projectedSchedule }
       : {}),
+    ...(dataset.marketPlayerOddsByGw &&
+    Object.keys(dataset.marketPlayerOddsByGw).length > 0
+      ? { marketPlayerOddsByGw: dataset.marketPlayerOddsByGw }
+      : {}),
+    ...(dataset.marketOddsMeta ? { marketOddsMeta: dataset.marketOddsMeta } : {}),
     players: compactPlayers,
   };
 }
@@ -510,5 +515,10 @@ export function hydratePlannerDataset(
     ...(wire.projectedSchedule && wire.projectedSchedule.length > 0
       ? { projectedSchedule: wire.projectedSchedule }
       : {}),
+    ...(wire.marketPlayerOddsByGw &&
+    Object.keys(wire.marketPlayerOddsByGw).length > 0
+      ? { marketPlayerOddsByGw: wire.marketPlayerOddsByGw }
+      : {}),
+    ...(wire.marketOddsMeta ? { marketOddsMeta: wire.marketOddsMeta } : {}),
   };
 }

@@ -568,7 +568,8 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     if (!teamFixtures[teamId]![item.gameweekId]) {
       teamFixtures[teamId]![item.gameweekId] = [];
     }
-    teamFixtures[teamId]![item.gameweekId]!.push({
+    const mktFx = marketIntel.odds.fixturesById[item.fixtureId];
+    const tile: PlannerDataset["teamFixtures"][number][number][number] = {
       fixtureId: item.fixtureId,
       gameweekId: item.gameweekId,
       opponentId: item.opponent.id,
@@ -577,7 +578,20 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       isHome: item.isHome,
       difficulty: toDiscreteFdr(item.difficulty),
       kickoffTime: item.kickoffTime,
-    });
+    };
+    if (mktFx) {
+      tile.cleanSheetProb = Math.round(
+        (item.isHome ? mktFx.homeCleanSheetProb : mktFx.awayCleanSheetProb) * 1000
+      ) / 1000;
+      tile.teamExpectedGoals = Math.round(
+        (item.isHome ? mktFx.homeExpectedGoals : mktFx.awayExpectedGoals) * 100
+      ) / 100;
+      tile.winProb = Math.round(
+        (item.isHome ? mktFx.homeWinProb : mktFx.awayWinProb) * 1000
+      ) / 1000;
+      tile.bookmakersCount = mktFx.bookmakersCount;
+    }
+    teamFixtures[teamId]![item.gameweekId]!.push(tile);
   }
 
   for (const fixture of fixtures) {
@@ -1429,6 +1443,65 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
     fixtures: fdrFixtures,
   };
 
+  // Build compact cached Odds API player props lookup (`[gwId][playerId]`) with 0 extra API calls
+  const upcomingFixtureById = new Map<number, number>();
+  for (const fx of fixtures) {
+    if (!fx.finished && fx.gameweekId !== null) {
+      upcomingFixtureById.set(fx.id, fx.gameweekId);
+    }
+  }
+  const marketPlayerOddsByGw: NonNullable<PlannerDataset["marketPlayerOddsByGw"]> = {};
+  let oddsMaxBookmakers = 0;
+  let oddsHasPinnacle = false;
+  for (const fxOdds of Object.values(marketIntel.odds.fixturesById)) {
+    const fxGw = upcomingFixtureById.get(fxOdds.fixtureId);
+    if (fxGw === undefined) continue;
+    if (fxOdds.bookmakersCount > oddsMaxBookmakers) {
+      oddsMaxBookmakers = fxOdds.bookmakersCount;
+    }
+    if (fxOdds.hasPinnacle) oddsHasPinnacle = true;
+    const propsEntries = Object.entries(fxOdds.playerProps ?? {});
+    if (propsEntries.length === 0) continue;
+    if (!marketPlayerOddsByGw[fxGw]) marketPlayerOddsByGw[fxGw] = {};
+    const gwBucket = marketPlayerOddsByGw[fxGw]!;
+    for (const [rawPid, prop] of propsEntries) {
+      const pid = Number(rawPid);
+      if (!Number.isInteger(pid) || pid <= 0) continue;
+      const ags = Math.round(prop.anytimeGoalProb * 1000) / 1000;
+      const aa =
+        typeof prop.anytimeAssistProb === "number" && Number.isFinite(prop.anytimeAssistProb)
+          ? Math.round(prop.anytimeAssistProb * 1000) / 1000
+          : undefined;
+      const existing = gwBucket[pid];
+      if (!existing) {
+        gwBucket[pid] = aa !== undefined ? { ags, aa } : { ags };
+      } else {
+        // Double GW: combine `1 - (1 - p1)(1 - p2)` for at-least-1 goal/assist probability
+        const combinedAgs =
+          Math.round((1 - (1 - existing.ags) * (1 - ags)) * 1000) / 1000;
+        const combinedAa =
+          existing.aa !== undefined || aa !== undefined
+            ? Math.round(
+                (1 - (1 - (existing.aa ?? 0)) * (1 - (aa ?? 0))) * 1000
+              ) / 1000
+            : undefined;
+        gwBucket[pid] =
+          combinedAa !== undefined
+            ? { ags: combinedAgs, aa: combinedAa }
+            : { ags: combinedAgs };
+      }
+    }
+  }
+  const hasMarketPlayerOdds = Object.keys(marketPlayerOddsByGw).length > 0;
+  const marketOddsMeta =
+    oddsMaxBookmakers > 0
+      ? {
+          updatedAt: marketIntel.odds.propsUpdatedAt ?? marketIntel.odds.matchUpdatedAt ?? marketIntel.odds.updatedAt,
+          maxBookmakers: oddsMaxBookmakers,
+          hasPinnacle: oddsHasPinnacle,
+        }
+      : undefined;
+
   return {
     data: {
       players: plannerPlayers,
@@ -1441,6 +1514,8 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       ...(upcomingProjectedSchedule.length > 0
         ? { projectedSchedule: upcomingProjectedSchedule }
         : {}),
+      ...(hasMarketPlayerOdds ? { marketPlayerOddsByGw } : {}),
+      ...(marketOddsMeta ? { marketOddsMeta } : {}),
     },
     meta,
   };
@@ -1458,7 +1533,7 @@ async function queryCompactPlannerDataset(): Promise<
 
 export const getCompactPlannerDataset = cachedRead(
   queryCompactPlannerDataset,
-  ["planner-dataset-v21"],
+  ["planner-dataset-v22"],
   {
     revalidate: 3600,
     tags: [TAGS.bootstrap, TAGS.fixtures, TAGS.content],

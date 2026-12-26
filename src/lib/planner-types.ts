@@ -25,6 +25,27 @@ export type PlannerGwFixtureTile = {
   isHome: boolean;
   difficulty: FixtureDifficulty;
   kickoffTime: string | null;
+  /** Vig-removed bookmaker clean sheet probability (`0..1`) from cached Odds API snapshot. */
+  cleanSheetProb?: number;
+  /** Dixon-Coles market-implied expected goals for this club in this fixture. */
+  teamExpectedGoals?: number;
+  /** Vig-removed bookmaker match win probability (`0..1`). */
+  winProb?: number;
+  /** Number of bookmakers contributing to this fixture's odds consensus. */
+  bookmakersCount?: number;
+};
+
+export type PlannerPlayerMarketOdds = {
+  /** Vig-removed fair anytime goalscorer probability (`0..1`) assuming start. */
+  ags: number;
+  /** Vig-removed fair anytime assist probability (`0..1`) when available. */
+  aa?: number;
+};
+
+export type PlannerMarketOddsMeta = {
+  updatedAt: string | null;
+  maxBookmakers: number;
+  hasPinnacle: boolean;
 };
 
 export type PlayerTrajectoryKind =
@@ -197,6 +218,10 @@ export type PlannerDataset = {
   fdrDataset?: FdrDataset;
   /** Admin-curated Projected DGW/BGW advisory windows before official FPL scheduling. */
   projectedSchedule?: ProjectedSpecialGwEntry[];
+  /** Cached bookmaker player props (`[gwId][playerId]`) from The Odds API (`0` extra API calls). */
+  marketPlayerOddsByGw?: Record<number, Record<number, PlannerPlayerMarketOdds>>;
+  /** Cached Odds API snapshot freshness & bookmaker consensus metadata. */
+  marketOddsMeta?: PlannerMarketOddsMeta;
 };
 
 export type PlannerSquadMember = {
@@ -435,6 +460,8 @@ export type SmartUpgradeReasonKind =
   | "fix_blank"
   | "captain_upgrade"
   | "dgw_target"
+  | "odds_goal_threat"
+  | "odds_clean_sheet"
   | "oop_attacker"
   | "defcon_floor"
   | "talisman_edge"
@@ -476,6 +503,12 @@ export type DoctorTransferLeg = {
   outHorizonSlots: PlannerNextGwSlot[];
   inHorizonSlots: PlannerNextGwSlot[];
   reasonKind: SmartUpgradeReasonKind;
+  /** Direct cached Odds API proof metrics for the target GW (when available). */
+  inAnytimeGoalPct?: number | null;
+  inCleanSheetPct?: number | null;
+  inTeamXg?: number | null;
+  outCleanSheetPct?: number | null;
+  oddsBacked?: boolean;
 };
 
 export type DoctorComboPlanKind =
@@ -522,10 +555,14 @@ export type DoctorHoldShieldTip = {
   currentFixtures?: PlannerGwFixtureTile[];
   futureSlots: PlannerNextGwSlot[];
   futureXpts: number;
+  /** Bookmaker clean sheet % or anytime goal % in the upcoming green turn (if available). */
+  nextCleanSheetPct?: number | null;
+  nextAnytimeGoalPct?: number | null;
 };
 
 export type DoctorCaptainReasonKind =
   | "dgw_standout"
+  | "odds_goal_machine"
   | "home_banker"
   | "highest_xpts"
   | "template_shield"
@@ -550,8 +587,14 @@ export type DoctorCaptainPick = {
   fixtures: PlannerGwFixtureTile[];
   reasonKind: DoctorCaptainReasonKind;
   isCurrentCaptain: boolean;
-  /** True when an aggressive pick genuinely meets low-ownership differential criteria. */
+  /** True when an aggressive pick genuinely meets low-ownership differential criteria (`< 20%`). */
   isTrueDifferential?: boolean;
+  /** Cached Odds API anytime goalscorer probability (`0..100`) for this GW. */
+  anytimeGoalPct?: number | null;
+  /** Cached Odds API club expected goals for this GW. */
+  teamXg?: number | null;
+  /** Cached Odds API clean sheet probability (`0..100`) for this GW. */
+  cleanSheetPct?: number | null;
 };
 
 export type DoctorCaptaincyAdvice = {
@@ -816,6 +859,10 @@ export type DoctorSuggestReport = {
   milpSummary?: DoctorMilpSummary | null;
   /** Full 15-player Squad X-Ray triage report (verdicts, levels, sell priority & entry-timed replacements). */
   squadXray?: SquadXraySummary | null;
+  /** Non-null when cached bookmaker Odds API probabilities directly inform this Gameweek's decision. */
+  oddsCoverageGw?: number | null;
+  /** Unused Half-1 chips nearing expiry before GW 19 deadline (when <= 3 GWs remain). */
+  expiringHalf1Chips?: FplChipCode[];
   captaincy: DoctorCaptaincyAdvice;
   comboPlans: DoctorComboPlan[];
   singleAlternatives: DoctorTransferLeg[];

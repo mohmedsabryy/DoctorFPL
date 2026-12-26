@@ -36,7 +36,10 @@ import {
   type MarketTab,
 } from "@/components/planner/planner-market-dock";
 import { PlannerOnboardingDialog } from "@/components/planner/planner-onboarding-dialog";
-import { PlannerPitch } from "@/components/planner/planner-pitch";
+import {
+  PlannerPitch,
+  type PlannerOptimizePreview,
+} from "@/components/planner/planner-pitch";
 import { PlannerScheduleTabs } from "@/components/planner/planner-schedule-tabs";
 import { PlannerTimelineHud } from "@/components/planner/planner-timeline-hud";
 import { PlannerTransfersReceipt } from "@/components/planner/planner-transfers-receipt";
@@ -75,6 +78,7 @@ import {
   computeDoctorSuggest,
   emptySlotPosFromToken,
   extractPlannedChipsByGw,
+  getPlayerGwXpts,
   isEmptySlotToken,
   optimizeLineupForSquad,
   parsePlannerDraftPayload,
@@ -84,11 +88,11 @@ import {
 } from "@/lib/planner-engine";
 import type {
   DoctorMilpSummary,
-  DoctorStrategyStyle,
   DoctorUserConstraints,
   PlannerDraftPayload,
   PlannerGwDecision,
   PlannerManagerSeed,
+  PlannerPlayer,
   PlannerPriceSignalMap,
   PlannerTransferMove,
   SavedPlannerDraftDto,
@@ -99,6 +103,7 @@ import {
 } from "@/lib/planner-wire";
 import type { NextFixture } from "@/lib/player-types";
 import {
+  getFormationLabel,
   swapCaptaincy,
   swapViceCaptaincy,
   type FplPositionId,
@@ -418,13 +423,43 @@ export function PlannerHub({
   const isFreeSetupGw =
     payload.origin === "scratch" && effectiveGw === payload.baseGw;
 
-  // Doctor Suggest User Flexibility Constraints (Lock squad players, Exclude buys, Plan Style)
+  // Doctor Suggest User Flexibility Constraints (Lock squad players, Exclude buys — unified single Doctor brain)
   const [doctorConstraints, setDoctorConstraints] = useState<DoctorUserConstraints>({
     lockedPlayerIds: [],
     excludedPlayerIds: [],
     style: "balanced",
     maxHitsPerGw: 1,
   });
+
+  // Optimize Team animated scan + preview-before-apply state (NEVER mutates without approval)
+  const [isOptimizingTeam, setIsOptimizingTeam] = useState(false);
+  const [optimizePreview, setOptimizePreview] =
+    useState<PlannerOptimizePreview | null>(null);
+  const optimizeTimerRef = useRef<number | null>(null);
+
+  // Pending Ask Doctor transfer bridge suggestion awaiting explicit user approval
+  const [pendingAskSuggestion, setPendingAskSuggestion] = useState<{
+    moves: PlannerTransferMove[];
+    chipOverride?: "wildcard" | "freehit";
+    pairs: Array<{ outName: string; inName: string }>;
+  } | null>(null);
+
+  useEffect(() => {
+    setOptimizePreview(null);
+    setIsOptimizingTeam(false);
+    if (optimizeTimerRef.current !== null) {
+      window.clearTimeout(optimizeTimerRef.current);
+      optimizeTimerRef.current = null;
+    }
+  }, [effectiveGw, payload]);
+
+  useEffect(() => {
+    return () => {
+      if (optimizeTimerRef.current !== null) {
+        window.clearTimeout(optimizeTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleToggleDoctorLock = useCallback((playerId: number) => {
     setDoctorConstraints((prev) => {
@@ -444,10 +479,6 @@ export function PlannerHub({
         : [...cur, playerId];
       return { ...prev, excludedPlayerIds: next };
     });
-  }, []);
-
-  const handleChangeDoctorStyle = useCallback((style: DoctorStrategyStyle) => {
-    setDoctorConstraints((prev) => ({ ...prev, style }));
   }, []);
 
   const handleClearDoctorConstraints = useCallback(() => {
@@ -1231,23 +1262,127 @@ export function PlannerHub({
     commitPayload({ ...payload, decisions: nextDecisions });
   };
 
-  const handleAutoPickXi = () => {
-    const squadMembers = gwState.squad.map((s) => ({
+  const handleRequestOptimizeTeam = () => {
+    if (!gwState.isCompleteSquad || isOptimizingTeam) return;
+    setOptimizePreview(null);
+    setIsOptimizingTeam(true);
+    if (optimizeTimerRef.current !== null) {
+      window.clearTimeout(optimizeTimerRef.current);
+    }
+    const targetGwSnap = effectiveGw;
+    const squadSnap = gwState.squad.map((s) => ({
       id: s.player.id,
       purchasePrice: s.purchasePrice,
     }));
-    const optimal = optimizeLineupForSquad(
-      squadMembers,
-      playerMap,
-      effectiveGw,
-      dataset.teamFixtures,
-      dataset.clubHealthByTeamId
-    );
+    const currentStarterIds = gwState.starters.map((s) => s.player.id);
+    const currentBenchIds = gwState.bench.map((b) => b.player.id);
+    const currentCaptainId = gwState.captainId;
+    const currentViceId = gwState.viceCaptainId;
+    const currentFormation = gwState.formationLabel;
+    const currentRawXpts = gwState.rawGwXpts;
+    const activeChipSnap = gwState.activeChip;
+
+    optimizeTimerRef.current = window.setTimeout(() => {
+      optimizeTimerRef.current = null;
+      const optimal = optimizeLineupForSquad(
+        squadSnap,
+        playerMap,
+        targetGwSnap,
+        dataset.teamFixtures,
+        dataset.clubHealthByTeamId
+      );
+      const curStartSet = new Set(currentStarterIds);
+      const optStartSet = new Set(optimal.starterIds);
+      const inStarters = optimal.starterIds
+        .filter((id) => !curStartSet.has(id))
+        .map((id) => playerMap.get(id))
+        .filter((p): p is PlannerPlayer => Boolean(p));
+      const outStarters = currentStarterIds
+        .filter((id) => !optStartSet.has(id))
+        .map((id) => playerMap.get(id))
+        .filter((p): p is PlannerPlayer => Boolean(p));
+
+      const optStarterPos = optimal.starterIds
+        .map((id) => playerMap.get(id))
+        .filter((p): p is PlannerPlayer => Boolean(p))
+        .map((p) => ({ positionId: p.position.id as FplPositionId }));
+      const formationAfter = getFormationLabel(optStarterPos);
+
+      const capMult = activeChipSnap === "3xc" ? 2 : 1;
+      let optStartersXpts = 0;
+      for (const id of optimal.starterIds) {
+        const p = playerMap.get(id);
+        if (!p) continue;
+        const xp = getPlayerGwXpts(p, targetGwSnap);
+        optStartersXpts += id === optimal.captainId ? xp * (1 + capMult) : xp;
+      }
+      const optBenchXpts = optimal.benchIds.reduce((sum, id) => {
+        const p = playerMap.get(id);
+        return sum + (p ? getPlayerGwXpts(p, targetGwSnap) : 0);
+      }, 0);
+      const optimalXpts =
+        Math.round(
+          (optStartersXpts + (activeChipSnap === "bboost" ? optBenchXpts : 0)) *
+            10
+        ) / 10;
+      const xptsGain = Math.max(
+        0,
+        Math.round((optimalXpts - currentRawXpts) * 10) / 10
+      );
+
+      const captainChanged = optimal.captainId !== currentCaptainId;
+      const viceChanged = optimal.viceCaptainId !== currentViceId;
+      const benchOrderChanged =
+        optimal.benchIds.length === currentBenchIds.length &&
+        optimal.benchIds.some((id, idx) => id !== currentBenchIds[idx]);
+      const alreadyOptimal =
+        inStarters.length === 0 &&
+        !captainChanged &&
+        !viceChanged &&
+        !benchOrderChanged;
+
+      setIsOptimizingTeam(false);
+      setOptimizePreview({
+        gw: targetGwSnap,
+        optimalLineup: optimal,
+        currentXpts: currentRawXpts,
+        optimalXpts,
+        xptsGain,
+        formationBefore: currentFormation,
+        formationAfter,
+        inStarters,
+        outStarters,
+        captainChanged,
+        newCaptain: optimal.captainId
+          ? (playerMap.get(optimal.captainId) ?? null)
+          : null,
+        viceChanged,
+        newVice: optimal.viceCaptainId
+          ? (playerMap.get(optimal.viceCaptainId) ?? null)
+          : null,
+        benchOrderChanged,
+        alreadyOptimal,
+      });
+    }, 760);
+  };
+
+  const handleApproveOptimizeTeam = () => {
+    if (!optimizePreview) return;
     const nextDecisions = { ...payload.decisions };
-    const dec = ensureGwDecision(nextDecisions, effectiveGw);
-    dec.lineup = optimal;
-    nextDecisions[String(effectiveGw)] = dec;
+    const dec = ensureGwDecision(nextDecisions, optimizePreview.gw);
+    dec.lineup = optimizePreview.optimalLineup;
+    nextDecisions[String(optimizePreview.gw)] = dec;
+    const appliedGw = optimizePreview.gw;
+    setOptimizePreview(null);
     commitPayload({ ...payload, decisions: nextDecisions });
+    toastSuccess(
+      "planner-optimize-applied",
+      format(copy.optimize.appliedToast, { gw: appliedGw })
+    );
+  };
+
+  const handleCancelOptimizeTeam = () => {
+    setOptimizePreview(null);
   };
 
   const handleAutoCompleteSquad = () => {
@@ -1377,7 +1512,15 @@ export function PlannerHub({
 
     appliedAskBridgeRef.current = true;
     if (pairs.length > 0) {
-      handleExecuteComboMoves(pairs, askChip);
+      // Queue for explicit manager approval instead of mutating silently on page load
+      setPendingAskSuggestion({
+        moves: pairs,
+        chipOverride: askChip,
+        pairs: pairs.map((mv) => ({
+          outName: playerMap.get(mv.outId)?.webName ?? String(mv.outId),
+          inName: playerMap.get(mv.inId)?.webName ?? String(mv.inId),
+        })),
+      });
     }
     params.delete("askOut");
     params.delete("askIn");
@@ -1445,30 +1588,53 @@ export function PlannerHub({
 
   const handleExecuteComboMoves = (
     moves: ReadonlyArray<PlannerTransferMove>,
-    chipOverride?: "wildcard" | "freehit"
+    options?: {
+      chipOverride?: "wildcard" | "freehit";
+      autoOptimizeLineup?: boolean;
+    }
   ) => {
     const validMoves = moves.filter(
       (m) => m.outId > 0 && m.inId > 0 && m.outId !== m.inId
     );
     if (validMoves.length === 0) return;
 
-    // Build post-combo 15-member squad to auto-optimize formation & captaincy
+    const chipOverride = options?.chipOverride;
+    const shouldOptimizeLineup = options?.autoOptimizeLineup === true;
+
     const replacementMap = new Map(validMoves.map((m) => [m.outId, m.inId]));
-    const postMembers = gwState.squad.map((s) => {
-      const repId = replacementMap.get(s.player.id);
-      if (!repId) {
-        return { id: s.player.id, purchasePrice: s.purchasePrice };
-      }
-      const inP = playerMap.get(repId);
-      return { id: repId, purchasePrice: inP?.nowCost ?? s.nowCost };
-    });
-    const optimizedLineup = optimizeLineupForSquad(
-      postMembers,
-      playerMap,
-      effectiveGw,
-      dataset.teamFixtures,
-      dataset.clubHealthByTeamId
-    );
+    const rawSlots = getRawSlotIds();
+    const preservedLineup = {
+      starterIds: rawSlots.starterIds.map(
+        (id) => replacementMap.get(id) ?? id
+      ),
+      benchIds: rawSlots.benchIds.map((id) => replacementMap.get(id) ?? id),
+      captainId:
+        gwState.captainId !== null
+          ? (replacementMap.get(gwState.captainId) ?? gwState.captainId)
+          : null,
+      viceCaptainId:
+        gwState.viceCaptainId !== null
+          ? (replacementMap.get(gwState.viceCaptainId) ?? gwState.viceCaptainId)
+          : null,
+    };
+
+    // Only auto-optimize Starting XI & Captaincy when the manager explicitly opted in
+    const nextLineup = shouldOptimizeLineup
+      ? optimizeLineupForSquad(
+          gwState.squad.map((s) => {
+            const repId = replacementMap.get(s.player.id);
+            if (!repId) {
+              return { id: s.player.id, purchasePrice: s.purchasePrice };
+            }
+            const inP = playerMap.get(repId);
+            return { id: repId, purchasePrice: inP?.nowCost ?? s.nowCost };
+          }),
+          playerMap,
+          effectiveGw,
+          dataset.teamFixtures,
+          dataset.clubHealthByTeamId
+        )
+      : preservedLineup;
 
     if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
       let nextInitialSquad = [...payload.initialSquad];
@@ -1487,7 +1653,7 @@ export function PlannerHub({
         initialSquad: nextInitialSquad,
         initialBank: nextBank,
         bankOverride: null,
-        initialLineup: optimizedLineup,
+        initialLineup: nextLineup,
       });
       setReplacingPlayerId(null);
       setAddingPosId(null);
@@ -1504,7 +1670,7 @@ export function PlannerHub({
       updatedTransfers = appendCollapsedMove(updatedTransfers, mv, playerMap);
     }
     dec.transfers = updatedTransfers;
-    dec.lineup = optimizedLineup;
+    dec.lineup = nextLineup;
     if (chipOverride) {
       dec.chip = chipOverride;
     }
@@ -2160,6 +2326,45 @@ export function PlannerHub({
           onClearGwMoves={handleClearGwMoves}
         />
 
+        {/* Pending Ask Doctor Suggestion Banner (Requires Explicit Approval Before Applying) */}
+        {pendingAskSuggestion ? (
+          <div className="doctor-plan-card doctor-panel-enter flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-pitch-strong/40 p-3">
+            <div className="min-w-0 flex-1">
+              <span className="block text-xs font-extrabold text-navy">
+                {copy.optimize.askBridgeTitle}
+              </span>
+              <p className="mt-0.5 truncate text-chip-gw font-bold text-muted-foreground">
+                {pendingAskSuggestion.pairs
+                  .map((p) => `${p.outName} → ${p.inName}`)
+                  .join(" · ")}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const req = pendingAskSuggestion;
+                  setPendingAskSuggestion(null);
+                  handleExecuteComboMoves(req.moves, {
+                    chipOverride: req.chipOverride,
+                    autoOptimizeLineup: false,
+                  });
+                }}
+                className="btn-tactile-pitch inline-flex h-8 cursor-pointer items-center rounded-xl px-3 text-chip-gw font-extrabold"
+              >
+                {copy.optimize.askBridgeApply}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingAskSuggestion(null)}
+                className="inline-flex h-8 cursor-pointer items-center rounded-xl border border-border bg-white px-2.5 text-chip-gw font-bold text-navy/80 hover:bg-slate-100"
+              >
+                {copy.optimize.askBridgeDismiss}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         {/* 3. Main Asymmetric `7 + 5` Broadcast Workspace */}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
           {/* Start Column (7 cols): 4 Quick Actions + 3D Interactive Planner Pitch + Below-Pitch Schedule Tabs */}
@@ -2175,7 +2380,11 @@ export function PlannerHub({
               replacingPlayerId={replacingPlayerId}
               onToggleChip={handleToggleChip}
               onJumpToGw={setActiveGw}
-              onAutoPickXi={handleAutoPickXi}
+              onRequestOptimizeTeam={handleRequestOptimizeTeam}
+              isOptimizingTeam={isOptimizingTeam}
+              optimizePreview={optimizePreview}
+              onApproveOptimizeTeam={handleApproveOptimizeTeam}
+              onCancelOptimizeTeam={handleCancelOptimizeTeam}
               onUndo={handleUndo}
               onRedo={handleRedo}
               onStartReplacePlayer={handleStartReplacePlayer}
@@ -2219,7 +2428,6 @@ export function PlannerHub({
                 isMilpLoading={isMilpLoading}
                 onToggleDoctorLock={handleToggleDoctorLock}
                 onToggleDoctorExclude={handleToggleDoctorExclude}
-                onChangeDoctorStyle={handleChangeDoctorStyle}
                 onClearDoctorConstraints={handleClearDoctorConstraints}
                 priceSignalsById={priceSignalsById}
                 plannedChipsByGw={plannedChipsByGw}
@@ -2297,7 +2505,6 @@ export function PlannerHub({
             isMilpLoading={isMilpLoading}
             onToggleDoctorLock={handleToggleDoctorLock}
             onToggleDoctorExclude={handleToggleDoctorExclude}
-            onChangeDoctorStyle={handleChangeDoctorStyle}
             onClearDoctorConstraints={handleClearDoctorConstraints}
             priceSignalsById={priceSignalsById}
             plannedChipsByGw={plannedChipsByGw}

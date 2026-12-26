@@ -1201,7 +1201,7 @@ numeral systems inside one table destroys column scanning.
 | `planner.actions.importById` | Import FPL ID | استيراد الفريق بالـ ID |
 | `planner.actions.buildScratch` | Clear Pitch | تفريغ الملعب |
 | `planner.actions.autoComplete` | Auto-Fill 15 | إكمال تلقائي |
-| `planner.actions.autoPickXi` | Best XI | أفضل 11 |
+| `planner.actions.autoPickXi` | Optimize Team | تحسين فريقك |
 | `planner.actions.resetGw` | Reset GW {gw} | إعادة ضبط الجولة {gw} |
 | `planner.actions.resetGwShort` | Reset GW | إعادة ضبط |
 | `planner.actions.undoStep` | Undo last step | تراجع عن آخر خطوة |
@@ -1212,7 +1212,7 @@ numeral systems inside one table destroys column scanning.
 | `planner.actions.savingBadge` | Saving… | جارٍ الحفظ… |
 | `planner.actions.openMarketMobile` | Players | اللاعبون |
 | `planner.actions.smartUpgradesMobile` | Doctor Suggest | اقتراحات الدكتور |
-| `planner.actions.quickBestXi` | Best XI | أفضل 11 |
+| `planner.actions.quickBestXi` | Optimize Team | تحسين فريقك |
 | `planner.actions.quickChipRadar` | Chip Plan | مخطط الخواص |
 | `planner.actions.quickPlayers` | Players | اللاعبون |
 | `planner.actions.quickUpgrades` | Doctor Suggest | اقتراحات الدكتور |
@@ -1221,6 +1221,27 @@ numeral systems inside one table destroys column scanning.
 | `planner.actions.startTemplateSquad` | Template Squad | تشكيلة Template جاهزة |
 | `planner.actions.loadYourFplTeam` | Load Your FPL Team | استيراد فريقك من الفانتازي |
 | `planner.actions.guideTriggerAria` | How Team Planner works | جولة تعريفية بمخطط الفريق |
+
+#### planner.optimize
+
+| Key | English | العربية |
+|---|---|---|
+| `planner.optimize.optimizingBtn` | Optimizing… | جارٍ التحسين… |
+| `planner.optimize.scanningPitch` | Analyzing fixtures, odds & optimal XI… | جارٍ تحليل المباريات والـ Odds وأفضل تشكيل… |
+| `planner.optimize.previewTitle` | GW {gw} Optimal Lineup Preview | معاينة التشكيل الأمثل للجولة {gw} |
+| `planner.optimize.alreadyOptimal` | Your Starting XI, bench & captain are already optimal for GW {gw}! | تشكيلتك والدكة والكابتن بالفعل في أفضل صورة ممكنة للجولة {gw}! |
+| `planner.optimize.gainBadge` | +{pts} xP | ⁦+{pts} xP⁩ |
+| `planner.optimize.formationChange` | Formation {from} → {to} | الخطة {from} ← {to} |
+| `planner.optimize.swapLine` | Start {inName} over {outName} | دخول {inName} مكان {outName} |
+| `planner.optimize.captainLine` | Captain (C): {name} | الكابتن (C): {name} |
+| `planner.optimize.viceLine` | Vice (V): {name} | النائب (V): {name} |
+| `planner.optimize.benchOrderLine` | Optimized bench priority order | ترتيب الدكة حسب الأعلى نقاطاً |
+| `planner.optimize.approveCta` | Approve & Apply | موافق وتطبيق |
+| `planner.optimize.cancelCta` | Cancel | إلغاء |
+| `planner.optimize.appliedToast` | Optimized lineup applied for GW {gw}! | تم تطبيق التشكيل المحسّن للجولة {gw}! |
+| `planner.optimize.askBridgeTitle` | Ask Doctor Transfer Suggestion | اقتراح تبديل من اسأل الدكتور |
+| `planner.optimize.askBridgeApply` | Approve & Apply | اعتماد وتطبيق |
+| `planner.optimize.askBridgeDismiss` | Dismiss | تجاهل |
 
 #### planner.welcomeBar
 
@@ -5919,4 +5940,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6220 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6256 keys, generated from `src/i18n/dictionaries/en.ts`._

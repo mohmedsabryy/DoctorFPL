@@ -6,16 +6,13 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   ArrowUpDown,
+  Check,
   ChevronLeft,
   ChevronRight,
   Info,
   Plus,
-  Radar,
   Redo2,
-  Sparkles,
   Undo2,
-  UserPlus,
-  Wand2,
   X,
 } from "lucide-react";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
@@ -31,6 +28,8 @@ import type {
   ChipRadarRecommendation,
   ChipTipItem,
   PlannerChipAvailability,
+  PlannerLineupPlan,
+  PlannerPlayer,
   ResolvedPitchSlot,
   ResolvedPlannerGwState,
   ResolvedSquadPlayer,
@@ -47,6 +46,151 @@ import { cn } from "@/lib/utils";
 
 export type PlannerPitchLens = "xpts" | "next3" | "prices" | "rotation";
 type HaloAlign = "start" | "center" | "end";
+
+export type PlannerOptimizePreview = {
+  gw: number;
+  optimalLineup: PlannerLineupPlan;
+  currentXpts: number;
+  optimalXpts: number;
+  xptsGain: number;
+  formationBefore: string;
+  formationAfter: string;
+  inStarters: PlannerPlayer[];
+  outStarters: PlannerPlayer[];
+  captainChanged: boolean;
+  newCaptain: PlannerPlayer | null;
+  viceChanged: boolean;
+  newVice: PlannerPlayer | null;
+  benchOrderChanged: boolean;
+  alreadyOptimal: boolean;
+};
+
+/** Bespoke Tactical Playbook Shield Icon for `Doctor Suggest` (`اقتراحات الدكتور`). */
+function DoctorSuggestIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="M10 2.2 16.5 4.8v4.9c0 3.9-2.6 6.8-6.5 8.1-3.9-1.3-6.5-4.2-6.5-8.1V4.8L10 2.2Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <circle cx="7.4" cy="12.2" r="1.35" fill="currentColor" />
+      <path
+        d="M8.5 11.1 12.7 7M10.1 7h2.6v2.6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Bespoke Tactical Pitch Auto-Tune Icon for `Optimize Team` (`تحسين فريقك`). */
+function OptimizeTeamIcon({
+  className,
+  spinning = false,
+}: {
+  className?: string;
+  spinning?: boolean;
+}) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+      className={cn(className, spinning && "animate-spin")}
+    >
+      <rect
+        x="2.4"
+        y="3.2"
+        width="15.2"
+        height="13.6"
+        rx="2.6"
+        stroke="currentColor"
+        strokeWidth="1.55"
+      />
+      <path
+        d="M10 3.2v13.6"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeDasharray="2 1.8"
+      />
+      <circle cx="6.2" cy="7.5" r="1.25" fill="currentColor" />
+      <circle cx="6.2" cy="12.5" r="1.25" fill="currentColor" />
+      <path
+        d="M12.2 12.2 14.8 7.8m-2.1-.1 2.1.1-.1 2.1"
+        stroke="currentColor"
+        strokeWidth="1.55"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Bespoke Stacked Chip Card Icon for `Chip Planner` (`مخطط الخواص`). */
+function ChipPlannerIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <rect
+        x="2.8"
+        y="4.4"
+        width="11.2"
+        height="12.6"
+        rx="2.2"
+        stroke="currentColor"
+        strokeWidth="1.55"
+      />
+      <path
+        d="M6.4 4.4V3.6A1.6 1.6 0 0 1 8 2h7.6a1.6 1.6 0 0 1 1.6 1.6v9.8a1.6 1.6 0 0 1-1.6 1.6H14"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="m8.4 8.2.75 1.55 1.7.25-1.23 1.2.29 1.7-1.51-.8-1.51.8.29-1.7-1.23-1.2 1.7-.25.75-1.55Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+/** Bespoke Football Jersey Silhouette Icon for `Players` (`اللاعبون`). */
+function PlayersMarketIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="M7.2 3.2 4 4.6 2.2 7.8l2.5 1.4 1.1-1.5v8.8c0 .6.45 1.1 1.05 1.1h6.3c.6 0 1.05-.5 1.05-1.1V7.7l1.1 1.5 2.5-1.4L16 4.6l-3.2-1.4a2.9 2.9 0 0 1-5.6 0Z"
+        stroke="currentColor"
+        strokeWidth="1.55"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8.4 10.6h3.2M10 9v3.2"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 const FDR_PILL_CLASSES: Record<number, string> = {
   1: "bg-fdr-1 text-white",
@@ -901,7 +1045,11 @@ export function PlannerPitch({
   replacingPlayerId,
   onToggleChip,
   onJumpToGw,
-  onAutoPickXi,
+  onRequestOptimizeTeam,
+  isOptimizingTeam = false,
+  optimizePreview = null,
+  onApproveOptimizeTeam,
+  onCancelOptimizeTeam,
   onUndo,
   onRedo,
   onStartReplacePlayer,
@@ -925,7 +1073,11 @@ export function PlannerPitch({
   replacingPlayerId: number | null;
   onToggleChip: (code: FplChipCode) => void;
   onJumpToGw: (gw: number) => void;
-  onAutoPickXi: () => void;
+  onRequestOptimizeTeam: () => void;
+  isOptimizingTeam?: boolean;
+  optimizePreview?: PlannerOptimizePreview | null;
+  onApproveOptimizeTeam?: () => void;
+  onCancelOptimizeTeam?: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onStartReplacePlayer: (playerId: number) => void;
@@ -1069,23 +1221,50 @@ export function PlannerPitch({
 
   return (
     <div className="space-y-2">
-      {/* Top 4 Labeled Quick Action Buttons ABOVE the Pitch (Proportional & Zero Clipping) */}
+      {/* Top 4 Bespoke Tactical Quick Action Buttons ABOVE the Pitch:
+          1. Doctor Suggest -> 2. Optimize Team -> 3. Chip Planner -> 4. Players */}
       <div className="flex items-center gap-1 sm:gap-1.5">
         <button
           type="button"
-          disabled={!gwState.isCompleteSquad}
           onClick={() => {
             setSelected(null);
-            onAutoPickXi();
+            onOpenSmartUpgrades();
           }}
-          className="planner-hud-shell flex min-h-9 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 whitespace-nowrap text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 sm:gap-1.5 sm:px-2.5"
+          className="planner-action-doctor flex min-h-9 min-w-0 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 whitespace-nowrap transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none max-sm:gap-0.5 max-sm:px-1 sm:gap-1.5 sm:px-2.5"
         >
-          <Wand2
-            aria-hidden="true"
-            className="size-2.5 shrink-0 text-pitch-strong sm:size-3.5"
+          <DoctorSuggestIcon className="size-3 shrink-0 sm:size-4" />
+          <span className="text-action-micro leading-tight font-extrabold whitespace-nowrap rtl:text-action-micro-ar sm:text-xs sm:rtl:text-xs">
+            {plannerCopy.actions.quickUpgrades}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          disabled={!gwState.isCompleteSquad || isOptimizingTeam}
+          onClick={() => {
+            setSelected(null);
+            onRequestOptimizeTeam();
+          }}
+          className={cn(
+            "flex min-h-9 min-w-0 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 whitespace-nowrap transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-55 max-sm:gap-0.5 max-sm:px-1 sm:gap-1.5 sm:px-2.5",
+            isOptimizingTeam || optimizePreview
+              ? "border-navy bg-navy text-pitch shadow-xs"
+              : "planner-hud-shell text-navy hover:bg-muted/60"
+          )}
+        >
+          <OptimizeTeamIcon
+            spinning={isOptimizingTeam}
+            className={cn(
+              "size-3 shrink-0 sm:size-4",
+              isOptimizingTeam || optimizePreview
+                ? "text-pitch"
+                : "text-pitch-strong"
+            )}
           />
           <span className="text-action-micro leading-tight font-extrabold whitespace-nowrap rtl:text-action-micro-ar sm:text-xs sm:rtl:text-xs">
-            {plannerCopy.actions.quickBestXi}
+            {isOptimizingTeam
+              ? plannerCopy.optimize.optimizingBtn
+              : plannerCopy.actions.quickBestXi}
           </span>
         </button>
 
@@ -1094,16 +1273,15 @@ export function PlannerPitch({
           aria-expanded={showRadar}
           onClick={onToggleRadar}
           className={cn(
-            "flex min-h-9 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5",
+            "flex min-h-9 min-w-0 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 whitespace-nowrap transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none max-sm:gap-0.5 max-sm:px-1 sm:gap-1.5 sm:px-2.5",
             showRadar
               ? "border-navy bg-navy text-pitch"
               : "planner-hud-shell text-navy hover:bg-muted/60"
           )}
         >
-          <Radar
-            aria-hidden="true"
+          <ChipPlannerIcon
             className={cn(
-              "size-2.5 shrink-0 sm:size-3.5",
+              "size-3 shrink-0 sm:size-4",
               showRadar ? "text-pitch" : "text-sky-strong"
             )}
           />
@@ -1118,31 +1296,156 @@ export function PlannerPitch({
             setSelected(null);
             onOpenMobileMarket();
           }}
-          className="planner-hud-shell flex min-h-9 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 whitespace-nowrap text-navy transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
+          className="planner-hud-shell flex min-h-9 min-w-0 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 whitespace-nowrap text-navy transition-all active:translate-y-px active:scale-[0.985] hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none max-sm:gap-0.5 max-sm:px-1 sm:gap-1.5 sm:px-2.5"
         >
-          <UserPlus
-            aria-hidden="true"
-            className="size-2.5 shrink-0 text-navy sm:size-3.5"
-          />
+          <PlayersMarketIcon className="size-3 shrink-0 text-navy sm:size-4" />
           <span className="text-action-micro leading-tight font-extrabold whitespace-nowrap rtl:text-action-micro-ar sm:text-xs sm:rtl:text-xs">
             {plannerCopy.actions.quickPlayers}
           </span>
         </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setSelected(null);
-            onOpenSmartUpgrades();
-          }}
-          className="flex min-h-9 flex-[1_1_auto] cursor-pointer items-center justify-center gap-1 rounded-xl border border-pitch-strong/30 bg-pitch-soft px-1.5 py-1.5 whitespace-nowrap text-pitch-strong transition-colors hover:bg-pitch-soft/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:gap-1.5 sm:px-2.5"
-        >
-          <Sparkles aria-hidden="true" className="size-2.5 shrink-0 sm:size-3.5" />
-          <span className="text-action-micro leading-tight font-extrabold whitespace-nowrap rtl:text-action-micro-ar sm:text-xs sm:rtl:text-xs">
-            {plannerCopy.actions.quickUpgrades}
-          </span>
-        </button>
       </div>
+
+      {/* Live Optimizing Tactical Scan Bar */}
+      {isOptimizingTeam ? (
+        <div className="doctor-verdict-navy doctor-panel-enter rounded-2xl px-3.5 py-2.5 text-white">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+            <OptimizeTeamIcon spinning className="size-4 shrink-0 text-pitch" />
+            <span>{plannerCopy.optimize.scanningPitch}</span>
+          </div>
+          <div className="doctor-analyzing-shimmer mt-2 h-1.5 w-full rounded-full bg-white/15" />
+        </div>
+      ) : null}
+
+      {/* Interactive Optimize Team Preview-Before-Apply Card */}
+      {!isOptimizingTeam && optimizePreview ? (
+        optimizePreview.alreadyOptimal ? (
+          <div className="doctor-panel-enter flex items-center justify-between gap-2 rounded-2xl border border-pitch-strong/35 bg-pitch-soft/85 px-3.5 py-2.5 text-xs font-extrabold text-navy">
+            <div className="flex min-w-0 items-center gap-2">
+              <Check
+                aria-hidden="true"
+                className="size-4 shrink-0 stroke-3 text-pitch-strong"
+              />
+              <span className="leading-snug">
+                {format(plannerCopy.optimize.alreadyOptimal, {
+                  gw: optimizePreview.gw,
+                })}
+              </span>
+            </div>
+            {onCancelOptimizeTeam ? (
+              <button
+                type="button"
+                onClick={onCancelOptimizeTeam}
+                className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-navy/70 hover:bg-white/60 hover:text-navy"
+              >
+                <X aria-hidden="true" className="size-3.5" />
+                <span className="sr-only">{dictionary.common.close}</span>
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <div className="doctor-plan-card doctor-panel-enter rounded-2xl border border-pitch-strong/40 p-3 shadow-md">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <OptimizeTeamIcon className="size-4 shrink-0 text-pitch-strong" />
+                <span className="font-sans text-xs font-extrabold text-navy">
+                  {format(plannerCopy.optimize.previewTitle, {
+                    gw: optimizePreview.gw,
+                  })}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {optimizePreview.formationBefore !==
+                optimizePreview.formationAfter ? (
+                  <span className="rounded-md bg-navy/8 px-2 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold text-navy tabular-nums">
+                    {format(plannerCopy.optimize.formationChange, {
+                      from: optimizePreview.formationBefore,
+                      to: optimizePreview.formationAfter,
+                    })}
+                  </span>
+                ) : null}
+                {optimizePreview.xptsGain > 0.05 ? (
+                  <span
+                    dir="ltr"
+                    className="rounded-md bg-pitch-soft px-2 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong tabular-nums"
+                  >
+                    {format(plannerCopy.optimize.gainBadge, {
+                      pts: optimizePreview.xptsGain.toFixed(1),
+                    })}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {optimizePreview.inStarters.map((inP, idx) => {
+                const outP = optimizePreview.outStarters[idx];
+                if (!outP) return null;
+                return (
+                  <span
+                    key={`opt-swap-${inP.id}-${outP.id}`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-slate-50 px-2 py-1 text-chip-gw font-bold text-navy"
+                  >
+                    <span>
+                      {format(plannerCopy.optimize.swapLine, {
+                        inName: inP.webName,
+                        outName: outP.webName,
+                      })}
+                    </span>
+                  </span>
+                );
+              })}
+              {optimizePreview.captainChanged && optimizePreview.newCaptain ? (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold-soft/75 px-2 py-1 text-chip-gw font-extrabold text-navy">
+                  <span>
+                    {format(plannerCopy.optimize.captainLine, {
+                      name: optimizePreview.newCaptain.webName,
+                    })}
+                  </span>
+                </span>
+              ) : null}
+              {optimizePreview.viceChanged && optimizePreview.newVice ? (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-slate-50 px-2 py-1 text-chip-gw font-bold text-navy/85">
+                  <span>
+                    {format(plannerCopy.optimize.viceLine, {
+                      name: optimizePreview.newVice.webName,
+                    })}
+                  </span>
+                </span>
+              ) : null}
+              {optimizePreview.inStarters.length === 0 &&
+              !optimizePreview.captainChanged &&
+              !optimizePreview.viceChanged &&
+              optimizePreview.benchOrderChanged ? (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-slate-50 px-2 py-1 text-chip-gw font-bold text-navy/85">
+                  <span>{plannerCopy.optimize.benchOrderLine}</span>
+                </span>
+              ) : null}
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              {onApproveOptimizeTeam ? (
+                <button
+                  type="button"
+                  onClick={onApproveOptimizeTeam}
+                  className="btn-tactile-pitch inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985]"
+                >
+                  <Check aria-hidden="true" className="size-3.5 stroke-3" />
+                  <span>{plannerCopy.optimize.approveCta}</span>
+                </button>
+              ) : null}
+              {onCancelOptimizeTeam ? (
+                <button
+                  type="button"
+                  onClick={onCancelOptimizeTeam}
+                  className="inline-flex h-9 cursor-pointer items-center justify-center rounded-xl border border-border bg-white px-3 text-xs font-bold text-navy/80 transition-colors hover:bg-slate-100"
+                >
+                  {plannerCopy.optimize.cancelCta}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        )
+      ) : null}
 
       {/* Collapsible Smart Non-Overlapping 4-Chip Roadmap Card */}
       {showRadar && chipRadar ? (
@@ -1321,7 +1624,13 @@ export function PlannerPitch({
       ) : null}
 
       {/* Main Broadcast Stadium Pitch Container */}
-      <div className="overflow-hidden rounded-2xl border border-white/15 bg-navy-deep shadow-xl">
+      <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-navy-deep shadow-xl">
+        {isOptimizingTeam ? (
+          <div
+            aria-hidden="true"
+            className="planner-pitch-optimizing-scan pointer-events-none absolute inset-0 z-30"
+          />
+        ) : null}
         {/* 1. Single-Row `1x4` FPL Chips Strip */}
         <div className="border-b border-white/10 bg-navy px-2 py-2 text-white sm:px-3.5">
           <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
