@@ -500,7 +500,7 @@ export const en = {
       injFooterCta: "Scan your 15-man squad for injury & ban risks",
       closingSectionAria: "DoctorFPL exclusive teams and graphic studio",
       closingChapterTitle: "DoctorFPL Exclusives",
-      closingChapterSub: "Peek inside {count}+ pro & creator squads — and export HD football graphics in seconds.",
+      closingChapterSub: "Explore squads from {count}+ top FPL experts, stars, and creators worldwide.",
       exclTitle: "Exclusive Teams",
       exclTotalBadge: "{count}+",
       exclViewAll: "Explore all",

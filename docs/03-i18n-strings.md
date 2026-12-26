@@ -526,8 +526,8 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.injTeaserMoreCards` | +{count} more players on yellow-card watch | +{count} لاعب آخر مهدد بالإيقاف بالبطاقات |
 | `home.v5.injFooterCta` | Scan your 15-man squad for injury & ban risks | افحص إصابات وبطاقات لاعبي فريقك الـ 15 |
 | `home.v5.closingSectionAria` | DoctorFPL exclusive teams and graphic studio | التشكيلات الحصرية ودكتور ستوديو |
-| `home.v5.closingChapterTitle` | DoctorFPL Exclusives | بصمة دكتور فانتازي |
-| `home.v5.closingChapterSub` | Peek inside {count}+ pro & creator squads — and export HD football graphics in seconds. | استكشف تشكيلات +{count} نجم وخبير وصانع محتوى — وصمّم بطاقات فانتازي احترافية في ثوانٍ. |
+| `home.v5.closingChapterTitle` | DoctorFPL Exclusives | حصريات دكتور فانتازي |
+| `home.v5.closingChapterSub` | Explore squads from {count}+ top FPL experts, stars, and creators worldwide. | استكشف تشكيلات +{count} نجم وخبير وصانع محتوى على مستوى العالم في فانتازي الدوري الإنجليزي. |
 | `home.v5.exclTitle` | Exclusive Teams | التشكيلات الحصرية |
 | `home.v5.exclTotalBadge` | {count}+ | +{count} |
 | `home.v5.exclViewAll` | Explore all | تصفح الكل |
@@ -538,7 +538,7 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.exclCatCreators` | FPL Creators | خبراء الفانتازي |
 | `home.v5.exclGwPtsPill` | {pts} pts | {pts} نقطة |
 | `home.v5.exclLiveSquadTag` | Live Squad | تشكيلة حية |
-| `home.v5.exclCardCtaGw` | View GW {gw} XI | تشكيلة ج{gw} |
+| `home.v5.exclCardCtaGw` | View GW {gw} XI | تشكيلة الجولة {gw} |
 | `home.v5.exclCardCtaGeneric` | View Squad | عرض التشكيلة |
 | `home.v5.exclMoreSquadsStrip` | +{count} more squads · Live transfers, captaincy & chip history | +{count} تشكيلة أخرى · التبديلات، الكابتن، وسجل الخواص لكل نجم |
 | `home.v5.exclExploreAllStrip` | Browse all Exclusive Teams, transfers & captain picks | تصفح كل التشكيلات الحصرية والتبديلات وخيارات الكابتن |
