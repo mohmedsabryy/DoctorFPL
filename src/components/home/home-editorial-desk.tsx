@@ -482,6 +482,18 @@ export function HomeMatchdayCard({
     ? mergedFixtures
     : mergedFixtures.slice(0, 7);
 
+  const hasAnyOwnedPlayers = useMemo(
+    () =>
+      mergedFixtures.some((fx) => {
+        const homeOwned =
+          fx.home.id !== undefined ? (ownedByTeamId.get(fx.home.id) ?? 0) : 0;
+        const awayOwned =
+          fx.away.id !== undefined ? (ownedByTeamId.get(fx.away.id) ?? 0) : 0;
+        return homeOwned + awayOwned > 0;
+      }),
+    [mergedFixtures, ownedByTeamId]
+  );
+
   const fdrGwHeaders = useMemo(() => {
     const first = fdrClubs[0];
     if (!first) return [];
@@ -600,91 +612,130 @@ export function HomeMatchdayCard({
                       locale,
                       `/fixtures?gw=${displayGw}&match=${fx.id}`
                     )}
-                    className="group block py-2.5 transition-colors hover:bg-slate-50/80"
+                    className={cn(
+                      "group items-center py-2.5 transition-colors hover:bg-slate-50/80",
+                      hasAnyOwnedPlayers
+                        ? "home-v6-fixture-grid-owned gap-1 sm:gap-1.5"
+                        : "home-v6-fixture-grid gap-2"
+                    )}
                   >
-                    <div className="home-v6-fixture-grid items-center gap-2">
-                      <div className="flex min-w-0 items-center justify-end gap-2">
-                        <span className="truncate text-xs font-semibold text-slate-900">
-                          {homeLabel}
-                        </span>
-                        <TeamBadge
-                          code={fx.home.code}
-                          shortName={fx.home.shortName}
-                          className="size-5 shrink-0"
-                        />
-                      </div>
-
-                      <div className="flex flex-col items-center justify-center">
-                        {hasScore ? (
-                          <>
-                            <span
-                              dir="ltr"
-                              className={cn(
-                                "rounded-md px-2 py-0.5 text-xs font-extrabold tabular-nums",
-                                isLive
-                                  ? "border border-danger/35 bg-danger/12 text-danger"
-                                  : "bg-navy text-white"
-                              )}
-                            >
-                              {`${fx.homeScore ?? 0} - ${fx.awayScore ?? 0}`}
-                            </span>
-                            <span
-                              className={cn(
-                                "mt-0.5 inline-flex items-center gap-1 text-chart-axis font-extrabold",
-                                isLive ? "text-danger" : "text-slate-500"
-                              )}
-                            >
-                              {isLive ? (
-                                <span
-                                  aria-hidden="true"
-                                  className="size-1.5 animate-live-pulse rounded-full bg-danger motion-reduce:hidden"
-                                />
-                              ) : null}
-                              <span>
-                                {isLive
-                                  ? v5.fixturesLiveBadge
-                                  : v5.fixturesFtBadge}
-                              </span>
-                            </span>
-                          </>
-                        ) : fx.kickoffTime ? (
-                          <LocalTime
-                            iso={fx.kickoffTime}
-                            locale={locale}
-                            variant="time"
-                            className="rounded-md bg-slate-100 px-2 py-1 text-micro font-bold tabular-nums text-slate-700"
-                          />
-                        ) : (
-                          <span className="text-micro text-slate-400">
-                            {"—" /* i18n-exempt: neutral TBD dash */}
-                          </span>
+                    <div
+                      className={cn(
+                        "flex min-w-0 items-center justify-end",
+                        hasAnyOwnedPlayers ? "gap-1 sm:gap-1.5" : "gap-2"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "truncate font-semibold text-slate-900",
+                          hasAnyOwnedPlayers
+                            ? "text-micro sm:text-xs"
+                            : "text-xs"
                         )}
-                      </div>
-
-                      <div className="flex min-w-0 items-center justify-start gap-2">
-                        <TeamBadge
-                          code={fx.away.code}
-                          shortName={fx.away.shortName}
-                          className="size-5 shrink-0"
-                        />
-                        <span className="truncate text-xs font-semibold text-slate-900">
-                          {awayLabel}
-                        </span>
-                      </div>
+                      >
+                        {homeLabel}
+                      </span>
+                      <TeamBadge
+                        code={fx.home.code}
+                        shortName={fx.home.shortName}
+                        className="size-5 shrink-0"
+                      />
                     </div>
 
-                    {/* Personal Curiosity Hook When Manager Owns Players in This Match */}
-                    {ownedCount > 0 ? (
-                      <div className="mt-1.5 flex justify-center">
-                        <span className="home-fixture-owned-pill inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-chart-axis font-bold">
-                          <span>
-                            {formatOwnedPlayersLabel(ownedCount, locale, v5)}
+                    <div className="flex flex-col items-center justify-center">
+                      {hasScore ? (
+                        <>
+                          <span
+                            className={cn(
+                              "inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-extrabold tabular-nums",
+                              isLive
+                                ? "border border-danger/35 bg-danger/12 text-danger"
+                                : "bg-navy text-white"
+                            )}
+                          >
+                            <span className="min-w-2.5 text-center">
+                              {fx.homeScore ?? 0}
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "h-2.5 w-px",
+                                isLive ? "bg-danger/35" : "bg-white/25"
+                              )}
+                            />
+                            <span className="min-w-2.5 text-center">
+                              {fx.awayScore ?? 0}
+                            </span>
                           </span>
-                          <ArrowRight
-                            aria-hidden="true"
-                            className="size-2.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-                          />
+                          <span
+                            className={cn(
+                              "mt-0.5 inline-flex items-center gap-1 text-chart-axis leading-none font-extrabold",
+                              isLive ? "text-danger" : "text-slate-500"
+                            )}
+                          >
+                            {isLive ? (
+                              <span
+                                aria-hidden="true"
+                                className="size-1.5 animate-live-pulse rounded-full bg-danger motion-reduce:hidden"
+                              />
+                            ) : null}
+                            <span>
+                              {isLive
+                                ? v5.fixturesLiveBadge
+                                : v5.fixturesFtBadge}
+                            </span>
+                          </span>
+                        </>
+                      ) : fx.kickoffTime ? (
+                        <LocalTime
+                          iso={fx.kickoffTime}
+                          locale={locale}
+                          variant="time"
+                          className="rounded-md bg-slate-100 px-1.5 py-1 text-micro font-bold whitespace-nowrap tabular-nums text-slate-700"
+                        />
+                      ) : (
+                        <span className="text-micro text-slate-400">
+                          {"—" /* i18n-exempt: neutral TBD dash */}
                         </span>
+                      )}
+                    </div>
+
+                    <div
+                      className={cn(
+                        "flex min-w-0 items-center justify-start",
+                        hasAnyOwnedPlayers ? "gap-1 sm:gap-1.5" : "gap-2"
+                      )}
+                    >
+                      <TeamBadge
+                        code={fx.away.code}
+                        shortName={fx.away.shortName}
+                        className="size-5 shrink-0"
+                      />
+                      <span
+                        className={cn(
+                          "truncate font-semibold text-slate-900",
+                          hasAnyOwnedPlayers
+                            ? "text-micro sm:text-xs"
+                            : "text-xs"
+                        )}
+                      >
+                        {awayLabel}
+                      </span>
+                    </div>
+
+                    {hasAnyOwnedPlayers ? (
+                      <div className="flex min-w-0 items-center justify-end">
+                        {ownedCount > 0 ? (
+                          <span className="home-fixture-owned-pill inline-flex max-w-full items-center gap-0.5 rounded-full px-1.5 py-0.5 text-chart-axis leading-none font-bold whitespace-nowrap">
+                            <span className="truncate">
+                              {formatOwnedPlayersLabel(ownedCount, locale, v5)}
+                            </span>
+                            <ArrowRight
+                              aria-hidden="true"
+                              className="size-2.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                            />
+                          </span>
+                        ) : null}
                       </div>
                     ) : null}
                   </Link>

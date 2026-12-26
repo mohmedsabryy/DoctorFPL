@@ -433,7 +433,7 @@ export const ar: Dictionary = {
       fixturesShowLess: "عرض أقل",
       fixturesLiveBadge: "مباشر",
       fixturesFtBadge: "انتهت",
-      fixturesOwnedOne: "لديك لاعب واحد",
+      fixturesOwnedOne: "لديك لاعب",
       fixturesOwnedTwo: "لديك لاعبان",
       fixturesOwnedFew: "لديك {count} لاعبين",
       fixturesOwnedMany: "لديك {count} لاعب",
