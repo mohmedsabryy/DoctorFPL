@@ -25,6 +25,7 @@ import {
   normalizeHomepageConfig,
   type HomeAccentTone,
   type HomeCarouselSlide,
+  type HomeClosingShowcasePayload,
   type HomeDataPulsePayload,
   type HomeExclusiveStarItem,
   type HomeExpectedCleanSheetItem,
@@ -1352,6 +1353,62 @@ export async function loadHomePreDeadlinePayload(): Promise<HomePreDeadlinePaylo
       flaggedPlayers,
       cardRiskPlayers,
     },
+  };
+}
+
+/**
+ * Streamed Stage-3 closing showcase loader (`Exclusive Teams` + `Doctor Studio`).
+ * Zero-leak by design: `loadHomepageExclusiveSpotlight` never selects
+ * `fplManagerId` and respects `privacyShield` on every star.
+ */
+export async function loadHomeClosingPayload(): Promise<HomeClosingShowcasePayload> {
+  const [countsRes, spotlightRes, sectionsRes, gwCtxRes] =
+    await Promise.allSettled([
+      queryExclusiveCategoryCounts(),
+      loadHomepageExclusiveSpotlight(DEFAULT_HOMEPAGE_CONFIG),
+      getSectionsPreviewData(),
+      getGameweekContext(),
+    ]);
+
+  const exclusiveCounts =
+    countsRes.status === "fulfilled"
+      ? countsRes.value
+      : { FOOTBALLERS: 0, ALL_TIME: 0, ARAB_CREATORS: 0, FPL_CREATORS: 0 };
+  const exclusiveTotal =
+    exclusiveCounts.FOOTBALLERS +
+    exclusiveCounts.ALL_TIME +
+    exclusiveCounts.ARAB_CREATORS +
+    exclusiveCounts.FPL_CREATORS;
+
+  const bundle =
+    spotlightRes.status === "fulfilled"
+      ? spotlightRes.value
+      : EMPTY_EXCLUSIVE_BUNDLE;
+
+  const gwContext =
+    gwCtxRes.status === "fulfilled" ? gwCtxRes.value.data : null;
+  const upcomingGwId =
+    gwContext?.next?.id ?? gwContext?.current?.id ?? null;
+
+  const liveFeatured: HomeHeroStarCutout[] =
+    sectionsRes.status === "fulfilled"
+      ? sectionsRes.value.featuredPlayers
+      : [];
+  const studioStars: HomeHeroStarCutout[] =
+    liveFeatured.length >= 2
+      ? liveFeatured.slice(0, 2)
+      : [
+          { code: 223094, webName: "Haaland", teamShort: "MCI" },
+          { code: 494595, webName: "Wirtz", teamShort: "LIV" },
+        ];
+
+  return {
+    upcomingGwId,
+    exclusiveTotal,
+    exclusiveCounts,
+    featuredStars: bundle.featured,
+    starsByCategory: bundle.byCategory,
+    studioStars,
   };
 }
 

@@ -914,6 +914,25 @@ export type HomePreDeadlinePayload = {
   };
 };
 
+export type HomeClosingShowcasePayload = {
+  upcomingGwId: number | null;
+  exclusiveTotal: number;
+  exclusiveCounts: {
+    FOOTBALLERS: number;
+    ALL_TIME: number;
+    ARAB_CREATORS: number;
+    FPL_CREATORS: number;
+  };
+  featuredStars: HomeExclusiveStarItem[];
+  starsByCategory: {
+    FOOTBALLERS: HomeExclusiveStarItem[];
+    ALL_TIME: HomeExclusiveStarItem[];
+    ARAB_CREATORS: HomeExclusiveStarItem[];
+    FPL_CREATORS: HomeExclusiveStarItem[];
+  };
+  studioStars: HomeHeroStarCutout[];
+};
+
 export type HomeInitialPayload = {
   deadlineGw: { id: number; deadlineTime: string } | null;
   upcomingGwId: number | null;

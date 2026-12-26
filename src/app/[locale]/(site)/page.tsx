@@ -3,6 +3,10 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import {
+  HomeClosingShowcaseSection,
+  HomeClosingShowcaseSkeleton,
+} from "@/components/home/home-closing-showcase";
+import {
   HomeDataPulseSection,
   HomeDataPulseSkeleton,
 } from "@/components/home/home-data-pulse";
@@ -24,6 +28,7 @@ import {
 import { getSession } from "@/lib/session";
 import { resolvePublicSiteBaseUrl } from "@/lib/telegram-formatters";
 import {
+  loadHomeClosingPayload,
   loadHomeDataPulsePayload,
   loadHomeInitialPayload,
   loadHomePreDeadlinePayload,
@@ -53,6 +58,13 @@ async function HomePreDeadlineStream({ locale }: { locale: Locale }) {
       initialLocale={locale}
       data={preDeadlineData}
     />
+  );
+}
+
+async function HomeClosingShowcaseStream({ locale }: { locale: Locale }) {
+  const closingData = await loadHomeClosingPayload();
+  return (
+    <HomeClosingShowcaseSection initialLocale={locale} data={closingData} />
   );
 }
 
@@ -101,6 +113,9 @@ async function HomeStreamedContent({ locale }: { locale: Locale }) {
       </Suspense>
       <Suspense fallback={<HomePreDeadlineWatchSkeleton />}>
         <HomePreDeadlineStream locale={locale} />
+      </Suspense>
+      <Suspense fallback={<HomeClosingShowcaseSkeleton />}>
+        <HomeClosingShowcaseStream locale={locale} />
       </Suspense>
     </div>
   );

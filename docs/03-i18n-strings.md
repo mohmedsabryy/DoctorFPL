@@ -525,6 +525,33 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.injTeaserMoreFlags` | +{count} more flagged players & return dates | +{count} لاعب آخر مصاب وموقوف وتواريخ العودة |
 | `home.v5.injTeaserMoreCards` | +{count} more players on yellow-card watch | +{count} لاعب آخر مهدد بالإيقاف بالبطاقات |
 | `home.v5.injFooterCta` | Scan your 15-man squad for injury & ban risks | افحص إصابات وبطاقات لاعبي فريقك الـ 15 |
+| `home.v5.closingSectionAria` | DoctorFPL exclusive teams and graphic studio | التشكيلات الحصرية ودكتور ستوديو |
+| `home.v5.closingChapterTitle` | DoctorFPL Exclusives | بصمة دكتور فانتازي |
+| `home.v5.closingChapterSub` | Peek inside {count}+ pro & creator squads — and export HD football graphics in seconds. | استكشف تشكيلات +{count} نجم وخبير وصانع محتوى — وصمّم بطاقات فانتازي احترافية في ثوانٍ. |
+| `home.v5.exclTitle` | Exclusive Teams | التشكيلات الحصرية |
+| `home.v5.exclTotalBadge` | {count}+ | +{count} |
+| `home.v5.exclViewAll` | Explore all | تصفح الكل |
+| `home.v5.exclTabFeatured` | Featured | المختارة |
+| `home.v5.exclCatArab` | Arab Creators | صنّاع المحتوى العرب |
+| `home.v5.exclCatAllTime` | All-Time Legends | أساطير اللعبة |
+| `home.v5.exclCatFootballers` | Footballers | لاعبو الكرة |
+| `home.v5.exclCatCreators` | FPL Creators | خبراء الفانتازي |
+| `home.v5.exclGwPtsPill` | {pts} pts | {pts} نقطة |
+| `home.v5.exclLiveSquadTag` | Live Squad | تشكيلة حية |
+| `home.v5.exclCardCtaGw` | GW {gw} XI & Captain | تشكيلة وكابتن ج{gw} |
+| `home.v5.exclCardCtaGeneric` | View XI & Captain | شاهد التشكيلة والكابتن |
+| `home.v5.exclMoreSquadsStrip` | +{count} more squads · Live transfers, captaincy & chip history | +{count} تشكيلة أخرى · التبديلات، الكابتن، وسجل الخواص لكل نجم |
+| `home.v5.exclExploreAllStrip` | Browse all Exclusive Teams, transfers & captain picks | تصفح كل التشكيلات الحصرية والتبديلات وخيارات الكابتن |
+| `home.v5.studioKicker` | FREE GRAPHIC STUDIO | استوديو تصميم مجاني |
+| `home.v5.studioTitle` | Doctor Studio — Craft HD FPL graphics in seconds | دكتور ستوديو — صمّم بطاقات فانتازي بدقة عالية |
+| `home.v5.studioSubtitle` | Compare two players' GW form charts, build custom player & squad cards, and download broadcast-ready PNGs. | قارن فورمة لاعبين بالرسوم البيانية، صمّم كروت اللاعبين والتشكيلات، وحمّلها جاهزة للنشر بضغطة واحدة. |
+| `home.v5.studioPrimaryCta` | Open Doctor Studio | افتح دكتور ستوديو |
+| `home.v5.studioSecondaryCta` | Player Form Compare | مقارنة فورمة لاعبين |
+| `home.v5.studioMockBrand` | DOCTOR FPL | DOCTOR FPL |
+| `home.v5.studioMockHdTag` | HD PNG | HD PNG |
+| `home.v5.studioMockUnknown` | ?? | ?? |
+| `home.v5.studioMockGwShort` | GW{gw} | GW{gw} |
+| `home.v5.studioMockExportReady` | READY TO SHARE | جاهز للنشر |
 
 #### home.pitch
 
@@ -5890,4 +5917,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6173 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6200 keys, generated from `src/i18n/dictionaries/en.ts`._
