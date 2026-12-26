@@ -19,6 +19,7 @@ import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { alternatesFor } from "@/i18n/metadata";
 import { isValidManagerId } from "@/lib/fpl-api";
+import type { HomePressPreviewItem } from "@/lib/homepage-config";
 import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
 import { prisma } from "@/lib/prisma";
 import {
@@ -51,12 +52,22 @@ async function HomeDataPulseStream({ locale }: { locale: Locale }) {
   return <HomeDataPulseSection initialLocale={locale} data={pulseData} />;
 }
 
-async function HomePreDeadlineStream({ locale }: { locale: Locale }) {
+async function HomePreDeadlineStream({
+  locale,
+  pressItems,
+  displayGw,
+}: {
+  locale: Locale;
+  pressItems: HomePressPreviewItem[];
+  displayGw: number;
+}) {
   const preDeadlineData = await loadHomePreDeadlinePayload();
   return (
     <HomePreDeadlineWatchSection
       initialLocale={locale}
       data={preDeadlineData}
+      pressItems={pressItems}
+      displayGw={displayGw}
     />
   );
 }
@@ -101,6 +112,9 @@ async function HomeStreamedContent({ locale }: { locale: Locale }) {
       ? Number(rawCookieId)
       : null;
 
+  const displayGw =
+    payload.matchdayGwId ?? payload.deadlineGw?.id ?? payload.upcomingGwId ?? 1;
+
   return (
     <div className="bg-slate-50">
       <HomeView
@@ -112,7 +126,11 @@ async function HomeStreamedContent({ locale }: { locale: Locale }) {
         <HomeDataPulseStream locale={locale} />
       </Suspense>
       <Suspense fallback={<HomePreDeadlineWatchSkeleton />}>
-        <HomePreDeadlineStream locale={locale} />
+        <HomePreDeadlineStream
+          locale={locale}
+          pressItems={payload.pressItems}
+          displayGw={displayGw}
+        />
       </Suspense>
       <Suspense fallback={<HomeClosingShowcaseSkeleton />}>
         <HomeClosingShowcaseStream locale={locale} />

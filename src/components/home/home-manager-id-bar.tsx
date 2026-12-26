@@ -191,7 +191,7 @@ export function HomeManagerIdBar({
   return (
     <div
       aria-label={v5.idBarTitle}
-      className="home-v7-id-bridge rounded-2xl p-4 sm:p-5"
+      className="home-v7-id-bridge rounded-2xl p-4 sm:p-5 lg:flex lg:h-full lg:flex-col lg:justify-center"
     >
       <div className="flex flex-col gap-3">
         <div className="min-w-0">

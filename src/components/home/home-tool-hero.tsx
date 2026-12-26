@@ -170,6 +170,112 @@ function HeroStarBroadcastBanner({
 }
 
 /**
+ * Desktop-Only Frameless 3-Star Broadcast Stage (`>= 1024px`):
+ * Replaces the boxed mobile promo card with an unframed, full-height 3-star
+ * stadium showcase dissolving smoothly into the hero floor — eliminating the
+ * competing second headline and letting the 3 live 2026/27 PL superstars breathe.
+ */
+function HeroDesktopStarStage({
+  stars,
+  ariaLabel,
+}: {
+  stars: HomeHeroStarCutout[];
+  ariaLabel: string;
+}) {
+  const centerStar = stars[0] ?? null;
+  const startFlankStar = stars[1] ?? null;
+  const endFlankStar = stars[2] ?? null;
+
+  return (
+    <div
+      role="img"
+      aria-label={ariaLabel}
+      className="relative -mb-6 flex h-56 w-full items-end justify-center overflow-hidden select-none"
+    >
+      {/* Soft-Masked Premier League Cyan-Violet Broadcast Light Sweep */}
+      <div
+        aria-hidden="true"
+        className="home-desktop-stage-glow pointer-events-none absolute inset-0 z-0 opacity-85"
+      >
+        <StudioBackgroundSvg
+          backgroundId="pl_blue_violet"
+          className="size-full"
+        />
+      </div>
+
+      {/* Geometric Broadcast Stadium Halo Arcs */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 460 224"
+        fill="none"
+        className="pointer-events-none absolute inset-0 z-10 size-full"
+      >
+        <circle
+          cx="230"
+          cy="148"
+          r="116"
+          stroke="currentColor"
+          strokeWidth="1"
+          className="text-white/14"
+        />
+        <circle
+          cx="230"
+          cy="148"
+          r="84"
+          stroke="currentColor"
+          strokeWidth="1"
+          strokeDasharray="4 6"
+          className="text-pitch/35"
+        />
+        <line
+          x1="36"
+          y1="214"
+          x2="424"
+          y2="214"
+          stroke="currentColor"
+          strokeWidth="1"
+          className="text-pitch/25"
+        />
+      </svg>
+
+      {/* Uncramped Pyramidal 3-Star 2026/27 PL Superstars */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none relative z-20 flex h-full w-full items-end justify-center"
+      >
+        {startFlankStar ? (
+          <HeroStarCutoutImg
+            code={startFlankStar.code}
+            className="home-desktop-star-flank absolute bottom-0 start-4 z-10 h-[85%] w-auto max-w-[44%] object-contain object-bottom"
+          />
+        ) : null}
+
+        {endFlankStar ? (
+          <HeroStarCutoutImg
+            code={endFlankStar.code}
+            className="home-desktop-star-flank absolute bottom-0 end-4 z-10 h-[85%] w-auto max-w-[44%] object-contain object-bottom"
+          />
+        ) : null}
+
+        {centerStar ? (
+          <HeroStarCutoutImg
+            code={centerStar.code}
+            priority
+            className="home-desktop-star-center absolute inset-x-0 bottom-0 z-20 mx-auto h-[97%] w-auto max-w-[52%] object-contain object-bottom"
+          />
+        ) : null}
+      </div>
+
+      {/* Seamless Bottom Floor Fade into Stadium Navy Hero */}
+      <div
+        aria-hidden="true"
+        className="home-desktop-stage-floor pointer-events-none absolute inset-x-0 bottom-0 z-30 h-14"
+      />
+    </div>
+  );
+}
+
+/**
  * Clean 70% Deep-Navy Split Hero:
  * - Desktop Deadline Bar keeps GW title + countdown tiles right beside each
  *   other on the start side, with the Facebook 214K+ pill cleanly on the end.
@@ -486,13 +592,13 @@ export function HomeToolHero({
       </div>
 
       {/* ================================================================= */}
-      {/* HERO STAGE: FPL Zigzag 3-Star Banner + Compact Typewriter Copy    */}
+      {/* HERO STAGE: Mobile 3-Star Card | Desktop Frameless Stadium Stage  */}
       {/* ================================================================= */}
-      <Container className="relative z-10 pt-3.5 pb-12 sm:pt-5 sm:pb-14 lg:pt-6 lg:pb-15">
-        <div className="grid grid-cols-1 items-center gap-3.5 lg:grid-cols-12 lg:gap-8">
-          {/* 3-Star FPL Zigzag Broadcast Banner */}
+      <Container className="relative z-10 pt-3.5 pb-12 sm:pt-5 sm:pb-14 lg:pt-5 lg:pb-14">
+        <div className="grid grid-cols-1 items-center gap-3.5 lg:grid-cols-12 lg:gap-6">
+          {/* Mobile-Only Compact 3-Star Broadcast Banner (100% Untouched Below lg) */}
           {heroStars.length > 0 ? (
-            <div className="order-first min-w-0 lg:order-last lg:col-span-5">
+            <div className="order-first min-w-0 lg:hidden">
               <HeroStarBroadcastBanner
                 stars={heroStars}
                 kickerLabel={v5.heroRankOneKicker}
@@ -502,13 +608,24 @@ export function HomeToolHero({
             </div>
           ) : null}
 
-          {/* Balanced Typewriter Copy (Smaller & Tighter on Mobile, Crisp on Desktop) */}
+          {/* Main Hero Headline & Authority Kicker (7 cols on Desktop) */}
           <div className="min-w-0 lg:col-span-7">
-            <h1 className="home-display-title text-lg text-white sm:text-2xl lg:text-3xl">
+            {/* Desktop-Only Unified Authority Kicker (Single Focal Message, Zero Competing Headline) */}
+            <div className="home-desktop-kicker-pill hidden w-fit max-w-full items-center gap-2 rounded-full px-3.5 py-1.5 text-xs lg:inline-flex">
+              <span className="shrink-0 font-extrabold text-pitch">
+                {v5.heroRankOneKicker}
+              </span>
+              <span aria-hidden="true" className="h-3 w-px shrink-0 bg-white/20" />
+              <span className="truncate font-semibold text-white/95">
+                {v5.heroRankOneTitle}
+              </span>
+            </div>
+
+            <h1 className="home-display-title text-lg text-white sm:text-2xl lg:mt-3.5 lg:text-3xl">
               <span className="block">{v5.heroLeadLine}</span>
               <span
                 aria-live="polite"
-                className="mt-1.5 block min-h-13 text-pitch sm:min-h-11 lg:min-h-12"
+                className="mt-1.5 block min-h-13 text-pitch sm:min-h-11 lg:mt-2 lg:min-h-12"
               >
                 <span className="home-v8-type-highlight">
                   {displayedPhrase}
@@ -517,10 +634,20 @@ export function HomeToolHero({
               </span>
             </h1>
 
-            <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+            <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm lg:mt-3 lg:text-base">
               {v5.heroSubtitle}
             </p>
           </div>
+
+          {/* Desktop-Only Frameless 3-Star Stadium Stage (5 cols) */}
+          {heroStars.length > 0 ? (
+            <div className="hidden min-w-0 lg:col-span-5 lg:block">
+              <HeroDesktopStarStage
+                stars={heroStars}
+                ariaLabel={v5.heroStarBannerAria}
+              />
+            </div>
+          ) : null}
         </div>
       </Container>
     </section>

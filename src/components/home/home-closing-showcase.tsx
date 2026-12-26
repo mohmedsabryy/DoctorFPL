@@ -187,58 +187,67 @@ function ExclusiveStarTeaserCard({
         locale,
         `/exclusive-teams/${star.categorySlug}/${star.slug}`
       )}
-      className="home-excl-star-card-light group flex flex-col items-center rounded-2xl p-3.5 text-center sm:p-4 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+      className="home-excl-star-card-light group flex flex-col items-center rounded-2xl p-3.5 text-center sm:p-4 lg:items-stretch lg:justify-between lg:text-start focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
     >
-      {/* Vivid Portrait Avatar with Emerald-Gold Halo Ring + Club Crest */}
-      <div className="relative">
-        <div className="home-excl-avatar-ring rounded-full p-0.5 shadow-sm">
-          <ExclusiveStarAvatar
-            photoUrl={star.photoUrl}
-            avatarKey={star.avatarKey}
-            alt={displayName}
-            shape="circle"
-            className="size-15 ring-2 ring-white sm:size-17"
-          />
+      {/* Mobile: Centered Vertical Stack | Desktop: Crisp Horizontal Broadcast Identity */}
+      <div className="flex w-full flex-col items-center lg:flex-row lg:items-center lg:gap-3.5">
+        {/* Vivid Portrait Avatar with Emerald-Gold Halo Ring + Club Crest */}
+        <div className="relative shrink-0">
+          <div className="home-excl-avatar-ring rounded-full p-0.5 shadow-sm">
+            <ExclusiveStarAvatar
+              photoUrl={star.photoUrl}
+              avatarKey={star.avatarKey}
+              alt={displayName}
+              shape="circle"
+              className="size-15 ring-2 ring-white sm:size-17 lg:size-14"
+            />
+          </div>
+
+          {star.clubCode ? (
+            <span className="absolute -end-1 bottom-0 flex size-6 items-center justify-center rounded-full bg-white p-0.5 shadow-sm ring-1 ring-slate-200 lg:size-5.5">
+              <TeamBadge
+                code={star.clubCode}
+                shortName=""
+                className="size-4.5 lg:size-4"
+              />
+            </span>
+          ) : null}
         </div>
 
-        {star.clubCode ? (
-          <span className="absolute -end-1 bottom-0 flex size-6 items-center justify-center rounded-full bg-white p-0.5 shadow-sm ring-1 ring-slate-200">
-            <TeamBadge code={star.clubCode} shortName="" className="size-4.5" />
+        <div className="flex min-w-0 w-full flex-col items-center lg:flex-1 lg:items-start">
+          {/* Category Pill */}
+          <span className="mt-2.5 inline-flex max-w-full items-center truncate rounded-full bg-slate-200/75 px-2.5 py-0.5 text-chart-axis font-semibold text-slate-600 lg:mt-0">
+            {catLabel}
           </span>
-        ) : null}
-      </div>
 
-      {/* Category Pill */}
-      <span className="mt-2.5 inline-flex max-w-full items-center truncate rounded-full bg-slate-200/75 px-2.5 py-0.5 text-chart-axis font-semibold text-slate-600">
-        {catLabel}
-      </span>
+          {/* Star Name */}
+          <h3 className="mt-1.5 line-clamp-1 w-full text-xs font-bold text-slate-900 transition-colors group-hover:text-navy sm:text-sm lg:mt-1">
+            {displayName}
+          </h3>
 
-      {/* Star Name */}
-      <h3 className="mt-1.5 line-clamp-1 w-full text-xs font-bold text-slate-900 transition-colors group-hover:text-navy sm:text-sm">
-        {displayName}
-      </h3>
-
-      {/* Latest GW Points Highlight (Live-Updating During Active Matchday) */}
-      <div className="mt-2 flex items-center justify-center">
-        {star.gwPoints !== null ? (
-          <span className="home-price-badge-rise inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-micro font-extrabold tabular-nums">
-            {star.isLivePoints ? (
-              <span
-                aria-hidden="true"
-                className="size-1.5 shrink-0 animate-live-pulse rounded-full bg-pitch-strong motion-reduce:hidden"
-              />
-            ) : null}
-            <span>{format(v5.exclGwPtsPill, { pts: star.gwPoints })}</span>
-          </span>
-        ) : (
-          <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-micro font-bold text-slate-600">
-            {v5.exclLiveSquadTag}
-          </span>
-        )}
+          {/* Latest GW Points Highlight (Live-Updating During Active Matchday) */}
+          <div className="mt-2 flex items-center justify-center lg:mt-1.5 lg:justify-start">
+            {star.gwPoints !== null ? (
+              <span className="home-price-badge-rise inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-micro font-extrabold tabular-nums">
+                {star.isLivePoints ? (
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 shrink-0 animate-live-pulse rounded-full bg-pitch-strong motion-reduce:hidden"
+                  />
+                ) : null}
+                <span>{format(v5.exclGwPtsPill, { pts: star.gwPoints })}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-micro font-bold text-slate-600">
+                {v5.exclLiveSquadTag}
+              </span>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Zero-Truncation Curiosity CTA */}
-      <span className="mt-3 inline-flex w-full items-center justify-center gap-1 rounded-xl bg-navy px-2.5 py-2 text-micro font-bold whitespace-nowrap text-white transition-colors group-hover:bg-pitch group-hover:text-navy-deep">
+      <span className="mt-3 inline-flex w-full items-center justify-center gap-1 rounded-xl bg-navy px-2.5 py-2 text-micro font-bold whitespace-nowrap text-white transition-colors group-hover:bg-pitch group-hover:text-navy-deep lg:mt-3.5">
         <span>
           {gwId !== null
             ? format(v5.exclCardCtaGw, { gw: gwId })

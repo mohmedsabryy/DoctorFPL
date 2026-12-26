@@ -14,15 +14,19 @@ import { TelegramChannelBanner } from "@/components/social/telegram-channel-bann
 import type { Locale } from "@/i18n/config";
 import type { HomeInitialPayload } from "@/lib/homepage-config";
 
+import { cn } from "@/lib/utils";
+
 /**
  * DoctorFPL Homepage (Above-the-Fold & Core Editorial Desk):
- * 1. Slimmer Grouped Deadline + Facebook 214K+ Strip, Vibrant FPL Zigzag
- *    3-Star Broadcast Banner & Balanced Typewriter Hero (`HomeToolHero`)
- * 2. Unified 2-Column Split Overlap Content Grid (`-mt-9 sm:-mt-10`):
- *    - Start Column (7 cols — Right in AR, Left in EN):
- *      Floating White FPL ID Card -> Compact Telegram Banner -> News & Articles
- *    - End Column (5 cols — Left in AR, Right in EN, pulled right up to the top!):
- *      Elevated 2-Tab GW Fixtures | FDR Card -> Club-Colored Press Conferences
+ * 1. Slimmer Grouped Deadline + Facebook 214K+ Strip, Mobile 3-Star Banner /
+ *    Desktop Frameless 3-Star Stadium Stage & Balanced Typewriter (`HomeToolHero`)
+ * 2. Responsive 12-Col Overlap Grid (`-mt-9 sm:-mt-10`):
+ *    - Mobile (`< lg`): 100% preserved vertical stack:
+ *      FPL ID -> Telegram -> News & Articles -> Fixtures/FDR -> Press Conferences
+ *    - Desktop (`>= lg`): Balanced equal-height rows (`lg:items-stretch lg:gap-6`):
+ *      - Row 1 (Utility Bridge): FPL ID (`7 cols`) + Telegram (`5 cols`)
+ *      - Row 2 (Live Desk): News & Articles (`7 cols`) + GW Fixtures | FDR (`5 cols`)
+ *      (Press Conferences moves cleanly into Chapter 3 Pre-Deadline Radar on Desktop)
  */
 export function HomeView({
   initialLocale,
@@ -42,8 +46,8 @@ export function HomeView({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="bg-slate-50 pb-7 sm:pb-9">
-        {/* 1. Hero: Grouped Deadline + Facebook 214K+, FPL Zigzag 3-Star Banner & Typewriter */}
+      <div className="bg-slate-50 pb-7 sm:pb-9 lg:pb-10">
+        {/* 1. Hero: Deadline + Facebook 214K+, Typewriter & Frameless Desktop 3-Star Stage */}
         <HomeToolHero
           locale={locale}
           deadlineGw={payload.deadlineGw}
@@ -51,26 +55,38 @@ export function HomeView({
           heroStars={payload.heroStars}
         />
 
-        {/* 2. Unified 12-Col Overlap Grid: Start (ID + Telegram + Articles) | End (Fixtures/FDR + Press) */}
+        {/* 2. Unified 12-Col Grid: Identical Mobile Stack | Equal-Height Desktop Rows */}
         <section className="relative z-20 -mt-9 sm:-mt-10">
           <Container>
-            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-7">
-              {/* START COLUMN (7 cols): FPL ID -> Telegram -> News & Articles */}
-              <div className="flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-span-7">
+            <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12 lg:items-stretch lg:gap-6">
+              {/* Row 1 Start (7 cols): Floating FPL Team ID Command Card */}
+              <div
+                className={cn(
+                  "min-w-0",
+                  hasTelegram ? "lg:col-span-7" : "lg:col-span-12"
+                )}
+              >
                 <HomeManagerIdBar
                   locale={locale}
                   initialManagerId={initialManagerId}
                 />
+              </div>
 
-                {hasTelegram ? (
+              {/* Row 1 End (5 cols): Proportionate Telegram Channel & Bot Card */}
+              {hasTelegram ? (
+                <div className="min-w-0 lg:col-span-5">
                   <TelegramChannelBanner
                     locale={locale}
                     variant="news"
                     arChannelUrl={payload.social.telegramChannelArUrl}
                     enChannelUrl={payload.social.telegramChannelEnUrl}
+                    className="home-desktop-telegram-bridge lg:flex lg:h-full lg:flex-col lg:justify-center lg:px-5 lg:py-4"
                   />
-                ) : null}
+                </div>
+              ) : null}
 
+              {/* Row 2 Start (7 cols): News & Articles */}
+              <div className="min-w-0 lg:col-span-7">
                 <HomeArticlesCard
                   locale={locale}
                   latestStories={payload.latestStories}
@@ -78,8 +94,8 @@ export function HomeView({
                 />
               </div>
 
-              {/* END COLUMN (5 cols — Pulled Up Beside ID & Telegram on Desktop!): Fixtures/FDR -> Press */}
-              <aside className="flex min-w-0 flex-col gap-5 lg:col-span-5">
+              {/* Row 2 End (5 cols): 2-Tab GW Fixtures | FDR */}
+              <div className="min-w-0 lg:col-span-5">
                 <HomeMatchdayCard
                   locale={locale}
                   displayGw={displayGw}
@@ -87,15 +103,18 @@ export function HomeView({
                   fdrClubs={payload.fdrClubs}
                   elevated
                 />
+              </div>
 
-                {payload.pressItems.length > 0 ? (
+              {/* Mobile-Only Press Conferences (Desktop pairs it in Chapter 3 Pre-Deadline Radar) */}
+              {payload.pressItems.length > 0 ? (
+                <div className="min-w-0 lg:hidden">
                   <HomePressWidget
                     locale={locale}
                     pressItems={payload.pressItems}
                     displayGw={displayGw}
                   />
-                ) : null}
-              </aside>
+                </div>
+              ) : null}
             </div>
           </Container>
         </section>

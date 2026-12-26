@@ -14,9 +14,11 @@ import { cn } from "@/lib/utils";
 function ManagerAvatarCircle({
   teamShort,
   teamCode,
+  compact = false,
 }: {
   teamShort: string;
   teamCode: number;
+  compact?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const visual = getClubManagerVisual(teamShort);
@@ -24,7 +26,8 @@ function ManagerAvatarCircle({
   return (
     <div
       className={cn(
-        "flex size-11 items-end justify-center overflow-hidden rounded-full shadow-xs ring-1 ring-black/10 sm:size-13",
+        "flex items-end justify-center overflow-hidden rounded-full shadow-xs ring-1 ring-black/10",
+        compact ? "size-11" : "size-11 sm:size-13",
         visual.gradientClass
       )}
     >
@@ -57,14 +60,16 @@ export function HomePressWidget({
   locale,
   pressItems,
   displayGw,
+  desktopSplit = false,
 }: {
   locale: Locale;
   pressItems: HomePressPreviewItem[];
   displayGw: number;
+  desktopSplit?: boolean;
 }) {
   const dict = getDictionary(locale);
   const v5 = dict.home.v5;
-  const featured = pressItems.slice(0, 4);
+  const featured = pressItems.slice(0, desktopSplit ? 5 : 4);
   const remainingClubs = Math.max(1, 20 - featured.length);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
@@ -118,12 +123,22 @@ export function HomePressWidget({
       </div>
 
       {/* Card Body */}
-      <div className="p-4 sm:p-5">
-        {/* 4 Curated Marquee Manager Circles + 5th "+16" Curiosity Portal (Zero Cutoff on 360px Mobile) */}
+      <div
+        className={cn(
+          "p-4 sm:p-5",
+          desktopSplit &&
+            "lg:grid lg:grid-cols-12 lg:items-stretch lg:gap-4 lg:p-4"
+        )}
+      >
+        {/* Manager Circles + "+N More" Curiosity Portal */}
         <div
           role="tablist"
           aria-label={v5.pressTitle}
-          className="grid grid-cols-5 gap-1 pb-1 sm:flex sm:items-center sm:gap-2"
+          className={cn(
+            desktopSplit
+              ? "grid grid-cols-3 content-center gap-1.5 lg:col-span-5"
+              : "grid grid-cols-5 gap-1 pb-1 sm:flex sm:items-center sm:gap-2"
+          )}
         >
           {featured.map((item, idx) => {
             const isSelected = idx === selectedIndex;
@@ -135,13 +150,15 @@ export function HomePressWidget({
                 aria-selected={isSelected}
                 onClick={() => setSelectedIndex(idx)}
                 className={cn(
-                  "home-v6-press-pill flex cursor-pointer flex-col items-center gap-1 rounded-2xl px-1 py-1.5 sm:shrink-0 sm:gap-1.5 sm:px-2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
+                  "home-v6-press-pill flex cursor-pointer flex-col items-center gap-1 rounded-2xl px-1 py-1.5 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
+                  !desktopSplit && "sm:shrink-0 sm:gap-1.5 sm:px-2",
                   isSelected && "home-v6-press-pill-active"
                 )}
               >
                 <ManagerAvatarCircle
                   teamShort={item.teamShort}
                   teamCode={item.teamCode}
+                  compact={desktopSplit}
                 />
                 <span
                   dir="ltr"
@@ -158,11 +175,17 @@ export function HomePressWidget({
 
           <Link
             href={localePath(locale, "/press-conferences")}
-            className="flex flex-col items-center gap-1 rounded-2xl px-1 py-1.5 sm:shrink-0 sm:gap-1.5 sm:px-2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+            className={cn(
+              "flex flex-col items-center gap-1 rounded-2xl px-1 py-1.5 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
+              !desktopSplit && "sm:shrink-0 sm:gap-1.5 sm:px-2"
+            )}
           >
             <span
               dir="ltr"
-              className="home-more-press-circle flex size-11 items-center justify-center rounded-full text-xs font-extrabold tabular-nums sm:size-13"
+              className={cn(
+                "home-more-press-circle flex items-center justify-center rounded-full text-xs font-extrabold tabular-nums",
+                desktopSplit ? "size-11" : "size-11 sm:size-13"
+              )}
             >
               {format(v5.pressMoreCount, { count: remainingClubs })}
             </span>
@@ -172,8 +195,15 @@ export function HomePressWidget({
           </Link>
         </div>
 
-        {/* Active Manager Press Summary Teaser Card (2-line hook) */}
-        <div className="mt-3.5 overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/70">
+        {/* Active Manager Press Summary Teaser Card */}
+        <div
+          className={cn(
+            "overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/70",
+            desktopSplit
+              ? "flex flex-col lg:col-span-7"
+              : "mt-3.5"
+          )}
+        >
           <div
             className={cn(
               "flex items-center justify-between gap-2 px-4 py-2 text-white",
@@ -201,8 +231,18 @@ export function HomePressWidget({
             ) : null}
           </div>
 
-          <div className="p-3.5 sm:p-4">
-            <p className="line-clamp-2 text-xs leading-relaxed text-slate-700 sm:text-sm">
+          <div
+            className={cn(
+              "p-3.5 sm:p-4",
+              desktopSplit && "flex flex-1 flex-col justify-between lg:p-3.5"
+            )}
+          >
+            <p
+              className={cn(
+                "text-xs leading-relaxed text-slate-700 sm:text-sm",
+                desktopSplit ? "line-clamp-3" : "line-clamp-2"
+              )}
+            >
               {activeExcerpt}
             </p>
 

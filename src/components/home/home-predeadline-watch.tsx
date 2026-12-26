@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/container";
+import { HomePressWidget } from "@/components/home/home-press-widget";
 import {
   DualRefereeCardsIcon,
   YellowCardIcon,
@@ -21,6 +22,7 @@ import type {
   HomePreDeadlineCardRiskItem,
   HomePreDeadlineInjuryItem,
   HomePreDeadlinePayload,
+  HomePressPreviewItem,
 } from "@/lib/homepage-config";
 import { getRealFormationSpec } from "@/lib/lineups-formations";
 import { formatPitchDisplayName } from "@/lib/pitch-squad";
@@ -241,7 +243,7 @@ function HomeLineupsCard({
     : "";
 
   return (
-    <div className="home-v5-surface overflow-hidden rounded-2xl">
+    <div className="home-v5-surface overflow-hidden rounded-2xl lg:flex lg:h-full lg:flex-col">
       {/* Branded Pitch-Navy Section Header */}
       <div className="home-card-hdr-lineups flex items-center justify-between gap-2 px-4 py-3 text-white sm:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -273,7 +275,7 @@ function HomeLineupsCard({
       </div>
 
       {/* Card Body */}
-      <div className="p-4 sm:p-5">
+      <div className="p-4 sm:p-5 lg:flex lg:flex-1 lg:flex-col">
         {active && activeFormation ? (
           <>
             {/* 3 Curated Marquee Clubs + "+17 Clubs →" Portal Pill */}
@@ -323,7 +325,7 @@ function HomeLineupsCard({
             </div>
 
             {/* Club-Colored Header + Live 11-Starter Tactical Pitch */}
-            <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200/90 shadow-xs">
+            <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200/90 shadow-xs lg:flex lg:flex-1 lg:flex-col">
               <div
                 className={cn(
                   "flex items-center justify-between gap-2 px-3.5 py-2 text-white sm:px-4",
@@ -360,7 +362,7 @@ function HomeLineupsCard({
               {/* 11-Man Tactical Pitch Surface */}
               <div
                 dir="ltr"
-                className="lineup-pitch-stage home-lineup-mini-pitch relative flex flex-col justify-between gap-2.5 px-2 py-3 sm:gap-3 sm:px-4 sm:py-3.5"
+                className="lineup-pitch-stage home-lineup-mini-pitch relative flex flex-col justify-between gap-2.5 px-2 py-3 sm:gap-3 sm:px-4 sm:py-3.5 lg:flex-1 lg:justify-around lg:px-3 lg:py-4"
               >
                 <MiniPitchLinesSvg />
 
@@ -531,7 +533,7 @@ function FlaggedPlayerRow({
   return (
     <Link
       href={localePath(locale, "/injuries")}
-      className="group -mx-1.5 flex items-center gap-2.5 rounded-xl px-1.5 py-2.5 transition-colors hover:bg-slate-50/90 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+      className="group -mx-1.5 flex items-center gap-2.5 rounded-xl px-1.5 py-2.5 transition-colors hover:bg-slate-50/90 lg:py-2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
     >
       <PlayerImage
         code={player.code}
@@ -610,7 +612,7 @@ function CardRiskPlayerRow({
   return (
     <Link
       href={localePath(locale, "/injuries")}
-      className="group -mx-1.5 flex items-center gap-2.5 rounded-xl px-1.5 py-2.5 transition-colors hover:bg-slate-50/90 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+      className="group -mx-1.5 flex items-center gap-2.5 rounded-xl px-1.5 py-2.5 transition-colors hover:bg-slate-50/90 lg:py-2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
     >
       <PlayerImage
         code={player.code}
@@ -682,9 +684,11 @@ function CardRiskPlayerRow({
 function HomeInjuriesWatchCard({
   locale,
   injuries,
+  expandOnDesktop = false,
 }: {
   locale: Locale;
   injuries: HomePreDeadlinePayload["injuries"];
+  expandOnDesktop?: boolean;
 }) {
   const v5 = getDictionary(locale).home.v5;
   const defaultTab: InjuriesTabKey =
@@ -694,14 +698,14 @@ function HomeInjuriesWatchCard({
   const [activeTab, setActiveTab] = useState<InjuriesTabKey>(defaultTab);
   const isFlagsTab = activeTab === "flags";
 
-  // Curated Top 4 rows + dynamic "+N more" teaser & personal squad scan CTA
-  const visibleFlags = injuries.flaggedPlayers.slice(0, 4);
-  const visibleCards = injuries.cardRiskPlayers.slice(0, 4);
-  const remainingFlags = Math.max(0, injuries.flaggedCount - visibleFlags.length);
-  const remainingCards = Math.max(0, injuries.oneAwayCount - visibleCards.length);
+  // Curated Top 4 rows (or 6 on desktop only when Press Conferences are absent)
+  const visibleFlags = injuries.flaggedPlayers.slice(0, expandOnDesktop ? 6 : 4);
+  const visibleCards = injuries.cardRiskPlayers.slice(0, expandOnDesktop ? 6 : 4);
+  const remainingFlags = Math.max(0, injuries.flaggedCount - 4);
+  const remainingCards = Math.max(0, injuries.oneAwayCount - 4);
 
   return (
-    <div className="home-v5-surface overflow-hidden rounded-2xl">
+    <div className="home-v5-surface overflow-hidden rounded-2xl lg:flex lg:h-full lg:flex-col">
       {/* Branded Crimson-Navy Section Header */}
       <div className="home-card-hdr-injuries flex items-center justify-between gap-2 px-4 py-3 text-white sm:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -726,7 +730,7 @@ function HomeInjuriesWatchCard({
       </div>
 
       {/* Card Body */}
-      <div className="p-4 sm:p-5">
+      <div className="p-4 sm:p-5 lg:flex lg:flex-1 lg:flex-col">
         {/* Zero-Overflow 2-Tab Switcher (Never Clips Even on 340px Mobile) */}
         <div
           role="tablist"
@@ -791,16 +795,17 @@ function HomeInjuriesWatchCard({
           </button>
         </div>
 
-        {/* Curated Top 4 Rows */}
+        {/* Curated Top 4 Rows (Rows 5-6 desktop-only when Press Conferences absent) */}
         {isFlagsTab ? (
           visibleFlags.length > 0 ? (
             <div className="mt-2 divide-y divide-slate-100">
-              {visibleFlags.map((player) => (
-                <FlaggedPlayerRow
+              {visibleFlags.map((player, idx) => (
+                <div
                   key={player.id}
-                  locale={locale}
-                  player={player}
-                />
+                  className={cn(idx >= 4 && "hidden lg:block")}
+                >
+                  <FlaggedPlayerRow locale={locale} player={player} />
+                </div>
               ))}
             </div>
           ) : (
@@ -810,12 +815,13 @@ function HomeInjuriesWatchCard({
           )
         ) : visibleCards.length > 0 ? (
           <div className="mt-2 divide-y divide-slate-100">
-            {visibleCards.map((player) => (
-              <CardRiskPlayerRow
+            {visibleCards.map((player, idx) => (
+              <div
                 key={player.id}
-                locale={locale}
-                player={player}
-              />
+                className={cn(idx >= 4 && "hidden lg:block")}
+              >
+                <CardRiskPlayerRow locale={locale} player={player} />
+              </div>
             ))}
           </div>
         ) : (
@@ -825,36 +831,38 @@ function HomeInjuriesWatchCard({
         )}
 
         {/* Dynamic Remaining Count Teaser + Personal Squad Scan Hook */}
-        {isFlagsTab && remainingFlags > 0 ? (
+        <div className="lg:mt-auto">
+          {isFlagsTab && remainingFlags > 0 ? (
+            <Link
+              href={localePath(locale, "/injuries")}
+              className="mt-2.5 block text-center text-micro font-semibold text-sky-strong transition-colors hover:text-navy"
+            >
+              {format(v5.injTeaserMoreFlags, { count: remainingFlags })}
+            </Link>
+          ) : null}
+
+          {!isFlagsTab && remainingCards > 0 ? (
+            <Link
+              href={localePath(locale, "/injuries")}
+              className="mt-2.5 block text-center text-micro font-semibold text-sky-strong transition-colors hover:text-navy"
+            >
+              {format(v5.injTeaserMoreCards, { count: remainingCards })}
+            </Link>
+          ) : null}
+
           <Link
             href={localePath(locale, "/injuries")}
-            className="mt-2.5 block text-center text-micro font-semibold text-sky-strong transition-colors hover:text-navy"
+            className="home-teaser-strip group mt-2.5 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
           >
-            {format(v5.injTeaserMoreFlags, { count: remainingFlags })}
+            <span className="min-w-0 truncate text-micro font-bold whitespace-nowrap text-slate-700 transition-colors group-hover:text-navy sm:text-xs">
+              {v5.injFooterCta}
+            </span>
+            <ArrowRight
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-danger transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+            />
           </Link>
-        ) : null}
-
-        {!isFlagsTab && remainingCards > 0 ? (
-          <Link
-            href={localePath(locale, "/injuries")}
-            className="mt-2.5 block text-center text-micro font-semibold text-sky-strong transition-colors hover:text-navy"
-          >
-            {format(v5.injTeaserMoreCards, { count: remainingCards })}
-          </Link>
-        ) : null}
-
-        <Link
-          href={localePath(locale, "/injuries")}
-          className="home-teaser-strip group mt-2.5 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
-        >
-          <span className="min-w-0 truncate text-micro font-bold whitespace-nowrap text-slate-700 transition-colors group-hover:text-navy sm:text-xs">
-            {v5.injFooterCta}
-          </span>
-          <ArrowRight
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-danger transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-          />
-        </Link>
+        </div>
       </div>
     </div>
   );
@@ -862,15 +870,22 @@ function HomeInjuriesWatchCard({
 
 /**
  * Chapter 3 — Pre-Deadline Matchday Watch (`bg-slate-100/80` distinct band):
- * - Start (7 cols): 3 Featured Marquee Lineups + "+17 Clubs →" portal pill
- * - End (5 cols): Zero-Overflow Flagged & Cards Watch + Personal Squad Hook
+ * - Mobile (`< lg`): 100% preserved vertical stack (Predicted Lineups -> Injuries & Cards)
+ * - Desktop (`>= lg`): Balanced 5 + 7 Pre-Deadline Trio (`lg:items-stretch lg:gap-6`):
+ *   - Start (`5 cols`): Tight, properly proportioned Predicted Lineups tactical pitch
+ *   - End (`7 cols`): Compact horizontal Press Conferences + Injuries & Cards stacked
+ *     to match the pitch height cleanly with zero dead whitespace.
  */
 export function HomePreDeadlineWatchSection({
   initialLocale,
   data,
+  pressItems = [],
+  displayGw,
 }: {
   initialLocale: Locale;
   data: HomePreDeadlinePayload;
+  pressItems?: HomePressPreviewItem[];
+  displayGw?: number;
 }) {
   const locale = useActiveLocale(initialLocale);
   const v5 = getDictionary(locale).home.v5;
@@ -879,13 +894,15 @@ export function HomePreDeadlineWatchSection({
   const hasInjuries =
     data.injuries.flaggedPlayers.length > 0 ||
     data.injuries.cardRiskPlayers.length > 0;
+  const hasPress = pressItems.length > 0;
+  const resolvedGw = displayGw ?? data.lineups.gameweekId ?? 1;
 
   if (!hasLineups && !hasInjuries) return null;
 
   return (
     <section
       aria-label={v5.preDeadlineAria}
-      className="bg-slate-100/80 py-7 sm:py-9"
+      className="bg-slate-100/80 py-7 sm:py-9 lg:py-10"
     >
       <Container>
         {/* Crisp Chapter Divider Header */}
@@ -904,13 +921,30 @@ export function HomePreDeadlineWatchSection({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-7">
-          <div className="min-w-0 lg:col-span-7">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:items-stretch lg:gap-6">
+          <div className="min-w-0 lg:col-span-5">
             <HomeLineupsCard locale={locale} lineups={data.lineups} />
           </div>
 
-          <div className="min-w-0 lg:col-span-5">
-            <HomeInjuriesWatchCard locale={locale} injuries={data.injuries} />
+          <div className="flex min-w-0 flex-col gap-5 lg:col-span-7">
+            {hasPress ? (
+              <div className="hidden lg:block">
+                <HomePressWidget
+                  locale={locale}
+                  pressItems={pressItems}
+                  displayGw={resolvedGw}
+                  desktopSplit
+                />
+              </div>
+            ) : null}
+
+            <div className="min-w-0 lg:flex-1">
+              <HomeInjuriesWatchCard
+                locale={locale}
+                injuries={data.injuries}
+                expandOnDesktop={!hasPress}
+              />
+            </div>
           </div>
         </div>
       </Container>
@@ -921,29 +955,39 @@ export function HomePreDeadlineWatchSection({
 /** Zero-CLS Suspense Skeleton mirroring the Chapter 3 `bg-slate-100/80` band. */
 export function HomePreDeadlineWatchSkeleton() {
   return (
-    <section aria-hidden="true" className="bg-slate-100/80 py-7 sm:py-9">
+    <section
+      aria-hidden="true"
+      className="bg-slate-100/80 py-7 sm:py-9 lg:py-10"
+    >
       <Container>
         <div className="mb-4 sm:mb-5">
           <div className="h-6 w-44 animate-pulse rounded-md bg-slate-200" />
           <div className="mt-1.5 h-4 w-68 animate-pulse rounded bg-slate-200/70" />
         </div>
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-7">
-          <div className="home-v5-surface overflow-hidden rounded-2xl lg:col-span-7">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:items-stretch lg:gap-6">
+          <div className="home-v5-surface overflow-hidden rounded-2xl lg:col-span-5">
             <div className="h-14 animate-pulse bg-slate-200" />
             <div className="p-4 sm:p-5">
-              <div className="h-72 animate-pulse rounded-2xl bg-slate-200/75" />
+              <div className="h-72 animate-pulse rounded-2xl bg-slate-200/75 lg:h-96" />
             </div>
           </div>
 
-          <div className="home-v5-surface overflow-hidden rounded-2xl lg:col-span-5">
-            <div className="h-14 animate-pulse bg-slate-200" />
-            <div className="space-y-3 p-4 sm:p-5">
-              {[0, 1, 2, 3].map((row) => (
-                <div
-                  key={row}
-                  className="h-12 animate-pulse rounded-xl bg-slate-100/80"
-                />
-              ))}
+          <div className="flex flex-col gap-5 lg:col-span-7">
+            <div className="home-v5-surface hidden overflow-hidden rounded-2xl lg:block">
+              <div className="h-12 animate-pulse bg-slate-200" />
+              <div className="h-36 animate-pulse bg-slate-100/70 p-4" />
+            </div>
+
+            <div className="home-v5-surface overflow-hidden rounded-2xl lg:flex-1">
+              <div className="h-14 animate-pulse bg-slate-200" />
+              <div className="space-y-3 p-4 sm:p-5">
+                {[0, 1, 2, 3].map((row) => (
+                  <div
+                    key={row}
+                    className="h-12 animate-pulse rounded-xl bg-slate-100/80"
+                  />
+                ))}
+              </div>
             </div>
           </div>
         </div>

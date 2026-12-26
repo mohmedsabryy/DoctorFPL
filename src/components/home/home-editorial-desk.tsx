@@ -193,7 +193,7 @@ export function HomeArticlesCard({
   };
 
   return (
-    <div className="home-v5-surface rounded-2xl p-4 sm:p-5">
+    <div className="home-v5-surface rounded-2xl p-4 sm:p-5 lg:flex lg:h-full lg:flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5">
         <h2 className="home-display-title text-base text-slate-900 sm:text-lg">
           {v5.articlesTitle}
@@ -230,7 +230,7 @@ export function HomeArticlesCard({
       </div>
 
       {leadItem ? (
-        <div>
+        <div className="lg:flex lg:flex-1 lg:flex-col">
           {/* Lead Editorial Feature */}
           <Link
             href={localePath(locale, leadItem.href)}
@@ -273,8 +273,8 @@ export function HomeArticlesCard({
 
           {/* Cohesive Secondary Articles: 2x2 Balanced Grid on Desktop, Clean Hairline Rows on Mobile */}
           {secondaryItems.length > 0 ? (
-            <div className="mt-4 border-t border-slate-100 pt-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
+            <div className="mt-4 border-t border-slate-100 pt-4 lg:mt-5 lg:flex lg:flex-1 lg:flex-col lg:justify-between">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5 lg:flex-1 lg:auto-rows-fr">
                 {secondaryItems.map((item) => (
                   <Link
                     key={item.id}
@@ -525,8 +525,10 @@ export function HomeMatchdayCard({
   return (
     <div
       className={cn(
-        "rounded-2xl p-4 sm:p-5",
-        elevated ? "home-v7-id-bridge" : "home-v5-surface"
+        "rounded-2xl p-4 sm:p-5 lg:flex lg:h-full lg:flex-col",
+        elevated
+          ? "home-v7-id-bridge home-matchday-desk-card"
+          : "home-v5-surface"
       )}
     >
       {/* Crisp 2-Tab Switcher Side by Side */}
@@ -577,7 +579,7 @@ export function HomeMatchdayCard({
 
       {/* TAB 1: Gameweek Fixtures */}
       {matchTab === "fixtures" ? (
-        <div className="mt-3.5">
+        <div className="mt-3.5 lg:flex lg:flex-1 lg:flex-col">
           <div className="flex items-center justify-end pb-1.5">
             <Link
               href={localePath(locale, `/fixtures?gw=${displayGw}`)}
@@ -724,7 +726,7 @@ export function HomeMatchdayCard({
             <button
               type="button"
               onClick={() => setShowAllFixtures((v) => !v)}
-              className="mt-3 w-full cursor-pointer rounded-xl bg-slate-50 py-2 text-center text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+              className="mt-3 w-full cursor-pointer rounded-xl bg-slate-50 py-2 text-center text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 lg:mt-auto"
             >
               {showAllFixtures
                 ? v5.fixturesShowLess
@@ -738,7 +740,7 @@ export function HomeMatchdayCard({
 
       {/* TAB 2: Fixture Difficulty (FDR — Next 3 Gameweeks) */}
       {matchTab === "fdr" ? (
-        <div className="mt-3.5">
+        <div className="mt-3.5 lg:flex lg:flex-1 lg:flex-col">
           <div className="flex items-center justify-end pb-1.5">
             <Link
               href={localePath(locale, "/fdr")}
@@ -808,7 +810,7 @@ export function HomeMatchdayCard({
             <button
               type="button"
               onClick={() => setShowAllFdr((v) => !v)}
-              className="mt-3 w-full cursor-pointer rounded-xl bg-slate-50 py-2 text-center text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+              className="mt-3 w-full cursor-pointer rounded-xl bg-slate-50 py-2 text-center text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 lg:mt-auto"
             >
               {showAllFdr ? v5.fdrShowLess : v5.fdrShowMore}
             </button>
