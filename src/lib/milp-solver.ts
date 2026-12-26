@@ -154,6 +154,7 @@ function selectMilpCandidatePool({
   dataset,
   evalGws,
   isFreeHit,
+  isWildcard,
   plannedChipsByGw,
   excludedSet,
   style,
@@ -162,6 +163,7 @@ function selectMilpCandidatePool({
   dataset: PlannerDataset;
   evalGws: ReadonlyArray<number>;
   isFreeHit: boolean;
+  isWildcard: boolean;
   plannedChipsByGw?: Partial<Record<number, FplChipCode | null>>;
   excludedSet: ReadonlySet<number>;
   style: DoctorStrategyStyle;
@@ -175,12 +177,79 @@ function selectMilpCandidatePool({
     byId.set(s.player.id, s.player);
   }
 
-  // 2. Per-position curated pool (~46-54 total players): top eligible horizon stars + GW0 standouts + enablers
-  const horizonCapByPos: Record<number, number> = { 1: 3, 2: 10, 3: 12, 4: 9 };
-  const gw0CapByPos: Record<number, number> = { 1: 1, 2: 2, 3: 2, 4: 2 };
-  const cheapCapByPos: Record<number, number> = { 1: 1, 2: 2, 3: 2, 4: 1 };
+  // Identify top 8 easiest-schedule / highest-xG clubs across ALL 20 Premier League teams
+  // so no club entering a green fixture run (Chelsea, Liverpool, Arsenal, etc.) is EVER blind-spotted!
+  const topGreenClubIds = new Set<number>(
+    dataset.teams
+      .map((t) => {
+        let fdrSum = 0;
+        let fxCnt = 0;
+        let gw0Xg = 0;
+        let gw0Cs = 0;
+        for (const g of evalGws) {
+          for (const fx of dataset.teamFixtures[t.id]?.[g] ?? []) {
+            fdrSum += fx.difficulty;
+            fxCnt += 1;
+            if (g === gw0) {
+              if (typeof fx.teamExpectedGoals === "number") gw0Xg += fx.teamExpectedGoals;
+              if (typeof fx.cleanSheetProb === "number") gw0Cs += fx.cleanSheetProb;
+            }
+          }
+        }
+        const avgFdr = fxCnt > 0 ? fdrSum / fxCnt : 4.5;
+        return {
+          id: t.id,
+          score: isFreeHit
+            ? gw0Xg * 1.8 + gw0Cs * 2.2 - avgFdr * 0.6
+            : -avgFdr + gw0Xg * 0.25 + gw0Cs * 0.4,
+        };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 8)
+      .map((x) => x.id)
+  );
+
+  // 2. Adaptive Candidate Pool:
+  //    - Free Hit (1 GW): wide GW0 ceiling pool (`6/14/16/12`) + cheapest £3.8m-£4.2m bench enablers!
+  //    - Wildcard (8 GWs): wide long-term pool (`5/14/16/12`) + cheap backup GK + playing bench!
+  //    - Regular Transfers: fast 5-GW pool (`3/11/13/10`) + guaranteed representation from top 8 green clubs!
+  const horizonCapByPos: Record<number, number> = isFreeHit
+    ? { 1: 4, 2: 10, 3: 12, 4: 8 }
+    : isWildcard
+      ? { 1: 5, 2: 14, 3: 16, 4: 12 }
+      : { 1: 3, 2: 11, 3: 13, 4: 10 };
+  const gw0CapByPos: Record<number, number> = isFreeHit
+    ? { 1: 6, 2: 14, 3: 16, 4: 12 }
+    : { 1: 2, 2: 3, 3: 3, 4: 3 };
+  const cheapCapByPos: Record<number, number> = isFreeHit
+    ? { 1: 3, 2: 3, 3: 3, 4: 2 }
+    : isWildcard
+      ? { 1: 3, 2: 3, 3: 3, 4: 2 }
+      : { 1: 1, 2: 2, 3: 2, 4: 1 };
 
   for (const pos of [1, 2, 3, 4]) {
+    // Allow cheapest £3.8m-£4.2m bench fodder on Free Hit (all positions) and Wildcard backup GK!
+    if (isFreeHit || (isWildcard && pos === 1)) {
+      const cheapFodder = dataset.players
+        .filter(
+          (p) =>
+            p.position.id === pos &&
+            !ownedIds.has(p.id) &&
+            !excludedSet.has(p.id) &&
+            p.status !== "u" &&
+            p.nowCost <= (pos === 1 ? 41 : pos === 2 ? 41 : 45)
+        )
+        .sort(
+          (a, b) =>
+            a.nowCost - b.nowCost ||
+            getPlayerGwXpts(b, gw0) - getPlayerGwXpts(a, gw0)
+        )
+        .slice(0, isFreeHit ? 3 : 2);
+      for (const f of cheapFodder) {
+        byId.set(f.id, f);
+      }
+    }
+
     const marketPos = dataset.players.filter((p) => {
       if (p.position.id !== pos) return false;
       if (ownedIds.has(p.id)) return false;
@@ -191,12 +260,18 @@ function selectMilpCandidatePool({
       if (sumWindowXpts(p, evalGws) < 3.0 && getPlayerGwXpts(p, gw0) < 1.2) {
         return false;
       }
+      const isReturning = p.tacticalProfile?.trajectory === "returning_star";
       if (
-        p.tacticalProfile?.trajectory === "dropped_risk" ||
-        p.tacticalProfile?.participationTier === "fringe" ||
-        p.tacticalProfile?.participationTier === "impact_sub"
+        !isReturning &&
+        (p.tacticalProfile?.trajectory === "dropped_risk" ||
+          p.tacticalProfile?.participationTier === "fringe" ||
+          p.tacticalProfile?.participationTier === "impact_sub")
       ) {
         return false;
+      }
+      // On Wildcard (8-GW rebuild), allow any fit starter with strong horizon xP even if GW0 is tough
+      if (isWildcard) {
+        return sumWindowXpts(p, evalGws) >= evalGws.length * 2.0;
       }
       // Require player to be eligible in AT LEAST one active GW (`gw0`, `gw1`, or `gw2`)
       const activeSample = evalGws.slice(0, isFreeHit ? 1 : 3);
@@ -218,7 +293,16 @@ function selectMilpCandidatePool({
       for (const g of evalGws) {
         hScore += computeStyleAdjustedGwScore(p, g, style);
       }
-      const g0Score = computeStyleAdjustedGwScore(p, gw0, style);
+      let g0Score = computeStyleAdjustedGwScore(p, gw0, style);
+      if (isFreeHit) {
+        const odds = extractPlayerGwOddsMetrics(p, gw0, dataset);
+        g0Score += getPlayerGwHaulProb(p, gw0) * 1.4;
+        if (p.position.id <= 2 && odds.cleanSheetPct !== null) {
+          g0Score += ((odds.cleanSheetPct - 28) / 100) * 1.1;
+        } else if (p.position.id >= 3 && odds.anytimeGoalPct !== null) {
+          g0Score += ((odds.anytimeGoalPct - 25) / 100) * 1.2;
+        }
+      }
       return { p, hScore, g0Score };
     });
 
@@ -229,6 +313,7 @@ function selectMilpCandidatePool({
     }
     for (const row of [...scored]
       .filter((r) =>
+        isWildcard ||
         isEligibleIncomingTransferTarget({
           player: r.p,
           gw: gw0,
@@ -243,17 +328,28 @@ function selectMilpCandidatePool({
       byId.set(row.p.id, row.p);
     }
     for (const row of [...scored]
-      .filter((r) => r.p.status === "a" && r.g0Score >= 1.8)
+      .filter((r) => r.p.status === "a" && (isFreeHit || r.g0Score >= 1.8))
       .sort((a, b) => a.p.nowCost - b.p.nowCost || b.hScore - a.hScore)
       .slice(0, cheapCapByPos[pos] ?? 4)) {
       byId.set(row.p.id, row.p);
     }
-    if (style === "differential" && pos >= 2) {
+
+    // League-Wide 20-Club Green-Run Visibility Guarantee:
+    // Ensures top attackers/defenders from the top 8 green-fixture / high-xG clubs ALWAYS enter the pool!
+    if (pos >= 2) {
+      const clubPicked = new Map<number, number>();
+      const capPerGreenClub = pos === 2 ? 1 : 2;
       for (const row of [...scored]
-        .filter((r) => (r.p.selectedByPercent ?? 0) <= 18 && r.g0Score >= 3.2)
-        .sort((a, b) => b.hScore - a.hScore)
-        .slice(0, 2)) {
+        .filter((r) => topGreenClubIds.has(r.p.team.id))
+        .sort((a, b) =>
+          isFreeHit
+            ? b.g0Score - a.g0Score
+            : b.hScore - a.hScore || b.g0Score - a.g0Score
+        )) {
+        const curCnt = clubPicked.get(row.p.team.id) ?? 0;
+        if (curCnt >= capPerGreenClub) continue;
         byId.set(row.p.id, row.p);
+        clubPicked.set(row.p.team.id, curCnt + 1);
       }
     }
   }
@@ -450,13 +546,17 @@ async function solveMultiGwMilpInternal({
   const isChipUnlimited = isFreeSetupGw || isFreeHit || isWildcard;
   const isOverBudget = gwState.bankTenths < 0;
 
+  // Wildcard solves an exact 8-GW long-term structural optimum (`activeTransferGws = 1`)
+  // while Free Hit solves a pure 1-GW ceiling optimum (`[gw0]`).
+  const effectiveHorizonReq = isWildcard ? 8 : horizonGws;
   const { evalGwList } = resolveDoctorTransferWindow({
     gw: gw0,
     isFreeHit,
-    horizonGws,
+    horizonGws: effectiveHorizonReq,
     plannedChipsByGw,
   });
-  const evalGws = evalGwList.slice(0, Math.max(1, Math.min(5, evalGwList.length)));
+  const maxEvalGws = isWildcard ? 8 : 5;
+  const evalGws = evalGwList.slice(0, Math.max(1, Math.min(maxEvalGws, evalGwList.length)));
   const H = evalGws.length;
 
   // Run fast (<0.5ms) 15-player Squad X-Ray to govern sell protections, locks & Roll bias
@@ -495,6 +595,7 @@ async function solveMultiGwMilpInternal({
     dataset,
     evalGws,
     isFreeHit,
+    isWildcard,
     plannedChipsByGw,
     excludedSet,
     style,
@@ -565,8 +666,11 @@ async function solveMultiGwMilpInternal({
     objCoef.set(varName, (objCoef.get(varName) ?? 0) + coef);
   };
 
-  const GAMMA = 0.945;
-  const activeTransferGws = isFreeHit ? 1 : Math.min(H, maxActiveTransferGws);
+  const GAMMA = isWildcard ? 0.96 : 0.945;
+  // On Wildcard & Free Hit, lock `activeTransferGws = 1` so the solver builds ONE optimal
+  // long-term (8-GW) or single-GW (1-GW) 15-man squad without gaming GW+1 punt flips!
+  const activeTransferGws =
+    isFreeHit || isWildcard ? 1 : Math.min(H, maxActiveTransferGws);
   const lastActW = activeTransferGws - 1;
 
   for (let w = 0; w < H; w += 1) {
@@ -580,22 +684,35 @@ async function solveMultiGwMilpInternal({
     const isBbW = chipW === "bboost";
     const isTcW = chipW === "3xc";
 
-    // Damp frozen post-transfer GWs (`w >= activeTransferGws`) so the solver NEVER
-    // panic-dumps healthy players on `lastActW` pretending future GWs have zero FTs!
-    const disc = isActiveTransferW
+    // On Wildcard (`isWildcard`), smoothly value ALL 8 upcoming Gameweeks so long-term
+    // fixture runs drive the rebuild; on regular transfers, damp frozen post-transfer GWs.
+    const disc = isWildcard
       ? Math.pow(GAMMA, w)
-      : w === activeTransferGws
-        ? 0.56
-        : 0.36;
+      : isActiveTransferW
+        ? Math.pow(GAMMA, w)
+        : w === activeTransferGws
+          ? 0.56
+          : 0.36;
 
-    // Realistic Auto-Sub bench weight: prevents +1.8 phantom points on 15th-man bench fodder!
-    const benchWeight = isBbW
+    // Calibrated bench weights:
+    // - Free Hit: ultra-lean bench (`0.006` outfield / `0.001` GK) so max ££ goes into the 11 starters!
+    // - Wildcard: strong playing outfield bench (`0.048`) + cheap backup GK (`0.003` outside BB)!
+    const outfieldBenchWeight = isBbW
       ? 0
       : isFreeHit
-        ? 0.02
-        : healthyOutfieldCount >= 12
-          ? 0.025
-          : 0.065;
+        ? 0.006
+        : isWildcard
+          ? 0.048
+          : healthyOutfieldCount >= 12
+            ? 0.025
+            : 0.065;
+    const gkBenchWeight = isBbW
+      ? 0
+      : isFreeHit
+        ? 0.001
+        : isWildcard
+          ? 0.003
+          : 0.015;
     const capMult = isTcW ? 2.0 : 1.0;
 
     for (let i = 0; i < P; i += 1) {
@@ -603,6 +720,7 @@ async function solveMultiGwMilpInternal({
       const sVar = `s_${i}_${squadWIdx}`;
       const xVar = `x_${i}_${w}`;
       const cVar = `c_${i}_${w}`;
+      const benchWeight = p.position.id === 1 ? gkBenchWeight : outfieldBenchWeight;
 
       bounds.push(`0 <= ${xVar} <= 1`, `0 <= ${cVar} <= 1`);
 
@@ -613,16 +731,19 @@ async function solveMultiGwMilpInternal({
       if (w === 0 && rawXp > 0) {
         const odds = extractPlayerGwOddsMetrics(p, g, dataset);
         if (p.position.id <= 2 && odds.cleanSheetPct !== null) {
-          const csWeight = isFreeHit ? 1.25 : isBbW ? 0.85 : 0.42;
-          oddsAdj = Math.max(-0.35, Math.min(0.55, ((odds.cleanSheetPct - 28) / 100) * csWeight));
+          const csWeight = isFreeHit ? 1.35 : isBbW ? 0.85 : 0.42;
+          oddsAdj = Math.max(-0.35, Math.min(0.6, ((odds.cleanSheetPct - 28) / 100) * csWeight));
         } else if (p.position.id >= 3) {
-          const attWeight = isFreeHit ? 1.35 : isBbW ? 0.75 : 0.45;
+          const attWeight = isFreeHit ? 1.45 : isBbW ? 0.75 : 0.45;
           if (odds.anytimeGoalPct !== null) {
-            oddsAdj += Math.max(-0.35, Math.min(0.6, ((odds.anytimeGoalPct - 25) / 100) * attWeight));
+            oddsAdj += Math.max(-0.35, Math.min(0.65, ((odds.anytimeGoalPct - 25) / 100) * attWeight));
           }
           if (odds.teamXg !== null) {
-            oddsAdj += Math.max(-0.2, Math.min(0.3, (odds.teamXg - 1.45) * 0.16 * attWeight));
+            oddsAdj += Math.max(-0.2, Math.min(0.35, (odds.teamXg - 1.45) * 0.18 * attWeight));
           }
+        }
+        if (isFreeHit) {
+          oddsAdj += getPlayerGwHaulProb(p, g) * 0.45;
         }
       }
       const effXp = Math.max(0, baseEffXp + oddsAdj);

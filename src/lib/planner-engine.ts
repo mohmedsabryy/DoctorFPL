@@ -580,7 +580,7 @@ export function resolveDoctorTransferWindow({
 } {
   const requestedHorizon =
     typeof horizonGws === "number" && horizonGws >= 1
-      ? Math.min(DEFAULT_DOCTOR_HORIZON_GWS, Math.trunc(horizonGws))
+      ? Math.min(8, Math.trunc(horizonGws))
       : DEFAULT_DOCTOR_HORIZON_GWS;
 
   let deadEndWcGw: number | null = null;
@@ -7067,6 +7067,23 @@ function computeChipFullRebuildPlan({
   const isFh = chip === "freehit";
   const gw = ctx.gw;
 
+  // Wildcard builds a true long-term 8-GW structural squad (skipping any planned FH GW);
+  // Free Hit maximizes pure 1-GW ceiling strictly for `gw`.
+  const rebuildEvalGws: number[] = isFh
+    ? [gw]
+    : (() => {
+        const list: number[] = [];
+        for (let g = gw; g <= FPL_FINAL_GW && list.length < 8; g += 1) {
+          if (g !== gw && ctx.plannedChipsByGw?.[g] === "freehit") continue;
+          list.push(g);
+        }
+        return list.length > 0 ? list : [gw];
+      })();
+  const rebuildScoredCaches = rebuildEvalGws.map(
+    () => new Map<number, ScoredPlayerGw>()
+  );
+  const WC_HORIZON_WEIGHTS = [1.0, 0.96, 0.92, 0.88, 0.84, 0.8, 0.76, 0.72];
+
   const ownedById = new Map(gwState.squad.map((s) => [s.player.id, s]));
   const totalBudget =
     gwState.bankTenths +
@@ -7077,6 +7094,10 @@ function computeChipFullRebuildPlan({
   const effectiveCost = (p: PlannerPlayer): number =>
     ownedById.get(p.id)?.sellingPrice ?? p.nowCost;
 
+  const hasBbInRebuildWindow = rebuildEvalGws.some(
+    (g) => (g === gw ? gwState.activeChip : ctx.plannedChipsByGw?.[g]) === "bboost"
+  );
+
   // Objective evaluator for a complete 15-player squad
   const scoreSquad = (
     players15: ReadonlyArray<PlannerPlayer>,
@@ -7085,8 +7106,8 @@ function computeChipFullRebuildPlan({
     let gwXi = 0;
     let horizonXi = 0;
     let weighted = 0;
-    for (let k = 0; k < ctx.evalGwList.length; k += 1) {
-      const g = ctx.evalGwList[k]!;
+    for (let k = 0; k < rebuildEvalGws.length; k += 1) {
+      const g = rebuildEvalGws[k]!;
       const chipInG =
         g === gw ? chip : (ctx.plannedChipsByGw?.[g] ?? null);
       const res = evaluateSquadGwProjection(
@@ -7095,63 +7116,120 @@ function computeChipFullRebuildPlan({
         g,
         chipInG,
         gw,
-        ctx.scoredCacheByGwIdx[k]
+        rebuildScoredCaches[k]
       );
       if (k === 0) gwXi = res.xiXpts;
       horizonXi += res.xiXpts;
-      const w = DOCTOR_HORIZON_WEIGHTS[k] ?? 0.6;
-      weighted += w * (res.xiXpts + res.benchSafety * (isFh ? 0.35 : 1.35));
+      const w = isFh ? 1.0 : (WC_HORIZON_WEIGHTS[k] ?? 0.68);
+      weighted += w * (res.xiXpts + res.benchSafety * (isFh ? 0.12 : 1.05));
     }
 
     // Measure bench cost (4 lowest-xP non-starting slots)
     const gks = players15
       .filter((p) => p.position.id === 1)
-      .sort((a, b) => getPlayerGwXpts(b, gw) - getPlayerGwXpts(a, gw));
+      .sort((a, b) =>
+        isFh
+          ? getPlayerGwXpts(b, gw) - getPlayerGwXpts(a, gw)
+          : sumWindowXpts(b, rebuildEvalGws) - sumWindowXpts(a, rebuildEvalGws)
+      );
     const outs = players15
       .filter((p) => p.position.id !== 1)
       .sort((a, b) =>
         isFh
           ? getPlayerGwXpts(b, gw) - getPlayerGwXpts(a, gw)
-          : sumWindowXpts(b, ctx.evalGwList) - sumWindowXpts(a, ctx.evalGwList)
+          : sumWindowXpts(b, rebuildEvalGws) - sumWindowXpts(a, rebuildEvalGws)
       );
+    const benchGk = gks[1] ?? null;
     const benchPlayers = [
-      ...(gks[1] ? [gks[1]] : []),
+      ...(benchGk ? [benchGk] : []),
       ...outs.slice(10),
     ];
     const benchCost = benchPlayers.reduce((sum, p) => sum + effectiveCost(p), 0);
 
-    // Retention credit on Wildcard for keeping owned players with locked selling-value profit
-    let retentionBonus = 0;
+    // Structural realism:
+    // - Wildcard (8 GWs): retain locked selling value, encourage 2+ playing outfield bench enablers,
+    //   and avoid wasting £10.5m+ on two expensive GKs outside Bench Boost.
+    // - Free Hit (1 GW): pour maximum budget into the 11 starters + Odds API GW0 ceiling!
+    let structureBonus = 0;
     if (!isFh) {
       for (const p of players15) {
         const owned = ownedById.get(p.id);
         if (owned) {
           const locked = Math.max(0, owned.nowCost - owned.sellingPrice);
-          retentionBonus += locked * 0.22;
+          structureBonus += locked * 0.22;
         }
       }
-      // Encourage at least 2 playing outfield bench enablers on Wildcard
       const playingOutBench = benchPlayers.filter(
-        (p) => p.position.id >= 2 && getPlayerGwXpts(p, gw) >= 1.8
+        (p) =>
+          p.position.id >= 2 &&
+          sumWindowXpts(p, rebuildEvalGws) >= rebuildEvalGws.length * 2.1
       ).length;
-      if (playingOutBench >= 2) retentionBonus += 0.55;
-      else if (playingOutBench === 0) retentionBonus -= 1.2;
+      if (playingOutBench >= 2) structureBonus += 0.65;
+      else if (playingOutBench === 0) structureBonus -= 1.4;
+      if (!hasBbInRebuildWindow && benchGk && effectiveCost(benchGk) > 43) {
+        structureBonus -= (effectiveCost(benchGk) - 43) * 0.22;
+      }
     } else {
-      // On Free Hit, avoid wasting excess budget on expensive bench slots
-      retentionBonus -= Math.max(0, benchCost - 172) * 0.06;
+      // Free Hit: Odds API GW0 sharpness on Starting XI + lean bench discipline
+      const fhStarters = [
+        ...(gks[0] ? [gks[0]] : []),
+        ...outs.slice(0, 10),
+      ];
+      for (const stP of fhStarters) {
+        const odds = extractPlayerGwOddsMetrics(stP, gw, dataset);
+        if (stP.position.id <= 2 && odds.cleanSheetPct !== null) {
+          structureBonus += ((odds.cleanSheetPct - 28) / 100) * 0.9;
+        } else if (stP.position.id >= 3) {
+          if (odds.anytimeGoalPct !== null) {
+            structureBonus += ((odds.anytimeGoalPct - 25) / 100) * 1.1;
+          }
+          if (odds.teamXg !== null) {
+            structureBonus += Math.max(-0.15, Math.min(0.28, (odds.teamXg - 1.45) * 0.16));
+          }
+        }
+      }
+      structureBonus -= Math.max(0, benchCost - 165) * 0.08;
     }
 
     // Tiny bank tie-breaker so leftover cash doesn't break ties arbitrarily
     const bankTie = Math.min(0.2, Math.max(0, remainingBank) * 0.004);
     return {
-      objective: weighted + retentionBonus + bankTie,
+      objective: weighted + structureBonus + bankTie,
       gwXi: round1(gwXi),
       horizonXi: round1(horizonXi),
       benchCost,
     };
   };
 
-  // 1. Build clean candidate pools per position (top value/ceiling starters + cheapest playing enablers)
+  // Identify top 8 easiest-schedule / highest-xG clubs across the active rebuild horizon
+  // so NO green-run club (Chelsea, Liverpool, Arsenal, etc.) is ever blind-spotted!
+  const greenClubIds = new Set<number>(
+    dataset.teams
+      .map((t) => {
+        let fdrSum = 0;
+        let fxCnt = 0;
+        let gw0Xg = 0;
+        for (const g of rebuildEvalGws) {
+          for (const fx of dataset.teamFixtures[t.id]?.[g] ?? []) {
+            fdrSum += fx.difficulty;
+            fxCnt += 1;
+            if (g === gw && typeof fx.teamExpectedGoals === "number") {
+              gw0Xg += fx.teamExpectedGoals;
+            }
+          }
+        }
+        const avgFdr = fxCnt > 0 ? fdrSum / fxCnt : 4.5;
+        return {
+          id: t.id,
+          score: isFh ? gw0Xg * 1.6 - avgFdr : -avgFdr + gw0Xg * 0.25,
+        };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 8)
+      .map((x) => x.id)
+  );
+
+  // 1. Build clean candidate pools per position (top value/ceiling starters + green-run stars + cheapest enablers)
   const candByPos = new Map<number, PlannerPlayer[]>();
   for (const pos of [1, 2, 3, 4]) {
     const eligible = dataset.players.filter((p) => {
@@ -7165,34 +7243,45 @@ function computeChipFullRebuildPlan({
     });
     const byCeiling = [...eligible]
       .filter((p) =>
-        isEligibleIncomingTransferTarget({
-          player: p,
-          gw,
-          isFreeHit: isFh,
-          teamFixtures: dataset.teamFixtures,
-          clubHealthByTeamId: dataset.clubHealthByTeamId,
-          plannedChipsByGw: ctx.plannedChipsByGw,
-        })
+        !isFh
+          ? sumWindowXpts(p, rebuildEvalGws) >= rebuildEvalGws.length * 2.2
+          : isEligibleIncomingTransferTarget({
+              player: p,
+              gw,
+              isFreeHit: true,
+              teamFixtures: dataset.teamFixtures,
+              clubHealthByTeamId: dataset.clubHealthByTeamId,
+              plannedChipsByGw: ctx.plannedChipsByGw,
+            })
       )
       .sort((a, b) => {
         const sa = isFh
           ? getPlayerGwXpts(a, gw) + getPlayerGwHaulProb(a, gw) * 2.5
-          : getPlayerGwXpts(a, gw) * 1.1 + sumWindowXpts(a, ctx.evalGwList);
+          : sumWindowXpts(a, rebuildEvalGws) + getPlayerGwXpts(a, gw) * 0.35;
         const sb = isFh
           ? getPlayerGwXpts(b, gw) + getPlayerGwHaulProb(b, gw) * 2.5
-          : getPlayerGwXpts(b, gw) * 1.1 + sumWindowXpts(b, ctx.evalGwList);
+          : sumWindowXpts(b, rebuildEvalGws) + getPlayerGwXpts(b, gw) * 0.35;
         return sb - sa || a.nowCost - b.nowCost;
       })
-      .slice(0, 22);
+      .slice(0, 28);
+
+    const greenClubPicks = [...eligible]
+      .filter((p) => greenClubIds.has(p.team.id) && p.status === "a")
+      .sort((a, b) =>
+        isFh
+          ? getPlayerGwXpts(b, gw) - getPlayerGwXpts(a, gw)
+          : sumWindowXpts(b, rebuildEvalGws) - sumWindowXpts(a, rebuildEvalGws)
+      )
+      .slice(0, 10);
 
     const byValue = [...eligible]
       .filter((p) => p.nowCost <= (pos === 1 ? 46 : pos === 2 ? 48 : 56))
       .sort((a, b) => {
         const va =
-          (isFh ? getPlayerGwXpts(a, gw) : sumWindowXpts(a, ctx.evalGwList)) /
+          (isFh ? getPlayerGwXpts(a, gw) : sumWindowXpts(a, rebuildEvalGws)) /
           Math.max(3.8, a.nowCost / 10);
         const vb =
-          (isFh ? getPlayerGwXpts(b, gw) : sumWindowXpts(b, ctx.evalGwList)) /
+          (isFh ? getPlayerGwXpts(b, gw) : sumWindowXpts(b, rebuildEvalGws)) /
           Math.max(3.8, b.nowCost / 10);
         return vb - va || a.nowCost - b.nowCost;
       })
@@ -7210,10 +7299,9 @@ function computeChipFullRebuildPlan({
       pos,
       Array.from(
         new Map(
-          [...byCeiling, ...byValue, ...cheapest, ...ownedSamePos].map((p) => [
-            p.id,
-            p,
-          ])
+          [...byCeiling, ...greenClubPicks, ...byValue, ...cheapest, ...ownedSamePos].map(
+            (p) => [p.id, p]
+          )
         ).values()
       )
     );
@@ -7327,14 +7415,14 @@ function computeChipFullRebuildPlan({
     // 3b. 2-for-2 budget/club-slot rebalancing (upgrade star + fund via enabler)
     const workingIds = new Set(working.map((p) => p.id));
     const topDesirableStars = [4, 3, 2]
-      .flatMap((pos) => (candByPos.get(pos) ?? []).slice(0, 6))
+      .flatMap((pos) => (candByPos.get(pos) ?? []).slice(0, 8))
       .filter((p) => !workingIds.has(p.id))
       .sort((a, b) =>
         isFh
           ? getPlayerGwXpts(b, gw) - getPlayerGwXpts(a, gw)
-          : sumWindowXpts(b, ctx.evalGwList) - sumWindowXpts(a, ctx.evalGwList)
+          : sumWindowXpts(b, rebuildEvalGws) - sumWindowXpts(a, rebuildEvalGws)
       )
-      .slice(0, 8);
+      .slice(0, 10);
 
     for (const star of topDesirableStars) {
       if (working.some((p) => p.id === star.id)) continue;
@@ -7345,7 +7433,7 @@ function computeChipFullRebuildPlan({
         .sort((a, b) =>
           isFh
             ? getPlayerGwXpts(a.p, gw) - getPlayerGwXpts(b.p, gw)
-            : sumWindowXpts(a.p, ctx.evalGwList) - sumWindowXpts(b.p, ctx.evalGwList)
+            : sumWindowXpts(a.p, rebuildEvalGws) - sumWindowXpts(b.p, rebuildEvalGws)
         )
         .slice(0, 2);
 
@@ -7436,7 +7524,7 @@ function computeChipFullRebuildPlan({
       inPlayer: inP,
       gwDelta: round1(getPlayerGwXpts(inP, gw) - getPlayerGwXpts(outP, gw)),
       horizonDelta: round1(
-        sumWindowXpts(inP, ctx.evalGwList) - sumWindowXpts(outP, ctx.evalGwList)
+        sumWindowXpts(inP, rebuildEvalGws) - sumWindowXpts(outP, rebuildEvalGws)
       ),
     });
   }
@@ -7463,7 +7551,7 @@ function computeChipFullRebuildPlan({
     benchCostTenths: workingEval.benchCost,
     gwXiNetGain,
     horizonXiNetGain,
-    horizonGwsCount: ctx.horizonGwsCount,
+    horizonGwsCount: rebuildEvalGws.length,
     topChanges: changes.slice(0, 5),
   };
 }

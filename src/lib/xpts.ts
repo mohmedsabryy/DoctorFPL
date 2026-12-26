@@ -2156,6 +2156,9 @@ type InternalCalibration = {
   trailingZeros: number;
   rawStartRatio: number;
   isReturningStar: boolean;
+  isLongLayoffReturnee: boolean;
+  returnedViaStart: boolean;
+  isSingleRestCameoIronman: boolean;
   isRotationSlip: boolean;
   isRecentlyReturnedRegular: boolean;
   returnedLast2Started: boolean;
@@ -2411,9 +2414,8 @@ function calibratePlayerSkillsAndRole(
     return 1 / Math.pow(oppDefWeak, 0.42);
   };
 
-  // Single-match season Winsorization cap so 1 freak 2.2+ xG hat-trick doesn't dominate
-  // a 16-match season average when the player blanked in the other 5 of 6 games.
-  const seasonAppXgCap = posId === 4 ? 1.2 : posId === 3 ? 0.9 : 10;
+  // Single-match season Winsorization cap (preserves genuine explosive hauls while trimming freak >1.5 xG spikes)
+  const seasonAppXgCap = posId === 4 ? 1.45 : posId === 3 ? 1.15 : 10;
   let oppTaggedApps = 0;
   let rawHistXgSum = 0;
   let rawHistXaSum = 0;
@@ -2427,7 +2429,7 @@ function calibratePlayerSkillsAndRole(
     const appXg = Math.max(0, Math.max(0, app.expectedGoals) - penXg);
     const appXa = Math.max(0, app.expectedAssists);
     if (posId >= 3 && appearances.length >= 6 && appXg > seasonAppXgCap) {
-      seasonOutlierTrimXg += (appXg - seasonAppXgCap) * 0.58;
+      seasonOutlierTrimXg += (appXg - seasonAppXgCap) * 0.42;
     }
     rawHistXgSum += appXg;
     rawHistXaSum += appXa;
@@ -2472,9 +2474,9 @@ function calibratePlayerSkillsAndRole(
   const oppAdjustedSeasonAssists =
     blendedSeasonAssists * (0.38 + 0.62 * oppSeasonXaScale);
 
-  // Single-match Huber caps for attacker EWMA recency so 1 freak outlier match doesn't hijack 5-GW projections
-  const ewmaXgCap = posId === 4 ? 0.9 : posId === 3 ? 0.7 : 10;
-  const ewmaXaCap = posId === 3 ? 0.46 : posId === 4 ? 0.38 : 10;
+  // Single-match Huber caps for attacker EWMA recency (preserves real ceiling while damping freak spikes)
+  const ewmaXgCap = posId === 4 ? 1.15 : posId === 3 ? 0.9 : 10;
+  const ewmaXaCap = posId === 3 ? 0.56 : posId === 4 ? 0.46 : 10;
 
   let wNineties = 0;
   let wGoals = 0;
@@ -2852,9 +2854,97 @@ function calibratePlayerSkillsAndRole(
     nonRecentGapStartRate >= 0.78 &&
     avgMinsPerStart >= 75;
 
+  // General Long-Layoff Returning Key Player (`João Pedro`, `Rashford`, `Saka`, etc. — zero hardcoded names!):
+  // Detects ANY proven regular starter who missed a multi-game injury/suspension layoff (`>= 2` consecutive
+  // club games missed right before their return), is now fully fit (`status === "a"`), and has ALREADY made
+  // their comeback (`trailingZeros === 0`, either a recovery cameo OR a start) — preventing them from being
+  // misclassified as `dropped_risk` / `fringe` across future GWs & Wildcards!
+  let layoffZerosBeforeReturn = 0;
+  if (rLen >= 3 && trailingZeros === 0) {
+    let idx = rLen - 1;
+    let activeTailCount = 0;
+    while (idx >= 0 && recentMins[idx]! > 0 && activeTailCount < 2) {
+      activeTailCount += 1;
+      idx -= 1;
+    }
+    while (idx >= 0 && recentMins[idx] === 0) {
+      layoffZerosBeforeReturn += 1;
+      idx -= 1;
+    }
+  }
+  let preLayoffStarts = 0;
+  let preLayoffStartRate = 0;
+  let hasHistoryLayoffGap = false;
+  if (isFullyAvailable && trailingZeros === 0 && appearances.length >= 5) {
+    // Scan chronologically for a >= 3 GW gap right before the last 1..2 appearances
+    let gapSplitIdx = -1;
+    const minCheckIdx = Math.max(1, appearances.length - 2);
+    for (let i = appearances.length - 1; i >= minCheckIdx; i -= 1) {
+      const curApp = appearances[i]!;
+      const prevApp = appearances[i - 1]!;
+      if (curApp.gameweekId - prevApp.gameweekId >= 3) {
+        gapSplitIdx = i;
+        break;
+      }
+    }
+    if (gapSplitIdx >= 4) {
+      const preApps = appearances.slice(0, gapSplitIdx);
+      const firstPreGw = preApps[0]!.gameweekId;
+      const lastPreGw = preApps[preApps.length - 1]!.gameweekId;
+      const preSpan = Math.max(preApps.length, lastPreGw - firstPreGw + 1);
+      preLayoffStarts = preApps.filter((a) =>
+        a.started !== undefined ? a.started : a.minutes >= personalStartCutoff
+      ).length;
+      preLayoffStartRate = clamp(preLayoffStarts / Math.max(1, preSpan), 0, 1);
+      hasHistoryLayoffGap = true;
+    }
+  }
+  const hasLayoffProof =
+    (hasHistoryLayoffGap &&
+      preLayoffStarts >= 4 &&
+      ((preLayoffStartRate >= 0.65 && avgMinsPerStart >= 68) ||
+        ((input.nowCost ?? 0) >= 65 &&
+          preLayoffStartRate >= 0.55 &&
+          avgMinsPerStart >= 65))) ||
+    (layoffZerosBeforeReturn >= 2 &&
+      safeStarts >= 4 &&
+      (input.nowCost ?? 0) >= 60 &&
+      avgMinsPerStart >= 72 &&
+      clamp(
+        safeStarts / Math.max(1, effectiveFinished - layoffZerosBeforeReturn),
+        0,
+        1
+      ) >= 0.62);
+
+  const effectivePreLayoffRate = hasHistoryLayoffGap
+    ? preLayoffStartRate
+    : clamp(
+        safeStarts / Math.max(1, effectiveFinished - Math.max(2, layoffZerosBeforeReturn)),
+        0.65,
+        0.95
+      );
+
+  const isLongLayoffReturnee =
+    !isReturningStar &&
+    !isRecentlyReturnedRegular &&
+    isFullyAvailable &&
+    trailingZeros === 0 &&
+    hasLayoffProof;
+
+  // Single-cameo rest on an established ironman/talisman (e.g. 15 consecutive starts + 1 brief cameo rest)
+  const isSingleRestCameoIronman =
+    rLen >= 4 &&
+    isFullyAvailable &&
+    trailingZeros === 0 &&
+    startsLast5 >= 4 &&
+    cameosLast5 === 1 &&
+    rawStartRatio >= 0.85 &&
+    (isClubTalisman || input.penaltiesOrder === 1 || avgMinsPerStart >= 83);
+
   const isBreakoutStarter =
     rLen >= 3 &&
     !isRecentlyReturnedRegular &&
+    !isLongLayoffReturnee &&
     trailingZeros === 0 &&
     (startsLast3 === 3 || (last5Roles.length >= 4 && startsLast5 >= 4)) &&
     rawStartRatio < 0.78;
@@ -2864,6 +2954,7 @@ function calibratePlayerSkillsAndRole(
     rLen >= 3 &&
     !isReturningStar &&
     !isRecentlyReturnedRegular &&
+    !isLongLayoffReturnee &&
     rawStartRatio >= 0.58 &&
     startsLast5 >= 2 &&
     trailingZeros === 0 &&
@@ -2873,6 +2964,7 @@ function calibratePlayerSkillsAndRole(
     rLen >= 3 &&
     !isReturningStar &&
     !isRecentlyReturnedRegular &&
+    !isLongLayoffReturnee &&
     !isRotationSlip &&
     (cameosLast3 >= 2 ||
       (last3Club.length >= 2 &&
@@ -3005,6 +3097,8 @@ function calibratePlayerSkillsAndRole(
   let participationTier: PlayerParticipationTier = "rotation";
   if (isConfirmedNewSigning) {
     participationTier = "nailed";
+  } else if (isLongLayoffReturnee) {
+    participationTier = last1Started ? "nailed" : "rotation";
   } else if (
     !isDroppedRisk &&
     !isRotationSlip &&
@@ -3089,14 +3183,25 @@ function calibratePlayerSkillsAndRole(
   ).length;
   const isColdLast3 = last3Rows.length >= 3 && last3GA === 0 && last3Xgi < 0.9;
 
+  // Protect elite high-xG attackers (e.g. Isak 9.42 xG) & returning stars from harsh `cold` (-8%) penalties!
+  const isHighXgUnluckyAttacker =
+    isRegularAttacker &&
+    safeStarts >= 6 &&
+    rawSeasonXgi90 >= 0.45 &&
+    seasonXgi >= 5.0 &&
+    recent5Xgi >= 1.1;
+
   let formState: PlayerFormState = "steady";
-  if (
+  if (isLongLayoffReturnee) {
+    formState = seasonXgiDelta >= 0.8 ? "overdue" : "steady";
+  } else if (
     isRegularAttacker &&
     safeStarts >= 4 &&
     seasonXgiDelta >= 0.35 &&
     recent5ActualGA <= 1 &&
     ((recent5Xgi >= 1.65 && recent5XgiDelta >= 0.85) ||
-      (seasonXgi >= 3.5 && seasonXgiDelta >= 1.8 && recent5Xgi >= 1.45))
+      (seasonXgi >= 3.5 && seasonXgiDelta >= 1.8 && recent5Xgi >= 1.45) ||
+      (isHighXgUnluckyAttacker && seasonXgiDelta >= 0.65))
   ) {
     formState = "overdue";
   } else if (
@@ -3122,7 +3227,8 @@ function calibratePlayerSkillsAndRole(
   ) {
     formState = "overperforming";
   } else if (
-    ((posId >= 3 || isOopAttacker) &&
+    !isHighXgUnluckyAttacker &&
+    (((posId >= 3 || isOopAttacker) &&
       safeMinutes >= 360 &&
       appearances.length >= 4 &&
       ((startsLast5 >= 3 &&
@@ -3146,7 +3252,7 @@ function calibratePlayerSkillsAndRole(
       recent5Mins >= 240 &&
       recent5ActualGA === 0 &&
       recent5CleanSheets === 0 &&
-      formVal < 2.6)
+      formVal < 2.6))
   ) {
     formState = "cold";
   }
@@ -3154,7 +3260,7 @@ function calibratePlayerSkillsAndRole(
   let trajectory: PlayerTrajectoryKind = "steady";
   if (isConfirmedNewSigning) {
     trajectory = "steady";
-  } else if (isReturningStar) {
+  } else if (isReturningStar || isLongLayoffReturnee) {
     trajectory = "returning_star";
   } else if (isDroppedRisk) {
     trajectory = "dropped_risk";
@@ -3202,6 +3308,18 @@ function calibratePlayerSkillsAndRole(
     // recovering smoothly over GW+1..GW+4 via `baseStartBeforeDnp`.
     const layoffFactor = trailingZeros === 1 ? 0.8 : 0.58;
     startRatio = clamp(preGapStartRate * layoffFactor, 0.5, 0.85);
+    recencyMultiplier = 1;
+  } else if (isLongLayoffReturnee) {
+    // Proven key starter just returning from a multi-week injury layoff (`João Pedro`, `Rashford`, etc.):
+    // Realistic GW+0 fitness ramp (higher if already started latest game; cautious ~62% if 1st cameo back),
+    // recovering smoothly over GW+1..GW+3 to full pre-injury starter rate!
+    startRatio = last1Started
+      ? clamp(effectivePreLayoffRate * 0.86, 0.72, 0.9)
+      : clamp(effectivePreLayoffRate * 0.72, 0.56, 0.72);
+    recencyMultiplier = 1;
+  } else if (isSingleRestCameoIronman) {
+    // Established 15/16 ironman/talisman given a single cameo rest: stay strong on GW+0 & recover on GW+1+
+    startRatio = clamp(rawStartRatio * 0.95, 0.88, 0.95);
     recencyMultiplier = 1;
   } else if (isRecentlyReturnedRegular) {
     const retBlend = returnedLast2Started ? 0.65 : 0.45;
@@ -3297,13 +3415,17 @@ function calibratePlayerSkillsAndRole(
     }
   }
 
-  // Baseline start probability BEFORE GW+0 trailing-zero decay (for multi-GW recovery)
+  // Baseline start probability BEFORE GW+0 trailing-zero / layoff decay (for multi-GW recovery)
   const baseStartBeforeDnp = isConfirmedNewSigning
     ? 0.78
     : clamp(
         isReturningStar
           ? preGapStartRate * 0.94
-          : Math.max(startRatio, rawStartRatio * 0.92),
+          : isLongLayoffReturnee
+            ? Math.max(0.78, effectivePreLayoffRate * 0.94)
+            : isSingleRestCameoIronman
+              ? Math.max(0.92, rawStartRatio * 0.98)
+              : Math.max(startRatio, rawStartRatio * 0.92),
         0,
         maxStartCeiling
       );
@@ -3344,10 +3466,16 @@ function calibratePlayerSkillsAndRole(
       ? 0.004
       : isConfirmedNewSigning
         ? 0.14
-        : rLen >= 3
-          ? 0.38 * seasonSubPrior + 0.62 * ewmaSubRate
-          : seasonSubPrior;
-  const baseRoleSubBeforeSlip = clamp(rawSubProb, 0, 0.55);
+        : isLongLayoffReturnee
+          ? last1Started
+            ? 0.1
+            : clamp(0.95 - baseStartProb, 0.22, 0.36)
+          : rLen >= 3
+            ? 0.38 * seasonSubPrior + 0.62 * ewmaSubRate
+            : seasonSubPrior;
+  const baseRoleSubBeforeSlip = isLongLayoffReturnee
+    ? 0.06
+    : clamp(rawSubProb, 0, 0.55);
   const baseRoleSub = clamp(
     rawSubProb * dnpSubDecay,
     0,
@@ -3443,6 +3571,9 @@ function calibratePlayerSkillsAndRole(
     trailingZeros,
     rawStartRatio,
     isReturningStar,
+    isLongLayoffReturnee,
+    returnedViaStart: last1Started,
+    isSingleRestCameoIronman,
     isRotationSlip,
     isRecentlyReturnedRegular,
     returnedLast2Started,
@@ -3594,6 +3725,27 @@ export function resolvePlayerGwRotationRisk(
 
   if (cal.profile.trajectory === "dropped_risk") {
     return "high";
+  }
+
+  if (cal.isLongLayoffReturnee) {
+    const gwOffsetRot = Math.max(
+      0,
+      targetGameweekId - (input.openGameweekId ?? targetGameweekId)
+    );
+    if (gwOffsetRot >= 1) return gwAvailFactor < 0.85 ? "medium" : "low";
+    return cal.returnedViaStart
+      ? gwAvailFactor < 0.85
+        ? "medium"
+        : "low"
+      : "medium";
+  }
+
+  if (cal.isSingleRestCameoIronman) {
+    const gwOffsetRot = Math.max(
+      0,
+      targetGameweekId - (input.openGameweekId ?? targetGameweekId)
+    );
+    if (gwOffsetRot >= 1 && gwAvailFactor >= 0.9) return "low";
   }
 
   if (cal.profile.trajectory === "returning_star") {
@@ -4115,6 +4267,31 @@ export function calculatePlayerNextGwXpts(
       0,
       Math.max(0, 0.98 - effStartRole)
     );
+  } else if (gwOffset >= 1 && cal.isLongLayoffReturnee) {
+    // Progressive fitness ramp for key stars returning from multi-week injuries (`João Pedro`, `Rashford`):
+    // Already-started returnees reach full baseline by GW+1..GW+2; cameo returnees ramp cleanly GW+1 (70%) -> GW+2+ (94%..100%).
+    const recFrac = cal.returnedViaStart
+      ? gwOffset === 1
+        ? 0.84
+        : 1.0
+      : gwOffset === 1
+        ? 0.72
+        : gwOffset === 2
+          ? 0.94
+          : 1.0;
+    effStartRole = clamp(
+      cal.baseStartProb + (cal.baseStartBeforeDnp - cal.baseStartProb) * recFrac,
+      cal.baseStartProb,
+      maxStartCeiling
+    );
+    effRoleSub = clamp(
+      cal.baseRoleSub + (cal.baseRoleSubBeforeSlip - cal.baseRoleSub) * recFrac,
+      0,
+      Math.max(0, 0.98 - effStartRole)
+    );
+  } else if (gwOffset >= 1 && cal.isSingleRestCameoIronman) {
+    effStartRole = clamp(cal.baseStartBeforeDnp, cal.baseStartProb, maxStartCeiling);
+    effRoleSub = clamp(cal.baseRoleSubBeforeSlip, 0, Math.max(0, 0.98 - effStartRole));
   } else if (
     gwOffset >= 1 &&
     cal.trailingZeros >= 1 &&
@@ -4434,10 +4611,12 @@ export function calculatePlayerNextGwXpts(
     ]);
 
     // Top-Down Team Goal Share Reconciliation + Bottom-Up Matchup Ratio
+    // Widen upper clamp (`1.66`) & prioritize Odds/matchup `lambdaFor` (`0.62`) + high-xG club boost
+    // so ANY Premier League club entering a green high-xG fixture run (`>= 1.85` Team xG) shines cleanly!
     const bottomUpMultiplier = clamp(
-      Math.pow(lambdaFor / teamBaselineGf, 0.96),
+      Math.pow(lambdaFor / teamBaselineGf, 0.98),
       0.5,
-      1.52
+      1.66
     );
     const clubTotalXg = finiteOr(input.clubTotalXg, 0);
     let attackMultiplier = bottomUpMultiplier;
@@ -4448,8 +4627,13 @@ export function calculatePlayerNextGwXpts(
         0.72,
         2.65
       );
-      const topDownMultiplier = clamp(lambdaFor / clubGoalRate, 0.5, 1.52);
-      attackMultiplier = 0.5 * topDownMultiplier + 0.5 * bottomUpMultiplier;
+      const topDownMultiplier = clamp(lambdaFor / clubGoalRate, 0.5, 1.66);
+      attackMultiplier = 0.38 * topDownMultiplier + 0.62 * bottomUpMultiplier;
+    }
+
+    if (posId >= 3 && lambdaFor >= 1.8) {
+      const highClubXgLift = clamp(1 + (lambdaFor - 1.78) * 0.15, 1, 1.12);
+      attackMultiplier = clamp(attackMultiplier * highClubXgLift, 0.5, 1.72);
     }
 
     if (cal.profile.isClubTalisman && attackMultiplier < 1) {

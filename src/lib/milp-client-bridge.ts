@@ -444,6 +444,67 @@ export function mergeMilpIntoDoctorReport({
       inId: m.inPlayer.id,
     }));
     if (moves.length > 0) {
+      // Compute true bench cost of the MILP rebuilt 15-player squad
+      const milpRepMap = new Map(step0.moves.map((m) => [m.outPlayer.id, m.inPlayer]));
+      const rebuiltPlayers = gwState.squad.map(
+        (s) => milpRepMap.get(s.player.id) ?? s.player
+      );
+      const effCost = (p: PlannerPlayer) =>
+        ownedNodeById.get(p.id)?.sellingPrice ?? p.nowCost;
+      const gksSorted = rebuiltPlayers
+        .filter((p) => p.position.id === 1)
+        .sort((a, b) =>
+          chip === "freehit"
+            ? getPlayerGwXpts(b, gw0) - getPlayerGwXpts(a, gw0)
+            : getPlayerHorizonXpts(b, gw0, milp.horizonGws.length) -
+              getPlayerHorizonXpts(a, gw0, milp.horizonGws.length)
+        );
+      const outsSorted = rebuiltPlayers
+        .filter((p) => p.position.id !== 1)
+        .sort((a, b) =>
+          chip === "freehit"
+            ? getPlayerGwXpts(b, gw0) - getPlayerGwXpts(a, gw0)
+            : getPlayerHorizonXpts(b, gw0, milp.horizonGws.length) -
+              getPlayerHorizonXpts(a, gw0, milp.horizonGws.length)
+        );
+      const milpBenchCost = [
+        ...(gksSorted[1] ? [gksSorted[1]] : []),
+        ...outsSorted.slice(10),
+      ].reduce((sum, p) => sum + effCost(p), 0);
+
+      // Best-of-Both Quality Guard: compare MILP rebuild vs Baseline rebuild on exact same
+      // horizon (`gwXiNetGain` for Free Hit; `horizonXiNetGain` for Wildcard) and ALWAYS keep
+      // whichever rebuild genuinely delivers higher projected points!
+      const basePlan = baseReport.chipRebuildPlan;
+      const baseBeatsMilp = Boolean(
+        basePlan &&
+          basePlan.chip === chip &&
+          basePlan.movesCount > 0 &&
+          (chip === "freehit"
+            ? basePlan.gwXiNetGain > milp.immediateGwNetGain + 0.15
+            : basePlan.horizonGwsCount === milp.horizonGws.length &&
+              basePlan.horizonXiNetGain > milp.totalHorizonXiNetGain + 0.25)
+      );
+
+      if (baseBeatsMilp && basePlan) {
+        const soldBaseIds = new Set(basePlan.moves.map((m) => m.outId));
+        return {
+          ...baseReport,
+          style: "balanced",
+          comboPlans: [],
+          chipRebuildPlan: basePlan,
+          captaincy: computeCaptaincyAdvice(
+            gwState,
+            dataset.clubHealthByTeamId,
+            soldBaseIds,
+            { includeBench: true, dataset }
+          ),
+          holdShieldTip: null,
+          milpSummary: milp,
+          squadXray,
+        };
+      }
+
       const topChanges = [...step0.moves]
         .sort((a, b) =>
           chip === "freehit"
@@ -461,7 +522,7 @@ export function mergeMilpIntoDoctorReport({
       const soldRebuildIds = new Set(moves.map((m) => m.outId));
       return {
         ...baseReport,
-        style: milp.style,
+        style: "balanced",
         comboPlans: [],
         chipRebuildPlan: {
           chip,
@@ -469,7 +530,7 @@ export function mergeMilpIntoDoctorReport({
           movesCount: moves.length,
           keptCount: FPL_SQUAD_SIZE - moves.length,
           bankAfterTenths: step0.bankAfterTenths,
-          benchCostTenths: baseReport.chipRebuildPlan?.benchCostTenths ?? 170,
+          benchCostTenths: milpBenchCost,
           gwXiNetGain: milp.immediateGwNetGain,
           horizonXiNetGain: milp.totalHorizonXiNetGain,
           horizonGwsCount: milp.horizonGws.length,

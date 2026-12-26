@@ -1433,6 +1433,7 @@ export const ar: Dictionary = {
       approveCta: "موافق وتطبيق",
       cancelCta: "إلغاء",
       appliedToast: "تم تطبيق التشكيل المحسّن للجولة {gw}!",
+      appliedGainToast: "تم تحسين تشكيلتك للجولة {gw} (\u2066+{pts} xP\u2069)!",
       askBridgeTitle: "اقتراح تبديل من اسأل الدكتور",
       askBridgeApply: "اعتماد وتطبيق",
       askBridgeDismiss: "تجاهل",

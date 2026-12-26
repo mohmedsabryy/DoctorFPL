@@ -1443,6 +1443,7 @@ export const en = {
       approveCta: "Approve & Apply",
       cancelCta: "Cancel",
       appliedToast: "Optimized lineup applied for GW {gw}!",
+      appliedGainToast: "Team optimized for GW {gw} (+{pts} xP)!",
       askBridgeTitle: "Ask Doctor Transfer Suggestion",
       askBridgeApply: "Approve & Apply",
       askBridgeDismiss: "Dismiss",

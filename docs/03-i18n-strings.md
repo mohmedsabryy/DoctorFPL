@@ -1239,6 +1239,7 @@ numeral systems inside one table destroys column scanning.
 | `planner.optimize.approveCta` | Approve & Apply | موافق وتطبيق |
 | `planner.optimize.cancelCta` | Cancel | إلغاء |
 | `planner.optimize.appliedToast` | Optimized lineup applied for GW {gw}! | تم تطبيق التشكيل المحسّن للجولة {gw}! |
+| `planner.optimize.appliedGainToast` | Team optimized for GW {gw} (+{pts} xP)! | تم تحسين تشكيلتك للجولة {gw} (⁦+{pts} xP⁩)! |
 | `planner.optimize.askBridgeTitle` | Ask Doctor Transfer Suggestion | اقتراح تبديل من اسأل الدكتور |
 | `planner.optimize.askBridgeApply` | Approve & Apply | اعتماد وتطبيق |
 | `planner.optimize.askBridgeDismiss` | Dismiss | تجاهل |
@@ -5940,4 +5941,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6256 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6257 keys, generated from `src/i18n/dictionaries/en.ts`._

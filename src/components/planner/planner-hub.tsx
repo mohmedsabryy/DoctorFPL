@@ -36,10 +36,7 @@ import {
   type MarketTab,
 } from "@/components/planner/planner-market-dock";
 import { PlannerOnboardingDialog } from "@/components/planner/planner-onboarding-dialog";
-import {
-  PlannerPitch,
-  type PlannerOptimizePreview,
-} from "@/components/planner/planner-pitch";
+import { PlannerPitch } from "@/components/planner/planner-pitch";
 import { PlannerScheduleTabs } from "@/components/planner/planner-schedule-tabs";
 import { PlannerTimelineHud } from "@/components/planner/planner-timeline-hud";
 import { PlannerTransfersReceipt } from "@/components/planner/planner-transfers-receipt";
@@ -92,7 +89,6 @@ import type {
   PlannerDraftPayload,
   PlannerGwDecision,
   PlannerManagerSeed,
-  PlannerPlayer,
   PlannerPriceSignalMap,
   PlannerTransferMove,
   SavedPlannerDraftDto,
@@ -103,7 +99,6 @@ import {
 } from "@/lib/planner-wire";
 import type { NextFixture } from "@/lib/player-types";
 import {
-  getFormationLabel,
   swapCaptaincy,
   swapViceCaptaincy,
   type FplPositionId,
@@ -431,10 +426,8 @@ export function PlannerHub({
     maxHitsPerGw: 1,
   });
 
-  // Optimize Team animated scan + preview-before-apply state (NEVER mutates without approval)
+  // Optimize Team animated scan state (smooth loading animation -> instant apply)
   const [isOptimizingTeam, setIsOptimizingTeam] = useState(false);
-  const [optimizePreview, setOptimizePreview] =
-    useState<PlannerOptimizePreview | null>(null);
   const optimizeTimerRef = useRef<number | null>(null);
 
   // Pending Ask Doctor transfer bridge suggestion awaiting explicit user approval
@@ -445,7 +438,6 @@ export function PlannerHub({
   } | null>(null);
 
   useEffect(() => {
-    setOptimizePreview(null);
     setIsOptimizingTeam(false);
     if (optimizeTimerRef.current !== null) {
       window.clearTimeout(optimizeTimerRef.current);
@@ -1264,12 +1256,12 @@ export function PlannerHub({
 
   const handleRequestOptimizeTeam = () => {
     if (!gwState.isCompleteSquad || isOptimizingTeam) return;
-    setOptimizePreview(null);
     setIsOptimizingTeam(true);
     if (optimizeTimerRef.current !== null) {
       window.clearTimeout(optimizeTimerRef.current);
     }
     const targetGwSnap = effectiveGw;
+    const payloadSnap = payload;
     const squadSnap = gwState.squad.map((s) => ({
       id: s.player.id,
       purchasePrice: s.purchasePrice,
@@ -1278,7 +1270,6 @@ export function PlannerHub({
     const currentBenchIds = gwState.bench.map((b) => b.player.id);
     const currentCaptainId = gwState.captainId;
     const currentViceId = gwState.viceCaptainId;
-    const currentFormation = gwState.formationLabel;
     const currentRawXpts = gwState.rawGwXpts;
     const activeChipSnap = gwState.activeChip;
 
@@ -1292,21 +1283,28 @@ export function PlannerHub({
         dataset.clubHealthByTeamId
       );
       const curStartSet = new Set(currentStarterIds);
-      const optStartSet = new Set(optimal.starterIds);
-      const inStarters = optimal.starterIds
-        .filter((id) => !curStartSet.has(id))
-        .map((id) => playerMap.get(id))
-        .filter((p): p is PlannerPlayer => Boolean(p));
-      const outStarters = currentStarterIds
-        .filter((id) => !optStartSet.has(id))
-        .map((id) => playerMap.get(id))
-        .filter((p): p is PlannerPlayer => Boolean(p));
+      const startersChanged = optimal.starterIds.some(
+        (id) => !curStartSet.has(id)
+      );
+      const captainChanged = optimal.captainId !== currentCaptainId;
+      const viceChanged = optimal.viceCaptainId !== currentViceId;
+      const benchOrderChanged =
+        optimal.benchIds.length === currentBenchIds.length &&
+        optimal.benchIds.some((id, idx) => id !== currentBenchIds[idx]);
+      const alreadyOptimal =
+        !startersChanged &&
+        !captainChanged &&
+        !viceChanged &&
+        !benchOrderChanged;
 
-      const optStarterPos = optimal.starterIds
-        .map((id) => playerMap.get(id))
-        .filter((p): p is PlannerPlayer => Boolean(p))
-        .map((p) => ({ positionId: p.position.id as FplPositionId }));
-      const formationAfter = getFormationLabel(optStarterPos);
+      setIsOptimizingTeam(false);
+      if (alreadyOptimal) {
+        toastSuccess(
+          "planner-optimize-applied",
+          format(copy.optimize.alreadyOptimal, { gw: targetGwSnap })
+        );
+        return;
+      }
 
       const capMult = activeChipSnap === "3xc" ? 2 : 1;
       let optStartersXpts = 0;
@@ -1330,59 +1328,21 @@ export function PlannerHub({
         Math.round((optimalXpts - currentRawXpts) * 10) / 10
       );
 
-      const captainChanged = optimal.captainId !== currentCaptainId;
-      const viceChanged = optimal.viceCaptainId !== currentViceId;
-      const benchOrderChanged =
-        optimal.benchIds.length === currentBenchIds.length &&
-        optimal.benchIds.some((id, idx) => id !== currentBenchIds[idx]);
-      const alreadyOptimal =
-        inStarters.length === 0 &&
-        !captainChanged &&
-        !viceChanged &&
-        !benchOrderChanged;
-
-      setIsOptimizingTeam(false);
-      setOptimizePreview({
-        gw: targetGwSnap,
-        optimalLineup: optimal,
-        currentXpts: currentRawXpts,
-        optimalXpts,
-        xptsGain,
-        formationBefore: currentFormation,
-        formationAfter,
-        inStarters,
-        outStarters,
-        captainChanged,
-        newCaptain: optimal.captainId
-          ? (playerMap.get(optimal.captainId) ?? null)
-          : null,
-        viceChanged,
-        newVice: optimal.viceCaptainId
-          ? (playerMap.get(optimal.viceCaptainId) ?? null)
-          : null,
-        benchOrderChanged,
-        alreadyOptimal,
-      });
-    }, 760);
-  };
-
-  const handleApproveOptimizeTeam = () => {
-    if (!optimizePreview) return;
-    const nextDecisions = { ...payload.decisions };
-    const dec = ensureGwDecision(nextDecisions, optimizePreview.gw);
-    dec.lineup = optimizePreview.optimalLineup;
-    nextDecisions[String(optimizePreview.gw)] = dec;
-    const appliedGw = optimizePreview.gw;
-    setOptimizePreview(null);
-    commitPayload({ ...payload, decisions: nextDecisions });
-    toastSuccess(
-      "planner-optimize-applied",
-      format(copy.optimize.appliedToast, { gw: appliedGw })
-    );
-  };
-
-  const handleCancelOptimizeTeam = () => {
-    setOptimizePreview(null);
+      const nextDecisions = { ...payloadSnap.decisions };
+      const dec = ensureGwDecision(nextDecisions, targetGwSnap);
+      dec.lineup = optimal;
+      nextDecisions[String(targetGwSnap)] = dec;
+      commitPayload({ ...payloadSnap, decisions: nextDecisions });
+      toastSuccess(
+        "planner-optimize-applied",
+        xptsGain > 0.05
+          ? format(copy.optimize.appliedGainToast, {
+              gw: targetGwSnap,
+              pts: xptsGain.toFixed(1),
+            })
+          : format(copy.optimize.appliedToast, { gw: targetGwSnap })
+      );
+    }, 720);
   };
 
   const handleAutoCompleteSquad = () => {
@@ -2382,9 +2342,6 @@ export function PlannerHub({
               onJumpToGw={setActiveGw}
               onRequestOptimizeTeam={handleRequestOptimizeTeam}
               isOptimizingTeam={isOptimizingTeam}
-              optimizePreview={optimizePreview}
-              onApproveOptimizeTeam={handleApproveOptimizeTeam}
-              onCancelOptimizeTeam={handleCancelOptimizeTeam}
               onUndo={handleUndo}
               onRedo={handleRedo}
               onStartReplacePlayer={handleStartReplacePlayer}
