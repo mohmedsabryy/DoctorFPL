@@ -575,7 +575,7 @@ export function HomeClosingShowcaseSection({
                       key={star.slug}
                       locale={locale}
                       star={star}
-                      gwId={data.upcomingGwId}
+                      gwId={star.latestGwId ?? data.upcomingGwId}
                     />
                   ))}
                 </div>

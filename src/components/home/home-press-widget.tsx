@@ -24,7 +24,7 @@ function ManagerAvatarCircle({
   return (
     <div
       className={cn(
-        "flex size-12 items-end justify-center overflow-hidden rounded-full shadow-xs ring-1 ring-black/10 sm:size-13",
+        "flex size-11 items-end justify-center overflow-hidden rounded-full shadow-xs ring-1 ring-black/10 sm:size-13",
         visual.gradientClass
       )}
     >
@@ -119,11 +119,11 @@ export function HomePressWidget({
 
       {/* Card Body */}
       <div className="p-4 sm:p-5">
-        {/* 4 Curated Manager Circles + 5th "+16" Curiosity Portal */}
+        {/* 4 Curated Marquee Manager Circles + 5th "+16" Curiosity Portal (Zero Cutoff on 360px Mobile) */}
         <div
           role="tablist"
           aria-label={v5.pressTitle}
-          className="home-no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"
+          className="grid grid-cols-5 gap-1 pb-1 sm:flex sm:items-center sm:gap-2"
         >
           {featured.map((item, idx) => {
             const isSelected = idx === selectedIndex;
@@ -135,7 +135,7 @@ export function HomePressWidget({
                 aria-selected={isSelected}
                 onClick={() => setSelectedIndex(idx)}
                 className={cn(
-                  "home-v6-press-pill flex shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-2xl px-2 py-1.5 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
+                  "home-v6-press-pill flex cursor-pointer flex-col items-center gap-1 rounded-2xl px-1 py-1.5 sm:shrink-0 sm:gap-1.5 sm:px-2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
                   isSelected && "home-v6-press-pill-active"
                 )}
               >
@@ -158,11 +158,11 @@ export function HomePressWidget({
 
           <Link
             href={localePath(locale, "/press-conferences")}
-            className="flex shrink-0 flex-col items-center gap-1.5 rounded-2xl px-2 py-1.5 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+            className="flex flex-col items-center gap-1 rounded-2xl px-1 py-1.5 sm:shrink-0 sm:gap-1.5 sm:px-2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
           >
             <span
               dir="ltr"
-              className="home-more-press-circle flex size-12 items-center justify-center rounded-full text-xs font-extrabold tabular-nums sm:size-13"
+              className="home-more-press-circle flex size-11 items-center justify-center rounded-full text-xs font-extrabold tabular-nums sm:size-13"
             >
               {format(v5.pressMoreCount, { count: remainingClubs })}
             </span>

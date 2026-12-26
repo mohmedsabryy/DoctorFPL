@@ -724,6 +724,7 @@ export type HomeExclusiveStarItem = {
   photoUrl: string | null;
   avatarKey: string;
   clubCode: number | null;
+  latestGwId: number | null;
   gwPoints: number | null;
   overallRank: number | null;
   privacyShield: boolean;

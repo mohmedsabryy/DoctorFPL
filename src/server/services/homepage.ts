@@ -437,6 +437,21 @@ const EMPTY_EXCLUSIVE_BUNDLE: ExclusiveSpotlightBundle = {
   },
 };
 
+const HOMEPAGE_MARQUEE_CLUB_PRIORITY: Record<string, number> = {
+  ARS: 1,
+  LIV: 2,
+  MCI: 3,
+  CHE: 4,
+  MUN: 5,
+  TOT: 6,
+  NEW: 7,
+  AVL: 8,
+  BHA: 9,
+  BRE: 10,
+  FUL: 11,
+  EVE: 12,
+};
+
 const CURATED_HOME_FEATURED_SLUGS: readonly string[] = [
   "world-no-1",
   "lets-talk-fpl",
@@ -513,6 +528,7 @@ async function loadHomepageExclusiveSpotlight(
           orderBy: { gameweekId: "desc" },
           take: 1,
           select: {
+            gameweekId: true,
             gwPoints: true,
             overallRank: true,
           },
@@ -539,6 +555,7 @@ async function loadHomepageExclusiveSpotlight(
         photoUrl: row.photoUrl,
         avatarKey: resolveExclusiveAvatarKey(row.avatarKey ?? "", row.slug),
         clubCode: row.clubCode,
+        latestGwId: latest?.gameweekId ?? null,
         gwPoints: latest?.gwPoints ?? null,
         overallRank: row.privacyShield ? null : (latest?.overallRank ?? null),
         privacyShield: row.privacyShield,
@@ -919,7 +936,15 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     }));
 
   const pressData = pressRes.status === "fulfilled" ? pressRes.value : null;
-  const pressItems: HomePressPreviewItem[] = (pressData?.items ?? [])
+  const pressItems: HomePressPreviewItem[] = [...(pressData?.items ?? [])]
+    .sort((a, b) => {
+      const pa = HOMEPAGE_MARQUEE_CLUB_PRIORITY[a.team.shortName] ?? 99;
+      const pb = HOMEPAGE_MARQUEE_CLUB_PRIORITY[b.team.shortName] ?? 99;
+      if (pa !== pb) return pa - pb;
+      const ta = a.publishedAt ? Date.parse(a.publishedAt) : 0;
+      const tb = b.publishedAt ? Date.parse(b.publishedAt) : 0;
+      return tb - ta;
+    })
     .slice(0, 8)
     .map((item) => {
       const nextFx = item.fixtures[0] ?? null;
@@ -1468,8 +1493,12 @@ export async function loadHomeClosingPayload(): Promise<HomeClosingShowcasePaylo
 
   const gwContext =
     gwCtxRes.status === "fulfilled" ? gwCtxRes.value.data : null;
-  const upcomingGwId =
-    gwContext?.next?.id ?? gwContext?.current?.id ?? null;
+  // Exclusive Teams squads unlock ONLY after a GW deadline passes — never show
+  // the upcoming un-locked `next` GW! Prefer the stars' own synced `latestGwId`,
+  // falling back strictly to `current` (the latest locked/live GW).
+  const syncedFromStars =
+    bundle.featured.find((s) => s.latestGwId !== null)?.latestGwId ?? null;
+  const upcomingGwId = syncedFromStars ?? gwContext?.current?.id ?? null;
 
   const liveFeatured: HomeHeroStarCutout[] =
     sectionsRes.status === "fulfilled"
