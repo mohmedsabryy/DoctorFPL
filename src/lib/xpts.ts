@@ -1138,7 +1138,7 @@ export function computeIterativeClubStrengths(
     // preserving full regime-shift responsiveness during sustained multi-week collapses.
     const defMomExp = hasClubXgcAnchor ? 0.22 : 0.5;
     const sA = clamp(anchoredA * Math.pow(attMom, 0.48), 0.56, 1.7);
-    const sD = clamp(anchoredD * Math.pow(defMom, defMomExp), 0.67, 1.72);
+    const sD = clamp(anchoredD * Math.pow(defMom, defMomExp), 0.72, 1.72);
     shiftedAlpha.set(club.id, sA);
     shiftedDelta.set(club.id, sD);
     sumShiftedA += sA;
@@ -1517,14 +1517,16 @@ export function applyMarketAndEloClubCalibration(
   for (const [tid, profile] of teamMap.entries()) {
     const aN = attCount.get(tid) ?? 0;
     const dN = defCount.get(tid) ?? 0;
-    const mktPriorN = eloN >= 10 ? 0.85 : 0.72;
+    // Shrink single-match market residuals conservatively so 1 easy/tough GW0 matchup
+    // informs multi-GW strength without over-extrapolating across GW+1..GW+38!
+    const mktPriorN = eloN >= 10 ? 1.65 : 1.85;
     const mktAttFactor =
       aN > 0
-        ? clamp(Math.exp((attLogSum.get(tid)! / (aN + mktPriorN)) * 0.76), 0.85, 1.18)
+        ? clamp(Math.exp((attLogSum.get(tid)! / (aN + mktPriorN)) * 0.72), 0.89, 1.13)
         : 1;
     const mktDefFactor =
       dN > 0
-        ? clamp(Math.exp((defLogSum.get(tid)! / (dN + mktPriorN)) * 0.82), 0.83, 1.2)
+        ? clamp(Math.exp((defLogSum.get(tid)! / (dN + mktPriorN)) * 0.64), 0.89, 1.12)
         : 1;
 
     let eloAttFactor = 1;
@@ -1536,8 +1538,8 @@ export function applyMarketAndEloClubCalibration(
       eloDefFactor = clamp(1 + z * 0.045, 0.93, 1.08);
     }
 
-    const totAtt = clamp(mktAttFactor * eloAttFactor, 0.84, 1.19);
-    const totDef = clamp(mktDefFactor * eloDefFactor, 0.83, 1.2);
+    const totAtt = clamp(mktAttFactor * eloAttFactor, 0.88, 1.15);
+    const totDef = clamp(mktDefFactor * eloDefFactor, 0.88, 1.13);
     if (Math.abs(totAtt - 1) > 0.002 || Math.abs(totDef - 1) > 0.002) {
       profile.strengthAttackHome = Math.round(profile.strengthAttackHome * totAtt);
       profile.strengthAttackAway = Math.round(profile.strengthAttackAway * totAtt);
@@ -2931,7 +2933,7 @@ function calibratePlayerSkillsAndRole(
     trailingZeros === 0 &&
     hasLayoffProof;
 
-  // Single-cameo rest on an established ironman/talisman (e.g. 15 consecutive starts + 1 brief cameo rest)
+  // Single-cameo rest on an established ironman/talisman (e.g. 15/16 or 16/17 starts + 1 brief cameo rest)
   const isSingleRestCameoIronman =
     rLen >= 4 &&
     isFullyAvailable &&
@@ -2939,7 +2941,9 @@ function calibratePlayerSkillsAndRole(
     startsLast5 >= 4 &&
     cameosLast5 === 1 &&
     rawStartRatio >= 0.85 &&
-    (isClubTalisman || input.penaltiesOrder === 1 || avgMinsPerStart >= 83);
+    (isClubTalisman ||
+      input.penaltiesOrder === 1 ||
+      (safeStarts >= 8 && avgMinsPerStart >= 78));
 
   const isBreakoutStarter =
     rLen >= 3 &&
@@ -3745,7 +3749,11 @@ export function resolvePlayerGwRotationRisk(
       0,
       targetGameweekId - (input.openGameweekId ?? targetGameweekId)
     );
-    if (gwOffsetRot >= 1 && gwAvailFactor >= 0.9) return "low";
+    const explicitlyBenchedByLineup =
+      gwOffsetRot === 0 &&
+      typeof input.predictedStartProb === "number" &&
+      input.predictedStartProb < 0.5;
+    if (gwAvailFactor >= 0.9 && !explicitlyBenchedByLineup) return "low";
   }
 
   if (cal.profile.trajectory === "returning_star") {
@@ -4373,11 +4381,14 @@ export function calculatePlayerNextGwXpts(
       let openAttMult = openBottomUp;
       if (openClubXg > 0 && safeTeamFinished >= 4) {
         const openClubRate = clamp(
-          0.72 * ((openClubXg * xgToGoalScale) / safeTeamFinished) + 0.28 * teamBaselineGf,
+          0.84 * ((openClubXg * xgToGoalScale) / safeTeamFinished) +
+            0.16 * teamBaselineGf,
           0.72,
           2.65
         );
-        openAttMult = 0.5 * clamp(openLamFor / openClubRate, 0.5, 1.52) + 0.5 * openBottomUp;
+        openAttMult =
+          0.68 * clamp(openLamFor / openClubRate, 0.5, 1.66) +
+          0.32 * openBottomUp;
       }
       if (cal.profile.isClubTalisman && openAttMult < 1) {
         openAttMult = 0.93 * openAttMult + 0.07;
@@ -4611,8 +4622,10 @@ export function calculatePlayerNextGwXpts(
     ]);
 
     // Top-Down Team Goal Share Reconciliation + Bottom-Up Matchup Ratio
-    // Widen upper clamp (`1.66`) & prioritize Odds/matchup `lambdaFor` (`0.62`) + high-xG club boost
-    // so ANY Premier League club entering a green high-xG fixture run (`>= 1.85` Team xG) shines cleanly!
+    // Prioritize top-down conservation against each club's actual Opta player-xG scale (`0.68`)
+    // so clinical attacks whose match `lambdaFor` exceeds their player-xG baseline (e.g. high Team xG
+    // green runs) truthfully allocate their full projected goals across starters, while high-xG
+    // underperforming clubs never double-count above `lambdaFor`.
     const bottomUpMultiplier = clamp(
       Math.pow(lambdaFor / teamBaselineGf, 0.98),
       0.5,
@@ -4623,17 +4636,17 @@ export function calculatePlayerNextGwXpts(
     if (clubTotalXg > 0 && safeTeamFinished >= 4) {
       const rawClubXgRate = (clubTotalXg * xgToGoalScale) / safeTeamFinished;
       const clubGoalRate = clamp(
-        0.72 * rawClubXgRate + 0.28 * teamBaselineGf,
+        0.84 * rawClubXgRate + 0.16 * teamBaselineGf,
         0.72,
         2.65
       );
-      const topDownMultiplier = clamp(lambdaFor / clubGoalRate, 0.5, 1.66);
-      attackMultiplier = 0.38 * topDownMultiplier + 0.62 * bottomUpMultiplier;
+      const topDownMultiplier = clamp(lambdaFor / clubGoalRate, 0.5, 1.68);
+      attackMultiplier = 0.68 * topDownMultiplier + 0.32 * bottomUpMultiplier;
     }
 
     if (posId >= 3 && lambdaFor >= 1.8) {
-      const highClubXgLift = clamp(1 + (lambdaFor - 1.78) * 0.15, 1, 1.12);
-      attackMultiplier = clamp(attackMultiplier * highClubXgLift, 0.5, 1.72);
+      const highClubXgLift = clamp(1 + (lambdaFor - 1.78) * 0.14, 1, 1.11);
+      attackMultiplier = clamp(attackMultiplier * highClubXgLift, 0.5, 1.74);
     }
 
     if (cal.profile.isClubTalisman && attackMultiplier < 1) {

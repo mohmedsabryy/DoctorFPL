@@ -1533,7 +1533,7 @@ async function queryCompactPlannerDataset(): Promise<
 
 export const getCompactPlannerDataset = cachedRead(
   queryCompactPlannerDataset,
-  ["planner-dataset-v23"],
+  ["planner-dataset-v24"],
   {
     revalidate: 3600,
     tags: [TAGS.bootstrap, TAGS.fixtures, TAGS.content],

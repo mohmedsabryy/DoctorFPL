@@ -467,6 +467,7 @@ function buildSmartReplacementsForNode({
 
   const chosen: SquadXrayReplacementOption[] = [];
   const usedIds = new Set<number>();
+  const usedTeamIds = new Set<number>();
 
   const pickBest = (
     bucket: SquadXrayReplacementBucket,
@@ -476,7 +477,17 @@ function buildSmartReplacementsForNode({
     const filtered = list.filter((c) => !usedIds.has(c.player.id));
     if (filtered.length === 0) return;
     filtered.sort((a, b) => scoreFn(b) - scoreFn(a));
-    const best = filtered[0]!;
+    // Prefer a distinct club when a strong alternative from another club sits within 1.4 score points
+    const topRaw = filtered[0]!;
+    const diverseAlt =
+      usedTeamIds.has(topRaw.player.team.id)
+        ? filtered.find(
+            (c) =>
+              !usedTeamIds.has(c.player.team.id) &&
+              scoreFn(topRaw) - scoreFn(c) <= 1.4
+          )
+        : undefined;
+    const best = diverseAlt ?? topRaw;
     if (bucket === "value" && best.valueScore <= -500) return;
     // Never recommend negative-gain downgrades or negative-GW0 punts on non-urgent players!
     if (!outReportMeta.isUrgent) {
@@ -488,8 +499,8 @@ function buildSmartReplacementsForNode({
         }
         if (
           (outReportMeta.isHold || outReportMeta.isWatch) &&
-          best.gwGain < -0.15 &&
-          !(best.waitUntilGw !== null && best.horizonGain >= 3.0)
+          best.gwGain < -0.25 &&
+          !(best.horizonGain >= 3.0)
         ) {
           return;
         }
@@ -497,15 +508,14 @@ function buildSmartReplacementsForNode({
         const minUpgradeGain = outReportMeta.isHold
           ? 1.4
           : outReportMeta.isWatch
-            ? 1.2
+            ? 1.0
             : 0.6;
         const immediateSmash = best.horizonGain >= 0 && best.gwGain >= 0.9;
         if (best.horizonGain < minUpgradeGain && !immediateSmash) return;
-        // On Hold / Watch players, never suggest a replacement that LOSES points THIS GW
-        // unless clearly flagged as a future entry with >= +3.0 horizon upside!
+        // On Hold / Watch players, allow slight GW0 dips (-0.45..0) if 5-GW upside is massive (>= +3.2)!
         if (
           (outReportMeta.isHold || outReportMeta.isWatch) &&
-          best.gwGain < -0.15 &&
+          best.gwGain < -0.45 &&
           !(best.waitUntilGw !== null && best.horizonGain >= 3.0)
         ) {
           return;
@@ -513,6 +523,7 @@ function buildSmartReplacementsForNode({
       }
     }
     usedIds.add(best.player.id);
+    usedTeamIds.add(best.player.team.id);
     chosen.push({
       bucket,
       player: best.player,
@@ -825,14 +836,16 @@ export function analyzeSquadXray({
     const lockedProfit = Math.max(0, node.nowCost - node.sellingPrice);
     const recentAge = recentBuyAgeById.get(p.id);
     const recentFric =
-      recentAge === 1 ? 1.25 : recentAge === 2 ? 0.7 : 0;
+      recentAge === 1 ? 0.85 : recentAge === 2 ? 0.45 : 0;
+    const isStarterWorthyLevel =
+      posShare >= 0.66 || node.gwXpts >= 4.4 || horizonXp >= posTopH * 0.66;
 
     let verdict: SquadXrayVerdict = "hold_now";
     let slotRole: SquadXraySlotRole = isStarter ? "performing_starter" : "bench_cover";
     let primaryReason: SquadXrayReasonCode = "strong_value_starter";
     let sellScore = 26;
     let protectedFromCasualSell = true;
-    let recommendedMilpSellFriction = 1.6;
+    let recommendedMilpSellFriction = 0.85;
 
     // 1. User Lock / Franchise Anchor (Absolute Core)
     if (isUserLocked) {
@@ -858,7 +871,7 @@ export function analyzeSquadXray({
       primaryReason = "bench_fodder_hold";
       sellScore = 8;
       protectedFromCasualSell = true;
-      recommendedMilpSellFriction = 1.25;
+      recommendedMilpSellFriction = 1.05;
     }
     // 3. Protected Healthy Goalkeeper (outside Bench Boost)
     else if (isProtectedGk) {
@@ -867,7 +880,7 @@ export function analyzeSquadXray({
       primaryReason = "reliable_gk";
       sellScore = 10;
       protectedFromCasualSell = true;
-      recommendedMilpSellFriction = isStarter ? 3.4 : 4.2;
+      recommendedMilpSellFriction = isStarter ? 2.4 : 3.0;
     }
     // 4. Urgent Fires (Injured, Suspended >1GW, Blanking Starter, Dropped Starter)
     else if (
@@ -902,7 +915,7 @@ export function analyzeSquadXray({
       primaryReason = "easy_run_ahead";
       sellScore = 22;
       protectedFromCasualSell = true;
-      recommendedMilpSellFriction = 2.8;
+      recommendedMilpSellFriction = 1.85;
     }
     // 6. Rotation Vulnerable (non-bench-fodder, e.g., Calafiori)
     else if (isRotVuln) {
@@ -913,14 +926,14 @@ export function analyzeSquadXray({
         (p.rotationRiskByGw?.[gw] === "high" ? 74 : 64) +
         (isStarter ? 6 : -10);
       protectedFromCasualSell = false;
-      recommendedMilpSellFriction = isStarter ? 0.25 : 0.85;
+      recommendedMilpSellFriction = isStarter ? 0.15 : 0.45;
     }
-    // 7. Elite Performing Core (Top positional tier, nailed, fit, not cold)
+    // 7. Elite Performing Core (Truly top positional tier, nailed, fit, not cold)
     else if (
       !isColdOrStruggling &&
-      posShare >= 0.86 &&
-      levelScore >= 72 &&
-      (hasEasyFixtureNow || hasEasyRunNext || isBlazingForm || node.gwXpts >= 4.6)
+      posShare >= 0.88 &&
+      levelScore >= 75 &&
+      (hasEasyFixtureNow || hasEasyRunNext || isBlazingForm || node.gwXpts >= 4.8)
     ) {
       verdict = "core_lock";
       slotRole = "key_starter";
@@ -933,58 +946,56 @@ export function analyzeSquadXray({
             : hasEasyRunNext
               ? "easy_run_ahead"
               : "strong_value_starter";
-      sellScore = clamp(Math.round(16 - (posShare - 0.86) * 40), 8, 16);
+      sellScore = clamp(Math.round(16 - (posShare - 0.88) * 40), 8, 16);
       protectedFromCasualSell = true;
       recommendedMilpSellFriction =
-        hasEasyFixtureNow || hasNearDgw ? 3.8 : 3.0;
+        hasEasyFixtureNow || hasNearDgw ? 1.85 : 1.5;
     }
-    // 8. Near DGW / Blazing Form / Easy Fixture Now / Easy Run Next -> Hold!
+    // 8. Near DGW / Blazing Form / Easy Fixture Now / Easy Run Next (only protect starter-worthy output!)
     else if (hasNearDgw) {
       verdict = "hold_now";
       slotRole = isStarter ? "key_starter" : "bench_cover";
       primaryReason = "dgw_ahead";
       sellScore = 15;
       protectedFromCasualSell = true;
-      recommendedMilpSellFriction = 3.6;
+      recommendedMilpSellFriction = 2.15;
     } else if (isBlazingForm) {
       verdict = fixtureTurnsToughNext ? "watch" : "hold_now";
       slotRole = isStarter ? "key_starter" : "performing_starter";
       primaryReason = "blazing_form";
       sellScore = fixtureTurnsToughNext ? 34 : 18;
       protectedFromCasualSell = true;
-      recommendedMilpSellFriction = hasEasyFixtureNow ? 3.5 : 2.7;
-    } else if (hasEasyFixtureNow && !isColdOrStruggling) {
+      recommendedMilpSellFriction = hasEasyFixtureNow ? 1.55 : 1.2;
+    } else if (hasEasyFixtureNow && !isColdOrStruggling && isStarterWorthyLevel) {
       verdict = fixtureTurnsToughNext ? "watch" : "hold_now";
       slotRole = isStarter ? "performing_starter" : "bench_cover";
       primaryReason = fixtureTurnsToughNext
         ? "fixture_turn_watch"
         : "easy_fixture_now";
       sellScore = fixtureTurnsToughNext ? 38 : 20;
-      protectedFromCasualSell = true;
+      protectedFromCasualSell = !fixtureTurnsToughNext;
       recommendedMilpSellFriction = fixtureTurnsToughNext
-        ? 2.25
-        : node.gwXpts >= 4.6 || oppLeak0 >= 1.28 || gwFxs[0]?.difficulty === 2
-          ? 3.1
-          : 2.45;
-    } else if (hasEasyRunNext && !isColdOrStruggling) {
+        ? 0.85
+        : node.gwXpts >= 4.7 || oppLeak0 >= 1.28 || gwFxs[0]?.difficulty === 2
+          ? 1.25
+          : 1.0;
+    } else if (hasEasyRunNext && !isColdOrStruggling && isStarterWorthyLevel) {
       verdict = "hold_now";
       slotRole = isStarter ? "performing_starter" : "bench_cover";
       primaryReason = "easy_run_ahead";
       sellScore = 24;
       protectedFromCasualSell = true;
-      recommendedMilpSellFriction = 2.65;
+      recommendedMilpSellFriction = 1.05;
     }
     // 9. Cold / Struggling Players (timing-sensitive without artificial GW0->GW1 cliffs!)
     else if (isColdOrStruggling) {
       if (hasEasyFixtureNow && (gwMatchupDifficulty <= 2.48 || node.gwXpts >= 4.7)) {
-        // Cold player facing a soft fixture right now (e.g. CRY A): moderate friction blocks
-        // sideways churn without preventing decisive upgrades like Calvert-Lewin (+6.5 xP).
         verdict = "watch";
         slotRole = isStarter ? "weak_link" : "bench_cover";
         primaryReason = "easy_fixture_now";
         sellScore = 48;
         protectedFromCasualSell = false;
-        recommendedMilpSellFriction = 1.05;
+        recommendedMilpSellFriction = 0.48;
       } else if (
         next4MatchupDifficulty >= 3.12 ||
         gwMatchupDifficulty >= 3.25
@@ -998,7 +1009,7 @@ export function analyzeSquadXray({
           80
         );
         protectedFromCasualSell = false;
-        recommendedMilpSellFriction = 0.25;
+        recommendedMilpSellFriction = 0.12;
       } else if (
         gwFxs.length === 1 &&
         gwFxs[0]!.isHome &&
@@ -1009,32 +1020,34 @@ export function analyzeSquadXray({
         primaryReason = "cold_form";
         sellScore = 46;
         protectedFromCasualSell = false;
-        recommendedMilpSellFriction = 0.85;
+        recommendedMilpSellFriction = 0.4;
       } else {
         verdict = "sell_candidate";
         slotRole = "weak_link";
         primaryReason = "cold_form";
         sellScore = 62;
         protectedFromCasualSell = false;
-        recommendedMilpSellFriction = 0.35;
+        recommendedMilpSellFriction = 0.15;
       }
     }
-    // 10. Tough Multi-GW Schedule Wall on a Non-Elite Player
+    // 10. Tough Multi-GW Schedule Wall OR Low-Ceiling Starter Weak Link
     else if (
-      !hasEasyFixtureNow &&
-      next4MatchupDifficulty >= 3.3 &&
-      node.gwXpts < 4.4
+      (!hasEasyFixtureNow &&
+        next4MatchupDifficulty >= 3.3 &&
+        node.gwXpts < 4.4) ||
+      (isStarter && !isStarterWorthyLevel && pos >= 2 && node.gwXpts < 4.15)
     ) {
       verdict = isStarter || node.sellingPrice >= 50 ? "sell_candidate" : "watch";
       slotRole = isStarter ? "weak_link" : "bench_cover";
-      primaryReason = "tough_run_ahead";
+      primaryReason =
+        next4MatchupDifficulty >= 3.3 ? "tough_run_ahead" : "strong_value_starter";
       sellScore = clamp(
-        Math.round(60 + (next4MatchupDifficulty - 3.2) * 16),
-        58,
+        Math.round(58 + Math.max(0, next4MatchupDifficulty - 3.1) * 14),
+        56,
         74
       );
       protectedFromCasualSell = false;
-      recommendedMilpSellFriction = 0.35;
+      recommendedMilpSellFriction = 0.18;
     }
     // 11. Solid Non-Starter Bench Cover
     else if (!isStarter) {
@@ -1043,9 +1056,9 @@ export function analyzeSquadXray({
       primaryReason = "solid_bench_cover";
       sellScore = 28;
       protectedFromCasualSell = true;
-      recommendedMilpSellFriction = 1.9;
+      recommendedMilpSellFriction = 0.95;
     }
-    // 12. Solid Performing Regular Starter (never put 4.5+ xP / lvl 70+ nailed starters in Watch!)
+    // 12. Solid Performing Regular Starter
     else if (
       (node.gwXpts >= 4.3 && next3MatchupDifficulty <= 3.35) ||
       (node.gwXpts >= 4.6 && future3MatchupDifficulty < 3.55) ||
@@ -1056,7 +1069,7 @@ export function analyzeSquadXray({
       primaryReason = "strong_value_starter";
       sellScore = 26;
       protectedFromCasualSell = true;
-      recommendedMilpSellFriction = 2.05;
+      recommendedMilpSellFriction = 0.9;
     } else {
       verdict = "watch";
       slotRole = "performing_starter";
@@ -1064,11 +1077,11 @@ export function analyzeSquadXray({
         future3MatchupDifficulty >= 3.25 ? "fixture_turn_watch" : "strong_value_starter";
       sellScore = 42;
       protectedFromCasualSell = false;
-      recommendedMilpSellFriction = 1.25;
+      recommendedMilpSellFriction = 0.45;
     }
 
     // Add locked selling-value profit & anti-whipsaw friction cleanly
-    const tvWeight = protectedFromCasualSell ? 0.25 : 0.1;
+    const tvWeight = protectedFromCasualSell ? 0.15 : 0.06;
     recommendedMilpSellFriction = round2(
       recommendedMilpSellFriction +
         (verdict === "urgent_sell" ? 0 : lockedProfit * tvWeight + recentFric)

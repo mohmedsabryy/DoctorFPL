@@ -28,9 +28,11 @@ import { TeamBadge } from "@/components/team-badge";
 import { type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
+  computeIncomingSchedulePenalty,
   FPL_FINAL_GW,
   getPlayerGwXpts,
   getPlayerHorizonXpts,
+  isEligibleIncomingTransferTarget,
   resolveTransferPriceUrgency,
   solveTargetPlayerRoutes,
 } from "@/lib/planner-engine";
@@ -953,29 +955,80 @@ export function DoctorSuggestPanel({
   ]);
 
   // Curated position-filtered popular targets for Tab 3 (`Get Player`)
+  // Enforces 1-per-club diversity + 5-GW green fixture-run weighting across all 20 clubs!
   const filteredPopularTargets = useMemo(() => {
     if (unlockPosFilter === 0) return report.popularTargets;
-    return dataset.players
+    const isFh = gwState.activeChip === "freehit";
+    const ranked = dataset.players
       .filter(
         (p) =>
           p.position.id === unlockPosFilter &&
           !squadIdsSet.has(p.id) &&
           !excludedIds.includes(p.id) &&
-          p.status === "a" &&
-          p.nowCost >= 45
+          p.nowCost >= 45 &&
+          isEligibleIncomingTransferTarget({
+            player: p,
+            gw,
+            isFreeHit: isFh,
+            teamFixtures: dataset.teamFixtures,
+            clubHealthByTeamId: dataset.clubHealthByTeamId,
+            plannedChipsByGw,
+          })
       )
-      .sort(
-        (a, b) =>
-          getPlayerGwXpts(b, gw) * 1.15 +
-          getPlayerHorizonXpts(b, gw, report.horizonGwsCount) -
-          (getPlayerGwXpts(a, gw) * 1.15 +
-            getPlayerHorizonXpts(a, gw, report.horizonGwsCount))
-      )
-      .slice(0, 6);
+      .sort((a, b) => {
+        const schedA =
+          computeIncomingSchedulePenalty({
+            player: a,
+            gw,
+            isFreeHit: isFh,
+            teamFixtures: dataset.teamFixtures,
+            clubHealthByTeamId: dataset.clubHealthByTeamId,
+            plannedChipsByGw,
+          }) * 1.45;
+        const schedB =
+          computeIncomingSchedulePenalty({
+            player: b,
+            gw,
+            isFreeHit: isFh,
+            teamFixtures: dataset.teamFixtures,
+            clubHealthByTeamId: dataset.clubHealthByTeamId,
+            plannedChipsByGw,
+          }) * 1.45;
+        return (
+          getPlayerGwXpts(b, gw) * 1.05 +
+          getPlayerHorizonXpts(b, gw, report.horizonGwsCount) +
+          schedB -
+          (getPlayerGwXpts(a, gw) * 1.05 +
+            getPlayerHorizonXpts(a, gw, report.horizonGwsCount) +
+            schedA)
+        );
+      });
+
+    const out: typeof ranked = [];
+    const seenTeams = new Set<number>();
+    for (const p of ranked) {
+      if (seenTeams.has(p.team.id)) continue;
+      seenTeams.add(p.team.id);
+      out.push(p);
+      if (out.length >= 6) break;
+    }
+    if (out.length < 6) {
+      const used = new Set(out.map((p) => p.id));
+      for (const p of ranked) {
+        if (used.has(p.id)) continue;
+        out.push(p);
+        if (out.length >= 6) break;
+      }
+    }
+    return out;
   }, [
     unlockPosFilter,
     report.popularTargets,
     dataset.players,
+    dataset.teamFixtures,
+    dataset.clubHealthByTeamId,
+    gwState.activeChip,
+    plannedChipsByGw,
     squadIdsSet,
     excludedIds,
     gw,
@@ -1302,26 +1355,47 @@ export function DoctorSuggestPanel({
     );
   };
 
-  const renderPlanCard = (plan: DoctorComboPlan) => {
+  const renderPlanCard = (plan: DoctorComboPlan, planIdx: number) => {
     const netVal = plan.horizonXiNetGain;
     const netSign = netVal >= 0 ? "+" : "";
     const gwSign = plan.gwXiNetGain >= 0 ? "+" : "";
-    const headerTitle =
-      plan.movesCount === 1
-        ? format(dsCopy.plans.gwMoveTitle, { gw })
-        : format(dsCopy.plans.gwMultiTitle, { gw, count: plan.movesCount });
+    const isAltPlan = planIdx > 0;
+    const headerTitle = isAltPlan
+      ? dsCopy.plans.planB
+      : report.comboPlans.length > 1
+        ? dsCopy.plans.planA
+        : plan.movesCount === 1
+          ? format(dsCopy.plans.gwMoveTitle, { gw })
+          : format(dsCopy.plans.gwMultiTitle, { gw, count: plan.movesCount });
     const priceBadge = renderPriceUrgencyBadge(plan.legs, plan.bankAfterTenths);
 
     return (
       <div
         key={plan.id}
-        className="doctor-plan-card doctor-panel-enter rounded-2xl p-3"
+        className={cn(
+          "doctor-plan-card doctor-panel-enter rounded-2xl p-3",
+          isAltPlan && "border-border/80 bg-slate-50/45"
+        )}
       >
         {/* Clean 1-Line Card Header: Title + Single Cost Pill (Zero Badge Soup!) */}
         <div className="flex items-center justify-between gap-2">
-          <span className="font-sans text-xs font-extrabold text-navy">
-            {headerTitle}
-          </span>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-sans text-xs font-extrabold text-navy">
+              {headerTitle}
+            </span>
+            {report.comboPlans.length > 1 ? (
+              <span
+                className={cn(
+                  "shrink-0 rounded-md px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold",
+                  isAltPlan
+                    ? "bg-sky-soft text-sky-strong"
+                    : "bg-navy/10 text-navy"
+                )}
+              >
+                {isAltPlan ? dsCopy.plans.kindAlt : dsCopy.plans.kindOptimal}
+              </span>
+            ) : null}
+          </div>
           <span
             className={cn(
               "shrink-0 rounded-md px-2 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold tabular-nums",
@@ -1893,10 +1967,12 @@ export function DoctorSuggestPanel({
                   })()
                 : null}
 
-              {/* 2B. Recommended Transfer Card (When Acting Now) */}
+              {/* 2B. Recommended Transfer Card(s) (Best Plan + Optional Club-Diverse Alternative) */}
               {!report.chipRebuildPlan && report.comboPlans.length > 0 ? (
-                <section className="space-y-2">
-                  {report.comboPlans.map((plan) => renderPlanCard(plan))}
+                <section className="space-y-2.5">
+                  {report.comboPlans.map((plan, idx) =>
+                    renderPlanCard(plan, idx)
+                  )}
                 </section>
               ) : null}
 

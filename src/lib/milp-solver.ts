@@ -212,20 +212,20 @@ function selectMilpCandidatePool({
   // 2. Adaptive Candidate Pool:
   //    - Free Hit (1 GW): wide GW0 ceiling pool (`6/14/16/12`) + cheapest £3.8m-£4.2m bench enablers!
   //    - Wildcard (8 GWs): wide long-term pool (`5/14/16/12`) + cheap backup GK + playing bench!
-  //    - Regular Transfers: fast 5-GW pool (`3/11/13/10`) + guaranteed representation from top 8 green clubs!
+  //    - Regular Transfers: balanced 5-GW pool (`4/13/15/11`) + guaranteed representation from top 8 green clubs!
   const horizonCapByPos: Record<number, number> = isFreeHit
     ? { 1: 4, 2: 10, 3: 12, 4: 8 }
     : isWildcard
       ? { 1: 5, 2: 14, 3: 16, 4: 12 }
-      : { 1: 3, 2: 11, 3: 13, 4: 10 };
+      : { 1: 4, 2: 13, 3: 15, 4: 11 };
   const gw0CapByPos: Record<number, number> = isFreeHit
     ? { 1: 6, 2: 14, 3: 16, 4: 12 }
-    : { 1: 2, 2: 3, 3: 3, 4: 3 };
+    : { 1: 2, 2: 4, 3: 4, 4: 4 };
   const cheapCapByPos: Record<number, number> = isFreeHit
     ? { 1: 3, 2: 3, 3: 3, 4: 2 }
     : isWildcard
       ? { 1: 3, 2: 3, 3: 3, 4: 2 }
-      : { 1: 1, 2: 2, 3: 2, 4: 1 };
+      : { 1: 1, 2: 2, 3: 2, 4: 2 };
 
   for (const pos of [1, 2, 3, 4]) {
     // Allow cheapest £3.8m-£4.2m bench fodder on Free Hit (all positions) and Wildcard backup GK!
@@ -394,7 +394,7 @@ function computeFutureGwSellFriction({
     !hasBbInHorizon &&
     healthyPlayingGkCount >= 1
   ) {
-    return 3.5;
+    return 2.4;
   }
 
   const tp = player.tacticalProfile;
@@ -404,12 +404,14 @@ function computeFutureGwSellFriction({
   const gFxs = dataset.teamFixtures[player.team.id]?.[g] ?? [];
 
   if (isRotVuln) {
-    return 0.3 + lockedProfit * 0.1;
+    return 0.18 + lockedProfit * 0.06;
   }
 
-  let fric = 0.55;
+  // Keep future-GW sell friction on the EXACT same calibrated `0.15..1.45` scale as GW0
+  // so MILP never rolls GW0 purely to exploit an artificial friction cliff in GW1!
+  let fric = 0.35;
   if (gFxs.length >= 2) {
-    fric = 3.4;
+    fric = 2.0;
   } else if (gFxs.length === 1) {
     const fx = gFxs[0]!;
     const clubHealth = dataset.clubHealthByTeamId;
@@ -434,24 +436,24 @@ function computeFutureGwSellFriction({
       }
     }
 
-    if (isEasyNow && !isCold) {
-      fric = rawXp >= 4.8 || fx.difficulty <= 2 || oppLeak >= 1.28 ? 3.1 : 2.35;
-    } else if (futureEasy >= 2 && !isCold) {
-      fric = 2.55;
+    if (isEasyNow && !isCold && rawXp >= 4.2) {
+      fric = rawXp >= 4.8 || fx.difficulty <= 2 || oppLeak >= 1.28 ? 1.2 : 0.95;
+    } else if (futureEasy >= 2 && !isCold && rawXp >= 4.1) {
+      fric = 1.0;
     } else if (!isCold && (tp?.formState === "surging" || (player.form ?? 0) >= 5.6)) {
-      fric = 2.4;
-    } else if (!isCold && rawXp >= 4.6) {
-      fric = 2.0;
-    } else if (isCold && isEasyNow && (td <= 2.48 || rawXp >= 4.7)) {
-      fric = 1.05;
-    } else if (isCold && fx.isHome && rawXp >= 4.5) {
+      fric = 1.15;
+    } else if (!isCold && rawXp >= 4.5) {
       fric = 0.85;
-    } else if (isCold) {
+    } else if (isCold && isEasyNow && (td <= 2.48 || rawXp >= 4.7)) {
+      fric = 0.45;
+    } else if (isCold && fx.isHome && rawXp >= 4.5) {
       fric = 0.35;
+    } else if (isCold) {
+      fric = 0.15;
     }
   }
 
-  return fric + lockedProfit * (isCold ? 0.1 : 0.22);
+  return fric + lockedProfit * (isCold ? 0.06 : 0.14);
 }
 
 /**
@@ -684,15 +686,12 @@ async function solveMultiGwMilpInternal({
     const isBbW = chipW === "bboost";
     const isTcW = chipW === "3xc";
 
-    // On Wildcard (`isWildcard`), smoothly value ALL 8 upcoming Gameweeks so long-term
-    // fixture runs drive the rebuild; on regular transfers, damp frozen post-transfer GWs.
+    // Smooth 5-GW discount curve for regular transfers (`[1.0, 0.94, 0.87, 0.76, 0.64]`) so
+    // strong 4-5 GW fixture runs (Chelsea, Arsenal, Liverpool, etc.) aren't chopped in half on GW+3/+4!
+    const REGULAR_HORIZON_DISC = [1.0, 0.94, 0.87, 0.76, 0.64] as const;
     const disc = isWildcard
       ? Math.pow(GAMMA, w)
-      : isActiveTransferW
-        ? Math.pow(GAMMA, w)
-        : w === activeTransferGws
-          ? 0.56
-          : 0.36;
+      : (REGULAR_HORIZON_DISC[w] ?? Math.pow(GAMMA, w));
 
     // Calibrated bench weights:
     // - Free Hit: ultra-lean bench (`0.006` outfield / `0.001` GK) so max ££ goes into the 11 starters!
@@ -832,15 +831,20 @@ async function solveMultiGwMilpInternal({
           if (isTrapW) {
             isBuyBlockedW = true;
           } else {
+            const rawSchedPen = computeIncomingSchedulePenalty({
+              player: p,
+              gw: g,
+              isFreeHit,
+              teamFixtures: dataset.teamFixtures,
+              clubHealthByTeamId: dataset.clubHealthByTeamId,
+              plannedChipsByGw,
+            });
+            // At GW0 (`w === 0`), reward clean 5-GW green runs & penalize tough entry;
+            // at future GWs (`w >= 1`), NEVER grant positive delay bonuses (eliminates artificial GW0->GW1 roll arbitrage!).
             buySchedAdj =
-              computeIncomingSchedulePenalty({
-                player: p,
-                gw: g,
-                isFreeHit,
-                teamFixtures: dataset.teamFixtures,
-                clubHealthByTeamId: dataset.clubHealthByTeamId,
-                plannedChipsByGw,
-              }) * 0.65;
+              w === 0
+                ? rawSchedPen * 0.4
+                : Math.min(0, rawSchedPen * 0.35);
           }
         }
       }
@@ -1054,19 +1058,20 @@ async function solveMultiGwMilpInternal({
         : FPL_HIT_COST + 0.35;
       addObj(-disc * hitCostObj, `H_${w}`);
 
-      // Anti-churn transfer execution cost adapts smoothly to banked FT abundance
-      // (lower at 4..5 FT so excess banked transfers get deployed instead of burned!)
+      // Calibrated anti-churn transfer cost: prevents sideways noise without blocking real upgrades
       const churnCost = isOverBudget
-        ? 0.38
+        ? 0.25
         : w === 0
           ? initialFt >= FPL_MAX_FREE_TRANSFERS
-            ? 0.16
+            ? 0.08
             : initialFt === 4 && !nearSpecialGw
-              ? 0.24
+              ? 0.12
               : initialFt === 3 && !nearSpecialGw
-                ? 0.32
-                : 0.45
-          : 0.62;
+                ? 0.16
+                : initialFt === 2
+                  ? 0.2
+                  : 0.26
+          : 0.34;
       addObj(-disc * churnCost, `T_${w}`);
 
       if (w + 1 < activeTransferGws) {
@@ -1096,18 +1101,19 @@ async function solveMultiGwMilpInternal({
     bounds.push("0 <= f_2 <= 1", "0 <= f_3 <= 1", "0 <= f_4 <= 1", "0 <= f_5 <= 1");
     constraints.push(`ft_pw: F_${activeTransferGws} - f_2 - f_3 - f_4 - f_5 = 1`);
 
-    // Strictly concave decreasing marginal FT values (`w2 > w3 > w4 > w5`):
-    // Normal GWs penalize capping at 5 FT (`-0.55`) and assign tiny value to 4 FT (`0.25`)
-    // so managers never hoard useless transfers into the 5-FT wall unless a DGW/BGW approaches!
+    // Strictly concave decreasing marginal FT values calibrated to real FPL dynamic-programming EV:
+    // - 1->2 FT (`~1.25 xP`) preserves flexibility without over-rolling genuine +3..+7 xP upgrades!
+    // - 2->3 FT (`~0.55 xP`) lets 2-FT squads act decisively instead of hoarding endlessly!
+    // - 4->5 FT (`-0.75 xP`) strictly discourages hitting the 5-FT burn wall outside imminent DGW/BGW!
     const baseTierVals: [number, number, number, number] = nearSpecialGw
-      ? [2.35, 1.5, 0.78, 0.15]
-      : [2.15, 1.25, 0.25, -0.55];
+      ? [1.75, 1.05, 0.45, -0.15]
+      : [1.25, 0.55, 0.05, -0.75];
     const healthyBoost =
-      xray0.squadIsHealthyToRoll && !isOverBudget && initialFt <= 2 ? 0.4 : 0;
+      xray0.squadIsHealthyToRoll && !isOverBudget && initialFt === 1 ? 0.25 : 0;
     const endDisc = Math.pow(GAMMA, activeTransferGws);
 
     addObj(endDisc * (baseTierVals[0] + healthyBoost), "f_2");
-    addObj(endDisc * (baseTierVals[1] + healthyBoost * 0.5), "f_3");
+    addObj(endDisc * baseTierVals[1], "f_3");
     addObj(endDisc * baseTierVals[2], "f_4");
     addObj(endDisc * baseTierVals[3], "f_5");
   }

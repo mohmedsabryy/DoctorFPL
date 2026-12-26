@@ -3593,39 +3593,52 @@ export function computeIncomingSchedulePenalty({
       }
     }
 
-    // 4-GW Buy-Window quality: reward easy 3-GW runs, discount tough 3-GW entry runs,
-    // and catch 1-week honey traps (e.g. EVE: SUN H -> MCI H, LEE A, AVL H).
-    const run4Tds: number[] = [];
+    // Full 5-GW Buy-Window quality: reward easy 3-GW AND 5-GW green runs across all 20 clubs,
+    // discount tough 3-GW/5-GW gauntlets, and catch 1-week honey traps (e.g. SUN H -> MCI, LEE, AVL).
+    const run5Tds: number[] = [];
+    let green5Count = 0;
     let hasNearDgw = false;
-    for (let offset = 0; offset < 4 && gw + offset <= FPL_FINAL_GW; offset += 1) {
+    for (let offset = 0; offset < 5 && gw + offset <= FPL_FINAL_GW; offset += 1) {
       const g = gw + offset;
       if (offset > 0 && plannedChipsByGw?.[g] === "wildcard") break;
       if (offset > 0 && plannedChipsByGw?.[g] === "freehit") continue;
       const fxs = teamFixtures[teamId]?.[g] ?? [];
       if (fxs.length >= 2) {
         hasNearDgw = true;
-        run4Tds.push(1.75);
+        green5Count += 1;
+        run5Tds.push(1.75);
       } else if (fxs.length === 1) {
-        run4Tds.push(
-          getTrueMatchupDifficulty(player, fxs[0]!, clubHealthByTeamId)
-        );
+        const fx = fxs[0]!;
+        const td = getTrueMatchupDifficulty(player, fx, clubHealthByTeamId);
+        if (fx.difficulty <= 2 || td <= 2.68) green5Count += 1;
+        run5Tds.push(td);
       }
     }
-    const run3 = run4Tds.slice(0, 3);
+    const run3 = run5Tds.slice(0, 3);
     if (run3.length >= 2) {
       const avg3 = run3.reduce((a, b) => a + b, 0) / run3.length;
-      if (avg3 <= 2.65) {
-        penalty += 0.52;
-      } else if (avg3 >= 3.12) {
-        penalty -= Math.min(1.35, (avg3 - 3.02) * 1.4) * classRelief;
+      if (avg3 <= 2.68) {
+        penalty += 0.48;
+      } else if (avg3 >= 3.15) {
+        penalty -= Math.min(1.25, (avg3 - 3.05) * 1.35) * classRelief;
       }
     }
-    if (!hasNearDgw && run4Tds.length >= 4) {
-      const next3 = run4Tds.slice(1, 4);
+    if (run5Tds.length >= 4) {
+      const avg5 = run5Tds.reduce((a, b) => a + b, 0) / run5Tds.length;
+      const tough5Count = run5Tds.filter((td) => td >= 3.4).length;
+      if (avg5 <= 2.74 || (avg5 <= 2.86 && green5Count >= 3)) {
+        // Genuine 4-5 GW green fixture run (e.g. Chelsea / Arsenal / Liverpool)
+        penalty += Math.min(0.62, Math.max(0.28, (2.92 - avg5) * 1.55));
+      } else if (!hasNearDgw && avg5 >= 3.16 && tough5Count >= 2) {
+        penalty -= Math.min(0.65, (avg5 - 3.08) * 1.35) * classRelief;
+      }
+    }
+    if (!hasNearDgw && run5Tds.length >= 4) {
+      const next3 = run5Tds.slice(1, 4);
       const next3Avg = (next3[0]! + next3[1]! + next3[2]!) / 3;
       const next3Tough = next3.filter((td) => td >= 3.35).length;
       if (next3[0]! >= 3.3 && next3Avg >= 3.36 && next3Tough >= 2) {
-        penalty -= 1.4 * classRelief;
+        penalty -= 1.35 * classRelief;
       }
     }
   }
@@ -3639,7 +3652,7 @@ export function computeIncomingSchedulePenalty({
     }
   }
 
-  return Math.max(-3.2, Math.min(0.95, penalty));
+  return Math.max(-3.2, Math.min(1.25, penalty));
 }
 
 /**
@@ -7578,11 +7591,11 @@ export function getMarginalFtOptionValue({
   // 5 FT: strictly penalize burning a free transfer at the FPL ceiling!
   if (ftRemaining >= FPL_MAX_FREE_TRANSFERS) return -1.5;
   // 4 FT: rolling hits the 5-FT ceiling next GW — only save if an imminent DGW/BGW justifies it
-  if (ftRemaining === 4) return hasNearSpecialGw ? 0.3 : -0.5;
-  // 3 FT: ample flexibility already banked — lower roll bar outside imminent DGW/BGW
-  if (ftRemaining === 3) return hasNearSpecialGw ? 0.8 : 0.25;
-  if (ftRemaining === 2) return hasNearSpecialGw ? 1.3 : 0.9;
-  if (ftRemaining === 1) return hasNearSpecialGw ? 1.75 : 1.45;
+  if (ftRemaining === 4) return hasNearSpecialGw ? 0.15 : -0.55;
+  // 3 FT: ample flexibility already banked — spend freely on real upgrades outside imminent DGW/BGW
+  if (ftRemaining === 3) return hasNearSpecialGw ? 0.55 : 0.1;
+  if (ftRemaining === 2) return hasNearSpecialGw ? 1.05 : 0.55;
+  if (ftRemaining === 1) return hasNearSpecialGw ? 1.65 : 1.15;
   return 0;
 }
 
@@ -7638,15 +7651,19 @@ export function computeDoctorSuggest({
       });
     })
     .sort((a, b) => {
-      const momentumA = Math.min(1.6, Math.max(0, (a.transfersInEvent ?? 0) / 140_000));
-      const momentumB = Math.min(1.6, Math.max(0, (b.transfersInEvent ?? 0) / 140_000));
+      const momentumA = Math.min(1.4, Math.max(0, (a.transfersInEvent ?? 0) / 140_000));
+      const momentumB = Math.min(1.4, Math.max(0, (b.transfersInEvent ?? 0) / 140_000));
+      const schedA = ctx.getIncomingSchedPen(a) * 1.45;
+      const schedB = ctx.getIncomingSchedPen(b) * 1.45;
       const scoreA =
-        getPlayerGwXpts(a, gw) * 1.15 +
+        getPlayerGwXpts(a, gw) * 1.05 +
         getPlayerHorizonXpts(a, gw, ctx.horizonGwsCount) +
+        schedA +
         momentumA;
       const scoreB =
-        getPlayerGwXpts(b, gw) * 1.15 +
+        getPlayerGwXpts(b, gw) * 1.05 +
         getPlayerHorizonXpts(b, gw, ctx.horizonGwsCount) +
+        schedB +
         momentumB;
       return scoreB - scoreA || b.totalPoints - a.totalPoints;
     });
@@ -9224,14 +9241,49 @@ export function computeDoctorSuggest({
     ? computeChipFullRebuildPlan({ gwState, dataset, ctx })
     : null;
 
-  // Decisive Single-Plan Architecture:
+  // Focused Dual-Option Architecture (Best Plan + 1 Club-Diverse Strong Alternative):
   // - On Roll / Hold / Avoid-Hit OR active Wildcard/Free Hit rebuild: ZERO competing regular transfer cards.
-  // - On active transfer verdicts: strictly ONE highest-conviction plan (1, 2, or 3 moves).
+  // - On active transfer verdicts: Plan A (highest-conviction optimal move) + up to 1 strong
+  //   club-diverse alternative Plan B (distinct incoming club(s), same-or-lower hit cost, high EV)
+  //   so managers aren't tunnel-visioned onto a single club when multiple green-run options shine!
   const comboPlans: DoctorComboPlan[] = [];
   const planA = harmoniousCandidates[0] ?? null;
 
   if (!isHoldOrRollVerdict && !chipRebuildPlan && planA) {
     comboPlans.push(toComboPlan(planA, 0, null));
+
+    const planAInTeams = new Set(planA.legs.map((l) => l.inPlayer.team.id));
+    const planASig = planA.legs
+      .map((l) => `${l.outPlayer.player.id}->${l.inPlayer.id}`)
+      .sort()
+      .join(",");
+
+    const minAltHorizon = Math.max(
+      1.8,
+      planA.horizonXiNetGain * 0.65
+    );
+    const planB =
+      harmoniousCandidates.find((cand) => {
+        if (cand === planA) return false;
+        if (cand.extraHitCost > planA.extraHitCost) return false;
+        const candSig = cand.legs
+          .map((l) => `${l.outPlayer.player.id}->${l.inPlayer.id}`)
+          .sort()
+          .join(",");
+        if (candSig === planASig) return false;
+        // Require completely distinct incoming clubs so Plan B genuinely widens club perspective
+        const allDistinctClubs = cand.legs.every(
+          (l) => !planAInTeams.has(l.inPlayer.team.id)
+        );
+        if (!allDistinctClubs) return false;
+        if (!isOverBudget && cand.horizonXiNetGain < minAltHorizon) return false;
+        if (!isOverBudget && cand.gwXiNetGain < -0.55) return false;
+        return cand.strategicScore >= planA.strategicScore - 3.2;
+      }) ?? null;
+
+    if (planB) {
+      comboPlans.push(toComboPlan(planB, 1, planA));
+    }
   }
 
   // 5. Hold / Patience Shield & Non-Contradictory Captaincy Advice

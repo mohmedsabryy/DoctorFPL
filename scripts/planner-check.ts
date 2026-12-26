@@ -4073,12 +4073,21 @@ async function main(): Promise<void> {
       }
     }
 
-    // 13B. Strict Single-Plan discipline (`<= 1` plan, zero `singleAlternatives` clutter)
+    // 13B. Focused Dual Club-Diverse Plan discipline (`<= 2` plans, distinct incoming clubs, zero `singleAlternatives` clutter)
+    const distinctPlanClubsOk =
+      doctorBase.comboPlans.length <= 1 ||
+      doctorBase.comboPlans[1]!.legs.every(
+        (leg) =>
+          !doctorBase.comboPlans[0]!.legs.some(
+            (l0) => l0.inPlayer.team.id === leg.inPlayer.team.id
+          )
+      );
     check(
-      "Expert Brain 5.5 enforces strict Single-Plan architecture (<=1 plan) and empty singleAlternatives",
-      doctorBase.comboPlans.length <= 1 &&
+      "Doctor Suggest 8.0 enforces focused Dual Club-Diverse Plan architecture (<=2 plans, distinct clubs) and empty singleAlternatives",
+      doctorBase.comboPlans.length <= 2 &&
+        distinctPlanClubsOk &&
         doctorBase.singleAlternatives.length === 0,
-      `plans=${doctorBase.comboPlans.length}, alts=${doctorBase.singleAlternatives.length}`
+      `plans=${doctorBase.comboPlans.length}, distinctClubs=${distinctPlanClubsOk}, alts=${doctorBase.singleAlternatives.length}`
     );
 
     // 13C. 5-FT Declining Squad unlocks legal 3-Move Free Mini-Rebuild (0 hits, <= 2 plans)
@@ -5065,6 +5074,48 @@ async function main(): Promise<void> {
             `traj=${jpNode.tacticalProfile?.trajectory}, tier=${jpNode.tacticalProfile?.participationTier}, 5gw=${jpH5}`
           );
         }
+
+        // (h) Doctor Suggest 8.0 Invariants:
+        //   1. Established 85%+ ironmen who had a single rest sub cameo (e.g. Palmer / Wirtz) stay at `low` rotation risk on GW0
+        //   2. Active 1-FT & 2-FT squads with clear upgrades act cleanly instead of falsely flipping to `roll_ft`
+        const ironmanSingleRest = dataset.players.filter(
+          (p) =>
+            p.status === "a" &&
+            (p.chanceOfPlaying === null || p.chanceOfPlaying >= 100) &&
+            p.teamFinishedFixtures >= 10 &&
+            (p.starts ?? 0) / Math.max(1, p.teamFinishedFixtures) >= 0.85 &&
+            (p.tacticalProfile?.recent5Starts ?? 0) === 4 &&
+            p.tacticalProfile?.participationTier === "ironman" &&
+            (p.recent5Roles?.includes("sub") ?? false) &&
+            !(p.recent5Roles?.includes("bench") ?? false)
+        );
+        if (ironmanSingleRest.length > 0) {
+          const allLowRot = ironmanSingleRest.every(
+            (p) => (p.rotationRiskByGw?.[testBaseGw] ?? "low") === "low"
+          );
+          check(
+            "Doctor Suggest 8.0 keeps established 85%+ ironmen with 1 rest cameo at `low` rotation risk on GW0",
+            allLowRot,
+            `checked=${ironmanSingleRest.map((p) => `${p.webName}:${p.rotationRiskByGw?.[testBaseGw]}`).join(", ")}`
+          );
+        }
+
+        const starterSim1Ft = simulatePlannerHorizon(
+          { ...simDraft, initialFreeTransfers: 1, initialBank: 15 },
+          dataset
+        );
+        const starterState1Ft = starterSim1Ft.get(testBaseGw)!;
+        const starterMilp1Ft = await computeDoctorSuggestWithMilp({
+          gwState: starterState1Ft,
+          dataset,
+        });
+        check(
+          "Doctor Suggest 8.0 acts cleanly on 1-FT squad with clear +7 xP upgrade instead of bogus sanity-fallback roll",
+          starterMilp1Ft.verdictKind === "use_ft" &&
+            starterMilp1Ft.comboPlans.length >= 1 &&
+            starterMilp1Ft.comboPlans.length <= 2,
+          `verdict=${starterMilp1Ft.verdictKind}, plans=${starterMilp1Ft.comboPlans.length}`
+        );
       }
     }
   }

@@ -263,12 +263,23 @@ function passesPostMilpSanityGate({
   let fixesUrgent = false;
   let sellsProtected = false;
   let sellsCoreLock = false;
+  let sellsFitGreenStarter = false;
 
   for (const mv of moves) {
     const outXr = xrayById.get(mv.outPlayer.id);
     if (outXr?.verdict === "urgent_sell") fixesUrgent = true;
     if (outXr?.verdict === "core_lock") sellsCoreLock = true;
     if (outXr?.protectedFromCasualSell) sellsProtected = true;
+    if (
+      outXr &&
+      outXr.isStarter &&
+      outXr.hasEasyFixtureNow &&
+      outXr.verdict !== "urgent_sell" &&
+      outXr.verdict !== "sell_candidate" &&
+      outXr.node.player.tacticalProfile?.formState !== "cold"
+    ) {
+      sellsFitGreenStarter = true;
+    }
 
     // 1. Block wasteful bench-fodder swaps outside BB UNLESS the bundle genuinely upgrades
     //    the Starting XI (e.g., Palmer->Barnes + dead fodder -> Calvert-Lewin for +14.2 xP!)
@@ -308,18 +319,22 @@ function passesPostMilpSanityGate({
     }
   }
 
-  // 4. Never liquidate an untouchable Core Lock without a truly massive jump
-  if (sellsCoreLock && horizonXiNetGain < 4.5) {
+  // 4. Never liquidate an untouchable Core Lock without a genuinely strong jump
+  if (sellsCoreLock && horizonXiNetGain < 3.6) {
     return false;
   }
 
-  // 5. Never make a single non-urgent move that LOSES immediate GW0 points — wait 1 GW instead!
-  if (!fixesUrgent && moves.length === 1 && gwXiNetGain < -0.25) {
+  // 5. Avoid 1-move immediate GW0 downgrades UNLESS it unlocks a major multi-GW fixture swing!
+  const strongSwingOverride =
+    gwXiNetGain >= -0.6 &&
+    horizonXiNetGain >= (ftRemaining <= 1 ? 3.6 : 2.6);
+  if (!fixesUrgent && moves.length === 1 && gwXiNetGain < -0.25 && !strongSwingOverride) {
     return false;
   }
 
-  // 6. Paid hits require real multi-GW payback unless fixing urgent fires
+  // 6. Paid hits require real multi-GW payback AND must never liquidate a fit green-fixture starter!
   if (extraHitCost > 0) {
+    if (sellsFitGreenStarter) return false;
     const minHitNet = fixesUrgent ? 1.5 : 3.2;
     if (horizonXiNetGain < minHitNet) return false;
   }
@@ -327,36 +342,46 @@ function passesPostMilpSanityGate({
   // 7. At 5 FT (burn ceiling) or GW38 finale, any net-positive clean upgrade is allowed!
   const nearSpecialGw = hasUpcomingSpecialGw(dataset, gw0, 3);
   if (ftRemaining >= FPL_MAX_FREE_TRANSFERS || gw0 >= FPL_FINAL_GW) {
-    return horizonXiNetGain >= 0.25 || gwXiNetGain >= 0.2;
+    return horizonXiNetGain >= 0.2 || gwXiNetGain >= 0.2;
   }
   // 7B. At 4 FT in a normal GW (no imminent DGW/BGW), prefer spending 1 FT over hitting 5-FT wall
   if (ftRemaining === 4 && !nearSpecialGw && extraHitCost === 0) {
-    return horizonXiNetGain >= 0.65 || gwXiNetGain >= 0.4;
+    return horizonXiNetGain >= 0.5 || gwXiNetGain >= 0.35;
   }
 
-  // 8. X-Ray-calibrated Roll FT discipline:
-  //    - Healthy squad (0 urgent & 0 sell candidates): require decisive gain to spend FT
-  //    - Selling a protected hold_now asset: require strong gain + positive GW0 impact
-  //    - Fixing a sell_candidate: clean moderate bar
+  // 8. Calibrated Roll FT discipline (no artificial over-rolling when strong upgrades exist!):
+  //    - Fixing urgent fire: act on any positive gain
+  //    - Selling protected hold_now asset: require solid +2.2 horizon gain
+  //    - Healthy squad (0 urgent & 0 sell): roll at 1 FT below +2.0, at 2 FT below +1.35, at 3 FT below +0.85
+  //    - Squad with sell candidates: act decisively at +1.15 (1 FT) / +0.85 (2 FT) / +0.65 (3 FT)
   if (fixesUrgent) {
     return horizonXiNetGain >= 0.5 || gwXiNetGain >= 0.5;
   }
   if (sellsProtected) {
-    return horizonXiNetGain >= 3.0 && gwXiNetGain >= 0.2;
+    return (
+      horizonXiNetGain >= 2.2 &&
+      (gwXiNetGain >= 0 || (gwXiNetGain >= -0.55 && horizonXiNetGain >= 3.8))
+    );
   }
   if (xray.squadIsHealthyToRoll) {
     const healthyBar =
       ftRemaining <= 1
-        ? 2.5
+        ? 2.0
         : ftRemaining === 2
-          ? 1.9
+          ? 1.35
           : !nearSpecialGw
-            ? 1.15
-            : 1.5;
-    return horizonXiNetGain >= healthyBar && gwXiNetGain >= 0;
+            ? 0.85
+            : 1.25;
+    return (
+      horizonXiNetGain >= healthyBar &&
+      (gwXiNetGain >= -0.1 || (gwXiNetGain >= -0.55 && horizonXiNetGain >= 3.6))
+    );
   }
-  const normalBar = ftRemaining <= 1 ? 1.45 : ftRemaining === 2 ? 1.1 : 0.85;
-  return horizonXiNetGain >= normalBar && gwXiNetGain >= -0.2;
+  const normalBar = ftRemaining <= 1 ? 1.15 : ftRemaining === 2 ? 0.85 : 0.65;
+  return (
+    horizonXiNetGain >= normalBar &&
+    (gwXiNetGain >= -0.3 || (gwXiNetGain >= -0.6 && horizonXiNetGain >= 3.0))
+  );
 }
 
 export function mergeMilpIntoDoctorReport({
@@ -664,10 +689,98 @@ export function mergeMilpIntoDoctorReport({
     });
 
   if (gw0Moves.length === 0 || !milpGw0PassesSanity) {
-    // Hard 5-FT Burn Lock & 4-FT Smart Spend Guard:
-    // - NEVER tell a manager with 5 FT to "roll" (rolling at 5 FT burns a free transfer!).
-    // - At 4 FT in a normal GW (no imminent DGW/BGW), keep baseReport's clean free upgrade
-    //   rather than rolling blindly into the 5-FT ceiling!
+    const milpRejectedNotRolled = gw0Moves.length > 0 && !milpGw0PassesSanity;
+    // Identify any bench-fodder or fit-green-hit outgoing IDs that specifically caused the
+    // sanity rejection so the base-report fallback never re-leaks the exact rejected sale!
+    const rejectedBlockedOutIds = new Set<number>();
+    if (milpRejectedNotRolled && squadXray) {
+      const xrMap = new Map(squadXray.players.map((r) => [r.node.player.id, r]));
+      for (const mv of gw0Moves) {
+        const xr = xrMap.get(mv.outPlayer.id);
+        if (
+          xr?.slotRole === "bench_fodder" ||
+          xr?.verdict === "core_lock" ||
+          (extraHitCost > 0 &&
+            xr?.isStarter &&
+            xr.hasEasyFixtureNow &&
+            xr.verdict !== "urgent_sell" &&
+            xr.verdict !== "sell_candidate")
+        ) {
+          rejectedBlockedOutIds.add(mv.outPlayer.id);
+        }
+      }
+    }
+    // Helper: filter `baseReport.comboPlans` through the exact same Post-MILP Sanity Gate
+    const sanityCheckedBasePlans =
+      !isOverBudget && !isChipUnlimited
+        ? baseReport.comboPlans.filter((cand) => {
+            if (
+              rejectedBlockedOutIds.size > 0 &&
+              cand.legs.some((l) => rejectedBlockedOutIds.has(l.outPlayer.player.id))
+            ) {
+              return false;
+            }
+            if (!squadXray) return true;
+            const asMoves: DoctorMilpGwMove[] = cand.legs.map((l) => ({
+              outPlayer: l.outPlayer.player,
+              inPlayer: l.inPlayer,
+              outSellingPrice: l.outSellingPrice,
+              inCost: l.inCost,
+              gwXptsGain: round1(l.inGwXpts - l.outGwXpts),
+              horizonXptsGain: round1(l.inHorizonXpts - l.outHorizonXpts),
+            }));
+            return passesPostMilpSanityGate({
+              moves: asMoves,
+              gw0,
+              gwXiNetGain: cand.gwXiNetGain,
+              horizonXiNetGain: cand.horizonXiNetGain,
+              extraHitCost: cand.extraHitCost,
+              ftRemaining: baseReport.ftRemaining,
+              xray: squadXray,
+              dataset,
+              plannedChipsByGw,
+              isBbActiveOrNext,
+            });
+          })
+        : [];
+
+    // 1. If MILP WANTED TO ACT in GW0 (`gw0Moves.length > 0`) but its specific GW0 move
+    //    (e.g. pre-funding core sell or selling a green starter for a -4 hit) was blocked by
+    //    the Sanity Gate, NEVER erroneously flip an active squad to `roll_ft` when `baseReport`
+    //    has a clean, sanity-verified upgrade ready to execute!
+    if (milpRejectedNotRolled && sanityCheckedBasePlans.length > 0) {
+      const topBase = sanityCheckedBasePlans[0]!;
+      const fallbackSoldIds = new Set(
+        topBase.legs.map((l) => l.outPlayer.player.id)
+      );
+      const fallbackVerdict =
+        topBase.extraHitCost > 0
+          ? "take_hit"
+          : baseReport.ftRemaining >= FPL_MAX_FREE_TRANSFERS && gw0 < FPL_FINAL_GW
+            ? "max_ft_use"
+            : "use_ft";
+      return {
+        ...baseReport,
+        style: "balanced",
+        verdictKind: fallbackVerdict,
+        comboPlans: sanityCheckedBasePlans.slice(0, 2),
+        rollIntoNextGwTip: null,
+        captaincy: computeCaptaincyAdvice(
+          gwState,
+          dataset.clubHealthByTeamId,
+          fallbackSoldIds,
+          { includeBench: true, dataset }
+        ),
+        holdShieldTip: computeHoldShieldTip(gwState, dataset, fallbackSoldIds),
+        milpSummary: milp,
+        squadXray,
+      };
+    }
+
+    // 2. Hard 5-FT Burn Lock & 4-FT Smart Spend Guard:
+    //    - NEVER tell a manager with 5 FT to "roll" (rolling at 5 FT burns a free transfer!).
+    //    - At 4 FT in a normal GW (no imminent DGW/BGW), keep baseReport's clean free upgrade
+    //      rather than rolling blindly into the 5-FT ceiling!
     const baseFreeUpgrade =
       baseReport.comboPlans[0] && baseReport.comboPlans[0].extraHitCost === 0
         ? baseReport.comboPlans[0]
@@ -680,12 +793,15 @@ export function mergeMilpIntoDoctorReport({
       (baseReport.ftRemaining >= FPL_MAX_FREE_TRANSFERS ||
         (baseReport.ftRemaining === 4 &&
           !nearSpecialGw &&
-          (baseFreeUpgrade.horizonXiNetGain >= 0.8 ||
-            baseFreeUpgrade.gwXiNetGain >= 0.45)))
+          (baseFreeUpgrade.horizonXiNetGain >= 0.65 ||
+            baseFreeUpgrade.gwXiNetGain >= 0.4)))
     ) {
       const baseSoldIds = new Set(
         baseFreeUpgrade.legs.map((l) => l.outPlayer.player.id)
       );
+      const freePlans = baseReport.comboPlans
+        .filter((p) => p.extraHitCost === 0)
+        .slice(0, 2);
       return {
         ...baseReport,
         style: "balanced",
@@ -693,7 +809,7 @@ export function mergeMilpIntoDoctorReport({
           baseReport.ftRemaining >= FPL_MAX_FREE_TRANSFERS
             ? "max_ft_use"
             : "use_ft",
-        comboPlans: [baseFreeUpgrade],
+        comboPlans: freePlans.length > 0 ? freePlans : [baseFreeUpgrade],
         rollIntoNextGwTip: null,
         captaincy: computeCaptaincyAdvice(
           gwState,
@@ -809,13 +925,69 @@ export function mergeMilpIntoDoctorReport({
         ? "max_ft_use"
         : "use_ft";
 
+  // Surface up to 1 strong club-diverse Alternative Plan from `baseReport.comboPlans`
+  // so managers see top distinct-club options (e.g. Liverpool/Chelsea/Arsenal alongside Leeds/etc.)!
+  const displayedPlans: DoctorComboPlan[] = [plan];
+  const milpInTeams = new Set(legs.map((l) => l.inPlayer.team.id));
+  const milpSig = legs
+    .map((l) => `${l.outPlayer.player.id}->${l.inPlayer.id}`)
+    .sort()
+    .join(",");
+
+  const minAltGain = Math.max(2.0, plan.horizonXiNetGain * 0.65);
+  const altCandidate =
+    baseReport.comboPlans.find((cand) => {
+      if (cand.extraHitCost > plan.extraHitCost) return false;
+      const candSig = cand.legs
+        .map((l) => `${l.outPlayer.player.id}->${l.inPlayer.id}`)
+        .sort()
+        .join(",");
+      if (candSig === milpSig) return false;
+      const allDistinctClubs = cand.legs.every(
+        (l) => !milpInTeams.has(l.inPlayer.team.id)
+      );
+      if (!allDistinctClubs) return false;
+      if (!isOverBudget && cand.horizonXiNetGain < minAltGain) return false;
+      if (!isOverBudget && cand.gwXiNetGain < -0.55) return false;
+      if (squadXray && !isOverBudget && !isChipUnlimited) {
+        const asMilpMoves: DoctorMilpGwMove[] = cand.legs.map((l) => ({
+          outPlayer: l.outPlayer.player,
+          inPlayer: l.inPlayer,
+          outSellingPrice: l.outSellingPrice,
+          inCost: l.inCost,
+          gwXptsGain: round1(l.inGwXpts - l.outGwXpts),
+          horizonXptsGain: round1(l.inHorizonXpts - l.outHorizonXpts),
+        }));
+        return passesPostMilpSanityGate({
+          moves: asMilpMoves,
+          gw0,
+          gwXiNetGain: cand.gwXiNetGain,
+          horizonXiNetGain: cand.horizonXiNetGain,
+          extraHitCost: cand.extraHitCost,
+          ftRemaining: baseReport.ftRemaining,
+          xray: squadXray,
+          dataset,
+          plannedChipsByGw,
+          isBbActiveOrNext,
+        });
+      }
+      return true;
+    }) ?? null;
+
+  if (altCandidate) {
+    displayedPlans.push({
+      ...altCandidate,
+      planKind: "tactical_alt",
+    });
+  }
+
   const finalSoldIds = new Set(legs.map((l) => l.outPlayer.player.id));
 
   return {
     ...baseReport,
     style: milp.style,
     verdictKind: nextVerdict,
-    comboPlans: [plan],
+    comboPlans: displayedPlans,
     rollIntoNextGwTip: milpRollTip,
     captaincy: computeCaptaincyAdvice(
       gwState,
