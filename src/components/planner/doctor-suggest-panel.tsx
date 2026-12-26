@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 import {
+  ArrowDown,
   ArrowRight,
   Ban,
   Check,
@@ -12,13 +13,12 @@ import {
   Flame,
   Layers,
   Lock,
-  Radar,
   Route,
   Search,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
+  Users,
   X,
   Zap,
 } from "lucide-react";
@@ -65,6 +65,7 @@ import { cn } from "@/lib/utils";
 
 type SuggestSubMode = "advice" | "xray" | "unlock";
 type XrayFilterMode = "all" | "sell" | "hold";
+type UnlockPosFilter = 0 | 2 | 3 | 4;
 
 const FDR_PILL_CLASSES: Record<number, string> = {
   1: "bg-fdr-1 text-white",
@@ -90,7 +91,8 @@ function formatFixtureTileText(
   if (fixtures.length === 0) {
     return {
       label: bgwLabel,
-      fdrClass: "border border-dashed border-slate-300 bg-slate-100 text-muted-foreground",
+      fdrClass:
+        "border border-dashed border-slate-300 bg-slate-100 text-muted-foreground",
       isBlank: true,
     };
   }
@@ -98,7 +100,10 @@ function formatFixtureTileText(
     const bestDiff = Math.min(...fixtures.map((f) => f.difficulty));
     const joined = fixtures
       .slice(0, 2)
-      .map((f) => `${f.opponentShort.toUpperCase()}${f.isHome ? homeCode : awayCode}`)
+      .map(
+        (f) =>
+          `${f.opponentShort.toUpperCase()}${f.isHome ? homeCode : awayCode}`
+      )
       .join("+");
     return {
       label: joined,
@@ -193,7 +198,9 @@ function captainReasonLabel(
 
 function planKindLabel(
   kind: DoctorComboPlanKind,
-  plansCopy: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["plans"]
+  plansCopy: ReturnType<
+    typeof getDictionary
+  >["planner"]["doctorSuggest"]["plans"]
 ): string {
   switch (kind) {
     case "primary_optimal":
@@ -209,7 +216,9 @@ function planKindLabel(
 
 function routeKindLabel(
   kind: DoctorTargetRouteKind,
-  unlockCopy: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["unlock"]
+  unlockCopy: ReturnType<
+    typeof getDictionary
+  >["planner"]["doctorSuggest"]["unlock"]
 ): string {
   switch (kind) {
     case "direct_1":
@@ -228,7 +237,9 @@ function routeKindLabel(
 function routeTimingLabel(
   kind: DoctorRouteTimingKind,
   nextGw: number,
-  unlockCopy: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["unlock"]
+  unlockCopy: ReturnType<
+    typeof getDictionary
+  >["planner"]["doctorSuggest"]["unlock"]
 ): { text: string; toneClass: string } {
   switch (kind) {
     case "execute_free_now":
@@ -256,7 +267,9 @@ function routeTimingLabel(
 
 function xrayVerdictBadge(
   verdict: SquadXrayVerdict,
-  xrayCopy: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["xray"]
+  xrayCopy: ReturnType<
+    typeof getDictionary
+  >["planner"]["doctorSuggest"]["xray"]
 ): { label: string; toneClass: string } {
   switch (verdict) {
     case "urgent_sell":
@@ -290,7 +303,9 @@ function xrayVerdictBadge(
 function xrayReasonLabel(
   code: SquadXrayReasonCode,
   gw: number,
-  reasons: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["xray"]["reasons"]
+  reasons: ReturnType<
+    typeof getDictionary
+  >["planner"]["doctorSuggest"]["xray"]["reasons"]
 ): string {
   switch (code) {
     case "injured_or_suspended":
@@ -332,7 +347,9 @@ function xrayReasonLabel(
 
 function xrayBucketLabel(
   bucket: SquadXrayReplacementBucket,
-  xrayCopy: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["xray"]
+  xrayCopy: ReturnType<
+    typeof getDictionary
+  >["planner"]["doctorSuggest"]["xray"]
 ): { label: string; toneClass: string } {
   switch (bucket) {
     case "safest":
@@ -358,13 +375,15 @@ function HorizonSlotStrip({
   homeCode,
   awayCode,
   bgwLabel,
+  maxSlots = 4,
 }: {
   slots: ReadonlyArray<PlannerNextGwSlot>;
   homeCode: string;
   awayCode: string;
   bgwLabel: string;
+  maxSlots?: number;
 }) {
-  const visible = slots.slice(0, 4);
+  const visible = slots.slice(0, maxSlots);
   if (visible.length === 0) return null;
   const colsClass = SLOT_GRID_COLS[visible.length] ?? "grid-cols-4";
 
@@ -382,7 +401,7 @@ function HorizonSlotStrip({
             key={slot.gameweekId}
             dir={tile.isBlank ? undefined : "ltr"}
             className={cn(
-              "flex h-4.5 items-center justify-center rounded-xs px-1 text-center font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold truncate uppercase",
+              "flex h-5 items-center justify-center rounded-xs px-1 text-center font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold truncate uppercase",
               tile.fdrClass
             )}
           >
@@ -422,18 +441,18 @@ function LegComparisonBlock({
   const absDeltaStr = (Math.abs(deltaTenths) / 10).toFixed(1);
 
   return (
-    <div className="rounded-xl border border-border/80 bg-slate-50/75 p-2">
-      {/* Reason + Price Delta Strip */}
-      <div className="mb-1.5 flex items-center justify-between gap-1.5">
-        <span className="inline-flex items-center gap-1 rounded-md bg-navy/8 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-navy">
-          <Zap aria-hidden="true" className="size-2.5 text-pitch-strong" />
+    <div className="rounded-xl border border-border/80 bg-slate-50/70 p-2.5">
+      {/* Why Pill + Price Delta */}
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1 rounded-md bg-navy/8 px-2 py-0.5 text-chip-gw font-extrabold text-navy">
+          <Zap aria-hidden="true" className="size-3 text-pitch-strong" />
           <span>{reasonText}</span>
         </span>
         {deltaTenths !== 0 ? (
           <span
             dir="ltr"
             className={cn(
-              "font-heading text-[length:var(--text-gw-sub)] font-bold tabular-nums",
+              "font-heading text-chip-gw font-extrabold tabular-nums",
               deltaTenths < 0 ? "text-pitch-strong" : "text-muted-foreground"
             )}
           >
@@ -444,17 +463,17 @@ function LegComparisonBlock({
       </div>
 
       {/* OUT Row */}
-      <div className="rounded-lg border border-border/70 bg-slate-100/80 p-1.5">
-        <div className="flex items-center justify-between gap-1.5">
+      <div className="rounded-xl border border-border/70 bg-white/70 p-2">
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => onOpenPlayerDossier(leg.outPlayer.player.id)}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-start focus-visible:outline-none"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-start focus-visible:outline-none"
           >
-            <span className="shrink-0 rounded-xs bg-danger/12 px-1 py-0.5 text-[length:var(--text-gw-sub)] leading-none font-extrabold text-danger uppercase">
+            <span className="shrink-0 rounded-md bg-danger/12 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] leading-none font-extrabold text-danger uppercase">
               {dsCopy.plans.outTag}
             </span>
-            <span className="size-7 shrink-0 overflow-hidden rounded-md border border-border bg-white opacity-85">
+            <span className="size-8 shrink-0 overflow-hidden rounded-lg border border-border bg-slate-50 opacity-85">
               <PlayerImage
                 code={leg.outPlayer.player.code}
                 alt=""
@@ -471,12 +490,12 @@ function LegComparisonBlock({
               </span>
               <span
                 dir="ltr"
-                className="flex items-center gap-1 text-[length:var(--text-gw-sub)] font-semibold text-muted-foreground tabular-nums"
+                className="flex items-center gap-1 text-chip-gw font-semibold text-muted-foreground tabular-nums"
               >
                 <TeamBadge
                   code={leg.outPlayer.player.team.code}
                   shortName={leg.outPlayer.player.team.shortName}
-                  className="size-3 shrink-0"
+                  className="size-3.5 shrink-0"
                 />
                 <span>{leg.outPlayer.player.team.shortName}</span>
                 <span>·</span>
@@ -489,33 +508,20 @@ function LegComparisonBlock({
             </span>
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <div className="flex flex-col items-end gap-0.5 whitespace-nowrap text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums">
-              <span>
-                {format(dsCopy.plans.gwXpShort, {
-                  gw,
-                  pts: leg.outGwXpts.toFixed(1),
+          <div className="flex shrink-0 flex-col items-end gap-0.5 whitespace-nowrap text-chip-gw font-bold text-muted-foreground tabular-nums">
+            <span>
+              {format(dsCopy.plans.gwXpShort, {
+                gw,
+                pts: leg.outGwXpts.toFixed(1),
+              })}
+            </span>
+            {horizonGwsCount > 1 ? (
+              <span className="text-[length:var(--text-gw-sub)]">
+                {format(dsCopy.plans.horizonXpShort, {
+                  gws: horizonGwsCount,
+                  pts: leg.outHorizonXpts.toFixed(1),
                 })}
               </span>
-              {horizonGwsCount > 1 ? (
-                <span>
-                  {format(dsCopy.plans.horizonXpShort, {
-                    gws: horizonGwsCount,
-                    pts: leg.outHorizonXpts.toFixed(1),
-                  })}
-                </span>
-              ) : null}
-            </div>
-            {onLockOutPlayer ? (
-              <button
-                type="button"
-                title={dsCopy.controls.lockPlayerTitle}
-                aria-label={dsCopy.controls.lockPlayerTitle}
-                onClick={() => onLockOutPlayer(leg.outPlayer.player.id)}
-                className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-white text-navy/70 transition-colors hover:border-navy/40 hover:bg-navy hover:text-pitch focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-              >
-                <Lock aria-hidden="true" className="size-3" />
-              </button>
             ) : null}
           </div>
         </div>
@@ -525,21 +531,29 @@ function LegComparisonBlock({
           homeCode={homeCode}
           awayCode={awayCode}
           bgwLabel={dsCopy.plans.bgwChip}
+          maxSlots={3}
         />
       </div>
 
+      {/* Directional Connector */}
+      <div className="my-1 flex items-center justify-center">
+        <span className="inline-flex size-5 items-center justify-center rounded-full bg-pitch-soft text-pitch-strong">
+          <ArrowDown aria-hidden="true" className="size-3 stroke-3" />
+        </span>
+      </div>
+
       {/* IN Row */}
-      <div className="mt-1 rounded-lg border border-pitch-strong/35 bg-white p-1.5 shadow-2xs">
-        <div className="flex items-center justify-between gap-1.5">
+      <div className="rounded-xl border border-pitch-strong/35 bg-white p-2 shadow-2xs">
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => onOpenPlayerDossier(leg.inPlayer.id)}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-start focus-visible:outline-none"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-start focus-visible:outline-none"
           >
-            <span className="shrink-0 rounded-xs bg-pitch-soft px-1 py-0.5 text-[length:var(--text-gw-sub)] leading-none font-extrabold text-pitch-strong uppercase">
+            <span className="shrink-0 rounded-md bg-pitch-soft px-1.5 py-0.5 text-[length:var(--text-gw-sub)] leading-none font-extrabold text-pitch-strong uppercase">
               {dsCopy.plans.inTag}
             </span>
-            <span className="size-7 shrink-0 overflow-hidden rounded-md border border-pitch-strong/35 bg-slate-50">
+            <span className="size-8 shrink-0 overflow-hidden rounded-lg border border-pitch-strong/35 bg-slate-50">
               <PlayerImage
                 code={leg.inPlayer.code}
                 alt=""
@@ -556,12 +570,12 @@ function LegComparisonBlock({
               </span>
               <span
                 dir="ltr"
-                className="flex items-center gap-1 text-[length:var(--text-gw-sub)] font-bold text-navy/80 tabular-nums"
+                className="flex items-center gap-1 text-chip-gw font-bold text-navy/80 tabular-nums"
               >
                 <TeamBadge
                   code={leg.inPlayer.team.code}
                   shortName={leg.inPlayer.team.shortName}
-                  className="size-3 shrink-0"
+                  className="size-3.5 shrink-0"
                 />
                 <span>{leg.inPlayer.team.shortName}</span>
                 <span>·</span>
@@ -574,33 +588,20 @@ function LegComparisonBlock({
             </span>
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <div className="flex flex-col items-end gap-0.5 whitespace-nowrap text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong tabular-nums">
-              <span>
-                {format(dsCopy.plans.gwXpShort, {
-                  gw,
-                  pts: leg.inGwXpts.toFixed(1),
+          <div className="flex shrink-0 flex-col items-end gap-0.5 whitespace-nowrap text-chip-gw font-extrabold text-pitch-strong tabular-nums">
+            <span>
+              {format(dsCopy.plans.gwXpShort, {
+                gw,
+                pts: leg.inGwXpts.toFixed(1),
+              })}
+            </span>
+            {horizonGwsCount > 1 ? (
+              <span className="text-[length:var(--text-gw-sub)]">
+                {format(dsCopy.plans.horizonXpShort, {
+                  gws: horizonGwsCount,
+                  pts: leg.inHorizonXpts.toFixed(1),
                 })}
               </span>
-              {horizonGwsCount > 1 ? (
-                <span>
-                  {format(dsCopy.plans.horizonXpShort, {
-                    gws: horizonGwsCount,
-                    pts: leg.inHorizonXpts.toFixed(1),
-                  })}
-                </span>
-              ) : null}
-            </div>
-            {onExcludeInPlayer ? (
-              <button
-                type="button"
-                title={dsCopy.controls.excludePlayerTitle}
-                aria-label={dsCopy.controls.excludePlayerTitle}
-                onClick={() => onExcludeInPlayer(leg.inPlayer.id)}
-                className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-slate-50 text-muted-foreground transition-colors hover:border-danger/40 hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-              >
-                <Ban aria-hidden="true" className="size-3" />
-              </button>
             ) : null}
           </div>
         </div>
@@ -610,8 +611,39 @@ function LegComparisonBlock({
           homeCode={homeCode}
           awayCode={awayCode}
           bgwLabel={dsCopy.plans.bgwChip}
+          maxSlots={3}
         />
       </div>
+
+      {/* Self-Explanatory Quick Refine Pills (Keep Out / Skip In) */}
+      {onLockOutPlayer || onExcludeInPlayer ? (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {onLockOutPlayer ? (
+            <button
+              type="button"
+              onClick={() => onLockOutPlayer(leg.outPlayer.player.id)}
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border bg-white px-2 text-chip-gw font-bold text-navy/80 transition-colors hover:border-navy/40 hover:bg-navy hover:text-white focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              <Lock aria-hidden="true" className="size-3 shrink-0" />
+              <span className="truncate">
+                {format(dsCopy.plans.keepOutShort, {
+                  name: leg.outPlayer.player.webName,
+                })}
+              </span>
+            </button>
+          ) : null}
+          {onExcludeInPlayer ? (
+            <button
+              type="button"
+              onClick={() => onExcludeInPlayer(leg.inPlayer.id)}
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border bg-white px-2 text-chip-gw font-bold text-muted-foreground transition-colors hover:border-danger/40 hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              <Ban aria-hidden="true" className="size-3 shrink-0" />
+              <span>{dsCopy.plans.skipInShort}</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -632,6 +664,7 @@ function CaptainPickCard({
   const awayCode = dictionary.fdr.table.awaySuffix;
   const bgwLabel = dictionary.planner.doctorSuggest.plans.bgwChip;
   const isNormal = pick.mode === "normal";
+  const isTrueDiff = !isNormal && pick.isTrueDifferential !== false;
 
   const tile = formatFixtureTileText(
     pick.fixtures,
@@ -644,33 +677,45 @@ function CaptainPickCard({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col justify-between rounded-xl p-2.5",
-        isNormal ? "doctor-cap-normal" : "doctor-cap-diff"
+        "flex min-w-0 flex-col justify-between rounded-2xl p-2.5",
+        isNormal
+          ? "doctor-cap-normal"
+          : isTrueDiff
+            ? "doctor-cap-diff"
+            : "doctor-cap-alt"
       )}
     >
       <div>
-        {/* Mode Badge + Ownership */}
+        {/* Honest Mode Badge + Ownership */}
         <div className="flex items-center justify-between gap-1">
           <span
             className={cn(
               "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold",
               isNormal
                 ? "bg-pitch-soft text-pitch-strong"
-                : "bg-sky-soft text-sky-strong"
+                : isTrueDiff
+                  ? "bg-sky-soft text-sky-strong"
+                  : "bg-slate-200/80 text-navy"
             )}
           >
             {isNormal ? (
-              <ShieldCheck aria-hidden="true" className="size-2.5 shrink-0" />
+              <ShieldCheck aria-hidden="true" className="size-3 shrink-0" />
+            ) : isTrueDiff ? (
+              <Flame aria-hidden="true" className="size-3 shrink-0" />
             ) : (
-              <Flame aria-hidden="true" className="size-2.5 shrink-0" />
+              <Crown aria-hidden="true" className="size-3 shrink-0" />
             )}
-            <span>
-              {isNormal ? capCopy.normalBadge : capCopy.aggressiveBadge}
+            <span className="truncate">
+              {isNormal
+                ? capCopy.normalBadge
+                : isTrueDiff
+                  ? capCopy.aggressiveBadge
+                  : capCopy.alternativeBadge}
             </span>
           </span>
 
-          <span className="truncate text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums">
-            {format(capCopy.ownTag, { own: pick.ownershipPct.toFixed(1) })}
+          <span className="shrink-0 text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums">
+            {format(capCopy.ownTag, { own: pick.ownershipPct.toFixed(0) })}
           </span>
         </div>
 
@@ -678,9 +723,9 @@ function CaptainPickCard({
         <button
           type="button"
           onClick={() => onOpenPlayerDossier(pick.node.player.id)}
-          className="mt-2 flex w-full min-w-0 cursor-pointer items-center gap-2 text-start focus-visible:outline-none"
+          className="mt-2.5 flex w-full min-w-0 cursor-pointer items-center gap-2 text-start focus-visible:outline-none"
         >
-          <span className="size-9 shrink-0 overflow-hidden rounded-lg border border-border bg-slate-50">
+          <span className="size-10 shrink-0 overflow-hidden rounded-xl border border-border bg-slate-50">
             <PlayerImage
               code={pick.node.player.code}
               alt=""
@@ -697,11 +742,11 @@ function CaptainPickCard({
               {pick.node.player.webName}
             </span>
 
-            <span className="mt-0.5 flex flex-wrap items-center gap-1">
+            <span className="mt-1 flex flex-wrap items-center gap-1">
               <span
                 dir={tile.isBlank ? undefined : "ltr"}
                 className={cn(
-                  "rounded-xs px-1 py-0.5 font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold whitespace-nowrap uppercase",
+                  "rounded-xs px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold whitespace-nowrap uppercase",
                   tile.fdrClass
                 )}
               >
@@ -709,7 +754,7 @@ function CaptainPickCard({
               </span>
               <span
                 dir="ltr"
-                className="font-heading text-[length:var(--text-gw-sub)] font-extrabold whitespace-nowrap text-pitch-strong tabular-nums"
+                className="font-heading text-chip-gw font-extrabold whitespace-nowrap text-pitch-strong tabular-nums"
               >
                 {format(capCopy.projectedPts, {
                   pts: pick.captainTotalPts.toFixed(1),
@@ -720,7 +765,7 @@ function CaptainPickCard({
           </span>
         </button>
 
-        <p className="mt-1.5 truncate text-[length:var(--text-gw-sub)] font-semibold text-muted-foreground">
+        <p className="mt-2 truncate text-chip-gw font-semibold text-muted-foreground">
           {reasonText}
         </p>
       </div>
@@ -731,7 +776,7 @@ function CaptainPickCard({
         disabled={pick.isCurrentCaptain}
         onClick={() => onMakeCaptain(pick.node.player.id)}
         className={cn(
-          "mt-2 inline-flex h-7 w-full cursor-pointer items-center justify-center gap-1 rounded-lg text-chip-gw font-extrabold transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+          "mt-2.5 inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1 rounded-xl text-chip-gw font-extrabold transition-all focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
           pick.isCurrentCaptain
             ? "cursor-default border border-pitch-strong/30 bg-pitch-soft text-pitch-strong"
             : "btn-tactile-navy active:translate-y-px active:scale-[0.985]"
@@ -739,7 +784,7 @@ function CaptainPickCard({
       >
         {pick.isCurrentCaptain ? (
           <>
-            <Check aria-hidden="true" className="size-3 stroke-3" />
+            <Check aria-hidden="true" className="size-3.5 stroke-3" />
             <span>{capCopy.activeCaptain}</span>
           </>
         ) : (
@@ -767,6 +812,7 @@ export function DoctorSuggestPanel({
   onExecuteComboMoves,
   onSwapStarterBench,
   onMakeCaptain,
+  onMakeViceCaptain,
   onActivateChip,
   onOpenPlayerDossier,
 }: {
@@ -786,6 +832,7 @@ export function DoctorSuggestPanel({
   onExecuteComboMoves: (moves: ReadonlyArray<PlannerTransferMove>) => void;
   onSwapStarterBench: (starterId: number, benchId: number) => boolean;
   onMakeCaptain: (playerId: number) => void;
+  onMakeViceCaptain?: (playerId: number) => void;
   onActivateChip?: (chip: FplChipCode) => void;
   onOpenPlayerDossier: (playerId: number) => void;
 }) {
@@ -801,6 +848,7 @@ export function DoctorSuggestPanel({
   const [expandedXrayId, setExpandedXrayId] = useState<number | null>(null);
   const [unlockSearch, setUnlockSearch] = useState("");
   const deferredUnlockSearch = useDeferredValue(unlockSearch);
+  const [unlockPosFilter, setUnlockPosFilter] = useState<UnlockPosFilter>(0);
   const [selectedTargetId, setSelectedTargetId] = useState<number | null>(null);
   const [roadmapOpen, setRoadmapOpen] = useState(false);
 
@@ -808,9 +856,16 @@ export function DoctorSuggestPanel({
     () => new Map(dataset.players.map((p) => [p.id, p])),
     [dataset.players]
   );
-  const activeStyle: DoctorStrategyStyle = doctorConstraints?.style ?? "balanced";
-  const lockedIds = doctorConstraints?.lockedPlayerIds ?? [];
-  const excludedIds = doctorConstraints?.excludedPlayerIds ?? [];
+  const activeStyle: DoctorStrategyStyle =
+    doctorConstraints?.style ?? "balanced";
+  const lockedIds = useMemo(
+    () => doctorConstraints?.lockedPlayerIds ?? [],
+    [doctorConstraints?.lockedPlayerIds]
+  );
+  const excludedIds = useMemo(
+    () => doctorConstraints?.excludedPlayerIds ?? [],
+    [doctorConstraints?.excludedPlayerIds]
+  );
   const hasActiveFilters = lockedIds.length > 0 || excludedIds.length > 0;
 
   const gw = gwState.gameweekId;
@@ -825,7 +880,7 @@ export function DoctorSuggestPanel({
     [gwState.squad]
   );
 
-  // Pre-indexed normalized bilingual search haystacks (computed once per dataset)
+  // Pre-indexed normalized bilingual search haystacks
   const searchHaystackById = useMemo(() => {
     const arClubs = dictionary.settings.clubs as Record<string, string>;
     const map = new Map<number, string>();
@@ -848,7 +903,6 @@ export function DoctorSuggestPanel({
     return map;
   }, [dataset.players, dictionary.settings.clubs]);
 
-  // Search results for "How to Get Player X?"
   const searchCandidates = useMemo(() => {
     const token = normalizeSearchToken(deferredUnlockSearch);
     if (!token) return [];
@@ -872,6 +926,36 @@ export function DoctorSuggestPanel({
     report.horizonGwsCount,
   ]);
 
+  // Curated position-filtered popular targets for Tab 3 (`Get Player`)
+  const filteredPopularTargets = useMemo(() => {
+    if (unlockPosFilter === 0) return report.popularTargets;
+    return dataset.players
+      .filter(
+        (p) =>
+          p.position.id === unlockPosFilter &&
+          !squadIdsSet.has(p.id) &&
+          !excludedIds.includes(p.id) &&
+          p.status === "a" &&
+          p.nowCost >= 45
+      )
+      .sort(
+        (a, b) =>
+          getPlayerGwXpts(b, gw) * 1.15 +
+          getPlayerHorizonXpts(b, gw, report.horizonGwsCount) -
+          (getPlayerGwXpts(a, gw) * 1.15 +
+            getPlayerHorizonXpts(a, gw, report.horizonGwsCount))
+      )
+      .slice(0, 6);
+  }, [
+    unlockPosFilter,
+    report.popularTargets,
+    dataset.players,
+    squadIdsSet,
+    excludedIds,
+    gw,
+    report.horizonGwsCount,
+  ]);
+
   const solverResult = useMemo(() => {
     if (selectedTargetId === null) return null;
     return solveTargetPlayerRoutes({
@@ -880,8 +964,18 @@ export function DoctorSuggestPanel({
       dataset,
       isFreeSetupGw,
       plannedChipsByGw,
+      userConstraints: doctorConstraints,
     });
-  }, [selectedTargetId, gwState, dataset, isFreeSetupGw, plannedChipsByGw]);
+  }, [
+    selectedTargetId,
+    gwState,
+    dataset,
+    isFreeSetupGw,
+    plannedChipsByGw,
+    doctorConstraints,
+  ]);
+
+  const primaryPlanMovesCount = report.comboPlans[0]?.movesCount ?? 1;
 
   const verdictContent = useMemo(() => {
     const v = dsCopy.verdict;
@@ -955,12 +1049,24 @@ export function DoctorSuggestPanel({
           body: v.maxFtBody,
           pillClass: "bg-gold text-navy-deep",
         };
-      case "roll_ft":
+      case "roll_ft": {
+        const wcNext =
+          report.plannedChipContext?.kind === "dead_end_wc" &&
+          report.plannedChipContext.chipGw === nextGw;
         return {
           title: v.rollFtTitle,
-          body: format(v.rollFtBody, { nextFt: report.nextGwFtIfRoll }),
+          body: wcNext
+            ? format(v.rollFtBodyWc, {
+                nextFt: report.nextGwFtIfRoll,
+                wcGw: nextGw,
+              })
+            : format(v.rollFtBody, {
+                nextGw,
+                nextFt: report.nextGwFtIfRoll,
+              }),
           pillClass: "bg-sky-bright text-navy-deep",
         };
+      }
       case "keep_squad":
         return {
           title: v.keepSquadTitle,
@@ -981,7 +1087,10 @@ export function DoctorSuggestPanel({
         };
       case "use_ft":
         return {
-          title: v.useFtTitle,
+          title:
+            primaryPlanMovesCount > 1
+              ? format(v.useFtTitleMulti, { count: primaryPlanMovesCount })
+              : v.useFtTitle,
           body: v.useFtBody,
           pillClass: "bg-pitch text-navy-deep",
         };
@@ -996,14 +1105,17 @@ export function DoctorSuggestPanel({
     report.crisisCount,
     report.nextGwFtIfRoll,
     report.horizonGwsCount,
+    report.plannedChipContext,
     gwState.bankTenths,
     gw,
+    nextGw,
+    primaryPlanMovesCount,
   ]);
 
   if (!gwState.isCompleteSquad) {
     return (
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        <div className="rounded-xl border border-dashed border-border bg-slate-50 p-6 text-center text-xs font-semibold leading-relaxed text-muted-foreground">
+      <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+        <div className="rounded-2xl border border-dashed border-border bg-slate-50 p-6 text-center text-xs font-semibold leading-relaxed text-muted-foreground">
           {marketCopy.smartEmptyIncomplete}
         </div>
       </div>
@@ -1042,10 +1154,10 @@ export function DoctorSuggestPanel({
         className={cn(
           "rounded-md px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold",
           hasShortfall
-            ? "bg-destructive/12 text-destructive"
+            ? "bg-danger/12 text-danger"
             : isRise
-              ? "bg-gold-soft text-navy"
-              : "bg-destructive/12 text-destructive"
+              ? "bg-gold-soft text-gold-strong"
+              : "bg-danger/12 text-danger"
         )}
       >
         {hasShortfall
@@ -1075,8 +1187,11 @@ export function DoctorSuggestPanel({
         : planKindLabel(plan.planKind, dsCopy.plans);
 
     return (
-      <div key={plan.id} className="doctor-plan-card rounded-2xl p-2.5 sm:p-3">
-        {/* Top Plan Header + 1-Tap Apply CTA */}
+      <div
+        key={plan.id}
+        className="doctor-plan-card doctor-panel-enter rounded-2xl p-3"
+      >
+        {/* Top Plan Header + Big Tactile Apply CTA */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="font-sans text-xs font-extrabold text-navy">
@@ -1110,15 +1225,15 @@ export function DoctorSuggestPanel({
                 }))
               )
             }
-            className="btn-tactile-pitch inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="btn-tactile-pitch inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            <Sparkles aria-hidden="true" className="size-3 shrink-0" />
+            <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
             <span>{dsCopy.plans.applyPlan}</span>
           </button>
         </div>
 
         {/* Transfer Legs */}
-        <div className="mt-2 space-y-2">
+        <div className="mt-2.5 space-y-2.5">
           {plan.legs.map((leg) => (
             <LegComparisonBlock
               key={`${leg.outPlayer.player.id}-${leg.inPlayer.id}`}
@@ -1133,68 +1248,92 @@ export function DoctorSuggestPanel({
           ))}
         </div>
 
-        {/* Footer Net Gain & Remaining Bank */}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-border/60 pt-2 text-[length:var(--text-gw-sub)] font-bold tabular-nums">
-          <div className="flex flex-wrap items-center gap-1.5">
+        {/* Clean 3-Column Impact Summary Strip */}
+        <div className="mt-2.5 grid grid-cols-3 gap-1.5 border-t border-border/70 pt-2.5 text-center tabular-nums">
+          <div className="rounded-xl bg-slate-50 px-2 py-1.5">
+            <span className="block text-[length:var(--text-gw-sub)] font-bold text-muted-foreground">
+              {format(dsCopy.plans.impactGwLabel, { gw })}
+            </span>
             <span
+              dir="ltr"
               className={cn(
-                "rounded-md px-1.5 py-0.5 font-extrabold",
-                netVal >= 0
-                  ? "bg-pitch-soft text-pitch-strong"
-                  : "bg-gold-soft text-gold-strong"
+                "mt-0.5 block font-heading text-xs font-extrabold",
+                plan.gwXiNetGain >= 0 ? "text-pitch-strong" : "text-gold-strong"
               )}
             >
-              {plan.horizonGwsCount > 1
-                ? format(dsCopy.plans.netHorizonBadge, {
-                    sign: netSign,
-                    pts: netVal.toFixed(1),
-                    gws: plan.horizonGwsCount,
-                  })
-                : format(dsCopy.plans.netSingleGwBadge, {
-                    sign: netSign,
-                    pts: netVal.toFixed(1),
-                    gw,
-                  })}
+              {format(dsCopy.roadmap.xiPts, {
+                pts: `${gwSign}${plan.gwXiNetGain.toFixed(1)}`,
+              })}
             </span>
-
-            {plan.horizonGwsCount > 1 ? (
-              <span className="text-muted-foreground">
-                {format(dsCopy.plans.gwImpactSub, {
-                  gw,
-                  sign: gwSign,
-                  pts: plan.gwXiNetGain.toFixed(1),
-                })}
-              </span>
-            ) : null}
           </div>
 
-          <span className="ms-auto whitespace-nowrap text-navy/80">
-            {format(dsCopy.plans.bankAfterSub, {
-              value: (plan.bankAfterTenths / 10).toFixed(1),
-            })}
-          </span>
+          <div className="rounded-xl bg-pitch-soft/75 px-2 py-1.5">
+            <span className="block text-[length:var(--text-gw-sub)] font-bold text-navy/80">
+              {plan.horizonGwsCount > 1
+                ? format(dsCopy.plans.impactHorizonLabel, {
+                    gws: plan.horizonGwsCount,
+                  })
+                : format(dsCopy.plans.impactGwLabel, { gw })}
+            </span>
+            <span
+              dir="ltr"
+              className={cn(
+                "mt-0.5 block font-heading text-xs font-extrabold",
+                netVal >= 0 ? "text-pitch-strong" : "text-gold-strong"
+              )}
+            >
+              {format(dsCopy.roadmap.xiPts, {
+                pts: `${netSign}${netVal.toFixed(1)}`,
+              })}
+            </span>
+          </div>
+
+          <div className="rounded-xl bg-slate-50 px-2 py-1.5">
+            <span className="block text-[length:var(--text-gw-sub)] font-bold text-muted-foreground">
+              {dsCopy.plans.impactBankLabel}
+            </span>
+            <span
+              dir="ltr"
+              className="mt-0.5 block font-heading text-xs font-extrabold text-navy"
+            >
+              {format(dictionary.planner.hud.bankValue, {
+                value: (plan.bankAfterTenths / 10).toFixed(1),
+              })}
+            </span>
+          </div>
         </div>
       </div>
     );
   };
 
+  const xrayActionBadgeCount = report.squadXray
+    ? report.squadXray.urgentCount + report.squadXray.sellCandidateCount
+    : 0;
+  const hasUrgentXrayFire = (report.squadXray?.urgentCount ?? 0) > 0;
+
+  const jumpToUnlockPlayer = (playerId: number) => {
+    setSelectedTargetId(playerId);
+    setUnlockSearch("");
+    setSubMode("unlock");
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      {/* Sub-Navigation Bar: `GW Strategy` vs `15-Man X-Ray` vs `Get Player` */}
-      <div className="shrink-0 border-b border-border bg-slate-50/75 px-3 py-2">
+      {/* Top 3-Tab Navigation: `GW Plan` | `My Squad` | `Get Player` */}
+      <div className="shrink-0 border-b border-border bg-slate-50/90 px-3 py-2">
         <div className="fdr-segmented-track grid grid-cols-3 gap-1 rounded-xl p-1">
           <button
             type="button"
             aria-pressed={subMode === "advice"}
             onClick={() => setSubMode("advice")}
             className={cn(
-              "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded-lg px-1.5 py-1 text-[length:var(--text-gw-sub)] font-extrabold transition-all",
+              "inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-chip-gw font-extrabold transition-all",
               subMode === "advice"
                 ? "fdr-pill-active-pitch"
                 : "text-navy/75 hover:text-navy"
             )}
           >
-            <Sparkles aria-hidden="true" className="size-3 shrink-0" />
+            <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
             <span className="truncate">{dsCopy.modeAdvice}</span>
           </button>
 
@@ -1203,25 +1342,26 @@ export function DoctorSuggestPanel({
             aria-pressed={subMode === "xray"}
             onClick={() => setSubMode("xray")}
             className={cn(
-              "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded-lg px-1.5 py-1 text-[length:var(--text-gw-sub)] font-extrabold transition-all",
+              "inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-chip-gw font-extrabold transition-all",
               subMode === "xray"
                 ? "fdr-pill-active-pitch"
                 : "text-navy/75 hover:text-navy"
             )}
           >
-            <Radar aria-hidden="true" className="size-3 shrink-0" />
+            <Users aria-hidden="true" className="size-3.5 shrink-0" />
             <span className="truncate">{dsCopy.modeXray}</span>
-            {report.squadXray &&
-            report.squadXray.urgentCount + report.squadXray.sellCandidateCount > 0 ? (
+            {xrayActionBadgeCount > 0 ? (
               <span
                 className={cn(
-                  "rounded-full px-1 py-0 text-[length:var(--text-gw-sub)] leading-tight font-extrabold tabular-nums",
+                  "inline-flex min-w-4.5 items-center justify-center rounded-full px-1 py-0 text-[length:var(--text-gw-sub)] leading-tight font-extrabold tabular-nums",
                   subMode === "xray"
-                    ? "bg-navy-deep/20 text-navy-deep"
-                    : "bg-gold-soft text-gold-strong"
+                    ? "bg-pitch text-navy-deep"
+                    : hasUrgentXrayFire
+                      ? "bg-danger/15 text-danger"
+                      : "bg-gold-soft text-gold-strong"
                 )}
               >
-                {report.squadXray.urgentCount + report.squadXray.sellCandidateCount}
+                {xrayActionBadgeCount}
               </span>
             ) : null}
           </button>
@@ -1231,282 +1371,53 @@ export function DoctorSuggestPanel({
             aria-pressed={subMode === "unlock"}
             onClick={() => setSubMode("unlock")}
             className={cn(
-              "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded-lg px-1.5 py-1 text-[length:var(--text-gw-sub)] font-extrabold transition-all",
+              "inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-chip-gw font-extrabold transition-all",
               subMode === "unlock"
                 ? "fdr-pill-active-pitch"
                 : "text-navy/75 hover:text-navy"
             )}
           >
-            <Compass aria-hidden="true" className="size-3 shrink-0" />
+            <Compass aria-hidden="true" className="size-3.5 shrink-0" />
             <span className="truncate">{dsCopy.modeUnlock}</span>
           </button>
         </div>
       </div>
 
-      {/* SUB-MODE 1: GAMEWEEK VERDICT, CAPTAINCY, COMBO PLANS & HOLD SHIELD */}
+      {/* ═══════════════════════════════════════════════════════════════════════
+          TAB 1: GW PLAN — 3-SECOND COMPREHENSION (STYLE -> DECISION -> CAPTAIN)
+         ═══════════════════════════════════════════════════════════════════════ */}
       {subMode === "advice" ? (
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-          {/* 1. Doctor's GW Verdict Banner */}
-          <div className="doctor-verdict-navy rounded-2xl p-3 text-white">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <span
-                className={cn(
-                  "rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold tracking-wide uppercase",
-                  verdictContent.pillClass
-                )}
-              >
-                {format(dsCopy.verdict.badge, { gw })}
-              </span>
-
-              <div className="flex items-center gap-1.5 text-[length:var(--text-gw-sub)] font-bold text-white/85 tabular-nums">
-                <span className="rounded-md bg-white/10 px-1.5 py-0.5">
-                  {format(dsCopy.verdict.ftPill, { count: report.ftRemaining })}
-                </span>
-                <span
-                  className={cn(
-                    "rounded-md px-1.5 py-0.5",
-                    gwState.bankTenths < 0
-                      ? "bg-danger/30 text-white"
-                      : "bg-white/10"
-                  )}
-                >
-                  {format(dsCopy.verdict.bankPill, {
-                    value: (gwState.bankTenths / 10).toFixed(1),
-                  })}
-                </span>
-              </div>
-            </div>
-
-            <h3 className="mt-2 font-sans text-sm font-extrabold text-white">
-              {verdictContent.title}
-            </h3>
-            <p className="mt-0.5 text-xs leading-relaxed text-white/80">
-              {verdictContent.body}
-            </p>
-
-            {/* 1-Tap Chip Activation CTA when Doctor Recommends Free Hit / Wildcard */}
-            {report.verdictKind === "crisis_chip" &&
-            report.recommendedChipCode &&
-            onActivateChip ? (
-              <div className="mt-2.5">
-                <button
-                  type="button"
-                  onClick={() => onActivateChip(report.recommendedChipCode!)}
-                  className="btn-tactile-pitch inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-                >
-                  <Zap aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span>
-                    {format(dsCopy.verdict.activateChipCta, {
-                      chip:
-                        report.recommendedChipCode === "wildcard"
-                          ? chipsCopy.names.wildcard
-                          : chipsCopy.names.freehit,
-                    })}
-                  </span>
-                </button>
-              </div>
-            ) : null}
-
-            {/* Planned-Chip Horizon Notice (Dead-End WC / Skip FH / Prep BB) */}
-            {report.plannedChipContext ? (
-              <div className="mt-2 flex items-start gap-1.5 rounded-xl border border-gold/35 bg-gold/15 px-2.5 py-1.5 text-[length:var(--text-gw-sub)] leading-snug font-bold text-white/95">
-                <Zap
-                  aria-hidden="true"
-                  className="mt-0.5 size-3.5 shrink-0 text-gold"
-                />
-                <span>
-                  {report.plannedChipContext.kind === "dead_end_wc"
-                    ? format(dsCopy.plannedChip.deadEndWc, {
-                        gw: report.plannedChipContext.chipGw,
-                        gws: report.horizonGwsCount,
-                      })
-                    : report.plannedChipContext.kind === "skip_fh"
-                      ? format(dsCopy.plannedChip.skipFh, {
-                          gw: report.plannedChipContext.chipGw,
-                        })
-                      : format(dsCopy.plannedChip.prepBb, {
-                          gw: report.plannedChipContext.chipGw,
-                        })}
-                </span>
-              </div>
-            ) : null}
-
-            {/* Multi-GW Roll -> Free 2-Move Lookahead Callout */}
-            {report.rollIntoNextGwTip ? (
-              <div className="mt-2 rounded-xl border border-sky-bright/35 bg-sky-bright/12 px-2.5 py-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[length:var(--text-gw-sub)] font-extrabold text-sky-bright">
-                    {format(dsCopy.rollLookahead.badge, {
-                      nextGw: report.rollIntoNextGwTip.nextGw,
-                      ft: report.rollIntoNextGwTip.nextGwFreeTransfers,
-                    })}
-                  </span>
-                  {report.rollIntoNextGwTip.hasDgwTarget ? (
-                    <span className="rounded-md bg-pitch px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-navy-deep">
-                      {dsCopy.rollLookahead.dgwTag}
-                    </span>
-                  ) : null}
-                </div>
-                <p className="mt-0.5 text-[length:var(--text-gw-sub)] leading-snug font-semibold text-white/90">
-                  {format(dsCopy.rollLookahead.body, {
-                    nextGw: report.rollIntoNextGwTip.nextGw,
-                    moves: report.rollIntoNextGwTip.legs
-                      .map(
-                        (leg) =>
-                          `${leg.outPlayer.webName} → ${leg.inPlayer.webName}`
-                      )
-                      .join(" + "),
-                    gain: report.rollIntoNextGwTip.nextGwHorizonGain.toFixed(1),
-                  })}
-                </p>
-              </div>
-            ) : null}
-
-            {/* Free Bench Fix Callout (Before Spending Any Transfer!) */}
-            {report.benchCoverTip ? (
-              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-pitch/35 bg-white/10 px-2.5 py-2">
-                <div className="min-w-0 flex-1">
-                  <span className="block text-[length:var(--text-gw-sub)] font-extrabold text-pitch">
-                    {dsCopy.benchTip.badge}
-                  </span>
-                  <p className="mt-0.5 text-[length:var(--text-gw-sub)] leading-snug font-semibold text-white/90">
-                    {format(dsCopy.benchTip.body, {
-                      benchIn: report.benchCoverTip.benchIn.player.webName,
-                      inPts: report.benchCoverTip.benchIn.gwXpts.toFixed(1),
-                      starterOut: report.benchCoverTip.starterOut.player.webName,
-                      outPts: report.benchCoverTip.starterOut.gwXpts.toFixed(1),
-                    })}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    onSwapStarterBench(
-                      report.benchCoverTip!.starterOut.player.id,
-                      report.benchCoverTip!.benchIn.player.id
-                    )
-                  }
-                  className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-lg bg-pitch px-2.5 text-chip-gw font-extrabold text-navy-deep transition-colors hover:bg-pitch-hover"
-                >
-                  {dsCopy.benchTip.action}
-                </button>
-              </div>
-            ) : null}
-          </div>
-
-          {/* 1.5 Strategy Mode Selector + Active Lock/Exclude Chips + MILP Status */}
-          {onChangeDoctorStyle || hasActiveFilters || isMilpLoading || report.milpSummary ? (
+        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-3.5">
+          {/* Strategy Selector ABOVE the Verdict (Clear Cause -> Effect) */}
+          {onChangeDoctorStyle || hasActiveFilters ? (
             <div className="space-y-2">
               {onChangeDoctorStyle ? (
-                <div className="flex items-center justify-between gap-2">
-                  <div className="fdr-segmented-track grid flex-1 grid-cols-3 gap-1 rounded-xl p-0.5">
-                    {(
-                      [
-                        { id: "safe", label: dsCopy.controls.styleSafe },
-                        { id: "balanced", label: dsCopy.controls.styleBalanced },
-                        { id: "differential", label: dsCopy.controls.styleDifferential },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        aria-pressed={activeStyle === opt.id}
-                        onClick={() => onChangeDoctorStyle(opt.id)}
-                        className={cn(
-                          "inline-flex h-7 cursor-pointer items-center justify-center rounded-lg px-2 text-[length:var(--text-gw-sub)] font-extrabold transition-all",
-                          activeStyle === opt.id
-                            ? "fdr-pill-active text-white"
-                            : "text-navy/70 hover:text-navy"
-                        )}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {isMilpLoading ? (
-                <div className="flex items-center gap-1.5 px-1 text-[length:var(--text-gw-sub)] font-bold text-navy/75">
-                  <Sparkles aria-hidden="true" className="size-3 shrink-0 animate-pulse text-pitch-strong" />
-                  <span>{dsCopy.controls.milpOptimizing}</span>
-                </div>
-              ) : report.milpSummary && report.milpSummary.roadmap.length >= 2 ? (
-                <div className="rounded-xl border border-border/80 bg-slate-50/80">
-                  <button
-                    type="button"
-                    aria-expanded={roadmapOpen}
-                    onClick={() => setRoadmapOpen((v) => !v)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-2 text-start text-[length:var(--text-gw-sub)] font-extrabold text-navy transition-colors hover:bg-slate-100/80"
-                  >
-                    <span className="inline-flex min-w-0 items-center gap-1.5">
-                      <Route aria-hidden="true" className="size-3.5 shrink-0 text-pitch-strong" />
-                      <span className="truncate">
-                        {report.milpSummary.totalHorizonXiNetGain !== 0
-                          ? format(dsCopy.roadmap.toggleOpen, {
-                              gws: report.milpSummary.roadmap.length,
-                              sign: report.milpSummary.totalHorizonXiNetGain >= 0 ? "+" : "",
-                              pts: report.milpSummary.totalHorizonXiNetGain.toFixed(1),
-                            })
-                          : format(dsCopy.roadmap.toggleOpenFlat, {
-                              gws: report.milpSummary.roadmap.length,
-                            })}
-                      </span>
-                    </span>
-                    {roadmapOpen ? (
-                      <ChevronUp aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-                    ) : (
-                      <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-                    )}
-                  </button>
-
-                  {roadmapOpen ? (
-                    <div className="divide-y divide-border/60 border-t border-border/60 px-2.5 py-1.5">
-                      {report.milpSummary.roadmap.map((step) => (
-                        <div
-                          key={step.gameweekId}
-                          className="flex items-start justify-between gap-2 py-1.5 text-[length:var(--text-gw-sub)]"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span className="font-heading font-extrabold text-navy">
-                                {format(dsCopy.roadmap.gwLabel, { gw: step.gameweekId })}
-                              </span>
-                              <span className="rounded-xs bg-navy/8 px-1 py-0.5 font-bold text-navy/80 tabular-nums">
-                                {format(dsCopy.roadmap.ftBadge, { count: step.freeTransfersBefore })}
-                              </span>
-                              {step.hitsTaken > 0 ? (
-                                <span className="rounded-xs bg-gold-soft px-1 py-0.5 font-extrabold text-gold-strong tabular-nums">
-                                  {format(dsCopy.roadmap.hitBadge, { cost: step.hitsTaken * 4 })}
-                                </span>
-                              ) : null}
-                            </div>
-                            <p className="mt-0.5 truncate font-semibold text-navy/85">
-                              {step.moves.length === 0
-                                ? dsCopy.roadmap.rollLabel
-                                : step.moves
-                                    .map((m) => `${m.outPlayer.webName} → ${m.inPlayer.webName}`)
-                                    .join(" + ")}
-                            </p>
-                          </div>
-
-                          <div className="shrink-0 text-end tabular-nums">
-                            <span className="block font-heading font-extrabold text-pitch-strong">
-                              {format(dsCopy.roadmap.xiPts, {
-                                pts: step.projectedXiXpts.toFixed(1),
-                              })}
-                            </span>
-                            {step.captainName ? (
-                              <span className="block truncate font-semibold text-muted-foreground">
-                                {format(dsCopy.roadmap.captainTag, { name: step.captainName })}
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
+                <div className="fdr-segmented-track grid grid-cols-3 gap-1 rounded-xl p-0.5">
+                  {(
+                    [
+                      { id: "safe", label: dsCopy.controls.styleSafe },
+                      { id: "balanced", label: dsCopy.controls.styleBalanced },
+                      {
+                        id: "differential",
+                        label: dsCopy.controls.styleDifferential,
+                      },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={activeStyle === opt.id}
+                      onClick={() => onChangeDoctorStyle(opt.id)}
+                      className={cn(
+                        "inline-flex h-8 cursor-pointer items-center justify-center rounded-lg px-2 text-chip-gw font-extrabold transition-all",
+                        activeStyle === opt.id
+                          ? "fdr-pill-active text-white"
+                          : "text-navy/70 hover:text-navy"
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               ) : null}
 
@@ -1520,10 +1431,17 @@ export function DoctorSuggestPanel({
                         key={`lock-${pid}`}
                         type="button"
                         onClick={() => onToggleDoctorLock?.(pid)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-navy/20 bg-navy/8 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-navy transition-colors hover:bg-navy/15"
+                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-navy/20 bg-navy/8 px-2 text-[length:var(--text-gw-sub)] font-extrabold text-navy transition-colors hover:bg-navy/15"
                       >
-                        <Lock aria-hidden="true" className="size-2.5 text-pitch-strong" />
-                        <span>{format(dsCopy.controls.lockedChip, { name: p.webName })}</span>
+                        <Lock
+                          aria-hidden="true"
+                          className="size-2.5 text-pitch-strong"
+                        />
+                        <span>
+                          {format(dsCopy.controls.lockedChip, {
+                            name: p.webName,
+                          })}
+                        </span>
                         <X aria-hidden="true" className="size-2.5 opacity-70" />
                       </button>
                     );
@@ -1536,10 +1454,14 @@ export function DoctorSuggestPanel({
                         key={`excl-${pid}`}
                         type="button"
                         onClick={() => onToggleDoctorExclude?.(pid)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-danger/25 bg-danger/10 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-danger transition-colors hover:bg-danger/15"
+                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-danger/25 bg-danger/10 px-2 text-[length:var(--text-gw-sub)] font-extrabold text-danger transition-colors hover:bg-danger/15"
                       >
                         <Ban aria-hidden="true" className="size-2.5" />
-                        <span>{format(dsCopy.controls.excludedChip, { name: p.webName })}</span>
+                        <span>
+                          {format(dsCopy.controls.excludedChip, {
+                            name: p.webName,
+                          })}
+                        </span>
                         <X aria-hidden="true" className="size-2.5 opacity-70" />
                       </button>
                     );
@@ -1555,49 +1477,538 @@ export function DoctorSuggestPanel({
                   ) : null}
                 </div>
               ) : null}
-
-              {/* 1-Tap Entry Strip into Full 15-Player Squad X-Ray */}
-              {report.squadXray ? (
-                <button
-                  type="button"
-                  onClick={() => setSubMode("xray")}
-                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border/80 bg-slate-50/85 px-2.5 py-2 text-start text-[length:var(--text-gw-sub)] font-extrabold text-navy transition-colors hover:bg-slate-100/90"
-                >
-                  <span className="inline-flex min-w-0 items-center gap-1.5">
-                    <Radar aria-hidden="true" className="size-3.5 shrink-0 text-pitch-strong" />
-                    <span className="truncate">
-                      {format(dsCopy.xray.quickLink, {
-                        sell:
-                          report.squadXray.urgentCount +
-                          report.squadXray.sellCandidateCount,
-                        hold:
-                          report.squadXray.holdCount + report.squadXray.coreCount,
-                      })}
-                    </span>
-                  </span>
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="size-3.5 shrink-0 text-muted-foreground rtl:rotate-180"
-                  />
-                </button>
-              ) : null}
             </div>
           ) : null}
 
-          {/* 2. Compact Captaincy Hub: Normal vs Differential */}
+          {/* ZONE 1 & 2: Calm Analyzing State (~120ms MILP) OR Final Unified Decision */}
+          {isMilpLoading ? (
+            <div className="doctor-verdict-navy rounded-2xl p-4 text-white">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-pitch/20 px-2 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-pitch">
+                  <Sparkles
+                    aria-hidden="true"
+                    className="size-3 animate-pulse"
+                  />
+                  <span>{format(dsCopy.verdict.badge, { gw })}</span>
+                </span>
+                <div className="flex items-center gap-1.5 text-[length:var(--text-gw-sub)] font-bold text-white/80 tabular-nums">
+                  <span className="rounded-md bg-white/10 px-1.5 py-0.5">
+                    {format(dsCopy.verdict.ftPill, {
+                      count: report.ftRemaining,
+                    })}
+                  </span>
+                  <span className="rounded-md bg-white/10 px-1.5 py-0.5">
+                    {format(dsCopy.verdict.bankPill, {
+                      value: (gwState.bankTenths / 10).toFixed(1),
+                    })}
+                  </span>
+                </div>
+              </div>
+              <p className="mt-3 font-sans text-sm font-extrabold text-white">
+                {dsCopy.controls.milpOptimizing}
+              </p>
+              <p className="mt-0.5 text-xs text-white/75">
+                {dsCopy.controls.milpOptimizingSub}
+              </p>
+              <div className="doctor-analyzing-shimmer mt-3 h-2 w-full rounded-full bg-white/10" />
+            </div>
+          ) : (
+            <div className="doctor-panel-enter space-y-3">
+              {/* 1. Hero Decision Banner */}
+              <div className="doctor-verdict-navy rounded-2xl p-3.5 text-white">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span
+                    className={cn(
+                      "rounded-md px-2 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold tracking-wide uppercase",
+                      verdictContent.pillClass
+                    )}
+                  >
+                    {format(dsCopy.verdict.badge, { gw })}
+                  </span>
+
+                  <div className="flex items-center gap-1.5 text-[length:var(--text-gw-sub)] font-bold text-white/90 tabular-nums">
+                    <span className="rounded-md bg-white/12 px-2 py-0.5">
+                      {format(dsCopy.verdict.ftPill, {
+                        count: report.ftRemaining,
+                      })}
+                    </span>
+                    <span
+                      className={cn(
+                        "rounded-md px-2 py-0.5",
+                        gwState.bankTenths < 0
+                          ? "bg-danger/35 text-white"
+                          : "bg-white/12"
+                      )}
+                    >
+                      {format(dsCopy.verdict.bankPill, {
+                        value: (gwState.bankTenths / 10).toFixed(1),
+                      })}
+                    </span>
+                  </div>
+                </div>
+
+                <h3 className="mt-2.5 font-sans text-base leading-snug font-extrabold text-white">
+                  {verdictContent.title}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-white/80">
+                  {verdictContent.body}
+                </p>
+
+                {/* 1-Tap Chip Activation CTA on Crisis Chip */}
+                {report.verdictKind === "crisis_chip" &&
+                report.recommendedChipCode &&
+                onActivateChip ? (
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      onClick={() => onActivateChip(report.recommendedChipCode!)}
+                      className="btn-tactile-pitch inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    >
+                      <Zap aria-hidden="true" className="size-3.5 shrink-0" />
+                      <span>
+                        {format(dsCopy.verdict.activateChipCta, {
+                          chip:
+                            report.recommendedChipCode === "wildcard"
+                              ? chipsCopy.names.wildcard
+                              : chipsCopy.names.freehit,
+                        })}
+                      </span>
+                    </button>
+                  </div>
+                ) : null}
+
+                {/* Planned-Chip Horizon Notice */}
+                {report.plannedChipContext ? (
+                  <div className="mt-2.5 flex items-start gap-1.5 rounded-xl border border-gold/35 bg-gold/15 px-2.5 py-2 text-chip-gw leading-snug font-bold text-white/95">
+                    <Zap
+                      aria-hidden="true"
+                      className="mt-0.5 size-3.5 shrink-0 text-gold"
+                    />
+                    <span>
+                      {report.plannedChipContext.kind === "dead_end_wc"
+                        ? format(dsCopy.plannedChip.deadEndWc, {
+                            gw: report.plannedChipContext.chipGw,
+                            gws: report.horizonGwsCount,
+                          })
+                        : report.plannedChipContext.kind === "skip_fh"
+                          ? format(dsCopy.plannedChip.skipFh, {
+                              gw: report.plannedChipContext.chipGw,
+                            })
+                          : format(dsCopy.plannedChip.prepBb, {
+                              gw: report.plannedChipContext.chipGw,
+                            })}
+                    </span>
+                  </div>
+                ) : null}
+
+                {/* Free Bench Solution Callout (Always Checked First!) */}
+                {report.benchCoverTip ? (
+                  <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-pitch/35 bg-white/10 px-2.5 py-2">
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-[length:var(--text-gw-sub)] font-extrabold text-pitch">
+                        {dsCopy.benchTip.badge}
+                      </span>
+                      <p className="mt-0.5 text-chip-gw leading-snug font-semibold text-white/95">
+                        {format(dsCopy.benchTip.body, {
+                          benchIn: report.benchCoverTip.benchIn.player.webName,
+                          inPts: report.benchCoverTip.benchIn.gwXpts.toFixed(1),
+                          starterOut:
+                            report.benchCoverTip.starterOut.player.webName,
+                          outPts:
+                            report.benchCoverTip.starterOut.gwXpts.toFixed(1),
+                        })}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSwapStarterBench(
+                          report.benchCoverTip!.starterOut.player.id,
+                          report.benchCoverTip!.benchIn.player.id
+                        )
+                      }
+                      className="btn-tactile-pitch inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg px-2.5 text-chip-gw font-extrabold transition-all active:translate-y-px active:scale-[0.985]"
+                    >
+                      {dsCopy.benchTip.action}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* 2A. Active Wildcard / Free Hit Full 15-Player Rebuild Card */}
+              {report.chipRebuildPlan && report.chipRebuildPlan.movesCount > 0
+                ? (() => {
+                    const rebuild = report.chipRebuildPlan;
+                    const gwGainSign = rebuild.gwXiNetGain >= 0 ? "+" : "";
+                    const horGainSign =
+                      rebuild.horizonXiNetGain >= 0 ? "+" : "";
+                    const shownChanges = rebuild.topChanges.slice(0, 5);
+                    const remainingSwaps = Math.max(
+                      0,
+                      rebuild.movesCount - shownChanges.length
+                    );
+                    return (
+                      <section className="doctor-plan-card rounded-2xl border border-pitch-strong/35 p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-pitch-soft px-2 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong">
+                              <Layers
+                                aria-hidden="true"
+                                className="size-3 shrink-0"
+                              />
+                              <span>
+                                {rebuild.chip === "wildcard"
+                                  ? dsCopy.rebuild.wcBadge
+                                  : format(dsCopy.rebuild.fhBadge, { gw })}
+                              </span>
+                            </span>
+                            <p className="mt-1.5 text-xs font-extrabold text-navy tabular-nums">
+                              {format(dsCopy.rebuild.summary, {
+                                moves: rebuild.movesCount,
+                                kept: rebuild.keptCount,
+                              })}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => onExecuteComboMoves(rebuild.moves)}
+                            className="btn-tactile-pitch inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                          >
+                            <Sparkles
+                              aria-hidden="true"
+                              className="size-3.5 shrink-0"
+                            />
+                            <span>{dsCopy.rebuild.applyRebuild}</span>
+                          </button>
+                        </div>
+
+                        {shownChanges.length > 0 ? (
+                          <div className="mt-2.5 space-y-1.5">
+                            {shownChanges.map((ch) => (
+                              <div
+                                key={`rb-${ch.outPlayer.id}-${ch.inPlayer.id}`}
+                                className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-slate-50/80 px-2.5 py-1.5 text-chip-gw"
+                              >
+                                <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                                  <span
+                                    dir="ltr"
+                                    className="truncate font-bold text-muted-foreground line-through"
+                                  >
+                                    {ch.outPlayer.webName}
+                                  </span>
+                                  <ArrowRight
+                                    aria-hidden="true"
+                                    className="size-3 shrink-0 text-pitch-strong rtl:rotate-180"
+                                  />
+                                  <span
+                                    dir="ltr"
+                                    className="truncate font-extrabold text-navy"
+                                  >
+                                    {ch.inPlayer.webName}
+                                  </span>
+                                </div>
+                                <span
+                                  dir="ltr"
+                                  className="shrink-0 font-heading font-extrabold text-pitch-strong tabular-nums"
+                                >
+                                  {rebuild.horizonGwsCount > 1
+                                    ? `${ch.horizonDelta >= 0 ? "+" : ""}${ch.horizonDelta.toFixed(1)}`
+                                    : `${ch.gwDelta >= 0 ? "+" : ""}${ch.gwDelta.toFixed(1)}`}
+                                </span>
+                              </div>
+                            ))}
+                            {remainingSwaps > 0 ? (
+                              <p className="px-1 text-chip-gw font-bold text-muted-foreground">
+                                {format(dsCopy.rebuild.moreSwaps, {
+                                  count: remainingSwaps,
+                                })}
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
+
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-border/60 pt-2.5 text-chip-gw font-bold tabular-nums">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-md bg-pitch-soft px-2 py-0.5 font-extrabold text-pitch-strong">
+                              {rebuild.horizonGwsCount > 1
+                                ? format(dsCopy.plans.netHorizonBadge, {
+                                    sign: horGainSign,
+                                    pts: rebuild.horizonXiNetGain.toFixed(1),
+                                    gws: rebuild.horizonGwsCount,
+                                  })
+                                : format(dsCopy.plans.netSingleGwBadge, {
+                                    sign: gwGainSign,
+                                    pts: rebuild.gwXiNetGain.toFixed(1),
+                                    gw,
+                                  })}
+                            </span>
+                            {rebuild.horizonGwsCount > 1 ? (
+                              <span className="text-muted-foreground">
+                                {format(dsCopy.plans.gwImpactSub, {
+                                  gw,
+                                  sign: gwGainSign,
+                                  pts: rebuild.gwXiNetGain.toFixed(1),
+                                })}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <div className="ms-auto flex items-center gap-2 whitespace-nowrap text-navy/80">
+                            <span>
+                              {format(dsCopy.rebuild.benchCost, {
+                                value: (rebuild.benchCostTenths / 10).toFixed(1),
+                              })}
+                            </span>
+                            <span>
+                              {format(dsCopy.plans.bankAfterSub, {
+                                value: (rebuild.bankAfterTenths / 10).toFixed(1),
+                              })}
+                            </span>
+                          </div>
+                        </div>
+                      </section>
+                    );
+                  })()
+                : null}
+
+              {/* 2B. Recommended Transfer Card (When Acting Now) */}
+              {!report.chipRebuildPlan && report.comboPlans.length > 0 ? (
+                <section className="space-y-2">
+                  {report.comboPlans.map((plan) => renderPlanCard(plan))}
+                </section>
+              ) : null}
+
+              {/* 2C. Next-GW Preview Card (When Rolling FT — Crisp, Accurate Copy!) */}
+              {!report.chipRebuildPlan &&
+              report.comboPlans.length === 0 &&
+              report.rollIntoNextGwTip ? (
+                <section className="doctor-roll-preview rounded-2xl p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-sky-soft px-2 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-sky-strong">
+                        {format(dsCopy.rollLookahead.badge, {
+                          nextGw: report.rollIntoNextGwTip.nextGw,
+                          ft: report.rollIntoNextGwTip.nextGwFreeTransfers,
+                        })}
+                      </span>
+                      {report.rollIntoNextGwTip.hasDgwTarget ? (
+                        <span className="rounded-md bg-pitch-soft px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong">
+                          {dsCopy.rollLookahead.dgwTag}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span
+                      dir="ltr"
+                      className="rounded-md bg-pitch-soft px-2 py-0.5 font-heading text-chip-gw font-extrabold text-pitch-strong tabular-nums"
+                    >
+                      {format(dsCopy.rollLookahead.gainBadge, {
+                        gain: report.rollIntoNextGwTip.nextGwHorizonGain.toFixed(
+                          1
+                        ),
+                      })}
+                    </span>
+                  </div>
+
+                  <p className="mt-2 text-xs leading-snug font-semibold text-navy/85">
+                    {report.rollIntoNextGwTip.rollReasonKind ===
+                    "preserve_for_wc"
+                      ? format(dsCopy.rollLookahead.bodyPreserveWc, {
+                          nextGw: report.rollIntoNextGwTip.nextGw,
+                          ft: report.rollIntoNextGwTip.nextGwFreeTransfers,
+                        })
+                      : report.rollIntoNextGwTip.rollReasonKind ===
+                          "unlock_combo"
+                        ? format(dsCopy.rollLookahead.bodyUnlockCombo, {
+                            nextGw: report.rollIntoNextGwTip.nextGw,
+                            ft: report.rollIntoNextGwTip.nextGwFreeTransfers,
+                            count: report.rollIntoNextGwTip.legs.length,
+                          })
+                        : format(dsCopy.rollLookahead.bodyBetterEntry, {
+                            nextGw: report.rollIntoNextGwTip.nextGw,
+                            ft: report.rollIntoNextGwTip.nextGwFreeTransfers,
+                          })}
+                  </p>
+
+                  {report.rollIntoNextGwTip.legs.length > 0 ? (
+                    <div className="mt-2 space-y-1.5">
+                      {report.rollIntoNextGwTip.legs.map((leg) => (
+                        <div
+                          key={`roll-${leg.outPlayer.id}-${leg.inPlayer.id}`}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-white px-2.5 py-1.5 text-xs"
+                        >
+                          <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                            <span
+                              dir="ltr"
+                              className="truncate font-bold text-muted-foreground line-through"
+                            >
+                              {leg.outPlayer.webName}
+                            </span>
+                            <ArrowRight
+                              aria-hidden="true"
+                              className="size-3.5 shrink-0 text-sky-strong rtl:rotate-180"
+                            />
+                            <span
+                              dir="ltr"
+                              className="truncate font-extrabold text-navy"
+                            >
+                              {leg.inPlayer.webName}
+                            </span>
+                          </span>
+                          <TeamBadge
+                            code={leg.inPlayer.team.code}
+                            shortName={leg.inPlayer.team.shortName}
+                            className="size-4 shrink-0"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </section>
+              ) : null}
+
+              {/* 2D. Clean Calm Note When Rolling with Zero Pending Moves */}
+              {!report.chipRebuildPlan &&
+              report.comboPlans.length === 0 &&
+              !report.rollIntoNextGwTip &&
+              (report.verdictKind === "roll_ft" ||
+                report.verdictKind === "keep_squad" ||
+                report.verdictKind === "avoid_hit") ? (
+                <div className="flex items-center gap-2 rounded-xl border border-border/80 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-navy/80">
+                  <ShieldCheck
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-pitch-strong"
+                  />
+                  <span>{format(dsCopy.plans.rollCleanNote, { gw })}</span>
+                </div>
+              ) : null}
+
+              {/* 2E. Progressive Disclosure: 5-GW Roadmap Accordion */}
+              {report.milpSummary && report.milpSummary.roadmap.length >= 2 ? (
+                <div className="overflow-hidden rounded-xl border border-border/80 bg-slate-50/80">
+                  <button
+                    type="button"
+                    aria-expanded={roadmapOpen}
+                    onClick={() => setRoadmapOpen((v) => !v)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-start text-chip-gw font-extrabold text-navy transition-colors hover:bg-slate-100/80"
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <Route
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 text-pitch-strong"
+                      />
+                      <span className="truncate">
+                        {report.milpSummary.totalHorizonXiNetGain !== 0
+                          ? format(dsCopy.roadmap.toggleOpen, {
+                              gws: report.milpSummary.roadmap.length,
+                              sign:
+                                report.milpSummary.totalHorizonXiNetGain >= 0
+                                  ? "+"
+                                  : "",
+                              pts: report.milpSummary.totalHorizonXiNetGain.toFixed(
+                                1
+                              ),
+                            })
+                          : format(dsCopy.roadmap.toggleOpenFlat, {
+                              gws: report.milpSummary.roadmap.length,
+                            })}
+                      </span>
+                    </span>
+                    {roadmapOpen ? (
+                      <ChevronUp
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-muted-foreground"
+                      />
+                    ) : (
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-muted-foreground"
+                      />
+                    )}
+                  </button>
+
+                  <div
+                    className="doctor-accordion-grid"
+                    data-open={roadmapOpen ? "true" : "false"}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="divide-y divide-border/60 border-t border-border/60 bg-white px-3 py-1">
+                        {report.milpSummary.roadmap.map((step) => (
+                          <div
+                            key={step.gameweekId}
+                            className="flex items-start justify-between gap-2 py-2 text-chip-gw"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span className="font-heading font-extrabold text-navy">
+                                  {format(dsCopy.roadmap.gwLabel, {
+                                    gw: step.gameweekId,
+                                  })}
+                                </span>
+                                <span className="rounded-xs bg-navy/8 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-bold text-navy/80 tabular-nums">
+                                  {format(dsCopy.roadmap.ftBadge, {
+                                    count: step.freeTransfersBefore,
+                                  })}
+                                </span>
+                                {step.hitsTaken > 0 ? (
+                                  <span className="rounded-xs bg-gold-soft px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-gold-strong tabular-nums">
+                                    {format(dsCopy.roadmap.hitBadge, {
+                                      cost: step.hitsTaken * 4,
+                                    })}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="mt-0.5 truncate font-semibold text-navy/85">
+                                {step.moves.length === 0
+                                  ? dsCopy.roadmap.rollLabel
+                                  : step.moves
+                                      .map(
+                                        (m) =>
+                                          `${m.outPlayer.webName} → ${m.inPlayer.webName}`
+                                      )
+                                      .join(" + ")}
+                              </p>
+                            </div>
+
+                            <div className="shrink-0 text-end tabular-nums">
+                              <span className="block font-heading font-extrabold text-pitch-strong">
+                                {format(dsCopy.roadmap.xiPts, {
+                                  pts: step.projectedXiXpts.toFixed(1),
+                                })}
+                              </span>
+                              {step.captainName ? (
+                                <span className="block truncate text-[length:var(--text-gw-sub)] font-semibold text-muted-foreground">
+                                  {format(dsCopy.roadmap.captainTag, {
+                                    name: step.captainName,
+                                  })}
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
+
+          {/* ZONE 3: GW CAPTAINCY & SMART VICE-CAPTAIN */}
           {report.captaincy.normal || report.captaincy.aggressive ? (
-            <section className="space-y-1.5">
+            <section className="space-y-2">
               <div className="flex items-center gap-1.5 px-0.5">
                 <Crown
                   aria-hidden="true"
-                  className="size-3.5 shrink-0 text-gold-strong"
+                  className="size-4 shrink-0 text-gold-strong"
                 />
                 <h4 className="font-sans text-xs font-extrabold text-navy">
                   {format(dsCopy.captaincy.heading, { gw })}
                 </h4>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 {report.captaincy.normal ? (
                   <CaptainPickCard
                     pick={report.captaincy.normal}
@@ -1614,645 +2025,724 @@ export function DoctorSuggestPanel({
                     onOpenPlayerDossier={onOpenPlayerDossier}
                   />
                 ) : report.captaincy.normal ? (
-                  <div className="doctor-cap-diff flex min-w-0 flex-col justify-between rounded-xl p-2.5">
+                  <div className="doctor-cap-alt flex min-w-0 flex-col justify-between rounded-2xl p-2.5">
                     <div>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-sky-soft px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-sky-strong">
-                        <Flame aria-hidden="true" className="size-2.5 shrink-0" />
-                        <span>{dsCopy.captaincy.aggressiveBadge}</span>
+                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-200/80 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-navy">
+                        <ShieldCheck
+                          aria-hidden="true"
+                          className="size-3 shrink-0"
+                        />
+                        <span>{dsCopy.captaincy.alternativeBadge}</span>
                       </span>
-                      <p className="mt-2 font-sans text-xs font-extrabold text-navy">
+                      <p className="mt-2.5 font-sans text-xs font-extrabold text-navy">
                         {dsCopy.captaincy.noSafeDiffTitle}
                       </p>
-                      <p className="mt-1 text-[length:var(--text-gw-sub)] leading-snug font-medium text-muted-foreground">
+                      <p className="mt-1 text-chip-gw leading-snug font-medium text-muted-foreground">
                         {dsCopy.captaincy.noSafeDiffBody}
                       </p>
                     </div>
                   </div>
                 ) : null}
               </div>
-            </section>
-          ) : null}
 
-          {/* 2.5 Full Wildcard / Free Hit 15-Player Rebuild Card */}
-          {report.chipRebuildPlan && report.chipRebuildPlan.movesCount > 0 ? (() => {
-            const rebuild = report.chipRebuildPlan;
-            const gwGainSign = rebuild.gwXiNetGain >= 0 ? "+" : "";
-            const horGainSign = rebuild.horizonXiNetGain >= 0 ? "+" : "";
-            const shownChanges = rebuild.topChanges.slice(0, 5);
-            const remainingSwaps = Math.max(
-              0,
-              rebuild.movesCount - shownChanges.length
-            );
-            return (
-              <section className="doctor-plan-card rounded-2xl border border-pitch-strong/35 p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-pitch-soft px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong">
-                      <Layers aria-hidden="true" className="size-3 shrink-0" />
-                      <span>
-                        {rebuild.chip === "wildcard"
-                          ? dsCopy.rebuild.wcBadge
-                          : format(dsCopy.rebuild.fhBadge, { gw })}
-                      </span>
-                    </span>
-                    <p className="mt-1 text-xs font-extrabold text-navy tabular-nums">
-                      {format(dsCopy.rebuild.summary, {
-                        moves: rebuild.movesCount,
-                        kept: rebuild.keptCount,
-                      })}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onExecuteComboMoves(rebuild.moves)}
-                    className="btn-tactile-pitch inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-                  >
-                    <Sparkles aria-hidden="true" className="size-3 shrink-0" />
-                    <span>{dsCopy.rebuild.applyRebuild}</span>
-                  </button>
-                </div>
-
-                {/* Top Headline Swaps */}
-                {shownChanges.length > 0 ? (
-                  <div className="mt-2 space-y-1">
-                    {shownChanges.map((ch) => (
-                      <div
-                        key={`rb-${ch.outPlayer.id}-${ch.inPlayer.id}`}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-slate-50/80 px-2 py-1 text-[length:var(--text-gw-sub)]"
-                      >
-                        <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                          <span
-                            dir="ltr"
-                            className="truncate font-bold text-muted-foreground line-through"
-                          >
-                            {ch.outPlayer.webName}
-                          </span>
-                          <ArrowRight
-                            aria-hidden="true"
-                            className="size-3 shrink-0 text-pitch-strong rtl:rotate-180"
-                          />
-                          <span
-                            dir="ltr"
-                            className="truncate font-extrabold text-navy"
-                          >
-                            {ch.inPlayer.webName}
-                          </span>
-                        </div>
-                        <span
-                          dir="ltr"
-                          className="shrink-0 font-heading font-extrabold text-pitch-strong tabular-nums"
-                        >
-                          {rebuild.horizonGwsCount > 1
-                            ? `${ch.horizonDelta >= 0 ? "+" : ""}${ch.horizonDelta.toFixed(1)}`
-                            : `${ch.gwDelta >= 0 ? "+" : ""}${ch.gwDelta.toFixed(1)}`}
-                        </span>
-                      </div>
-                    ))}
-                    {remainingSwaps > 0 ? (
-                      <p className="px-1 text-[length:var(--text-gw-sub)] font-bold text-muted-foreground">
-                        {format(dsCopy.rebuild.moreSwaps, {
-                          count: remainingSwaps,
-                        })}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {/* Rebuild Summary Strip */}
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-border/60 pt-2 text-[length:var(--text-gw-sub)] font-bold tabular-nums">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-md bg-pitch-soft px-1.5 py-0.5 font-extrabold text-pitch-strong">
-                      {rebuild.horizonGwsCount > 1
-                        ? format(dsCopy.plans.netHorizonBadge, {
-                            sign: horGainSign,
-                            pts: rebuild.horizonXiNetGain.toFixed(1),
-                            gws: rebuild.horizonGwsCount,
-                          })
-                        : format(dsCopy.plans.netSingleGwBadge, {
-                            sign: gwGainSign,
-                            pts: rebuild.gwXiNetGain.toFixed(1),
-                            gw,
-                          })}
-                    </span>
-                    {rebuild.horizonGwsCount > 1 ? (
-                      <span className="text-muted-foreground">
-                        {format(dsCopy.plans.gwImpactSub, {
-                          gw,
-                          sign: gwGainSign,
-                          pts: rebuild.gwXiNetGain.toFixed(1),
-                        })}
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <div className="ms-auto flex items-center gap-2 whitespace-nowrap text-navy/80">
-                    <span>
-                      {format(dsCopy.rebuild.benchCost, {
-                        value: (rebuild.benchCostTenths / 10).toFixed(1),
-                      })}
-                    </span>
-                    <span>
-                      {format(dsCopy.plans.bankAfterSub, {
-                        value: (rebuild.bankAfterTenths / 10).toFixed(1),
-                      })}
-                    </span>
-                  </div>
-                </div>
-              </section>
-            );
-          })() : null}
-
-          {/* 3. Best Transfer Plans (Strict Max-2; Hidden Completely on Clean Roll / Keep Squad) */}
-          {report.comboPlans.length > 0 ||
-          (report.verdictKind !== "roll_ft" &&
-            report.verdictKind !== "avoid_hit" &&
-            report.verdictKind !== "keep_squad" &&
-            !report.chipRebuildPlan) ? (
-            <section className="space-y-2">
-              <div className="flex items-center gap-1.5 px-0.5">
-                <TrendingUp
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-pitch-strong"
-                />
-                <h4 className="font-sans text-xs font-extrabold text-navy">
-                  {report.verdictKind === "roll_ft" ||
-                  report.verdictKind === "avoid_hit" ||
-                  report.verdictKind === "keep_squad"
-                    ? dsCopy.plans.optionalHeading
-                    : dsCopy.plans.heading}
-                </h4>
-              </div>
-
-              {report.comboPlans.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border bg-slate-50 p-4 text-center text-xs font-semibold leading-relaxed text-muted-foreground">
-                  {marketCopy.smartEmpty}
-                </div>
-              ) : (
-                report.comboPlans.map((plan) => renderPlanCard(plan))
-              )}
-            </section>
-          ) : null}
-
-          {/* 4. Patience / Hold Shield (Anti Knee-Jerk Protection) */}
-          {report.holdShieldTip ? (
-            <div className="doctor-hold-shield rounded-xl p-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-1">
-                <span className="inline-flex items-center gap-1 text-chip-gw font-extrabold text-gold-strong">
-                  <ShieldAlert aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span>{dsCopy.holdShield.badge}</span>
-                </span>
-                {report.holdShieldTip.lockedProfitTenths >= 2 ? (
-                  <span className="rounded-md bg-white/80 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-bold text-navy tabular-nums">
-                    {format(dsCopy.holdShield.lockedValueNote, {
-                      profit: (
-                        report.holdShieldTip.lockedProfitTenths / 10
-                      ).toFixed(1),
-                    })}
-                  </span>
-                ) : null}
-              </div>
-
-              <p className="mt-1 text-xs leading-snug font-semibold text-navy/90">
-                {format(dsCopy.holdShield.body, {
-                  player: report.holdShieldTip.playerNode.player.webName,
-                  pts: report.holdShieldTip.futureXpts.toFixed(1),
-                  gws: report.holdShieldTip.futureSlots.length,
-                })}
-              </p>
-
-              <HorizonSlotStrip
-                slots={report.holdShieldTip.futureSlots}
-                homeCode={homeCode}
-                awayCode={awayCode}
-                bgwLabel={dsCopy.plans.bgwChip}
-              />
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {/* SUB-MODE 2: FULL 15-PLAYER SQUAD X-RAY TRIAGE & TIMED REPLACEMENTS */}
-      {subMode === "xray" && report.squadXray ? (() => {
-        const xray = report.squadXray;
-        const sellTotal = xray.urgentCount + xray.sellCandidateCount;
-        const sellWatchTotal = sellTotal + xray.watchCount;
-        const holdCoreTotal = xray.holdCount + xray.coreCount;
-        const filteredRows = xray.players.filter((item) => {
-          if (xrayFilter === "sell") {
-            return (
-              item.verdict === "urgent_sell" ||
-              item.verdict === "sell_candidate" ||
-              item.verdict === "watch"
-            );
-          }
-          if (xrayFilter === "hold") {
-            return item.verdict === "hold_now" || item.verdict === "core_lock";
-          }
-          return true;
-        });
-
-        return (
-          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
-            {/* 1. Compact 15-Player Health Summary */}
-            <div className="doctor-verdict-navy rounded-2xl p-3 text-white">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="rounded-md bg-pitch px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold tracking-wide text-navy-deep uppercase">
-                  {format(dsCopy.xray.bannerBadge, { gw })}
-                </span>
-                <div className="flex items-center gap-1 text-[length:var(--text-gw-sub)] font-extrabold tabular-nums">
-                  {sellTotal > 0 ? (
-                    <span className="rounded-md bg-gold px-1.5 py-0.5 text-navy-deep">
-                      {format(dsCopy.xray.countSell, { count: sellTotal })}
-                    </span>
-                  ) : null}
-                  {xray.watchCount > 0 ? (
-                    <span className="rounded-md bg-white/15 px-1.5 py-0.5 text-white">
-                      {format(dsCopy.xray.countWatch, { count: xray.watchCount })}
-                    </span>
-                  ) : null}
-                  <span className="rounded-md bg-pitch/20 px-1.5 py-0.5 text-pitch">
-                    {format(dsCopy.xray.countHold, { count: holdCoreTotal })}
-                  </span>
-                </div>
-              </div>
-
-              <h3 className="mt-2 font-sans text-sm font-extrabold text-white">
-                {xray.squadIsHealthyToRoll
-                  ? dsCopy.xray.healthyTitle
-                  : format(dsCopy.xray.actionTitle, { count: sellTotal })}
-              </h3>
-              <p className="mt-0.5 text-xs leading-relaxed text-white/80">
-                {xray.squadIsHealthyToRoll
-                  ? dsCopy.xray.healthyBody
-                  : dsCopy.xray.actionBody}
-              </p>
-            </div>
-
-            {/* 2. Quick Triage Filter Strip */}
-            <div className="fdr-segmented-track grid grid-cols-3 gap-1 rounded-xl p-0.5">
-              {(
-                [
-                  {
-                    id: "all",
-                    label: format(dsCopy.xray.filterAll, {
-                      count: xray.players.length,
-                    }),
-                  },
-                  {
-                    id: "sell",
-                    label: format(dsCopy.xray.filterSell, {
-                      count: sellWatchTotal,
-                    }),
-                  },
-                  {
-                    id: "hold",
-                    label: format(dsCopy.xray.filterHold, {
-                      count: holdCoreTotal,
-                    }),
-                  },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={xrayFilter === tab.id}
-                  onClick={() => setXrayFilter(tab.id)}
-                  className={cn(
-                    "inline-flex h-7 cursor-pointer items-center justify-center rounded-lg px-1.5 text-[length:var(--text-gw-sub)] font-extrabold transition-all",
-                    xrayFilter === tab.id
-                      ? "fdr-pill-active text-white"
-                      : "text-navy/75 hover:text-navy"
-                  )}
-                >
-                  <span className="truncate">{tab.label}</span>
-                </button>
-              ))}
-            </div>
-
-            {/* 3. Interactive 15-Player Triage Cards */}
-            <div className="space-y-1.5">
-              {filteredRows.map((item) => {
-                const p = item.node.player;
-                const badge = xrayVerdictBadge(item.verdict, dsCopy.xray);
-                const reasonText = xrayReasonLabel(
-                  item.primaryReason,
-                  gw,
-                  dsCopy.xray.reasons
+              {/* Smart Vice-Captain Strip (1-Tap Set V + Fixture Diversification) */}
+              {report.captaincy.viceCaptain ? (() => {
+                const vc = report.captaincy.viceCaptain;
+                const isCurrentVc = gwState.viceCaptainId === vc.player.id;
+                const vcTile = formatFixtureTileText(
+                  vc.gwFixtures,
+                  homeCode,
+                  awayCode,
+                  dsCopy.plans.bgwChip
                 );
-                const isExpanded = expandedXrayId === p.id;
-                const isLocked = lockedIds.includes(p.id);
-
                 return (
-                  <div
-                    key={p.id}
-                    className="rounded-xl border border-border/80 bg-white transition-colors"
-                  >
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-slate-50/85 px-2.5 py-2">
                     <button
                       type="button"
-                      aria-expanded={isExpanded}
-                      onClick={() =>
-                        setExpandedXrayId((cur) => (cur === p.id ? null : p.id))
-                      }
-                      className="flex w-full cursor-pointer items-center gap-2 p-2 text-start transition-colors hover:bg-slate-50/90"
+                      onClick={() => onOpenPlayerDossier(vc.player.id)}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-start focus-visible:outline-none"
                     >
-                      <span className="size-8 shrink-0 overflow-hidden rounded-lg border border-border bg-slate-50">
+                      <span className="shrink-0 rounded-md bg-navy/10 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-navy">
+                        {dsCopy.captaincy.viceBadge}
+                      </span>
+                      <span className="size-7 shrink-0 overflow-hidden rounded-lg border border-border bg-white">
                         <PlayerImage
-                          code={p.code}
+                          code={vc.player.code}
                           alt=""
                           size={110}
                           className="player-avatar-face-zoom size-full object-cover object-top"
                         />
                       </span>
-
                       <span className="min-w-0 flex-1 overflow-hidden">
-                        <span className="flex items-center gap-1">
+                        <span className="flex items-center gap-1.5">
                           <span
                             dir="ltr"
                             className="truncate font-sans text-xs font-extrabold text-navy"
                           >
-                            {p.webName}
+                            {vc.player.webName}
                           </span>
-                          <TeamBadge
-                            code={p.team.code}
-                            shortName={p.team.shortName}
-                            className="size-3 shrink-0"
-                          />
-                          <span className="shrink-0 rounded-xs bg-slate-100 px-1 py-0 text-[length:var(--text-gw-sub)] font-bold text-muted-foreground">
-                            {item.isStarter
-                              ? dsCopy.xray.starterTag
-                              : dsCopy.xray.benchTag}
+                          <span
+                            dir={vcTile.isBlank ? undefined : "ltr"}
+                            className={cn(
+                              "shrink-0 rounded-xs px-1 py-0.5 font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold uppercase",
+                              vcTile.fdrClass
+                            )}
+                          >
+                            {vcTile.label}
                           </span>
                         </span>
-                        <span className="mt-0.5 block truncate text-[length:var(--text-gw-sub)] font-semibold text-muted-foreground">
-                          {reasonText}
-                        </span>
-                      </span>
-
-                      <span className="flex shrink-0 flex-col items-end gap-1 tabular-nums">
-                        <span
-                          className={cn(
-                            "rounded-md px-1.5 py-0.5 text-[length:var(--text-gw-sub)] leading-none font-extrabold",
-                            badge.toneClass
-                          )}
-                        >
-                          {badge.label}
-                        </span>
-                        <span className="flex items-center gap-1.5 text-[length:var(--text-gw-sub)] font-bold text-navy/80">
-                          <span className="text-muted-foreground">
-                            {format(dsCopy.xray.levelTag, {
-                              score: item.levelScore,
-                            })}
-                          </span>
-                          <span className="font-heading font-extrabold text-pitch-strong">
-                            {item.node.gwXpts.toFixed(1)}
-                          </span>
+                        <span className="block truncate text-[length:var(--text-gw-sub)] font-semibold text-muted-foreground">
+                          {report.captaincy.viceSharesFixture
+                            ? dsCopy.captaincy.viceSharesFixture
+                            : dsCopy.captaincy.viceSmartDiffMatch}
                         </span>
                       </span>
-
-                      {isExpanded ? (
-                        <ChevronUp
-                          aria-hidden="true"
-                          className="size-3.5 shrink-0 text-muted-foreground"
-                        />
-                      ) : (
-                        <ChevronDown
-                          aria-hidden="true"
-                          className="size-3.5 shrink-0 text-muted-foreground"
-                        />
-                      )}
                     </button>
 
-                    {isExpanded ? (
-                      <div className="space-y-2 border-t border-border/70 bg-slate-50/75 p-2.5">
-                        {/* Player Meta + 4-GW Fixtures + Lock/Dossier Actions */}
-                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[length:var(--text-gw-sub)] font-bold tabular-nums">
-                          <div className="flex items-center gap-1.5">
-                            <PositionBadge
-                              positionId={p.position.id}
-                              label={p.position.shortName}
-                              locale={locale}
-                              className="px-1 py-0 text-[length:var(--text-gw-sub)]"
-                            />
-                            <span dir="ltr" className="text-navy">
-                              {format(dictionary.planner.hud.bankValue, {
-                                value: (item.node.sellingPrice / 10).toFixed(1),
-                              })}
-                            </span>
-                            <span className="text-muted-foreground">
-                              ·{" "}
-                              {format(dsCopy.plans.horizonXpShort, {
-                                gws: xray.horizonGws.length,
-                                pts: getPlayerHorizonXpts(
-                                  p,
-                                  gw,
-                                  xray.horizonGws.length
-                                ).toFixed(1),
-                              })}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1">
-                            {onToggleDoctorLock ? (
-                              <button
-                                type="button"
-                                onClick={() => onToggleDoctorLock(p.id)}
-                                className={cn(
-                                  "inline-flex h-6 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[length:var(--text-gw-sub)] font-extrabold transition-colors",
-                                  isLocked
-                                    ? "bg-navy text-white"
-                                    : "border border-border bg-white text-navy hover:bg-slate-100"
-                                )}
-                              >
-                                <Lock aria-hidden="true" className="size-2.5" />
-                                <span>{dsCopy.controls.lockPlayerTitle}</span>
-                              </button>
-                            ) : null}
-                            <button
-                              type="button"
-                              onClick={() => onOpenPlayerDossier(p.id)}
-                              className="inline-flex h-6 cursor-pointer items-center rounded-md border border-border bg-white px-1.5 text-[length:var(--text-gw-sub)] font-extrabold text-navy hover:bg-slate-100"
-                            >
-                              {dictionary.players.compare.tabs.stats}
-                            </button>
-                          </div>
-                        </div>
-
-                        <HorizonSlotStrip
-                          slots={item.horizonSlots}
-                          homeCode={homeCode}
-                          awayCode={awayCode}
-                          bgwLabel={dsCopy.plans.bgwChip}
-                        />
-
-                        {/* Entry-Timed Replacements List */}
-                        {item.verdict === "core_lock" ||
-                        item.slotRole === "bench_fodder" ||
-                        item.primaryReason === "reliable_gk" ? (
-                          <p className="rounded-lg bg-white px-2 py-1.5 text-[length:var(--text-gw-sub)] font-semibold text-muted-foreground">
-                            {dsCopy.xray.noReplacementsNeeded}
-                          </p>
-                        ) : item.replacements.length === 0 ? (
-                          <p className="rounded-lg bg-white px-2 py-1.5 text-[length:var(--text-gw-sub)] font-semibold text-muted-foreground">
-                            {dsCopy.xray.noAffordableReplacements}
-                          </p>
-                        ) : (
-                          <div className="space-y-1.5 pt-0.5">
-                            <p className="text-[length:var(--text-gw-sub)] font-extrabold text-navy">
-                              {format(dsCopy.xray.replacementsHeading, { gw })}
-                            </p>
-
-                            {item.replacements.map((rep) => {
-                              const bInfo = xrayBucketLabel(
-                                rep.bucket,
-                                dsCopy.xray
-                              );
-                              const hSign = rep.horizonGain >= 0 ? "+" : "";
-                              const gSign = rep.gwGain >= 0 ? "+" : "";
-                              const pSign =
-                                rep.priceDeltaTenths > 0
-                                  ? "+"
-                                  : rep.priceDeltaTenths < 0
-                                    ? "-"
-                                    : "";
-
-                              return (
-                                <div
-                                  key={`${p.id}-${rep.player.id}`}
-                                  className="rounded-xl border border-border/80 bg-white p-2"
-                                >
-                                  <div className="flex items-center justify-between gap-1.5">
-                                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                                      <span className="size-7 shrink-0 overflow-hidden rounded-md border border-border bg-slate-50">
-                                        <PlayerImage
-                                          code={rep.player.code}
-                                          alt=""
-                                          size={110}
-                                          className="player-avatar-face-zoom size-full object-cover object-top"
-                                        />
-                                      </span>
-                                      <div className="min-w-0 flex-1">
-                                        <div className="flex items-center gap-1">
-                                          <span
-                                            className={cn(
-                                              "shrink-0 rounded-xs px-1 py-0.5 text-[length:var(--text-gw-sub)] leading-none font-extrabold",
-                                              bInfo.toneClass
-                                            )}
-                                          >
-                                            {bInfo.label}
-                                          </span>
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              onOpenPlayerDossier(rep.player.id)
-                                            }
-                                            dir="ltr"
-                                            className="truncate cursor-pointer font-sans text-xs font-extrabold text-navy hover:underline"
-                                          >
-                                            {rep.player.webName}
-                                          </button>
-                                          <TeamBadge
-                                            code={rep.player.team.code}
-                                            shortName={rep.player.team.shortName}
-                                            className="size-3 shrink-0"
-                                          />
-                                        </div>
-
-                                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[length:var(--text-gw-sub)] font-bold tabular-nums">
-                                          <span dir="ltr" className="text-navy">
-                                            {format(
-                                              dictionary.planner.hud.bankValue,
-                                              {
-                                                value: (
-                                                  rep.costTenths / 10
-                                                ).toFixed(1),
-                                              }
-                                            )}
-                                            {rep.priceDeltaTenths !== 0
-                                              ? ` (${pSign}${(Math.abs(rep.priceDeltaTenths) / 10).toFixed(1)})`
-                                              : ""}
-                                          </span>
-                                          <span
-                                            className={cn(
-                                              "font-extrabold",
-                                              rep.horizonGain >= 0
-                                                ? "text-pitch-strong"
-                                                : "text-muted-foreground"
-                                            )}
-                                          >
-                                            {format(dsCopy.plans.netHorizonBadge, {
-                                              sign: hSign,
-                                              pts: rep.horizonGain.toFixed(1),
-                                              gws: xray.horizonGws.length,
-                                            })}
-                                          </span>
-                                          <span className="text-muted-foreground">
-                                            {format(dsCopy.plans.gwImpactSub, {
-                                              gw,
-                                              sign: gSign,
-                                              pts: rep.gwGain.toFixed(1),
-                                            })}
-                                          </span>
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        onExecuteComboMoves([
-                                          {
-                                            outId: p.id,
-                                            inId: rep.player.id,
-                                          },
-                                        ])
-                                      }
-                                      className="btn-tactile-pitch inline-flex h-7 shrink-0 cursor-pointer items-center rounded-lg px-2 text-[length:var(--text-gw-sub)] font-extrabold transition-all active:translate-y-px active:scale-[0.985]"
-                                    >
-                                      {dsCopy.xray.applySwap}
-                                    </button>
-                                  </div>
-
-                                  {rep.waitUntilGw !== null ? (
-                                    <span className="mt-1 inline-block rounded-md bg-gold-soft px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-gold-strong">
-                                      {format(dsCopy.xray.waitUntilBadge, {
-                                        gw: rep.waitUntilGw,
-                                      })}
-                                    </span>
-                                  ) : null}
-
-                                  <HorizonSlotStrip
-                                    slots={rep.horizonSlots}
-                                    homeCode={homeCode}
-                                    awayCode={awayCode}
-                                    bgwLabel={dsCopy.plans.bgwChip}
-                                  />
-                                </div>
-                              );
-                            })}
-                          </div>
+                    {onMakeViceCaptain ? (
+                      <button
+                        type="button"
+                        disabled={isCurrentVc}
+                        onClick={() => onMakeViceCaptain(vc.player.id)}
+                        className={cn(
+                          "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[length:var(--text-gw-sub)] font-extrabold transition-colors",
+                          isCurrentVc
+                            ? "cursor-default border border-pitch-strong/30 bg-pitch-soft text-pitch-strong"
+                            : "border border-border bg-white text-navy hover:bg-navy hover:text-white"
                         )}
-                      </div>
+                      >
+                        {isCurrentVc ? (
+                          <>
+                            <Check aria-hidden="true" className="size-3 stroke-3" />
+                            <span>{dsCopy.captaincy.activeVice}</span>
+                          </>
+                        ) : (
+                          <span>{dsCopy.captaincy.setVice}</span>
+                        )}
+                      </button>
                     ) : null}
                   </div>
                 );
-              })}
-            </div>
-          </div>
-        );
-      })() : null}
+              })() : null}
+            </section>
+          ) : null}
 
-      {/* SUB-MODE 3: TARGET PLAYER ROUTE SOLVER ("إزاي أجيب اللاعب X؟") */}
+          {/* ZONE 4 (Strictly Conditional): Patience Reminder with Clear This-GW -> Next-3 Contrast */}
+          {!isMilpLoading && report.holdShieldTip ? (() => {
+            const shield = report.holdShieldTip;
+            const curFxs =
+              shield.currentFixtures ?? shield.playerNode.gwFixtures;
+            const curTile = formatFixtureTileText(
+              curFxs,
+              homeCode,
+              awayCode,
+              dsCopy.plans.bgwChip
+            );
+            return (
+              <div className="doctor-hold-shield rounded-2xl p-3">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-gold-strong">
+                    <ShieldAlert
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                    />
+                    <span>
+                      {format(dsCopy.holdShield.badge, {
+                        player: shield.playerNode.player.webName,
+                      })}
+                    </span>
+                  </span>
+                  {shield.lockedProfitTenths >= 2 ? (
+                    <span className="rounded-md bg-white/85 px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-bold text-navy tabular-nums">
+                      {format(dsCopy.holdShield.lockedValueNote, {
+                        profit: (shield.lockedProfitTenths / 10).toFixed(1),
+                      })}
+                    </span>
+                  ) : null}
+                </div>
+
+                <p className="mt-1 text-xs leading-snug font-semibold text-navy/85">
+                  {format(dsCopy.holdShield.body, {
+                    pts: shield.futureXpts.toFixed(1),
+                    gws: shield.futureSlots.length,
+                  })}
+                </p>
+
+                <div className="mt-2 flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1">
+                    <span className="text-[length:var(--text-gw-sub)] font-bold text-muted-foreground">
+                      {format(dsCopy.holdShield.thisGwTag, { gw })}
+                    </span>
+                    <span
+                      dir={curTile.isBlank ? undefined : "ltr"}
+                      className={cn(
+                        "rounded-xs px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold uppercase",
+                        curTile.fdrClass
+                      )}
+                    >
+                      {curTile.label}
+                    </span>
+                  </div>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-3 shrink-0 text-muted-foreground rtl:rotate-180"
+                  />
+                  <span className="text-[length:var(--text-gw-sub)] font-bold text-muted-foreground">
+                    {dsCopy.holdShield.nextTag}
+                  </span>
+                  <div className="grid min-w-0 flex-1 grid-cols-3 gap-1">
+                    {shield.futureSlots.slice(0, 3).map((slot) => {
+                      const tile = formatFixtureTileText(
+                        slot.fixtures,
+                        homeCode,
+                        awayCode,
+                        dsCopy.plans.bgwChip
+                      );
+                      return (
+                        <span
+                          key={slot.gameweekId}
+                          dir={tile.isBlank ? undefined : "ltr"}
+                          className={cn(
+                            "flex h-5 items-center justify-center rounded-xs px-1 text-center font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold truncate uppercase",
+                            tile.fdrClass
+                          )}
+                        >
+                          {tile.label}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            );
+          })() : null}
+        </div>
+      ) : null}
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          TAB 2: MY SQUAD (15-PLAYER CHECK — ALWAYS SUMS TO 15, ZERO JARGON!)
+         ═══════════════════════════════════════════════════════════════════════ */}
+      {subMode === "xray" && report.squadXray
+        ? (() => {
+            const xray = report.squadXray;
+            const sellTotal = xray.urgentCount + xray.sellCandidateCount;
+            const watchTotal = xray.watchCount;
+            const holdCoreTotal = xray.holdCount + xray.coreCount;
+            const reviewTotal = sellTotal + watchTotal;
+            const isRollAligned =
+              report.verdictKind === "roll_ft" ||
+              report.verdictKind === "avoid_hit" ||
+              report.verdictKind === "keep_squad";
+
+            const filteredRows = xray.players.filter((item) => {
+              if (xrayFilter === "sell") {
+                return (
+                  item.verdict === "urgent_sell" ||
+                  item.verdict === "sell_candidate" ||
+                  item.verdict === "watch"
+                );
+              }
+              if (xrayFilter === "hold") {
+                return (
+                  item.verdict === "hold_now" || item.verdict === "core_lock"
+                );
+              }
+              return true;
+            });
+
+            return (
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
+                {/* 1. 15-Player Summary Banner (Exact 3-Bucket Sum = 15, Aligned with GW Plan) */}
+                <div className="doctor-verdict-navy rounded-2xl p-3.5 text-white">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="rounded-md bg-pitch px-2 py-0.5 font-heading text-[length:var(--text-gw-sub)] font-extrabold tracking-wide text-navy-deep uppercase">
+                      {format(dsCopy.xray.bannerBadge, { gw })}
+                    </span>
+                    <div className="flex items-center gap-1 text-[length:var(--text-gw-sub)] font-extrabold tabular-nums">
+                      {sellTotal > 0 ? (
+                        <span className="rounded-md bg-gold px-1.5 py-0.5 text-navy-deep">
+                          {format(dsCopy.xray.countSell, { count: sellTotal })}
+                        </span>
+                      ) : null}
+                      {watchTotal > 0 ? (
+                        <span className="rounded-md bg-sky-bright/25 px-1.5 py-0.5 text-sky-bright">
+                          {format(dsCopy.xray.countWatch, {
+                            count: watchTotal,
+                          })}
+                        </span>
+                      ) : null}
+                      <span className="rounded-md bg-pitch/20 px-1.5 py-0.5 text-pitch">
+                        {format(dsCopy.xray.countHold, {
+                          count: holdCoreTotal,
+                        })}
+                      </span>
+                    </div>
+                  </div>
+
+                  <h3 className="mt-2 font-sans text-sm font-extrabold text-white">
+                    {xray.squadIsHealthyToRoll
+                      ? dsCopy.xray.healthyTitle
+                      : isRollAligned
+                        ? format(dsCopy.xray.rollWaitTitle, {
+                            count: sellTotal,
+                          })
+                        : format(dsCopy.xray.actionTitle, { count: sellTotal })}
+                  </h3>
+                  <p className="mt-0.5 text-xs leading-relaxed text-white/80">
+                    {xray.squadIsHealthyToRoll
+                      ? dsCopy.xray.healthyBody
+                      : isRollAligned
+                        ? dsCopy.xray.rollWaitBody
+                        : dsCopy.xray.actionBody}
+                  </p>
+                </div>
+
+                {/* 2. Quick Triage Filter Strip */}
+                <div className="fdr-segmented-track grid grid-cols-3 gap-1 rounded-xl p-0.5">
+                  {(
+                    [
+                      {
+                        id: "all",
+                        label: format(dsCopy.xray.filterAll, {
+                          count: xray.players.length,
+                        }),
+                      },
+                      {
+                        id: "sell",
+                        label: format(dsCopy.xray.filterSell, {
+                          count: reviewTotal,
+                        }),
+                      },
+                      {
+                        id: "hold",
+                        label: format(dsCopy.xray.filterHold, {
+                          count: holdCoreTotal,
+                        }),
+                      },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-pressed={xrayFilter === tab.id}
+                      onClick={() => setXrayFilter(tab.id)}
+                      className={cn(
+                        "inline-flex h-8 cursor-pointer items-center justify-center rounded-lg px-1.5 text-chip-gw font-extrabold transition-all",
+                        xrayFilter === tab.id
+                          ? "fdr-pill-active text-white"
+                          : "text-navy/75 hover:text-navy"
+                      )}
+                    >
+                      <span className="truncate">{tab.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* 3. Scannable 15-Player Cards (Fixture + GW xP + Plain Verdict — Zero Jargon!) */}
+                <div className="space-y-2">
+                  {filteredRows.map((item) => {
+                    const p = item.node.player;
+                    const badge = xrayVerdictBadge(item.verdict, dsCopy.xray);
+                    const reasonText = xrayReasonLabel(
+                      item.primaryReason,
+                      gw,
+                      dsCopy.xray.reasons
+                    );
+                    const isExpanded = expandedXrayId === p.id;
+                    const isLocked = lockedIds.includes(p.id);
+                    const curTile = formatFixtureTileText(
+                      item.node.gwFixtures,
+                      homeCode,
+                      awayCode,
+                      dsCopy.plans.bgwChip
+                    );
+
+                    return (
+                      <div
+                        key={p.id}
+                        className="overflow-hidden rounded-2xl border border-border/80 bg-white transition-colors"
+                      >
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          onClick={() =>
+                            setExpandedXrayId((cur) =>
+                              cur === p.id ? null : p.id
+                            )
+                          }
+                          className="flex w-full cursor-pointer items-center gap-2.5 p-2.5 text-start transition-colors hover:bg-slate-50/90"
+                        >
+                          <span className="size-9 shrink-0 overflow-hidden rounded-xl border border-border bg-slate-50">
+                            <PlayerImage
+                              code={p.code}
+                              alt=""
+                              size={110}
+                              className="player-avatar-face-zoom size-full object-cover object-top"
+                            />
+                          </span>
+
+                          <span className="min-w-0 flex-1 overflow-hidden">
+                            <span className="flex items-center gap-1.5">
+                              <span
+                                dir="ltr"
+                                className="truncate font-sans text-xs font-extrabold text-navy"
+                              >
+                                {p.webName}
+                              </span>
+                              <TeamBadge
+                                code={p.team.code}
+                                shortName={p.team.shortName}
+                                className="size-3.5 shrink-0"
+                              />
+                              <span className="shrink-0 rounded-xs bg-slate-100 px-1 py-0 text-[length:var(--text-gw-sub)] font-bold text-muted-foreground">
+                                {item.isStarter
+                                  ? dsCopy.xray.starterTag
+                                  : dsCopy.xray.benchTag}
+                              </span>
+                            </span>
+                            <span className="mt-0.5 block truncate text-chip-gw font-medium text-muted-foreground">
+                              {reasonText}
+                            </span>
+                          </span>
+
+                          <span className="flex shrink-0 flex-col items-end gap-1 tabular-nums">
+                            <span
+                              className={cn(
+                                "rounded-md px-1.5 py-0.5 text-[length:var(--text-gw-sub)] leading-none font-extrabold",
+                                badge.toneClass
+                              )}
+                            >
+                              {badge.label}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <span
+                                dir={curTile.isBlank ? undefined : "ltr"}
+                                className={cn(
+                                  "rounded-xs px-1 py-0.5 font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold uppercase",
+                                  curTile.fdrClass
+                                )}
+                              >
+                                {curTile.label}
+                              </span>
+                              <span className="font-heading text-chip-gw font-extrabold text-pitch-strong">
+                                {item.node.gwXpts.toFixed(1)}
+                              </span>
+                            </span>
+                          </span>
+
+                          {isExpanded ? (
+                            <ChevronUp
+                              aria-hidden="true"
+                              className="size-4 shrink-0 text-muted-foreground"
+                            />
+                          ) : (
+                            <ChevronDown
+                              aria-hidden="true"
+                              className="size-4 shrink-0 text-muted-foreground"
+                            />
+                          )}
+                        </button>
+
+                        <div
+                          className="doctor-accordion-grid"
+                          data-open={isExpanded ? "true" : "false"}
+                        >
+                          <div className="overflow-hidden">
+                            <div className="space-y-2.5 border-t border-border/70 bg-slate-50/75 p-3">
+                              {/* Meta + 4-GW Fixtures + Actions */}
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-chip-gw font-bold tabular-nums">
+                                <div className="flex items-center gap-1.5">
+                                  <PositionBadge
+                                    positionId={p.position.id}
+                                    label={p.position.shortName}
+                                    locale={locale}
+                                    className="px-1.5 py-0 text-[length:var(--text-gw-sub)]"
+                                  />
+                                  <span dir="ltr" className="text-navy">
+                                    {format(dictionary.planner.hud.bankValue, {
+                                      value: (
+                                        item.node.sellingPrice / 10
+                                      ).toFixed(1),
+                                    })}
+                                  </span>
+                                  <span className="text-muted-foreground">
+                                    ·{" "}
+                                    {format(dsCopy.plans.horizonXpShort, {
+                                      gws: xray.horizonGws.length,
+                                      pts: getPlayerHorizonXpts(
+                                        p,
+                                        gw,
+                                        xray.horizonGws.length
+                                      ).toFixed(1),
+                                    })}
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-1.5">
+                                  {onToggleDoctorLock ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => onToggleDoctorLock(p.id)}
+                                      className={cn(
+                                        "inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[length:var(--text-gw-sub)] font-extrabold transition-colors",
+                                        isLocked
+                                          ? "bg-navy text-white"
+                                          : "border border-border bg-white text-navy hover:bg-slate-100"
+                                      )}
+                                    >
+                                      <Lock
+                                        aria-hidden="true"
+                                        className="size-3"
+                                      />
+                                      <span>
+                                        {format(dsCopy.plans.keepOutShort, {
+                                          name: p.webName,
+                                        })}
+                                      </span>
+                                    </button>
+                                  ) : null}
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenPlayerDossier(p.id)}
+                                    className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-white px-2 text-[length:var(--text-gw-sub)] font-extrabold text-navy hover:bg-slate-100"
+                                  >
+                                    {dictionary.players.compare.tabs.stats}
+                                  </button>
+                                </div>
+                              </div>
+
+                              <HorizonSlotStrip
+                                slots={item.horizonSlots}
+                                homeCode={homeCode}
+                                awayCode={awayCode}
+                                bgwLabel={dsCopy.plans.bgwChip}
+                              />
+
+                              {/* Direct Positive Replacements */}
+                              {item.verdict === "core_lock" ||
+                              item.slotRole === "bench_fodder" ||
+                              item.primaryReason === "reliable_gk" ? (
+                                <p className="rounded-xl bg-white px-2.5 py-2 text-chip-gw font-semibold text-muted-foreground">
+                                  {dsCopy.xray.noReplacementsNeeded}
+                                </p>
+                              ) : item.replacements.length === 0 ? (
+                                <p className="rounded-xl bg-white px-2.5 py-2 text-chip-gw font-semibold text-muted-foreground">
+                                  {dsCopy.xray.noAffordableReplacements}
+                                </p>
+                              ) : (
+                                <div className="space-y-1.5 pt-0.5">
+                                  <p className="text-chip-gw font-extrabold text-navy">
+                                    {format(dsCopy.xray.replacementsHeading, {
+                                      gw,
+                                    })}
+                                  </p>
+
+                                  {item.replacements.map((rep) => {
+                                    const bInfo = xrayBucketLabel(
+                                      rep.bucket,
+                                      dsCopy.xray
+                                    );
+                                    const hSign =
+                                      rep.horizonGain >= 0 ? "+" : "";
+                                    const gSign = rep.gwGain >= 0 ? "+" : "";
+                                    const pSign =
+                                      rep.priceDeltaTenths > 0
+                                        ? "+"
+                                        : rep.priceDeltaTenths < 0
+                                          ? "-"
+                                          : "";
+
+                                    return (
+                                      <div
+                                        key={`${p.id}-${rep.player.id}`}
+                                        className="rounded-xl border border-border/80 bg-white p-2.5"
+                                      >
+                                        <div className="flex items-center justify-between gap-2">
+                                          <div className="flex min-w-0 flex-1 items-center gap-2">
+                                            <span className="size-8 shrink-0 overflow-hidden rounded-lg border border-border bg-slate-50">
+                                              <PlayerImage
+                                                code={rep.player.code}
+                                                alt=""
+                                                size={110}
+                                                className="player-avatar-face-zoom size-full object-cover object-top"
+                                              />
+                                            </span>
+                                            <div className="min-w-0 flex-1">
+                                              <div className="flex items-center gap-1.5">
+                                                <span
+                                                  className={cn(
+                                                    "shrink-0 rounded-xs px-1.5 py-0.5 text-[length:var(--text-gw-sub)] leading-none font-extrabold",
+                                                    bInfo.toneClass
+                                                  )}
+                                                >
+                                                  {bInfo.label}
+                                                </span>
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    onOpenPlayerDossier(
+                                                      rep.player.id
+                                                    )
+                                                  }
+                                                  dir="ltr"
+                                                  className="truncate cursor-pointer font-sans text-xs font-extrabold text-navy hover:underline"
+                                                >
+                                                  {rep.player.webName}
+                                                </button>
+                                                <TeamBadge
+                                                  code={rep.player.team.code}
+                                                  shortName={
+                                                    rep.player.team.shortName
+                                                  }
+                                                  className="size-3.5 shrink-0"
+                                                />
+                                              </div>
+
+                                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[length:var(--text-gw-sub)] font-bold tabular-nums">
+                                                <span
+                                                  dir="ltr"
+                                                  className="text-navy"
+                                                >
+                                                  {format(
+                                                    dictionary.planner.hud
+                                                      .bankValue,
+                                                    {
+                                                      value: (
+                                                        rep.costTenths / 10
+                                                      ).toFixed(1),
+                                                    }
+                                                  )}
+                                                  {rep.priceDeltaTenths !== 0
+                                                    ? ` (${pSign}${(Math.abs(rep.priceDeltaTenths) / 10).toFixed(1)})`
+                                                    : ""}
+                                                </span>
+                                                <span
+                                                  className={cn(
+                                                    "font-extrabold",
+                                                    rep.horizonGain >= 0
+                                                      ? "text-pitch-strong"
+                                                      : "text-muted-foreground"
+                                                  )}
+                                                >
+                                                  {format(
+                                                    dsCopy.plans
+                                                      .netHorizonBadge,
+                                                    {
+                                                      sign: hSign,
+                                                      pts: rep.horizonGain.toFixed(
+                                                        1
+                                                      ),
+                                                      gws: xray.horizonGws
+                                                        .length,
+                                                    }
+                                                  )}
+                                                </span>
+                                                <span className="text-muted-foreground">
+                                                  {format(
+                                                    dsCopy.plans.gwImpactSub,
+                                                    {
+                                                      gw,
+                                                      sign: gSign,
+                                                      pts: rep.gwGain.toFixed(
+                                                        1
+                                                      ),
+                                                    }
+                                                  )}
+                                                </span>
+                                              </div>
+                                            </div>
+                                          </div>
+
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              onExecuteComboMoves([
+                                                {
+                                                  outId: p.id,
+                                                  inId: rep.player.id,
+                                                },
+                                              ])
+                                            }
+                                            className="btn-tactile-pitch inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg px-2.5 text-chip-gw font-extrabold transition-all active:translate-y-px active:scale-[0.985]"
+                                          >
+                                            {dsCopy.xray.applySwap}
+                                          </button>
+                                        </div>
+
+                                        {rep.waitUntilGw !== null ? (
+                                          <span className="mt-1.5 inline-block rounded-md bg-gold-soft px-1.5 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-gold-strong">
+                                            {format(dsCopy.xray.waitUntilBadge, {
+                                              gw: rep.waitUntilGw,
+                                            })}
+                                          </span>
+                                        ) : null}
+
+                                        <HorizonSlotStrip
+                                          slots={rep.horizonSlots}
+                                          homeCode={homeCode}
+                                          awayCode={awayCode}
+                                          bgwLabel={dsCopy.plans.bgwChip}
+                                        />
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+
+                              {/* Smart 2-Move Bridge When a Standout Star Is Just Over Direct Budget */}
+                              {item.nearBudgetTarget ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    jumpToUnlockPlayer(
+                                      item.nearBudgetTarget!.player.id
+                                    )
+                                  }
+                                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-sky-strong/30 bg-sky-soft/75 px-3 py-2 text-start text-chip-gw font-extrabold text-sky-strong transition-colors hover:bg-sky-soft"
+                                >
+                                  <span className="truncate">
+                                    {format(dsCopy.xray.nearBudgetCta, {
+                                      deficit: (
+                                        item.nearBudgetTarget.deficitTenths / 10
+                                      ).toFixed(1),
+                                      player:
+                                        item.nearBudgetTarget.player.webName,
+                                      gain: item.nearBudgetTarget.horizonGain.toFixed(
+                                        1
+                                      ),
+                                    })}
+                                  </span>
+                                  <ArrowRight
+                                    aria-hidden="true"
+                                    className="size-3.5 shrink-0 rtl:rotate-180"
+                                  />
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()
+        : null}
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          TAB 3: GET PLAYER — TARGET ROUTE SOLVER ("كيف تضم أي لاعب؟")
+         ═══════════════════════════════════════════════════════════════════════ */}
       {subMode === "unlock" ? (
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
           {/* Intro + Search Bar */}
           <div className="space-y-2">
             {!solverResult ? (
               <div>
-                <h3 className="font-sans text-xs font-extrabold text-navy">
+                <h3 className="font-sans text-sm font-extrabold text-navy">
                   {dsCopy.unlock.title}
                 </h3>
-                <p className="mt-0.5 text-[length:var(--text-gw-sub)] leading-relaxed font-medium text-muted-foreground">
+                <p className="mt-0.5 text-xs leading-relaxed font-medium text-muted-foreground">
                   {dsCopy.unlock.subtitle}
                 </p>
               </div>
@@ -2269,24 +2759,24 @@ export function DoctorSuggestPanel({
                 onChange={(e) => setUnlockSearch(e.target.value)}
                 placeholder={dsCopy.unlock.searchPlaceholder}
                 autoComplete="off"
-                className="h-9 w-full rounded-xl border border-input bg-slate-50 ps-9 pe-8 text-xs font-medium text-navy placeholder:text-muted-foreground focus-visible:border-sky-strong focus-visible:bg-white focus-visible:outline-none"
+                className="h-10 w-full rounded-xl border border-input bg-slate-50 ps-9 pe-8 text-xs font-medium text-navy placeholder:text-muted-foreground focus-visible:border-sky-strong focus-visible:bg-white focus-visible:outline-none"
               />
               {unlockSearch ? (
                 <button
                   type="button"
                   aria-label={dictionary.players.search.clear}
                   onClick={() => setUnlockSearch("")}
-                  className="absolute inset-y-0 end-0 inline-flex w-8 cursor-pointer items-center justify-center text-muted-foreground hover:text-navy"
+                  className="absolute inset-y-0 end-0 inline-flex w-9 cursor-pointer items-center justify-center text-muted-foreground hover:text-navy"
                 >
-                  <X aria-hidden="true" className="size-3.5" />
+                  <X aria-hidden="true" className="size-4" />
                 </button>
               ) : null}
             </div>
           </div>
 
-          {/* Search Matches Dropdown List */}
+          {/* Search Matches Dropdown */}
           {unlockSearch.trim().length > 0 ? (
-            <div className="divide-y divide-border rounded-xl border border-border bg-white">
+            <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-white">
               {searchCandidates.length === 0 ? (
                 <div className="p-4 text-center text-xs font-semibold text-muted-foreground">
                   {dictionary.players.empty.heading}
@@ -2307,7 +2797,7 @@ export function DoctorSuggestPanel({
                         setSelectedTargetId(cand.id);
                         setUnlockSearch("");
                       }}
-                      className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-2 text-start transition-colors hover:bg-slate-50"
+                      className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-start transition-colors hover:bg-slate-50"
                     >
                       <span className="flex min-w-0 flex-1 items-center gap-2">
                         <span className="size-8 shrink-0 overflow-hidden rounded-lg border border-border bg-slate-50">
@@ -2381,61 +2871,105 @@ export function DoctorSuggestPanel({
             </div>
           ) : null}
 
-          {/* Quick High-Demand Target Chips (When No Target Picked Yet) */}
+          {/* Curated High-Demand Target Chips with Position Filters */}
           {!solverResult && unlockSearch.trim().length === 0 ? (
-            <div className="space-y-1.5">
-              <h4 className="px-0.5 font-sans text-chip-gw font-extrabold text-muted-foreground uppercase">
-                {dsCopy.unlock.popularHeading}
-              </h4>
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="px-0.5 font-sans text-chip-gw font-extrabold text-muted-foreground uppercase">
+                  {dsCopy.unlock.popularHeading}
+                </h4>
+
+                <div className="flex items-center gap-1">
+                  {(
+                    [
+                      { id: 0, label: dsCopy.unlock.filterAll },
+                      { id: 2, label: dictionary.players.filters.def },
+                      { id: 3, label: dictionary.players.filters.mid },
+                      { id: 4, label: dictionary.players.filters.fwd },
+                    ] as const
+                  ).map((posOpt) => (
+                    <button
+                      key={posOpt.id}
+                      type="button"
+                      onClick={() => setUnlockPosFilter(posOpt.id)}
+                      className={cn(
+                        "h-6 cursor-pointer rounded-md px-2 text-[length:var(--text-gw-sub)] font-extrabold transition-colors",
+                        unlockPosFilter === posOpt.id
+                          ? "bg-navy text-white"
+                          : "bg-slate-100 text-navy/75 hover:bg-slate-200"
+                      )}
+                    >
+                      {posOpt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               <div className="grid grid-cols-2 gap-2">
-                {report.popularTargets.map((cand) => {
+                {filteredPopularTargets.map((cand) => {
                   const candHorizonXp = getPlayerHorizonXpts(
                     cand,
                     gw,
                     report.horizonGwsCount
                   );
+                  const candSlots: PlannerNextGwSlot[] = [0, 1, 2]
+                    .filter((o) => gw + o <= FPL_FINAL_GW)
+                    .map((o) => ({
+                      gameweekId: gw + o,
+                      fixtures: dataset.teamFixtures[cand.team.id]?.[gw + o] ?? [],
+                    }));
+
                   return (
                     <button
                       key={cand.id}
                       type="button"
                       onClick={() => setSelectedTargetId(cand.id)}
-                      className="doctor-plan-card flex min-w-0 cursor-pointer items-center gap-2 rounded-xl p-2 text-start"
+                      className="doctor-plan-card flex min-w-0 cursor-pointer flex-col rounded-xl p-2.5 text-start"
                     >
-                      <span className="size-9 shrink-0 overflow-hidden rounded-lg border border-border bg-slate-50">
-                        <PlayerImage
-                          code={cand.code}
-                          alt=""
-                          size={110}
-                          className="player-avatar-face-zoom size-full object-cover object-top"
-                        />
-                      </span>
-                      <span className="min-w-0 flex-1 overflow-hidden">
-                        <span
-                          dir="ltr"
-                          className="block truncate font-sans text-xs font-extrabold text-navy"
-                        >
-                          {cand.webName}
-                        </span>
-                        <span
-                          dir="ltr"
-                          className="mt-0.5 flex items-center gap-1 text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums"
-                        >
-                          <TeamBadge
-                            code={cand.team.code}
-                            shortName={cand.team.shortName}
-                            className="size-3 shrink-0"
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="size-9 shrink-0 overflow-hidden rounded-lg border border-border bg-slate-50">
+                          <PlayerImage
+                            code={cand.code}
+                            alt=""
+                            size={110}
+                            className="player-avatar-face-zoom size-full object-cover object-top"
                           />
-                          <span>
-                            {format(dictionary.planner.hud.bankValue, {
-                              value: (cand.nowCost / 10).toFixed(1),
-                            })}
+                        </span>
+                        <span className="min-w-0 flex-1 overflow-hidden">
+                          <span
+                            dir="ltr"
+                            className="block truncate font-sans text-xs font-extrabold text-navy"
+                          >
+                            {cand.webName}
                           </span>
-                          <span className="text-pitch-strong">
-                            · {candHorizonXp.toFixed(1)}
+                          <span
+                            dir="ltr"
+                            className="mt-0.5 flex items-center gap-1 text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums"
+                          >
+                            <TeamBadge
+                              code={cand.team.code}
+                              shortName={cand.team.shortName}
+                              className="size-3 shrink-0"
+                            />
+                            <span>
+                              {format(dictionary.planner.hud.bankValue, {
+                                value: (cand.nowCost / 10).toFixed(1),
+                              })}
+                            </span>
+                            <span className="text-pitch-strong">
+                              · {candHorizonXp.toFixed(1)}
+                            </span>
                           </span>
                         </span>
-                      </span>
+                      </div>
+
+                      <HorizonSlotStrip
+                        slots={candSlots}
+                        homeCode={homeCode}
+                        awayCode={awayCode}
+                        bgwLabel={dsCopy.plans.bgwChip}
+                        maxSlots={3}
+                      />
                     </button>
                   );
                 })}
@@ -2445,9 +2979,9 @@ export function DoctorSuggestPanel({
 
           {/* Active Target Solver Output */}
           {solverResult && unlockSearch.trim().length === 0 ? (
-            <div className="space-y-3">
+            <div className="doctor-panel-enter space-y-3">
               {/* Target Spotlight Card */}
-              <div className="doctor-verdict-navy rounded-2xl p-3 text-white">
+              <div className="doctor-verdict-navy rounded-2xl p-3.5 text-white">
                 <div className="flex items-start justify-between gap-2">
                   <button
                     type="button"
@@ -2456,7 +2990,7 @@ export function DoctorSuggestPanel({
                     }
                     className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-start focus-visible:outline-none"
                   >
-                    <span className="size-10 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-navy-light">
+                    <span className="size-11 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-navy-light">
                       <PlayerImage
                         code={solverResult.targetPlayer.code}
                         alt=""
@@ -2504,7 +3038,7 @@ export function DoctorSuggestPanel({
                   <button
                     type="button"
                     onClick={() => setSelectedTargetId(null)}
-                    className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-white/12 px-2 text-chip-gw font-bold text-white hover:bg-white/20"
+                    className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-white/12 px-2.5 text-chip-gw font-bold text-white hover:bg-white/20"
                   >
                     <X aria-hidden="true" className="size-3" />
                     <span>{dsCopy.unlock.clearTarget}</span>
@@ -2518,9 +3052,8 @@ export function DoctorSuggestPanel({
                   bgwLabel={dsCopy.plans.bgwChip}
                 />
 
-                {/* Feasibility Status Pill */}
                 {!solverResult.alreadyOwned ? (
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     <span
                       className={cn(
                         "rounded-md px-2 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold",
@@ -2546,9 +3079,8 @@ export function DoctorSuggestPanel({
                   </div>
                 ) : null}
 
-                {/* Target Injury / Blank Warning */}
                 {solverResult.isTargetFlagged || solverResult.isTargetBlankGw ? (
-                  <p className="mt-2 rounded-lg bg-gold/20 px-2 py-1 text-[length:var(--text-gw-sub)] font-bold text-gold">
+                  <p className="mt-2 rounded-lg bg-gold/20 px-2.5 py-1.5 text-chip-gw font-bold text-gold">
                     {solverResult.isTargetBlankGw
                       ? format(dsCopy.unlock.warnBlank, {
                           name: solverResult.targetPlayer.webName,
@@ -2563,13 +3095,13 @@ export function DoctorSuggestPanel({
 
               {/* Routes Output */}
               {solverResult.alreadyOwned ? (
-                <div className="rounded-xl border border-border bg-slate-50 p-4 text-center text-xs font-bold text-navy">
+                <div className="rounded-2xl border border-border bg-slate-50 p-4 text-center text-xs font-bold text-navy">
                   {format(dsCopy.unlock.alreadyOwned, {
                     name: solverResult.targetPlayer.webName,
                   })}
                 </div>
               ) : solverResult.routes.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border bg-slate-50 p-4 text-center text-xs font-semibold text-muted-foreground">
+                <div className="rounded-2xl border border-dashed border-border bg-slate-50 p-4 text-center text-xs font-semibold text-muted-foreground">
                   {format(dsCopy.unlock.noRoute, {
                     cost: (solverResult.targetPlayer.nowCost / 10).toFixed(1),
                   })}
@@ -2586,7 +3118,7 @@ export function DoctorSuggestPanel({
                   return (
                     <div
                       key={route.id}
-                      className="doctor-plan-card rounded-2xl p-2.5 sm:p-3"
+                      className="doctor-plan-card rounded-2xl p-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -2610,7 +3142,10 @@ export function DoctorSuggestPanel({
                                   cost: route.extraHitCost,
                                 })}
                           </span>
-                          {renderPriceUrgencyBadge(route.legs, route.bankAfterTenths)}
+                          {renderPriceUrgencyBadge(
+                            route.legs,
+                            route.bankAfterTenths
+                          )}
                         </div>
 
                         <button
@@ -2623,18 +3158,20 @@ export function DoctorSuggestPanel({
                               }))
                             )
                           }
-                          className="btn-tactile-pitch inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985]"
+                          className="btn-tactile-pitch inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition-all active:translate-y-px active:scale-[0.985]"
                         >
-                          <Sparkles aria-hidden="true" className="size-3 shrink-0" />
+                          <Sparkles
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0"
+                          />
                           <span>{dsCopy.unlock.applyRoute}</span>
                         </button>
                       </div>
 
-                      {/* Smart Timing Recommendation */}
-                      <div className="mt-1.5">
+                      <div className="mt-2">
                         <span
                           className={cn(
-                            "inline-block rounded-md px-2 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold",
+                            "inline-block rounded-md px-2 py-0.5 text-chip-gw font-extrabold",
                             timing.toneClass
                           )}
                         >
@@ -2642,7 +3179,7 @@ export function DoctorSuggestPanel({
                         </span>
                       </div>
 
-                      <div className="mt-2 space-y-2">
+                      <div className="mt-2.5 space-y-2">
                         {route.legs.map((leg) => (
                           <LegComparisonBlock
                             key={`${leg.outPlayer.player.id}-${leg.inPlayer.id}`}
@@ -2655,10 +3192,10 @@ export function DoctorSuggestPanel({
                         ))}
                       </div>
 
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-border/60 pt-2 text-[length:var(--text-gw-sub)] font-bold tabular-nums">
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-border/60 pt-2.5 text-chip-gw font-bold tabular-nums">
                         <span
                           className={cn(
-                            "rounded-md px-1.5 py-0.5 font-extrabold",
+                            "rounded-md px-2 py-0.5 font-extrabold",
                             route.horizonXiNetGain >= 0
                               ? "bg-pitch-soft text-pitch-strong"
                               : "bg-gold-soft text-gold-strong"

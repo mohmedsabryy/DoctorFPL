@@ -4862,6 +4862,94 @@ async function main(): Promise<void> {
           `rotFlag=${rotFlag}`
         );
       }
+
+      // (e) Doctor Suggest 6.0 Invariants: 15-player partition, positive non-urgent swaps,
+      //     zero Wildcard/FH duplication, zero post-MILP captaincy contradiction, & honest differential flag
+      {
+        const { computeDoctorSuggestWithMilp } = await import(
+          "../src/lib/milp-solver"
+        );
+        const wcSimState = simulatePlannerHorizon(
+          {
+            ...simDraft,
+            decisions: {
+              [String(testBaseGw)]: {
+                transfers: [],
+                chip: "wildcard",
+                lineup: null,
+              },
+            },
+          },
+          dataset
+        ).get(testBaseGw)!;
+        const wcRep = await computeDoctorSuggestWithMilp({
+          gwState: wcSimState,
+          dataset,
+        });
+        const wcSoldIds = new Set(
+          (wcRep.chipRebuildPlan?.moves ?? []).map((m) => m.outId)
+        );
+        const wcNoDup =
+          !wcRep.chipRebuildPlan || wcRep.comboPlans.length === 0;
+        const wcNoCapContra =
+          !wcSoldIds.has(wcRep.captaincy.normal?.node.player.id ?? -1) &&
+          !wcSoldIds.has(wcRep.captaincy.aggressive?.node.player.id ?? -1);
+        check(
+          "Doctor Suggest 6.0 Wildcard returns clean rebuild with zero duplicate transfer card & synced captaincy",
+          wcNoDup && wcNoCapContra,
+          `rebuildMoves=${wcRep.chipRebuildPlan?.movesCount ?? 0}, comboPlans=${wcRep.comboPlans.length}`
+        );
+
+        const obSimState = simulatePlannerHorizon(
+          {
+            ...simDraft,
+            initialFreeTransfers: 1,
+            initialBank: -15,
+            decisions: {},
+          },
+          dataset
+        ).get(testBaseGw)!;
+        const obRep = await computeDoctorSuggestWithMilp({
+          gwState: obSimState,
+          dataset,
+        });
+        const obSoldIds = new Set(
+          (obRep.comboPlans[0]?.legs ?? []).map((l) => l.outPlayer.player.id)
+        );
+        const obZeroHit = (obRep.comboPlans[0]?.extraHitCost ?? 0) === 0;
+        const obNoCapContra =
+          !obSoldIds.has(obRep.captaincy.normal?.node.player.id ?? -1) &&
+          !obSoldIds.has(obRep.captaincy.aggressive?.node.player.id ?? -1);
+        check(
+          "Doctor Suggest 6.0 over-budget with 1 FT prefers 0-hit free balancer & never captains a sold player",
+          obRep.verdictKind === "balance_budget" && obZeroHit && obNoCapContra,
+          `hit=-${obRep.comboPlans[0]?.extraHitCost ?? -1}, sold=[${[...obSoldIds].join(",")}]`
+        );
+
+        const xrayCheck = obRep.squadXray;
+        const sum15 = xrayCheck
+          ? xrayCheck.urgentCount +
+            xrayCheck.sellCandidateCount +
+            xrayCheck.watchCount +
+            xrayCheck.holdCount +
+            xrayCheck.coreCount
+          : 0;
+        const allNonUrgentRepsPositive = Boolean(
+          xrayCheck &&
+            xrayCheck.players
+              .filter((r) => r.verdict !== "urgent_sell")
+              .every((r) => r.replacements.every((rp) => rp.horizonGain >= 0))
+        );
+        const aggHonest =
+          !obRep.captaincy.aggressive ||
+          obRep.captaincy.aggressive.ownershipPct < 28 ||
+          obRep.captaincy.aggressive.isTrueDifferential === false;
+        check(
+          "Doctor Suggest 6.0 Squad Check always sums to 15, blocks negative non-urgent swaps, & flags differential honestly",
+          sum15 === 15 && allNonUrgentRepsPositive && aggHonest,
+          `sum=${sum15}, nonUrgentPos=${allNonUrgentRepsPositive}, aggHonest=${aggHonest}`
+        );
+      }
     }
   }
 

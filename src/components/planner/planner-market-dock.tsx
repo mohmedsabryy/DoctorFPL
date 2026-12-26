@@ -173,6 +173,7 @@ export function PlannerMarketDock({
   onExecuteAddEmpty,
   onSwapStarterBench,
   onMakeCaptain,
+  onMakeViceCaptain,
   onActivateChip,
   onOpenPlayerDossier,
   inModal = false,
@@ -200,6 +201,7 @@ export function PlannerMarketDock({
   onExecuteAddEmpty: (inId: number) => void;
   onSwapStarterBench: (starterId: number, benchId: number) => boolean;
   onMakeCaptain: (playerId: number) => void;
+  onMakeViceCaptain?: (playerId: number) => void;
   onActivateChip?: (chip: FplChipCode) => void;
   onOpenPlayerDossier: (playerId: number) => void;
   inModal?: boolean;
@@ -1288,6 +1290,7 @@ export function PlannerMarketDock({
           onExecuteComboMoves={onExecuteComboMoves}
           onSwapStarterBench={onSwapStarterBench}
           onMakeCaptain={onMakeCaptain}
+          onMakeViceCaptain={onMakeViceCaptain}
           onActivateChip={onActivateChip}
           onOpenPlayerDossier={onOpenPlayerDossier}
         />

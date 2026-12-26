@@ -26,6 +26,7 @@ import type {
   PlannerRecentTransfer,
   ResolvedPlannerGwState,
   ResolvedSquadPlayer,
+  SquadXrayNearBudgetTarget,
   SquadXrayPlayerReport,
   SquadXrayReasonCode,
   SquadXrayReplacementBucket,
@@ -224,6 +225,7 @@ function buildSmartReplacementsForNode({
   outReportMeta: {
     isUrgent: boolean;
     isHold: boolean;
+    isWatch: boolean;
     outHorizonXp: number;
     outGwXp: number;
   };
@@ -238,11 +240,14 @@ function buildSmartReplacementsForNode({
   preDefByClub: ReadonlyMap<number, number>;
   squadIds: ReadonlySet<number>;
   benchmarks: ReturnType<typeof computeLeagueAnchorBenchmarks>;
-}): SquadXrayReplacementOption[] {
+}): {
+  replacements: SquadXrayReplacementOption[];
+  nearBudgetTarget: SquadXrayNearBudgetTarget | null;
+} {
   const outP = outNode.player;
   const pos = outP.position.id;
   const maxAffordable = outNode.sellingPrice + Math.max(0, gwState.bankTenths);
-  if (maxAffordable < 38) return [];
+  if (maxAffordable < 38) return { replacements: [], nearBudgetTarget: null };
 
   const clubHealth = dataset.clubHealthByTeamId;
   const posTopH = Math.max(10, benchmarks.posTopHorizonXpts[pos] ?? 20);
@@ -261,12 +266,12 @@ function buildSmartReplacementsForNode({
   };
 
   const candidates: ScoredCandidate[] = [];
+  let bestNearBudget: SquadXrayNearBudgetTarget | null = null;
 
   for (const cand of dataset.players) {
     if (cand.position.id !== pos) continue;
     if (cand.id === outP.id || squadIds.has(cand.id)) continue;
     if (excludedSet.has(cand.id)) continue;
-    if (cand.nowCost > maxAffordable) continue;
 
     // Enforce <= 3 players per club
     const postClubCount =
@@ -286,6 +291,34 @@ function buildSmartReplacementsForNode({
         plannedChipsByGw,
       })
     ) {
+      continue;
+    }
+
+    // Track standout target just £0.1m..£1.5m above direct budget (for 2-move unlock shortcut!)
+    if (cand.nowCost > maxAffordable) {
+      const deficitTenths = cand.nowCost - maxAffordable;
+      if (
+        !outReportMeta.isHold &&
+        !outReportMeta.isWatch &&
+        deficitTenths >= 1 &&
+        deficitTenths <= 15
+      ) {
+        const candH = sumWindowXpts(cand, evalGws);
+        const hGain = round1(candH - outReportMeta.outHorizonXp);
+        if (
+          hGain >= 3.0 &&
+          (!bestNearBudget ||
+            hGain > bestNearBudget.horizonGain + 0.4 ||
+            (Math.abs(hGain - bestNearBudget.horizonGain) <= 0.4 &&
+              deficitTenths < bestNearBudget.deficitTenths))
+        ) {
+          bestNearBudget = {
+            player: cand,
+            deficitTenths,
+            horizonGain: hGain,
+          };
+        }
+      }
       continue;
     }
 
@@ -428,7 +461,9 @@ function buildSmartReplacementsForNode({
     });
   }
 
-  if (candidates.length === 0) return [];
+  if (candidates.length === 0) {
+    return { replacements: [], nearBudgetTarget: bestNearBudget };
+  }
 
   const chosen: SquadXrayReplacementOption[] = [];
   const usedIds = new Set<number>();
@@ -443,16 +478,38 @@ function buildSmartReplacementsForNode({
     filtered.sort((a, b) => scoreFn(b) - scoreFn(a));
     const best = filtered[0]!;
     if (bucket === "value" && best.valueScore <= -500) return;
-    // Never recommend negative-gain downgrades for non-urgent players!
+    // Never recommend negative-gain downgrades or negative-GW0 punts on non-urgent players!
     if (!outReportMeta.isUrgent) {
       if (bucket === "value") {
         const savingsTenths = outNode.sellingPrice - best.player.nowCost;
-        const minValueGain = outReportMeta.isHold ? -0.5 : -1.2;
-        if (savingsTenths < 5 || best.horizonGain < minValueGain) return;
+        // Require strictly non-negative horizon gain for value alternatives on non-urgent slots
+        if (savingsTenths < 5 || best.horizonGain < 0.2) {
+          return;
+        }
+        if (
+          (outReportMeta.isHold || outReportMeta.isWatch) &&
+          best.gwGain < -0.15 &&
+          !(best.waitUntilGw !== null && best.horizonGain >= 3.0)
+        ) {
+          return;
+        }
       } else {
-        const minUpgradeGain = outReportMeta.isHold ? 1.0 : 0.4;
-        const immediateSmash = best.horizonGain >= -0.15 && best.gwGain >= 0.85;
+        const minUpgradeGain = outReportMeta.isHold
+          ? 1.4
+          : outReportMeta.isWatch
+            ? 1.2
+            : 0.6;
+        const immediateSmash = best.horizonGain >= 0 && best.gwGain >= 0.9;
         if (best.horizonGain < minUpgradeGain && !immediateSmash) return;
+        // On Hold / Watch players, never suggest a replacement that LOSES points THIS GW
+        // unless clearly flagged as a future entry with >= +3.0 horizon upside!
+        if (
+          (outReportMeta.isHold || outReportMeta.isWatch) &&
+          best.gwGain < -0.15 &&
+          !(best.waitUntilGw !== null && best.horizonGain >= 3.0)
+        ) {
+          return;
+        }
       }
     }
     usedIds.add(best.player.id);
@@ -487,7 +544,18 @@ function buildSmartReplacementsForNode({
     (c) => c.valueScore
   );
 
-  return chosen;
+  const bestAffordableHorizonGain = chosen.reduce(
+    (max, r) => Math.max(max, r.horizonGain),
+    -99
+  );
+  const finalNearBudget =
+    bestNearBudget &&
+    (chosen.length === 0 ||
+      bestNearBudget.horizonGain >= bestAffordableHorizonGain + 1.8)
+      ? bestNearBudget
+      : null;
+
+  return { replacements: chosen, nearBudgetTarget: finalNearBudget };
 }
 
 /**
@@ -782,14 +850,15 @@ export function analyzeSquadXray({
       protectedFromCasualSell = true;
       recommendedMilpSellFriction = 12.0;
     }
-    // 2. Bench Fodder (14th/15th-man enabler — NEVER waste FT outside Bench Boost)
+    // 2. Bench Fodder (14th/15th-man enabler — NEVER waste solo FT outside Bench Boost,
+    //    while keeping calibrated MILP friction so 2-move bench-to-Starting-XI upgrades unlock!)
     else if (isBenchFodder) {
       verdict = "hold_now";
       slotRole = "bench_fodder";
       primaryReason = "bench_fodder_hold";
       sellScore = 8;
       protectedFromCasualSell = true;
-      recommendedMilpSellFriction = 4.6;
+      recommendedMilpSellFriction = 1.25;
     }
     // 3. Protected Healthy Goalkeeper (outside Bench Boost)
     else if (isProtectedGk) {
@@ -905,16 +974,17 @@ export function analyzeSquadXray({
       protectedFromCasualSell = true;
       recommendedMilpSellFriction = 2.65;
     }
-    // 9. Cold / Struggling Players (timing-sensitive!)
+    // 9. Cold / Struggling Players (timing-sensitive without artificial GW0->GW1 cliffs!)
     else if (isColdOrStruggling) {
       if (hasEasyFixtureNow && (gwMatchupDifficulty <= 2.48 || node.gwXpts >= 4.7)) {
-        // Cold player facing a bottom-tier plum fixture right now (e.g. CRY/IPS) -> Wait 1 GW!
+        // Cold player facing a soft fixture right now (e.g. CRY A): moderate friction blocks
+        // sideways churn without preventing decisive upgrades like Calvert-Lewin (+6.5 xP).
         verdict = "watch";
         slotRole = isStarter ? "weak_link" : "bench_cover";
         primaryReason = "easy_fixture_now";
         sellScore = 48;
-        protectedFromCasualSell = true;
-        recommendedMilpSellFriction = 1.95;
+        protectedFromCasualSell = false;
+        recommendedMilpSellFriction = 1.05;
       } else if (
         next4MatchupDifficulty >= 3.12 ||
         gwMatchupDifficulty >= 3.25
@@ -934,13 +1004,12 @@ export function analyzeSquadXray({
         gwFxs[0]!.isHome &&
         node.gwXpts >= 4.5
       ) {
-        // Cold player with a solid Home match right now (e.g., Evanilson BOU H vs AVL 4.7) -> Watch, don't panic dump!
         verdict = "watch";
         slotRole = isStarter ? "weak_link" : "bench_cover";
         primaryReason = "cold_form";
         sellScore = 46;
         protectedFromCasualSell = false;
-        recommendedMilpSellFriction = 1.45;
+        recommendedMilpSellFriction = 0.85;
       } else {
         verdict = "sell_candidate";
         slotRole = "weak_link";
@@ -976,8 +1045,12 @@ export function analyzeSquadXray({
       protectedFromCasualSell = true;
       recommendedMilpSellFriction = 1.9;
     }
-    // 12. Solid Performing Regular Starter
-    else if (node.gwXpts >= 4.3 && next3MatchupDifficulty <= 3.25) {
+    // 12. Solid Performing Regular Starter (never put 4.5+ xP / lvl 70+ nailed starters in Watch!)
+    else if (
+      (node.gwXpts >= 4.3 && next3MatchupDifficulty <= 3.35) ||
+      (node.gwXpts >= 4.6 && future3MatchupDifficulty < 3.55) ||
+      (levelScore >= 72 && future3MatchupDifficulty < 3.55)
+    ) {
       verdict = "hold_now";
       slotRole = "performing_starter";
       primaryReason = "strong_value_starter";
@@ -1007,12 +1080,13 @@ export function analyzeSquadXray({
       slotRole !== "bench_fodder" &&
       (pos !== 1 || verdict === "urgent_sell" || isBbPrep);
 
-    const replacements = shouldComputeReplacements
+    const replacementRes = shouldComputeReplacements
       ? buildSmartReplacementsForNode({
           outNode: node,
           outReportMeta: {
             isUrgent: verdict === "urgent_sell",
             isHold: verdict === "hold_now",
+            isWatch: verdict === "watch",
             outHorizonXp: horizonXp,
             outGwXp: node.gwXpts,
           },
@@ -1028,7 +1102,7 @@ export function analyzeSquadXray({
           squadIds,
           benchmarks,
         })
-      : [];
+      : { replacements: [], nearBudgetTarget: null };
 
     reports.push({
       node,
@@ -1051,7 +1125,8 @@ export function analyzeSquadXray({
         gw,
         Math.min(4, evalGws.length)
       ),
-      replacements,
+      replacements: replacementRes.replacements,
+      nearBudgetTarget: replacementRes.nearBudgetTarget,
     });
   }
 

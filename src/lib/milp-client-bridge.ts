@@ -1,4 +1,6 @@
 import {
+  computeCaptaincyAdvice,
+  computeHoldShieldTip,
   evaluateSquadGwProjection,
   FPL_FINAL_GW,
   FPL_HIT_COST,
@@ -94,6 +96,7 @@ function getClubGwSlotsRange(
 function inferMilpLegReason(
   outNode: ResolvedSquadPlayer,
   inPlayer: PlannerPlayer,
+  allMoves: ReadonlyArray<DoctorMilpGwMove>,
   gw: number,
   captainId: number | null,
   teamFixtures: PlannerDataset["teamFixtures"]
@@ -106,9 +109,24 @@ function inferMilpLegReason(
   }
   if (outNode.gwFixtures.length === 0) return "fix_blank";
   if (outNode.gwXpts < 1.4) return "fix_non_playing";
-  if (captainId === inPlayer.id) return "captain_upgrade";
+  if (captainId === inPlayer.id && getPlayerGwXpts(inPlayer, gw) >= 6.0) {
+    return "captain_upgrade";
+  }
   if ((teamFixtures[inPlayer.team.id]?.[gw]?.length ?? 0) >= 2) return "dgw_target";
-  if (inPlayer.nowCost <= outNode.sellingPrice - 6) return "funding_enabler";
+
+  // Only label `funding_enabler` when cash freed ACTUALLY funds a pricier companion move
+  // AND the incoming player isn't primarily a massive points upgrade on their own!
+  const freesCash = inPlayer.nowCost <= outNode.sellingPrice - 6;
+  const companionSpendsCash = allMoves.some(
+    (other) =>
+      other.outPlayer.id !== outNode.player.id &&
+      other.inCost > other.outSellingPrice + 4
+  );
+  const thisMove = allMoves.find((m) => m.outPlayer.id === outNode.player.id);
+  if (freesCash && companionSpendsCash && (thisMove?.horizonXptsGain ?? 0) < 3.5) {
+    return "funding_enabler";
+  }
+
   if (inPlayer.position.id === 2 && inPlayer.tacticalProfile?.isOopAttacker) {
     return "oop_attacker";
   }
@@ -120,6 +138,12 @@ function inferMilpLegReason(
     outNode.player.rotationRiskByGw?.[gw] === "medium"
   ) {
     return "nailed_upgrade";
+  }
+  if (
+    inPlayer.tacticalProfile?.isClubTalisman &&
+    getPlayerGwXpts(inPlayer, gw) >= 5.2
+  ) {
+    return "talisman_edge";
   }
   if (inPlayer.tacticalProfile?.formState === "surging") return "rising_trend";
   return "starter_upgrade";
@@ -215,8 +239,13 @@ function passesPostMilpSanityGate({
     if (outXr?.verdict === "core_lock") sellsCoreLock = true;
     if (outXr?.protectedFromCasualSell) sellsProtected = true;
 
-    // 1. Never waste a regular transfer upgrading 15th-man bench fodder outside BB
-    if (!isBbActiveOrNext && outXr?.slotRole === "bench_fodder") {
+    // 1. Block wasteful bench-fodder swaps outside BB UNLESS the bundle genuinely upgrades
+    //    the Starting XI (e.g., Palmer->Barnes + dead fodder -> Calvert-Lewin for +14.2 xP!)
+    if (
+      !isBbActiveOrNext &&
+      outXr?.slotRole === "bench_fodder" &&
+      (horizonXiNetGain < 4.5 || gwXiNetGain < 1.0)
+    ) {
       return false;
     }
 
@@ -386,8 +415,11 @@ export function mergeMilpIntoDoctorReport({
           horizonDelta: m.horizonXptsGain,
         }));
 
+      const soldRebuildIds = new Set(moves.map((m) => m.outId));
       return {
         ...baseReport,
+        style: milp.style,
+        comboPlans: [],
         chipRebuildPlan: {
           chip,
           moves,
@@ -400,6 +432,13 @@ export function mergeMilpIntoDoctorReport({
           horizonGwsCount: milp.horizonGws.length,
           topChanges,
         },
+        captaincy: computeCaptaincyAdvice(
+          gwState,
+          dataset.clubHealthByTeamId,
+          soldRebuildIds,
+          { includeBench: true }
+        ),
+        holdShieldTip: null,
         milpSummary: milp,
         squadXray,
       };
@@ -438,11 +477,12 @@ export function mergeMilpIntoDoctorReport({
   const step1 = milp.roadmap[1] ?? null;
   let milpRollTip = baseReport.rollIntoNextGwTip;
   if (gw0Moves.length === 0) {
-    if (step1 && step1.moves.length >= 1) {
+    if (step1 && step1.moves.length >= 1 && milp.totalHorizonXiNetGain >= 1.5) {
       const hasDgw = step1.moves.some(
         (m) =>
           (dataset.teamFixtures[m.inPlayer.team.id]?.[step1.gameweekId]?.length ?? 0) >= 2
       );
+      const isWcNextGw = plannedChipsByGw?.[step1.gameweekId] === "wildcard";
       milpRollTip = {
         nextGw: step1.gameweekId,
         nextGwFreeTransfers: step1.freeTransfersBefore,
@@ -453,12 +493,51 @@ export function mergeMilpIntoDoctorReport({
         nextGwHorizonGain: Math.max(0.1, milp.totalHorizonXiNetGain),
         edgeOverActingNow: Math.max(0.1, milp.totalHorizonXiNetGain),
         hasDgwTarget: hasDgw,
+        rollReasonKind: isWcNextGw
+          ? "preserve_for_wc"
+          : baseReport.ftRemaining === 1 && step1.moves.length >= 2
+            ? "unlock_combo"
+            : "better_entry",
       };
     } else {
       milpRollTip = null;
     }
   } else {
     milpRollTip = null;
+  }
+
+  // Over-budget hit discipline: if MILP took a paid hit while a clean 0-hit free
+  // budget fix exists in `baseReport` without sacrificing major horizon EV, prefer the free fix!
+  const baseFreeBudgetPlan =
+    isOverBudget &&
+    extraHitCost > 0 &&
+    baseReport.comboPlans[0] &&
+    baseReport.comboPlans[0].extraHitCost === 0 &&
+    baseReport.comboPlans[0].bankAfterTenths >= 0 &&
+    horizonXiNetGain < baseReport.comboPlans[0].horizonXiNetGain + 2.8
+      ? baseReport.comboPlans[0]
+      : null;
+
+  if (baseFreeBudgetPlan) {
+    const soldFreeIds = new Set(
+      baseFreeBudgetPlan.legs.map((l) => l.outPlayer.player.id)
+    );
+    return {
+      ...baseReport,
+      style: milp.style,
+      verdictKind: "balance_budget",
+      comboPlans: [baseFreeBudgetPlan],
+      rollIntoNextGwTip: null,
+      captaincy: computeCaptaincyAdvice(
+        gwState,
+        dataset.clubHealthByTeamId,
+        soldFreeIds,
+        { includeBench: true }
+      ),
+      holdShieldTip: computeHoldShieldTip(gwState, dataset, soldFreeIds),
+      milpSummary: milp,
+      squadXray,
+    };
   }
 
   // Post-MILP Tactical Sanity Gate (strictly guards against irrational GW0 moves)
@@ -489,9 +568,20 @@ export function mergeMilpIntoDoctorReport({
           : "roll_ft";
     return {
       ...baseReport,
+      style: milp.style,
       verdictKind: holdVerdict,
       comboPlans: [],
-      rollIntoNextGwTip: milpRollTip,
+      rollIntoNextGwTip: holdVerdict === "roll_ft" ? milpRollTip : null,
+      captaincy: computeCaptaincyAdvice(
+        gwState,
+        dataset.clubHealthByTeamId,
+        new Set(),
+        { includeBench: true }
+      ),
+      holdShieldTip:
+        holdVerdict === "roll_ft" || holdVerdict === "keep_squad"
+          ? null
+          : computeHoldShieldTip(gwState, dataset, new Set()),
       milpSummary: milp,
       squadXray,
     };
@@ -526,6 +616,7 @@ export function mergeMilpIntoDoctorReport({
       reasonKind: inferMilpLegReason(
         outNode,
         mv.inPlayer,
+        gw0Moves,
         gw0,
         step0.captainId,
         dataset.teamFixtures
@@ -534,7 +625,7 @@ export function mergeMilpIntoDoctorReport({
   }
 
   if (legs.length === 0) {
-    return { ...baseReport, milpSummary: milp, squadXray };
+    return { ...baseReport, style: milp.style, milpSummary: milp, squadXray };
   }
 
   const hasFundingLeg = legs.some((l) => l.reasonKind === "funding_enabler");
@@ -559,11 +650,21 @@ export function mergeMilpIntoDoctorReport({
         ? "max_ft_use"
         : "use_ft";
 
+  const finalSoldIds = new Set(legs.map((l) => l.outPlayer.player.id));
+
   return {
     ...baseReport,
+    style: milp.style,
     verdictKind: nextVerdict,
     comboPlans: [plan],
     rollIntoNextGwTip: milpRollTip,
+    captaincy: computeCaptaincyAdvice(
+      gwState,
+      dataset.clubHealthByTeamId,
+      finalSoldIds,
+      { includeBench: true }
+    ),
+    holdShieldTip: computeHoldShieldTip(gwState, dataset, finalSoldIds),
     milpSummary: milp,
     squadXray,
   };

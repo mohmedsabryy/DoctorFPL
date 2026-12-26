@@ -1839,9 +1839,88 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
+.doctor-cap-alt {
+  background-color: var(--color-card);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-slate-100) 85%, var(--color-white)) 0%,
+    var(--color-white) 60%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-slate-300) 90%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.doctor-roll-preview {
+  background-color: var(--color-card);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-sky-bright) 8%, var(--color-white)) 0%,
+    var(--color-white) 65%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-sky-strong) 30%, var(--color-slate-300));
+  box-shadow:
+    0 2px 6px -2px rgba(7, 19, 43, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
 .doctor-hold-shield {
   background-color: color-mix(in srgb, var(--color-gold) 10%, var(--color-white));
   border: 1px solid color-mix(in srgb, var(--color-gold-strong) 30%, var(--color-slate-300));
+}
+
+.doctor-analyzing-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 0%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  background-size: 200% 100%;
+  animation: doctor-shimmer-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes doctor-shimmer-slide {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.doctor-panel-enter {
+  animation: doctor-panel-fade-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes doctor-panel-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.doctor-accordion-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.doctor-accordion-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doctor-analyzing-shimmer,
+  .doctor-panel-enter {
+    animation: none;
+  }
+  .doctor-accordion-grid {
+    transition: none;
+  }
 }
 
 /* Skips layout & paint for off-screen rows in /planner scrollable market list */

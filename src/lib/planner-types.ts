@@ -519,6 +519,7 @@ export type DoctorBenchCoverTip = {
 export type DoctorHoldShieldTip = {
   playerNode: ResolvedSquadPlayer;
   lockedProfitTenths: number;
+  currentFixtures?: PlannerGwFixtureTile[];
   futureSlots: PlannerNextGwSlot[];
   futureXpts: number;
 };
@@ -549,6 +550,8 @@ export type DoctorCaptainPick = {
   fixtures: PlannerGwFixtureTile[];
   reasonKind: DoctorCaptainReasonKind;
   isCurrentCaptain: boolean;
+  /** True when an aggressive pick genuinely meets low-ownership differential criteria. */
+  isTrueDifferential?: boolean;
 };
 
 export type DoctorCaptaincyAdvice = {
@@ -652,6 +655,11 @@ export type DoctorMilpSummary = {
   roadmap: DoctorMilpGwStep[];
 };
 
+export type DoctorRollReasonKind =
+  | "unlock_combo"
+  | "better_entry"
+  | "preserve_for_wc";
+
 export type DoctorRollNextGwTip = {
   nextGw: number;
   nextGwFreeTransfers: number;
@@ -662,6 +670,7 @@ export type DoctorRollNextGwTip = {
   nextGwHorizonGain: number;
   edgeOverActingNow: number;
   hasDgwTarget: boolean;
+  rollReasonKind?: DoctorRollReasonKind;
 };
 
 export type DoctorChipRebuildPlan = {
@@ -741,6 +750,12 @@ export type SquadXrayReplacementOption = {
   waitUntilGw: number | null;
 };
 
+export type SquadXrayNearBudgetTarget = {
+  player: PlannerPlayer;
+  deficitTenths: number;
+  horizonGain: number;
+};
+
 export type SquadXrayPlayerReport = {
   node: ResolvedSquadPlayer;
   isStarter: boolean;
@@ -758,6 +773,7 @@ export type SquadXrayPlayerReport = {
   hasEasyRunNext: boolean;
   horizonSlots: PlannerNextGwSlot[];
   replacements: SquadXrayReplacementOption[];
+  nearBudgetTarget?: SquadXrayNearBudgetTarget | null;
 };
 
 export type SquadXraySummary = {
@@ -776,6 +792,8 @@ export type SquadXraySummary = {
 export type DoctorSuggestReport = {
   /** Exact evaluated Gameweek IDs in the active decision window (respecting planned FH/WC). */
   horizonGameweeks?: readonly number[];
+  /** Active strategy risk style used to produce this report. */
+  style?: DoctorStrategyStyle;
   verdictKind: DoctorVerdictKind;
   ftRemaining: number;
   nextGwFtIfRoll: number;

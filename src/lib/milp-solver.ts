@@ -124,22 +124,26 @@ export function computeStyleAdjustedGwScore(
   const rot = player.rotationRiskByGw?.[gw];
 
   if (style === "safe") {
-    const ownShield = Math.min(0.24, (own / 100) * 0.34);
-    const floorBonus = p8 * 0.18;
-    const rotPenalty = rot === "high" ? -0.38 : rot === "medium" ? -0.16 : 0;
-    return Math.max(0, baseXp + ownShield + floorBonus + rotPenalty);
+    const ownShield = Math.min(0.32, (own / 100) * 0.45);
+    const floorBonus = p8 * 0.22;
+    const rotPenalty = rot === "high" ? -0.58 : rot === "medium" ? -0.28 : 0;
+    const tierBonus =
+      player.tacticalProfile?.participationTier === "ironman" ? 0.12 : 0;
+    return Math.max(0, baseXp + ownShield + floorBonus + tierBonus + rotPenalty);
   }
 
-  // `differential` (Disciplined Rank Chaser — never penalizes high-owned core stars!)
+  // `differential` (Disciplined Rank Chaser — meaningful upside without sacrificing >2 xP!)
   const lowOwnLift =
     baseXp >= 3.8
       ? own <= 10
-        ? 0.16
+        ? 0.28
         : own <= 18
-          ? 0.1
-          : 0
+          ? 0.17
+          : own <= 24
+            ? 0.08
+            : 0
       : 0;
-  const ceilingLift = haul * 0.65 + p15 * 0.9;
+  const ceilingLift = haul * 0.95 + p15 * 1.25;
   return Math.max(0, baseXp + lowOwnLift + ceilingLift);
 }
 
@@ -169,8 +173,8 @@ function selectMilpCandidatePool({
     byId.set(s.player.id, s.player);
   }
 
-  // 2. Per-position curated pool (~42-48 total players): top eligible horizon stars + GW0 standouts + enablers
-  const horizonCapByPos: Record<number, number> = { 1: 2, 2: 9, 3: 11, 4: 8 };
+  // 2. Per-position curated pool (~46-54 total players): top eligible horizon stars + GW0 standouts + enablers
+  const horizonCapByPos: Record<number, number> = { 1: 3, 2: 10, 3: 12, 4: 9 };
   const gw0CapByPos: Record<number, number> = { 1: 1, 2: 2, 3: 2, 4: 2 };
   const cheapCapByPos: Record<number, number> = { 1: 1, 2: 2, 3: 2, 4: 1 };
 
@@ -242,6 +246,14 @@ function selectMilpCandidatePool({
       .slice(0, cheapCapByPos[pos] ?? 4)) {
       byId.set(row.p.id, row.p);
     }
+    if (style === "differential" && pos >= 2) {
+      for (const row of [...scored]
+        .filter((r) => (r.p.selectedByPercent ?? 0) <= 18 && r.g0Score >= 3.2)
+        .sort((a, b) => b.hScore - a.hScore)
+        .slice(0, 2)) {
+        byId.set(row.p.id, row.p);
+      }
+    }
   }
 
   return Array.from(byId.values());
@@ -273,11 +285,11 @@ function computeFutureGwSellFriction({
   healthyPlayingGkCount: number;
   plannedChipsByGw?: Partial<Record<number, FplChipCode | null>>;
 }): number {
-  if (isOverBudget) return 0.15;
+  if (isOverBudget) return 0.35;
   if (isPlayerOutInGw(player, g)) return 0;
 
   if (xray0Report?.slotRole === "bench_fodder" && !hasBbInHorizon) {
-    return 4.6;
+    return 1.25;
   }
   if (
     player.position.id === 1 &&
@@ -333,9 +345,9 @@ function computeFutureGwSellFriction({
     } else if (!isCold && rawXp >= 4.6) {
       fric = 2.0;
     } else if (isCold && isEasyNow && (td <= 2.48 || rawXp >= 4.7)) {
-      fric = 1.85;
+      fric = 1.05;
     } else if (isCold && fx.isHome && rawXp >= 4.5) {
-      fric = 1.4;
+      fric = 0.85;
     } else if (isCold) {
       fric = 0.35;
     }
@@ -621,8 +633,8 @@ async function solveMultiGwMilpInternal({
         if (w === 0) {
           sellFric = isOverBudget
             ? xr0?.slotRole === "bench_fodder"
-              ? 2.2
-              : 0.15
+              ? 1.25
+              : Math.min(1.6, (xr0?.recommendedMilpSellFriction ?? 0.6) * 0.55)
             : (xr0?.recommendedMilpSellFriction ?? 1.0);
         } else {
           sellFric = computeFutureGwSellFriction({
@@ -871,14 +883,26 @@ async function solveMultiGwMilpInternal({
       constraints.push(`ft_cap_${w}: T_${w} - H_${w} - F_${w} <= 0`);
       constraints.push(`hit_le_t_${w}: H_${w} - T_${w} <= 0`);
 
-      const hitCostObj = style === "safe" ? FPL_HIT_COST + 0.55 : FPL_HIT_COST + 0.15;
+      const hitCostObj = isOverBudget
+        ? FPL_HIT_COST + 1.35
+        : style === "safe"
+          ? FPL_HIT_COST + 1.15
+          : style === "differential"
+            ? FPL_HIT_COST + 0.05
+            : FPL_HIT_COST + 0.25;
       addObj(-disc * hitCostObj, `H_${w}`);
 
-      // Anti-churn transfer execution cost prevents marginal +0.3 xP/GW sideways noise
-      if (!isOverBudget) {
-        const churnCost = w === 0 ? 0.45 : 0.68;
-        addObj(-disc * churnCost, `T_${w}`);
-      }
+      // Anti-churn transfer execution cost prevents marginal sideways noise (including over-budget extras)
+      const churnCost = isOverBudget
+        ? 0.38
+        : style === "differential"
+          ? w === 0
+            ? 0.32
+            : 0.52
+          : w === 0
+            ? 0.45
+            : 0.68;
+      addObj(-disc * churnCost, `T_${w}`);
 
       if (w + 1 < activeTransferGws) {
         constraints.push(`ft_nxt_${w}: F_${w + 1} - F_${w} + T_${w} - H_${w} <= 1`);
@@ -909,10 +933,10 @@ async function solveMultiGwMilpInternal({
 
     const baseTierVals: [number, number, number, number] =
       style === "safe"
-        ? [2.85, 1.95, 1.25, 0.65]
+        ? [2.7, 1.8, 1.15, 0.6]
         : style === "differential"
-          ? [2.1, 1.45, 0.92, 0.45]
-          : [2.45, 1.65, 1.05, 0.55];
+          ? [1.8, 1.2, 0.78, 0.38]
+          : [2.35, 1.55, 1.0, 0.5];
     const healthyBoost = xray0.squadIsHealthyToRoll && !isOverBudget ? 0.45 : 0;
     const endDisc = Math.pow(GAMMA, activeTransferGws);
 

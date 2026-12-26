@@ -30,6 +30,7 @@ import type {
   DoctorPlannedChipContext,
   DoctorRollNextGwTip,
   DoctorRouteTimingKind,
+  DoctorStrategyStyle,
   DoctorSuggestReport,
   DoctorTargetRoute,
   DoctorTargetRouteKind,
@@ -4488,7 +4489,8 @@ function buildSquadEvaluatorContext(
   isFreeSetupGw: boolean,
   horizonGwsOverride?: number,
   plannedChipsByGw?: Partial<Record<number, FplChipCode | null>>,
-  recentTransfers?: ReadonlyArray<PlannerRecentTransfer>
+  recentTransfers?: ReadonlyArray<PlannerRecentTransfer>,
+  style: DoctorStrategyStyle = "balanced"
 ) {
   const gw = gwState.gameweekId;
   const isFreeHit = gwState.activeChip === "freehit";
@@ -4839,6 +4841,7 @@ function buildSquadEvaluatorContext(
     recentBuyAgeByPlayerId,
     ftRemaining,
     benchmarks,
+    style,
   };
 }
 
@@ -5794,6 +5797,26 @@ function evaluateCandidateMoveSet({
     ) {
       strategicAdj += 0.25;
     }
+
+    // Strategy Style Alignment (`safe` = template/nailed/hit-averse, `differential` = haul ceiling + low-own upside)
+    if (!isExplicitTarget && ctx.style !== "balanced") {
+      const inOwn = inPlayer.selectedByPercent ?? 0;
+      const inHaul = getPlayerGwHaulProb(inPlayer, ctx.gw);
+      const inTails = getPlayerGwTails(inPlayer, ctx.gw);
+      const inP15 = inTails?.[1] ?? inHaul * 0.25;
+      if (ctx.style === "safe") {
+        strategicAdj += Math.min(1.1, (inOwn / 100) * 1.45);
+        if (inTier === "ironman") strategicAdj += 0.35;
+        if (inPlayer.rotationRiskByGw?.[ctx.gw] === "medium") strategicAdj -= 0.65;
+        if (inPlayer.rotationRiskByGw?.[ctx.gw] === "high") strategicAdj -= 1.25;
+        if (extraHitCost > 0) strategicAdj -= 0.75;
+      } else if (ctx.style === "differential") {
+        if (inOwn <= 10) strategicAdj += 1.25;
+        else if (inOwn <= 18) strategicAdj += 0.75;
+        else if (inOwn <= 25) strategicAdj += 0.25;
+        strategicAdj += inHaul * 2.2 + inP15 * 3.0;
+      }
+    }
   }
 
   const legs: DoctorTransferLeg[] = skipLegs
@@ -5951,7 +5974,7 @@ function computeBenchCoverTip(
   return best;
 }
 
-function computeHoldShieldTip(
+export function computeHoldShieldTip(
   gwState: ResolvedPlannerGwState,
   dataset: PlannerDataset,
   excludedIds: ReadonlySet<number>
@@ -5966,7 +5989,7 @@ function computeHoldShieldTip(
     if (excludedIds.has(node.player.id)) continue;
     if (node.isFlaggedOut || node.isDoubtful) continue;
 
-    // Must be a notable owned/valued starter facing a medium/tough single GW match now
+    // Must be a notable owned/valued starter facing a GENUINELY tough single GW match now
     const isNotableAsset =
       node.nowCost >= 56 ||
       (node.player.selectedByPercent ?? 0) >= 12 ||
@@ -5974,11 +5997,14 @@ function computeHoldShieldTip(
     if (!isNotableAsset) continue;
 
     const curFx = node.gwFixtures;
-    const isTrickyNow =
-      curFx.length === 1 &&
-      (curFx[0]!.difficulty >= 4 ||
-        (!curFx[0]!.isHome && curFx[0]!.difficulty >= 3));
-    if (!isTrickyNow) continue;
+    if (curFx.length !== 1) continue;
+    const td0 = getTrueMatchupDifficulty(
+      node.player,
+      curFx[0]!,
+      dataset.clubHealthByTeamId
+    );
+    const isToughNow = curFx[0]!.difficulty >= 4 || td0 >= 3.55;
+    if (!isToughNow) continue;
 
     const futureCount = Math.min(3, FPL_FINAL_GW - gw);
     if (futureCount < 2) continue;
@@ -5990,17 +6016,24 @@ function computeHoldShieldTip(
     );
     const futureStats = getSlotAvgDifficulty(futureSlots);
     if (futureStats.blankCount > 0) continue;
-    if (futureStats.avgFdr > 2.8 && futureStats.dgwCount === 0) continue;
+    // Must be followed by genuinely favourable fixtures (avg <= 2.6 or DGW) — not grey away traps
+    const easyFutureCount = futureSlots.filter(
+      (s) => s.fixtures.length >= 2 || (s.fixtures[0]?.difficulty ?? 4) <= 2
+    ).length;
+    if (futureStats.dgwCount === 0 && (futureStats.avgFdr > 2.68 || easyFutureCount < 1)) {
+      continue;
+    }
 
     const futureXpts = getPlayerHorizonXpts(node.player, gw + 1, futureCount);
-    const minFutureXp = node.player.position.id >= 3 ? 11.2 : 9.8;
+    const minFutureXp = node.player.position.id >= 3 ? 12.0 : 10.2;
     if (futureXpts < minFutureXp) continue;
 
     const lockedProfitTenths = Math.max(0, node.nowCost - node.sellingPrice);
     const score =
       futureXpts +
-      (3.2 - futureStats.avgFdr) * 3.0 +
-      futureStats.dgwCount * 3.5 +
+      (3.2 - futureStats.avgFdr) * 3.5 +
+      futureStats.dgwCount * 4.0 +
+      easyFutureCount * 1.2 +
       lockedProfitTenths * 0.4;
 
     if (score > bestScore) {
@@ -6008,6 +6041,7 @@ function computeHoldShieldTip(
       bestTip = {
         playerNode: node,
         lockedProfitTenths,
+        currentFixtures: curFx,
         futureSlots,
         futureXpts,
       };
@@ -6312,9 +6346,11 @@ export function computeCaptaincyAdvice(
   // Tiered differential ownership waterfall:
   // 1. Prefer genuine squad differentials (`<22%` owned) whenever a genuinely competitive
   //    high-ceiling option exists (`>= 5.2 xP`, `>= 19%` haul, within `1.35 xP` of Safe pick).
-  // 2. Relax to semi-differentials (`<30%` vs mega-template `>=65%`, else `<25%`) if none qualify.
-  // 3. Fall back to pure-template relative cap (`normalOwn - 15%`) only when the whole attack is template.
+  // 2. Relax to semi-differentials (`<28%` vs mega-template `>=65%`, else `<25%`) if none qualify.
+  // 3. Fall back to best honest Alternative (`isTrueDifferential = false`) ONLY when clearly lower-owned
+  //    than the Safe Captain (`own <= normalOwn - 12`), never mislabeling a 40%+ template player as a Differential!
   const tier1MinXpts = Math.max(5.2, normalNode.gwXpts - 1.35);
+  let isTrueDifferentialPool = true;
   let diffEligible = fitPlaying.filter(
     (s) =>
       isCandidateEligibleForDiff(s, 22) &&
@@ -6322,27 +6358,28 @@ export function computeCaptaincyAdvice(
       getPlayerGwHaulProb(s.player, gw) >= 0.19
   );
   if (diffEligible.length === 0) {
-    const tier2Cap = normalOwn >= 65 ? 30 : 25;
+    const tier2Cap = normalOwn >= 65 ? 28 : 25;
     diffEligible = fitPlaying.filter((s) =>
       isCandidateEligibleForDiff(s, tier2Cap)
     );
   }
   if (diffEligible.length === 0 && normalOwn >= 30) {
+    isTrueDifferentialPool = false;
     const relativeCap = Math.min(52, Math.max(25, normalOwn - 15));
     diffEligible = fitPlaying.filter((s) =>
       isCandidateEligibleForDiff(s, relativeCap)
     );
   }
-  // Always surface the best viable non-Safe explosive alternative on template-heavy squads
-  // instead of returning a blank Differential Captain card (never locked behind an 8-GW gate!).
   if (diffEligible.length === 0) {
-    diffEligible = fitPlaying.filter(
-      (s) =>
-        s.player.id !== normalNode.player.id &&
-        s.player.position.id >= 2 &&
-        s.player.tacticalProfile?.trajectory !== "dropped_risk" &&
-        s.gwXpts >= 3.8
-    );
+    isTrueDifferentialPool = false;
+    diffEligible = fitPlaying.filter((s) => {
+      if (s.player.id === normalNode.player.id) return false;
+      if (s.player.position.id < 2) return false;
+      if (s.player.tacticalProfile?.trajectory === "dropped_risk") return false;
+      if (s.gwXpts < 3.8) return false;
+      const own = s.player.selectedByPercent ?? 0;
+      return own < 25 || own <= normalOwn - 12;
+    });
   }
 
   let aggressivePick: DoctorCaptainPick | null = null;
@@ -6486,6 +6523,11 @@ export function computeCaptaincyAdvice(
                         ? "green_fixture_punt"
                         : "lowest_own_attacker";
 
+    const qualifiesAsTrueDiff =
+      isTrueDifferentialPool &&
+      (aggOwn < 22 || (normalOwn >= 65 && aggOwn <= 26)) &&
+      normalNode.gwXpts - aggNode.gwXpts <= 2.25;
+
     aggressivePick = {
       mode: "aggressive",
       node: aggNode,
@@ -6497,6 +6539,7 @@ export function computeCaptaincyAdvice(
       fixtures: aggNode.gwFixtures,
       reasonKind: aggReason,
       isCurrentCaptain: gwState.captainId === aggNode.player.id,
+      isTrueDifferential: qualifiesAsTrueDiff,
     };
   }
 
@@ -7295,7 +7338,8 @@ export function computeDoctorSuggest({
     isFreeSetupGw,
     horizonGws,
     plannedChipsByGw,
-    recentTransfers
+    recentTransfers,
+    userConstraints?.style ?? "balanced"
   );
 
   // Popular high-upside targets not currently in the user's squad (for "How to Get Player X?" quick pills)
@@ -8777,6 +8821,12 @@ export function computeDoctorSuggest({
               nextGwHorizonGain,
               edgeOverActingNow,
               hasDgwTarget,
+              rollReasonKind:
+                ctx.deadEndWcGw === nextGw
+                  ? "preserve_for_wc"
+                  : ctx.ftRemaining === 1 && cand.legs.length >= 2
+                    ? "unlock_combo"
+                    : "better_entry",
             };
           }
         }
@@ -8872,21 +8922,20 @@ export function computeDoctorSuggest({
     verdictKind === "avoid_hit" ||
     verdictKind === "keep_squad";
 
-  // Decisive Single-Plan Architecture:
-  // - On Roll / Hold / Avoid-Hit: ZERO transfer cards (clean, unambiguous patience call).
-  // - On active transfer verdicts: strictly ONE highest-conviction plan (1, 2, or 3 moves) —
-  //   zero overwhelming Option 1 + Option 2 duplication!
-  const comboPlans: DoctorComboPlan[] = [];
-  const planA = harmoniousCandidates[0] ?? null;
-
-  if (!isHoldOrRollVerdict && planA) {
-    comboPlans.push(toComboPlan(planA, 0, null));
-  }
-
   // Full Wildcard / Free Hit Squad Rebuild Blueprint when unlimited chip is active
   const chipRebuildPlan = ctx.isChipUnlimited
     ? computeChipFullRebuildPlan({ gwState, dataset, ctx })
     : null;
+
+  // Decisive Single-Plan Architecture:
+  // - On Roll / Hold / Avoid-Hit OR active Wildcard/Free Hit rebuild: ZERO competing regular transfer cards.
+  // - On active transfer verdicts: strictly ONE highest-conviction plan (1, 2, or 3 moves).
+  const comboPlans: DoctorComboPlan[] = [];
+  const planA = harmoniousCandidates[0] ?? null;
+
+  if (!isHoldOrRollVerdict && !chipRebuildPlan && planA) {
+    comboPlans.push(toComboPlan(planA, 0, null));
+  }
 
   // 5. Hold / Patience Shield & Non-Contradictory Captaincy Advice
   // Only exclude Option 1's outgoing players when the verdict actually advises executing moves
@@ -8895,7 +8944,10 @@ export function computeDoctorSuggest({
   const primaryPlanExecuted = !isHoldOrRollVerdict;
   const planASoldIds = new Set(
     primaryPlanExecuted
-      ? (comboPlans[0]?.legs ?? []).map((l) => l.outPlayer.player.id)
+      ? [
+          ...(comboPlans[0]?.legs ?? []).map((l) => l.outPlayer.player.id),
+          ...(chipRebuildPlan?.moves ?? []).map((m) => m.outId),
+        ]
       : []
   );
   const captaincy = computeCaptaincyAdvice(
@@ -8904,13 +8956,17 @@ export function computeDoctorSuggest({
     planASoldIds,
     { includeBench: true }
   );
-  const holdShieldTip = computeHoldShieldTip(gwState, dataset, planASoldIds);
+  const holdShieldTip =
+    verdictKind === "roll_ft" || verdictKind === "keep_squad"
+      ? null
+      : computeHoldShieldTip(gwState, dataset, planASoldIds);
 
   // 6. Strict Max-2 Editorial Discipline: never flood the user with 4+ extra single swaps
   const singleAlternatives: DoctorTransferLeg[] = [];
 
   return {
     horizonGameweeks: ctx.evalGwList,
+    style: userConstraints?.style ?? "balanced",
     verdictKind,
     ftRemaining: ctx.isChipUnlimited
       ? gwState.freeTransfersAvailable
@@ -8945,6 +9001,7 @@ export function solveTargetPlayerRoutes({
   isFreeSetupGw = false,
   horizonGws,
   plannedChipsByGw,
+  userConstraints,
 }: {
   targetPlayerId: number;
   gwState: ResolvedPlannerGwState;
@@ -8952,6 +9009,7 @@ export function solveTargetPlayerRoutes({
   isFreeSetupGw?: boolean;
   horizonGws?: number;
   plannedChipsByGw?: Partial<Record<number, FplChipCode | null>>;
+  userConstraints?: DoctorUserConstraints;
 }): DoctorTargetSolverResult | null {
   const targetPlayer = dataset.players.find((p) => p.id === targetPlayerId);
   if (!targetPlayer) return null;
@@ -8999,9 +9057,13 @@ export function solveTargetPlayerRoutes({
     };
   }
 
-  const samePosSquad = gwState.squad.filter(
+  const lockedSet = new Set<number>(userConstraints?.lockedPlayerIds ?? []);
+  const excludedSet = new Set<number>(userConstraints?.excludedPlayerIds ?? []);
+  const samePosSquadAll = gwState.squad.filter(
     (s) => s.player.position.id === targetPlayer.position.id
   );
+  const samePosUnlocked = samePosSquadAll.filter((s) => !lockedSet.has(s.player.id));
+  const samePosSquad = samePosUnlocked.length > 0 ? samePosUnlocked : samePosSquadAll;
   const preTargetClubCount = ctx.preClubCounts.get(targetPlayer.team.id) ?? 0;
   const hasSamePosTeammate = samePosSquad.some(
     (s) => s.player.team.id === targetPlayer.team.id
@@ -9079,6 +9141,7 @@ export function solveTargetPlayerRoutes({
       (p) =>
         p.position.id === pos &&
         !squadIds.has(p.id) &&
+        !excludedSet.has(p.id) &&
         p.id !== targetPlayer.id &&
         !isPlayerOut(p)
     );
@@ -9119,6 +9182,7 @@ export function solveTargetPlayerRoutes({
   for (const outSame of samePosSquad) {
     for (const outOther of gwState.squad) {
       if (outOther.player.id === outSame.player.id) continue;
+      if (lockedSet.has(outOther.player.id)) continue;
       const availForPartner =
         gwState.bankTenths +
         outSame.sellingPrice +
@@ -9130,7 +9194,7 @@ export function solveTargetPlayerRoutes({
         ...(upgradePoolByPos.get(outOther.player.position.id) ?? []).slice(0, 18),
         ...(enablerPoolByPos.get(outOther.player.position.id) ?? []),
         ...(cheapestPlayingByPos.get(outOther.player.position.id) ?? []),
-      ];
+      ].filter((p) => !excludedSet.has(p.id));
       const outSameClub = outSame.player.team.id;
       const outOtherClub = outOther.player.team.id;
       const targetClubAfterOut =

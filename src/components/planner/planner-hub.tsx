@@ -543,14 +543,17 @@ export function PlannerHub({
       setIsMilpLoading(false);
       return;
     }
-    if (milpState.key === milpRequestKey && milpState.milp) {
+    if (milpState.key === milpRequestKey) {
       setIsMilpLoading(false);
       return;
     }
 
     const controller = new AbortController();
+    let disposed = false;
     setIsMilpLoading(true);
+    let timeoutId: number | null = null;
     const timer = window.setTimeout(async () => {
+      timeoutId = window.setTimeout(() => controller.abort(), 4500);
       try {
         const res = await fetch("/api/planner/optimize", {
           method: "POST",
@@ -563,33 +566,39 @@ export function PlannerHub({
             constraints: doctorConstraints,
           }),
         });
-        if (!res.ok || controller.signal.aborted) {
-          if (!controller.signal.aborted) setIsMilpLoading(false);
+        if (disposed) return;
+        if (!res.ok) {
+          setMilpState({ key: milpRequestKey, milp: null });
           return;
         }
         const json = (await res.json()) as {
           ok?: boolean;
           milp?: SerializedMilpPayload;
         };
-        if (controller.signal.aborted) return;
+        if (disposed) return;
         const hydrated =
           json.ok && json.milp ? hydrateSerializedMilp(json.milp, dataset) : null;
         setMilpState({ key: milpRequestKey, milp: hydrated });
       } catch {
-        // Keep instant baseline report seamlessly if offline/aborted
+        // Keep instant unified baseline report seamlessly if offline/timed out
+        if (!disposed) {
+          setMilpState({ key: milpRequestKey, milp: null });
+        }
       } finally {
-        if (!controller.signal.aborted) setIsMilpLoading(false);
+        if (timeoutId !== null) window.clearTimeout(timeoutId);
+        if (!disposed) setIsMilpLoading(false);
       }
-    }, 180);
+    }, 140);
 
     return () => {
+      disposed = true;
       window.clearTimeout(timer);
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
       controller.abort();
     };
   }, [
     milpRequestKey,
     milpState.key,
-    milpState.milp,
     deferredGwState.gameweekId,
     isFreeSetupGw,
     doctorConstraints,
@@ -2229,6 +2238,7 @@ export function PlannerHub({
                 onExecuteAddEmpty={handleExecuteAddEmpty}
                 onSwapStarterBench={handleSwapStarterBench}
                 onMakeCaptain={handleMakeCaptain}
+                onMakeViceCaptain={handleMakeViceCaptain}
                 onActivateChip={(code) => {
                   if (gwState.activeChip !== code) {
                     handleToggleChip(code);
@@ -2245,28 +2255,37 @@ export function PlannerHub({
       <Dialog open={mobileMarketOpen} onOpenChange={setMobileMarketOpen}>
         <DialogContent
           showCloseButton={false}
-          className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-t-3xl rounded-b-none border-x-0 border-b-0 p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:m-0 max-sm:max-w-none sm:max-w-xl sm:rounded-3xl"
+          className="flex h-[90dvh] max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-t-3xl rounded-b-none border-x-0 border-b-0 p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:m-0 max-sm:max-w-none sm:h-[86dvh] sm:max-h-[86dvh] sm:max-w-xl sm:rounded-3xl"
         >
-          <div className="bg-pitch-card flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3 text-white">
-            <DialogTitle className="flex items-center gap-1.5 font-sans text-sm font-extrabold text-white">
-              {marketTab === "smart" ? (
-                <Sparkles aria-hidden="true" className="size-4 text-pitch" />
-              ) : null}
-              <span>
+          <div className="bg-pitch-card shrink-0 border-b border-white/10 px-4 pt-2 pb-3 text-white sm:pt-3">
+            <div
+              aria-hidden="true"
+              className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/25 sm:hidden"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <DialogTitle className="flex items-center gap-2 font-sans text-sm font-extrabold text-white">
+                {marketTab === "smart" ? (
+                  <Sparkles aria-hidden="true" className="size-4 text-pitch" />
+                ) : null}
+                <span>
+                  {marketTab === "smart"
+                    ? copy.actions.smartUpgradesMobile
+                    : copy.actions.openMarketMobile}
+                </span>
+                <span className="rounded-md bg-white/12 px-1.5 py-0.5 font-heading text-chip-gw font-bold text-pitch tabular-nums">
+                  {format(copy.doctorSuggest.roadmap.gwLabel, { gw: effectiveGw })}
+                </span>
+              </DialogTitle>
+              <DialogDescription className="sr-only">
                 {marketTab === "smart"
-                  ? copy.actions.smartUpgradesMobile
-                  : copy.actions.openMarketMobile}
-              </span>
-            </DialogTitle>
-            <DialogDescription className="sr-only">
-              {marketTab === "smart"
-                ? copy.market.smartSubtitle
-                : copy.market.searchPlaceholder}
-            </DialogDescription>
-            <DialogClose className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 hover:bg-white/20">
-              <X aria-hidden="true" className="size-4" />
-              <span className="sr-only">{dictionary.common.close}</span>
-            </DialogClose>
+                  ? copy.market.smartSubtitle
+                  : copy.market.searchPlaceholder}
+              </DialogDescription>
+              <DialogClose className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 hover:bg-white/20">
+                <X aria-hidden="true" className="size-4" />
+                <span className="sr-only">{dictionary.common.close}</span>
+              </DialogClose>
+            </div>
           </div>
 
           <PlannerMarketDock
@@ -2303,6 +2322,9 @@ export function PlannerHub({
             onMakeCaptain={(playerId) => {
               handleMakeCaptain(playerId);
               setMobileMarketOpen(false);
+            }}
+            onMakeViceCaptain={(playerId) => {
+              handleMakeViceCaptain(playerId);
             }}
             onActivateChip={(code) => {
               if (gwState.activeChip !== code) {
