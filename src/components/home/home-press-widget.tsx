@@ -48,9 +48,10 @@ function ManagerAvatarCircle({
 }
 
 /**
- * Standalone Interactive Manager Press Conferences Widget:
- * Each club renders in its official club-identity gradient (avatar circle AND
- * active summary card header) with zero title truncation on narrow mobile screens.
+ * Curated Interactive Manager Press Conferences Widget:
+ * - Distinct broadcast sky-navy header separating it clearly from adjacent cards.
+ * - Features the 4 latest managers + a 5th `+16` circular teaser linking directly
+ *   into `/press-conferences` to drive deeper exploration without clutter.
  */
 export function HomePressWidget({
   locale,
@@ -63,11 +64,13 @@ export function HomePressWidget({
 }) {
   const dict = getDictionary(locale);
   const v5 = dict.home.v5;
+  const featured = pressItems.slice(0, 4);
+  const remainingClubs = Math.max(1, 20 - featured.length);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
-  if (pressItems.length === 0) return null;
+  if (featured.length === 0) return null;
 
-  const active = pressItems[selectedIndex] ?? pressItems[0]!;
+  const active = featured[selectedIndex] ?? featured[0]!;
   const activeVisual = getClubManagerVisual(active.teamShort);
   const activeClubName = clubDisplayName(
     {
@@ -85,18 +88,18 @@ export function HomePressWidget({
   const gwLabel = active.gameweekId || displayGw;
 
   return (
-    <div className="home-v5-surface rounded-2xl p-4 sm:p-5">
-      {/* Header Row — Zero Text Overflow or Ellipsis on 360px+ Mobile */}
-      <div className="flex items-start justify-between gap-2 sm:items-center">
+    <div className="home-v5-surface overflow-hidden rounded-2xl">
+      {/* Colored Broadcast Header Bar */}
+      <div className="home-card-hdr-press flex items-center justify-between gap-2 px-4 py-3 text-white sm:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-navy text-white">
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-white/12 text-sky-bright ring-1 ring-white/15">
             <Mic aria-hidden="true" className="size-4" />
           </span>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className="home-display-title text-sm leading-tight text-slate-900 sm:text-lg">
+            <h2 className="home-display-title text-sm leading-tight text-white sm:text-base">
               {v5.pressTitle}
             </h2>
-            <span className="shrink-0 rounded-full bg-sky/12 px-2 py-0.5 text-chart-axis font-bold text-sky-strong">
+            <span className="shrink-0 rounded-full bg-sky/20 px-2 py-0.5 text-chart-axis font-bold tabular-nums text-sky-bright">
               {format(v5.pressGwPill, { gw: gwLabel })}
             </span>
           </div>
@@ -104,7 +107,7 @@ export function HomePressWidget({
 
         <Link
           href={localePath(locale, "/press-conferences")}
-          className="group inline-flex shrink-0 items-center gap-1 pt-1 text-xs font-bold whitespace-nowrap text-sky-strong transition-colors hover:text-navy sm:pt-0"
+          className="group inline-flex shrink-0 items-center gap-1 text-xs font-bold whitespace-nowrap text-sky-bright transition-colors hover:text-white"
         >
           <span>{v5.pressViewAll}</span>
           <ArrowRight
@@ -114,92 +117,109 @@ export function HomePressWidget({
         </Link>
       </div>
 
-      {/* Horizontal Circular Manager Selector Strip (Club-Colored Circles) */}
-      <div
-        role="tablist"
-        aria-label={v5.pressTitle}
-        className="home-no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto pb-1"
-      >
-        {pressItems.slice(0, 8).map((item, idx) => {
-          const isSelected = idx === selectedIndex;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={isSelected}
-              onClick={() => setSelectedIndex(idx)}
-              className={cn(
-                "home-v6-press-pill flex shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-2xl px-2.5 py-2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
-                isSelected && "home-v6-press-pill-active"
-              )}
-            >
-              <ManagerAvatarCircle
-                teamShort={item.teamShort}
-                teamCode={item.teamCode}
-              />
-              <span
-                dir="ltr"
+      {/* Card Body */}
+      <div className="p-4 sm:p-5">
+        {/* 4 Curated Manager Circles + 5th "+16" Curiosity Portal */}
+        <div
+          role="tablist"
+          aria-label={v5.pressTitle}
+          className="home-no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"
+        >
+          {featured.map((item, idx) => {
+            const isSelected = idx === selectedIndex;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setSelectedIndex(idx)}
                 className={cn(
-                  "text-micro font-bold tracking-wide",
-                  isSelected ? "text-navy" : "text-slate-500"
+                  "home-v6-press-pill flex shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-2xl px-2 py-1.5 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
+                  isSelected && "home-v6-press-pill-active"
                 )}
               >
-                {item.teamShort}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Active Manager Press Summary Card (Official Club Gradient Header) */}
-      <div className="mt-3.5 overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/70">
-        <div
-          className={cn(
-            "flex items-center justify-between gap-2 px-4 py-2.5 text-white",
-            activeVisual.gradientClass
-          )}
-        >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <TeamBadge
-              code={active.teamCode}
-              shortName={active.teamShort}
-              className="size-6 shrink-0"
-            />
-            <span className="truncate text-sm font-bold text-white">
-              {activeClubName}
-            </span>
-          </div>
-
-          {active.nextOpponentShort ? (
-            <span
-              dir="ltr"
-              className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-micro font-extrabold tabular-nums text-navy shadow-xs"
-            >
-              {active.nextOpponentShort} (
-              {active.nextIsHome ? v5.venueHome : v5.venueAway})
-            </span>
-          ) : null}
-        </div>
-
-        <div className="p-4">
-          <p className="line-clamp-3 text-xs leading-relaxed text-slate-700 sm:text-sm">
-            {activeExcerpt}
-          </p>
+                <ManagerAvatarCircle
+                  teamShort={item.teamShort}
+                  teamCode={item.teamCode}
+                />
+                <span
+                  dir="ltr"
+                  className={cn(
+                    "text-micro font-bold tracking-wide",
+                    isSelected ? "text-navy" : "text-slate-500"
+                  )}
+                >
+                  {item.teamShort}
+                </span>
+              </button>
+            );
+          })}
 
           <Link
-            href={localePath(
-              locale,
-              `/press-conferences?club=${encodeURIComponent(active.teamShort)}`
-            )}
-            className="group mt-3.5 inline-flex items-center gap-1.5 text-xs font-bold text-sky-strong transition-colors hover:text-navy sm:text-sm"
+            href={localePath(locale, "/press-conferences")}
+            className="flex shrink-0 flex-col items-center gap-1.5 rounded-2xl px-2 py-1.5 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
           >
-            <span>{format(v5.pressReadClub, { club: activeClubName })}</span>
-            <ArrowRight
-              aria-hidden="true"
-              className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-            />
+            <span
+              dir="ltr"
+              className="home-more-press-circle flex size-12 items-center justify-center rounded-full text-xs font-extrabold tabular-nums sm:size-13"
+            >
+              {format(v5.pressMoreCount, { count: remainingClubs })}
+            </span>
+            <span className="text-micro font-bold text-sky-strong">
+              {v5.pressMoreLabel}
+            </span>
           </Link>
+        </div>
+
+        {/* Active Manager Press Summary Teaser Card (2-line hook) */}
+        <div className="mt-3.5 overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/70">
+          <div
+            className={cn(
+              "flex items-center justify-between gap-2 px-4 py-2 text-white",
+              activeVisual.gradientClass
+            )}
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <TeamBadge
+                code={active.teamCode}
+                shortName={active.teamShort}
+                className="size-5.5 shrink-0"
+              />
+              <span className="truncate text-sm font-bold text-white">
+                {activeClubName}
+              </span>
+            </div>
+
+            {active.nextOpponentShort ? (
+              <span
+                dir="ltr"
+                className="shrink-0 rounded-lg bg-white px-2.5 py-0.5 text-micro font-extrabold tabular-nums text-navy shadow-xs"
+              >
+                {`${active.nextOpponentShort} (${active.nextIsHome ? v5.venueHome : v5.venueAway})`}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="p-3.5 sm:p-4">
+            <p className="line-clamp-2 text-xs leading-relaxed text-slate-700 sm:text-sm">
+              {activeExcerpt}
+            </p>
+
+            <Link
+              href={localePath(
+                locale,
+                `/press-conferences?club=${encodeURIComponent(active.teamShort)}`
+              )}
+              className="group mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-sky-strong transition-colors hover:text-navy sm:text-sm"
+            >
+              <span>{format(v5.pressReadClub, { club: activeClubName })}</span>
+              <ArrowRight
+                aria-hidden="true"
+                className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+              />
+            </Link>
+          </div>
         </div>
       </div>
     </div>

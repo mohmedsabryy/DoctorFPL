@@ -197,7 +197,7 @@ function ExpectedPlayerRow({
             </span>
             {showOwnership ? (
               <>
-                <span aria-hidden="true" className="text-slate-300">
+                <span aria-hidden="true" className="text-slate-400">
                   {"·" /* i18n-exempt: typographic metadata separator */}
                 </span>
                 <span className="font-bold tabular-nums text-sky-strong">
@@ -276,31 +276,37 @@ function HomeExpectedDataCard({
   const v5 = dict.home.v5;
 
   const [activeTab, setActiveTab] = useState<ExpectedTabKey>("cleanSheet");
+  const isCleanSheetTab = activeTab === "cleanSheet";
+  const isGoalThreatTab = activeTab === "goalThreat";
+  const isDifferentialsTab = activeTab === "differentials";
 
-  const activeGw =
-    activeTab === "cleanSheet"
-      ? expectedData.gameweekId
-      : (expectedData.playerPropsGameweekId ?? expectedData.gameweekId);
+  const activeGw = isCleanSheetTab
+    ? expectedData.gameweekId
+    : (expectedData.playerPropsGameweekId ?? expectedData.gameweekId);
 
-  const expectedHref =
-    activeTab === "cleanSheet"
-      ? "/expected-data?tab=teams"
-      : "/expected-data?tab=players";
+  const expectedHref = isCleanSheetTab
+    ? "/expected-data?tab=teams"
+    : "/expected-data?tab=players";
+
+  // Curated Top 3 previews keep mobile crisp and naturally drive taps into /expected-data
+  const topCleanSheets = expectedData.cleanSheets.slice(0, 3);
+  const topScorers = expectedData.topScorers.slice(0, 3);
+  const topDifferentials = expectedData.differentials.slice(0, 3);
 
   const cleanSheetScaleMax = useMemo(() => {
-    const top = expectedData.cleanSheets[0]?.cleanSheetPct ?? 50;
+    const top = topCleanSheets[0]?.cleanSheetPct ?? 50;
     return Math.max(52, Math.round(top * 1.12));
-  }, [expectedData.cleanSheets]);
+  }, [topCleanSheets]);
 
   const goalScaleMax = useMemo(() => {
-    const top = expectedData.topScorers[0]?.goalPct ?? 55;
+    const top = topScorers[0]?.goalPct ?? 55;
     return Math.max(50, Math.round(top * 1.12));
-  }, [expectedData.topScorers]);
+  }, [topScorers]);
 
   const diffScaleMax = useMemo(() => {
-    const top = expectedData.differentials[0]?.goalPct ?? 45;
+    const top = topDifferentials[0]?.goalPct ?? 45;
     return Math.max(40, Math.round(top * 1.15));
-  }, [expectedData.differentials]);
+  }, [topDifferentials]);
 
   const tabs: Array<{ key: ExpectedTabKey; label: string }> = [
     { key: "cleanSheet", label: v5.expTabCleanSheet },
@@ -308,24 +314,26 @@ function HomeExpectedDataCard({
     { key: "differentials", label: v5.expTabDifferentials },
   ];
 
-  const isCleanSheetTab = activeTab === "cleanSheet";
-  const isGoalThreatTab = activeTab === "goalThreat";
-  const isDifferentialsTab = activeTab === "differentials";
+  const activeTeaserText = isCleanSheetTab
+    ? v5.expTeaserCleanSheet
+    : isGoalThreatTab
+      ? v5.expTeaserGoalThreat
+      : v5.expTeaserDifferentials;
 
   return (
-    <div className="home-v5-surface rounded-2xl p-4 sm:p-5">
-      {/* Header Row — Identical Visual Language to Press Conferences */}
-      <div className="flex items-start justify-between gap-2 sm:items-center">
+    <div className="home-v5-surface overflow-hidden rounded-2xl">
+      {/* Branded Deep Teal-Navy Section Header */}
+      <div className="home-card-hdr-expected flex items-center justify-between gap-2 px-4 py-3 text-white sm:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-navy text-white">
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-white/12 ring-1 ring-white/15">
             <ExpectedBarsIcon className="size-4.5" />
           </span>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className="home-display-title text-sm leading-tight text-slate-900 sm:text-lg">
+            <h2 className="home-display-title text-sm leading-tight text-white sm:text-base">
               {v5.expTitle}
             </h2>
             {activeGw !== null ? (
-              <span className="shrink-0 rounded-full bg-sky/12 px-2 py-0.5 text-chart-axis font-bold tabular-nums text-sky-strong">
+              <span className="shrink-0 rounded-full bg-pitch/18 px-2 py-0.5 text-chart-axis font-bold tabular-nums text-pitch">
                 {format(v5.pressGwPill, { gw: activeGw })}
               </span>
             ) : null}
@@ -334,7 +342,7 @@ function HomeExpectedDataCard({
 
         <Link
           href={localePath(locale, expectedHref)}
-          className="group inline-flex shrink-0 items-center gap-1 pt-1 text-xs font-bold whitespace-nowrap text-sky-strong transition-colors hover:text-navy sm:pt-0"
+          className="group inline-flex shrink-0 items-center gap-1 text-xs font-bold whitespace-nowrap text-pitch transition-colors hover:text-white"
         >
           <span>{v5.expViewAll}</span>
           <ArrowRight
@@ -344,108 +352,131 @@ function HomeExpectedDataCard({
         </Link>
       </div>
 
-      {/* Filter Pills — Identical to News & Articles */}
-      <div
-        role="tablist"
-        aria-label={v5.expTitle}
-        className="home-no-scrollbar mt-3.5 mb-2 flex items-center gap-1.5 overflow-x-auto pb-0.5"
-      >
-        {tabs.map((tab) => {
-          const active = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveTab(tab.key)}
-              className={cn(
-                "shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
-                active
-                  ? "bg-slate-900 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-              )}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      {/* Card Body */}
+      <div className="p-4 sm:p-5">
+        {/* Zero-Overflow 3-Pill Filter Row (Fits Cleanly on 360px Mobile) */}
+        <div
+          role="tablist"
+          aria-label={v5.expTitle}
+          className="mb-2.5 flex flex-wrap items-center gap-1.5"
+        >
+          {tabs.map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.key)}
+                className={cn(
+                  "shrink-0 cursor-pointer rounded-full px-2.5 py-1.5 text-micro font-semibold transition-colors sm:px-3.5 sm:text-xs focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
+                  active
+                    ? "bg-slate-900 text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                )}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
 
-      {/* TAB 1: Clean Sheet % (Top 5 Clubs) */}
-      {isCleanSheetTab ? (
-        expectedData.cleanSheets.length > 0 ? (
-          <div className="divide-y divide-slate-100">
-            {expectedData.cleanSheets.map((club, idx) => {
-              const clubName = clubDisplayName(
-                {
-                  name: club.nameEn,
-                  shortName: club.shortName,
-                  nameAr: club.nameAr,
-                },
-                locale,
-                dict
-              );
-              const tier = cleanSheetTier(club.cleanSheetPct);
-              const fillWidth = Math.min(
-                100,
-                Math.max(
-                  14,
-                  Math.round((club.cleanSheetPct / cleanSheetScaleMax) * 100)
-                )
-              );
+        {/* TAB 1: Clean Sheet % (Top 3 Curated Clubs) */}
+        {isCleanSheetTab ? (
+          topCleanSheets.length > 0 ? (
+            <div className="divide-y divide-slate-100">
+              {topCleanSheets.map((club, idx) => {
+                const clubName = clubDisplayName(
+                  {
+                    name: club.nameEn,
+                    shortName: club.shortName,
+                    nameAr: club.nameAr,
+                  },
+                  locale,
+                  dict
+                );
+                const tier = cleanSheetTier(club.cleanSheetPct);
+                const fillWidth = Math.min(
+                  100,
+                  Math.max(
+                    14,
+                    Math.round((club.cleanSheetPct / cleanSheetScaleMax) * 100)
+                  )
+                );
 
-              return (
-                <Link
-                  key={club.teamId}
-                  href={localePath(locale, "/expected-data?tab=teams")}
-                  className="group -mx-1.5 block rounded-xl px-1.5 py-2.5 transition-colors hover:bg-slate-50/90 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
-                >
-                  <div className="flex items-center gap-2.5 sm:gap-3">
-                    <span className="w-4 shrink-0 text-center text-micro font-bold tabular-nums text-slate-400">
-                      {idx + 1}
-                    </span>
-
-                    <TeamBadge
-                      code={club.code}
-                      shortName={club.shortName}
-                      className="size-7 shrink-0 sm:size-8"
-                    />
-
-                    <div className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-bold text-slate-900 transition-colors group-hover:text-navy sm:text-sm">
-                        {clubName}
+                return (
+                  <Link
+                    key={club.teamId}
+                    href={localePath(locale, "/expected-data?tab=teams")}
+                    className="group -mx-1.5 block rounded-xl px-1.5 py-2.5 transition-colors hover:bg-slate-50/90 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+                  >
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                      <span className="w-4 shrink-0 text-center text-micro font-bold tabular-nums text-slate-400">
+                        {idx + 1}
                       </span>
-                      <span
-                        dir="ltr"
-                        className="mt-0.5 hidden text-chart-axis font-medium tabular-nums text-slate-500 sm:inline-block"
-                      >
-                        {format(v5.expTeamXgMeta, {
-                          xg: club.expectedGoals.toFixed(2),
-                        })}
-                      </span>
-                    </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
-                      {club.isDouble ? (
-                        <span className="rounded bg-navy px-1.5 py-0.5 text-chart-axis font-extrabold text-pitch">
-                          {v5.expDgwTag}
+                      <TeamBadge
+                        code={club.code}
+                        shortName={club.shortName}
+                        className="size-7 shrink-0 sm:size-8"
+                      />
+
+                      <div className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-bold text-slate-900 transition-colors group-hover:text-navy sm:text-sm">
+                          {clubName}
                         </span>
-                      ) : null}
-                      {club.opponentShort ? (
                         <span
                           dir="ltr"
-                          className={cn(
-                            "inline-flex items-center justify-center rounded-md px-2 py-0.5 text-micro font-bold tabular-nums",
-                            softFdrClass(club.difficulty)
-                          )}
+                          className="mt-0.5 hidden text-chart-axis font-medium tabular-nums text-slate-500 sm:inline-block"
                         >
-                          {`${club.opponentShort} (${club.isHome ? v5.venueHome : v5.venueAway})`}
+                          {format(v5.expTeamXgMeta, {
+                            xg: club.expectedGoals.toFixed(2),
+                          })}
                         </span>
-                      ) : null}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        {club.isDouble ? (
+                          <span className="rounded bg-navy px-1.5 py-0.5 text-chart-axis font-extrabold text-pitch">
+                            {v5.expDgwTag}
+                          </span>
+                        ) : null}
+                        {club.opponentShort ? (
+                          <span
+                            dir="ltr"
+                            className={cn(
+                              "inline-flex items-center justify-center rounded-md px-2 py-0.5 text-micro font-bold tabular-nums",
+                              softFdrClass(club.difficulty)
+                            )}
+                          >
+                            {`${club.opponentShort} (${club.isHome ? v5.venueHome : v5.venueAway})`}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="hidden w-28 shrink-0 sm:block md:w-32">
+                        <div className="exp-bar-track home-pulse-bar-track">
+                          <div
+                            className={cn("exp-bar-fill", tierBarClass(tier))}
+                            style={{ width: `${fillWidth}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <span
+                        dir="ltr"
+                        className={cn(
+                          "w-11 shrink-0 text-end text-xs font-extrabold tabular-nums sm:w-12 sm:text-sm",
+                          tierValueClass(tier)
+                        )}
+                      >
+                        {format(v5.expPctValue, { pct: club.cleanSheetPct })}
+                      </span>
                     </div>
 
-                    <div className="hidden w-28 shrink-0 sm:block md:w-32">
+                    {/* Sleek Mobile Probability Bar */}
+                    <div className="mt-2 ps-6.5 sm:hidden">
                       <div className="exp-bar-track home-pulse-bar-track">
                         <div
                           className={cn("exp-bar-fill", tierBarClass(tier))}
@@ -453,93 +484,75 @@ function HomeExpectedDataCard({
                         />
                       </div>
                     </div>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="py-6 text-center text-xs text-slate-500">
+              {v5.expEmptyOdds}
+            </p>
+          )
+        ) : null}
 
-                    <span
-                      dir="ltr"
-                      className={cn(
-                        "w-11 shrink-0 text-end text-xs font-extrabold tabular-nums sm:w-12 sm:text-sm",
-                        tierValueClass(tier)
-                      )}
-                    >
-                      {format(v5.expPctValue, { pct: club.cleanSheetPct })}
-                    </span>
-                  </div>
+        {/* TAB 2: Goal Threat (Top 3 Curated Likely Starters) */}
+        {isGoalThreatTab ? (
+          topScorers.length > 0 ? (
+            <div className="divide-y divide-slate-100">
+              {topScorers.map((player, idx) => (
+                <ExpectedPlayerRow
+                  key={player.playerId}
+                  locale={locale}
+                  index={idx}
+                  player={player}
+                  scaleMax={goalScaleMax}
+                  showOwnership={false}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="py-6 text-center text-xs text-slate-500">
+              {v5.expEmptyProps}
+            </p>
+          )
+        ) : null}
 
-                  {/* Sleek Mobile Probability Bar */}
-                  <div className="mt-2 ps-6.5 sm:hidden">
-                    <div className="exp-bar-track home-pulse-bar-track">
-                      <div
-                        className={cn("exp-bar-fill", tierBarClass(tier))}
-                        style={{ width: `${fillWidth}%` }}
-                      />
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="py-8 text-center text-xs text-slate-500">
-            {v5.expEmptyOdds}
-          </p>
-        )
-      ) : null}
+        {/* TAB 3: Differentials (Top 3 Curated Low-Ownership Picks) */}
+        {isDifferentialsTab ? (
+          topDifferentials.length > 0 ? (
+            <div className="divide-y divide-slate-100">
+              {topDifferentials.map((player, idx) => (
+                <ExpectedPlayerRow
+                  key={player.playerId}
+                  locale={locale}
+                  index={idx}
+                  player={player}
+                  scaleMax={diffScaleMax}
+                  showOwnership
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="py-6 text-center text-xs text-slate-500">
+              {v5.expEmptyProps}
+            </p>
+          )
+        ) : null}
 
-      {/* TAB 2: Goal Threat (Top 5 Likely Starters) */}
-      {isGoalThreatTab ? (
-        expectedData.topScorers.length > 0 ? (
-          <div className="divide-y divide-slate-100">
-            {expectedData.topScorers.map((player, idx) => (
-              <ExpectedPlayerRow
-                key={player.playerId}
-                locale={locale}
-                index={idx}
-                player={player}
-                scaleMax={goalScaleMax}
-                showOwnership={false}
-              />
-            ))}
-          </div>
-        ) : (
-          <p className="py-8 text-center text-xs text-slate-500">
-            {v5.expEmptyProps}
-          </p>
-        )
-      ) : null}
-
-      {/* TAB 3: Starter-Filtered Differentials */}
-      {isDifferentialsTab ? (
-        expectedData.differentials.length > 0 ? (
-          <div className="divide-y divide-slate-100">
-            {expectedData.differentials.map((player, idx) => (
-              <ExpectedPlayerRow
-                key={player.playerId}
-                locale={locale}
-                index={idx}
-                player={player}
-                scaleMax={diffScaleMax}
-                showOwnership
-              />
-            ))}
-          </div>
-        ) : (
-          <p className="py-8 text-center text-xs text-slate-500">
-            {v5.expEmptyProps}
-          </p>
-        )
-      ) : null}
-
-      {/* Subtle Full-Width Bottom Link */}
-      <Link
-        href={localePath(locale, expectedHref)}
-        className="group mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-50 py-2.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 hover:text-navy focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
-      >
-        <span>{v5.expFooterCta}</span>
-        <ArrowRight
-          aria-hidden="true"
-          className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-        />
-      </Link>
+        {/* Curiosity Continuation Strip (Signals Depth Waiting Inside /expected-data) */}
+        <Link
+          href={localePath(locale, expectedHref)}
+          className="home-teaser-strip group mt-3 flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+        >
+          <span className="min-w-0 text-xs font-bold text-slate-700 transition-colors group-hover:text-navy">
+            {activeTeaserText}
+          </span>
+          <ArrowRight
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-sky-strong transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+          />
+        </Link>
+      </div>
     </div>
   );
 }
@@ -655,26 +668,28 @@ function HomePriceChangesCard({
       ? "fallers"
       : "risers";
   const [activeTab, setActiveTab] = useState<PriceTabKey>(defaultTab);
+  const isRisersTab = activeTab === "risers";
 
-  const visiblePlayers =
-    activeTab === "risers" ? priceChanges.risers : priceChanges.fallers;
+  const visiblePlayers = (
+    isRisersTab ? priceChanges.risers : priceChanges.fallers
+  ).slice(0, 3);
 
   return (
-    <div className="home-v5-surface rounded-2xl p-4 sm:p-5">
-      {/* Header Row */}
-      <div className="flex items-start justify-between gap-2 sm:items-center">
+    <div className="home-v5-surface overflow-hidden rounded-2xl">
+      {/* Branded Emerald-Navy Section Header */}
+      <div className="home-card-hdr-prices flex items-center justify-between gap-2 px-4 py-3 text-white sm:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-navy text-white">
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-white/12 ring-1 ring-white/15">
             <PriceRadarIcon className="size-4.5" />
           </span>
-          <h2 className="home-display-title text-sm leading-tight text-slate-900 sm:text-lg">
+          <h2 className="home-display-title text-sm leading-tight text-white sm:text-base">
             {v5.priceTitle}
           </h2>
         </div>
 
         <Link
           href={localePath(locale, "/price-changes")}
-          className="group inline-flex shrink-0 items-center gap-1 pt-1 text-xs font-bold whitespace-nowrap text-sky-strong transition-colors hover:text-navy sm:pt-0"
+          className="group inline-flex shrink-0 items-center gap-1 text-xs font-bold whitespace-nowrap text-pitch transition-colors hover:text-white"
         >
           <span>{v5.priceViewAll}</span>
           <ArrowRight
@@ -684,127 +699,132 @@ function HomePriceChangesCard({
         </Link>
       </div>
 
-      {/* Crisp 2-Tab Switcher — Identical Visual DNA to Fixtures | FDR */}
-      <div
-        role="tablist"
-        aria-label={v5.priceTitle}
-        className="mt-3.5 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "risers"}
-          onClick={() => setActiveTab("risers")}
-          className={cn(
-            "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
-            activeTab === "risers"
-              ? "bg-navy text-white shadow-xs"
-              : "text-slate-600 hover:text-slate-900"
-          )}
+      {/* Card Body */}
+      <div className="p-4 sm:p-5">
+        {/* Crisp Zero-Overflow 2-Tab Switcher */}
+        <div
+          role="tablist"
+          aria-label={v5.priceTitle}
+          className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1"
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 10 10"
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isRisersTab}
+            onClick={() => setActiveTab("risers")}
             className={cn(
-              "size-2 shrink-0 fill-current",
-              activeTab === "risers" ? "text-pitch" : "text-pitch-strong"
+              "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
+              isRisersTab
+                ? "bg-navy text-white shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             )}
           >
-            <path d="M5 1.5L9 8H1L5 1.5Z" />
-          </svg>
-          <span className="truncate">{v5.priceTabRisers}</span>
-          {priceChanges.likelyRisersCount > 0 ? (
-            <span
-              dir="ltr"
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 10 10"
               className={cn(
-                "rounded-full px-1.5 py-0.5 text-chart-axis leading-none font-extrabold tabular-nums",
-                activeTab === "risers"
-                  ? "bg-pitch/20 text-pitch"
-                  : "bg-white text-slate-700"
+                "size-2 shrink-0 fill-current",
+                isRisersTab ? "text-pitch" : "text-pitch-strong"
               )}
             >
-              {priceChanges.likelyRisersCount}
-            </span>
-          ) : null}
-        </button>
+              <path d="M5 1.5L9 8H1L5 1.5Z" />
+            </svg>
+            <span>{v5.priceTabRisers}</span>
+            {priceChanges.likelyRisersCount > 0 ? (
+              <span
+                dir="ltr"
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-chart-axis leading-none font-extrabold tabular-nums",
+                  isRisersTab
+                    ? "bg-pitch/20 text-pitch"
+                    : "bg-white text-slate-700"
+                )}
+              >
+                {priceChanges.likelyRisersCount}
+              </span>
+            ) : null}
+          </button>
 
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "fallers"}
-          onClick={() => setActiveTab("fallers")}
-          className={cn(
-            "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
-            activeTab === "fallers"
-              ? "bg-navy text-white shadow-xs"
-              : "text-slate-600 hover:text-slate-900"
-          )}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 10 10"
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isRisersTab}
+            onClick={() => setActiveTab("fallers")}
             className={cn(
-              "size-2 shrink-0 fill-current",
-              activeTab === "fallers" ? "text-danger-soft" : "text-danger"
+              "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
+              !isRisersTab
+                ? "bg-navy text-white shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             )}
           >
-            <path d="M5 8.5L1 2H9L5 8.5Z" />
-          </svg>
-          <span className="truncate">{v5.priceTabFallers}</span>
-          {priceChanges.likelyFallersCount > 0 ? (
-            <span
-              dir="ltr"
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 10 10"
               className={cn(
-                "rounded-full px-1.5 py-0.5 text-chart-axis leading-none font-extrabold tabular-nums",
-                activeTab === "fallers"
-                  ? "bg-danger/25 text-danger-soft"
-                  : "bg-white text-slate-700"
+                "size-2 shrink-0 fill-current",
+                !isRisersTab ? "text-danger-soft" : "text-danger"
               )}
             >
-              {priceChanges.likelyFallersCount}
-            </span>
-          ) : null}
-        </button>
-      </div>
-
-      {/* Top 5 Price Movers */}
-      {visiblePlayers.length > 0 ? (
-        <div className="mt-2 divide-y divide-slate-100">
-          {visiblePlayers.map((player) => (
-            <PriceMoverRow
-              key={player.id}
-              locale={locale}
-              player={player}
-              direction={activeTab}
-            />
-          ))}
+              <path d="M5 8.5L1 2H9L5 8.5Z" />
+            </svg>
+            <span>{v5.priceTabFallers}</span>
+            {priceChanges.likelyFallersCount > 0 ? (
+              <span
+                dir="ltr"
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-chart-axis leading-none font-extrabold tabular-nums",
+                  !isRisersTab
+                    ? "bg-danger/25 text-danger-soft"
+                    : "bg-white text-slate-700"
+                )}
+              >
+                {priceChanges.likelyFallersCount}
+              </span>
+            ) : null}
+          </button>
         </div>
-      ) : (
-        <p className="py-8 text-center text-xs text-slate-500">
-          {v5.priceEmpty}
-        </p>
-      )}
 
-      {/* Subtle Squad Price Shield Link */}
-      <Link
-        href={localePath(locale, "/price-changes")}
-        className="group mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-50 py-2.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 hover:text-navy focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
-      >
-        <span>{v5.priceFooterCta}</span>
-        <ArrowRight
-          aria-hidden="true"
-          className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-        />
-      </Link>
+        {/* Top 3 Curated Price Movers */}
+        {visiblePlayers.length > 0 ? (
+          <div className="mt-2 divide-y divide-slate-100">
+            {visiblePlayers.map((player) => (
+              <PriceMoverRow
+                key={player.id}
+                locale={locale}
+                player={player}
+                direction={activeTab}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="py-6 text-center text-xs text-slate-500">
+            {v5.priceEmpty}
+          </p>
+        )}
+
+        {/* Personal Squad Curiosity Hook */}
+        <Link
+          href={localePath(locale, "/price-changes")}
+          className="home-teaser-strip group mt-3 flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+        >
+          <span className="min-w-0 text-xs font-bold text-slate-700 transition-colors group-hover:text-navy">
+            {v5.priceFooterCta}
+          </span>
+          <ArrowRight
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-pitch-strong transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+          />
+        </Link>
+      </div>
     </div>
   );
 }
 
 /**
- * Stage 1 Lower Homepage Band — Live FPL Data & Market Pulse (`7 + 5` Grid):
- * Aligns seamlessly along the exact 12-column seams of the Editorial Desk above:
- * - Start (7 cols): Expected Data (`Clean Sheet %` | `Goal Threat` | `Differentials`)
- * - End (5 cols): Tonight's Price Changes (`Likely Risers` | `Likely Fallers`)
+ * Chapter 2 — Live FPL Data & Market Pulse (`bg-white` full-width contrast band):
+ * Visually separated from the slate-50 Editorial Desk above and slate-100
+ * Pre-Deadline Radar below via alternating full-width surface, chapter heading,
+ * and branded section card headers.
  */
 export function HomeDataPulseSection({
   initialLocale,
@@ -827,8 +847,27 @@ export function HomeDataPulseSection({
   if (!hasExpected && !hasPrices) return null;
 
   return (
-    <section aria-label={v5.pulseSectionAria} className="mt-5 sm:mt-6">
+    <section
+      aria-label={v5.pulseSectionAria}
+      className="border-y border-slate-200/80 bg-white py-7 sm:py-9"
+    >
       <Container>
+        {/* Crisp Chapter Divider Header */}
+        <div className="mb-4 sm:mb-5">
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="h-5 w-1 shrink-0 rounded-full bg-pitch-strong"
+            />
+            <h2 className="home-display-title text-base text-slate-900 sm:text-xl">
+              {v5.pulseChapterTitle}
+            </h2>
+          </div>
+          <p className="mt-1 ps-3.5 text-xs text-slate-500 sm:text-sm">
+            {v5.pulseChapterSub}
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-7">
           <div className="min-w-0 lg:col-span-7">
             <HomeExpectedDataCard
@@ -849,49 +888,38 @@ export function HomeDataPulseSection({
   );
 }
 
-/** Zero-CLS Suspense Skeleton mirroring the exact 7 + 5 Stage-1 Data Pulse grid. */
+/** Zero-CLS Suspense Skeleton mirroring the Chapter 2 `bg-white` band. */
 export function HomeDataPulseSkeleton() {
   return (
-    <section aria-hidden="true" className="mt-5 sm:mt-6">
+    <section
+      aria-hidden="true"
+      className="border-y border-slate-200/80 bg-white py-7 sm:py-9"
+    >
       <Container>
+        <div className="mb-4 sm:mb-5">
+          <div className="h-6 w-48 animate-pulse rounded-md bg-slate-200" />
+          <div className="mt-1.5 h-4 w-72 animate-pulse rounded bg-slate-100" />
+        </div>
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-7">
-          <div className="home-v5-surface rounded-2xl p-4 sm:p-5 lg:col-span-7">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="size-8 animate-pulse rounded-full bg-slate-200" />
-                <div className="h-5 w-32 animate-pulse rounded-md bg-slate-200" />
-              </div>
-              <div className="h-4 w-16 animate-pulse rounded bg-slate-100" />
-            </div>
-            <div className="mt-4 flex gap-2">
-              <div className="h-7 w-24 animate-pulse rounded-full bg-slate-200" />
-              <div className="h-7 w-24 animate-pulse rounded-full bg-slate-100" />
-              <div className="h-7 w-24 animate-pulse rounded-full bg-slate-100" />
-            </div>
-            <div className="mt-4 space-y-3">
-              {[0, 1, 2, 3, 4].map((row) => (
+          <div className="home-v5-surface overflow-hidden rounded-2xl lg:col-span-7">
+            <div className="h-14 animate-pulse bg-slate-200" />
+            <div className="space-y-3 p-4 sm:p-5">
+              {[0, 1, 2].map((row) => (
                 <div
                   key={row}
-                  className="h-11 animate-pulse rounded-xl bg-slate-100/80"
+                  className="h-11 animate-pulse rounded-xl bg-slate-100/90"
                 />
               ))}
             </div>
           </div>
 
-          <div className="home-v5-surface rounded-2xl p-4 sm:p-5 lg:col-span-5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="size-8 animate-pulse rounded-full bg-slate-200" />
-                <div className="h-5 w-28 animate-pulse rounded-md bg-slate-200" />
-              </div>
-              <div className="h-4 w-16 animate-pulse rounded bg-slate-100" />
-            </div>
-            <div className="mt-3.5 h-10 animate-pulse rounded-xl bg-slate-100" />
-            <div className="mt-4 space-y-3">
-              {[0, 1, 2, 3, 4].map((row) => (
+          <div className="home-v5-surface overflow-hidden rounded-2xl lg:col-span-5">
+            <div className="h-14 animate-pulse bg-slate-200" />
+            <div className="space-y-3 p-4 sm:p-5">
+              {[0, 1, 2].map((row) => (
                 <div
                   key={row}
-                  className="h-11 animate-pulse rounded-xl bg-slate-100/80"
+                  className="h-11 animate-pulse rounded-xl bg-slate-100/90"
                 />
               ))}
             </div>

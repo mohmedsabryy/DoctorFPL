@@ -41,7 +41,7 @@ export function HomeView({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div>
+      <div className="bg-slate-50 pb-7 sm:pb-9">
         {/* 1. Hero: Grouped Deadline + Facebook 214K+, FPL Zigzag 3-Star Banner & Typewriter */}
         <HomeToolHero
           locale={locale}

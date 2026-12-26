@@ -90,7 +90,7 @@ async function HomeStreamedContent({ locale }: { locale: Locale }) {
       : null;
 
   return (
-    <div className="bg-slate-50 pb-10">
+    <div className="bg-slate-50">
       <HomeView
         initialLocale={locale}
         payload={payload}

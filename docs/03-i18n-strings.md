@@ -472,7 +472,11 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.pressGwPill` | GW {gw} | الجولة {gw} |
 | `home.v5.pressViewAll` | View all | عرض الكل |
 | `home.v5.pressReadClub` | Read full {club} presser | اقرأ مؤتمر {club} الكامل |
+| `home.v5.pressMoreCount` | +{count} | +{count} |
+| `home.v5.pressMoreLabel` | More | المزيد |
 | `home.v5.pressEmptyExcerpt` | Latest injury updates and manager quotes ahead of the deadline. | تفاصيل الإصابات وتصريحات المدرب قبل الجولة جاهزة داخل صفحة المؤتمر. |
+| `home.v5.pulseChapterTitle` | Gameweek Data & Market | أرقام الجولة والأسعار |
+| `home.v5.pulseChapterSub` | Top odds & tonight's price movers — tap inside for all 20 clubs and your squad. | أبرز النسب وحركة السوق الليلة — افتح الصفحات لباقي الأندية وفحص فريقك. |
 | `home.v5.pulseSectionAria` | Expected data and tonight's price changes | البيانات المتوقعة وتغيرات الأسعار الليلة |
 | `home.v5.expTitle` | Expected Data | البيانات المتوقعة |
 | `home.v5.expViewAll` | Full data | كل البيانات |
@@ -486,32 +490,41 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.expXptsShort` | {xpts} xPts | {xpts} xPts |
 | `home.v5.expEmptyOdds` | Match odds for the upcoming Gameweek are syncing now. | جارٍ تحديث نسب وتوقعات الجولة القادمة. |
 | `home.v5.expEmptyProps` | Player goalscorer odds open closer to the Gameweek deadline. | تظهر نسب تسجيل اللاعبين فور توفر تسعيرات الجولة قبل الديدلاين. |
-| `home.v5.expFooterCta` | Explore Expected Data & GW Recap | تصفح البيانات المتوقعة وملخص الجولة |
+| `home.v5.expTeaserCleanSheet` | +17 clubs · Match 1X2 Odds · GW Recap | +17 نادي آخر · احتمالات المباريات (1X2) · ملخص الجولة |
+| `home.v5.expTeaserGoalThreat` | Full Goal & Assist % table for every starter | جدول نسب التسجيل والصناعة لكل الأساسيين |
+| `home.v5.expTeaserDifferentials` | All low-ownership picks & xPts rankings | كل خيارات الديفرينشال ونقاطهم المتوقعة |
+| `home.v5.expFooterCta` | Open full Expected Data hub | تصفح صفحة البيانات المتوقعة الكاملة |
 | `home.v5.priceTitle` | Price Changes | تغيرات الأسعار |
 | `home.v5.priceViewAll` | Full radar | الرادار الكامل |
-| `home.v5.priceTabRisers` | Likely Risers | أقرب للارتفاع |
-| `home.v5.priceTabFallers` | Likely Fallers | أقرب للانخفاض |
+| `home.v5.priceTabRisers` | Risers | الارتفاع |
+| `home.v5.priceTabFallers` | Fallers | الانخفاض |
 | `home.v5.priceDeltaUp` | +£0.1 | +£0.1 |
 | `home.v5.priceDeltaDown` | -£0.1 | -£0.1 |
 | `home.v5.priceRisePct` | +{pct}% | +{pct}% |
 | `home.v5.priceFallPct` | -{pct}% | -{pct}% |
 | `home.v5.priceEmpty` | No major price movers projected in this direction right now. | لا يوجد لاعبون قريبون من التغيّر في هذا الاتجاه حالياً. |
-| `home.v5.priceFooterCta` | Check your squad's price risk | افحص لاعبي فريقك المعرضين لتغير السعر |
+| `home.v5.priceTeaserMovers` | 3-night forecast, hourly speed & locked players | توقعات 3 ليالٍ، سرعة الساعة، والأسعار المجمّدة |
+| `home.v5.priceFooterCta` | Is your squad changing tonight? Scan 15 players | هل أحد لاعبي فريقك معرّض للتغيّر الليلة؟ افحص تشكيلتك |
+| `home.v5.preDeadlineChapterTitle` | Pre-Deadline Radar | رادار ما قبل الديدلاين |
+| `home.v5.preDeadlineChapterSub` | Featured starting XIs, key absences & card tightropes ahead of lock. | أبرز التشكيلات المتوقعة، الغيابات المؤثرة، والمهددون بالإيقاف. |
 | `home.v5.preDeadlineAria` | Predicted lineups and injuries watch | التشكيلات المتوقعة ومتابعة الإصابات والإنذارات |
 | `home.v5.lineupsTitle` | Predicted Lineups | التشكيلات المتوقعة |
 | `home.v5.lineupsViewAll` | All 20 clubs | كل الأندية |
-| `home.v5.lineupsOpenClubCta` | View full {club} lineup & odds | عرض تشكيلة {club} الكاملة والاحتمالات |
+| `home.v5.lineupsMoreClubsPill` | +{count} Clubs | +{count} نادي |
+| `home.v5.lineupsOpenClubCta` | Start % odds, bench contenders & all 20 clubs | نسب المشاركة الأساسية، البدلاء، وكل الـ 20 نادي |
 | `home.v5.lineupsEmpty` | Predicted lineups will appear here ahead of the next deadline. | تظهر التشكيلات المتوقعة هنا قبل ديدلاين الجولة القادمة. |
 | `home.v5.injTitle` | Injuries & Cards | الإصابات والإنذارات |
 | `home.v5.injViewAll` | Full watch | القائمة الكاملة |
-| `home.v5.injTabFlags` | High-Owned Flags | أبرز الغيابات |
-| `home.v5.injTabCards` | Card Tightrope | المهددون بالإيقاف |
+| `home.v5.injTabFlags` | Flagged | الغيابات |
+| `home.v5.injTabCards` | Cards | البطاقات |
 | `home.v5.injReturnGwShort` | GW {gw} | الجولة {gw} |
 | `home.v5.injYellowRatio` | {count}/{limit} YC | {count}/{limit} صفراء |
 | `home.v5.injFallbackDetail` | Availability update ahead of the upcoming Gameweek. | تحديث حالة جاهزية اللاعب قبل الجولة القادمة. |
 | `home.v5.injEmptyFlags` | No high-ownership flagged players right now. | لا توجد غيابات مؤثرة حالياً. |
 | `home.v5.injEmptyCards` | No players currently one card away from suspension. | لا يوجد لاعبون مهددون بالإيقاف حالياً. |
-| `home.v5.injFooterCta` | Check your squad's injury & card risks | افحص إصابات وبطاقات لاعبي فريقك |
+| `home.v5.injTeaserMoreFlags` | +{count} more flagged players & return dates | +{count} لاعب آخر مصاب وموقوف وتواريخ العودة |
+| `home.v5.injTeaserMoreCards` | +{count} more players on yellow-card watch | +{count} لاعب آخر مهدد بالإيقاف بالبطاقات |
+| `home.v5.injFooterCta` | Scan your 15-man squad for injury & ban risks | افحص إصابات وبطاقات لاعبي فريقك الـ 15 |
 
 #### home.pitch
 
@@ -5877,4 +5890,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6160 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6173 keys, generated from `src/i18n/dictionaries/en.ts`._
