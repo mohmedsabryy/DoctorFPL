@@ -34,7 +34,8 @@ export function HomeView({
   initialManagerId: number | null;
 }) {
   const locale = useActiveLocale(initialLocale);
-  const displayGw = payload.deadlineGw?.id ?? payload.upcomingGwId ?? 1;
+  const displayGw =
+    payload.matchdayGwId ?? payload.deadlineGw?.id ?? payload.upcomingGwId ?? 1;
   const hasTelegram = Boolean(
     payload.social.telegramChannelArUrl || payload.social.telegramChannelEnUrl
   );

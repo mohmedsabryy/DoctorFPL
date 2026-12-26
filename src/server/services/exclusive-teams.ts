@@ -385,6 +385,23 @@ async function loadLiveOverlayMap(
 }
 
 /**
+ * Lightweight live-matchday points overlay context shared with the Homepage
+ * Exclusive Teams showcase (`35s` L1 RAM cache + Redis SWR, zero DB bloat).
+ */
+export async function loadExclusiveLivePointsContext(): Promise<{
+  currentGwId: number | null;
+  isLiveGw: boolean;
+  liveMap: Map<number, LiveElementPoint> | null;
+}> {
+  const { currentGwId, isLiveGw } = await getCachedActiveGwState();
+  const liveMap =
+    isLiveGw && currentGwId !== null
+      ? await loadLiveOverlayMap(currentGwId)
+      : null;
+  return { currentGwId, isLiveGw, liveMap };
+}
+
+/**
  * Pure serializer converting a stored GW row + live overlay into a strict
  * public `ExclusiveStarGwView`. Enforces Privacy Shield strictly.
  */

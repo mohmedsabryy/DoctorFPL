@@ -222,7 +222,10 @@ export async function queryExpectedDataDataset(): Promise<
   }
 
   const nowMs = Date.now();
+  // Stay on the active current Gameweek as long as it still has unfinished
+  // fixtures, then advance automatically to the next upcoming open Gameweek.
   const nextOpenOption =
+    gameweeks.find((g) => g.isCurrent && g.fixtureCount > 0) ??
     gameweeks.find((g) => g.deadlineTime && Date.parse(g.deadlineTime) > nowMs) ??
     gameweeks.find((g) => g.isNext) ??
     gameweeks[0]!;

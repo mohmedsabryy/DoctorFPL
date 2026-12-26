@@ -613,12 +613,14 @@ export type HomeFixtureCardItem = {
   homeDifficulty: number | null;
   awayDifficulty: number | null;
   home: {
+    id?: number;
     code: number;
     shortName: string;
     shortNameAr: string | null;
     nameEn?: string;
   };
   away: {
+    id?: number;
     code: number;
     shortName: string;
     shortNameAr: string | null;
@@ -726,6 +728,7 @@ export type HomeExclusiveStarItem = {
   clubCode: number | null;
   latestGwId: number | null;
   gwPoints: number | null;
+  isLivePoints?: boolean;
   overallRank: number | null;
   privacyShield: boolean;
 };
@@ -936,6 +939,7 @@ export type HomeClosingShowcasePayload = {
 
 export type HomeInitialPayload = {
   deadlineGw: { id: number; deadlineTime: string } | null;
+  matchdayGwId: number | null;
   upcomingGwId: number | null;
   exclusiveTotal: number;
   heroStars: HomeHeroStarCutout[];

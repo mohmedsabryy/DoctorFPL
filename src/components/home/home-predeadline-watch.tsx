@@ -436,15 +436,15 @@ function HomeLineupsCard({
               </div>
             </div>
 
-            {/* Teaser Strip Highlighting Deep Start % & Bench Contenders on /lineups */}
+            {/* Teaser Strip (Single Line on Mobile & Desktop) */}
             <Link
               href={localePath(
                 locale,
                 `/lineups?club=${encodeURIComponent(active.shortName)}`
               )}
-              className="home-teaser-strip group mt-3 flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+              className="home-teaser-strip group mt-3 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
             >
-              <span className="min-w-0 text-xs font-bold text-slate-700 transition-colors group-hover:text-navy">
+              <span className="min-w-0 truncate text-micro font-bold whitespace-nowrap text-slate-700 transition-colors group-hover:text-navy sm:text-xs">
                 {v5.lineupsOpenClubCta}
               </span>
               <ArrowRight
@@ -845,9 +845,9 @@ function HomeInjuriesWatchCard({
 
         <Link
           href={localePath(locale, "/injuries")}
-          className="home-teaser-strip group mt-2.5 flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+          className="home-teaser-strip group mt-2.5 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
         >
-          <span className="min-w-0 text-xs font-bold text-slate-700 transition-colors group-hover:text-navy">
+          <span className="min-w-0 truncate text-micro font-bold whitespace-nowrap text-slate-700 transition-colors group-hover:text-navy sm:text-xs">
             {v5.injFooterCta}
           </span>
           <ArrowRight

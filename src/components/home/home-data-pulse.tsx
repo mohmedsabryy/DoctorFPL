@@ -539,12 +539,12 @@ function HomeExpectedDataCard({
           )
         ) : null}
 
-        {/* Curiosity Continuation Strip (Signals Depth Waiting Inside /expected-data) */}
+        {/* Curiosity Continuation Strip (Single Line on Mobile & Desktop) */}
         <Link
           href={localePath(locale, expectedHref)}
-          className="home-teaser-strip group mt-3 flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+          className="home-teaser-strip group mt-3 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
         >
-          <span className="min-w-0 text-xs font-bold text-slate-700 transition-colors group-hover:text-navy">
+          <span className="min-w-0 truncate text-micro font-bold whitespace-nowrap text-slate-700 transition-colors group-hover:text-navy sm:text-xs">
             {activeTeaserText}
           </span>
           <ArrowRight
@@ -802,12 +802,12 @@ function HomePriceChangesCard({
           </p>
         )}
 
-        {/* Personal Squad Curiosity Hook */}
+        {/* Personal Squad Curiosity Hook (Single Line on Mobile & Desktop) */}
         <Link
           href={localePath(locale, "/price-changes")}
-          className="home-teaser-strip group mt-3 flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+          className="home-teaser-strip group mt-3 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
         >
-          <span className="min-w-0 text-xs font-bold text-slate-700 transition-colors group-hover:text-navy">
+          <span className="min-w-0 truncate text-micro font-bold whitespace-nowrap text-slate-700 transition-colors group-hover:text-navy sm:text-xs">
             {v5.priceFooterCta}
           </span>
           <ArrowRight

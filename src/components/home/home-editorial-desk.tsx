@@ -1,13 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import type { ViewerSquadState } from "@/app/api/fixtures/live/route";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { LocalTime } from "@/components/local-time";
 import { TeamBadge } from "@/components/team-badge";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { clubCompactName } from "@/lib/club-name";
+import type { FplFixture } from "@/lib/fpl-types";
 import type {
   HomeFdrSwingClub,
   HomeFixtureCardItem,
@@ -323,10 +326,35 @@ export function HomeArticlesCard({
   );
 }
 
+type HomeFixturesLiveApiPayload = {
+  data?: {
+    fixtures?: FplFixture[];
+    players?: Array<{ id: number; teamId: number }>;
+    viewer?: ViewerSquadState;
+  };
+};
+
+function formatOwnedPlayersLabel(
+  count: number,
+  locale: Locale,
+  v5: ReturnType<typeof getDictionary>["home"]["v5"]
+): string {
+  if (count === 1) return v5.fixturesOwnedOne;
+  if (locale === "ar") {
+    if (count === 2) return v5.fixturesOwnedTwo;
+    if (count >= 3 && count <= 10) {
+      return format(v5.fixturesOwnedFew, { count });
+    }
+    return format(v5.fixturesOwnedMany, { count });
+  }
+  return format(v5.fixturesOwnedMany, { count });
+}
+
 /**
  * 2-Tab Gameweek Fixtures | Fixture Difficulty (FDR) Card:
- * Floats cleanly at the top of the 5-col End side rail on desktop (right beside
- * the FPL ID card and Telegram banner!) with zero Premier League standings table.
+ * - Automatically displays the active unfinished GW (with live scores, pulsing
+ *   LIVE indicator, 25s polling during live play, and "You have X players →"
+ *   curiosity badges linking straight into `/fixtures?gw=&match=`).
  */
 export function HomeMatchdayCard({
   locale,
@@ -348,8 +376,111 @@ export function HomeMatchdayCard({
   const [matchTab, setMatchTab] = useState<MatchRailTab>("fixtures");
   const [showAllFixtures, setShowAllFixtures] = useState(false);
   const [showAllFdr, setShowAllFdr] = useState(false);
+  const [liveFixtures, setLiveFixtures] = useState<FplFixture[] | null>(null);
+  const [ownedByTeamId, setOwnedByTeamId] = useState<Map<number, number>>(
+    () => new Map()
+  );
 
-  const visibleFixtures = showAllFixtures ? gwFixtures : gwFixtures.slice(0, 7);
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+
+    const loadFull = async () => {
+      try {
+        const res = await fetch(`/api/fixtures/live?gw=${displayGw}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as HomeFixturesLiveApiPayload;
+        if (!active) return;
+
+        if (Array.isArray(json.data?.fixtures)) {
+          setLiveFixtures(json.data.fixtures);
+        }
+
+        const picks =
+          json.data?.viewer?.state === "linked"
+            ? (json.data.viewer.picks?.picks ?? [])
+            : [];
+        const players = json.data?.players ?? [];
+        if (picks.length > 0 && players.length > 0) {
+          const teamByPlayer = new Map<number, number>();
+          for (const p of players) {
+            teamByPlayer.set(p.id, p.teamId);
+          }
+          const counts = new Map<number, number>();
+          for (const pk of picks) {
+            const tid = teamByPlayer.get(pk.element);
+            if (tid !== undefined) {
+              counts.set(tid, (counts.get(tid) ?? 0) + 1);
+            }
+          }
+          setOwnedByTeamId(counts);
+        }
+      } catch {
+        // Silent fallback keeps SSR fixture scores intact
+      }
+    };
+
+    void loadFull();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [displayGw]);
+
+  const mergedFixtures = useMemo(() => {
+    if (!liveFixtures || liveFixtures.length === 0) return gwFixtures;
+    const byId = new Map(liveFixtures.map((f) => [f.id, f]));
+    return gwFixtures.map((fx) => {
+      const live = byId.get(fx.id);
+      if (!live) return fx;
+      return {
+        ...fx,
+        started: Boolean(live.started),
+        finished: Boolean(live.finished),
+        homeScore: live.team_h_score ?? fx.homeScore,
+        awayScore: live.team_a_score ?? fx.awayScore,
+      };
+    });
+  }, [gwFixtures, liveFixtures]);
+
+  const hasAnyLiveMatch = useMemo(
+    () => mergedFixtures.some((fx) => fx.started && !fx.finished),
+    [mergedFixtures]
+  );
+
+  // Lightweight 25s live score polling while a match is actively in play
+  useEffect(() => {
+    if (!hasAnyLiveMatch) return;
+    let active = true;
+    const poll = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      try {
+        const res = await fetch(`/api/fixtures/live?gw=${displayGw}&lite=1`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as HomeFixturesLiveApiPayload;
+        if (active && Array.isArray(json.data?.fixtures)) {
+          setLiveFixtures(json.data.fixtures);
+        }
+      } catch {
+        // Preserve previous scores on transient network errors
+      }
+    };
+    const timer = window.setInterval(() => void poll(), 25_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [displayGw, hasAnyLiveMatch]);
+
+  const visibleFixtures = showAllFixtures
+    ? mergedFixtures
+    : mergedFixtures.slice(0, 7);
 
   const fdrGwHeaders = useMemo(() => {
     const first = fdrClubs[0];
@@ -380,13 +511,22 @@ export function HomeMatchdayCard({
           aria-selected={matchTab === "fixtures"}
           onClick={() => setMatchTab("fixtures")}
           className={cn(
-            "cursor-pointer rounded-lg px-2.5 py-2 text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
+            "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none",
             matchTab === "fixtures"
               ? "bg-navy text-white shadow-xs"
               : "text-slate-600 hover:text-slate-900"
           )}
         >
-          {format(v5.matchTabFixtures, { gw: displayGw })}
+          {hasAnyLiveMatch ? (
+            <span
+              aria-hidden="true"
+              className="relative flex size-2 shrink-0"
+            >
+              <span className="absolute inline-flex size-full animate-live-pulse rounded-full bg-danger motion-reduce:hidden" />
+              <span className="relative inline-flex size-2 rounded-full bg-danger" />
+            </span>
+          ) : null}
+          <span>{format(v5.matchTabFixtures, { gw: displayGw })}</span>
         </button>
 
         <button
@@ -410,7 +550,7 @@ export function HomeMatchdayCard({
         <div className="mt-3.5">
           <div className="flex items-center justify-end pb-1.5">
             <Link
-              href={localePath(locale, "/fixtures")}
+              href={localePath(locale, `/fixtures?gw=${displayGw}`)}
               className="text-xs font-semibold text-sky-strong transition-colors hover:text-navy"
             >
               {v5.fixturesFullLink}
@@ -440,73 +580,113 @@ export function HomeMatchdayCard({
                   locale,
                   dict
                 );
+                const isLive = fx.started && !fx.finished;
                 const hasScore =
                   (fx.started || fx.finished) &&
-                  fx.homeScore !== null &&
-                  fx.awayScore !== null;
-                const isLive = fx.started && !fx.finished;
+                  (fx.homeScore !== null || isLive) &&
+                  (fx.awayScore !== null || isLive);
+                const ownedCount =
+                  (fx.home.id !== undefined
+                    ? (ownedByTeamId.get(fx.home.id) ?? 0)
+                    : 0) +
+                  (fx.away.id !== undefined
+                    ? (ownedByTeamId.get(fx.away.id) ?? 0)
+                    : 0);
 
                 return (
                   <Link
                     key={fx.id}
-                    href={localePath(locale, "/fixtures")}
-                    className="home-v6-fixture-grid items-center gap-2 py-2.5 transition-colors hover:bg-slate-50/80"
+                    href={localePath(
+                      locale,
+                      `/fixtures?gw=${displayGw}&match=${fx.id}`
+                    )}
+                    className="group block py-2.5 transition-colors hover:bg-slate-50/80"
                   >
-                    <div className="flex min-w-0 items-center justify-end gap-2">
-                      <span className="truncate text-xs font-semibold text-slate-900">
-                        {homeLabel}
-                      </span>
-                      <TeamBadge
-                        code={fx.home.code}
-                        shortName={fx.home.shortName}
-                        className="size-5 shrink-0"
-                      />
-                    </div>
-
-                    <div className="flex flex-col items-center justify-center">
-                      {hasScore ? (
-                        <>
-                          <span
-                            dir="ltr"
-                            className={cn(
-                              "rounded-md px-2 py-0.5 text-xs font-extrabold tabular-nums",
-                              isLive
-                                ? "bg-pitch/20 text-navy-deep"
-                                : "bg-slate-100 text-slate-900"
-                            )}
-                          >
-                            {fx.homeScore} - {fx.awayScore}
-                          </span>
-                          <span className="mt-0.5 text-chart-axis font-semibold text-slate-500">
-                            {isLive
-                              ? v5.fixturesLiveBadge
-                              : v5.fixturesFtBadge}
-                          </span>
-                        </>
-                      ) : fx.kickoffTime ? (
-                        <LocalTime
-                          iso={fx.kickoffTime}
-                          locale={locale}
-                          variant="time"
-                          className="rounded-md bg-slate-100 px-2 py-1 text-micro font-bold tabular-nums text-slate-700"
-                        />
-                      ) : (
-                        <span className="text-micro text-slate-400">
-                          {"—" /* i18n-exempt: neutral TBD dash */}
+                    <div className="home-v6-fixture-grid items-center gap-2">
+                      <div className="flex min-w-0 items-center justify-end gap-2">
+                        <span className="truncate text-xs font-semibold text-slate-900">
+                          {homeLabel}
                         </span>
-                      )}
+                        <TeamBadge
+                          code={fx.home.code}
+                          shortName={fx.home.shortName}
+                          className="size-5 shrink-0"
+                        />
+                      </div>
+
+                      <div className="flex flex-col items-center justify-center">
+                        {hasScore ? (
+                          <>
+                            <span
+                              dir="ltr"
+                              className={cn(
+                                "rounded-md px-2 py-0.5 text-xs font-extrabold tabular-nums",
+                                isLive
+                                  ? "border border-danger/35 bg-danger/12 text-danger"
+                                  : "bg-navy text-white"
+                              )}
+                            >
+                              {`${fx.homeScore ?? 0} - ${fx.awayScore ?? 0}`}
+                            </span>
+                            <span
+                              className={cn(
+                                "mt-0.5 inline-flex items-center gap-1 text-chart-axis font-extrabold",
+                                isLive ? "text-danger" : "text-slate-500"
+                              )}
+                            >
+                              {isLive ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="size-1.5 animate-live-pulse rounded-full bg-danger motion-reduce:hidden"
+                                />
+                              ) : null}
+                              <span>
+                                {isLive
+                                  ? v5.fixturesLiveBadge
+                                  : v5.fixturesFtBadge}
+                              </span>
+                            </span>
+                          </>
+                        ) : fx.kickoffTime ? (
+                          <LocalTime
+                            iso={fx.kickoffTime}
+                            locale={locale}
+                            variant="time"
+                            className="rounded-md bg-slate-100 px-2 py-1 text-micro font-bold tabular-nums text-slate-700"
+                          />
+                        ) : (
+                          <span className="text-micro text-slate-400">
+                            {"—" /* i18n-exempt: neutral TBD dash */}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex min-w-0 items-center justify-start gap-2">
+                        <TeamBadge
+                          code={fx.away.code}
+                          shortName={fx.away.shortName}
+                          className="size-5 shrink-0"
+                        />
+                        <span className="truncate text-xs font-semibold text-slate-900">
+                          {awayLabel}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="flex min-w-0 items-center justify-start gap-2">
-                      <TeamBadge
-                        code={fx.away.code}
-                        shortName={fx.away.shortName}
-                        className="size-5 shrink-0"
-                      />
-                      <span className="truncate text-xs font-semibold text-slate-900">
-                        {awayLabel}
-                      </span>
-                    </div>
+                    {/* Personal Curiosity Hook When Manager Owns Players in This Match */}
+                    {ownedCount > 0 ? (
+                      <div className="mt-1.5 flex justify-center">
+                        <span className="home-fixture-owned-pill inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-chart-axis font-bold">
+                          <span>
+                            {formatOwnedPlayersLabel(ownedCount, locale, v5)}
+                          </span>
+                          <ArrowRight
+                            aria-hidden="true"
+                            className="size-2.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                          />
+                        </span>
+                      </div>
+                    ) : null}
                   </Link>
                 );
               })}
@@ -517,7 +697,7 @@ export function HomeMatchdayCard({
             </p>
           )}
 
-          {gwFixtures.length > 7 ? (
+          {mergedFixtures.length > 7 ? (
             <button
               type="button"
               onClick={() => setShowAllFixtures((v) => !v)}
@@ -526,7 +706,7 @@ export function HomeMatchdayCard({
               {showAllFixtures
                 ? v5.fixturesShowLess
                 : format(v5.fixturesShowMore, {
-                    count: gwFixtures.length,
+                    count: mergedFixtures.length,
                   })}
             </button>
           ) : null}

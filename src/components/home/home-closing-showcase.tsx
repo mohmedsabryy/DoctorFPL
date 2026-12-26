@@ -218,11 +218,17 @@ function ExclusiveStarTeaserCard({
         {displayName}
       </h3>
 
-      {/* Latest GW Points Highlight (Natural Locale Order, Zero Manager-ID Exposure) */}
+      {/* Latest GW Points Highlight (Live-Updating During Active Matchday) */}
       <div className="mt-2 flex items-center justify-center">
         {star.gwPoints !== null ? (
-          <span className="home-price-badge-rise inline-flex items-center rounded-md px-2 py-0.5 text-micro font-extrabold tabular-nums">
-            {format(v5.exclGwPtsPill, { pts: star.gwPoints })}
+          <span className="home-price-badge-rise inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-micro font-extrabold tabular-nums">
+            {star.isLivePoints ? (
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 animate-live-pulse rounded-full bg-pitch-strong motion-reduce:hidden"
+              />
+            ) : null}
+            <span>{format(v5.exclGwPtsPill, { pts: star.gwPoints })}</span>
           </span>
         ) : (
           <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-micro font-bold text-slate-600">
@@ -580,12 +586,12 @@ export function HomeClosingShowcaseSection({
                   ))}
                 </div>
 
-                {/* Remaining Squads Curiosity Portal Strip */}
+                {/* Remaining Squads Curiosity Portal Strip (Single Line on Mobile & Desktop) */}
                 <Link
                   href={localePath(locale, activeHref)}
-                  className="home-teaser-strip group mt-4 flex w-full items-center justify-between gap-2 rounded-xl px-4 py-3 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
+                  className="home-teaser-strip group mt-4 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
                 >
-                  <span className="min-w-0 text-xs font-bold text-slate-700 transition-colors group-hover:text-navy sm:text-sm">
+                  <span className="min-w-0 truncate text-micro font-bold whitespace-nowrap text-slate-700 transition-colors group-hover:text-navy sm:text-xs">
                     {remainingCount > 0
                       ? format(v5.exclMoreSquadsStrip, {
                           count: remainingCount,
@@ -594,7 +600,7 @@ export function HomeClosingShowcaseSection({
                   </span>
                   <ArrowRight
                     aria-hidden="true"
-                    className="size-4 shrink-0 text-sky-strong transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                    className="size-3.5 shrink-0 text-sky-strong transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
                   />
                 </Link>
               </div>

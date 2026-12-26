@@ -60,13 +60,21 @@ import { getTelegramBotInfo } from "@/lib/telegram";
 import { cachedRead, TAGS } from "./cache";
 import { queryPublicEditorialFeed } from "./content";
 import { loadDreamTeamBoard } from "./dream-team";
-import { queryExclusiveCategoryCounts } from "./exclusive-teams";
+import {
+  loadExclusiveLivePointsContext,
+  queryExclusiveCategoryCounts,
+} from "./exclusive-teams";
 import {
   getExpectedDataDataset,
   queryExpectedDataDataset,
 } from "./expected-data";
 import { queryFdrDataset } from "./fdr";
-import { getGameweekContext, listGameweekFixtures } from "./fixtures";
+import {
+  getGameweekContext,
+  listGameweeks,
+  listGameweekFixtures,
+  resolveDefaultGameweekId,
+} from "./fixtures";
 import {
   loadInjuriesBoard,
   triggerBackgroundInjuriesRefresh,
@@ -75,6 +83,7 @@ import {
   getPublicLineupsByGw,
   queryPublicLineupsByGw,
 } from "./lineups";
+import { getSmartLiveBundle } from "./live-matchday";
 import { buildLiveTickSnapshot } from "./live-rank";
 import { getPlayerBoard } from "./players";
 import { queryPublicPressConferences } from "./press-conferences";
@@ -453,13 +462,13 @@ const HOMEPAGE_MARQUEE_CLUB_PRIORITY: Record<string, number> = {
 };
 
 const CURATED_HOME_FEATURED_SLUGS: readonly string[] = [
-  "world-no-1",
+  "ben-crellin",
   "lets-talk-fpl",
   "marwan-serry",
-  "mohamed-hany",
-  "emad-tornado",
   "harvey-barnes",
-  "ben-crellin",
+  "world-no-1",
+  "emad-tornado",
+  "mohamed-hany",
 ];
 
 const CURATED_HOME_CATEGORY_SLUGS: Readonly<
@@ -509,41 +518,96 @@ async function loadHomepageExclusiveSpotlight(
   config: HomepageConfig
 ): Promise<ExclusiveSpotlightBundle> {
   try {
-    const raw = await prisma.exclusiveStar.findMany({
-      where: { active: true },
-      select: {
-        slug: true,
-        category: true,
-        nameAr: true,
-        nameEn: true,
-        bioAr: true,
-        bioEn: true,
-        photoUrl: true,
-        avatarKey: true,
-        clubCode: true,
-        allTimeRank: true,
-        sortOrder: true,
-        privacyShield: true,
-        gws: {
-          orderBy: { gameweekId: "desc" },
-          take: 1,
-          select: {
-            gameweekId: true,
-            gwPoints: true,
-            overallRank: true,
+    const [raw, liveCtx] = await Promise.all([
+      prisma.exclusiveStar.findMany({
+        where: { active: true },
+        select: {
+          slug: true,
+          category: true,
+          nameAr: true,
+          nameEn: true,
+          bioAr: true,
+          bioEn: true,
+          photoUrl: true,
+          avatarKey: true,
+          clubCode: true,
+          allTimeRank: true,
+          sortOrder: true,
+          privacyShield: true,
+          gws: {
+            orderBy: { gameweekId: "desc" },
+            take: 1,
+            select: {
+              gameweekId: true,
+              gwPoints: true,
+              overallRank: true,
+              activeChip: true,
+              isFinalized: true,
+              picks: true,
+            },
           },
         },
-      },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    });
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      }),
+      loadExclusiveLivePointsContext().catch(() => ({
+        currentGwId: null,
+        isLiveGw: false,
+        liveMap: null,
+      })),
+    ]);
 
     if (raw.length === 0) return EMPTY_EXCLUSIVE_BUNDLE;
 
     const bySlug = new Map(raw.map((r) => [r.slug, r]));
 
+    const computeLiveStarGwPoints = (
+      latest: (typeof raw)[number]["gws"][number] | null
+    ): { gwPoints: number | null; isLivePoints: boolean } => {
+      if (!latest) return { gwPoints: null, isLivePoints: false };
+
+      const useLive =
+        liveCtx.isLiveGw &&
+        liveCtx.liveMap !== null &&
+        liveCtx.currentGwId === latest.gameweekId &&
+        !latest.isFinalized;
+
+      if (useLive && Array.isArray(latest.picks) && latest.picks.length > 0) {
+        let gross = 0;
+        const isBenchBoost = latest.activeChip === "BB";
+        for (const item of latest.picks) {
+          if (!item || typeof item !== "object") continue;
+          const rec = item as Record<string, unknown>;
+          const elementId = Number(rec.e);
+          const pos = Number(rec.p);
+          const multRaw = Number(rec.m);
+          if (!Number.isInteger(elementId)) continue;
+          const isStarter = Number.isFinite(pos) ? pos <= 11 : true;
+          const baseMult = Number.isFinite(multRaw)
+            ? multRaw
+            : isStarter
+              ? 1
+              : 0;
+          const effMult =
+            isBenchBoost && !isStarter ? Math.max(1, baseMult) : baseMult;
+          if (effMult <= 0) continue;
+          const liveEntry = liveCtx.liveMap!.get(elementId);
+          const pts = liveEntry
+            ? liveEntry.points
+            : typeof rec.pts === "number" && Number.isFinite(rec.pts)
+              ? rec.pts
+              : 0;
+          gross += pts * effMult;
+        }
+        return { gwPoints: gross, isLivePoints: true };
+      }
+
+      return { gwPoints: latest.gwPoints, isLivePoints: false };
+    };
+
     const toDto = (row: (typeof raw)[number]): HomeExclusiveStarItem => {
       const latest = row.gws[0] ?? null;
       const cat = row.category as ExclusiveCategoryKey;
+      const { gwPoints, isLivePoints } = computeLiveStarGwPoints(latest);
       return {
         slug: row.slug,
         category: cat,
@@ -556,7 +620,8 @@ async function loadHomepageExclusiveSpotlight(
         avatarKey: resolveExclusiveAvatarKey(row.avatarKey ?? "", row.slug),
         clubCode: row.clubCode,
         latestGwId: latest?.gameweekId ?? null,
-        gwPoints: latest?.gwPoints ?? null,
+        gwPoints,
+        isLivePoints,
         overallRank: row.privacyShield ? null : (latest?.overallRank ?? null),
         privacyShield: row.privacyShield,
       };
@@ -805,7 +870,7 @@ async function loadPlStandings(): Promise<HomePlStandingRow[]> {
  */
 export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
   const [
-    gwCtxRes,
+    gwListRes,
     editorialRes,
     pressRes,
     fdrRes,
@@ -814,7 +879,7 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     socialRes,
     botInfoRes,
   ] = await Promise.allSettled([
-    getGameweekContext(),
+    listGameweeks(),
     queryPublicEditorialFeed(),
     queryPublicPressConferences(),
     queryFdrDataset(),
@@ -824,19 +889,31 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     getTelegramBotInfo(),
   ]);
 
-  const gwContext = gwCtxRes.status === "fulfilled" ? gwCtxRes.value.data : null;
-  const deadlineGw = gwContext?.next ?? gwContext?.current ?? null;
-  const currentGw = gwContext?.current ?? null;
-  const activeGwId =
-    currentGw && !currentGw.finished
-      ? currentGw.id
-      : (gwContext?.next?.id ?? currentGw?.id ?? null);
-  const upcomingGwId = gwContext?.next?.id ?? activeGwId;
-  const heroTargetGwId = deadlineGw?.id ?? upcomingGwId ?? activeGwId;
+  const allGameweeks =
+    gwListRes.status === "fulfilled" ? (gwListRes.value.data ?? []) : [];
+  const currentGw = allGameweeks.find((g) => g.isCurrent) ?? null;
+  const nextGw = allGameweeks.find((g) => g.isNext) ?? null;
+  const deadlineGw = nextGw ?? currentGw ?? null;
+  // Matchday Fixtures & FDR stay automatically on the active unfinished GW
+  // (e.g. GW 17 while matches are live/remaining) and roll to GW 18 once
+  // `finished && dataChecked` — identical to `/fixtures`.
+  const matchdayGwId =
+    resolveDefaultGameweekId(allGameweeks) ??
+    currentGw?.id ??
+    nextGw?.id ??
+    null;
+  const upcomingGwId = nextGw?.id ?? matchdayGwId;
 
-  const gwFixturesRes = heroTargetGwId
-    ? await listGameweekFixtures(heroTargetGwId).catch(() => null)
-    : null;
+  const [gwFixturesRes, liveBundleRes] = matchdayGwId
+    ? await Promise.all([
+        listGameweekFixtures(matchdayGwId).catch(() => null),
+        getSmartLiveBundle(matchdayGwId).catch(() => null),
+      ])
+    : [null, null];
+
+  const liveFixtureById = new Map(
+    (liveBundleRes?.bundle.data?.fixtures ?? []).map((f) => [f.id, f])
+  );
 
   const editorialFeed =
     editorialRes.status === "fulfilled" ? editorialRes.value : [];
@@ -968,7 +1045,8 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
   let fdrClubs: HomeFdrSwingClub[] = [];
   if (fdrRes.status === "fulfilled" && fdrRes.value.data) {
     const fdrData = fdrRes.value.data;
-    const startGw = resolveUpcomingOpenGameweekId(fdrData.gameweeks);
+    const startGw =
+      matchdayGwId ?? resolveUpcomingOpenGameweekId(fdrData.gameweeks);
     const endGw = Math.min(38, startGw + 2);
     const windowGameweeks = fdrData.gameweeks.filter(
       (g) => g.id >= startGw && g.id <= endGw
@@ -1003,29 +1081,34 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
   }
 
   const rawGwFixtures = gwFixturesRes?.data ?? [];
-  const gwFixtures: HomeFixtureCardItem[] = rawGwFixtures.map((fx) => ({
-    id: fx.id,
-    gameweekId: fx.gameweekId ?? heroTargetGwId ?? 1,
-    kickoffTime: fx.kickoffTime,
-    started: fx.started ?? false,
-    finished: fx.finished,
-    homeScore: fx.homeScore,
-    awayScore: fx.awayScore,
-    homeDifficulty: fx.homeDifficulty,
-    awayDifficulty: fx.awayDifficulty,
-    home: {
-      code: fx.home.code,
-      shortName: fx.home.shortName,
-      shortNameAr: null,
-      nameEn: fx.home.name,
-    },
-    away: {
-      code: fx.away.code,
-      shortName: fx.away.shortName,
-      shortNameAr: null,
-      nameEn: fx.away.name,
-    },
-  }));
+  const gwFixtures: HomeFixtureCardItem[] = rawGwFixtures.map((fx) => {
+    const liveFx = liveFixtureById.get(fx.id);
+    return {
+      id: fx.id,
+      gameweekId: fx.gameweekId ?? matchdayGwId ?? 1,
+      kickoffTime: fx.kickoffTime,
+      started: liveFx?.started ?? fx.started ?? false,
+      finished: liveFx?.finished ?? fx.finished,
+      homeScore: liveFx?.team_h_score ?? fx.homeScore,
+      awayScore: liveFx?.team_a_score ?? fx.awayScore,
+      homeDifficulty: fx.homeDifficulty,
+      awayDifficulty: fx.awayDifficulty,
+      home: {
+        id: fx.home.id,
+        code: fx.home.code,
+        shortName: fx.home.shortName,
+        shortNameAr: null,
+        nameEn: fx.home.name,
+      },
+      away: {
+        id: fx.away.id,
+        code: fx.away.code,
+        shortName: fx.away.shortName,
+        shortNameAr: null,
+        nameEn: fx.away.name,
+      },
+    };
+  });
 
   const socialSettings =
     socialRes.status === "fulfilled" ? socialRes.value : null;
@@ -1111,6 +1194,7 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
     deadlineGw: deadlineGw
       ? { id: deadlineGw.id, deadlineTime: deadlineGw.deadlineTime }
       : null,
+    matchdayGwId,
     upcomingGwId,
     exclusiveTotal,
     heroStars,
@@ -1134,14 +1218,26 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
  * cost and zero TTFB impact on the above-the-fold Hero & Editorial Desk.
  */
 export async function loadHomeDataPulsePayload(): Promise<HomeDataPulsePayload> {
-  const [expectedRes, priceRes] = await Promise.allSettled([
+  const [expectedRes, priceRes, gwListRes] = await Promise.allSettled([
     getExpectedDataDataset(),
     loadPriceChangesBoard(),
+    listGameweeks(),
   ]);
 
   const expectedDataset =
     expectedRes.status === "fulfilled" ? expectedRes.value.data : null;
-  const expGwId = expectedDataset?.defaultGameweekId ?? null;
+  const allGameweeks =
+    gwListRes.status === "fulfilled" ? (gwListRes.value.data ?? []) : [];
+  const activeMatchdayGwId = resolveDefaultGameweekId(allGameweeks);
+
+  // Stay on the active live GW (e.g. GW 17) as long as it still has unfinished
+  // odds/matches in Expected Data, rolling automatically to GW 18 once finished.
+  const expGwId =
+    expectedDataset &&
+    activeMatchdayGwId !== null &&
+    (expectedDataset.clubsByGw[activeMatchdayGwId]?.length ?? 0) > 0
+      ? activeMatchdayGwId
+      : (expectedDataset?.defaultGameweekId ?? null);
   const expClubsRaw =
     expectedDataset && expGwId !== null
       ? (expectedDataset.clubsByGw[expGwId] ?? [])

@@ -1,8 +1,9 @@
 import { after, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { clientIp } from "@/lib/client-ip";
-import type { FplManagerPicks } from "@/lib/fpl-api";
+import { isValidManagerId, type FplManagerPicks } from "@/lib/fpl-api";
 import { loadManagerGwPicks } from "@/lib/fpl-manager";
+import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
 import { prisma } from "@/lib/prisma";
 import { allowPublicRead } from "@/lib/rate-limit";
 import {
@@ -43,39 +44,66 @@ function errorResponse(
   );
 }
 
+function readCookieManagerId(cookieHeader: string): number | null {
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(";");
+  for (const rawPart of parts) {
+    const [k, ...rest] = rawPart.trim().split("=");
+    if (k !== LIVE_MANAGER_COOKIE) continue;
+    const val = decodeURIComponent(rest.join("=")).trim();
+    if (/^\d+$/.test(val)) {
+      const id = Number(val);
+      if (isValidManagerId(id)) return id;
+    }
+  }
+  return null;
+}
+
 async function resolveViewerSquad(
   request: Request,
   gameweek: number
 ): Promise<ViewerSquadState> {
   const cookieHeader = request.headers.get("cookie") ?? "";
-  if (!cookieHeader.includes("better-auth")) {
-    return { state: "guest", picks: null, isProjected: false };
+  let managerId: number | null = null;
+  let hasSession = false;
+
+  if (cookieHeader.includes("better-auth")) {
+    try {
+      const session = await auth.api.getSession({ headers: request.headers });
+      if (session?.user) {
+        hasSession = true;
+        managerId =
+          "fplManagerId" in session.user &&
+          typeof session.user.fplManagerId === "number"
+            ? session.user.fplManagerId
+            : null;
+
+        if (!managerId) {
+          const dbUser = await prisma.user.findUnique({
+            where: { id: session.user.id },
+            select: { fplManagerId: true },
+          });
+          managerId = dbUser?.fplManagerId ?? null;
+        }
+      }
+    } catch {
+      // Fall through to remembered FPL ID cookie if available
+    }
+  }
+
+  if (!managerId) {
+    managerId = readCookieManagerId(cookieHeader);
+  }
+
+  if (!managerId) {
+    return {
+      state: hasSession ? "unlinked" : "guest",
+      picks: null,
+      isProjected: false,
+    };
   }
 
   try {
-    const session = await auth.api.getSession({ headers: request.headers });
-    if (!session?.user) {
-      return { state: "guest", picks: null, isProjected: false };
-    }
-
-    let managerId =
-      "fplManagerId" in session.user &&
-      typeof session.user.fplManagerId === "number"
-        ? session.user.fplManagerId
-        : null;
-
-    if (!managerId) {
-      const dbUser = await prisma.user.findUnique({
-        where: { id: session.user.id },
-        select: { fplManagerId: true },
-      });
-      managerId = dbUser?.fplManagerId ?? null;
-    }
-
-    if (!managerId) {
-      return { state: "unlinked", picks: null, isProjected: false };
-    }
-
     const loaded = await loadManagerGwPicks(managerId, gameweek);
     return {
       state: "linked",
@@ -83,7 +111,11 @@ async function resolveViewerSquad(
       isProjected: loaded?.isProjected ?? false,
     };
   } catch {
-    return { state: "guest", picks: null, isProjected: false };
+    return {
+      state: hasSession ? "unlinked" : "guest",
+      picks: null,
+      isProjected: false,
+    };
   }
 }
 

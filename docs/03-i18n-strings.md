@@ -460,6 +460,10 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.fixturesShowLess` | Show less | عرض أقل |
 | `home.v5.fixturesLiveBadge` | LIVE | مباشر |
 | `home.v5.fixturesFtBadge` | FT | انتهت |
+| `home.v5.fixturesOwnedOne` | You have 1 player | لديك لاعب واحد |
+| `home.v5.fixturesOwnedTwo` | You have 2 players | لديك لاعبان |
+| `home.v5.fixturesOwnedFew` | You have {count} players | لديك {count} لاعبين |
+| `home.v5.fixturesOwnedMany` | You have {count} players | لديك {count} لاعب |
 | `home.v5.fixturesEmpty` | No fixtures available for this Gameweek yet. | لا توجد مباريات متاحة لهذه الجولة حالياً. |
 | `home.v5.fdrFullLink` | Full table | الجدول الكامل |
 | `home.v5.fdrColClub` | Club | النادي |
@@ -490,9 +494,9 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.expXptsShort` | {xpts} xPts | {xpts} xPts |
 | `home.v5.expEmptyOdds` | Match odds for the upcoming Gameweek are syncing now. | جارٍ تحديث نسب وتوقعات الجولة القادمة. |
 | `home.v5.expEmptyProps` | Player goalscorer odds open closer to the Gameweek deadline. | تظهر نسب تسجيل اللاعبين فور توفر تسعيرات الجولة قبل الديدلاين. |
-| `home.v5.expTeaserCleanSheet` | +17 clubs · Match 1X2 Odds · GW Recap | +17 نادي آخر · احتمالات المباريات (1X2) · ملخص الجولة |
-| `home.v5.expTeaserGoalThreat` | Full Goal & Assist % table for every starter | جدول نسب التسجيل والصناعة لكل الأساسيين |
-| `home.v5.expTeaserDifferentials` | All low-ownership picks & xPts rankings | كل خيارات الديفرينشال ونقاطهم المتوقعة |
+| `home.v5.expTeaserCleanSheet` | +17 clubs · 1X2 Odds · GW Recap | +17 نادي · احتمالات 1X2 · ملخص الجولة |
+| `home.v5.expTeaserGoalThreat` | Full Goal & Assist % for all starters | نسب التسجيل والصناعة لكل الأساسيين |
+| `home.v5.expTeaserDifferentials` | All differentials & xPts rankings | كل خيارات الديفرينشال ونقاطهم المتوقعة |
 | `home.v5.expFooterCta` | Open full Expected Data hub | تصفح صفحة البيانات المتوقعة الكاملة |
 | `home.v5.priceTitle` | Price Changes | تغيرات الأسعار |
 | `home.v5.priceViewAll` | Full radar | الرادار الكامل |
@@ -504,14 +508,14 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.priceFallPct` | -{pct}% | -{pct}% |
 | `home.v5.priceEmpty` | No major price movers projected in this direction right now. | لا يوجد لاعبون قريبون من التغيّر في هذا الاتجاه حالياً. |
 | `home.v5.priceTeaserMovers` | 3-night forecast, hourly speed & locked players | توقعات 3 ليالٍ، سرعة الساعة، والأسعار المجمّدة |
-| `home.v5.priceFooterCta` | Is your squad changing tonight? Scan 15 players | هل أحد لاعبي فريقك معرّض للتغيّر الليلة؟ افحص تشكيلتك |
+| `home.v5.priceFooterCta` | Scan your 15 players for tonight's moves | افحص لاعبي فريقك لتغيرات الليلة |
 | `home.v5.preDeadlineChapterTitle` | Pre-Deadline Radar | رادار ما قبل الديدلاين |
 | `home.v5.preDeadlineChapterSub` | Featured starting XIs, key absences & card tightropes ahead of lock. | أبرز التشكيلات المتوقعة، الغيابات المؤثرة، والمهددون بالإيقاف. |
 | `home.v5.preDeadlineAria` | Predicted lineups and injuries watch | التشكيلات المتوقعة ومتابعة الإصابات والإنذارات |
 | `home.v5.lineupsTitle` | Predicted Lineups | التشكيلات المتوقعة |
 | `home.v5.lineupsViewAll` | All 20 clubs | كل الأندية |
 | `home.v5.lineupsMoreClubsPill` | +{count} Clubs | +{count} نادي |
-| `home.v5.lineupsOpenClubCta` | Start % odds, bench contenders & all 20 clubs | نسب المشاركة الأساسية، البدلاء، وكل الـ 20 نادي |
+| `home.v5.lineupsOpenClubCta` | Start % odds, bench & all 20 clubs | نسب المشاركة، البدلاء، وكل الـ 20 نادي |
 | `home.v5.lineupsEmpty` | Predicted lineups will appear here ahead of the next deadline. | تظهر التشكيلات المتوقعة هنا قبل ديدلاين الجولة القادمة. |
 | `home.v5.injTitle` | Injuries & Cards | الإصابات والإنذارات |
 | `home.v5.injViewAll` | Full watch | القائمة الكاملة |
@@ -524,7 +528,7 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.injEmptyCards` | No players currently one card away from suspension. | لا يوجد لاعبون مهددون بالإيقاف حالياً. |
 | `home.v5.injTeaserMoreFlags` | +{count} more flagged players & return dates | +{count} لاعب آخر مصاب وموقوف وتواريخ العودة |
 | `home.v5.injTeaserMoreCards` | +{count} more players on yellow-card watch | +{count} لاعب آخر مهدد بالإيقاف بالبطاقات |
-| `home.v5.injFooterCta` | Scan your 15-man squad for injury & ban risks | افحص إصابات وبطاقات لاعبي فريقك الـ 15 |
+| `home.v5.injFooterCta` | Scan your squad for injury & ban risks | افحص إصابات وبطاقات لاعبي فريقك |
 | `home.v5.closingSectionAria` | DoctorFPL exclusive teams and graphic studio | التشكيلات الحصرية ودكتور ستوديو |
 | `home.v5.closingChapterTitle` | DoctorFPL Exclusives | حصريات دكتور فانتازي |
 | `home.v5.closingChapterSub` | Explore squads from {count}+ top FPL experts, stars, and creators worldwide. | استكشف تشكيلات +{count} نجم وخبير وصانع محتوى على مستوى العالم في فانتازي الدوري الإنجليزي. |
@@ -540,8 +544,8 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.exclLiveSquadTag` | Live Squad | تشكيلة حية |
 | `home.v5.exclCardCtaGw` | View GW {gw} XI | تشكيلة الجولة {gw} |
 | `home.v5.exclCardCtaGeneric` | View Squad | عرض التشكيلة |
-| `home.v5.exclMoreSquadsStrip` | +{count} more squads · Live transfers, captaincy & chip history | +{count} تشكيلة أخرى · التبديلات، الكابتن، وسجل الخواص لكل نجم |
-| `home.v5.exclExploreAllStrip` | Browse all Exclusive Teams, transfers & captain picks | تصفح كل التشكيلات الحصرية والتبديلات وخيارات الكابتن |
+| `home.v5.exclMoreSquadsStrip` | +{count} squads · Transfers, captain & chips | +{count} تشكيلة · التبديلات، الكابتن والخواص |
+| `home.v5.exclExploreAllStrip` | Explore all squads, transfers & captain picks | تصفح كل التشكيلات الحصرية والتبديلات والكابتن |
 | `home.v5.studioKicker` | FREE GRAPHIC STUDIO | استوديو تصميم مجاني |
 | `home.v5.studioTitle` | Doctor Studio — Craft HD FPL graphics in seconds | دكتور ستوديو — صمّم بطاقات فانتازي بدقة عالية |
 | `home.v5.studioSubtitle` | Compare two players' GW form charts, build custom player & squad cards, and download broadcast-ready PNGs. | قارن فورمة لاعبين بالرسوم البيانية، صمّم كروت اللاعبين والتشكيلات، وحمّلها جاهزة للنشر بضغطة واحدة. |
@@ -5919,4 +5923,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6202 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6206 keys, generated from `src/i18n/dictionaries/en.ts`._

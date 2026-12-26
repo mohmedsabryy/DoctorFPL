@@ -6374,6 +6374,12 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   border-color: var(--color-pitch-strong);
 }
 
+.home-fixture-owned-pill {
+  background-color: var(--color-home-fdr-2-bg);
+  border: 1px solid color-mix(in srgb, var(--color-pitch-strong) 26%, transparent);
+  color: var(--color-home-fdr-1-ink);
+}
+
 .home-more-press-circle {
   background: linear-gradient(145deg, var(--color-navy) 0%, #113b6e 100%);
   border: 1.5px dashed rgba(56, 189, 248, 0.55);
