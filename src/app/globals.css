@@ -6258,17 +6258,6 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   grid-template-columns: minmax(0, 1fr) 4.25rem minmax(0, 1fr);
 }
 
-.home-v6-fixture-grid-owned {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 3.5rem minmax(0, 1fr) 5.65rem;
-}
-
-@media (min-width: 640px) {
-  .home-v6-fixture-grid-owned {
-    grid-template-columns: minmax(0, 1fr) 4.25rem minmax(0, 1fr) 6.25rem;
-  }
-}
-
 .home-pulse-bar-track {
   height: 0.4375rem;
 }
@@ -6383,12 +6372,6 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 .home-more-club-pill:hover {
   background-color: var(--color-home-fdr-1-bg);
   border-color: var(--color-pitch-strong);
-}
-
-.home-fixture-owned-pill {
-  background-color: var(--color-home-fdr-2-bg);
-  border: 1px solid color-mix(in srgb, var(--color-pitch-strong) 26%, transparent);
-  color: var(--color-home-fdr-1-ink);
 }
 
 .home-more-press-circle {

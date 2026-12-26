@@ -460,10 +460,6 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.fixturesShowLess` | Show less | عرض أقل |
 | `home.v5.fixturesLiveBadge` | LIVE | مباشر |
 | `home.v5.fixturesFtBadge` | FT | انتهت |
-| `home.v5.fixturesOwnedOne` | 1 player | لديك لاعب |
-| `home.v5.fixturesOwnedTwo` | 2 players | لديك لاعبان |
-| `home.v5.fixturesOwnedFew` | {count} players | لديك {count} لاعبين |
-| `home.v5.fixturesOwnedMany` | {count} players | لديك {count} لاعب |
 | `home.v5.fixturesEmpty` | No fixtures available for this Gameweek yet. | لا توجد مباريات متاحة لهذه الجولة حالياً. |
 | `home.v5.fdrFullLink` | Full table | الجدول الكامل |
 | `home.v5.fdrColClub` | Club | النادي |
@@ -5923,4 +5919,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6206 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6202 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -2,14 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import type { ViewerSquadState } from "@/app/api/fixtures/live/route";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { LocalTime } from "@/components/local-time";
 import { TeamBadge } from "@/components/team-badge";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { clubCompactName } from "@/lib/club-name";
+import { SITE_TIME_ZONE } from "@/lib/datetime";
 import type { FplFixture } from "@/lib/fpl-types";
 import type {
   HomeFdrSwingClub,
@@ -329,32 +328,97 @@ export function HomeArticlesCard({
 type HomeFixturesLiveApiPayload = {
   data?: {
     fixtures?: FplFixture[];
-    players?: Array<{ id: number; teamId: number }>;
-    viewer?: ViewerSquadState;
   };
 };
 
-function formatOwnedPlayersLabel(
-  count: number,
-  locale: Locale,
-  v5: ReturnType<typeof getDictionary>["home"]["v5"]
-): string {
-  if (count === 1) return v5.fixturesOwnedOne;
-  if (locale === "ar") {
-    if (count === 2) return v5.fixturesOwnedTwo;
-    if (count >= 3 && count <= 10) {
-      return format(v5.fixturesOwnedFew, { count });
-    }
-    return format(v5.fixturesOwnedMany, { count });
+function kickoffTimestamp(iso: string | null): number {
+  if (!iso) return Number.MAX_SAFE_INTEGER;
+  const ts = Date.parse(iso);
+  return Number.isFinite(ts) ? ts : Number.MAX_SAFE_INTEGER;
+}
+
+/**
+ * Smart matchday ordering:
+ * - Before kickoff or once every fixture in the GW is finished: preserves
+ *   natural chronological kickoff order automatically.
+ * - While the GW is active: pins LIVE matches at the top, followed by
+ *   upcoming matches (tonight's and tomorrow's, visible right from the start
+ *   of the day), with finished matches neatly below.
+ */
+function sortMatchdayFixtures(
+  items: HomeFixtureCardItem[]
+): HomeFixtureCardItem[] {
+  if (items.length <= 1) return items;
+
+  const allFinished = items.every((fx) => fx.finished);
+  const noneStarted = items.every((fx) => !fx.started && !fx.finished);
+  if (allFinished || noneStarted) {
+    return [...items].sort(
+      (a, b) => kickoffTimestamp(a.kickoffTime) - kickoffTimestamp(b.kickoffTime)
+    );
   }
-  return format(v5.fixturesOwnedMany, { count });
+
+  const priority = (fx: HomeFixtureCardItem): number => {
+    if (fx.started && !fx.finished) return 0;
+    if (!fx.finished) return 1;
+    return 2;
+  };
+
+  return [...items].sort((a, b) => {
+    const pa = priority(a);
+    const pb = priority(b);
+    if (pa !== pb) return pa - pb;
+    return kickoffTimestamp(a.kickoffTime) - kickoffTimestamp(b.kickoffTime);
+  });
+}
+
+function formatNonTodayWeekday(
+  iso: string,
+  locale: Locale,
+  timeZone?: string
+): string | null {
+  const kickoff = new Date(iso);
+  if (Number.isNaN(kickoff.getTime())) return null;
+  const dateFmt = new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    ...(timeZone ? { timeZone } : {}),
+  });
+  if (dateFmt.format(kickoff) === dateFmt.format(new Date())) return null;
+  const intlLocale = locale === "ar" ? "ar-EG" : "en-GB";
+  return new Intl.DateTimeFormat(intlLocale, {
+    weekday: "short",
+    ...(timeZone ? { timeZone } : {}),
+  }).format(kickoff);
+}
+
+function FixtureKickoffDay({ iso, locale }: { iso: string; locale: Locale }) {
+  const [dayLabel, setDayLabel] = useState<string | null>(() =>
+    formatNonTodayWeekday(iso, locale, SITE_TIME_ZONE)
+  );
+
+  useEffect(() => {
+    setDayLabel(formatNonTodayWeekday(iso, locale));
+  }, [iso, locale]);
+
+  if (!dayLabel) return null;
+
+  return (
+    <span
+      suppressHydrationWarning
+      className="mt-0.5 text-chart-axis leading-none font-semibold text-slate-500"
+    >
+      {dayLabel}
+    </span>
+  );
 }
 
 /**
  * 2-Tab Gameweek Fixtures | Fixture Difficulty (FDR) Card:
- * - Automatically displays the active unfinished GW (with live scores, pulsing
- *   LIVE indicator, 25s polling during live play, and "You have X players →"
- *   curiosity badges linking straight into `/fixtures?gw=&match=`).
+ * - Automatically displays the active unfinished GW with clean centered rows,
+ *   RTL-safe broadcast scores, pulsing LIVE indicators, lightweight Redis
+ *   polling, and smart Live -> Upcoming -> Finished priority ordering.
  */
 export function HomeMatchdayCard({
   locale,
@@ -377,74 +441,26 @@ export function HomeMatchdayCard({
   const [showAllFixtures, setShowAllFixtures] = useState(false);
   const [showAllFdr, setShowAllFdr] = useState(false);
   const [liveFixtures, setLiveFixtures] = useState<FplFixture[] | null>(null);
-  const [ownedByTeamId, setOwnedByTeamId] = useState<Map<number, number>>(
-    () => new Map()
-  );
-
-  useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-
-    const loadFull = async () => {
-      try {
-        const res = await fetch(`/api/fixtures/live?gw=${displayGw}`, {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (!res.ok) return;
-        const json = (await res.json()) as HomeFixturesLiveApiPayload;
-        if (!active) return;
-
-        if (Array.isArray(json.data?.fixtures)) {
-          setLiveFixtures(json.data.fixtures);
-        }
-
-        const picks =
-          json.data?.viewer?.state === "linked"
-            ? (json.data.viewer.picks?.picks ?? [])
-            : [];
-        const players = json.data?.players ?? [];
-        if (picks.length > 0 && players.length > 0) {
-          const teamByPlayer = new Map<number, number>();
-          for (const p of players) {
-            teamByPlayer.set(p.id, p.teamId);
-          }
-          const counts = new Map<number, number>();
-          for (const pk of picks) {
-            const tid = teamByPlayer.get(pk.element);
-            if (tid !== undefined) {
-              counts.set(tid, (counts.get(tid) ?? 0) + 1);
-            }
-          }
-          setOwnedByTeamId(counts);
-        }
-      } catch {
-        // Silent fallback keeps SSR fixture scores intact
-      }
-    };
-
-    void loadFull();
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [displayGw]);
 
   const mergedFixtures = useMemo(() => {
-    if (!liveFixtures || liveFixtures.length === 0) return gwFixtures;
-    const byId = new Map(liveFixtures.map((f) => [f.id, f]));
-    return gwFixtures.map((fx) => {
-      const live = byId.get(fx.id);
-      if (!live) return fx;
-      return {
-        ...fx,
-        started: Boolean(live.started),
-        finished: Boolean(live.finished),
-        homeScore: live.team_h_score ?? fx.homeScore,
-        awayScore: live.team_a_score ?? fx.awayScore,
-      };
-    });
+    const base =
+      !liveFixtures || liveFixtures.length === 0
+        ? gwFixtures
+        : (() => {
+            const byId = new Map(liveFixtures.map((f) => [f.id, f]));
+            return gwFixtures.map((fx) => {
+              const live = byId.get(fx.id);
+              if (!live) return fx;
+              return {
+                ...fx,
+                started: Boolean(live.started),
+                finished: Boolean(live.finished),
+                homeScore: live.team_h_score ?? fx.homeScore,
+                awayScore: live.team_a_score ?? fx.awayScore,
+              };
+            });
+          })();
+    return sortMatchdayFixtures(base);
   }, [gwFixtures, liveFixtures]);
 
   const hasAnyLiveMatch = useMemo(
@@ -452,15 +468,24 @@ export function HomeMatchdayCard({
     [mergedFixtures]
   );
 
-  // Lightweight 25s live score polling while a match is actively in play
+  const allFixturesFinished = useMemo(
+    () =>
+      mergedFixtures.length > 0 && mergedFixtures.every((fx) => fx.finished),
+    [mergedFixtures]
+  );
+
+  // Pure Redis `?lite=1` sync on mount + adaptive polling (25s live, 60s pre-kickoff)
   useEffect(() => {
-    if (!hasAnyLiveMatch) return;
+    if (allFixturesFinished) return;
     let active = true;
-    const poll = async () => {
+    const controller = new AbortController();
+
+    const syncLite = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
         const res = await fetch(`/api/fixtures/live?gw=${displayGw}&lite=1`, {
           cache: "no-store",
+          signal: controller.signal,
         });
         if (!res.ok) return;
         const json = (await res.json()) as HomeFixturesLiveApiPayload;
@@ -468,31 +493,24 @@ export function HomeMatchdayCard({
           setLiveFixtures(json.data.fixtures);
         }
       } catch {
-        // Preserve previous scores on transient network errors
+        // Silent fallback keeps SSR fixture scores intact
       }
     };
-    const timer = window.setInterval(() => void poll(), 25_000);
+
+    void syncLite();
+    const pollMs = hasAnyLiveMatch ? 25_000 : 60_000;
+    const timer = window.setInterval(() => void syncLite(), pollMs);
+
     return () => {
       active = false;
+      controller.abort();
       window.clearInterval(timer);
     };
-  }, [displayGw, hasAnyLiveMatch]);
+  }, [displayGw, hasAnyLiveMatch, allFixturesFinished]);
 
   const visibleFixtures = showAllFixtures
     ? mergedFixtures
     : mergedFixtures.slice(0, 7);
-
-  const hasAnyOwnedPlayers = useMemo(
-    () =>
-      mergedFixtures.some((fx) => {
-        const homeOwned =
-          fx.home.id !== undefined ? (ownedByTeamId.get(fx.home.id) ?? 0) : 0;
-        const awayOwned =
-          fx.away.id !== undefined ? (ownedByTeamId.get(fx.away.id) ?? 0) : 0;
-        return homeOwned + awayOwned > 0;
-      }),
-    [mergedFixtures, ownedByTeamId]
-  );
 
   const fdrGwHeaders = useMemo(() => {
     const first = fdrClubs[0];
@@ -597,13 +615,6 @@ export function HomeMatchdayCard({
                   (fx.started || fx.finished) &&
                   (fx.homeScore !== null || isLive) &&
                   (fx.awayScore !== null || isLive);
-                const ownedCount =
-                  (fx.home.id !== undefined
-                    ? (ownedByTeamId.get(fx.home.id) ?? 0)
-                    : 0) +
-                  (fx.away.id !== undefined
-                    ? (ownedByTeamId.get(fx.away.id) ?? 0)
-                    : 0);
 
                 return (
                   <Link
@@ -612,27 +623,10 @@ export function HomeMatchdayCard({
                       locale,
                       `/fixtures?gw=${displayGw}&match=${fx.id}`
                     )}
-                    className={cn(
-                      "group items-center py-2.5 transition-colors hover:bg-slate-50/80",
-                      hasAnyOwnedPlayers
-                        ? "home-v6-fixture-grid-owned gap-1 sm:gap-1.5"
-                        : "home-v6-fixture-grid gap-2"
-                    )}
+                    className="home-v6-fixture-grid group items-center gap-2 py-2.5 transition-colors hover:bg-slate-50/80"
                   >
-                    <div
-                      className={cn(
-                        "flex min-w-0 items-center justify-end",
-                        hasAnyOwnedPlayers ? "gap-1 sm:gap-1.5" : "gap-2"
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "truncate font-semibold text-slate-900",
-                          hasAnyOwnedPlayers
-                            ? "text-micro sm:text-xs"
-                            : "text-xs"
-                        )}
-                      >
+                    <div className="flex min-w-0 items-center justify-end gap-2">
+                      <span className="truncate text-xs font-semibold text-slate-900">
                         {homeLabel}
                       </span>
                       <TeamBadge
@@ -687,12 +681,18 @@ export function HomeMatchdayCard({
                           </span>
                         </>
                       ) : fx.kickoffTime ? (
-                        <LocalTime
-                          iso={fx.kickoffTime}
-                          locale={locale}
-                          variant="time"
-                          className="rounded-md bg-slate-100 px-1.5 py-1 text-micro font-bold whitespace-nowrap tabular-nums text-slate-700"
-                        />
+                        <>
+                          <LocalTime
+                            iso={fx.kickoffTime}
+                            locale={locale}
+                            variant="time"
+                            className="rounded-md bg-slate-100 px-2 py-1 text-micro font-bold whitespace-nowrap tabular-nums text-slate-700"
+                          />
+                          <FixtureKickoffDay
+                            iso={fx.kickoffTime}
+                            locale={locale}
+                          />
+                        </>
                       ) : (
                         <span className="text-micro text-slate-400">
                           {"—" /* i18n-exempt: neutral TBD dash */}
@@ -700,44 +700,16 @@ export function HomeMatchdayCard({
                       )}
                     </div>
 
-                    <div
-                      className={cn(
-                        "flex min-w-0 items-center justify-start",
-                        hasAnyOwnedPlayers ? "gap-1 sm:gap-1.5" : "gap-2"
-                      )}
-                    >
+                    <div className="flex min-w-0 items-center justify-start gap-2">
                       <TeamBadge
                         code={fx.away.code}
                         shortName={fx.away.shortName}
                         className="size-5 shrink-0"
                       />
-                      <span
-                        className={cn(
-                          "truncate font-semibold text-slate-900",
-                          hasAnyOwnedPlayers
-                            ? "text-micro sm:text-xs"
-                            : "text-xs"
-                        )}
-                      >
+                      <span className="truncate text-xs font-semibold text-slate-900">
                         {awayLabel}
                       </span>
                     </div>
-
-                    {hasAnyOwnedPlayers ? (
-                      <div className="flex min-w-0 items-center justify-end">
-                        {ownedCount > 0 ? (
-                          <span className="home-fixture-owned-pill inline-flex max-w-full items-center gap-0.5 rounded-full px-1.5 py-0.5 text-chart-axis leading-none font-bold whitespace-nowrap">
-                            <span className="truncate">
-                              {formatOwnedPlayersLabel(ownedCount, locale, v5)}
-                            </span>
-                            <ArrowRight
-                              aria-hidden="true"
-                              className="size-2.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-                            />
-                          </span>
-                        ) : null}
-                      </div>
-                    ) : null}
                   </Link>
                 );
               })}
